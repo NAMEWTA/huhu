@@ -3,13 +3,30 @@
 // 编辑 → Y.Text 变化 → 同步 → `onChange(全文)` 交给会话；会话把外部版本（载入 / 合并 / 恢复草稿）经 `value` 带回，
 // 只有与“最近交给会话的文本”不同的 `value` 才会被当作外部变化，用 replaceRawBody 写回（不进撤销栈）。
 // 无编辑 = Y.Text 不变 = 不触发 onChange = 不写盘（B10）。
-import { hasMixedMarkdownLineEndings, markdownFileBody, observeMarkdownFileHistory, restoreMarkdownFileEnvelope } from "../host/markdown-file-envelope";
+import {
+  hasMixedMarkdownLineEndings,
+  markdownFileBody,
+  observeMarkdownFileHistory,
+  restoreMarkdownFileEnvelope,
+} from "../host/markdown-file-envelope";
 import { managedKnowledgePropertyKeys, type EditorPort, type KnowledgePassage } from "@huhu/contracts";
 import { readFmRegionWithError } from "@inkeep/open-knowledge-core/bridge";
 import { Compartment, EditorState, StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { useLingui } from "@lingui/react/macro";
-import { Component, type ErrorInfo, type ReactNode, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Component,
+  type ErrorInfo,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { toString } from "mdast-util-to-string";
 import { visit } from "unist-util-visit";
 import type { Editor } from "@tiptap/core";
@@ -56,12 +73,23 @@ function outlineHeadings(source: string): OutlineHeading[] {
   const lineOffset = (frontmatter.match(/\n/g) ?? []).length;
   const headings: OutlineHeading[] = [];
   visit(getSharedMarkdownManager().parseToEditorMdast(body), "heading", (node) => {
-    if (node.position) headings.push({ level: node.depth, title: toString(node), line: lineOffset + node.position.start.line });
+    if (node.position)
+      headings.push({ level: node.depth, title: toString(node), line: lineOffset + node.position.start.line });
   });
   return headings;
 }
 
-function ReadonlyProperties({ provider, heading, managedKeys, managedHint }: { provider: LocalDocProvider; heading: string; managedKeys: readonly string[]; managedHint: string }) {
+function ReadonlyProperties({
+  provider,
+  heading,
+  managedKeys,
+  managedHint,
+}: {
+  provider: LocalDocProvider;
+  heading: string;
+  managedKeys: readonly string[];
+  managedHint: string;
+}) {
   const ytext = provider.document.getText("source");
   const subscribe = useCallback(
     (onChange: () => void) => {
@@ -72,7 +100,9 @@ function ReadonlyProperties({ provider, heading, managedKeys, managedHint }: { p
   );
   const snapshot = useCallback(() => stripFrontmatter(ytext.toString()).frontmatter, [ytext]);
   const frontmatter = useSyncExternalStore(subscribe, snapshot, snapshot);
-  return <ReadonlyPropertyPanel text={frontmatter} heading={heading} managedKeys={managedKeys} managedHint={managedHint} />;
+  return (
+    <ReadonlyPropertyPanel text={frontmatter} heading={heading} managedKeys={managedKeys} managedHint={managedHint} />
+  );
 }
 
 /** EditorPort + 大纲跳转 / 撤销重做。批注锚点不经由这里：富文本选区不会被换算成源码偏移（S4，D05）。 */
@@ -123,7 +153,10 @@ export interface RichMarkdownEditorProps {
   className?: string;
 }
 
-export class Boundary extends Component<{ value: string; mode: EditorViewMode; onError?(e: Error): void; children: ReactNode }, { error: Error | null }> {
+export class Boundary extends Component<
+  { value: string; mode: EditorViewMode; onError?(e: Error): void; children: ReactNode },
+  { error: Error | null }
+> {
   override state: { error: Error | null } = { error: null };
   static getDerivedStateFromError(error: Error) {
     return { error };
@@ -132,7 +165,8 @@ export class Boundary extends Component<{ value: string; mode: EditorViewMode; o
     this.props.onError?.(error);
   }
   override componentDidUpdate(previous: Readonly<typeof this.props>) {
-    if (this.state.error && (previous.value !== this.props.value || previous.mode !== this.props.mode)) this.setState({ error: null });
+    if (this.state.error && (previous.value !== this.props.value || previous.mode !== this.props.mode))
+      this.setState({ error: null });
   }
   override render() {
     return this.state.error ? (
@@ -148,7 +182,22 @@ export class Boundary extends Component<{ value: string; mode: EditorViewMode; o
 
 export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
   const { t, i18n } = useLingui();
-  const { docName, value, onChange, mode = "rich", variant = "document", readOnly = false, placeholder, properties, onPort, className, fontSize, contentWidth, referenceSearch, ariaLabel } = props;
+  const {
+    docName,
+    value,
+    onChange,
+    mode = "rich",
+    variant = "document",
+    readOnly = false,
+    placeholder,
+    properties,
+    onPort,
+    className,
+    fontSize,
+    contentWidth,
+    referenceSearch,
+    ariaLabel,
+  } = props;
   const [provider, setProvider] = useState<LocalDocProvider | null>(null);
   useRememberedPassages(docName, mode, value, props.rememberedPassages);
   const find = useRef<FindHandle>(null);
@@ -158,13 +207,22 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
   const documentHost = useDocumentContext();
   const documentEditor = variant === "document" && mode === "rich";
   const linkShortcut = documentEditor && !readOnly;
-  const activeDocumentHost = useMemo(() => ({ ...documentHost, activeDocName: documentEditor ? docName : null }), [documentHost, documentEditor, docName]);
+  const activeDocumentHost = useMemo(
+    () => ({ ...documentHost, activeDocName: documentEditor ? docName : null }),
+    [documentHost, documentEditor, docName],
+  );
   // The vendor shortcut edits a collapsed Markdown link through its property dialog.
   // Select the current link first so the same shortcut uses the selection toolbar.
   useLayoutEffect(() => {
     if (!linkShortcut) return;
     function selectCurrentLink(event: KeyboardEvent): void {
-      if (event.defaultPrevented || event.isComposing || !matchesKeyboardShortcut(event, "add-link") || isOverlayLayerOpen()) return;
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        !matchesKeyboardShortcut(event, "add-link") ||
+        isOverlayLayerOpen()
+      )
+        return;
       if (!(event.target instanceof Element) || !editorScope.current?.contains(event.target)) return;
       const editor = getEditorForDoc(docName);
       if (!editor?.isFocused || !editor.state.selection.empty || !editor.isActive("link")) return;
@@ -236,7 +294,10 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
     if (text === lastEmitted.current) return;
     lastEmitted.current = text;
     const mapped = mixedEnvelope.current;
-    const fileText = mapped !== null && markdownFileBody(mapped) === text ? mapped : restoreMarkdownFileEnvelope(valueRef.current, text, modeRef.current !== "source");
+    const fileText =
+      mapped !== null && markdownFileBody(mapped) === text
+        ? mapped
+        : restoreMarkdownFileEnvelope(valueRef.current, text, modeRef.current !== "source");
     lastDeliveredFile.current = fileText;
     onChangeRef.current(fileText);
   }, []);
@@ -246,7 +307,10 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
   }, [deliver]);
 
   useEffect(() => {
-    const inEditor = (e: Event) => e.target instanceof Element && e.target.closest(".ProseMirror, .cm-content") !== null && editorScope.current?.contains(e.target);
+    const inEditor = (e: Event) =>
+      e.target instanceof Element &&
+      e.target.closest(".ProseMirror, .cm-content") !== null &&
+      editorScope.current?.contains(e.target);
     let settleTimer: ReturnType<typeof setTimeout> | undefined;
     const start = (e: Event) => {
       if (!inEditor(e)) return;
@@ -274,7 +338,11 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
 
   // 创建 / 销毁 provider（每个 docName 一个；park 的编辑器 DOM 由 vendor 的 editor-cache 管）
   useEffect(() => {
-    const pooled = acquireProvider(docName, () => markdownFileBody(valueRef.current), { lazyRich: modeRef.current === "source", park: variant === "document", retainSession: retainSession.current });
+    const pooled = acquireProvider(docName, () => markdownFileBody(valueRef.current), {
+      lazyRich: modeRef.current === "source",
+      park: variant === "document",
+      retainSession: retainSession.current,
+    });
     const p = pooled.provider;
     providerRef.current = p;
     let disposeObserve: (() => void) | null = null;
@@ -285,7 +353,10 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       // 复用 park 住的 provider 时，Y.Doc 里可能是旧文本：以 Y.Doc 为准，随后由 value 副作用决定是否 replaceRawBody
       lastEmitted.current = yt.toString();
       const currentFile = valueRef.current;
-      mixedEnvelope.current = hasMixedMarkdownLineEndings(currentFile) && markdownFileBody(currentFile) === lastEmitted.current ? currentFile : null;
+      mixedEnvelope.current =
+        hasMixedMarkdownLineEndings(currentFile) && markdownFileBody(currentFile) === lastEmitted.current
+          ? currentFile
+          : null;
       lastDeliveredFile.current = undefined;
       const stopFileHistory = observeMarkdownFileHistory(yt, mixedEnvelope, () => documentHistory(p.document));
       const observer = (_event: Y.YTextEvent, tr: Y.Transaction) => {
@@ -397,7 +468,10 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       const view = next.view;
       // Use the same snapshot and shadow-root handling as DOMObserver. Ordinary
       // keys with an already synchronized selection avoid a second flush.
-      const selectionView = view as unknown as { domObserver?: SelectionObserver; domSelectionRange(): DOMSelectionRange };
+      const selectionView = view as unknown as {
+        domObserver?: SelectionObserver;
+        domSelectionRange(): DOMSelectionRange;
+      };
       const flushSelection = (event: Event) => {
         if (view.composing || (event as KeyboardEvent | InputEvent).isComposing) return;
         const observer = selectionView.domObserver;
@@ -442,7 +516,10 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       const view = getMarkdownSourceViewForDoc(docName);
       if (!view || view.state.readOnly === readOnly) return;
       const config = readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : [];
-      const effect = SOURCE_READ_ONLY.get(view.state) === undefined ? StateEffect.appendConfig.of(SOURCE_READ_ONLY.of(config)) : SOURCE_READ_ONLY.reconfigure(config);
+      const effect =
+        SOURCE_READ_ONLY.get(view.state) === undefined
+          ? StateEffect.appendConfig.of(SOURCE_READ_ONLY.of(config))
+          : SOURCE_READ_ONLY.reconfigure(config);
       view.dispatch({ effects: effect });
     };
     apply();
@@ -628,12 +705,16 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
         position: "relative",
         ...(variant === "document" ? { display: "flex", flexDirection: "column" } : {}),
         ...(fontSize ? { ["--editor-ok-font-size" as string]: `${fontSize}px` } : {}),
-        ...(contentWidth === undefined ? {} : { ["--editor-ok-measure" as string]: contentWidth === null ? "100%" : `${contentWidth}px` }),
+        ...(contentWidth === undefined
+          ? {}
+          : { ["--editor-ok-measure" as string]: contentWidth === null ? "100%" : `${contentWidth}px` }),
       }}
     >
       <Boundary key={docName} value={value} mode={mode} {...(props.onError ? { onError: props.onError } : {})}>
         <Suspense fallback={null}>
-          {variant === "document" && props.assetActions && mode !== "source" ? <EditorAssetMenu key={docName} scope={editorScope} docName={docName} actions={props.assetActions} /> : null}
+          {variant === "document" && props.assetActions && mode !== "source" ? (
+            <EditorAssetMenu key={docName} scope={editorScope} docName={docName} actions={props.assetActions} />
+          ) : null}
           {provider && variant === "document" ? (
             <InlineFind
               key={`find:${docName}`}
@@ -647,29 +728,65 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
             />
           ) : null}
           {provider ? (
-            <div style={variant === "document" ? { flex: "1 1 0", minHeight: 0, position: "relative" } : { display: "contents" }}>
-              <div className="editor-ok-scroll" hidden={showSource} data-testid={showSource ? undefined : "editor-scroll-container"}>
+            <div
+              style={
+                variant === "document" ? { flex: "1 1 0", minHeight: 0, position: "relative" } : { display: "contents" }
+              }
+            >
+              <div
+                className="editor-ok-scroll"
+                hidden={showSource}
+                data-testid={showSource ? undefined : "editor-scroll-container"}
+              >
                 {showProperties ? (
                   <div className="editor-ok-properties" data-testid="editor-properties">
                     {propertiesReadOnly ? (
-                      <ReadonlyProperties provider={provider} heading={propertyHeading} managedKeys={propertyKeys} managedHint={managedHint} />
+                      <ReadonlyProperties
+                        provider={provider}
+                        heading={propertyHeading}
+                        managedKeys={propertyKeys}
+                        managedHint={managedHint}
+                      />
                     ) : (
-                      <PropertyPanel provider={provider as never} heading={propertyHeading} readOnlyKeys={propertyKeys} readOnlyHint={managedHint} addLabel={isChinese ? "添加笔记属性" : "Add note property"} />
+                      <PropertyPanel
+                        provider={provider as never}
+                        heading={propertyHeading}
+                        readOnlyKeys={propertyKeys}
+                        readOnlyHint={managedHint}
+                        addLabel={isChinese ? "添加笔记属性" : "Add note property"}
+                      />
                     )}
                   </div>
                 ) : null}
                 {richReady ? (
                   <DocumentProvider host={activeDocumentHost}>
-                    <TiptapEditor key={`t-${docName}`} provider={provider as never} isSourceMode={showSource} compact={variant === "compact"} portalTarget={portal} {...(placeholder ? { placeholder } : {})} />
+                    <TiptapEditor
+                      key={`t-${docName}`}
+                      provider={provider as never}
+                      isSourceMode={showSource}
+                      compact={variant === "compact"}
+                      portalTarget={portal}
+                      {...(placeholder ? { placeholder } : {})}
+                    />
                   </DocumentProvider>
                 ) : mode !== "source" ? (
-                  <div role="status" aria-label={isChinese ? "正在打开文档" : t`Loading document`} className="editor-ok-loading" />
+                  <div
+                    role="status"
+                    aria-label={isChinese ? "正在打开文档" : t`Loading document`}
+                    className="editor-ok-loading"
+                  />
                 ) : null}
               </div>
               {richReady && enableEmojiPicker ? <EmojiInsertPopover scope={editorScope} /> : null}
               {showSource ? (
                 <div data-testid="editor-scroll-container" style={{ height: "100%", overflow: "auto" }}>
-                  <SourceEditor key={`s-${docName}`} docName={docName} ytext={provider.document.getText("source")} provider={provider as never} isSourceModeActive />
+                  <SourceEditor
+                    key={`s-${docName}`}
+                    docName={docName}
+                    ytext={provider.document.getText("source")}
+                    provider={provider as never}
+                    isSourceModeActive
+                  />
                 </div>
               ) : null}
             </div>

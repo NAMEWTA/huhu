@@ -8,7 +8,8 @@ test("browser package receipts keep external destinations without admitting docu
     () => ({ active: true, available: true, roots: ["Wiki"], paths: [], grants: [] }),
     () => [],
   );
-  const project = (name: string, receipt: object) => gate.project({ caller: "web", subject: "fixture" }, name, bindKnowledgeResources(name, {}, true), receipt);
+  const project = (name: string, receipt: object) =>
+    gate.project({ caller: "web", subject: "fixture" }, name, bindKnowledgeResources(name, {}, true), receipt);
   const saved = { path: "/exports/server.zip" };
   const restored = { targetDir: "/restored/vault" };
   expect(project("vault.browserPackage.save", saved)).toEqual(saved);
@@ -26,7 +27,11 @@ test("supplement bindings use the snapshot purpose for pages and independent evi
     const id = { wiki: "wiki-example", memory: "mem-example", source: "src-example", evidence: "evd-example" }[kind];
     const ref = encodeKnowledgeRef({ kind, id, revision: "r1" });
     const read = { ref, supplement: { ...supplement, queryId: "query-example" } };
-    expect(bindKnowledgeResources("knowledge.read", read)?.purpose).toBe(kind === "evidence" || kind === "source" ? "evidence" : "export");
-    expect(bindKnowledgeResources("knowledge.read", { ref })?.purpose).toBe(kind === "evidence" ? "evidence" : "recall");
+    expect(bindKnowledgeResources("knowledge.read", read)?.purpose).toBe(
+      kind === "evidence" || kind === "source" ? "evidence" : "export",
+    );
+    expect(bindKnowledgeResources("knowledge.read", { ref })?.purpose).toBe(
+      kind === "evidence" ? "evidence" : "recall",
+    );
   }
 });

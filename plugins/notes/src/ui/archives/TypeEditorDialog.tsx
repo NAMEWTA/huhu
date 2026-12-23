@@ -39,14 +39,21 @@ export function TypeEditorDialog({
   type: ArchiveTypeDto | null;
   error: string | null;
   onClose(): void;
-  onSave(v: { name: string; icon: string; fields: ArchiveFieldDef[]; renames: { from: string; to: string }[] }): Promise<unknown>;
+  onSave(v: {
+    name: string;
+    icon: string;
+    fields: ArchiveFieldDef[];
+    renames: { from: string; to: string }[];
+  }): Promise<unknown>;
 }) {
   const [open, setOpen] = useState(true);
   const [name, setName] = useState(type?.name ?? "");
   const [icon, setIcon] = useState(type?.icon ?? "folder");
   const serial = useRef(0);
   const nextId = () => `field-${++serial.current}`;
-  const [rows, setRows] = useState<Row[]>(() => (type?.fields ?? []).map((f) => ({ id: nextId(), original: f.name, name: f.name, type: f.type })));
+  const [rows, setRows] = useState<Row[]>(() =>
+    (type?.fields ?? []).map((f) => ({ id: nextId(), original: f.name, name: f.name, type: f.type })),
+  );
   const [busy, setBusy] = useState(false);
   const patch = (id: string, p: Partial<Row>) => setRows((r) => r.map((x) => (x.id === id ? { ...x, ...p } : x)));
   // 14: drag, keyboard and the up/down buttons all end here with the same proposed order.
@@ -54,8 +61,15 @@ export function TypeEditorDialog({
   const submit = async () => {
     setBusy(true);
     try {
-      const renames = rows.filter((r) => r.original !== null && r.original !== r.name.trim()).map((r) => ({ from: r.original as string, to: r.name.trim() }));
-      await onSave({ name: name.trim(), icon, fields: rows.map((r) => ({ name: r.name.trim(), type: r.type })), renames });
+      const renames = rows
+        .filter((r) => r.original !== null && r.original !== r.name.trim())
+        .map((r) => ({ from: r.original as string, to: r.name.trim() }));
+      await onSave({
+        name: name.trim(),
+        icon,
+        fields: rows.map((r) => ({ name: r.name.trim(), type: r.type })),
+        renames,
+      });
     } finally {
       setBusy(false);
     }
@@ -76,7 +90,12 @@ export function TypeEditorDialog({
           <Button disabled={busy} onClick={() => setOpen(false)}>
             {a.cancel}
           </Button>
-          <Button variant="primary" disabled={busy || !name.trim() || rows.some((r) => !r.name.trim())} onClick={() => void submit()} data-testid="archive-category-save">
+          <Button
+            variant="primary"
+            disabled={busy || !name.trim() || rows.some((r) => !r.name.trim())}
+            onClick={() => void submit()}
+            data-testid="archive-category-save"
+          >
             {a.save}
           </Button>
         </>
@@ -90,7 +109,14 @@ export function TypeEditorDialog({
           <legend>{a.icon}</legend>
           <div>
             {(Object.keys(ARCHIVE_ICONS) as (keyof typeof ARCHIVE_ICONS)[]).map((key) => (
-              <IconButton key={key} label={iconNames[key]} icon={ARCHIVE_ICONS[key]} aria-pressed={key === icon} active={key === icon} onClick={() => setIcon(key)} />
+              <IconButton
+                key={key}
+                label={iconNames[key]}
+                icon={ARCHIVE_ICONS[key]}
+                aria-pressed={key === icon}
+                active={key === icon}
+                onClick={() => setIcon(key)}
+              />
             ))}
           </div>
         </fieldset>
@@ -104,8 +130,17 @@ export function TypeEditorDialog({
             onReorder={reorder}
             renderItem={(r, controls) => (
               <div className="notes-archive-field-row" data-testid="archive-field-row">
-                <input aria-label={a.fieldName} placeholder={a.fieldName} value={r.name} onChange={(e) => patch(r.id, { name: e.target.value })} />
-                <Select aria-label={a.fieldType} value={r.type} onChange={(e) => patch(r.id, { type: e.target.value as Row["type"] })}>
+                <input
+                  aria-label={a.fieldName}
+                  placeholder={a.fieldName}
+                  value={r.name}
+                  onChange={(e) => patch(r.id, { name: e.target.value })}
+                />
+                <Select
+                  aria-label={a.fieldType}
+                  value={r.type}
+                  onChange={(e) => patch(r.id, { type: e.target.value as Row["type"] })}
+                >
                   {(["text", "date", "url", "number"] as const).map((t) => (
                     <option key={t} value={t}>
                       {a.fieldTypes[t]}
@@ -113,11 +148,19 @@ export function TypeEditorDialog({
                   ))}
                 </Select>
                 <SortableControls controls={controls} label={r.name.trim() || a.unnamedField} />
-                <IconButton icon={Trash2} label={a.removeField} onClick={() => setRows((x) => x.filter((row) => row.id !== r.id))} />
+                <IconButton
+                  icon={Trash2}
+                  label={a.removeField}
+                  onClick={() => setRows((x) => x.filter((row) => row.id !== r.id))}
+                />
               </div>
             )}
           />
-          <Button icon={Plus} onClick={() => setRows((x) => [...x, { id: nextId(), original: null, name: "", type: "text" }])} data-testid="archive-field-add">
+          <Button
+            icon={Plus}
+            onClick={() => setRows((x) => [...x, { id: nextId(), original: null, name: "", type: "text" }])}
+            data-testid="archive-field-add"
+          >
             {a.addField}
           </Button>
         </div>

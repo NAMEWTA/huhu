@@ -27,7 +27,14 @@ setDocSource({ read: async (name) => docs.get(name) ?? "" });
 const providers = new Map<string, LocalDocProvider>();
 registerHostRoutes(
   coreRoutes({
-    listPages: () => [...docs.keys()].map((n) => ({ docName: n.replace(/\.md$/, ""), title: n, size: docs.get(n)!.length, modified: new Date().toISOString(), docExt: "md" })),
+    listPages: () =>
+      [...docs.keys()].map((n) => ({
+        docName: n.replace(/\.md$/, ""),
+        title: n,
+        size: docs.get(n)!.length,
+        modified: new Date().toISOString(),
+        docExt: "md",
+      })),
     listDocuments: () => [],
   }),
 );
@@ -77,7 +84,16 @@ function App() {
       providers,
     };
   }, []);
-  if (pages) return <CompactMarkdownInput id="references" value="" onChange={(text) => writes.push({ name: "references", text })} pages={pages} referenceSearch={search} />;
+  if (pages)
+    return (
+      <CompactMarkdownInput
+        id="references"
+        value=""
+        onChange={(text) => writes.push({ name: "references", text })}
+        pages={pages}
+        referenceSearch={search}
+      />
+    );
   const provider = active ? providers.get(active) : undefined;
   void ready;
   return (
@@ -85,8 +101,19 @@ function App() {
       <div ref={portalRef} id="portal" style={{ height: "100%", overflow: "auto" }} />
       {provider?.synced && portalRef.current ? (
         <>
-          <TiptapEditor key={`t-${active}`} provider={provider as never} isSourceMode={source} portalTarget={portalRef.current} />
-          <SourceEditor key={`s-${active}`} docName={active!} ytext={provider.document.getText("source")} provider={provider as never} isSourceModeActive={source} />
+          <TiptapEditor
+            key={`t-${active}`}
+            provider={provider as never}
+            isSourceMode={source}
+            portalTarget={portalRef.current}
+          />
+          <SourceEditor
+            key={`s-${active}`}
+            docName={active!}
+            ytext={provider.document.getText("source")}
+            provider={provider as never}
+            isSourceModeActive={source}
+          />
         </>
       ) : null}
     </div>

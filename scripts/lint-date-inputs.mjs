@@ -19,9 +19,15 @@ export default {
         return {
           JSXOpeningElement(node) {
             if (node.name.type !== "JSXIdentifier" || node.name.name !== "input") return;
-            const type = node.attributes.find((attribute) => attribute.type === "JSXAttribute" && attribute.name.type === "JSXIdentifier" && attribute.name.name === "type");
+            const type = node.attributes.find(
+              (attribute) =>
+                attribute.type === "JSXAttribute" &&
+                attribute.name.type === "JSXIdentifier" &&
+                attribute.name.name === "type",
+            );
             const value = staticType(type?.value);
-            if (typeof value === "string" && nativeDateTypes.has(value.toLowerCase())) context.report({ node: type, messageId: "shared" });
+            if (typeof value === "string" && nativeDateTypes.has(value.toLowerCase()))
+              context.report({ node: type, messageId: "shared" });
           },
         };
       },

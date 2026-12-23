@@ -19,7 +19,12 @@ test("长路径只折叠中间段，短路径完整显示，折叠段仍能定�
   const { head, folded, tail } = foldCrumbs(long);
   expect(head.map(({ name }) => name)).toEqual(["/", "home"]);
   expect(tail.map(({ name }) => name)).toEqual(["ssh", "src"]);
-  expect(folded.map(({ path }) => path)).toEqual(["/home/wta", "/home/wta/projects", "/home/wta/projects/huhu", "/home/wta/projects/huhu/plugins"]);
+  expect(folded.map(({ path }) => path)).toEqual([
+    "/home/wta",
+    "/home/wta/projects",
+    "/home/wta/projects/huhu",
+    "/home/wta/projects/huhu/plugins",
+  ]);
   expect([...head, ...folded, ...tail]).toEqual(long);
 });
 

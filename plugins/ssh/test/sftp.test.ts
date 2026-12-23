@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -42,7 +51,15 @@ async function connected(o: FakeSshOptions = {}) {
     decisionTimeoutMs: 1000,
   });
   closers.push(() => mgr.disposeAll());
-  const h = hosts.save({ name: "h", host: "127.0.0.1", port: srv.port, user: "u", jumpHostIds: [], tags: [], connectTimeoutSec: 20 });
+  const h = hosts.save({
+    name: "h",
+    host: "127.0.0.1",
+    port: srv.port,
+    user: "u",
+    jumpHostIds: [],
+    tags: [],
+    connectTimeoutSec: 20,
+  });
   const p = mgr.connect(h.id);
   await until(() => prompts.length > 0);
   mgr.decide(prompts[0]!.attemptId, 0, true);
@@ -83,11 +100,16 @@ describe("SFTP 浏览与文本预览", () => {
     ]);
     expect((await mgr.sftpList(source, "/home/test/docs")).entries.map((e) => e.name)).toEqual(["n.md"]);
     await expect(mgr.sftpList(source, "/nope")).rejects.toMatchObject({ code: "NOT_FOUND" });
-    expect(await mgr.sftpRead(source, "/home/test/b.txt")).toEqual({ text: "你好 SFTP", size: Buffer.byteLength("你好 SFTP") });
+    expect(await mgr.sftpRead(source, "/home/test/b.txt")).toEqual({
+      text: "你好 SFTP",
+      size: Buffer.byteLength("你好 SFTP"),
+    });
     await expect(mgr.sftpRead(source, "/home/test/bin.dat")).rejects.toMatchObject({ code: "INVALID_INPUT" });
     await expect(mgr.sftpRead(source, "/home/test/big.txt")).rejects.toMatchObject({ code: "INVALID_INPUT" });
     await expect(mgr.sftpRead(source, "/home/test/docs")).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    await expect(mgr.sftpList({ ...source, connectionId: "disconnected-connection" }, "")).rejects.toMatchObject({ code: "SSH_DISCONNECTED" });
+    await expect(mgr.sftpList({ ...source, connectionId: "disconnected-connection" }, "")).rejects.toMatchObject({
+      code: "SSH_DISCONNECTED",
+    });
   });
 });
 
@@ -111,7 +133,11 @@ describe("SFTP 写入、覆盖确认（ACC-SH-08）、重命名、删除", () =>
     const saving = sessions.writeDocument(fileSessionId, file, "after\n", draft.version, signal);
     if (scenario === "保留属主") {
       const saved = await saving;
-      expect(await sessions.readDocument(fileSessionId, file, signal)).toMatchObject({ version: saved.version, mode: "640", text: "after\r\n" });
+      expect(await sessions.readDocument(fileSessionId, file, signal)).toMatchObject({
+        version: saved.version,
+        mode: "640",
+        text: "after\r\n",
+      });
       expect(srv.fs.files.get(file)).toEqual(Buffer.from("\uFEFFafter\r\n"));
     } else {
       await expect(saving).rejects.toMatchObject({ code: denied ? "PERMISSION_DENIED" : "VERSION_CONFLICT" });
@@ -127,7 +153,9 @@ describe("SFTP 写入、覆盖确认（ACC-SH-08）、重命名、删除", () =>
     await mgr.sftpWrite(source, "/home/test/n.txt", "第一版", false);
     expect(srv.fs.files.get("/home/test/n.txt")?.toString()).toBe("第一版");
     expect([...srv.fs.files.keys()].filter((k) => k.includes("huhu-upload"))).toEqual([]);
-    await expect(mgr.sftpWrite(source, "/home/test/n.txt", "第二版", false)).rejects.toMatchObject({ code: "NAME_CONFLICT" }); // 未确认覆盖
+    await expect(mgr.sftpWrite(source, "/home/test/n.txt", "第二版", false)).rejects.toMatchObject({
+      code: "NAME_CONFLICT",
+    }); // 未确认覆盖
     expect(srv.fs.files.get("/home/test/n.txt")?.toString()).toBe("第一版");
     await mgr.sftpWrite(source, "/home/test/n.txt", "第二版", true); // 用户确认覆盖（服务器无 posix-rename：先删后改名）
     expect(srv.fs.files.get("/home/test/n.txt")?.toString()).toBe("第二版");
@@ -142,7 +170,9 @@ describe("SFTP 写入、覆盖确认（ACC-SH-08）、重命名、删除", () =>
     srv.fs.files.set("/home/test/b.txt", Buffer.from("b"));
     await expect(mgr.sftpDelete(source, "/home/test/d")).rejects.toBeTruthy(); // 非空目录不递归删除
     expect(srv.fs.dirs.has("/home/test/d")).toBe(true);
-    await expect(mgr.sftpRename(source, "/home/test/b.txt", "/home/test/d/a.txt", false)).rejects.toMatchObject({ code: "NAME_CONFLICT" });
+    await expect(mgr.sftpRename(source, "/home/test/b.txt", "/home/test/d/a.txt", false)).rejects.toMatchObject({
+      code: "NAME_CONFLICT",
+    });
     await mgr.sftpRename(source, "/home/test/b.txt", "/home/test/d/a.txt", true);
     expect(srv.fs.files.get("/home/test/d/a.txt")?.toString()).toBe("b");
     expect(srv.fs.files.has("/home/test/b.txt")).toBe(false);
@@ -164,7 +194,9 @@ describe("SFTP 上传与下载", () => {
     const r = await mgr.sftpUpload(source, path.join(local, "up.bin"), "/home/test/up.bin", false);
     expect(r.size).toBe(bytes.length);
     expect(srv.fs.files.get("/home/test/up.bin")!.equals(bytes)).toBe(true);
-    await expect(mgr.sftpUpload(source, path.join(local, "up.bin"), "/home/test/up.bin", false)).rejects.toMatchObject({ code: "NAME_CONFLICT" });
+    await expect(mgr.sftpUpload(source, path.join(local, "up.bin"), "/home/test/up.bin", false)).rejects.toMatchObject({
+      code: "NAME_CONFLICT",
+    });
     const link = path.join(local, "link.bin");
     try {
       symlinkSync(path.join(local, "up.bin"), link, "file");
@@ -174,15 +206,23 @@ describe("SFTP 上传与下载", () => {
       mkdirSync(target);
       symlinkSync(target, link, "junction");
     }
-    await expect(mgr.sftpUpload(source, link, "/home/test/l.bin", false)).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    await expect(mgr.sftpUpload(source, "relative.bin", "/home/test/r.bin", false)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(mgr.sftpUpload(source, link, "/home/test/l.bin", false)).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
+    await expect(mgr.sftpUpload(source, "relative.bin", "/home/test/r.bin", false)).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
 
     const dest = path.join(local, "down.bin");
     expect((await mgr.sftpDownload(source, "/home/test/up.bin", dest, false)).size).toBe(bytes.length);
     expect(readFileSync(dest).equals(bytes)).toBe(true);
-    await expect(mgr.sftpDownload(source, "/home/test/up.bin", dest, false)).rejects.toMatchObject({ code: "NAME_CONFLICT" });
+    await expect(mgr.sftpDownload(source, "/home/test/up.bin", dest, false)).rejects.toMatchObject({
+      code: "NAME_CONFLICT",
+    });
     await mgr.sftpDownload(source, "/home/test/up.bin", dest, true);
-    await expect(mgr.sftpDownload(source, "/home/test", path.join(local, "d2"), false)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(mgr.sftpDownload(source, "/home/test", path.join(local, "d2"), false)).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
     expect(readdirSync(local).filter((f) => f.includes("huhu-download"))).toEqual([]);
   });
   test("取消：下载中止后本机不留临时文件和半个文件", async () => {
@@ -191,14 +231,18 @@ describe("SFTP 上传与下载", () => {
     const local = tmp();
     const ac = new AbortController();
     ac.abort();
-    await expect(mgr.sftpDownload(source, "/home/test/big.bin", path.join(local, "big.bin"), false, ac.signal)).rejects.toThrow();
+    await expect(
+      mgr.sftpDownload(source, "/home/test/big.bin", path.join(local, "big.bin"), false, ac.signal),
+    ).rejects.toThrow();
     expect(readdirSync(local)).toEqual([]);
   });
   test("传输中途断线：远端的 .huhu-upload 临时文件不会被当成成品，错误是 SSH_DISCONNECTED 或明确的失败；目标文件不存在", async () => {
     const { srv, mgr, source } = await connected({ dropAfterWrites: 3 });
     const local = tmp();
     writeFileSync(path.join(local, "big.bin"), Buffer.alloc(4 * 1024 * 1024, 9));
-    await expect(mgr.sftpUpload(source, path.join(local, "big.bin"), "/home/test/big.bin", false)).rejects.toMatchObject({ code: "SSH_DISCONNECTED" });
+    await expect(
+      mgr.sftpUpload(source, path.join(local, "big.bin"), "/home/test/big.bin", false),
+    ).rejects.toMatchObject({ code: "SSH_DISCONNECTED" });
     expect(srv.fs.files.has("/home/test/big.bin")).toBe(false); // 没有 rename 成成品
   }, 20_000);
   test("同一主机同时只传一个文件", async () => {
@@ -206,7 +250,9 @@ describe("SFTP 上传与下载", () => {
     srv.fs.files.set("/home/test/x.bin", Buffer.alloc(2 * 1024 * 1024, 1));
     const local = tmp();
     const first = mgr.sftpDownload(source, "/home/test/x.bin", path.join(local, "1.bin"), false);
-    await expect(mgr.sftpDownload(source, "/home/test/x.bin", path.join(local, "2.bin"), false)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(mgr.sftpDownload(source, "/home/test/x.bin", path.join(local, "2.bin"), false)).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
     await first;
     await mgr.sftpDownload(source, "/home/test/x.bin", path.join(local, "3.bin"), false); // 完成后可再传
     expect(existsSync(path.join(local, "3.bin"))).toBe(true);
@@ -242,7 +288,9 @@ describe("SFTP 不可用与审计", () => {
     const ok = await connected();
     await ok.mgr.sftpWrite(ok.source, "/home/test/secret.txt", "TOP-SECRET-CONTENT", false);
     const log = ok.mgr.auditList(ok.h.id);
-    expect(log.some((a) => a.action === "sftp.write" && a.result === "ok" && a.detail === "/home/test/secret.txt")).toBe(true);
+    expect(
+      log.some((a) => a.action === "sftp.write" && a.result === "ok" && a.detail === "/home/test/secret.txt"),
+    ).toBe(true);
     expect(JSON.stringify(log)).not.toContain("TOP-SECRET-CONTENT");
     expect(mgr.auditList(h.id).some((a) => a.action === "sftp.list" && a.result === "failed")).toBe(true);
   });

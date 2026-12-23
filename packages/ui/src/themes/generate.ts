@@ -10,7 +10,11 @@ const kebab = (s: string): string => s.replace(/[A-Z]/g, (m) => `-${m.toLowerCas
 const STATUS = ["success", "warning", "danger", "info"] as const;
 
 /** 解析 `extends`：按链条深合并，数组（tags）整体替换。 */
-export function resolveTheme(def: ThemeDefinition | ThemeOverride, registry: Record<string, ThemeDefinition>, depth = 0): ThemeDefinition {
+export function resolveTheme(
+  def: ThemeDefinition | ThemeOverride,
+  registry: Record<string, ThemeDefinition>,
+  depth = 0,
+): ThemeDefinition {
   if (!("extends" in def)) return def;
   if (depth > 8) throw new Error(`主题 ${def.id} 的 extends 链过长或循环`);
   const parent = registry[def.extends];
@@ -18,7 +22,15 @@ export function resolveTheme(def: ThemeDefinition | ThemeOverride, registry: Rec
   const base = resolveTheme(parent, registry, depth + 1);
   const merge = <T>(a: T, b: unknown): T => {
     if (b === undefined) return a;
-    if (Array.isArray(b) || typeof b !== "object" || b === null || typeof a !== "object" || a === null || Array.isArray(a)) return b as T;
+    if (
+      Array.isArray(b) ||
+      typeof b !== "object" ||
+      b === null ||
+      typeof a !== "object" ||
+      a === null ||
+      Array.isArray(a)
+    )
+      return b as T;
     const out: Record<string, unknown> = { ...(a as Record<string, unknown>) };
     for (const [k, v] of Object.entries(b as Record<string, unknown>)) out[k] = merge(out[k], v);
     return out as T;
@@ -73,7 +85,14 @@ export function modeVars(m: ModeTokens, mode: ModeName): VarMap {
   v["term-cursor"] = hex(c.accent);
   v["term-selection"] = v["selection"]!;
   const chroma = [c.danger, c.success, c.warning, c.link, c.tags[3], c.tags[6]];
-  const ansi = [darker, ...chroma, lighter, c.faint, ...chroma.map((x) => mix(x, lighter, 0.75)), mix(lighter, bg, 0.9)];
+  const ansi = [
+    darker,
+    ...chroma,
+    lighter,
+    c.faint,
+    ...chroma.map((x) => mix(x, lighter, 0.75)),
+    mix(lighter, bg, 0.9),
+  ];
   ansi.forEach((x, i) => (v[`term-ansi-${i}`] = hex(x)));
 
   // 语法高亮
@@ -134,12 +153,17 @@ const decls = (vars: VarMap, indent = "  "): string =>
     .map(([k, val]) => `${indent}--${k}: ${val};`)
     .join("\n");
 
-const sel = (id: string, mode?: ModeName): string => (mode ? `[data-theme="${id}"][data-mode="${mode}"]` : `[data-theme="${id}"]`);
+const sel = (id: string, mode?: ModeName): string =>
+  mode ? `[data-theme="${id}"][data-mode="${mode}"]` : `[data-theme="${id}"]`;
 
 /** 一套主题的 CSS：主题级变量 + 浅色 + 深色。运行时的自定义主题与构建期生成共用这一个函数。 */
-export function themeToCss(def: ThemeDefinition | ThemeOverride, registry: Record<string, ThemeDefinition> = {}): string {
+export function themeToCss(
+  def: ThemeDefinition | ThemeOverride,
+  registry: Record<string, ThemeDefinition> = {},
+): string {
   const t = resolveTheme(def, registry);
-  const block = (mode: ModeName) => `${sel(t.id, mode)} {\n  color-scheme: ${mode};\n${decls({ ...modeVars(t.modes[mode], mode), ...modeExtras(t.modes[mode], mode) })}\n}`;
+  const block = (mode: ModeName) =>
+    `${sel(t.id, mode)} {\n  color-scheme: ${mode};\n${decls({ ...modeVars(t.modes[mode], mode), ...modeExtras(t.modes[mode], mode) })}\n}`;
   return [`${sel(t.id)} {\n${decls(themeVars(t))}\n}`, block("light"), block("dark")].join("\n");
 }
 

@@ -21,7 +21,12 @@ export const FileProperties = FileEntry.extend({
   linkTarget: z.string().nullable(),
 });
 export type FileProperties = z.infer<typeof FileProperties>;
-export const FileAttributes = z.union([z.strictObject({ mode: z.string().regex(/^[0-7]{3}$/) }), z.strictObject({ owner: z.strictObject({ uid: z.int().min(0).max(0xfffffffe), gid: z.int().min(0).max(0xfffffffe) }) })]);
+export const FileAttributes = z.union([
+  z.strictObject({ mode: z.string().regex(/^[0-7]{3}$/) }),
+  z.strictObject({
+    owner: z.strictObject({ uid: z.int().min(0).max(0xfffffffe), gid: z.int().min(0).max(0xfffffffe) }),
+  }),
+]);
 export type FileAttributes = z.infer<typeof FileAttributes>;
 export const FileDirectory = z.object({ path: z.string(), entries: z.array(FileEntry) });
 export type FileDirectory = z.infer<typeof FileDirectory>;
@@ -43,10 +48,19 @@ export const FileOrigin = z.object({
   user: z.string(),
   port: z.number(),
 });
-export const FileSession = FileSessionId.extend({ ...FileOrigin.shape, shellId: z.string().optional(), source: z.literal("external").optional(), state: z.enum(["ready", "disconnected"]) });
+export const FileSession = FileSessionId.extend({
+  ...FileOrigin.shape,
+  shellId: z.string().optional(),
+  source: z.literal("external").optional(),
+  state: z.enum(["ready", "disconnected"]),
+});
 export type FileSession = z.infer<typeof FileSession>;
 
-export const FileSearch = z.object({ hits: z.array(z.object({ folder: z.string(), entry: FileEntry })), limited: z.boolean(), skipped: z.number() });
+export const FileSearch = z.object({
+  hits: z.array(z.object({ folder: z.string(), entry: FileEntry })),
+  limited: z.boolean(),
+  skipped: z.number(),
+});
 export type FileSearch = z.infer<typeof FileSearch>;
 
 export const EDIT_MAX_BYTES = 1024 * 1024;

@@ -38,6 +38,10 @@ describe("计划触发时间摘要", () => {
   test("每周摘要与实际业务时区的三次日程一致", () => {
     const expression = "20 9 * * 5,1,3";
     expect(describeCron(expression, zone)).toBe("每周一、三、五 09:20");
-    expect(nextRuns(expression, zone, 3, new Date("2026-12-01T00:00:00Z"))).toEqual(["2026-12-02T01:20:00.000Z", "2026-12-04T01:20:00.000Z", "2026-12-07T01:20:00.000Z"]);
+    expect(nextRuns(expression, zone, 3, new Date("2026-12-01T00:00:00Z"))).toEqual([
+      "2026-12-02T01:20:00.000Z",
+      "2026-12-04T01:20:00.000Z",
+      "2026-12-07T01:20:00.000Z",
+    ]);
   });
 });

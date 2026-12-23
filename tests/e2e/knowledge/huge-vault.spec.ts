@@ -18,7 +18,10 @@ test("10 万文件 Vault：统计目录文件，平铺大目录正确标记部�
     expect(createHugeVault(vault).files).toBe(105_000);
     const source = path.join(vault, "引用索引.md");
     writeFileSync(source, "# 引用索引\n");
-    const app = await electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
+    const app = await electron.launch({
+      args: [root, "--no-sandbox", USER_DATA_ARG],
+      env: { ...process.env, HUHU_VAULT: vault },
+    });
     try {
       const page = await app.firstWindow();
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 90_000 });
@@ -42,7 +45,9 @@ test("10 万文件 Vault：统计目录文件，平铺大目录正确标记部�
         });
 
       await section.click();
-      await expect(treeFileRows(page).and(page.locator('[data-item-path^="分区0/"]')).first()).toBeVisible({ timeout: 45_000 });
+      await expect(treeFileRows(page).and(page.locator('[data-item-path^="分区0/"]')).first()).toBeVisible({
+        timeout: 45_000,
+      });
 
       await expect(section).toHaveAttribute("aria-description", /^800 /);
       await treeSettled(page);

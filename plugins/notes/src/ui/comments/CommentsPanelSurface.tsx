@@ -24,7 +24,14 @@ export default function CommentsPanelSurface(props: CommentsPanelSurfaceProps) {
   const routes = useMemo<HostRoutes>(
     () => ({
       ...coreRoutes({
-        listPages: () => known.current.map((p) => ({ docName: docNameOf(p), title: p.split("/").at(-1) ?? p, size: 0, modified: new Date(0).toISOString(), docExt: (/\.(\w+)$/.exec(p)?.[1] ?? "md").toLowerCase() })),
+        listPages: () =>
+          known.current.map((p) => ({
+            docName: docNameOf(p),
+            title: p.split("/").at(-1) ?? p,
+            size: 0,
+            modified: new Date(0).toISOString(),
+            docExt: (/\.(\w+)$/.exec(p)?.[1] ?? "md").toLowerCase(),
+          })),
         listDocuments: () => known.current.map((p) => ({ kind: "document" as const, path: p, docName: docNameOf(p) })),
       }),
       ...commentRoutes,

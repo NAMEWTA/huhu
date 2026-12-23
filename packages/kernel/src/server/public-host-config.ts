@@ -1,14 +1,38 @@
 import { randomUUID } from "node:crypto";
-import { accessSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import type { RequestListener, Server } from "node:http";
 import path from "node:path";
-import { errors, HuhuError, PublicHostConfigSchema, type PublicHostConfig, type PublicHostState, type PublicHostStatus } from "@huhu/contracts";
+import {
+  errors,
+  HuhuError,
+  PublicHostConfigSchema,
+  type PublicHostConfig,
+  type PublicHostState,
+  type PublicHostStatus,
+} from "@huhu/contracts";
 import { endpointRootBinding, type Vault } from "@huhu/vault";
 import { z } from "zod";
 import { webEntryAssetsAvailable } from "./web-assets.js";
 import { WebListener, type ExplicitWebListenerConfig } from "./web-listener.js";
 
-const Settings = z.strictObject({ format: z.literal(1), vaultId: z.string().min(1), rootBinding: z.string().min(1), config: PublicHostConfigSchema });
+const Settings = z.strictObject({
+  format: z.literal(1),
+  vaultId: z.string().min(1),
+  rootBinding: z.string().min(1),
+  config: PublicHostConfigSchema,
+});
 const SETTINGS_FILE = "public-host.json";
 const StartupOverrides = PublicHostConfigSchema.partial();
 
@@ -64,7 +88,8 @@ function configuredHost(input: PublicHostConfig): PublicHostConfig {
   return normalizeConfig(result.data);
 }
 
-const sameConfig = (a: PublicHostConfig, b: PublicHostConfig) => a.enabled === b.enabled && a.bind === b.bind && a.port === b.port && a.publicOrigin === b.publicOrigin;
+const sameConfig = (a: PublicHostConfig, b: PublicHostConfig) =>
+  a.enabled === b.enabled && a.bind === b.bind && a.port === b.port && a.publicOrigin === b.publicOrigin;
 
 /** The owning Engine supplies its already-open Vault and keeps the Vault writer lock until close() finishes. */
 export class PublicHostConfigService {
@@ -91,7 +116,15 @@ export class PublicHostConfigService {
       const state = binding.listener.status();
       if (state.state === "running") {
         const { bind, publicOrigin } = binding.config;
-        return { requested, state: "running", bind, port: state.port, addresses: state.addresses, generation: state.generation, ...(publicOrigin && { publicOrigin }) };
+        return {
+          requested,
+          state: "running",
+          bind,
+          port: state.port,
+          addresses: state.addresses,
+          generation: state.generation,
+          ...(publicOrigin && { publicOrigin }),
+        };
       }
     }
     return { requested, ...this.inactive };
@@ -130,7 +163,15 @@ export class PublicHostConfigService {
       saved = this.read();
     } catch (error) {
       // A new physical root needs its own explicit listener. Never inherit the other root's origin.
-      if (!(error instanceof SettingsProblem && error.reason === "vault-mismatch" && overrides.bind !== undefined && overrides.port !== undefined)) throw error;
+      if (
+        !(
+          error instanceof SettingsProblem &&
+          error.reason === "vault-mismatch" &&
+          overrides.bind !== undefined &&
+          overrides.port !== undefined
+        )
+      )
+        throw error;
     }
     const config = PublicHostConfigSchema.parse({ enabled: true, bind: "127.0.0.1", port: 0, ...saved, ...overrides });
     const normalized = normalizeConfig(config);
@@ -170,7 +211,8 @@ export class PublicHostConfigService {
     const status = this.status();
     if (mode === "required" && status.state !== "running") {
       const reason = "reason" in status ? status.reason : "bind-failed";
-      const code = reason === "read-only" ? "READ_ONLY_VAULT" : status.state === "stopped" ? "INVALID_INPUT" : "INTERNAL";
+      const code =
+        reason === "read-only" ? "READ_ONLY_VAULT" : status.state === "stopped" ? "INVALID_INPUT" : "INTERNAL";
       throw new HuhuError(code, messages[reason], { details: { reason } });
     }
     return status;
@@ -198,7 +240,11 @@ export class PublicHostConfigService {
     if (this.inactive.state === "error") return;
 
     const { handler, onBound } = this.options;
-    const listener = new WebListener<ExplicitWebListenerConfig>(handler, undefined, onBound && ((server, generation) => onBound(server, generation, { ...config })));
+    const listener = new WebListener<ExplicitWebListenerConfig>(
+      handler,
+      undefined,
+      onBound && ((server, generation) => onBound(server, generation, { ...config })),
+    );
     const state = await listener.start({ mode: "explicit", bind: config.bind, port: config.port });
     if (state.state === "running") this.binding = { listener, config };
     else this.inactive = hostError(state.state === "error" ? state.reason : "bind-failed");
@@ -225,10 +271,13 @@ export class PublicHostConfigService {
   }
 
   private runtimeDirectory(): string {
-    const directory = this.vault.files.abs(path.relative(this.vault.root, this.vault.runtimeDir).split(path.sep).join("/"));
+    const directory = this.vault.files.abs(
+      path.relative(this.vault.root, this.vault.runtimeDir).split(path.sep).join("/"),
+    );
     const entry = lstatSync(directory, { throwIfNoEntry: false });
     const uid = process.getuid?.();
-    if (entry && (!entry.isDirectory() || (uid !== undefined && (entry.uid !== uid || (entry.mode & 0o022) !== 0)))) throw new SettingsProblem("settings-unavailable");
+    if (entry && (!entry.isDirectory() || (uid !== undefined && (entry.uid !== uid || (entry.mode & 0o022) !== 0))))
+      throw new SettingsProblem("settings-unavailable");
     return directory;
   }
 
@@ -243,7 +292,8 @@ export class PublicHostConfigService {
     try {
       const opened = fstatSync(fd);
       const uid = process.getuid?.();
-      if (!opened.isFile() || (uid !== undefined && (opened.uid !== uid || (opened.mode & 0o077) !== 0))) throw new SettingsProblem("settings-unavailable");
+      if (!opened.isFile() || (uid !== undefined && (opened.uid !== uid || (opened.mode & 0o077) !== 0)))
+        throw new SettingsProblem("settings-unavailable");
       raw = readFileSync(fd, "utf8");
     } finally {
       closeSync(fd);
@@ -254,7 +304,8 @@ export class PublicHostConfigService {
     } catch {
       throw new SettingsProblem("settings-invalid");
     }
-    if (saved.vaultId !== this.vaultId || saved.rootBinding !== this.rootBinding) throw new SettingsProblem("vault-mismatch");
+    if (saved.vaultId !== this.vaultId || saved.rootBinding !== this.rootBinding)
+      throw new SettingsProblem("vault-mismatch");
     return normalizeConfig(saved.config);
   }
 

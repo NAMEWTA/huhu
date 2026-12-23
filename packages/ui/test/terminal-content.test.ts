@@ -1,43 +1,56 @@
 // @vitest-environment jsdom
 import { Terminal } from "@xterm/xterm";
 import { expect, test } from "vitest";
-import { searchTerminal, terminalHighlightViewport, terminalHttpUrl, terminalLinks } from "../src/components/terminal-content.js";
+import {
+  searchTerminal,
+  terminalHighlightViewport,
+  terminalHttpUrl,
+  terminalLinks,
+} from "../src/components/terminal-content.js";
 import { matchTerminalHighlights, validTerminalPattern } from "../src/components/terminal-highlight-patterns.js";
 import { beginShellPaint, resizeShellGrid } from "../src/components/terminal-shell-grid.js";
 
 const write = (terminal: Terminal, text: string) => new Promise<void>((resolve) => terminal.write(text, resolve));
 
-test.each(["", " echo p7-draft"])("Windows Shell 分栏缩放保留未重绘的提示符及草稿 %j，前后输出顺序不变", async (draft) => {
-  const terminal = new Terminal({ cols: 139, rows: 15, reflowCursorLine: true });
-  const line = "PS " + "x".repeat(54) + ">" + draft;
-  const buffer = terminal.buffer.active;
-  try {
-    await write(terminal, "before\r\n" + line);
-    // No new host data between the file pane, expanded graph, split and restore.
-    for (const [cols, rows] of [
-      [92, 15],
-      [57, 15],
-      [57, 7],
-      [139, 15],
-      [57, 7],
-      [92, 15],
-    ] as const) {
-      resizeShellGrid(terminal, { cols, rows });
-      const wrapped = cols < line.length;
-      expect(buffer.cursorY).toBe(wrapped ? 2 : 1);
-      expect(buffer.cursorX).toBe(wrapped ? line.length - cols : line.length);
-      expect(buffer.getLine(2)?.isWrapped).toBe(wrapped);
-      expect(searchTerminal(buffer, cols, line, "next")).toEqual({
-        start: { x: 0, y: 1 },
-        end: { x: wrapped ? line.length - cols : line.length, y: buffer.cursorY },
-      });
+test.each(["", " echo p7-draft"])(
+  "Windows Shell 分栏缩放保留未重绘的提示符及草稿 %j，前后输出顺序不变",
+  async (draft) => {
+    const terminal = new Terminal({ cols: 139, rows: 15, reflowCursorLine: true });
+    const line = "PS " + "x".repeat(54) + ">" + draft;
+    const buffer = terminal.buffer.active;
+    try {
+      await write(terminal, "before\r\n" + line);
+      // No new host data between the file pane, expanded graph, split and restore.
+      for (const [cols, rows] of [
+        [92, 15],
+        [57, 15],
+        [57, 7],
+        [139, 15],
+        [57, 7],
+        [92, 15],
+      ] as const) {
+        resizeShellGrid(terminal, { cols, rows });
+        const wrapped = cols < line.length;
+        expect(buffer.cursorY).toBe(wrapped ? 2 : 1);
+        expect(buffer.cursorX).toBe(wrapped ? line.length - cols : line.length);
+        expect(buffer.getLine(2)?.isWrapped).toBe(wrapped);
+        expect(searchTerminal(buffer, cols, line, "next")).toEqual({
+          start: { x: 0, y: 1 },
+          end: { x: wrapped ? line.length - cols : line.length, y: buffer.cursorY },
+        });
+      }
+      await write(terminal, "\r\nafter");
+      expect(Array.from({ length: 4 }, (_, i) => buffer.getLine(i)?.translateToString(true))).toEqual([
+        "before",
+        line,
+        "after",
+        "",
+      ]);
+    } finally {
+      terminal.dispose();
     }
-    await write(terminal, "\r\nafter");
-    expect(Array.from({ length: 4 }, (_, i) => buffer.getLine(i)?.translateToString(true))).toEqual(["before", line, "after", ""]);
-  } finally {
-    terminal.dispose();
-  }
-});
+  },
+);
 
 test.each([
   { x: 68, mode: "h" },
@@ -93,7 +106,9 @@ test("keyword decoration maps only requested rows and preserves the width of CJK
   try {
     await write(terminal, "世界\r\n前 世界 世界\r\n世界");
     const view = terminalHighlightViewport(terminal.buffer.active, 30, 1, 1);
-    expect(view.ranges(matchTerminalHighlights(view.text, [{ pattern: "世界", mode: "literal", enabled: true }]))).toEqual([
+    expect(
+      view.ranges(matchTerminalHighlights(view.text, [{ pattern: "世界", mode: "literal", enabled: true }])),
+    ).toEqual([
       { start: { x: 3, y: 1 }, end: { x: 7, y: 1 }, ruleIndex: 0 },
       { start: { x: 8, y: 1 }, end: { x: 12, y: 1 }, ruleIndex: 0 },
     ]);
@@ -121,11 +136,17 @@ test("ordered rules match visible soft and hard line breaks, with earlier rules 
       { start: { x: 4, y: 2 }, end: { x: 6, y: 2 }, ruleIndex: 3 },
     ]);
     expect(validTerminalPattern({ pattern: "[", mode: "regex", enabled: true })).toBe(false);
-    expect(matchTerminalHighlights(".42", [{ pattern: ".", mode: "literal", enabled: true }])).toEqual([{ offset: 0, length: 1, ruleIndex: 0 }]);
+    expect(matchTerminalHighlights(".42", [{ pattern: ".", mode: "literal", enabled: true }])).toEqual([
+      { offset: 0, length: 1, ruleIndex: 0 },
+    ]);
     await write(terminal, "\u001b[?1049h\u001b[Hpart\r\nend");
     expect(terminal.buffer.active.type).toBe("alternate");
     const alternate = terminalHighlightViewport(terminal.buffer.active, 8, 0, 2);
-    expect(alternate.ranges(matchTerminalHighlights(alternate.text, [{ pattern: "part\nend", mode: "literal", enabled: true }]))).toEqual([
+    expect(
+      alternate.ranges(
+        matchTerminalHighlights(alternate.text, [{ pattern: "part\nend", mode: "literal", enabled: true }]),
+      ),
+    ).toEqual([
       { start: { x: 0, y: 0 }, end: { x: 4, y: 0 }, ruleIndex: 0 },
       { start: { x: 0, y: 1 }, end: { x: 3, y: 1 }, ruleIndex: 0 },
     ]);
@@ -157,7 +178,9 @@ test("search and URL ranges span wrapped rows in the same live terminal", async 
     const match = searchTerminal(terminal.buffer.active, terminal.cols, "4世界", "next");
     expect(match).toEqual({ start: { x: 13, y: 0 }, end: { x: 4, y: 1 } });
     const link = terminalLinks(terminal.buffer.active, terminal.cols, 2);
-    expect(link).toEqual([{ text: "https://example.invalid/a", range: { start: { x: 1, y: 2 }, end: { x: 11, y: 3 } } }]);
+    expect(link).toEqual([
+      { text: "https://example.invalid/a", range: { start: { x: 1, y: 2 }, end: { x: 11, y: 3 } } },
+    ]);
     expect(terminalLinks(terminal.buffer.active, terminal.cols, 3)).toEqual(link);
     expect(terminalHttpUrl("javascript:alert(1)")).toBeUndefined();
     expect(terminalHttpUrl("https://editor.invalid@external.invalid/")).toBeUndefined();
@@ -173,7 +196,12 @@ test("workspace reference links include the source machine address and file line
     await write(terminal, "box/t3 src/终端.ts:27:4 ./a.txt t12 javascript:alert(1)");
     const buffer = terminal.buffer.active;
     expect(terminalLinks(buffer, terminal.cols, 0)).toEqual([]);
-    expect(terminalLinks(buffer, terminal.cols, 0, true).map(({ text }) => text)).toEqual(["box/t3", "src/终端.ts:27:4", "./a.txt", "t12"]);
+    expect(terminalLinks(buffer, terminal.cols, 0, true).map(({ text }) => text)).toEqual([
+      "box/t3",
+      "src/终端.ts:27:4",
+      "./a.txt",
+      "t12",
+    ]);
   } finally {
     terminal.dispose();
   }

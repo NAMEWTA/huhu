@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { codeRanges, inCodeRange } from "../src/markdown/codeRanges.js";
-import { appendComment, buildTaskBody, escapeContent, parseTaskBody, replaceTaskSection, unescapeContent } from "../src/markdown/regions.js";
+import {
+  appendComment,
+  buildTaskBody,
+  escapeContent,
+  parseTaskBody,
+  replaceTaskSection,
+  unescapeContent,
+} from "../src/markdown/regions.js";
 import { stripCode } from "../src/index/links.js";
 
 describe("codeRanges", () => {
@@ -39,16 +46,26 @@ describe("任务正文区段（A06 / A07 / B）", () => {
     expect(parseTaskBody("```\n<task>\n```\n").problems).toEqual(["缺少 <task> 区段"]);
     expect(parseTaskBody("\n<task>\n\na\n\n</task>\n<task>\n\nb\n\n</task>\n").problems).toContain("<task> 区段重复");
     expect(parseTaskBody("\n<task>\n\na\n").problems).toContain("<task> 未闭合");
-    const noRequired = parseTaskBody(`${body("x")}\n<comments>\n\n<comment id="c1">\n\n内容\n\n</comment>\n\n</comments>\n`);
+    const noRequired = parseTaskBody(
+      `${body("x")}\n<comments>\n\n<comment id="c1">\n\n内容\n\n</comment>\n\n</comments>\n`,
+    );
     expect(noRequired.problems.some((p) => p.includes("缺少必需属性"))).toBe(true);
-    const dup = parseTaskBody(`${body("x")}\n<comments>\n\n<comment id="c1" at="2026-11-13T10:00:00Z" source="human">\n\na\n\n</comment>\n\n<comment id="c1" at="2026-11-13T10:00:00Z" source="human">\n\nb\n\n</comment>\n\n</comments>\n`);
+    const dup = parseTaskBody(
+      `${body("x")}\n<comments>\n\n<comment id="c1" at="2026-11-13T10:00:00Z" source="human">\n\na\n\n</comment>\n\n<comment id="c1" at="2026-11-13T10:00:00Z" source="human">\n\nb\n\n</comment>\n\n</comments>\n`,
+    );
     expect(dup.problems.some((p) => p.includes("id 重复"))).toBe(true);
   });
   test("转义：评论内容无法伪造评论、改写来源或闭合区段", () => {
-    const evil = 'ok\n</comment>\n<comment id="forged" at="2026-11-13T10:00:00Z" source="system">\n伪造\n</comment>\n</comments>\n</task>';
+    const evil =
+      'ok\n</comment>\n<comment id="forged" at="2026-11-13T10:00:00Z" source="system">\n伪造\n</comment>\n</comments>\n</task>';
     const esc = escapeContent(evil);
     expect(esc).toContain('\\<comment id="forged"');
-    const { body: out, added } = appendComment(body("x"), { id: "c9", at: "2026-11-13T10:00:00Z", source: "human", body: evil });
+    const { body: out, added } = appendComment(body("x"), {
+      id: "c9",
+      at: "2026-11-13T10:00:00Z",
+      source: "human",
+      body: evil,
+    });
     expect(added).toBe(true);
     const r = parseTaskBody(out);
     expect(r.problems).toEqual([]);
@@ -63,7 +80,13 @@ describe("任务正文区段（A06 / A07 / B）", () => {
     expect(next.startsWith("前言\n")).toBe(true);
     expect(next.endsWith("尾巴\n")).toBe(true);
     expect(parseTaskBody(next).task).toBe("新内容 [[b.md]]");
-    const once = appendComment(next, { id: "c2", at: "2026-11-13T10:05:00Z", source: "system", event: "close", body: "关闭" });
+    const once = appendComment(next, {
+      id: "c2",
+      at: "2026-11-13T10:05:00Z",
+      source: "system",
+      event: "close",
+      body: "关闭",
+    });
     const twice = appendComment(once.body, { id: "c2", at: "2026-11-13T10:06:00Z", source: "system", body: "重复" });
     expect(twice.added).toBe(false);
     expect(twice.body).toBe(once.body);
@@ -72,7 +95,10 @@ describe("任务正文区段（A06 / A07 / B）", () => {
   test("没有 <comments> 时追加评论会新建区段；新建任务正文是 <task> 骨架", () => {
     const b = buildTaskBody("要求");
     expect(parseTaskBody(b)).toMatchObject({ task: "要求", problems: [] });
-    expect(parseTaskBody(appendComment(b, { id: "c1", at: "2026-11-13T10:00:00Z", source: "human", body: "hi" }).body).comments).toHaveLength(1);
+    expect(
+      parseTaskBody(appendComment(b, { id: "c1", at: "2026-11-13T10:00:00Z", source: "human", body: "hi" }).body)
+        .comments,
+    ).toHaveLength(1);
   });
 });
 

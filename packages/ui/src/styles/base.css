@@ -156,7 +156,8 @@ b {
   padding: 0;
   background: var(--chrome);
 }
-.hu-terminal-search :is(form, button, input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"]))) {
+.hu-terminal-search
+  :is(form, button, input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"]))) {
   border-radius: var(--radius-control);
   background: var(--chrome);
   color: inherit;

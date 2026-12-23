@@ -7,7 +7,9 @@ export function hostSearchTerms(query: string) {
 export function matchesHostSearch(host: SearchableHost, terms: readonly string[]) {
   if (!terms.length) return true;
   const address = host.host.includes(":") ? `[${host.host}]:${host.port}` : `${host.host}:${host.port}`;
-  const fields = [host.name, host.user, host.host, address, `${host.user}@${address}`, ...(host.tags ?? [])].map((field) => field.toLowerCase());
+  const fields = [host.name, host.user, host.host, address, `${host.user}@${address}`, ...(host.tags ?? [])].map(
+    (field) => field.toLowerCase(),
+  );
   return terms.every((term) => fields.some((field) => field.includes(term)));
 }
 
@@ -24,7 +26,10 @@ export function groupsInScope(groups: readonly { groupId: string; parentId: stri
   return ids;
 }
 
-export function directoryGroupPath(groups: ReadonlyMap<string, { name: string; parentId: string | null }>, groupId: string | null | undefined) {
+export function directoryGroupPath(
+  groups: ReadonlyMap<string, { name: string; parentId: string | null }>,
+  groupId: string | null | undefined,
+) {
   const seen = new Set<string>();
   const names: string[] = [];
   while (groupId && !seen.has(groupId)) {

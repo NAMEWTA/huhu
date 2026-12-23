@@ -1,5 +1,12 @@
 import { EVENT_PAYLOADS, type PluginStatus } from "@huhu/contracts";
-import { browserSessionLifetime, CapabilityError, EventStream, queryKey, type EngineClient, type useQueryClient } from "@huhu/workbench";
+import {
+  browserSessionLifetime,
+  CapabilityError,
+  EventStream,
+  queryKey,
+  type EngineClient,
+  type useQueryClient,
+} from "@huhu/workbench";
 
 type Queries = ReturnType<typeof useQueryClient>;
 type Vault = { id: string; readOnly: boolean };
@@ -12,20 +19,30 @@ export function deletionScope({ vaultId, endpoint: { host } }: EngineClient) {
 }
 
 function denial(vaultId: string, plugins?: PluginStatus[], vault?: Vault, capabilities?: Catalog) {
-  if (plugins && !plugins.some((p) => p.id === "ledger" && p.desiredEnabled && p.runtimeState === "active")) return "账本插件未启用";
+  if (plugins && !plugins.some((p) => p.id === "ledger" && p.desiredEnabled && p.runtimeState === "active"))
+    return "账本插件未启用";
   if (vault && vault.id !== vaultId) return "原资料库已切换";
   if (vault && vault.readOnly !== false) return "资料库不可写";
-  if (capabilities && !required.every((name) => capabilities.some((entry) => entry.name === name))) return "账本删除权限不可用";
+  if (capabilities && !required.every((name) => capabilities.some((entry) => entry.name === name)))
+    return "账本删除权限不可用";
 }
 
 class DeletionDenied extends Error {}
 
 export function accessFailure(error: unknown) {
-  if (error instanceof DeletionDenied || (error instanceof CapabilityError && ["PERMISSION_DENIED", "UNAUTHENTICATED", "FORBIDDEN"].includes(error.code))) return error.message || "账本删除权限不可用";
+  if (
+    error instanceof DeletionDenied ||
+    (error instanceof CapabilityError && ["PERMISSION_DENIED", "UNAUTHENTICATED", "FORBIDDEN"].includes(error.code))
+  )
+    return error.message || "账本删除权限不可用";
 }
 
 export async function verifyDeletionAccess(engine: EngineClient, signal: AbortSignal) {
-  const [plugins, vault, catalog] = await Promise.all([engine.call<PluginStatus[]>("plugins.list", {}, { signal }), engine.call<Vault>("vault.info", {}, { signal }), engine.capabilities(signal)]);
+  const [plugins, vault, catalog] = await Promise.all([
+    engine.call<PluginStatus[]>("plugins.list", {}, { signal }),
+    engine.call<Vault>("vault.info", {}, { signal }),
+    engine.capabilities(signal),
+  ]);
   signal.throwIfAborted();
   if (!plugins || !vault || !catalog) throw new Error("账本权限信息不完整");
   const reason = denial(engine.vaultId, plugins, vault, catalog);
@@ -44,9 +61,14 @@ export function deletionAuthorityKeys({ vaultId, connectionGeneration }: EngineC
 // PluginFilter and QuickActionsProvider own these queries across ordinary pages.
 // Browser resync evicts vault.info. Only a fresh probe may fill that gap.
 const missingVault = "无法确认资料库是否可写";
-export function deletionAccess(engine: EngineClient, queries: Queries, verifiedVault?: Vault): { denied?: string; pending?: string } {
+export function deletionAccess(
+  engine: EngineClient,
+  queries: Queries,
+  verifiedVault?: Vault,
+): { denied?: string; pending?: string } {
   const { vaultId, endpoint } = engine;
-  if (browserSessionLifetime(endpoint)?.signal.aborted || (endpoint.host.kind === "browser" && !navigator.onLine)) return { denied: "账本连接不可用" };
+  if (browserSessionLifetime(endpoint)?.signal.aborted || (endpoint.host.kind === "browser" && !navigator.onLine))
+    return { denied: "账本连接不可用" };
   const keys = deletionAuthorityKeys(engine);
   const plugins = queries.getQueryState<PluginStatus[]>(keys.plugins);
   const info = queries.getQueryState<Vault>(keys.info);
@@ -56,7 +78,8 @@ export function deletionAccess(engine: EngineClient, queries: Queries, verifiedV
   const vault = info?.status === "success" ? info.data : info?.status === "error" ? undefined : verifiedVault;
   const denied = denial(vaultId, plugins?.data, vault, capabilities?.data);
   if (denied) return { denied };
-  if (plugins?.status !== "success" || !plugins.data || capabilities?.status !== "success" || !capabilities.data) return { pending: "无法确认账本权限" };
+  if (plugins?.status !== "success" || !plugins.data || capabilities?.status !== "success" || !capabilities.data)
+    return { pending: "无法确认账本权限" };
   if (info?.status === "error") return { pending: "无法读取资料库状态" };
   if (!vault) return { pending: missingVault };
   return {};
@@ -68,7 +91,9 @@ function cachedDenial(engine: EngineClient, queries: Queries, verifiedVault?: Va
 }
 
 export function isAuthorityQuery([vault, name]: readonly unknown[], engine: EngineClient) {
-  return vault === engine.vaultId && (name === "plugins.list" || name === "capabilities.discovered" || name === "vault.info");
+  return (
+    vault === engine.vaultId && (name === "plugins.list" || name === "capabilities.discovered" || name === "vault.info")
+  );
 }
 
 function providerGone(type: string, name: unknown, observers: number) {
@@ -132,7 +157,8 @@ export function watchDeletionConnection(engine: EngineClient, queries: Queries, 
       if (event.type === "engine.closing") ended();
       if (event.type === "plugin.stateChanged") {
         const change = EVENT_PAYLOADS["plugin.stateChanged"].safeParse(event.payload);
-        if (change.success && change.data.id === "ledger" && change.data.state !== "active") invalidate("账本插件已停用");
+        if (change.success && change.data.id === "ledger" && change.data.state !== "active")
+          invalidate("账本插件已停用");
       }
     },
   });

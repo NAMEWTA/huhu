@@ -112,17 +112,35 @@ export function NoteInspector({
         <IconButton icon={X} label="关闭文档详情" data-testid="note-inspector-close" onClick={onClose} />
       </header>
       <div className="notes-inspector-nav">
-        <ChoiceSegmented label="详情分区" value={tab} onChange={(id) => setTab(id as InspectorTab)} items={(Object.keys(labels) as InspectorTab[]).map((id) => ({ id, label: labels[id] }))} />
+        <ChoiceSegmented
+          label="详情分区"
+          value={tab}
+          onChange={(id) => setTab(id as InspectorTab)}
+          items={(Object.keys(labels) as InspectorTab[]).map((id) => ({ id, label: labels[id] }))}
+        />
       </div>
-      <CrossfadeSwitch className="notes-inspector-switch" paneClassName="notes-inspector-pane" activeKey={tab} panes={[{ key: tab, node: panel }]} />
+      <CrossfadeSwitch
+        className="notes-inspector-switch"
+        paneClassName="notes-inspector-pane"
+        activeKey={tab}
+        panes={[{ key: tab, node: panel }]}
+      />
     </aside>
   );
 }
 
 /** 关联任务：只在“关联”分区打开时才查询（Vault 很大时 notes.list 不便宜）；插件停用时对应查询失败，分区不显示。 */
 function RelatedSections({ path, onNavigate }: { path: string; onNavigate?: ((module: string) => void) | undefined }) {
-  const tasks = useCapability<{ id: string; title: string; status: string; references: { kind: string; path: string }[] }[]>("tasks.list", { category: "all" });
-  const relatedTasks = (tasks.data ?? []).filter((x) => x.references.some((r) => r.path === path || (r.kind === "folder" && r.path !== "" && path.startsWith(r.path.endsWith("/") ? r.path : `${r.path}/`))));
+  const tasks = useCapability<
+    { id: string; title: string; status: string; references: { kind: string; path: string }[] }[]
+  >("tasks.list", { category: "all" });
+  const relatedTasks = (tasks.data ?? []).filter((x) =>
+    x.references.some(
+      (r) =>
+        r.path === path ||
+        (r.kind === "folder" && r.path !== "" && path.startsWith(r.path.endsWith("/") ? r.path : `${r.path}/`)),
+    ),
+  );
   return (
     <>
       {!tasks.isError ? (

@@ -43,84 +43,121 @@ export class PublicForwarding {
     private readonly changed: (id: string) => void,
   ) {}
 
-  async start(context: CapabilityContext, input: z.infer<typeof StartOwnedForward> & { runId?: string }, resume = false) {
+  async start(
+    context: CapabilityContext,
+    input: z.infer<typeof StartOwnedForward> & { runId?: string },
+    resume = false,
+  ) {
     const { id, expectedRevision, hostId, routeRevision, attemptId, runId, intentKey } = input;
     const binding = { hostId, routeRevision, attemptId };
     const owner = externalSshOwner(context);
     const authorize = () => {
       const connection = this.connections.connection(context, binding);
       const rule = this.rules.require({ id, expectedRevision });
-      if (rule.hostId !== hostId || rule.boundTarget !== connection.targetIdentity) throw errors.notFound("当前授权内的原 SSH 转发规则");
+      if (rule.hostId !== hostId || rule.boundTarget !== connection.targetIdentity)
+        throw errors.notFound("当前授权内的原 SSH 转发规则");
       return { connection, rule };
     };
     const initial = authorize();
     const { hostIds } = initial.connection;
-    const fixed = initial.rule.mode !== "remote" && initial.rule.listenPort !== 0 && Boolean(context.sshManagementGrant?.());
+    const fixed =
+      initial.rule.mode !== "remote" && initial.rule.listenPort !== 0 && Boolean(context.sshManagementGrant?.());
     const authorized = () => hasSshHosts(context, hostIds) && (!fixed || Boolean(context.sshManagementGrant?.()));
-    const receipt = await this.intentStore().run(context, resume ? "ssh.forwarding.runs.resume" : "ssh.forwarding.runs.start", {
-      hosts: hostIds,
-      requiresManagement: fixed,
-      intentKey,
-      input: { id, expectedRevision, ...binding, runId },
-      output: Receipt,
-      authorize: () => authorize().connection.hostIds,
-      run: async (check) => {
-        if (resume) {
-          const prior = runId && this.owned(context, runId, input);
-          if (!prior || prior.view.state !== "interrupted" || !prior.resume || prior.binding.routeRevision !== routeRevision || prior.binding.attemptId === attemptId) {
-            throw errors.notFound("原可恢复的 SSH 转发");
+    const receipt = await this.intentStore().run(
+      context,
+      resume ? "ssh.forwarding.runs.resume" : "ssh.forwarding.runs.start",
+      {
+        hosts: hostIds,
+        requiresManagement: fixed,
+        intentKey,
+        input: { id, expectedRevision, ...binding, runId },
+        output: Receipt,
+        authorize: () => authorize().connection.hostIds,
+        run: async (check) => {
+          if (resume) {
+            const prior = runId && this.owned(context, runId, input);
+            if (
+              !prior ||
+              prior.view.state !== "interrupted" ||
+              !prior.resume ||
+              prior.binding.routeRevision !== routeRevision ||
+              prior.binding.attemptId === attemptId
+            ) {
+              throw errors.notFound("原可恢复的 SSH 转发");
+            }
           }
-        }
-        const existing = [...this.runs.values()].filter((run) => live.has(run.view.state));
-        if (existing.some((run) => run.owner === owner && run.view.ruleId === id && run.binding.attemptId === attemptId)) throw errors.invalidInput("此连接已运行该 SSH 转发规则");
-        if (existing.length >= 16 || existing.filter((run) => run.owner === owner).length >= 4) throw errors.invalidInput("SSH 转发运行数量已达上限");
-        if (this.runs.size >= 64) {
-          for (const [key, run] of this.runs) {
-            if (!live.has(run.view.state) && run.view.state !== "interrupted") this.runs.delete(key);
-            if (this.runs.size < 64) break;
+          const existing = [...this.runs.values()].filter((run) => live.has(run.view.state));
+          if (
+            existing.some((run) => run.owner === owner && run.view.ruleId === id && run.binding.attemptId === attemptId)
+          )
+            throw errors.invalidInput("此连接已运行该 SSH 转发规则");
+          if (existing.length >= 16 || existing.filter((run) => run.owner === owner).length >= 4)
+            throw errors.invalidInput("SSH 转发运行数量已达上限");
+          if (this.runs.size >= 64) {
+            for (const [key, run] of this.runs) {
+              if (!live.has(run.view.state) && run.view.state !== "interrupted") this.runs.delete(key);
+              if (this.runs.size < 64) break;
+            }
+            if (this.runs.size >= 64) throw errors.invalidInput("SSH 转发历史已满");
           }
-          if (this.runs.size >= 64) throw errors.invalidInput("SSH 转发历史已满");
-        }
-        const { connection, rule } = authorize();
-        const listener = new ForwardListener(rule.mode === "remote" || fixed ? rule : { ...rule, listenPort: 0 }, connection.client);
-        const view: ForwardRun = { id: randomUUID(), ruleId: id, revision: expectedRevision, source: "external", state: "starting", active: 0, accepted: 0, uploaded: 0, downloaded: 0 };
-        const opening = listener.open(AbortSignal.any([connection.signal, context.signal]));
-        const lost = () => {
-          if (!authorized()) run.revoked = true;
-          void this.close(run, run.revoked || !run.resume ? "stopped" : "interrupted").catch(() => undefined);
-        };
-        const run: Owned = {
-          owner,
-          binding,
-          hostIds,
-          authorized,
-          view,
-          resume: rule.resume,
-          listener,
-          opening,
-          transport: connection.signal,
-          detach: () => connection.signal.removeEventListener("abort", lost),
-        };
-        this.runs.set(view.id, run);
-        connection.signal.addEventListener("abort", lost, { once: true });
-        this.changed(view.id);
-        try {
-          const address = await opening;
-          check();
-          if (run.closing) throw new HuhuError("SSH_DISCONNECTED", "SSH 转发已关闭");
-          listener.enable();
-          run.view = { ...view, state: "running", listener: address };
+          const { connection, rule } = authorize();
+          const listener = new ForwardListener(
+            rule.mode === "remote" || fixed ? rule : { ...rule, listenPort: 0 },
+            connection.client,
+          );
+          const view: ForwardRun = {
+            id: randomUUID(),
+            ruleId: id,
+            revision: expectedRevision,
+            source: "external",
+            state: "starting",
+            active: 0,
+            accepted: 0,
+            uploaded: 0,
+            downloaded: 0,
+          };
+          const opening = listener.open(AbortSignal.any([connection.signal, context.signal]));
+          const lost = () => {
+            if (!authorized()) run.revoked = true;
+            void this.close(run, run.revoked || !run.resume ? "stopped" : "interrupted").catch(() => undefined);
+          };
+          const run: Owned = {
+            owner,
+            binding,
+            hostIds,
+            authorized,
+            view,
+            resume: rule.resume,
+            listener,
+            opening,
+            transport: connection.signal,
+            detach: () => connection.signal.removeEventListener("abort", lost),
+          };
+          this.runs.set(view.id, run);
+          connection.signal.addEventListener("abort", lost, { once: true });
           this.changed(view.id);
-          return { id: view.id };
-        } catch (error) {
-          await this.close(run, "failed");
-          if (error instanceof HuhuError) throw error;
-          throw new HuhuError("INTERNAL", "SSH 转发启动结果待核实", { retryable: false, details: { outcome: "unknown" } });
-        }
+          try {
+            const address = await opening;
+            check();
+            if (run.closing) throw new HuhuError("SSH_DISCONNECTED", "SSH 转发已关闭");
+            listener.enable();
+            run.view = { ...view, state: "running", listener: address };
+            this.changed(view.id);
+            return { id: view.id };
+          } catch (error) {
+            await this.close(run, "failed");
+            if (error instanceof HuhuError) throw error;
+            throw new HuhuError("INTERNAL", "SSH 转发启动结果待核实", {
+              retryable: false,
+              details: { outcome: "unknown" },
+            });
+          }
+        },
       },
-    });
+    );
     const run = this.runs.get(receipt.id);
-    if (!run) throw new HuhuError("INTERNAL", "原 SSH 转发结果待核实", { retryable: false, details: { outcome: "unknown" } });
+    if (!run)
+      throw new HuhuError("INTERNAL", "原 SSH 转发结果待核实", { retryable: false, details: { outcome: "unknown" } });
     return this.snapshot(this.owned(context, receipt.id, input));
   }
 
@@ -168,7 +205,8 @@ export class PublicForwarding {
   }
 
   assertInactive(ruleId: string) {
-    if ([...this.runs.values()].some((run) => run.view.ruleId === ruleId && live.has(run.view.state))) throw errors.permissionDenied("转发规则仍在使用");
+    if ([...this.runs.values()].some((run) => run.view.ruleId === ruleId && live.has(run.view.state)))
+      throw errors.permissionDenied("转发规则仍在使用");
   }
 
   revalidateRules() {
@@ -193,7 +231,12 @@ export class PublicForwarding {
 
   private owned(context: CapabilityContext, runId: string, rule: z.infer<typeof ForwardRevision>): Owned {
     const run = this.runs.get(runId);
-    if (run?.owner !== externalSshOwner(context) || run.view.ruleId !== rule.id || run.view.revision !== rule.expectedRevision) throw errors.notFound("SSH 转发运行");
+    if (
+      run?.owner !== externalSshOwner(context) ||
+      run.view.ruleId !== rule.id ||
+      run.view.revision !== rule.expectedRevision
+    )
+      throw errors.notFound("SSH 转发运行");
     assertSshHosts(context, run.hostIds);
     if (run.revoked) throw errors.permissionDenied("SSH 主机授权");
     readBoundRoute(this.files, context, run.binding);

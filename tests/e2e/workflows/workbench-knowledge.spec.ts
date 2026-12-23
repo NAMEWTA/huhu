@@ -5,7 +5,8 @@ import { openApp } from "../helpers/launch.js";
 import { treeItem, treeSettled } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
-const navigate = (page: Page, name: string) => page.locator('[data-region="rail"]').getByRole("button", { name, exact: true }).click();
+const navigate = (page: Page, name: string) =>
+  page.locator('[data-region="rail"]').getByRole("button", { name, exact: true }).click();
 
 async function openEditorSettings(page: Page) {
   await navigate(page, "设置");
@@ -22,7 +23,8 @@ async function openKnowledge(page: Page, filename: string) {
 
 test("UX01：混合 Markdown 三种模式铺满知识库编辑区并保留焦点", async () => {
   const filename = "编辑排版.md";
-  const markdown = "# 排版验收\n\n中文正文与选择范围。\n\n> 引用内容\n\n- 普通列表\n- [x] 已完成清单\n\n```text\n原始代码\n```\n\n![[进度记录]]\n\n末段。\n";
+  const markdown =
+    "# 排版验收\n\n中文正文与选择范围。\n\n> 引用内容\n\n- 普通列表\n- [x] 已完成清单\n\n```text\n原始代码\n```\n\n![[进度记录]]\n\n末段。\n";
   const { app, page, vault, close } = await openApp({}, (root) => {
     writeFileSync(path.join(root, filename), markdown);
     writeFileSync(path.join(root, "进度记录.md"), "## 进度记录\n\n已整理 7 / 10。\n");
@@ -40,11 +42,16 @@ test("UX01：混合 Markdown 三种模式铺满知识库编辑区并保留焦点
       .poll(() =>
         rich.evaluate((element) => {
           const pane = element.closest("[data-testid=markdown-editor]")!;
-          return { outline: getComputedStyle(element).outlineStyle, fillsPane: element.getBoundingClientRect().width >= pane.getBoundingClientRect().width * 0.8 };
+          return {
+            outline: getComputedStyle(element).outlineStyle,
+            fillsPane: element.getBoundingClientRect().width >= pane.getBoundingClientRect().width * 0.8,
+          };
         }),
       )
       .toEqual({ outline: "none", fillsPane: true });
-    await expect.poll(() => editor.evaluate((element) => getComputedStyle(element, "::before").borderBlockStartWidth)).toBe("2px");
+    await expect
+      .poll(() => editor.evaluate((element) => getComputedStyle(element, "::before").borderBlockStartWidth))
+      .toBe("2px");
 
     const toolbar = page.getByTestId("note-toolbar");
     await toolbar.getByRole("tab", { name: "源码" }).click();
@@ -81,7 +88,10 @@ test("UX02：区分保存失败和未确认，保留中文输入并核实原保�
       if (route.request().postDataJSON()?.capability !== "notes.save") return route.continue();
       saves++;
       if (saves === 1) {
-        return route.fulfill({ status: 200, json: { ok: false, error: { code: "INTERNAL", message: "合成的保存失败" } } });
+        return route.fulfill({
+          status: 200,
+          json: { ok: false, error: { code: "INTERNAL", message: "合成的保存失败" } },
+        });
       }
       if (saves === 3) {
         const response = await route.fetch();

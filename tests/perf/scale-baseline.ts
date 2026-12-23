@@ -9,11 +9,19 @@ export const children = Array.from({ length: 200 }, (_, i) => `${folder}/笔记$
 export const target = children[0]!;
 export const query = "笔记9999";
 export const hitPath = "文件夹49/笔记9999.md";
-export const prefix = ["冷启动到工作台可交互", "打开 1 MiB Markdown", "编辑输入延迟", "任务列表 1,000 行滚动", "终端吞吐：10 MiB"];
+export const prefix = [
+  "冷启动到工作台可交互",
+  "打开 1 MiB Markdown",
+  "编辑输入延迟",
+  "任务列表 1,000 行滚动",
+  "终端吞吐：10 MiB",
+];
 
 // A completed prefix can miss a timing budget. Keep measuring the subsequent
 // launch, but flag that pair and fail the run. Any other failure stops sampling.
-export function prefixFailures(results: { title: string; status: string; error?: { stack?: string }; errors: unknown[] }[]) {
+export function prefixFailures(
+  results: { title: string; status: string; error?: { stack?: string }; errors: unknown[] }[],
+) {
   assert.equal(results.length, prefix.length);
   const failures: string[] = [];
   for (const [index, result] of results.entries()) {
@@ -21,21 +29,33 @@ export function prefixFailures(results: { title: string; status: string; error?:
     if (result.status === "passed" && !result.errors.length) continue;
     const timingOnly = result.errors.length === 1 && /at atMost \(.*perf\.spec\.ts:/.test(result.error?.stack ?? "");
     // Only document open and typing end at the budget assertion. The terminal still needs its exit check.
-    assert((index === 1 || index === 2) && result.status === "failed" && timingOnly, `Incomplete prefix: ${result.title}`);
+    assert(
+      (index === 1 || index === 2) && result.status === "failed" && timingOnly,
+      `Incomplete prefix: ${result.title}`,
+    );
     failures.push(result.title);
   }
   return failures;
 }
 
 export function schedule(diagnostic: boolean) {
-  return Array.from({ length: diagnostic ? 1 : 5 }, (_, i) => ["alone", "after"].map((arm) => ({ id: `${i + 1}-${arm}`, arm }))).flat();
+  return Array.from({ length: diagnostic ? 1 : 5 }, (_, i) =>
+    ["alone", "after"].map((arm) => ({ id: `${i + 1}-${arm}`, arm })),
+  ).flat();
 }
 
 export function summarize(samples: { arm: string; treeMs: number | null; failure: string | null }[]) {
   return ["alone", "after"].map((arm) => {
     const rows = samples.filter((s) => s.arm === arm);
     const times = rows.flatMap((s) => (s.treeMs === null ? [] : [s.treeMs]));
-    return { arm, times, missing: rows.length - times.length, failures: rows.filter((s) => s.failure !== null).length, over: times.filter((ms) => ms > treeBudgetMs).length, maxMs: times.length ? Math.max(...times) : null };
+    return {
+      arm,
+      times,
+      missing: rows.length - times.length,
+      failures: rows.filter((s) => s.failure !== null).length,
+      over: times.filter((ms) => ms > treeBudgetMs).length,
+      maxMs: times.length ? Math.max(...times) : null,
+    };
   });
 }
 

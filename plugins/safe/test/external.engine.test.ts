@@ -2,7 +2,16 @@ import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -14,11 +23,28 @@ import { writeLegacyItem } from "./legacy-fixture.js";
 import { signal } from "./signal.js";
 
 const cliDir = path.resolve(import.meta.dirname, "../../../apps/cli");
-const sessionOf = ({ instanceId, generation, callerProof }: Status) => ({ instanceId, generation, ...(callerProof && { callerProof }) });
+const sessionOf = ({ instanceId, generation, callerProof }: Status) => ({
+  instanceId,
+  generation,
+  ...(callerProof && { callerProof }),
+});
 type Status = { instanceId: string; generation: number; callerProof?: string; locked: boolean };
 type Created = { entryId: string; revision: number; accountIds: string[] };
-type Entry = { entryId: string; revision: number; name: string; accounts: { accountId: string; hasPassword: boolean }[] };
-type Rpc = { id: number; result?: { tools?: { name: string }[]; structuredContent?: { data?: unknown }; isError?: boolean; content?: Array<{ text?: string }> } };
+type Entry = {
+  entryId: string;
+  revision: number;
+  name: string;
+  accounts: { accountId: string; hasPassword: boolean }[];
+};
+type Rpc = {
+  id: number;
+  result?: {
+    tools?: { name: string }[];
+    structuredContent?: { data?: unknown };
+    isError?: boolean;
+    content?: Array<{ text?: string }>;
+  };
+};
 
 function urlOf(engine: RunningEngine) {
   return `http://127.0.0.1:${engine.port}`;
@@ -29,11 +55,24 @@ function success<T>(reply: CapabilityResult<unknown>): T {
   return reply.data as T;
 }
 
-function requestResponse(engine: RunningEngine, token: string, capability: string, input: unknown = {}, key: string = randomUUID(), intentKey?: string) {
+function requestResponse(
+  engine: RunningEngine,
+  token: string,
+  capability: string,
+  input: unknown = {},
+  key: string = randomUUID(),
+  intentKey?: string,
+) {
   return fetch(`${urlOf(engine)}/api/v1/call`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-    body: JSON.stringify({ capability, input, requestId: randomUUID(), idempotencyKey: key, ...(intentKey && { intentKey }) }),
+    body: JSON.stringify({
+      capability,
+      input,
+      requestId: randomUUID(),
+      idempotencyKey: key,
+      ...(intentKey && { intentKey }),
+    }),
   });
 }
 
@@ -43,7 +82,12 @@ async function request(...args: Parameters<typeof requestResponse>) {
   return CapabilityResultSchema.parse(await response.json());
 }
 
-async function fixture(run: (open: (options?: { webAssetsDir?: string; mcp?: true }) => Promise<RunningEngine>, temp: string) => Promise<void>) {
+async function fixture(
+  run: (
+    open: (options?: { webAssetsDir?: string; mcp?: true }) => Promise<RunningEngine>,
+    temp: string,
+  ) => Promise<void>,
+) {
   const parent = realpathSync.native(tmpdir());
   const temp = mkdtempSync(path.join(parent, "huhu-safe-external-"));
   const engines: RunningEngine[] = [];
@@ -64,7 +108,11 @@ async function fixture(run: (open: (options?: { webAssetsDir?: string; mcp?: tru
     vi.restoreAllMocks();
     for (const engine of engines) {
       await engine.shutdown();
-      if (path.dirname(engine.vault.root) === parent && path.basename(engine.vault.root).startsWith("huhu-safe-external-vault-")) rmSync(engine.vault.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      if (
+        path.dirname(engine.vault.root) === parent &&
+        path.basename(engine.vault.root).startsWith("huhu-safe-external-vault-")
+      )
+        rmSync(engine.vault.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
     rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
@@ -75,12 +123,17 @@ function expectCode(reply: CapabilityResult<unknown>, code: string) {
 }
 
 async function started<T>(entered: Promise<void>, operation: Promise<T>) {
-  if (!(await Promise.race([entered.then(() => true), operation.then(() => false)]))) throw new Error("Safe fixture completed before reaching the intended boundary");
+  if (!(await Promise.race([entered.then(() => true), operation.then(() => false)])))
+    throw new Error("Safe fixture completed before reaching the intended boundary");
 }
 
 function cliProcess(args: string[]) {
   const tsx = createRequire(path.join(cliDir, "package.json")).resolve("tsx/cli");
-  return spawn(process.execPath, [tsx, path.join(cliDir, "src/bin.ts"), ...args], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true, timeout: 20_000 });
+  return spawn(process.execPath, [tsx, path.join(cliDir, "src/bin.ts"), ...args], {
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+    timeout: 20_000,
+  });
 }
 
 async function cli(engine: RunningEngine, capability: string, input: unknown) {
@@ -122,28 +175,46 @@ engineTest(
       const allow = async (capability: string, exposed: boolean) => {
         expect(success(await desktop("gateway.update", { capability, exposed }))).toMatchObject({ exposed });
       };
-      const makeHttp = async () => success<{ token: string; id: string }>(await desktop("access.keys.create", { purpose: "tool", name: "safe synthetic tool" }));
+      const makeHttp = async () =>
+        success<{ token: string; id: string }>(
+          await desktop("access.keys.create", { purpose: "tool", name: "safe synthetic tool" }),
+        );
       const http = await makeHttp();
       const other = await makeHttp();
       const httpCall = (name: string, input: unknown = {}, key?: string) => request(e, http.token, name, input, key);
-      const discovery = async (token: string) => ((await (await fetch(`${urlOf(e)}/api/v1/capabilities`, { headers: { authorization: `Bearer ${token}` } })).json()) as { name: string }[]).map(({ name }) => name);
+      const discovery = async (token: string) =>
+        (
+          (await (
+            await fetch(`${urlOf(e)}/api/v1/capabilities`, { headers: { authorization: `Bearer ${token}` } })
+          ).json()) as { name: string }[]
+        ).map(({ name }) => name);
 
       const masterPassword = randomUUID(),
         secret = randomUUID(),
         otherSecret = randomUUID(),
         replacement = randomUUID();
-      const legacy = await writeLegacyItem(e.vault.root, { masterPassword, value: randomUUID(), type: "token", allowedModules: ["ssh"] });
+      const legacy = await writeLegacyItem(e.vault.root, {
+        masterPassword,
+        value: randomUUID(),
+        type: "token",
+        allowedModules: ["ssh"],
+      });
       const originalLegacy = [legacy.metadataPath, legacy.sealedPath].map((file) => readFileSync(file));
       expectCode(await desktop("safe.items.save", { allowedModules: ["ssh"] }), "CAPABILITY_NOT_FOUND");
       expectCode(await desktop("safe.items.reveal", { id: legacy.id }), "CAPABILITY_NOT_FOUND");
       // Use an independently created current-format Safe for the cross-entry test.
       const live = await open({ mcp: true });
       const control = (name: string, input: unknown = {}) => request(live, live.rendererToken, name, input);
-      const set = async (capability: string, exposed: boolean) => success(await control("gateway.update", { capability, exposed }));
-      const auth = async () => success<{ token: string; id: string }>(await control("access.keys.create", { purpose: "tool", name: "safe synthetic tool" }));
+      const set = async (capability: string, exposed: boolean) =>
+        success(await control("gateway.update", { capability, exposed }));
+      const auth = async () =>
+        success<{ token: string; id: string }>(
+          await control("access.keys.create", { purpose: "tool", name: "safe synthetic tool" }),
+        );
       const principal = await auth(),
         otherPrincipal = await auth();
-      const external = (name: string, input: unknown = {}, key?: string) => request(live, principal.token, name, input, key);
+      const external = (name: string, input: unknown = {}, key?: string) =>
+        request(live, principal.token, name, input, key);
       const externalSession = async () => sessionOf(success<Status>(await external("safe.status")));
       expect((await discovery(http.token)).some((name) => name.startsWith("safe."))).toBe(false);
       expectCode(await httpCall("safe.accounts.reveal"), "CAPABILITY_NOT_EXPOSED");
@@ -174,10 +245,22 @@ engineTest(
       const session = await externalSession();
       const subject = { session, entryId, accountId };
       const detail = success<Entry>(await external("safe.entries.get", { session, entryId }));
-      expect(detail).toMatchObject({ entryId, name, accounts: created.accountIds.map((id) => ({ accountId: id, hasPassword: true })) });
+      expect(detail).toMatchObject({
+        entryId,
+        name,
+        accounts: created.accountIds.map((id) => ({ accountId: id, hasPassword: true })),
+      });
       expect(detail.accounts.every((account) => !Object.hasOwn(account, "password"))).toBe(true);
       expectCode(await external("safe.accounts.reveal", subject), "CAPABILITY_NOT_EXPOSED");
-      expectCode(await external("safe.entries.update", { session, entryId, expectedRevision: detail.revision, name: "HTTP fixture name" }), "CAPABILITY_NOT_EXPOSED");
+      expectCode(
+        await external("safe.entries.update", {
+          session,
+          entryId,
+          expectedRevision: detail.revision,
+          name: "HTTP fixture name",
+        }),
+        "CAPABILITY_NOT_EXPOSED",
+      );
       expectCode(
         await control("gateway.policy.preview", {
           changes: [
@@ -187,14 +270,19 @@ engineTest(
         }),
         "INVALID_INPUT",
       );
-      const policy = success<{ targets: { capability: string; risk: string }[] }>(await control("gateway.policy.preview", { changes: [{ capability: "safe.accounts.reveal", exposed: true }] }));
+      const policy = success<{ targets: { capability: string; risk: string }[] }>(
+        await control("gateway.policy.preview", { changes: [{ capability: "safe.accounts.reveal", exposed: true }] }),
+      );
       expect(policy.targets).toMatchObject([{ capability: "safe.accounts.reveal", risk: "high" }]);
       await set("safe.accounts.reveal", true);
       const key = randomUUID();
       const revealed = success<{ password: string }>(await external("safe.accounts.reveal", subject, key));
       expect(revealed.password === secret).toBe(true);
       expectCode(await request(live, otherPrincipal.token, "safe.accounts.reveal", subject, key), "PERMISSION_DENIED");
-      expectCode(await request(live, principal.token, "safe.accounts.reveal", subject, randomUUID(), randomUUID()), "INVALID_INPUT");
+      expectCode(
+        await request(live, principal.token, "safe.accounts.reveal", subject, randomUUID(), randomUUID()),
+        "INVALID_INPUT",
+      );
 
       await set("safe.entries.update", true);
       const httpEdit = { session, entryId, expectedRevision: detail.revision, name: "HTTP fixture name" };
@@ -206,13 +294,28 @@ engineTest(
       await set("safe.entries.update", true);
 
       const cliSession = sessionOf(success<Status>(await cli(live, "safe.status", {})));
-      const afterCli = success<{ revision: number }>(await cli(live, "safe.entries.update", { session: cliSession, entryId, expectedRevision: afterHttp.revision, name: "CLI fixture name" }));
+      const afterCli = success<{ revision: number }>(
+        await cli(live, "safe.entries.update", {
+          session: cliSession,
+          entryId,
+          expectedRevision: afterHttp.revision,
+          name: "CLI fixture name",
+        }),
+      );
       await set("safe.accounts.update", true);
       const accountSaved = success<{ revision: number; hasPassword: boolean }>(
-        await cli(live, "safe.accounts.update", { session: cliSession, entryId, accountId, expectedRevision: afterCli.revision, password: { kind: "set", value: replacement } }),
+        await cli(live, "safe.accounts.update", {
+          session: cliSession,
+          entryId,
+          accountId,
+          expectedRevision: afterCli.revision,
+          password: { kind: "set", value: replacement },
+        }),
       );
       expect(accountSaved.hasPassword).toBe(true);
-      expect(success<{ password: string }>(await external("safe.accounts.reveal", subject, key)).password === replacement).toBe(true);
+      expect(
+        success<{ password: string }>(await external("safe.accounts.reveal", subject, key)).password === replacement,
+      ).toBe(true);
 
       success(await control("gateway.mcp.update", { enabled: true }));
       const endpoint = `${urlOf(live)}/mcp`;
@@ -230,40 +333,86 @@ engineTest(
         return reply.result.structuredContent.data as T;
       };
       expect((await mcp("tools/list")).result?.tools?.some(({ name }) => name === "safe_accounts_reveal")).toBe(true);
-      expect((await mcp("tools/call", { name: "safe_accounts_reveal", arguments: subject })).result?.isError).toBe(true);
+      expect((await mcp("tools/call", { name: "safe_accounts_reveal", arguments: subject })).result?.isError).toBe(
+        true,
+      );
       const mcpSession = sessionOf(data<Status>(await mcp("tools/call", { name: "safe_status", arguments: {} })));
-      const viaMcp = data<{ revision: number }>(await mcp("tools/call", { name: "safe_entries_update", arguments: { session: mcpSession, entryId, expectedRevision: accountSaved.revision, name: "HTTP MCP fixture name" } }));
-      expect(data<{ password: string }>(await mcp("tools/call", { name: "safe_accounts_reveal", arguments: { ...subject, session: mcpSession } })).password === replacement).toBe(true);
+      const viaMcp = data<{ revision: number }>(
+        await mcp("tools/call", {
+          name: "safe_entries_update",
+          arguments: {
+            session: mcpSession,
+            entryId,
+            expectedRevision: accountSaved.revision,
+            name: "HTTP MCP fixture name",
+          },
+        }),
+      );
+      expect(
+        data<{ password: string }>(
+          await mcp("tools/call", { name: "safe_accounts_reveal", arguments: { ...subject, session: mcpSession } }),
+        ).password === replacement,
+      ).toBe(true);
 
       const send = client(await openMcpSession(endpoint, principal.token));
-      expect((await send("tools/call", { name: "safe_accounts_reveal", arguments: { ...subject, session: mcpSession } })).result?.isError).toBe(true);
+      expect(
+        (await send("tools/call", { name: "safe_accounts_reveal", arguments: { ...subject, session: mcpSession } }))
+          .result?.isError,
+      ).toBe(true);
       expect((await send("tools/list")).result?.tools?.some(({ name }) => name === "safe_entries_update")).toBe(true);
       const otherSession = sessionOf(data<Status>(await send("tools/call", { name: "safe_status", arguments: {} })));
-      const saved = data<{ revision: number }>(await send("tools/call", { name: "safe_entries_update", arguments: { session: otherSession, entryId, expectedRevision: viaMcp.revision, name: "second HTTP MCP fixture name" } }));
+      const saved = data<{ revision: number }>(
+        await send("tools/call", {
+          name: "safe_entries_update",
+          arguments: {
+            session: otherSession,
+            entryId,
+            expectedRevision: viaMcp.revision,
+            name: "second HTTP MCP fixture name",
+          },
+        }),
+      );
       expect(saved.revision).toBe(viaMcp.revision + 1);
       const args = { session: otherSession, entryId, accountId };
-      expect(data<{ password: string }>(await send("tools/call", { name: "safe_accounts_reveal", arguments: args })).password === replacement).toBe(true);
+      expect(
+        data<{ password: string }>(await send("tools/call", { name: "safe_accounts_reveal", arguments: args }))
+          .password === replacement,
+      ).toBe(true);
       await set("safe.accounts.reveal", false);
       const denied = await send("tools/call", { name: "safe_accounts_reveal", arguments: args });
       expect(denied.result?.isError).toBe(true);
       expect(JSON.stringify(denied).includes(replacement)).toBe(false);
       expectCode(await external("safe.accounts.reveal", subject, key), "CAPABILITY_NOT_EXPOSED");
-      expect(success<Entry>(await external("safe.entries.get", { session, entryId })).name).toBe("second HTTP MCP fixture name");
+      expect(success<Entry>(await external("safe.entries.get", { session, entryId })).name).toBe(
+        "second HTTP MCP fixture name",
+      );
 
       await set("safe.accounts.reveal", true);
       await set("safe.unlock", true);
       success(await control("safe.lock"));
       expectCode(await external("safe.accounts.reveal", subject, key), "SAFE_LOCKED");
       const unlockInput = { session: await externalSession(), password: masterPassword };
-      expect(success(await cli(live, "safe.unlock", { ...unlockInput, session: sessionOf(success<Status>(await cli(live, "safe.status", {}))) }))).toEqual({ ok: true });
+      expect(
+        success(
+          await cli(live, "safe.unlock", {
+            ...unlockInput,
+            session: sessionOf(success<Status>(await cli(live, "safe.status", {}))),
+          }),
+        ),
+      ).toEqual({ ok: true });
       expectCode(await external("safe.unlock", unlockInput, key), "SAFE_LOCKED");
       const rebound = await externalSession();
-      expect(success<{ password: string }>(await external("safe.accounts.reveal", { ...subject, session: rebound }, key)).password === replacement).toBe(true);
+      expect(
+        success<{ password: string }>(await external("safe.accounts.reveal", { ...subject, session: rebound }, key))
+          .password === replacement,
+      ).toBe(true);
       await allow("safe.accounts.reveal", true);
       expectCode(await httpCall("safe.accounts.reveal", { ...subject, session: rebound }, key), "SAFE_LOCKED");
       const log = path.join(live.vault.runtimeDir, "idempotency.ndjson");
       expect(existsSync(log) && /safe\.(entries|accounts|unlock)/.test(readFileSync(log, "utf8"))).toBe(false);
-      expect(containsPrivateBytes(live.vault.root, [masterPassword, secret, otherSecret, replacement, session.callerProof!])).toBe(false);
+      expect(
+        containsPrivateBytes(live.vault.root, [masterPassword, secret, otherSecret, replacement, session.callerProof!]),
+      ).toBe(false);
     });
   },
   60_000,
@@ -275,14 +424,24 @@ engineTest(
     await fixture(async (open) => {
       const e = await open({ mcp: true });
       const desktop = (name: string, input: unknown = {}) => request(e, e.rendererToken, name, input);
-      const allow = async (name: string, exposed: boolean) => success(await desktop("gateway.update", { capability: name, exposed }));
+      const allow = async (name: string, exposed: boolean) =>
+        success(await desktop("gateway.update", { capability: name, exposed }));
       const master = randomUUID(),
         marker = randomUUID();
       success(await desktop("safe.setup", { password: master }));
       const own = sessionOf(success<Status>(await desktop("safe.status")));
-      const made = success<Created>(await desktop("safe.entries.create", { session: own, expectedRevision: 0, name: "Revocation fixture", accounts: [{ account: "fixture", password: marker }] }));
+      const made = success<Created>(
+        await desktop("safe.entries.create", {
+          session: own,
+          expectedRevision: 0,
+          name: "Revocation fixture",
+          accounts: [{ account: "fixture", password: marker }],
+        }),
+      );
       for (const name of ["safe.status", "safe.entries.update", "safe.accounts.reveal"]) await allow(name, true);
-      const { token } = success<{ token: string }>(await desktop("access.keys.create", { purpose: "tool", name: "revocation fixture" }));
+      const { token } = success<{ token: string }>(
+        await desktop("access.keys.create", { purpose: "tool", name: "revocation fixture" }),
+      );
       const outside = (name: string, input: unknown = {}, key?: string) => request(e, token, name, input, key);
       const session = sessionOf(success<Status>(await outside("safe.status")));
       const entry = { session, entryId: made.entryId };
@@ -314,14 +473,18 @@ engineTest(
       expectCode(await outside("safe.entries.update", edit, key), "CAPABILITY_NOT_EXPOSED");
 
       const original = Safe.prototype.revealAccount;
-      const reveal = (key: string) => outside("safe.accounts.reveal", { ...entry, accountId: made.accountIds[0]! }, key);
+      const reveal = (key: string) =>
+        outside("safe.accounts.reveal", { ...entry, accountId: made.accountIds[0]! }, key);
       expectCode(await outside("safe.entries.summaryList", { session }), "CAPABILITY_NOT_EXPOSED");
       const guarded = vi.spyOn(Safe.prototype, "revealAccount");
       try {
         await allow("safe.accounts.reveal", false);
         expectCode(await reveal(randomUUID()), "CAPABILITY_NOT_EXPOSED");
         await allow("safe.accounts.reveal", true);
-        expectCode(await outside("safe.accounts.reveal", { ...entry, session: own, accountId: made.accountIds[0]! }), "PERMISSION_DENIED");
+        expectCode(
+          await outside("safe.accounts.reveal", { ...entry, session: own, accountId: made.accountIds[0]! }),
+          "PERMISSION_DENIED",
+        );
         expect(guarded).not.toHaveBeenCalled();
       } finally {
         guarded.mockRestore();
@@ -329,7 +492,10 @@ engineTest(
       async function interruptRead(interrupt: () => Promise<unknown>, expected: string) {
         const ready = signal(),
           release = signal();
-        const blocked = vi.spyOn(Safe.prototype, "revealAccount").mockImplementationOnce(async function (this: Safe, ...args) {
+        const blocked = vi.spyOn(Safe.prototype, "revealAccount").mockImplementationOnce(async function (
+          this: Safe,
+          ...args
+        ) {
           const result = await original.apply(this, args);
           ready.resolve();
           await release.promise;
@@ -355,7 +521,10 @@ engineTest(
       async function readDuringRevocation(read: () => Promise<Response>, revoke: () => Promise<unknown>) {
         const ready = signal();
         const release = signal();
-        const blocked = vi.spyOn(Safe.prototype, "revealAccount").mockImplementationOnce(async function (this: Safe, ...args) {
+        const blocked = vi.spyOn(Safe.prototype, "revealAccount").mockImplementationOnce(async function (
+          this: Safe,
+          ...args
+        ) {
           const result = await original.apply(this, args);
           ready.resolve();
           await release.promise;
@@ -372,7 +541,9 @@ engineTest(
         return reading;
       }
 
-      const revokable = success<{ id: string; token: string }>(await desktop("access.keys.create", { purpose: "tool", name: "second bearer" }));
+      const revokable = success<{ id: string; token: string }>(
+        await desktop("access.keys.create", { purpose: "tool", name: "second bearer" }),
+      );
       const revokableSession = sessionOf(success<Status>(await request(e, revokable.token, "safe.status")));
       const account = { ...entry, accountId: made.accountIds[0]! };
       const bearer = await readDuringRevocation(
@@ -386,11 +557,22 @@ engineTest(
       success(await desktop("gateway.mcp.update", { enabled: true }));
       const endpoint = `${urlOf(e)}/mcp`;
       const handle = await openMcpSession(endpoint, token);
-      const status = await mcpRequest(endpoint, token, mcpRpc("tools/call", { name: "safe_status", arguments: {} }), handle);
+      const status = await mcpRequest(
+        endpoint,
+        token,
+        mcpRpc("tools/call", { name: "safe_status", arguments: {} }),
+        handle,
+      );
       const statusRpc = (await status.json()) as Rpc;
       const mcpSession = sessionOf(statusRpc.result?.structuredContent?.data as Status);
       const mcp = await readDuringRevocation(
-        () => mcpRequest(endpoint, token, mcpRpc("tools/call", { name: "safe_accounts_reveal", arguments: { ...account, session: mcpSession } }), handle),
+        () =>
+          mcpRequest(
+            endpoint,
+            token,
+            mcpRpc("tools/call", { name: "safe_accounts_reveal", arguments: { ...account, session: mcpSession } }),
+            handle,
+          ),
         () => desktop("gateway.mcp.update", { enabled: false }),
       );
       expect(mcp.status).toBe(401);
@@ -420,9 +602,16 @@ engineTest(
       writeFileSync(path.join(assets, "index.html"), "<!doctype html><title>Safe synthetic fixture</title>");
       const e = await open({ webAssetsDir: assets });
       const desktop = (name: string, input: unknown = {}) => request(e, e.rendererToken, name, input);
-      const origin = success<{ addresses: { url: string }[] }>(await desktop("host.configure", { enabled: true, bind: "127.0.0.1", port: 0 })).addresses[0]!.url;
-      const key = success<{ id: string; token: string }>(await desktop("access.keys.create", { name: "Safe 工作台", purpose: "web" }));
-      const join = await fetch(`${origin}/api/v1/session`, { method: "POST", headers: { origin, authorization: `Bearer ${key.token}` } });
+      const origin = success<{ addresses: { url: string }[] }>(
+        await desktop("host.configure", { enabled: true, bind: "127.0.0.1", port: 0 }),
+      ).addresses[0]!.url;
+      const key = success<{ id: string; token: string }>(
+        await desktop("access.keys.create", { name: "Safe 工作台", purpose: "web" }),
+      );
+      const join = await fetch(`${origin}/api/v1/session`, {
+        method: "POST",
+        headers: { origin, authorization: `Bearer ${key.token}` },
+      });
       expect(join.status).toBe(204);
       const cookie = join.headers.get("set-cookie")?.split(";")[0];
       if (!cookie) throw new Error("Missing synthetic web session cookie");
@@ -432,15 +621,25 @@ engineTest(
           headers: { origin, cookie, "content-type": "application/json" },
           body: JSON.stringify({ capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }),
         });
-      const call = async (capability: string, input?: unknown) => CapabilityResultSchema.parse(await (await web(capability, input)).json());
+      const call = async (capability: string, input?: unknown) =>
+        CapabilityResultSchema.parse(await (await web(capability, input)).json());
       const master = randomUUID(),
         secret = randomUUID();
       const fresh = sessionOf(success<Status>(await call("safe.status")));
       expect(success(await call("safe.setup", { session: fresh, password: master }))).toEqual({ ok: true });
       const session = sessionOf(success<Status>(await call("safe.status")));
-      const made = success<Created>(await call("safe.entries.create", { session, expectedRevision: 0, name: "Web fixture", accounts: [{ account: "fixture", password: secret }] }));
+      const made = success<Created>(
+        await call("safe.entries.create", {
+          session,
+          expectedRevision: 0,
+          name: "Web fixture",
+          accounts: [{ account: "fixture", password: secret }],
+        }),
+      );
       const subject = { session, entryId: made.entryId, accountId: made.accountIds[0]! };
-      expect(success<Entry>(await desktop("safe.entries.get", { session, entryId: made.entryId })).name).toBe("Web fixture");
+      expect(success<Entry>(await desktop("safe.entries.get", { session, entryId: made.entryId })).name).toBe(
+        "Web fixture",
+      );
       expect(success<{ password: string }>(await call("safe.accounts.reveal", subject)).password === secret).toBe(true);
       const ready = signal(),
         release = signal();
@@ -461,7 +660,9 @@ engineTest(
       const result = await (await reading).text();
       expect(result.includes(secret)).toBe(false);
       expect((await web("safe.accounts.reveal", subject)).status).toBe(401);
-      expect(success<{ password: string }>(await desktop("safe.accounts.reveal", subject)).password === secret).toBe(true);
+      expect(success<{ password: string }>(await desktop("safe.accounts.reveal", subject)).password === secret).toBe(
+        true,
+      );
     });
   },
   30_000,

@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { getEditorForDoc } from "@/editor/active-editor";
 import { classifyContextMenuTarget } from "@/editor/plugins/asset-context-menu";
 import { getEditorView } from "@/editor/utils/get-editor-view";
@@ -18,7 +23,15 @@ interface MenuTarget {
   returnFocus: HTMLElement;
 }
 
-export function EditorAssetMenu({ scope, docName, actions }: { scope: RefObject<HTMLElement | null>; docName: string; actions: EditorAssetActions }) {
+export function EditorAssetMenu({
+  scope,
+  docName,
+  actions,
+}: {
+  scope: RefObject<HTMLElement | null>;
+  docName: string;
+  actions: EditorAssetActions;
+}) {
   const [target, setTarget] = useState<MenuTarget | null>(null);
   const [open, setOpen] = useState(false);
   const restoreFocus = useRef(true);
@@ -74,7 +87,11 @@ export function EditorAssetMenu({ scope, docName, actions }: { scope: RefObject<
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <span aria-hidden tabIndex={-1} style={{ position: "fixed", left: target.x, top: target.y, width: 0, height: 0 }} />
+        <span
+          aria-hidden
+          tabIndex={-1}
+          style={{ position: "fixed", left: target.x, top: target.y, width: 0, height: 0 }}
+        />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"

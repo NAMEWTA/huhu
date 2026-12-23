@@ -13,7 +13,11 @@ export function trackWebViewport(root: HTMLElement) {
       const height = Math.floor(visual.height);
       root.style.blockSize = height < view.innerHeight - 1 ? `${height}px` : "";
       const current = root.ownerDocument.activeElement;
-      if (current instanceof HTMLElement && root.contains(current) && current.matches("input, textarea, [contenteditable=true]")) {
+      if (
+        current instanceof HTMLElement &&
+        root.contains(current) &&
+        current.matches("input, textarea, [contenteditable=true]")
+      ) {
         current.scrollIntoView({ block: "nearest", inline: "nearest" });
       }
     });

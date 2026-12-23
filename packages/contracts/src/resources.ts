@@ -52,7 +52,14 @@ export const VaultReadRangeInput = z.object({
   length: z.number().int().min(1).max(VAULT_READ_RANGE_MAX),
 });
 export type VaultReadRangeInput = z.infer<typeof VaultReadRangeInput>;
-export const VaultReadRangeOutput = z.object({ path: z.string(), offset: z.number(), length: z.number(), size: z.number(), base64: z.string(), eof: z.boolean() });
+export const VaultReadRangeOutput = z.object({
+  path: z.string(),
+  offset: z.number(),
+  length: z.number(),
+  size: z.number(),
+  base64: z.string(),
+  eof: z.boolean(),
+});
 export type VaultReadRangeOutput = z.infer<typeof VaultReadRangeOutput>;
 
 /** 每 Vault 的“仅文件树隐藏”偏好。规则为规范相对路径；目录规则作用于整棵子树。 */

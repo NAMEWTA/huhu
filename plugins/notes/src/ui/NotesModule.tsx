@@ -1,18 +1,71 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { useDiscoveredCapabilities, useHasCapability, SystemDeleteDialog } from "@huhu/workbench";
-import { useCrossfadePaneActive, useTextCopy, ActionMenu, Button, Dialog, EmptyState, IconButton, SlideDrawer, useNarrowNavigation, stripTabId, useWorkbenchFeedback, CrossfadeSwitch, useRetainedValue } from "@huhu/ui";
-import { ARCHIVE_ROOT, archiveSegments, isKnowledgeWikiPath, type EventPayload, type KnowledgeRef, type Settings, type VaultIndexSnapshot } from "@huhu/contracts";
+import {
+  useCrossfadePaneActive,
+  useTextCopy,
+  ActionMenu,
+  Button,
+  Dialog,
+  EmptyState,
+  IconButton,
+  SlideDrawer,
+  useNarrowNavigation,
+  stripTabId,
+  useWorkbenchFeedback,
+  CrossfadeSwitch,
+  useRetainedValue,
+} from "@huhu/ui";
+import {
+  ARCHIVE_ROOT,
+  archiveSegments,
+  isKnowledgeWikiPath,
+  type EventPayload,
+  type KnowledgeRef,
+  type Settings,
+  type VaultIndexSnapshot,
+} from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
-import { host, onOpenRequest, takeAutomationSource, takeOpenRequest, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps } from "@huhu/workbench";
+import {
+  host,
+  onOpenRequest,
+  takeAutomationSource,
+  takeOpenRequest,
+  useCapability,
+  useEngine,
+  useEngineEvents,
+  useQueryClient,
+  type ModuleProps,
+} from "@huhu/workbench";
 import { BookOpen, Brain, FileText, Folder, PanelLeft, PanelRight, Plus, X } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { n, t } from "./i18n.js";
 import { a } from "./archives/i18n.js";
 import { NoteContextMenu, type NoteContextMenuProps } from "./NoteContextMenu.js";
 import { MoveDialog, NameDialog, NewNoteDialog } from "./NoteDialogs.js";
 import { activeTab, tabFilePath, tabKey } from "./tabs/docTabs.js";
-import { archiveRecordTab, archiveSelectionOf, archiveTypeTab, archivesHomeTab, fileTab, loadTabs, restoreShellState, saveTabs, shellReducer } from "./tabs/shellState.js";
+import {
+  archiveRecordTab,
+  archiveSelectionOf,
+  archiveTypeTab,
+  archivesHomeTab,
+  fileTab,
+  loadTabs,
+  restoreShellState,
+  saveTabs,
+  shellReducer,
+} from "./tabs/shellState.js";
 import { TabStrip } from "./tabs/TabStrip.js";
 import { documentSessions } from "./documents/useDocumentSession.js";
 import type { DocumentSession } from "./documents/DocumentSession.js";
@@ -40,7 +93,9 @@ import { VaultTextIndex } from "./VaultTextIndex.js";
 import { KnowledgeJobs } from "./KnowledgeJobs.js";
 
 const FileViewer = lazy(() => import("./viewers/FileViewer.js").then(({ FileViewer }) => ({ default: FileViewer })));
-const UnindexedFileViewer = lazy(() => import("./viewers/FileViewer.js").then(({ UnindexedFileViewer }) => ({ default: UnindexedFileViewer })));
+const UnindexedFileViewer = lazy(() =>
+  import("./viewers/FileViewer.js").then(({ UnindexedFileViewer }) => ({ default: UnindexedFileViewer })),
+);
 
 export type DialogState =
   | { kind: "new"; folder: string; quick?: boolean }
@@ -81,12 +136,17 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const activeTabRef = useRef(tab);
   activeTabRef.current = tab;
   const archiveTab = tab && tab.kind !== "file" ? tab : null;
-  const [directories, setDirectories] = useState<ReadonlyMap<string, { path: string; expanded: readonly string[] }>>(new Map());
-  const recordRoot = archiveTab?.kind === "archive-record" ? `${ARCHIVE_ROOT}/${archiveTab.type}/${archiveTab.name}/` : "";
+  const [directories, setDirectories] = useState<ReadonlyMap<string, { path: string; expanded: readonly string[] }>>(
+    new Map(),
+  );
+  const recordRoot =
+    archiveTab?.kind === "archive-record" ? `${ARCHIVE_ROOT}/${archiveTab.type}/${archiveTab.name}/` : "";
   const browseState = directories.get(recordRoot);
   const directory = browseState?.path ?? "";
   const rememberDirectory = (record: string, path: string, expanded?: readonly string[]) => {
-    setDirectories((previous) => new Map(previous).set(record, { path, expanded: expanded ?? previous.get(record)?.expanded ?? [] }));
+    setDirectories((previous) =>
+      new Map(previous).set(record, { path, expanded: expanded ?? previous.get(record)?.expanded ?? [] }),
+    );
   };
   const [requestedDialog, setRequestedDialog] = useState<DialogState>(null);
   const dialog = useRetainedValue(requestedDialog);
@@ -118,10 +178,17 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", {});
   const canReview = writable && reviewGranted && !vault.error && vault.data?.readOnly === false;
   const pendingMemories = usePendingMemories(canReview && knowledgeView === "memory");
-  const wikiBadges = useCapability<WikiPages>("wiki.pages", wikiProject.trim() ? { scope: { projectId: wikiProject.trim() } } : {});
+  const wikiBadges = useCapability<WikiPages>(
+    "wiki.pages",
+    wikiProject.trim() ? { scope: { projectId: wikiProject.trim() } } : {},
+  );
   const wikiNeedsAttention = wikiBadges.error
     ? 0
-    : (wikiBadges.data?.pages.filter((page) => ["entity", "topic", "relation", "metric", "open-question"].includes(page.category) && (page.freshness.state !== "current" || page.gapCount > 0 || page.conflictCount > 0)).length ?? 0);
+    : (wikiBadges.data?.pages.filter(
+        (page) =>
+          ["entity", "topic", "relation", "metric", "open-question"].includes(page.category) &&
+          (page.freshness.state !== "current" || page.gapCount > 0 || page.conflictCount > 0),
+      ).length ?? 0);
   const [rememberDraft, setRememberDraft] = useState<RememberDraft | null>(null);
   const [rememberPending, setRememberPending] = useState(false);
   const [rememberError, setRememberError] = useState("");
@@ -144,17 +211,30 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         predicate: ({ queryKey: [id, name] }) =>
           id === vaultId &&
           typeof name === "string" &&
-          (["knowledge.search", "knowledge.read", "knowledge.context.get", "knowledge.describe", "knowledge.sources.list", "knowledge.sessions.search", "memory.timeline"].includes(name) ||
+          ([
+            "knowledge.search",
+            "knowledge.read",
+            "knowledge.context.get",
+            "knowledge.describe",
+            "knowledge.sources.list",
+            "knowledge.sessions.search",
+            "memory.timeline",
+          ].includes(name) ||
             name.startsWith("wiki.") ||
             name.startsWith("memory.skills.")),
       });
     }
-    if (event.type === "vault.fileChanged" || event.type === "vault.dirChanged" || (event.type === "entity.changed" && (event.payload as EventPayload<"entity.changed">).kind === "wiki-build")) {
+    if (
+      event.type === "vault.fileChanged" ||
+      event.type === "vault.dirChanged" ||
+      (event.type === "entity.changed" && (event.payload as EventPayload<"entity.changed">).kind === "wiki-build")
+    ) {
       void qc.invalidateQueries({ queryKey: [vaultId, "wiki.pages"] });
     }
     if (event.type !== "vault.fileChanged") return;
     const { path, change, from, writeId } = event.payload as EventPayload<"vault.fileChanged">;
-    if (/(?:^|\/)mem-[0-9a-f]{32}\.md$/.test(path)) void qc.invalidateQueries({ queryKey: [vaultId, "knowledge.search"] });
+    if (/(?:^|\/)mem-[0-9a-f]{32}\.md$/.test(path))
+      void qc.invalidateQueries({ queryKey: [vaultId, "knowledge.search"] });
     const removed = change === "deleted" ? path : change === "renamed" ? from : undefined;
     if (removed) {
       const session = documentSessions.get(vaultId, removed);
@@ -166,7 +246,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     if (change !== "deleted") documentSessions.get(vaultId, path)?.notifyExternalChange(change, writeId);
   });
   const locale = useKnowledgeLocale();
-  const parkedDocument = useRef<{ session: DocumentSession; locale: typeof locale; checkpoint: Promise<boolean> } | null>(null);
+  const parkedDocument = useRef<{
+    session: DocumentSession;
+    locale: typeof locale;
+    checkpoint: Promise<boolean>;
+  } | null>(null);
   useEffect(() => {
     const session = selected ? documentSessions.get(vaultId, selected) : undefined;
     const parked = parkedDocument.current;
@@ -229,7 +313,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     if (!active || !root || !target || target.path !== selected || knowledgeView !== "files") return;
     let observer: MutationObserver | undefined;
     const focus = () => {
-      const editor = root.querySelector<HTMLElement>('[data-testid="markdown-editor"] :is(.ProseMirror, .cm-content)[contenteditable="true"]');
+      const editor = root.querySelector<HTMLElement>(
+        '[data-testid="markdown-editor"] :is(.ProseMirror, .cm-content)[contenteditable="true"]',
+      );
       if (!editor || editor.closest("[hidden], [inert]")) return false;
       newNote.current = null;
       observer?.disconnect();
@@ -238,13 +324,21 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     };
     if (focus()) return;
     observer = new MutationObserver(focus);
-    observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["contenteditable", "hidden", "inert"] });
+    observer.observe(root, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["contenteditable", "hidden", "inert"],
+    });
     return () => observer?.disconnect();
   }, [active, knowledgeView, selected]);
   const registerFlush = useCallback((flush: (() => Promise<boolean>) | null) => {
     flushRef.current = flush;
   }, []);
-  const headings = useMemo(() => (visitedInspector && inspectorTab === "outline" ? (editorPort?.getOutline(docText) ?? []) : []), [docText, editorPort, visitedInspector, inspectorTab]);
+  const headings = useMemo(
+    () => (visitedInspector && inspectorTab === "outline" ? (editorPort?.getOutline(docText) ?? []) : []),
+    [docText, editorPort, visitedInspector, inspectorTab],
+  );
   const filter = section === "tags" ? { tag } : section;
   const list = useCapability<NoteRef[]>("notes.list", { filter });
   const every = useCapability<NoteRef[]>("notes.list", { filter: "all" });
@@ -356,14 +450,28 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   };
   const q = query.trim().toLowerCase();
   const searching = !!q && canSearch && textQuery === query && shell.sidebar.context === "files";
-  const fullText = useCapability<{ hits: { path: string }[]; indexing: boolean }>("vault.search", { query: textQuery.trim(), limit: 200 }, { enabled: searching });
+  const fullText = useCapability<{ hits: { path: string }[]; indexing: boolean }>(
+    "vault.search",
+    { query: textQuery.trim(), limit: 200 },
+    { enabled: searching },
+  );
   // 文件树按需列举目录，未展开子树的文件数与附件元信息来自同一索引快照。
   const indexEntries = useCapability<VaultIndexSnapshot>("vault.indexSnapshot");
   const fileRefs: NoteRef[] = useMemo(
     () =>
       (indexEntries.data?.entries ?? [])
-        .filter((e) => e.type === "file" && !/\.md$/i.test(e.path) && (archiveSegments(e.path) || !e.path.split("/").some((seg) => seg.startsWith("."))))
-        .map((f) => ({ path: f.path, id: null, title: f.path.split("/").at(-1) ?? f.path, file: { size: f.size ?? 0, mtimeMs: f.mtimeMs ?? 0 } })),
+        .filter(
+          (e) =>
+            e.type === "file" &&
+            !/\.md$/i.test(e.path) &&
+            (archiveSegments(e.path) || !e.path.split("/").some((seg) => seg.startsWith("."))),
+        )
+        .map((f) => ({
+          path: f.path,
+          id: null,
+          title: f.path.split("/").at(-1) ?? f.path,
+          file: { size: f.size ?? 0, mtimeMs: f.mtimeMs ?? 0 },
+        })),
     [indexEntries.data],
   );
   const notes = useMemo(() => {
@@ -383,13 +491,23 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       const paths = new Map(items.map((item) => [item.path, item]));
       return fullText.data.hits.flatMap(({ path }) => paths.get(path) ?? []);
     }
-    return q ? items.filter((item) => [item.title, item.path, ...(item.tags ?? [])].some((part) => part.toLowerCase().includes(q))) : items;
+    return q
+      ? items.filter((item) =>
+          [item.title, item.path, ...(item.tags ?? [])].some((part) => part.toLowerCase().includes(q)),
+        )
+      : items;
   }, [list.data, fileRefs, section, tag, searching, fullText.data, fullText.error, q]);
   const current = (every.data ?? []).find((x) => x.path === selected) ?? null;
-  const restrictedFile = tab?.kind === "file" && (tab.view === "viewer" || (hasProtectedSegment(tab.path) && !isKnowledgeWikiPath(tab.path)));
-  const selectedFile = tab?.kind === "file" && !restrictedFile ? (fileRefs.find((f) => f.path === tab.path) ?? null) : null;
+  const restrictedFile =
+    tab?.kind === "file" &&
+    (tab.view === "viewer" || (hasProtectedSegment(tab.path) && !isKnowledgeWikiPath(tab.path)));
+  const selectedFile =
+    tab?.kind === "file" && !restrictedFile ? (fileRefs.find((f) => f.path === tab.path) ?? null) : null;
   const folderOptions = useMemo(() => {
-    const dirs = [...(folders.data ?? []), ...(every.data ?? []).flatMap((x) => (x.path.includes("/") ? [x.path.slice(0, x.path.lastIndexOf("/"))] : []))];
+    const dirs = [
+      ...(folders.data ?? []),
+      ...(every.data ?? []).flatMap((x) => (x.path.includes("/") ? [x.path.slice(0, x.path.lastIndexOf("/"))] : [])),
+    ];
     return ["", ...new Set(dirs.filter((dir) => !dir.split("/").some((part) => part.startsWith("."))))].sort();
   }, [folders.data, every.data]);
   // 知识库界面出现就预载编辑器块（F09：打开第一篇笔记不再等块下载与求值）
@@ -398,7 +516,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   // 打开的文档标签（DocTab 联合标签）；文件已不存在（回收 / 永久删除 / 改名后）的文件标签自动消失。
   // 只在两份列表都已加载后才裁剪（否则恢复出来的标签会在加载前被清空）。
   const listsReady = every.data !== undefined && indexEntries.data !== undefined;
-  const aliveKey = useMemo(() => (listsReady ? [...(every.data ?? []).map((x) => x.path), ...fileRefs.map((f) => f.path)].sort().join("\n") : null), [listsReady, every.data, fileRefs]);
+  const aliveKey = useMemo(
+    () =>
+      listsReady ? [...(every.data ?? []).map((x) => x.path), ...fileRefs.map((f) => f.path)].sort().join("\n") : null,
+    [listsReady, every.data, fileRefs],
+  );
   const pathsBeingMoved = useRef(new Set<string[]>());
   const notesMain = useRef<HTMLDivElement>(null);
   const [moveRevision, setMoveRevision] = useState(0);
@@ -406,7 +528,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     if (notesMain.current) notesMain.current.inert = pathsBeingMoved.current.size > 0;
   }, [moveRevision]);
   async function holdOpenPaths<T>(from: string, move: () => Promise<T>): Promise<T> {
-    const held = shell.tabs.tabs.map(tabFilePath).filter((path): path is string => path !== null && (path === from || path.startsWith(`${from}/`)));
+    const held = shell.tabs.tabs
+      .map(tabFilePath)
+      .filter((path): path is string => path !== null && (path === from || path.startsWith(`${from}/`)));
     pathsBeingMoved.current.add(held);
     // Pause input before the flusher drains editor buffers, including paste and IME.
     if (notesMain.current) notesMain.current.inert = true;
@@ -500,17 +624,32 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     dispatch({ type: "remap", from, to });
     setDirectories((previous) => {
       if (!previous.size) return previous;
-      const relocate = (path: string) => (path === from || path.startsWith(from + "/") ? to + path.slice(from.length) : path);
-      return new Map([...previous].map(([root, branch]) => [relocate(root), { path: relocate(branch.path), expanded: branch.expanded.map(relocate) }] as const));
+      const relocate = (path: string) =>
+        path === from || path.startsWith(from + "/") ? to + path.slice(from.length) : path;
+      return new Map(
+        [...previous].map(
+          ([root, branch]) =>
+            [relocate(root), { path: relocate(branch.path), expanded: branch.expanded.map(relocate) }] as const,
+        ),
+      );
     });
   };
   const expandTo = (dir: string) => {
     const parts = dir.split("/").filter(Boolean);
-    parts.forEach((_, i) => dispatch({ type: "sidebar", action: { type: "expand", path: parts.slice(0, i + 1).join("/"), open: true, context: "files" } }));
+    parts.forEach((_, i) =>
+      dispatch({
+        type: "sidebar",
+        action: { type: "expand", path: parts.slice(0, i + 1).join("/"), open: true, context: "files" },
+      }),
+    );
   };
   const revealInArchives = (key: string | null) => {
     const type = key && archiveSegments(key)?.[0];
-    if (type) dispatch({ type: "sidebar", action: { type: "expand", path: `${ARCHIVE_ROOT}/${type}`, open: true, context: "archives" } });
+    if (type)
+      dispatch({
+        type: "sidebar",
+        action: { type: "expand", path: `${ARCHIVE_ROOT}/${type}`, open: true, context: "archives" },
+      });
   };
   function showDocuments() {
     setTreeRequest(undefined);
@@ -552,7 +691,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     void (async () => {
       try {
         await documentSessions.get(t.vaultId, current.path)?.drainEditors();
-        if (pendingArchive.current === request && activeTabRef.current === current && vaultRef.current === t.vaultId) show();
+        if (pendingArchive.current === request && activeTabRef.current === current && vaultRef.current === t.vaultId)
+          show();
       } catch (e) {
         if (pendingArchive.current === request) setError(e instanceof Error ? e.message : String(e));
       } finally {
@@ -586,7 +726,10 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     if (!archiveSegments(path) && !isKnowledgeWikiPath(path)) expandTo(path.split("/").slice(0, -1).join("/"));
   };
   const [folderSelection, setFolderSelection] = useState<{ folder: string; tab: typeof tab } | null>(null);
-  const currentFolder = folderSelection && folderSelection.tab === tab ? folderSelection.folder : directory || (selected?.includes("/") ? selected.slice(0, selected.lastIndexOf("/")) : "");
+  const currentFolder =
+    folderSelection && folderSelection.tab === tab
+      ? folderSelection.folder
+      : directory || (selected?.includes("/") ? selected.slice(0, selected.lastIndexOf("/")) : "");
   const allowCreate = canCreate && !vault.isError && vault.data?.readOnly === false;
   useLayoutEffect(() => {
     if (!active || !paneActive || permissions.isPending || (!vault.data && !vault.error)) return;
@@ -608,7 +751,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     } else if (vault.data?.readOnly === false) {
       setDialog({ kind: "daily", date });
     } else if (vault.data?.readOnly) {
-      setError(locale === "en" ? "This vault is read-only. A daily note cannot be created." : "知识库为只读，无法创建日记。");
+      setError(
+        locale === "en" ? "This vault is read-only. A daily note cannot be created." : "知识库为只读，无法创建日记。",
+      );
     }
   }
 
@@ -638,7 +783,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         setBrowse(true);
         return;
       }
-      if (every.data?.some((note) => note.path === path) || fileRefs.some((file) => file.path === path)) openLinked(path);
+      if (every.data?.some((note) => note.path === path) || fileRefs.some((file) => file.path === path))
+        openLinked(path);
       else {
         setBrowse(true);
         setError("此文件不存在或当前身份无法访问。");
@@ -685,7 +831,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       if (!r) return;
       if (r.kind === "knowledge-search") {
         if (r.vaultId === vaultRef.current) {
-          setSearchRequest((previous) => ({ vaultId: r.vaultId, query: r.query, sequence: (previous?.sequence ?? 0) + 1 }));
+          setSearchRequest((previous) => ({
+            vaultId: r.vaultId,
+            query: r.query,
+            sequence: (previous?.sequence ?? 0) + 1,
+          }));
           setMemoryRef(undefined);
           setKnowledgeView("memory");
         }
@@ -693,7 +843,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       }
       setKnowledgeView("files");
       if (!r.folder) return openLinked(r.path);
-      const folderNote = (everyRef.current ?? []).find((x) => x.path.toLowerCase() === `${r.path.toLowerCase()}/index.md`);
+      const folderNote = (everyRef.current ?? []).find(
+        (x) => x.path.toLowerCase() === `${r.path.toLowerCase()}/index.md`,
+      );
       if (folderNote) return openLinked(folderNote.path); // 文件夹笔记：直接打开 index.md（档案则是档案记录标签）
       if (archiveFolderRoute(r.path)) return openArchiveFolder(r.path);
       setSection("all");
@@ -731,7 +883,12 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       return;
     }
     setInspector(true);
-    requestAnimationFrame(() => document.getElementById(inspectorId)?.querySelector<HTMLButtonElement>('[data-testid="note-inspector-close"]')?.focus());
+    requestAnimationFrame(() =>
+      document
+        .getElementById(inspectorId)
+        ?.querySelector<HTMLButtonElement>('[data-testid="note-inspector-close"]')
+        ?.focus(),
+    );
   };
   const attachmentInspector = (
     <Button
@@ -792,7 +949,12 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       }}
       isFavorite={(path) => (every.data ?? []).find((x) => x.path === path)?.favorite === true}
       onMenuAction={(action, path, kind) => {
-        const note: NoteRef = (every.data ?? []).find((x) => x.path === path) ?? { path, id: null, title: path.split("/").at(-1) ?? path, ...(kind === "folder" ? { folder: true } : {}) };
+        const note: NoteRef = (every.data ?? []).find((x) => x.path === path) ?? {
+          path,
+          id: null,
+          title: path.split("/").at(-1) ?? path,
+          ...(kind === "folder" ? { folder: true } : {}),
+        };
         if (action === "favorite") void run("notes.setFavorite", { path, favorite: !(note.favorite === true) });
         else setDialog({ kind: action, note });
       }}
@@ -812,7 +974,13 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       }
       {...(canSearch && { onFullText: () => (searching ? void fullText.refetch() : setTextQuery(query)) })}
       searchError={searching ? fullText.error?.message : undefined}
-      searchStatus={searching && !fullText.error ? (fullText.isFetching ? "正在查找全文…" : `全文结果 · ${notes.length}（库内前 200 条中筛选）${fullText.data?.indexing ? " · 正在索引" : ""}`) : undefined}
+      searchStatus={
+        searching && !fullText.error
+          ? fullText.isFetching
+            ? "正在查找全文…"
+            : `全文结果 · ${notes.length}（库内前 200 条中筛选）${fullText.data?.indexing ? " · 正在索引" : ""}`
+          : undefined
+      }
       selected={tab?.kind === "file" ? tab.path : null}
       fileCommand={treeRequest?.command}
       onFileCommand={runFileCommand}
@@ -832,7 +1000,17 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           query={archiveQuery}
           expanded={shell.sidebar.views.archives.expanded}
           selected={archiveSelectionOf(archiveTab)}
-          onToggle={(key) => dispatch({ type: "sidebar", action: { type: "expand", path: key, open: !shell.sidebar.views.archives.expanded.includes(key), context: "archives" } })}
+          onToggle={(key) =>
+            dispatch({
+              type: "sidebar",
+              action: {
+                type: "expand",
+                path: key,
+                open: !shell.sidebar.views.archives.expanded.includes(key),
+                context: "archives",
+              },
+            })
+          }
           onOpenHome={openArchivesHome}
           onOpenType={openArchiveType}
           onOpenArchive={openArchive}
@@ -860,14 +1038,20 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
               } catch {
                 throw new Error(unsupportedEncoding);
               }
-              await engine.call("notes.create", { name: f.name.replace(/\.(md|markdown|txt)$/i, ""), body }, { write: true });
+              await engine.call(
+                "notes.create",
+                { name: f.name.replace(/\.(md|markdown|txt)$/i, ""), body },
+                { write: true },
+              );
               imported++;
             } catch (e) {
               feedback(`${f.name}：${e instanceof Error ? e.message : String(e)}`, "error");
             }
             feedback(`正在导入 ${index + 1}/${pending.length} 篇笔记`, "info", { id: progress, duration: Infinity });
           }
-          feedback(`已导入 ${imported}/${pending.length} 篇笔记`, imported === pending.length ? "success" : "warning", { id: progress });
+          feedback(`已导入 ${imported}/${pending.length} 篇笔记`, imported === pending.length ? "success" : "warning", {
+            id: progress,
+          });
           void refresh();
         })()
       }
@@ -887,9 +1071,22 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     setKnowledgeView(view);
   }
   return (
-    <div ref={notesRoot} className="hu-module-layout hu-knowledge-root notes-notes" data-testid="notes-module" data-notes-find-pane data-knowledge-view={knowledgeView}>
+    <div
+      ref={notesRoot}
+      className="hu-module-layout hu-knowledge-root notes-notes"
+      data-testid="notes-module"
+      data-notes-find-pane
+      data-knowledge-view={knowledgeView}
+    >
       {narrow ? (
-        <SlideDrawer open={browse && active} onClose={() => setBrowse(false)} title="笔记列表" variant="navigation" side="left" returnFocusRef={browseTrigger}>
+        <SlideDrawer
+          open={browse && active}
+          onClose={() => setBrowse(false)}
+          title="笔记列表"
+          variant="navigation"
+          side="left"
+          returnFocusRef={browseTrigger}
+        >
           {explorer}
         </SlideDrawer>
       ) : (
@@ -897,7 +1094,16 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       )}
       <div className="notes-main" ref={notesMain}>
         <header className="notes-document-bar">
-          {narrow && <IconButton ref={browseTrigger} label="笔记列表" icon={PanelLeft} aria-haspopup="dialog" aria-expanded={browse} onClick={() => setBrowse(true)} />}
+          {narrow && (
+            <IconButton
+              ref={browseTrigger}
+              label="笔记列表"
+              icon={PanelLeft}
+              aria-haspopup="dialog"
+              aria-expanded={browse}
+              onClick={() => setBrowse(true)}
+            />
+          )}
           <TabStrip
             idBase={documentTabId}
             tabs={shell.tabs.tabs}
@@ -910,16 +1116,34 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           />
 
           <div className="notes-kn-views">
-            <KnowledgeTabs<typeof knowledgeView> label="知识库视图" value={knowledgeView} tabs={views} appearance="underline" onChange={chooseView} />
+            <KnowledgeTabs<typeof knowledgeView>
+              label="知识库视图"
+              value={knowledgeView}
+              tabs={views}
+              appearance="underline"
+              onChange={chooseView}
+            />
             <div className="notes-kn-menu">
-              <IconButton ref={setViewsAnchor} label="知识库视图" icon={knowledgeView === "memory" ? Brain : BookOpen} aria-expanded={viewsOpen} aria-haspopup="menu" onClick={() => setViewsOpen(!viewsOpen)} />
+              <IconButton
+                ref={setViewsAnchor}
+                label="知识库视图"
+                icon={knowledgeView === "memory" ? Brain : BookOpen}
+                aria-expanded={viewsOpen}
+                aria-haspopup="menu"
+                onClick={() => setViewsOpen(!viewsOpen)}
+              />
               <ActionMenu
                 anchor={viewsAnchor}
                 label="知识库视图"
                 open={viewsOpen}
                 onOpenChange={setViewsOpen}
                 align="end"
-                items={views.map(({ id, label, icon, count }) => ({ id, icon, label: count ? `${label}（${count}）` : label, run: () => chooseView(id) }))}
+                items={views.map(({ id, label, icon, count }) => ({
+                  id,
+                  icon,
+                  label: count ? `${label}（${count}）` : label,
+                  run: () => chooseView(id),
+                }))}
               />
             </div>
             {knowledgeView !== "files" ? (
@@ -930,7 +1154,13 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                 onClick={() => {
                   showDocuments();
                   const target = tab && document.getElementById(stripTabId(documentTabId, tabKey(tab)));
-                  (target ?? notesMain.current?.querySelector<HTMLElement>('.notes-kn-views [role="tab"][aria-selected="true"]') ?? viewsAnchor)?.focus();
+                  (
+                    target ??
+                    notesMain.current?.querySelector<HTMLElement>(
+                      '.notes-kn-views [role="tab"][aria-selected="true"]',
+                    ) ??
+                    viewsAnchor
+                  )?.focus();
                 }}
               />
             ) : writable && vault.data?.readOnly === false ? (
@@ -953,7 +1183,12 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
             <div className="notes-kn-head-actions">
               <VaultTextIndex key={vaultId} />
             </div>
-            {knowledgeView !== "files" && writable && <KnowledgeJobs writable={vault.data?.readOnly === false} {...(onNavigate && { openAutomations: () => onNavigate("automations") })} />}
+            {knowledgeView !== "files" && writable && (
+              <KnowledgeJobs
+                writable={vault.data?.readOnly === false}
+                {...(onNavigate && { openAutomations: () => onNavigate("automations") })}
+              />
+            )}
           </div>
         )}
         {rememberError && knowledgeView === "files" && (
@@ -975,7 +1210,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
             {
               key: "files",
               node: (
-                <div className="hu-tabstrip-panel" role={tab ? "tabpanel" : undefined} aria-labelledby={tab ? stripTabId(documentTabId, tabKey(tab)) : undefined}>
+                <div
+                  className="hu-tabstrip-panel"
+                  role={tab ? "tabpanel" : undefined}
+                  aria-labelledby={tab ? stripTabId(documentTabId, tabKey(tab)) : undefined}
+                >
                   {archiveTab ? (
                     archiveTab.kind === "archives-home" ? (
                       <ArchivesHome onOpenType={openArchiveType} />
@@ -984,7 +1223,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                         key={`archive-browser:${archiveTab.type}`}
                         navigation={{ shell, dispatch, vaultRef, holdOpenPaths, remapSelected }}
                         typePath={`${ARCHIVE_ROOT}/${archiveTab.type}/`}
-                        activePath={archiveTab.kind === "archive-record" ? `${ARCHIVE_ROOT}/${archiveTab.type}/${archiveTab.name}/` : null}
+                        activePath={
+                          archiveTab.kind === "archive-record"
+                            ? `${ARCHIVE_ROOT}/${archiveTab.type}/${archiveTab.name}/`
+                            : null
+                        }
                         onOpenArchive={openArchive}
                         onOpenHome={openArchivesHome}
                         onArchiveRemoved={(removed) => {
@@ -997,7 +1240,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                             <>
                               <div className="notes-archive-crumb-bar">
                                 <Folder size={13} aria-hidden />
-                                <ContentButton variant="link" data-testid="archive-open-markdown" onClick={() => openAsMarkdown(tabFilePath(archiveTab) ?? "")}>
+                                <ContentButton
+                                  variant="link"
+                                  data-testid="archive-open-markdown"
+                                  onClick={() => openAsMarkdown(tabFilePath(archiveTab) ?? "")}
+                                >
                                   {a.openAsMarkdown}
                                 </ContentButton>
                               </div>
@@ -1009,7 +1256,16 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                                   path: directory,
                                   expanded: browseState?.expanded ?? [],
                                   navigate: (path, expanded) => rememberDirectory(recordRoot, path, expanded),
-                                  rename: (entry) => setDialog({ kind: "rename", note: { id: null, path: entry.path, title: entry.name, folder: entry.kind === "folder" } }),
+                                  rename: (entry) =>
+                                    setDialog({
+                                      kind: "rename",
+                                      note: {
+                                        id: null,
+                                        path: entry.path,
+                                        title: entry.name,
+                                        folder: entry.kind === "folder",
+                                      },
+                                    }),
                                   remove: (path) => setDialog({ kind: "delete", paths: [path] }),
                                   open: openNote,
                                 }}
@@ -1037,7 +1293,14 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                     <>
                       {archiveReturn}
                       <Suspense fallback={<p role="status">{t.loading}</p>}>
-                        <FileViewer inspector={attachmentInspector} ownsCommands={active && knowledgeView === "files"} path={selectedFile.path} size={selectedFile.file.size} mtimeMs={selectedFile.file.mtimeMs} onOpenFile={openLinked} />
+                        <FileViewer
+                          inspector={attachmentInspector}
+                          ownsCommands={active && knowledgeView === "files"}
+                          path={selectedFile.path}
+                          size={selectedFile.file.size}
+                          mtimeMs={selectedFile.file.mtimeMs}
+                          onOpenFile={openLinked}
+                        />
                       </Suspense>
                       {detail}
                     </>
@@ -1045,7 +1308,13 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                     <>
                       {archiveReturn}
                       <Suspense fallback={<p role="status">{t.loading}</p>}>
-                        <UnindexedFileViewer inspector={!restrictedFile && attachmentInspector} ownsCommands={active && knowledgeView === "files"} key={tab.path} path={tab.path} onOpenFile={openLinked} />
+                        <UnindexedFileViewer
+                          inspector={!restrictedFile && attachmentInspector}
+                          ownsCommands={active && knowledgeView === "files"}
+                          key={tab.path}
+                          path={tab.path}
+                          onOpenFile={openLinked}
+                        />
                       </Suspense>
                       {detail}
                     </>
@@ -1054,7 +1323,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                       {archiveIndexOfTab ? (
                         <div className="notes-archive-crumb-bar">
                           <Folder size={13} aria-hidden />
-                          <ContentButton variant="link" data-testid="archive-open-record-view" onClick={() => openArchive(archiveIndexOfTab)}>
+                          <ContentButton
+                            variant="link"
+                            data-testid="archive-open-record-view"
+                            onClick={() => openArchive(archiveIndexOfTab)}
+                          >
                             {a.openAsArchive}
                           </ContentButton>
                         </div>
@@ -1068,7 +1341,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                         inspectorId={inspectorId}
                         detail={detail}
                         onToggleInspector={toggleInspector}
-                        onToggleFavorite={() => void run("notes.setFavorite", { path: tab.path, favorite: !(current?.favorite === true) })}
+                        onToggleFavorite={() =>
+                          void run("notes.setFavorite", { path: tab.path, favorite: !(current?.favorite === true) })
+                        }
                         onOpen={openLinked}
                         onRevealPath={revealFile}
                         onClose={() => closeTab(tabKey(tab))}
@@ -1091,7 +1366,12 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                         title={n.noDoc}
                         hint={n.noDocHint}
                         action={
-                          <Button variant="primary" icon={Plus} disabled={!canCreate || vault.data?.readOnly !== false} onClick={() => createNote(currentFolder)}>
+                          <Button
+                            variant="primary"
+                            icon={Plus}
+                            disabled={!canCreate || vault.data?.readOnly !== false}
+                            onClick={() => createNote(currentFolder)}
+                          >
                             {n.newNote}
                           </Button>
                         }
@@ -1166,7 +1446,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         onCreate={(folder) => createNote(folder)}
         onClose={() => setMenu((current) => (current?.open ? { ...current, open: false } : current))}
         onClosed={() => setMenu((current) => (current?.open ? current : null))}
-        onDuplicate={(path) => void run<{ path: string }>("notes.duplicate", { path }).then((r) => r && openNote(r.path))}
+        onDuplicate={(path) =>
+          void run<{ path: string }>("notes.duplicate", { path }).then((r) => r && openNote(r.path))
+        }
         onFavorite={(note) => void run("notes.setFavorite", { path: note.path, favorite: note.favorite !== true })}
       />
 
@@ -1206,7 +1488,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           onCreate={async (v) => {
             if (!allowCreate || creatingNote.current) return;
             creatingNote.current = true;
-            const r = await run<{ path: string }>("notes.create", { name: v.name, ...(v.folder ? { folder: v.folder } : {}), ...noteTemplateInput(v.template) });
+            const r = await run<{ path: string }>("notes.create", {
+              name: v.name,
+              ...(v.folder ? { folder: v.folder } : {}),
+              ...noteTemplateInput(v.template),
+            });
             creatingNote.current = false;
             if (r && vaultRef.current === vaultId) {
               newNote.current = r;
@@ -1251,7 +1537,10 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           onSubmit={(name) =>
             holdOpenPaths(dialog.note.path, async () => {
               if (!(await beforeMove(dialog.note))) return;
-              const r = await run<{ moved: Record<string, string> }>("notes.rename", { path: dialog.note.path, newName: name });
+              const r = await run<{ moved: Record<string, string> }>("notes.rename", {
+                path: dialog.note.path,
+                newName: name,
+              });
               if (r) {
                 for (const [from, to] of Object.entries(r.moved)) remapSelected(from, to);
                 setDialog(null);
@@ -1288,7 +1577,10 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           onMove={(dir) =>
             holdOpenPaths(dialog.note.path, async () => {
               if (!(await beforeMove(dialog.note))) return;
-              const r = await run<{ moved: Record<string, string> }>("notes.move", { path: dialog.note.path, targetDir: dir });
+              const r = await run<{ moved: Record<string, string> }>("notes.move", {
+                path: dialog.note.path,
+                targetDir: dir,
+              });
               if (r) {
                 for (const [from, to] of Object.entries(r.moved)) remapSelected(from, to);
                 setDialog(null);

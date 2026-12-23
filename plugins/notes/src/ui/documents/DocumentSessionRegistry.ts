@@ -24,7 +24,12 @@ export class DocumentSessionRegistry {
   private epoch = 0;
   private readonly connections = new Map<string, number>();
 
-  bindVault(vaultId: string, generation: number, binding: (path: string) => SessionConnection, lifetime?: AbortSignal): () => void {
+  bindVault(
+    vaultId: string,
+    generation: number,
+    binding: (path: string) => SessionConnection,
+    lifetime?: AbortSignal,
+  ): () => void {
     this.connections.set(vaultId, generation);
     for (const [key, entry] of this.map) {
       if (entry.session.id.vaultId !== vaultId) continue;
@@ -32,7 +37,12 @@ export class DocumentSessionRegistry {
         .rebind(binding(entry.session.id.path))
         .then(async () => {
           await entry.settling?.catch(() => undefined);
-          if (this.connections.get(vaultId) === generation && this.map.get(key) === entry && entry.refs <= entry.parkedRefs && !entry.settling) {
+          if (
+            this.connections.get(vaultId) === generation &&
+            this.map.get(key) === entry &&
+            entry.refs <= entry.parkedRefs &&
+            !entry.settling
+          ) {
             await this.settle(key, entry);
           }
         })
@@ -122,7 +132,12 @@ export class DocumentSessionRegistry {
    * 取得会话的一个引用；不存在则用 `make` 创建。
    * `bind` 在会话创建时调用一次，返回会话销毁时的清理函数（注册退出 flush / 未保存文档等）。
    */
-  async acquire(vaultId: string, path: string, make: (id: SessionOptions["id"]) => DocumentSession, bind?: (s: DocumentSession) => () => void): Promise<SessionLease> {
+  async acquire(
+    vaultId: string,
+    path: string,
+    make: (id: SessionOptions["id"]) => DocumentSession,
+    bind?: (s: DocumentSession) => () => void,
+  ): Promise<SessionLease> {
     const key = DocumentSessionRegistry.key(vaultId, path);
     for (let pending = this.map.get(key)?.settling; pending; pending = this.map.get(key)?.settling) {
       await pending.catch(() => undefined); // 失败时重开同一个可重试的会话
@@ -136,7 +151,8 @@ export class DocumentSessionRegistry {
     const entry = e;
     const resuming = entry.parkedRefs > 0 && entry.refs === entry.parkedRefs && entry.session.getSnapshot().loaded;
     entry.refs++;
-    for (let pending = entry.session.waitForConnection(); pending; pending = entry.session.waitForConnection()) await pending;
+    for (let pending = entry.session.waitForConnection(); pending; pending = entry.session.waitForConnection())
+      await pending;
     // 停放期间文档视图可能已卸载，错过的文件事件在第一个活动引用恢复时补一次核对。
     if (resuming) entry.session.notifyExternalChange();
     let released = false;
@@ -154,7 +170,11 @@ export class DocumentSessionRegistry {
 
   /** Resolve all live buffers covered by a file operation before it changes their paths. */
   async flushPaths(vaultId: string, paths: readonly string[]): Promise<boolean> {
-    const targets = [...this.map.entries()].filter(([, { session }]) => session.id.vaultId === vaultId && paths.some((path) => session.id.path === path || session.id.path.startsWith(`${path}/`)));
+    const targets = [...this.map.entries()].filter(
+      ([, { session }]) =>
+        session.id.vaultId === vaultId &&
+        paths.some((path) => session.id.path === path || session.id.path.startsWith(`${path}/`)),
+    );
     const results = await Promise.allSettled(
       targets.map(async ([key, entry]) => {
         await entry.settling?.catch(() => undefined);

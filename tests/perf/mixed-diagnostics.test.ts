@@ -30,9 +30,22 @@ test("通知文件缺失时仍先留存空历史或错过窗口的记录，原�
     vi.mocked(call).mockResolvedValueOnce({ occurrences, nextCursor: null });
     const mark = vi.fn();
     const save = vi.fn();
-    await expect(reconcileReminders({} as Page, path.join(tmpdir(), randomUUID()), [reminder], save, mark)).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(
+      reconcileReminders({} as Page, path.join(tmpdir(), randomUUID()), [reminder], save, mark),
+    ).rejects.toMatchObject({ code: "ENOENT" });
     expect(save).not.toHaveBeenCalled();
-    const rows = occurrences.length ? [{ ...plan, state: "missed", phase: "claimed", scheduledFor: at, actualAt: null, reason: "outside-schedule-window" }] : [];
+    const rows = occurrences.length
+      ? [
+          {
+            ...plan,
+            state: "missed",
+            phase: "claimed",
+            scheduledFor: at,
+            actualAt: null,
+            reason: "outside-schedule-window",
+          },
+        ]
+      : [];
     expect(mark.mock.calls[0]).toMatchObject(["receipt-history", { rows, more: false }]);
     expect(JSON.stringify(mark.mock.calls)).not.toContain("private-");
   }
@@ -41,7 +54,14 @@ test("通知文件缺失时仍先留存空历史或错过窗口的记录，原�
 test("计划仍在排期且没有发生记录时不查询虚构回执", async () => {
   const read = vi.mocked(call);
   read.mockClear();
-  const status = { revision: plan.revision, intent: "enabled", state: "scheduled", availability: { state: "ready" }, nextAt: at, lastOccurrence: null };
+  const status = {
+    revision: plan.revision,
+    intent: "enabled",
+    state: "scheduled",
+    availability: { state: "ready" },
+    nextAt: at,
+    lastOccurrence: null,
+  };
   read.mockResolvedValueOnce({ ...plan, ...status, policy: "private-policy" });
   read.mockResolvedValueOnce({ occurrences: [], nextCursor: null });
   const records: unknown[] = [];
@@ -60,7 +80,18 @@ test("失败后只读同一计划，单项读取失败不掩盖其余状态或�
   const occurrence = { ...missed, state: "unknown", phase: "dispatched", reason: "private-reason" };
   read.mockRejectedValueOnce(new Error("private-error"));
   read.mockResolvedValueOnce({ occurrences: [occurrence], nextCursor: null });
-  read.mockResolvedValueOnce({ occurrence, effects: [{ state: "unknown", operationRef: "occ-first", occurrenceId: "first", safeSummary: "private-summary", domainRef: null }] });
+  read.mockResolvedValueOnce({
+    occurrence,
+    effects: [
+      {
+        state: "unknown",
+        operationRef: "occ-first",
+        occurrenceId: "first",
+        safeSummary: "private-summary",
+        domainRef: null,
+      },
+    ],
+  });
   const records: unknown[] = [];
   await diagnoseReminder({} as Page, reminder, (data) => records.push(data));
   expect(read.mock.calls.map(([, name, input]) => [name, input])).toEqual([
@@ -80,7 +111,11 @@ test("校准仅观察选定能力的请求阶段，保留中断与未结束请�
   const page = new EventEmitter();
   let time = 0;
   const stop = observeMixedCalls(page as unknown as Page, () => ++time);
-  const request = (capability: string) => ({ method: () => "POST", url: () => "http://private-host/api/v1/call", postDataJSON: () => ({ capability, input: "private-body" }) });
+  const request = (capability: string) => ({
+    method: () => "POST",
+    url: () => "http://private-host/api/v1/call",
+    postDataJSON: () => ({ capability, input: "private-body" }),
+  });
   const edit = request("tasks.update");
   const read = request("tasks.read");
   page.emit("request", request("access.keys.create"));

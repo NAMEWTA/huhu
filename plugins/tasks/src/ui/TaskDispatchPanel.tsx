@@ -4,11 +4,29 @@ import { Button, ContentButton } from "@huhu/ui/controls";
 import { isTaskAvailable, type TaskDispatchSummary, type TaskDto } from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { DialogPresence, Badge, Dialog, Field } from "@huhu/ui";
-import { CapabilityError, createRequestId, host, requestOpenAgentSession, requestOpenMailDelivery, useCapability, useEngine, useQueryClient, type ModuleProps, type TaskDestination } from "@huhu/workbench";
+import {
+  CapabilityError,
+  createRequestId,
+  host,
+  requestOpenAgentSession,
+  requestOpenMailDelivery,
+  useCapability,
+  useEngine,
+  useQueryClient,
+  type ModuleProps,
+  type TaskDestination,
+} from "@huhu/workbench";
 import { Bot, CalendarClock, Info, Send } from "lucide-react";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import type { z } from "zod";
-import type { DispatchInput, DispatchReceipt, RetryDispatch, StopReceipt, TaskDispatchView, TaskRunSummary } from "../engine/dispatch-store.js";
+import type {
+  DispatchInput,
+  DispatchReceipt,
+  RetryDispatch,
+  StopReceipt,
+  TaskDispatchView,
+  TaskRunSummary,
+} from "../engine/dispatch-store.js";
 import type { TaskReplyView, TaskSupplementView } from "../engine/native-replies.js";
 import type { TaskQuestionView } from "../engine/receipt-inbox.js";
 import type { resultDeliveryDescriptors } from "../engine/result-delivery.js";
@@ -95,7 +113,11 @@ export function TaskDispatchPanel({
   const engine = useEngine();
   const qc = useQueryClient();
   // Observe the list query that supplies this task without starting a second request.
-  const { isFetching: taskRefreshing } = useCapability<TaskDto[]>("tasks.list", { category: "all" }, { enabled: false });
+  const { isFetching: taskRefreshing } = useCapability<TaskDto[]>(
+    "tasks.list",
+    { category: "all" },
+    { enabled: false },
+  );
   const { data: summaries, error: summaryError } = useCapability<TaskDispatchSummary[]>("tasks.dispatch.summaries", {
     inputs: [{ taskId: task.id, inputRevision: task.inputRevision, inputHash: task.inputHash }],
   });
@@ -125,16 +147,41 @@ export function TaskDispatchPanel({
   const busyTask = summary?.occupied ?? false;
   const firstDispatch = summary?.state === "unsubmitted" || summary?.state === "not_delivered";
   const targets = useExecutionTargets(task.id, task.execution, !task.readOnly && task.status === "open" && !busyTask);
-  const ready = !targets.issue && !targets.isLoading && task.type === "agent" && !task.readOnly && summary !== undefined && !summaryError && !busyTask && !retry && rows !== undefined && !readError && task.dispatchBlockers.length === 0;
+  const ready =
+    !targets.issue &&
+    !targets.isLoading &&
+    task.type === "agent" &&
+    !task.readOnly &&
+    summary !== undefined &&
+    !summaryError &&
+    !busyTask &&
+    !retry &&
+    rows !== undefined &&
+    !readError &&
+    task.dispatchBlockers.length === 0;
   const canDispatch = ready && task.status === "open" && firstDispatch;
   const hasEndedRound = rows?.some(
-    ({ superseded, state, reason, stop, runId }) => !superseded && state === "running" && reason !== "foreign_machine" && (stop?.status === "stopped" || stop?.status === "completed" || finishedRuns.has(runId)),
+    ({ superseded, state, reason, stop, runId }) =>
+      !superseded &&
+      state === "running" &&
+      reason !== "foreign_machine" &&
+      (stop?.status === "stopped" || stop?.status === "completed" || finishedRuns.has(runId)),
   );
-  const showNewRound = task.status === "open" && !task.readOnly && (task.execution?.target?.mode ?? "new") === "new" && hasEndedRound === true;
+  const showNewRound =
+    task.status === "open" &&
+    !task.readOnly &&
+    (task.execution?.target?.mode ?? "new") === "new" &&
+    hasEndedRound === true;
   const canStartRound = showNewRound && ready && !request && !submitting;
   const early = !isTaskAvailable(task.availableAt, new Date());
   const readinessReasons = new Set([...task.dependencyProblems, ...task.waitingReasons]);
-  const blockers = [...new Set([...readinessReasons, ...task.dispatchBlockers].map((reason) => (readinessReasons.has(reason) ? readableReason(reason) : reason)))];
+  const blockers = [
+    ...new Set(
+      [...readinessReasons, ...task.dispatchBlockers].map((reason) =>
+        readinessReasons.has(reason) ? readableReason(reason) : reason,
+      ),
+    ),
+  ];
   if (targets.issue && !blockers.includes(targets.issue)) blockers.push(targets.issue);
   const mark = summary ? TASK_DISPATCH_LABEL[summary.state] : "—";
   let eligibility = "正在读取";
@@ -153,15 +200,30 @@ export function TaskDispatchPanel({
     if (!busyTask) return;
     const timer = setInterval(() => {
       void qc.invalidateQueries({
-        predicate: ({ queryKey: [vault, capability] }) => vault === engine.vaultId && ["tasks.dispatch.summaries", "tasks.dispatch.list", "tasks.questions.list", "tasks.runs"].includes(String(capability)),
+        predicate: ({ queryKey: [vault, capability] }) =>
+          vault === engine.vaultId &&
+          ["tasks.dispatch.summaries", "tasks.dispatch.list", "tasks.questions.list", "tasks.runs"].includes(
+            String(capability),
+          ),
       });
     }, 1_500);
     return () => clearInterval(timer);
   }, [busyTask, engine.vaultId, qc]);
 
-  const refresh = () => qc.invalidateQueries({ predicate: ({ queryKey: [vault, capability] }) => vault === engine.vaultId && String(capability).startsWith("tasks.") });
+  const refresh = () =>
+    qc.invalidateQueries({
+      predicate: ({ queryKey: [vault, capability] }) =>
+        vault === engine.vaultId && String(capability).startsWith("tasks."),
+    });
   function newRequest(allowEarly: boolean): DispatchInput {
-    return { taskId: task.id, dispatchId: createRequestId(), expectedVersion: task.version, inputRevision: task.inputRevision, inputHash: task.inputHash, ...(allowEarly && { allowEarly: true }) };
+    return {
+      taskId: task.id,
+      dispatchId: createRequestId(),
+      expectedVersion: task.version,
+      inputRevision: task.inputRevision,
+      inputHash: task.inputHash,
+      ...(allowEarly && { allowEarly: true }),
+    };
   }
   async function submit(intent: DispatchInput) {
     setEarlyDialog(false);
@@ -179,7 +241,12 @@ export function TaskDispatchPanel({
           setEarlyDialog(true);
           return;
         }
-        intent = { ...intent, expectedVersion: latest.version, inputRevision: latest.inputRevision, inputHash: latest.inputHash };
+        intent = {
+          ...intent,
+          expectedVersion: latest.version,
+          inputRevision: latest.inputRevision,
+          inputHash: latest.inputHash,
+        };
       }
       setRequest(intent);
       await engine.call("tasks.dispatch", intent, { write: true, idempotencyKey: intent.dispatchId });
@@ -204,7 +271,12 @@ export function TaskDispatchPanel({
     try {
       if (!retry) {
         const latest = await flushTaskDetail(engine, task);
-        if (!latest || latest.inputHash !== task.inputHash || latest.inputRevision !== task.inputRevision || latest.type !== "agent") {
+        if (
+          !latest ||
+          latest.inputHash !== task.inputHash ||
+          latest.inputRevision !== task.inputRevision ||
+          latest.type !== "agent"
+        ) {
           setError("任务输入已变化，请核对后按最新内容派遣。");
           return;
         }
@@ -231,7 +303,15 @@ export function TaskDispatchPanel({
         <dl>
           {[
             { icon: Bot, label: "派发标记", value: mark },
-            { icon: CalendarClock, label: "最早派发", value: task.availableAt ? <time dateTime={task.availableAt}>{formatVaultInstant(task.availableAt, zone)}</time> : "未设置" },
+            {
+              icon: CalendarClock,
+              label: "最早派发",
+              value: task.availableAt ? (
+                <time dateTime={task.availableAt}>{formatVaultInstant(task.availableAt, zone)}</time>
+              ) : (
+                "未设置"
+              ),
+            },
             { icon: Info, label: "执行资格", value: eligibility },
           ].map(({ icon: Icon, label, value }) => (
             <div className="tasks-prop" key={label}>
@@ -251,7 +331,12 @@ export function TaskDispatchPanel({
           </span>
         ) : task.status === "open" && (summary === undefined || firstDispatch) ? (
           <span className="tasks-dispatch-submit">
-            <Button icon={Send} variant="primary" disabled={!canDispatch || submitting} onClick={() => (early ? setEarlyDialog(true) : void submit(newRequest(false)))}>
+            <Button
+              icon={Send}
+              variant="primary"
+              disabled={!canDispatch || submitting}
+              onClick={() => (early ? setEarlyDialog(true) : void submit(newRequest(false)))}
+            >
               {canDispatch ? (early ? "提前派遣" : "立即派遣") : "派发给 Agent"}
             </Button>
           </span>
@@ -269,13 +354,25 @@ export function TaskDispatchPanel({
           在健康中心查看派遣容量 ↗
         </Button>
       ) : null}
-      {task.mcpAuthorization || (task.execution?.provider === "codex" && (task.execution.target?.mode ?? "new") === "new") ? (
+      {task.mcpAuthorization ||
+      (task.execution?.provider === "codex" && (task.execution.target?.mode ?? "new") === "new") ? (
         <div className="row">
           <Button onClick={() => setMcpOpen(true)}>任务 MCP 授权</Button>
           <span>{task.mcpAuthorization ? `已授权 ${task.mcpAuthorization.tools.length} 项工具` : "未授权工具"}</span>
         </div>
       ) : null}
-      <DialogPresence>{(presentation) => (mcpOpen ? <TaskMcpAuthorization presentation={presentation} task={task} close={() => setMcpOpen(false)} refresh={refresh} /> : null)}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          mcpOpen ? (
+            <TaskMcpAuthorization
+              presentation={presentation}
+              task={task}
+              close={() => setMcpOpen(false)}
+              refresh={refresh}
+            />
+          ) : null
+        }
+      </DialogPresence>
       {summaryError ? <p role="status">暂时无法读取派遣摘要。</p> : null}
       {summary?.occupiedByOtherInput ? <p role="status">旧输入仍有派遣占用。</p> : null}
       {showNewRound ? (
@@ -304,7 +401,13 @@ export function TaskDispatchPanel({
         const run = runs.find(({ id }) => id === row.runId);
         const expanded = opened === row.dispatchId;
         return (
-          <article key={row.dispatchId} tabIndex={-1} className="tasks-task-run" data-testid="managed-task-run" data-run-id={row.runId}>
+          <article
+            key={row.dispatchId}
+            tabIndex={-1}
+            className="tasks-task-run"
+            data-testid="managed-task-run"
+            data-run-id={row.runId}
+          >
             <header>
               <Badge tone={row.state === "unknown" ? "warning" : "neutral"}>{taskRunLabel(row, run)}</Badge>
               <span>第 {row.attempt} 次尝试</span>
@@ -317,12 +420,27 @@ export function TaskDispatchPanel({
             </header>
             {row.reason ? <p role="status">{receiptReason[row.reason]}</p> : null}
             {row.canRetry && !retry ? (
-              <Button disabled={submitting || !!request || !!targets.issue || targets.isLoading} onClick={() => void submitRetry({ taskId: task.id, dispatchId: row.dispatchId, retryId: createRequestId() })}>
+              <Button
+                disabled={submitting || !!request || !!targets.issue || targets.isLoading}
+                onClick={() =>
+                  void submitRetry({ taskId: task.id, dispatchId: row.dispatchId, retryId: createRequestId() })
+                }
+              >
                 重试原输入
               </Button>
             ) : null}
             {!row.superseded ? <CancelQueuedRun task={task} row={row} refresh={refresh} /> : null}
-            {expanded ? <TaskRunDetails task={task} questionFocus={destination?.runId === row.runId ? destination : undefined} taskRefreshing={taskRefreshing} row={row} run={run} onOpenAgent={onOpenAgent} onNavigate={onNavigate} /> : null}
+            {expanded ? (
+              <TaskRunDetails
+                task={task}
+                questionFocus={destination?.runId === row.runId ? destination : undefined}
+                taskRefreshing={taskRefreshing}
+                row={row}
+                run={run}
+                onOpenAgent={onOpenAgent}
+                onNavigate={onNavigate}
+              />
+            ) : null}
           </article>
         );
       })}
@@ -339,7 +457,10 @@ export function TaskDispatchPanel({
           </>
         }
       >
-        <p>最早派遣时间为 {task.availableAt ? formatVaultInstant(task.availableAt, zone) : "未设置"}。确认后仅对此次派遣提前。</p>
+        <p>
+          最早派遣时间为 {task.availableAt ? formatVaultInstant(task.availableAt, zone) : "未设置"}
+          。确认后仅对此次派遣提前。
+        </p>
       </Dialog>
       <DialogPresence>
         {(presentation) =>
@@ -371,7 +492,11 @@ function CancelQueuedRun({ task, row, refresh }: { task: TaskDto; row: TaskDispa
     setError("");
     setBusy(true);
     try {
-      await engine.call("tasks.dispatch.cancel", { taskId: task.id, dispatchId: row.dispatchId }, { write: true, idempotencyKey: row.dispatchId });
+      await engine.call(
+        "tasks.dispatch.cancel",
+        { taskId: task.id, dispatchId: row.dispatchId },
+        { write: true, idempotencyKey: row.dispatchId },
+      );
       await refresh();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
@@ -381,7 +506,11 @@ function CancelQueuedRun({ task, row, refresh }: { task: TaskDto; row: TaskDispa
   }
   return (
     <>
-      <Button loading={busy} disabled={busy || task.readOnly || row.cancelRequested || row.reason === "foreign_machine"} onClick={() => void cancel()}>
+      <Button
+        loading={busy}
+        disabled={busy || task.readOnly || row.cancelRequested || row.reason === "foreign_machine"}
+        onClick={() => void cancel()}
+      >
         取消排队
       </Button>
       {error ? <p role="alert">{error}</p> : null}
@@ -411,9 +540,15 @@ export function TaskRunDetails({
   const engine = useEngine();
   const qc = useQueryClient();
   const questions = useCapability<Question[]>("tasks.questions.list", { taskId: task.id });
-  const refresh = () => qc.invalidateQueries({ predicate: ({ queryKey: [vault, capability] }) => vault === engine.vaultId && String(capability).startsWith("tasks.") });
+  const refresh = () =>
+    qc.invalidateQueries({
+      predicate: ({ queryKey: [vault, capability] }) =>
+        vault === engine.vaultId && String(capability).startsWith("tasks."),
+    });
   const session = row.session;
-  const messages = task.comments.filter((comment) => comment.run === row.runId && (comment.event === "result" || comment.event === "failed"));
+  const messages = task.comments.filter(
+    (comment) => comment.run === row.runId && (comment.event === "result" || comment.event === "failed"),
+  );
   const result = run?.result;
   let deliveryNotice = "";
   if (run?.finishedAt && run.state === "unknown") deliveryNotice = "原执行已结束，结果待核实。";
@@ -438,8 +573,15 @@ export function TaskRunDetails({
           定位原会话
         </Button>
       ) : null}
-      {session && row.state === "running" && !run?.finishedAt ? <TaskRunWaiting session={session} taskId={task.id} runId={row.runId} /> : null}
-      <StopRun task={task} row={row} canStop={!!session && row.state === "running" && !run?.finishedAt} refresh={refresh} />
+      {session && row.state === "running" && !run?.finishedAt ? (
+        <TaskRunWaiting session={session} taskId={task.id} runId={row.runId} />
+      ) : null}
+      <StopRun
+        task={task}
+        row={row}
+        canStop={!!session && row.state === "running" && !run?.finishedAt}
+        refresh={refresh}
+      />
       {questions.error ? (
         <p role="alert" className="hu-field-error">
           {questions.error.message}
@@ -448,19 +590,41 @@ export function TaskRunDetails({
       {(questions.data ?? [])
         .filter((question) => question.runId === row.runId)
         .map((question) => (
-          <RunQuestion key={`${question.requestId}:${question.requestVersion}`} task={task} question={question} focusRequest={questionFocus?.questionId === question.requestId ? questionFocus : undefined} refresh={refresh} />
+          <RunQuestion
+            key={`${question.requestId}:${question.requestVersion}`}
+            task={task}
+            question={question}
+            focusRequest={questionFocus?.questionId === question.requestId ? questionFocus : undefined}
+            refresh={refresh}
+          />
         ))}
-      {session && task.status === "open" && run?.state === "running" && !task.readOnly ? <RunSupplement task={task} row={row} refresh={refresh} /> : null}
+      {session && task.status === "open" && run?.state === "running" && !task.readOnly ? (
+        <RunSupplement task={task} row={row} refresh={refresh} />
+      ) : null}
       <div data-testid={run?.finishedAt ? "managed-run-result" : undefined}>
         {deliveryNotice ? <p role="status">{deliveryNotice}</p> : null}
-        {run?.finishedAt ? messages.map((message) => <TaskRunMarkdownView key={message.id} id={`run-result-${message.id}`} value={message.body} />) : null}
-        {result?.kind === "result" && result.receiptId ? <TaskRunDeliveries key={result.receiptId} task={task} receiptId={result.receiptId} onNavigate={onNavigate} /> : null}
+        {run?.finishedAt
+          ? messages.map((message) => (
+              <TaskRunMarkdownView key={message.id} id={`run-result-${message.id}`} value={message.body} />
+            ))
+          : null}
+        {result?.kind === "result" && result.receiptId ? (
+          <TaskRunDeliveries key={result.receiptId} task={task} receiptId={result.receiptId} onNavigate={onNavigate} />
+        ) : null}
       </div>
     </>
   );
 }
 
-function TaskRunDeliveries({ task, receiptId, onNavigate }: { task: TaskDto; receiptId: string; onNavigate?: ModuleProps["onNavigate"] }) {
+function TaskRunDeliveries({
+  task,
+  receiptId,
+  onNavigate,
+}: {
+  task: TaskDto;
+  receiptId: string;
+  onNavigate?: ModuleProps["onNavigate"];
+}) {
   const engine = useEngine();
   const [linkError, setLinkError] = useState("");
   const [verifyError, setVerifyError] = useState("");
@@ -470,19 +634,31 @@ function TaskRunDeliveries({ task, receiptId, onNavigate }: { task: TaskDto; rec
   const origin = task.origin.kind === "external" ? task.origin.github : undefined;
   const result = { taskId: task.id, receiptId };
   const githubKey = origin && { ...result, sourceId: origin.sourceId, issueId: origin.issueId };
-  const github = useCapability<GitHubDelivery>("tasks.github.deliveries.read", githubKey ?? result, { enabled: !!githubKey });
+  const github = useCapability<GitHubDelivery>("tasks.github.deliveries.read", githubKey ?? result, {
+    enabled: !!githubKey,
+  });
   const mail = useCapability<MailDelivery>("tasks.mail.deliveries.read", result, { enabled: !!onNavigate });
   const operationId = mail.data?.operationId;
   const url = github.data?.comment?.url;
   const commentUrl = url?.startsWith("https://github.com/") ? url : undefined;
   const repository = github.data?.repository;
-  const issueUrl = repository && /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/u.test(repository) ? `https://github.com/${repository}/issues/${github.data?.issueNumber}` : undefined;
+  const issueUrl =
+    repository && /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/u.test(repository)
+      ? `https://github.com/${repository}/issues/${github.data?.issueNumber}`
+      : undefined;
   const verification = github.data?.verification?.state;
   const mayVerify = !task.readOnly && !verifying && verification !== "pending";
-  const githubReadError = github.error && !(github.error instanceof CapabilityError && github.error.code === "NOT_FOUND");
+  const githubReadError =
+    github.error && !(github.error instanceof CapabilityError && github.error.code === "NOT_FOUND");
   useEffect(() => {
     const link = issueLink.current;
-    if (link && github.data?.state === "accepted" && verificationFocused.current && link.ownerDocument.activeElement === link.ownerDocument.body) link.focus();
+    if (
+      link &&
+      github.data?.state === "accepted" &&
+      verificationFocused.current &&
+      link.ownerDocument.activeElement === link.ownerDocument.body
+    )
+      link.focus();
   }, [github.data?.state]);
 
   function openExternal(event: MouseEvent<HTMLAnchorElement>, failure: string) {
@@ -504,7 +680,11 @@ function TaskRunDeliveries({ task, receiptId, onNavigate }: { task: TaskDto; rec
     setVerifying(true);
     setVerifyError("");
     try {
-      await engine.call("tasks.github.deliveries.verify", { ...githubKey, verificationId }, { write: true, idempotencyKey: verificationId });
+      await engine.call(
+        "tasks.github.deliveries.verify",
+        { ...githubKey, verificationId },
+        { write: true, idempotencyKey: verificationId },
+      );
     } catch (failure) {
       setVerifyError(failure instanceof Error ? failure.message : String(failure));
     } finally {
@@ -518,16 +698,33 @@ function TaskRunDeliveries({ task, receiptId, onNavigate }: { task: TaskDto; rec
       {github.data ? (
         <>
           <p role="status">
-            {github.data.state === "accepted" ? "GitHub 已接收评论" : verification === "pending" ? "等待已绑定的 GitHub 连接器核实" : verification === "unconfirmed" ? "未找到可确认的原评论，GitHub 投递仍待核实" : "GitHub 投递待核实"}
+            {github.data.state === "accepted"
+              ? "GitHub 已接收评论"
+              : verification === "pending"
+                ? "等待已绑定的 GitHub 连接器核实"
+                : verification === "unconfirmed"
+                  ? "未找到可确认的原评论，GitHub 投递仍待核实"
+                  : "GitHub 投递待核实"}
           </p>
           <div className="row tasks-github-delivery-actions">
             {issueUrl ? (
-              <a ref={issueLink} href={issueUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => openExternal(event, "无法打开原 Issue。")}>
+              <a
+                ref={issueLink}
+                href={issueUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(event) => openExternal(event, "无法打开原 Issue。")}
+              >
                 查看原 Issue
               </a>
             ) : null}
             {commentUrl ? (
-              <a href={commentUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => openExternal(event, "无法打开原评论。")}>
+              <a
+                href={commentUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(event) => openExternal(event, "无法打开原评论。")}
+              >
                 查看原评论
               </a>
             ) : null}
@@ -566,15 +763,39 @@ function TaskRunDeliveries({ task, receiptId, onNavigate }: { task: TaskDto; rec
   );
 }
 
-function TaskRunWaiting({ session, taskId, runId }: { session: NonNullable<TaskDispatchView["session"]>; taskId: string; runId: string }) {
-  const sessions = useCapability<{ id: string; state: string; waiting?: { active: boolean; taskRun?: { taskId: string; runId: string } } }[]>("homecli.sessions.list", { spaceId: session.spaceId });
+function TaskRunWaiting({
+  session,
+  taskId,
+  runId,
+}: {
+  session: NonNullable<TaskDispatchView["session"]>;
+  taskId: string;
+  runId: string;
+}) {
+  const sessions = useCapability<
+    { id: string; state: string; waiting?: { active: boolean; taskRun?: { taskId: string; runId: string } } }[]
+  >("homecli.sessions.list", { spaceId: session.spaceId });
   const current = sessions.data?.find(({ id }) => id === session.id);
   const waiting = current?.waiting;
-  const needsInput = current?.state === "running" && waiting?.active && waiting.taskRun?.taskId === taskId && waiting.taskRun.runId === runId;
+  const needsInput =
+    current?.state === "running" &&
+    waiting?.active &&
+    waiting.taskRun?.taskId === taskId &&
+    waiting.taskRun.runId === runId;
   return needsInput ? <div role="status">原会话需要你操作。</div> : null;
 }
 
-function StopRun({ task, row, canStop, refresh }: { task: TaskDto; row: TaskDispatchView; canStop: boolean; refresh(): Promise<void> }) {
+function StopRun({
+  task,
+  row,
+  canStop,
+  refresh,
+}: {
+  task: TaskDto;
+  row: TaskDispatchView;
+  canStop: boolean;
+  refresh(): Promise<void>;
+}) {
   const engine = useEngine();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -596,7 +817,8 @@ function StopRun({ task, row, canStop, refresh }: { task: TaskDto; row: TaskDisp
       setLocal(await engine.call<StopReceipt>("tasks.dispatch.stop", input, { write: true, idempotencyKey: id }));
       await refresh();
     } catch (failure) {
-      if (failure instanceof CapabilityError && failure.code !== "INTERNAL" && failure.code !== "UNAUTHENTICATED") setError(failure.message);
+      if (failure instanceof CapabilityError && failure.code !== "INTERNAL" && failure.code !== "UNAUTHENTICATED")
+        setError(failure.message);
       else setError("未收到停止确认，请核对原停止请求。");
       await refresh();
     } finally {
@@ -634,7 +856,17 @@ function StopRun({ task, row, canStop, refresh }: { task: TaskDto; row: TaskDisp
   );
 }
 
-function RunQuestion({ task, question, refresh, focusRequest }: { task: TaskDto; question: Question; refresh(): Promise<void>; focusRequest?: TaskDestination | undefined }) {
+function RunQuestion({
+  task,
+  question,
+  refresh,
+  focusRequest,
+}: {
+  task: TaskDto;
+  question: Question;
+  refresh(): Promise<void>;
+  focusRequest?: TaskDestination | undefined;
+}) {
   const panel = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (focusRequest) panel.current?.focus();
@@ -655,7 +887,13 @@ function RunQuestion({ task, question, refresh, focusRequest }: { task: TaskDto;
     setIntent(request);
     try {
       const { runId, sessionId, requestId, requestVersion } = question;
-      setLocal(await engine.call<Reply>("tasks.reply", { taskId: task.id, runId, sessionId, requestId, requestVersion, ...request }, { write: true, idempotencyKey: request.replyId }));
+      setLocal(
+        await engine.call<Reply>(
+          "tasks.reply",
+          { taskId: task.id, runId, sessionId, requestId, requestVersion, ...request },
+          { write: true, idempotencyKey: request.replyId },
+        ),
+      );
       await refresh();
     } catch (error) {
       if (error instanceof CapabilityError && error.code !== "INTERNAL" && error.code !== "UNAUTHENTICATED") {
@@ -686,14 +924,28 @@ function RunQuestion({ task, question, refresh, focusRequest }: { task: TaskDto;
               <legend>回答选项</legend>
               {question.options.map((choice, index) => (
                 <label key={index}>
-                  <input type="radio" name={question.requestId} value={choice} disabled={!!intent || busy} checked={answer === choice} onChange={() => setAnswer(choice)} />
+                  <input
+                    type="radio"
+                    name={question.requestId}
+                    value={choice}
+                    disabled={!!intent || busy}
+                    checked={answer === choice}
+                    onChange={() => setAnswer(choice)}
+                  />
                   {choice}
                 </label>
               ))}
             </fieldset>
           ) : null}
           <Field label="回答">
-            <textarea aria-label="回答" rows={3} maxLength={20_000} disabled={!!intent || busy} value={answer} onChange={(e) => setAnswer(e.target.value)} />
+            <textarea
+              aria-label="回答"
+              rows={3}
+              maxLength={20_000}
+              disabled={!!intent || busy}
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+            />
           </Field>
           <Button type="submit" disabled={!answer.trim() || busy} loading={busy}>
             {intent ? "核对原回答" : "发送回答"}
@@ -722,12 +974,14 @@ function RunSupplement({ task, row, refresh }: { task: TaskDto; row: TaskDispatc
     const { taskId, runId, sessionId, supplementId } = receipt;
     const abort = new AbortController();
     const timer = setInterval(() => {
-      void engine.call<Supplement>("tasks.supplement.read", { taskId, runId, sessionId, supplementId }, { signal: abort.signal }).then(
-        (next) => {
-          if (!abort.signal.aborted) setReceipt(next);
-        },
-        () => undefined,
-      );
+      void engine
+        .call<Supplement>("tasks.supplement.read", { taskId, runId, sessionId, supplementId }, { signal: abort.signal })
+        .then(
+          (next) => {
+            if (!abort.signal.aborted) setReceipt(next);
+          },
+          () => undefined,
+        );
     }, 1_500);
     return () => {
       abort.abort();
@@ -741,7 +995,13 @@ function RunSupplement({ task, row, refresh }: { task: TaskDto; row: TaskDispatc
     const request = intent ?? { supplementId: createRequestId(), text: text.trim() };
     setIntent(request);
     try {
-      setReceipt(await engine.call<Supplement>("tasks.supplement", { taskId: task.id, runId: row.runId, sessionId: row.session.id, ...request }, { write: true, idempotencyKey: request.supplementId }));
+      setReceipt(
+        await engine.call<Supplement>(
+          "tasks.supplement",
+          { taskId: task.id, runId: row.runId, sessionId: row.session.id, ...request },
+          { write: true, idempotencyKey: request.supplementId },
+        ),
+      );
       setIntent(null);
       setText("");
       setOpen(false);
@@ -779,7 +1039,14 @@ function RunSupplement({ task, row, refresh }: { task: TaskDto; row: TaskDispatc
         }
       >
         <Field label="补充内容">
-          <textarea aria-label="补充内容" rows={4} maxLength={20_000} disabled={!!intent || busy} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea
+            aria-label="补充内容"
+            rows={4}
+            maxLength={20_000}
+            disabled={!!intent || busy}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
         </Field>
       </Dialog>
     </>

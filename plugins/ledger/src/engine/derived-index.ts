@@ -49,7 +49,9 @@ function openIndex(file: string) {
 function corrupt(error: unknown) {
   // SQLITE_CORRUPT and SQLITE_NOTADB only. Busy, read-only and I/O errors
   // must leave the file alone, including on Windows.
-  return typeof error === "object" && error !== null && "errcode" in error && (error.errcode === 11 || error.errcode === 26);
+  return (
+    typeof error === "object" && error !== null && "errcode" in error && (error.errcode === 11 || error.errcode === 26)
+  );
 }
 
 function closeIndex(db?: DatabaseSync) {
@@ -60,7 +62,13 @@ function closeIndex(db?: DatabaseSync) {
   }
 }
 
-export function aggregate<T>(files: VaultFiles, scope: Scope, query: string, schema: z.ZodType<T>, compute: () => T): T {
+export function aggregate<T>(
+  files: VaultFiles,
+  scope: Scope,
+  query: string,
+  schema: z.ZodType<T>,
+  compute: () => T,
+): T {
   if (files.readOnly) return compute();
   const { vaultId, bookId, sourceVersion, businessDay, timeZone } = scope;
   const key = [vaultId, bookId, sourceVersion, businessDay, timeZone, query];
@@ -71,7 +79,11 @@ export function aggregate<T>(files: VaultFiles, scope: Scope, query: string, sch
     file = cacheFile(files);
     if (file) {
       db = openIndex(file);
-      const row = db.prepare("SELECT payload, checksum FROM aggregates WHERE vaultId=? AND bookId=? AND sourceVersion=? AND businessDay=? AND timeZone=? AND query=?").get(...key);
+      const row = db
+        .prepare(
+          "SELECT payload, checksum FROM aggregates WHERE vaultId=? AND bookId=? AND sourceVersion=? AND businessDay=? AND timeZone=? AND query=?",
+        )
+        .get(...key);
       const payload = row?.["payload"];
       if (typeof payload === "string" && row?.["checksum"] === checksum(payload)) {
         const value = schema.parse(JSON.parse(payload));
@@ -101,9 +113,13 @@ export function aggregate<T>(files: VaultFiles, scope: Scope, query: string, sch
     try {
       const payload = JSON.stringify(value);
       db.exec("BEGIN");
-      db.prepare("DELETE FROM aggregates WHERE vaultId=? AND bookId=? AND (sourceVersion<>? OR businessDay<>? OR timeZone<>?)").run(vaultId, bookId, sourceVersion, businessDay, timeZone);
+      db.prepare(
+        "DELETE FROM aggregates WHERE vaultId=? AND bookId=? AND (sourceVersion<>? OR businessDay<>? OR timeZone<>?)",
+      ).run(vaultId, bookId, sourceVersion, businessDay, timeZone);
       db.prepare("INSERT OR REPLACE INTO aggregates VALUES (?,?,?,?,?,?,?,?)").run(...key, payload, checksum(payload));
-      db.prepare("DELETE FROM aggregates WHERE rowid IN (SELECT rowid FROM aggregates ORDER BY rowid DESC LIMIT -1 OFFSET 128)").run();
+      db.prepare(
+        "DELETE FROM aggregates WHERE rowid IN (SELECT rowid FROM aggregates ORDER BY rowid DESC LIMIT -1 OFFSET 128)",
+      ).run();
       db.exec("COMMIT");
     } catch {
       // Closing rolls back an incomplete projection, including SQLITE_FULL.

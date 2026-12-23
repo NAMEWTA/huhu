@@ -26,7 +26,10 @@ interface MenuActionGroup {
   emptyMessage?: string;
 }
 
-export interface ActionMenuProps extends Pick<AnchoredPopoverProps, "anchor" | "point" | "align" | "open" | "onOpenChange" | "onClosed" | "resolveReturnFocus"> {
+export interface ActionMenuProps extends Pick<
+  AnchoredPopoverProps,
+  "anchor" | "point" | "align" | "open" | "onOpenChange" | "onClosed" | "resolveReturnFocus"
+> {
   id?: string;
   "data-testid"?: string;
   items: readonly (MenuAction | MenuActionGroup)[];
@@ -34,7 +37,16 @@ export interface ActionMenuProps extends Pick<AnchoredPopoverProps, "anchor" | "
 }
 
 /** Authors supply commands. The menu owns selection, close ordering, keyboard traversal and focus. */
-export function ActionMenu({ items, label, open, anchor, onOpenChange, onClosed, resolveReturnFocus, ...props }: ActionMenuProps) {
+export function ActionMenu({
+  items,
+  label,
+  open,
+  anchor,
+  onOpenChange,
+  onClosed,
+  resolveReturnFocus,
+  ...props
+}: ActionMenuProps) {
   const pending = useRef<{ item: MenuAction; restoreFocus(): void } | null>(null);
   const active = useCrossfadePaneActive();
   const menuId = useId();
@@ -101,7 +113,11 @@ export function ActionMenu({ items, label, open, anchor, onOpenChange, onClosed,
               <div id={headingId} className="hu-action-menu-heading">
                 {item.label}
               </div>
-              {item.items.length ? item.items.map((action, position) => renderItem(action, `${index}-${position}`)) : item.emptyMessage ? <p className="hu-action-menu-heading">{item.emptyMessage}</p> : null}
+              {item.items.length ? (
+                item.items.map((action, position) => renderItem(action, `${index}-${position}`))
+              ) : item.emptyMessage ? (
+                <p className="hu-action-menu-heading">{item.emptyMessage}</p>
+              ) : null}
             </div>
             {index < items.length - 1 ? <hr aria-hidden="true" /> : null}
           </Fragment>

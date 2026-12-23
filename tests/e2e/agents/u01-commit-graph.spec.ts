@@ -6,8 +6,14 @@ import { seedCommitGraph } from "../../../packages/ui/test/commit-graph-fixture.
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 
 function fingerprint(root: string) {
-  const git = (...args: string[]) => execFileSync("git", ["-C", root, "--no-optional-locks", ...args], { encoding: "utf8" });
-  return [git("show-ref"), git("ls-files", "--stage"), git("diff", "--no-ext-diff"), readFileSync(join(root, "uncommitted.md"), "utf8")];
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", root, "--no-optional-locks", ...args], { encoding: "utf8" });
+  return [
+    git("show-ref"),
+    git("ls-files", "--stage"),
+    git("diff", "--no-ext-diff"),
+    readFileSync(join(root, "uncommitted.md"), "utf8"),
+  ];
 }
 
 for (const surface of ["工作区", "同步"] as const) {
@@ -28,7 +34,10 @@ for (const surface of ["工作区", "同步"] as const) {
       if (surface === "工作区") {
         await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
         await page.getByRole("button", { name: "Ctrl+Shift+P 命令", exact: true }).click();
-        await page.getByRole("dialog", { name: "工作台命令" }).getByRole("button", { name: "工作区变更", exact: true }).click();
+        await page
+          .getByRole("dialog", { name: "工作台命令" })
+          .getByRole("button", { name: "工作区变更", exact: true })
+          .click();
         const inspector = page.getByRole("separator", { name: "调整工作区工具宽度" });
         await expect(page.getByRole("dialog", { name: "工作台命令" })).toHaveCount(0);
         await expect(inspector).toHaveAttribute("aria-valuemax", "600");
@@ -57,7 +66,9 @@ for (const surface of ["工作区", "同步"] as const) {
       await expect(row(ids.head).locator("circle")).toHaveAttribute("r", "4.5");
       await expect(row(ids.side).locator("circle")).toHaveAttribute("cx", "25");
       await expect(row(ids.main).locator("circle")).toHaveAttribute("cx", "10");
-      await expect.poll(async () => (await graph.locator(".hu-master-detail-master").boundingBox())?.width).toBeCloseTo(560 * 0.43, 0);
+      await expect
+        .poll(async () => (await graph.locator(".hu-master-detail-master").boundingBox())?.width)
+        .toBeCloseTo(560 * 0.43, 0);
       await details.getByRole("button", { name: `跳转到父提交 ${ids.side}` }).click();
       await details.locator('[role="treeitem"][data-item-path="renamed.md"]').click();
       await details.getByRole("tab", { name: "改名前" }).click();
@@ -81,7 +92,11 @@ for (const surface of ["工作区", "同步"] as const) {
       expect(offset).toBeGreaterThan(0);
       const hits = await button.evaluate((element) => {
         const rect = element.getBoundingClientRect();
-        return [2, rect.width / 2, rect.width - 2].flatMap((x) => [2, rect.height / 2, rect.height - 2].map((y) => element.contains(document.elementFromPoint(rect.left + x, rect.top + y))));
+        return [2, rect.width / 2, rect.width - 2].flatMap((x) =>
+          [2, rect.height / 2, rect.height - 2].map((y) =>
+            element.contains(document.elementFromPoint(rect.left + x, rect.top + y)),
+          ),
+        );
       });
       expect(hits).toEqual(Array(9).fill(true));
       await button.press("Enter");
@@ -111,11 +126,17 @@ for (const surface of ["工作区", "同步"] as const) {
           restored.evaluate((button) => {
             const viewport = button.closest(".hu-graph-list")!;
             const bounds = button.getBoundingClientRect();
-            return viewport.scrollTop > 0 && bounds.top >= viewport.querySelector("thead")!.getBoundingClientRect().bottom - 1 && bounds.bottom <= viewport.getBoundingClientRect().bottom + 1;
+            return (
+              viewport.scrollTop > 0 &&
+              bounds.top >= viewport.querySelector("thead")!.getBoundingClientRect().bottom - 1 &&
+              bounds.bottom <= viewport.getBoundingClientRect().bottom + 1
+            );
           }),
         )
         .toBe(true);
-      await expect(graph.getByRole("button", { name: surface === "同步" ? "返回同步对比" : "返回工作区变更", exact: true })).toBeFocused();
+      await expect(
+        graph.getByRole("button", { name: surface === "同步" ? "返回同步对比" : "返回工作区变更", exact: true }),
+      ).toBeFocused();
       await expect(search).toHaveValue("主线");
       expect(fingerprint(vault)).toEqual(before);
     } finally {

@@ -1,4 +1,13 @@
-import { assertHomeWidgetDefinitions, homeWidgetType, projectHomeWidget, type ToolAccessSnapshot, type DashboardBoard, type HomeWidgetDefinition, type HomeWidgetSource, type HomeWidgetType } from "@huhu/contracts";
+import {
+  assertHomeWidgetDefinitions,
+  homeWidgetType,
+  projectHomeWidget,
+  type ToolAccessSnapshot,
+  type DashboardBoard,
+  type HomeWidgetDefinition,
+  type HomeWidgetSource,
+  type HomeWidgetType,
+} from "@huhu/contracts";
 import type { LucideIcon } from "lucide-react";
 import { createContext, useContext, type ComponentType, type ReactNode } from "react";
 import type { ExitParticipant } from "./state/exit-participants.js";
@@ -32,7 +41,13 @@ export interface ModuleContribution {
   component: ComponentType<ModuleProps>;
   /** 模块分区。nav 缺省 "own"：模块自己画导航（任务、笔记…）；"shell"：外壳左侧显示分区导航；"tabs"：页面顶部显示分段标签。 */
   /** 分区；icon 用于外壳左侧导航（nav="shell"），tabIcon（图标组件）用于页面顶部的分段标签（nav="tabs"）。 */
-  sections?: { id: string; label: string; icon?: ReactNode; tabIcon?: LucideIcon; /** 导航分组标题（相邻同组项共用一个标题）。 */ group?: string }[];
+  sections?: {
+    id: string;
+    label: string;
+    icon?: ReactNode;
+    tabIcon?: LucideIcon;
+    /** 导航分组标题（相邻同组项共用一个标题）。 */ group?: string;
+  }[];
   description?: string;
   nav?: "own" | "shell" | "tabs";
   /** 侧栏计数/徽标由模块自己的 hook 提供。 */
@@ -47,14 +62,34 @@ export interface HomeWidgetContribution {
   title: string;
   /** 默认顺序，越小越靠前。 */
   order: number;
-  component: ComponentType<{ onNavigate(moduleId: string): void; config: DashboardBoard["instances"][number]["config"] }>;
-  configure?: ComponentType<{ config: DashboardBoard["instances"][number]["config"]; onChange(config: DashboardBoard["instances"][number]["config"]): void; disabled: boolean }>;
+  component: ComponentType<{
+    onNavigate(moduleId: string): void;
+    config: DashboardBoard["instances"][number]["config"];
+  }>;
+  configure?: ComponentType<{
+    config: DashboardBoard["instances"][number]["config"];
+    onChange(config: DashboardBoard["instances"][number]["config"]): void;
+    disabled: boolean;
+  }>;
   /** 看板元数据。旧首页贡献可暂不提供。 */
   definition?: HomeWidgetDefinition;
 }
 
-export function defineHomeWidgetContribution(definition: HomeWidgetDefinition, order: number, component: HomeWidgetContribution["component"], configure?: HomeWidgetContribution["configure"]): HomeWidgetContribution {
-  return { id: definition.id, plugin: definition.owner, title: definition.title, order, component, definition, ...(configure ? { configure } : {}) };
+export function defineHomeWidgetContribution(
+  definition: HomeWidgetDefinition,
+  order: number,
+  component: HomeWidgetContribution["component"],
+  configure?: HomeWidgetContribution["configure"],
+): HomeWidgetContribution {
+  return {
+    id: definition.id,
+    plugin: definition.owner,
+    title: definition.title,
+    order,
+    component,
+    definition,
+    ...(configure ? { configure } : {}),
+  };
 }
 
 /**
@@ -133,7 +168,8 @@ export class ContributionRegistry {
       const { definition } = widget;
       if (definition) {
         if (!source) throw new Error(`Missing home widget source for ${key}`);
-        if (definition.id !== widget.id || definition.owner !== widget.plugin || definition.title !== widget.title) throw new Error(`Renderer metadata differs for ${key}`);
+        if (definition.id !== widget.id || definition.owner !== widget.plugin || definition.title !== widget.title)
+          throw new Error(`Renderer metadata differs for ${key}`);
         definitions.push(definition);
       } else if (source) {
         throw new Error(`Missing home widget definition for ${key}`);
@@ -219,12 +255,23 @@ export class ContributionRegistry {
   getSnapshot = (): ContributionSnapshot => {
     this.snapshotCache ??= {
       pluginsPending: this.enabled === "pending",
-      modules: [...this.modules.values()].filter((m) => this.hasVisiblePlugin(m.plugin)).sort((a, b) => GROUP_RANK[a.group] - GROUP_RANK[b.group] || a.order - b.order),
+      modules: [...this.modules.values()]
+        .filter((m) => this.hasVisiblePlugin(m.plugin))
+        .sort((a, b) => GROUP_RANK[a.group] - GROUP_RANK[b.group] || a.order - b.order),
       commands: [...this.commands.values()].filter((c) => this.hasVisiblePlugin(c.plugin)),
-      homeWidgets: [...this.widgets.values()].filter((w) => this.hasVisiblePlugin(w.plugin)).sort((a, b) => a.order - b.order),
+      homeWidgets: [...this.widgets.values()]
+        .filter((w) => this.hasVisiblePlugin(w.plugin))
+        .sort((a, b) => a.order - b.order),
       grantPanels: [...this.grantPanels.values()].filter((panel) => this.hasVisiblePlugin(panel.plugin)),
       // 系统页在前（按 order），插件页在后（先按插件在 modules 中的顺序，再按 order）
-      settingsPages: [...this.settingsPages.values()].filter((p) => this.hasVisiblePlugin(p.plugin)).sort((a, b) => Number(a.plugin !== "kernel") - Number(b.plugin !== "kernel") || a.order - b.order || a.id.localeCompare(b.id)),
+      settingsPages: [...this.settingsPages.values()]
+        .filter((p) => this.hasVisiblePlugin(p.plugin))
+        .sort(
+          (a, b) =>
+            Number(a.plugin !== "kernel") - Number(b.plugin !== "kernel") ||
+            a.order - b.order ||
+            a.id.localeCompare(b.id),
+        ),
     };
     return this.snapshotCache;
   };

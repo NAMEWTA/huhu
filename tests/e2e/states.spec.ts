@@ -6,9 +6,31 @@ import path from "node:path";
 import { openApp, root, USER_DATA_ARG, withPluginChoices } from "./helpers/launch.js";
 import { call } from "./knowledge/session-slow-bridge.js";
 
-const MODULES = ["工作台", "任务", "知识库", "账本", "邮件", "保险箱", "自动化", "版本历史", "远程连接", "HomeCLI", "健康中心", "能力网关", "插件中心", "设置"];
+const MODULES = [
+  "工作台",
+  "任务",
+  "知识库",
+  "账本",
+  "邮件",
+  "保险箱",
+  "自动化",
+  "版本历史",
+  "远程连接",
+  "HomeCLI",
+  "健康中心",
+  "能力网关",
+  "插件中心",
+  "设置",
+];
 
-const preparePatrolVault = withPluginChoices({ homecli: true, ledger: true, mail: true, safe: true, ssh: true, versioning: true });
+const preparePatrolVault = withPluginChoices({
+  homecli: true,
+  ledger: true,
+  mail: true,
+  safe: true,
+  ssh: true,
+  versioning: true,
+});
 
 async function openPatrolModule(page: Page, name: string) {
   const rail = page.getByRole("navigation", { name: "功能图标栏" });
@@ -35,13 +57,18 @@ for (const size of [
   test(`ACC-WB-09 状态巡检：${size.width}×${size.height} 下所有模块没有页面级水平滚动`, async () => {
     const { app, page, close } = await openApp({}, preparePatrolVault);
     try {
-      await app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0]?.setContentSize(s.width, s.height), size);
+      await app.evaluate(
+        ({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0]?.setContentSize(s.width, s.height),
+        size,
+      );
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
       const wide: string[] = [];
       for (const name of MODULES) {
         await openPatrolModule(page, name);
         await page.waitForTimeout(300);
-        const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        const over = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
         if (over > 1) wide.push(`${name}（溢出 ${over}px）`);
       }
       expect(wide).toEqual([]);
@@ -57,7 +84,9 @@ test("Engine 断开：显示未连接 Banner，可重启恢复", async () => {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const fs = await import("node:fs");
     const runtime = `${vault}/.huhu/runtime`;
-    const pid = Number(fs.readFileSync(`${runtime}/${fs.readdirSync(runtime)[0]}/engine.json`, "utf8").match(/"pid":(\d+)/)?.[1]);
+    const pid = Number(
+      fs.readFileSync(`${runtime}/${fs.readdirSync(runtime)[0]}/engine.json`, "utf8").match(/"pid":(\d+)/)?.[1],
+    );
     process.kill(pid, "SIGKILL");
     await expect(page.getByText("工作台引擎未连接")).toBeVisible({ timeout: 10_000 });
     await page.getByRole("button", { name: "重启引擎" }).click();
@@ -92,13 +121,17 @@ test("ACC-WB-09 状态巡检：1.5× 缩放下所有模块没有页面级水平�
     for (const name of MODULES) {
       await openPatrolModule(page, name);
       await page.waitForTimeout(300);
-      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const over = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
       if (over > 1) wide.push(`${name}（溢出 ${over}px）`);
     }
     expect(wide).toEqual([]);
   } finally {
     // 缩放级别会按来源记在用户数据目录里：不还原的话，之后启动的所有用例都会是 1.5×
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.setZoomFactor(1)).catch(() => undefined);
+    await app
+      .evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.setZoomFactor(1))
+      .catch(() => undefined);
     await close();
   }
 });
@@ -126,14 +159,22 @@ test("ACC-WB-09 状态巡检：只读 Vault 下所有模块可以打开，没有
     await page.getByTestId("vault-readonly").click();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
     const plugins = await call<PluginStatus[]>(page, "plugins.list", {});
-    expect(plugins.find(({ id }) => id === "homecli")).toMatchObject({ selectionSource: "user", desiredEnabled: true, runtimeState: "active" });
+    expect(plugins.find(({ id }) => id === "homecli")).toMatchObject({
+      selectionSource: "user",
+      desiredEnabled: true,
+      runtimeState: "active",
+    });
     expect(await call(page, "homecli.workspaces.local.list", {})).toEqual([]);
-    await expect(call(page, "homecli.workspaces.local.save", { name: "只读测试", root: dir })).rejects.toThrow("READ_ONLY_VAULT");
+    await expect(call(page, "homecli.workspaces.local.save", { name: "只读测试", root: dir })).rejects.toThrow(
+      "READ_ONLY_VAULT",
+    );
     const wide: string[] = [];
     for (const name of MODULES) {
       await openPatrolModule(page, name);
       await page.waitForTimeout(400);
-      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const over = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
       if (over > 1) wide.push(`${name}（溢出 ${over}px）`);
     }
     expect(wide).toEqual([]);

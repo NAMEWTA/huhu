@@ -1,7 +1,18 @@
 import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { AgentDetector, HerdrCore, SessionsService } from "@huhu/plugin-homecli/engine";
@@ -102,13 +113,26 @@ else if (args[0] === "app-server") {
     symlinkSync(shim, cli("codex"));
 
     type Run = { argv: string[]; cwd: string; env: NodeJS.ProcessEnv; labels: Record<string, string> };
-    const terminals: (Run & { address: string; pid: number; created_ms: number; state: string; finished_ms: number | null; exit_code: number | null; stderr: string })[] = [];
+    const terminals: (Run & {
+      address: string;
+      pid: number;
+      created_ms: number;
+      state: string;
+      finished_ms: number | null;
+      exit_code: number | null;
+      stderr: string;
+    })[] = [];
     let document = { version: 0, value: null as unknown };
     let delayForkReceipt = false;
     let forkReceipt: string | undefined;
     const rpc = vi.fn(async (method: string, input: Run & { version: number; value: unknown }) => {
       if (method === "hello") return { core: { id: "isolated-history-core" }, generation: 1 };
-      if (method === "terminal.list") return { terminals: terminals.filter((terminal) => Object.entries(input.labels ?? {}).every(([key, value]) => terminal.labels[key] === value)) };
+      if (method === "terminal.list")
+        return {
+          terminals: terminals.filter((terminal) =>
+            Object.entries(input.labels ?? {}).every(([key, value]) => terminal.labels[key] === value),
+          ),
+        };
       if (method === "doc.get") return document;
       if (method === "doc.set") {
         expect(input.version).toBe(document.version);
@@ -118,7 +142,11 @@ else if (args[0] === "app-server") {
       if (method !== "terminal.run") throw new Error(`Unexpected Core method ${method}`);
       const address = "t" + (terminals.length + 1);
       const [command, ...args] = input.argv;
-      const child = spawn(command!, args, { cwd: input.cwd, env: { ...process.env, ...input.env, HOME: root, HC_TERMINAL_ID: address }, stdio: ["ignore", "ignore", "pipe"] });
+      const child = spawn(command!, args, {
+        cwd: input.cwd,
+        env: { ...process.env, ...input.env, HOME: root, HC_TERMINAL_ID: address },
+        stdio: ["ignore", "ignore", "pipe"],
+      });
       let stderr = "";
       child.stderr.setEncoding("utf8").on("data", (text: string) => {
         stderr += text;
@@ -133,16 +161,28 @@ else if (args[0] === "app-server") {
         delayForkReceipt = false;
       }
       const now = Date.now();
-      const terminal = { ...input, address, pid: child.pid!, created_ms: now - 1, state: exit === 0 ? "live" : "finished", finished_ms: exit === 0 ? null : now, exit_code: exit === 0 ? null : exit, stderr };
+      const terminal = {
+        ...input,
+        address,
+        pid: child.pid!,
+        created_ms: now - 1,
+        state: exit === 0 ? "live" : "finished",
+        finished_ms: exit === 0 ? null : now,
+        exit_code: exit === 0 ? null : exit,
+        stderr,
+      };
       terminals.push(terminal);
       return terminal;
     });
     const client = { call: rpc } as unknown as HerdrClient;
-    const listen = vi.spyOn(kernel, "startEngineServer").mockResolvedValue({ port: 0, close: async () => {} } as kernel.RunningServer);
+    const listen = vi
+      .spyOn(kernel, "startEngineServer")
+      .mockResolvedValue({ port: 0, close: async () => {} } as kernel.RunningServer);
     const ensure = vi.spyOn(HerdrCore.prototype, "ensure").mockResolvedValue(client);
     const peek = vi.spyOn(HerdrCore.prototype, "peek").mockResolvedValue(client);
     let engine: RunningEngine | undefined;
-    const call = (capability: string, input: unknown) => engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    const call = (capability: string, input: unknown) =>
+      engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
     const get = async <T>(capability: string, input: unknown): Promise<T> => {
       const response = await call(capability, input);
       assert(response.ok, JSON.stringify(response));
@@ -163,7 +203,16 @@ else if (args[0] === "app-server") {
       });
       const [space] = await get<{ id: string; revision: number }[]>("homecli.workspaces.local.list", {});
       assert(space);
-      const { entries } = await get<{ entries: { provider: "claude" | "codex"; nativeSessionId: string; historyId: string; revision: string; canResume: boolean; canFork: boolean }[] }>("homecli.history.local.list", { spaceId: space.id });
+      const { entries } = await get<{
+        entries: {
+          provider: "claude" | "codex";
+          nativeSessionId: string;
+          historyId: string;
+          revision: string;
+          canResume: boolean;
+          canFork: boolean;
+        }[];
+      }>("homecli.history.local.list", { spaceId: space.id });
       expect(entries).toHaveLength(2);
       expect(entries).toEqual(
         expect.arrayContaining([
@@ -188,7 +237,11 @@ else if (args[0] === "app-server") {
       };
       writeFileSync(wrongSourceMarker, "");
       await get("homecli.history.workspaceLaunch", select("codex", "fork", 0));
-      expect(terminals[0]).toMatchObject({ state: "finished", exit_code: 1, stderr: expect.stringContaining("Codex resolved a different history source") });
+      expect(terminals[0]).toMatchObject({
+        state: "finished",
+        exit_code: 1,
+        stderr: expect.stringContaining("Codex resolved a different history source"),
+      });
       expect(readFileSync(rpcLog, "utf8")).not.toContain("thread/fork");
       rmSync(wrongSourceMarker);
       const claudeFork = select("claude", "fork", 0);
@@ -200,20 +253,39 @@ else if (args[0] === "app-server") {
       const codex = await get<{ sessionId: string; placement: object }>("homecli.history.workspaceLaunch", codexFork);
       expect(codex.placement).toBeTruthy();
       assert(forkReceipt);
-      const listSessions = () => get<{ id: string; nativeSessionId?: string; cwd: string }[]>("homecli.sessions.list", { spaceId: space.id });
+      const listSessions = () =>
+        get<{ id: string; nativeSessionId?: string; cwd: string }[]>("homecli.sessions.list", { spaceId: space.id });
       expect((await listSessions()).find(({ id }) => id === codex.sessionId)?.nativeSessionId).toBeUndefined();
       renameSync(`${forkReceipt}.delayed`, forkReceipt);
       const rpcCount = rpc.mock.calls.length;
-      expect((await listSessions()).find(({ id }) => id === codex.sessionId)).toMatchObject({ nativeSessionId: codexChild, cwd: work });
+      expect((await listSessions()).find(({ id }) => id === codex.sessionId)).toMatchObject({
+        nativeSessionId: codexChild,
+        cwd: work,
+      });
       expect(rpc).toHaveBeenCalledTimes(rpcCount);
       const [claudeResume, codexResume] = [select("claude", "resume", 2), select("codex", "resume", 3)];
       const restored: { sessionId: string }[] = [];
-      for (const ref of [claudeResume, codexResume]) restored.push(await get<{ sessionId: string }>("homecli.history.workspaceLaunch", ref));
-      const records = await get<{ id: string; nativeSessionId?: string; cwd: string }[]>("homecli.sessions.list", { spaceId: space.id });
-      expect(records.find(({ id }) => id === claude.sessionId)).toMatchObject({ nativeSessionId: terminals[1]!.argv.at(-1), cwd: work });
-      expect(records.find(({ id }) => id === codex.sessionId)).toMatchObject({ nativeSessionId: codexChild, cwd: work });
-      expect(records.find(({ id }) => id === restored[0]?.sessionId)).toMatchObject({ nativeSessionId: claudeId, cwd: work });
-      expect(records.find(({ id }) => id === restored[1]?.sessionId)).toMatchObject({ nativeSessionId: codexId, cwd: work });
+      for (const ref of [claudeResume, codexResume])
+        restored.push(await get<{ sessionId: string }>("homecli.history.workspaceLaunch", ref));
+      const records = await get<{ id: string; nativeSessionId?: string; cwd: string }[]>("homecli.sessions.list", {
+        spaceId: space.id,
+      });
+      expect(records.find(({ id }) => id === claude.sessionId)).toMatchObject({
+        nativeSessionId: terminals[1]!.argv.at(-1),
+        cwd: work,
+      });
+      expect(records.find(({ id }) => id === codex.sessionId)).toMatchObject({
+        nativeSessionId: codexChild,
+        cwd: work,
+      });
+      expect(records.find(({ id }) => id === restored[0]?.sessionId)).toMatchObject({
+        nativeSessionId: claudeId,
+        cwd: work,
+      });
+      expect(records.find(({ id }) => id === restored[1]?.sessionId)).toMatchObject({
+        nativeSessionId: codexId,
+        cwd: work,
+      });
       expect(terminals.every((terminal) => terminal.cwd === work)).toBe(true);
       expect(readFileSync(codexSource)).toEqual(parent);
       const messages = readFileSync(rpcLog, "utf8")
@@ -221,11 +293,17 @@ else if (args[0] === "app-server") {
         .split("\n")
         .map((line) => JSON.parse(line) as { method: string; id?: string });
       expect(messages.filter(({ method }) => method === "thread/fork")).toHaveLength(1);
-      expect(messages.filter(({ method }) => method === "cli/resume").map(({ id }) => id)).toEqual([codexChild, codexId]);
+      expect(messages.filter(({ method }) => method === "cli/resume").map(({ id }) => id)).toEqual([
+        codexChild,
+        codexId,
+      ]);
       expect(messages.some(({ method }) => method === "turn/start")).toBe(false);
       rmSync(codexSource);
       expect(await get("homecli.history.workspaceLaunch", codexFork)).toMatchObject({ sessionId: codex.sessionId });
-      expect(await call("homecli.history.workspaceLaunch", { ...codexFork, baseVersion: 5 })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+      expect(await call("homecli.history.workspaceLaunch", { ...codexFork, baseVersion: 5 })).toMatchObject({
+        ok: false,
+        error: { code: "INVALID_INPUT" },
+      });
       expect(terminals).toHaveLength(5);
     } finally {
       await engine?.shutdown();
@@ -240,7 +318,9 @@ else if (args[0] === "app-server") {
 
 type HistoryRow = { nativeSessionId: string; historyId: string; revision: string; title: string };
 
-async function withHistoryFixture(run: (root: string, work: string, other: string, engine: RunningEngine) => Promise<void>) {
+async function withHistoryFixture(
+  run: (root: string, work: string, other: string, engine: RunningEngine) => Promise<void>,
+) {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-history-claims-")));
   const vault = path.join(root, "vault");
   const work = path.join(vault, "work");
@@ -249,12 +329,30 @@ async function withHistoryFixture(run: (root: string, work: string, other: strin
   mkdirSync(other, { recursive: true });
   vi.stubEnv("CODEX_HOME", path.join(root, "codex"));
   vi.stubEnv("PI_CODING_AGENT_SESSION_DIR", path.join(root, "pi"));
-  const listen = vi.spyOn(kernel, "startEngineServer").mockResolvedValue({ port: 0, close: async () => {} } as kernel.RunningServer);
+  const listen = vi
+    .spyOn(kernel, "startEngineServer")
+    .mockResolvedValue({ port: 0, close: async () => {} } as kernel.RunningServer);
   const peek = vi.spyOn(HerdrCore.prototype, "peek").mockResolvedValue("absent");
   const reconcile = vi.spyOn(SessionsService.prototype, "reconcile").mockResolvedValue(undefined);
   const detect = vi.spyOn(AgentDetector.prototype, "detect").mockResolvedValue([
-    { id: "codex", displayName: "Codex", installed: true, path: process.execPath, headless: false, detectedAt: "", history: { resume: true, fork: true } },
-    { id: "pi", displayName: "Pi", installed: true, path: process.execPath, headless: false, detectedAt: "", history: { resume: true, fork: true } },
+    {
+      id: "codex",
+      displayName: "Codex",
+      installed: true,
+      path: process.execPath,
+      headless: false,
+      detectedAt: "",
+      history: { resume: true, fork: true },
+    },
+    {
+      id: "pi",
+      displayName: "Pi",
+      installed: true,
+      path: process.execPath,
+      headless: false,
+      detectedAt: "",
+      history: { resume: true, fork: true },
+    },
   ]);
   let engine: RunningEngine | undefined;
   try {
@@ -273,7 +371,8 @@ async function withHistoryFixture(run: (root: string, work: string, other: strin
 }
 
 function historyCalls(engine: RunningEngine) {
-  const call = (capability: string, input: unknown) => engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+  const call = (capability: string, input: unknown) =>
+    engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
   const read = async <T>(capability: string, input: unknown): Promise<T> => {
     const result = await call(capability, input);
     assert(result.ok, JSON.stringify(result));
@@ -297,7 +396,12 @@ function historySession(input: LaunchInput): SessionRecord {
     ...(input.history && {
       nativeSessionId: input.history.nativeId,
       historyId: input.history.sourceId,
-      historyLaunch: { history: input.history, spaceRevision: input.spaceRevision, selection: "fixture", cwd: input.cwd! },
+      historyLaunch: {
+        history: input.history,
+        spaceRevision: input.spaceRevision,
+        selection: "fixture",
+        cwd: input.cwd!,
+      },
     }),
   };
 }
@@ -316,24 +420,48 @@ test("历史列表与认领按 Codex rollout 区分同 UUID 的不同 profile", 
     const [space] = await read<{ id: string; revision: number }[]>("homecli.workspaces.local.list", {});
     assert(space);
     const scope = { spaceId: space.id, spaceRevision: space.revision, provider: "codex" as const };
-    const privateSession = historySession({ ...scope, cwd: other, requestId: randomUUID(), history: { mode: "resume", nativeId: codexId, sourceId: "private-history", file: privateFile } });
+    const privateSession = historySession({
+      ...scope,
+      cwd: other,
+      requestId: randomUUID(),
+      history: { mode: "resume", nativeId: codexId, sourceId: "private-history", file: privateFile },
+    });
     const records = vi.spyOn(SessionsService.prototype, "list").mockReturnValue([privateSession]);
-    const launch = vi.spyOn(SessionsService.prototype, "launch").mockImplementation(async (input) => historySession(input));
+    const launch = vi
+      .spyOn(SessionsService.prototype, "launch")
+      .mockImplementation(async (input) => historySession(input));
     try {
       const { entries } = await read<{ entries: HistoryRow[] }>("homecli.history.local.list", scope);
-      expect(entries).toEqual([expect.objectContaining({ active: false, possiblyActive: false, canResume: true, canFork: true })]);
+      expect(entries).toEqual([
+        expect.objectContaining({ active: false, possiblyActive: false, canResume: true, canFork: true }),
+      ]);
       const [selected] = entries;
       assert(selected);
-      expect(await read("homecli.history.local.list", { ...scope, filter: "resumable" })).toMatchObject({ entries: [{ historyId: selected.historyId }] });
-      const input = { ...scope, action: "resume", nativeSessionId: codexId, historyId: selected.historyId, historyRevision: selected.revision };
+      expect(await read("homecli.history.local.list", { ...scope, filter: "resumable" })).toMatchObject({
+        entries: [{ historyId: selected.historyId }],
+      });
+      const input = {
+        ...scope,
+        action: "resume",
+        nativeSessionId: codexId,
+        historyId: selected.historyId,
+        historyRevision: selected.revision,
+      };
       expect(await call("homecli.history.resume", { ...input, requestId: randomUUID() })).toMatchObject({ ok: true });
       const [probe] = launch.mock.results;
       const active = (await probe!.value) as SessionRecord;
       records.mockReturnValue([privateSession, { ...active, state: "launching" }]);
-      expect(await read("homecli.history.local.list", scope)).toMatchObject({ entries: [{ active: false, possiblyActive: true, canResume: false, canFork: false }] });
+      expect(await read("homecli.history.local.list", scope)).toMatchObject({
+        entries: [{ active: false, possiblyActive: true, canResume: false, canFork: false }],
+      });
       records.mockReturnValue([privateSession, active]);
-      expect(await read("homecli.history.local.list", scope)).toMatchObject({ entries: [{ active: true, possiblyActive: false, canResume: false, canFork: false }] });
-      expect(await call("homecli.history.resume", { ...input, requestId: randomUUID() })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+      expect(await read("homecli.history.local.list", scope)).toMatchObject({
+        entries: [{ active: true, possiblyActive: false, canResume: false, canFork: false }],
+      });
+      expect(await call("homecli.history.resume", { ...input, requestId: randomUUID() })).toMatchObject({
+        ok: false,
+        error: { code: "INVALID_INPUT" },
+      });
       expect(launch).toHaveBeenCalledTimes(1);
     } finally {
       launch.mockRestore();
@@ -351,7 +479,11 @@ test("历史列表与认领允许独立的 Pi 文件并发并拦截同源硬链�
       ["second", other],
       ["third", work],
     ] as const) {
-      writeFileSync(path.join(pi, `${name}.jsonl`), row({ type: "session", version: 3, id: "same-id", cwd }) + row({ type: "message", message: { role: "user", content: name } }));
+      writeFileSync(
+        path.join(pi, `${name}.jsonl`),
+        row({ type: "session", version: 3, id: "same-id", cwd }) +
+          row({ type: "message", message: { role: "user", content: name } }),
+      );
     }
     const firstFile = path.join(pi, "first.jsonl");
     const linkedFile = path.join(pi, "linked.jsonl");
@@ -372,7 +504,14 @@ test("历史列表与认领允许独立的 Pi 文件并发并拦截同源硬链�
     assert(first && alias && !extra);
     expect(first.historyId).not.toBe(alias.historyId);
     const resume = (selected: HistoryRow) =>
-      call("homecli.history.resume", { ...scope, action: "resume", requestId: randomUUID(), nativeSessionId: selected.nativeSessionId, historyId: selected.historyId, historyRevision: selected.revision });
+      call("homecli.history.resume", {
+        ...scope,
+        action: "resume",
+        requestId: randomUUID(),
+        nativeSessionId: selected.nativeSessionId,
+        historyId: selected.historyId,
+        historyRevision: selected.revision,
+      });
     const gate = createFixtureGate();
     const records = vi.spyOn(SessionsService.prototype, "list").mockReturnValue([]);
     let openingSession: SessionRecord | undefined;
@@ -388,7 +527,9 @@ test("历史列表与认领允许独立的 Pi 文件并发并拦截同源硬链�
     try {
       await gate.entered;
       expect(await resume(first)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-      expect.soft(await resume(alias), "硬链接共享未落盘的认领").toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+      expect
+        .soft(await resume(alias), "硬链接共享未落盘的认领")
+        .toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
       assert(openingSession);
       records.mockReturnValue([openingSession]);
       expect(await resume(byTitle("second"))).toMatchObject({ ok: true });
@@ -399,10 +540,17 @@ test("历史列表与认领允许独立的 Pi 文件并发并拦截同源硬链�
       expect.soft(await read("homecli.history.local.list", scope), "已登记的原会话占用硬链接").toMatchObject({
         entries: expect.arrayContaining([
           expect.objectContaining({ historyId: first.historyId, active: true, possiblyActive: false }),
-          expect.objectContaining({ historyId: alias.historyId, active: false, possiblyActive: true, canResume: false }),
+          expect.objectContaining({
+            historyId: alias.historyId,
+            active: false,
+            possiblyActive: true,
+            canResume: false,
+          }),
         ]),
       });
-      expect.soft(await resume(alias), "已运行的原会话仍占用硬链接").toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+      expect
+        .soft(await resume(alias), "已运行的原会话仍占用硬链接")
+        .toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
       expect(launch).toHaveBeenCalledTimes(3);
     } finally {
       gate.resume();

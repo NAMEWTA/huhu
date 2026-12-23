@@ -10,7 +10,10 @@ const accountActions: { kind: MailAccountAction; label: string }[] = [
   { kind: "remove", label: "删除邮箱" },
 ];
 
-const RefreshSpinner = forwardRef<SVGSVGElement, LucideProps>(function RefreshSpinner({ className = "", ...props }, ref) {
+const RefreshSpinner = forwardRef<SVGSVGElement, LucideProps>(function RefreshSpinner(
+  { className = "", ...props },
+  ref,
+) {
   return <RefreshCw ref={ref} {...props} className={`hu-spin ${className}`.trim()} />;
 });
 

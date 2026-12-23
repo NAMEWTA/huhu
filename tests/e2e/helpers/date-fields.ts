@@ -5,7 +5,9 @@ export const calendarTrigger = (field: Locator) => field.locator("[data-date-tri
 
 function dateParts(value: string) {
   const [year, month, day, hour, minute] = value.split(/[-T:]/);
-  return Object.entries({ year, month, day, hour, minute }).filter((entry): entry is [string, string] => entry[1] !== undefined);
+  return Object.entries({ year, month, day, hour, minute }).filter(
+    (entry): entry is [string, string] => entry[1] !== undefined,
+  );
 }
 
 async function fillSegments(field: Locator, parts: [string, string][]) {

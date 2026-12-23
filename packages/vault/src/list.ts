@@ -1,6 +1,12 @@
 import { lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
-import { archiveSegments, errors, type VaultListEntry, type VaultListOutput, VAULT_LIST_DEFAULT_LIMIT } from "@huhu/contracts";
+import {
+  archiveSegments,
+  errors,
+  type VaultListEntry,
+  type VaultListOutput,
+  VAULT_LIST_DEFAULT_LIMIT,
+} from "@huhu/contracts";
 import { isVaultLocalPath, normalizeRelPath, protectedKindOf, resolveInVault } from "./paths.js";
 
 export interface ListDirOptions {
@@ -40,7 +46,8 @@ export function listDir(vaultRoot: string, dir: string, opts: ListDirOptions = {
   for (const part of rel ? rel.split("/") : []) {
     parent = path.join(parent, part);
     const real = realpathSync(parent);
-    if (ancestors.has(real) || previousReal.startsWith(real + path.sep)) throw errors.invalidInput(`目录符号链接形成循环：${rel}`);
+    if (ancestors.has(real) || previousReal.startsWith(real + path.sep))
+      throw errors.invalidInput(`目录符号链接形成循环：${rel}`);
     ancestors.add(real);
     previousReal = real;
   }
@@ -122,7 +129,12 @@ export function listDir(vaultRoot: string, dir: string, opts: ListDirOptions = {
   if (limit > 0 && children.length > limit && children.every((child) => child.isFile())) {
     children.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     let first = 0;
-    while (opts.cursor !== undefined && first < children.length && sortKey({ kind: "file", name: children[first]!.name }) <= opts.cursor) first++;
+    while (
+      opts.cursor !== undefined &&
+      first < children.length &&
+      sortKey({ kind: "file", name: children[first]!.name }) <= opts.cursor
+    )
+      first++;
     for (let i = first; i < children.length; i++) {
       collect(children[i]!);
       if (all.length === limit + 1 && all.every((entry) => entry.kind === "file")) {
@@ -148,7 +160,10 @@ export function listDir(vaultRoot: string, dir: string, opts: ListDirOptions = {
   if (!done && last) out.nextCursor = sortKey(last);
   if (done) {
     out.total = all.length;
-    out.counts = { files: all.filter((e) => e.kind !== "dir").length, dirs: all.filter((e) => e.kind === "dir").length };
+    out.counts = {
+      files: all.filter((e) => e.kind !== "dir").length,
+      dirs: all.filter((e) => e.kind === "dir").length,
+    };
   }
   return out;
 }

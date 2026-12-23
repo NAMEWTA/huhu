@@ -78,5 +78,8 @@ export function railGroups(modules: readonly ModuleContribution[], order: readon
     order,
     (m) => m.plugin,
   );
-  return { main: [...pinned, ...plugins], system: modules.filter((m) => m.plugin === "kernel" && m.group === "system") };
+  return {
+    main: [...pinned, ...plugins],
+    system: modules.filter((m) => m.plugin === "kernel" && m.group === "system"),
+  };
 }

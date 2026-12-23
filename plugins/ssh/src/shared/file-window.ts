@@ -12,7 +12,10 @@ export function sshFileWindowUrl(base: string, { vaultId, fileSessionId }: SshFi
 
 export function readSshFileWindow(hash: string): SshFileWindowTarget | undefined {
   const fragment = new URLSearchParams(hash.replace(/^#/, ""));
-  const result = SshFileWindowTarget.safeParse({ vaultId: fragment.get("vault"), fileSessionId: fragment.get("sshFiles") });
+  const result = SshFileWindowTarget.safeParse({
+    vaultId: fragment.get("vault"),
+    fileSessionId: fragment.get("sshFiles"),
+  });
   return result.data;
 }
 

@@ -4,9 +4,20 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { AppShell, ContributionRegistry, createUiStore, EngineProvider, registerModuleLeaveGuard, type AppShellProps, type ModuleContribution, type ModuleProps } from "../src/index.js";
+import {
+  AppShell,
+  ContributionRegistry,
+  createUiStore,
+  EngineProvider,
+  registerModuleLeaveGuard,
+  type AppShellProps,
+  type ModuleContribution,
+  type ModuleProps,
+} from "../src/index.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -36,7 +47,12 @@ function Counter({ id }: ModuleProps & { id: string }) {
     </section>
   );
 }
-const module = (id: string, title: string, order: number, group: ModuleContribution["group"] = "primary"): ModuleContribution => ({
+const module = (
+  id: string,
+  title: string,
+  order: number,
+  group: ModuleContribution["group"] = "primary",
+): ModuleContribution => ({
   id,
   plugin: "kernel",
   title,
@@ -62,7 +78,10 @@ beforeEach(() => {
     writable: true,
     value(this: Element, _frames: Keyframe[], options: KeyframeAnimationOptions) {
       let settle!: (ok: boolean) => void;
-      const finished = new Promise<unknown>((resolve, reject) => (settle = (ok) => (ok ? resolve(undefined) : reject(new DOMException("cancelled", "AbortError")))));
+      const finished = new Promise<unknown>(
+        (resolve, reject) =>
+          (settle = (ok) => (ok ? resolve(undefined) : reject(new DOMException("cancelled", "AbortError")))),
+      );
       finished.catch(() => undefined);
       const animation: FakeAnimation & { finished: Promise<unknown> } = {
         target: this,
@@ -93,7 +112,15 @@ beforeEach(() => {
     },
   });
   registry = new ContributionRegistry();
-  registry.register({ modules: [module("home", "首页", 1), module("tasks", "任务", 2), module("mail", "邮件", 3), module("notes", "知识库", 4), module("settings", "设置", 9, "system")] });
+  registry.register({
+    modules: [
+      module("home", "首页", 1),
+      module("tasks", "任务", 2),
+      module("mail", "邮件", 3),
+      module("notes", "知识库", 4),
+      module("settings", "设置", 9, "system"),
+    ],
+  });
   ui = createUiStore({ activeModule: "home", openTabs: ["home"] });
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
@@ -105,7 +132,10 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const mount = ({ vaultId, ...props }: Partial<Pick<AppShellProps, "engineState" | "onOpenTour">> & { vaultId?: string } = {}) =>
+const mount = ({
+  vaultId,
+  ...props
+}: Partial<Pick<AppShellProps, "engineState" | "onOpenTour">> & { vaultId?: string } = {}) =>
   act(async () => {
     const shell = (
       <AppShell
@@ -121,13 +151,32 @@ const mount = ({ vaultId, ...props }: Partial<Pick<AppShellProps, "engineState" 
         {...props}
       />
     );
-    root.render(vaultId ? <EngineProvider endpoint={{ baseUrl: "http://terminal-tabs.test", vaultId, host: { kind: "desktop", token: "fixture" } }}>{shell}</EngineProvider> : shell);
+    root.render(
+      vaultId ? (
+        <EngineProvider
+          endpoint={{ baseUrl: "http://terminal-tabs.test", vaultId, host: { kind: "desktop", token: "fixture" } }}
+        >
+          {shell}
+        </EngineProvider>
+      ) : (
+        shell
+      ),
+    );
   });
 const surface = () => host.querySelector<HTMLElement>(".shell-page-surface")!;
-const panes = () => Object.fromEntries([...surface().querySelectorAll<HTMLElement>("[data-pane]")].map((pane) => [pane.dataset.pane, pane.dataset.layer]));
+const panes = () =>
+  Object.fromEntries(
+    [...surface().querySelectorAll<HTMLElement>("[data-pane]")].map((pane) => [pane.dataset.pane, pane.dataset.layer]),
+  );
 const rail = (title: string) => host.querySelector<HTMLButtonElement>(`[data-shell-rail-item][aria-label="${title}"]`)!;
-const tab = (title: string) => [...host.querySelectorAll<HTMLElement>('[data-testid="workbench-tabs"] [role="tab"]')].find((element) => element.textContent?.includes(title))!;
-const settle = () => act(async () => animations.filter((animation) => animation.state === "running").forEach((animation) => animation.finish()));
+const tab = (title: string) =>
+  [...host.querySelectorAll<HTMLElement>('[data-testid="workbench-tabs"] [role="tab"]')].find((element) =>
+    element.textContent?.includes(title),
+  )!;
+const settle = () =>
+  act(async () =>
+    animations.filter((animation) => animation.state === "running").forEach((animation) => animation.finish()),
+  );
 const click = (element: Element) => act(async () => (element as HTMLElement).click());
 const tasksInput = () => host.querySelector<HTMLInputElement>('input[aria-label="tasks 输入"]');
 const drawer = () => document.querySelector<HTMLDialogElement>('[data-testid="workbench-drawer"]');
@@ -418,7 +467,9 @@ test("切换 Vault 或引擎离开就绪状态立即释放已保留的任务", a
 
 test("侧栏拖动预览与保存分开，捕获中断或进入窄屏不保存", async () => {
   const media = Object.assign(new EventTarget(), { matches: false });
-  vi.stubGlobal("matchMedia", (query: string) => (query === "(max-width: 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
+  vi.stubGlobal("matchMedia", (query: string) =>
+    query === "(max-width: 820px)" ? media : Object.assign(new EventTarget(), { matches: false }),
+  );
   registry.register({
     modules: [{ ...module("settings", "设置", 9, "system"), nav: "shell" }],
     settingsPages: [{ id: "appearance", plugin: "kernel", title: "外观", order: 1, icon: null, component: () => null }],
@@ -464,7 +515,9 @@ test("侧栏拖动预览与保存分开，捕获中断或进入窄屏不保存",
   await pointer("pointerup", 4, 142);
   await pointer("lostpointercapture", 4, 142);
   expect(setWidth).toHaveBeenCalledExactlyOnceWith(282);
-  await act(() => separator.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true })));
+  await act(() =>
+    separator.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true })),
+  );
   expect(setWidth.mock.calls).toEqual([[282], [270]]);
   expect(document.activeElement).toBe(separator);
 
@@ -598,7 +651,9 @@ test("Vault 更换或引擎失去就绪时立即释放已保留的终端", async
   await click(rail("HomeCLI"));
   await settle();
   await click(rail("设置"));
-  const oldTerminals = [...host.querySelectorAll<HTMLElement>('[data-testid="module-ssh"], [data-testid="module-homecli"]')];
+  const oldTerminals = [
+    ...host.querySelectorAll<HTMLElement>('[data-testid="module-ssh"], [data-testid="module-homecli"]'),
+  ];
   expect(oldTerminals).toHaveLength(2);
   await mount({ vaultId: "new-vault" });
   expect(oldTerminals.every((terminal) => !terminal.isConnected)).toBe(true);
@@ -619,7 +674,14 @@ test("06 展开与收起复用原图标栏，Esc 归还焦点，无额外工作�
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
   const navigation = document.getElementById(trigger.getAttribute("aria-controls")!)!;
   expect(navigation.dataset.expanded).toBe("true");
-  expect([...navigation.querySelectorAll(".shell-nav-label")].map((item) => item.textContent)).toEqual(["应用菜单", "首页", "任务", "邮件", "知识库", "设置"]);
+  expect([...navigation.querySelectorAll(".shell-nav-label")].map((item) => item.textContent)).toEqual([
+    "应用菜单",
+    "首页",
+    "任务",
+    "邮件",
+    "知识库",
+    "设置",
+  ]);
   await click(trigger);
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   await click(trigger);
@@ -661,7 +723,9 @@ test("打开导航会收起展开中的搜索；搜索槽位位于顶栏右侧",
 
 test("工作台抽屉退出时跨过断点，已选动作只执行一次，取消或只打开时不导航", async () => {
   const media = Object.assign(new EventTarget(), { matches: true });
-  vi.stubGlobal("matchMedia", (query: string) => (query === "(max-width: 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
+  vi.stubGlobal("matchMedia", (query: string) =>
+    query === "(max-width: 820px)" ? media : Object.assign(new EventTarget(), { matches: false }),
+  );
   const resize = (matches: boolean) =>
     act(() => {
       media.matches = matches;
@@ -699,7 +763,9 @@ test("工作台抽屉退出时跨过断点，已选动作只执行一次，取�
 
 test("手机工作台和设置共用左抽屉，选择后归焦，821px 恢复桌面侧栏", async () => {
   const media = Object.assign(new EventTarget(), { matches: true });
-  vi.stubGlobal("matchMedia", (query: string) => (query === "(max-width: 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
+  vi.stubGlobal("matchMedia", (query: string) =>
+    query === "(max-width: 820px)" ? media : Object.assign(new EventTarget(), { matches: false }),
+  );
   registry.register({
     modules: [{ ...module("settings", "设置", 9, "system"), nav: "shell" }],
     settingsPages: [

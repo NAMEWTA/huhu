@@ -22,11 +22,25 @@ type Server = {
 };
 
 async function withAppServer<T>({ binary, home, cwd }: Profile, run: (server: Server) => Promise<T>): Promise<T> {
-  const child = spawn(binary, ["--config", "mcp_servers={}", "--config", 'web_search="disabled"', "--disable", "shell_tool", "app-server", "--listen", "stdio://"], {
-    cwd,
-    env: { HOME: home, CODEX_HOME: home, PATH: process.env["PATH"] },
-    stdio: ["pipe", "pipe", "ignore"],
-  });
+  const child = spawn(
+    binary,
+    [
+      "--config",
+      "mcp_servers={}",
+      "--config",
+      'web_search="disabled"',
+      "--disable",
+      "shell_tool",
+      "app-server",
+      "--listen",
+      "stdio://",
+    ],
+    {
+      cwd,
+      env: { HOME: home, CODEX_HOME: home, PATH: process.env["PATH"] },
+      stdio: ["pipe", "pipe", "ignore"],
+    },
+  );
   const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
   const pending = new Map<number, Request>();
   const completions = new Map<string, Map<string, Turn>>();
@@ -84,7 +98,10 @@ async function withAppServer<T>({ binary, home, cwd }: Profile, run: (server: Se
     }
   }
   try {
-    await request("initialize", { clientInfo: { name: "huhu", version: "1" }, capabilities: { experimentalApi: true } });
+    await request("initialize", {
+      clientInfo: { name: "huhu", version: "1" },
+      capabilities: { experimentalApi: true },
+    });
     send({ method: "initialized", params: {} });
     return await run({
       request,
@@ -109,10 +126,24 @@ async function withAppServer<T>({ binary, home, cwd }: Profile, run: (server: Se
 
 export async function createPersistentCodexSource(profile: Profile, prompt: string) {
   return withAppServer(profile, async (server) => {
-    const { thread } = await server.request<{ thread: Thread }>("thread/start", { cwd: profile.cwd, ephemeral: false, sandbox: "read-only", approvalPolicy: "never" });
-    const { turn } = await server.request<{ turn: Turn }>("turn/start", { threadId: thread.id, clientUserMessageId: randomUUID(), input: [{ type: "text", text: prompt }] });
-    await expect.poll(() => server.completed(thread.id, turn.id), { timeout: 20_000 }).toMatchObject({ id: turn.id, status: "completed" });
-    const { thread: saved } = await server.request<{ thread: Thread }>("thread/read", { threadId: thread.id, includeTurns: true });
+    const { thread } = await server.request<{ thread: Thread }>("thread/start", {
+      cwd: profile.cwd,
+      ephemeral: false,
+      sandbox: "read-only",
+      approvalPolicy: "never",
+    });
+    const { turn } = await server.request<{ turn: Turn }>("turn/start", {
+      threadId: thread.id,
+      clientUserMessageId: randomUUID(),
+      input: [{ type: "text", text: prompt }],
+    });
+    await expect
+      .poll(() => server.completed(thread.id, turn.id), { timeout: 20_000 })
+      .toMatchObject({ id: turn.id, status: "completed" });
+    const { thread: saved } = await server.request<{ thread: Thread }>("thread/read", {
+      threadId: thread.id,
+      includeTurns: true,
+    });
     expect(saved.id).toBe(thread.id);
     expect(saved.turns.map(({ id, status }) => ({ id, status }))).toEqual([{ id: turn.id, status: "completed" }]);
     expect(await realpath(saved.cwd)).toBe(await realpath(profile.cwd));

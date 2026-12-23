@@ -7,7 +7,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { MotionProvider, SwipeActionRow, type SwipeActionRowProps } from "../src/index.js";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -28,10 +30,22 @@ beforeEach(() => {
     return this.classList.contains("hu-swipe-row-scroller") ? 400 : 0;
   });
   vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
-    return this.classList.contains("hu-swipe-row-scroller") ? 400 + 96 + (this.querySelector(".hu-swipe-row-lead") ? 126 : 0) : 0;
+    return this.classList.contains("hu-swipe-row-scroller")
+      ? 400 + 96 + (this.querySelector(".hu-swipe-row-lead") ? 126 : 0)
+      : 0;
   });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    return { width: 400, height: 52, top: 0, left: 0, right: 400, bottom: 52, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    return {
+      width: 400,
+      height: 52,
+      top: 0,
+      left: 0,
+      right: 400,
+      bottom: 52,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect;
   });
   Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, writable: true, value: scrollTo });
   scrollTo.mockClear();
@@ -59,7 +73,8 @@ function Row({ name, onOpenRow, ...props }: Props & { name: string; onOpenRow?: 
   );
 }
 
-const mount = (node: ReactNode, preference: "full" | "reduced" = "full") => act(() => root.render(<MotionProvider preference={preference}>{node}</MotionProvider>));
+const mount = (node: ReactNode, preference: "full" | "reduced" = "full") =>
+  act(() => root.render(<MotionProvider preference={preference}>{node}</MotionProvider>));
 const row = (name: string) => host.querySelector<HTMLElement>(`[data-record-id="${name}"]`)!;
 const scroller = (name: string) => row(name).querySelector<HTMLElement>(".hu-swipe-row-scroller")!;
 const deleteButton = (name: string) => row(name).querySelector<HTMLButtonElement>(".hu-swipe-row-delete")!;
@@ -70,11 +85,13 @@ const scrollTo_ = (name: string, left: number) =>
     element.scrollLeft = left;
     element.dispatchEvent(new Event("scroll"));
   });
-const touchEvent = (type: string, ...ids: number[]) => Object.assign(new Event(type, { bubbles: true }), { changedTouches: ids.map((identifier) => ({ identifier })) });
+const touchEvent = (type: string, ...ids: number[]) =>
+  Object.assign(new Event(type, { bubbles: true }), { changedTouches: ids.map((identifier) => ({ identifier })) });
 const touchStart = (name: string, id = 1) => act(() => void scroller(name).dispatchEvent(touchEvent("touchstart", id)));
 /** A whole swipe: the finger goes down, the test moves the scroll offset, the finger lifts. */
 const touchEnd = (name: string, id = 1) => act(() => void scroller(name).dispatchEvent(touchEvent("touchend", id)));
-const touchCancel = (name: string, id = 1) => act(() => void scroller(name).dispatchEvent(touchEvent("touchcancel", id)));
+const touchCancel = (name: string, id = 1) =>
+  act(() => void scroller(name).dispatchEvent(touchEvent("touchcancel", id)));
 
 test("a layout snap after resizing preserves the closed face and an explicitly revealed action", async () => {
   await mount(<Row name="任务" swipeRight={{ label: "完成", onTrigger: vi.fn() }} />);
@@ -114,8 +131,15 @@ test("a fresh press after layout scrolling activates the closed row, a swipe rel
   const activate = vi.fn();
   await mount(<Row name="任务" onOpenRow={activate} />);
   const face = row("任务").querySelector<HTMLButtonElement>('[data-testid="face-任务"]')!;
-  const press = (pointerType: "mouse" | "touch") => act(() => void face.dispatchEvent(Object.assign(new Event("pointerdown", { bubbles: true }), { isPrimary: true, pointerType })));
-  const click = () => act(() => void face.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
+  const press = (pointerType: "mouse" | "touch") =>
+    act(
+      () =>
+        void face.dispatchEvent(
+          Object.assign(new Event("pointerdown", { bubbles: true }), { isPrimary: true, pointerType }),
+        ),
+    );
+  const click = () =>
+    act(() => void face.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
   scrollTo_("任务", 0);
   press("touch");
   // The resize notification is delivered after the press, at the same offset.
@@ -214,7 +238,12 @@ test("a click that ends a swipe, or taps a revealed row, never reaches the row's
   expect(open).toHaveBeenCalledTimes(1);
   expect(row("第一条").hasAttribute("data-open")).toBe(false);
   // The scroll that folded the row just happened: the pointer click right after is a swipe release.
-  act(() => void host.querySelector<HTMLElement>("[data-testid=face-第一条]")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
+  act(
+    () =>
+      void host
+        .querySelector<HTMLElement>("[data-testid=face-第一条]")!
+        .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })),
+  );
   expect(open).toHaveBeenCalledTimes(1);
 });
 
@@ -232,7 +261,10 @@ test("revealing another row folds the previous one; a press outside folds the op
   expect(scrollTo.mock.calls.some(([options]) => (options as ScrollToOptions).left === 0)).toBe(true);
   expect(row("甲").hasAttribute("data-open")).toBe(false);
   expect(row("乙").hasAttribute("data-open")).toBe(true);
-  act(() => void host.querySelector("[data-testid=outside]")!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })));
+  act(
+    () =>
+      void host.querySelector("[data-testid=outside]")!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })),
+  );
   expect(row("乙").hasAttribute("data-open")).toBe(false);
 });
 
@@ -286,7 +318,12 @@ test("swipeRight: the row rests on its face, a release past the threshold trigge
   expect(row("第一条").hasAttribute("data-armed")).toBe(false);
   expect(scrollTo).toHaveBeenLastCalledWith({ left: 126, behavior: "smooth" });
   // The tap that ends the swipe arrives as a pointer click.
-  act(() => void host.querySelector<HTMLElement>("[data-testid=face-第一条]")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
+  act(
+    () =>
+      void host
+        .querySelector<HTMLElement>("[data-testid=face-第一条]")!
+        .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })),
+  );
   expect(onOpenRow).not.toHaveBeenCalled();
 });
 
@@ -313,7 +350,11 @@ test("only a receipt-driven collapse shrinks the row: compositor frames end the 
     { translate: "0px 0px", scale: "1 1", opacity: 1 },
     { translate: "0px 0px", scale: "1 0", opacity: 0 },
   ]);
-  expect(animations[0]?.options).toMatchObject({ duration: 140, easing: "cubic-bezier(0.32, 0, 0.67, 0)", fill: "forwards" });
+  expect(animations[0]?.options).toMatchObject({
+    duration: 140,
+    easing: "cubic-bezier(0.32, 0, 0.67, 0)",
+    fill: "forwards",
+  });
   expect(onCollapsed).not.toHaveBeenCalled();
   await act(async () => animations[0]!.finish());
   expect(onCollapsed).toHaveBeenCalledTimes(1);
@@ -337,7 +378,10 @@ test("a batch of removed siblings goes out of flow together and preserves the ne
   );
   expect(row("甲").hasAttribute("data-collapse-detached")).toBe(true);
   expect(row("乙").hasAttribute("data-collapse-detached")).toBe(true);
-  expect(animations.find(({ target }) => target === row("丙"))?.frames).toEqual([{ translate: "0px 120px" }, { translate: "0px 0px" }]);
+  expect(animations.find(({ target }) => target === row("丙"))?.frames).toEqual([
+    { translate: "0px 120px" },
+    { translate: "0px 0px" },
+  ]);
   expect(onCollapsed).not.toHaveBeenCalled();
   await act(async () => {
     for (const animation of animations) animation.finish();

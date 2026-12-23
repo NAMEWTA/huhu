@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { KNOWLEDGE_CAPABILITY_CONTRACTS as contracts, NATIVE_HISTORY_SERVICE, createNativeHistoryConsumerFixture, type NativeHistoryReader, type KnowledgeScope } from "@huhu/contracts";
+import {
+  KNOWLEDGE_CAPABILITY_CONTRACTS as contracts,
+  NATIVE_HISTORY_SERVICE,
+  createNativeHistoryConsumerFixture,
+  type NativeHistoryReader,
+  type KnowledgeScope,
+} from "@huhu/contracts";
 import { CapabilityRegistry, EventBus, createHuhuContext } from "@huhu/kernel";
 import { SystemDeletion, Vault } from "@huhu/vault";
 import { KnowledgeArchive } from "../../src/engine/knowledge/archive.js";
@@ -74,7 +80,11 @@ export async function archiveSources(root: string, { count, since, other, padded
       () => {},
     );
     const { sources } = createNativeHistoryConsumerFixture();
-    const request = () => ({ caller: "desktop" as const, requestId: randomUUID(), signal: new AbortController().signal });
+    const request = () => ({
+      caller: "desktop" as const,
+      requestId: randomUUID(),
+      signal: new AbortController().signal,
+    });
     const ids: string[] = [];
     for (let i = 0; i < count + (other ? 1 : 0); i++) {
       const base = sources[i % 2]!;

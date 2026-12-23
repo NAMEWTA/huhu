@@ -1,8 +1,36 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
-import { DialogPresence, Banner, Card, CrossfadeSwitch, Dialog, EmptyState, Select, useWorkbenchFeedback } from "@huhu/ui";
+import {
+  DialogPresence,
+  Banner,
+  Card,
+  CrossfadeSwitch,
+  Dialog,
+  EmptyState,
+  Select,
+  useWorkbenchFeedback,
+} from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
-import { requestOpenPath, takeAutomationSource, useCapability, useEngine, type ModuleContribution, type ModuleProps } from "@huhu/workbench";
-import { BarChart3, BookOpen, CalendarDays, Download, LayoutDashboard, List, Plus, Repeat2, Settings2, Target, Wallet } from "lucide-react";
+import {
+  requestOpenPath,
+  takeAutomationSource,
+  useCapability,
+  useEngine,
+  type ModuleContribution,
+  type ModuleProps,
+} from "@huhu/workbench";
+import {
+  BarChart3,
+  BookOpen,
+  CalendarDays,
+  Download,
+  LayoutDashboard,
+  List,
+  Plus,
+  Repeat2,
+  Settings2,
+  Target,
+  Wallet,
+} from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Book, BookList, RemovalPreview } from "../shared/books.js";
 import { AccountTypeField } from "./AccountEditor.js";
@@ -66,13 +94,22 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
   const [confirmedName, setConfirmedName] = useState("");
   const cancel = useRef<HTMLButtonElement>(null);
   const formId = useId();
-  const selectedBookId = (section === "records" ? linkedRecord?.bookId : undefined) ?? source?.bookId ?? (list.data?.readOnly && ephemeralBook ? ephemeralBook : list.data?.activeBookId);
+  const selectedBookId =
+    (section === "records" ? linkedRecord?.bookId : undefined) ??
+    source?.bookId ??
+    (list.data?.readOnly && ephemeralBook ? ephemeralBook : list.data?.activeBookId);
   useWebSelection(
     "ledger",
-    section === "records" && linkedRecord ? ["records", linkedRecord.bookId, linkedRecord.recordId].join("/") : (section ?? null),
+    section === "records" && linkedRecord
+      ? ["records", linkedRecord.bookId, linkedRecord.recordId].join("/")
+      : (section ?? null),
     (path) => {
       const [page, bookId, recordId] = (path ?? "").split("/");
-      setLinkedRecord(page === "records" && bookId && recordId && list.data?.books.some((book) => book.id === bookId) ? { bookId, recordId } : undefined);
+      setLinkedRecord(
+        page === "records" && bookId && recordId && list.data?.books.some((book) => book.id === bookId)
+          ? { bookId, recordId }
+          : undefined,
+      );
     },
     list.isSuccess,
   );
@@ -85,7 +122,11 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
     };
   }, [selectedBookId]);
   const extraEntry = !!section && section !== "overview" && section !== "records";
-  const entryView = useCapability<AccountsView>("ledger.accounts.list", { bookId: selectedBookId }, { enabled: extraEntry && !!selectedBookId });
+  const entryView = useCapability<AccountsView>(
+    "ledger.accounts.list",
+    { bookId: selectedBookId },
+    { enabled: extraEntry && !!selectedBookId },
+  );
   const target = cycleJump && cycleJump.bookId === selectedBookId ? cycleJump.target : undefined;
   useEffect(() => {
     if (section !== "recurring") return;
@@ -93,7 +134,8 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
     if (requested?.source.object.kind === "ledger-recurring") {
       try {
         const ids: unknown = JSON.parse(requested.source.object.id);
-        if (Array.isArray(ids) && ids.length === 2 && typeof ids[0] === "string" && typeof ids[1] === "string") setSource({ bookId: ids[0], planId: requested.planId });
+        if (Array.isArray(ids) && ids.length === 2 && typeof ids[0] === "string" && typeof ids[1] === "string")
+          setSource({ bookId: ids[0], planId: requested.planId });
       } catch {
         /* The source object is no longer addressable. */
       }
@@ -154,7 +196,14 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
       });
     },
     entry: extraEntry && current && (
-      <Button icon={Plus} variant="primary" disabled={locked || current.status !== "active" || !entryView.data?.accounts.some(({ status }) => status === "active")} onClick={() => setEntryBook(entryView.data?.book)}>
+      <Button
+        icon={Plus}
+        variant="primary"
+        disabled={
+          locked || current.status !== "active" || !entryView.data?.accounts.some(({ status }) => status === "active")
+        }
+        onClick={() => setEntryBook(entryView.data?.book)}
+      >
         记一笔
       </Button>
     ),
@@ -294,13 +343,25 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
                     <Button disabled={locked} onClick={() => edit({ mode: "rename", book })}>
                       重命名
                     </Button>
-                    <Button disabled={locked} onClick={() => void run(book.status === "archived" ? "ledger.books.restore" : "ledger.books.archive", version(book))}>
+                    <Button
+                      disabled={locked}
+                      onClick={() =>
+                        void run(
+                          book.status === "archived" ? "ledger.books.restore" : "ledger.books.archive",
+                          version(book),
+                        )
+                      }
+                    >
                       {book.status === "archived" ? "恢复账本" : "归档账本"}
                     </Button>
                     <Button
                       disabled={working}
                       onClick={async () => {
-                        const preview = await run<RemovalPreview>("ledger.books.previewRemoval", { bookId: book.id }, false);
+                        const preview = await run<RemovalPreview>(
+                          "ledger.books.previewRemoval",
+                          { bookId: book.id },
+                          false,
+                        );
                         if (preview) edit({ mode: "remove", preview });
                       }}
                     >
@@ -386,11 +447,21 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
     <div ref={moduleRoot} className="hu-module-layout" data-testid="ledger-module">
       <LedgerHeader.Provider value={{ controls, status }}>
         <LedgerNavigationContext.Provider value={navigation}>
-          <CrossfadeSwitch mode="instant" className="ledger-sections" activeKey={pageKey} panes={[{ key: pageKey, node: page }]} />
+          <CrossfadeSwitch
+            mode="instant"
+            className="ledger-sections"
+            activeKey={pageKey}
+            panes={[{ key: pageKey, node: page }]}
+          />
         </LedgerNavigationContext.Provider>
       </LedgerHeader.Provider>
       {entryBook && entryBook.id === current?.id && entryView.data?.book.id === entryBook.id && (
-        <RecordEditor book={entryBook} view={entryView.data} onClose={() => setEntryBook(undefined)} onSaved={(id, date) => navigation.saved(id, date, false)} />
+        <RecordEditor
+          book={entryBook}
+          view={entryView.data}
+          onClose={() => setEntryBook(undefined)}
+          onSaved={(id, date) => navigation.saved(id, date, false)}
+        />
       )}
       <DialogPresence>
         {(presentation) =>
@@ -408,7 +479,12 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
                   <Button ref={cancel} disabled={working} onClick={() => setEditor(undefined)}>
                     取消
                   </Button>
-                  <Button type="submit" form={formId} variant={editor.mode === "remove" ? "danger" : "primary"} disabled={locked || (editor.mode === "remove" && confirmedName !== editor.preview.book.name)}>
+                  <Button
+                    type="submit"
+                    form={formId}
+                    variant={editor.mode === "remove" ? "danger" : "primary"}
+                    disabled={locked || (editor.mode === "remove" && confirmedName !== editor.preview.book.name)}
+                  >
                     {editor.mode === "create" ? "创建账本" : editor.mode === "rename" ? "保存名称" : "确认删除"}
                   </Button>
                 </>
@@ -418,16 +494,26 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
                 {editor.mode === "remove" ? (
                   <>
                     <p>
-                      「{editor.preview.book.name}」有 {editor.preview.accounts} 个账户、{editor.preview.records} 笔流水和 {editor.preview.attachments} 份凭证。
+                      「{editor.preview.book.name}」有 {editor.preview.accounts} 个账户、{editor.preview.records}{" "}
+                      笔流水和 {editor.preview.attachments} 份凭证。
                     </p>
                     <LedgerField label="输入完整账本名称">
-                      <input required value={confirmedName} onChange={(event) => setConfirmedName(event.currentTarget.value)} />
+                      <input
+                        required
+                        value={confirmedName}
+                        onChange={(event) => setConfirmedName(event.currentTarget.value)}
+                      />
                     </LedgerField>
                   </>
                 ) : (
                   <>
                     <LedgerField label="账本名称">
-                      <input name="name" maxLength={100} required defaultValue={editor.mode === "rename" ? editor.book.name : books.length ? "" : "个人账本"} />
+                      <input
+                        name="name"
+                        maxLength={100}
+                        required
+                        defaultValue={editor.mode === "rename" ? editor.book.name : books.length ? "" : "个人账本"}
+                      />
                     </LedgerField>
                     {editor.mode === "create" && (
                       <>

@@ -1,13 +1,29 @@
 import { describe, expect, test, vi } from "vitest";
-import { ContributionRegistry, SIDEBAR_MAX, SIDEBAR_MIN, createUiStore, openSettings, registerModuleLeaveGuard, type ModuleContribution } from "../src/index.js";
+import {
+  ContributionRegistry,
+  SIDEBAR_MAX,
+  SIDEBAR_MIN,
+  createUiStore,
+  openSettings,
+  registerModuleLeaveGuard,
+  type ModuleContribution,
+} from "../src/index.js";
 
 describe("openSettings", () => {
   test("打开设置并定位到某一页；已在设置时不切换侧栏折叠", () => {
     const s = createUiStore({ activeModule: "home", openTabs: ["home"] });
     openSettings(s, "homecli");
-    expect(s.getState()).toMatchObject({ activeModule: "settings", sections: { settings: "homecli" }, sidebarCollapsed: false });
+    expect(s.getState()).toMatchObject({
+      activeModule: "settings",
+      sections: { settings: "homecli" },
+      sidebarCollapsed: false,
+    });
     openSettings(s, "safe");
-    expect(s.getState()).toMatchObject({ activeModule: "settings", sections: { settings: "safe" }, sidebarCollapsed: false });
+    expect(s.getState()).toMatchObject({
+      activeModule: "settings",
+      sections: { settings: "safe" },
+      sidebarCollapsed: false,
+    });
   });
 });
 
@@ -81,7 +97,12 @@ describe("ui-store", () => {
   });
   test("标签排列在新 store 中读取浏览器保存的偏好", () => {
     const values = new Map<string, string>();
-    vi.stubGlobal("window", { localStorage: { getItem: (key: string) => values.get(key), setItem: (key: string, value: string) => values.set(key, value) } });
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => values.get(key),
+        setItem: (key: string, value: string) => values.set(key, value),
+      },
+    });
     try {
       const store = createUiStore();
       expect(store.getState().tabLayout).toBe("single");
@@ -116,7 +137,8 @@ describe("ui-store", () => {
         }),
     );
     let current = true;
-    const open = (id: string) => store.getState().openModule("tasks", { onOpen: () => opened.push(id), isCurrent: () => current });
+    const open = (id: string) =>
+      store.getState().openModule("tasks", { onOpen: () => opened.push(id), isCurrent: () => current });
     const declined = open("first");
     expect(opened).toEqual([]);
     decide(false);
@@ -138,7 +160,15 @@ describe("ui-store", () => {
 });
 
 describe("ContributionRegistry", () => {
-  const mod = (id: string, plugin: string, order: number): ModuleContribution => ({ id, plugin, title: id, group: "primary", order, icon: null, component: () => null });
+  const mod = (id: string, plugin: string, order: number): ModuleContribution => ({
+    id,
+    plugin,
+    title: id,
+    group: "primary",
+    order,
+    icon: null,
+    component: () => null,
+  });
   test("注册、排序、注销、按插件移除；快照引用稳定", () => {
     const r = new ContributionRegistry();
     let notified = 0;

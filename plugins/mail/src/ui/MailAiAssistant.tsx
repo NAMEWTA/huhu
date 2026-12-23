@@ -2,9 +2,21 @@ import { Button, Dialog, Select } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
 import type { MailAiApproval, MailAiSettings } from "../engine/ai-settings.js";
-import { mailAiExcerptLimit, mailAiModeLabels, mailAiModes, mailAiQuestionLimit, type MailAiMode } from "../shared/mail-ai.js";
+import {
+  mailAiExcerptLimit,
+  mailAiModeLabels,
+  mailAiModes,
+  mailAiQuestionLimit,
+  type MailAiMode,
+} from "../shared/mail-ai.js";
 
-export function MailAiAssistant({ body, onAdopt }: { body: string; onAdopt(text: string, trigger: HTMLButtonElement | null): void }) {
+export function MailAiAssistant({
+  body,
+  onAdopt,
+}: {
+  body: string;
+  onAdopt(text: string, trigger: HTMLButtonElement | null): void;
+}) {
   const engine = useEngine();
   const { data: settings } = useCapability<MailAiSettings>("mail.ai.getSettings");
   const [open, setOpen] = useState(false);
@@ -21,7 +33,10 @@ export function MailAiAssistant({ body, onAdopt }: { body: string; onAdopt(text:
   const trigger = useRef<HTMLButtonElement>(null);
   const active = useRef<AbortController>(null);
   const selectionHelp = useId();
-  const canOpen = settings?.available && settings.enabled && (settings.endpoint.startsWith("http:") || settings.keyState === "configured");
+  const canOpen =
+    settings?.available &&
+    settings.enabled &&
+    (settings.endpoint.startsWith("http:") || settings.keyState === "configured");
   useEffect(() => () => active.current?.abort(), [engine]);
   useEffect(() => {
     if (result !== undefined) output.current?.focus();
@@ -51,7 +66,8 @@ export function MailAiAssistant({ body, onAdopt }: { body: string; onAdopt(text:
       const response = await engine.call<T>(`mail.ai.${phase}`, input, { signal: controller.signal, write: true });
       if (!controller.signal.aborted) update(response);
     } catch (reason) {
-      if (!controller.signal.aborted) setError(reason instanceof CapabilityError ? reason.message : "邮件 AI 暂时不可用，请重试。");
+      if (!controller.signal.aborted)
+        setError(reason instanceof CapabilityError ? reason.message : "邮件 AI 暂时不可用，请重试。");
     } finally {
       if (active.current === controller) {
         active.current = null;
@@ -78,13 +94,23 @@ export function MailAiAssistant({ body, onAdopt }: { body: string; onAdopt(text:
     if (!field) return;
     const selection = field.value.slice(field.selectionStart, field.selectionEnd);
     setExcerpt(selection.length <= mailAiExcerptLimit && selection.trim() ? selection : "");
-    setError(selection.length > mailAiExcerptLimit ? `请选择不超过 ${mailAiExcerptLimit} 个字符的片段。` : selection.trim() ? "" : "请先选中文本。");
+    setError(
+      selection.length > mailAiExcerptLimit
+        ? `请选择不超过 ${mailAiExcerptLimit} 个字符的片段。`
+        : selection.trim()
+          ? ""
+          : "请先选中文本。",
+    );
   }
 
   function confirm() {
     if (!approval || !excerpt || (mode === "chat" && !question.trim()) || active.current) return;
     setApproval(undefined);
-    void call<{ text: string }>("chat", { approvalId: approval.approvalId, confirmed: true, excerpt, mode, ...(mode === "chat" && { question }) }, ({ text }) => setResult(text));
+    void call<{ text: string }>(
+      "chat",
+      { approvalId: approval.approvalId, confirmed: true, excerpt, mode, ...(mode === "chat" && { question }) },
+      ({ text }) => setResult(text),
+    );
   }
 
   return (
@@ -105,7 +131,13 @@ export function MailAiAssistant({ body, onAdopt }: { body: string; onAdopt(text:
             </Button>
             {result === undefined &&
               (approval || busy === "chat" ? (
-                <Button type="button" variant="primary" loading={busy === "chat"} disabled={!excerpt || (mode === "chat" && !question.trim())} onClick={confirm}>
+                <Button
+                  type="button"
+                  variant="primary"
+                  loading={busy === "chat"}
+                  disabled={!excerpt || (mode === "chat" && !question.trim())}
+                  onClick={confirm}
+                >
                   同意发送所示内容
                 </Button>
               ) : (
@@ -133,7 +165,15 @@ export function MailAiAssistant({ body, onAdopt }: { body: string; onAdopt(text:
             目标服务 · {destination.endpoint} · {destination.model}
           </p>
         )}
-        <p role="status">{busy === "prepare" ? "正在读取已保存的目的地…" : busy === "chat" ? "等待邮件 AI 回复…" : result !== undefined ? "邮件 AI 已返回文本。" : ""}</p>
+        <p role="status">
+          {busy === "prepare"
+            ? "正在读取已保存的目的地…"
+            : busy === "chat"
+              ? "等待邮件 AI 回复…"
+              : result !== undefined
+                ? "邮件 AI 已返回文本。"
+                : ""}
+        </p>
         {result === undefined ? (
           <div className="hu-mail-form">
             <p className="hu-mail-help" id={selectionHelp}>
@@ -142,7 +182,14 @@ export function MailAiAssistant({ body, onAdopt }: { body: string; onAdopt(text:
             </p>
             <label>
               正文选取区
-              <textarea className="hu-input" ref={source} rows={5} readOnly value={body} aria-describedby={selectionHelp} />
+              <textarea
+                className="hu-input"
+                ref={source}
+                rows={5}
+                readOnly
+                value={body}
+                aria-describedby={selectionHelp}
+              />
             </label>
             <div>
               <Button type="button" disabled={busy === "chat"} onClick={select}>
@@ -179,7 +226,14 @@ export function MailAiAssistant({ body, onAdopt }: { body: string; onAdopt(text:
             {mode === "chat" && (
               <label>
                 一并发送的问题
-                <textarea className="hu-input" rows={2} value={question} maxLength={mailAiQuestionLimit} disabled={busy === "chat"} onChange={(event) => setQuestion(event.currentTarget.value)} />
+                <textarea
+                  className="hu-input"
+                  rows={2}
+                  value={question}
+                  maxLength={mailAiQuestionLimit}
+                  disabled={busy === "chat"}
+                  onChange={(event) => setQuestion(event.currentTarget.value)}
+                />
               </label>
             )}
             {excerpt && (

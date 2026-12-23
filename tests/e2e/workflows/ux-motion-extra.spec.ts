@@ -17,9 +17,16 @@ test.setTimeout(720_000);
 const viewport = { width: 1280, height: 800 };
 const themes = ["light", "dark"] as const;
 const imageName = "UX12 头图.png";
-const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const image = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
 
-async function runOnDesktop(evidence: UxMotionEvidence, journey: (page: Page, evidence: UxMotionEvidence) => Promise<void>, withImage = false) {
+async function runOnDesktop(
+  evidence: UxMotionEvidence,
+  journey: (page: Page, evidence: UxMotionEvidence) => Promise<void>,
+  withImage = false,
+) {
   await evidence.capture(async () => {
     const desktop = await openUxMotionApp();
     const { app, page, vault } = desktop;
@@ -27,8 +34,15 @@ async function runOnDesktop(evidence: UxMotionEvidence, journey: (page: Page, ev
       if (withImage) writeFileSync(path.join(vault, imageName), image);
       const applicationRoot = path.resolve(process.env["HUHU_UX12_DESKTOP_APP"] ?? root);
       const buildInfo = path.join(applicationRoot, "out", "build-info.json");
-      const versions = await app.evaluate(() => ({ electron: process.versions.electron, chromium: process.versions.chrome }));
-      evidence.metrics.runtime = { ...versions, applicationRoot, build: existsSync(buildInfo) ? JSON.parse(readFileSync(buildInfo, "utf8")) : null };
+      const versions = await app.evaluate(() => ({
+        electron: process.versions.electron,
+        chromium: process.versions.chrome,
+      }));
+      evidence.metrics.runtime = {
+        ...versions,
+        applicationRoot,
+        build: existsSync(buildInfo) ? JSON.parse(readFileSync(buildInfo, "utf8")) : null,
+      };
       await engineReady(page);
       const count = uxMotionRecordCount;
       evidence.metrics.fixtures = await readUxMotionCounts(page);
@@ -41,7 +55,9 @@ async function runOnDesktop(evidence: UxMotionEvidence, journey: (page: Page, ev
       });
       for (const mode of themes) {
         evidence.start(mode);
-        await call(page, "settings.update", { patch: { appearance: { theme: "apple", mode, motion: "system", density: "default", fontSize: 14 } } });
+        await call(page, "settings.update", {
+          patch: { appearance: { theme: "apple", mode, motion: "system", density: "default", fontSize: 14 } },
+        });
         await page.reload();
         await engineReady(page);
         await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -50,7 +66,13 @@ async function runOnDesktop(evidence: UxMotionEvidence, journey: (page: Page, ev
         await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
         await expect(page.locator("html")).toHaveAttribute("data-motion", "full");
         await expect.poll(() => page.evaluate(() => ({ width: innerWidth, height: innerHeight }))).toEqual(viewport);
-        evidence.metrics.runtime[mode] = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio, userAgent: navigator.userAgent, input: "mouse" }));
+        evidence.metrics.runtime[mode] = await page.evaluate(() => ({
+          width: innerWidth,
+          height: innerHeight,
+          dpr: devicePixelRatio,
+          userAgent: navigator.userAgent,
+          input: "mouse",
+        }));
         await journey(page, evidence);
       }
     } finally {
@@ -73,7 +95,9 @@ test("UX12 Electron · 三模块连续切换打断交叉渐变", async () => {
       await enterMotionModule(page, module);
       await expect(leaving).toHaveCount(0);
     }
-    const points = await Promise.all(["任务", "知识库", "账本"].map((name) => motionPoint(rail.getByRole("button", { name, exact: true }))));
+    const points = await Promise.all(
+      ["任务", "知识库", "账本"].map((name) => motionPoint(rail.getByRole("button", { name, exact: true }))),
+    );
     await evidence.measure(page, "module-crossfade-interruption", async (record) => {
       const interruptions: boolean[] = [];
       await record(
@@ -87,9 +111,17 @@ test("UX12 Electron · 三模块连续切换打断交叉渐变", async () => {
           },
           async () => {
             for (const [index, point] of points.entries()) {
-              if (index > 0) interruptions.push(await leaving.evaluateAll((panes) => panes.some((pane) => pane.getAnimations().some((animation) => animation.pending || animation.playState === "running"))));
+              if (index > 0)
+                interruptions.push(
+                  await leaving.evaluateAll((panes) =>
+                    panes.some((pane) =>
+                      pane.getAnimations().some((animation) => animation.pending || animation.playState === "running"),
+                    ),
+                  ),
+                );
               await page.mouse.click(point.x, point.y);
-              if (index < points.length - 1) await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+              if (index < points.length - 1)
+                await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
             }
           },
         ),
@@ -131,7 +163,9 @@ test("UX12 Electron · 账本总览卡片真实拖拽重排", async () => {
           {
             label: "lift-drag-and-drop",
             feedback: { selector: `${selector} [data-sortable-lifted]` },
-            settled: { selector: `${selector}:not([data-sortable-sorting]):has(> [data-sortable-id=${JSON.stringify(first)}]:nth-child(2))` },
+            settled: {
+              selector: `${selector}:not([data-sortable-sorting]):has(> [data-sortable-id=${JSON.stringify(first)}]:nth-child(2))`,
+            },
             animations: `${selector} > [data-sortable-id]`,
           },
           async () => {
@@ -174,7 +208,13 @@ test("UX12 Electron · 知识库图片头图滚动收起和恢复", async () => 
       await expect(cover).toHaveCSS("opacity", "1");
       const range = await detail.evaluate((node) => node.scrollHeight - node.clientHeight);
       expect(range).toBeGreaterThan(0);
-      evidence.observe("imageScroll", { input: "可信滚轮", restored, range, cssScrollTimeline: (await detail.getAttribute("data-native")) !== null, presentation: "可信 wheel 分发，滚动位置和封面透明度首次变化所在帧的显式呈现" });
+      evidence.observe("imageScroll", {
+        input: "可信滚轮",
+        restored,
+        range,
+        cssScrollTimeline: (await detail.getAttribute("data-native")) !== null,
+        presentation: "可信 wheel 分发，滚动位置和封面透明度首次变化所在帧的显式呈现",
+      });
       const box = (await detail.boundingBox())!;
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await evidence.measure(page, "image-cover-wheel", async (record) => {

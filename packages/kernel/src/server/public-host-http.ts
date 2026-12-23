@@ -51,12 +51,18 @@ function publicRoute(pathname: string): Route | undefined {
 }
 
 function send(res: ServerResponse, status: number, message: string, json = false): void {
-  res.writeHead(status, { "cache-control": "no-store", "content-type": json ? "application/json" : "text/plain; charset=utf-8" });
+  res.writeHead(status, {
+    "cache-control": "no-store",
+    "content-type": json ? "application/json" : "text/plain; charset=utf-8",
+  });
   res.end(json ? JSON.stringify(httpFailure(status, message)) : message);
 }
 
 /** Build with each public generation's MCP registry and the Engine's Tool token table. */
-export function createPublicMcpHttpHandler(sessions: McpSessions, tokens: Pick<TokenTable, "principal">): RequestListener {
+export function createPublicMcpHttpHandler(
+  sessions: McpSessions,
+  tokens: Pick<TokenTable, "principal">,
+): RequestListener {
   return createMcpHttpHandler({
     sessions,
     admit(req) {
@@ -82,10 +88,15 @@ export function createPublicHostHttpHandler(options: PublicHostHttpOptions): Req
     const route = publicRoute(pathname);
     const bearer = route?.kind === "capabilities" ? bearerFrom(req.headers.authorization) : undefined;
     const allowedMethod = route?.methods.includes(req.method ?? "") === true;
-    const opaquePreview = route?.kind === "preview" && options.handlers?.preview !== undefined && allowedMethod && /^\/preview\/[a-f0-9]{32}\//.test(pathname);
+    const opaquePreview =
+      route?.kind === "preview" &&
+      options.handlers?.preview !== undefined &&
+      allowedMethod &&
+      /^\/preview\/[a-f0-9]{32}\//.test(pathname);
     const ingress = checkPublicIngress(req, host, allowedMethod && !read && !bearer, opaquePreview);
     // The two plain-text probes can still report lifecycle while the Engine has no active binding.
-    if (!ingress.ok && !(probe && host.state !== "running")) return send(res, ingress.status, ingress.reason, isMcp || (isApi && !emoji));
+    if (!ingress.ok && !(probe && host.state !== "running"))
+      return send(res, ingress.status, ingress.reason, isMcp || (isApi && !emoji));
 
     if (isMcp && ingress.ok) {
       const handler = options.mcpHandler?.(ingress.generation);
@@ -110,7 +121,8 @@ export function createPublicHostHttpHandler(options: PublicHostHttpOptions): Req
         return send(res, 405, "方法不受支持", route.json);
       }
       if (route.kind === "session") return options.webSessions.handle(req, res, ingress);
-      if (route.kind === "capabilities" && bearer && options.webSessions.hasSessionCookie(req.headers.cookie, ingress)) return send(res, 400, "ambiguous-credentials", true);
+      if (route.kind === "capabilities" && bearer && options.webSessions.hasSessionCookie(req.headers.cookie, ingress))
+        return send(res, 400, "ambiguous-credentials", true);
       const handler = options.handlers?.[route.kind];
       if (!handler) return send(res, 404, "路径不存在", route.json);
       return handler(req, res, ingress);

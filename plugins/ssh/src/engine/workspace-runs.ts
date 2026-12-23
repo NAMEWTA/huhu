@@ -25,7 +25,10 @@ import type { WorkspaceTemplates } from "./workspace-templates.js";
 const FILE = ".huhu/runtime/ssh/workspace-runs.json";
 export const RunId = z.strictObject({ id: z.uuid() });
 export const SaveRunTemplate = RunId.extend({ name: WorkspaceName });
-export const StartWorkspace = z.union([z.strictObject({ templateId: z.uuid(), expectedRevision: z.uuid() }), WorkspaceDraft.extend({ name: WorkspaceName })]);
+export const StartWorkspace = z.union([
+  z.strictObject({ templateId: z.uuid(), expectedRevision: z.uuid() }),
+  WorkspaceDraft.extend({ name: WorkspaceName }),
+]);
 const Binding = BoundWorkspacePane.extend({ paneId: z.uuid(), label: z.string() });
 const SavedRun = z
   .strictObject({
@@ -40,19 +43,33 @@ const SavedRun = z
   .superRefine(({ panes, layout }, ctx) => {
     const problem = layoutProblem(panes, layout);
     if (problem) ctx.addIssue({ code: "custom", message: problem });
-    if (new Set(panes.map(({ paneId }) => paneId)).size !== panes.length) ctx.addIssue({ code: "custom", message: "工作区分栏 ID 重复" });
+    if (new Set(panes.map(({ paneId }) => paneId)).size !== panes.length)
+      ctx.addIssue({ code: "custom", message: "工作区分栏 ID 重复" });
   });
 const State = z.strictObject({ version: z.literal(1), runs: z.array(SavedRun) });
 type SavedRun = z.infer<typeof SavedRun>;
 type PaneState = Pick<WorkspaceRunPane, "sessionId" | "error">;
-type LiveRun = { webOwner?: WebSessionPrincipal; generation: number; panes: Map<string, PaneState>; controllers: Map<string, { controller: AbortController; slot: string; hostId: string }> };
+type LiveRun = {
+  webOwner?: WebSessionPrincipal;
+  generation: number;
+  panes: Map<string, PaneState>;
+  controllers: Map<string, { controller: AbortController; slot: string; hostId: string }>;
+};
 
-export function editWorkspacePanes<Pane extends { paneId: string; hostId: string; label: string }>(current: { layout: WorkspaceLayout; panes: Pane[] }, change: ChangeWorkspaceRun["change"]) {
+export function editWorkspacePanes<Pane extends { paneId: string; hostId: string; label: string }>(
+  current: { layout: WorkspaceLayout; panes: Pane[] },
+  change: ChangeWorkspaceRun["change"],
+) {
   const byId = new Map(current.panes.map((pane) => [pane.paneId, pane]));
   let layout = current.layout;
   let panes: Pane[];
   if (change.action === "layout") {
-    if (change.paneIds.length !== byId.size || new Set(change.paneIds).size !== byId.size || change.paneIds.some((paneId) => !byId.has(paneId))) throw errors.invalidInput("分栏位置必须包含当前的所有分栏");
+    if (
+      change.paneIds.length !== byId.size ||
+      new Set(change.paneIds).size !== byId.size ||
+      change.paneIds.some((paneId) => !byId.has(paneId))
+    )
+      throw errors.invalidInput("分栏位置必须包含当前的所有分栏");
     panes = change.paneIds.map((paneId) => byId.get(paneId)!);
     layout = change.layout;
   } else if (change.action === "rename") {
@@ -100,7 +117,8 @@ export class WorkspaceRuns {
       const { runs, fileVersion } = this.read();
       const hosts = new Map((await this.hosts.list()).map((host) => [host.id, host]));
       const template = "templateId" in input ? this.templates.get(input.templateId) : undefined;
-      if (template && "expectedRevision" in input && template.revision !== input.expectedRevision) throw errors.versionConflict(template.revision);
+      if (template && "expectedRevision" in input && template.revision !== input.expectedRevision)
+        throw errors.versionConflict(template.revision);
       const draft = template ?? ("panes" in input ? input : undefined);
       if (!draft) throw errors.invalidInput("请选择要启动的工作区");
       const problem = layoutProblem(draft.panes, draft.layout);
@@ -112,7 +130,14 @@ export class WorkspaceRuns {
         label: hosts.get(pane.hostId)?.name ?? pane.hostId,
         target: targets.get(pane.hostId) ?? workspaceTarget(routeForHost(hosts, pane.hostId)),
       }));
-      const run: SavedRun = { id: randomUUID(), generation: 1, name: draft.name, ...(template ? { templateId: template.id } : {}), layout: draft.layout, panes };
+      const run: SavedRun = {
+        id: randomUUID(),
+        generation: 1,
+        name: draft.name,
+        ...(template ? { templateId: template.id } : {}),
+        layout: draft.layout,
+        panes,
+      };
       await this.write([...runs, run], fileVersion, signal);
       this.begin(run, webOwner);
       return this.view(run);
@@ -150,13 +175,17 @@ export class WorkspaceRuns {
     });
   }
 
-  changeLayout({ id, expectedLayoutRevision, change }: ChangeWorkbenchWorkspaceRun, signal: AbortSignal): Promise<WorkspaceRun> {
+  changeLayout(
+    { id, expectedLayoutRevision, change }: ChangeWorkbenchWorkspaceRun,
+    signal: AbortSignal,
+  ): Promise<WorkspaceRun> {
     return this.hosts.withStableDirectory(async () => {
       const { runs, fileVersion } = this.read();
       const current = this.find(runs, id);
       const revision = current.layoutRevision ?? current.id;
       if (expectedLayoutRevision !== revision) throw errors.versionConflict(revision);
-      const edited = change.action === "split" ? await this.split(current, change) : editWorkspacePanes(current, change);
+      const edited =
+        change.action === "split" ? await this.split(current, change) : editWorkspacePanes(current, change);
       const { layout, panes } = edited;
       const saved = { ...current, layout, panes, layoutRevision: randomUUID() };
       await this.write(
@@ -179,19 +208,35 @@ export class WorkspaceRuns {
     if (this.live.get(current.id)?.generation !== current.generation) throw errors.invalidInput("请先重连此工作区");
     const index = current.panes.findIndex(({ paneId }) => paneId === change.paneId);
     if (index < 0) throw errors.notFound("工作区分栏");
-    if (current.panes.length >= MAX_WORKSPACE_PANES || current.panes.some(({ hostId }) => hostId === change.hostId)) throw errors.invalidInput("请选择尚未使用的 SSH 主机，每个工作区最多 12 个分栏");
+    if (current.panes.length >= MAX_WORKSPACE_PANES || current.panes.some(({ hostId }) => hostId === change.hostId))
+      throw errors.invalidInput("请选择尚未使用的 SSH 主机，每个工作区最多 12 个分栏");
     const hosts = new Map((await this.hosts.list()).map((host) => [host.id, host]));
     const route = routeForHost(hosts, change.hostId);
-    const pane = { paneId: randomUUID(), hostId: change.hostId, label: route.at(-1)!.name, target: workspaceTarget(route) };
+    const pane = {
+      paneId: randomUUID(),
+      hostId: change.hostId,
+      label: route.at(-1)!.name,
+      target: workspaceTarget(route),
+    };
     const panes = current.panes.toSpliced(index + 1, 0, pane);
-    const layout = { kind: "custom", tree: splitPaneAt(workspaceTree(current.layout, current.panes.length), index, change.axis) } as const;
+    const layout = {
+      kind: "custom",
+      tree: splitPaneAt(workspaceTree(current.layout, current.panes.length), index, change.axis),
+    } as const;
     return { pane, panes, layout };
   }
 
   saveTemplate(id: string, name: string, signal: AbortSignal) {
     const run = this.find(this.read().runs, id);
-    const panes = run.panes.map(({ hostId, loginCommand }) => ({ hostId, ...(loginCommand === undefined ? {} : { loginCommand }) }));
-    return this.templates.save({ name, layout: run.layout, panes }, signal, new Map(run.panes.map(({ hostId, target }) => [hostId, target])));
+    const panes = run.panes.map(({ hostId, loginCommand }) => ({
+      hostId,
+      ...(loginCommand === undefined ? {} : { loginCommand }),
+    }));
+    return this.templates.save(
+      { name, layout: run.layout, panes },
+      signal,
+      new Map(run.panes.map(({ hostId, target }) => [hostId, target])),
+    );
   }
 
   dispose(): void {
@@ -201,7 +246,12 @@ export class WorkspaceRuns {
 
   private begin(run: SavedRun, webOwner?: WebSessionPrincipal): void {
     if (this.disposed) return;
-    const live: LiveRun = { ...(webOwner && { webOwner }), generation: run.generation, controllers: new Map(), panes: new Map() };
+    const live: LiveRun = {
+      ...(webOwner && { webOwner }),
+      generation: run.generation,
+      controllers: new Map(),
+      panes: new Map(),
+    };
     this.live.set(run.id, live);
     for (const pane of run.panes) this.beginPane(run, live, pane);
     this.changed(run.id);
@@ -216,16 +266,24 @@ export class WorkspaceRuns {
       if (!current()) return;
       if (slot !== pane.hostId) this.manager.closeOwnedConnection(slot);
       live.panes.set(pane.paneId, {
-        error: error instanceof HuhuError ? { code: error.code, message: error.message } : { code: "INTERNAL", message: "无法建立该分栏的 SSH 会话" },
+        error:
+          error instanceof HuhuError
+            ? { code: error.code, message: error.message }
+            : { code: "INTERNAL", message: "无法建立该分栏的 SSH 会话" },
       });
       this.changed(run.id);
     };
     const open = async (signal: AbortSignal, route?: string) => {
       const recovery = {
         failed,
-        reopen: (originalRoute: string, deadline: AbortSignal): Promise<void> => open(AbortSignal.any([controller.signal, deadline]), originalRoute),
+        reopen: (originalRoute: string, deadline: AbortSignal): Promise<void> =>
+          open(AbortSignal.any([controller.signal, deadline]), originalRoute),
       };
-      const shell = await this.manager.openWorkspaceShell(pane, signal, () => this.changed(run.id), slot, { recovery, ...(route && { recoveryRoute: route }), ...(live.webOwner && { webOwner: live.webOwner }) });
+      const shell = await this.manager.openWorkspaceShell(pane, signal, () => this.changed(run.id), slot, {
+        recovery,
+        ...(route && { recoveryRoute: route }),
+        ...(live.webOwner && { webOwner: live.webOwner }),
+      });
       if (current() && !signal.aborted) {
         live.panes.set(pane.paneId, { sessionId: shell.id });
         this.changed(run.id);
@@ -270,7 +328,11 @@ export class WorkspaceRuns {
       const pane = live.panes.get(paneId);
       if (pane?.error && !reconnect) return { ...base, phase: "failed", error: pane.error };
       if (pane?.sessionId && (!reconnect || this.manager.shellInfo(pane.sessionId)?.state === "running")) {
-        return { ...base, phase: this.manager.shellInfo(pane.sessionId)?.state === "running" ? "ready" : "ended", sessionId: pane.sessionId };
+        return {
+          ...base,
+          phase: this.manager.shellInfo(pane.sessionId)?.state === "running" ? "ready" : "ended",
+          sessionId: pane.sessionId,
+        };
       }
       const prompt = this.manager.workspacePrompt(slot, target);
       const authPrompt = this.manager.workspaceAuthentication(slot, target);
@@ -300,13 +362,16 @@ export class WorkspaceRuns {
     }
     const parsed = State.safeParse(data);
     if (!parsed.success) throw errors.invalidInput("工作区绑定文件格式无效");
-    if (new Set(parsed.data.runs.map(({ id }) => id)).size !== parsed.data.runs.length) throw errors.invalidInput("工作区运行 ID 重复");
+    if (new Set(parsed.data.runs.map(({ id }) => id)).size !== parsed.data.runs.length)
+      throw errors.invalidInput("工作区运行 ID 重复");
     return { runs: parsed.data.runs, fileVersion: file.version };
   }
 
   private async write(runs: SavedRun[], expectedVersion: string | null, signal: AbortSignal) {
     signal.throwIfAborted();
     if (this.disposed) throw errors.notFound("工作区所属 Vault 已关闭");
-    await this.files.write(FILE, Buffer.from(JSON.stringify({ version: 1, runs }, null, 2) + "\n"), { expectedVersion });
+    await this.files.write(FILE, Buffer.from(JSON.stringify({ version: 1, runs }, null, 2) + "\n"), {
+      expectedVersion,
+    });
   }
 }

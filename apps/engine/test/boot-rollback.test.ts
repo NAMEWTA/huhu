@@ -64,7 +64,10 @@ test("首建与原生退订双失败，仍能关闭 SQLite、保留主因并重�
   });
   vi.spyOn(VaultIndex.prototype, "build").mockRejectedValueOnce(primary);
   const closed = vi.spyOn(VaultIndex.prototype, "close");
-  await expect(boot({ vaultPath: root, create: true })).rejects.toMatchObject({ cause: primary, errors: [primary, cleanup] });
+  await expect(boot({ vaultPath: root, create: true })).rejects.toMatchObject({
+    cause: primary,
+    errors: [primary, cleanup],
+  });
   expect(closed).toHaveBeenCalledOnce();
   await released(root);
 }, 30000);
@@ -76,7 +79,9 @@ test("端口冲突回滚，可重新启动并重复关闭", async () => {
   const address = listener.address();
   if (!address || typeof address === "string") throw new Error("port");
   try {
-    await expect(boot({ vaultPath: root, create: true, port: address.port })).rejects.toMatchObject({ code: "EADDRINUSE" });
+    await expect(boot({ vaultPath: root, create: true, port: address.port })).rejects.toMatchObject({
+      code: "EADDRINUSE",
+    });
   } finally {
     await new Promise<void>((resolve) => listener.close(() => resolve()));
   }
@@ -96,6 +101,8 @@ test("首建期间取消启动，关闭 SQLite 和监听器后可重开", async 
     controller.abort();
     return building;
   });
-  await expect(boot({ vaultPath: root, create: true, signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+  await expect(boot({ vaultPath: root, create: true, signal: controller.signal })).rejects.toMatchObject({
+    name: "AbortError",
+  });
   await released(root);
 });

@@ -12,20 +12,36 @@ import { HcMachines } from "../../homecli/src/engine/hc-machines.js";
 test("观察只读原 Core、机器与进程世代，替换目标后不再采样", async () => {
   const vaultPath = mkdtempSync(path.join(tmpdir(), "huhu-hc-observation-"));
   seedPluginPreferences(vaultPath, { homecli: true });
-  const box: HcObservationTarget = { kind: "hc-session", id: "same-view", coreId: "hub", machineId: "box", processGeneration: "first" };
-  const targets = vi.spyOn(HcMachines.prototype, "observationTargets").mockResolvedValue([{ target: box, title: "夹具" }]);
+  const box: HcObservationTarget = {
+    kind: "hc-session",
+    id: "same-view",
+    coreId: "hub",
+    machineId: "box",
+    processGeneration: "first",
+  };
+  const targets = vi
+    .spyOn(HcMachines.prototype, "observationTargets")
+    .mockResolvedValue([{ target: box, title: "夹具" }]);
   const observe = vi.spyOn(HcMachines.prototype, "observe").mockResolvedValue("running");
   const engine = await boot({ vaultPath, create: true });
   try {
     async function call(name: string, input: object) {
-      const response = await engine.dispatcher.call("desktop", { capability: "automations.plans." + name, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+      const response = await engine.dispatcher.call("desktop", {
+        capability: "automations.plans." + name,
+        input,
+        requestId: randomUUID(),
+        idempotencyKey: randomUUID(),
+      });
       if (!response.ok) throw new Error(JSON.stringify(response.error));
       return response.data;
     }
     const result = PlanMutationResultSchema.parse(
       await call("createUser", {
         actionId: "homecli.observe.status",
-        target: { kind: "homecli-observation", id: JSON.stringify([box.kind, box.id, box.coreId, box.machineId, box.processGeneration]) },
+        target: {
+          kind: "homecli-observation",
+          id: JSON.stringify([box.kind, box.id, box.coreId, box.machineId, box.processGeneration]),
+        },
         params: { title: "状态" },
         trigger: { kind: "interval", every: 24, unit: "hours" },
         intent: "enabled",
@@ -37,10 +53,15 @@ test("观察只读原 Core、机器与进程世代，替换目标后不再采样
     expect(await call("runNow", { ...input, intentId: randomUUID() })).toMatchObject({ outcome: "admitted" });
     await expect.poll(() => observe.mock.calls.length).toBe(1);
     expect(observe).toHaveBeenCalledWith(box, expect.any(AbortSignal));
-    await expect.poll(() => call("history", { planId: input.planId, limit: 1 })).toMatchObject({ occurrences: [{ state: "no-change" }] });
+    await expect
+      .poll(() => call("history", { planId: input.planId, limit: 1 }))
+      .toMatchObject({ occurrences: [{ state: "no-change" }] });
     targets.mockResolvedValue([{ target: { ...box, processGeneration: "next" }, title: "新进程" }]);
     const retry = await call("runNow", { ...input, intentId: randomUUID() });
-    if (PlanMutationResultSchema.parse(retry).outcome === "admitted") await expect.poll(() => call("history", { planId: input.planId, limit: 1 })).toMatchObject({ occurrences: [{ state: "skipped" }] });
+    if (PlanMutationResultSchema.parse(retry).outcome === "admitted")
+      await expect
+        .poll(() => call("history", { planId: input.planId, limit: 1 }))
+        .toMatchObject({ occurrences: [{ state: "skipped" }] });
     expect(observe).toHaveBeenCalledTimes(1);
   } finally {
     await engine.shutdown();
@@ -73,9 +94,16 @@ test("桌面固定提示词用原发生查同一启动，Web 不能创建或立�
       record.requestId = input.requestId;
       return record;
     });
-    const inspect = vi.spyOn(SessionsService.prototype, "inspectPromptLaunch").mockImplementation(async (ref) => (record.requestId === "plan-prompt-" + ref ? record : undefined));
+    const inspect = vi
+      .spyOn(SessionsService.prototype, "inspectPromptLaunch")
+      .mockImplementation(async (ref) => (record.requestId === "plan-prompt-" + ref ? record : undefined));
     async function call<T>(name: string, input: object, caller: "desktop" | "web:local" = "desktop"): Promise<T> {
-      const result = await engine.dispatcher.call(caller, { capability: name, input, requestId: randomUUID(), idempotencyKey: randomUUID() }, undefined, caller);
+      const result = await engine.dispatcher.call(
+        caller,
+        { capability: name, input, requestId: randomUUID(), idempotencyKey: randomUUID() },
+        undefined,
+        caller,
+      );
       if (!result.ok) throw new Error(JSON.stringify(result.error));
       return result.data as T;
     }
@@ -98,15 +126,30 @@ test("桌面固定提示词用原发生查同一启动，Web 不能创建或立�
     expect(await call("automations.plans.runNow", input)).toEqual(admitted);
     await expect
       .poll(() => call("automations.plans.readOccurrence", { occurrenceId: admitted.occurrence.occurrenceId }))
-      .toMatchObject({ occurrence: { state: "completed" }, effects: [{ domainRef: { kind: "homecli-session", id: record.id } }] });
-    expect(launch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ spaceId: space!.id, prompt: draft.params.prompt, requestId: "plan-prompt-" + admitted.occurrence.operationRef }), expect.any(AbortSignal));
+      .toMatchObject({
+        occurrence: { state: "completed" },
+        effects: [{ domainRef: { kind: "homecli-session", id: record.id } }],
+      });
+    expect(launch).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        spaceId: space!.id,
+        prompt: draft.params.prompt,
+        requestId: "plan-prompt-" + admitted.occurrence.operationRef,
+      }),
+      expect.any(AbortSignal),
+    );
     expect(inspect).toHaveBeenCalledWith(admitted.occurrence.operationRef, expect.any(AbortSignal));
     launch.mockRejectedValueOnce(new HuhuError("AGENT_NOT_FOUND", "测试 Agent 未安装"));
-    const unavailable = PlanMutationResultSchema.parse(await call("automations.plans.runNow", { ...input, intentId: randomUUID() }));
+    const unavailable = PlanMutationResultSchema.parse(
+      await call("automations.plans.runNow", { ...input, intentId: randomUUID() }),
+    );
     if (unavailable.outcome !== "admitted") throw new Error(JSON.stringify(unavailable));
     await expect
       .poll(() => call("automations.plans.readOccurrence", { occurrenceId: unavailable.occurrence.occurrenceId }))
-      .toMatchObject({ occurrence: { state: "failed", reason: "AGENT_NOT_FOUND" }, effects: [{ state: "failed", domainRef: null }] });
+      .toMatchObject({
+        occurrence: { state: "failed", reason: "AGENT_NOT_FOUND" },
+        effects: [{ state: "failed", domainRef: null }],
+      });
   } finally {
     await engine.shutdown();
     vi.restoreAllMocks();

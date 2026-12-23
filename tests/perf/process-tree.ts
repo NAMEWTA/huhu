@@ -22,13 +22,24 @@ function run() {
   const interval = Number(values["interval-ms"]);
   const role = values.root;
   const command = args[i + 1];
-  if (process.platform !== "linux" || i < 0 || !command || !values.out || !Number.isSafeInteger(interval) || interval < 100 || interval > 60_000 || (role !== "driver" && role !== "product")) throw new Error();
+  if (
+    process.platform !== "linux" ||
+    i < 0 ||
+    !command ||
+    !values.out ||
+    !Number.isSafeInteger(interval) ||
+    interval < 100 ||
+    interval > 60_000 ||
+    (role !== "driver" && role !== "product")
+  )
+    throw new Error();
   const hz = Number(execFileSync("getconf", ["CLK_TCK"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
   if (!Number.isSafeInteger(hz) || hz < 1) throw new Error();
   const dir = resolve(values.out);
   mkdirSync(dirname(dir), { recursive: true });
   mkdirSync(dir, { mode: 0o700 });
-  const save = (name: string, data: unknown) => writeFileSync(dir + "/" + name, JSON.stringify(data) + "\n", { flag: "wx", mode: 0o600 });
+  const save = (name: string, data: unknown) =>
+    writeFileSync(dir + "/" + name, JSON.stringify(data) + "\n", { flag: "wx", mode: 0o600 });
   const before = host("/proc");
   const start = performance.now();
   const elapsed = () => performance.now() - start;
@@ -85,7 +96,12 @@ function run() {
       const end = host("/proc");
       const a = before.network;
       const b = end.network;
-      const networkDeltaBytes = a && b ? Object.fromEntries((Object.keys(a) as (keyof typeof a)[]).map((key) => [key, b[key] < a[key] ? null : b[key] - a[key]])) : null;
+      const networkDeltaBytes =
+        a && b
+          ? Object.fromEntries(
+              (Object.keys(a) as (keyof typeof a)[]).map((key) => [key, b[key] < a[key] ? null : b[key] - a[key]]),
+            )
+          : null;
       save("summary.json", {
         ...tree?.summary(),
         status: result,
@@ -93,7 +109,14 @@ function run() {
         elapsedMs: elapsed(),
         survivors,
         host: { end, peakUnavailableKiB, networkDeltaBytes },
-        sampler: { skipped, failures, maxSweepMs, totalSweepMs, cpuMicroseconds: process.cpuUsage(), maxRssKiB: process.resourceUsage().maxRSS },
+        sampler: {
+          skipped,
+          failures,
+          maxSweepMs,
+          totalSweepMs,
+          cpuMicroseconds: process.cpuUsage(),
+          maxRssKiB: process.resourceUsage().maxRSS,
+        },
       });
     } catch {
       failures++;
@@ -168,6 +191,8 @@ function run() {
 try {
   run();
 } catch {
-  console.error("process-tree: check Linux, getconf, fresh output directory and --out DIR [--interval-ms N] [--root driver|product] -- COMMAND");
+  console.error(
+    "process-tree: check Linux, getconf, fresh output directory and --out DIR [--interval-ms N] [--root driver|product] -- COMMAND",
+  );
   process.exitCode = 125;
 }

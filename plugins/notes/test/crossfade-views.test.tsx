@@ -22,9 +22,13 @@ vi.mock("../src/ui/viewers/TextFileView.js", () => ({
   ),
 }));
 const session = { flush: vi.fn(async () => true) };
-vi.mock("../src/ui/documents/useDocumentSession.js", () => ({ useDocumentSession: () => ({ session, snap: { baseVersion: "v1", hasUnsaved: false, loaded: true } }) }));
+vi.mock("../src/ui/documents/useDocumentSession.js", () => ({
+  useDocumentSession: () => ({ session, snap: { baseVersion: "v1", hasUnsaved: false, loaded: true } }),
+}));
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -37,7 +41,11 @@ let handlers: Record<string, (input: Record<string, unknown>) => Response | Prom
 let preference: "full" | "reduced" = "full";
 /** Animations stay running until a test releases them, so the "both layers present" state can be observed. */
 const running: (() => void)[] = [];
-const animate = vi.fn(() => ({ finished: new Promise<void>((resolve) => running.push(resolve)), cancel() {}, finish() {} }));
+const animate = vi.fn(() => ({
+  finished: new Promise<void>((resolve) => running.push(resolve)),
+  cancel() {},
+  finish() {},
+}));
 const release = () => act(async () => running.splice(0).forEach((resolve) => resolve()));
 let serial = 0;
 let socket: WebSocket;
@@ -106,7 +114,18 @@ async function waitFor(assert: () => void) {
 }
 const wrap = (node: ReactNode) => (
   <MotionProvider preference={preference}>
-    <EngineProvider endpoint={{ baseUrl: "http://crossfade.test", vaultId: "crossfade-" + ++serial, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}>
+    <EngineProvider
+      endpoint={{
+        baseUrl: "http://crossfade.test",
+        vaultId: "crossfade-" + ++serial,
+        host: {
+          kind: "browser" as const,
+          sessionId: "test-session",
+          draftScopeId: "test-draft-scope",
+          generation: "test-generation",
+        },
+      }}
+    >
       {node}
     </EngineProvider>
   </MotionProvider>
@@ -118,7 +137,8 @@ const type = (input: HTMLInputElement, value: string) =>
     setValue.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-const tab = (name: string) => [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find((item) => item.textContent?.trim() === name)!;
+const tab = (name: string) =>
+  [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find((item) => item.textContent?.trim() === name)!;
 const panes = (scope: ParentNode = container) => [...scope.querySelectorAll<HTMLElement>(".hu-crossfade-pane")];
 const layers = (scope?: ParentNode) => panes(scope).map((pane) => pane.dataset["layer"]);
 
@@ -148,7 +168,8 @@ function Inspector({ onNavigate }: { onNavigate?: (module: string) => void } = {
 }
 
 test("关联任务先提交当前任务 ID，再打开任务模块", async () => {
-  handlers["tasks.list"] = () => ok([{ id: "task-related", title: "整理会议", status: "open", references: [{ kind: "file", path: "Note.md" }] }]);
+  handlers["tasks.list"] = () =>
+    ok([{ id: "task-related", title: "整理会议", status: "open", references: [{ kind: "file", path: "Note.md" }] }]);
   const openTask = vi.fn();
   const unregister = onOpenTaskRequest(openTask);
   try {
@@ -228,9 +249,23 @@ const result = (title: string, corpus = "memory", requested = "auto") => ({
   index: { partial: false, relaxed: false },
   budget: { budgetExceeded: false },
 });
-const sessions = { status: "exact", sessions: [{ sourceId: "source-aaaa1", session: { machine: "dev", sessionId: "s1" }, status: "exact", updatedAt: "2026-01-02T00:00:00Z", hits: [] }] };
+const sessions = {
+  status: "exact",
+  sessions: [
+    {
+      sourceId: "source-aaaa1",
+      session: { machine: "dev", sessionId: "s1" },
+      status: "exact",
+      updatedAt: "2026-01-02T00:00:00Z",
+      hits: [],
+    },
+  ],
+};
 const searches = () => calls.filter((call) => call.capability === "knowledge.search").map((call) => call.input);
-const submit = () => click([...container.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.trim() === "检索")!);
+const submit = () =>
+  click(
+    [...container.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.trim() === "检索")!,
+  );
 
 test("知识检索视图 03：文档结果与会话结果互相淡入淡出，减少动效时直接替换", async () => {
   const documents = Promise.withResolvers<Response>();
@@ -292,7 +327,8 @@ test("原文、Wiki 与记忆按已执行的视图渐变 200ms，晚到结果不
   expect(outgoing()?.dataset.pane).toBe("raw");
   expect(outgoing()?.hasAttribute("inert")).toBe(true);
   expect(animate.mock.calls).toHaveLength(2);
-  for (const [, timing] of vi.mocked(HTMLElement.prototype.animate).mock.calls) expect(timing).toMatchObject({ duration: MOTION_TOKENS.peer, easing: MOTION_TOKENS.easeOut });
+  for (const [, timing] of vi.mocked(HTMLElement.prototype.animate).mock.calls)
+    expect(timing).toMatchObject({ duration: MOTION_TOKENS.peer, easing: MOTION_TOKENS.easeOut });
 
   await click(tab("记忆"));
   await submit();
@@ -304,7 +340,13 @@ test("原文、Wiki 与记忆按已执行的视图渐变 200ms，晚到结果不
   await release();
   expect(layers(results())).toEqual(["active"]);
 
-  await act(async () => socket.onmessage?.(new MessageEvent("message", { data: JSON.stringify({ seq: 1, type: "knowledge.policyChanged", vaultId: "crossfade-" + serial, payload: {} }) })));
+  await act(async () =>
+    socket.onmessage?.(
+      new MessageEvent("message", {
+        data: JSON.stringify({ seq: 1, type: "knowledge.policyChanged", vaultId: "crossfade-" + serial, payload: {} }),
+      }),
+    ),
+  );
   expect(active().dataset.pane).toBe("idle");
   expect(outgoing()).toBeNull();
   expect(results().textContent).not.toContain("记忆结果");
@@ -313,7 +355,9 @@ test("原文、Wiki 与记忆按已执行的视图渐变 200ms，晚到结果不
 test("知识检索：作用域在居中对话框里编辑，「应用」之前不触发也不改变查询；对话框里回车不会提交外层检索", async () => {
   handlers["knowledge.search"] = () => ok(result("深色主题"));
   await act(async () => root.render(wrap(<KnowledgeSearch open={() => undefined} />)));
-  const trigger = [...container.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="dialog"]')].find((item) => item.textContent?.includes("作用域"))!;
+  const trigger = [...container.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="dialog"]')].find((item) =>
+    item.textContent?.includes("作用域"),
+  )!;
   await click(trigger);
   const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
   expect(container.contains(dialog)).toBe(false);
@@ -332,7 +376,9 @@ test("知识检索：作用域在居中对话框里编辑，「应用」之前�
 
   await click(trigger);
   await type(document.querySelector<HTMLInputElement>("dialog[open] input")!, "other");
-  await act(async () => document.querySelector("dialog[open]")!.dispatchEvent(new Event("cancel", { cancelable: true })));
+  await act(async () =>
+    document.querySelector("dialog[open]")!.dispatchEvent(new Event("cancel", { cancelable: true })),
+  );
   await release();
   expect(document.querySelector("dialog[open]")).toBeNull();
   expect(trigger.getAttribute("aria-pressed")).toBe("true");
@@ -345,7 +391,13 @@ test("W04 撤权发生在联合请求等待期间时丢弃晚到结果", async (
   handlers["knowledge.search"] = () => waiting.promise;
   await act(async () => root.render(wrap(<KnowledgeSearch initialQuery="项目.md" open={vi.fn()} />)));
   await waitFor(() => expect(searches()).toHaveLength(1));
-  await act(async () => socket.onmessage?.(new MessageEvent("message", { data: JSON.stringify({ seq: 1, type: "knowledge.policyChanged", vaultId: "crossfade-" + serial, payload: {} }) })));
+  await act(async () =>
+    socket.onmessage?.(
+      new MessageEvent("message", {
+        data: JSON.stringify({ seq: 1, type: "knowledge.policyChanged", vaultId: "crossfade-" + serial, payload: {} }),
+      }),
+    ),
+  );
   await act(async () => waiting.resolve(ok(result("不可继续显示的结论"))));
   expect(container.textContent).not.toContain("不可继续显示的结论");
   expect(searches()).toEqual([{ query: "项目.md", view: "auto", freshness: "required" }]);

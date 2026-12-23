@@ -8,7 +8,16 @@ import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { localPosixCommand } from "../../../plugins/ssh/test/shell-relay-fixture.js";
 import { privilegedSftpCommand } from "../../../plugins/ssh/src/engine/privileged-sftp.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
-import { browserBinary, desktopCall, fileGoto, fileMore, fileRowAction, localWebLink, sshSetting, sshTool } from "./workbench.js";
+import {
+  browserBinary,
+  desktopCall,
+  fileGoto,
+  fileMore,
+  fileRowAction,
+  localWebLink,
+  sshSetting,
+  sshTool,
+} from "./workbench.js";
 
 test("A09 desktop transfers a single file in both directions when SFTP is unavailable", async () => {
   test.skip(process.platform !== "linux" || !existsSync("/usr/bin/scp"), "Linux OpenSSH scp is required");
@@ -17,7 +26,12 @@ test("A09 desktop transfers a single file in both directions when SFTP is unavai
     password,
     noSftp: true,
     onInteractiveExec: (command, channel) => {
-      if (!command.startsWith("command -v scp >/dev/null 2>&1") && !command.includes("exec scp -f -- ") && !(command.startsWith("cd -P -- ") && command.includes(".huhu-scp-"))) return false;
+      if (
+        !command.startsWith("command -v scp >/dev/null 2>&1") &&
+        !command.includes("exec scp -f -- ") &&
+        !(command.startsWith("cd -P -- ") && command.includes(".huhu-scp-"))
+      )
+        return false;
       localPosixCommand(channel, command);
       return true;
     },
@@ -51,7 +65,11 @@ test("A09 desktop transfers a single file in both directions when SFTP is unavai
       vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
-    await desktopCall(page, "ssh.workspace.runs.start", { name: "SCP 工作区", layout: { kind: "one" }, panes: [{ hostId }] });
+    await desktopCall(page, "ssh.workspace.runs.start", {
+      name: "SCP 工作区",
+      layout: { kind: "one" },
+      panes: [{ hostId }],
+    });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /SCP 工作区.*代次 1/ }).click();
@@ -84,7 +102,12 @@ test("A09 desktop transfers a single file in both directions when SFTP is unavai
 });
 
 test("A09 desktop sudo SFTP edits an actual root-owned file and leaves the shell connected", async () => {
-  test.skip(process.platform !== "linux" || !existsSync("/usr/lib/openssh/sftp-server") || spawnSync("sudo", ["-n", "true"]).status !== 0, "需要 Linux OpenSSH sftp-server 和免交互 sudo");
+  test.skip(
+    process.platform !== "linux" ||
+      !existsSync("/usr/lib/openssh/sftp-server") ||
+      spawnSync("sudo", ["-n", "true"]).status !== 0,
+    "需要 Linux OpenSSH sftp-server 和免交互 sudo",
+  );
   const password = randomUUID();
   const server = await startFakeSsh({
     password,
@@ -112,7 +135,11 @@ test("A09 desktop sudo SFTP edits an actual root-owned file and leaves the shell
       vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
-    await desktopCall(page, "ssh.workspace.runs.start", { name: "sudo 文件工作区", layout: { kind: "one" }, panes: [{ hostId }] });
+    await desktopCall(page, "ssh.workspace.runs.start", {
+      name: "sudo 文件工作区",
+      layout: { kind: "one" },
+      panes: [{ hostId }],
+    });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /sudo 文件工作区.*代次 1/ }).click();
@@ -130,7 +157,9 @@ test("A09 desktop sudo SFTP edits an actual root-owned file and leaves the shell
     await editor.getByRole("button", { name: "保存远端文件" }).click();
     await expect(editor.getByText("已保存远端文件")).toBeVisible();
     expect(execFileSync("sudo", ["-n", "cat", "--", target], { encoding: "utf8" })).toBe("新内容");
-    expect(execFileSync("sudo", ["-n", "stat", "-c", "%u:%a", "--", target], { encoding: "utf8" }).trim()).toBe("0:600");
+    expect(execFileSync("sudo", ["-n", "stat", "-c", "%u:%a", "--", target], { encoding: "utf8" }).trim()).toBe(
+      "0:600",
+    );
     await editor.getByRole("button", { name: "关闭编辑" }).click();
     await sudo.getByRole("button", { name: "sudo 属性与移动" }).click();
     const props = page.getByRole("dialog", { name: "sudo 文件属性" });
@@ -177,7 +206,11 @@ test("A09 external editor copies text locally and writes back through the origin
       vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
-    await desktopCall(page, "ssh.workspace.runs.start", { name: "外部编辑工作区", layout: { kind: "one" }, panes: [{ hostId }] });
+    await desktopCall(page, "ssh.workspace.runs.start", {
+      name: "外部编辑工作区",
+      layout: { kind: "one" },
+      panes: [{ hostId }],
+    });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /外部编辑工作区.*代次 1/ }).click();
@@ -233,7 +266,11 @@ test("A08 Linux desktop creates, lists and extracts a ZIP over the bound SFTP co
       vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
-    await desktopCall(page, "ssh.workspace.runs.start", { name: "ZIP 工作区", layout: { kind: "one" }, panes: [{ hostId }] });
+    await desktopCall(page, "ssh.workspace.runs.start", {
+      name: "ZIP 工作区",
+      layout: { kind: "one" },
+      panes: [{ hostId }],
+    });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /ZIP 工作区.*代次 1/ }).click();
@@ -247,7 +284,10 @@ test("A08 Linux desktop creates, lists and extracts a ZIP over the bound SFTP co
     await expect(archive.getByRole("status")).toContainText("ZIP 可用");
     await pick.selectOption("project");
     await archive.getByRole("button", { name: "生成 ZIP", exact: true }).click();
-    await page.getByRole("dialog", { name: "生成 ZIP 归档" }).getByRole("button", { name: "确认", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "生成 ZIP 归档" })
+      .getByRole("button", { name: "确认", exact: true })
+      .click();
     await expect.poll(() => server.fs.files.has("/home/test/project.zip")).toBe(true);
     await pick.selectOption("project.zip");
     await archive.getByRole("button", { name: "查看 ZIP 清单", exact: true }).click();
@@ -289,7 +329,11 @@ test("H6.2 工作台展示实际属性并在原 SFTP 会话中修改、移动和
       vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
-    await desktopCall(page, "ssh.workspace.runs.start", { name: "属性验收", layout: { kind: "one" }, panes: [{ hostId }] });
+    await desktopCall(page, "ssh.workspace.runs.start", {
+      name: "属性验收",
+      layout: { kind: "one" },
+      panes: [{ hostId }],
+    });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /属性验收.*代次 1/ }).click();
@@ -356,7 +400,11 @@ test("A07 独立 Web 文件会话按路径前进和返回，保留桌面来源�
       vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
-    await desktopCall(page, "ssh.workspace.runs.start", { name: "浏览器文件工作区", layout: { kind: "one" }, panes: [{ hostId }] });
+    await desktopCall(page, "ssh.workspace.runs.start", {
+      name: "浏览器文件工作区",
+      layout: { kind: "one" },
+      panes: [{ hostId }],
+    });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     await sshTool(page, "工作区模板");
     await page.getByRole("button", { name: /浏览器文件工作区.*代次 1/ }).click();

@@ -2,7 +2,10 @@ import { useRef, type ReactNode } from "react";
 import { Dialog, type DialogProps } from "./Dialog.js";
 import { Button } from "./ui.js";
 
-export interface ConfirmDialogProps extends Pick<DialogProps, "open" | "title" | "description" | "returnFocusRef" | "resolveReturnFocus" | "onClosed" | "error" | "testId"> {
+export interface ConfirmDialogProps extends Pick<
+  DialogProps,
+  "open" | "title" | "description" | "returnFocusRef" | "resolveReturnFocus" | "onClosed" | "error" | "testId"
+> {
   children?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;

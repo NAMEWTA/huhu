@@ -1,6 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -41,13 +50,33 @@ function fakeClient(
     beforeSend?: () => Promise<void>;
   } = {},
 ) {
-  const terminals: { address: string; labels: Record<string, string>; argv?: string[]; cwd: string; pid: number; created_ms: number; state?: string; exit_code?: number | null; finished_ms?: number | null }[] = [];
+  const terminals: {
+    address: string;
+    labels: Record<string, string>;
+    argv?: string[];
+    cwd: string;
+    pid: number;
+    created_ms: number;
+    state?: string;
+    exit_code?: number | null;
+    finished_ms?: number | null;
+  }[] = [];
   const calls: string[] = [];
   const runs: { argv?: string[]; cwd?: string }[] = [];
   const runEnvironments: (Record<string, string> | undefined)[] = [];
   const sends: { terminal?: string; text?: string }[] = [];
   const client = {
-    call: async (method: string, params: { labels?: Record<string, string>; terminal?: string; argv?: string[]; cwd?: string; text?: string; env?: Record<string, string> }) => {
+    call: async (
+      method: string,
+      params: {
+        labels?: Record<string, string>;
+        terminal?: string;
+        argv?: string[];
+        cwd?: string;
+        text?: string;
+        env?: Record<string, string>;
+      },
+    ) => {
       calls.push(method);
       if (method === "hello") {
         await opts.beforeHello?.();
@@ -82,7 +111,10 @@ function fakeClient(
       if (method === "terminal.list") {
         const mode = opts.snapshot?.();
         if (mode === "unavailable") throw new Error("Core snapshot unavailable");
-        const matches = mode === "empty" ? [] : terminals.filter((t) => Object.entries(params.labels ?? {}).every(([k, v]) => t.labels[k] === v));
+        const matches =
+          mode === "empty"
+            ? []
+            : terminals.filter((t) => Object.entries(params.labels ?? {}).every(([k, v]) => t.labels[k] === v));
         if (mode === "ambiguous" && matches[0]) matches.push({ ...matches[0], address: "ambiguity" });
         return { terminals: matches };
       }
@@ -117,13 +149,22 @@ function setup(client: HerdrClient, over: Partial<ConstructorParameters<typeof S
     spaces,
     core: async () => client,
     resolve: async (i) => {
-      const detector = new AgentDetector({ settings: () => emptyAgentSettings(), now: () => 0, env: { PATH: bin }, home: tmp() });
-      return resolveAgentLaunch({ settings: emptyAgentSettings(), locatedCommand: detector.locate(i.agentId)?.path ?? null }, i);
+      const detector = new AgentDetector({
+        settings: () => emptyAgentSettings(),
+        now: () => 0,
+        env: { PATH: bin },
+        home: tmp(),
+      });
+      return resolveAgentLaunch(
+        { settings: emptyAgentSettings(), locatedCommand: detector.locate(i.agentId)?.path ?? null },
+        i,
+      );
     },
     now: () => new Date("2026-11-11T00:00:00Z"),
     ...over,
   };
-  const reopen = (overrides: Partial<ConstructorParameters<typeof SessionsService>[0]> = {}) => new SessionsService({ ...deps, ...overrides });
+  const reopen = (overrides: Partial<ConstructorParameters<typeof SessionsService>[0]> = {}) =>
+    new SessionsService({ ...deps, ...overrides });
   return { svc: reopen(), reopen, space, spaces, work, claude, sessionsDir: deps.dir };
 }
 const req = (space: { id: string; revision: number }, over: Record<string, unknown> = {}) => ({
@@ -145,9 +186,13 @@ test("普通终端在绑定目录直接启动；请求并发与实例重连保�
   expect(core.runs).toEqual([{ cwd, argv: shellCommand("default", input.command) }]);
   expect(core.runEnvironments).toEqual([undefined]);
   const restarted = reopen();
-  expect(await createHomecliTerminal(restarted, { assertWritable: vi.fn(), onLaunch: vi.fn() }).launch(input)).toEqual(first);
+  expect(await createHomecliTerminal(restarted, { assertWritable: vi.fn(), onLaunch: vi.fn() }).launch(input)).toEqual(
+    first,
+  );
   expect(await restarted.output(first.id)).toEqual({ text: "ordinary output", complete: true });
-  await expect(terminal.launch({ ...input, command: "echo second" })).rejects.toMatchObject({ code: "IDEMPOTENCY_MISMATCH" });
+  await expect(terminal.launch({ ...input, command: "echo second" })).rejects.toMatchObject({
+    code: "IDEMPOTENCY_MISMATCH",
+  });
   expect(core.runs).toHaveLength(1);
 
   core.terminals[0]!.pid += 1;
@@ -220,7 +265,9 @@ test("本机分栏附着按启动回执复核 Core 和原进程代次", async ()
   await expect(proof.verify(core.client, hello)).resolves.toBeUndefined();
   expect(() => proof.verifyTerminal(core.terminals[0])).not.toThrow();
 
-  await expect(proof.verify(core.client, { ...hello, core: { ...hello.core, id: "another-core" } })).rejects.toMatchObject({ details: { reason: "core_changed" } });
+  await expect(
+    proof.verify(core.client, { ...hello, core: { ...hello.core, id: "another-core" } }),
+  ).rejects.toMatchObject({ details: { reason: "core_changed" } });
   core.terminals[0]!.pid++;
   await expect(proof.verify(core.client, hello)).rejects.toMatchObject({ details: { reason: "binding_lost" } });
   expect(() => proof.verifyTerminal(core.terminals[0])).toThrow();
@@ -237,13 +284,41 @@ describe("原生历史启动", () => {
     const row = JSON.stringify({ type: "user", cwd: work, message: { role: "user", content: "source" } }) + "\n";
     writeFileSync(file, row);
     const entry = readHistoryEntry("claude", file);
-    return { file, projects, profile, row, history: { nativeId, file, profile, sourceId: entry!.historyId, revision: entry!.revision, sourceCwd: entry!.cwd } };
+    return {
+      file,
+      projects,
+      profile,
+      row,
+      history: {
+        nativeId,
+        file,
+        profile,
+        sourceId: entry!.historyId,
+        revision: entry!.revision,
+        sourceCwd: entry!.cwd,
+      },
+    };
   }
 
   test("恢复关联工作树内的原生会话，使用原子目录并在重试时保留工作树身份", async () => {
     const core = fakeClient();
     const { svc, reopen, space, work, claude } = setup(core.client);
-    const git = (...args: string[]) => execFileSync("git", ["-C", work, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { stdio: "ignore" });
+    const git = (...args: string[]) =>
+      execFileSync(
+        "git",
+        [
+          "-C",
+          work,
+          "-c",
+          "user.name=Fixture",
+          "-c",
+          "user.email=fixture@example.invalid",
+          "-c",
+          "commit.gpgsign=false",
+          ...args,
+        ],
+        { stdio: "ignore" },
+      );
     git("init", "-b", "main", "--template=");
     git("commit", "--allow-empty", "-m", "初始提交");
     const checkoutRoot = realpathSync(tmp());
@@ -251,9 +326,21 @@ describe("原生历史启动", () => {
     const cwd = path.join(checkoutRoot, "src");
     mkdirSync(cwd);
     const { history } = source(cwd);
-    const input = { ...req(space), provider: "claude" as const, cwd, checkoutRoot, history: { ...history, mode: "resume" as const }, historySelection: "linked-history" };
+    const input = {
+      ...req(space),
+      provider: "claude" as const,
+      cwd,
+      checkoutRoot,
+      history: { ...history, mode: "resume" as const },
+      historySelection: "linked-history",
+    };
     const session = await svc.launch(input);
-    expect(session).toMatchObject({ cwd, nativeSessionId: nativeId, state: "running", launchReceipt: { checkoutRoot } });
+    expect(session).toMatchObject({
+      cwd,
+      nativeSessionId: nativeId,
+      state: "running",
+      launchReceipt: { checkoutRoot },
+    });
     expect(core.runs).toEqual([{ cwd, argv: [claude, "--resume", nativeId] }]);
     const restarted = reopen();
     const replay = restarted.historyLaunchReplay(input.requestId, input.historySelection)!;
@@ -267,7 +354,13 @@ describe("原生历史启动", () => {
     const onHistoryIdentityConfirmed = vi.fn((id: string): string | undefined => svc.get(id).nativeSessionId);
     const { svc, reopen, space, work, claude } = setup(core.client, { onHistoryIdentityConfirmed });
     const { file, projects, row, history } = source(realpathSync(work));
-    const input = { ...req(space), provider: "claude" as const, cwd: realpathSync(work), history: { ...history, mode: "fork" as const, forkId }, historySelection: "frozen-request" };
+    const input = {
+      ...req(space),
+      provider: "claude" as const,
+      cwd: realpathSync(work),
+      history: { ...history, mode: "fork" as const, forkId },
+      historySelection: "frozen-request",
+    };
     const launched = await svc.launch(input);
     expect(launched).toMatchObject({ state: "running" });
     expect(launched.nativeSessionId).toBeUndefined();
@@ -299,7 +392,14 @@ describe("原生历史启动", () => {
       mkdirSync(other);
       writeFileSync(path.join(other, `${nativeId}.jsonl`), "another native candidate");
     };
-    await expect(svc.launch({ ...req(space), provider: "claude", cwd: realpathSync(work), history: { ...history, mode: "resume" } })).rejects.toMatchObject({
+    await expect(
+      svc.launch({
+        ...req(space),
+        provider: "claude",
+        cwd: realpathSync(work),
+        history: { ...history, mode: "resume" },
+      }),
+    ).rejects.toMatchObject({
       code: "HERDR_UNAVAILABLE",
       details: { stage: "run", reason: "confirmed_not_created" },
     });
@@ -319,7 +419,8 @@ function ordinaryProfile(provider: AgentEnvironmentProfile["provider"]) {
     ],
   };
   const environment = (selection: { revision: string }, selectedProvider: string) => {
-    if (selection.revision !== profile.revision || selectedProvider !== provider) throw Object.assign(new Error("启动环境已变化"), { code: "VERSION_CONFLICT" });
+    if (selection.revision !== profile.revision || selectedProvider !== provider)
+      throw Object.assign(new Error("启动环境已变化"), { code: "VERSION_CONFLICT" });
     return profile;
   };
   return { profile, environment };
@@ -330,13 +431,20 @@ test("普通 Agent 配置复用 resolver 和原 Core 启动，保留空字符串
   const { profile, environment } = ordinaryProfile("claude");
   const { svc, reopen, space, work, sessionsDir } = setup(client, {
     environmentProfile: environment,
-    resolve: async () => ({ command: path.join(work, "agent"), argv: ["argument with spaces"], warnings: [], env: { SAMPLE: "original", CLEARED: "original", BASE: "kept" } }),
+    resolve: async () => ({
+      command: path.join(work, "agent"),
+      argv: ["argument with spaces"],
+      warnings: [],
+      env: { SAMPLE: "original", CLEARED: "original", BASE: "kept" },
+    }),
   });
   const input = { ...req(space), provider: "claude" as const };
   const approved = { ...input, environment: { id: profile.id, revision: profile.revision } };
   const result = await svc.launch(approved);
   expect(readFileSync(path.join(sessionsDir, result.id + ".json"), "utf8")).not.toContain("portable-value");
-  expect(readFileSync(path.join(sessionsDir, "..", "launch-requests", launchHash(input.requestId) + ".json"), "utf8")).not.toContain("portable-value");
+  expect(
+    readFileSync(path.join(sessionsDir, "..", "launch-requests", launchHash(input.requestId) + ".json"), "utf8"),
+  ).not.toContain("portable-value");
   expect(await svc.output(result.id)).toEqual({ text: "ordinary portable-value", complete: true });
   expect(await reopen().output(result.id)).toEqual({ text: "ordinary portable-value", complete: true });
   expect(runs).toEqual([{ cwd: work, argv: [path.join(work, "agent"), "argument with spaces"] }]);
@@ -344,7 +452,9 @@ test("普通 Agent 配置复用 resolver 和原 Core 启动，保留空字符串
   profile.revision = "later";
   expect(await svc.launch(approved)).toMatchObject({ id: result.id, terminalId: result.terminalId });
   expect(runs).toHaveLength(1);
-  await expect(svc.launch({ ...approved, requestId: "stale-profile-new-request" })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  await expect(svc.launch({ ...approved, requestId: "stale-profile-new-request" })).rejects.toMatchObject({
+    code: "VERSION_CONFLICT",
+  });
   expect(runs).toHaveLength(1);
 });
 
@@ -376,54 +486,78 @@ test("普通终端配置在连接 Core 后复核版本，并使用 Core 默认 s
 
 describe("HerdrCore.peek（不 mock：真实端点检查）", () => {
   test("没有任何 Core 在监听：peek 返回 absent，且不会启动它（二进制不存在也不报错）", async () => {
-    const core = new HerdrCore({ bin: "/nonexistent/herdr-core", vaultId: `vault-${Math.random().toString(36).slice(2, 10)}`, machineId: "abcd", runtimeDir: tmp() });
+    const core = new HerdrCore({
+      bin: "/nonexistent/herdr-core",
+      vaultId: `vault-${Math.random().toString(36).slice(2, 10)}`,
+      machineId: "abcd",
+      runtimeDir: tmp(),
+    });
     expect(await core.peek()).toBe("absent");
   });
-  test.skipIf(process.platform === "win32")("只读诊断与外部布局读取不启动 Core：probe 区分未运行与缺程序，有旧布局时外部读取报不可用", async () => {
-    const root = tmp();
-    const marker = path.join(root, "spawned");
-    const bin = path.join(root, "herdr-core");
-    writeFileSync(bin, `#!/bin/sh\ntouch '${marker}'\n`);
-    chmodSync(bin, 0o755);
-    const runtimeDir = path.join(root, "runtime");
-    const scope = { vaultId: `vault-${Math.random().toString(36).slice(2, 10)}`, machineId: "abcd", runtimeDir };
-    const core = new HerdrCore({ bin, ...scope });
-    expect(await core.probe()).toEqual({ state: "idle", version: null });
-    expect(await new HerdrCore({ bin: path.join(root, "missing"), ...scope }).probe()).toMatchObject({ state: "unavailable", error: expect.stringContaining("missing") });
-    const notExecutable = path.join(root, "not-executable");
-    writeFileSync(notExecutable, "");
-    chmodSync(notExecutable, 0o644);
-    expect(await new HerdrCore({ bin: notExecutable, ...scope }).probe()).toMatchObject({ state: "unavailable" });
-    expect(await new HerdrCore({ bin: root, ...scope }).probe()).toMatchObject({ state: "unavailable" });
-    expect(await core.workspaceConnection(false)).toBeNull();
-    const saved = path.join(runtimeDir, "state", "herdr-core", "huhu");
-    mkdirSync(saved, { recursive: true });
-    writeFileSync(path.join(saved, "docs.json"), "{}");
-    await expect(core.workspaceConnection(false)).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE" });
-    expect(existsSync(marker)).toBe(false);
-  });
-  test.skipIf(process.platform === "win32")("并发 peek：只保留一个连接，被丢弃的重复连接关闭后不会把保留的那个清掉", async () => {
-    const net = await import("node:net");
-    const core = new HerdrCore({ bin: "/nonexistent/herdr-core", vaultId: `vault-${Math.random().toString(36).slice(2, 10)}`, machineId: "abcd", runtimeDir: tmp() });
-    const srv = net.createServer((s) => {
-      s.on("error", () => undefined);
-    });
-    await new Promise<void>((r) => srv.listen(core.endpoint, r));
-    try {
-      const [a, b] = await Promise.all([core.peek(), core.peek()]);
-      expect(a).not.toBe("absent");
-      expect(a).not.toBeNull();
-      expect(b).toBe(a);
-      await new Promise((r) => setTimeout(r, 300)); // 等被丢弃的那条连接的关闭事件
-      expect(await core.peek()).toBe(a); // 仍是同一个，没有重新建连
-      core.dispose();
-    } finally {
-      srv.close();
-    }
-  });
+  test.skipIf(process.platform === "win32")(
+    "只读诊断与外部布局读取不启动 Core：probe 区分未运行与缺程序，有旧布局时外部读取报不可用",
+    async () => {
+      const root = tmp();
+      const marker = path.join(root, "spawned");
+      const bin = path.join(root, "herdr-core");
+      writeFileSync(bin, `#!/bin/sh\ntouch '${marker}'\n`);
+      chmodSync(bin, 0o755);
+      const runtimeDir = path.join(root, "runtime");
+      const scope = { vaultId: `vault-${Math.random().toString(36).slice(2, 10)}`, machineId: "abcd", runtimeDir };
+      const core = new HerdrCore({ bin, ...scope });
+      expect(await core.probe()).toEqual({ state: "idle", version: null });
+      expect(await new HerdrCore({ bin: path.join(root, "missing"), ...scope }).probe()).toMatchObject({
+        state: "unavailable",
+        error: expect.stringContaining("missing"),
+      });
+      const notExecutable = path.join(root, "not-executable");
+      writeFileSync(notExecutable, "");
+      chmodSync(notExecutable, 0o644);
+      expect(await new HerdrCore({ bin: notExecutable, ...scope }).probe()).toMatchObject({ state: "unavailable" });
+      expect(await new HerdrCore({ bin: root, ...scope }).probe()).toMatchObject({ state: "unavailable" });
+      expect(await core.workspaceConnection(false)).toBeNull();
+      const saved = path.join(runtimeDir, "state", "herdr-core", "huhu");
+      mkdirSync(saved, { recursive: true });
+      writeFileSync(path.join(saved, "docs.json"), "{}");
+      await expect(core.workspaceConnection(false)).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE" });
+      expect(existsSync(marker)).toBe(false);
+    },
+  );
+  test.skipIf(process.platform === "win32")(
+    "并发 peek：只保留一个连接，被丢弃的重复连接关闭后不会把保留的那个清掉",
+    async () => {
+      const net = await import("node:net");
+      const core = new HerdrCore({
+        bin: "/nonexistent/herdr-core",
+        vaultId: `vault-${Math.random().toString(36).slice(2, 10)}`,
+        machineId: "abcd",
+        runtimeDir: tmp(),
+      });
+      const srv = net.createServer((s) => {
+        s.on("error", () => undefined);
+      });
+      await new Promise<void>((r) => srv.listen(core.endpoint, r));
+      try {
+        const [a, b] = await Promise.all([core.peek(), core.peek()]);
+        expect(a).not.toBe("absent");
+        expect(a).not.toBeNull();
+        expect(b).toBe(a);
+        await new Promise((r) => setTimeout(r, 300)); // 等被丢弃的那条连接的关闭事件
+        expect(await core.peek()).toBe(a); // 仍是同一个，没有重新建连
+        core.dispose();
+      } finally {
+        srv.close();
+      }
+    },
+  );
   test("接线到 SessionsService：Core 不在时，已绑定会话转为待核实", async () => {
     const f = fakeClient();
-    const core = new HerdrCore({ bin: "/nonexistent/herdr-core", vaultId: `vault-${Math.random().toString(36).slice(2, 10)}`, machineId: "abcd", runtimeDir: tmp() });
+    const core = new HerdrCore({
+      bin: "/nonexistent/herdr-core",
+      vaultId: `vault-${Math.random().toString(36).slice(2, 10)}`,
+      machineId: "abcd",
+      runtimeDir: tmp(),
+    });
     const { svc, space } = setup(f.client, { peekCore: () => core.peek() });
     const s = await svc.launch(req(space));
     expect(svc.get(s.id).state).toBe("running");
@@ -456,7 +590,9 @@ describe("会话对账（终端是否已结束）", () => {
   test("Core 暂时连不上时保持 running，确认 Core 缺席时转为待核实", async () => {
     let mode: "up" | "unknown" | "absent" = "up";
     const f = fakeClient();
-    const { svc, space } = setup(f.client, { peekCore: async () => (mode === "up" ? f.client : mode === "unknown" ? null : "absent") });
+    const { svc, space } = setup(f.client, {
+      peekCore: async () => (mode === "up" ? f.client : mode === "unknown" ? null : "absent"),
+    });
     const a = await svc.launch(req(space));
     mode = "unknown";
     await svc.reconcile();
@@ -499,7 +635,9 @@ describe("变更审查意见", () => {
     const detach = ownership.take(s.id, "manual", "controlling-view");
     expect(detach).toBeDefined();
 
-    await expect(svc.sendComments(s.id, undefined, false, undefined, "other-view")).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(svc.sendComments(s.id, undefined, false, undefined, "other-view")).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
     await expect(svc.sendComments(s.id)).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect(ownership.availableForTask(s.id)).toBe(false);
     expect(f.sends).toHaveLength(0);
@@ -511,7 +649,9 @@ describe("变更审查意见", () => {
 
     detach?.();
     svc.addComment(s.id, { path: "a.md", side: "new", line: 2, text: "再次发送" });
-    await expect(svc.sendComments(s.id, undefined, false, undefined, "controlling-view")).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(svc.sendComments(s.id, undefined, false, undefined, "controlling-view")).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
     taskOwner = "task-run";
     expect(ownership.take(s.id, "manual", "new-view")).toBeUndefined();
     await expect(svc.sendComments(s.id)).rejects.toMatchObject({ code: "INVALID_INPUT" });
@@ -564,13 +704,20 @@ describe("变更审查意见", () => {
     const s = await svc.launch(req(space));
     const unknown = svc.addComment(s.id, { path: "a.md", side: "new", line: 1, text: "状态未知" });
     const pending = svc.addComment(s.id, { path: "a.md", side: "new", line: 2, text: "待发送" });
-    (svc as unknown as { save(r: unknown): void }).save({ ...svc.get(s.id), reviewComments: [{ ...unknown, sending: true }, pending] });
+    (svc as unknown as { save(r: unknown): void }).save({
+      ...svc.get(s.id),
+      reviewComments: [{ ...unknown, sending: true }, pending],
+    });
     expect(ownership.take(s.id, "manual")).toBeUndefined();
 
     const recovered = vi.fn();
     expect(ownership.take(s.id, "manual", "recovery-view", { onReviewRecovered: recovered })).toBeDefined();
-    await expect(svc.sendComments(s.id, undefined, false, undefined, "recovery-view")).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    await expect(svc.sendComments(s.id, [unknown.id], false, undefined, "other-view")).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(svc.sendComments(s.id, undefined, false, undefined, "recovery-view")).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
+    await expect(svc.sendComments(s.id, [unknown.id], false, undefined, "other-view")).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
     expect(recovered).not.toHaveBeenCalled();
     expect(f.sends).toHaveLength(0);
 
@@ -614,11 +761,15 @@ describe("变更审查意见", () => {
     expect(f.sends).toHaveLength(0);
 
     const pending = svc.addComment(session.id, { path: "a.md", side: "new", line: 3, text: "重新接管后的意见" });
-    await expect(svc.sendComments(session.id, undefined, false, undefined, "recovery-view")).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(svc.sendComments(session.id, undefined, false, undefined, "recovery-view")).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
     detach?.();
     expect(ownership.take(session.id, "manual", "reconnected-view")).toBeDefined();
     loseReply = false;
-    expect(await svc.sendComments(session.id, undefined, false, undefined, "reconnected-view")).toMatchObject({ sent: 1 });
+    expect(await svc.sendComments(session.id, undefined, false, undefined, "reconnected-view")).toMatchObject({
+      sent: 1,
+    });
     expect(svc.comments(session.id)).toMatchObject([{ id: pending.id, sentAt: expect.any(String) }]);
   });
   test("添加/删除/校验；发送：格式为“文件:新|旧行 — 意见”，成功后才标记已发送，只发未发送的", async () => {
@@ -636,7 +787,10 @@ describe("变更审查意见", () => {
     const r = await svc.sendComments(s.id);
     expect(r.sent).toBe(2);
     expect(f.sends).toHaveLength(1);
-    expect(f.sends[0]).toMatchObject({ terminal: s.terminalId, text: "请根据以下审查意见继续工作：\nsrc/a.md:新12 — 这里 需要处理空值\nb.md:旧3 — 旧逻辑为什么删了？" });
+    expect(f.sends[0]).toMatchObject({
+      terminal: s.terminalId,
+      text: "请根据以下审查意见继续工作：\nsrc/a.md:新12 — 这里 需要处理空值\nb.md:旧3 — 旧逻辑为什么删了？",
+    });
     expect(svc.comments(s.id).every((c) => c.sentAt !== null && !c.sending)).toBe(true);
     await expect(svc.sendComments(s.id)).rejects.toMatchObject({ code: "INVALID_INPUT" }); // 没有待发送的
     const c = svc.addComment(s.id, { path: "c.md", side: "new", line: 1, text: "新增的" });
@@ -711,7 +865,10 @@ describe("变更审查意见", () => {
     const file = path.join(sessionsDir, `${entry.id}.json`);
     writeFileSync(file, JSON.stringify({ ...entry, terminalId: null }));
     expect(svc.get(entry.id).terminalId).toBeNull();
-    writeFileSync(file, JSON.stringify({ ...entry, launchReceipt: { ...entry.launchReceipt, vaultId: "another-vault" } }));
+    writeFileSync(
+      file,
+      JSON.stringify({ ...entry, launchReceipt: { ...entry.launchReceipt, vaultId: "another-vault" } }),
+    );
     expect(svc.list()).toEqual([]);
     expect(() => svc.get(entry.id)).toThrow(expect.objectContaining({ code: "NOT_FOUND" }));
     writeFileSync(file, "{");
@@ -759,13 +916,17 @@ describe("恢复历史会话", () => {
   test("非法的原生会话 id 被拒绝（不能以 - 开头）", async () => {
     const f = fakeClient();
     const { svc, space } = setup(f.client);
-    await expect(svc.launch(req(space, { provider: "claude", resumeSessionId: "--dangerously-skip-permissions" }))).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(
+      svc.launch(req(space, { provider: "claude", resumeSessionId: "--dangerously-skip-permissions" })),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect(f.calls).not.toContain("terminal.run");
   });
   test("启动目录不在 Space 之内 → 拒绝，且不启动", async () => {
     const f = fakeClient();
     const { svc, space } = setup(f.client);
-    await expect(svc.launch(req(space, { provider: "claude", resumeSessionId: "abc", cwd: tmp() }))).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(
+      svc.launch(req(space, { provider: "claude", resumeSessionId: "abc", cwd: tmp() })),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect(f.calls).not.toContain("terminal.run");
   });
 });
@@ -776,7 +937,11 @@ describe("会话启动", () => {
     const { svc, space, work } = setup(f.client);
     const s = await svc.launch(req(space));
     expect(s).toMatchObject({ state: "running", terminalId: "t1", provider: "shell" });
-    expect(f.terminals[0]?.labels).toMatchObject({ "huhu.vault": "vault-x", "huhu.space": space.id, "huhu.session": s.id });
+    expect(f.terminals[0]?.labels).toMatchObject({
+      "huhu.vault": "vault-x",
+      "huhu.space": space.id,
+      "huhu.session": s.id,
+    });
     expect(s.cwd).toContain(path.basename(work));
     expect(svc.list(space.id)).toHaveLength(1);
   });
@@ -809,17 +974,20 @@ describe("会话启动", () => {
     await expect(svc.launch(req(space, { spaceRevision: 99 }))).rejects.toMatchObject({ code: "SPACE_INVALID" });
     expect(f.terminals).toHaveLength(0);
   });
-  test.skipIf(process.platform === "win32")("claude 启动带 argv；中断/结束调用 terminal.interrupt/kill；重命名", async () => {
-    const f = fakeClient();
-    const { svc, space } = setup(f.client);
-    const s = await svc.launch(req(space, { provider: "claude", model: "opus", prompt: "hi" }));
-    expect(s.provider).toBe("claude");
-    await svc.interrupt(s.id);
-    await svc.kill(s.id);
-    expect(f.calls).toEqual(expect.arrayContaining(["terminal.interrupt", "terminal.kill"]));
-    expect(svc.rename(s.id, "我的会话").name).toBe("我的会话");
-    expect(() => svc.rename(s.id, " ")).toThrow();
-  });
+  test.skipIf(process.platform === "win32")(
+    "claude 启动带 argv；中断/结束调用 terminal.interrupt/kill；重命名",
+    async () => {
+      const f = fakeClient();
+      const { svc, space } = setup(f.client);
+      const s = await svc.launch(req(space, { provider: "claude", model: "opus", prompt: "hi" }));
+      expect(s.provider).toBe("claude");
+      await svc.interrupt(s.id);
+      await svc.kill(s.id);
+      expect(f.calls).toEqual(expect.arrayContaining(["terminal.interrupt", "terminal.kill"]));
+      expect(svc.rename(s.id, "我的会话").name).toBe("我的会话");
+      expect(() => svc.rename(s.id, " ")).toThrow();
+    },
+  );
 });
 
 const REAL = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
@@ -831,13 +999,16 @@ describe.skipIf(!existsSync(REAL))("真实 Herdr Core（Linux）", () => {
       expect((await core.status()).state).toBe("connected");
       const { svc, space, reopen } = setup(await core.ensure());
       const terminal = createHomecliTerminal(svc, { assertWritable: vi.fn(), onLaunch: vi.fn() });
-      const command = process.platform === "win32" ? "echo huhu-ordinary-output && pause" : "echo huhu-ordinary-output; read line";
+      const command =
+        process.platform === "win32" ? "echo huhu-ordinary-output && pause" : "echo huhu-ordinary-output; read line";
       const input = { ...req(space), command };
       const { id } = await terminal.launch(input);
       const s = svc.get(id);
       expect(s.state).toBe("running");
       const c = await core.ensure();
-      const found = await c.call<{ terminals: { address: string; cwd: string }[] }>("terminal.list", { labels: { "huhu.session": s.id } });
+      const found = await c.call<{ terminals: { address: string; cwd: string }[] }>("terminal.list", {
+        labels: { "huhu.session": s.id },
+      });
       expect(found.terminals).toHaveLength(1);
       expect(found.terminals[0]?.address).toBe(s.terminalId);
       core.dispose();
@@ -864,7 +1035,9 @@ describe("审计回归", () => {
     const f = fakeClient();
     const { svc, space } = setup(f.client);
     for (const over of [{ prompt: "--dangerously-skip-permissions" }, { model: "-x" }, { effort: "--high" }]) {
-      await expect(svc.launch(req(space, { provider: "claude", ...over }))).rejects.toMatchObject({ code: "INVALID_INPUT" });
+      await expect(svc.launch(req(space, { provider: "claude", ...over }))).rejects.toMatchObject({
+        code: "INVALID_INPUT",
+      });
     }
     expect(f.terminals).toHaveLength(0);
   });

@@ -13,7 +13,10 @@ const NAME = process.env["VISUAL_NAME"] ?? "scratch";
 
 test("导出运行时注入的样式表", async () => {
   const { page, close } = await openFixedApp(seedVault);
-  const found = new Map<string, { source: string; rules: number; layered: number; selectors: string[]; screens: string[] }>();
+  const found = new Map<
+    string,
+    { source: string; rules: number; layered: number; selectors: string[]; screens: string[] }
+  >();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
     for (const screen of SCREENS) {
@@ -25,7 +28,13 @@ test("导出运行时注入的样式表", async () => {
         for (const s of Array.from(document.styleSheets)) {
           const owner = s.ownerNode as HTMLElement | null;
           const isBundle = owner instanceof HTMLLinkElement;
-          if (!isBundle) all.push({ sheet: s, source: owner ? `<${owner.tagName.toLowerCase()}${owner.id ? "#" + owner.id : ""}${owner.getAttribute("nonce") !== null ? " nonce" : ""}>` : "constructed" });
+          if (!isBundle)
+            all.push({
+              sheet: s,
+              source: owner
+                ? `<${owner.tagName.toLowerCase()}${owner.id ? "#" + owner.id : ""}${owner.getAttribute("nonce") !== null ? " nonce" : ""}>`
+                : "constructed",
+            });
         }
         for (const s of document.adoptedStyleSheets) all.push({ sheet: s, source: "adopted" });
         for (const { sheet, source } of all) {
@@ -42,12 +51,24 @@ test("导出运行时注入的样式表", async () => {
             const t = (r as CSSStyleRule).selectorText;
             if (t && sel.length < 6) sel.push(t.slice(0, 80));
           }
-          out.push({ source, key: source + "|" + rules.length + "|" + (sel[0] ?? ""), rules: rules.length, layered, selectors: sel });
+          out.push({
+            source,
+            key: source + "|" + rules.length + "|" + (sel[0] ?? ""),
+            rules: rules.length,
+            layered,
+            selectors: sel,
+          });
         }
         return out;
       });
       for (const s of sheets) {
-        const e = found.get(s.key) ?? { source: s.source, rules: s.rules, layered: s.layered, selectors: s.selectors, screens: [] };
+        const e = found.get(s.key) ?? {
+          source: s.source,
+          rules: s.rules,
+          layered: s.layered,
+          selectors: s.selectors,
+          screens: [],
+        };
         e.screens.push(screen.id);
         found.set(s.key, e);
       }
@@ -60,5 +81,8 @@ test("导出运行时注入的样式表", async () => {
   mkdirSync(dir, { recursive: true });
   const list = [...found.values()];
   writeFileSync(path.join(dir, "runtime-styles.json"), JSON.stringify(list, null, 2));
-  for (const s of list) console.log(`RUNTIME ${s.source} rules=${s.rules} layered=${s.layered} screens=${s.screens.length} sel=${s.selectors.slice(0, 3).join(" | ")}`);
+  for (const s of list)
+    console.log(
+      `RUNTIME ${s.source} rules=${s.rules} layered=${s.layered} screens=${s.screens.length} sel=${s.selectors.slice(0, 3).join(" | ")}`,
+    );
 });

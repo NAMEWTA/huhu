@@ -38,7 +38,17 @@ function jumpIssue(graph: ReadonlyMap<string, Host>, candidate: Host, targets: R
   }
 }
 
-export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged }: { hosts: readonly Host[]; connections: ConnectionStatus[]; defaultTargets?: readonly string[] | undefined; onChanged(): Promise<unknown> }) {
+export function RoutePanel({
+  hosts,
+  connections,
+  defaultTargets = [],
+  onChanged,
+}: {
+  hosts: readonly Host[];
+  connections: ConnectionStatus[];
+  defaultTargets?: readonly string[] | undefined;
+  onChanged(): Promise<unknown>;
+}) {
   const engine = useEngine();
   const [query, setQuery] = useState("");
   const [sync, setSync] = useState(false);
@@ -70,20 +80,48 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
   const hiddenCount = selected.size - visible.filter(({ id }) => selected.has(id)).length;
   const stale = [...selected].filter(([id, item]) => item.revision !== byId.get(id)?.revision);
   const withoutRoute = [...selected].filter(([id]) => !byId.get(id)?.jumpHostIds.length);
-  const associationTargets = new Set([...selected.keys()].filter((id) => ifExists === "replace" || !byId.get(id)?.jumpHostIds.length));
-  const jumpOptions = hosts.filter((host) => host.id === batchJump || matchesHost(host, jumpQuery)).map((host) => ({ host, issue: jumpIssue(configuredEdges, host, associationTargets) }));
+  const associationTargets = new Set(
+    [...selected.keys()].filter((id) => ifExists === "replace" || !byId.get(id)?.jumpHostIds.length),
+  );
+  const jumpOptions = hosts
+    .filter((host) => host.id === batchJump || matchesHost(host, jumpQuery))
+    .map((host) => ({ host, issue: jumpIssue(configuredEdges, host, associationTargets) }));
   const chosenJump = jumpOptions.find(({ host }) => host.id === batchJump);
   const canBatch = selected.size > 0 && !stale.length && !saving;
 
   async function save(host: Host, jump: string, disabled: boolean, viaShell: boolean, previewRevision?: string) {
     if (saving) return;
-    const { id, revision, auth, authState: _authState, configured: _configured, keyId: _keyId, routeDisabled: _disabled, ...profile } = host;
-    const input: ConfigureHost = { ...profile, jumpHostIds: jump ? [jump] : [], routeDisabled: disabled, viaShell, hostId: id, expectedRevision: revision, authKind: auth.kind, credentials: [] };
+    const {
+      id,
+      revision,
+      auth,
+      authState: _authState,
+      configured: _configured,
+      keyId: _keyId,
+      routeDisabled: _disabled,
+      ...profile
+    } = host;
+    const input: ConfigureHost = {
+      ...profile,
+      jumpHostIds: jump ? [jump] : [],
+      routeDisabled: disabled,
+      viaShell,
+      hostId: id,
+      expectedRevision: revision,
+      authKind: auth.kind,
+      credentials: [],
+    };
     setSaving(id);
     setFeedback(undefined);
     try {
-      if (previewRevision === undefined && (host.jumpHostIds[0] !== input.jumpHostIds[0] || Boolean(host.routeDisabled) !== disabled)) {
-        const edit: EditHostRoutes = { targets: [{ hostId: id, expectedRevision: revision }], change: { action: "setJump", jumpHostId: jump || null, enabled: !disabled } };
+      if (
+        previewRevision === undefined &&
+        (host.jumpHostIds[0] !== input.jumpHostIds[0] || Boolean(host.routeDisabled) !== disabled)
+      ) {
+        const edit: EditHostRoutes = {
+          targets: [{ hostId: id, expectedRevision: revision }],
+          change: { action: "setJump", jumpHostId: jump || null, enabled: !disabled },
+        };
         const impact = await engine.call<HostRouteImpact>("ssh.routes.preview", edit);
         if (hasSharedRouteImpact(impact, edit.targets)) {
           setConfirmation({ impact, confirm: () => void save(host, jump, disabled, viaShell, impact.revision) });
@@ -91,7 +129,11 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
         }
         previewRevision = impact.revision;
       }
-      await engine.call("ssh.hosts.configure", { ...input, ...(previewRevision && { routePreviewRevision: previewRevision }) }, { write: true });
+      await engine.call(
+        "ssh.hosts.configure",
+        { ...input, ...(previewRevision && { routePreviewRevision: previewRevision }) },
+        { write: true },
+      );
       await onChanged();
       setDraftJumps((current) => {
         const next = { ...current };
@@ -135,13 +177,18 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
         }
         previewRevision = impact.revision;
       }
-      const result = await engine.call<HostRouteEditResult>("ssh.routes.edit", { targets, change, previewRevision }, { write: true });
+      const result = await engine.call<HostRouteEditResult>(
+        "ssh.routes.edit",
+        { targets, change, previewRevision },
+        { write: true },
+      );
       const updated = new Set(result.updated);
       setFeedback({
         error: false,
         text: `已更新 ${result.updated.length} 台，跳过 ${result.skipped.length} 台。${updated.size ? "路由变更将在下次连接时生效。" : ""}`,
         items: [...selected].map(([id, item]) => {
-          const skipped = change.action === "setEnabled" ? "已是所选状态" : change.ifExists === "skip" ? "已有路由" : "直接跳板相同";
+          const skipped =
+            change.action === "setEnabled" ? "已是所选状态" : change.ifExists === "skip" ? "已有路由" : "直接跳板相同";
           return { id, text: `${item.name} · ${updated.has(id) ? "已更新" : `已跳过（${skipped}）`}` };
         }),
       });
@@ -162,7 +209,9 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
       try {
         await onChanged();
       } catch {
-        setFeedback((current) => current && { ...current, text: current.text + " 当前列表刷新失败，请重新打开路由页核对。" });
+        setFeedback(
+          (current) => current && { ...current, text: current.text + " 当前列表刷新失败，请重新打开路由页核对。" },
+        );
       } finally {
         setSaving(undefined);
       }
@@ -196,7 +245,12 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
           <SearchBox value={query} onChange={setQuery} placeholder="筛选目标主机…" />
         </search>
         <label className="row">
-          <input type="checkbox" checked={groupByJump} onChange={(event) => setGroupByJump(event.currentTarget.checked)} /> 按直接跳板分组
+          <input
+            type="checkbox"
+            checked={groupByJump}
+            onChange={(event) => setGroupByJump(event.currentTarget.checked)}
+          />{" "}
+          按直接跳板分组
         </label>
       </div>
       <OutboundProxyPanel />
@@ -212,14 +266,20 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
         </div>
         {selected.size === maxRouteEditTargets && <p>每批最多选择 {maxRouteEditTargets} 台主机。</p>}
         {selected.size > 0 && <p>{[...selected.values()].map(({ name }) => name).join("、")}</p>}
-        {stale.length > 0 && <p>{stale.map(([, item]) => item.name).join("、")}的配置已更新或移除，请取消勾选后重新选择。</p>}
+        {stale.length > 0 && (
+          <p>{stale.map(([, item]) => item.name).join("、")}的配置已更新或移除，请取消勾选后重新选择。</p>
+        )}
         <div className="ssh-workspace-controls">
           <search aria-label="搜索批量跳板">
             <SearchBox value={jumpQuery} onChange={setJumpQuery} placeholder="搜索批量跳板…" />
           </search>
           <label className="hu-field">
             批量跳板
-            <Select aria-label="批量跳板" value={batchJump} onChange={(event) => setBatchJump(event.currentTarget.value)}>
+            <Select
+              aria-label="批量跳板"
+              value={batchJump}
+              onChange={(event) => setBatchJump(event.currentTarget.value)}
+            >
               <option value="">选择直接跳板</option>
               {batchJump && !chosenJump && (
                 <option value={batchJump} disabled>
@@ -235,19 +295,32 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
             </Select>
           </label>
           <label className="row">
-            <input type="checkbox" checked={ifExists === "replace"} onChange={(event) => setIfExists(event.currentTarget.checked ? "replace" : "skip")} />
+            <input
+              type="checkbox"
+              checked={ifExists === "replace"}
+              onChange={(event) => setIfExists(event.currentTarget.checked ? "replace" : "skip")}
+            />
             覆盖已有路由（默认跳过）
           </label>
-          <Button disabled={!canBatch || !chosenJump || Boolean(chosenJump.issue)} onClick={() => void editBatch({ action: "associate", jumpHostId: batchJump, ifExists })}>
+          <Button
+            disabled={!canBatch || !chosenJump || Boolean(chosenJump.issue)}
+            onClick={() => void editBatch({ action: "associate", jumpHostId: batchJump, ifExists })}
+          >
             批量关联
           </Button>
         </div>
         {chosenJump?.issue && <p>{chosenJump.issue}</p>}
         <div className="ssh-workspace-controls">
-          <Button disabled={!canBatch || withoutRoute.length > 0} onClick={() => void editBatch({ action: "setEnabled", enabled: true })}>
+          <Button
+            disabled={!canBatch || withoutRoute.length > 0}
+            onClick={() => void editBatch({ action: "setEnabled", enabled: true })}
+          >
             批量启用
           </Button>
-          <Button disabled={!canBatch || withoutRoute.length > 0} onClick={() => void editBatch({ action: "setEnabled", enabled: false })}>
+          <Button
+            disabled={!canBatch || withoutRoute.length > 0}
+            onClick={() => void editBatch({ action: "setEnabled", enabled: false })}
+          >
             批量停用
           </Button>
         </div>
@@ -271,7 +344,9 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
             const draft = draftJumps[host.id];
             const savedJump = host.jumpHostIds[0] ?? "";
             const currentJump = draft ?? savedJump;
-            const viaShell = Boolean(currentJump && (draftRelays[host.id] ?? (currentJump === savedJump && host.viaShell)));
+            const viaShell = Boolean(
+              currentJump && (draftRelays[host.id] ?? (currentJump === savedJump && host.viaShell)),
+            );
             const pendingChange = currentJump !== savedJump || viaShell !== Boolean(host.viaShell);
             const candidate = byId.get(currentJump);
             const invalidDraft = Boolean(draft && (!candidate || jumpIssue(configuredEdges, candidate, target)));
@@ -300,7 +375,10 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
                       onChange={(event) => {
                         const jump = event.currentTarget.value;
                         setDraftJumps((current) => ({ ...current, [host.id]: jump }));
-                        setDraftRelays((current) => ({ ...current, [host.id]: jump === savedJump && Boolean(host.viaShell) }));
+                        setDraftRelays((current) => ({
+                          ...current,
+                          [host.id]: jump === savedJump && Boolean(host.viaShell),
+                        }));
                       }}
                     >
                       <option value="">直连</option>
@@ -337,12 +415,22 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
                     </label>
                   ) : null}
                   {pendingChange ? (
-                    <Button loading={saving === host.id} disabled={Boolean(saving) || invalidDraft} onClick={() => void save(host, currentJump, currentJump === savedJump && Boolean(host.routeDisabled), viaShell)}>
+                    <Button
+                      loading={saving === host.id}
+                      disabled={Boolean(saving) || invalidDraft}
+                      onClick={() =>
+                        void save(host, currentJump, currentJump === savedJump && Boolean(host.routeDisabled), viaShell)
+                      }
+                    >
                       保存路由
                     </Button>
                   ) : (
                     host.jumpHostIds[0] && (
-                      <Button loading={saving === host.id} disabled={Boolean(saving)} onClick={() => void save(host, savedJump, !host.routeDisabled, viaShell)}>
+                      <Button
+                        loading={saving === host.id}
+                        disabled={Boolean(saving)}
+                        onClick={() => void save(host, savedJump, !host.routeDisabled, viaShell)}
+                      >
                         {host.routeDisabled ? "启用路由" : "停用路由"}
                       </Button>
                     )
@@ -356,7 +444,18 @@ export function RoutePanel({ hosts, connections, defaultTargets = [], onChanged 
           })}
         </section>
       ))}
-      <DialogPresence>{(presentation) => (commandHost ? <DeviceProxyCommand presentation={presentation} hostId={commandHost} onClose={() => setCommandHost(undefined)} onChanged={onChanged} /> : null)}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          commandHost ? (
+            <DeviceProxyCommand
+              presentation={presentation}
+              hostId={commandHost}
+              onClose={() => setCommandHost(undefined)}
+              onChanged={onChanged}
+            />
+          ) : null
+        }
+      </DialogPresence>
     </section>
   );
 }

@@ -1,5 +1,9 @@
 // 生成文件（scripts/ok-barrel-gen.mjs）——不要手改。上游 core 根入口的精确子集（只含 server-bridge 实际用到的符号）。
-export { AGENT_ICON_COLORS, colorFromSeed, iconFromClientName } from "../vendor/open-knowledge/core/src/utils/identity.ts";
+export {
+  AGENT_ICON_COLORS,
+  colorFromSeed,
+  iconFromClientName,
+} from "../vendor/open-knowledge/core/src/utils/identity.ts";
 export {
   type BridgeComposition,
   type BridgeInvariantSite,
@@ -52,9 +56,18 @@ export {
   CC1_CHANNEL_SERVER_INFO,
   type DerivedViewChannel,
 } from "../vendor/open-knowledge/core/src/schemas/cc1.ts";
-export { CC1_CONTRACT_VERSION, CONFIG_DOC_NAMES, SYSTEM_DOC_NAME, isManagedArtifactDocName } from "../vendor/open-knowledge/core/src/constants/cc1.ts";
+export {
+  CC1_CONTRACT_VERSION,
+  CONFIG_DOC_NAMES,
+  SYSTEM_DOC_NAME,
+  isManagedArtifactDocName,
+} from "../vendor/open-knowledge/core/src/constants/cc1.ts";
 export { type ConfigValidationError } from "../vendor/open-knowledge/core/src/config/errors.ts";
-export { DEFAULT_DOC_EXTENSION, type DocExtension, SUPPORTED_DOC_EXTENSIONS } from "../vendor/open-knowledge/core/src/constants/doc-extensions.ts";
+export {
+  DEFAULT_DOC_EXTENSION,
+  type DocExtension,
+  SUPPORTED_DOC_EXTENSIONS,
+} from "../vendor/open-knowledge/core/src/constants/doc-extensions.ts";
 export { type FrontmatterDelta, diffFrontmatter } from "../vendor/open-knowledge/core/src/frontmatter-diff.ts";
 export { MarkdownManager, type SerializeCallOptions } from "../vendor/open-knowledge/core/src/markdown/index.ts";
 export { isEditableTextDocFile } from "../vendor/open-knowledge/core/src/constants/code-languages.ts";

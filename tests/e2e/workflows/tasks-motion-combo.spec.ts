@@ -12,13 +12,19 @@ async function expectCentered(dialog: Locator) {
     .poll(() =>
       dialog.evaluate((element) => {
         const box = element.getBoundingClientRect();
-        return element.matches(":modal") && Math.abs(box.x + box.width / 2 - innerWidth / 2) <= 2 && Math.abs(box.y + box.height / 2 - innerHeight / 2) <= 2;
+        return (
+          element.matches(":modal") &&
+          Math.abs(box.x + box.width / 2 - innerWidth / 2) <= 2 &&
+          Math.abs(box.y + box.height / 2 - innerHeight / 2) <= 2
+        );
       }),
     )
     .toBe(true);
 }
 
-test("阶段一组合：Tasks 窄屏转场、筛选、跨夹删除收行与新建待办即时入列", async ({ browserName: _browserName }, testInfo) => {
+test("阶段一组合：Tasks 窄屏转场、筛选、跨夹删除收行与新建待办即时入列", async ({
+  browserName: _browserName,
+}, testInfo) => {
   test.setTimeout(120_000);
   const { app, page, vault, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
@@ -32,10 +38,12 @@ test("阶段一组合：Tasks 窄屏转场、筛选、跨夹删除收行与新�
     });
     const trash = path.join(vault, ".huhu", "stage1-trash-fixture");
     await stubSystemTrash(app, trash);
-    const folder = async (name: string) => (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId: null })).folder;
+    const folder = async (name: string) =>
+      (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId: null })).folder;
     const remove = await folder("临时准备");
     const keep = await folder("正式交付");
-    const create = (title: string, folderId: string, prerequisiteIds: string[] = []) => call<TaskDto>(page, "tasks.create", { title, folderId, prerequisiteIds });
+    const create = (title: string, folderId: string, prerequisiteIds: string[] = []) =>
+      call<TaskDto>(page, "tasks.create", { title, folderId, prerequisiteIds });
     const doomed = await create("临时准备原行", remove.id);
     const dependent = await create("待解锁的交付", keep.id, [doomed.id]);
     const retained = await create("保留的交付", keep.id);
@@ -46,7 +54,8 @@ test("阶段一组合：Tasks 窄屏转场、筛选、跨夹删除收行与新�
       folderId: keep.id,
       execution: { provider: "codex", spaceId: space!.id, target: { mode: "new" } },
     });
-    const complete = (task: TaskDto) => call(page, "tasks.setStatus", { id: task.id, expectedVersion: task.version, status: "completed" });
+    const complete = (task: TaskDto) =>
+      call(page, "tasks.setStatus", { id: task.id, expectedVersion: task.version, status: "completed" });
     await complete(agent);
     // 完成时间精确到秒，同秒按 ID 排序；跨过一秒，Agent 项稳定排在已完成列表底部。
     await page.waitForTimeout(1_100);
@@ -156,12 +165,24 @@ test("阶段一组合：Tasks 窄屏转场、筛选、跨夹删除收行与新�
     await expect(receipt.locator('[data-deletion-status="removed"]')).toContainText("已移入回收站");
     const operationId = await receipt.locator("[data-operation-id]").getAttribute("data-operation-id");
     expect(operationId).toBeTruthy();
-    expect(await call(page, "tasks.deletions.list", {})).toMatchObject([{ operationId, state: "complete", foldersRemoved: [remove.id], items: [{ id: doomed.id, result: { status: "removed", disposition: "trash" } }] }]);
+    expect(await call(page, "tasks.deletions.list", {})).toMatchObject([
+      {
+        operationId,
+        state: "complete",
+        foldersRemoved: [remove.id],
+        items: [{ id: doomed.id, result: { status: "removed", disposition: "trash" } }],
+      },
+    ]);
     await expect(row(doomed.id)).toHaveCount(0);
     expect(await readFile(path.join(trash, path.basename(doomed.path)), "utf8")).toBe(doomedFile);
     await expect(readFile(path.join(vault, doomed.path), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
     expect((await graph()).edges).toEqual([]);
-    expect(await read(dependent.id)).toMatchObject({ id: dependent.id, folderId: keep.id, prerequisiteIds: [], readiness: "ready" });
+    expect(await read(dependent.id)).toMatchObject({
+      id: dependent.id,
+      folderId: keep.id,
+      prerequisiteIds: [],
+      readiness: "ready",
+    });
     expect((await call<TaskFolderTree>(page, "tasks.folders.list", {})).folders.map(({ id }) => id)).toEqual([keep.id]);
     await receipt.locator(".hu-modal-footer").getByRole("button", { name: "关闭", exact: true }).click();
     await go("next");
@@ -174,7 +195,10 @@ test("阶段一组合：Tasks 窄屏转场、筛选、跨夹删除收行与新�
     await expect(row(taskId)).toContainText(title);
     await expect(row(taskId).getByTestId("task-path")).toHaveText(keep.name);
     expect(await read(taskId)).toMatchObject({ id: taskId, folderId: keep.id, body, origin: { kind: "desktop" } });
-    await testInfo.attach("stage1-combo-identities", { body: JSON.stringify({ operationId, removedTaskId: doomed.id, dependentTaskId: dependent.id, taskId }), contentType: "application/json" });
+    await testInfo.attach("stage1-combo-identities", {
+      body: JSON.stringify({ operationId, removedTaskId: doomed.id, dependentTaskId: dependent.id, taskId }),
+      contentType: "application/json",
+    });
   } finally {
     await close();
   }

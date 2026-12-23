@@ -1,18 +1,62 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from "vitest";
 import type { Space } from "../src/shared/space.js";
-import { collect, defaults, owns, readTranscript, rootsFor, verifyLocal, type Context } from "../src/ui/history/catalog.js";
+import {
+  collect,
+  defaults,
+  owns,
+  readTranscript,
+  rootsFor,
+  verifyLocal,
+  type Context,
+} from "../src/ui/history/catalog.js";
 import { detachPane } from "../src/ui/pane-tools.js";
 
-const space: Space = { machineId: "local", id: "project", name: "沿海步道", root: "/demo/coast", revision: 3, colorSlot: 0, hidden: false, createdAt: "2026-12-01" };
-const tree = { root: "/demo/coast/linked", branch: "map", head: null, primary: false, availability: "available" as const };
+const space: Space = {
+  machineId: "local",
+  id: "project",
+  name: "沿海步道",
+  root: "/demo/coast",
+  revision: 3,
+  colorSlot: 0,
+  hidden: false,
+  createdAt: "2026-12-01",
+};
+const tree = {
+  root: "/demo/coast/linked",
+  branch: "map",
+  head: null,
+  primary: false,
+  availability: "available" as const,
+};
 const sibling = { ...space, root: "/demo/coast-map", id: "other" };
-const offline = { ...space, root: "/demo/coast/private", id: "private", binding: { status: "needs-binding" as const, reason: "missing" as const } };
+const offline = {
+  ...space,
+  root: "/demo/coast/private",
+  id: "private",
+  binding: { status: "needs-binding" as const, reason: "missing" as const },
+};
 const remote = { ...space, machineId: "box", id: "remote" };
 const context: Context = { space, spaces: [space, sibling, remote, offline], worktrees: [tree] };
 const signal = () => new AbortController().signal;
-const local = (cwd: string) => ({ cwd, provider: "pi", nativeSessionId: cwd, historyId: cwd, title: cwd, revision: "one", updatedAt: "2026-12-01" });
-const rows = [space.root, space.root + "/manual", tree.root + "/src", sibling.root, offline.root, "/demo/coastal", "/demo/coast/../other"].map(local);
+const local = (cwd: string) => ({
+  cwd,
+  provider: "pi",
+  nativeSessionId: cwd,
+  historyId: cwd,
+  title: cwd,
+  revision: "one",
+  updatedAt: "2026-12-01",
+});
+const rows = [
+  space.root,
+  space.root + "/manual",
+  tree.root + "/src",
+  sibling.root,
+  offline.root,
+  "/demo/coastal",
+  "/demo/coast/../other",
+].map(local);
 
 test.each([
   ["directory", [space.root, space.root + "/manual"]],
@@ -27,38 +71,54 @@ test.each([
   const page = await collect({ call, vaultId: "fixture" }, context, { ...defaults, range }, signal());
   expect(page.rows.map((row) => row.cwd)).toEqual(expected);
   expect(requests).toHaveLength(expected.length - 1);
-  for (const request of requests) expect(request).toMatchObject({ allSpaces: false, spaceId: expect.stringMatching(/^(project|other)$/u) });
+  for (const request of requests)
+    expect(request).toMatchObject({ allSpaces: false, spaceId: expect.stringMatching(/^(project|other)$/u) });
   if (range !== "directory") expect(page.rows[2]?.owner.checkoutRoot).toBe(tree.root);
 });
 
-test.each(["summary", "listing", "empty", "success"])("整机历史只把次级项目的嵌套检出归给已核实的工作树（%s）", async (state) => {
-  const child = { ...space, id: "nested", name: "次级项目", root: space.root + "/nested" };
-  const linked = { ...tree, root: child.root + "/linked" };
-  const nested = linked.root + "/src";
-  const call = vi.fn().mockImplementation(async (name: string, input: { spaceId: string }) => {
-    if (name.endsWith(".gitSummary")) {
-      if (input.spaceId === sibling.id) return null;
-      if (state === "summary") throw new Error("无法读取");
-      return { branch: "main" };
+test.each(["summary", "listing", "empty", "success"])(
+  "整机历史只把次级项目的嵌套检出归给已核实的工作树（%s）",
+  async (state) => {
+    const child = { ...space, id: "nested", name: "次级项目", root: space.root + "/nested" };
+    const linked = { ...tree, root: child.root + "/linked" };
+    const nested = linked.root + "/src";
+    const call = vi.fn().mockImplementation(async (name: string, input: { spaceId: string }) => {
+      if (name.endsWith(".gitSummary")) {
+        if (input.spaceId === sibling.id) return null;
+        if (state === "summary") throw new Error("无法读取");
+        return { branch: "main" };
+      }
+      if (name.endsWith(".worktree.list")) {
+        if (state === "listing") throw new Error("撤权");
+        return { worktrees: state === "empty" ? [] : [linked] };
+      }
+      // A parent scan can also see the nested project and its linked checkout.
+      return {
+        entries: [space.root, child.root, nested, sibling.root].map(local),
+        nextOffset: null,
+        limitedProviders: [],
+        skipped: 0,
+      };
+    });
+    const result = await collect(
+      { call, vaultId: "fixture" },
+      { space, desktop: true, spaces: [space, child, sibling] },
+      { ...defaults, range: "machine" },
+      signal(),
+    );
+    if (state === "success") {
+      expect(result.errors).toEqual([]);
+      expect(result.rows.map(({ cwd }) => cwd)).toEqual([space.root, child.root, nested, sibling.root]);
+      expect(result.rows[2]?.owner).toMatchObject({ space: child, checkoutRoot: linked.root });
+    } else {
+      expect(result.errors).toEqual(["「次级项目」的工作树无法核对，已跳过该项目。"]);
+      expect(result.rows.map(({ cwd }) => cwd)).toEqual([space.root, sibling.root]);
+      expect(
+        call.mock.calls.some(([name, input]) => name === "homecli.history.local.list" && input.spaceId === child.id),
+      ).toBe(false);
     }
-    if (name.endsWith(".worktree.list")) {
-      if (state === "listing") throw new Error("撤权");
-      return { worktrees: state === "empty" ? [] : [linked] };
-    }
-    // A parent scan can also see the nested project and its linked checkout.
-    return { entries: [space.root, child.root, nested, sibling.root].map(local), nextOffset: null, limitedProviders: [], skipped: 0 };
-  });
-  const result = await collect({ call, vaultId: "fixture" }, { space, desktop: true, spaces: [space, child, sibling] }, { ...defaults, range: "machine" }, signal());
-  if (state === "success") {
-    expect(result.errors).toEqual([]);
-    expect(result.rows.map(({ cwd }) => cwd)).toEqual([space.root, child.root, nested, sibling.root]);
-    expect(result.rows[2]?.owner).toMatchObject({ space: child, checkoutRoot: linked.root });
-  } else {
-    expect(result.errors).toEqual(["「次级项目」的工作树无法核对，已跳过该项目。"]);
-    expect(result.rows.map(({ cwd }) => cwd)).toEqual([space.root, sibling.root]);
-    expect(call.mock.calls.some(([name, input]) => name === "homecli.history.local.list" && input.spaceId === child.id)).toBe(false);
-  }
-});
+  },
+);
 
 test("对话搜索按列表修订读取，来源变化后丢弃该条结果", async () => {
   const entry = local(space.root);
@@ -66,8 +126,17 @@ test("对话搜索按列表修订读取，来源变化后丢弃该条结果", as
     .fn()
     .mockResolvedValueOnce({ entries: [entry], nextOffset: null, limitedProviders: [], skipped: 0 })
     .mockRejectedValueOnce(new Error("版本冲突"));
-  const result = await collect({ call, vaultId: "fixture" }, context, { ...defaults, dialogue: true, query: "追加消息" }, signal());
-  expect(call.mock.calls[1]).toMatchObject(["homecli.history.local.read", { historyId: entry.historyId, historyRevision: entry.revision, spaceId: space.id }, { signal: expect.any(AbortSignal) }]);
+  const result = await collect(
+    { call, vaultId: "fixture" },
+    context,
+    { ...defaults, dialogue: true, query: "追加消息" },
+    signal(),
+  );
+  expect(call.mock.calls[1]).toMatchObject([
+    "homecli.history.local.read",
+    { historyId: entry.historyId, historyRevision: entry.revision, spaceId: space.id },
+    { signal: expect.any(AbortSignal) },
+  ]);
   expect(result).toMatchObject({ rows: [], skipped: 1 });
 });
 
@@ -80,7 +149,10 @@ test("Windows 路径按完整片段核对，拒绝同路径重复绑定", () => 
 });
 
 test("第二页被撤权时丢弃首屏，拒绝从旧结果启动", async () => {
-  const call = vi.fn().mockResolvedValueOnce({ entries: rows, nextOffset: 35, limitedProviders: [], skipped: 0 }).mockRejectedValueOnce(new Error("撤权"));
+  const call = vi
+    .fn()
+    .mockResolvedValueOnce({ entries: rows, nextOffset: 35, limitedProviders: [], skipped: 0 })
+    .mockRejectedValueOnce(new Error("撤权"));
   const result = await collect({ call, vaultId: "fixture" }, context, defaults, signal());
   expect(result.rows).toEqual([]);
   expect(result.errors.join("")).toContain("撤权");
@@ -93,7 +165,12 @@ test("确认恢复前重新核对身份、修订和活动状态，拒绝来源�
   const call = vi.fn().mockResolvedValueOnce(page);
   const engine = { call, vaultId: "fixture" };
   const [row] = (await collect(engine, context, defaults, signal())).rows;
-  for (const entries of [[], [{ ...entry, revision: "new" }], [{ ...entry, active: true }], [{ ...entry, canResume: false }]]) {
+  for (const entries of [
+    [],
+    [{ ...entry, revision: "new" }],
+    [{ ...entry, active: true }],
+    [{ ...entry, canResume: false }],
+  ]) {
     call.mockResolvedValueOnce({ ...page, entries });
     await expect(verifyLocal(engine, row!, signal(), "resume")).rejects.toThrow();
   }
@@ -102,22 +179,51 @@ test("确认恢复前重新核对身份、修订和活动状态，拒绝来源�
 
 test("目标机离线时不查同路径的本机记录", async () => {
   const call = vi.fn().mockRejectedValue(new Error("离线"));
-  const page = await collect({ call, vaultId: "fixture" }, { space: remote, remote: true, spaces: [space] }, { ...defaults, provider: "pi", range: "machine" }, signal());
+  const page = await collect(
+    { call, vaultId: "fixture" },
+    { space: remote, remote: true, spaces: [space] },
+    { ...defaults, provider: "pi", range: "machine" },
+    signal(),
+  );
   expect(page.rows).toEqual([]);
   expect(page.errors.join("")).toContain("离线");
   expect(call.mock.calls.map(([name]) => name)).toEqual(["homecli.history.list"]);
 });
 
 test("目标机同路径只接受当前机器、Core、修订，详情跨页保序，来源消失不拼接旧原句", async () => {
-  const source = { vaultId: "fixture", machineId: "box", coreId: "core", spaceId: remote.id, spaceRevision: remote.revision, profileId: "profile", provider: "pi", nativeSessionId: "pi", sourceId: "record", sourceRevision: "r1" };
+  const source = {
+    vaultId: "fixture",
+    machineId: "box",
+    coreId: "core",
+    spaceId: remote.id,
+    spaceRevision: remote.revision,
+    profileId: "profile",
+    provider: "pi",
+    nativeSessionId: "pi",
+    sourceId: "record",
+    sourceRevision: "r1",
+  };
   const row = { ...source, title: "目标", pinned: false, cwd: remote.root, updatedAt: "2026-12-01" };
-  const call = vi.fn().mockResolvedValueOnce({ entries: [{ ...row, machineId: "local" }, { ...row, coreId: "gone" }, { ...row, spaceRevision: 1 }, row], limited: true });
+  const call = vi.fn().mockResolvedValueOnce({
+    entries: [{ ...row, machineId: "local" }, { ...row, coreId: "gone" }, { ...row, spaceRevision: 1 }, row],
+    limited: true,
+  });
   const engine = { call, vaultId: "fixture" };
-  const page = await collect(engine, { space: remote, remote: true, coreId: "core" }, { ...defaults, provider: "pi" }, signal());
+  const page = await collect(
+    engine,
+    { space: remote, remote: true, coreId: "core" },
+    { ...defaults, provider: "pi" },
+    signal(),
+  );
   expect(page.limited).toBe(true);
   expect(page.rows.map((row) => row.source)).toEqual([source]);
   const first = { source, state: "exact", fragments: [{ role: "user", quote: "开头", eventId: "a" }], cursor: "next" };
-  call.mockResolvedValueOnce(first).mockResolvedValueOnce({ source, state: "partial", fragments: [...first.fragments, { role: "assistant", quote: "末尾", eventId: "b" }], cursor: null });
+  call.mockResolvedValueOnce(first).mockResolvedValueOnce({
+    source,
+    state: "partial",
+    fragments: [...first.fragments, { role: "assistant", quote: "末尾", eventId: "b" }],
+    cursor: null,
+  });
   const transcript = await readTranscript(engine, page.rows[0]!, signal());
   expect(transcript.truncated).toBe(true);
   expect(transcript.messages.map(({ text }) => text)).toEqual(["开头", "末尾"]);

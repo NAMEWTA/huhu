@@ -43,7 +43,11 @@ export async function sampleMotion(page: Page, probe: MotionProbe, act: () => Pr
         const frameGapsMs: number[] = [];
         const type = inputType === "keyboard" ? "keydown" : "pointerdown";
         function input(event: KeyboardEvent | PointerEvent) {
-          if (!event.isTrusted || (event instanceof KeyboardEvent ? event.key !== "Escape" || event.repeat : event.pointerType !== inputType)) return;
+          if (
+            !event.isTrusted ||
+            (event instanceof KeyboardEvent ? event.key !== "Escape" || event.repeat : event.pointerType !== inputType)
+          )
+            return;
           inputAt = event.timeStamp;
           performance.mark(`${mark}:input`, { startTime: inputAt });
           document.removeEventListener(type, input, true);
@@ -61,8 +65,13 @@ export async function sampleMotion(page: Page, probe: MotionProbe, act: () => Pr
         function frame(now: number) {
           if (inputAt !== undefined) {
             if (previousFrame !== undefined) frameGapsMs.push(now - previousFrame);
-            if (feedbackAt === undefined && matches(feedback)) feedbackAt = performance.mark(`${mark}:feedback`).startTime;
-            const running = animations ? [...document.querySelectorAll(animations)].some((element) => element.getAnimations().some((animation) => animation.pending || animation.playState === "running")) : false;
+            if (feedbackAt === undefined && matches(feedback))
+              feedbackAt = performance.mark(`${mark}:feedback`).startTime;
+            const running = animations
+              ? [...document.querySelectorAll(animations)].some((element) =>
+                  element.getAnimations().some((animation) => animation.pending || animation.playState === "running"),
+                )
+              : false;
             if (feedbackAt !== undefined && (!settled || matches(settled)) && !running) {
               if (++settledFrames >= 2) {
                 const end = performance.mark(`${mark}:settled`);
@@ -70,7 +79,13 @@ export async function sampleMotion(page: Page, probe: MotionProbe, act: () => Pr
                 performance.clearMarks(`${mark}:feedback`);
                 performance.clearMarks(end.name);
                 cleanup();
-                resolve({ mark, inputType, feedbackMs: feedbackAt - inputAt, settledMs: end.startTime - inputAt, frameGapsMs: frameGapsMs.slice(0, -1) });
+                resolve({
+                  mark,
+                  inputType,
+                  feedbackMs: feedbackAt - inputAt,
+                  settledMs: end.startTime - inputAt,
+                  frameGapsMs: frameGapsMs.slice(0, -1),
+                });
                 return;
               }
             } else settledFrames = 0;
@@ -90,7 +105,11 @@ export async function sampleMotion(page: Page, probe: MotionProbe, act: () => Pr
             settled: !settled || matches(settled),
             feedbackNodes: document.querySelectorAll(feedback.selector).length,
             settledNodes: settled ? document.querySelectorAll(settled.selector).length : null,
-            running: animations ? [...document.querySelectorAll(animations)].flatMap((element) => element.getAnimations().map((a) => a.playState)) : [],
+            running: animations
+              ? [...document.querySelectorAll(animations)].flatMap((element) =>
+                  element.getAnimations().map((a) => a.playState),
+                )
+              : [],
           };
         },
       };
@@ -124,14 +143,21 @@ export async function traceMotion(page: Page, file: string, screenshots: boolean
   let trace = "";
   try {
     await cdp.send("Tracing.start", {
-      categories: ["devtools.timeline", "disabled-by-default-devtools.timeline", "blink.user_timing", ...(screenshots ? ["disabled-by-default-devtools.screenshot"] : [])].join(","),
+      categories: [
+        "devtools.timeline",
+        "disabled-by-default-devtools.timeline",
+        "blink.user_timing",
+        ...(screenshots ? ["disabled-by-default-devtools.screenshot"] : []),
+      ].join(","),
       transferMode: "ReturnAsStream",
     });
     try {
       await run();
     } finally {
       const complete = new Promise<string>((resolve, reject) => {
-        cdp.once("Tracing.tracingComplete", ({ stream }) => (stream ? resolve(stream) : reject(new Error("Chromium trace 未返回数据流"))));
+        cdp.once("Tracing.tracingComplete", ({ stream }) =>
+          stream ? resolve(stream) : reject(new Error("Chromium trace 未返回数据流")),
+        );
       });
       await cdp.send("Tracing.end");
       const handle = await complete;
@@ -155,17 +181,28 @@ export async function traceMotion(page: Page, file: string, screenshots: boolean
   const tasks = entries.filter(({ name, dur, ph }) => name === "RunTask" && ph === "X" && dur !== undefined);
   const rendererThreads = new Set(tasks.map(({ pid, tid }) => `${pid}:${tid}`));
   const longTasks = tasks.filter(({ dur }) => dur! > 50_000);
-  const collections = entries.filter(({ name, ph, dur }) => (name === "MajorGC" || name === "MinorGC") && ph === "X" && dur !== undefined);
+  const collections = entries.filter(
+    ({ name, ph, dur }) => (name === "MajorGC" || name === "MinorGC") && ph === "X" && dur !== undefined,
+  );
   // Garbage collection the page heap happens to need while a sample runs is not work the motion itself caused
   // (design budget: 动效自身引起的长任务). Such a task is kept, marked by cause, and reported apart from the budget.
-  const gcShare = ({ ts, dur, pid, tid }: TraceEntry) => collections.filter((gc) => gc.pid === pid && gc.tid === tid && gc.ts >= ts && gc.ts + gc.dur! <= ts + dur!).reduce((total, gc) => total + gc.dur!, 0) / dur!;
+  const gcShare = ({ ts, dur, pid, tid }: TraceEntry) =>
+    collections
+      .filter((gc) => gc.pid === pid && gc.tid === tid && gc.ts >= ts && gc.ts + gc.dur! <= ts + dur!)
+      .reduce((total, gc) => total + gc.dur!, 0) / dur!;
   return (sample: Sample) => {
     const start = marks.get(`${sample.mark}:input`);
     const end = marks.get(`${sample.mark}:settled`);
-    if (!start || !end || start.pid !== end.pid || start.tid !== end.tid || end.ts <= start.ts) throw new Error(`Chromium trace 缺少有效的渲染线程采样边界: ${sample.mark}`);
-    if (!rendererThreads.has(`${start.pid}:${start.tid}`)) throw new Error(`Chromium trace 缺少渲染主线程的 RunTask 记录: ${sample.mark}`);
+    if (!start || !end || start.pid !== end.pid || start.tid !== end.tid || end.ts <= start.ts)
+      throw new Error(`Chromium trace 缺少有效的渲染线程采样边界: ${sample.mark}`);
+    if (!rendererThreads.has(`${start.pid}:${start.tid}`))
+      throw new Error(`Chromium trace 缺少渲染主线程的 RunTask 记录: ${sample.mark}`);
     return longTasks
       .filter(({ ts, dur, pid, tid }) => pid === start.pid && tid === start.tid && ts < end.ts && ts + dur! > start.ts)
-      .map((task) => ({ startedMsFromInput: (task.ts - start.ts) / 1_000, durationMs: task.dur! / 1_000, cause: gcShare(task) >= 0.8 ? ("gc" as const) : ("script-or-render" as const) }));
+      .map((task) => ({
+        startedMsFromInput: (task.ts - start.ts) / 1_000,
+        durationMs: task.dur! / 1_000,
+        cause: gcShare(task) >= 0.8 ? ("gc" as const) : ("script-or-render" as const),
+      }));
   };
 }

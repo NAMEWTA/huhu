@@ -9,7 +9,17 @@ const FIND_QUERY_MAX = 2048;
 type MatchesCount = { current: number; total: number };
 type CountEvent = { matchesCount: MatchesCount; rawQuery?: string | null; state?: number };
 
-export function PdfFind({ open, eventBus, inputRef, onClose }: { open: boolean; eventBus: EventBus | null; inputRef: React.RefObject<HTMLInputElement | null>; onClose: () => void }) {
+export function PdfFind({
+  open,
+  eventBus,
+  inputRef,
+  onClose,
+}: {
+  open: boolean;
+  eventBus: EventBus | null;
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  onClose: () => void;
+}) {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<{ query: string; count: MatchesCount } | null>(null);
   const lastRequest = useRef<{ bus: EventBus; query: string } | null>(null);
@@ -18,7 +28,15 @@ export function PdfFind({ open, eventBus, inputRef, onClose }: { open: boolean; 
   const dispatchFind = useCallback(
     (type: string, previous = false) => {
       if (!eventBus || !usable) return;
-      eventBus.dispatch("find", { source: null, type, query: usable, highlightAll: true, caseSensitive: false, entireWord: false, findPrevious: previous });
+      eventBus.dispatch("find", {
+        source: null,
+        type,
+        query: usable,
+        highlightAll: true,
+        caseSensitive: false,
+        entireWord: false,
+        findPrevious: previous,
+      });
     },
     [eventBus, usable],
   );
@@ -35,7 +53,13 @@ export function PdfFind({ open, eventBus, inputRef, onClose }: { open: boolean; 
     lastRequest.current = { bus: eventBus, query: usable };
     const subscription = new AbortController();
     let currentSearch = earlierQuery === undefined || cachedQuery;
-    const onTextLayerMatches = ({ pageIndex, source }: { pageIndex: number; source: { highlightMatches?: boolean } }) => {
+    const onTextLayerMatches = ({
+      pageIndex,
+      source,
+    }: {
+      pageIndex: number;
+      source: { highlightMatches?: boolean };
+    }) => {
       // PDF.js clears its previous match arrays and resets the total before emitting this event for a new query.
       // Closing the find bar also emits pageIndex -1, with highlights disabled.
       if (pageIndex === -1 && source.highlightMatches) currentSearch = true;
@@ -63,10 +87,20 @@ export function PdfFind({ open, eventBus, inputRef, onClose }: { open: boolean; 
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === "Escape") onClose();
-        else if (e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229) dispatchFind("again", e.shiftKey);
+        else if (e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229)
+          dispatchFind("again", e.shiftKey);
       }}
     >
-      <EntryInput variant="inset" ref={inputRef} data-testid="pdf-find-input" autoFocus value={query} placeholder={v.findPlaceholder} aria-label={v.find} onChange={(e) => setQuery(e.target.value)} />
+      <EntryInput
+        variant="inset"
+        ref={inputRef}
+        data-testid="pdf-find-input"
+        autoFocus
+        value={query}
+        placeholder={v.findPlaceholder}
+        aria-label={v.find}
+        onChange={(e) => setQuery(e.target.value)}
+      />
       {query ? (
         <span className="notes-pdf-find-count" data-testid="pdf-find-count">
           {count && count.total > 0 ? `${count.current} / ${count.total}` : v.noMatches}

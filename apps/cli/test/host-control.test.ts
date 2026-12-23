@@ -3,7 +3,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { GatewayTokens, PublicHostConfigService, TokenTable } from "@huhu/kernel";
-import { engineEndpointPath, engineHostControl, endpointRootBinding, Vault, type EngineEndpointRecord } from "@huhu/vault";
+import {
+  engineEndpointPath,
+  engineHostControl,
+  endpointRootBinding,
+  Vault,
+  type EngineEndpointRecord,
+} from "@huhu/vault";
 import { expect, test } from "vitest";
 import { startLocalControl } from "../../engine/src/local-control.js";
 import { run } from "../src/main.js";
@@ -16,15 +22,30 @@ test.skipIf(!process.getuid)("本机 CLI 在同一写者管理真实监听、签
   mkdirSync(assets);
   writeFileSync(path.join(assets, "index.html"), "<title>Workbench</title>");
   const vault = await Vault.open(root, { create: true });
-  const host = new PublicHostConfigService(vault, { assetRoot: assets, handler: (_req, res) => res.writeHead(404).end() });
+  const host = new PublicHostConfigService(vault, {
+    assetRoot: assets,
+    handler: (_req, res) => res.writeHead(404).end(),
+  });
   const table = new TokenTable();
   const keys = new GatewayTokens(path.join(vault.stateDir, "gateways.json"), table);
-  const record: EngineEndpointRecord = { pid: process.pid, port: 31234, vaultId: vault.id, rootBinding: endpointRootBinding(root), instance: randomUUID(), cliToken: randomUUID(), startedAt: new Date().toISOString(), mode: "resident" };
+  const record: EngineEndpointRecord = {
+    pid: process.pid,
+    port: 31234,
+    vaultId: vault.id,
+    rootBinding: endpointRootBinding(root),
+    instance: randomUUID(),
+    cliToken: randomUUID(),
+    startedAt: new Date().toISOString(),
+    mode: "resident",
+  };
   let close: (() => Promise<void>) | undefined;
   async function command(...args: string[]) {
     const output: string[] = [];
     const diagnostic: string[] = [];
-    const code = await run([...args, "--vault", root, "--json"], { out: (line) => output.push(line), err: (line) => diagnostic.push(line) });
+    const code = await run([...args, "--vault", root, "--json"], {
+      out: (line) => output.push(line),
+      err: (line) => diagnostic.push(line),
+    });
     return { code, value: JSON.parse(output[0] ?? "null"), diagnostic: diagnostic.join("\n") };
   }
   try {
@@ -61,7 +82,10 @@ test.skipIf(!process.getuid)("本机 CLI 在同一写者管理真实监听、签
     expect((await fetch(origin + "/access/keys")).status).toBe(404);
     expect(await command("access", "revoke", web.value.id)).toMatchObject({ code: 0, value: { revoked: true } });
     expect(keys.authenticateKey(web.value.token)).toBeNull();
-    expect(await command("host", "configure", "--disable")).toMatchObject({ code: 0, value: { state: "stopped", reason: "disabled" } });
+    expect(await command("host", "configure", "--disable")).toMatchObject({
+      code: 0,
+      value: { state: "stopped", reason: "disabled" },
+    });
   } finally {
     await close?.();
     await host.close();

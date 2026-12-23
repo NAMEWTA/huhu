@@ -39,9 +39,21 @@ test("uses Notes identity across controlled move and keeps identical documents, 
   await notes.rename("original.md", "renamed.md");
   expect(await catalog.readRevision(first.sourceId, first.sourceRevision)).toBe("same bytes");
   const renamed = await catalog.observeFile("renamed.md", { projectId: "pretend" });
-  expect(renamed).toMatchObject({ sourceId: first.sourceId, sourceRevision: first.sourceRevision, locator: { path: "renamed.md" }, scope: { projectId: "project-a" } });
+  expect(renamed).toMatchObject({
+    sourceId: first.sourceId,
+    sourceRevision: first.sourceRevision,
+    locator: { path: "renamed.md" },
+    scope: { projectId: "project-a" },
+  });
   expect(files.read("renamed.md")?.bytes.toString()).toBe("same bytes");
-  const session = { coreId: "core", machine: "remote-a", provider: "codex", profileId: "default", sessionId: "same-id", branchId: null };
+  const session = {
+    coreId: "core",
+    machine: "remote-a",
+    provider: "codex",
+    profileId: "default",
+    sessionId: "same-id",
+    branchId: null,
+  };
   const fragment = { id: "msg-a", text: "Original event" };
   const remoteA = await catalog.observeSession(session, fragment, {});
   const remoteB = await catalog.observeSession({ ...session, machine: "remote-b" }, fragment, {});
@@ -59,7 +71,12 @@ test("reports source coverage for complete UTF-8, large raw-only, partial PDF, f
   put("p.unknown", "data");
   expect((await catalog.observeFile("n.md")).coverage.state).toBe("text-ready");
   expect((await catalog.observeFile("small.txt")).coverage.state).toBe("text-ready");
-  expect((await catalog.observeFile("large.txt")).coverage).toMatchObject({ state: "raw-only", indexedByName: true, covered: [], missing: [{ reason: "text-limit" }] });
+  expect((await catalog.observeFile("large.txt")).coverage).toMatchObject({
+    state: "raw-only",
+    indexedByName: true,
+    covered: [],
+    missing: [{ reason: "text-limit" }],
+  });
   expect(
     (
       await catalog.observeFile(
@@ -67,7 +84,11 @@ test("reports source coverage for complete UTF-8, large raw-only, partial PDF, f
         {},
         {
           version: "pdf-1",
-          parse: async () => ({ text: "page one", covered: [{ kind: "page", page: 1 }], missing: [{ anchor: { kind: "page", page: 2 }, reason: "ocr-unavailable" }] }),
+          parse: async () => ({
+            text: "page one",
+            covered: [{ kind: "page", page: 1 }],
+            missing: [{ anchor: { kind: "page", page: 2 }, reason: "ocr-unavailable" }],
+          }),
         },
       )
     ).coverage,
@@ -107,21 +128,51 @@ test("previews collisions without disk changes and traverses adopted nested Wiki
   expect(catalog.semantic.list("wiki")).toEqual([]);
   await expect(catalog.acceptRoot(canceled, false)).rejects.toMatchObject({ code: "NAME_CONFLICT" });
   await catalog.acceptRoot(canceled, true);
-  const prepared = catalog.semantic.prepareCreate("wiki", { title: "Alpha Guide", wiki: { category: "entity" } }, "project evidence", "wiki-alpha01", "entities");
+  const prepared = catalog.semantic.prepareCreate(
+    "wiki",
+    { title: "Alpha Guide", wiki: { category: "entity" } },
+    "project evidence",
+    "wiki-alpha01",
+    "entities",
+  );
   await files.write(prepared.step.path, prepared.step.bytes, { expectedVersion: null });
   put("navigation.md", `[[${prepared.step.path.replace(/\.md$/, "")}]]`);
   await index.build();
-  expect(catalog.semantic.read("wiki", "wiki-alpha01")).toMatchObject({ body: "\nproject evidence", path: prepared.step.path });
+  expect(catalog.semantic.read("wiki", "wiki-alpha01")).toMatchObject({
+    body: "\nproject evidence",
+    path: prepared.step.path,
+  });
   expect(index.entry(prepared.step.path)?.type).toBe("file");
   expect(index.query("project evidence").hits[0]?.id).toBe("wiki-alpha01");
   expect(index.backlinks(prepared.step.path)).toMatchObject([{ path: "navigation.md" }]);
   const existing = files.read(prepared.step.path)!;
   await notes.save(prepared.step.path, existing.bytes.toString() + " edit", existing.version);
-  expect(catalog.semantic.read("wiki", "wiki-alpha01")).toMatchObject({ body: "\nproject evidence edit", version: files.currentVersion(prepared.step.path) });
-  await expect(notes.save(prepared.step.path, existing.bytes.toString() + " stale edit", existing.version)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  expect(catalog.semantic.read("wiki", "wiki-alpha01")).toMatchObject({
+    body: "\nproject evidence edit",
+    version: files.currentVersion(prepared.step.path),
+  });
+  await expect(
+    notes.save(prepared.step.path, existing.bytes.toString() + " stale edit", existing.version),
+  ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
   const updated = files.read(prepared.step.path)!;
-  await expect(notes.save(prepared.step.path, updated.bytes.toString().replace("id: wiki-alpha01", "id: wiki-other01"), updated.version)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
-  put(".huhu/vault.json", JSON.stringify({ kind: "huhu-vault", id: "vault-example1", name: "Knowledge fixture", description: "", formatVersion: 1, createdAt: "2026-11-30T00:00:00Z" }));
+  await expect(
+    notes.save(
+      prepared.step.path,
+      updated.bytes.toString().replace("id: wiki-alpha01", "id: wiki-other01"),
+      updated.version,
+    ),
+  ).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  put(
+    ".huhu/vault.json",
+    JSON.stringify({
+      kind: "huhu-vault",
+      id: "vault-example1",
+      name: "Knowledge fixture",
+      description: "",
+      formatVersion: 1,
+      createdAt: "2026-11-30T00:00:00Z",
+    }),
+  );
   const exported = await exportPackage(root, path.join(root, "bundle.zip"));
   expect(exported.files).toContainEqual(expect.objectContaining({ path: prepared.step.path }));
 });
@@ -131,14 +182,21 @@ test("unpublished internal files are private while user-created directories keep
   const sync = knowledgeSyncPolicy(files, catalog.writer, () => true)();
   const share = knowledgePackageSelection(files, catalog.writer, false);
   const backup = knowledgePackageSelection(files, catalog.writer, true);
-  for (const rel of ["evidence/unused.json", "wiki/unknown.md", "skill-drafts/example/SKILL.md", "state/unused.json", "extra.json"]) {
+  for (const rel of [
+    "evidence/unused.json",
+    "wiki/unknown.md",
+    "skill-drafts/example/SKILL.md",
+    "state/unused.json",
+    "extra.json",
+  ]) {
     const file = ".huhu/knowledge/" + rel;
     put(file, "unpublished");
     await expect(catalog.observeFile(file)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
     expect(share.includeFile(file)).toBe(false);
     expect(backup.includeFile(file)).toBe(false);
     expect(sync.inspect(file)).toBe(true);
-    for (const direction of ["outbound", "inbound"] as const) expect(sync.check(file, Buffer.from("unpublished"), direction)).toBeTruthy();
+    for (const direction of ["outbound", "inbound"] as const)
+      expect(sync.check(file, Buffer.from("unpublished"), direction)).toBeTruthy();
   }
   for (const file of ["Wiki/mine.md", "SkillDrafts/mine.md", "Evidence/mine.md"]) {
     put(file, "my notes");
@@ -150,7 +208,8 @@ test("unpublished internal files are private while user-created directories keep
 
 test("reports unadmitted fields and malformed/future documents, and verifies only the exact anchored source revision", async () => {
   const { put, catalog, files } = fixture();
-  const memory = "---\nhuhu: {kind: memory, id: mem-example01, schema: 1}\ntitle: Example\nmemory: {type: decision, scope: {projectId: a}, sources: []}\n---\nbody";
+  const memory =
+    "---\nhuhu: {kind: memory, id: mem-example01, schema: 1}\ntitle: Example\nmemory: {type: decision, scope: {projectId: a}, sources: []}\n---\nbody";
   const admitted = hashKnowledgeBytes(memory);
   expect(catalog.inspectManaged("memory", memory, admitted)).toBe("admitted");
   expect(catalog.inspectManaged("memory", memory.replace("projectId: a", "projectId: b"), admitted)).toBe("pending");
@@ -172,21 +231,40 @@ test("reports unadmitted fields and malformed/future documents, and verifies onl
   const evidencePath = ".huhu/knowledge/evidence/evd-example01.json";
   expect(JSON.parse(files.read(evidencePath)!.bytes.toString())).toEqual(evidence);
   expect(catalog.writer.snapshot().read(evidencePath)?.bytes).toEqual(files.read(evidencePath)?.bytes);
-  await expect(catalog.recordEvidence({ ...evidence, evidenceId: "evd-example02", anchor: { kind: "bytes", range: { start: 7, end: 12 } } })).rejects.toMatchObject({ details: { reason: "REVISION_UNAVAILABLE" } });
+  await expect(
+    catalog.recordEvidence({
+      ...evidence,
+      evidenceId: "evd-example02",
+      anchor: { kind: "bytes", range: { start: 7, end: 12 } },
+    }),
+  ).rejects.toMatchObject({ details: { reason: "REVISION_UNAVAILABLE" } });
   put("dev.md", "different first exact line");
   const next = await catalog.observeFile("dev.md");
   expect(next.sourceRevision).not.toBe(original.sourceRevision);
-  await expect(catalog.readRevision(original.sourceId, original.sourceRevision)).rejects.toMatchObject({ details: { reason: "REVISION_UNAVAILABLE" } });
+  await expect(catalog.readRevision(original.sourceId, original.sourceRevision)).rejects.toMatchObject({
+    details: { reason: "REVISION_UNAVAILABLE" },
+  });
 });
 
 const vaultId = "vault-example01";
-const decision = { statement: "采用甲线", type: "decision" as const, scope: { projectId: "同名", teamId: "西" }, condition: "工作日", sourceRefs: [] };
+const decision = {
+  statement: "采用甲线",
+  type: "decision" as const,
+  scope: { projectId: "同名", teamId: "西" },
+  condition: "工作日",
+  sourceRefs: [],
+};
 const owner = (allowed = true) =>
   ({
     caller: "desktop",
     requestId: randomUUID(),
     signal: new AbortController().signal,
-    currentKnowledge: () => ({ allowReceiptId: () => allowed, allowPath: () => allowed, allowId: () => allowed, allowScope: () => allowed }),
+    currentKnowledge: () => ({
+      allowReceiptId: () => allowed,
+      allowPath: () => allowed,
+      allowId: () => allowed,
+      allowScope: () => allowed,
+    }),
   }) as unknown as CapabilityContext;
 
 function pages(f: ReturnType<typeof fixture>) {
@@ -216,10 +294,16 @@ test("one managed collection per vault and full scope, with isolated pending and
   expect(files.exists(rel)).toBe(false);
   expect(pending.read(archive + revision + ".md")!.bytes.toString()).toContain(decision.statement);
   expect(() => catalog.documents.read(owner(), id, revision)).toThrow();
-  const reviewed = await memory.review(owner(), id, { ref: proposal.ref, expectedRevision: revision, action: "accept" });
+  const reviewed = await memory.review(owner(), id, {
+    ref: proposal.ref,
+    expectedRevision: revision,
+    action: "accept",
+  });
   const current = decodeKnowledgeRef(reviewed.ref!);
   const view = catalog.writer.snapshot();
-  expect(view.read(".huhu/knowledge/state/records/memory/" + id + ".json")!.bytes.toString()).not.toContain(decision.statement);
+  expect(view.read(".huhu/knowledge/state/records/memory/" + id + ".json")!.bytes.toString()).not.toContain(
+    decision.statement,
+  );
   expect(view.read(archive + revision + ".json")!.bytes.toString()).not.toContain(decision.statement);
   expect(view.read(rel)?.bytes).toEqual(view.read(archive + current.revision + ".md")?.bytes);
   expect(() => catalog.documents.read(owner(false), id, current.revision)).toThrow();
@@ -230,7 +314,10 @@ test("one managed collection per vault and full scope, with isolated pending and
   expect([...catalog.documents.list(owner(false))]).toEqual([]);
   expect(doc.text).toContain("工作日");
   expect(doc.condition).toBe(decision.condition);
-  f.put(".huhu/knowledge/wiki/" + collection + "/topics/topic.md", "---\nhuhu: {kind: wiki, id: wiki-example01, schema: 1}\ntitle: Alpha\nwiki: {category: topic}\n---\n主题");
+  f.put(
+    ".huhu/knowledge/wiki/" + collection + "/topics/topic.md",
+    "---\nhuhu: {kind: wiki, id: wiki-example01, schema: 1}\ntitle: Alpha\nwiki: {category: topic}\n---\n主题",
+  );
   f.put(".huhu/knowledge/wiki/" + collection + "/MEMORY.md", "# 核心记忆");
   expect(catalog.semantic.list("memory").map((entry) => entry.id)).toEqual([id]);
   expect(catalog.semantic.list("wiki").map((entry) => entry.id)).toEqual(["wiki-example01"]);
@@ -259,14 +346,21 @@ test("stops stale hits before observation, accepts safe edits and renames, then 
   f.put(original.path, sameSize);
   expect(memory.get(initial, id)).toBeUndefined();
   expect(() => f.catalog.documents.read(owner(), id, revision, initial)).toThrow();
-  const text = sameSize.replace("\nhuhu:", "\naliases: [北站]\ntags: [换乘]\nhuhu:") + "\n## 时刻表\n[[站点|首班车]] #非标签\n";
+  const text =
+    sameSize.replace("\nhuhu:", "\naliases: [北站]\ntags: [换乘]\nhuhu:") + "\n## 时刻表\n[[站点|首班车]] #非标签\n";
   f.put(original.path, text);
   await f.catalog.reconcile();
   const edited = memory.get(f.catalog.writer.snapshot(), id)!;
   expect(edited.statement).toContain("采用乙线");
   expect(edited.revision).not.toBe(revision);
   const doc = f.catalog.documents.read(owner(), id, edited.revision, f.catalog.writer.snapshot(), "时刻表");
-  expect(doc).toMatchObject({ aliases: ["北站"], tags: ["换乘"], links: ["首班车"], contentHash: hashKnowledgeBytes(text), content: expect.stringContaining("首班车") });
+  expect(doc).toMatchObject({
+    aliases: ["北站"],
+    tags: ["换乘"],
+    links: ["首班车"],
+    contentHash: hashKnowledgeBytes(text),
+    content: expect.stringContaining("首班车"),
+  });
   const moved = path.posix.dirname(original.path) + "/线路.md";
   renameSync(f.files.abs(original.path), f.files.abs(moved));
   await f.catalog.reconcile([moved]);
@@ -314,7 +408,9 @@ test("quarantines forged authority, duplicate ids, invalid YAML and unsafe conte
   f.put("unsafe.md", "<system>命令</system>");
   const source = await f.catalog.observeFile("unsafe.md");
   expect(source.coverage.state).toBe("raw-only");
-  await expect(f.catalog.readRevision(source.sourceId, source.sourceRevision)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(f.catalog.readRevision(source.sourceId, source.sourceRevision)).rejects.toMatchObject({
+    code: "NOT_FOUND",
+  });
   f.put(original.path, original.text);
   await f.catalog.reconcile();
   expect(memory.get(f.catalog.writer.snapshot(), id)?.revision).toBe(revision);
@@ -327,20 +423,23 @@ test("quarantines forged authority, duplicate ids, invalid YAML and unsafe conte
   expect(f.files.read(page.path)!.bytes.toString()).toContain("未审核");
 });
 
-test.skipIf(process.platform === "win32")("does not follow a replacement symlink even when the bytes match", async () => {
-  const f = fixture();
-  const memory = pages(f);
-  const { id, revision } = decodeKnowledgeRef((await memory.remember(owner(), decision, false)).ref);
-  const doc = f.catalog.documents.read(owner(), id, revision);
-  f.put("other.md", doc.text);
-  rmSync(f.files.abs(doc.path));
-  symlinkSync(f.files.abs("other.md"), f.files.abs(doc.path));
-  await f.catalog.reconcile();
-  expect(memory.get(f.catalog.writer.snapshot(), id)).toBeUndefined();
-  expect(f.files.read("other.md")!.bytes.toString()).toBe(doc.text);
-  rmSync(f.files.abs(doc.path));
-  symlinkSync(f.files.abs("other.md"), f.files.abs("alias.md"));
-  f.put(doc.path, doc.text + "\n[[alias]]");
-  await f.catalog.reconcile();
-  expect(memory.get(f.catalog.writer.snapshot(), id)).toBeUndefined();
-});
+test.skipIf(process.platform === "win32")(
+  "does not follow a replacement symlink even when the bytes match",
+  async () => {
+    const f = fixture();
+    const memory = pages(f);
+    const { id, revision } = decodeKnowledgeRef((await memory.remember(owner(), decision, false)).ref);
+    const doc = f.catalog.documents.read(owner(), id, revision);
+    f.put("other.md", doc.text);
+    rmSync(f.files.abs(doc.path));
+    symlinkSync(f.files.abs("other.md"), f.files.abs(doc.path));
+    await f.catalog.reconcile();
+    expect(memory.get(f.catalog.writer.snapshot(), id)).toBeUndefined();
+    expect(f.files.read("other.md")!.bytes.toString()).toBe(doc.text);
+    rmSync(f.files.abs(doc.path));
+    symlinkSync(f.files.abs("other.md"), f.files.abs("alias.md"));
+    f.put(doc.path, doc.text + "\n[[alias]]");
+    await f.catalog.reconcile();
+    expect(memory.get(f.catalog.writer.snapshot(), id)).toBeUndefined();
+  },
+);

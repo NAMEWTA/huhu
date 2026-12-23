@@ -21,7 +21,10 @@ test("S3：属性显示、只改属性不丢正文与其它键、改正文保留
   try {
     const file = path.join(vault, "属性.md");
     const extra = Array.from({ length: 16 }, (_, i) => `field${i}: 值${i}`).join("\n");
-    writeFileSync(file, `---\ntitle: 标题甲\ncount: 0\nflag: false\nzip: 007\ntags:\n  - a\n  - b\n${extra}\n---\n\n# 正文\n\n段落一\n`);
+    writeFileSync(
+      file,
+      `---\ntitle: 标题甲\ncount: 0\nflag: false\nzip: 007\ntags:\n  - a\n  - b\n${extra}\n---\n\n# 正文\n\n段落一\n`,
+    );
     await gotoNotes(page);
     await treeItem(page, "属性.md").click();
     await expect(prose(page)).toContainText("段落一", { timeout: 30_000 });
@@ -40,7 +43,13 @@ test("S3：属性显示、只改属性不丢正文与其它键、改正文保留
     await prose(page).getByText("段落一", { exact: true }).scrollIntoViewIfNeeded();
     expect(await scroll.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     await expect(prose(page).getByText("段落一", { exact: true })).toBeInViewport();
-    expect(await panel.evaluate((element) => element.compareDocumentPosition(document.querySelector('[data-testid="markdown-editor"] .ProseMirror')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+    expect(
+      await panel.evaluate(
+        (element) =>
+          element.compareDocumentPosition(document.querySelector('[data-testid="markdown-editor"] .ProseMirror')!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ).toBeTruthy();
     const inspector = page.getByRole("button", { name: "文档详情", exact: true });
     if ((await inspector.getAttribute("aria-expanded")) === "false") await inspector.click();
     await expect(page.getByTestId("note-inspector")).toBeVisible();
@@ -172,7 +181,9 @@ test("S3：坏 YAML 不被清空——面板给出诊断，源码里的原文保
     expect(readFileSync(file, "utf8")).toBe(bad); // 打开不改写
     await page.getByRole("tab", { name: "源码" }).click();
     await expect(page.getByTestId("editor-properties")).toHaveCount(0);
-    await expect(page.getByTestId("markdown-editor").locator(".cm-content").first()).toContainText("未闭合", { timeout: 20_000 });
+    await expect(page.getByTestId("markdown-editor").locator(".cm-content").first()).toContainText("未闭合", {
+      timeout: 20_000,
+    });
   } finally {
     await close();
   }
@@ -202,7 +213,13 @@ test("H01 BOM＋CRLF 笔记的 YAML 可读，编辑后逐字节保留文件格�
 test("H04 页面图标和封面通过 Vault 媒体路径显示本地图片", async () => {
   const { page, vault, close } = await openApp();
   try {
-    writeFileSync(path.join(vault, "封面 图.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+YhXYAAAAASUVORK5CYII=", "base64"));
+    writeFileSync(
+      path.join(vault, "封面 图.png"),
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+YhXYAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    );
     writeFileSync(path.join(vault, "图标封面.md"), "---\nicon: 封面 图.png\nbanner: 封面 图.png\n---\n\n正文\n");
     await gotoNotes(page);
     await treeItem(page, "图标封面.md").click();
@@ -217,7 +234,8 @@ test("H04 页面图标和封面通过 Vault 媒体路径显示本地图片", asy
   }
 });
 
-const titleInput = (panel: ReturnType<Page["getByTestId"]>) => panel.locator("textarea, input[type=text], input:not([type])").first();
+const titleInput = (panel: ReturnType<Page["getByTestId"]>) =>
+  panel.locator("textarea, input[type=text], input:not([type])").first();
 
 for (const [name, bom, eol] of [
   ["BOM", "\uFEFF", "\n"],
@@ -228,7 +246,8 @@ for (const [name, bom, eol] of [
     const { page, vault, close } = await openApp();
     try {
       const file = path.join(vault, "属性保真.md");
-      const original = bom + ["---", "title: 原题", "when: 2026-11", "zip: 007", "---", "", "# 正文", "", "段落", ""].join(eol);
+      const original =
+        bom + ["---", "title: 原题", "when: 2026-11", "zip: 007", "---", "", "# 正文", "", "段落", ""].join(eol);
       const read = () => readFileSync(file);
       writeFileSync(file, original);
       await gotoNotes(page);
@@ -250,8 +269,12 @@ for (const [name, bom, eol] of [
       await page.getByRole("tab", { name: "阅读" }).click();
       {
         const panel = await openNoteProperties(page);
-        await expect(panel.getByTestId("readonly-property-value").and(panel.locator('[data-key="title"]'))).toHaveText("详情改");
-        await expect(panel.getByTestId("readonly-property-value").and(panel.locator('[data-key="when"]'))).toHaveText("2026-11");
+        await expect(panel.getByTestId("readonly-property-value").and(panel.locator('[data-key="title"]'))).toHaveText(
+          "详情改",
+        );
+        await expect(panel.getByTestId("readonly-property-value").and(panel.locator('[data-key="when"]'))).toHaveText(
+          "2026-11",
+        );
         await expect(panel.locator("textarea, input, [contenteditable=true]")).toHaveCount(0);
       }
       expect(read()).toEqual(Buffer.from(afterBody));
@@ -264,7 +287,10 @@ for (const [name, bom, eol] of [
 test("B10：大纲只列解析树标题，并跳到第二个同名标题的实际位置", async () => {
   const { page, vault, close } = await openApp();
   try {
-    writeFileSync(path.join(vault, "大纲.md"), "\uFEFF---\n# YAML 伪标题\ntitle: 目录\n---\n\n## 重复\n\n```md\n# 围栏伪标题\n```\n\n**短标题**\n------\n\n## 重复\n");
+    writeFileSync(
+      path.join(vault, "大纲.md"),
+      "\uFEFF---\n# YAML 伪标题\ntitle: 目录\n---\n\n## 重复\n\n```md\n# 围栏伪标题\n```\n\n**短标题**\n------\n\n## 重复\n",
+    );
     await gotoNotes(page);
     await treeItem(page, "大纲.md").click();
     const editor = prose(page);
@@ -336,7 +362,11 @@ test("F02：Markdown、TXT 和 JSON 在显式转换前保留旧编码字节", as
   const fixtures = [
     { name: "旧笔记.md", bytes: Buffer.from([...chinese, 0x0a]), text: "你好\n" },
     { name: "旧文本.txt", bytes: Buffer.from([...chinese, 0x0a]), text: "你好\n" },
-    { name: "旧数据.json", bytes: Buffer.concat([Buffer.from('{"text":"'), Buffer.from(chinese), Buffer.from('"}\n')]), text: '{"text":"你好"}\n' },
+    {
+      name: "旧数据.json",
+      bytes: Buffer.concat([Buffer.from('{"text":"'), Buffer.from(chinese), Buffer.from('"}\n')]),
+      text: '{"text":"你好"}\n',
+    },
   ];
   try {
     for (const { name, bytes } of fixtures) writeFileSync(path.join(vault, name), bytes);
@@ -345,7 +375,9 @@ test("F02：Markdown、TXT 和 JSON 在显式转换前保留旧编码字节", as
       const file = path.join(vault, name);
       await treeItem(page, name).click();
       await expect(page.getByTestId("file-encoding-unsupported")).toBeVisible();
-      await expect(page.locator(".ProseMirror[contenteditable=true], .cm-content[contenteditable=true]")).toHaveCount(0);
+      await expect(page.locator(".ProseMirror[contenteditable=true], .cm-content[contenteditable=true]")).toHaveCount(
+        0,
+      );
       const convert = page.getByRole("button", { name: "转换并保存为 UTF-8" });
       const preview = page.getByRole("button", { name: "预览解码" });
       await expect(preview).toBeDisabled();
@@ -374,7 +406,10 @@ test("U03 标签仅来自 YAML，受管属性在富文本中只读", async () =>
     writeFileSync(path.join(vault, "单值标签.md"), "---\ntags: 单值\n---\n\n正文 #正文标签\n");
     writeFileSync(path.join(vault, "数组标签.md"), "---\ntags: [单值, 数组, 7, false]\n---\n\n正文\n");
     writeFileSync(path.join(vault, "普通正文.md"), "正文 #正文标签\n");
-    writeFileSync(path.join(vault, "受管.md"), "---\nhuhu: {kind: memory, id: memory-demo}\nmemory: {revision: r1}\ntitle: 可修改\n---\n\n受管正文\n");
+    writeFileSync(
+      path.join(vault, "受管.md"),
+      "---\nhuhu: {kind: memory, id: memory-demo}\nmemory: {revision: r1}\ntitle: 可修改\n---\n\n受管正文\n",
+    );
     await gotoNotes(page);
     await page.getByTestId("notes-section-tags").click();
     const rows = page.getByTestId("notes-explorer-tree");
@@ -389,7 +424,9 @@ test("U03 标签仅来自 YAML，受管属性在富文本中只读", async () =>
     await page.getByTestId("notes-section-all").click();
     await treeItem(page, "受管.md").click();
     const panel = await openNoteProperties(page);
-    await expect(panel.locator('[data-testid="readonly-property-row"][data-key="huhu"]')).toContainText("由记忆服务维护");
+    await expect(panel.locator('[data-testid="readonly-property-row"][data-key="huhu"]')).toContainText(
+      "由记忆服务维护",
+    );
     await expect(panel.locator('[data-testid="readonly-property-row"][data-key="memory"]')).toBeVisible();
     await expect(panel.locator('textarea[data-key="title"]')).toBeEditable();
   } finally {

@@ -42,7 +42,11 @@ export function MailSearch({
   const [selection, setSelection] = useState(0);
   const [loadingTarget, setLoadingTarget] = useState(false);
   const [locationError, setLocationError] = useState("");
-  const [response, setResponse] = useState<{ query: typeof emptyQuery; sourceRevision: string; page: MailSearchPage | null }>();
+  const [response, setResponse] = useState<{
+    query: typeof emptyQuery;
+    sourceRevision: string;
+    page: MailSearchPage | null;
+  }>();
   const current = response?.query === query && response.sourceRevision === sourceRevision ? response : undefined;
   const { text, offset } = query;
   const match = text.trim().replace(/\s+/g, " ");
@@ -56,7 +60,11 @@ export function MailSearch({
     const timer = setTimeout(
       () => {
         engine
-          .call<MailSearchPage>("mail.conversations.search", { text: match, offset, limit: searchLimit }, { signal: request.signal })
+          .call<MailSearchPage>(
+            "mail.conversations.search",
+            { text: match, offset, limit: searchLimit },
+            { signal: request.signal },
+          )
           .then((page) => {
             if (!request.signal.aborted) setResponse({ query, sourceRevision, page });
           })
@@ -160,7 +168,8 @@ export function MailSearch({
             setLocationError("");
           }}
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !hits.length || loadingTarget) return;
+            if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !hits.length || loadingTarget)
+              return;
             if (event.key === "Enter") {
               event.preventDefault();
               if (hits[selection]) void choose(hits[selection].target);
@@ -187,22 +196,38 @@ export function MailSearch({
                       : `找到 ${page.total} 封邮件`
                   : "搜索范围取决于各邮箱已同步的历史。"}
         </p>
-        <ul id={`${id}-results`} role="listbox" aria-label="邮件搜索结果" className="hu-mail-search-results" hidden={!hits.length}>
+        <ul
+          id={`${id}-results`}
+          role="listbox"
+          aria-label="邮件搜索结果"
+          className="hu-mail-search-results"
+          hidden={!hits.length}
+        >
           {hits.map((hit, index) => {
             const owner = accounts.find(({ accountId }) => accountId === hit.target.accountId);
             const identity = hit.target.source === "sent" ? hit.target.operationId : hit.target.localMessageId;
             const sender = hit.senderNames.join("、") || hit.participants.join("、");
             return (
               <li key={identity} role="presentation">
-                <ContentButton variant="option" id={`${id}-hit-${index}`} aria-selected={index === selection} onClick={() => void choose(hit.target)}>
+                <ContentButton
+                  variant="option"
+                  id={`${id}-hit-${index}`}
+                  aria-selected={index === selection}
+                  onClick={() => void choose(hit.target)}
+                >
                   <span className="hu-mail-search-result">
-                    <MailAvatar name={sender || owner?.definition.settings.email || ""} group={hit.participants.length > 1} />
+                    <MailAvatar
+                      name={sender || owner?.definition.settings.email || ""}
+                      group={hit.participants.length > 1}
+                    />
                     <span className="hu-mail-search-result-label">
                       <span className="hu-mail-contact-heading">
                         <strong title={hit.subject || "无主题"}>{highlight(hit.subject || "无主题", match)}</strong>
                         <MailTime date={hit.date} zone={zone} />
                       </span>
-                      <span>{owner?.definition.settings.label || owner?.definition.settings.email || hit.target.accountId}</span>
+                      <span>
+                        {owner?.definition.settings.label || owner?.definition.settings.email || hit.target.accountId}
+                      </span>
                       {sender && <span>{highlight(sender, match)}</span>}
                       {hit.excerpt && <span>{highlight(hit.excerpt, match)}</span>}
                     </span>

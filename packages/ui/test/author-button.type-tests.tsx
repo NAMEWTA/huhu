@@ -61,7 +61,18 @@ void UI.Popover;
 // @ts-expect-error 内联录入框不能重设焦点。
 <UI.EntryInput className="private-entry" />;
 // @ts-expect-error 共享分隔条只接受具名变体和业务数据。
-<UI.AdjustableSeparator label="宽度" controls="pane" min={10} max={100} value={40} step={10} edge="start" onChange={() => undefined} onReset={() => undefined} style={{ color: "red" }} />;
+<UI.AdjustableSeparator
+  label="宽度"
+  controls="pane"
+  min={10}
+  max={100}
+  value={40}
+  step={10}
+  edge="start"
+  onChange={() => undefined}
+  onReset={() => undefined}
+  style={{ color: "red" }}
+/>;
 // @ts-expect-error 滑动行不能透传私有类。
 <UI.SwipeActionRow className="private-row" label="记录" onDelete={() => undefined}>
   内容

@@ -1,5 +1,16 @@
 import { createHash, randomUUID } from "node:crypto";
-import { accessSync, constants, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmdirSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
@@ -12,11 +23,17 @@ function leaseDirectory(realRoot: string) {
   const home = os.userInfo().homedir;
   if (!path.isAbsolute(home)) throw new Error("无法定位保险箱导出租约目录");
   const base = realpathSync.native(home);
-  const cache = process.platform === "win32" ? ["AppData", "Local"] : process.platform === "darwin" ? ["Library", "Caches"] : [".cache"];
+  const cache =
+    process.platform === "win32"
+      ? ["AppData", "Local"]
+      : process.platform === "darwin"
+        ? ["Library", "Caches"]
+        : [".cache"];
   const parts = [...cache, "huhu", "safe-export-leases", createHash("sha256").update(realRoot).digest("hex")];
   const dir = path.join(base, ...parts);
   const relative = path.relative(realRoot, dir);
-  if (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(".." + path.sep)) throw new Error("保险箱导出租约需要资料库外的缓存目录");
+  if (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(".." + path.sep))
+    throw new Error("保险箱导出租约需要资料库外的缓存目录");
 
   // Reject links or junctions before recursive mkdir can follow one into a read-only Vault.
   // Writers must also verify the existing parent before treating a missing lease directory as idle.

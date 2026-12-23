@@ -25,7 +25,11 @@ const fixture = vi.hoisted(() => ({
 
 vi.mock("@huhu/plugin-automations/engine", async (original) => {
   const plugin = await original<typeof import("@huhu/plugin-automations/engine")>();
-  return { ...plugin, apply: ((ctx, api, options) => plugin.apply(ctx, api, { ...options, now: () => fixture.now })) satisfies typeof plugin.apply };
+  return {
+    ...plugin,
+    apply: ((ctx, api, options) =>
+      plugin.apply(ctx, api, { ...options, now: () => fixture.now })) satisfies typeof plugin.apply,
+  };
 });
 
 vi.mock("@huhu/plugin-homecli/engine", async (original) => {
@@ -59,7 +63,13 @@ async function call<T>(engine: RunningEngine, capability: string, input: object,
   const response = await fetch(`http://127.0.0.1:${engine.port}/api/v1/call`, {
     method: "POST",
     headers: { authorization: `Bearer ${engine.rendererToken}`, "content-type": "application/json" },
-    body: JSON.stringify({ capability, input, requestId: randomUUID(), idempotencyKey: intentKey ?? randomUUID(), intentKey }),
+    body: JSON.stringify({
+      capability,
+      input,
+      requestId: randomUUID(),
+      idempotencyKey: intentKey ?? randomUUID(),
+      intentKey,
+    }),
   });
   const body = await response.text();
   const parsed = JSON.parse(body) as { ok: boolean; data: T };
@@ -120,7 +130,8 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
         try {
           seedPluginPreferences(dir, { homecli: true });
           const running = (engine = await boot({ vaultPath: dir, create: true }));
-          const [space] = (await call<{ id: string; revision: number }[]>(running, "homecli.workspaces.local.list", {})).data;
+          const [space] = (await call<{ id: string; revision: number }[]>(running, "homecli.workspaces.local.list", {}))
+            .data;
           reconcile.mockClear();
           const session = (
             await call<{ id: string }>(running, "homecli.sessions.launch", {
@@ -140,8 +151,11 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
           corePid = pid!;
           endpoint = core.endpoint;
           const coreClient = core.connected!;
-          const terminalList = () => coreClient.call<{ terminals: { state: string; labels?: Record<string, string> }[] }>("terminal.list", {});
-          const liveTerminals = (await terminalList()).terminals.filter(({ state, labels }) => state === "live" && labels?.["huhu.session"] === session.id);
+          const terminalList = () =>
+            coreClient.call<{ terminals: { state: string; labels?: Record<string, string> }[] }>("terminal.list", {});
+          const liveTerminals = (await terminalList()).terminals.filter(
+            ({ state, labels }) => state === "live" && labels?.["huhu.session"] === session.id,
+          );
           expect(liveTerminals).toHaveLength(1);
           expect(fixtureProcessRunning(shellPid)).toBe(true);
           // The initial Core subscription schedules a terminal.list of its own.
@@ -156,7 +170,14 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
             target: { kind: "homecli-observation", id: session.id },
             intent: "enabled",
             trigger: { kind: "interval", every: 1, unit: "seconds" },
-            params: { title, condition: "running", seconds: 1, stopAtTerminal: false, repeat: true, effect: "notification" },
+            params: {
+              title,
+              condition: "running",
+              seconds: 1,
+              stopAtTerminal: false,
+              repeat: true,
+              effect: "notification",
+            },
             intentId,
           });
           await expect.poll(() => !!observations).toBe(true);
@@ -170,10 +191,20 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
             const configuration = scheduler.plans.executionPlan(db, record).configuration!;
             for (let i = 0; i < historyCount; i++) {
               const stamp = new Date(Date.UTC(2030, 0, 1) + 1000 * i).toISOString();
-              insertOccurrence(db, record.plan, configuration, null, original.occurrence.createdBy, { trigger: "scheduled", scheduledFor: stamp, slotKey: stamp }, "UTC", Date.parse(stamp), {
-                state: "missed",
-                reason: "outside-schedule-window",
-              });
+              insertOccurrence(
+                db,
+                record.plan,
+                configuration,
+                null,
+                original.occurrence.createdBy,
+                { trigger: "scheduled", scheduledFor: stamp, slotKey: stamp },
+                "UTC",
+                Date.parse(stamp),
+                {
+                  state: "missed",
+                  reason: "outside-schedule-window",
+                },
+              );
             }
           });
           const sample = async (clients: number, priorOccurrences: number) => {
@@ -189,19 +220,34 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
             const wakes = tick.mock.calls.length;
             fixture.now = new Date(fixture.now.getTime() + 1_000);
             await realTick.call(observations);
-            if (clients) await expect.poll(() => viewers.map(({ notices }) => notices.length)).toEqual(viewers.map(() => 1));
+            if (clients)
+              await expect.poll(() => viewers.map(({ notices }) => notices.length)).toEqual(viewers.map(() => 1));
             const historyReads = history.mock.calls.length;
             const results = await Promise.all(
               viewers.map(async ({ notices }) => {
                 const [catalogue, page] = await Promise.all([
-                  call<{ plans: PlanSummary[] }>(running, "automations.plans.list", { limit: 1, actionId: "homecli.observe.status" }),
-                  call<{ occurrences: Occurrence[]; nextCursor: string | null }>(running, "automations.plans.history", { planId: plan.planId, limit: 5 }),
+                  call<{ plans: PlanSummary[] }>(running, "automations.plans.list", {
+                    limit: 1,
+                    actionId: "homecli.observe.status",
+                  }),
+                  call<{ occurrences: Occurrence[]; nextCursor: string | null }>(running, "automations.plans.history", {
+                    planId: plan.planId,
+                    limit: 5,
+                  }),
                 ]);
-                expect(catalogue.data.plans).toMatchObject([{ planId: plan.planId, revision: plan.revision, lastOccurrence: { state: "completed" } }]);
-                expect(page.data.occurrences[0]?.occurrenceId).toBe(catalogue.data.plans[0]?.lastOccurrence?.occurrenceId);
+                expect(catalogue.data.plans).toMatchObject([
+                  { planId: plan.planId, revision: plan.revision, lastOccurrence: { state: "completed" } },
+                ]);
+                expect(page.data.occurrences[0]?.occurrenceId).toBe(
+                  catalogue.data.plans[0]?.lastOccurrence?.occurrenceId,
+                );
                 expect(page.data.occurrences).toHaveLength(Math.min(5, historyCount + priorOccurrences + 2));
                 expect(Boolean(page.data.nextCursor)).toBe(historyCount + priorOccurrences + 2 > 5);
-                return { historyRows: page.data.occurrences.length, responseBytes: catalogue.bytes + page.bytes, notificationFrameBytes: notices[0]!.bytes };
+                return {
+                  historyRows: page.data.occurrences.length,
+                  responseBytes: catalogue.bytes + page.bytes,
+                  notificationFrameBytes: notices[0]!.bytes,
+                };
               }),
             );
             const terminalLists = rpc.mock.calls.filter(([method]) => method === "terminal.list").length;
@@ -214,10 +260,23 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
             expect(terminalLists).toBeGreaterThan(0);
             expect(notifications).toBe(1);
             if (assertCosts) expect(historyReads).toBe(0);
-            expect(new Set(viewers.flatMap(({ notices }) => notices.map(({ id }) => id))).size).toBe(Number(clients > 0));
-            const current = (await call<{ plans: PlanSummary[] }>(running, "automations.plans.list", { limit: 1, actionId: "homecli.observe.status" })).data.plans.find(({ planId }) => planId === plan.planId)!;
+            expect(new Set(viewers.flatMap(({ notices }) => notices.map(({ id }) => id))).size).toBe(
+              Number(clients > 0),
+            );
+            const current = (
+              await call<{ plans: PlanSummary[] }>(running, "automations.plans.list", {
+                limit: 1,
+                actionId: "homecli.observe.status",
+              })
+            ).data.plans.find(({ planId }) => planId === plan.planId)!;
             const id = current.lastOccurrence!.occurrenceId;
-            const { occurrence } = (await call<{ occurrence: { timing: { scheduledFor: string }; actualAt: string; state: string } }>(running, "automations.plans.readOccurrence", { occurrenceId: id })).data;
+            const { occurrence } = (
+              await call<{ occurrence: { timing: { scheduledFor: string }; actualAt: string; state: string } }>(
+                running,
+                "automations.plans.readOccurrence",
+                { occurrenceId: id },
+              )
+            ).data;
             expect(occurrence.state).toBe("completed");
             const dueErrorMs = Date.parse(occurrence.actualAt) - Date.parse(occurrence.timing.scheduledFor);
             expect(dueErrorMs).toBeGreaterThanOrEqual(0);
@@ -239,7 +298,12 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
               wallMs,
               engineCpuMs: (used.user + used.system) / 1000,
               engineRssBytes: process.memoryUsage.rss(),
-              core: { queryCounts, cpuTicks: after.cpuTicks - before.cpuTicks, rssBytes: after.rssBytes, voluntaryContextSwitches: after.voluntaryContextSwitches - before.voluntaryContextSwitches },
+              core: {
+                queryCounts,
+                cpuTicks: after.cpuTicks - before.cpuTicks,
+                rssBytes: after.rssBytes,
+                voluntaryContextSwitches: after.voluntaryContextSwitches - before.voluntaryContextSwitches,
+              },
             };
           };
           const one = await sample(1, 0);
@@ -256,7 +320,15 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
           try {
             await fixtureCore()?.stop({ requireConfirmation: true });
             if (corePid && endpoint) {
-              await expect.poll(() => !existsSync(endpoint!) && !fixtureProcessRunning(corePid!) && !!shellPid && !fixtureProcessRunning(shellPid)).toBe(true);
+              await expect
+                .poll(
+                  () =>
+                    !existsSync(endpoint!) &&
+                    !fixtureProcessRunning(corePid!) &&
+                    !!shellPid &&
+                    !fixtureProcessRunning(shellPid),
+                )
+                .toBe(true);
               cleanup.push({ historyCount, socketRemoved: true, coreReaped: true, sessionReaped: true });
             }
           } finally {

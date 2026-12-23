@@ -44,7 +44,9 @@ export function planMatches(plan: PlanSummary, state?: State): boolean {
     case "failed":
       return last === "failed";
     case "attention":
-      return plan.needsAttention === true || plan.availability.state === "blocked" || last === "failed" || last === "unknown";
+      return (
+        plan.needsAttention === true || plan.availability.state === "blocked" || last === "failed" || last === "unknown"
+      );
     case "enabled":
     case "paused":
       return plan.intent === state;
@@ -90,10 +92,18 @@ export function filterPlanPage(
       (!plugin || plan.source.plugin === plugin) &&
       (!action || plan.action.capability === action) &&
       planMatches(plan, state) &&
-      (!search || [plan.title, planSourceName(plan.source.plugin), plan.source.object.id, plan.action.summary, plan.action.object.id].some((value) => value.toLowerCase().includes(search))),
+      (!search ||
+        [
+          plan.title,
+          planSourceName(plan.source.plugin),
+          plan.source.object.id,
+          plan.action.summary,
+          plan.action.object.id,
+        ].some((value) => value.toLowerCase().includes(search))),
   );
   const compareKeys = (left: string, right: string) => compare(left, right) * (order === "recent" ? -1 : 1);
-  const compareRows = (a: PlanSummary, b: PlanSummary) => compareKeys(key(a, order), key(b, order)) || compare(a.planId, b.planId);
+  const compareRows = (a: PlanSummary, b: PlanSummary) =>
+    compareKeys(key(a, order), key(b, order)) || compare(a.planId, b.planId);
   const boundary = order === "id" || !cursor ? null : decodeCursor(cursor, order);
   const page = rows.sort(compareRows).filter((plan) => {
     if (!cursor) return true;
@@ -111,7 +121,13 @@ export function filterPlanPage(
 function decodeCursor(cursor: string, order: Order): [string, string] | null {
   try {
     const value: unknown = JSON.parse(cursor);
-    if (Array.isArray(value) && value.length === 3 && value[0] === order && typeof value[1] === "string" && typeof value[2] === "string") {
+    if (
+      Array.isArray(value) &&
+      value.length === 3 &&
+      value[0] === order &&
+      typeof value[1] === "string" &&
+      typeof value[2] === "string"
+    ) {
       return [value[1], value[2]];
     }
   } catch {

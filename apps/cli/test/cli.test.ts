@@ -1,5 +1,10 @@
 import { seedPluginPreferences } from "../../engine/test/fixtures/plugin-preferences.js";
-import { issueMcpCredential, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
+import {
+  issueMcpCredential,
+  mcpRequest,
+  mcpRpc,
+  openMcpSession,
+} from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { randomUUID } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -38,7 +43,11 @@ async function allowTools(e: RunningEngine, ...names: string[]) {
     const response = await fetch(`http://127.0.0.1:${e.port}/api/v1/call`, {
       method: "POST",
       headers: { authorization: `Bearer ${e.rendererToken}`, "content-type": "application/json" },
-      body: JSON.stringify({ capability: "gateway.update", input: { capability, exposed: true }, requestId: `allow-${capability}` }),
+      body: JSON.stringify({
+        capability: "gateway.update",
+        input: { capability, exposed: true },
+        requestId: `allow-${capability}`,
+      }),
     });
     expect(await response.json()).toMatchObject({ ok: true });
   }
@@ -60,7 +69,12 @@ describe("CLI", () => {
     engines.push(source);
     await allowTools(source, "tasks.create");
     const task = { title: "源 Vault 的合成任务" };
-    const made = await source.dispatcher.call("cli", { capability: "tasks.create", requestId: randomUUID(), intentKey: "copy-source-intent", input: task });
+    const made = await source.dispatcher.call("cli", {
+      capability: "tasks.create",
+      requestId: randomUUID(),
+      intentKey: "copy-source-intent",
+      input: task,
+    });
     if (!made.ok || !made.opId) throw new Error("源 Vault 缺少测试操作");
 
     const copy = tmp();
@@ -82,7 +96,11 @@ describe("CLI", () => {
     const looked = capture();
     expect(await run(["operation", made.opId, "--vault", copy, "--json"], looked.io)).toBe(1);
     expect(JSON.parse(looked.out.join(""))).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
-    const inventory = await source.dispatcher.call("desktop", { capability: "tasks.list", requestId: randomUUID(), input: {} });
+    const inventory = await source.dispatcher.call("desktop", {
+      capability: "tasks.list",
+      requestId: randomUUID(),
+      input: {},
+    });
     expect(inventory).toMatchObject({ ok: true, data: [{ title: task.title }] });
   }, 25_000);
 
@@ -93,11 +111,25 @@ describe("CLI", () => {
     engines.push(e);
     await allowTools(e, "tasks.create");
     const tsx = createRequire(import.meta.url).resolve("tsx/cli");
-    const cli = spawn(process.execPath, [tsx, path.resolve(import.meta.dirname, "../src/bin.ts"), "call", "tasks.create", "--input-file", "-", "--vault", dir, "--json"], {
-      stdio: ["pipe", "pipe", "pipe"],
-      windowsHide: true,
-      timeout: 15_000,
-    });
+    const cli = spawn(
+      process.execPath,
+      [
+        tsx,
+        path.resolve(import.meta.dirname, "../src/bin.ts"),
+        "call",
+        "tasks.create",
+        "--input-file",
+        "-",
+        "--vault",
+        dir,
+        "--json",
+      ],
+      {
+        stdio: ["pipe", "pipe", "pipe"],
+        windowsHide: true,
+        timeout: 15_000,
+      },
+    );
     const closed = new Promise<number | null>((resolve, reject) => {
       cli.once("close", resolve);
       cli.once("error", reject);
@@ -129,7 +161,11 @@ describe("CLI", () => {
     const request = async (route: string, bearer: string, payload?: unknown) => {
       const response = await fetch(`http://127.0.0.1:${e.port}${route}`, {
         method: payload === undefined ? "GET" : "POST",
-        headers: { authorization: `Bearer ${bearer}`, accept: "application/json, text/event-stream", "content-type": "application/json" },
+        headers: {
+          authorization: `Bearer ${bearer}`,
+          accept: "application/json, text/event-stream",
+          "content-type": "application/json",
+        },
         ...(payload !== undefined && { body: JSON.stringify(payload) }),
       });
       return await response.json();
@@ -142,14 +178,27 @@ describe("CLI", () => {
     expect(await request(query, e.cliToken)).toMatchObject({ ok: true, data: { state: "completed", result: first } });
     const mcpToken = await issueMcpCredential(e);
     expect(await request(query, mcpToken)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
-    expect(await cli("operation", "--capability", "tasks.create", "--intent-key", key)).toMatchObject({ ok: true, data: { state: "completed", result: first } });
-    const mismatch = await cli("call", "tasks.create", "--input-json", JSON.stringify({ title: "改写输入" }), "--intent-key", key);
+    expect(await cli("operation", "--capability", "tasks.create", "--intent-key", key)).toMatchObject({
+      ok: true,
+      data: { state: "completed", result: first },
+    });
+    const mismatch = await cli(
+      "call",
+      "tasks.create",
+      "--input-json",
+      JSON.stringify({ title: "改写输入" }),
+      "--intent-key",
+      key,
+    );
     expect(mismatch).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
 
     const client = new Client({ name: "intent-fixture", version: "1.0" });
     const second = new Client({ name: "second-intent-fixture", version: "1.0" });
     const endpoint = `http://127.0.0.1:${e.port}/mcp`;
-    const transport = () => new StreamableHTTPClientTransport(new URL(endpoint), { requestInit: { headers: { authorization: `Bearer ${mcpToken}` } } });
+    const transport = () =>
+      new StreamableHTTPClientTransport(new URL(endpoint), {
+        requestInit: { headers: { authorization: `Bearer ${mcpToken}` } },
+      });
     try {
       await Promise.all([client.connect(transport()), second.connect(transport())]);
       await client.listTools();
@@ -157,7 +206,9 @@ describe("CLI", () => {
       const firstMcp = CallToolResultSchema.parse(await client.callTool(params));
       expect(await client.callTool(params)).toEqual(firstMcp);
       const firstMcpReceipt = `huhu://operations/${firstMcp.structuredContent?.opId}`;
-      expect((await second.readResource({ uri: firstMcpReceipt })).contents[0]).toMatchObject({ text: expect.stringContaining('"NOT_FOUND"') });
+      expect((await second.readResource({ uri: firstMcpReceipt })).contents[0]).toMatchObject({
+        text: expect.stringContaining('"NOT_FOUND"'),
+      });
       const secondResult = CallToolResultSchema.parse(await second.callTool(params));
       expect(secondResult.structuredContent).toMatchObject({ opId: expect.any(String) });
       expect(secondResult.structuredContent?.opId).not.toBe(firstMcp.structuredContent?.opId);
@@ -176,8 +227,12 @@ describe("CLI", () => {
       expect(firstMcpId).not.toBe(first.opId);
       const resource = await client.readResource({ uri: `huhu://operations/${firstMcpId}` });
       expect(resource.contents[0]).toMatchObject({ text: expect.stringContaining('"state":"completed"') });
-      expect((await client.readResource({ uri: `huhu://operations/${id}` })).contents[0]).toMatchObject({ text: expect.stringContaining('"NOT_FOUND"') });
-      const readHttp = async (opId: unknown) => ReadResourceResultSchema.parse(await httpRpc("resources/read", { uri: `huhu://operations/${opId}` })).contents[0];
+      expect((await client.readResource({ uri: `huhu://operations/${id}` })).contents[0]).toMatchObject({
+        text: expect.stringContaining('"NOT_FOUND"'),
+      });
+      const readHttp = async (opId: unknown) =>
+        ReadResourceResultSchema.parse(await httpRpc("resources/read", { uri: `huhu://operations/${opId}` }))
+          .contents[0];
       expect(await readHttp(id)).toMatchObject({ text: expect.stringContaining('"state":"completed"') });
       expect(await readHttp(firstMcpId)).toMatchObject({ text: expect.stringContaining('"NOT_FOUND"') });
     } finally {
@@ -196,7 +251,15 @@ describe("CLI", () => {
     let mode: "string" | "array" = "string";
     const server = createSharedMcp(
       {
-        list: () => [{ name: "fixture.summary", plugin: "fixture", scope: "read", input: { type: "object" }, output: mode === "string" ? { type: "string" } : { type: "array", items: { type: "string" } } }],
+        list: () => [
+          {
+            name: "fixture.summary",
+            plugin: "fixture",
+            scope: "read",
+            input: { type: "object" },
+            output: mode === "string" ? { type: "string" } : { type: "array", items: { type: "string" } },
+          },
+        ],
         callTool: async () => ({ ok: true, data: mode === "string" ? "brief" : ["brief"] }),
         call: async () => ({ ok: true, data: null }),
       },
@@ -207,11 +270,21 @@ describe("CLI", () => {
     try {
       await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
       const input = { name: "fixture_summary", arguments: {} };
-      expect((await client.listTools()).tools).toMatchObject([{ name: input.name, outputSchema: { properties: { data: { type: "string" } } } }]);
-      expect(await client.callTool(input)).toMatchObject({ structuredContent: { data: "brief" }, content: [{ type: "text", text: '"brief"' }] });
+      expect((await client.listTools()).tools).toMatchObject([
+        { name: input.name, outputSchema: { properties: { data: { type: "string" } } } },
+      ]);
+      expect(await client.callTool(input)).toMatchObject({
+        structuredContent: { data: "brief" },
+        content: [{ type: "text", text: '"brief"' }],
+      });
       mode = "array";
-      expect((await client.listTools()).tools).toMatchObject([{ name: input.name, outputSchema: { properties: { data: { type: "array" } } } }]);
-      expect(await client.callTool(input)).toMatchObject({ structuredContent: { data: ["brief"] }, content: [{ type: "text", text: '["brief"]' }] });
+      expect((await client.listTools()).tools).toMatchObject([
+        { name: input.name, outputSchema: { properties: { data: { type: "array" } } } },
+      ]);
+      expect(await client.callTool(input)).toMatchObject({
+        structuredContent: { data: ["brief"] },
+        content: [{ type: "text", text: '["brief"]' }],
+      });
     } finally {
       await client.close();
       await server.close();
@@ -275,7 +348,12 @@ describe("CLI", () => {
     ] as const;
     for (const [file, message] of cases) {
       const c = capture();
-      expect(await run(["call", "vault.info", "--input-file", file, "--vault", path.join(dir, "missing-vault"), "--json"], c.io)).toBe(2);
+      expect(
+        await run(
+          ["call", "vault.info", "--input-file", file, "--vault", path.join(dir, "missing-vault"), "--json"],
+          c.io,
+        ),
+      ).toBe(2);
       expect(c.out).toEqual([]);
       expect(c.err).toEqual([message]);
     }
@@ -335,13 +413,20 @@ describe("CLI", () => {
     const rpc = async (route: string, body: unknown, token = e.rendererToken) => {
       const response = await fetch("http://127.0.0.1:" + e.port + route, {
         method: "POST",
-        headers: { authorization: "Bearer " + token, "content-type": "application/json", accept: "application/json, text/event-stream" },
+        headers: {
+          authorization: "Bearer " + token,
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+        },
         body: JSON.stringify(body),
       });
       expect(response.status).toBe(200);
       return response.json();
     };
-    const desktop = async (name: string, input: unknown = {}) => CapabilityResultSchema.parse(await rpc("/api/v1/call", { capability: name, input, requestId: randomUUID(), idempotencyKey: randomUUID() }));
+    const desktop = async (name: string, input: unknown = {}) =>
+      CapabilityResultSchema.parse(
+        await rpc("/api/v1/call", { capability: name, input, requestId: randomUUID(), idempotencyKey: randomUUID() }),
+      );
     const endpoint = `http://127.0.0.1:${e.port}/mcp`;
     const mcpToken = await issueMcpCredential(e);
     let httpSession: string;
@@ -373,7 +458,11 @@ describe("CLI", () => {
       else expect(entry).toBeUndefined();
       expect(await desktop("gateway.check", { capability })).toMatchObject({
         ok: true,
-        data: { found, availability, identities: ["cli", "mcp", "http"].map((identity) => ({ identity, allowed: false })) },
+        data: {
+          found,
+          availability,
+          identities: ["cli", "mcp", "http"].map((identity) => ({ identity, allowed: false })),
+        },
       });
       const cli = capture();
       expect(await run(["capabilities", "list", "--vault", vault, "--json"], cli.io)).toBe(0);
@@ -388,7 +477,9 @@ describe("CLI", () => {
       if (found) {
         checkToolError(httpReply.result);
       } else {
-        expect(httpReply).toMatchObject({ error: { code: ErrorCode.InvalidParams, data: { ...error, details: { reason: "unknown-entry" } } } });
+        expect(httpReply).toMatchObject({
+          error: { code: ErrorCode.InvalidParams, data: { ...error, details: { reason: "unknown-entry" } } },
+        });
       }
     };
     const missing = { code: "CAPABILITY_NOT_FOUND" };
@@ -448,7 +539,11 @@ describe("CLI", () => {
     const create = ["tasks", "create", "--title", "写周报", "--folder", "root", "--intent-key", randomUUID()];
     const created2 = await run1(...create);
     expect(created2.code).toBe(0);
-    expect(created2.out.data).toMatchObject({ type: "human", status: "open", origin: { kind: "external", caller: "cli" } });
+    expect(created2.out.data).toMatchObject({
+      type: "human",
+      status: "open",
+      origin: { kind: "external", caller: "cli" },
+    });
     expect(await run1(...create)).toEqual(created2);
     const { id, version } = created2.out.data as { id: string; version: string };
     const complete = ["tasks", "status", id, "completed", "--expected-version", version, "--intent-key", randomUUID()];
@@ -461,7 +556,12 @@ describe("CLI", () => {
     expect(await run1(...complete)).toEqual(done);
     expect(await run1("tasks", "list", "--category", "completed")).toMatchObject({ code: 0, out: { data: [] } });
     const createFolder = async (name: string, parentId: string | null) => {
-      const result = await e.dispatcher.call("desktop", { capability: "tasks.folders.create", input: { name, parentId }, requestId: randomUUID(), idempotencyKey: randomUUID() });
+      const result = await e.dispatcher.call("desktop", {
+        capability: "tasks.folders.create",
+        input: { name, parentId },
+        requestId: randomUUID(),
+        idempotencyKey: randomUUID(),
+      });
       expect(result.ok).toBe(true);
       if (!result.ok) throw new Error(result.error.message);
       return (result.data as { folder: { id: string } }).folder.id;
@@ -472,36 +572,79 @@ describe("CLI", () => {
     expect(deploy).toMatchObject({ code: 0, out: { data: { folderId, folderPath: ["工作", "站点"] } } });
     const deployId = (deploy.out.data as { id: string }).id;
     expect(await run1("tasks", "list", "--folder", parent)).toMatchObject({ code: 0, out: { data: [] } });
-    expect(await run1("tasks", "list", "--folder", parent, "--include-descendants", "--query", "工作 部署")).toMatchObject({ code: 0, out: { data: [{ title: "部署清单" }] } });
-    expect(await run1("tasks", "list", "--folder", "root")).toMatchObject({ code: 0, out: { data: [{ id, folderId: null }] } });
-    expect(await run(["tasks", "create", "--title", "旧参数", "--start-at", "2099-12-02T09:00:00+08:00", "--vault", dir], capture().io)).toBe(2);
-    const waiting = await run1("tasks", "create", "--title", "待发布", "--prerequisite", id, "--prerequisite", deployId);
+    expect(
+      await run1("tasks", "list", "--folder", parent, "--include-descendants", "--query", "工作 部署"),
+    ).toMatchObject({ code: 0, out: { data: [{ title: "部署清单" }] } });
+    expect(await run1("tasks", "list", "--folder", "root")).toMatchObject({
+      code: 0,
+      out: { data: [{ id, folderId: null }] },
+    });
+    expect(
+      await run(
+        ["tasks", "create", "--title", "旧参数", "--start-at", "2099-12-02T09:00:00+08:00", "--vault", dir],
+        capture().io,
+      ),
+    ).toBe(2);
+    const waiting = await run1(
+      "tasks",
+      "create",
+      "--title",
+      "待发布",
+      "--prerequisite",
+      id,
+      "--prerequisite",
+      deployId,
+    );
     expect(waiting.out.data).not.toHaveProperty("startAt");
-    expect(waiting).toMatchObject({ code: 0, out: { data: { readiness: "waiting", prerequisiteIds: [id, deployId].sort() } } });
+    expect(waiting).toMatchObject({
+      code: 0,
+      out: { data: { readiness: "waiting", prerequisiteIds: [id, deployId].sort() } },
+    });
     const waitingId = (waiting.out.data as { id: string }).id;
-    expect(await run1("tasks", "list", "--category", "next", "--query", "待发布")).toMatchObject({ code: 0, out: { data: [] } });
+    expect(await run1("tasks", "list", "--category", "next", "--query", "待发布")).toMatchObject({
+      code: 0,
+      out: { data: [] },
+    });
     expect((await run1("tasks", "status", waitingId, "completed")).code).toBe(1);
-    expect(await run1("tasks", "status", waitingId, "completed", "--confirm-early-completion")).toMatchObject({ code: 0, out: { data: { status: "completed" } } });
+    expect(await run1("tasks", "status", waitingId, "completed", "--confirm-early-completion")).toMatchObject({
+      code: 0,
+      out: { data: { status: "completed" } },
+    });
     // 不可开放的能力永远不能被网关开放
     const bad = await fetch(`http://127.0.0.1:${e.port}/api/v1/call`, {
       method: "POST",
       headers: { authorization: `Bearer ${e.rendererToken}`, "content-type": "application/json" },
-      body: JSON.stringify({ capability: "gateway.update", input: { capability: "access.keys.create", exposed: true }, requestId: "r", idempotencyKey: "key-gw-bad1" }),
+      body: JSON.stringify({
+        capability: "gateway.update",
+        input: { capability: "access.keys.create", exposed: true },
+        requestId: "r",
+        idempotencyKey: "key-gw-bad1",
+      }),
     });
     expect(((await bad.json()) as { ok: boolean; error: { code: string } }).error.code).toBe("INVALID_INPUT");
     const plugins = await run1("plugins", "list");
     expect(plugins.code).toBe(0);
-    expect((plugins.out.data as { id: string }[]).map((p) => p.id)).toEqual(expect.arrayContaining(["tasks", "notes", "safe"]));
+    expect((plugins.out.data as { id: string }[]).map((p) => p.id)).toEqual(
+      expect.arrayContaining(["tasks", "notes", "safe"]),
+    );
     const caps = await run1("capabilities", "list");
     expect((caps.out.data as { name: string }[]).map((c) => c.name)).not.toContain("safe.accounts.reveal");
     // Agent 指南：打开 Vault 时自动安装两个自带技能；`huhu --skill` 不需要 Vault
-    await vi.waitFor(() => expect(existsSync(path.join(dir, ".agents/skills/huhu-guide/references/mcp.md"))).toBe(true));
+    await vi.waitFor(() =>
+      expect(existsSync(path.join(dir, ".agents/skills/huhu-guide/references/mcp.md"))).toBe(true),
+    );
     expect(existsSync(path.join(dir, ".agents/skills/huhu-dev/assets/meeting-notes/main.mjs"))).toBe(true);
     const lines: string[] = [];
     expect(await run(["--skill"], { out: (l) => lines.push(l), err: () => undefined })).toBe(0);
     expect(lines.join("\n")).toContain("HUHU Vault 操作指南");
     expect(lines.join("\n")).not.toContain("--start-at");
-    for (const flag of ["--folder <folderId|root>", "--prerequisite <id>", "--confirm-early-completion", "huhu.dev/intent-key"]) expect(lines.join("\n")).toContain(flag);
+    for (const flag of [
+      "--folder <folderId|root>",
+      "--prerequisite <id>",
+      "--confirm-early-completion",
+      "huhu.dev/intent-key",
+    ])
+      expect(lines.join("\n")).toContain(flag);
     expect((caps.out.data as { name: string }[]).some((c) => c.name.startsWith("inbox."))).toBe(false);
     expect((await run1("tasks", "list", "--status", "open", "--tag", "周报")).code).toBe(0);
     expect((await run1("notes", "list")).code).toBe(0);
@@ -518,9 +661,13 @@ describe("CLI", () => {
     expect(legacy.err.join(" ")).toContain("unknown command");
     await setMcp(e, true);
     const session = await openMcpSession(endpoint, token);
-    expect(await (await mcpRequest(endpoint, token, mcpRpc("tools/list"), session)).json()).toMatchObject({ result: { tools: [] } });
+    expect(await (await mcpRequest(endpoint, token, mcpRpc("tools/list"), session)).json()).toMatchObject({
+      result: { tools: [] },
+    });
     await allowTools(e, "vault.info");
-    expect(await (await mcpRequest(endpoint, token, mcpRpc("tools/list"), session)).json()).toMatchObject({ result: { tools: [{ name: "vault_info" }] } });
+    expect(await (await mcpRequest(endpoint, token, mcpRpc("tools/list"), session)).json()).toMatchObject({
+      result: { tools: [{ name: "vault_info" }] },
+    });
     await setMcp(e, false);
     expect((await mcpRequest(endpoint, token, mcpRpc("tools/list"), session)).status).toBe(404);
     const cli = capture();
@@ -528,8 +675,14 @@ describe("CLI", () => {
     await setMcp(e, true);
     const fresh = await openMcpSession(endpoint, token);
     writeFileSync(path.join(dir, ".huhu/gateway/tool-access.json"), "{invalid");
-    expect(await (await mcpRequest(endpoint, token, mcpRpc("tools/list"), fresh)).json()).toMatchObject({ result: { tools: [] } });
-    expect(await (await mcpRequest(endpoint, token, mcpRpc("tools/call", { name: "vault_info", arguments: {} }), fresh)).json()).toMatchObject({ result: { isError: true } });
+    expect(await (await mcpRequest(endpoint, token, mcpRpc("tools/list"), fresh)).json()).toMatchObject({
+      result: { tools: [] },
+    });
+    expect(
+      await (
+        await mcpRequest(endpoint, token, mcpRpc("tools/call", { name: "vault_info", arguments: {} }), fresh)
+      ).json(),
+    ).toMatchObject({ result: { isError: true } });
   });
 
   test(
@@ -544,7 +697,11 @@ describe("CLI", () => {
       const endpoint = `http://127.0.0.1:${e.port}/mcp`;
       const token = await issueMcpCredential(e);
       const client = new Client({ name: "t", version: "1" });
-      await client.connect(new StreamableHTTPClientTransport(new URL(endpoint), { requestInit: { headers: { authorization: `Bearer ${token}` } } }));
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL(endpoint), {
+          requestInit: { headers: { authorization: `Bearer ${token}` } },
+        }),
+      );
       const tools = (await client.listTools()).tools.map((t) => t.name);
       expect(tools).toEqual(expect.arrayContaining(["vault_info", "tasks_list"]));
       expect(tools).not.toContain("safe_items_reveal");
@@ -559,23 +716,39 @@ describe("CLI", () => {
       expect(denied.isError).toBe(true);
       expect(tools.some((name) => name.startsWith("inbox_"))).toBe(false);
       expect(tools).toContain("notes_create");
-      expect(await client.callTool({ name: "notes_create", arguments: { name: "来自 MCP" } })).toMatchObject({ structuredContent: { data: { path: "来自 MCP.md", id: expect.any(String) } } });
+      expect(await client.callTool({ name: "notes_create", arguments: { name: "来自 MCP" } })).toMatchObject({
+        structuredContent: { data: { path: "来自 MCP.md", id: expect.any(String) } },
+      });
       const res = await client.readResource({ uri: "huhu://vault/summary" });
       expect(JSON.parse((res.contents[0] as { text: string }).text)).toMatchObject({ id: e.vault.id });
       // 最近笔记、笔记模板与提示词（ACC-PL-05：资源/模板/提示词都经同一授权）
       writeFileSync(path.join(dir, "最近.md"), "# 最近\n\n正文内容\n");
       await vi.waitFor(async () => {
-        const recent = JSON.parse(((await client.readResource({ uri: "huhu://notes/recent" })).contents[0] as { text: string }).text) as { path: string }[];
+        const recent = JSON.parse(
+          ((await client.readResource({ uri: "huhu://notes/recent" })).contents[0] as { text: string }).text,
+        ) as { path: string }[];
         expect(recent.map((r) => r.path)).toContain("最近.md");
       });
       const tpl = await client.listResourceTemplates();
       expect(tpl.resourceTemplates.map((t) => t.uriTemplate)).toContain("huhu://notes/{id}");
       const byPath = await client.readResource({ uri: `huhu://notes/${encodeURIComponent("最近.md")}` });
       expect((byPath.contents[0] as { text: string }).text).toContain("正文内容");
-      expect((await client.listPrompts()).prompts.map((p) => p.name)).toEqual(expect.arrayContaining(["daily-review", "knowledge-synthesis"]));
+      expect((await client.listPrompts()).prompts.map((p) => p.name)).toEqual(
+        expect.arrayContaining(["daily-review", "knowledge-synthesis"]),
+      );
       const prompt = await client.getPrompt({ name: "knowledge-synthesis", arguments: { topic: "发布" } });
       const guidance = JSON.stringify(prompt.messages);
-      for (const term of ["发布", "tools/list", "contractVersion=2", "knowledge_context_check", "view=auto", "limit=5", "knowledge_read", "只读流程不调用 knowledge_cite"]) expect(guidance).toContain(term);
+      for (const term of [
+        "发布",
+        "tools/list",
+        "contractVersion=2",
+        "knowledge_context_check",
+        "view=auto",
+        "limit=5",
+        "knowledge_read",
+        "只读流程不调用 knowledge_cite",
+      ])
+        expect(guidance).toContain(term);
       expect(guidance).not.toContain("vault_search");
       await expect(client.getPrompt({ name: "knowledge-synthesis", arguments: {} })).rejects.toThrow();
       await client.close();

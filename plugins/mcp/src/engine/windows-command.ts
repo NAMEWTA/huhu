@@ -21,7 +21,8 @@ const cmdLimit = 8191;
 const terminators = ["\0", "\r", "\n", "\x1a"];
 function batchCommand(path: string, args: string[]) {
   const parts = [path, ...args];
-  if (path.includes('"') || parts.some((part) => terminators.some((character) => part.includes(character)))) throw errors.invalidInput("批处理路径或参数含有不支持的字符");
+  if (path.includes('"') || parts.some((part) => terminators.some((character) => part.includes(character))))
+    throw errors.invalidInput("批处理路径或参数含有不支持的字符");
   const command = join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "cmd.exe");
   const options = ["/d", "/s", "/e:on", "/v:off", "/c"];
   // Reject overlong inputs before encoding and check the actual cmd line too.
@@ -37,7 +38,9 @@ export function windowsCommand(command: string, args: string[], cwd: string | un
   const batch = /\.(cmd|bat)$/i;
   const base = resolve(cwd ?? ".");
   const dirs = /[\\/]/.test(command) ? [base] : [base, ...(env["PATH"] ?? "").split(delimiter)];
-  const extensions = batch.test(command) ? [""] : (process.env["PATHEXT"] ?? ".COM;.EXE;.BAT;.CMD").split(";").filter((ext) => /^\.(com|exe|cmd|bat)$/i.test(ext));
+  const extensions = batch.test(command)
+    ? [""]
+    : (process.env["PATHEXT"] ?? ".COM;.EXE;.BAT;.CMD").split(";").filter((ext) => /^\.(com|exe|cmd|bat)$/i.test(ext));
   for (const dir of dirs) {
     for (const ext of extensions) {
       const path = resolve(base, dir.replace(/^"|"$/g, ""), command + ext);

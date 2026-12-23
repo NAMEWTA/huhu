@@ -25,7 +25,12 @@ const { pdf, FakeBus } = vi.hoisted(() => {
   }
   const pdf = {
     getDocument: vi.fn(),
-    viewers: [] as { signal: AbortSignal; disposeLocalization: ReturnType<typeof vi.fn>; bus: FakeBus; detach: ReturnType<typeof vi.fn> }[],
+    viewers: [] as {
+      signal: AbortSignal;
+      disposeLocalization: ReturnType<typeof vi.fn>;
+      bus: FakeBus;
+      detach: ReturnType<typeof vi.fn>;
+    }[],
     order: [] as string[],
   };
   return { pdf, FakeBus };
@@ -59,7 +64,12 @@ vi.mock("pdfjs-dist/web/pdf_viewer.mjs", () => ({
     });
     l10n = { destroy: vi.fn(async () => {}) };
     constructor({ abortSignal, eventBus }: { abortSignal: AbortSignal; eventBus: InstanceType<typeof FakeBus> }) {
-      pdf.viewers.push({ signal: abortSignal, bus: eventBus, disposeLocalization: this.l10n.destroy, detach: this.setDocument });
+      pdf.viewers.push({
+        signal: abortSignal,
+        bus: eventBus,
+        disposeLocalization: this.l10n.destroy,
+        detach: this.setDocument,
+      });
     }
   },
 }));
@@ -189,7 +199,9 @@ test("25 failed and successful range reloads retain only current worker, events 
     expect(tasks.filter((entry) => entry.destroy.mock.calls.length === 0)).toHaveLength(count);
     expect(pdf.viewers.filter(({ signal }) => !signal.aborted)).toHaveLength(count);
     expect(pdf.viewers.filter(({ bus }) => bus.count() > 0)).toHaveLength(count);
-    expect(pdf.viewers.filter(({ disposeLocalization }) => disposeLocalization.mock.calls.length === 0)).toHaveLength(count);
+    expect(pdf.viewers.filter(({ disposeLocalization }) => disposeLocalization.mock.calls.length === 0)).toHaveLength(
+      count,
+    );
     if (failed) expect(onError).toHaveBeenLastCalledWith(expect.stringContaining("无法加载 PDF"));
     else expect(onError).toHaveBeenLastCalledWith(null);
   }

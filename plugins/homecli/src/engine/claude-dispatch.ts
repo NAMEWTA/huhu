@@ -1,11 +1,29 @@
 import { execFile } from "node:child_process";
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { accessSync, constants, createReadStream, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  createReadStream,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { createConnection, type Socket } from "node:net";
 import { homedir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { ExecutionBindingSchema, ExecutionReceiptAckSchema, ExecutionReceiptSchema, HuhuError, type ExecutionBinding, type ExecutionReceipt } from "@huhu/contracts";
+import {
+  ExecutionBindingSchema,
+  ExecutionReceiptAckSchema,
+  ExecutionReceiptSchema,
+  HuhuError,
+  type ExecutionBinding,
+  type ExecutionReceipt,
+} from "@huhu/contracts";
 import { executionReceiptIdentity, validateExecutionReceiptAck } from "@huhu/contracts/execution-receipt/engine";
 import { z } from "zod";
 import { entryOf, type AgentSettingsFile } from "../shared/settings.js";
@@ -60,7 +78,13 @@ const Thread = Owner.extend({
     .optional(),
 });
 const Refusal = Owner.extend({ reason: Id });
-const Completion = z.strictObject({ threadId: z.uuid(), turnId: Id, status: z.enum(["completed", "failed", "interrupted"]), message: z.string().max(64000).optional(), allowEmpty: z.boolean() });
+const Completion = z.strictObject({
+  threadId: z.uuid(),
+  turnId: Id,
+  status: z.enum(["completed", "failed", "interrupted"]),
+  message: z.string().max(64000).optional(),
+  allowEmpty: z.boolean(),
+});
 const Question = z.strictObject({ threadId: z.uuid(), turnId: Id, receipt: ExecutionReceiptSchema });
 const StopWrite = z.strictObject({ fingerprint: Digest, threadId: z.uuid(), turnId: Id });
 const AnswerAck = z.strictObject({ fingerprint: Digest });
@@ -69,9 +93,15 @@ const signature = (key: string, purpose: string, data: unknown) =>
   createHmac("sha256", Buffer.from(key, "hex"))
     .update(JSON.stringify([purpose, data]))
     .digest("hex");
-const authentic = (actual: unknown, expected: string) => typeof actual === "string" && Digest.safeParse(actual).success && timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
+const authentic = (actual: unknown, expected: string) =>
+  typeof actual === "string" &&
+  Digest.safeParse(actual).success &&
+  timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
 const pipe = (secret: string) => "\\\\.\\pipe\\huhu-claude-" + signature(secret, "socket", 1);
-const unavailable = (reason: string) => new HuhuError("HEADLESS_UNSUPPORTED", "无法核验 Claude Code 受控派遣，请检查双向流支持、程序和独立配置目录。", { details: { reason } });
+const unavailable = (reason: string) =>
+  new HuhuError("HEADLESS_UNSUPPORTED", "无法核验 Claude Code 受控派遣，请检查双向流支持、程序和独立配置目录。", {
+    details: { reason },
+  });
 
 export interface ClaudeDispatchOptions {
   root: string;
@@ -84,7 +114,10 @@ export interface ClaudeDispatchOptions {
   fixtureArgs?: string[] | undefined;
 }
 
-export function resolveClaudeOptions(options: ClaudeDispatchOptions, locate: () => string | undefined): ClaudeDispatchOptions {
+export function resolveClaudeOptions(
+  options: ClaudeDispatchOptions,
+  locate: () => string | undefined,
+): ClaudeDispatchOptions {
   const binary = process.env["HUHU_CLAUDE_DISPATCH_BIN"];
   return {
     root: options.root,
@@ -92,7 +125,10 @@ export function resolveClaudeOptions(options: ClaudeDispatchOptions, locate: () 
     get binary() {
       return options.binary ?? binary ?? locate();
     },
-    helper: options.helper ?? process.env["HUHU_CLAUDE_DISPATCH_HELPER"] ?? path.join(import.meta.dirname, "claude-dispatch-helper.cjs"),
+    helper:
+      options.helper ??
+      process.env["HUHU_CLAUDE_DISPATCH_HELPER"] ??
+      path.join(import.meta.dirname, "claude-dispatch-helper.cjs"),
     nodeBin: options.nodeBin ?? process.env["HUHU_NODE_BIN"] ?? process.execPath,
     home: options.home ?? process.env["HUHU_CLAUDE_DISPATCH_HOME"] ?? path.join(options.root, "config"),
   };
@@ -119,7 +155,9 @@ function directories(options: ClaudeDispatchOptions) {
   const config = canonical(options.home ?? path.join(root, "config"));
   const home = path.join(root, "home");
   const runs = path.join(root, "runs");
-  const originals = [path.join(homedir(), ".claude"), process.env["CLAUDE_CONFIG_DIR"]].filter((v): v is string => !!v).map(canonical);
+  const originals = [path.join(homedir(), ".claude"), process.env["CLAUDE_CONFIG_DIR"]]
+    .filter((v): v is string => !!v)
+    .map(canonical);
   const paths = [root, home, config, runs];
   if (
     paths.some((p) => overlapsGlobalAgentConfig(p)) ||
@@ -134,7 +172,12 @@ function directories(options: ClaudeDispatchOptions) {
   const stamps = paths.map((p) => {
     mkdirSync(p, { recursive: true, mode: 0o700 });
     const s = lstatSync(p, { bigint: true });
-    if (!s.isDirectory() || realpathSync(p) !== p || (process.platform !== "win32" && (Number(s.uid) !== process.getuid?.() || (s.mode & 0o077n) !== 0n))) throw unavailable("controlled_home_unsafe");
+    if (
+      !s.isDirectory() ||
+      realpathSync(p) !== p ||
+      (process.platform !== "win32" && (Number(s.uid) !== process.getuid?.() || (s.mode & 0o077n) !== 0n))
+    )
+      throw unavailable("controlled_home_unsafe");
     return [p, String(s.dev), String(s.ino), String(s.birthtimeNs)];
   });
   return { home, config, runs, directories: launchHash(stamps) };
@@ -161,7 +204,13 @@ function signedFile<T>(control: Pick<Control, "secret" | "directory">, name: str
 // A mention in the output-format description does not prove streaming input support.
 function supportsStreams(help: string) {
   const flags = help.split(/(?=--(?:input|output)-format\b)|\n\s*(?=(?:-\w,\s*)?--[\w-]+)/);
-  return /--print\b/.test(help) && /--verbose\b/.test(help) && ["input", "output"].every((name) => flags.some((part) => new RegExp("^--" + name + "-format\\b").test(part) && /\bstream-json\b/.test(part)));
+  return (
+    /--print\b/.test(help) &&
+    /--verbose\b/.test(help) &&
+    ["input", "output"].every((name) =>
+      flags.some((part) => new RegExp("^--" + name + "-format\\b").test(part) && /\bstream-json\b/.test(part)),
+    )
+  );
 }
 
 export class ClaudeDispatch implements ControlledProviderDriver {
@@ -198,20 +247,30 @@ export class ClaudeDispatch implements ControlledProviderDriver {
     if (entry.enabled === false) throw new HuhuError("AGENT_DISABLED", "Claude Code 已停用");
     if (entry.args?.length) throw unavailable("controlled_arguments_unsupported");
     const { binary, helper, nodeBin, fixtureArgs = [] } = this.options;
-    if (!binary || !path.isAbsolute(binary) || !statSync(binary, { throwIfNoEntry: false })?.isFile()) throw unavailable("provider_not_installed");
-    if (!helper || !path.isAbsolute(helper) || !statSync(helper, { throwIfNoEntry: false })?.isFile()) throw unavailable("controlled_helper_missing");
-    if (!nodeBin || !path.isAbsolute(nodeBin) || !this.configured) throw unavailable("controlled_configuration_unavailable");
+    if (!binary || !path.isAbsolute(binary) || !statSync(binary, { throwIfNoEntry: false })?.isFile())
+      throw unavailable("provider_not_installed");
+    if (!helper || !path.isAbsolute(helper) || !statSync(helper, { throwIfNoEntry: false })?.isFile())
+      throw unavailable("controlled_helper_missing");
+    if (!nodeBin || !path.isAbsolute(nodeBin) || !this.configured)
+      throw unavailable("controlled_configuration_unavailable");
     const model = input.model ?? entry.model;
     const effort = input.effort ?? entry.effort;
     const fast = input.fast ?? entry.fast ?? false;
-    if ((model !== undefined && !/^[a-z0-9][a-z0-9._-]{0,99}$/i.test(model)) || (effort !== undefined && !/^(low|medium|high|xhigh|max)$/.test(effort)) || (fast && model !== "opus")) throw unavailable("claude_model_unsupported");
+    if (
+      (model !== undefined && !/^[a-z0-9][a-z0-9._-]{0,99}$/i.test(model)) ||
+      (effort !== undefined && !/^(low|medium|high|xhigh|max)$/.test(effort)) ||
+      (fast && model !== "opus")
+    )
+      throw unavailable("claude_model_unsupported");
     const command = realpathSync(binary);
     const node = realpathSync(nodeBin);
     const paths = directories(this.options);
     for (const [name, value] of Object.entries(entry.env ?? {})) {
-      if (name !== "CLAUDE_CONFIG_DIR" || canonical(value) !== paths.config) throw unavailable("dispatch_environment_unavailable");
+      if (name !== "CLAUDE_CONFIG_DIR" || canonical(value) !== paths.config)
+        throw unavailable("dispatch_environment_unavailable");
     }
-    if (process.platform === "win32" && [binary, command, node].some((p) => path.extname(p).toLowerCase() !== ".exe")) throw unavailable("native_executable_required");
+    if (process.platform === "win32" && [binary, command, node].some((p) => path.extname(p).toLowerCase() !== ".exe"))
+      throw unavailable("native_executable_required");
     accessSync(command, constants.X_OK);
     accessSync(node, constants.X_OK);
     const script = realpathSync(helper);
@@ -233,13 +292,35 @@ export class ClaudeDispatch implements ControlledProviderDriver {
 
   private async verify(plan: z.infer<typeof Configuration>) {
     const { command, args, home, config } = plan;
-    const env: NodeJS.ProcessEnv = { HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: config, PATH: process.env["PATH"], DISABLE_AUTOUPDATER: "1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" };
-    if (process.platform === "win32") for (const key of ["SystemRoot", "WINDIR", "TEMP", "TMP", "COMSPEC", "PATHEXT"]) env[key] = process.env[key];
-    const run = async (flag: string) => (await exec(command, [...args, flag], { cwd: home, env, timeout: 5000, windowsHide: true, maxBuffer: 256 * 1024 })).stdout;
+    const env: NodeJS.ProcessEnv = {
+      HOME: home,
+      USERPROFILE: home,
+      CLAUDE_CONFIG_DIR: config,
+      PATH: process.env["PATH"],
+      DISABLE_AUTOUPDATER: "1",
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+    };
+    if (process.platform === "win32")
+      for (const key of ["SystemRoot", "WINDIR", "TEMP", "TMP", "COMSPEC", "PATHEXT"]) env[key] = process.env[key];
+    const run = async (flag: string) =>
+      (
+        await exec(command, [...args, flag], {
+          cwd: home,
+          env,
+          timeout: 5000,
+          windowsHide: true,
+          maxBuffer: 256 * 1024,
+        })
+      ).stdout;
     const help = await run("--help").catch(() => {
       throw unavailable("claude_help_unavailable");
     });
-    if (!supportsStreams(help)) throw new HuhuError("HEADLESS_UNSUPPORTED", "Claude Code 需要同时支持 stream-json 输入和输出，以及 --print 和 --verbose。", { details: { reason: "claude_bidirectional_stream_required" } });
+    if (!supportsStreams(help))
+      throw new HuhuError(
+        "HEADLESS_UNSUPPORTED",
+        "Claude Code 需要同时支持 stream-json 输入和输出，以及 --print 和 --verbose。",
+        { details: { reason: "claude_bidirectional_stream_required" } },
+      );
     if (!args.length) {
       const version = await run("--version").catch(() => {
         throw unavailable("provider_version_unavailable");
@@ -263,7 +344,8 @@ export class ClaudeDispatch implements ControlledProviderDriver {
     }
     const hash = createHash("sha256");
     for await (const block of createReadStream(command)) hash.update(block);
-    if (stamp(command) !== plan.binaryStamp || stamp(plan.helper) !== plan.helperStamp) throw unavailable("provider_binary_changed");
+    if (stamp(command) !== plan.binaryStamp || stamp(plan.helper) !== plan.helperStamp)
+      throw unavailable("provider_binary_changed");
     return hash.digest("hex");
   }
 
@@ -272,7 +354,8 @@ export class ClaudeDispatch implements ControlledProviderDriver {
     try {
       const config = this.configuration(input);
       const key = launchHash(config);
-      if (!this.probe || this.probe.key !== key || this.probe.until <= Date.now()) this.probe = { key, until: Date.now() + 30000, pending: this.verify(config) };
+      if (!this.probe || this.probe.key !== key || this.probe.until <= Date.now())
+        this.probe = { key, until: Date.now() + 30000, pending: this.verify(config) };
       const binarySha256 = await this.probe.pending;
       return Plan.parse({ ...config, binarySha256, nativeChoiceBridge: true });
     } catch (error) {
@@ -308,14 +391,25 @@ export class ClaudeDispatch implements ControlledProviderDriver {
 
   private control(vaultId: string, machineId: string, session: BoundSession): Control | null {
     try {
-      const directory = path.join(realpathSync(this.options.root), "runs", launchHash([vaultId, machineId, session.attempt]));
+      const directory = path.join(
+        realpathSync(this.options.root),
+        "runs",
+        launchHash([vaultId, machineId, session.attempt]),
+      );
       const key = path.join(directory, "key");
       if (!lstatSync(directory).isDirectory() || !lstatSync(key).isFile()) return null;
       const secret = Digest.parse(readFileSync(key, "utf8"));
       const data = signedFile({ directory, secret }, "launch", Launch);
       if (!data || path.relative(path.dirname(directory), data.plan.runs) !== "") return null;
       const id = data.identity;
-      if (id.vaultId !== vaultId || id.machineId !== machineId || id.attempt !== session.attempt || id.coreId !== session.coreId || id.sessionId !== session.id) return null;
+      if (
+        id.vaultId !== vaultId ||
+        id.machineId !== machineId ||
+        id.attempt !== session.attempt ||
+        id.coreId !== session.coreId ||
+        id.sessionId !== session.id
+      )
+        return null;
       return { ...data, directory, secret };
     } catch {
       return null;
@@ -325,31 +419,56 @@ export class ClaudeDispatch implements ControlledProviderDriver {
   startupFailure(vaultId: string, machineId: string, session: BoundSession) {
     const control = this.control(vaultId, machineId, session);
     const failure = control && signedFile(control, "startup-refusal", Refusal);
-    return failure && failure.attempt === session.attempt && failure.address === session.address && failure.pid === session.pid ? failure.reason : null;
+    return failure &&
+      failure.attempt === session.attempt &&
+      failure.address === session.address &&
+      failure.pid === session.pid
+      ? failure.reason
+      : null;
   }
 
   private forSession(vaultId: string, machineId: string, session: BoundSession) {
     const control = this.control(vaultId, machineId, session);
     if (!control) return null;
     const thread = signedFile(control, "thread", Thread);
-    if (!thread || thread.threadId !== control.threadId || thread.attempt !== session.attempt || thread.address !== session.address || thread.pid !== session.pid) return null;
+    if (
+      !thread ||
+      thread.threadId !== control.threadId ||
+      thread.attempt !== session.attempt ||
+      thread.address !== session.address ||
+      thread.pid !== session.pid
+    )
+      return null;
     return { control, thread };
   }
 
   thread(vaultId: string, machineId: string, session: BoundSession) {
     const bound = this.forSession(vaultId, machineId, session);
     if (!bound) return null;
-    return { threadId: bound.thread.threadId, canContinue: !signedFile(bound.control, "closed", Owner) && !lstatSync(path.join(bound.control.directory, "active.json"), { throwIfNoEntry: false }) };
+    return {
+      threadId: bound.thread.threadId,
+      canContinue:
+        !signedFile(bound.control, "closed", Owner) &&
+        !lstatSync(path.join(bound.control.directory, "active.json"), { throwIfNoEntry: false }),
+    };
   }
 
   private bound(execution: ExecutionBinding, session: BoundSession & { generation?: string }) {
     if (!ExecutionBindingSchema.safeParse(execution).success) return null;
     const b = execution.sessionBinding;
-    if (b.provider !== this.provider || b.coreId !== session.coreId || b.coreAddress !== session.address || b.sessionId !== session.id || (session.generation !== undefined && session.generation !== b.processGeneration)) return null;
+    if (
+      b.provider !== this.provider ||
+      b.coreId !== session.coreId ||
+      b.coreAddress !== session.address ||
+      b.sessionId !== session.id ||
+      (session.generation !== undefined && session.generation !== b.processGeneration)
+    )
+      return null;
     const bound = this.forSession(execution.vaultId, b.machineId, session);
     if (!bound || bound.thread.threadId !== b.nativeSessionId) return null;
     const generation = signedFile(bound.control, "generation", Digest);
-    if (!generation && lstatSync(path.join(bound.control.directory, "generation.json"), { throwIfNoEntry: false })) return null;
+    if (!generation && lstatSync(path.join(bound.control.directory, "generation.json"), { throwIfNoEntry: false }))
+      return null;
     return generation && generation !== launchHash([b.processGeneration]) ? null : bound;
   }
 
@@ -364,13 +483,27 @@ export class ClaudeDispatch implements ControlledProviderDriver {
     if (!bound) return null;
     const { control, thread } = bound;
     const proof = signedFile(control, runArtifact(execution, "receipt", 2), ProviderAcceptance);
-    if (!proof?.nativeTurnId || proof.id !== launchHash([thread.threadId, proof.nativeTurnId]) || launchHash(execution) !== launchHash(proof.execution)) return null;
+    if (
+      !proof?.nativeTurnId ||
+      proof.id !== launchHash([thread.threadId, proof.nativeTurnId]) ||
+      launchHash(execution) !== launchHash(proof.execution)
+    )
+      return null;
     const completion = signedFile(control, runArtifact(execution, "completed", 2), Completion);
-    const terminalStatus = completion?.threadId === thread.threadId && completion.turnId === proof.nativeTurnId ? completion.status : undefined;
+    const terminalStatus =
+      completion?.threadId === thread.threadId && completion.turnId === proof.nativeTurnId
+        ? completion.status
+        : undefined;
     return { proof, finished: !!terminalStatus, terminalStatus };
   }
 
-  *readPendingReports(execution: ExecutionBinding, session: BoundSession, inputSha256: string, resultMode: "allow_no_update" | undefined, stopIntent: () => string | null): Iterable<PendingReport> {
+  *readPendingReports(
+    execution: ExecutionBinding,
+    session: BoundSession,
+    inputSha256: string,
+    resultMode: "allow_no_update" | undefined,
+    stopIntent: () => string | null,
+  ): Iterable<PendingReport> {
     const evidence = this.reconcile(execution, session);
     if (!evidence || evidence.proof.inputSha256 !== inputSha256) return;
     const bound = this.bound(execution, session);
@@ -380,9 +513,15 @@ export class ClaudeDispatch implements ControlledProviderDriver {
       for (const file of readdirSync(control.directory)) {
         if (!/^question-[a-f0-9]{64}\.json$/.test(file)) continue;
         const pending = signedFile(control, file.slice(0, -5), Question);
-        if (!pending || pending.threadId !== thread.threadId || pending.turnId !== evidence.proof.nativeTurnId) continue;
+        if (!pending || pending.threadId !== thread.threadId || pending.turnId !== evidence.proof.nativeTurnId)
+          continue;
         const { receipt } = pending;
-        if (receipt.kind !== "question" || receipt.payload.mode !== "native_deferred" || launchHash(receipt.execution) !== launchHash(execution)) continue;
+        if (
+          receipt.kind !== "question" ||
+          receipt.payload.mode !== "native_deferred" ||
+          launchHash(receipt.execution) !== launchHash(execution)
+        )
+          continue;
         const report = this.pendingReport(control, receipt);
         if (report) yield report;
       }
@@ -390,11 +529,20 @@ export class ClaudeDispatch implements ControlledProviderDriver {
     }
     const completion = signedFile(control, runArtifact(execution, "completed", 2), Completion);
     if (completion?.threadId !== thread.threadId || completion.turnId !== evidence.proof.nativeTurnId) return;
-    const report = this.pendingReport(control, this.terminalReceipt(execution, session, completion, resultMode, stopIntent));
+    const report = this.pendingReport(
+      control,
+      this.terminalReceipt(execution, session, completion, resultMode, stopIntent),
+    );
     if (report) yield report;
   }
 
-  private terminalReceipt(execution: ExecutionBinding, session: BoundSession, completion: z.infer<typeof Completion>, resultMode: "allow_no_update" | undefined, stopIntent: () => string | null): ExecutionReceipt {
+  private terminalReceipt(
+    execution: ExecutionBinding,
+    session: BoundSession,
+    completion: z.infer<typeof Completion>,
+    resultMode: "allow_no_update" | undefined,
+    stopIntent: () => string | null,
+  ): ExecutionReceipt {
     const { threadId, turnId, status, message, allowEmpty } = completion;
     const receiptId = "claude-" + launchHash(["terminal", execution, threadId, turnId]);
     const base = { version: 1, receiptId, execution } as const;
@@ -404,11 +552,21 @@ export class ClaudeDispatch implements ControlledProviderDriver {
     if (status === "interrupted") {
       const stopId = stopIntent();
       const stopped = stopId !== null && this.stopWritten({ execution, stopId }, session, turnId);
-      return { ...base, kind: "failed", payload: stopped ? { code: nativeTerminalCodes.stopped, message: "用户已停止原生执行" } : { code: nativeTerminalCodes.interrupted, message: "原生执行被外部中断" } };
+      return {
+        ...base,
+        kind: "failed",
+        payload: stopped
+          ? { code: nativeTerminalCodes.stopped, message: "用户已停止原生执行" }
+          : { code: nativeTerminalCodes.interrupted, message: "原生执行被外部中断" },
+      };
     }
     if (message) return { ...base, kind: "result", payload: { message } };
     if (allowEmpty && resultMode === "allow_no_update") return { ...base, kind: "no_update", payload: {} };
-    return { ...base, kind: "failed", payload: { code: nativeTerminalCodes.unconfirmed, message: "原生执行已结束，结果待核实" } };
+    return {
+      ...base,
+      kind: "failed",
+      payload: { code: nativeTerminalCodes.unconfirmed, message: "原生执行已结束，结果待核实" },
+    };
   }
 
   private pendingReport(control: Control, receipt: ExecutionReceipt): PendingReport | undefined {
@@ -419,7 +577,11 @@ export class ClaudeDispatch implements ControlledProviderDriver {
       receipt,
       acknowledge: (acknowledgement) => {
         if (validateExecutionReceiptAck(acknowledgement, "agent_received", executionReceiptIdentity(receipt)))
-          putReceiptFile(path.join(control.directory, ackName + ".json"), { data: acknowledgement, mac: signature(control.secret, ackName, acknowledgement) }, true);
+          putReceiptFile(
+            path.join(control.directory, ackName + ".json"),
+            { data: acknowledgement, mac: signature(control.secret, ackName, acknowledgement) },
+            true,
+          );
       },
     };
   }
@@ -434,7 +596,11 @@ export class ClaudeDispatch implements ControlledProviderDriver {
     const bound = this.bound(execution, session);
     if (!bound) return false;
     const write = signedFile(bound.control, runArtifact(execution, "stop-write", 2), StopWrite);
-    return write?.threadId === bound.thread.threadId && write.turnId === turnId && write.fingerprint === stopFingerprint(input);
+    return (
+      write?.threadId === bound.thread.threadId &&
+      write.turnId === turnId &&
+      write.fingerprint === stopFingerprint(input)
+    );
   }
 
   answer(input: NativeAnswer, session: BoundSession, signal: AbortSignal) {
@@ -445,7 +611,13 @@ export class ClaudeDispatch implements ControlledProviderDriver {
     return this.connectControl("stop", NativeStopStatus, input, session, signal);
   }
 
-  private async connectControl<S extends string>(kind: "answer" | "stop", schema: z.ZodType<S>, input: { execution: ExecutionBinding }, session: BoundSession, signal: AbortSignal) {
+  private async connectControl<S extends string>(
+    kind: "answer" | "stop",
+    schema: z.ZodType<S>,
+    input: { execution: ExecutionBinding },
+    session: BoundSession,
+    signal: AbortSignal,
+  ) {
     const connection = await this.open(input.execution, session, signal);
     if (!connection) return null;
     const { socket, nonce, secret } = connection;
@@ -463,7 +635,11 @@ export class ClaudeDispatch implements ControlledProviderDriver {
     };
   }
 
-  async submit(execution: ExecutionBinding, session: BoundSession, signal: AbortSignal): Promise<{ submit(input: string, resultMode?: "allow_no_update"): void; close(): void } | null> {
+  async submit(
+    execution: ExecutionBinding,
+    session: BoundSession,
+    signal: AbortSignal,
+  ): Promise<{ submit(input: string, resultMode?: "allow_no_update"): void; close(): void } | null> {
     const connection = await this.open(execution, session, signal);
     if (!connection) return null;
     const { socket, nonce, secret } = connection;
@@ -500,7 +676,13 @@ export class ClaudeDispatch implements ControlledProviderDriver {
   }
 }
 
-function controlResponse<S extends string>(socket: Socket, nonce: string, secret: string, purpose: string, schema: z.ZodType<S>): Promise<S | "unknown"> {
+function controlResponse<S extends string>(
+  socket: Socket,
+  nonce: string,
+  secret: string,
+  purpose: string,
+  schema: z.ZodType<S>,
+): Promise<S | "unknown"> {
   return new Promise((resolve) => {
     let buffer = "";
     const finish = (status: S | "unknown") => {

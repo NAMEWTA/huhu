@@ -10,17 +10,38 @@ export async function capture(page: Page, id: string, host = "Electron") {
   await page.evaluate(async () => {
     await document.fonts.ready;
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    const finite = document.getAnimations().filter((item) => item.playState === "running" && Number(item.effect?.getComputedTiming().endTime) <= 600);
+    const finite = document
+      .getAnimations()
+      .filter((item) => item.playState === "running" && Number(item.effect?.getComputedTiming().endTime) <= 600);
     await Promise.allSettled(finite.map((item) => item.finished));
   });
   const meta = await screen(page, id + ".png");
   const layout = await page.evaluate(() => {
-    const bounds = [...document.querySelectorAll<HTMLElement>("button, [role=button], [role=tab], input, [role=menuitem], [role=switch], select, textarea")].flatMap((item) => {
+    const bounds = [
+      ...document.querySelectorAll<HTMLElement>(
+        "button, [role=button], [role=tab], input, [role=menuitem], [role=switch], select, textarea",
+      ),
+    ].flatMap((item) => {
       const { x, y, width, height } = item.getBoundingClientRect();
       if (!width || !height || x >= innerWidth || y >= innerHeight || x + width <= 0 || y + height <= 0) return [];
-      if (item.closest('[inert],[hidden],[aria-hidden="true"]') || getComputedStyle(item).visibility !== "visible") return [];
-      const name = item.getAttribute("aria-label") || item.title || (item.matches("button,[role=tab],[role=menuitem]") ? item.innerText.trim().slice(0, 80) : "");
-      return [{ name, testId: item.dataset["testid"], tag: item.tagName, x, y, width, height, focused: document.activeElement === item }];
+      if (item.closest('[inert],[hidden],[aria-hidden="true"]') || getComputedStyle(item).visibility !== "visible")
+        return [];
+      const name =
+        item.getAttribute("aria-label") ||
+        item.title ||
+        (item.matches("button,[role=tab],[role=menuitem]") ? item.innerText.trim().slice(0, 80) : "");
+      return [
+        {
+          name,
+          testId: item.dataset["testid"],
+          tag: item.tagName,
+          x,
+          y,
+          width,
+          height,
+          focused: document.activeElement === item,
+        },
+      ];
     });
     return { scrollWidth: document.documentElement.scrollWidth, bounds };
   });

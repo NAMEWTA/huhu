@@ -1,4 +1,12 @@
-import { KNOWLEDGE_CAPABILITY_CONTRACTS, KnowledgeFreshness, KnowledgeId, KnowledgeInstant, KnowledgeRef, KnowledgeRevisionId, KnowledgeVaultPath } from "@huhu/contracts";
+import {
+  KNOWLEDGE_CAPABILITY_CONTRACTS,
+  KnowledgeFreshness,
+  KnowledgeId,
+  KnowledgeInstant,
+  KnowledgeRef,
+  KnowledgeRevisionId,
+  KnowledgeVaultPath,
+} from "@huhu/contracts";
 import { FRONTMATTER_RE } from "@huhu/vault/frontmatter-codec";
 import { z } from "zod";
 
@@ -34,8 +42,18 @@ export function generatedBlocks(text: string) {
   const body = text.replace(FRONTMATTER_RE, "").replace(/^\uFEFF/, "");
   const start = body.indexOf(GeneratedStart);
   const end = body.indexOf(GeneratedEnd, start + GeneratedStart.length);
-  if (start === -1 || end === -1 || body.indexOf(GeneratedStart, start + 1) !== -1 || body.indexOf(GeneratedEnd, end + 1) !== -1) return;
-  return { before: body.slice(0, start), generated: body.slice(start + GeneratedStart.length, end).replace(/^\r?\n|\r?\n$/g, ""), after: body.slice(end + GeneratedEnd.length) };
+  if (
+    start === -1 ||
+    end === -1 ||
+    body.indexOf(GeneratedStart, start + 1) !== -1 ||
+    body.indexOf(GeneratedEnd, end + 1) !== -1
+  )
+    return;
+  return {
+    before: body.slice(0, start),
+    generated: body.slice(start + GeneratedStart.length, end).replace(/^\r?\n|\r?\n$/g, ""),
+    after: body.slice(end + GeneratedEnd.length),
+  };
 }
 
 export const wikiBuildStageNames = {

@@ -18,7 +18,21 @@ interface AdjustableSeparatorProps {
 }
 
 /** A focusable vertical splitter. Its owner supplies the pane geometry and persists width changes. */
-export function AdjustableSeparator({ label, controls, value, min, max, step, edge, onChange, onReset, onPreviewChange, variant = "pane", ref, "data-column": column }: AdjustableSeparatorProps) {
+export function AdjustableSeparator({
+  label,
+  controls,
+  value,
+  min,
+  max,
+  step,
+  edge,
+  onChange,
+  onReset,
+  onPreviewChange,
+  variant = "pane",
+  ref,
+  "data-column": column,
+}: AdjustableSeparatorProps) {
   const drag = useRef<{ pointer: number; x: number; start: number; width: number } | null>(null);
   const [resizing, setResizing] = useState(false);
   const direction = edge === "start" ? 1 : -1;
@@ -91,7 +105,19 @@ export function AdjustableSeparator({ label, controls, value, min, max, step, ed
   );
 }
 
-type ResizeHandleProps = Pick<ComponentProps<"span">, "aria-controls" | "aria-disabled" | "aria-valuetext" | "onDoubleClick" | "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onLostPointerCapture" | "onKeyDown"> & {
+type ResizeHandleProps = Pick<
+  ComponentProps<"span">,
+  | "aria-controls"
+  | "aria-disabled"
+  | "aria-valuetext"
+  | "onDoubleClick"
+  | "onPointerDown"
+  | "onPointerMove"
+  | "onPointerUp"
+  | "onPointerCancel"
+  | "onLostPointerCapture"
+  | "onKeyDown"
+> & {
   "aria-label": string;
   "aria-orientation": "vertical" | "horizontal";
   "aria-valuemin": number;
@@ -99,11 +125,20 @@ type ResizeHandleProps = Pick<ComponentProps<"span">, "aria-controls" | "aria-di
   "aria-valuenow": number;
   className?: never;
   style?: never;
-} & ({ variant: "grid"; gridColumn: string; gridRow: string } | { variant: "overlay"; bounds: { left: number; top: number; width: number; height: number } } | { variant: "column" | "panel" });
+} & (
+    | { variant: "grid"; gridColumn: string; gridRow: string }
+    | { variant: "overlay"; bounds: { left: number; top: number; width: number; height: number } }
+    | { variant: "column" | "panel" }
+  );
 
 /** Split layouts own their coordinate system and drag transactions. The handle owns the target and its feedback. */
 export function ResizeHandle({ className: _className, style: _style, ...props }: ResizeHandleProps) {
-  const common = { role: "separator", tabIndex: 0, className: "hu-resize-handle", "data-handle": props.variant } as const;
+  const common = {
+    role: "separator",
+    tabIndex: 0,
+    className: "hu-resize-handle",
+    "data-handle": props.variant,
+  } as const;
   if (props.variant === "grid") {
     const { gridColumn, gridRow, variant: _variant, ...events } = props;
     return <span {...events} {...common} style={{ gridColumn, gridRow }} />;

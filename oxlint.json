@@ -36,7 +36,12 @@
       "rules": { "huhu-terminal/use-herdr-core": "error" }
     },
     {
-      "files": ["apps/*/src/**/*.tsx", "packages/workbench/src/**/*.tsx", "packages/workbench-app/src/**/*.tsx", "plugins/*/src/ui/**/*.tsx"],
+      "files": [
+        "apps/*/src/**/*.tsx",
+        "packages/workbench/src/**/*.tsx",
+        "packages/workbench-app/src/**/*.tsx",
+        "plugins/*/src/ui/**/*.tsx"
+      ],
       "rules": { "huhu-shared-layout/use-shared-layout": "error" }
     },
     {
@@ -116,7 +121,16 @@
           {
             "patterns": [
               {
-                "group": ["node:*", "react", "react-dom", "@huhu/ui", "@huhu/ui/**", "@huhu/kernel", "@huhu/plugin-*/engine", "@huhu/plugin-*/ui"],
+                "group": [
+                  "node:*",
+                  "react",
+                  "react-dom",
+                  "@huhu/ui",
+                  "@huhu/ui/**",
+                  "@huhu/kernel",
+                  "@huhu/plugin-*/engine",
+                  "@huhu/plugin-*/ui"
+                ],
                 "message": "shared 只承载宿主无关的模型、规则与契约"
               },
               {

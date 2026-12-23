@@ -9,7 +9,8 @@ import type { McpCredentialMaterial } from "./credentials.js";
 import { secretArgument } from "./diagnostics.js";
 import { GroupStdioTransport } from "./stdio.js";
 
-const reservedHeader = /^(?:host|origin|connection|upgrade|transfer-encoding|content-length|content-type|accept|proxy-.+|mcp-.+|x-forwarded-.+)$/i;
+const reservedHeader =
+  /^(?:host|origin|connection|upgrade|transfer-encoding|content-length|content-type|accept|proxy-.+|mcp-.+|x-forwarded-.+)$/i;
 
 function environmentValue(name: string): string {
   const value = process.env[name];
@@ -21,7 +22,8 @@ export function validateRemoteHeaders(configuration: McpSource["configuration"])
   if (configuration.transport === "stdio") return;
   const { headers, authentication } = configuration;
   const names = Object.keys(headers).map((name) => name.toLowerCase());
-  if (authentication.kind !== "none" && authentication.kind !== "oauth") names.push(authentication.header.toLowerCase());
+  if (authentication.kind !== "none" && authentication.kind !== "oauth")
+    names.push(authentication.header.toLowerCase());
   if (new Set(names).size !== names.length || names.some((name) => reservedHeader.test(name))) {
     throw errors.invalidInput("MCP header 重复或由协议保留");
   }
@@ -31,7 +33,8 @@ export function validateRemoteHeaders(configuration: McpSource["configuration"])
 export function validateSourceConfiguration(configuration: McpSource["configuration"]): void {
   validateRemoteHeaders(configuration);
   if (configuration.transport === "stdio") {
-    if ([configuration.command, ...configuration.args].some(secretArgument)) throw errors.invalidInput("请通过认证管理绑定凭据，不要在参数中传入密钥");
+    if ([configuration.command, ...configuration.args].some(secretArgument))
+      throw errors.invalidInput("请通过认证管理绑定凭据，不要在参数中传入密钥");
     if (configuration.credentialEnvironment?.reference) throw errors.invalidInput("请通过认证管理绑定凭据");
     return;
   }
@@ -43,7 +46,8 @@ export function validateSourceConfiguration(configuration: McpSource["configurat
 
 export function validateCredentialHeaders(headers: Record<string, string>) {
   const names = Object.keys(headers).map((name) => name.toLowerCase());
-  if (new Set(names).size !== names.length || names.some((name) => reservedHeader.test(name))) throw errors.invalidInput("认证 header 重复或由协议保留");
+  if (new Set(names).size !== names.length || names.some((name) => reservedHeader.test(name)))
+    throw errors.invalidInput("认证 header 重复或由协议保留");
   try {
     new Headers(headers);
   } catch {
@@ -51,17 +55,24 @@ export function validateCredentialHeaders(headers: Record<string, string>) {
   }
 }
 
-export function sourceTransport(source: McpSource, endpoint: () => string | null | undefined, material: () => McpCredentialMaterial | undefined): Transport {
+export function sourceTransport(
+  source: McpSource,
+  endpoint: () => string | null | undefined,
+  material: () => McpCredentialMaterial | undefined,
+): Transport {
   const configuration = source.configuration;
   if (configuration.transport === "stdio") {
     const sealed = material();
-    if (configuration.credentialEnvironment && sealed?.kind !== "stdio") throw mcpRouteError("authentication-required", { sourceId: source.sourceId });
+    if (configuration.credentialEnvironment && sealed?.kind !== "stdio")
+      throw mcpRouteError("authentication-required", { sourceId: source.sourceId });
     const parameters = {
       command: configuration.command,
       args: configuration.args,
       ...(configuration.cwd !== undefined && { cwd: configuration.cwd }),
       env: {
-        ...Object.fromEntries(Object.entries(configuration.environment).map(([name, reference]) => [name, environmentValue(reference)])),
+        ...Object.fromEntries(
+          Object.entries(configuration.environment).map(([name, reference]) => [name, environmentValue(reference)]),
+        ),
         ...(sealed?.kind === "stdio" && sealed.environment),
       },
     };
@@ -90,9 +101,14 @@ export function sourceTransport(source: McpSource, endpoint: () => string | null
     return sourceFetch(url, configuration.transport, input, { ...init, headers: requestHeaders }, endpoint);
   };
   const options = { requestInit: { headers }, fetch: boundFetch };
-  return configuration.transport === "streamable-http" ? new StreamableHTTPClientTransport(url, options) : new SSEClientTransport(url, options);
+  return configuration.transport === "streamable-http"
+    ? new StreamableHTTPClientTransport(url, options)
+    : new SSEClientTransport(url, options);
 }
 
 export function remoteAuthFailure(error: unknown): boolean {
-  return error instanceof UnauthorizedError || ((error instanceof StreamableHTTPError || error instanceof SseError) && (error.code === 401 || error.code === 403));
+  return (
+    error instanceof UnauthorizedError ||
+    ((error instanceof StreamableHTTPError || error instanceof SseError) && (error.code === 401 || error.code === 403))
+  );
 }

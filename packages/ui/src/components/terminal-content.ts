@@ -52,7 +52,13 @@ function range(parts: readonly Part[], cols: number, offset: number, size: numbe
   };
 }
 
-export function searchTerminal(buffer: IBuffer, cols: number, query: string, direction: "next" | "previous", origin?: TerminalPosition): IBufferRange | undefined {
+export function searchTerminal(
+  buffer: IBuffer,
+  cols: number,
+  query: string,
+  direction: "next" | "previous",
+  origin?: TerminalPosition,
+): IBufferRange | undefined {
   if (!query) return;
   let fallback: IBufferRange | undefined;
   let nearest: IBufferRange | undefined;
@@ -127,13 +133,19 @@ export function terminalHighlightViewport(buffer: IBuffer, cols: number, firstRo
   };
 }
 
-const referencePattern = /^(?:file:\/\/[^\p{Cc}]+|(?:[a-z0-9_.-]+\/)?t[0-9a-z]+|(?:(?:[a-z]:)?[/\\]|\.\.?[/\\]|[\p{L}\p{N}_-][\p{L}\p{N}_.-]*[/\\])[^\s<>:"'|?*]+(?::[0-9]+(?::[0-9]+)?)?)$/iu;
+const referencePattern =
+  /^(?:file:\/\/[^\p{Cc}]+|(?:[a-z0-9_.-]+\/)?t[0-9a-z]+|(?:(?:[a-z]:)?[/\\]|\.\.?[/\\]|[\p{L}\p{N}_-][\p{L}\p{N}_.-]*[/\\])[^\s<>:"'|?*]+(?::[0-9]+(?::[0-9]+)?)?)$/iu;
 
 export function terminalReference(value: string): string | undefined {
   return referencePattern.test(value) ? value : undefined;
 }
 
-export function terminalLinks(buffer: IBuffer, cols: number, row: number, references = false): { range: IBufferRange; text: string }[] {
+export function terminalLinks(
+  buffer: IBuffer,
+  cols: number,
+  row: number,
+  references = false,
+): { range: IBufferRange; text: string }[] {
   let first = row;
   while (first > 0 && buffer.getLine(first)?.isWrapped) first--;
   const { parts, text } = readLine(buffer, cols, first);

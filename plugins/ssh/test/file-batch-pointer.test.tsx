@@ -8,11 +8,16 @@ import { FileBatchProvider, useFileBatch } from "../src/ui/FileBatch.js";
 import { FileTable } from "../src/ui/FileTable.js";
 
 // Reuse the desktop renderer for the component test.
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 const call = vi.fn(async () => ({}));
-vi.mock("@huhu/workbench", () => ({ useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei" }), useEngine: () => ({ call }) }));
+vi.mock("@huhu/workbench", () => ({
+  useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei" }),
+  useEngine: () => ({ call }),
+}));
 
 const session: FileSession = {
   fileSessionId: "file-session",
@@ -90,7 +95,9 @@ function dragFixture() {
   });
   const pointer = (type: string, clientX: number) =>
     act(async () => {
-      handle.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, button: 0, pointerId: 1, clientX }));
+      handle.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, isPrimary: true, button: 0, pointerId: 1, clientX }),
+      );
     });
   return { remote, target: target!, otherSession: otherSession!, pointer };
 }
@@ -150,10 +157,16 @@ test("system file drop shows the path prompt and the selection button still subm
   expect(call).not.toHaveBeenCalled();
 
   await act(() => remote.querySelector<HTMLInputElement>('input[aria-label="选择 note.txt"]')!.click());
-  const download = [...remote.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "下载所选项目");
+  const download = [...remote.querySelectorAll<HTMLButtonElement>("button")].find(
+    (button) => button.textContent === "下载所选项目",
+  );
   expect(download?.disabled).toBe(false);
   await act(async () => {
     download!.click();
   });
-  expect(call).toHaveBeenCalledExactlyOnceWith("ssh.transfers.startBatch", expect.objectContaining({ names: ["note.txt"] }), { write: true });
+  expect(call).toHaveBeenCalledExactlyOnceWith(
+    "ssh.transfers.startBatch",
+    expect.objectContaining({ names: ["note.txt"] }),
+    { write: true },
+  );
 });

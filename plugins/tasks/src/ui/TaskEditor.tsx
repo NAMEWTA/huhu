@@ -6,14 +6,58 @@ import { agentById, dispatchTargetReason } from "@huhu/plugin-homecli/shared";
 import { normalizeTag, type TaskDto, type TaskHistorySelection } from "@huhu/contracts";
 import { Button } from "@huhu/ui/controls";
 import { useExecutionTargets, waitingTarget } from "./execution-targets.js";
-import { Banner, ConfirmDialog, ConflictResolver, CopyFeedbackButton, KeyValueGrid, copyText, Segmented, Combobox, CalendarDateField, DateTimeField, Field, FormDialog, IconButton, Select } from "@huhu/ui";
-import { registerDirtyDoc, CapabilityError, createRequestId, createPlanIntentId, host, useCapability, useDiscoveredCapabilities, useEngine, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ExitRequest } from "@huhu/workbench";
+import {
+  Banner,
+  ConfirmDialog,
+  ConflictResolver,
+  CopyFeedbackButton,
+  KeyValueGrid,
+  copyText,
+  Segmented,
+  Combobox,
+  CalendarDateField,
+  DateTimeField,
+  Field,
+  FormDialog,
+  IconButton,
+  Select,
+} from "@huhu/ui";
+import {
+  registerDirtyDoc,
+  CapabilityError,
+  createRequestId,
+  createPlanIntentId,
+  host,
+  useCapability,
+  useDiscoveredCapabilities,
+  useEngine,
+  useWorkbenchTimeZone,
+  WorkbenchTimeZoneStatus,
+  type ExitRequest,
+} from "@huhu/workbench";
 import { Bot, User, FolderOpen, X } from "lucide-react";
 import { type ReactNode, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { draftFromTask, draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
-import { taskDetailDrafts, type PendingAgentEdit, mergeDetail, detailPatch, registerTaskDetailSession, type TaskDetailSession, type TaskDetailSnapshot } from "./detail-draft.js";
+import {
+  taskDetailDrafts,
+  type PendingAgentEdit,
+  mergeDetail,
+  detailPatch,
+  registerTaskDetailSession,
+  type TaskDetailSession,
+  type TaskDetailSnapshot,
+} from "./detail-draft.js";
 import { conflictFields, rescueText } from "./task-fields.js";
-import { draftSessionActive, NewTaskDraft, pendingCreate, rejectedWrite, taskReceipt, useTaskDraft, type CreateIntent, type QuickSource } from "./task-drafts.js";
+import {
+  draftSessionActive,
+  NewTaskDraft,
+  pendingCreate,
+  rejectedWrite,
+  taskReceipt,
+  useTaskDraft,
+  type CreateIntent,
+  type QuickSource,
+} from "./task-drafts.js";
 import { t } from "./i18n.js";
 import { confirmsComposition } from "./TaskQuickAdd.js";
 import { dependencyChoices } from "./TaskDependencyPanel.js";
@@ -28,7 +72,15 @@ interface Space {
   binding?: { status: string };
 }
 function historyOption(nativeId: string, selection: TaskHistorySelection | undefined): string {
-  return JSON.stringify(["resume", nativeId, selection?.historyId, selection?.historyRevision, selection?.machineId, selection?.spaceId, selection?.spaceRevision]);
+  return JSON.stringify([
+    "resume",
+    nativeId,
+    selection?.historyId,
+    selection?.historyRevision,
+    selection?.machineId,
+    selection?.spaceId,
+    selection?.spaceRevision,
+  ]);
 }
 
 function DispatchTargetSelect({
@@ -45,14 +97,25 @@ function DispatchTargetSelect({
   onChange(target: TaskDraft["target"], provider?: string): void;
 }) {
   const entries = (query.data ?? []).flatMap((entry) => {
-    if (entry.mode === "existing" && entry.sessionId) return [{ ...entry, value: `session:${entry.sessionId}`, label: entry.sessionId }];
+    if (entry.mode === "existing" && entry.sessionId)
+      return [{ ...entry, value: `session:${entry.sessionId}`, label: entry.sessionId }];
     if (entry.mode === "resume" && entry.nativeSessionId && entry.history)
-      return [{ ...entry, value: historyOption(entry.nativeSessionId, entry.history), label: `${entry.historyTitle ?? "原生历史"} · ${entry.nativeSessionId.slice(0, 8)}` }];
+      return [
+        {
+          ...entry,
+          value: historyOption(entry.nativeSessionId, entry.history),
+          label: `${entry.historyTitle ?? "原生历史"} · ${entry.nativeSessionId.slice(0, 8)}`,
+        },
+      ];
     return [];
   });
   const picked = target?.mode === "existing" ? target.sessionId : null;
   const savedHistory = target?.mode === "resume";
-  const value = picked ? `session:${picked}` : savedHistory ? historyOption(target.nativeSessionId, target.history) : "new";
+  const value = picked
+    ? `session:${picked}`
+    : savedHistory
+      ? historyOption(target.nativeSessionId, target.history)
+      : "new";
   const missing = value !== "new" && !entries.some((entry) => entry.value === value);
   const message = error ?? query.issue;
   const renderOption = ({ value, label, provider, available, reason }: (typeof entries)[number]) => {
@@ -76,17 +139,29 @@ function DispatchTargetSelect({
         name="executionTarget"
         value={value}
         aria-invalid={message ? true : undefined}
-        aria-describedby={[query.error && `${field}-hint`, message && `${field}-error`].filter(Boolean).join(" ") || undefined}
+        aria-describedby={
+          [query.error && `${field}-hint`, message && `${field}-error`].filter(Boolean).join(" ") || undefined
+        }
         onChange={(e) => {
           const next = e.target.value;
           if (next === "new") return onChange({ mode: "new" });
           const selected = entries.find((entry) => entry.value === next);
-          if (selected?.mode === "existing" && selected.sessionId) onChange({ mode: "existing", sessionId: selected.sessionId }, selected.provider);
-          if (selected?.mode === "resume" && selected.nativeSessionId && selected.history) onChange({ mode: "resume", nativeSessionId: selected.nativeSessionId, history: selected.history }, selected.provider);
+          if (selected?.mode === "existing" && selected.sessionId)
+            onChange({ mode: "existing", sessionId: selected.sessionId }, selected.provider);
+          if (selected?.mode === "resume" && selected.nativeSessionId && selected.history)
+            onChange(
+              { mode: "resume", nativeSessionId: selected.nativeSessionId, history: selected.history },
+              selected.provider,
+            );
         }}
       >
         <option value="new" disabled={!query.newTargets.some((row) => row.available)}>
-          新建会话{query.selected?.mode === "new" ? (query.selected.available ? " · 可用" : " · " + dispatchTargetReason(query.selected.reason)) : ""}
+          新建会话
+          {query.selected?.mode === "new"
+            ? query.selected.available
+              ? " · 可用"
+              : " · " + dispatchTargetReason(query.selected.reason)
+            : ""}
         </option>
         {missing ? (
           <option value={value} disabled>
@@ -162,9 +237,21 @@ export function TaskEditor({
   onClosed?(): void;
   onOpenPath?(path: string): void;
   retainEditingTask?(task: TaskDto | null): void;
-  detail?: { locked: boolean; lockReason: ReactNode; actions: ReactNode; status: ReactNode; completion: ReactNode; reminders: ReactNode; dependencies: ReactNode };
+  detail?: {
+    locked: boolean;
+    lockReason: ReactNode;
+    actions: ReactNode;
+    status: ReactNode;
+    completion: ReactNode;
+    reminders: ReactNode;
+    dependencies: ReactNode;
+  };
   writable?: boolean;
-  onCreate?(input: ReturnType<typeof draftToWritable> & { prerequisiteIds?: string[] }, reminderAt: string | null | undefined, intent: CreateIntent): Promise<TaskDto>;
+  onCreate?(
+    input: ReturnType<typeof draftToWritable> & { prerequisiteIds?: string[] },
+    reminderAt: string | null | undefined,
+    intent: CreateIntent,
+  ): Promise<TaskDto>;
   onSaved(saved: TaskDto, source?: QuickSource): void;
 }) {
   const engine = useEngine();
@@ -182,7 +269,11 @@ export function TaskEditor({
   const [draftInvalid, setDraftInvalid] = useState(false);
   const [restored, setRestored] = useState(false);
   const [checkingRecovery, setCheckingRecovery] = useState(false);
-  const [comparison, setComparison] = useState<{ latest: TaskDto; draft: TaskDraft; retry: TaskDetailSnapshot["inFlight"] } | null>(null);
+  const [comparison, setComparison] = useState<{
+    latest: TaskDto;
+    draft: TaskDraft;
+    retry: TaskDetailSnapshot["inFlight"];
+  } | null>(null);
   const retryIntent = useRef<TaskDetailSnapshot["inFlight"]>(null);
   const rescue = useMemo(() => {
     if (!recovery) return null;
@@ -192,7 +283,9 @@ export function TaskEditor({
       return null;
     }
   }, [recovery]);
-  const [draft, renderDraft] = useState<EditorDraft>(() => pending?.draft ?? (start ? draftFromTask(start) : emptyDraft(initial)));
+  const [draft, renderDraft] = useState<EditorDraft>(
+    () => pending?.draft ?? (start ? draftFromTask(start) : emptyDraft(initial)),
+  );
   const currentDraft = useRef(draft);
   const base = useRef(start);
   const composing = useRef(false);
@@ -224,16 +317,30 @@ export function TaskEditor({
   const [reminderUnresolved, setReminderUnresolved] = useState(false);
   const planId = useId();
   const canRemind = useDiscoveredCapabilities().data?.some(({ name }) => name === "automations.plans.createUser");
-  const prerequisites = useMemo(() => (planning && candidates ? dependencyChoices(candidates, new Set()) : []), [planning, candidates]);
+  const prerequisites = useMemo(
+    () => (planning && candidates ? dependencyChoices(candidates, new Set()) : []),
+    [planning, candidates],
+  );
   const agentFields = draft.type === "agent";
   const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {}, { enabled: agentFields });
   const desktop = !!host()?.pickOpenPath;
   const remoteSpaces = useCapability<Space[]>("homecli.workspaces.list", {}, { enabled: agentFields && desktop });
-  const machines = useCapability<{ machines: { id: string; name?: string }[] }>("homecli.machines.list", {}, { enabled: agentFields && desktop });
+  const machines = useCapability<{ machines: { id: string; name?: string }[] }>(
+    "homecli.machines.list",
+    {},
+    { enabled: agentFields && desktop },
+  );
   const registered = (spaces.data ?? []).filter((space) => space.binding?.status !== "needs-binding");
-  const remote = (remoteSpaces.data ?? []).filter((space) => space.binding?.status !== "needs-binding" && machines.data?.machines.some(({ id }) => id === space.machineId));
+  const remote = (remoteSpaces.data ?? []).filter(
+    (space) =>
+      space.binding?.status !== "needs-binding" && machines.data?.machines.some(({ id }) => id === space.machineId),
+  );
   const isTemporary = draft.spaceId?.startsWith("space-task") === true;
-  const temporary = useCapability<Space>("tasks.dispatch.directory", { spaceId: draft.spaceId, taskId: task?.id }, { enabled: agentFields && desktop && isTemporary });
+  const temporary = useCapability<Space>(
+    "tasks.dispatch.directory",
+    { spaceId: draft.spaceId, taskId: task?.id },
+    { enabled: agentFields && desktop && isTemporary },
+  );
   const [choosing, setChoosing] = useState(false);
   const [pickerError, setPickerError] = useState("");
   const pickerGeneration = useRef(0);
@@ -256,7 +363,8 @@ export function TaskEditor({
   const titleInput = useRef<HTMLInputElement>(null);
   // A restored form owns its original source, never the quick text visible when it reopened.
   const source = useRef(quickSource);
-  const keepNew = (value: EditorDraft, intent: CreateIntent | null) => persist({ draft: value, intent, source: source.current });
+  const keepNew = (value: EditorDraft, intent: CreateIntent | null) =>
+    persist({ draft: value, intent, source: source.current });
   const observedVersion = useRef(task?.version);
   const [problems, setProblems] = useState<string[]>(pending?.problems ?? []);
   const [saving, setSaving] = useState(false);
@@ -288,7 +396,10 @@ export function TaskEditor({
   }, [zone]);
   const set = <K extends keyof EditorDraft>(k: K, v: EditorDraft[K]) => {
     setDraft((d) => ({ ...d, [k]: v }), k !== "title" && k !== "body");
-    if (k === "title" || k === "type") setProblems((previous) => previous.filter((problem) => (k === "title" ? problem !== "title" : problem === "title")));
+    if (k === "title" || k === "type")
+      setProblems((previous) =>
+        previous.filter((problem) => (k === "title" ? problem !== "title" : problem === "title")),
+      );
   };
   const remoteSpace = remote.find(({ id }) => id === draft.spaceId);
   const isRegistered = registered.some(({ id }) => id === draft.spaceId);
@@ -312,7 +423,8 @@ export function TaskEditor({
   useLayoutEffect(() => {
     awaitingBody.current = false;
   }, [draft]);
-  const editorValue = () => (awaitingBody.current ? currentDraft.current.body : (bodyPort.current?.getDraft() ?? currentDraft.current.body));
+  const editorValue = () =>
+    awaitingBody.current ? currentDraft.current.body : (bodyPort.current?.getDraft() ?? currentDraft.current.body);
   const readDraft = async (): Promise<EditorDraft> => {
     const port = bodyPort.current;
     if (!port || awaitingBody.current) return currentDraft.current;
@@ -324,7 +436,8 @@ export function TaskEditor({
     try {
       const current = await readDraft();
       const next = includeTag(current);
-      if (!start && slot.ready && !draftInvalid && (dirty || restored || creating) && !(await keepNew(next, creating))) return;
+      if (!start && slot.ready && !draftInvalid && (dirty || restored || creating) && !(await keepNew(next, creating)))
+        return;
       if (!frozen.current) onClose();
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));
@@ -338,7 +451,11 @@ export function TaskEditor({
   };
   async function chooseLocalDir() {
     const generation = ++pickerGeneration.current;
-    const active = () => generation === pickerGeneration.current && !frozen.current && writeAllowed.current && currentDraft.current.type === "agent";
+    const active = () =>
+      generation === pickerGeneration.current &&
+      !frozen.current &&
+      writeAllowed.current &&
+      currentDraft.current.type === "agent";
     setChoosing(true);
     setPickerError("");
     try {
@@ -366,7 +483,11 @@ export function TaskEditor({
             spaceId,
             target: { mode: "new" },
             profile: undefined,
-            provider: (current.target && current.target.mode !== "new") || remote.some((item) => item.id === spaceId || item.id === current.spaceId) ? null : current.provider,
+            provider:
+              (current.target && current.target.mode !== "new") ||
+              remote.some((item) => item.id === spaceId || item.id === current.spaceId)
+                ? null
+                : current.provider,
             model: null,
             effort: null,
             fast: false,
@@ -376,7 +497,9 @@ export function TaskEditor({
 
   function includeTag(current: EditorDraft) {
     const tag = normalizeTag(tagInput);
-    return tag && !current.tags.includes(tag) && current.tags.length < 20 ? { ...current, tags: [...current.tags, tag] } : current;
+    return tag && !current.tags.includes(tag) && current.tags.length < 20
+      ? { ...current, tags: [...current.tags, tag] }
+      : current;
   }
 
   function liveDraft() {
@@ -395,7 +518,20 @@ export function TaskEditor({
   useLayoutEffect(() => {
     if (!task || observedVersion.current === task.version) return;
     observedVersion.current = task.version;
-    if (!base.current || base.current.id !== task.id || base.current.version === task.version || frozen.current || savingRef.current || operation.current || recovery || conflict || unresolved || inComposition() || tagInput) return;
+    if (
+      !base.current ||
+      base.current.id !== task.id ||
+      base.current.version === task.version ||
+      frozen.current ||
+      savingRef.current ||
+      operation.current ||
+      recovery ||
+      conflict ||
+      unresolved ||
+      inComposition() ||
+      tagInput
+    )
+      return;
     if (!Object.keys(detailPatch(base.current, liveDraft())).length) rebase(task, draftFromTask(task));
   });
   useLayoutEffect(() => {
@@ -420,7 +556,15 @@ export function TaskEditor({
     const original = base.current;
     if (!original) return null;
     const patch = detailPatch(original, liveDraft());
-    return Object.keys(patch).length || operation.current ? { taskId: original.id, expectedVersion: original.version, baseEditHash: original.editHash, patch, inFlight: operation.current ?? retryIntent.current } : null;
+    return Object.keys(patch).length || operation.current
+      ? {
+          taskId: original.id,
+          expectedVersion: original.version,
+          baseEditHash: original.editHash,
+          patch,
+          inFlight: operation.current ?? retryIntent.current,
+        }
+      : null;
   }
   const keepLocal = () => {
     if (!slot.ready || draftInvalid || recovery) return Promise.resolve(false);
@@ -430,7 +574,8 @@ export function TaskEditor({
   };
   // Include changes made while waiting for a receipt. Never submit a new task from a checkpoint.
   useLayoutEffect(() => {
-    if (!open || !dirty || !slot.ready || recovery || frozen.current || draftInvalid || (!start && savingRef.current)) return;
+    if (!open || !dirty || !slot.ready || recovery || frozen.current || draftInvalid || (!start && savingRef.current))
+      return;
     void keepLocal();
   }, [draft, tagInput, dirty, slot.ready, open, recovery]);
   function queueSave() {
@@ -487,7 +632,17 @@ export function TaskEditor({
           if (request.signal.aborted || frozen.current || inComposition()) return false;
           if (result) return true;
           const edit = invalidAgent.current;
-          if (request.reason !== "navigation" || !edit || operation.current || conflict || recovery || failure || unresolved || !writeAllowed.current) return false;
+          if (
+            request.reason !== "navigation" ||
+            !edit ||
+            operation.current ||
+            conflict ||
+            recovery ||
+            failure ||
+            unresolved ||
+            !writeAllowed.current
+          )
+            return false;
           if (edit.base !== base.current || JSON.stringify(edit.draft) !== JSON.stringify(liveDraft())) return false;
           edits.set(edit.base.id, edit);
           return true;
@@ -530,11 +685,13 @@ export function TaskEditor({
     setCheckingRecovery(true);
     try {
       const saved = JSON.parse(recovery) as TaskDetailSnapshot;
-      if (saved.taskId !== start.id || typeof saved.expectedVersion !== "string") throw new Error("草稿与当前任务不匹配");
+      if (saved.taskId !== start.id || typeof saved.expectedVersion !== "string")
+        throw new Error("草稿与当前任务不匹配");
       // Incomplete titles are valid drafts. The normal save path still validates the input.
       const patch = TaskPatchSchema.extend({ title: TaskDtoSchema.shape.title.optional() }).parse(saved.patch);
       const inflight = saved.inFlight;
-      if (inflight && (inflight.capability !== "tasks.update" || !inflight.intentKey)) throw new Error("草稿缺少原操作标识");
+      if (inflight && (inflight.capability !== "tasks.update" || !inflight.intentKey))
+        throw new Error("草稿缺少原操作标识");
       const completed = inflight ? await taskReceipt(engine, "tasks.update", inflight, start.id) : null;
       if (frozen.current || !draftSessionActive(engine)) return;
       const retry = inflight && completed === undefined ? inflight : null;
@@ -560,9 +717,20 @@ export function TaskEditor({
       const recovered = draftFromTask(TaskDtoSchema.parse({ ...latest, ...remaining }));
       setComparison({ latest, draft: recovered, retry });
       setReviewLater(false);
-      setFailure(retry ? "未查到原操作。请核对最新版本，重提将沿用原操作标识。" : latest.version !== saved.expectedVersion || latest.editHash !== saved.baseEditHash ? "任务版本已变化，请对照最新内容后决定是否恢复。" : null);
+      setFailure(
+        retry
+          ? "未查到原操作。请核对最新版本，重提将沿用原操作标识。"
+          : latest.version !== saved.expectedVersion || latest.editHash !== saved.baseEditHash
+            ? "任务版本已变化，请对照最新内容后决定是否恢复。"
+            : null,
+      );
     } catch (error) {
-      if (!frozen.current) setFailure(error instanceof Error && error.name !== "ZodError" && !(error instanceof SyntaxError) ? error.message : "无法解析本机草稿，请先复制可恢复的内容。");
+      if (!frozen.current)
+        setFailure(
+          error instanceof Error && error.name !== "ZodError" && !(error instanceof SyntaxError)
+            ? error.message
+            : "无法解析本机草稿，请先复制可恢复的内容。",
+        );
     } finally {
       if (!frozen.current) setCheckingRecovery(false);
     }
@@ -608,7 +776,15 @@ export function TaskEditor({
   }
 
   async function discardReminderRecord() {
-    if (!confirmDiscard || reminderTask !== "missing" || !creating?.taskId || savingRef.current || frozen.current || !draftSessionActive(engine)) return;
+    if (
+      !confirmDiscard ||
+      reminderTask !== "missing" ||
+      !creating?.taskId ||
+      savingRef.current ||
+      frozen.current ||
+      !draftSessionActive(engine)
+    )
+      return;
     savingRef.current = true;
     setSaving(true);
     try {
@@ -625,19 +801,37 @@ export function TaskEditor({
 
   async function writeOnce(): Promise<boolean> {
     invalidAgent.current = null;
-    if (!slot.ready || draftInvalid || recovery || !open || !writeAllowed.current || frozen.current || !draftSessionActive(engine) || conflict || inComposition()) return false;
+    if (
+      !slot.ready ||
+      draftInvalid ||
+      recovery ||
+      !open ||
+      !writeAllowed.current ||
+      frozen.current ||
+      !draftSessionActive(engine) ||
+      conflict ||
+      inComposition()
+    )
+      return false;
     setFailure(null);
     try {
       const original = base.current;
       if (!original && creating) {
         const active = () => !frozen.current && draftSessionActive(engine) && writeAllowed.current;
-        const result = creating.taskId ? await readReminderTask(creating.taskId) : await taskReceipt(engine, "tasks.create", creating);
+        const result = creating.taskId
+          ? await readReminderTask(creating.taskId)
+          : await taskReceipt(engine, "tasks.create", creating);
         if (!active()) return false;
-        if (creating.taskId && (!result || result.id !== creating.taskId)) throw new Error("读取的任务与原任务不匹配。");
+        if (creating.taskId && (!result || result.id !== creating.taskId))
+          throw new Error("读取的任务与原任务不匹配。");
         if (result) {
           const current = liveDraft();
           if (current.reminderAt) {
-            const intent = { ...creating, taskId: result.id, reminderIntentId: creating.reminderIntentId ?? createPlanIntentId() };
+            const intent = {
+              ...creating,
+              taskId: result.id,
+              reminderIntentId: creating.reminderIntentId ?? createPlanIntentId(),
+            };
             setReminderTask(result);
             setCreating(intent);
             if (!(await keepNew(current, intent)) || !active()) return false;
@@ -701,16 +895,24 @@ export function TaskEditor({
         setFailure("请在工作台时区读取成功后再保存时间");
         return false;
       }
-      const bad = validateDraft(current).filter((field) => field === "title" || !patch || "execution" in patch || "type" in patch);
+      const bad = validateDraft(current).filter(
+        (field) => field === "title" || !patch || "execution" in patch || "type" in patch,
+      );
       if (current.type === "agent" && (!patch || "execution" in patch || "type" in patch)) {
         if (directoryIssue) bad.push("space");
         if (targets.issue) bad.push(current.target && current.target.mode !== "new" ? "target" : "provider");
       }
       setProblems(bad);
       if (bad.length > 0) {
-        if (original && current.type === "agent" && bad.some((field) => field !== "title")) invalidAgent.current = { base: original, draft: current, problems: bad };
+        if (original && current.type === "agent" && bad.some((field) => field !== "title"))
+          invalidAgent.current = { base: original, draft: current, problems: bad };
         if (!original) {
-          const fields: Record<string, string> = { title: titleId, space: spaceId, provider: providerId, target: targetId };
+          const fields: Record<string, string> = {
+            title: titleId,
+            space: spaceId,
+            provider: providerId,
+            target: targetId,
+          };
           const first = fields[bad[0]!];
           if (first) requestAnimationFrame(() => document.getElementById(first)?.focus());
         }
@@ -722,7 +924,8 @@ export function TaskEditor({
           await persist(null);
           return true;
         }
-        if (detail?.locked && ("type" in patch || "execution" in patch)) throw new Error("任务正在运行，暂时无法更换执行目标。");
+        if (detail?.locked && ("type" in patch || "execution" in patch))
+          throw new Error("任务正在运行，暂时无法更换执行目标。");
         const intentKey = retryIntent.current?.intentKey ?? createRequestId();
         operation.current = { capability: "tasks.update", intentKey, patch };
         if (!(await keepLocal()) || frozen.current || !writeAllowed.current || !draftSessionActive(engine)) {
@@ -732,7 +935,11 @@ export function TaskEditor({
         retryIntent.current = null;
         let saved: TaskDto;
         try {
-          saved = await engine.call<TaskDto>("tasks.update", { id: original.id, expectedVersion: original.version, baseEditHash: original.editHash, patch }, { write: true, intentKey });
+          saved = await engine.call<TaskDto>(
+            "tasks.update",
+            { id: original.id, expectedVersion: original.version, baseEditHash: original.editHash, patch },
+            { write: true, intentKey },
+          );
         } catch (error) {
           if (error instanceof CapabilityError && error.code === "VERSION_CONFLICT" && rejectedWrite(error)) {
             operation.current = null;
@@ -749,7 +956,13 @@ export function TaskEditor({
             return true;
           }
           if (rejectedWrite(error)) operation.current = null;
-          else if (error instanceof CapabilityError && typeof error.details?.["operationId"] === "string") operation.current = { capability: "tasks.update", intentKey, patch, operationId: error.details["operationId"] };
+          else if (error instanceof CapabilityError && typeof error.details?.["operationId"] === "string")
+            operation.current = {
+              capability: "tasks.update",
+              intentKey,
+              patch,
+              operationId: error.details["operationId"],
+            };
           if (!frozen.current) await keepLocal();
           throw error;
         }
@@ -769,21 +982,36 @@ export function TaskEditor({
 
       if (!onCreate) return false;
       const { prerequisiteId, reminderAt } = current;
-      if (prerequisiteId && !candidates?.some((row) => row.id === prerequisiteId && !row.readOnly && !row.recoveryProblem)) {
+      if (
+        prerequisiteId &&
+        !candidates?.some((row) => row.id === prerequisiteId && !row.readOnly && !row.recoveryProblem)
+      ) {
         setPlanning(true);
         setFailure("前置任务已不可用，请重新选择或清除。");
         return false;
       }
       if (reminderAt && (!timeZone.zone || !canRemind || !futureReminderTime(reminderAt))) {
         setPlanning(true);
-        setFailure(!canRemind || !timeZone.zone ? "当前无法创建提醒，请清除提醒或恢复权限和时区后再保存。" : "请选择未来的提醒时间。");
+        setFailure(
+          !canRemind || !timeZone.zone
+            ? "当前无法创建提醒，请清除提醒或恢复权限和时区后再保存。"
+            : "请选择未来的提醒时间。",
+        );
         return false;
       }
-      const intent = creating ?? { intentKey: createRequestId(), ...(reminderAt && { reminderIntentId: createPlanIntentId() }) };
-      if (!(await keepNew(current, intent)) || frozen.current || !writeAllowed.current || !draftSessionActive(engine)) return false;
+      const intent = creating ?? {
+        intentKey: createRequestId(),
+        ...(reminderAt && { reminderIntentId: createPlanIntentId() }),
+      };
+      if (!(await keepNew(current, intent)) || frozen.current || !writeAllowed.current || !draftSessionActive(engine))
+        return false;
       let saved: TaskDto;
       try {
-        saved = await onCreate({ ...draftToWritable(current), ...(prerequisiteId && { prerequisiteIds: [prerequisiteId] }) }, reminderAt, intent);
+        saved = await onCreate(
+          { ...draftToWritable(current), ...(prerequisiteId && { prerequisiteIds: [prerequisiteId] }) },
+          reminderAt,
+          intent,
+        );
       } catch (cause) {
         const next = pendingCreate(intent, cause);
         if (!frozen.current) {
@@ -813,7 +1041,11 @@ export function TaskEditor({
     // Retire feedback for the previous revision, including pending save dialogs.
     const unresolvedDraft = conflict || recovery || (!writable && dirty);
     const value = rescueDraft();
-    setExportNotice(unresolvedDraft && (value.body.length > clipboardLimit || rescueText(value, folders).length > clipboardLimit) ? "当前草稿可另存为文本文件。" : null);
+    setExportNotice(
+      unresolvedDraft && (value.body.length > clipboardLimit || rescueText(value, folders).length > clipboardLimit)
+        ? "当前草稿可另存为文本文件。"
+        : null,
+    );
   }, [draft, tagInput, recovery, comparison, conflict, dirty, writable, folders]);
 
   const copyDraft = async () => {
@@ -895,7 +1127,12 @@ export function TaskEditor({
   );
   const folderField = (
     <Field label={t.editor.folder} htmlFor={folderFieldId} layout={start ? "inline" : undefined}>
-      <Select id={folderFieldId} value={draft.folderId ?? ""} onChange={(event) => set("folderId", event.currentTarget.value || null)} data-testid="task-folder">
+      <Select
+        id={folderFieldId}
+        value={draft.folderId ?? ""}
+        onChange={(event) => set("folderId", event.currentTarget.value || null)}
+        data-testid="task-folder"
+      >
         {draft.folderId && !folders.some(({ id }) => id === draft.folderId) ? (
           <option value={draft.folderId} disabled>
             分类不存在
@@ -907,7 +1144,12 @@ export function TaskEditor({
   );
   const typeField = (
     <Field label={t.editor.type} htmlFor={typeId}>
-      <Select id={typeId} value={draft.type} onChange={(event) => set("type", event.target.value === "agent" ? "agent" : "human")} data-testid="task-type">
+      <Select
+        id={typeId}
+        value={draft.type}
+        onChange={(event) => set("type", event.target.value === "agent" ? "agent" : "human")}
+        data-testid="task-type"
+      >
         <option value="human">{t.editor.human}</option>
         <option value="agent">{t.editor.agent}</option>
       </Select>
@@ -956,7 +1198,8 @@ export function TaskEditor({
             if (e.key === "Enter" && (!start || tagInput.trim())) {
               e.preventDefault();
               if (tagInput.trim()) addTag(tagInput);
-            } else if (e.key === "Backspace" && tagInput === "" && draft.tags.length > 0) set("tags", draft.tags.slice(0, -1));
+            } else if (e.key === "Backspace" && tagInput === "" && draft.tags.length > 0)
+              set("tags", draft.tags.slice(0, -1));
           }}
           onBlur={() => {
             if (!composingTag.current && tagInput.trim()) addTag(tagInput);
@@ -968,13 +1211,26 @@ export function TaskEditor({
   const dates = (
     <>
       <WorkbenchTimeZoneStatus status={timeZone} />
-      <CalendarDateField label={t.editor.due} showLabel value={draft.due} onChange={(value) => set("due", value)} data-testid="task-due" />
+      <CalendarDateField
+        label={t.editor.due}
+        showLabel
+        value={draft.due}
+        onChange={(value) => set("due", value)}
+        data-testid="task-due"
+      />
     </>
   );
   const bodyField = (
     <Field label={t.editor.body} help={t.editor.bodyHint}>
       <div className="tasks-body-editor" data-task-body-editor="" data-testid="task-body">
-        <TaskMarkdownInput id={`task-body-${start?.id ?? "new"}`} value={draft.body} onChange={(v) => set("body", v)} onPort={connectBodyPort} {...(onOpenPath && { onOpen: onOpenPath })} placeholder={t.editor.bodyLabel} />
+        <TaskMarkdownInput
+          id={`task-body-${start?.id ?? "new"}`}
+          value={draft.body}
+          onChange={(v) => set("body", v)}
+          onPort={connectBodyPort}
+          {...(onOpenPath && { onOpen: onOpenPath })}
+          placeholder={t.editor.bodyLabel}
+        />
       </div>
     </Field>
   );
@@ -993,7 +1249,14 @@ export function TaskEditor({
       )}
       {!start && candidates ? (
         <>
-          <Button variant="ghost" aria-expanded={planning} aria-controls={planId} disabled={reminderUnresolved} onClick={() => setPlanning(!planning)} data-testid="task-planning">
+          <Button
+            variant="ghost"
+            aria-expanded={planning}
+            aria-controls={planId}
+            disabled={reminderUnresolved}
+            onClick={() => setPlanning(!planning)}
+            data-testid="task-planning"
+          >
             前置任务与提醒{draft.prerequisiteId ? " · 已选前置" : ""}
             {draft.reminderAt ? " · 已设时间" : ""}
           </Button>
@@ -1002,7 +1265,13 @@ export function TaskEditor({
               <div className="tasks-create-plan">
                 <div className="tasks-dependency-picker">
                   <span className="hu-field-label">前置任务</span>
-                  <Combobox label="前置任务" placeholder="按分类或标题搜索" options={prerequisites} value={draft.prerequisiteId ?? ""} onChange={(id) => set("prerequisiteId", id)} />
+                  <Combobox
+                    label="前置任务"
+                    placeholder="按分类或标题搜索"
+                    options={prerequisites}
+                    value={draft.prerequisiteId ?? ""}
+                    onChange={(id) => set("prerequisiteId", id)}
+                  />
                   {draft.prerequisiteId ? (
                     <Button variant="ghost" onClick={() => set("prerequisiteId", "")}>
                       清除前置
@@ -1027,7 +1296,9 @@ export function TaskEditor({
                     清除提醒
                   </Button>
                 ) : null}
-                <p className="tasks-hint">{canRemind ? "任务创建后单独保存提醒，可在任务详情管理。" : "当前会话无法创建提醒。"}</p>
+                <p className="tasks-hint">
+                  {canRemind ? "任务创建后单独保存提醒，可在任务详情管理。" : "当前会话无法创建提醒。"}
+                </p>
               </div>
             ) : null}
           </section>
@@ -1042,7 +1313,9 @@ export function TaskEditor({
                 <Select
                   id={providerId}
                   aria-label={t.editor.cliLabel}
-                  disabled={!draft.spaceId || targets.isFetching || !!targets.error || !!directoryIssue || !!missingSpace}
+                  disabled={
+                    !draft.spaceId || targets.isFetching || !!targets.error || !!directoryIssue || !!missingSpace
+                  }
                   value={draft.provider ?? ""}
                   aria-required="true"
                   aria-invalid={Boolean(err("provider"))}
@@ -1050,10 +1323,26 @@ export function TaskEditor({
                   onChange={(event) => {
                     const provider = event.target.value || null;
                     setProblems((previous) => previous.filter((problem) => problem !== "provider"));
-                    setDraft((current) => ({ ...current, provider, profile: undefined, target: { mode: "new" }, model: null, effort: null, fast: false }));
+                    setDraft((current) => ({
+                      ...current,
+                      provider,
+                      profile: undefined,
+                      target: { mode: "new" },
+                      model: null,
+                      effort: null,
+                      fast: false,
+                    }));
                   }}
                 >
-                  <option value="">{!draft.spaceId ? "先选择工作目录" : targets.isFetching ? "正在核对受理能力…" : usable.length ? t.editor.cliNone : t.editor.cliEmpty}</option>
+                  <option value="">
+                    {!draft.spaceId
+                      ? "先选择工作目录"
+                      : targets.isFetching
+                        ? "正在核对受理能力…"
+                        : usable.length
+                          ? t.editor.cliNone
+                          : t.editor.cliEmpty}
+                  </option>
                   {draft.provider && !usable.some(({ provider }) => provider === draft.provider) ? (
                     <option value={draft.provider} disabled>
                       {draft.provider} · 不可用
@@ -1072,7 +1361,14 @@ export function TaskEditor({
                   aria-label={t.editor.model}
                   value={draft.model ?? ""}
                   disabled={!models.length && !draft.model}
-                  onChange={(event) => setDraft((current) => ({ ...current, model: event.target.value || null, effort: null, fast: false }))}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      model: event.target.value || null,
+                      effort: null,
+                      fast: false,
+                    }))
+                  }
                 >
                   <option value="">{t.editor.modelDefault}</option>
                   {draft.model && !model ? (
@@ -1103,7 +1399,9 @@ export function TaskEditor({
                 disabled={choosing}
                 onChange={(event) => chooseSpace(event.target.value || null)}
               >
-                <option value="">{!registered.length && !remote.length ? t.editor.spaceEmpty : t.editor.spaceNone}</option>
+                <option value="">
+                  {!registered.length && !remote.length ? t.editor.spaceEmpty : t.editor.spaceNone}
+                </option>
                 {isTemporary ? (
                   <option value={draft.spaceId!} disabled={!!directoryIssue}>
                     临时目录 · 本机 · {temporary.data?.root ?? (directoryIssue ? "授权不可用" : "核对中…")}
@@ -1133,14 +1431,22 @@ export function TaskEditor({
                 ) : null}
               </Select>
               {desktop ? (
-                <Button icon={FolderOpen} controlSize="compact" loading={choosing} data-testid="task-pick-dir" onClick={() => void chooseLocalDir()}>
+                <Button
+                  icon={FolderOpen}
+                  controlSize="compact"
+                  loading={choosing}
+                  data-testid="task-pick-dir"
+                  onClick={() => void chooseLocalDir()}
+                >
                   {t.editor.pickDir}
                 </Button>
               ) : null}
             </div>
             <div id={spaceId + "-hint"}>
               <p className="tasks-hint">
-                {isTemporary ? "临时目录仅本任务在本机只读使用，不加入常用空间。" : "已登记 Space 可在 Home CLI 复用。其他本机目录仅供本任务临时使用，不加入常用空间。"}
+                {isTemporary
+                  ? "临时目录仅本任务在本机只读使用，不加入常用空间。"
+                  : "已登记 Space 可在 Home CLI 复用。其他本机目录仅供本任务临时使用，不加入常用空间。"}
                 {!desktop && "浏览器无法选择本机目录，请使用桌面端。"}
               </p>
               {pickerError || directoryIssue || err("space") ? (
@@ -1159,7 +1465,15 @@ export function TaskEditor({
                 error={targets.issue ?? err("target")}
                 onChange={(target, provider) => {
                   setProblems((current) => current.filter((problem) => problem !== "target" && problem !== "provider"));
-                  setDraft((current) => ({ ...current, target, provider: provider ?? current.provider, profile: undefined, model: null, effort: null, fast: false }));
+                  setDraft((current) => ({
+                    ...current,
+                    target,
+                    provider: provider ?? current.provider,
+                    profile: undefined,
+                    model: null,
+                    effort: null,
+                    fast: false,
+                  }));
                 }}
               />
             ) : null}
@@ -1179,7 +1493,11 @@ export function TaskEditor({
           </div>
           {newSession && model && model.efforts.length > 0 ? (
             <Field label={t.editor.effort}>
-              <Select aria-label={t.editor.effort} value={draft.effort ?? ""} onChange={(event) => set("effort", event.target.value || null)}>
+              <Select
+                aria-label={t.editor.effort}
+                value={draft.effort ?? ""}
+                onChange={(event) => set("effort", event.target.value || null)}
+              >
                 <option value="">{t.editor.effortDefault}</option>
                 {model.efforts.map((effort) => (
                   <option key={effort} value={effort}>
@@ -1223,7 +1541,18 @@ export function TaskEditor({
     };
     async function keepRestored(latest: TaskDto, value: EditorDraft) {
       const patch = detailPatch(latest, value);
-      await persist(Object.keys(patch).length ? { taskId: latest.id, expectedVersion: latest.version, baseEditHash: latest.editHash, patch, inFlight: retryIntent.current, draft: value } : null);
+      await persist(
+        Object.keys(patch).length
+          ? {
+              taskId: latest.id,
+              expectedVersion: latest.version,
+              baseEditHash: latest.editHash,
+              patch,
+              inFlight: retryIntent.current,
+              draft: value,
+            }
+          : null,
+      );
     }
     const resolveConflict = (acceptRemote: boolean) => {
       if (!conflict || !writeAllowed.current || frozen.current) return;
@@ -1236,7 +1565,12 @@ export function TaskEditor({
     };
     const blur = (event: React.FocusEvent<HTMLElement>) => {
       const next = event.relatedTarget;
-      if (next instanceof Element && (event.currentTarget.contains(next) || next.closest(".hu-date-popover,.hu-combobox-list,[data-mention-list],.hu-action-menu,[role=toolbar]"))) return;
+      if (
+        next instanceof Element &&
+        (event.currentTarget.contains(next) ||
+          next.closest(".hu-date-popover,.hu-combobox-list,[data-mention-list],.hu-action-menu,[role=toolbar]"))
+      )
+        return;
       queueSave();
     };
     return (
@@ -1272,7 +1606,13 @@ export function TaskEditor({
             />
           </div>
           <span role="status" data-testid="task-save-state">
-            {saving ? "保存中…" : failure || conflict || recovery || problems.length || unresolved ? "待处理" : dirty ? "编辑中" : "已保存"}
+            {saving
+              ? "保存中…"
+              : failure || conflict || recovery || problems.length || unresolved
+                ? "待处理"
+                : dirty
+                  ? "编辑中"
+                  : "已保存"}
           </span>
           {detail.actions}
         </div>
@@ -1316,7 +1656,9 @@ export function TaskEditor({
             <Button disabled={checkingRecovery} onClick={() => void inspectRecovery()}>
               核对草稿与原操作
             </Button>
-            {!comparison && rescue ? <CopyFeedbackButton label="复制本地修改" text="复制本地修改" onCopy={copyDraft} /> : null}
+            {!comparison && rescue ? (
+              <CopyFeedbackButton label="复制本地修改" text="复制本地修改" onCopy={copyDraft} />
+            ) : null}
             <Button
               disabled={checkingRecovery}
               onClick={async () => {
@@ -1412,7 +1754,14 @@ export function TaskEditor({
       actions={() => (
         <>
           <Button onClick={requestClose}>{t.editor.cancel}</Button>
-          <Button type="button" onClick={() => void save()} variant="primary" disabled={!slot.ready || draftInvalid || !writable} loading={saving} data-testid="task-save">
+          <Button
+            type="button"
+            onClick={() => void save()}
+            variant="primary"
+            disabled={!slot.ready || draftInvalid || !writable}
+            loading={saving}
+            data-testid="task-save"
+          >
             {creating?.taskId ? "核对并续办提醒" : creating ? "核对并重试创建" : t.editor.save}
           </Button>
         </>
@@ -1432,7 +1781,8 @@ export function TaskEditor({
                     <Button
                       disabled={saving}
                       onClick={async () => {
-                        if (!savingRef.current && (await persist(null)) && !frozen.current) onSaved(reminderTask, source.current);
+                        if (!savingRef.current && (await persist(null)) && !frozen.current)
+                          onSaved(reminderTask, source.current);
                       }}
                     >
                       放弃续办提醒并打开任务
@@ -1441,7 +1791,11 @@ export function TaskEditor({
                 )
               }
             >
-              {reminderTask === "missing" ? "本地仍保留续办记录。" : "任务已创建，将先核对已有提醒。"}原提醒时间为 {scheduleZone ? formatVaultInstant(draft.reminderAt, scheduleZone, { includeYear: true }) : draft.reminderAt}。
+              {reminderTask === "missing" ? "本地仍保留续办记录。" : "任务已创建，将先核对已有提醒。"}原提醒时间为{" "}
+              {scheduleZone
+                ? formatVaultInstant(draft.reminderAt, scheduleZone, { includeYear: true })
+                : draft.reminderAt}
+              。
             </Banner>
           ) : creating ? (
             <Banner>将先核对原操作。若未查到记录，会沿用原标识重试创建。创建成功后会核对随单提醒。</Banner>

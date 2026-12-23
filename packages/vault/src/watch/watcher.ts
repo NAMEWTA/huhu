@@ -124,7 +124,16 @@ export class VaultWatcher {
       {
         // The automatic backend probes Watchman via cmd.exe on each Windows subscription.
         ...(process.platform === "win32" && { backend: "windows" }),
-        ignore: [".git", "node_modules", ".huhu/local", ".huhu/runtime", ".huhu/history", ".huhu/cache", ".huhu/knowledge/state", ".agents"].map((d) => path.join(real, d)),
+        ignore: [
+          ".git",
+          "node_modules",
+          ".huhu/local",
+          ".huhu/runtime",
+          ".huhu/history",
+          ".huhu/cache",
+          ".huhu/knowledge/state",
+          ".agents",
+        ].map((d) => path.join(real, d)),
       },
     );
     if (this.closed || this.mode !== "native") await subscription.unsubscribe();
@@ -171,7 +180,8 @@ export class VaultWatcher {
     for (const p of paths) {
       const a = this.snapshot.get(p);
       const b = next.get(p);
-      if (!a || !b || a.identity !== b.identity || a.size !== b.size || a.revision !== b.revision || a.hash !== b.hash) this.pending.add(p);
+      if (!a || !b || a.identity !== b.identity || a.size !== b.size || a.revision !== b.revision || a.hash !== b.hash)
+        this.pending.add(p);
     }
     this.flush(true, next);
   }
@@ -240,7 +250,14 @@ export class VaultWatcher {
       this.snapshot.set(p, after);
       if (this.isEcho(p)) continue;
       if (before && !restoredAfterRemoval && !(this.starting && nativeCreates.has(p))) {
-        if ((!polled && before.hash === null) || before.identity !== after.identity || before.revision !== after.revision || before.size !== after.size || before.hash !== after.hash) changes.push({ path: p, change: "modified" });
+        if (
+          (!polled && before.hash === null) ||
+          before.identity !== after.identity ||
+          before.revision !== after.revision ||
+          before.size !== after.size ||
+          before.hash !== after.hash
+        )
+          changes.push({ path: p, change: "modified" });
       } else created.push({ path: p, info: after });
     }
 
@@ -249,13 +266,22 @@ export class VaultWatcher {
     const window = this.o.renameWindowMs ?? 2000;
     const hold = this.o.batchMs ?? 250;
     this.recentlyDeleted = this.recentlyDeleted.filter((d) => now - d.at < window);
-    const createdPool = [...this.heldCreated.filter((h) => !polled || polled.has(h.path)).map((h) => ({ path: h.path, info: h.info, at: h.at })), ...created.map((c) => ({ ...c, at: now }))];
+    const createdPool = [
+      ...this.heldCreated
+        .filter((h) => !polled || polled.has(h.path))
+        .map((h) => ({ path: h.path, info: h.info, at: h.at })),
+      ...created.map((c) => ({ ...c, at: now })),
+    ];
     this.heldCreated = [];
     const pool = [...this.recentlyDeleted.map((d) => ({ path: d.path, info: d.info })), ...deleted];
     const takenDeleted = new Set<string>();
     for (const c of createdPool) {
       const match = pool.find(
-        (d) => d.path !== c.path && !takenDeleted.has(d.path) && ((c.info.identity !== null && d.info.identity === c.info.identity) || (c.info.identity === null && d.info.hash !== null && d.info.hash === c.info.hash)),
+        (d) =>
+          d.path !== c.path &&
+          !takenDeleted.has(d.path) &&
+          ((c.info.identity !== null && d.info.identity === c.info.identity) ||
+            (c.info.identity === null && d.info.hash !== null && d.info.hash === c.info.hash)),
       );
       if (match) {
         takenDeleted.add(match.path);
@@ -264,7 +290,10 @@ export class VaultWatcher {
       else this.heldCreated.push(c);
     }
     for (const d of deleted) if (!takenDeleted.has(d.path)) changes.push({ path: d.path, change: "deleted" });
-    this.recentlyDeleted = [...this.recentlyDeleted.filter((d) => !takenDeleted.has(d.path)), ...deleted.filter((d) => !takenDeleted.has(d.path)).map((d) => ({ ...d, at: now }))];
+    this.recentlyDeleted = [
+      ...this.recentlyDeleted.filter((d) => !takenDeleted.has(d.path)),
+      ...deleted.filter((d) => !takenDeleted.has(d.path)).map((d) => ({ ...d, at: now })),
+    ];
     if (this.heldCreated.length && !this.holdTimer) {
       this.holdTimer = setTimeout(() => {
         this.holdTimer = null;

@@ -2,9 +2,23 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { lstatSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { mcpSessionSubject, type CapabilityResult, type KnowledgeScope, type McpSessionPrincipal } from "@huhu/contracts";
+import {
+  mcpSessionSubject,
+  type CapabilityResult,
+  type KnowledgeScope,
+  type McpSessionPrincipal,
+} from "@huhu/contracts";
 import { Vault, VaultIndex } from "@huhu/vault";
-import { CapabilityRegistry, Dispatcher, GatewayAudit, IdempotencyStore, KnowledgeAccessGate, registerVaultCapabilities, type KnowledgeAccessState, type KnowledgePathRule } from "../src/index.js";
+import {
+  CapabilityRegistry,
+  Dispatcher,
+  GatewayAudit,
+  IdempotencyStore,
+  KnowledgeAccessGate,
+  registerVaultCapabilities,
+  type KnowledgeAccessState,
+  type KnowledgePathRule,
+} from "../src/index.js";
 
 export const rates = [0, 1, 10, 50, 100] as const;
 const buckets = [1, 10, 50, 100];
@@ -79,7 +93,9 @@ export function verifiedRule(vault: Vault, relative: string): KnowledgePathRule 
     purposes: ["recall"],
     current: () => {
       const stat = lstatSync(vault.files.abs(relative), { throwIfNoEntry: false });
-      return !!stat?.isFile() && stat.size <= 10 * 1024 * 1024 && vault.files.read(relative, "sha256")?.sha256 === digest;
+      return (
+        !!stat?.isFile() && stat.size <= 10 * 1024 * 1024 && vault.files.read(relative, "sha256")?.sha256 === digest
+      );
     },
   };
 }
@@ -104,7 +120,14 @@ export async function fixture(root: string, size = 100, seedRecords = 0) {
     );
     const session: McpSessionPrincipal = {
       signal: new AbortController().signal,
-      identity: { caller: "http", entry: "mcp-http", credentialId: "fixture-credential", clientSessionId: "fixture-session", vaultInstance: vault.id, serviceGeneration: "fixture" },
+      identity: {
+        caller: "http",
+        entry: "mcp-http",
+        credentialId: "fixture-credential",
+        clientSessionId: "fixture-session",
+        vaultInstance: vault.id,
+        serviceGeneration: "fixture",
+      },
     };
     const registry = new CapabilityRegistry();
     registerVaultCapabilities(registry, vault, index);
@@ -132,10 +155,35 @@ export async function fixture(root: string, size = 100, seedRecords = 0) {
       });
     const guarded = makeDispatcher(true);
     const plain = makeDispatcher(false);
-    const actor = (entry: Entry) => (entry === "http" ? { caller: entry, subject: mcpSessionSubject(session.identity), session: session.identity } : entry === "cli" ? cli : { caller: entry, subject: entry });
+    const actor = (entry: Entry) =>
+      entry === "http"
+        ? { caller: entry, subject: mcpSessionSubject(session.identity), session: session.identity }
+        : entry === "cli"
+          ? cli
+          : { caller: entry, subject: entry };
     const call = (entry: Entry, query = wide, withGate = true, requestId: string = randomUUID()) =>
-      (withGate ? guarded : plain).call(entry, { capability: "vault.search", input: { query, limit: 5 }, requestId }, undefined, entry === "http" ? session : actor(entry).subject);
-    return { docs, vault, index, ingestMs, config, gate, guarded, plain, actor, call, audit, file, seeds, [Symbol.asyncDispose]: () => vault.close() };
+      (withGate ? guarded : plain).call(
+        entry,
+        { capability: "vault.search", input: { query, limit: 5 }, requestId },
+        undefined,
+        entry === "http" ? session : actor(entry).subject,
+      );
+    return {
+      docs,
+      vault,
+      index,
+      ingestMs,
+      config,
+      gate,
+      guarded,
+      plain,
+      actor,
+      call,
+      audit,
+      file,
+      seeds,
+      [Symbol.asyncDispose]: () => vault.close(),
+    };
   } catch (error) {
     await vault.close();
     throw error;

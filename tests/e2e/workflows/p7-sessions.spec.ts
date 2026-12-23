@@ -1,14 +1,26 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { seedCommitGraph } from "../../../packages/ui/test/commit-graph-fixture.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { startHcTargetWorkspaces } from "../../../plugins/homecli/test/fixtures/hc-target-workspaces.js";
 import { startHcHistoryCore } from "../../../plugins/homecli/test/fixtures/hc-history-core.js";
-import { diagnosticScrollTop, terminalIntersection } from "../../../plugins/homecli/test/fixtures/terminal-visibility.js";
+import {
+  diagnosticScrollTop,
+  terminalIntersection,
+} from "../../../plugins/homecli/test/fixtures/terminal-visibility.js";
 import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 import { withTaskCodex } from "../helpers/task-codex.js";
 import { leaves, type WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
@@ -21,7 +33,8 @@ const tab = (scope: Page | Locator, name: string) => scope.getByRole("tab", { na
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 const rail = (page: Page, name: string) => button(page.getByRole("navigation", { name: "功能图标栏" }), name);
 const temp = () => realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-p7-sessions-")));
-const record = (name: string, data: object) => test.info().attach(name, { body: JSON.stringify(data, null, 2), contentType: "application/json" });
+const record = (name: string, data: object) =>
+  test.info().attach(name, { body: JSON.stringify(data, null, 2), contentType: "application/json" });
 
 async function scene(page: Page, id: string, anchor: Locator) {
   await test.step(id, async () => {
@@ -48,11 +61,17 @@ function observe(page: Page) {
     const { capability } = request.postDataJSON();
     if (typeof capability === "string") calls.push(capability);
   });
-  return (...names: string[]) => Object.fromEntries(names.map((name) => [name, calls.filter((item) => item === name).length]));
+  return (...names: string[]) =>
+    Object.fromEntries(names.map((name) => [name, calls.filter((item) => item === name).length]));
 }
 
 type Desktop = Awaited<ReturnType<typeof openApp>>;
-async function desktop(plugins: Record<string, boolean>, run: (app: Desktop) => Promise<void>, prepare?: (root: string) => void, endpoint?: string) {
+async function desktop(
+  plugins: Record<string, boolean>,
+  run: (app: Desktop) => Promise<void>,
+  prepare?: (root: string) => void,
+  endpoint?: string,
+) {
   test.setTimeout(150_000);
   // Never borrow the Core or the terminal identity of the process running Playwright.
   const app = await openApp(
@@ -140,9 +159,16 @@ test("P7 U10 主机概况、命令、编辑和新建取消不连接或保存", a
       await page.keyboard.press("Escape");
       await expect(rule).toBeHidden();
       await expect(create).toBeFocused();
-      expect(await desktopCall(page, "ssh.hosts.list")).toEqual([expect.objectContaining({ id: hostId, name: station })]);
+      expect(await desktopCall(page, "ssh.hosts.list")).toEqual([
+        expect.objectContaining({ id: hostId, name: station }),
+      ]);
       expect(server.conns).toHaveLength(0);
-      const operations = count("ssh.connect", "ssh.hosts.configure", "ssh.forwarding.rules.save", "ssh.forwarding.runs.start");
+      const operations = count(
+        "ssh.connect",
+        "ssh.hosts.configure",
+        "ssh.forwarding.rules.save",
+        "ssh.forwarding.runs.start",
+      );
       expect(Object.values(operations)).toEqual([0, 0, 0, 0]);
       await record("ssh-cancel", { hostId, operations });
     });
@@ -194,7 +220,9 @@ test("P7 U10 组合03 双主机往返保留终端草稿、SFTP 子目录和连�
         const shell = await identity(pane, "data-session-id");
         const connection = await identity(session, "data-connection");
         await expect(connected.locator('[data-session-id="' + shell + '"]')).toBeVisible();
-        expect(await desktopCall(page, "ssh.shells.list", { hostId })).toContainEqual(expect.objectContaining({ id: shell, state: "running" }));
+        expect(await desktopCall(page, "ssh.shells.list", { hostId })).toContainEqual(
+          expect.objectContaining({ id: shell, state: "running" }),
+        );
         return { hostId, shell, connection };
       }
       const first = await connect(a, station, firstId);
@@ -304,7 +332,12 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-C", cwd, "-c", "core.symlinks=false", ...args], {
     encoding: "utf8",
     windowsHide: true,
-    env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null", GIT_ALLOW_PROTOCOL: "file" },
+    env: {
+      ...process.env,
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null",
+      GIT_ALLOW_PROTOCOL: "file",
+    },
   }).trim();
 
 function repository(root: string, label: string) {
@@ -334,7 +367,15 @@ function snapshot(root: string) {
 const treeFile = (scope: Locator, file: string) => scope.locator('[role="treeitem"][data-item-path="' + file + '"]');
 type Graph = ReturnType<typeof seedCommitGraph>;
 
-async function inspectGraph(page: Page, opener: Locator, exit: string, ids: Graph, excluded: Graph, key?: string, checkDraft?: (stage: string) => Promise<void>) {
+async function inspectGraph(
+  page: Page,
+  opener: Locator,
+  exit: string,
+  ids: Graph,
+  excluded: Graph,
+  key?: string,
+  checkDraft?: (stage: string) => Promise<void>,
+) {
   await opener.click();
   const graph = page.getByRole("region", { name: "Git 提交图谱", exact: true });
   const row = (sha: string) => graph.locator('tr[data-commit="' + sha + '"]').getByRole("button");
@@ -409,7 +450,15 @@ test("P7 U14 文件版本只保存一次，比较后取消恢复并归焦原条�
   );
 });
 
-type Session = { id: string; spaceId: string; state: string; terminalId: string; generation?: string; nativeSessionId?: string; cwd: string };
+type Session = {
+  id: string;
+  spaceId: string;
+  state: string;
+  terminalId: string;
+  generation?: string;
+  nativeSessionId?: string;
+  cwd: string;
+};
 const sessions = (page: Page) => desktopCall<Session[]>(page, "homecli.sessions.list");
 const panes = (page: Page) => page.getByTestId("workspace-pane");
 
@@ -435,18 +484,29 @@ test("Codex 受理后定位与任务返回同一会话", async () => {
     async ({ desktop: { page }, call, responses }) => {
       const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
       const title = "核对受理后的原会话";
-      const task = await call<{ id: string }>("tasks.create", { title, body: "Choose a shape.", type: "agent", execution: { spaceId: space!.id, provider: "codex", target: { mode: "new" } } });
+      const task = await call<{ id: string }>("tasks.create", {
+        title,
+        body: "Choose a shape.",
+        type: "agent",
+        execution: { spaceId: space!.id, provider: "codex", target: { mode: "new" } },
+      });
       await rail(page, "任务").click();
-      const detail = page.getByTestId("task-detail").and(page.getByRole("region", { name: "任务详情 " + title, exact: true }));
+      const detail = page
+        .getByTestId("task-detail")
+        .and(page.getByRole("region", { name: "任务详情 " + title, exact: true }));
       if (!(await detail.isVisible())) await button(page, "打开任务 " + title).click();
       await button(detail, "立即派遣").click();
-      const questions = () => call<{ sessionId: string; runId: string; status: string }[]>("tasks.questions.list", { taskId: task.id });
+      const questions = () =>
+        call<{ sessionId: string; runId: string; status: string }[]>("tasks.questions.list", { taskId: task.id });
       await expect.poll(questions, { timeout: 45_000 }).toMatchObject([{ status: "awaiting" }]);
       const [question] = await questions();
       await expect(detail).toBeVisible();
       const layout = () => call<WorkspaceView>("homecli.layout.local.get", { spaceId: space!.id });
       const original = await layout();
-      const placed = (view: WorkspaceView) => view.layout.tabs.flatMap(({ pane }) => leaves(pane)).filter(({ sessionId }) => sessionId === question!.sessionId);
+      const placed = (view: WorkspaceView) =>
+        view.layout.tabs
+          .flatMap(({ pane }) => leaves(pane))
+          .filter(({ sessionId }) => sessionId === question!.sessionId);
       expect(placed(original)).toHaveLength(1);
       const run = detail.getByTestId("managed-task-run");
       for (let visit = 0; visit < 2; visit++) {
@@ -456,18 +516,23 @@ test("Codex 受理后定位与任务返回同一会话", async () => {
         await button(page.getByTestId("homecli-module"), "打开原任务").click();
         await expect(detail).toBeVisible();
         expect(placed(await layout())).toEqual(placed(original));
-        expect(await questions()).toMatchObject([{ sessionId: question!.sessionId, runId: question!.runId, status: "awaiting" }]);
+        expect(await questions()).toMatchObject([
+          { sessionId: question!.sessionId, runId: question!.runId, status: "awaiting" },
+        ]);
       }
       expect(responses.requests).toHaveLength(1);
       if (await button(run, "展开结果").isVisible()) await button(run, "展开结果").click();
       await button(run, "停止本轮").click();
       await button(page, "确认停止本轮").click();
-      await expect.poll(() => call("tasks.runs", { id: task.id }), { timeout: 30_000 }).toMatchObject([{ id: question!.runId, finishedAt: expect.any(String) }]);
+      await expect
+        .poll(() => call("tasks.runs", { id: task.id }), { timeout: 30_000 })
+        .toMatchObject([{ id: question!.runId, finishedAt: expect.any(String) }]);
     },
   );
 });
 
-const spaceRow = (page: Page, id: string) => page.locator('[data-testid="homecli-space-item"][data-space-id="' + id + '"]');
+const spaceRow = (page: Page, id: string) =>
+  page.locator('[data-testid="homecli-space-item"][data-space-id="' + id + '"]');
 
 // Observe only the isolated desktop fixture. Never collect input, output text, URLs or control IDs.
 function terminalConnections(page: Page) {
@@ -540,7 +605,18 @@ function shellDrafts(page: Page) {
             const { clientWidth, clientHeight, scrollLeft, scrollTop, scrollWidth, scrollHeight } = element;
             const left = rect.left + element.clientLeft;
             const top = rect.top + element.clientTop;
-            return { left, top, right: left + clientWidth, bottom: top + clientHeight, clientWidth, clientHeight, scrollLeft, scrollTop, scrollWidth, scrollHeight };
+            return {
+              left,
+              top,
+              right: left + clientWidth,
+              bottom: top + clientHeight,
+              clientWidth,
+              clientHeight,
+              scrollLeft,
+              scrollTop,
+              scrollWidth,
+              scrollHeight,
+            };
           };
           const observations = new Map<Element, IntersectionObserverEntry>();
           const collect = (entries: IntersectionObserverEntry[]) => {
@@ -569,7 +645,8 @@ function shellDrafts(page: Page) {
             const input = host?.querySelector<HTMLTextAreaElement>(".xterm-helper-textarea");
             const ime = input?.style;
             let cursor = painted;
-            if (cursor < 0 && ime?.top && parseFloat(ime.height) > 0) cursor = Math.round(parseFloat(ime.top) / parseFloat(ime.height));
+            if (cursor < 0 && ime?.top && parseFloat(ime.height) > 0)
+              cursor = Math.round(parseFloat(ime.top) / parseFloat(ime.height));
             // The fixture is ASCII. Join only full-width predecessors of the measured row.
             const logicalLine = (end: number) => {
               let value = lines[end] ?? "";
@@ -591,7 +668,14 @@ function shellDrafts(page: Page) {
             }
             const rect = host?.getBoundingClientRect();
             const visible =
-              !!rect && rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth && !!host?.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+              !!rect &&
+              rect.width > 0 &&
+              rect.height > 0 &&
+              rect.bottom > 0 &&
+              rect.top < innerHeight &&
+              rect.right > 0 &&
+              rect.left < innerWidth &&
+              !!host?.checkVisibility({ opacityProperty: true, visibilityProperty: true });
             const text = lines.join("");
             const observed = screen && observations.get(screen);
             const focus = document.activeElement;
@@ -605,7 +689,9 @@ function shellDrafts(page: Page) {
               screen: bounds(screen),
               firstRow: bounds(rows[0]),
               cursorRow: bounds(rows[cursor]),
-              observed: observed ? { isIntersecting: observed.isIntersecting, intersection: rectOf(observed.intersectionRect) } : null,
+              observed: observed
+                ? { isIntersecting: observed.isIntersecting, intersection: rectOf(observed.intersectionRect) }
+                : null,
               focus: focus === pane ? "pane" : focus === input ? "input" : pane?.contains(focus) ? "inside" : "outside",
             };
             return {
@@ -628,14 +714,17 @@ function shellDrafts(page: Page) {
               draft: line.includes(command),
               column,
               draftEnd,
-              cursorAtEnd: !!draftEnd && painted === draftEnd.row && column === Math.min(draftEnd.column, (target.cols ?? 0) - 1),
+              cursorAtEnd:
+                !!draftEnd && painted === draftEnd.row && column === Math.min(draftEnd.column, (target.cols ?? 0) - 1),
               hits: targets.map(({ marker }) => text.split(marker).length - 1),
             };
           });
         },
         opened.map(({ session, node, marker }) => ({ session, node, marker, cols: connections.get(session)?.cols })),
       )
-      .then((readings) => readings.map((reading) => ({ ...reading, intersection: terminalIntersection(reading.geometry) })));
+      .then((readings) =>
+        readings.map((reading) => ({ ...reading, intersection: terminalIntersection(reading.geometry) })),
+      );
 
   type Readings = Awaited<ReturnType<typeof sample>>;
 
@@ -645,7 +734,17 @@ function shellDrafts(page: Page) {
     const upper = before[1];
     const lower = before[2];
     const target = opened[2];
-    if (!upper || !lower || !target || lower.chars || !lower.active || !lower.stable || !lower.sameNode || lower.leaf !== target.leaf) return;
+    if (
+      !upper ||
+      !lower ||
+      !target ||
+      lower.chars ||
+      !lower.active ||
+      !lower.stable ||
+      !lower.sameNode ||
+      lower.leaf !== target.leaf
+    )
+      return;
     if (lower.state !== "open" || !upper.sameNode || !upper.stable || !upper.draft) return;
     const connection = connections.get(target.session);
     if (!connection?.bytes || connection.mode !== "control" || !lower.geometry.canvas) return;
@@ -657,7 +756,13 @@ function shellDrafts(page: Page) {
       target.node.evaluate(
         (terminal, offsets) => {
           const canvas = terminal.closest<HTMLElement>('[data-testid="homecli-workspace-canvas"]');
-          if (!terminal.isConnected || !canvas || canvas.scrollTop !== offsets.from || !terminal.closest('[data-active="true"][data-pane-id]:not([hidden])')) return null;
+          if (
+            !terminal.isConnected ||
+            !canvas ||
+            canvas.scrollTop !== offsets.from ||
+            !terminal.closest('[data-active="true"][data-pane-id]:not([hidden])')
+          )
+            return null;
           canvas.scrollTop = offsets.to;
           return canvas.scrollTop;
         },
@@ -692,7 +797,10 @@ function shellDrafts(page: Page) {
     }
   };
 
-  const check = async (stage: string, options: { prompt?: string; typing?: string; zoom?: string; restored?: boolean; hidden?: boolean } = {}) => {
+  const check = async (
+    stage: string,
+    options: { prompt?: string; typing?: string; zoom?: string; restored?: boolean; hidden?: boolean } = {},
+  ) => {
     await test.step(stage, async () => {
       const current = await sessions(page);
       const assertIdentity = (items: Session[]) => {
@@ -716,7 +824,8 @@ function shellDrafts(page: Page) {
         if (reading.state !== "open" || connection?.mode !== "control") return "未取得控制权";
         if (options.hidden || (options.zoom && session !== options.zoom)) return reading.visible ? "应隐藏" : "就绪";
         if (!reading.visible || !reading.stable) return "未稳定显示";
-        if (connection.cols !== reading.cols || connection.cols < 1 || connection.rows !== reading.rows) return "网格未同步";
+        if (connection.cols !== reading.cols || connection.cols < 1 || connection.rows !== reading.rows)
+          return "网格未同步";
         if (!connection.bytes || !reading.chars) return "首屏或当前屏幕为空";
         return null;
       };
@@ -726,7 +835,14 @@ function shellDrafts(page: Page) {
         if (reading.painted < 0) return "定位后未见光标";
         const row = reading.geometry.cursorRow;
         const visible = reading.intersection.cursorRow;
-        if (!row || !visible.width || !visible.height || visible.width < row.right - row.left || visible.height < row.bottom - row.top) return "输入光标行被裁切";
+        if (
+          !row ||
+          !visible.width ||
+          !visible.height ||
+          visible.width < row.right - row.left ||
+          visible.height < row.bottom - row.top
+        )
+          return "输入光标行被裁切";
         return null;
       };
       const draftStatus = (reading: Readings[number], index: number) => {
@@ -781,8 +897,16 @@ function shellDrafts(page: Page) {
                 if (status) return status;
                 if (options.restored && index === 2) return focusStatus(reading) ?? draftStatus(reading, index);
                 const canvas = reading.geometry.canvas;
-                const fits = canvas && canvas.scrollHeight <= canvas.clientHeight && canvas.scrollWidth <= canvas.clientWidth;
-                if ((options.prompt || (options.restored && fits) || session === options.typing || session === options.zoom) && !reading.intersection.visible) return "终端屏幕未进入可视区";
+                const fits =
+                  canvas && canvas.scrollHeight <= canvas.clientHeight && canvas.scrollWidth <= canvas.clientWidth;
+                if (
+                  (options.prompt ||
+                    (options.restored && fits) ||
+                    session === options.typing ||
+                    session === options.zoom) &&
+                  !reading.intersection.visible
+                )
+                  return "终端屏幕未进入可视区";
                 return draftStatus(reading, index);
               });
             },
@@ -866,7 +990,8 @@ test("关闭最后一个会话不被迟到导航选回", async () => {
     const sessionId = await identity(pane, "data-session-id");
     const launched = (await sessions(page)).find((item) => item.id === sessionId)!;
     expect(launched.generation).toBeTruthy();
-    const layout = () => desktopCall<{ layout: { tabs: unknown[] } }>(page, "homecli.layout.local.get", { spaceId: launched.spaceId });
+    const layout = () =>
+      desktopCall<{ layout: { tabs: unknown[] } }>(page, "homecli.layout.local.get", { spaceId: launched.spaceId });
     expect((await layout()).layout.tabs).toHaveLength(1);
     expect((await pane.boundingBox())!.height).toBeGreaterThanOrEqual(680);
     await expect(pane.locator("header")).toHaveCount(0);
@@ -877,7 +1002,8 @@ test("关闭最后一个会话不被迟到导航选回", async () => {
     let delayed = false;
     await page.route("**/api/v1/call", async (route) => {
       const request = route.request();
-      if (delayed || request.method() !== "POST" || request.postDataJSON()?.capability !== "homecli.sessions.list") return route.continue();
+      if (delayed || request.method() !== "POST" || request.postDataJSON()?.capability !== "homecli.sessions.list")
+        return route.continue();
       delayed = true;
       const response = await route.fetch();
       captured.resolve();
@@ -893,7 +1019,13 @@ test("关闭最后一个会话不被迟到导航选回", async () => {
     }
     await expect(page.locator(".homecli-workspace-empty")).toContainText("新建会话");
     await expect.poll(async () => (await sessions(page)).find((item) => item.id === sessionId)?.state).toBe("exited");
-    await expect.poll(async () => (await desktopCall<{ agents: { address: string; activity: string }[] }>(page, "homecli.sessions.live")).agents.some((row) => row.address === launched.terminalId && row.activity !== "ended")).toBe(false);
+    await expect
+      .poll(async () =>
+        (
+          await desktopCall<{ agents: { address: string; activity: string }[] }>(page, "homecli.sessions.live")
+        ).agents.some((row) => row.address === launched.terminalId && row.activity !== "ended"),
+      )
+      .toBe(false);
     await rail(page, "版本历史").click();
     await rail(page, "HomeCLI").click();
     await expect(panes(page)).toHaveCount(0);
@@ -915,7 +1047,10 @@ test("P7 U09 U14 组合03 两个独立仓库的工作区、审阅、Git 与同�
       { versioning: true, homecli: true },
       async ({ page, vault }) => {
         expect(local.head).not.toBe(work.head);
-        const { id } = await desktopCall<{ id: string }>(page, "homecli.workspaces.local.save", { name: "沿海步道", root: workspace });
+        const { id } = await desktopCall<{ id: string }>(page, "homecli.workspaces.local.save", {
+          name: "沿海步道",
+          root: workspace,
+        });
         await desktopCall(page, "sync.update", { remote: bare, branch: "main" });
         const cli = rail(page, "HomeCLI");
         const versions = rail(page, "版本历史");
@@ -1000,9 +1135,26 @@ test("P7 U09 U14 组合03 两个独立仓库的工作区、审阅、Git 与同�
         expect(snapshot(vault)).toEqual(afterPreview);
         expect(snapshot(workspace)).toEqual(before);
         expect(git(bare, "show-ref")).toBe(refs);
-        const operations = count("sync.preview", "sync.run", "git.commit", "git.stage", "git.unstage", "homecli.workspaces.local.commit", "homecli.workspaces.review.send", "homecli.sessions.launchInWorkspace");
+        const operations = count(
+          "sync.preview",
+          "sync.run",
+          "git.commit",
+          "git.stage",
+          "git.unstage",
+          "homecli.workspaces.local.commit",
+          "homecli.workspaces.review.send",
+          "homecli.sessions.launchInWorkspace",
+        );
         expect(Object.values(operations)).toEqual([1, 0, 0, 0, 0, 0, 0, 0]);
-        await record("graph-round-trip", { spaceId: id, sessionId, paneId, work, local, incoming: git(bare, "rev-parse", "HEAD"), operations });
+        await record("graph-round-trip", {
+          spaceId: id,
+          sessionId,
+          paneId,
+          work,
+          local,
+          incoming: git(bare, "rev-parse", "HEAD"),
+          operations,
+        });
       },
       (root) => {
         local = repository(root, "资料库");
@@ -1025,7 +1177,10 @@ test("P7 U09 Space 操作、新建工作树取消、三分栏放大还原和退�
     repository(project, "沿海步道");
     await desktop({ homecli: true }, async ({ page }) => {
       const list = await desktopCall<{ id: string }[]>(page, "homecli.workspaces.local.list");
-      const { id } = await desktopCall<{ id: string }>(page, "homecli.workspaces.local.save", { name: "沿海步道", root: project });
+      const { id } = await desktopCall<{ id: string }>(page, "homecli.workspaces.local.save", {
+        name: "沿海步道",
+        root: project,
+      });
       const count = observe(page);
       await rail(page, "HomeCLI").click();
       const module = page.getByTestId("homecli-module");
@@ -1075,7 +1230,12 @@ test("P7 U09 Space 操作、新建工作树取消、三分栏放大还原和退�
       expect(original.map((s) => s.id).sort()).toEqual(opened.map((p) => p.session).sort());
       expect(new Set(opened.map((p) => p.terminalId)).size).toBe(3);
       const zoomed = paneFor(third.session);
-      const ratios = () => module.getByTestId("workspace-divider").evaluateAll((nodes) => nodes.map((node) => [node.getAttribute("data-divider"), node.getAttribute("data-saved-ratio")]));
+      const ratios = () =>
+        module
+          .getByTestId("workspace-divider")
+          .evaluateAll((nodes) =>
+            nodes.map((node) => [node.getAttribute("data-divider"), node.getAttribute("data-saved-ratio")]),
+          );
       await check("三栏放大前");
       const initialRatios = await ratios();
       expect(initialRatios).toHaveLength(2);
@@ -1151,8 +1311,17 @@ function piFixture(base: string) {
   writeFileSync(command, script, { mode: 0o755 });
   const add = (id: string, cwd: string, title: string, minute: number, child?: string, partial = false) => {
     const timestamp = new Date(Date.UTC(2026, 1, 1, 10, minute)).toISOString();
-    const message = (key: string, parentId: string | null, text: string) => ({ type: "message", id: key, parentId, timestamp, message: { role: "user", content: [{ type: "text", text }] } });
-    const rows = [{ type: "session", version: 3, id, timestamp, cwd }, message("p1", partial ? "missing-parent" : null, title)];
+    const message = (key: string, parentId: string | null, text: string) => ({
+      type: "message",
+      id: key,
+      parentId,
+      timestamp,
+      message: { role: "user", content: [{ type: "text", text }] },
+    });
+    const rows = [
+      { type: "session", version: 3, id, timestamp, cwd },
+      message("p1", partial ? "missing-parent" : null, title),
+    ];
     if (child) rows.push(message("p2", "p1", child));
     const file = path.join(directory, id + ".jsonl");
     writeFileSync(file, rows.map((row) => JSON.stringify(row)).join("\n") + "\n");
@@ -1189,7 +1358,9 @@ test("P7 U09 工作目录、工作树、项目和整机历史按授权范围检�
         const count = observe(page);
         await rail(page, "HomeCLI").click();
         const sidebar = page.getByTestId("homecli-module").getByRole("region", { name: "本机", exact: true });
-        const primary = (await desktopCall<{ id: string; root: string }[]>(page, "homecli.workspaces.local.list")).find((item) => item.root !== sibling)!;
+        const primary = (await desktopCall<{ id: string; root: string }[]>(page, "homecli.workspaces.local.list")).find(
+          (item) => item.root !== sibling,
+        )!;
         await spaceRow(page, primary.id).click();
         await openWorkspaceTool(page, "历史");
         const panel = page.getByTestId("homecli-history");
@@ -1228,7 +1399,11 @@ test("P7 U09 工作目录、工作树、项目和整机历史按授权范围检�
         await expect(filter).toBeFocused();
         await query.fill("旧码头");
         await expect(rows).toHaveText(["旧码头补拍计划", "北入口无障碍路线"]);
-        await scene(page, "homecli-history-search", panel.locator(".homecli-history-sample").filter({ hasText: "补拍旧码头路标" }));
+        await scene(
+          page,
+          "homecli-history-search",
+          panel.locator(".homecli-history-sample").filter({ hasText: "补拍旧码头路标" }),
+        );
         const back = button(panel, "返回历史");
         const detail = panel.getByTestId("history-transcript");
         const entry = button(panel, "查看记录 北入口无障碍路线");
@@ -1313,7 +1488,11 @@ test("P7 U09 原目录恢复、切换标签后定位和显式分支保持各自�
         const [response] = await Promise.all([
           page.waitForResponse((result) => {
             const req = result.request();
-            return req.method() === "POST" && new URL(req.url()).pathname === "/api/v1/call" && req.postDataJSON()?.capability === "homecli.history.locate";
+            return (
+              req.method() === "POST" &&
+              new URL(req.url()).pathname === "/api/v1/call" &&
+              req.postDataJSON()?.capability === "homecli.history.locate"
+            );
           }),
           locate.click(),
         ]);
@@ -1339,7 +1518,15 @@ test("P7 U09 原目录恢复、切换标签后定位和显式分支保持各自�
         expect(live.filter((item) => item.nativeSessionId === source).map((item) => item.id)).toEqual([resumed.id]);
         const operations = count("homecli.history.workspaceLaunch", "homecli.history.locate");
         expect(Object.values(operations)).toEqual([2, 1]);
-        await record("history-identity", { source, sessionId: resumed.id, leaf: data.leaf, generation: data.generation, forkSource: "p7-fork", forkId: fork.nativeSessionId, operations });
+        await record("history-identity", {
+          source,
+          sessionId: resumed.id,
+          leaf: data.leaf,
+          generation: data.generation,
+          forkSource: "p7-fork",
+          forkId: fork.nativeSessionId,
+          operations,
+        });
       },
       (root) => {
         pi.add("p7-guide", root, "整理步道导览", 1);
@@ -1353,7 +1540,11 @@ test("P7 U09 原目录恢复、切换标签后定位和显式分支保持各自�
 
 async function target(page: Page, name: string, project: string) {
   // This request is handled solely by the named-pipe Core fixture passed to desktop().
-  await desktopCall(page, "homecli.machines.add", { id: "hc-terminal-" + randomUUID(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
+  await desktopCall(page, "homecli.machines.add", {
+    id: "hc-terminal-" + randomUUID(),
+    target: { kind: "via", name, command: "/fixture" },
+    interactive: false,
+  });
   return desktopCall<{ id: string; revision: number }>(page, "homecli.workspaces.save", {
     machineId: "host-" + name,
     directory: "/srv/app",
@@ -1418,14 +1609,53 @@ test("P7 U09 双机 Agents、子任务预览返回、等待输入与未读完成
       async ({ page }) => {
         const box = await target(page, "box", "沿海步道");
         const lab = await target(page, "lab", "预览站");
-        const live = { created_ms: Date.now(), state: "live", labels: {}, finished_ms: null, exit_code: null, cwd: "/srv/app" };
-        core.terminals.set("box/t3", { ...live, pid: 7303, address: "box/t3", title: "整理步道导览", status: { state: "working", app: "codex" } });
-        core.terminals.set("box/t4", { ...live, pid: 7304, address: "box/t4", title: "核对地图编号", parent: "box/t3", status: { state: "working", app: "pi" } });
-        core.terminals.set("lab/t3", { ...live, pid: 7305, address: "lab/t3", title: "审阅地图校样", status: { state: "blocked", app: "codex" } });
+        const live = {
+          created_ms: Date.now(),
+          state: "live",
+          labels: {},
+          finished_ms: null,
+          exit_code: null,
+          cwd: "/srv/app",
+        };
+        core.terminals.set("box/t3", {
+          ...live,
+          pid: 7303,
+          address: "box/t3",
+          title: "整理步道导览",
+          status: { state: "working", app: "codex" },
+        });
+        core.terminals.set("box/t4", {
+          ...live,
+          pid: 7304,
+          address: "box/t4",
+          title: "核对地图编号",
+          parent: "box/t3",
+          status: { state: "working", app: "pi" },
+        });
+        core.terminals.set("lab/t3", {
+          ...live,
+          pid: 7305,
+          address: "lab/t3",
+          title: "审阅地图校样",
+          status: { state: "blocked", app: "codex" },
+        });
         core.terminals.set("box/t5", { ...live, pid: 7306, cwd: "/srv/temp", address: "box/t5", title: "未归类资料" });
-        const completed = { ...live, pid: 7307, address: "lab/t6", title: "汇总照片清单", status: { state: "done", app: "pi" }, status_ms: live.created_ms + 1 };
+        const completed = {
+          ...live,
+          pid: 7307,
+          address: "lab/t6",
+          title: "汇总照片清单",
+          status: { state: "done", app: "pi" },
+          status_ms: live.created_ms + 1,
+        };
         core.terminals.set(completed.address, completed);
-        core.terminals.set("lab/t7", { ...live, pid: 7308, address: "lab/t7", title: "草图待命", status: { state: "idle", app: "pi" } });
+        core.terminals.set("lab/t7", {
+          ...live,
+          pid: 7308,
+          address: "lab/t7",
+          title: "草图待命",
+          status: { state: "idle", app: "pi" },
+        });
         await rail(page, "HomeCLI").click();
         const sidebar = page.getByRole("region", { name: "机器与 Space", exact: true });
         const machine = sidebar.getByRole("region", { name: "box", exact: true });
@@ -1499,7 +1729,8 @@ test("P7 U09 双机 Agents、子任务预览返回、等待输入与未读完成
         completed.status_ms++;
         await expect(done).toHaveAttribute("data-agent-id", doneId, { timeout: 12_000 });
         await expect(done).toContainText("未读完成");
-        for (const address of ["box/t4", "lab/t3", "lab/t6"]) expect(core.attached.filter((id) => id === address)).toHaveLength(1);
+        for (const address of ["box/t4", "lab/t3", "lab/t6"])
+          expect(core.attached.filter((id) => id === address)).toHaveLength(1);
         await test.step("390px 会话导航 → Agents → 子任务预览 → 返回", async () => {
           await page.setViewportSize({ width: 390, height: 844 });
           const navigation = button(page.getByTestId("homecli-module"), "会话导航");
@@ -1536,7 +1767,16 @@ test("P7 U09 双机 Agents、子任务预览返回、等待输入与未读完成
         await expect(current).toContainText("box/t5");
         const launches = core.calls.filter(({ method }) => method === "terminal.run").length;
         expect(launches).toBe(0);
-        await record("agent-identities", { originalSpace, childId, agentId, doneId, box: box.id, lab: lab.id, attached: core.attached, launches });
+        await record("agent-identities", {
+          originalSpace,
+          childId,
+          agentId,
+          doneId,
+          box: box.id,
+          lab: lab.id,
+          attached: core.attached,
+          launches,
+        });
       },
       undefined,
       core.endpoint,

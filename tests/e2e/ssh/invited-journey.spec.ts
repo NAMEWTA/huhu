@@ -33,7 +33,9 @@ test("B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端
       await expect(form.getByRole("button", { name: "仅内存临时连接" })).toHaveCount(0);
       if (index > 0) {
         await form.getByRole("radio", { name: "经跳板" }).check();
-        await form.getByLabel("添加跳板").selectOption({ label: topology.nodes[index - 1]!.name + " · " + topology.nodes[index - 1]!.host });
+        await form
+          .getByLabel("添加跳板")
+          .selectOption({ label: topology.nodes[index - 1]!.name + " · " + topology.nodes[index - 1]!.host });
       }
       await form.getByTestId("ssh-host-save").click();
       await expect(form).toBeHidden();
@@ -43,7 +45,14 @@ test("B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端
     await ssh.getByTestId("ssh-host-edit").click();
     await form.getByLabel("显示名称").fill("Web 的旧草稿");
     const { id, revision, auth, authState: _authState, configured: _configured, ...input } = profile;
-    await desktopCall(desktop, "ssh.hosts.configure", { ...input, name: "D 已由桌面保存", hostId: id, expectedRevision: revision, authKind: auth.kind, credentials: [] });
+    await desktopCall(desktop, "ssh.hosts.configure", {
+      ...input,
+      name: "D 已由桌面保存",
+      hostId: id,
+      expectedRevision: revision,
+      authKind: auth.kind,
+      credentials: [],
+    });
     await form.getByTestId("ssh-host-save").click();
     await expect(form.getByRole("alert")).toContainText("当前草稿已保留");
     await expect(form.getByLabel("显示名称")).toHaveValue("Web 的旧草稿");
@@ -63,7 +72,9 @@ test("B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端
     const bytes = Buffer.from([0, 255, 21]);
     await files.getByRole("button", { name: "上传", exact: true }).click();
     const upload = web.getByRole("dialog", { name: "上传文件", exact: true });
-    await upload.getByLabel("浏览器客户端文件").setInputFiles({ name: "隔离 D.bin", mimeType: "application/octet-stream", buffer: bytes });
+    await upload
+      .getByLabel("浏览器客户端文件")
+      .setInputFiles({ name: "隔离 D.bin", mimeType: "application/octet-stream", buffer: bytes });
     await upload.getByRole("button", { name: "从浏览器上传" }).click();
     await expect(upload.getByText("已发布 1 个文件。", { exact: true })).toBeVisible();
     await upload.getByRole("button", { name: "关闭", exact: true }).click();
@@ -82,7 +93,12 @@ test("B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端
     const row = web.getByTestId("ssh-forward-rule").filter({ hasText: "获邀 Web 监听" });
     const toggle = row.getByRole("switch", { name: "获邀 Web 监听 启用转发", exact: true });
     const [started] = await Promise.all([
-      web.waitForResponse((response) => response.url().endsWith("/api/v1/call") && response.request().method() === "POST" && response.request().postDataJSON()?.capability === "ssh.forwarding.runs.start"),
+      web.waitForResponse(
+        (response) =>
+          response.url().endsWith("/api/v1/call") &&
+          response.request().method() === "POST" &&
+          response.request().postDataJSON()?.capability === "ssh.forwarding.runs.start",
+      ),
       toggle.click(),
     ]);
     expect(await started.json()).toMatchObject({ ok: true });

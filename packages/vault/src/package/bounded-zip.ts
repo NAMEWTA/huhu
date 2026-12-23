@@ -7,7 +7,12 @@ const invalid = (message: string) => errors.invalidInput("ZIP 数据包无效：
 
 function requirePath(name: string) {
   // eslint-disable-next-line no-control-regex -- ZIP entry paths cannot contain ASCII control characters.
-  if (name.length > 512 || /[\u0000-\u001f\u007f]/u.test(name) || name.split("/").includes("__proto__") || normalizeRelPath(name) !== name) {
+  if (
+    name.length > 512 ||
+    /[\u0000-\u001f\u007f]/u.test(name) ||
+    name.split("/").includes("__proto__") ||
+    normalizeRelPath(name) !== name
+  ) {
     throw invalid("文件路径不规范");
   }
 }
@@ -27,7 +32,8 @@ export function readBoundedZip(bytes: Uint8Array, limits: ZipLimits): Map<string
         const key = name.normalize("NFC").toLowerCase();
         if (names.has(key)) throw invalid("有重复路径");
         names.add(key);
-        if (names.size > limits.entries || entry.originalSize > limits.entryBytes) throw invalid("文件数量或大小超出上限");
+        if (names.size > limits.entries || entry.originalSize > limits.entryBytes)
+          throw invalid("文件数量或大小超出上限");
         total += entry.originalSize;
         if (total > limits.totalBytes || (directory && entry.originalSize !== 0)) throw invalid("解压大小超出上限");
         if (!directory) expected.set(name, entry.originalSize);

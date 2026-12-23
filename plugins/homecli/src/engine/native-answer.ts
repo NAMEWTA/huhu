@@ -22,9 +22,34 @@ export type NativeAnswer = z.infer<typeof NativeAnswer>;
 export const NativeAnswerStatus = z.enum(["accepted", "not_sent", "unknown", "stale", "unsupported"]);
 export type NativeAnswerStatus = z.infer<typeof NativeAnswerStatus>;
 
-export function answerFingerprint({ execution, requestId, requestVersion, nativeRequestId, replyId, answer }: NativeAnswer): string {
+export function answerFingerprint({
+  execution,
+  requestId,
+  requestVersion,
+  nativeRequestId,
+  replyId,
+  answer,
+}: NativeAnswer): string {
   const { vaultId, taskId, runId, attempt, dispatchId, sessionBinding: b } = execution;
-  return launchHash([vaultId, taskId, runId, attempt, dispatchId, b.machineId, b.sessionId, b.coreId, b.coreAddress, b.processGeneration, b.provider, b.nativeSessionId, requestId, requestVersion, nativeRequestId, replyId, answer]);
+  return launchHash([
+    vaultId,
+    taskId,
+    runId,
+    attempt,
+    dispatchId,
+    b.machineId,
+    b.sessionId,
+    b.coreId,
+    b.coreAddress,
+    b.processGeneration,
+    b.provider,
+    b.nativeSessionId,
+    requestId,
+    requestVersion,
+    nativeRequestId,
+    replyId,
+    answer,
+  ]);
 }
 
 const Digest = z.string().regex(/^[a-f0-9]{64}$/);

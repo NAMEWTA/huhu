@@ -9,12 +9,22 @@ export const NOISE_PIXELS = 40;
 
 /** 单个屏幕的放宽容差（必须写原因）。 */
 export const SCREEN_TOLERANCE: Record<string, { pixels: number; reason: string }> = {
-  "task-new-dialog": { pixels: 100, reason: "新建任务对话框的遮罩与阴影在 Vercel 主题下有几十像素的栅格化抖动（实测 52，计算样式完全一致）" },
-  palette: { pixels: 320, reason: "命令面板背景使用 backdrop-filter 模糊，边缘像素在两次运行间有几十像素的栅格化差异（实测 45～222）；整块内容的真实变化远大于此" },
+  "task-new-dialog": {
+    pixels: 100,
+    reason: "新建任务对话框的遮罩与阴影在 Vercel 主题下有几十像素的栅格化抖动（实测 52，计算样式完全一致）",
+  },
+  palette: {
+    pixels: 320,
+    reason:
+      "命令面板背景使用 backdrop-filter 模糊，边缘像素在两次运行间有几十像素的栅格化差异（实测 45～222）；整块内容的真实变化远大于此",
+  },
 };
 
 /** 遮罩：每一项必须写原因。由 `visual:noise`（对同一份代码连续比对）的结果产生；目前没有需要遮罩的区域。 */
 export const MASKS: { reason: string; locate(page: Page): Locator }[] = [
-  { reason: "Vault 标识由引擎在首次打开时随机生成（设置·当前 Vault）", locate: (p) => p.getByText(/vault-[a-z0-9]{8,}/) },
+  {
+    reason: "Vault 标识由引擎在首次打开时随机生成（设置·当前 Vault）",
+    locate: (p) => p.getByText(/vault-[a-z0-9]{8,}/),
+  },
   { reason: "Space 配置文件名里有随机 id（设置·数据与存储）", locate: (p) => p.getByText(/space-[a-z0-9]{8,}\.json/) },
 ];

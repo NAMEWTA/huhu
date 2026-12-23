@@ -7,7 +7,10 @@
 import * as Y from "yjs";
 import { Awareness } from "y-protocols/awareness";
 import { schema, mdManager } from "../vendor/open-knowledge/server-bridge/md-manager.ts";
-import { composeAndWriteRawBody, deriveFragmentFromYtext } from "../vendor/open-knowledge/server-bridge/bridge-intake.ts";
+import {
+  composeAndWriteRawBody,
+  deriveFragmentFromYtext,
+} from "../vendor/open-knowledge/server-bridge/bridge-intake.ts";
 import { setupServerObservers } from "../vendor/open-knowledge/server-bridge/server-observers.ts";
 import { getDocSource, FILE_LOAD_ORIGIN } from "./doc-source";
 

@@ -1,7 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { LatestOnly, rankItems, scoreText, type PaletteItem } from "../src/command-palette/palette-model.js";
 
-const item = (id: string, title: string, group: PaletteItem["group"] = "module"): PaletteItem => ({ id, title, group, run: () => undefined });
+const item = (id: string, title: string, group: PaletteItem["group"] = "module"): PaletteItem => ({
+  id,
+  title,
+  group,
+  run: () => undefined,
+});
 
 describe("scoreText", () => {
   test("连续子串优先于分散字符；不匹配为 -1；空查询为 0；中文子串可匹配", () => {

@@ -47,7 +47,13 @@ export function NameDialog({
           <Button disabled={busy} onClick={onClose}>
             {n.cancel}
           </Button>
-          <Button variant="primary" loading={busy} disabled={!name.trim()} onClick={() => void onSubmit(name.trim())} data-testid={submitTestId}>
+          <Button
+            variant="primary"
+            loading={busy}
+            disabled={!name.trim()}
+            onClick={() => void onSubmit(name.trim())}
+            data-testid={submitTestId}
+          >
             {submit}
           </Button>
         </>
@@ -56,7 +62,11 @@ export function NameDialog({
       <form
         className="hu-form-body"
         onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat)) event.preventDefault();
+          if (
+            event.key === "Enter" &&
+            (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat)
+          )
+            event.preventDefault();
         }}
         onSubmit={(e) => {
           e.preventDefault();
@@ -119,7 +129,15 @@ export function NewNoteDialog({
           <Button disabled={busy} onClick={onClose}>
             {n.cancel}
           </Button>
-          <Button variant="primary" type="submit" form={id} icon={FileText} loading={busy} disabled={disabled || !baseName} data-testid={folders ? "new-note-submit" : "archive-note-save"}>
+          <Button
+            variant="primary"
+            type="submit"
+            form={id}
+            icon={FileText}
+            loading={busy}
+            disabled={disabled || !baseName}
+            data-testid={folders ? "new-note-submit" : "archive-note-save"}
+          >
             {n.create}
           </Button>
         </>
@@ -129,7 +147,12 @@ export function NewNoteDialog({
         id={id}
         className="notes-create-form"
         onKeyDown={(event) => {
-          if (event.key === "Enter" && event.target instanceof HTMLInputElement && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat)) event.preventDefault();
+          if (
+            event.key === "Enter" &&
+            event.target instanceof HTMLInputElement &&
+            (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat)
+          )
+            event.preventDefault();
         }}
         onSubmit={(e) => {
           e.preventDefault();
@@ -137,7 +160,16 @@ export function NewNoteDialog({
         }}
       >
         <Field label={folders ? n.fileName : "笔记名称"} htmlFor={id + "-name"}>
-          <input id={id + "-name"} name="name" required readOnly={busy} autoFocus placeholder="笔记标题" value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            id={id + "-name"}
+            name="name"
+            required
+            readOnly={busy}
+            autoFocus
+            placeholder="笔记标题"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </Field>
         <div className="notes-create-options">
           <Field label={n.template} htmlFor={id + "-template"}>
@@ -145,7 +177,13 @@ export function NewNoteDialog({
           </Field>
           {folders && (
             <Field label={n.folderLabel} htmlFor={id + "-folder"}>
-              <Select disabled={busy} name="folder" id={id + "-folder"} value={dir} onChange={(e) => setDir(e.target.value)}>
+              <Select
+                disabled={busy}
+                name="folder"
+                id={id + "-folder"}
+                value={dir}
+                onChange={(e) => setDir(e.target.value)}
+              >
                 {folders.map((f) => (
                   <option key={f} value={f}>
                     {f || n.folderHint}
@@ -166,7 +204,21 @@ export function NewNoteDialog({
   );
 }
 
-export function MoveDialog({ open, note, folders, error, onClose, onMove }: { open: boolean; note: NoteRef; folders: string[]; error: string | null; onClose(): void; onMove(dir: string): Promise<void> }) {
+export function MoveDialog({
+  open,
+  note,
+  folders,
+  error,
+  onClose,
+  onMove,
+}: {
+  open: boolean;
+  note: NoteRef;
+  folders: string[];
+  error: string | null;
+  onClose(): void;
+  onMove(dir: string): Promise<void>;
+}) {
   const id = useId();
   const current = note.path.includes("/") ? note.path.slice(0, note.path.lastIndexOf("/")) : "";
   const [dir, setDir] = useState(current);

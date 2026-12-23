@@ -161,10 +161,18 @@
   box-shadow: inset 0 0 0 1px var(--accent-strong);
 }
 @media (hover: hover) {
-  .hu-control-content:is([data-content-variant="navigation"], [data-content-variant="property"], [data-content-variant="calendar-day"]):hover:not(:disabled, [aria-pressed="true"]) {
+  .hu-control-content:is(
+      [data-content-variant="navigation"],
+      [data-content-variant="property"],
+      [data-content-variant="calendar-day"]
+    ):hover:not(:disabled, [aria-pressed="true"]) {
     background: var(--muted-bg);
   }
-  .hu-control-content:is([data-content-variant="chip"], [data-content-variant="compact-chip"], [data-content-variant="link"]):hover:not(:disabled) {
+  .hu-control-content:is(
+      [data-content-variant="chip"],
+      [data-content-variant="compact-chip"],
+      [data-content-variant="link"]
+    ):hover:not(:disabled) {
     text-decoration: underline;
   }
 }
@@ -248,7 +256,13 @@
   button[data-control-hit-box] {
     min-block-size: var(--control-hit-size);
   }
-  .hu-control-content:is([data-content-variant="text"], [data-content-variant="link"], [data-content-variant="chip"], [data-content-variant="compact-chip"], [data-content-variant="calendar-day"]),
+  .hu-control-content:is(
+    [data-content-variant="text"],
+    [data-content-variant="link"],
+    [data-content-variant="chip"],
+    [data-content-variant="compact-chip"],
+    [data-content-variant="calendar-day"]
+  ),
   [data-control-hit-box] .hu-icon-btn,
   button[data-control-hit-box],
   .hu-control-completion,
@@ -257,17 +271,35 @@
   }
 
   /* 保留圆角外观，让按钮自身的四角也可点，命中区不伸入相邻控件。 */
-  .hu-control-content:is([data-content-variant="text"], [data-content-variant="chip"], [data-content-variant="calendar-day"]),
+  .hu-control-content:is(
+    [data-content-variant="text"],
+    [data-content-variant="chip"],
+    [data-content-variant="calendar-day"]
+  ),
   :is(.hu-control-completion, .hu-control-round-submit, .hu-icon-btn[data-disclosure], button[data-control-hit-box]) {
     position: relative;
   }
-  .hu-control-content:is([data-content-variant="text"], [data-content-variant="chip"], [data-content-variant="calendar-day"])::before,
-  :is(.hu-control-completion, .hu-control-round-submit, .hu-icon-btn[data-disclosure], button[data-control-hit-box])::before {
+  .hu-control-content:is(
+      [data-content-variant="text"],
+      [data-content-variant="chip"],
+      [data-content-variant="calendar-day"]
+    )::before,
+  :is(
+    .hu-control-completion,
+    .hu-control-round-submit,
+    .hu-icon-btn[data-disclosure],
+    button[data-control-hit-box]
+  )::before {
     position: absolute;
     inset: 0;
     content: "";
   }
-  :is(.hu-control-content[data-content-variant="chip"][data-content-tone="accent"], .hu-icon-btn[data-disclosure], .hu-icon-btn[data-control-hit-box], .hu-btn[data-control-hit-box])::before {
+  :is(
+    .hu-control-content[data-content-variant="chip"][data-content-tone="accent"],
+    .hu-icon-btn[data-disclosure],
+    .hu-icon-btn[data-control-hit-box],
+    .hu-btn[data-control-hit-box]
+  )::before {
     inset: -1px;
   }
   .hu-control-content[data-content-variant="calendar-day"]:focus-visible {

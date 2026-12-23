@@ -47,7 +47,11 @@ for (const file of hostRouteFiles) {
 }
 
 function memberChain(node) {
-  return ts.isPropertyAccessExpression(node) ? [...memberChain(node.expression), node.name.text] : ts.isIdentifier(node) ? [node.text] : [];
+  return ts.isPropertyAccessExpression(node)
+    ? [...memberChain(node.expression), node.name.text]
+    : ts.isIdentifier(node)
+      ? [node.text]
+      : [];
 }
 
 const chunks = readdirSync(assets)
@@ -60,7 +64,9 @@ const apiPath = (node) => /^\/api\/[\w./-]+/.exec(node.text)?.[0];
 function initializer(node) {
   if (!ts.isIdentifier(node)) return undefined;
   const declaration = checker.getSymbolAtLocation(node)?.valueDeclaration;
-  return declaration && ts.isVariableDeclaration(declaration) && declaration.parent.flags & ts.NodeFlags.Const ? declaration.initializer : undefined;
+  return declaration && ts.isVariableDeclaration(declaration) && declaration.parent.flags & ts.NodeFlags.Const
+    ? declaration.initializer
+    : undefined;
 }
 
 function urlParts(node, resolved = new Set()) {
@@ -68,8 +74,10 @@ function urlParts(node, resolved = new Set()) {
   resolved.add(node);
   if (ts.isStringLiteralLike(node) || node.kind === ts.SyntaxKind.TemplateHead) return apiPath(node) ? [node] : [];
   if (ts.isTemplateExpression(node)) return urlParts(node.head, resolved);
-  if (ts.isConditionalExpression(node)) return [...urlParts(node.whenTrue, resolved), ...urlParts(node.whenFalse, resolved)];
-  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) return urlParts(node.left, resolved);
+  if (ts.isConditionalExpression(node))
+    return [...urlParts(node.whenTrue, resolved), ...urlParts(node.whenFalse, resolved)];
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken)
+    return urlParts(node.left, resolved);
   const value = initializer(node);
   return value ? urlParts(value, resolved) : [];
 }
@@ -80,7 +88,11 @@ function requestMethod(init) {
   if (!object || !ts.isObjectLiteralExpression(object)) return null;
   for (const prop of object.properties.toReversed()) {
     if (ts.isSpreadAssignment(prop)) return null;
-    if (ts.isPropertyAssignment(prop) && (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) && prop.name.text === "method") {
+    if (
+      ts.isPropertyAssignment(prop) &&
+      (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) &&
+      prop.name.text === "method"
+    ) {
       return ts.isStringLiteral(prop.initializer) ? prop.initializer.text.toUpperCase() : null;
     }
   }
@@ -93,7 +105,8 @@ for (const file of chunks) {
   const literalNodes = new Set();
   const usedLiterals = new Set();
   function inspect(node) {
-    if ((ts.isStringLiteralLike(node) || node.kind === ts.SyntaxKind.TemplateHead) && apiPath(node)) literalNodes.add(node);
+    if ((ts.isStringLiteralLike(node) || node.kind === ts.SyntaxKind.TemplateHead) && apiPath(node))
+      literalNodes.add(node);
     if (ts.isCallExpression(node) && node.arguments[0]) {
       const parts = urlParts(node.arguments[0]);
       const method = requestMethod(node.arguments[1]);
@@ -103,17 +116,23 @@ for (const file of chunks) {
         usedLiterals.add(part);
         paths.add(apiPath(part));
       }
-      for (const path of paths) record(api, path, { chunk: entry, offset: node.getStart(source), kind: "call", callee, method });
+      for (const path of paths)
+        record(api, path, { chunk: entry, offset: node.getStart(source), kind: "call", callee, method });
     }
-    if (ts.isPropertyAccessExpression(node) && !(ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node)) {
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      !(ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node)
+    ) {
       const chain = memberChain(node).join(".");
-      if (chain.startsWith("window.okDesktop.")) record(desktop, chain.slice("window.okDesktop.".length), { chunk: entry, offset: node.getStart(source) });
+      if (chain.startsWith("window.okDesktop."))
+        record(desktop, chain.slice("window.okDesktop.".length), { chunk: entry, offset: node.getStart(source) });
     }
     ts.forEachChild(node, inspect);
   }
   ts.forEachChild(source, inspect);
   for (const literal of literalNodes) {
-    if (!usedLiterals.has(literal)) record(api, apiPath(literal), { chunk: entry, offset: literal.getStart(source), kind: "literal" });
+    if (!usedLiterals.has(literal))
+      record(api, apiPath(literal), { chunk: entry, offset: literal.getStart(source), kind: "literal" });
   }
 }
 
@@ -143,12 +162,22 @@ const bridge = new Map([
 ]);
 const desktopRoot = join(root, "apps/desktop/out");
 const externalIpc = "huhu:openExternal";
-if (["preload/index.cjs", "main/index.js"].every((entry) => readFileSync(join(desktopRoot, entry), "utf8").includes(externalIpc))) {
-  bridge.set("shell.openExternal", "desktop-bridge.ts → window.huhuHost.openExternal → 构建中已接线的主进程 HTTP(S) 确认");
+if (
+  ["preload/index.cjs", "main/index.js"].every((entry) =>
+    readFileSync(join(desktopRoot, entry), "utf8").includes(externalIpc),
+  )
+) {
+  bridge.set(
+    "shell.openExternal",
+    "desktop-bridge.ts → window.huhuHost.openExternal → 构建中已接线的主进程 HTTP(S) 确认",
+  );
 }
 const rows = [];
 for (const [path, calls] of [...api].sort(([a], [b]) => a.localeCompare(b))) {
-  if (path === "/api/local-emoji" && offlineEmojiAssetPaths.every((asset) => existsSync(join(assets, "..", asset.slice(1))))) {
+  if (
+    path === "/api/local-emoji" &&
+    offlineEmojiAssetPaths.every((asset) => existsSync(join(assets, "..", asset.slice(1))))
+  ) {
     rows.push({ kind: "api", path, state: "static-assets", evidence: offlineEmojiAssetPaths, calls });
     continue;
   }
@@ -162,7 +191,13 @@ for (const [path, calls] of [...api].sort(([a], [b]) => a.localeCompare(b))) {
   const executable = resolved.filter((call) => call.kind === "call");
   const methods = [...new Set(executable.flatMap((call) => (call.method ? [call.method] : [])))].sort();
   const unknown = executable.filter((call) => !call.handlers.length);
-  const state = reason ? "excluded" : unknown.length ? "unresolved" : methods.length ? "handler-method" : "literal-only";
+  const state = reason
+    ? "excluded"
+    : unknown.length
+      ? "unresolved"
+      : methods.length
+        ? "handler-method"
+        : "literal-only";
   rows.push({ kind: "api", path, methods, state, ...(reason ? { evidence: reason } : {}), calls: resolved });
 }
 for (const [path, calls] of [...desktop].sort(([a], [b]) => a.localeCompare(b))) {

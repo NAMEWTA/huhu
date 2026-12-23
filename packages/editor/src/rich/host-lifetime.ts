@@ -1,7 +1,9 @@
 // A parked editor and the incoming editor may overlap during a tab transition.
 const hosts = new Set<{ root: HTMLElement; navigate: () => void }>();
 function hashChanged() {
-  const visible = [...hosts].filter(({ root }) => root.isConnected && !root.closest("[hidden],[inert],[aria-hidden=true]"));
+  const visible = [...hosts].filter(
+    ({ root }) => root.isConnected && !root.closest("[hidden],[inert],[aria-hidden=true]"),
+  );
   const owner = visible.find(({ root }) => root.contains(document.activeElement)) ?? visible.at(-1);
   owner?.navigate();
 }

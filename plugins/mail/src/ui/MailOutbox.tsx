@@ -33,7 +33,11 @@ function deliveryFailure(row: Delivery) {
 
 const missingDraftMessage = "源草稿已丢弃，无法从这条记录创建重试。";
 
-export function RecipientDeliveryList({ recipients }: { recipients: Extract<Delivery, { recipients: unknown }>["recipients"] }) {
+export function RecipientDeliveryList({
+  recipients,
+}: {
+  recipients: Extract<Delivery, { recipients: unknown }>["recipients"];
+}) {
   if (!recipients.length) return null;
   return (
     <ul aria-label="收件人投递结果">
@@ -89,7 +93,10 @@ export function MailOutbox({
   if (status.isPending) return <p>正在读取投递记录…</p>;
   if (!row)
     return (
-      <Banner tone={status.isError ? "danger" : "warning"} action={<Button onClick={() => void refresh()}>刷新</Button>}>
+      <Banner
+        tone={status.isError ? "danger" : "warning"}
+        action={<Button onClick={() => void refresh()}>刷新</Button>}
+      >
         {status.isError ? "无法读取投递记录。" : "这条投递记录已不存在。"}
       </Banner>
     );
@@ -114,7 +121,11 @@ export function MailOutbox({
         setError(missingDraftMessage);
         return;
       }
-      const { operationId: retryId } = await engine.call<{ operationId: string }>("mail.outbox.retry", { parentOperationId: operationId, expectedRevision: draft.revision, recipients: destinations }, { write: true });
+      const { operationId: retryId } = await engine.call<{ operationId: string }>(
+        "mail.outbox.retry",
+        { parentOperationId: operationId, expectedRevision: draft.revision, recipients: destinations },
+        { write: true },
+      );
       onRetry(retryId);
     } catch (err) {
       setError(err instanceof CapabilityError ? err.message : "暂时无法确认重试是否已受理，请刷新发件箱。");
@@ -202,7 +213,11 @@ export function MailOutbox({
             刷新投递状态
           </Button>
         )}
-        <Button variant="danger" disabled={readOnly || busy || row.state === "sending"} onClick={() => setConfirmDelete(true)}>
+        <Button
+          variant="danger"
+          disabled={readOnly || busy || row.state === "sending"}
+          onClick={() => setConfirmDelete(true)}
+        >
           删除本地记录
         </Button>
       </div>

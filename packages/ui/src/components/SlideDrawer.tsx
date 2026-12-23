@@ -1,5 +1,14 @@
 import { X } from "lucide-react";
-import { useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import {
+  useContext,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { NativeDialogActive, restoreOverlayFocus } from "./host-ui.js";
 import { MOTION_TOKENS, springEasing, useHorizontalSwipe, useMotionPolicy } from "./motion.js";
@@ -71,7 +80,10 @@ function observeDrawerBounds(dialog: HTMLDialogElement) {
   const measure = () => {
     if (titlebar) {
       const bottom = titlebar.getBoundingClientRect().bottom;
-      const height = bottom > 0 ? `${Math.ceil(bottom)}px` : getComputedStyle(titlebar).getPropertyValue("--shell-window-height").trim() || "40px";
+      const height =
+        bottom > 0
+          ? `${Math.ceil(bottom)}px`
+          : getComputedStyle(titlebar).getPropertyValue("--shell-window-height").trim() || "40px";
       dialog.style.setProperty("--hu-drawer-chrome", height);
     }
     if (viewport) {
@@ -93,7 +105,8 @@ function observeDrawerBounds(dialog: HTMLDialogElement) {
   };
 }
 
-const isUnfocused = (active: Element | null, within: HTMLElement) => !active || active === document.body || active === document.documentElement || within.contains(active);
+const isUnfocused = (active: Element | null, within: HTMLElement) =>
+  !active || active === document.body || active === document.documentElement || within.contains(active);
 const tabStops = 'button, a[href], input:not([type="hidden"]), select, textarea, [tabindex], [contenteditable="true"]';
 
 /**
@@ -173,13 +186,22 @@ export function SlideDrawer({
     // Reveal the surface without stretching the text. Sample the mask as well as the
     // translation so Esc during expansion reverses from the current frame.
     const edge = top
-      ? { clipPath: "inset(0 calc(50% - 42px) calc(100% - 30px) round 15px)", transform: "translateY(min(0px, 6px - var(--hu-drawer-chrome, 0px)))" }
+      ? {
+          clipPath: "inset(0 calc(50% - 42px) calc(100% - 30px) round 15px)",
+          transform: "translateY(min(0px, 6px - var(--hu-drawer-chrome, 0px)))",
+        }
       : right
         ? { transform: "translateX(20px)", opacity: 0 }
         : { transform: "translateX(-100%)" };
-    const rest = top ? { clipPath: "inset(0 round 26px)", transform: "none" } : right ? { transform: "none", opacity: 1 } : { transform: "none" };
+    const rest = top
+      ? { clipPath: "inset(0 round 26px)", transform: "none" }
+      : right
+        ? { transform: "none", opacity: 1 }
+        : { transform: "none" };
     const sampled = dragged.current || animation.current?.playState === "running" ? getComputedStyle(dialog) : null;
-    const interrupted = sampled ? { transform: sampled.transform, opacity: sampled.opacity, ...(top && { clipPath: sampled.clipPath }) } : null;
+    const interrupted = sampled
+      ? { transform: sampled.transform, opacity: sampled.opacity, ...(top && { clipPath: sampled.clipPath }) }
+      : null;
     dragged.current = false;
     dialog.style.removeProperty("transform");
     dialog.removeAttribute("data-dragging");
@@ -219,7 +241,11 @@ export function SlideDrawer({
         target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
       }
       play([interrupted ?? edge, rest], {
-        duration: top ? MOTION_TOKENS.settle : latest.current.variant === "navigation" ? MOTION_TOKENS.move : MOTION_TOKENS.enter,
+        duration: top
+          ? MOTION_TOKENS.settle
+          : latest.current.variant === "navigation"
+            ? MOTION_TOKENS.move
+            : MOTION_TOKENS.enter,
         easing: springEasing("smooth"),
       });
       return;
@@ -322,7 +348,11 @@ export function SlideDrawer({
         dragged.current = false;
         dialog.style.removeProperty("transform");
         dialog.removeAttribute("data-dragging");
-        if (!reduced && typeof dialog.animate === "function") animation.current = dialog.animate([{ transform }, { transform: "none" }], { duration: MOTION_TOKENS.settle, easing: springEasing("settle") });
+        if (!reduced && typeof dialog.animate === "function")
+          animation.current = dialog.animate([{ transform }, { transform: "none" }], {
+            duration: MOTION_TOKENS.settle,
+            easing: springEasing("settle"),
+          });
       }
       if (dismiss) handle.current.requestClose();
     },
@@ -347,11 +377,23 @@ export function SlideDrawer({
         if (open) handle.current.requestClose();
       }}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) event.preventDefault();
-        if (variant !== "navigation" || event.key !== "Tab" || event.defaultPrevented || (event.target instanceof Element && event.target.closest("dialog") !== event.currentTarget)) return;
+        if (event.key === "Escape" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229))
+          event.preventDefault();
+        if (
+          variant !== "navigation" ||
+          event.key !== "Tab" ||
+          event.defaultPrevented ||
+          (event.target instanceof Element && event.target.closest("dialog") !== event.currentTarget)
+        )
+          return;
         // The native modal blocks the page. Wrap its edges so Tab also stays out of the browser chrome.
         const stops = [...event.currentTarget.querySelectorAll<HTMLElement>(tabStops)].filter(
-          (element) => element.tabIndex >= 0 && !element.matches(":disabled") && !element.closest("[inert]") && element.getClientRects().length > 0 && getComputedStyle(element).visibility === "visible",
+          (element) =>
+            element.tabIndex >= 0 &&
+            !element.matches(":disabled") &&
+            !element.closest("[inert]") &&
+            element.getClientRects().length > 0 &&
+            getComputedStyle(element).visibility === "visible",
         );
         const first = stops[0];
         const last = stops.at(-1);
@@ -371,7 +413,8 @@ export function SlideDrawer({
         if ("closedBy" in event.currentTarget) return;
         const started = pointerStartedOutside.current;
         pointerStartedOutside.current = false;
-        if (open && started && event.target === event.currentTarget && outside(event, event.currentTarget)) handle.current.requestClose();
+        if (open && started && event.target === event.currentTarget && outside(event, event.currentTarget))
+          handle.current.requestClose();
       }}
       onPointerCancel={(event) => {
         swipe.onPointerCancel(event);

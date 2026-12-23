@@ -44,19 +44,33 @@ export class HcMachineUpdates {
       return state;
     };
     const previous = this.states.get(id);
-    update({ phase: "checking", ...(previous?.version && { version: previous.version }), ...(previous?.latest && { latest: previous.latest }) });
+    update({
+      phase: "checking",
+      ...(previous?.version && { version: previous.version }),
+      ...(previous?.latest && { latest: previous.latest }),
+    });
     const result = this.checkSelected(update, signal, selection)
       .catch((failure: unknown) => {
         const previous = this.states.get(id);
-        return update({ ...previous, phase: "failed", reason: failure instanceof Error ? failure.message : String(failure) });
+        return update({
+          ...previous,
+          phase: "failed",
+          reason: failure instanceof Error ? failure.message : String(failure),
+        });
       })
       .finally(() => this.pending.delete(id));
     this.pending.set(id, result);
     return result;
   }
 
-  private async checkSelected(set: (state: MachineUpdateState) => MachineUpdateState, signal: AbortSignal, selection?: MachineSelection) {
-    const remote = selection ? await this.authorizedTarget(selection, signal, () => set({ phase: "updating" })) : undefined;
+  private async checkSelected(
+    set: (state: MachineUpdateState) => MachineUpdateState,
+    signal: AbortSignal,
+    selection?: MachineSelection,
+  ) {
+    const remote = selection
+      ? await this.authorizedTarget(selection, signal, () => set({ phase: "updating" }))
+      : undefined;
     const installed = remote ? undefined : await this.runtime.inspectExecutable(signal);
     const version = remote ? await this.remoteVersion(remote, signal) : installed?.version;
     if (!version) throw unavailable("无法核对所选机器的 HC 版本");
@@ -70,7 +84,10 @@ export class HcMachineUpdates {
     if (remote && selection) {
       this.machines.revokeRelay(selection.id);
       const result = await this.updateRemote(remote, latest, signal);
-      if (result && result.code !== 0) throw unavailable(result.stderr.trim().slice(0, 700) || result.stdout.trim().slice(0, 700) || "目标机的官方 HC 更新失败");
+      if (result && result.code !== 0)
+        throw unavailable(
+          result.stderr.trim().slice(0, 700) || result.stdout.trim().slice(0, 700) || "目标机的官方 HC 更新失败",
+        );
       actual = await this.remoteVersion(remote, signal, selection);
     } else {
       const updated = await this.runtime.update(this.core, latest);
@@ -78,9 +95,11 @@ export class HcMachineUpdates {
       const client = await this.core.ensure(signal);
       const hello = await this.runtime.handshake(client, signal);
       actual = updated.version;
-      if (compareVersion(hello.version, latest) < 0) throw unavailable(`实测运行版本 HC ${hello.version}，尚未核实更新至 HC ${latest}`);
+      if (compareVersion(hello.version, latest) < 0)
+        throw unavailable(`实测运行版本 HC ${hello.version}，尚未核实更新至 HC ${latest}`);
     }
-    if (!actual || compareVersion(actual, latest) < 0) throw unavailable(`更新命令已退出，实测仍为 HC ${actual ?? version}`);
+    if (!actual || compareVersion(actual, latest) < 0)
+      throw unavailable(`更新命令已退出，实测仍为 HC ${actual ?? version}`);
     return set({ phase: "updated", version: actual, latest });
   }
 
@@ -102,7 +121,8 @@ export class HcMachineUpdates {
       await this.machines.connect(selection, signal);
     }
     const current = await selectTargetMachine(this.core, selection.id, signal);
-    if (current.coreId !== listing.core.id || current.machine.name !== selection.name) throw unavailable("原目标机器或 Core 已变化");
+    if (current.coreId !== listing.core.id || current.machine.name !== selection.name)
+      throw unavailable("原目标机器或 Core 已变化");
     return current;
   }
 
@@ -110,16 +130,37 @@ export class HcMachineUpdates {
     const client = new HerdrClient({ endpoint: this.core.endpoint, timeoutMs: 125_000 });
     try {
       await client.connect(signal);
-      const hello = verifyCoreHello(await client.call("hello", { generation: 1 }, signal), ["machine.list", "machine.exec"]);
-      const { machines } = await client.call<{ machines: { id: string; name: string; state: string }[] }>("machine.list", {}, signal);
-      if (hello.core.id !== expected.coreId || !machines.some(({ id, name, state }) => id === expected.machine.id && name === expected.machine.name && state === "connected")) {
+      const hello = verifyCoreHello(await client.call("hello", { generation: 1 }, signal), [
+        "machine.list",
+        "machine.exec",
+      ]);
+      const { machines } = await client.call<{ machines: { id: string; name: string; state: string }[] }>(
+        "machine.list",
+        {},
+        signal,
+      );
+      if (
+        hello.core.id !== expected.coreId ||
+        !machines.some(
+          ({ id, name, state }) =>
+            id === expected.machine.id && name === expected.machine.name && state === "connected",
+        )
+      ) {
         throw unavailable("原目标机器或 Core 已变化");
       }
       try {
-        return await new TargetMachine({ ...expected, client }, signal).run(["hc", "update", "--json", "--version", latest], undefined, 120);
+        return await new TargetMachine({ ...expected, client }, signal).run(
+          ["hc", "update", "--json", "--version", latest],
+          undefined,
+          120,
+        );
       } catch (failure) {
         signal.throwIfAborted();
-        if (!(failure instanceof HuhuError && failure.code === "HERDR_UNAVAILABLE") && !(failure instanceof HerdrError && ["unavailable", "timeout"].includes(failure.kind ?? ""))) throw failure;
+        if (
+          !(failure instanceof HuhuError && failure.code === "HERDR_UNAVAILABLE") &&
+          !(failure instanceof HerdrError && ["unavailable", "timeout"].includes(failure.kind ?? ""))
+        )
+          throw failure;
         // The official command can restart the relay before delivering its response.
         // Only a new version read may confirm success. Never send the update a second time.
         return undefined;
@@ -142,7 +183,11 @@ export class HcMachineUpdates {
           reconnect = undefined;
           const possible = await this.machines.list(false, deadline, false).catch(() => undefined);
           const machine = possible?.machines.find(({ id, name }) => id === selected.id && name === selected.name);
-          if (possible?.core?.id === expected.coreId && machine && ["disconnected", "unreachable", "failed"].includes(machine.state)) {
+          if (
+            possible?.core?.id === expected.coreId &&
+            machine &&
+            ["disconnected", "unreachable", "failed"].includes(machine.state)
+          ) {
             await this.machines.connect(selected, deadline).catch(() => undefined);
           }
         }
@@ -151,7 +196,8 @@ export class HcMachineUpdates {
         });
         continue;
       }
-      if (binding.coreId !== expected.coreId || binding.machine.name !== expected.machine.name) throw unavailable("原目标机器或 Core 已变化");
+      if (binding.coreId !== expected.coreId || binding.machine.name !== expected.machine.name)
+        throw unavailable("原目标机器或 Core 已变化");
       const output = await new TargetMachine(binding, deadline).expect(["hc", "--version"]);
       const version = parseHcVersion(output);
       if (!version) throw unavailable("目标机未报告可核对的 HC 版本");

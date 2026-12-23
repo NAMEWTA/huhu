@@ -24,7 +24,16 @@ import {
   type CommitGraphSelection,
 } from "@huhu/ui";
 import { Cloud, FileText, GitBranch, History, Pencil, Plus, RotateCcw, Search } from "lucide-react";
-import { CapabilityError, host, queryKey, requestOpenPath, useCapability, useEngine, useQueryClient, type ModuleProps } from "@huhu/workbench";
+import {
+  CapabilityError,
+  host,
+  queryKey,
+  requestOpenPath,
+  useCapability,
+  useEngine,
+  useQueryClient,
+  type ModuleProps,
+} from "@huhu/workbench";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { VaultCommitGraph } from "./VaultCommitGraph.js";
 import { VersioningLoading } from "./VersioningLoading.js";
@@ -52,8 +61,17 @@ interface GitStatus {
 
 type Tab = "history" | "git" | "sync" | "conflicts";
 const TAB_ICON = { history: History, git: GitBranch, sync: Cloud } as const;
-type VersionLocation = { tab: Tab; history: string | null; git: string | null; graph?: CommitGraphSelection; gitReturn?: string };
-const lastLocation = new WeakMap<ReturnType<typeof useEngine>, { generation: number; vault: string; location: VersionLocation }>();
+type VersionLocation = {
+  tab: Tab;
+  history: string | null;
+  git: string | null;
+  graph?: CommitGraphSelection;
+  gitReturn?: string;
+};
+const lastLocation = new WeakMap<
+  ReturnType<typeof useEngine>,
+  { generation: number; vault: string; location: VersionLocation }
+>();
 
 /** 版本历史（原型 version-v9）：顶部三个功能（文件历史 / Git / 同步）+ 左侧资源栏 + 主区。 */
 export function VersioningModule(props: ModuleProps) {
@@ -66,7 +84,9 @@ function VersioningView({ onNavigate }: ModuleProps) {
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const [current, setLocation] = useState<VersionLocation>(() => {
     const previous = lastLocation.get(engine);
-    return previous?.generation === engine.connectionGeneration && previous.vault === engine.vaultId ? previous.location : { tab: "history", history: null, git: null };
+    return previous?.generation === engine.connectionGeneration && previous.vault === engine.vaultId
+      ? previous.location
+      : { tab: "history", history: null, git: null };
   });
   const { tab, history: historyTarget, git: gitTarget } = current;
   function select(update: Partial<VersionLocation>) {
@@ -86,7 +106,9 @@ function VersioningView({ onNavigate }: ModuleProps) {
       select({
         tab: "git",
         git: id,
-        ...(graph && id?.startsWith("git/commits") ? { graph: { ...graph, commit, expanded: commit ? true : undefined, file: undefined } } : {}),
+        ...(graph && id?.startsWith("git/commits")
+          ? { graph: { ...graph, commit, expanded: commit ? true : undefined, file: undefined } }
+          : {}),
       });
     } else if (page === "sync" || page === "conflicts") select({ tab: page });
     else select({ tab: "history", history: id });
@@ -105,9 +127,21 @@ function VersioningView({ onNavigate }: ModuleProps) {
           {(["history", "git", "sync"] as const).map((k) => {
             const Icon = TAB_ICON[k];
             return (
-              <Button key={k} variant="ghost" controlSize="compact" icon={Icon} aria-pressed={tab === k || (k === "sync" && tab === "conflicts")} data-testid={`versioning-nav-${k}`} onClick={() => selectTab(k)}>
+              <Button
+                key={k}
+                variant="ghost"
+                controlSize="compact"
+                icon={Icon}
+                aria-pressed={tab === k || (k === "sync" && tab === "conflicts")}
+                data-testid={`versioning-nav-${k}`}
+                onClick={() => selectTab(k)}
+              >
                 {t.nav[k]}
-                {k === "sync" && state !== "idle" && state !== "not-configured" ? <Badge tone={state === "conflict" || state === "auth-failed" ? "danger" : "warning"}>{t.sync.state[state] ?? state}</Badge> : null}
+                {k === "sync" && state !== "idle" && state !== "not-configured" ? (
+                  <Badge tone={state === "conflict" || state === "auth-failed" ? "danger" : "warning"}>
+                    {t.sync.state[state] ?? state}
+                  </Badge>
+                ) : null}
               </Button>
             );
           })}
@@ -130,14 +164,27 @@ function VersioningView({ onNavigate }: ModuleProps) {
           key,
           node:
             key === "history" ? (
-              <FileHistory writable={writable} pathTarget={historyTarget} onTarget={(history) => select({ history })} onNavigate={onNavigate} />
+              <FileHistory
+                writable={writable}
+                pathTarget={historyTarget}
+                onTarget={(history) => select({ history })}
+                onNavigate={onNavigate}
+              />
             ) : key === "git" ? (
               <GitPage writable={writable} location={current} select={select} />
             ) : (
               <div className="version-body">
                 <main className="version-main">
                   <div className="version-sync-main">
-                    {key === "sync" ? <SyncPage writable={writable} onResolve={() => selectTab("conflicts")} onOpenSettings={() => onNavigate?.("settings", "versioning")} /> : <ConflictView onBack={() => selectTab("sync")} />}
+                    {key === "sync" ? (
+                      <SyncPage
+                        writable={writable}
+                        onResolve={() => selectTab("conflicts")}
+                        onOpenSettings={() => onNavigate?.("settings", "versioning")}
+                      />
+                    ) : (
+                      <ConflictView onBack={() => selectTab("sync")} />
+                    )}
                   </div>
                 </main>
               </div>
@@ -156,7 +203,11 @@ function useAct() {
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
-  const act = async <T,>(cap: string, input: unknown, options?: { key?: string; success?: string; refresh?: () => Promise<unknown> }): Promise<T | null> => {
+  const act = async <T,>(
+    cap: string,
+    input: unknown,
+    options?: { key?: string; success?: string; refresh?: () => Promise<unknown> },
+  ): Promise<T | null> => {
     if (inFlight.current) return null;
     const key = options?.key ?? cap;
     inFlight.current = key;
@@ -184,7 +235,12 @@ function useAct() {
 
 type VersionSelection = { writable: boolean; pathTarget: string | null; onTarget(path: string): void };
 
-function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSelection & { onNavigate?: ModuleProps["onNavigate"] }) {
+function FileHistory({
+  writable,
+  onNavigate,
+  pathTarget,
+  onTarget,
+}: VersionSelection & { onNavigate?: ModuleProps["onNavigate"] }) {
   const settings = useCapability<Settings>("settings.get");
   const zone = settings.isError || settings.isFetching ? null : settings.data?.dateTime?.zone;
   const entryName = (entry: Entry) => entry.title || formatVaultInstant(entry.at, zone);
@@ -207,13 +263,25 @@ function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSele
   const timeline = useCapability<Entry[]>("history.timeline", { path: file ?? "" }, { enabled: file !== null });
   const entries = file ? (timeline.data ?? []) : [];
   const chosen = (sel ? entries.find((e) => e.id === sel) : entries[0]) ?? null;
-  const content = useCapability<{ text: string }>("history.read", { path: chosen?.path, entryId: chosen?.id }, { enabled: chosen !== null });
-  const current = useCapability<{ text: string; version: string }>("notes.read", { path: file }, { enabled: file !== null });
+  const content = useCapability<{ text: string }>(
+    "history.read",
+    { path: chosen?.path, entryId: chosen?.id },
+    { enabled: chosen !== null },
+  );
+  const current = useCapability<{ text: string; version: string }>(
+    "notes.read",
+    { path: file },
+    { enabled: file !== null },
+  );
   const [comparePrevious, setComparePrevious] = useState(false);
   const chosenIndex = chosen ? entries.findIndex((e) => e.id === chosen.id) : -1;
   const previous = chosenIndex >= 0 ? (entries[chosenIndex + 1] ?? null) : null;
   const base = comparePrevious && previous ? "previous" : "current";
-  const previousContent = useCapability<{ text: string }>("history.read", { path: previous?.path, entryId: previous?.id }, { enabled: !!previous && active });
+  const previousContent = useCapability<{ text: string }>(
+    "history.read",
+    { path: previous?.path, entryId: previous?.id },
+    { enabled: !!previous && active },
+  );
   const comparison = base === "current" ? current : previousContent;
   const failedRead = content.isError ? content : comparison.isError ? comparison : null;
   const baseText = comparison.data?.text ?? null;
@@ -255,11 +323,16 @@ function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSele
       selection.current.active = false;
     };
   });
-  const canSave = writable && !!file && !!name.trim() && current.isSuccess && !!current.data.version && !pending && !notes.isError;
+  const canSave =
+    writable && !!file && !!name.trim() && current.isSuccess && !!current.data.version && !pending && !notes.isError;
   async function save() {
     if (!canSave || !file || !current.data) return;
     const before = selection.current;
-    const entry = await act<Entry | null>("history.checkpoint", { path: file, title: name.trim(), expectedVersion: current.data.version }, { success: "版本已保存" });
+    const entry = await act<Entry | null>(
+      "history.checkpoint",
+      { path: file, title: name.trim(), expectedVersion: current.data.version },
+      { success: "版本已保存" },
+    );
     const now = selection.current;
     if (!entry || !entry.id || before.file !== now.file || before.pathTarget !== now.pathTarget) return;
     if (before.name === now.name) setName("");
@@ -271,11 +344,27 @@ function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSele
   }
 
   const restoring = pending === "history.restore";
-  const canRestore = writable && !!chosen && !notes.isError && !timeline.isError && !!stats && current.isSuccess && !!current.data.version && content.data?.text !== current.data.text;
-  const changed = confirmation && (confirmation.file !== file || confirmation.entry.id !== chosen?.id || confirmation.version !== current.data?.version);
+  const canRestore =
+    writable &&
+    !!chosen &&
+    !notes.isError &&
+    !timeline.isError &&
+    !!stats &&
+    current.isSuccess &&
+    !!current.data.version &&
+    content.data?.text !== current.data.text;
+  const changed =
+    confirmation &&
+    (confirmation.file !== file ||
+      confirmation.entry.id !== chosen?.id ||
+      confirmation.version !== current.data?.version);
   async function restore() {
     if (!confirmation || changed || !canRestore || pending) return;
-    const result = await act<{ restored: boolean }>("history.restore", { path: confirmation.file, entryId: confirmation.entry.id, expectedCurrentVersion: confirmation.version });
+    const result = await act<{ restored: boolean }>("history.restore", {
+      path: confirmation.file,
+      entryId: confirmation.entry.id,
+      expectedCurrentVersion: confirmation.version,
+    });
     if (result) {
       setOk(result.restored);
       setConfirmation(null);
@@ -318,8 +407,21 @@ function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSele
                 void save();
               }}
             >
-              <EntryInput maxLength={80} disabled={!writable} aria-label={t.checkpointName} placeholder={t.checkpointName} value={name} onChange={(e) => setName(e.target.value)} />
-              <Button type="submit" icon={Plus} controlSize="compact" loading={pending === "history.checkpoint"} disabled={!canSave}>
+              <EntryInput
+                maxLength={80}
+                disabled={!writable}
+                aria-label={t.checkpointName}
+                placeholder={t.checkpointName}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <Button
+                type="submit"
+                icon={Plus}
+                controlSize="compact"
+                loading={pending === "history.checkpoint"}
+                disabled={!canSave}
+              >
                 {t.checkpoint}
               </Button>
             </form>
@@ -358,7 +460,10 @@ function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSele
                     icon={History}
                     title="无法读取版本历史"
                     action={
-                      <Button controlSize="compact" onClick={() => void (notes.isError ? notes.refetch() : timeline.refetch())}>
+                      <Button
+                        controlSize="compact"
+                        onClick={() => void (notes.isError ? notes.refetch() : timeline.refetch())}
+                      >
                         重试读取
                       </Button>
                     }
@@ -367,13 +472,17 @@ function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSele
               ) : notes.isPending || (file && timeline.isPending) ? (
                 <VersioningLoading label="正在读取版本历史" />
               ) : null}
-              {file && timeline.isSuccess && entries.length === 0 ? <EmptyState icon={History} title={t.noHistory} hint="输入名称后保存，之后可以比较和恢复正文。" /> : null}
+              {file && timeline.isSuccess && entries.length === 0 ? (
+                <EmptyState icon={History} title={t.noHistory} hint="输入名称后保存，之后可以比较和恢复正文。" />
+              ) : null}
               {file && current.isError && !chosen ? (
                 <p role="alert">
                   无法读取当前正文 <Button onClick={() => void current.refetch()}>重试读取</Button>
                 </p>
               ) : null}
-              {notes.isSuccess && !file ? <EmptyState icon={History} title={path ? "当前文件已不可用" : "请先创建笔记"} /> : null}
+              {notes.isSuccess && !file ? (
+                <EmptyState icon={History} title={path ? "当前文件已不可用" : "请先创建笔记"} />
+              ) : null}
             </div>
             <p className="version-note">每条历史属于一个文件。恢复前保留当前有效正文；查看差异不会改写内容。</p>
           </aside>
@@ -434,7 +543,8 @@ function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSele
                   disabled={!canRestore || pending !== null}
                   onClick={() => {
                     clearError();
-                    if (file && chosen && current.data) setConfirmation({ file, entry: chosen, version: current.data.version });
+                    if (file && chosen && current.data)
+                      setConfirmation({ file, entry: chosen, version: current.data.version });
                   }}
                 >
                   {t.restore}
@@ -478,7 +588,12 @@ function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSele
                   </div>
                 ) : diffBefore !== null && diffAfter !== null ? (
                   <div className="version-panel-fill">
-                    <ReviewDiff before={diffBefore} after={diffAfter} path={file ?? "document.md"} writeClipboard={host()?.copyText} />
+                    <ReviewDiff
+                      before={diffBefore}
+                      after={diffAfter}
+                      path={file ?? "document.md"}
+                      writeClipboard={host()?.copyText}
+                    />
                   </div>
                 ) : (
                   <VersioningLoading label="正在读取版本差异" />
@@ -513,7 +628,12 @@ function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSele
             <Button ref={keepVersion} disabled={restoring} onClick={() => setConfirmation(null)}>
               取消
             </Button>
-            <Button variant="primary" disabled={!canRestore || !!changed} loading={restoring} onClick={() => void restore()}>
+            <Button
+              variant="primary"
+              disabled={!canRestore || !!changed}
+              loading={restoring}
+              onClick={() => void restore()}
+            >
               确认恢复
             </Button>
           </>
@@ -534,10 +654,21 @@ const isStaged = (file: GitFile) => file.index !== " " && file.index !== "?";
 const hasChanges = (file: GitFile) => file.worktree !== " " || file.index === "?";
 
 function stagedIdentity(status: GitStatus) {
-  return JSON.stringify([status.branch, status.files.filter(isStaged).map(({ path, from, index }) => [path, from, index])]);
+  return JSON.stringify([
+    status.branch,
+    status.files.filter(isStaged).map(({ path, from, index }) => [path, from, index]),
+  ]);
 }
 
-function GitPage({ writable, location, select }: { writable: boolean; location: VersionLocation; select(update: Partial<VersionLocation>): void }) {
+function GitPage({
+  writable,
+  location,
+  select,
+}: {
+  writable: boolean;
+  location: VersionLocation;
+  select(update: Partial<VersionLocation>): void;
+}) {
   const { engine, qc, act, error, pending, clearError } = useAct();
   const graphOpen = location.git?.split("/")[1] === "commits";
   const pathTarget = graphOpen ? (location.gitReturn ?? "git/worktree") : location.git;
@@ -569,11 +700,16 @@ function GitPage({ writable, location, select }: { writable: boolean; location: 
   const changes = files.filter(hasChanges);
   const areaFiles = area === "staged" ? staged : changes;
   const fileTerm = fileQuery.trim().toLowerCase();
-  const matchesFile = (file: GitFile) => file.path.toLowerCase().includes(fileTerm) || !!file.from?.toLowerCase().includes(fileTerm);
+  const matchesFile = (file: GitFile) =>
+    file.path.toLowerCase().includes(fileTerm) || !!file.from?.toLowerCase().includes(fileTerm);
   const shown = areaFiles.filter(matchesFile);
   const target = shown.find((f) => f.path === selected) ?? shown[0] ?? null;
   const diffLabel = target ? `文件差异 ${target.path}` : "Git 差异";
-  const diff = useCapability<{ diff: string }>("git.diff", target ? { path: target.path, staged: area === "staged" } : {}, { enabled: !!target && !graphOpen });
+  const diff = useCapability<{ diff: string }>(
+    "git.diff",
+    target ? { path: target.path, staged: area === "staged" } : {},
+    { enabled: !!target && !graphOpen },
+  );
   const blocked = !writable || pending !== null || checking;
   const stale = confirmation && (!status.data || stagedIdentity(status.data) !== stagedIdentity(confirmation.status));
 
@@ -583,7 +719,11 @@ function GitPage({ writable, location, select }: { writable: boolean; location: 
     try {
       const latest = await status.refetch();
       if (latest.isError || !latest.data || stagedIdentity(latest.data) !== stagedIdentity(confirmation.status)) return;
-      const result = await act("git.commit", { message: confirmation.message }, { success: "已创建提交", refresh: refreshGit });
+      const result = await act(
+        "git.commit",
+        { message: confirmation.message },
+        { success: "已创建提交", refresh: refreshGit },
+      );
       if (result) {
         setMsg("");
         setConfirmation(null);
@@ -603,24 +743,49 @@ function GitPage({ writable, location, select }: { writable: boolean; location: 
   const countId = useId();
   async function refreshGit() {
     await status.refetch({ cancelRefetch: true, throwOnError: true });
-    void qc.invalidateQueries({ predicate: ({ queryKey: [vaultId, capability] }) => vaultId === engine.vaultId && capability === "git.diff" });
+    void qc.invalidateQueries({
+      predicate: ({ queryKey: [vaultId, capability] }) => vaultId === engine.vaultId && capability === "git.diff",
+    });
   }
 
   async function moveIndex(chosen: GitFile[], key: string) {
     if (blocked || !chosen.length) return;
     const affected = new Set(chosen.map((file) => file.path));
-    const paths = [...new Set(chosen.flatMap((file) => (area === "staged" && file.index === "R" && file.from ? [file.path, file.from] : [file.path])))];
-    setTransition({ area, confirmed: false, rows: shown.flatMap((file, index) => (affected.has(file.path) ? [{ file, index }] : [])) });
-    const receipt = await act(indexAction, { paths }, { key, success: `已${indexLabel} ${chosen.length} 个文件`, refresh: refreshGit });
+    const paths = [
+      ...new Set(
+        chosen.flatMap((file) =>
+          area === "staged" && file.index === "R" && file.from ? [file.path, file.from] : [file.path],
+        ),
+      ),
+    ];
+    setTransition({
+      area,
+      confirmed: false,
+      rows: shown.flatMap((file, index) => (affected.has(file.path) ? [{ file, index }] : [])),
+    });
+    const receipt = await act(
+      indexAction,
+      { paths },
+      { key, success: `已${indexLabel} ${chosen.length} 个文件`, refresh: refreshGit },
+    );
     const currentFiles = qc.getQueryData<GitStatus>(queryKey(engine.vaultId, "git.status"))?.files;
     const remaining = new Set(currentFiles?.filter(area === "staged" ? isStaged : hasChanges).map((file) => file.path));
-    setTransition((current) => (receipt && current && currentFiles ? { ...current, confirmed: true, rows: current.rows.filter(({ file }) => !remaining.has(file.path)) } : null));
+    setTransition((current) =>
+      receipt && current && currentFiles
+        ? { ...current, confirmed: true, rows: current.rows.filter(({ file }) => !remaining.has(file.path)) }
+        : null,
+    );
   }
 
   function rowAction(file: GitFile) {
     const key = `file:${file.path}`;
     return (
-      <Button controlSize="compact" disabled={blocked} loading={pending === key} onClick={() => void moveIndex([file], key)}>
+      <Button
+        controlSize="compact"
+        disabled={blocked}
+        loading={pending === key}
+        onClick={() => void moveIndex([file], key)}
+      >
         {indexLabel}
       </Button>
     );
@@ -630,7 +795,8 @@ function GitPage({ writable, location, select }: { writable: boolean; location: 
   if (transition?.area === area) {
     const remaining = new Set(areaFiles.map((f) => f.path));
     for (const { file, index } of transition.rows) {
-      if (!remaining.has(file.path) && matchesFile(file)) rows.splice(index, 0, { file, exiting: transition.confirmed });
+      if (!remaining.has(file.path) && matchesFile(file))
+        rows.splice(index, 0, { file, exiting: transition.confirmed });
     }
   }
 
@@ -671,7 +837,12 @@ function GitPage({ writable, location, select }: { writable: boolean; location: 
             title={t.git.notRepo}
             hint={t.git.initNote}
             action={
-              <Button variant="primary" disabled={blocked} loading={pending === "git.init"} onClick={() => void act("git.init", {}, { success: "已初始化 Git 仓库", refresh: refreshGit })}>
+              <Button
+                variant="primary"
+                disabled={blocked}
+                loading={pending === "git.init"}
+                onClick={() => void act("git.init", {}, { success: "已初始化 Git 仓库", refresh: refreshGit })}
+              >
                 {t.git.init}
               </Button>
             }
@@ -694,7 +865,9 @@ function GitPage({ writable, location, select }: { writable: boolean; location: 
           returnLabel="返回 Git 变更"
           selection={location.graph}
           linkedCommit={location.git?.split("/")[2]}
-          onSelectionChange={(graph) => select({ graph, git: graph.commit ? "git/commits/" + graph.commit : "git/commits" })}
+          onSelectionChange={(graph) =>
+            select({ graph, git: graph.commit ? "git/commits/" + graph.commit : "git/commits" })
+          }
           onClose={() => select({ git: pathTarget })}
         />
       ) : null}
@@ -736,7 +909,15 @@ function GitPage({ writable, location, select }: { writable: boolean; location: 
                     ["staged", "暂存区"],
                   ] as const
                 ).map(([k, label]) => (
-                  <Button key={k} variant="ghost" controlSize="compact" aria-label={label} aria-describedby={`${countId}-${k}`} aria-pressed={area === k} onClick={() => selectTarget("git/" + k)}>
+                  <Button
+                    key={k}
+                    variant="ghost"
+                    controlSize="compact"
+                    aria-label={label}
+                    aria-describedby={`${countId}-${k}`}
+                    aria-pressed={area === k}
+                    onClick={() => selectTarget("git/" + k)}
+                  >
                     {label}
                     <span id={`${countId}-${k}`} className="version-tab-count">
                       {k === "worktree" ? changes.length : staged.length}
@@ -748,17 +929,34 @@ function GitPage({ writable, location, select }: { writable: boolean; location: 
                   disabled={vault.isPending}
                   variant="ghost"
                   controlSize="compact"
-                  onClick={() => select({ gitReturn: pathTarget ?? "git/worktree", git: location.graph?.commit ? "git/commits/" + location.graph.commit : "git/commits" })}
+                  onClick={() =>
+                    select({
+                      gitReturn: pathTarget ?? "git/worktree",
+                      git: location.graph?.commit ? "git/commits/" + location.graph.commit : "git/commits",
+                    })
+                  }
                 >
                   {t.git.log}
                 </Button>
               </div>
               <div className="version-search">
                 <Search size={13} aria-hidden />
-                <EntryInput ref={listSearch} type="search" aria-label="搜索变更文件" placeholder="搜索文件…" value={fileQuery} onChange={(e) => setFileQuery(e.target.value)} />
+                <EntryInput
+                  ref={listSearch}
+                  type="search"
+                  aria-label="搜索变更文件"
+                  placeholder="搜索文件…"
+                  value={fileQuery}
+                  onChange={(e) => setFileQuery(e.target.value)}
+                />
               </div>
               <div className="version-index-actions">
-                <Button controlSize="compact" disabled={areaFiles.length === 0 || blocked} loading={pending === "all-index"} onClick={() => void moveIndex(areaFiles, "all-index")}>
+                <Button
+                  controlSize="compact"
+                  disabled={areaFiles.length === 0 || blocked}
+                  loading={pending === "all-index"}
+                  onClick={() => void moveIndex(areaFiles, "all-index")}
+                >
                   {area === "staged" ? t.git.unstageAll : t.git.stageAll}
                 </Button>
                 <Segmented<"list" | "tree">
@@ -778,7 +976,13 @@ function GitPage({ writable, location, select }: { writable: boolean; location: 
                       key={area}
                       entries={shown.map((file) => {
                         const code = area === "staged" || file.index === "?" ? file.index : file.worktree;
-                        return { path: file.path, kind: "file", title: file.from ? `${file.from} → ${file.path}` : file.path, detail: code, description: fileStatusLabels[code] ?? code };
+                        return {
+                          path: file.path,
+                          kind: "file",
+                          title: file.from ? `${file.from} → ${file.path}` : file.path,
+                          detail: code,
+                          description: fileStatusLabels[code] ?? code,
+                        };
                       })}
                       label={area === "staged" ? "暂存区文件" : "工作区文件"}
                       selected={target?.path}
@@ -790,7 +994,10 @@ function GitPage({ writable, location, select }: { writable: boolean; location: 
                   </>
                 ) : (
                   <>
-                    <ul className="hu-file-path-list version-path-list" aria-label={area === "staged" ? "暂存区文件" : "工作区文件"}>
+                    <ul
+                      className="hu-file-path-list version-path-list"
+                      aria-label={area === "staged" ? "暂存区文件" : "工作区文件"}
+                    >
                       {rows.map(({ file, exiting }) => {
                         const code = area === "staged" || file.index === "?" ? file.index : file.worktree;
                         const title = file.from ? `${file.from} → ${file.path}` : file.path;
@@ -800,7 +1007,15 @@ function GitPage({ writable, location, select }: { writable: boolean; location: 
                             key={file.path}
                             collapsing={exiting}
                             data-testid={exiting ? undefined : area === "staged" ? "git-staged" : "git-change"}
-                            onCollapsed={() => setTransition((current) => current && { ...current, rows: current.rows.filter((row) => row.file.path !== file.path) })}
+                            onCollapsed={() =>
+                              setTransition(
+                                (current) =>
+                                  current && {
+                                    ...current,
+                                    rows: current.rows.filter((row) => row.file.path !== file.path),
+                                  },
+                              )
+                            }
                           >
                             <Button
                               variant="ghost"
@@ -822,7 +1037,9 @@ function GitPage({ writable, location, select }: { writable: boolean; location: 
                         );
                       })}
                     </ul>
-                    {rows.length ? null : <p className="muted small">{files.length === 0 ? t.git.clean : "此区域没有匹配的变更"}</p>}
+                    {rows.length ? null : (
+                      <p className="muted small">{files.length === 0 ? t.git.clean : "此区域没有匹配的变更"}</p>
+                    )}
                   </>
                 )}
               </div>
@@ -838,8 +1055,19 @@ function GitPage({ writable, location, select }: { writable: boolean; location: 
                       }
                     }}
                   >
-                    <EntryInput disabled={!writable} aria-label={t.git.message} placeholder={t.git.message} value={msg} onChange={(e) => setMsg(e.target.value)} />
-                    <Button ref={commitTrigger} type="submit" variant="primary" disabled={!msg.trim() || staged.length === 0 || blocked}>
+                    <EntryInput
+                      disabled={!writable}
+                      aria-label={t.git.message}
+                      placeholder={t.git.message}
+                      value={msg}
+                      onChange={(e) => setMsg(e.target.value)}
+                    />
+                    <Button
+                      ref={commitTrigger}
+                      type="submit"
+                      variant="primary"
+                      disabled={!msg.trim() || staged.length === 0 || blocked}
+                    >
                       {t.git.commit}
                     </Button>
                   </form>
@@ -859,7 +1087,11 @@ function GitPage({ writable, location, select }: { writable: boolean; location: 
               <div className="version-diff version-diff-surface">
                 {diff.isError ? (
                   <div role="alert">
-                    <EmptyState icon={GitBranch} title="无法读取 Git 差异" action={<Button onClick={() => void diff.refetch()}>重试读取</Button>} />
+                    <EmptyState
+                      icon={GitBranch}
+                      title="无法读取 Git 差异"
+                      action={<Button onClick={() => void diff.refetch()}>重试读取</Button>}
+                    />
                   </div>
                 ) : diff.data?.diff ? (
                   <div className="version-panel-fill">
@@ -913,4 +1145,14 @@ function GitPage({ writable, location, select }: { writable: boolean; location: 
   );
 }
 
-const fileStatusLabels: Record<string, string> = { A: "新增", M: "已修改", D: "已删除", R: "已重命名", "?": "未跟踪", "??": "未跟踪", C: "已复制", U: "冲突", T: "类型变更" };
+const fileStatusLabels: Record<string, string> = {
+  A: "新增",
+  M: "已修改",
+  D: "已删除",
+  R: "已重命名",
+  "?": "未跟踪",
+  "??": "未跟踪",
+  C: "已复制",
+  U: "冲突",
+  T: "类型变更",
+};

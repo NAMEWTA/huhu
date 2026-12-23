@@ -2,13 +2,27 @@
 
 const { spawn, spawnSync } = require("node:child_process");
 const { createHash, createHmac, timingSafeEqual } = require("node:crypto");
-const { closeSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync, writeSync } = require("node:fs");
+const {
+  closeSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readSync,
+  realpathSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+  writeSync,
+} = require("node:fs");
 const { createServer } = require("node:net");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
 const { createInterface } = require("node:readline");
 
-const validText = (value, limit) => typeof value === "string" && value.length <= limit && /\S/.test(value) && value.isWellFormed();
+const validText = (value, limit) =>
+  typeof value === "string" && value.length <= limit && /\S/.test(value) && value.isWellFormed();
 
 function executableSha256(file) {
   const handle = openSync(file, "r");
@@ -40,13 +54,20 @@ function createNativeAnswerOutputReader() {
         return null;
       }
       // The native Codex raw output can omit name. The earlier call on this turn supplies it.
-      if (item.type === "function_call_output" && prior !== false && (item.name === tool || (item.name == null && prior === true))) {
+      if (
+        item.type === "function_call_output" &&
+        prior !== false &&
+        (item.name === tool || (item.name == null && prior === true))
+      ) {
         itemId = callId;
         pairedRaw = prior === true;
       }
     }
     if (typeof itemId !== "string") return null;
-    const output = Array.isArray(item.output) && item.output.length === 1 && item.output[0]?.type === "input_text" ? item.output[0].text : item.output;
+    const output =
+      Array.isArray(item.output) && item.output.length === 1 && item.output[0]?.type === "input_text"
+        ? item.output[0].text
+        : item.output;
     if (!validText(output, 16_000)) return null;
     try {
       return { itemId, pairedRaw, result: JSON.parse(output) };
@@ -76,7 +97,10 @@ function main(file) {
     createHmac("sha256", key)
       .update(JSON.stringify([purpose, data]))
       .digest("hex");
-  const authentic = (actual, expected) => typeof actual === "string" && digest.test(actual) && timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
+  const authentic = (actual, expected) =>
+    typeof actual === "string" &&
+    digest.test(actual) &&
+    timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
   const save = (name, data) => {
     const target = path.join(directory, name + ".json");
     const temp = target + ".tmp";
@@ -87,9 +111,11 @@ function main(file) {
     save("startup-refusal", { attempt: config.attempt, address, pid: process.pid, reason });
     throw new Error(reason);
   }
-  if (stamp(config.command) !== config.binaryStamp || stamp(config.helper) !== config.helperStamp) refuse("provider_binary_changed");
+  if (stamp(config.command) !== config.binaryStamp || stamp(config.helper) !== config.helperStamp)
+    refuse("provider_binary_changed");
   const userConfig = path.join(config.home, "config.toml");
-  if ((statSync(userConfig, { throwIfNoEntry: false }) ? stamp(userConfig) : null) !== config.configStamp) refuse("launch_configuration_changed");
+  if ((statSync(userConfig, { throwIfNoEntry: false }) ? stamp(userConfig) : null) !== config.configStamp)
+    refuse("launch_configuration_changed");
   const nativeChoiceBridge = config.nativeChoiceBridge === true;
   const resume = config.resume;
   const workspace = config.workspace;
@@ -115,23 +141,57 @@ function main(file) {
   function resumeStamp() {
     const stat = statSync(resume.file, { bigint: true });
     const physical = [stat.dev, stat.ino, stat.birthtimeNs].join(":");
-    if (!stat.isFile() || realpathSync(resume.file) !== resume.file || physical !== resume.physical || path.relative(realpathSync(process.cwd()), resume.cwd) !== "") throw new Error("Resume source changed");
+    if (
+      !stat.isFile() ||
+      realpathSync(resume.file) !== resume.file ||
+      physical !== resume.physical ||
+      path.relative(realpathSync(process.cwd()), resume.cwd) !== ""
+    )
+      throw new Error("Resume source changed");
     return createHash("sha256").update([physical, stat.size, stat.mtimeNs, stat.ctimeNs].join(":")).digest("hex");
   }
   if (resume && resumeStamp() !== resume.revision) throw new Error("Resume selection changed");
   if (workspace && !nativeChoiceBridge) throw new Error("Workspace write bridge unverified");
-  if (resume && !config.args.length && (!nativeChoiceBridge || process.platform !== "linux")) throw new Error("Resume bridge unverified");
-  const expectedDigest = process.platform === "win32" ? "cefea4ffee1fff04983a99c0dda99944d8b380e891e740a28b32f4b815a6e0b7" : "880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971";
-  if (nativeChoiceBridge && (process.arch !== "x64" || !["linux", "win32"].includes(process.platform))) throw new Error("Unsupported native bridge");
+  if (resume && !config.args.length && (!nativeChoiceBridge || process.platform !== "linux"))
+    throw new Error("Resume bridge unverified");
+  const expectedDigest =
+    process.platform === "win32"
+      ? "cefea4ffee1fff04983a99c0dda99944d8b380e891e740a28b32f4b815a6e0b7"
+      : "880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971";
+  if (nativeChoiceBridge && (process.arch !== "x64" || !["linux", "win32"].includes(process.platform)))
+    throw new Error("Unsupported native bridge");
   const requiredDigest = nativeChoiceBridge ? expectedDigest : config.binarySha256;
-  if (!config.args.length && (!requiredDigest || executableSha256(config.command) !== requiredDigest || stamp(config.command) !== config.binaryStamp)) {
+  if (
+    !config.args.length &&
+    (!requiredDigest ||
+      executableSha256(config.command) !== requiredDigest ||
+      stamp(config.command) !== config.binaryStamp)
+  ) {
     refuse("provider_binary_changed");
   }
 
   const log = (state) => process.stdout.write("HUHU Codex: " + state + "\n");
   const windows = process.platform === "win32";
-  const systemKeys = new Set(windows ? ["SYSTEMROOT", "WINDIR", "COMSPEC", "PATH", "PATHEXT", "TEMP", "TMP", "USERPROFILE", "USERNAME", "SYSTEMDRIVE", "PROGRAMDATA"] : ["PATH", "LANG", "LC_ALL", "LC_CTYPE"]);
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => systemKeys.has(windows ? name.toUpperCase() : name)));
+  const systemKeys = new Set(
+    windows
+      ? [
+          "SYSTEMROOT",
+          "WINDIR",
+          "COMSPEC",
+          "PATH",
+          "PATHEXT",
+          "TEMP",
+          "TMP",
+          "USERPROFILE",
+          "USERNAME",
+          "SYSTEMDRIVE",
+          "PROGRAMDATA",
+        ]
+      : ["PATH", "LANG", "LC_ALL", "LC_CTYPE"],
+  );
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => systemKeys.has(windows ? name.toUpperCase() : name)),
+  );
   env.CODEX_HOME = config.home;
   if (windows) env.USERPROFILE = config.home;
   else env.HOME = config.home;
@@ -139,7 +199,18 @@ function main(file) {
   // Codex merges tables across layers, so an empty CLI MCP table alone does not clear profile entries.
   const isolatedMcpArgs = config.args.length
     ? []
-    : ["--disable", "plugins", "--disable", "remote_plugin", "--disable", "skill_mcp_dependency_install", "--disable", "apps", "--config", "projects." + JSON.stringify(process.cwd()) + '.trust_level="untrusted"'];
+    : [
+        "--disable",
+        "plugins",
+        "--disable",
+        "remote_plugin",
+        "--disable",
+        "skill_mcp_dependency_install",
+        "--disable",
+        "apps",
+        "--config",
+        "projects." + JSON.stringify(process.cwd()) + '.trust_level="untrusted"',
+      ];
   if (isolatedMcpArgs.length) {
     const inventory = spawnSync(config.command, [...isolatedMcpArgs, "mcp", "list", "--json"], {
       cwd: process.cwd(),
@@ -151,15 +222,25 @@ function main(file) {
     });
     if (inventory.status !== 0) refuse("controlled_configuration_unavailable");
     const entries = JSON.parse(inventory.stdout);
-    if (!Array.isArray(entries) || entries.length) throw new Error("Controlled Codex profile contains existing MCP entries");
-    if ((statSync(userConfig, { throwIfNoEntry: false }) ? stamp(userConfig) : null) !== config.configStamp) refuse("launch_configuration_changed");
+    if (!Array.isArray(entries) || entries.length)
+      throw new Error("Controlled Codex profile contains existing MCP entries");
+    if ((statSync(userConfig, { throwIfNoEntry: false }) ? stamp(userConfig) : null) !== config.configStamp)
+      refuse("launch_configuration_changed");
   }
 
   const nativeChoiceFeature = "default_mode_request_user_input";
   const choiceArgs = nativeChoiceBridge ? ["--enable", nativeChoiceFeature] : [];
-  const toolArgs = workspace ? ["--enable", "shell_tool", "--config", "sandbox_workspace_write={writable_roots=[],network_access=false,exclude_tmpdir_env_var=true,exclude_slash_tmp=true}"] : ["--disable", "shell_tool"];
+  const toolArgs = workspace
+    ? [
+        "--enable",
+        "shell_tool",
+        "--config",
+        "sandbox_workspace_write={writable_roots=[],network_access=false,exclude_tmpdir_env_var=true,exclude_slash_tmp=true}",
+      ]
+    : ["--disable", "shell_tool"];
   const tokenFile = path.join(directory, "task-mcp-token.json");
-  const taskMcp = !resume && statSync(tokenFile, { throwIfNoEntry: false }) ? JSON.parse(readFileSync(tokenFile, "utf8")) : null;
+  const taskMcp =
+    !resume && statSync(tokenFile, { throwIfNoEntry: false }) ? JSON.parse(readFileSync(tokenFile, "utf8")) : null;
   const endTaskMcp = () => {
     if (!taskMcp) return;
     rmSync(path.join(directory, "task-mcp-active.json"), { force: true });
@@ -168,20 +249,41 @@ function main(file) {
   let mcp = "mcp_servers={}";
   if (taskMcp) {
     rmSync(tokenFile);
-    if (!/^http:\/\/127\.0\.0\.1:[0-9]+\/mcp$/.test(taskMcp.url) || !/^[A-Za-z0-9_-]{43}$/.test(taskMcp.token)) throw new Error("Invalid task MCP binding");
+    if (!/^http:\/\/127\.0\.0\.1:[0-9]+\/mcp$/.test(taskMcp.url) || !/^[A-Za-z0-9_-]{43}$/.test(taskMcp.token))
+      throw new Error("Invalid task MCP binding");
     env.HUHU_TASK_MCP_TOKEN = taskMcp.token;
-    mcp = "mcp_servers={huhu={url=" + JSON.stringify(taskMcp.url) + ',bearer_token_env_var="HUHU_TASK_MCP_TOKEN",default_tools_approval_mode="approve"}}';
+    mcp =
+      "mcp_servers={huhu={url=" +
+      JSON.stringify(taskMcp.url) +
+      ',bearer_token_env_var="HUHU_TASK_MCP_TOKEN",default_tools_approval_mode="approve"}}';
     toolArgs.push("--config", 'shell_environment_policy.exclude=["HUHU_TASK_MCP_TOKEN"]');
-    const processStart = process.platform === "linux" ? statSync(`/proc/${process.pid}`, { bigint: true }).ino.toString() : undefined;
+    const processStart =
+      process.platform === "linux" ? statSync(`/proc/${process.pid}`, { bigint: true }).ino.toString() : undefined;
     save("task-mcp-active", { pid: process.pid, processStart });
   }
-  const app = spawn(config.command, [...config.args, ...isolatedMcpArgs, ...choiceArgs, "--config", mcp, "--config", 'web_search="disabled"', ...toolArgs, "app-server", "--listen", "stdio://"], {
-    cwd: process.cwd(),
-    env,
-    windowsHide: true,
-    shell: false,
-    stdio: ["pipe", "pipe", "ignore"],
-  });
+  const app = spawn(
+    config.command,
+    [
+      ...config.args,
+      ...isolatedMcpArgs,
+      ...choiceArgs,
+      "--config",
+      mcp,
+      "--config",
+      'web_search="disabled"',
+      ...toolArgs,
+      "app-server",
+      "--listen",
+      "stdio://",
+    ],
+    {
+      cwd: process.cwd(),
+      env,
+      windowsHide: true,
+      shell: false,
+      stdio: ["pipe", "pipe", "ignore"],
+    },
+  );
   const pending = new Map();
   const sockets = new Set();
   let server;
@@ -217,7 +319,10 @@ function main(file) {
     if (closing) return;
     closing = true;
     if (!threadId && !resume) {
-      const reason = state === "App Server unavailable" || state === "App Server ended" ? "app_server_unavailable" : "app_server_protocol_unsupported";
+      const reason =
+        state === "App Server unavailable" || state === "App Server ended"
+          ? "app_server_unavailable"
+          : "app_server_protocol_unsupported";
       try {
         save("startup-refusal", { attempt: config.attempt, address, pid: process.pid, reason });
       } catch {
@@ -250,12 +355,29 @@ function main(file) {
     b.provider,
     b.nativeSessionId,
   ];
-  const sameExecution = (execution) => execution?.sessionBinding && executionBinding && JSON.stringify(executionFields(execution)) === JSON.stringify(executionFields(executionBinding));
+  const sameExecution = (execution) =>
+    execution?.sessionBinding &&
+    executionBinding &&
+    JSON.stringify(executionFields(execution)) === JSON.stringify(executionFields(executionBinding));
   const runFile = (execution, name) => "run-" + hash(executionFields(execution)) + "-" + name;
 
   function report(source, payload) {
     const { vaultId, runId, attempt, dispatchId, sessionBinding } = executionBinding;
-    const receiptId = "codex-" + hash([vaultId, runId, attempt, dispatchId, sessionBinding.processGeneration, source.kind, source.threadId, source.turnId, source.itemId, source.rpcId, source.questionId]);
+    const receiptId =
+      "codex-" +
+      hash([
+        vaultId,
+        runId,
+        attempt,
+        dispatchId,
+        sessionBinding.processGeneration,
+        source.kind,
+        source.threadId,
+        source.turnId,
+        source.itemId,
+        source.rpcId,
+        source.questionId,
+      ]);
     if (emitted.has(receiptId)) return false;
     const receipt = { version: 1, receiptId, execution: executionBinding, kind: source.kind, payload };
     save("report-" + receiptId, { source, receipt });
@@ -265,7 +387,11 @@ function main(file) {
 
   function questionIdentity(source) {
     const nativeRequestId = "codex-request-" + hash([source.threadId, source.turnId, source.itemId, source.rpcId]);
-    return { nativeRequestId, requestId: "codex-question-" + hash([nativeRequestId, source.questionId]), requestVersion: 1 };
+    return {
+      nativeRequestId,
+      requestId: "codex-question-" + hash([nativeRequestId, source.questionId]),
+      requestVersion: 1,
+    };
   }
 
   function publishBoundReports() {
@@ -291,7 +417,12 @@ function main(file) {
     const { status, error } = completion;
     endTaskMcp();
     if (status === "completed" && final) report(final.source, { message: final.text });
-    const withoutFinal = status === "completed" && !final ? (final === undefined && resultMode === "allow_no_update" ? "allowed" : "unconfirmed") : undefined;
+    const withoutFinal =
+      status === "completed" && !final
+        ? final === undefined && resultMode === "allow_no_update"
+          ? "allowed"
+          : "unconfirmed"
+        : undefined;
     save(runFile(executionBinding, "completed"), { threadId, turnId, status, error, withoutFinal });
     log("original turn ended");
     // Finish the original helper only after its signed terminal evidence is durable.
@@ -314,20 +445,55 @@ function main(file) {
 
   function boundQuestion(rpcId, params) {
     if (seenQuestionIds.has(rpcId)) return true;
-    if (!submitted || params?.threadId !== threadId || !validId(params.turnId) || !validId(params.itemId) || (turnId ? params.turnId !== turnId : observedTurns.has(params.turnId)) || completed.has(params.turnId)) return false;
-    if (!(Number.isSafeInteger(rpcId) || validId(rpcId)) || !Array.isArray(params.questions) || params.questions.length !== 1) return false;
+    if (
+      !submitted ||
+      params?.threadId !== threadId ||
+      !validId(params.turnId) ||
+      !validId(params.itemId) ||
+      (turnId ? params.turnId !== turnId : observedTurns.has(params.turnId)) ||
+      completed.has(params.turnId)
+    )
+      return false;
+    if (
+      !(Number.isSafeInteger(rpcId) || validId(rpcId)) ||
+      !Array.isArray(params.questions) ||
+      params.questions.length !== 1
+    )
+      return false;
     const [question] = params.questions;
-    if (!validId(question?.id) || typeof question.header !== "string" || !validText(question.question, 8_000)) return false;
-    const legacyChoice = params.isBlocking === true && (question.isSecret === undefined || question.isSecret === false) && (question.isOther === undefined || question.isOther === false);
+    if (!validId(question?.id) || typeof question.header !== "string" || !validText(question.question, 8_000))
+      return false;
+    const legacyChoice =
+      params.isBlocking === true &&
+      (question.isSecret === undefined || question.isSecret === false) &&
+      (question.isOther === undefined || question.isOther === false);
     // This exact Default-mode shape has no automatic resolution. The UI and the reply pipe accept only the listed values.
-    const defaultChoice = defaultChoices && params.isBlocking === false && params.autoResolutionMs === null && question.isSecret === false && question.isOther === true && questions.size === 0;
+    const defaultChoice =
+      defaultChoices &&
+      params.isBlocking === false &&
+      params.autoResolutionMs === null &&
+      question.isSecret === false &&
+      question.isOther === true &&
+      questions.size === 0;
     if (!legacyChoice && !defaultChoice) return false;
     if (!Array.isArray(question.options) || question.options.length < 2 || question.options.length > 8) return false;
-    if (!question.options.every((option) => validText(option?.label, 512) && typeof option.description === "string" && option.isOther !== true)) return false;
+    if (
+      !question.options.every(
+        (option) => validText(option?.label, 512) && typeof option.description === "string" && option.isOther !== true,
+      )
+    )
+      return false;
     if (new Set(question.options.map(({ label }) => label)).size !== question.options.length) return false;
     const itemKey = hash([params.turnId, params.itemId]);
     if (questions.size >= 32 || seenQuestionIds.size >= 128 || seenQuestionItems.has(itemKey)) return false;
-    const source = { kind: "question", threadId, turnId: params.turnId, itemId: params.itemId, rpcId, questionId: question.id };
+    const source = {
+      kind: "question",
+      threadId,
+      turnId: params.turnId,
+      itemId: params.itemId,
+      rpcId,
+      questionId: question.id,
+    };
     questions.set(rpcId, { source, question, defaultChoice });
     seenQuestionIds.add(rpcId);
     seenQuestionItems.add(itemKey);
@@ -339,7 +505,11 @@ function main(file) {
     if (item?.type !== "agentMessage" || item.phase !== "final_answer") return;
     const prior = finals.get(turn);
     if (prior === null || (prior === undefined && finals.size >= 32)) return;
-    if (!validId(item.id) || !validText(item.text, 64_000) || (prior && (prior.source.itemId !== item.id || prior.text !== item.text))) {
+    if (
+      !validId(item.id) ||
+      !validText(item.text, 64_000) ||
+      (prior && (prior.source.itemId !== item.id || prior.text !== item.text))
+    ) {
       finals.set(turn, null);
     } else if (!prior) {
       finals.set(turn, { source: { kind: "result", threadId, turnId: turn, itemId: item.id }, text: item.text });
@@ -364,15 +534,36 @@ function main(file) {
       return;
     }
     recordAnswerOutput(readAnswerOutput(method, params, threadId, turnId));
-    if (method === "item/completed" && validId(params.turnId) && (turnId ? params.turnId === turnId : !observedTurns.has(params.turnId))) {
+    if (
+      method === "item/completed" &&
+      validId(params.turnId) &&
+      (turnId ? params.turnId === turnId : !observedTurns.has(params.turnId))
+    ) {
       recordFinal(params.turnId, params.item);
-    } else if (method === "turn/completed" && validId(params.turn?.id) && (turnId ? params.turn.id === turnId : !observedTurns.has(params.turn.id))) {
+    } else if (
+      method === "turn/completed" &&
+      validId(params.turn?.id) &&
+      (turnId ? params.turn.id === turnId : !observedTurns.has(params.turn.id))
+    ) {
       const { id: completedId, status, error, items } = params.turn;
-      if (!["completed", "failed", "interrupted"].includes(status) || completed.has(completedId) || completed.size >= 32) return;
+      if (
+        !["completed", "failed", "interrupted"].includes(status) ||
+        completed.has(completedId) ||
+        completed.size >= 32
+      )
+        return;
       if (status === "completed" && Array.isArray(items)) for (const item of items) recordFinal(completedId, item);
       const info = error?.codexErrorInfo;
-      const code = typeof info === "string" ? info : info && typeof info === "object" && Object.keys(info).length === 1 ? Object.keys(info)[0] : undefined;
-      const reason = status === "failed" && validText(error?.message, 8_000) ? { message: error.message, code: validId(code) ? code : undefined } : undefined;
+      const code =
+        typeof info === "string"
+          ? info
+          : info && typeof info === "object" && Object.keys(info).length === 1
+            ? Object.keys(info)[0]
+            : undefined;
+      const reason =
+        status === "failed" && validText(error?.message, 8_000)
+          ? { message: error.message, code: validId(code) ? code : undefined }
+          : undefined;
       completed.set(completedId, { status, error: reason });
       publishBoundReports();
     }
@@ -381,7 +572,12 @@ function main(file) {
   function recordAnswerOutput(evidence) {
     if (!evidence) return;
     const answer = [...submittedAnswers.values()].find((entry) => entry.source.itemId === evidence.itemId);
-    if (!answer || (answer.defaultChoice && !evidence.pairedRaw) || JSON.stringify(evidence.result) !== JSON.stringify(answer.result)) return;
+    if (
+      !answer ||
+      (answer.defaultChoice && !evidence.pairedRaw) ||
+      JSON.stringify(evidence.result) !== JSON.stringify(answer.result)
+    )
+      return;
     answer.consumed = true;
     confirmAnswer(answer);
   }
@@ -394,12 +590,27 @@ function main(file) {
 
   function nativeAnswer(data) {
     const { execution, requestId, requestVersion, nativeRequestId, replyId, answer, operation } = data;
-    if (!turnId || closing || completed.has(turnId) || stopRequest || !sameExecution(execution) || !currentQuestion) return "stale";
+    if (!turnId || closing || completed.has(turnId) || stopRequest || !sameExecution(execution) || !currentQuestion)
+      return "stale";
     const { source, question, defaultChoice } = currentQuestion;
     const identity = questionIdentity(source);
-    if (source.turnId !== turnId || questions.get(source.rpcId) !== currentQuestion || identity.requestId !== requestId || identity.requestVersion !== requestVersion || identity.nativeRequestId !== nativeRequestId) return "stale";
+    if (
+      source.turnId !== turnId ||
+      questions.get(source.rpcId) !== currentQuestion ||
+      identity.requestId !== requestId ||
+      identity.requestVersion !== requestVersion ||
+      identity.nativeRequestId !== nativeRequestId
+    )
+      return "stale";
     if (!validText(replyId, 256) || !question.options.some(({ label }) => label === answer)) return "unsupported";
-    const fingerprint = hash([...executionFields(execution), requestId, requestVersion, nativeRequestId, replyId, answer]);
+    const fingerprint = hash([
+      ...executionFields(execution),
+      requestId,
+      requestVersion,
+      nativeRequestId,
+      replyId,
+      answer,
+    ]);
     const previous = submittedAnswers.get(source.rpcId);
     if (previous) return previous.fingerprint === fingerprint ? (previous.accepted ? "accepted" : "unknown") : "stale";
     if (operation === "answer.inspect") return "not_sent";
@@ -447,7 +658,14 @@ function main(file) {
       (requestedResultMode !== undefined && requestedResultMode !== "allow_no_update")
     )
       return;
-    if (taskMcp && observedTurns.size === 0 && Object.entries(taskMcp.key).some(([key, value]) => (key === "machineId" ? binding.machineId !== value : execution[key] !== value))) return;
+    if (
+      taskMcp &&
+      observedTurns.size === 0 &&
+      Object.entries(taskMcp.key).some(([key, value]) =>
+        key === "machineId" ? binding.machineId !== value : execution[key] !== value,
+      )
+    )
+      return;
     if (!workspaceApproved()) return stop("workspace write approval changed before input");
     if (resume && observedTurns.size === 0) {
       if (execution.dispatchId !== resume.dispatchId) return;
@@ -466,7 +684,8 @@ function main(file) {
     save(intent, { execution, inputSha256, clientUserMessageId, resultMode });
     if (taskMcp && observedTurns.size === 0) save("task-mcp-submitted", { pid: process.pid });
     request("turn/start", { threadId, clientUserMessageId, input: [{ type: "text", text: input }] }, (result) => {
-      if (typeof result?.turn?.id !== "string" || !id.test(result.turn.id) || observedTurns.has(result.turn.id)) return stop("turn acceptance is unconfirmed");
+      if (typeof result?.turn?.id !== "string" || !id.test(result.turn.id) || observedTurns.has(result.turn.id))
+        return stop("turn acceptance is unconfirmed");
       turnId = result.turn.id;
       observedTurns.add(turnId);
       const acceptanceId = createHash("sha256")
@@ -518,7 +737,12 @@ function main(file) {
             status = "unknown";
             if (operation === "answer.submit") stop("native answer could not be confirmed");
           }
-          return socket.end(JSON.stringify({ status, mac: sign(answerOperation ? "answer-response" : "stop-response", [nonce, status]) }) + "\n");
+          return socket.end(
+            JSON.stringify({
+              status,
+              mac: sign(answerOperation ? "answer-response" : "stop-response", [nonce, status]),
+            }) + "\n",
+          );
         }
         try {
           submit(envelope.data);
@@ -545,9 +769,11 @@ function main(file) {
       const { id: rpcId, method, result, error, params } = JSON.parse(line);
       if (typeof method === "string") {
         if (rpcId !== undefined) {
-          if (method !== "item/tool/requestUserInput" || !boundQuestion(rpcId, params)) send({ id: rpcId, error: { code: -32601, message: "This client cannot handle the request" } });
+          if (method !== "item/tool/requestUserInput" || !boundQuestion(rpcId, params))
+            send({ id: rpcId, error: { code: -32601, message: "This client cannot handle the request" } });
         } else {
-          if (resume && !executionBinding && method === "turn/started" && params?.threadId === resume.threadId) return stop("resume produced an unrequested turn");
+          if (resume && !executionBinding && method === "turn/started" && params?.threadId === resume.threadId)
+            return stop("resume produced an unrequested turn");
           nativeNotice(method, params);
         }
         return;
@@ -577,7 +803,15 @@ function main(file) {
     server.listen(socket ?? "\\\\.\\pipe\\huhu-codex-" + sign("socket", 1), () => {
       try {
         const history = resume && { historyId: resume.historyId, revision: resume.revision, source: resume.source };
-        save("thread", { attempt: config.attempt, threadId, address, pid: process.pid, protocol: 2, ...(socket && { socket }), ...(history && { history }) });
+        save("thread", {
+          attempt: config.attempt,
+          threadId,
+          address,
+          pid: process.pid,
+          protocol: 2,
+          ...(socket && { socket }),
+          ...(history && { history }),
+        });
         clearTimeout(startup);
         log("native thread ready");
       } catch {
@@ -588,80 +822,113 @@ function main(file) {
 
   function prepareDefaultChoices(cursor, remaining) {
     request("experimentalFeature/list", { threadId, limit: 100, ...(cursor && { cursor }) }, (result) => {
-      const feature = Array.isArray(result?.data) ? result.data.find((row) => row?.name === nativeChoiceFeature) : undefined;
+      const feature = Array.isArray(result?.data)
+        ? result.data.find((row) => row?.name === nativeChoiceFeature)
+        : undefined;
       if (!feature && remaining > 1 && validText(result?.nextCursor, 256) && result.nextCursor !== cursor) {
         prepareDefaultChoices(result.nextCursor, remaining - 1);
         return;
       }
-      defaultChoices = feature?.enabled === true && feature.stage === "underDevelopment" && feature.defaultEnabled === false;
+      defaultChoices =
+        feature?.enabled === true && feature.stage === "underDevelopment" && feature.defaultEnabled === false;
       listenForControl();
     });
   }
 
-  request("initialize", { clientInfo: { name: "huhu", version: "1" }, capabilities: { experimentalApi: true } }, (result) => {
-    if (!result) return stop("App Server handshake rejected");
-    send({ method: "initialized", params: {} });
-    const settings = {
-      cwd: process.cwd(),
-      sandbox: workspace ? "workspace-write" : "read-only",
-      approvalPolicy: "never",
-      ...(config.model ? { model: config.model } : {}),
-      ...(config.fast ? { serviceTier: "priority" } : {}),
-      ...(config.effort ? { config: { model_reasoning_effort: config.effort } } : {}),
-    };
-    const ready = (started) => {
-      if (!validId(started?.thread?.id)) return stop("thread startup is unconfirmed");
-      if (workspace) {
-        const sandbox = started.sandbox;
-        if (
-          !workspaceApproved() ||
-          started.approvalPolicy !== "never" ||
-          started.thread.cwd !== workspace.root ||
-          sandbox?.type !== "workspaceWrite" ||
-          sandbox.networkAccess !== false ||
-          sandbox.excludeTmpdirEnvVar !== true ||
-          sandbox.excludeSlashTmp !== true ||
-          !Array.isArray(sandbox.writableRoots) ||
-          sandbox.writableRoots.some((root) => root !== workspace.root)
-        ) {
-          return stop("workspace sandbox is unconfirmed");
+  request(
+    "initialize",
+    { clientInfo: { name: "huhu", version: "1" }, capabilities: { experimentalApi: true } },
+    (result) => {
+      if (!result) return stop("App Server handshake rejected");
+      send({ method: "initialized", params: {} });
+      const settings = {
+        cwd: process.cwd(),
+        sandbox: workspace ? "workspace-write" : "read-only",
+        approvalPolicy: "never",
+        ...(config.model ? { model: config.model } : {}),
+        ...(config.fast ? { serviceTier: "priority" } : {}),
+        ...(config.effort ? { config: { model_reasoning_effort: config.effort } } : {}),
+      };
+      const ready = (started) => {
+        if (!validId(started?.thread?.id)) return stop("thread startup is unconfirmed");
+        if (workspace) {
+          const sandbox = started.sandbox;
+          if (
+            !workspaceApproved() ||
+            started.approvalPolicy !== "never" ||
+            started.thread.cwd !== workspace.root ||
+            sandbox?.type !== "workspaceWrite" ||
+            sandbox.networkAccess !== false ||
+            sandbox.excludeTmpdirEnvVar !== true ||
+            sandbox.excludeSlashTmp !== true ||
+            !Array.isArray(sandbox.writableRoots) ||
+            sandbox.writableRoots.some((root) => root !== workspace.root)
+          ) {
+            return stop("workspace sandbox is unconfirmed");
+          }
         }
-      }
-      threadId = started.thread.id;
-      if (nativeChoiceBridge) prepareDefaultChoices(undefined, 4);
-      else listenForControl();
-    };
-    if (!resume) return request("thread/start", { ...settings, ephemeral: true, ...(nativeChoiceBridge && { experimentalRawEvents: true }) }, ready);
-    const sameSource = (thread) =>
-      thread?.id === resume.threadId && typeof thread.path === "string" && realpathSync(thread.path) === resume.file && typeof thread.cwd === "string" && path.relative(realpathSync(thread.cwd), resume.cwd) === "";
-    request("thread/read", { threadId: resume.threadId, includeTurns: false }, (read) => {
-      if (!sameSource(read?.thread) || resumeStamp() !== resume.revision) return stop("resume source is unconfirmed");
-      request("thread/resume", { ...settings, threadId: resume.threadId, path: resume.file, excludeTurns: true, deferGoalContinuation: true }, (restored, error) => {
-        if (error?.code === -32600 && error.message === `thread ${resume.threadId} already has an active writer`) {
-          save("resume-refusal", { attempt: config.attempt, source: resume.source, address, pid: process.pid, reason: "history_writer_busy" });
-          return stop("the selected thread has an active writer");
-        }
-        if (
-          !sameSource(restored?.thread) ||
-          restored.thread.status?.type !== "idle" ||
-          restored.approvalPolicy !== settings.approvalPolicy ||
-          restored.sandbox?.type !== "readOnly" ||
-          restored.sandbox.networkAccess !== false ||
-          (config.model && restored.model !== config.model) ||
-          (config.effort && restored.reasoningEffort !== config.effort)
-        )
-          return stop("resume identity, availability or configuration is unconfirmed");
-        resumedStamp = resumeStamp();
-        ready(restored);
+        threadId = started.thread.id;
+        if (nativeChoiceBridge) prepareDefaultChoices(undefined, 4);
+        else listenForControl();
+      };
+      if (!resume)
+        return request(
+          "thread/start",
+          { ...settings, ephemeral: true, ...(nativeChoiceBridge && { experimentalRawEvents: true }) },
+          ready,
+        );
+      const sameSource = (thread) =>
+        thread?.id === resume.threadId &&
+        typeof thread.path === "string" &&
+        realpathSync(thread.path) === resume.file &&
+        typeof thread.cwd === "string" &&
+        path.relative(realpathSync(thread.cwd), resume.cwd) === "";
+      request("thread/read", { threadId: resume.threadId, includeTurns: false }, (read) => {
+        if (!sameSource(read?.thread) || resumeStamp() !== resume.revision) return stop("resume source is unconfirmed");
+        request(
+          "thread/resume",
+          {
+            ...settings,
+            threadId: resume.threadId,
+            path: resume.file,
+            excludeTurns: true,
+            deferGoalContinuation: true,
+          },
+          (restored, error) => {
+            if (error?.code === -32600 && error.message === `thread ${resume.threadId} already has an active writer`) {
+              save("resume-refusal", {
+                attempt: config.attempt,
+                source: resume.source,
+                address,
+                pid: process.pid,
+                reason: "history_writer_busy",
+              });
+              return stop("the selected thread has an active writer");
+            }
+            if (
+              !sameSource(restored?.thread) ||
+              restored.thread.status?.type !== "idle" ||
+              restored.approvalPolicy !== settings.approvalPolicy ||
+              restored.sandbox?.type !== "readOnly" ||
+              restored.sandbox.networkAccess !== false ||
+              (config.model && restored.model !== config.model) ||
+              (config.effort && restored.reasoningEffort !== config.effort)
+            )
+              return stop("resume identity, availability or configuration is unconfirmed");
+            resumedStamp = resumeStamp();
+            ready(restored);
+          },
+        );
       });
-    });
-  });
+    },
+  );
 }
 
 function historyInvocation(command, argv, env, platform = process.platform) {
   const batch = platform === "win32" && /\.(?:cmd|bat)$/i.test(command);
   if (!batch) return { command, argv, env, windowsVerbatimArguments: false };
-  if (/["\r\n\0]/.test(command) || argv.some((value) => /[\r\n\0]/.test(value))) throw new Error("Invalid Windows batch arguments for Codex history");
+  if (/["\r\n\0]/.test(command) || argv.some((value) => /[\r\n\0]/.test(value)))
+    throw new Error("Invalid Windows batch arguments for Codex history");
   // Herdr Core's Windows batch_line encoding keeps quotes literal through cmd and the child argv parser.
   // The empty %cd:~,% expansion prevents percent signs in arguments from forming variable references.
   const args = argv.map(
@@ -692,11 +959,18 @@ async function openHistory(file) {
     if (!stat.isFile() || realpathSync(location) !== location) throw new Error("File changed");
     return [stat.dev, stat.ino, stat.birthtimeNs, stat.size, stat.mtimeNs, stat.ctimeNs].join(":");
   };
-  const sameFile = (actual, expected) => typeof actual === "string" && path.isAbsolute(actual) && path.relative(realpathSync(actual), expected) === "";
+  const sameFile = (actual, expected) =>
+    typeof actual === "string" && path.isAbsolute(actual) && path.relative(realpathSync(actual), expected) === "";
   const commandTarget = config.commandTarget ?? config.command;
-  const commandUnchanged = () => realpathSync(config.command) === commandTarget && stamp(commandTarget) === config.commandStamp;
+  const commandUnchanged = () =>
+    realpathSync(config.command) === commandTarget && stamp(commandTarget) === config.commandStamp;
   const sourceUnchanged = () => {
-    if (!commandUnchanged() || stamp(config.helper) !== config.helperStamp || stamp(config.file) !== config.fileStamp || !sameFile(process.cwd(), config.cwd)) {
+    if (
+      !commandUnchanged() ||
+      stamp(config.helper) !== config.helperStamp ||
+      stamp(config.file) !== config.fileStamp ||
+      !sameFile(process.cwd(), config.cwd)
+    ) {
       throw new Error("History source or launch configuration changed");
     }
   };
@@ -717,7 +991,13 @@ async function openHistory(file) {
   historyInvocation(config.command, config.argv, env);
   const spawnCodex = (args, stdio) => {
     const launch = historyInvocation(config.command, args, env);
-    return spawn(launch.command, launch.argv, { cwd: config.cwd, env: launch.env, windowsHide: true, windowsVerbatimArguments: launch.windowsVerbatimArguments, stdio });
+    return spawn(launch.command, launch.argv, {
+      cwd: config.cwd,
+      env: launch.env,
+      windowsHide: true,
+      windowsVerbatimArguments: launch.windowsVerbatimArguments,
+      stdio,
+    });
   };
   writeFileSync(path.join(directory, "helper-started"), "", { flag: "wx", mode: 0o600, flush: true });
   const app = spawnCodex(["app-server", "--listen", "stdio://"], ["pipe", "pipe", "ignore"]);
@@ -764,10 +1044,18 @@ async function openHistory(file) {
   let id = config.nativeId;
   let rollout = config.file;
   try {
-    await request("initialize", { clientInfo: { name: "huhu", version: "1" }, capabilities: { experimentalApi: true } });
+    await request("initialize", {
+      clientInfo: { name: "huhu", version: "1" },
+      capabilities: { experimentalApi: true },
+    });
     send({ method: "initialized", params: {} });
     const { thread: source } = await request("thread/read", { threadId: config.nativeId, includeTurns: false });
-    if (source?.id?.toLowerCase() !== config.nativeId.toLowerCase() || !sameFile(source.path, config.file) || !sameFile(source.cwd, config.cwd)) throw new Error("Codex resolved a different history source");
+    if (
+      source?.id?.toLowerCase() !== config.nativeId.toLowerCase() ||
+      !sameFile(source.path, config.file) ||
+      !sameFile(source.cwd, config.cwd)
+    )
+      throw new Error("Codex resolved a different history source");
     sourceUnchanged();
     if (config.mode === "fork") {
       const { thread } = await request("thread/fork", {
@@ -788,7 +1076,14 @@ async function openHistory(file) {
         throw new Error("Codex did not confirm an independent fork");
       const child = realpathSync(thread.path);
       const relative = path.relative(path.join(config.profile, "sessions"), child);
-      if (!relative || relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative) || !path.basename(child).endsWith("-" + thread.id + ".jsonl") || !statSync(child).isFile())
+      if (
+        !relative ||
+        relative === ".." ||
+        relative.startsWith(".." + path.sep) ||
+        path.isAbsolute(relative) ||
+        !path.basename(child).endsWith("-" + thread.id + ".jsonl") ||
+        !statSync(child).isFile()
+      )
         throw new Error("Codex did not persist the selected fork");
       id = thread.id;
       rollout = child;
@@ -802,7 +1097,16 @@ async function openHistory(file) {
     clearTimeout(kill);
   }
   if (config.mode === "resume") sourceUnchanged();
-  const data = { attempt: config.attempt, address, pid: process.pid, parent: config.nativeId, source: config.file, id, file: rollout, cwd: config.cwd };
+  const data = {
+    attempt: config.attempt,
+    address,
+    pid: process.pid,
+    parent: config.nativeId,
+    source: config.file,
+    id,
+    file: rollout,
+    cwd: config.cwd,
+  };
   const mac = createHmac("sha256", Buffer.from(config.secret, "hex"))
     .update(JSON.stringify([config.mode, data]))
     .digest("hex");
@@ -821,7 +1125,12 @@ module.exports = { createNativeAnswerOutputReader, historyInvocation };
 if (require.main === module) {
   if (process.argv[2] === "--history") {
     openHistory(process.argv[3]).catch((error) => {
-      writeSync(2, "HUHU Codex: " + (error instanceof Error && !error.code ? error.message : "native history launch unavailable") + "\n");
+      writeSync(
+        2,
+        "HUHU Codex: " +
+          (error instanceof Error && !error.code ? error.message : "native history launch unavailable") +
+          "\n",
+      );
       process.exitCode = 1;
     });
   } else {

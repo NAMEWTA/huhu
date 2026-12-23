@@ -9,7 +9,9 @@ import { getMarkdownSourceViewForDoc, subscribeFullPageCmViewRegistry } from "@/
 
 export type Surface = Editor | EditorView;
 export function useSurface(docName: string, source: boolean) {
-  return useSyncExternalStore<Surface | null>(source ? subscribeFullPageCmViewRegistry : subscribeEditorRegistry, () => (source ? getMarkdownSourceViewForDoc(docName) : getEditorForDoc(docName)));
+  return useSyncExternalStore<Surface | null>(source ? subscribeFullPageCmViewRegistry : subscribeEditorRegistry, () =>
+    source ? getMarkdownSourceViewForDoc(docName) : getEditorForDoc(docName),
+  );
 }
 
 // Each overlay owns its own decorations. Changing the marks never replaces a plugin or edits the document.
@@ -28,7 +30,12 @@ export function markLayer(name: string) {
   return { key, compartment, update, field };
 }
 
-export function useMarks(surface: Surface | null, layer: ReturnType<typeof markLayer>, marks: DecorationSet | SourceMarks | null, changed?: () => void) {
+export function useMarks(
+  surface: Surface | null,
+  layer: ReturnType<typeof markLayer>,
+  marks: DecorationSet | SourceMarks | null,
+  changed?: () => void,
+) {
   const { key, compartment, update, field } = layer;
   useLayoutEffect(() => {
     if (!surface) return;
@@ -39,9 +46,15 @@ export function useMarks(surface: Surface | null, layer: ReturnType<typeof markL
           if (event.docChanged) changed?.();
         }),
       ];
-      surface.dispatch({ effects: compartment.get(surface.state) === undefined ? StateEffect.appendConfig.of(compartment.of(config)) : compartment.reconfigure(config) });
+      surface.dispatch({
+        effects:
+          compartment.get(surface.state) === undefined
+            ? StateEffect.appendConfig.of(compartment.of(config))
+            : compartment.reconfigure(config),
+      });
       return () => {
-        if (surface.dom.isConnected && compartment.get(surface.state) !== undefined) surface.dispatch({ effects: compartment.reconfigure([]) });
+        if (surface.dom.isConnected && compartment.get(surface.state) !== undefined)
+          surface.dispatch({ effects: compartment.reconfigure([]) });
       };
     }
     if (surface.isDestroyed) return;
@@ -65,7 +78,8 @@ export function useMarks(surface: Surface | null, layer: ReturnType<typeof markL
   useLayoutEffect(() => {
     if (!surface || !marks) return;
     if (surface instanceof EditorView) {
-      if (!(marks instanceof DecorationSet) && surface.state.field(field, false) !== marks) surface.dispatch({ effects: update.of(marks) });
+      if (!(marks instanceof DecorationSet) && surface.state.field(field, false) !== marks)
+        surface.dispatch({ effects: update.of(marks) });
     } else if (!surface.isDestroyed && marks instanceof DecorationSet && key.getState(surface.state) !== marks) {
       surface.view.dispatch(surface.state.tr.setMeta(key, marks).setMeta("addToHistory", false));
     }
@@ -73,7 +87,8 @@ export function useMarks(surface: Surface | null, layer: ReturnType<typeof markL
 }
 
 export function highlight(surface: Surface, ranges: readonly { from: number; to: number }[], active: number) {
-  const style = (index: number) => (index === active ? "editor-find-match editor-find-match-active" : "editor-find-match");
+  const style = (index: number) =>
+    index === active ? "editor-find-match editor-find-match-active" : "editor-find-match";
   if (surface instanceof EditorView)
     return SourceDecoration.set(
       ranges.map(({ from, to }, i) => SourceDecoration.mark({ class: style(i) }).range(from, to)),

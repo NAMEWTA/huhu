@@ -44,12 +44,19 @@ export async function withFixtureCleanup<T>(body: () => Promise<T>, steps: reado
     } catch (error) {
       // Report only known errno values from errors that may contain fixture data.
       const code = (error as NodeJS.ErrnoException | null)?.code;
-      failures.push({ stage: label, ...((code === "ENOENT" || code === "EACCES" || code === "EPERM" || code === "EBUSY") && { code }) });
+      failures.push({
+        stage: label,
+        ...((code === "ENOENT" || code === "EACCES" || code === "EPERM" || code === "EBUSY") && { code }),
+      });
     }
   }
   if (failures.length) {
     try {
-      await withFixtureDeadline(2_000, () => test.info().attach("fixture-cleanup-errors", { body: JSON.stringify(failures), contentType: "application/json" }));
+      await withFixtureDeadline(2_000, () =>
+        test
+          .info()
+          .attach("fixture-cleanup-errors", { body: JSON.stringify(failures), contentType: "application/json" }),
+      );
     } catch {
       failures.push({ stage: "写入清理附件" });
     }
@@ -59,7 +66,10 @@ export async function withFixtureCleanup<T>(body: () => Promise<T>, steps: reado
   return outcome.value;
 }
 
-async function withCoreSocket<T>(endpoint: string, work: (client: HerdrClient, deadline: AbortSignal) => Promise<T>): Promise<T> {
+async function withCoreSocket<T>(
+  endpoint: string,
+  work: (client: HerdrClient, deadline: AbortSignal) => Promise<T>,
+): Promise<T> {
   const socket = lstatSync(endpoint);
   if (!socket.isSocket() || socket.uid !== process.getuid?.()) throw new Error("Core socket 不属于本夹具用户");
   const client = new HerdrClient({ endpoint });
@@ -78,13 +88,24 @@ function processExecutable(pid: number) {
 }
 
 async function readCoreIdentity(client: HerdrClient, endpoint: string, executable: string, deadline: AbortSignal) {
-  const status = await client.call<{ pid: number; core: { id: string }; holders: { pid: number }[] }>("server.status", {}, deadline);
+  const status = await client.call<{ pid: number; core: { id: string }; holders: { pid: number }[] }>(
+    "server.status",
+    {},
+    deadline,
+  );
   const executablePath = processExecutable(status.pid);
   expect(executablePath).toBe(executable);
-  if (typeof status.core?.id !== "string" || !status.core.id || !Array.isArray(status.holders)) throw new Error("Core 实例或 holder 证据缺失");
+  if (typeof status.core?.id !== "string" || !status.core.id || !Array.isArray(status.holders))
+    throw new Error("Core 实例或 holder 证据缺失");
   const holderPids = status.holders.map(({ pid }) => pid);
   if (holderPids.some((pid) => !Number.isSafeInteger(pid) || pid <= 0)) throw new Error("无效的 holder PID");
-  return { pid: status.pid, coreIdHash: createHash("sha256").update(status.core.id).digest("hex"), endpoint, executablePath, holderPids };
+  return {
+    pid: status.pid,
+    coreIdHash: createHash("sha256").update(status.core.id).digest("hex"),
+    endpoint,
+    executablePath,
+    holderPids,
+  };
 }
 
 export function candidateCoreEndpoint(env: NodeJS.ProcessEnv) {
@@ -92,7 +113,8 @@ export function candidateCoreEndpoint(env: NodeJS.ProcessEnv) {
   if (!runtime || !path.isAbsolute(runtime)) throw new Error("候选夹具缺少隔离的 Core 运行目录");
   const endpoint = hostCoreEndpoint(env, "linux", process.getuid?.());
   const relative = path.relative(runtime, endpoint);
-  if (!relative || relative === ".." || relative.startsWith("../") || path.isAbsolute(relative)) throw new Error("Core socket 不在候选夹具的运行目录中");
+  if (!relative || relative === ".." || relative.startsWith("../") || path.isAbsolute(relative))
+    throw new Error("Core socket 不在候选夹具的运行目录中");
   return endpoint;
 }
 
@@ -109,10 +131,18 @@ export async function stopCandidateCore(env: NodeJS.ProcessEnv, executable: stri
   } finally {
     await stopScopedCore(executable, env, endpoint);
   }
-  await expect.poll(() => ({ pids: pids.filter(fixtureProcessRunning), sockets: coreSockets(endpoint) }), { timeout: 10_000 }).toEqual({ pids: [], sockets: [] });
+  await expect
+    .poll(() => ({ pids: pids.filter(fixtureProcessRunning), sockets: coreSockets(endpoint) }), { timeout: 10_000 })
+    .toEqual({ pids: [], sockets: [] });
 }
 
-export async function openCandidateDesktop(options: { identityAttachment: string; vault?: string; importPackage?: string; prepareVault?: (vault: string) => void; disableProviderDetection?: boolean }) {
+export async function openCandidateDesktop(options: {
+  identityAttachment: string;
+  vault?: string;
+  importPackage?: string;
+  prepareVault?: (vault: string) => void;
+  disableProviderDetection?: boolean;
+}) {
   const coreExecutable = await candidateHostHc();
   // Keep this path short for Unix holder sockets and outside the wrapper's exit trap.
   const directory = mkdtempSync(path.join("/tmp", "hc-d-"));
@@ -150,7 +180,15 @@ export async function openCandidateDesktop(options: { identityAttachment: string
       throw new Error("无法读取本 Vault 的 Engine 描述");
     }
     const { pid, port, vaultId, rootBinding, startedAt } = data;
-    if (rootBinding !== endpointRootBinding(vault) || !/^vault-[a-z0-9]{8,}$/u.test(vaultId) || !Number.isSafeInteger(port) || port < 1 || port > 65_535 || typeof startedAt !== "string") throw new Error("Engine 描述与本 Vault 不符");
+    if (
+      rootBinding !== endpointRootBinding(vault) ||
+      !/^vault-[a-z0-9]{8,}$/u.test(vaultId) ||
+      !Number.isSafeInteger(port) ||
+      port < 1 ||
+      port > 65_535 ||
+      typeof startedAt !== "string"
+    )
+      throw new Error("Engine 描述与本 Vault 不符");
     const executablePath = processExecutable(pid);
     expect(executablePath).toBe(candidate.executablePath);
     // Chromium can rewrite its original argv/environment memory; procfs is not a runtime environment API.
@@ -177,7 +215,16 @@ export async function openCandidateDesktop(options: { identityAttachment: string
     expect(owned).toMatchObject({ pid, type: "Utility", name: "huhu-engine" });
     expect(Number.isFinite(owned.creationTime) && owned.creationTime > 0).toBe(true);
     const startHash = createHash("sha256").update(startedAt).digest("hex");
-    return { pid, desktopPid, creationTime: owned.creationTime, startHash, endpoint: `http://127.0.0.1:${port}`, vaultId, executablePath, descriptor };
+    return {
+      pid,
+      desktopPid,
+      creationTime: owned.creationTime,
+      startHash,
+      endpoint: `http://127.0.0.1:${port}`,
+      vaultId,
+      executablePath,
+      descriptor,
+    };
   }
 
   const coreEndpoint = candidateCoreEndpoint(env);
@@ -191,7 +238,8 @@ export async function openCandidateDesktop(options: { identityAttachment: string
     const observed = await readCoreIdentity(client, endpoint, coreExecutable, deadline);
     corePids.add(observed.pid);
     for (const pid of observed.holderPids) corePids.add(pid);
-    if (core && (core.pid !== observed.pid || core.coreIdHash !== observed.coreIdHash)) throw new Error("Core 实例已变化");
+    if (core && (core.pid !== observed.pid || core.coreIdHash !== observed.coreIdHash))
+      throw new Error("Core 实例已变化");
     core = observed;
     return observed;
   };
@@ -283,7 +331,15 @@ export async function openCandidateDesktop(options: { identityAttachment: string
         },
       ],
     ]);
-    await withFixtureCleanup(async () => {}, [["删除已确认退出的夹具目录", () => withFixtureDeadline(17_000, () => rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }))]]);
+    await withFixtureCleanup(async () => {}, [
+      [
+        "删除已确认退出的夹具目录",
+        () =>
+          withFixtureDeadline(17_000, () =>
+            rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }),
+          ),
+      ],
+    ]);
   };
 
   return withFixtureCleanup(async () => {
@@ -301,14 +357,21 @@ export async function openCandidateDesktop(options: { identityAttachment: string
     }
     candidate = await candidatePackage();
     if (options.importPackage) delete env["HUHU_VAULT"];
-    app = await electron.launch({ executablePath: candidate.executablePath, args: ["--no-sandbox", `--user-data-dir=${userData}`], env });
+    app = await electron.launch({
+      executablePath: candidate.executablePath,
+      args: ["--no-sandbox", `--user-data-dir=${userData}`],
+      env,
+    });
     desktopPid = app.process().pid;
     const page = await app.firstWindow();
     if (options.importPackage) {
       await expect(page.getByTestId("vault-launch")).toBeVisible();
       await app.evaluate(
         ({ dialog }, paths) => {
-          dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [paths.shift() ?? ""] })) as typeof dialog.showOpenDialog;
+          dialog.showOpenDialog = (async () => ({
+            canceled: false,
+            filePaths: [paths.shift() ?? ""],
+          })) as typeof dialog.showOpenDialog;
         },
         [options.importPackage, vault],
       );
@@ -316,10 +379,18 @@ export async function openCandidateDesktop(options: { identityAttachment: string
     }
     await engineReady(page);
     engine = await readEngine();
-    const homecliActive = disabledProviders.length > 0 && (await call<PluginStatus[]>(page, "plugins.list", {})).some(({ id, runtimeState }) => id === "homecli" && runtimeState === "active");
+    const homecliActive =
+      disabledProviders.length > 0 &&
+      (await call<PluginStatus[]>(page, "plugins.list", {})).some(
+        ({ id, runtimeState }) => id === "homecli" && runtimeState === "active",
+      );
     if (homecliActive) {
-      const catalog = await withFixtureDeadline(5_000, () => call<{ id: string; installed: boolean; skipped?: boolean }[]>(page, "homecli.runtime.catalog.detect", {}));
-      expect(catalog.map(({ id, installed, skipped }) => ({ id, installed, skipped }))).toEqual(disabledProviders.map((id) => ({ id, installed: false, skipped: true })));
+      const catalog = await withFixtureDeadline(5_000, () =>
+        call<{ id: string; installed: boolean; skipped?: boolean }[]>(page, "homecli.runtime.catalog.detect", {}),
+      );
+      expect(catalog.map(({ id, installed, skipped }) => ({ id, installed, skipped }))).toEqual(
+        disabledProviders.map((id) => ({ id, installed: false, skipped: true })),
+      );
     }
     const confirmEngine = async () => {
       const current = await readEngine();
@@ -343,11 +414,27 @@ export async function openCandidateDesktop(options: { identityAttachment: string
     const identity = await confirmEngine();
     const proof = await confirmCandidate(app, page);
     await test.info().attach(options.identityAttachment, {
-      body: JSON.stringify({ ...proof, profile: directory, vault, engine: identity, ...(disabledProviders.length > 0 && { disabledProviders }) }),
+      body: JSON.stringify({
+        ...proof,
+        profile: directory,
+        vault,
+        engine: identity,
+        ...(disabledProviders.length > 0 && { disabledProviders }),
+      }),
       contentType: "application/json",
     });
     opened = true;
-    return { app, page, vault, env, resources: candidate.resources, close, confirmEngine, confirmRestartedEngine, confirmCore };
+    return {
+      app,
+      page,
+      vault,
+      env,
+      resources: candidate.resources,
+      close,
+      confirmEngine,
+      confirmRestartedEngine,
+      confirmCore,
+    };
   }, [
     [
       "清理启动失败的候选桌面",

@@ -9,8 +9,16 @@ import type { ManagedHost, SshCredentialHost } from "./host-configurations.js";
 import { dialProxyCommand, expandProxyCommand } from "./proxy-command.js";
 import { connectionIdentity } from "./workspace-target.js";
 
-export const CommandTemplate = z.strictObject({ executable: z.string().min(1).max(4096), arguments: z.array(z.string().max(8192)).max(64) });
-const Approval = z.strictObject({ hostId: OwnedHostId, revision: z.uuidv4(), route: z.string(), command: CommandTemplate });
+export const CommandTemplate = z.strictObject({
+  executable: z.string().min(1).max(4096),
+  arguments: z.array(z.string().max(8192)).max(64),
+});
+const Approval = z.strictObject({
+  hostId: OwnedHostId,
+  revision: z.uuidv4(),
+  route: z.string(),
+  command: CommandTemplate,
+});
 type Approval = z.infer<typeof Approval>;
 
 export class DeviceProxies {
@@ -44,7 +52,11 @@ export class DeviceProxies {
     throw errors.invalidInput("本机 SSH 代理批准文件无效");
   }
 
-  approve(chain: readonly ManagedHost[], expectedRevision: string | null, command: z.infer<typeof CommandTemplate>): Approval {
+  approve(
+    chain: readonly ManagedHost[],
+    expectedRevision: string | null,
+    command: z.infer<typeof CommandTemplate>,
+  ): Approval {
     const first = chain[0]!;
     expandProxyCommand(command, first);
     const hostId = chain.at(-1)!.id;
@@ -82,7 +94,12 @@ export class DeviceProxies {
     for (const hostId of this.active.keys()) this.stop(hostId);
   }
 
-  async dial(approval: Approval, chain: readonly ManagedHost[], signal: AbortSignal, assertCurrent: () => void): Promise<Duplex> {
+  async dial(
+    approval: Approval,
+    chain: readonly ManagedHost[],
+    signal: AbortSignal,
+    assertCurrent: () => void,
+  ): Promise<Duplex> {
     const { hostId, revision, route, command } = approval;
     if (route !== connectionIdentity(chain)) throw errors.invalidInput("SSH 路由已变更，请重新批准本机 ProxyCommand");
     const controller = new AbortController();

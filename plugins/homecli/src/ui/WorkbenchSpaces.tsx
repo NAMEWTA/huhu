@@ -6,7 +6,14 @@ import { ChevronRight, CornerDownRight, GitBranch, Inbox, Monitor, Plus, Server,
 import { useId, useState } from "react";
 import type { MachineStatus } from "../shared/machines.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
-import { activityLabels, agentActivity, agentBranches, needsAction, type AgentBranch, type WorkbenchAgent } from "../shared/workbench-agents.js";
+import {
+  activityLabels,
+  agentActivity,
+  agentBranches,
+  needsAction,
+  type AgentBranch,
+  type WorkbenchAgent,
+} from "../shared/workbench-agents.js";
 import { machineStateLabel } from "./HcMachinesDialog.js";
 import { SpaceActionsMenu, SpaceMark, type SpaceActions } from "./SpaceActionsMenu.js";
 import { useProjectWorktrees, worktreeForDirectory, worktreeLabel } from "./WorkspaceWorktrees.js";
@@ -16,7 +23,19 @@ import { AgentIcon } from "./AgentIcon.js";
 import type { Worktree } from "../engine/project-worktrees.js";
 
 type GitSummary = { branch: string };
-function SpaceSessions({ rows, selected, onSelect, sessionStarts, nested }: { rows: AgentBranch[]; selected: string | null; onSelect(agent: WorkbenchAgent): void; sessionStarts: ReadonlyMap<string, string>; nested?: boolean }) {
+function SpaceSessions({
+  rows,
+  selected,
+  onSelect,
+  sessionStarts,
+  nested,
+}: {
+  rows: AgentBranch[];
+  selected: string | null;
+  onSelect(agent: WorkbenchAgent): void;
+  sessionStarts: ReadonlyMap<string, string>;
+  nested?: boolean;
+}) {
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const { zone } = useWorkbenchTimeZone();
   const branch = useId();
@@ -37,9 +56,17 @@ function SpaceSessions({ rows, selected, onSelect, sessionStarts, nested }: { ro
                   layout="item"
                   controlSize="compact"
                   type="button"
-                  aria-current={selected === agent.id || (selected !== null && selected === agent.sessionId) ? "true" : undefined}
+                  aria-current={
+                    selected === agent.id || (selected !== null && selected === agent.sessionId) ? "true" : undefined
+                  }
                   disabled={desktopOnly}
-                  aria-label={[`打开会话 ${agent.title}`, desktopOnly ? "仅桌面可附着" : origin, activityLabels[activity]].filter(Boolean).join(" · ")}
+                  aria-label={[
+                    `打开会话 ${agent.title}`,
+                    desktopOnly ? "仅桌面可附着" : origin,
+                    activityLabels[activity],
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                   title={[agent.title, agent.address].filter(Boolean).join(" · ")}
                   data-testid="space-session"
                   data-session-id={agent.sessionId ?? undefined}
@@ -53,7 +80,10 @@ function SpaceSessions({ rows, selected, onSelect, sessionStarts, nested }: { ro
                   <span className="homecli-session-end">
                     {desktopOnly ? <small>仅桌面可附着</small> : origin && <small>{origin}</small>}
                     {started && (
-                      <time dateTime={started} title={formatVaultInstant(started, zone, { includeYear: true, seconds: true })}>
+                      <time
+                        dateTime={started}
+                        title={formatVaultInstant(started, zone, { includeYear: true, seconds: true })}
+                      >
                         {formatVaultInstant(started, zone)}
                       </time>
                     )}
@@ -81,9 +111,20 @@ function SpaceSessions({ rows, selected, onSelect, sessionStarts, nested }: { ro
               )}
             </div>
             {children.length > 0 && (
-              <div id={branch + agent.id} className={`homecli-branch ${controlMotion.reveal}`} data-visible={!folded.has(agent.id) || undefined} inert={folded.has(agent.id)}>
+              <div
+                id={branch + agent.id}
+                className={`homecli-branch ${controlMotion.reveal}`}
+                data-visible={!folded.has(agent.id) || undefined}
+                inert={folded.has(agent.id)}
+              >
                 <div>
-                  <SpaceSessions rows={children} selected={selected} onSelect={onSelect} sessionStarts={sessionStarts} nested />
+                  <SpaceSessions
+                    rows={children}
+                    selected={selected}
+                    onSelect={onSelect}
+                    sessionStarts={sessionStarts}
+                    nested
+                  />
                 </div>
               </div>
             )}
@@ -120,7 +161,15 @@ function ProjectCheckout({
   return (
     <li>
       <div data-tree-row="">
-        <IconButton icon={ChevronRight} disclosure="right" controlSize="compact" label={`${open ? "收起" : "展开"} ${label} 的会话`} aria-controls={sessionsId} aria-expanded={open} onClick={() => setOpen(!open)} />
+        <IconButton
+          icon={ChevronRight}
+          disclosure="right"
+          controlSize="compact"
+          label={`${open ? "收起" : "展开"} ${label} 的会话`}
+          aria-controls={sessionsId}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        />
         <Button
           variant="ghost"
           type="button"
@@ -143,7 +192,12 @@ function ProjectCheckout({
         </Button>
       </div>
       <div id={sessionsId} className={controlMotion.compactGroup} hidden={!open} inert={!open}>
-        <SpaceSessions rows={agentBranches(agents, false)} selected={selectedSession} onSelect={(agent) => actions.session(space, agent)} sessionStarts={sessionStarts} />
+        <SpaceSessions
+          rows={agentBranches(agents, false)}
+          selected={selectedSession}
+          onSelect={(agent) => actions.session(space, agent)}
+          sessionStarts={sessionStarts}
+        />
       </div>
     </li>
   );
@@ -188,7 +242,11 @@ function SpaceRow({
   const [expanded, setOpen] = useState<boolean>();
   const open = expanded ?? (navigation && selected);
   const online = !machine || machine.state === "connected";
-  const git = useCapability<GitSummary | null>(machine ? "homecli.workspaces.gitSummary" : "homecli.workspaces.local.gitSummary", { spaceId: space.id, spaceRevision: space.revision }, { enabled: active && online && spaceCanLaunch(space) });
+  const git = useCapability<GitSummary | null>(
+    machine ? "homecli.workspaces.gitSummary" : "homecli.workspaces.local.gitSummary",
+    { spaceId: space.id, spaceRevision: space.revision },
+    { enabled: active && online && spaceCanLaunch(space) },
+  );
   const branch = git.data?.branch;
   const liveWorktrees = active && desktop && open && online && !!git.data;
   const listing = useProjectWorktrees(space, !!machine, liveWorktrees);
@@ -208,7 +266,15 @@ function SpaceRow({
   return (
     <li>
       <div data-tree-row="" data-row-actions="">
-        <IconButton icon={ChevronRight} disclosure="right" label={`${open ? "收起" : "展开"} ${space.name} 项目`} controlSize="compact" aria-controls={projectId} aria-expanded={open} onClick={() => setOpen(!open)} />
+        <IconButton
+          icon={ChevronRight}
+          disclosure="right"
+          label={`${open ? "收起" : "展开"} ${space.name} 项目`}
+          controlSize="compact"
+          aria-controls={projectId}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        />
         <SpaceActionsMenu
           space={space}
           remote={remote}
@@ -237,7 +303,9 @@ function SpaceRow({
             >
               <SpaceMark slot={space.colorSlot} open={open} />
               <span className="homecli-space-name">{space.name}</span>
-              {needsAttention ? <span role="img" className="homecli-status-dot" data-state="action" aria-label="需要处理" /> : null}
+              {needsAttention ? (
+                <span role="img" className="homecli-status-dot" data-state="action" aria-label="需要处理" />
+              ) : null}
               {countKnown && agents.length > 0 && (
                 <small className="homecli-space-count" aria-hidden>
                   {agents.length}
@@ -271,7 +339,12 @@ function SpaceRow({
           </ul>
         ) : null}
         {checkouts?.length && other.length ? <small className="homecli-checkout-notice">其他目录</small> : null}
-        <SpaceSessions rows={agentBranches(other, false)} selected={selectedSession} onSelect={(agent) => actions.session(space, agent)} sessionStarts={sessionStarts} />
+        <SpaceSessions
+          rows={agentBranches(other, false)}
+          selected={selectedSession}
+          onSelect={(agent) => actions.session(space, agent)}
+          sessionStarts={sessionStarts}
+        />
       </div>
     </li>
   );
@@ -338,7 +411,10 @@ export function WorkbenchSpaces({
   const byMachine = new Map(hosts.map(({ id }) => [id, [] as Space[]]));
   const unbound: Space[] = [];
   for (const space of target) (byMachine.get(space.machineId ?? "") ?? unbound).push(space);
-  const groups = [{ id: "local", name: "本机", spaces: local, machine: undefined }, ...hosts.map((machine) => ({ id: machine.id, name: machine.name, spaces: byMachine.get(machine.id)!, machine }))];
+  const groups = [
+    { id: "local", name: "本机", spaces: local, machine: undefined },
+    ...hosts.map((machine) => ({ id: machine.id, name: machine.name, spaces: byMachine.get(machine.id)!, machine })),
+  ];
   if (collapsed) {
     return (
       <section className="homecli-collapsed-spaces" aria-label="机器与 Space">
@@ -346,7 +422,14 @@ export function WorkbenchSpaces({
           spaces
             .filter(({ hidden }) => !hidden)
             .map((item) => (
-              <ContentButton key={item.id} variant="navigation" title={item.root} aria-label={`${name} / ${item.name}`} aria-current={selected === item.id || undefined} onClick={() => actions.select(item)}>
+              <ContentButton
+                key={item.id}
+                variant="navigation"
+                title={item.root}
+                aria-label={`${name} / ${item.name}`}
+                aria-current={selected === item.id || undefined}
+                onClick={() => actions.select(item)}
+              >
                 <SpaceMark slot={item.colorSlot} open={selected === item.id} />
               </ContentButton>
             )),
@@ -379,14 +462,25 @@ export function WorkbenchSpaces({
           return (
             <section key={id} aria-label={name} className="homecli-machine-group">
               <header className="homecli-machine-row" data-tree-row="">
-                <Button variant="ghost" type="button" layout="item" controlSize="compact" aria-controls={machineGroup + id} aria-expanded={open} onClick={toggle}>
+                <Button
+                  variant="ghost"
+                  type="button"
+                  layout="item"
+                  controlSize="compact"
+                  aria-controls={machineGroup + id}
+                  aria-expanded={open}
+                  onClick={toggle}
+                >
                   <ChevronRight className={controlMotion.chevron} size={12} aria-hidden />
                   {machine ? <Server size={14} aria-hidden /> : <Monitor size={14} aria-hidden />}
                   <strong className="homecli-machine-name" title={name}>
                     {name}
                   </strong>
                 </Button>
-                <small className="homecli-machine-state" data-state={machine?.state ?? (connected ? "connected" : "disconnected")}>
+                <small
+                  className="homecli-machine-state"
+                  data-state={machine?.state ?? (connected ? "connected" : "disconnected")}
+                >
                   {status}
                 </small>
                 {(machine ? machine.keepsRunningAfterLogout : localKeep) === false && (
@@ -436,7 +530,12 @@ export function WorkbenchSpaces({
                 {tucked.length ? (
                   <Disclosure label="已隐藏" count={tucked.length}>
                     {tucked.map((row) => (
-                      <Button key={row.id} variant="ghost" disabled={!writable} onClick={() => actions.visibility(row, false)}>
+                      <Button
+                        key={row.id}
+                        variant="ghost"
+                        disabled={!writable}
+                        onClick={() => actions.visibility(row, false)}
+                      >
                         <SpaceMark slot={row.colorSlot} />
                         重新显示 {row.name}
                       </Button>
@@ -453,7 +552,12 @@ export function WorkbenchSpaces({
               <small>机器待绑定</small>
             </header>
             {unbound.map((item) => (
-              <Button key={item.id} variant="ghost" disabled={item.hidden && !writable} onClick={() => (item.hidden ? actions.visibility(item, false) : actions.select(item))}>
+              <Button
+                key={item.id}
+                variant="ghost"
+                disabled={item.hidden && !writable}
+                onClick={() => (item.hidden ? actions.visibility(item, false) : actions.select(item))}
+              >
                 <SpaceMark slot={item.colorSlot} />
                 {item.hidden ? `重新显示 ${item.name}` : item.name}
               </Button>

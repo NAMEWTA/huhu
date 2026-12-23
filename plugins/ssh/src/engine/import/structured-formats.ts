@@ -1,5 +1,17 @@
 import { csvParseRows } from "d3-dsv";
-import { badFile, fieldIssues, intValue, MAX_RECORDS, printable, record, sessionHost, sshProtocol, type ImportIssue, type ParsedHosts, type RawHost } from "./input.js";
+import {
+  badFile,
+  fieldIssues,
+  intValue,
+  MAX_RECORDS,
+  printable,
+  record,
+  sessionHost,
+  sshProtocol,
+  type ImportIssue,
+  type ParsedHosts,
+  type RawHost,
+} from "./input.js";
 
 function objectOf(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
@@ -25,7 +37,14 @@ function parseRows(rows: unknown[], mapping: (row: Record<string, unknown>, inde
 export function parseWindTerm(text: string): ParsedHosts {
   const data = json(text);
   if (!Array.isArray(data)) return badFile(data === undefined ? "malformed-record" : "unrecognized-format");
-  const columns = new Set(["session.label", "session.group", "session.protocol", "session.target", "session.port", "session.user"]);
+  const columns = new Set([
+    "session.label",
+    "session.group",
+    "session.protocol",
+    "session.target",
+    "session.port",
+    "session.user",
+  ]);
   return parseRows(data, (row, index) => {
     const location = record(index);
     return {
@@ -40,13 +59,19 @@ export function parseWindTerm(text: string): ParsedHosts {
   });
 }
 
-function bookmarkFolders(input: unknown): { byBookmark: Map<string, string>; parent: Map<string, string>; titles: Map<string, string>; issues: ImportIssue[] } {
+function bookmarkFolders(input: unknown): {
+  byBookmark: Map<string, string>;
+  parent: Map<string, string>;
+  titles: Map<string, string>;
+  issues: ImportIssue[];
+} {
   const byBookmark = new Map<string, string>();
   const parent = new Map<string, string>();
   const titles = new Map<string, string>();
   const issues: ImportIssue[] = [];
   if (input === undefined) return { byBookmark, parent, titles, issues };
-  if (!Array.isArray(input) || input.length > MAX_RECORDS) return { byBookmark, parent, titles, issues: [{ code: "invalid-group" }] };
+  if (!Array.isArray(input) || input.length > MAX_RECORDS)
+    return { byBookmark, parent, titles, issues: [{ code: "invalid-group" }] };
   for (const raw of input) {
     const group = objectOf(raw);
     const id = group?.["id"];
@@ -56,7 +81,8 @@ function bookmarkFolders(input: unknown): { byBookmark: Map<string, string>; par
     }
     titles.set(id, id === "default" ? "" : printable(group?.["title"], 200).replace(/[\\/]/g, " "));
     for (const member of Array.isArray(group?.["bookmarkIds"]) ? group["bookmarkIds"] : []) {
-      if (typeof member === "string" && (!byBookmark.has(member) || byBookmark.get(member) === "default")) byBookmark.set(member, id);
+      if (typeof member === "string" && (!byBookmark.has(member) || byBookmark.get(member) === "default"))
+        byBookmark.set(member, id);
     }
     for (const child of Array.isArray(group?.["bookmarkGroupIds"]) ? group["bookmarkGroupIds"] : []) {
       if (typeof child === "string" && !parent.has(child)) parent.set(child, id);
@@ -114,7 +140,14 @@ export function parseNetcatty(text: string): ParsedHosts {
   const host = headers.findIndex((column) => ["hostname/ip", "hostname", "host"].includes(column));
   if (host < 0) return badFile("unrecognized-format");
   const at = (...names: string[]) => headers.findIndex((column) => names.includes(column));
-  const columns = { host, name: at("label", "name"), port: at("port"), group: at("groups", "group"), user: at("username", "user"), protocol: at("protocol") };
+  const columns = {
+    host,
+    name: at("label", "name"),
+    port: at("port"),
+    group: at("groups", "group"),
+    user: at("username", "user"),
+    protocol: at("protocol"),
+  };
   const mapped = new Set(Object.values(columns).flatMap((index) => headers[index] ?? []));
   return {
     issues: [],

@@ -1,14 +1,40 @@
 import { EVENT_PAYLOADS, type CapabilityResult, type LedgerRecord } from "@huhu/contracts";
 import { Dialog, dismissWorkbenchFeedback, showWorkbenchFeedback } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
-import { browserSessionLifetime, CapabilityError, createRequestId, useEngineEvents, type EngineEndpoint, registerExitParticipant, useEngine, useQueryClient, type EngineClient, type ExitRequest } from "@huhu/workbench";
+import {
+  browserSessionLifetime,
+  CapabilityError,
+  createRequestId,
+  useEngineEvents,
+  type EngineEndpoint,
+  registerExitParticipant,
+  useEngine,
+  useQueryClient,
+  type EngineClient,
+  type ExitRequest,
+} from "@huhu/workbench";
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { BatchPreview, RecordsPage } from "../shared/entries.js";
-import { accessFailure, confirmDeletion, deletionAccess, deletionAuthorityKeys, deletionScope, isAuthorityQuery, verifyDeletionAccess, watchDeletionConnection } from "./deletion-connection.js";
+import {
+  accessFailure,
+  confirmDeletion,
+  deletionAccess,
+  deletionAuthorityKeys,
+  deletionScope,
+  isAuthorityQuery,
+  verifyDeletionAccess,
+  watchDeletionConnection,
+} from "./deletion-connection.js";
 
 type Target = { vaultId: string; bookId: string; recordId: string; version: string; intentKey: string };
 type Choice = "delete" | "undo" | "cancel";
-type Notice = { target: Target; seconds: number; reason?: string | undefined; waitingForAccess?: boolean; phase: "waiting" | "leaving" | "deleting" | "review" | "checking" };
+type Notice = {
+  target: Target;
+  seconds: number;
+  reason?: string | undefined;
+  waitingForAccess?: boolean;
+  phase: "waiting" | "leaving" | "deleting" | "review" | "checking";
+};
 type Receipt = { capability?: string; state: string; result?: CapabilityResult<unknown> };
 
 // A receipt can outlive the client. Keep only operation coordinates by
@@ -98,7 +124,14 @@ class RecordDeletion {
   }
 
   private active(token = binding) {
-    return token && binding === token && token.owner === this && token.engine === this.engine && token.generation === this.engine.connectionGeneration && token.scope === deletionScope(this.engine);
+    return (
+      token &&
+      binding === token &&
+      token.owner === this &&
+      token.engine === this.engine &&
+      token.generation === this.engine.connectionGeneration &&
+      token.scope === deletionScope(this.engine)
+    );
   }
 
   bind() {
@@ -125,14 +158,20 @@ class RecordDeletion {
     };
     const cache = this.queries.getQueryCache();
     const unsubscribe = cache.subscribe((event) => {
-      if (binding !== token || (event.type !== "updated" && event.type !== "removed") || !isAuthorityQuery(event.query.queryKey, engine)) return;
+      if (
+        binding !== token ||
+        (event.type !== "updated" && event.type !== "removed") ||
+        !isAuthorityQuery(event.query.queryKey, engine)
+      )
+        return;
       const reads = this.denied?.reads;
       // Only count successful reads started after the denial. Cached success,
       // manual writes and late responses from earlier reads are not evidence.
       if (reads && event.type === "updated") {
         const { query, action } = event;
         if (action.type === "fetch") reads.set(query, "fetching");
-        else if (action.type === "success" && !action.manual && reads.get(query) === "fetching") reads.set(query, "success");
+        else if (action.type === "success" && !action.manual && reads.get(query) === "fetching")
+          reads.set(query, "success");
         else if (action.type === "error" || action.type === "success") reads.delete(query);
       }
       this.accessChanged();
@@ -203,7 +242,8 @@ class RecordDeletion {
     // Web resync can briefly evict vault.info without changing permissions.
     // Keep the existing backoff and resume only a retry that came due.
     if (pending) {
-      if (!this.attempt && !this.denied && notice.reason !== pending) this.publish({ ...notice, reason: pending, waitingForAccess: true });
+      if (!this.attempt && !this.denied && notice.reason !== pending)
+        this.publish({ ...notice, reason: pending, waitingForAccess: true });
       return;
     }
     if (this.denied) {
@@ -256,7 +296,8 @@ class RecordDeletion {
   }
 
   undoClone({ bookId, id, revision }: LedgerRecord) {
-    if (!this.start(bookId, id, revision, true)) showWorkbenchFeedback("暂时无法撤销复制，请先核对连接与待删流水。", "error");
+    if (!this.start(bookId, id, revision, true))
+      showWorkbenchFeedback("暂时无法撤销复制，请先核对连接与待删流水。", "error");
   }
 
   start(bookId: string, recordId: string, version: string, immediate = false) {
@@ -360,7 +401,12 @@ class RecordDeletion {
       const { book } = await this.engine.call<RecordsPage>("ledger.records.list", { bookId, pageSize: 1 }, { signal });
       while (this.current === notice && this.watch?.pending) await this.watch.pending;
       if (!this.live(notice)) return;
-      const input = { bookId, expectedRevision: book.revision, selection: [{ recordId, recordRevision: version }], action: { kind: "delete" } };
+      const input = {
+        bookId,
+        expectedRevision: book.revision,
+        selection: [{ recordId, recordRevision: version }],
+        action: { kind: "delete" },
+      };
       const { previewId } = await this.engine.call<BatchPreview>("ledger.records.previewBatch", input, { signal });
       while (this.current === notice && this.watch?.pending) await this.watch.pending;
       if (!this.live(notice)) return;
@@ -369,18 +415,32 @@ class RecordDeletion {
       this.watch?.close();
       this.watch = undefined;
       unresolved.set(this.scope, target);
-      await this.engine.call(confirmDeletion, { ...input, previewId }, { write: true, intentKey, idempotencyKey: intentKey, signal });
+      await this.engine.call(
+        confirmDeletion,
+        { ...input, previewId },
+        { write: true, intentKey, idempotencyKey: intentKey, signal },
+      );
       this.finish(notice);
     } catch (error) {
       if (this.current !== notice || signal.aborted || !this.active()) return;
-      if (unresolved.get(this.scope) === target && (!(error instanceof CapabilityError) || error.details?.["outcome"] === "unknown")) {
+      if (
+        unresolved.get(this.scope) === target &&
+        (!(error instanceof CapabilityError) || error.details?.["outcome"] === "unknown")
+      ) {
         this.write = undefined;
         this.endWait(false);
         this.publish({ target, phase: "review", seconds: 0 });
         this.accessChanged();
         return;
       }
-      this.finish(notice, error instanceof CapabilityError && error.code === "VERSION_CONFLICT" ? "流水或账本版本已变化，已拒绝删除并保留最新版本。" : error instanceof Error ? error.message : "无法删除流水，请核对原记录。");
+      this.finish(
+        notice,
+        error instanceof CapabilityError && error.code === "VERSION_CONFLICT"
+          ? "流水或账本版本已变化，已拒绝删除并保留最新版本。"
+          : error instanceof Error
+            ? error.message
+            : "无法删除流水，请核对原记录。",
+      );
     }
   }
 
@@ -399,13 +459,20 @@ class RecordDeletion {
 
   private check(target: Target, source: "recover" | "manual" | "retry" | "exit"): Promise<boolean> {
     const token = binding;
-    if (!token || !this.active(token) || unresolved.get(this.scope) !== target || this.review()?.target !== target) return Promise.resolve(false);
+    if (!token || !this.active(token) || unresolved.get(this.scope) !== target || this.review()?.target !== target)
+      return Promise.resolve(false);
     if (this.attempt) return this.attempt.done;
     const access = this.access();
     const denied = access.denied ?? this.denied?.reason;
     if (denied || (source !== "manual" && access.pending)) {
       if (source === "retry" && !denied) this.retryDue = true;
-      this.publish({ target, phase: "review", seconds: 0, reason: denied ?? access.pending, waitingForAccess: !denied });
+      this.publish({
+        target,
+        phase: "review",
+        seconds: 0,
+        reason: denied ?? access.pending,
+        waitingForAccess: !denied,
+      });
       return Promise.resolve(false);
     }
     if (source === "recover" || source === "manual") {
@@ -436,7 +503,11 @@ class RecordDeletion {
     this.attempt = attempt;
     const notice: Notice = { target, phase: "checking", seconds: 0 };
     this.publish(notice);
-    const current = () => this.attempt === attempt && this.active(token) && this.current === notice && unresolved.get(token.scope) === target;
+    const current = () =>
+      this.attempt === attempt &&
+      this.active(token) &&
+      this.current === notice &&
+      unresolved.get(token.scope) === target;
     const complete = (receipt?: Receipt, reason?: string) => {
       if (this.attempt !== attempt) return;
       if (!current()) {
@@ -468,7 +539,10 @@ class RecordDeletion {
       try {
         await verifyDeletionAccess(token.engine, signal);
         if (signal.aborted || !current()) return;
-        const reply = await token.engine.readOperation<Receipt>({ capability: confirmDeletion, intentKey: target.intentKey }, signal);
+        const reply = await token.engine.readOperation<Receipt>(
+          { capability: confirmDeletion, intentKey: target.intentKey },
+          signal,
+        );
         if (signal.aborted || !current()) return;
         complete(reply?.capability === confirmDeletion ? reply : undefined);
       } catch (error) {
@@ -493,7 +567,10 @@ class RecordDeletion {
     this.lastReviewed = undefined;
     this.withdraw(failure === undefined);
     if (failure !== undefined) showWorkbenchFeedback(failure, "error");
-    void this.queries.invalidateQueries({ predicate: ({ queryKey: [vault, name] }) => vault === vaultId && typeof name === "string" && name.startsWith("ledger.") });
+    void this.queries.invalidateQueries({
+      predicate: ({ queryKey: [vault, name] }) =>
+        vault === vaultId && typeof name === "string" && name.startsWith("ledger."),
+    });
   }
 
   leave = async (request: ExitRequest) => {

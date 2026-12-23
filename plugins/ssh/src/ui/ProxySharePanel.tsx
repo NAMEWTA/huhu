@@ -5,9 +5,24 @@ import { proxyShareText, type ProxyShareStatus } from "../shared/proxy-share.js"
 import type { ConnectionStatus } from "../shared/trust.js";
 import type { Host } from "./host-record.js";
 
-const labels: Record<ProxyShareStatus["state"], string> = { idle: "未分享", starting: "正在确认远端监听", running: "分享中", "stop-failed": "等待确认释放远端端口", failed: "启动失败", stopped: "已停止" };
+const labels: Record<ProxyShareStatus["state"], string> = {
+  idle: "未分享",
+  starting: "正在确认远端监听",
+  running: "分享中",
+  "stop-failed": "等待确认释放远端端口",
+  failed: "启动失败",
+  stopped: "已停止",
+};
 
-export function ProxySharePanel({ hosts, connections, onBack }: { hosts: readonly Host[]; connections: ConnectionStatus[]; onBack(): void }) {
+export function ProxySharePanel({
+  hosts,
+  connections,
+  onBack,
+}: {
+  hosts: readonly Host[];
+  connections: ConnectionStatus[];
+  onBack(): void;
+}) {
   const engine = useEngine();
   const status = useCapability<ProxyShareStatus>("ssh.proxyShare.status", {});
   const refetchStatus = status.refetch;
@@ -22,7 +37,11 @@ export function ProxySharePanel({ hosts, connections, onBack }: { hosts: readonl
   const [message, setMessage] = useState("");
   const active = status.data && ["starting", "running", "stop-failed"].includes(status.data.state);
   const config = status.data?.config;
-  const connected = connections.flatMap((entry) => (entry.state === "connected" && entry.connectionId ? [{ hostId: entry.hostId, connectionId: entry.connectionId }] : []));
+  const connected = connections.flatMap((entry) =>
+    entry.state === "connected" && entry.connectionId
+      ? [{ hostId: entry.hostId, connectionId: entry.connectionId }]
+      : [],
+  );
   const selection = connected.find(({ hostId }) => hostId === target);
   const examples = status.data?.state === "running" && config ? proxyShareText(config.remotePort) : undefined;
 
@@ -31,7 +50,12 @@ export function ProxySharePanel({ hosts, connections, onBack }: { hosts: readonl
     setBusy(true);
     setMessage("");
     try {
-      const input = operation === "detect" ? { port: Number(local) } : operation === "start" ? { ...selection, localPort: Number(local), remotePort: Number(remote) } : {};
+      const input =
+        operation === "detect"
+          ? { port: Number(local) }
+          : operation === "start"
+            ? { ...selection, localPort: Number(local), remotePort: Number(remote) }
+            : {};
       await engine.call(`ssh.proxyShare.${operation}`, input, { write: true });
       if (operation === "detect") setMessage("本机代理端口已响应。");
       await status.refetch();
@@ -53,7 +77,11 @@ export function ProxySharePanel({ hosts, connections, onBack }: { hosts: readonl
   }
   return (
     <section className="hu-view-content">
-      <PageHead title="辅助代理分享" description="将此设备的回环 HTTP 代理分享给当前 SSH 主机的回环端口。" actions={<Button onClick={onBack}>返回跳板路由</Button>} />
+      <PageHead
+        title="辅助代理分享"
+        description="将此设备的回环 HTTP 代理分享给当前 SSH 主机的回环端口。"
+        actions={<Button onClick={onBack}>返回跳板路由</Button>}
+      />
       <form className="hu-card hu-form-body" onSubmit={submit}>
         <label className="hu-field">
           已连接主机
@@ -105,7 +133,11 @@ export function ProxySharePanel({ hosts, connections, onBack }: { hosts: readonl
           />
         </label>
         <div className="ssh-workspace-controls">
-          <Button type="button" disabled={busy || active || !local || Number(local) < 1 || Number(local) > 65535} onClick={() => void change("detect")}>
+          <Button
+            type="button"
+            disabled={busy || active || !local || Number(local) < 1 || Number(local) > 65535}
+            onClick={() => void change("detect")}
+          >
             检测本机端口
           </Button>
           <Button type="submit" loading={busy} disabled={active}>

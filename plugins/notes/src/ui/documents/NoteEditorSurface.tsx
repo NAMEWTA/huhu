@@ -75,7 +75,8 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
   const engine = useEngine();
   const locale = useKnowledgeLocale();
   const requestLinkPreview = host()?.externalLinkPreview;
-  const config = requestLinkPreview && props.linkPreviewsEnabled ? { linkPreviewsEnabled: true, requestLinkPreview } : undefined;
+  const config =
+    requestLinkPreview && props.linkPreviewsEnabled ? { linkPreviewsEnabled: true, requestLinkPreview } : undefined;
   const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", {});
   useCommentsReadOnlySync(vault.data?.readOnly !== false);
   useLayoutEffect(() => {
@@ -103,7 +104,11 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
   const currentText = useRef(props.value);
   currentText.current = props.value;
   const referencePath = useMemo(
-    () => (docName: string) => (BOARD.test(docName) || PDF.test(docName) ? docName : (notes.current.find((entry) => docNameOf(entry.path) === docName || entry.path === docName)?.path ?? (MD.test(docName) ? docName : `${docName}.md`))),
+    () => (docName: string) =>
+      BOARD.test(docName) || PDF.test(docName)
+        ? docName
+        : (notes.current.find((entry) => docNameOf(entry.path) === docName || entry.path === docName)?.path ??
+          (MD.test(docName) ? docName : `${docName}.md`)),
     [],
   );
   const subscribers = useMemo(() => new Set<{ docName: string; refresh(): void }>(), [engine]);
@@ -111,13 +116,19 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
     if (event.vaultId !== engine.vaultId || subscribers.size === 0) return;
     if (event.type === "entity.changed") {
       const { kind } = event.payload as { kind: string };
-      if (kind === "note") for (const { docName, refresh } of subscribers) if (!BOARD.test(docName) && !PDF.test(docName)) refresh();
+      if (kind === "note")
+        for (const { docName, refresh } of subscribers) if (!BOARD.test(docName) && !PDF.test(docName)) refresh();
     }
     if (event.type === "vault.fileChanged" || event.type === "vault.dirChanged") {
       const { path, from } = event.payload as { path: string; from?: string };
       for (const { docName, refresh } of subscribers) {
         const target = referencePath(docName);
-        if (target === path || target === from || (event.type === "vault.dirChanged" && target.startsWith(path ? `${path}/` : ""))) refresh();
+        if (
+          target === path ||
+          target === from ||
+          (event.type === "vault.dirChanged" && target.startsWith(path ? `${path}/` : ""))
+        )
+          refresh();
       }
     }
   });
@@ -131,8 +142,13 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
         const path = referencePath(docName);
         assertReferencePath(path);
         if (!MD.test(path) && !BOARD.test(path)) throw new Error("无效的引用路径");
-        const chunk = await engine.call<VaultReadRangeOutput>("vault.readRange", { path, offset: 0, length: MAX_REFERENCE_TEXT_BYTES }, signal ? { signal } : {});
-        if (chunk.size > MAX_REFERENCE_TEXT_BYTES || !chunk.eof || chunk.offset !== 0 || chunk.length !== chunk.size) throw new Error("引用文件超过内嵌读取上限，或读取时发生变化");
+        const chunk = await engine.call<VaultReadRangeOutput>(
+          "vault.readRange",
+          { path, offset: 0, length: MAX_REFERENCE_TEXT_BYTES },
+          signal ? { signal } : {},
+        );
+        if (chunk.size > MAX_REFERENCE_TEXT_BYTES || !chunk.eof || chunk.offset !== 0 || chunk.length !== chunk.size)
+          throw new Error("引用文件超过内嵌读取上限，或读取时发生变化");
         const bytes = Uint8Array.from(atob(chunk.base64), (char) => char.charCodeAt(0));
         if (bytes.length !== chunk.length) throw new Error("引用文件读取不完整");
         return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
@@ -147,10 +163,20 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
         return { docName: docNameOf(result.path) };
       },
       // 粘贴 / 拖入图片与文件：落在当前笔记旁的 attachments/（notes.attach：原子写 + OperationLog，同内容去重）
-      ...uploadRoutes(async ({ file, name, notePath: parent }) => attachFile(engine, { file, name, notePath: parent ?? notePath.current })),
+      ...uploadRoutes(async ({ file, name, notePath: parent }) =>
+        attachFile(engine, { file, name, notePath: parent ?? notePath.current }),
+      ),
       ...coreRoutes({
-        listPages: () => notes.current.map((x) => ({ docName: docNameOf(x.path), title: x.title, size: 0, modified: new Date(0).toISOString(), docExt: (/\.(\w+)$/.exec(x.path)?.[1] ?? "md").toLowerCase() })),
-        listDocuments: () => notes.current.map((x) => ({ kind: "document" as const, path: x.path, docName: docNameOf(x.path) })),
+        listPages: () =>
+          notes.current.map((x) => ({
+            docName: docNameOf(x.path),
+            title: x.title,
+            size: 0,
+            modified: new Date(0).toISOString(),
+            docExt: (/\.(\w+)$/.exec(x.path)?.[1] ?? "md").toLowerCase(),
+          })),
+        listDocuments: () =>
+          notes.current.map((x) => ({ kind: "document" as const, path: x.path, docName: docNameOf(x.path) })),
         suggestions: {
           readDocument: async (docName) => {
             if (docName === docNameOf(notePath.current)) return currentText.current;
@@ -184,7 +210,9 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
         if (hasProtectedSegment(path)) return null;
         if (kind !== "wiki-link") return path;
         const direct = notes.current.find((entry) => entry.path === path);
-        return direct?.path ?? notes.current.find((entry) => entry.path === `${docNameOf(path)}/index.md`)?.path ?? null;
+        return (
+          direct?.path ?? notes.current.find((entry) => entry.path === `${docNameOf(path)}/index.md`)?.path ?? null
+        );
       },
       open: (path) => onOpen.current(path),
       reveal: (path) => onRevealPath.current(path),
@@ -205,16 +233,31 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
       let expectedSize: number | undefined;
       while (true) {
         signal.throwIfAborted();
-        const chunk = await engine.call<VaultReadRangeOutput & { version: string }>("vault.readRange", { path, offset, length, expectedVersion }, { signal }).catch((error: unknown) => {
-          if ((error as { code?: string })?.code === "VERSION_CONFLICT") throw new Error("附件在读取期间发生变化，请重新下载", { cause: error });
-          throw error;
-        });
+        const chunk = await engine
+          .call<VaultReadRangeOutput & { version: string }>(
+            "vault.readRange",
+            { path, offset, length, expectedVersion },
+            { signal },
+          )
+          .catch((error: unknown) => {
+            if ((error as { code?: string })?.code === "VERSION_CONFLICT")
+              throw new Error("附件在读取期间发生变化，请重新下载", { cause: error });
+            throw error;
+          });
         signal.throwIfAborted();
         expectedVersion ??= chunk.version;
         expectedSize ??= chunk.size;
         if (expectedSize > MAX_ATTACH_BYTES) throw new Error("附件超过下载上限");
         const bytes = Uint8Array.from(atob(chunk.base64), (char) => char.charCodeAt(0));
-        if (!expectedVersion || chunk.version !== expectedVersion || chunk.size !== expectedSize || chunk.offset !== offset || bytes.length !== chunk.length || offset + chunk.length > expectedSize || (chunk.length === 0 && !chunk.eof)) {
+        if (
+          !expectedVersion ||
+          chunk.version !== expectedVersion ||
+          chunk.size !== expectedSize ||
+          chunk.offset !== offset ||
+          bytes.length !== chunk.length ||
+          offset + chunk.length > expectedSize ||
+          (chunk.length === 0 && !chunk.eof)
+        ) {
           throw new Error("附件在读取期间发生变化，请重新下载");
         }
         parts.push(bytes);

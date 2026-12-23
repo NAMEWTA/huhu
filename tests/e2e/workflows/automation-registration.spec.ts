@@ -11,9 +11,15 @@ const id = "automation-fixture";
 const source = path.resolve(import.meta.dirname, "../../fixtures/automation-action/extension");
 const grants = ["automations.register", "notes.read", "notes.write"];
 const actionId = id + ".record";
-const actions = async (page: Page) => (await call<{ actions: { actionId: string }[] }>(page, "automations.plans.actions", {})).actions.filter((action) => action.actionId === actionId);
+const actions = async (page: Page) =>
+  (await call<{ actions: { actionId: string }[] }>(page, "automations.plans.actions", {})).actions.filter(
+    (action) => action.actionId === actionId,
+  );
 const install = async (page: Page, extension: string) => {
-  expect(await call(page, "plugins.install", { source: extension, grants, enable: true })).toMatchObject({ id, runtimeState: "active" });
+  expect(await call(page, "plugins.install", { source: extension, grants, enable: true })).toMatchObject({
+    id,
+    runtimeState: "active",
+  });
   await expect.poll(() => actions(page)).toHaveLength(1);
 };
 
@@ -26,20 +32,43 @@ test("已安装的登记扩展在真实时钟到期后交付一次笔记回执",
     const target = { kind: "fixture-object", id: "first" };
     const at = new Date(Date.now() + 5_000).toISOString();
     const draft = { actionId, target, params: {}, intent: "enabled", trigger: { kind: "once", at } };
-    expect(await call(page, "automations.plans.preview", draft)).toMatchObject({ safeSummary: "Fixture target is available" });
-    const created = await call<{ outcome: string; plan: { planId: string; revision: string } }>(page, "automations.plans.createUser", { ...draft, intentId: randomUUID() });
+    expect(await call(page, "automations.plans.preview", draft)).toMatchObject({
+      safeSummary: "Fixture target is available",
+    });
+    const created = await call<{ outcome: string; plan: { planId: string; revision: string } }>(
+      page,
+      "automations.plans.createUser",
+      { ...draft, intentId: randomUUID() },
+    );
     expect(created.outcome).toBe("completed");
     const { planId, revision } = created.plan;
-    const history = async () => (await call<{ occurrences: Occurrence[] }>(page, "automations.plans.history", { planId, limit: 10 })).occurrences;
-    await expect.poll(history, { timeout: 35_000 }).toMatchObject([{ phase: "acknowledged", plan: { planId, revision }, timing: { trigger: "scheduled", scheduledFor: at } }]);
+    const history = async () =>
+      (await call<{ occurrences: Occurrence[] }>(page, "automations.plans.history", { planId, limit: 10 })).occurrences;
+    await expect
+      .poll(history, { timeout: 35_000 })
+      .toMatchObject([
+        { phase: "acknowledged", plan: { planId, revision }, timing: { trigger: "scheduled", scheduledFor: at } },
+      ]);
     const [occurrence] = await history();
     const receipt = fixtureReceiptPath(occurrence!.operationRef);
     expect(readdirSync(vault).filter((name) => name.startsWith("automation-fixture-"))).toEqual([receipt]);
-    expect(JSON.parse(readFileSync(path.join(vault, receipt), "utf8"))).toEqual({ format: 1, target, acceptedCount: 1, operationRef: occurrence!.operationRef });
-    expect(await call(page, "automations.plans.readOccurrence", { occurrenceId: occurrence!.occurrenceId })).toMatchObject({ effects: [{ operationRef: occurrence!.operationRef, domainRef: { kind: "note", id: receipt } }] });
+    expect(JSON.parse(readFileSync(path.join(vault, receipt), "utf8"))).toEqual({
+      format: 1,
+      target,
+      acceptedCount: 1,
+      operationRef: occurrence!.operationRef,
+    });
+    expect(
+      await call(page, "automations.plans.readOccurrence", { occurrenceId: occurrence!.occurrenceId }),
+    ).toMatchObject({
+      effects: [{ operationRef: occurrence!.operationRef, domainRef: { kind: "note", id: receipt } }],
+    });
     await call(page, "plugins.setEnabled", { id, enabled: false });
     await expect.poll(() => actions(page)).toEqual([]);
-    expect(await call(page, "automations.plans.read", { planId })).toMatchObject({ revision, availability: { state: "blocked", reason: "plugin-disabled" } });
+    expect(await call(page, "automations.plans.read", { planId })).toMatchObject({
+      revision,
+      availability: { state: "blocked", reason: "plugin-disabled" },
+    });
     await call(page, "plugins.setEnabled", { id, enabled: true });
     await expect.poll(() => actions(page)).toHaveLength(1);
     expect(await history()).toHaveLength(1);
@@ -62,7 +91,8 @@ for (const cut of ["before", "after"] as const) {
     cpSync(source, extension, { recursive: true });
     const main = path.join(extension, "main.mjs");
     const handler = readFileSync(main, "utf8");
-    const boundary = cut === "before" ? 'const note = await context.call("notes.create"' : "return effect(operationRef, note.path);";
+    const boundary =
+      cut === "before" ? 'const note = await context.call("notes.create"' : "return effect(operationRef, note.path);";
     expect(handler.split(boundary)).toHaveLength(2);
     writeFileSync(main, handler.replace(boundary, "await new Promise(() => {});\n    " + boundary));
 
@@ -75,7 +105,13 @@ for (const cut of ["before", "after"] as const) {
       const descriptors = readdirSync(runtime)
         .map((machine) => {
           const folder = path.join(runtime, machine);
-          return { folder, engine: JSON.parse(readFileSync(path.join(folder, "engine.json"), "utf8")) as { pid: number; vaultId: string } };
+          return {
+            folder,
+            engine: JSON.parse(readFileSync(path.join(folder, "engine.json"), "utf8")) as {
+              pid: number;
+              vaultId: string;
+            },
+          };
         })
         .filter(({ engine }) => engine.vaultId === vaultId);
       expect(descriptors).toHaveLength(1);
@@ -86,7 +122,16 @@ for (const cut of ["before", "after"] as const) {
           ? readFileSync(ledger, "utf8")
               .split("\n")
               .filter(Boolean)
-              .map((line) => JSON.parse(line) as { capability: string; phase: string; operationId: string; input: string; owner: string })
+              .map(
+                (line) =>
+                  JSON.parse(line) as {
+                    capability: string;
+                    phase: string;
+                    operationId: string;
+                    input: string;
+                    owner: string;
+                  },
+              )
               .filter((row) => row.capability === "extensions.automation-fixture.execute")
           : [];
       const parentReceipts = () =>
@@ -95,19 +140,33 @@ for (const cut of ["before", "after"] as const) {
           return caller === "plugin:" + id && subject === "automation:" + actionId;
         });
       const at = new Date(Date.now() + 4_000).toISOString();
-      const { plan } = await call<{ plan: { planId: string; revision: string } }>(page, "automations.plans.createUser", {
-        actionId,
-        target: { kind: "fixture-object", id: "first" },
-        params: {},
-        intent: "enabled",
-        trigger: { kind: "once", at },
-        intentId: randomUUID(),
-      });
+      const { plan } = await call<{ plan: { planId: string; revision: string } }>(
+        page,
+        "automations.plans.createUser",
+        {
+          actionId,
+          target: { kind: "fixture-object", id: "first" },
+          params: {},
+          intent: "enabled",
+          trigger: { kind: "once", at },
+          intentId: randomUUID(),
+        },
+      );
       await expect.poll(parentReceipts, { timeout: 35_000 }).toMatchObject([{ phase: "accepted" }]);
       const parents = parentReceipts();
-      const history = async () => (await call<{ occurrences: Occurrence[] }>(page, "automations.plans.history", { planId: plan.planId, limit: 2 })).occurrences;
+      const history = async () =>
+        (
+          await call<{ occurrences: Occurrence[] }>(page, "automations.plans.history", {
+            planId: plan.planId,
+            limit: 2,
+          })
+        ).occurrences;
       const [occurrence] = await history();
-      expect(occurrence).toMatchObject({ phase: "dispatched", plan: { planId: plan.planId, revision: plan.revision }, timing: { scheduledFor: at } });
+      expect(occurrence).toMatchObject({
+        phase: "dispatched",
+        plan: { planId: plan.planId, revision: plan.revision },
+        timing: { scheduledFor: at },
+      });
       const receipt = fixtureReceiptPath(occurrence!.operationRef);
       const notes = () => readdirSync(vault).filter((name) => name.startsWith("automation-fixture-"));
       const expectedNotes = cut === "after" ? [receipt] : [];
@@ -130,15 +189,26 @@ for (const cut of ["before", "after"] as const) {
       expect(await call(page, "vault.info", {})).toMatchObject({ id: vaultId });
       const detail = () => call(page, "automations.plans.readOccurrence", { occurrenceId: occurrence!.occurrenceId });
       const expected = cut === "before" ? { state: "unknown" } : { phase: "acknowledged" };
-      await expect
-        .poll(detail, { timeout: 35_000 })
-        .toMatchObject({ occurrence: { ...expected, operationRef: occurrence!.operationRef }, effects: cut === "before" ? [] : [{ operationRef: occurrence!.operationRef, domainRef: { kind: "note", id: receipt } }] });
+      await expect.poll(detail, { timeout: 35_000 }).toMatchObject({
+        occurrence: { ...expected, operationRef: occurrence!.operationRef },
+        effects:
+          cut === "before"
+            ? []
+            : [{ operationRef: occurrence!.operationRef, domainRef: { kind: "note", id: receipt } }],
+      });
       expect(parentReceipts()).toEqual(parents);
       expect(stepReceipts()).toEqual(steps);
       expect(await history()).toHaveLength(1);
       expect(notes()).toEqual(expectedNotes);
-      if (cut === "after") expect(JSON.parse(readFileSync(path.join(vault, receipt), "utf8"))).toMatchObject({ operationRef: occurrence!.operationRef, acceptedCount: 1 });
-      await info.attach("registration-recovery", { body: JSON.stringify({ cut, plan, parent: parents[0], occurrence: await detail(), notes: notes() }), contentType: "application/json" });
+      if (cut === "after")
+        expect(JSON.parse(readFileSync(path.join(vault, receipt), "utf8"))).toMatchObject({
+          operationRef: occurrence!.operationRef,
+          acceptedCount: 1,
+        });
+      await info.attach("registration-recovery", {
+        body: JSON.stringify({ cut, plan, parent: parents[0], occurrence: await detail(), notes: notes() }),
+        contentType: "application/json",
+      });
     } finally {
       await close();
     }

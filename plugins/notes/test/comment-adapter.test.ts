@@ -7,14 +7,21 @@ describe("commentAdapter（S4）", () => {
     expect(docNameOf("a.mdx")).toBe("a");
     expect(pathOfDocName("笔记/一", ["笔记/一.md"])).toBe("笔记/一.md");
     expect(pathOfDocName("页", ["页.mdx"])).toBe("页.mdx");
-    expect(pathOfDocName(".huhu/notes/archives/人/甲", [".huhu/notes/archives/人/甲/index.md"])).toBe(".huhu/notes/archives/人/甲/index.md");
+    expect(pathOfDocName(".huhu/notes/archives/人/甲", [".huhu/notes/archives/人/甲/index.md"])).toBe(
+      ".huhu/notes/archives/人/甲/index.md",
+    );
     expect(pathOfDocName("不存在", [])).toBe("不存在.md");
     expect(pathOfDocName("已带后缀.md", [])).toBe("已带后缀.md");
   });
 
   test("port → comments.* 能力：写操作带 write；引用文字只传有值的字段，不夹带 PM 坐标", async () => {
     const calls: { cap: string; input: unknown; write: boolean }[] = [];
-    const port = createCommentsPort(async (cap, input, o) => (calls.push({ cap, input, write: o?.write === true }), (cap === "comments.delete" ? { ok: true } : []) as never));
+    const port = createCommentsPort(
+      async (cap, input, o) => (
+        calls.push({ cap, input, write: o?.write === true }),
+        (cap === "comments.delete" ? { ok: true } : []) as never
+      ),
+    );
     await port.list();
     await port.list("a.md");
     await port.create({ path: "a.md", target: "body", quote: "q", prefix: "p", text: "t" });

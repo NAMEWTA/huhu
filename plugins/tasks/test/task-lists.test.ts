@@ -2,7 +2,15 @@ import type { TaskFolderTree } from "@huhu/contracts";
 import { expect, test } from "vitest";
 import { indexDependencies } from "../src/shared/dependency-index.js";
 import { taskFolderScope } from "../src/shared/folders.js";
-import { completedDays, folderTasksInScope, folderTree, isFiltered, nextCount, nextSections, NO_FILTER } from "../src/ui/task-lists.js";
+import {
+  completedDays,
+  folderTasksInScope,
+  folderTree,
+  isFiltered,
+  nextCount,
+  nextSections,
+  NO_FILTER,
+} from "../src/ui/task-lists.js";
 import { makeTask } from "./ui-task-fixture.js";
 
 const folder = (id: string, parentId: string | null, order: number): TaskFolderTree["folders"][number] => ({
@@ -41,7 +49,9 @@ test("接下来只列可做的未完成项，按已逾期、今天、7 天内、
     ["none", ["none"]],
   ]);
   expect(nextCount(sections)).toBe(5);
-  expect(nextSections([makeTask("only", { effectiveDue: today })], today, NO_FILTER, folders).map(({ group }) => group)).toEqual(["today"]);
+  expect(
+    nextSections([makeTask("only", { effectiveDue: today })], today, NO_FILTER, folders).map(({ group }) => group),
+  ).toEqual(["today"]);
 });
 
 test("按工作台今天重新分组，不沿用服务端上一次推导的 nextGroup", () => {
@@ -50,8 +60,13 @@ test("按工作台今天重新分组，不沿用服务端上一次推导的 next
 });
 
 test("筛选按分类（含子树）、类型、标签组合，没有命中时得到空列表", () => {
-  const tasks = [makeTask("a", { folderId: "work" }), makeTask("b", { folderId: "work-a", tags: ["发布"] }), makeTask("c", { folderId: "home", type: "agent" })];
-  const ids = (filter: Parameters<typeof nextSections>[2]) => nextSections(tasks, today, filter, folders).flatMap((section) => section.tasks.map(({ id }) => id));
+  const tasks = [
+    makeTask("a", { folderId: "work" }),
+    makeTask("b", { folderId: "work-a", tags: ["发布"] }),
+    makeTask("c", { folderId: "home", type: "agent" }),
+  ];
+  const ids = (filter: Parameters<typeof nextSections>[2]) =>
+    nextSections(tasks, today, filter, folders).flatMap((section) => section.tasks.map(({ id }) => id));
   expect(ids({ ...NO_FILTER, folders: ["work"] }).sort()).toEqual(["a", "b"]);
   expect(ids({ ...NO_FILTER, type: "agent" })).toEqual(["c"]);
   expect(ids({ folders: ["work"], type: "", tags: ["发布"] })).toEqual(["b"]);

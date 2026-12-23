@@ -14,7 +14,10 @@ test("UX06 任务分类悬停、归属与日期就地操作、千条任务内查
     await window.evaluate((native) => native.setContentSize(1280, 800));
     await engineReady(page);
     expect((await readUxMotionCounts(page)).tasks).toBe(uxMotionRecordCount);
-    const { folder } = await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId: null, name: "UX06 核对" });
+    const { folder } = await call<TaskFolderWriteResult>(page, "tasks.folders.create", {
+      parentId: null,
+      name: "UX06 核对",
+    });
     await enterMotionModule(page, "任务");
 
     const folderLine = page.getByTestId("task-nav").locator(`[data-folder-id="${folder.id}"]`);
@@ -95,7 +98,9 @@ test("中文输入与依赖变更保留草稿", async () => {
     await dialog.getByRole("combobox").fill(before.title);
     await dialog.getByRole("option").filter({ hasText: before.title }).click();
     await dialog.getByRole("button", { name: "添加", exact: true }).click();
-    await expect.poll(read).toMatchObject({ title: "核对后的中文草稿", prerequisiteIds: [before.id], readiness: "waiting" });
+    await expect
+      .poll(read)
+      .toMatchObject({ title: "核对后的中文草稿", prerequisiteIds: [before.id], readiness: "waiting" });
   } finally {
     await close();
   }

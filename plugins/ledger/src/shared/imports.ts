@@ -23,7 +23,9 @@ export const CsvColumns = z.strictObject({
   payee: csvColumn.optional(),
   memo: csvColumn.optional(),
   number: csvColumn.optional(),
-  typeValues: z.strictObject({ income: short.min(1), expense: short.min(1), transfer: short.min(1) }).refine((types) => new Set(Object.values(types).map((value) => value.normalize("NFKC").toLowerCase())).size === 3),
+  typeValues: z
+    .strictObject({ income: short.min(1), expense: short.min(1), transfer: short.min(1) })
+    .refine((types) => new Set(Object.values(types).map((value) => value.normalize("NFKC").toLowerCase())).size === 3),
 });
 export const ImportFile = BookRef.extend({
   source: BillSource,
@@ -66,7 +68,14 @@ export const ImportPreview = z.strictObject({
   source: BillSource,
   encoding: z.enum(["UTF-8", "GBK", "XLSX"]),
   rows: z.array(ImportRow),
-  counts: z.strictObject({ ready: z.int(), duplicate: z.int(), pending: z.int(), invalid: z.int(), skipped: z.int(), imported: z.int() }),
+  counts: z.strictObject({
+    ready: z.int(),
+    duplicate: z.int(),
+    pending: z.int(),
+    invalid: z.int(),
+    skipped: z.int(),
+    imported: z.int(),
+  }),
   proposedAccounts: z.array(short),
 });
 export const ResolveImport = ImportReference.extend({
@@ -95,7 +104,11 @@ export const ConfirmImport = LedgerConfirmImport.extend({
     .max(maxStatementRows)
     .refine((ids) => new Set(ids).size === ids.length),
 });
-export const ImportResult = z.strictObject({ batchId: EntryId, imported: z.int().nonnegative(), recordIds: z.array(EntryId) });
+export const ImportResult = z.strictObject({
+  batchId: EntryId,
+  imported: z.int().nonnegative(),
+  recordIds: z.array(EntryId),
+});
 export const ImportReceipt = ImportResult.extend({ key: rowId, owner: rowId, previewId: EntryId });
 
 export const ImportMapping = z.strictObject({

@@ -2,14 +2,22 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
-import { DASHBOARD_SCHEMA_VERSION, type CapabilityResult, type DashboardView } from "../../../packages/contracts/src/index.js";
+import {
+  DASHBOARD_SCHEMA_VERSION,
+  type CapabilityResult,
+  type DashboardView,
+} from "../../../packages/contracts/src/index.js";
 import { EventStream } from "../../../packages/workbench/src/engine-client/client.js";
 import { queryKey } from "../../../packages/workbench/src/engine-client/query.js";
 import { EngineProvider, useQueryClient } from "../../../packages/workbench/src/engine-client/react.js";
 import { useDashboard } from "../../../packages/workbench/src/home/useDashboard.js";
 import { createUiStore } from "../../../packages/workbench/src/state/ui-store.js";
 
-const endpoint = { baseUrl: "http://127.0.0.1:1", host: { kind: "desktop" as const, token: "fixture" }, vaultId: "vault-a" };
+const endpoint = {
+  baseUrl: "http://127.0.0.1:1",
+  host: { kind: "desktop" as const, token: "fixture" },
+  vaultId: "vault-a",
+};
 const capability = "home.dashboard.get";
 const key = queryKey(endpoint.vaultId, capability);
 

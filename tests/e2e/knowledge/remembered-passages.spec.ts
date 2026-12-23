@@ -34,7 +34,10 @@ test("M11 已记住原句在重开后高亮，来源侧栏可反查记忆并提�
     await detail.getByRole("button", { name: "在来源笔记中定位" }).click();
     await expect(editor).toHaveAttribute("data-editor-mode", "source");
 
-    await expect(page.getByTestId("document-tab").filter({ hasText: "发布任务" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("document-tab").filter({ hasText: "发布任务" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await page.getByRole("button", { name: "关闭 发布任务", exact: true }).click();
     await treeItem(page, name).click();
     const highlight = editor.locator("mark.editor-remembered-passage");
@@ -55,7 +58,11 @@ test("M11 已记住原句在重开后高亮，来源侧栏可反查记忆并提�
     await expect(editor).toContainText("当周工作说明");
     await expect(highlight).toHaveText(quote);
     const next = await call<{ version: string }>(page, "notes.read", { path: name });
-    await call(page, "notes.save", { path: name, expectedVersion: next.version, text: moved.replace(quote, "发布前填写表单") });
+    await call(page, "notes.save", {
+      path: name,
+      expectedVersion: next.version,
+      text: moved.replace(quote, "发布前填写表单"),
+    });
     await expect(backlinks.getByText("原文选区已无法定位")).toBeVisible();
     await expect(highlight).toHaveCount(0);
     await expect(backlinks.getByRole("button", { name: "发布准备检查", exact: true })).toBeVisible();

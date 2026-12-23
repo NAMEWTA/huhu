@@ -1,14 +1,21 @@
 export async function verifyDeliveryIssue(github, { repository, issueId, issueNumber }) {
   const path = `/issues/${issueNumber}`;
   const { value: issue } = await github.request(`/repos/${repository}${path}`);
-  if (issue.id !== issueId || issue.number !== issueNumber || "pull_request" in issue || issue.html_url?.toLowerCase() !== `https://github.com/${repository}${path}`) {
+  if (
+    issue.id !== issueId ||
+    issue.number !== issueNumber ||
+    "pull_request" in issue ||
+    issue.html_url?.toLowerCase() !== `https://github.com/${repository}${path}`
+  ) {
     throw new Error("GitHub Issue does not match the configured delivery target");
   }
   return path;
 }
 
 export function confirmDelivery(huhu, { sourceId, issueId, deliveryId, verification }, comment) {
-  const evidence = comment ? { proof: { id: comment.id, actorId: comment.user?.id, url: comment.html_url, body: comment.body } } : { proof: null, verificationId: verification.id };
+  const evidence = comment
+    ? { proof: { id: comment.id, actorId: comment.user?.id, url: comment.html_url, body: comment.body } }
+    : { proof: null, verificationId: verification.id };
   return huhu("tasks.github.deliveries.confirm", { sourceId, issueId, deliveryId, ...evidence });
 }
 
@@ -16,7 +23,14 @@ export async function findDeliveryComment(github, path, { actorId, body, reposit
   let match = null;
   for await (const page of github.pages(`${path}/comments`)) {
     for (const comment of page) {
-      if (comment.user?.id !== actorId || comment.body !== body || !Number.isSafeInteger(comment.id) || comment.id <= 0 || comment.html_url?.toLowerCase() !== `https://github.com/${repository}${path}#issuecomment-${comment.id}`) continue;
+      if (
+        comment.user?.id !== actorId ||
+        comment.body !== body ||
+        !Number.isSafeInteger(comment.id) ||
+        comment.id <= 0 ||
+        comment.html_url?.toLowerCase() !== `https://github.com/${repository}${path}#issuecomment-${comment.id}`
+      )
+        continue;
       if (match && match.id !== comment.id) return null;
       match = comment;
     }
@@ -33,7 +47,11 @@ export async function verifyPendingDeliveries(github, huhu, binding) {
     throw error;
   }
   for (const delivery of pending) {
-    if (delivery.repositoryId !== binding.repositoryId || delivery.repository !== binding.repository || delivery.sourceId !== binding.sourceId) {
+    if (
+      delivery.repositoryId !== binding.repositoryId ||
+      delivery.repository !== binding.repository ||
+      delivery.sourceId !== binding.sourceId
+    ) {
       throw new Error("Huhu delivery does not match the configured GitHub target");
     }
     try {

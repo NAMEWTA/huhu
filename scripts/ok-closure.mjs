@@ -33,7 +33,10 @@ const ENTRIES = [
 const outArgIdx = process.argv.indexOf("--out");
 const OUT = outArgIdx > 0 ? resolve(process.argv[outArgIdx + 1]) : join(okParitySource, "closure-manifest.json");
 
-const isTest = (f) => /\.(test|dom\.test|e2e|test-helper|type-tests|reads)\.[tj]sx?$/.test(f) || /\/(tests?|fixtures|__tests__|test-utils)\//.test(f) || f.endsWith(".d.ts");
+const isTest = (f) =>
+  /\.(test|dom\.test|e2e|test-helper|type-tests|reads)\.[tj]sx?$/.test(f) ||
+  /\/(tests?|fixtures|__tests__|test-utils)\//.test(f) ||
+  f.endsWith(".d.ts");
 
 function resolveFile(base) {
   if (existsSync(base) && statSync(base).isFile()) return base;
@@ -54,7 +57,8 @@ function coreSubpath(spec) {
   return rel ? join(OK, "packages/core", rel) : null;
 }
 
-const IMPORT_RE = /(?:import|export)\s+(?:type\s+)?(?:[^'"`;]*?\s+from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|new\s+URL\(\s*['"]([^'"]+)['"]\s*,\s*import\.meta\.url|import\.meta\.glob\(\s*['"]([^'"]+)['"]/g;
+const IMPORT_RE =
+  /(?:import|export)\s+(?:type\s+)?(?:[^'"`;]*?\s+from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|new\s+URL\(\s*['"]([^'"]+)['"]\s*,\s*import\.meta\.url|import\.meta\.glob\(\s*['"]([^'"]+)['"]/g;
 
 const seen = new Map(); // file -> {kind}
 const npm = new Map(); // pkg -> Set(files)

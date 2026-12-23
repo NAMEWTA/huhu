@@ -102,22 +102,30 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
       expect(await layout.evaluate((control) => getComputedStyle(control, "::before").blockSize)).toBe("28px");
       const hit = await layout.evaluate((control) => {
         const { x, y, width, height } = control.getBoundingClientRect();
-        const points = [-21, 0, 21].flatMap((dx) => [-21, 0, 21].map((dy) => ({ x: x + width / 2 + dx, y: y + height / 2 + dy })));
+        const points = [-21, 0, 21].flatMap((dx) =>
+          [-21, 0, 21].map((dy) => ({ x: x + width / 2 + dx, y: y + height / 2 + dy })),
+        );
         return {
           points,
-          allPointsReachControl: points.every((point) => document.elementFromPoint(point.x, point.y)?.closest("button") === control),
+          allPointsReachControl: points.every(
+            (point) => document.elementFromPoint(point.x, point.y)?.closest("button") === control,
+          ),
         };
       });
       expect(hit.allPointsReachControl).toBe(true);
       const adjacent = strip.getByRole("button", { name: "打开功能标签", exact: true });
       const targets = await Promise.all([layout.boundingBox(), adjacent.boundingBox()]);
-      expect(targets[1]!.x + targets[1]!.width / 2 - (targets[0]!.x + targets[0]!.width / 2)).toBeGreaterThanOrEqual(44);
+      expect(targets[1]!.x + targets[1]!.width / 2 - (targets[0]!.x + targets[0]!.width / 2)).toBeGreaterThanOrEqual(
+        44,
+      );
       const tapPoint = hit.points[0]!;
       const trace = await layout.evaluateHandle((button) => {
         const events: { type: string; target: string | null; pointerType: string | null }[] = [];
         const previousExpanded: (string | null)[] = [];
         const listeners = new AbortController();
-        const observer = new MutationObserver((records) => previousExpanded.push(...records.map((record) => record.oldValue)));
+        const observer = new MutationObserver((records) =>
+          previousExpanded.push(...records.map((record) => record.oldValue)),
+        );
         observer.observe(button, { attributes: true, attributeFilter: ["aria-expanded"], attributeOldValue: true });
         function record(event: Event) {
           const target = event.target instanceof Element ? (event.target.closest("button") ?? event.target) : null;
@@ -127,11 +135,25 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
             pointerType: event instanceof PointerEvent ? event.pointerType : null,
           });
         }
-        for (const type of ["pointerdown", "touchstart", "pointerup", "touchend", "pointercancel", "touchcancel", "click"]) {
+        for (const type of [
+          "pointerdown",
+          "touchstart",
+          "pointerup",
+          "touchend",
+          "pointercancel",
+          "touchcancel",
+          "click",
+        ]) {
           document.addEventListener(type, record, { capture: true, passive: true, signal: listeners.signal });
         }
         return {
-          result: () => ({ events, previousExpanded, expanded: button.getAttribute("aria-expanded"), devicePixelRatio, viewportScale: visualViewport?.scale }),
+          result: () => ({
+            events,
+            previousExpanded,
+            expanded: button.getAttribute("aria-expanded"),
+            devicePixelRatio,
+            viewportScale: visualViewport?.scale,
+          }),
           stop: () => {
             listeners.abort();
             observer.disconnect();
@@ -146,7 +168,10 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
         await expect(page.getByTestId("search-toggle")).toHaveAttribute("aria-expanded", "false");
       } catch (error) {
         const result = await trace.evaluate((probe) => probe.result());
-        await test.info().attach("标签排列触摸事件", { body: JSON.stringify({ tapPoint, ...result }, null, 2), contentType: "application/json" });
+        await test.info().attach("标签排列触摸事件", {
+          body: JSON.stringify({ tapPoint, ...result }, null, 2),
+          contentType: "application/json",
+        });
         throw error;
       } finally {
         await trace.evaluate((probe) => probe.stop());
@@ -217,7 +242,13 @@ test("T3 标签关闭槽、390px 滚入与取消归焦", async () => {
           const list = selected.closest(".hu-tabstrip-list")!.getBoundingClientRect();
           const bounds = selected.getBoundingClientRect();
           const slot = selected.querySelector(".hu-tabstrip-close")!.getBoundingClientRect();
-          return bounds.left >= list.left - 1 && bounds.right <= list.right + 1 && slot.left >= bounds.left && slot.right <= bounds.right && slot.bottom <= bounds.bottom;
+          return (
+            bounds.left >= list.left - 1 &&
+            bounds.right <= list.right + 1 &&
+            slot.left >= bounds.left &&
+            slot.right <= bounds.right &&
+            slot.bottom <= bounds.bottom
+          );
         }),
       )
       .toBe(true);
@@ -262,7 +293,9 @@ test("P7 工作台普通、图标和微型操作分档，按压只缩图形，�
     await expect(create).toHaveCSS("background-color", "rgb(169, 88, 62)");
     await create.hover();
     const hover = await create.evaluate((button) => getComputedStyle(button).getPropertyValue("--accent-hover").trim());
-    const pressed = await create.evaluate((button) => getComputedStyle(button).getPropertyValue("--accent-pressed").trim());
+    const pressed = await create.evaluate((button) =>
+      getComputedStyle(button).getPropertyValue("--accent-pressed").trim(),
+    );
     const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
     await expect(create).toHaveCSS("background-color", rgb(hover));
     const box = await create.boundingBox();
@@ -279,7 +312,14 @@ test("P7 工作台普通、图标和微型操作分档，按压只缩图形，�
         .poll(() =>
           button.evaluate((node) => {
             const rect = node.getBoundingClientRect();
-            return rect.width >= 44 && [rect.left + 1, rect.left + rect.width / 2, rect.right - 1].every((x) => [rect.top + 1, rect.top + rect.height / 2, rect.bottom - 1].every((y) => node.contains(document.elementFromPoint(x, y))));
+            return (
+              rect.width >= 44 &&
+              [rect.left + 1, rect.left + rect.width / 2, rect.right - 1].every((x) =>
+                [rect.top + 1, rect.top + rect.height / 2, rect.bottom - 1].every((y) =>
+                  node.contains(document.elementFromPoint(x, y)),
+                ),
+              )
+            );
           }),
         )
         .toBe(true);
@@ -289,7 +329,11 @@ test("P7 工作台普通、图标和微型操作分档，按压只缩图形，�
     await root.evaluate((element) => element.setAttribute("data-density", "touch"));
     await checkTouch(create);
     await checkTouch(closeWelcome);
-    await root.evaluate((element, value) => (value === null ? element.removeAttribute("data-density") : element.setAttribute("data-density", value)), density);
+    await root.evaluate(
+      (element, value) =>
+        value === null ? element.removeAttribute("data-density") : element.setAttribute("data-density", value),
+      density,
+    );
     await edit.click();
     const micro = home.locator("[data-dashboard-drag]").first();
     await expect(micro).toHaveCSS("height", coarse ? "44px" : "24px");

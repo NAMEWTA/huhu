@@ -1,9 +1,29 @@
 import { createHash, randomBytes } from "node:crypto";
-import { closeSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmdirSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import {
+  closeSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+  writeFileSync,
+  writeSync,
+} from "node:fs";
 import path from "node:path";
 import { ARCHIVE_ROOT, errors, newVaultId } from "@huhu/contracts";
 import { Zip, ZipDeflate } from "fflate";
-import { packageKey, packageEntries, extractEntry, checkDirectory, MAX_ENTRIES, MAX_MANIFEST_BYTES } from "./stream-zip.js";
+import {
+  packageKey,
+  packageEntries,
+  extractEntry,
+  checkDirectory,
+  MAX_ENTRIES,
+  MAX_MANIFEST_BYTES,
+} from "./stream-zip.js";
 import { z } from "zod";
 import { CREATION_STAGE_PREFIX, isAutomationDatabasePath, isVaultLocalPath, normalizeRelPath } from "../paths.js";
 import { renameNoReplace } from "../rename.js";
@@ -31,16 +51,30 @@ export const PackageKnowledgeRestore = z.strictObject({
   deletionEpoch: z.int().nonnegative(),
   warning: z.string().optional(),
 });
-export type PreparePackageStaging = (files: VaultFiles, vaultId: string) => z.infer<typeof PackageKnowledgeRestore> | undefined;
+export type PreparePackageStaging = (
+  files: VaultFiles,
+  vaultId: string,
+) => z.infer<typeof PackageKnowledgeRestore> | undefined;
 const EXCLUDED_HUHU = new Set(["runtime", "cache", "ui", "gateways.json"]);
-const HOMECLI_LOCAL_STATE = new Set(["sessions", "launch-requests", "dispatches", "dispatch-input-intents", "dispatch-stop-intents"]);
+const HOMECLI_LOCAL_STATE = new Set([
+  "sessions",
+  "launch-requests",
+  "dispatches",
+  "dispatch-input-intents",
+  "dispatch-stop-intents",
+]);
 const IGNORED_ROOT = new Set([".git", "node_modules", ".agents"]);
 
 function localState(relative: string): boolean {
   if (isVaultLocalPath(relative)) return true;
   const [root, directory, detail] = relative.toLowerCase().split("/");
   if (root !== HUHU_DIR) return false;
-  if (directory === "writer.pid" || directory === "writer.lock" || /^writer\.(?:pid|lock)\.[a-f0-9-]+\.tmp$/.test(directory ?? "")) return true;
+  if (
+    directory === "writer.pid" ||
+    directory === "writer.lock" ||
+    /^writer\.(?:pid|lock)\.[a-f0-9-]+\.tmp$/.test(directory ?? "")
+  )
+    return true;
   // Skip the retired namespace without opening files that can contain machine paths or credentials.
   if (directory === "agent-cli") return true;
   return (
@@ -63,7 +97,9 @@ function collect(root: string, includeAttachments: boolean, includeFile: (relati
       } else if (ent.isFile()) {
         if (ent.name === ".DS_Store" || ent.name === "Thumbs.db" || childRel === `${HUHU_DIR}/writer.lock`) continue;
         if (lstatSync(path.join(root, childRel)).nlink > 1) continue;
-        const isText = /\.(md|txt|json|ndjson|yaml|yml)$/i.test(ent.name) || (childRel.startsWith(`${HUHU_DIR}/`) && !childRel.startsWith(`${ARCHIVE_ROOT}/`));
+        const isText =
+          /\.(md|txt|json|ndjson|yaml|yml)$/i.test(ent.name) ||
+          (childRel.startsWith(`${HUHU_DIR}/`) && !childRel.startsWith(`${ARCHIVE_ROOT}/`));
         if (!isText && !includeAttachments) continue;
         if (!includeFile(childRel)) continue;
         out.push(childRel);
@@ -81,7 +117,13 @@ function collect(root: string, includeAttachments: boolean, includeFile: (relati
 export async function exportPackage(
   root: string,
   dest: string,
-  opts: { includeAttachments?: boolean; signal?: AbortSignal; includeFile?: (relative: string) => boolean; verifyFiles?: (files: readonly PackageManifest["files"][number][]) => void; computedFiles?: ReadonlyMap<string, Uint8Array> } = {},
+  opts: {
+    includeAttachments?: boolean;
+    signal?: AbortSignal;
+    includeFile?: (relative: string) => boolean;
+    verifyFiles?: (files: readonly PackageManifest["files"][number][]) => void;
+    computedFiles?: ReadonlyMap<string, Uint8Array>;
+  } = {},
 ): Promise<PackageManifest> {
   const vault = VaultJsonSchema.parse(JSON.parse(readFileSync(path.join(root, HUHU_DIR, "vault.json"), "utf8")));
   const computed = opts.computedFiles ?? new Map<string, Uint8Array>();
@@ -101,7 +143,15 @@ export async function exportPackage(
   for (const [relative, bytes] of computed) {
     if (!includes(relative)) continue;
     const key = packageKey(relative);
-    if (normalizeRelPath(relative) !== relative || localState(relative) || key === PACKAGE_MANIFEST || key === `${HUHU_DIR}/vault.json` || key === `${HUHU_DIR}/writer.lock` || reserved.has(key) || bytes.length > MAX_FILE_BYTES) {
+    if (
+      normalizeRelPath(relative) !== relative ||
+      localState(relative) ||
+      key === PACKAGE_MANIFEST ||
+      key === `${HUHU_DIR}/vault.json` ||
+      key === `${HUHU_DIR}/writer.lock` ||
+      reserved.has(key) ||
+      bytes.length > MAX_FILE_BYTES
+    ) {
       throw errors.invalidInput("计算的数据包条目无效");
     }
     admit(relative);
@@ -157,7 +207,14 @@ export async function exportPackage(
       if (++n % 20 === 0) await new Promise((r) => setImmediate(r));
     }
     opts.verifyFiles?.(entries);
-    const manifest: PackageManifest = { format: "huhu-package", version: 1, vaultId: vault.id, vaultName: vault.name, createdAt: new Date().toISOString(), files: entries };
+    const manifest: PackageManifest = {
+      format: "huhu-package",
+      version: 1,
+      vaultId: vault.id,
+      vaultName: vault.name,
+      createdAt: new Date().toISOString(),
+      files: entries,
+    };
     const metadata = Buffer.from(JSON.stringify(manifest, null, 2));
     if (metadata.length > MAX_MANIFEST_BYTES) reject("清单超过大小上限");
     await addFile(PACKAGE_MANIFEST, metadata);
@@ -186,14 +243,27 @@ function reject(msg: string): never {
   throw errors.invalidInput(`数据包无效：${msg}`);
 }
 
-type ImportOptions = { existingVaultIds?: string[]; regenerateId?: boolean; validateStaging?: ValidatePackageStaging; prepareStaging?: PreparePackageStaging };
+type ImportOptions = {
+  existingVaultIds?: string[];
+  regenerateId?: boolean;
+  validateStaging?: ValidatePackageStaging;
+  prepareStaging?: PreparePackageStaging;
+};
 type Imported = { vaultId: string; files: number; knowledge?: z.infer<typeof PackageKnowledgeRestore> };
 
 // All callers consume one streaming extractor. Signal-aware callers also yield
 // between chunks so an abort can arrive while a large entry is being written.
-export function importPackage(zipPath: string, targetRoot: string, opts: ImportOptions & { signal: AbortSignal }): Promise<Imported>;
+export function importPackage(
+  zipPath: string,
+  targetRoot: string,
+  opts: ImportOptions & { signal: AbortSignal },
+): Promise<Imported>;
 export function importPackage(zipPath: string, targetRoot: string, opts?: ImportOptions): Imported;
-export function importPackage(zipPath: string, targetRoot: string, opts: ImportOptions & { signal?: AbortSignal } = {}) {
+export function importPackage(
+  zipPath: string,
+  targetRoot: string,
+  opts: ImportOptions & { signal?: AbortSignal } = {},
+) {
   const steps = restore(zipPath, targetRoot, opts);
   if (opts.signal) return runImport(steps, opts.signal);
   let step = steps.next();
@@ -211,7 +281,11 @@ async function runImport(steps: Generator<void | number, Imported>, signal: Abor
   }
 }
 
-function* restore(zipPath: string, targetRoot: string, opts: ImportOptions & { signal?: AbortSignal }): Generator<void | number, Imported> {
+function* restore(
+  zipPath: string,
+  targetRoot: string,
+  opts: ImportOptions & { signal?: AbortSignal },
+): Generator<void | number, Imported> {
   const target = lstatSync(targetRoot, { bigint: true, throwIfNoEntry: false });
   if (target && (!target.isDirectory() || readdirSync(targetRoot).length)) reject("目标目录必须为空");
   const fd = openSync(zipPath, "r");
@@ -257,7 +331,8 @@ function* restore(zipPath: string, targetRoot: string, opts: ImportOptions & { s
       try {
         yield* extractEntry(fd, entries.get(f.path)!, (chunk) => {
           digest.update(chunk);
-          if (output !== undefined) for (let pos = 0; pos < chunk.length;) pos += writeSync(output, chunk, pos, chunk.length - pos);
+          if (output !== undefined)
+            for (let pos = 0; pos < chunk.length;) pos += writeSync(output, chunk, pos, chunk.length - pos);
         });
       } finally {
         if (output !== undefined) closeSync(output);
@@ -281,7 +356,8 @@ function* restore(zipPath: string, targetRoot: string, opts: ImportOptions & { s
     stage.verify();
     if (target) {
       const current = lstatSync(targetRoot, { bigint: true });
-      if (current.dev !== target.dev || current.ino !== target.ino || current.birthtimeNs !== target.birthtimeNs) reject("目标目录已变化");
+      if (current.dev !== target.dev || current.ino !== target.ino || current.birthtimeNs !== target.birthtimeNs)
+        reject("目标目录已变化");
       rmdirSync(targetRoot);
     }
     // Do not introduce a cancellation window after removing an empty target.

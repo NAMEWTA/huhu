@@ -1,9 +1,30 @@
 import { ContentButton } from "@huhu/ui/controls";
 import type { TaskDispatchSummary, TaskDto, TaskReachableDependent, TaskStatus } from "@huhu/contracts";
-import { ChangingCount, RowCompletionButton, RowLinkButton, SelectionCheckbox, IconButton, SwipeActionRow, controlMotion, VirtualRowGroupRetention } from "@huhu/ui";
+import {
+  ChangingCount,
+  RowCompletionButton,
+  RowLinkButton,
+  SelectionCheckbox,
+  IconButton,
+  SwipeActionRow,
+  controlMotion,
+  VirtualRowGroupRetention,
+} from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Bell, Bot, ChevronDown, ChevronRight, Clock, CornerDownRight, GitBranch } from "lucide-react";
-import { createContext, memo, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { readableReason, relativeDay } from "./format.js";
 import { t } from "./i18n.js";
 import { TaskFolderBadge, TaskTagBadges, taskFolderBadgeProps, type TaskFolderBadges } from "./TaskBadges.js";
@@ -93,9 +114,26 @@ export function TaskCompletion({
   );
 }
 
-export const TASK_DISPATCH_LABEL: Record<TaskDispatchSummary["state"], string> = { unsubmitted: "未派发", queued: "待派发", sending: "发送中", unknown: "待核实", dispatched: "已派发", not_delivered: "未送达" };
+export const TASK_DISPATCH_LABEL: Record<TaskDispatchSummary["state"], string> = {
+  unsubmitted: "未派发",
+  queued: "待派发",
+  sending: "发送中",
+  unknown: "待核实",
+  dispatched: "已派发",
+  not_delivered: "未送达",
+};
 
-function Piece({ icon: Icon, tone, children, title }: { icon: typeof Clock; tone?: "danger" | "warn" | "good" | undefined; children: ReactNode; title?: string | undefined }) {
+function Piece({
+  icon: Icon,
+  tone,
+  children,
+  title,
+}: {
+  icon: typeof Clock;
+  tone?: "danger" | "warn" | "good" | undefined;
+  children: ReactNode;
+  title?: string | undefined;
+}) {
   return (
     <span className={tone ? `tasks-piece is-${tone}` : "tasks-piece"} title={title}>
       <Icon size={13} aria-hidden />
@@ -105,9 +143,26 @@ function Piece({ icon: Icon, tone, children, title }: { icon: typeof Clock; tone
 }
 
 /** 次行信息：分类路径（可直达）、截止、等待原因、解锁数、Agent 摘要。 */
-function RowMeta({ task, today, summary, showInherited, done, ...folderBadge }: { task: TaskDto; today: string; summary: TaskDispatchSummary | undefined; showInherited: boolean; done: boolean } & ReturnType<typeof taskFolderBadgeProps>) {
+function RowMeta({
+  task,
+  today,
+  summary,
+  showInherited,
+  done,
+  ...folderBadge
+}: {
+  task: TaskDto;
+  today: string;
+  summary: TaskDispatchSummary | undefined;
+  showInherited: boolean;
+  done: boolean;
+} & ReturnType<typeof taskFolderBadgeProps>) {
   const agent = task.type === "agent";
-  const inherited = showInherited && task.effectiveDueSourceId !== null && task.effectiveDueSourceId !== task.id && task.effectiveDue !== null;
+  const inherited =
+    showInherited &&
+    task.effectiveDueSourceId !== null &&
+    task.effectiveDueSourceId !== task.id &&
+    task.effectiveDue !== null;
   const prerequisites = task.waitingReasons.length;
   const problem = task.dependencyProblems[0];
   return (
@@ -115,7 +170,10 @@ function RowMeta({ task, today, summary, showInherited, done, ...folderBadge }: 
       <TaskFolderBadge task={task} {...folderBadge} />
       <TaskTagBadges tags={task.tags} />
       {task.due ? (
-        <Piece icon={Clock} tone={!done && task.due < today ? "danger" : !done && task.due === today ? "warn" : undefined}>
+        <Piece
+          icon={Clock}
+          tone={!done && task.due < today ? "danger" : !done && task.due === today ? "warn" : undefined}
+        >
           <time dateTime={task.due}>{relativeDay(task.due, today)}</time>
         </Piece>
       ) : null}
@@ -153,7 +211,9 @@ function RowMeta({ task, today, summary, showInherited, done, ...folderBadge }: 
 function ChainLines({ task, ctx }: { task: TaskDto; ctx: RowContext }) {
   const nextSelection = useContext(NextDetailSelection);
   const selectedId = nextSelection === undefined ? ctx.selectedId : nextSelection;
-  const query = useCapability<{ dependents: TaskReachableDependent[] }>("tasks.dependencies.reachable", { id: task.id });
+  const query = useCapability<{ dependents: TaskReachableDependent[] }>("tasks.dependencies.reachable", {
+    id: task.id,
+  });
   const [all, setAll] = useState(false);
   const rows = query.data?.dependents ?? [];
   const shown = all ? rows : rows.slice(0, 8);
@@ -178,14 +238,23 @@ function ChainLines({ task, ctx }: { task: TaskDto; ctx: RowContext }) {
           const predecessor = /^另需前置「.*」\uFF08([^（）]+)\uFF09$/.exec(reason)?.[1];
           return predecessor && !reachable.has(predecessor);
         });
-        const status = next.unlocksOnCompletion ? "完成后可做" : outside.length ? `另需 ${outside.length} 项` : related?.due ? relativeDay(related.due, ctx.today) : t.waitingGeneric;
+        const status = next.unlocksOnCompletion
+          ? "完成后可做"
+          : outside.length
+            ? `另需 ${outside.length} 项`
+            : related?.due
+              ? relativeDay(related.due, ctx.today)
+              : t.waitingGeneric;
         return (
           <div key={next.id} className={`tasks-chain-line${selectedId === next.id ? " selected" : ""}`}>
             <ContentButton onClick={() => ctx.onOpenTask(next.id)}>
               <CornerDownRight size={13} aria-hidden />
               <span className="tasks-truncate">{next.title}</span>
             </ContentButton>
-            <small className={next.unlocksOnCompletion ? "is-good" : undefined} title={next.reasons.map(readableReason).join("；") || undefined}>
+            <small
+              className={next.unlocksOnCompletion ? "is-good" : undefined}
+              title={next.reasons.map(readableReason).join("；") || undefined}
+            >
               {status}
             </small>
           </div>
@@ -245,8 +314,15 @@ export function TaskRow({
   const selection = ctx.selection;
   const collapsing = ctx.removing.has(task.id);
   return (
-    <div className="tasks-row-wrap" role={position === undefined ? undefined : "listitem"} aria-posinset={position} aria-setsize={setSize}>
-      {batchKey !== undefined && ((followingOpen && expanded) || collapsing) ? <RetainNextRow id={task.id} batchKey={batchKey} /> : null}
+    <div
+      className="tasks-row-wrap"
+      role={position === undefined ? undefined : "listitem"}
+      aria-posinset={position}
+      aria-setsize={setSize}
+    >
+      {batchKey !== undefined && ((followingOpen && expanded) || collapsing) ? (
+        <RetainNextRow id={task.id} batchKey={batchKey} />
+      ) : null}
       <TaskRowFace
         task={task}
         today={ctx.today}
@@ -344,13 +420,32 @@ const TaskRowFace = memo(function TaskRowFace({
     >
       {onPick ? (
         <span className="tasks-row-pick">
-          <SelectionCheckbox label={`选择 ${task.title}`} checked={chosen} disabled={!canPick} onChange={() => onPick(task)} />
+          <SelectionCheckbox
+            label={`选择 ${task.title}`}
+            checked={chosen}
+            disabled={!canPick}
+            onChange={() => onPick(task)}
+          />
         </span>
       ) : (
-        <TaskCompletion task={task} status={status} previewing={previewing} pending={pending} readOnly={readOnly} onStatus={onStatus} />
+        <TaskCompletion
+          task={task}
+          status={status}
+          previewing={previewing}
+          pending={pending}
+          readOnly={readOnly}
+          onStatus={onStatus}
+        />
       )}
       <div className="tasks-row-body">
-        <ContentButton variant="row" data-testid="task-open" aria-label={t.openTask(task.title)} title={task.title} aria-current={current ? "true" : undefined} onClick={() => onOpen(task)}>
+        <ContentButton
+          variant="row"
+          data-testid="task-open"
+          aria-label={t.openTask(task.title)}
+          title={task.title}
+          aria-current={current ? "true" : undefined}
+          onClick={() => onOpen(task)}
+        >
           <span className={`tasks-row-title ${controlMotion.highlight}`}>{task.title}</span>
           {showChain && task.chainProgress ? (
             <small className="tasks-chain-progress">
@@ -368,7 +463,9 @@ const TaskRowFace = memo(function TaskRowFace({
           data-testid="task-undo"
           aria-label={`撤销勾选 ${task.title}`}
           onClick={(event) => {
-            event.currentTarget.parentElement?.querySelector<HTMLButtonElement>("button[data-status]")?.focus({ preventScroll: true });
+            event.currentTarget.parentElement
+              ?.querySelector<HTMLButtonElement>("button[data-status]")
+              ?.focus({ preventScroll: true });
             onStatus(task, "open");
           }}
         >
@@ -400,7 +497,9 @@ const TaskRowFace = memo(function TaskRowFace({
       collapsing={collapsing}
       {...(onCollapsed && { onCollapsed: () => onCollapsed(task) })}
       onDelete={(invoker) => onDelete(task, invoker)}
-      {...(canSwipeComplete && { swipeRight: { label: t.swipeComplete, onTrigger: () => onStatus(task, "completed") } })}
+      {...(canSwipeComplete && {
+        swipeRight: { label: t.swipeComplete, onTrigger: () => onStatus(task, "completed") },
+      })}
     >
       {row}
     </SwipeActionRow>
@@ -439,7 +538,13 @@ export function TaskGroup({
   return (
     <section className="tasks-group" data-group={id} data-testid="task-group">
       <h2 className="tasks-group-title">
-        <ContentButton variant="disclosure" tone={tone === "warn" ? "warning" : tone} aria-expanded={!collapsed} aria-controls={body} onClick={onToggle}>
+        <ContentButton
+          variant="disclosure"
+          tone={tone === "warn" ? "warning" : tone}
+          aria-expanded={!collapsed}
+          aria-controls={body}
+          onClick={onToggle}
+        >
           <span>{label}</span>
           <small>
             <TaskCount count={count} grouped />
@@ -447,7 +552,12 @@ export function TaskGroup({
           <ChevronRight size={15} className={controlMotion.chevron} aria-hidden />
         </ContentButton>
       </h2>
-      <div id={body} className={size <= 24 ? `tasks-groupbox ${controlMotion.compactGroup}` : "tasks-groupbox"} hidden={collapsed} inert={collapsed}>
+      <div
+        id={body}
+        className={size <= 24 ? `tasks-groupbox ${controlMotion.compactGroup}` : "tasks-groupbox"}
+        hidden={collapsed}
+        inert={collapsed}
+      >
         {children}
       </div>
     </section>

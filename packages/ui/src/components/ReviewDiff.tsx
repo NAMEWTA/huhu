@@ -109,8 +109,17 @@ export function buildPatchRows(patch: string): DiffResult {
   return rows.result;
 }
 
-function Inline({ oldText, newText, side }: { oldText: string | undefined; newText: string | undefined; side: "old" | "new" }) {
-  if (oldText === undefined || newText === undefined || oldText.length + newText.length > 2500) return <>{(side === "old" ? oldText : newText) || " "}</>;
+function Inline({
+  oldText,
+  newText,
+  side,
+}: {
+  oldText: string | undefined;
+  newText: string | undefined;
+  side: "old" | "new";
+}) {
+  if (oldText === undefined || newText === undefined || oldText.length + newText.length > 2500)
+    return <>{(side === "old" ? oldText : newText) || " "}</>;
   const pieces = diffWordsWithSpace(oldText, newText);
   return (
     <>
@@ -139,10 +148,22 @@ export type ReviewDiffProps = {
   writeClipboard?: ClipboardWriter | undefined;
   mode?: "split" | "unified";
   onLineSelect?(s: { side: "old" | "new"; line: number; path: string }): void;
-} & ({ gitPatch?: never; comparison?: Comparison; before?: string; after?: string } | { gitPatch: string; comparison: Comparison; before?: never; after?: never });
+} & (
+  | { gitPatch?: never; comparison?: Comparison; before?: string; after?: string }
+  | { gitPatch: string; comparison: Comparison; before?: never; after?: never }
+);
 
 /** 差异审查（原型 ReviewDiff）：并排 / 统一，忽略空白，折叠未更改上下文，逐处跳转，选择行号，复制 / 导出补丁。 */
-export function ReviewDiff({ before = "", after = "", path = "document.md", mode = "split", comparison, gitPatch, onLineSelect, writeClipboard }: ReviewDiffProps) {
+export function ReviewDiff({
+  before = "",
+  after = "",
+  path = "document.md",
+  mode = "split",
+  comparison,
+  gitPatch,
+  onLineSelect,
+  writeClipboard,
+}: ReviewDiffProps) {
   const [layout, setLayout] = useState<"split" | "unified">(mode);
   const [ignoreWhitespace, setIgnore] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -159,10 +180,14 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
   const result = useMemo<DiffResult | { error: string }>(() => {
     try {
       if (gitPatch !== undefined) return buildPatchRows(gitPatch);
-      if (before.length + after.length > 800000) return { error: "文档较大，双版本合计超过 800,000 字符；请下载原文，使用本地差异工具审阅。" };
+      if (before.length + after.length > 800000)
+        return { error: "文档较大，双版本合计超过 800,000 字符；请下载原文，使用本地差异工具审阅。" };
       return buildDiffRows(before, after, ignoreWhitespace);
     } catch (e) {
-      return { error: gitPatch !== undefined ? "Git 差异超出预览范围或格式不完整。" : e instanceof Error ? e.message : String(e) };
+      return {
+        error:
+          gitPatch !== undefined ? "Git 差异超出预览范围或格式不完整。" : e instanceof Error ? e.message : String(e),
+      };
     }
   }, [before, after, ignoreWhitespace, gitPatch]);
   const error = "error" in result ? result.error : null;
@@ -190,7 +215,13 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
     const next = (cursor + delta + changed.length) % changed.length;
     setCursor(next);
     setShowAll(true);
-    setTimeout(() => host.current?.querySelector(`[data-review-row="${changed[next]}"]`)?.scrollIntoView?.({ block: "center", behavior: "smooth" }), 0);
+    setTimeout(
+      () =>
+        host.current
+          ?.querySelector(`[data-review-row="${changed[next]}"]`)
+          ?.scrollIntoView?.({ block: "center", behavior: "smooth" }),
+      0,
+    );
   };
   const choose = (side: "old" | "new", line: number | null | undefined) => {
     if (!line) return;
@@ -198,7 +229,12 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
     onLineSelect?.({ side, line, path });
   };
   const fileName = path.split("/").at(-1) ?? path;
-  const empty = gitPatch && /^(?:Binary files |GIT binary patch)/mu.test(gitPatch) ? "二进制文件，可查看路径和状态。" : gitPatch ? "只有文件属性或路径发生变化。" : "没有文本差异。";
+  const empty =
+    gitPatch && /^(?:Binary files |GIT binary patch)/mu.test(gitPatch)
+      ? "二进制文件，可查看路径和状态。"
+      : gitPatch
+        ? "只有文件属性或路径发生变化。"
+        : "没有文本差异。";
   const labels = comparison?.labels;
   const modeControl = (
     <Segmented<"split" | "unified">
@@ -222,7 +258,11 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
     />
   );
   return (
-    <section className={`hu-review-diff${comparison ? " hu-review-comparison" : ""}`} aria-label={comparison ? `差异 ${path}` : `差异审查 ${path}`} ref={host}>
+    <section
+      className={`hu-review-diff${comparison ? " hu-review-comparison" : ""}`}
+      aria-label={comparison ? `差异 ${path}` : `差异审查 ${path}`}
+      ref={host}
+    >
       <header className="hu-review-header">
         <div className="hu-review-file">
           {comparison ? <FileIcon name={path} /> : <GitCompareArrows size={16} aria-hidden />}
@@ -299,7 +339,12 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
           {visible.map((v) => {
             if ("fold" in v)
               return (
-                <button key={`f${v.start}`} type="button" className="hu-review-fold" onClick={() => setExpanded({ ...expanded, [v.start]: true })}>
+                <button
+                  key={`f${v.start}`}
+                  type="button"
+                  className="hu-review-fold"
+                  onClick={() => setExpanded({ ...expanded, [v.start]: true })}
+                >
                   展开 {v.count} 行未更改内容
                 </button>
               );
@@ -307,12 +352,24 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
             if (layout === "split") {
               const r = row as SplitRow;
               return (
-                <div className={`hu-review-split-row ${r.kind} ${changed[cursor] === index ? "hu-review-current" : ""}`} key={index} data-review-row={index}>
-                  <div className={`hu-review-side ${r.old === undefined ? "hu-review-void" : ""} ${r.kind === "remove" || r.kind === "change" ? "removed" : ""}`}>
+                <div
+                  className={`hu-review-split-row ${r.kind} ${changed[cursor] === index ? "hu-review-current" : ""}`}
+                  key={index}
+                  data-review-row={index}
+                >
+                  <div
+                    className={`hu-review-side ${r.old === undefined ? "hu-review-void" : ""} ${r.kind === "remove" || r.kind === "change" ? "removed" : ""}`}
+                  >
                     {comparison ? (
                       <i aria-hidden="true">{r.old !== undefined && r.kind !== "same" ? "−" : " "}</i>
                     ) : (
-                      <button type="button" className={selected?.side === "old" && selected.line === r.left ? "selected" : ""} onClick={() => choose("old", r.left)} disabled={!r.left} aria-label={`旧版本第 ${r.left || 0} 行`}>
+                      <button
+                        type="button"
+                        className={selected?.side === "old" && selected.line === r.left ? "selected" : ""}
+                        onClick={() => choose("old", r.left)}
+                        disabled={!r.left}
+                        aria-label={`旧版本第 ${r.left || 0} 行`}
+                      >
                         {r.left || ""}
                       </button>
                     )}
@@ -320,11 +377,19 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
                       <Inline oldText={r.old} newText={r.new} side="old" />
                     </code>
                   </div>
-                  <div className={`hu-review-side ${r.new === undefined ? "hu-review-void" : ""} ${r.kind === "add" || r.kind === "change" ? "added" : ""}`}>
+                  <div
+                    className={`hu-review-side ${r.new === undefined ? "hu-review-void" : ""} ${r.kind === "add" || r.kind === "change" ? "added" : ""}`}
+                  >
                     {comparison ? (
                       <i aria-hidden="true">{r.new !== undefined && r.kind !== "same" ? "+" : " "}</i>
                     ) : (
-                      <button type="button" className={selected?.side === "new" && selected.line === r.right ? "selected" : ""} onClick={() => choose("new", r.right)} disabled={!r.right} aria-label={`新版本第 ${r.right || 0} 行`}>
+                      <button
+                        type="button"
+                        className={selected?.side === "new" && selected.line === r.right ? "selected" : ""}
+                        onClick={() => choose("new", r.right)}
+                        disabled={!r.right}
+                        aria-label={`新版本第 ${r.right || 0} 行`}
+                      >
                         {r.right || ""}
                       </button>
                     )}
@@ -337,9 +402,17 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
             }
             const r = row as UnifiedRow;
             return (
-              <div className={`hu-review-unified-row ${r.kind} ${changed[cursor] === index ? "hu-review-current" : ""}`} data-review-row={index} key={index}>
+              <div
+                className={`hu-review-unified-row ${r.kind} ${changed[cursor] === index ? "hu-review-current" : ""}`}
+                data-review-row={index}
+                key={index}
+              >
                 {comparison ? null : (
-                  <button type="button" onClick={() => choose(r.kind === "remove" ? "old" : "new", r.kind === "remove" ? r.left : r.right)} aria-label={`差异第 ${r.right || r.left} 行`}>
+                  <button
+                    type="button"
+                    onClick={() => choose(r.kind === "remove" ? "old" : "new", r.kind === "remove" ? r.left : r.right)}
+                    aria-label={`差异第 ${r.right || r.left} 行`}
+                  >
                     <span>{r.left || ""}</span>
                     <span>{r.right || ""}</span>
                   </button>
@@ -354,12 +427,25 @@ export function ReviewDiff({ before = "", after = "", path = "document.md", mode
       {comparison ? null : (
         <footer className="hu-review-footer">
           <span>
-            {selected ? `${selected.side === "old" ? "旧" : "新"}版本 · 第 ${selected.line} 行` : "选择行号定位审查位置"}
+            {selected
+              ? `${selected.side === "old" ? "旧" : "新"}版本 · 第 ${selected.line} 行`
+              : "选择行号定位审查位置"}
             {cursor >= 0 && changed.length ? ` · 更改 ${cursor + 1}/${changed.length}` : ""}
           </span>
           <div className="hu-flex-fill" />
-          <CopyFeedbackButton label="复制补丁" text="复制补丁" value={patch} writeText={writeClipboard} disabled={!!error} successMessage="已复制补丁。" />
-          <Button icon={Download} disabled={!!error} onClick={() => save(`${path.replaceAll("/", "_")}.patch`, patch())}>
+          <CopyFeedbackButton
+            label="复制补丁"
+            text="复制补丁"
+            value={patch}
+            writeText={writeClipboard}
+            disabled={!!error}
+            successMessage="已复制补丁。"
+          />
+          <Button
+            icon={Download}
+            disabled={!!error}
+            onClick={() => save(`${path.replaceAll("/", "_")}.patch`, patch())}
+          >
             导出补丁
           </Button>
         </footer>

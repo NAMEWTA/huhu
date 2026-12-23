@@ -9,7 +9,14 @@ function isContinuation(byte: number) {
 
 export function unavailableOutput(cursor: number, endCursor: number) {
   if (cursor > endCursor) throw errors.invalidInput("输出游标超出已接收的字节");
-  return { fromCursor: endCursor, nextCursor: endCursor, endCursor, skippedBytes: endCursor - cursor, truncated: endCursor > 0, text: "" };
+  return {
+    fromCursor: endCursor,
+    nextCursor: endCursor,
+    endCursor,
+    skippedBytes: endCursor - cursor,
+    truncated: endCursor > 0,
+    text: "",
+  };
 }
 
 /** Cursors count emitted UTF-8 bytes, including U+FFFD for malformed input. */
@@ -83,6 +90,13 @@ export class ExecOutput {
     const first = Math.min(bytes.length, retentionBytes - offset);
     this.ring.copy(bytes, 0, offset, offset + first);
     if (first < bytes.length) this.ring.copy(bytes, first, 0, bytes.length - first);
-    return { fromCursor: from, nextCursor: next, endCursor, skippedBytes: from - cursor, truncated: oldest > 0, text: bytes.toString("utf8") };
+    return {
+      fromCursor: from,
+      nextCursor: next,
+      endCursor,
+      skippedBytes: from - cursor,
+      truncated: oldest > 0,
+      text: bytes.toString("utf8"),
+    };
   }
 }

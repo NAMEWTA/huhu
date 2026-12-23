@@ -1,5 +1,12 @@
 import { readdirSync } from "node:fs";
-import { parseFrontmatter, versionOf, type Entity, type OpRecord, type SemanticRepository, type VaultFiles } from "@huhu/vault";
+import {
+  parseFrontmatter,
+  versionOf,
+  type Entity,
+  type OpRecord,
+  type SemanticRepository,
+  type VaultFiles,
+} from "@huhu/vault";
 import { z } from "zod";
 import { HuhuError, isId, TaskDeletionOutcome, TaskFolderDeletePreviewResult } from "@huhu/contracts";
 import { TASK_FOLDERS_PATH } from "./folders.js";
@@ -78,7 +85,13 @@ export class TaskRecovery {
     const orderRecoveryIds = new Set<string>();
     try {
       for (const { record } of this.list()) {
-        if (record.recoveryProblem || record.items.some(({ phase, result, cleaned }) => phase === "attempting" || result?.status === "uncertain" || (result?.status === "removed" && !cleaned))) {
+        if (
+          record.recoveryProblem ||
+          record.items.some(
+            ({ phase, result, cleaned }) =>
+              phase === "attempting" || result?.status === "uncertain" || (result?.status === "removed" && !cleaned),
+          )
+        ) {
           for (const id of record.relatedIds) ids.add(id);
           for (const { id } of record.items) ids.add(id);
         }
@@ -89,7 +102,8 @@ export class TaskRecovery {
         if (order) orderOperations.push(operation);
         for (const step of operation.steps) {
           if (step.path === TASK_FOLDERS_PATH) continue;
-          if (typeof step.entityId !== "string" || !isId(step.entityId, "task")) return { ids, all: true, orderOperations, orderRecoveryIds };
+          if (typeof step.entityId !== "string" || !isId(step.entityId, "task"))
+            return { ids, all: true, orderOperations, orderRecoveryIds };
           ids.add(step.entityId);
           if (order && operation.state === "needs_attention") orderRecoveryIds.add(step.entityId);
         }
@@ -110,9 +124,15 @@ export class TaskRecovery {
         const entity = step.entityId && byId.get(step.entityId);
         if (!entity || !step.retained || entity.version === step.beforeVersion) continue;
         const original = this.repo.operations.retainedOriginal(step);
-        if (!original) throw new HuhuError("WRITE_PARTIAL", "无法核对排序或移动前的位置，请查看待恢复操作", { details: { opId: operation.opId, taskId: entity.id } });
+        if (!original)
+          throw new HuhuError("WRITE_PARTIAL", "无法核对排序或移动前的位置，请查看待恢复操作", {
+            details: { opId: operation.opId, taskId: entity.id },
+          });
         const { data } = parseFrontmatter(original.toString("utf8"));
-        byId.set(entity.id, { ...entity, data: { ...entity.data, folderId: data["folderId"] ?? null, order: data["order"] ?? 0 } });
+        byId.set(entity.id, {
+          ...entity,
+          data: { ...entity.data, folderId: data["folderId"] ?? null, order: data["order"] ?? 0 },
+        });
       }
     }
     return [...byId.values()];

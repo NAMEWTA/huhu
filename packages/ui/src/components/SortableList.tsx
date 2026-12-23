@@ -1,5 +1,14 @@
 import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { MOTION_TOKENS, springEasing, useMotionPolicy } from "./motion.js";
 import { IconButton } from "./ui.js";
 
@@ -143,7 +152,8 @@ function scrollParent(from: HTMLElement): HTMLElement {
 
 function scrollBounds(scroller: HTMLElement): { top: number; bottom: number } {
   const document = scroller.ownerDocument;
-  if (scroller === document.documentElement || scroller === document.scrollingElement || scroller === document.body) return { top: 0, bottom: document.defaultView?.innerHeight ?? 0 };
+  if (scroller === document.documentElement || scroller === document.scrollingElement || scroller === document.body)
+    return { top: 0, bottom: document.defaultView?.innerHeight ?? 0 };
   const rect = scroller.getBoundingClientRect();
   return { top: rect.top, bottom: rect.bottom };
 }
@@ -211,7 +221,10 @@ export function useSortable(options: UseSortableOptions) {
       const delta = oldTop - (element.getBoundingClientRect().top + scroll);
       if (!delta) continue;
       if (id === raised) element.style.zIndex = "2";
-      const animation = element.animate({ translate: [`0px ${delta}px`, "0px 0px"] }, { duration: MOTION_TOKENS.move, easing: springEasing(id === raised ? "settle" : "smooth") });
+      const animation = element.animate(
+        { translate: [`0px ${delta}px`, "0px 0px"] },
+        { duration: MOTION_TOKENS.move, easing: springEasing(id === raised ? "settle" : "smooth") },
+      );
       flips.current.add(animation);
       void animation.finished
         .catch(() => undefined)
@@ -237,8 +250,16 @@ export function useSortable(options: UseSortableOptions) {
     const fresh = (at: number, fromKey: string) => Date.now() - at < PENDING_LIFETIME && fromKey !== orderKey;
     if (focusOn && fresh(focusOn.at, focusOn.fromKey)) {
       const item = findItem(container, focusOn.id);
-      const pick = (kind: "handle" | "up" | "down") => item?.querySelector<HTMLElement>(kind === "handle" ? "[data-sortable-handle]" : `[data-sortable-move="${kind}"]`);
-      const order = focusOn.target === "handle" ? (["handle"] as const) : focusOn.target === "up" ? (["up", "down", "handle"] as const) : (["down", "up", "handle"] as const);
+      const pick = (kind: "handle" | "up" | "down") =>
+        item?.querySelector<HTMLElement>(
+          kind === "handle" ? "[data-sortable-handle]" : `[data-sortable-move="${kind}"]`,
+        );
+      const order =
+        focusOn.target === "handle"
+          ? (["handle"] as const)
+          : focusOn.target === "up"
+            ? (["up", "down", "handle"] as const)
+            : (["down", "up", "handle"] as const);
       const target = order.map(pick).find((element) => element && !(element as HTMLButtonElement).disabled);
       target?.focus({ preventScroll: true });
       // Keep the whole moved row visible before measuring the new positions.
@@ -247,14 +268,24 @@ export function useSortable(options: UseSortableOptions) {
     if (flipFrom && fresh(flipFrom.at, flipFrom.fromKey)) flip(container, flipFrom, focusOn?.id);
   }, [orderKey]);
 
-  function propose(id: string, from: number, to: number, source: SortableMove["source"], before: Snapshot | null, focus: PendingFocus["target"]) {
+  function propose(
+    id: string,
+    from: number,
+    to: number,
+    source: SortableMove["source"],
+    before: Snapshot | null,
+    focus: PendingFocus["target"],
+  ) {
     const { ids: current, labelFor, onReorder } = latest.current;
     const next = moved(current, from, to);
     const move: SortableMove = { id, from, to, source };
     pendingFlip.current = before;
     pendingFocus.current = { id, target: focus, at: Date.now(), fromKey: current.join("\u0000") };
     onReorder(next, move);
-    announce(announcements().moved(labelFor(id), to + 1, next.length, move, next), source === "pointer" ? 0 : REFOCUS_ANNOUNCE_DELAY);
+    announce(
+      announcements().moved(labelFor(id), to + 1, next.length, move, next),
+      source === "pointer" ? 0 : REFOCUS_ANNOUNCE_DELAY,
+    );
   }
 
   function step(id: string, offset: -1 | 1, source: "keyboard" | "button", focus: PendingFocus["target"]) {
@@ -275,7 +306,11 @@ export function useSortable(options: UseSortableOptions) {
     active.target = target;
     const next = slots[source + 1];
     const previous = slots[source - 1];
-    const gap = next ? next.top - (origin.top + origin.height) : previous ? origin.top - (previous.top + previous.height) : 0;
+    const gap = next
+      ? next.top - (origin.top + origin.height)
+      : previous
+        ? origin.top - (previous.top + previous.height)
+        : 0;
     const distance = origin.height + gap;
     slots.forEach((slot, index) => {
       if (index === source) {
@@ -292,8 +327,10 @@ export function useSortable(options: UseSortableOptions) {
     const { top, bottom } = scrollBounds(active.scroller);
     const zone = Math.min(active.slots[active.source]!.height, (bottom - top) / 3);
     if (zone <= 0) return 0;
-    if (active.clientY < top + zone) return -Math.min(2, (top + zone - active.clientY) / zone) * EDGE_SCROLL_SPEED * elapsed;
-    if (active.clientY > bottom - zone) return Math.min(2, (active.clientY - (bottom - zone)) / zone) * EDGE_SCROLL_SPEED * elapsed;
+    if (active.clientY < top + zone)
+      return -Math.min(2, (top + zone - active.clientY) / zone) * EDGE_SCROLL_SPEED * elapsed;
+    if (active.clientY > bottom - zone)
+      return Math.min(2, (active.clientY - (bottom - zone)) / zone) * EDGE_SCROLL_SPEED * elapsed;
     return 0;
   }
 
@@ -334,7 +371,10 @@ export function useSortable(options: UseSortableOptions) {
     active.active = true;
     window.clearTimeout(active.timer);
     slots.forEach((slot, index) => {
-      slot.element.style.setProperty("--hu-sortable-shift-duration", index === active.source || still ? "var(--motion-instant)" : "var(--motion-spatial-fast)");
+      slot.element.style.setProperty(
+        "--hu-sortable-shift-duration",
+        index === active.source || still ? "var(--motion-instant)" : "var(--motion-spatial-fast)",
+      );
     });
     setLifted(active.id);
     announce(announcements().picked(labelFor(active.id), active.source + 1, current.length));
@@ -482,7 +522,14 @@ export function useSortable(options: UseSortableOptions) {
           if (gesture.current && gesture.current.handle === event.currentTarget) event.preventDefault();
         },
         onKeyDown: (event) => {
-          if ((event.key !== "ArrowUp" && event.key !== "ArrowDown") || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+          if (
+            (event.key !== "ArrowUp" && event.key !== "ArrowDown") ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey
+          )
+            return;
           event.preventDefault();
           step(id, event.key === "ArrowUp" ? -1 : 1, "keyboard", "handle");
         },
@@ -494,7 +541,9 @@ export function useSortable(options: UseSortableOptions) {
 
   return {
     containerRef,
-    containerProps: { "data-sortable-sorting": lifted === null ? undefined : "" } as { "data-sortable-sorting": "" | undefined },
+    containerProps: { "data-sortable-sorting": lifted === null ? undefined : "" } as {
+      "data-sortable-sorting": "" | undefined;
+    },
     controls,
     liveRegion: options.onAnnounce ? null : (
       <div className="hu-sortable-live" aria-live="polite" aria-atomic="true">
@@ -505,7 +554,15 @@ export function useSortable(options: UseSortableOptions) {
 }
 
 /** 手柄加上/下移按钮。调用方也可以只取需要的 props 自己组合。 */
-export function SortableControls({ controls, label, buttons = true }: { controls: SortableItemControls; label: string; buttons?: boolean }) {
+export function SortableControls({
+  controls,
+  label,
+  buttons = true,
+}: {
+  controls: SortableItemControls;
+  label: string;
+  buttons?: boolean;
+}) {
   return (
     <span className="hu-sortable-controls">
       <IconButton {...controls.handleProps} icon={GripVertical} label={`调整${label}的位置`} />
@@ -531,7 +588,17 @@ export interface SortableListProps<T> extends Omit<UseSortableOptions, "ids" | "
 }
 
 /** 用户自定顺序的列表：手柄长按/拖动、方向键、上/下移和读屏播报共用同一条提议顺序的路径。 */
-export function SortableList<T>({ items, getId, getLabel, renderItem, as = "ul", className = "", itemClassName = "", "aria-label": ariaLabel, ...options }: SortableListProps<T>) {
+export function SortableList<T>({
+  items,
+  getId,
+  getLabel,
+  renderItem,
+  as = "ul",
+  className = "",
+  itemClassName = "",
+  "aria-label": ariaLabel,
+  ...options
+}: SortableListProps<T>) {
   const labels = new Map(items.map((item) => [getId(item), getLabel(item)]));
   const sorting = useSortable({ ...options, ids: items.map(getId), labelFor: (id) => labels.get(id) ?? id });
   // ul, ol and div share the props used here; li and div are the matching item tags.
@@ -539,7 +606,12 @@ export function SortableList<T>({ items, getId, getLabel, renderItem, as = "ul",
   const Item = (as === "div" ? "div" : "li") as "div";
   return (
     <>
-      <List ref={sorting.containerRef} className={`hu-sortable-list ${className}`.trim()} aria-label={ariaLabel} {...sorting.containerProps}>
+      <List
+        ref={sorting.containerRef}
+        className={`hu-sortable-list ${className}`.trim()}
+        aria-label={ariaLabel}
+        {...sorting.containerProps}
+      >
         {items.map((item) => {
           const controls = sorting.controls(getId(item));
           return (

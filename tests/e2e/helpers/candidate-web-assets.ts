@@ -36,12 +36,26 @@ export async function verifyCandidateMissingWebEntry({ app, resources, confirmEn
   let childExited = false;
 
   await withFixtureCleanup(async () => {
-    for (const dir of [vault, env.HOME, env.XDG_RUNTIME_DIR, env.XDG_CONFIG_HOME, env.XDG_DATA_HOME, env.XDG_STATE_HOME, env.XDG_CACHE_HOME]) await mkdir(dir, { mode: 0o700 });
+    for (const dir of [
+      vault,
+      env.HOME,
+      env.XDG_RUNTIME_DIR,
+      env.XDG_CONFIG_HOME,
+      env.XDG_DATA_HOME,
+      env.XDG_STATE_HOME,
+      env.XDG_CACHE_HOME,
+    ])
+      await mkdir(dir, { mode: 0o700 });
     await cp(source, assets, { recursive: true, force: false, errorOnExist: true });
     utility = await app.evaluateHandle(
       ({ app: electronApp, utilityProcess }, { archive, entry, vault, env }): UtilityState => {
         if (electronApp.getAppPath() !== archive) throw new Error("当前桌面未使用已校验的候选 ASAR");
-        const child = utilityProcess.fork(entry, ["--vault", vault, "--create"], { cwd: vault, env, stdio: "ignore", serviceName: "huhu-web-assets-fixture" });
+        const child = utilityProcess.fork(entry, ["--vault", vault, "--create"], {
+          cwd: vault,
+          env,
+          stdio: "ignore",
+          serviceName: "huhu-web-assets-fixture",
+        });
         const state: UtilityState = { child, pid: child.pid };
         child.once("spawn", () => {
           state.pid = child.pid;
@@ -70,7 +84,9 @@ export async function verifyCandidateMissingWebEntry({ app, resources, confirmEn
         if (exitCode !== undefined) throw new Error(`隔离 Engine 提前退出 (${exitCode})`);
         return { pid, vaultId: ready?.vaultId, port: ready?.port };
       });
-    await expect.poll(identity, { timeout: 25_000 }).toMatchObject({ pid: expect.any(Number), vaultId: expect.any(String), port: expect.any(Number) });
+    await expect
+      .poll(identity, { timeout: 25_000 })
+      .toMatchObject({ pid: expect.any(Number), vaultId: expect.any(String), port: expect.any(Number) });
     const { pid, vaultId, port } = await identity();
     if (!pid || !vaultId || !port) throw new Error("隔离 Engine 缺少就绪身份");
     expect(pid).not.toBe(desktopEngine.pid);
@@ -82,17 +98,28 @@ export async function verifyCandidateMissingWebEntry({ app, resources, confirmEn
       const response = await fetch(`http://127.0.0.1:${ready.port}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${ready.rendererToken}`, "content-type": "application/json" },
-        body: JSON.stringify({ capability: "host.configure", input: { enabled: true, bind: "127.0.0.1", port: 0 }, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+        body: JSON.stringify({
+          capability: "host.configure",
+          input: { enabled: true, bind: "127.0.0.1", port: 0 },
+          requestId: crypto.randomUUID(),
+          idempotencyKey: crypto.randomUUID(),
+        }),
         signal: AbortSignal.timeout(10_000),
       });
-      const result = (await response.json()) as CapabilityResult<{ state: string; reason?: string; addresses?: { url: string }[] }>;
+      const result = (await response.json()) as CapabilityResult<{
+        state: string;
+        reason?: string;
+        addresses?: { url: string }[];
+      }>;
       if (!response.ok || !result.ok) throw new Error(`隔离 Engine 启动 Web 分享失败 (${response.status})`);
       const [address] = result.data.addresses ?? [];
-      if (result.data.state !== "running" || !address || !/^http:\/\/127\.0\.0\.1:\d+$/u.test(address.url)) throw new Error(`隔离 Engine 未开启回环分享 (${result.data.reason ?? result.data.state})`);
+      if (result.data.state !== "running" || !address || !/^http:\/\/127\.0\.0\.1:\d+$/u.test(address.url))
+        throw new Error(`隔离 Engine 未开启回环分享 (${result.data.reason ?? result.data.state})`);
       return address.url;
     });
     expect(origin).not.toBe(`http://127.0.0.1:${port}`);
-    const readRoute = () => fetch(`${origin}/notes/fixture.md`, { redirect: "error", signal: AbortSignal.timeout(8_000) });
+    const readRoute = () =>
+      fetch(`${origin}/notes/fixture.md`, { redirect: "error", signal: AbortSignal.timeout(8_000) });
     const expectedIndex = await readFile(index);
     expect(expectedIndex.length).toBeGreaterThan(0);
     const expectIndex = async () => {
@@ -176,7 +203,10 @@ export async function verifyCandidateMissingWebEntry({ app, resources, confirmEn
         const { pid, exitCode } = stopped;
         if (pid) await expect.poll(() => fixtureProcessRunning(pid), { timeout: 5_000 }).toBe(false);
         childExited = true;
-        await test.info().attach("gateway-web-assets-fixture-exit", { contentType: "application/json", body: JSON.stringify({ pid, exitCode }) });
+        await test.info().attach("gateway-web-assets-fixture-exit", {
+          contentType: "application/json",
+          body: JSON.stringify({ pid, exitCode }),
+        });
         expect(exitCode).toBe(0);
       },
     ],

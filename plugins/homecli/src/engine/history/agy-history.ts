@@ -21,7 +21,10 @@ export function agyDirectory(value: unknown, paths: PlatformPath): string | unde
 }
 
 function date(value: unknown) {
-  const time = typeof value === "number" ? new Date(value < 1e11 ? value * 1_000 : value) : new Date(typeof value === "string" ? value : "");
+  const time =
+    typeof value === "number"
+      ? new Date(value < 1e11 ? value * 1_000 : value)
+      : new Date(typeof value === "string" ? value : "");
   return Number.isNaN(time.getTime()) ? undefined : time.toISOString();
 }
 
@@ -36,7 +39,12 @@ export function parseAgyIndex(bytes: Buffer, paths: PlatformPath, entries = new 
       const title = prior?.title ?? text(row["display"] ?? row["content"]);
       const at = date(row["timestamp"] ?? row["created_at"]);
       const updated = at && (!prior?.at || at > prior.at) ? at : prior?.at;
-      entries.set(id, { id, directories: prior?.directories.length ? prior.directories : [cwd], ...(title && { title }), ...(updated && { at: updated }) });
+      entries.set(id, {
+        id,
+        directories: prior?.directories.length ? prior.directories : [cwd],
+        ...(title && { title }),
+        ...(updated && { at: updated }),
+      });
     } catch {
       // The log can include truncated, obsolete or partially written rows.
     }
@@ -49,7 +57,8 @@ function databaseSummaries(file: string, entries: Map<string, AgySummary>, id?: 
     if (!nativeAgyFile(file)) return;
     const db = new DatabaseSync(file, { readOnly: true });
     try {
-      const columns = "SELECT conversation_id, title, preview, last_modified_time, last_user_input_time, workspace_uris FROM conversation_summaries";
+      const columns =
+        "SELECT conversation_id, title, preview, last_modified_time, last_user_input_time, workspace_uris FROM conversation_summaries";
       const rows = id ? db.prepare(columns + " WHERE conversation_id = ?").iterate(id) : db.prepare(columns).iterate();
       for (const row of rows) {
         const key = text(row["conversation_id"]);
@@ -64,7 +73,12 @@ function databaseSummaries(file: string, entries: Map<string, AgySummary>, id?: 
         const prior = entries.get(key);
         const title = text(row["title"]) ?? text(row["preview"]) ?? prior?.title;
         const at = date(row["last_modified_time"]) ?? date(row["last_user_input_time"]) ?? prior?.at;
-        entries.set(key, { id: key, directories: directories.length ? directories : (prior?.directories ?? []), ...(title && { title }), ...(at && { at }) });
+        entries.set(key, {
+          id: key,
+          directories: directories.length ? directories : (prior?.directories ?? []),
+          ...(title && { title }),
+          ...(at && { at }),
+        });
       }
     } finally {
       db.close();
@@ -148,6 +162,14 @@ export function agySummaries(root: string, onlyId?: string) {
     const transcript = agyTranscriptPaths(root, id).find(nativeAgyFile);
     const summary = entries.get(id);
     const file = transcript ?? (summary && [db, index].find(nativeAgyFile));
-    return file ? [{ summary: summary ?? { id, directories: [] }, file, partial: !transcript || !isFullAgyTranscript(transcript) }] : [];
+    return file
+      ? [
+          {
+            summary: summary ?? { id, directories: [] },
+            file,
+            partial: !transcript || !isFullAgyTranscript(transcript),
+          },
+        ]
+      : [];
   });
 }

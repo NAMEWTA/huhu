@@ -16,9 +16,14 @@ const ALLOW = [
   [/\.(test|spec)\.tsx?$/, "测试夹具"],
   [/^(tests|scripts|temp|\.agents|\.claude)\//, "非界面代码"],
 ];
-const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "--", "*.css", "*.ts", "*.tsx"], { encoding: "utf8" })
+const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "--", "*.css", "*.ts", "*.tsx"], {
+  encoding: "utf8",
+})
   .split("\n")
-  .filter((f) => f && !f.startsWith("packages/editor/src/vendor/open-knowledge/") && f !== "packages/editor/src/ok/ok-globals.css");
+  .filter(
+    (f) =>
+      f && !f.startsWith("packages/editor/src/vendor/open-knowledge/") && f !== "packages/editor/src/ok/ok-globals.css",
+  );
 const HEX = /(?<![\w&#/-])#[0-9a-fA-F]{3,8}\b/g;
 const FN = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/g;
 const bad = [];
@@ -40,7 +45,9 @@ for (const f of files) {
   });
 }
 if (bad.length) {
-  console.error(`界面代码里有 ${bad.length} 处硬编码颜色（请改用 token；确需例外就登记到 scripts/check-ui-colors.mjs 的 ALLOW）：\n${bad.slice(0, 40).join("\n")}`);
+  console.error(
+    `界面代码里有 ${bad.length} 处硬编码颜色（请改用 token；确需例外就登记到 scripts/check-ui-colors.mjs 的 ALLOW）：\n${bad.slice(0, 40).join("\n")}`,
+  );
   process.exit(1);
 }
 console.log("界面颜色检查：OK（没有硬编码颜色）");

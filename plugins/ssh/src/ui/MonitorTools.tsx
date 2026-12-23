@@ -4,7 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import type { MonitorTool, MonitorToolResult } from "../shared/monitoring.js";
 import { SshTerminal } from "./SshTerminal.js";
 
-export function MonitorTools({ presentation, hostId, shellId, name, onClose }: { hostId: string; shellId: string; name: string; presentation?: DialogPresentation; onClose?(): void }) {
+export function MonitorTools({
+  presentation,
+  hostId,
+  shellId,
+  name,
+  onClose,
+}: {
+  hostId: string;
+  shellId: string;
+  name: string;
+  presentation?: DialogPresentation;
+  onClose?(): void;
+}) {
   const engine = useEngine();
   const [tool, select] = useState<MonitorTool>("processes");
   const [refresh, setRefresh] = useState(0);
@@ -34,14 +46,20 @@ export function MonitorTools({ presentation, hostId, shellId, name, onClose }: {
 
   useEffect(() => {
     const request = new AbortController();
-    void engine.call<MonitorToolResult>("ssh.monitor.tools.read", { hostId, shellId, tool, sudo }, { write: true, signal: request.signal }).then(
-      (value) => {
-        if (!request.signal.aborted) setResult(value);
-      },
-      (cause: unknown) => {
-        if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : "无法读取服务器状态");
-      },
-    );
+    void engine
+      .call<MonitorToolResult>(
+        "ssh.monitor.tools.read",
+        { hostId, shellId, tool, sudo },
+        { write: true, signal: request.signal },
+      )
+      .then(
+        (value) => {
+          if (!request.signal.aborted) setResult(value);
+        },
+        (cause: unknown) => {
+          if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : "无法读取服务器状态");
+        },
+      );
     return () => request.abort();
   }, [engine, hostId, shellId, tool, refresh, sudo]);
   const current = result?.tool === tool ? result : undefined;
@@ -61,14 +79,26 @@ export function MonitorTools({ presentation, hostId, shellId, name, onClose }: {
     const origin = { hostId, shellId, sudo };
     try {
       if (kind === "terminate") {
-        await engine.call("ssh.monitor.tools.process.terminate", { ...origin, pid: Number(row.id), name: row.name, startTicks: row.startTicks }, options);
+        await engine.call(
+          "ssh.monitor.tools.process.terminate",
+          { ...origin, pid: Number(row.id), name: row.name, startTicks: row.startTicks },
+          options,
+        );
         setTerminate(undefined);
         read("processes");
       } else if (kind === "logs") {
-        const text = await engine.call<{ stdout: string; stderr: string }>("ssh.monitor.tools.container.logs", { ...origin, containerId: row.id }, { signal: request.signal });
+        const text = await engine.call<{ stdout: string; stderr: string }>(
+          "ssh.monitor.tools.container.logs",
+          { ...origin, containerId: row.id },
+          { signal: request.signal },
+        );
         if (!request.signal.aborted) setLogs({ name: row.name, ...text });
       } else {
-        const { id } = await engine.call<{ id: string }>("ssh.monitor.tools.container.shell", { ...origin, containerId: row.id }, options);
+        const { id } = await engine.call<{ id: string }>(
+          "ssh.monitor.tools.container.shell",
+          { ...origin, containerId: row.id },
+          options,
+        );
         closeContainer();
         containerId.current = id;
         if (request.signal.aborted) closeContainer();
@@ -107,7 +137,9 @@ export function MonitorTools({ presentation, hostId, shellId, name, onClose }: {
         </Button>
       </div>
       {current?.message && <p role="alert">{current.message}</p>}
-      {current?.state === "ready" && <p role="status">{current.rows.length ? `已读取 ${current.rows.length} 条` : "没有可读取的条目"}</p>}
+      {current?.state === "ready" && (
+        <p role="status">{current.rows.length ? `已读取 ${current.rows.length} 条` : "没有可读取的条目"}</p>
+      )}
       {current?.rows.length ? (
         <ul>
           {current.rows.map((row) => (
@@ -129,10 +161,18 @@ export function MonitorTools({ presentation, hostId, shellId, name, onClose }: {
               )}
               {current.tool === "containers" && (
                 <>
-                  <Button disabled={working} aria-label={`容器日志 ${row.name}`} onClick={() => void perform("logs", row)}>
+                  <Button
+                    disabled={working}
+                    aria-label={`容器日志 ${row.name}`}
+                    onClick={() => void perform("logs", row)}
+                  >
                     日志
                   </Button>
-                  <Button disabled={working} aria-label={`容器终端 ${row.name}`} onClick={() => void perform("shell", row)}>
+                  <Button
+                    disabled={working}
+                    aria-label={`容器终端 ${row.name}`}
+                    onClick={() => void perform("shell", row)}
+                  >
                     容器终端
                   </Button>
                 </>
@@ -192,7 +232,13 @@ export function MonitorTools({ presentation, hostId, shellId, name, onClose }: {
               }}
             >
               <div className="ssh-console-panel" style={{ height: "48vh" }}>
-                <SshTerminal key={container.id} baseUrl={engine.endpoint.baseUrl} token={terminalToken(engine.endpoint)} sessionId={container.id} ariaLabel="Docker 容器终端" />
+                <SshTerminal
+                  key={container.id}
+                  baseUrl={engine.endpoint.baseUrl}
+                  token={terminalToken(engine.endpoint)}
+                  sessionId={container.id}
+                  ariaLabel="Docker 容器终端"
+                />
               </div>
             </Dialog>
           )
@@ -202,7 +248,14 @@ export function MonitorTools({ presentation, hostId, shellId, name, onClose }: {
   );
   if (onClose)
     return (
-      <Dialog {...(presentation ?? { open: true })} title="服务器工具" description={name} error={error} onClose={onClose} actions={refreshButton}>
+      <Dialog
+        {...(presentation ?? { open: true })}
+        title="服务器工具"
+        description={name}
+        error={error}
+        onClose={onClose}
+        actions={refreshButton}
+      >
         {body}
       </Dialog>
     );

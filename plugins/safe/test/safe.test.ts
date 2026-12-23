@@ -3,7 +3,20 @@ import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os, { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -27,8 +40,15 @@ const deriveWithoutGate = deriveKek;
 const local = { subject: "desktop", check: () => undefined };
 
 function leaseDir(root: string) {
-  const cache = process.platform === "win32" ? "AppData/Local" : process.platform === "darwin" ? "Library/Caches" : ".cache";
-  return path.join(os.userInfo().homedir, cache, "huhu", "safe-export-leases", createHash("sha256").update(realpathSync.native(root)).digest("hex"));
+  const cache =
+    process.platform === "win32" ? "AppData/Local" : process.platform === "darwin" ? "Library/Caches" : ".cache";
+  return path.join(
+    os.userInfo().homedir,
+    cache,
+    "huhu",
+    "safe-export-leases",
+    createHash("sha256").update(realpathSync.native(root)).digest("hex"),
+  );
 }
 
 function currentSession(safe: Safe) {
@@ -37,7 +57,12 @@ function currentSession(safe: Safe) {
 }
 
 function personalEntry(safe: Safe, password: string) {
-  return CreateEntry.parse({ session: currentSession(safe), expectedRevision: 0, name: "Synthetic account", accounts: [{ account: "fixture", password }] });
+  return CreateEntry.parse({
+    session: currentSession(safe),
+    expectedRevision: 0,
+    name: "Synthetic account",
+    accounts: [{ account: "fixture", password }],
+  });
 }
 
 function setup() {
@@ -182,7 +207,13 @@ describe("设置与解锁", () => {
     const current = path.join(dir, "current");
     const ring = JSON.parse(readFileSync(path.join(current, "keyring.json"), "utf8")) as { vaultKeyId: string };
     expect(ring).toMatchObject({ format: 1 });
-    expect(JSON.parse(readFileSync(path.join(current, "manifest.json"), "utf8"))).toMatchObject({ format: 1, vaultKeyId: ring.vaultKeyId, revision: 0, entries: {}, tags: null });
+    expect(JSON.parse(readFileSync(path.join(current, "manifest.json"), "utf8"))).toMatchObject({
+      format: 1,
+      vaultKeyId: ring.vaultKeyId,
+      revision: 0,
+      entries: {},
+      tags: null,
+    });
     const reopened = makeSafe();
     expect(reopened.status()).toMatchObject({ initialized: true, locked: true, generation: 0 });
     await reopened.unlock(PW);
@@ -210,32 +241,44 @@ describe("设置与解锁", () => {
     expect(readFileSync(ring)).toEqual(original);
     await safe.unlock(PW);
   });
-  test.each(["仅有旧环", "新旧环混合", "清单损坏"] as const)("%s 拒绝解锁、初始化和导出，磁盘逐字节不变", async (scenario) => {
-    const { safe, root, dir, files } = setup();
-    if (scenario === "仅有旧环") {
-      await writeLegacyItem(root, { masterPassword: PW, value: "retired-test-item", type: "token", allowedModules: ["ssh"] });
-    } else {
-      await safe.setup(PW);
-      await safe.createEntry(personalEntry(safe, "fixture"), local);
-      safe.lock();
-      if (scenario === "新旧环混合") {
-        const old = setup();
-        await writeLegacyItem(old.root, { masterPassword: PW, value: "old", type: "token", allowedModules: [] });
-        writeFileSync(path.join(dir, "keyring.json"), readFileSync(path.join(old.dir, "keyring.json")));
-      } else writeFileSync(path.join(dir, "current", "manifest.json"), "{damaged");
-    }
-    const bytes = () =>
-      readdirSync(dir, { recursive: true, withFileTypes: true })
-        .filter((item) => item.isFile())
-        .map((item) => [path.join(item.parentPath, item.name), readFileSync(path.join(item.parentPath, item.name))]);
-    const before = bytes();
-    expect(safe.status()).toMatchObject({ initialized: true, locked: true, corrupt: true });
-    for (const call of [() => safe.unlock(PW), () => safe.setup(PW), () => withSafePackageSnapshot(files, async () => undefined)]) {
-      await expect(call()).rejects.toThrow(scenario === "清单损坏" ? /manifest.json.*损坏/ : /旧格式/);
-      expect(bytes()).toEqual(before);
-    }
-    if (scenario === "仅有旧环") expect(existsSync(path.join(dir, "current"))).toBe(false);
-  });
+  test.each(["仅有旧环", "新旧环混合", "清单损坏"] as const)(
+    "%s 拒绝解锁、初始化和导出，磁盘逐字节不变",
+    async (scenario) => {
+      const { safe, root, dir, files } = setup();
+      if (scenario === "仅有旧环") {
+        await writeLegacyItem(root, {
+          masterPassword: PW,
+          value: "retired-test-item",
+          type: "token",
+          allowedModules: ["ssh"],
+        });
+      } else {
+        await safe.setup(PW);
+        await safe.createEntry(personalEntry(safe, "fixture"), local);
+        safe.lock();
+        if (scenario === "新旧环混合") {
+          const old = setup();
+          await writeLegacyItem(old.root, { masterPassword: PW, value: "old", type: "token", allowedModules: [] });
+          writeFileSync(path.join(dir, "keyring.json"), readFileSync(path.join(old.dir, "keyring.json")));
+        } else writeFileSync(path.join(dir, "current", "manifest.json"), "{damaged");
+      }
+      const bytes = () =>
+        readdirSync(dir, { recursive: true, withFileTypes: true })
+          .filter((item) => item.isFile())
+          .map((item) => [path.join(item.parentPath, item.name), readFileSync(path.join(item.parentPath, item.name))]);
+      const before = bytes();
+      expect(safe.status()).toMatchObject({ initialized: true, locked: true, corrupt: true });
+      for (const call of [
+        () => safe.unlock(PW),
+        () => safe.setup(PW),
+        () => withSafePackageSnapshot(files, async () => undefined),
+      ]) {
+        await expect(call()).rejects.toThrow(scenario === "清单损坏" ? /manifest.json.*损坏/ : /旧格式/);
+        expect(bytes()).toEqual(before);
+      }
+      if (scenario === "仅有旧环") expect(existsSync(path.join(dir, "current"))).toBe(false);
+    },
+  );
   test("密码太短拒绝；设置后可解锁；重复设置拒绝", async () => {
     const { safe } = setup();
     await expect(safe.setup("short")).rejects.toMatchObject({ code: "INVALID_INPUT" });
@@ -251,8 +294,12 @@ describe("设置与解锁", () => {
     const { safe, advance } = setup();
     await safe.setup(PW);
     safe.lock();
-    for (let i = 0; i < 5; i++) await expect(safe.unlock("wrong-password-1")).rejects.toMatchObject({ code: "SAFE_BAD_PASSWORD" });
-    await expect(safe.unlock(PW)).rejects.toMatchObject({ code: "SAFE_BAD_PASSWORD", details: { cooldownSeconds: 30 } }); // 正确密码也被拒
+    for (let i = 0; i < 5; i++)
+      await expect(safe.unlock("wrong-password-1")).rejects.toMatchObject({ code: "SAFE_BAD_PASSWORD" });
+    await expect(safe.unlock(PW)).rejects.toMatchObject({
+      code: "SAFE_BAD_PASSWORD",
+      details: { cooldownSeconds: 30 },
+    }); // 正确密码也被拒
     expect(safe.status().cooldownSeconds).toBeGreaterThan(0);
     advance(31_000);
     await safe.unlock(PW);
@@ -262,7 +309,10 @@ describe("设置与解锁", () => {
     const { safe } = setup();
     await safe.setup(PW);
     safe.lock();
-    await expect(safe.listEntries(currentSession(safe), local)).rejects.toMatchObject({ code: "SAFE_LOCKED", recovery: [{ action: "unlock-safe", label: "解锁保险箱" }] });
+    await expect(safe.listEntries(currentSession(safe), local)).rejects.toMatchObject({
+      code: "SAFE_LOCKED",
+      recovery: [{ action: "unlock-safe", label: "解锁保险箱" }],
+    });
   });
   test("keyring 损坏 → 不可用且不覆盖文件", async () => {
     const { safe, dir } = setup();
@@ -281,9 +331,15 @@ describe("设置与解锁", () => {
     safe.lock();
     const file = path.join(dir, "current", "manifest.json");
     const valid = readFileSync(file);
-    const { checksum: _, ...manifest } = JSON.parse(readFileSync(file, "utf8")) as { checksum: string; revision: number };
+    const { checksum: _, ...manifest } = JSON.parse(readFileSync(file, "utf8")) as {
+      checksum: string;
+      revision: number;
+    };
     manifest.revision++;
-    const original = JSON.stringify({ ...manifest, checksum: createHash("sha256").update(JSON.stringify(manifest)).digest("hex") });
+    const original = JSON.stringify({
+      ...manifest,
+      checksum: createHash("sha256").update(JSON.stringify(manifest)).digest("hex"),
+    });
     writeFileSync(file, original);
     const contents = () =>
       readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -294,7 +350,9 @@ describe("设置与解锁", () => {
     expect(safe.status()).toMatchObject({ corrupt: true, locked: true, cooldownSeconds: 0 });
     const output = path.join(root, "invalid.zip");
     const exportPackage = vi.fn(async () => writeFileSync(output, "must not publish"));
-    await expect(withSafePackageSnapshot(new VaultFiles(root, undefined, true), exportPackage)).rejects.toThrow(/manifest.json.*损坏/);
+    await expect(withSafePackageSnapshot(new VaultFiles(root, undefined, true), exportPackage)).rejects.toThrow(
+      /manifest.json.*损坏/,
+    );
     expect(exportPackage).not.toHaveBeenCalled();
     expect(existsSync(output)).toBe(false);
     expect(() => safeGitSnapshots(files).capture()).toThrow(/manifest.json.*损坏/);
@@ -344,7 +402,9 @@ describe("自动锁定（ACC-SF-05）", () => {
       }
       return writeFile(...args);
     });
-    const write = expect(safe.createEntry(personalEntry(safe, "synthetic"), local)).rejects.toMatchObject({ code: "SAFE_LOCKED" });
+    const write = expect(safe.createEntry(personalEntry(safe, "synthetic"), local)).rejects.toMatchObject({
+      code: "SAFE_LOCKED",
+    });
     await reached.promise;
     const read = expect(safe.listEntries(currentSession(safe), local)).rejects.toMatchObject({ code: "SAFE_LOCKED" });
     safe.lock("leave");
@@ -364,7 +424,9 @@ describe("个人条目与旧数据保全", () => {
     const value = "synthetic-personal-marker";
     const created = await safe.createEntry(personalEntry(safe, value), local);
     const session = currentSession(safe);
-    expect(await safe.revealAccount(session, created.entryId, created.accountIds[0]!, local)).toEqual({ password: value });
+    expect(await safe.revealAccount(session, created.entryId, created.accountIds[0]!, local)).toEqual({
+      password: value,
+    });
     const detail = await safe.getEntry(session, created.entryId, local);
     expect(detail.accounts[0]?.hasPassword).toBe(true);
     expect(JSON.stringify(detail)).not.toContain(value);
@@ -409,12 +471,16 @@ describe("个人条目与旧数据保全", () => {
     const manifestFile = path.join(dir, "current", "manifest.json");
     const ringFile = path.join(dir, "current", "keyring.json");
     const before = [dataFile, manifestFile, ringFile].map((file) => readFileSync(file));
-    await expect(safe.changePassword("wrong-old-pass", "brand-new-password")).rejects.toMatchObject({ code: "SAFE_BAD_PASSWORD" });
+    await expect(safe.changePassword("wrong-old-pass", "brand-new-password")).rejects.toMatchObject({
+      code: "SAFE_BAD_PASSWORD",
+    });
     await safe.changePassword(PW, "brand-new-password");
     safe.lock();
     await expect(safe.unlock(PW)).rejects.toMatchObject({ code: "SAFE_BAD_PASSWORD" });
     await safe.unlock("brand-new-password");
-    expect(await safe.revealAccount(currentSession(safe), it.entryId, it.accountIds[0]!, local)).toEqual({ password: value });
+    expect(await safe.revealAccount(currentSession(safe), it.entryId, it.accountIds[0]!, local)).toEqual({
+      password: value,
+    });
     expect(readFileSync(dataFile)).toEqual(before[0]);
     expect(readFileSync(manifestFile)).toEqual(before[1]);
     expect(readFileSync(ringFile)).not.toEqual(before[2]);
@@ -497,7 +563,8 @@ describe("个人条目与旧数据保全", () => {
     const session = currentSession(safe);
     const { entryId } = await safe.createEntry(personalEntry(safe, "initial"), local);
     const file = (version: number) => files.abs(`.huhu/safe/current/entries/${entryId}-${version}.bin`);
-    const update = (expectedRevision: number) => safe.updateEntry({ session, entryId, expectedRevision, name: "版本" + expectedRevision }, local);
+    const update = (expectedRevision: number) =>
+      safe.updateEntry({ session, entryId, expectedRevision, name: "版本" + expectedRevision }, local);
     const first = signal(),
       second = signal(),
       release = signal(),
@@ -546,22 +613,37 @@ describe("个人条目与旧数据保全", () => {
       dirs.push(external);
       env[key] = external;
     }
-    const child = spawn(process.execPath, ["--import", pathToFileURL(tsx).href, fileURLToPath(new URL("./export-reader.ts", import.meta.url)), root, object(1)], {
-      env,
-      windowsHide: true,
-      timeout: 20_000,
-      stdio: ["ignore", "ignore", "pipe", "ipc"],
-    });
+    const child = spawn(
+      process.execPath,
+      [
+        "--import",
+        pathToFileURL(tsx).href,
+        fileURLToPath(new URL("./export-reader.ts", import.meta.url)),
+        root,
+        object(1),
+      ],
+      {
+        env,
+        windowsHide: true,
+        timeout: 20_000,
+        stdio: ["ignore", "ignore", "pipe", "ipc"],
+      },
+    );
     let error = "";
     child.stderr!.setEncoding("utf8").on("data", (chunk: string) => {
       error += chunk;
     });
     const closed = once(child, "close");
     try {
-      expect(await Promise.race([once(child, "message").then(([value]) => value), closed.then(() => error)])).toBe("selected");
+      expect(await Promise.race([once(child, "message").then(([value]) => value), closed.then(() => error)])).toBe(
+        "selected",
+      );
       const leases = readdirSync(leaseDir(root));
       expect(leases).toHaveLength(1);
-      expect(JSON.parse(readFileSync(path.join(leaseDir(root), leases[0]!), "utf8"))).toMatchObject({ pid: child.pid, createdAt: expect.any(Number) });
+      expect(JSON.parse(readFileSync(path.join(leaseDir(root), leases[0]!), "utf8"))).toMatchObject({
+        pid: child.pid,
+        createdAt: expect.any(Number),
+      });
       await safe.updateEntry({ session, entryId, expectedRevision: 1, name: "第二版" }, local);
       expect(existsSync(files.abs(object(1)))).toBe(true);
       expect(existsSync(files.abs(object(2)))).toBe(true);
@@ -594,33 +676,40 @@ describe("个人条目与旧数据保全", () => {
     expect(readdirSync(root)).toEqual([]);
   });
 
-  test.each(["无法查询", "位于库内", "缓存路径异常", "缓存目录链接到库内"])("系统用户目录%s时拒绝导出，独立发布保留旧密文", async (reason) => {
-    const { safe, files, root } = setup();
-    await safe.setup(PW);
-    const session = currentSession(safe);
-    const { entryId } = await safe.createEntry(personalEntry(safe, "initial"), local);
-    const info = os.userInfo();
-    const userInfo = vi.spyOn(os, "userInfo");
-    if (reason === "无法查询")
-      userInfo.mockImplementation(() => {
-        throw new Error("no profile");
-      });
-    else if (reason === "位于库内") userInfo.mockReturnValue({ ...info, homedir: root });
-    else {
-      const home = mkdtempSync(path.join(tmpdir(), "huhu-profile-"));
-      dirs.push(home);
-      userInfo.mockReturnValue({ ...info, homedir: home });
-      const base = path.dirname(leaseDir(root));
-      mkdirSync(path.dirname(base), { recursive: true });
-      if (reason === "缓存目录链接到库内") symlinkSync(root, base, process.platform === "win32" ? "junction" : "dir");
-      else writeFileSync(base, "occupied");
-    }
-    const before = readdirSync(root, { recursive: true });
-    await expect(withSafePackageSnapshot(new VaultFiles(root, undefined, true), async () => undefined)).rejects.toThrow();
-    expect(readdirSync(root, { recursive: true })).toEqual(before);
-    await safe.updateEntry({ session, entryId, expectedRevision: 1, name: "第二版" }, local);
-    expect([1, 2].map((revision) => existsSync(files.abs(`.huhu/safe/current/entries/${entryId}-${revision}.bin`)))).toEqual([true, true]);
-  });
+  test.each(["无法查询", "位于库内", "缓存路径异常", "缓存目录链接到库内"])(
+    "系统用户目录%s时拒绝导出，独立发布保留旧密文",
+    async (reason) => {
+      const { safe, files, root } = setup();
+      await safe.setup(PW);
+      const session = currentSession(safe);
+      const { entryId } = await safe.createEntry(personalEntry(safe, "initial"), local);
+      const info = os.userInfo();
+      const userInfo = vi.spyOn(os, "userInfo");
+      if (reason === "无法查询")
+        userInfo.mockImplementation(() => {
+          throw new Error("no profile");
+        });
+      else if (reason === "位于库内") userInfo.mockReturnValue({ ...info, homedir: root });
+      else {
+        const home = mkdtempSync(path.join(tmpdir(), "huhu-profile-"));
+        dirs.push(home);
+        userInfo.mockReturnValue({ ...info, homedir: home });
+        const base = path.dirname(leaseDir(root));
+        mkdirSync(path.dirname(base), { recursive: true });
+        if (reason === "缓存目录链接到库内") symlinkSync(root, base, process.platform === "win32" ? "junction" : "dir");
+        else writeFileSync(base, "occupied");
+      }
+      const before = readdirSync(root, { recursive: true });
+      await expect(
+        withSafePackageSnapshot(new VaultFiles(root, undefined, true), async () => undefined),
+      ).rejects.toThrow();
+      expect(readdirSync(root, { recursive: true })).toEqual(before);
+      await safe.updateEntry({ session, entryId, expectedRevision: 1, name: "第二版" }, local);
+      expect(
+        [1, 2].map((revision) => existsSync(files.abs(`.huhu/safe/current/entries/${entryId}-${revision}.bin`))),
+      ).toEqual([true, true]);
+    },
+  );
 
   test("无法解析或无权探测的租约保留旧对象，只清理明确失效的租约", async () => {
     const { safe, files, root } = setup();
@@ -628,7 +717,8 @@ describe("个人条目与旧数据保全", () => {
     const session = currentSession(safe);
     const { entryId } = await safe.createEntry(personalEntry(safe, "initial"), local);
     const old = files.abs(`.huhu/safe/current/entries/${entryId}-1.bin`);
-    const update = (expectedRevision: number) => safe.updateEntry({ session, entryId, expectedRevision, name: "版本" + expectedRevision }, local);
+    const update = (expectedRevision: number) =>
+      safe.updateEntry({ session, entryId, expectedRevision, name: "版本" + expectedRevision }, local);
     const dir = leaseDir(root);
     const file = path.join(dir, randomUUID() + ".lease");
     mkdirSync(dir, { recursive: true, mode: 0o700 });

@@ -71,27 +71,41 @@ engineTest(
       expect(issued.ok).toBe(true);
       const { token } = z.object({ token: z.string() }).parse(issued.ok ? issued.data : undefined);
       expect(await discovered(token)).toEqual([]);
-      expect(await call("plugins.setEnabled", { id: "mail", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
+      expect(await call("plugins.setEnabled", { id: "mail", enabled: false })).toMatchObject({
+        ok: true,
+        data: { runtimeState: "inactive" },
+      });
       expect(await entries(false)).toEqual([]);
       expect(await entries(true)).toEqual(active.map((entry) => ({ ...entry, availability: "plugin-disabled" })));
-      for (const name of names) expect(await call("gateway.update", { capability: name, exposed: true })).toMatchObject({ ok: true });
+      for (const name of names)
+        expect(await call("gateway.update", { capability: name, exposed: true })).toMatchObject({ ok: true });
       expect(await discovered(token)).toEqual([]);
-      expect(await call("mail.oauth.availability", {}, token)).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
+      expect(await call("mail.oauth.availability", {}, token)).toMatchObject({
+        ok: false,
+        error: { code: "PLUGIN_DISABLED" },
+      });
 
       await engine.shutdown();
       engine = await boot({ vaultPath: root });
       const selected = active.map((entry) => ({ ...entry, selected: true }));
       expect(await entries(true)).toEqual(selected.map((entry) => ({ ...entry, availability: "plugin-disabled" })));
       expect(await discovered(token)).toEqual([]);
-      expect(await call("plugins.setEnabled", { id: "mail", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
+      expect(await call("plugins.setEnabled", { id: "mail", enabled: true })).toMatchObject({
+        ok: true,
+        data: { runtimeState: "active" },
+      });
       expect(await entries(true)).toEqual(selected.map((entry) => ({ ...entry, exposed: true })));
       expect(await discovered(token)).toEqual(names);
-      expect(await call("mail.oauth.availability", {}, token)).toMatchObject({ ok: true, data: { gmail: false, outlook: false } });
+      expect(await call("mail.oauth.availability", {}, token)).toMatchObject({
+        ok: true,
+        data: { gmail: false, outlook: false },
+      });
     } finally {
       try {
         await engine?.shutdown();
       } finally {
-        if (path.dirname(root) === tmpdir() && path.basename(root).startsWith("huhu-mail-catalog-")) rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+        if (path.dirname(root) === tmpdir() && path.basename(root).startsWith("huhu-mail-catalog-"))
+          rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
       }
     }
   },

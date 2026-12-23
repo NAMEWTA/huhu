@@ -22,7 +22,12 @@ export function CompactTabs<T extends string>({ label, items, value, onChange }:
         const tabs = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
         const index = Array.from(tabs).indexOf(event.target as HTMLButtonElement);
         if (index < 0) return;
-        const targets: Record<string, number> = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1 };
+        const targets: Record<string, number> = {
+          ArrowLeft: index - 1,
+          ArrowRight: index + 1,
+          Home: 0,
+          End: tabs.length - 1,
+        };
         const next = targets[event.key];
         if (next === undefined) return;
         event.preventDefault();
@@ -30,7 +35,16 @@ export function CompactTabs<T extends string>({ label, items, value, onChange }:
       }}
     >
       {items.map((item, index) => (
-        <Button key={item.id} variant="ghost" controlSize="micro" role="tab" tabIndex={index === Math.max(selected, 0) ? 0 : -1} aria-selected={index === selected} data-testid={item.testId} onClick={() => onChange(item.id)}>
+        <Button
+          key={item.id}
+          variant="ghost"
+          controlSize="micro"
+          role="tab"
+          tabIndex={index === Math.max(selected, 0) ? 0 : -1}
+          aria-selected={index === selected}
+          data-testid={item.testId}
+          onClick={() => onChange(item.id)}
+        >
           {item.label}
         </Button>
       ))}

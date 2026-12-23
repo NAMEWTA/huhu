@@ -1,6 +1,17 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { closeSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  fstatSync,
+  fsyncSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { userInfo } from "node:os";
 import path from "node:path";
 import { z } from "zod";
@@ -37,7 +48,11 @@ export function checkedPath(files: Files, relative: string) {
   for (const part of segments) {
     current = path.join(current, part);
     const item = lstatSync(current, { throwIfNoEntry: false });
-    if (item && (item.isSymbolicLink() || (part === segments.at(-1) ? !item.isFile() || item.nlink !== 1 : !item.isDirectory()))) corrupt();
+    if (
+      item &&
+      (item.isSymbolicLink() || (part === segments.at(-1) ? !item.isFile() || item.nlink !== 1 : !item.isDirectory()))
+    )
+      corrupt();
   }
   return files.abs(relative);
 }
@@ -62,7 +77,10 @@ export function readWrapping(files: Files) {
 }
 
 function localFailure(): never {
-  throw failure("credential-storage-failed", "无法安全读写当前副本的 SSH 加密口令，请检查目录权限或仅本次输入登录密码。");
+  throw failure(
+    "credential-storage-failed",
+    "无法安全读写当前副本的 SSH 加密口令，请检查目录权限或仅本次输入登录密码。",
+  );
 }
 
 function readLocal(files: Files) {
@@ -73,8 +91,10 @@ function readLocal(files: Files) {
     const fd = openSync(file, "r");
     try {
       const stat = fstatSync(fd);
-      if (!stat.isFile() || stat.nlink !== 1 || entry.dev !== stat.dev || entry.ino !== stat.ino || stat.size > 16384) localFailure();
-      if (process.platform !== "win32" && (stat.uid !== process.getuid?.() || (stat.mode & 0o777) !== 0o600)) localFailure();
+      if (!stat.isFile() || stat.nlink !== 1 || entry.dev !== stat.dev || entry.ino !== stat.ino || stat.size > 16384)
+        localFailure();
+      if (process.platform !== "win32" && (stat.uid !== process.getuid?.() || (stat.mode & 0o777) !== 0o600))
+        localFailure();
       return readFileSync(fd, "utf8");
     } finally {
       closeSync(fd);
@@ -96,7 +116,10 @@ function saveLocal(files: Files, phrase: string) {
     try {
       if (process.platform === "win32") {
         const icacls = path.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "icacls.exe");
-        execFileSync(icacls, [temp, "/inheritance:r", "/grant:r", userInfo().username + ":F"], { windowsHide: true, stdio: "ignore" });
+        execFileSync(icacls, [temp, "/inheritance:r", "/grant:r", userInfo().username + ":F"], {
+          windowsHide: true,
+          stdio: "ignore",
+        });
       } else if ((fstatSync(fd).mode & 0o777) !== 0o600) localFailure();
       writeFileSync(fd, phrase, "utf8");
       fsyncSync(fd);
@@ -150,7 +173,10 @@ export class VaultKey {
   private async derive(phrase: string, item: Envelope) {
     const kek = await credentialCipher.derive(phrase, { ...settings, salt: item.salt });
     try {
-      const key = Buffer.from(credentialCipher.open(kek, Buffer.from(item.wrapped, "base64"), context(item.id)), "base64");
+      const key = Buffer.from(
+        credentialCipher.open(kek, Buffer.from(item.wrapped, "base64"), context(item.id)),
+        "base64",
+      );
       if (key.length !== 32) corrupt();
       return key;
     } catch {
@@ -179,7 +205,8 @@ export class VaultKey {
           this.loading = this.derive(phrase, item)
             .then((key) => {
               try {
-                if (readWrapping(this.files)?.value.checksum !== item.checksum || readLocal(this.files) !== phrase) corrupt();
+                if (readWrapping(this.files)?.value.checksum !== item.checksum || readLocal(this.files) !== phrase)
+                  corrupt();
                 this.remember(phrase, item, key);
               } finally {
                 key.fill(0);
@@ -217,12 +244,20 @@ export class VaultKey {
 
   // Reserve both portable paths until the first encrypted host and its key have
   // been published. Nothing writes a local secret before the final CAS check.
-  async initialize(hostFile: string, material: KeyMaterial, check: () => void, publish: (write: Files["write"]) => Promise<unknown>) {
+  async initialize(
+    hostFile: string,
+    material: KeyMaterial,
+    check: () => void,
+    publish: (write: Files["write"]) => Promise<unknown>,
+  ) {
     const { item, phrase } = material.bootstrap!;
     await this.files.withCommit([hostFile, wrappingFile, phrasePath], async (write) => {
       check();
       if (this.disposed || readWrapping(this.files) || readLocal(this.files) !== null) corrupt();
-      const { version } = await write(wrappingFile, Buffer.from(JSON.stringify(item)), { expectedVersion: null, beforeCommit: check });
+      const { version } = await write(wrappingFile, Buffer.from(JSON.stringify(item)), {
+        expectedVersion: null,
+        beforeCommit: check,
+      });
       let wroteLocal = false;
       try {
         saveLocal(this.files, phrase);
@@ -267,7 +302,13 @@ export class VaultKey {
     }
     check();
     const item = readWrapping(this.files)?.value;
-    if (!item || !this.cached || (expected && item.id !== expected) || this.cached.fingerprint !== this.fingerprint(readLocal(this.files) ?? "", item)) corrupt();
+    if (
+      !item ||
+      !this.cached ||
+      (expected && item.id !== expected) ||
+      this.cached.fingerprint !== this.fingerprint(readLocal(this.files) ?? "", item)
+    )
+      corrupt();
     return { id: item.id, key: Buffer.from(this.cached.key) };
   }
 }

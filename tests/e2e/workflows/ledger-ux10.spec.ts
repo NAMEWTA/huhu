@@ -22,7 +22,12 @@ async function seedLedger(page: Page) {
   await expect(create).toBeHidden();
 
   const { activeBookId: bookId } = await call<{ activeBookId: string }>(page, "ledger.books.list", {});
-  const balances = () => call<{ book: { revision: string }; accounts: { id: string }[]; businessDate: string; zone: string }>(page, "ledger.accounts.list", { bookId });
+  const balances = () =>
+    call<{ book: { revision: string }; accounts: { id: string }[]; businessDate: string; zone: string }>(
+      page,
+      "ledger.accounts.list",
+      { bookId },
+    );
   const first = await balances();
   const occurredAt = ledgerBusinessDayRange(first.businessDate, first.zone).from;
   for (const [title, amountMinor, type] of [
@@ -151,7 +156,12 @@ test("流水单删后立即切到知识库，第 4 秒撤销仍保留原版本",
   try {
     let confirmations = 0;
     page.on("request", (request) => {
-      if (request.method() === "POST" && request.url().endsWith("/api/v1/call") && request.postDataJSON()?.capability === "ledger.records.confirmBatch") confirmations++;
+      if (
+        request.method() === "POST" &&
+        request.url().endsWith("/api/v1/call") &&
+        request.postDataJSON()?.capability === "ledger.records.confirmBatch"
+      )
+        confirmations++;
     });
     const { rows, before } = await startSingleDelete(page);
     // Start measuring after the row disappears so this crosses the original deadline.
@@ -182,7 +192,9 @@ test("流水单删后切到首页，到期仅删除原流水", async () => {
     await expect(page.getByTestId("home-dashboard")).toBeVisible();
     await expect(page.getByRole("button", { name: "撤销", exact: true })).toBeVisible();
     expect(await rows()).toEqual(before);
-    await expect.poll(async () => (await rows()).rows, { timeout: 12000 }).toEqual(before.rows.filter((row) => row.record.id !== original.record.id));
+    await expect
+      .poll(async () => (await rows()).rows, { timeout: 12000 })
+      .toEqual(before.rows.filter((row) => row.record.id !== original.record.id));
   } finally {
     await settleForCleanup(page);
     await close();
@@ -195,7 +207,14 @@ test("跨页待删期间流水被外部更新，拒绝删除并保留新版本",
     const { bookId, rows, before, original } = await startSingleDelete(page);
     await page.getByRole("button", { name: "huhu workbench 首页", exact: true }).click();
     const { id, revision, bookId: _book, ...record } = original.record;
-    await call(page, "ledger.records.update", { bookId, expectedRevision: before.book.revision, recordId: id, recordRevision: revision, title: "已更新的支出", record: { ...record, memo: "外部修订" } });
+    await call(page, "ledger.records.update", {
+      bookId,
+      expectedRevision: before.book.revision,
+      recordId: id,
+      recordRevision: revision,
+      title: "已更新的支出",
+      record: { ...record, memo: "外部修订" },
+    });
     const changed = await rows();
     expect(changed.rows.find((row) => row.record.id === id)?.record.revision).not.toBe(revision);
     await expect(page.getByText(/已拒绝删除并保留最新版本/)).toBeVisible({ timeout: 12000 });
@@ -258,8 +277,12 @@ test("关窗时立即删除并离开，关闭后仅原流水已删除", async ()
     await expect(dialog.getByRole("button", { name: "撤销删除并离开" })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "取消离开" })).toBeFocused();
     await Promise.all([page.waitForEvent("close"), dialog.getByRole("button", { name: "立即删除并离开" }).click()]);
-    const saved = JSON.parse(await readFile(path.join(vault, ".huhu", "ledger", "books", bookId, "state.json"), "utf8"));
-    expect(saved.records).toEqual(before.rows.filter((row) => row.record.id !== original.record.id).map((row) => row.record));
+    const saved = JSON.parse(
+      await readFile(path.join(vault, ".huhu", "ledger", "books", bookId, "state.json"), "utf8"),
+    );
+    expect(saved.records).toEqual(
+      before.rows.filter((row) => row.record.id !== original.record.id).map((row) => row.record),
+    );
   } finally {
     await settleForCleanup(page);
     await close();
@@ -304,7 +327,10 @@ test("报表按业务日展开，切换资料库时区后同一笔流水按新�
     const row = reports.getByRole("row").filter({ hasText: "项目入账" });
     await expect(row.getByRole("cell", { name: businessDate, exact: true })).toBeVisible();
     const pageData = await call<RecordsPage>(page, "ledger.records.list", { bookId });
-    expect(pageData.rows.find((item) => item.title === "项目入账")).toMatchObject({ businessDate, record: { occurredAt } });
+    expect(pageData.rows.find((item) => item.title === "项目入账")).toMatchObject({
+      businessDate,
+      record: { occurredAt },
+    });
   } finally {
     await close();
   }

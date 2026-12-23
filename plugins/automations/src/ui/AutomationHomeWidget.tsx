@@ -36,7 +36,8 @@ export function AutomationHomeWidget({ onNavigate }: { onNavigate: (id: string) 
                 >
                   {next.title}
                 </Button>
-                · {planSourceName(next.source.plugin)} · <time dateTime={next.nextAt}>{formatVaultInstant(next.nextAt, zone)}</time>
+                · {planSourceName(next.source.plugin)} ·{" "}
+                <time dateTime={next.nextAt}>{formatVaultInstant(next.nextAt, zone)}</time>
               </p>
             ) : (
               <p>暂无待执行的计划</p>

@@ -50,7 +50,10 @@ export class GroupStdioTransport implements Transport {
   start(): Promise<void> {
     const { command, args = [], cwd, env } = this.parameters;
     const environment = { ...getDefaultEnvironment(), ...env };
-    const launch = this.platform === "win32" ? windowsCommand(command, args, cwd, environment) : { command, args, windowsVerbatimArguments: false };
+    const launch =
+      this.platform === "win32"
+        ? windowsCommand(command, args, cwd, environment)
+        : { command, args, windowsVerbatimArguments: false };
     const child = spawn(launch.command, launch.args, {
       cwd,
       env: environment,
@@ -116,7 +119,9 @@ export class GroupStdioTransport implements Transport {
     const input = this.child?.stdin;
     if (!input || input.destroyed || this.closed) return Promise.reject(new Error("MCP stdio process is closed"));
     return new Promise((resolve, reject) => {
-      input.write(serializeMessage(message), (error) => (error ? reject(new Error("MCP stdio send failed")) : resolve()));
+      input.write(serializeMessage(message), (error) =>
+        error ? reject(new Error("MCP stdio send failed")) : resolve(),
+      );
     });
   }
 
@@ -128,7 +133,10 @@ export class GroupStdioTransport implements Transport {
     if (this.closed) return this.closed;
     const child = this.child;
     if (this.reason.error || this.reason.signal || this.reason.code !== null || child) {
-      this.failure = { ...this.reason, ...this.stderr.finish(this.parameters, child?.stderr.readableEnded === true || !child?.pid) };
+      this.failure = {
+        ...this.reason,
+        ...this.stderr.finish(this.parameters, child?.stderr.readableEnded === true || !child?.pid),
+      };
     }
     this.closed = Promise.resolve().then(async () => {
       if (!child) return;

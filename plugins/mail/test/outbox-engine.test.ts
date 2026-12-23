@@ -8,13 +8,22 @@ import { ModuleCredentials, type CapabilityDefinition, type HuhuApi } from "@huh
 import { exportPackage, importPackage, Vault } from "@huhu/vault";
 import { assert, expect, test as engineTest, vi } from "vitest";
 import { boot, type RunningEngine } from "./fixtures/engine.js";
-import { accountPasswordPurpose, accountTargets, mailAccountDefinitionSchema } from "../src/engine/account-definition.js";
+import {
+  accountPasswordPurpose,
+  accountTargets,
+  mailAccountDefinitionSchema,
+} from "../src/engine/account-definition.js";
 import { AccountRemovals } from "../src/engine/account-removals.js";
 import { createMailArchive, readMailArchive } from "../src/engine/subset-archive.js";
 import { registerMailSubset, type MailSubsetPreview } from "../src/engine/subset-data.js";
 import { mailIntents } from "../src/engine/tool-intents.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
-import { mailAttachmentPackagePaths, openMailAccounts, type MailDraftAttachments, type MailOutboxService } from "../src/engine/index.js";
+import {
+  mailAttachmentPackagePaths,
+  openMailAccounts,
+  type MailDraftAttachments,
+  type MailOutboxService,
+} from "../src/engine/index.js";
 import { outboxReceipt } from "../src/engine/outbox.js";
 import { operationIdFor, OutboxStorage } from "../src/engine/outbox-storage.js";
 import { forwardSeed, newTopicSeed } from "../src/engine/prepare-forward.js";
@@ -28,7 +37,9 @@ vi.mock("node:fs", async (importOriginal) => {
   return { ...actual, renameSync: vi.fn(actual.renameSync) };
 });
 
-const shared = vi.hoisted(() => ({ services: new Map<string, { outbox?: MailOutboxService; attachments?: MailDraftAttachments }>() }));
+const shared = vi.hoisted(() => ({
+  services: new Map<string, { outbox?: MailOutboxService; attachments?: MailDraftAttachments }>(),
+}));
 vi.mock("@huhu/plugin-mail/engine", async (original) => {
   const mail = await original<typeof import("../src/engine/index.js")>();
   return {
@@ -59,16 +70,30 @@ const content = { to: [to], cc: [] as string[], bcc: [bcc], subject: "frozen fix
 
 function credentials(engine: RunningEngine) {
   assert(engine.moduleCredentialHost);
-  return new ModuleCredentials({ ...engine.moduleCredentialHost, vault: engine.vault, pluginId: "mail", definition: mailAccountDefinitionSchema, targets: ({ settings }) => accountTargets(settings) });
+  return new ModuleCredentials({
+    ...engine.moduleCredentialHost,
+    vault: engine.vault,
+    pluginId: "mail",
+    definition: mailAccountDefinitionSchema,
+    targets: ({ settings }) => accountTargets(settings),
+  });
 }
 
-async function fixture(run: (fixture: { root: string; smtp: Awaited<ReturnType<typeof loopbackSmtp>>; password: string; open: (options?: Partial<Parameters<typeof boot>[0]>) => Promise<RunningEngine> }) => Promise<void>) {
+async function fixture(
+  run: (fixture: {
+    root: string;
+    smtp: Awaited<ReturnType<typeof loopbackSmtp>>;
+    password: string;
+    open: (options?: Partial<Parameters<typeof boot>[0]>) => Promise<RunningEngine>;
+  }) => Promise<void>,
+) {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-mail-outbox-"));
   const vaultPath = path.join(root, "vault");
   const desktopUserData = path.join(root, "app-data");
   const password = `synthetic-${randomUUID()}`;
   const engines: RunningEngine[] = [];
-  const createdKeys: { keyId: string; protection: NonNullable<RunningEngine["moduleCredentialHost"]>["protection"] }[] = [];
+  const createdKeys: { keyId: string; protection: NonNullable<RunningEngine["moduleCredentialHost"]>["protection"] }[] =
+    [];
   let writer: RunningEngine | undefined;
   try {
     mkdirSync(vaultPath);
@@ -128,9 +153,22 @@ function services(engine: RunningEngine) {
 
 async function account(engine: RunningEngine, port: number, password: string, imapPort = port) {
   assert(engine.moduleCredentialHost);
-  const accounts = openMailAccounts({ ...engine.moduleCredentialHost, vault: engine.vault }, async () => [{ path: "INBOX", name: "INBOX", delimiter: "/", flags: [], specialUse: null }]);
+  const accounts = openMailAccounts({ ...engine.moduleCredentialHost, vault: engine.vault }, async () => [
+    { path: "INBOX", name: "INBOX", delimiter: "/", flags: [], specialUse: null },
+  ]);
   const settings = { host: "127.0.0.1", port, security: "none" } as const;
-  const draft = accounts.begin({ provider: "custom_imap", email: sender, label: "loopback", auth: "password", imap: { ...settings, port: imapPort }, smtpEnabled: true, smtp: settings }, password);
+  const draft = accounts.begin(
+    {
+      provider: "custom_imap",
+      email: sender,
+      label: "loopback",
+      auth: "password",
+      imap: { ...settings, port: imapPort },
+      smtpEnabled: true,
+      smtp: settings,
+    },
+    password,
+  );
   await draft.testConnection();
   return draft.save();
 }
@@ -146,8 +184,18 @@ async function call(engine: RunningEngine, capability: string, input: unknown, s
   return CapabilityResultSchema.parse(await response.json());
 }
 
-async function save(engine: RunningEngine, accountId: string, draftId: string = randomUUID(), expectedRevision: string | null = null, overrides: Partial<typeof content> = {}) {
-  const result = await call(engine, "mail.drafts.save", { draftId, expectedRevision, draft: { ...content, ...overrides, accountId } });
+async function save(
+  engine: RunningEngine,
+  accountId: string,
+  draftId: string = randomUUID(),
+  expectedRevision: string | null = null,
+  overrides: Partial<typeof content> = {},
+) {
+  const result = await call(engine, "mail.drafts.save", {
+    draftId,
+    expectedRevision,
+    draft: { ...content, ...overrides, accountId },
+  });
   assert(result.ok);
   const draft = result.data as { draftId: string; revision: string };
   return { draftId: draft.draftId, expectedRevision: draft.revision };
@@ -160,7 +208,13 @@ engineTest(
       const entered = Promise.withResolvers<void>();
       const release = Promise.withResolvers<void>();
       let hold = false;
-      const message = { uidValidity: 14, uid: 42, subject: "Cache fixture", refuseRead: true, source: `From: Reader <reader@example.invalid>\r\nTo: ${sender}\r\nSubject: Cache fixture\r\n\r\nsearchable-cache-marker\r\n` };
+      const message = {
+        uidValidity: 14,
+        uid: 42,
+        subject: "Cache fixture",
+        refuseRead: true,
+        source: `From: Reader <reader@example.invalid>\r\nTo: ${sender}\r\nSubject: Cache fixture\r\n\r\nsearchable-cache-marker\r\n`,
+      };
       const inbox = { uidValidity: 14, messages: [message] };
       const imap = await openImapFixture({
         windows: { INBOX: inbox },
@@ -182,7 +236,10 @@ engineTest(
         assert(latest.ok);
         const { localMessageId } = (latest.data as { message: { localMessageId: string } }).message;
         expect(await search()).toMatchObject({ ok: true, data: { total: 1 } });
-        expect(await call(engine, "mail.messages.markRead", { ...box, localMessageId })).toMatchObject({ ok: true, data: { state: "local", remoteSynced: false } });
+        expect(await call(engine, "mail.messages.markRead", { ...box, localMessageId })).toMatchObject({
+          ok: true,
+          data: { state: "local", remoteSynced: false },
+        });
 
         const draft = await save(engine, accountId);
         const bytes = Buffer.from("cache-sweep-draft-attachment");
@@ -203,15 +260,29 @@ engineTest(
         await expect.poll(status).toMatchObject({ ok: true, data: { state: "unknown" } });
         const oldOutbox = await status();
         const readOnly = await open({ readOnly: true });
-        expect(await call(readOnly, "mail.cache.clear", { confirm: true })).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
+        expect(await call(readOnly, "mail.cache.clear", { confirm: true })).toMatchObject({
+          ok: false,
+          error: { code: "READ_ONLY_VAULT" },
+        });
         await readOnly.shutdown();
 
         const before = await usage();
         const relative = `.huhu/cache/mail/${createHash("sha256")
           .update(JSON.stringify([accountId, "INBOX"]))
           .digest("hex")}.json`;
-        expect(before).toMatchObject({ ok: true, data: { files: 1, bytes: engine.vault.files.read(relative)?.bytes.length, indexEntries: 1, indexBytes: "searchable-cache-marker".length } });
-        expect(await call(engine, "mail.cache.clear", { confirm: false })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+        expect(before).toMatchObject({
+          ok: true,
+          data: {
+            files: 1,
+            bytes: engine.vault.files.read(relative)?.bytes.length,
+            indexEntries: 1,
+            indexBytes: "searchable-cache-marker".length,
+          },
+        });
+        expect(await call(engine, "mail.cache.clear", { confirm: false })).toMatchObject({
+          ok: false,
+          error: { code: "INVALID_INPUT" },
+        });
         expect(await usage()).toEqual(before);
 
         inbox.messages.push({ ...message, uid: 43 });
@@ -224,15 +295,26 @@ engineTest(
         expect(await late).toMatchObject({ ok: false });
         expect(await usage()).toEqual({ ok: true, data: { files: 0, bytes: 0, indexEntries: 0, indexBytes: 0 } });
         expect(await search()).toMatchObject({ ok: true, data: { total: 0 } });
-        expect(await call(engine, "mail.messages.loadBody", { ...box, localMessageId })).toMatchObject({ ok: true, data: { state: "needs-refresh" } });
+        expect(await call(engine, "mail.messages.loadBody", { ...box, localMessageId })).toMatchObject({
+          ok: true,
+          data: { state: "needs-refresh" },
+        });
         expect(await status()).toEqual(oldOutbox);
 
         await engine.shutdown();
         engine = await open();
         expect(await search()).toMatchObject({ ok: true, data: { total: 0 } });
         expect(await status()).toEqual(oldOutbox);
-        expect(await call(engine, "mail.drafts.get", { draftId: draft.draftId })).toMatchObject({ ok: true, data: { draft: { revision: attachment.draft.revision, attachments: [{ name: "fixture.txt", state: "ready" }] } } });
-        expect(await call(engine, "mail.accounts.list", {})).toMatchObject({ ok: true, data: { accounts: [{ accountId, revision, authState: { "account-password": "configured" } }] } });
+        expect(await call(engine, "mail.drafts.get", { draftId: draft.draftId })).toMatchObject({
+          ok: true,
+          data: {
+            draft: { revision: attachment.draft.revision, attachments: [{ name: "fixture.txt", state: "ready" }] },
+          },
+        });
+        expect(await call(engine, "mail.accounts.list", {})).toMatchObject({
+          ok: true,
+          data: { accounts: [{ accountId, revision, authState: { "account-password": "configured" } }] },
+        });
         expect(smtp.counts.data).toBe(1);
         inbox.messages.pop();
         expect(await refresh()).toMatchObject({ ok: true, data: { message: { localMessageId, readState: "local" } } });
@@ -253,7 +335,9 @@ engineTest(
     await fixture(async ({ root, smtp, password, open }) => {
       const source = await open({ create: true });
       const first = await account(source, smtp.port, password);
-      const definition = (await credentials(source).list()).find((entry) => entry.entityId === first.accountId)?.definition;
+      const definition = (await credentials(source).list()).find(
+        (entry) => entry.entityId === first.accountId,
+      )?.definition;
       assert(definition);
       async function add(engine: RunningEngine, email: string) {
         const accountId = randomUUID();
@@ -287,7 +371,9 @@ engineTest(
       await source.vault.files.write(readPath, originalRead);
       smtp.configure("lose-reply");
       const unknown = await services(source).outbox.submit(await save(source, first.accountId));
-      await expect.poll(() => call(source, "mail.outbox.status", { operationId: unknown.operationId })).toMatchObject({ ok: true, data: { state: "unknown" } });
+      await expect
+        .poll(() => call(source, "mail.outbox.status", { operationId: unknown.operationId }))
+        .toMatchObject({ ok: true, data: { state: "unknown" } });
 
       const archive = await call(source, "mail.subset.create", { accountIds: [first.accountId, second] });
       assert(archive.ok);
@@ -314,7 +400,12 @@ engineTest(
       const withoutDraft = await drafts();
       const preflight = (content = archiveContent) => call(target, "mail.subset.preview", { content });
       const submit = (previewId: string, accountIds: string[], confirm = true, keepSeparateAccountIds?: string[]) =>
-        call(target, "mail.subset.restore", { previewId, accountIds, confirm, ...(keepSeparateAccountIds && { keepSeparateAccountIds }) });
+        call(target, "mail.subset.restore", {
+          previewId,
+          accountIds,
+          confirm,
+          ...(keepSeparateAccountIds && { keepSeparateAccountIds }),
+        });
 
       const bad = Buffer.from(archiveBytes);
       bad[0] = 0;
@@ -322,20 +413,37 @@ engineTest(
       const oversized = Buffer.from(archiveBytes);
       const central = oversized.readUInt32LE(oversized.length - 6);
       oversized.writeUInt32LE(128 * 1024 * 1024, central + 24);
-      expect(await preflight(oversized.toString("base64"))).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-      expect(await preflight(readFileSync(whole).toString("base64"))).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+      expect(await preflight(oversized.toString("base64"))).toMatchObject({
+        ok: false,
+        error: { code: "INVALID_INPUT" },
+      });
+      expect(await preflight(readFileSync(whole).toString("base64"))).toMatchObject({
+        ok: false,
+        error: { code: "INVALID_INPUT" },
+      });
 
       const review = await preflight();
       assert(review.ok);
       expect(review.data).toMatchObject({
         accounts: expect.arrayContaining([
           expect.objectContaining({ accountId: first.accountId, state: "ready" }),
-          expect.objectContaining({ accountId: second, state: "conflict", canKeepSeparate: true, existing: expect.objectContaining({ accountId: conflict }) }),
+          expect.objectContaining({
+            accountId: second,
+            state: "conflict",
+            canKeepSeparate: true,
+            existing: expect.objectContaining({ accountId: conflict }),
+          }),
         ]),
       });
       const { previewId } = review.data as { previewId: string };
-      expect(await submit(previewId, [first.accountId], false)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-      expect(await call(target, "mail.subset.cancel", { previewId })).toMatchObject({ ok: true, data: { cancelled: true } });
+      expect(await submit(previewId, [first.accountId], false)).toMatchObject({
+        ok: false,
+        error: { code: "INVALID_INPUT" },
+      });
+      expect(await call(target, "mail.subset.cancel", { previewId })).toMatchObject({
+        ok: true,
+        data: { cancelled: true },
+      });
       expect(await submit(previewId, [first.accountId])).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
       expect(await accounts()).toEqual(baseline);
       expect(await drafts()).toEqual(withoutDraft);
@@ -343,7 +451,10 @@ engineTest(
       const again = await preflight();
       assert(again.ok);
       const selected = (again.data as { previewId: string }).previewId;
-      expect(await submit(selected, [first.accountId, second])).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+      expect(await submit(selected, [first.accountId, second])).toMatchObject({
+        ok: false,
+        error: { code: "INVALID_INPUT" },
+      });
       const write = target.vault.files.write.bind(target.vault.files);
       const writing = Promise.withResolvers<void>();
       const failWrite = Promise.withResolvers<void>();
@@ -357,7 +468,10 @@ engineTest(
       const interrupted = submit(selected, [first.accountId]);
       try {
         await writing.promise;
-        expect(await call(target, "mail.subset.cancel", { previewId: selected })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+        expect(await call(target, "mail.subset.cancel", { previewId: selected })).toMatchObject({
+          ok: false,
+          error: { code: "INVALID_INPUT" },
+        });
       } finally {
         failWrite.resolve();
       }
@@ -373,11 +487,25 @@ engineTest(
       });
       const restored = await submit(selected, [first.accountId]);
       receipt.mockRestore();
-      expect(restored).toMatchObject({ ok: true, data: { accounts: [{ accountId: first.accountId, state: "restored" }] } });
+      expect(restored).toMatchObject({
+        ok: true,
+        data: { accounts: [{ accountId: first.accountId, state: "restored" }] },
+      });
       expect(await submit(selected, [first.accountId])).toEqual(restored);
       const oldRows = (baseline as { data: { accounts: unknown[] } }).data.accounts;
-      expect(await accounts()).toMatchObject({ ok: true, data: { accounts: expect.arrayContaining([...oldRows, expect.objectContaining({ accountId: first.accountId, authState: { "account-password": "unconfigured" } })]) } });
-      expect(await drafts()).toMatchObject({ ok: true, data: { draft: { attachments: [{ name: "portable.txt", state: "ready" }] } } });
+      expect(await accounts()).toMatchObject({
+        ok: true,
+        data: {
+          accounts: expect.arrayContaining([
+            ...oldRows,
+            expect.objectContaining({ accountId: first.accountId, authState: { "account-password": "unconfigured" } }),
+          ]),
+        },
+      });
+      expect(await drafts()).toMatchObject({
+        ok: true,
+        data: { draft: { attachments: [{ name: "portable.txt", state: "ready" }] } },
+      });
       expect(Buffer.from(target.vault.files.read(attachmentPath)!.bytes)).toEqual(bytes);
       expect(Buffer.from(target.vault.files.read(readPath)!.bytes)).toEqual(originalRead);
       const status = () => call(target, "mail.outbox.status", { operationId: unknown.operationId });
@@ -391,13 +519,23 @@ engineTest(
       expect(await status()).toMatchObject({ ok: true, data: { state: "unknown" } });
       const copied = await submit((reopened.data as { previewId: string }).previewId, [second], true, [second]);
       assert(copied.ok);
-      const [independent] = (copied.data as { accounts: { accountId: string; existing: { accountId: string }; state: string }[] }).accounts;
+      const [independent] = (
+        copied.data as { accounts: { accountId: string; existing: { accountId: string }; state: string }[] }
+      ).accounts;
       expect(independent).toMatchObject({ accountId: second, state: "restored" });
       expect(independent!.existing.accountId).not.toBe(conflict);
       expect(independent!.existing.accountId).not.toBe(second);
       expect(await accounts()).toMatchObject({
         ok: true,
-        data: { accounts: expect.arrayContaining([...oldRows, expect.objectContaining({ accountId: independent!.existing.accountId, authState: { "account-password": "unconfigured" } })]) },
+        data: {
+          accounts: expect.arrayContaining([
+            ...oldRows,
+            expect.objectContaining({
+              accountId: independent!.existing.accountId,
+              authState: { "account-password": "unconfigured" },
+            }),
+          ]),
+        },
       });
       const retry = await preflight();
       assert(retry.ok);
@@ -408,7 +546,10 @@ engineTest(
   90_000,
 );
 
-async function openSubsetFixture(directory: string, discover = vi.fn().mockRejectedValue(new Error("restore must not start a connection"))) {
+async function openSubsetFixture(
+  directory: string,
+  discover = vi.fn().mockRejectedValue(new Error("restore must not start a connection")),
+) {
   const vaultPath = path.join(directory, "vault");
   const localRoot = path.join(directory, "local");
   const protectionRoot = path.join(directory, "keys");
@@ -422,13 +563,24 @@ async function openSubsetFixture(directory: string, discover = vi.fn().mockRejec
     const accounts = openMailAccounts(owner, discover, removals);
     const bindings = new Map<string, CapabilityDefinition>();
     const events = { publish: vi.fn() };
-    const api = { vault: { files: vault.files }, events, defineCapability: (entry: CapabilityDefinition) => bindings.set(entry.name, entry) } as unknown as HuhuApi;
+    const api = {
+      vault: { files: vault.files },
+      events,
+      defineCapability: (entry: CapabilityDefinition) => bindings.set(entry.name, entry),
+    } as unknown as HuhuApi;
     const stop = await registerMailSubset(api, accounts, owner, removals, signal, mailIntents(undefined));
     const call = async (name: string, input: unknown, subject = "subset-test") => {
       const entry = bindings.get(`mail.subset.${name}`)!;
-      return entry.output.parse(await entry.handler({ caller: "desktop", subject, signal, requestId: randomUUID() }, entry.input.parse(input)));
+      return entry.output.parse(
+        await entry.handler({ caller: "desktop", subject, signal, requestId: randomUUID() }, entry.input.parse(input)),
+      );
     };
-    const credentials = new ModuleCredentials({ ...owner, pluginId: "mail", definition: mailAccountDefinitionSchema, targets: ({ settings }) => accountTargets(settings) });
+    const credentials = new ModuleCredentials({
+      ...owner,
+      pluginId: "mail",
+      definition: mailAccountDefinitionSchema,
+      targets: ({ settings }) => accountTargets(settings),
+    });
     const close = async () => {
       await stop();
       await vault.close();
@@ -442,7 +594,15 @@ async function openSubsetFixture(directory: string, discover = vi.fn().mockRejec
 
 const subsetAccountDefinition = mailAccountDefinitionSchema.parse({
   format: 1,
-  settings: { provider: "custom_imap", email: sender, label: "原始邮箱", auth: "password", imap: { host: "127.0.0.1", port: 1143, security: "none" }, smtpEnabled: false, smtp: { host: "", port: 1025, security: "none" } },
+  settings: {
+    provider: "custom_imap",
+    email: sender,
+    label: "原始邮箱",
+    auth: "password",
+    imap: { host: "127.0.0.1", port: 1143, security: "none" },
+    smtpEnabled: false,
+    smtp: { host: "", port: 1025, security: "none" },
+  },
   folders: [{ path: "INBOX", name: "INBOX", delimiter: "/", specialUse: null, flags: [] }],
 });
 
@@ -473,19 +633,40 @@ engineTest("Mail 备份内的同地址账号可按各自 ID 恢复到空 Vault",
     const ready = await preview(empty);
     expect(ready.accounts).toMatchObject(accountIds.map((accountId) => ({ accountId, state: "ready" })));
     const result = await empty.call("restore", { previewId: ready.previewId, accountIds, confirm: true });
-    expect(result).toMatchObject({ accounts: accountIds.map((accountId) => ({ accountId, state: "restored", existing: { accountId } })) });
+    expect(result).toMatchObject({
+      accounts: accountIds.map((accountId) => ({ accountId, state: "restored", existing: { accountId } })),
+    });
     const retry = await preview(empty);
     expect(await empty.call("restore", { previewId: retry.previewId, accountIds, confirm: true })).toEqual(result);
     expect(await empty.accounts.list()).toHaveLength(2);
 
     const existingId = randomUUID();
-    await occupied.credentials.save({ entityId: existingId, expectedRevision: null, definition, actions: [{ purpose: accountPasswordPurpose, action: "replace", value: "existing password" }] });
+    await occupied.credentials.save({
+      entityId: existingId,
+      expectedRevision: null,
+      definition,
+      actions: [{ purpose: accountPasswordPurpose, action: "replace", value: "existing password" }],
+    });
     const previous = (await occupied.accounts.list())[0];
     const conflict = await preview(occupied);
-    expect(conflict.accounts).toMatchObject(accountIds.map((accountId) => ({ accountId, state: "conflict", canKeepSeparate: true, existing: { accountId: existingId } })));
-    await expect(occupied.call("restore", { previewId: conflict.previewId, accountIds, confirm: true })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect(conflict.accounts).toMatchObject(
+      accountIds.map((accountId) => ({
+        accountId,
+        state: "conflict",
+        canKeepSeparate: true,
+        existing: { accountId: existingId },
+      })),
+    );
+    await expect(
+      occupied.call("restore", { previewId: conflict.previewId, accountIds, confirm: true }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
     const chosen = [accountIds[1]!];
-    const independent = (await occupied.call("restore", { previewId: conflict.previewId, accountIds: chosen, keepSeparateAccountIds: chosen, confirm: true })) as Pick<MailSubsetPreview, "accounts">;
+    const independent = (await occupied.call("restore", {
+      previewId: conflict.previewId,
+      accountIds: chosen,
+      keepSeparateAccountIds: chosen,
+      confirm: true,
+    })) as Pick<MailSubsetPreview, "accounts">;
     expect(independent.accounts).toMatchObject([{ accountId: chosen[0], state: "restored" }]);
     const newId = independent.accounts[0]!.existing!.accountId;
     expect([existingId, ...accountIds]).not.toContain(newId);
@@ -504,25 +685,51 @@ engineTest.each([true, false])("Mail 子集只恢复 A 后，另选同地址 B �
   try {
     target = await openSubsetFixture(directory);
     const [firstId, secondId] = [randomUUID(), randomUUID()];
-    const rows = [firstId, secondId].map((accountId) => ({ accountId, definition: subsetAccountDefinition, drafts: {}, deliveries: [], readOverrides: [] }));
+    const rows = [firstId, secondId].map((accountId) => ({
+      accountId,
+      definition: subsetAccountDefinition,
+      drafts: {},
+      deliveries: [],
+      readOverrides: [],
+    }));
     const source = target.vault.files.read(".huhu/vault.json")!.bytes;
     const signal = new AbortController().signal;
-    const backup = async (accounts: typeof rows) => (await createMailArchive(source, { format: "huhu-mail-subset", version: 1, accounts, attachments: {} }, signal)).toString("base64");
+    const backup = async (accounts: typeof rows) =>
+      (
+        await createMailArchive(source, { format: "huhu-mail-subset", version: 1, accounts, attachments: {} }, signal)
+      ).toString("base64");
     const combined = await backup(rows);
-    const initial = (await target.call("preview", { content: sameArchive ? combined : await backup(rows.slice(0, 1)) })) as MailSubsetPreview;
+    const initial = (await target.call("preview", {
+      content: sameArchive ? combined : await backup(rows.slice(0, 1)),
+    })) as MailSubsetPreview;
     await target.call("restore", { previewId: initial.previewId, accountIds: [firstId], confirm: true });
     await target.close();
     target = await openSubsetFixture(directory);
 
     const preview = (await target.call("preview", { content: combined })) as MailSubsetPreview;
-    await expect(target.call("restore", { previewId: preview.previewId, accountIds: [secondId], confirm: true })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(
+      target.call("restore", { previewId: preview.previewId, accountIds: [secondId], confirm: true }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect(preview.accounts).toMatchObject([
       { accountId: firstId, state: "restored" },
       { accountId: secondId, state: "conflict", canKeepSeparate: true, existing: { accountId: firstId } },
     ]);
-    await expect(target.call("restore", { previewId: preview.previewId, accountIds: [firstId, secondId], keepSeparateAccountIds: [secondId], confirm: true, resumeOriginalBatch: true })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(
+      target.call("restore", {
+        previewId: preview.previewId,
+        accountIds: [firstId, secondId],
+        keepSeparateAccountIds: [secondId],
+        confirm: true,
+        resumeOriginalBatch: true,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect((await target.accounts.list()).map(({ accountId }) => accountId)).toEqual([firstId]);
-    const result = (await target.call("restore", { previewId: preview.previewId, accountIds: [secondId], keepSeparateAccountIds: [secondId], confirm: true })) as Pick<MailSubsetPreview, "accounts">;
+    const result = (await target.call("restore", {
+      previewId: preview.previewId,
+      accountIds: [secondId],
+      keepSeparateAccountIds: [secondId],
+      confirm: true,
+    })) as Pick<MailSubsetPreview, "accounts">;
     expect(result.accounts[0]).toMatchObject({ accountId: secondId, state: "restored" });
     expect([firstId, secondId]).not.toContain(result.accounts[0]!.existing!.accountId);
   } finally {
@@ -538,33 +745,87 @@ engineTest("Mail 子集显式独立恢复第二账号失败后可使用原双选
   try {
     target = await openSubsetFixture(directory, discover);
     const [existingId, firstId, secondId] = [randomUUID(), randomUUID(), randomUUID()];
-    const existing = await target.credentials.save({ entityId: existingId, expectedRevision: null, definition: subsetAccountDefinition, actions: [{ purpose: accountPasswordPurpose, action: "replace", value: "existing password" }] });
+    const existing = await target.credentials.save({
+      entityId: existingId,
+      expectedRevision: null,
+      definition: subsetAccountDefinition,
+      actions: [{ purpose: accountPasswordPurpose, action: "replace", value: "existing password" }],
+    });
     const draftId = randomUUID();
     const revision = randomUUID();
     const operationId = operationIdFor(draftId, revision);
     const smtp = { host: "127.0.0.1", port: 1025, security: "none" } as const;
     const draft = { ...content, accountId: secondId };
-    const delivery = { format: 1, operationId, draftId, revision, messageId: `<${randomUUID()}@huhu.local>`, claimedAt: "2026-01-01T00:00:00.000Z", from: sender, auth: "password", smtp, draft, text: "fixture", result: null };
-    const rows = [firstId, secondId].map((accountId) => ({ accountId, definition: subsetAccountDefinition, drafts: {}, deliveries: accountId === secondId ? [delivery] : [], readOverrides: [] }));
+    const delivery = {
+      format: 1,
+      operationId,
+      draftId,
+      revision,
+      messageId: `<${randomUUID()}@huhu.local>`,
+      claimedAt: "2026-01-01T00:00:00.000Z",
+      from: sender,
+      auth: "password",
+      smtp,
+      draft,
+      text: "fixture",
+      result: null,
+    };
+    const rows = [firstId, secondId].map((accountId) => ({
+      accountId,
+      definition: subsetAccountDefinition,
+      drafts: {},
+      deliveries: accountId === secondId ? [delivery] : [],
+      readOverrides: [],
+    }));
     const packet = { format: "huhu-mail-subset", version: 1, accounts: rows, attachments: {} };
-    const archive = await createMailArchive(target.vault.files.read(".huhu/vault.json")!.bytes, packet, new AbortController().signal);
-    const preview = async (fixture: NonNullable<typeof target>) => (await fixture.call("preview", { content: archive.toString("base64") })) as MailSubsetPreview;
-    const restore = (fixture: NonNullable<typeof target>, previewId: string, ids = [firstId, secondId], resume = false) =>
-      fixture.call("restore", { previewId, accountIds: ids, keepSeparateAccountIds: ids, confirm: true, ...(resume && { resumeOriginalBatch: true }) });
+    const archive = await createMailArchive(
+      target.vault.files.read(".huhu/vault.json")!.bytes,
+      packet,
+      new AbortController().signal,
+    );
+    const preview = async (fixture: NonNullable<typeof target>) =>
+      (await fixture.call("preview", { content: archive.toString("base64") })) as MailSubsetPreview;
+    const restore = (
+      fixture: NonNullable<typeof target>,
+      previewId: string,
+      ids = [firstId, secondId],
+      resume = false,
+    ) =>
+      fixture.call("restore", {
+        previewId,
+        accountIds: ids,
+        keepSeparateAccountIds: ids,
+        confirm: true,
+        ...(resume && { resumeOriginalBatch: true }),
+      });
     const initial = await preview(target);
-    expect(initial.accounts).toMatchObject(rows.map(({ accountId }) => ({ accountId, state: "conflict", canKeepSeparate: true, existing: { accountId: existingId } })));
+    expect(initial.accounts).toMatchObject(
+      rows.map(({ accountId }) => ({
+        accountId,
+        state: "conflict",
+        canKeepSeparate: true,
+        existing: { accountId: existingId },
+      })),
+    );
     const files = target.vault.files;
     const deliveryPath = `${outboxDir}/${operationId}.json`;
     const fail = interceptReservedVaultWrite(files, (relative) => {
       if (relative === deliveryPath) throw new Error("synthetic second-account delivery write failure");
     });
-    await expect(restore(target, initial.previewId).finally(() => fail.mockRestore())).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
+    await expect(restore(target, initial.previewId).finally(() => fail.mockRestore())).rejects.toMatchObject({
+      code: "WRITE_PARTIAL",
+    });
     expect(files.exists(deliveryPath)).toBe(false);
     const started = await target.accounts.list();
     expect(started).toHaveLength(2);
     const firstTarget = started.find(({ accountId }) => accountId !== existingId)!.accountId;
     const first = target.accounts.readDefinition(firstTarget)!;
-    const saved = await target.credentials.save({ entityId: firstTarget, expectedRevision: first.revision, definition: first.definition, actions: [{ purpose: accountPasswordPurpose, action: "replace", value: "recovered password" }] });
+    const saved = await target.credentials.save({
+      entityId: firstTarget,
+      expectedRevision: first.revision,
+      definition: first.definition,
+      actions: [{ purpose: accountPasswordPurpose, action: "replace", value: "recovered password" }],
+    });
     await target.close();
     target = await openSubsetFixture(directory, discover);
 
@@ -573,9 +834,27 @@ engineTest("Mail 子集显式独立恢复第二账号失败后可使用原双选
       { accountId: firstId, state: "restored", existing: { accountId: firstTarget } },
       { accountId: secondId, state: "conflict", canKeepSeparate: true },
     ]);
-    await expect(target.call("restore", { previewId: reopened.previewId, accountIds: [firstId, secondId], keepSeparateAccountIds: [firstId], confirm: true })).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    await expect(target.call("restore", { previewId: reopened.previewId, accountIds: [firstId, secondId], keepSeparateAccountIds: [secondId], confirm: true, resumeOriginalBatch: true })).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    const result = (await restore(target, reopened.previewId, [secondId, firstId], true)) as Pick<MailSubsetPreview, "accounts">;
+    await expect(
+      target.call("restore", {
+        previewId: reopened.previewId,
+        accountIds: [firstId, secondId],
+        keepSeparateAccountIds: [firstId],
+        confirm: true,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(
+      target.call("restore", {
+        previewId: reopened.previewId,
+        accountIds: [firstId, secondId],
+        keepSeparateAccountIds: [secondId],
+        confirm: true,
+        resumeOriginalBatch: true,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    const result = (await restore(target, reopened.previewId, [secondId, firstId], true)) as Pick<
+      MailSubsetPreview,
+      "accounts"
+    >;
     expect(result.accounts).toMatchObject([
       { accountId: firstId, state: "restored", existing: { accountId: firstTarget } },
       { accountId: secondId, state: "restored" },
@@ -583,15 +862,29 @@ engineTest("Mail 子集显式独立恢复第二账号失败后可使用原双选
     const secondTarget = result.accounts[1]!.existing!.accountId;
     expect([existingId, firstTarget, firstId, secondId]).not.toContain(secondTarget);
     expect(await restore(target, (await preview(target)).previewId)).toEqual(result);
-    expect((await target.accounts.list()).map(({ accountId }) => accountId).sort()).toEqual([existingId, firstTarget, secondTarget].sort());
+    expect((await target.accounts.list()).map(({ accountId }) => accountId).sort()).toEqual(
+      [existingId, firstTarget, secondTarget].sort(),
+    );
     for (const [id, value, expectedRevision] of [
       [existingId, "existing password", existing.revision],
       [firstTarget, "recovered password", saved.revision],
     ] as const) {
-      expect(await target.credentials.use(id, [accountPasswordPurpose], async (_definition, values, revision) => [values.get(accountPasswordPurpose), revision])).toEqual([value, expectedRevision]);
+      expect(
+        await target.credentials.use(id, [accountPasswordPurpose], async (_definition, values, revision) => [
+          values.get(accountPasswordPurpose),
+          revision,
+        ]),
+      ).toEqual([value, expectedRevision]);
     }
-    expect(JSON.parse(target.vault.files.read(deliveryPath)!.bytes.toString())).toEqual({ ...delivery, draft: { ...draft, accountId: secondTarget } });
-    expect(target.events.publish).toHaveBeenCalledExactlyOnceWith("entity.changed", { kind: "mail-account", id: secondTarget, op: "created" });
+    expect(JSON.parse(target.vault.files.read(deliveryPath)!.bytes.toString())).toEqual({
+      ...delivery,
+      draft: { ...draft, accountId: secondTarget },
+    });
+    expect(target.events.publish).toHaveBeenCalledExactlyOnceWith("entity.changed", {
+      kind: "mail-account",
+      id: secondTarget,
+      op: "created",
+    });
     expect(discover).not.toHaveBeenCalled();
   } finally {
     await target?.close();
@@ -613,15 +906,37 @@ engineTest.each([
     const draftId = randomUUID();
     const revision = randomUUID();
     const operationId = operationIdFor(draftId, revision);
-    const definition = { ...subsetAccountDefinition, settings: { ...subsetAccountDefinition.settings, label, smtpEnabled: true, smtp } };
+    const definition = {
+      ...subsetAccountDefinition,
+      settings: { ...subsetAccountDefinition.settings, label, smtpEnabled: true, smtp },
+    };
     const bytes = Buffer.from(label);
     const digest = createHash("sha256").update(bytes).digest("hex");
     const draft = { ...content, accountId, attachments: [{ digest, name: "fixture.txt", size: bytes.length }] };
     const stored = { revision, updatedAt: timestamp, draft };
-    const delivery = { format: 1, operationId, draftId, revision, messageId: `<${randomUUID()}@huhu.local>`, claimedAt: timestamp, from: sender, auth: "password", smtp, draft, text: "fixture", result: null };
+    const delivery = {
+      format: 1,
+      operationId,
+      draftId,
+      revision,
+      messageId: `<${randomUUID()}@huhu.local>`,
+      claimedAt: timestamp,
+      from: sender,
+      auth: "password",
+      smtp,
+      draft,
+      text: "fixture",
+      result: null,
+    };
     const marker = createHash("sha256").update(accountId).digest("hex");
     return {
-      account: { accountId, definition, drafts: { [draftId]: stored }, deliveries: [delivery], readOverrides: [marker] },
+      account: {
+        accountId,
+        definition,
+        drafts: { [draftId]: stored },
+        deliveries: [delivery],
+        readOverrides: [marker],
+      },
       draftId,
       stored,
       delivery,
@@ -642,15 +957,21 @@ engineTest.each([
   let target: Awaited<ReturnType<typeof openSubsetFixture>> | undefined;
   try {
     target = await openSubsetFixture(directory, discover);
-    const archive = (await createMailArchive(target.vault.files.read(".huhu/vault.json")!.bytes, packet, signal)).toString("base64");
-    const preview = async (fixture: NonNullable<typeof target>) => (await fixture.call("preview", { content: archive })) as MailSubsetPreview;
-    const restore = (fixture: NonNullable<typeof target>, previewId: string, resume = false) => fixture.call("restore", { previewId, accountIds, confirm: true, ...(resume && { resumeOriginalBatch: true }) });
+    const archive = (
+      await createMailArchive(target.vault.files.read(".huhu/vault.json")!.bytes, packet, signal)
+    ).toString("base64");
+    const preview = async (fixture: NonNullable<typeof target>) =>
+      (await fixture.call("preview", { content: archive })) as MailSubsetPreview;
+    const restore = (fixture: NonNullable<typeof target>, previewId: string, resume = false) =>
+      fixture.call("restore", { previewId, accountIds, confirm: true, ...(resume && { resumeOriginalBatch: true }) });
     const ready = await preview(target);
     expect(ready.accounts).toMatchObject(accountIds.map((accountId) => ({ accountId, state: "ready" })));
     const files = target.vault.files;
     const failedSecond = interceptReservedVaultWrite(files, (relative) => {
-      if (relative === `.huhu/mail/read-overrides/${secondId}.json`) throw new Error("synthetic second-account write failure");
-      if (!occupied && relative.includes("/mail-subset-confirmed/")) throw new Error("synthetic first-account confirmation write failure");
+      if (relative === `.huhu/mail/read-overrides/${secondId}.json`)
+        throw new Error("synthetic second-account write failure");
+      if (!occupied && relative.includes("/mail-subset-confirmed/"))
+        throw new Error("synthetic first-account confirmation write failure");
     });
     try {
       await expect(restore(target, ready.previewId)).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
@@ -686,8 +1007,14 @@ engineTest.each([
       ]);
       await expect(restore(target, conflict.previewId)).rejects.toMatchObject({ code: "INVALID_INPUT" });
       await expect(restore(target, conflict.previewId, true)).rejects.toMatchObject({ code: "INVALID_INPUT" });
-      expect((await target.accounts.list()).map(({ accountId }) => accountId).sort()).toEqual([firstId, existingId].sort());
-      expect(await target.credentials.use(existingId, [accountPasswordPurpose], (_definition, values, revision) => Promise.resolve([values.get(accountPasswordPurpose), revision]))).toEqual(["other local password", existing.revision]);
+      expect((await target.accounts.list()).map(({ accountId }) => accountId).sort()).toEqual(
+        [firstId, existingId].sort(),
+      );
+      expect(
+        await target.credentials.use(existingId, [accountPasswordPurpose], (_definition, values, revision) =>
+          Promise.resolve([values.get(accountPasswordPurpose), revision]),
+        ),
+      ).toEqual(["other local password", existing.revision]);
       expect(target.events.publish).not.toHaveBeenCalled();
     } else {
       const reopened = await preview(target);
@@ -695,32 +1022,88 @@ engineTest.each([
         { accountId: firstId, state: "restored" },
         { accountId: secondId, state: "conflict", canKeepSeparate: true, existing: { accountId: firstId } },
       ]);
-      await expect(target.call("restore", { previewId: reopened.previewId, accountIds: [secondId], confirm: true })).rejects.toMatchObject({ code: "INVALID_INPUT" });
-      const otherArchive = await createMailArchive(target.vault.files.read(".huhu/vault.json")!.bytes, { ...packet, version: 2 }, signal);
-      const different = (await target.call("preview", { content: otherArchive.toString("base64") })) as MailSubsetPreview;
+      await expect(
+        target.call("restore", { previewId: reopened.previewId, accountIds: [secondId], confirm: true }),
+      ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+      const otherArchive = await createMailArchive(
+        target.vault.files.read(".huhu/vault.json")!.bytes,
+        { ...packet, version: 2 },
+        signal,
+      );
+      const different = (await target.call("preview", {
+        content: otherArchive.toString("base64"),
+      })) as MailSubsetPreview;
       expect(different.accounts[0]).toMatchObject({ accountId: firstId, state: "restored" });
       await expect(restore(target, different.previewId)).rejects.toMatchObject({ code: "INVALID_INPUT" });
-      await expect(target.call("restore", { previewId: different.previewId, accountIds, keepSeparateAccountIds: [secondId], confirm: true, resumeOriginalBatch: true })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+      await expect(
+        target.call("restore", {
+          previewId: different.previewId,
+          accountIds,
+          keepSeparateAccountIds: [secondId],
+          confirm: true,
+          resumeOriginalBatch: true,
+        }),
+      ).rejects.toMatchObject({ code: "INVALID_INPUT" });
       const other = (await target.call("preview", { content: archive }, "different-subject")) as MailSubsetPreview;
-      await expect(target.call("restore", { previewId: reopened.previewId, accountIds, confirm: true }, "different-subject")).rejects.toMatchObject({ code: "NOT_FOUND" });
-      await expect(target.call("restore", { previewId: other.previewId, accountIds, confirm: true }, "different-subject")).rejects.toMatchObject({ code: "INVALID_INPUT" });
-      await expect(target.call("restore", { previewId: other.previewId, accountIds, keepSeparateAccountIds: [secondId], confirm: true, resumeOriginalBatch: true }, "different-subject")).rejects.toMatchObject({ code: "INVALID_INPUT" });
-      await expect(target.call("restore", { previewId: reopened.previewId, accountIds: [firstId], confirm: true, resumeOriginalBatch: true })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+      await expect(
+        target.call("restore", { previewId: reopened.previewId, accountIds, confirm: true }, "different-subject"),
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(
+        target.call("restore", { previewId: other.previewId, accountIds, confirm: true }, "different-subject"),
+      ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+      await expect(
+        target.call(
+          "restore",
+          {
+            previewId: other.previewId,
+            accountIds,
+            keepSeparateAccountIds: [secondId],
+            confirm: true,
+            resumeOriginalBatch: true,
+          },
+          "different-subject",
+        ),
+      ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+      await expect(
+        target.call("restore", {
+          previewId: reopened.previewId,
+          accountIds: [firstId],
+          confirm: true,
+          resumeOriginalBatch: true,
+        }),
+      ).rejects.toMatchObject({ code: "INVALID_INPUT" });
       const result = await restore(target, reopened.previewId, true);
-      expect(result).toMatchObject({ accounts: accountIds.map((accountId) => ({ accountId, state: "restored", existing: { accountId } })) });
+      expect(result).toMatchObject({
+        accounts: accountIds.map((accountId) => ({ accountId, state: "restored", existing: { accountId } })),
+      });
       expect(await restore(target, reopened.previewId)).toEqual(result);
       expect((await target.accounts.list()).map(({ accountId }) => accountId).sort()).toEqual([...accountIds].sort());
       const read = (file: string) => target!.vault.files.read(file)!.bytes;
-      expect(JSON.parse(read(".huhu/mail/drafts.json").toString()).drafts).toEqual(Object.fromEntries(rows.map(({ draftId, stored }) => [draftId, stored])));
-      expect(readdirSync(path.join(target.vault.root, outboxDir)).sort()).toEqual(rows.map(({ delivery }) => `${delivery.operationId}.json`).sort());
+      expect(JSON.parse(read(".huhu/mail/drafts.json").toString()).drafts).toEqual(
+        Object.fromEntries(rows.map(({ draftId, stored }) => [draftId, stored])),
+      );
+      expect(readdirSync(path.join(target.vault.root, outboxDir)).sort()).toEqual(
+        rows.map(({ delivery }) => `${delivery.operationId}.json`).sort(),
+      );
       for (const { account, delivery, digest, bytes, marker } of rows) {
         expect(JSON.parse(read(`${outboxDir}/${delivery.operationId}.json`).toString())).toEqual(delivery);
-        expect(JSON.parse(read(`.huhu/mail/read-overrides/${account.accountId}.json`).toString())).toEqual({ format: 1, messages: [marker] });
+        expect(JSON.parse(read(`.huhu/mail/read-overrides/${account.accountId}.json`).toString())).toEqual({
+          format: 1,
+          messages: [marker],
+        });
         expect(read(`.huhu/mail/attachments/${digest}`)).toEqual(bytes);
       }
-      expect(target.events.publish).toHaveBeenCalledExactlyOnceWith("entity.changed", { kind: "mail-account", id: secondId, op: "created" });
+      expect(target.events.publish).toHaveBeenCalledExactlyOnceWith("entity.changed", {
+        kind: "mail-account",
+        id: secondId,
+        op: "created",
+      });
     }
-    expect(await target.credentials.use(firstId, [accountPasswordPurpose], (_definition, values, revision) => Promise.resolve([values.get(accountPasswordPurpose), revision]))).toEqual(["first local password", saved.revision]);
+    expect(
+      await target.credentials.use(firstId, [accountPasswordPurpose], (_definition, values, revision) =>
+        Promise.resolve([values.get(accountPasswordPurpose), revision]),
+      ),
+    ).toEqual(["first local password", saved.revision]);
     expect(discover).not.toHaveBeenCalled();
   } finally {
     await target?.close();
@@ -736,7 +1119,12 @@ engineTest.each([1, 2])("Mail 子集从 v%i 恢复后更换定位版本仍识别
     const existingId = randomUUID();
     const accountId = randomUUID();
     const definition = subsetAccountDefinition;
-    await target.credentials.save({ entityId: existingId, expectedRevision: null, definition, actions: [{ purpose: accountPasswordPurpose, action: "clear" }] });
+    await target.credentials.save({
+      entityId: existingId,
+      expectedRevision: null,
+      definition,
+      actions: [{ purpose: accountPasswordPurpose, action: "clear" }],
+    });
     const mark = createHash("sha256")
       .update(JSON.stringify([accountId, "INBOX", "42", 7]))
       .digest("hex");
@@ -746,9 +1134,18 @@ engineTest.each([1, 2])("Mail 子集从 v%i 恢复后更换定位版本仍识别
     const v2 = { ...v1, version: 2, accounts: [{ ...row, messageLocations: [location] }] };
     const signal = new AbortController().signal;
     const preview = async ({ vault, call }: NonNullable<typeof target>, packet: unknown) =>
-      (await call("preview", { content: (await createMailArchive(vault.files.read(".huhu/vault.json")!.bytes, packet, signal)).toString("base64") })) as MailSubsetPreview;
+      (await call("preview", {
+        content: (await createMailArchive(vault.files.read(".huhu/vault.json")!.bytes, packet, signal)).toString(
+          "base64",
+        ),
+      })) as MailSubsetPreview;
     const first = await preview(target, firstVersion === 1 ? v1 : v2);
-    const result = (await target.call("restore", { previewId: first.previewId, accountIds: [accountId], keepSeparateAccountIds: [accountId], confirm: true })) as Pick<MailSubsetPreview, "accounts">;
+    const result = (await target.call("restore", {
+      previewId: first.previewId,
+      accountIds: [accountId],
+      keepSeparateAccountIds: [accountId],
+      confirm: true,
+    })) as Pick<MailSubsetPreview, "accounts">;
     const restoredId = result.accounts[0]!.existing!.accountId;
     expect([existingId, accountId]).not.toContain(restoredId);
 
@@ -758,20 +1155,37 @@ engineTest.each([1, 2])("Mail 子集从 v%i 恢复后更换定位版本仍识别
     const restored = { accountId, state: "restored", existing: { accountId: restoredId } };
     expect(second.accounts).toMatchObject([restored]);
     expect(second.accounts[0]?.unmappedReadOverrides).toBe(firstVersion === 1 ? 1 : undefined);
-    expect(await target.call("restore", { previewId: second.previewId, accountIds: [accountId], confirm: true })).toMatchObject({ accounts: [restored] });
+    expect(
+      await target.call("restore", { previewId: second.previewId, accountIds: [accountId], confirm: true }),
+    ).toMatchObject({ accounts: [restored] });
     expect(await target.accounts.list()).toHaveLength(2);
     expect(target.events.publish).not.toHaveBeenCalled();
 
     const changed = await preview(target, { ...v1, accounts: [{ ...row, readOverrides: [mark, "a".repeat(64)] }] });
     expect(changed.accounts).toMatchObject([{ accountId, state: "conflict", canKeepSeparate: true }]);
-    await expect(target.call("restore", { previewId: changed.previewId, accountIds: [accountId], confirm: true })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(
+      target.call("restore", { previewId: changed.previewId, accountIds: [accountId], confirm: true }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
     const mismatched = await preview(target, {
       ...v1,
-      accounts: [{ ...row, accountId: existingId, definition: { ...definition, settings: { ...definition.settings, email: "another@example.invalid" } } }],
+      accounts: [
+        {
+          ...row,
+          accountId: existingId,
+          definition: { ...definition, settings: { ...definition.settings, email: "another@example.invalid" } },
+        },
+      ],
     });
     expect(mismatched.accounts).toMatchObject([{ accountId: existingId, state: "conflict" }]);
     expect(mismatched.accounts[0]?.canKeepSeparate).toBeUndefined();
-    await expect(target.call("restore", { previewId: mismatched.previewId, accountIds: [existingId], keepSeparateAccountIds: [existingId], confirm: true })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(
+      target.call("restore", {
+        previewId: mismatched.previewId,
+        accountIds: [existingId],
+        keepSeparateAccountIds: [existingId],
+        confirm: true,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
   } finally {
     await target?.close();
     rmSync(directory, { recursive: true, force: true });
@@ -797,7 +1211,11 @@ engineTest("Mail 子集同地址须显式选择，独立 ID 与恢复结果可�
     smtpEnabled: true,
     smtp: { host: "127.0.0.1", port: 1025, security: "none" },
   } as const;
-  const definition = mailAccountDefinitionSchema.parse({ format: 1, settings: config, folders: [{ path: "INBOX", name: "INBOX", delimiter: "/", specialUse: null, flags: [] }] });
+  const definition = mailAccountDefinitionSchema.parse({
+    format: 1,
+    settings: config,
+    folders: [{ path: "INBOX", name: "INBOX", delimiter: "/", specialUse: null, flags: [] }],
+  });
   const localId = (id: string) =>
     createHash("sha256")
       .update(JSON.stringify([id, "INBOX", "42", 7]))
@@ -805,7 +1223,15 @@ engineTest("Mail 子集同地址须显式选择，独立 ID 与恢复结果可�
   const bytes = Buffer.from("composed attachment");
   const digest = createHash("sha256").update(bytes).digest("hex");
   const timestamp = "2026-01-01T00:00:00.000Z";
-  const reply = { accountId, localMessageId: localId(accountId), folder: "INBOX", mode: "reply", subject: "local delivery fact", inReplyTo: "<thread@example.invalid>", references: ["<thread@example.invalid>"] };
+  const reply = {
+    accountId,
+    localMessageId: localId(accountId),
+    folder: "INBOX",
+    mode: "reply",
+    subject: "local delivery fact",
+    inReplyTo: "<thread@example.invalid>",
+    references: ["<thread@example.invalid>"],
+  };
   const draft = { ...content, accountId, reply, attachments: [{ digest, name: "fixture.txt", size: bytes.length }] };
   const delivery = {
     format: 1,
@@ -848,18 +1274,45 @@ engineTest("Mail 子集同地址须显式选择，独立 ID 与恢复结果可�
       attachments: { [digest]: bytes.toString("base64") },
     };
     const source = target.vault.files.read(".huhu/vault.json")!.bytes;
-    const preview = async (packet: unknown = archive) => (await target.call("preview", { content: (await createMailArchive(source, packet, signal)).toString("base64") })) as MailSubsetPreview;
-    const restore = (previewId: string, ids?: string[]) => target.call("restore", { previewId, accountIds: [accountId], confirm: true, ...(ids && { keepSeparateAccountIds: ids }) });
+    const preview = async (packet: unknown = archive) =>
+      (await target.call("preview", {
+        content: (await createMailArchive(source, packet, signal)).toString("base64"),
+      })) as MailSubsetPreview;
+    const restore = (previewId: string, ids?: string[]) =>
+      target.call("restore", {
+        previewId,
+        accountIds: [accountId],
+        confirm: true,
+        ...(ids && { keepSeparateAccountIds: ids }),
+      });
     const cancelled = await preview();
-    expect(cancelled.accounts).toMatchObject([{ accountId, state: "conflict", canKeepSeparate: true, unmappedReadOverrides: 1, existing: { accountId, label: "本机邮箱" } }]);
+    expect(cancelled.accounts).toMatchObject([
+      {
+        accountId,
+        state: "conflict",
+        canKeepSeparate: true,
+        unmappedReadOverrides: 1,
+        existing: { accountId, label: "本机邮箱" },
+      },
+    ]);
     await expect(restore(cancelled.previewId)).rejects.toMatchObject({ code: "INVALID_INPUT" });
     await target.call("cancel", { previewId: cancelled.previewId });
     await expect(restore(cancelled.previewId, [accountId])).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect(await target.accounts.list()).toEqual(previous);
 
-    const malformed = { ...archive, accounts: archive.accounts.map((row) => ({ ...row, messageLocations: [{ transport: "imap", folder: "INBOX", uidValidity: "42", uid: 8 }] })) };
+    const malformed = {
+      ...archive,
+      accounts: archive.accounts.map((row) => ({
+        ...row,
+        messageLocations: [{ transport: "imap", folder: "INBOX", uidValidity: "42", uid: 8 }],
+      })),
+    };
     await expect(preview(malformed)).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    const legacy = { ...archive, version: 1, accounts: archive.accounts.map(({ messageLocations: _locations, ...row }) => row) };
+    const legacy = {
+      ...archive,
+      version: 1,
+      accounts: archive.accounts.map(({ messageLocations: _locations, ...row }) => row),
+    };
     expect((await preview(legacy)).accounts).toMatchObject([{ canKeepSeparate: true, unmappedReadOverrides: 2 }]);
     const confirm = await preview();
     await expect(restore(confirm.previewId, [otherId])).rejects.toMatchObject({ name: "ZodError" });
@@ -878,19 +1331,49 @@ engineTest("Mail 子集同地址须显式选择，独立 ID 与恢复结果可�
       if (args[0].includes("/mail-subset-confirmed/")) throw new Error("synthetic receipt write failure");
       return write(...args);
     });
-    const outcome = (await restore(confirm.previewId, [accountId]).finally(() => failedReceipt.mockRestore())) as Pick<MailSubsetPreview, "accounts">;
+    const outcome = (await restore(confirm.previewId, [accountId]).finally(() => failedReceipt.mockRestore())) as Pick<
+      MailSubsetPreview,
+      "accounts"
+    >;
     expect(outcome.accounts).toMatchObject([{ accountId, state: "restored", unmappedReadOverrides: 1 }]);
     const newId = outcome.accounts[0]!.existing!.accountId;
     expect(newId).not.toBe(accountId);
     expect(await restore(confirm.previewId, [accountId])).toEqual(outcome);
-    expect(target.events.publish).toHaveBeenCalledExactlyOnceWith("entity.changed", { kind: "mail-account", id: newId, op: "created" });
-    expect(await target.accounts.list()).toEqual(expect.arrayContaining([...previous, expect.objectContaining({ accountId: newId, authState: { [accountPasswordPurpose]: "unconfigured" } })]));
-    expect(await target.credentials.use(accountId, [accountPasswordPurpose], (_definition, values, revision) => Promise.resolve([values.get(accountPasswordPurpose), revision]))).toEqual(["local password", old.revision]);
+    expect(target.events.publish).toHaveBeenCalledExactlyOnceWith("entity.changed", {
+      kind: "mail-account",
+      id: newId,
+      op: "created",
+    });
+    expect(await target.accounts.list()).toEqual(
+      expect.arrayContaining([
+        ...previous,
+        expect.objectContaining({ accountId: newId, authState: { [accountPasswordPurpose]: "unconfigured" } }),
+      ]),
+    );
+    expect(
+      await target.credentials.use(accountId, [accountPasswordPurpose], (_definition, values, revision) =>
+        Promise.resolve([values.get(accountPasswordPurpose), revision]),
+      ),
+    ).toEqual(["local password", old.revision]);
     const read = (relative: string) => target.vault.files.read(relative)?.bytes;
-    const remappedDraft = { ...draft, accountId: newId, reply: { ...reply, accountId: newId, localMessageId: localId(newId) } };
-    expect(JSON.parse(read(".huhu/mail/drafts.json")!.toString()).drafts[draftId]).toEqual({ revision, updatedAt: timestamp, draft: remappedDraft });
-    expect(JSON.parse(read(`.huhu/mail/outbox/${operationId}.json`)!.toString())).toEqual({ ...delivery, draft: remappedDraft });
-    expect(JSON.parse(read(`.huhu/mail/read-overrides/${newId}.json`)!.toString())).toMatchObject({ format: 1, messages: [localId(newId)] });
+    const remappedDraft = {
+      ...draft,
+      accountId: newId,
+      reply: { ...reply, accountId: newId, localMessageId: localId(newId) },
+    };
+    expect(JSON.parse(read(".huhu/mail/drafts.json")!.toString()).drafts[draftId]).toEqual({
+      revision,
+      updatedAt: timestamp,
+      draft: remappedDraft,
+    });
+    expect(JSON.parse(read(`.huhu/mail/outbox/${operationId}.json`)!.toString())).toEqual({
+      ...delivery,
+      draft: remappedDraft,
+    });
+    expect(JSON.parse(read(`.huhu/mail/read-overrides/${newId}.json`)!.toString())).toMatchObject({
+      format: 1,
+      messages: [localId(newId)],
+    });
     expect(read(`.huhu/mail/read-overrides/${accountId}.json`)).toBeUndefined();
     expect(read(`.huhu/mail/attachments/${digest}`)).toEqual(bytes);
 
@@ -907,9 +1390,21 @@ engineTest("Mail 子集同地址须显式选择，独立 ID 与恢复结果可�
     const exported = (await target.call("create", { accountIds: [newId] })) as { content: string };
     expect(readMailArchive(Buffer.from(exported.content, "base64"))).toMatchObject({
       version: 2,
-      accounts: [{ accountId: newId, readOverrides: [localId(newId)], messageLocations: [{ transport: "imap", folder: "INBOX", uidValidity: "42", uid: 7 }] }],
+      accounts: [
+        {
+          accountId: newId,
+          readOverrides: [localId(newId)],
+          messageLocations: [{ transport: "imap", folder: "INBOX", uidValidity: "42", uid: 7 }],
+        },
+      ],
     });
-    const changed = { ...archive, accounts: archive.accounts.map((row) => ({ ...row, definition: { ...definition, settings: { ...config, label: "另一个包" } } })) };
+    const changed = {
+      ...archive,
+      accounts: archive.accounts.map((row) => ({
+        ...row,
+        definition: { ...definition, settings: { ...config, label: "另一个包" } },
+      })),
+    };
     const blocked = await preview(changed);
     expect(blocked.accounts[0]).toMatchObject({ state: "conflict" });
     expect(blocked.accounts[0]?.canKeepSeparate).toBeUndefined();
@@ -927,7 +1422,11 @@ engineTest(
       const imapRelease = Promise.withResolvers<void>();
       const smtpRelease = Promise.withResolvers<void>();
       let holdFetch = false;
-      const fixtureMessage = (subject: string) => ({ uidValidity: 12, subject, source: `Subject: ${subject}\r\n\r\nlocal removal fixture\r\n` });
+      const fixtureMessage = (subject: string) => ({
+        uidValidity: 12,
+        subject,
+        source: `Subject: ${subject}\r\n\r\nlocal removal fixture\r\n`,
+      });
       const targetBox = { uidValidity: 12, messages: [{ ...fixtureMessage("target mailbox"), uid: 42 }] };
       const imapA = await openImapFixture({
         windows: { INBOX: targetBox },
@@ -947,7 +1446,15 @@ engineTest(
             expectedRevision: null,
             definition: {
               format: 1,
-              settings: { provider: "custom_imap", email: sender, label, auth: "password", imap: { host: "127.0.0.1", port: imap, security: "none" }, smtpEnabled: true, smtp: { host: "127.0.0.1", port: smtp.port, security: "none" } },
+              settings: {
+                provider: "custom_imap",
+                email: sender,
+                label,
+                auth: "password",
+                imap: { host: "127.0.0.1", port: imap, security: "none" },
+                smtpEnabled: true,
+                smtp: { host: "127.0.0.1", port: smtp.port, security: "none" },
+              },
               folders: [{ path: "INBOX", name: "INBOX", delimiter: "/", flags: [], specialUse: null }],
             },
             actions: [{ purpose: accountPasswordPurpose, action: "replace", value: secret }],
@@ -989,9 +1496,16 @@ engineTest(
         async function preview(input = target) {
           const result = await call(engine, "mail.accounts.previewRemoval", input);
           assert(result.ok, result.ok ? undefined : result.error.message);
-          return result.data as { accountId: string; expectedRevision: string; impactKey: string; pending: boolean; impact: Record<string, number | boolean> };
+          return result.data as {
+            accountId: string;
+            expectedRevision: string;
+            impactKey: string;
+            pending: boolean;
+            impact: Record<string, number | boolean>;
+          };
         }
-        const remove = ({ accountId, expectedRevision, impactKey }: Awaited<ReturnType<typeof preview>>) => call(engine, "mail.accounts.remove", { accountId, expectedRevision, impactKey });
+        const remove = ({ accountId, expectedRevision, impactKey }: Awaited<ReturnType<typeof preview>>) =>
+          call(engine, "mail.accounts.remove", { accountId, expectedRevision, impactKey });
         async function submit(input: typeof keepDraft) {
           const result = await call(engine, "mail.outbox.submit", input);
           assert(result.ok, result.ok ? undefined : result.error.message);
@@ -1000,29 +1514,49 @@ engineTest(
         const status = (operationId: string) => call(engine, "mail.outbox.status", { operationId });
 
         const beforeCancel = await preview();
-        expect(beforeCancel.impact).toEqual({ drafts: 3, attachments: 2, sharedAttachments: 1, cache: 1, history: 0, retained: 0, sending: 0, credentials: true });
+        expect(beforeCancel.impact).toEqual({
+          drafts: 3,
+          attachments: 2,
+          sharedAttachments: 1,
+          cache: 1,
+          history: 0,
+          retained: 0,
+          sending: 0,
+          credentials: true,
+        });
         expect(await preview()).toEqual(beforeCancel);
         expect(existsSync(path.join(vaultPath, journal))).toBe(false);
-        expect(await remove({ ...beforeCancel, ...sameAddress })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+        expect(await remove({ ...beforeCancel, ...sameAddress })).toMatchObject({
+          ok: false,
+          error: { code: "VERSION_CONFLICT" },
+        });
         const renamed = await call(engine, "mail.accounts.rename", { ...target, label: "确认目标" });
         assert(renamed.ok);
         expect(await remove(beforeCancel)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
         target.expectedRevision = (renamed.data as { revision: string }).revision;
         const beforeEdit = await preview();
-        acceptedDraft = await save(engine, target.accountId, acceptedDraft.draftId, acceptedDraft.expectedRevision, { subject: "private subject" });
+        acceptedDraft = await save(engine, target.accountId, acceptedDraft.draftId, acceptedDraft.expectedRevision, {
+          subject: "private subject",
+        });
         expect(await remove(beforeEdit)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
         expect(existsSync(path.join(vaultPath, journal))).toBe(false);
         const beforeSharedChange = await preview();
         const detached = await attachments.removeAttachment({ ...keepDraft, digest: hash("shared bytes") });
         expect(await remove(beforeSharedChange)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
         expect((await preview()).impact.sharedAttachments).toBe(0);
-        keepDraft = await attach({ draftId: detached.draftId, expectedRevision: detached.revision }, "shared-copy.txt", "shared bytes");
+        keepDraft = await attach(
+          { draftId: detached.draftId, expectedRevision: detached.revision },
+          "shared-copy.txt",
+          "shared bytes",
+        );
 
         const accepted = await submit(acceptedDraft);
         await expect.poll(() => status(accepted.operationId)).toMatchObject({ ok: true, data: { state: "accepted" } });
         smtp.configure("reject-rcpt");
         const notDelivered = await submit(notDeliveredDraft);
-        await expect.poll(() => status(notDelivered.operationId)).toMatchObject({ ok: true, data: { state: "not-delivered" } });
+        await expect
+          .poll(() => status(notDelivered.operationId))
+          .toMatchObject({ ok: true, data: { state: "not-delivered" } });
         smtp.configure("accept", async () => smtpRelease.promise);
         const active = await submit(activeDraft);
         await expect.poll(() => smtp.messages.length).toBe(2);
@@ -1034,8 +1568,23 @@ engineTest(
         const refreshing = call(engine, "mail.sync.refresh", mailbox(target.accountId));
         await expect.poll(() => imapA.fetchRequests.length).toBeGreaterThan(fetches + 1);
         const snapshots = await preview();
-        expect(snapshots.impact).toEqual({ drafts: 3, attachments: 2, sharedAttachments: 1, cache: 1, history: 3, retained: 2, sending: 1, credentials: true });
-        expect(await engine.dispatcher.call("web:fixture", { capability: "mail.accounts.previewRemoval", input: target, requestId: randomUUID() })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+        expect(snapshots.impact).toEqual({
+          drafts: 3,
+          attachments: 2,
+          sharedAttachments: 1,
+          cache: 1,
+          history: 3,
+          retained: 2,
+          sending: 1,
+          credentials: true,
+        });
+        expect(
+          await engine.dispatcher.call("web:fixture", {
+            capability: "mail.accounts.previewRemoval",
+            input: target,
+            requestId: randomUUID(),
+          }),
+        ).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
 
         const write = engine.vault.files.write.bind(engine.vault.files);
         const beforeCommit = vi.spyOn(engine.vault.files, "write").mockImplementation(async (...args) => {
@@ -1056,20 +1605,55 @@ engineTest(
         expect(await refreshing).toMatchObject({ ok: false });
         imapRelease.resolve();
         smtpRelease.resolve();
-        expect(await call(engine, "mail.accounts.save", { setupId: (repair.data as { setupId: string }).setupId })).toMatchObject({ ok: false });
-        expect(await call(engine, "mail.accounts.list", {})).toMatchObject({ ok: true, data: { accounts: [{ accountId: sameAddress.accountId }], pendingRemovals: [target] } });
-        expect(await call(engine, "mail.messages.latest", mailbox(target.accountId))).toEqual({ ok: true, data: { message: null } });
-        expect(await call(engine, "mail.messages.latest", mailbox(sameAddress.accountId))).toEqual({ ok: true, data: { message: (cachedB.data as { message: unknown }).message } });
+        expect(
+          await call(engine, "mail.accounts.save", { setupId: (repair.data as { setupId: string }).setupId }),
+        ).toMatchObject({ ok: false });
+        expect(await call(engine, "mail.accounts.list", {})).toMatchObject({
+          ok: true,
+          data: { accounts: [{ accountId: sameAddress.accountId }], pendingRemovals: [target] },
+        });
+        expect(await call(engine, "mail.messages.latest", mailbox(target.accountId))).toEqual({
+          ok: true,
+          data: { message: null },
+        });
+        expect(await call(engine, "mail.messages.latest", mailbox(sameAddress.accountId))).toEqual({
+          ok: true,
+          data: { message: (cachedB.data as { message: unknown }).message },
+        });
         expect(readdirSync(path.join(vaultPath, ".huhu/cache/mail"))).toHaveLength(1);
-        expect(await call(engine, "mail.drafts.get", { draftId: acceptedDraft.draftId })).toEqual({ ok: true, data: { draft: null } });
-        expect(await call(engine, "mail.drafts.save", { draftId: acceptedDraft.draftId, expectedRevision: null, draft: { ...content, accountId: sameAddress.accountId } })).toMatchObject({ ok: false });
-        expect(await call(engine, "mail.drafts.save", { draftId: randomUUID(), expectedRevision: null, draft: { ...content, accountId: target.accountId } })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
-        expect(await call(engine, "mail.drafts.get", { draftId: keepDraft.draftId })).toMatchObject({ ok: true, data: { draft: { accountId: sameAddress.accountId, revision: keepDraft.expectedRevision } } });
+        expect(await call(engine, "mail.drafts.get", { draftId: acceptedDraft.draftId })).toEqual({
+          ok: true,
+          data: { draft: null },
+        });
+        expect(
+          await call(engine, "mail.drafts.save", {
+            draftId: acceptedDraft.draftId,
+            expectedRevision: null,
+            draft: { ...content, accountId: sameAddress.accountId },
+          }),
+        ).toMatchObject({ ok: false });
+        expect(
+          await call(engine, "mail.drafts.save", {
+            draftId: randomUUID(),
+            expectedRevision: null,
+            draft: { ...content, accountId: target.accountId },
+          }),
+        ).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+        expect(await call(engine, "mail.drafts.get", { draftId: keepDraft.draftId })).toMatchObject({
+          ok: true,
+          data: { draft: { accountId: sameAddress.accountId, revision: keepDraft.expectedRevision } },
+        });
         expect(existsSync(objects("target bytes"))).toBe(false);
         expect(readFileSync(objects("shared bytes"), "utf8")).toBe("shared bytes");
         expect(await status(notDelivered.operationId)).toEqual({ ok: true, data: null });
-        expect(await status(accepted.operationId)).toMatchObject({ ok: true, data: { ...accepted, state: "accepted", retained: true, retryableRecipients: [] } });
-        expect(await status(active.operationId)).toMatchObject({ ok: true, data: { ...active, state: "unknown", retained: true, retryableRecipients: [] } });
+        expect(await status(accepted.operationId)).toMatchObject({
+          ok: true,
+          data: { ...accepted, state: "accepted", retained: true, retryableRecipients: [] },
+        });
+        expect(await status(active.operationId)).toMatchObject({
+          ok: true,
+          data: { ...active, state: "unknown", retained: true, retryableRecipients: [] },
+        });
         const history = readFileSync(path.join(vaultPath, outboxDir, `${accepted.operationId}.json`), "utf8");
         expect(history).not.toContain("private subject");
         expect(history).not.toContain("target.txt");
@@ -1081,16 +1665,40 @@ engineTest(
         engine = await open();
         const resumed = await preview();
         expect(resumed).toMatchObject({ pending: true, impactKey: snapshots.impactKey });
-        expect(await call(engine, "mail.sync.refresh", mailbox(target.accountId))).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+        expect(await call(engine, "mail.sync.refresh", mailbox(target.accountId))).toMatchObject({
+          ok: false,
+          error: { code: "NOT_FOUND" },
+        });
         expect(await remove(resumed)).toMatchObject({ ok: true, data: { state: "removed" } });
         expect(await remove(resumed)).toMatchObject({ ok: true, data: { state: "removed" } });
         expect((await credentials(engine).list()).map(({ entityId }) => entityId)).toEqual([sameAddress.accountId]);
-        await credentials(engine).use(sameAddress.accountId, [accountPasswordPurpose], async (_, values) => expect(values.get(accountPasswordPurpose)).toBe(sameAddressPassword));
-        expect(JSON.parse(readFileSync(path.join(vaultPath, journal), "utf8"))).toEqual({ accountId: target.accountId, expectedRevision: target.expectedRevision, impactKey: snapshots.impactKey, state: "removed" });
-        expect(await status(accepted.operationId)).toMatchObject({ ok: true, data: { state: "accepted", retained: true } });
-        expect(await status(active.operationId)).toMatchObject({ ok: true, data: { state: "unknown", retained: true } });
-        expect(await call(engine, "mail.outbox.retry", { parentOperationId: active.operationId, expectedRevision: activeDraft.expectedRevision, recipients: [to] })).toMatchObject({ ok: false });
-        expect([imapA.commands.length, imapB.commands.length, smtp.counts.connections, smtp.counts.data]).toEqual(remoteCalls);
+        await credentials(engine).use(sameAddress.accountId, [accountPasswordPurpose], async (_, values) =>
+          expect(values.get(accountPasswordPurpose)).toBe(sameAddressPassword),
+        );
+        expect(JSON.parse(readFileSync(path.join(vaultPath, journal), "utf8"))).toEqual({
+          accountId: target.accountId,
+          expectedRevision: target.expectedRevision,
+          impactKey: snapshots.impactKey,
+          state: "removed",
+        });
+        expect(await status(accepted.operationId)).toMatchObject({
+          ok: true,
+          data: { state: "accepted", retained: true },
+        });
+        expect(await status(active.operationId)).toMatchObject({
+          ok: true,
+          data: { state: "unknown", retained: true },
+        });
+        expect(
+          await call(engine, "mail.outbox.retry", {
+            parentOperationId: active.operationId,
+            expectedRevision: activeDraft.expectedRevision,
+            recipients: [to],
+          }),
+        ).toMatchObject({ ok: false });
+        expect([imapA.commands.length, imapB.commands.length, smtp.counts.connections, smtp.counts.data]).toEqual(
+          remoteCalls,
+        );
         for (const imap of [imapA, imapB]) expect(imap.commands).not.toContain("DELETE");
       } finally {
         imapRelease.resolve();
@@ -1130,7 +1738,14 @@ engineTest(
           "",
           '<p>Original message</p><img src="https://mail-resource.invalid/pixel">',
           ...(!namesOnly
-            ? ["--forward-fixture", 'Content-Type: application/octet-stream; name="actual.bin"', 'Content-Disposition: attachment; filename="actual.bin"', "Content-Transfer-Encoding: base64", "", actual.toString("base64")]
+            ? [
+                "--forward-fixture",
+                'Content-Type: application/octet-stream; name="actual.bin"',
+                'Content-Disposition: attachment; filename="actual.bin"',
+                "Content-Transfer-Encoding: base64",
+                "",
+                actual.toString("base64"),
+              ]
             : []),
           "--forward-fixture",
           `Content-Type: application/octet-stream; name="${namesOnly ? "other-only.bin" : "missing.bin"}"`,
@@ -1164,22 +1779,40 @@ engineTest(
         let engine = await open({ create: true });
         async function add(email: string, port: number) {
           const tested = await call(engine, "mail.accounts.testConnection", {
-            settings: { provider: "custom_imap", email, label: "", auth: "password", imap: { host: "127.0.0.1", port, security: "none" }, smtpEnabled: true, smtp: { host: "127.0.0.1", port: smtp.port, security: "none" } },
+            settings: {
+              provider: "custom_imap",
+              email,
+              label: "",
+              auth: "password",
+              imap: { host: "127.0.0.1", port, security: "none" },
+              smtpEnabled: true,
+              smtp: { host: "127.0.0.1", port: smtp.port, security: "none" },
+            },
             password,
           });
           assert(tested.ok);
-          const saved = await call(engine, "mail.accounts.save", { setupId: (tested.data as { setupId: string }).setupId, folders: ["INBOX"] });
+          const saved = await call(engine, "mail.accounts.save", {
+            setupId: (tested.data as { setupId: string }).setupId,
+            folders: ["INBOX"],
+          });
           assert(saved.ok);
           const accountId = (saved.data as { accountId: string }).accountId;
           const fetched = await call(engine, "mail.sync.refresh", { accountId, folder: "INBOX" });
           assert(fetched.ok);
-          return { accountId, folder: "INBOX", localMessageId: (fetched.data as { message: { localMessageId: string } }).message.localMessageId };
+          return {
+            accountId,
+            folder: "INBOX",
+            localMessageId: (fetched.data as { message: { localMessageId: string } }).message.localMessageId,
+          };
         }
         const a = await add(sender, imap.port);
         const b = await add(second, other.port);
         const fetchCounts = [imap.fetchRequests.length, other.fetchRequests.length];
         for (const capability of ["mail.messages.prepareForward", "mail.messages.prepareNewTopic"]) {
-          expect(await call(engine, capability, { ...a, accountId: b.accountId })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+          expect(await call(engine, capability, { ...a, accountId: b.accountId })).toMatchObject({
+            ok: false,
+            error: { code: "NOT_FOUND" },
+          });
         }
         async function prepare(identity: typeof a) {
           const reply = await call(engine, "mail.messages.prepareForward", identity);
@@ -1213,25 +1846,40 @@ engineTest(
 
         const draftId = randomUUID();
         const forwarded = { ...content, ...seed, to: [to], cc: [], bcc: [] };
-        const saveForward = (draft: typeof forwarded, expectedRevision: string | null = null, id = draftId) => call(engine, "mail.drafts.save", { draftId: id, expectedRevision, draft });
+        const saveForward = (draft: typeof forwarded, expectedRevision: string | null = null, id = draftId) =>
+          call(engine, "mail.drafts.save", { draftId: id, expectedRevision, draft });
         const forged = { ...forwarded, forward: { ...seed.forward, accountId: b.accountId } };
         expect(await saveForward(forged)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
         incoming.source = originalSource.replace("Original message", "Replaced message with same UID");
-        expect(await call(engine, "mail.sync.refresh", { accountId: a.accountId, folder: "INBOX" })).toMatchObject({ ok: true, data: { message: { localMessageId: a.localMessageId } } });
+        expect(await call(engine, "mail.sync.refresh", { accountId: a.accountId, folder: "INBOX" })).toMatchObject({
+          ok: true,
+          data: { message: { localMessageId: a.localMessageId } },
+        });
         expect(await saveForward(forwarded)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
         incoming.source = originalSource;
         await call(engine, "mail.sync.refresh", { accountId: a.accountId, folder: "INBOX" });
 
         const saved = await saveForward(forwarded);
         assert(saved.ok, saved.ok ? undefined : saved.error.message);
-        const savedDraft = saved.data as { revision: string; attachments: { digest: string; name: string; state: string }[] };
-        expect(savedDraft.attachments).toEqual([{ digest: createHash("sha256").update(actual).digest("hex"), name: "actual.bin", size: actual.length, state: "ready" }]);
+        const savedDraft = saved.data as {
+          revision: string;
+          attachments: { digest: string; name: string; state: string }[];
+        };
+        expect(savedDraft.attachments).toEqual([
+          {
+            digest: createHash("sha256").update(actual).digest("hex"),
+            name: "actual.bin",
+            size: actual.length,
+            state: "ready",
+          },
+        ]);
         const namesId = randomUUID();
         const savedNames = await saveForward({ ...forwarded, ...onlyNames }, null, namesId);
         assert(savedNames.ok);
         const namesDraft = savedNames.data as { revision: string; attachments?: unknown };
         expect(namesDraft.attachments).toBeUndefined();
-        const submit = (id: string, revision: string) => call(engine, "mail.outbox.submit", { draftId: id, expectedRevision: revision });
+        const submit = (id: string, revision: string) =>
+          call(engine, "mail.outbox.submit", { draftId: id, expectedRevision: revision });
         for (const [id, revision] of [
           [draftId, savedDraft.revision],
           [namesId, namesDraft.revision],
@@ -1243,10 +1891,21 @@ engineTest(
         await engine.shutdown();
         engine = await open();
         expect(await call(engine, "mail.drafts.get", { draftId })).toEqual({ ok: true, data: { draft: saved.data } });
-        expect(await call(engine, "mail.drafts.get", { draftId: namesId })).toEqual({ ok: true, data: { draft: savedNames.data } });
-        expect(services(engine).attachments.readAttachment({ draftId, digest: savedDraft.attachments[0]!.digest })).toMatchObject({ state: "ready", bytes: actual });
-        expect(await saveForward({ ...forwarded, ...onlyNames }, savedDraft.revision)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-        const skip = await saveForward({ ...forwarded, forward: { ...seed.forward, omitted: [1, 2, 3] } }, savedDraft.revision);
+        expect(await call(engine, "mail.drafts.get", { draftId: namesId })).toEqual({
+          ok: true,
+          data: { draft: savedNames.data },
+        });
+        expect(
+          services(engine).attachments.readAttachment({ draftId, digest: savedDraft.attachments[0]!.digest }),
+        ).toMatchObject({ state: "ready", bytes: actual });
+        expect(await saveForward({ ...forwarded, ...onlyNames }, savedDraft.revision)).toMatchObject({
+          ok: false,
+          error: { code: "INVALID_INPUT" },
+        });
+        const skip = await saveForward(
+          { ...forwarded, forward: { ...seed.forward, omitted: [1, 2, 3] } },
+          savedDraft.revision,
+        );
         assert(skip.ok);
         const accepted = await submit(draftId, (skip.data as { revision: string }).revision);
         assert(accepted.ok);
@@ -1255,14 +1914,22 @@ engineTest(
         const wire = smtp.messages[0]!.wire;
         expect(wire).toContain("actual.bin");
         expect(wire).toContain(actual.toString("base64"));
-        expect(wire).not.toMatch(/missing\.bin|other-only\.bin|inline\.png|external\.bin|mail-resource\.invalid|historical-bcc|^In-Reply-To:|^References:|^Reply-To:/im);
+        expect(wire).not.toMatch(
+          /missing\.bin|other-only\.bin|inline\.png|external\.bin|mail-resource\.invalid|historical-bcc|^In-Reply-To:|^References:|^Reply-To:/im,
+        );
 
-        const fresh = await save(engine, b.accountId, randomUUID(), null, { subject: "Independent topic", to: [author, publicCc], bcc: [] });
+        const fresh = await save(engine, b.accountId, randomUUID(), null, {
+          subject: "Independent topic",
+          to: [author, publicCc],
+          bcc: [],
+        });
         expect(await submit(fresh.draftId, fresh.expectedRevision)).toMatchObject({ ok: true });
         await expect.poll(() => smtp.messages.length).toBe(2);
         expect(smtp.messages[1]).toMatchObject({ sender: second, recipients: [author, publicCc] });
         expect(smtp.messages[1]!.wire).toContain("Subject: Independent topic");
-        expect(smtp.messages[1]!.wire).not.toMatch(/historical-bcc|^In-Reply-To:|^References:|^Reply-To:|multipart\/mixed|actual\.bin/im);
+        expect(smtp.messages[1]!.wire).not.toMatch(
+          /historical-bcc|^In-Reply-To:|^References:|^Reply-To:|multipart\/mixed|actual\.bin/im,
+        );
         const replacement = Buffer.from([5, 0, 244, 7, 82]);
         const supplemented = await services(engine).attachments.addAttachment(
           { draftId: namesId, expectedRevision: namesDraft.revision },
@@ -1279,7 +1946,9 @@ engineTest(
         expect(smtp.messages[2]).toMatchObject({ sender: second, recipients: [to] });
         expect(smtp.messages[2]!.wire).toContain("other-only.bin");
         expect(smtp.messages[2]!.wire).toContain(replacement.toString("base64"));
-        expect(smtp.messages[2]!.wire).not.toMatch(/actual\.bin|historical-bcc|^In-Reply-To:|^References:|^Reply-To:/im);
+        expect(smtp.messages[2]!.wire).not.toMatch(
+          /actual\.bin|historical-bcc|^In-Reply-To:|^References:|^Reply-To:/im,
+        );
         expect([imap.commands.includes("DELETE"), other.commands.includes("DELETE")]).toEqual([false, false]);
       } finally {
         await Promise.all([imap.close(), other.close()]);
@@ -1317,7 +1986,13 @@ engineTest(
         "",
       ].join("\r\n");
       const imapA = await openImapFixture({ message: { uidValidity: 12, subject: "Thread fixture", source } });
-      const imapB = await openImapFixture({ message: { uidValidity: 12, subject: "Receive only", source: "From: origin@example.invalid\r\nSubject: Receive only\r\n\r\nReceived fixture\r\n" } });
+      const imapB = await openImapFixture({
+        message: {
+          uidValidity: 12,
+          subject: "Receive only",
+          source: "From: origin@example.invalid\r\nSubject: Receive only\r\n\r\nReceived fixture\r\n",
+        },
+      });
       try {
         let engine = await open({ create: true });
         async function add(email: string, port: number, smtpEnabled: boolean) {
@@ -1334,12 +2009,19 @@ engineTest(
             password,
           });
           assert(tested.ok);
-          const saved = await call(engine, "mail.accounts.save", { setupId: (tested.data as { setupId: string }).setupId, folders: ["INBOX"] });
+          const saved = await call(engine, "mail.accounts.save", {
+            setupId: (tested.data as { setupId: string }).setupId,
+            folders: ["INBOX"],
+          });
           assert(saved.ok);
           const accountId = (saved.data as { accountId: string }).accountId;
           const result = await call(engine, "mail.sync.refresh", { accountId, folder: "INBOX" });
           assert(result.ok);
-          return { accountId, folder: "INBOX", localMessageId: (result.data as { message: { localMessageId: string } }).message.localMessageId };
+          return {
+            accountId,
+            folder: "INBOX",
+            localMessageId: (result.data as { message: { localMessageId: string } }).message.localMessageId,
+          };
         }
         async function reply(identity: Awaited<ReturnType<typeof add>>, mode: ReplySeed["reply"]["mode"]) {
           const result = await call(engine, "mail.messages.prepareReply", { ...identity, mode });
@@ -1349,11 +2031,26 @@ engineTest(
 
         const from = await add(sender, imapA.port, true);
         const receiveOnly = await add(other, imapB.port, false);
-        const cross = await call(engine, "mail.messages.prepareReply", { ...from, accountId: receiveOnly.accountId, mode: "reply-all" });
+        const cross = await call(engine, "mail.messages.prepareReply", {
+          ...from,
+          accountId: receiveOnly.accountId,
+          mode: "reply-all",
+        });
         expect(cross).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
-        expect(await reply(from, "reply")).toMatchObject({ accountId: from.accountId, to: [replyTo], cc: [], reply: { inReplyTo: sourceId } });
+        expect(await reply(from, "reply")).toMatchObject({
+          accountId: from.accountId,
+          to: [replyTo],
+          cc: [],
+          reply: { inReplyTo: sourceId },
+        });
         const seed = await reply(from, "reply-all");
-        expect(seed).toEqual({ accountId: from.accountId, to: [replyTo], cc: [participant, refused], subject: "Re: Thread fixture", reply: { ...from, subject: "Thread fixture", mode: "reply-all", inReplyTo: sourceId, references: chain } });
+        expect(seed).toEqual({
+          accountId: from.accountId,
+          to: [replyTo],
+          cc: [participant, refused],
+          subject: "Re: Thread fixture",
+          reply: { ...from, subject: "Thread fixture", mode: "reply-all", inReplyTo: sourceId, references: chain },
+        });
         expect(JSON.stringify(seed)).not.toContain(blind);
         expect(existsSync(path.join(root, "vault", ".huhu/mail/drafts.json"))).toBe(false);
         expect(smtp.counts).toMatchObject({ connections: 0, data: 0 });
@@ -1381,38 +2078,73 @@ engineTest(
           return write(...args);
         });
         try {
-          expect(await call(engine, "mail.drafts.save", { draftId, expectedRevision: revision, draft: edited })).toMatchObject({ ok: false, error: { details: { reason: "draft-write-failed" } } });
+          expect(
+            await call(engine, "mail.drafts.save", { draftId, expectedRevision: revision, draft: edited }),
+          ).toMatchObject({ ok: false, error: { details: { reason: "draft-write-failed" } } });
         } finally {
           fail.mockRestore();
         }
-        expect(await call(engine, "mail.drafts.get", { draftId })).toMatchObject({ ok: true, data: { draft: { ...writing.draft, revision } } });
+        expect(await call(engine, "mail.drafts.get", { draftId })).toMatchObject({
+          ok: true,
+          data: { draft: { ...writing.draft, revision } },
+        });
         expect(smtp.counts.data).toBe(0);
 
         await engine.shutdown();
         engine = await open();
-        expect(await call(engine, "mail.drafts.get", { draftId })).toMatchObject({ ok: true, data: { draft: { ...writing.draft, revision } } });
-        expect(await call(engine, "mail.drafts.save", { draftId, expectedRevision: revision, draft: { ...edited, accountId: receiveOnly.accountId } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-        const continued = await call(engine, "mail.drafts.save", { draftId, expectedRevision: revision, draft: edited });
+        expect(await call(engine, "mail.drafts.get", { draftId })).toMatchObject({
+          ok: true,
+          data: { draft: { ...writing.draft, revision } },
+        });
+        expect(
+          await call(engine, "mail.drafts.save", {
+            draftId,
+            expectedRevision: revision,
+            draft: { ...edited, accountId: receiveOnly.accountId },
+          }),
+        ).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+        const continued = await call(engine, "mail.drafts.save", {
+          draftId,
+          expectedRevision: revision,
+          draft: edited,
+        });
         assert(continued.ok);
         const finalRevision = (continued.data as { revision: string }).revision;
         const receiverDraft = toDraft(await reply(receiveOnly, "reply"));
         expect(receiverDraft.reply.inReplyTo).toBeUndefined();
         const localId = randomUUID();
-        const local = await call(engine, "mail.drafts.save", { draftId: localId, expectedRevision: null, draft: receiverDraft });
+        const local = await call(engine, "mail.drafts.save", {
+          draftId: localId,
+          expectedRevision: null,
+          draft: receiverDraft,
+        });
         assert(local.ok);
-        expect(await call(engine, "mail.outbox.submit", { draftId: localId, expectedRevision: (local.data as { revision: string }).revision })).toMatchObject({ ok: false, error: { details: { reason: "sender-not-available" } } });
+        expect(
+          await call(engine, "mail.outbox.submit", {
+            draftId: localId,
+            expectedRevision: (local.data as { revision: string }).revision,
+          }),
+        ).toMatchObject({ ok: false, error: { details: { reason: "sender-not-available" } } });
         expect(smtp.counts.connections).toBe(0);
 
         smtp.configure("partial");
         const submitted = await call(engine, "mail.outbox.submit", { draftId, expectedRevision: finalRevision });
         assert(submitted.ok);
         const first = outboxReceipt.parse(submitted.data);
-        await expect.poll(() => call(engine, "mail.outbox.status", { operationId: first.operationId })).toMatchObject({ ok: true, data: { state: "partially-accepted", retryableRecipients: [refused] } });
+        await expect
+          .poll(() => call(engine, "mail.outbox.status", { operationId: first.operationId }))
+          .toMatchObject({ ok: true, data: { state: "partially-accepted", retryableRecipients: [refused] } });
         smtp.configure("accept");
-        const retried = await call(engine, "mail.outbox.retry", { parentOperationId: first.operationId, expectedRevision: finalRevision, recipients: [refused] });
+        const retried = await call(engine, "mail.outbox.retry", {
+          parentOperationId: first.operationId,
+          expectedRevision: finalRevision,
+          recipients: [refused],
+        });
         assert(retried.ok);
         const second = outboxReceipt.parse(retried.data);
-        await expect.poll(() => call(engine, "mail.outbox.status", { operationId: second.operationId })).toMatchObject({ ok: true, data: { state: "accepted", retry: { parentOperationId: first.operationId } } });
+        await expect
+          .poll(() => call(engine, "mail.outbox.status", { operationId: second.operationId }))
+          .toMatchObject({ ok: true, data: { state: "accepted", retry: { parentOperationId: first.operationId } } });
         expect(smtp.messages.map(({ sender: envelopeSender, recipients }) => [envelopeSender, recipients])).toEqual([
           [sender, [replyTo, participant]],
           [sender, [refused]],
@@ -1454,8 +2186,17 @@ engineTest(
           smtpEnabled: true,
           smtp: { host: "127.0.0.1", port: smtp.port, security: "none" },
         };
-        const testConnection = (port: number, signal?: AbortSignal) => call(engine, "mail.accounts.testConnection", { settings: { ...settings, imap: { ...settings.imap, port } }, password }, signal);
-        expect(await testConnection(rejectedImap.port)).toMatchObject({ ok: false, error: { details: { reason: "authentication" } } });
+        const testConnection = (port: number, signal?: AbortSignal) =>
+          call(
+            engine,
+            "mail.accounts.testConnection",
+            { settings: { ...settings, imap: { ...settings.imap, port } }, password },
+            signal,
+          );
+        expect(await testConnection(rejectedImap.port)).toMatchObject({
+          ok: false,
+          error: { details: { reason: "authentication" } },
+        });
         const abort = new AbortController();
         const stalled = testConnection(stalledImap.port, abort.signal);
         const stalledRejection = expect(stalled).rejects.toMatchObject({ name: "AbortError" });
@@ -1469,20 +2210,36 @@ engineTest(
         assert(old.ok);
         const oldKey = { setupId: (old.data as { setupId: string }).setupId };
         expect(await call(engine, "mail.accounts.cancelSetup", oldKey)).toMatchObject({ ok: true });
-        expect(await call(engine, "mail.accounts.save", { ...oldKey, folders: ["INBOX"] })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+        expect(await call(engine, "mail.accounts.save", { ...oldKey, folders: ["INBOX"] })).toMatchObject({
+          ok: false,
+          error: { code: "NOT_FOUND" },
+        });
         const tested = await testConnection(imap.port);
         expect(tested).toMatchObject({
           ok: true,
-          data: { folders: expect.arrayContaining([expect.objectContaining({ path: "INBOX", selectable: true, selected: true }), expect.objectContaining({ path: "Container", selectable: false })]) },
+          data: {
+            folders: expect.arrayContaining([
+              expect.objectContaining({ path: "INBOX", selectable: true, selected: true }),
+              expect.objectContaining({ path: "Container", selectable: false }),
+            ]),
+          },
         });
         assert(tested.ok);
         expect(JSON.stringify(tested.data).includes(password)).toBe(false);
         const key = { setupId: (tested.data as { setupId: string }).setupId };
-        expect(await call(engine, "mail.accounts.save", { ...key, folders: ["Container/Projects"] })).toMatchObject({ ok: false, error: { details: { reason: "inbox-required" } } });
-        expect(await call(engine, "mail.accounts.save", { ...key, folders: ["INBOX", "Container"] })).toMatchObject({ ok: false, error: { details: { reason: "invalid-selection" } } });
+        expect(await call(engine, "mail.accounts.save", { ...key, folders: ["Container/Projects"] })).toMatchObject({
+          ok: false,
+          error: { details: { reason: "inbox-required" } },
+        });
+        expect(await call(engine, "mail.accounts.save", { ...key, folders: ["INBOX", "Container"] })).toMatchObject({
+          ok: false,
+          error: { details: { reason: "invalid-selection" } },
+        });
         const saved = await call(engine, "mail.accounts.save", { ...key, folders: ["INBOX", "Container/Projects"] });
         assert(saved.ok);
-        expect(await call(engine, "mail.accounts.save", { ...key, folders: ["Container/Projects", "INBOX"] })).toEqual(saved);
+        expect(await call(engine, "mail.accounts.save", { ...key, folders: ["Container/Projects", "INBOX"] })).toEqual(
+          saved,
+        );
         const { accountId } = saved.data as { accountId: string };
         expect(imap.commands.filter((command) => command === "LOGIN")).toHaveLength(2);
 
@@ -1490,8 +2247,18 @@ engineTest(
         const draft = await save(engine, accountId, undefined, null, { cc: [refused] });
         await engine.shutdown();
         engine = await open();
-        expect(await call(engine, "mail.accounts.list", {})).toMatchObject({ ok: true, data: { accounts: [{ accountId, definition: { settings, folders: [{ path: "INBOX" }, { path: "Container/Projects" }] } }] } });
-        expect(await call(engine, "mail.drafts.get", { draftId: draft.draftId })).toMatchObject({ ok: true, data: { draft: { ...content, cc: [refused], revision: draft.expectedRevision } } });
+        expect(await call(engine, "mail.accounts.list", {})).toMatchObject({
+          ok: true,
+          data: {
+            accounts: [
+              { accountId, definition: { settings, folders: [{ path: "INBOX" }, { path: "Container/Projects" }] } },
+            ],
+          },
+        });
+        expect(await call(engine, "mail.drafts.get", { draftId: draft.draftId })).toMatchObject({
+          ok: true,
+          data: { draft: { ...content, cc: [refused], revision: draft.expectedRevision } },
+        });
         expect(smtp.counts.data).toBe(0);
 
         smtp.configure("partial");
@@ -1499,20 +2266,40 @@ engineTest(
         assert(result.ok);
         const parent = outboxReceipt.parse(result.data);
         const status = (operationId: string) => call(engine, "mail.outbox.status", { operationId });
-        await expect.poll(() => status(parent.operationId)).toMatchObject({ ok: true, data: { state: "partially-accepted", retryableRecipients: [refused] } });
-        expect(await call(engine, "mail.outbox.retry", { parentOperationId: parent.operationId, expectedRevision: draft.expectedRevision, recipients: [to, refused] })).toMatchObject({
+        await expect
+          .poll(() => status(parent.operationId))
+          .toMatchObject({ ok: true, data: { state: "partially-accepted", retryableRecipients: [refused] } });
+        expect(
+          await call(engine, "mail.outbox.retry", {
+            parentOperationId: parent.operationId,
+            expectedRevision: draft.expectedRevision,
+            recipients: [to, refused],
+          }),
+        ).toMatchObject({
           ok: false,
           error: { details: { reason: "retry-recipient-ineligible" } },
         });
         smtp.configure("lose-reply");
-        const retry = await call(engine, "mail.outbox.retry", { parentOperationId: parent.operationId, expectedRevision: draft.expectedRevision, recipients: [refused] });
+        const retry = await call(engine, "mail.outbox.retry", {
+          parentOperationId: parent.operationId,
+          expectedRevision: draft.expectedRevision,
+          recipients: [refused],
+        });
         assert(retry.ok);
         const child = outboxReceipt.parse(retry.data);
-        await expect.poll(() => status(child.operationId)).toMatchObject({ ok: true, data: { state: "unknown", retryableRecipients: [], recipients: [{ address: refused, state: "unknown" }] } });
+        await expect
+          .poll(() => status(child.operationId))
+          .toMatchObject({
+            ok: true,
+            data: { state: "unknown", retryableRecipients: [], recipients: [{ address: refused, state: "unknown" }] },
+          });
         expect(smtp.messages.map(({ recipients }) => recipients)).toEqual([[to, bcc], [refused]]);
         await engine.shutdown();
         engine = await open();
-        expect(await status(child.operationId)).toMatchObject({ ok: true, data: { state: "unknown", messageId: child.messageId, retryableRecipients: [] } });
+        expect(await status(child.operationId)).toMatchObject({
+          ok: true,
+          data: { state: "unknown", messageId: child.messageId, retryableRecipients: [] },
+        });
         expect(smtp.counts.data).toBe(2);
       } finally {
         await Promise.all([imap.close(), rejectedImap.close(), stalledImap.close()]);
@@ -1550,7 +2337,12 @@ engineTest(
       const desktopRequest = new AbortController();
       const [desktop, web] = await Promise.all([
         call(engine, "mail.outbox.submit", input, desktopRequest.signal),
-        engine.dispatcher.call("web:fixture", { capability: "mail.outbox.submit", input, requestId: randomUUID(), idempotencyKey: randomUUID() }),
+        engine.dispatcher.call("web:fixture", {
+          capability: "mail.outbox.submit",
+          input,
+          requestId: randomUUID(),
+          idempotencyKey: randomUUID(),
+        }),
       ]);
       assert(desktop.ok && web.ok);
       const one = outboxReceipt.parse(desktop.data);
@@ -1563,7 +2355,13 @@ engineTest(
         desktopRequest.abort();
         const bytesAtData = readFileSync(file, "utf8");
         expect(bytesAtData).not.toContain(password);
-        expect(JSON.parse(bytesAtData)).toMatchObject({ draftId: input.draftId, revision: input.expectedRevision, messageId: one.messageId, result: null, draft: { body: content.body, attachments: [{ digest }] } });
+        expect(JSON.parse(bytesAtData)).toMatchObject({
+          draftId: input.draftId,
+          revision: input.expectedRevision,
+          messageId: one.messageId,
+          result: null,
+          draft: { body: content.body, attachments: [{ digest }] },
+        });
         expect(outbox.status({ operationId: one.operationId })).toMatchObject({ state: "sending" });
         await save(engine, accountId, draft.draftId, input.expectedRevision, { subject: "new title" });
         const current = await call(engine, "mail.drafts.get", { draftId: draft.draftId });
@@ -1581,11 +2379,21 @@ engineTest(
         expect(wire).not.toMatch(/(?:^|\r\n)Bcc:/i);
         expect(wire).not.toContain(bcc);
         expect(wire).not.toContain("new title");
-        expect(await engine.dispatcher.call("cli", { capability: "mail.outbox.submit", input, requestId: randomUUID(), idempotencyKey: randomUUID() })).toMatchObject({
+        expect(
+          await engine.dispatcher.call("cli", {
+            capability: "mail.outbox.submit",
+            input,
+            requestId: randomUUID(),
+            idempotencyKey: randomUUID(),
+          }),
+        ).toMatchObject({
           ok: false,
           error: { code: "CAPABILITY_NOT_EXPOSED" },
         });
-        expect(await call(engine, "mail.outbox.status", { operationId: one.operationId })).toMatchObject({ ok: true, data: { state: "sending" } });
+        expect(await call(engine, "mail.outbox.status", { operationId: one.operationId })).toMatchObject({
+          ok: true,
+          data: { state: "sending" },
+        });
       } finally {
         reply.resolve();
       }
@@ -1603,20 +2411,40 @@ engineTest(
       await engine.shutdown();
       engine = await open();
       const reopened = services(engine).outbox;
-      expect(reopened.status({ operationId: one.operationId })).toMatchObject({ state: "accepted", messageId: one.messageId });
+      expect(reopened.status({ operationId: one.operationId })).toMatchObject({
+        state: "accepted",
+        messageId: one.messageId,
+      });
       expect(await reopened.submit(input)).toEqual(one);
       const archive = path.join(root, "outbox.zip");
       const restoredPath = path.join(root, "restored");
-      const manifest = await services(engine).attachments.withSnapshot((signal) => exportPackage(engine.vault.root, archive, { signal }));
-      expect(manifest.files).toEqual(expect.arrayContaining([expect.objectContaining({ path: `${outboxDir}/${one.operationId}.json` }), expect.objectContaining({ path: `.huhu/mail/attachments/${digest}` })]));
+      const manifest = await services(engine).attachments.withSnapshot((signal) =>
+        exportPackage(engine.vault.root, archive, { signal }),
+      );
+      expect(manifest.files).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ path: `${outboxDir}/${one.operationId}.json` }),
+          expect.objectContaining({ path: `.huhu/mail/attachments/${digest}` }),
+        ]),
+      );
       const restored = importPackage(archive, restoredPath, { regenerateId: true });
       expect(restored.vaultId).not.toBe(engine.vault.id);
       const restoredEngine = await open({ vaultPath: restoredPath });
       const restoredOutbox = services(restoredEngine).outbox;
-      expect(restoredOutbox.status({ operationId: one.operationId })).toMatchObject({ state: "accepted", messageId: one.messageId });
+      expect(restoredOutbox.status({ operationId: one.operationId })).toMatchObject({
+        state: "accepted",
+        messageId: one.messageId,
+      });
       expect(await restoredOutbox.submit(input)).toEqual(one);
       expect(smtp.counts.data).toBe(1);
-      console.log(JSON.stringify({ scenario: "concurrent-and-restored", operationId: one.operationId, messageId: one.messageId, ...smtp.counts }));
+      console.log(
+        JSON.stringify({
+          scenario: "concurrent-and-restored",
+          operationId: one.operationId,
+          messageId: one.messageId,
+          ...smtp.counts,
+        }),
+      );
     });
   },
   120_000,
@@ -1630,12 +2458,20 @@ engineTest(
       const { accountId } = await account(engine, smtp.port, password);
       const { outbox } = services(engine);
       for (const node of [
-        { type: "text", text: "link", marks: [{ type: "link", attrs: { href: "https://example.test/" + "文".repeat(240_000) } }] },
+        {
+          type: "text",
+          text: "link",
+          marks: [{ type: "link", attrs: { href: "https://example.test/" + "文".repeat(240_000) } }],
+        },
         { type: "text", text: "&".repeat(430_000) },
       ]) {
         const body = { type: "doc", content: [{ type: "paragraph", content: [node] }] };
         const draftId = randomUUID();
-        const saved = await call(engine, "mail.drafts.save", { draftId, expectedRevision: null, draft: { ...content, accountId, body } });
+        const saved = await call(engine, "mail.drafts.save", {
+          draftId,
+          expectedRevision: null,
+          draft: { ...content, accountId, body },
+        });
         assert(saved.ok);
         const { revision } = saved.data as { revision: string };
         const operationId = operationIdFor(draftId, revision);
@@ -1654,9 +2490,14 @@ engineTest(
       const storage = new OutboxStorage(engine.vault.files);
       const current = storage.read(operationId);
       assert(current && !("deleted" in current.record));
-      await expect(storage.write({ ...current.record, revision: randomUUID() }, current.version)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+      await expect(storage.write({ ...current.record, revision: randomUUID() }, current.version)).rejects.toMatchObject(
+        { code: "INVALID_INPUT" },
+      );
       expect(storage.read(operationId)?.version).toBe(current.version);
-      expect(await call(engine, "mail.outbox.list", {})).toMatchObject({ ok: true, data: { operations: [{ operationId, state: "accepted" }] } });
+      expect(await call(engine, "mail.outbox.list", {})).toMatchObject({
+        ok: true,
+        data: { operations: [{ operationId, state: "accepted" }] },
+      });
     });
   },
   30_000,
@@ -1670,8 +2511,13 @@ engineTest(
       const { outbox, attachments } = services(engine);
       const saved = await account(engine, smtp.port, password);
       const original = await save(engine, saved.accountId);
-      const revised = await save(engine, saved.accountId, original.draftId, original.expectedRevision, { subject: "revised" });
-      await expect(outbox.submit(original)).rejects.toMatchObject({ code: "VERSION_CONFLICT", details: { currentVersion: revised.expectedRevision } });
+      const revised = await save(engine, saved.accountId, original.draftId, original.expectedRevision, {
+        subject: "revised",
+      });
+      await expect(outbox.submit(original)).rejects.toMatchObject({
+        code: "VERSION_CONFLICT",
+        details: { currentVersion: revised.expectedRevision },
+      });
       const inserted = await attachments.addAttachment(revised, {
         name: "removed.bin",
         size: 1,
@@ -1682,7 +2528,9 @@ engineTest(
       const digest = inserted.draft.attachments?.[0]?.digest;
       assert(digest);
       rmSync(path.join(engine.vault.root, ".huhu/mail/attachments", digest));
-      await expect(outbox.submit({ draftId: revised.draftId, expectedRevision: inserted.draft.revision })).rejects.toMatchObject({ details: { reason: "attachment-unavailable", digest, state: "missing" } });
+      await expect(
+        outbox.submit({ draftId: revised.draftId, expectedRevision: inserted.draft.revision }),
+      ).rejects.toMatchObject({ details: { reason: "attachment-unavailable", digest, state: "missing" } });
       const clean = await save(engine, saved.accountId);
       const readonly = await open({ readOnly: true });
       await expect(services(readonly).outbox.submit(clean)).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
@@ -1691,7 +2539,8 @@ engineTest(
       mkdirSync(path.join(engine.vault.root, outboxDir), { recursive: true });
       const write = engine.vault.files.write.bind(engine.vault.files);
       const failure = vi.spyOn(engine.vault.files, "write").mockImplementation(async (relative, bytes, options) => {
-        if (relative.startsWith(`${outboxDir}/`) && options?.expectedVersion === null) throw new Error("synthetic claim failure");
+        if (relative.startsWith(`${outboxDir}/`) && options?.expectedVersion === null)
+          throw new Error("synthetic claim failure");
         return write(relative, bytes, options);
       });
       try {
@@ -1709,7 +2558,10 @@ engineTest(
       await expect(outbox.submit(clean)).rejects.toMatchObject({ details: { reason: "sender-not-available" } });
       expect(smtp.counts).toEqual({ connections: 0, authenticated: 0, data: 0 });
       expect(readdirSync(path.join(engine.vault.root, outboxDir))).toEqual([]);
-      expect(await call(engine, "mail.drafts.get", { draftId: clean.draftId })).toMatchObject({ ok: true, data: { draft: { revision: clean.expectedRevision } } });
+      expect(await call(engine, "mail.drafts.get", { draftId: clean.draftId })).toMatchObject({
+        ok: true,
+        data: { draft: { revision: clean.expectedRevision } },
+      });
       console.log(JSON.stringify({ scenario: "preclaim-rejections", ...smtp.counts, persistedClaims: 0 }));
     });
   },
@@ -1737,15 +2589,22 @@ engineTest(
             { address: bcc, state: "not-delivered" },
           ],
         });
-      expect(await call(engine, "mail.drafts.get", { draftId: refusedDraft.draftId })).toMatchObject({ ok: true, data: { draft: { revision: refusedDraft.expectedRevision } } });
+      expect(await call(engine, "mail.drafts.get", { draftId: refusedDraft.draftId })).toMatchObject({
+        ok: true,
+        data: { draft: { revision: refusedDraft.expectedRevision } },
+      });
 
       smtp.configure("reject-rcpt");
       const rcpt = await outbox.submit(await save(engine, accountId));
-      await expect.poll(() => outbox.status({ operationId: rcpt.operationId })).toMatchObject({ state: "not-delivered", stage: "envelope", smtpCode: 550 });
+      await expect
+        .poll(() => outbox.status({ operationId: rcpt.operationId }))
+        .toMatchObject({ state: "not-delivered", stage: "envelope", smtpCode: 550 });
       expect(smtp.counts.data).toBe(1);
 
       smtp.configure("partial");
-      const partial = await outbox.submit(await save(engine, accountId, randomUUID(), null, { cc: ["refused@example.invalid"] }));
+      const partial = await outbox.submit(
+        await save(engine, accountId, randomUUID(), null, { cc: ["refused@example.invalid"] }),
+      );
       await expect
         .poll(() => outbox.status({ operationId: partial.operationId }))
         .toMatchObject({
@@ -1777,49 +2636,94 @@ engineTest(
       const atomicRename = fs.renameSync;
       let failedWrites = 0;
       const failure = vi.mocked(renameSync).mockImplementation((from, to) => {
-        if (!String(to).startsWith(`${path.join(engine.vault.root, outboxDir)}${path.sep}`) || !existsSync(to)) return atomicRename(from, to);
+        if (!String(to).startsWith(`${path.join(engine.vault.root, outboxDir)}${path.sep}`) || !existsSync(to))
+          return atomicRename(from, to);
         failedWrites++;
         throw Object.assign(new Error("synthetic result failure"), { code: "EIO" });
       });
       let unwritten: Awaited<ReturnType<MailOutboxService["submit"]>>;
       try {
         unwritten = await outbox.submit(unwrittenDraft);
-        await expect.poll(() => outbox.status({ operationId: unwritten.operationId })).toMatchObject({ state: "unknown", reason: "result-not-recorded" });
+        await expect
+          .poll(() => outbox.status({ operationId: unwritten.operationId }))
+          .toMatchObject({ state: "unknown", reason: "result-not-recorded" });
         expect(failedWrites).toBe(1);
-        expect(JSON.parse(readFileSync(path.join(engine.vault.root, outboxDir, `${unwritten.operationId}.json`), "utf8"))).toMatchObject({ result: null });
+        expect(
+          JSON.parse(readFileSync(path.join(engine.vault.root, outboxDir, `${unwritten.operationId}.json`), "utf8")),
+        ).toMatchObject({ result: null });
       } finally {
         failure.mockReset();
       }
       await engine.shutdown();
       engine = await open();
       outbox = services(engine).outbox;
-      expect(outbox.status({ operationId: refused.operationId })).toMatchObject({ state: "not-delivered", smtpCode: 554 });
-      expect(outbox.status({ operationId: unknown.operationId })).toMatchObject({ state: "unknown", messageId: unknown.messageId });
-      expect(outbox.status({ operationId: unwritten.operationId })).toMatchObject({ state: "unknown", reason: "result-not-recorded", messageId: unwritten.messageId });
+      expect(outbox.status({ operationId: refused.operationId })).toMatchObject({
+        state: "not-delivered",
+        smtpCode: 554,
+      });
+      expect(outbox.status({ operationId: unknown.operationId })).toMatchObject({
+        state: "unknown",
+        messageId: unknown.messageId,
+      });
+      expect(outbox.status({ operationId: unwritten.operationId })).toMatchObject({
+        state: "unknown",
+        reason: "result-not-recorded",
+        messageId: unwritten.messageId,
+      });
       for (const [parent, draft] of [
         [unknown, unknownDraft],
         [unwritten, unwrittenDraft],
       ] as const) {
         expect(outbox.status({ operationId: parent.operationId })).toMatchObject({ retryableRecipients: [] });
-        await expect(outbox.retry({ parentOperationId: parent.operationId, expectedRevision: draft.expectedRevision, recipients: [to] })).rejects.toMatchObject({ details: { reason: "retry-recipient-ineligible" } });
+        await expect(
+          outbox.retry({
+            parentOperationId: parent.operationId,
+            expectedRevision: draft.expectedRevision,
+            recipients: [to],
+          }),
+        ).rejects.toMatchObject({ details: { reason: "retry-recipient-ineligible" } });
       }
       expect(await outbox.submit(refusedDraft)).toEqual(refused);
       expect(await outbox.submit(unknownDraft)).toEqual(unknown);
       expect(await outbox.submit(unwrittenDraft)).toEqual(unwritten);
       expect(smtp.counts).toEqual({ connections: 5, authenticated: 5, data: 4 });
-      console.log(JSON.stringify({ scenario: "outcomes-after-reopen", refusal: 554, envelopeRefusal: 550, unknown: unknown.operationId, resultNotRecorded: unwritten.operationId, ...smtp.counts }));
+      console.log(
+        JSON.stringify({
+          scenario: "outcomes-after-reopen",
+          refusal: 554,
+          envelopeRefusal: 550,
+          unknown: unknown.operationId,
+          resultNotRecorded: unwritten.operationId,
+          ...smtp.counts,
+        }),
+      );
 
       smtp.configure("reject-rcpt");
-      const failedRetry = await outbox.retry({ parentOperationId: refused.operationId, expectedRevision: refusedDraft.expectedRevision, recipients: [to] });
-      await expect.poll(() => outbox.status({ operationId: failedRetry.operationId })).toMatchObject({ state: "not-delivered", retryableRecipients: [to] });
+      const failedRetry = await outbox.retry({
+        parentOperationId: refused.operationId,
+        expectedRevision: refusedDraft.expectedRevision,
+        recipients: [to],
+      });
+      await expect
+        .poll(() => outbox.status({ operationId: failedRetry.operationId }))
+        .toMatchObject({ state: "not-delivered", retryableRecipients: [to] });
       expect(smtp.counts.data).toBe(4);
       smtp.configure("accept");
-      const resolvedRetry = await outbox.retry({ parentOperationId: failedRetry.operationId, expectedRevision: refusedDraft.expectedRevision, recipients: [to] });
+      const resolvedRetry = await outbox.retry({
+        parentOperationId: failedRetry.operationId,
+        expectedRevision: refusedDraft.expectedRevision,
+        recipients: [to],
+      });
       await expect
         .poll(() => outbox.status({ operationId: resolvedRetry.operationId }))
         .toMatchObject({
           state: "accepted",
-          retry: { parentOperationId: failedRetry.operationId, parentMessageId: failedRetry.messageId, originalOperationId: refused.operationId, originalMessageId: refused.messageId },
+          retry: {
+            parentOperationId: failedRetry.operationId,
+            parentMessageId: failedRetry.messageId,
+            originalOperationId: refused.operationId,
+            originalMessageId: refused.messageId,
+          },
           recipients: [{ address: to, state: "accepted" }],
         });
       expect(smtp.messages.at(-1)?.recipients).toEqual([to]);
@@ -1864,15 +2768,40 @@ engineTest(
           ],
           retryableRecipients: [rejected, unselected],
         });
-      expect(await call(engine, "mail.outbox.list", {})).toMatchObject({ ok: true, data: { operations: [{ operationId: first.operationId, state: "partially-accepted" }] } });
+      expect(await call(engine, "mail.outbox.list", {})).toMatchObject({
+        ok: true,
+        data: { operations: [{ operationId: first.operationId, state: "partially-accepted" }] },
+      });
       expect(smtp.messages[0]?.recipients).toEqual([to]);
 
-      const withoutB = await save(engine, accountId, start.draftId, original.expectedRevision, { cc: [], bcc: [unselected] });
-      await expect(outbox.retry({ parentOperationId: first.operationId, expectedRevision: withoutB.expectedRevision, recipients: [rejected] })).rejects.toMatchObject({ details: { reason: "retry-recipient-missing" } });
-      const corrected = await save(engine, accountId, start.draftId, withoutB.expectedRevision, { subject: "corrected delivery", cc: [rejected], bcc: [unselected] });
-      const retry = { parentOperationId: first.operationId, expectedRevision: corrected.expectedRevision, recipients: [rejected] };
-      await expect(outbox.retry({ ...retry, expectedRevision: original.expectedRevision })).rejects.toMatchObject({ code: "VERSION_CONFLICT", details: { currentVersion: corrected.expectedRevision } });
-      await expect(outbox.retry({ ...retry, recipients: [to, rejected] })).rejects.toMatchObject({ details: { reason: "retry-recipient-ineligible" } });
+      const withoutB = await save(engine, accountId, start.draftId, original.expectedRevision, {
+        cc: [],
+        bcc: [unselected],
+      });
+      await expect(
+        outbox.retry({
+          parentOperationId: first.operationId,
+          expectedRevision: withoutB.expectedRevision,
+          recipients: [rejected],
+        }),
+      ).rejects.toMatchObject({ details: { reason: "retry-recipient-missing" } });
+      const corrected = await save(engine, accountId, start.draftId, withoutB.expectedRevision, {
+        subject: "corrected delivery",
+        cc: [rejected],
+        bcc: [unselected],
+      });
+      const retry = {
+        parentOperationId: first.operationId,
+        expectedRevision: corrected.expectedRevision,
+        recipients: [rejected],
+      };
+      await expect(outbox.retry({ ...retry, expectedRevision: original.expectedRevision })).rejects.toMatchObject({
+        code: "VERSION_CONFLICT",
+        details: { currentVersion: corrected.expectedRevision },
+      });
+      await expect(outbox.retry({ ...retry, recipients: [to, rejected] })).rejects.toMatchObject({
+        details: { reason: "retry-recipient-ineligible" },
+      });
       await expect(outbox.submit(corrected)).rejects.toMatchObject({ details: { reason: "retry-required" } });
       expect(smtp.counts).toEqual({ connections: 1, authenticated: 1, data: 1 });
 
@@ -1880,7 +2809,10 @@ engineTest(
       const response = await call(engine, "mail.outbox.retry", retry);
       assert(response.ok);
       const one = outboxReceipt.parse(response.data);
-      const [repeat, overlap] = await Promise.all([outbox.retry({ ...retry, recipients: [rejected.toUpperCase()] }), outbox.retry({ ...retry, recipients: [rejected, unselected] }).catch((error) => error)]);
+      const [repeat, overlap] = await Promise.all([
+        outbox.retry({ ...retry, recipients: [rejected.toUpperCase()] }),
+        outbox.retry({ ...retry, recipients: [rejected, unselected] }).catch((error) => error),
+      ]);
       expect(repeat).toEqual(one);
       expect(overlap).toMatchObject({ details: { reason: "retry-recipient-ineligible" } });
       expect(one.operationId).not.toBe(first.operationId);
@@ -1892,11 +2824,20 @@ engineTest(
           state: "accepted",
           draftId: start.draftId,
           revision: corrected.expectedRevision,
-          retry: { parentOperationId: first.operationId, originalOperationId: first.operationId, parentMessageId: first.messageId, originalMessageId: first.messageId },
+          retry: {
+            parentOperationId: first.operationId,
+            originalOperationId: first.operationId,
+            parentMessageId: first.messageId,
+            originalMessageId: first.messageId,
+          },
           recipients: [{ address: rejected, state: "accepted", smtpCode: 250 }],
           retryableRecipients: [],
         });
-      expect(outbox.status(firstKey)).toMatchObject({ state: "partially-accepted", retryableRecipients: [unselected], messageId: first.messageId });
+      expect(outbox.status(firstKey)).toMatchObject({
+        state: "partially-accepted",
+        retryableRecipients: [unselected],
+        messageId: first.messageId,
+      });
       expect(smtp.messages.map(({ recipients }) => recipients)).toEqual([[to], [rejected]]);
       const wire = smtp.messages[1]!.wire;
       expect(wire).toContain(`Message-ID: ${one.messageId}`);
@@ -1927,14 +2868,19 @@ engineTest(
         throw Object.assign(new Error("synthetic local deletion failure"), { code: "EIO" });
       });
       try {
-        await expect(outbox.deleteLocal(secondKey)).rejects.toMatchObject({ details: { reason: "outbox-write-failed" } });
+        await expect(outbox.deleteLocal(secondKey)).rejects.toMatchObject({
+          details: { reason: "outbox-write-failed" },
+        });
       } finally {
         failure.mockReset();
       }
       expect(readFileSync(childFile)).toEqual(fullRecord);
       expect(outbox.status(secondKey)).toMatchObject({ state: "accepted" });
 
-      expect(await call(engine, "mail.outbox.deleteLocal", secondKey)).toMatchObject({ ok: true, data: { ...secondKey, deleted: true } });
+      expect(await call(engine, "mail.outbox.deleteLocal", secondKey)).toMatchObject({
+        ok: true,
+        data: { ...secondKey, deleted: true },
+      });
       expect(await outbox.deleteLocal(secondKey)).toEqual({ ...secondKey, deleted: true });
       const shortened = JSON.parse(readFileSync(childFile, "utf8"));
       expect(shortened).toEqual({
@@ -1949,7 +2895,9 @@ engineTest(
       expect(await call(engine, "mail.outbox.status", secondKey)).toMatchObject({ ok: true, data: null });
       expect(outbox.list().map(({ operationId }) => operationId)).toEqual([first.operationId]);
       expect(await outbox.retry(retry)).toEqual(one);
-      await expect(outbox.retry({ ...retry, expectedRevision: removed.revision })).rejects.toMatchObject({ details: { reason: "retry-recipient-ineligible" } });
+      await expect(outbox.retry({ ...retry, expectedRevision: removed.revision })).rejects.toMatchObject({
+        details: { reason: "retry-recipient-ineligible" },
+      });
       expect(await attachments.sweepUnreferenced()).toEqual({ removed: [], failed: [] });
 
       expect(await outbox.deleteLocal(firstKey)).toEqual({ ...firstKey, deleted: true });
@@ -1964,14 +2912,18 @@ engineTest(
 
       const archive = path.join(root, "deleted-local.zip");
       const restoredPath = path.join(root, "restored-deleted");
-      const manifest = await attachments.withSnapshot((signal) => exportPackage(engine.vault.root, archive, { signal }));
+      const manifest = await attachments.withSnapshot((signal) =>
+        exportPackage(engine.vault.root, archive, { signal }),
+      );
       expect(manifest.files.some(({ path: item }) => item.endsWith(`/${digest}`))).toBe(false);
       importPackage(archive, restoredPath, { regenerateId: true });
       const restoredOutbox = services(await open({ vaultPath: restoredPath })).outbox;
       expect(restoredOutbox.list()).toEqual([]);
       expect(await restoredOutbox.submit(original)).toEqual(first);
       expect(await restoredOutbox.retry(retry)).toEqual(one);
-      await expect(restoredOutbox.submit({ draftId: start.draftId, expectedRevision: removed.revision })).rejects.toMatchObject({ details: { reason: "retry-required" } });
+      await expect(
+        restoredOutbox.submit({ draftId: start.draftId, expectedRevision: removed.revision }),
+      ).rejects.toMatchObject({ details: { reason: "retry-required" } });
       expect(smtp.counts).toEqual({ connections: 2, authenticated: 2, data: 2 });
       console.log(
         JSON.stringify({
@@ -2005,7 +2957,10 @@ engineTest(
       const pending = await outbox.submit(draft);
       await gotData.promise;
       try {
-        expect(outbox.status({ operationId: pending.operationId })).toMatchObject({ state: "sending", retryableRecipients: [] });
+        expect(outbox.status({ operationId: pending.operationId })).toMatchObject({
+          state: "sending",
+          retryableRecipients: [],
+        });
         await engine.shutdown();
       } finally {
         release.resolve();
@@ -2020,7 +2975,13 @@ engineTest(
         ],
         retryableRecipients: [],
       });
-      await expect(outbox.retry({ parentOperationId: pending.operationId, expectedRevision: draft.expectedRevision, recipients: [to] })).rejects.toMatchObject({ details: { reason: "retry-recipient-ineligible" } });
+      await expect(
+        outbox.retry({
+          parentOperationId: pending.operationId,
+          expectedRevision: draft.expectedRevision,
+          recipients: [to],
+        }),
+      ).rejects.toMatchObject({ details: { reason: "retry-recipient-ineligible" } });
       expect(await outbox.submit(draft)).toEqual(pending);
       expect(smtp.counts.data).toBe(1);
 
@@ -2041,7 +3002,8 @@ engineTest(
         try {
           return await write(relative, bytes, options);
         } finally {
-          if (relative.startsWith(outboxDir) && JSON.parse(Buffer.from(bytes).toString("utf8")).result) lateWrite.resolve();
+          if (relative.startsWith(outboxDir) && JSON.parse(Buffer.from(bytes).toString("utf8")).result)
+            lateWrite.resolve();
         }
       });
       try {
@@ -2060,7 +3022,14 @@ engineTest(
       expect(reopened.status(secondKey)).toBeNull();
       expect(reopened.status({ operationId: pending.operationId })).toMatchObject({ state: "unknown" });
       expect(smtp.counts).toEqual({ connections: 2, authenticated: 2, data: 2 });
-      console.log(JSON.stringify({ scenario: "shutdown-and-delete-race", unresolved: pending.operationId, deleted: second.operationId, ...smtp.counts }));
+      console.log(
+        JSON.stringify({
+          scenario: "shutdown-and-delete-race",
+          unresolved: pending.operationId,
+          deleted: second.operationId,
+          ...smtp.counts,
+        }),
+      );
     });
   },
   120_000,

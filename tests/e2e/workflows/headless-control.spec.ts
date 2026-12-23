@@ -9,7 +9,11 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import { expect, test as base } from "@playwright/test";
 import { z } from "zod";
-import { AccessKeyCreateResultSchema, CapabilityResultSchema, PublicHostStatusSchema } from "../../../packages/contracts/src/index.js";
+import {
+  AccessKeyCreateResultSchema,
+  CapabilityResultSchema,
+  PublicHostStatusSchema,
+} from "../../../packages/contracts/src/index.js";
 import { openApp } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -84,8 +88,12 @@ async function fixture(directory: string) {
     const status = PublicHostStatusSchema.parse(await local("host", "status"));
     if (status.state !== "running") throw new Error("本机控制端没有看到已启动的公开监听");
     const origin = status.addresses[0]!.url;
-    const issue = async (purpose: "web" | "tool") => AccessKeyCreateResultSchema.extend({ url: z.url().optional() }).parse(await local("access", "create", "--name", purpose, "--purpose", purpose));
-    const remote = (key: string | undefined, args: string[], target = origin) => runCli({ ...env, ...(key && { HUHU_ACCESS_KEY: key }) }, [...args, "--engine", target, "--json"]);
+    const issue = async (purpose: "web" | "tool") =>
+      AccessKeyCreateResultSchema.extend({ url: z.url().optional() }).parse(
+        await local("access", "create", "--name", purpose, "--purpose", purpose),
+      );
+    const remote = (key: string | undefined, args: string[], target = origin) =>
+      runCli({ ...env, ...(key && { HUHU_ACCESS_KEY: key }) }, [...args, "--engine", target, "--json"]);
     return { ...service, vault, origin, local, issue, remote, env };
   } catch (error) {
     await service.stop();
@@ -130,7 +138,8 @@ test("同一 writer 和两种 Key", async ({ resident }) => {
     const keys = await call<{ id: string; purpose: string }[]>(desktop.page, "access.keys.list", {});
     expect(keys.map(({ id }) => id).sort()).toEqual([web.id, tool.id].sort());
     expect(keys.every((key) => !("token" in key))).toBe(true);
-    const login = () => fetch(origin + "/api/v1/session", { method: "POST", headers: { origin, authorization: "Bearer " + web.token } });
+    const login = () =>
+      fetch(origin + "/api/v1/session", { method: "POST", headers: { origin, authorization: "Bearer " + web.token } });
     expect((await login()).status).toBe(204);
     expect(await local("access", "revoke", web.id)).toEqual({ revoked: true });
     expect((await login()).status).toBe(401);
@@ -143,7 +152,13 @@ test("同一 writer 和两种 Key", async ({ resident }) => {
 
   const incomplete = path.join(path.dirname(vault), "missing-assets-vault");
   mkdirSync(incomplete);
-  const failed = await runCli({ ...env, HUHU_WEB_ASSETS_DIR: path.join(path.dirname(vault), "absent-web") }, ["serve", "--vault", incomplete, "--listen", "127.0.0.2:0"]);
+  const failed = await runCli({ ...env, HUHU_WEB_ASSETS_DIR: path.join(path.dirname(vault), "absent-web") }, [
+    "serve",
+    "--vault",
+    incomplete,
+    "--listen",
+    "127.0.0.2:0",
+  ]);
   expect(failed.code).toBe(1);
   expect(failed.stdout.includes('"type":"ready"')).toBe(false);
   expect(existsSync(path.join(incomplete, ".huhu", "writer.lock"))).toBe(false);
@@ -161,11 +176,21 @@ test("远程 CLI 的回执与重定向", async ({ resident }) => {
   }
   const { token } = await resident.issue("tool");
   const intent = randomUUID();
-  const args = ["call", capability, "--intent-key", intent, "--input-json", JSON.stringify({ type: "human", title: "CLI 回执验证" })];
+  const args = [
+    "call",
+    capability,
+    "--intent-key",
+    intent,
+    "--input-json",
+    JSON.stringify({ type: "human", title: "CLI 回执验证" }),
+  ];
   const accepted = CapabilityResultSchema.parse(json(await resident.remote(token, args)));
   if (!accepted.ok || !accepted.opId) throw new Error("任务创建未返回操作回执");
   expect(json(await resident.remote(token, args))).toEqual(accepted);
-  expect(json(await resident.remote(token, ["operation", accepted.opId]))).toMatchObject({ ok: true, data: { operationId: accepted.opId, state: "completed", result: accepted } });
+  expect(json(await resident.remote(token, ["operation", accepted.opId]))).toMatchObject({
+    ok: true,
+    data: { operationId: accepted.opId, state: "completed", result: accepted },
+  });
   expect((await resident.remote(undefined, ["capabilities", "list"])).code).toBe(3);
   const web = await resident.issue("web");
   const rejected = await resident.remote(web.token, ["capabilities", "list"]);
@@ -182,7 +207,9 @@ test("远程 CLI 的回执与重定向", async ({ resident }) => {
   try {
     const address = destination.address();
     if (!address || typeof address === "string") throw new Error("目标端口不可用");
-    const redirect = createServer((_req, res) => res.writeHead(307, { location: "http://127.0.0.2:" + address.port }).end());
+    const redirect = createServer((_req, res) =>
+      res.writeHead(307, { location: "http://127.0.0.2:" + address.port }).end(),
+    );
     redirect.listen(0, "127.0.0.2");
     await once(redirect, "listening");
     try {

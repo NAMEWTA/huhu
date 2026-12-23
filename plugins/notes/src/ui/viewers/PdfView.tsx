@@ -8,8 +8,16 @@ import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import "./pdf.css";
 import { createPdfDocumentLoader, type PdfDocumentLoader } from "../../vendor/orca/pdf/pdf-document-loader.js";
-import { applyPdfScalePreference, stepPdfScalePreference, type PdfScalePreference } from "../../vendor/orca/pdf/pdf-scale-preference.js";
-import { buildPdfScalePreferenceKey, readPdfScalePreference, writePdfScalePreference } from "../../vendor/orca/pdf/pdf-scale-preference-storage.js";
+import {
+  applyPdfScalePreference,
+  stepPdfScalePreference,
+  type PdfScalePreference,
+} from "../../vendor/orca/pdf/pdf-scale-preference.js";
+import {
+  buildPdfScalePreferenceKey,
+  readPdfScalePreference,
+  writePdfScalePreference,
+} from "../../vendor/orca/pdf/pdf-scale-preference-storage.js";
 import { createPdfViewerSession } from "../../vendor/orca/pdf/pdf-viewer-session.js";
 import type { PdfRangeReader } from "../../vendor/orca/pdf/pdf-range-transport.js";
 import { usePdfViewerFindShortcut } from "../../vendor/orca/pdf/use-pdf-viewer-find-shortcut.js";
@@ -67,7 +75,14 @@ export function PdfView({ path, ownsCommands, footer }: PdfViewProps) {
   );
 }
 
-function PdfDocumentView({ vaultId, path, externalChange, ownsCommands, onReload, footer }: PdfViewProps & { vaultId: string; externalChange: boolean; onReload: () => void }) {
+function PdfDocumentView({
+  vaultId,
+  path,
+  externalChange,
+  ownsCommands,
+  onReload,
+  footer,
+}: PdfViewProps & { vaultId: string; externalChange: boolean; onReload: () => void }) {
   const engine = useEngine();
   const rootRef = useRef<HTMLDivElement>(null);
   const findInputRef = useRef<HTMLInputElement>(null);
@@ -134,7 +149,12 @@ function PdfDocumentView({ vaultId, path, externalChange, ownsCommands, onReload
         if (head.size > PDF_MAX_BYTES) return setError(v.pdfTooLarge);
         if (head.size === 0) return setError(v.pdfEmpty);
         const read: PdfRangeReader = async (offset, length) => {
-          const chunk = await engine.call<RangeResult>("vault.readRange", { path, offset, length, expectedVersion: head.version });
+          const chunk = await engine.call<RangeResult>("vault.readRange", {
+            path,
+            offset,
+            length,
+            expectedVersion: head.version,
+          });
           return decodeBase64(chunk.base64);
         };
         loader.load({ read, length: head.size });
@@ -177,14 +197,28 @@ function PdfDocumentView({ vaultId, path, externalChange, ownsCommands, onReload
   const onKeyDown = (e: React.KeyboardEvent) => {
     const mod = e.ctrlKey || e.metaKey;
     if (!mod) return;
-    const act = e.key === "+" || e.key === "=" ? () => stepZoom("in") : e.key === "-" || e.key === "_" ? () => stepZoom("out") : e.key === "0" ? zoomReset : null;
+    const act =
+      e.key === "+" || e.key === "="
+        ? () => stepZoom("in")
+        : e.key === "-" || e.key === "_"
+          ? () => stepZoom("out")
+          : e.key === "0"
+            ? zoomReset
+            : null;
     if (!act) return;
     e.preventDefault();
     act();
   };
 
   return (
-    <div className="notes-pdf" ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown} data-testid="pdf-view" data-pdf-state={error ? "error" : "ok"}>
+    <div
+      className="notes-pdf"
+      ref={rootRef}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      data-testid="pdf-view"
+      data-pdf-state={error ? "error" : "ok"}
+    >
       {externalChange ? (
         <div className="notes-pdf-banner" role="status" data-testid="pdf-external-change">
           <span>{v.pdfChanged}</span>

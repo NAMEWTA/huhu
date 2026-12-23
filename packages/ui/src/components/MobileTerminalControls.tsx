@@ -18,7 +18,15 @@ const keys = [
 ] as const;
 
 /** The parent supplies the input grant for one visible terminal. */
-export function MobileTerminalControls({ input, target, host }: { input: TerminalInput; target: string; host: string }) {
+export function MobileTerminalControls({
+  input,
+  target,
+  host,
+}: {
+  input: TerminalInput;
+  target: string;
+  host: string;
+}) {
   const narrow = useNarrowNavigation();
   const [buffer, setBuffer] = useState<string | null>(null);
   const [ctrl, setCtrl] = useState(false);

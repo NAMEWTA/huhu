@@ -4,7 +4,12 @@
 // 没有对应 Huhu 能力的端点返回 404 + { code: 'NOT_AVAILABLE' }，由 OkHost.features 关闭对应入口。
 import { attachOkFetch } from "../vendor/open-knowledge/app/src/lib/ok-fetch";
 
-export type HostRouteHandler = (req: { url: URL; method: string; body: unknown; signal: AbortSignal | undefined }) => Promise<unknown> | unknown;
+export type HostRouteHandler = (req: {
+  url: URL;
+  method: string;
+  body: unknown;
+  signal: AbortSignal | undefined;
+}) => Promise<unknown> | unknown;
 export type HostRoutes = Record<string, HostRouteHandler>;
 export const PASS_HOST_ROUTE = Symbol("pass host route");
 
@@ -29,10 +34,16 @@ function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-async function dispatch(tables: readonly HostRoutes[], input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+async function dispatch(
+  tables: readonly HostRoutes[],
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
   const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
   const url = new URL(raw, "http://huhu.local");
-  const method = (init?.method ?? (typeof input === "object" && "method" in input ? input.method : "GET")).toUpperCase();
+  const method = (
+    init?.method ?? (typeof input === "object" && "method" in input ? input.method : "GET")
+  ).toUpperCase();
   const signal = init?.signal ?? (typeof input === "object" && "signal" in input ? input.signal : undefined);
   signal?.throwIfAborted();
   const key = `${method} ${url.pathname}`;
@@ -59,7 +70,14 @@ async function dispatch(tables: readonly HostRoutes[], input: RequestInfo | URL,
       signal?.throwIfAborted();
       const message = err instanceof Error ? err.message : String(err);
       // title / detail：vendor 的 ProblemDetailsSchema（RFC 9457）读这两个字段给用户看
-      return jsonResponse(500, { code: "HOST_ERROR", message, type: "urn:ok:error:invalid-request", title: message, status: 500, detail: message });
+      return jsonResponse(500, {
+        code: "HOST_ERROR",
+        message,
+        type: "urn:ok:error:invalid-request",
+        title: message,
+        status: 500,
+        detail: message,
+      });
     }
   }
   return jsonResponse(404, { code: "NOT_AVAILABLE", message: `Huhu 宿主未实现 ${key}` });

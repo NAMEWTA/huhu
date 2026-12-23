@@ -2,12 +2,26 @@
 
 const { spawn } = require("node:child_process");
 const { createHash, createHmac, randomUUID, timingSafeEqual } = require("node:crypto");
-const { chmodSync, closeSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmdirSync, rmSync, lstatSync, writeFileSync } = require("node:fs");
+const {
+  chmodSync,
+  closeSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readSync,
+  realpathSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+  lstatSync,
+  writeFileSync,
+} = require("node:fs");
 const { createServer } = require("node:net");
 const path = require("node:path");
 const { isDeepStrictEqual } = require("node:util");
 
-const validText = (value, limit) => typeof value === "string" && value.length <= limit && /\S/.test(value) && value.isWellFormed();
+const validText = (value, limit) =>
+  typeof value === "string" && value.length <= limit && /\S/.test(value) && value.isWellFormed();
 
 function executableSha256(file) {
   const handle = openSync(file, "r");
@@ -31,7 +45,12 @@ const fileStamp = (file) => {
 };
 const privatePath = (file, directory = false) => {
   const s = lstatSync(file, { bigint: true });
-  if ((directory ? !s.isDirectory() : !s.isFile()) || realpathSync(file) !== file || (process.platform !== "win32" && (Number(s.uid) !== process.getuid() || (s.mode & 0o077n) !== 0n))) throw Error("unsafe control path");
+  if (
+    (directory ? !s.isDirectory() : !s.isFile()) ||
+    realpathSync(file) !== file ||
+    (process.platform !== "win32" && (Number(s.uid) !== process.getuid() || (s.mode & 0o077n) !== 0n))
+  )
+    throw Error("unsafe control path");
   return [file, String(s.dev), String(s.ino), String(s.birthtimeNs)];
 };
 const write = (file, data) => writeFileSync(file, data, { mode: 0o600, flag: "wx", flush: true });
@@ -53,7 +72,10 @@ function main(file) {
     createHmac("sha256", Buffer.from(secret, "hex"))
       .update(JSON.stringify([purpose, data]))
       .digest("hex");
-  const authentic = (actual, expected) => typeof actual === "string" && digest.test(actual) && timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
+  const authentic = (actual, expected) =>
+    typeof actual === "string" &&
+    digest.test(actual) &&
+    timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
   const { data, mac } = JSON.parse(readFileSync(file, "utf8"));
   if (!digest.test(secret) || !authentic(mac, sign("launch", data))) throw Error();
   const { identity, plan, threadId } = data;
@@ -70,7 +92,12 @@ function main(file) {
     renameSync(temp, artifact(name));
   };
   function unchanged() {
-    return hash([root, home, config, runs].map((p) => privatePath(p, true))) === plan.directories && fileStamp(command, true) === plan.binaryStamp && fileStamp(helper, true) === plan.helperStamp && fileStamp(node, true) === plan.nodeStamp;
+    return (
+      hash([root, home, config, runs].map((p) => privatePath(p, true))) === plan.directories &&
+      fileStamp(command, true) === plan.binaryStamp &&
+      fileStamp(helper, true) === plan.helperStamp &&
+      fileStamp(node, true) === plan.nodeStamp
+    );
   }
   const windows = process.platform === "win32";
   const sockets = new Set();
@@ -150,7 +177,8 @@ function main(file) {
   const seen = new Set();
   const seenRequests = new Set();
   const seenQuestions = new Set();
-  const sameExecution = (execution) => turn && execution?.sessionBinding && hash(executionFields(execution)) === turn.scope;
+  const sameExecution = (execution) =>
+    turn && execution?.sessionBinding && hash(executionFields(execution)) === turn.scope;
   function submit({ execution, input, resultMode }) {
     const b = execution?.sessionBinding;
     if (
@@ -182,19 +210,47 @@ function main(file) {
     save("generation", hash([generation]));
     save(name, { execution, inputSha256, turnId: id, resultMode });
     save("active", { threadId, turnId: id });
-    turn = { id, execution, inputSha256, resultMode, scope: hash(executionFields(execution)), echo: false, accepted: false, tools: new Map(), parents: new Set([id]), questions: new Map() };
-    send({ type: "user", uuid: id, session_id: threadId, parent_tool_use_id: null, message: { role: "user", content: input } });
+    turn = {
+      id,
+      execution,
+      inputSha256,
+      resultMode,
+      scope: hash(executionFields(execution)),
+      echo: false,
+      accepted: false,
+      tools: new Map(),
+      parents: new Set([id]),
+      questions: new Map(),
+    };
+    send({
+      type: "user",
+      uuid: id,
+      session_id: threadId,
+      parent_tool_use_id: null,
+      message: { role: "user", content: input },
+    });
   }
 
   // Ordinary SDK control frames lack a session field. Only a tool already seen on the
   // active root assistant message can supply the missing association.
   function belongs(event) {
-    return (event.session_id === undefined || event.session_id === threadId) && event.parent_tool_use_id == null && [event.parent_message_id, event.parentUuid, event.parent_uuid].every((id) => id == null || turn?.parents.has(id));
+    return (
+      (event.session_id === undefined || event.session_id === threadId) &&
+      event.parent_tool_use_id == null &&
+      [event.parent_message_id, event.parentUuid, event.parent_uuid].every((id) => id == null || turn?.parents.has(id))
+    );
   }
   function assistant(event) {
     const msg = event.message;
     const explicitParent = [event.parent_message_id, event.parentUuid, event.parent_uuid].includes(turn.id);
-    if ((!turn.echo && !explicitParent) || msg?.role !== "assistant" || event.error || !validId(msg.id) || !Array.isArray(msg.content)) return;
+    if (
+      (!turn.echo && !explicitParent) ||
+      msg?.role !== "assistant" ||
+      event.error ||
+      !validId(msg.id) ||
+      !Array.isArray(msg.content)
+    )
+      return;
     const tools = msg.content.filter((t) => t.type === "tool_use" && validId(t.id) && validId(t.name));
     if (!tools.length && !msg.content.some((t) => t.type === "text" && validText(t.text, 64000))) return;
     const ids = [msg.id, ...(event.uuid ? [event.uuid] : [])];
@@ -204,7 +260,12 @@ function main(file) {
       turn.parents.add(id);
     }
     if (!turn.accepted) {
-      save(runFile(turn.execution, "receipt"), { id: hash([threadId, turn.id]), execution: turn.execution, inputSha256: turn.inputSha256, nativeTurnId: turn.id });
+      save(runFile(turn.execution, "receipt"), {
+        id: hash([threadId, turn.id]),
+        execution: turn.execution,
+        inputSha256: turn.inputSha256,
+        nativeTurnId: turn.id,
+      });
       turn.accepted = true;
     }
     for (const tool of tools) {
@@ -221,8 +282,10 @@ function main(file) {
     if (event.message?.role !== "user") return;
     const content = event.message.content;
     if (event.uuid === turn.id) {
-      const text = Array.isArray(content) && content.length === 1 && content[0].type === "text" ? content[0].text : content;
-      if (typeof text === "string" && createHash("sha256").update(text).digest("hex") === turn.inputSha256) turn.echo = true;
+      const text =
+        Array.isArray(content) && content.length === 1 && content[0].type === "text" ? content[0].text : content;
+      if (typeof text === "string" && createHash("sha256").update(text).digest("hex") === turn.inputSha256)
+        turn.echo = true;
       return;
     }
     if (!turn.accepted || !Array.isArray(content)) return;
@@ -232,19 +295,27 @@ function main(file) {
         if (q.tool.id !== block.tool_use_id || !q.response) continue;
         const { fingerprint, deny, answer } = q.response;
         const value = typeof block.content === "string" ? block.content : JSON.stringify(block.content ?? "");
-        if (deny === (block.is_error === true) && (q.tool.name !== "AskUserQuestion" || value.includes(answer))) save("answer-ack-" + fingerprint, { fingerprint });
+        if (deny === (block.is_error === true) && (q.tool.name !== "AskUserQuestion" || value.includes(answer)))
+          save("answer-ack-" + fingerprint, { fingerprint });
         removeQuestion(q);
       }
     }
   }
   function result(event) {
     if (!turn.accepted || !validId(event.uuid) || seen.has(event.uuid)) return;
-    const interrupted = ["aborted_streaming", "aborted_tools", "interrupted"].includes(event.terminal_reason) || event.subtype === "interrupted";
+    const interrupted =
+      ["aborted_streaming", "aborted_tools", "interrupted"].includes(event.terminal_reason) ||
+      event.subtype === "interrupted";
     if (!interrupted && event.subtype !== "success" && !event.subtype?.startsWith("error_")) return;
     seen.add(event.uuid);
-    const status = interrupted ? "interrupted" : event.subtype === "success" && event.is_error === false ? "completed" : "failed";
+    const status = interrupted
+      ? "interrupted"
+      : event.subtype === "success" && event.is_error === false
+        ? "completed"
+        : "failed";
     const message = status === "completed" && validText(event.result, 64000) ? event.result : undefined;
-    const allowEmpty = turn.resultMode === "allow_no_update" && typeof event.result === "string" && !event.result.trim();
+    const allowEmpty =
+      turn.resultMode === "allow_no_update" && typeof event.result === "string" && !event.result.trim();
     save(runFile(turn.execution, "completed"), { threadId, turnId: turn.id, status, message, allowEmpty });
     for (const q of turn.questions.values()) removeQuestion(q);
     rmSync(artifact("active"), { force: true });
@@ -253,12 +324,22 @@ function main(file) {
   }
 
   function reply(requestId, toolId, updatedInput) {
-    const response = updatedInput ? { behavior: "allow", updatedInput, toolUseID: toolId } : { behavior: "deny", message: "Huhu declined this operation.", toolUseID: toolId };
+    const response = updatedInput
+      ? { behavior: "allow", updatedInput, toolUseID: toolId }
+      : { behavior: "deny", message: "Huhu declined this operation.", toolUseID: toolId };
     send({ type: "control_response", response: { subtype: "success", request_id: requestId, response } });
   }
   function readStamp(file) {
     try {
-      if (!validText(file, 2048) || /[\r\n]/.test(file) || !path.isAbsolute(file) || !within(realpathSync(process.cwd()), file) || within(root, file) || within(config, file)) return null;
+      if (
+        !validText(file, 2048) ||
+        /[\r\n]/.test(file) ||
+        !path.isAbsolute(file) ||
+        !within(realpathSync(process.cwd()), file) ||
+        within(root, file) ||
+        within(config, file)
+      )
+        return null;
       return fileStamp(file);
     } catch {
       return null;
@@ -272,11 +353,14 @@ function main(file) {
     }
     if (tool.name === "AskUserQuestion") {
       const items = tool.input?.questions;
-      if (!Array.isArray(items) || items.length !== 1 || (tool.input.answers && Object.keys(tool.input.answers).length)) return;
+      if (!Array.isArray(items) || items.length !== 1 || (tool.input.answers && Object.keys(tool.input.answers).length))
+        return;
       const [{ question: text, multiSelect, options }] = items;
-      if (multiSelect || !validText(text, 4000) || !Array.isArray(options) || options.length < 2 || options.length > 8) return;
+      if (multiSelect || !validText(text, 4000) || !Array.isArray(options) || options.length < 2 || options.length > 8)
+        return;
       const labels = options.map((o) => o?.label);
-      if (labels.every((label) => validText(label, 512)) && new Set(labels).size === labels.length) return { text, options: labels };
+      if (labels.every((label) => validText(label, 512)) && new Set(labels).size === labels.length)
+        return { text, options: labels };
     }
   }
   function request(event) {
@@ -293,8 +377,14 @@ function main(file) {
       !source ||
       req.tool_name !== source.tool.name ||
       !isDeepStrictEqual(req.input, source.tool.input) ||
-      (req.assistant_message && (!belongs(req.assistant_message) || [req.assistant_message.uuid, req.assistant_message.message?.id].some((id) => id != null && !source.ids.includes(id)))) ||
-      [req.parent_message_id, event.parent_message_id].some((id) => id != null && id !== turn.id && !source.ids.includes(id))
+      (req.assistant_message &&
+        (!belongs(req.assistant_message) ||
+          [req.assistant_message.uuid, req.assistant_message.message?.id].some(
+            (id) => id != null && !source.ids.includes(id),
+          ))) ||
+      [req.parent_message_id, event.parent_message_id].some(
+        (id) => id != null && id !== turn.id && !source.ids.includes(id),
+      )
     )
       return deny();
     const { tool } = source;
@@ -308,8 +398,21 @@ function main(file) {
     if (!prompt || turn.questions.size) return deny();
     const nativeRequestId = "claude-request-" + hash([threadId, turn.id, rpc, toolId]);
     const requestId = "claude-question-" + hash([nativeRequestId, questionId, prompt.text, prompt.options]);
-    const payload = { mode: "native_deferred", requestId, requestVersion: 1, nativeRequestId, text: prompt.text, options: prompt.options };
-    const receipt = { version: 1, receiptId: "claude-" + hash([turn.scope, requestId]), execution: turn.execution, kind: "question", payload };
+    const payload = {
+      mode: "native_deferred",
+      requestId,
+      requestVersion: 1,
+      nativeRequestId,
+      text: prompt.text,
+      options: prompt.options,
+    };
+    const receipt = {
+      version: 1,
+      receiptId: "claude-" + hash([turn.scope, requestId]),
+      execution: turn.execution,
+      kind: "question",
+      payload,
+    };
     const file = "question-" + hash([requestId]);
     save(file, { threadId, turnId: turn.id, receipt });
     turn.questions.set(nativeRequestId, { rpc, file, tool, nativeRequestId, requestId, prompt });
@@ -319,7 +422,14 @@ function main(file) {
     const q = turn.questions.get(nativeRequestId);
     if (!q || requestVersion !== 1 || requestId !== q.requestId) return "stale";
     if (!validText(replyId, 256) || !q.prompt.options.includes(answer)) return "unsupported";
-    const fingerprint = hash([...executionFields(execution), requestId, requestVersion, nativeRequestId, replyId, answer]);
+    const fingerprint = hash([
+      ...executionFields(execution),
+      requestId,
+      requestVersion,
+      nativeRequestId,
+      replyId,
+      answer,
+    ]);
     if (q.response) return q.response.fingerprint === fingerprint ? "unknown" : "stale";
     const { tool, prompt } = q;
     if (operation === "answer.inspect") return "not_sent";
@@ -345,7 +455,11 @@ function main(file) {
     save(runFile(execution, "stop-write"), { fingerprint, threadId, turnId: turn.id });
     turn.stop = fingerprint;
     for (const q of turn.questions.values()) removeQuestion(q);
-    send({ type: "control_request", request_id: hash([threadId, turn.id, fingerprint]), request: { subtype: "interrupt" } });
+    send({
+      type: "control_request",
+      request_id: hash([threadId, turn.id, fingerprint]),
+      request: { subtype: "interrupt" },
+    });
     return "unknown";
   }
   function authorize(socket) {
@@ -392,7 +506,12 @@ function main(file) {
             status = "unknown";
             if (operation === "answer.submit") stop("native answer could not be confirmed");
           }
-          return socket.end(JSON.stringify({ status, mac: sign(answerOperation ? "answer-response" : "stop-response", [nonce, status]) }) + "\n");
+          return socket.end(
+            JSON.stringify({
+              status,
+              mac: sign(answerOperation ? "answer-response" : "stop-response", [nonce, status]),
+            }) + "\n",
+          );
         }
         try {
           submit(envelope.data);
@@ -427,8 +546,21 @@ function main(file) {
   }
 
   try {
-    if (realpathSync(__filename) !== helper || realpathSync(process.execPath) !== node || !unchanged() || executableSha256(command) !== plan.binarySha256) return stop("claude_configuration_changed");
-    const env = { HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: config, PATH: process.env.PATH, DISABLE_AUTOUPDATER: "1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" };
+    if (
+      realpathSync(__filename) !== helper ||
+      realpathSync(process.execPath) !== node ||
+      !unchanged() ||
+      executableSha256(command) !== plan.binarySha256
+    )
+      return stop("claude_configuration_changed");
+    const env = {
+      HOME: home,
+      USERPROFILE: home,
+      CLAUDE_CONFIG_DIR: config,
+      PATH: process.env.PATH,
+      DISABLE_AUTOUPDATER: "1",
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+    };
     if (windows) for (const k of ["SystemRoot", "WINDIR", "TEMP", "TMP", "COMSPEC", "PATHEXT"]) env[k] = process.env[k];
     const settings = { disableAllHooks: true, fastMode: plan.fast, permissions: { ask: ["Read"] } };
     const args = [

@@ -1,6 +1,18 @@
 import { Button } from "@huhu/ui/controls";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { Badge, CrossfadeSwitch, DataTable, Dialog, EmptyState, IconButton, PageHead, SearchBox, Select, showWorkbenchFeedback, useWorkbenchFeedback } from "@huhu/ui";
+import {
+  Badge,
+  CrossfadeSwitch,
+  DataTable,
+  Dialog,
+  EmptyState,
+  IconButton,
+  PageHead,
+  SearchBox,
+  Select,
+  showWorkbenchFeedback,
+  useWorkbenchFeedback,
+} from "@huhu/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Download, RefreshCw, Square, Trash2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -26,7 +38,13 @@ interface EventRow {
   tone: "success" | "error" | "neutral";
 }
 const TITLE = { all: "健康中心", logs: "事件日志", notifications: "通知中心" } as Record<string, string>;
-const EVENT_SETTINGS: Record<string, string> = { 笔记: "editor", 同步: "versioning", 远程: "ssh", 自动化: "automations", 设置: "vault" };
+const EVENT_SETTINGS: Record<string, string> = {
+  笔记: "editor",
+  同步: "versioning",
+  远程: "ssh",
+  自动化: "automations",
+  设置: "vault",
+};
 const EVENT_STATE = { error: "故障", success: "成功", neutral: "记录" } as const;
 
 type Capacity = { limit: number | null; occupied: number | null };
@@ -67,8 +85,10 @@ function CapacityReadout() {
     refetchOnWindowFocus: false,
     gcTime: 0,
   });
-  const instant = (at: string | null) => (at ? <time dateTime={at}>{formatVaultInstant(at, lastKnownZone, { seconds: true })}</time> : "无记录");
-  const capacity = ({ limit, occupied }: Capacity) => (limit === null ? "未配置上限" : (occupied ?? "不可用") + " / " + limit);
+  const instant = (at: string | null) =>
+    at ? <time dateTime={at}>{formatVaultInstant(at, lastKnownZone, { seconds: true })}</time> : "无记录";
+  const capacity = ({ limit, occupied }: Capacity) =>
+    limit === null ? "未配置上限" : (occupied ?? "不可用") + " / " + limit;
   const refreshed = dataUpdatedAt ? new Date(dataUpdatedAt).toISOString() : null;
   const groups =
     data &&
@@ -107,7 +127,9 @@ function CapacityReadout() {
         {refreshed ? <>上次刷新 {instant(refreshed)}</> : null}
         {isFetching ? " 正在读取…" : null}
       </p>
-      {error ? <p role="alert">{data ? "刷新失败，仍显示上次成功读取的数据。" : "派遣资源暂不可用，请重试。"}</p> : null}
+      {error ? (
+        <p role="alert">{data ? "刷新失败，仍显示上次成功读取的数据。" : "派遣资源暂不可用，请重试。"}</p>
+      ) : null}
       {groups?.map((rows, index) => (
         <dl key={index} aria-label={index ? "当前库等待情况" : "本机与当前库占用"}>
           {rows.map(([label, value]) => (
@@ -124,7 +146,12 @@ function CapacityReadout() {
 }
 
 /** 健康中心（原型 Health）：系统状态（诊断）/ 事件日志 / 通知中心。 */
-export function HealthModule({ section, ui, onNavigate, onOpenNotification }: ModuleProps & { ui: StoreApi<UiState>; onOpenNotification?: OpenNotification }) {
+export function HealthModule({
+  section,
+  ui,
+  onNavigate,
+  onOpenNotification,
+}: ModuleProps & { ui: StoreApi<UiState>; onOpenNotification?: OpenNotification }) {
   const engine = useEngine();
   const qc = useQueryClient();
   const [diagnosis, setDiagnosis] = useState<Diagnosis>({ state: "idle" });
@@ -157,20 +184,32 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
     setEventDetail(null);
   }, [section]);
   const running = diagnosis.state === "running";
-  const events = useCapability<{ events: EventRow[]; modules: string[] }>("health.events", { limit: 500, ...(query.trim() && { query: query.trim() }), ...(source && { module: source }) }, { enabled: section === "logs" });
+  const events = useCapability<{ events: EventRow[]; modules: string[] }>(
+    "health.events",
+    { limit: 500, ...(query.trim() && { query: query.trim() }), ...(source && { module: source }) },
+    { enabled: section === "logs" },
+  );
   const notices = useCapability<WorkbenchNotice[]>("notifications.list", {}, { enabled: section === "notifications" });
   const feedback = useWorkbenchFeedback(engine.vaultId);
-  const refresh = (cap: string) => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && q.queryKey[1] === cap });
+  const refresh = (cap: string) =>
+    qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && q.queryKey[1] === cap });
   const call = (cap: string, input: unknown) => engine.call(cap, input, { write: true });
   const { lastKnownZone } = useWorkbenchTimeZone();
   const fmt = (iso: string) => formatVaultInstant(iso, lastKnownZone, { seconds: true });
   const noticeRows = (notices.data ?? []).filter(({ id }) => !hidden.has(id));
-  const failureText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause)).replaceAll("Herdr Core", "HomeCLI");
-  const destination = eventDetail && settingsPages.find((page) => page.id === (EVENT_SETTINGS[eventDetail.module] ?? eventDetail.module));
+  const failureText = (cause: unknown) =>
+    (cause instanceof Error ? cause.message : String(cause)).replaceAll("Herdr Core", "HomeCLI");
+  const destination =
+    eventDetail && settingsPages.find((page) => page.id === (EVENT_SETTINGS[eventDetail.module] ?? eventDetail.module));
   const pluginEvent = eventDetail?.module === "插件";
   const needle = noticeQuery.trim().toLowerCase();
   const visibleNotices = noticeRows.filter(
-    (notice) => (!readFilter || notice.read === (readFilter === "read")) && (!needle || [notice.title, notice.body, workbenchSourceName(notice.module)].some((text) => text?.toLowerCase().includes(needle))),
+    (notice) =>
+      (!readFilter || notice.read === (readFilter === "read")) &&
+      (!needle ||
+        [notice.title, notice.body, workbenchSourceName(notice.module)].some((text) =>
+          text?.toLowerCase().includes(needle),
+        )),
   );
 
   const filtered = Boolean(needle || readFilter);
@@ -192,7 +231,10 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
       if (!controller.signal.aborted) setDiagnosis({ state: "done", result });
     } catch (cause) {
       if (controller.signal.aborted) return;
-      const message = cause instanceof TypeError && /fetch|network|load failed/i.test(cause.message) ? "连接中断，无法取得检查结果。" : failureText(cause);
+      const message =
+        cause instanceof TypeError && /fetch|network|load failed/i.test(cause.message)
+          ? "连接中断，无法取得检查结果。"
+          : failureText(cause);
       setDiagnosis({ state: "failed", message });
     }
   }
@@ -326,17 +368,36 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
           actions={
             overview && (
               <>
-                <Button icon={Download} controlSize="compact" data-testid="health-export" disabled={diagnosis.state !== "done" || !!actionBusy} loading={exporting} onClick={() => void exportDiagnostics()}>
+                <Button
+                  icon={Download}
+                  controlSize="compact"
+                  data-testid="health-export"
+                  disabled={diagnosis.state !== "done" || !!actionBusy}
+                  loading={exporting}
+                  onClick={() => void exportDiagnostics()}
+                >
                   导出诊断
                 </Button>
-                <Button variant="primary" icon={running ? Square : RefreshCw} controlSize="compact" disabled={!!actionBusy || exporting} onClick={runDiagnostics} data-testid="health-run">
+                <Button
+                  variant="primary"
+                  icon={running ? Square : RefreshCw}
+                  controlSize="compact"
+                  disabled={!!actionBusy || exporting}
+                  onClick={runDiagnostics}
+                  data-testid="health-run"
+                >
                   {running ? "取消检查" : diagnosis.state === "idle" ? "运行诊断" : tHome.health.run}
                 </Button>
               </>
             )
           }
         />
-        <div className="hu-scroll hu-page-gutter" tabIndex={0} role="region" aria-label={`${TITLE[section] ?? "健康中心"}内容`}>
+        <div
+          className="hu-scroll hu-page-gutter"
+          tabIndex={0}
+          role="region"
+          aria-label={`${TITLE[section] ?? "健康中心"}内容`}
+        >
           <CrossfadeSwitch
             activeKey={section}
             paneClassName="hu-stack"
@@ -349,17 +410,33 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
                       <div className="shell-card-head">
                         <h2>通知 {notices.data && !notices.isError && <Badge>{unread.length} 未读</Badge>}</h2>
                         <div className="row">
-                          <Button disabled={!unread.length || notices.isError} onClick={() => markRead(filtered ? unread : "all")}>
+                          <Button
+                            disabled={!unread.length || notices.isError}
+                            onClick={() => markRead(filtered ? unread : "all")}
+                          >
                             {filtered ? "筛选结果标为已读" : "全部标为已读"}
                           </Button>
-                          <Button variant="ghost" disabled={notices.isError || !read.length} onClick={() => removeNotices(read)}>
+                          <Button
+                            variant="ghost"
+                            disabled={notices.isError || !read.length}
+                            onClick={() => removeNotices(read)}
+                          >
                             {filtered ? "清除筛选内已读" : "清除已读"}
                           </Button>
                         </div>
                       </div>
                       <div className="shell-diagnostic-filter">
-                        <SearchBox inputRef={noticeSearch} value={noticeQuery} onChange={setNoticeQuery} placeholder="搜索通知内容或来源…" />
-                        <Select aria-label="通知状态" value={readFilter} onChange={(e) => setReadFilter(e.target.value)}>
+                        <SearchBox
+                          inputRef={noticeSearch}
+                          value={noticeQuery}
+                          onChange={setNoticeQuery}
+                          placeholder="搜索通知内容或来源…"
+                        />
+                        <Select
+                          aria-label="通知状态"
+                          value={readFilter}
+                          onChange={(e) => setReadFilter(e.target.value)}
+                        >
                           <option value="">全部通知</option>
                           <option value="unread">未读</option>
                           <option value="read">已读</option>
@@ -387,13 +464,26 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
                           if (onOpenNotification) onOpenNotification(notice, engine.endpoint);
                           else ui.getState().openModule(notice.module || "home");
                         }}
-                        actions={(notice) => <IconButton icon={Trash2} controlSize="compact" label="删除通知" disabled={leaving.has(notice.id)} onClick={() => removeNotices([notice.id])} />}
+                        actions={(notice) => (
+                          <IconButton
+                            icon={Trash2}
+                            controlSize="compact"
+                            label="删除通知"
+                            disabled={leaving.has(notice.id)}
+                            onClick={() => removeNotices([notice.id])}
+                          />
+                        )}
                       />
                     </section>
                   ) : section === "logs" ? (
                     <>
                       <div className="shell-diagnostic-filter">
-                        <SearchBox inputRef={eventSearch} value={query} onChange={setQuery} placeholder="搜索事件内容或来源…" />
+                        <SearchBox
+                          inputRef={eventSearch}
+                          value={query}
+                          onChange={setQuery}
+                          placeholder="搜索事件内容或来源…"
+                        />
                         <Select aria-label="事件来源" value={source} onChange={(e) => setSource(e.target.value)}>
                           <option value="">全部来源</option>
                           {[...new Set([...(events.data?.modules ?? []), source])].filter(Boolean).map((name) => (
@@ -457,24 +547,40 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
                             </Button>
                           )}
                           columns={[
-                            { id: "time", header: "时间", width: 170, format: "mono", cell: (e) => <time dateTime={e.time}>{fmt(e.time)}</time> },
+                            {
+                              id: "time",
+                              header: "时间",
+                              width: 170,
+                              format: "mono",
+                              cell: (e) => <time dateTime={e.time}>{fmt(e.time)}</time>,
+                            },
                             { id: "module", header: "来源", width: 140, cell: (e) => workbenchSourceName(e.module) },
                             { id: "message", header: "事件", width: 420, cell: (e) => e.message },
                             {
                               id: "tone",
                               header: "状态",
                               width: 90,
-                              cell: (e) => <Badge tone={e.tone === "error" ? "danger" : e.tone}>{EVENT_STATE[e.tone]}</Badge>,
+                              cell: (e) => (
+                                <Badge tone={e.tone === "error" ? "danger" : e.tone}>{EVENT_STATE[e.tone]}</Badge>
+                              ),
                             },
                           ]}
                         />
                       </section>
-                      <Dialog open={eventOpen} title="事件详情" onClose={() => setEventOpen(false)} onClosed={() => setEventDetail(null)} actions={<Button onClick={() => setEventOpen(false)}>完成</Button>}>
+                      <Dialog
+                        open={eventOpen}
+                        title="事件详情"
+                        onClose={() => setEventOpen(false)}
+                        onClosed={() => setEventDetail(null)}
+                        actions={<Button onClick={() => setEventOpen(false)}>完成</Button>}
+                      >
                         {eventDetail ? (
                           <div className="hu-stack shell-diagnostic-event">
                             <p>{eventDetail.message}</p>
                             <p>
-                              {workbenchSourceName(eventDetail.module)} · <time dateTime={eventDetail.time}>{fmt(eventDetail.time)}</time> · {EVENT_STATE[eventDetail.tone]}
+                              {workbenchSourceName(eventDetail.module)} ·{" "}
+                              <time dateTime={eventDetail.time}>{fmt(eventDetail.time)}</time> ·{" "}
+                              {EVENT_STATE[eventDetail.tone]}
                             </p>
                             {(destination || pluginEvent) && (
                               <Button

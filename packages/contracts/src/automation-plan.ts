@@ -1,11 +1,26 @@
 import { z } from "zod";
-import { automationId as id, AutomationObjectRefSchema as domainObject, PlanOwnerSchema as owner, PlanRefSchema, PlanSourceSchema } from "./automation-plan-identity.js";
+import {
+  automationId as id,
+  AutomationObjectRefSchema as domainObject,
+  PlanOwnerSchema as owner,
+  PlanRefSchema,
+  PlanSourceSchema,
+} from "./automation-plan-identity.js";
 import { HuhuErrorSchema } from "./errors.js";
 import { ExecutionBindingSchema, ExecutionSessionBindingSchema } from "./execution-receipt.js";
 import { TaskStatusSchema } from "./kinds/task.js";
 import { LedgerBusinessDate } from "./ledger.js";
 
-export { AutomationObjectRefSchema, PlanOwnerSchema, PlanRefSchema, PlanSourceSchema, type AutomationObjectRef, type PlanOwner, type PlanRef, type PlanSource } from "./automation-plan-identity.js";
+export {
+  AutomationObjectRefSchema,
+  PlanOwnerSchema,
+  PlanRefSchema,
+  PlanSourceSchema,
+  type AutomationObjectRef,
+  type PlanOwner,
+  type PlanRef,
+  type PlanSource,
+} from "./automation-plan-identity.js";
 export * from "./automation-plan-fields.js";
 export * from "./automation-plan-definition.js";
 export * from "./automation-plan-model.js";
@@ -40,12 +55,32 @@ const intervalBounds = z.strictObject({
   allowed: z.array(z.int().positive()).min(1).optional(),
 });
 
-const blockedReason = z.enum(["plugin-disabled", "read-only", "foreign-owner", "credentials-unavailable", "connection-unavailable", "domain-conflict", "target-unavailable"]);
-const availability = z.discriminatedUnion("state", [z.strictObject({ state: z.literal("ready") }), z.strictObject({ state: z.literal("blocked"), reason: blockedReason, detail: z.string().optional() })]);
+const blockedReason = z.enum([
+  "plugin-disabled",
+  "read-only",
+  "foreign-owner",
+  "credentials-unavailable",
+  "connection-unavailable",
+  "domain-conflict",
+  "target-unavailable",
+]);
+const availability = z.discriminatedUnion("state", [
+  z.strictObject({ state: z.literal("ready") }),
+  z.strictObject({ state: z.literal("blocked"), reason: blockedReason, detail: z.string().optional() }),
+]);
 const action = z.strictObject({ capability: id, object: domainObject, summary: z.string() });
 const allowedAction = z.enum(["reschedule", "pause", "resume", "delete", "run-now"]);
 const intent = z.enum(["enabled", "paused", "deleted"]);
-const occurrenceState = z.enum(["scheduled", "blocked", "cancelled", "accepted", "running", "completed", "failed", "unknown"]);
+const occurrenceState = z.enum([
+  "scheduled",
+  "blocked",
+  "cancelled",
+  "accepted",
+  "running",
+  "completed",
+  "failed",
+  "unknown",
+]);
 const occurrenceSummary = z.strictObject({ occurrenceId: id, state: occurrenceState, at: instant });
 const businessSchedule = z.strictObject({ label: z.string() });
 
@@ -118,7 +153,13 @@ export const TaskActivitySchema = z.strictObject({
   inputHash: id,
   status: TaskStatusSchema,
   observedAt: instant,
-  execution: z.discriminatedUnion("state", [z.strictObject({ state: z.literal("none") }), z.strictObject({ state: z.enum(["running", "waiting-input", "completed", "failed", "unknown"]), identity: PlanExecutionRefSchema })]),
+  execution: z.discriminatedUnion("state", [
+    z.strictObject({ state: z.literal("none") }),
+    z.strictObject({
+      state: z.enum(["running", "waiting-input", "completed", "failed", "unknown"]),
+      identity: PlanExecutionRefSchema,
+    }),
+  ]),
 });
 export type TaskActivity = z.infer<typeof TaskActivitySchema>;
 

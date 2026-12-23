@@ -4,7 +4,12 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import type { DeviceProxyState } from "../engine/device-proxy-capabilities.js";
 import { hostEndpoint } from "./HostKeyDialog.js";
 
-export function DeviceProxyCommand({ presentation, hostId, onClose, onChanged }: { hostId: string; onClose(): void; onChanged(): Promise<unknown> } & { presentation?: DialogPresentation }) {
+export function DeviceProxyCommand({
+  presentation,
+  hostId,
+  onClose,
+  onChanged,
+}: { hostId: string; onClose(): void; onChanged(): Promise<unknown> } & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const query = useCapability<DeviceProxyState>("ssh.proxyCommand.read", { hostId });
   const state = query.data;
@@ -60,7 +65,11 @@ export function DeviceProxyCommand({ presentation, hostId, onClose, onChanged }:
             返回路由
           </Button>
           {approved && state.supported ? (
-            <Button type="button" disabled={saving} onClick={() => void mutate("revoke", { hostId, expectedRevision: approved.revision })}>
+            <Button
+              type="button"
+              disabled={saving}
+              onClick={() => void mutate("revoke", { hostId, expectedRevision: approved.revision })}
+            >
               撤销本机批准
             </Button>
           ) : null}
@@ -79,17 +88,30 @@ export function DeviceProxyCommand({ presentation, hostId, onClose, onChanged }:
           <p>
             首跳 {state.firstHop.name} · {state.firstHop.user}@{hostEndpoint(state.firstHop)}
           </p>
-          <p role="status">{approved ? (approved.current ? "本机已批准" : "路由已变更，需要重新批准") : "本机尚未批准"}</p>
+          <p role="status">
+            {approved ? (approved.current ? "本机已批准" : "路由已变更，需要重新批准") : "本机尚未批准"}
+          </p>
           {state.supported ? (
             <form key={approved?.revision ?? "new"} id={form} method="post" className="hu-stack" onSubmit={approve}>
               <p>批准后，下次工作台连接会在这台设备运行指定程序以连接首跳。撤销或替换批准会关闭使用它的连接。</p>
               <label className="hu-field">
                 程序绝对路径
-                <input autoFocus name="executable" required maxLength={4096} defaultValue={approved?.command.executable} />
+                <input
+                  autoFocus
+                  name="executable"
+                  required
+                  maxLength={4096}
+                  defaultValue={approved?.command.executable}
+                />
               </label>
               <label className="hu-field">
                 参数（每行一个）
-                <textarea name="arguments" rows={4} maxLength={8192} defaultValue={approved?.command.arguments.join("\n")} />
+                <textarea
+                  name="arguments"
+                  rows={4}
+                  maxLength={8192}
+                  defaultValue={approved?.command.arguments.join("\n")}
+                />
               </label>
               <p>
                 <code>%h</code> 首跳主机 · <code>%p</code> 端口 · <code>%r</code> 用户 · <code>%%</code> 百分号

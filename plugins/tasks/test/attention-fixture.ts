@@ -15,7 +15,13 @@ export async function seedAttentionQuestion(files: VaultFiles, vaultId: string, 
   const requestId = "attention-question";
   const text = "确认原任务的问题";
   const source = { kind: "desktop" } as const;
-  const input = { taskId: task.id, dispatchId, inputRevision: task.inputRevision, inputHash: task.inputHash, expectedVersion: task.version };
+  const input = {
+    taskId: task.id,
+    dispatchId,
+    inputRevision: task.inputRevision,
+    inputHash: task.inputHash,
+    expectedVersion: task.version,
+  };
   const snapshot: DispatchSnapshot = {
     taskId: input.taskId,
     inputRevision: input.inputRevision,
@@ -33,7 +39,15 @@ export async function seedAttentionQuestion(files: VaultFiles, vaultId: string, 
     dispatchId,
     runId,
     attempt: 1,
-    sessionBinding: { machineId: device, sessionId: "attention-session", coreId: "fixture-core", coreAddress: "t9", processGeneration: runId, provider: target.provider, nativeSessionId: null },
+    sessionBinding: {
+      machineId: device,
+      sessionId: "attention-session",
+      coreId: "fixture-core",
+      coreAddress: "t9",
+      processGeneration: runId,
+      provider: target.provider,
+      nativeSessionId: null,
+    },
   };
   const store = new DispatchStore(files, vaultId, device);
   const inbox = new TaskReceiptInbox(
@@ -43,7 +57,17 @@ export async function seedAttentionQuestion(files: VaultFiles, vaultId: string, 
   );
   try {
     await store.create({
-      receipt: { taskId: task.id, dispatchId, eventId: eventIdOf(dispatchId), runId, attempt: 1, acceptedAt: at, state: "running", reason: null, cancelRequested: false },
+      receipt: {
+        taskId: task.id,
+        dispatchId,
+        eventId: eventIdOf(dispatchId),
+        runId,
+        attempt: 1,
+        acceptedAt: at,
+        state: "running",
+        reason: null,
+        cancelRequested: false,
+      },
       snapshot,
       requestHash: fingerprint({ input, source }),
       snapshotHash: fingerprint(snapshot),
@@ -52,7 +76,13 @@ export async function seedAttentionQuestion(files: VaultFiles, vaultId: string, 
       startedAt: at,
       finishedAt: null,
     });
-    const receipt: ExecutionReceipt = { version: 1, receiptId: randomUUID(), execution, kind: "question", payload: { mode: "normal", requestId, requestVersion: 1, text, options: [] } };
+    const receipt: ExecutionReceipt = {
+      version: 1,
+      receiptId: randomUUID(),
+      execution,
+      kind: "question",
+      payload: { mode: "normal", requestId, requestVersion: 1, text, options: [] },
+    };
     await inbox.consume(receipt, execution, new AbortController().signal, false);
     return { runId, requestId, text };
   } finally {

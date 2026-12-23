@@ -12,15 +12,25 @@ const question = {
     { label: "Square", description: "Four corners" },
   ],
 };
-type ModelRequest = { path: string | undefined; tools: { name?: string; tools?: { name?: string }[] }[]; input: { type?: string; call_id?: string; output?: unknown }[] };
-type ModelStep = { tool: string; arguments: object; namespace?: string } | { result: string } | { error: string } | { noFinal: true };
+type ModelRequest = {
+  path: string | undefined;
+  tools: { name?: string; tools?: { name?: string }[] }[];
+  input: { type?: string; call_id?: string; output?: unknown }[];
+};
+type ModelStep =
+  | { tool: string; arguments: object; namespace?: string }
+  | { result: string }
+  | { error: string }
+  | { noFinal: true };
 
 export function huhuMcpStep(tool: string, args: object) {
   return { tool, arguments: args, namespace: "mcp__huhu" };
 }
 
 export function huhuMcpTools(request: ModelRequest | undefined): string[] {
-  return request?.tools.find(({ name }) => name === "mcp__huhu")?.tools?.flatMap(({ name }) => (name ? [name] : [])) ?? [];
+  return (
+    request?.tools.find(({ name }) => name === "mcp__huhu")?.tools?.flatMap(({ name }) => (name ? [name] : [])) ?? []
+  );
 }
 
 export async function startCodexResponsesFixture({
@@ -52,16 +62,26 @@ export async function startCodexResponsesFixture({
       }
       const index = requests.length;
       const scripted = await step?.(requests[index - 1]!, index);
-      const failure = scripted && "error" in scripted ? scripted.error : index === questionRequest ? failedTurn : undefined;
+      const failure =
+        scripted && "error" in scripted ? scripted.error : index === questionRequest ? failedTurn : undefined;
       if (failure !== undefined) {
-        res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: { type: "invalid_request_error", message: failure } }));
+        res
+          .writeHead(400, { "content-type": "application/json" })
+          .end(JSON.stringify({ error: { type: "invalid_request_error", message: failure } }));
         return;
       }
       const ask = scripted ? "tool" in scripted : index === questionRequest;
       const reply = scripted && "result" in scripted ? scripted.result : (seedReplies[index - 1] ?? result);
-      const shell = workspaceCommand && tools.find(({ name }) => name === "exec_command" || name === "shell_command")?.name;
-      if (!scripted && ask && workspaceCommand && !shell) throw new Error("App Server did not offer the approved shell tool");
-      const command = workspaceCommand && shell && (shell === "exec_command" ? { cmd: workspaceCommand.command, workdir: workspaceCommand.cwd } : { command: workspaceCommand.command, workdir: workspaceCommand.cwd });
+      const shell =
+        workspaceCommand && tools.find(({ name }) => name === "exec_command" || name === "shell_command")?.name;
+      if (!scripted && ask && workspaceCommand && !shell)
+        throw new Error("App Server did not offer the approved shell tool");
+      const command =
+        workspaceCommand &&
+        shell &&
+        (shell === "exec_command"
+          ? { cmd: workspaceCommand.command, workdir: workspaceCommand.cwd }
+          : { command: workspaceCommand.command, workdir: workspaceCommand.cwd });
       const name = scripted && "tool" in scripted ? scripted.tool : (shell ?? toolName);
       const args = scripted && "tool" in scripted ? scripted.arguments : command || { questions: [question] };
       const item =
@@ -77,15 +97,43 @@ export async function startCodexResponsesFixture({
                 ...(scripted && "namespace" in scripted && { namespace: scripted.namespace }),
                 arguments: JSON.stringify(args),
               }
-            : { id: "msg_fixture_" + index, type: "message", status: "completed", role: "assistant", phase: "final_answer", content: [{ type: "output_text", text: reply, annotations: [] }] };
+            : {
+                id: "msg_fixture_" + index,
+                type: "message",
+                status: "completed",
+                role: "assistant",
+                phase: "final_answer",
+                content: [{ type: "output_text", text: reply, annotations: [] }],
+              };
       // Reuse the Responses lifecycle from deepseek-harness's subagent-codex fixture.
-      const response = { id: "resp_fixture_" + index, object: "response", output: item ? [item] : [], usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 } };
+      const response = {
+        id: "resp_fixture_" + index,
+        object: "response",
+        output: item ? [item] : [],
+        usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 },
+      };
       const events = [
         { type: "response.created", response: { ...response, status: "in_progress", output: [] } },
         ...(item
           ? [
-              { type: "response.output_item.added", output_index: 0, item: ask ? { ...item, arguments: "", status: "in_progress" } : { ...item, content: [], status: "in_progress" } },
-              ...(ask ? [] : [{ type: "response.output_text.delta", item_id: item.id, output_index: 0, content_index: 0, delta: reply }]),
+              {
+                type: "response.output_item.added",
+                output_index: 0,
+                item: ask
+                  ? { ...item, arguments: "", status: "in_progress" }
+                  : { ...item, content: [], status: "in_progress" },
+              },
+              ...(ask
+                ? []
+                : [
+                    {
+                      type: "response.output_text.delta",
+                      item_id: item.id,
+                      output_index: 0,
+                      content_index: 0,
+                      delta: reply,
+                    },
+                  ]),
               { type: "response.output_item.done", output_index: 0, item },
             ]
           : []),

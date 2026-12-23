@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
-import { CapabilityResultSchema, type CapabilityDiscoveryEntry, type CapabilityOperationLookup, type CapabilityResult } from "@huhu/contracts";
+import {
+  CapabilityResultSchema,
+  type CapabilityDiscoveryEntry,
+  type CapabilityOperationLookup,
+  type CapabilityResult,
+} from "@huhu/contracts";
 import { MAX_BODY_BYTES } from "@huhu/kernel";
 import { ConnectError, type CapabilityConnection } from "../connect.js";
 
@@ -32,7 +37,9 @@ export async function readCallFile(path: string): Promise<CallInput> {
       if (!stat.isFile()) return { error: "--input-file 必须指向普通文件" };
       if (stat.size > MAX_BODY_BYTES) return tooLarge;
       // end 含上界。即使文件在读取期间变大，也最多读网关上限再加一个字节。
-      return await decodeCallInput(file.createReadStream({ start: 0, end: MAX_BODY_BYTES, autoClose: false }) as AsyncIterable<Buffer>);
+      return await decodeCallInput(
+        file.createReadStream({ start: 0, end: MAX_BODY_BYTES, autoClose: false }) as AsyncIterable<Buffer>,
+      );
     } finally {
       await file.close();
     }
@@ -55,7 +62,10 @@ async function request(conn: CapabilityConnection, route: string, init?: Request
 async function requestError(res: Response): Promise<CapabilityResult<never>> {
   const result = CapabilityResultSchema.safeParse(await res.json().catch(() => null));
   const code = res.status === 401 || res.status === 403 ? "PERMISSION_DENIED" : "INTERNAL";
-  const error = result.success && !result.data.ok ? result.data.error : ({ code, message: `HTTP ${res.status}`, retryable: res.status === 429, details: undefined } as const);
+  const error =
+    result.success && !result.data.ok
+      ? result.data.error
+      : ({ code, message: `HTTP ${res.status}`, retryable: res.status === 429, details: undefined } as const);
   const header = res.headers.get("retry-after")?.trim();
   if (header && res.status === 429 && error.details?.["retryAfterMs"] === undefined) {
     const ms = /^\d+$/.test(header) ? Number(header) * 1000 : Math.max(0, Date.parse(header) - Date.now());
@@ -64,25 +74,42 @@ async function requestError(res: Response): Promise<CapabilityResult<never>> {
   return { ok: false, error };
 }
 
-export async function callCapability(conn: CapabilityConnection, capability: string, input: unknown, intentKey?: string, signal?: AbortSignal): Promise<CapabilityResult<unknown>> {
+export async function callCapability(
+  conn: CapabilityConnection,
+  capability: string,
+  input: unknown,
+  intentKey?: string,
+  signal?: AbortSignal,
+): Promise<CapabilityResult<unknown>> {
   const res = await request(conn, "/api/v1/call", {
     method: "POST",
     headers: { "content-type": "application/json" },
     ...(signal && { signal }),
-    body: JSON.stringify({ capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(), ...(intentKey !== undefined && { intentKey }) }),
+    body: JSON.stringify({
+      capability,
+      input,
+      requestId: randomUUID(),
+      idempotencyKey: randomUUID(),
+      ...(intentKey !== undefined && { intentKey }),
+    }),
   });
   if (!res.ok) return requestError(res);
   return (await res.json()) as CapabilityResult<unknown>;
 }
 
-export async function readCapabilityOperation(conn: CapabilityConnection, lookup: CapabilityOperationLookup): Promise<CapabilityResult<unknown>> {
+export async function readCapabilityOperation(
+  conn: CapabilityConnection,
+  lookup: CapabilityOperationLookup,
+): Promise<CapabilityResult<unknown>> {
   const query = new URLSearchParams(lookup);
   const res = await request(conn, "/api/v1/operations?" + query);
   if (!res.ok) return requestError(res);
   return (await res.json()) as CapabilityResult<unknown>;
 }
 
-export async function discoverCapabilities(conn: CapabilityConnection): Promise<CapabilityResult<CapabilityDiscoveryEntry[]>> {
+export async function discoverCapabilities(
+  conn: CapabilityConnection,
+): Promise<CapabilityResult<CapabilityDiscoveryEntry[]>> {
   const res = await request(conn, "/api/v1/capabilities");
   if (!res.ok) return requestError(res);
   return { ok: true, data: (await res.json()) as CapabilityDiscoveryEntry[] };
@@ -91,6 +118,7 @@ export async function discoverCapabilities(conn: CapabilityConnection): Promise<
 /** 输出约定：--json 输出 CapabilityResult；退出码 0 成功、1 业务错误。 */
 export function render(result: CapabilityResult<unknown>, json: boolean): { out: string; code: number } {
   if (json) return { out: JSON.stringify(result), code: result.ok ? 0 : 1 };
-  if (result.ok) return { out: typeof result.data === "string" ? result.data : JSON.stringify(result.data, null, 2), code: 0 };
+  if (result.ok)
+    return { out: typeof result.data === "string" ? result.data : JSON.stringify(result.data, null, 2), code: 0 };
   return { out: `错误 ${result.error.code}：${result.error.message}`, code: 1 };
 }

@@ -3,18 +3,42 @@ import { CapabilityError, useDraftDismissal, useEngine, type EngineClient, type 
 import { Plus } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { z } from "zod";
-import type { CreateEntry, SafeSession, Tag, TagFields, UpdateAccount, UpdateEntry, UpdateEntryReceipt } from "../engine/personal.js";
+import type {
+  CreateEntry,
+  SafeSession,
+  Tag,
+  TagFields,
+  UpdateAccount,
+  UpdateEntry,
+  UpdateEntryReceipt,
+} from "../engine/personal.js";
 import type { PersonalEntry } from "./PersonalWorkspace.js";
 import { emptyTag, FormField, TagBadge, TagFieldsInput } from "./SafeTags.js";
 
 type Account = PersonalEntry["accounts"][number];
-type AccountDraft = Pick<Account, "account" | "phone" | "email" | "note"> & { password: string; clearPassword: boolean; key: number };
+type AccountDraft = Pick<Account, "account" | "phone" | "email" | "note"> & {
+  password: string;
+  clearPassword: boolean;
+  key: number;
+};
 type Fields = { name: string; url: string; accounts: AccountDraft[]; tagIds: string[]; newTags: TagFields[] };
 type SaveFeedback = "failed" | "conflict" | "uncertain" | "verified" | "reload-failed";
-export type EditTarget = { kind: "create"; revision: number } | { kind: "entry"; entry: PersonalEntry } | { kind: "add-account"; entry: PersonalEntry } | { kind: "account"; entry: PersonalEntry; account: Account };
+export type EditTarget =
+  | { kind: "create"; revision: number }
+  | { kind: "entry"; entry: PersonalEntry }
+  | { kind: "add-account"; entry: PersonalEntry }
+  | { kind: "account"; entry: PersonalEntry; account: Account };
 export type SaveReceipt = z.output<typeof UpdateEntryReceipt> & { accountId?: string };
 
-const blankAccount = (key: number): AccountDraft => ({ key, account: "", phone: "", email: "", note: "", password: "", clearPassword: false });
+const blankAccount = (key: number): AccountDraft => ({
+  key,
+  account: "",
+  phone: "",
+  email: "",
+  note: "",
+  password: "",
+  clearPassword: false,
+});
 
 function normalizeWebAddress(input: string) {
   const value = input.trim();
@@ -24,7 +48,8 @@ function normalizeWebAddress(input: string) {
 function validWebAddress(input: string) {
   const text = input.trim();
   if (!text) return true;
-  if (/^[a-z][\da-z+.-]*:/i.test(text) && !/^https?:\/\//i.test(text) && !/^[^:/]+:\d+(?:[/?#]|$)/.test(text)) return false;
+  if (/^[a-z][\da-z+.-]*:/i.test(text) && !/^https?:\/\//i.test(text) && !/^[^:/]+:\d+(?:[/?#]|$)/.test(text))
+    return false;
   try {
     const url = new URL(normalizeWebAddress(text));
     return (url.protocol === "https:" || url.protocol === "http:") && !!url.hostname;
@@ -36,7 +61,8 @@ function validWebAddress(input: string) {
 function fieldsFor(target: EditTarget): Fields {
   if (target.kind === "create") return { name: "", url: "", accounts: [blankAccount(0)], tagIds: [], newTags: [] };
   const { name, url, tagIds } = target.entry;
-  if (target.kind !== "account") return { name, url, tagIds, newTags: [], accounts: target.kind === "add-account" ? [blankAccount(0)] : [] };
+  if (target.kind !== "account")
+    return { name, url, tagIds, newTags: [], accounts: target.kind === "add-account" ? [blankAccount(0)] : [] };
   const { account, phone, email, note } = target.account;
   return { name, url, tagIds, newTags: [], accounts: [{ ...blankAccount(0), account, phone, email, note }] };
 }
@@ -45,7 +71,13 @@ function accountFields({ account, phone, email, note }: AccountDraft) {
   return { account: account.trim(), phone, email: email.trim(), note };
 }
 
-async function write(engine: EngineClient, session: SafeSession, target: EditTarget, fields: Fields, signal: AbortSignal) {
+async function write(
+  engine: EngineClient,
+  session: SafeSession,
+  target: EditTarget,
+  fields: Fields,
+  signal: AbortSignal,
+) {
   const options = { write: true, signal };
   if (target.kind === "create") {
     const input: CreateEntry = {
@@ -61,14 +93,28 @@ async function write(engine: EngineClient, session: SafeSession, target: EditTar
   }
   const base = { session, entryId: target.entry.entryId, expectedRevision: target.entry.revision };
   if (target.kind === "entry") {
-    const input: UpdateEntry = { ...base, name: fields.name.trim(), url: normalizeWebAddress(fields.url), tagIds: fields.tagIds, newTags: fields.newTags };
+    const input: UpdateEntry = {
+      ...base,
+      name: fields.name.trim(),
+      url: normalizeWebAddress(fields.url),
+      tagIds: fields.tagIds,
+      newTags: fields.newTags,
+    };
     return engine.call<SaveReceipt>("safe.entries.update", input, options);
   }
   const account = fields.accounts[0]!;
   if (target.kind === "add-account") {
-    return engine.call<SaveReceipt>("safe.accounts.create", { ...base, ...accountFields(account), password: account.password }, options);
+    return engine.call<SaveReceipt>(
+      "safe.accounts.create",
+      { ...base, ...accountFields(account), password: account.password },
+      options,
+    );
   }
-  const password: UpdateAccount["password"] = account.clearPassword ? { kind: "clear" } : account.password ? { kind: "set", value: account.password } : { kind: "keep" };
+  const password: UpdateAccount["password"] = account.clearPassword
+    ? { kind: "clear" }
+    : account.password
+      ? { kind: "set", value: account.password }
+      : { kind: "keep" };
   const input: UpdateAccount = { ...base, accountId: target.account.accountId, ...accountFields(account), password };
   return engine.call<SaveReceipt>("safe.accounts.update", input, options);
 }
@@ -180,7 +226,8 @@ export function EntryEditor({
     if (!name) return;
     const existing = tags.find((item) => item.name === name);
     if (existing) update({ ...fields, tagIds: [...new Set([...fields.tagIds, existing.tagId])] });
-    else if (!fields.newTags.some((item) => item.name === name)) update({ ...fields, newTags: [...fields.newTags, { ...tag, name }] });
+    else if (!fields.newTags.some((item) => item.name === name))
+      update({ ...fields, newTags: [...fields.newTags, { ...tag, name }] });
     closeNewTag();
   }
 
@@ -241,7 +288,9 @@ export function EntryEditor({
         const accountId = base.kind === "account" ? base.account.accountId : undefined;
         const account = entry.accounts.find((item) => item.accountId === accountId);
         if (accountId && !account) throw new Error("Missing account");
-        const next = account ? { kind: "account" as const, entry, account } : { kind: base.kind === "add-account" ? ("add-account" as const) : ("entry" as const), entry };
+        const next = account
+          ? { kind: "account" as const, entry, account }
+          : { kind: base.kind === "add-account" ? ("add-account" as const) : ("entry" as const), entry };
         setBase(next);
         setFields(fieldsFor(next));
         setUrlError(false);
@@ -288,14 +337,25 @@ export function EntryEditor({
           <Button variant="ghost" disabled={busy !== null} onClick={requestClose}>
             取消编辑
           </Button>
-          <Button type="submit" form={formId} variant="primary" disabled={conflict || busy === "reload" || !!newTag} loading={busy === "save"} data-testid="safe-save">
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            disabled={conflict || busy === "reload" || !!newTag}
+            loading={busy === "save"}
+            data-testid="safe-save"
+          >
             {busy === "save" ? "正在保存…" : "保存"}
           </Button>
         </>
       }
     >
       {confirmation}
-      <div ref={root} className={base.kind === "create" ? "safe-editor-create" : undefined} hidden={presentation?.open === false}>
+      <div
+        ref={root}
+        className={base.kind === "create" ? "safe-editor-create" : undefined}
+        hidden={presentation?.open === false}
+      >
         <form
           id={formId}
           className="hu-form-body"
@@ -308,13 +368,27 @@ export function EntryEditor({
           {base.kind !== "create" && (
             <p className="safe-edit-context">
               {base.entry.name} · {base.entry.accounts.length} 个账号
-              {base.kind === "entry" ? "。仅修改名称、网址和标签。" : base.kind === "account" ? "。仅修改当前账号。" : "。保存后将选中新账号。"}
+              {base.kind === "entry"
+                ? "。仅修改名称、网址和标签。"
+                : base.kind === "account"
+                  ? "。仅修改当前账号。"
+                  : "。保存后将选中新账号。"}
             </p>
           )}
           <fieldset className="safe-editor-fields" disabled={busy !== null}>
             {editsEntry ? (
               <div className="safe-form-pair">
-                <FormField label="名称（必填）">{(id) => <input id={id} required pattern={String.raw`.*\S.*`} value={fields.name} onChange={(event) => update({ ...fields, name: event.target.value })} />}</FormField>
+                <FormField label="名称（必填）">
+                  {(id) => (
+                    <input
+                      id={id}
+                      required
+                      pattern={String.raw`.*\S.*`}
+                      value={fields.name}
+                      onChange={(event) => update({ ...fields, name: event.target.value })}
+                    />
+                  )}
+                </FormField>
                 <FormField label="网址">
                   {(id) => (
                     <input
@@ -357,7 +431,9 @@ export function EntryEditor({
                         onChange={(event) =>
                           update({
                             ...fields,
-                            tagIds: event.target.checked ? [...fields.tagIds, tag.tagId] : fields.tagIds.filter((id) => id !== tag.tagId),
+                            tagIds: event.target.checked
+                              ? [...fields.tagIds, tag.tagId]
+                              : fields.tagIds.filter((id) => id !== tag.tagId),
                           })
                         }
                       />
@@ -366,11 +442,22 @@ export function EntryEditor({
                   ))}
                   {fields.newTags.map((tag) => (
                     <label key={tag.name} className="safe-tag-choice">
-                      <input type="checkbox" checked onChange={() => update({ ...fields, newTags: fields.newTags.filter((item) => item.name !== tag.name) })} />
+                      <input
+                        type="checkbox"
+                        checked
+                        onChange={() =>
+                          update({ ...fields, newTags: fields.newTags.filter((item) => item.name !== tag.name) })
+                        }
+                      />
                       <TagBadge tag={tag} />
                     </label>
                   ))}
-                  <Button ref={addTag} type="button" aria-expanded={newTag !== null} onClick={() => (newTag ? closeNewTag() : setNewTag(emptyTag))}>
+                  <Button
+                    ref={addTag}
+                    type="button"
+                    aria-expanded={newTag !== null}
+                    onClick={() => (newTag ? closeNewTag() : setNewTag(emptyTag))}
+                  >
                     新增标签
                   </Button>
                 </div>
@@ -388,11 +475,28 @@ export function EntryEditor({
                 ) : null}
               </fieldset>
             ) : null}
-            {base.kind === "create" && <p className="safe-edit-context">本次一起保存 {fields.accounts.length} 个账号，至少保留一个。</p>}
+            {base.kind === "create" && (
+              <p className="safe-edit-context">本次一起保存 {fields.accounts.length} 个账号，至少保留一个。</p>
+            )}
             {fields.accounts.map((account, index) => (
-              <fieldset className={base.kind === "create" ? "hu-card hu-stack safe-account-card" : "hu-stack safe-single-account"} key={account.key} data-account-key={account.key}>
+              <fieldset
+                className={
+                  base.kind === "create" ? "hu-card hu-stack safe-account-card" : "hu-stack safe-single-account"
+                }
+                key={account.key}
+                data-account-key={account.key}
+              >
                 {base.kind === "create" && <legend>账号 {index + 1}</legend>}
-                <AccountFields draft={account} creating={base.kind !== "account"} onChange={(next) => update({ ...fields, accounts: fields.accounts.map((item) => (item.key === next.key ? next : item)) })} />
+                <AccountFields
+                  draft={account}
+                  creating={base.kind !== "account"}
+                  onChange={(next) =>
+                    update({
+                      ...fields,
+                      accounts: fields.accounts.map((item) => (item.key === next.key ? next : item)),
+                    })
+                  }
+                />
                 {base.kind === "create" && fields.accounts.length > 1 ? (
                   <Button
                     variant="ghost"
@@ -424,7 +528,12 @@ export function EntryEditor({
               </span>
             ) : null}
           </fieldset>
-          <p ref={status} tabIndex={-1} role={feedback && feedback !== "verified" ? "alert" : "status"} className={feedback && feedback !== "verified" ? "hu-field-error" : undefined}>
+          <p
+            ref={status}
+            tabIndex={-1}
+            role={feedback && feedback !== "verified" ? "alert" : "status"}
+            className={feedback && feedback !== "verified" ? "hu-field-error" : undefined}
+          >
             {busy === "reload" ? "正在读取当前版本…" : feedback ? feedbackText[feedback] : null}
           </p>
           {conflict || receiptLost ? (
@@ -444,12 +553,30 @@ export function EntryEditor({
   );
 }
 
-function AccountFields({ draft, creating, onChange }: { draft: AccountDraft; creating: boolean; onChange(next: AccountDraft): void }) {
+function AccountFields({
+  draft,
+  creating,
+  onChange,
+}: {
+  draft: AccountDraft;
+  creating: boolean;
+  onChange(next: AccountDraft): void;
+}) {
   const policy = useId();
   return (
     <>
       <div className="safe-form-pair">
-        <FormField label="账号（必填）">{(id) => <input id={id} required pattern={String.raw`.*\S.*`} value={draft.account} onChange={(event) => onChange({ ...draft, account: event.target.value })} />}</FormField>
+        <FormField label="账号（必填）">
+          {(id) => (
+            <input
+              id={id}
+              required
+              pattern={String.raw`.*\S.*`}
+              value={draft.account}
+              onChange={(event) => onChange({ ...draft, account: event.target.value })}
+            />
+          )}
+        </FormField>
         <FormField label={creating ? "密码" : "新密码"}>
           {(id) => (
             <PasswordInput
@@ -471,15 +598,46 @@ function AccountFields({ draft, creating, onChange }: { draft: AccountDraft; cre
           </span>
           <div className="row">
             <span>清空密码</span>
-            <ChoiceSwitch checked={draft.clearPassword} label="清空密码" onChange={(clearPassword) => onChange({ ...draft, password: "", clearPassword })} />
+            <ChoiceSwitch
+              checked={draft.clearPassword}
+              label="清空密码"
+              onChange={(clearPassword) => onChange({ ...draft, password: "", clearPassword })}
+            />
           </div>
         </div>
       )}
       <div className="safe-form-pair">
-        <FormField label="手机号">{(id) => <input id={id} type="tel" value={draft.phone} onChange={(event) => onChange({ ...draft, phone: event.target.value })} />}</FormField>
-        <FormField label="邮箱">{(id) => <input id={id} type="email" value={draft.email} onChange={(event) => onChange({ ...draft, email: event.target.value })} />}</FormField>
+        <FormField label="手机号">
+          {(id) => (
+            <input
+              id={id}
+              type="tel"
+              value={draft.phone}
+              onChange={(event) => onChange({ ...draft, phone: event.target.value })}
+            />
+          )}
+        </FormField>
+        <FormField label="邮箱">
+          {(id) => (
+            <input
+              id={id}
+              type="email"
+              value={draft.email}
+              onChange={(event) => onChange({ ...draft, email: event.target.value })}
+            />
+          )}
+        </FormField>
       </div>
-      <FormField label="备注">{(id) => <textarea id={id} rows={2} value={draft.note} onChange={(event) => onChange({ ...draft, note: event.target.value })} />}</FormField>
+      <FormField label="备注">
+        {(id) => (
+          <textarea
+            id={id}
+            rows={2}
+            value={draft.note}
+            onChange={(event) => onChange({ ...draft, note: event.target.value })}
+          />
+        )}
+      </FormField>
     </>
   );
 }

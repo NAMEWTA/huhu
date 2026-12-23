@@ -63,7 +63,18 @@ function readProgress(indicator: HTMLElement, fallback: number) {
  * A vertical gesture is left to the browser (touch-action: pan-y) and a drag only starts on the bar itself, so row
  * swipes inside a panel are never competed with. Reduced motion lands in the final state at once.
  */
-export function SwipeCategoryBar<T extends string = string>({ categories, value, onChange, label, renderPanel, panelLayout = "fill", toolbar, animateCounts = false, compact, testId }: SwipeCategoryBarProps<T>) {
+export function SwipeCategoryBar<T extends string = string>({
+  categories,
+  value,
+  onChange,
+  label,
+  renderPanel,
+  panelLayout = "fill",
+  toolbar,
+  animateCounts = false,
+  compact,
+  testId,
+}: SwipeCategoryBarProps<T>) {
   const { reduced } = useMotionPolicy();
   const baseId = React.useId();
   const barRef = React.useRef<HTMLDivElement>(null);
@@ -118,9 +129,18 @@ export function SwipeCategoryBar<T extends string = string>({ categories, value,
         setMoving(false);
         return;
       }
-      const options = { duration: Math.max(1, Math.round(MOTION_TOKENS.move * Math.min(1, distance))), easing: MOTION_TOKENS.easeOut };
-      const next = [indicator.animate([{ transform: indicatorTransform(from) }, { transform: indicatorTransform(target) }], options)];
-      if (track) next.push(track.animate([{ transform: trackTransform(from) }, { transform: trackTransform(target) }], options));
+      const options = {
+        duration: Math.max(1, Math.round(MOTION_TOKENS.move * Math.min(1, distance))),
+        easing: MOTION_TOKENS.easeOut,
+      };
+      const next = [
+        indicator.animate(
+          [{ transform: indicatorTransform(from) }, { transform: indicatorTransform(target) }],
+          options,
+        ),
+      ];
+      if (track)
+        next.push(track.animate([{ transform: trackTransform(from) }, { transform: trackTransform(target) }], options));
       animations.current = next;
       setMoving(true);
       void Promise.allSettled(next.map((animation) => animation.finished)).then(() => {
@@ -178,7 +198,8 @@ export function SwipeCategoryBar<T extends string = string>({ categories, value,
     if (event.key === "ArrowRight") next = nearestEnabled(index, 1);
     else if (event.key === "ArrowLeft") next = nearestEnabled(index, -1);
     else if (event.key === "Home") next = categories.findIndex((category) => !category.disabled);
-    else if (event.key === "End") next = count - 1 - [...categories].reverse().findIndex((category) => !category.disabled);
+    else if (event.key === "End")
+      next = count - 1 - [...categories].reverse().findIndex((category) => !category.disabled);
     if (next === null) return;
     event.preventDefault();
     if (next >= 0) select(next, true);
@@ -258,10 +279,17 @@ export function SwipeCategoryBar<T extends string = string>({ categories, value,
   });
 
   const showAll = moving || dragging;
-  const panels = renderPanel ? categories.map((category, i) => ({ category, i })).filter(({ i }) => showAll || i === index) : [];
+  const panels = renderPanel
+    ? categories.map((category, i) => ({ category, i })).filter(({ i }) => showAll || i === index)
+    : [];
 
   return (
-    <div className="hu-swipe-categories" data-panel-layout={renderPanel ? panelLayout : undefined} data-dragging={dragging ? "" : undefined} data-testid={testId}>
+    <div
+      className="hu-swipe-categories"
+      data-panel-layout={renderPanel ? panelLayout : undefined}
+      data-dragging={dragging ? "" : undefined}
+      data-testid={testId}
+    >
       <div
         ref={barRef}
         role="tablist"
@@ -304,7 +332,12 @@ export function SwipeCategoryBar<T extends string = string>({ categories, value,
           >
             <span className="hu-swipe-label">{category.label}</span>
             {category.count === undefined ? null : (
-              <span key={animateCounts ? category.count : undefined} id={`${baseId}-count-${category.value}`} className={animateCounts ? `hu-swipe-count ${controlMotion.count}` : "hu-swipe-count"} aria-hidden="true">
+              <span
+                key={animateCounts ? category.count : undefined}
+                id={`${baseId}-count-${category.value}`}
+                className={animateCounts ? `hu-swipe-count ${controlMotion.count}` : "hu-swipe-count"}
+                aria-hidden="true"
+              >
                 {category.count}
               </span>
             )}

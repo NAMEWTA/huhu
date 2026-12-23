@@ -76,7 +76,9 @@ test("UX06 千条任务在三种密度下可滚动、顺序键盘导航和批选
     });
     for (const density of ["compact", "default", "touch"] as const) {
       await test.step(density, async () => {
-        await call(page, "settings.update", { patch: { appearance: { theme: "apple", mode: "light", motion: "reduced", fontSize: 14, density } } });
+        await call(page, "settings.update", {
+          patch: { appearance: { theme: "apple", mode: "light", motion: "reduced", fontSize: 14, density } },
+        });
         calls.length = 0;
         await page.reload();
         await engineReady(page);
@@ -109,8 +111,15 @@ test("UX06 千条任务在三种密度下可滚动、顺序键盘导航和批选
         const afterBatchBoundary = batches.nth(1).getByTestId("task-open").first();
         const boundaryTitle = await afterBatchBoundary.getAttribute("title");
         expect(boundaryTitle).toBeTruthy();
-        const afterBoundaryAx = await chromiumAxNode(page, `${activeView} .tasks-next-row-batch + .tasks-next-row-batch ${openTask}`);
-        expect(afterBoundaryAx).toMatchObject({ ignored: false, role: { value: "button" }, name: { value: `打开任务 ${boundaryTitle}` } });
+        const afterBoundaryAx = await chromiumAxNode(
+          page,
+          `${activeView} .tasks-next-row-batch + .tasks-next-row-batch ${openTask}`,
+        );
+        expect(afterBoundaryAx).toMatchObject({
+          ignored: false,
+          role: { value: "button" },
+          name: { value: `打开任务 ${boundaryTitle}` },
+        });
 
         await beforeBatchBoundary.evaluate((button) => {
           const scroll = button.closest('[data-testid="task-list"]')!;
@@ -123,13 +132,17 @@ test("UX06 千条任务在三种密度下可滚动、顺序键盘导航和批选
         await tabToAdjacentTitle(page, beforeBatchBoundary, "Shift+Tab");
 
         await wheelToEnd(page, list);
-        await expect.poll(() => list.evaluate((element) => element.scrollTop / element.clientHeight)).toBeGreaterThan(20);
+        await expect
+          .poll(() => list.evaluate((element) => element.scrollTop / element.clientHeight))
+          .toBeGreaterThan(20);
         const tail = titles.last();
         const preceding = titles.nth(-2);
         await expect(tail).toBeInViewport();
         await expect(preceding).toBeInViewport();
         const title = await tail.getAttribute("title");
-        const id = await tail.evaluate((button) => button.closest<HTMLElement>('[data-testid="task-row"]')?.dataset["taskId"]);
+        const id = await tail.evaluate(
+          (button) => button.closest<HTMLElement>('[data-testid="task-row"]')?.dataset["taskId"],
+        );
         if (!title || !id) throw new Error("千条任务列表末项缺少标题或 ID");
         const rowSelector = `[data-testid="task-row"][data-task-id=${JSON.stringify(id)}]`;
         const row = list.locator(rowSelector);
@@ -144,7 +157,10 @@ test("UX06 千条任务在三种密度下可滚动、顺序键盘导航和批选
         await expect(detail).toHaveAttribute("data-detail-task-id", id);
         await expect(tail).toHaveAttribute("aria-current", "true");
         const opened = calls.slice(beforeOpen);
-        await test.info().attach("listed-task-" + density, { body: JSON.stringify({ id, initialLists, opened }), contentType: "application/json" });
+        await test.info().attach("listed-task-" + density, {
+          body: JSON.stringify({ id, initialLists, opened }),
+          contentType: "application/json",
+        });
         expect(opened).not.toContain("tasks.read");
         await expect.poll(() => rowGeometry(row)).toEqual(beforeDetail);
         await detail.getByTestId("detail-close").click();
@@ -171,11 +187,22 @@ test("UX06 千条任务在三种密度下可滚动、顺序键盘导航和批选
         const activeRow = `${activeView} ${rowSelector}`;
         const buttonAx = await chromiumAxNode(page, `${activeRow} ${openTask}`);
         const checkboxAx = await chromiumAxNode(page, `${activeRow} input[type="checkbox"]`);
-        expect(buttonAx).toMatchObject({ ignored: false, role: { value: "button" }, name: { value: `打开任务 ${title}` } });
-        expect(checkboxAx).toMatchObject({ ignored: false, role: { value: "checkbox" }, name: { value: checkboxName } });
+        expect(buttonAx).toMatchObject({
+          ignored: false,
+          role: { value: "button" },
+          name: { value: `打开任务 ${title}` },
+        });
+        expect(checkboxAx).toMatchObject({
+          ignored: false,
+          role: { value: "checkbox" },
+          name: { value: checkboxName },
+        });
         const checked = checkboxAx?.properties?.find((property) => property.name === "checked")?.value.value;
         expect(checked).toBe("true");
-        await testInfo.attach(`chromium-ax-${density}`, { body: JSON.stringify({ id, afterBoundary: afterBoundaryAx, button: buttonAx, checkbox: checkboxAx }, null, 2), contentType: "application/json" });
+        await testInfo.attach(`chromium-ax-${density}`, {
+          body: JSON.stringify({ id, afterBoundary: afterBoundaryAx, button: buttonAx, checkbox: checkboxAx }, null, 2),
+          contentType: "application/json",
+        });
 
         await page.keyboard.press("Space");
         await expect(checkbox).not.toBeChecked();

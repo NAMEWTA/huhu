@@ -24,7 +24,15 @@ import {
   type Sample,
 } from "../perf/mixed-protocol.js";
 import { openApp, root as desktopRoot, withPluginChoices } from "./helpers/launch.js";
-import { attach, audit, desktopEvents, due, edit, reconcileReminders, registerReminders } from "./helpers/mixed-actions.js";
+import {
+  attach,
+  audit,
+  desktopEvents,
+  due,
+  edit,
+  reconcileReminders,
+  registerReminders,
+} from "./helpers/mixed-actions.js";
 import { diagnoseReminder, observeMixedCalls } from "./helpers/mixed-diagnostics.js";
 import { checkSeed, McpRejection, openSearch, seedMixedVault, type Task } from "./helpers/mixed-vault.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "./helpers/public-workbench.js";
@@ -46,13 +54,16 @@ async function run(calibration: boolean) {
   const dir = path.resolve(output);
   mkdirSync(path.dirname(dir), { recursive: true });
   mkdirSync(dir, { mode: 0o700 });
-  const save = (name: string, data: unknown) => writeFileSync(path.join(dir, name + ".json"), JSON.stringify(data) + "\n", { flag: "wx" });
-  const log = (name: string, data: unknown) => appendFileSync(path.join(dir, name + ".ndjson"), JSON.stringify(data) + "\n");
+  const save = (name: string, data: unknown) =>
+    writeFileSync(path.join(dir, name + ".json"), JSON.stringify(data) + "\n", { flag: "wx" });
+  const log = (name: string, data: unknown) =>
+    appendFileSync(path.join(dir, name + ".ndjson"), JSON.stringify(data) + "\n");
   console.log("mixed", dir);
   const actions = schedule(p);
   const plugins = { notes: true, tasks: true, automations: true, mcp: true };
   const setupStart = performance.now();
-  const step = (stage: string, data?: unknown) => log("setup", { stage, at: performance.now() - setupStart, wall: Date.now(), data });
+  const step = (stage: string, data?: unknown) =>
+    log("setup", { stage, at: performance.now() - setupStart, wall: Date.now(), data });
   const writes = Array.from({ length: p.groups }, (_, group) => ({
     group,
     taskId: taskId(group),
@@ -61,7 +72,14 @@ async function run(calibration: boolean) {
     repeatedAscii: sha256("mixed-v1/" + group),
     bytes: p.mib * 1_048_576,
   }));
-  const inputs = { protocol: p, deadlines, plugins, actions, writes, queries: Array.from({ length: calibration ? 6 : 60 }, (_, i) => query(i)) };
+  const inputs = {
+    protocol: p,
+    deadlines,
+    plugins,
+    actions,
+    writes,
+    queries: Array.from({ length: calibration ? 6 : 60 }, (_, i) => query(i)),
+  };
   save("inputs", { digest: sha256(JSON.stringify(inputs)), ...inputs });
   const builds = buildDigests(desktopRoot);
   step("start", {
@@ -113,12 +131,21 @@ async function run(calibration: boolean) {
     if (calibration) {
       const desktopCalls = observeMixedCalls(page, elapsed);
       const webCalls = observeMixedCalls(web, elapsed);
-      saveCalls = () => save("calls", { clock: "driver ms relative to clock.origin", desktop: desktopCalls(), web: webCalls() });
+      saveCalls = () =>
+        save("calls", { clock: "driver ms relative to clock.origin", desktop: desktopCalls(), web: webCalls() });
     }
     step("armed");
     const epoch = Date.now() + p.leadMs;
     origin = performance.now() + p.leadMs;
-    save("clock", { epoch, origin, timeOrigin: performance.timeOrigin, unit: "ms", source: "driver performance.now()", serviceStart: null, serverArrival: null });
+    save("clock", {
+      epoch,
+      origin,
+      timeOrigin: performance.timeOrigin,
+      unit: "ms",
+      source: "driver performance.now()",
+      serviceStart: null,
+      serverArrival: null,
+    });
     const reminders = await registerReminders(page, actions, tasks, epoch, (data) => log("registration", data));
     step("registered", { remainingMs: -elapsed() });
     assert(elapsed() < 0, "预登记超出起点");
@@ -155,13 +182,31 @@ async function run(calibration: boolean) {
         else if (cause instanceof assert.AssertionError) outcome = "incorrect";
         else {
           unresolved = true;
-          outcome = /Timeout|timed out/i.test(error) ? "timeout" : /Abort|cancel/i.test(error) ? "cancelled" : "unknown";
+          outcome = /Timeout|timed out/i.test(error)
+            ? "timeout"
+            : /Abort|cancel/i.test(error)
+              ? "cancelled"
+              : "unknown";
         }
       }
       const end = elapsed();
-      const row: Sample = { ...action, start, end, ok: error === undefined, unresolved, ...(error !== undefined && { error }) };
+      const row: Sample = {
+        ...action,
+        start,
+        end,
+        ok: error === undefined,
+        unresolved,
+        ...(error !== undefined && { error }),
+      };
       rows.push(row);
-      log("samples", { ...row, outcome, retries: 0, overdue: end > action.deadline, latencyMs: end - action.at, dispatchLagMs: start - action.at });
+      log("samples", {
+        ...row,
+        outcome,
+        retries: 0,
+        overdue: end > action.deadline,
+        latencyMs: end - action.at,
+        dispatchLagMs: start - action.at,
+      });
     }
 
     // Open loop. A slow response never moves the subsequent planned arrivals.
@@ -199,7 +244,9 @@ async function run(calibration: boolean) {
     const coverage = auditCoverage(searches, checkedSearches);
     await verify("receipts", () => reconcileReminders(page, vault, reminders, save, step));
     await verify("visibility", () => mcp.inventory("after", p.groups));
-    await verify("events", async () => events.verify(reminders.flatMap(({ group, planId }) => [tasks[group]!.id, attachmentPath(group), planId])));
+    await verify("events", async () =>
+      events.verify(reminders.flatMap(({ group, planId }) => [tasks[group]!.id, attachmentPath(group), planId])),
+    );
     await verify("builds", async () => {
       const after = buildDigests(desktopRoot);
       step("builds-after", after);
@@ -207,11 +254,25 @@ async function run(calibration: boolean) {
       verifyRenderer(page.url());
       verifyWebOrigin(web.url(), access.origin);
     });
-    if (summary.errors || summary.missing.length) failures.push(new Error(`错误 ${summary.errors}，缺失 ${summary.missing.length}`));
+    if (summary.errors || summary.missing.length)
+      failures.push(new Error(`错误 ${summary.errors}，缺失 ${summary.missing.length}`));
     const observationsValid = failures.length === 0 && coverage.visibleWindowVerified;
-    save("summary", { ...summary, builds, audit: coverage, observationsValid, G: observationsValid ? summary.G : null, timingEligible: observationsValid && summary.timingEligible });
+    save("summary", {
+      ...summary,
+      builds,
+      audit: coverage,
+      observationsValid,
+      G: observationsValid ? summary.G : null,
+      timingEligible: observationsValid && summary.timingEligible,
+    });
     if (!calibration && !summary.timingEligible) failures.push(new Error("未达到按时比例、排空期限或积压要求"));
-    save("verdict", { calibration, audit: coverage, failures: failures.map(String), resources: "external", sustained: null });
+    save("verdict", {
+      calibration,
+      audit: coverage,
+      failures: failures.map(String),
+      resources: "external",
+      sustained: null,
+    });
     if (calibration && failures.length) {
       step("post-verdict-diagnostics", { elapsed: elapsed() });
       await diagnoseReminder(page, reminders[0]!, (data) => log("reminder-diagnostic", data));
@@ -234,7 +295,8 @@ async function run(calibration: boolean) {
   }
 }
 
-if (process.env.HUHU_MIXED !== undefined) assert(["measure", "calibrate"].includes(process.env.HUHU_MIXED), "HUHU_MIXED 只能为 measure 或 calibrate");
+if (process.env.HUHU_MIXED !== undefined)
+  assert(["measure", "calibrate"].includes(process.env.HUHU_MIXED), "HUHU_MIXED 只能为 measure 或 calibrate");
 
 test("mixed calibration · 仅校准真实入口与四类动作", async () => {
   test.skip(process.env.HUHU_MIXED !== "calibrate", "显式启用校准");

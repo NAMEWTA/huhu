@@ -24,7 +24,8 @@ export interface TransferTree {
 }
 export type TreeItem = { parts: string[]; stat?: TreeStat; error?: string; parent?: TreeItem };
 
-const call = <T>(op: (callback: (error?: Error | null, value?: T) => void) => void): Promise<T> => new Promise((resolve, reject) => op((error, value) => (error ? reject(error) : resolve(value as T))));
+const call = <T>(op: (callback: (error?: Error | null, value?: T) => void) => void): Promise<T> =>
+  new Promise((resolve, reject) => op((error, value) => (error ? reject(error) : resolve(value as T))));
 const status = (e: unknown) => (e as { code?: number | string })?.code;
 
 export function safeTreeName(name: string): boolean {
@@ -56,7 +57,13 @@ export function localTree(root: string): TransferTree {
         const kind = stat.isDirectory() ? "dir" : stat.isFile() ? "file" : "other";
         if (kind === "dir") await guard(file);
         else await guard(path.dirname(file));
-        return { kind, size: stat.size, mtime: stat.mtimeMs, mode: stat.mode & 0o7777, identity: `${stat.dev}:${stat.ino}:${stat.birthtimeMs}` };
+        return {
+          kind,
+          size: stat.size,
+          mtime: stat.mtimeMs,
+          mode: stat.mode & 0o7777,
+          identity: `${stat.dev}:${stat.ino}:${stat.birthtimeMs}`,
+        };
       } catch (error) {
         if (status(error) === "ENOENT") return null;
         throw error;
@@ -119,7 +126,11 @@ export function remoteTree(channel: SFTPWrapper, root: string): TransferTree {
       const handle = await call<Buffer>((callback) => channel.opendir(dir, callback));
       try {
         for (;;) {
-          const entries = await call<FileEntryWithStats[]>((callback) => channel.readdir(handle, (error, rows) => (status(error) === 1 ? callback(undefined, []) : callback(error, rows))));
+          const entries = await call<FileEntryWithStats[]>((callback) =>
+            channel.readdir(handle, (error, rows) =>
+              status(error) === 1 ? callback(undefined, []) : callback(error, rows),
+            ),
+          );
           if (entries.length === 0) break;
           for (const row of entries) if (row.filename !== "." && row.filename !== "..") yield row.filename;
         }
@@ -150,7 +161,13 @@ export function remoteTree(channel: SFTPWrapper, root: string): TransferTree {
   };
 }
 
-export async function scanTree(tree: TransferTree, selected: string[], limit: number, caseInsensitive: boolean, signal: AbortSignal): Promise<TreeItem[]> {
+export async function scanTree(
+  tree: TransferTree,
+  selected: string[],
+  limit: number,
+  caseInsensitive: boolean,
+  signal: AbortSignal,
+): Promise<TreeItem[]> {
   if ((await tree.stat([]))?.kind !== "dir") throw errors.invalidInput("来源目录不存在或不可用");
   const items: TreeItem[] = [];
   const seen = new Set<string>();

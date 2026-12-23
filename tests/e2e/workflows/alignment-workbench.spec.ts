@@ -22,7 +22,14 @@ const test = base.extend<{ desktop: Awaited<ReturnType<typeof openApp>> }>({
 });
 
 test.describe.configure({ timeout: 120_000 });
-test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 }, trace: "off", video: "off", screenshot: "off" });
+test.use({
+  isMobile: true,
+  hasTouch: true,
+  viewport: { width: 390, height: 844 },
+  trace: "off",
+  video: "off",
+  screenshot: "off",
+});
 
 const button = (root: Locator, name: string) => root.getByRole("button", { name, exact: true });
 async function openContact(host: Page) {
@@ -33,7 +40,10 @@ async function openContact(host: Page) {
 async function revokeAndExpectDenied(page: Page, web: Page, access: { id: string; origin: string }, request: object) {
   await call(page, "access.keys.revoke", { id: access.id });
   await expect(web.getByRole("alert")).toContainText("浏览器会话已失效", { timeout: 12_000 });
-  const denied = await web.request.post(access.origin + "/api/v1/call", { headers: { origin: access.origin }, data: request });
+  const denied = await web.request.post(access.origin + "/api/v1/call", {
+    headers: { origin: access.origin },
+    data: request,
+  });
   try {
     expect(denied.status()).toBe(401);
   } finally {
@@ -41,7 +51,10 @@ async function revokeAndExpectDenied(page: Page, web: Page, access: { id: string
   }
 }
 
-const taskWrite = (request: Request) => request.method() === "POST" && request.url().endsWith("/api/v1/call") && request.postDataJSON()?.capability === "tasks.update";
+const taskWrite = (request: Request) =>
+  request.method() === "POST" &&
+  request.url().endsWith("/api/v1/call") &&
+  request.postDataJSON()?.capability === "tasks.update";
 
 async function expectTouchTarget(control: Locator) {
   await control.scrollIntoViewIfNeeded();
@@ -55,7 +68,13 @@ async function expectTouchTarget(control: Locator) {
             return node.contains(target) ? "hit" : (target?.className ?? "outside");
           }),
         );
-        return { width, height, radius: getComputedStyle(node).borderRadius, largeEnough: width >= 44 && height >= 44, hits };
+        return {
+          width,
+          height,
+          radius: getComputedStyle(node).borderRadius,
+          largeEnough: width >= 44 && height >= 44,
+          hits,
+        };
       }),
     )
     .toMatchObject({ largeEnough: true, hits: Array(9).fill("hit") });
@@ -71,7 +90,8 @@ async function observeEvents(web: Page) {
     current = { client: socket, server };
     server.onMessage((message) => {
       const event = JSON.parse(String(message));
-      if (event.type === "entity.changed" && event.payload?.kind === "task" && event.payload.op === "created") created.push(event.payload.id);
+      if (event.type === "entity.changed" && event.payload?.kind === "task" && event.payload.op === "created")
+        created.push(event.payload.id);
       socket.send(message);
     });
   });
@@ -89,17 +109,24 @@ async function observeEvents(web: Page) {
       const previous = current;
       await web.context().setOffline(false);
       interrupted = false;
-      await expect.poll(() => current !== previous && new URL(current!.client.url()).searchParams.has("lastSeq")).toBe(true);
+      await expect
+        .poll(() => current !== previous && new URL(current!.client.url()).searchParams.has("lastSeq"))
+        .toBe(true);
     },
   };
 }
 
 test("组合 02 新建分类任务后在窄屏编辑原任务，断线回放一次并拒绝撤权后的离线写入", async ({ desktop, page: web }) => {
   const page = desktop.page;
-  const folder = async (name: string, parentId: string | null) => (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId })).folder;
+  const folder = async (name: string, parentId: string | null) =>
+    (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId })).folder;
   const parent = await folder("展览", null);
   const child = await folder("布展", parent.id);
-  const task = await call<TaskDto>(page, "tasks.create", { title: "布展复核", body: "确认展架尺寸", folderId: child.id });
+  const task = await call<TaskDto>(page, "tasks.create", {
+    title: "布展复核",
+    body: "确认展架尺寸",
+    folderId: child.id,
+  });
   const read = () => call<TaskDto>(page, "tasks.read", { id: task.id });
   const access = await createWebAccess(page, await startLocalHost(page), "组合任务");
   const events = await observeEvents(web);
@@ -140,7 +167,13 @@ test("组合 02 新建分类任务后在窄屏编辑原任务，断线回放一�
   expect(receipt).toMatchObject({ ok: true, data: { id: task.id, title: edited } });
   expect(receipt.data.version).not.toBe(task.version);
   const saved = await read();
-  expect(saved).toMatchObject({ id: task.id, title: edited, version: receipt.data.version, folderId: child.id, origin: task.origin });
+  expect(saved).toMatchObject({
+    id: task.id,
+    title: edited,
+    version: receipt.data.version,
+    folderId: child.id,
+    origin: task.origin,
+  });
   expect(readFileSync(path.join(desktop.vault, saved.path), "utf8")).toContain(edited);
   await expect(view.getByTestId("detail-title")).toHaveValue(edited);
   const back = web.getByRole("button", { name: "返回接下来", exact: true });
@@ -148,11 +181,17 @@ test("组合 02 新建分类任务后在窄屏编辑原任务，断线回放一�
   await back.tap();
   const active = web.locator('.tasks-views > [data-layer="active"]');
   const rows = active.getByTestId("task-row");
-  await expect.poll(() => rows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-task-id")))).toEqual([inserted.id, task.id]);
+  await expect
+    .poll(() => rows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-task-id"))))
+    .toEqual([inserted.id, task.id]);
   const original = rows.and(web.locator('[data-task-id="' + task.id + '"]')).getByTestId("task-open");
   await expect(original).toContainText(edited);
 
-  const after = await call<TaskDto>(page, "tasks.create", { folderId: child.id, title: "确认进场", prerequisiteIds: [task.id] });
+  const after = await call<TaskDto>(page, "tasks.create", {
+    folderId: child.id,
+    title: "确认进场",
+    prerequisiteIds: [task.id],
+  });
   await active.getByTestId("task-nav-toggle").tap();
   await web
     .getByTestId("task-nav")
@@ -165,7 +204,10 @@ test("组合 02 新建分类任务后在窄屏编辑原任务，断线回放一�
   await tabs.getByRole("tab", { name: "关系图" }).tap();
   const graph = active.locator('.tasks-folder-views > [data-layer="active"]').getByTestId("task-graph");
   for (const id of [task.id, after.id]) {
-    await expect(graph.locator('[data-testid="graph-node"][data-task-id="' + id + '"]')).toHaveAttribute("data-scope", "inside");
+    await expect(graph.locator('[data-testid="graph-node"][data-task-id="' + id + '"]')).toHaveAttribute(
+      "data-scope",
+      "inside",
+    );
   }
   await expect(graph.getByTestId("graph-relations")).toContainText(edited + " → " + after.title);
   await tabs.getByRole("tab", { name: "列表" }).tap();
@@ -249,11 +291,16 @@ test("组合 02 新建自定义档案，保留同类原件，Web 从知识库读
 
   await addFile(page, "folder", "校样");
   await archiveFile(page, "校样").click();
-  await expect(button(page.getByRole("navigation", { name: "当前目录" }), "校样")).toHaveAttribute("aria-current", "page");
+  await expect(button(page.getByRole("navigation", { name: "当前目录" }), "校样")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   const files = { "说明.txt": "", "点位.json": JSON.stringify({ 入口: 2 }), "纪要.md": "修订入口标注。" };
   await addFile(page, "file", "说明.txt");
   await expect(archiveFile(page, "说明.txt")).toBeVisible();
-  await page.getByTestId("archive-file-input").setInputFiles({ name: "点位.json", mimeType: "application/json", buffer: Buffer.from(files["点位.json"]) });
+  await page
+    .getByTestId("archive-file-input")
+    .setInputFiles({ name: "点位.json", mimeType: "application/json", buffer: Buffer.from(files["点位.json"]) });
   await expect(archiveFile(page, "点位.json")).toBeVisible();
   await addFile(page, "note", "纪要", files["纪要.md"]);
   await expect(page.getByTestId("markdown-editor")).toContainText(files["纪要.md"]);
@@ -279,7 +326,10 @@ test("组合 02 新建自定义档案，保留同类原件，Web 从知识库读
   const proof = archiveFile(web, "校样");
   await expect(proof).toBeVisible();
   await proof.tap({ timeout: 10_000 });
-  await expect(button(web.getByRole("navigation", { name: "当前目录" }), "校样")).toHaveAttribute("aria-current", "page");
+  await expect(button(web.getByRole("navigation", { name: "当前目录" }), "校样")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   const listing = await call<VaultListOutput>(web, "vault.list", { dir });
   expect(listing.entries.map((entry) => entry.path).sort()).toEqual(
     Object.keys(files)

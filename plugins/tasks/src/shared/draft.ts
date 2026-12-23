@@ -81,7 +81,17 @@ export function draftToWritable(d: TaskDraft) {
     due: d.due,
     availableAt: d.availableAt,
     folderId: d.folderId,
-    execution: hasExecution ? { spaceId: d.spaceId, provider: d.provider, model: d.model, effort: d.effort, fast: d.fast, ...(d.profile && { profile: d.profile }), ...(d.target && { target: d.target }) } : null,
+    execution: hasExecution
+      ? {
+          spaceId: d.spaceId,
+          provider: d.provider,
+          model: d.model,
+          effort: d.effort,
+          fast: d.fast,
+          ...(d.profile && { profile: d.profile }),
+          ...(d.target && { target: d.target }),
+        }
+      : null,
   };
 }
 

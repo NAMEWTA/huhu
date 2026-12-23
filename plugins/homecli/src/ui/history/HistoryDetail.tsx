@@ -55,7 +55,10 @@ export function HistoryDetail({
   const forkReason = local?.forkBlocked === local?.resumeBlocked ? resumeReason : separateForkReason;
   const agent = agentById(row.provider);
   const resume = agent?.interactive.resume;
-  const command = agent && resume && /^[a-z0-9][a-z0-9._-]{0,127}$/iu.test(row.nativeSessionId) ? [agent.launch.command, ...resume.argv.map((arg) => arg.replace("{id}", row.nativeSessionId))].join(" ") : undefined;
+  const command =
+    agent && resume && /^[a-z0-9][a-z0-9._-]{0,127}$/iu.test(row.nativeSessionId)
+      ? [agent.launch.command, ...resume.argv.map((arg) => arg.replace("{id}", row.nativeSessionId))].join(" ")
+      : undefined;
   const ready = preview && !preview.unavailable && !error;
   const disabled = busy || !ready || !canLaunch || !!local?.possiblyActive;
   return (
@@ -73,7 +76,13 @@ export function HistoryDetail({
         <Button ref={back} icon={ArrowLeft} onClick={close}>
           返回历史
         </Button>
-        <IconButton icon={row.pinned ? PinOff : Pin} label={row.pinned ? "取消固定记录" : "固定记录"} aria-pressed={row.pinned} disabled={!canPin || busy || !ready} onClick={pin} />
+        <IconButton
+          icon={row.pinned ? PinOff : Pin}
+          label={row.pinned ? "取消固定记录" : "固定记录"}
+          aria-pressed={row.pinned}
+          disabled={!canPin || busy || !ready}
+          onClick={pin}
+        />
       </header>
       <strong>{row.title}</strong>
       <small>
@@ -82,17 +91,31 @@ export function HistoryDetail({
       <code>{row.cwd}</code>
       <div className="homecli-history-bar">
         <code>{row.nativeSessionId}</code>
-        <CopyFeedbackButton rowAction="always" label="复制原生 ID" value={row.nativeSessionId} errorMessage="复制失败" writeText={host()?.copyText} />
+        <CopyFeedbackButton
+          rowAction="always"
+          label="复制原生 ID"
+          value={row.nativeSessionId}
+          errorMessage="复制失败"
+          writeText={host()?.copyText}
+        />
       </div>
       {!preview && !error && <p role="status">正在核对来源…</p>}
       {command && ready && local?.canResume && (
         <div className="homecli-history-bar">
           <code>{command}</code>
-          <CopyFeedbackButton rowAction="always" label="复制恢复命令" value={command} errorMessage="复制失败" writeText={host()?.copyText} />
+          <CopyFeedbackButton
+            rowAction="always"
+            label="复制恢复命令"
+            value={command}
+            errorMessage="复制失败"
+            writeText={host()?.copyText}
+          />
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-      {preview?.unavailable && <p role="alert">{preview.unavailable === "missing" ? "来源文件缺失" : "来源已变化"}，请刷新历史。</p>}
+      {preview?.unavailable && (
+        <p role="alert">{preview.unavailable === "missing" ? "来源文件缺失" : "来源已变化"}，请刷新历史。</p>
+      )}
       {ready && (
         <small>
           可读消息 {messages.length} 条{preview.truncated || row.partial ? " · 仅有部分记录可读" : ""}
@@ -102,10 +125,18 @@ export function HistoryDetail({
         {messages.map(({ role, text, at }, index) =>
           expanded || index === first || index >= messages.length - 3 ? (
             <div key={index} data-testid="transcript-message" data-role={role}>
-              <strong>{index === first ? "首条可读指令" : role === "user" ? "你" : role === "tool" ? "工具回执" : "助手"}</strong>
+              <strong>
+                {index === first ? "首条可读指令" : role === "user" ? "你" : role === "tool" ? "工具回执" : "助手"}
+              </strong>
               {at && <time dateTime={at}>{formatVaultInstant(at, zone)}</time>}
               <div>{text}</div>
-              <CopyFeedbackButton rowAction="always" label={index === first ? "复制首条指令" : "复制消息"} value={text} errorMessage="复制失败" writeText={host()?.copyText} />
+              <CopyFeedbackButton
+                rowAction="always"
+                label={index === first ? "复制首条指令" : "复制消息"}
+                value={text}
+                errorMessage="复制失败"
+                writeText={host()?.copyText}
+              />
             </div>
           ) : null,
         )}
@@ -130,11 +161,22 @@ export function HistoryDetail({
           </Button>
         ) : (
           <>
-            <Button variant="primary" data-testid="history-resume" aria-describedby={local?.resumeBlocked ? resumeReason : undefined} disabled={disabled || local?.canResume === false} onClick={() => launch("resume")}>
+            <Button
+              variant="primary"
+              data-testid="history-resume"
+              aria-describedby={local?.resumeBlocked ? resumeReason : undefined}
+              disabled={disabled || local?.canResume === false}
+              onClick={() => launch("resume")}
+            >
               在原目录恢复
             </Button>
             {row.provider !== "agy" && (
-              <Button data-testid="history-fork" aria-describedby={local?.forkBlocked ? forkReason : undefined} disabled={disabled || local?.canFork === false} onClick={() => launch("fork")}>
+              <Button
+                data-testid="history-fork"
+                aria-describedby={local?.forkBlocked ? forkReason : undefined}
+                disabled={disabled || local?.canFork === false}
+                onClick={() => launch("fork")}
+              >
                 分支为新会话
               </Button>
             )}
@@ -142,7 +184,9 @@ export function HistoryDetail({
         )}
       </div>
       {local?.resumeBlocked && <small id={resumeReason}>{local.resumeBlocked}</small>}
-      {local?.forkBlocked && row.provider !== "agy" && local.forkBlocked !== local.resumeBlocked && <small id={forkReason}>{local.forkBlocked}</small>}
+      {local?.forkBlocked && row.provider !== "agy" && local.forkBlocked !== local.resumeBlocked && (
+        <small id={forkReason}>{local.forkBlocked}</small>
+      )}
     </div>
   );
 }

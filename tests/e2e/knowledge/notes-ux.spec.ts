@@ -15,7 +15,8 @@ const setup = (vault: string) => {
 
 test("文件树隐藏系统目录并保留用户项目", async () => {
   const { page, close } = await openApp({}, (root) => {
-    for (const dir of ["Tasks", "Archives", "Wiki", ".custom", "普通/.internal"]) mkdirSync(path.join(root, dir), { recursive: true });
+    for (const dir of ["Tasks", "Archives", "Wiki", ".custom", "普通/.internal"])
+      mkdirSync(path.join(root, dir), { recursive: true });
     writeFileSync(path.join(root, "普通/.笔记.md"), "点文件");
   });
   try {
@@ -25,7 +26,8 @@ test("文件树隐藏系统目录并保留用户项目", async () => {
     for (const name of ["Tasks", "Archives", "Wiki"]) await expect(treeFolder(page, name)).toBeVisible();
     await treeFolder(page, "普通").click();
     await expect(treeItem(page, "普通/.笔记.md")).toBeVisible();
-    for (const name of [".custom", ".huhu", ".agents", ".internal"]) await expect(treeFolder(page, name)).toHaveCount(0);
+    for (const name of [".custom", ".huhu", ".agents", ".internal"])
+      await expect(treeFolder(page, name)).toHaveCount(0);
   } finally {
     await close();
   }
@@ -174,7 +176,12 @@ test("Notes 手机浏览器切换 Wiki 与记忆后保留文档及检索输入",
     url.pathname = formatWebLocation({ module: "notes", target: "会议/原稿.md" });
     const browser = await chromium.launch();
     try {
-      const web = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "zh-CN" });
+      const web = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+        locale: "zh-CN",
+      });
       await connectWebWorkbench(web, url.href);
       const notes = web.getByTestId("notes-module");
       const editor = notes.getByTestId("markdown-editor").locator(".ProseMirror");
@@ -204,7 +211,9 @@ test("Notes 手机浏览器切换 Wiki 与记忆后保留文档及检索输入",
       await notes.getByTestId("document-tab").filter({ hasText: "原稿" }).tap();
       await expect(editor).toContainText("会议笔记");
       await expect(notes.getByRole("button", { name: "笔记列表", exact: true })).toBeVisible();
-      const dimensions = await web.locator("html").evaluate((root) => ({ view: root.clientWidth, content: root.scrollWidth }));
+      const dimensions = await web
+        .locator("html")
+        .evaluate((root) => ({ view: root.clientWidth, content: root.scrollWidth }));
       expect(dimensions.content).toBeLessThanOrEqual(dimensions.view);
     } finally {
       await browser.close();

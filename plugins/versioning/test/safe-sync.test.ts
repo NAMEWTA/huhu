@@ -32,7 +32,11 @@ function temp() {
 }
 
 function git(root: string, ...args: string[]) {
-  return execFileSync("git", ["-C", root, "-c", "core.autocrlf=false", "-c", "user.name=fixture", "-c", "user.email=fixture@localhost", ...args], { stdio: ["ignore", "pipe", "pipe"] });
+  return execFileSync(
+    "git",
+    ["-C", root, "-c", "core.autocrlf=false", "-c", "user.name=fixture", "-c", "user.email=fixture@localhost", ...args],
+    { stdio: ["ignore", "pipe", "pipe"] },
+  );
 }
 
 function oid(root: string, ref = "HEAD") {
@@ -56,7 +60,13 @@ function fixture() {
     const root = temp();
     git(root, "init", "-q", "--initial-branch=main");
     const files = new VaultFiles(root);
-    const safe = new Safe({ files, dir: path.join(root, ".huhu/safe"), now: Date.now, publish: () => undefined, kdfParams: { N: 1024, r: 8, p: 1 } });
+    const safe = new Safe({
+      files,
+      dir: path.join(root, ".huhu/safe"),
+      now: Date.now,
+      publish: () => undefined,
+      kdfParams: { N: 1024, r: 8, p: 1 },
+    });
     safes.push(safe);
     const session = () => {
       const { instanceId, generation } = safe.status();
@@ -81,11 +91,27 @@ test("自动同步等待 Safe 发布并以原始字节构造整代，保留用�
   const a = device();
   await a.safe.setup(password);
   const secret = "synthetic-personal-note-6ca11";
-  const { entryId } = await a.safe.createEntry(CreateEntry.parse({ session: a.session(), expectedRevision: 0, name: secret, accounts: [{ account: secret, password: secret, note: secret }] }), access);
+  const { entryId } = await a.safe.createEntry(
+    CreateEntry.parse({
+      session: a.session(),
+      expectedRevision: 0,
+      name: secret,
+      accounts: [{ account: secret, password: secret, note: secret }],
+    }),
+    access,
+  );
   const entry = `${current}/entries/${entryId}-1.bin`;
   const stale = `${current}/entries/${entryId}-999.bin`;
   const local = "local-only.md";
-  const excluded = [stale, ".huhu/safe/legacy-metadata.json", ".huhu/safe/audit.ndjson", ".huhu/module-credentials/machine.key", ".huhu/runtime/git/askpass", ".huhu/runtime/rules/env.json", ".huhu/cache/safe-write-remainder/tags.bin"];
+  const excluded = [
+    stale,
+    ".huhu/safe/legacy-metadata.json",
+    ".huhu/safe/audit.ndjson",
+    ".huhu/module-credentials/machine.key",
+    ".huhu/runtime/git/askpass",
+    ".huhu/runtime/rules/env.json",
+    ".huhu/cache/safe-write-remainder/tags.bin",
+  ];
   for (const file of excluded.filter((p) => !p.endsWith("audit.ndjson"))) put(a.root, file, secret);
   put(a.root, ".gitignore", ".huhu/safe/\n");
   put(a.root, ".gitattributes", `${manifestPath} filter=fixture\n`);
@@ -153,7 +179,8 @@ test("预览按整个保险箱选择，局部排除不会发布残缺代", async
   a.sync.update({ exclude: [tags] });
   const excluded = await a.sync.preview();
   expect(excluded.push).toEqual(["ordinary.md"]);
-  for (const file of members) expect(excluded.skipped).toContainEqual({ path: file, reason: expect.stringContaining("整个保险箱") });
+  for (const file of members)
+    expect(excluded.skipped).toContainEqual({ path: file, reason: expect.stringContaining("整个保险箱") });
   await expect(a.sync.run("sync")).resolves.toMatchObject({ pushed: true });
   expect(tree(remote, "main")).toEqual(["ordinary.md"]);
   a.sync.update({ exclude: [] });
@@ -198,7 +225,9 @@ test("只从新树移除已跟踪的旧资料，并拒绝连带推送尚未公�
   const unpublished = oid(a.root);
   await expect(a.sync.run("push")).rejects.toThrow(/同一代保险箱/);
   expect(tree(a.root, "HEAD")).not.toContain(localCommit);
-  expect(git(a.root, "cat-file", "blob", `${unpublished}:${localCommit}`).toString()).toBe("private unpublished fixture");
+  expect(git(a.root, "cat-file", "blob", `${unpublished}:${localCommit}`).toString()).toBe(
+    "private unpublished fixture",
+  );
   expect(readFileSync(path.join(a.root, localCommit), "utf8")).toBe("private unpublished fixture");
   expect(oid(remote, "main")).toBe(before);
 });
@@ -254,7 +283,9 @@ test("远端单侧更新 Safe 时，解决普通文件冲突会直接采用远�
   await expect(local.sync.run("sync")).rejects.toMatchObject({ code: "GIT_CONFLICT", details: { files: [note] } });
   const conflicts = await local.sync.conflicts();
   expect(conflicts?.files).toEqual([{ path: note, kind: "blocks", blocks: 1 }]);
-  await expect(local.sync.resolveConflicts(conflicts!.id, [{ path: note, blocks: ["ours"] }])).resolves.toMatchObject({ pushed: true });
+  await expect(local.sync.resolveConflicts(conflicts!.id, [{ path: note, blocks: ["ours"] }])).resolves.toMatchObject({
+    pushed: true,
+  });
   const merged = oid(remote, "main");
   const members = [ringPath, manifestPath, `${current}/tags/2.bin`].sort();
   expect(tree(remote, merged)).toEqual([...members, note]);
@@ -264,7 +295,10 @@ test("远端单侧更新 Safe 时，解决普通文件冲突会直接采用远�
     expect(readFileSync(path.join(local.root, file)).equals(before)).toBe(true);
   }
   expect(readFileSync(path.join(local.root, note), "utf8")).toBe("local edit\n");
-  expect((await local.safe.listTags(local.session(), access)).tags.map(({ name }) => name)).toEqual(["common tag", "remote tag"]);
+  expect((await local.safe.listTags(local.session(), access)).tags.map(({ name }) => name)).toEqual([
+    "common tag",
+    "remote tag",
+  ]);
 });
 
 test("两个副本同一密文路径发生分歧时保留双方整代，重开后仍拒绝逐文件解决", async () => {
@@ -284,7 +318,10 @@ test("两个副本同一密文路径发生分歧时保留双方整代，重开�
   const theirs = oid(remote, "main");
   const tags = `${current}/tags/2.bin`;
   const local = readFileSync(path.join(b.root, tags));
-  await expect(b.sync.run("sync")).rejects.toMatchObject({ code: "GIT_CONFLICT", details: { files: expect.arrayContaining([manifestPath, tags]) } });
+  await expect(b.sync.run("sync")).rejects.toMatchObject({
+    code: "GIT_CONFLICT",
+    details: { files: expect.arrayContaining([manifestPath, tags]) },
+  });
   const ours = oid(b.root);
   expect(git(b.root, "cat-file", "blob", `${ours}:${tags}`).equals(local)).toBe(true);
   expect(git(b.root, "cat-file", "blob", `${theirs}:${tags}`).equals(local)).toBe(false);
@@ -297,8 +334,14 @@ test("两个副本同一密文路径发生分歧时保留双方整代，重开�
   const session = await reopened.conflicts();
   expect(session).toMatchObject({ localHead: ours, remoteHead: theirs });
   expect(reopened.status().name).toBe("conflict");
-  await expect(reopened.conflictFile(manifestPath)).resolves.toMatchObject({ kind: "whole", ours: { binary: true }, theirs: { binary: true } });
-  await expect(reopened.resolveConflicts(session!.id, [{ path: tags, whole: "ours" }])).rejects.toThrow(/无法按文件解决/);
+  await expect(reopened.conflictFile(manifestPath)).resolves.toMatchObject({
+    kind: "whole",
+    ours: { binary: true },
+    theirs: { binary: true },
+  });
+  await expect(reopened.resolveConflicts(session!.id, [{ path: tags, whole: "ours" }])).rejects.toThrow(
+    /无法按文件解决/,
+  );
   await expect(reopened.runAutomatic("sync", () => true)).resolves.toBe(false);
   expect(oid(b.root)).toBe(ours);
 });
@@ -326,7 +369,10 @@ test("快进拉取验证真实整代并保留本地旧原件，残缺远端不�
   expect(readFileSync(path.join(b.root, original), "utf8")).toBe("local original");
   const tags = `${current}/tags/2.bin`;
   const active = readFileSync(path.join(b.root, tags));
-  expect((await b.safe.listTags(b.session(), access)).tags.map((tag) => tag.name)).toEqual(["first generation", "second generation"]);
+  expect((await b.safe.listTags(b.session(), access)).tags.map((tag) => tag.name)).toEqual([
+    "first generation",
+    "second generation",
+  ]);
 
   git(a.root, "rm", "--", tags);
   git(a.root, "commit", "-qm", "incomplete generation fixture");

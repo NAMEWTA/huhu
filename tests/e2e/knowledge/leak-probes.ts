@@ -1,9 +1,16 @@
 import type { CDPSession } from "@playwright/test";
 
 export function buildPdf(text: string): Buffer {
-  const objs: string[] = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [4 0 R] /Count 1 >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
+  const objs: string[] = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [4 0 R] /Count 1 >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
   const stream = `BT /F1 24 Tf 72 700 Td (${text}) Tj ET`;
-  objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F1 3 0 R >> >> >>`, `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  objs.push(
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F1 3 0 R >> >> >>`,
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+  );
   let body = "%PDF-1.4\n";
   const offsets: number[] = [];
   objs.forEach((o, i) => {
@@ -94,25 +101,46 @@ export function installLeakProbes() {
         if (observer && editorObservers.has(observer)) domObservers++;
         else observerRefs.delete(ref);
       }
-      return { urlsCreated, urlsRevoked, urlsLive: urls.size, workersCreated, workersLive: workers.size, domObservers, storageCalls, networkChannels };
+      return {
+        urlsCreated,
+        urlsRevoked,
+        urlsLive: urls.size,
+        workersCreated,
+        workersLive: workers.size,
+        domObservers,
+        storageCalls,
+        networkChannels,
+      };
     },
   });
 }
 
 export async function capturePrototype(cdp: CDPSession, expression: string): Promise<string> {
-  const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", { expression: `Object.getPrototypeOf(${expression})`, objectGroup: "leak-prototypes" });
+  const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", {
+    expression: `Object.getPrototypeOf(${expression})`,
+    objectGroup: "leak-prototypes",
+  });
   if (exceptionDetails || !result.objectId) throw new Error(`无法取得对象原型: ${expression}`);
   return result.objectId;
 }
 
-export async function countInstances(cdp: CDPSession, prototypeObjectId: string, functionDeclaration: string): Promise<number> {
+export async function countInstances(
+  cdp: CDPSession,
+  prototypeObjectId: string,
+  functionDeclaration: string,
+): Promise<number> {
   const objectGroup = "leak-sample";
   try {
     const { objects } = await cdp.send("Runtime.queryObjects", { prototypeObjectId, objectGroup });
     if (!objects.objectId) throw new Error("CDP 未返回实例集合");
-    const { result, exceptionDetails } = await cdp.send("Runtime.callFunctionOn", { objectId: objects.objectId, functionDeclaration, returnByValue: true });
+    const { result, exceptionDetails } = await cdp.send("Runtime.callFunctionOn", {
+      objectId: objects.objectId,
+      functionDeclaration,
+      returnByValue: true,
+    });
     const count: unknown = result.value;
-    if (exceptionDetails || typeof count !== "number" || !Number.isSafeInteger(count)) throw new Error("CDP 未返回有效的实例计数");
+    if (exceptionDetails || typeof count !== "number" || !Number.isSafeInteger(count))
+      throw new Error("CDP 未返回有效的实例计数");
     return count;
   } finally {
     await cdp.send("Runtime.releaseObjectGroup", { objectGroup });

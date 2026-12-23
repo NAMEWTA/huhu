@@ -31,19 +31,32 @@ with socket.create_connection((host, int(port)), timeout=8) as peer:
         output.flush()
 `;
 
-function relayError(reason: "unsupported-target" | "shell-unavailable" | "relay-unavailable" | "startup-output" | "timeout" | "cancelled", transport: "ssh" | "tcp") {
+function relayError(
+  reason: "unsupported-target" | "shell-unavailable" | "relay-unavailable" | "startup-output" | "timeout" | "cancelled",
+  transport: "ssh" | "tcp",
+) {
   const messages = {
     "unsupported-target": "ViaShell 需要有效的目标主机名或 IP 与端口",
     "shell-unavailable": "跳板无法为 ViaShell 打开独立 Shell",
-    "relay-unavailable": transport === "ssh" ? "ViaShell 启动失败，请确认跳板可运行 nc 且能访问目标" : "ViaShell 未打开 TCP 连接，请确认 SSH 主机支持 Python 3.8 以上版本且目的地可达",
+    "relay-unavailable":
+      transport === "ssh"
+        ? "ViaShell 启动失败，请确认跳板可运行 nc 且能访问目标"
+        : "ViaShell 未打开 TCP 连接，请确认 SSH 主机支持 Python 3.8 以上版本且目的地可达",
     "startup-output": "ViaShell 启动输出超出上限",
     timeout: "ViaShell 启动超时",
     cancelled: "ViaShell 已取消",
   };
-  return new HuhuError(reason === "timeout" ? "SSH_TIMEOUT" : "SSH_DISCONNECTED", messages[reason], { details: { stage: "forwarding", reason } });
+  return new HuhuError(reason === "timeout" ? "SSH_TIMEOUT" : "SSH_DISCONNECTED", messages[reason], {
+    details: { stage: "forwarding", reason },
+  });
 }
 
-export function dialShellRelay(client: Client, target: { host: string; port: number }, signal: AbortSignal, transport: "ssh" | "tcp" = "ssh"): Promise<ClientChannel> {
+export function dialShellRelay(
+  client: Client,
+  target: { host: string; port: number },
+  signal: AbortSignal,
+  transport: "ssh" | "tcp" = "ssh",
+): Promise<ClientChannel> {
   const failure = (reason: Parameters<typeof relayError>[0]) => relayError(reason, transport);
   const host = target.host.replace(/^\[([^\]]+)\]$/u, "$1");
   const address = (isIP(host) && /^[a-z\d.:%_-]{1,253}$/iu.test(host)) || /^[a-z\d][a-z\d.-]{0,252}$/iu.test(host);
@@ -53,7 +66,10 @@ export function dialShellRelay(client: Client, target: { host: string; port: num
   const nonce = randomBytes(16).toString("hex");
   const marker = Buffer.from(`HUHU_RELAY_${nonce}\n`);
   // A separate shell executes one bounded invocation. Split the marker so that an echoed command cannot complete the handshake.
-  const command = transport === "ssh" ? `command -v nc >/dev/null 2>&1 && printf '%s%s\\n' HUHU_RELAY_ ${nonce} && exec nc '${host}' ${target.port}; exit\n` : `exec python3 -I -c '${tcpRelay}' '${host}' ${target.port} ${nonce}\n`;
+  const command =
+    transport === "ssh"
+      ? `command -v nc >/dev/null 2>&1 && printf '%s%s\\n' HUHU_RELAY_ ${nonce} && exec nc '${host}' ${target.port}; exit\n`
+      : `exec python3 -I -c '${tcpRelay}' '${host}' ${target.port} ${nonce}\n`;
   return new Promise((resolve, reject) => {
     let channel: ClientChannel | undefined;
     let pending = true;
@@ -66,7 +82,8 @@ export function dialShellRelay(client: Client, target: { host: string; port: num
       channel?.destroy();
       reject(error);
     };
-    const abort = () => fail(failure(signal.reason instanceof Error && signal.reason.name === "TimeoutError" ? "timeout" : "cancelled"));
+    const abort = () =>
+      fail(failure(signal.reason instanceof Error && signal.reason.name === "TimeoutError" ? "timeout" : "cancelled"));
     if (signal.aborted) return abort();
     signal.addEventListener("abort", abort, { once: true });
     client.shell(false, (error, opened) => {

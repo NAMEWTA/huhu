@@ -25,33 +25,45 @@ function data<T = unknown>(result: CapabilityResult<unknown>): T {
   return result.data as T;
 }
 
-test.each(["ssh-first", "knowledge-first"] as const)("resource patch CAS preserves the other group (%s)", async (order) => {
-  using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-scope-cas-"));
-  const vault = await Vault.open(directory.path, { create: true });
-  const store = new ExposureStore(vault.files);
-  try {
-    await store.initialize([]);
-    const ssh = { "ssh.hosts": ["host-example1"] };
-    const knowledge = { "knowledge.scopes": ["scope-example1"] };
-    const [first, later] = order === "ssh-first" ? [ssh, knowledge] : [knowledge, ssh];
-    expect(await store.setMany([], 0, undefined, first)).toEqual({ revision: 1, changed: true });
-    await expect(store.setMany([], 0, undefined, later)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-    expect(await store.setMany([], 1, undefined, later)).toEqual({ revision: 2, changed: true });
-    expect(await store.setMany([], 2, undefined, knowledge)).toEqual({ revision: 2, changed: false });
-    expect(store.snapshot()).toMatchObject({ revision: 2, resources: { ...ssh, ...knowledge } });
-  } finally {
-    await vault.close();
-  }
-  const reopened = await Vault.open(directory.path);
-  try {
-    const actual = new ExposureStore(reopened.files);
-    expect(actual.snapshot()).toMatchObject({ revision: 2, resources: { "ssh.hosts": ["host-example1"], "knowledge.scopes": ["scope-example1"] } });
-    expect(await actual.setMany([], 2, undefined, { "knowledge.scopes": [] })).toEqual({ revision: 3, changed: true });
-    expect(actual.snapshot()).toMatchObject({ revision: 3, resources: { "ssh.hosts": ["host-example1"], "knowledge.scopes": [] } });
-  } finally {
-    await reopened.close();
-  }
-});
+test.each(["ssh-first", "knowledge-first"] as const)(
+  "resource patch CAS preserves the other group (%s)",
+  async (order) => {
+    using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-scope-cas-"));
+    const vault = await Vault.open(directory.path, { create: true });
+    const store = new ExposureStore(vault.files);
+    try {
+      await store.initialize([]);
+      const ssh = { "ssh.hosts": ["host-example1"] };
+      const knowledge = { "knowledge.scopes": ["scope-example1"] };
+      const [first, later] = order === "ssh-first" ? [ssh, knowledge] : [knowledge, ssh];
+      expect(await store.setMany([], 0, undefined, first)).toEqual({ revision: 1, changed: true });
+      await expect(store.setMany([], 0, undefined, later)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+      expect(await store.setMany([], 1, undefined, later)).toEqual({ revision: 2, changed: true });
+      expect(await store.setMany([], 2, undefined, knowledge)).toEqual({ revision: 2, changed: false });
+      expect(store.snapshot()).toMatchObject({ revision: 2, resources: { ...ssh, ...knowledge } });
+    } finally {
+      await vault.close();
+    }
+    const reopened = await Vault.open(directory.path);
+    try {
+      const actual = new ExposureStore(reopened.files);
+      expect(actual.snapshot()).toMatchObject({
+        revision: 2,
+        resources: { "ssh.hosts": ["host-example1"], "knowledge.scopes": ["scope-example1"] },
+      });
+      expect(await actual.setMany([], 2, undefined, { "knowledge.scopes": [] })).toEqual({
+        revision: 3,
+        changed: true,
+      });
+      expect(actual.snapshot()).toMatchObject({
+        revision: 3,
+        resources: { "ssh.hosts": ["host-example1"], "knowledge.scopes": [] },
+      });
+    } finally {
+      await reopened.close();
+    }
+  },
+);
 
 test("sibling lookups retain all ancestor and exact rules and recheck live state", () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-knowledge-siblings-"));
@@ -107,8 +119,23 @@ test("each document requires the same subject and purpose on all dependencies, i
         { subject: "web:b", scope: page, purposes: ["recall"] },
       ],
       paths: [
-        { path: ".huhu/knowledge/wiki/public.md", id: "wiki-public1", revision: "r1", state: "admitted", scope: page, purposes: ["recall"] },
-        { path: ".huhu/knowledge/wiki/bound.md", id: "wiki-bound01", revision: "r2", state: "admitted", scope: page, purposes: ["recall", "export"], permits: (_, allow) => current && allow(source) },
+        {
+          path: ".huhu/knowledge/wiki/public.md",
+          id: "wiki-public1",
+          revision: "r1",
+          state: "admitted",
+          scope: page,
+          purposes: ["recall"],
+        },
+        {
+          path: ".huhu/knowledge/wiki/bound.md",
+          id: "wiki-bound01",
+          revision: "r2",
+          state: "admitted",
+          scope: page,
+          purposes: ["recall", "export"],
+          permits: (_, allow) => current && allow(source),
+        },
       ],
     }),
     () => [page.scopeId!, source.scopeId!],
@@ -126,7 +153,12 @@ test("each document requires the same subject and purpose on all dependencies, i
   expect(b.allowPath(".huhu/knowledge/evidence/example.json")).toBe(false);
   current = false;
   expect(a.allowPath(".huhu/knowledge/wiki/bound.md")).toBe(false);
-  expect(() => gate.project(reader, "knowledge.search", undefined, { hits: [{ path: ".huhu/knowledge/wiki/bound.md" }], dropped: 4 })).toThrow();
+  expect(() =>
+    gate.project(reader, "knowledge.search", undefined, {
+      hits: [{ path: ".huhu/knowledge/wiki/bound.md" }],
+      dropped: 4,
+    }),
+  ).toThrow();
   deletionEpoch++;
   expect(gate.guard(reader).stamp).not.toBe(a.stamp);
 });
@@ -150,7 +182,14 @@ test("one live authority protects listing, search, bytes, deferred results, expo
     const actorB = "web:scope-b";
     const session: McpSessionPrincipal = {
       signal: new AbortController().signal,
-      identity: { caller: "http", entry: "mcp-http", credentialId: "fixture-credential", clientSessionId: "fixture-session", vaultInstance: vault.id, serviceGeneration: "fixture" },
+      identity: {
+        caller: "http",
+        entry: "mcp-http",
+        credentialId: "fixture-credential",
+        clientSessionId: "fixture-session",
+        vaultInstance: vault.id,
+        serviceGeneration: "fixture",
+      },
     };
     const grants: KnowledgeAccessState["grants"] = [
       { subject: actorA, scope: scopeA, purposes: ["recall"] },
@@ -204,32 +243,79 @@ test("one live authority protects listing, search, bytes, deferred results, expo
         isPluginEnabled: () => true,
         grantedPermissions: () => [],
         pluginOrigin: () => "builtin",
-        toolAccess: () => ({ state: "ready", revision: 1, choices: Object.fromEntries(registry.list().map((def) => [def.name, true])) }),
+        toolAccess: () => ({
+          state: "ready",
+          revision: 1,
+          choices: Object.fromEntries(registry.list().map((def) => [def.name, true])),
+        }),
         operations: { ledger, vaultInstance: vault.id },
       });
     const dispatcher = makeDispatcher();
-    const call = (caller: Caller, capability: string, input: object, principal: string | McpSessionPrincipal = caller, intentKey?: string) =>
-      dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(), ...(intentKey && { intentKey }) }, undefined, principal);
-    expect(data(await call(actorA, "vault.list", { dir: "Projects" }))).toMatchObject({ total: 2, entries: [{ path: attachment }, { path: allowed }] });
-    expect(data(await call(actorB, "vault.list", { dir: "Projects" }))).toMatchObject({ total: 1, entries: [{ path: denied }] });
-    expect(data(await call("desktop", "vault.readFile", { path: denied }))).toMatchObject({ text: expect.stringContaining(privateText) });
+    const call = (
+      caller: Caller,
+      capability: string,
+      input: object,
+      principal: string | McpSessionPrincipal = caller,
+      intentKey?: string,
+    ) =>
+      dispatcher.call(
+        caller,
+        { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(), ...(intentKey && { intentKey }) },
+        undefined,
+        principal,
+      );
+    expect(data(await call(actorA, "vault.list", { dir: "Projects" }))).toMatchObject({
+      total: 2,
+      entries: [{ path: attachment }, { path: allowed }],
+    });
+    expect(data(await call(actorB, "vault.list", { dir: "Projects" }))).toMatchObject({
+      total: 1,
+      entries: [{ path: denied }],
+    });
+    expect(data(await call("desktop", "vault.readFile", { path: denied }))).toMatchObject({
+      text: expect.stringContaining(privateText),
+    });
     const missing = await call(actorA, "vault.readFile", { path: "Projects/no-such-file.md" });
     expect(await call(actorA, "vault.readFile", { path: denied })).toEqual(missing);
-    expect(data(await call(actorA, "vault.readRange", { path: attachment, offset: 0, length: 4 }))).toMatchObject({ base64: "YXR0YQ==" });
-    expect(data(await call(actorA, "vault.search", { query: "both materials", limit: 1 }))).toMatchObject({ hits: [{ path: allowed }] });
-    expect(data(await call("cli", "vault.indexEntries", {}, "cli-subject"))).toEqual(expect.not.arrayContaining([expect.objectContaining({ path: denied })]));
+    expect(data(await call(actorA, "vault.readRange", { path: attachment, offset: 0, length: 4 }))).toMatchObject({
+      base64: "YXR0YQ==",
+    });
+    expect(data(await call(actorA, "vault.search", { query: "both materials", limit: 1 }))).toMatchObject({
+      hits: [{ path: allowed }],
+    });
+    expect(data(await call("cli", "vault.indexEntries", {}, "cli-subject"))).toEqual(
+      expect.not.arrayContaining([expect.objectContaining({ path: denied })]),
+    );
     const packageId = randomUUID();
     const issued = await call("cli", "vault.exportPackage", { packageId }, "cli-subject", "export-known");
     const archive = data<{ path: string }>(issued);
-    const selection = readBoundedZip(readFileSync(archive.path), { archiveBytes: 1048576, entryBytes: 65536, totalBytes: 1048576, entries: 100 });
+    const selection = readBoundedZip(readFileSync(archive.path), {
+      archiveBytes: 1048576,
+      entryBytes: 65536,
+      totalBytes: 1048576,
+      entries: 100,
+    });
     expect(selection.has(allowed)).toBe(true);
     expect(selection.has(denied)).toBe(false);
-    const event = { id: "event", vaultId: vault.id, type: "vault.fileChanged", at: "", payload: { path: allowed, change: "modified" } } as const;
+    const event = {
+      id: "event",
+      vaultId: vault.id,
+      type: "vault.fileChanged",
+      at: "",
+      payload: { path: allowed, change: "modified" },
+    } as const;
     expect(dispatcher.filterKnowledgeEvent(actorA, event)).not.toBeNull();
     expect(dispatcher.filterKnowledgeEvent(actorB, event)).toBeNull();
     const previous = state;
-    state = { ...state, paths: state.paths.map((rule) => (rule.path === allowed ? { ...rule, ownerEditable: true, current: () => false } : rule)) };
-    expect(data(await call("desktop", "vault.readFile", { path: allowed }))).toMatchObject({ text: "both materials for project" });
+    state = {
+      ...state,
+      paths: state.paths.map((rule) =>
+        rule.path === allowed ? { ...rule, ownerEditable: true, current: () => false } : rule,
+      ),
+    };
+    expect(data(await call("desktop", "vault.readFile", { path: allowed }))).toMatchObject({
+      text: "both materials for project",
+    });
     expect(await call(actorA, "vault.readFile", { path: allowed })).toEqual(missing);
     const edit = { path: allowed, text: "owner edit" };
     const version = versionOf(Buffer.from(edit.text));
@@ -249,7 +335,11 @@ test("one live authority protects listing, search, bytes, deferred results, expo
           if (saveDraft) {
             state = {
               ...state,
-              paths: state.paths.map((rule) => (rule.path === allowed ? { ...rule, permits: () => false, confirmsDraft: (value: string) => value === version } : rule)),
+              paths: state.paths.map((rule) =>
+                rule.path === allowed
+                  ? { ...rule, permits: () => false, confirmsDraft: (value: string) => value === version }
+                  : rule,
+              ),
             };
           } else {
             state = { ...state, revision: (state.revision ?? 0) + 1, ...(revoke && { policyEpoch: 1 }) };
@@ -283,11 +373,17 @@ test("one live authority protects listing, search, bytes, deferred results, expo
     state = { ...state, revision: 2, grants: grants.filter((grant) => grant.scope.scopeId !== scopeA.scopeId) };
     expect(dispatcher.filterKnowledgeEvent(actorA, event)).toBeNull();
     expect(dispatcher.readOperation("http", session, { operationId: first.opId })).toEqual(missing);
-    expect(await call("http", "notes.draft.save", { path: allowed }, { ...session, recovered: true }, intent)).toEqual(missing);
+    expect(await call("http", "notes.draft.save", { path: allowed }, { ...session, recovered: true }, intent)).toEqual(
+      missing,
+    );
     expect(await call("http", "notes.draft.save", { path: allowed }, session, intent)).toEqual(missing);
     expect(await call("cli", "vault.exportPackage", { packageId }, "cli-subject", "export-known")).toEqual(missing);
     expect(writes).toBe(1);
-    state = { ...state, revision: 3, paths: state.paths.map((entry) => (entry.path === allowed ? { ...entry, state: "withdrawn" } : entry)) };
+    state = {
+      ...state,
+      revision: 3,
+      paths: state.paths.map((entry) => (entry.path === allowed ? { ...entry, state: "withdrawn" } : entry)),
+    };
     expect(await call("desktop", "vault.readFile", { path: allowed })).toEqual(missing);
     state = { ...state, available: false };
     expect(await call(actorB, "vault.readFile", { path: denied })).toEqual(missing);

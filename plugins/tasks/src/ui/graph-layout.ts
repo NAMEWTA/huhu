@@ -67,7 +67,13 @@ async function layoutOnMainThread(input: ElkNode, signal: AbortSignal): Promise<
 }
 
 /** 横排（RIGHT）用于桌面，竖排（DOWN）用于窄屏。 */
-export async function layout(ids: readonly string[], edges: readonly DependencyEdge[], node: Size, across: boolean, signal: AbortSignal): Promise<Layout> {
+export async function layout(
+  ids: readonly string[],
+  edges: readonly DependencyEdge[],
+  node: Size,
+  across: boolean,
+  signal: AbortSignal,
+): Promise<Layout> {
   const gap = across ? "26" : "20";
   const input: ElkNode = {
     id: "root",
@@ -110,5 +116,11 @@ export async function layout(ids: readonly string[], edges: readonly DependencyE
       return [edge.id, [`M${start.x} ${start.y}`, ...lines].join(" ")] as const;
     }),
   );
-  return { width: graph.width ?? 0, height: graph.height ?? 0, node, at: new Map((graph.children ?? []).map((child) => [child.id, { x: child.x ?? 0, y: child.y ?? 0 }])), paths };
+  return {
+    width: graph.width ?? 0,
+    height: graph.height ?? 0,
+    node,
+    at: new Map((graph.children ?? []).map((child) => [child.id, { x: child.x ?? 0, y: child.y ?? 0 }])),
+    paths,
+  };
 }

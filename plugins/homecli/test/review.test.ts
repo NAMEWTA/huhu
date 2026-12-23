@@ -14,7 +14,10 @@ const tmp = () => {
   dirs.push(d);
   return d;
 };
-const git = (cwd: string, ...a: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...a], { encoding: "utf8" });
+const git = (cwd: string, ...a: string[]) =>
+  execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...a], {
+    encoding: "utf8",
+  });
 const put = (root: string, rel: string, text: string | Buffer) => {
   mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
   writeFileSync(path.join(root, rel), text);
@@ -58,7 +61,11 @@ describe("变更审查：git diff HEAD", () => {
       [11, "十一"],
     ]);
     expect(by["改.md"]!.hunks).toHaveLength(2); // 两处改动相距较远：两个 hunk
-    expect(by["改.md"]!.hunks.flatMap((h) => h.lines).find((l) => l.kind === "del")).toMatchObject({ oldLine: 3, newLine: null, text: "三" });
+    expect(by["改.md"]!.hunks.flatMap((h) => h.lines).find((l) => l.kind === "del")).toMatchObject({
+      oldLine: 3,
+      newLine: null,
+      text: "三",
+    });
     expect(by["删.txt"]).toMatchObject({ status: "deleted", deletions: 1 });
     expect(by["新名.md"]).toMatchObject({ status: "renamed", oldPath: "旧名.md" });
     expect(by["暂存新增.md"]).toMatchObject({ status: "added", additions: 1 });
@@ -132,7 +139,8 @@ describe("变更审查：git diff HEAD", () => {
     try {
       symlinkSync(target, path.join(r, "link"), "file");
     } catch (error) {
-      if (process.platform === "win32" && (error as NodeJS.ErrnoException).code === "EPERM") skip("Windows 文件符号链接权限不可用");
+      if (process.platform === "win32" && (error as NodeJS.ErrnoException).code === "EPERM")
+        skip("Windows 文件符号链接权限不可用");
       throw error;
     }
     const d = await reviewDiff(r);
@@ -141,23 +149,26 @@ describe("变更审查：git diff HEAD", () => {
 });
 
 describe("变更审查：文件名与路径的边界", () => {
-  test.skipIf(process.platform === "win32")("文件名里的通配符按字面处理：a*b.txt 的 diff 不会混入 aXb.txt", async () => {
-    const r = repo();
-    put(r, "a*b.txt", "星\n");
-    put(r, "aXb.txt", "X\n");
-    git(r, "add", "-A");
-    git(r, "commit", "-qm", "init");
-    put(r, "a*b.txt", "星2\n");
-    put(r, "aXb.txt", "X2\n");
-    const d = await reviewDiff(r);
-    const star = d.files.find((f) => f.path === "a*b.txt")!;
-    expect(
-      star.hunks
-        .flatMap((h) => h.lines)
-        .filter((l) => l.kind === "add")
-        .map((l) => l.text),
-    ).toEqual(["星2"]);
-  });
+  test.skipIf(process.platform === "win32")(
+    "文件名里的通配符按字面处理：a*b.txt 的 diff 不会混入 aXb.txt",
+    async () => {
+      const r = repo();
+      put(r, "a*b.txt", "星\n");
+      put(r, "aXb.txt", "X\n");
+      git(r, "add", "-A");
+      git(r, "commit", "-qm", "init");
+      put(r, "a*b.txt", "星2\n");
+      put(r, "aXb.txt", "X2\n");
+      const d = await reviewDiff(r);
+      const star = d.files.find((f) => f.path === "a*b.txt")!;
+      expect(
+        star.hunks
+          .flatMap((h) => h.lines)
+          .filter((l) => l.kind === "add")
+          .map((l) => l.text),
+      ).toEqual(["星2"]);
+    },
+  );
   test.skipIf(process.platform === "win32")("含 tab 的文件名：统计与二进制标记仍然正确", async () => {
     const r = repo();
     put(r, "带\t制表.bin", Buffer.from([0, 1]));
@@ -181,7 +192,9 @@ describe("变更审查：文件名与路径的边界", () => {
 
 describe("parsePatch", () => {
   test("多个 hunk、新旧行号推进、\\ No newline 标记", () => {
-    const hunks = parsePatch("diff --git a/x b/x\nindex 1..2 100644\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n 甲\n-乙\n+丙\n\\ No newline at end of file\n@@ -10 +10,2 @@\n 末\n+加\n");
+    const hunks = parsePatch(
+      "diff --git a/x b/x\nindex 1..2 100644\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n 甲\n-乙\n+丙\n\\ No newline at end of file\n@@ -10 +10,2 @@\n 末\n+加\n",
+    );
     expect(hunks).toHaveLength(2);
     expect(hunks[0]!.lines.map((l) => [l.kind, l.oldLine, l.newLine])).toEqual([
       ["ctx", 1, 1],

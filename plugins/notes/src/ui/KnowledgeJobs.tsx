@@ -1,7 +1,15 @@
 import type { EventPayload, KnowledgeCapabilityOutput } from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { DialogPresence, type DialogPresentation, AnchoredPopover, Button, Dialog, Field } from "@huhu/ui";
-import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient, useWorkbenchTimeZone, writeAutomationPlanLink } from "@huhu/workbench";
+import {
+  createPlanIntentId,
+  useCapability,
+  useEngine,
+  useEngineEvents,
+  useQueryClient,
+  useWorkbenchTimeZone,
+  writeAutomationPlanLink,
+} from "@huhu/workbench";
 import { ArrowUpRight, History, RefreshCw, Settings2 } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
@@ -12,7 +20,13 @@ type Model = {
   available: boolean;
   configured: boolean;
   revision: string | null;
-  definition: { enabled: boolean; endpoint: string; model: string; maintenanceDailyTokens?: number; maintenanceBatchSize?: number } | null;
+  definition: {
+    enabled: boolean;
+    endpoint: string;
+    model: string;
+    maintenanceDailyTokens?: number;
+    maintenanceBatchSize?: number;
+  } | null;
 };
 const errors: Record<string, string> = {
   "scheduler-unavailable": "自动化中心已停用",
@@ -75,12 +89,25 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
   const engine = useEngine();
   const plan = useCapability<Plan>("knowledge.jobs.plan", { stage: "consolidate" });
   const active = plan.error ? undefined : plan.data?.plan;
-  const jobs = useCapability<Jobs>("knowledge.jobs.list", { stage: "consolidate", planId: active?.planId, limit: 1 }, { enabled: !!active });
+  const jobs = useCapability<Jobs>(
+    "knowledge.jobs.list",
+    { stage: "consolidate", planId: active?.planId, limit: 1 },
+    { enabled: !!active },
+  );
   const extraction = useCapability<Jobs>("knowledge.jobs.list", { stage: "extract", limit: 1 });
   const qc = useQueryClient();
-  const refresh = () => Promise.all(["knowledge.jobs.list", "knowledge.jobs.plan"].map((key) => qc.invalidateQueries({ queryKey: [engine.vaultId, key] })));
+  const refresh = () =>
+    Promise.all(
+      ["knowledge.jobs.list", "knowledge.jobs.plan"].map((key) =>
+        qc.invalidateQueries({ queryKey: [engine.vaultId, key] }),
+      ),
+    );
   useEngineEvents((event) => {
-    if (event.type === "entity.changed" && (event.payload as EventPayload<"entity.changed">).kind === "periodic-occurrence") void refresh();
+    if (
+      event.type === "entity.changed" &&
+      (event.payload as EventPayload<"entity.changed">).kind === "periodic-occurrence"
+    )
+      void refresh();
   });
   const [edit, setEdit] = useState(false);
   const [historyAnchor, setHistoryAnchor] = useState<HTMLButtonElement | null>(null);
@@ -93,7 +120,9 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
   const reason = latest?.maintenance?.reason ?? latest?.reason;
   const failure = latest?.state === "dead-letter" || latest?.state === "blocked" || latest?.state === "retry";
   const explanation = (reason && jobReasons[reason]) || (failure ? "请检查模型设置和来源权限后重试" : null);
-  const noteworthy = latest?.maintenance?.changes.find((change) => change.reason !== reason && jobReasons[change.reason]);
+  const noteworthy = latest?.maintenance?.changes.find(
+    (change) => change.reason !== reason && jobReasons[change.reason],
+  );
 
   async function run() {
     if (busy) return;
@@ -101,8 +130,16 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
     setStatus("");
     pending.current ??= createPlanIntentId();
     try {
-      const result = await engine.call<JobRun>("knowledge.jobs.run", { stage: "consolidate" }, { write: true, intentKey: pending.current });
-      setStatus(result.state === "blocked" ? (errors[result.reason] ?? "暂时无法整理，请检查整理计划。") : "已安排一次知识整理。");
+      const result = await engine.call<JobRun>(
+        "knowledge.jobs.run",
+        { stage: "consolidate" },
+        { write: true, intentKey: pending.current },
+      );
+      setStatus(
+        result.state === "blocked"
+          ? (errors[result.reason] ?? "暂时无法整理，请检查整理计划。")
+          : "已安排一次知识整理。",
+      );
       pending.current = null;
       void refresh();
     } catch (error) {
@@ -124,14 +161,35 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
             openAutomations();
           }}
         >
-          {active.availability.state === "blocked" ? "整理：计划受阻" : active.intent === "paused" ? "整理：计划已暂停" : "整理：计划运行中"}
+          {active.availability.state === "blocked"
+            ? "整理：计划受阻"
+            : active.intent === "paused"
+              ? "整理：计划已暂停"
+              : "整理：计划运行中"}
         </Button>
       ) : (
-        <span className="notes-kn-plan">{active ? "知识整理" : plan.isLoading ? "读取整理计划…" : plan.error ? "无法读取整理计划" : plan.data?.schedulerAvailable ? "未配置整理计划" : "自动化中心不可用"}</span>
+        <span className="notes-kn-plan">
+          {active
+            ? "知识整理"
+            : plan.isLoading
+              ? "读取整理计划…"
+              : plan.error
+                ? "无法读取整理计划"
+                : plan.data?.schedulerAvailable
+                  ? "未配置整理计划"
+                  : "自动化中心不可用"}
+        </span>
       )}
       {writable && (
         <>
-          <Button layout="pill" controlSize="compact" icon={RefreshCw} loading={busy} disabled={!active || active.availability.state === "blocked"} onClick={() => void run()}>
+          <Button
+            layout="pill"
+            controlSize="compact"
+            icon={RefreshCw}
+            loading={busy}
+            disabled={!active || active.availability.state === "blocked"}
+            onClick={() => void run()}
+          >
             {failure ? "重试整理" : "立即整理"}
           </Button>
           <Button layout="pill" controlSize="compact" icon={Settings2} onClick={() => setEdit(true)}>
@@ -141,17 +199,35 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
       )}
       {(active || extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET") && (
         <>
-          <Button ref={setHistoryAnchor} icon={History} aria-haspopup="dialog" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)}>
+          <Button
+            ref={setHistoryAnchor}
+            icon={History}
+            aria-haspopup="dialog"
+            aria-expanded={historyOpen}
+            onClick={() => setHistoryOpen((open) => !open)}
+          >
             整理记录
           </Button>
-          <AnchoredPopover anchor={historyAnchor} open={historyOpen} onOpenChange={setHistoryOpen} returnFocus={historyAnchor} variant="list" align="end" role="dialog" aria-label="整理记录">
+          <AnchoredPopover
+            anchor={historyAnchor}
+            open={historyOpen}
+            onOpenChange={setHistoryOpen}
+            returnFocus={historyAnchor}
+            variant="list"
+            align="end"
+            role="dialog"
+            aria-label="整理记录"
+          >
             {active?.availability.state === "blocked" && <p>{planBlocks[active.availability.reason]}</p>}
             {jobs.error && <p role="alert">无法读取整理记录，请稍后重试。</p>}
             {latest && <p>{jobStates[latest.state]}</p>}
             {explanation && <p>{explanation}</p>}
             {latest && (
               <p>
-                {latest.trigger === "manual" ? "手动运行" : "定时检查"} · <time dateTime={latest.actualAt ?? latest.updatedAt}>{formatVaultInstant(latest.actualAt ?? latest.updatedAt, zone)}</time>
+                {latest.trigger === "manual" ? "手动运行" : "定时检查"} ·{" "}
+                <time dateTime={latest.actualAt ?? latest.updatedAt}>
+                  {formatVaultInstant(latest.actualAt ?? latest.updatedAt, zone)}
+                </time>
               </p>
             )}
             {active?.intent === "enabled" && active.nextAt && (
@@ -166,16 +242,23 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
             )}
             {latest?.maintenance?.retryAt && (
               <p>
-                下次重试 <time dateTime={latest.maintenance.retryAt}>{formatVaultInstant(latest.maintenance.retryAt, zone)}</time>
+                下次重试{" "}
+                <time dateTime={latest.maintenance.retryAt}>
+                  {formatVaultInstant(latest.maintenance.retryAt, zone)}
+                </time>
               </p>
             )}
-            {extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET" && <p>提取受阻。来源超出本次材料预算，可缩短原文或提高材料预算后重试。</p>}
+            {extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET" && (
+              <p>提取受阻。来源超出本次材料预算，可缩短原文或提高材料预算后重试。</p>
+            )}
             {noteworthy && <p>{jobReasons[noteworthy.reason]}</p>}
           </AnchoredPopover>
         </>
       )}
       {status && <span role="status">{status}</span>}
-      <DialogPresence>{(presentation) => edit && <ModelSettings presentation={presentation} close={() => setEdit(false)} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) => edit && <ModelSettings presentation={presentation} close={() => setEdit(false)} />}
+      </DialogPresence>
     </div>
   );
 }
@@ -185,13 +268,23 @@ export function ModelSettings({ presentation, close }: { close(): void } & { pre
   return info.data ? (
     <ModelForm {...(presentation && { presentation })} key={info.data.revision} model={info.data} close={close} />
   ) : (
-    <Dialog compact {...(presentation ?? { open: true })} title="知识模型设置" onClose={close} error={info.error?.message}>
+    <Dialog
+      compact
+      {...(presentation ?? { open: true })}
+      title="知识模型设置"
+      onClose={close}
+      error={info.error?.message}
+    >
       <p role="status">读取配置…</p>
     </Dialog>
   );
 }
 
-function ModelForm({ presentation, model, close }: { model: Model; close(): void } & { presentation?: DialogPresentation }) {
+function ModelForm({
+  presentation,
+  model,
+  close,
+}: { model: Model; close(): void } & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const qc = useQueryClient();
   const id = useId();
@@ -262,25 +355,66 @@ function ModelForm({ presentation, model, close }: { model: Model; close(): void
         }}
       >
         <label>
-          <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /> 启用知识模型
+          <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />{" "}
+          启用知识模型
         </label>
         <Field label="服务端点" htmlFor={id + "-url"}>
-          <input className="hu-input" id={id + "-url"} type="url" required value={endpoint} onChange={(event) => setEndpoint(event.target.value)} />
+          <input
+            className="hu-input"
+            id={id + "-url"}
+            type="url"
+            required
+            value={endpoint}
+            onChange={(event) => setEndpoint(event.target.value)}
+          />
         </Field>
         <Field label="生成模型" htmlFor={id + "-name"}>
-          <input className="hu-input" id={id + "-name"} required value={name} onChange={(event) => setName(event.target.value)} />
+          <input
+            className="hu-input"
+            id={id + "-name"}
+            required
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
         </Field>
         <Field label="每日整理预算（tokens）" htmlFor={id + "-daily"}>
-          <input className="hu-input" id={id + "-daily"} type="number" min={100} max={1_000_000} required value={daily} onChange={(event) => setDaily(Number(event.target.value))} />
+          <input
+            className="hu-input"
+            id={id + "-daily"}
+            type="number"
+            min={100}
+            max={1_000_000}
+            required
+            value={daily}
+            onChange={(event) => setDaily(Number(event.target.value))}
+          />
         </Field>
         <Field label="每批记忆条数" htmlFor={id + "-batch"}>
-          <input className="hu-input" id={id + "-batch"} type="number" min={1} max={24} required value={batch} onChange={(event) => setBatch(Number(event.target.value))} />
+          <input
+            className="hu-input"
+            id={id + "-batch"}
+            type="number"
+            min={1}
+            max={24}
+            required
+            value={batch}
+            onChange={(event) => setBatch(Number(event.target.value))}
+          />
         </Field>
         <Field label="替换 API 密钥" htmlFor={id + "-key"}>
-          <input className="hu-input" id={id + "-key"} type="password" autoComplete="new-password" disabled={clearKey} value={key} onChange={(event) => setKey(event.target.value)} />
+          <input
+            className="hu-input"
+            id={id + "-key"}
+            type="password"
+            autoComplete="new-password"
+            disabled={clearKey}
+            value={key}
+            onChange={(event) => setKey(event.target.value)}
+          />
         </Field>
         <label>
-          <input type="checkbox" checked={clearKey} onChange={(event) => setClearKey(event.target.checked)} /> 清除现有密钥
+          <input type="checkbox" checked={clearKey} onChange={(event) => setClearKey(event.target.checked)} />{" "}
+          清除现有密钥
         </label>
       </form>
     </Dialog>

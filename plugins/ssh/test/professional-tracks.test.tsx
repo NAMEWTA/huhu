@@ -9,7 +9,9 @@ import { WorkspaceCanvas } from "../src/ui/WorkspaceCanvas.js";
 
 vi.mock("@huhu/workbench", () => ({ useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei" }) }));
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 let host: HTMLDivElement;
@@ -28,13 +30,24 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-const press = (node: HTMLElement, key: string) => act(() => void node.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key })));
+const press = (node: HTMLElement, key: string) =>
+  act(() => void node.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key })));
 
 test.each([true, false])("SSH 自定义网格按实际可分配宽度拖动，混合设备主指针为触摸 %s", async (touch) => {
-  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(any-pointer: coarse)" || query === (touch ? "(pointer: coarse)" : "(pointer: fine)") }));
+  vi.stubGlobal("matchMedia", (query: string) =>
+    Object.assign(new EventTarget(), {
+      matches: query === "(any-pointer: coarse)" || query === (touch ? "(pointer: coarse)" : "(pointer: fine)"),
+    }),
+  );
   const onResize = vi.fn(async () => {});
   const pane = { kind: "pane" } as const;
-  const tree = { kind: "split", axis: "row", firstPercent: 50, first: pane, second: { kind: "split", axis: "column", firstPercent: 50, first: pane, second: pane } } as const;
+  const tree = {
+    kind: "split",
+    axis: "row",
+    firstPercent: 50,
+    first: pane,
+    second: { kind: "split", axis: "column", firstPercent: 50, first: pane, second: pane },
+  } as const;
   await act(() =>
     root.render(
       <WorkspaceCanvas
@@ -71,7 +84,9 @@ test.each([true, false])("SSH 自定义网格按实际可分配宽度拖动，�
   Object.assign(column, { setPointerCapture: vi.fn() });
   const pointer = (type: string, clientX: number) =>
     act(async () => {
-      column.dispatchEvent(new PointerEvent(type, { pointerId: 7, isPrimary: true, bubbles: true, clientX, button: 0 }));
+      column.dispatchEvent(
+        new PointerEvent(type, { pointerId: 7, isPrimary: true, bubbles: true, clientX, button: 0 }),
+      );
     });
   await pointer("pointerdown", 302);
   await pointer("pointermove", 362);
@@ -86,7 +101,9 @@ test.each([true, false])("SSH 自定义网格按实际可分配宽度拖动，�
 
 test.each(["left", "right"] as const)("SSH 文件面板位于 %s 时键盘调宽保持方向，Home 与 End 仍可用", async (side) => {
   const save = vi.fn();
-  await act(() => root.render(<FileColumnResize label="文件面板" width={380} preview={vi.fn()} save={save} panelSide={side} />));
+  await act(() =>
+    root.render(<FileColumnResize label="文件面板" width={380} preview={vi.fn()} save={save} panelSide={side} />),
+  );
   const handle = host.querySelector<HTMLElement>('[role="separator"][data-handle="panel"]')!;
   await press(handle, "ArrowRight");
   await press(handle, "Home");
@@ -95,7 +112,8 @@ test.each(["left", "right"] as const)("SSH 文件面板位于 %s 时键盘调宽
 });
 
 test("双栏文件表给弹性名称列留足最小宽度，排序与调宽分别聚焦，紧凑表没有调宽入口", async () => {
-  const table = (compact: boolean) => act(() => root.render(<FileTable fit compact={compact} caption="目录" entries={[]} onOpen={vi.fn()} />));
+  const table = (compact: boolean) =>
+    act(() => root.render(<FileTable fit compact={compact} caption="目录" entries={[]} onOpen={vi.fn()} />));
   await table(false);
   expect(host.querySelector("table")!.style.getPropertyValue("--ssh-file-fit-min")).toBe("264px");
   const header = host.querySelector<HTMLElement>('th[aria-label="名称"]')!;

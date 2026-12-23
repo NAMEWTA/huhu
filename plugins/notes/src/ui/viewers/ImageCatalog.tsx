@@ -28,8 +28,10 @@ function asEntry(entry: VaultListEntry): CatalogEntry | null {
   if (entry.kind !== "file" || entry.protected) return null;
   const size = entry.size ?? 0;
   const choice = chooseViewer(entry.path, size);
-  if (choice.kind === "image") return { path: entry.path, name: entry.name, size, mtimeMs: entry.mtimeMs ?? 0, tooLarge: false };
-  if (choice.kind === "unknown" && choice.reason === "too-large" && choice.ext in IMAGE_MIME) return { path: entry.path, name: entry.name, size, mtimeMs: entry.mtimeMs ?? 0, tooLarge: true };
+  if (choice.kind === "image")
+    return { path: entry.path, name: entry.name, size, mtimeMs: entry.mtimeMs ?? 0, tooLarge: false };
+  if (choice.kind === "unknown" && choice.reason === "too-large" && choice.ext in IMAGE_MIME)
+    return { path: entry.path, name: entry.name, size, mtimeMs: entry.mtimeMs ?? 0, tooLarge: true };
   return null;
 }
 
@@ -74,7 +76,11 @@ export function ImageCatalog({
         }
         cursor = page.nextCursor;
       } while (alive && cursor);
-      if (alive) setListing({ key, entries: found.sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN", { numeric: true })) });
+      if (alive)
+        setListing({
+          key,
+          entries: found.sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN", { numeric: true })),
+        });
     };
     void read().catch((error: unknown) => {
       if (alive) setListing({ key, error: error instanceof Error ? error.message : String(error) });
@@ -114,7 +120,9 @@ export function ImageCatalog({
 
   useEffect(() => {
     if (!focusPath || !entries) return;
-    const tile = [...(root.current?.querySelectorAll<HTMLButtonElement>("[data-image-tile]") ?? [])].find((item) => item.dataset.imagePath === focusPath);
+    const tile = [...(root.current?.querySelectorAll<HTMLButtonElement>("[data-image-tile]") ?? [])].find(
+      (item) => item.dataset.imagePath === focusPath,
+    );
     if (tile) {
       tile.focus();
       onFocused();
@@ -157,11 +165,23 @@ export function ImageCatalog({
                   }}
                 >
                   {thumbnail && "src" in thumbnail ? (
-                    <img src={thumbnail.src} alt={entry.name} onError={() => setThumbnails((previous) => ({ ...previous, [entry.path]: { failed: true } }))} />
+                    <img
+                      src={thumbnail.src}
+                      alt={entry.name}
+                      onError={() => setThumbnails((previous) => ({ ...previous, [entry.path]: { failed: true } }))}
+                    />
                   ) : (
                     <span className="notes-image-placeholder">
                       <FileIcon name={entry.name} size={28} />
-                      <small>{entry.tooLarge ? v.imageTooLarge(limitLabel(entry.name.split(".").at(-1)?.toLowerCase() ?? "")) : thumbnail ? v.thumbnailFailed : skipped ? v.noThumbnail : v.reading}</small>
+                      <small>
+                        {entry.tooLarge
+                          ? v.imageTooLarge(limitLabel(entry.name.split(".").at(-1)?.toLowerCase() ?? ""))
+                          : thumbnail
+                            ? v.thumbnailFailed
+                            : skipped
+                              ? v.noThumbnail
+                              : v.reading}
+                      </small>
                     </span>
                   )}
                   <span className="notes-image-caption">

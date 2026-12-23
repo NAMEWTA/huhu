@@ -1,5 +1,16 @@
 import { X } from "lucide-react";
-import { useContext, useId, useLayoutEffect, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type PointerEvent, type ReactNode, type RefObject } from "react";
+import {
+  useContext,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEventHandler,
+  type KeyboardEventHandler,
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { Disclosure } from "./Disclosure.js";
 import { canRestoreOverlayFocus, NativeDialogActive } from "./host-ui.js";
@@ -42,7 +53,11 @@ export interface DialogProps {
   onKeyDown?: KeyboardEventHandler<HTMLDialogElement>;
 }
 
-const isUnfocused = (active: Element | null, dialog: HTMLDialogElement) => !active || active === dialog.ownerDocument.body || active === dialog.ownerDocument.documentElement || dialog.contains(active);
+const isUnfocused = (active: Element | null, dialog: HTMLDialogElement) =>
+  !active ||
+  active === dialog.ownerDocument.body ||
+  active === dialog.ownerDocument.documentElement ||
+  dialog.contains(active);
 
 function onBackdrop(event: PointerEvent<HTMLDialogElement>) {
   if (event.target !== event.currentTarget) return false;
@@ -50,11 +65,20 @@ function onBackdrop(event: PointerEvent<HTMLDialogElement>) {
   return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
 }
 
-function restoreFocus(dialog: HTMLDialogElement, explicit: HTMLElement | null | undefined, invoker: Element | null, fallback?: () => HTMLElement | null) {
+function restoreFocus(
+  dialog: HTMLDialogElement,
+  explicit: HTMLElement | null | undefined,
+  invoker: Element | null,
+  fallback?: () => HTMLElement | null,
+) {
   const active = dialog.ownerDocument.activeElement;
   // Native close restores its invoker. An explicit target can point to the control that owned a now-closed menu.
   const resolved = canRestoreOverlayFocus(explicit) ? explicit : fallback?.();
-  const target = canRestoreOverlayFocus(resolved) ? resolved : isUnfocused(active, dialog) && canRestoreOverlayFocus(invoker) ? invoker : null;
+  const target = canRestoreOverlayFocus(resolved)
+    ? resolved
+    : isUnfocused(active, dialog) && canRestoreOverlayFocus(invoker)
+      ? invoker
+      : null;
   if (target && target !== active) target.focus({ preventScroll: true });
 }
 
@@ -105,7 +129,8 @@ export function Dialog({
   const focusedTarget = useRef<HTMLElement | null>(null);
   const backdropPointer = useRef<number | null>(null);
   const closedBy = dismissOnBackdrop === "click" ? (open && active && !busy ? "any" : "none") : undefined;
-  const fallback = closedBy === "any" && typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElement.prototype);
+  const fallback =
+    closedBy === "any" && typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElement.prototype);
   useLayoutEffect(() => {
     backdropPointer.current = null;
   }, [fallback]);
@@ -146,11 +171,17 @@ export function Dialog({
           explicit ??
           d
             .querySelector(".hu-modal-body")
-            ?.querySelector<HTMLElement>('input:not([type=hidden]):not([hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [data-segment][contenteditable="true"]:not([aria-disabled="true"])');
+            ?.querySelector<HTMLElement>(
+              'input:not([type=hidden]):not([hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [data-segment][contenteditable="true"]:not([aria-disabled="true"])',
+            );
         if (!wasOpen) {
           invoker.current ??= d.ownerDocument.activeElement;
           // Let showModal focus the intended field directly, before it defaults to the header button.
-          const mark = target && d.contains(target) && !target.closest("[hidden], [inert], :disabled") && !target.hasAttribute("autofocus");
+          const mark =
+            target &&
+            d.contains(target) &&
+            !target.closest("[hidden], [inert], :disabled") &&
+            !target.hasAttribute("autofocus");
           if (mark) target.setAttribute("autofocus", "");
           try {
             d.showModal();
@@ -161,10 +192,17 @@ export function Dialog({
         if (!explicit && canRestoreOverlayFocus(target) && d.ownerDocument.activeElement !== target) target.focus();
       }
       setPresent(true);
-      play([bodyStart ?? { opacity: latest.current.reduced ? 0 : 0.25, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], [backdropStart ?? { opacity: 0 }, { opacity: 1 }], {
-        duration: MOTION_TOKENS.enter,
-        easing: MOTION_TOKENS.easeOut,
-      });
+      play(
+        [
+          bodyStart ?? { opacity: latest.current.reduced ? 0 : 0.25, transform: "translateY(10px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        [backdropStart ?? { opacity: 0 }, { opacity: 1 }],
+        {
+          duration: MOTION_TOKENS.enter,
+          easing: MOTION_TOKENS.easeOut,
+        },
+      );
       return;
     }
 
@@ -180,7 +218,8 @@ export function Dialog({
       d.removeAttribute("data-closing");
       d.removeAttribute("inert");
       setPresent(false);
-      if (active) restoreFocus(d, latest.current.returnFocusRef?.current, invoker.current, latest.current.resolveReturnFocus);
+      if (active)
+        restoreFocus(d, latest.current.returnFocusRef?.current, invoker.current, latest.current.resolveReturnFocus);
       if (!open) {
         invoker.current = null;
         latest.current.onClosed?.();
@@ -194,11 +233,15 @@ export function Dialog({
     d.setAttribute("data-closing", "");
     // 退出动画期间内容不再接收键盘与指针：Esc 取消之后的 Enter 不能再提交表单或危险操作。
     d.setAttribute("inert", "");
-    const exit = play([bodyStart ?? { opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(10px)" }], [backdropStart ?? { opacity: 1 }, { opacity: 0 }], {
-      duration: MOTION_TOKENS.exit,
-      easing: MOTION_TOKENS.easeExit,
-      fill: "forwards",
-    });
+    const exit = play(
+      [bodyStart ?? { opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(10px)" }],
+      [backdropStart ?? { opacity: 1 }, { opacity: 0 }],
+      {
+        duration: MOTION_TOKENS.exit,
+        easing: MOTION_TOKENS.easeExit,
+        fill: "forwards",
+      },
+    );
     if (exit.length > 0) void Promise.allSettled(exit.map((animation) => animation.finished)).then(finish);
     else finish();
   }, [open, active]);
@@ -269,7 +312,12 @@ export function Dialog({
           event.preventDefault();
           return;
         }
-        if (!event.defaultPrevented && event.target instanceof Element && event.target.closest("dialog") === event.currentTarget) onKeyDown?.(event);
+        if (
+          !event.defaultPrevented &&
+          event.target instanceof Element &&
+          event.target.closest("dialog") === event.currentTarget
+        )
+          onKeyDown?.(event);
       }}
       onPointerDown={(event) => {
         if (dismissOnBackdrop === true && onBackdrop(event)) request();
@@ -327,7 +375,16 @@ export interface FormDialogProps extends Omit<DialogProps, "children" | "actions
 }
 
 /** The body is the only scrollable area. Submit buttons in the fixed footer target the form by ID. */
-export function FormDialog({ main, aside, advanced, actions, onChange, onSubmit, wide = Boolean(aside), ...dialog }: FormDialogProps) {
+export function FormDialog({
+  main,
+  aside,
+  advanced,
+  actions,
+  onChange,
+  onSubmit,
+  wide = Boolean(aside),
+  ...dialog
+}: FormDialogProps) {
   const formId = useId();
   return (
     <Dialog {...dialog} wide={wide} actions={actions(formId)}>

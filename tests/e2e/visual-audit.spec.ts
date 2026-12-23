@@ -4,8 +4,20 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { _electron as electron, chromium, expect, test, type ElectronApplication, type Locator, type Page } from "@playwright/test";
-import { DOMAIN_AUTOMATION_ACTIONS, TASK_AUTOMATION_ACTIONS, type KnowledgeCapabilityOutput } from "../../packages/contracts/src/index.js";
+import {
+  _electron as electron,
+  chromium,
+  expect,
+  test,
+  type ElectronApplication,
+  type Locator,
+  type Page,
+} from "@playwright/test";
+import {
+  DOMAIN_AUTOMATION_ACTIONS,
+  TASK_AUTOMATION_ACTIONS,
+  type KnowledgeCapabilityOutput,
+} from "../../packages/contracts/src/index.js";
 import { startHcMachineCore } from "../../plugins/homecli/test/fixtures/hc-machine-core.js";
 import { startHcTargetWorkspaces } from "../../plugins/homecli/test/fixtures/hc-target-workspaces.js";
 import type { WorkspaceView } from "../../plugins/homecli/src/shared/workspace-layout.js";
@@ -18,7 +30,15 @@ import { rmTree, root, stopVaultCore, testEnv, withPluginChoices } from "./helpe
 import { openNoteProperties, treeFolder, treeItem, treeMenu, treeSettled } from "./helpers/tree.js";
 import { engineReady } from "./knowledge/session-slow-bridge.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "./helpers/public-workbench.js";
-import { desktopCall as call, sshSessionPanel, sshSetting, sshTool, sshSidebar, fileMore, fileRowAction } from "./ssh/workbench.js";
+import {
+  desktopCall as call,
+  sshSessionPanel,
+  sshSetting,
+  sshTool,
+  sshSidebar,
+  fileMore,
+  fileRowAction,
+} from "./ssh/workbench.js";
 
 /**
  * Linux actual-render captures for the five confirmed offline prototypes.
@@ -39,7 +59,11 @@ type Setup = {
   env?: (temp: string, defer: Cleanup) => Promise<Record<string, string>>;
 };
 
-async function openAuditApp(temp: string, env: Record<string, string> | undefined, seed: Setup["seed"]): Promise<Desktop> {
+async function openAuditApp(
+  temp: string,
+  env: Record<string, string> | undefined,
+  seed: Setup["seed"],
+): Promise<Desktop> {
   const vault = path.join(temp, "vault");
   mkdirSync(vault);
   withPluginChoices({ ledger: true, mail: true, homecli: true, safe: true, ssh: true, versioning: true }, seed)(vault);
@@ -117,7 +141,9 @@ function capture(id: string, enter: Surface, setup: Setup = {}) {
       const { page } = desktop;
       await useSurface(page);
       await engineReady(page);
-      await call(page, "settings.update", { patch: { appearance: { theme: "claude", mode: "light", fontSize: 14, motion: "reduced", density: "default" } } });
+      await call(page, "settings.update", {
+        patch: { appearance: { theme: "claude", mode: "light", fontSize: 14, motion: "reduced", density: "default" } },
+      });
       await page.reload();
       await engineReady(page);
       await expect(page.locator("html")).toHaveAttribute("data-theme", "claude");
@@ -163,11 +189,16 @@ function capture(id: string, enter: Surface, setup: Setup = {}) {
   });
 }
 
-const button = (surface: Page | Locator, name: string | RegExp) => surface.getByRole("button", { name, exact: typeof name === "string" });
-const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name, exact: typeof name === "string" });
-const tab = (surface: Page | Locator, name: string | RegExp) => surface.getByRole("tab", { name, exact: typeof name === "string" });
-const menuItem = (surface: Page | Locator, name: string | RegExp) => surface.getByRole("menuitem", { name, exact: typeof name === "string" });
-const enterModule = (page: Page, name: string) => button(page.getByRole("navigation", { name: "功能图标栏" }), name).click();
+const button = (surface: Page | Locator, name: string | RegExp) =>
+  surface.getByRole("button", { name, exact: typeof name === "string" });
+const dialog = (page: Page, name: string | RegExp) =>
+  page.getByRole("dialog", { name, exact: typeof name === "string" });
+const tab = (surface: Page | Locator, name: string | RegExp) =>
+  surface.getByRole("tab", { name, exact: typeof name === "string" });
+const menuItem = (surface: Page | Locator, name: string | RegExp) =>
+  surface.getByRole("menuitem", { name, exact: typeof name === "string" });
+const enterModule = (page: Page, name: string) =>
+  button(page.getByRole("navigation", { name: "功能图标栏" }), name).click();
 const confirm = async (surface: Locator) => {
   await expect(surface).toBeVisible();
 };
@@ -181,7 +212,10 @@ const notesSeed: Setup = {
   seed(vault) {
     mkdirSync(path.join(vault, "Docs"));
     writeFileSync(path.join(vault, releasePath), `# 发布流程\n\n${releaseText}\n\n记录任务结果。\n`);
-    writeFileSync(path.join(vault, noteTitle), "---\ntags: [入门, 示例]\n状态: 在用\n日期: 2026-11-29\n---\n\n# 欢迎使用 HUHU\n\n正文中的 #入门 #示例 是普通文本。\n");
+    writeFileSync(
+      path.join(vault, noteTitle),
+      "---\ntags: [入门, 示例]\n状态: 在用\n日期: 2026-11-29\n---\n\n# 欢迎使用 HUHU\n\n正文中的 #入门 #示例 是普通文本。\n",
+    );
     writeFileSync(path.join(vault, deleteTitle), "# 待删除副本\n");
   },
 };
@@ -327,7 +361,15 @@ async function mailAccount({ page, defer }: Audit) {
   defer(imap.close);
   const address = { host: "127.0.0.1", port: imap.port, security: "none" };
   const { setupId } = await call<{ setupId: string }>(page, "mail.accounts.testConnection", {
-    settings: { provider: "custom_imap", email: "reader@example.test", label: accountLabel, auth: "password", imap: address, smtpEnabled: false, smtp: address },
+    settings: {
+      provider: "custom_imap",
+      email: "reader@example.test",
+      label: accountLabel,
+      auth: "password",
+      imap: address,
+      smtpEnabled: false,
+      smtp: address,
+    },
     password: "visual-audit-loopback",
   });
   const { accountId } = await call<{ accountId: string }>(page, "mail.accounts.save", { setupId, folders: ["INBOX"] });
@@ -419,7 +461,12 @@ test.describe("已确认工作台修复", () => {
         await page.getByTestId("notes-section-tags").click();
         const list = page.getByTestId("notes-explorer-tree");
         if (empty) await expect(list.getByTestId("note-item")).toHaveCount(0);
-        else await expect(list.locator(".notes-search-tree-line").filter({ has: page.getByTestId("note-item").filter({ hasText: "欢迎使用 HUHU" }) })).toContainText("入门");
+        else
+          await expect(
+            list
+              .locator(".notes-search-tree-line")
+              .filter({ has: page.getByTestId("note-item").filter({ hasText: "欢迎使用 HUHU" }) }),
+          ).toContainText("入门");
       },
       empty ? {} : notesSeed,
     );
@@ -542,7 +589,21 @@ test.describe("已确认工作台修复", () => {
     capture(
       `ux-tabs-${state}`,
       async ({ page }) => {
-        for (const name of ["知识库", "任务", "账本", "邮件", "自动化", "远程连接", "HomeCLI", "能力网关", "插件中心", "设置", "版本历史", "健康中心", "保险箱"]) {
+        for (const name of [
+          "知识库",
+          "任务",
+          "账本",
+          "邮件",
+          "自动化",
+          "远程连接",
+          "HomeCLI",
+          "能力网关",
+          "插件中心",
+          "设置",
+          "版本历史",
+          "健康中心",
+          "保险箱",
+        ]) {
           await enterModule(page, name);
         }
         const strip = page.getByTestId("workbench-tabs");
@@ -653,10 +714,18 @@ const homeDirectory = "/home/wta/projects/huhu";
 const homeAddress = "ubuntu26/t23z";
 
 function coreSetup(core: { endpoint: string; close(): Promise<void> }): Record<string, string> {
-  return { HUHU_HOMECLI_CORE_ENDPOINT: core.endpoint, HUHU_HOMECLI_CORE_SESSION: "visual-audit", HUHU_HOMECLI_ISOLATED_CORE: "1" };
+  return {
+    HUHU_HOMECLI_CORE_ENDPOINT: core.endpoint,
+    HUHU_HOMECLI_CORE_SESSION: "visual-audit",
+    HUHU_HOMECLI_ISOLATED_CORE: "1",
+  };
 }
 
-function homeCapture<T extends Awaited<ReturnType<typeof startHcMachineCore>>>(id: string, start: () => Promise<T>, drive: (audit: Audit, core: T) => Promise<void>) {
+function homeCapture<T extends Awaited<ReturnType<typeof startHcMachineCore>>>(
+  id: string,
+  start: () => Promise<T>,
+  drive: (audit: Audit, core: T) => Promise<void>,
+) {
   let core: T;
   capture(id, (audit) => drive(audit, core), {
     async env(_temp, defer) {
@@ -668,10 +737,19 @@ function homeCapture<T extends Awaited<ReturnType<typeof startHcMachineCore>>>(i
 }
 
 async function addMachine(page: Page, name: string) {
-  await call(page, "homecli.machines.add", { id: `hc-terminal-${randomUUID()}`, target: { kind: "via", name, command: "/fixture" }, interactive: false });
+  await call(page, "homecli.machines.add", {
+    id: `hc-terminal-${randomUUID()}`,
+    target: { kind: "via", name, command: "/fixture" },
+    interactive: false,
+  });
 }
 
-async function seedTarget(page: Page, core: Awaited<ReturnType<typeof startHcMachineCore>>, name: string, agent = false) {
+async function seedTarget(
+  page: Page,
+  core: Awaited<ReturnType<typeof startHcMachineCore>>,
+  name: string,
+  agent = false,
+) {
   await addMachine(page, name);
   const space = await call<{ id: string; revision: number }>(page, "homecli.workspaces.save", {
     machineId: `host-${name}`,
@@ -680,12 +758,26 @@ async function seedTarget(page: Page, core: Awaited<ReturnType<typeof startHcMac
   });
   const scope = { spaceId: space.id, spaceRevision: space.revision };
   const layout = await call<WorkspaceView>(page, "homecli.layout.get", scope);
-  await call(page, "homecli.workspaces.launch", { ...scope, baseVersion: layout.version, target: { kind: "tab" }, provider: "shell", id: `hc-terminal-${randomUUID()}` });
+  await call(page, "homecli.workspaces.launch", {
+    ...scope,
+    baseVersion: layout.version,
+    target: { kind: "tab" },
+    provider: "shell",
+    id: `hc-terminal-${randomUUID()}`,
+  });
   if (agent) {
     const parent = core.terminals.get(`${name}/t3`)!;
     const time = Date.now();
     Object.assign(parent, { title: "同名 Agent", status: { state: "blocked", app: "codex" }, status_ms: time });
-    core.terminals.set(`${name}/t9`, { ...parent, address: `${name}/t9`, title: "原 Agent 的子项", parent: parent.address, pid: 4890, labels: {}, status: { state: "working", app: "pi" } });
+    core.terminals.set(`${name}/t9`, {
+      ...parent,
+      address: `${name}/t9`,
+      title: "原 Agent 的子项",
+      parent: parent.address,
+      pid: 4890,
+      labels: {},
+      status: { state: "working", app: "pi" },
+    });
   }
 }
 
@@ -731,7 +823,16 @@ async function runtimeGate(page: Page, phase: "failed" | "download") {
 }
 
 test.describe("#19 homecli", () => {
-  for (const state of ["sidebar", "sidebar-collapsed", "empty", "workbench", "commands", "goto", "theme", "narrow"] as const) {
+  for (const state of [
+    "sidebar",
+    "sidebar-collapsed",
+    "empty",
+    "workbench",
+    "commands",
+    "goto",
+    "theme",
+    "narrow",
+  ] as const) {
     homeCapture(`h19-${state}`, startHcMachineCore, async ({ page }) => {
       if (state === "workbench") await addMachine(page, "ubuntu26");
       if (state === "sidebar") await addMachine(page, "ubuntu26");
@@ -761,7 +862,14 @@ test.describe("#19 homecli", () => {
   }
   homeCapture("h19-gate", startHcMachineCore, async ({ page }) => runtimeGate(page, "failed"));
   homeCapture("h19-gate-installing", startHcMachineCore, async ({ page }) => runtimeGate(page, "download"));
-  for (const state of ["gate-offline", "machine-add", "machine-recovery", "machine-settings", "runtime", "new-space"] as const) {
+  for (const state of [
+    "gate-offline",
+    "machine-add",
+    "machine-recovery",
+    "machine-settings",
+    "runtime",
+    "new-space",
+  ] as const) {
     homeCapture(`h19-${state}`, startHcMachineCore, async ({ page }, core) => {
       if (state === "gate-offline" || state === "machine-recovery" || state === "machine-settings") {
         for (const [name, status] of [
@@ -793,16 +901,35 @@ test.describe("#19 homecli", () => {
           await button(machines, "添加机器").click();
           await confirm(machines.getByLabel("连接方式"));
         } else {
-          await expect(machines.getByTestId("homecli-machine-entry").filter({ hasText: "edge-pi" }).locator(".homecli-machine-summary button")).toContainText("未连接");
+          await expect(
+            machines
+              .getByTestId("homecli-machine-entry")
+              .filter({ hasText: "edge-pi" })
+              .locator(".homecli-machine-summary button"),
+          ).toContainText("未连接");
         }
       }
     });
   }
-  for (const state of ["launch-menu", "split", "pane-menu", "agents", "agent-terminal", "history", "files", "changes", "changes-confirm", "worktree", "close", "same-path"] as const) {
+  for (const state of [
+    "launch-menu",
+    "split",
+    "pane-menu",
+    "agents",
+    "agent-terminal",
+    "history",
+    "files",
+    "changes",
+    "changes-confirm",
+    "worktree",
+    "close",
+    "same-path",
+  ] as const) {
     homeCapture(`h19-${state}`, startHcTargetWorkspaces, async ({ page }, core) => {
       await seedTarget(page, core, "box", true);
       if (state === "same-path") await seedTarget(page, core, "lab", true);
-      if (state === "changes" || state === "changes-confirm") core.write("host-box", "app/readme.txt", "核对工作台变更\n");
+      if (state === "changes" || state === "changes-confirm")
+        core.write("host-box", "app/readme.txt", "核对工作台变更\n");
       await homeCli(page);
       await home(page)
         .getByTestId("homecli-space-item")
@@ -820,7 +947,10 @@ test.describe("#19 homecli", () => {
       } else if (state === "worktree") {
         const item = home(page).getByTestId("homecli-space-item").filter({ hasText: "项目 box" });
         await item.click({ button: "right" });
-        await page.getByRole("menu", { name: "项目 box 的 Space 操作" }).getByRole("menuitem", { name: "新建 Git 工作树…" }).click();
+        await page
+          .getByRole("menu", { name: "项目 box 的 Space 操作" })
+          .getByRole("menuitem", { name: "新建 Git 工作树…" })
+          .click();
         await confirm(page.getByRole("complementary", { name: "工作区文件" }));
         await confirm(page.getByLabel(/新分支|分支名称/));
       } else if (state === "files" || state === "changes" || state === "changes-confirm") {
@@ -841,7 +971,10 @@ test.describe("#19 homecli", () => {
         await button(home(page), "新建会话").click();
         await confirm(dialog(page, "新建会话").getByRole("group", { name: "程序" }));
       } else if (state === "close") {
-        await home(page).getByTestId("homecli-workspace-tabstrip").getByRole("tab", { selected: true }).press("Shift+F10");
+        await home(page)
+          .getByTestId("homecli-workspace-tabstrip")
+          .getByRole("tab", { selected: true })
+          .press("Shift+F10");
         await confirm(menuItem(page, "全部关闭"));
       } else if (state === "split") {
         await home(page).getByTestId("workspace-split-right").filter({ visible: true }).first().click();
@@ -879,7 +1012,15 @@ const sshPassword = "visual-audit-loopback";
 const sshTrust = (page: Page) => page.getByTestId("hostkey-dialog");
 const openSsh = (page: Page) => enterModule(page, "远程连接");
 
-async function saveSshHost(page: Page, port: number, name = sshHostName, password = sshPassword, jumpHostIds: string[] = [], host = "127.0.0.1", user = "fixture") {
+async function saveSshHost(
+  page: Page,
+  port: number,
+  name = sshHostName,
+  password = sshPassword,
+  jumpHostIds: string[] = [],
+  host = "127.0.0.1",
+  user = "fixture",
+) {
   return call<{ hostId: string }>(page, "ssh.hosts.configure", {
     name,
     host,
@@ -898,7 +1039,11 @@ async function selectSshHost(page: Page, name: string) {
     .first()
     .click();
 }
-async function startSsh({ page, defer }: Audit, options: Parameters<typeof startFakeSsh>[0] = {}, password = sshPassword) {
+async function startSsh(
+  { page, defer }: Audit,
+  options: Parameters<typeof startFakeSsh>[0] = {},
+  password = sshPassword,
+) {
   const server = await startFakeSsh({ password: sshPassword, ...options });
   defer(server.close);
   server.fs.files.set("/home/test/README.md", Buffer.from("# 测试远端目录\n"));
@@ -927,12 +1072,22 @@ async function sshFiles(audit: Audit, connected = false) {
 }
 async function topology(audit: Audit, mode: "normal" | "otp" | "offline" | "route" = "normal") {
   const { page, defer } = audit;
-  const topo = await startWorkbenchTopology(mode === "otp" ? { C: { keyboardRounds: [[{ text: "动态口令", echo: false, answer: "123456" }]] } } : {});
+  const topo = await startWorkbenchTopology(
+    mode === "otp" ? { C: { keyboardRounds: [[{ text: "动态口令", echo: false, answer: "123456" }]] } } : {},
+  );
   defer(topo.close);
   const ids: string[] = [];
   for (const node of topo.nodes) {
     const jump = ids.at(-1);
-    const { hostId } = await saveSshHost(page, node.port, node.name, node.password, jump ? [jump] : [], node.host, node.user);
+    const { hostId } = await saveSshHost(
+      page,
+      node.port,
+      node.name,
+      node.password,
+      jump ? [jump] : [],
+      node.host,
+      node.user,
+    );
     ids.push(hostId);
   }
   if (mode === "offline") await topo.nodes[2]!.server.close();
@@ -992,7 +1147,9 @@ test.describe("#20 SSH", () => {
           }
         }
       },
-      state === "storage" ? { env: async (temp) => ({ DBUS_SESSION_BUS_ADDRESS: "unix:path=" + path.join(temp, "absent-session-bus") }) } : {},
+      state === "storage"
+        ? { env: async (temp) => ({ DBUS_SESSION_BUS_ADDRESS: "unix:path=" + path.join(temp, "absent-session-bus") }) }
+        : {},
     );
   }
   capture("s20-quick", async ({ page }) => {
@@ -1081,7 +1238,18 @@ test.describe("#20 SSH", () => {
   capture("s20-session", async (audit) => {
     await connectedSsh(audit);
   });
-  for (const state of ["split", "split-menu", "files-drawer", "drawer-closed", "editor", "editor-conflict", "independent-files", "disconnected", "tunnels", "tunnel-conflict"] as const) {
+  for (const state of [
+    "split",
+    "split-menu",
+    "files-drawer",
+    "drawer-closed",
+    "editor",
+    "editor-conflict",
+    "independent-files",
+    "disconnected",
+    "tunnels",
+    "tunnel-conflict",
+  ] as const) {
     capture(`s20-${state}`, async (audit) => {
       const { page, defer } = audit;
       const server = await connectedSsh(audit);
@@ -1107,7 +1275,9 @@ test.describe("#20 SSH", () => {
         await confirm(editor);
         if (state === "tunnel-conflict") {
           const local = createServer();
-          defer(() => new Promise<void>((resolve, reject) => local.close((error) => (error ? reject(error) : resolve()))));
+          defer(
+            () => new Promise<void>((resolve, reject) => local.close((error) => (error ? reject(error) : resolve()))),
+          );
           await new Promise<void>((resolve, reject) => {
             local.once("error", reject);
             local.listen(0, "127.0.0.1", resolve);
@@ -1227,7 +1397,10 @@ async function registerReleaseSource(page: Page) {
   });
 }
 async function seedMemory(page: Page) {
-  const result = await call<KnowledgeCapabilityOutput<"knowledge.search">>(page, "knowledge.search", { view: "raw", query: releaseText });
+  const result = await call<KnowledgeCapabilityOutput<"knowledge.search">>(page, "knowledge.search", {
+    view: "raw",
+    query: releaseText,
+  });
   const source = result.hits[0];
   if (!source) throw new Error("知识库样例原句未被索引");
   const saved = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", {
@@ -1247,7 +1420,12 @@ async function openMemory(page: Page) {
 async function knowledgeModel({ page, defer }: Audit) {
   const provider = await wikiModel();
   defer(provider.close);
-  await call(page, "knowledge.model.configure", { endpoint: provider.endpoint, model: "wiki-fixture", enabled: true, expectedRevision: null });
+  await call(page, "knowledge.model.configure", {
+    endpoint: provider.endpoint,
+    model: "wiki-fixture",
+    enabled: true,
+    expectedRevision: null,
+  });
 }
 const wiki = (page: Page) => notes(page).getByRole("tabpanel", { name: "Wiki", exact: true });
 async function openWiki(audit: Audit, build: boolean) {
@@ -1263,9 +1441,13 @@ async function openWiki(audit: Audit, build: boolean) {
   if (build) {
     await button(wiki(page), "立即更新").click();
     await expect
-      .poll(async () => (await call<KnowledgeCapabilityOutput<"wiki.status">>(page, "wiki.status", {})).latestAttempt?.state, {
-        timeout: 16_000,
-      })
+      .poll(
+        async () =>
+          (await call<KnowledgeCapabilityOutput<"wiki.status">>(page, "wiki.status", {})).latestAttempt?.state,
+        {
+          timeout: 16_000,
+        },
+      )
       .toBe("success");
   }
   await confirm(wiki(page));
@@ -1293,7 +1475,10 @@ test.describe("#18 知识库", () => {
           await tab(page.getByTestId("note-inspector"), "来源").click();
           await confirm(page.getByRole("region", { name: "来源详情" }));
         } else {
-          const line = page.getByTestId("markdown-editor").locator(".ProseMirror").getByText(releaseText, { exact: true });
+          const line = page
+            .getByTestId("markdown-editor")
+            .locator(".ProseMirror")
+            .getByText(releaseText, { exact: true });
           await line.click();
           await page.keyboard.press("Home");
           await page.keyboard.press("Shift+End");
@@ -1304,7 +1489,15 @@ test.describe("#18 知识库", () => {
       notesSeed,
     );
   }
-  for (const state of ["memory-list", "memory-detail", "evidence", "timeline", "correct", "forget", "restored-tombstone"] as const) {
+  for (const state of [
+    "memory-list",
+    "memory-detail",
+    "evidence",
+    "timeline",
+    "correct",
+    "forget",
+    "restored-tombstone",
+  ] as const) {
     capture(
       `k18-${state}`,
       async ({ page, vault, temp }) => {
@@ -1327,7 +1520,10 @@ test.describe("#18 知识库", () => {
           if (!item.path) throw new Error("样例记忆没有受管路径");
           await call(page, "notes.delete", { path: item.path });
           await call(page, "memory.forget", { mode: "apply", ref: item.ref, expectedRevision: item.revision });
-          renameSync(path.join(temp, "xdg-data", "Trash", "files", path.basename(item.path)), path.join(vault, item.path));
+          renameSync(
+            path.join(temp, "xdg-data", "Trash", "files", path.basename(item.path)),
+            path.join(vault, item.path),
+          );
           await button(notes(page), "返回文档").click();
           await treeSettled(page);
           await expect(treeItem(page, path.basename(item.path))).toHaveCount(0);
@@ -1351,7 +1547,8 @@ test.describe("#18 知识库", () => {
       `k18-${id}`,
       async ({ page }) => {
         if (id === "skills") await registerReleaseSource(page);
-        if (id === "review") await call(page, "memory.propose", { statement: "独立待审核条目", type: "fact", scope: {} });
+        if (id === "review")
+          await call(page, "memory.propose", { statement: "独立待审核条目", type: "fact", scope: {} });
         else await seedMemory(page);
         await openNotes(page);
         if (id === "skills") {
@@ -1362,7 +1559,11 @@ test.describe("#18 知识库", () => {
           await form.getByLabel("技能 Markdown").fill("# 发布复核\n\n执行前复核配置。");
           await button(form, "提交草案").click();
           await expect(form).toBeHidden();
-          await confirm(memory(page).getByRole("region", { name: "技能审核详情" }).getByRole("heading", { name: "发布复核", exact: true }));
+          await confirm(
+            memory(page)
+              .getByRole("region", { name: "技能审核详情" })
+              .getByRole("heading", { name: "发布复核", exact: true }),
+          );
           return;
         }
         await memoryView(page, label);
@@ -1408,8 +1609,14 @@ test.describe("#18 知识库", () => {
         ],
       });
       const resources = { "knowledge.scopes": [scope.scopeId, readOnlyScope.scopeId] };
-      const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", { resources });
-      await call(page, "gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
+      const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", {
+        resources,
+      });
+      await call(page, "gateway.policy.update", {
+        resources,
+        expectedRevision: preview.revision,
+        catalogRevision: preview.catalogRevision,
+      });
       await guest.reload();
       await expect(guest.locator("html")).toHaveAttribute("data-theme", "claude");
       await expect(guest.locator("html")).toHaveAttribute("data-mode", "light");
@@ -1452,7 +1659,11 @@ test.describe("#18 知识库", () => {
           await confirm(wiki(page).getByRole("list", { name: "构建阶段" }));
         } else {
           await button(directory, state === "home" ? "总览" : "铜湾").click();
-          await confirm(state === "home" ? wiki(page).getByRole("heading", { name: "Wiki 首页" }) : wiki(page).getByRole("article", { name: "铜湾" }));
+          await confirm(
+            state === "home"
+              ? wiki(page).getByRole("heading", { name: "Wiki 首页" })
+              : wiki(page).getByRole("article", { name: "铜湾" }),
+          );
         }
       },
       wikiSeed,
@@ -1509,7 +1720,12 @@ test.describe("#18 知识库", () => {
     "k18-readonly",
     async ({ page, vault }) => {
       await registerReleaseSource(page);
-      expect(await page.evaluate((location) => window.huhuHost.vault.open(location, { kind: "open", readOnly: true }), vault)).toMatchObject({ ok: true });
+      expect(
+        await page.evaluate(
+          (location) => window.huhuHost.vault.open(location, { kind: "open", readOnly: true }),
+          vault,
+        ),
+      ).toMatchObject({ ok: true });
       await page.reload();
       await engineReady(page);
       expect(await call(page, "vault.info", {})).toMatchObject({ readOnly: true });
@@ -1614,7 +1830,12 @@ test.describe("v001 修复", () => {
   capture("v001-tasks-status", async ({ page }) => taskStatus(page, true));
   capture("v001-tasks-detail", async ({ page }) => {
     await taskList(page);
-    await tasks(page).getByTestId("task-row").filter({ hasText: taskTitle }).first().getByText(taskTitle, { exact: true }).click();
+    await tasks(page)
+      .getByTestId("task-row")
+      .filter({ hasText: taskTitle })
+      .first()
+      .getByText(taskTitle, { exact: true })
+      .click();
     await confirm(page.getByTestId("task-detail"));
   });
 
@@ -1627,11 +1848,37 @@ test.describe("v001 修复", () => {
           const [command, , script, , directory] = params.argv as unknown[];
           let stdout: string;
           if (command === "uname") stdout = "Linux x86_64\n";
-          else if (command === "/bin/sh" && typeof script === "string" && script.startsWith("CDPATH=") && directory === homeDirectory) stdout = homeDirectory + "\n";
-          else if (command === "git" && params.cwd === homeDirectory && params.argv.slice(-2).join(" ") === "rev-parse --is-inside-work-tree") {
-            return { result: { code: 128, stdout: "", stderr: Buffer.from("fatal: not a git repository").toString("base64"), truncated: false, timed_out: false } };
+          else if (
+            command === "/bin/sh" &&
+            typeof script === "string" &&
+            script.startsWith("CDPATH=") &&
+            directory === homeDirectory
+          )
+            stdout = homeDirectory + "\n";
+          else if (
+            command === "git" &&
+            params.cwd === homeDirectory &&
+            params.argv.slice(-2).join(" ") === "rev-parse --is-inside-work-tree"
+          ) {
+            return {
+              result: {
+                code: 128,
+                stdout: "",
+                stderr: Buffer.from("fatal: not a git repository").toString("base64"),
+                truncated: false,
+                timed_out: false,
+              },
+            };
           } else return;
-          return { result: { code: 0, stdout: Buffer.from(stdout).toString("base64"), stderr: "", truncated: false, timed_out: false } };
+          return {
+            result: {
+              code: 0,
+              stdout: Buffer.from(stdout).toString("base64"),
+              stderr: "",
+              truncated: false,
+              timed_out: false,
+            },
+          };
         }),
       async ({ page }, core) => {
         await addMachine(page, "ubuntu26");
@@ -1653,12 +1900,17 @@ test.describe("v001 修复", () => {
             await button(save, "保存并打开").click();
             await expect(save).toBeHidden();
             await confirm(host.getByTestId("homecli-space-item").filter({ hasText: "huhu" }));
-            expect(await call(page, "homecli.workspaces.list", { machineId: "host-ubuntu26" })).toEqual([expect.objectContaining({ name: "huhu", root: homeDirectory, machineId: "host-ubuntu26" })]);
+            expect(await call(page, "homecli.workspaces.list", { machineId: "host-ubuntu26" })).toEqual([
+              expect.objectContaining({ name: "huhu", root: homeDirectory, machineId: "host-ubuntu26" }),
+            ]);
             return;
           }
         } else {
           await button(home(page), "全部会话").click();
-          await button(home(page).getByRole("region", { name: "全部会话", exact: true }), new RegExp(homeTitle)).click();
+          await button(
+            home(page).getByRole("region", { name: "全部会话", exact: true }),
+            new RegExp(homeTitle),
+          ).click();
         }
         await confirm(currentTerminal);
         const terminal = currentTerminal.getByTestId("terminal-view");
@@ -1684,7 +1936,22 @@ test.describe("v001 修复", () => {
     );
   }
 
-  for (const state of ["files-drawer", "address", "bookmarks", "more-menu", "hidden", "batch", "archive", "backend", "forwarding", "monitor", "transfers", "standalone", "runtime", "shared-tools"] as const) {
+  for (const state of [
+    "files-drawer",
+    "address",
+    "bookmarks",
+    "more-menu",
+    "hidden",
+    "batch",
+    "archive",
+    "backend",
+    "forwarding",
+    "monitor",
+    "transfers",
+    "standalone",
+    "runtime",
+    "shared-tools",
+  ] as const) {
     capture(`v001-ssh-${state}`, async (audit) => {
       const { page } = audit;
       const files = await sshFiles(audit);

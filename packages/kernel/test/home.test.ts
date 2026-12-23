@@ -15,7 +15,12 @@ function setup(start = "2026-11-11T10:00:00Z", zone = "UTC") {
   dirs.push(dir);
   const clock = { t: new Date(start).getTime(), zone };
   const settings = { automations: true };
-  const store = new HomeStore({ dir, now: () => new Date(clock.t), zone: () => clock.zone, deadlineAvailable: () => settings.automations });
+  const store = new HomeStore({
+    dir,
+    now: () => new Date(clock.t),
+    zone: () => clock.zone,
+    deadlineAvailable: () => settings.automations,
+  });
   return {
     dir,
     store,
@@ -68,7 +73,11 @@ describe("专注计时", () => {
     store.focusAction("start");
     const deadlines = store.focusDeadline();
     const original = deadlines.current()!;
-    const write = () => ({ planId: original.planId, expectedRevision: deadlines.current()!.revision, intentId: randomUUID() });
+    const write = () => ({
+      planId: original.planId,
+      expectedRevision: deadlines.current()!.revision,
+      intentId: randomUUID(),
+    });
     const extended = new Date(clock.t + 30 * 60_000).toISOString();
     deadlines.change({ ...write(), change: "reschedule", trigger: { kind: "once", scheduledFor: extended } });
     expect(store.focus()).toMatchObject({ remainingSec: 1800, endsAt: extended });
@@ -144,7 +153,14 @@ describe("习惯", () => {
 describe("损坏的数据", () => {
   test("习惯文件里个别条目损坏：只丢弃该条，其余保留；整个文件损坏时覆盖前留副本", () => {
     const { dir, store } = setup();
-    writeFileSync(path.join(dir, "habits.json"), JSON.stringify({ dateKey: "2026-11-11", habits: [{ id: "a", title: "喝水" }, { id: "b" }, 7], doneToday: ["a", 3] }));
+    writeFileSync(
+      path.join(dir, "habits.json"),
+      JSON.stringify({
+        dateKey: "2026-11-11",
+        habits: [{ id: "a", title: "喝水" }, { id: "b" }, 7],
+        doneToday: ["a", 3],
+      }),
+    );
     expect(store.habits().habits).toEqual([{ id: "a", title: "喝水", done: true }]);
     writeFileSync(path.join(dir, "habits.json"), "{坏的");
     store.habitsAction({ action: "add", title: "读书" });

@@ -24,7 +24,8 @@ export function parseWikiLinks(markdown: string): WikiLink[] {
     const raw = m[1] ?? "";
     const [left = "", alias] = raw.split("|", 2) as [string, string | undefined];
     const [target = "", heading] = left.split("#", 2) as [string, string | undefined];
-    if (target.trim()) out.push({ target: target.trim(), alias: alias?.trim() || null, heading: heading?.trim() || null });
+    if (target.trim())
+      out.push({ target: target.trim(), alias: alias?.trim() || null, heading: heading?.trim() || null });
   }
   return out;
 }

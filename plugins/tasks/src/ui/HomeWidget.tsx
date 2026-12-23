@@ -2,7 +2,15 @@ import { ContentButton } from "@huhu/ui/controls";
 import { t } from "./i18n.js";
 import type { Settings, TaskDto } from "@huhu/contracts";
 import { Badge, Button, EmptyState, IconButton, MOTION_TOKENS, Segmented, Select, useMotionPolicy } from "@huhu/ui";
-import { HomeTaskCardContext, requestOpenTask, useQuickActions, useCapability, useDiscoveredCapabilities, WidgetReadStatus, type HomeWidgetContribution } from "@huhu/workbench";
+import {
+  HomeTaskCardContext,
+  requestOpenTask,
+  useQuickActions,
+  useCapability,
+  useDiscoveredCapabilities,
+  WidgetReadStatus,
+  type HomeWidgetContribution,
+} from "@huhu/workbench";
 import { ArrowRight, Check, ChevronRight, ListTodo, Plus, Square } from "lucide-react";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { inCategory } from "../shared/categories.js";
@@ -23,7 +31,8 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
   const card = useContext(HomeTaskCardContext);
   const reportCount = card?.reportCount;
   const { reduced } = useMotionPolicy();
-  const { changes, changeStatus, earlyCompletion, cancelEarlyCompletion, confirmEarlyCompletion, retryStatusReads } = useTaskStatusChanges();
+  const { changes, changeStatus, earlyCompletion, cancelEarlyCompletion, confirmEarlyCompletion, retryStatusReads } =
+    useTaskStatusChanges();
   const create = useQuickActions().find((action) => action.id === "tasks.new");
   // Share the exact cache entry reread by useTaskStatusChanges after a write or conflict.
   const tasks = useCapability<TaskDto[]>("tasks.list", { category: "all" });
@@ -38,7 +47,11 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
   const { refetch } = tasks;
   const reread = useCallback(() => void refetch(), [refetch]);
   useTaskDayRefresh(today, reread);
-  const canComplete = vault.isSuccess && !vault.data.readOnly && capabilities.isSuccess && capabilities.data.some(({ name }) => name === "tasks.setStatus");
+  const canComplete =
+    vault.isSuccess &&
+    !vault.data.readOnly &&
+    capabilities.isSuccess &&
+    capabilities.data.some(({ name }) => name === "tasks.setStatus");
   const isCompleting = (task: TaskDto) => {
     const change = changes.get(task.id);
     return change?.next === "completed" && !change.failed;
@@ -108,7 +121,13 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
               { value: "today", label: "今天" },
             ]}
           />
-          <IconButton icon={Plus} label="添加任务" aria-description={!create ? "当前无法新建任务，请检查插件及写入权限。" : undefined} disabled={!create} onClick={(event) => create?.open(event.currentTarget)} />
+          <IconButton
+            icon={Plus}
+            label="添加任务"
+            aria-description={!create ? "当前无法新建任务，请检查插件及写入权限。" : undefined}
+            disabled={!create}
+            onClick={(event) => create?.open(event.currentTarget)}
+          />
         </div>
       </div>
       {error ? (
@@ -178,11 +197,19 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
   );
 }
 
-export function TasksHomeWidgetConfig({ config, onChange, disabled }: ComponentProps<NonNullable<HomeWidgetContribution["configure"]>>) {
+export function TasksHomeWidgetConfig({
+  config,
+  onChange,
+  disabled,
+}: ComponentProps<NonNullable<HomeWidgetContribution["configure"]>>) {
   return (
     <label className="row">
       显示任务
-      <Select disabled={disabled} value={taskFilter(config)} onChange={(event) => onChange({ filter: event.target.value })}>
+      <Select
+        disabled={disabled}
+        value={taskFilter(config)}
+        onChange={(event) => onChange({ filter: event.target.value })}
+      >
         <option value="all">全部待办</option>
         <option value="today">今日</option>
       </Select>

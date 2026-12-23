@@ -26,7 +26,11 @@ async function withNotes(run: (engine: Awaited<ReturnType<typeof ledgerEngine>>)
 }
 
 async function bookFixture({ call }: Pick<Awaited<ReturnType<typeof ledgerEngine>>, "call">) {
-  const book = await call<Book>("ledger.books.create", { name: "日常账本", defaultCurrency: "CNY", firstAccount: { name: "钱包" } });
+  const book = await call<Book>("ledger.books.create", {
+    name: "日常账本",
+    defaultCurrency: "CNY",
+    firstAccount: { name: "钱包" },
+  });
   const ref = { bookId: book.id };
   const accounts = () => call<AccountsView>("ledger.accounts.list", ref);
   const version = async () => ({ ...ref, expectedRevision: (await accounts()).book.revision });
@@ -62,7 +66,19 @@ test("关联真实笔记和档案，沿原身份打开，关闭知识库或缺�
     const record = await expense();
     const [budget] = await call<Budget[]>("ledger.budgets.saveBatch", {
       ...(await version()),
-      budgets: [{ definition: { type: "fixed", name: "日用", month: "2026-02", currency: "CNY", direction: "expense", limitMinor: "3000", categoryIds: [] } }],
+      budgets: [
+        {
+          definition: {
+            type: "fixed",
+            name: "日用",
+            month: "2026-02",
+            currency: "CNY",
+            direction: "expense",
+            limitMinor: "3000",
+            categoryIds: [],
+          },
+        },
+      ],
     });
     const note = await call<{ path: string; id: string }>("notes.create", { name: "采购清单", body: "# 采购清单" });
     await call("archives.types.save", { name: "财务", fields: [] });
@@ -70,12 +86,17 @@ test("关联真实笔记和档案，沿原身份打开，关闭知识库或缺�
     const bookOwner = { kind: "book" } as const;
     const budgetOwner = { kind: "budget", id: budget!.id } as const;
     const recordOwner = { kind: "record", id: record.id } as const;
-    const link = async (owner: Reference["owner"], resource: Pick<Reference["resource"], "kind" | "path">) => call<Reference>("ledger.references.link", { ...(await version()), owner, resource });
+    const link = async (owner: Reference["owner"], resource: Pick<Reference["resource"], "kind" | "path">) =>
+      call<Reference>("ledger.references.link", { ...(await version()), owner, resource });
     const archiveLink = await link(bookOwner, { kind: "archive", path: archive.path });
     const noteLink = await link(recordOwner, { kind: "note", path: note.path });
     const budgetLink = await link(budgetOwner, { kind: "note", path: note.path });
-    const open = (owner: Reference["owner"], referenceId: string) => call("ledger.references.open", { ...ref, owner, referenceId });
-    expect(await open(bookOwner, archiveLink.id)).toMatchObject({ status: "available", resource: { path: archive.path } });
+    const open = (owner: Reference["owner"], referenceId: string) =>
+      call("ledger.references.open", { ...ref, owner, referenceId });
+    expect(await open(bookOwner, archiveLink.id)).toMatchObject({
+      status: "available",
+      resource: { path: archive.path },
+    });
     expect(await call("ledger.references.list", { ...ref, owner: budgetOwner })).toMatchObject({
       rows: [{ id: budgetLink.id, status: "available", resource: { documentId: note.id } }],
     });
@@ -89,7 +110,13 @@ test("关联真实笔记和档案，沿原身份打开，关闭知识库或缺�
     expect(await open(recordOwner, noteLink.id)).toMatchObject({ status: "missing", id: noteLink.id });
     await plugins.disable("notes");
     expect(await open(recordOwner, noteLink.id)).toMatchObject({ status: "notes-disabled" });
-    expect(await invoke("ledger.references.link", { ...(await version()), owner: recordOwner, resource: { kind: "note", path: "采购清单.md" } })).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
+    expect(
+      await invoke("ledger.references.link", {
+        ...(await version()),
+        owner: recordOwner,
+        resource: { kind: "note", path: "采购清单.md" },
+      }),
+    ).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
     await expense();
 
     await plugins.enable("notes");
@@ -122,13 +149,17 @@ test("生成并保存与报表同口径的 Markdown 复盘，拒绝已过期的�
     expect(await call("notes.list", {})).toEqual([]);
 
     await expense();
-    expect(await invoke("ledger.references.saveReview", { ...query, expectedRevision: preview.revision, name: "二月复盘" })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    expect(
+      await invoke("ledger.references.saveReview", { ...query, expectedRevision: preview.revision, name: "二月复盘" }),
+    ).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
     const saved = await call<{ path: string; id: string }>("ledger.references.saveReview", {
       ...query,
       ...(await version()),
       name: "二月复盘",
     });
     expect(saved).toMatchObject({ path: "二月复盘.md", id: expect.any(String) });
-    expect(await call("notes.read", { path: saved.path })).toMatchObject({ text: expect.stringContaining("CNY 20.50") });
+    expect(await call("notes.read", { path: saved.path })).toMatchObject({
+      text: expect.stringContaining("CNY 20.50"),
+    });
   });
 });

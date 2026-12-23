@@ -12,7 +12,15 @@ const INPUT_ERRORS = {
   "bracketed-paste-required": "当前终端需要单行文本才能插入，也不能接收制表符",
 } satisfies Record<Exclude<ReturnType<TerminalInput>, "sent">, string>;
 
-export function TerminalActions({ targets, activeTargetId, onBroadcast }: { targets: Target[]; activeTargetId?: string | undefined; onBroadcast(targets: Target[]): void }) {
+export function TerminalActions({
+  targets,
+  activeTargetId,
+  onBroadcast,
+}: {
+  targets: Target[];
+  activeTargetId?: string | undefined;
+  onBroadcast(targets: Target[]): void;
+}) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const panelId = useId();
   const textId = useId();
@@ -23,8 +31,16 @@ export function TerminalActions({ targets, activeTargetId, onBroadcast }: { targ
   const [feedback, setFeedback] = useState("");
   const eligible = targets.filter(({ send }) => Boolean(send));
   const current = eligible.filter(({ id, sessionId }) => selected[id] === sessionId);
-  const active = eligible.find(({ id }) => id === activeTargetId) ?? (activeTargetId === undefined && targets.length === 1 ? eligible[0] : undefined);
-  const bindingValid = preview?.targets.length === current.length && preview.targets.every((before) => current.some((after) => after.id === before.id && after.sessionId === before.sessionId && after.send === before.send));
+  const active =
+    eligible.find(({ id }) => id === activeTargetId) ??
+    (activeTargetId === undefined && targets.length === 1 ? eligible[0] : undefined);
+  const bindingValid =
+    preview?.targets.length === current.length &&
+    preview.targets.every((before) =>
+      current.some(
+        (after) => after.id === before.id && after.sessionId === before.sessionId && after.send === before.send,
+      ),
+    );
   const canApply = Boolean(preview && bindingValid && preview.targets.length > 0);
 
   useLayoutEffect(() => {
@@ -49,7 +65,11 @@ export function TerminalActions({ targets, activeTargetId, onBroadcast }: { targ
     setSelected(next);
     onBroadcast([]);
     setFeedback("");
-    setPreview(preview?.fromLibrary ? { ...preview, targets: eligible.filter(({ id, sessionId }) => next[id] === sessionId) } : undefined);
+    setPreview(
+      preview?.fromLibrary
+        ? { ...preview, targets: eligible.filter(({ id, sessionId }) => next[id] === sessionId) }
+        : undefined,
+    );
   }
 
   function apply(enter: boolean) {
@@ -78,7 +98,16 @@ export function TerminalActions({ targets, activeTargetId, onBroadcast }: { targ
       >
         快捷文本与广播
       </Button>
-      <AnchoredPopover id={panelId} role="group" aria-label="快捷文本与广播" variant="panel" anchor={anchor} returnFocus={anchor} open={open} onOpenChange={changeOpen}>
+      <AnchoredPopover
+        id={panelId}
+        role="group"
+        aria-label="快捷文本与广播"
+        variant="panel"
+        anchor={anchor}
+        returnFocus={anchor}
+        open={open}
+        onOpenChange={changeOpen}
+      >
         <div className="hu-stack ssh-terminal-actions">
           {open && (
             <ShortcutPicker
@@ -101,7 +130,11 @@ export function TerminalActions({ targets, activeTargetId, onBroadcast }: { targ
               >
                 当前分栏
               </Button>
-              <Button type="button" disabled={!eligible.length} onClick={() => choose(Object.fromEntries(eligible.map(({ id, sessionId }) => [id, sessionId])))}>
+              <Button
+                type="button"
+                disabled={!eligible.length}
+                onClick={() => choose(Object.fromEntries(eligible.map(({ id, sessionId }) => [id, sessionId])))}
+              >
                 全部可输入分栏
               </Button>
             </div>

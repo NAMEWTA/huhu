@@ -49,7 +49,10 @@ export function HabitsCard() {
     };
     const commit = () => {
       clearTimeout(timer);
-      writing ??= engine.call("home.habits.update", { action: "remove", id }, { write: true }).then(refresh).finally(complete);
+      writing ??= engine
+        .call("home.habits.update", { action: "remove", id }, { write: true })
+        .then(refresh)
+        .finally(complete);
       return writing;
     };
     const timer = setTimeout(
@@ -83,7 +86,8 @@ export function HabitsCard() {
     });
   }
 
-  if (!habits.data || habits.isError) return <WidgetReadStatus title={tHome.habits.title} failed={habits.isError} retry={() => void habits.refetch()} />;
+  if (!habits.data || habits.isError)
+    return <WidgetReadStatus title={tHome.habits.title} failed={habits.isError} retry={() => void habits.refetch()} />;
   const list = habits.data.habits.filter(({ id }) => !hidden.has(id));
   return (
     <div className="hu-dashboard-habits" data-testid="card-habits" aria-label={tHome.habits.title}>
@@ -118,7 +122,13 @@ export function HabitsCard() {
           });
         }}
       >
-        <input aria-label={tHome.habits.newLabel} placeholder={tHome.habits.newLabel} value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
+        <input
+          aria-label={tHome.habits.newLabel}
+          placeholder={tHome.habits.newLabel}
+          value={title}
+          maxLength={60}
+          onChange={(e) => setTitle(e.target.value)}
+        />
         <Button type="submit" icon={Plus} controlSize="compact" disabled={!title.trim()}>
           {tHome.habits.add}
         </Button>

@@ -6,10 +6,27 @@ import { AgentIcon } from "../AgentIcon.js";
 import { defaults, type Options } from "./catalog.js";
 
 export function hasHistoryFilters(options: Options) {
-  return options.providers.length !== agentIds.length || options.pinned || options.hideEmpty || options.dialogue || options.sort !== defaults.sort || options.group !== defaults.group;
+  return (
+    options.providers.length !== agentIds.length ||
+    options.pinned ||
+    options.hideEmpty ||
+    options.dialogue ||
+    options.sort !== defaults.sort ||
+    options.group !== defaults.group
+  );
 }
 
-export function HistoryFilters({ options, change, refresh, children }: { options: Options; change(value: Partial<Options>): void; refresh(): void; children: ReactNode }) {
+export function HistoryFilters({
+  options,
+  change,
+  refresh,
+  children,
+}: {
+  options: Options;
+  change(value: Partial<Options>): void;
+  refresh(): void;
+  children: ReactNode;
+}) {
   const [expanded, setExpanded] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const selected = options.providers;
@@ -33,13 +50,36 @@ export function HistoryFilters({ options, change, refresh, children }: { options
       </div>
       <search className="homecli-history-controls">
         <div className="homecli-history-search">
-          <SearchBox type="search" label="搜索会话历史" placeholder="标题、ID、目录、分支…" maxLength={256} value={options.query} onChange={(query) => change({ query })} />
+          <SearchBox
+            type="search"
+            label="搜索会话历史"
+            placeholder="标题、ID、目录、分支…"
+            maxLength={256}
+            value={options.query}
+            onChange={(query) => change({ query })}
+          />
         </div>
-        <IconButton ref={setAnchor} label="筛选历史" icon={ListFilter} aria-haspopup="dialog" active={hasHistoryFilters(options)} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} />
+        <IconButton
+          ref={setAnchor}
+          label="筛选历史"
+          icon={ListFilter}
+          aria-haspopup="dialog"
+          active={hasHistoryFilters(options)}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        />
         <IconButton label="刷新历史" icon={RefreshCw} onClick={refresh} />
       </search>
       <div className="homecli-history-results">{children}</div>
-      <AnchoredPopover variant="filter" role="dialog" aria-label="筛选历史" align="end" anchor={anchor} open={expanded} onOpenChange={setExpanded}>
+      <AnchoredPopover
+        variant="filter"
+        role="dialog"
+        aria-label="筛选历史"
+        align="end"
+        anchor={anchor}
+        open={expanded}
+        onOpenChange={setExpanded}
+      >
         <div className="homecli-history-filter">
           <div className="homecli-history-bar">
             启动程序 · {selected.length === agentIds.length ? "全部" : "已选 " + selected.length}
@@ -54,7 +94,14 @@ export function HistoryFilters({ options, change, refresh, children }: { options
           </div>
           <div className="homecli-history-providers" role="group" aria-label="启动程序">
             {AGENT_CATALOG.map(({ id, displayName }) => (
-              <Button key={id} controlSize="compact" aria-pressed={selected.includes(id)} onClick={() => select(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])}>
+              <Button
+                key={id}
+                controlSize="compact"
+                aria-pressed={selected.includes(id)}
+                onClick={() =>
+                  select(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])
+                }
+              >
                 <AgentIcon id={id} size={14} /> {displayName}
               </Button>
             ))}
@@ -73,14 +120,22 @@ export function HistoryFilters({ options, change, refresh, children }: { options
           ))}
           <label>
             排序
-            <Select controlSize="compact" value={options.sort} onChange={(event) => change({ sort: event.target.value as Options["sort"] })}>
+            <Select
+              controlSize="compact"
+              value={options.sort}
+              onChange={(event) => change({ sort: event.target.value as Options["sort"] })}
+            >
               <option value="updated">更新时间</option>
               <option value="first">首条可读指令时间</option>
             </Select>
           </label>
           <label>
             分组
-            <Select controlSize="compact" value={options.group} onChange={(event) => change({ group: event.target.value as Options["group"] })}>
+            <Select
+              controlSize="compact"
+              value={options.group}
+              onChange={(event) => change({ group: event.target.value as Options["group"] })}
+            >
               <option value="date">日期</option>
               <option value="project">项目</option>
               <option value="folder">目录</option>

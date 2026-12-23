@@ -19,7 +19,12 @@ async function caller(page: Page): Promise<Call> {
         const r = await fetch(`${e.baseUrl}/api/v1/call`, {
           method: "POST",
           headers: { authorization: `Bearer ${e.host.token}`, "content-type": "application/json" },
-          body: JSON.stringify({ capability: cap, input: inp, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+          body: JSON.stringify({
+            capability: cap,
+            input: inp,
+            requestId: crypto.randomUUID(),
+            idempotencyKey: crypto.randomUUID(),
+          }),
         });
         return r.json();
       },
@@ -38,9 +43,16 @@ function buildPdf(pages: string[]): Buffer {
   for (const text of pages) {
     const stream = `BT /F1 24 Tf 72 700 Td (${text}) Tj ET`;
     const contentId = add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
-    kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${contentId} 0 R /Resources << /Font << /F1 ${fontId} 0 R >> >> >>`));
+    kids.push(
+      add(
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${contentId} 0 R /Resources << /Font << /F1 ${fontId} 0 R >> >> >>`,
+      ),
+    );
   }
-  objs[1] = Buffer.from(`<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${kids.length} >>`, "latin1");
+  objs[1] = Buffer.from(
+    `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${kids.length} >>`,
+    "latin1",
+  );
   const chunks: Buffer[] = [Buffer.from("%PDF-1.4\n", "latin1")];
   const offsets: number[] = [];
   let pos = chunks[0]!.length;
@@ -50,7 +62,11 @@ function buildPdf(pages: string[]): Buffer {
     chunks.push(piece);
     pos += piece.length;
   });
-  const xref = [`xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`, ...offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`), `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${pos}\n%%EOF\n`].join("");
+  const xref = [
+    `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`,
+    ...offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`),
+    `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${pos}\n%%EOF\n`,
+  ].join("");
   chunks.push(Buffer.from(xref, "latin1"));
   return Buffer.concat(chunks);
 }
@@ -86,11 +102,15 @@ test("用户完整路径：全部真实文件 → 隐藏后仍可 @ → 编辑 /
   try {
     // ── 样本：真实文件系统里的各种文件 ──
     mkdirSync(path.join(vault, "资料"));
-    for (const dir of ["Tasks", "Comments", "常规/Tasks", ".obsidian", "空目录"]) mkdirSync(path.join(vault, dir), { recursive: true });
+    for (const dir of ["Tasks", "Comments", "常规/Tasks", ".obsidian", "空目录"])
+      mkdirSync(path.join(vault, dir), { recursive: true });
     writeFileSync(path.join(vault, "常规/Tasks/嵌套.md"), "嵌套任务");
     writeFileSync(path.join(vault, "未知.weird"), "未知扩展名");
     writeFileSync(path.join(vault, "资料", "机密笔记.md"), "# 机密笔记\n\n仅供引用。\n");
-    writeFileSync(path.join(vault, "日志.md"), "---\ntitle: 旅程\nzip: 007\n---\n\n# 日志\n\n第一段正文，用于批注与选择。\n");
+    writeFileSync(
+      path.join(vault, "日志.md"),
+      "---\ntitle: 旅程\nzip: 007\n---\n\n# 日志\n\n第一段正文，用于批注与选择。\n",
+    );
     writeFileSync(path.join(vault, "冷笔记.md"), "# 冷笔记\n\n不会被编辑。\n");
     writeFileSync(path.join(vault, "说明.txt"), "第一行\n");
     writeFileSync(path.join(vault, "数据.json"), '{"a":1}\n');
@@ -109,7 +129,8 @@ test("用户完整路径：全部真实文件 → 隐藏后仍可 @ → 编辑 /
     await treeSettled(page);
 
     // ── 1 全部真实文件可见（含 json / txt / pdf / html / 目录），不止 Markdown ──
-    for (const name of ["日志", "冷笔记", "说明", "数据", "手册", "页面"]) await expect(treeItem(page, name)).toHaveCount(1);
+    for (const name of ["日志", "冷笔记", "说明", "数据", "手册", "页面"])
+      await expect(treeItem(page, name)).toHaveCount(1);
     await expect(treeFolder(page, "资料")).toHaveCount(1);
 
     for (const dir of ["Tasks", "Comments", "空目录"]) await expect(treeFolder(page, dir)).toBeVisible();
@@ -123,7 +144,13 @@ test("用户完整路径：全部真实文件 → 隐藏后仍可 @ → 编辑 /
     // ── 2 隐藏目录 → 树里消失、写入偏好文件；但 `@` 仍能引用其中的文件 ──
     await treeMenu(page, treeFolder(page, "资料"), /隐藏/);
     await expect(treeFolder(page, "资料")).toHaveCount(0);
-    await expect.poll(() => (existsSync(path.join(vault, ".huhu/notes/ui-preferences.json")) ? readFileSync(path.join(vault, ".huhu/notes/ui-preferences.json"), "utf8") : "")).toContain("资料");
+    await expect
+      .poll(() =>
+        existsSync(path.join(vault, ".huhu/notes/ui-preferences.json"))
+          ? readFileSync(path.join(vault, ".huhu/notes/ui-preferences.json"), "utf8")
+          : "",
+      )
+      .toContain("资料");
     expect(existsSync(path.join(vault, "资料", "机密笔记.md"))).toBe(true); // 隐藏只是视图：磁盘不动
     await treeItem(page, "冷笔记").click(); // 先看冷笔记，记 mtime 以验证“只读不写盘”
     await expect(prose(page)).toContainText("不会被编辑", { timeout: 30_000 });
@@ -161,7 +188,9 @@ test("用户完整路径：全部真实文件 → 隐藏后仍可 @ → 编辑 /
     await title.fill("旅程乙");
     await title.blur();
     await expect(page.getByTestId("save-state")).toHaveText("已保存", { timeout: 15_000 });
-    await expect.poll(() => readFileSync(path.join(vault, "日志.md"), "utf8")).toEqual(expect.stringContaining("title: 旅程乙"));
+    await expect
+      .poll(() => readFileSync(path.join(vault, "日志.md"), "utf8"))
+      .toEqual(expect.stringContaining("title: 旅程乙"));
     const afterProp = readFileSync(path.join(vault, "日志.md"), "utf8");
     expect(afterProp).toContain("zip: 007");
     expect(afterProp).toContain("[[资料/机密笔记.md]]");
@@ -236,7 +265,9 @@ test("用户完整路径：全部真实文件 → 隐藏后仍可 @ → 编辑 /
     const phone = page.getByTestId("archive-values-dialog").getByLabel("电话");
     await phone.fill("456");
     await page.getByTestId("archive-values-save").click();
-    await expect.poll(() => readFileSync(path.join(vault, ".huhu/notes/archives", "通讯录", "张三", "index.md"), "utf8")).toContain("456");
+    await expect
+      .poll(() => readFileSync(path.join(vault, ".huhu/notes/archives", "通讯录", "张三", "index.md"), "utf8"))
+      .toContain("456");
 
     // ── 11 切回文件继续编辑：侧栏回到文件树，内容仍在，新输入落盘 ──
     await journalTab.click();
@@ -303,7 +334,10 @@ test("A02/A03/OP-D11：隐藏后原标签、双链和搜索仍可访问，重启
     expect(JSON.parse(readFileSync(preference, "utf8"))).toEqual({ hiddenPaths: ["隐藏目录"] });
 
     await app.close();
-    const reopened = await electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
+    const reopened = await electron.launch({
+      args: [root, "--no-sandbox", USER_DATA_ARG],
+      env: { ...process.env, HUHU_VAULT: vault },
+    });
     try {
       const p = await reopened.firstWindow();
       await navigate(p);
@@ -342,7 +376,8 @@ test("MO08 档案列表 → 记录页：宽屏分栏、窄屏推入与返回（�
         { name: "生日", type: "date" },
       ],
     });
-    for (const name of ["张三", "李四", "王五"]) await call("archives.create", { type: "通讯录", name, fields: { 电话: "123" } });
+    for (const name of ["张三", "李四", "王五"])
+      await call("archives.create", { type: "通讯录", name, fields: { 电话: "123" } });
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await page.getByTestId("notes-open-archives").click();
@@ -382,10 +417,12 @@ test("MO08 档案列表 → 记录页：宽屏分栏、窄屏推入与返回（�
     await search.clear();
 
     // 字段排序：按钮、手柄方向键、鼠标拖动得到同一顺序；取消后顺序恢复
-    const fieldNames = (dialog: ReturnType<Page["getByTestId"]>) => dialog.getByTestId("archive-field-row").locator('input[aria-label="字段名"]');
+    const fieldNames = (dialog: ReturnType<Page["getByTestId"]>) =>
+      dialog.getByTestId("archive-field-row").locator('input[aria-label="字段名"]');
     await page.getByTestId("archive-edit-fields").click();
     const dialog = page.getByTestId("archive-category-dialog");
-    const names = async () => fieldNames(dialog).evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
+    const names = async () =>
+      fieldNames(dialog).evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
     expect(await names()).toEqual(["电话", "生日"]);
     await dialog.getByRole("button", { name: "上移生日" }).click();
     await expect.poll(names).toEqual(["生日", "电话"]);
@@ -404,13 +441,23 @@ test("MO08 档案列表 → 记录页：宽屏分栏、窄屏推入与返回（�
     const handle = dialog.getByRole("button", { name: "调整电话的位置" });
     const target = dialog.getByRole("button", { name: "调整生日的位置" });
     // 方向键已提交 DOM 顺序，等对话框和排序动画停下后再记录拖动前的坐标。
-    await expect.poll(() => dialog.evaluate((element) => element.getAnimations({ subtree: true }).some((animation) => animation.pending || animation.playState === "running"))).toBe(false);
+    await expect
+      .poll(() =>
+        dialog.evaluate((element) =>
+          element
+            .getAnimations({ subtree: true })
+            .some((animation) => animation.pending || animation.playState === "running"),
+        ),
+      )
+      .toBe(false);
     const from = (await handle.boundingBox())!;
     const to = (await target.boundingBox())!;
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
     await page.mouse.move(to.x + to.width / 2, to.y + to.height + 12, { steps: 8 });
-    await expect(dialog.locator("[data-sortable-lifted]").getByRole("button", { name: "调整电话的位置" })).toHaveCount(1);
+    await expect(dialog.locator("[data-sortable-lifted]").getByRole("button", { name: "调整电话的位置" })).toHaveCount(
+      1,
+    );
     await page.keyboard.press("Escape");
     await page.mouse.up();
     await expect(dialog).toBeVisible();
@@ -421,7 +468,9 @@ test("MO08 档案列表 → 记录页：宽屏分栏、窄屏推入与返回（�
     const restoredTarget = (await target.boundingBox())!;
     await page.mouse.move(restoredHandle.x + restoredHandle.width / 2, restoredHandle.y + restoredHandle.height / 2);
     await page.mouse.down();
-    await page.mouse.move(restoredTarget.x + restoredTarget.width / 2, restoredTarget.y + restoredTarget.height + 12, { steps: 8 });
+    await page.mouse.move(restoredTarget.x + restoredTarget.width / 2, restoredTarget.y + restoredTarget.height + 12, {
+      steps: 8,
+    });
     await page.mouse.up();
     await expect.poll(names).toEqual(["生日", "电话"]);
 
@@ -434,7 +483,11 @@ test("MO08 档案列表 → 记录页：宽屏分栏、窄屏推入与返回（�
     await dialog.getByTestId("archive-category-save").click();
     await expect(dialog).toBeHidden();
     const saved = await call("archives.types.list");
-    expect(saved.data.find((type: { name: string }) => type.name === "通讯录").fields.map((field: { name: string }) => field.name)).toEqual(["生日", "电话"]);
+    expect(
+      saved.data
+        .find((type: { name: string }) => type.name === "通讯录")
+        .fields.map((field: { name: string }) => field.name),
+    ).toEqual(["生日", "电话"]);
   } finally {
     await close();
   }

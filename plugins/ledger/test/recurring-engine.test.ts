@@ -14,7 +14,11 @@ function planActions(engine: Awaited<ReturnType<typeof ledgerEngine>>, planId: s
   const read = () => engine.call<Plan>("automations.plans.read", { planId });
   const intent = async (operation: "resume" | "pause") => {
     const { revision } = await read();
-    const result = await engine.call<{ outcome: string; plan: Plan }>(`automations.plans.${operation}`, { planId, expectedRevision: revision, intentId: randomUUID() });
+    const result = await engine.call<{ outcome: string; plan: Plan }>(`automations.plans.${operation}`, {
+      planId,
+      expectedRevision: revision,
+      intentId: randomUUID(),
+    });
     expect(result.outcome).toBe("completed");
     return result.plan;
   };
@@ -36,7 +40,17 @@ test("L7 catch-up preserves original business dates, skips disabled windows, and
     const accounts = () => engine.call<AccountsView>("ledger.accounts.list", key);
     const revision = async () => ({ ...key, expectedRevision: (await accounts()).book.revision });
     const accountId = (await accounts()).accounts[0]!.id;
-    const rule = { id: randomUUID(), title: "月末订阅", type: "expense", accountId, currency: "CNY", amountMinor: "123", startOn: "2026-01-31", frequency: "monthly", memo: null };
+    const rule = {
+      id: randomUUID(),
+      title: "月末订阅",
+      type: "expense",
+      accountId,
+      currency: "CNY",
+      amountMinor: "123",
+      startOn: "2026-01-31",
+      frequency: "monthly",
+      memo: null,
+    };
     const create = { ...(await revision()), rule };
     const row = await engine.call<RecurringRow>("ledger.recurring.create", create);
     expect(row.plan).toMatchObject({ intent: "paused", managementKind: "user", target: { kind: "ledger-recurring" } });
@@ -48,14 +62,34 @@ test("L7 catch-up preserves original business dates, skips disabled windows, and
     const records = () => engine.call<RecordsPage>("ledger.records.list", key);
     const overview = () => engine.call("ledger.overview.activity", key);
     expect(await overview()).toMatchObject({ recurring: { rules: 1, enabled: 0, nextAt: null } });
-    const edit = { ...key, ruleId: rule.id, expectedPlanRevision: row.plan!.revision, intentId: randomUUID(), startOn: "2026-02-02", frequency: "weekly" };
-    const denied = await engine.call("automations.plans.update", { planId, expectedRevision: row.plan!.revision, intentId: randomUUID(), patch: { "trigger.startOn": edit.startOn } });
+    const edit = {
+      ...key,
+      ruleId: rule.id,
+      expectedPlanRevision: row.plan!.revision,
+      intentId: randomUUID(),
+      startOn: "2026-02-02",
+      frequency: "weekly",
+    };
+    const denied = await engine.call("automations.plans.update", {
+      planId,
+      expectedRevision: row.plan!.revision,
+      intentId: randomUUID(),
+      patch: { "trigger.startOn": edit.startOn },
+    });
     expect(denied).toMatchObject({ outcome: "not-accepted" });
     const changed = await engine.call<RecurringRow>("ledger.recurring.editCalendar", edit);
     expect(changed.rule).toMatchObject({ planId, frequency: "weekly", startOn: edit.startOn });
     expect(await engine.call("ledger.recurring.editCalendar", edit)).toEqual(changed);
-    await expect(engine.call("ledger.recurring.editCalendar", { ...edit, intentId: randomUUID() })).rejects.toBeDefined();
-    await engine.call("ledger.recurring.editCalendar", { ...edit, intentId: randomUUID(), expectedPlanRevision: changed.plan!.revision, startOn: rule.startOn, frequency: rule.frequency });
+    await expect(
+      engine.call("ledger.recurring.editCalendar", { ...edit, intentId: randomUUID() }),
+    ).rejects.toBeDefined();
+    await engine.call("ledger.recurring.editCalendar", {
+      ...edit,
+      intentId: randomUUID(),
+      expectedPlanRevision: changed.plan!.revision,
+      startOn: rule.startOn,
+      frequency: rule.frequency,
+    });
     await intent("resume");
     expect((await read())?.nextAt).toBe("2026-01-30T16:00:00.000Z");
     expect(await overview()).toMatchObject({ recurring: { enabled: 1, nextAt: "2026-01-30T16:00:00.000Z" } });
@@ -63,7 +97,14 @@ test("L7 catch-up preserves original business dates, skips disabled windows, and
 
     now = Date.parse("2026-03-01T01:00:00Z");
     engine = await ledgerEngine(root, false, clock);
-    const overdue = { ...key, ruleId: rule.id, expectedPlanRevision: (await read()).revision, intentId: randomUUID(), frequency: "daily", startOn: "2026-03-02" };
+    const overdue = {
+      ...key,
+      ruleId: rule.id,
+      expectedPlanRevision: (await read()).revision,
+      intentId: randomUUID(),
+      frequency: "daily",
+      startOn: "2026-03-02",
+    };
     await expect(engine.call("ledger.recurring.editCalendar", overdue)).rejects.toBeDefined();
     expect((await read()).revision).toBe(overdue.expectedPlanRevision);
     await engine.runtime!.tick();
@@ -75,15 +116,27 @@ test("L7 catch-up preserves original business dates, skips disabled windows, and
     expect((await records()).rows.map(({ businessDate }) => businessDate)).toEqual(["2026-02-28", "2026-01-31"]);
     const generated = await periods();
     for (const period of generated) {
-      expect(await engine.call("automations.plans.readOccurrence", { occurrenceId: period.occurrenceId })).toMatchObject({
+      expect(
+        await engine.call("automations.plans.readOccurrence", { occurrenceId: period.occurrenceId }),
+      ).toMatchObject({
         effects: [{ domainRef: { kind: "ledger-record", id: period.recordId } }],
       });
     }
     await engine.runtime!.tick();
     expect(await periods()).toHaveLength(2);
     const daily = await engine.call<RecurringRow>("ledger.recurring.editCalendar", overdue);
-    expect(daily).toMatchObject({ rule: { frequency: "daily", startOn: "2026-03-02" }, periods: generated, plan: { planId, nextAt: "2026-03-01T16:00:00.000Z" } });
-    await engine.call("ledger.recurring.editCalendar", { ...overdue, intentId: randomUUID(), expectedPlanRevision: daily.plan!.revision, startOn: rule.startOn, frequency: rule.frequency });
+    expect(daily).toMatchObject({
+      rule: { frequency: "daily", startOn: "2026-03-02" },
+      periods: generated,
+      plan: { planId, nextAt: "2026-03-01T16:00:00.000Z" },
+    });
+    await engine.call("ledger.recurring.editCalendar", {
+      ...overdue,
+      intentId: randomUUID(),
+      expectedPlanRevision: daily.plan!.revision,
+      startOn: rule.startOn,
+      frequency: rule.frequency,
+    });
     await intent("pause");
     now = Date.parse("2026-04-15T00:00:00Z");
     await engine.runtime!.tick();
@@ -104,11 +157,21 @@ test("L7 catch-up preserves original business dates, skips disabled windows, and
     await engine.call("ledger.accounts.setStatus", { ...(await revision()), accountId, status: "active" });
     const retry = { ...(await revision()), ruleId: rule.id, periodId: failed.periodId };
     const recovered = await engine.call("ledger.recurring.retry", retry);
-    expect(recovered).toMatchObject({ periodId: failed.periodId, occurrenceId: failed.occurrenceId, date: "2026-04-30", state: "generated", attempts: 2 });
+    expect(recovered).toMatchObject({
+      periodId: failed.periodId,
+      occurrenceId: failed.occurrenceId,
+      date: "2026-04-30",
+      state: "generated",
+      attempts: 2,
+    });
     expect(await engine.call("ledger.recurring.retry", retry)).toEqual(recovered);
 
     const last = (await records()).rows[0]!;
-    const remove = { ...(await revision()), selection: [{ recordId: last.record.id, recordRevision: last.record.revision }], action: { kind: "delete" } };
+    const remove = {
+      ...(await revision()),
+      selection: [{ recordId: last.record.id, recordRevision: last.record.revision }],
+      action: { kind: "delete" },
+    };
     const preview = await engine.call<{ previewId: string }>("ledger.records.previewBatch", remove);
     await engine.call("ledger.records.confirmBatch", { ...remove, previewId: preview.previewId });
     await engine.runtime!.tick();
@@ -133,11 +196,29 @@ test("固定收支切区后只重建未来期次，已入账发生保留原时�
   let zone = "UTC";
   const engine = await ledgerEngine(root, false, { now: () => now }, { zone: () => zone });
   try {
-    const book = await engine.call<Book>("ledger.books.create", { name: "切区固定收支", defaultCurrency: "CNY", firstAccount: { name: "账户" } });
+    const book = await engine.call<Book>("ledger.books.create", {
+      name: "切区固定收支",
+      defaultCurrency: "CNY",
+      firstAccount: { name: "账户" },
+    });
     const ref = { bookId: book.id };
     const { accounts } = await engine.call<AccountsView>("ledger.accounts.list", ref);
-    const rule = { id: randomUUID(), title: "每日支出", type: "expense", accountId: accounts[0]!.id, currency: "CNY", amountMinor: "123", startOn: "2026-12-01", frequency: "daily", memo: null };
-    const { plan } = await engine.call<RecurringRow>("ledger.recurring.create", { ...ref, expectedRevision: book.revision, rule });
+    const rule = {
+      id: randomUUID(),
+      title: "每日支出",
+      type: "expense",
+      accountId: accounts[0]!.id,
+      currency: "CNY",
+      amountMinor: "123",
+      startOn: "2026-12-01",
+      frequency: "daily",
+      memo: null,
+    };
+    const { plan } = await engine.call<RecurringRow>("ledger.recurring.create", {
+      ...ref,
+      expectedRevision: book.revision,
+      rule,
+    });
     const runtime = engine.runtime!;
     const { read, intent } = planActions(engine, plan!.planId);
     const enabled = await intent("resume");
@@ -157,7 +238,9 @@ test("固定收支切区后只重建未来期次，已入账发生保留原时�
     expect(await periods()).toEqual([accepted]);
     now = Date.parse("2026-12-02T16:00:00Z");
     await runtime.tick();
-    await expect.poll(periods).toMatchObject([{ date: "2026-12-03", state: "generated", scheduledAt: "2026-12-02T16:00:00.000Z" }, accepted]);
+    await expect
+      .poll(periods)
+      .toMatchObject([{ date: "2026-12-03", state: "generated", scheduledAt: "2026-12-02T16:00:00.000Z" }, accepted]);
   } finally {
     await engine.close();
     rmSync(root, { recursive: true, force: true });

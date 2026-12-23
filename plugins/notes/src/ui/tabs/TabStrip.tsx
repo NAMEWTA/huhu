@@ -31,7 +31,16 @@ function tabLabel(tab: DocTab): { label: string; title: string } {
   }
 }
 
-export function TabStrip({ idBase, tabs, activeKey, onFocus, onCloseMany, onCopyPath, onRevealPath, onNew }: TabStripProps) {
+export function TabStrip({
+  idBase,
+  tabs,
+  activeKey,
+  onFocus,
+  onCloseMany,
+  onCopyPath,
+  onRevealPath,
+  onNew,
+}: TabStripProps) {
   const byKey = new Map(tabs.map((tab) => [tabKey(tab), tab]));
   return (
     <SharedTabStrip
@@ -43,7 +52,14 @@ export function TabStrip({ idBase, tabs, activeKey, onFocus, onCloseMany, onCopy
         id: tabKey(tab),
         ...tabLabel(tab),
         kind: tab.kind,
-        icon: tab.kind === "file" ? <FileIcon name={tab.path} size={14} /> : tab.kind === "archives-home" ? <Archive size={14} aria-hidden /> : <Folder size={14} aria-hidden />,
+        icon:
+          tab.kind === "file" ? (
+            <FileIcon name={tab.path} size={14} />
+          ) : tab.kind === "archives-home" ? (
+            <Archive size={14} aria-hidden />
+          ) : (
+            <Folder size={14} aria-hidden />
+          ),
       }))}
       activeId={activeKey}
       onActivate={onFocus}

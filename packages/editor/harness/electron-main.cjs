@@ -5,7 +5,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const DIST = path.resolve(__dirname, "../harness-dist");
-const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json", ".svg": "image/svg+xml" };
+const MIME = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".woff2": "font/woff2",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+};
 
 app.whenReady().then(() => {
   const server = http.createServer((req, res) => {

@@ -89,7 +89,8 @@ export function registerAtReference(editor: Editor, search: (query: string) => r
   const select = (candidate: ReferenceCandidate) => {
     if (!suggestion || !menu?.isConnected) return;
     const current = search(suggestion.query);
-    if (current.some((item) => item.path === candidate.path && item.kind === candidate.kind)) suggestion.command(candidate);
+    if (current.some((item) => item.path === candidate.path && item.kind === candidate.kind))
+      suggestion.command(candidate);
     else updateItems(current);
   };
   const close = () => {
@@ -140,7 +141,10 @@ export function registerAtReference(editor: Editor, search: (query: string) => r
         menu.setAttribute("data-testid", "editor-ref-menu");
         container.append(menu);
         const popup = menu;
-        const anchor = { contextElement: anchorElement, getBoundingClientRect: () => readCaret() ?? anchorElement.getBoundingClientRect() };
+        const anchor = {
+          contextElement: anchorElement,
+          getBoundingClientRect: () => readCaret() ?? anchorElement.getBoundingClientRect(),
+        };
         const collision = container.matches("dialog[open]") ? { boundary: container, padding: 8 } : { padding: 8 };
         position = () => {
           if (popup.hidden || !readCaret()) return;

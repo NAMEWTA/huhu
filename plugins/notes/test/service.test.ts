@@ -1,4 +1,14 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync, existsSync, symlinkSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+  existsSync,
+  symlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { listDir, OperationLog, SystemDeletion, VaultFiles, VaultIndex, versionOf } from "@huhu/vault";
@@ -11,7 +21,10 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-async function setup(files: Record<string, string> = {}, draftMoveSteps?: ConstructorParameters<typeof NotesService>[0]["draftMoveSteps"]) {
+async function setup(
+  files: Record<string, string> = {},
+  draftMoveSteps?: ConstructorParameters<typeof NotesService>[0]["draftMoveSteps"],
+) {
   const d = mkdtempSync(path.join(tmpdir(), "huhu-n-"));
   dirs.push(d);
   const root = path.join(d, "v");
@@ -31,7 +44,16 @@ async function setup(files: Record<string, string> = {}, draftMoveSteps?: Constr
     renameSync(vf.abs(relative), destination);
     return true;
   });
-  const svc = new NotesService({ files: vf, stateDir: path.join(vf.root, ".huhu"), ops, index, deletion, now: () => new Date("2026-11-10T12:00:00Z"), zone: () => "UTC", ...(draftMoveSteps ? { draftMoveSteps } : {}) });
+  const svc = new NotesService({
+    files: vf,
+    stateDir: path.join(vf.root, ".huhu"),
+    ops,
+    index,
+    deletion,
+    now: () => new Date("2026-11-10T12:00:00Z"),
+    zone: () => "UTC",
+    ...(draftMoveSteps ? { draftMoveSteps } : {}),
+  });
   const rebuild = () => index.build();
   return { svc, root, rebuild, vf, ops, systemFolder };
 }
@@ -42,7 +64,11 @@ function tryFileSymlink(target: string, link: string): boolean {
     symlinkSync(target, link, "file");
     return true;
   } catch (error) {
-    if (process.platform === "win32" && ["EPERM", "EACCES", "ENOSYS"].includes((error as NodeJS.ErrnoException).code ?? "")) return false;
+    if (
+      process.platform === "win32" &&
+      ["EPERM", "EACCES", "ENOSYS"].includes((error as NodeJS.ErrnoException).code ?? "")
+    )
+      return false;
     throw error;
   }
 }
@@ -55,9 +81,15 @@ test("系统回收站拒收时保留文件，确认后删除", async () => {
   expect(svc.list("all").map(({ path }) => path)).toEqual(["note.md"]);
   if (first.status !== "confirm-permanent") throw new Error("fixture expected a refusal");
   const confirmation = { token: first.token, revision: first.revision };
-  await expect(refused.remove("note.md", { owner: "other", confirmation })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  await expect(refused.remove("note.md", { owner: "other", confirmation })).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+  });
   expect(rd(root, "note.md")).toBe("原件");
-  await expect(refused.remove("note.md", { owner: "fixture", confirmation })).resolves.toEqual({ status: "removed", path: "note.md", disposition: "deleted" });
+  await expect(refused.remove("note.md", { owner: "fixture", confirmation })).resolves.toEqual({
+    status: "removed",
+    path: "note.md",
+    disposition: "deleted",
+  });
 });
 
 test("只索引 YAML 标签，字符串和数组均可用", async () => {
@@ -81,7 +113,9 @@ test("源码保存可编辑管理笔记正文和普通属性，不能覆盖治�
   const source = "---\nhuhu: {kind: memory, id: mem-1}\nmemory: {revision: r1}\ntags: draft\n---\n正文\n";
   const { svc } = await setup({ "受管.md": source });
   const current = svc.read("受管.md");
-  await expect(svc.save("受管.md", source.replace("r1", "r2"), current.version)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  await expect(svc.save("受管.md", source.replace("r1", "r2"), current.version)).rejects.toMatchObject({
+    code: "PERMISSION_DENIED",
+  });
   const next = source.replace("draft", "reviewed").replace("正文", "新版正文");
   await svc.save("受管.md", next, current.version);
   expect(svc.read("受管.md").text).toBe(next);
@@ -95,7 +129,10 @@ test("改名提交撞名后保留两份笔记及原有双链", async () => {
     if (rel === "target.md" && !found) writeFileSync(path.join(root, rel), "external", { flag: "wx" });
     return found;
   });
-  await expect(svc.rename("source.md", "target")).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { state: "rolled_back" } });
+  await expect(svc.rename("source.md", "target")).rejects.toMatchObject({
+    code: "WRITE_PARTIAL",
+    details: { state: "rolled_back" },
+  });
   expect(rd(root, "source.md")).toBe("source");
   expect(rd(root, "target.md")).toBe("external");
   expect(rd(root, "links.md")).toBe("[[source]]");
@@ -116,7 +153,9 @@ describe("新建与校验", () => {
     expect(note.path).toBe("山行准备.md");
     const original = svc.read(note.path);
     expect(original.text).toBe("# 山行准备\n\n## 想法\n\n## 来源\n\n## 下一步\n\n- [ ] \n");
-    await expect(svc.create({ name: "山行准备.md", template: "quick-note" })).rejects.toMatchObject({ code: "NAME_CONFLICT" });
+    await expect(svc.create({ name: "山行准备.md", template: "quick-note" })).rejects.toMatchObject({
+      code: "NAME_CONFLICT",
+    });
     expect(rd(root, note.path)).toBe(original.text);
     const edited = original.text.replace("## 想法", "## 想法\n查阅 [[路线]]");
     await svc.save(note.path, edited, original.version);
@@ -150,7 +189,9 @@ describe("Vault 模板", () => {
     expect(rd(root, created.path)).toBe(contents);
     expect(rd(root, templatePath)).toBe(contents);
     expect(rd(root, "项目/样板.md")).toBe(contents);
-    await expect(svc.create({ name: "不应创建", templatePath: "项目/样板.md" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(svc.create({ name: "不应创建", templatePath: "项目/样板.md" })).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
     expect(existsSync(path.join(root, "不应创建.md"))).toBe(false);
   });
 
@@ -209,7 +250,12 @@ describe("移动", () => {
       return run(...args);
     });
     const result = await svc.rename("docs", "moved");
-    expect(result.moved).toMatchObject({ "docs/index.md": "moved/index.md", "docs/late.md": "moved/late.md", "docs/data.bin": "moved/data.bin", "docs/during.txt": "moved/during.txt" });
+    expect(result.moved).toMatchObject({
+      "docs/index.md": "moved/index.md",
+      "docs/late.md": "moved/late.md",
+      "docs/data.bin": "moved/data.bin",
+      "docs/during.txt": "moved/during.txt",
+    });
     expect(rd(root, "ref.md")).toBe("[[moved/late]] [[moved/empty/]]");
     expect(rd(root, "moved/late.md")).toBe("未入索引");
     expect(rd(root, "moved/during.txt")).toBe("计划提交后出现");
@@ -218,7 +264,9 @@ describe("移动", () => {
     expect(existsSync(path.join(root, "docs"))).toBe(false);
     expect(svc.hiddenPaths()).toEqual(["moved/empty"]);
     expect(svc.noteId("moved/index.md")).toBe(id);
-    expect(ops.list().at(-1)?.steps).toContainEqual(expect.objectContaining({ action: "rename", from: "docs", path: "moved", done: true }));
+    expect(ops.list().at(-1)?.steps).toContainEqual(
+      expect.objectContaining({ action: "rename", from: "docs", path: "moved", done: true }),
+    );
   });
 
   test("A07：含受保护后代的目录整棵保留，避免部分搬迁", async () => {
@@ -230,13 +278,16 @@ describe("移动", () => {
   });
 
   test("A08：大小写改名的日志步骤失败时，恢复原名称、身份与草稿", async () => {
-    const { svc, root, ops } = await setup({ "Readme.md": "原文", ".huhu/old-draft": "草稿", "ref.md": "[[Readme]]" }, (from, to) => {
-      expect([from, to]).toEqual(["Readme.md", "README.md"]);
-      return [
-        { action: "write", path: ".huhu/new-draft", bytes: Buffer.from("草稿") },
-        { action: "delete", path: ".huhu/old-draft" },
-      ];
-    });
+    const { svc, root, ops } = await setup(
+      { "Readme.md": "原文", ".huhu/old-draft": "草稿", "ref.md": "[[Readme]]" },
+      (from, to) => {
+        expect([from, to]).toEqual(["Readme.md", "README.md"]);
+        return [
+          { action: "write", path: ".huhu/new-draft", bytes: Buffer.from("草稿") },
+          { action: "delete", path: ".huhu/old-draft" },
+        ];
+      },
+    );
     const id = await svc.ensureId("Readme.md");
     const run = ops.run.bind(ops);
     vi.spyOn(ops, "run").mockImplementation((opId, kind, steps) =>
@@ -257,7 +308,12 @@ describe("移动", () => {
   });
 
   test("文件夹移动带后代，路径双链更新；禁止移入自身/后代；同名不合并", async () => {
-    const { svc, root } = await setup({ "docs/p.md": "p", "docs/sub/q.md": "q", "ref.md": "[[docs/p]] [[q]]", "archive/keep.md": "k" });
+    const { svc, root } = await setup({
+      "docs/p.md": "p",
+      "docs/sub/q.md": "q",
+      "ref.md": "[[docs/p]] [[q]]",
+      "archive/keep.md": "k",
+    });
     await expect(svc.move("docs", "docs/sub")).rejects.toMatchObject({ code: "INVALID_INPUT" });
     const r = await svc.move("docs", "archive");
     expect(Object.values(r.moved).sort()).toEqual(["archive/docs/p.md", "archive/docs/sub/q.md"]);
@@ -272,9 +328,17 @@ describe("移动", () => {
     expect(r.ambiguous).toEqual(["N"]);
   });
   test("删除文件夹后外部写回可重新进入索引，字节与空目录完整", async () => {
-    const { svc, root, rebuild, systemFolder } = await setup({ "docs/p.md": "p", "docs/sub/q.md": "q", "keep.md": "k" });
+    const { svc, root, rebuild, systemFolder } = await setup({
+      "docs/p.md": "p",
+      "docs/sub/q.md": "q",
+      "keep.md": "k",
+    });
     await svc.createFolder("docs/empty");
-    expect(await svc.delete("docs", { owner: "fixture" })).toEqual({ status: "removed", path: "docs", disposition: "trash" });
+    expect(await svc.delete("docs", { owner: "fixture" })).toEqual({
+      status: "removed",
+      path: "docs",
+      disposition: "trash",
+    });
     expect(svc.list("all").map((note) => note.path)).toEqual(["keep.md"]);
     expect(svc.folders()).not.toContain("docs/empty");
     renameSync(path.join(systemFolder, "docs"), path.join(root, "docs"));
@@ -348,7 +412,10 @@ describe("复制、回收站", () => {
       expect.objectContaining({
         kind: "duplicate-file",
         state: "committed",
-        steps: expect.arrayContaining([expect.objectContaining({ path: d.path }), expect.objectContaining({ path: ".huhu/notes/identities.json" })]),
+        steps: expect.arrayContaining([
+          expect.objectContaining({ path: d.path }),
+          expect.objectContaining({ path: ".huhu/notes/identities.json" }),
+        ]),
       }),
     );
     await svc.delete(d.path, { owner: "fixture" });
@@ -371,13 +438,23 @@ describe("复制、回收站", () => {
     const before = listDir(root, parent).entries;
     expect(before).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ name: actualSource, path: `${parent}/${actualSource}`, kind: "file", size: Buffer.byteLength("原始\r\n"), mtimeMs: expect.any(Number) }),
+        expect.objectContaining({
+          name: actualSource,
+          path: `${parent}/${actualSource}`,
+          kind: "file",
+          size: Buffer.byteLength("原始\r\n"),
+          mtimeMs: expect.any(Number),
+        }),
         expect.objectContaining({ name: actualOther, path: `${parent}/${actualOther}`, kind: "file" }),
       ]),
     );
     await svc.rename(`${parent}/${actualSource}`, actualSource.toLowerCase());
     const renamed = listDir(root, parent).entries.find((entry) => entry.name === actualSource.toLowerCase())!;
-    expect(renamed).toMatchObject({ kind: "file", size: before.find((entry) => entry.name === actualSource)!.size, mtimeMs: before.find((entry) => entry.name === actualSource)!.mtimeMs });
+    expect(renamed).toMatchObject({
+      kind: "file",
+      size: before.find((entry) => entry.name === actualSource)!.size,
+      mtimeMs: before.find((entry) => entry.name === actualSource)!.mtimeMs,
+    });
     expect(readFileSync(path.join(root, renamed.path))).toEqual(Buffer.from("原始\r\n"));
     expect(readFileSync(path.join(root, parent, actualOther))).toEqual(Buffer.from("另一份"));
   });
@@ -475,7 +552,11 @@ describe("任务文件与文件夹链接的改写（任务 spec §3.4）", () =>
   const task = (body: string) =>
     `---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: 含 [[设计/旧/]] 的标题不应被改\ntype: human\nstatus: open\ncompletedAt: null\norigin: {kind: desktop}\ncreatedAt: 2026-11-10T12:00:00Z\nupdatedAt: 2026-11-10T12:00:00Z\n---\n\n<task>\n\n${body}\n\n</task>\n\n<comments>\n\n<comment id="c1" at="2026-11-10T12:00:00Z" source="human">\n\n评论里也有 [[设计/旧/a.md]]\n\n</comment>\n\n</comments>\n`;
   test("文件夹改名：.huhu/tasks/items/ 里 <task> 与评论中的 [[旧/]]、[[旧/a.md]] 同步更新；frontmatter 不动；笔记里的 [[旧/]] 也更新", async () => {
-    const { svc, root, rebuild } = await setup({ "设计/旧/a.md": "# a\n", ".huhu/tasks/items/t--task-1.md": task("参考 [[设计/旧/]] 与 `[[设计/旧/]]`"), "笔记.md": "见 [[设计/旧/]]\n" });
+    const { svc, root, rebuild } = await setup({
+      "设计/旧/a.md": "# a\n",
+      ".huhu/tasks/items/t--task-1.md": task("参考 [[设计/旧/]] 与 `[[设计/旧/]]`"),
+      "笔记.md": "见 [[设计/旧/]]\n",
+    });
     await rebuild();
     const r = await svc.rename("设计/旧", "新");
     expect(r.rewrittenFiles.sort()).toEqual([".huhu/tasks/items/t--task-1.md", "笔记.md"]);
@@ -506,7 +587,11 @@ describe("hiddenPaths（OP-D11：仅文件树隐藏的偏好）", () => {
   });
 
   test("OP-D11：从现行偏好读取文件树规则，内部改名只更新对应路径", async () => {
-    const { svc, root, rebuild } = await setup({ "d/a.md": "x", "solo.md": "s", ".huhu/notes/ui-preferences.json": '{"hiddenPaths":["d","solo.md"]}' });
+    const { svc, root, rebuild } = await setup({
+      "d/a.md": "x",
+      "solo.md": "s",
+      ".huhu/notes/ui-preferences.json": '{"hiddenPaths":["d","solo.md"]}',
+    });
     expect(svc.hiddenPaths()).toEqual(["d", "solo.md"]);
     await svc.rename("solo.md", "renamed");
     expect(JSON.parse(rd(root, ".huhu/notes/ui-preferences.json"))).toEqual({ hiddenPaths: ["d", "renamed.md"] });
@@ -646,12 +731,18 @@ test.each([false, true])("可预览和确认 UTF-16LE（带 BOM：%s）", async 
   expect(() => svc.previewEncoding(rel, bom ? "utf-16be" : "gb18030", version)).toThrow();
   expect(svc.previewEncoding(rel, "utf-16le", version)).toEqual({ text, truncated: false });
   expect(readFileSync(file)).toEqual(bytes);
-  await expect(svc.convertEncoding(rel, "utf-16le", version)).resolves.toEqual({ version: versionOf(Buffer.from(text)) });
+  await expect(svc.convertEncoding(rel, "utf-16le", version)).resolves.toEqual({
+    version: versionOf(Buffer.from(text)),
+  });
   expect(readFileSync(file)).toEqual(Buffer.from(text));
 });
 
 test("移动前拒绝会失效的绝对目录链接，指向未移动目录的链接随目录保留", async () => {
-  const { root, svc, ops } = await setup({ "源/子目录/plain.md": "inside", "同级/plain.md": "peer", "目标/keep.md": "keep" });
+  const { root, svc, ops } = await setup({
+    "源/子目录/plain.md": "inside",
+    "同级/plain.md": "peer",
+    "目标/keep.md": "keep",
+  });
   const type = process.platform === "win32" ? "junction" : "dir";
   const alias = path.join(root, "源", "alias");
   symlinkSync(path.join(root, "源", "子目录"), alias, type);

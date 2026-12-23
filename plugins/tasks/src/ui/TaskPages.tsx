@@ -1,5 +1,13 @@
 import type { TaskDto } from "@huhu/contracts";
-import { Banner, Button, EmptyState, IconButton, VirtualRowGroups, useStableRowGroups, type VirtualRowGroup } from "@huhu/ui";
+import {
+  Banner,
+  Button,
+  EmptyState,
+  IconButton,
+  VirtualRowGroups,
+  useStableRowGroups,
+  type VirtualRowGroup,
+} from "@huhu/ui";
 import { Ellipsis, ListTodo, PanelLeft, SlidersHorizontal } from "lucide-react";
 import { memo, useMemo, useRef, type ReactNode } from "react";
 import type { DependencyIndex } from "../shared/dependency-index.js";
@@ -66,8 +74,28 @@ export function PageShell({
   );
 }
 
-export function NavToggle({ label, expanded, controls, onClick }: { label: string; expanded: boolean; controls: string; onClick(): void }) {
-  return <IconButton icon={PanelLeft} label={label} aria-expanded={expanded} aria-controls={controls} data-control-hit-box="" data-testid="task-nav-toggle" onClick={onClick} />;
+export function NavToggle({
+  label,
+  expanded,
+  controls,
+  onClick,
+}: {
+  label: string;
+  expanded: boolean;
+  controls: string;
+  onClick(): void;
+}) {
+  return (
+    <IconButton
+      icon={PanelLeft}
+      label={label}
+      aria-expanded={expanded}
+      aria-controls={controls}
+      data-control-hit-box=""
+      data-testid="task-nav-toggle"
+      onClick={onClick}
+    />
+  );
 }
 
 function Skeleton() {
@@ -113,11 +141,26 @@ function Content({ status, children }: { status: ListStatus; children: ReactNode
 
 const TONE = { overdue: "danger", today: "warn" } as const;
 
-export function NextHeaderActions({ filters, onOpen }: { filters: readonly { id: string; label: string; remove(): void }[]; onOpen(): void }) {
+export function NextHeaderActions({
+  filters,
+  onOpen,
+}: {
+  filters: readonly { id: string; label: string; remove(): void }[];
+  onOpen(): void;
+}) {
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <IconButton ref={trigger} icon={SlidersHorizontal} label={t.filter.open} aria-haspopup="dialog" data-active={filters.length ? "" : undefined} active={filters.length > 0} data-testid="task-filter-open" onClick={onOpen} />
+      <IconButton
+        ref={trigger}
+        icon={SlidersHorizontal}
+        label={t.filter.open}
+        aria-haspopup="dialog"
+        data-active={filters.length ? "" : undefined}
+        active={filters.length > 0}
+        data-testid="task-filter-open"
+        onClick={onOpen}
+      />
       {filters.map(({ id, label, remove }) => (
         <Button
           key={id}
@@ -144,12 +187,29 @@ interface NextRowProps {
   fresh: ReadonlySet<string>;
 }
 
-const NextBatch = memo(function NextBatch({ tasks, data, selectedId, fresh, start, end, batchKey }: NextRowProps & { batchKey: number } & Pick<VirtualRowGroup, "start" | "end">) {
+const NextBatch = memo(function NextBatch({
+  tasks,
+  data,
+  selectedId,
+  fresh,
+  start,
+  end,
+  batchKey,
+}: NextRowProps & { batchKey: number } & Pick<VirtualRowGroup, "start" | "end">) {
   const ctx: RowContext = { ...data, selectedId };
   return (
     <>
       {tasks.slice(start, end).map((task, offset) => (
-        <TaskRow key={task.id} task={task} ctx={ctx} showChain fresh={fresh.has(task.id)} batchKey={batchKey} position={start + offset + 1} setSize={tasks.length} />
+        <TaskRow
+          key={task.id}
+          task={task}
+          ctx={ctx}
+          showChain
+          fresh={fresh.has(task.id)}
+          batchKey={batchKey}
+          position={start + offset + 1}
+          setSize={tasks.length}
+        />
       ))}
     </>
   );
@@ -172,7 +232,15 @@ function NextRows({ tasks, data, selectedId, fresh }: NextRowProps) {
   const windowed = tasks.length > 80;
   const renderBatch = ({ key, start, end }: VirtualRowGroup) => (
     <NextDetailSelection.Provider value={chainBatches.has(key) ? selectedId : null}>
-      <NextBatch batchKey={key} tasks={tasks} data={data} selectedId={selectedIndex >= start && selectedIndex < end ? selectedId : null} fresh={fresh} start={start} end={end} />
+      <NextBatch
+        batchKey={key}
+        tasks={tasks}
+        data={data}
+        selectedId={selectedIndex >= start && selectedIndex < end ? selectedId : null}
+        fresh={fresh}
+        start={start}
+        end={end}
+      />
     </NextDetailSelection.Provider>
   );
   return (
@@ -245,7 +313,21 @@ export function NextBody({
   );
 }
 
-export function CompletedBody({ days, today, ctx, folds, status, toolbar }: { days: readonly CompletedDay[]; today: string; ctx: RowContext; folds: FoldState; status: ListStatus; toolbar: ReactNode }) {
+export function CompletedBody({
+  days,
+  today,
+  ctx,
+  folds,
+  status,
+  toolbar,
+}: {
+  days: readonly CompletedDay[];
+  today: string;
+  ctx: RowContext;
+  folds: FoldState;
+  status: ListStatus;
+  toolbar: ReactNode;
+}) {
   return (
     <Content status={status}>
       {toolbar}
@@ -253,7 +335,14 @@ export function CompletedBody({ days, today, ctx, folds, status, toolbar }: { da
         <EmptyNote text={t.completedEmpty} />
       ) : (
         days.map(({ day, tasks: rows }) => (
-          <TaskGroup key={day} id={`done-${day}`} label={`${relativeDay(day, today)} · ${day}`} count={rows.length} collapsed={folds.isCollapsed(`done-${day}`)} onToggle={() => folds.toggle(`done-${day}`)}>
+          <TaskGroup
+            key={day}
+            id={`done-${day}`}
+            label={`${relativeDay(day, today)} · ${day}`}
+            count={rows.length}
+            collapsed={folds.isCollapsed(`done-${day}`)}
+            onToggle={() => folds.toggle(`done-${day}`)}
+          >
             {rows.map((task) => (
               <TaskRow key={task.id} task={task} ctx={ctx} />
             ))}
@@ -264,7 +353,21 @@ export function CompletedBody({ days, today, ctx, folds, status, toolbar }: { da
   );
 }
 
-export function SearchBody({ results, query, ctx, folds, status, onClear }: { results: readonly TaskDto[]; query: string; ctx: RowContext; folds: FoldState; status: ListStatus; onClear(): void }) {
+export function SearchBody({
+  results,
+  query,
+  ctx,
+  folds,
+  status,
+  onClear,
+}: {
+  results: readonly TaskDto[];
+  query: string;
+  ctx: RowContext;
+  folds: FoldState;
+  status: ListStatus;
+  onClear(): void;
+}) {
   return (
     <Content status={status}>
       {results.length === 0 ? (
@@ -277,7 +380,13 @@ export function SearchBody({ results, query, ctx, folds, status, onClear }: { re
           }
         />
       ) : (
-        <TaskGroup id="hits" label={t.searchResults} count={results.length} collapsed={folds.isCollapsed("hits")} onToggle={() => folds.toggle("hits")}>
+        <TaskGroup
+          id="hits"
+          label={t.searchResults}
+          count={results.length}
+          collapsed={folds.isCollapsed("hits")}
+          onToggle={() => folds.toggle("hits")}
+        >
           {results.map((task) => (
             <TaskRow key={task.id} task={task} ctx={ctx} />
           ))}
@@ -312,7 +421,10 @@ export function FolderBody({
   onGraph(): void;
 }) {
   const rail = useRail(open, index, lanes);
-  const remaining = useMemo(() => open.reduce((count, task) => count + Number(ctx.preview(task) !== "completed"), 0), [open, ctx.preview]);
+  const remaining = useMemo(
+    () => open.reduce((count, task) => count + Number(ctx.preview(task) !== "completed"), 0),
+    [open, ctx.preview],
+  );
   const active = `active-${scopeKey}`;
   const ended = `ended-${scopeKey}`;
   return (
@@ -320,12 +432,25 @@ export function FolderBody({
       {toolbar}
       {open.length > 0 && rail === null && !ctx.selection ? <RailNote onGraph={onGraph} /> : null}
       {open.length > 0 ? (
-        <TaskGroup id={active} label={t.openGroup} count={remaining} size={open.length} collapsed={folds.isCollapsed(active)} onToggle={() => folds.toggle(active)}>
+        <TaskGroup
+          id={active}
+          label={t.openGroup}
+          count={remaining}
+          size={open.length}
+          collapsed={folds.isCollapsed(active)}
+          onToggle={() => folds.toggle(active)}
+        >
           <RailList tasks={open} rail={rail} ctx={ctx} index={index} lanes={lanes} />
         </TaskGroup>
       ) : null}
       {done.length > 0 ? (
-        <TaskGroup id={ended} label={t.categories.completed} count={done.length} collapsed={folds.isCollapsed(ended, true)} onToggle={() => folds.toggle(ended)}>
+        <TaskGroup
+          id={ended}
+          label={t.categories.completed}
+          count={done.length}
+          collapsed={folds.isCollapsed(ended, true)}
+          onToggle={() => folds.toggle(ended)}
+        >
           {done.map((task) => (
             <TaskRow key={task.id} task={task} ctx={ctx} />
           ))}
@@ -345,7 +470,15 @@ export function GraphPage({ status, children }: { status: ListStatus; children: 
   );
 }
 
-export function FolderMenuButton({ disabled, open, onMenu }: { disabled: boolean; open: boolean; onMenu(anchor: HTMLButtonElement): void }) {
+export function FolderMenuButton({
+  disabled,
+  open,
+  onMenu,
+}: {
+  disabled: boolean;
+  open: boolean;
+  onMenu(anchor: HTMLButtonElement): void;
+}) {
   return (
     <IconButton
       icon={Ellipsis}
@@ -356,7 +489,11 @@ export function FolderMenuButton({ disabled, open, onMenu }: { disabled: boolean
       data-testid="task-folder-menu-open"
       onClick={(event) => onMenu(event.currentTarget)}
       onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing || (event.key !== "ArrowDown" && event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10"))) return;
+        if (
+          event.nativeEvent.isComposing ||
+          (event.key !== "ArrowDown" && event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10"))
+        )
+          return;
         event.preventDefault();
         if (!open) onMenu(event.currentTarget);
       }}
@@ -364,7 +501,19 @@ export function FolderMenuButton({ disabled, open, onMenu }: { disabled: boolean
   );
 }
 
-export function CalendarBody({ tasks, day, ctx, status, onDay }: { tasks: readonly TaskDto[]; day: string; ctx: RowContext; status: ListStatus; onDay(day: string | null): void }) {
+export function CalendarBody({
+  tasks,
+  day,
+  ctx,
+  status,
+  onDay,
+}: {
+  tasks: readonly TaskDto[];
+  day: string;
+  ctx: RowContext;
+  status: ListStatus;
+  onDay(day: string | null): void;
+}) {
   return (
     <Content status={status}>
       <TaskCalendar tasks={tasks} day={day} ctx={ctx} onDay={onDay} />

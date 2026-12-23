@@ -10,7 +10,10 @@ const changes = new Set();
 const failures = [];
 
 for (const file of files) {
-  if (file.startsWith("temp/skills-hub/") || (/^\.agents\/skills-hub\/tools\/herdr(?:-core)?\//.test(file) && capture.test(file))) {
+  if (
+    file.startsWith("temp/skills-hub/") ||
+    (/^\.agents\/skills-hub\/tools\/herdr(?:-core)?\//.test(file) && capture.test(file))
+  ) {
     failures.push(`运行原件应放进忽略的 temp/ 目录：${file}`);
     continue;
   }

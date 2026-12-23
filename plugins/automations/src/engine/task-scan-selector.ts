@@ -70,7 +70,12 @@ export class TaskScanSelector implements TaskAutomationSelectionService {
     await this.d.refreshClis?.();
   }
 
-  async preview(input: TaskAutomationScanInput, instructions: string, signal: AbortSignal, access?: WorkbenchPreviewAccess) {
+  async preview(
+    input: TaskAutomationScanInput,
+    instructions: string,
+    signal: AbortSignal,
+    access?: WorkbenchPreviewAccess,
+  ) {
     const { tasksDisabled, candidates, skipped } = await this.select(input, instructions, signal);
     if (tasksDisabled) return { kind: "skipped" as const, reason: "tasks-unavailable" };
     const summary = { kind: "ready" as const, safeSummary: `可派遣任务 ${candidates.length} 项` };
@@ -84,7 +89,12 @@ export class TaskScanSelector implements TaskAutomationSelectionService {
     for (const { task, reason, detail } of skipped) {
       if (!access.canRead(task.path)) continue;
       details.skippedCount++;
-      if (details.skipped.length < PLAN_PREVIEW_ROW_LIMIT) details.skipped.push({ title: task.title, reason, ...(access.includeReasonDetail && detail && { detail: detail.slice(0, PLAN_PREVIEW_DETAIL_LIMIT) }) });
+      if (details.skipped.length < PLAN_PREVIEW_ROW_LIMIT)
+        details.skipped.push({
+          title: task.title,
+          reason,
+          ...(access.includeReasonDetail && detail && { detail: detail.slice(0, PLAN_PREVIEW_DETAIL_LIMIT) }),
+        });
     }
     return { ...summary, details };
   }
@@ -93,13 +103,23 @@ export class TaskScanSelector implements TaskAutomationSelectionService {
     const { tasksDisabled, candidates, skipped } = await this.select(input, instructions, signal);
     return {
       available: !tasksDisabled,
-      candidates: candidates.map(({ task }) => ({ taskId: task.id, expectedVersion: task.version, inputRevision: task.inputRevision, inputHash: task.inputHash })),
+      candidates: candidates.map(({ task }) => ({
+        taskId: task.id,
+        expectedVersion: task.version,
+        inputRevision: task.inputRevision,
+        inputHash: task.inputHash,
+      })),
       skipped: skipped.map(({ task, reason }) => ({ taskId: task.id, reason })),
     };
   }
 
   /** 在图锁内取快照，释放后探测外部执行目标，再持锁复核版本。 */
-  async select(input: TaskAutomationScanInput, instructions: string, callerSignal?: AbortSignal, zone?: string): Promise<TaskScanSelection> {
+  async select(
+    input: TaskAutomationScanInput,
+    instructions: string,
+    callerSignal?: AbortSignal,
+    zone?: string,
+  ): Promise<TaskScanSelection> {
     const signal = callerSignal ? AbortSignal.any([this.abort.signal, callerSignal]) : this.abort.signal;
     const evidence = new Map<string, ScanTargetEvidence>();
     for (let round = 0; ; round++) {
@@ -127,10 +147,16 @@ export class TaskScanSelector implements TaskAutomationSelectionService {
   }
 
   private taskScanSnapshot(query: TaskQueryLike | undefined, input: TaskAutomationScanInput, now: Date, zone: string) {
-    const targets = { holds: this.d.holds, spaceAccessible: (id: string) => this.d.spaceState(id).state, cliAvailable: this.d.cliAvailable };
+    const targets = {
+      holds: this.d.holds,
+      spaceAccessible: (id: string) => this.d.spaceState(id).state,
+      cliAvailable: this.d.cliAvailable,
+    };
     const snapshots = query?.listAll(now) ?? [];
     const byId = new Map(snapshots.map((task) => [task.id, task]));
-    const inputs = snapshots.filter(({ type, status }) => type === "agent" && status === "open").map(({ id, inputRevision, inputHash }) => ({ taskId: id, inputRevision, inputHash }));
+    const inputs = snapshots
+      .filter(({ type, status }) => type === "agent" && status === "open")
+      .map(({ id, inputRevision, inputHash }) => ({ taskId: id, inputRevision, inputHash }));
     const summaries = new Map(query?.summaries(inputs).map((summary) => [summary.taskId, summary]));
     const classified = classify(
       snapshots.map((task) => this.scanSnapshot(task, query, summaries.get(task.id) ?? null)),
@@ -140,7 +166,14 @@ export class TaskScanSelector implements TaskAutomationSelectionService {
     return { byId, ...classified };
   }
 
-  private classifyTaskScan(query: TaskQueryLike | undefined, input: TaskAutomationScanInput, instructions: string, now: Date, zone: string, evidence: ReadonlyMap<string, ScanTargetEvidence>) {
+  private classifyTaskScan(
+    query: TaskQueryLike | undefined,
+    input: TaskAutomationScanInput,
+    instructions: string,
+    now: Date,
+    zone: string,
+    evidence: ReadonlyMap<string, ScanTargetEvidence>,
+  ) {
     const { byId, candidates, skipped } = this.taskScanSnapshot(query, input, now, zone);
     const eligible: typeof candidates = [];
     const pending: ScanTargetProbe[] = [];
@@ -158,15 +191,27 @@ export class TaskScanSelector implements TaskAutomationSelectionService {
       if (!proof) {
         const { execution, body } = byId.get(task.id)!;
         pending.push({ task, request: { execution: execution!, body, instructions }, workspaceRevision });
-        skipped.push({ task, reason: "target-preflight-incomplete", detail: "候选持续变化，未能在本轮扫描中核实执行目标" });
+        skipped.push({
+          task,
+          reason: "target-preflight-incomplete",
+          detail: "候选持续变化，未能在本轮扫描中核实执行目标",
+        });
         continue;
       }
       const result =
-        query === proof.query && proof.task.inputRevision === task.inputRevision && proof.task.inputHash === task.inputHash && proof.workspaceRevision === workspaceRevision
+        query === proof.query &&
+        proof.task.inputRevision === task.inputRevision &&
+        proof.task.inputHash === task.inputHash &&
+        proof.workspaceRevision === workspaceRevision
           ? proof.result
           : { state: "unavailable" as const, reason: "任务输入或执行目标已变化，请重新预览" };
       if (result.state === "ready") eligible.push(candidate);
-      else skipped.push({ task: candidate.task, reason: `${mode === "resume" ? "history" : "session"}-${result.state}`, ...(result.reason && { detail: result.reason }) });
+      else
+        skipped.push({
+          task: candidate.task,
+          reason: `${mode === "resume" ? "history" : "session"}-${result.state}`,
+          ...(result.reason && { detail: result.reason }),
+        });
     }
     return { pending, selection: { tasksDisabled: !query, candidates: eligible, skipped } satisfies TaskScanSelection };
   }
@@ -193,7 +238,13 @@ export class TaskScanSelector implements TaskAutomationSelectionService {
       dispatch,
       tags: t.tags,
       availableAt: t.availableAt ?? null,
-      execution: t.execution ? { spaceId: t.execution.spaceId, provider: t.execution.provider, ...(t.execution.target?.mode !== "new" && { target: t.execution.target?.mode }) } : null,
+      execution: t.execution
+        ? {
+            spaceId: t.execution.spaceId,
+            provider: t.execution.provider,
+            ...(t.execution.target?.mode !== "new" && { target: t.execution.target?.mode }),
+          }
+        : null,
       inputRevision: t.inputRevision,
       inputHash: t.inputHash,
       dispatchBlockers: query?.agentDispatchBlocker ? (blocker ? [blocker] : []) : t.dispatchBlockers,

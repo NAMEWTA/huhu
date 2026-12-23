@@ -19,7 +19,13 @@ const totals = z.strictObject({
   transferOutMinor: integral,
 });
 const balancePoint = z.strictObject({ date: LedgerBusinessDate, amountMinor: integral });
-const categoryTotal = z.strictObject({ id: EntryId.nullable(), label: z.string(), kind: z.enum(["income", "expense"]), amountMinor: integral, count: z.int().positive() });
+const categoryTotal = z.strictObject({
+  id: EntryId.nullable(),
+  label: z.string(),
+  kind: z.enum(["income", "expense"]),
+  amountMinor: integral,
+  count: z.int().positive(),
+});
 const healthMetric = z.strictObject({ label: z.string(), rule: z.string(), score: z.int().min(0).max(100).nullable() });
 export const ReportView = z.strictObject({
   from: LedgerBusinessDate,
@@ -36,7 +42,9 @@ export const ReportView = z.strictObject({
       charts: z
         .strictObject({
           months: z.array(totals.extend({ from: LedgerBusinessDate, to: LedgerBusinessDate })),
-          periods: z.array(z.strictObject({ from: LedgerBusinessDate, to: LedgerBusinessDate, categories: z.array(categoryTotal) })),
+          periods: z.array(
+            z.strictObject({ from: LedgerBusinessDate, to: LedgerBusinessDate, categories: z.array(categoryTotal) }),
+          ),
           accounts: z.array(z.strictObject({ id: EntryId, label: z.string(), points: z.array(balancePoint) })),
           netWorth: z.array(balancePoint.extend({ assetsMinor: integral, liabilitiesMinor: integral })),
           health: z.array(healthMetric),
@@ -79,7 +87,12 @@ export const HolidayData = z
       )
       .max(366),
   })
-  .refine(({ year, entries }) => entries.every(({ date }) => date.startsWith(year + "-")) && new Set(entries.map(({ date }) => date)).size === entries.length, "节假日须属于同一年且日期不能重复");
+  .refine(
+    ({ year, entries }) =>
+      entries.every(({ date }) => date.startsWith(year + "-")) &&
+      new Set(entries.map(({ date }) => date)).size === entries.length,
+    "节假日须属于同一年且日期不能重复",
+  );
 export const HolidayQuery = BookRef.extend({ year: HolidayYear });
 export const SaveHolidayData = BookVersion.extend({ data: HolidayData });
 export type HolidayData = z.infer<typeof HolidayData>;

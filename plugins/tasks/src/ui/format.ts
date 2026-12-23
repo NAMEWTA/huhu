@@ -12,7 +12,9 @@ export function relativeDay(day: string | null, today: string): string {
 
 /** 页头日期行：「12月2日 星期三」。日期是日历日期，没有时区语义，用 UTC 正午格式化。 */
 export function longDate(day: string): string {
-  return new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", weekday: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
+  return new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", weekday: "long", timeZone: "UTC" }).format(
+    new Date(`${day}T12:00:00Z`),
+  );
 }
 
 /** 按工作台全局时区写出时刻的日历日。 */

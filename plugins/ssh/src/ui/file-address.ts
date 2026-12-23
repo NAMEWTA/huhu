@@ -7,12 +7,17 @@ export interface Crumb {
 export function crumbs(cwd: string): Crumb[] {
   if (!cwd.startsWith("/")) return [];
   const result: Crumb[] = [{ path: "/", name: "/" }];
-  for (const name of cwd.split("/").filter(Boolean)) result.push({ path: `${result.at(-1)!.path.replace(/\/$/u, "")}/${name}`, name });
+  for (const name of cwd.split("/").filter(Boolean))
+    result.push({ path: `${result.at(-1)!.path.replace(/\/$/u, "")}/${name}`, name });
   return result;
 }
 
 /** 超过上限时保留开头与末尾各若干段，中间段进入折叠菜单（长路径折叠，参考 Netcatty SftpBreadcrumb 的收纳）。 */
-export function foldCrumbs(parts: readonly Crumb[], limit = 5, edge = 2): { head: Crumb[]; folded: Crumb[]; tail: Crumb[] } {
+export function foldCrumbs(
+  parts: readonly Crumb[],
+  limit = 5,
+  edge = 2,
+): { head: Crumb[]; folded: Crumb[]; tail: Crumb[] } {
   if (parts.length <= limit) return { head: [...parts], folded: [], tail: [] };
   return { head: parts.slice(0, edge), folded: parts.slice(edge, -edge), tail: parts.slice(-edge) };
 }

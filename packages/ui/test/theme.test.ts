@@ -2,9 +2,26 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { themesCss } from "../scripts/gen-themes.js";
-import { APPEARANCE_CHANGED, AppearanceController, applyAppearance, normalizeAppearance, resolveMode, resolveMotionPreference } from "../src/theme.js";
+import {
+  APPEARANCE_CHANGED,
+  AppearanceController,
+  applyAppearance,
+  normalizeAppearance,
+  resolveMode,
+  resolveMotionPreference,
+} from "../src/theme.js";
 import { contrast } from "../src/themes/color.js";
-import { THEMES, THEME_IDS, ThemeDefinition, modeVars, resolveTheme, themeToCss, validateThemes, type ModeName, type ThemeOverride } from "../src/themes/index.js";
+import {
+  THEMES,
+  THEME_IDS,
+  ThemeDefinition,
+  modeVars,
+  resolveTheme,
+  themeToCss,
+  validateThemes,
+  type ModeName,
+  type ThemeOverride,
+} from "../src/themes/index.js";
 
 const styles = path.resolve(import.meta.dirname, "../src/styles");
 const MODES: ModeName[] = ["light", "dark"];
@@ -37,44 +54,48 @@ describe("主题定义", () => {
 });
 
 /** 配对与最低对比度：design-system.md §5。 */
-describe.each(THEME_IDS.flatMap((id) => MODES.map((mode) => [id, mode] as const)))("DS-03 对比度 %s · %s", (id, mode) => {
-  const v = modeVars(THEMES[id].modes[mode], mode);
-  const on = (fg: string, bgs: string[], min: number) => {
-    for (const bg of bgs) expect(contrast(v[fg]!, v[bg]!), `${fg} 在 ${bg} 上`).toBeGreaterThanOrEqual(min);
-  };
-  test("正文与次要文字", () => {
-    on("text", ["bg", "panel", "sidebar", "elevated"], 7);
-    on("muted", ["bg", "panel", "sidebar", "muted-bg"], 4.5);
-    on("faint", ["bg", "panel", "sidebar", "muted-bg"], 4.5);
-  });
-  test("功能栏与主操作使用同一组 P7 配色", () => {
-    const palette = {
-      claude: { light: ["#f5f0e8", "#a9583e", "#ffffff"], dark: ["#241f1c", "#e9a184", "#1b1c1b"] },
-      apple: { light: ["#edf2fa", "#0860cd", "#ffffff"], dark: ["#1b2230", "#75afff", "#15161a"] },
-      notion: { light: ["#f4f2f8", "#6745a3", "#ffffff"], dark: ["#231f2b", "#c1a4f4", "#1b1a1e"] },
-      vercel: { light: ["#f7f7f7", "#171717", "#ffffff"], dark: ["#161616", "#ededed", "#090909"] },
+describe.each(THEME_IDS.flatMap((id) => MODES.map((mode) => [id, mode] as const)))(
+  "DS-03 对比度 %s · %s",
+  (id, mode) => {
+    const v = modeVars(THEMES[id].modes[mode], mode);
+    const on = (fg: string, bgs: string[], min: number) => {
+      for (const bg of bgs) expect(contrast(v[fg]!, v[bg]!), `${fg} 在 ${bg} 上`).toBeGreaterThanOrEqual(min);
     };
-    expect([v["rail-base"], v["accent-strong"], v["accent-fg"]]).toEqual(palette[id][mode]);
-    on("muted", ["rail-base"], 4.5);
-    on("accent-strong", ["rail-active", "rail-over"], 3);
-    on("focus", ["rail-base", "rail-active", "elevated"], 3);
-    on("rail-dot", ["rail-base"], 3);
-    on("text", ["rail-active"], 4.5);
-  });
-  test("按钮、链接与强调文字", () => {
-    on("accent-fg", ["accent-strong", "accent-hover", "accent-pressed"], 4.5);
-    on("danger-fg", ["danger"], 4.5);
-    on("link", ["bg", "panel"], 4.5);
-    on("accent-text", ["bg", "panel", "accent-soft", "chrome"], 4.5);
-  });
-  test("焦点环实线与输入框边框可辨", () => {
-    on("focus", ["bg", "panel"], 3);
-    on("line-strong", ["panel"], 1.5);
-  });
-  test("状态与标签的文字色在各自底色上", () => {
-    for (const name of ["success", "warning", "danger", "info", ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `tag-${n}`)]) on(`${name}-text`, [`${name}-bg`], 4.5);
-  });
-});
+    test("正文与次要文字", () => {
+      on("text", ["bg", "panel", "sidebar", "elevated"], 7);
+      on("muted", ["bg", "panel", "sidebar", "muted-bg"], 4.5);
+      on("faint", ["bg", "panel", "sidebar", "muted-bg"], 4.5);
+    });
+    test("功能栏与主操作使用同一组 P7 配色", () => {
+      const palette = {
+        claude: { light: ["#f5f0e8", "#a9583e", "#ffffff"], dark: ["#241f1c", "#e9a184", "#1b1c1b"] },
+        apple: { light: ["#edf2fa", "#0860cd", "#ffffff"], dark: ["#1b2230", "#75afff", "#15161a"] },
+        notion: { light: ["#f4f2f8", "#6745a3", "#ffffff"], dark: ["#231f2b", "#c1a4f4", "#1b1a1e"] },
+        vercel: { light: ["#f7f7f7", "#171717", "#ffffff"], dark: ["#161616", "#ededed", "#090909"] },
+      };
+      expect([v["rail-base"], v["accent-strong"], v["accent-fg"]]).toEqual(palette[id][mode]);
+      on("muted", ["rail-base"], 4.5);
+      on("accent-strong", ["rail-active", "rail-over"], 3);
+      on("focus", ["rail-base", "rail-active", "elevated"], 3);
+      on("rail-dot", ["rail-base"], 3);
+      on("text", ["rail-active"], 4.5);
+    });
+    test("按钮、链接与强调文字", () => {
+      on("accent-fg", ["accent-strong", "accent-hover", "accent-pressed"], 4.5);
+      on("danger-fg", ["danger"], 4.5);
+      on("link", ["bg", "panel"], 4.5);
+      on("accent-text", ["bg", "panel", "accent-soft", "chrome"], 4.5);
+    });
+    test("焦点环实线与输入框边框可辨", () => {
+      on("focus", ["bg", "panel"], 3);
+      on("line-strong", ["panel"], 1.5);
+    });
+    test("状态与标签的文字色在各自底色上", () => {
+      for (const name of ["success", "warning", "danger", "info", ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `tag-${n}`)])
+        on(`${name}-text`, [`${name}-bg`], 4.5);
+    });
+  },
+);
 
 describe("生成与漂移（DS-04）", () => {
   test("提交的 themes.generated.css 与重新生成的一致", () => {
@@ -85,7 +106,9 @@ describe("生成与漂移（DS-04）", () => {
     expect(tokens).toContain('--font-ui: "Noto Sans SC Variable", sans-serif;');
     expect(tokens).toContain("--terminal-font:");
     expect(themesCss()).not.toMatch(/--(?:font-(?:ui|mono|label|display)|terminal-font):/);
-    expect(readFileSync(path.join(styles, "index.css"), "utf8")).toContain("@fontsource-variable/noto-sans-sc/wght.css");
+    expect(readFileSync(path.join(styles, "index.css"), "utf8")).toContain(
+      "@fontsource-variable/noto-sans-sc/wght.css",
+    );
   });
   test("每套主题的每种模式都有 §4 列出的公开 token", () => {
     const css = themesCss();
@@ -151,14 +174,25 @@ describe("生成与漂移（DS-04）", () => {
 });
 
 describe("DS-05 扩展：自定义主题只覆盖部分字段", () => {
-  const fixture: ThemeOverride = { id: "fixture", name: "夹具", extends: "notion", modes: { light: { core: { accent: "#0d7a5f", accentStrong: "#0d7a5f", link: "#0d7a5f", focus: "#0d7a5f" } } } };
+  const fixture: ThemeOverride = {
+    id: "fixture",
+    name: "夹具",
+    extends: "notion",
+    modes: { light: { core: { accent: "#0d7a5f", accentStrong: "#0d7a5f", link: "#0d7a5f", focus: "#0d7a5f" } } },
+  };
   test("只有 accent 相关颜色不同，其余与 notion 相同，且仍通过对比度门槛", () => {
     const resolved = resolveTheme(fixture, THEMES);
     expect(resolved.id).toBe("fixture");
     const base = modeVars(THEMES.notion.modes.light, "light");
     const custom = modeVars(resolved.modes.light, "light");
     const changed = Object.keys(base).filter((k) => base[k] !== custom[k]);
-    expect(changed.every((k) => /^(accent|rail-over|rail-active|link|focus|selection|syntax-keyword|syntax-function|term-cursor|term-selection|term-ansi-)/.test(k))).toBe(true);
+    expect(
+      changed.every((k) =>
+        /^(accent|rail-over|rail-active|link|focus|selection|syntax-keyword|syntax-function|term-cursor|term-selection|term-ansi-)/.test(
+          k,
+        ),
+      ),
+    ).toBe(true);
     expect(changed).toContain("accent");
     expect(contrast(custom["accent-fg"]!, custom["accent-strong"]!)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(custom["accent-text"]!, custom["bg"]!)).toBeGreaterThanOrEqual(4.5);
@@ -172,8 +206,16 @@ describe("DS-05 扩展：自定义主题只覆盖部分字段", () => {
 
 describe("外观应用", () => {
   test("非法值回退到默认主题与跟随系统", () => {
-    expect(normalizeAppearance({ theme: "pearl", mode: "x", fontSize: 99, density: "tight" })).toMatchObject({ theme: "claude", mode: "system", fontSize: 14, density: "default", motion: "system" });
-    expect(normalizeAppearance({ theme: "vercel", mode: "dark", fontSize: 16, density: "compact", motion: "reduced" })).toMatchObject({ theme: "vercel", mode: "dark", fontSize: 16, density: "compact", motion: "reduced" });
+    expect(normalizeAppearance({ theme: "pearl", mode: "x", fontSize: 99, density: "tight" })).toMatchObject({
+      theme: "claude",
+      mode: "system",
+      fontSize: 14,
+      density: "default",
+      motion: "system",
+    });
+    expect(
+      normalizeAppearance({ theme: "vercel", mode: "dark", fontSize: 16, density: "compact", motion: "reduced" }),
+    ).toMatchObject({ theme: "vercel", mode: "dark", fontSize: 16, density: "compact", motion: "reduced" });
   });
   test("system 按系统偏好解析", () => {
     expect(resolveMode("system", true)).toBe("dark");
@@ -183,10 +225,25 @@ describe("外观应用", () => {
   test("applyAppearance 写 data-* 与 CSS 变量；navWidth 非法回退 220", () => {
     const attrs: Record<string, string> = {};
     const vars: Record<string, string> = {};
-    const root = { dataset: attrs, style: { setProperty: (k: string, v: string) => (vars[k] = v) } } as unknown as HTMLElement;
-    const appearance = normalizeAppearance({ theme: "apple", mode: "system", fontSize: 15, navWidth: 999, density: "touch" });
+    const root = {
+      dataset: attrs,
+      style: { setProperty: (k: string, v: string) => (vars[k] = v) },
+    } as unknown as HTMLElement;
+    const appearance = normalizeAppearance({
+      theme: "apple",
+      mode: "system",
+      fontSize: 15,
+      navWidth: 999,
+      density: "touch",
+    });
     applyAppearance(root, appearance, true, resolveMotionPreference("system", false));
-    expect(attrs).toMatchObject({ theme: "apple", mode: "dark", motion: "full", motionPreference: "system", density: "touch" });
+    expect(attrs).toMatchObject({
+      theme: "apple",
+      mode: "dark",
+      motion: "full",
+      motionPreference: "system",
+      density: "touch",
+    });
     expect(vars).toMatchObject({ "--font-size": "15px", "--sidebar-w": "220px" });
   });
 
@@ -197,11 +254,14 @@ describe("外观应用", () => {
     const motion = Object.assign(new EventTarget(), { matches: false });
     const events = new EventTarget();
     const controller = new AppearanceController(root, {
-      matchMedia: (query) => (query === "(prefers-reduced-motion: reduce)" ? motion : color) as unknown as MediaQueryList,
+      matchMedia: (query) =>
+        (query === "(prefers-reduced-motion: reduce)" ? motion : color) as unknown as MediaQueryList,
       dispatchEvent: events.dispatchEvent.bind(events),
     });
     const observations: (string | boolean)[][] = [];
-    events.addEventListener(APPEARANCE_CHANGED, () => observations.push([attrs["motion"]!, controller.getMotionPolicy().reduced]));
+    events.addEventListener(APPEARANCE_CHANGED, () =>
+      observations.push([attrs["motion"]!, controller.getMotionPolicy().reduced]),
+    );
 
     controller.set({ motion: "system" });
     expect(attrs).toMatchObject({ motion: "full", motionPreference: "system" });

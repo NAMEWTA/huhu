@@ -8,10 +8,18 @@ import { z } from "zod";
 import type { SpaceStore } from "./spaces.js";
 import { verifyLocalCheckout } from "./project-worktrees.js";
 
-const target = z.strictObject({ spaceId: z.string().min(1).max(128), spaceRevision: z.int().nonnegative(), checkoutRoot: z.string().min(1).max(4096).optional() });
+const target = z.strictObject({
+  spaceId: z.string().min(1).max(128),
+  spaceRevision: z.int().nonnegative(),
+  checkoutRoot: z.string().min(1).max(4096).optional(),
+});
 const limit = 256 * 1024;
 
-const details = z.strictObject({ path: z.string(), relativeToVault: z.string().nullable(), size: z.number().nonnegative() });
+const details = z.strictObject({
+  path: z.string(),
+  relativeToVault: z.string().nullable(),
+  size: z.number().nonnegative(),
+});
 
 export const agentWorkspaceFileDescriptors = {
   workspaceFilesList: defineCapabilityDescriptor({
@@ -32,13 +40,18 @@ export const agentWorkspaceFileDescriptors = {
     title: "预览工作区文件",
     description: "有界读取已绑定目录中的普通文件。",
     input: target.extend({ path: z.string().min(1).max(4096) }),
-    output: z.discriminatedUnion("kind", [details.extend({ kind: z.literal("text"), text: z.string() }), details.extend({ kind: z.literal("unsupported"), reason: z.enum(["size", "encoding"]) })]),
+    output: z.discriminatedUnion("kind", [
+      details.extend({ kind: z.literal("text"), text: z.string() }),
+      details.extend({ kind: z.literal("unsupported"), reason: z.enum(["size", "encoding"]) }),
+    ]),
   }),
 };
 
 function insideRoot(root: string, target: string): string | null {
   const relative = path.relative(root, target);
-  return path.isAbsolute(relative) || relative === ".." || relative.startsWith(".." + path.sep) ? null : relative.split(path.sep).join("/");
+  return path.isAbsolute(relative) || relative === ".." || relative.startsWith(".." + path.sep)
+    ? null
+    : relative.split(path.sep).join("/");
 }
 
 function readPreview(root: string, relative: string) {
@@ -48,7 +61,10 @@ function readPreview(root: string, relative: string) {
   const identity = filesystemIdentity(original);
   let fd: number;
   try {
-    const flags = process.platform === "win32" ? constants.O_RDONLY : constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW;
+    const flags =
+      process.platform === "win32"
+        ? constants.O_RDONLY
+        : constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW;
     fd = openSync(real, flags);
   } catch {
     throw errors.notFound("无法打开此文件，可能已被移走");
@@ -56,7 +72,13 @@ function readPreview(root: string, relative: string) {
   try {
     const info = fstatSync(fd, { bigint: true });
     const size = Number(info.size);
-    if (!info.isFile() || !identity || filesystemIdentity(info) !== identity || resolveReadableAsset(root, relative) !== real) throw errors.invalidInput("文件已变化，请重新打开");
+    if (
+      !info.isFile() ||
+      !identity ||
+      filesystemIdentity(info) !== identity ||
+      resolveReadableAsset(root, relative) !== real
+    )
+      throw errors.invalidInput("文件已变化，请重新打开");
     const base = { path: real, size };
     if (size > limit) return { ...base, kind: "unsupported" as const, reason: "size" as const };
     const bytes = Buffer.alloc(size + 1);
@@ -67,10 +89,22 @@ function readPreview(root: string, relative: string) {
       length += read;
     }
     const after = lstatSync(real, { bigint: true, throwIfNoEntry: false });
-    if (length !== size || !after || filesystemIdentity(after) !== identity || after.mtimeNs !== info.mtimeNs || resolveReadableAsset(root, relative) !== real) throw errors.invalidInput("文件已变化，请重新打开");
-    if (bytes.subarray(0, length).includes(0)) return { ...base, kind: "unsupported" as const, reason: "encoding" as const };
+    if (
+      length !== size ||
+      !after ||
+      filesystemIdentity(after) !== identity ||
+      after.mtimeNs !== info.mtimeNs ||
+      resolveReadableAsset(root, relative) !== real
+    )
+      throw errors.invalidInput("文件已变化，请重新打开");
+    if (bytes.subarray(0, length).includes(0))
+      return { ...base, kind: "unsupported" as const, reason: "encoding" as const };
     try {
-      return { ...base, kind: "text" as const, text: new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, length)) };
+      return {
+        ...base,
+        kind: "text" as const,
+        text: new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, length)),
+      };
     } catch {
       return { ...base, kind: "unsupported" as const, reason: "encoding" as const };
     }
@@ -84,7 +118,9 @@ export function registerWorkspaceFiles(api: HuhuApi, spaces: SpaceStore) {
   const bound = async (caller: string, input: z.infer<typeof target>, signal: AbortSignal) => {
     const space = spaces.validateForLaunch(input.spaceId, input.spaceRevision);
     if (input.checkoutRoot && caller !== "desktop") throw errors.permissionDenied("在桌面选择 Git 工作树");
-    const root = input.checkoutRoot ? (await verifyLocalCheckout(space.root, input.checkoutRoot, signal)).root : space.root;
+    const root = input.checkoutRoot
+      ? (await verifyLocalCheckout(space.root, input.checkoutRoot, signal)).root
+      : space.root;
     if (input.checkoutRoot) spaces.validateForLaunch(input.spaceId, input.spaceRevision);
     const inside = insideRoot(vault, root);
     if (inside === null && caller !== "desktop") throw errors.permissionDenied("在桌面打开 Vault 外的工作区文件");
@@ -94,7 +130,10 @@ export function registerWorkspaceFiles(api: HuhuApi, spaces: SpaceStore) {
   };
   api.defineCapability(
     bindCapability(agentWorkspaceFileDescriptors.workspaceFilesList, async ({ caller, signal }, input) =>
-      listDir((await bound(caller, input, signal)).root, input.directory, { limit: 100, ...(input.cursor === undefined ? {} : { cursor: input.cursor }) }),
+      listDir((await bound(caller, input, signal)).root, input.directory, {
+        limit: 100,
+        ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+      }),
     ),
   );
   api.defineCapability(

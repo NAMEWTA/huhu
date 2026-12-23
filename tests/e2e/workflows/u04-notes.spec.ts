@@ -49,7 +49,8 @@ test("档案双栏可对照两个分支，收窄后保留选择，字段编辑�
   const { app, page, vault, close } = await openApp();
   try {
     await engineReady(page);
-    const resize = async (width: number) => app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]?.setContentSize(w, 900), width);
+    const resize = async (width: number) =>
+      app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]?.setContentSize(w, 900), width);
     await resize(1550);
     await call(page, "archives.types.save", { name: "合作单位", fields: [{ name: "联系人", type: "text" }] });
     await openNotes(page);
@@ -71,7 +72,10 @@ test("档案双栏可对照两个分支，收窄后保留选择，字段编辑�
     const shelf = detail.getByRole("region", { name: "档案文件" });
     const edit = detail.getByTestId("archive-record-fields");
     await expect(edit).toBeVisible();
-    const columns = () => detail.evaluate((n) => getComputedStyle(n.querySelector(".notes-record-layout")!).gridTemplateColumns.split(" ").length);
+    const columns = () =>
+      detail.evaluate(
+        (n) => getComputedStyle(n.querySelector(".notes-record-layout")!).gridTemplateColumns.split(" ").length,
+      );
     await expect.poll(columns).toBe(2);
     for (const dir of ["样稿", "报价"]) {
       await call(page, "folders.create", { path: root + "/" + dir });
@@ -87,7 +91,10 @@ test("档案双栏可对照两个分支，收窄后保留选择，字段编辑�
     await resize(850);
     await expect.poll(columns).toBe(1);
     await expect(row("样稿说明.md")).toBeVisible();
-    await expect(shelf.getByRole("navigation").getByRole("button", { name: "报价" })).toHaveAttribute("aria-current", "page");
+    await expect(shelf.getByRole("navigation").getByRole("button", { name: "报价" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     expect(await detail.evaluate((n) => n.scrollWidth - n.clientWidth)).toBeLessThanOrEqual(1);
     await edit.click();
     const form = page.getByTestId("archive-values-dialog");
@@ -139,7 +146,8 @@ test("U04 档案子目录跨页同名时区分复用、另存和新增，第二�
     await expect(dialog).toContainText("同名");
     await page.keyboard.press("Escape");
     const upload = shelf.getByTestId("archive-file-input");
-    const save = async (text: string) => upload.setInputFiles({ name: "example.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
+    const save = async (text: string) =>
+      upload.setInputFiles({ name: "example.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
     const result = shelf.getByTestId("archive-save-result");
     const folder = path.join(vault, dir);
     await save("原件");
@@ -154,7 +162,11 @@ test("U04 档案子目录跨页同名时区分复用、另存和新增，第二�
     await next.click();
     await expect(files).toHaveCount(5);
     await expect(files.filter({ hasText: "example.txt" })).toBeVisible();
-    expect(["example.txt", "example-1.txt", "example-2.txt", "extra.txt"].map((name) => readFileSync(path.join(folder, name), "utf8"))).toEqual(["原件", "新稿", "附件", "新增"]);
+    expect(
+      ["example.txt", "example-1.txt", "example-2.txt", "extra.txt"].map((name) =>
+        readFileSync(path.join(folder, name), "utf8"),
+      ),
+    ).toEqual(["原件", "新稿", "附件", "新增"]);
     await shelf.getByRole("button", { name: "返回第一页" }).click();
     await expect(next).toBeVisible();
   } finally {
@@ -195,7 +207,10 @@ test("U04 子目录写入失败保留原稿，附件改名、取消移除和从�
       const payload = request.method() === "POST" ? request.postDataJSON() : null;
       if (payload?.capability === "archives.createFile" && payload.input?.dir === dir) {
         attempts.push(payload.input.name);
-        if (attempts.length === 1) return route.fulfill({ json: { ok: false, error: { code: "PERMISSION_DENIED", message: "校样目录暂不可写" } } });
+        if (attempts.length === 1)
+          return route.fulfill({
+            json: { ok: false, error: { code: "PERMISSION_DENIED", message: "校样目录暂不可写" } },
+          });
       }
       await route.continue();
     });
@@ -262,7 +277,11 @@ test("U04 五项分类键盘漫游，同名路径筛选、文内查找和全文�
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 920));
     for (const folder of ["项目", "参考资料"]) {
       await call(page, "folders.create", { path: folder });
-      await call(page, "notes.create", { folder, name: "旅行书单", body: folder === "项目" ? "另一个版本" : "海边\n\ncoastmarkerunique" });
+      await call(page, "notes.create", {
+        folder,
+        name: "旅行书单",
+        body: folder === "项目" ? "另一个版本" : "海边\n\ncoastmarkerunique",
+      });
     }
     await openNotes(page);
     const tabs = page.getByRole("tablist", { name: "文件分类" });
@@ -383,7 +402,11 @@ test("U04 张三改字段和正文，校样目录四种写入、重名与返回�
     await page.keyboard.press("Escape");
     expect(readFileSync(path.join(dir, "校样/说明.custom"), "utf8")).toBe("");
     const upload = page.getByTestId("archive-file-input");
-    await upload.setInputFiles({ name: "受限.exe", mimeType: "application/octet-stream", buffer: Buffer.from("invalid") });
+    await upload.setInputFiles({
+      name: "受限.exe",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from("invalid"),
+    });
     await expect(page.getByRole("region", { name: "档案文件" })).toContainText("不支持的附件类型");
     expect(existsSync(path.join(dir, "校样/受限.exe"))).toBe(false);
     await upload.setInputFiles({ name: "点位.json", mimeType: "application/json", buffer: Buffer.from('{"id":4}') });

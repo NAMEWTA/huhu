@@ -2,7 +2,15 @@ import { DialogPresence, IconButton, Button, Dialog, EmptyState } from "@huhu/ui
 import { Archive, Bookmark, FolderPlus, Search, Trash2, Upload, X } from "lucide-react";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { DirectoryFollowState, FileDirectory, FileDocument, FileEntry, FileSearch, FileSession, PreparedFileDirectory } from "../shared/files.js";
+import type {
+  DirectoryFollowState,
+  FileDirectory,
+  FileDocument,
+  FileEntry,
+  FileSearch,
+  FileSession,
+  PreparedFileDirectory,
+} from "../shared/files.js";
 import type { TransferRequest } from "../shared/transfers.js";
 import { FileTable } from "./FileTable.js";
 import { RemoteTextEditor, type TextDraft } from "./RemoteTextEditor.js";
@@ -25,7 +33,11 @@ import { shownFileEntries } from "./file-preferences.js";
 import { recordDirectoryMove, type DirectoryHistory, type DirectoryMove } from "./file-history.js";
 import { FileDirectoryTree } from "./FileDirectoryTree.js";
 
-type Pending = { kind: "overwrite"; what: string; retry: () => Promise<void> } | { kind: "delete"; name: string; path: string } | { kind: "download"; name: string; remote: string } | { kind: "rename"; name: string; from: string };
+type Pending =
+  | { kind: "overwrite"; what: string; retry: () => Promise<void> }
+  | { kind: "delete"; name: string; path: string }
+  | { kind: "download"; name: string; remote: string }
+  | { kind: "rename"; name: string; from: string };
 
 interface HostBridge {
   pickOpenPath?(kind: "file"): Promise<string | null>;
@@ -37,7 +49,13 @@ const byteCount = new Intl.NumberFormat("zh-CN");
 const join = (dir: string, name: string) => (dir.endsWith("/") ? `${dir}${name}` : `${dir}/${name}`);
 
 /** SSH → 文件（SFTP）：浏览、文本预览、上传、下载、新建文件夹、重命名、删除；覆盖与删除都要先确认。 */
-const followStatus = { unsupported: "此 Shell 没有可用的目录集成", busy: "Shell 正忙或输入状态不明确", fullscreen: "Shell 处于全屏应用", ready: "Shell 已确认空闲", ended: "原 Shell 已关闭" };
+const followStatus = {
+  unsupported: "此 Shell 没有可用的目录集成",
+  busy: "Shell 正忙或输入状态不明确",
+  fullscreen: "Shell 处于全屏应用",
+  ready: "Shell 已确认空闲",
+  ended: "原 Shell 已关闭",
+};
 
 export function FilesPanel({
   session,
@@ -125,22 +143,39 @@ export function FilesPanel({
     };
   }, [canFollow, ready, preferences.followFileDirectory]);
   const shown = shownFileEntries(entries ?? [], filter, preferences);
-  const hits = matches?.hits.filter(({ entry, folder }) => preferences.showDotFiles || (!entry.name.startsWith(".") && !folder.split("/").some((part) => part.startsWith(".") && part !== "." && part !== ".."))) ?? [];
+  const hits =
+    matches?.hits.filter(
+      ({ entry, folder }) =>
+        preferences.showDotFiles ||
+        (!entry.name.startsWith(".") &&
+          !folder.split("/").some((part) => part.startsWith(".") && part !== "." && part !== "..")),
+    ) ?? [];
   const batch = useFileBatch("remote", cwd, shown, !ready);
-  const selectedNames = selection?.path === cwd ? selection.names.filter((name) => shown.some((entry) => entry.name === name)) : [];
+  const selectedNames =
+    selection?.path === cwd ? selection.names.filter((name) => shown.some((entry) => entry.name === name)) : [];
   const fileSelection =
     batch.selection ??
     ({
       names: selectedNames,
       disabled: !ready || busy,
-      toggle: (name: string) => setSelection({ path: cwd, names: selectedNames.includes(name) ? selectedNames.filter((item) => item !== name) : [...selectedNames, name] }),
+      toggle: (name: string) =>
+        setSelection({
+          path: cwd,
+          names: selectedNames.includes(name)
+            ? selectedNames.filter((item) => item !== name)
+            : [...selectedNames, name],
+        }),
       setAll: (names: string[]) => setSelection({ path: cwd, names }),
       clear: () => setSelection(undefined),
     } satisfies FileBatchSelection);
   const pickedNames = fileSelection.names;
   const { fileSessionId } = session;
 
-  const call = useCallback(<T,>(cap: string, input: Record<string, unknown>) => engine.call<T>(cap, { fileSessionId, ...input }, { write: true }), [engine, fileSessionId]);
+  const call = useCallback(
+    <T,>(cap: string, input: Record<string, unknown>) =>
+      engine.call<T>(cap, { fileSessionId, ...input }, { write: true }),
+    [engine, fileSessionId],
+  );
   const queuedTransfers = !!bridge().pickOpenPath || !!bridge().pickSavePath;
   const load = useCallback(
     async (dir: string, reverse?: DirectoryFollowState) => {
@@ -154,7 +189,16 @@ export function FilesPanel({
         const expectedShellId = activeShellId.current;
         const prepared =
           reverse?.state === "ready"
-            ? await engine.call<PreparedFileDirectory>("ssh.fileSessions.prepareDirectory", { fileSessionId, path: dir, revision: reverse.revision, ...(expectedShellId && { shellId: expectedShellId }) }, opts)
+            ? await engine.call<PreparedFileDirectory>(
+                "ssh.fileSessions.prepareDirectory",
+                {
+                  fileSessionId,
+                  path: dir,
+                  revision: reverse.revision,
+                  ...(expectedShellId && { shellId: expectedShellId }),
+                },
+                opts,
+              )
             : undefined;
         const r = prepared ?? (await engine.call<FileDirectory>("ssh.sftp.list", { fileSessionId, path: dir }, opts));
         if (active.signal.aborted) return undefined;
@@ -162,7 +206,11 @@ export function FilesPanel({
         if (reverse) {
           if (prepared?.follow && mayFollowFile.current && activeShellId.current === expectedShellId) {
             try {
-              const result = await engine.call<{ applied: boolean }>("ssh.fileSessions.commitDirectory", { fileSessionId, follow: prepared.follow }, opts);
+              const result = await engine.call<{ applied: boolean }>(
+                "ssh.fileSessions.commitDirectory",
+                { fileSessionId, follow: prepared.follow },
+                opts,
+              );
               followResult = result.applied ? "applied" : "skipped";
             } catch {
               followResult = "unknown";
@@ -217,7 +265,11 @@ export function FilesPanel({
     let timer: ReturnType<typeof setTimeout>;
     async function readDirectory() {
       try {
-        const next = await engine.call<DirectoryFollowState>("ssh.fileSessions.directory", { fileSessionId }, { signal: active.signal });
+        const next = await engine.call<DirectoryFollowState>(
+          "ssh.fileSessions.directory",
+          { fileSessionId },
+          { signal: active.signal },
+        );
         if (!active.signal.aborted) setObserved({ shellId, state: next });
       } catch {
         if (!active.signal.aborted) setObserved(undefined);
@@ -230,7 +282,15 @@ export function FilesPanel({
       active.abort();
       clearTimeout(timer);
     };
-  }, [canFollow, ready, preferences.followShellDirectory, preferences.followFileDirectory, fileSessionId, shellId, engine]);
+  }, [
+    canFollow,
+    ready,
+    preferences.followShellDirectory,
+    preferences.followFileDirectory,
+    fileSessionId,
+    shellId,
+    engine,
+  ]);
 
   useEffect(() => {
     if (followedShell.current !== shellId) {
@@ -242,19 +302,52 @@ export function FilesPanel({
       return;
     }
     const dir = shellDirectory?.cwd;
-    if (!dir || lastShellCwd.current === dir || request.current || busy || searching || pending || document || preview || propertyPath || creating || copyEntry) return;
+    if (
+      !dir ||
+      lastShellCwd.current === dir ||
+      request.current ||
+      busy ||
+      searching ||
+      pending ||
+      document ||
+      preview ||
+      propertyPath ||
+      creating ||
+      copyEntry
+    )
+      return;
     lastShellCwd.current = dir;
     if (dir !== cwd) void load(dir);
-  }, [canFollow, ready, shellId, preferences.followShellDirectory, shellDirectory, cwd, load, busy, searching, pending, document, preview, propertyPath, creating, copyEntry]);
+  }, [
+    canFollow,
+    ready,
+    shellId,
+    preferences.followShellDirectory,
+    shellDirectory,
+    cwd,
+    load,
+    busy,
+    searching,
+    pending,
+    document,
+    preview,
+    propertyPath,
+    creating,
+    copyEntry,
+  ]);
 
-  const reverseNavigation = () => (canFollow && preferences.followFileDirectory ? (shellDirectory ?? { state: "unsupported" as const, revision: 0 }) : undefined);
+  const reverseNavigation = () =>
+    canFollow && preferences.followFileDirectory
+      ? (shellDirectory ?? { state: "unsupported" as const, revision: 0 })
+      : undefined;
 
   async function navigate(dir: string, name?: string, direction: DirectoryMove = "open"): Promise<boolean> {
     setFollowNotice("");
     setPreview(null);
     const next = await load(dir, reverseNavigation());
     if (next === undefined) return false;
-    if (cwd && (next !== cwd || direction !== "open")) setHistory((current) => recordDirectoryMove(current, cwd, direction));
+    if (cwd && (next !== cwd || direction !== "open"))
+      setHistory((current) => recordDirectoryMove(current, cwd, direction));
     setFilter("");
     setLocated(name);
     return true;
@@ -266,7 +359,13 @@ export function FilesPanel({
     setMatches(undefined);
     setError(null);
     try {
-      setMatches(await engine.call<FileSearch>("ssh.fileSessions.search", { fileSessionId, path: cwd, query: query.trim() }, { write: true }));
+      setMatches(
+        await engine.call<FileSearch>(
+          "ssh.fileSessions.search",
+          { fileSessionId, path: cwd, query: query.trim() },
+          { write: true },
+        ),
+      );
     } catch (error) {
       if (error instanceof Error && !error.message.includes("已取消")) setError(error.message);
     } finally {
@@ -275,7 +374,8 @@ export function FilesPanel({
   }
 
   async function cancelSearch() {
-    if (searching) await engine.call("ssh.fileSessions.cancelSearch", { fileSessionId }, { write: true }).catch(() => undefined);
+    if (searching)
+      await engine.call("ssh.fileSessions.cancelSearch", { fileSessionId }, { write: true }).catch(() => undefined);
     setSearchOpen(false);
     setQuery("");
     setFilter("");
@@ -293,11 +393,14 @@ export function FilesPanel({
       try {
         const r = await run(overwrite);
         setPending(null);
-        setNote(r && typeof r === "object" && "size" in r ? t.files.transferred((r as { size: number }).size) : t.files.done);
+        setNote(
+          r && typeof r === "object" && "size" in r ? t.files.transferred((r as { size: number }).size) : t.files.done,
+        );
         after?.();
         await load(cwd);
       } catch (e) {
-        if (e instanceof CapabilityError && e.code === "NAME_CONFLICT" && !overwrite) setPending({ kind: "overwrite", what, retry: () => go(true) });
+        if (e instanceof CapabilityError && e.code === "NAME_CONFLICT" && !overwrite)
+          setPending({ kind: "overwrite", what, retry: () => go(true) });
         else setError(e instanceof Error ? e.message : String(e));
       } finally {
         setBusy(false);
@@ -337,7 +440,9 @@ export function FilesPanel({
   async function editEntry(e: FileEntry) {
     setError(null);
     try {
-      setDocument(await engine.call<FileDocument>("ssh.fileSessions.document.open", { fileSessionId, path: join(cwd, e.name) }));
+      setDocument(
+        await engine.call<FileDocument>("ssh.fileSessions.document.open", { fileSessionId, path: join(cwd, e.name) }),
+      );
     } catch (error) {
       if (error instanceof Error) setError(error.message);
     }
@@ -372,7 +477,11 @@ export function FilesPanel({
     }
     const directory = queuedTransfers ? preferences.downloadDirectory : "";
     const separator = /^[A-Za-z]:/u.test(directory) ? "\\" : "/";
-    setField(directory && entry.name !== "." && entry.name !== ".." && !/[\\/]/u.test(entry.name) ? directory.replace(/[\\/]+$/u, "") + separator + entry.name : "");
+    setField(
+      directory && entry.name !== "." && entry.name !== ".." && !/[\\/]/u.test(entry.name)
+        ? directory.replace(/[\\/]+$/u, "") + separator + entry.name
+        : "",
+    );
     setPending({ kind: "download", name: entry.name, remote: join(cwd, entry.name) });
   }
 
@@ -405,34 +514,64 @@ export function FilesPanel({
         },
       },
       "separator",
-      { label: t.files.delete, danger: true, disabled: !ready, run: () => setPending({ kind: "delete", name: entry.name, path }) },
+      {
+        label: t.files.delete,
+        danger: true,
+        disabled: !ready,
+        run: () => setPending({ kind: "delete", name: entry.name, path }),
+      },
     ];
   }
 
   // 目录跟随的两个方向各有设备偏好：只开一个方向时菜单显示混合态，点击后两个方向一起打开，再点一起关闭。
-  const followState = preferences.followShellDirectory && preferences.followFileDirectory ? true : preferences.followShellDirectory || preferences.followFileDirectory ? ("mixed" as const) : false;
+  const followState =
+    preferences.followShellDirectory && preferences.followFileDirectory
+      ? true
+      : preferences.followShellDirectory || preferences.followFileDirectory
+        ? ("mixed" as const)
+        : false;
   const moreEntries: MenuEntry[] = [
     { label: "新建文件", disabled: !ready || !cwd, run: () => setCreating({ kind: "file", directory: cwd }) },
     { label: "新建符号链接", disabled: !ready || !cwd, run: () => setCreating({ kind: "link", directory: cwd }) },
     { label: "回到登录目录", disabled: !ready, run: () => void navigate("") },
     "separator",
-    { label: "显示隐藏文件", checked: preferences.showDotFiles, run: () => saveDevicePreferences({ showDotFiles: !preferences.showDotFiles }) },
+    {
+      label: "显示隐藏文件",
+      checked: preferences.showDotFiles,
+      run: () => saveDevicePreferences({ showDotFiles: !preferences.showDotFiles }),
+    },
     {
       label: "终端与目录跟随",
       checked: followState,
       disabled: !canFollow,
       ...(canFollow && shellDirectory?.state === "unsupported" && { title: followStatus.unsupported }),
-      run: () => saveDevicePreferences({ followShellDirectory: followState !== true, followFileDirectory: followState !== true }),
+      run: () =>
+        saveDevicePreferences({
+          followShellDirectory: followState !== true,
+          followFileDirectory: followState !== true,
+        }),
     },
     ...(queuedTransfers || (desktop && session.source !== "external")
       ? ([
           "separator",
           // 能力探测在归档弹层里报告不支持的原因，入口只随连接可用。
-          ...(queuedTransfers ? [{ label: "远端 ZIP 归档…", disabled: !connected, run: () => setArchiveOpen({}) }] : []),
-          ...(desktop && session.source !== "external" ? [{ label: "文件后端与权限…", disabled: !connected, run: () => setBackendOpen(true) }] : []),
+          ...(queuedTransfers
+            ? [{ label: "远端 ZIP 归档…", disabled: !connected, run: () => setArchiveOpen({}) }]
+            : []),
+          ...(desktop && session.source !== "external"
+            ? [{ label: "文件后端与权限…", disabled: !connected, run: () => setBackendOpen(true) }]
+            : []),
         ] as MenuEntry[])
       : []),
-    ...(openStandalone ? ([{ label: openStandalone.label, disabled: openStandalone.disabled || openStandalone.busy, run: openStandalone.run }] satisfies MenuEntry[]) : []),
+    ...(openStandalone
+      ? ([
+          {
+            label: openStandalone.label,
+            disabled: openStandalone.disabled || openStandalone.busy,
+            run: openStandalone.run,
+          },
+        ] satisfies MenuEntry[])
+      : []),
   ];
   if (openStandalone) moreEntries.splice(moreEntries.length - 1, 0, "separator");
   const bookmarkEntries: MenuEntry[] = [
@@ -441,15 +580,34 @@ export function FilesPanel({
       disabled: !ready || !cwd,
       run: () => setBookmarks(bookmarks.includes(cwd) ? bookmarks.filter((path) => path !== cwd) : [...bookmarks, cwd]),
     },
-    ...(bookmarks.length ? (["separator", ...bookmarks.map((path) => ({ label: path, disabled: !ready, run: () => void navigate(path) }))] as MenuEntry[]) : []),
+    ...(bookmarks.length
+      ? ([
+          "separator",
+          ...bookmarks.map((path) => ({ label: path, disabled: !ready, run: () => void navigate(path) })),
+        ] as MenuEntry[])
+      : []),
   ];
 
   const dialogOpen = Boolean(pending || folderDialog || uploadDialog || removeSelected || archiveOpen || backendOpen);
   const chosen = pickedNames.length === 1 ? entries?.find(({ name }) => name === pickedNames[0]) : undefined;
-  const singleArchiveTarget = chosen?.type === "dir" || (chosen?.type === "file" && chosen.name.toLowerCase().endsWith(".zip"));
+  const singleArchiveTarget =
+    chosen?.type === "dir" || (chosen?.type === "file" && chosen.name.toLowerCase().endsWith(".zip"));
   // 默认态不被动提示「没有目录集成」：该说明放在更多菜单「终端与目录跟随」的 title；用户主动打开了文件→Shell 方向，或 Shell 有可报告的状态时才显示。
-  const showFollowStatus = canFollow && (preferences.followFileDirectory || (preferences.followShellDirectory && ready && shellDirectory !== undefined && shellDirectory.state !== "unsupported"));
-  const hasNotices = busy || Boolean(note) || Boolean(followNotice) || session.state === "disconnected" || (!desktop && currentDownloads.length > 0) || showFollowStatus || (!dialogOpen && Boolean(error));
+  const showFollowStatus =
+    canFollow &&
+    (preferences.followFileDirectory ||
+      (preferences.followShellDirectory &&
+        ready &&
+        shellDirectory !== undefined &&
+        shellDirectory.state !== "unsupported"));
+  const hasNotices =
+    busy ||
+    Boolean(note) ||
+    Boolean(followNotice) ||
+    session.state === "disconnected" ||
+    (!desktop && currentDownloads.length > 0) ||
+    showFollowStatus ||
+    (!dialogOpen && Boolean(error));
 
   const folderControls = (
     <form
@@ -466,7 +624,15 @@ export function FilesPanel({
         );
       }}
     >
-      <input className="hu-input" aria-label={t.files.folderName} data-testid="files-folder" placeholder={t.files.folderName} value={folder} autoFocus onChange={(ev) => setFolder(ev.target.value)} />
+      <input
+        className="hu-input"
+        aria-label={t.files.folderName}
+        data-testid="files-folder"
+        placeholder={t.files.folderName}
+        value={folder}
+        autoFocus
+        onChange={(ev) => setFolder(ev.target.value)}
+      />
       <Button type="submit" variant="primary" disabled={!ready || !folder.trim() || folder.includes("/") || busy}>
         {t.files.newFolder}
       </Button>
@@ -479,10 +645,16 @@ export function FilesPanel({
         ev.preventDefault();
         const name = upFrom.split(/[\\/]/).pop() ?? "";
         if (queuedTransfers) {
-          void enqueue({ source: { kind: "local", path: upFrom.trim() }, target: { kind: "remote", path: join(cwd, name), fileSessionId } }, () => {
-            setUpFrom("");
-            showUploadDialog(false);
-          });
+          void enqueue(
+            {
+              source: { kind: "local", path: upFrom.trim() },
+              target: { kind: "remote", path: join(cwd, name), fileSessionId },
+            },
+            () => {
+              setUpFrom("");
+              showUploadDialog(false);
+            },
+          );
           return;
         }
         void attempt(
@@ -492,7 +664,14 @@ export function FilesPanel({
         );
       }}
     >
-      <input className="hu-input" aria-label={t.files.uploadFrom} data-testid="files-upload-from" placeholder={t.files.uploadFrom} value={upFrom} onChange={(ev) => setUpFrom(ev.target.value)} />
+      <input
+        className="hu-input"
+        aria-label={t.files.uploadFrom}
+        data-testid="files-upload-from"
+        placeholder={t.files.uploadFrom}
+        value={upFrom}
+        onChange={(ev) => setUpFrom(ev.target.value)}
+      />
       {bridge().pickOpenPath ? (
         <Button
           type="button"
@@ -526,7 +705,12 @@ export function FilesPanel({
   };
 
   return (
-    <section data-testid="files-panel" aria-label={title} className={compact ? "ssh-files ssh-files-compact" : "ssh-files"} {...batch.drop}>
+    <section
+      data-testid="files-panel"
+      aria-label={title}
+      className={compact ? "ssh-files ssh-files-compact" : "ssh-files"}
+      {...batch.drop}
+    >
       {!compact && <h2 className="ssh-files-title">{title}</h2>}
       <FileAddressBar
         path={cwd}
@@ -627,8 +811,22 @@ export function FilesPanel({
             />
             递归
           </label>
-          {recursive && <IconButton type="submit" controlSize="compact" icon={Search} label="开始搜索" disabled={!ready || !query.trim() || searching} />}
-          <IconButton type="button" controlSize="compact" icon={X} label="取消搜索" onClick={() => void cancelSearch()} />
+          {recursive && (
+            <IconButton
+              type="submit"
+              controlSize="compact"
+              icon={Search}
+              label="开始搜索"
+              disabled={!ready || !query.trim() || searching}
+            />
+          )}
+          <IconButton
+            type="button"
+            controlSize="compact"
+            icon={X}
+            label="取消搜索"
+            onClick={() => void cancelSearch()}
+          />
         </form>
       )}
       {pickedNames.length > 0 && (
@@ -638,14 +836,32 @@ export function FilesPanel({
           </span>
           {batch.controls}
           {queuedTransfers && (
-            <Button variant="ghost" icon={Archive} controlSize="compact" disabled={!ready || busy || !singleArchiveTarget} onClick={() => setArchiveOpen({ name: pickedNames[0]! })}>
+            <Button
+              variant="ghost"
+              icon={Archive}
+              controlSize="compact"
+              disabled={!ready || busy || !singleArchiveTarget}
+              onClick={() => setArchiveOpen({ name: pickedNames[0]! })}
+            >
               归档
             </Button>
           )}
-          <Button variant="danger" icon={Trash2} controlSize="compact" disabled={!ready || busy} onClick={() => setRemoveSelected(pickedNames)}>
+          <Button
+            variant="danger"
+            icon={Trash2}
+            controlSize="compact"
+            disabled={!ready || busy}
+            onClick={() => setRemoveSelected(pickedNames)}
+          >
             删除
           </Button>
-          <IconButton type="button" controlSize="compact" icon={X} label="清除选择" onClick={() => (fileSelection.clear ?? (() => setSelection(undefined)))()} />
+          <IconButton
+            type="button"
+            controlSize="compact"
+            icon={X}
+            label="清除选择"
+            onClick={() => (fileSelection.clear ?? (() => setSelection(undefined)))()}
+          />
         </Toolbar>
       )}
       {hasNotices && (
@@ -663,7 +879,13 @@ export function FilesPanel({
               {currentDownloads.map(({ id, name, bytes, size, state, error }) => (
                 <li key={id} className="hu-stack">
                   <strong>{name}</strong>
-                  {(state === "downloading" || state === "saving" || state === "cancelling") && <progress aria-label={`${name} 下载进度`} max={Math.max(1, size)} value={size === 0 && state === "saving" ? 1 : bytes} />}
+                  {(state === "downloading" || state === "saving" || state === "cancelling") && (
+                    <progress
+                      aria-label={`${name} 下载进度`}
+                      max={Math.max(1, size)}
+                      value={size === 0 && state === "saving" ? 1 : bytes}
+                    />
+                  )}
                   {state === "downloading" && (
                     <span>
                       {byteCount.format(bytes)} / {byteCount.format(size)} B
@@ -689,7 +911,10 @@ export function FilesPanel({
           {busy ? (
             <div className="ssh-files-busy" role="status">
               <span>{t.files.working}</span>
-              <Button onClick={() => void call("ssh.sftp.cancel", {}).catch(() => undefined)} data-testid="files-cancel">
+              <Button
+                onClick={() => void call("ssh.sftp.cancel", {}).catch(() => undefined)}
+                data-testid="files-cancel"
+              >
                 {t.files.cancelTransfer}
               </Button>
             </div>
@@ -706,7 +931,14 @@ export function FilesPanel({
           ) : null}
         </div>
       )}
-      {ready && preferences.showFileTree && <FileDirectoryTree fileSessionId={fileSessionId} cwd={cwd} showDotFiles={preferences.showDotFiles} openPath={(path) => void navigate(path)} />}
+      {ready && preferences.showFileTree && (
+        <FileDirectoryTree
+          fileSessionId={fileSessionId}
+          cwd={cwd}
+          showDotFiles={preferences.showDotFiles}
+          openPath={(path) => void navigate(path)}
+        />
+      )}
       <div id={listId} className="ssh-file-list">
         {connected && sftpUnavailable && <ScpDownloadPanel fileSessionId={fileSessionId} />}
         {sftpUnavailable ? null : matches && recursive ? (
@@ -748,7 +980,14 @@ export function FilesPanel({
             onOpen={(entry) => void openEntry(entry)}
             compact={compact}
             fit={fit}
-            actions={(entry) => <FloatingMenu label={`操作 ${entry.name}`} entries={rowMenu(entry)} disabled={!ready} rowAction="on-interaction" />}
+            actions={(entry) => (
+              <FloatingMenu
+                label={`操作 ${entry.name}`}
+                entries={rowMenu(entry)}
+                disabled={!ready}
+                rowAction="on-interaction"
+              />
+            )}
           />
         )}
         {preview ? (
@@ -762,7 +1001,19 @@ export function FilesPanel({
           </>
         ) : null}
       </div>
-      <DialogPresence>{(presentation) => propertyPath && <FilePropertiesDialog presentation={presentation} session={session} path={propertyPath} onClose={() => setPropertyPath(undefined)} onSaved={() => void load(cwd)} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          propertyPath && (
+            <FilePropertiesDialog
+              presentation={presentation}
+              session={session}
+              path={propertyPath}
+              onClose={() => setPropertyPath(undefined)}
+              onSaved={() => void load(cwd)}
+            />
+          )
+        }
+      </DialogPresence>
       <DialogPresence>
         {(presentation) =>
           creating && (
@@ -816,7 +1067,11 @@ export function FilesPanel({
               actions={
                 <>
                   <Button onClick={closePending}>{t.files.cancel}</Button>
-                  <Button variant="danger" onClick={() => void attempt(pending.name, () => call("ssh.sftp.delete", { path: pending.path }))} data-testid="files-delete-yes">
+                  <Button
+                    variant="danger"
+                    onClick={() => void attempt(pending.name, () => call("ssh.sftp.delete", { path: pending.path }))}
+                    data-testid="files-delete-yes"
+                  >
                     {t.files.delete}
                   </Button>
                 </>
@@ -840,7 +1095,13 @@ export function FilesPanel({
                   <Button type="button" onClick={closePending}>
                     {t.files.cancel}
                   </Button>
-                  <Button type="submit" form={downloadForm} variant="primary" disabled={!field.trim() || busy} data-testid="files-download-go">
+                  <Button
+                    type="submit"
+                    form={downloadForm}
+                    variant="primary"
+                    disabled={!field.trim() || busy}
+                    data-testid="files-download-go"
+                  >
                     {t.files.download}
                   </Button>
                 </>
@@ -853,7 +1114,13 @@ export function FilesPanel({
                   ev.preventDefault();
                   const p = pending;
                   if (queuedTransfers) {
-                    void enqueue({ source: { kind: "remote", path: p.remote, fileSessionId }, target: { kind: "local", path: field.trim() } }, () => setPending(null));
+                    void enqueue(
+                      {
+                        source: { kind: "remote", path: p.remote, fileSessionId },
+                        target: { kind: "local", path: field.trim() },
+                      },
+                      () => setPending(null),
+                    );
                     return;
                   }
                   void attempt(
@@ -863,7 +1130,14 @@ export function FilesPanel({
                   );
                 }}
               >
-                <input className="hu-input" aria-label={t.files.saveTo} data-testid="files-save-to" value={field} onChange={(ev) => setField(ev.target.value)} placeholder="/…/" />
+                <input
+                  className="hu-input"
+                  aria-label={t.files.saveTo}
+                  data-testid="files-save-to"
+                  value={field}
+                  onChange={(ev) => setField(ev.target.value)}
+                  placeholder="/…/"
+                />
                 {bridge().pickSavePath ? (
                   <Button
                     type="button"
@@ -896,7 +1170,13 @@ export function FilesPanel({
                   <Button type="button" onClick={closePending}>
                     {t.files.cancel}
                   </Button>
-                  <Button type="submit" form={renameForm} variant="primary" disabled={!field.trim() || field.includes("/") || busy} data-testid="files-rename-go">
+                  <Button
+                    type="submit"
+                    form={renameForm}
+                    variant="primary"
+                    disabled={!field.trim() || field.includes("/") || busy}
+                    data-testid="files-rename-go"
+                  >
                     {t.files.rename}
                   </Button>
                 </>
@@ -915,7 +1195,14 @@ export function FilesPanel({
                   );
                 }}
               >
-                <input className="hu-input" aria-label={t.files.newName} data-testid="files-rename-to" value={field} autoFocus onChange={(ev) => setField(ev.target.value)} />
+                <input
+                  className="hu-input"
+                  aria-label={t.files.newName}
+                  data-testid="files-rename-to"
+                  value={field}
+                  autoFocus
+                  onChange={(ev) => setField(ev.target.value)}
+                />
               </form>
             </Dialog>
           ) : null
@@ -1000,7 +1287,19 @@ export function FilesPanel({
         }
       </DialogPresence>
       <DialogPresence key={JSON.stringify(["backend", fileSessionId, connected])}>
-        {(presentation) => backendOpen && connected && session.source !== "external" && bridge().pickOpenPath && <FileBackendDialog presentation={presentation} key={fileSessionId} session={session} onClose={() => setBackendOpen(false)} />}
+        {(presentation) =>
+          backendOpen &&
+          connected &&
+          session.source !== "external" &&
+          bridge().pickOpenPath && (
+            <FileBackendDialog
+              presentation={presentation}
+              key={fileSessionId}
+              session={session}
+              onClose={() => setBackendOpen(false)}
+            />
+          )
+        }
       </DialogPresence>
       <DialogPresence key={JSON.stringify(["selection", fileSessionId, ready])}>
         {(presentation) =>

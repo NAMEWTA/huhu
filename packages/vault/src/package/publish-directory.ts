@@ -8,7 +8,13 @@ export function stagedDirectory(stage: string) {
   if (!original.isDirectory() || !original.ino) throw errors.invalidInput("无法核验暂存目录身份");
   function current() {
     const entry = lstatSync(stage, { bigint: true, throwIfNoEntry: false });
-    return !!entry && entry.isDirectory() && entry.dev === original.dev && entry.ino === original.ino && entry.birthtimeNs === original.birthtimeNs;
+    return (
+      !!entry &&
+      entry.isDirectory() &&
+      entry.dev === original.dev &&
+      entry.ino === original.ino &&
+      entry.birthtimeNs === original.birthtimeNs
+    );
   }
   function verify() {
     if (!current()) throw errors.invalidInput("暂存目录已更换，已停止发布");
@@ -27,7 +33,8 @@ export function stagedDirectory(stage: string) {
 }
 
 function accessDenied(error: unknown) {
-  const code = error instanceof HuhuError ? error.details?.["systemCode"] : (error as NodeJS.ErrnoException | null)?.code;
+  const code =
+    error instanceof HuhuError ? error.details?.["systemCode"] : (error as NodeJS.ErrnoException | null)?.code;
   return code === 5 || code === "EPERM" || code === "EACCES";
 }
 

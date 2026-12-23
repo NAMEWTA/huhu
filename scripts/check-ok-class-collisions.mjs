@@ -157,7 +157,13 @@ function okLayerName(rule) {
 }
 
 function isScopeAttribute(node) {
-  return node.attribute === "class" && node.operator === "~=" && node.value === "ok-root" && !node.insensitive && node.namespace === undefined;
+  return (
+    node.attribute === "class" &&
+    node.operator === "~=" &&
+    node.value === "ok-root" &&
+    !node.insensitive &&
+    node.namespace === undefined
+  );
 }
 
 const OUTSIDE = 0;
@@ -172,7 +178,10 @@ function scopeOf(selector) {
       if (combinator === "" || combinator === ">") scope = scope === OUTSIDE ? OUTSIDE : DESCENDANT;
       else if (combinator === "+" || combinator === "~") scope = scope === DESCENDANT ? DESCENDANT : OUTSIDE;
       else scope = OUTSIDE;
-    } else if ((node.type === "class" && node.value === "ok-root") || (node.type === "attribute" && isScopeAttribute(node))) {
+    } else if (
+      (node.type === "class" && node.value === "ok-root") ||
+      (node.type === "attribute" && isScopeAttribute(node))
+    ) {
       scope = Math.max(scope, IN_SCOPE);
     } else if (node.type === "pseudo" && [":is", ":where"].includes(node.value.toLowerCase()) && node.nodes?.length) {
       // A selector list only guarantees what all its branches guarantee.
@@ -188,13 +197,24 @@ function isRegisteredBackdrop(selector, rule) {
     selector.first.type === "pseudo" &&
     selector.first.value === "::backdrop" &&
     rule.nodes.some((node) => node.type === "decl") &&
-    rule.nodes.every((node) => node.type === "comment" || (node.type === "decl" && node.prop.startsWith("--tw-") && !node.important && backdropDefaults.has(`${node.prop.slice(5)}:${node.value.trim()}`)))
+    rule.nodes.every(
+      (node) =>
+        node.type === "comment" ||
+        (node.type === "decl" &&
+          node.prop.startsWith("--tw-") &&
+          !node.important &&
+          backdropDefaults.has(`${node.prop.slice(5)}:${node.value.trim()}`)),
+    )
   );
 }
 
 // A cares about the host's three UI layers, including files imported into them.
 const sources = ["packages", "plugins", "apps"].flatMap((dir) => walk(join(ROOT, dir), [".css", ".tsx", ".html"]));
-const hostCss = new Map(sources.filter((file) => file.endsWith(".css") && !relative(ROOT, file).split(sep).includes("ok")).map((file) => [file, parseCss(file)]));
+const hostCss = new Map(
+  sources
+    .filter((file) => file.endsWith(".css") && !relative(ROOT, file).split(sep).includes("ok"))
+    .map((file) => [file, parseCss(file)]),
+);
 const uiLayers = /^(components|shell|modules)(?:\.|$)/;
 const uiImports = new Set();
 for (const [file, css] of hostCss) {
@@ -244,7 +264,10 @@ function collectExpression(node) {
       addTokens(part.replace(i > 0 ? /^\S+/ : /^$/, "").replace(i < spans.length ? /\S+$/ : /^$/, ""));
     }
     for (const [i, span] of spans.entries()) {
-      if (((i === 0 && !parts[i]) || /\s$/.test(parts[i])) && ((i === spans.length - 1 && !parts[i + 1]) || /^\s/.test(parts[i + 1]))) {
+      if (
+        ((i === 0 && !parts[i]) || /\s$/.test(parts[i])) &&
+        ((i === spans.length - 1 && !parts[i + 1]) || /^\s/.test(parts[i + 1]))
+      ) {
         collectExpression(span.expression);
       }
     }
@@ -252,12 +275,22 @@ function collectExpression(node) {
     collectExpression(node.whenTrue);
     collectExpression(node.whenFalse);
   } else if (ts.isBinaryExpression(node)) {
-    if ([ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(node.operatorToken.kind)) collectExpression(node.left);
-    if ([ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.AmpersandAmpersandToken].includes(node.operatorToken.kind)) collectExpression(node.right);
+    if ([ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(node.operatorToken.kind))
+      collectExpression(node.left);
+    if (
+      [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.AmpersandAmpersandToken].includes(
+        node.operatorToken.kind,
+      )
+    )
+      collectExpression(node.right);
   } else if (ts.isArrayLiteralExpression(node)) node.elements.forEach(collectExpression);
   else if (ts.isObjectLiteralExpression(node)) {
     for (const property of node.properties) {
-      if (ts.isPropertyAssignment(property) && (ts.isIdentifier(property.name) || ts.isStringLiteralLike(property.name))) addTokens(property.name.text);
+      if (
+        ts.isPropertyAssignment(property) &&
+        (ts.isIdentifier(property.name) || ts.isStringLiteralLike(property.name))
+      )
+        addTokens(property.name.text);
     }
   } else if (ts.isCallExpression(node)) {
     const callee = ts.isPropertyAccessExpression(node.expression) ? node.expression.name : node.expression;
@@ -267,9 +300,16 @@ function collectExpression(node) {
 
 for (const file of sources) {
   if (file.endsWith(".tsx")) {
-    const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const source = ts.createSourceFile(
+      file,
+      readFileSync(file, "utf8"),
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TSX,
+    );
     const visit = (node) => {
-      if (ts.isJsxAttribute(node) && ["className", "class"].includes(node.name.getText()) && node.initializer) collectExpression(node.initializer);
+      if (ts.isJsxAttribute(node) && ["className", "class"].includes(node.name.getText()) && node.initializer)
+        collectExpression(node.initializer);
       ts.forEachChild(node, visit);
     };
     visit(source);

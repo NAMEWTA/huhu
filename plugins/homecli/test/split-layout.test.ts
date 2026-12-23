@@ -1,5 +1,16 @@
 import { expect, test } from "vitest";
-import { emptyLayout, leaves, movePane, moveTab, removePane, SpaceLayoutSchema, splitPane, type Pane, type PaneLeaf, type SplitDirection } from "../src/shared/workspace-layout.js";
+import {
+  emptyLayout,
+  leaves,
+  movePane,
+  moveTab,
+  removePane,
+  SpaceLayoutSchema,
+  splitPane,
+  type Pane,
+  type PaneLeaf,
+  type SplitDirection,
+} from "../src/shared/workspace-layout.js";
 
 const leaf = (id: string, sessionId: string | null = id): PaneLeaf => ({ kind: "leaf", id, sessionId });
 

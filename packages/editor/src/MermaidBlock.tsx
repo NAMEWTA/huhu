@@ -12,7 +12,8 @@ let rendering = Promise.resolve();
 let configured: ReturnType<typeof currentMode> | undefined;
 
 /** 图表主题跟随界面明暗（data-mode 由 AppearanceController 维护，外观变化时派发 huhu:appearance-changed）。 */
-const currentMode = (): "default" | "dark" => (document.documentElement.dataset["mode"] === "dark" ? "dark" : "default");
+const currentMode = (): "default" | "dark" =>
+  document.documentElement.dataset["mode"] === "dark" ? "dark" : "default";
 
 /** 阅读模式里的 ```mermaid 代码块 → 图表；解析错误显示在图的位置，不影响其余内容，源码仍可见。 */
 export function MermaidBlock({ source }: { source: string }) {
@@ -66,5 +67,9 @@ export function MermaidBlock({ source }: { source: string }) {
       </div>
     );
   }
-  return svg ? <div className="hu-mermaid" data-testid="mermaid-diagram" dangerouslySetInnerHTML={{ __html: svg }} /> : <div className="hu-mermaid hu-mermaid-loading">正在渲染图表…</div>;
+  return svg ? (
+    <div className="hu-mermaid" data-testid="mermaid-diagram" dangerouslySetInnerHTML={{ __html: svg }} />
+  ) : (
+    <div className="hu-mermaid hu-mermaid-loading">正在渲染图表…</div>
+  );
 }

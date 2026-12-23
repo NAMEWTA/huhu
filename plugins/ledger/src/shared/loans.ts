@@ -12,7 +12,10 @@ export const LoanTerms = z
     months: term,
     startOn: LedgerBusinessDate,
   })
-  .refine(({ startOn, months }) => Number(startOn.slice(0, 4)) * 12 + Number(startOn.slice(5, 7)) + months <= 9999 * 12 + 12, "末期日期须在有效年份内");
+  .refine(
+    ({ startOn, months }) => Number(startOn.slice(0, 4)) * 12 + Number(startOn.slice(5, 7)) + months <= 9999 * 12 + 12,
+    "末期日期须在有效年份内",
+  );
 export const LoanDefinition = LoanTerms.safeExtend({
   name: BookName,
   accountId: EntryId,

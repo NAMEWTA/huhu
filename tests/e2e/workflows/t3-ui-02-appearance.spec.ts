@@ -15,7 +15,11 @@ async function openAppearance(page: Page) {
 
 function readDensity(vault: string): string | undefined {
   try {
-    return (JSON.parse(readFileSync(path.join(vault, ".huhu", "settings.json"), "utf8")) as { appearance: { density: string } }).appearance.density;
+    return (
+      JSON.parse(readFileSync(path.join(vault, ".huhu", "settings.json"), "utf8")) as {
+        appearance: { density: string };
+      }
+    ).appearance.density;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw error;
@@ -65,8 +69,16 @@ test("T3 外观三档密度重开、换 Vault 与失败回退", async () => {
       const rejected = Promise.withResolvers<void>();
       let intercepted = false;
       window.fetch = async (input, init) => {
-        if (!intercepted && input === `${baseUrl}/api/v1/call` && init?.method === "POST" && typeof init.body === "string") {
-          const request = JSON.parse(init.body) as { capability?: string; input?: { patch?: { appearance?: { density?: string } } } };
+        if (
+          !intercepted &&
+          input === `${baseUrl}/api/v1/call` &&
+          init?.method === "POST" &&
+          typeof init.body === "string"
+        ) {
+          const request = JSON.parse(init.body) as {
+            capability?: string;
+            input?: { patch?: { appearance?: { density?: string } } };
+          };
           if (request.capability === "settings.update" && request.input?.patch?.appearance?.density === "touch") {
             intercepted = true;
             await rejected.promise;
@@ -178,15 +190,29 @@ test("T3 四主题设置组 12px 与 32rem 断点", async () => {
             const heading = element.previousElementSibling!;
             const previousGroup = element.parentElement!.previousElementSibling!;
             return {
-              radii: [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius],
+              radii: [
+                style.borderTopLeftRadius,
+                style.borderTopRightRadius,
+                style.borderBottomRightRadius,
+                style.borderBottomLeftRadius,
+              ],
               rowRadius: rowStyle.borderTopLeftRadius,
-              rowPad: [rowStyle.paddingBlockStart, rowStyle.paddingBlockEnd, rowStyle.paddingInlineStart, rowStyle.paddingInlineEnd],
+              rowPad: [
+                rowStyle.paddingBlockStart,
+                rowStyle.paddingBlockEnd,
+                rowStyle.paddingInlineStart,
+                rowStyle.paddingInlineEnd,
+              ],
               gap: rowStyle.columnGap,
-              descriptionGap: description.getBoundingClientRect().top - primary.firstElementChild!.getBoundingClientRect().bottom,
+              descriptionGap:
+                description.getBoundingClientRect().top - primary.firstElementChild!.getBoundingClientRect().bottom,
               headingGap: element.getBoundingClientRect().top - heading.getBoundingClientRect().bottom,
               groupGap: heading.getBoundingClientRect().top - previousGroup.getBoundingClientRect().bottom,
               singleColumn: rowStyle.gridTemplateColumns.split(" ").length === 1,
-              aligned: new Set(rows.map((settingsRow) => Math.round(settingsRow.lastElementChild!.getBoundingClientRect().left))).size === 1,
+              aligned:
+                new Set(
+                  rows.map((settingsRow) => Math.round(settingsRow.lastElementChild!.getBoundingClientRect().left)),
+                ).size === 1,
             };
           });
 
@@ -248,17 +274,24 @@ test("T3 四主题设置组 12px 与 32rem 断点", async () => {
             const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
             element.style.inlineSize = `${32 * rem + 2 + delta}px`;
           }, offset);
-          await expect.poll(metrics).toMatchObject({ singleColumn, rowPad: ["12px", "12px", singleColumn ? "12px" : "16px", singleColumn ? "12px" : "16px"] });
+          await expect.poll(metrics).toMatchObject({
+            singleColumn,
+            rowPad: ["12px", "12px", singleColumn ? "12px" : "16px", singleColumn ? "12px" : "16px"],
+          });
         }
         await group.evaluate((element) => element.style.removeProperty("inline-size"));
         await font.press("End");
         await expect(html).toHaveCSS("--font-size", "18px");
         await page.setViewportSize({ width: 390, height: 844 });
-        await expect.poll(() => appearance.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+        await expect
+          .poll(() => appearance.evaluate((element) => element.scrollWidth <= element.clientWidth + 1))
+          .toBe(true);
         const touch = appearance.getByRole("tab", { name: "触摸", exact: true });
         await touch.click();
         await expect(html).toHaveAttribute("data-density", "touch");
-        await expect.poll(() => touch.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+        await expect
+          .poll(() => touch.evaluate((element) => element.getBoundingClientRect().height))
+          .toBeGreaterThanOrEqual(44);
         await appearance.getByRole("tab", { name: "默认", exact: true }).click();
         await expect(html).toHaveAttribute("data-density", "default");
       }
@@ -298,7 +331,8 @@ test("P7 系统明暗保留菜单焦点，键盘切换明暗后底片按实宽�
     await expect(layout).toBeFocused();
 
     await expect(marker).toHaveCSS("transition-duration", "0.24s");
-    const widths = () => mode.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().width));
+    const widths = () =>
+      mode.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().width));
     const before = await widths();
     expect(new Set(before).size).toBeGreaterThan(1);
     await mode.getByRole("tab", { name: "跟随系统" }).focus();
@@ -323,7 +357,11 @@ test("P7 系统明暗保留菜单焦点，键盘切换明暗后底片按实宽�
         marker.evaluate((element) => {
           const rect = element.getBoundingClientRect();
           const selected = element.parentElement!.querySelector('[aria-selected="true"]')!.getBoundingClientRect();
-          return Math.abs(rect.left - selected.left) < 1 && Math.abs(rect.width - selected.width) < 1 && element.getAnimations().length === 0;
+          return (
+            Math.abs(rect.left - selected.left) < 1 &&
+            Math.abs(rect.width - selected.width) < 1 &&
+            element.getAnimations().length === 0
+          );
         }),
       )
       .toBe(true);

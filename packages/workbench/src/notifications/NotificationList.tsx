@@ -85,9 +85,20 @@ export function NotificationList({
   if (!rows.length) return <p className="shell-tw-empty-group">{t.notifications.empty}</p>;
 
   return rows.map((notice) => (
-    <CollapsibleRow key={notice.id} collapsing={leaving?.(notice.id) === true} onCollapsed={() => onExited?.(notice.id)}>
+    <CollapsibleRow
+      key={notice.id}
+      collapsing={leaving?.(notice.id) === true}
+      onCollapsed={() => onExited?.(notice.id)}
+    >
       <div className="shell-notice-row">
-        <ContentButton variant="navigation" data-read={notice.read} data-testid="notice-item" aria-description={notice.read ? "已读" : "未读"} disabled={leaving?.(notice.id) === true} onClick={() => onOpen(notice)}>
+        <ContentButton
+          variant="navigation"
+          data-read={notice.read}
+          data-testid="notice-item"
+          aria-description={notice.read ? "已读" : "未读"}
+          disabled={leaving?.(notice.id) === true}
+          onClick={() => onOpen(notice)}
+        >
           {island ? (
             <span className="shell-notice-icon" aria-hidden>
               {icons[notice.module] ?? <Bell size={16} />}

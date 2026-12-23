@@ -24,7 +24,13 @@ test.skipIf(process.platform === "win32")("订阅仍在建立时 poke 不再开�
   const endpoint = path.join(d, "core.sock");
   writeFileSync(endpoint, "");
   const sessions = { list: () => [], reconcile: async () => undefined };
-  const w = new WaitingWatcher({ endpoint, vaultId: "vault-x", sessions: sessions as never, onBlocked: async () => undefined, backoffMs: { min: 10, max: 20 } });
+  const w = new WaitingWatcher({
+    endpoint,
+    vaultId: "vault-x",
+    sessions: sessions as never,
+    onBlocked: async () => undefined,
+    backoffMs: { min: 10, max: 20 },
+  });
   w.start();
   w.poke(); // 打开终端时由调用方触发，此时第一条订阅还在连接
   expect(pending).toHaveLength(1);

@@ -22,11 +22,19 @@ export function computeReadiness(index: DependencyIndex, order: readonly string[
         dependencyProblems.push(`前置任务不存在或无法读取（${prerequisite}）`);
         continue;
       }
-      if (previous.problem || result.get(prerequisite)?.dependencyProblems.length) dependencyProblems.push(`前置任务有依赖或文件问题（${prerequisite}）`);
+      if (previous.problem || result.get(prerequisite)?.dependencyProblems.length)
+        dependencyProblems.push(`前置任务有依赖或文件问题（${prerequisite}）`);
       if (previous.status !== "completed") waitingReasons.push(`等待前置「${previous.title}」（${prerequisite}）`);
     }
     result.set(id, {
-      readiness: task.status === "completed" ? "completed" : dependencyProblems.length ? "broken" : waitingReasons.length ? "waiting" : "ready",
+      readiness:
+        task.status === "completed"
+          ? "completed"
+          : dependencyProblems.length
+            ? "broken"
+            : waitingReasons.length
+              ? "waiting"
+              : "ready",
       waitingReasons: task.status === "completed" ? [] : waitingReasons,
       dependencyProblems,
     });
@@ -36,21 +44,32 @@ export function computeReadiness(index: DependencyIndex, order: readonly string[
 
 export function computeEffectiveDue(index: DependencyIndex, order: readonly string[]): Map<string, Due> {
   const due = new Map<string, Due>();
-  for (const task of index.byId.values()) if (task.due) due.set(task.id, { effectiveDue: task.due, effectiveDueSourceId: task.id });
+  for (const task of index.byId.values())
+    if (task.due) due.set(task.id, { effectiveDue: task.due, effectiveDueSourceId: task.id });
   for (const id of [...order].reverse()) {
     if (index.byId.get(id)?.status !== "open") continue;
     for (const next of index.after.get(id) ?? []) {
       if (index.byId.get(next)?.status !== "open") continue;
       const candidate = due.get(next);
       const current = due.get(id);
-      if (candidate && (!current || candidate.effectiveDue < current.effectiveDue || (candidate.effectiveDue === current.effectiveDue && current.effectiveDueSourceId !== id && candidate.effectiveDueSourceId < current.effectiveDueSourceId)))
+      if (
+        candidate &&
+        (!current ||
+          candidate.effectiveDue < current.effectiveDue ||
+          (candidate.effectiveDue === current.effectiveDue &&
+            current.effectiveDueSourceId !== id &&
+            candidate.effectiveDueSourceId < current.effectiveDueSourceId))
+      )
         due.set(id, candidate);
     }
   }
   return due;
 }
 
-export function computeUnlocks(index: DependencyIndex, readiness: ReadonlyMap<string, Readiness>): Map<string, string[]> {
+export function computeUnlocks(
+  index: DependencyIndex,
+  readiness: ReadonlyMap<string, Readiness>,
+): Map<string, string[]> {
   const unlocks = new Map<string, string[]>();
   for (const task of index.byId.values()) {
     if (task.status !== "open" || readiness.get(task.id)?.readiness !== "waiting") continue;
@@ -64,10 +83,14 @@ export function computeUnlocks(index: DependencyIndex, readiness: ReadonlyMap<st
   return unlocks;
 }
 
-export function computeChainProgress(index: DependencyIndex, order: readonly string[]): Map<string, NonNullable<TaskDependencyProjection["chainProgress"]>> {
+export function computeChainProgress(
+  index: DependencyIndex,
+  order: readonly string[],
+): Map<string, NonNullable<TaskDependencyProjection["chainProgress"]>> {
   const depth = new Map<string, number>();
   const height = new Map<string, number>();
-  const longest = (ids: readonly string[] | undefined, counts: ReadonlyMap<string, number>) => 1 + (ids ?? []).reduce((max, id) => Math.max(max, counts.get(id) ?? 0), 0);
+  const longest = (ids: readonly string[] | undefined, counts: ReadonlyMap<string, number>) =>
+    1 + (ids ?? []).reduce((max, id) => Math.max(max, counts.get(id) ?? 0), 0);
   for (const id of order) depth.set(id, longest(index.before.get(id), depth));
   for (const id of [...order].reverse()) height.set(id, longest(index.after.get(id), height));
   const progress = new Map<string, NonNullable<TaskDependencyProjection["chainProgress"]>>();
@@ -84,14 +107,22 @@ export function taskNextGroup(due: string | null, today: string, end = addCalend
 }
 
 export const NEXT_GROUPS: readonly TaskNextGroup[] = ["overdue", "today", "week", "later", "none"];
-export function compareNextTasks(a: Pick<TaskGraphNode, "folderId" | "order" | "id"> & Pick<TaskDependencyProjection, "effectiveDue">, b: typeof a, folderRank: ReadonlyMap<string | null, number>): number {
-  return (a.effectiveDue ?? "9999-99-99").localeCompare(b.effectiveDue ?? "9999-99-99") || (folderRank.get(a.folderId) ?? Infinity) - (folderRank.get(b.folderId) ?? Infinity) || compareTaskOrder(a, b);
+export function compareNextTasks(
+  a: Pick<TaskGraphNode, "folderId" | "order" | "id"> & Pick<TaskDependencyProjection, "effectiveDue">,
+  b: typeof a,
+  folderRank: ReadonlyMap<string | null, number>,
+): number {
+  return (
+    (a.effectiveDue ?? "9999-99-99").localeCompare(b.effectiveDue ?? "9999-99-99") ||
+    (folderRank.get(a.folderId) ?? Infinity) - (folderRank.get(b.folderId) ?? Infinity) ||
+    compareTaskOrder(a, b)
+  );
 }
 
-export function computeNextGroups<T extends Pick<TaskGraphNode, "folderId" | "order" | "id"> & Pick<TaskDependencyProjection, "effectiveDue" | "nextGroup">>(
-  tasks: readonly T[],
-  folderRank: ReadonlyMap<string | null, number>,
-): { group: TaskNextGroup; tasks: T[] }[] {
+export function computeNextGroups<
+  T extends Pick<TaskGraphNode, "folderId" | "order" | "id"> &
+    Pick<TaskDependencyProjection, "effectiveDue" | "nextGroup">,
+>(tasks: readonly T[], folderRank: ReadonlyMap<string | null, number>): { group: TaskNextGroup; tasks: T[] }[] {
   const byGroup = new Map(NEXT_GROUPS.map((group) => [group, { group, tasks: [] as T[] }]));
   for (const task of tasks) if (task.nextGroup !== null) byGroup.get(task.nextGroup)!.tasks.push(task);
   for (const entry of byGroup.values()) entry.tasks.sort((a, b) => compareNextTasks(a, b, folderRank));

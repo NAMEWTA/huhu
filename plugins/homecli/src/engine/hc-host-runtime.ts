@@ -7,14 +7,46 @@ import { runnable, verifyCoreHello, type HerdrClient, type HerdrCore } from "@hu
 import { withHostMaintenance } from "@huhu/vault";
 
 const releases = "https://releases.herdr.dev/core";
-const requiredMethods = ["terminal.run", "terminal.get", "terminal.attach", "terminal.list", "doc.get", "doc.set", "events.subscribe", "machine.list", "machine.add", "machine.exec", "file.read"];
+const requiredMethods = [
+  "terminal.run",
+  "terminal.get",
+  "terminal.attach",
+  "terminal.list",
+  "doc.get",
+  "doc.set",
+  "events.subscribe",
+  "machine.list",
+  "machine.add",
+  "machine.exec",
+  "file.read",
+];
 const unavailable = (message: string) => new HuhuError("HERDR_UNAVAILABLE", message, { retryable: true });
 export const parseHcVersion = (output: string) => versionPattern.exec(output.trim())?.[1];
 const versionPattern = /^hc (\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?)$/u;
-export type HcExecutable = { path: string; version: string; source: "configured" | "path" | "install" | "login"; manager: string | null };
-export type HcPreparation = "idle" | "checking" | "waiting" | "download" | "install" | "handshake" | "ready" | "failed" | "cancelled";
+export type HcExecutable = {
+  path: string;
+  version: string;
+  source: "configured" | "path" | "install" | "login";
+  manager: string | null;
+};
+export type HcPreparation =
+  | "idle"
+  | "checking"
+  | "waiting"
+  | "download"
+  | "install"
+  | "handshake"
+  | "ready"
+  | "failed"
+  | "cancelled";
 
-function output(file: string, args: string[], env: NodeJS.ProcessEnv, signal: AbortSignal, timeout = 10_000): Promise<string> {
+function output(
+  file: string,
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  signal: AbortSignal,
+  timeout = 10_000,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(file, args, { env, signal, timeout, windowsHide: true, maxBuffer: 32 * 1024 }, (error, stdout) => {
       if (signal.aborted) reject(signal.reason);
@@ -25,7 +57,12 @@ function output(file: string, args: string[], env: NodeJS.ProcessEnv, signal: Ab
 }
 
 function usualDirs(home: string, env: NodeJS.ProcessEnv, platform: NodeJS.Platform) {
-  if (platform === "win32") return [env["HC_INSTALL_DIR"], path.join(env["LOCALAPPDATA"] ?? path.join(home, "AppData", "Local"), "Programs", "herdr-core"), path.join(home, ".cargo", "bin")];
+  if (platform === "win32")
+    return [
+      env["HC_INSTALL_DIR"],
+      path.join(env["LOCALAPPDATA"] ?? path.join(home, "AppData", "Local"), "Programs", "herdr-core"),
+      path.join(home, ".cargo", "bin"),
+    ];
   return [
     env["HC_INSTALL_DIR"],
     path.join(home, ".local", "bin"),
@@ -35,7 +72,9 @@ function usualDirs(home: string, env: NodeJS.ProcessEnv, platform: NodeJS.Platfo
     path.join(home, ".nix-profile", "bin"),
     "/run/current-system/sw/bin",
     path.join(home, ".cargo", "bin"),
-    ...(platform === "darwin" ? [path.join(home, ".local", "share", "herdr-core", "current", "Contents", "MacOS")] : []),
+    ...(platform === "darwin"
+      ? [path.join(home, ".local", "share", "herdr-core", "current", "Contents", "MacOS")]
+      : []),
   ];
 }
 
@@ -45,11 +84,18 @@ function managerOf(file: string, candidate: string): string | null {
   if (physical.includes("/Cellar/")) return "Homebrew";
   if (physical.startsWith("/nix/store/")) return "Nix";
   if (physical.includes("/mise/installs/") || requested.includes("/mise/shims/")) return "mise";
-  if (physical.startsWith("/usr/bin/") || /\/(?:WindowsApps|Scoop|chocolatey)\//iu.test(physical)) return "系统包管理器";
+  if (physical.startsWith("/usr/bin/") || /\/(?:WindowsApps|Scoop|chocolatey)\//iu.test(physical))
+    return "系统包管理器";
   return null;
 }
 
-export async function discoverHc(input: { configured?: string; home: string; env: NodeJS.ProcessEnv; platform: NodeJS.Platform; signal: AbortSignal }): Promise<HcExecutable | null> {
+export async function discoverHc(input: {
+  configured?: string;
+  home: string;
+  env: NodeJS.ProcessEnv;
+  platform: NodeJS.Platform;
+  signal: AbortSignal;
+}): Promise<HcExecutable | null> {
   const { configured, home, env, platform, signal } = input;
   const checked = new Set<string>();
   const suffix = platform === "win32" ? ".exe" : "";
@@ -82,18 +128,30 @@ export async function discoverHc(input: { configured?: string; home: string; env
     }
     return null;
   }
-  const candidates = (directories: (string | undefined)[]) => directories.flatMap((dir) => (dir && path.isAbsolute(dir) ? [path.join(dir, `hc${suffix}`), path.join(dir, `herdr-core${suffix}`)] : []));
+  const candidates = (directories: (string | undefined)[]) =>
+    directories.flatMap((dir) =>
+      dir && path.isAbsolute(dir) ? [path.join(dir, `hc${suffix}`), path.join(dir, `herdr-core${suffix}`)] : [],
+    );
   if (configured) {
     const absolute = configured.startsWith("~/") ? path.join(home, configured.slice(2)) : configured;
     const result = path.isAbsolute(absolute) ? await find([absolute], "configured") : null;
-    if (!result) throw unavailable(`配置的终端服务程序无法运行或版本标识无效，请修改 HUHU_HOMECLI_HC_BIN：${configured}`);
+    if (!result)
+      throw unavailable(`配置的终端服务程序无法运行或版本标识无效，请修改 HUHU_HOMECLI_HC_BIN：${configured}`);
     return result;
   }
-  const quick = (await find(candidates(paths(env["PATH"] ?? env["Path"])), "path")) ?? (await find(candidates(usualDirs(home, env, platform)), "install"));
+  const quick =
+    (await find(candidates(paths(env["PATH"] ?? env["Path"])), "path")) ??
+    (await find(candidates(usualDirs(home, env, platform)), "install"));
   if (quick || platform === "win32") return quick;
   let login: string;
   try {
-    login = await output(env["SHELL"] || "/bin/sh", ["-lc", 'printf "huhu-path[%s]huhu-path" "$PATH"'], env, signal, 3_000);
+    login = await output(
+      env["SHELL"] || "/bin/sh",
+      ["-lc", 'printf "huhu-path[%s]huhu-path" "$PATH"'],
+      env,
+      signal,
+      3_000,
+    );
   } catch {
     signal.throwIfAborted();
     return null;
@@ -106,7 +164,12 @@ async function child(command: string, args: string[], env: NodeJS.ProcessEnv, si
   signal.throwIfAborted();
   await new Promise<void>((resolve, reject) => {
     const group = process.platform !== "win32";
-    const processHandle = spawn(command, args, { env, detached: group, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    const processHandle = spawn(command, args, {
+      env,
+      detached: group,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     let summary = "";
     const collect = (chunk: Buffer) => {
       summary = (summary + chunk.toString("utf8")).slice(-4096);
@@ -121,7 +184,10 @@ async function child(command: string, args: string[], env: NodeJS.ProcessEnv, si
           /* Child already exited. */
         }
       } else if (processHandle.pid) {
-        const stop = spawn("taskkill.exe", ["/pid", String(processHandle.pid), "/t", "/f"], { windowsHide: true, stdio: "ignore" });
+        const stop = spawn("taskkill.exe", ["/pid", String(processHandle.pid), "/t", "/f"], {
+          windowsHide: true,
+          stdio: "ignore",
+        });
         stop.once("error", () => processHandle.kill());
       }
     };
@@ -164,7 +230,10 @@ export class HcHostRuntime {
     return discoverHc({ ...this.host, ...(this.configured !== undefined && { configured: this.configured }), signal });
   }
 
-  private within(kind: "prepare" | "update", action: (signal: AbortSignal) => Promise<HcExecutable>): Promise<HcExecutable> {
+  private within(
+    kind: "prepare" | "update",
+    action: (signal: AbortSignal) => Promise<HcExecutable>,
+  ): Promise<HcExecutable> {
     const pending = this.pending;
     if (pending?.kind === kind) return pending.result;
     if (pending) return pending.result.catch(() => undefined).then(() => this.within(kind, action));
@@ -211,7 +280,8 @@ export class HcHostRuntime {
     const manifest = await this.download(`${releases}/latest.json`, { signal, redirect: "error" });
     if (!manifest.ok) throw unavailable("无法读取终端服务的稳定版本，请检查运行 Huhu 的机器能否连接网络");
     const release = (await manifest.json()) as { generation?: number; version?: string };
-    if (release.generation !== 1 || !release.version || !/^\d+\.\d+\.\d+$/u.test(release.version)) throw unavailable("官方稳定版的协议代次超出 Huhu 支持范围，请先更新 Huhu");
+    if (release.generation !== 1 || !release.version || !/^\d+\.\d+\.\d+$/u.test(release.version))
+      throw unavailable("官方稳定版的协议代次超出 Huhu 支持范围，请先更新 Huhu");
     return release.version;
   }
 
@@ -222,7 +292,8 @@ export class HcHostRuntime {
   private async install(signal: AbortSignal) {
     this.phase = "download";
     const platform = this.host.platform;
-    if (platform !== "linux" && platform !== "darwin" && platform !== "win32") throw unavailable("此系统没有官方终端服务安装器");
+    if (platform !== "linux" && platform !== "darwin" && platform !== "win32")
+      throw unavailable("此系统没有官方终端服务安装器");
     const version = await this.latestRelease(signal);
     const file = platform === "win32" ? "install.ps1" : "install.sh";
     const response = await this.download(`${releases}/${file}`, { signal, redirect: "error" });
@@ -238,7 +309,13 @@ export class HcHostRuntime {
       delete (env as NodeJS.ProcessEnv)["HERDR_RELEASES_URL"];
       delete (env as NodeJS.ProcessEnv)["HC_SOCKET"];
       delete (env as NodeJS.ProcessEnv)["HC_SESSION"];
-      if (platform === "win32") await this.execute("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script], env, signal);
+      if (platform === "win32")
+        await this.execute(
+          "powershell.exe",
+          ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script],
+          env,
+          signal,
+        );
       else await this.execute("/bin/sh", [script], env, signal);
     } finally {
       await rm(temporary, { recursive: true, force: true });
@@ -248,7 +325,8 @@ export class HcHostRuntime {
   async handshake(client: HerdrClient, signal?: AbortSignal) {
     try {
       const response = await client.call<{ generation?: number }>("hello", {}, signal);
-      if (typeof response.generation !== "number" || response.generation < 1) throw unavailable("运行中的终端服务协议过旧，请先更新正在运行的终端服务");
+      if (typeof response.generation !== "number" || response.generation < 1)
+        throw unavailable("运行中的终端服务协议过旧，请先更新正在运行的终端服务");
       if (response.generation > 1) throw unavailable("运行中的终端服务协议过新，请更新 Huhu");
       const hello = verifyCoreHello(response, requiredMethods, ["framed", "attach", "events"]);
       this.phase = "ready";

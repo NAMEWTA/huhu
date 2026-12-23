@@ -1,15 +1,32 @@
 import { type DialogPresentation, DataTable, Dialog, Field, Select, StepFlow, useRetainedValue } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
-import { createRequestId, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, workbenchTimeZoneOptions } from "@huhu/workbench";
+import {
+  createRequestId,
+  useWorkbenchTimeZone,
+  WorkbenchTimeZoneStatus,
+  workbenchTimeZoneOptions,
+} from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { AccountsView } from "../shared/entries.js";
-import { maxStatementBytes, type BillSource, type CsvColumns, type ImportPreview, type ImportResult, type SaveMappingResult } from "../shared/imports.js";
+import {
+  maxStatementBytes,
+  type BillSource,
+  type CsvColumns,
+  type ImportPreview,
+  type ImportResult,
+  type SaveMappingResult,
+} from "../shared/imports.js";
 import { recordKinds } from "./RecordEditor.js";
 import type { z } from "zod";
 import { fieldValue, fileBase64, LedgerField, useLedgerAction } from "./primitives.js";
 
 type Row = ImportPreview["rows"][number];
-const names: Record<BillSource, string> = { csv: "通用 CSV", alipay: "支付宝 CSV", jd: "京东 CSV", wechat: "微信 XLSX" };
+const names: Record<BillSource, string> = {
+  csv: "通用 CSV",
+  alipay: "支付宝 CSV",
+  jd: "京东 CSV",
+  wechat: "微信 XLSX",
+};
 const statuses: Record<Row["state"], string> = {
   ready: "可导入",
   duplicate: "疑似重复",
@@ -19,7 +36,20 @@ const statuses: Record<Row["state"], string> = {
   imported: "已导入",
 };
 const canSelect = (row: Row) => row.state === "ready" || row.state === "duplicate";
-const typeLabels = { date: "日期", amount: "金额", type: "方向", account: "账户", title: "事项", toAccount: "转入账户", toAmount: "转入金额", currency: "币种", category: "分类", payee: "交易对方", memo: "备注", number: "外部单号" };
+const typeLabels = {
+  date: "日期",
+  amount: "金额",
+  type: "方向",
+  account: "账户",
+  title: "事项",
+  toAccount: "转入账户",
+  toAmount: "转入金额",
+  currency: "币种",
+  category: "分类",
+  payee: "交易对方",
+  memo: "备注",
+  number: "外部单号",
+};
 
 async function detectStatement(file: File): Promise<BillSource> {
   if (/\.xlsx$/i.test(file.name)) return "wechat";
@@ -30,7 +60,11 @@ async function detectStatement(file: File): Promise<BillSource> {
   return "csv";
 }
 
-export function ImportWizard({ presentation, view, onClose }: { view: AccountsView; onClose(): void } & { presentation?: DialogPresentation }) {
+export function ImportWizard({
+  presentation,
+  view,
+  onClose,
+}: { view: AccountsView; onClose(): void } & { presentation?: DialogPresentation }) {
   const action = useLedgerAction();
   const settings = useWorkbenchTimeZone();
   const [sourceZone, setSourceZone] = useState<string | null>(null);
@@ -88,7 +122,13 @@ export function ImportWizard({ presentation, view, onClose }: { view: AccountsVi
   function updatePreview(next: ImportPreview, preserveChoices: boolean) {
     setSelected((before) => {
       const choices = new Set(before);
-      return next.rows.filter((row) => (preserveChoices ? canSelect(row) && (choices.has(row.rowId) || (fix?.rowId === row.rowId && row.state === "ready")) : row.state === "ready")).map(({ rowId }) => rowId);
+      return next.rows
+        .filter((row) =>
+          preserveChoices
+            ? canSelect(row) && (choices.has(row.rowId) || (fix?.rowId === row.rowId && row.state === "ready"))
+            : row.state === "ready",
+        )
+        .map(({ rowId }) => rowId);
     });
     setPreview(next);
     setFix(undefined);
@@ -96,7 +136,11 @@ export function ImportWizard({ presentation, view, onClose }: { view: AccountsVi
 
   async function cancelPreview() {
     if (!preview || result) return true;
-    const receipt = await action.run<{ cancelled: true }>("ledger.imports.cancel", { bookId: book.id, previewId: preview.previewId }, false);
+    const receipt = await action.run<{ cancelled: true }>(
+      "ledger.imports.cancel",
+      { bookId: book.id, previewId: preview.previewId },
+      false,
+    );
     return receipt?.cancelled === true;
   }
 
@@ -119,12 +163,26 @@ export function ImportWizard({ presentation, view, onClose }: { view: AccountsVi
         const columns =
           source === "csv" && custom
             ? ({
-                ...Object.fromEntries(Object.keys(typeLabels).flatMap((key) => (fieldValue(values, key) ? [[key, Number(fieldValue(values, key))]] : []))),
+                ...Object.fromEntries(
+                  Object.keys(typeLabels).flatMap((key) =>
+                    fieldValue(values, key) ? [[key, Number(fieldValue(values, key))]] : [],
+                  ),
+                ),
                 headerLine: Number(values.get("headerLine")),
-                typeValues: { income: fieldValue(values, "income"), expense: fieldValue(values, "expense"), transfer: fieldValue(values, "transfer") },
+                typeValues: {
+                  income: fieldValue(values, "income"),
+                  expense: fieldValue(values, "expense"),
+                  transfer: fieldValue(values, "transfer"),
+                },
               } as CsvColumns)
             : undefined;
-        const input = { fileName: file.name, base64: await fileBase64(file), source, sourceTimeZone: fieldValue(values, "zone"), ...(columns && { columns }) };
+        const input = {
+          fileName: file.name,
+          base64: await fileBase64(file),
+          source,
+          sourceTimeZone: fieldValue(values, "zone"),
+          ...(columns && { columns }),
+        };
         const next = await action.run<ImportPreview>("ledger.imports.preview", { bookId: book.id, ...input }, false);
         if (!next) return;
         // 旧预览清理失败时由引擎过期回收，新预览仍可继续核对。
@@ -169,12 +227,26 @@ export function ImportWizard({ presentation, view, onClose }: { view: AccountsVi
             .map((rule) => ({ ...rule, source: preview.source }))
         : [];
       const next = rules.length
-        ? (await action.run<z.infer<typeof SaveMappingResult>>("ledger.mappings.save", { bookId: book.id, expectedRevision: preview.expectedRevision, rules, resolution }))?.preview
+        ? (
+            await action.run<z.infer<typeof SaveMappingResult>>("ledger.mappings.save", {
+              bookId: book.id,
+              expectedRevision: preview.expectedRevision,
+              rules,
+              resolution,
+            })
+          )?.preview
         : await action.run<ImportPreview>("ledger.imports.resolve", { bookId: book.id, ...resolution }, false);
       if (next) updatePreview(next, true);
       return;
     }
-    const input = { bookId: book.id, previewId: preview.previewId, expectedRevision: preview.expectedRevision, inputDigest: preview.inputDigest, mappingRevision: preview.mappingRevision, selectedRowIds: selected };
+    const input = {
+      bookId: book.id,
+      previewId: preview.previewId,
+      expectedRevision: preview.expectedRevision,
+      inputDigest: preview.inputDigest,
+      mappingRevision: preview.mappingRevision,
+      selectedRowIds: selected,
+    };
     const body = JSON.stringify(input);
     if (confirmKey.current?.body !== body) confirmKey.current = { body, key: createRequestId() };
     const intentKey = confirmKey.current.key;
@@ -232,13 +304,21 @@ export function ImportWizard({ presentation, view, onClose }: { view: AccountsVi
                 if (next) void chooseFile(next);
               }}
             />
-            {file ? <span className="ledger-import-file-name">{file.name}</span> : <span className="muted">也可把账单拖到此处。</span>}
+            {file ? (
+              <span className="ledger-import-file-name">{file.name}</span>
+            ) : (
+              <span className="muted">也可把账单拖到此处。</span>
+            )}
           </div>
         </Field>
         {file && (
           <>
             <LedgerField label="账单来源">
-              <Select value={source} disabled={busy} onChange={(event) => setSource(event.currentTarget.value as BillSource)}>
+              <Select
+                value={source}
+                disabled={busy}
+                onChange={(event) => setSource(event.currentTarget.value as BillSource)}
+              >
                 {Object.entries(names).map(([value, label]) => (
                   <option value={value} key={value}>
                     {label}
@@ -247,7 +327,13 @@ export function ImportWizard({ presentation, view, onClose }: { view: AccountsVi
               </Select>
             </LedgerField>
             <LedgerField label="导入数据来源时区">
-              <Select name="zone" required value={sourceZone ?? settings.zone ?? ""} onChange={(event) => setSourceZone(event.currentTarget.value)} disabled={busy || !settings.zone}>
+              <Select
+                name="zone"
+                required
+                value={sourceZone ?? settings.zone ?? ""}
+                onChange={(event) => setSourceZone(event.currentTarget.value)}
+                disabled={busy || !settings.zone}
+              >
                 {!settings.zone && <option value="" />}
                 {workbenchTimeZoneOptions(settings.zone).map((zone) => (
                   <option key={zone} value={zone}>
@@ -269,7 +355,8 @@ export function ImportWizard({ presentation, view, onClose }: { view: AccountsVi
         <WorkbenchTimeZoneStatus status={settings} />
         {file && source === "csv" && (
           <label>
-            <input type="checkbox" checked={custom} onChange={(event) => setCustom(event.currentTarget.checked)} /> 手工映射列和类型
+            <input type="checkbox" checked={custom} onChange={(event) => setCustom(event.currentTarget.checked)} />{" "}
+            手工映射列和类型
           </label>
         )}
         {file && source === "csv" && custom && (
@@ -281,7 +368,14 @@ export function ImportWizard({ presentation, view, onClose }: { view: AccountsVi
             <div className="hu-toolbar">
               {Object.entries(typeLabels).map(([key, label], index) => (
                 <LedgerField key={key} label={label + "列"}>
-                  <input name={key} type="number" min={1} max={128} required={index < 5} defaultValue={index < 5 ? index + 1 : undefined} />
+                  <input
+                    name={key}
+                    type="number"
+                    min={1}
+                    max={128}
+                    required={index < 5}
+                    defaultValue={index < 5 ? index + 1 : undefined}
+                  />
                 </LedgerField>
               ))}
             </div>
@@ -308,7 +402,11 @@ export function ImportWizard({ presentation, view, onClose }: { view: AccountsVi
           第 {fix.line} 行 · {fix.title} · {fix.diagnostic}
         </p>
         <LedgerField label="交易类型">
-          <Select name="kind" value={fixKind ?? ""} onChange={(event) => setFixKind((event.currentTarget.value || null) as Row["kind"])}>
+          <Select
+            name="kind"
+            value={fixKind ?? ""}
+            onChange={(event) => setFixKind((event.currentTarget.value || null) as Row["kind"])}
+          >
             <option value="">待选择</option>
             {Object.entries(recordKinds).map(([value, label]) => (
               <option key={value} value={value}>
@@ -389,7 +487,8 @@ export function ImportWizard({ presentation, view, onClose }: { view: AccountsVi
           核对账单
         </h3>
         <p role="status">
-          {preview.counts.ready} 可导入 · {preview.counts.duplicate} 疑似重复 · {preview.counts.pending} 待处理 · {preview.counts.invalid} 无效 · {preview.counts.skipped} 跳过 · {preview.counts.imported} 已导入
+          {preview.counts.ready} 可导入 · {preview.counts.duplicate} 疑似重复 · {preview.counts.pending} 待处理 ·{" "}
+          {preview.counts.invalid} 无效 · {preview.counts.skipped} 跳过 · {preview.counts.imported} 已导入
         </p>
         {preview.proposedAccounts.length > 0 && <p>待映射账户 · {preview.proposedAccounts.join("、")}</p>}
         <DataTable
@@ -407,14 +506,28 @@ export function ImportWizard({ presentation, view, onClose }: { view: AccountsVi
                   aria-label={`导入第 ${row.line} 行`}
                   checked={selected.includes(row.rowId)}
                   disabled={!canSelect(row)}
-                  onChange={(event) => setSelected(event.currentTarget.checked ? [...selected, row.rowId] : selected.filter((id) => id !== row.rowId))}
+                  onChange={(event) =>
+                    setSelected(
+                      event.currentTarget.checked
+                        ? [...selected, row.rowId]
+                        : selected.filter((id) => id !== row.rowId),
+                    )
+                  }
                 />
               ),
             },
             { id: "title", header: "来源行", cell: (row) => `${row.line} · ${row.title}` },
-            { id: "when", header: "来源日期 / 账本业务日", cell: (row) => row.sourceDate + " / " + (row.businessDate ?? "—") },
+            {
+              id: "when",
+              header: "来源日期 / 账本业务日",
+              cell: (row) => row.sourceDate + " / " + (row.businessDate ?? "—"),
+            },
             { id: "amount", header: "原始金额", width: 105, cell: (row) => row.amount },
-            { id: "state", header: "状态", cell: (row) => statuses[row.state] + (row.diagnostic ? " · " + row.diagnostic : "") },
+            {
+              id: "state",
+              header: "状态",
+              cell: (row) => statuses[row.state] + (row.diagnostic ? " · " + row.diagnostic : ""),
+            },
             {
               id: "actions",
               header: "操作",
@@ -460,7 +573,12 @@ export function ImportWizard({ presentation, view, onClose }: { view: AccountsVi
             {result ? "完成" : "取消导入"}
           </Button>
           {!result && (
-            <Button type="submit" form={stepForm(steps[activeStep]!.id)} variant="primary" disabled={busy || (choosingSource ? !file || !settings.zone : !fix && selected.length === 0)}>
+            <Button
+              type="submit"
+              form={stepForm(steps[activeStep]!.id)}
+              variant="primary"
+              disabled={busy || (choosingSource ? !file || !settings.zone : !fix && selected.length === 0)}
+            >
               {choosingSource ? (preview ? "更换来源并预览" : "预览账单") : fix ? "应用处理" : "确认导入"}
             </Button>
           )}

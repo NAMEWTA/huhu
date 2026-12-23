@@ -22,13 +22,31 @@ export function ledgerMonthRange(today: string, month = today.slice(0, 7)) {
   return month === today.slice(0, 7) ? { ...dates, to: today } : dates;
 }
 
-export function LedgerMonth({ today, month, onChange }: { today: string; month: string | undefined; onChange(month: string): void }) {
+export function LedgerMonth({
+  today,
+  month,
+  onChange,
+}: {
+  today: string;
+  month: string | undefined;
+  onChange(month: string): void;
+}) {
   const current = today.slice(0, 7);
   return (
     <div className="ledger-month" role="group" aria-label="切换月份">
-      <IconButton label="上个月" icon={ChevronLeft} disabled={(month ?? current) <= "0001-06"} onClick={() => onChange(shiftMonth(month ?? current, -1))} />
+      <IconButton
+        label="上个月"
+        icon={ChevronLeft}
+        disabled={(month ?? current) <= "0001-06"}
+        onClick={() => onChange(shiftMonth(month ?? current, -1))}
+      />
       <strong aria-live="polite">{month ?? "全部期间"}</strong>
-      <IconButton label="下个月" icon={ChevronRight} disabled={(month ?? current) >= "9999-12"} onClick={() => onChange(shiftMonth(month ?? current, 1))} />
+      <IconButton
+        label="下个月"
+        icon={ChevronRight}
+        disabled={(month ?? current) >= "9999-12"}
+        onClick={() => onChange(shiftMonth(month ?? current, 1))}
+      />
       <Button controlSize="compact" variant="ghost" onClick={() => onChange(current)}>
         本月
       </Button>
@@ -47,7 +65,8 @@ export function RecordAmount({ record }: { record: LedgerRecord }) {
     <span className="ledger-record-amount">
       {record.type === "transfer" ? (
         <>
-          {leg(record.fromAmountMinor, record.fromCurrency, false)} → {leg(record.toAmountMinor, record.toCurrency, true)}
+          {leg(record.fromAmountMinor, record.fromCurrency, false)} →{" "}
+          {leg(record.toAmountMinor, record.toCurrency, true)}
         </>
       ) : (
         leg(record.amountMinor, record.currency, record.type === "income")
@@ -83,7 +102,15 @@ interface SummaryProps {
   onOpen?(key: SummaryKey): void;
 }
 
-export function LedgerMoneySummary({ label, currency, balanceMinor, incomeMinor, expenseMinor, netMinor, onOpen }: SummaryProps) {
+export function LedgerMoneySummary({
+  label,
+  currency,
+  balanceMinor,
+  incomeMinor,
+  expenseMinor,
+  netMinor,
+  onOpen,
+}: SummaryProps) {
   const cards: { id: SummaryKey; title: string; amount: string }[] = [
     { id: "income", title: label + "收入", amount: incomeMinor },
     { id: "expense", title: label + "支出", amount: expenseMinor },
@@ -91,12 +118,24 @@ export function LedgerMoneySummary({ label, currency, balanceMinor, incomeMinor,
   ];
   if (balanceMinor !== undefined) cards.unshift({ id: "balance", title: "当前账户合计", amount: balanceMinor });
   return (
-    <div className="ledger-summary-grid" data-balance={balanceMinor !== undefined || undefined} role="group" aria-label={currency + " " + label + "汇总"}>
+    <div
+      className="ledger-summary-grid"
+      data-balance={balanceMinor !== undefined || undefined}
+      role="group"
+      aria-label={currency + " " + label + "汇总"}
+    >
       {cards.map(({ id, title, amount }) => (
         <Card key={id} title={title}>
           <div data-summary={id}>
             <SummaryValue amount={amount} currency={currency} />
-            {onOpen && <CardActionButton label={title + " " + displayGroupedMoney(amount, currency) + (id === "balance" ? "，查看账户" : "，查看流水")} onClick={() => onOpen(id)} />}
+            {onOpen && (
+              <CardActionButton
+                label={
+                  title + " " + displayGroupedMoney(amount, currency) + (id === "balance" ? "，查看账户" : "，查看流水")
+                }
+                onClick={() => onOpen(id)}
+              />
+            )}
           </div>
         </Card>
       ))}

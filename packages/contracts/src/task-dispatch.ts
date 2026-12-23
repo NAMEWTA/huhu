@@ -1,12 +1,20 @@
 import { z } from "zod";
 import type { TaskDto } from "./dto/task.js";
-import { ExecutionBindingSchema, NativeStopIdSchema, NativeStopStatusSchema, type ExecutionBinding } from "./execution-receipt.js";
+import {
+  ExecutionBindingSchema,
+  NativeStopIdSchema,
+  NativeStopStatusSchema,
+  type ExecutionBinding,
+} from "./execution-receipt.js";
 import { TaskRunAttemptSchema } from "./kinds/task-run.js";
 import type { TaskExecution } from "./kinds/task.js";
 
 const Id = z.string().trim().min(1).max(256);
 const Instant = z.iso.datetime();
-export const TaskDispatchInputIdentitySchema = z.object({ inputRevision: z.number().int().positive(), inputHash: z.string().regex(/^[a-f0-9]{16}$/) });
+export const TaskDispatchInputIdentitySchema = z.object({
+  inputRevision: z.number().int().positive(),
+  inputHash: z.string().regex(/^[a-f0-9]{16}$/),
+});
 export const TaskDispatchKeySchema = TaskDispatchInputIdentitySchema.extend({ taskId: Id });
 export type TaskDispatchKey = z.infer<typeof TaskDispatchKeySchema>;
 
@@ -15,7 +23,15 @@ export const TaskDispatchSummarySchema = TaskDispatchKeySchema.extend({
   /** 占用涵盖此任务的所有输入。state 只描述请求中的输入。 */
   occupied: z.boolean(),
   occupiedByOtherInput: z.boolean(),
-  latest: z.object({ dispatchId: Id, runId: Id, acceptedAt: Instant, reason: z.string().nullable(), detail: z.string().optional() }).optional(),
+  latest: z
+    .object({
+      dispatchId: Id,
+      runId: Id,
+      acceptedAt: Instant,
+      reason: z.string().nullable(),
+      detail: z.string().optional(),
+    })
+    .optional(),
 });
 export type TaskDispatchSummary = z.infer<typeof TaskDispatchSummarySchema>;
 export interface TaskDispatchSummaryQuery {
@@ -26,12 +42,17 @@ export interface TaskDispatchSummaryQuery {
 export type TaskTargetRequest = { execution: TaskExecution; body: string; instructions?: string };
 export type TaskTargetEligibility = { state: "ready" | "busy" | "unavailable" | "unsupported"; reason?: string };
 /** Results correspond to requests in order. A workspace listing belongs to this batch only. */
-export type TaskTargetPreflight = (requests: readonly TaskTargetRequest[], signal: AbortSignal) => Promise<TaskTargetEligibility[]>;
+export type TaskTargetPreflight = (
+  requests: readonly TaskTargetRequest[],
+  signal: AbortSignal,
+) => Promise<TaskTargetEligibility[]>;
 
 const ContextSelection = z.strictObject({
   messageIds: z.array(Id).max(8).default([]),
   artifacts: z
-    .array(z.strictObject({ path: z.string().min(1).max(1024), expectedVersion: z.string().min(1).max(256).optional() }))
+    .array(
+      z.strictObject({ path: z.string().min(1).max(1024), expectedVersion: z.string().min(1).max(256).optional() }),
+    )
     .max(4)
     .default([]),
 });
@@ -51,7 +72,10 @@ const TaskStopViewFields = z.strictObject({
   acceptedAt: Instant,
   updatedAt: Instant,
 });
-export const TaskStopLookupSchema = TaskDispatchLookupSchema.extend({ runId: Id, stopId: TaskStopViewFields.shape.stopId });
+export const TaskStopLookupSchema = TaskDispatchLookupSchema.extend({
+  runId: Id,
+  stopId: TaskStopViewFields.shape.stopId,
+});
 export const TaskStopReceiptSchema = TaskStopLookupSchema.extend(TaskStopViewFields.shape);
 export const TaskRuleDispatchSourceSchema = z.strictObject({
   kind: z.literal("automation"),
@@ -63,16 +87,44 @@ export const TaskRuleDispatchSourceSchema = z.strictObject({
   expiresAt: Instant.optional(),
   instructions: z.string().max(20_000).optional(),
 });
-export const TaskFollowUpDispatchSchema = TaskDispatchKeySchema.extend({ followUpId: Id, scheduledFor: Instant }).strict();
-export const TaskFollowUpSourceSchema = TaskFollowUpDispatchSchema.pick({ followUpId: true, scheduledFor: true }).extend({ kind: z.literal("follow-up"), parent: ExecutionBindingSchema.optional() });
+export const TaskFollowUpDispatchSchema = TaskDispatchKeySchema.extend({
+  followUpId: Id,
+  scheduledFor: Instant,
+}).strict();
+export const TaskFollowUpSourceSchema = TaskFollowUpDispatchSchema.pick({
+  followUpId: true,
+  scheduledFor: true,
+}).extend({ kind: z.literal("follow-up"), parent: ExecutionBindingSchema.optional() });
 
 export const TaskDispatchReceiptSchema = TaskDispatchLookupSchema.extend({
   eventId: z.string(),
   runId: z.string(),
   attempt: TaskRunAttemptSchema,
   acceptedAt: Instant,
-  state: z.enum(["pending", "claimed", "sending", "running", "unknown", "cancelled", "stale_input", "expired", "blocked"]),
-  reason: z.enum(["waiting_resource", "waiting_schedule", "task_occupied", "task_closed", "task_unavailable", "target_unavailable", "target_unsupported", "foreign_machine", "awaiting_confirmation"]).nullable(),
+  state: z.enum([
+    "pending",
+    "claimed",
+    "sending",
+    "running",
+    "unknown",
+    "cancelled",
+    "stale_input",
+    "expired",
+    "blocked",
+  ]),
+  reason: z
+    .enum([
+      "waiting_resource",
+      "waiting_schedule",
+      "task_occupied",
+      "task_closed",
+      "task_unavailable",
+      "target_unavailable",
+      "target_unsupported",
+      "foreign_machine",
+      "awaiting_confirmation",
+    ])
+    .nullable(),
   detail: z.string().optional(),
   cancelRequested: z.boolean(),
   overriddenAvailableAt: Instant.optional(),
@@ -93,14 +145,26 @@ export const TaskRunSummarySchema = z.object({
   questions: z.number(),
   executionInput: TaskDispatchInputIdentitySchema.extend({ dispatchId: Id, attempt: TaskRunAttemptSchema }).optional(),
   parentRunId: z.string().optional(),
-  result: z.strictObject({ kind: z.enum(["result", "failed", "no_update"]), delivery: z.enum(["pending", "delivered", "target_missing"]), receiptId: z.string().optional() }).optional(),
+  result: z
+    .strictObject({
+      kind: z.enum(["result", "failed", "no_update"]),
+      delivery: z.enum(["pending", "delivered", "target_missing"]),
+      receiptId: z.string().optional(),
+    })
+    .optional(),
 });
-export const RecentTaskRunSchema = z.object({ dispatch: TaskDispatchViewSchema, run: TaskRunSummarySchema.nullable(), title: z.string() });
+export const RecentTaskRunSchema = z.object({
+  dispatch: TaskDispatchViewSchema,
+  run: TaskRunSummarySchema.nullable(),
+  title: z.string(),
+});
 
 export type TaskDispatchView = z.infer<typeof TaskDispatchViewSchema>;
 export type TaskRunSummary = z.infer<typeof TaskRunSummarySchema>;
 export type RecentTaskRun = z.infer<typeof RecentTaskRunSchema>;
-export type TaskFinalDispatchAdmission = (key: Pick<ExecutionBinding, "taskId" | "dispatchId" | "runId" | "attempt">) => string | undefined;
+export type TaskFinalDispatchAdmission = (
+  key: Pick<ExecutionBinding, "taskId" | "dispatchId" | "runId" | "attempt">,
+) => string | undefined;
 
 export type TaskRunReference = { taskId: string; id: string; kind: "task-dispatch" | "task-run" };
 export interface TaskRunAttentionQuery {

@@ -12,12 +12,18 @@ test.use({ trace: "off" });
 
 const title = "本机测试记录";
 
-async function withWorkbench(run: (owner: Page, core: Awaited<ReturnType<typeof startHcHistoryCore>>) => Promise<void>) {
+async function withWorkbench(
+  run: (owner: Page, core: Awaited<ReturnType<typeof startHcHistoryCore>>) => Promise<void>,
+) {
   const claude = test.info().outputPath("claude");
   const core = await startHcHistoryCore();
   try {
     const desktop = await openApp(
-      { CLAUDE_CONFIG_DIR: claude, HUHU_HOMECLI_CORE_ENDPOINT: core.endpoint, HUHU_HOMECLI_CORE_SESSION: "e2e-borrowed" },
+      {
+        CLAUDE_CONFIG_DIR: claude,
+        HUHU_HOMECLI_CORE_ENDPOINT: core.endpoint,
+        HUHU_HOMECLI_CORE_SESSION: "e2e-borrowed",
+      },
       withPluginChoices({ homecli: true }, (vault) => {
         const cwd = realpathSync(vault);
         const bucket = path.join(claude, "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"));
@@ -70,7 +76,9 @@ async function expectTouchTarget(target: Locator) {
     .poll(() =>
       target.evaluate((node) => {
         const { width, height, left, top, right, bottom } = node.getBoundingClientRect();
-        const hit = [left + 1, right - 1].every((x) => [top + 1, bottom - 1].every((y) => node.contains(document.elementFromPoint(x, y))));
+        const hit = [left + 1, right - 1].every((x) =>
+          [top + 1, bottom - 1].every((y) => node.contains(document.elementFromPoint(x, y))),
+        );
         return { coarse: matchMedia("(pointer: coarse)").matches, fits: width >= 44 && height >= 44, hit };
       }),
     )
@@ -127,7 +135,11 @@ async function checkHistory(page: Page, text: string) {
 test("HomeCLI 本机与目标机历史行的悬停、焦点与独立固定，机器展开和相邻触控", async () => {
   test.setTimeout(120_000);
   await withWorkbench(async (page, core) => {
-    await call(page, "homecli.machines.add", { id: `hc-terminal-${randomUUID()}`, target: { kind: "via", name: "box", command: "/fixture" }, interactive: false });
+    await call(page, "homecli.machines.add", {
+      id: `hc-terminal-${randomUUID()}`,
+      target: { kind: "via", name: "box", command: "/fixture" },
+      interactive: false,
+    });
     await call(page, "homecli.workspaces.save", { machineId: "host-box", name: "目标项目", directory: "/srv/app" });
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await checkHistory(page, title);
@@ -195,7 +207,11 @@ test.describe("HomeCLI 触屏", () => {
         expect(await page.evaluate(() => innerWidth)).toBe(width);
         await page.getByRole("button", { name: "工作区工具", exact: true }).tap();
         await page.getByRole("tab", { name: "历史", exact: true }).tap();
-        const item = page.getByTestId("homecli-history").getByRole("tabpanel").getByTestId("history-item").filter({ hasText: title });
+        const item = page
+          .getByTestId("homecli-history")
+          .getByRole("tabpanel")
+          .getByTestId("history-item")
+          .filter({ hasText: title });
         const view = item.getByTestId("history-view");
         const pin = item.getByTestId("history-pin");
         await expect(pin).toBeEnabled();

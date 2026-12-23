@@ -5,7 +5,16 @@ import { HuhuError, errors } from "@huhu/contracts";
 import type { GitRunner } from "../git.js";
 import { isSafePath } from "../safe-git.js";
 import { applyChoices, countConflicts, splitThreeWay, type Choice, type Segment } from "./diff3.js";
-import { clearSession, loadSession, parseConflictNames, parseMergeTree, saveSession, type ConflictFile, type ConflictSession, type Stage } from "./session.js";
+import {
+  clearSession,
+  loadSession,
+  parseConflictNames,
+  parseMergeTree,
+  saveSession,
+  type ConflictFile,
+  type ConflictSession,
+  type Stage,
+} from "./session.js";
 
 /** 文本冲突的体积上限（与历史记录的文本上限一致）；超过按整文件处理。 */
 const MAX_TEXT_BYTES = 10 * 1024 * 1024;
@@ -26,8 +35,12 @@ export interface WholeSide {
   binary?: boolean;
   preview?: string;
 }
-type IndexedSegment = Extract<Segment, { kind: "common" }> | (Extract<Segment, { kind: "conflict" }> & { index: number });
-export type ConflictFileView = { path: string; kind: "blocks"; segments: IndexedSegment[] } | { path: string; kind: "whole"; reason: string; ours: WholeSide; theirs: WholeSide };
+type IndexedSegment =
+  | Extract<Segment, { kind: "common" }>
+  | (Extract<Segment, { kind: "conflict" }> & { index: number });
+export type ConflictFileView =
+  | { path: string; kind: "blocks"; segments: IndexedSegment[] }
+  | { path: string; kind: "whole"; reason: string; ours: WholeSide; theirs: WholeSide };
 
 export interface ConflictListing {
   id: string;
@@ -39,9 +52,14 @@ export interface ConflictListing {
 
 export type Resolution = { path: string } & ({ blocks: Choice[] } | { whole: "ours" | "theirs" | "delete" });
 
-type Analysis = { kind: "blocks"; segments: Segment[]; ours: Buffer; theirs: Buffer } | { kind: "whole"; reason: string };
+type Analysis =
+  | { kind: "blocks"; segments: Segment[]; ours: Buffer; theirs: Buffer }
+  | { kind: "whole"; reason: string };
 
-const stale = () => new HuhuError("VERSION_CONFLICT", "冲突已过期（本地或远端又有变化），请重新同步", { details: { currentVersion: "" } });
+const stale = () =>
+  new HuhuError("VERSION_CONFLICT", "冲突已过期（本地或远端又有变化），请重新同步", {
+    details: { currentVersion: "" },
+  });
 
 function decodeText(b: Buffer): string | null {
   if (b.byteLength > MAX_TEXT_BYTES) return null;
@@ -70,8 +88,14 @@ export class SyncConflicts {
   }
 
   /** 从固定的父提交预判合并，返回干净的树或冲突会话。 */
-  async detect(localHead: string, remoteHead: string, remoteRef: string): Promise<{ tree: string } | { conflict: ConflictSession } | undefined> {
-    const r = await this.git.run(["merge-tree", "--write-tree", "-z", localHead, remoteHead], { okCodes: [1] }).catch(() => null);
+  async detect(
+    localHead: string,
+    remoteHead: string,
+    remoteRef: string,
+  ): Promise<{ tree: string } | { conflict: ConflictSession } | undefined> {
+    const r = await this.git
+      .run(["merge-tree", "--write-tree", "-z", localHead, remoteHead], { okCodes: [1] })
+      .catch(() => null);
     if (!r) return undefined;
     const { tree, files } = parseMergeTree(r.stdout);
     if (r.code === 0) return { tree };
@@ -79,7 +103,13 @@ export class SyncConflicts {
     return { conflict: await this.record(localHead, remoteHead, remoteRef, files) };
   }
 
-  async record(localHead: string, remoteHead: string, remoteRef: string, files: ConflictFile[], safeGeneration = false): Promise<ConflictSession> {
+  async record(
+    localHead: string,
+    remoteHead: string,
+    remoteRef: string,
+    files: ConflictFile[],
+    safeGeneration = false,
+  ): Promise<ConflictSession> {
     const projected = await Promise.all(files.map(async (file) => ({ ...file, summary: await this.summarize(file) })));
     const s: ConflictSession = {
       id: `cf-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
@@ -101,10 +131,16 @@ export class SyncConflicts {
   private async analyze(f: ConflictFile): Promise<Analysis> {
     if (isSafePath(f.path)) return { kind: "whole", reason: "保险箱资料属于整代冲突，需在同步前保全同一侧的完整版本" };
     if (f.wholeReason) return { kind: "whole", reason: f.wholeReason };
-    if (!f.base || !f.ours || !f.theirs) return { kind: "whole", reason: !f.ours || !f.theirs ? "一方删除了该文件" : "双方各自新增了该文件" };
-    if (f.base.mode !== f.ours.mode || f.ours.mode !== f.theirs.mode) return { kind: "whole", reason: "文件类型或权限发生了变化" };
+    if (!f.base || !f.ours || !f.theirs)
+      return { kind: "whole", reason: !f.ours || !f.theirs ? "一方删除了该文件" : "双方各自新增了该文件" };
+    if (f.base.mode !== f.ours.mode || f.ours.mode !== f.theirs.mode)
+      return { kind: "whole", reason: "文件类型或权限发生了变化" };
     if (f.ours.mode !== "100644" && f.ours.mode !== "100755") return { kind: "whole", reason: "符号链接或子模块" };
-    const [b, o, t] = (await Promise.all([this.blob(f.base), this.blob(f.ours), this.blob(f.theirs)])) as [Buffer, Buffer, Buffer];
+    const [b, o, t] = (await Promise.all([this.blob(f.base), this.blob(f.ours), this.blob(f.theirs)])) as [
+      Buffer,
+      Buffer,
+      Buffer,
+    ];
     const [bs, os_, ts] = [decodeText(b), decodeText(o), decodeText(t)];
     if (bs === null || os_ === null || ts === null) return { kind: "whole", reason: "二进制文件或体积过大" };
     const segments = splitThreeWay(bs, os_, ts);
@@ -119,8 +155,12 @@ export class SyncConflicts {
   }
 
   private async summarize(file: ConflictFile): Promise<NonNullable<ConflictFile["summary"]>> {
-    const analysis = await this.analyze(file).catch(() => ({ kind: "whole", reason: "读取冲突内容失败（对象库缺失，请重新同步）" }) as const);
-    return analysis.kind === "blocks" ? { kind: "blocks", blocks: countConflicts(analysis.segments) } : { kind: "whole", blocks: 0, reason: analysis.reason };
+    const analysis = await this.analyze(file).catch(
+      () => ({ kind: "whole", reason: "读取冲突内容失败（对象库缺失，请重新同步）" }) as const,
+    );
+    return analysis.kind === "blocks"
+      ? { kind: "blocks", blocks: countConflicts(analysis.segments) }
+      : { kind: "whole", blocks: 0, reason: analysis.reason };
   }
 
   async list(): Promise<ConflictListing | null> {
@@ -135,15 +175,29 @@ export class SyncConflicts {
     if (!st) return { exists: false };
     const b = (await this.blob(st)) as Buffer;
     const text = decodeText(b);
-    return { exists: true, mode: st.mode, size: b.byteLength, binary: text === null, ...(text !== null && b.byteLength <= 1024 * 1024 ? { preview: text.slice(0, PREVIEW_CHARS) } : {}) };
+    return {
+      exists: true,
+      mode: st.mode,
+      size: b.byteLength,
+      binary: text === null,
+      ...(text !== null && b.byteLength <= 1024 * 1024 ? { preview: text.slice(0, PREVIEW_CHARS) } : {}),
+    };
   }
 
   private identityEnv(): NodeJS.ProcessEnv {
-    return { GIT_AUTHOR_NAME: this.identity.name, GIT_AUTHOR_EMAIL: this.identity.email, GIT_COMMITTER_NAME: this.identity.name, GIT_COMMITTER_EMAIL: this.identity.email };
+    return {
+      GIT_AUTHOR_NAME: this.identity.name,
+      GIT_AUTHOR_EMAIL: this.identity.email,
+      GIT_COMMITTER_NAME: this.identity.name,
+      GIT_COMMITTER_EMAIL: this.identity.email,
+    };
   }
 
   async mergeVerifiedTree(localHead: string, remoteHead: string, tree: string): Promise<void> {
-    const { stdout } = await this.git.run(["commit-tree", tree, "-p", localHead, "-p", remoteHead, "-m", "HUHU 同步：合并远端变更"], { env: this.identityEnv() });
+    const { stdout } = await this.git.run(
+      ["commit-tree", tree, "-p", localHead, "-p", remoteHead, "-m", "HUHU 同步：合并远端变更"],
+      { env: this.identityEnv() },
+    );
     await this.applyMerge(localHead, stdout.trim(), "huhu merge verified tree");
   }
 
@@ -152,18 +206,25 @@ export class SyncConflicts {
     if (!f) throw errors.invalidInput("该文件不在当前冲突中");
     const a = await this.analyze(f);
     if (a.kind === "whole") {
-      const side = isSafePath(p) ? (st: Stage | null) => (st ? { exists: true, mode: st.mode, binary: true } : { exists: false }) : (st: Stage | null) => this.side(st);
+      const side = isSafePath(p)
+        ? (st: Stage | null) => (st ? { exists: true, mode: st.mode, binary: true } : { exists: false })
+        : (st: Stage | null) => this.side(st);
       return { path: p, kind: "whole", reason: a.reason, ours: await side(f.ours), theirs: await side(f.theirs) };
     }
     let n = 0;
-    return { path: p, kind: "blocks", segments: a.segments.map((s) => (s.kind === "conflict" ? { ...s, index: n++ } : s)) };
+    return {
+      path: p,
+      kind: "blocks",
+      segments: a.segments.map((s) => (s.kind === "conflict" ? { ...s, index: n++ } : s)),
+    };
   }
 
   /** 应用逐块选择并生成合并提交（不经过带冲突标记的工作区）。返回新提交 OID。 */
   async resolve(sessionId: string, resolutions: Resolution[]): Promise<string> {
     const s = this.need();
     if (s.id !== sessionId) throw stale();
-    if (s.safeGeneration || s.files.some((file) => isSafePath(file.path))) throw errors.invalidInput("保险箱发生整代冲突，无法按文件解决；本地与远端版本均已保留");
+    if (s.safeGeneration || s.files.some((file) => isSafePath(file.path)))
+      throw errors.invalidInput("保险箱发生整代冲突，无法按文件解决；本地与远端版本均已保留");
     // 重验：本地分支没动、远端对象还在、重新预判的冲突文件集合与会话一致
     const head = await this.git.run(["rev-parse", "--verify", "HEAD"]).then(
       (r) => r.stdout.trim(),
@@ -181,7 +242,9 @@ export class SyncConflicts {
       clearSession(this.root);
       throw stale();
     }
-    const mt = await this.git.run(["merge-tree", "--write-tree", "--name-only", "-z", s.localHead, s.remoteHead], { okCodes: [1] }).catch(() => null);
+    const mt = await this.git
+      .run(["merge-tree", "--write-tree", "--name-only", "-z", s.localHead, s.remoteHead], { okCodes: [1] })
+      .catch(() => null);
     const semantic = s.files.every((f) => f.wholeReason);
     const now = mt?.code === 1 ? parseConflictNames(mt.stdout) : null;
     const want = s.files.map((f) => f.path).sort((a, b) => a.localeCompare(b));
@@ -193,9 +256,17 @@ export class SyncConflicts {
 
     // 输入必须恰好覆盖会话里的每个文件
     const byPath = new Map(resolutions.map((r) => [r.path, r]));
-    if (byPath.size !== resolutions.length || resolutions.length !== s.files.length || s.files.some((f) => !byPath.has(f.path))) throw errors.invalidInput("必须为每个冲突文件给出解决方式，且不能包含其他文件");
+    if (
+      byPath.size !== resolutions.length ||
+      resolutions.length !== s.files.length ||
+      s.files.some((f) => !byPath.has(f.path))
+    )
+      throw errors.invalidInput("必须为每个冲突文件给出解决方式，且不能包含其他文件");
 
-    type Plan = { f: ConflictFile; action: { kind: "text"; text: string; mode: string } | { kind: "stage"; stage: Stage } | { kind: "remove" } };
+    type Plan = {
+      f: ConflictFile;
+      action: { kind: "text"; text: string; mode: string } | { kind: "stage"; stage: Stage } | { kind: "remove" };
+    };
     const plans: Plan[] = [];
     for (const f of s.files) {
       const r = byPath.get(f.path) as Resolution;
@@ -226,7 +297,11 @@ export class SyncConflicts {
       await this.git.run(["read-tree", mergedTree], { env });
       for (const { f, action } of plans) {
         if (action.kind === "remove") await this.git.run(["update-index", "--force-remove", "--", f.path], { env });
-        else if (action.kind === "stage") await this.git.run(["update-index", "--add", "--cacheinfo", `${action.stage.mode},${action.stage.oid},${f.path}`], { env });
+        else if (action.kind === "stage")
+          await this.git.run(
+            ["update-index", "--add", "--cacheinfo", `${action.stage.mode},${action.stage.oid},${f.path}`],
+            { env },
+          );
         else {
           const oid = (await this.git.run(["hash-object", "-w", "--stdin"], { env, input: action.text })).stdout.trim();
           await this.git.run(["update-index", "--add", "--cacheinfo", `${action.mode},${oid},${f.path}`], { env });
@@ -234,7 +309,11 @@ export class SyncConflicts {
       }
       const tree = (await this.git.run(["write-tree"], { env })).stdout.trim();
       await this.hooks.validateTree?.(tree, s.localHead, s.remoteHead);
-      commit = (await this.git.run(["commit-tree", tree, "-p", s.localHead, "-p", s.remoteHead, "-m", "HUHU 同步：解决冲突"], { env })).stdout.trim();
+      commit = (
+        await this.git.run(["commit-tree", tree, "-p", s.localHead, "-p", s.remoteHead, "-m", "HUHU 同步：解决冲突"], {
+          env,
+        })
+      ).stdout.trim();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -248,7 +327,12 @@ export class SyncConflicts {
     // Git refuses to overwrite dirty or untracked files while applying the verified tree.
     await this.git.run(["read-tree", "-m", "-u", localHead, commit]).catch((e: unknown) => {
       const m = e instanceof Error ? e.message : String(e);
-      if (/overwritten|not uptodate|untracked|local changes|would lose/i.test(m)) throw new HuhuError("INVALID_INPUT", `无法应用解决结果：本地有未提交的改动会被覆盖，请先保存或处理这些文件（${m}）`, { retryable: false });
+      if (/overwritten|not uptodate|untracked|local changes|would lose/i.test(m))
+        throw new HuhuError(
+          "INVALID_INPUT",
+          `无法应用解决结果：本地有未提交的改动会被覆盖，请先保存或处理这些文件（${m}）`,
+          { retryable: false },
+        );
       throw e; // index.lock、超时等：保留原始错误（可重试）
     });
     try {
@@ -258,7 +342,12 @@ export class SyncConflicts {
         () => null,
         (e2: unknown) => e2,
       ); // 回到解决前
-      if (back) throw new HuhuError("INTERNAL", `提交解决结果失败且回退也失败，请检查 Git 页的状态后重新同步（${e instanceof Error ? e.message : String(e)}）`, { retryable: false });
+      if (back)
+        throw new HuhuError(
+          "INTERNAL",
+          `提交解决结果失败且回退也失败，请检查 Git 页的状态后重新同步（${e instanceof Error ? e.message : String(e)}）`,
+          { retryable: false },
+        );
       throw e;
     }
   }

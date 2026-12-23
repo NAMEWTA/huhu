@@ -63,7 +63,8 @@ test("没有传入转链检查时也不能把 documentPath 记成静态，后续
   expect(unregisteredCopy("A.md", text, [])).toBe(false);
   let granted = true;
   const target = vi.fn(() => granted);
-  const linked = (name: string): boolean => (name === "C.md" ? target() : name === "B.md" && allowOrdinaryFile(view, name, [], false, linked));
+  const linked = (name: string): boolean =>
+    name === "C.md" ? target() : name === "B.md" && allowOrdinaryFile(view, name, [], false, linked);
   expect(allowOrdinaryFile(view, "A.md", [], false, linked)).toBe(true);
   granted = false;
   expect(allowOrdinaryFile(view, "A.md", [], false, linked)).toBe(false);
@@ -103,7 +104,15 @@ test("同一内容命中解析后，路径、墓碑和外发检查仍各自生�
 test("普通文件预热后，同内容登记为资源仍需验证作用域和恢复隔离", () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-isolated-"));
   const text = "---\ntitle: 资料\n---\n渡轮";
-  const resource: KnowledgeAccessResource = { id: "note-ferry", path: "Ferry.md", state: "admitted", scope: { scopeId: "scope-ferry" }, revision: "r1", contentHash: hashKnowledgeBytes(text), purposes: ["recall"] };
+  const resource: KnowledgeAccessResource = {
+    id: "note-ferry",
+    path: "Ferry.md",
+    state: "admitted",
+    scope: { scopeId: "scope-ferry" },
+    revision: "r1",
+    contentHash: hashKnowledgeBytes(text),
+    purposes: ["recall"],
+  };
   writeFileSync(path.join(dir.path, resource.path), text);
   const view = snapshot(dir.path);
   expect(allowOrdinaryFile(view, resource.path, [])).toBe(true);

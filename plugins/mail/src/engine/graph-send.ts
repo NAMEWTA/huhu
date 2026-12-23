@@ -2,7 +2,13 @@ import MailComposer from "nodemailer/lib/mail-composer";
 import { graphErrorCode, graphRequest } from "./graph-mail.js";
 import { uniformOutcome, type MailSmtpMessage, type MailSmtpResult } from "./smtp.js";
 
-export async function sendGraphMail(endpoint: string, token: string, message: MailSmtpMessage, signal: AbortSignal, assertCurrent: () => void): Promise<MailSmtpResult> {
+export async function sendGraphMail(
+  endpoint: string,
+  token: string,
+  message: MailSmtpMessage,
+  signal: AbortSignal,
+  assertCurrent: () => void,
+): Promise<MailSmtpResult> {
   const addresses = [...message.to, ...message.cc, ...message.bcc];
   let body: string;
   try {
@@ -17,13 +23,22 @@ export async function sendGraphMail(endpoint: string, token: string, message: Ma
   }
   assertCurrent();
   try {
-    const response = await graphRequest(new URL(`${endpoint}/sendMail`), token, signal, { method: "POST", body, headers: { "Content-Type": "text/plain" } });
+    const response = await graphRequest(new URL(`${endpoint}/sendMail`), token, signal, {
+      method: "POST",
+      body,
+      headers: { "Content-Type": "text/plain" },
+    });
     const graphStatus = response.status;
     const code = graphStatus === 403 ? await graphErrorCode(response) : undefined;
     await response.body?.cancel().catch(() => undefined);
-    if (graphStatus === 202) return { stage: "data", graphStatus, recipients: addresses.map((address) => ({ address, state: "accepted" })) };
+    if (graphStatus === 202)
+      return { stage: "data", graphStatus, recipients: addresses.map((address) => ({ address, state: "accepted" })) };
     if ([400, 401, 403, 413, 415, 429].includes(graphStatus)) {
-      return { ...uniformOutcome(addresses, "data", "not-delivered"), graphStatus, ...(code && { graphErrorCode: code }) };
+      return {
+        ...uniformOutcome(addresses, "data", "not-delivered"),
+        graphStatus,
+        ...(code && { graphErrorCode: code }),
+      };
     }
     return { ...uniformOutcome(addresses, "data", "unknown"), graphStatus };
   } catch {

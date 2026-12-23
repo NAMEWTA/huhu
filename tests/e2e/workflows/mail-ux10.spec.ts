@@ -18,13 +18,15 @@ test("邮件自动识别服务商，自动验证本机邮箱并在手机返回�
             uidValidity: 42,
             seen: true,
             subject: "另一个联系人",
-            source: "From: Other <other@example.test>\r\nTo: fixture@example.test\r\nSubject: Other fixture\r\nDate: Sat, 31 Oct 2026 10:00:00 GMT\r\n\r\nAnother message.\r\n",
+            source:
+              "From: Other <other@example.test>\r\nTo: fixture@example.test\r\nSubject: Other fixture\r\nDate: Sat, 31 Oct 2026 10:00:00 GMT\r\n\r\nAnother message.\r\n",
           },
           {
             uid: 2,
             uidValidity: 42,
             subject: "早于今天的邮件",
-            source: "From: Teammate <sender@example.test>\r\nTo: fixture@example.test\r\nSubject: Archive fixture\r\nMessage-ID: <archive@example.test>\r\nDate: Sun, 01 Nov 2026 10:00:00 GMT\r\n\r\nA prior message.\r\n",
+            source:
+              "From: Teammate <sender@example.test>\r\nTo: fixture@example.test\r\nSubject: Archive fixture\r\nMessage-ID: <archive@example.test>\r\nDate: Sun, 01 Nov 2026 10:00:00 GMT\r\n\r\nA prior message.\r\n",
           },
         ],
       },
@@ -58,7 +60,10 @@ test("邮件自动识别服务商，自动验证本机邮箱并在手机返回�
       await add.getByRole("button", { name: "保存邮箱" }).click();
       await expect(add).toBeHidden();
 
-      const row = page.getByRole("complementary", { name: "邮箱账号" }).getByTestId("mail-account-row").filter({ hasText: "fixture@example.test" });
+      const row = page
+        .getByRole("complementary", { name: "邮箱账号" })
+        .getByTestId("mail-account-row")
+        .filter({ hasText: "fixture@example.test" });
       await row.getByRole("button", { name: "刷新 fixture@example.test" }).press("Enter");
       const conversation = page.getByTestId("mail-conversation-row").filter({ hasText: "sender@example.test" });
       await expect(conversation).toBeVisible();
@@ -131,7 +136,12 @@ test("邮件自动识别服务商，自动验证本机邮箱并在手机返回�
       url.pathname = "/mail";
       const browser = await chromium.launch();
       try {
-        const web = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "zh-CN" });
+        const web = await browser.newPage({
+          viewport: { width: 390, height: 844 },
+          isMobile: true,
+          hasTouch: true,
+          locale: "zh-CN",
+        });
         await connectWebWorkbench(web, url.href);
         const accounts = web.getByRole("button", { name: "切换邮箱", exact: true });
         await accounts.tap();
@@ -151,7 +161,9 @@ test("邮件自动识别服务商，自动验证本机邮箱并在手机返回�
         await expect(search).toBeFocused();
         const contact = web.getByTestId("mail-conversation-row").filter({ hasText: "sender@example.test" });
         await contact.tap();
-        const mobileSubject = web.getByRole("region", { name: "往来邮件" }).getByRole("button", { name: "早于今天的邮件", exact: true });
+        const mobileSubject = web
+          .getByRole("region", { name: "往来邮件" })
+          .getByRole("button", { name: "早于今天的邮件", exact: true });
         await expect(web.getByRole("button", { name: "写信", exact: true })).toBeVisible();
         const mobileSearch = web.getByRole("button", { name: "搜索邮件", exact: true });
         await mobileSearch.tap();
@@ -229,7 +241,9 @@ test("邮件高级设置与失败发送保留输入", async () => {
         await page.route("**/api/v1/call", async (route) => {
           if (!reject || route.request().postDataJSON()?.capability !== "mail.outbox.submit") return route.fallback();
           reject = false;
-          await route.fulfill({ json: { ok: false, error: { code: "INTERNAL", message: "离线提交失败", retryable: true } } });
+          await route.fulfill({
+            json: { ok: false, error: { code: "INTERNAL", message: "离线提交失败", retryable: true } },
+          });
         });
         await send.click();
         await confirm.click();

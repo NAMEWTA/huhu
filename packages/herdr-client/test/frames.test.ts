@@ -4,11 +4,29 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { FrameDecoder, FrameKind, HerdrClient, HerdrError, MAX_PAYLOAD, creditFrame, encodeFrame, resizeFrame, subscribeEvents } from "../src/index.js";
+import {
+  FrameDecoder,
+  FrameKind,
+  HerdrClient,
+  HerdrError,
+  MAX_PAYLOAD,
+  creditFrame,
+  encodeFrame,
+  resizeFrame,
+  subscribeEvents,
+} from "../src/index.js";
 
 /** 假 Core 的监听地址：Windows 用命名管道（临时目录里的 .sock 文件在 Windows 上不能 listen）。 */
-const sockIn = (dir: string, name: string): string => (process.platform === "win32" ? `\\\\.\\pipe\\huhu-${path.basename(dir)}-${name}` : path.join(dir, name));
-const hello = { core: { id: "core-fixture", name: "中文📌" }, version: "0.1.22", generation: 1, framed: true, methods: ["terminal.attach"], features: ["framed", "attach", "automatic_input"] };
+const sockIn = (dir: string, name: string): string =>
+  process.platform === "win32" ? `\\\\.\\pipe\\huhu-${path.basename(dir)}-${name}` : path.join(dir, name);
+const hello = {
+  core: { id: "core-fixture", name: "中文📌" },
+  version: "0.1.22",
+  generation: 1,
+  framed: true,
+  methods: ["terminal.attach"],
+  features: ["framed", "attach", "automatic_input"],
+};
 
 describe("帧编解码", () => {
   test("往返；任意切分都能还原；多帧粘包", () => {
@@ -56,18 +74,31 @@ describe("HerdrClient（假 Core）", () => {
     const dec = new FrameDecoder();
     const server = net.createServer((s) => {
       let buf = "";
-      const reply = (m: unknown) => s.write(framed ? encodeFrame({ channel: 0, kind: FrameKind.DATA, payload: Buffer.from(JSON.stringify(m)) }) : JSON.stringify(m) + "\n");
+      const reply = (m: unknown) =>
+        s.write(
+          framed
+            ? encodeFrame({ channel: 0, kind: FrameKind.DATA, payload: Buffer.from(JSON.stringify(m)) })
+            : JSON.stringify(m) + "\n",
+        );
       const handle = (text: string) => {
         const req = JSON.parse(text) as { id: number; method: string; params: unknown };
         if (req.method === "hello") {
           reply({ jsonrpc: "2.0", id: req.id, result: hello });
           framed = true;
         } else if (req.method === "terminal.list") reply({ jsonrpc: "2.0", id: req.id, result: { terminals: [] } });
-        else if (req.method === "terminal.get") reply({ jsonrpc: "2.0", id: req.id, error: { code: -32000, message: "no terminal t9", data: { kind: "not_found" } } });
+        else if (req.method === "terminal.get")
+          reply({
+            jsonrpc: "2.0",
+            id: req.id,
+            error: { code: -32000, message: "no terminal t9", data: { kind: "not_found" } },
+          });
         else if (req.method === "slow") {
           /* 不回复，测超时 */
         } else if (req.method === "events") {
-          s.write(JSON.stringify({ jsonrpc: "2.0", method: "event", params: { seq: 1, type: "status", terminal: "t1" } }) + "\n");
+          s.write(
+            JSON.stringify({ jsonrpc: "2.0", method: "event", params: { seq: 1, type: "status", terminal: "t1" } }) +
+              "\n",
+          );
           reply({ jsonrpc: "2.0", id: req.id, result: {} });
         }
       };
@@ -104,7 +135,9 @@ describe("HerdrClient（假 Core）", () => {
     expect(HerdrError).toBeDefined();
   });
   test("连不上 → HERDR_UNAVAILABLE；断开后挂起的调用被拒绝", async () => {
-    await expect(new HerdrClient({ endpoint: "/nonexistent/hc.sock" }).connect()).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE" });
+    await expect(new HerdrClient({ endpoint: "/nonexistent/hc.sock" }).connect()).rejects.toMatchObject({
+      code: "HERDR_UNAVAILABLE",
+    });
     const core = await fakeCore();
     let closed = 0;
     const c = new HerdrClient({ endpoint: core.sock, timeoutMs: 5000, onClose: () => closed++ });
@@ -143,7 +176,8 @@ describe("HerdrClient 字节流", () => {
       wire.socket.emit("connect");
       await connected;
       const result = { title: "日报📌" };
-      const replyFor = (id: number) => Buffer.from(`{"jsonrpc":"2.0","id":${String(id).padEnd(3)},"result":${JSON.stringify(result)}}\r\n`);
+      const replyFor = (id: number) =>
+        Buffer.from(`{"jsonrpc":"2.0","id":${String(id).padEnd(3)},"result":${JSON.stringify(result)}}\r\n`);
       const bytes = replyFor(1).length;
       for (let cut = 1; cut < bytes; cut++) {
         const pending = client.call("terminal.get");
@@ -203,7 +237,15 @@ describe("HerdrClient 字节流", () => {
       wire.socket.emit("connect");
       await Promise.resolve();
       const event = (seq: number) => line({ method: "event", params: { seq, type: "status" } });
-      wire.data(Buffer.concat([line({ id: 1, result: { seq: 40, terminals: [] } }), event(40), event(41), event(43), event(44)]));
+      wire.data(
+        Buffer.concat([
+          line({ id: 1, result: { seq: 40, terminals: [] } }),
+          event(40),
+          event(41),
+          event(43),
+          event(44),
+        ]),
+      );
       await pending;
       await new Promise<void>((resolve) => setImmediate(resolve));
       expect(onEvent.mock.calls).toEqual([[{ seq: 41, type: "status" }]]);
@@ -258,7 +300,9 @@ describe("HerdrClient 字节流", () => {
       wire.socket.emit("connect");
       await connected;
       const pending = expect(client.call("terminal.get")).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE" });
-      wire.data(Buffer.concat([Buffer.from('{"jsonrpc":"2.0","id":1,"result":"'), Buffer.from([0xff]), Buffer.from('"}\n')]));
+      wire.data(
+        Buffer.concat([Buffer.from('{"jsonrpc":"2.0","id":1,"result":"'), Buffer.from([0xff]), Buffer.from('"}\n')]),
+      );
       await pending;
     } finally {
       wire.cleanup();
@@ -304,7 +348,12 @@ describe("attachTerminal 审计回归", () => {
       let framed = false;
       let buf = "";
       const dec = new FrameDecoder();
-      const reply = (m: unknown) => s.write(framed ? encodeFrame({ channel: 0, kind: FrameKind.DATA, payload: Buffer.from(JSON.stringify(m)) }) : JSON.stringify(m) + "\n");
+      const reply = (m: unknown) =>
+        s.write(
+          framed
+            ? encodeFrame({ channel: 0, kind: FrameKind.DATA, payload: Buffer.from(JSON.stringify(m)) })
+            : JSON.stringify(m) + "\n",
+        );
       const handle = (text: string) => {
         const req = JSON.parse(text) as { id: number; method: string };
         if (req.method === "hello") {
@@ -335,9 +384,17 @@ describe("attachTerminal 审计回归", () => {
   test("attach 回复与首屏输出、CLOSE 在同一个读块里到达：不丢首屏，也不丢结束通知", async () => {
     const { attachTerminal } = await import("../src/index.js");
     const c = await core((s) => {
-      const reply = encodeFrame({ channel: 0, kind: FrameKind.DATA, payload: Buffer.from(JSON.stringify({ jsonrpc: "2.0", id: 2, result: { channel: 5 } })) });
+      const reply = encodeFrame({
+        channel: 0,
+        kind: FrameKind.DATA,
+        payload: Buffer.from(JSON.stringify({ jsonrpc: "2.0", id: 2, result: { channel: 5 } })),
+      });
       const paint = encodeFrame({ channel: 5, kind: FrameKind.DATA, payload: Buffer.from("FIRST-PAINT") });
-      const close = encodeFrame({ channel: 5, kind: FrameKind.CLOSE, payload: Buffer.from(JSON.stringify({ reason: "exited", exit_code: 0 })) });
+      const close = encodeFrame({
+        channel: 5,
+        kind: FrameKind.CLOSE,
+        payload: Buffer.from(JSON.stringify({ reason: "exited", exit_code: 0 })),
+      });
       s.write(Buffer.concat([reply, paint, close])); // 一次写入 = 一个读块
     });
     const t = await attachTerminal(c.sock, { terminal: "t1", cols: 80, rows: 24 });
@@ -370,13 +427,23 @@ describe("attachTerminal 审计回归", () => {
       let framed = false;
       const dec = new FrameDecoder();
       let buf = "";
-      const reply = (m: unknown) => s.write(framed ? encodeFrame({ channel: 0, kind: FrameKind.DATA, payload: Buffer.from(JSON.stringify(m)) }) : JSON.stringify(m) + "\n");
+      const reply = (m: unknown) =>
+        s.write(
+          framed
+            ? encodeFrame({ channel: 0, kind: FrameKind.DATA, payload: Buffer.from(JSON.stringify(m)) })
+            : JSON.stringify(m) + "\n",
+        );
       const handle = (text: string) => {
         const req = JSON.parse(text) as { id: number; method: string };
         if (req.method === "hello") {
           reply({ jsonrpc: "2.0", id: req.id, result: hello });
           framed = true;
-        } else reply({ jsonrpc: "2.0", id: req.id, error: { code: -32000, message: "no terminal", data: { kind: "not_found" } } });
+        } else
+          reply({
+            jsonrpc: "2.0",
+            id: req.id,
+            error: { code: -32000, message: "no terminal", data: { kind: "not_found" } },
+          });
       };
       s.on("data", (d) => {
         if (!framed) {
@@ -391,7 +458,10 @@ describe("attachTerminal 审计回归", () => {
       });
     });
     await new Promise<void>((r) => server.listen(sock, r));
-    await expect(attachTerminal(sock, { terminal: "t9", cols: 80, rows: 24 })).rejects.toMatchObject({ name: "HerdrError", kind: "not_found" });
+    await expect(attachTerminal(sock, { terminal: "t9", cols: 80, rows: 24 })).rejects.toMatchObject({
+      name: "HerdrError",
+      kind: "not_found",
+    });
     for (let i = 0; i < 50 && closed < conns; i++) await new Promise((r) => setTimeout(r, 20));
     expect(closed).toBe(conns);
     server.close();
@@ -401,12 +471,27 @@ describe("attachTerminal 审计回归", () => {
     const { attachTerminal } = await import("../src/index.js");
     const credits: number[] = [];
     const c = await core((s) => {
-      const reply = encodeFrame({ channel: 0, kind: FrameKind.DATA, payload: Buffer.from(JSON.stringify({ jsonrpc: "2.0", id: 2, result: { channel: 7 } })) });
+      const reply = encodeFrame({
+        channel: 0,
+        kind: FrameKind.DATA,
+        payload: Buffer.from(JSON.stringify({ jsonrpc: "2.0", id: 2, result: { channel: 7 } })),
+      });
       s.write(reply);
-      setTimeout(() => s.write(Buffer.concat(Array.from({ length: 100 }, () => encodeFrame({ channel: 7, kind: FrameKind.DATA, payload: Buffer.alloc(10) })))), 50);
+      setTimeout(
+        () =>
+          s.write(
+            Buffer.concat(
+              Array.from({ length: 100 }, () =>
+                encodeFrame({ channel: 7, kind: FrameKind.DATA, payload: Buffer.alloc(10) }),
+              ),
+            ),
+          ),
+        50,
+      );
       const dec = new FrameDecoder();
       s.on("data", (d) => {
-        for (const f of dec.push(d)) if (f.channel === 7 && f.kind === FrameKind.CREDIT) credits.push(f.payload.readUInt32LE(0));
+        for (const f of dec.push(d))
+          if (f.channel === 7 && f.kind === FrameKind.CREDIT) credits.push(f.payload.readUInt32LE(0));
       });
     });
     let ok = false;
@@ -424,7 +509,11 @@ describe("attachTerminal 审计回归", () => {
 
 test("帧解码器跨空帧和逐字节分片保留独立载荷", () => {
   const decoder = new FrameDecoder();
-  const expected = [Buffer.alloc(0), Buffer.alloc(32000, 12), Buffer.from("next")].map((payload, i) => ({ channel: i, kind: FrameKind.DATA, payload }));
+  const expected = [Buffer.alloc(0), Buffer.alloc(32000, 12), Buffer.from("next")].map((payload, i) => ({
+    channel: i,
+    kind: FrameKind.DATA,
+    payload,
+  }));
   const bytes = Buffer.concat(expected.map(encodeFrame));
   const got = Array.from(bytes).flatMap((byte) => decoder.push(Buffer.from([byte])));
   expect(got).toEqual(expected);

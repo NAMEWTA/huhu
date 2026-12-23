@@ -1,7 +1,31 @@
-import { DialogPresence, Button, Dialog, SortableControls, SortableList, SwipeActionRow, type SortableItemControls } from "@huhu/ui";
-import { CapabilityError, createRequestId, queryKey, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
+import {
+  DialogPresence,
+  Button,
+  Dialog,
+  SortableControls,
+  SortableList,
+  SwipeActionRow,
+  type SortableItemControls,
+} from "@huhu/ui";
+import {
+  CapabilityError,
+  createRequestId,
+  queryKey,
+  useCapability,
+  useEngine,
+  useEngineEvents,
+  useQueryClient,
+} from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { MAX_SHORTCUT_LABEL, MAX_SHORTCUT_TEXT, MAX_SHORTCUTS, SHORTCUTS_CHANGED, Shortcut, type ShortcutLibrary, shortcutNames } from "../shared/shortcuts.js";
+import {
+  MAX_SHORTCUT_LABEL,
+  MAX_SHORTCUT_TEXT,
+  MAX_SHORTCUTS,
+  SHORTCUTS_CHANGED,
+  Shortcut,
+  type ShortcutLibrary,
+  shortcutNames,
+} from "../shared/shortcuts.js";
 
 import { useRemovedRows } from "./useRemovedRows.js";
 
@@ -17,7 +41,17 @@ function useShortcutLibrary() {
   return library;
 }
 
-function ShortcutList({ shortcuts, onReorder, busy, children }: { shortcuts: Shortcut[]; onReorder?(ids: string[]): void; busy?: boolean; children(entry: Shortcut, controls?: SortableItemControls): ReactNode }) {
+function ShortcutList({
+  shortcuts,
+  onReorder,
+  busy,
+  children,
+}: {
+  shortcuts: Shortcut[];
+  onReorder?(ids: string[]): void;
+  busy?: boolean;
+  children(entry: Shortcut, controls?: SortableItemControls): ReactNode;
+}) {
   const searchId = useId();
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
@@ -29,7 +63,9 @@ function ShortcutList({ shortcuts, onReorder, busy, children }: { shortcuts: Sho
     else groups.set(groupKey, [entry]);
   }
   const filtered = [...groups].flatMap(([key, entries]) => {
-    const matches = entries.filter(({ name, text }) => [key, name.toLowerCase(), text.toLowerCase()].some((value) => value.includes(query)));
+    const matches = entries.filter(({ name, text }) =>
+      [key, name.toLowerCase(), text.toLowerCase()].some((value) => value.includes(query)),
+    );
     return matches.length ? [{ key, entries, matches }] : [];
   });
 
@@ -38,7 +74,12 @@ function ShortcutList({ shortcuts, onReorder, busy, children }: { shortcuts: Sho
       <search aria-label="筛选快捷文本">
         <label className="hu-field" htmlFor={searchId}>
           搜索快捷文本
-          <input id={searchId} type="search" value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
+          <input
+            id={searchId}
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+          />
         </label>
       </search>
       {filtered.length === 0 && <p>{query ? "没有匹配的快捷文本。" : "快捷文本库为空。"}</p>}
@@ -46,7 +87,15 @@ function ShortcutList({ shortcuts, onReorder, busy, children }: { shortcuts: Sho
         <section key={key}>
           <h3>{entries[0]?.group || "未分组"}</h3>
           {onReorder ? (
-            <SortableList className="hu-stack" items={matches} getId={(entry) => entry.id} getLabel={(entry) => entry.name} onReorder={onReorder} disabled={Boolean(busy)} renderItem={children} />
+            <SortableList
+              className="hu-stack"
+              items={matches}
+              getId={(entry) => entry.id}
+              getLabel={(entry) => entry.name}
+              onReorder={onReorder}
+              disabled={Boolean(busy)}
+              renderItem={children}
+            />
           ) : (
             <ul className="hu-stack">
               {matches.map((entry) => (
@@ -88,7 +137,21 @@ export function ShortcutPicker({ onSelect }: { onSelect: (entry: Shortcut) => vo
 
 type Edit = { base: ShortcutLibrary; entry: Shortcut; existing: boolean };
 
-function ShortcutEditor({ edit, busy, update, cancel, save, remove }: { edit: Edit; busy: boolean; update: (entry: Shortcut) => void; cancel: () => void; save: () => void; remove: () => void }) {
+function ShortcutEditor({
+  edit,
+  busy,
+  update,
+  cancel,
+  save,
+  remove,
+}: {
+  edit: Edit;
+  busy: boolean;
+  update: (entry: Shortcut) => void;
+  cancel: () => void;
+  save: () => void;
+  remove: () => void;
+}) {
   const id = useId();
   const nameInput = useRef<HTMLInputElement>(null);
   useEffect(() => nameInput.current?.focus(), []);
@@ -106,11 +169,27 @@ function ShortcutEditor({ edit, busy, update, cancel, save, remove }: { edit: Ed
       <h3 id={id}>{existing ? "编辑快捷文本" : "新增快捷文本"}</h3>
       <label className="hu-field" htmlFor={`${id}-name`}>
         名称
-        <input ref={nameInput} id={`${id}-name`} name="name" required maxLength={MAX_SHORTCUT_LABEL} disabled={busy} value={entry.name} onChange={(event) => update({ ...entry, name: event.currentTarget.value })} />
+        <input
+          ref={nameInput}
+          id={`${id}-name`}
+          name="name"
+          required
+          maxLength={MAX_SHORTCUT_LABEL}
+          disabled={busy}
+          value={entry.name}
+          onChange={(event) => update({ ...entry, name: event.currentTarget.value })}
+        />
       </label>
       <label className="hu-field" htmlFor={`${id}-group`}>
         分组
-        <input id={`${id}-group`} name="group" maxLength={MAX_SHORTCUT_LABEL} disabled={busy} value={entry.group ?? ""} onChange={(event) => update({ ...entry, group: event.currentTarget.value })} />
+        <input
+          id={`${id}-group`}
+          name="group"
+          maxLength={MAX_SHORTCUT_LABEL}
+          disabled={busy}
+          value={entry.group ?? ""}
+          onChange={(event) => update({ ...entry, group: event.currentTarget.value })}
+        />
       </label>
       <label className="hu-field" htmlFor={`${id}-text`}>
         正文
@@ -162,7 +241,11 @@ export function ShortcutPanel() {
     if (!snapshot) return;
     setNotice("");
     setError("");
-    setEdit({ base: snapshot, entry: entry ?? { id: createRequestId(), name: "", text: "" }, existing: Boolean(entry) });
+    setEdit({
+      base: snapshot,
+      entry: entry ?? { id: createRequestId(), name: "", text: "" },
+      existing: Boolean(entry),
+    });
   }
 
   function endEdit() {
@@ -176,7 +259,11 @@ export function ShortcutPanel() {
     setNotice("");
     setError("");
     try {
-      await engine.call<ShortcutLibrary>(shortcutNames.save, { expectedRevision: base.revision, shortcuts }, { write: true });
+      await engine.call<ShortcutLibrary>(
+        shortcutNames.save,
+        { expectedRevision: base.revision, shortcuts },
+        { write: true },
+      );
       if (removed) {
         removing.remove(removed);
         setDeleting(undefined);
@@ -186,7 +273,11 @@ export function ShortcutPanel() {
       setNotice("已保存快捷文本库。");
     } catch (error) {
       const conflict = error instanceof CapabilityError && error.code === "VERSION_CONFLICT";
-      setError(conflict ? "快捷文本库已在别处更新，请核对后重新打开条目。" : "无法保存快捷文本库，请核对内容、库容量和写入权限。");
+      setError(
+        conflict
+          ? "快捷文本库已在别处更新，请核对后重新打开条目。"
+          : "无法保存快捷文本库，请核对内容、库容量和写入权限。",
+      );
       if (conflict) void library.refetch();
     } finally {
       setBusy(false);
@@ -201,7 +292,9 @@ export function ShortcutPanel() {
       return;
     }
     const { base, existing } = edit;
-    const shortcuts = existing ? base.shortcuts.map((entry) => (entry.id === parsed.data.id ? parsed.data : entry)) : [...base.shortcuts, parsed.data];
+    const shortcuts = existing
+      ? base.shortcuts.map((entry) => (entry.id === parsed.data.id ? parsed.data : entry))
+      : [...base.shortcuts, parsed.data];
     void save(base, shortcuts, true);
   }
 
@@ -230,7 +323,11 @@ export function ShortcutPanel() {
         <LoadState failed={library.isError} retry={() => void library.refetch()} />
       ) : (
         <>
-          <Button type="button" disabled={busy || snapshot.shortcuts.length >= MAX_SHORTCUTS} onClick={() => editEntry()}>
+          <Button
+            type="button"
+            disabled={busy || snapshot.shortcuts.length >= MAX_SHORTCUTS}
+            onClick={() => editEntry()}
+          >
             新增快捷文本
           </Button>
           {edit && (
@@ -247,7 +344,11 @@ export function ShortcutPanel() {
               remove={() => confirmRemoval(edit.entry, edit.base)}
             />
           )}
-          <ShortcutList shortcuts={removing.rows} onReorder={reorder} busy={busy || removing.rows.some(removing.isCollapsing)}>
+          <ShortcutList
+            shortcuts={removing.rows}
+            onReorder={reorder}
+            busy={busy || removing.rows.some(removing.isCollapsing)}
+          >
             {(entry, controls) => (
               <SwipeActionRow
                 label={entry.name}

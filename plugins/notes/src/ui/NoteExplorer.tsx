@@ -1,6 +1,19 @@
 import { Badge, Button, CompactTabs, EmptyState, IconButton, MonthCalendar, SearchBox } from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
-import { FoldVertical, UnfoldVertical, LocateFixed, FilePlus2, FileText, FolderPlus, Hash, ListFilter, MoreHorizontal, Search, Star, Upload } from "lucide-react";
+import {
+  FoldVertical,
+  UnfoldVertical,
+  LocateFixed,
+  FilePlus2,
+  FileText,
+  FolderPlus,
+  Hash,
+  ListFilter,
+  MoreHorizontal,
+  Search,
+  Star,
+  Upload,
+} from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { ResourceTree, type ResourceTreeProps } from "./explorer/ResourceTree.js";
 import { n } from "./i18n.js";
@@ -91,7 +104,10 @@ export function NoteExplorer(p: ExplorerProps) {
   };
   const caption = p.query ? n.caption.search(p.notes.length) : n.caption[p.section];
 
-  const visibleFilePaths = useMemo(() => (p.section === "all" && p.tag ? new Set(p.notes.map((note) => note.path)) : null), [p.notes, p.section, p.tag]);
+  const visibleFilePaths = useMemo(
+    () => (p.section === "all" && p.tag ? new Set(p.notes.map((note) => note.path)) : null),
+    [p.notes, p.section, p.tag],
+  );
   const tagList = p.section === "tags";
   const fileRow = (note: NoteRef) => (
     <div key={note.path} className="hu-knowledge-tree-line notes-search-tree-line" data-row-actions="">
@@ -106,7 +122,11 @@ export function NoteExplorer(p: ExplorerProps) {
         onClick={() => p.onOpen(note.path)}
         onContextMenu={(event) => {
           event.preventDefault();
-          p.onMenu(note, event.currentTarget, event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined);
+          p.onMenu(
+            note,
+            event.currentTarget,
+            event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined,
+          );
         }}
       >
         <span className="hu-flex-fill notes-result-name">
@@ -139,18 +159,44 @@ export function NoteExplorer(p: ExplorerProps) {
       <div className="notes-explorer-head">
         <div className="row">
           <strong className="hu-flex-fill">{n.explorer}</strong>
-          <IconButton icon={FoldVertical} label="全部收起" disabled={!inTree && !p.archivesActive} onClick={() => command({ kind: "collapse" })} />
-          <IconButton icon={UnfoldVertical} label="全部展开" disabled={!inTree && !p.archivesActive} onClick={() => command({ kind: "expand" })} />
-          <IconButton icon={LocateFixed} label={p.archivesActive ? "定位当前档案" : "定位当前文件"} disabled={p.archivesActive ? !p.archiveSelected : !p.selected} onClick={locate} />
+          <IconButton
+            icon={FoldVertical}
+            label="全部收起"
+            disabled={!inTree && !p.archivesActive}
+            onClick={() => command({ kind: "collapse" })}
+          />
+          <IconButton
+            icon={UnfoldVertical}
+            label="全部展开"
+            disabled={!inTree && !p.archivesActive}
+            onClick={() => command({ kind: "expand" })}
+          />
+          <IconButton
+            icon={LocateFixed}
+            label={p.archivesActive ? "定位当前档案" : "定位当前文件"}
+            disabled={p.archivesActive ? !p.archiveSelected : !p.selected}
+            onClick={locate}
+          />
         </div>
         <search className="notes-path-filter" aria-label="资料筛选">
-          <SearchBox label={p.archivesActive ? "搜索档案类型" : "筛选资料"} value={p.query} onChange={p.onQuery} placeholder={p.archivesActive ? "搜索档案类型" : n.searchPlaceholder} />
-          {p.onFullText && !p.archivesActive && p.query.trim() && <IconButton icon={Search} label="在当前分类中查找全文" controlSize="compact" onClick={p.onFullText} />}
+          <SearchBox
+            label={p.archivesActive ? "搜索档案类型" : "筛选资料"}
+            value={p.query}
+            onChange={p.onQuery}
+            placeholder={p.archivesActive ? "搜索档案类型" : n.searchPlaceholder}
+          />
+          {p.onFullText && !p.archivesActive && p.query.trim() && (
+            <IconButton icon={Search} label="在当前分类中查找全文" controlSize="compact" onClick={p.onFullText} />
+          )}
         </search>
         <CompactTabs
           label="文件分类"
           value={p.archivesActive ? "archives" : tagList ? "all" : p.section}
-          items={sections.map((id) => ({ id, label: n.sections[id], testId: id === "archives" ? "notes-open-archives" : `notes-section-${id}` }))}
+          items={sections.map((id) => ({
+            id,
+            label: n.sections[id],
+            testId: id === "archives" ? "notes-open-archives" : `notes-section-${id}`,
+          }))}
           onChange={(id) => (id === "archives" ? p.onOpenArchives?.() : p.onSection(id))}
         />
       </div>
@@ -160,11 +206,23 @@ export function NoteExplorer(p: ExplorerProps) {
         </div>
       ) : null}
       {!p.archivesActive && p.section === "daily" ? (
-        <MonthCalendar value={p.calendarDate} today={p.calendarToday} language={p.calendarLanguage} weekStartsOn={p.calendarWeekStart} availableDates={p.calendarAvailableDates} onChange={p.onOpenDaily} />
+        <MonthCalendar
+          value={p.calendarDate}
+          today={p.calendarToday}
+          language={p.calendarLanguage}
+          weekStartsOn={p.calendarWeekStart}
+          availableDates={p.calendarAvailableDates}
+          onChange={p.onOpenDaily}
+        />
       ) : null}
 
       {p.archivesActive ? null : (
-        <div className="hu-resource-list notes-explorer-tree" data-testid="notes-explorer-tree" role={p.notes.length > 0 ? "group" : undefined} aria-label={p.notes.length > 0 ? caption : undefined}>
+        <div
+          className="hu-resource-list notes-explorer-tree"
+          data-testid="notes-explorer-tree"
+          role={p.notes.length > 0 ? "group" : undefined}
+          aria-label={p.notes.length > 0 ? caption : undefined}
+        >
           {p.searchError && (
             <p role="alert" className="hu-field-error">
               {p.searchError}
@@ -202,10 +260,19 @@ export function NoteExplorer(p: ExplorerProps) {
           ) : null}
         </div>
       )}
-      {!p.archivesActive && (tagList || (p.section === "all" && p.tags.length > 0)) ? <TagFilter tags={p.tags} tag={p.tag} onTag={p.onTag} tagList={tagList} /> : null}
+      {!p.archivesActive && (tagList || (p.section === "all" && p.tags.length > 0)) ? (
+        <TagFilter tags={p.tags} tag={p.tag} onTag={p.onTag} tagList={tagList} />
+      ) : null}
       <div className="notes-explorer-footer">
         {!p.archivesActive && (
-          <Button variant="ghost" controlSize="compact" icon={ListFilter} data-testid="notes-section-tags" aria-pressed={tagList} onClick={() => p.onSection(tagList ? "all" : "tags")}>
+          <Button
+            variant="ghost"
+            controlSize="compact"
+            icon={ListFilter}
+            data-testid="notes-section-tags"
+            aria-pressed={tagList}
+            onClick={() => p.onSection(tagList ? "all" : "tags")}
+          >
             标签列表
           </Button>
         )}
@@ -222,10 +289,34 @@ export function NoteExplorer(p: ExplorerProps) {
           }}
         />
         <div className="notes-create-actions" role="group" aria-label="新建与导入">
-          <IconButton icon={FilePlus2} controlSize="compact" label={n.newNote} disabled={!p.canCreate} onClick={() => p.onNewNote()} />
-          <IconButton icon={FileText} controlSize="compact" label="从模板新建" disabled={!p.canCreate} onClick={p.onNewFromTemplate} />
-          <IconButton icon={FolderPlus} controlSize="compact" label={n.newFolder} disabled={!p.canCreate} onClick={() => p.onNewFolder()} />
-          <IconButton icon={Upload} controlSize="compact" label={n.import} disabled={!p.canCreate} onClick={() => fileInput.current?.click()} />
+          <IconButton
+            icon={FilePlus2}
+            controlSize="compact"
+            label={n.newNote}
+            disabled={!p.canCreate}
+            onClick={() => p.onNewNote()}
+          />
+          <IconButton
+            icon={FileText}
+            controlSize="compact"
+            label="从模板新建"
+            disabled={!p.canCreate}
+            onClick={p.onNewFromTemplate}
+          />
+          <IconButton
+            icon={FolderPlus}
+            controlSize="compact"
+            label={n.newFolder}
+            disabled={!p.canCreate}
+            onClick={() => p.onNewFolder()}
+          />
+          <IconButton
+            icon={Upload}
+            controlSize="compact"
+            label={n.import}
+            disabled={!p.canCreate}
+            onClick={() => fileInput.current?.click()}
+          />
         </div>
         <span>{n.fileCount(p.allCount)}</span>
       </div>
@@ -237,11 +328,23 @@ export function NoteExplorer(p: ExplorerProps) {
 const TagFilter = memo(function TagFilter(p: Pick<ExplorerProps, "tags" | "tag" | "onTag"> & { tagList: boolean }) {
   return (
     <div className="notes-tag-cloud" role="group" aria-label="按标签筛选文件">
-      <ContentButton variant="chip" tone={p.tag === null ? "accent" : undefined} aria-pressed={p.tag === null} onClick={() => p.onTag(null)}>
+      <ContentButton
+        variant="chip"
+        tone={p.tag === null ? "accent" : undefined}
+        aria-pressed={p.tag === null}
+        onClick={() => p.onTag(null)}
+      >
         {n.allTags}
       </ContentButton>
       {p.tags.map(({ tag, count }) => (
-        <ContentButton key={tag} variant="chip" tone={p.tag === tag ? "accent" : undefined} aria-pressed={p.tag === tag} onClick={() => p.onTag(p.tagList || p.tag !== tag ? tag : null)} title={`${tag} · ${count} 篇`}>
+        <ContentButton
+          key={tag}
+          variant="chip"
+          tone={p.tag === tag ? "accent" : undefined}
+          aria-pressed={p.tag === tag}
+          onClick={() => p.onTag(p.tagList || p.tag !== tag ? tag : null)}
+          title={`${tag} · ${count} 篇`}
+        >
           <Hash size={12} aria-hidden />
           <span>{tag}</span>
         </ContentButton>

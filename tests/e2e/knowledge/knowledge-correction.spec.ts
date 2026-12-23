@@ -20,7 +20,10 @@ type Examples = {
   knowledgeSession(options: { clearDerived(): void; context: { scope: typeof scope } }): {
     bind(source: Tools): void;
     disconnect(): void;
-    forModel<T>(start: (snapshot: Snapshot, selection: { pages: { ref: string }[]; omitted: number }) => T, options: { query: string; maxBytes?: number }): Promise<T>;
+    forModel<T>(
+      start: (snapshot: Snapshot, selection: { pages: { ref: string }[]; omitted: number }) => T,
+      options: { query: string; maxBytes?: number },
+    ): Promise<T>;
   };
 };
 
@@ -72,7 +75,11 @@ async function createEvidence(page: Page, vault: string) {
 
 async function correctInEditor(page: Page, vault: string) {
   // The dialog only sets projectId. Delegated readers also require a scopeId.
-  const saved = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", { statement: original, type: "decision", scope });
+  const saved = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", {
+    statement: original,
+    type: "decision",
+    scope,
+  });
   const before = await read(page, saved.ref!);
   expect(before.content).toBe(original);
   const file = path.join(vault, before.path!);
@@ -103,20 +110,38 @@ async function externalEdit(page: Page, vault: string, after: Read) {
   const file = path.join(vault, after.path!);
   const text = readFileSync(file, "utf8").trimEnd() + "\n\n## 工作区\n\n铜湾统一锁文件\n";
   writeFileSync(file, text);
-  await expect.poll(async () => (await search(page)).hits.some((hit) => hit.id === after.id && hit.revision !== after.revision), { timeout: 20_000 }).toBe(true);
+  await expect
+    .poll(async () => (await search(page)).hits.some((hit) => hit.id === after.id && hit.revision !== after.revision), {
+      timeout: 20_000,
+    })
+    .toBe(true);
   const result = await search(page);
-  expect(result).toMatchObject({ route: { reason: "memory_match", used: ["memory"] }, coverage: { state: "partial", reason: "no_manifest" } });
+  expect(result).toMatchObject({
+    route: { reason: "memory_match", used: ["memory"] },
+    coverage: { state: "partial", reason: "no_manifest" },
+  });
   const current = await read(page, result.hits[0]!.ref);
-  expect(current).toMatchObject({ id: after.id, path: after.path, content: corrected + "\n\n## 工作区\n\n铜湾统一锁文件" });
+  expect(current).toMatchObject({
+    id: after.id,
+    path: after.path,
+    content: corrected + "\n\n## 工作区\n\n铜湾统一锁文件",
+  });
   expect(current.revision).not.toBe(after.revision);
-  expect(await call(page, "knowledge.read", { ref: current.ref, section: "工作区" })).toMatchObject({ content: expect.stringContaining("铜湾统一锁文件") });
+  expect(await call(page, "knowledge.read", { ref: current.ref, section: "工作区" })).toMatchObject({
+    content: expect.stringContaining("铜湾统一锁文件"),
+  });
   await expect(read(page, after.ref)).rejects.toThrow("VERSION_CONFLICT");
   expect(readFileSync(file, "utf8")).toBe(text);
   expect(readdirSync(path.dirname(file))).toEqual([path.basename(file)]);
   return current;
 }
 
-async function prepareCollection(page: Page, vault: string, model: Awaited<ReturnType<typeof wikiModel>>, current: Read) {
+async function prepareCollection(
+  page: Page,
+  vault: string,
+  model: Awaited<ReturnType<typeof wikiModel>>,
+  current: Read,
+) {
   const outside = { scopeId: "scope-private", projectId: "内港" };
   mkdirSync(path.join(vault, "内港"));
   writeFileSync(path.join(vault, "内港", note), "内港私有 pnpm 决策");
@@ -134,13 +159,29 @@ async function prepareCollection(page: Page, vault: string, model: Awaited<Retur
     );
   const source = await register(note, scope);
   await register("内港/" + note, outside);
-  const core = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", { statement: "查阅工程工具决策", type: "reference", scope, core: true });
-  const candidate = await call<KnowledgeCapabilityOutput<"memory.propose">>(page, "memory.propose", { statement: "pnpm 待审建议", type: "fact", scope });
+  const core = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", {
+    statement: "查阅工程工具决策",
+    type: "reference",
+    scope,
+    core: true,
+  });
+  const candidate = await call<KnowledgeCapabilityOutput<"memory.propose">>(page, "memory.propose", {
+    statement: "pnpm 待审建议",
+    type: "fact",
+    scope,
+  });
   for (let i = 1; i <= 6; i++) {
     await call(page, "memory.remember", { statement: "BatchRecall 样本 " + i, type: "fact", scope });
   }
-  await call(page, "knowledge.model.configure", { endpoint: model.endpoint, model: "wiki-fixture", enabled: true, expectedRevision: null });
-  await expect.poll(() => call(page, "vault.search", { query: "pnpm" })).toMatchObject({ hits: expect.arrayContaining([expect.objectContaining({ path: note })]) });
+  await call(page, "knowledge.model.configure", {
+    endpoint: model.endpoint,
+    model: "wiki-fixture",
+    enabled: true,
+    expectedRevision: null,
+  });
+  await expect
+    .poll(() => call(page, "vault.search", { query: "pnpm" }))
+    .toMatchObject({ hits: expect.arrayContaining([expect.objectContaining({ path: note })]) });
   await page.keyboard.press("ControlOrMeta+k");
   const palette = page.getByTestId("command-palette");
   await palette.getByRole("combobox").fill("铜湾构建");
@@ -151,39 +192,77 @@ async function prepareCollection(page: Page, vault: string, model: Awaited<Retur
   expect((await search(page)).hits).toMatchObject([{ ref: current.ref }]);
   expect(model.calls).toHaveLength(0);
   await call(page, "wiki.compile", { scope, sourceIds: [source.sourceId] }, "correction-compile");
-  await expect.poll(async () => (await call<KnowledgeCapabilityOutput<"wiki.status">>(page, "wiki.status", { scope })).latestAttempt?.state, { timeout: 48_000 }).toBe("success");
+  await expect
+    .poll(
+      async () =>
+        (await call<KnowledgeCapabilityOutput<"wiki.status">>(page, "wiki.status", { scope })).latestAttempt?.state,
+      { timeout: 48_000 },
+    )
+    .toBe("success");
   expect(model.calls.length).toBeGreaterThan(0);
   const directory = path.join(vault, path.dirname(path.dirname(current.path!)), "_index.md");
   expect(readFileSync(directory, "utf8")).toContain(current.path!);
   return { outside, core, candidate, calls: model.calls.length };
 }
 
-const capabilities = ["knowledge.describe", "knowledge.search", "knowledge.read", "knowledge.context.get", "knowledge.context.check"];
+const capabilities = [
+  "knowledge.describe",
+  "knowledge.search",
+  "knowledge.read",
+  "knowledge.context.get",
+  "knowledge.context.check",
+];
 
 async function grantReaders(page: Page, webId: string) {
   await call(page, "plugins.setEnabled", { id: "mcp", enabled: true });
-  const key = await call<{ id: string; token: string }>(page, "access.keys.create", { purpose: "tool", name: "联查只读测试" });
+  const key = await call<{ id: string; token: string }>(page, "access.keys.create", {
+    purpose: "tool",
+    name: "联查只读测试",
+  });
   const initial = await call<{ revision: string }>(page, "knowledge.policy.read", {});
-  const grants = ["cli", webId, "mcp:" + key.id].map((subject) => ({ subject, scope, purposes: ["recall", "evidence"] }));
-  const policy = await call<{ revision: string }>(page, "knowledge.policy.update", { expectedRevision: initial.revision, grants });
+  const grants = ["cli", webId, "mcp:" + key.id].map((subject) => ({
+    subject,
+    scope,
+    purposes: ["recall", "evidence"],
+  }));
+  const policy = await call<{ revision: string }>(page, "knowledge.policy.update", {
+    expectedRevision: initial.revision,
+    grants,
+  });
   const resources = { "knowledge.scopes": [scope.scopeId] };
-  const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", { resources });
-  await call(page, "gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
+  const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", {
+    resources,
+  });
+  await call(page, "gateway.policy.update", {
+    resources,
+    expectedRevision: preview.revision,
+    catalogRevision: preview.catalogRevision,
+  });
   for (const capability of capabilities) await call(page, "gateway.update", { capability, exposed: true });
   await call(page, "gateway.mcp.update", { enabled: true });
   const { mcp } = await call<{ mcp: { url: string } }>(page, "gateway.get", {});
   return {
     connection: { url: mcp.url, token: key.token },
-    revoke: () => call(page, "knowledge.policy.update", { expectedRevision: policy.revision, grants: grants.filter(({ subject }) => subject === "cli") }),
+    revoke: () =>
+      call(page, "knowledge.policy.update", {
+        expectedRevision: policy.revision,
+        grants: grants.filter(({ subject }) => subject === "cli"),
+      }),
   };
 }
 
-const ranks = (result: Search) => result.hits.map(({ ref, revision, relevance }) => ({ ref, revision, rank: relevance.rank }));
+const ranks = (result: Search) =>
+  result.hits.map(({ ref, revision, relevance }) => ({ ref, revision, rank: relevance.rank }));
 
 async function compareReaders(page: Page, readers: Reader[], current: Read, coreRef: string, candidateRef: string) {
   const auto = await search(page);
   expect(auto.route.reason).toBe("mixed_match");
-  expect(auto.hits).toEqual(expect.arrayContaining([expect.objectContaining({ corpus: "wiki" }), expect.objectContaining({ ref: current.ref })]));
+  expect(auto.hits).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ corpus: "wiki" }),
+      expect.objectContaining({ ref: current.ref }),
+    ]),
+  );
   const raw = await call<Search>(page, "knowledge.search", { ...query, view: "raw" });
   expect(raw.hits).toMatchObject([{ path: note, contentKind: "source" }]);
   const source = raw.hits[0]!;
@@ -193,17 +272,33 @@ async function compareReaders(page: Page, readers: Reader[], current: Read, core
     const result = (await reader.call("knowledge.search", query)) as Search;
     expect(ranks(result)).toEqual(ranks(auto));
     expect(await reader.call("knowledge.context.get", { scope })).toMatchObject({ items: snapshot.items });
-    expect(await reader.call("knowledge.read", { ref: current.ref })).toMatchObject({ content: current.content, revision: current.revision });
+    expect(await reader.call("knowledge.read", { ref: current.ref })).toMatchObject({
+      content: current.content,
+      revision: current.revision,
+    });
     // Omit scope here so a second same-name source cannot be hidden by a client-side filter.
-    expect(await reader.call("knowledge.search", { query: query.query, view: "raw" })).toMatchObject({ hits: [{ ref: source.ref, path: note }] });
-    expect(await reader.call("knowledge.read", { ref: source.ref })).toMatchObject({ content: expect.stringContaining(evidence), revision: source.revision });
+    expect(await reader.call("knowledge.search", { query: query.query, view: "raw" })).toMatchObject({
+      hits: [{ ref: source.ref, path: note }],
+    });
+    expect(await reader.call("knowledge.read", { ref: source.ref })).toMatchObject({
+      content: expect.stringContaining(evidence),
+      revision: source.revision,
+    });
     await expect(reader.call("knowledge.read", { ref: candidateRef })).rejects.toThrow("NOT_FOUND");
   }
-  expect(await call(page, "knowledge.context.get", { scope })).toMatchObject({ knowledgeRevision: snapshot.knowledgeRevision });
+  expect(await call(page, "knowledge.context.get", { scope })).toMatchObject({
+    knowledgeRevision: snapshot.knowledgeRevision,
+  });
   return source;
 }
 
-async function revokeMidQuery(examples: Examples, mcp: Tools, web: Reader, revoke: () => Promise<unknown>, current: Read) {
+async function revokeMidQuery(
+  examples: Examples,
+  mcp: Tools,
+  web: Reader,
+  revoke: () => Promise<unknown>,
+  current: Read,
+) {
   const paged = { ...query, limit: 1 };
   const first = (await web.call("knowledge.search", paged)) as Search;
   expect(first.nextCursor).toBeTruthy();
@@ -245,7 +340,10 @@ async function revokeMidQuery(examples: Examples, mcp: Tools, web: Reader, revok
   } finally {
     session.disconnect();
   }
-  expect(await web.call("knowledge.context.check", { scope, snapshotId: snapshot.snapshotId })).toMatchObject({ valid: false, rebuildRequired: true });
+  expect(await web.call("knowledge.context.check", { scope, snapshotId: snapshot.snapshotId })).toMatchObject({
+    valid: false,
+    rebuildRequired: true,
+  });
   await expect(web.call("knowledge.search", { ...paged, cursor: first.nextCursor })).rejects.toThrow("INVALID_INPUT");
   for (const reader of [web, mcp]) {
     await expect(reader.call("knowledge.read", { ref: current.ref })).rejects.toThrow("NOT_FOUND");
@@ -253,10 +351,20 @@ async function revokeMidQuery(examples: Examples, mcp: Tools, web: Reader, revok
   }
 }
 
-async function crossCheck(page: Page, vault: string, current: Read, before: Read, collection: Awaited<ReturnType<typeof prepareCollection>>) {
+async function crossCheck(
+  page: Page,
+  vault: string,
+  current: Read,
+  before: Read,
+  collection: Awaited<ReturnType<typeof prepareCollection>>,
+) {
   const cliRoot = path.resolve(import.meta.dirname, "../../../apps/cli");
   const examples = (await import(pathToFileURL(path.join(cliRoot, "examples/knowledge-context.mjs")).href)) as Examples;
-  const cli = examples.cliKnowledge({ vault, executable: process.execPath, prefix: [path.join(cliRoot, "dist/cli.mjs")] });
+  const cli = examples.cliKnowledge({
+    vault,
+    executable: process.execPath,
+    prefix: [path.join(cliRoot, "dist/cli.mjs")],
+  });
   const access = await createWebAccess(page, await startLocalHost(page), "工具决策读者");
   const browser = await chromium.launch();
   try {
@@ -270,21 +378,41 @@ async function crossCheck(page: Page, vault: string, current: Read, before: Read
       for (const client of [cli, mcp]) {
         const names = await client.tools();
         for (const name of capabilities) expect(names.has(name)).toBe(true);
-        for (const name of ["knowledge.cite", "memory.remember", "knowledge.index.status", "knowledge.index.rebuild"]) expect(names.has(name)).toBe(false);
+        for (const name of ["knowledge.cite", "memory.remember", "knowledge.index.status", "knowledge.index.rebuild"])
+          expect(names.has(name)).toBe(false);
       }
-      const source = await compareReaders(page, [web, cli, mcp], current, collection.core.ref!, collection.candidate.ref!);
+      const source = await compareReaders(
+        page,
+        [web, cli, mcp],
+        current,
+        collection.core.ref!,
+        collection.candidate.ref!,
+      );
       const visible = (await web.call("knowledge.search", { query: query.query })) as Search;
       const navigation = (await web.call("knowledge.context.get", {})) as Snapshot;
-      const hidden = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", { statement: "内港私有 pnpm pnpm", type: "fact", scope: collection.outside, core: true });
+      const hidden = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", {
+        statement: "内港私有 pnpm pnpm",
+        type: "fact",
+        scope: collection.outside,
+        core: true,
+      });
       expect((await read(page, hidden.ref!)).content).toContain("内港私有");
       expect(ranks((await web.call("knowledge.search", { query: query.query })) as Search)).toEqual(ranks(visible));
-      expect(await web.call("knowledge.context.get", {})).toMatchObject({ items: navigation.items, contentHash: navigation.contentHash });
+      expect(await web.call("knowledge.context.get", {})).toMatchObject({
+        items: navigation.items,
+        contentHash: navigation.contentHash,
+      });
       await expect(web.call("knowledge.read", { ref: hidden.ref })).rejects.toThrow("NOT_FOUND");
 
       await revokeMidQuery(examples, mcp, web, revoke, current);
-      expect(await cli.call("knowledge.read", { ref: current.ref })).toMatchObject({ content: current.content, revision: current.revision });
+      expect(await cli.call("knowledge.read", { ref: current.ref })).toMatchObject({
+        content: current.content,
+        revision: current.revision,
+      });
       const bytes = readFileSync(path.join(vault, current.path!));
-      expect(await call(page, "memory.forget", { mode: "apply", ref: current.ref, expectedRevision: current.revision })).toMatchObject({ mode: "apply" });
+      expect(
+        await call(page, "memory.forget", { mode: "apply", ref: current.ref, expectedRevision: current.revision }),
+      ).toMatchObject({ mode: "apply" });
       const copy = "同步副本.md";
       writeFileSync(path.join(vault, copy), bytes);
       await expect(call(page, "notes.read", { path: copy })).rejects.toThrow("NOT_FOUND");
@@ -293,7 +421,9 @@ async function crossCheck(page: Page, vault: string, current: Read, before: Read
         await expect(call(page, "knowledge.read", { ref, freshness: "allow_stale" })).rejects.toThrow("NOT_FOUND");
       }
       expect(await cli.call("knowledge.search", { ...query, view: "memory" })).toMatchObject({ hits: [] });
-      expect(await cli.call("knowledge.read", { ref: source.ref })).toMatchObject({ content: expect.stringContaining(evidence) });
+      expect(await cli.call("knowledge.read", { ref: source.ref })).toMatchObject({
+        content: expect.stringContaining(evidence),
+      });
       expect(readFileSync(path.join(vault, note), "utf8")).toContain(evidence);
     } finally {
       await mcp.close();

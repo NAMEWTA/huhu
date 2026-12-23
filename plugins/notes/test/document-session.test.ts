@@ -2,7 +2,14 @@ import { CapabilityRegistry, Dispatcher, GatewayAudit, IdempotencyStore, defineC
 import { EngineClient } from "@huhu/workbench";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
-import { DocumentSession, detectTextFormat, documentKindOf, type BrowserNoteDraft, type SessionDraft, type SessionEngine } from "../src/ui/documents/DocumentSession.js";
+import {
+  DocumentSession,
+  detectTextFormat,
+  documentKindOf,
+  type BrowserNoteDraft,
+  type SessionDraft,
+  type SessionEngine,
+} from "../src/ui/documents/DocumentSession.js";
 import { DocumentSessionRegistry } from "../src/ui/documents/DocumentSessionRegistry.js";
 
 /** 内存里的“磁盘 + 引擎”：notes.read / save / draft.*，版本冲突与失败可注入。 */
@@ -32,7 +39,15 @@ class FakeEngine implements SessionEngine {
   }
   async call<T>(cap: string, input: unknown, _options?: { signal?: AbortSignal; write?: boolean }): Promise<T> {
     this.calls.push(cap);
-    const i = input as { path: string; text?: string; expectedVersion?: string; baseVersion?: string; outcome?: "unknown"; withVersion?: boolean; writeId?: string };
+    const i = input as {
+      path: string;
+      text?: string;
+      expectedVersion?: string;
+      baseVersion?: string;
+      outcome?: "unknown";
+      withVersion?: boolean;
+      writeId?: string;
+    };
     if (cap === "notes.read") {
       if (this.failRead) throw this.failRead;
       const f = this.files.get(i.path)!;
@@ -44,7 +59,8 @@ class FakeEngine implements SessionEngine {
       if (this.saveGate) await this.saveGate;
       if (this.failSave) throw this.failSave;
       const f = this.files.get(i.path)!;
-      if (String(f.version) !== i.expectedVersion) throw Object.assign(new Error("版本冲突"), { code: "VERSION_CONFLICT" });
+      if (String(f.version) !== i.expectedVersion)
+        throw Object.assign(new Error("版本冲突"), { code: "VERSION_CONFLICT" });
       this.files.set(i.path, { text: i.text!, version: f.version + 1 });
       if (this.saveReceiptGate) await this.saveReceiptGate;
       return { version: String(f.version + 1) } as T;
@@ -56,14 +72,20 @@ class FakeEngine implements SessionEngine {
     }
     if (cap === "notes.draft.save") {
       if (this.failDraft) throw this.failDraft;
-      const draft = { text: i.text!, baseVersion: i.baseVersion!, savedAt: "2026-11-15T08:00:00", ...(i.outcome ? { outcome: i.outcome } : {}) };
+      const draft = {
+        text: i.text!,
+        baseVersion: i.baseVersion!,
+        savedAt: "2026-11-15T08:00:00",
+        ...(i.outcome ? { outcome: i.outcome } : {}),
+      };
       this.drafts.set(i.path, draft);
       return (i.withVersion ? { ok: true, version: JSON.stringify(draft) } : undefined) as T;
     }
     if (cap === "notes.draft.discard") {
       if (this.draftDiscardGate) await this.draftDiscardGate;
       if (this.failDraftDiscard) throw this.failDraftDiscard;
-      if (i.expectedVersion !== undefined && i.expectedVersion !== JSON.stringify(this.drafts.get(i.path))) throw Object.assign(new Error("草稿版本冲突"), { code: "VERSION_CONFLICT" });
+      if (i.expectedVersion !== undefined && i.expectedVersion !== JSON.stringify(this.drafts.get(i.path)))
+        throw Object.assign(new Error("草稿版本冲突"), { code: "VERSION_CONFLICT" });
       this.drafts.delete(i.path);
       return undefined as T;
     }
@@ -71,7 +93,8 @@ class FakeEngine implements SessionEngine {
   }
 }
 
-const mk = (eng: FakeEngine, path = "a.md", extra: Partial<ConstructorParameters<typeof DocumentSession>[0]> = {}) => new DocumentSession({ id: { vaultId: "v", path, epoch: 1 }, engine: eng, pollMs: 0, ...extra });
+const mk = (eng: FakeEngine, path = "a.md", extra: Partial<ConstructorParameters<typeof DocumentSession>[0]> = {}) =>
+  new DocumentSession({ id: { vaultId: "v", path, epoch: 1 }, engine: eng, pollMs: 0, ...extra });
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -294,7 +317,12 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
       secondReceipt.resolve();
       expect(await secondSave).toBe(true);
       expect(eng.disk(path)).toBe("A+B");
-      expect(session.getSnapshot()).toMatchObject({ state: "dirty", text: "A+B+C", baseVersion: "3", hasUnsaved: true });
+      expect(session.getSnapshot()).toMatchObject({
+        state: "dirty",
+        text: "A+B+C",
+        baseVersion: "3",
+        hasUnsaved: true,
+      });
     } finally {
       firstReceipt.resolve();
       secondReceipt.resolve();
@@ -317,7 +345,10 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     const eng = new FakeEngine({ "a.md": "原稿" });
     const session = mk(eng);
     await session.load();
-    const detach = session.attachDrainer(() => session.setText("编辑器显式交付的正文"), { isComposing: () => true, onCompositionSettled: () => () => undefined });
+    const detach = session.attachDrainer(() => session.setText("编辑器显式交付的正文"), {
+      isComposing: () => true,
+      onCompositionSettled: () => () => undefined,
+    });
     try {
       expect(await session.flush()).toBe(true);
       expect(eng.disk("a.md")).toBe("编辑器显式交付的正文");
@@ -326,26 +357,29 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     }
   });
 
-  test.each(["flush", "flushForExit", "keepDraft", "dispose"] as const)("%s 等待异步编辑器交付才读稿", async (action) => {
-    const eng = new FakeEngine({ "a.md": "初始" });
-    const s = mk(eng);
-    await s.load();
-    const delivery = Promise.withResolvers<void>();
-    const detach = s.attachDrainer(async () => {
-      await delivery.promise;
-      s.setText("初始和末字", "editor");
-    });
-    const complete = s[action]();
-    expect(eng.calls).not.toContain("notes.save");
-    expect(eng.calls).not.toContain("notes.draft.save");
-    delivery.resolve();
-    await complete;
-    detach();
-    if (action === "keepDraft") {
-      expect(eng.drafts.get("a.md")?.text).toBe("初始和末字");
-      expect(eng.disk("a.md")).toBe("初始");
-    } else expect(eng.disk("a.md")).toBe("初始和末字");
-  });
+  test.each(["flush", "flushForExit", "keepDraft", "dispose"] as const)(
+    "%s 等待异步编辑器交付才读稿",
+    async (action) => {
+      const eng = new FakeEngine({ "a.md": "初始" });
+      const s = mk(eng);
+      await s.load();
+      const delivery = Promise.withResolvers<void>();
+      const detach = s.attachDrainer(async () => {
+        await delivery.promise;
+        s.setText("初始和末字", "editor");
+      });
+      const complete = s[action]();
+      expect(eng.calls).not.toContain("notes.save");
+      expect(eng.calls).not.toContain("notes.draft.save");
+      delivery.resolve();
+      await complete;
+      detach();
+      if (action === "keepDraft") {
+        expect(eng.drafts.get("a.md")?.text).toBe("初始和末字");
+        expect(eng.disk("a.md")).toBe("初始");
+      } else expect(eng.disk("a.md")).toBe("初始和末字");
+    },
+  );
 
   test.each(["flushForExit", "dispose"] as const)("%s 等待其它 drainer、报告拒绝并保留可恢复的快照", async (action) => {
     const eng = new FakeEngine({ "a.md": "初始" });
@@ -425,12 +459,18 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
       { path, text: body("A+B", "新"), expectedVersion: "3", writeId: expect.any(String) },
     ]);
     expect(eng.disk(path)).toBe(body("A+B", "新"));
-    expect(session.getSnapshot()).toMatchObject({ baseVersion: "4", text: body("A+B+C", "新"), state: "dirty", hasUnsaved: true });
+    expect(session.getSnapshot()).toMatchObject({
+      baseVersion: "4",
+      text: body("A+B+C", "新"),
+      state: "dirty",
+      hasUnsaved: true,
+    });
   });
 
   test("相邻的档案字段操作各自保留冻结的正文并吸收前一笔字段差异", async () => {
     const path = ".huhu/notes/archives/类型/记录/index.md";
-    const body = (text: string, first = "旧", second = "旧") => `---\n编号: ${first}\n\n地点: ${second}\n---\n\n${text}\n`;
+    const body = (text: string, first = "旧", second = "旧") =>
+      `---\n编号: ${first}\n\n地点: ${second}\n---\n\n${text}\n`;
     const eng = new FakeEngine({ [path]: body("原文") });
     const session = mk(eng, path, { autosave: () => false });
     await session.load();
@@ -458,7 +498,12 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     expect(await Promise.all([first, second])).toEqual([true, true]);
     expect(updateSecond).toHaveBeenCalledTimes(1);
     expect(eng.disk(path)).toBe(body("A", "新", "新"));
-    expect(session.getSnapshot()).toMatchObject({ baseVersion: "4", text: body("A+B", "新", "新"), hasUnsaved: true, state: "dirty" });
+    expect(session.getSnapshot()).toMatchObject({
+      baseVersion: "4",
+      text: body("A+B", "新", "新"),
+      hasUnsaved: true,
+      state: "dirty",
+    });
   });
 
   test("重载期间停在档案预检的旧字段操作不能提交，也不能启动排队的字段操作", async () => {
@@ -486,7 +531,12 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     expect(update).not.toHaveBeenCalled();
     expect(queuedUpdate).not.toHaveBeenCalled();
     expect(eng.calls.filter((capability) => capability === "notes.read")).toHaveLength(2);
-    expect(session.getSnapshot()).toMatchObject({ baseVersion: "2", text: "重载后的正文", state: "saved", flushError: null });
+    expect(session.getSnapshot()).toMatchObject({
+      baseVersion: "2",
+      text: "重载后的正文",
+      state: "saved",
+      flushError: null,
+    });
   });
 
   test("迟到的档案回读不能重基重载后的新保存", async () => {
@@ -514,7 +564,13 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     expect(await Promise.all([fields, saving])).toEqual([false, true]);
     expect(eng.calls.filter((capability) => capability === "notes.read")).toHaveLength(4);
     expect(eng.disk(path)).toBe("编号: 外部\n\n正文和新输入");
-    expect(session.getSnapshot()).toMatchObject({ baseVersion: "4", text: eng.disk(path), state: "saved", hasUnsaved: false, flushError: null });
+    expect(session.getSnapshot()).toMatchObject({
+      baseVersion: "4",
+      text: eng.disk(path),
+      state: "saved",
+      hasUnsaved: false,
+      flushError: null,
+    });
   });
 
   test("档案预检仍可自动刷新，提交后至字段回读接纳前保护缓冲", async () => {
@@ -569,7 +625,12 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
       releaseFieldRead.resolve();
 
       expect(await fields).toBe(true);
-      expect(session.getSnapshot()).toMatchObject({ text: updated, baseVersion: "2", state: "saved", hasUnsaved: false });
+      expect(session.getSnapshot()).toMatchObject({
+        text: updated,
+        baseVersion: "2",
+        state: "saved",
+        hasUnsaved: false,
+      });
     } finally {
       releasePreflight.resolve();
       releaseAutoRead.resolve();
@@ -615,61 +676,79 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
       expect(eng.disk(path)).toBe(external);
       expect(eng.calls).not.toContain("notes.save");
       if (localEdit) {
-        expect(session.getSnapshot()).toMatchObject({ text: fieldsOnDisk.replace("正文", "本地正文"), state: "conflict", hasUnsaved: true });
+        expect(session.getSnapshot()).toMatchObject({
+          text: fieldsOnDisk.replace("正文", "本地正文"),
+          state: "conflict",
+          hasUnsaved: true,
+        });
       } else {
-        expect(session.getSnapshot()).toMatchObject({ text: external, baseVersion: "3", state: "saved", hasUnsaved: false });
+        expect(session.getSnapshot()).toMatchObject({
+          text: external,
+          baseVersion: "3",
+          state: "saved",
+          hasUnsaved: false,
+        });
       }
     } finally {
       releaseFieldRead.resolve();
     }
   });
 
-  test.each(["成功回执", "写入后失败"] as const)("已发字段更新跨重载（%s），复读实际磁盘并淘汰旧队列", async (outcome) => {
-    const path = ".huhu/notes/archives/类型/记录/index.md";
-    const original = "编号: 旧\n\n正文";
-    const written = "编号: 新\n\n正文";
-    const local = "编号: 旧\n\n保留本地正文";
-    const eng = new FakeEngine({ [path]: original });
-    const session = mk(eng, path);
-    await session.load();
-    const started = Promise.withResolvers<string>();
-    const releaseUpdate = Promise.withResolvers<void>();
-    const update = vi.fn(async (version: string) => {
-      started.resolve(version);
-      await releaseUpdate.promise;
-      eng.externalWrite(path, written);
-      if (outcome === "写入后失败") throw Object.assign(new Error("字段已写入，保存身份记录时冲突"), { code: "VERSION_CONFLICT" });
-    });
-    const fields = session.writeFields((version, submit) => submit(() => update(version)));
-    try {
-      expect(await started.promise).toBe("1");
-      expect(await session.load()).toBe(true);
-      session.setText(local);
-      const saving = session.save();
-      const queuedUpdate = vi.fn(async () => undefined);
-      const queuedFields = session.writeFields((_version, submit) => submit(queuedUpdate));
-      await vi.advanceTimersByTimeAsync(0);
-      releaseUpdate.resolve();
+  test.each(["成功回执", "写入后失败"] as const)(
+    "已发字段更新跨重载（%s），复读实际磁盘并淘汰旧队列",
+    async (outcome) => {
+      const path = ".huhu/notes/archives/类型/记录/index.md";
+      const original = "编号: 旧\n\n正文";
+      const written = "编号: 新\n\n正文";
+      const local = "编号: 旧\n\n保留本地正文";
+      const eng = new FakeEngine({ [path]: original });
+      const session = mk(eng, path);
+      await session.load();
+      const started = Promise.withResolvers<string>();
+      const releaseUpdate = Promise.withResolvers<void>();
+      const update = vi.fn(async (version: string) => {
+        started.resolve(version);
+        await releaseUpdate.promise;
+        eng.externalWrite(path, written);
+        if (outcome === "写入后失败")
+          throw Object.assign(new Error("字段已写入，保存身份记录时冲突"), { code: "VERSION_CONFLICT" });
+      });
+      const fields = session.writeFields((version, submit) => submit(() => update(version)));
+      try {
+        expect(await started.promise).toBe("1");
+        expect(await session.load()).toBe(true);
+        session.setText(local);
+        const saving = session.save();
+        const queuedUpdate = vi.fn(async () => undefined);
+        const queuedFields = session.writeFields((_version, submit) => submit(queuedUpdate));
+        await vi.advanceTimersByTimeAsync(0);
+        releaseUpdate.resolve();
 
-      expect(await Promise.all([fields, saving, queuedFields])).toEqual([false, false, false]);
-      expect(update).toHaveBeenCalledTimes(1);
-      expect(queuedUpdate).not.toHaveBeenCalled();
-      expect(eng.calls).not.toContain("notes.save");
-      expect(eng.disk(path)).toBe(written);
-      expect(session.lastSavedText()).toBe(written);
-      expect(session.getSnapshot()).toMatchObject({ text: local, baseVersion: "2", state: "conflict", hasUnsaved: true });
-      const edited = `${local}及后续输入`;
-      session.setText(edited);
-      await vi.advanceTimersByTimeAsync(900);
-      expect(eng.calls).not.toContain("notes.save");
-      expect(session.getSnapshot().state).toBe("conflict");
-      expect(await session.flush({ untilClean: true })).toBe(false);
-      expect(await session.flushForExit()).toBe("draft");
-      expect(eng.drafts.get(path)).toMatchObject({ text: edited, baseVersion: "2" });
-    } finally {
-      releaseUpdate.resolve();
-    }
-  });
+        expect(await Promise.all([fields, saving, queuedFields])).toEqual([false, false, false]);
+        expect(update).toHaveBeenCalledTimes(1);
+        expect(queuedUpdate).not.toHaveBeenCalled();
+        expect(eng.calls).not.toContain("notes.save");
+        expect(eng.disk(path)).toBe(written);
+        expect(session.lastSavedText()).toBe(written);
+        expect(session.getSnapshot()).toMatchObject({
+          text: local,
+          baseVersion: "2",
+          state: "conflict",
+          hasUnsaved: true,
+        });
+        const edited = `${local}及后续输入`;
+        session.setText(edited);
+        await vi.advanceTimersByTimeAsync(900);
+        expect(eng.calls).not.toContain("notes.save");
+        expect(session.getSnapshot().state).toBe("conflict");
+        expect(await session.flush({ untilClean: true })).toBe(false);
+        expect(await session.flushForExit()).toBe("draft");
+        expect(eng.drafts.get(path)).toMatchObject({ text: edited, baseVersion: "2" });
+      } finally {
+        releaseUpdate.resolve();
+      }
+    },
+  );
 
   test("跨重载的字段响应丢失时，相同磁盘读数不解除保护", async () => {
     const path = ".huhu/notes/archives/类型/记录/index.md";
@@ -692,7 +771,12 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
       expect(await fields).toBe(false);
       expect(eng.calls.filter((capability) => capability === "notes.read")).toHaveLength(3);
       expect(eng.disk(path)).toBe("原文");
-      expect(session.getSnapshot()).toMatchObject({ text: "原文", baseVersion: "1", state: "conflict", hasUnsaved: true });
+      expect(session.getSnapshot()).toMatchObject({
+        text: "原文",
+        baseVersion: "1",
+        state: "conflict",
+        hasUnsaved: true,
+      });
       expect(await session.save()).toBe(false);
       expect(await session.flush({ untilClean: true })).toBe(false);
       expect(await session.flushForExit()).toBe("draft");
@@ -716,7 +800,12 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     expect(await fields).toBe(false);
     expect(eng.calls.filter((capability) => capability === "notes.read")).toHaveLength(2);
     expect(eng.disk(path)).toBe("原文");
-    expect(session.getSnapshot()).toMatchObject({ text: "原文", baseVersion: "1", state: "conflict", hasUnsaved: true });
+    expect(session.getSnapshot()).toMatchObject({
+      text: "原文",
+      baseVersion: "1",
+      state: "conflict",
+      hasUnsaved: true,
+    });
     expect(await session.flush({ untilClean: true })).toBe(false);
     expect(await session.flushForExit()).toBe("draft");
     expect(eng.drafts.get(path)).toMatchObject({ text: "原文", baseVersion: "1" });
@@ -756,7 +845,10 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     gate.resolve();
     expect(await saving).toBe(true);
     expect(eng.disk("a.md")).toBe("A");
-    expect(session.getSnapshot()).toMatchObject({ state: undoText === "A" ? "saved" : "dirty", hasUnsaved: undoText !== "A" });
+    expect(session.getSnapshot()).toMatchObject({
+      state: undoText === "A" ? "saved" : "dirty",
+      hasUnsaved: undoText !== "A",
+    });
   });
 
   test("手动模式撤销回已落盘正文时立即显示已保存", async () => {
@@ -909,7 +1001,14 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     expect(onSaved).not.toHaveBeenCalled();
     expect(eng.disk(path)).toBe("外部改动");
     expect(session.lastSavedText()).toBe("外部改动");
-    expect(session.getSnapshot()).toMatchObject({ baseVersion: "3", text: "A", state: "dirty", hasUnsaved: true, flushError: null, draft });
+    expect(session.getSnapshot()).toMatchObject({
+      baseVersion: "3",
+      text: "A",
+      state: "dirty",
+      hasUnsaved: true,
+      flushError: null,
+      draft,
+    });
   });
 
   test("同版本重载后旧请求才落盘时，重新核对磁盘并在退出时保留撤销正文", async () => {
@@ -924,7 +1023,11 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     const saving = session.flush();
     try {
       await vi.advanceTimersByTimeAsync(0);
-      expect(call).toHaveBeenCalledWith("notes.save", { path, text: "A", expectedVersion: "1", writeId: expect.any(String) }, { write: true, signal: expect.any(AbortSignal) });
+      expect(call).toHaveBeenCalledWith(
+        "notes.save",
+        { path, text: "A", expectedVersion: "1", writeId: expect.any(String) },
+        { write: true, signal: expect.any(AbortSignal) },
+      );
       expect(eng.disk(path)).toBe("X");
 
       session.setText("X");
@@ -939,7 +1042,9 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
       const flushed = await session.flush({ untilClean: true });
       const afterFlush = session.getSnapshot();
       const exited = await session.flushForExit();
-      const savesOfA = call.mock.calls.filter(([capability, input]) => capability === "notes.save" && (input as { text: string }).text === "A");
+      const savesOfA = call.mock.calls.filter(
+        ([capability, input]) => capability === "notes.save" && (input as { text: string }).text === "A",
+      );
       expect(savesOfA).toHaveLength(1);
       expect(eng.disk(path)).toBe("A");
       expect(afterFlush.text).toBe("X");
@@ -982,7 +1087,12 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
       ]);
       expect(onSaved).toHaveBeenCalledTimes(1);
       expect(eng.disk(path)).toBe("新基线编辑");
-      expect(session.getSnapshot()).toMatchObject({ text: "新基线编辑", baseVersion: "4", state: "saved", hasUnsaved: false });
+      expect(session.getSnapshot()).toMatchObject({
+        text: "新基线编辑",
+        baseVersion: "4",
+        state: "saved",
+        hasUnsaved: false,
+      });
     } finally {
       receipt.resolve();
     }
@@ -1027,7 +1137,13 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
 
       expect.soft(settled).toHaveBeenCalledExactlyOnceWith([true, "file"]);
       expect.soft(reads()).toBe(3);
-      expect(session.getSnapshot()).toMatchObject({ text: "B", baseVersion: "3", state: "saved", hasUnsaved: false, flushError: null });
+      expect(session.getSnapshot()).toMatchObject({
+        text: "B",
+        baseVersion: "3",
+        state: "saved",
+        hasUnsaved: false,
+        flushError: null,
+      });
     } finally {
       oldReceipt.resolve();
       currentReceipt.resolve();
@@ -1058,7 +1174,9 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
       session.notifyExternalChange("modified", eng.saveWriteIds[0]);
       await vi.advanceTimersByTimeAsync(0);
       expect.soft(reads()).toBe(3);
-      expect.soft(session.getSnapshot()).toMatchObject({ text: "A", baseVersion: "2", state: "saved", hasUnsaved: false, flushError: null });
+      expect
+        .soft(session.getSnapshot())
+        .toMatchObject({ text: "A", baseVersion: "2", state: "saved", hasUnsaved: false, flushError: null });
 
       eng.failRead = null;
       eng.externalWrite(path, "其他来源的新正文");
@@ -1066,7 +1184,13 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
       session.notifyExternalChange("modified", "another-workbench");
       await vi.advanceTimersByTimeAsync(0);
       expect(reads()).toBe(readsBeforeExternal + 1);
-      expect(session.getSnapshot()).toMatchObject({ text: "其他来源的新正文", baseVersion: "3", state: "saved", hasUnsaved: false, flushError: null });
+      expect(session.getSnapshot()).toMatchObject({
+        text: "其他来源的新正文",
+        baseVersion: "3",
+        state: "saved",
+        hasUnsaved: false,
+        flushError: null,
+      });
     } finally {
       receipt.resolve();
       await saving;
@@ -1103,7 +1227,12 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
       expect(await Promise.all([oldSave, saving])).toEqual([false, true]);
       expect(eng.calls.filter((capability) => capability === "notes.read")).toHaveLength(5);
       expect(eng.disk(path)).toBe("再次重载后的编辑");
-      expect(session.getSnapshot()).toMatchObject({ text: eng.disk(path), baseVersion: "4", state: "saved", hasUnsaved: false });
+      expect(session.getSnapshot()).toMatchObject({
+        text: eng.disk(path),
+        baseVersion: "4",
+        state: "saved",
+        hasUnsaved: false,
+      });
     } finally {
       allowWrite.resolve();
       releaseStaleRead.resolve();
@@ -1188,32 +1317,66 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
 
   test.each([
     { label: "截断的 HTTP 200 响应", response: () => new Response('{"ok":'), unknown: true },
-    { label: "Engine 标记未知", response: () => Response.json({ ok: false, error: { code: "INTERNAL", message: "结果未知", details: { outcome: "unknown" } } }), unknown: true },
-    { label: "同盘普通 INTERNAL", response: () => Response.json({ ok: false, error: { code: "INTERNAL", message: "正文保存失败", details: { correlationId: "save-1" } } }), unknown: false },
+    {
+      label: "Engine 标记未知",
+      response: () =>
+        Response.json({ ok: false, error: { code: "INTERNAL", message: "结果未知", details: { outcome: "unknown" } } }),
+      unknown: true,
+    },
+    {
+      label: "同盘普通 INTERNAL",
+      response: () =>
+        Response.json({
+          ok: false,
+          error: { code: "INTERNAL", message: "正文保存失败", details: { correlationId: "save-1" } },
+        }),
+      unknown: false,
+    },
   ])("真实 EngineClient 的保存边界：$label", async ({ response, unknown }) => {
     const path = "a.md";
     const releaseFailure = Promise.withResolvers<void>();
     const saves: { text?: string; expectedVersion?: string }[] = [];
     let disk = { path, text: "X", version: "1" };
     let draft: unknown = null;
-    const engine = new EngineClient({ baseUrl: "http://127.0.0.1:1", vaultId: "v", host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }, async (_url, init) => {
-      const { capability, input } = JSON.parse(String(init?.body)) as { capability: string; input: { text?: string; expectedVersion?: string } };
-      if (capability === "notes.save") {
-        saves.push(input);
-        if (saves.length === 1) {
-          await releaseFailure.promise;
-          return response();
+    const engine = new EngineClient(
+      {
+        baseUrl: "http://127.0.0.1:1",
+        vaultId: "v",
+        host: {
+          kind: "browser" as const,
+          sessionId: "test-session",
+          draftScopeId: "test-draft-scope",
+          generation: "test-generation",
+        },
+      },
+      async (_url, init) => {
+        const { capability, input } = JSON.parse(String(init?.body)) as {
+          capability: string;
+          input: { text?: string; expectedVersion?: string };
+        };
+        if (capability === "notes.save") {
+          saves.push(input);
+          if (saves.length === 1) {
+            await releaseFailure.promise;
+            return response();
+          }
+          disk = { path, text: input.text!, version: "2" };
+          return Response.json({ ok: true, data: { version: disk.version } });
         }
-        disk = { path, text: input.text!, version: "2" };
-        return Response.json({ ok: true, data: { version: disk.version } });
-      }
-      if (capability === "notes.read") return Response.json({ ok: true, data: disk });
-      if (capability === "notes.draft.get") return Response.json({ ok: true, data: draft });
-      if (capability === "notes.draft.save") draft = input;
-      if (capability === "notes.draft.save" || capability === "notes.draft.discard") return Response.json({ ok: true, data: null });
-      throw new Error(`未模拟：${capability}`);
+        if (capability === "notes.read") return Response.json({ ok: true, data: disk });
+        if (capability === "notes.draft.get") return Response.json({ ok: true, data: draft });
+        if (capability === "notes.draft.save") draft = input;
+        if (capability === "notes.draft.save" || capability === "notes.draft.discard")
+          return Response.json({ ok: true, data: null });
+        throw new Error(`未模拟：${capability}`);
+      },
+    );
+    const session = new DocumentSession({
+      id: { vaultId: "v", path, epoch: 1 },
+      engine,
+      autosave: () => false,
+      pollMs: 0,
     });
-    const session = new DocumentSession({ id: { vaultId: "v", path, epoch: 1 }, engine, autosave: () => false, pollMs: 0 });
     await session.load();
     session.setText("A");
     const saving = session.save();
@@ -1224,7 +1387,12 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     expect(saves).toEqual([{ path, text: "A", expectedVersion: "1", writeId: expect.any(String) }]);
 
     if (unknown) {
-      expect(session.getSnapshot()).toMatchObject({ text: "X", state: "conflict", hasUnsaved: true, writeUnconfirmed: true });
+      expect(session.getSnapshot()).toMatchObject({
+        text: "X",
+        state: "conflict",
+        hasUnsaved: true,
+        writeUnconfirmed: true,
+      });
       expect(await session.verifyPendingWrite()).toBe(false);
       expect(session.getSnapshot().writeUnconfirmed).toBe(true);
       expect(await session.flush({ untilClean: true })).toBe(false);
@@ -1256,7 +1424,12 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     expect(session.getSnapshot()).toMatchObject({ writeUnconfirmed: true, hasUnsaved: true });
 
     expect(await session.verifyPendingWrite()).toBe(true);
-    expect(session.getSnapshot()).toMatchObject({ text: "本次提交的正文，加上新输入", baseVersion: "2", state: "dirty", writeUnconfirmed: false });
+    expect(session.getSnapshot()).toMatchObject({
+      text: "本次提交的正文，加上新输入",
+      baseVersion: "2",
+      state: "dirty",
+      writeUnconfirmed: false,
+    });
     expect(eng.calls.filter((name) => name === "notes.save")).toHaveLength(1);
     expect(eng.disk(path)).toBe("本次提交的正文");
   });
@@ -1278,7 +1451,14 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
 
       expect(await oldSave).toBe(false);
       expect(eng.disk(path)).toBe("A");
-      expect(session.getSnapshot()).toMatchObject({ text: "X", baseVersion: "1", state: "conflict", hasUnsaved: true, writeUnconfirmed: false, flushError: "无法核对正文" });
+      expect(session.getSnapshot()).toMatchObject({
+        text: "X",
+        baseVersion: "1",
+        state: "conflict",
+        hasUnsaved: true,
+        writeUnconfirmed: false,
+        flushError: "无法核对正文",
+      });
       expect(await session.flush({ untilClean: true })).toBe(false);
       expect(await session.load()).toBe(false);
       eng.failDraft = new Error("草稿暂时不可写");
@@ -1324,7 +1504,12 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
       expect(eng.disk(path)).toBe(written);
       expect(await session.save()).toBe(true);
       expect(eng.disk(path)).toBe(expected);
-      expect(session.getSnapshot()).toMatchObject({ text: expected, baseVersion: "3", state: "saved", hasUnsaved: false });
+      expect(session.getSnapshot()).toMatchObject({
+        text: expected,
+        baseVersion: "3",
+        state: "saved",
+        hasUnsaved: false,
+      });
     } finally {
       allowWrite.resolve();
     }
@@ -1520,7 +1705,12 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
       await vi.advanceTimersByTimeAsync(0);
 
       expect(session.lastSavedText()).toBe(action === "保存" ? "B" : "C");
-      expect(session.getSnapshot()).toMatchObject({ text: "下一笔输入", baseVersion: "2", state: "dirty", hasUnsaved: true });
+      expect(session.getSnapshot()).toMatchObject({
+        text: "下一笔输入",
+        baseVersion: "2",
+        state: "dirty",
+        hasUnsaved: true,
+      });
     } finally {
       read.resolve();
     }
@@ -1588,7 +1778,11 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     const initial = session.getSnapshot().dirtyRevision;
     for (const [index, next] of ["第一笔", "第二笔", "原稿"].entries()) {
       session.setText(next, "editor");
-      expect(session.getSnapshot()).toMatchObject({ text: next, dirtyRevision: initial + index + 1, state: index === 2 ? "saved" : "dirty" });
+      expect(session.getSnapshot()).toMatchObject({
+        text: next,
+        dirtyRevision: initial + index + 1,
+        state: index === 2 ? "saved" : "dirty",
+      });
     }
     await vi.advanceTimersByTimeAsync(600);
     expect(session.getSnapshot().state).toBe("saved");
@@ -1719,7 +1913,12 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     eng.failDraftDiscard = new Error("草稿暂时不能删除");
 
     expect(await session.discardEditsAndReload()).toBe(false);
-    expect(session.getSnapshot()).toMatchObject({ text: "X", state: "conflict", hasUnsaved: true, flushError: "草稿暂时不能删除" });
+    expect(session.getSnapshot()).toMatchObject({
+      text: "X",
+      state: "conflict",
+      hasUnsaved: true,
+      flushError: "草稿暂时不能删除",
+    });
     expect(eng.drafts.get(path)).toEqual(draft);
     eng.failDraftDiscard = null;
     expect(await session.discardEditsAndReload()).toBe(true);
@@ -1746,37 +1945,45 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     expect(eng.calls).not.toContain("notes.draft.discard");
   });
 
-  test.each(["确认前", "确认已读草稿后"] as const)("确认放弃只处理当前缓冲的草稿，保留另一会话%s写下的新稿", async (timing) => {
-    const path = "a.md";
-    const eng = new FakeEngine({ [path]: "A" });
-    eng.drafts.set(path, { text: "X", baseVersion: "1", savedAt: "2026-11-15T08:00:00", outcome: "unknown" });
-    const old = mk(eng, path, { autosave: () => false });
-    const other = mk(eng, path, { autosave: () => false });
-    await old.load();
-    await other.load();
-    old.restoreDraft();
-    other.restoreDraft();
-    other.setText("Y");
+  test.each(["确认前", "确认已读草稿后"] as const)(
+    "确认放弃只处理当前缓冲的草稿，保留另一会话%s写下的新稿",
+    async (timing) => {
+      const path = "a.md";
+      const eng = new FakeEngine({ [path]: "A" });
+      eng.drafts.set(path, { text: "X", baseVersion: "1", savedAt: "2026-11-15T08:00:00", outcome: "unknown" });
+      const old = mk(eng, path, { autosave: () => false });
+      const other = mk(eng, path, { autosave: () => false });
+      await old.load();
+      await other.load();
+      old.restoreDraft();
+      other.restoreDraft();
+      other.setText("Y");
 
-    if (timing === "确认前") await other.keepDraft();
-    const releaseDiscard = Promise.withResolvers<void>();
-    eng.draftDiscardGate = releaseDiscard.promise;
-    const reloading = old.discardEditsAndReload();
-    try {
-      if (timing === "确认已读草稿后") {
-        await vi.advanceTimersByTimeAsync(0);
-        expect(eng.calls).toContain("notes.draft.discard");
-        await other.keepDraft();
+      if (timing === "确认前") await other.keepDraft();
+      const releaseDiscard = Promise.withResolvers<void>();
+      eng.draftDiscardGate = releaseDiscard.promise;
+      const reloading = old.discardEditsAndReload();
+      try {
+        if (timing === "确认已读草稿后") {
+          await vi.advanceTimersByTimeAsync(0);
+          expect(eng.calls).toContain("notes.draft.discard");
+          await other.keepDraft();
+        }
+        releaseDiscard.resolve();
+        expect(await reloading).toBe(true);
+        expect(eng.disk(path)).toBe("A");
+        expect(eng.drafts.get(path)).toMatchObject({ text: "Y", outcome: "unknown" });
+        expect(old.getSnapshot()).toMatchObject({
+          text: "A",
+          state: "saved",
+          hasUnsaved: false,
+          draft: { text: "Y", outcome: "unknown" },
+        });
+      } finally {
+        releaseDiscard.resolve();
       }
-      releaseDiscard.resolve();
-      expect(await reloading).toBe(true);
-      expect(eng.disk(path)).toBe("A");
-      expect(eng.drafts.get(path)).toMatchObject({ text: "Y", outcome: "unknown" });
-      expect(old.getSnapshot()).toMatchObject({ text: "A", state: "saved", hasUnsaved: false, draft: { text: "Y", outcome: "unknown" } });
-    } finally {
-      releaseDiscard.resolve();
-    }
-  });
+    },
+  );
 
   test("dispose：自动保存模式落盘；落盘失败改存草稿；手动模式留草稿", async () => {
     const eng = new FakeEngine({ "a.md": "1" });
@@ -1941,7 +2148,12 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
 
     expect(await loading).toBe(true);
     expect(eng.calls.filter((capability) => capability === "notes.read")).toHaveLength(3);
-    expect(session.getSnapshot()).toMatchObject({ baseVersion: "2", text: "已保存正文", state: "saved", hasUnsaved: false });
+    expect(session.getSnapshot()).toMatchObject({
+      baseVersion: "2",
+      text: "已保存正文",
+      state: "saved",
+      hasUnsaved: false,
+    });
   });
 
   test("同基线保存落盘后回执失败，尚未接纳的重载读数不能造成假干净", async () => {
@@ -2055,7 +2267,8 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
 });
 
 describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
-  const make = (eng: FakeEngine) => (id: ConstructorParameters<typeof DocumentSession>[0]["id"]) => new DocumentSession({ id, engine: eng, pollMs: 0 });
+  const make = (eng: FakeEngine) => (id: ConstructorParameters<typeof DocumentSession>[0]["id"]) =>
+    new DocumentSession({ id, engine: eng, pollMs: 0 });
 
   test("同一文件的两个引用共用一个会话；归零才销毁并落盘", async () => {
     const eng = new FakeEngine({ "a.md": "1" });
@@ -2167,16 +2380,29 @@ describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
       pluginOrigin: () => "builtin",
     });
     let saveReply: unknown;
-    const engine = new EngineClient({ baseUrl: "http://127.0.0.1:1", vaultId: "v", host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }, async (_url, init) => {
-      const request = JSON.parse(String(init?.body)) as Parameters<Dispatcher["call"]>[1];
-      if (request.capability === "notes.save") {
-        saveReply = await dispatcher.call("desktop", request);
-        return Response.json(saveReply);
-      }
-      return Response.json({ ok: true, data: await eng.call(request.capability, request.input) });
-    });
+    const engine = new EngineClient(
+      {
+        baseUrl: "http://127.0.0.1:1",
+        vaultId: "v",
+        host: {
+          kind: "browser" as const,
+          sessionId: "test-session",
+          draftScopeId: "test-draft-scope",
+          generation: "test-generation",
+        },
+      },
+      async (_url, init) => {
+        const request = JSON.parse(String(init?.body)) as Parameters<Dispatcher["call"]>[1];
+        if (request.capability === "notes.save") {
+          saveReply = await dispatcher.call("desktop", request);
+          return Response.json(saveReply);
+        }
+        return Response.json({ ok: true, data: await eng.call(request.capability, request.input) });
+      },
+    );
     const sessions = new DocumentSessionRegistry();
-    const open = (autosave = false) => sessions.acquire("v", path, (id) => new DocumentSession({ id, engine, autosave: () => autosave, pollMs: 0 }));
+    const open = (autosave = false) =>
+      sessions.acquire("v", path, (id) => new DocumentSession({ id, engine, autosave: () => autosave, pollMs: 0 }));
     try {
       const first = await open();
       expect(await first.session.load()).toBe(true);
@@ -2197,7 +2423,9 @@ describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
       expect(beforeCommit.session).not.toBe(first.session);
       expect(await beforeCommit.session.load()).toBe(true);
       expect(eng.disk(path)).toBe("X");
-      expect.soft(beforeCommit.session.getSnapshot().draft).toMatchObject({ text: "X", baseVersion: "1", outcome: "unknown" });
+      expect
+        .soft(beforeCommit.session.getSnapshot().draft)
+        .toMatchObject({ text: "X", baseVersion: "1", outcome: "unknown" });
       expect.soft(eng.calls).not.toContain("notes.draft.discard");
       beforeCommit.session.restoreDraft();
       expect(beforeCommit.session.getSnapshot()).toMatchObject({ text: "X", state: "conflict", hasUnsaved: true });
@@ -2212,9 +2440,18 @@ describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
       const afterCommit = await open(true);
       expect(afterCommit.session).not.toBe(beforeCommit.session);
       expect(await afterCommit.session.load()).toBe(true);
-      expect(afterCommit.session.getSnapshot().draft).toMatchObject({ text: "X", baseVersion: "1", outcome: "unknown" });
+      expect(afterCommit.session.getSnapshot().draft).toMatchObject({
+        text: "X",
+        baseVersion: "1",
+        outcome: "unknown",
+      });
       afterCommit.session.restoreDraft();
-      expect(afterCommit.session.getSnapshot()).toMatchObject({ text: "X", baseVersion: "1", state: "conflict", hasUnsaved: true });
+      expect(afterCommit.session.getSnapshot()).toMatchObject({
+        text: "X",
+        baseVersion: "1",
+        state: "conflict",
+        hasUnsaved: true,
+      });
       await vi.advanceTimersByTimeAsync(900);
       expect(eng.disk(path)).toBe("A");
       expect(eng.calls.filter((capability) => capability === "notes.save")).toHaveLength(1);
@@ -2283,7 +2520,14 @@ describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
 
     const resumed = await reg.acquire("v", "a.md", make(eng));
     expect(resumed.session).toBe(before.session);
-    await vi.waitFor(() => expect(resumed.session.getSnapshot()).toMatchObject({ text: "Web 写入的新正文", baseVersion: "2", state: "saved", hasUnsaved: false }));
+    await vi.waitFor(() =>
+      expect(resumed.session.getSnapshot()).toMatchObject({
+        text: "Web 写入的新正文",
+        baseVersion: "2",
+        state: "saved",
+        hasUnsaved: false,
+      }),
+    );
     expect(eng.calls.filter((call) => call === "notes.read")).toHaveLength(1);
     const anotherView = await reg.acquire("v", "a.md", make(eng));
     expect(anotherView.session).toBe(resumed.session);
@@ -2307,53 +2551,65 @@ describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
     eng.calls.length = 0;
 
     const resumed = await reg.acquire("v", path, make(eng));
-    await vi.waitFor(() => expect(resumed.session.getSnapshot()).toMatchObject({ text: "Web 正文", baseVersion: "2", hasUnsaved: false, draft }));
+    await vi.waitFor(() =>
+      expect(resumed.session.getSnapshot()).toMatchObject({
+        text: "Web 正文",
+        baseVersion: "2",
+        hasUnsaved: false,
+        draft,
+      }),
+    );
     expect(eng.drafts.get(path)).toEqual(draft);
     expect(eng.calls).not.toContain("notes.draft.discard");
     await Promise.all([resumed.release(), evict()]);
     expect(eng.calls).not.toContain("notes.save");
   });
 
-  test.each(["读到草稿后", "删除草稿期间"] as const)("停放恢复读取发生在%s时，用户丢弃的草稿不再出现", async (timing) => {
-    const path = "a.md";
-    const eng = new FakeEngine({ [path]: "原稿" });
-    eng.drafts.set(path, { text: "待丢弃的草稿", baseVersion: "1", savedAt: "2026-11-15T08:00:00" });
-    const reg = new DocumentSessionRegistry();
-    const before = await reg.acquire("v", path, make(eng));
-    await before.session.load();
-    const evict = reg.retainForPark(before.session);
-    await before.release();
-    eng.externalWrite(path, "Web 正文");
-    eng.calls.length = 0;
+  test.each(["读到草稿后", "删除草稿期间"] as const)(
+    "停放恢复读取发生在%s时，用户丢弃的草稿不再出现",
+    async (timing) => {
+      const path = "a.md";
+      const eng = new FakeEngine({ [path]: "原稿" });
+      eng.drafts.set(path, { text: "待丢弃的草稿", baseVersion: "1", savedAt: "2026-11-15T08:00:00" });
+      const reg = new DocumentSessionRegistry();
+      const before = await reg.acquire("v", path, make(eng));
+      await before.session.load();
+      const evict = reg.retainForPark(before.session);
+      await before.release();
+      eng.externalWrite(path, "Web 正文");
+      eng.calls.length = 0;
 
-    const read = Promise.withResolvers<void>();
-    const discard = Promise.withResolvers<void>();
-    eng.readGate = read.promise;
-    if (timing === "删除草稿期间") {
-      eng.draftDiscardGate = discard.promise;
-      before.session.discardDraft();
-      expect(eng.drafts.has(path)).toBe(true);
-    }
-    const resumed = await reg.acquire("v", path, make(eng));
-    try {
-      expect(eng.calls).toContain("notes.read");
-      if (timing === "读到草稿后") {
-        expect(eng.calls).toContain("notes.draft.get");
-        resumed.session.discardDraft();
-        expect(eng.drafts.has(path)).toBe(false);
+      const read = Promise.withResolvers<void>();
+      const discard = Promise.withResolvers<void>();
+      eng.readGate = read.promise;
+      if (timing === "删除草稿期间") {
+        eng.draftDiscardGate = discard.promise;
+        before.session.discardDraft();
+        expect(eng.drafts.has(path)).toBe(true);
       }
-      read.resolve();
-      await vi.waitFor(() => expect(resumed.session.getSnapshot()).toMatchObject({ text: "Web 正文", baseVersion: "2", draft: null }));
-      discard.resolve();
-      await vi.waitFor(() => expect(eng.drafts.has(path)).toBe(false));
-      expect(resumed.session.getSnapshot().draft).toBeNull();
-      expect(eng.calls).not.toContain("notes.save");
-    } finally {
-      read.resolve();
-      discard.resolve();
-      await Promise.all([resumed.release(), evict()]);
-    }
-  });
+      const resumed = await reg.acquire("v", path, make(eng));
+      try {
+        expect(eng.calls).toContain("notes.read");
+        if (timing === "读到草稿后") {
+          expect(eng.calls).toContain("notes.draft.get");
+          resumed.session.discardDraft();
+          expect(eng.drafts.has(path)).toBe(false);
+        }
+        read.resolve();
+        await vi.waitFor(() =>
+          expect(resumed.session.getSnapshot()).toMatchObject({ text: "Web 正文", baseVersion: "2", draft: null }),
+        );
+        discard.resolve();
+        await vi.waitFor(() => expect(eng.drafts.has(path)).toBe(false));
+        expect(resumed.session.getSnapshot().draft).toBeNull();
+        expect(eng.calls).not.toContain("notes.save");
+      } finally {
+        read.resolve();
+        discard.resolve();
+        await Promise.all([resumed.release(), evict()]);
+      }
+    },
+  );
 
   test("停放恢复读草稿失败时保留恢复入口并报告错误，重读成功后清除错误", async () => {
     const path = "a.md";
@@ -2370,7 +2626,15 @@ describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
 
     const resumed = await reg.acquire("v", path, make(eng));
     try {
-      await vi.waitFor(() => expect(resumed.session.getSnapshot()).toMatchObject({ text: "Web 正文", baseVersion: "2", hasUnsaved: false, draft, flushError: expect.stringContaining("草稿暂时不可读") }));
+      await vi.waitFor(() =>
+        expect(resumed.session.getSnapshot()).toMatchObject({
+          text: "Web 正文",
+          baseVersion: "2",
+          hasUnsaved: false,
+          draft,
+          flushError: expect.stringContaining("草稿暂时不可读"),
+        }),
+      );
       expect(eng.drafts.get(path)).toEqual(draft);
 
       eng.failDraftRead = null;
@@ -2387,7 +2651,8 @@ describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
     const path = "a.md";
     const eng = new FakeEngine({ [path]: "原稿" });
     const reg = new DocumentSessionRegistry();
-    const makeManual = (id: ConstructorParameters<typeof DocumentSession>[0]["id"]) => new DocumentSession({ id, engine: eng, autosave: () => false, pollMs: 0 });
+    const makeManual = (id: ConstructorParameters<typeof DocumentSession>[0]["id"]) =>
+      new DocumentSession({ id, engine: eng, autosave: () => false, pollMs: 0 });
     const before = await reg.acquire("v", path, makeManual);
     await before.session.load();
     const evict = reg.retainForPark(before.session);
@@ -2397,7 +2662,14 @@ describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
     eng.calls.length = 0;
 
     const resumed = await reg.acquire("v", path, makeManual);
-    await vi.waitFor(() => expect(resumed.session.getSnapshot()).toMatchObject({ text: "停放后交付的本地编辑", baseVersion: "1", state: "conflict", hasUnsaved: true }));
+    await vi.waitFor(() =>
+      expect(resumed.session.getSnapshot()).toMatchObject({
+        text: "停放后交付的本地编辑",
+        baseVersion: "1",
+        state: "conflict",
+        hasUnsaved: true,
+      }),
+    );
     expect(eng.calls).toEqual(["notes.read"]);
     expect(eng.disk(path)).toBe("Web 正文");
     await Promise.all([resumed.release(), evict()]);
@@ -2408,7 +2680,8 @@ describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
     const path = "a.md";
     const eng = new FakeEngine({ [path]: "原稿" });
     const reg = new DocumentSessionRegistry();
-    const makeManual = (id: ConstructorParameters<typeof DocumentSession>[0]["id"]) => new DocumentSession({ id, engine: eng, autosave: () => false, pollMs: 0 });
+    const makeManual = (id: ConstructorParameters<typeof DocumentSession>[0]["id"]) =>
+      new DocumentSession({ id, engine: eng, autosave: () => false, pollMs: 0 });
     const before = await reg.acquire("v", path, makeManual);
     await before.session.load();
     const evict = reg.retainForPark(before.session);
@@ -2418,14 +2691,22 @@ describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
 
     const held = Promise.withResolvers<void>();
     eng.readGate = held.promise;
-    const [resumed, anotherView] = await Promise.all([reg.acquire("v", path, makeManual), reg.acquire("v", path, makeManual)]);
+    const [resumed, anotherView] = await Promise.all([
+      reg.acquire("v", path, makeManual),
+      reg.acquire("v", path, makeManual),
+    ]);
     expect(resumed.session).toBe(anotherView.session);
     expect(eng.calls.filter((call) => call === "notes.read")).toHaveLength(1);
     resumed.session.setText("读盘期间的新输入");
     held.resolve();
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(resumed.session.getSnapshot()).toMatchObject({ text: "读盘期间的新输入", baseVersion: "1", state: "dirty", hasUnsaved: true });
+    expect(resumed.session.getSnapshot()).toMatchObject({
+      text: "读盘期间的新输入",
+      baseVersion: "1",
+      state: "dirty",
+      hasUnsaved: true,
+    });
     expect(eng.disk(path)).toBe("Web 正文");
     await Promise.all([anotherView.release(), resumed.release(), evict()]);
     expect(eng.calls).not.toContain("notes.save");
@@ -2435,7 +2716,8 @@ describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
     const path = "a.md";
     const eng = new FakeEngine({ [path]: "原稿" });
     const reg = new DocumentSessionRegistry();
-    const makeManual = (id: ConstructorParameters<typeof DocumentSession>[0]["id"]) => new DocumentSession({ id, engine: eng, autosave: () => false, pollMs: 0 });
+    const makeManual = (id: ConstructorParameters<typeof DocumentSession>[0]["id"]) =>
+      new DocumentSession({ id, engine: eng, autosave: () => false, pollMs: 0 });
     const before = await reg.acquire("v", path, makeManual);
     await before.session.load();
     const evict = reg.retainForPark(before.session);
@@ -2458,7 +2740,11 @@ describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
       expect(resumed.session.getSnapshot()).toMatchObject({ text: "原稿", baseVersion: "1" });
       delivery.resolve();
       await vi.advanceTimersByTimeAsync(0);
-      expect(resumed.session.getSnapshot()).toMatchObject({ text: "原稿和待结算输入", baseVersion: "1", hasUnsaved: true });
+      expect(resumed.session.getSnapshot()).toMatchObject({
+        text: "原稿和待结算输入",
+        baseVersion: "1",
+        hasUnsaved: true,
+      });
       expect(eng.disk(path)).toBe("Web 正文");
       expect(eng.calls).not.toContain("notes.save");
     } finally {
@@ -2533,87 +2819,100 @@ describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
     }
   });
 
-  test.each(["后台读取失败", "显式重载失败", "文件删除", "恢复草稿切换基线"] as const)("停放恢复的待复读在组合取消时检查后续操作：%s", async (later) => {
-    const path = "a.md";
-    const eng = new FakeEngine({ [path]: "原稿" });
-    eng.drafts.set(path, { text: "恢复的本地稿", baseVersion: "1", savedAt: "2026-11-15T08:00:00" });
-    const reg = new DocumentSessionRegistry();
-    const before = await reg.acquire("v", path, make(eng));
-    await before.session.load();
-    const evict = reg.retainForPark(before.session);
-    await before.release();
-    eng.externalWrite(path, "外部正文");
-    eng.calls.length = 0;
-    const readCount = () => eng.calls.filter((call) => call === "notes.read").length;
-    const read = Promise.withResolvers<void>();
-    eng.readGate = read.promise;
-    const resumed = await reg.acquire("v", path, make(eng));
-    const session = resumed.session;
-    let composing = true;
-    let onSettled: (() => void) | undefined;
-    const drain = vi.fn();
-    const detach = session.attachDrainer(drain, {
-      isComposing: () => composing,
-      onCompositionSettled: (listener) => {
-        onSettled = listener;
-        return () => {
-          onSettled = undefined;
-        };
-      },
-    });
-    try {
-      expect(readCount()).toBe(1);
-      eng.readGate = null;
-      read.resolve();
-      await vi.advanceTimersByTimeAsync(0);
-      expect(drain).not.toHaveBeenCalled();
-      expect(session.getSnapshot()).toMatchObject({ text: "原稿", baseVersion: "1", flushError: null });
-
-      if (later === "后台读取失败" || later === "显式重载失败") {
-        eng.failRead = new Error("暂时无法读取正文");
-        if (later === "显式重载失败") await expect(session.load()).rejects.toThrow("暂时无法读取正文");
-        session.notifyExternalChange("modified");
+  test.each(["后台读取失败", "显式重载失败", "文件删除", "恢复草稿切换基线"] as const)(
+    "停放恢复的待复读在组合取消时检查后续操作：%s",
+    async (later) => {
+      const path = "a.md";
+      const eng = new FakeEngine({ [path]: "原稿" });
+      eng.drafts.set(path, { text: "恢复的本地稿", baseVersion: "1", savedAt: "2026-11-15T08:00:00" });
+      const reg = new DocumentSessionRegistry();
+      const before = await reg.acquire("v", path, make(eng));
+      await before.session.load();
+      const evict = reg.retainForPark(before.session);
+      await before.release();
+      eng.externalWrite(path, "外部正文");
+      eng.calls.length = 0;
+      const readCount = () => eng.calls.filter((call) => call === "notes.read").length;
+      const read = Promise.withResolvers<void>();
+      eng.readGate = read.promise;
+      const resumed = await reg.acquire("v", path, make(eng));
+      const session = resumed.session;
+      let composing = true;
+      let onSettled: (() => void) | undefined;
+      const drain = vi.fn();
+      const detach = session.attachDrainer(drain, {
+        isComposing: () => composing,
+        onCompositionSettled: (listener) => {
+          onSettled = listener;
+          return () => {
+            onSettled = undefined;
+          };
+        },
+      });
+      try {
+        expect(readCount()).toBe(1);
+        eng.readGate = null;
+        read.resolve();
         await vi.advanceTimersByTimeAsync(0);
-        expect(session.getSnapshot()).toMatchObject({ text: "原稿", baseVersion: "1", flushError: "暂时无法读取正文" });
+        expect(drain).not.toHaveBeenCalled();
+        expect(session.getSnapshot()).toMatchObject({ text: "原稿", baseVersion: "1", flushError: null });
+
+        if (later === "后台读取失败" || later === "显式重载失败") {
+          eng.failRead = new Error("暂时无法读取正文");
+          if (later === "显式重载失败") await expect(session.load()).rejects.toThrow("暂时无法读取正文");
+          session.notifyExternalChange("modified");
+          await vi.advanceTimersByTimeAsync(0);
+          expect(session.getSnapshot()).toMatchObject({
+            text: "原稿",
+            baseVersion: "1",
+            flushError: "暂时无法读取正文",
+          });
+          eng.failRead = null;
+        } else if (later === "文件删除") {
+          eng.files.delete(path);
+          session.notifyExternalChange("deleted");
+          await vi.advanceTimersByTimeAsync(0);
+          expect(session.getSnapshot().flushError).toMatch(/已移走或删除/);
+          // 路径即使又可读，也须经新通知或重开才能刷新。
+          eng.files.set(path, { text: "同路径的新文件", version: 3 });
+        } else {
+          session.restoreDraft();
+          expect(session.getSnapshot()).toMatchObject({ text: "恢复的本地稿", state: "dirty" });
+        }
+
+        const readsBeforeCancel = readCount();
+        const beforeCancel = session.getSnapshot();
+        composing = false;
+        onSettled?.();
+        await vi.advanceTimersByTimeAsync(0);
+
+        if (later === "后台读取失败") {
+          expect(readCount()).toBe(readsBeforeCancel + 1);
+          expect(session.getSnapshot()).toMatchObject({
+            text: "外部正文",
+            baseVersion: "2",
+            state: "saved",
+            flushError: null,
+          });
+        } else {
+          expect(readCount()).toBe(readsBeforeCancel);
+          expect(session.getSnapshot()).toEqual(beforeCancel);
+        }
+        expect(eng.calls).not.toContain("notes.save");
+      } finally {
+        read.resolve();
         eng.failRead = null;
-      } else if (later === "文件删除") {
-        eng.files.delete(path);
-        session.notifyExternalChange("deleted");
-        await vi.advanceTimersByTimeAsync(0);
-        expect(session.getSnapshot().flushError).toMatch(/已移走或删除/);
-        // 路径即使又可读，也须经新通知或重开才能刷新。
-        eng.files.set(path, { text: "同路径的新文件", version: 3 });
-      } else {
-        session.restoreDraft();
-        expect(session.getSnapshot()).toMatchObject({ text: "恢复的本地稿", state: "dirty" });
+        detach();
+        await Promise.all([resumed.release(), evict()]);
       }
-
-      const readsBeforeCancel = readCount();
-      const beforeCancel = session.getSnapshot();
-      composing = false;
-      onSettled?.();
-      await vi.advanceTimersByTimeAsync(0);
-
-      if (later === "后台读取失败") {
-        expect(readCount()).toBe(readsBeforeCancel + 1);
-        expect(session.getSnapshot()).toMatchObject({ text: "外部正文", baseVersion: "2", state: "saved", flushError: null });
-      } else {
-        expect(readCount()).toBe(readsBeforeCancel);
-        expect(session.getSnapshot()).toEqual(beforeCancel);
-      }
-      expect(eng.calls).not.toContain("notes.save");
-    } finally {
-      read.resolve();
-      eng.failRead = null;
-      detach();
-      await Promise.all([resumed.release(), evict()]);
-    }
-  });
+    },
+  );
 
   test("C06：停放时文件已消失，草稿写成后最后引用仍可释放，恢复路径后可读取草稿", async () => {
     const eng = new FakeEngine({ "a.md": "原稿" });
     const reg = new DocumentSessionRegistry();
-    const makeManual = (id: ConstructorParameters<typeof DocumentSession>[0]["id"]) => new DocumentSession({ id, engine: eng, autosave: () => false, pollMs: 0 });
+    const makeManual = (id: ConstructorParameters<typeof DocumentSession>[0]["id"]) =>
+      new DocumentSession({ id, engine: eng, autosave: () => false, pollMs: 0 });
     const a = await reg.acquire("v", "a.md", makeManual);
     await a.session.load();
     const evict = reg.retainForPark(a.session);
@@ -2643,7 +2942,12 @@ describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
     const eng = makeEngine();
     const otherVault = makeEngine();
     const reg = new DocumentSessionRegistry();
-    const [active, parked, sibling, foreign] = await Promise.all([reg.acquire("v", paths[0]!, make(eng)), reg.acquire("v", paths[1]!, make(eng)), reg.acquire("v", paths[2]!, make(eng)), reg.acquire("other", paths[0]!, make(otherVault))]);
+    const [active, parked, sibling, foreign] = await Promise.all([
+      reg.acquire("v", paths[0]!, make(eng)),
+      reg.acquire("v", paths[1]!, make(eng)),
+      reg.acquire("v", paths[2]!, make(eng)),
+      reg.acquire("other", paths[0]!, make(otherVault)),
+    ]);
     const releasePark = reg.retainForPark(parked.session);
     for (const lease of [active, parked, sibling, foreign]) await lease.session.load();
     eng.failSave = new Error("失败");
@@ -2775,7 +3079,11 @@ describe("F19 引擎连接代次", () => {
     const registry = new DocumentSessionRegistry();
     const original = new FakeEngine({ "a.md": "base" });
     const disconnect = registry.bindVault("v", 1, () => ({ engine: original }));
-    const lease = await registry.acquire("v", "a.md", (id) => new DocumentSession({ id, engine: original, autosave: () => false, pollMs: 0 }));
+    const lease = await registry.acquire(
+      "v",
+      "a.md",
+      (id) => new DocumentSession({ id, engine: original, autosave: () => false, pollMs: 0 }),
+    );
     await lease.session.load();
     const pending = Promise.withResolvers<void>();
     const detach = lease.session.attachDrainer(async () => {

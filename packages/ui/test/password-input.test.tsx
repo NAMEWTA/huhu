@@ -9,11 +9,25 @@ test("显隐沿用带原生标签、自动填充、约束和外部表单的同�
   const submit = vi.fn();
   const { host } = await renderUi(
     <>
-      <form id="login" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+      <form
+        id="login"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
         <label htmlFor="current">当前密码</label>
         <button type="submit">登录</button>
       </form>
-      <PasswordInput ref={ref} id="current" form="login" name="secret" required autoComplete="current-password" defaultValue="initial" />
+      <PasswordInput
+        ref={ref}
+        id="current"
+        form="login"
+        name="secret"
+        required
+        autoComplete="current-password"
+        defaultValue="initial"
+      />
     </>,
   );
   const input = ref.current!;
@@ -40,11 +54,21 @@ test("随机密码写入受控字段并触发一次 change，辅助按钮不提�
   function Form() {
     const [value, setValue] = useState("");
     return (
-      <form onSubmit={(event) => { event.preventDefault(); submit(); }}>
-        <PasswordInput name="secret" autoComplete="new-password" value={value} onChange={(event) => {
-          change(event.currentTarget.value);
-          setValue(event.currentTarget.value);
-        }} />
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        <PasswordInput
+          name="secret"
+          autoComplete="new-password"
+          value={value}
+          onChange={(event) => {
+            change(event.currentTarget.value);
+            setValue(event.currentTarget.value);
+          }}
+        />
         <button type="submit">保存</button>
       </form>
     );
@@ -76,7 +100,8 @@ test("IME 确认不会触发回车快捷键，普通 Enter 保留浏览器默认
     </form>,
   );
   const input = host.querySelector("input")!;
-  const enter = (options: KeyboardEventInit) => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...options }));
+  const enter = (options: KeyboardEventInit) =>
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...options }));
   input.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
   expect(enter({})).toBe(false);
   input.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));

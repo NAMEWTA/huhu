@@ -8,7 +8,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TasksHomeWidget } from "../src/ui/HomeWidget.js";
 import { deferred, makeTask } from "./ui-task-fixture.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 const fixture = vi.hoisted(() => ({
@@ -31,7 +33,12 @@ vi.mock("@huhu/workbench", async (original) => ({
   useQuickActions: () => [],
   useCapability: (name: string) => ({
     isSuccess: true,
-    data: name === "tasks.list" ? fixture.tasks : name === "vault.info" ? { readOnly: fixture.readOnly } : { dateTime: { zone: "UTC" } },
+    data:
+      name === "tasks.list"
+        ? fixture.tasks
+        : name === "vault.info"
+          ? { readOnly: fixture.readOnly }
+          : { dateTime: { zone: "UTC" } },
     refetch: vi.fn(),
   }),
   useDiscoveredCapabilities: () => ({ isSuccess: true, data: [{ name: "tasks.setStatus" }] }),
@@ -49,7 +56,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   fixture.engine = { vaultId: "home", call: vi.fn().mockResolvedValue({}) };
   fixture.readOnly = false;
-  fixture.tasks = [makeTask("a", { title: "提案", due: "2026-12-14" }), makeTask("b"), makeTask("c", { status: "completed" })];
+  fixture.tasks = [
+    makeTask("a", { title: "提案", due: "2026-12-14" }),
+    makeTask("b"),
+    makeTask("c", { status: "completed" }),
+  ];
   fixture.feedback.mockReturnValue("undo");
   container = document.createElement("div");
   document.body.append(container);
@@ -68,7 +79,10 @@ async function render(reduced = false) {
     root.render(
       <MotionProvider preference={reduced ? "reduced" : "full"}>
         {["all", "today"].map((filter) => (
-          <HomeTaskCardContext.Provider key={filter} value={{ title: filter === "all" ? "全部工作" : "当天工作", reportCount }}>
+          <HomeTaskCardContext.Provider
+            key={filter}
+            value={{ title: filter === "all" ? "全部工作" : "当天工作", reportCount }}
+          >
             <TasksHomeWidget config={{ filter }} onNavigate={vi.fn()} />
           </HomeTaskCardContext.Provider>
         ))}
@@ -115,8 +129,15 @@ test("减少动效直接移出列表，到期只按原版本提交一次，两�
     await vi.advanceTimersByTimeAsync(5000);
   });
   expect(fixture.engine.call).toHaveBeenCalledTimes(1);
-  expect(fixture.engine.call).toHaveBeenCalledWith("tasks.setStatus", { id: "a", status: "completed", expectedVersion: "v1" }, { write: true });
-  expect(fixture.query.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["home", "tasks.list", { category: "all" }], exact: true, refetchType: "all" }, { throwOnError: true });
+  expect(fixture.engine.call).toHaveBeenCalledWith(
+    "tasks.setStatus",
+    { id: "a", status: "completed", expectedVersion: "v1" },
+    { write: true },
+  );
+  expect(fixture.query.invalidateQueries).toHaveBeenCalledWith(
+    { queryKey: ["home", "tasks.list", { category: "all" }], exact: true, refetchType: "all" },
+    { throwOnError: true },
+  );
   expect(done()).toHaveLength(0);
   expect(reportCount).toHaveBeenLastCalledWith(1);
 });

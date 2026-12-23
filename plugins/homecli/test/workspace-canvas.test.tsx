@@ -8,13 +8,22 @@ import { dropDirection, hasPane, WorkspaceCanvas } from "../src/ui/WorkspaceCanv
 import { WorkspaceDirectory } from "../src/ui/WorkspaceDirectory.js";
 import { diagnosticScrollTop, terminalIntersection, type TerminalGeometry } from "./fixtures/terminal-visibility.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
 vi.mock("@huhu/ui", async (original) => ({
   ...(await original<typeof import("@huhu/ui")>()),
-  TerminalView: ({ ariaLabel, visible, paused }: { ariaLabel: string; visible: boolean; paused?: boolean }) => <textarea className="xterm-helper-textarea" aria-label={ariaLabel} data-interactive={visible && !paused} data-paused={paused} />,
+  TerminalView: ({ ariaLabel, visible, paused }: { ariaLabel: string; visible: boolean; paused?: boolean }) => (
+    <textarea
+      className="xterm-helper-textarea"
+      aria-label={ariaLabel}
+      data-interactive={visible && !paused}
+      data-paused={paused}
+    />
+  ),
 }));
 
 const original: PaneLeaf = { kind: "leaf", id: "original", sessionId: "original-session" };
@@ -27,17 +36,40 @@ const split = (axis: "rows" | "columns"): Pane => ({
   first: sibling,
   second: original,
 });
-const threePanes = (): Pane => ({ kind: "split", id: "outer", axis: "columns", ratio: 0.5, first: { kind: "leaf", id: "left", sessionId: null }, second: split("rows") });
+const threePanes = (): Pane => ({
+  kind: "split",
+  id: "outer",
+  axis: "columns",
+  ratio: 0.5,
+  first: { kind: "leaf", id: "left", sessionId: null },
+  second: split("rows"),
+});
 const props = {
   zoom: null,
   retained: null,
-  endpoint: { baseUrl: "http://127.0.0.1", vaultId: "fixture", host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } },
+  endpoint: {
+    baseUrl: "http://127.0.0.1",
+    vaultId: "fixture",
+    host: {
+      kind: "browser" as const,
+      sessionId: "test-session",
+      draftScopeId: "test-draft-scope",
+      generation: "test-generation",
+    },
+  },
   editable: true,
   launchable: true,
   showReview: false,
   sessions: [
     { id: "original-session", spaceId: "space", provider: "shell", name: "原终端", state: "running", terminalId: "t1" },
-    { id: "sibling-session", spaceId: "space", provider: "shell", name: "另一终端", state: "running", terminalId: "t2" },
+    {
+      id: "sibling-session",
+      spaceId: "space",
+      provider: "shell",
+      name: "另一终端",
+      state: "running",
+      terminalId: "t2",
+    },
   ],
   onFocus: vi.fn(),
   onRequest: vi.fn(),
@@ -60,7 +92,8 @@ let notifyResize: () => void;
 const canvas = () => outer.querySelector<HTMLDivElement>('[data-testid="homecli-workspace-canvas"]')!;
 const leaf = () => outer.querySelector<HTMLElement>('[data-pane-id="original"]')!;
 const input = () => leaf().querySelector("textarea")!;
-const render = (axis: "columns" | "rows", active = "original") => act(() => root.render(<WorkspaceCanvas {...props} pane={split(axis)} active={active} />));
+const render = (axis: "columns" | "rows", active = "original") =>
+  act(() => root.render(<WorkspaceCanvas {...props} pane={split(axis)} active={active} />));
 
 beforeEach(() => {
   // 两个 215px 窗格、6px 轨道和 64px 行程共 500px。
@@ -95,7 +128,12 @@ beforeEach(() => {
       const pane = this.closest("[data-pane-id]")!.getBoundingClientRect();
       return new DOMRect(pane.left, pane.top + 74, pane.width, pane.height - 75);
     }
-    return new DOMRect(0, 180 + Number.parseFloat(this.style.top) - canvas().scrollTop, 620, Number.parseFloat(this.style.height));
+    return new DOMRect(
+      0,
+      180 + Number.parseFloat(this.style.top) - canvas().scrollTop,
+      620,
+      Number.parseFloat(this.style.height),
+    );
   });
 });
 
@@ -113,10 +151,15 @@ test("工作目录复制仅在宿主写入成功后反馈，旧会话回执不�
   const first = new Promise<void>((resolve) => {
     completeFirst = resolve;
   });
-  const copyText = vi.fn<(path: string) => Promise<void>>().mockReturnValueOnce(first).mockRejectedValueOnce(new Error("剪贴板不可用")).mockResolvedValueOnce(undefined);
+  const copyText = vi
+    .fn<(path: string) => Promise<void>>()
+    .mockReturnValueOnce(first)
+    .mockRejectedValueOnce(new Error("剪贴板不可用"))
+    .mockResolvedValueOnce(undefined);
   vi.stubGlobal("huhuHost", { copyText });
   const directory = "/tmp/很长的工作区目录/当前工作树";
-  const show = (scope: string, path: string) => act(() => root.render(<WorkspaceDirectory scope={scope} directory={path} />));
+  const show = (scope: string, path: string) =>
+    act(() => root.render(<WorkspaceDirectory scope={scope} directory={path} />));
   const copy = () => outer.querySelector<HTMLButtonElement>('[aria-label="复制工作目录"]')!;
   const feedback = () => outer.querySelector<HTMLElement>(".hu-copy-feedback")!;
   await show("旧会话", directory);
@@ -179,7 +222,18 @@ test("单窗格操作移入标签栏，分屏关闭仅触发一次且不拖动",
 
 test("远端窗格待核对时保留原终端，原进程失效后移除", async () => {
   const renderState = (state: string) =>
-    act(() => root.render(<WorkspaceCanvas {...props} pane={original} active={original.id} remote sessions={[{ ...props.sessions[0]!, state }]} status={() => <span data-testid="pane-status">待核对</span>} />));
+    act(() =>
+      root.render(
+        <WorkspaceCanvas
+          {...props}
+          pane={original}
+          active={original.id}
+          remote
+          sessions={[{ ...props.sessions[0]!, state }]}
+          status={() => <span data-testid="pane-status">待核对</span>}
+        />,
+      ),
+    );
   await renderState("running");
   const renderer = input();
   await renderState("unknown");
@@ -195,9 +249,26 @@ test("远端窗格待核对时保留原终端，原进程失效后移除", async
 });
 
 test("窗格将 HC 地址与工作树分开显示，切换焦点保留终端实例", async () => {
-  const checkout = { root: "/work/review", branch: "review", head: null, primary: false, availability: "available" } as const;
+  const checkout = {
+    root: "/work/review",
+    branch: "review",
+    head: null,
+    primary: false,
+    availability: "available",
+  } as const;
   const sessions = [{ ...props.sessions[0]!, cwd: "/work/review/packages/ui" }, props.sessions[1]!];
-  const renderPanes = (active: string) => act(() => root.render(<WorkspaceCanvas {...props} pane={split("columns")} active={active} sessions={sessions} worktrees={[checkout]} />));
+  const renderPanes = (active: string) =>
+    act(() =>
+      root.render(
+        <WorkspaceCanvas
+          {...props}
+          pane={split("columns")}
+          active={active}
+          sessions={sessions}
+          worktrees={[checkout]}
+        />,
+      ),
+    );
   await renderPanes(original.id);
   const address = leaf().querySelector("header code");
   const directory = leaf().querySelector(".homecli-pane-directory");
@@ -235,7 +306,8 @@ test("三栏键盘切入高于画布的左栏时保留输入行，切回下栏�
   const left = { kind: "leaf", id: "left", sessionId: "left-session" } as const;
   const pane = { kind: "split", id: "outer", axis: "columns", ratio: 0.5, first: left, second: split("rows") } as const;
   const sessions = [...props.sessions, { ...props.sessions[0]!, id: left.sessionId, terminalId: "t3" }];
-  const show = (active: string) => act(() => root.render(<WorkspaceCanvas {...props} sessions={sessions} pane={pane} active={active} />));
+  const show = (active: string) =>
+    act(() => root.render(<WorkspaceCanvas {...props} sessions={sessions} pane={pane} active={active} />));
   await show(original.id);
   const tall = outer.querySelector<HTMLElement>('[data-pane-id="left"]')!;
   const terminal = tall.querySelector("textarea")!;
@@ -244,10 +316,14 @@ test("三栏键盘切入高于画布的左栏时保留输入行，切回下栏�
   const row = rows.appendChild(document.createElement("div"));
   row.appendChild(document.createElement("span")).className = "xterm-cursor";
   terminal.after(rows);
-  vi.spyOn(row, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, tall.getBoundingClientRect().top + 99, 499, 17));
+  vi.spyOn(row, "getBoundingClientRect").mockImplementation(
+    () => new DOMRect(0, tall.getBoundingClientRect().top + 99, 499, 17),
+  );
   const move = async (key: string, active: string) => {
     await act(() => {
-      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, altKey: true, bubbles: true, cancelable: true }));
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key, altKey: true, bubbles: true, cancelable: true }),
+      );
     });
     await show(active);
   };
@@ -293,7 +369,11 @@ test("三栏粗指针画布能区分窗口内的下栏和实际露出的屏幕�
     };
   };
   const lower = geometry(leaf());
-  expect(terminalIntersection(lower)).toMatchObject({ inWindow: { height: 17 }, inCanvas: { height: 0 }, visible: false });
+  expect(terminalIntersection(lower)).toMatchObject({
+    inWindow: { height: 17 },
+    inCanvas: { height: 0 },
+    visible: false,
+  });
   expect(diagnosticScrollTop(geometry(upper), { ...lower, observed: null })).toBeNull();
   const noTravel = { ...lower, canvas: { ...lower.canvas!, scrollHeight: canvasHeight } };
   expect(diagnosticScrollTop(geometry(upper), noTravel)).toBeNull();
@@ -304,7 +384,10 @@ test("三栏粗指针画布能区分窗口内的下栏和实际露出的屏幕�
   expect(terminalIntersection(geometry(upper)).visible).toBe(true);
   expect(terminalIntersection(geometry(leaf()))).toMatchObject({ visible: true, firstRow: { height: 17 } });
   expect(diagnosticScrollTop(geometry(upper), geometry(leaf()))).toBeNull();
-  const touching = { ...geometry(leaf()), observed: { isIntersecting: true, intersection: { left: 350, right: 610, top: 803, bottom: 803 } } };
+  const touching = {
+    ...geometry(leaf()),
+    observed: { isIntersecting: true, intersection: { left: 350, right: 610, top: 803, bottom: 803 } },
+  };
   expect(terminalIntersection(touching).visible).toBe(false);
   canvas().scrollTop = 676 - canvasHeight;
   expect(terminalIntersection(geometry(upper)).visible).toBe(false);
@@ -320,7 +403,9 @@ test("新下栏只有外壳获焦，运行就绪即露出首行和上栏，刷�
   Object.defineProperty(outer, "scrollHeight", { value: 600 });
   const show = (state: string) => {
     const sessions = props.sessions.map((item) => (item.id === original.sessionId ? { ...item, state } : item));
-    return act(() => root.render(<WorkspaceCanvas {...props} pane={threePanes()} active={original.id} sessions={sessions} />));
+    return act(() =>
+      root.render(<WorkspaceCanvas {...props} pane={threePanes()} active={original.id} sessions={sessions} />),
+    );
   };
   await show("starting");
   await act(() => leaf().focus({ preventScroll: true }));
@@ -351,7 +436,10 @@ test("新下栏只有外壳获焦，运行就绪即露出首行和上栏，刷�
 test("切回、重新定位和还原时仅滚入当前活动栏，隐藏或已有正文焦点时不抢位置", async () => {
   canvasHeight = 362;
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(44);
-  const show = (active: string, visible = true, zoom: string | null = null) => act(() => root.render(<WorkspaceCanvas {...props} pane={threePanes()} active={active} visible={visible} zoom={zoom} />));
+  const show = (active: string, visible = true, zoom: string | null = null) =>
+    act(() =>
+      root.render(<WorkspaceCanvas {...props} pane={threePanes()} active={active} visible={visible} zoom={zoom} />),
+    );
   await show(original.id, false);
   const terminal = input();
   expect(canvas().scrollTop).toBe(0);
@@ -412,7 +500,14 @@ test("reordering and shrinking keep the focused terminal visible without remount
 
 test("390px 连续向右分栏时内层仍能键盘和拖动调节", async () => {
   const onResize = vi.fn();
-  const pane: Pane = { kind: "split", id: "outer", axis: "columns", ratio: 0.5, first: { kind: "leaf", id: "other", sessionId: null }, second: split("columns") };
+  const pane: Pane = {
+    kind: "split",
+    id: "outer",
+    axis: "columns",
+    ratio: 0.5,
+    first: { kind: "leaf", id: "other", sessionId: null },
+    second: split("columns"),
+  };
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(390);
   await act(() => root.render(<WorkspaceCanvas {...props} pane={pane} active="original" onResize={onResize} />));
   vi.spyOn(canvas().querySelector<HTMLElement>(".homecli-workspace-track")!, "offsetWidth", "get").mockReturnValue(44);
@@ -440,7 +535,14 @@ test("390px 连续向右分栏时内层仍能键盘和拖动调节", async () =>
 
 test("分隔轨变宽时两层分栏各自预留空间，保留终端和键盘调节余量", async () => {
   const onResize = vi.fn();
-  const pane: Pane = { kind: "split", id: "outer", axis: "columns", ratio: 0.5, first: split("rows"), second: { kind: "leaf", id: "other", sessionId: null } };
+  const pane: Pane = {
+    kind: "split",
+    id: "outer",
+    axis: "columns",
+    ratio: 0.5,
+    first: split("rows"),
+    second: { kind: "leaf", id: "other", sessionId: null },
+  };
   await act(() => root.render(<WorkspaceCanvas {...props} pane={pane} active="original" onResize={onResize} />));
   const terminal = input();
   const vertical = canvas().querySelector<HTMLElement>('[aria-orientation="vertical"]')!;
@@ -482,14 +584,20 @@ test("retained panes preserve their terminal instance and cannot accept focus wh
 
 test("Alt arrows focus a spatial neighbor and Shift Alt arrows request a center swap", async () => {
   const swap = vi.fn();
-  await act(() => root.render(<WorkspaceCanvas {...props} pane={split("columns")} active={original.id} onSwap={swap} />));
+  await act(() =>
+    root.render(<WorkspaceCanvas {...props} pane={split("columns")} active={original.id} onSwap={swap} />),
+  );
   await act(() => {
     input().focus();
-    input().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, bubbles: true, cancelable: true }));
+    input().dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, bubbles: true, cancelable: true }),
+    );
   });
   expect(document.activeElement).toBe(outer.querySelector('[data-pane-id="sibling"] textarea'));
   await act(() => {
-    input().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+    input().dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, shiftKey: true, bubbles: true, cancelable: true }),
+    );
   });
   expect(swap).toHaveBeenCalledWith(original.id, sibling.id);
 });
@@ -518,7 +626,14 @@ test("HomeCLI 标签切换保留缓存分栏的唯一终端、输入与选区", 
 
 test("桌面同向嵌套分隔即使在最小宽度也有行程，双击只复位当前层", async () => {
   const onResize = vi.fn();
-  const pane: Pane = { kind: "split", id: "outer", axis: "columns", ratio: 0.15, first: split("columns"), second: { kind: "leaf", id: "other", sessionId: null } };
+  const pane: Pane = {
+    kind: "split",
+    id: "outer",
+    axis: "columns",
+    ratio: 0.15,
+    first: split("columns"),
+    second: { kind: "leaf", id: "other", sessionId: null },
+  };
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(390);
   await act(() => root.render(<WorkspaceCanvas {...props} pane={pane} active="original" onResize={onResize} />));
   const bars = canvas().querySelectorAll<HTMLElement>('[data-testid="workspace-divider"]');
@@ -529,7 +644,9 @@ test("桌面同向嵌套分隔即使在最小宽度也有行程，双击只复�
   await act(() => void bars[1]!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
   expect(onResize).toHaveBeenCalledExactlyOnceWith("split", 0.5);
 
-  await act(() => root.render(<WorkspaceCanvas {...props} editable={false} pane={pane} active="original" onResize={onResize} />));
+  await act(() =>
+    root.render(<WorkspaceCanvas {...props} editable={false} pane={pane} active="original" onResize={onResize} />),
+  );
   const locked = canvas().querySelector<HTMLElement>('[data-divider="split"]')!;
   expect(locked.getAttribute("aria-disabled")).toBe("true");
   await act(() => void locked.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));

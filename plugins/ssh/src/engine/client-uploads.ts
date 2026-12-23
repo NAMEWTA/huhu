@@ -36,14 +36,47 @@ const Chunk = Transfer.extend({
   sha256,
 });
 const Complete = Transfer.extend({ size: Start.shape.size, sha256 });
-const Progress = Transfer.extend({ maxBytes: z.literal(maxBytes), chunkBytes: z.literal(chunkBytes), offset: z.int().min(0).max(maxBytes) });
+const Progress = Transfer.extend({
+  maxBytes: z.literal(maxBytes),
+  chunkBytes: z.literal(chunkBytes),
+  offset: z.int().min(0).max(maxBytes),
+});
 const Published = Transfer.extend({ size: Start.shape.size, sha256 });
 
-const descriptor = { plugin: "ssh", scope: "write", risk: "normal", exposable: true, defaultExposed: false, resourceGuarded: "ssh.hosts", idempotency: "handler" } as const;
+const descriptor = {
+  plugin: "ssh",
+  scope: "write",
+  risk: "normal",
+  exposable: true,
+  defaultExposed: false,
+  resourceGuarded: "ssh.hosts",
+  idempotency: "handler",
+} as const;
 export const sshClientUploadDescriptors = {
-  uploadStart: defineCapabilityDescriptor({ ...descriptor, name: "ssh.transfers.upload.start", title: "准备客户端 SSH 上传", description: "绑定原文件会话和目标修订，返回分块上限和续传位置。", input: Start, output: Progress }),
-  uploadChunk: defineCapabilityDescriptor({ ...descriptor, name: "ssh.transfers.upload.chunk", title: "提交 SSH 上传块", description: "按偏移和 SHA-256 核对客户端文件块。", input: Chunk, output: Progress }),
-  uploadComplete: defineCapabilityDescriptor({ ...descriptor, name: "ssh.transfers.upload.complete", title: "发布客户端 SSH 上传", description: "逐字节核对完整文件和远端暂存后提交。", input: Complete, output: Published }),
+  uploadStart: defineCapabilityDescriptor({
+    ...descriptor,
+    name: "ssh.transfers.upload.start",
+    title: "准备客户端 SSH 上传",
+    description: "绑定原文件会话和目标修订，返回分块上限和续传位置。",
+    input: Start,
+    output: Progress,
+  }),
+  uploadChunk: defineCapabilityDescriptor({
+    ...descriptor,
+    name: "ssh.transfers.upload.chunk",
+    title: "提交 SSH 上传块",
+    description: "按偏移和 SHA-256 核对客户端文件块。",
+    input: Chunk,
+    output: Progress,
+  }),
+  uploadComplete: defineCapabilityDescriptor({
+    ...descriptor,
+    name: "ssh.transfers.upload.complete",
+    title: "发布客户端 SSH 上传",
+    description: "逐字节核对完整文件和远端暂存后提交。",
+    input: Complete,
+    output: Published,
+  }),
   uploadCancel: defineCapabilityDescriptor({
     ...descriptor,
     name: "ssh.transfers.upload.cancel",
@@ -54,7 +87,13 @@ export const sshClientUploadDescriptors = {
   }),
 };
 
-type UploadTarget = { identity: string; signal: AbortSignal; source: ReturnType<FileSessions["source"]>; assert(): void; connected(): boolean };
+type UploadTarget = {
+  identity: string;
+  signal: AbortSignal;
+  source: ReturnType<FileSessions["source"]>;
+  assert(): void;
+  connected(): boolean;
+};
 type Upload = {
   id: string;
   owner: string;
@@ -85,7 +124,8 @@ class ClientUploads {
   start(owner: string, input: z.output<typeof Start>, target: UploadTarget) {
     const key = JSON.stringify([owner, input.intentKey]);
     const progress = async (upload: Upload) => {
-      if (JSON.stringify(upload.input) !== JSON.stringify(input) || upload.target.identity !== target.identity) throw errors.idempotencyMismatch();
+      if (JSON.stringify(upload.input) !== JSON.stringify(input) || upload.target.identity !== target.identity)
+        throw errors.idempotencyMismatch();
       target.assert();
       return this.progress(upload);
     };
@@ -94,7 +134,11 @@ class ClientUploads {
     const pending = this.starting.get(key);
     if (pending) return pending.then(progress);
     const live = [...this.uploads.values()].filter(({ result }) => !result);
-    if (this.uploads.size + this.starting.size >= 32 || live.length + this.starting.size >= 8 || live.filter((upload) => upload.owner === owner).length >= 2) {
+    if (
+      this.uploads.size + this.starting.size >= 32 ||
+      live.length + this.starting.size >= 8 ||
+      live.filter((upload) => upload.owner === owner).length >= 2
+    ) {
       throw errors.invalidInput("客户端上传数量已达上限");
     }
     const creation = this.create(owner, key, input, target).finally(() => this.starting.delete(key));
@@ -108,13 +152,18 @@ class ClientUploads {
       if (upload.result) throw errors.invalidInput("该上传已发布");
       const bytes = Buffer.from(input.dataBase64, "base64");
       const actual = createHash("sha256").update(bytes).digest("hex");
-      if (bytes.length === 0 || bytes.length > chunkBytes || actual !== input.sha256) throw errors.invalidInput("上传块的长度或 SHA-256 不符");
+      if (bytes.length === 0 || bytes.length > chunkBytes || actual !== input.sha256)
+        throw errors.invalidInput("上传块的长度或 SHA-256 不符");
       const previous = upload.chunks.get(input.offset);
       if (previous) {
         if (previous.size !== bytes.length || previous.sha256 !== actual) throw errors.idempotencyMismatch();
         return this.progress(upload);
       }
-      if (input.offset !== upload.offset || upload.offset + bytes.length > upload.input.size || upload.chunks.size >= Math.ceil(maxBytes / chunkBytes)) {
+      if (
+        input.offset !== upload.offset ||
+        upload.offset + bytes.length > upload.input.size ||
+        upload.chunks.size >= Math.ceil(maxBytes / chunkBytes)
+      ) {
         throw errors.invalidInput("上传块未对齐到当前偏移或超过文件上限");
       }
       const { fd, offset } = upload;
@@ -129,8 +178,10 @@ class ClientUploads {
       } catch (cause) {
         await fd.truncate(offset).catch(() => undefined);
         signal.throwIfAborted();
-        if ((cause as NodeJS.ErrnoException).code === "ENOSPC") throw new HuhuError("INTERNAL", "Engine 暂存空间不足，远端目标未改动");
-        if ((cause as NodeJS.ErrnoException).code === "EACCES") throw new HuhuError("PERMISSION_DENIED", "Engine 无法写入上传暂存，远端目标未改动");
+        if ((cause as NodeJS.ErrnoException).code === "ENOSPC")
+          throw new HuhuError("INTERNAL", "Engine 暂存空间不足，远端目标未改动");
+        if ((cause as NodeJS.ErrnoException).code === "EACCES")
+          throw new HuhuError("PERMISSION_DENIED", "Engine 无法写入上传暂存，远端目标未改动");
         throw new HuhuError("INTERNAL", "写入上传暂存失败，远端目标未改动");
       }
       upload.chunks.set(offset, { size: bytes.length, sha256: actual });
@@ -140,7 +191,12 @@ class ClientUploads {
     });
   }
 
-  complete(owner: string, input: z.output<typeof Complete>, authorize: (id: string) => UploadTarget, signal: AbortSignal) {
+  complete(
+    owner: string,
+    input: z.output<typeof Complete>,
+    authorize: (id: string) => UploadTarget,
+    signal: AbortSignal,
+  ) {
     const upload = this.require(owner, input.transferId);
     return this.queue(upload, authorize, signal, async (target) => {
       const { size, sha256 } = input;
@@ -148,9 +204,15 @@ class ClientUploads {
         if (size !== upload.result.size || sha256 !== upload.result.sha256) throw errors.idempotencyMismatch();
         return upload.result;
       }
-      if (upload.uncertain) throw new HuhuError("INTERNAL", "上次发布结果待核实，请检查远端目标", { retryable: false, details: { outcome: "unknown" } });
-      if (upload.input.sourceSha256 !== undefined && sha256 !== upload.input.sourceSha256) throw new HuhuError("VERSION_CONFLICT", "整文件摘要与上传开始时的源文件不符");
-      if (size !== upload.input.size || size !== upload.offset || upload.hash.copy().digest("hex") !== sha256) throw errors.invalidInput("上传内容未收齐或整文件摘要不符");
+      if (upload.uncertain)
+        throw new HuhuError("INTERNAL", "上次发布结果待核实，请检查远端目标", {
+          retryable: false,
+          details: { outcome: "unknown" },
+        });
+      if (upload.input.sourceSha256 !== undefined && sha256 !== upload.input.sourceSha256)
+        throw new HuhuError("VERSION_CONFLICT", "整文件摘要与上传开始时的源文件不符");
+      if (size !== upload.input.size || size !== upload.offset || upload.hash.copy().digest("hex") !== sha256)
+        throw errors.invalidInput("上传内容未收齐或整文件摘要不符");
       const lifetime = AbortSignal.any([signal, upload.lifetime.signal, target.signal]);
       const remotePath = upload.input.remotePath;
       try {
@@ -179,7 +241,8 @@ class ClientUploads {
                 checkedReplace: {
                   async prepare(staging) {
                     const result = await digest(remoteTransferFile(channel, staging).read(), size, active);
-                    if (result.hash !== sha256 || result.length !== size) throw errors.invalidInput("远端暂存与上传摘要不符");
+                    if (result.hash !== sha256 || result.length !== size)
+                      throw errors.invalidInput("远端暂存与上传摘要不符");
                     readyToPublish = true;
                   },
                 },
@@ -198,7 +261,10 @@ class ClientUploads {
         if (!upload.committing) throw error;
         upload.uncertain = true;
         await this.cleanSpool(upload);
-        throw new HuhuError("INTERNAL", "发布回执丢失，请检查远端目标和临时文件", { retryable: false, details: { outcome: "unknown" } });
+        throw new HuhuError("INTERNAL", "发布回执丢失，请检查远端目标和临时文件", {
+          retryable: false,
+          details: { outcome: "unknown" },
+        });
       } finally {
         delete upload.committing;
       }
@@ -290,7 +356,12 @@ class ClientUploads {
     return target;
   }
 
-  private queue<T>(upload: Upload, authorize: (id: string) => UploadTarget, signal: AbortSignal, run: (target: UploadTarget) => Promise<T>) {
+  private queue<T>(
+    upload: Upload,
+    authorize: (id: string) => UploadTarget,
+    signal: AbortSignal,
+    run: (target: UploadTarget) => Promise<T>,
+  ) {
     this.checkTarget(upload, authorize);
     const next = upload.tail.then(async () => {
       signal.throwIfAborted();
@@ -328,9 +399,15 @@ class ClientUploads {
   }
 }
 
-export function registerClientUploads(api: HuhuApi, manager: SshManager, files: FileSessions, publicFiles: PublicFileSessions) {
+export function registerClientUploads(
+  api: HuhuApi,
+  manager: SshManager,
+  files: FileSessions,
+  publicFiles: PublicFileSessions,
+) {
   const uploads = new ClientUploads(manager);
-  const owner = (context: CapabilityContext) => (isWorkbenchCaller(context.caller) ? context.caller : externalSshOwner(context));
+  const owner = (context: CapabilityContext) =>
+    isWorkbenchCaller(context.caller) ? context.caller : externalSshOwner(context);
   const authorize =
     (context: CapabilityContext) =>
     (id: string): UploadTarget => {
@@ -364,9 +441,25 @@ export function registerClientUploads(api: HuhuApi, manager: SshManager, files: 
       };
     };
   const methods = sshClientUploadDescriptors;
-  api.defineCapability(bindCapability(methods.uploadStart, (context, input) => uploads.start(owner(context), input, authorize(context)(input.fileSessionId))));
-  api.defineCapability(bindCapability(methods.uploadChunk, (context, input) => uploads.chunk(owner(context), input, authorize(context), context.signal)));
-  api.defineCapability(bindCapability(methods.uploadComplete, (context, input) => uploads.complete(owner(context), input, authorize(context), context.signal)));
-  api.defineCapability(bindCapability(methods.uploadCancel, (context, input) => uploads.cancel(owner(context), input.transferId, authorize(context))));
+  api.defineCapability(
+    bindCapability(methods.uploadStart, (context, input) =>
+      uploads.start(owner(context), input, authorize(context)(input.fileSessionId)),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(methods.uploadChunk, (context, input) =>
+      uploads.chunk(owner(context), input, authorize(context), context.signal),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(methods.uploadComplete, (context, input) =>
+      uploads.complete(owner(context), input, authorize(context), context.signal),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(methods.uploadCancel, (context, input) =>
+      uploads.cancel(owner(context), input.transferId, authorize(context)),
+    ),
+  );
   return uploads;
 }

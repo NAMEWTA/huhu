@@ -58,8 +58,24 @@ test("A01 SSH 主机目录在桌面和 Web 按账号标签筛选，网格保留�
   let browser: Browser | undefined;
   try {
     await openSsh(page);
-    await desktopCall(page, "ssh.hosts.configure", { name: "构建节点", host: "build.example.test", port: 2222, user: "builder", tags: ["编译"], authKind: "agent", expectedRevision: null });
-    await desktopCall(page, "ssh.hosts.configure", { name: "审阅节点", host: "review.example.test", port: 22, user: "reviewer", tags: ["审阅"], authKind: "agent", expectedRevision: null });
+    await desktopCall(page, "ssh.hosts.configure", {
+      name: "构建节点",
+      host: "build.example.test",
+      port: 2222,
+      user: "builder",
+      tags: ["编译"],
+      authKind: "agent",
+      expectedRevision: null,
+    });
+    await desktopCall(page, "ssh.hosts.configure", {
+      name: "审阅节点",
+      host: "review.example.test",
+      port: 22,
+      user: "reviewer",
+      tags: ["审阅"],
+      authKind: "agent",
+      expectedRevision: null,
+    });
     const link = await localWebLink(page);
     browser = await chromium.launch({ executablePath: browserBinary });
     const web = await browser.newPage({ viewport: { width: 900, height: 820 } });
@@ -139,7 +155,8 @@ test("A01 SSH 目录右键保留选区，手动排序与部分删除可回读", 
     const gamma = await saveHost("Gamma", [alpha.hostId]);
     await sshSetting(page, "分组管理");
     const view = page.getByRole("region", { name: "SSH 主机目录" });
-    const row = (name: string) => view.getByRole("listitem").filter({ has: page.getByRole("checkbox", { name: `选择 ${name}`, exact: true }) });
+    const row = (name: string) =>
+      view.getByRole("listitem").filter({ has: page.getByRole("checkbox", { name: `选择 ${name}`, exact: true }) });
     const menu = (name: string) => page.getByRole("menu", { name: `${name}的操作` });
     await row("Alpha").getByRole("checkbox").check();
     await row("Beta").getByRole("checkbox").check();
@@ -147,7 +164,9 @@ test("A01 SSH 目录右键保留选区，手动排序与部分删除可回读", 
     await row("Gamma").getByText("Gamma", { exact: true }).click({ button: "right" });
     await expect(menu("Gamma").getByRole("menuitem", { name: "编辑", exact: true })).toBeEnabled();
     await menu("Gamma").getByRole("menuitem", { name: "置顶", exact: true }).click();
-    await expect.poll(async () => (await directory(page)).hosts.filter(({ pinned }) => pinned).map(({ hostId }) => hostId)).toEqual([gamma.hostId]);
+    await expect
+      .poll(async () => (await directory(page)).hosts.filter(({ pinned }) => pinned).map(({ hostId }) => hostId))
+      .toEqual([gamma.hostId]);
     await expect(view.getByRole("status")).toHaveText("已选 2 台");
     const trigger = row("Beta").getByRole("button", { name: "更多操作 Beta", exact: true });
     await trigger.click();
@@ -213,18 +232,41 @@ test("B04 B05 更换共享跳板先列出目标、工作区模板和规则", asy
   try {
     await openSsh(page);
     const add = (name: string, jumpHostId?: string) =>
-      desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", { name, host: `${randomUUID()}.example.test`, user: "fixture", authKind: "password", expectedRevision: null, jumpHostIds: jumpHostId ? [jumpHostId] : [] });
+      desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", {
+        name,
+        host: `${randomUUID()}.example.test`,
+        user: "fixture",
+        authKind: "password",
+        expectedRevision: null,
+        jumpHostIds: jumpHostId ? [jumpHostId] : [],
+      });
     const a = await add("A");
     const b = await add("B", a.hostId);
     const c = await add("C", b.hostId);
     const d = await add("D", c.hostId);
     const alternative = await add("备用跳板");
-    await desktopCall(page, "ssh.workspace.templates.save", { name: "D 的模板", layout: { kind: "one" }, panes: [{ hostId: d.hostId }] });
-    await desktopCall(page, "ssh.forwarding.rules.save", { name: "D 的规则", hostId: d.hostId, mode: "local", listenPort: 43190, target: { host: "127.0.0.1", port: 2222 }, resume: false });
+    await desktopCall(page, "ssh.workspace.templates.save", {
+      name: "D 的模板",
+      layout: { kind: "one" },
+      panes: [{ hostId: d.hostId }],
+    });
+    await desktopCall(page, "ssh.forwarding.rules.save", {
+      name: "D 的规则",
+      hostId: d.hostId,
+      mode: "local",
+      listenPort: 43190,
+      target: { host: "127.0.0.1", port: 2222 },
+      resume: false,
+    });
     await selectHost(page, "C");
     await edit(page);
     const form = dialog(page);
-    await expect(form.getByTestId("ssh-route-preview").getByRole("listitem").locator("strong")).toHaveText(["服务端", "A", "B", "C"]);
+    await expect(form.getByTestId("ssh-route-preview").getByRole("listitem").locator("strong")).toHaveText([
+      "服务端",
+      "A",
+      "B",
+      "C",
+    ]);
     await form.getByLabel("更换直接跳板", { exact: true }).selectOption(alternative.hostId);
     await form.getByTestId("ssh-host-save").click();
     const confirm = page.getByRole("dialog", { name: "确认修改共用跳板", exact: true });
@@ -260,12 +302,26 @@ test("SSH 保存版本、保持编辑失败草稿、复制与显式修改认证�
     await save(page);
     await expect(availability(page)).toContainText("密码：已配置");
     const [created] = await list(page);
-    expect(created).toMatchObject({ id: expect.stringMatching(/^host-owned-/), port: 2222, user: "fixture", tags: ["研发", "验收"], connectTimeoutSec: 45, keepaliveIntervalSec: 0, configured: true });
+    expect(created).toMatchObject({
+      id: expect.stringMatching(/^host-owned-/),
+      port: 2222,
+      user: "fixture",
+      tags: ["研发", "验收"],
+      connectTimeoutSec: 45,
+      keepaliveIntervalSec: 0,
+      configured: true,
+    });
     expect(created).not.toHaveProperty("keepaliveCountMax");
 
-    const grouped = await desktopCall<Directory>(page, "ssh.hosts.organize", { expectedVersion: "0", operation: { type: "group.create", parentId: null, name: "研发" } });
+    const grouped = await desktopCall<Directory>(page, "ssh.hosts.organize", {
+      expectedVersion: "0",
+      operation: { type: "group.create", parentId: null, name: "研发" },
+    });
     const group = grouped.groups[0]!;
-    await desktopCall(page, "ssh.hosts.organize", { expectedVersion: grouped.version, operation: { type: "hosts.move", hostIds: [created!.id], groupId: group.groupId } });
+    await desktopCall(page, "ssh.hosts.organize", {
+      expectedVersion: grouped.version,
+      operation: { type: "hosts.move", hostIds: [created!.id], groupId: group.groupId },
+    });
     await page.reload();
     await openSsh(page);
     await expect(moduleView(page).getByText("研发", { exact: true }).first()).toBeVisible();
@@ -275,7 +331,13 @@ test("SSH 保存版本、保持编辑失败草稿、复制与显式修改认证�
     await expect(form.getByLabel("密码", { exact: true })).toHaveValue("");
     await form.getByLabel("显示名称").fill("界面草稿");
     const { id, revision, auth, authState: _authState, configured: _configured, ...profile } = created!;
-    await desktopCall(page, "ssh.hosts.configure", { ...profile, name: "并发版本", hostId: id, expectedRevision: revision, authKind: auth.kind });
+    await desktopCall(page, "ssh.hosts.configure", {
+      ...profile,
+      name: "并发版本",
+      hostId: id,
+      expectedRevision: revision,
+      authKind: auth.kind,
+    });
     await form.getByLabel("密码", { exact: true }).scrollIntoViewIfNeeded();
     await form.getByTestId("ssh-host-save").click();
     await expect(form.getByRole("alert")).toContainText("当前草稿已保留");
@@ -300,7 +362,12 @@ test("SSH 保存版本、保持编辑失败草稿、复制与显式修改认证�
     const hosts = await list(page);
     const copied = hosts.find((host) => host.name === "独立副本");
     expect(copied?.id).not.toBe(id);
-    expect(copied).toMatchObject({ host: profile.host, tags: profile.tags, keepaliveIntervalSec: 0, configured: false });
+    expect(copied).toMatchObject({
+      host: profile.host,
+      tags: profile.tags,
+      keepaliveIntervalSec: 0,
+      configured: false,
+    });
     expect(hosts.find((host) => host.id === id)?.configured).toBe(true);
 
     await selectHost(page, "并发版本");
@@ -323,7 +390,14 @@ test("SSH 保存版本、保持编辑失败草稿、复制与显式修改认证�
     await save(page);
     await expect(availability(page)).toContainText("密码：未配置");
     const final = (await list(page)).find((host) => host.id === id);
-    expect(final).toMatchObject({ id, host: "retarget.invalid", port: 2222, tags: ["研发", "验收"], keepaliveIntervalSec: 0, configured: false });
+    expect(final).toMatchObject({
+      id,
+      host: "retarget.invalid",
+      port: 2222,
+      tags: ["研发", "验收"],
+      keepaliveIntervalSec: 0,
+      configured: false,
+    });
     expect(final).not.toHaveProperty("keepaliveCountMax");
     expect((await directory(page)).hosts.find((host) => host.hostId === id)?.groupId).toBe(group.groupId);
     const records = path.join(vault, ".huhu", "ssh", "hosts");
@@ -370,7 +444,10 @@ test("SSH 粘贴密钥、本机身份文件与 Agent 独立于保险箱状态", 
     const identity = path.join(vault, "test-identity.pem");
     writeFileSync(identity, privateKey);
     await app.evaluate(({ dialog: nativeDialog }, filename) => {
-      nativeDialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [filename] })) as typeof nativeDialog.showOpenDialog;
+      nativeDialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [filename],
+      })) as typeof nativeDialog.showOpenDialog;
     }, identity);
     await openNew(page, "本机身份主机", "identity.invalid", "identity-file");
     await form.getByRole("button", { name: "选择本机文件" }).click();

@@ -19,7 +19,8 @@ export async function openExternalAgentDesktop(config: string, enableMcp: boolea
   const coreExecutable = await candidateHostHc();
   if (!coreExecutable) throw new Error("请为候选 Agent 验收准备宿主官方 HC");
   const configuredProvider = process.env["HUHU_CODEX_DISPATCH_BIN"];
-  if (!configuredProvider || !path.isAbsolute(configuredProvider)) throw new Error("需要 HUHU_CODEX_DISPATCH_BIN 指定锁定的原生 Codex");
+  if (!configuredProvider || !path.isAbsolute(configuredProvider))
+    throw new Error("需要 HUHU_CODEX_DISPATCH_BIN 指定锁定的原生 Codex");
   const provider = await realpath(configuredProvider);
   const hash = createHash("sha256");
   for await (const chunk of createReadStream(provider)) hash.update(chunk);
@@ -67,10 +68,15 @@ export async function openExternalAgentDesktop(config: string, enableMcp: boolea
     const signal = AbortSignal.timeout(8_000);
     try {
       await client.connect(signal);
-      const status = await client.call<{ core: { id: string }; pid: number; holders: { pid: number }[] }>("server.status", {}, signal);
+      const status = await client.call<{ core: { id: string }; pid: number; holders: { pid: number }[] }>(
+        "server.status",
+        {},
+        signal,
+      );
       const observed = { id: status.core.id, pid: status.pid };
       const pids = [observed.pid, ...status.holders.map(({ pid }) => pid)];
-      if (!observed.id || pids.some((pid) => !Number.isSafeInteger(pid) || pid <= 0)) throw new Error("Core 或 holder 身份无效");
+      if (!observed.id || pids.some((pid) => !Number.isSafeInteger(pid) || pid <= 0))
+        throw new Error("Core 或 holder 身份无效");
       expect(await readlink(`/proc/${observed.pid}/exe`)).toBe(coreExecutable);
       if (core) expect(observed).toEqual(core);
       core = observed;
@@ -89,7 +95,8 @@ export async function openExternalAgentDesktop(config: string, enableMcp: boolea
         async () => {
           const running = app;
           const child = running?.process();
-          if (running && child?.exitCode === null && child.signalCode === null) await withFixtureDeadline(20_000, () => running.close());
+          if (running && child?.exitCode === null && child.signalCode === null)
+            await withFixtureDeadline(20_000, () => running.close());
         },
       ],
       ["停止夹具 Core 与 holder", () => stopScopedCore(coreExecutable, env, coreSocket)],
@@ -104,7 +111,10 @@ export async function openExternalAgentDesktop(config: string, enableMcp: boolea
           try {
             await expect.poll(residue, { timeout: 10_000 }).toEqual({ pids: [], sockets: [] });
           } finally {
-            await test.info().attach("external-agent-cleanup-residue", { contentType: "application/json", body: JSON.stringify(residue()) });
+            await test.info().attach("external-agent-cleanup-residue", {
+              contentType: "application/json",
+              body: JSON.stringify(residue()),
+            });
           }
           await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
         },
@@ -113,15 +123,34 @@ export async function openExternalAgentDesktop(config: string, enableMcp: boolea
   }
 
   return withFixtureCleanup(async () => {
-    for (const dir of [vault, userData, home, providerHome, runtime, env.XDG_CONFIG_HOME, env.XDG_DATA_HOME, env.XDG_STATE_HOME, env.XDG_CACHE_HOME]) await mkdir(dir, { mode: 0o700 });
+    for (const dir of [
+      vault,
+      userData,
+      home,
+      providerHome,
+      runtime,
+      env.XDG_CONFIG_HOME,
+      env.XDG_DATA_HOME,
+      env.XDG_STATE_HOME,
+      env.XDG_CACHE_HOME,
+    ])
+      await mkdir(dir, { mode: 0o700 });
     seedPluginPreferences(vault, { homecli: true, ...(enableMcp && { mcp: true }) });
     await writeFile(path.join(providerHome, "config.toml"), config, { mode: 0o600, flag: "wx" });
     const agentsDir = path.join(vault, ".huhu", "homecli");
     await mkdir(agentsDir, { recursive: true, mode: 0o700 });
     // Pin discovery as well as dispatch. Probing login PATH shims under an isolated HOME can recurse.
-    const settings = { ...emptyAgentSettings(), agents: { codex: { command: provider }, pi: { enabled: false }, claude: { enabled: false } } };
+    const settings = {
+      ...emptyAgentSettings(),
+      agents: { codex: { command: provider }, pi: { enabled: false }, claude: { enabled: false } },
+    };
     await writeFile(path.join(agentsDir, "agents.json"), JSON.stringify(settings), { mode: 0o600, flag: "wx" });
-    app = await electron.launch({ executablePath: candidate.executablePath, args: ["--no-sandbox", `--user-data-dir=${userData}`], env, timeout: 25_000 });
+    app = await electron.launch({
+      executablePath: candidate.executablePath,
+      args: ["--no-sandbox", `--user-data-dir=${userData}`],
+      env,
+      timeout: 25_000,
+    });
     desktopPid = app.process().pid;
     const page = await app.firstWindow({ timeout: 25_000 });
     await engineReady(page);
@@ -140,7 +169,10 @@ export async function openExternalAgentDesktop(config: string, enableMcp: boolea
     expect(engine).toHaveLength(1);
     enginePid = engine[0]!;
     const identity = await confirmCandidate(app, page);
-    await test.info().attach("external-agent-candidate-identity", { contentType: "application/json", body: JSON.stringify({ ...identity, provider, codexSha256, vaultId, enginePid }) });
+    await test.info().attach("external-agent-candidate-identity", {
+      contentType: "application/json",
+      body: JSON.stringify({ ...identity, provider, codexSha256, vaultId, enginePid }),
+    });
     opened = true;
     return { page, vault, vaultId, baseUrl, env, resources: candidate.resources, inspectCore, close };
   }, [

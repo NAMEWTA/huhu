@@ -35,7 +35,16 @@ const folder = (id: string, parentId: string | null, colorSlot: number, name = i
 });
 const sampleTree = new TaskFolderSnapshot(
   "tree-v1",
-  [folder("A", null, 0), folder("a1", "A", 1), folder("deep", "a1", 2), folder("a2", "A", 3), folder("a3", "A", 4), folder("B", null, 5), folder("b1", "B", 6, "a1"), folder("C", null, 7)],
+  [
+    folder("A", null, 0),
+    folder("a1", "A", 1),
+    folder("deep", "a1", 2),
+    folder("a2", "A", 3),
+    folder("a3", "A", 4),
+    folder("B", null, 5),
+    folder("b1", "B", 6, "a1"),
+    folder("C", null, 7),
+  ],
   8,
 );
 const t2 = makeTask("T2", { folderId: "a1", tags: ["待审"], order: 10 });
@@ -49,30 +58,56 @@ const sample = [
 ];
 
 test.each([
-  { selectedId: "A", openIds: ["T1", "T2", "T4"], doneIds: ["T3"], directOpenCount: 1, outsideIds: ["T5"], fullOutsideIds: ["T5"] },
-  { selectedId: "a1", openIds: ["T2"], doneIds: ["T3"], directOpenCount: 1, outsideIds: ["T1"], fullOutsideIds: ["T1", "T4"] },
+  {
+    selectedId: "A",
+    openIds: ["T1", "T2", "T4"],
+    doneIds: ["T3"],
+    directOpenCount: 1,
+    outsideIds: ["T5"],
+    fullOutsideIds: ["T5"],
+  },
+  {
+    selectedId: "a1",
+    openIds: ["T2"],
+    doneIds: ["T3"],
+    directOpenCount: 1,
+    outsideIds: ["T1"],
+    fullOutsideIds: ["T1", "T4"],
+  },
   { selectedId: "deep", openIds: [], doneIds: ["T3"], directOpenCount: 0, outsideIds: [], fullOutsideIds: ["T4"] },
   { selectedId: "a3", openIds: [], doneIds: [], directOpenCount: 0, outsideIds: [], fullOutsideIds: [] },
   { selectedId: "C", openIds: [], doneIds: [], directOpenCount: 0, outsideIds: [], fullOutsideIds: [] },
-  { selectedId: null, openIds: ["T1", "T2", "T4", "T5", "T6"], doneIds: ["T3"], directOpenCount: 1, outsideIds: [], fullOutsideIds: [] },
-])("$selectedId 的列表、关系图内部节点和未完成数一致", ({ selectedId, openIds, doneIds, directOpenCount, outsideIds, fullOutsideIds }) => {
-  const sampleIndex = indexDependencies([...sample, { ...t2 }]);
-  const uniqueTasks = [...sampleIndex.byId.values()];
-  const snapshot = sampleTree.list(uniqueTasks.filter(({ status }) => status === "open").map(({ folderId }) => folderId));
-  const { folderIds } = taskFolderScope(snapshot.folders, selectedId, uniqueTasks);
-  const rows = folderTasksInScope(sampleIndex, folderIds);
-  const nodeCount = selectedId === null ? snapshot.root : snapshot.folders.find(({ id }) => id === selectedId);
-  const openGraph = buildGraphScene(sampleIndex, folderIds, false);
-  const fullGraph = buildGraphScene(sampleIndex, folderIds, true);
+  {
+    selectedId: null,
+    openIds: ["T1", "T2", "T4", "T5", "T6"],
+    doneIds: ["T3"],
+    directOpenCount: 1,
+    outsideIds: [],
+    fullOutsideIds: [],
+  },
+])(
+  "$selectedId 的列表、关系图内部节点和未完成数一致",
+  ({ selectedId, openIds, doneIds, directOpenCount, outsideIds, fullOutsideIds }) => {
+    const sampleIndex = indexDependencies([...sample, { ...t2 }]);
+    const uniqueTasks = [...sampleIndex.byId.values()];
+    const snapshot = sampleTree.list(
+      uniqueTasks.filter(({ status }) => status === "open").map(({ folderId }) => folderId),
+    );
+    const { folderIds } = taskFolderScope(snapshot.folders, selectedId, uniqueTasks);
+    const rows = folderTasksInScope(sampleIndex, folderIds);
+    const nodeCount = selectedId === null ? snapshot.root : snapshot.folders.find(({ id }) => id === selectedId);
+    const openGraph = buildGraphScene(sampleIndex, folderIds, false);
+    const fullGraph = buildGraphScene(sampleIndex, folderIds, true);
 
-  expect(rows.open.map(({ id }) => id).sort()).toEqual(openIds);
-  expect(rows.done.map(({ id }) => id)).toEqual(doneIds);
-  expect(nodeCount).toMatchObject({ openCount: rows.open.length, directOpenCount });
-  expect(openGraph.tasks.filter(({ id }) => !openGraph.outside.has(id))).toEqual(rows.open);
-  expect(fullGraph.tasks.filter(({ id }) => !fullGraph.outside.has(id))).toEqual([...rows.open, ...rows.done]);
-  expect([...openGraph.outside]).toEqual(outsideIds);
-  expect([...fullGraph.outside]).toEqual(fullOutsideIds);
-});
+    expect(rows.open.map(({ id }) => id).sort()).toEqual(openIds);
+    expect(rows.done.map(({ id }) => id)).toEqual(doneIds);
+    expect(nodeCount).toMatchObject({ openCount: rows.open.length, directOpenCount });
+    expect(openGraph.tasks.filter(({ id }) => !openGraph.outside.has(id))).toEqual(rows.open);
+    expect(fullGraph.tasks.filter(({ id }) => !fullGraph.outside.has(id))).toEqual([...rows.open, ...rows.done]);
+    expect([...openGraph.outside]).toEqual(outsideIds);
+    expect([...fullGraph.outside]).toEqual(fullOutsideIds);
+  },
+);
 
 test("跨分类前置排在后续之前，图只补直接外部邻居", () => {
   const sampleIndex = indexDependencies(sample);
@@ -88,7 +123,11 @@ test("跨分类前置排在后续之前，图只补直接外部邻居", () => {
 });
 
 test("两个外部节点各自与范围内任务直连时，不绘制外部节点之间的边", () => {
-  const scene = buildGraphScene(indexDependencies([...sample, makeTask("another-neighbor", { folderId: "C", prerequisiteIds: ["T2", "T5"] })]), new Set(["A", "a1", "a2", "a3", "deep"]), true);
+  const scene = buildGraphScene(
+    indexDependencies([...sample, makeTask("another-neighbor", { folderId: "C", prerequisiteIds: ["T2", "T5"] })]),
+    new Set(["A", "a1", "a2", "a3", "deep"]),
+    true,
+  );
   expect([...scene.outside].sort()).toEqual(["T5", "another-neighbor"]);
   expect(scene.edges).toContainEqual(["T2", "another-neighbor"]);
   expect(scene.edges).not.toContainEqual(["T5", "another-neighbor"]);
@@ -118,10 +157,16 @@ test("批选只保留范围内、已渲染且当前可操作的勾选项", () =>
 
 test("根纳入分类不可用的任务且只计一次，直属根和其他分类的计数各自独立", () => {
   const missing = makeTask("missing-open", { folderId: "removed" });
-  const missingDone = makeTask("missing-done", { folderId: "removed", status: "completed", completedAt: "2026-12-04T00:00:00Z" });
+  const missingDone = makeTask("missing-done", {
+    folderId: "removed",
+    status: "completed",
+    completedAt: "2026-12-04T00:00:00Z",
+  });
   const sampleIndex = indexDependencies([...sample, missing, missingDone, missing]);
   const uniqueTasks = [...sampleIndex.byId.values()];
-  const snapshot = sampleTree.list(uniqueTasks.filter(({ status }) => status === "open").map(({ folderId }) => folderId));
+  const snapshot = sampleTree.list(
+    uniqueTasks.filter(({ status }) => status === "open").map(({ folderId }) => folderId),
+  );
   const root = taskFolderScope(snapshot.folders, null, uniqueTasks);
   const rows = folderTasksInScope(sampleIndex, root.folderIds);
   const graph = buildGraphScene(sampleIndex, root.folderIds, true);
@@ -219,7 +264,13 @@ test("React Flow 与 ELK 只被懒加载的关系图文件引用，首屏代码�
     const text = readFileSync(join(dir, name), "utf8");
     for (const line of text.split("\n")) {
       // 只看导入语句（含多行导入的末行）；注释里提到包名不算。
-      if (/^\s*(import\b.*\bfrom|import|export\b.*\bfrom)\s+["'](@xyflow\/|elkjs|\.\/graph-layout|\.\/task-graph\.css)/.test(line) || /\}\s*from\s+["'](@xyflow\/|elkjs|\.\/graph-layout)/.test(line)) offenders.push(`${name}: ${line}`);
+      if (
+        /^\s*(import\b.*\bfrom|import|export\b.*\bfrom)\s+["'](@xyflow\/|elkjs|\.\/graph-layout|\.\/task-graph\.css)/.test(
+          line,
+        ) ||
+        /\}\s*from\s+["'](@xyflow\/|elkjs|\.\/graph-layout)/.test(line)
+      )
+        offenders.push(`${name}: ${line}`);
       // TaskGraphView 只允许类型导入和动态 import。
       if (/^import\s+(?!type\b).*["']\.\/TaskGraphView\.js["']/.test(line)) offenders.push(`${name}: ${line}`);
     }
@@ -231,7 +282,10 @@ test("React Flow 与 ELK 只被懒加载的关系图文件引用，首屏代码�
 });
 
 test("含环文件仍展示任务和显式边，超长链也无需递归", () => {
-  const cyclic = indexDependencies([makeTask("a", { prerequisiteIds: ["b"] }), makeTask("b", { prerequisiteIds: ["a"] })]);
+  const cyclic = indexDependencies([
+    makeTask("a", { prerequisiteIds: ["b"] }),
+    makeTask("b", { prerequisiteIds: ["a"] }),
+  ]);
   const scene = buildGraphScene(cyclic, new Set([null]), false);
   expect(scene.tasks.map(({ id }) => id).sort()).toEqual(["a", "b"]);
   expect(scene.edges).toEqual(

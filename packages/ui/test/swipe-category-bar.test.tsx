@@ -7,7 +7,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { MotionProvider, SwipeCategoryBar, type SwipeCategory } from "../src/index.js";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -19,13 +21,20 @@ let reachedTx: number | null = null;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    const width = this.classList.contains("hu-swipe-bar") ? 300 : this.classList.contains("hu-swipe-indicator") ? 100 : this.classList.contains("hu-swipe-track") ? 300 : 0;
+    const width = this.classList.contains("hu-swipe-bar")
+      ? 300
+      : this.classList.contains("hu-swipe-indicator")
+        ? 100
+        : this.classList.contains("hu-swipe-track")
+          ? 300
+          : 0;
     return { width, height: 40, top: 0, left: 0, right: width, bottom: 40, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
   });
   const real = window.getComputedStyle.bind(window);
   vi.spyOn(window, "getComputedStyle").mockImplementation((element: Element, pseudo?: string | null) => {
     const style = real(element, pseudo);
-    if (reachedTx !== null && element.classList.contains("hu-swipe-indicator")) return { transform: `matrix(1, 0, 0, 1, ${reachedTx}, 0)` } as CSSStyleDeclaration;
+    if (reachedTx !== null && element.classList.contains("hu-swipe-indicator"))
+      return { transform: `matrix(1, 0, 0, 1, ${reachedTx}, 0)` } as CSSStyleDeclaration;
     return style;
   });
   animations = installFakeAnimate();
@@ -82,13 +91,19 @@ const bar = () => host.querySelector<HTMLElement>(".hu-swipe-bar")!;
 const tab = (value: string) => host.querySelector<HTMLButtonElement>(`[role=tab][data-value="${value}"]`)!;
 const indicator = () => host.querySelector<HTMLElement>(".hu-swipe-indicator")!;
 const track = () => host.querySelector<HTMLElement>(".hu-swipe-track");
-const panels = () => Array.from(host.querySelectorAll<HTMLElement>("[role=tabpanel]")).map((panel) => panel.dataset.value);
+const panels = () =>
+  Array.from(host.querySelectorAll<HTMLElement>("[role=tabpanel]")).map((panel) => panel.dataset.value);
 const settle = async () => {
   await act(async () => {
     for (const animation of animations) animation.finish();
   });
 };
-function pointer(target: Element, type: "pointerdown" | "pointermove" | "pointerup" | "pointercancel" | "lostpointercapture", x: number, y = 0) {
+function pointer(
+  target: Element,
+  type: "pointerdown" | "pointermove" | "pointerup" | "pointercancel" | "lostpointercapture",
+  x: number,
+  y = 0,
+) {
   const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 });
   Object.defineProperty(event, "pointerId", { value: 1 });
   Object.defineProperty(event, "isPrimary", { value: true });
@@ -117,7 +132,10 @@ test("exposes tablist / tab / tabpanel semantics with a roving tabindex and the 
 
 test("content mode sizes the track from its active panel and keeps other sliding panels out of flow", async () => {
   const style = document.head.appendChild(document.createElement("style"));
-  style.textContent = readFileSync(new FileURL("../src/styles/components/swipe-categories.css", import.meta.url), "utf8");
+  style.textContent = readFileSync(
+    new FileURL("../src/styles/components/swipe-categories.css", import.meta.url),
+    "utf8",
+  );
   try {
     await act(() => root.render(<Harness />));
     const active = () => host.querySelector<HTMLElement>('[role="tabpanel"]:not([inert])')!;
@@ -147,7 +165,10 @@ test("a click moves the underline and the content track together from the same p
   expect(onChange).toHaveBeenCalledWith("dismissed");
   expect(tab("dismissed").getAttribute("aria-selected")).toBe("true");
   expect(panels()).toEqual(["pending", "processed", "dismissed"]);
-  const [line, content] = [animations.find((a) => a.target === indicator())!, animations.find((a) => a.target === track())!];
+  const [line, content] = [
+    animations.find((a) => a.target === indicator())!,
+    animations.find((a) => a.target === track())!,
+  ];
   expect(line.frames).toEqual([{ transform: "translateX(0%)" }, { transform: "translateX(200%)" }]);
   expect(content.frames).toEqual([{ transform: "translateX(0%)" }, { transform: "translateX(-200%)" }]);
   expect(line.options).toMatchObject({ duration: 240, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
@@ -169,9 +190,12 @@ test("reduced motion goes straight to the final state", async () => {
 });
 
 test("Arrow, Home and End keys move selection with focus and skip disabled tabs", async () => {
-  const rows = categories.map((category) => (category.value === "processed" ? { ...category, disabled: true } : category));
+  const rows = categories.map((category) =>
+    category.value === "processed" ? { ...category, disabled: true } : category,
+  );
   await act(() => root.render(<Harness preference="reduced" rows={rows} />));
-  const key = (target: Element, name: string) => act(() => void target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })));
+  const key = (target: Element, name: string) =>
+    act(() => void target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })));
   tab("pending").focus();
   key(tab("pending"), "ArrowRight");
   expect(tab("dismissed").getAttribute("aria-selected")).toBe("true");

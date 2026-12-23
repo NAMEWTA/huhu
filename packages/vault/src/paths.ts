@@ -8,7 +8,9 @@ const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 export const CREATION_STAGE_PREFIX = ".huhu-create-";
 
 export const AUTOMATION_DATABASE_PATH = ".huhu/automations/automations.sqlite";
-export const AUTOMATION_DATABASE_FILES = ["", "-journal", "-wal", "-shm"].map((suffix) => AUTOMATION_DATABASE_PATH + suffix);
+export const AUTOMATION_DATABASE_FILES = ["", "-journal", "-wal", "-shm"].map(
+  (suffix) => AUTOMATION_DATABASE_PATH + suffix,
+);
 
 export function isAutomationDatabasePath(relative: string): boolean {
   const normalized = relative.toLowerCase();
@@ -28,7 +30,9 @@ export function isVaultLocalPath(relative: string): boolean {
 export const moduleDocumentRoots = [...new Set([ARCHIVE_ROOT, ...Object.values(KINDS).map(({ dir }) => dir)])];
 
 export function isModuleDocument(relative: string): boolean {
-  return moduleDocumentRoots.some((root) => relative.startsWith(root + "/") && !protectedKindOf(relative.slice(root.length + 1)));
+  return moduleDocumentRoots.some(
+    (root) => relative.startsWith(root + "/") && !protectedKindOf(relative.slice(root.length + 1)),
+  );
 }
 
 const protectedNames = new Map<string, ProtectedKind>([
@@ -87,7 +91,8 @@ export function resolveInVault(vaultRoot: string, rel: string): string {
 /** 共享附件只读普通资源。允许库内链接，实际读取已经校验过的真实路径。 */
 export function resolveReadableAsset(vaultRoot: string, rel: string): string {
   const normalized = normalizeRelPath(rel);
-  if (protectedKindOf(normalized) && !isKnowledgeWikiPath(normalized) && (archiveSegments(normalized)?.length ?? 0) < 2) throw errors.permissionDenied(normalized);
+  if (protectedKindOf(normalized) && !isKnowledgeWikiPath(normalized) && (archiveSegments(normalized)?.length ?? 0) < 2)
+    throw errors.permissionDenied(normalized);
   const root = realpathSync(vaultRoot);
   let real: string;
   try {
@@ -97,9 +102,14 @@ export function resolveReadableAsset(vaultRoot: string, rel: string): string {
     throw error;
   }
   const target = path.relative(root, real);
-  if (target === ".." || target.startsWith(`..${path.sep}`) || path.isAbsolute(target)) throw errors.pathOutsideVault(rel);
+  if (target === ".." || target.startsWith(`..${path.sep}`) || path.isAbsolute(target))
+    throw errors.pathOutsideVault(rel);
   const resolved = target.split(path.sep).join("/");
-  if (protectedKindOf(resolved) && (resolved !== normalized || (!isKnowledgeWikiPath(resolved) && (archiveSegments(resolved)?.length ?? 0) < 2))) throw errors.permissionDenied(normalized);
+  if (
+    protectedKindOf(resolved) &&
+    (resolved !== normalized || (!isKnowledgeWikiPath(resolved) && (archiveSegments(resolved)?.length ?? 0) < 2))
+  )
+    throw errors.permissionDenied(normalized);
   const info = lstatSync(real);
   if (info.isFile() && info.nlink > 1) throw errors.permissionDenied(normalized);
   return real;

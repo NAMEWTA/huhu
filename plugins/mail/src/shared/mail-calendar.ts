@@ -1,7 +1,12 @@
 export type MailPeriod = "all" | "today" | "yesterday" | "last3";
 
 export function mailDayFormatter(zone: string) {
-  const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" });
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
   return (date: Date) => formatter.format(date);
 }
 

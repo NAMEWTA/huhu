@@ -68,7 +68,14 @@ export function observeFiles() {
       return time(active.append, () => fs.appendFileSync(...args));
     },
     writeFileSync(...args: Parameters<typeof fs.writeFileSync>) {
-      if (!active || !auditFile || typeof args[0] !== "string" || !args[0].startsWith(auditFile + ".") || !args[0].endsWith(".tmp")) return fs.writeFileSync(...args);
+      if (
+        !active ||
+        !auditFile ||
+        typeof args[0] !== "string" ||
+        !args[0].startsWith(auditFile + ".") ||
+        !args[0].endsWith(".tmp")
+      )
+        return fs.writeFileSync(...args);
       active.auditBytes += Buffer.byteLength(args[1]);
       return time(active.rewrite, () => fs.writeFileSync(...args));
     },
@@ -92,13 +99,16 @@ class ObservedRules<T> extends Array<T> {
   }
 }
 
-const bytes = (values: unknown[]) => values.reduce<number>((n, field) => n + (typeof field === "string" ? Buffer.byteLength(field) : 0), 0);
+const bytes = (values: unknown[]) =>
+  values.reduce<number>((n, field) => n + (typeof field === "string" ? Buffer.byteLength(field) : 0), 0);
 
 function observeSql(stats: Stats) {
   const proto = DatabaseSync.prototype;
   const { prepare, exec, close } = proto;
   proto.exec = function (this: DatabaseSync, sql: string) {
-    return time(sql.startsWith("CREATE VIRTUAL TABLE docs") ? stats.create : stats.transaction, () => exec.call(this, sql));
+    return time(sql.startsWith("CREATE VIRTUAL TABLE docs") ? stats.create : stats.transaction, () =>
+      exec.call(this, sql),
+    );
   };
   proto.close = function (this: DatabaseSync) {
     return time(stats.close, () => close.call(this));
@@ -138,7 +148,9 @@ function observeSql(stats: Stats) {
       });
     } else if (sql.includes("bm25(docs")) {
       const all = statement.all.bind(statement);
-      Object.defineProperty(statement, "all", { value: (...fields: SQLInputValue[]) => time(stats.rank, () => all(...fields)) });
+      Object.defineProperty(statement, "all", {
+        value: (...fields: SQLInputValue[]) => time(stats.rank, () => all(...fields)),
+      });
     }
     return statement;
   };

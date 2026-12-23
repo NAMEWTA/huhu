@@ -1,4 +1,14 @@
-import { utimesSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  utimesSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import parcelWatcher from "@parcel/watcher";
@@ -14,7 +24,8 @@ vi.mock("node:fs", async (original) => {
     readFileSync: vi.fn(fs.readFileSync),
     lstatSync: (...args: Parameters<typeof fs.lstatSync>) => {
       const st = fs.lstatSync(...args);
-      if (st && coarse.has(String(args[0])) && "mtimeNs" in st) Object.assign(st, { mtimeNs: 10n, ctimeNs: 10n, mtimeMs: 0n });
+      if (st && coarse.has(String(args[0])) && "mtimeNs" in st)
+        Object.assign(st, { mtimeNs: 10n, ctimeNs: 10n, mtimeMs: 0n });
       return st;
     },
   };
@@ -32,7 +43,15 @@ async function setup(opts: { forcePolling?: boolean } = {}) {
   const receipts = new ReceiptLog();
   const seen: FileChange[] = [];
   const degraded: string[] = [];
-  const w = new VaultWatcher({ root, receipts, batchMs: 50, pollMs: 100000, ...opts, onChanges: (c) => seen.push(...c), onDegraded: (r) => degraded.push(r) });
+  const w = new VaultWatcher({
+    root,
+    receipts,
+    batchMs: 50,
+    pollMs: 100000,
+    ...opts,
+    onChanges: (c) => seen.push(...c),
+    onDegraded: (r) => degraded.push(r),
+  });
   watchers.push(w);
   await w.start();
   return { root, receipts, seen, degraded, w };
@@ -70,7 +89,10 @@ test.each(["native", "polling"] as const)("系统回收站立即还原同一文�
     renameSync(files.abs(original), saved);
     return true;
   });
-  expect(await deletion.remove(relative, { owner: "desktop" })).toMatchObject({ status: "removed", disposition: "trash" });
+  expect(await deletion.remove(relative, { owner: "desktop" })).toMatchObject({
+    status: "removed",
+    disposition: "trash",
+  });
   renameSync(saved, files.abs(relative));
   if (mode === "polling") w.poll();
   else await until(() => seen.length > 0);
@@ -90,7 +112,13 @@ describe("目录变化（A05）", () => {
     const backend = vi.spyOn(parcelWatcher, "subscribe");
     backend.mockResolvedValueOnce({ unsubscribe: async () => {} });
     try {
-      const w = new VaultWatcher({ root, receipts: new ReceiptLog(), batchMs: 5, onChanges: (changes) => received.push(...changes), onDirChanges: (paths) => dirChanges.push(...paths) });
+      const w = new VaultWatcher({
+        root,
+        receipts: new ReceiptLog(),
+        batchMs: 5,
+        onChanges: (changes) => received.push(...changes),
+        onDirChanges: (paths) => dirChanges.push(...paths),
+      });
       watchers.push(w);
       await w.start();
       expect(backend.mock.calls[0]?.[2]?.backend).toBe(process.platform === "win32" ? "windows" : undefined);
@@ -109,7 +137,14 @@ describe("目录变化（A05）", () => {
     dirs.push(root);
     const dirChanges: string[] = [];
     const files: FileChange[] = [];
-    const w = new VaultWatcher({ root, receipts: new ReceiptLog(), batchMs: 50, pollMs: 100000, onChanges: (c) => files.push(...c), onDirChanges: (p) => dirChanges.push(...p) });
+    const w = new VaultWatcher({
+      root,
+      receipts: new ReceiptLog(),
+      batchMs: 50,
+      pollMs: 100000,
+      onChanges: (c) => files.push(...c),
+      onDirChanges: (p) => dirChanges.push(...p),
+    });
     watchers.push(w);
     await w.start();
     mkdirSync(path.join(root, "新目录"));
@@ -126,7 +161,10 @@ describe("原生监听", () => {
   test("原生监听已被内核移除时仍能关闭，且重复关闭不会再次退订", async () => {
     const root = mkdtempSync(path.join(tmpdir(), "huhu-wt-"));
     dirs.push(root);
-    const unsubscribe = vi.fn<() => Promise<void>>().mockResolvedValue(undefined).mockRejectedValueOnce(new Error("Unable to remove watcher: Invalid argument"));
+    const unsubscribe = vi
+      .fn<() => Promise<void>>()
+      .mockResolvedValue(undefined)
+      .mockRejectedValueOnce(new Error("Unable to remove watcher: Invalid argument"));
     const backend = vi.spyOn(parcelWatcher, "subscribe").mockResolvedValueOnce({ unsubscribe });
     try {
       const w = new VaultWatcher({ root, receipts: new ReceiptLog(), onChanges: () => {} });

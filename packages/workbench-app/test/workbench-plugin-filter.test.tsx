@@ -6,7 +6,10 @@ import { createRoot } from "react-dom/client";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { WorkbenchApp } from "@huhu/workbench-app";
 
-vi.mock("@huhu/plugin-notes/ui", () => ({ DocumentSessionConnection: () => null, createNotesContributions: () => ({}) }));
+vi.mock("@huhu/plugin-notes/ui", () => ({
+  DocumentSessionConnection: () => null,
+  createNotesContributions: () => ({}),
+}));
 
 function mountWorkbench() {
   const sockets: Socket[] = [];
@@ -24,7 +27,9 @@ function mountWorkbench() {
 
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("WebSocket", Socket);
-  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(prefers-reduced-motion: reduce)" }));
+  vi.stubGlobal("matchMedia", (query: string) =>
+    Object.assign(new EventTarget(), { matches: query === "(prefers-reduced-motion: reduce)" }),
+  );
   vi.useFakeTimers();
   const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900);
   const container = document.createElement("div");
@@ -43,13 +48,22 @@ function mountWorkbench() {
 
 test("桌面首屏、重连和换库等待插件列表，后台刷新保留已确认贡献", async () => {
   const { container, root, sockets, advance } = mountWorkbench();
-  const endpoint: EngineEndpoint = { baseUrl: "http://localhost:4000", vaultId: "vault-a", host: { kind: "desktop", token: "fixture-a" } };
-  const nextVault: EngineEndpoint = { baseUrl: "http://localhost:4002", vaultId: "vault-b", host: { kind: "desktop", token: "fixture-b" } };
+  const endpoint: EngineEndpoint = {
+    baseUrl: "http://localhost:4000",
+    vaultId: "vault-a",
+    host: { kind: "desktop", token: "fixture-a" },
+  };
+  const nextVault: EngineEndpoint = {
+    baseUrl: "http://localhost:4002",
+    vaultId: "vault-b",
+    host: { kind: "desktop", token: "fixture-b" },
+  };
   const board = defaultDashboardBoard();
   board.instances.push({ instanceId: "pinned-ssh", widgetType: "widget:ssh:hosts", config: {}, hidden: false });
   board.layout.push({ instanceId: "pinned-ssh", x: 3, y: 4, w: 3, h: 3 });
   const response = (data: unknown) => new Response(JSON.stringify({ ok: true, data }));
-  const pluginRequests: { baseUrl: string; signal: AbortSignal | null | undefined; respond(data: unknown): void }[] = [];
+  const pluginRequests: { baseUrl: string; signal: AbortSignal | null | undefined; respond(data: unknown): void }[] =
+    [];
   const calls: string[] = [];
   const activeSsh = [
     { id: "tasks", runtimeState: "active", desiredEnabled: true, title: "任务" },
@@ -60,10 +74,14 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
     { id: "ssh", runtimeState: "inactive", desiredEnabled: false, title: "远程连接" },
     { id: "ledger", runtimeState: "active", desiredEnabled: true, title: "账本" },
   ];
-  const coldSsh = [{ id: "ssh", runtimeState: "inactive", desiredEnabled: true, reasonCode: "awaiting-activation", title: "远程连接" }, activeSsh[2]!];
+  const coldSsh = [
+    { id: "ssh", runtimeState: "inactive", desiredEnabled: true, reasonCode: "awaiting-activation", title: "远程连接" },
+    activeSsh[2]!,
+  ];
   vi.stubGlobal("fetch", (url: string, options?: RequestInit) => {
     const { origin, pathname } = new URL(url);
-    if (pathname === "/api/v1/capabilities") return Promise.resolve(new Response(JSON.stringify([{ name: "ssh.hosts.list" }, { name: "tasks.create" }])));
+    if (pathname === "/api/v1/capabilities")
+      return Promise.resolve(new Response(JSON.stringify([{ name: "ssh.hosts.list" }, { name: "tasks.create" }])));
     const { capability } = JSON.parse(String(options?.body)) as { capability: string };
     calls.push(capability);
     if (capability === "plugins.list") {
@@ -71,11 +89,28 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
         pluginRequests.push({ baseUrl: origin, signal: options?.signal, respond: (data) => resolve(response(data)) });
       });
     }
-    if (capability === "home.dashboard.get") return Promise.resolve(response({ vaultId: origin === nextVault.baseUrl ? nextVault.vaultId : endpoint.vaultId, board, writable: true, source: "stored" }));
-    if (capability === "vault.info") return Promise.resolve(response({ name: "测试 Vault", readOnly: origin === nextVault.baseUrl }));
-    if (capability === "settings.get") return Promise.resolve(response({ appearance: origin === nextVault.baseUrl ? { mode: "dark", density: "touch" } : { mode: "light", density: "compact" } }));
+    if (capability === "home.dashboard.get")
+      return Promise.resolve(
+        response({
+          vaultId: origin === nextVault.baseUrl ? nextVault.vaultId : endpoint.vaultId,
+          board,
+          writable: true,
+          source: "stored",
+        }),
+      );
+    if (capability === "vault.info")
+      return Promise.resolve(response({ name: "测试 Vault", readOnly: origin === nextVault.baseUrl }));
+    if (capability === "settings.get")
+      return Promise.resolve(
+        response({
+          appearance:
+            origin === nextVault.baseUrl ? { mode: "dark", density: "touch" } : { mode: "light", density: "compact" },
+        }),
+      );
     if (capability === "ssh.hosts.list") return Promise.resolve(response([]));
-    return Promise.resolve(new Response(JSON.stringify({ ok: false, error: { code: "NOT_FOUND", message: capability } })));
+    return Promise.resolve(
+      new Response(JSON.stringify({ ok: false, error: { code: "NOT_FOUND", message: capability } })),
+    );
   });
   const show = (target: EngineEndpoint) =>
     act(async () => {
@@ -119,7 +154,14 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
 
   const pluginEvent = (seq: number) =>
     act(async () => {
-      sockets[0]!.onmessage?.({ data: JSON.stringify({ type: "entity.changed", vaultId: endpoint.vaultId, seq, payload: { kind: "plugins", id: "ssh", op: "updated" } }) });
+      sockets[0]!.onmessage?.({
+        data: JSON.stringify({
+          type: "entity.changed",
+          vaultId: endpoint.vaultId,
+          seq,
+          payload: { kind: "plugins", id: "ssh", op: "updated" },
+        }),
+      });
       await advance();
     });
   await pluginEvent(1);
@@ -164,9 +206,17 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
   expect(document.documentElement.dataset).toMatchObject({ mode: "dark", density: "touch" });
 });
 
-const a1 = { baseUrl: "http://localhost:4101", vaultId: "draft-a", host: { kind: "desktop", token: "test-a1" } } as const;
+const a1 = {
+  baseUrl: "http://localhost:4101",
+  vaultId: "draft-a",
+  host: { kind: "desktop", token: "test-a1" },
+} as const;
 const b = { baseUrl: "http://localhost:4102", vaultId: "draft-b", host: { kind: "desktop", token: "test-b" } } as const;
-const a2 = { baseUrl: "http://localhost:4103", vaultId: "draft-a", host: { kind: "desktop", token: "test-a2" } } as const;
+const a2 = {
+  baseUrl: "http://localhost:4103",
+  vaultId: "draft-a",
+  host: { kind: "desktop", token: "test-a2" },
+} as const;
 const resource = "tasks-quick/next";
 const draftKey = (vaultId: string, name = resource) => JSON.stringify([vaultId, name]);
 const switchAllowed = () => checkExitParticipants(localExitRequest("vault"));
@@ -191,8 +241,22 @@ async function failedQuickDraft() {
   const { root, sockets, advance } = mountWorkbench();
   const board = { ...defaultDashboardBoard(), instances: [], layout: [] };
   const values = new Map([[draftKey(b.vaultId), "B 的原值"]]);
-  const calls: { origin: string; capability: string; input: { resource: string; value: string }; idempotencyKey?: string }[] = [];
-  const state = { active: true, awaiting: false, readOnly: false, writable: true, listError: false, reject: true, list: undefined as Promise<void> | undefined, write: undefined as Promise<void> | undefined };
+  const calls: {
+    origin: string;
+    capability: string;
+    input: { resource: string; value: string };
+    idempotencyKey?: string;
+  }[] = [];
+  const state = {
+    active: true,
+    awaiting: false,
+    readOnly: false,
+    writable: true,
+    listError: false,
+    reject: true,
+    list: undefined as Promise<void> | undefined,
+    write: undefined as Promise<void> | undefined,
+  };
   const close = vi.fn();
   let path = "";
   vi.stubGlobal("huhuHost", { vault: { state: async () => ({ path, readOnly: state.readOnly, recent: [] }), close } });
@@ -202,7 +266,8 @@ async function failedQuickDraft() {
     const { origin, pathname } = new URL(url);
     const endpoint = [a1, b, a2].find((candidate) => candidate.baseUrl === origin)!;
     const { vaultId } = endpoint;
-    if (new Headers(options.headers).get("authorization") !== "Bearer " + endpoint.host.token) throw new Error("错误的桌面连接");
+    if (new Headers(options.headers).get("authorization") !== "Bearer " + endpoint.host.token)
+      throw new Error("错误的桌面连接");
     if (pathname === "/api/v1/capabilities") {
       const names = ["tasks.create", "tasks.drafts.read", ...(state.writable ? ["tasks.drafts.write"] : [])];
       return new Response(JSON.stringify(names.map((name) => ({ name }))));
@@ -212,17 +277,32 @@ async function failedQuickDraft() {
     if (capability === "plugins.list") {
       await state.list;
       if (state.listError) throw new Error("无法确认插件列表");
-      return ok([{ id: "tasks", title: "任务", desiredEnabled: state.active || state.awaiting, runtimeState: state.active ? "active" : "inactive", ...(state.awaiting && { reasonCode: "awaiting-activation" }) }]);
+      return ok([
+        {
+          id: "tasks",
+          title: "任务",
+          desiredEnabled: state.active || state.awaiting,
+          runtimeState: state.active ? "active" : "inactive",
+          ...(state.awaiting && { reasonCode: "awaiting-activation" }),
+        },
+      ]);
     }
     if (capability === "home.dashboard.get") return ok({ vaultId, board, writable: true, source: "stored" });
     if (capability === "vault.info") return ok({ name: vaultId, readOnly: state.readOnly });
     if (capability === "settings.get") return ok({ dateTime: { zone: "Asia/Taipei" } });
     if (capability === "tasks.list") return ok([]);
-    if (capability === "tasks.folders.list") return ok({ root: { id: null, openCount: 0, directOpenCount: 0 }, treeVersion: "v1", folders: [] });
+    if (capability === "tasks.folders.list")
+      return ok({ root: { id: null, openCount: 0, directOpenCount: 0 }, treeVersion: "v1", folders: [] });
     if (capability === "tasks.drafts.read") return ok({ value: values.get(draftKey(vaultId, input.resource)) ?? null });
     if (capability === "tasks.drafts.write") {
       await state.write;
-      if (state.reject) return new Response(JSON.stringify({ ok: false, error: { code: "INTERNAL", message: "拒绝写入", details: { outcome: "not-accepted" } } }));
+      if (state.reject)
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            error: { code: "INTERNAL", message: "拒绝写入", details: { outcome: "not-accepted" } },
+          }),
+        );
       values.set(draftKey(vaultId, input.resource), input.value);
       return ok({ saved: true });
     }
@@ -231,15 +311,33 @@ async function failedQuickDraft() {
   const tick = (ms?: number) => act(() => advance(ms));
   const show = async (endpoint: EngineEndpoint | null, vaultId = endpoint?.vaultId) => {
     if (vaultId) path = "/vaults/" + vaultId;
-    await act(async () => root.render(<WorkbenchApp key={path} endpoint={endpoint} state={endpoint ? "ready" : "crashed"} onVaultChange={onVaultChange} />));
+    await act(async () =>
+      root.render(
+        <WorkbenchApp
+          key={path}
+          endpoint={endpoint}
+          state={endpoint ? "ready" : "crashed"}
+          onVaultChange={onVaultChange}
+        />,
+      ),
+    );
     if (endpoint) sockets.at(-1)!.onopen?.();
     await tick();
     await tick();
   };
   let seq = 0;
   const refresh = async () => {
-    sockets.at(-1)!.onmessage?.({ data: JSON.stringify({ type: "plugin.stateChanged", vaultId: a2.vaultId, seq: ++seq, payload: { id: "tasks" } }) });
-    sockets.at(-1)!.onmessage?.({ data: JSON.stringify({ type: "vault.dirChanged", vaultId: a2.vaultId, seq: ++seq, payload: {} }) });
+    sockets.at(-1)!.onmessage?.({
+      data: JSON.stringify({
+        type: "plugin.stateChanged",
+        vaultId: a2.vaultId,
+        seq: ++seq,
+        payload: { id: "tasks" },
+      }),
+    });
+    sockets.at(-1)!.onmessage?.({
+      data: JSON.stringify({ type: "vault.dirChanged", vaultId: a2.vaultId, seq: ++seq, payload: {} }),
+    });
     await tick();
     await tick();
   };
@@ -275,13 +373,21 @@ async function failedQuickDraft() {
     const requests = recovery();
     if (panel) {
       expect((get("task-quick-title") as HTMLInputElement).value).toBe("待补写的最新版");
-      expect(requests.filter(({ capability }) => capability === "tasks.drafts.read")).toEqual([{ origin: a2.baseUrl, capability: "tasks.drafts.read", input: { resource } }]);
+      expect(requests.filter(({ capability }) => capability === "tasks.drafts.read")).toEqual([
+        { origin: a2.baseUrl, capability: "tasks.drafts.read", input: { resource } },
+      ]);
     } else {
       expectHome();
       expect(requests.filter(({ capability }) => capability === "tasks.drafts.read")).toEqual([]);
     }
-    expect(requests.filter(({ capability }) => capability === "tasks.drafts.write")).toEqual(Array(count).fill(expected));
-    expect(calls.some(({ capability }) => ["tasks.create", "tasks.update", "automations.plans.createUser"].includes(capability))).toBe(false);
+    expect(requests.filter(({ capability }) => capability === "tasks.drafts.write")).toEqual(
+      Array(count).fill(expected),
+    );
+    expect(
+      calls.some(({ capability }) =>
+        ["tasks.create", "tasks.update", "automations.plans.createUser"].includes(capability),
+      ),
+    ).toBe(false);
   }
   const reconnect = async () => {
     await act(async () => {
@@ -351,34 +457,43 @@ test("已处 B 可切回 A，全新首页等列表确认后立即补写最新值
   expectHome();
 });
 
-test.each(["停用", "等待激活", "只读", "撤销写权限", "插件列表读取失败"])("首页%s期间无补写，恢复后立即尝试，再次失去资格会撤销定时重试", async (mode) => {
-  const { show, tick, state, recovery, expected, refresh, confirmed } = await failedQuickDraft();
-  await show(b);
-  expect(await switchAllowed()).toBe(true);
-  const unavailable = { active: mode !== "停用" && mode !== "等待激活", awaiting: mode === "等待激活", readOnly: mode === "只读", writable: mode !== "撤销写权限", listError: mode === "插件列表读取失败" };
-  const available = { active: true, awaiting: false, readOnly: false, writable: true, listError: false };
-  Object.assign(state, unavailable);
-  await show(a2);
-  await tick(3100);
-  expectHome();
-  expect(recovery()).toEqual([]);
-  expect(await switchAllowed()).toBe(false);
-  expect(await closeAllowed()).toBe(false);
-  Object.assign(state, available);
-  await refresh();
-  expect(recovery()).toEqual([expected]);
-  Object.assign(state, unavailable);
-  await refresh();
-  await tick(3100);
-  expect(recovery()).toEqual([expected]);
-  expect(await switchAllowed()).toBe(false);
-  expect(await closeAllowed()).toBe(false);
-  Object.assign(state, available);
-  state.reject = false;
-  await refresh();
-  await confirmed(2);
-  expectHome();
-});
+test.each(["停用", "等待激活", "只读", "撤销写权限", "插件列表读取失败"])(
+  "首页%s期间无补写，恢复后立即尝试，再次失去资格会撤销定时重试",
+  async (mode) => {
+    const { show, tick, state, recovery, expected, refresh, confirmed } = await failedQuickDraft();
+    await show(b);
+    expect(await switchAllowed()).toBe(true);
+    const unavailable = {
+      active: mode !== "停用" && mode !== "等待激活",
+      awaiting: mode === "等待激活",
+      readOnly: mode === "只读",
+      writable: mode !== "撤销写权限",
+      listError: mode === "插件列表读取失败",
+    };
+    const available = { active: true, awaiting: false, readOnly: false, writable: true, listError: false };
+    Object.assign(state, unavailable);
+    await show(a2);
+    await tick(3100);
+    expectHome();
+    expect(recovery()).toEqual([]);
+    expect(await switchAllowed()).toBe(false);
+    expect(await closeAllowed()).toBe(false);
+    Object.assign(state, available);
+    await refresh();
+    expect(recovery()).toEqual([expected]);
+    Object.assign(state, unavailable);
+    await refresh();
+    await tick(3100);
+    expect(recovery()).toEqual([expected]);
+    expect(await switchAllowed()).toBe(false);
+    expect(await closeAllowed()).toBe(false);
+    Object.assign(state, available);
+    state.reject = false;
+    await refresh();
+    await confirmed(2);
+    expectHome();
+  },
+);
 
 test("同一客户端的普通刷新不重复补写，事件流断开暂停，插件列表重新确认立即唤醒", async () => {
   const { show, tick, state, recovery, expected, refresh, reconnect, confirmed } = await failedQuickDraft();

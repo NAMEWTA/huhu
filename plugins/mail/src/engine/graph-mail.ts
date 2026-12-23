@@ -21,7 +21,11 @@ const deltaItem = z.object({
   isRead: z.boolean().optional(),
   isDraft: z.boolean().optional(),
 });
-const deltaPage = z.object({ value: z.array(deltaItem).max(1000), "@odata.nextLink": graphDeltaLink.optional(), "@odata.deltaLink": graphDeltaLink.optional() });
+const deltaPage = z.object({
+  value: z.array(deltaItem).max(1000),
+  "@odata.nextLink": graphDeltaLink.optional(),
+  "@odata.deltaLink": graphDeltaLink.optional(),
+});
 const fullItem = deltaItem.required({ receivedDateTime: true, parentFolderId: true, isRead: true, isDraft: true });
 const inboxPage = z.object({
   value: z.array(fullItem).max(1000),
@@ -69,7 +73,9 @@ export const graphPending = z
   )
   .max(IMAP_WINDOW);
 type PendingSource = z.infer<typeof graphPending>[number];
-export type GraphRow = { id: string; seen: boolean; added?: true; confirmed?: true | undefined; bytes?: Buffer; receivedAt?: string } | { id: string; removed: true };
+export type GraphRow =
+  | { id: string; seen: boolean; added?: true; confirmed?: true | undefined; bytes?: Buffer; receivedAt?: string }
+  | { id: string; removed: true };
 type NoticeEvidence = { arrived: boolean; seen: boolean };
 type IdentityEvidence = { historicalIds: ReadonlySet<string>; removedIds: ReadonlySet<string> };
 export type GraphPage = IdentityEvidence & {
@@ -108,7 +114,12 @@ const maxSourceBytes = 12 * 1024 * 1024;
 class GraphResponseTooLarge extends Error {}
 class GraphDeltaExpired extends Error {}
 
-export async function graphRequest(url: URL | string, token: string, signal: AbortSignal, init?: { method: "POST"; body: string; headers: Record<string, string> }) {
+export async function graphRequest(
+  url: URL | string,
+  token: string,
+  signal: AbortSignal,
+  init?: { method: "POST"; body: string; headers: Record<string, string> },
+) {
   return fetch(url, {
     ...init,
     redirect: "error",
@@ -157,7 +168,13 @@ export async function probeGraphInbox(endpoint: string, token: string, signal: A
   return z.object({ id: graphNativeId }).parse(JSON.parse((await readBytes(response, 32 * 1024)).toString("utf8"))).id;
 }
 
-export async function readGraphDelta(endpoint: string, token: string, inbox: string, previous: GraphSyncInput | undefined, request: AbortSignal): Promise<GraphPage | GraphCheckpoint> {
+export async function readGraphDelta(
+  endpoint: string,
+  token: string,
+  inbox: string,
+  previous: GraphSyncInput | undefined,
+  request: AbortSignal,
+): Promise<GraphPage | GraphCheckpoint> {
   const removedIds = new Set<string>();
   const historicalIds = new Set<string>();
   const stopAfter = Date.now() + 50_000;
@@ -169,9 +186,20 @@ export async function readGraphDelta(endpoint: string, token: string, inbox: str
 
   function inboxLink(link: string, delta = true) {
     const url = new URL(link);
-    const collection = /^\/mailfolders(?:\/([^/]+)|\((?:'|%27)([^/]+?)(?:'|%27)\))\/messages(\/delta)?$/i.exec(url.pathname.slice(root.length));
+    const collection = /^\/mailfolders(?:\/([^/]+)|\((?:'|%27)([^/]+?)(?:'|%27)\))\/messages(\/delta)?$/i.exec(
+      url.pathname.slice(root.length),
+    );
     const folder = collection?.[1] ?? collection?.[2];
-    if (url.origin !== initial.origin || !url.pathname.toLowerCase().startsWith(root) || !folder || Boolean(collection?.[3]) !== delta || !isThisInbox(decodeURIComponent(folder)) || url.username || url.password || url.hash)
+    if (
+      url.origin !== initial.origin ||
+      !url.pathname.toLowerCase().startsWith(root) ||
+      !folder ||
+      Boolean(collection?.[3]) !== delta ||
+      !isThisInbox(decodeURIComponent(folder)) ||
+      url.username ||
+      url.password ||
+      url.hash
+    )
       throw new GraphMailError("graph-api-unavailable");
     return link;
   }
@@ -193,7 +221,8 @@ export async function readGraphDelta(endpoint: string, token: string, inbox: str
     throw new GraphMailError("graph-api-unavailable");
   }
 
-  const removed = (item: DeltaItem) => Boolean(item["@removed"] || item.isDraft || (item.parentFolderId && !isThisInbox(item.parentFolderId)));
+  const removed = (item: DeltaItem) =>
+    Boolean(item["@removed"] || item.isDraft || (item.parentFolderId && !isThisInbox(item.parentFolderId)));
 
   function mergeChange(old: DeltaChange | undefined, item: DeltaItem): DeltaChange {
     if (!old) return item;
@@ -217,7 +246,11 @@ export async function readGraphDelta(endpoint: string, token: string, inbox: str
     return item;
   }
 
-  async function inboxWindow(excluded: ReadonlySet<string>, needsLookup: (id: string) => boolean, previous?: InboxProgress): Promise<{ entries: Map<string, DeltaItem> } | { progress: InboxProgress }> {
+  async function inboxWindow(
+    excluded: ReadonlySet<string>,
+    needsLookup: (id: string) => boolean,
+    previous?: InboxProgress,
+  ): Promise<{ entries: Map<string, DeltaItem> } | { progress: InboxProgress }> {
     const start = new URL(`${endpoint}/${inboxPath}`);
     start.search = new URLSearchParams({ ...metadata, $top: String(IMAP_WINDOW) }).toString();
     const entries = new Map(previous?.entries.map((item) => [item.id, item] as const));
@@ -252,7 +285,10 @@ export async function readGraphDelta(endpoint: string, token: string, inbox: str
     }
   }
 
-  async function pages(input: GraphSyncInput | undefined, recovery?: z.infer<typeof graphRecovery>): Promise<DeltaBatch | GraphCheckpoint> {
+  async function pages(
+    input: GraphSyncInput | undefined,
+    recovery?: z.infer<typeof graphRecovery>,
+  ): Promise<DeltaBatch | GraphCheckpoint> {
     // Replay older checkpoints from the committed cursor to recover trimmed identity evidence.
     const stored = input?.progress;
     const progress = stored && "next" in stored && stored.mergeVersion === evidenceVersion ? stored : undefined;
@@ -281,27 +317,48 @@ export async function readGraphDelta(endpoint: string, token: string, inbox: str
         changes.set(item.id, mergeChange(changes.get(item.id), item));
       }
       // Keep one additional window of candidate evidence in case later removals expose those arrivals.
-      const candidates = [...changes.values()].filter((item) => !cached?.has(item.id) && !removed(item)).sort((a, b) => receivedTime(b) - receivedTime(a) || a.id.localeCompare(b.id));
+      const candidates = [...changes.values()]
+        .filter((item) => !cached?.has(item.id) && !removed(item))
+        .sort((a, b) => receivedTime(b) - receivedTime(a) || a.id.localeCompare(b.id));
       if (candidates.length > IMAP_WINDOW) reconcile = true;
-      const tombstones = [...changes.values()].filter((item) => !cached?.has(item.id) && removed(item)).sort((a, b) => (a.id === b.id ? 0 : a.id < b.id ? -1 : 1));
+      const tombstones = [...changes.values()]
+        .filter((item) => !cached?.has(item.id) && removed(item))
+        .sort((a, b) => (a.id === b.id ? 0 : a.id < b.id ? -1 : 1));
       // IDs at or above this bound may have lost an earlier removal during compaction.
       const firstDiscarded = tombstones[IMAP_WINDOW]?.id;
       if (firstDiscarded && (!discardedRemovalFrom || firstDiscarded < discardedRemovalFrom)) {
         discardedRemovalFrom = firstDiscarded;
       }
-      const retained = new Set([...candidates.slice(0, 2 * IMAP_WINDOW), ...tombstones.slice(0, IMAP_WINDOW)].map(({ id }) => id));
+      const retained = new Set(
+        [...candidates.slice(0, 2 * IMAP_WINDOW), ...tombstones.slice(0, IMAP_WINDOW)].map(({ id }) => id),
+      );
       for (const id of changes.keys()) if (!cached?.has(id) && !retained.has(id)) changes.delete(id);
       const { "@odata.nextLink": next, "@odata.deltaLink": end } = data;
       if (end && !next) {
         reconcile ||= candidates.some(({ receivedDateTime, isRead }) => !receivedDateTime || isRead === undefined);
-        return { cursor: inboxLink(end), changes, reconcile, discardedRemovalFrom, initial: completeScan, ...(reason && { recovery: reason }) };
+        return {
+          cursor: inboxLink(end),
+          changes,
+          reconcile,
+          discardedRemovalFrom,
+          initial: completeScan,
+          ...(reason && { recovery: reason }),
+        };
       }
       if (!next || end) throw new GraphMailError("graph-api-unavailable");
       link = inboxLink(next);
       if (visited.has(link)) throw new GraphMailError("graph-api-unavailable");
     }
     return {
-      progress: { next: link, changes: [...changes.values()], reconcile, discardedRemovalFrom, initial: completeScan, mergeVersion: evidenceVersion, ...(reason && { recovery: reason }) },
+      progress: {
+        next: link,
+        changes: [...changes.values()],
+        reconcile,
+        discardedRemovalFrom,
+        initial: completeScan,
+        mergeVersion: evidenceVersion,
+        ...(reason && { recovery: reason }),
+      },
       removedIds,
       historicalIds,
     };
@@ -313,7 +370,10 @@ export async function readGraphDelta(endpoint: string, token: string, inbox: str
       // Reserve room for a whole legal MIME source before issuing its request.
       if (remaining < MAX_IMAP_SOURCE_BYTES || Date.now() >= stopAfter) return candidates.slice(index);
       try {
-        const response = await get(new URL(`${endpoint}/${inboxPath}/${encodeURIComponent(candidate.id)}/$value`), false);
+        const response = await get(
+          new URL(`${endpoint}/${inboxPath}/${encodeURIComponent(candidate.id)}/$value`),
+          false,
+        );
         const bytes = response && (await readBytes(response, MAX_IMAP_SOURCE_BYTES));
         if (!bytes?.length) continue;
         remaining -= bytes.length;
@@ -326,7 +386,10 @@ export async function readGraphDelta(endpoint: string, token: string, inbox: str
     return [];
   }
 
-  async function round(input?: GraphSyncInput, recovery?: z.infer<typeof graphRecovery>): Promise<GraphPage | GraphCheckpoint> {
+  async function round(
+    input?: GraphSyncInput,
+    recovery?: z.infer<typeof graphRecovery>,
+  ): Promise<GraphPage | GraphCheckpoint> {
     if (input?.cursor && input.pending?.length) {
       const rows: GraphRow[] = [];
       const pending = await loadSources(input.pending, rows);
@@ -340,7 +403,9 @@ export async function readGraphDelta(endpoint: string, token: string, inbox: str
         arrivalWatermark: input.arrivalWatermark,
         removedIds,
         historicalIds,
-        noticeEvidence: new Map(rows.flatMap((row) => ("added" in row && row.added ? [[row.id, { arrived: true, seen: row.seen }]] : []))),
+        noticeEvidence: new Map(
+          rows.flatMap((row) => ("added" in row && row.added ? [[row.id, { arrived: true, seen: row.seen }]] : [])),
+        ),
       };
     }
     const stored = input?.progress;
@@ -372,7 +437,10 @@ export async function readGraphDelta(endpoint: string, token: string, inbox: str
       removedIds,
       historicalIds,
     });
-    const couldHaveDiscardedRemoval = (id: string) => batch.discardedRemovalFrom !== undefined && (batch.initial || !input?.cached.has(id)) && id >= batch.discardedRemovalFrom;
+    const couldHaveDiscardedRemoval = (id: string) =>
+      batch.discardedRemovalFrom !== undefined &&
+      (batch.initial || !input?.cached.has(id)) &&
+      id >= batch.discardedRemovalFrom;
     for (const change of batch.changes.values()) {
       const { id } = change;
       if (verified.has(id) || (!change.verify && (removed(change) || !couldHaveDiscardedRemoval(id)))) continue;
@@ -401,7 +469,13 @@ export async function readGraphDelta(endpoint: string, token: string, inbox: str
         resolved.set(id, item);
       }
     }
-    const window = batch.reconcile ? await inboxWindow(excluded, (id) => !batch.changes.has(id) && couldHaveDiscardedRemoval(id), verification?.inbox) : { entries: new Map<string, DeltaItem>() };
+    const window = batch.reconcile
+      ? await inboxWindow(
+          excluded,
+          (id) => !batch.changes.has(id) && couldHaveDiscardedRemoval(id),
+          verification?.inbox,
+        )
+      : { entries: new Map<string, DeltaItem>() };
     if ("progress" in window) return checkpoint(window.progress);
     const { entries } = window;
     for (const [id, item] of resolved) {
@@ -433,7 +507,18 @@ export async function readGraphDelta(endpoint: string, token: string, inbox: str
     }
     candidates.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt) || a.id.localeCompare(b.id));
     const pending = await loadSources(candidates.slice(0, IMAP_WINDOW), rows);
-    return { cursor: batch.cursor, rows, initial: batch.initial, ...(batch.recovery && { recovery: batch.recovery }), pending, awaitingDelta, arrivalWatermark, removedIds, historicalIds, noticeEvidence };
+    return {
+      cursor: batch.cursor,
+      rows,
+      initial: batch.initial,
+      ...(batch.recovery && { recovery: batch.recovery }),
+      pending,
+      awaitingDelta,
+      arrivalWatermark,
+      removedIds,
+      historicalIds,
+      noticeEvidence,
+    };
   }
 
   try {

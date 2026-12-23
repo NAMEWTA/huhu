@@ -1,12 +1,26 @@
 import { randomUUID } from "node:crypto";
 import { checkLedgerReference, errors, ledgerBusinessDate } from "@huhu/contracts";
 import type { z } from "zod";
-import type { Budget, BudgetDetail, BudgetDetailQuery, BudgetOverview, BudgetQuery, CopyBudgetResult, CopyBudgets, SaveBudgets } from "../shared/budgets.js";
+import type {
+  Budget,
+  BudgetDetail,
+  BudgetDetailQuery,
+  BudgetOverview,
+  BudgetQuery,
+  CopyBudgetResult,
+  CopyBudgets,
+  SaveBudgets,
+} from "../shared/budgets.js";
 import { calendarMonth, reportPeriods } from "../shared/reports.js";
 import { filteredRecords, recordView } from "./records.js";
 import type { BookState, LedgerStore } from "./store.js";
 
-const key = ({ name, ...definition }: Budget["definition"]) => JSON.stringify([definition.type, definition.type === "fixed" ? definition.month : null, name.normalize("NFKC").toLowerCase()]);
+const key = ({ name, ...definition }: Budget["definition"]) =>
+  JSON.stringify([
+    definition.type,
+    definition.type === "fixed" ? definition.month : null,
+    name.normalize("NFKC").toLowerCase(),
+  ]);
 
 export function readBudget(state: BookState, id: string) {
   const budget = state.budgets.find((row) => row.id === id && row.bookId === state.book.id);
@@ -52,7 +66,9 @@ export function removeBudget(state: BookState, id: string) {
 }
 
 export function copyBudgets(state: BookState, { source, targets }: z.infer<typeof CopyBudgets>): CopyBudgetResult {
-  const originals = state.budgets.flatMap(({ definition }) => (definition.type === "fixed" && definition.month === source ? [definition] : []));
+  const originals = state.budgets.flatMap(({ definition }) =>
+    definition.type === "fixed" && definition.month === source ? [definition] : [],
+  );
   const names = new Map(state.budgets.map((budget) => [key(budget.definition), budget.id]));
   const result: CopyBudgetResult = { created: 0, skipped: [] };
   for (const month of targets) {
@@ -77,10 +93,13 @@ function selectPeriod(state: BookState, { year, month, currency }: z.infer<typeo
   const { from, to } = month ? calendarMonth(year + "-" + month) : { from: year + "-01-01", to: year + "-12-31" };
   const budgets = state.budgets.filter(({ definition }) => {
     if (currency && definition.currency !== currency) return false;
-    if (definition.type === "fixed") return month ? definition.month === year + "-" + month : definition.month.startsWith(year + "-");
+    if (definition.type === "fixed")
+      return month ? definition.month === year + "-" + month : definition.month.startsWith(year + "-");
     return (!definition.from || definition.from <= to) && (!definition.to || definition.to >= from);
   });
-  const records = filteredRecords(state, { from, to, currency, offset: false }).flatMap((record) => (record.type === "transfer" ? [] : [{ record, date: ledgerBusinessDate(record.occurredAt, state.zone) }]));
+  const records = filteredRecords(state, { from, to, currency, offset: false }).flatMap((record) =>
+    record.type === "transfer" ? [] : [{ record, date: ledgerBusinessDate(record.occurredAt, state.zone) }],
+  );
   return { budgets, records, from, to };
 }
 
@@ -89,24 +108,50 @@ function match({ definition }: Budget, records: ReturnType<typeof selectPeriod>[
     const categories = new Set(definition.categoryIds);
     return records.filter(
       ({ record, date }) =>
-        record.currency === definition.currency && record.type === definition.direction && date.startsWith(definition.month + "-") && (categories.size === 0 || (record.categoryId !== null && categories.has(record.categoryId))),
+        record.currency === definition.currency &&
+        record.type === definition.direction &&
+        date.startsWith(definition.month + "-") &&
+        (categories.size === 0 || (record.categoryId !== null && categories.has(record.categoryId))),
     );
   }
   const tags = new Set(definition.tagIds);
   return records.filter(
-    ({ record, date }) => record.currency === definition.currency && record.type === "expense" && (!definition.from || date >= definition.from) && (!definition.to || date <= definition.to) && record.tagIds.some((id) => tags.has(id)),
+    ({ record, date }) =>
+      record.currency === definition.currency &&
+      record.type === "expense" &&
+      (!definition.from || date >= definition.from) &&
+      (!definition.to || date <= definition.to) &&
+      record.tagIds.some((id) => tags.has(id)),
   );
 }
 
-const amounts = (limit: bigint, actual: bigint) => ({ limitMinor: limit.toString(), actualMinor: actual.toString(), remainingMinor: (limit - actual).toString() });
-const actualAmount = (matched: ReturnType<typeof match>) => matched.reduce((sum, { record }) => sum + BigInt(record.amountMinor), 0n);
+const amounts = (limit: bigint, actual: bigint) => ({
+  limitMinor: limit.toString(),
+  actualMinor: actual.toString(),
+  remainingMinor: (limit - actual).toString(),
+});
+const actualAmount = (matched: ReturnType<typeof match>) =>
+  matched.reduce((sum, { record }) => sum + BigInt(record.amountMinor), 0n);
 
-export function expenseBudgetTotals(state: BookState, rows: ReturnType<typeof match>, currency: string, from: string, to: string) {
+export function expenseBudgetTotals(
+  state: BookState,
+  rows: ReturnType<typeof match>,
+  currency: string,
+  from: string,
+  to: string,
+) {
   let budgetLimit = 0n;
   let budgetActual = 0n;
   for (const budget of state.budgets) {
     const { definition } = budget;
-    if (definition.type !== "fixed" || definition.direction !== "expense" || definition.currency !== currency || definition.month < from.slice(0, 7) || definition.month > to.slice(0, 7)) continue;
+    if (
+      definition.type !== "fixed" ||
+      definition.direction !== "expense" ||
+      definition.currency !== currency ||
+      definition.month < from.slice(0, 7) ||
+      definition.month > to.slice(0, 7)
+    )
+      continue;
     budgetLimit += BigInt(definition.limitMinor);
     budgetActual += actualAmount(match(budget, rows));
   }
@@ -122,7 +167,11 @@ export function budgetOverview(state: BookState, query: z.infer<typeof BudgetQue
     const matched = match(budget, records);
     const limit = BigInt(definition.limitMinor);
     const actual = actualAmount(matched);
-    const bucket = { type: definition.type, direction: definition.type === "fixed" ? definition.direction : "expense", currency: definition.currency } as const;
+    const bucket = {
+      type: definition.type,
+      direction: definition.type === "fixed" ? definition.direction : "expense",
+      currency: definition.currency,
+    } as const;
     const groupKey = JSON.stringify(bucket);
     const group = groups.get(groupKey) ?? { bucket, limit: 0n, actual: 0n };
     // Each configured budget contributes its own progress, even when different budgets overlap.
@@ -131,15 +180,30 @@ export function budgetOverview(state: BookState, query: z.infer<typeof BudgetQue
     groups.set(groupKey, group);
     return { ...budget, ...amounts(limit, actual), count: matched.length };
   });
-  return { revision: state.book.revision, budgets: rows, totals: [...groups.values()].map(({ bucket, limit, actual }) => ({ ...bucket, ...amounts(limit, actual) })) };
+  return {
+    revision: state.book.revision,
+    budgets: rows,
+    totals: [...groups.values()].map(({ bucket, limit, actual }) => ({ ...bucket, ...amounts(limit, actual) })),
+  };
 }
 
-export function budgetDetail(store: LedgerStore, state: BookState, query: z.infer<typeof BudgetDetailQuery>): BudgetDetail {
+export function budgetDetail(
+  store: LedgerStore,
+  state: BookState,
+  query: z.infer<typeof BudgetDetailQuery>,
+): BudgetDetail {
   const budget = readBudget(state, query.budgetId);
   const { budgets, records, from, to } = selectPeriod(state, query);
   const matched = budgets.includes(budget) ? match(budget, records) : [];
   const { page, pageSize, slice } = query;
-  const filtered = slice ? matched.filter(({ record, date }) => (!slice.from || date >= slice.from) && (!slice.to || date <= slice.to) && (slice.categoryId === undefined || record.categoryId === slice.categoryId)) : matched;
+  const filtered = slice
+    ? matched.filter(
+        ({ record, date }) =>
+          (!slice.from || date >= slice.from) &&
+          (!slice.to || date <= slice.to) &&
+          (slice.categoryId === undefined || record.categoryId === slice.categoryId),
+      )
+    : matched;
   const names = new Map(state.dictionary.filter(({ kind }) => kind === "category").map(({ id, name }) => [id, name]));
   function distributions(rows: typeof matched) {
     const totals = new Map<string | null, bigint>();
@@ -147,7 +211,11 @@ export function budgetDetail(store: LedgerStore, state: BookState, query: z.infe
       record: { categoryId, amountMinor },
     } of rows)
       totals.set(categoryId, (totals.get(categoryId) ?? 0n) + BigInt(amountMinor));
-    return [...totals].map(([id, amount]) => ({ id, label: id ? (names.get(id) ?? "已移除的分类") : "未分类", amountMinor: amount.toString() }));
+    return [...totals].map(([id, amount]) => ({
+      id,
+      label: id ? (names.get(id) ?? "已移除的分类") : "未分类",
+      amountMinor: amount.toString(),
+    }));
   }
   const daily = query.month !== undefined;
   const grouped = new Map<string, typeof matched>();
@@ -167,6 +235,9 @@ export function budgetDetail(store: LedgerStore, state: BookState, query: z.infe
     rows: filtered.slice(start, start + pageSize).map(({ record }) => recordView(store, state, record, false)),
     filteredCount: filtered.length,
     categories: distributions(matched),
-    periods: reportPeriods(from, to, daily).map((period) => ({ ...period, categories: distributions(grouped.get(daily ? period.from : period.from.slice(0, 7)) ?? []) })),
+    periods: reportPeriods(from, to, daily).map((period) => ({
+      ...period,
+      categories: distributions(grouped.get(daily ? period.from : period.from.slice(0, 7)) ?? []),
+    })),
   };
 }

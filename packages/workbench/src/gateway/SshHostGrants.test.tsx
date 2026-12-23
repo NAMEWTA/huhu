@@ -6,14 +6,19 @@ import { act, type ReactNode } from "react";
 import { expect, test, vi } from "vitest";
 import { SshHostGrants } from "./SshHostGrants.js";
 
-const { createRoot } = createRequire(new FileURL("../../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 const fixture = vi.hoisted(() => ({ zone: "Asia/Taipei", call: vi.fn() }));
 vi.mock("../engine-client/react.js", () => ({
   useEngine: () => ({ vaultId: "grant-test", call: fixture.call }),
   useQueryClient: () => ({}),
-  useCapability: (name: string) => ({ data: name === "settings.get" ? { dateTime: { zone: fixture.zone } } : [], isSuccess: true }),
+  useCapability: (name: string) => ({
+    data: name === "settings.get" ? { dateTime: { zone: fixture.zone } } : [],
+    isSuccess: true,
+  }),
 }));
 
 test("切换库区只改变失效时刻的显示，跨过授权边界时自动收回管理范围", async () => {
@@ -31,7 +36,12 @@ test("切换库区只改变失效时刻的显示，跨过授权边界时自动�
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   const grant = { subject: "cli" as const, expiresOn: "2026-12-16" };
-  const policy = { state: "ready" as const, revision: 1, choices: {}, resources: { "ssh.management": [grant], "ssh.hosts": ["host-1"] } };
+  const policy = {
+    state: "ready" as const,
+    revision: 1,
+    choices: {},
+    resources: { "ssh.management": [grant], "ssh.hosts": ["host-1"] },
+  };
   const render = () =>
     act(async () =>
       root.render(

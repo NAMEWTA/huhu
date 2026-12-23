@@ -28,7 +28,9 @@ describe("knowledge reference", () => {
       { kind, id, revision: "r12", fragmentId: "frag-example01" },
     ]) {
       const ref = encodeKnowledgeRef(parts);
-      expect(ref).toBe(`huhu://knowledge/${kind}/${id}?revision=r12${"fragmentId" in parts ? "#fragment=frag-example01" : ""}`);
+      expect(ref).toBe(
+        `huhu://knowledge/${kind}/${id}?revision=r12${"fragmentId" in parts ? "#fragment=frag-example01" : ""}`,
+      );
       expect(decodeKnowledgeRef(ref)).toEqual(parts);
       expect(KnowledgeReadInput.parse({ ref }).ref).toBe(ref);
     }
@@ -67,7 +69,12 @@ describe("knowledge capabilities", () => {
     const ref = encodeKnowledgeRef({ kind: "memory", id: "mem-example01", revision: "r1" });
     const read = { ref, supplement: { ...supplement, queryId: "query-example01" } };
     expect(KnowledgeReadInput.parse(read)).toMatchObject(read);
-    for (const patch of [{ supplement }, { ref: decodeKnowledgeRef(ref) }, { freshness: "allow_stale" }, { cursor: "next" }]) {
+    for (const patch of [
+      { supplement },
+      { ref: decodeKnowledgeRef(ref) },
+      { freshness: "allow_stale" },
+      { cursor: "next" },
+    ]) {
       expect(KnowledgeReadInput.safeParse({ ...read, ...patch }).success).toBe(false);
     }
   });
@@ -91,7 +98,13 @@ describe("knowledge capabilities", () => {
     expect(jobs["knowledge.jobs.plan"].input.parse({ stage: "consolidate" })).toEqual({ stage: "consolidate" });
     expect(jobs["knowledge.jobs.list"].input.parse({ planId })).toMatchObject({ planId });
     expect(jobs["knowledge.jobs.read"].input.parse({ planId, jobId })).toEqual({ planId, jobId });
-    for (const extra of [{ planId }, { trigger: "manual" }, { lastSuccessfulAt: null }, { completedAt: null }, { batchId: "0".repeat(64) }]) {
+    for (const extra of [
+      { planId },
+      { trigger: "manual" },
+      { lastSuccessfulAt: null },
+      { completedAt: null },
+      { batchId: "0".repeat(64) },
+    ]) {
       expect(jobs["knowledge.jobs.run"].input.safeParse({ stage: "consolidate", ...extra }).success).toBe(false);
     }
   });
@@ -127,7 +140,11 @@ describe("knowledge capabilities", () => {
         missing: [{ anchor: { kind: "page", page: 2 }, reason: "OCR unavailable" }],
       }).success,
     ).toBe(true);
-    const time = { validFrom: "2026-10-01T00:00:00Z", validTo: "2026-11-01T00:00:00Z", recordedAt: "2026-12-01T00:00:00Z" };
+    const time = {
+      validFrom: "2026-10-01T00:00:00Z",
+      validTo: "2026-11-01T00:00:00Z",
+      recordedAt: "2026-12-01T00:00:00Z",
+    };
     expect(KnowledgeTime.safeParse(time).success).toBe(true);
     expect(KnowledgeTime.safeParse({ ...time, validTo: time.validFrom }).success).toBe(false);
     expect(
@@ -154,7 +171,12 @@ it("keeps memory and Wiki in one root and accepts only typed provenance and user
   };
   const parse = KINDS.memory.schema.safeParse;
   expect(parse(page).success).toBe(true);
-  for (const changes of [{ sources: ["example.md"] }, { confirmed: true }, { locked: false }, { permissions: { export: true } }]) {
+  for (const changes of [
+    { sources: ["example.md"] },
+    { confirmed: true },
+    { locked: false },
+    { permissions: { export: true } },
+  ]) {
     expect(parse({ ...page, memory: { ...page.memory, ...changes } }).success).toBe(false);
   }
   expect(parse({ ...page, confirmed: true }).success).toBe(false);

@@ -1,6 +1,19 @@
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
-import { CapabilityRequestSchema, EVENT_PAYLOADS, HuhuError, HuhuErrorSchema, PluginManifestSchema, errors, findDependencyCycle, isId, newId, parseId, toJsonSchema, ERROR_CODES } from "../src/index.js";
+import {
+  CapabilityRequestSchema,
+  EVENT_PAYLOADS,
+  HuhuError,
+  HuhuErrorSchema,
+  PluginManifestSchema,
+  errors,
+  findDependencyCycle,
+  isId,
+  newId,
+  parseId,
+  toJsonSchema,
+  ERROR_CODES,
+} from "../src/index.js";
 
 describe("errors", () => {
   test("HuhuError 往返并通过模式", () => {
@@ -38,11 +51,19 @@ describe("schemas", () => {
   });
   test("事件模式与 JSON Schema 导出", () => {
     for (const s of Object.values(EVENT_PAYLOADS)) expect(toJsonSchema(s)).toBeTypeOf("object");
-    expect(EVENT_PAYLOADS["task.statusChanged"].safeParse({ taskId: "t", from: "open", to: "done" }).success).toBe(false);
+    expect(EVENT_PAYLOADS["task.statusChanged"].safeParse({ taskId: "t", from: "open", to: "done" }).success).toBe(
+      false,
+    );
     expect(toJsonSchema(z.object({ a: z.string() }))).toMatchObject({ type: "object" });
   });
   test("插件清单与循环依赖", () => {
-    const m = PluginManifestSchema.parse({ id: "tasks", title: "任务", description: "", version: "1.0.0", origin: "builtin" });
+    const m = PluginManifestSchema.parse({
+      id: "tasks",
+      title: "任务",
+      description: "",
+      version: "1.0.0",
+      origin: "builtin",
+    });
     expect(m.dependsOn).toEqual([]);
     expect(
       findDependencyCycle([

@@ -10,15 +10,21 @@ export function controlledEntry(binary: string, provider: "codex" | "pi"): strin
     if (path.basename(binary) !== provider) throw new Error("Unexpected Volta command");
     const tools = path.resolve(path.dirname(binary), "..", "tools");
     const metadata = JSON.parse(readFileSync(path.join(tools, "user", "bins", provider + ".json"), "utf8"));
-    const packages = provider === "codex" ? ["@openai/codex"] : ["@earendil-works/pi-coding-agent", "@mariozechner/pi-coding-agent"];
+    const packages =
+      provider === "codex" ? ["@openai/codex"] : ["@earendil-works/pi-coding-agent", "@mariozechner/pi-coding-agent"];
     if (metadata.name !== provider || !packages.includes(metadata.package)) throw new Error("Unexpected Volta package");
     entry = realpathSync(path.join(tools, "image", "packages", metadata.package, "bin", provider));
   }
-  if (provider !== "codex" || !entry.endsWith(path.sep + path.join("@openai", "codex", "bin", "codex.js"))) return entry;
+  if (provider !== "codex" || !entry.endsWith(path.sep + path.join("@openai", "codex", "bin", "codex.js")))
+    return entry;
 
   // Pin the actual app-server binary, not the npm launcher with an env node shebang.
   const arch = process.arch === "arm64" ? "aarch64" : process.arch === "x64" ? "x86_64" : null;
-  const targets: Record<string, string> = { darwin: "apple-darwin", linux: "unknown-linux-musl", win32: "pc-windows-msvc" };
+  const targets: Record<string, string> = {
+    darwin: "apple-darwin",
+    linux: "unknown-linux-musl",
+    win32: "pc-windows-msvc",
+  };
   const os = targets[process.platform];
   if (!arch || !os) throw new Error("Unsupported Codex platform");
   const triple = arch + "-" + os;

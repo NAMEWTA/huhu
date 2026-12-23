@@ -43,13 +43,18 @@ export class TaskBatch {
   ) {}
 
   selected(input: Selection, graph: DependencySnapshot, readSet = false) {
-    if (input.expectedGraphVersion !== undefined && input.expectedGraphVersion !== graph.graphVersion) throw errors.versionConflict(graph.graphVersion);
-    if (new Set(input.tasks.map(({ id }) => id)).size !== input.tasks.length) throw errors.invalidInput("同一任务只能选择一次");
+    if (input.expectedGraphVersion !== undefined && input.expectedGraphVersion !== graph.graphVersion)
+      throw errors.versionConflict(graph.graphVersion);
+    if (new Set(input.tasks.map(({ id }) => id)).size !== input.tasks.length)
+      throw errors.invalidInput("同一任务只能选择一次");
     const byId = new Map(graph.entities.map((entity) => [entity.id, entity]));
     return input.tasks.map(({ id, expectedVersion }) => {
       const entity = byId.get(id);
       if (!entity) throw errors.notFound(`task ${id} 不存在`);
-      if (entity.version !== expectedVersion) throw new HuhuError("VERSION_CONFLICT", `任务 ${id} 已变更`, { details: { taskId: id, currentVersion: entity.version } });
+      if (entity.version !== expectedVersion)
+        throw new HuhuError("VERSION_CONFLICT", `任务 ${id} 已变更`, {
+          details: { taskId: id, currentVersion: entity.version },
+        });
       if (!readSet) this.assertWritable(entity, graph);
       return entity;
     });
@@ -57,10 +62,17 @@ export class TaskBatch {
 
   private assertWritable(entity: Entity, graph: DependencySnapshot) {
     if (entity.readOnly) throw errors.invalidInput(`任务 ${entity.id} 只读`);
-    if (graph.recovery.all || graph.recovery.ids.has(entity.id)) throw new HuhuError("WRITE_PARTIAL", `任务 ${entity.id} 仍待恢复`);
+    if (graph.recovery.all || graph.recovery.ids.has(entity.id))
+      throw new HuhuError("WRITE_PARTIAL", `任务 ${entity.id} 仍待恢复`);
   }
 
-  async publish(kind: string, steps: OpStep[], graphVersion?: string, beforeCommit?: () => void, validateOrder?: OrderValidation) {
+  async publish(
+    kind: string,
+    steps: OpStep[],
+    graphVersion?: string,
+    beforeCommit?: () => void,
+    validateOrder?: OrderValidation,
+  ) {
     if (!steps.length) return;
     let finalConflict: unknown;
     try {
@@ -83,13 +95,25 @@ export class TaskBatch {
         }),
       });
     } catch (failure) {
-      if (isHuhuError(finalConflict) && finalConflict.code === "VERSION_CONFLICT" && isHuhuError(failure) && failure.details?.["state"] === "rolled_back") throw finalConflict;
+      if (
+        isHuhuError(finalConflict) &&
+        finalConflict.code === "VERSION_CONFLICT" &&
+        isHuhuError(failure) &&
+        failure.details?.["state"] === "rolled_back"
+      )
+        throw finalConflict;
       throw failure;
     }
     this.d.repo.onWritten?.(steps.map(({ path }) => path));
   }
 
-  private batch(input: Selection, kind: string, prepare: (entities: Entity[], graph: DependencySnapshot) => BatchWrite, beforeCommit?: () => void, readSet = false) {
+  private batch(
+    input: Selection,
+    kind: string,
+    prepare: (entities: Entity[], graph: DependencySnapshot) => BatchWrite,
+    beforeCommit?: () => void,
+    readSet = false,
+  ) {
     return this.service.dependencies.withWrite(() =>
       this.service.folders.withWrite(async () => {
         this.d.files.assertWritable();
@@ -110,13 +134,17 @@ export class TaskBatch {
       (entities, graph) => {
         const tree = this.service.folders.snapshot();
         const dtos = entities.map((entity) => this.service.project(entity, tree, graph));
-        const waiting = dtos.filter((task) => input.status === "completed" && task.status === "open" && task.waitingReasons.length).map(({ id, waitingReasons }) => ({ id, reasons: waitingReasons }));
+        const waiting = dtos
+          .filter((task) => input.status === "completed" && task.status === "open" && task.waitingReasons.length)
+          .map(({ id, waitingReasons }) => ({ id, reasons: waitingReasons }));
         const confirmed = new Map(input.confirmedEarlyTasks?.map(({ id, reasons }) => [id, new Set(reasons)]));
         if (
           waiting.length !== confirmed.size ||
           waiting.some(({ id, reasons }) => {
             const disclosed = confirmed.get(id);
-            return !disclosed || disclosed.size !== new Set(reasons).size || reasons.some((reason) => !disclosed.has(reason));
+            return (
+              !disclosed || disclosed.size !== new Set(reasons).size || reasons.some((reason) => !disclosed.has(reason))
+            );
           })
         ) {
           throw new HuhuError("INVALID_INPUT", "批量完成包含等待中的任务", {
@@ -142,7 +170,13 @@ export class TaskBatch {
     );
   }
 
-  private orderChanges(graph: DependencySnapshot, folderId: string | null, readSet: Entity[], updates: { entity: Entity; order: number; folderId?: string | null }[], openOnly: boolean): BatchWrite {
+  private orderChanges(
+    graph: DependencySnapshot,
+    folderId: string | null,
+    readSet: Entity[],
+    updates: { entity: Entity; order: number; folderId?: string | null }[],
+    openOnly: boolean,
+  ): BatchWrite {
     const updatedAt = taskStamp(this.d.now());
     const changes = updates.map(({ entity, order, ...placement }) => {
       this.assertWritable(entity, graph);
@@ -154,13 +188,24 @@ export class TaskBatch {
       steps: changes.map(({ step }) => step),
       validateOrder: (published) => {
         this.service.folders.snapshot().assertFolder(folderId);
-        const expected = new Map(readSet.map((entity) => [entity.id, (published ? changedVersions.get(entity.id) : undefined) ?? entity.version]));
+        const expected = new Map(
+          readSet.map((entity) => [
+            entity.id,
+            (published ? changedVersions.get(entity.id) : undefined) ?? entity.version,
+          ]),
+        );
         const current = this.d.repo.list("task");
         const byId = new Map(current.map((entity) => [entity.id, entity.version]));
         for (const [id, version] of expected) {
-          if (byId.get(id) !== version) throw new HuhuError("VERSION_CONFLICT", "顺序相关任务已变更，请刷新后重试", { details: { taskId: id } });
+          if (byId.get(id) !== version)
+            throw new HuhuError("VERSION_CONFLICT", "顺序相关任务已变更，请刷新后重试", { details: { taskId: id } });
         }
-        if (current.some(({ id, data }) => (data["folderId"] ?? null) === folderId && (!openOnly || data["status"] === "open") && !expected.has(id))) {
+        if (
+          current.some(
+            ({ id, data }) =>
+              (data["folderId"] ?? null) === folderId && (!openOnly || data["status"] === "open") && !expected.has(id),
+          )
+        ) {
           throw new HuhuError("VERSION_CONFLICT", "分类中的任务范围已变化，请刷新后重试");
         }
       },
@@ -196,9 +241,12 @@ export class TaskBatch {
       (entities, graph) => {
         this.service.folders.snapshot().assertFolder(input.folderId);
         const node = (id: string) => graph.board.index.byId.get(id)!;
-        const current = graph.entities.filter(({ id }) => node(id).folderId === input.folderId && node(id).status === "open").sort((a, b) => compareTaskOrder(node(a.id), node(b.id)));
+        const current = graph.entities
+          .filter(({ id }) => node(id).folderId === input.folderId && node(id).status === "open")
+          .sort((a, b) => compareTaskOrder(node(a.id), node(b.id)));
         const requested = new Set(entities.map(({ id }) => id));
-        if (current.length !== requested.size || current.some(({ id }) => !requested.has(id))) throw new HuhuError("VERSION_CONFLICT", "分类中的未完成任务已变化，请刷新后重试");
+        if (current.length !== requested.size || current.some(({ id }) => !requested.has(id)))
+          throw new HuhuError("VERSION_CONFLICT", "分类中的未完成任务已变化，请刷新后重试");
         const position = entities.findIndex(({ id }) => id === input.movedId);
         const moved = entities[position];
         if (!moved) throw errors.invalidInput("移动项必须出现在排序列表中");
@@ -209,11 +257,15 @@ export class TaskBatch {
         const upper = below ? node(below.id).order : Number.MAX_SAFE_INTEGER;
         const gap = upper - lower;
         const unchanged = current.filter(({ id }) => id !== moved.id);
-        const onlyMoved = entities.filter(({ id }) => id !== moved.id).every(({ id }, index) => id === unchanged[index]?.id);
+        const onlyMoved = entities
+          .filter(({ id }) => id !== moved.id)
+          .every(({ id }, index) => id === unchanged[index]?.id);
         const updates =
           onlyMoved && gap > 1
             ? [{ entity: moved, order: lower + Math.min(1024, Math.floor(gap / 2)) }]
-            : entities.map((entity, index) => ({ entity, order: (index + 1) * 1024 })).filter(({ entity, order }) => node(entity.id).order !== order);
+            : entities
+                .map((entity, index) => ({ entity, order: (index + 1) * 1024 }))
+                .filter(({ entity, order }) => node(entity.id).order !== order);
         return this.orderChanges(graph, input.folderId, entities, updates, true);
       },
       beforeCommit,
@@ -234,9 +286,13 @@ export class TaskBatch {
           const ids = graph.board.index.before.get(after)!;
           if (!ids.includes(before)) changed.set(after, [...ids, before].sort());
         }
-        const overlay = [...graph.board.index.byId.values()].map((n) => ({ ...n, prerequisiteIds: changed.get(n.id) ?? n.prerequisiteIds }));
+        const overlay = [...graph.board.index.byId.values()].map((n) => ({
+          ...n,
+          prerequisiteIds: changed.get(n.id) ?? n.prerequisiteIds,
+        }));
         const cycle = findCycle(indexDependencies(overlay));
-        if (cycle) throw new HuhuError("INVALID_INPUT", `任务依赖不能成环（${cycle.join(" → ")}）`, { details: { cycle } });
+        if (cycle)
+          throw new HuhuError("INVALID_INPUT", `任务依赖不能成环（${cycle.join(" → ")}）`, { details: { cycle } });
         const updatedAt = taskStamp(this.d.now());
         return {
           changedIds: [...changed.keys()],
@@ -250,12 +306,18 @@ export class TaskBatch {
     );
   }
 
-  copy(input: z.infer<typeof TaskFolderCopyInput>, origin: TaskOrigin, validateExecution: (execution: TaskExecution | null) => void, beforeCommit?: () => void) {
+  copy(
+    input: z.infer<typeof TaskFolderCopyInput>,
+    origin: TaskOrigin,
+    validateExecution: (execution: TaskExecution | null) => void,
+    beforeCommit?: () => void,
+  ) {
     return this.service.dependencies.withWrite(() =>
       this.service.folders.withWrite(async () => {
         this.d.files.assertWritable();
         const tree = this.service.folders.snapshot();
-        if (input.expectedTreeVersion !== undefined && tree.treeVersion !== input.expectedTreeVersion) throw errors.versionConflict(tree.treeVersion ?? "");
+        if (input.expectedTreeVersion !== undefined && tree.treeVersion !== input.expectedTreeVersion)
+          throw errors.versionConflict(tree.treeVersion ?? "");
         const source = tree.byId.get(input.folderId);
         if (!source) throw errors.notFound("源分类不存在");
         const parentId = input.parentId === undefined ? source.parentId : input.parentId;
@@ -297,8 +359,11 @@ export class TaskBatch {
             createdAt: at,
             updatedAt: at,
           }));
-        const affected = graph.entities.filter(({ id }) => mappings.has(graph.board.index.byId.get(id)?.folderId ?? ""));
-        if (affected.some(({ id, readOnly }) => readOnly || graph.recovery.all || graph.recovery.ids.has(id))) throw new HuhuError("WRITE_PARTIAL", "源分类中有只读或待恢复任务");
+        const affected = graph.entities.filter(({ id }) =>
+          mappings.has(graph.board.index.byId.get(id)?.folderId ?? ""),
+        );
+        if (affected.some(({ id, readOnly }) => readOnly || graph.recovery.all || graph.recovery.ids.has(id)))
+          throw new HuhuError("WRITE_PARTIAL", "源分类中有只读或待恢复任务");
         const taskIds = new Map(affected.map(({ id }) => [id, newId("task")]));
         const copyGraph = indexDependencies(
           affected.map(({ id }) => {
@@ -314,8 +379,12 @@ export class TaskBatch {
           const entity = affectedById.get(id)!;
           const task = this.service.project(entity, tree, graph);
           const parsed = parseTaskBody(entity.body);
-          if (parsed.task === null || parsed.problems.length) throw errors.invalidInput(`无法复制任务 ${task.id} 的正文`);
-          const execution: TaskExecution | null = task.execution && !task.execution.spaceId?.startsWith("space-task") ? { ...task.execution, target: { mode: "new" } } : null;
+          if (parsed.task === null || parsed.problems.length)
+            throw errors.invalidInput(`无法复制任务 ${task.id} 的正文`);
+          const execution: TaskExecution | null =
+            task.execution && !task.execution.spaceId?.startsWith("space-task")
+              ? { ...task.execution, target: { mode: "new" } }
+              : null;
           validateExecution(execution);
           return this.d.repo.prepareCreate(
             "task",
@@ -340,10 +409,21 @@ export class TaskBatch {
             taskIds.get(task.id)!,
           ).step;
         });
-        await this.publish("tasks-folders-copy", [...steps, this.service.folders.prepareWrite(tree, [...orderedFolders, ...nested], nextColorSlot)], graph.graphVersion, beforeCommit);
+        await this.publish(
+          "tasks-folders-copy",
+          [...steps, this.service.folders.prepareWrite(tree, [...orderedFolders, ...nested], nextColorSlot)],
+          graph.graphVersion,
+          beforeCommit,
+        );
         for (const id of taskIds.values()) this.d.publish("entity.changed", { kind: "task", id, op: "created" });
         this.d.publish("entity.changed", { kind: "task-folder", id: folderId, op: "created" });
-        return { folderId, name, treeVersion: this.service.folders.snapshot().treeVersion!, folderCount: originals.length, taskCount: taskIds.size };
+        return {
+          folderId,
+          name,
+          treeVersion: this.service.folders.snapshot().treeVersion!,
+          folderCount: originals.length,
+          taskCount: taskIds.size,
+        };
       }),
     );
   }

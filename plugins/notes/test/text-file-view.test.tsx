@@ -9,7 +9,15 @@ import { unsupportedEncoding } from "../src/shared/text-encoding.js";
 
 const h = vi.hoisted(() => ({
   vault: { readOnly: false },
-  snap: { loaded: true, text: "draft", state: "dirty", baseVersion: "v1", hasUnsaved: true, flushError: "", writeUnconfirmed: false },
+  snap: {
+    loaded: true,
+    text: "draft",
+    state: "dirty",
+    baseVersion: "v1",
+    hasUnsaved: true,
+    flushError: "",
+    writeUnconfirmed: false,
+  },
   session: { save: vi.fn(), verifyPendingWrite: vi.fn(), setText: vi.fn(), currentText: (): string => h.snap.text },
   encoding: { state: "ok", encodings: [] as string[], version: "v1" },
   engine: { call: vi.fn(), endpoint: { host: { kind: "desktop" } } },
@@ -20,14 +28,27 @@ vi.mock("@huhu/workbench", () => ({
   useEngine: () => h.engine,
   useHasCapability: () => false,
   useWorkbenchTimeZone: () => ({ zone: "UTC" }),
-  useCapability: (name: string) => ({ data: name === "vault.info" ? h.vault : name === "notes.textEncoding" ? h.encoding : { editor: { autosave: false } }, refetch: vi.fn() }),
+  useCapability: (name: string) => ({
+    data:
+      name === "vault.info" ? h.vault : name === "notes.textEncoding" ? h.encoding : { editor: { autosave: false } },
+    refetch: vi.fn(),
+  }),
 }));
 vi.mock("../src/ui/documents/useDocumentSession.js", () => ({ useDocumentSession: () => h }));
 vi.mock("../src/ui/explorer/ResourceTree.js", () => ({ ResourceTree: () => null }));
-vi.mock("../src/ui/viewers/FileChrome.js", () => ({ FileToolbar: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
+vi.mock("../src/ui/viewers/FileChrome.js", () => ({
+  FileToolbar: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
 
 beforeEach(() => {
-  Object.assign(h.snap, { text: "draft", state: "dirty", baseVersion: "v1", hasUnsaved: true, flushError: "", writeUnconfirmed: false });
+  Object.assign(h.snap, {
+    text: "draft",
+    state: "dirty",
+    baseVersion: "v1",
+    hasUnsaved: true,
+    flushError: "",
+    writeUnconfirmed: false,
+  });
   Object.assign(h.encoding, { state: "ok", encodings: [] });
   h.vault.readOnly = false;
   vi.stubGlobal(
@@ -57,11 +78,20 @@ test("编码错误只给出解码预览和显式转码，不显示混合换行�
   expect((await screen.findByTestId("file-encoding-preview")).textContent).toBe("你好");
   expect(screen.getByText("转换并保存为 UTF-8")).toBeTruthy();
   expect(h.engine.call).toHaveBeenCalledTimes(1);
-  expect(h.engine.call).toHaveBeenCalledWith("notes.previewEncoding", { path: "memo.txt", encoding: "GB18030", expectedVersion: "v1" });
+  expect(h.engine.call).toHaveBeenCalledWith("notes.previewEncoding", {
+    path: "memo.txt",
+    encoding: "GB18030",
+    expectedVersion: "v1",
+  });
 });
 
 test("外部换编码与混合换行互斥，允许显式统一换行并保持 BOM", () => {
-  Object.assign(h.snap, { state: "saved", text: "\uFEFF甲\r\n乙\n丙", flushError: unsupportedEncoding, hasUnsaved: false });
+  Object.assign(h.snap, {
+    state: "saved",
+    text: "\uFEFF甲\r\n乙\n丙",
+    flushError: unsupportedEncoding,
+    hasUnsaved: false,
+  });
   const { rerender } = render(file());
   expect(screen.getByTestId("file-encoding-unsupported")).toBeTruthy();
   expect(screen.queryByTestId("file-readonly-note")).toBeNull();
@@ -102,7 +132,19 @@ test("本地 Mod+S 只保存可写脏稿，结果未知只复核原回执", asyn
 
 test("新建文件夹和其他创建入口同时受 canCreate 控制", () => {
   const create = vi.fn();
-  const explorer = (canCreate: boolean) => <NoteExplorer {...({ section: "favorites", notes: [], tags: [], query: "", allCount: 0, canCreate, onNewFolder: create } as unknown as ExplorerProps)} />;
+  const explorer = (canCreate: boolean) => (
+    <NoteExplorer
+      {...({
+        section: "favorites",
+        notes: [],
+        tags: [],
+        query: "",
+        allCount: 0,
+        canCreate,
+        onNewFolder: create,
+      } as unknown as ExplorerProps)}
+    />
+  );
   const { rerender } = render(explorer(false));
   const button = screen.getByRole("button", { name: "新建文件夹" }) as HTMLButtonElement;
   expect(button.disabled).toBe(true);
@@ -116,7 +158,9 @@ test("新建文件夹和其他创建入口同时受 canCreate 控制", () => {
 test("HTML 刷新撤销旧授权，迟到的签发不能替换当前 iframe", async () => {
   Object.assign(h.snap, { state: "saved", hasUnsaved: false, text: "<p>hello</p>" });
   const late = Promise.withResolvers<{ ok: true; url: string; nonce: string }>();
-  h.host.previewGrant.mockReturnValueOnce(late.promise).mockResolvedValueOnce({ ok: true, url: "about:blank#new", nonce: "new" });
+  h.host.previewGrant
+    .mockReturnValueOnce(late.promise)
+    .mockResolvedValueOnce({ ok: true, url: "about:blank#new", nonce: "new" });
   const { unmount } = render(<HtmlView path="test.html" />);
   fireEvent.click(screen.getByTestId("html-refresh"));
   const frame = await screen.findByTestId("html-preview-frame");

@@ -1,8 +1,23 @@
 import { Button } from "@huhu/ui/controls";
 import { ResizeHandle, TabStrip, stripTabId, type TabMenuAction } from "@huhu/ui";
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import type { ConnectionStatus } from "../shared/trust.js";
-import { paneCount, resizeSplit, type SplitTree, type WorkspaceLayout, type WorkspaceRunPane } from "../shared/workspace.js";
+import {
+  paneCount,
+  resizeSplit,
+  type SplitTree,
+  type WorkspaceLayout,
+  type WorkspaceRunPane,
+} from "../shared/workspace.js";
 import { groupWorkspaceTabs } from "./workspace-tab-groups.js";
 
 type Cell = { x: number; y: number; w: number; h: number };
@@ -34,8 +49,19 @@ function customCells(node: SplitTree, cell: Cell, splitters: Splitter[], path: S
   if (node.kind === "pane") return [cell];
   const fraction = node.firstPercent / 100;
   const firstCount = paneCount(node.first);
-  splitters.push({ path, cell, axis: node.axis, percent: node.firstPercent, firstIndex, firstCount, size: firstCount + paneCount(node.second) });
-  const children = (first: Cell, second: Cell) => [...customCells(node.first, first, splitters, [...path, "first"], firstIndex), ...customCells(node.second, second, splitters, [...path, "second"], firstIndex + firstCount)];
+  splitters.push({
+    path,
+    cell,
+    axis: node.axis,
+    percent: node.firstPercent,
+    firstIndex,
+    firstCount,
+    size: firstCount + paneCount(node.second),
+  });
+  const children = (first: Cell, second: Cell) => [
+    ...customCells(node.first, first, splitters, [...path, "first"], firstIndex),
+    ...customCells(node.second, second, splitters, [...path, "second"], firstIndex + firstCount),
+  ];
   if (node.axis === "row") {
     const w = cell.w * fraction;
     return children({ ...cell, w }, { ...cell, x: cell.x + w, w: cell.w - w });
@@ -47,15 +73,24 @@ function customCells(node: SplitTree, cell: Cell, splitters: Splitter[], path: S
 function cellsFor(layout: WorkspaceLayout, count: number, splitters: Splitter[]): Cell[] {
   if (layout.kind === "custom") return customCells(layout.tree, canvas, splitters);
   if (layout.kind === "tabs") return Array.from({ length: count }, () => canvas);
-  if (count > 1 && layout.kind === "main-right") return [{ ...canvas, w: 0.6 }, ...fractions(count - 1).map((y) => ({ x: 0.6, y, w: 0.4, h: 1 / (count - 1) }))];
-  if (count > 1 && layout.kind === "main-bottom") return [{ ...canvas, h: 0.6 }, ...fractions(count - 1).map((x) => ({ x, y: 0.6, w: 1 / (count - 1), h: 0.4 }))];
+  if (count > 1 && layout.kind === "main-right")
+    return [{ ...canvas, w: 0.6 }, ...fractions(count - 1).map((y) => ({ x: 0.6, y, w: 0.4, h: 1 / (count - 1) }))];
+  if (count > 1 && layout.kind === "main-bottom")
+    return [{ ...canvas, h: 0.6 }, ...fractions(count - 1).map((x) => ({ x, y: 0.6, w: 1 / (count - 1), h: 0.4 }))];
   const columns = Math.min(count, layout.kind === "three" ? 3 : layout.kind === "two" ? 2 : 1);
   const rows = Math.ceil(count / columns);
-  return Array.from({ length: count }, (_, index) => ({ x: (index % columns) / columns, y: Math.floor(index / columns) / rows, w: 1 / columns, h: 1 / rows }));
+  return Array.from({ length: count }, (_, index) => ({
+    x: (index % columns) / columns,
+    y: Math.floor(index / columns) / rows,
+    w: 1 / columns,
+    h: 1 / rows,
+  }));
 }
 
 function boundaries(cells: Cell[], start: "x" | "y", size: "w" | "h"): number[] {
-  return [...new Set(cells.flatMap((cell) => [precision(cell[start]), precision(cell[start] + cell[size])]))].sort((a, b) => a - b);
+  return [...new Set(cells.flatMap((cell) => [precision(cell[start]), precision(cell[start] + cell[size])]))].sort(
+    (a, b) => a - b,
+  );
 }
 function tracks(edges: number[], type: "row" | "column"): string {
   return edges
@@ -64,7 +99,8 @@ function tracks(edges: number[], type: "row" | "column"): string {
       const fraction = precision(edge - edges[index]!);
       // 两个方向都要留出可按比例分配的空间，否则分栏到达最小尺寸时只会改变保存值。
       const base = type === "row" ? "18rem" : "var(--ssh-split-min, 0px)";
-      const minimum = edges.length > 2 ? `calc(${base} + ${fraction} * var(--ssh-split-travel, 0px))` : type === "row" ? base : "0px";
+      const minimum =
+        edges.length > 2 ? `calc(${base} + ${fraction} * var(--ssh-split-travel, 0px))` : type === "row" ? base : "0px";
       return `minmax(${minimum}, ${fraction}fr)`;
     })
     .join(" ");
@@ -84,14 +120,26 @@ function neighbor(view: HTMLElement, candidates: HTMLElement[], direction: Direc
     .flatMap((item) => {
       if (item === view || item.hidden) return [];
       const b = item.getBoundingClientRect();
-      const gap = horizontal ? (reverse ? a.left - b.right : b.left - a.right) : reverse ? a.top - b.bottom : b.top - a.bottom;
+      const gap = horizontal
+        ? reverse
+          ? a.left - b.right
+          : b.left - a.right
+        : reverse
+          ? a.top - b.bottom
+          : b.top - a.bottom;
       if (gap < -1) return [];
-      const [aStart, aEnd, bStart, bEnd] = horizontal ? [a.top, a.bottom, b.top, b.bottom] : [a.left, a.right, b.left, b.right];
+      const [aStart, aEnd, bStart, bEnd] = horizontal
+        ? [a.top, a.bottom, b.top, b.bottom]
+        : [a.left, a.right, b.left, b.right];
       const offset = Math.abs(aStart + aEnd - bStart - bEnd) / 2;
       const aligned = Math.min(aEnd, bEnd) > Math.max(aStart, bStart);
       return [{ item, gap, offset, aligned }];
     })
-    .sort((l, r) => Number(r.aligned) - Number(l.aligned) || (l.aligned ? l.gap - r.gap || l.offset - r.offset : l.gap + 2 * l.offset - r.gap - 2 * r.offset))[0]?.item;
+    .sort(
+      (l, r) =>
+        Number(r.aligned) - Number(l.aligned) ||
+        (l.aligned ? l.gap - r.gap || l.offset - r.offset : l.gap + 2 * l.offset - r.gap - 2 * r.offset),
+    )[0]?.item;
 }
 
 export function WorkspaceCanvas({
@@ -138,8 +186,12 @@ export function WorkspaceCanvas({
   const tabPrefix = useId();
   const tabbed = layout.kind === "tabs" && !maximized;
   const order = panes.map((pane) => pane.paneId).join(",");
-  const tabGroups = tabs === "left" && groupVerticalTabs ? groupWorkspaceTabs(panes, connections) : panes.map((pane) => ({ key: pane.paneId, label: undefined, panes: [pane] }));
-  const groupCollapsed = (group: (typeof tabGroups)[number]) => collapseVerticalGroups && group.panes.length > 1 && !expandedGroups[group.key];
+  const tabGroups =
+    tabs === "left" && groupVerticalTabs
+      ? groupWorkspaceTabs(panes, connections)
+      : panes.map((pane) => ({ key: pane.paneId, label: undefined, panes: [pane] }));
+  const groupCollapsed = (group: (typeof tabGroups)[number]) =>
+    collapseVerticalGroups && group.panes.length > 1 && !expandedGroups[group.key];
   const tabIds = tabGroups.flatMap((group) => group.panes.map(({ paneId }) => paneId));
   useLayoutEffect(() => {
     const pending = refocus.current;
@@ -148,17 +200,23 @@ export function WorkspaceCanvas({
     const slots = Array.from(parent.current?.querySelectorAll<HTMLElement>("[data-workspace-spot]") ?? []);
     slots.find((slot) => !slot.hidden && slot.dataset.workspaceSpot === pending.id)?.focus({ preventScroll: true });
   }, [order]);
-  const currentTree = preview?.revision === layoutRevision ? preview.tree : layout.kind === "custom" ? layout.tree : undefined;
+  const currentTree =
+    preview?.revision === layoutRevision ? preview.tree : layout.kind === "custom" ? layout.tree : undefined;
   const splitters: Splitter[] = [];
-  const rects = maximized ? panes.map(() => canvas) : cellsFor(currentTree ? { kind: "custom", tree: currentTree } : layout, panes.length, splitters);
+  const rects = maximized
+    ? panes.map(() => canvas)
+    : cellsFor(currentTree ? { kind: "custom", tree: currentTree } : layout, panes.length, splitters);
   const x = boundaries(rects, "x", "w");
   const y = boundaries(rects, "y", "h");
   const spotId = (pane: WorkspaceRunPane) => `${tabPrefix}-pane-${pane.paneId}`;
 
   function beginSplit(event: PointerEvent<HTMLElement>, splitter: Splitter) {
-    if (event.button !== 0 || !event.isPrimary || resizingDisabled || splitDrag.current || layout.kind !== "custom") return;
+    if (event.button !== 0 || !event.isPrimary || resizingDisabled || splitDrag.current || layout.kind !== "custom")
+      return;
     const slots = [...(parent.current?.querySelectorAll<HTMLElement>("[data-workspace-spot]") ?? [])];
-    const bounds = slots.slice(splitter.firstIndex, splitter.firstIndex + splitter.size).map((slot) => slot.getBoundingClientRect());
+    const bounds = slots
+      .slice(splitter.firstIndex, splitter.firstIndex + splitter.size)
+      .map((slot) => slot.getBoundingClientRect());
     if (!bounds.length) return;
     const horizontal = splitter.axis === "row";
     const first = Math.min(...bounds.map((bound) => (horizontal ? bound.left : bound.top)));
@@ -169,7 +227,16 @@ export function WorkspaceCanvas({
     if (length <= 0) return;
     event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
-    splitDrag.current = { id: event.pointerId, tree: layout.tree, revision: layoutRevision, path: splitter.path, origin: horizontal ? event.clientX : event.clientY, start: splitter.percent, next: splitter.percent, length };
+    splitDrag.current = {
+      id: event.pointerId,
+      tree: layout.tree,
+      revision: layoutRevision,
+      path: splitter.path,
+      origin: horizontal ? event.clientX : event.clientY,
+      start: splitter.percent,
+      next: splitter.percent,
+      length,
+    };
   }
 
   function moveSplit(event: PointerEvent<HTMLElement>, axis: Splitter["axis"]) {
@@ -202,7 +269,12 @@ export function WorkspaceCanvas({
     if (resizingDisabled || splitDrag.current || layout.kind !== "custom") return;
     const previous = splitter.axis === "row" ? "ArrowLeft" : "ArrowUp";
     const next = splitter.axis === "row" ? "ArrowRight" : "ArrowDown";
-    const values: Record<string, number> = { [previous]: splitter.percent - 5, [next]: splitter.percent + 5, Home: 10, End: 90 };
+    const values: Record<string, number> = {
+      [previous]: splitter.percent - 5,
+      [next]: splitter.percent + 5,
+      Home: 10,
+      End: 90,
+    };
     const requested = values[event.key];
     if (requested === undefined) return;
     event.preventDefault();
@@ -236,7 +308,12 @@ export function WorkspaceCanvas({
           {tabGroups
             .filter((group) => group.panes.length > 1)
             .map((group) => (
-              <Button key={group.key} aria-expanded={!groupCollapsed(group)} type="button" onClick={() => setExpandedGroups((current) => ({ ...current, [group.key]: !current[group.key] }))}>
+              <Button
+                key={group.key}
+                aria-expanded={!groupCollapsed(group)}
+                type="button"
+                onClick={() => setExpandedGroups((current) => ({ ...current, [group.key]: !current[group.key] }))}
+              >
                 {group.label} · {group.panes.length} 个标签
               </Button>
             ))}
@@ -279,10 +356,18 @@ export function WorkspaceCanvas({
             }
           />
         )}
-        <div ref={parent} className="ssh-workspace-grid" data-split={splitters.length > 0 || undefined} style={{ gridTemplateColumns: tracks(x, "column"), gridTemplateRows: tracks(y, "row") }}>
+        <div
+          ref={parent}
+          className="ssh-workspace-grid"
+          data-split={splitters.length > 0 || undefined}
+          style={{ gridTemplateColumns: tracks(x, "column"), gridTemplateRows: tracks(y, "row") }}
+        >
           {panes.map((pane, index) => {
             const { x: left, y: top, w, h } = rects[index]!;
-            const style: CSSProperties = { gridColumn: `${edge(x, left)} / ${edge(x, left + w)}`, gridRow: `${edge(y, top)} / ${edge(y, top + h)}` };
+            const style: CSSProperties = {
+              gridColumn: `${edge(x, left)} / ${edge(x, left + w)}`,
+              gridRow: `${edge(y, top)} / ${edge(y, top + h)}`,
+            };
             const visible = (!maximized && layout.kind !== "tabs") || pane.paneId === active;
             return (
               <div
@@ -295,9 +380,19 @@ export function WorkspaceCanvas({
                 data-active={pane.paneId === active}
                 style={style}
                 hidden={!visible}
-                tabIndex={tabbed && visible && (pane.phase === "failed" || pane.phase === "ended" || pane.phase === "connecting" || pane.phase === "reconnect") ? 0 : -1}
+                tabIndex={
+                  tabbed &&
+                  visible &&
+                  (pane.phase === "failed" ||
+                    pane.phase === "ended" ||
+                    pane.phase === "connecting" ||
+                    pane.phase === "reconnect")
+                    ? 0
+                    : -1
+                }
                 onFocusCapture={(event) => {
-                  if (!(event.target instanceof HTMLElement) || !event.target.closest("[data-pane-layout-control]")) onActive(pane.paneId);
+                  if (!(event.target instanceof HTMLElement) || !event.target.closest("[data-pane-layout-control]"))
+                    onActive(pane.paneId);
                 }}
                 onDragOver={(event) => {
                   if (dragging.current && dragging.current !== pane.paneId) {
@@ -307,7 +402,12 @@ export function WorkspaceCanvas({
                 }}
                 onDrop={(event) => {
                   const from = dragging.current;
-                  if (!from || from === pane.paneId || !event.dataTransfer.types.includes("application/x-huhu-ssh-pane")) return;
+                  if (
+                    !from ||
+                    from === pane.paneId ||
+                    !event.dataTransfer.types.includes("application/x-huhu-ssh-pane")
+                  )
+                    return;
                   event.preventDefault();
                   dragging.current = undefined;
                   refocus.current = { id: from, order };
@@ -340,7 +440,9 @@ export function WorkspaceCanvas({
           {splitters.map((splitter) => {
             const { cell, axis, path, percent, firstIndex, firstCount } = splitter;
             const across = axis === "row";
-            const boundary = across ? edge(x, cell.x + (cell.w * percent) / 100) : edge(y, cell.y + (cell.h * percent) / 100);
+            const boundary = across
+              ? edge(x, cell.x + (cell.w * percent) / 100)
+              : edge(y, cell.y + (cell.h * percent) / 100);
             const first = panes.slice(firstIndex, firstIndex + firstCount);
             return (
               <ResizeHandle
@@ -353,7 +455,9 @@ export function WorkspaceCanvas({
                 aria-valuemax={90}
                 aria-valuenow={percent}
                 aria-disabled={resizingDisabled}
-                gridColumn={across ? `${boundary - 1} / ${boundary}` : `${edge(x, cell.x)} / ${edge(x, cell.x + cell.w)}`}
+                gridColumn={
+                  across ? `${boundary - 1} / ${boundary}` : `${edge(x, cell.x)} / ${edge(x, cell.x + cell.w)}`
+                }
                 gridRow={across ? `${edge(y, cell.y)} / ${edge(y, cell.y + cell.h)}` : `${boundary - 1} / ${boundary}`}
                 onPointerDown={(event) => beginSplit(event, splitter)}
                 onPointerMove={(event) => moveSplit(event, axis)}

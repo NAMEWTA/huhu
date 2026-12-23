@@ -30,7 +30,16 @@ async function createHost(page: Page, port: number, password: string) {
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
         body: JSON.stringify({
           capability: "ssh.hosts.configure",
-          input: { name, host: "127.0.0.1", port, user: "forwarding-fixture", authKind: "password", expectedRevision: null, vaultPassphrase: "ssh-fixture-wrap", credentials: [{ purpose: "password", action: "replace", value: password }] },
+          input: {
+            name,
+            host: "127.0.0.1",
+            port,
+            user: "forwarding-fixture",
+            authKind: "password",
+            expectedRevision: null,
+            vaultPassphrase: "ssh-fixture-wrap",
+            credentials: [{ purpose: "password", action: "replace", value: password }],
+          },
           requestId: crypto.randomUUID(),
           idempotencyKey: crypto.randomUUID(),
         }),
@@ -85,7 +94,9 @@ test("H3.5 桌面代理分享复制配置并在测试失败和停止后清除成
       request += chunk.toString("utf8");
       if (!request.includes("\r\n\r\n")) return;
       const accepted = accepts && request.startsWith("CONNECT example.com:443 HTTP/1.1\r\n");
-      socket.end(accepted ? "HTTP/1.1 200 Connection established\r\n\r\n" : "HTTP/1.1 407 Proxy Authentication Required\r\n\r\n");
+      socket.end(
+        accepted ? "HTTP/1.1 200 Connection established\r\n\r\n" : "HTTP/1.1 407 Proxy Authentication Required\r\n\r\n",
+      );
     });
   });
   const localPort = await bind(proxy);
@@ -93,7 +104,8 @@ test("H3.5 桌面代理分享复制配置并在测试失败和停止后清除成
   const ssh = await startFakeSsh({
     password,
     remoteForwarding: true,
-    onExec: (command) => (command.startsWith("ss ") ? { stdout: `LISTEN 0 128 127.0.0.1:${remotePort} 0.0.0.0:*\n` } : undefined),
+    onExec: (command) =>
+      command.startsWith("ss ") ? { stdout: `LISTEN 0 128 127.0.0.1:${remotePort} 0.0.0.0:*\n` } : undefined,
   });
   const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const { app, page } = fixture;
@@ -124,7 +136,9 @@ test("H3.5 桌面代理分享复制配置并在测试失败和停止后清除成
     await expect(page.getByText(/代理已接受 CONNECT/)).toBeVisible();
     await page.getByRole("button", { name: "复制 Shell 配置", exact: true }).click();
     await expect(page.getByText("已复制配置文本。")).toBeVisible();
-    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(`export http_proxy=http://127.0.0.1:${remotePort} https_proxy=http://127.0.0.1:${remotePort}\n`);
+    expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(
+      `export http_proxy=http://127.0.0.1:${remotePort} https_proxy=http://127.0.0.1:${remotePort}\n`,
+    );
 
     accepts = false;
     await verify.click();
@@ -352,11 +366,17 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
     // Move away from the save notification so hovering it cannot pause its dismissal.
     await plan.getByRole("heading", { name: "恢复 SSH 隧道", exact: true }).hover();
     await plan.getByRole("button", { name: "暂停", exact: true }).click();
-    await page.getByRole("dialog", { name: "暂停", exact: true }).getByRole("button", { name: "确认暂停", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "暂停", exact: true })
+      .getByRole("button", { name: "确认暂停", exact: true })
+      .click();
     await expect(plan.getByRole("button", { name: "恢复", exact: true })).toBeVisible();
     await plan.getByRole("heading", { name: "恢复 SSH 隧道", exact: true }).hover();
     await plan.getByRole("button", { name: "删除计划", exact: true }).click();
-    await page.getByRole("dialog", { name: "删除计划", exact: true }).getByRole("button", { name: "确认删除计划", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "删除计划", exact: true })
+      .getByRole("button", { name: "确认删除计划", exact: true })
+      .click();
     await expect(plan).toContainText("已移除");
     await expect(plan.getByRole("button", { name: "恢复", exact: true })).toHaveCount(0);
     await expect(dial(localPort)).rejects.toMatchObject({ code: "ECONNREFUSED" });

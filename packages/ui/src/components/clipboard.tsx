@@ -40,7 +40,9 @@ export async function copyDeferredText(read: () => Promise<string>, write?: Clip
   return outcome;
 }
 
-export async function readClipboardText(): Promise<{ status: "read"; text: string } | { status: "unavailable" | "denied" }> {
+export async function readClipboardText(): Promise<
+  { status: "read"; text: string } | { status: "unavailable" | "denied" }
+> {
   try {
     const clipboard = globalThis.navigator?.clipboard;
     if (typeof clipboard?.readText !== "function") return { status: "unavailable" };
@@ -70,7 +72,9 @@ export function useTextCopy(write?: ClipboardWriter) {
       <Dialog
         open={open}
         title="手动复制"
-        description={manual.result === "denied" ? "剪贴板访问被拒绝，请复制下方文本。" : "当前页面无法访问剪贴板，请复制下方文本。"}
+        description={
+          manual.result === "denied" ? "剪贴板访问被拒绝，请复制下方文本。" : "当前页面无法访问剪贴板，请复制下方文本。"
+        }
         initialFocusRef={selection}
         testId="manual-copy"
         onClose={close}
@@ -78,7 +82,14 @@ export function useTextCopy(write?: ClipboardWriter) {
         actions={<Button onClick={close}>关闭</Button>}
       >
         <div className="hu-field">
-          <textarea ref={selection} aria-label="待复制文本" rows={5} readOnly value={manual.text} onFocus={(event) => event.currentTarget.select()} />
+          <textarea
+            ref={selection}
+            aria-label="待复制文本"
+            rows={5}
+            readOnly
+            value={manual.text}
+            onFocus={(event) => event.currentTarget.select()}
+          />
         </div>
       </Dialog>
     ) : null,

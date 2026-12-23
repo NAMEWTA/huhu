@@ -15,7 +15,13 @@ import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import type { FileDocument, FileSession } from "../../../plugins/ssh/src/shared/files.js";
 import type { ForwardRule, ForwardRun } from "../../../plugins/ssh/src/shared/forwarding.js";
-import { candidateEnvironment, candidatePackage, confirmCandidate, disposeCandidate, expectNoVectorResources } from "../helpers/candidate-package.js";
+import {
+  candidateEnvironment,
+  candidatePackage,
+  confirmCandidate,
+  disposeCandidate,
+  expectNoVectorResources,
+} from "../helpers/candidate-package.js";
 import { candidateCoreEndpoint } from "../helpers/candidate-desktop.js";
 import { stopScopedCore } from "../helpers/core-cleanup.js";
 import { stopVaultCore } from "../helpers/launch.js";
@@ -29,13 +35,21 @@ import { desktopCall, sshTool } from "../ssh/workbench.js";
 test.afterAll(disposeCandidate);
 
 const EXE = process.env["HUHU_PACKAGED_EXE"];
-const candidateAcceptance = process.env["HUHU_PACKAGED_CREDENTIAL_ACCEPTANCE"] === "1" || process.env["HUHU_PACKAGED_SSH_ACCEPTANCE"] === "1";
+const candidateAcceptance =
+  process.env["HUHU_PACKAGED_CREDENTIAL_ACCEPTANCE"] === "1" || process.env["HUHU_PACKAGED_SSH_ACCEPTANCE"] === "1";
 test.skip(!EXE && !candidateAcceptance, "需要 HUHU_PACKAGED_EXE 指向打包后的可执行文件");
 
 async function start(
   vault = mkdtempSync(path.join(tmpdir(), "huhu-pk-")),
   options: { systemKeychain?: boolean; plugins?: Readonly<Record<string, boolean>> } = {},
-): Promise<{ app: ElectronApplication; page: Page; vault: string; env: Record<string, string>; call(cap: string, input?: unknown): Promise<any>; stop(): Promise<void> }> {
+): Promise<{
+  app: ElectronApplication;
+  page: Page;
+  vault: string;
+  env: Record<string, string>;
+  call(cap: string, input?: unknown): Promise<any>;
+  stop(): Promise<void>;
+}> {
   // Isolate the host installer and Core from the test runner’s user directories.
   seedPluginPreferences(vault, options.plugins ?? {});
   const profile = mkdtempSync(path.join(tmpdir(), "huhu-pk-profile-"));
@@ -43,9 +57,14 @@ async function start(
     ...candidateEnvironment(),
     HUHU_VAULT: vault,
     // macOS Keychain finds the default keychain through HOME. Tests that save credentials keep the real HOME there.
-    HOME: options.systemKeychain && process.platform === "darwin" && process.env["HOME"] ? process.env["HOME"] : path.join(profile, "home"),
+    HOME:
+      options.systemKeychain && process.platform === "darwin" && process.env["HOME"]
+        ? process.env["HOME"]
+        : path.join(profile, "home"),
     USERPROFILE: path.join(profile, "home"),
-    ...(process.platform === "win32" ? { LOCALAPPDATA: path.join(profile, "localappdata"), APPDATA: path.join(profile, "appdata") } : {}),
+    ...(process.platform === "win32"
+      ? { LOCALAPPDATA: path.join(profile, "localappdata"), APPDATA: path.join(profile, "appdata") }
+      : {}),
     XDG_RUNTIME_DIR: path.join(profile, "runtime"),
     XDG_CONFIG_HOME: path.join(profile, "config"),
     XDG_DATA_HOME: path.join(profile, "data"),
@@ -56,9 +75,27 @@ async function start(
     PI_CODING_AGENT_DIR: path.join(profile, "pi"),
     PI_CODING_AGENT_SESSION_DIR: path.join(profile, "pi-sessions"),
   };
-  for (const directory of ["home", "localappdata", "appdata", "runtime", "config", "data", "state", "cache", "codex", "claude", "pi", "pi-sessions"]) mkdirSync(path.join(profile, directory), { mode: 0o700 });
+  for (const directory of [
+    "home",
+    "localappdata",
+    "appdata",
+    "runtime",
+    "config",
+    "data",
+    "state",
+    "cache",
+    "codex",
+    "claude",
+    "pi",
+    "pi-sessions",
+  ])
+    mkdirSync(path.join(profile, directory), { mode: 0o700 });
   const executablePath = candidateAcceptance ? (await candidatePackage()).executablePath : EXE!;
-  const app = await electron.launch({ executablePath, args: ["--no-sandbox", `--user-data-dir=${path.join(profile, "desktop")}`], env });
+  const app = await electron.launch({
+    executablePath,
+    args: ["--no-sandbox", `--user-data-dir=${path.join(profile, "desktop")}`],
+    env,
+  });
   const page = await app.firstWindow();
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
   if (candidateAcceptance) await confirmCandidate(app, page);
@@ -71,7 +108,12 @@ async function start(
         const r = await fetch(`${e.baseUrl}/api/v1/call`, {
           method: "POST",
           headers: { authorization: `Bearer ${e.host.token}`, "content-type": "application/json" },
-          body: JSON.stringify({ capability: cap, input: inp, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+          body: JSON.stringify({
+            capability: cap,
+            input: inp,
+            requestId: crypto.randomUUID(),
+            idempotencyKey: crypto.randomUUID(),
+          }),
         });
         return r.json();
       },
@@ -164,12 +206,24 @@ test("打包后：创建笔记并保存；新建任务并勾选；导出数据�
     const note = await s.call("notes.create", { name: "打包冒烟" });
     expect(note.ok).toBe(true);
     const cur = await s.call("notes.read", { path: note.data.path });
-    expect((await s.call("notes.save", { path: note.data.path, text: "# 打包冒烟\n\n正文\n", expectedVersion: cur.data.version })).ok).toBe(true);
+    expect(
+      (
+        await s.call("notes.save", {
+          path: note.data.path,
+          text: "# 打包冒烟\n\n正文\n",
+          expectedVersion: cur.data.version,
+        })
+      ).ok,
+    ).toBe(true);
     expect(readFileSync(path.join(s.vault, note.data.path), "utf8")).toContain("正文");
 
     const task = await s.call("tasks.create", { title: "打包后的任务" });
     expect(task.ok).toBe(true);
-    const done = await s.call("tasks.setStatus", { id: task.data.id, status: "completed", expectedVersion: task.data.version });
+    const done = await s.call("tasks.setStatus", {
+      id: task.data.id,
+      status: "completed",
+      expectedVersion: task.data.version,
+    });
     expect(done.data.status).toBe("completed");
 
     const out = path.join(mkdtempSync(path.join(tmpdir(), "huhu-pk-out-")), "导出.zip");
@@ -191,24 +245,44 @@ test("打包后：无随包 HC 的 Space 首次准备宿主并启动同一 shell
     const spaces = await s.call("homecli.workspaces.local.list", {});
     const space = { data: spaces.data[0] };
     expect(space.data, JSON.stringify(spaces)).toBeTruthy();
-    const sess = await s.call("homecli.sessions.launch", { spaceId: space.data.id, spaceRevision: space.data.revision, provider: "shell", requestId: "packaged-shell-1" });
+    const sess = await s.call("homecli.sessions.launch", {
+      spaceId: space.data.id,
+      spaceRevision: space.data.revision,
+      provider: "shell",
+      requestId: "packaged-shell-1",
+    });
     if (!sess.ok) {
       const rtStatus = await s.call("homecli.runtime.status", {});
-      throw new Error(`homecli.sessions.launch failed: ${JSON.stringify(sess)}; runtime.status=${JSON.stringify(rtStatus)}`);
+      throw new Error(
+        `homecli.sessions.launch failed: ${JSON.stringify(sess)}; runtime.status=${JSON.stringify(rtStatus)}`,
+      );
     }
     expect(sess.ok, JSON.stringify(sess)).toBe(true);
-    await expect.poll(async () => (await s.call("homecli.runtime.coreStatus", {})).data?.state, { timeout: 15_000 }).toBe("connected");
+    await expect
+      .poll(async () => (await s.call("homecli.runtime.coreStatus", {})).data?.state, { timeout: 15_000 })
+      .toBe("connected");
     // 终端：经 WebSocket 发送 echo，读到输出（验证宿主 HC 的 PTY 与桥接）
     const ep = await s.page.evaluate(() => window.huhuHost.engine());
     const out = await s.page.evaluate(
       async ([e, id]) =>
         new Promise<string>((resolve) => {
-          const ws = new WebSocket(`${e.baseUrl.replace(/^http/, "ws")}/ws/terminal/${id}?cols=80&rows=24`, [`bearer.${e.host.token}`]);
+          const ws = new WebSocket(`${e.baseUrl.replace(/^http/, "ws")}/ws/terminal/${id}?cols=80&rows=24`, [
+            `bearer.${e.host.token}`,
+          ]);
           ws.binaryType = "arraybuffer";
           let text = "";
           // Windows 的 shell 是 PowerShell（启动 / PSReadLine 初始化更慢，输入太早会被吞）：等久一点，并用 PowerShell 的写法
           const win = /Windows/i.test(navigator.userAgent);
-          ws.onopen = () => setTimeout(() => ws.send(new TextEncoder().encode(win ? 'Write-Output ("packaged-" + (20+22))\r' : "echo packaged-$((20+22))\n")), win ? 5000 : 800);
+          ws.onopen = () =>
+            setTimeout(
+              () =>
+                ws.send(
+                  new TextEncoder().encode(
+                    win ? 'Write-Output ("packaged-" + (20+22))\r' : "echo packaged-$((20+22))\n",
+                  ),
+                ),
+              win ? 5000 : 800,
+            );
           ws.onmessage = (m) => {
             if (typeof m.data !== "string") text += new TextDecoder().decode(m.data as ArrayBuffer);
             if (text.includes("packaged-42")) {
@@ -236,18 +310,36 @@ test("打包后：CLI 版本、离线操作手册、Vault 自带技能与 vault.
     const bin = path.join(resources, "bin", process.platform === "win32" ? "huhu.cmd" : "huhu");
     expect(existsSync(bin)).toBe(true);
     // Node 不允许不经 shell 直接 spawn .cmd（EINVAL）
-    const run = (args: string[]) => execFileSync(process.platform === "win32" ? `"${bin}"` : bin, args, { env: s.env, encoding: "utf8", timeout: 30_000, ...(process.platform === "win32" ? { shell: true } : {}) });
+    const run = (args: string[]) =>
+      execFileSync(process.platform === "win32" ? `"${bin}"` : bin, args, {
+        env: s.env,
+        encoding: "utf8",
+        timeout: 30_000,
+        ...(process.platform === "win32" ? { shell: true } : {}),
+      });
     const info = await s.page.evaluate(() => window.huhuHost.appInfo());
     const version = run(["--version"]).trim();
     expect(version).toBe(info.version);
     const manual = run(["--skill"]);
-    for (const rel of ["huhu-guide/SKILL.md", "huhu-guide/references/cli.md", "huhu-guide/references/mcp.md", "huhu-dev/agents/openai.yaml", "huhu-dev/assets/meeting-notes/main.mjs"]) {
+    for (const rel of [
+      "huhu-guide/SKILL.md",
+      "huhu-guide/references/cli.md",
+      "huhu-guide/references/mcp.md",
+      "huhu-dev/agents/openai.yaml",
+      "huhu-dev/assets/meeting-notes/main.mjs",
+    ]) {
       const asset = readFileSync(path.join(resources, "skills", rel));
       expect(readFileSync(path.join(s.vault, ".agents/skills", rel))).toEqual(asset);
       if (rel.startsWith("huhu-guide/")) expect(manual).toContain(asset.toString("utf8"));
     }
     expect((await s.call("gateway.update", { capability: "vault.info", exposed: true })).ok).toBe(true);
-    const out = run(["call", "vault.info", "--vault", process.platform === "win32" ? `"${s.vault}"` : s.vault, "--json"]);
+    const out = run([
+      "call",
+      "vault.info",
+      "--vault",
+      process.platform === "win32" ? `"${s.vault}"` : s.vault,
+      "--json",
+    ]);
     expect(JSON.parse(out).ok).toBe(true);
   } finally {
     await s.stop();
@@ -298,7 +390,11 @@ test("打包后：SSH 连接回环主机、读回测试文件并在退出后回�
         credentials: [{ purpose: "password", action: "replace", value: password }],
       });
       await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-      const created = await call<{ id: string; generation: number }>("ssh.workspace.runs.start", { name: "打包 SSH 工作区", layout: { kind: "one" }, panes: [{ hostId }] });
+      const created = await call<{ id: string; generation: number }>("ssh.workspace.runs.start", {
+        name: "打包 SSH 工作区",
+        layout: { kind: "one" },
+        panes: [{ hostId }],
+      });
       expect(created.generation).toBe(1);
       await test.step("从工作区模板选择创建回执对应的首代运行", async () => {
         await sshTool(page, "工作区模板");
@@ -324,9 +420,20 @@ test("打包后：SSH 连接回环主机、读回测试文件并在退出后回�
       const { fileSessionId } = await call<FileSession>("ssh.fileSessions.open", { hostId, shellId });
       const document = await call<FileDocument>("ssh.fileSessions.document.open", { fileSessionId, path: remotePath });
       expect(document).toMatchObject({ path: remotePath, text: content });
-      const rule = await call<ForwardRule>("ssh.forwarding.rules.save", { name: "打包 SSH 监听", hostId, mode: "socks5", listenPort, resume: false });
+      const rule = await call<ForwardRule>("ssh.forwarding.rules.save", {
+        name: "打包 SSH 监听",
+        hostId,
+        mode: "socks5",
+        listenPort,
+        resume: false,
+      });
       await call("ssh.forwarding.runs.start", { id: rule.id, expectedRevision: rule.revision });
-      await expect.poll(async () => (await call<ForwardRun[]>("ssh.forwarding.runs.list")).find(({ ruleId }) => ruleId === rule.id)?.state).toBe("running");
+      await expect
+        .poll(
+          async () =>
+            (await call<ForwardRun[]>("ssh.forwarding.runs.list")).find(({ ruleId }) => ruleId === rule.id)?.state,
+        )
+        .toBe("running");
       await expect(probePort(listenPort)).rejects.toMatchObject({ code: "EADDRINUSE" });
       await call("ssh.disconnect", { hostId });
     } finally {
@@ -340,7 +447,9 @@ test("打包后：SSH 连接回环主机、读回测试文件并在退出后回�
 });
 
 test("打包后：自动化发生、运行抽屉与任务详情使用同一笔派遣", async () => {
-  const { page, call, vault, stop } = await start(undefined, { plugins: { homecli: true, automations: true, tasks: true } });
+  const { page, call, vault, stop } = await start(undefined, {
+    plugins: { homecli: true, automations: true, tasks: true },
+  });
   try {
     const spaces = await call("homecli.workspaces.local.list");
     expect(spaces.ok).toBe(true);
@@ -383,8 +492,11 @@ test("打包后：自动化发生、运行抽屉与任务详情使用同一笔�
     await editor.getByRole("button", { name: "预览计划" }).click();
     await expect(editor.getByText("候选任务（1）")).toBeVisible();
     await expect(editor).toContainText("打包后的原任务");
-    await expect(editor.getByRole("listitem").filter({ hasText: "打包后原会话已不可用的任务" })).toContainText("session_unavailable");
-    const list = () => call("automations.plans.list", { actionId: "tasks.dispatch.scan", managementKind: "user", limit: 20 });
+    await expect(editor.getByRole("listitem").filter({ hasText: "打包后原会话已不可用的任务" })).toContainText(
+      "session_unavailable",
+    );
+    const list = () =>
+      call("automations.plans.list", { actionId: "tasks.dispatch.scan", managementKind: "user", limit: 20 });
     expect(await list()).toMatchObject({ ok: true, data: { plans: [] } });
     await editor.getByRole("button", { name: "保存计划" }).click();
     await expect(editor).toBeHidden();
@@ -394,14 +506,22 @@ test("打包后：自动化发生、运行抽屉与任务详情使用同一笔�
     const inspector = page.getByTestId("rule-detail");
     await inspector.getByRole("button", { name: "立即运行", exact: true }).click();
     await page.getByRole("dialog", { name: "立即运行" }).getByRole("button", { name: "确认立即运行" }).click();
-    await expect.poll(async () => (await call("tasks.dispatch.list", { taskId })).data, { timeout: 25_000 }).toMatchObject([{ dispatchId: expect.stringMatching(/^scan-/), state: "blocked", reason: "target_unsupported" }]);
+    await expect
+      .poll(async () => (await call("tasks.dispatch.list", { taskId })).data, { timeout: 25_000 })
+      .toMatchObject([{ dispatchId: expect.stringMatching(/^scan-/), state: "blocked", reason: "target_unsupported" }]);
     const [{ runId }] = (await call("tasks.dispatch.list", { taskId })).data;
     expect(await call("tasks.dispatch.list", { taskId: missingId })).toMatchObject({ ok: true, data: [] });
     const history = await call("automations.plans.history", { planId, limit: 20 });
     expect(history).toMatchObject({ ok: true, data: { occurrences: [{ timing: { trigger: "manual" } }] } });
     const [{ operationRef, occurrenceId }] = history.data.occurrences;
     const receipt = await call("tasks.automation.receipt", { operationRef });
-    expect(receipt).toMatchObject({ ok: true, data: { skipped: [{ taskId: missingId, reason: "session-unavailable" }], executions: [{ receipt: { taskId, runId } }] } });
+    expect(receipt).toMatchObject({
+      ok: true,
+      data: {
+        skipped: [{ taskId: missingId, reason: "session-unavailable" }],
+        executions: [{ receipt: { taskId, runId } }],
+      },
+    });
     await inspector.getByRole("button", { name: "查看触发记录" }).click();
     const row = page.locator(`tr[data-occurrence-id="${occurrenceId}"]`);
     await row.hover();
@@ -410,13 +530,20 @@ test("打包后：自动化发生、运行抽屉与任务详情使用同一笔�
     await expect(occurrence).toHaveAttribute("data-operation-ref", operationRef);
     await expect(occurrence.getByRole("button", { name: /打包后的原任务/ })).toBeVisible();
     await page.keyboard.press("Escape");
-    await page.getByRole("navigation", { name: "自动化导航" }).getByRole("button", { name: "运行结果", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "自动化导航" })
+      .getByRole("button", { name: "运行结果", exact: true })
+      .click();
     await page.getByTestId("run-row").getByRole("button", { name: "打包后的原任务", exact: true }).click();
-    const drawer = page.getByTestId("run-detail").and(page.getByRole("dialog", { name: "打包后的原任务", exact: true }));
+    const drawer = page
+      .getByTestId("run-detail")
+      .and(page.getByRole("dialog", { name: "打包后的原任务", exact: true }));
     await expect(drawer.locator("[data-run-id]")).toHaveAttribute("data-run-id", runId);
     await expect(drawer).toContainText("此 Agent 或会话目标不支持受控派遣");
     await drawer.getByRole("button", { name: "打开原任务" }).click();
-    const detail = page.getByTestId("task-detail").and(page.getByRole("region", { name: "任务详情 打包后的原任务", exact: true }));
+    const detail = page
+      .getByTestId("task-detail")
+      .and(page.getByRole("region", { name: "任务详情 打包后的原任务", exact: true }));
     await expect(detail.getByTestId("managed-task-run")).toHaveAttribute("data-run-id", runId);
     expect((await call("tasks.read", { id: taskId })).data.status).toBe("open");
     expect((await call("tasks.read", { id: missingId })).data.status).toBe("open");
@@ -428,13 +555,21 @@ test("打包后：自动化发生、运行抽屉与任务详情使用同一笔�
 });
 
 test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件并恢复新格式备份", async () => {
-  test.skip(process.env["HUHU_PACKAGED_CREDENTIAL_ACCEPTANCE"] !== "1", "需隔离的 Linux Secret Service 会话和候选安装包");
+  test.skip(
+    process.env["HUHU_PACKAGED_CREDENTIAL_ACCEPTANCE"] !== "1",
+    "需隔离的 Linux Secret Service 会话和候选安装包",
+  );
   test.setTimeout(120_000);
   const fixture = mkdtempSync(path.join(tmpdir(), "huhu-pk-credentials-"));
   const password = randomUUID();
   const imap = await openImapFixture({
     acceptPassword: (candidate) => candidate === password,
-    message: { uidValidity: 41, uid: 2, subject: "Backup fixture", source: "From: sender@example.invalid\r\nSubject: Backup fixture\r\n\r\nReadable body" },
+    message: {
+      uidValidity: 41,
+      uid: 2,
+      subject: "Backup fixture",
+      source: "From: sender@example.invalid\r\nSubject: Backup fixture\r\n\r\nReadable body",
+    },
   });
   const desktop = async (app: Awaited<ReturnType<typeof start>>, capability: string, input?: unknown) => {
     const result = await app.call(capability, input);
@@ -443,17 +578,31 @@ test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件�
   };
   let app: Awaited<ReturnType<typeof start>> | undefined;
   try {
-    const source = (app = await start(mkdtempSync(path.join(fixture, "vault-")), { plugins: { mail: true, safe: true, versioning: true, mcp: true } }));
+    const source = (app = await start(mkdtempSync(path.join(fixture, "vault-")), {
+      plugins: { mail: true, safe: true, versioning: true, mcp: true },
+    }));
     const bin = path.join(await source.app.evaluate(() => process.resourcesPath), "bin", "huhu");
     const run = promisify(execFile);
     const cli = async (...args: string[]) => {
-      const output = await run(bin, [...args, "--vault", source.vault, "--json"], { env: source.env, encoding: "utf8", timeout: 30_000 }).catch((failure: unknown) => {
-        if (failure && typeof failure === "object" && "stdout" in failure && typeof failure.stdout === "string" && failure.stdout.trim()) return { stdout: failure.stdout };
+      const output = await run(bin, [...args, "--vault", source.vault, "--json"], {
+        env: source.env,
+        encoding: "utf8",
+        timeout: 30_000,
+      }).catch((failure: unknown) => {
+        if (
+          failure &&
+          typeof failure === "object" &&
+          "stdout" in failure &&
+          typeof failure.stdout === "string" &&
+          failure.stdout.trim()
+        )
+          return { stdout: failure.stdout };
         throw failure;
       });
       return JSON.parse(output.stdout);
     };
-    const cliCall = (capability: string, input: unknown = {}, intent?: string) => cli("call", capability, "--input-json", JSON.stringify(input), ...(intent ? ["--intent-key", intent] : []));
+    const cliCall = (capability: string, input: unknown = {}, intent?: string) =>
+      cli("call", capability, "--input-json", JSON.stringify(input), ...(intent ? ["--intent-key", intent] : []));
     const cliTools = async () => (await cli("capabilities", "list")).data.map(({ name }: { name: string }) => name);
 
     const ep = await source.page.evaluate(() => window.huhuHost.engine());
@@ -467,15 +616,19 @@ test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件�
       expect(response.status).toBe(200);
       return (await response.json()).result;
     };
-    const mcpTools = async () => (await rpc("tools/list")).tools.map(({ name }: { name: string }) => name.replaceAll("_", "."));
+    const mcpTools = async () =>
+      (await rpc("tools/list")).tools.map(({ name }: { name: string }) => name.replaceAll("_", "."));
     const mcpCall = async (capability: string, input: unknown) => {
       const value = await rpc("tools/call", { name: capability.replaceAll(".", "_"), arguments: input });
-      return value.isError ? { ok: false, error: JSON.parse(value.content[0].text) } : { ok: true, data: value.structuredContent.data };
+      return value.isError
+        ? { ok: false, error: JSON.parse(value.content[0].text) }
+        : { ok: true, data: value.structuredContent.data };
     };
     expect(await cliTools()).toEqual([]);
     expect(await mcpTools()).toEqual([]);
 
-    const changeAccess = (capability: string, exposed: boolean) => desktop(source, "gateway.update", { capability, exposed });
+    const changeAccess = (capability: string, exposed: boolean) =>
+      desktop(source, "gateway.update", { capability, exposed });
     const { setupId } = await desktop(source, "mail.accounts.testConnection", {
       requestId: randomUUID(),
       password,
@@ -496,8 +649,19 @@ test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件�
     const accounts = Array.from({ length: 3 }, (_, n) => ({ account: `备份账号 ${n + 1}`, password: randomUUID() }));
     await desktop(source, "safe.setup", { password: safePassword });
     const safeSession = await desktop(source, "safe.status");
-    const { tagId } = await desktop(source, "safe.tags.create", { session: safeSession, expectedRevision: 0, name: "候选包标签", color: "purple" });
-    const { entryId, accountIds } = await desktop(source, "safe.entries.create", { session: safeSession, expectedRevision: 1, name: "候选包恢复", accounts, tagIds: [tagId] });
+    const { tagId } = await desktop(source, "safe.tags.create", {
+      session: safeSession,
+      expectedRevision: 0,
+      name: "候选包标签",
+      color: "purple",
+    });
+    const { entryId, accountIds } = await desktop(source, "safe.entries.create", {
+      session: safeSession,
+      expectedRevision: 1,
+      name: "候选包恢复",
+      accounts,
+      tagIds: [tagId],
+    });
     await desktop(source, "safe.lock");
     expect(await desktop(source, "safe.status")).toMatchObject({ locked: true });
 
@@ -511,7 +675,10 @@ test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件�
     expect(await mcpTools()).toEqual([refresh]);
     for (const invoke of [cliCall, mcpCall]) {
       const before = logins();
-      expect(await invoke(refresh, request())).toMatchObject({ ok: true, data: { message: { localMessageId: expect.any(String) } } });
+      expect(await invoke(refresh, request())).toMatchObject({
+        ok: true,
+        data: { message: { localMessageId: expect.any(String) } },
+      });
       expect(logins()).toBeGreaterThan(before);
     }
     await changeAccess(refresh, false);
@@ -526,7 +693,11 @@ test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件�
     expect(exported).toMatchObject({ ok: true, data: { sha256: expect.stringMatching(/^[a-f0-9]{64}$/u) } });
     const archive = exported.data;
     expect(archive.sha256).toBe(createHash("sha256").update(readFileSync(archive.path)).digest("hex"));
-    const imported = await cliCall("vault.importPackage", { packageId, restoreId: randomUUID(), expectedSha256: archive.sha256 }, randomUUID());
+    const imported = await cliCall(
+      "vault.importPackage",
+      { packageId, restoreId: randomUUID(), expectedSha256: archive.sha256 },
+      randomUUID(),
+    );
     expect(imported).toMatchObject({ ok: true, data: { vaultId: expect.any(String), targetDir: expect.any(String) } });
     expect(imported.data.vaultId).not.toBe(ep.vaultId);
     expect(path.relative(fixture, imported.data.targetDir)).not.toMatch(/^(?:\.\.|\/)/u);
@@ -537,14 +708,24 @@ test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件�
     expect(existsSync(path.join(imported.data.targetDir, ".huhu", "plugins.json"))).toBe(false);
     const restored = (app = await start(imported.data.targetDir));
     for (const id of ["mail", "safe"]) {
-      expect(await desktop(restored, "plugins.setEnabled", { id, enabled: true })).toMatchObject({ desiredEnabled: true, runtimeState: "active" });
+      expect(await desktop(restored, "plugins.setEnabled", { id, enabled: true })).toMatchObject({
+        desiredEnabled: true,
+        runtimeState: "active",
+      });
     }
-    expect(await desktop(restored, "mail.accounts.list")).toMatchObject({ accounts: [{ accountId, authState: { "account-password": "needs-reconfiguration" } }] });
+    expect(await desktop(restored, "mail.accounts.list")).toMatchObject({
+      accounts: [{ accountId, authState: { "account-password": "needs-reconfiguration" } }],
+    });
     await desktop(restored, "safe.unlock", { password: safePassword });
     const restoredSession = await desktop(restored, "safe.status");
-    expect(await desktop(restored, "safe.entries.get", { session: restoredSession, entryId })).toMatchObject({ tagIds: [tagId], accounts: accounts.map(({ account }) => ({ account })) });
+    expect(await desktop(restored, "safe.entries.get", { session: restoredSession, entryId })).toMatchObject({
+      tagIds: [tagId],
+      accounts: accounts.map(({ account }) => ({ account })),
+    });
     for (const [index, id] of (accountIds as string[]).entries()) {
-      expect(await desktop(restored, "safe.accounts.reveal", { session: restoredSession, entryId, accountId: id })).toMatchObject({ password: accounts[index]?.password });
+      expect(
+        await desktop(restored, "safe.accounts.reveal", { session: restoredSession, entryId, accountId: id }),
+      ).toMatchObject({ password: accounts[index]?.password });
     }
   } finally {
     try {

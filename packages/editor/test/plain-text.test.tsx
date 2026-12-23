@@ -2,13 +2,25 @@
 import { cleanup, render } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { PlainTextEditor, type PlainTextEditorHandle, BOM, detectPlainFormat, diagnoseJson, formatJsonText, isValidUtf8, lineSeparatorFor, restoreBom, stripBom } from "../src/index.js";
+import {
+  PlainTextEditor,
+  type PlainTextEditorHandle,
+  BOM,
+  detectPlainFormat,
+  diagnoseJson,
+  formatJsonText,
+  isValidUtf8,
+  lineSeparatorFor,
+  restoreBom,
+  stripBom,
+} from "../src/index.js";
 import { EditorView } from "@codemirror/view";
 import { undo } from "@codemirror/commands";
 
 afterEach(cleanup);
 
-const viewOf = (container: HTMLElement) => EditorView.findFromDOM(container.querySelector(".cm-editor") as HTMLElement)!;
+const viewOf = (container: HTMLElement) =>
+  EditorView.findFromDOM(container.querySelector(".cm-editor") as HTMLElement)!;
 
 describe("plain-text-format（F02：字节保真）", () => {
   test("检测 BOM / 换行 / 末尾换行", () => {
@@ -71,15 +83,20 @@ describe("plain-text-format（F02：字节保真）", () => {
     expect(formatJsonText('{\r "a": 1\r}\r')).toEqual({ ok: true, text: '{\r "a": 1\r}\r' });
   });
 
-  test.each(["01", '{"a":1,}', String.raw`{"a":"\x41"}`, '{"a":1}\r\n\n', "[".repeat(3_000) + "0" + "]".repeat(3_000)])("无法无损格式化时给出原因", (source) => {
-    expect(formatJsonText(source)).toEqual({ ok: false, message: expect.any(String) });
-  });
+  test.each(["01", '{"a":1,}', String.raw`{"a":"\x41"}`, '{"a":1}\r\n\n', "[".repeat(3_000) + "0" + "]".repeat(3_000)])(
+    "无法无损格式化时给出原因",
+    (source) => {
+      expect(formatJsonText(source)).toEqual({ ok: false, message: expect.any(String) });
+    },
+  );
 });
 
 describe("PlainTextEditor", () => {
   test("挂载显示内容；BOM 在显示层隐藏、写回时还原", () => {
     const onChange = vi.fn();
-    const { container } = render(<PlainTextEditor documentId="a" value={`${BOM}你好`} language="text" ariaLabel="x" onChange={onChange} />);
+    const { container } = render(
+      <PlainTextEditor documentId="a" value={`${BOM}你好`} language="text" ariaLabel="x" onChange={onChange} />,
+    );
     const view = viewOf(container);
     expect(view.state.sliceDoc()).toBe("你好");
     view.dispatch({ changes: { from: 2, insert: "!" } });
@@ -87,7 +104,9 @@ describe("PlainTextEditor", () => {
   });
   test("CRLF 文件：编辑后换行仍是 CRLF", () => {
     const onChange = vi.fn();
-    const { container } = render(<PlainTextEditor documentId="a" value={"a\r\nb\r\n"} language="text" ariaLabel="x" onChange={onChange} />);
+    const { container } = render(
+      <PlainTextEditor documentId="a" value={"a\r\nb\r\n"} language="text" ariaLabel="x" onChange={onChange} />,
+    );
     const view = viewOf(container);
     expect(view.state.doc.lines).toBe(3);
     view.dispatch({ changes: { from: 1, insert: "X" } });
@@ -95,14 +114,25 @@ describe("PlainTextEditor", () => {
   });
   test("热切只读保留同一视图、选择与撤销栈", () => {
     const onChange = vi.fn();
-    const field = (readOnly: boolean, value: string) => <PlainTextEditor documentId="a" value={value} language="text" ariaLabel="x" onChange={onChange} readOnly={readOnly} />;
+    const field = (readOnly: boolean, value: string) => (
+      <PlainTextEditor
+        documentId="a"
+        value={value}
+        language="text"
+        ariaLabel="x"
+        onChange={onChange}
+        readOnly={readOnly}
+      />
+    );
     const { container, rerender } = render(field(false, "a"));
     const view = viewOf(container);
     view.dispatch({ changes: { from: 1, insert: "b" }, selection: { anchor: 2 }, userEvent: "input.type" });
     rerender(field(true, "ab"));
     expect(viewOf(container)).toBe(view);
     expect(view.state.readOnly).toBe(true);
-    expect(view.contentDOM.contentEditable === "false" || view.contentDOM.getAttribute("contenteditable") === "false").toBe(true);
+    expect(
+      view.contentDOM.contentEditable === "false" || view.contentDOM.getAttribute("contenteditable") === "false",
+    ).toBe(true);
     expect(view.state.selection.main.head).toBe(2);
     rerender(field(false, "ab"));
     expect(viewOf(container)).toBe(view);
@@ -111,7 +141,16 @@ describe("PlainTextEditor", () => {
   });
   test("删到单行后热切只读再撤销，仍写回原来的 CRLF", () => {
     const onChange = vi.fn();
-    const field = (value: string, readOnly = false) => <PlainTextEditor documentId="a" value={value} language="text" ariaLabel="x" readOnly={readOnly} onChange={onChange} />;
+    const field = (value: string, readOnly = false) => (
+      <PlainTextEditor
+        documentId="a"
+        value={value}
+        language="text"
+        ariaLabel="x"
+        readOnly={readOnly}
+        onChange={onChange}
+      />
+    );
     const { container, rerender } = render(field("a\r\nb"));
     const view = viewOf(container);
     view.dispatch({ changes: { from: 1, to: 2 }, userEvent: "delete.selection" });
@@ -123,12 +162,16 @@ describe("PlainTextEditor", () => {
   });
   test("混合换行 → 只读，无法产生 onChange", () => {
     const onChange = vi.fn();
-    const { container } = render(<PlainTextEditor documentId="a" value={"a\r\nb\nc"} language="text" ariaLabel="x" onChange={onChange} />);
+    const { container } = render(
+      <PlainTextEditor documentId="a" value={"a\r\nb\nc"} language="text" ariaLabel="x" onChange={onChange} />,
+    );
     expect(viewOf(container).state.readOnly).toBe(true);
   });
   test("外部 value 变化替换文档且不触发 onChange 回环", () => {
     const onChange = vi.fn();
-    const { container, rerender } = render(<PlainTextEditor documentId="a" value="A" language="text" ariaLabel="x" onChange={onChange} />);
+    const { container, rerender } = render(
+      <PlainTextEditor documentId="a" value="A" language="text" ariaLabel="x" onChange={onChange} />,
+    );
     rerender(<PlainTextEditor documentId="a" value="B" language="text" ariaLabel="x" onChange={onChange} />);
     expect(viewOf(container).state.doc.toString()).toBe("B");
     expect(onChange).not.toHaveBeenCalled();
@@ -136,12 +179,23 @@ describe("PlainTextEditor", () => {
   test("JSON：显式格式化走 handle；无效 JSON 返回错误并保持内容", () => {
     const ref = createRef<PlainTextEditorHandle>();
     const onChange = vi.fn();
-    const { container, rerender } = render(<PlainTextEditor ref={ref} documentId="j" value={'{"a":1}'} language="json" ariaLabel="x" onChange={onChange} />);
+    const { container, rerender } = render(
+      <PlainTextEditor ref={ref} documentId="j" value={'{"a":1}'} language="json" ariaLabel="x" onChange={onChange} />,
+    );
     const r = ref.current!.formatJson();
     expect(r.ok).toBe(true);
     expect(viewOf(container).state.doc.toString()).toBe('{\n  "a": 1\n}');
     expect(onChange).toHaveBeenLastCalledWith('{\n  "a": 1\n}');
-    rerender(<PlainTextEditor ref={ref} documentId="j2" value={'{"a": 1,}'} language="json" ariaLabel="x" onChange={onChange} />);
+    rerender(
+      <PlainTextEditor
+        ref={ref}
+        documentId="j2"
+        value={'{"a": 1,}'}
+        language="json"
+        ariaLabel="x"
+        onChange={onChange}
+      />,
+    );
     const bad = ref.current!.formatJson();
     expect(bad.ok).toBe(false);
     expect(viewOf(container).state.doc.toString()).toBe('{"a": 1,}');
@@ -151,7 +205,9 @@ describe("PlainTextEditor", () => {
     const ref = createRef<PlainTextEditorHandle>();
     const onChange = vi.fn();
     const source = `${BOM}{"n":9007199254740993,"n":-0,"s":"  a  "}\r\n`;
-    const { container } = render(<PlainTextEditor ref={ref} documentId="j" value={source} language="json" ariaLabel="x" onChange={onChange} />);
+    const { container } = render(
+      <PlainTextEditor ref={ref} documentId="j" value={source} language="json" ariaLabel="x" onChange={onChange} />,
+    );
     const view = viewOf(container);
     view.dispatch({ changes: { from: 0, insert: " " }, userEvent: "input.type" });
     expect(ref.current!.formatJson().ok).toBe(true);

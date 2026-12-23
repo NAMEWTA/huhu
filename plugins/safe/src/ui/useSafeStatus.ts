@@ -1,6 +1,13 @@
 import { EVENT_PAYLOADS } from "@huhu/contracts";
 import { showWorkbenchFeedback } from "@huhu/ui";
-import { queryKey, useCapability, useEngine, useEngineEvents, useQueryClient, type EngineClient } from "@huhu/workbench";
+import {
+  queryKey,
+  useCapability,
+  useEngine,
+  useEngineEvents,
+  useQueryClient,
+  type EngineClient,
+} from "@huhu/workbench";
 import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 
 export interface Session {
@@ -19,7 +26,9 @@ export interface SafeStatus extends Session {
 }
 
 export function damagedSafeMessage(status: SafeStatus) {
-  return status.corruptFile === "manifest.json" ? "保险箱清单 manifest.json 缺失或损坏。请检查原始文件，无法打开保险箱。" : "保险箱密钥环 keyring.json 缺失、损坏或含旧格式。请检查原始文件，无法打开保险箱。";
+  return status.corruptFile === "manifest.json"
+    ? "保险箱清单 manifest.json 缺失或损坏。请检查原始文件，无法打开保险箱。"
+    : "保险箱密钥环 keyring.json 缺失、损坏或含旧格式。请检查原始文件，无法打开保险箱。";
 }
 
 function invalidates(session: Session, locked: Session): boolean {
@@ -56,7 +65,11 @@ function lockState(engine: EngineClient) {
   return state;
 }
 
-function requestLock(engine: EngineClient, { instanceId, generation }: Session, options: { leave?: boolean; refresh?: () => Promise<void>; isCurrent?: () => boolean }) {
+function requestLock(
+  engine: EngineClient,
+  { instanceId, generation }: Session,
+  options: { leave?: boolean; refresh?: () => Promise<void>; isCurrent?: () => boolean },
+) {
   const { leave = false, refresh, isCurrent } = options;
   const state = lockState(engine);
   const session = { instanceId, generation };
@@ -65,7 +78,11 @@ function requestLock(engine: EngineClient, { instanceId, generation }: Session, 
   const result: Lock["result"] = Promise.all(cleared)
     .then(() => {
       if (isCurrent && !isCurrent()) throw new Error("资料库连接或插件状态已改变");
-      return engine.call<Pick<SafeStatus, "locked" | "generation">>("safe.lock", { session, ...(leave && { reason: "leave" }) }, { write: true });
+      return engine.call<Pick<SafeStatus, "locked" | "generation">>(
+        "safe.lock",
+        { session, ...(leave && { reason: "leave" }) },
+        { write: true },
+      );
     })
     .then((receipt) => {
       if (receipt.locked) return null;
@@ -100,8 +117,14 @@ export function useSafeStatus() {
   const status = useCapability<SafeStatus>("safe.status", {});
   const state = lockState(engine);
   const pending = useSyncExternalStore(state.subscribe, state.snapshot);
-  const refresh = useCallback(() => qc.invalidateQueries({ queryKey: queryKey(engine.vaultId, "safe.status"), exact: true }), [engine, qc]);
-  const lockSession = useCallback((session: Session, leave = false) => requestLock(engine, session, { leave, refresh }), [engine, refresh]);
+  const refresh = useCallback(
+    () => qc.invalidateQueries({ queryKey: queryKey(engine.vaultId, "safe.status"), exact: true }),
+    [engine, qc],
+  );
+  const lockSession = useCallback(
+    (session: Session, leave = false) => requestLock(engine, session, { leave, refresh }),
+    [engine, refresh],
+  );
   const [lastLock, setLastLock] = useState<Session | null>(null);
   const [failure, setFailure] = useState<{ lock: Lock; message: string }>();
   useEngineEvents((event) => {

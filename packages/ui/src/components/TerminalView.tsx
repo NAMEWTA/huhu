@@ -12,15 +12,35 @@ import { IconButton } from "./ui.js";
 import { copyText, type ClipboardWriter } from "./clipboard.js";
 
 /** Input is sent only through the socket currently controlling this terminal. */
-export type TerminalInput = ((text: string, enter: boolean) => "sent" | "unavailable" | ShortcutPasteError) & { sendKeys?(keys: string): void };
+export type TerminalInput = ((text: string, enter: boolean) => "sent" | "unavailable" | ShortcutPasteError) & {
+  sendKeys?(keys: string): void;
+};
 export type TerminalConnectionState = "connecting" | "open" | "ended" | "lost";
 export type TerminalControl = { id: string; canInput: boolean };
 export type PrepareTerminalHandoff = (id: string, members?: number) => Promise<boolean>;
 type DisplayOptions = Pick<
   ITerminalOptions,
-  "cursorBlink" | "cursorStyle" | "lineHeight" | "scrollback" | "wordSeparator" | "scrollOnUserInput" | "rightClickSelectsWord" | "fontFamily" | "fontSize" | "fontWeight" | "letterSpacing" | "reflowCursorLine"
+  | "cursorBlink"
+  | "cursorStyle"
+  | "lineHeight"
+  | "scrollback"
+  | "wordSeparator"
+  | "scrollOnUserInput"
+  | "rightClickSelectsWord"
+  | "fontFamily"
+  | "fontSize"
+  | "fontWeight"
+  | "letterSpacing"
+  | "reflowCursorLine"
 >;
-const defaultDisplayOptions = { cursorBlink: true, cursorStyle: "block", lineHeight: 1, scrollback: 5000, scrollOnUserInput: true, reflowCursorLine: false } satisfies DisplayOptions;
+const defaultDisplayOptions = {
+  cursorBlink: true,
+  cursorStyle: "block",
+  lineHeight: 1,
+  scrollback: 5000,
+  scrollOnUserInput: true,
+  reflowCursorLine: false,
+} satisfies DisplayOptions;
 
 export interface TerminalViewProps {
   /** 工作台所在的 Engine 基址；桌面附带回环令牌，浏览器自动携带同源 cookie。 */
@@ -65,13 +85,35 @@ export interface TerminalViewProps {
   onBell?: (() => void) | undefined;
 }
 
-const ANSI = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white", "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta", "brightCyan", "brightWhite"] as const;
+const ANSI = [
+  "black",
+  "red",
+  "green",
+  "yellow",
+  "blue",
+  "magenta",
+  "cyan",
+  "white",
+  "brightBlack",
+  "brightRed",
+  "brightGreen",
+  "brightYellow",
+  "brightBlue",
+  "brightMagenta",
+  "brightCyan",
+  "brightWhite",
+] as const;
 
 /** xterm 不解析 CSS 变量：从宿主元素读出--term-* 与 --terminal-font 的具体值。 */
 function readTheme(el: HTMLElement): { theme: Record<string, string>; fontFamily: string; fontSize: number } {
   const cs = getComputedStyle(el);
   const v = (name: string) => cs.getPropertyValue(`--${name}`).trim();
-  const theme: Record<string, string> = { background: v("term-bg"), foreground: v("term-fg"), cursor: v("term-cursor"), selectionBackground: v("term-selection") };
+  const theme: Record<string, string> = {
+    background: v("term-bg"),
+    foreground: v("term-fg"),
+    cursor: v("term-cursor"),
+    selectionBackground: v("term-selection"),
+  };
   ANSI.forEach((name, i) => (theme[name] = v(`term-ansi-${i}`)));
   return { theme, fontFamily: v("terminal-font") || "monospace", fontSize: Number.parseFloat(cs.fontSize) || 13 };
 }
@@ -137,7 +179,8 @@ export function TerminalView({
   useLayoutEffect(() => {
     const element = host.current;
     const focused = element?.ownerDocument.activeElement;
-    if ((!visible || paused) && focused instanceof HTMLElement && element?.parentElement?.contains(focused)) focused.blur();
+    if ((!visible || paused) && focused instanceof HTMLElement && element?.parentElement?.contains(focused))
+      focused.blur();
     if (visible && !paused) fitVisibleView.current?.();
   }, [visible, paused]);
   const hasLinkHandler = onOpenLink !== undefined;
@@ -194,16 +237,33 @@ export function TerminalView({
       },
     } satisfies ILinkHandler;
     // minimumContrastRatio：xterm 自带，保证任何 ANSI 前景 / 背景组合都可读（例如浅色主题下的“白色”文字）
-    const term = new Terminal({ ...readTheme(el), ...defaultDisplayOptions, ...currentDisplay.current, ...(hasLinkHandler && { linkHandler }), minimumContrastRatio: 4.5, convertEol: false, allowProposedApi: supportsHighlight });
+    const term = new Terminal({
+      ...readTheme(el),
+      ...defaultDisplayOptions,
+      ...currentDisplay.current,
+      ...(hasLinkHandler && { linkHandler }),
+      minimumContrastRatio: 4.5,
+      convertEol: false,
+      allowProposedApi: supportsHighlight,
+    });
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(el);
     focusTerminal.current = () => term.focus();
     const showContext = (event: MouseEvent) => {
-      if (!visibleView.current || !contextRequest.current || (!event.shiftKey && term.modes.mouseTrackingMode !== "none")) return;
+      if (
+        !visibleView.current ||
+        !contextRequest.current ||
+        (!event.shiftKey && term.modes.mouseTrackingMode !== "none")
+      )
+        return;
       event.preventDefault();
       const bounds = el.getBoundingClientRect();
-      contextRequest.current({ x: event.clientX || bounds.left, y: event.clientY || bounds.top, selection: term.getSelection() });
+      contextRequest.current({
+        x: event.clientX || bounds.left,
+        y: event.clientY || bounds.top,
+        selection: term.getSelection(),
+      });
     };
     el.addEventListener("contextmenu", showContext);
     const bell = term.onBell(() => bellNotice.current?.());
@@ -212,7 +272,13 @@ export function TerminalView({
       if (selected) {
         void copyText(selected, clipboardWriter.current).then((result) => {
           if (term.getSelection() !== selected) return;
-          setClipboardMessage(result === "copied" ? "" : result === "denied" ? "剪贴板访问被拒绝，请使用系统复制命令。" : "当前页面无法访问剪贴板，请使用系统复制命令。");
+          setClipboardMessage(
+            result === "copied"
+              ? ""
+              : result === "denied"
+                ? "剪贴板访问被拒绝，请使用系统复制命令。"
+                : "当前页面无法访问剪贴板，请使用系统复制命令。",
+          );
         });
       } else setClipboardMessage("");
     });
@@ -225,7 +291,10 @@ export function TerminalView({
             const result = terminalLinks(term.buffer.active, term.cols, row - 1, references.current);
             callback(
               result.map(({ range, text }) => ({
-                range: { start: { x: range.start.x + 1, y: range.start.y + 1 }, end: { x: range.end.x, y: range.end.y + 1 } },
+                range: {
+                  start: { x: range.start.x + 1, y: range.start.y + 1 },
+                  end: { x: range.end.x, y: range.end.y + 1 },
+                },
                 text,
                 activate: linkHandler.activate,
                 hover: linkHandler.hover,
@@ -246,7 +315,11 @@ export function TerminalView({
             term.clearSelection();
             return false;
           }
-          term.select(result.start.x, result.start.y, (result.end.y - result.start.y) * term.cols + result.end.x - result.start.x);
+          term.select(
+            result.start.x,
+            result.start.y,
+            (result.end.y - result.start.y) * term.cols + result.end.x - result.start.x,
+          );
           term.scrollToLine(result.start.y);
           return true;
         },
@@ -259,12 +332,20 @@ export function TerminalView({
     }
     term.attachCustomKeyEventHandler((event) => {
       if (event.type !== "keydown" || event.isComposing || event.keyCode === 229) return true;
-      if (completion.current && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey && event.code === "Space") {
+      if (
+        completion.current &&
+        event.ctrlKey &&
+        !event.altKey &&
+        !event.shiftKey &&
+        !event.metaKey &&
+        event.code === "Space"
+      ) {
         event.preventDefault();
         completion.current();
         return false;
       }
-      if (!scrollbackSearch || !(event.ctrlKey || event.metaKey) || !event.shiftKey || event.key.toLowerCase() !== "f") return true;
+      if (!scrollbackSearch || !(event.ctrlKey || event.metaKey) || !event.shiftKey || event.key.toLowerCase() !== "f")
+        return true;
       event.preventDefault();
       setSearching(true);
       searchInput.current?.focus();
@@ -323,7 +404,14 @@ export function TerminalView({
     const syncSize = () => {
       // The temporary source grid belongs only to the decoder, never to the PTY.
       const { cols, rows } = paint?.target ?? term;
-      if (!visibleView.current || !canSend() || !el.clientWidth || !el.clientHeight || (sentSize?.cols === cols && sentSize.rows === rows)) return;
+      if (
+        !visibleView.current ||
+        !canSend() ||
+        !el.clientWidth ||
+        !el.clientHeight ||
+        (sentSize?.cols === cols && sentSize.rows === rows)
+      )
+        return;
       ws?.send(JSON.stringify({ type: "resize", cols, rows }));
       sentSize = { cols, rows };
     };
@@ -386,14 +474,28 @@ export function TerminalView({
             };
             if (msg.type === "shell-paint-grid" && !paint) {
               const { cols, rows } = msg;
-              if (cols && rows && Number.isInteger(cols) && Number.isInteger(rows) && cols >= 2 && cols <= 500 && rows >= 1 && rows <= 500) {
+              if (
+                cols &&
+                rows &&
+                Number.isInteger(cols) &&
+                Number.isInteger(rows) &&
+                cols >= 2 &&
+                cols <= 500 &&
+                rows >= 1 &&
+                rows <= 500
+              ) {
                 paint = beginShellPaint(term, { cols, rows }, () => {
                   paint = undefined;
                 });
               }
               return;
             }
-            if (acknowledgeOutput && msg.type === "output-window" && Number.isSafeInteger(msg.generation) && Number.isSafeInteger(msg.position)) {
+            if (
+              acknowledgeOutput &&
+              msg.type === "output-window" &&
+              Number.isSafeInteger(msg.generation) &&
+              Number.isSafeInteger(msg.position)
+            ) {
               outputGeneration = msg.generation;
               outputPosition = msg.position!;
               writeOutput(new Uint8Array());
@@ -551,7 +653,20 @@ export function TerminalView({
       ws?.close(); // detach
       term.dispose();
     };
-  }, [baseUrl, token, sessionId, observe, attempt, onTerminalInput, hasLinkHandler, scrollbackSearch, handoffId, attachWhenHidden, acknowledgeOutput, supportsHighlight]);
+  }, [
+    baseUrl,
+    token,
+    sessionId,
+    observe,
+    attempt,
+    onTerminalInput,
+    hasLinkHandler,
+    scrollbackSearch,
+    handoffId,
+    attachWhenHidden,
+    acknowledgeOutput,
+    supportsHighlight,
+  ]);
 
   useEffect(() => {
     if (focusRequest && visible && !paused) focusTerminal.current?.();
@@ -563,7 +678,8 @@ export function TerminalView({
   }, [searching]);
 
   function find(direction: "next" | "previous") {
-    if (searchText) setSearchResult(search.current?.find(searchText, direction) ? "已定位匹配内容" : "当前终端回滚中无匹配");
+    if (searchText)
+      setSearchResult(search.current?.find(searchText, direction) ? "已定位匹配内容" : "当前终端回滚中无匹配");
   }
   function closeSearch() {
     setSearching(false);
@@ -572,7 +688,12 @@ export function TerminalView({
   }
 
   return (
-    <div className="hu-terminal-wrap" data-testid="terminal-view" data-state={paused ? "paused" : state} inert={!visible || paused}>
+    <div
+      className="hu-terminal-wrap"
+      data-testid="terminal-view"
+      data-state={paused ? "paused" : state}
+      inert={!visible || paused}
+    >
       {scrollbackSearch && (
         <div className="hu-terminal-search" data-search-open={searching}>
           {searching ? (
@@ -624,12 +745,20 @@ export function TerminalView({
       )}
       <div ref={host} className="hu-terminal" role="application" aria-label={ariaLabel} />
       {visible && !paused && clipboardMessage ? (
-        <div className="hu-terminal-overlay" role="status" style={{ inset: "auto auto 8px 8px", padding: "2px 8px", pointerEvents: "none" }}>
+        <div
+          className="hu-terminal-overlay"
+          role="status"
+          style={{ inset: "auto auto 8px 8px", padding: "2px 8px", pointerEvents: "none" }}
+        >
           {clipboardMessage}
         </div>
       ) : null}
       {!paused && (observe || demoted) ? (
-        <div className="hu-terminal-overlay" data-testid="terminal-observer" style={{ inset: "auto 8px 8px auto", padding: "2px 8px", pointerEvents: "none" }}>
+        <div
+          className="hu-terminal-overlay"
+          data-testid="terminal-observer"
+          style={{ inset: "auto 8px 8px auto", padding: "2px 8px", pointerEvents: "none" }}
+        >
           观察模式 · 不能输入
         </div>
       ) : null}

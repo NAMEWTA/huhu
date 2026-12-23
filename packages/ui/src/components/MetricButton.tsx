@@ -14,7 +14,15 @@ interface MetricButtonProps {
 }
 
 /** A linked statistic. Only a change to its number, never initial display, cues motion. */
-export function MetricButton({ icon: Icon, tone, label, value, unit, onClick, "data-testid": testId }: MetricButtonProps) {
+export function MetricButton({
+  icon: Icon,
+  tone,
+  label,
+  value,
+  unit,
+  onClick,
+  "data-testid": testId,
+}: MetricButtonProps) {
   return (
     <div className="hu-metric-cell" data-tone={tone}>
       <ContentButton variant="property" data-testid={testId} onClick={onClick}>

@@ -7,10 +7,31 @@ import type { DispatchInput } from "../engine/dispatch-store.js";
 type Context = NonNullable<DispatchInput["context"]>;
 
 function artifactPaths(task: TaskDto, messages: string[]) {
-  return [...new Set(task.references.filter(({ kind, exists, from, path }) => kind === "file" && exists && /\.(md|markdown|txt)$/i.test(path) && (from === "task" || messages.includes(from))).map(({ path }) => path))];
+  return [
+    ...new Set(
+      task.references
+        .filter(
+          ({ kind, exists, from, path }) =>
+            kind === "file" &&
+            exists &&
+            /\.(md|markdown|txt)$/i.test(path) &&
+            (from === "task" || messages.includes(from)),
+        )
+        .map(({ path }) => path),
+    ),
+  ];
 }
 
-export function NewTaskRoundDialog({ presentation, task, canStart, early, onClose, onStart }: { task: TaskDto; canStart: boolean; early: boolean; onClose(): void; onStart(context: Context): void } & { presentation?: DialogPresentation }) {
+export function NewTaskRoundDialog({
+  presentation,
+  task,
+  canStart,
+  early,
+  onClose,
+  onStart,
+}: { task: TaskDto; canStart: boolean; early: boolean; onClose(): void; onStart(context: Context): void } & {
+  presentation?: DialogPresentation;
+}) {
   const engine = useEngine();
   const form = useId();
   const description = useRef<HTMLParagraphElement>(null);
@@ -87,7 +108,9 @@ export function NewTaskRoundDialog({ presentation, task, canStart, early, onClos
                     checked={checked}
                     disabled={!checked && messages.length >= 8}
                     onChange={(event) => {
-                      const next = event.target.checked ? [...messages, id] : messages.filter((messageId) => messageId !== id);
+                      const next = event.target.checked
+                        ? [...messages, id]
+                        : messages.filter((messageId) => messageId !== id);
                       const remaining = artifactPaths(task, next);
                       setMessages(next);
                       setPaths((selected) => selected.filter((path) => remaining.includes(path)));
@@ -116,7 +139,11 @@ export function NewTaskRoundDialog({ presentation, task, canStart, early, onClos
                     checked={checked}
                     disabled={!checked && selectedPaths.length >= 4}
                     onChange={(event) => {
-                      setPaths(event.target.checked ? [...selectedPaths, path] : selectedPaths.filter((selected) => selected !== path));
+                      setPaths(
+                        event.target.checked
+                          ? [...selectedPaths, path]
+                          : selectedPaths.filter((selected) => selected !== path),
+                      );
                     }}
                   />
                   <span>{path}</span>

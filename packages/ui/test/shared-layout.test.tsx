@@ -4,9 +4,21 @@ import { URL as FileURL } from "node:url";
 import axe from "axe-core";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Button, Card, DataTable, Disclosure, Field, FormDialog, PageLayout, PageSection, TabStrip } from "../src/index.js";
+import {
+  Button,
+  Card,
+  DataTable,
+  Disclosure,
+  Field,
+  FormDialog,
+  PageLayout,
+  PageSection,
+  TabStrip,
+} from "../src/index.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -30,7 +42,8 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const button = (label: string) => [...document.querySelectorAll("button")].find((element) => element.textContent === label)!;
+const button = (label: string) =>
+  [...document.querySelectorAll("button")].find((element) => element.textContent === label)!;
 
 test("表格分组、两档密度、空组、加载、操作槽与表头多选", async () => {
   const rows = [
@@ -101,7 +114,8 @@ test("列表滚动区用 F2 进入列宽调整，改变列宽后 Esc 归焦", as
   );
   const region = host.querySelector<HTMLElement>(".hu-data-table-scroll")!;
   const [name, state] = host.querySelectorAll<HTMLButtonElement>(".hu-col-resizer");
-  const press = (target: HTMLElement, key: string) => act(async () => target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+  const press = (target: HTMLElement, key: string) =>
+    act(async () => target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
   region.focus();
   expect(name?.tabIndex).toBe(-1);
   await press(region, "F2");
@@ -126,7 +140,10 @@ test("分组标题与空组提示计入 199、200、201 展示行阈值", async 
             {
               id: "available",
               label: "已完成",
-              rows: Array.from({ length: count - 3 }, (_, index) => ({ id: String(index), label: `完成 ${index + 1}` })),
+              rows: Array.from({ length: count - 3 }, (_, index) => ({
+                id: String(index),
+                label: `完成 ${index + 1}`,
+              })),
             },
             { id: "wait", label: "等待", rows: [], empty: "暂无等待项" },
           ]}
@@ -178,7 +195,12 @@ test("页面骨架、结构化卡片与示例表单固定底栏", async () => {
   const onSubmit = vi.fn((event: { preventDefault(): void }) => event.preventDefault());
   await act(async () =>
     root.render(
-      <PageLayout title="任务" subtitle="待处理" toolbarStart={<Button>筛选</Button>} toolbarEnd={<Button>视图</Button>}>
+      <PageLayout
+        title="任务"
+        subtitle="待处理"
+        toolbarStart={<Button>筛选</Button>}
+        toolbarEnd={<Button>视图</Button>}
+      >
         <PageSection title="常用">
           <Card title="记录" metadata="一条" actions={<Button>编辑</Button>}>
             正文
@@ -265,7 +287,9 @@ test("溢出按钮占位后只遮罩仍被裁切的标签", async () => {
     { id: "home", label: "工作台" },
     { id: "settings", label: "设置" },
   ];
-  await act(async () => root.render(<TabStrip label="已打开的功能" tabs={tabs} activeId="settings" onActivate={() => undefined} />));
+  await act(async () =>
+    root.render(<TabStrip label="已打开的功能" tabs={tabs} activeId="settings" onActivate={() => undefined} />),
+  );
   const list = host.querySelector<HTMLElement>(".hu-tabstrip-list")!;
   const [home, settings] = list.querySelectorAll<HTMLElement>(".hu-tabstrip-item");
   async function layout(width: number, left: number, homeWidth: number, settingsWidth: number) {
@@ -295,7 +319,17 @@ test("溢出按钮占位后只遮罩仍被裁切的标签", async () => {
 
 test("终端标签关闭前列出后果，取消保持标签、确认后调用关闭一次", async () => {
   const onClose = vi.fn();
-  await act(async () => root.render(<TabStrip label="终端" tabs={[{ id: "build", label: "构建", running: true }]} activeId="build" onActivate={() => undefined} onClose={onClose} />));
+  await act(async () =>
+    root.render(
+      <TabStrip
+        label="终端"
+        tabs={[{ id: "build", label: "构建", running: true }]}
+        activeId="build"
+        onActivate={() => undefined}
+        onClose={onClose}
+      />,
+    ),
+  );
   const tab = host.querySelector<HTMLButtonElement>('[role="tab"]')!;
   const tablist = host.querySelector('[role="tablist"]')!;
   expect(tablist.getAttribute("aria-owns")).toBe(tab.id);
@@ -328,7 +362,12 @@ test("确认关闭后，等调用方移除标签再聚焦右侧标签", async ()
   const left = { id: "left", label: "左侧" };
   const dirty = { id: "dirty", label: "编辑中", dirty: true };
   const right = { id: "right", label: "右侧" };
-  const render = (tabs: (typeof left)[], activeId: string) => act(async () => root.render(<TabStrip label="打开的文档" tabs={tabs} activeId={activeId} onActivate={() => undefined} onClose={onClose} />));
+  const render = (tabs: (typeof left)[], activeId: string) =>
+    act(async () =>
+      root.render(
+        <TabStrip label="打开的文档" tabs={tabs} activeId={activeId} onActivate={() => undefined} onClose={onClose} />,
+      ),
+    );
 
   await render([left, dirty, right], dirty.id);
   const trigger = host.querySelector<HTMLButtonElement>('button[aria-label="关闭 编辑中"]')!;
@@ -406,7 +445,17 @@ test("快速启动两次标签切换，先前迟到的结果不会移回焦点",
 });
 
 test("标签操作退场时立即打开排列菜单，后者独立接收焦点和 End", async () => {
-  await act(async () => root.render(<TabStrip label="终端" tabs={[{ id: "one", label: "主机" }]} activeId="one" onActivate={() => undefined} onClose={() => true} />));
+  await act(async () =>
+    root.render(
+      <TabStrip
+        label="终端"
+        tabs={[{ id: "one", label: "主机" }]}
+        activeId="one"
+        onActivate={() => undefined}
+        onClose={() => true}
+      />,
+    ),
+  );
   const tab = host.querySelector<HTMLButtonElement>('[role="tab"]')!;
   const key = (target: Element, key: string) =>
     act(async () => {

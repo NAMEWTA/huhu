@@ -38,9 +38,16 @@ async function setup() {
     return session;
   };
   let engine = await open();
-  const { id: bookId } = await engine.call<Book>("ledger.books.create", { name: "投影", defaultCurrency: "CNY", firstAccount: { name: "银行" } });
+  const { id: bookId } = await engine.call<Book>("ledger.books.create", {
+    name: "投影",
+    defaultCurrency: "CNY",
+    firstAccount: { name: "银行" },
+  });
   const accounts = () => engine.call<AccountsView>("ledger.accounts.list", { bookId });
-  const version = async () => ({ bookId, expectedRevision: (await engine.call<RecordsPage>("ledger.records.list", { bookId })).book.revision });
+  const version = async () => ({
+    bookId,
+    expectedRevision: (await engine.call<RecordsPage>("ledger.records.list", { bookId })).book.revision,
+  });
   const {
     accounts: [first],
     businessDate: day,
@@ -93,7 +100,9 @@ async function setup() {
     balances: await accounts(),
     report: await engine.call<ReportView>("ledger.reports.query", { bookId, from: day, to: day, chartDetail: true }),
     activity: await engine.call("ledger.overview.activity", { bookId }),
-    receipts: await Promise.all(receipts.map(({ id }) => engine.call("ledger.attachments.read", { bookId, attachmentId: id }))),
+    receipts: await Promise.all(
+      receipts.map(({ id }) => engine.call("ledger.attachments.read", { bookId, attachmentId: id })),
+    ),
   });
   const reopen = async (readOnly = false) => {
     await engine.close();
@@ -104,7 +113,13 @@ async function setup() {
   const expected = await read();
   expect(expected.balances.accounts.map((row) => row.balanceMinor)).toEqual(["-75", "275"]);
   expect(expected.report.series[0]).toMatchObject({ transferInMinor: "75", transferOutMinor: "75" });
-  expect(expected.receipts).toEqual(receipts.map((attachment) => ({ status: "available", attachment, base64: Buffer.from(attachment.fileName).toString("base64") })));
+  expect(expected.receipts).toEqual(
+    receipts.map((attachment) => ({
+      status: "available",
+      attachment,
+      base64: Buffer.from(attachment.fileName).toString("base64"),
+    })),
+  );
   expect(existsSync(file)).toBe(false);
   await reopen();
   const verify = async () => {
@@ -131,7 +146,14 @@ async function setup() {
   };
 }
 
-const rows = (file: string) => inspect(file, (db) => db.prepare("SELECT rowid, vaultId, bookId, sourceVersion, businessDay, timeZone, query FROM aggregates ORDER BY rowid").all());
+const rows = (file: string) =>
+  inspect(file, (db) =>
+    db
+      .prepare(
+        "SELECT rowid, vaultId, bookId, sourceVersion, businessDay, timeZone, query FROM aggregates ORDER BY rowid",
+      )
+      .all(),
+  );
 
 test("可写库复用同一版本的内存快照与三类聚合，删索引后从原账本重建", async () => {
   const f = await setup();
@@ -142,7 +164,14 @@ test("可写库复用同一版本的内存快照与三类聚合，删索引后�
   await f.verify();
   const cached = rows(f.file);
   expect(cached).toHaveLength(3);
-  for (const entry of cached) expect(entry).toMatchObject({ vaultId: f.engine.vault.id, bookId: f.bookId, sourceVersion: before.sourceVersion, timeZone: "UTC", businessDay: f.day });
+  for (const entry of cached)
+    expect(entry).toMatchObject({
+      vaultId: f.engine.vault.id,
+      bookId: f.bookId,
+      sourceVersion: before.sourceVersion,
+      timeZone: "UTC",
+      businessDay: f.day,
+    });
   await f.verify();
   expect(rows(f.file)).toEqual(cached);
   rmSync(f.file);
@@ -231,7 +260,9 @@ test("崩溃截断、旧 schema、损坏行均从事实重建，未影响票据�
   truncateSync(f.file, 75);
   await f.verify();
   expect(rows(f.file)).toHaveLength(3);
-  inspect(f.file, (db) => db.exec("PRAGMA user_version=999; DROP TABLE aggregates; CREATE TABLE aggregates (broken TEXT)"));
+  inspect(f.file, (db) =>
+    db.exec("PRAGMA user_version=999; DROP TABLE aggregates; CREATE TABLE aggregates (broken TEXT)"),
+  );
   await f.verify();
   expect(rows(f.file)).toHaveLength(3);
   inspect(f.file, (db) => db.exec("UPDATE aggregates SET payload='{}'"));
@@ -246,7 +277,11 @@ test("重启冷开复用原库索引，换库、换账本、切时区或跨业�
   await f.reopen();
   await f.verify();
   expect(rows(f.file)).toEqual(original);
-  inspect(f.file, (db) => db.exec("UPDATE aggregates SET vaultId='another' WHERE query='accounts'; UPDATE aggregates SET bookId='other' WHERE query='budgetTotals'"));
+  inspect(f.file, (db) =>
+    db.exec(
+      "UPDATE aggregates SET vaultId='another' WHERE query='accounts'; UPDATE aggregates SET bookId='other' WHERE query='budgetTotals'",
+    ),
+  );
   await f.verify();
   expect(rows(f.file)).toHaveLength(5);
   f.setZone("Asia/Taipei");

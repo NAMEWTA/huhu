@@ -4,7 +4,16 @@ import { ChevronRight, Copy, CornerDownRight, ListFilter, PanelsTopLeft } from "
 import { useEffect, useId, useState } from "react";
 import type { Space } from "../shared/space.js";
 import { agentById } from "../shared/catalog.js";
-import { activityLabels, agentActivity, agentBranches, needsAction, type AgentBranch, type DerivedSpace, type LiveTerminals, type WorkbenchAgent } from "../shared/workbench-agents.js";
+import {
+  activityLabels,
+  agentActivity,
+  agentBranches,
+  needsAction,
+  type AgentBranch,
+  type DerivedSpace,
+  type LiveTerminals,
+  type WorkbenchAgent,
+} from "../shared/workbench-agents.js";
 import { AgentIcon } from "./AgentIcon.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { SessionMarker } from "./SessionMarker.js";
@@ -13,7 +22,10 @@ export interface AgentSelection {
   agent: WorkbenchAgent;
 }
 
-export function usePolling(refetch: (options?: { cancelRefetch?: boolean }) => Promise<unknown>, interval: number | false) {
+export function usePolling(
+  refetch: (options?: { cancelRefetch?: boolean }) => Promise<unknown>,
+  interval: number | false,
+) {
   useEffect(() => {
     if (!interval) return;
     const timer = window.setInterval(() => {
@@ -24,7 +36,11 @@ export function usePolling(refetch: (options?: { cancelRefetch?: boolean }) => P
 }
 
 export function useAgentTree(space: Space | null, enabled: boolean) {
-  const result = useCapability<WorkbenchAgent[]>("homecli.sessions.agents", { spaceId: space?.id, spaceRevision: space?.revision }, { enabled: !!space && enabled });
+  const result = useCapability<WorkbenchAgent[]>(
+    "homecli.sessions.agents",
+    { spaceId: space?.id, spaceRevision: space?.revision },
+    { enabled: !!space && enabled },
+  );
   usePolling(result.refetch, space && enabled ? 6000 : false);
   return result;
 }
@@ -74,7 +90,16 @@ export function AgentNavigation({
   return (
     <section className="homecli-tools-section homecli-agents" aria-label="Agents" data-testid="homecli-agents">
       <div className="homecli-tools-section-head" data-tree-row="">
-        <Button variant="ghost" layout="item" controlSize="compact" aria-label="Agents" aria-description={unavailable ?? `${count} 个 Agent`} aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <Button
+          variant="ghost"
+          layout="item"
+          controlSize="compact"
+          aria-label="Agents"
+          aria-description={unavailable ?? `${count} 个 Agent`}
+          aria-controls={id}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
           <ChevronRight className={controlMotion.chevron} size={12} aria-hidden />
           Agents{!unavailable && ` · ${count}`}
         </Button>
@@ -94,7 +119,14 @@ export function AgentNavigation({
           (branches.length ? (
             <ul className="homecli-tools-tree">
               {branches.map((node) => (
-                <AgentRow key={node.agent.id} node={node} selected={selected} spaces={spaces} onOpen={onOpen} navigation={touch ? "touch" : "sidebar"} />
+                <AgentRow
+                  key={node.agent.id}
+                  node={node}
+                  selected={selected}
+                  spaces={spaces}
+                  onOpen={onOpen}
+                  navigation={touch ? "touch" : "sidebar"}
+                />
               ))}
             </ul>
           ) : (
@@ -107,7 +139,13 @@ export function AgentNavigation({
   );
 }
 
-function AgentActions({ agent, onOpen }: { agent: WorkbenchAgent; onOpen(agent: WorkbenchAgent, trigger: HTMLButtonElement): void }) {
+function AgentActions({
+  agent,
+  onOpen,
+}: {
+  agent: WorkbenchAgent;
+  onOpen(agent: WorkbenchAgent, trigger: HTMLButtonElement): void;
+}) {
   const clipboard = useTextCopy(host()?.copyText);
   const [copied, setCopied] = useState(false);
   const address = agent.address;
@@ -182,8 +220,17 @@ export function AgentRow({
   const origin = sessionOriginLabel(agent);
   const desktopOnly = !agent.sessionId && !host();
   const space = spaces.find(({ id }) => id === agent.spaceId);
-  const program = showProgram && (agent.provider === "shell" ? "Shell" : (agentById(agent.provider)?.displayName ?? agent.provider));
-  const details = [navigation && activityLabels[agentActivity(agent)], desktopOnly && "仅桌面可附着", showScope && (agent.machine ?? "本机"), showScope && (space?.name ?? "未归类"), program, agent.branch, address && agent.address]
+  const program =
+    showProgram && (agent.provider === "shell" ? "Shell" : (agentById(agent.provider)?.displayName ?? agent.provider));
+  const details = [
+    navigation && activityLabels[agentActivity(agent)],
+    desktopOnly && "仅桌面可附着",
+    showScope && (agent.machine ?? "本机"),
+    showScope && (space?.name ?? "未归类"),
+    program,
+    agent.branch,
+    address && agent.address,
+  ]
     .filter(Boolean)
     .join(" · ");
   return (
@@ -212,15 +259,39 @@ export function AgentRow({
           {address && <ChevronRight className="homecli-session-enter" size={14} aria-hidden />}
         </Button>
         {children.length > 0 ? (
-          <IconButton controlSize="compact" icon={ChevronRight} disclosure="right" label={expanded ? "收起子 Agent" : "展开子 Agent"} aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} />
+          <IconButton
+            controlSize="compact"
+            icon={ChevronRight}
+            disclosure="right"
+            label={expanded ? "收起子 Agent" : "展开子 Agent"}
+            aria-controls={id}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          />
         ) : null}
         {navigation === "touch" && <AgentActions agent={agent} onOpen={onOpen} />}
       </div>
       {children.length > 0 ? (
-        <div id={id} className={`homecli-branch ${controlMotion.reveal}`} data-visible={expanded || undefined} inert={!expanded}>
+        <div
+          id={id}
+          className={`homecli-branch ${controlMotion.reveal}`}
+          data-visible={expanded || undefined}
+          inert={!expanded}
+        >
           <ul className="homecli-tools-tree homecli-tools-tree-children">
             {children.map((child) => (
-              <AgentRow key={child.agent.id} node={child} selected={selected} spaces={spaces} onOpen={onOpen} address={address} showScope={showScope} showProgram={showProgram} navigation={navigation} nested />
+              <AgentRow
+                key={child.agent.id}
+                node={child}
+                selected={selected}
+                spaces={spaces}
+                onOpen={onOpen}
+                address={address}
+                showScope={showScope}
+                showProgram={showProgram}
+                navigation={navigation}
+                nested
+              />
             ))}
           </ul>
         </div>

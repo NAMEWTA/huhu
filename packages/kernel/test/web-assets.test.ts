@@ -16,9 +16,11 @@ test("构建资源使用正确 MIME，业务深链返回入口，缺失资源保
   for (const language of ["en", "zh"]) {
     const directory = path.join(root, "api", "local-emoji", language);
     mkdirSync(directory, { recursive: true });
-    for (const dataset of ["data", "messages"]) writeFileSync(path.join(directory, `${dataset}.json`), JSON.stringify({ language, dataset }));
+    for (const dataset of ["data", "messages"])
+      writeFileSync(path.join(directory, `${dataset}.json`), JSON.stringify({ language, dataset }));
   }
-  for (const file of ["rich-CU6Ce9FY.js", "index-BG3rBmJF.css"]) writeFileSync(path.join(root, "assets", file), "/* hashed build asset */");
+  for (const file of ["rich-CU6Ce9FY.js", "index-BG3rBmJF.css"])
+    writeFileSync(path.join(root, "assets", file), "/* hashed build asset */");
   const web = new WebListener(webAssets(root));
 
   try {
@@ -62,7 +64,16 @@ test("构建资源使用正确 MIME，业务深链返回入口，缺失资源保
         expect(await response.json()).toEqual({ language, dataset });
       }
     }
-    for (const route of ["/assets/missing.js", "/assets/missing.css", "/api/local-emoji/zh/missing.json", "/api/v1/bootstrap", "/mcp", "/ws/events", "/mail/oauth/callback", "/notes/unfinished%2"]) {
+    for (const route of [
+      "/assets/missing.js",
+      "/assets/missing.css",
+      "/api/local-emoji/zh/missing.json",
+      "/api/v1/bootstrap",
+      "/mcp",
+      "/ws/events",
+      "/mail/oauth/callback",
+      "/notes/unfinished%2",
+    ]) {
       expect((await fetch(base + route)).status).toBe(404);
     }
     rmSync(path.join(root, "index.html"));

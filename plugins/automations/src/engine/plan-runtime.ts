@@ -11,8 +11,16 @@ export interface PlanRuntimeOptions extends Omit<PlanServiceOptions, "canSchedul
 /** Install after declaring planManagementDescriptors and reserving the selected consumers' execution rights. */
 export function applyPlanRuntime(ctx: Context, api: HuhuApi, options: PlanRuntimeOptions): PlanScheduler {
   let scheduler: PlanScheduler | undefined;
-  const plans = applyPlanManagement(ctx, api, { ...options, scheduleState: () => options.gate.view(), canSchedule: (id) => options.actionIds().includes(id) }, (ref) => scheduler?.wake(ref));
-  const runtime = new PlanScheduler(plans, { ...options, onError: options.onError ?? ((error) => ctx.logger.error(error)) });
+  const plans = applyPlanManagement(
+    ctx,
+    api,
+    { ...options, scheduleState: () => options.gate.view(), canSchedule: (id) => options.actionIds().includes(id) },
+    (ref) => scheduler?.wake(ref),
+  );
+  const runtime = new PlanScheduler(plans, {
+    ...options,
+    onError: options.onError ?? ((error) => ctx.logger.error(error)),
+  });
   scheduler = runtime;
   ctx.effect(() => {
     if (options.autostart !== false) runtime.start();

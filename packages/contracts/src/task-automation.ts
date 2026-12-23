@@ -1,4 +1,10 @@
-import type { ActionPreflightResult, WorkbenchPreviewAccess, AutomationActionReceipt, AutomationInspectResult, Occurrence } from "./automation-plan-model.js";
+import type {
+  ActionPreflightResult,
+  WorkbenchPreviewAccess,
+  AutomationActionReceipt,
+  AutomationInspectResult,
+  Occurrence,
+} from "./automation-plan-model.js";
 import { TaskAvailableAtSchema } from "./kinds/task.js";
 import type { TaskDispatchInputSchema } from "./task-dispatch.js";
 import { z } from "zod";
@@ -15,8 +21,14 @@ export const TASK_AUTOMATION_NOTIFICATION_SERVICE = "automations.taskNotificatio
 export const TASK_AUTOMATION_ADMISSION_SERVICE = "automations.taskPlanAdmission";
 
 const TaskDispatchWindowSchema = z
-  .discriminatedUnion("kind", [z.strictObject({ kind: z.enum(["today", "week", "month", "next-seven-days"]) }), z.strictObject({ kind: z.literal("custom"), start: TaskAvailableAtSchema, end: TaskAvailableAtSchema })])
-  .refine((window) => window.kind !== "custom" || Date.parse(window.start) < Date.parse(window.end), "派遣窗口的结束时刻必须晚于开始时刻");
+  .discriminatedUnion("kind", [
+    z.strictObject({ kind: z.enum(["today", "week", "month", "next-seven-days"]) }),
+    z.strictObject({ kind: z.literal("custom"), start: TaskAvailableAtSchema, end: TaskAvailableAtSchema }),
+  ])
+  .refine(
+    (window) => window.kind !== "custom" || Date.parse(window.start) < Date.parse(window.end),
+    "派遣窗口的结束时刻必须晚于开始时刻",
+  );
 export type TaskDispatchWindow = z.infer<typeof TaskDispatchWindowSchema>;
 
 export const TaskAutomationScanInputSchema = z.object({
@@ -31,7 +43,12 @@ export type TaskAutomationScanInput = z.infer<typeof TaskAutomationScanInputSche
 type TaskDispatchIdentity = Omit<z.infer<typeof TaskDispatchInputSchema>, "dispatchId">;
 export interface TaskAutomationSelectionService {
   refresh(): Promise<void>;
-  preview(input: TaskAutomationScanInput, instructions: string, signal: AbortSignal, access?: WorkbenchPreviewAccess): Promise<ActionPreflightResult>;
+  preview(
+    input: TaskAutomationScanInput,
+    instructions: string,
+    signal: AbortSignal,
+    access?: WorkbenchPreviewAccess,
+  ): Promise<ActionPreflightResult>;
   scan(
     input: TaskAutomationScanInput,
     instructions: string,
@@ -45,7 +62,11 @@ export interface TaskAutomationSelectionService {
 }
 
 export interface TaskAutomationNotificationService {
-  send(occurrence: Occurrence, task: { id: string; title: string }, assertAdmissible: () => void): Promise<AutomationActionReceipt>;
+  send(
+    occurrence: Occurrence,
+    task: { id: string; title: string },
+    assertAdmissible: () => void,
+  ): Promise<AutomationActionReceipt>;
   inspect(operationRef: string): AutomationInspectResult;
 }
 

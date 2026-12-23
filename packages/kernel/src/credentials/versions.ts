@@ -1,13 +1,35 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
-import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  renameSync,
+  rmdirSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { CredentialError, LocalProtectionError, newDataKey, open, seal, type LocalCredentialProtection } from "./protection.js";
+import {
+  CredentialError,
+  LocalProtectionError,
+  newDataKey,
+  open,
+  seal,
+  type LocalCredentialProtection,
+} from "./protection.js";
 
 export const generation = z.uuidv4().refine((id) => id === id.toLowerCase());
 export const purpose = z.string().min(1);
 const reference = z.strictObject({ purpose, target: z.string(), key: generation, version: generation });
-const snapshotSchema = z.strictObject({ format: z.literal(1), entityId: z.string().min(1), revision: generation, references: z.array(reference) });
+const snapshotSchema = z.strictObject({
+  format: z.literal(1),
+  entityId: z.string().min(1),
+  revision: generation,
+  references: z.array(reference),
+});
 export type Reference = z.infer<typeof reference>;
 export type Snapshot = z.infer<typeof snapshotSchema>;
 const scopeHash = z.string().regex(/^[0-9a-f]{64}$/);
@@ -75,7 +97,11 @@ export class LocalVersions {
     }
     if (entries.length === 0) return;
 
-    const record = { format: 1, scope: this.#scope, entries: entries.map(({ entityId, revision }) => identityHash(entityId, revision)) };
+    const record = {
+      format: 1,
+      scope: this.#scope,
+      entries: entries.map(({ entityId, revision }) => identityHash(entityId, revision)),
+    };
     const bytes = Buffer.from(JSON.stringify(record));
     mkdirSync(staging, { mode: 0o700 });
     writeFileSync(file, bytes, { flag: "wx", mode: 0o600, flush: true });
@@ -112,7 +138,12 @@ export class LocalVersions {
     const file = path.join(dir, `${revision}.json`);
     if (!existsAs(file, "file")) return null;
     const parsed = snapshotSchema.safeParse(readJson(readFileSync(file)));
-    if (!parsed.success || parsed.data.entityId !== entityId || parsed.data.revision !== revision || new Set(parsed.data.references.map((ref) => ref.purpose)).size !== parsed.data.references.length) {
+    if (
+      !parsed.success ||
+      parsed.data.entityId !== entityId ||
+      parsed.data.revision !== revision ||
+      new Set(parsed.data.references.map((ref) => ref.purpose)).size !== parsed.data.references.length
+    ) {
       throw new CredentialError("corrupt");
     }
     return parsed.data;
@@ -155,7 +186,11 @@ export class LocalVersions {
     try {
       mkdirSync(keyDir, { mode: 0o700 });
       // Link recovery to this generated key before asking the OS to publish it.
-      writeFileSync(path.join(keyDir, keyFingerprintFile), keyFingerprint(key), { flag: "wx", mode: 0o600, flush: true });
+      writeFileSync(path.join(keyDir, keyFingerprintFile), keyFingerprint(key), {
+        flag: "wx",
+        mode: 0o600,
+        flush: true,
+      });
       await this.#protect(() => this.protection.create(this.#keyId(id), key));
       const verified = await this.#readKey(id);
       try {
@@ -170,7 +205,15 @@ export class LocalVersions {
   }
 
   #aad(entityId: string, ref: Reference): string {
-    return JSON.stringify(["huhu/module-credentials/v1", this.#scope, entityId, ref.purpose, ref.target, ref.key, ref.version]);
+    return JSON.stringify([
+      "huhu/module-credentials/v1",
+      this.#scope,
+      entityId,
+      ref.purpose,
+      ref.target,
+      ref.key,
+      ref.version,
+    ]);
   }
 
   #versionFile(ref: Reference): string {
@@ -256,5 +299,10 @@ export class LocalVersions {
 }
 
 function managedFiles(dir: string, suffix: string): string[] {
-  return readdirSync(dir).filter((name) => name.endsWith(suffix) && generation.safeParse(name.slice(0, -suffix.length)).success && existsAs(path.join(dir, name), "file"));
+  return readdirSync(dir).filter(
+    (name) =>
+      name.endsWith(suffix) &&
+      generation.safeParse(name.slice(0, -suffix.length)).success &&
+      existsAs(path.join(dir, name), "file"),
+  );
 }

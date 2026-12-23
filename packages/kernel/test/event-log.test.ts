@@ -35,20 +35,37 @@ describe("事件日志", () => {
   });
   test("翻译引擎事件：只有面向用户的事件会被记录，带上标题", () => {
     const title = (k: string, id: string) => (k === "task" && id === "t1" ? "写周报" : null);
-    expect(describeEvent({ type: "task.statusChanged", payload: { taskId: "t1", from: "open", to: "completed" } }, title)).toEqual({ module: "任务", message: "任务「写周报」已完成", tone: "success" });
-    expect(describeEvent({ type: "entity.changed", payload: { kind: "task", id: "t1", op: "created" } }, title)?.message).toBe("任务「写周报」已创建");
-    expect(describeEvent({ type: "run.stateChanged", payload: { runId: "r", kind: "task-run", state: "failed" } })).toMatchObject({ module: "自动化", tone: "error" });
-    expect(describeEvent({ type: "run.stateChanged", payload: { runId: "r", kind: "task-run", state: "running" } })).toBeNull();
+    expect(
+      describeEvent({ type: "task.statusChanged", payload: { taskId: "t1", from: "open", to: "completed" } }, title),
+    ).toEqual({ module: "任务", message: "任务「写周报」已完成", tone: "success" });
+    expect(
+      describeEvent({ type: "entity.changed", payload: { kind: "task", id: "t1", op: "created" } }, title)?.message,
+    ).toBe("任务「写周报」已创建");
+    expect(
+      describeEvent({ type: "run.stateChanged", payload: { runId: "r", kind: "task-run", state: "failed" } }),
+    ).toMatchObject({ module: "自动化", tone: "error" });
+    expect(
+      describeEvent({ type: "run.stateChanged", payload: { runId: "r", kind: "task-run", state: "running" } }),
+    ).toBeNull();
     expect(describeEvent({ type: "vault.fileChanged", payload: { path: "a.md", change: "modified" } })).toBeNull();
     expect(describeEvent({ type: "entity.changed", payload: { kind: "task-run", id: "x", op: "created" } })).toBeNull();
-    expect(describeEvent({ type: "entity.changed", payload: { kind: "task", id: "t1", op: "updated" } }, title)).toBeNull(); // 更新太频繁：不记录
-    expect(describeEvent({ type: "plugin.stateChanged", payload: { id: "ssh", state: "active" } })?.message).toBe("插件 ssh 已启用");
+    expect(
+      describeEvent({ type: "entity.changed", payload: { kind: "task", id: "t1", op: "updated" } }, title),
+    ).toBeNull(); // 更新太频繁：不记录
+    expect(describeEvent({ type: "plugin.stateChanged", payload: { id: "ssh", state: "active" } })?.message).toBe(
+      "插件 ssh 已启用",
+    );
   });
 });
 
 test("事件总线隔离同步与异步订阅者异常，只上报事件类型和序号", async () => {
   const bus = new EventBus(() => "private-vault");
-  const { root, facade } = createHuhuContext({ registry: new CapabilityRegistry(), events: bus, vault: { vaultId: "private-vault" } as VaultServices, call: async () => null });
+  const { root, facade } = createHuhuContext({
+    registry: new CapabilityRegistry(),
+    events: bus,
+    vault: { vaultId: "private-vault" } as VaultServices,
+    call: async () => null,
+  });
   const plugin = facade("test", root);
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const unsubscribe = plugin.events.subscribe((event) => {

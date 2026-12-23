@@ -32,7 +32,11 @@ export interface FilesRouteDeps {
   hiddenPaths(): readonly string[];
   /** “显示已隐藏项目”开关。 */
   showHidden(): boolean;
-  rename(input: { kind: "file" | "folder" | "asset"; fromPath: string; toPath: string }): Promise<{ moved: Record<string, string> }>;
+  rename(input: {
+    kind: "file" | "folder" | "asset";
+    fromPath: string;
+    toPath: string;
+  }): Promise<{ moved: Record<string, string> }>;
   duplicate(input: { kind: "file" | "folder" | "asset"; path: string }): Promise<{ path: string; paths: string[] }>;
   createPage(input: { path: string; template?: string }): Promise<{ path: string }>;
   listTemplates?(): Promise<string[]>;
@@ -69,7 +73,12 @@ function templatesForFolder(folder: string, templates: readonly string[]) {
       if (seen.has(basename)) continue;
       seen.add(basename);
       // 树菜单用 name 选中模板，创建时把它作为 Vault 路径传回宿主。
-      available.push({ name: path, path, source_folder: sourceFolder, scope: sourceFolder === folder ? "local" : "inherited" });
+      available.push({
+        name: path,
+        path,
+        source_folder: sourceFolder,
+        scope: sourceFolder === folder ? "local" : "inherited",
+      });
     }
   }
   return available;
@@ -139,11 +148,13 @@ export function filesRoutes(deps: FilesRouteDeps): HostRoutes {
     if (known !== undefined) return `${p}${known}`;
     return /\.[^/.]+$/.test(p.split("/").at(-1) ?? "") ? p : `${p}.md`;
   };
-  const sameExt = (from: string, to: string): string => (MD_EXT.test(to) || /\.[^/.]+$/.test(to.split("/").at(-1) ?? "") ? to : `${to}${extOf(from)}`);
+  const sameExt = (from: string, to: string): string =>
+    MD_EXT.test(to) || /\.[^/.]+$/.test(to.split("/").at(-1) ?? "") ? to : `${to}${extOf(from)}`;
   let listing: Promise<HostFsEntry[]> | undefined;
   function listMarkdownPaths(): Promise<HostFsEntry[]> {
     // OK refreshes the page and document catalogs together.
-    return (listing ??= (async () => ((await deps.listDocumentPaths?.()) ?? []).filter((entry) => MD_EXT.test(entry.name)))().finally(() => {
+    return (listing ??= (async () =>
+      ((await deps.listDocumentPaths?.()) ?? []).filter((entry) => MD_EXT.test(entry.name)))().finally(() => {
       listing = undefined;
     }));
   }
@@ -152,7 +163,13 @@ export function filesRoutes(deps: FilesRouteDeps): HostRoutes {
       "GET /api/pages": async () => ({
         pages: (await listMarkdownPaths())
           .filter((entry) => entry.kind === "file")
-          .map((entry) => ({ docName: docNameOf(entry.path), title: docNameOf(entry.name), docExt: extOf(entry.name), size: entry.size ?? 0, modified: iso(entry.mtimeMs) })),
+          .map((entry) => ({
+            docName: docNameOf(entry.path),
+            title: docNameOf(entry.name),
+            docExt: extOf(entry.name),
+            size: entry.size ?? 0,
+            modified: iso(entry.mtimeMs),
+          })),
       }),
     }),
     "GET /api/documents": async ({ url }) => {
@@ -166,7 +183,10 @@ export function filesRoutes(deps: FilesRouteDeps): HostRoutes {
       const { entries, truncated } = await deps.list(dir);
       remember(entries);
       const rules = deps.showHidden() ? [] : deps.hiddenPaths();
-      return { documents: entries.filter((e) => !isHidden(e.path, rules)).map(toDocumentEntry), truncated: truncated === true };
+      return {
+        documents: entries.filter((e) => !isHidden(e.path, rules)).map(toDocumentEntry),
+        truncated: truncated === true,
+      };
     },
     "GET /api/workspace": () => {
       const w = deps.workspace();
@@ -188,7 +208,11 @@ export function filesRoutes(deps: FilesRouteDeps): HostRoutes {
     "POST /api/duplicate-path": async ({ body }) => {
       const kind = (body as { kind?: "file" | "folder" | "asset" }).kind ?? "file";
       const r = await deps.duplicate({ kind, path: realFile(kind, pathFromBody(body, "path")) });
-      return { kind: kind === "asset" ? "file" : kind, path: r.path, duplicatedDocNames: r.paths.filter((p) => MD_EXT.test(p)).map(docNameOf) };
+      return {
+        kind: kind === "asset" ? "file" : kind,
+        path: r.path,
+        duplicatedDocNames: r.paths.filter((p) => MD_EXT.test(p)).map(docNameOf),
+      };
     },
     ...(deps.listTemplates
       ? {
@@ -236,6 +260,9 @@ export function filesRoutes(deps: FilesRouteDeps): HostRoutes {
 }
 
 /** 树里的“上传”走 FormData，hostFetch 的 JSON 路由收不到文件：单独导出，由宿主在需要时包装 fetch。 */
-export function handleUpload(deps: FilesRouteDeps, form: FormData): Promise<{ src: string; path: string; deduped?: boolean }> {
+export function handleUpload(
+  deps: FilesRouteDeps,
+  form: FormData,
+): Promise<{ src: string; path: string; deduped?: boolean }> {
   return handleUploadForm(deps.upload, form);
 }

@@ -1,4 +1,18 @@
-import { DialogPresence, ActionMenu, Badge, Button, Dialog, EmptyState, Field, PageHead, SearchBox, Segmented, Select, SortableControls, SortableList } from "@huhu/ui";
+import {
+  DialogPresence,
+  ActionMenu,
+  Badge,
+  Button,
+  Dialog,
+  EmptyState,
+  Field,
+  PageHead,
+  SearchBox,
+  Segmented,
+  Select,
+  SortableControls,
+  SortableList,
+} from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
 import { Server } from "lucide-react";
 import { useId, useRef, useState, type Ref } from "react";
@@ -15,7 +29,10 @@ type Directory = z.output<typeof DirectoryView>;
 type Operation = z.input<typeof DirectoryUpdate>["operation"];
 type DirectoryEntry = Directory["hosts"][number];
 export type DirectoryReturnFocus = { groupId: DirectoryEntry["groupId"]; neighbours: string[] };
-type DirectoryDialog = { kind: "create-group"; version: string } | { kind: "move-hosts"; version: string; ids: string[] } | { kind: "rename-group" | "move-group" | "delete-group"; version: string; groupId: string };
+type DirectoryDialog =
+  | { kind: "create-group"; version: string }
+  | { kind: "move-hosts"; version: string; ids: string[] }
+  | { kind: "rename-group" | "move-group" | "delete-group"; version: string; groupId: string };
 const sortModes = {
   "name-asc": "名称升序",
   "name-desc": "名称降序",
@@ -93,7 +110,8 @@ export function HostDirectory({
     onOpen(host, { groupId: entry.groupId, neighbours: neighbours.map(({ hostId }) => hostId) });
   }
   const selected = entries.filter(({ hostId }) => checked.has(hostId)).map(({ hostId }) => hostId);
-  const selectedPinned = selected.length > 0 && entries.filter(({ hostId }) => checked.has(hostId)).every(({ pinned }) => pinned);
+  const selectedPinned =
+    selected.length > 0 && entries.filter(({ hostId }) => checked.has(hostId)).every(({ pinned }) => pinned);
   const visibleIds = new Set(visible.map(({ hostId }) => hostId));
   const hiddenSelected = selected.filter((hostId) => !visibleIds.has(hostId)).length;
   const hasSelection = selected.length > 0;
@@ -108,7 +126,8 @@ export function HostDirectory({
   }
   const managedGroup = dialog && "groupId" in dialog ? groupById.get(dialog.groupId) : undefined;
   const groupNameField = dialog?.kind === "create-group" || dialog?.kind === "rename-group";
-  const destinationField = dialog?.kind === "create-group" || dialog?.kind === "move-group" || dialog?.kind === "move-hosts";
+  const destinationField =
+    dialog?.kind === "create-group" || dialog?.kind === "move-group" || dialog?.kind === "move-hosts";
   const destinationLabel = dialog?.kind === "move-hosts" ? "目标分组" : "父分组";
 
   function toggle(id: string, active: boolean) {
@@ -124,7 +143,13 @@ export function HostDirectory({
     if (!directory) return;
     setError("");
     setGroupName(kind === "rename-group" ? (currentGroup?.name ?? "") : "");
-    setDestination(kind === "create-group" ? (currentGroup?.groupId ?? "") : kind === "move-group" ? (currentGroup?.parentId ?? "") : "");
+    setDestination(
+      kind === "create-group"
+        ? (currentGroup?.groupId ?? "")
+        : kind === "move-group"
+          ? (currentGroup?.parentId ?? "")
+          : "",
+    );
     if (kind === "move-hosts") {
       setDialog({ kind, version: directory.version, ids });
     } else if (kind === "create-group") {
@@ -185,7 +210,9 @@ export function HostDirectory({
     const groupId = entries[0].groupId;
     const moving = new Set(ids);
     const order = ids.values();
-    const hostIds = directory.hosts.filter((entry) => entry.groupId === groupId).map(({ hostId }) => (moving.has(hostId) ? order.next().value! : hostId));
+    const hostIds = directory.hosts
+      .filter((entry) => entry.groupId === groupId)
+      .map(({ hostId }) => (moving.has(hostId) ? order.next().value! : hostId));
     void organize({ type: "hosts.reorder", groupId, hostIds });
   }
 
@@ -223,13 +250,29 @@ export function HostDirectory({
     <section ref={directoryRef} className="hu-view-content" aria-label="SSH 主机目录">
       <PageHead title="分组管理" />
       <div className="ssh-directory-controls row">
-        <SearchBox value={query} onChange={setQuery} placeholder="搜索主机名称、地址、用户或标签…" data-testid="ssh-directory-search" />
-        <Select aria-label="按主机分组筛选" value={scope || group === "" ? group : "all"} onChange={(event) => setGroup(event.target.value)}>
+        <SearchBox
+          value={query}
+          onChange={setQuery}
+          placeholder="搜索主机名称、地址、用户或标签…"
+          data-testid="ssh-directory-search"
+        />
+        <Select
+          aria-label="按主机分组筛选"
+          value={scope || group === "" ? group : "all"}
+          onChange={(event) => setGroup(event.target.value)}
+        >
           <option value="all">全部分组</option>
           <option value="">未分组</option>
           {groupOptions()}
         </Select>
-        <Select aria-label="主机排序" value={directory?.sort ?? "name-asc"} disabled={!directory || busy} onChange={(event) => void organize({ type: "sort.set", sort: event.currentTarget.value as Directory["sort"] })}>
+        <Select
+          aria-label="主机排序"
+          value={directory?.sort ?? "name-asc"}
+          disabled={!directory || busy}
+          onChange={(event) =>
+            void organize({ type: "sort.set", sort: event.currentTarget.value as Directory["sort"] })
+          }
+        >
           {Object.entries(sortModes).map(([value, label]) => (
             <option value={value} key={value}>
               {label}
@@ -265,7 +308,10 @@ export function HostDirectory({
         <Button disabled={!selected.length || busy} onClick={() => open("move-hosts")}>
           移动所选
         </Button>
-        <Button disabled={!selected.length || busy} onClick={() => void organize({ type: "hosts.pin", hostIds: selected, pinned: !selectedPinned })}>
+        <Button
+          disabled={!selected.length || busy}
+          onClick={() => void organize({ type: "hosts.pin", hostIds: selected, pinned: !selectedPinned })}
+        >
           {selectedPinned ? "取消置顶所选" : "置顶所选"}
         </Button>
         <Button disabled={!canStart} onClick={() => onWorkspace(selected, true)}>
@@ -303,7 +349,13 @@ export function HostDirectory({
                 const host = hostById.get(entry.hostId)!;
                 const state = statuses.get(host.id)?.state;
                 const reconnect = statuses.get(host.id)?.reconnect;
-                const openConnection = Boolean(reconnect) || state === "connected" || state === "connecting" || state === "waiting" || state === "auth-waiting" || state === "key-changed";
+                const openConnection =
+                  Boolean(reconnect) ||
+                  state === "connected" ||
+                  state === "connecting" ||
+                  state === "waiting" ||
+                  state === "auth-waiting" ||
+                  state === "key-changed";
                 const menuIds = checked.has(host.id) ? selected : [host.id];
                 const one = menuIds.length === 1;
                 const pin = entries.some(({ hostId, pinned }) => menuIds.includes(hostId) && !pinned);
@@ -312,14 +364,25 @@ export function HostDirectory({
                     className="ssh-directory-row-content"
                     onContextMenu={(event) => {
                       event.preventDefault();
-                      setMenu({ id: host.id, open: true, ...(event.clientX || event.clientY ? { point: { x: event.clientX, y: event.clientY } } : {}) });
+                      setMenu({
+                        id: host.id,
+                        open: true,
+                        ...(event.clientX || event.clientY ? { point: { x: event.clientX, y: event.clientY } } : {}),
+                      });
                     }}
                   >
                     <div className="row">
-                      <input type="checkbox" aria-label={`选择 ${host.name}`} checked={checked.has(host.id)} onChange={(event) => toggle(host.id, event.target.checked)} />
+                      <input
+                        type="checkbox"
+                        aria-label={`选择 ${host.name}`}
+                        checked={checked.has(host.id)}
+                        onChange={(event) => toggle(host.id, event.target.checked)}
+                      />
                       <strong>{host.name}</strong>
                       {entry.pinned ? <Badge>已置顶</Badge> : null}
-                      {openConnection ? <Badge>{state === "connected" ? "已连接" : reconnect ? "自动重连" : "连接待处理"}</Badge> : null}
+                      {openConnection ? (
+                        <Badge>{state === "connected" ? "已连接" : reconnect ? "自动重连" : "连接待处理"}</Badge>
+                      ) : null}
                     </div>
                     <code>
                       {host.user}@{hostEndpoint(host)}
@@ -331,7 +394,12 @@ export function HostDirectory({
                       ))}
                     </div>
                     <div className="row">
-                      <Button variant="ghost" aria-label={`打开主机详情 ${host.name}`} data-host-detail={host.id} onClick={() => openDetails(host, entry)}>
+                      <Button
+                        variant="ghost"
+                        aria-label={`打开主机详情 ${host.name}`}
+                        data-host-detail={host.id}
+                        onClick={() => openDetails(host, entry)}
+                      >
                         详情
                       </Button>
                       {!openConnection ? (
@@ -365,21 +433,52 @@ export function HostDirectory({
                         align={menu?.point ? "start" : "end"}
                         label={`${host.name}的操作`}
                         onOpenChange={(shown) => {
-                          if (!shown) setMenu((current) => (current?.id === host.id ? { ...current, open: false } : current));
+                          if (!shown)
+                            setMenu((current) => (current?.id === host.id ? { ...current, open: false } : current));
                         }}
                         items={[
                           { id: "details", label: "详情", disabled: !one, run: () => openDetails(host, entry) },
                           { id: "files", label: "打开独立文件管理", disabled: !one, run: () => onFiles(host) },
-                          { id: "connect", label: "连接", disabled: menuIds.length > MAX_WORKSPACE_PANES || (one && openConnection), run: () => (one ? onConnect(host) : onWorkspace(menuIds, true)) },
+                          {
+                            id: "connect",
+                            label: "连接",
+                            disabled: menuIds.length > MAX_WORKSPACE_PANES || (one && openConnection),
+                            run: () => (one ? onConnect(host) : onWorkspace(menuIds, true)),
+                          },
                           { id: "move", label: "移动分组", disabled: busy, run: () => open("move-hosts", menuIds) },
-                          { id: "pin", label: pin ? "置顶" : "取消置顶", disabled: busy, run: () => void organize({ type: "hosts.pin", hostIds: menuIds, pinned: pin }) },
-                          { id: "workspace", label: "建立工作区", disabled: menuIds.length > MAX_WORKSPACE_PANES, run: () => onWorkspace(menuIds, false) },
-                          ...(onRoute ? [{ id: "route", label: "关联跳板", disabled: menuIds.length > maxRouteEditTargets, run: () => onRoute(menuIds) }] : []),
+                          {
+                            id: "pin",
+                            label: pin ? "置顶" : "取消置顶",
+                            disabled: busy,
+                            run: () => void organize({ type: "hosts.pin", hostIds: menuIds, pinned: pin }),
+                          },
+                          {
+                            id: "workspace",
+                            label: "建立工作区",
+                            disabled: menuIds.length > MAX_WORKSPACE_PANES,
+                            run: () => onWorkspace(menuIds, false),
+                          },
+                          ...(onRoute
+                            ? [
+                                {
+                                  id: "route",
+                                  label: "关联跳板",
+                                  disabled: menuIds.length > maxRouteEditTargets,
+                                  run: () => onRoute(menuIds),
+                                },
+                              ]
+                            : []),
                           ...(onHostAction
                             ? ([
                                 { id: "edit", label: "编辑", disabled: !one, run: () => onHostAction("edit", host) },
                                 { id: "copy", label: "复制", disabled: !one, run: () => onHostAction("copy", host) },
-                                { id: "delete", label: "删除", tone: "danger", disabled: busy, run: () => (one ? onHostAction("remove", host) : confirmRemoval(menuIds)) },
+                                {
+                                  id: "delete",
+                                  label: "删除",
+                                  tone: "danger",
+                                  disabled: busy,
+                                  run: () => (one ? onHostAction("remove", host) : confirmRemoval(menuIds)),
+                                },
                               ] as const)
                             : []),
                         ]}
@@ -407,7 +506,11 @@ export function HostDirectory({
               }}
               actions={
                 <>
-                  <Button ref={dialog.kind === "delete-group" ? cancelGroupDelete : null} disabled={busy} onClick={() => setDialog(undefined)}>
+                  <Button
+                    ref={dialog.kind === "delete-group" ? cancelGroupDelete : null}
+                    disabled={busy}
+                    onClick={() => setDialog(undefined)}
+                  >
                     取消
                   </Button>
                   <Button type="submit" form={formId} loading={busy} disabled={groupNameField && !groupName.trim()}>
@@ -425,18 +528,29 @@ export function HostDirectory({
               >
                 {groupNameField ? (
                   <Field label="分组名称">
-                    <input aria-label="分组名称" required value={groupName} onChange={(event) => setGroupName(event.target.value)} />
+                    <input
+                      aria-label="分组名称"
+                      required
+                      value={groupName}
+                      onChange={(event) => setGroupName(event.target.value)}
+                    />
                   </Field>
                 ) : null}
                 {destinationField ? (
                   <Field label={destinationLabel}>
-                    <Select aria-label={destinationLabel} value={destination} onChange={(event) => setDestination(event.target.value)}>
+                    <Select
+                      aria-label={destinationLabel}
+                      value={destination}
+                      onChange={(event) => setDestination(event.target.value)}
+                    >
                       <option value="">{dialog.kind === "move-hosts" ? "未分组" : "顶层"}</option>
                       {groupOptions(dialog.kind === "move-group" ? groupsInScope(groups, dialog.groupId) : undefined)}
                     </Select>
                   </Field>
                 ) : null}
-                {dialog.kind === "delete-group" ? <p>删除「{managedGroup?.name}」前请移出该分组的主机与子分组。</p> : null}
+                {dialog.kind === "delete-group" ? (
+                  <p>删除「{managedGroup?.name}」前请移出该分组的主机与子分组。</p>
+                ) : null}
               </form>
             </Dialog>
           ) : null

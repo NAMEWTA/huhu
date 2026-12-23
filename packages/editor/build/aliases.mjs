@@ -9,7 +9,8 @@ export function okAliases(editorRoot) {
   const out = [];
   for (const [key, targets] of Object.entries(cfg.compilerOptions.paths)) {
     const target = resolve(editorRoot, targets[0].replace(/\*$/, ""));
-    if (key.endsWith("/*")) out.push({ find: new RegExp(`^${esc(key.slice(0, -2))}/(.*)$`), replacement: `${target}/$1` });
+    if (key.endsWith("/*"))
+      out.push({ find: new RegExp(`^${esc(key.slice(0, -2))}/(.*)$`), replacement: `${target}/$1` });
     else out.push({ find: new RegExp(`^${esc(key)}$`), replacement: target });
   }
   return out;

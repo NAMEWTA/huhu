@@ -13,7 +13,12 @@ export function MailAiApprovals({ readOnly }: { readOnly: boolean }) {
   const requests = pending.data?.requests ?? [];
   useEngineEvents((event) => {
     if (readOnly) return;
-    if (event.type === "entity.changed" && "kind" in event.payload && ["mail-ai-approval", "mail-account", "mail-cache", "tool-access"].includes(String(event.payload.kind))) void pending.refetch();
+    if (
+      event.type === "entity.changed" &&
+      "kind" in event.payload &&
+      ["mail-ai-approval", "mail-account", "mail-cache", "tool-access"].includes(String(event.payload.kind))
+    )
+      void pending.refetch();
   });
 
   function close() {

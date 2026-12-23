@@ -11,7 +11,18 @@ test.setTimeout(120000);
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
 async function enter(id: string, run: (page: Page) => Promise<void>) {
-  const app = await openApp({}, withPluginChoices({ tasks: true, notes: true, ledger: true, mail: true, safe: true, automations: true, mcp: id === "gateway" }));
+  const app = await openApp(
+    {},
+    withPluginChoices({
+      tasks: true,
+      notes: true,
+      ledger: true,
+      mail: true,
+      safe: true,
+      automations: true,
+      mcp: id === "gateway",
+    }),
+  );
   try {
     const { page } = app;
     await engineReady(page);
@@ -77,7 +88,8 @@ test("P7 账本创建、页签、取消与回读", async () => {
       const target = page.getByTestId("ledger-nav-" + section);
       await target.click();
       await expect(target).toHaveAttribute("aria-current", /page|true/);
-      if (section === "accounts") await expect(page.getByRole("table", { name: "资金账户" })).toContainText("工作室账户");
+      if (section === "accounts")
+        await expect(page.getByRole("table", { name: "资金账户" })).toContainText("工作室账户");
       await capture(page, "ledger-" + section);
       if (section === "records") await panel(page, "ledger-import", "导入账单");
       if (section === "accounts") {
@@ -108,10 +120,21 @@ test("P7 邮件本地收取、往来、草稿和取消", async () => {
       await panel(page, "mail-account", "添加第一个邮箱", "添加邮箱");
       const endpoint = { host: "127.0.0.1", port: imap.port, security: "none" } as const;
       const { setupId } = await call<{ setupId: string }>(page, "mail.accounts.testConnection", {
-        settings: { provider: "custom_imap", email: "reader@example.test", label: "工作邮箱", auth: "password", imap: endpoint, smtpEnabled: false, smtp: endpoint },
+        settings: {
+          provider: "custom_imap",
+          email: "reader@example.test",
+          label: "工作邮箱",
+          auth: "password",
+          imap: endpoint,
+          smtpEnabled: false,
+          smtp: endpoint,
+        },
         password: "local-fixture",
       });
-      const { accountId } = await call<{ accountId: string }>(page, "mail.accounts.save", { setupId, folders: ["INBOX"] });
+      const { accountId } = await call<{ accountId: string }>(page, "mail.accounts.save", {
+        setupId,
+        folders: ["INBOX"],
+      });
       await call(page, "mail.sync.refresh", { accountId, folder: "INBOX" });
       await page.reload();
       await engineReady(page);
@@ -181,7 +204,11 @@ test("P7 插件中心目录、筛选和取消恢复默认", async () => {
     await expect(page.getByTestId("plugin-example").first()).toBeVisible();
     await capture(page, "plugins-discover");
     await page.getByRole("button", { name: "返回插件中心" }).click();
-    for (const [section, name] of Object.entries({ runtime: "运行时", permissions: "权限与依赖", installed: "已安装" })) {
+    for (const [section, name] of Object.entries({
+      runtime: "运行时",
+      permissions: "权限与依赖",
+      installed: "已安装",
+    })) {
       const tab = page.getByRole("tab", { name, exact: true });
       await tab.click();
       await expect(tab).toHaveAttribute("aria-selected", "true");
@@ -230,7 +257,10 @@ test("P7 自动化预览、保存与暂停取消", async () => {
     await create.click();
     const dialog = page.getByRole("dialog", { name: "新建计划", exact: true });
     const actionId = DOMAIN_AUTOMATION_ACTIONS.reminder;
-    const list = async () => PlanListPageSchema.parse(await call(page, "automations.plans.list", { actionId, managementKind: "user", limit: 10 })).plans;
+    const list = async () =>
+      PlanListPageSchema.parse(
+        await call(page, "automations.plans.list", { actionId, managementKind: "user", limit: 10 }),
+      ).plans;
     await dialog.getByRole("combobox", { name: "动作", exact: true }).selectOption(actionId);
     await dialog.getByRole("textbox", { name: "提醒文本", exact: true }).fill("校对北入口无障碍路线");
     await dialog.getByRole("combobox", { name: "保存后", exact: true }).selectOption("enabled");

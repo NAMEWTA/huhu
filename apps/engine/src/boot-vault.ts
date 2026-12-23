@@ -1,6 +1,22 @@
 import { errors } from "@huhu/contracts";
-import { createHuhuContext, EventBus, registerVaultCapabilities, type CapabilityRegistry, type Dispatcher, type TaskMcpCredentials } from "@huhu/kernel";
-import { inspectSystemDeletion, OperationLog, SemanticRepository, SystemDeletion, VaultIndex, VaultWatcher, type SystemTrashPort, type Vault } from "@huhu/vault";
+import {
+  createHuhuContext,
+  EventBus,
+  registerVaultCapabilities,
+  type CapabilityRegistry,
+  type Dispatcher,
+  type TaskMcpCredentials,
+} from "@huhu/kernel";
+import {
+  inspectSystemDeletion,
+  OperationLog,
+  SemanticRepository,
+  SystemDeletion,
+  VaultIndex,
+  VaultWatcher,
+  type SystemTrashPort,
+  type Vault,
+} from "@huhu/vault";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import trashItem from "trash";
@@ -21,7 +37,13 @@ export async function startVaultRuntime(
   const events = new EventBus(() => vault.id);
   defer(
     events.subscribe((event) => {
-      if (event.type === "plugin.stateChanged" || (event.type === "entity.changed" && "kind" in event.payload && ["task", "task-run"].includes(event.payload.kind ?? ""))) taskMcp.recheck();
+      if (
+        event.type === "plugin.stateChanged" ||
+        (event.type === "entity.changed" &&
+          "kind" in event.payload &&
+          ["task", "task-run"].includes(event.payload.kind ?? ""))
+      )
+        taskMcp.recheck();
     }),
   );
   const operations = new OperationLog(vault.files, path.join(vault.stateDir, "operations"));
@@ -61,7 +83,8 @@ export async function startVaultRuntime(
     receipts: vault.files.receipts,
     onChanges: (changes) => {
       index.applyChanges(changes);
-      for (const c of changes) events.publish("vault.fileChanged", { path: c.path, change: c.change, ...(c.from ? { from: c.from } : {}) });
+      for (const c of changes)
+        events.publish("vault.fileChanged", { path: c.path, change: c.change, ...(c.from ? { from: c.from } : {}) });
     },
     onDirChanges: (paths) => {
       for (const p of paths) events.publish("vault.dirChanged", { path: p });
@@ -81,7 +104,11 @@ export async function startVaultRuntime(
     events,
     vault: { repo, files: vault.files, index, deletion, vaultId: vault.id, stateDir: vault.stateDir },
     call: async (caller, capability, input, idempotencyKey, signal) => {
-      const r = await dispatcherRef.current!.call(caller, { capability, input, requestId: `${caller}-${Date.now()}`, ...(idempotencyKey ? { idempotencyKey } : {}) }, signal);
+      const r = await dispatcherRef.current!.call(
+        caller,
+        { capability, input, requestId: `${caller}-${Date.now()}`, ...(idempotencyKey ? { idempotencyKey } : {}) },
+        signal,
+      );
       if (!r.ok) throw Object.assign(new Error(r.error.message), { code: r.error.code });
       return r.data;
     },

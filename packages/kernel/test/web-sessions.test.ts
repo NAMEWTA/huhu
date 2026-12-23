@@ -1,6 +1,11 @@
 import { stablePrincipal } from "@huhu/contracts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { WebSessions, type AuthenticatedAccessKey, type WebSessionGeneration, type WebSessionPolicy } from "../src/server/web-sessions.js";
+import {
+  WebSessions,
+  type AuthenticatedAccessKey,
+  type WebSessionGeneration,
+  type WebSessionPolicy,
+} from "../src/server/web-sessions.js";
 
 const origin = "http://127.0.0.1:4180";
 const source = "192.0.2.1";
@@ -47,7 +52,13 @@ function setup(policy: Partial<WebSessionPolicy> = {}) {
     },
   });
   instances.add(sessions);
-  return { sessions, one: sessions.openGeneration("one"), revokeA: () => keyA.abort(), revokeB: () => keyB.abort(), authenticate };
+  return {
+    sessions,
+    one: sessions.openGeneration("one"),
+    revokeA: () => keyA.abort(),
+    revokeB: () => keyB.abort(),
+    authenticate,
+  };
 }
 
 function login(listener: WebSessionGeneration, webKey = "web-secret-a", previousToken?: string) {
@@ -64,7 +75,12 @@ test("不同访问地址的登录分别持有各自的会话", () => {
   const { one } = setup();
   const first = login(one);
   const proxyOrigin = "https://workbench.example";
-  const second = one.login({ origin: proxyOrigin, webKey: "web-secret-a", previousToken: first.token, remoteAddress: source });
+  const second = one.login({
+    origin: proxyOrigin,
+    webKey: "web-secret-a",
+    previousToken: first.token,
+    remoteAddress: source,
+  });
   if (!second.ok) throw new Error("预期代理访问创建独立会话");
   expect(one.authenticate(first.token)?.origin).toBe(origin);
   expect(one.authenticate(second.token)?.origin).toBe(proxyOrigin);
@@ -116,7 +132,10 @@ test("三份会话的主动到期、主动退出与 Key 撤销分别取消各自
   revokeB();
   await expect(thirdCall).resolves.toBe("cancelled");
   expect(one.authenticate(third.token)).toBeNull();
-  expect(one.login({ origin, webKey: "web-secret-b", remoteAddress: source })).toMatchObject({ ok: false, status: 401 });
+  expect(one.login({ origin, webKey: "web-secret-b", remoteAddress: source })).toMatchObject({
+    ok: false,
+    status: 401,
+  });
   expect(vi.getTimerCount()).toBe(0);
 });
 
@@ -132,7 +151,9 @@ test("同 Key 重登换 caller 保留持久主体，另一 Key 重登只替换�
   expect(previous.principal.signal.aborted).toBe(true);
   expect(one.authenticate(previous.token)).toBeNull();
   expect(restored.principal.caller).not.toBe(previous.principal.caller);
-  expect(stablePrincipal(restored.principal.caller, restored.principal.subject)).toEqual(stablePrincipal(previous.principal.caller, previous.principal.subject));
+  expect(stablePrincipal(restored.principal.caller, restored.principal.subject)).toEqual(
+    stablePrincipal(previous.principal.caller, previous.principal.subject),
+  );
 
   const switched = login(one, "web-secret-b", restored.token);
   expect(restored.principal.signal.aborted).toBe(true);
@@ -172,7 +193,11 @@ test("监听代次各管会话并跨代次收回同 Key 最早的一个会话", 
   expect(second.principal.signal.aborted).toBe(true);
   expect(fourth.principal.signal.aborted).toBe(true);
   expect(independent.principal.signal.aborted).toBe(false);
-  expect(two.login({ origin, webKey: "web-secret-a", remoteAddress: source })).toEqual({ ok: false, status: 503, reason: "generation-closed" });
+  expect(two.login({ origin, webKey: "web-secret-a", remoteAddress: source })).toEqual({
+    ok: false,
+    status: 503,
+    reason: "generation-closed",
+  });
   const rebound = sessions.openGeneration("rebound");
   const restored = login(rebound, "web-secret-a", fourth.token);
   expect(rebound.authenticate(fourth.token)).toBeNull();
@@ -189,7 +214,11 @@ test("全局会话满时保留已有会话，分配名额释放后可重登", ()
   const two = sessions.openGeneration("two");
   const first = login(one);
   const second = login(two, "web-secret-b");
-  expect(one.login({ origin, webKey: "web-secret-a", previousToken: first.token, remoteAddress: source })).toEqual({ ok: false, status: 429, reason: "session-capacity" });
+  expect(one.login({ origin, webKey: "web-secret-a", previousToken: first.token, remoteAddress: source })).toEqual({
+    ok: false,
+    status: 429,
+    reason: "session-capacity",
+  });
   expect(one.authenticate(first.token)).toBe(first.principal);
   expect(two.authenticate(second.token)).toBe(second.principal);
   two.close();
@@ -225,18 +254,33 @@ test("登录失败按来源和全 Vault 滚动限流，返回最后解除约束�
   const fail = { origin, webKey: "invalid-web-key", remoteAddress: source };
   expect(one.login(fail)).toMatchObject({ status: 401 });
   expect(two.login(fail)).toMatchObject({ status: 401 });
-  expect(one.login({ ...fail, webKey: "web-secret-a" })).toEqual({ ok: false, status: 429, reason: "rate-limited", retryAfter: 5 });
+  expect(one.login({ ...fail, webKey: "web-secret-a" })).toEqual({
+    ok: false,
+    status: 429,
+    reason: "rate-limited",
+    retryAfter: 5,
+  });
   expect(authenticate).toHaveBeenCalledTimes(2);
 
   expect(two.login({ ...fail, remoteAddress: otherSource })).toMatchObject({ status: 401 });
-  expect(one.login({ origin, webKey: "web-secret-b", remoteAddress: "192.0.2.3" })).toEqual({ ok: false, status: 429, reason: "rate-limited", retryAfter: 2 });
+  expect(one.login({ origin, webKey: "web-secret-b", remoteAddress: "192.0.2.3" })).toEqual({
+    ok: false,
+    status: 429,
+    reason: "rate-limited",
+    retryAfter: 2,
+  });
   expect(two.login(fail)).toEqual({ ok: false, status: 429, reason: "rate-limited", retryAfter: 5 });
   expect(authenticate).toHaveBeenCalledTimes(3);
 
   vi.advanceTimersByTime(1_500);
   expect(two.login({ origin, webKey: "web-secret-b", remoteAddress: otherSource })).toMatchObject({ ok: true });
   const rebound = sessions.openGeneration("rebound");
-  expect(rebound.login({ ...fail, webKey: "web-secret-a" })).toEqual({ ok: false, status: 429, reason: "rate-limited", retryAfter: 4 });
+  expect(rebound.login({ ...fail, webKey: "web-secret-a" })).toEqual({
+    ok: false,
+    status: 429,
+    reason: "rate-limited",
+    retryAfter: 4,
+  });
   vi.advanceTimersByTime(3_500);
   expect(login(rebound).principal.subject).toBe("key-a");
 });

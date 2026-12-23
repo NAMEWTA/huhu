@@ -2,8 +2,26 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { DOMAIN_AUTOMATION_ACTIONS, OccurrenceDetailSchema, PlanHistoryPageSchema, PlanMutationResultSchema, PluginManifestSchema, type Caller, type PlanRef, type PlanSchedule } from "@huhu/contracts";
-import { bindCapability, CapabilityRegistry, createHuhuContext, Dispatcher, EventBus, GatewayAudit, IdempotencyStore, PluginManager } from "@huhu/kernel";
+import {
+  DOMAIN_AUTOMATION_ACTIONS,
+  OccurrenceDetailSchema,
+  PlanHistoryPageSchema,
+  PlanMutationResultSchema,
+  PluginManifestSchema,
+  type Caller,
+  type PlanRef,
+  type PlanSchedule,
+} from "@huhu/contracts";
+import {
+  bindCapability,
+  CapabilityRegistry,
+  createHuhuContext,
+  Dispatcher,
+  EventBus,
+  GatewayAudit,
+  IdempotencyStore,
+  PluginManager,
+} from "@huhu/kernel";
 import { OperationLog, SemanticRepository, SystemDeletion, Vault, VaultIndex } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
 import { mainAgentDescriptors } from "../../homecli/src/engine/capabilities.js";
@@ -15,10 +33,26 @@ const desktop = "desktop";
 const launchCommand = "printf fixture";
 const approvalName = "automations.terminal.approval.";
 const planName = "automations.plans.";
-const manifest = (id: string, permissions: string[] = []) => PluginManifestSchema.parse({ id, title: id, description: "", origin: "builtin", version: "1.0.0", defaultEnabled: true, permissions });
+const manifest = (id: string, permissions: string[] = []) =>
+  PluginManifestSchema.parse({
+    id,
+    title: id,
+    description: "",
+    origin: "builtin",
+    version: "1.0.0",
+    defaultEnabled: true,
+    permissions,
+  });
 const request = ({ planId, revision }: PlanRef) => ({ planId, expectedRevision: revision, intentId: randomUUID() });
 const commandOwner = manifest("automations", ["homecli.sessions.terminal"]);
-type Session = { id: string; requestId: string; spaceId: string; provider: "shell"; state: "launching" | "exited"; exitCode?: number };
+type Session = {
+  id: string;
+  requestId: string;
+  spaceId: string;
+  provider: "shell";
+  state: "launching" | "exited";
+  exitCode?: number;
+};
 type Launch = { requestId: string; spaceId: string; provider: "shell" };
 
 function fixture() {
@@ -36,9 +70,16 @@ function fixture() {
   const receiptsFile = path.join(root, "synthetic-receipts.json");
   writeFileSync(receiptsFile, "[]");
   const readReceipts = (): Session[] => JSON.parse(readFileSync(receiptsFile, "utf8"));
-  const writeReceipt = (receipt: Session) => writeFileSync(receiptsFile, JSON.stringify([...readReceipts().filter((old) => old.id !== receipt.id), receipt]));
+  const writeReceipt = (receipt: Session) =>
+    writeFileSync(receiptsFile, JSON.stringify([...readReceipts().filter((old) => old.id !== receipt.id), receipt]));
   const launched = vi.fn(async (input: Launch, _signal: AbortSignal) => {
-    writeReceipt({ id: randomUUID(), requestId: input.requestId, spaceId: input.spaceId, provider: input.provider, state: "launching" });
+    writeReceipt({
+      id: randomUUID(),
+      requestId: input.requestId,
+      spaceId: input.spaceId,
+      provider: input.provider,
+      state: "launching",
+    });
     throw new Error("合成回执丢失");
   });
   const protection = {
@@ -65,7 +106,12 @@ function fixture() {
       return spaces.validateForLaunch(listed.id, listed.revision);
     },
     moveWorkspace() {
-      workspace = spaces.save({ id: workspace.id, name: workspace.name, root: movedRoot, expectedRevision: workspace.revision });
+      workspace = spaces.save({
+        id: workspace.id,
+        name: workspace.name,
+        root: movedRoot,
+        expectedRevision: workspace.revision,
+      });
     },
     advance(ms: number) {
       time += ms;
@@ -86,14 +132,26 @@ function fixture() {
     },
     async open(create = false) {
       const vault = await Vault.open(vaultPath, { create });
-      spaces = new SpaceStore(path.join(vaultPath, ".huhu", "homecli", "spaces"), "fixture-machine", () => new Date(time), { vaultRoot: vaultPath });
+      spaces = new SpaceStore(
+        path.join(vaultPath, ".huhu", "homecli", "spaces"),
+        "fixture-machine",
+        () => new Date(time),
+        { vaultRoot: vaultPath },
+      );
       workspace = spaces.list()[0] ?? spaces.save({ name: "本机测试工作区", root: workspaceRoot });
       const registry = new CapabilityRegistry();
-      for (const descriptors of [automationToolDescriptors, terminalApprovalDescriptors]) registry.declareDescriptors("automations", Object.values(descriptors));
+      for (const descriptors of [automationToolDescriptors, terminalApprovalDescriptors])
+        registry.declareDescriptors("automations", Object.values(descriptors));
       registry.declareDescriptors("homecli", [mainAgentDescriptors.sessionsList]);
       const events = new EventBus(() => vault.id);
       let dispatcher: Dispatcher;
-      const invoke = (caller: Caller, capability: string, input: unknown, signal?: AbortSignal) => dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }, signal, caller);
+      const invoke = (caller: Caller, capability: string, input: unknown, signal?: AbortSignal) =>
+        dispatcher.call(
+          caller,
+          { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() },
+          signal,
+          caller,
+        );
       const call = async (capability: string, input: unknown, caller: Caller = desktop, signal?: AbortSignal) => {
         const result = await invoke(caller, capability, input, signal);
         if (!result.ok) throw Object.assign(new Error(result.error.message), { code: result.error.code });
@@ -103,21 +161,39 @@ function fixture() {
       const context = createHuhuContext({
         registry,
         events,
-        vault: { repo, vaultId: vault.id, files: vault.files, stateDir: vault.stateDir, index: new VaultIndex(vaultPath), deletion: new SystemDeletion(vault.files, async () => false) },
+        vault: {
+          repo,
+          vaultId: vault.id,
+          files: vault.files,
+          stateDir: vault.stateDir,
+          index: new VaultIndex(vaultPath),
+          deletion: new SystemDeletion(vault.files, async () => false),
+        },
         call: (caller, capability, input, _idempotency, signal) => call(capability, input, caller, signal),
       });
-      const manager = new PluginManager(context.root, context.facade, events, { selection: () => ({ source: "user", enabled: true }) });
+      const manager = new PluginManager(context.root, context.facade, events, {
+        selection: () => ({ source: "user", enabled: true }),
+      });
       dispose = async () => {
         await manager.disposeAll();
         await vault.close();
       };
-      const exposed = [planName + "createUser", planName + "runNow", planName + "readOccurrence", approvalName + "review"];
+      const exposed = [
+        planName + "createUser",
+        planName + "runNow",
+        planName + "readOccurrence",
+        approvalName + "review",
+      ];
       dispatcher = new Dispatcher({
         registry,
         audit: new GatewayAudit(),
         idempotency: new IdempotencyStore(),
         isPluginEnabled: (id) => manager.isEnabled(id),
-        toolAccess: () => ({ state: "ready", revision: 1, choices: Object.fromEntries(exposed.map((name) => [name, true])) }),
+        toolAccess: () => ({
+          state: "ready",
+          revision: 1,
+          choices: Object.fromEntries(exposed.map((name) => [name, true])),
+        }),
         grantedPermissions: (id) => (id === "automations" ? commandOwner.permissions : []),
         pluginOrigin: (id) => manager.originOf(id),
       });
@@ -127,7 +203,16 @@ function fixture() {
           api.provide("homecli", { spaces });
           api.provide("homecliTerminal", { launch: launched });
           api.defineCapability(
-            bindCapability(mainAgentDescriptors.sessionsList, () => readReceipts().map((item) => ({ ...item, model: null, terminalId: null, name: "fixture", cwd: workspace.root, createdAt: new Date(time).toISOString() }))),
+            bindCapability(mainAgentDescriptors.sessionsList, () =>
+              readReceipts().map((item) => ({
+                ...item,
+                model: null,
+                terminalId: null,
+                name: "fixture",
+                cwd: workspace.root,
+                createdAt: new Date(time).toISOString(),
+              })),
+            ),
           );
         },
       });
@@ -161,8 +246,16 @@ function fixture() {
           intentId: randomUUID(),
         }),
         async approve(plan: PlanRef) {
-          const review = (await call(approvalName + "review", { planId: plan.planId })) as { target: string; approvalId: string | null };
-          return call(approvalName + "approve", { planId: plan.planId, expectedRevision: plan.revision, target: review.target, expectedApprovalId: review.approvalId });
+          const review = (await call(approvalName + "review", { planId: plan.planId })) as {
+            target: string;
+            approvalId: string | null;
+          };
+          return call(approvalName + "approve", {
+            planId: plan.planId,
+            expectedRevision: plan.revision,
+            target: review.target,
+            expectedApprovalId: review.approvalId,
+          });
         },
       };
     },
@@ -182,7 +275,9 @@ test("固定终端只接受桌面批准，拒绝额外指令或环境，命令�
     const input = draft();
     expect(await call(planName + "createUser", input, "mcp")).toMatchObject({ outcome: "not-accepted" });
     expect(await call(planName + "createUser", input, "web:fixture")).toMatchObject({ outcome: "not-accepted" });
-    expect(await call(planName + "createUser", { ...input, params: { ...input.params, env: { FIXTURE: "synthetic" } } })).toMatchObject({ outcome: "not-accepted" });
+    expect(
+      await call(planName + "createUser", { ...input, params: { ...input.params, env: { FIXTURE: "synthetic" } } }),
+    ).toMatchObject({ outcome: "not-accepted" });
     const plan = saved(await call(planName + "createUser", input));
     expect(plan).toMatchObject({ state: "blocked", intent: "enabled", owner: { scope: "device" } });
     expect(await call(planName + "runNow", request(plan))).toMatchObject({ outcome: "not-accepted" });
@@ -192,14 +287,26 @@ test("固定终端只接受桌面批准，拒绝额外指令或环境，命令�
     expect(review).toMatchObject({ approved: false, revision: plan.revision, command: launchCommand });
     expect(review.space).toEqual({ id: space.id, revision: space.revision, root: space.root });
     expect(await invoke("mcp", approvalName + "review", { planId: plan.planId })).toMatchObject({ ok: false });
-    expect(await invoke("web:fixture", approvalName + "approve", { planId: plan.planId, expectedRevision: plan.revision, target: review.target, expectedApprovalId: null })).toMatchObject({ ok: false });
+    expect(
+      await invoke("web:fixture", approvalName + "approve", {
+        planId: plan.planId,
+        expectedRevision: plan.revision,
+        target: review.target,
+        expectedApprovalId: null,
+      }),
+    ).toMatchObject({ ok: false });
     await approve(plan);
     const permitted = request(plan);
     expect(await call(planName + "runNow", permitted, "mcp")).toMatchObject({ outcome: "not-accepted" });
-    expect(await invoke(desktop, planName + "runNow", { ...permitted, command: "printf forged" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(await invoke(desktop, planName + "runNow", { ...permitted, command: "printf forged" })).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT" },
+    });
     const first = PlanMutationResultSchema.parse(await call(planName + "runNow", permitted));
     expect(first.outcome).toBe("admitted");
-    const edited = saved(await call(planName + "update", { ...request(plan), patch: { "params.command": "printf replacement" } }));
+    const edited = saved(
+      await call(planName + "update", { ...request(plan), patch: { "params.command": "printf replacement" } }),
+    );
     expect(edited.state).toBe("blocked");
     expect(await call(planName + "runNow", request(edited))).toMatchObject({ outcome: "not-accepted" });
     const previousApproval = await call(approvalName + "review", { planId: edited.planId });
@@ -215,7 +322,13 @@ test("固定终端只接受桌面批准，拒绝额外指令或环境，命令�
     expect(resumed).toMatchObject({ state: "blocked", intent: "enabled" });
     const { approvalId } = (await approve(resumed)) as { approvalId: string };
     expect(await call(planName + "read", { planId: resumed.planId })).toMatchObject({ state: "scheduled" });
-    expect(await call(approvalName + "revoke", { planId: resumed.planId, expectedRevision: resumed.revision, expectedApprovalId: approvalId })).toEqual({ revoked: true });
+    expect(
+      await call(approvalName + "revoke", {
+        planId: resumed.planId,
+        expectedRevision: resumed.revision,
+        expectedApprovalId: approvalId,
+      }),
+    ).toEqual({ revoked: true });
     expect(await call(planName + "runNow", request(resumed))).toMatchObject({ outcome: "not-accepted" });
   } finally {
     await testVault.cleanup();
@@ -233,7 +346,10 @@ test("丢失启动响应只读原会话，重开 SQLite 后用原发生回执完
     if (result.outcome !== "admitted") throw new Error(JSON.stringify(result));
     const occurrence = result.occurrence;
     expect(await engine.call(planName + "runNow", manual)).toEqual(result);
-    const detail = async () => OccurrenceDetailSchema.parse(await engine.call(planName + "readOccurrence", { occurrenceId: occurrence.occurrenceId }));
+    const detail = async () =>
+      OccurrenceDetailSchema.parse(
+        await engine.call(planName + "readOccurrence", { occurrenceId: occurrence.occurrenceId }),
+      );
     await engine.runtime.tick();
     expect((await detail()).occurrence.state).toBe("unknown");
     expect(testVault.launched).toHaveBeenCalledTimes(1);
@@ -250,7 +366,9 @@ test("丢失启动响应只读原会话，重开 SQLite 后用原发生回执完
     await engine.runtime.tick();
     expect((await detail()).occurrence.state).toBe("unknown");
     expect(testVault.launched).toHaveBeenCalledTimes(1);
-    const revised = saved(await engine.call(planName + "update", { ...request(plan), patch: { "params.command": "printf later" } }));
+    const revised = saved(
+      await engine.call(planName + "update", { ...request(plan), patch: { "params.command": "printf later" } }),
+    );
     expect(revised.state).toBe("blocked");
     await testVault.close();
     const sessionId = testVault.finishOriginal();
@@ -258,8 +376,18 @@ test("丢失启动响应只读原会话，重开 SQLite 后用原发生回执完
     testVault.advance(6_000);
     await engine.runtime.tick();
     const completed = await detail();
-    expect(completed.occurrence).toMatchObject({ state: "completed", operationRef: occurrence.operationRef, occurrenceId: occurrence.occurrenceId });
-    expect(completed.effects).toMatchObject([{ operationRef: occurrence.operationRef, state: "completed", domainRef: { kind: "homecli-session", id: sessionId } }]);
+    expect(completed.occurrence).toMatchObject({
+      state: "completed",
+      operationRef: occurrence.operationRef,
+      occurrenceId: occurrence.occurrenceId,
+    });
+    expect(completed.effects).toMatchObject([
+      {
+        operationRef: occurrence.operationRef,
+        state: "completed",
+        domainRef: { kind: "homecli-session", id: sessionId },
+      },
+    ]);
     expect(await engine.call(planName + "readOccurrence", { occurrenceId: occurrence.occurrenceId }, "mcp")).toBeNull();
     expect(testVault.launched).toHaveBeenCalledTimes(1);
     expect(testVault.protection.read).not.toHaveBeenCalled();
@@ -280,15 +408,31 @@ test("错过一次性槽只记 missed，旧无保护规则不能走第二条启�
     await runtime.tick();
     const history = PlanHistoryPageSchema.parse(await call(planName + "history", { planId: plan.planId, limit: 5 }));
     expect(history.occurrences).toMatchObject([{ state: "missed", reason: "outside-schedule-window" }]);
-    for (const capability of ["automations.create", "automations.setEnabled", "automations.runNow", "automations.terminal.environment.save", "automations.terminal.external.run"]) {
-      expect(await invoke(desktop, capability, {})).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_FOUND" } });
+    for (const capability of [
+      "automations.create",
+      "automations.setEnabled",
+      "automations.runNow",
+      "automations.terminal.environment.save",
+      "automations.terminal.external.run",
+    ]) {
+      expect(await invoke(desktop, capability, {})).toMatchObject({
+        ok: false,
+        error: { code: "CAPABILITY_NOT_FOUND" },
+      });
     }
     expect(testVault.launched).not.toHaveBeenCalled();
-    const next = saved(await call(planName + "createUser", draft({ kind: "once", at: new Date(Date.UTC(2026, 0, 1, 0, 3)).toISOString() })));
+    const next = saved(
+      await call(
+        planName + "createUser",
+        draft({ kind: "once", at: new Date(Date.UTC(2026, 0, 1, 0, 3)).toISOString() }),
+      ),
+    );
     await approve(next);
     testVault.advance(60_000);
     await runtime.tick();
-    const scheduled = PlanHistoryPageSchema.parse(await call(planName + "history", { planId: next.planId, limit: 5 })).occurrences;
+    const scheduled = PlanHistoryPageSchema.parse(
+      await call(planName + "history", { planId: next.planId, limit: 5 }),
+    ).occurrences;
     expect(scheduled).toMatchObject([{ timing: { trigger: "scheduled" }, state: "unknown" }]);
     expect(testVault.launched).toHaveBeenCalledTimes(1);
     expect(testVault.launched.mock.calls[0]?.[0].requestId).toBe(`plan-terminal-${scheduled[0]!.operationRef}`);

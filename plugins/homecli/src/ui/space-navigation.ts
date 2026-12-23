@@ -1,5 +1,9 @@
 export type SpaceFocus = { tab: string; leaf: string; sessionId: string | null };
-export type WorkspaceLocation = { spaceId: string } & ({ kind: "space" } | { kind: "session"; sessionId: string } | ({ kind: "pane" } & SpaceFocus));
+export type WorkspaceLocation = { spaceId: string } & (
+  | { kind: "space" }
+  | { kind: "session"; sessionId: string }
+  | ({ kind: "pane" } & SpaceFocus)
+);
 
 export function parseWorkspaceLocation(target: string): WorkspaceLocation | undefined {
   const [spaceId, kind, first, second, third, ...extra] = target.split("/");
@@ -38,13 +42,29 @@ export function rememberSpaceSelection(vault: string, id: string | null) {
   write(vault, "space", id);
 }
 
-export function restoreSpaceSelection(saved: string | null, spaces: readonly { id: string; hidden: boolean; root: string; binding?: { status: string } | undefined }[]) {
-  return saved ? (spaces.find(({ id, hidden, root, binding }) => id === saved && !hidden && root && binding?.status !== "needs-binding")?.id ?? null) : null;
+export function restoreSpaceSelection(
+  saved: string | null,
+  spaces: readonly { id: string; hidden: boolean; root: string; binding?: { status: string } | undefined }[],
+) {
+  return saved
+    ? (spaces.find(
+        ({ id, hidden, root, binding }) => id === saved && !hidden && root && binding?.status !== "needs-binding",
+      )?.id ?? null)
+    : null;
 }
 
 export function readSpaceFocus(vault: string, id: string): SpaceFocus | undefined {
   const value = read(vault, id);
-  if (value && typeof value === "object" && "tab" in value && typeof value.tab === "string" && "leaf" in value && typeof value.leaf === "string" && "sessionId" in value && (value.sessionId === null || typeof value.sessionId === "string")) {
+  if (
+    value &&
+    typeof value === "object" &&
+    "tab" in value &&
+    typeof value.tab === "string" &&
+    "leaf" in value &&
+    typeof value.leaf === "string" &&
+    "sessionId" in value &&
+    (value.sessionId === null || typeof value.sessionId === "string")
+  ) {
     return { tab: value.tab, leaf: value.leaf, sessionId: value.sessionId };
   }
 }

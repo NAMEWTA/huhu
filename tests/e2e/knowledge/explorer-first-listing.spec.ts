@@ -41,8 +41,18 @@ test("首次挂载与新建完成同批时，真实根目录列举和树都显�
     }
     const assets = path.join(appRoot, "out", "renderer", "assets");
     // 只在临时构建副本中控制两个现有提交的时序，真实请求、React effects 与 FileTree 保持原入口。
-    instrumentChunk(assets, "explorer", "dynamicActivate(locale).then(() => live && setReady(true));", "dynamicActivate(locale).then(() => { window.firstListingProbe.ready = () => live && setReady(true); });");
-    instrumentChunk(assets, "explorer", "if (refreshToken > 0) notifyExplorerChanged();", "if (refreshToken > 0) { window.firstListingProbe.refresh = refreshToken; notifyExplorerChanged(); }");
+    instrumentChunk(
+      assets,
+      "explorer",
+      "dynamicActivate(locale).then(() => live && setReady(true));",
+      "dynamicActivate(locale).then(() => { window.firstListingProbe.ready = () => live && setReady(true); });",
+    );
+    instrumentChunk(
+      assets,
+      "explorer",
+      "if (refreshToken > 0) notifyExplorerChanged();",
+      "if (refreshToken > 0) { window.firstListingProbe.refresh = refreshToken; notifyExplorerChanged(); }",
+    );
     const createCompletion = /setDialog\(null\);\s*openNote\(r\.path\);/;
     const completionCode = readdirSync(assets)
       .filter((name) => /^index-.*\.js$/.test(name))
@@ -59,8 +69,18 @@ test("首次挂载与新建完成同批时，真实根目录列举和树都显�
       ${completionCode[0]}`,
     );
     // 固定 onHide 在此提交更新，避免依赖后台查询恰好在这个批次重建回调。
-    instrumentChunk(assets, "index", "[engine, hiddenQ]);", "[engine, hiddenQ, window.firstListingProbe.closeStarted]);");
-    instrumentChunk(assets, "index", "loaded.current.set(dir, state);", 'if (dir === "") window.firstListingProbe.rootPaths = state.entries.map((entry) => entry.path); loaded.current.set(dir, state);');
+    instrumentChunk(
+      assets,
+      "index",
+      "[engine, hiddenQ]);",
+      "[engine, hiddenQ, window.firstListingProbe.closeStarted]);",
+    );
+    instrumentChunk(
+      assets,
+      "index",
+      "loaded.current.set(dir, state);",
+      'if (dir === "") window.firstListingProbe.rootPaths = state.entries.map((entry) => entry.path); loaded.current.set(dir, state);',
+    );
     const handled = "if (result === PASS_HOST_ROUTE) continue;";
     instrumentChunk(
       assets,
@@ -79,7 +99,9 @@ test("首次挂载与新建完成同批时，真实根目录列举和树都显�
         (window as unknown as ProbeWindow).firstListingProbe = { closeGate: Promise.withResolvers<void>() };
       });
       await page.getByRole("button", { name: "知识库", exact: true }).first().press("Enter");
-      await expect.poll(() => page.evaluate(() => typeof (window as unknown as ProbeWindow).firstListingProbe.ready)).toBe("function");
+      await expect
+        .poll(() => page.evaluate(() => typeof (window as unknown as ProbeWindow).firstListingProbe.ready))
+        .toBe("function");
       await expect(page.getByTestId("ok-explorer")).toHaveCount(0);
       const beforeCreate = await page.evaluate(() => (window as unknown as ProbeWindow).firstListingProbe.refresh ?? 0);
       const create = page.getByTestId("notes-module").getByRole("button", { name: "从模板新建", exact: true });
@@ -111,7 +133,11 @@ test("首次挂载与新建完成同批时，真实根目录列举和树都显�
           })),
           row: await row.isVisible(),
         }))
-        .toEqual({ firstRootResponse: expect.arrayContaining(["首次列举"]), rootPaths: expect.arrayContaining(["首次列举.md"]), row: true });
+        .toEqual({
+          firstRootResponse: expect.arrayContaining(["首次列举"]),
+          rootPaths: expect.arrayContaining(["首次列举.md"]),
+          row: true,
+        });
     } finally {
       await close();
     }

@@ -21,7 +21,8 @@ export interface HistoryEntry {
 
 export const HISTORY_MAX_BYTES = 10 * 1024 * 1024;
 const TEXT = /\.(md|txt|json|ya?ml|csv|ndjson)$/i;
-const historyPathSupported = (rel: string) => TEXT.test(rel) && (!rel.toLowerCase().startsWith(".huhu/") || isModuleDocument(rel));
+const historyPathSupported = (rel: string) =>
+  TEXT.test(rel) && (!rel.toLowerCase().startsWith(".huhu/") || isModuleDocument(rel));
 
 /** 文件历史：`.huhu/history/git` shadow 仓库，与用户自己的 Git 互不影响。 */
 export class FileHistory {
@@ -40,7 +41,17 @@ export class FileHistory {
   ) {
     this.managed = new ManagedHistory(files, now);
     const dir = path.join(files.root, ".huhu", "history", "git");
-    this.git = new GitRunner({ gitDir: dir, workTree: files.root, env: { GIT_AUTHOR_NAME: "HUHU", GIT_AUTHOR_EMAIL: "huhu@localhost", GIT_COMMITTER_NAME: "HUHU", GIT_COMMITTER_EMAIL: "huhu@localhost", GIT_CONFIG_NOSYSTEM: "1" } });
+    this.git = new GitRunner({
+      gitDir: dir,
+      workTree: files.root,
+      env: {
+        GIT_AUTHOR_NAME: "HUHU",
+        GIT_AUTHOR_EMAIL: "huhu@localhost",
+        GIT_COMMITTER_NAME: "HUHU",
+        GIT_COMMITTER_EMAIL: "huhu@localhost",
+        GIT_CONFIG_NOSYSTEM: "1",
+      },
+    });
   }
 
   private dir(): string {
@@ -83,7 +94,13 @@ export class FileHistory {
   }
 
   /** 记录文件当前内容为一个版本；内容与上一版相同则不产生新版本。 */
-  record(rel: string, source: HistorySource, title: string | null = null, expectedVersion?: string, check?: () => void): Promise<HistoryEntry | null> {
+  record(
+    rel: string,
+    source: HistorySource,
+    title: string | null = null,
+    expectedVersion?: string,
+    check?: () => void,
+  ): Promise<HistoryEntry | null> {
     return this.exclusive(() => this.recordLocked(rel, source, title, expectedVersion, check));
   }
 
@@ -91,17 +108,35 @@ export class FileHistory {
     await this.tail;
   }
 
-  recordRevision(rel: string, bytes: Buffer, executable: boolean, source: "edit" | "external", intent: string, recovering: boolean): Promise<HistoryEntry | null> {
+  recordRevision(
+    rel: string,
+    bytes: Buffer,
+    executable: boolean,
+    source: "edit" | "external",
+    intent: string,
+    recovering: boolean,
+  ): Promise<HistoryEntry | null> {
     this.files.assertWritable();
     const p = normalizeRelPath(rel);
     return this.exclusive(() => {
       const governed = this.resolveManaged(p);
       if (!this.canRecord(p, bytes) || (governed && (governed.blocked || !governed.id))) return Promise.resolve(null);
-      return governed?.id ? this.managed.record(governed.id, p, bytes, source, null, intent) : this.recordSnapshot(p, bytes, source, null, undefined, executable ? "100755" : "100644", { id: intent, recovering });
+      return governed?.id
+        ? this.managed.record(governed.id, p, bytes, source, null, intent)
+        : this.recordSnapshot(p, bytes, source, null, undefined, executable ? "100755" : "100644", {
+            id: intent,
+            recovering,
+          });
     });
   }
 
-  private async recordLocked(rel: string, source: HistorySource, title: string | null = null, expectedVersion?: string, check?: () => void): Promise<HistoryEntry | null> {
+  private async recordLocked(
+    rel: string,
+    source: HistorySource,
+    title: string | null = null,
+    expectedVersion?: string,
+    check?: () => void,
+  ): Promise<HistoryEntry | null> {
     this.files.assertWritable();
     const p = normalizeRelPath(rel);
     check?.();
@@ -119,7 +154,15 @@ export class FileHistory {
   }
 
   /** Publish the checked bytes, even if the editor saves a new version during the Git calls. */
-  private async recordSnapshot(p: string, bytes: Buffer, source: HistorySource, title: string | null, check?: () => void, mode?: "100644" | "100755", intent?: { id: string; recovering: boolean }): Promise<HistoryEntry | null> {
+  private async recordSnapshot(
+    p: string,
+    bytes: Buffer,
+    source: HistorySource,
+    title: string | null,
+    check?: () => void,
+    mode?: "100644" | "100755",
+    intent?: { id: string; recovering: boolean },
+  ): Promise<HistoryEntry | null> {
     await this.init();
     const head = (await this.git.run(["rev-parse", "--verify", "--quiet", "HEAD"], { okCodes: [1] })).stdout.trim();
     const marker = intent && `Huhu-History-Intent: ${intent.id}`;
@@ -137,7 +180,19 @@ export class FileHistory {
       await this.git.run(["update-index", "--add", "--cacheinfo", `${permissions},${oid},${p}`], { env });
       const tree = (await this.git.run(["write-tree"], { env })).stdout.trim();
       if (head && !title && (await this.git.run(["rev-parse", `${head}^{tree}`])).stdout.trim() === tree) return null;
-      const id = (await this.git.run(["commit-tree", tree, ...(head ? ["-p", head] : []), "-m", `${source}|${title ?? ""}|${p}`, ...(marker ? ["-m", marker] : [])], { env })).stdout.trim();
+      const id = (
+        await this.git.run(
+          [
+            "commit-tree",
+            tree,
+            ...(head ? ["-p", head] : []),
+            "-m",
+            `${source}|${title ?? ""}|${p}`,
+            ...(marker ? ["-m", marker] : []),
+          ],
+          { env },
+        )
+      ).stdout.trim();
       check?.();
       if (!this.canRecord(p, bytes) || this.resolveManaged(p)) return null;
       await this.git.run(["update-ref", "HEAD", id, head || "0".repeat(id.length)]);
@@ -179,7 +234,10 @@ export class FileHistory {
   async timeline(rel: string): Promise<HistoryEntry[]> {
     const p = normalizeRelPath(rel);
     const governed = this.resolveManaged(p);
-    if (governed) return governed.id && !governed.blocked ? this.managed.timeline(governed.id, (bytes) => this.canRecord(p, bytes)) : [];
+    if (governed)
+      return governed.id && !governed.blocked
+        ? this.managed.timeline(governed.id, (bytes) => this.canRecord(p, bytes))
+        : [];
     if (this.forgottenPaths.has(p)) return [];
     return this.shadowTimeline(p);
   }
@@ -191,7 +249,18 @@ export class FileHistory {
       () => false,
     );
     if (!head) return [];
-    const follow = (await this.git.run(["log", "--follow", "--diff-filter=ACMR", "--name-status", "-z", "--format=%x00%H%x00%cI%x00%s", "--", p])).stdout;
+    const follow = (
+      await this.git.run([
+        "log",
+        "--follow",
+        "--diff-filter=ACMR",
+        "--name-status",
+        "-z",
+        "--format=%x00%H%x00%cI%x00%s",
+        "--",
+        p,
+      ])
+    ).stdout;
     const byId = new Map<string, HistoryEntry>();
     function add(id: string, at: string, subject: string, path: string) {
       if (!id || byId.has(id)) return;
@@ -207,7 +276,8 @@ export class FileHistory {
       if (code === "C") break;
     }
     // Content-identical checkpoints are empty commits, so recover them by their named path.
-    const named = (await this.git.run(["log", "--fixed-strings", `--grep=|${p}`, "--format=%x1e%H%x1f%cI%x1f%s"])).stdout;
+    const named = (await this.git.run(["log", "--fixed-strings", `--grep=|${p}`, "--format=%x1e%H%x1f%cI%x1f%s"]))
+      .stdout;
     for (const block of named.split("\u001e")) {
       const [id = "", at = "", subject = ""] = (block.split("\n", 1)[0] ?? "").split("\u001f");
       if (subject.endsWith(`|${p}`)) add(id, at, subject, p);
@@ -246,20 +316,30 @@ export class FileHistory {
   canRecord(path: string, bytes: Uint8Array) {
     if (protectedKindOf(path) === "agents") return false;
     const governed = this.resolveManaged(path);
-    if ((governed ? governed.blocked : this.forgottenPaths.has(path)) || !this.permitsContent(path, bytes)) return false;
-    return ![...this.redactions].some(({ sources, sensitive }) => sources.has(path) && sensitive(Buffer.from(bytes).toString("utf8")));
+    if ((governed ? governed.blocked : this.forgottenPaths.has(path)) || !this.permitsContent(path, bytes))
+      return false;
+    return ![...this.redactions].some(
+      ({ sources, sensitive }) => sources.has(path) && sensitive(Buffer.from(bytes).toString("utf8")),
+    );
   }
 
-  purge(selection: { ids: ReadonlySet<string>; paths: ReadonlySet<string>; sources: ReadonlySet<string>; sensitive(text: string): boolean }) {
+  purge(selection: {
+    ids: ReadonlySet<string>;
+    paths: ReadonlySet<string>;
+    sources: ReadonlySet<string>;
+    sensitive(text: string): boolean;
+  }) {
     for (const rel of selection.paths) this.forgottenPaths.add(rel);
     this.redactions.add(selection);
     return this.exclusive(async () => {
       const aliases = this.managed.purge(selection.ids);
       const sources = new Set(selection.sources);
       const paths = new Set([...selection.paths, ...aliases]);
-      for (const original of selection.sources) for (const entry of await this.shadowTimeline(original)) sources.add(entry.path);
+      for (const original of selection.sources)
+        for (const entry of await this.shadowTimeline(original)) sources.add(entry.path);
       // Resolve only the selected paths and managed aliases. A discovered previous path may have been reused.
-      for (const original of Array.from(paths)) for (const entry of await this.shadowTimeline(original)) paths.add(entry.path);
+      for (const original of Array.from(paths))
+        for (const entry of await this.shadowTimeline(original)) paths.add(entry.path);
       for (const rel of paths) this.forgottenPaths.add(rel);
       const count = await purgeShadowHistory(this.git, this.dir(), paths, sources, selection.sensitive);
       return { paths, sources, count };
@@ -274,7 +354,11 @@ export class FileHistory {
     rel: string,
     entryId: string,
     expectedCurrentVersion: string,
-    hooks: { transform?: (restored: string, current: string, entry: HistoryEntry) => string; afterWrite?: (text: string) => void | Promise<void>; beforeWrite?: () => void } = {},
+    hooks: {
+      transform?: (restored: string, current: string, entry: HistoryEntry) => string;
+      afterWrite?: (text: string) => void | Promise<void>;
+      beforeWrite?: () => void;
+    } = {},
   ): Promise<{ checkpoint: HistoryEntry | null; restored: HistoryEntry | null }> {
     return this.exclusive(() => this.restoreLocked(rel, entryId, expectedCurrentVersion, hooks));
   }
@@ -283,7 +367,11 @@ export class FileHistory {
     rel: string,
     entryId: string,
     expectedCurrentVersion: string,
-    hooks: { transform?: (restored: string, current: string, entry: HistoryEntry) => string; afterWrite?: (text: string) => void | Promise<void>; beforeWrite?: () => void },
+    hooks: {
+      transform?: (restored: string, current: string, entry: HistoryEntry) => string;
+      afterWrite?: (text: string) => void | Promise<void>;
+      beforeWrite?: () => void;
+    },
   ): Promise<{ checkpoint: HistoryEntry | null; restored: HistoryEntry | null }> {
     this.files.assertWritable();
     const p = normalizeRelPath(rel);
@@ -295,7 +383,10 @@ export class FileHistory {
     if (!entry) throw errors.notFound("该版本不存在");
     const content = (hooks.transform ?? ((t: string) => t))(await this.read(entry), cur.bytes.toString("utf8"), entry);
     const checkpoint = await this.recordLocked(p, "restore", "恢复前", cur.version, hooks.beforeWrite);
-    await this.files.write(p, Buffer.from(content), { expectedVersion: cur.version, ...(hooks.beforeWrite && { beforeCommit: hooks.beforeWrite }) });
+    await this.files.write(p, Buffer.from(content), {
+      expectedVersion: cur.version,
+      ...(hooks.beforeWrite && { beforeCommit: hooks.beforeWrite }),
+    });
     await hooks.afterWrite?.(content);
     const restored = await this.recordLocked(p, "restore");
     return { checkpoint, restored };

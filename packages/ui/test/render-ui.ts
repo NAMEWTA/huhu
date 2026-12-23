@@ -3,7 +3,9 @@ import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { onTestFinished, vi } from "vitest";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 

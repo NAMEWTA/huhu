@@ -1,6 +1,14 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { lstatSync } from "node:fs";
-import { HuhuError, decodeKnowledgeRef, errors, type KnowledgeRef, type KnowledgeScope, type KnowledgeSkillInput, type KnowledgeSkillOutput } from "@huhu/contracts";
+import {
+  HuhuError,
+  decodeKnowledgeRef,
+  errors,
+  type KnowledgeRef,
+  type KnowledgeScope,
+  type KnowledgeSkillInput,
+  type KnowledgeSkillOutput,
+} from "@huhu/contracts";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
 import { configAt } from "./ingestion-store.js";
@@ -21,7 +29,8 @@ type SkillPage = KnowledgeSkillOutput<"memory.skills.list">["skills"][number];
 type SkillAdmission = (view: KnowledgeSnapshot, content: string, refs: readonly KnowledgeRef[]) => boolean;
 
 const recordPath = (id: string) => skillDraftPrefix + id + ".json";
-const dependencies = (row: { sourceRefs: readonly KnowledgeRef[]; experienceRef?: KnowledgeRef | undefined }) => (row.experienceRef ? [...row.sourceRefs, row.experienceRef] : row.sourceRefs);
+const dependencies = (row: { sourceRefs: readonly KnowledgeRef[]; experienceRef?: KnowledgeRef | undefined }) =>
+  row.experienceRef ? [...row.sourceRefs, row.experienceRef] : row.sourceRefs;
 const absent = () => errors.notFound("技能不存在或不可访问");
 const owner = (ctx: CapabilityContext) => ctx.caller === "desktop" && (!ctx.subject || ctx.subject === "desktop");
 
@@ -63,8 +72,21 @@ export class KnowledgeSkills {
     return owner(ctx) || ctx.currentKnowledge?.().allowScope(scope, purpose) === true;
   }
 
-  private async proof(ctx: CapabilityContext, view: KnowledgeSnapshot, row: { scope: KnowledgeScope; sourceRefs: readonly KnowledgeRef[]; experienceRef?: KnowledgeRef | undefined }, content: string, forExport = false) {
-    if (!row.sourceRefs.length || this.denied(view, content, dependencies(row)) || !this.allow(ctx, row.scope, "evidence") || !this.allow(ctx, row.scope, "recall") || (forExport && !this.allow(ctx, row.scope, "export"))) return;
+  private async proof(
+    ctx: CapabilityContext,
+    view: KnowledgeSnapshot,
+    row: { scope: KnowledgeScope; sourceRefs: readonly KnowledgeRef[]; experienceRef?: KnowledgeRef | undefined },
+    content: string,
+    forExport = false,
+  ) {
+    if (
+      !row.sourceRefs.length ||
+      this.denied(view, content, dependencies(row)) ||
+      !this.allow(ctx, row.scope, "evidence") ||
+      !this.allow(ctx, row.scope, "recall") ||
+      (forExport && !this.allow(ctx, row.scope, "export"))
+    )
+      return;
     if (row.experienceRef) {
       const target = decodeKnowledgeRef(row.experienceRef);
       const experience = target.kind === "memory" && this.memory.get(view, target.id);
@@ -73,10 +95,13 @@ export class KnowledgeSkills {
     const material: MaintenanceEvidence[] = [];
     for (const ref of row.sourceRefs) {
       ctx.signal.throwIfAborted();
-      const item = await readMaintenanceEvidence(this.catalog, this.api.vault.files, view, row, ref).catch((error: unknown) => {
-        if (error instanceof HuhuError && ["NOT_FOUND", "VERSION_CONFLICT", "INVALID_INPUT"].includes(error.code)) return;
-        throw error;
-      });
+      const item = await readMaintenanceEvidence(this.catalog, this.api.vault.files, view, row, ref).catch(
+        (error: unknown) => {
+          if (error instanceof HuhuError && ["NOT_FOUND", "VERSION_CONFLICT", "INVALID_INPUT"].includes(error.code))
+            return;
+          throw error;
+        },
+      );
       if (
         !item ||
         !item.source.permissions.recall ||
@@ -84,7 +109,9 @@ export class KnowledgeSkills {
         !this.allow(ctx, item.source.scope, "evidence") ||
         !this.allow(ctx, item.source.scope, "recall") ||
         (forExport && !this.allow(ctx, item.source.scope, "export")) ||
-        (item.source.locator.kind === "vault" && (ctx.currentKnowledge?.().allowPath(item.source.locator.path, "evidence") === false || (forExport && ctx.currentKnowledge?.().allowPath(item.source.locator.path, "export") === false)))
+        (item.source.locator.kind === "vault" &&
+          (ctx.currentKnowledge?.().allowPath(item.source.locator.path, "evidence") === false ||
+            (forExport && ctx.currentKnowledge?.().allowPath(item.source.locator.path, "export") === false)))
       )
         return;
       material.push(item);
@@ -93,7 +120,11 @@ export class KnowledgeSkills {
   }
 
   private evidenceStamp(view: KnowledgeSnapshot, proof: readonly MaintenanceEvidence[]) {
-    const records = proof.map(({ source }) => [source.sourceId, source.sourceRevision, configAt(view, source.sourceId)?.data.revision]);
+    const records = proof.map(({ source }) => [
+      source.sourceId,
+      source.sourceRevision,
+      configAt(view, source.sourceId)?.data.revision,
+    ]);
     return hashKnowledgeBytes(JSON.stringify(records));
   }
 
@@ -103,9 +134,16 @@ export class KnowledgeSkills {
     if (this.view().commitSeq !== view.commitSeq || proof?.some((item) => !item.current())) throw absent();
   }
 
-  private async page(ctx: CapabilityContext, view: KnowledgeSnapshot, row: SkillDraft): Promise<{ value: SkillPage; proof?: MaintenanceEvidence[] } | undefined> {
+  private async page(
+    ctx: CapabilityContext,
+    view: KnowledgeSnapshot,
+    row: SkillDraft,
+  ): Promise<{ value: SkillPage; proof?: MaintenanceEvidence[] } | undefined> {
     const approval = row.approval;
-    const evidence = approval?.enabled && hashKnowledgeBytes(approval.content) === approval.contentHash && (await this.proof(ctx, view, row, row.title + "\n" + approval.content));
+    const evidence =
+      approval?.enabled &&
+      hashKnowledgeBytes(approval.content) === approval.contentHash &&
+      (await this.proof(ctx, view, row, row.title + "\n" + approval.content));
     const canUse = evidence && this.evidenceStamp(view, evidence) === approval?.evidenceStamp ? evidence : undefined;
     if (!owner(ctx)) {
       if (!approval || !canUse) return;
@@ -148,7 +186,14 @@ export class KnowledgeSkills {
     };
   }
 
-  private async save(ctx: CapabilityContext, view: KnowledgeSnapshot, row: SkillDraft, prior: string | null, writes: KnowledgeCommit["writes"], fence?: () => void) {
+  private async save(
+    ctx: CapabilityContext,
+    view: KnowledgeSnapshot,
+    row: SkillDraft,
+    prior: string | null,
+    writes: KnowledgeCommit["writes"],
+    fence?: () => void,
+  ) {
     if (this.denied(view, row.approval?.content ?? "", dependencies(row))) throw absent();
     const receipt = await this.catalog.writer.commit({
       expectedCommitSeq: view.commitSeq,
@@ -161,7 +206,14 @@ export class KnowledgeSkills {
         if (phase === "writing") fence?.();
       },
     });
-    return { skillId: row.skillId, operationId: ctx.parentOperationId ?? receipt.opId, state: "committed" as const, commitSeq: receipt.commitSeq, revision: row.revision, contentHash: row.contentHash };
+    return {
+      skillId: row.skillId,
+      operationId: ctx.parentOperationId ?? receipt.opId,
+      state: "committed" as const,
+      commitSeq: receipt.commitSeq,
+      revision: row.revision,
+      contentHash: row.contentHash,
+    };
   }
 
   async propose(ctx: CapabilityContext, input: Propose) {
@@ -181,7 +233,8 @@ export class KnowledgeSkills {
     const draft = createSkillContent(skillId, input.title, input.draft);
     if (!draft) throw errors.invalidInput("技能前置元数据格式不合法");
     const diagnostics = skillDiagnostics(draft, skillId).diagnostics;
-    if (!safeKnowledgeText(input.title) || diagnostics.includes("format") || diagnostics.includes("sensitive-data")) throw errors.invalidInput("技能格式不合法或包含敏感内容");
+    if (!safeKnowledgeText(input.title) || diagnostics.includes("format") || diagnostics.includes("sensitive-data"))
+      throw errors.invalidInput("技能格式不合法或包含敏感内容");
     let proof = await this.proof(ctx, view, experience, input.title + "\n" + draft);
     if (!proof || this.memory.get(view, experience.id)?.revision !== experience.revision) {
       if (owner(ctx)) throw errors.invalidInput("请核对经验来源的当前修订、召回及证据授权");
@@ -193,7 +246,12 @@ export class KnowledgeSkills {
       await this.catalog.acceptRoot(preview, false);
       root = preview.root;
       view = this.view();
-      proof = await this.proof(ctx, view, { ...experience, experienceRef: input.experienceRef }, input.title + "\n" + draft);
+      proof = await this.proof(
+        ctx,
+        view,
+        { ...experience, experienceRef: input.experienceRef },
+        input.title + "\n" + draft,
+      );
     }
     if (!proof || this.memory.get(view, experience.id)?.revision !== experience.revision) throw absent();
     const bytes = Buffer.from(draft);
@@ -220,13 +278,28 @@ export class KnowledgeSkills {
     const view = this.view();
     const { data: row, version } = this.load(view, input.skillId);
     const file = this.physical(row);
-    if (input.expectedRevision !== row.revision || !file || file.hash !== input.contentHash) throw errors.versionConflict(row.revision);
+    if (input.expectedRevision !== row.revision || !file || file.hash !== input.contentHash)
+      throw errors.versionConflict(row.revision);
     const diagnostics = skillDiagnostics(input.draft, row.skillId).diagnostics;
-    if (diagnostics.includes("format") || diagnostics.includes("sensitive-data") || this.denied(view, input.draft, dependencies(row))) throw errors.invalidInput("技能格式不合法或包含敏感内容");
+    if (
+      diagnostics.includes("format") ||
+      diagnostics.includes("sensitive-data") ||
+      this.denied(view, input.draft, dependencies(row))
+    )
+      throw errors.invalidInput("技能格式不合法或包含敏感内容");
     const bytes = Buffer.from(input.draft);
-    return this.save(ctx, view, { ...row, revision: "r" + (view.commitSeq + 1), contentHash: hashKnowledgeBytes(bytes), state: row.approval?.enabled ? "approved" : "draft" }, version, [
-      { action: "write", path: row.path, expectedVersion: file.version, bytes },
-    ]);
+    return this.save(
+      ctx,
+      view,
+      {
+        ...row,
+        revision: "r" + (view.commitSeq + 1),
+        contentHash: hashKnowledgeBytes(bytes),
+        state: row.approval?.enabled ? "approved" : "draft",
+      },
+      version,
+      [{ action: "write", path: row.path, expectedVersion: file.version, bytes }],
+    );
   }
 
   async review(ctx: CapabilityContext, input: Review) {
@@ -236,20 +309,29 @@ export class KnowledgeSkills {
     if (input.expectedRevision !== row.revision) throw errors.versionConflict(row.revision);
     const file = this.physical(row);
     const usesDraft = input.action === "approve" || input.action === "reject";
-    if ((usesDraft ? file?.hash : row.approval?.contentHash) !== input.contentHash) throw errors.versionConflict(row.revision);
+    if ((usesDraft ? file?.hash : row.approval?.contentHash) !== input.contentHash)
+      throw errors.versionConflict(row.revision);
     const revision = "r" + (view.commitSeq + 1);
     let next: SkillDraft = { ...row, revision };
     let proof: MaintenanceEvidence[] | undefined;
     if (input.action === "approve") {
       const { diagnostics } = skillDiagnostics(file!.content, row.skillId);
-      if (!safeKnowledgeText(row.title) || diagnostics.length) throw errors.invalidInput("请先补齐环境、步骤、禁用条件与验证，并处理敏感内容");
+      if (!safeKnowledgeText(row.title) || diagnostics.length)
+        throw errors.invalidInput("请先补齐环境、步骤、禁用条件与验证，并处理敏感内容");
       proof = await this.proof(ctx, view, row, row.title + "\n" + file!.content);
       if (!proof) throw absent();
       next = {
         ...next,
         state: "approved",
         contentHash: file!.hash,
-        approval: { revision, contentHash: file!.hash, content: file!.content, approvedAt: this.now().toISOString(), enabled: true, evidenceStamp: this.evidenceStamp(view, proof) },
+        approval: {
+          revision,
+          contentHash: file!.hash,
+          content: file!.content,
+          approvedAt: this.now().toISOString(),
+          enabled: true,
+          evidenceStamp: this.evidenceStamp(view, proof),
+        },
       };
     } else if (input.action === "reject") {
       next.state = row.approval?.enabled ? "approved" : "rejected";
@@ -264,25 +346,38 @@ export class KnowledgeSkills {
       else next.approval = { ...approval, enabled: input.action === "enable" };
     }
     return this.save(ctx, view, next, version, [], () => {
-      if (usesDraft && this.api.vault.files.currentVersion(row.path) !== file!.version) throw errors.versionConflict(row.revision);
+      if (usesDraft && this.api.vault.files.currentVersion(row.path) !== file!.version)
+        throw errors.versionConflict(row.revision);
       if (proof?.some((item) => !item.current())) throw absent();
     });
   }
 
   private cursor(ctx: CapabilityContext, view: KnowledgeSnapshot, scope: KnowledgeScope | undefined, id: string) {
-    const key = JSON.stringify([ctx.subject ?? ctx.caller, view.commitSeq, ctx.currentKnowledge?.().policyStamp, scope ?? {}, id]);
+    const key = JSON.stringify([
+      ctx.subject ?? ctx.caller,
+      view.commitSeq,
+      ctx.currentKnowledge?.().policyStamp,
+      scope ?? {},
+      id,
+    ]);
     return id + "." + createHmac("sha256", this.cursorKey).update(key).digest("hex");
   }
 
   async list(ctx: CapabilityContext, input: List) {
     const view = this.view();
     const after = input.cursor?.split(".")[0];
-    if (input.cursor && (!after || this.cursor(ctx, view, input.scope, after) !== input.cursor)) throw errors.invalidInput("技能分页游标已失效");
+    if (input.cursor && (!after || this.cursor(ctx, view, input.scope, after) !== input.cursor))
+      throw errors.invalidInput("技能分页游标已失效");
     const rows: SkillPage[] = [];
     const material: MaintenanceEvidence[] = [];
     for (const path of view.entries(skillDraftPrefix).sort()) {
       const row = readKnowledgeRecord(view, path, SkillDraftRecord)!.data;
-      if ((after && row.skillId <= after) || !scopeMatches(row.scope, input.scope) || this.denied(view, "", dependencies(row))) continue;
+      if (
+        (after && row.skillId <= after) ||
+        !scopeMatches(row.scope, input.scope) ||
+        this.denied(view, "", dependencies(row))
+      )
+        continue;
       const shown = await this.page(ctx, view, row);
       if (shown) {
         rows.push(shown.value);
@@ -292,7 +387,10 @@ export class KnowledgeSkills {
     }
     this.recheck(ctx, view, material);
     if (rows.length <= input.limit) return { skills: rows };
-    return { skills: rows.slice(0, input.limit), nextCursor: this.cursor(ctx, view, input.scope, rows[input.limit - 1]!.skillId) };
+    return {
+      skills: rows.slice(0, input.limit),
+      nextCursor: this.cursor(ctx, view, input.scope, rows[input.limit - 1]!.skillId),
+    };
   }
 
   async read(ctx: CapabilityContext, input: Read) {
@@ -303,14 +401,34 @@ export class KnowledgeSkills {
     const { value: page, proof } = shown;
     const draft = owner(ctx) && input.edition !== "active";
     if (!owner(ctx) && input.edition === "draft") throw absent();
-    const edition = draft ? this.physical(row) : row.approval && { content: row.approval.content, hash: row.approval.contentHash };
+    const edition = draft
+      ? this.physical(row)
+      : row.approval && { content: row.approval.content, hash: row.approval.contentHash };
     const revision = draft ? row.revision : row.approval?.revision;
-    if ((input.revision && input.revision !== revision) || !edition || (!draft && page.state !== "approved") || this.denied(view, edition.content, dependencies(row))) throw absent();
-    const budget = Math.min(input.budget?.maxBytes ?? skillByteLimit, input.budget?.maxTokens ?? skillByteLimit, skillByteLimit);
+    if (
+      (input.revision && input.revision !== revision) ||
+      !edition ||
+      (!draft && page.state !== "approved") ||
+      this.denied(view, edition.content, dependencies(row))
+    )
+      throw absent();
+    const budget = Math.min(
+      input.budget?.maxBytes ?? skillByteLimit,
+      input.budget?.maxTokens ?? skillByteLimit,
+      skillByteLimit,
+    );
     const { diagnostics, license } = skillDiagnostics(edition.content, row.skillId);
     const truncated = Buffer.byteLength(edition.content) > budget;
     this.recheck(ctx, view, proof);
-    return { ...page, revision: revision!, contentHash: edition.hash, diagnostics, ...(license && { license }), ...(truncated ? {} : { content: edition.content }), truncated };
+    return {
+      ...page,
+      revision: revision!,
+      contentHash: edition.hash,
+      diagnostics,
+      ...(license && { license }),
+      ...(truncated ? {} : { content: edition.content }),
+      truncated,
+    };
   }
 
   async export(ctx: CapabilityContext, input: Export) {
@@ -338,6 +456,11 @@ export class KnowledgeSkills {
       throw absent();
     }
     this.recheck(ctx, view, proof);
-    return { skillId: row.skillId, revision: approval.revision, contentHash: approval.contentHash, files: [{ path: row.skillId + "/SKILL.md", content: approval.content }] };
+    return {
+      skillId: row.skillId,
+      revision: approval.revision,
+      contentHash: approval.contentHash,
+      files: [{ path: row.skillId + "/SKILL.md", content: approval.content }],
+    };
   }
 }

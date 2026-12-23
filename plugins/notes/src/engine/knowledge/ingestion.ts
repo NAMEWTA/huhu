@@ -16,7 +16,19 @@ import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
 import { inspectEvidence } from "./evidence-filter.js";
-import { IngestionConfig, configAt, configPath, fragmentAt, fragmentId, fragmentPaths, fragmentRef, publishFragment, sourceRecordPath, suppressedFragment, type IngestedFragment } from "./ingestion-store.js";
+import {
+  IngestionConfig,
+  configAt,
+  configPath,
+  fragmentAt,
+  fragmentId,
+  fragmentPaths,
+  fragmentRef,
+  publishFragment,
+  sourceRecordPath,
+  suppressedFragment,
+  type IngestedFragment,
+} from "./ingestion-store.js";
 import type { ExtractionMaterial } from "./admission.js";
 import { scopeMatches } from "./memory.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
@@ -64,7 +76,10 @@ export function nativeEvent(fragment: NativeHistoryWindow["fragments"][number], 
 
 export function fragmentFrom(source: KnowledgeSource, event: Event, owner: string[], native: boolean) {
   const safe = inspectEvidence(event.text, event.role);
-  if ((event.kind !== "message" && event.kind !== "tool-receipt") || (event.role === "tool" && event.kind !== "tool-receipt")) {
+  if (
+    (event.kind !== "message" && event.kind !== "tool-receipt") ||
+    (event.role === "tool" && event.kind !== "tool-receipt")
+  ) {
     return { reason: event.kind === "recall" ? "recall-echo" : "excluded-event" };
   }
   if (!safe.text.trim()) return { reason: safe.reason ?? "empty" };
@@ -101,10 +116,17 @@ export class KnowledgeIngestion {
   ) {}
 
   allowed(ctx: CapabilityContext, source: KnowledgeSource, purpose: Purpose) {
-    return source.admittedHash === source.contentHash && source.permissions[purpose] === true && (ctx.caller === "desktop" || ctx.currentKnowledge?.().allowScope(source.scope, purpose) === true);
+    return (
+      source.admittedHash === source.contentHash &&
+      source.permissions[purpose] === true &&
+      (ctx.caller === "desktop" || ctx.currentKnowledge?.().allowScope(source.scope, purpose) === true)
+    );
   }
 
-  async configure(ctx: CapabilityContext, input: Configure): Promise<KnowledgeCapabilityOutput<"knowledge.sources.configure">> {
+  async configure(
+    ctx: CapabilityContext,
+    input: Configure,
+  ): Promise<KnowledgeCapabilityOutput<"knowledge.sources.configure">> {
     if (ctx.caller !== "desktop") throw denied();
     const registration = input.registration;
     if (!registration && !input.sourceId) throw errors.invalidInput("请选择来源");
@@ -114,42 +136,74 @@ export class KnowledgeIngestion {
     let stored = previous && configAt(view, previous.sourceId);
     const expected = stored?.data.revision ?? previous?.sourceRevision ?? "r0";
     if (input.expectedRevision !== expected) throw errors.versionConflict(expected);
-    if (input.permissions === null && previous?.locator.kind !== "vault") throw errors.invalidInput("只有已登记的 Vault 文件可以恢复继承");
+    if (input.permissions === null && previous?.locator.kind !== "vault")
+      throw errors.invalidInput("只有已登记的 Vault 文件可以恢复继承");
     const approvingUse = Object.values(input.permissions ?? {}).some(Boolean);
     if (registration?.kind === "vault" || (!registration && previous?.locator.kind === "vault" && approvingUse)) {
       if (registration && previous) throw errors.invalidInput("更新资料用途时请只提交来源 ID");
-      const observed = registration?.kind === "vault" ? await this.catalog.observeFile(registration.path, input.scope) : await this.catalog.observeRegisteredFile(previous!);
+      const observed =
+        registration?.kind === "vault"
+          ? await this.catalog.observeFile(registration.path, input.scope)
+          : await this.catalog.observeRegisteredFile(previous!);
       view = this.catalog.writer.snapshot();
       if (previous && observed.sourceId !== previous.sourceId) throw denied();
       previous = this.catalog.source(observed.sourceId, view);
       if (!previous) throw denied();
       const latest = configAt(view, previous.sourceId);
-      if (latest?.version !== stored?.version) throw errors.versionConflict(latest?.data.revision ?? previous.sourceRevision);
+      if (latest?.version !== stored?.version)
+        throw errors.versionConflict(latest?.data.revision ?? previous.sourceRevision);
       stored = latest;
     }
     const target = registration?.kind === "session" ? registration.target : stored?.data.target;
     if (target && target.vaultId !== this.api.vault.vaultId) throw denied();
-    if (input.sourceId && registration && !(registration.kind === "session" && stored?.data.target && digest(nativeIdentity(registration.target)) === digest(nativeIdentity(stored.data.target)))) {
+    if (
+      input.sourceId &&
+      registration &&
+      !(
+        registration.kind === "session" &&
+        stored?.data.target &&
+        digest(nativeIdentity(registration.target)) === digest(nativeIdentity(stored.data.target))
+      )
+    ) {
       throw errors.invalidInput("来源身份不可更改");
     }
-    const run = registration?.kind === "run" ? { taskId: registration.taskId, runId: registration.runId, attemptId: registration.attemptId } : stored?.data.run;
+    const run =
+      registration?.kind === "run"
+        ? { taskId: registration.taskId, runId: registration.runId, attemptId: registration.attemptId }
+        : stored?.data.run;
     const locator: KnowledgeSource["locator"] | undefined =
       registration?.kind === "session" && target
-        ? { kind: "session", session: { coreId: target.coreId ?? "local", machine: target.machineId, provider: target.provider, profileId: target.profileId, sessionId: target.nativeSessionId, branchId: null } }
+        ? {
+            kind: "session",
+            session: {
+              coreId: target.coreId ?? "local",
+              machine: target.machineId,
+              provider: target.provider,
+              profileId: target.profileId,
+              sessionId: target.nativeSessionId,
+              branchId: null,
+            },
+          }
         : registration?.kind === "external"
           ? { kind: "external", producerId: registration.producerId, externalId: registration.externalId }
           : run
             ? { kind: "run", runId: run.runId, attemptId: run.attemptId }
             : previous?.locator;
     if (!locator) throw errors.invalidInput("请选择来源");
-    const sourceId = previous?.sourceId ?? `src-${digest(target ? nativeIdentity(target) : [locator, run?.taskId ?? null])}`;
-    if (!previous && this.catalog.source(sourceId, view)) throw errors.versionConflict(configAt(view, sourceId)?.data.revision ?? "r0");
+    const sourceId =
+      previous?.sourceId ?? `src-${digest(target ? nativeIdentity(target) : [locator, run?.taskId ?? null])}`;
+    if (!previous && this.catalog.source(sourceId, view))
+      throw errors.versionConflict(configAt(view, sourceId)?.data.revision ?? "r0");
     const configurationRevision = `r-${view.commitSeq + 1}`;
     const contentHash = target?.sourceRevision ?? previous?.contentHash ?? digest(locator);
     const sourceRevision = target ? `r-${target.sourceRevision}` : (previous?.sourceRevision ?? `r-${contentHash}`);
-    const changed = previous?.sourceRevision !== sourceRevision || stored?.data.retain !== input.retain || digest(stored?.data.target ?? null) !== digest(target ?? null);
+    const changed =
+      previous?.sourceRevision !== sourceRevision ||
+      stored?.data.retain !== input.retain ||
+      digest(stored?.data.target ?? null) !== digest(target ?? null);
     const sourceGeneration = (previous?.sourceGeneration ?? 0) + Number(changed);
-    const resetCheckpoint = changed || (stored?.data.checkpoint && stored.data.checkpoint.sourceGeneration !== sourceGeneration);
+    const resetCheckpoint =
+      changed || (stored?.data.checkpoint && stored.data.checkpoint.sourceGeneration !== sourceGeneration);
     const source = KnowledgeSource.parse({
       sourceId,
       kind: previous?.kind ?? (locator.kind === "vault" ? "note" : locator.kind),
@@ -163,7 +217,10 @@ export class KnowledgeIngestion {
       admittedHash: input.permissions === null ? null : contentHash,
       permissions: input.permissions ?? {},
       observedAt: previous?.observedAt ?? this.now().toISOString(),
-      coverage: changed && locator.kind !== "vault" ? { state: "raw-only", parserVersion: "normalized-events-1", indexedByName: false, covered: [], missing: [] } : previous?.coverage,
+      coverage:
+        changed && locator.kind !== "vault"
+          ? { state: "raw-only", parserVersion: "normalized-events-1", indexedByName: false, covered: [], missing: [] }
+          : previous?.coverage,
     });
     const config = IngestionConfig.parse({
       ...(!resetCheckpoint && stored?.data),
@@ -179,16 +236,41 @@ export class KnowledgeIngestion {
       epochs: { policyEpoch, deletionEpoch: view.publication?.deletionEpoch ?? 0 },
       intentKey: `ingestion-config:${ctx.parentOperationId ?? ctx.requestId}`,
       fingerprint: digest([source, config]),
-      writes: [knowledgeRecordStep(sourceRecordPath(sourceId), source, view.read(sourceRecordPath(sourceId))?.version ?? null), knowledgeRecordStep(configPath(sourceId), config, stored?.version ?? null)],
+      writes: [
+        knowledgeRecordStep(sourceRecordPath(sourceId), source, view.read(sourceRecordPath(sourceId))?.version ?? null),
+        knowledgeRecordStep(configPath(sourceId), config, stored?.version ?? null),
+      ],
       ...(ctx.assertCapabilityCurrent && { fence: ctx.assertCapabilityCurrent }),
     });
     this.api.events.publish("knowledge.policyChanged", {});
-    if (input.permissions === null) void this.catalog.reconcile(source.locator.kind === "vault" ? [source.locator.path] : undefined).catch(() => undefined);
-    if (source.locator.kind === "vault" && source.permissions.model && source.permissions.extract && config.admission === "auto") this.wake();
-    return { state: "committed", operationId: ctx.parentOperationId ?? receipt.opId, commitSeq: receipt.commitSeq, sourceId, configurationRevision };
+    if (input.permissions === null)
+      void this.catalog
+        .reconcile(source.locator.kind === "vault" ? [source.locator.path] : undefined)
+        .catch(() => undefined);
+    if (
+      source.locator.kind === "vault" &&
+      source.permissions.model &&
+      source.permissions.extract &&
+      config.admission === "auto"
+    )
+      this.wake();
+    return {
+      state: "committed",
+      operationId: ctx.parentOperationId ?? receipt.opId,
+      commitSeq: receipt.commitSeq,
+      sourceId,
+      configurationRevision,
+    };
   }
 
-  nativePage(ctx: CapabilityContext, source: KnowledgeSource, config: IngestionConfig, purpose: Purpose, providerCursor?: string, limit = 40) {
+  nativePage(
+    ctx: CapabilityContext,
+    source: KnowledgeSource,
+    config: IngestionConfig,
+    purpose: Purpose,
+    providerCursor?: string,
+    limit = 40,
+  ) {
     const target = config.target;
     const service = this.api.service<NativeHistoryReader>(NATIVE_HISTORY_SERVICE);
     if (!target || !service) return;
@@ -197,13 +279,21 @@ export class KnowledgeIngestion {
       if (ctx.signal.aborted || digest(target) !== digest(requested)) return false;
       const view = this.catalog.writer.snapshot();
       const latest = this.catalog.source(source.sourceId, view);
-      return !!latest && latest.sourceRevision === source.sourceRevision && latest.sourceGeneration === source.sourceGeneration && configAt(view, source.sourceId)?.data.revision === config.revision && this.allowed(ctx, latest, purpose);
+      return (
+        !!latest &&
+        latest.sourceRevision === source.sourceRevision &&
+        latest.sourceGeneration === source.sourceGeneration &&
+        configAt(view, source.sourceId)?.data.revision === config.revision &&
+        this.allowed(ctx, latest, purpose)
+      );
     };
-    return service.read({ source: target, ...(providerCursor && { cursor: providerCursor }), limit }, authorizes, ctx.signal).then((result) => {
-      const page = NativeHistoryWindow.safeParse(result);
-      if (!page.success || page.data.fragments.length > limit || !authorizes(page.data.source)) throw denied();
-      return page.data;
-    });
+    return service
+      .read({ source: target, ...(providerCursor && { cursor: providerCursor }), limit }, authorizes, ctx.signal)
+      .then((result) => {
+        const page = NativeHistoryWindow.safeParse(result);
+        if (!page.success || page.data.fragments.length > limit || !authorizes(page.data.source)) throw denied();
+        return page.data;
+      });
   }
 
   async ingest(ctx: CapabilityContext, input: Ingest): Promise<IngestResult> {
@@ -217,7 +307,8 @@ export class KnowledgeIngestion {
     if (!this.allowed(ctx, source, purpose)) throw denied();
     if (source.sourceRevision !== input.expectedRevision) throw errors.versionConflict(source.sourceRevision);
     const producer = ctx.session ? `mcp:${ctx.session.credentialId}` : ctx.subject;
-    if (ctx.caller !== "desktop" && (source.locator.kind !== "external" || source.locator.producerId !== producer)) throw denied();
+    if (ctx.caller !== "desktop" && (source.locator.kind !== "external" || source.locator.producerId !== producer))
+      throw denied();
     let events: Event[];
     let more = false;
     let incompletePage = config.data.incompletePage ?? false;
@@ -254,17 +345,33 @@ export class KnowledgeIngestion {
       more = page.cursor !== null;
       events = page.fragments.map((fragment) => nativeEvent(fragment, source.sourceRevision));
     } else if (config.data.run) {
-      const records = runResult.parse(await this.api.call("tasks.runs", { id: config.data.run.taskId }, { signal: ctx.signal }));
+      const records = runResult.parse(
+        await this.api.call("tasks.runs", { id: config.data.run.taskId }, { signal: ctx.signal }),
+      );
       const run = config.data.run;
-      const record = records.find(({ id, executionInput }) => id === run.runId && executionInput?.dispatchId === run.attemptId);
+      const record = records.find(
+        ({ id, executionInput }) => id === run.runId && executionInput?.dispatchId === run.attemptId,
+      );
       if (!record?.result || !record.finishedAt) throw denied();
       const eventId = digest([config.data.run, record]);
-      events = [{ eventId, role: "tool", kind: "tool-receipt", text: JSON.stringify(record), at: time(record.finishedAt ?? record.startedAt), anchor: { kind: "message", messageId: eventId }, sourceRevision: source.sourceRevision }];
+      events = [
+        {
+          eventId,
+          role: "tool",
+          kind: "tool-receipt",
+          text: JSON.stringify(record),
+          at: time(record.finishedAt ?? record.startedAt),
+          anchor: { kind: "message", messageId: eventId },
+          sourceRevision: source.sourceRevision,
+        },
+      ];
     } else {
-      const body = await this.catalog.readRevision(source.sourceId, source.sourceRevision, view).catch((error: unknown) => {
-        if (isHuhuError(error) && error.code === "NOT_FOUND") return;
-        throw error;
-      });
+      const body = await this.catalog
+        .readRevision(source.sourceId, source.sourceRevision, view)
+        .catch((error: unknown) => {
+          if (isHuhuError(error) && error.code === "NOT_FOUND") return;
+          throw error;
+        });
       if (body === undefined) {
         return {
           operationId: ctx.parentOperationId ?? ctx.requestId,
@@ -273,7 +380,10 @@ export class KnowledgeIngestion {
           rejected: 0,
           more: false,
           status: source.coverage.state === "raw-only" ? "partial" : "missingSource",
-          reasons: source.coverage.state === "raw-only" ? source.coverage.missing.map(({ reason }) => reason) : ["missing-source"],
+          reasons:
+            source.coverage.state === "raw-only"
+              ? source.coverage.missing.map(({ reason }) => reason)
+              : ["missing-source"],
         };
       }
       if (Buffer.byteLength(body) > 32_000) {
@@ -288,10 +398,20 @@ export class KnowledgeIngestion {
         };
       }
       events = [
-        { eventId: source.contentHash, role: "user", kind: "message", at: source.observedAt, text: body, sourceRevision: source.sourceRevision, anchor: { kind: "bytes", range: { start: 0, end: Math.max(1, Buffer.byteLength(body)) } } },
+        {
+          eventId: source.contentHash,
+          role: "user",
+          kind: "message",
+          at: source.observedAt,
+          text: body,
+          sourceRevision: source.sourceRevision,
+          anchor: { kind: "bytes", range: { start: 0, end: Math.max(1, Buffer.byteLength(body)) } },
+        },
       ];
     }
-    const owner = config.data.target ? nativeIdentity(config.data.target).slice(0, -1).map(String) : [source.locator.kind === "external" ? source.locator.producerId : source.sourceId];
+    const owner = config.data.target
+      ? nativeIdentity(config.data.target).slice(0, -1).map(String)
+      : [source.locator.kind === "external" ? source.locator.producerId : source.sourceId];
     const cursor = config.data.checkpoint;
     let latest = cursor;
     let accepted = 0;
@@ -312,9 +432,11 @@ export class KnowledgeIngestion {
       if (forbidden) reasons.add("forgotten-fragment");
       if (fragment && !forbidden) {
         accepted++;
-        if (config.data.retain) writes.push(publishFragment(source, fragment, event.byteOffset ?? Math.max(0, Date.parse(event.at))));
+        if (config.data.retain)
+          writes.push(publishFragment(source, fragment, event.byteOffset ?? Math.max(0, Date.parse(event.at))));
       } else rejected++;
-      if (!config.data.target) writes.push(knowledgeRecordStep(receiptPath, { digest: digest([event.kind, reason ?? null]) }, null));
+      if (!config.data.target)
+        writes.push(knowledgeRecordStep(receiptPath, { digest: digest([event.kind, reason ?? null]) }, null));
       latest = {
         sourceGeneration: source.sourceGeneration,
         fileIdentity: config.data.target?.sourceId ?? source.sourceId,
@@ -325,21 +447,70 @@ export class KnowledgeIngestion {
       };
     }
     if (rejected || reasons.size) status = "partial";
-    const updated: IngestionConfig = { ...config.data, ...(incompletePage && { incompletePage }), complete: !more && !incompletePage && !pendingTail, ...(latest && { checkpoint: latest }), ...(next && { tailCursor: next }) };
+    const updated: IngestionConfig = {
+      ...config.data,
+      ...(incompletePage && { incompletePage }),
+      complete: !more && !incompletePage && !pendingTail,
+      ...(latest && { checkpoint: latest }),
+      ...(next && { tailCursor: next }),
+    };
     const observed = events
       .map(({ at }) => at)
       .sort()
       .at(-1);
-    const observedAt = source.locator.kind === "vault" || !observed || (cursor && source.observedAt > observed) ? source.observedAt : observed;
-    const sourceNext: KnowledgeSource = { ...storedSource, observedAt, coverage: { ...source.coverage, state: status === "partial" ? "partially-parsed" : "extracted", missing: [...reasons].map((reason) => ({ reason })) } };
-    if (!writes.length && !accepted && !rejected && digest(updated) === digest(config.data) && digest(sourceNext) === digest(storedSource)) {
-      return { operationId: ctx.parentOperationId ?? ctx.requestId, state: "committed", commitSeq: view.commitSeq, accepted, rejected, status, reasons: [...reasons], more, ...(latest && { checkpoint: latest }) };
+    const observedAt =
+      source.locator.kind === "vault" || !observed || (cursor && source.observedAt > observed)
+        ? source.observedAt
+        : observed;
+    const sourceNext: KnowledgeSource = {
+      ...storedSource,
+      observedAt,
+      coverage: {
+        ...source.coverage,
+        state: status === "partial" ? "partially-parsed" : "extracted",
+        missing: [...reasons].map((reason) => ({ reason })),
+      },
+    };
+    if (
+      !writes.length &&
+      !accepted &&
+      !rejected &&
+      digest(updated) === digest(config.data) &&
+      digest(sourceNext) === digest(storedSource)
+    ) {
+      return {
+        operationId: ctx.parentOperationId ?? ctx.requestId,
+        state: "committed",
+        commitSeq: view.commitSeq,
+        accepted,
+        rejected,
+        status,
+        reasons: [...reasons],
+        more,
+        ...(latest && { checkpoint: latest }),
+      };
     }
     writes.push(knowledgeRecordStep(configPath(source.sourceId), updated, config.version));
-    writes.push(knowledgeRecordStep(sourceRecordPath(source.sourceId), sourceNext, view.read(sourceRecordPath(source.sourceId))!.version));
+    writes.push(
+      knowledgeRecordStep(
+        sourceRecordPath(source.sourceId),
+        sourceNext,
+        view.read(sourceRecordPath(source.sourceId))!.version,
+      ),
+    );
     const work =
-      config.data.admission === "auto" && source.permissions.model && source.permissions.extract && (accepted || (updated.complete && !config.data.complete && latest))
-        ? [{ kind: "extract" as const, status: "pending" as const, key: digest([source.sourceId, config.data.revision, latest]), path: source.locator.kind === "vault" ? source.locator.path : sourceRecordPath(source.sourceId) }]
+      config.data.admission === "auto" &&
+      source.permissions.model &&
+      source.permissions.extract &&
+      (accepted || (updated.complete && !config.data.complete && latest))
+        ? [
+            {
+              kind: "extract" as const,
+              status: "pending" as const,
+              key: digest([source.sourceId, config.data.revision, latest]),
+              path: source.locator.kind === "vault" ? source.locator.path : sourceRecordPath(source.sourceId),
+            },
+          ]
         : [];
     const receipt = await this.catalog.writer.commit({
       expectedCommitSeq: view.commitSeq,
@@ -370,13 +541,18 @@ export class KnowledgeIngestion {
 
   mayExtract(source: KnowledgeSource, view: KnowledgeSnapshot, manual: boolean) {
     const config = configAt(view, source.sourceId)?.data;
-    const inherited = source.locator.kind === "vault" && this.catalog.sourceRecord(source.sourceId, view)?.admittedHash === null;
+    const inherited =
+      source.locator.kind === "vault" && this.catalog.sourceRecord(source.sourceId, view)?.admittedHash === null;
     return (
       source.admittedHash === source.contentHash &&
       source.permissions.extract === true &&
       source.permissions.model === true &&
       (source.locator.kind === "vault" || (!!config?.retain && !!source.permissions.evidence)) &&
-      (manual || inherited || (config?.admission === "auto" && (source.locator.kind !== "session" || (!!config.complete && this.now().getTime() - Date.parse(source.observedAt) >= 30 * 60_000))))
+      (manual ||
+        inherited ||
+        (config?.admission === "auto" &&
+          (source.locator.kind !== "session" ||
+            (!!config.complete && this.now().getTime() - Date.parse(source.observedAt) >= 30 * 60_000))))
     );
   }
 
@@ -394,7 +570,12 @@ export class KnowledgeIngestion {
       .sources(view)
       .filter((source) => {
         const config = configAt(view, source.sourceId)?.data;
-        return config?.admission === "auto" && !!(config.target || config.run) && scopeMatches(source.scope, scope) && this.mayExtract(source, view, true);
+        return (
+          config?.admission === "auto" &&
+          !!(config.target || config.run) &&
+          scopeMatches(source.scope, scope) &&
+          this.mayExtract(source, view, true)
+        );
       })
       .sort((left, right) => left.sourceId.localeCompare(right.sourceId));
 
@@ -406,12 +587,16 @@ export class KnowledgeIngestion {
     for (const source of batch) {
       signal.throwIfAborted();
       try {
-        const page = await this.ingest({ caller: "desktop", signal, requestId: `${occurrenceId}:${source.sourceId}` }, { sourceId: source.sourceId, expectedRevision: source.sourceRevision });
+        const page = await this.ingest(
+          { caller: "desktop", signal, requestId: `${occurrenceId}:${source.sourceId}` },
+          { sourceId: source.sourceId, expectedRevision: source.sourceRevision },
+        );
         if (page.more) morePages = true;
         else if (page.state === "committed") ready.set(source.sourceId, source.sourceRevision);
       } catch (error) {
         signal.throwIfAborted();
-        if (!isHuhuError(error) || !["NOT_FOUND", "PERMISSION_DENIED", "VERSION_CONFLICT"].includes(error.code)) throw error;
+        if (!isHuhuError(error) || !["NOT_FOUND", "PERMISSION_DENIED", "VERSION_CONFLICT"].includes(error.code))
+          throw error;
       }
     }
 
@@ -432,13 +617,23 @@ export class KnowledgeIngestion {
     return { more: more || morePages, ready };
   }
 
-  *extractMaterial(source: KnowledgeSource, view: KnowledgeSnapshot, signal: AbortSignal): Generator<ExtractionMaterial> {
+  *extractMaterial(
+    source: KnowledgeSource,
+    view: KnowledgeSnapshot,
+    signal: AbortSignal,
+  ): Generator<ExtractionMaterial> {
     const config = configAt(view, source.sourceId)?.data;
     if (!config?.retain || source.locator.kind === "vault" || !source.permissions.evidence) return;
     for (const path of fragmentPaths(view, source)) {
       signal.throwIfAborted();
       const fragment = fragmentAt(view, path);
-      if (!fragment || fragment.sourceId !== source.sourceId || fragment.sourceRevision !== source.sourceRevision || fragment.sourceGeneration !== source.sourceGeneration || hashKnowledgeBytes(fragment.text) !== fragment.quoteHash) {
+      if (
+        !fragment ||
+        fragment.sourceId !== source.sourceId ||
+        fragment.sourceRevision !== source.sourceRevision ||
+        fragment.sourceGeneration !== source.sourceGeneration ||
+        hashKnowledgeBytes(fragment.text) !== fragment.quoteHash
+      ) {
         throw errors.versionConflict(source.sourceRevision);
       }
       if (suppressedFragment(view, fragment)) continue;
@@ -452,7 +647,11 @@ export class KnowledgeIngestion {
     const purposes = vaultPurposeResolver(view, this.api.vault.files);
     return this.catalog
       .sources(view)
-      .filter((source) => scopeMatches(source.scope, input.scope) && (ctx.caller === "desktop" || this.allowed(ctx, source, "recall") || this.allowed(ctx, source, "evidence")))
+      .filter(
+        (source) =>
+          scopeMatches(source.scope, input.scope) &&
+          (ctx.caller === "desktop" || this.allowed(ctx, source, "recall") || this.allowed(ctx, source, "evidence")),
+      )
       .sort((a, b) => a.sourceId.localeCompare(b.sourceId))
       .map((source) => {
         const config = configAt(view, source.sourceId)?.data;
@@ -461,7 +660,11 @@ export class KnowledgeIngestion {
         return {
           ...source,
           retain: config?.retain ?? false,
-          admission: inherited ? (source.permissions.extract ? ("auto" as const) : ("explicit_only" as const)) : (config?.admission ?? ("explicit_only" as const)),
+          admission: inherited
+            ? source.permissions.extract
+              ? ("auto" as const)
+              : ("explicit_only" as const)
+            : (config?.admission ?? ("explicit_only" as const)),
           ...(inherited && { inheritedFrom: inherited.path }),
           configurationRevision: config?.revision ?? source.sourceRevision,
           ...(config?.checkpoint && { checkpoint: config.checkpoint }),

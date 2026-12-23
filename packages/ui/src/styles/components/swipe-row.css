@@ -160,7 +160,8 @@
     inset-inline-end: var(--space-8);
     margin: 0;
   }
-  .hu-swipe-row:not([data-more-action="always"], [data-more-action="delete"], :hover, :focus-within, [data-open]) .hu-swipe-row-more {
+  .hu-swipe-row:not([data-more-action="always"], [data-more-action="delete"], :hover, :focus-within, [data-open])
+    .hu-swipe-row-more {
     opacity: 0;
     pointer-events: none;
   }

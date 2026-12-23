@@ -28,14 +28,23 @@ export function publicMailEnvelope(envelope: MessageEnvelopeObject = {}) {
   const id = rfcMessageId.safeParse(envelope.messageId);
   const time = envelope.date && new Date(envelope.date);
   const date = time && Number.isFinite(time.getTime()) ? z.iso.datetime().safeParse(time.toISOString()) : undefined;
-  return { participants, senderNames, ...(sender?.success && { from: sender.data }), ...(id.success && { internetId: id.data }), ...(date?.success && { date: date.data }) };
+  return {
+    participants,
+    senderNames,
+    ...(sender?.success && { from: sender.data }),
+    ...(id.success && { internetId: id.data }),
+    ...(date?.success && { date: date.data }),
+  };
 }
 
 export async function readPublicMail(source: Buffer) {
   return publicMailHeaders(await rootHeaders(source));
 }
 
-export async function cachedPublicMail(entry: { publicMail?: z.infer<typeof publicMail> | undefined; source: string }, includeSenderNames = false) {
+export async function cachedPublicMail(
+  entry: { publicMail?: z.infer<typeof publicMail> | undefined; source: string },
+  includeSenderNames = false,
+) {
   const cached = entry.publicMail;
   if (cached && (!includeSenderNames || cached.senderNames)) return cached;
   return (await readPublicMail(Buffer.from(entry.source, "base64")).catch(() => undefined)) ?? cached;
@@ -46,11 +55,20 @@ export function publicMailHeaders(headers: Awaited<ReturnType<typeof rootHeaders
   const rawFrom = headers.get("From").length === 1 ? addressParser(headers.getFirst("From")) : [];
   const singleMailbox = rawFrom.length === 1 && !!rawFrom[0]?.address;
   const from = mailboxes(headers, "From");
-  const participants = [...new Set([...from.map(({ address }) => address), ...addresses(headers, "To"), ...addresses(headers, "Cc")])];
+  const participants = [
+    ...new Set([...from.map(({ address }) => address), ...addresses(headers, "To"), ...addresses(headers, "Cc")]),
+  ];
   const senderNames = [...new Set(from.flatMap(({ name }) => (name ? [name.slice(0, 200)] : [])))].slice(0, 10);
   const [field, ...duplicates] = headers.get("Message-ID");
-  const id = field && !duplicates.length ? rfcMessageId.safeParse(field.slice(field.indexOf(":") + 1).trim()) : undefined;
+  const id =
+    field && !duplicates.length ? rfcMessageId.safeParse(field.slice(field.indexOf(":") + 1).trim()) : undefined;
   const date = Date.parse(headers.getFirst("Date"));
   const timestamp = Number.isFinite(date) ? z.iso.datetime().safeParse(new Date(date).toISOString()) : undefined;
-  return { participants, senderNames, ...(singleMailbox && from.length === 1 && { from: from[0]!.address }), ...(id && id.success && { internetId: id.data }), ...(timestamp?.success && { date: timestamp.data }) };
+  return {
+    participants,
+    senderNames,
+    ...(singleMailbox && from.length === 1 && { from: from[0]!.address }),
+    ...(id && id.success && { internetId: id.data }),
+    ...(timestamp?.success && { date: timestamp.data }),
+  };
 }

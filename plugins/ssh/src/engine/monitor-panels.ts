@@ -59,7 +59,10 @@ export class MonitorPanels {
       }
       const saved = { ...draft, id: old?.id ?? randomUUID(), revision: randomUUID() };
       signal.throwIfAborted();
-      await this.write(old ? panels.map((entry) => (entry.id === old.id ? saved : entry)) : [...panels, saved], version);
+      await this.write(
+        old ? panels.map((entry) => (entry.id === old.id ? saved : entry)) : [...panels, saved],
+        version,
+      );
       return saved;
     });
   }
@@ -87,6 +90,8 @@ export class MonitorPanels {
   }
 
   private async write(panels: MonitorPanel[], expectedVersion: string | null) {
-    await this.files.write(FILE, Buffer.from(JSON.stringify({ version: 1, panels }, null, 2) + "\n"), { expectedVersion });
+    await this.files.write(FILE, Buffer.from(JSON.stringify({ version: 1, panels }, null, 2) + "\n"), {
+      expectedVersion,
+    });
   }
 }

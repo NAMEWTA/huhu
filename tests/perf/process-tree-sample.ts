@@ -37,8 +37,26 @@ function stat(dir: string) {
   const system = integer(fields[12]);
   const threads = integer(fields[17]);
   const start = integer(fields[19]);
-  if (!pid || ppid === null || session === null || user === null || system === null || threads === null || start === null) return null;
-  return { pid, ppid, session, start, id: pid + "/" + start, threads, zombie: fields[0] === "Z" || fields[0] === "X", cpuTicks: user + system };
+  if (
+    !pid ||
+    ppid === null ||
+    session === null ||
+    user === null ||
+    system === null ||
+    threads === null ||
+    start === null
+  )
+    return null;
+  return {
+    pid,
+    ppid,
+    session,
+    start,
+    id: pid + "/" + start,
+    threads,
+    zombie: fields[0] === "Z" || fields[0] === "X",
+    cpuTicks: user + system,
+  };
 }
 
 type Stat = NonNullable<ReturnType<typeof stat>>;
@@ -59,12 +77,28 @@ function productKind(dir: string) {
   return null;
 }
 
-const counters = ["logicalReadBytes", "logicalWriteBytes", "readBytes", "writeBytes", "cancelledWriteBytes", "switches", "wakeups"] as const;
+const counters = [
+  "logicalReadBytes",
+  "logicalWriteBytes",
+  "readBytes",
+  "writeBytes",
+  "cancelledWriteBytes",
+  "switches",
+  "wakeups",
+] as const;
 type Counter = (typeof counters)[number];
 type Values = Record<Counter, number | null>;
 
 function empty(): Values {
-  return { logicalReadBytes: null, logicalWriteBytes: null, readBytes: null, writeBytes: null, cancelledWriteBytes: null, switches: null, wakeups: null };
+  return {
+    logicalReadBytes: null,
+    logicalWriteBytes: null,
+    readBytes: null,
+    writeBytes: null,
+    cancelledWriteBytes: null,
+    switches: null,
+    wakeups: null,
+  };
 }
 
 function taskCounters(dir: string, schedstats: boolean): Values {
@@ -344,8 +378,22 @@ export class Tree {
       life.missingSweeps++;
       if (life.last === sweep - 1) disappeared.push(life.id);
     }
-    const totals = Object.fromEntries(groups.map((g) => [g, sameSweep(g === "all" ? rows : rows.filter((r) => r.role === g), this.peaks.get(g)!, sweep)] as const));
-    return { sweep, schedstats, unreadableStats: listed === null ? null : listed.length - table.size, rootRunning, raced, disappeared, rows, totals };
+    const totals = Object.fromEntries(
+      groups.map(
+        (g) =>
+          [g, sameSweep(g === "all" ? rows : rows.filter((r) => r.role === g), this.peaks.get(g)!, sweep)] as const,
+      ),
+    );
+    return {
+      sweep,
+      schedstats,
+      unreadableStats: listed === null ? null : listed.length - table.size,
+      rootRunning,
+      raced,
+      disappeared,
+      rows,
+      totals,
+    };
   }
 
   summary() {
@@ -359,7 +407,15 @@ export class Tree {
     const totals = Object.fromEntries(
       groups.map((g) => {
         const group = processes.filter((p) => g === "all" || p.role === g);
-        return [g, { births: group.length, peaks: Object.fromEntries(this.peaks.get(g)!), cpuSeconds: group.length ? group.reduce((n, p) => n + p.cpuTicks, 0) / this.hz : null, observed: observed(group.map((p) => p.observed)) }] as const;
+        return [
+          g,
+          {
+            births: group.length,
+            peaks: Object.fromEntries(this.peaks.get(g)!),
+            cpuSeconds: group.length ? group.reduce((n, p) => n + p.cpuTicks, 0) / this.hz : null,
+            observed: observed(group.map((p) => p.observed)),
+          },
+        ] as const;
       }),
     );
     return { root: this.birth ?? null, sweeps: this.sweep, processes, totals };

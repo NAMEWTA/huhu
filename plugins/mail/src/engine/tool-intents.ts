@@ -42,5 +42,8 @@ export function mailIntents(ledger: OperationReceipts | undefined) {
 export type MailIntents = ReturnType<typeof mailIntents>;
 
 export function mailUnknown(operationId?: string) {
-  return new HuhuError("RUN_UNKNOWN", "原邮件操作结果待核实。", { retryable: false, details: { ...(operationId && { operationId }), outcome: "unknown" } });
+  return new HuhuError("RUN_UNKNOWN", "原邮件操作结果待核实。", {
+    retryable: false,
+    details: { ...(operationId && { operationId }), outcome: "unknown" },
+  });
 }

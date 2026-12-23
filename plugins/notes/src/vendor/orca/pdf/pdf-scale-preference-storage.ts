@@ -19,7 +19,9 @@ function readPreferences(target: Storage, key: string): Record<string, unknown> 
       return {};
     }
     const value: unknown = JSON.parse(raw);
-    return typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).slice(-MAX_PREFERENCES)) : {};
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).slice(-MAX_PREFERENCES))
+      : {};
   } catch {
     return {};
   }

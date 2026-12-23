@@ -35,7 +35,12 @@ export function createPublicWebSessionHttp(options: PublicWebSessionHttpOptions)
   const hostTag = createHash("sha256").update(vaultInstance).digest("hex").slice(0, 12);
   const secure = (origin: string) => origin.startsWith("https:");
   const cookieName = (origin: string) => `${secure(origin) ? "__Host-" : ""}huhu-s-${hostTag}`;
-  const cookieOptions = (origin: string) => ({ httpOnly: true, sameSite: "Strict" as const, path: "/", secure: secure(origin) });
+  const cookieOptions = (origin: string) => ({
+    httpOnly: true,
+    sameSite: "Strict" as const,
+    path: "/",
+    secure: secure(origin),
+  });
   const tokenFrom = (header: string | undefined, origin: string) => {
     const name = cookieName(origin);
     return parseCookie(header ?? "", name)[name];
@@ -89,14 +94,24 @@ export function createPublicWebSessionHttp(options: PublicWebSessionHttpOptions)
           generation.logout(login.token);
           return json(res, 503, httpFailure(503, "公开会话服务不可用"));
         }
-        const maxAge = Math.min(maxCookieAgeSeconds, Math.max(0, Math.ceil((login.principal.expiresAt - Date.now()) / 1_000)));
-        res.setHeader("set-cookie", serializeCookie(cookieName(origin), login.token, { ...cookieOptions(origin), maxAge }));
+        const maxAge = Math.min(
+          maxCookieAgeSeconds,
+          Math.max(0, Math.ceil((login.principal.expiresAt - Date.now()) / 1_000)),
+        );
+        res.setHeader(
+          "set-cookie",
+          serializeCookie(cookieName(origin), login.token, { ...cookieOptions(origin), maxAge }),
+        );
         return res.writeHead(204).end();
       }
 
       if (req.method === "DELETE") {
-        res.setHeader("set-cookie", serializeCookie(cookieName(origin), "", { ...cookieOptions(origin), maxAge: 0, expires: new Date(0) }));
-        if (!authenticate(req.headers.cookie, ingress) || !generation.logout(tokenFrom(req.headers.cookie, origin))) return json(res, 401, httpFailure(401, "会话不可用"));
+        res.setHeader(
+          "set-cookie",
+          serializeCookie(cookieName(origin), "", { ...cookieOptions(origin), maxAge: 0, expires: new Date(0) }),
+        );
+        if (!authenticate(req.headers.cookie, ingress) || !generation.logout(tokenFrom(req.headers.cookie, origin)))
+          return json(res, 401, httpFailure(401, "会话不可用"));
         return res.writeHead(204).end();
       }
 

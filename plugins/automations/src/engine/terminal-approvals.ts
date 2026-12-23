@@ -10,7 +10,13 @@ const target = z.string().regex(/^[a-f0-9]{64}$/);
 const grant = z.strictObject({ id: z.uuidv4(), target });
 const plan = z.strictObject({ planId: z.uuidv4() });
 const expected = plan.extend({ expectedRevision: z.uuidv4() });
-const base = { plugin: "automations", exposable: false, defaultExposed: false, desktopOnly: true, risk: "high" } as const;
+const base = {
+  plugin: "automations",
+  exposable: false,
+  defaultExposed: false,
+  desktopOnly: true,
+  risk: "high",
+} as const;
 
 export const terminalApprovalDescriptors = {
   review: defineCapabilityDescriptor({
@@ -20,7 +26,13 @@ export const terminalApprovalDescriptors = {
     title: "核对固定终端计划",
     description: "显示原计划修订、命令、工作区及本机批准状态。",
     input: plan,
-    output: fixedTerminalSettings.extend({ revision: z.uuidv4(), target, space: z.strictObject({ id: z.string(), revision: z.number().int(), root: z.string() }), approvalId: z.uuidv4().nullable(), approved: z.boolean() }),
+    output: fixedTerminalSettings.extend({
+      revision: z.uuidv4(),
+      target,
+      space: z.strictObject({ id: z.string(), revision: z.number().int(), root: z.string() }),
+      approvalId: z.uuidv4().nullable(),
+      approved: z.boolean(),
+    }),
   }),
   approve: defineCapabilityDescriptor({
     ...base,
@@ -47,9 +59,14 @@ export interface LocalApprovalStore {
   vaultInstanceId: string;
 }
 
-export function registerTerminalApprovals(api: HuhuApi, store: LocalApprovalStore | undefined, readPlan: (id: string) => Plan | undefined) {
+export function registerTerminalApprovals(
+  api: HuhuApi,
+  store: LocalApprovalStore | undefined,
+  readPlan: (id: string) => Plan | undefined,
+) {
   const local = store && new VaultFiles(store.root, undefined, api.vault.files.readOnly);
-  const approvalPath = (id: string) => `terminal-plan-approvals/${store?.vaultInstanceId}/${plan.shape.planId.parse(id)}.json`;
+  const approvalPath = (id: string) =>
+    `terminal-plan-approvals/${store?.vaultInstanceId}/${plan.shape.planId.parse(id)}.json`;
 
   function original(id: string) {
     const result = readPlan(id);
@@ -64,7 +81,9 @@ export function registerTerminalApprovals(api: HuhuApi, store: LocalApprovalStor
     if (!stat) return null;
     if (!stat.isFile()) throw errors.permissionDenied("本机批准不可用");
     const record = local.read(file);
-    return record && { grant: grant.nullable().parse(JSON.parse(record.bytes.toString("utf8"))), version: record.version };
+    return (
+      record && { grant: grant.nullable().parse(JSON.parse(record.bytes.toString("utf8"))), version: record.version }
+    );
   }
 
   function assertDesktop(ctx: CapabilityContext) {
@@ -73,26 +92,44 @@ export function registerTerminalApprovals(api: HuhuApi, store: LocalApprovalStor
     ctx.assertCapabilityCurrent?.();
   }
 
-  async function change(ctx: CapabilityContext, input: { planId: string; expectedRevision: string; expectedApprovalId: string | null }, next: z.infer<typeof grant> | null) {
+  async function change(
+    ctx: CapabilityContext,
+    input: { planId: string; expectedRevision: string; expectedApprovalId: string | null },
+    next: z.infer<typeof grant> | null,
+  ) {
     if (!local || api.vault.files.readOnly) throw errors.permissionDenied("本机批准不可写");
     const assertCurrent = () => {
       assertDesktop(ctx);
       const current = original(input.planId);
-      if (current.revision !== input.expectedRevision || (next && terminalPlanTarget(api, current).target !== next.target)) throw errors.versionConflict(current.revision);
+      if (
+        current.revision !== input.expectedRevision ||
+        (next && terminalPlanTarget(api, current).target !== next.target)
+      )
+        throw errors.versionConflict(current.revision);
     };
     assertCurrent();
     const file = approvalPath(input.planId);
     await local.withCommit([file], async (write) => {
       const prior = read(input.planId);
       if ((prior?.grant?.id ?? null) !== input.expectedApprovalId) throw errors.versionConflict(prior?.grant?.id ?? "");
-      await write(file, Buffer.from(JSON.stringify(next) + "\n"), { expectedVersion: prior?.version ?? null, beforeCommit: assertCurrent });
+      await write(file, Buffer.from(JSON.stringify(next) + "\n"), {
+        expectedVersion: prior?.version ?? null,
+        beforeCommit: assertCurrent,
+      });
     });
-    api.events.publish("entity.changed", { kind: "automation-plan", id: input.planId, planId: input.planId, sourcePlugin: "automations", op: "updated" });
+    api.events.publish("entity.changed", {
+      kind: "automation-plan",
+      id: input.planId,
+      planId: input.planId,
+      sourcePlugin: "automations",
+      op: "updated",
+    });
   }
 
   function approved(plan: Plan) {
     const current = terminalPlanTarget(api, plan);
-    if (read(plan.planId)?.grant?.target !== current.target) throw errors.permissionDenied("固定终端计划尚未获得本机批准");
+    if (read(plan.planId)?.grant?.target !== current.target)
+      throw errors.permissionDenied("固定终端计划尚未获得本机批准");
     return current;
   }
 

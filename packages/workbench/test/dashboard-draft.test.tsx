@@ -13,13 +13,24 @@ const fixture = vi.hoisted(() => ({
   setQueryData: vi.fn(),
 }));
 vi.mock("../src/engine-client/react.js", () => ({
-  useEngine: () => ({ call: fixture.call, vaultId: "vault-1", endpoint: { baseUrl: "http://dashboard.test", vaultId: "vault-1", host: { kind: "desktop", token: "token" } } }),
+  useEngine: () => ({
+    call: fixture.call,
+    vaultId: "vault-1",
+    endpoint: { baseUrl: "http://dashboard.test", vaultId: "vault-1", host: { kind: "desktop", token: "token" } },
+  }),
   useQueryClient: () => ({ cancelQueries: async () => undefined, setQueryData: fixture.setQueryData }),
-  useCapability: (name: string) => ({ data: name === "home.dashboard.get" ? fixture.view : name === "plugins.list" ? [] : undefined, isSuccess: true, isError: false, refetch: vi.fn() }),
+  useCapability: (name: string) => ({
+    data: name === "home.dashboard.get" ? fixture.view : name === "plugins.list" ? [] : undefined,
+    isSuccess: true,
+    isError: false,
+    refetch: vi.fn(),
+  }),
   useDiscoveredCapabilities: () => ({ data: [], isSuccess: true, refetch: vi.fn() }),
 }));
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 const { CapabilityError } = await import("../src/engine-client/client.js");
@@ -37,10 +48,18 @@ function Probe() {
   return null;
 }
 
-const view = (board: DashboardBoard): DashboardView => ({ vaultId: "vault-1", board, writable: true, source: "stored" });
+const view = (board: DashboardBoard): DashboardView => ({
+  vaultId: "vault-1",
+  board,
+  writable: true,
+  source: "stored",
+});
 const ids = (board: DashboardBoard) => board.layout.map((item) => item.instanceId);
 const original = defaultDashboardBoard();
-const reorder = (board: DashboardBoard, next: string[]): DashboardBoard => ({ ...board, layout: reorderPlacements(board.layout, next)! });
+const reorder = (board: DashboardBoard, next: string[]): DashboardBoard => ({
+  ...board,
+  layout: reorderPlacements(board.layout, next)!,
+});
 // A single-column drag or key press proposes this order and the dashboard packs it into the draft.
 const moved = ["default-metrics", "default-notes", "default-tasks", "default-focus"];
 const movedAgain = ["default-focus", "default-metrics", "default-notes", "default-tasks"];
@@ -125,7 +144,9 @@ test("保存成功后重开编辑，按实例 ID 读回相同顺序与位置", a
   await act(async () => api.start());
   expect(ids(api.draft!.board)).toEqual(moved);
   expect(api.draft!.board.layout).toEqual(saved.layout);
-  expect(api.draft!.board.instances.map((item) => item.instanceId).sort()).toEqual(original.instances.map((item) => item.instanceId).sort());
+  expect(api.draft!.board.instances.map((item) => item.instanceId).sort()).toEqual(
+    original.instances.map((item) => item.instanceId).sort(),
+  );
   expect(api.dirty).toBe(false);
 });
 
@@ -163,7 +184,8 @@ test("保留的看板忽略隐藏时的零宽度，恢复测量，并结束已�
       { key: "home", node: <HomeModule ui={ui} registry={registry} /> },
       { key: "other", node: <p>其他模块</p> },
     ];
-    const show = (activeKey: string) => act(() => root.render(<CrossfadeSwitch activeKey={activeKey} panes={panes} mode="instant" />));
+    const show = (activeKey: string) =>
+      act(() => root.render(<CrossfadeSwitch activeKey={activeKey} panes={panes} mode="instant" />));
     await show("home");
     const dashboard = container.querySelector<HTMLElement>('[data-testid="home-dashboard"]')!;
     const grid = () => container.querySelector(".hu-dashboard-canvas");

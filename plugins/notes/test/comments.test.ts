@@ -80,7 +80,11 @@ describe("锚点（R-24）", () => {
     const { start, end } = at(original, "相同词句");
     const anchor = createAnchor(original, start, end);
     const added = "另加一段\n";
-    expect(refind(added + first, anchor, 0, original)).toEqual({ status: "anchored", start: start + added.length, end: end + added.length });
+    expect(refind(added + first, anchor, 0, original)).toEqual({
+      status: "anchored",
+      start: start + added.length,
+      end: end + added.length,
+    });
     expect(refind(first, createAnchor(first + first, start, end), 0, first + first)).toEqual({ status: "orphaned" });
   });
   test("上下文同分时不能按距离选择", () => {
@@ -90,15 +94,29 @@ describe("锚点（R-24）", () => {
   });
   test.each([
     ["前缀：**同句**与下文。", "前缀：同句与下文。", "同句**与", "同句与"],
-    ["表头 | 描述\n--- | ---\n甲 | 同句和说明 |", "| 表头 | 描述 |\n| --- | --- |\n| 甲 | 同句**和**说明 |", "同句和说明", "同句**和**说明"],
+    [
+      "表头 | 描述\n--- | ---\n甲 | 同句和说明 |",
+      "| 表头 | 描述 |\n| --- | --- |\n| 甲 | 同句**和**说明 |",
+      "同句和说明",
+      "同句**和**说明",
+    ],
     ["之前：[同句](old)和说明。", "之前：[同句](new)和说明。", "同句](old)和", "同句](new)和"],
   ])("格式改写后重新定位已有锚点 %s", async (original, next, quote, expected) => {
     const { svc, write, version } = await setup(original);
-    const created = await svc.create({ path: "笔记.md", target: "body", ...at(original, quote), text: "已存线程", author: "我" });
+    const created = await svc.create({
+      path: "笔记.md",
+      target: "body",
+      ...at(original, quote),
+      text: "已存线程",
+      author: "我",
+    });
     write(next);
     await svc.refind("笔记.md", next, version());
     const thread = svc.list("笔记.md").find((row) => row.id === created.id);
-    expect(thread).toMatchObject({ state: "anchored", anchor: { ...at(next, expected), exact: expected, sourceVersion: version() } });
+    expect(thread).toMatchObject({
+      state: "anchored",
+      anchor: { ...at(next, expected), exact: expected, sourceVersion: version() },
+    });
   });
   test("emoji 与跨行选区", () => {
     const sel = at(body, "🎉 的一句");
@@ -118,8 +136,16 @@ describe("CommentsService", () => {
   const DOC = "# 标题\n\n这里有一套能力，值得批注。\n\n另一段：一套能力。\n";
   test("创建正文批注：写入单条 Markdown，空内容拒绝", async () => {
     const { svc, root } = await setup(DOC);
-    await expect(svc.create({ path: "笔记.md", target: "body", ...at(DOC, "一套能力"), text: "   ", author: "我" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    const c = await svc.create({ path: "笔记.md", target: "body", ...at(DOC, "一套能力"), text: "这里要展开", author: "我" });
+    await expect(
+      svc.create({ path: "笔记.md", target: "body", ...at(DOC, "一套能力"), text: "   ", author: "我" }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    const c = await svc.create({
+      path: "笔记.md",
+      target: "body",
+      ...at(DOC, "一套能力"),
+      text: "这里要展开",
+      author: "我",
+    });
     expect(c.anchor?.exact).toBe("一套能力");
     expect(c).toMatchObject({ author: "我", text: "这里要展开" });
     expect(c.path.startsWith(".huhu/notes/comments/note-1--")).toBe(true);
@@ -130,19 +156,44 @@ describe("CommentsService", () => {
     const { svc, write, version } = await setup(DOC);
     const expectedSourceVersion = version();
     write("另一段：一套能力。");
-    await expect(svc.create({ path: "笔记.md", target: "body", quote: "一套能力", expectedSourceVersion, text: "过期选区", author: "我" })).rejects.toMatchObject({ code: "INVALID_INPUT", message: "文档已改变，请重新选择" });
+    await expect(
+      svc.create({
+        path: "笔记.md",
+        target: "body",
+        quote: "一套能力",
+        expectedSourceVersion,
+        text: "过期选区",
+        author: "我",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT", message: "文档已改变，请重新选择" });
     expect(svc.list("笔记.md")).toEqual([]);
   });
   test("正文批注需要选区，属性批注必须有属性名", async () => {
     const { svc } = await setup(DOC);
-    await expect(svc.create({ path: "笔记.md", target: "body", text: "整体意见", author: "我" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    await expect(svc.create({ path: "笔记.md", target: "property", text: "x", author: "我" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    const p = await svc.create({ path: "笔记.md", target: "property", property: "tags", text: "标签不对", author: "我" });
+    await expect(svc.create({ path: "笔记.md", target: "body", text: "整体意见", author: "我" })).rejects.toMatchObject(
+      { code: "INVALID_INPUT" },
+    );
+    await expect(svc.create({ path: "笔记.md", target: "property", text: "x", author: "我" })).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
+    const p = await svc.create({
+      path: "笔记.md",
+      target: "property",
+      property: "tags",
+      text: "标签不对",
+      author: "我",
+    });
     expect(p.property).toBe("tags");
   });
   test("修改正文校验版本，保留批注标识；删除批注", async () => {
     const { svc } = await setup(DOC);
-    const c = await svc.create({ path: "笔记.md", target: "body", quote: "这里有一套能力", text: "问题", author: "我" });
+    const c = await svc.create({
+      path: "笔记.md",
+      target: "body",
+      quote: "这里有一套能力",
+      text: "问题",
+      author: "我",
+    });
     const updated = await svc.update(c.id, "更新的意见", c.version);
     expect(updated).toMatchObject({ id: c.id, author: "我", text: "更新的意见" });
     await expect(svc.update(c.id, "过期编辑", c.version)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
@@ -151,7 +202,13 @@ describe("CommentsService", () => {
   });
   test("保存后 refind：位移跟随；删除锚定句 → orphaned；重新选择位置恢复", async () => {
     const { svc, write, version } = await setup(DOC);
-    const c = await svc.create({ path: "笔记.md", target: "body", ...at(DOC, "另一段：一套能力。"), text: "看这句", author: "我" });
+    const c = await svc.create({
+      path: "笔记.md",
+      target: "body",
+      ...at(DOC, "另一段：一套能力。"),
+      text: "看这句",
+      author: "我",
+    });
 
     const shifted = `前言一行\n\n${DOC}`;
     write(shifted);
@@ -175,7 +232,13 @@ describe("CommentsService", () => {
     const second = "乙组：统一说明模板。相同词句，办理前请核对以下基本信息。\n";
     const original = first + second;
     const { svc, root, write, version } = await setup(original);
-    const created = await svc.create({ path: "笔记.md", target: "body", ...at(original, "相同词句"), text: "只针对甲", author: "我" });
+    const created = await svc.create({
+      path: "笔记.md",
+      target: "body",
+      ...at(original, "相同词句"),
+      text: "只针对甲",
+      author: "我",
+    });
     const previous = { text: original, version: version() };
     write(second);
     await svc.refind("笔记.md", second, version(), previous);
@@ -205,12 +268,26 @@ describe("CommentsService", () => {
   });
   test("系统还原的同路径文件按新文档识别，旧批注仍按原文档身份保存", async () => {
     const { svc } = await setup(DOC);
-    const old = await svc.create({ path: "笔记.md", target: "body", quote: "这里有一套能力", text: "旧笔记的批注", author: "我" });
+    const old = await svc.create({
+      path: "笔记.md",
+      target: "body",
+      quote: "这里有一套能力",
+      text: "旧笔记的批注",
+      author: "我",
+    });
     // 模拟系统回收后同路径文件被当作外部文件重新接纳。
-    const lookup = (svc as unknown as { d: { noteId(rel: string): string | null; ensureId(rel: string): Promise<string> } }).d;
+    const lookup = (
+      svc as unknown as { d: { noteId(rel: string): string | null; ensureId(rel: string): Promise<string> } }
+    ).d;
     lookup.noteId = () => "note-新";
     lookup.ensureId = async () => "note-新";
-    const fresh = await svc.create({ path: "笔记.md", target: "body", quote: "这里有一套能力", text: "新笔记的批注", author: "我" });
+    const fresh = await svc.create({
+      path: "笔记.md",
+      target: "body",
+      quote: "这里有一套能力",
+      text: "新笔记的批注",
+      author: "我",
+    });
     expect(svc.list("笔记.md").map((c) => c.id)).toEqual([fresh.id]);
     expect(svc.list().map((c) => c.id)).toEqual(expect.arrayContaining([old.id, fresh.id]));
   });
@@ -234,13 +311,25 @@ describe("引用文字锚点（S4：富文本不使用 PM 坐标，D04 / D05）"
   test("重复段落：prefix / suffix 判优；仍并列则报错而不是吸附", async () => {
     const doc = "甲：同一句话。\n\n乙：同一句话。\n";
     const { svc } = await setup(doc);
-    const second = await svc.create({ path: "笔记.md", target: "body", quote: "同一句话", prefix: "乙：", suffix: "。", text: "x", author: "我" });
+    const second = await svc.create({
+      path: "笔记.md",
+      target: "body",
+      quote: "同一句话",
+      prefix: "乙：",
+      suffix: "。",
+      text: "x",
+      author: "我",
+    });
     expect(second.anchor?.start).toBe(doc.indexOf("同一句话", doc.indexOf("乙")));
-    await expect(svc.create({ path: "笔记.md", target: "body", quote: "同一句话", text: "y", author: "我" })).rejects.toThrow(/多次/);
+    await expect(
+      svc.create({ path: "笔记.md", target: "body", quote: "同一句话", text: "y", author: "我" }),
+    ).rejects.toThrow(/多次/);
   });
   test("找不到引用文字：报错，不创建批注", async () => {
     const { svc } = await setup(DOC);
-    await expect(svc.create({ path: "笔记.md", target: "body", quote: "文档里没有的话", text: "x", author: "我" })).rejects.toThrow(/不在文档里/);
+    await expect(
+      svc.create({ path: "笔记.md", target: "body", quote: "文档里没有的话", text: "x", author: "我" }),
+    ).rejects.toThrow(/不在文档里/);
     expect(svc.list("笔记.md")).toEqual([]);
   });
   test("表格单元格里的引用文字可定位", async () => {
@@ -251,7 +340,13 @@ describe("引用文字锚点（S4：富文本不使用 PM 坐标，D04 / D05）"
   });
   test("重新选择位置也接受引用文字", async () => {
     const { svc, write, version } = await setup(DOC);
-    const c = await svc.create({ path: "笔记.md", target: "body", ...at(DOC, "另一段：一套能力。"), text: "x", author: "我" });
+    const c = await svc.create({
+      path: "笔记.md",
+      target: "body",
+      ...at(DOC, "另一段：一套能力。"),
+      text: "x",
+      author: "我",
+    });
     const removed = DOC.replace("另一段：一套能力。", "");
     write(removed);
     await svc.refind("笔记.md", removed, version());

@@ -1,8 +1,38 @@
-import { McpLocalPortSchema, publicHostOrigin, type CapabilityCatalogEntry, type GatewayMcpStatus, type HostAccessStatus, type WorkbenchAccessKey, type McpEntryKind, type ToolAccessSnapshot } from "@huhu/contracts";
-import { Badge, Banner, Button, ChoiceSwitch, CopyFeedbackButton, Dialog, KeyValueGrid, Segmented, useCrossfadePaneActive } from "@huhu/ui";
+import {
+  McpLocalPortSchema,
+  publicHostOrigin,
+  type CapabilityCatalogEntry,
+  type GatewayMcpStatus,
+  type HostAccessStatus,
+  type WorkbenchAccessKey,
+  type McpEntryKind,
+  type ToolAccessSnapshot,
+} from "@huhu/contracts";
+import {
+  Badge,
+  Banner,
+  Button,
+  ChoiceSwitch,
+  CopyFeedbackButton,
+  Dialog,
+  KeyValueGrid,
+  Segmented,
+  useCrossfadePaneActive,
+} from "@huhu/ui";
 import { Blocks, Plug, Settings, ShieldCheck } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { host, type ContributionRegistry, catalogReturn, tGateway as g, useCapability, useEngine, useHasCapability, useQueryClient, type ModuleProps, pluginInspection } from "@huhu/workbench";
+import {
+  host,
+  type ContributionRegistry,
+  catalogReturn,
+  tGateway as g,
+  useCapability,
+  useEngine,
+  useHasCapability,
+  useQueryClient,
+  type ModuleProps,
+  pluginInspection,
+} from "@huhu/workbench";
 import { mcpAvailability, toolDirectory, toolStatus } from "./tool-directory.js";
 import { McpSourcesPanel } from "./McpSourcesPanel.js";
 import "./tool-directory.css";
@@ -20,9 +50,17 @@ const MCP_TABS: { value: McpTab; label: string }[] = [
   { value: "templates", label: "资源模板" },
   { value: "prompts", label: "提示词" },
 ];
-const MCP_KIND: Record<McpTab, McpEntryKind> = { tools: "tool", resources: "resource", templates: "resource-template", prompts: "prompt" };
+const MCP_KIND: Record<McpTab, McpEntryKind> = {
+  tools: "tool",
+  resources: "resource",
+  templates: "resource-template",
+  prompts: "prompt",
+};
 
-export function McpSection({ onNavigate, registry }: Pick<ModuleProps, "onNavigate"> & { registry: ContributionRegistry }) {
+export function McpSection({
+  onNavigate,
+  registry,
+}: Pick<ModuleProps, "onNavigate"> & { registry: ContributionRegistry }) {
   const engine = useEngine();
   const { grantPanels } = useSyncExternalStore(registry.subscribe, registry.getSnapshot, registry.getSnapshot);
   const active = useCrossfadePaneActive();
@@ -42,7 +80,12 @@ export function McpSection({ onNavigate, registry }: Pick<ModuleProps, "onNaviga
   const publicHost = useCapability<HostAccessStatus>("host.status");
   const qc = useQueryClient();
   const caps = useCapability<CapabilityCatalogEntry[]>("capabilities.list", { includeInactive: true });
-  const gw = useCapability<{ mcp: GatewayMcpStatus; tokens: number; toolAccess: ToolAccessSnapshot; canManageToolPolicy: boolean }>("gateway.get", {});
+  const gw = useCapability<{
+    mcp: GatewayMcpStatus;
+    tokens: number;
+    toolAccess: ToolAccessSnapshot;
+    canManageToolPolicy: boolean;
+  }>("gateway.get", {});
   const canManagePolicy = !gw.isError && canUpdatePolicy && gw.data?.canManageToolPolicy === true;
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const keys = useCapability<WorkbenchAccessKey[]>("access.keys.list");
@@ -60,7 +103,9 @@ export function McpSection({ onNavigate, registry }: Pick<ModuleProps, "onNaviga
   const service = mcpAvailability(mcp, hostStatus);
   const canEditVault = !vault.isError && vault.data?.readOnly === false;
   const canEditMcp = canConfigure && canEditVault && !!mcp;
-  const mcpPlugin = caps.isError ? undefined : caps.data?.find((entry) => entry.name === "mcp.sources.list" && entry.plugin === "mcp");
+  const mcpPlugin = caps.isError
+    ? undefined
+    : caps.data?.find((entry) => entry.name === "mcp.sources.list" && entry.plugin === "mcp");
   const canStart = !!mcp?.activePort && mcpPlugin?.availability === "active";
   const [requested, setRequested] = useState<boolean | null>(null);
   const cancelToggle = useRef<HTMLButtonElement>(null);
@@ -84,7 +129,11 @@ export function McpSection({ onNavigate, registry }: Pick<ModuleProps, "onNaviga
     setSavingPort(true);
     try {
       setError(null);
-      await engine.call<GatewayMcpStatus>("gateway.mcp.update", { enabled, ...(port !== undefined && { port }) }, { write: true });
+      await engine.call<GatewayMcpStatus>(
+        "gateway.mcp.update",
+        { enabled, ...(port !== undefined && { port }) },
+        { write: true },
+      );
       await refresh();
       setConfigOpen(false);
       setRequested(null);
@@ -114,14 +163,33 @@ export function McpSection({ onNavigate, registry }: Pick<ModuleProps, "onNaviga
     await updateMcp(mcp.enabled, port.data);
   }
   const listener = hostStatus?.listener;
-  const publicOrigin = listener && publicHostOrigin(listener, engine.endpoint.host.kind === "browser" ? engine.endpoint.baseUrl : undefined);
+  const publicOrigin =
+    listener &&
+    publicHostOrigin(listener, engine.endpoint.host.kind === "browser" ? engine.endpoint.baseUrl : undefined);
   const mcpAddress = service === "ready" ? (publicOrigin ? publicOrigin + "/mcp" : hostStatus?.localMcpUrl) : undefined;
-  const clientConfig = mcpAddress ? JSON.stringify({ mcpServers: { huhu: { url: mcpAddress, headers: { Authorization: "Bearer <在“网页与远程访问”中创建的外部工具访问密钥>" } } } }, null, 2) : "";
+  const clientConfig = mcpAddress
+    ? JSON.stringify(
+        {
+          mcpServers: {
+            huhu: {
+              url: mcpAddress,
+              headers: { Authorization: "Bearer <在“网页与远程访问”中创建的外部工具访问密钥>" },
+            },
+          },
+        },
+        null,
+        2,
+      )
+    : "";
   const eligible = useMemo(() => caps.data?.filter((entry) => entry.exposable), [caps.data]);
   const readyPolicy = !gw.isError && gw.data?.toolAccess?.state === "ready" ? gw.data.toolAccess : undefined;
   const sshHosts = readyPolicy?.resources?.["ssh.hosts"]?.length ?? 0;
   const callable = useMemo(
-    () => (!caps.isError && eligible && readyPolicy && service !== "unknown" ? toolDirectory(eligible, undefined, []).rows.filter((row) => toolStatus(row, service, sshHosts) === "可调用").length : undefined),
+    () =>
+      !caps.isError && eligible && readyPolicy && service !== "unknown"
+        ? toolDirectory(eligible, undefined, []).rows.filter((row) => toolStatus(row, service, sshHosts) === "可调用")
+            .length
+        : undefined,
     [caps.isError, eligible, readyPolicy, service, sshHosts],
   );
   const serviceLabel = service === "ready" ? "已运行" : service === "closed" ? "已关闭" : "状态待核实";
@@ -147,7 +215,9 @@ export function McpSection({ onNavigate, registry }: Pick<ModuleProps, "onNaviga
                   当前资料库 · {desktop ? `本机端口 ${mcp?.activePort ?? "未就绪"}` : "浏览器连接"} · {serviceLabel}
                 </p>
               </div>
-              <Badge tone={callable ? "success" : "neutral"}>{callable === undefined ? "内置工具可调用数待核实" : `内置可调用工具 ${callable}/${eligible?.length}`}</Badge>
+              <Badge tone={callable ? "success" : "neutral"}>
+                {callable === undefined ? "内置工具可调用数待核实" : `内置可调用工具 ${callable}/${eligible?.length}`}
+              </Badge>
               <ChoiceSwitch
                 checked={mcp?.enabled ?? false}
                 label={g.mcpEnabled}
@@ -160,18 +230,34 @@ export function McpSection({ onNavigate, registry }: Pick<ModuleProps, "onNaviga
             </div>
             <KeyValueGrid
               items={[
-                { label: "Web 密钥", value: keys.isError || !keys.data ? "待核实" : keys.data.filter((key) => key.purpose === "web").length },
-                { label: "工具密钥", value: keys.isError || !keys.data ? "待核实" : keys.data.filter((key) => key.purpose === "tool").length },
+                {
+                  label: "Web 密钥",
+                  value:
+                    keys.isError || !keys.data ? "待核实" : keys.data.filter((key) => key.purpose === "web").length,
+                },
+                {
+                  label: "工具密钥",
+                  value:
+                    keys.isError || !keys.data ? "待核实" : keys.data.filter((key) => key.purpose === "tool").length,
+                },
                 { label: "任务委派", value: "需单独授权" },
               ]}
             />
             <p className="small muted">
-              {service === "ready" ? "使用外部工具访问密钥连接已开放的工具。" : service === "closed" ? "MCP 服务当前关闭。可先查看目录和开放选择。" : "入口尚未就绪，暂不能复制配置。"}
+              {service === "ready"
+                ? "使用外部工具访问密钥连接已开放的工具。"
+                : service === "closed"
+                  ? "MCP 服务当前关闭。可先查看目录和开放选择。"
+                  : "入口尚未就绪，暂不能复制配置。"}
               {service === "ready" && publicOrigin && <code> {publicOrigin}/mcp · 公开</code>}
               {service === "ready" && hostStatus?.localMcpUrl && <code> {hostStatus.localMcpUrl} · 仅本机</code>}
             </p>
             {!mcp?.enabled && mcpPlugin?.availability !== "active" && !caps.isPending && (
-              <Banner>{mcpPlugin?.availability === "plugin-disabled" ? "MCP 插件已停用。请先在“管理所属插件”中启用，再启动服务。" : "尚未确认 MCP 插件可运行，请检查所属插件及能力目录。"}</Banner>
+              <Banner>
+                {mcpPlugin?.availability === "plugin-disabled"
+                  ? "MCP 插件已停用。请先在“管理所属插件”中启用，再启动服务。"
+                  : "尚未确认 MCP 插件可运行，请检查所属插件及能力目录。"}
+              </Banner>
             )}
             {desktop && mcp && !mcp.activePort && <Banner>当前端口不能用于 MCP。请配置本机端口并重新启动。</Banner>}
             {listener?.state === "error" && <Banner tone="danger">浏览器访问异常。{listener.message}</Banner>}
@@ -217,7 +303,11 @@ export function McpSection({ onNavigate, registry }: Pick<ModuleProps, "onNaviga
               policy={gw.isError ? undefined : gw.data?.toolAccess}
               writable={canEditVault && canManagePolicy}
               desktop={canManagePolicy}
-              tokens={keys.isError ? null : keys.data?.filter((key) => key.purpose === "tool").map(({ id, name }) => ({ id, name }))}
+              tokens={
+                keys.isError
+                  ? null
+                  : keys.data?.filter((key) => key.purpose === "tool").map(({ id, name }) => ({ id, name }))
+              }
             />
           ))}
         </div>
@@ -234,13 +324,22 @@ export function McpSection({ onNavigate, registry }: Pick<ModuleProps, "onNaviga
             <Button ref={cancelToggle} disabled={savingPort} onClick={closeConfiguration}>
               取消
             </Button>
-            <Button variant="primary" disabled={!canEditMcp || requested === null || (requested && !canStart)} loading={savingPort} onClick={() => requested !== null && void updateMcp(requested)}>
+            <Button
+              variant="primary"
+              disabled={!canEditMcp || requested === null || (requested && !canStart)}
+              loading={savingPort}
+              onClick={() => requested !== null && void updateMcp(requested)}
+            >
               {requested ? "启动服务" : "停止服务"}
             </Button>
           </>
         }
       >
-        <p>{requested ? "持有有效外部工具访问密钥的客户端可按当前资料库授权调用已开放的工具。" : "客户端将无法通过 MCP 调用当前资料库的工具。已保存的开放选择会保留。"}</p>
+        <p>
+          {requested
+            ? "持有有效外部工具访问密钥的客户端可按当前资料库授权调用已开放的工具。"
+            : "客户端将无法通过 MCP 调用当前资料库的工具。已保存的开放选择会保留。"}
+        </p>
       </Dialog>
       <Dialog
         open={configOpen}

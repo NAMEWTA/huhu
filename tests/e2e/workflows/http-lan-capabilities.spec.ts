@@ -2,7 +2,11 @@ import { chromium, expect, test, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import path from "node:path";
-import { webKeyLink, type AccessKeyCreateResult, type PublicHostStatus } from "../../../packages/contracts/src/public-host.js";
+import {
+  webKeyLink,
+  type AccessKeyCreateResult,
+  type PublicHostStatus,
+} from "../../../packages/contracts/src/public-host.js";
 import { fillDate } from "../helpers/date-fields.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { treeItem } from "../helpers/tree.js";
@@ -30,7 +34,9 @@ test("非安全上下文的 UUID 与复制", async () => {
   test.setTimeout(120_000);
   const bind = Object.values(networkInterfaces())
     .flatMap((entries) => entries ?? [])
-    .find(({ family, internal, address }) => family === "IPv4" && !internal && !address.startsWith("169.254."))?.address;
+    .find(
+      ({ family, internal, address }) => family === "IPv4" && !internal && !address.startsWith("169.254."),
+    )?.address;
   if (!bind) throw new Error("联验需要本机有非回环 IPv4 网卡");
   if (!browserBinary) throw new Error("联验需要 Playwright Chromium 或 Microsoft Edge");
   const desktop = await openApp(
@@ -68,7 +74,10 @@ test("非安全上下文的 UUID 与复制", async () => {
     } finally {
       await anonymous.dispose();
     }
-    const key = await call<AccessKeyCreateResult>(desktop.page, "access.keys.create", { name: "LAN 联验", purpose: "web" });
+    const key = await call<AccessKeyCreateResult>(desktop.page, "access.keys.create", {
+      name: "LAN 联验",
+      purpose: "web",
+    });
     const link = webKeyLink(status, key.token);
     if (!link || new URL(link).origin !== origin) throw new Error("Web Key 链接没有使用测试 LAN 来源");
 
@@ -91,7 +100,15 @@ test("非安全上下文的 UUID 与复制", async () => {
           clipboard: typeof navigator.clipboard,
           nativeHost: typeof window.huhuHost,
         })),
-      ).toEqual({ origin, hash: "", secure: false, randomUUID: "undefined", getRandomValues: "function", clipboard: "undefined", nativeHost: "undefined" });
+      ).toEqual({
+        origin,
+        hash: "",
+        secure: false,
+        randomUUID: "undefined",
+        getRandomValues: "function",
+        clipboard: "undefined",
+        nativeHost: "undefined",
+      });
 
       await test.step("使用浏览器会话发现当前可用的业务能力", async () => {
         const response = await web.request.get(`${origin}/api/v1/capabilities?view=names`);
@@ -114,8 +131,13 @@ test("非安全上下文的 UUID 与复制", async () => {
         await expect(dialog).toContainText("当前页面无法访问剪贴板");
         await expect(field).toHaveValue(vaultId);
         await expect(field).toBeFocused();
-        expect(await field.evaluate((element: HTMLTextAreaElement) => [element.selectionStart, element.selectionEnd])).toEqual([0, vaultId.length]);
-        await expect(web.getByTestId("svault-copy").locator(".hu-copy-feedback")).not.toHaveAttribute("data-status", "success");
+        expect(
+          await field.evaluate((element: HTMLTextAreaElement) => [element.selectionStart, element.selectionEnd]),
+        ).toEqual([0, vaultId.length]);
+        await expect(web.getByTestId("svault-copy").locator(".hu-copy-feedback")).not.toHaveAttribute(
+          "data-status",
+          "success",
+        );
         await field.press("Escape");
         await expect(dialog).toBeHidden();
       });
@@ -162,7 +184,9 @@ test("非安全上下文的 UUID 与复制", async () => {
         await form.getByRole("textbox", { name: "任务名称" }).blur();
         await expect(web.getByTestId("task-save-state")).toHaveText("已保存");
         await expect(web.getByTestId("detail-title")).toHaveValue("HTTP 修改后的任务");
-        await expect.poll(() => call<{ title: string }>(desktop.page, "tasks.read", { id })).toMatchObject({ title: "HTTP 修改后的任务" });
+        await expect
+          .poll(() => call<{ title: string }>(desktop.page, "tasks.read", { id }))
+          .toMatchObject({ title: "HTTP 修改后的任务" });
       });
 
       await test.step("通过 LAN 会话解锁服务端保险箱", async () => {
@@ -196,13 +220,19 @@ test("非安全上下文的 UUID 与复制", async () => {
         await expect(row).toContainText("LAN 固定支出");
         await row.hover();
         const [resumed] = await Promise.all([
-          web.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/call" && response.request().postDataJSON()?.capability === "automations.plans.resume"),
+          web.waitForResponse(
+            (response) =>
+              new URL(response.url()).pathname === "/api/v1/call" &&
+              response.request().postDataJSON()?.capability === "automations.plans.resume",
+          ),
           row.getByRole("button", { name: "启用计划" }).click(),
         ]);
         const receipt = await resumed.json();
         expect(receipt, receipt.error?.message).toMatchObject({ ok: true, data: { outcome: "completed" } });
         await expect(row).toContainText("已启用");
-        const { rows } = await call<{ rows: { rule: { id: string; title: string }; plan: { intent: string } | null }[] }>(desktop.page, "ledger.recurring.list", { bookId });
+        const { rows } = await call<{
+          rows: { rule: { id: string; title: string }; plan: { intent: string } | null }[];
+        }>(desktop.page, "ledger.recurring.list", { bookId });
         const saved = rows.find(({ rule }) => rule.title === "LAN 固定支出");
         expect(saved?.rule.id).toMatch(uuidV4);
         expect(saved?.plan?.intent).toBe("enabled");
@@ -214,13 +244,21 @@ test("非安全上下文的 UUID 与复制", async () => {
         const settings = web.getByTestId("ssh-settings");
         await settings.getByPlaceholder("搜索 SSH 设置").fill("终端关键词高亮");
         await settings.getByRole("button", { name: "添加高亮规则" }).click();
-        await settings.getByRole("group", { name: "规则 1", exact: true }).getByLabel("规则内容").fill("LAN-highlighting");
+        await settings
+          .getByRole("group", { name: "规则 1", exact: true })
+          .getByLabel("规则内容")
+          .fill("LAN-highlighting");
         await settings.getByRole("button", { name: "保存设置", exact: true }).click();
         const rules = await web.evaluate(() => {
           const value = localStorage.getItem("huhu.ssh.device-preferences.v1");
-          return value ? (JSON.parse(value) as { terminalHighlightRules: { id: string; pattern: string }[] }).terminalHighlightRules : [];
+          return value
+            ? (JSON.parse(value) as { terminalHighlightRules: { id: string; pattern: string }[] })
+                .terminalHighlightRules
+            : [];
         });
-        expect(rules).toEqual([expect.objectContaining({ id: expect.stringMatching(uuidV4), pattern: "LAN-highlighting" })]);
+        expect(rules).toEqual([
+          expect.objectContaining({ id: expect.stringMatching(uuidV4), pattern: "LAN-highlighting" }),
+        ]);
 
         await (await sshSidebar(web)).getByRole("button", { name: "快速连接" }).click();
         const quick = web.getByRole("dialog", { name: "快速连接" });

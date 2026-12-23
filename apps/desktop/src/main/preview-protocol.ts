@@ -59,17 +59,30 @@ export function nonceOf(url: string): string | null {
   }
 }
 
-export const isPreviewUrl = (url: string | undefined | null): boolean => typeof url === "string" && url.startsWith(`${PREVIEW_SCHEME}:`);
+export const isPreviewUrl = (url: string | undefined | null): boolean =>
+  typeof url === "string" && url.startsWith(`${PREVIEW_SCHEME}:`);
 
 function deny(status: number, reason: string, csp: string): Response {
-  return new Response(reason, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" } });
+  return new Response(reason, {
+    status,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Security-Policy": csp,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "no-store",
+    },
+  });
 }
 
 /**
  * `protocol.handle("huhu-preview")` 的处理函数。只读 GET / HEAD；未知 nonce → 404（不泄露是否存在）。
  * 不同源（opaque origin）的沙箱 iframe 加载模块脚本 / 字体需要 CORS 头，所以放行 `*`——这些响应只对持有 nonce 的页面可达。
  */
-export async function handlePreviewRequest(request: { url: string; method: string }, grants: PreviewGrants, frameAncestors: string): Promise<Response> {
+export async function handlePreviewRequest(
+  request: { url: string; method: string },
+  grants: PreviewGrants,
+  frameAncestors: string,
+): Promise<Response> {
   const csp = previewCsp({ resourceSource: `${PREVIEW_SCHEME}:`, frameAncestors });
   if (request.method !== "GET" && request.method !== "HEAD") return deny(405, "method not allowed", csp);
   let url: URL;
@@ -105,16 +118,24 @@ export async function handlePreviewRequest(request: { url: string; method: strin
 /** 笔记里的图片 / 音视频 / PDF 引用（`<img src="docs/attachments/a.png">`）：只允许由这些“子资源”请求触发读取 Vault，直接导航一律不读。 */
 // Electron 的 protocol.handle 里没有 Sec-Fetch-Dest / Request.destination，只能看 Chromium 发出的头：
 // <img> 的 Accept 以 image/ 开头；<video> / <audio> 带 Range；导航（text/html）、脚本与 fetch / XHR（Accept: */*，无 Range）都不匹配。
-export const isMediaRequest = (accept: string | null | undefined, range: string | null | undefined): boolean => /(^|,)\s*image\//i.test(accept ?? "") || (range ?? "").trim() !== "";
+export const isMediaRequest = (accept: string | null | undefined, range: string | null | undefined): boolean =>
+  /(^|,)\s*image\//i.test(accept ?? "") || (range ?? "").trim() !== "";
 
 /**
  * 工作台协议在渲染器资源里找不到文件时的兜底：把 URL 路径当作 Vault 相对路径读取（编辑器里的图片 / 附件）。
  * 返回 null = 不处理（交回原有行为）。路径守卫复用预览的 `resolvePreviewPath`（越界 / 符号链接逃逸 / 受保护目录 / 超大文件都拒绝）。
  */
-export async function handleVaultMediaRequest(request: { url: string; method: string; accept: string | null; range: string | null }, vaultRoot: string | null): Promise<Response | null> {
+export async function handleVaultMediaRequest(
+  request: { url: string; method: string; accept: string | null; range: string | null },
+  vaultRoot: string | null,
+): Promise<Response | null> {
   if (!vaultRoot || (request.method !== "GET" && request.method !== "HEAD")) return null;
   if (!isMediaRequest(request.accept, request.range)) return null;
-  const base = { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'", "Cache-Control": "no-store" };
+  const base = {
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "sandbox; default-src 'none'",
+    "Cache-Control": "no-store",
+  };
   let pathname: string;
   try {
     pathname = new URL(request.url).pathname;
@@ -122,12 +143,22 @@ export async function handleVaultMediaRequest(request: { url: string; method: st
     return null;
   }
   const r = resolvePreviewPath(vaultRoot, pathname);
-  if (!r.ok) return new Response(r.reason, { status: r.status, headers: { ...base, "Content-Type": "text/plain; charset=utf-8" } });
+  if (!r.ok)
+    return new Response(r.reason, {
+      status: r.status,
+      headers: { ...base, "Content-Type": "text/plain; charset=utf-8" },
+    });
   let body: Buffer;
   try {
     body = await readFile(r.abs);
   } catch {
-    return new Response("not found", { status: 404, headers: { ...base, "Content-Type": "text/plain; charset=utf-8" } });
+    return new Response("not found", {
+      status: 404,
+      headers: { ...base, "Content-Type": "text/plain; charset=utf-8" },
+    });
   }
-  return new Response(request.method === "HEAD" ? null : new Uint8Array(body), { status: 200, headers: { ...base, "Content-Type": mimeFor(r.abs), "Content-Length": String(body.length) } });
+  return new Response(request.method === "HEAD" ? null : new Uint8Array(body), {
+    status: 200,
+    headers: { ...base, "Content-Type": mimeFor(r.abs), "Content-Length": String(body.length) },
+  });
 }

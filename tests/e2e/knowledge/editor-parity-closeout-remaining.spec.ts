@@ -4,7 +4,10 @@ import path from "node:path";
 import { openApp } from "../helpers/launch.js";
 import { openNoteProperties, treeFolder, treeItem, treeSettled } from "../helpers/tree.js";
 
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const png = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
 const editor = (page: Page) => page.getByTestId("markdown-editor").locator(".ProseMirror");
 
 async function gotoNotes(page: Page): Promise<void> {
@@ -115,7 +118,11 @@ test("本地图片气泡的左、中、右按钮更新选择并逐次保存重�
         .poll(() =>
           editor(page).evaluate((element) => {
             const root = element as HTMLElement & {
-              editor?: { state: { selection: { empty: boolean; $head: { parentOffset: number; parent: { textContent: string } } } } };
+              editor?: {
+                state: {
+                  selection: { empty: boolean; $head: { parentOffset: number; parent: { textContent: string } } };
+                };
+              };
             };
             const selection = root.editor?.state.selection;
             return {
@@ -133,11 +140,16 @@ test("本地图片气泡的左、中、右按钮更新选择并逐次保存重�
       await expect(button).toHaveAttribute("aria-pressed", "true");
       await expect(image).toHaveAttribute("data-align", align);
       // 中对齐是默认值，序列化可省略。
-      const serialized = align === "center" ? /<img src="\.\/对齐\.png" alt="对齐样本"(?: align="center")?\s*\/>/ : new RegExp(`<img[^>]*align="${align}"`);
+      const serialized =
+        align === "center"
+          ? /<img src="\.\/对齐\.png" alt="对齐样本"(?: align="center")?\s*\/>/
+          : new RegExp(`<img[^>]*align="${align}"`);
       const saved = await reopenSavedNote(page, file, serialized);
       expect(saved).toContain("./对齐.png");
       await expect(image).toHaveAttribute("data-align", align);
-      await expect.poll(() => image.locator("img[alt=对齐样本]").evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(1);
+      await expect
+        .poll(() => image.locator("img[alt=对齐样本]").evaluate((el) => (el as HTMLImageElement).naturalWidth))
+        .toBe(1);
     }
   } finally {
     await close();
@@ -149,7 +161,12 @@ test("文件块气泡下载按笔记相对路径读取真实文件并保留下�
   const folder = path.join(vault, "附件目录");
   const file = path.join(folder, "附件笔记.md");
   const original = '起始\n\n<File src="./载荷.txt" />\n';
-  const stored = Buffer.concat([Buffer.alloc(4 * 1024 * 1024, 0x31), Buffer.alloc(4 * 1024 * 1024, 0x32), Buffer.alloc(3 * 1024 * 1024, 0x33), Buffer.from("附件尾部\n")]);
+  const stored = Buffer.concat([
+    Buffer.alloc(4 * 1024 * 1024, 0x31),
+    Buffer.alloc(4 * 1024 * 1024, 0x32),
+    Buffer.alloc(3 * 1024 * 1024, 0x33),
+    Buffer.from("附件尾部\n"),
+  ]);
   const out = path.join(vault, ".download");
   try {
     mkdirSync(folder);
@@ -263,7 +280,10 @@ test("Huhu 笔记工具栏显示路径并切换编辑模式，DocTab 可聚焦�
     await page.getByRole("menuitem", { name: "相对路径", exact: true }).click();
     await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe("资料/子目录/资源.txt");
     await resource.click();
-    await expect(page.getByTestId("document-tabs").getByRole("tab", { name: "资源.txt", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("document-tabs").getByRole("tab", { name: "资源.txt", exact: true })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     expect(readFileSync(path.join(folder, "资源.txt"), "utf8")).toBe("资源字节");
     expect(readFileSync(path.join(folder, "第一份.md"), "utf8")).toBe(local);
   } finally {
@@ -296,10 +316,20 @@ test("从文件树拖到正文打开 DocTab，外部图片拖入仍保存为附�
       const data = new DataTransfer();
       data.items.add(new File([new Uint8Array(bytes)], "拖入.png", { type: "image/png" }));
       const rect = element.getBoundingClientRect();
-      element.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true, clientX: rect.left + 10, clientY: rect.top + 10 }));
+      element.dispatchEvent(
+        new DragEvent("drop", {
+          dataTransfer: data,
+          bubbles: true,
+          cancelable: true,
+          clientX: rect.left + 10,
+          clientY: rect.top + 10,
+        }),
+      );
     }, Array.from(png));
     await reopenSavedNote(page, second, /attachments\/拖入\.png/);
-    await expect.poll(() => rich.locator("img").evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBe(1);
+    await expect
+      .poll(() => rich.locator("img").evaluate((element) => (element as HTMLImageElement).naturalWidth))
+      .toBe(1);
     expect(readFileSync(path.join(vault, "attachments", "拖入.png"))).toEqual(png);
   } finally {
     await close();
@@ -385,7 +415,10 @@ test("代码块设置弹层和预览编辑对话框响应键盘，预览修改�
     const hidePreview = block.getByRole("button", { name: "隐藏 HTML 预览", exact: true });
     await expect(hidePreview).toHaveAttribute("aria-pressed", "true");
     await hidePreview.click();
-    await expect(block.getByRole("button", { name: "显示 HTML 预览", exact: true })).toHaveAttribute("aria-pressed", "false");
+    await expect(block.getByRole("button", { name: "显示 HTML 预览", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
     await expect(block.locator("pre code")).toBeVisible();
     await expect(block.locator("pre code")).toHaveText(after);
   } finally {
@@ -418,7 +451,11 @@ test("Callout 属性的下拉选择、高级折叠与开关在保存重开后保
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
 
-    const saved = await reopenSavedNote(page, file, /type="warning"[\s\S]*collapsible(?:=\{true\})?[\s\S]*defaultOpen=\{false\}|> \[!WARNING\]-/i);
+    const saved = await reopenSavedNote(
+      page,
+      file,
+      /type="warning"[\s\S]*collapsible(?:=\{true\})?[\s\S]*defaultOpen=\{false\}|> \[!WARNING\]-/i,
+    );
     expect(saved).toContain("属性组件正文");
     const details = block.locator("details");
     const body = details.getByText("属性组件正文");

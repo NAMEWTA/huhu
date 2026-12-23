@@ -33,7 +33,12 @@ export async function startupVault(profile: string, explicit: string | undefined
   }
   try {
     const saved: Partial<Selection> = JSON.parse(raw);
-    if (typeof saved.path === "string" && path.isAbsolute(saved.path) && typeof saved.readOnly === "boolean" && typeof saved.vaultId === "string") {
+    if (
+      typeof saved.path === "string" &&
+      path.isAbsolute(saved.path) &&
+      typeof saved.readOnly === "boolean" &&
+      typeof saved.vaultId === "string"
+    ) {
       const metadata = await readFile(path.join(saved.path, HUHU_DIR, "vault.json"), "utf8");
       const vault = VaultJsonSchema.parse(JSON.parse(metadata));
       if (vault.id === saved.vaultId) return { path: saved.path, create: false, readOnly: saved.readOnly };

@@ -15,7 +15,9 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
   const [busy, setBusy] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const tourButtonRef = useRef<HTMLButtonElement>(null);
-  const [error, setError] = useState<{ message: string; code: string; target: string } | null>(state.error ? { message: state.error, code: "INTERNAL", target: "" } : null);
+  const [error, setError] = useState<{ message: string; code: string; target: string } | null>(
+    state.error ? { message: state.error, code: "INTERNAL", target: "" } : null,
+  );
   useEffect(() =>
     h?.appMenu?.onAction((action) => {
       if (tourOpen || action.kind !== "vault") return;
@@ -50,26 +52,44 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
       setBusy(false);
     }
   };
-  const openFolder = guarded(async () => run("打开", await h.pickOpenPath("directory"), (t) => vault.open(t, { kind: "open" })));
+  const openFolder = guarded(async () =>
+    run("打开", await h.pickOpenPath("directory"), (t) => vault.open(t, { kind: "open" })),
+  );
   const openDemo = guarded(async () => run("打开示例", await h.pickOpenPath("directory"), (t) => vault.openDemo(t)));
-  const newBlank = guarded(async () => run("新建", await h.pickOpenPath("directory"), (t) => vault.open(t, { kind: "new" })));
+  const newBlank = guarded(async () =>
+    run("新建", await h.pickOpenPath("directory"), (t) => vault.open(t, { kind: "new" })),
+  );
   const importPkg = guarded(async () => {
     const zip = await h.pickOpenPath("zip");
     if (!zip) return;
     await run("导入", await h.pickOpenPath("directory"), (t) => vault.importPackage(zip, t));
   });
   const openRecent = (p: string) => guarded(() => run("打开", p, (t) => vault.open(t, { kind: "open" })))();
-  const openReadOnly = (target: string) => guarded(() => run("只读打开", target, (t) => vault.open(t, { kind: "open", readOnly: true })))();
+  const openReadOnly = (target: string) =>
+    guarded(() => run("只读打开", target, (t) => vault.open(t, { kind: "open", readOnly: true })))();
 
   return (
     <div className="shell-vault-launch" data-testid="vault-launch">
       <WindowTitleBar
         actions={
           <>
-            <Button variant="ghost" icon={BookOpen} disabled={busy} data-testid="vault-demo" onClick={() => void openDemo()}>
+            <Button
+              variant="ghost"
+              icon={BookOpen}
+              disabled={busy}
+              data-testid="vault-demo"
+              onClick={() => void openDemo()}
+            >
               打开示例资料库
             </Button>
-            <Button ref={tourButtonRef} variant="ghost" icon={Compass} disabled={busy} data-testid="vault-tour" onClick={() => setTourOpen(true)}>
+            <Button
+              ref={tourButtonRef}
+              variant="ghost"
+              icon={Compass}
+              disabled={busy}
+              data-testid="vault-tour"
+              onClick={() => setTourOpen(true)}
+            >
               工作台导览
             </Button>
           </>
@@ -84,13 +104,25 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
             </div>
             <h2>打开资料库</h2>
             <p>笔记、任务和工作空间保存在你选择的文件夹里。新建、导入和示例会在非空目录下创建子目录。</p>
-            <Button variant="primary" icon={FolderOpen} disabled={busy} data-testid="vault-open" onClick={() => void openFolder()}>
+            <Button
+              variant="primary"
+              icon={FolderOpen}
+              disabled={busy}
+              data-testid="vault-open"
+              onClick={() => void openFolder()}
+            >
               {busy ? "正在读取…" : "打开资料库文件夹"}
             </Button>
             <Button icon={FolderPlus} disabled={busy} data-testid="vault-new" onClick={() => void newBlank()}>
               新建空白资料库
             </Button>
-            <Button variant="ghost" icon={Upload} disabled={busy} data-testid="vault-import" onClick={() => void importPkg()}>
+            <Button
+              variant="ghost"
+              icon={Upload}
+              disabled={busy}
+              data-testid="vault-import"
+              onClick={() => void importPkg()}
+            >
               导入数据包
             </Button>
             {error ? (
@@ -103,7 +135,11 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
                       重新选择目录
                     </ContentButton>
                     {error.code === "READ_ONLY_VAULT" && error.target ? (
-                      <ContentButton variant="link" data-testid="vault-readonly" onClick={() => void openReadOnly(error.target)}>
+                      <ContentButton
+                        variant="link"
+                        data-testid="vault-readonly"
+                        onClick={() => void openReadOnly(error.target)}
+                      >
                         以只读方式打开
                       </ContentButton>
                     ) : null}
@@ -117,7 +153,14 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
             <h2>最近打开</h2>
             {state.recent.length === 0 && <p>还没有打开过资料库。</p>}
             {state.recent.map(({ path, name }) => (
-              <ContentButton key={path} variant="property" data-testid="vault-recent" title={path} disabled={busy} onClick={() => void openRecent(path)}>
+              <ContentButton
+                key={path}
+                variant="property"
+                data-testid="vault-recent"
+                title={path}
+                disabled={busy}
+                onClick={() => void openRecent(path)}
+              >
                 <Folder size={18} aria-hidden />
                 <span className="shell-launch-recent-title">
                   <strong>{name}</strong>

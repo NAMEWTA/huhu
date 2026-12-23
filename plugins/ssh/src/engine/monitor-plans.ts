@@ -1,4 +1,12 @@
-import { AUTOMATIONS_HOST_SERVICE, DOMAIN_AUTOMATION_ACTIONS, errors, type ActionDefinition, type AutomationPlanHost, type BuiltinPlanDefinition, type ScopedAutomationHandlers } from "@huhu/contracts";
+import {
+  AUTOMATIONS_HOST_SERVICE,
+  DOMAIN_AUTOMATION_ACTIONS,
+  errors,
+  type ActionDefinition,
+  type AutomationPlanHost,
+  type BuiltinPlanDefinition,
+  type ScopedAutomationHandlers,
+} from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
 import { PANEL_INTERVALS, PanelInterval, type MonitorPanel } from "../shared/monitoring.js";
 import type { MonitorPanels } from "./monitor-panels.js";
@@ -50,7 +58,12 @@ export class MonitorPlans {
         verifyObject: (_, target) => (this.panels.get(target.id) ? "allowed" : "not-owned"),
         availability: ({ target }) => {
           const status = monitors.availability(target.id);
-          return status.state === "ready" ? status : { state: "blocked", reason: status.reason === "target-unavailable" ? "target-unavailable" : "connection-unavailable" };
+          return status.state === "ready"
+            ? status
+            : {
+                state: "blocked",
+                reason: status.reason === "target-unavailable" ? "target-unavailable" : "connection-unavailable",
+              };
         },
         preflight: async ({ target }) => ({ kind: "ready", safeSummary: this.panels.get(target.id)!.name }),
         execute: async ({ target }, context: Parameters<ScopedAutomationHandlers["execute"]>[1]) => {
@@ -61,7 +74,12 @@ export class MonitorPlans {
             ...(outcome === "skipped" && { outcome: "no-change" as const }),
             operationRef: context.occurrence.operationRef,
             domainRef: { kind: "ssh-monitor-panel", id: target.id },
-            safeSummary: { skipped: "此槽没有新采样", completed: "已采样原 SSH 面板", partial: "部分主机采样失败", failed: "主机采样失败" }[outcome],
+            safeSummary: {
+              skipped: "此槽没有新采样",
+              completed: "已采样原 SSH 面板",
+              partial: "部分主机采样失败",
+              failed: "主机采样失败",
+            }[outcome],
           };
         },
       });
@@ -110,10 +128,17 @@ export class MonitorPlans {
 
   check(id: string, expectedRevision: string | null | undefined): void {
     const current = this.read(id);
-    if (expectedRevision !== undefined && expectedRevision !== (current?.revision ?? null)) throw errors.versionConflict(current?.revision ?? "");
+    if (expectedRevision !== undefined && expectedRevision !== (current?.revision ?? null))
+      throw errors.versionConflict(current?.revision ?? "");
   }
 
-  async set(panel: MonitorPanel, intent: "paused" | "enabled" | "deleted", signal: AbortSignal, expectedRevision?: string | null, interval?: MonitorPanel["interval"]) {
+  async set(
+    panel: MonitorPanel,
+    intent: "paused" | "enabled" | "deleted",
+    signal: AbortSignal,
+    expectedRevision?: string | null,
+    interval?: MonitorPanel["interval"],
+  ) {
     this.api.vault.files.assertWritable();
     const host = this.host;
     if (!host) throw errors.pluginDisabled("automations");
@@ -125,7 +150,9 @@ export class MonitorPlans {
     const {
       detail: { planId, revision },
     } = await this.ensure(panel, signal);
-    host.configureBuiltins([{ planId, revision, intent, ...(interval !== undefined && { every: interval }) }], { signal });
+    host.configureBuiltins([{ planId, revision, intent, ...(interval !== undefined && { every: interval }) }], {
+      signal,
+    });
   }
 
   wake(id: string): void {

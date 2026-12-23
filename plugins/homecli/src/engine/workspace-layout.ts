@@ -1,7 +1,14 @@
 import { isDeepStrictEqual } from "node:util";
 import { errors, HuhuError, isWorkbenchCaller } from "@huhu/contracts";
 import { HerdrError, type HerdrClient } from "@huhu/herdr-client";
-import { bindCapability, defineCapabilityDescriptor, durableExternal, ExposureStore, toolSelection, type HuhuApi } from "@huhu/kernel";
+import {
+  bindCapability,
+  defineCapabilityDescriptor,
+  durableExternal,
+  ExposureStore,
+  toolSelection,
+  type HuhuApi,
+} from "@huhu/kernel";
 import { hostname } from "node:os";
 import { publicAgentTool } from "./tool-access.js";
 import { z } from "zod";
@@ -74,24 +81,38 @@ export type CloseEffect = z.infer<typeof closeEffect>;
 
 /** Only remove the exact leaves inspected before effects. A concurrent edit may
  * have reused the tab, moved a pane or started another session in the same slot. */
-export function verifiedLayout(layout: SpaceLayout, selected: PaneLeaf[], addresses: Map<string, string>, results: WorkspaceCloseResult["results"]) {
+export function verifiedLayout(
+  layout: SpaceLayout,
+  selected: PaneLeaf[],
+  addresses: Map<string, string>,
+  results: WorkspaceCloseResult["results"],
+) {
   const ended = new Set(results.filter((row) => row.state === "ended").map((row) => row.address));
   let next = layout;
   for (const leaf of selected) {
     if (leaf.sessionId && !ended.has(addresses.get(leaf.sessionId) ?? "")) continue;
-    const owner = next.tabs.find((tab) => leaves(tab.pane).some((row) => row.id === leaf.id && row.sessionId === leaf.sessionId));
+    const owner = next.tabs.find((tab) =>
+      leaves(tab.pane).some((row) => row.id === leaf.id && row.sessionId === leaf.sessionId),
+    );
     if (owner) next = closeSelection(next, { kind: "pane", tab: owner.id, leaf: leaf.id })!.layout;
   }
   return next;
 }
 
 export function checkClose(input: z.infer<typeof closeInput>, plan: z.infer<typeof closePreviewOutput>) {
-  if (input.confirmation !== plan.confirmation) throw new HuhuError("VERSION_CONFLICT", "进程或控制权已变化，请重新核对。");
+  if (input.confirmation !== plan.confirmation)
+    throw new HuhuError("VERSION_CONFLICT", "进程或控制权已变化，请重新核对。");
   const blocked = plan.terminals.filter((row) => row.action === "blocked");
-  if (!input.inspect && blocked.length) throw errors.permissionDenied("无法核实进程或终止权限，保留全部标签。" + blocked.map((row) => row.name).join("、"));
+  if (!input.inspect && blocked.length)
+    throw errors.permissionDenied("无法核实进程或终止权限，保留全部标签。" + blocked.map((row) => row.name).join("、"));
 }
 
-export async function closeResults(client: HerdrClient | undefined, effects: CloseEffect[], originals: ReadonlyMap<string, Terminal>, onExit?: (terminal: Terminal) => void): Promise<WorkspaceCloseResult["results"]> {
+export async function closeResults(
+  client: HerdrClient | undefined,
+  effects: CloseEffect[],
+  originals: ReadonlyMap<string, Terminal>,
+  onExit?: (terminal: Terminal) => void,
+): Promise<WorkspaceCloseResult["results"]> {
   const results: WorkspaceCloseResult["results"] = [];
   const deadline = AbortSignal.timeout(5000);
   for (const { address, name, action } of effects) {
@@ -106,14 +127,26 @@ export async function closeResults(client: HerdrClient | undefined, effects: Clo
     const original = originals.get(address);
     const row = await client?.call<Terminal>("terminal.get", { terminal: address }, deadline).catch(() => undefined);
     // A finished record can omit its live PID. Creation time still identifies the record at this address.
-    const same = row && original && row.address === address && row.created_ms === original.created_ms && (row.pid === original.pid || (row.state === "finished" && row.pid == null));
+    const same =
+      row &&
+      original &&
+      row.address === address &&
+      row.created_ms === original.created_ms &&
+      (row.pid === original.pid || (row.state === "finished" && row.pid == null));
     if (same && row.state === "finished") onExit?.(row);
-    results.push({ address, name, state: same ? (row.state === "finished" ? "ended" : row.state === "live" ? "running" : "unknown") : "unknown" });
+    results.push({
+      address,
+      name,
+      state: same ? (row.state === "finished" ? "ended" : row.state === "live" ? "running" : "unknown") : "unknown",
+    });
   }
   return results;
 }
 
-export function closeSelection(layout: SpaceLayout, target: z.infer<typeof selection>): { layout: SpaceLayout; leaves: PaneLeaf[] } | null {
+export function closeSelection(
+  layout: SpaceLayout,
+  target: z.infer<typeof selection>,
+): { layout: SpaceLayout; leaves: PaneLeaf[] } | null {
   if (target.kind === "space") return { layout: { tabs: [] }, leaves: layout.tabs.flatMap(({ pane }) => leaves(pane)) };
   if (target.kind === "session") {
     const placement = sessionPlacement(layout, target.id);
@@ -123,7 +156,10 @@ export function closeSelection(layout: SpaceLayout, target: z.infer<typeof selec
     const ids = new Set(target.ids);
     const removed = layout.tabs.filter(({ id }) => ids.has(id));
     if (removed.length !== ids.size) return null;
-    return { layout: { tabs: layout.tabs.filter(({ id }) => !ids.has(id)) }, leaves: removed.flatMap(({ pane }) => leaves(pane)) };
+    return {
+      layout: { tabs: layout.tabs.filter(({ id }) => !ids.has(id)) },
+      leaves: removed.flatMap(({ pane }) => leaves(pane)),
+    };
   }
   const owner = layout.tabs.find(({ id }) => id === target.tab);
   const leaf = owner && leaves(owner.pane).find(({ id }) => id === target.leaf);
@@ -148,7 +184,13 @@ export function scopedParent(terminal: Terminal) {
 }
 
 export function childImpact(child: Terminal) {
-  return [processBinding(child), scopedParent(child), child.labels?.["huhu.hc-terminal"], child.labels?.["huhu.session"], child.labels?.["huhu.vault"]];
+  return [
+    processBinding(child),
+    scopedParent(child),
+    child.labels?.["huhu.hc-terminal"],
+    child.labels?.["huhu.session"],
+    child.labels?.["huhu.vault"],
+  ];
 }
 
 export function affectedChildren(root: string, terminals: ReadonlyMap<string, Terminal>) {
@@ -199,7 +241,8 @@ export class WorkspaceLayoutService {
   // authority only for projection and close, never for resolving a new launch directory.
   private checkLayoutSpace(spaceId: string) {
     if (!taskDirectory(spaceId)) return this.deps.spaces.get(spaceId);
-    if (!this.deps.sessions.list(spaceId).some((session) => session.controlled && session.launchReceipt)) throw errors.notFound("临时会话已不可用");
+    if (!this.deps.sessions.list(spaceId).some((session) => session.controlled && session.launchReceipt))
+      throw errors.notFound("临时会话已不可用");
   }
 
   private async current(spaceId: string, connected?: HerdrClient) {
@@ -223,7 +266,12 @@ export class WorkspaceLayoutService {
     this.checkLayoutSpace(spaceId);
     const client = await this.deps.readCore(start);
     if (client) return (await this.current(spaceId, client)).view;
-    return { spaceId, version: 0, layout: this.deps.readRestored?.()?.[spaceId] ?? { tabs: [] }, writable: !this.deps.readOnly };
+    return {
+      spaceId,
+      version: 0,
+      layout: this.deps.readRestored?.()?.[spaceId] ?? { tabs: [] },
+      writable: !this.deps.readOnly,
+    };
   }
 
   private operate<T>(signal: AbortSignal, action: (active: AbortSignal) => Promise<T>): Promise<T> {
@@ -244,21 +292,38 @@ export class WorkspaceLayoutService {
     if (view.version !== baseVersion) throw errors.versionConflict(String(view.version));
   }
 
-  private async save(current: Awaited<ReturnType<WorkspaceLayoutService["current"]>>, layout: SpaceLayout, active: AbortSignal): Promise<WorkspaceView> {
+  private async save(
+    current: Awaited<ReturnType<WorkspaceLayoutService["current"]>>,
+    layout: SpaceLayout,
+    active: AbortSignal,
+  ): Promise<WorkspaceView> {
     const { client, document, view } = current;
     const { spaceId } = view;
     this.checkLayoutSpace(spaceId);
     const version = view.version + 1;
-    const revisions = document.value.revisions ?? Object.fromEntries(Object.keys(document.value.spaces).map((id) => [id, document.version]));
-    const content = { ...document.value, revisions: { ...revisions, [spaceId]: version }, spaces: { ...document.value.spaces, [spaceId]: layout } };
+    const revisions =
+      document.value.revisions ??
+      Object.fromEntries(Object.keys(document.value.spaces).map((id) => [id, document.version]));
+    const content = {
+      ...document.value,
+      revisions: { ...revisions, [spaceId]: version },
+      spaces: { ...document.value.spaces, [spaceId]: layout },
+    };
     if (Buffer.byteLength(JSON.stringify(content)) > 1024 * 1024) throw errors.invalidInput("工作区布局超过 1 MiB");
     active.throwIfAborted();
     try {
-      saved.parse(await client.call("doc.set", { name: this.deps.documentName, version: document.version, value: content }));
+      saved.parse(
+        await client.call("doc.set", { name: this.deps.documentName, version: document.version, value: content }),
+      );
     } catch (error) {
       const actual = await this.current(spaceId).catch(() => null);
-      if (actual?.document.version === document.version + 1 && isDeepStrictEqual(actual.document.value, content)) return actual.view;
-      if (actual && (actual.document.version !== document.version || (error instanceof HerdrError && error.kind === "conflict"))) throw errors.versionConflict(String(actual.view.version));
+      if (actual?.document.version === document.version + 1 && isDeepStrictEqual(actual.document.value, content))
+        return actual.view;
+      if (
+        actual &&
+        (actual.document.version !== document.version || (error instanceof HerdrError && error.kind === "conflict"))
+      )
+        throw errors.versionConflict(String(actual.view.version));
       throw new HuhuError("HERDR_UNAVAILABLE", "无法核对布局保存结果，请重新读取工作区");
     }
     return { ...view, version, layout };
@@ -269,7 +334,14 @@ export class WorkspaceLayoutService {
       for (let attempt = 0; ; attempt++) {
         const current = await this.current(spaceId);
         const session = this.deps.sessions.recordedLaunch(requestId);
-        if (!session?.controlled || session.id !== sessionId || session.spaceId !== spaceId || !session.launchReceipt?.attempt?.binding || session.state !== "running") return;
+        if (
+          !session?.controlled ||
+          session.id !== sessionId ||
+          session.spaceId !== spaceId ||
+          !session.launchReceipt?.attempt?.binding ||
+          session.state !== "running"
+        )
+          return;
         if (sessionPlacement(current.view.layout, sessionId)) return;
         const next = placeSession(current.view.layout, { kind: "tab" }, sessionId, requestId);
         if (!next) throw errors.versionConflict(String(current.view.version));
@@ -283,22 +355,36 @@ export class WorkspaceLayoutService {
     });
   }
 
-  update(spaceId: string, baseVersion: number, layout: SpaceLayout, signal: AbortSignal, spaceRevision?: number): Promise<WorkspaceView> {
+  update(
+    spaceId: string,
+    baseVersion: number,
+    layout: SpaceLayout,
+    signal: AbortSignal,
+    spaceRevision?: number,
+  ): Promise<WorkspaceView> {
     return this.operate(signal, async (active) => {
       if (spaceRevision !== undefined) this.deps.spaces.validateForLaunch(spaceId, spaceRevision);
       const current = await this.current(spaceId);
       this.checkVersion(current.view, baseVersion);
       const known = new Set(this.deps.sessions.list(spaceId).map(({ id }) => id));
-      for (const tab of current.view.layout.tabs) for (const leaf of leaves(tab.pane)) if (leaf.sessionId) known.add(leaf.sessionId);
+      for (const tab of current.view.layout.tabs)
+        for (const leaf of leaves(tab.pane)) if (leaf.sessionId) known.add(leaf.sessionId);
       for (const tab of layout.tabs) {
-        for (const { sessionId } of leaves(tab.pane)) if (sessionId && !known.has(sessionId)) throw errors.invalidInput("只能绑定当前工作区的会话");
+        for (const { sessionId } of leaves(tab.pane))
+          if (sessionId && !known.has(sessionId)) throw errors.invalidInput("只能绑定当前工作区的会话");
       }
       if (spaceRevision !== undefined) this.deps.spaces.validateForLaunch(spaceId, spaceRevision);
       return this.save(current, layout, active);
     });
   }
 
-  launch(input: LaunchInput, target: WorkspaceTarget, baseVersion: number, signal: AbortSignal, onCreated?: OnSessionCreated): Promise<WorkspaceLaunchView> {
+  launch(
+    input: LaunchInput,
+    target: WorkspaceTarget,
+    baseVersion: number,
+    signal: AbortSignal,
+    onCreated?: OnSessionCreated,
+  ): Promise<WorkspaceLaunchView> {
     return this.operate(signal, async (active) => {
       const { spaceId, requestId } = input;
       const recorded = this.deps.sessions.hasWorkspaceLaunchAttempt(spaceId, requestId);
@@ -307,15 +393,31 @@ export class WorkspaceLayoutService {
       const pending = placeSession(current.view.layout, target, `pending-${requestId}`, requestId);
       if (!recorded) {
         this.checkVersion(current.view, baseVersion);
-        if (!pending || !SpaceLayoutSchema.safeParse(pending.layout).success) throw errors.invalidInput("目标分栏已关闭、已占用或超出布局限制");
+        if (!pending || !SpaceLayoutSchema.safeParse(pending.layout).success)
+          throw errors.invalidInput("目标分栏已关闭、已占用或超出布局限制");
       }
       // 已经提交过的请求走会话对账，即使其他窗口关闭了当时的分栏。
-      const session = await this.deps.sessions.launch({ ...input, workspaceIntent: launchHash({ baseVersion, target }) }, active, onCreated);
+      const session = await this.deps.sessions.launch(
+        { ...input, workspaceIntent: launchHash({ baseVersion, target }) },
+        active,
+        onCreated,
+      );
       const receipt = session.launchReceipt;
       const binding = receipt?.attempt;
       const processGeneration = sessionGeneration(session);
-      if (!binding || !receipt.checkoutRoot || !session.terminalId || !processGeneration) throw new HuhuError("RUN_UNKNOWN", "启动结果待核对", { details: { requestId, sessionId: session.id } });
-      const result = { sessionId: session.id, receipt: { machineId: receipt.machineId, coreId: binding.core.id, address: session.terminalId, processGeneration, spaceId: session.spaceId, checkoutRoot: receipt.checkoutRoot } };
+      if (!binding || !receipt.checkoutRoot || !session.terminalId || !processGeneration)
+        throw new HuhuError("RUN_UNKNOWN", "启动结果待核对", { details: { requestId, sessionId: session.id } });
+      const result = {
+        sessionId: session.id,
+        receipt: {
+          machineId: receipt.machineId,
+          coreId: binding.core.id,
+          address: session.terminalId,
+          processGeneration,
+          spaceId: session.spaceId,
+          checkoutRoot: receipt.checkoutRoot,
+        },
+      };
       const attached = sessionPlacement(current.view.layout, session.id);
       if (attached) return { ...result, workspace: current.view, placement: attached };
       if (session.state === "running" && current.view.version === baseVersion && pending) {
@@ -334,7 +436,10 @@ export class WorkspaceLayoutService {
     });
   }
 
-  private async resolveClose(input: z.infer<typeof closePreview>, current: Awaited<ReturnType<WorkspaceLayoutService["current"]>>) {
+  private async resolveClose(
+    input: z.infer<typeof closePreview>,
+    current: Awaited<ReturnType<WorkspaceLayoutService["current"]>>,
+  ) {
     this.checkVersion(current.view, input.baseVersion);
     const selected = closeSelection(current.view.layout, input.selection);
     if (!selected) throw errors.versionConflict(String(current.view.version));
@@ -357,8 +462,14 @@ export class WorkspaceLayoutService {
       const root = live.roots.get(sessionId);
       const address = root?.record.terminalId ?? sessionId;
       addresses.set(sessionId, address);
-      if (input.generations?.[sessionId] && input.generations[sessionId] !== root?.generation) throw errors.versionConflict("会话进程代次已变化");
-      const state = root?.terminal?.state === "live" ? "running" : root?.terminal?.state === "finished" || root?.record.state === "exited" || root?.record.state === "failed" ? "ended" : "unknown";
+      if (input.generations?.[sessionId] && input.generations[sessionId] !== root?.generation)
+        throw errors.versionConflict("会话进程代次已变化");
+      const state =
+        root?.terminal?.state === "live"
+          ? "running"
+          : root?.terminal?.state === "finished" || root?.record.state === "exited" || root?.record.state === "failed"
+            ? "ended"
+            : "unknown";
       const owner = this.deps.sessions.workspaceControl(sessionId, input.controls?.[sessionId]);
       const ownership = owner === "manual" && input.observers?.includes(sessionId) ? "observer" : owner;
       const children = state === "running" ? affectedChildren(address, live.terminals) : [];
@@ -370,10 +481,29 @@ export class WorkspaceLayoutService {
           this.deps.sessions.workspaceChildControlled(child.address, input.controls) ||
           (child.labels?.["huhu.vault"] && child.labels["huhu.vault"] !== root?.terminal?.labels?.["huhu.vault"]),
       );
-      const stop = ownership === "task" && root?.generation && !blocked && state === "running" ? this.deps.taskStop?.(sessionId, root.generation) : undefined;
-      const action = state === "ended" ? "closed" : stop ? "stop-task" : state === "running" && ownership === "manual" && !blocked && root?.generation ? "terminate" : "blocked";
+      const stop =
+        ownership === "task" && root?.generation && !blocked && state === "running"
+          ? this.deps.taskStop?.(sessionId, root.generation)
+          : undefined;
+      const action =
+        state === "ended"
+          ? "closed"
+          : stop
+            ? "stop-task"
+            : state === "running" && ownership === "manual" && !blocked && root?.generation
+              ? "terminate"
+              : "blocked";
       if (action === "terminate") targets.set(address, { sessionId, children });
-      effects.set(address, { sessionId, address, name: root?.record.name ?? address, state, action, ownership, ...(stop && { stop }), ...(root?.generation && { generation: root.generation }) });
+      effects.set(address, {
+        sessionId,
+        address,
+        name: root?.record.name ?? address,
+        state,
+        action,
+        ownership,
+        ...(stop && { stop }),
+        ...(root?.generation && { generation: root.generation }),
+      });
     }
     const cascaded = new Set<string>();
     for (const [parent, children] of descendants) {
@@ -398,18 +528,31 @@ export class WorkspaceLayoutService {
     }
     const terminals = [...effects.values()].sort((a, b) => a.address.localeCompare(b.address));
     const preview = {
-      confirmation: launchHash({ spaceId: input.spaceId, version: current.view.version, selection: input.selection, terminals }),
+      confirmation: launchHash({
+        spaceId: input.spaceId,
+        version: current.view.version,
+        selection: input.selection,
+        terminals,
+      }),
       machine: hostname(),
       tabs: current.view.layout.tabs.length - selected.layout.tabs.length,
       terminals,
       closesTab: selected.layout.tabs.length !== current.view.layout.tabs.length,
       closesSpace: selected.layout.tabs.length === 0,
     };
-    return { preview, selected: selected.leaves, addresses, targets: [...targets].filter(([address]) => !cascaded.has(address)), client: live.client, terminals: live.terminals };
+    return {
+      preview,
+      selected: selected.leaves,
+      addresses,
+      targets: [...targets].filter(([address]) => !cascaded.has(address)),
+      client: live.client,
+      terminals: live.terminals,
+    };
   }
 
   async previewClose(input: z.infer<typeof closePreview>, start: boolean) {
-    if (input.spaceRevision !== undefined && !taskDirectory(input.spaceId)) this.deps.spaces.validateForLaunch(input.spaceId, input.spaceRevision);
+    if (input.spaceRevision !== undefined && !taskDirectory(input.spaceId))
+      this.deps.spaces.validateForLaunch(input.spaceId, input.spaceRevision);
     const connected = start ? undefined : await this.deps.readCore?.(false);
     if (!start && !connected) throw errors.notFound("工作区尚未连接");
     const current = await this.current(input.spaceId, connected ?? undefined);
@@ -417,15 +560,21 @@ export class WorkspaceLayoutService {
     return (await this.resolveClose(input, current)).preview;
   }
 
-  close(input: z.infer<typeof closeInput>, signal: AbortSignal, authorizeTermination?: () => void): Promise<WorkspaceCloseResult> {
+  close(
+    input: z.infer<typeof closeInput>,
+    signal: AbortSignal,
+    authorizeTermination?: () => void,
+  ): Promise<WorkspaceCloseResult> {
     return this.operate(signal, async (active) => {
-      if (input.spaceRevision !== undefined && !taskDirectory(input.spaceId)) this.deps.spaces.validateForLaunch(input.spaceId, input.spaceRevision);
+      if (input.spaceRevision !== undefined && !taskDirectory(input.spaceId))
+        this.deps.spaces.validateForLaunch(input.spaceId, input.spaceRevision);
       const current = await this.current(input.spaceId);
       this.checkVersion(current.view, input.baseVersion);
       const plan = await this.resolveClose(input, current);
       authorizeTermination?.();
       checkClose(input, plan.preview);
-      if (authorizeTermination && plan.preview.terminals.some((row) => row.stop)) throw errors.permissionDenied("任务只能从工作台停止");
+      if (authorizeTermination && plan.preview.terminals.some((row) => row.stop))
+        throw errors.permissionDenied("任务只能从工作台停止");
       if (!input.inspect) {
         for (const [address, { sessionId, children }] of plan.targets) {
           try {
@@ -442,7 +591,9 @@ export class WorkspaceLayoutService {
               terminal.state !== "live" ||
               !isDeepStrictEqual(processBinding(terminal), processBinding(bound.terminal)) ||
               !isDeepStrictEqual(currentChildren.map(childImpact), children.map(childImpact)) ||
-              currentChildren.some((child) => this.deps.sessions.workspaceChildControlled(child.address, input.controls)) ||
+              currentChildren.some((child) =>
+                this.deps.sessions.workspaceChildControlled(child.address, input.controls),
+              ) ||
               this.deps.sessions.workspaceControl(sessionId, input.controls?.[sessionId]) !== "manual"
             )
               throw new Error("terminal changed");
@@ -478,19 +629,30 @@ export class WorkspaceLayoutService {
       const live = await this.deps.sessions.workspaceTerminalFacts(input.spaceId);
       const root = live.roots.get(input.sessionId);
       const owner = this.deps.sessions.workspaceControl(input.sessionId, input.controlId);
-      if (!root?.terminal || root.terminal.state !== "live" || !live.client || owner === "observer" || (input.generation && input.generation !== root.generation)) {
+      if (
+        !root?.terminal ||
+        root.terminal.state !== "live" ||
+        !live.client ||
+        owner === "observer" ||
+        (input.generation && input.generation !== root.generation)
+      ) {
         throw errors.permissionDenied("原终端的控制权或进程无法核实");
       }
       const existing = sessionPlacement(current.view.layout, input.sessionId);
       if (existing) return current.view;
       this.checkVersion(current.view, input.baseVersion);
       const layout = placeSession(current.view.layout, { kind: "tab" }, input.sessionId, input.placementId)?.layout;
-      if (!layout || !SpaceLayoutSchema.safeParse(layout).success) throw errors.versionConflict(String(current.view.version));
+      if (!layout || !SpaceLayoutSchema.safeParse(layout).success)
+        throw errors.versionConflict(String(current.view.version));
       const saved = await this.save(current, layout, active);
       if (owner === "task") return saved;
       try {
         const terminal = await live.client.call<Terminal>("terminal.get", { terminal: root.terminal.address }, active);
-        if (!isDeepStrictEqual(processBinding(terminal), processBinding(root.terminal)) || this.deps.sessions.workspaceControl(input.sessionId, input.controlId) !== "manual") throw new Error("terminal changed");
+        if (
+          !isDeepStrictEqual(processBinding(terminal), processBinding(root.terminal)) ||
+          this.deps.sessions.workspaceControl(input.sessionId, input.controlId) !== "manual"
+        )
+          throw new Error("terminal changed");
         await live.client.call("terminal.keep", { terminal: root.terminal.address, keep: true }, active);
       } catch {
         throw new HuhuError("RUN_UNKNOWN", "布局已保存，终端保留状态尚未核实，请从 Agents 查看。");
@@ -567,16 +729,20 @@ export function registerWorkspaceLayout(api: HuhuApi, deps: WorkspaceDeps) {
     }),
   );
   api.defineCapability(
-    bindCapability(agentWorkspaceLayoutDescriptors.workspaceSave, ({ caller, signal }, { spaceId, baseVersion, layout, spaceRevision }) => {
-      if (taskDirectory(spaceId)) throw errors.permissionDenied("任务临时会话不能更改工作区布局");
-      if (!isWorkbenchCaller(caller) && spaceRevision === undefined) throw errors.invalidInput("请选择原 Space 版本");
-      return service.update(spaceId, baseVersion, layout, signal, spaceRevision);
-    }),
+    bindCapability(
+      agentWorkspaceLayoutDescriptors.workspaceSave,
+      ({ caller, signal }, { spaceId, baseVersion, layout, spaceRevision }) => {
+        if (taskDirectory(spaceId)) throw errors.permissionDenied("任务临时会话不能更改工作区布局");
+        if (!isWorkbenchCaller(caller) && spaceRevision === undefined) throw errors.invalidInput("请选择原 Space 版本");
+        return service.update(spaceId, baseVersion, layout, signal, spaceRevision);
+      },
+    ),
   );
   api.defineCapability(
     bindCapability(agentWorkspaceLayoutDescriptors.workspaceClosePreview, ({ caller }, input) => {
       checkLayoutAccess(input.spaceId, caller);
-      if (!isWorkbenchCaller(caller) && input.spaceRevision === undefined) throw errors.invalidInput("请选择原 Space 版本");
+      if (!isWorkbenchCaller(caller) && input.spaceRevision === undefined)
+        throw errors.invalidInput("请选择原 Space 版本");
       return service.previewClose(input, isWorkbenchCaller(caller));
     }),
   );
@@ -594,7 +760,8 @@ export function registerWorkspaceLayout(api: HuhuApi, deps: WorkspaceDeps) {
       if (input.spaceRevision === undefined) throw errors.invalidInput("请选择原 Space 版本");
       const authorizeTermination = () => {
         if (delegatedBy) throw errors.permissionDenied("扩展命令终止工作区进程");
-        if (toolSelection(exposure.snapshot(), "homecli.sessions.kill") !== true) throw errors.capabilityNotExposed("homecli.sessions.kill");
+        if (toolSelection(exposure.snapshot(), "homecli.sessions.kill") !== true)
+          throw errors.capabilityNotExposed("homecli.sessions.kill");
       };
       authorizeTermination();
       return service.close(input, signal, authorizeTermination);

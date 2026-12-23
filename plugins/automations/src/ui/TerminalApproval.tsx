@@ -28,7 +28,11 @@ export function TerminalPlanApproval({ planId, revision }: { planId: string; rev
       if (current.approved) {
         await engine.call("automations.terminal.approval.revoke", input, { write: true });
       } else {
-        await engine.call("automations.terminal.approval.approve", { ...input, target: current.target }, { write: true });
+        await engine.call(
+          "automations.terminal.approval.approve",
+          { ...input, target: current.target },
+          { write: true },
+        );
       }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "无法更新本机批准。");

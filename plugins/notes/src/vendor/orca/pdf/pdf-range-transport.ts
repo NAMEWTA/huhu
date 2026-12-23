@@ -11,7 +11,11 @@ export type PdfRangeReader = (offset: number, length: number) => Promise<Uint8Ar
  * pdf.js only fetches ranges over http(s); this reads ranges through an injected reader
  * (here: the engine's `vault.readRange`), so no network, fetch or CORS is involved.
  */
-export function createRangeTransport(length: number, read: PdfRangeReader, onFailure: (error: unknown) => void): PDFDataRangeTransport {
+export function createRangeTransport(
+  length: number,
+  read: PdfRangeReader,
+  onFailure: (error: unknown) => void,
+): PDFDataRangeTransport {
   let aborted = false;
   class VaultRangeTransport extends PDFDataRangeTransport {
     override requestDataRange(begin: number, end: number): void {
@@ -36,7 +40,12 @@ export function createRangeTransport(length: number, read: PdfRangeReader, onFai
   return new VaultRangeTransport(length, null);
 }
 
-export async function readRange(read: PdfRangeReader, begin: number, end: number, isAborted: () => boolean): Promise<Uint8Array> {
+export async function readRange(
+  read: PdfRangeReader,
+  begin: number,
+  end: number,
+  isAborted: () => boolean,
+): Promise<Uint8Array> {
   const range = new Uint8Array(end - begin);
   let done = 0;
   while (begin + done < end) {

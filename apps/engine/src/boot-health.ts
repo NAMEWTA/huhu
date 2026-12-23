@@ -3,9 +3,17 @@ import { describeEvent, EventLog, registerHealthCapabilities, type EventBus, typ
 import type { SemanticRepository, VaultIndex, VaultWatcher } from "@huhu/vault";
 import { builtinEnginePlugins, type BuiltinEngineContext } from "./builtin-engine-registry.js";
 
-export function registerBootHealth(context: BuiltinEngineContext, repo: SemanticRepository, index: VaultIndex, watcher: VaultWatcher, problems: () => string[]) {
+export function registerBootHealth(
+  context: BuiltinEngineContext,
+  repo: SemanticRepository,
+  index: VaultIndex,
+  watcher: VaultWatcher,
+  problems: () => string[],
+) {
   const { registry, vault, plugins } = context;
-  const checks = builtinEnginePlugins.flatMap(({ meta, health }) => (health ? [{ id: meta.id, ...health }] : [])).sort((a, b) => a.order - b.order);
+  const checks = builtinEnginePlugins
+    .flatMap(({ meta, health }) => (health ? [{ id: meta.id, ...health }] : []))
+    .sort((a, b) => a.order - b.order);
   const eventLog = new EventLog(path.join(vault.stateDir, "diagnostics", "events.ndjson"));
   registerHealthCapabilities(registry, {
     plugins,
@@ -17,7 +25,8 @@ export function registerBootHealth(context: BuiltinEngineContext, repo: Semantic
     extra: async () => {
       const out: HealthCheck[] = [];
       const skillProblems = problems();
-      if (skillProblems.length) out.push({ id: "bundled-skills", title: "自带技能", status: "warning", detail: skillProblems.join("\n") });
+      if (skillProblems.length)
+        out.push({ id: "bundled-skills", title: "自带技能", status: "warning", detail: skillProblems.join("\n") });
       for (const { id, check } of checks) {
         if (!plugins.isEnabled(id)) continue;
         const result = await check(context);
@@ -29,7 +38,12 @@ export function registerBootHealth(context: BuiltinEngineContext, repo: Semantic
   return eventLog;
 }
 
-export function subscribeEventLog(events: EventBus, eventLog: EventLog, repo: SemanticRepository, lifetime: { closing: boolean }) {
+export function subscribeEventLog(
+  events: EventBus,
+  eventLog: EventLog,
+  repo: SemanticRepository,
+  lifetime: { closing: boolean },
+) {
   let lastSync = "";
   return events.subscribe((e) => {
     if (e.type === "engine.closing") lifetime.closing = true;

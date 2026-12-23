@@ -1,8 +1,21 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { KNOWLEDGE_LIMITS, errors, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeSource } from "@huhu/contracts";
+import {
+  KNOWLEDGE_LIMITS,
+  errors,
+  type KnowledgeCapabilityInput,
+  type KnowledgeCapabilityOutput,
+  type KnowledgeSource,
+} from "@huhu/contracts";
 import type { CapabilityContext } from "@huhu/kernel";
 import { z } from "zod";
-import { configAt, fragmentAt, fragmentPaths, fragmentRef, suppressedFragment, type IngestedFragment } from "./ingestion-store.js";
+import {
+  configAt,
+  fragmentAt,
+  fragmentPaths,
+  fragmentRef,
+  suppressedFragment,
+  type IngestedFragment,
+} from "./ingestion-store.js";
 import { fragmentFrom, nativeEvent, nativeIdentity, type KnowledgeIngestion } from "./ingestion.js";
 import { scopeMatches } from "./memory.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
@@ -57,7 +70,16 @@ export class KnowledgeSessions {
   }
 
   private binding(ctx: CapabilityContext, view: KnowledgeSnapshot, input: unknown) {
-    return hashKnowledgeBytes(JSON.stringify([ctx.subject ?? ctx.caller, ctx.caller, view.publication?.policyEpoch ?? 0, view.publication?.deletionEpoch ?? 0, ctx.currentKnowledge?.().policyStamp ?? null, input]));
+    return hashKnowledgeBytes(
+      JSON.stringify([
+        ctx.subject ?? ctx.caller,
+        ctx.caller,
+        view.publication?.policyEpoch ?? 0,
+        view.publication?.deletionEpoch ?? 0,
+        ctx.currentKnowledge?.().policyStamp ?? null,
+        input,
+      ]),
+    );
   }
 
   private encode(binding: string, pos: Position) {
@@ -71,22 +93,35 @@ export class KnowledgeSessions {
     if (!data || !signature) throw errors.invalidInput("无效的来源游标");
     const given = Buffer.from(signature, "base64url");
     const expected = createHmac("sha256", this.key).update(data).digest();
-    if (given.length !== expected.length || !timingSafeEqual(given, expected)) throw errors.invalidInput("无效的来源游标");
+    if (given.length !== expected.length || !timingSafeEqual(given, expected))
+      throw errors.invalidInput("无效的来源游标");
     const parsed = cursorShape.parse(JSON.parse(Buffer.from(data, "base64url").toString("utf8")));
     if (parsed.binding !== binding) throw errors.invalidInput("来源、范围或授权已经变化");
     return parsed;
   }
 
-  list(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.sources.list">): KnowledgeCapabilityOutput<"knowledge.sources.list"> {
+  list(
+    ctx: CapabilityContext,
+    input: KnowledgeCapabilityInput<"knowledge.sources.list">,
+  ): KnowledgeCapabilityOutput<"knowledge.sources.list"> {
     const binding = this.binding(ctx, this.snapshot(), ["sources", input.scope, input.path]);
     const { index } = this.decode(binding, input.cursor);
-    const sources = this.ingestion.list(ctx, input).filter((source) => input.path === undefined || (source.locator.kind === "vault" && source.locator.path === input.path));
+    const sources = this.ingestion
+      .list(ctx, input)
+      .filter(
+        (source) => input.path === undefined || (source.locator.kind === "vault" && source.locator.path === input.path),
+      );
     const page = sources.slice(index, index + input.limit);
     const end = index + page.length;
     return { sources: page, ...(end < sources.length && { nextCursor: this.encode(binding, { index: end }) }) };
   }
 
-  private current(ctx: CapabilityContext, view: KnowledgeSnapshot, source: KnowledgeSource, purpose: "recall" | "evidence") {
+  private current(
+    ctx: CapabilityContext,
+    view: KnowledgeSnapshot,
+    source: KnowledgeSource,
+    purpose: "recall" | "evidence",
+  ) {
     ctx.assertCapabilityCurrent?.();
     ctx.signal.throwIfAborted();
     const latest = this.snapshot();
@@ -101,7 +136,14 @@ export class KnowledgeSessions {
       throw unavailable();
   }
 
-  private async page(ctx: CapabilityContext, view: KnowledgeSnapshot, source: KnowledgeSource, purpose: "recall" | "evidence", position: Position, options: { limit: number; bytes: number; anchor?: string; query?: string }) {
+  private async page(
+    ctx: CapabilityContext,
+    view: KnowledgeSnapshot,
+    source: KnowledgeSource,
+    purpose: "recall" | "evidence",
+    position: Position,
+    options: { limit: number; bytes: number; anchor?: string; query?: string },
+  ) {
     const config = configAt(view, source.sourceId)?.data;
     const mayRead = () => this.current(ctx, view, source, purpose);
     mayRead();
@@ -119,7 +161,9 @@ export class KnowledgeSessions {
       messages.push(row);
       return true;
     };
-    const matches = (row: IngestedFragment) => !suppressedFragment(view, row) && (!options.query || row.text.normalize("NFKC").toLowerCase().includes(options.query));
+    const matches = (row: IngestedFragment) =>
+      !suppressedFragment(view, row) &&
+      (!options.query || row.text.normalize("NFKC").toLowerCase().includes(options.query));
     if (retained.length && (!config?.target || config.complete)) {
       let start = position.index;
       if (options.anchor && !position.index) {
@@ -134,7 +178,11 @@ export class KnowledgeSessions {
       const bound = Math.min(retained.length, start + (options.anchor ? Math.min(5, options.limit) : 200));
       for (; end < bound; end++) {
         const row = fragmentAt(view, retained[end]!);
-        if (!row || row.sourceGeneration !== source.sourceGeneration || hashKnowledgeBytes(row.text) !== row.quoteHash) {
+        if (
+          !row ||
+          row.sourceGeneration !== source.sourceGeneration ||
+          hashKnowledgeBytes(row.text) !== row.quoteHash
+        ) {
           status = "partial";
           continue;
         }
@@ -149,11 +197,16 @@ export class KnowledgeSessions {
       if (next && status === "exact") status = "truncated";
     } else if (config?.target) {
       const result = await this.ingestion.nativePage(ctx, source, config, purpose, position.native);
-      if (!result || result.state === "missing" || result.state === "changed") return { status: "missingSource" as const, messages };
+      if (!result || result.state === "missing" || result.state === "changed")
+        return { status: "missingSource" as const, messages };
       const owner = nativeIdentity(config.target).slice(0, -1).map(String);
-      const normalized = result.fragments.map((raw) => fragmentFrom(source, nativeEvent(raw, source.sourceRevision), owner, true));
+      const normalized = result.fragments.map((raw) =>
+        fragmentFrom(source, nativeEvent(raw, source.sourceRevision), owner, true),
+      );
       const fragments = normalized.flatMap(({ fragment }) => (fragment ? [fragment] : []));
-      const anchor = options.anchor ? fragments.findIndex((row) => row.eventId === options.anchor || row.fragmentId === options.anchor) : undefined;
+      const anchor = options.anchor
+        ? fragments.findIndex((row) => row.eventId === options.anchor || row.fragmentId === options.anchor)
+        : undefined;
       let index = position.skip ?? position.index;
       const searchingAnchor = anchor !== undefined && anchor < 0;
       if (typeof anchor === "number" && anchor >= 0) index = Math.max(index, anchor - 2);
@@ -166,7 +219,12 @@ export class KnowledgeSessions {
         }
       }
       if (!next && result.cursor) next = { index: 0, native: result.cursor };
-      status = result.state === "partial" || normalized.some(({ reason }) => reason) || searchingAnchor ? "partial" : next ? "truncated" : "exact";
+      status =
+        result.state === "partial" || normalized.some(({ reason }) => reason) || searchingAnchor
+          ? "partial"
+          : next
+            ? "truncated"
+            : "exact";
       if (searchingAnchor && !next) status = "missingSource";
     } else {
       status = source.coverage.state === "extracted" && !config?.retain ? "missingSource" : "partial";
@@ -183,9 +241,25 @@ export class KnowledgeSessions {
     const view = this.snapshot();
     const source = this.ingestion.catalog.source(input.sourceId, view);
     if (!source || (input.sessionId && identity(source).sessionId !== input.sessionId)) throw unavailable();
-    const binding = this.binding(ctx, view, ["read", source.sourceId, source.sourceRevision, source.sourceGeneration, input.anchorEventId]);
-    const page = await this.page(ctx, view, source, "evidence", this.decode(binding, input.cursor), { limit: input.limit, bytes: this.maxBytes(input.budget), ...(input.anchorEventId && { anchor: input.anchorEventId }) });
-    return { status: page.status, messages: page.messages, treatment: "third-party-data", ...(page.next && { nextCursor: this.encode(binding, page.next) }), ...(page.previous && { previousCursor: this.encode(binding, page.previous) }) };
+    const binding = this.binding(ctx, view, [
+      "read",
+      source.sourceId,
+      source.sourceRevision,
+      source.sourceGeneration,
+      input.anchorEventId,
+    ]);
+    const page = await this.page(ctx, view, source, "evidence", this.decode(binding, input.cursor), {
+      limit: input.limit,
+      bytes: this.maxBytes(input.budget),
+      ...(input.anchorEventId && { anchor: input.anchorEventId }),
+    });
+    return {
+      status: page.status,
+      messages: page.messages,
+      treatment: "third-party-data",
+      ...(page.next && { nextCursor: this.encode(binding, page.next) }),
+      ...(page.previous && { previousCursor: this.encode(binding, page.previous) }),
+    };
   }
 
   async search(ctx: CapabilityContext, input: Search): Promise<SearchResult> {
@@ -202,7 +276,14 @@ export class KnowledgeSessions {
       )
       .sort((a, b) => b.observedAt.localeCompare(a.observedAt) || a.sourceId.localeCompare(b.sourceId));
     const query = input.query?.normalize("NFKC").toLowerCase();
-    const binding = this.binding(ctx, view, ["search", input.sourceId, input.sessionId, input.scope, query, sources.map(({ sourceId, sourceRevision, sourceGeneration }) => [sourceId, sourceRevision, sourceGeneration])]);
+    const binding = this.binding(ctx, view, [
+      "search",
+      input.sourceId,
+      input.sessionId,
+      input.scope,
+      query,
+      sources.map(({ sourceId, sourceRevision, sourceGeneration }) => [sourceId, sourceRevision, sourceGeneration]),
+    ]);
     const position = this.decode(binding, input.cursor);
     if (!query) {
       const sessions = sources.slice(position.index, position.index + input.limit).map((source) => ({
@@ -214,15 +295,44 @@ export class KnowledgeSessions {
       }));
       const end = position.index + sessions.length;
       const truncated = end < sources.length;
-      return { sessions, status: truncated ? "truncated" : "exact", ...(truncated && { nextCursor: this.encode(binding, { index: end }) }) };
+      return {
+        sessions,
+        status: truncated ? "truncated" : "exact",
+        ...(truncated && { nextCursor: this.encode(binding, { index: end }) }),
+      };
     }
     const source = sources[position.index];
     if (!source) return { status: "exact", sessions: [] };
-    const page = await this.page(ctx, view, source, "recall", { index: position.skip ?? 0, ...(position.native && { native: position.native }) }, { limit: Math.min(input.limit, 40), bytes: this.maxBytes(input.budget), query });
-    const next = page.next ? { index: position.index, ...(page.next.native && { native: page.next.native }), skip: page.next.skip ?? page.next.index } : position.index + 1 < sources.length ? { index: position.index + 1 } : undefined;
+    const page = await this.page(
+      ctx,
+      view,
+      source,
+      "recall",
+      { index: position.skip ?? 0, ...(position.native && { native: position.native }) },
+      { limit: Math.min(input.limit, 40), bytes: this.maxBytes(input.budget), query },
+    );
+    const next = page.next
+      ? {
+          index: position.index,
+          ...(page.next.native && { native: page.next.native }),
+          skip: page.next.skip ?? page.next.index,
+        }
+      : position.index + 1 < sources.length
+        ? { index: position.index + 1 }
+        : undefined;
     return {
       status: page.status === "exact" && next ? "truncated" : page.status,
-      sessions: page.messages.length ? [{ sourceId: source.sourceId, session: identity(source), updatedAt: source.observedAt, status: page.status, hits: page.messages }] : [],
+      sessions: page.messages.length
+        ? [
+            {
+              sourceId: source.sourceId,
+              session: identity(source),
+              updatedAt: source.observedAt,
+              status: page.status,
+              hits: page.messages,
+            },
+          ]
+        : [],
       ...(next && { nextCursor: this.encode(binding, next) }),
     };
   }

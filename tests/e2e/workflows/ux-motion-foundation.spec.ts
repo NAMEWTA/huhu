@@ -48,7 +48,9 @@ async function checkControls(page: Page) {
     return element;
   });
   try {
-    expect(await skeleton.evaluate((element) => getComputedStyle(element, "::after").animationName)).toBe("hu-skeleton-shimmer");
+    expect(await skeleton.evaluate((element) => getComputedStyle(element, "::after").animationName)).toBe(
+      "hu-skeleton-shimmer",
+    );
     await button.hover();
     await page.mouse.down();
     await expect(button).toHaveCSS("scale", "none");

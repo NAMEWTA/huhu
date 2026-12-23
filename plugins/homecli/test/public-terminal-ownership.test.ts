@@ -65,7 +65,13 @@ async function fixture() {
     vaultId,
     vaultInstance,
     authenticateKey: (bearer) => keys.authenticateKey(bearer),
-    policy: { ttlMs: 30_000, maxSessionsPerKey: 4, maxSessions: 8, failuresPerAddress: { attempts: 6, windowMs: 5_000 }, failuresGlobal: { attempts: 8, windowMs: 5_000 } },
+    policy: {
+      ttlMs: 30_000,
+      maxSessionsPerKey: 4,
+      maxSessions: 8,
+      failuresPerAddress: { attempts: 6, windowMs: 5_000 },
+      failuresGlobal: { attempts: 8, windowMs: 5_000 },
+    },
   });
   store = webSessions;
   let generation: WebSessionGeneration | undefined;
@@ -91,7 +97,14 @@ async function fixture() {
   });
   manager = new PluginManager(context.root, context.facade, events);
   manager.register({
-    manifest: PluginManifestSchema.parse({ id: "homecli", title: "homecli", description: "", version: "1.0.0", origin: "builtin", defaultEnabled: true }),
+    manifest: PluginManifestSchema.parse({
+      id: "homecli",
+      title: "homecli",
+      description: "",
+      version: "1.0.0",
+      origin: "builtin",
+      defaultEnabled: true,
+    }),
     apply: (ctx, api) => {
       apply(ctx, api, {
         borrowedCore: { endpoint: core.endpoint, session: "fixture-session" },
@@ -104,17 +117,35 @@ async function fixture() {
   const access = context.getService<PublicTerminalAccess>("publicTerminalAccess:homecli");
   const terminal = context.getService<TerminalBridge>("terminalBridge:homecli");
   assert(access && terminal);
-  const web = createPublicWebSessionHttp({ vaultInstance, dispatcher, hostVersion: "fixture-host", webVersion: "fixture-web", generation: (id) => (generation?.generation === id ? generation : undefined) });
+  const web = createPublicWebSessionHttp({
+    vaultInstance,
+    dispatcher,
+    hostVersion: "fixture-host",
+    webVersion: "fixture-web",
+    generation: (id) => (generation?.generation === id ? generation : undefined),
+  });
   const capabilities = createPublicCapabilityHttpHandler({ dispatcher, tokens, webSessions: web });
   const hostStatus = () => listener.status();
-  const handler = createPublicHostHttpHandler({ assetRoot, hostStatus, enginePhase: () => "ready", webSessions: web, handlers: { capabilities } });
+  const handler = createPublicHostHttpHandler({
+    assetRoot,
+    hostStatus,
+    enginePhase: () => "ready",
+    webSessions: web,
+    handlers: { capabilities },
+  });
   const listener = new PublicHostConfigService(vault, {
     assetRoot,
     handler,
     onBound(server, id) {
       const current = webSessions.openGeneration(id);
       generation = current;
-      const streams = attachPublicWorkbenchStreams(server, { events, generation: id, hostStatus, webSessions: web, terminal: access });
+      const streams = attachPublicWorkbenchStreams(server, {
+        events,
+        generation: id,
+        hostStatus,
+        webSessions: web,
+        terminal: access,
+      });
       return () => {
         current.close();
         streams.close();
@@ -131,7 +162,11 @@ async function fixture() {
   const privateOrigin = `ws://127.0.0.1:${privateServer.port}`;
 
   async function login() {
-    const response = await fetch(`${origin}/api/v1/session`, { method: "POST", headers: { origin, authorization: `Bearer ${key.token}` }, signal: AbortSignal.timeout(3_000) });
+    const response = await fetch(`${origin}/api/v1/session`, {
+      method: "POST",
+      headers: { origin, authorization: `Bearer ${key.token}` },
+      signal: AbortSignal.timeout(3_000),
+    });
     expect(response.status).toBe(204);
     const cookie = response.headers.get("set-cookie")?.split(";", 1)[0];
     assert(cookie);
@@ -153,7 +188,10 @@ async function fixture() {
 
   function connect(id: string, cookie?: string) {
     const url = cookie ? origin.replace("http:", "ws:") : privateOrigin;
-    const socket = new WebSocket(`${url}/ws/terminal/${id}`, cookie ? [] : [`bearer.${desktop}`], { headers: cookie ? { cookie, origin } : {}, handshakeTimeout: 3_000 });
+    const socket = new WebSocket(`${url}/ws/terminal/${id}`, cookie ? [] : [`bearer.${desktop}`], {
+      headers: cookie ? { cookie, origin } : {},
+      handshakeTimeout: 3_000,
+    });
     sockets.add(socket);
     socket.on("error", () => undefined);
     const status = new Promise<number>((resolve, reject) => {
@@ -177,8 +215,14 @@ async function fixture() {
     connect,
     login,
     request,
-    desktopCall: (capability: string, input: unknown) => dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }),
-    logout: (cookie: string) => fetch(`${origin}/api/v1/session`, { method: "DELETE", headers: { origin, cookie }, signal: AbortSignal.timeout(3_000) }),
+    desktopCall: (capability: string, input: unknown) =>
+      dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }),
+    logout: (cookie: string) =>
+      fetch(`${origin}/api/v1/session`, {
+        method: "DELETE",
+        headers: { origin, cookie },
+        signal: AbortSignal.timeout(3_000),
+      }),
   };
 }
 
@@ -193,20 +237,30 @@ test("公开终端仅归创建它的 Web 会话，注销后原 Core 终端仍可
   const two = await f.login();
   expect(one.principal.subject).toBe(two.principal.subject);
   expect(one.principal.caller).not.toBe(two.principal.caller);
-  const [space] = result<{ id: string; revision: number }[]>(await f.request(one.cookie, "homecli.workspaces.local.list", {}));
+  const [space] = result<{ id: string; revision: number }[]>(
+    await f.request(one.cookie, "homecli.workspaces.local.list", {}),
+  );
   assert(space);
   const input = { spaceId: space.id, spaceRevision: space.revision, provider: "shell", requestId: randomUUID() };
   const workspace = { ...input, baseVersion: 0, target: { kind: "tab" } };
-  const created = result<{ sessionId: string; receipt: { address: string } }>(await f.request(one.cookie, "homecli.sessions.launchInWorkspace", workspace));
+  const created = result<{ sessionId: string; receipt: { address: string } }>(
+    await f.request(one.cookie, "homecli.sessions.launchInWorkspace", workspace),
+  );
   const {
     sessionId: id,
     receipt: { address },
   } = created;
   expect(f.access.ownerOf(id, one.principal)).toEqual({ caller: one.principal.caller, subject: one.principal.subject });
   expect(f.access.ownerOf(id, { ...one.principal, signal: two.principal.signal })).toBeUndefined();
-  expect(result(await f.request(two.cookie, "homecli.sessions.list", { spaceId: space.id }))).toEqual(expect.arrayContaining([expect.objectContaining({ id })]));
-  expect(result(await f.request(two.cookie, "homecli.sessions.launchInWorkspace", workspace))).toMatchObject({ sessionId: id });
-  expect(result(await f.request(two.cookie, "homecli.sessions.recover", { id, requestId: input.requestId }))).toMatchObject({ id });
+  expect(result(await f.request(two.cookie, "homecli.sessions.list", { spaceId: space.id }))).toEqual(
+    expect.arrayContaining([expect.objectContaining({ id })]),
+  );
+  expect(result(await f.request(two.cookie, "homecli.sessions.launchInWorkspace", workspace))).toMatchObject({
+    sessionId: id,
+  });
+  expect(
+    result(await f.request(two.cookie, "homecli.sessions.recover", { id, requestId: input.requestId })),
+  ).toMatchObject({ id });
   await expect(f.connect(id, two.cookie).status).resolves.toBe(404);
   await expect(f.connect(address, one.cookie).status).resolves.toBe(404);
   expect(f.core.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(1);
@@ -238,10 +292,16 @@ test("直接启动的并发复用只有一个所有者，桌面启动和替换�
   const f = await fixture();
   const one = await f.login();
   const two = await f.login();
-  const [space] = result<{ id: string; revision: number }[]>(await f.request(one.cookie, "homecli.workspaces.local.list", {}));
+  const [space] = result<{ id: string; revision: number }[]>(
+    await f.request(one.cookie, "homecli.workspaces.local.list", {}),
+  );
   assert(space);
   const input = { spaceId: space.id, spaceRevision: space.revision, provider: "shell", requestId: randomUUID() };
-  const [first, second] = await Promise.all([one, two].map(async ({ cookie }) => result<{ id: string; terminalId: string }>(await f.request(cookie, "homecli.sessions.launch", input))));
+  const [first, second] = await Promise.all(
+    [one, two].map(async ({ cookie }) =>
+      result<{ id: string; terminalId: string }>(await f.request(cookie, "homecli.sessions.launch", input)),
+    ),
+  );
   assert(first && second);
   expect(second.id).toBe(first.id);
   expect(f.core.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(1);
@@ -253,7 +313,9 @@ test("直接启动的并发复用只有一个所有者，桌面启动和替换�
 
   const desktopInput = { ...input, requestId: randomUUID() };
   const desktop = result<{ id: string }>(await f.desktopCall("homecli.sessions.launch", desktopInput));
-  expect(result(await f.request(creator.cookie, "homecli.sessions.launch", desktopInput))).toMatchObject({ id: desktop.id });
+  expect(result(await f.request(creator.cookie, "homecli.sessions.launch", desktopInput))).toMatchObject({
+    id: desktop.id,
+  });
   await expect(f.connect(desktop.id, creator.cookie).status).resolves.toBe(404);
 
   const replaced = f.core.terminals.get(first.terminalId);

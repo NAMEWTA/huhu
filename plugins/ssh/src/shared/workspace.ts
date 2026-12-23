@@ -5,16 +5,30 @@ import { ReconnectProgress } from "./preferences.js";
 export const MAX_WORKSPACE_PANES = 12;
 export const PRESETS = ["one", "two", "three", "main-right", "main-bottom", "tabs"] as const;
 export const Preset = z.enum(PRESETS);
-export type SplitTree = { kind: "pane" } | { kind: "split"; axis: "row" | "column"; firstPercent: number; first: SplitTree; second: SplitTree };
+export type SplitTree =
+  | { kind: "pane" }
+  | { kind: "split"; axis: "row" | "column"; firstPercent: number; first: SplitTree; second: SplitTree };
 
 const Leaf = z.strictObject({ kind: z.literal("pane") });
 function treeSchema(depth: number): z.ZodType<SplitTree> {
   if (depth === 1) return Leaf;
   const child = treeSchema(depth - 1);
-  return z.discriminatedUnion("kind", [Leaf, z.strictObject({ kind: z.literal("split"), axis: z.enum(["row", "column"]), firstPercent: z.number().int().min(10).max(90), first: child, second: child })]);
+  return z.discriminatedUnion("kind", [
+    Leaf,
+    z.strictObject({
+      kind: z.literal("split"),
+      axis: z.enum(["row", "column"]),
+      firstPercent: z.number().int().min(10).max(90),
+      first: child,
+      second: child,
+    }),
+  ]);
 }
 
-export const WorkspaceLayout = z.discriminatedUnion("kind", [z.strictObject({ kind: Preset }), z.strictObject({ kind: z.literal("custom"), tree: treeSchema(MAX_WORKSPACE_PANES) })]);
+export const WorkspaceLayout = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: Preset }),
+  z.strictObject({ kind: z.literal("custom"), tree: treeSchema(MAX_WORKSPACE_PANES) }),
+]);
 export type WorkspaceLayout = z.infer<typeof WorkspaceLayout>;
 
 export const WorkspacePane = z.strictObject({
@@ -24,7 +38,10 @@ export const WorkspacePane = z.strictObject({
     .trim()
     .min(1)
     .max(2048)
-    .refine((command) => [...command].every((character) => character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127), "登录命令必须是单行"),
+    .refine(
+      (command) => [...command].every((character) => character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127),
+      "登录命令必须是单行",
+    ),
 });
 const Pane = WorkspacePane.partial({ loginCommand: true });
 export type WorkspacePane = z.infer<typeof Pane>;
@@ -54,19 +71,28 @@ export function removePaneAt(tree: SplitTree, index: number): SplitTree | undefi
 }
 
 export function appendPane(tree: SplitTree): SplitTree {
-  if (tree.kind === "pane") return { kind: "split", axis: "row", firstPercent: 50, first: tree, second: { kind: "pane" } };
+  if (tree.kind === "pane")
+    return { kind: "split", axis: "row", firstPercent: 50, first: tree, second: { kind: "pane" } };
   return { ...tree, second: appendPane(tree.second) };
 }
 
 export function splitPaneAt(tree: SplitTree, index: number, axis: "row" | "column"): SplitTree {
   if (tree.kind === "pane") return { kind: "split", axis, firstPercent: 50, first: tree, second: { kind: "pane" } };
   const count = paneCount(tree.first);
-  return index < count ? { ...tree, first: splitPaneAt(tree.first, index, axis) } : { ...tree, second: splitPaneAt(tree.second, index - count, axis) };
+  return index < count
+    ? { ...tree, first: splitPaneAt(tree.first, index, axis) }
+    : { ...tree, second: splitPaneAt(tree.second, index - count, axis) };
 }
 
 function distribute(parts: SplitTree[], axis: "row" | "column"): SplitTree {
   if (parts.length === 1) return parts[0]!;
-  return { kind: "split", axis, firstPercent: Math.max(10, Math.round(100 / parts.length)), first: parts[0]!, second: distribute(parts.slice(1), axis) };
+  return {
+    kind: "split",
+    axis,
+    firstPercent: Math.max(10, Math.round(100 / parts.length)),
+    first: parts[0]!,
+    second: distribute(parts.slice(1), axis),
+  };
 }
 
 export function workspaceTree(layout: WorkspaceLayout, count: number): SplitTree {
@@ -76,20 +102,32 @@ export function workspaceTree(layout: WorkspaceLayout, count: number): SplitTree
   if (layout.kind === "tabs") return distribute(leaves, "row");
   if (layout.kind === "main-right" || layout.kind === "main-bottom") {
     const axis = layout.kind === "main-right" ? "row" : "column";
-    return { kind: "split", axis, firstPercent: 60, first: leaves[0]!, second: distribute(leaves.slice(1), axis === "row" ? "column" : "row") };
+    return {
+      kind: "split",
+      axis,
+      firstPercent: 60,
+      first: leaves[0]!,
+      second: distribute(leaves.slice(1), axis === "row" ? "column" : "row"),
+    };
   }
   const cols = layout.kind === "three" ? 3 : layout.kind === "two" ? 2 : 1;
-  const groups = Array.from({ length: Math.ceil(count / cols) }, (_, i) => distribute(leaves.slice(i * cols, (i + 1) * cols), "row"));
+  const groups = Array.from({ length: Math.ceil(count / cols) }, (_, i) =>
+    distribute(leaves.slice(i * cols, (i + 1) * cols), "row"),
+  );
   return distribute(groups, "column");
 }
 
 export function layoutProblem(panes: readonly WorkspacePane[], layout: WorkspaceLayout): string | undefined {
   if (panes.length < 1 || panes.length > MAX_WORKSPACE_PANES) return "请选择 1 至 12 台主机";
   if (new Set(panes.map(({ hostId }) => hostId)).size !== panes.length) return "同一台主机只能选择一次";
-  if (layout.kind === "custom" && paneCount(layout.tree) !== panes.length) return "自定义布局必须为每台主机保留一个分栏";
+  if (layout.kind === "custom" && paneCount(layout.tree) !== panes.length)
+    return "自定义布局必须为每台主机保留一个分栏";
 }
 
-export const WorkspaceDraft = z.strictObject({ panes: z.array(Pane).min(1).max(MAX_WORKSPACE_PANES), layout: WorkspaceLayout });
+export const WorkspaceDraft = z.strictObject({
+  panes: z.array(Pane).min(1).max(MAX_WORKSPACE_PANES),
+  layout: WorkspaceLayout,
+});
 export const WorkspaceTemplate = WorkspaceDraft.extend({
   id: z.uuid(),
   revision: z.uuid(),
@@ -129,7 +167,11 @@ export type WorkspaceRunPane = WorkspaceRun["panes"][number];
 const runChange = z.strictObject({ id: z.uuid(), expectedLayoutRevision: z.uuid() });
 export const ChangeWorkspaceRun = runChange.extend({
   change: z.discriminatedUnion("action", [
-    z.strictObject({ action: z.literal("layout"), layout: WorkspaceLayout, paneIds: z.array(z.uuid()).min(1).max(MAX_WORKSPACE_PANES) }),
+    z.strictObject({
+      action: z.literal("layout"),
+      layout: WorkspaceLayout,
+      paneIds: z.array(z.uuid()).min(1).max(MAX_WORKSPACE_PANES),
+    }),
     z.strictObject({ action: z.literal("close"), paneId: z.uuid() }),
     z.strictObject({
       action: z.literal("closeMany"),
@@ -143,12 +185,25 @@ export const ChangeWorkspaceRun = runChange.extend({
 });
 export type ChangeWorkspaceRun = z.infer<typeof ChangeWorkspaceRun>;
 const SplitWorkspaceRun = runChange.extend({
-  change: z.strictObject({ action: z.literal("split"), paneId: z.uuid(), hostId: WorkspacePane.shape.hostId, axis: z.enum(["row", "column"]) }),
+  change: z.strictObject({
+    action: z.literal("split"),
+    paneId: z.uuid(),
+    hostId: WorkspacePane.shape.hostId,
+    axis: z.enum(["row", "column"]),
+  }),
 });
 export const ChangeWorkbenchWorkspaceRun = z.union([ChangeWorkspaceRun, SplitWorkspaceRun]);
 export type ChangeWorkbenchWorkspaceRun = z.infer<typeof ChangeWorkbenchWorkspaceRun>;
 
 // Leaves correspond to panes in reading order, as in Motty workspace/spec.go.
 export function splitTree(count: number): SplitTree {
-  return count < 2 ? { kind: "pane" } : { kind: "split", axis: "row", firstPercent: Math.max(10, Math.round(100 / count)), first: { kind: "pane" }, second: splitTree(count - 1) };
+  return count < 2
+    ? { kind: "pane" }
+    : {
+        kind: "split",
+        axis: "row",
+        firstPercent: Math.max(10, Math.round(100 / count)),
+        first: { kind: "pane" },
+        second: splitTree(count - 1),
+      };
 }

@@ -1,10 +1,22 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { build } from "esbuild";
 
-if (process.platform !== "linux" || process.arch !== "x64" || Number(process.versions.node.split(".")[0]) < 24) throw new Error("服务包需要 Linux amd64 和 Node 24+");
+if (process.platform !== "linux" || process.arch !== "x64" || Number(process.versions.node.split(".")[0]) < 24)
+  throw new Error("服务包需要 Linux amd64 和 Node 24+");
 const server = path.resolve(import.meta.dirname, "..");
 const root = path.resolve(server, "../..");
 const { version, dependencies } = JSON.parse(readFileSync(path.join(server, "package.json"), "utf8"));
@@ -38,7 +50,9 @@ try {
     outExtension: { ".js": ".mjs" },
     chunkNames: "chunks/[name]-[hash]",
     external: [...Object.keys(dependencies), "@napi-rs/keyring", "bufferutil", "utf-8-validate", "cpu-features"],
-    banner: { js: "import { createRequire as __huhuRequire } from 'node:module'; const require = __huhuRequire(import.meta.url);" },
+    banner: {
+      js: "import { createRequire as __huhuRequire } from 'node:module'; const require = __huhuRequire(import.meta.url);",
+    },
     logLevel: "info",
   });
   copy(path.join(root, "apps/web/dist"), "web");
@@ -61,7 +75,18 @@ try {
   chmodSync(path.join(target, "bin/huhu"), 0o755);
   const file = packageName + ".tar.gz";
   const epoch = execFileSync("git", ["show", "-s", "--format=%ct", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
-  run("tar", ["--sort=name", "--owner=0", "--group=0", "--numeric-owner", "--mtime=@" + epoch, "-czf", path.join(archiveDir, file), "-C", scratch, packageName]);
+  run("tar", [
+    "--sort=name",
+    "--owner=0",
+    "--group=0",
+    "--numeric-owner",
+    "--mtime=@" + epoch,
+    "-czf",
+    path.join(archiveDir, file),
+    "-C",
+    scratch,
+    packageName,
+  ]);
   renameSync(path.join(archiveDir, file), path.join(output, file));
   run(process.execPath, ["scripts/checksums.mjs", output, "server-linux-amd64"]);
 } finally {

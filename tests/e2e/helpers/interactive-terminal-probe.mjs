@@ -4,7 +4,8 @@ import { createInterface } from "node:readline";
 
 const { stdin, stdout, stderr, env } = process;
 const emit = (text) => stdout.write(text);
-const stty = (...args) => execFileSync("/usr/bin/stty", args, { encoding: "utf8", stdio: ["inherit", "pipe", "inherit"] }).trim();
+const stty = (...args) =>
+  execFileSync("/usr/bin/stty", args, { encoding: "utf8", stdio: ["inherit", "pipe", "inherit"] }).trim();
 
 if (process.argv[2] === "--version" || process.argv[2] === "--help") {
   console.log("fixture agent 0.0.0");
@@ -24,7 +25,9 @@ async function run() {
   };
   const record = (event) => {
     const { columns = 0, rows = 0 } = stdout;
-    appendFileSync(env.HUHU_AGENT_FIXTURE_PROOF, JSON.stringify({ ...facts, event, columns, rows }) + "\n", { mode: 0o600 });
+    appendFileSync(env.HUHU_AGENT_FIXTURE_PROOF, JSON.stringify({ ...facts, event, columns, rows }) + "\n", {
+      mode: 0o600,
+    });
   };
   const resize = () => record("resized");
   stdout.on("resize", resize);

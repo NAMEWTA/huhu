@@ -4,7 +4,12 @@ import { useEffect, useId, useRef, useState } from "react";
 import { MailField } from "./MailAccountDialog.js";
 import type { MailAccount } from "./mail-types.js";
 
-export function MailAccountNameDialog({ presentation, account, onClose, onSaved }: { account: MailAccount; onClose(): void; onSaved(): void } & { presentation?: DialogPresentation }) {
+export function MailAccountNameDialog({
+  presentation,
+  account,
+  onClose,
+  onSaved,
+}: { account: MailAccount; onClose(): void; onSaved(): void } & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const formId = useId();
   const request = useRef<AbortController | null>(null);
@@ -25,7 +30,11 @@ export function MailAccountNameDialog({ presentation, account, onClose, onSaved 
     setSaving(true);
     setError("");
     try {
-      await engine.call("mail.accounts.rename", { accountId: account.accountId, expectedRevision: account.revision, label }, { write: true, signal: controller.signal });
+      await engine.call(
+        "mail.accounts.rename",
+        { accountId: account.accountId, expectedRevision: account.revision, label },
+        { write: true, signal: controller.signal },
+      );
       if (!controller.signal.aborted) onSaved();
     } catch (err) {
       if (!controller.signal.aborted) setError(err instanceof CapabilityError ? err.message : "暂时无法保存邮箱名称。");
@@ -47,7 +56,13 @@ export function MailAccountNameDialog({ presentation, account, onClose, onSaved 
       actions={
         <>
           <Button onClick={close}>取消</Button>
-          <Button type="submit" form={formId} variant="primary" disabled={label.trim() === account.definition.settings.label} loading={saving}>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            disabled={label.trim() === account.definition.settings.label}
+            loading={saving}
+          >
             保存名称
           </Button>
         </>

@@ -143,7 +143,8 @@ export class WaitingWatcher {
     if (!current()) return;
     // 订阅快照里已经没有的终端：对应会话里残留的等待标为过期
     const live = new Set(terminals.map((t) => t.address));
-    for (const s of this.d.sessions.list()) if (s.waiting?.active && s.terminalId && !live.has(s.terminalId)) this.expire(s.id);
+    for (const s of this.d.sessions.list())
+      if (s.waiting?.active && s.terminalId && !live.has(s.terminalId)) this.expire(s.id);
   }
 
   private expire(sessionId: string) {
@@ -169,7 +170,8 @@ export class WaitingWatcher {
         try {
           const session = this.d.sessions.get(id);
           const wait = session.waiting;
-          if (session.state === "running" && wait?.active && wait.n === sequence && wait.handled !== sequence) await this.deliver(session);
+          if (session.state === "running" && wait?.active && wait.n === sequence && wait.handled !== sequence)
+            await this.deliver(session);
           else this.pendingBindings.delete(id);
         } catch {
           this.pendingBindings.delete(id);
@@ -193,7 +195,8 @@ export class WaitingWatcher {
       this.d.sessions.markWaitingHandled(session.id, wait.n);
       this.d.onChanged?.(session.id);
     } catch (error) {
-      if (current() && error instanceof HuhuError && error.code === "RUN_UNKNOWN") this.pendingBindings.set(session.id, wait.n);
+      if (current() && error instanceof HuhuError && error.code === "RUN_UNKNOWN")
+        this.pendingBindings.set(session.id, wait.n);
     } finally {
       this.handling.delete(session.id);
       this.retryBindings();

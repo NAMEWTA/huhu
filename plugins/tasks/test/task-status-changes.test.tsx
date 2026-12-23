@@ -28,7 +28,9 @@ vi.mock("@huhu/workbench", () => ({
   registerFlusher: fixture.registerFlusher,
 }));
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -101,7 +103,11 @@ test("完成在原分组预览五秒，最终只提交一次并重读完整投�
   fixture.engine.call.mockResolvedValueOnce(saved);
   await act(async () => current.changeStatus(task, "completed", true));
   expect(current.changes.get(task.id)).toMatchObject({ next: "completed", task });
-  expect(fixture.feedback).toHaveBeenCalledWith(expect.stringContaining("5 秒内可撤销"), "success", expect.objectContaining({ duration: 5000 }));
+  expect(fixture.feedback).toHaveBeenCalledWith(
+    expect.stringContaining("5 秒内可撤销"),
+    "success",
+    expect.objectContaining({ duration: 5000 }),
+  );
   await act(async () => {
     await vi.advanceTimersByTimeAsync(4999);
   });
@@ -109,7 +115,11 @@ test("完成在原分组预览五秒，最终只提交一次并重读完整投�
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1);
   });
-  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.setStatus", { id: task.id, status: "completed", expectedVersion: task.version }, { write: true });
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith(
+    "tasks.setStatus",
+    { id: task.id, status: "completed", expectedVersion: task.version },
+    { write: true },
+  );
   expect(fixture.cache.setQueryData).not.toHaveBeenCalled();
   expect(fixture.cache.invalidateQueries).toHaveBeenCalledOnce();
   expect(current.changes.size).toBe(0);
@@ -143,7 +153,11 @@ test("等待项先确认，取消不写入，确认后沿用撤销窗口并提�
   await act(async () => {
     await vi.advanceTimersByTimeAsync(5_000);
   });
-  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.setStatus", { id: waiting.id, status: "completed", expectedVersion: waiting.version, confirmEarlyCompletion: true }, { write: true });
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith(
+    "tasks.setStatus",
+    { id: waiting.id, status: "completed", expectedVersion: waiting.version, confirmEarlyCompletion: true },
+    { write: true },
+  );
 });
 
 test("U05 详情提前完成在确认和回读后才显示成功，不提供延迟撤销", async () => {
@@ -155,10 +169,18 @@ test("U05 详情提前完成在确认和回读后才显示成功，不提供延�
   expect(fixture.feedback).not.toHaveBeenCalled();
   expect(fixture.engine.call).not.toHaveBeenCalled();
   await act(async () => current.confirmEarlyCompletion());
-  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.setStatus", expect.objectContaining({ id: task.id, confirmEarlyCompletion: true }), { write: true });
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith(
+    "tasks.setStatus",
+    expect.objectContaining({ id: task.id, confirmEarlyCompletion: true }),
+    { write: true },
+  );
   expect(fixture.feedback).not.toHaveBeenCalled();
   await act(async () => refreshed.resolve());
-  expect(fixture.feedback).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(task.title), "success", expect.objectContaining({ action: null, icon: expect.anything() }));
+  expect(fixture.feedback).toHaveBeenCalledExactlyOnceWith(
+    expect.stringContaining(task.title),
+    "success",
+    expect.objectContaining({ action: null, icon: expect.anything() }),
+  );
 });
 
 test("写入失败移除预览，不覆盖查询里的任务，并报错后重新读取", async () => {
@@ -170,7 +192,11 @@ test("写入失败移除预览，不覆盖查询里的任务，并报错后重�
   expect(current.changes.size).toBe(0);
   expect(fixture.cache.setQueryData).not.toHaveBeenCalled();
   expect(fixture.cache.invalidateQueries).toHaveBeenCalledTimes(1);
-  expect(fixture.feedback).toHaveBeenLastCalledWith("任务状态保存失败：文件已变更", "error", expect.objectContaining({ action: null }));
+  expect(fixture.feedback).toHaveBeenLastCalledWith(
+    "任务状态保存失败：文件已变更",
+    "error",
+    expect.objectContaining({ action: null }),
+  );
 });
 
 test("撤销提示退场时返回的写入失败仍显示完整回执", async () => {
@@ -195,7 +221,9 @@ test("撤销提示退场时返回的写入失败仍显示完整回执", async ()
     await act(async () => {
       await vi.advanceTimersByTimeAsync(500);
     });
-    expect(host.querySelector('[data-sonner-toast][data-removed="false"]')?.textContent).toContain("任务状态保存失败：模拟磁盘拒写");
+    expect(host.querySelector('[data-sonner-toast][data-removed="false"]')?.textContent).toContain(
+      "任务状态保存失败：模拟磁盘拒写",
+    );
     expect(current.changes.size).toBe(0);
     expect(fixture.engine.call).toHaveBeenCalledOnce();
   } finally {
@@ -253,7 +281,11 @@ test("冲突撤去预览但阻止旧版本重试，等待列表读回后允许�
   await act(async () => current.changeStatus(task, "completed"));
   expect(fixture.engine.call).toHaveBeenCalledOnce();
   await act(async () => current.changeStatus(fresh, "completed"));
-  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.setStatus", { id: task.id, status: "completed", expectedVersion: "fresh" }, { write: true });
+  expect(fixture.engine.call).toHaveBeenLastCalledWith(
+    "tasks.setStatus",
+    { id: task.id, status: "completed", expectedVersion: "fresh" },
+    { write: true },
+  );
 });
 
 test("离场即提交，快返、计时和桌面 flush 共享一次写入，离场错误保留反馈", async () => {
@@ -306,7 +338,11 @@ test("模块卸载重挂后接管原写入及冲突重读，拒绝旧版本重�
   await act(async () => current.changeStatus(task, "completed"));
   expect(fixture.engine.call).toHaveBeenCalledOnce();
   await act(async () => current.changeStatus(fresh, "completed"));
-  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.setStatus", { id: task.id, status: "completed", expectedVersion: fresh.version }, { write: true });
+  expect(fixture.engine.call).toHaveBeenLastCalledWith(
+    "tasks.setStatus",
+    { id: task.id, status: "completed", expectedVersion: fresh.version },
+    { write: true },
+  );
 });
 
 test.each(["vault", "other-vault"])("替换 Engine（%s）清除旧会话的状态写锁", async (vaultId) => {
@@ -369,5 +405,9 @@ test("详情评论后读取的新版本可进入等待完成确认，即使列�
   await act(async () => current.changeStatus(afterComment, "completed"));
   expect(current.earlyCompletion).toBe(afterComment);
   await act(async () => current.confirmEarlyCompletion());
-  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.setStatus", { id: task.id, status: "completed", expectedVersion: "comment-saved", confirmEarlyCompletion: true }, { write: true });
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith(
+    "tasks.setStatus",
+    { id: task.id, status: "completed", expectedVersion: "comment-saved", confirmEarlyCompletion: true },
+    { write: true },
+  );
 });

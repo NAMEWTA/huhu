@@ -1,10 +1,22 @@
 import { Button, Disclosure } from "@huhu/ui/controls";
-import { AutomationPlanLink, SourcePlanFields, type AutomationPlanDetail, type useCapability, type ModuleProps } from "@huhu/workbench";
+import {
+  AutomationPlanLink,
+  SourcePlanFields,
+  type AutomationPlanDetail,
+  type useCapability,
+  type ModuleProps,
+} from "@huhu/workbench";
 import type { Ref } from "react";
 
 export type SyncState = {
   available: boolean;
-  accounts: { accountId: string; phase: "idle" | "refreshing" | "ready" | "retrying"; at: string | null; plan: AutomationPlanDetail; minutes: number }[];
+  accounts: {
+    accountId: string;
+    phase: "idle" | "refreshing" | "ready" | "retrying";
+    at: string | null;
+    plan: AutomationPlanDetail;
+    minutes: number;
+  }[];
 };
 const phases = { idle: "等待刷新", refreshing: "正在刷新", ready: "刷新完成", retrying: "等待重试" };
 
@@ -35,10 +47,15 @@ export function MailSyncSettings({
       {settings.isPending && <p role="status">正在读取同步计划…</p>}
       {settings.data && !settings.data.available && <p>周期计划服务暂不可用。</p>}
       {settings.data?.available && !settings.data.accounts.length && <p>暂无账户同步计划。</p>}
-      {selectedAccount && settings.data && !settings.data.accounts.some((a) => a.accountId === selectedAccount) && <p role="status">原账户计划已不可用。</p>}
+      {selectedAccount && settings.data && !settings.data.accounts.some((a) => a.accountId === selectedAccount) && (
+        <p role="status">原账户计划已不可用。</p>
+      )}
       {settings.data?.accounts.map(({ accountId, plan, phase, minutes }) => (
         <section key={accountId} data-plan-id={plan.planId}>
-          <Disclosure defaultOpen={selectedAccount === accountId} label={(accountNames.get(accountId) ?? "邮箱账户") + " · 每 " + minutes + " 分钟 · " + phases[phase]}>
+          <Disclosure
+            defaultOpen={selectedAccount === accountId}
+            label={(accountNames.get(accountId) ?? "邮箱账户") + " · 每 " + minutes + " 分钟 · " + phases[phase]}
+          >
             <p>{plan.intent === "paused" ? "已暂停" : plan.scheduleSummary}</p>
             <SourcePlanFields planId={plan.planId} writable={!readOnly} changed={settings.refetch} />
             <AutomationPlanLink planId={plan.planId} onNavigate={onNavigate} />

@@ -21,13 +21,19 @@ export function registerPublicHostCapabilities(
   registry: CapabilityRegistry,
   host: Pick<PublicHostConfigService, "configure" | "status">,
   keys: Pick<GatewayTokens, "list" | "create" | "revoke">,
-  view: { engineMode: HostAccessStatus["engineMode"]; mcp(): Pick<GatewayMcpStatus, "enabled" | "url">; sessionCurrent(caller: string, subject: string): boolean; countSessions(id: string): number },
+  view: {
+    engineMode: HostAccessStatus["engineMode"];
+    mcp(): Pick<GatewayMcpStatus, "enabled" | "url">;
+    sessionCurrent(caller: string, subject: string): boolean;
+    countSessions(id: string): number;
+  },
 ): void {
   const managed = { plugin: "kernel", exposable: false, defaultExposed: false, risk: "high" } as const;
   const empty = z.strictObject({});
   function authorize({ caller, subject }: CapabilityContext) {
     if (caller === "desktop") return;
-    if (!isWorkbenchCaller(caller) || !subject || !view.sessionCurrent(caller, subject)) throw errors.permissionDenied("Host 与访问");
+    if (!isWorkbenchCaller(caller) || !subject || !view.sessionCurrent(caller, subject))
+      throw errors.permissionDenied("Host 与访问");
   }
   registerKernelCapability(registry, {
     ...managed,
@@ -39,7 +45,12 @@ export function registerPublicHostCapabilities(
     handler: (context) => {
       authorize(context);
       const mcp = view.mcp();
-      return { listener: host.status(), engineMode: view.engineMode, mcpEnabled: mcp.enabled, localMcpUrl: context.caller === "desktop" && mcp.enabled ? mcp.url : null };
+      return {
+        listener: host.status(),
+        engineMode: view.engineMode,
+        mcpEnabled: mcp.enabled,
+        localMcpUrl: context.caller === "desktop" && mcp.enabled ? mcp.url : null,
+      };
     },
   });
   registerKernelCapability(registry, {

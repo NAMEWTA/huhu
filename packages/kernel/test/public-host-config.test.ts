@@ -1,4 +1,15 @@
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -7,7 +18,11 @@ import { endpointRootBinding, Vault } from "@huhu/vault";
 import { expect, onTestFinished, test } from "vitest";
 import { ipv6LoopbackText } from "./fixtures/http-response.js";
 import { closeHttp, listenHttp } from "../src/server/listen-http.js";
-import { PublicHostConfigService, type PublicHostOptions, type PublicHostStatus } from "../src/server/public-host-config.js";
+import {
+  PublicHostConfigService,
+  type PublicHostOptions,
+  type PublicHostStatus,
+} from "../src/server/public-host-config.js";
 
 const configured = { enabled: true, bind: "127.0.0.1", port: 0 } as const;
 
@@ -40,7 +55,11 @@ async function fixture(options: Partial<PublicHostOptions> = {}) {
 
   async function open(vaultRoot = root, config: { create?: boolean; readOnly?: boolean } = {}) {
     const vault = await Vault.open(vaultRoot, config);
-    const service = new PublicHostConfigService(vault, { assetRoot, handler: (_req, res) => res.end("public workbench"), ...options });
+    const service = new PublicHostConfigService(vault, {
+      assetRoot,
+      handler: (_req, res) => res.end("public workbench"),
+      ...options,
+    });
     let closed = false;
     const close = async () => {
       if (closed) return;
@@ -61,17 +80,33 @@ async function fixture(options: Partial<PublicHostOptions> = {}) {
 test("保存私有原子配置并与实际临时端口区分，重开仍按原请求绑定", async () => {
   const { root, vault, service, settings, open, close } = await fixture();
   expect(await service.start("optional")).toEqual({ requested: null, state: "stopped", reason: "not-configured" });
-  await expect(service.start("required")).rejects.toMatchObject({ code: "INVALID_INPUT", details: { reason: "not-configured" } });
+  await expect(service.start("required")).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    details: { reason: "not-configured" },
+  });
   const first = running(await service.configure({ ...configured, publicOrigin: "https://Example.COM:443/" }));
   const wanted = { ...configured, publicOrigin: "https://example.com" };
-  expect(first).toMatchObject({ requested: wanted, bind: "127.0.0.1", publicOrigin: wanted.publicOrigin, addresses: [{ url: url(first.port), interfaceName: null }] });
+  expect(first).toMatchObject({
+    requested: wanted,
+    bind: "127.0.0.1",
+    publicOrigin: wanted.publicOrigin,
+    addresses: [{ url: url(first.port), interfaceName: null }],
+  });
   expect(first.port).toBeGreaterThan(0);
   expect(await (await get(url(first.port))).text()).toBe("public workbench");
-  expect(JSON.parse(readFileSync(settings, "utf8"))).toEqual({ format: 1, vaultId: vault.id, rootBinding: endpointRootBinding(root), config: wanted });
+  expect(JSON.parse(readFileSync(settings, "utf8"))).toEqual({
+    format: 1,
+    vaultId: vault.id,
+    rootBinding: endpointRootBinding(root),
+    config: wanted,
+  });
   if (process.getuid) expect(statSync(settings).mode & 0o777).toBe(0o600);
   expect(readdirSync(vault.runtimeDir)).toEqual(["public-host.json"]);
   expect(await service.configure(wanted)).toEqual(first);
-  await expect(service.configure({ ...wanted, port: 10080 })).rejects.toMatchObject({ code: "INVALID_INPUT", details: { issues: [expect.objectContaining({ path: ["port"] })] } });
+  await expect(service.configure({ ...wanted, port: 10080 })).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    details: { issues: [expect.objectContaining({ path: ["port"] })] },
+  });
   expect(service.status()).toEqual(first);
   await expect(Vault.open(root)).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
 
@@ -86,7 +121,9 @@ test("保存私有原子配置并与实际临时端口区分，重开仍按原�
 
 test("前台参数仅覆盖指定字段，重启保留原监听和 HTTPS 反代设置", async () => {
   const { service, close, open } = await fixture();
-  const first = running(await service.configure({ ...configured, bind: "0.0.0.0", publicOrigin: "https://first.example" }));
+  const first = running(
+    await service.configure({ ...configured, bind: "0.0.0.0", publicOrigin: "https://first.example" }),
+  );
   await close();
   const next = await open();
   const second = running(await next.service.start("required", { publicOrigin: "https://second.example" }));
@@ -104,7 +141,11 @@ test("真实端口冲突不改分配目标，关闭公开代次保留其他监�
   onTestFinished(() => closeHttp(other));
   const original = running(await service.start("required", configured));
   const conflict = { ...configured, port };
-  expect(await service.configure(conflict)).toMatchObject({ requested: conflict, state: "error", reason: "port-in-use" });
+  expect(await service.configure(conflict)).toMatchObject({
+    requested: conflict,
+    state: "error",
+    reason: "port-in-use",
+  });
   expect(JSON.parse(readFileSync(settings, "utf8")).config).toEqual(conflict);
   await expect(get(url(original.port))).rejects.toThrow();
   await expect(service.start("required")).rejects.toMatchObject({ details: { reason: "port-in-use" } });
@@ -117,7 +158,11 @@ test("真实端口冲突不改分配目标，关闭公开代次保留其他监�
 test("只接受配置的 IP，不回退到其他地址", async () => {
   const { service } = await fixture();
   const unavailable = { ...configured, bind: "192.0.2.170" };
-  expect(await service.start("optional", unavailable)).toMatchObject({ requested: unavailable, state: "error", reason: "address-unavailable" });
+  expect(await service.start("optional", unavailable)).toMatchObject({
+    requested: unavailable,
+    state: "error",
+    reason: "address-unavailable",
+  });
 });
 
 test("IPv6 实际绑定不报告 IPv4 地址", async ({ skip }) => {
@@ -137,47 +182,62 @@ test("已保存请求在资源缺失时进入失败状态，资源恢复后重�
   const first = running(await service.configure(configured));
   const index = path.join(assetRoot, "index.html");
   renameSync(index, `${index}.saved`);
-  expect(await service.start("optional")).toMatchObject({ requested: configured, state: "error", reason: "assets-unavailable" });
+  expect(await service.start("optional")).toMatchObject({
+    requested: configured,
+    state: "error",
+    reason: "assets-unavailable",
+  });
   await expect(get(url(first.port))).rejects.toThrow();
   await expect(service.start("required")).rejects.toMatchObject({ details: { reason: "assets-unavailable" } });
   renameSync(`${index}.saved`, index);
   const restored = running(await service.start("required"));
   expect(restored.generation).not.toBe(first.generation);
   const disabled = { ...configured, enabled: false };
-  expect(await service.configure(disabled)).toMatchObject({ requested: disabled, state: "stopped", reason: "disabled" });
+  expect(await service.configure(disabled)).toMatchObject({
+    requested: disabled,
+    state: "stopped",
+    reason: "disabled",
+  });
   await expect(service.start("required")).rejects.toMatchObject({ details: { reason: "disabled" } });
 });
 
-test.each(["index-Workshop7.js", "workbench-Run91.css"])("保留 Vite index 但缺少直接引用的 %s 时，optional 和 required 启动均失败直到恢复", async (missing) => {
-  const { service, assetRoot } = await fixture();
-  const index = path.join(assetRoot, "index.html");
-  const assets = path.join(assetRoot, "assets");
-  mkdirSync(assets);
-  writeFileSync(
-    index,
-    `<!doctype html>
+test.each(["index-Workshop7.js", "workbench-Run91.css"])(
+  "保留 Vite index 但缺少直接引用的 %s 时，optional 和 required 启动均失败直到恢复",
+  async (missing) => {
+    const { service, assetRoot } = await fixture();
+    const index = path.join(assetRoot, "index.html");
+    const assets = path.join(assetRoot, "assets");
+    mkdirSync(assets);
+    writeFileSync(
+      index,
+      `<!doctype html>
     <script type="module" crossorigin src="/assets/index-Workshop7.js"></script>
     <link href='./assets/workbench-Run91.css?rev=1' crossorigin rel="stylesheet">
     <link rel="modulepreload" href="/assets/preload-only.js">
     <link rel="icon" href="/assets/favicon.svg">
     <!-- <script src="/assets/commented.js"></script> -->`,
-  );
-  writeFileSync(path.join(assets, "index-Workshop7.js"), "export {};");
-  writeFileSync(path.join(assets, "workbench-Run91.css"), "body {} ");
-  const first = running(await service.configure(configured));
-  const file = path.join(assets, missing);
-  renameSync(file, `${file}.saved`);
-  expect(statSync(index).isFile()).toBe(true);
+    );
+    writeFileSync(path.join(assets, "index-Workshop7.js"), "export {};");
+    writeFileSync(path.join(assets, "workbench-Run91.css"), "body {} ");
+    const first = running(await service.configure(configured));
+    const file = path.join(assets, missing);
+    renameSync(file, `${file}.saved`);
+    expect(statSync(index).isFile()).toBe(true);
 
-  expect(await service.start("optional")).toMatchObject({ requested: configured, state: "error", reason: "assets-unavailable" });
-  await expect(service.start("required")).rejects.toMatchObject({ details: { reason: "assets-unavailable" } });
-  await expect(get(url(first.port))).rejects.toThrow();
+    expect(await service.start("optional")).toMatchObject({
+      requested: configured,
+      state: "error",
+      reason: "assets-unavailable",
+    });
+    await expect(service.start("required")).rejects.toMatchObject({ details: { reason: "assets-unavailable" } });
+    await expect(get(url(first.port))).rejects.toThrow();
 
-  renameSync(`${file}.saved`, file);
-  const restored = running(await service.start("required"));
-  expect(restored.generation).not.toBe(first.generation);
-  expect(await (await get(url(restored.port))).text()).toBe("public workbench");
-});
+    renameSync(`${file}.saved`, file);
+    const restored = running(await service.start("required"));
+    expect(restored.generation).not.toBe(first.generation);
+    expect(await (await get(url(restored.port))).text()).toBe("public workbench");
+  },
+);
 
 test("绑定回调失败释放真实端口，清退回调失败也释放连接", async () => {
   let port = 0;
@@ -239,29 +299,47 @@ test("只读实例报告保存的请求和不可用原因，不能改写配置",
   const saved = readFileSync(settings);
   await close();
   const readOnly = await open(root, { readOnly: true });
-  expect(await readOnly.service.start("optional")).toMatchObject({ requested: configured, state: "error", reason: "read-only" });
-  await expect(readOnly.service.start("required")).rejects.toMatchObject({ code: "READ_ONLY_VAULT", details: { reason: "read-only" } });
-  await expect(readOnly.service.configure({ ...configured, enabled: false })).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+  expect(await readOnly.service.start("optional")).toMatchObject({
+    requested: configured,
+    state: "error",
+    reason: "read-only",
+  });
+  await expect(readOnly.service.start("required")).rejects.toMatchObject({
+    code: "READ_ONLY_VAULT",
+    details: { reason: "read-only" },
+  });
+  await expect(readOnly.service.configure({ ...configured, enabled: false })).rejects.toMatchObject({
+    code: "READ_ONLY_VAULT",
+  });
   expect(readFileSync(settings)).toEqual(saved);
 });
 
-test.skipIf(process.getuid === undefined || process.getuid() === 0)("私有运行目录不可写时，已保存的 Host 配置也不能启动", async () => {
-  const { root, service, settings, open, close } = await fixture();
-  await service.configure(configured);
-  const saved = readFileSync(settings);
-  await close();
-  const reopened = await open(root);
-  const directory = reopened.vault.runtimeDir;
-  const originalMode = statSync(directory).mode & 0o777;
-  chmodSync(directory, 0o500);
-  try {
-    expect(await reopened.service.start("optional")).toMatchObject({ requested: configured, state: "error", reason: "settings-unavailable" });
-    await expect(reopened.service.start("required")).rejects.toMatchObject({ details: { reason: "settings-unavailable" } });
-    expect(readFileSync(settings)).toEqual(saved);
-  } finally {
-    chmodSync(directory, originalMode);
-  }
-});
+test.skipIf(process.getuid === undefined || process.getuid() === 0)(
+  "私有运行目录不可写时，已保存的 Host 配置也不能启动",
+  async () => {
+    const { root, service, settings, open, close } = await fixture();
+    await service.configure(configured);
+    const saved = readFileSync(settings);
+    await close();
+    const reopened = await open(root);
+    const directory = reopened.vault.runtimeDir;
+    const originalMode = statSync(directory).mode & 0o777;
+    chmodSync(directory, 0o500);
+    try {
+      expect(await reopened.service.start("optional")).toMatchObject({
+        requested: configured,
+        state: "error",
+        reason: "settings-unavailable",
+      });
+      await expect(reopened.service.start("required")).rejects.toMatchObject({
+        details: { reason: "settings-unavailable" },
+      });
+      expect(readFileSync(settings)).toEqual(saved);
+    } finally {
+      chmodSync(directory, originalMode);
+    }
+  },
+);
 
 test("同 ID 的物理副本不得沿用公开端口，显式配置只写副本", async () => {
   const { directory, root, vault, service, settings, open, close } = await fixture();
@@ -272,7 +350,11 @@ test("同 ID 的物理副本不得沿用公开端口，显式配置只写副本"
   cpSync(root, copiedRoot, { recursive: true });
   const copy = await open(copiedRoot);
   expect(copy.vault.id).toBe(vault.id);
-  expect(await copy.service.start("optional")).toMatchObject({ requested: null, state: "error", reason: "vault-mismatch" });
+  expect(await copy.service.start("optional")).toMatchObject({
+    requested: null,
+    state: "error",
+    reason: "vault-mismatch",
+  });
   await expect(copy.service.start("required")).rejects.toMatchObject({ details: { reason: "vault-mismatch" } });
   expect(readFileSync(copy.settings)).toEqual(original);
   expect((await copy.service.configure(configured)).state).toBe("running");
@@ -285,7 +367,9 @@ test("保存失败保留当前监听，损坏或权限过宽的配置不能启�
   const active = running(await service.configure(configured));
   renameSync(settings, `${settings}.saved`);
   mkdirSync(settings);
-  await expect(service.configure({ ...configured, enabled: false })).rejects.toMatchObject({ details: { reason: "settings-unavailable" } });
+  await expect(service.configure({ ...configured, enabled: false })).rejects.toMatchObject({
+    details: { reason: "settings-unavailable" },
+  });
   expect(service.status()).toEqual(active);
   expect(await (await get(url(active.port))).text()).toBe("public workbench");
   rmSync(settings, { recursive: true });
@@ -293,14 +377,22 @@ test("保存失败保留当前监听，损坏或权限过宽的配置不能启�
   const saved = readFileSync(settings);
   if (process.getuid) {
     chmodSync(settings, 0o644);
-    expect(await service.start("optional")).toMatchObject({ requested: null, state: "error", reason: "settings-unavailable" });
+    expect(await service.start("optional")).toMatchObject({
+      requested: null,
+      state: "error",
+      reason: "settings-unavailable",
+    });
     expect(readFileSync(settings)).toEqual(saved);
     chmodSync(settings, 0o600);
   }
   const unknownFormat = JSON.stringify({ ...JSON.parse(saved.toString("utf8")), format: 2 });
   for (const broken of [unknownFormat, "{broken\n"]) {
     writeFileSync(settings, broken);
-    expect(await service.start("optional")).toMatchObject({ requested: null, state: "error", reason: "settings-invalid" });
+    expect(await service.start("optional")).toMatchObject({
+      requested: null,
+      state: "error",
+      reason: "settings-invalid",
+    });
     expect(readFileSync(settings, "utf8")).toBe(broken);
   }
   await expect(get(url(active.port))).rejects.toThrow();

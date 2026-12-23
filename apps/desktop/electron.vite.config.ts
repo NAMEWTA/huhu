@@ -25,12 +25,32 @@ export default defineConfig({
       rollupOptions: {
         input: { index: "src/main/index.ts", engine: "../engine/src/main.ts", serve: "../engine/src/serve.ts" },
         // 原生模块和协议库由桌面运行时加载，工作区源码编入各自入口。
-        external: ["electron", "@napi-rs/keyring", "@parcel/watcher", "koffi", "bufferutil", "utf-8-validate", "cpu-features", "ssh2", "imapflow", "nodemailer/lib/mail-composer", "nodemailer/lib/smtp-connection"],
+        external: [
+          "electron",
+          "@napi-rs/keyring",
+          "@parcel/watcher",
+          "koffi",
+          "bufferutil",
+          "utf-8-validate",
+          "cpu-features",
+          "ssh2",
+          "imapflow",
+          "nodemailer/lib/mail-composer",
+          "nodemailer/lib/smtp-connection",
+        ],
         output: { format: "es", entryFileNames: "[name].js" },
       },
     },
   },
-  preload: { build: { outDir: "out/preload", rollupOptions: { input: { index: "src/preload/index.ts" }, output: { format: "cjs", entryFileNames: "[name].cjs" } } } },
+  preload: {
+    build: {
+      outDir: "out/preload",
+      rollupOptions: {
+        input: { index: "src/preload/index.ts" },
+        output: { format: "cjs", entryFileNames: "[name].cjs" },
+      },
+    },
+  },
   renderer: {
     ...workbenchViteOptions(resolve(import.meta.dirname, "../..")),
     root: "src/renderer",

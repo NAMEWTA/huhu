@@ -5,7 +5,15 @@ declare global {
     huhuHost: {
       appMenu: import("@huhu/workbench").AppMenuHost;
       windowChrome?: import("@huhu/workbench").WindowChromeHost;
-      appInfo(): Promise<{ name: string; version: string; platform: string; arch: string; electron: string; chrome: string; node: string }>;
+      appInfo(): Promise<{
+        name: string;
+        version: string;
+        platform: string;
+        arch: string;
+        electron: string;
+        chrome: string;
+        node: string;
+      }>;
       revealVault(): Promise<void>;
       openVaultFile(rel: string, reveal?: boolean): Promise<"opened" | "revealed" | "denied" | "missing" | "failed">;
       openExternal(url: string): Promise<boolean>;

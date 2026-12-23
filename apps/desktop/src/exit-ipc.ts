@@ -12,7 +12,14 @@ function isCount(value: unknown): value is number {
 }
 
 function isExitSaveSummary(value: unknown): value is ExitSaveSummary {
-  return value !== null && typeof value === "object" && "files" in value && "drafts" in value && isCount(value.files) && isCount(value.drafts);
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    "files" in value &&
+    "drafts" in value &&
+    isCount(value.files) &&
+    isCount(value.drafts)
+  );
 }
 
 export function isExitSaveOutcome(value: unknown): value is ExitSaveOutcome {
@@ -24,5 +31,7 @@ export function isExitSaveReceipt(value: unknown): value is ExitSaveReceipt {
 }
 
 export function exitSaveMessage({ files, drafts }: ExitSaveSummary): string {
-  return [files ? `已写入 ${files} 份文档。` : "", drafts ? `已保留 ${drafts} 份可恢复草稿。` : ""].filter(Boolean).join("");
+  return [files ? `已写入 ${files} 份文档。` : "", drafts ? `已保留 ${drafts} 份可恢复草稿。` : ""]
+    .filter(Boolean)
+    .join("");
 }

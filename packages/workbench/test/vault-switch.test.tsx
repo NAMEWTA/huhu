@@ -7,16 +7,27 @@ import { MotionProvider } from "@huhu/ui";
 import { VaultMenu } from "../src/shell/VaultMenu.js";
 import { VaultSwitchDialog } from "../src/shell/VaultSwitchDialog.js";
 import type { VaultHostState } from "../src/settings/host.js";
-import { bindVaultExitScope, collectDirtyDocs, registerDirtyDoc, registerFlusher, runFlushers } from "../src/state/flushers.js";
+import {
+  bindVaultExitScope,
+  collectDirtyDocs,
+  registerDirtyDoc,
+  registerFlusher,
+  runFlushers,
+} from "../src/state/flushers.js";
 
 const fixture = vi.hoisted(() => ({ backup: false, call: vi.fn(), open: vi.fn(), close: vi.fn(), state: vi.fn() }));
 vi.mock("../src/engine-client/react.js", () => ({
   useOptionalEngine: () => ({ call: fixture.call }),
   useEngine: () => ({ call: fixture.call }),
-  useCapability: (name: string) => ({ data: name === "settings.get" ? { storage: { promptBackupBeforeClose: fixture.backup } } : [], error: null }),
+  useCapability: (name: string) => ({
+    data: name === "settings.get" ? { storage: { promptBackupBeforeClose: fixture.backup } } : [],
+    error: null,
+  }),
 }));
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(host: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -67,7 +78,9 @@ test("资料库菜单按组保留最近项和路径，选择只在浮层退出�
   const onSwitch = vi.fn();
   await act(() => root.render(<VaultMenu vaultName={current.name} onSwitch={onSwitch} />));
   const trigger = button("vault-name");
-  await act(async () => trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })));
+  await act(async () =>
+    trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })),
+  );
   const menu = document.querySelector('[data-testid="vault-menu"]')!;
   const group = menu.querySelector('[role="group"]')!;
   expect(document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent).toBe("最近打开的资料库");
@@ -103,7 +116,13 @@ test("干净资料库在备份策略就绪后直接切换，无需挂载确认�
 test("有未保存内容时先等选择，保留草稿再切换", async () => {
   const keepDraft = vi.fn(async () => undefined);
   const save = vi.fn(async () => true);
-  const unregister = registerDirtyDoc({ label: "第一份文档", isDirty: () => true, drain: async () => undefined, keepDraft, save });
+  const unregister = registerDirtyDoc({
+    label: "第一份文档",
+    isDirty: () => true,
+    drain: async () => undefined,
+    keepDraft,
+    save,
+  });
   try {
     const opened = vi.fn();
     await mount(opened);
@@ -141,7 +160,13 @@ test("保留 A 草稿切到 B 后，B 的返回请求不会排空 A 的断开会
   const keepDraft = vi.fn(async () => undefined);
   const drain = vi.fn(async () => undefined);
   const flush = vi.fn(async () => "draft" as const);
-  const unregister = registerDirtyDoc({ label: "A 的草稿", isDirty: () => true, drain, keepDraft, save: async () => false });
+  const unregister = registerDirtyDoc({
+    label: "A 的草稿",
+    isDirty: () => true,
+    drain,
+    keepDraft,
+    save: async () => false,
+  });
   const unregisterFlush = registerFlusher(flush);
   try {
     const switched = vi.fn();
@@ -190,11 +215,23 @@ test("旧资料库在途的检查结束时，不会读取下一库的脏稿", as
   const hold = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const unregisterA = registerDirtyDoc({ label: "A 的草稿", drain: () => hold, isDirty: () => true, keepDraft: async () => undefined, save: async () => false });
+  const unregisterA = registerDirtyDoc({
+    label: "A 的草稿",
+    drain: () => hold,
+    isDirty: () => true,
+    keepDraft: async () => undefined,
+    save: async () => false,
+  });
   const stale = collectDirtyDocs();
   const assertion = expect(stale).rejects.toHaveProperty("name", "AbortError");
   const leaveB = bindVaultExitScope("desktop:B");
-  const unregisterB = registerDirtyDoc({ label: "B 的草稿", drain: async () => undefined, isDirty: () => true, keepDraft: async () => undefined, save: async () => false });
+  const unregisterB = registerDirtyDoc({
+    label: "B 的草稿",
+    drain: async () => undefined,
+    isDirty: () => true,
+    keepDraft: async () => undefined,
+    save: async () => false,
+  });
   try {
     release();
     await assertion;

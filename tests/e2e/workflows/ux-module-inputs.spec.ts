@@ -41,7 +41,15 @@ test("UX12 工作台逐模块输入走查", async ({ browserName: _browserName }
     const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "输入走查");
     for (const [host, width] of environments) {
       const narrow = width <= 820;
-      const page = host === "electron" ? desktop.page : await browser.newPage({ locale: "zh-CN", viewport: { width, height: 800 }, hasTouch: true, isMobile: narrow });
+      const page =
+        host === "electron"
+          ? desktop.page
+          : await browser.newPage({
+              locale: "zh-CN",
+              viewport: { width, height: 800 },
+              hasTouch: true,
+              isMobile: narrow,
+            });
       if (host === "electron") {
         const win = await desktop.app.browserWindow(page);
         await win.evaluate((native, w) => native.setContentSize(w, 800), width);
@@ -57,28 +65,58 @@ test("UX12 工作台逐模块输入走查", async ({ browserName: _browserName }
             await test.step(key, async () => {
               const drawer = page.getByTestId("workbench-drawer");
               if (narrow) await activate(page, page.getByTestId("workbench-nav-button"), input);
-              const target = narrow ? drawer.getByTestId("rail-module-" + id) : page.locator('[data-region="rail"] [data-module-id="' + id + '"]');
+              const target = narrow
+                ? drawer.getByTestId("rail-module-" + id)
+                : page.locator('[data-region="rail"] [data-module-id="' + id + '"]');
               if (cdp) {
                 await expect(target).toBeVisible();
                 await target.scrollIntoViewIfNeeded();
                 const box = await target.boundingBox();
                 if (!box) throw new Error(key);
-                await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
+                await cdp.send("Input.dispatchTouchEvent", {
+                  type: "touchStart",
+                  touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+                });
                 await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
               } else await activate(page, target, input);
               if (narrow) await expect(drawer).toBeHidden();
-              const surface = page.getByTestId(id === "mail" ? "mail-workspace" : id + "-module").filter({ visible: true });
+              const surface = page
+                .getByTestId(id === "mail" ? "mail-workspace" : id + "-module")
+                .filter({ visible: true });
               await expect(surface).toBeVisible();
               await expect(surface).toContainText(/\S/);
               if (!narrow) await expect(target).toHaveAttribute("aria-current", "page");
               const notes = page.getByRole("dialog", { name: "笔记列表" });
               if (narrow && id === "notes") await expect(notes).toBeVisible();
               await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
-              await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime)).length)).toBe(0);
+              await expect
+                .poll(() =>
+                  page.evaluate(
+                    () =>
+                      document
+                        .getAnimations()
+                        .filter(
+                          (animation) =>
+                            animation.playState === "running" &&
+                            Number.isFinite(animation.effect?.getComputedTiming().endTime),
+                        ).length,
+                  ),
+                )
+                .toBe(0);
               await page.screenshot({ path: info.outputPath(key + ".png") });
               await appendFile(
                 info.outputPath("inputs.jsonl"),
-                JSON.stringify({ host, width, input, id, document: await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth, focus: document.activeElement?.tagName })) }) + "\n",
+                JSON.stringify({
+                  host,
+                  width,
+                  input,
+                  id,
+                  document: await page.evaluate(() => ({
+                    width: innerWidth,
+                    scrollWidth: document.documentElement.scrollWidth,
+                    focus: document.activeElement?.tagName,
+                  })),
+                }) + "\n",
               );
               if (narrow && id === "notes") {
                 if (input === "keyboard") await page.keyboard.press("Escape");
@@ -121,7 +159,12 @@ for (const [host, width] of environments) {
       } else {
         const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "关键流程走查");
         browser = await chromium.launch();
-        page = await browser.newPage({ locale: "zh-CN", viewport: { width, height: 800 }, hasTouch: true, isMobile: narrow });
+        page = await browser.newPage({
+          locale: "zh-CN",
+          viewport: { width, height: 800 },
+          hasTouch: true,
+          isMobile: narrow,
+        });
         await connectWebWorkbench(page, access.link);
       }
       await page.bringToFront();
@@ -155,7 +198,12 @@ for (const [host, width] of environments) {
       await expect(row.getByRole("checkbox")).toBeChecked();
       await press(row.getByRole("button"));
       await expect(row).toHaveCount(0);
-      await press(page.locator("[data-sonner-toast]").filter({ hasText: "已移除「午间散步」" }).getByRole("button", { name: "撤销" }));
+      await press(
+        page
+          .locator("[data-sonner-toast]")
+          .filter({ hasText: "已移除「午间散步」" })
+          .getByRole("button", { name: "撤销" }),
+      );
       await expect(row.getByRole("checkbox")).toBeChecked();
       await expect(row).toContainText("午间散步");
       await row.scrollIntoViewIfNeeded();
@@ -191,7 +239,11 @@ for (const [host, width] of environments) {
         if (id === "homecli") await prepareHomecli(desktop.page, desktop.vault);
         const drawer = page.getByTestId("workbench-drawer");
         if (narrow) await press(page.getByTestId("workbench-nav-button"));
-        await press(narrow ? drawer.getByTestId("rail-module-" + id) : page.locator(`[data-region="rail"] [data-module-id="${id}"]`));
+        await press(
+          narrow
+            ? drawer.getByTestId("rail-module-" + id)
+            : page.locator(`[data-region="rail"] [data-module-id="${id}"]`),
+        );
         if (narrow) await expect(drawer).toBeHidden();
         const surface = page.getByTestId(id === "mail" ? "mail-workspace" : id + "-module").filter({ visible: true });
         await expect(surface).toBeVisible();
@@ -203,7 +255,8 @@ for (const [host, width] of environments) {
             if (event.isTrusted) counts.keyboard++;
           };
           const pointer = (event: PointerEvent) => {
-            if (event.isTrusted && (event.pointerType === "mouse" || event.pointerType === "touch")) counts[event.pointerType]++;
+            if (event.isTrusted && (event.pointerType === "mouse" || event.pointerType === "touch"))
+              counts[event.pointerType]++;
           };
           window.addEventListener("keydown", key, true);
           window.addEventListener("pointerdown", pointer, true);
@@ -217,14 +270,36 @@ for (const [host, width] of environments) {
         });
         let completed = false;
         try {
-          await keyflows[id]({ page, surface, owner: desktop.page, vault: desktop.vault, width, harnessCommit, press, capture });
-          await expect.poll(() => page.evaluate(() => [innerWidth, document.documentElement.scrollWidth])).toEqual([width, width]);
+          await keyflows[id]({
+            page,
+            surface,
+            owner: desktop.page,
+            vault: desktop.vault,
+            width,
+            harnessCommit,
+            press,
+            capture,
+          });
+          await expect
+            .poll(() => page.evaluate(() => [innerWidth, document.documentElement.scrollWidth]))
+            .toEqual([width, width]);
           expect(observations.length).toBeGreaterThan(0);
           completed = true;
         } finally {
           const events = await input.evaluate((counter) => counter.finish());
           await input.dispose();
-          const entry = { driver: "Playwright", harnessCommit, host, width, id, runtime, retry: info.retry, completed, events, observations };
+          const entry = {
+            driver: "Playwright",
+            harnessCommit,
+            host,
+            width,
+            id,
+            runtime,
+            retry: info.retry,
+            completed,
+            events,
+            observations,
+          };
           await appendFile(info.outputPath("keyflows.jsonl"), JSON.stringify(entry) + "\n");
         }
       });

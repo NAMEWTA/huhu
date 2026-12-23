@@ -1,7 +1,20 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ExecutionBinding } from "@huhu/contracts";
@@ -133,19 +146,44 @@ function setup(scenario: string, root = mkdtempSync(path.join(tmpdir(), "pi-disp
   const script = log + ".cjs";
   writeFileSync(script, fixture, { mode: 0o600 });
   const options = resolvePiOptions(
-    { root, binary: process.execPath, nodeBin: process.execPath, helper: path.resolve(import.meta.dirname, "../src/engine/pi-dispatch-helper.cjs"), home: path.join(root, "private"), fixtureArgs: [script, scenario, log] },
+    {
+      root,
+      binary: process.execPath,
+      nodeBin: process.execPath,
+      helper: path.resolve(import.meta.dirname, "../src/engine/pi-dispatch-helper.cjs"),
+      home: path.join(root, "private"),
+      fixtureArgs: [script, scenario, log],
+    },
     () => undefined,
   );
   const driver: ControlledProviderDriver = new PiDispatch(options, emptyAgentSettings);
   const journal = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []);
-  const identity = { vaultId: "vault", machineId: "machine", sessionId: "session", coreId: "core", attempt: randomUUID() };
+  const identity = {
+    vaultId: "vault",
+    machineId: "machine",
+    sessionId: "session",
+    coreId: "core",
+    attempt: randomUUID(),
+  };
   async function launch() {
     const plan = await driver.prepare({ model: "fixture/sample", effort: "high" });
     const [node, ...args] = driver.start(plan, identity);
     const address = "t1g5";
-    const child = spawn(node!, args, { cwd: root, windowsHide: true, stdio: "ignore", env: { ...process.env, HC_TERMINAL_ID: address } });
+    const child = spawn(node!, args, {
+      cwd: root,
+      windowsHide: true,
+      stdio: "ignore",
+      env: { ...process.env, HC_TERMINAL_ID: address },
+    });
     children.push({ child, log });
-    const session = { id: identity.sessionId, coreId: identity.coreId, attempt: identity.attempt, address, pid: child.pid!, generation: randomUUID() };
+    const session = {
+      id: identity.sessionId,
+      coreId: identity.coreId,
+      attempt: identity.attempt,
+      address,
+      pid: child.pid!,
+      generation: randomUUID(),
+    };
     const thread = () => driver.thread(identity.vaultId, identity.machineId, session);
     const failure = () => driver.startupFailure?.(identity.vaultId, identity.machineId, session);
     return { session, thread, failure, child, directory: path.dirname(args[1]!) };
@@ -182,12 +220,14 @@ async function begin(scenario: string, root?: string) {
     expect(() => connection!.submit(input)).toThrow();
   }
   const evidence = (binding = execution) => driver.reconcile(binding, session);
-  const reports = (binding = execution, stopId: string | null = null, mode?: "allow_no_update") => Array.from(driver.readPendingReports(binding, session, digest, mode, () => stopId));
+  const reports = (binding = execution, stopId: string | null = null, mode?: "allow_no_update") =>
+    Array.from(driver.readPendingReports(binding, session, digest, mode, () => stopId));
   async function question(ack = true) {
     await send();
     await expect.poll(() => reports().length, poll).toBe(1);
     const { receipt, acknowledge } = reports()[0]!;
-    if (receipt.kind !== "question" || receipt.payload.mode !== "native_deferred") throw new Error("missing Pi question");
+    if (receipt.kind !== "question" || receipt.payload.mode !== "native_deferred")
+      throw new Error("missing Pi question");
     expect(receipt.payload.options).toEqual(["甲", "乙"]);
     if (ack) {
       acknowledge({ stage: "agent_received", receipt: executionReceiptIdentity(receipt) });
@@ -205,8 +245,11 @@ it("允许经父目录别名新建私有根，拒绝根本身是链接", async (
   const target = path.join(root, "physical");
   mkdirSync(target, { mode: 0o700 });
   symlinkSync(target, alias, process.platform === "win32" ? "junction" : "dir");
-  const prepare = (base: string) => new PiDispatch({ ...options, root: base, home: path.join(base, "private") }, emptyAgentSettings).prepare({});
-  await expect(prepare(path.join(alias, "new"))).resolves.toMatchObject({ home: path.join(realpathSync(target), "new", "private") });
+  const prepare = (base: string) =>
+    new PiDispatch({ ...options, root: base, home: path.join(base, "private") }, emptyAgentSettings).prepare({});
+  await expect(prepare(path.join(alias, "new"))).resolves.toMatchObject({
+    home: path.join(realpathSync(target), "new", "private"),
+  });
   await expect(prepare(alias)).rejects.toMatchObject({ details: { reason: "controlled_home_unsafe" } });
 });
 
@@ -228,7 +271,9 @@ it.skipIf(process.platform === "win32")("接受组写的 npm 入口并锁定真�
 
 it("拒绝缺失 RPC、历史恢复、写审批、MCP 和重叠目录，启动前复核程序", async () => {
   const unsupported = setup("unsupported");
-  await expect(unsupported.driver.checkCapabilities({})).rejects.toMatchObject({ details: { reason: "pi_rpc_protocol_unsupported" } });
+  await expect(unsupported.driver.checkCapabilities({})).rejects.toMatchObject({
+    details: { reason: "pi_rpc_protocol_unsupported" },
+  });
   expect(readdirSync(path.join(unsupported.root, "pi-controls"))).toEqual([]);
   const { options, root, driver, identity, script } = setup("ok");
   expect(driver.modes).toEqual(["new", "existing"]);
@@ -267,7 +312,9 @@ it("首次受理、签名回执确认、同一线程续轮与防重投", async (
   await expect.poll(() => h.evidence()?.finished, poll).toBe(true);
   const proof = h.evidence()!.proof;
   expect(proof).toMatchObject({ execution: h.execution, inputSha256: digest });
-  expect(Array.from(h.driver.readPendingReports(h.execution, h.session, "0".repeat(64), undefined, () => null))).toEqual([]);
+  expect(
+    Array.from(h.driver.readPendingReports(h.execution, h.session, "0".repeat(64), undefined, () => null)),
+  ).toEqual([]);
   const [first] = h.reports();
   expect(first!.receipt).toMatchObject({ kind: "result", payload: { message: "done:1" } });
   first!.acknowledge({ stage: "agent_received", receipt: executionReceiptIdentity(first!.receipt) });
@@ -280,22 +327,27 @@ it("首次受理、签名回执确认、同一线程续轮与防重投", async (
   expect(h.reports(next)[0]?.receipt).toMatchObject({ kind: "result", payload: { message: "done:2" } });
   expect(h.journal()).toEqual(["prompt", "prompt"]);
   expect(h.evidence()?.proof).toEqual(proof);
-  const file = readdirSync(h.directory).find((f) => f.endsWith("-receipt.json") && readFileSync(path.join(h.directory, f), "utf8").includes(proof.id))!;
+  const file = readdirSync(h.directory).find(
+    (f) => f.endsWith("-receipt.json") && readFileSync(path.join(h.directory, f), "utf8").includes(proof.id),
+  )!;
   const target = path.join(h.directory, file);
   writeFileSync(target, readFileSync(target, "utf8").replace(proof.id, "0".repeat(64)));
   expect(h.evidence()).toBeNull();
   expect(h.evidence(next)?.finished).toBe(true);
 });
 
-it.each(["queued", "ack", "wrong-id", "mismatch", "lost"])("仅排队、无关联或写后断线不能受理或重发 — %s", async (scenario) => {
-  const h = await begin(scenario);
-  await h.send();
-  await expect.poll(() => h.thread()?.canContinue, poll).toBe(false);
-  expect(h.evidence()).toBeNull();
-  expect(h.reports()).toEqual([]);
-  expect(await h.driver.submit(h.execution, h.session, signal)).toBeNull();
-  expect(h.journal()).toEqual(["prompt"]);
-});
+it.each(["queued", "ack", "wrong-id", "mismatch", "lost"])(
+  "仅排队、无关联或写后断线不能受理或重发 — %s",
+  async (scenario) => {
+    const h = await begin(scenario);
+    await h.send();
+    await expect.poll(() => h.thread()?.canContinue, poll).toBe(false);
+    expect(h.evidence()).toBeNull();
+    expect(h.reports()).toEqual([]);
+    expect(await h.driver.submit(h.execution, h.session, signal)).toBeNull();
+    expect(h.journal()).toEqual(["prompt"]);
+  },
+);
 
 it("重复提问和重复回答仅消费一次，必须观察原工具结果", async () => {
   const h = await begin("ask");
@@ -381,7 +433,10 @@ it.each(["ask", "abort-ack"])("停止等待中的 Pi，只认同轮中断证据 
     expect(h.reports(h.execution, stop.stopId)).toEqual([]);
   } else {
     await expect.poll(() => h.evidence()?.terminalStatus, poll).toBe("interrupted");
-    expect(h.reports(h.execution, stop.stopId)[0]?.receipt).toMatchObject({ kind: "failed", payload: { message: "用户已停止 Pi 执行" } });
+    expect(h.reports(h.execution, stop.stopId)[0]?.receipt).toMatchObject({
+      kind: "failed",
+      payload: { message: "用户已停止 Pi 执行" },
+    });
     expect(h.reports()[0]?.receipt).toMatchObject({ kind: "failed", payload: { message: "Pi 执行被外部中断" } });
   }
   expect(h.journal()).toEqual(["prompt", "abort"]);

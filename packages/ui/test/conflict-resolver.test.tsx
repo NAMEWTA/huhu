@@ -16,8 +16,14 @@ test("字段对比仅显示差异，完整草稿的抢救、取消和重提由�
   const onCopy = vi.fn().mockResolvedValue(true);
   const { host } = await renderUi(<ConflictResolver {...{ fields, onCancel, onResubmit, onCopy }} />);
   const table = host.querySelector("table")!;
-  expect([...table.querySelectorAll('[scope="col"]')].map((cell) => cell.textContent)).toEqual(["字段", "本地修改", "最新版本"]);
-  expect([...table.querySelectorAll("tbody tr")].map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
+  expect([...table.querySelectorAll('[scope="col"]')].map((cell) => cell.textContent)).toEqual([
+    "字段",
+    "本地修改",
+    "最新版本",
+  ]);
+  expect(
+    [...table.querySelectorAll("tbody tr")].map((row) => [...row.children].map((cell) => cell.textContent)),
+  ).toEqual([
     ["标题", "本地标题", "更新后的标题"],
     ["说明", "第一行\n第二行", "空值"],
   ]);
@@ -36,7 +42,9 @@ test("字段对比仅显示差异，完整草稿的抢救、取消和重提由�
 
 test("重提中保留复制入口，拒绝复制不会报告成功或重复提交", async () => {
   const onResubmit = vi.fn();
-  const { host } = await renderUi(<ConflictResolver fields={fields} loading onCancel={vi.fn()} onCopy={() => false} onResubmit={onResubmit} />);
+  const { host } = await renderUi(
+    <ConflictResolver fields={fields} loading onCancel={vi.fn()} onCopy={() => false} onResubmit={onResubmit} />,
+  );
   await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="复制本地修改"]')!.click());
   expect(host.querySelector('[role="status"]')?.textContent).toContain("复制失败");
   host.querySelector<HTMLButtonElement>(".hu-btn-primary")!.click();

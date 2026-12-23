@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { AutomationExecutionReceiptSchema, HuhuError, KNOWLEDGE_CAPABILITY_CONTRACTS as contracts, errors } from "@huhu/contracts";
+import {
+  AutomationExecutionReceiptSchema,
+  HuhuError,
+  KNOWLEDGE_CAPABILITY_CONTRACTS as contracts,
+  errors,
+} from "@huhu/contracts";
 import { z } from "zod";
 import { knowledgeRecordStep, readKnowledgeRecord } from "./catalog.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
@@ -55,16 +60,38 @@ export class MaintenanceWork {
   }
 
   private dayUsage(view: KnowledgeSnapshot, day: string) {
-    return view.entries(usagePrefix + day + "/").reduce((total, path) => total + readKnowledgeRecord(view, path, charge)!.data.tokens, 0);
+    return view
+      .entries(usagePrefix + day + "/")
+      .reduce((total, path) => total + readKnowledgeRecord(view, path, charge)!.data.tokens, 0);
   }
 
   async idle(view: KnowledgeSnapshot, occurrence: string, reason: string, dailyLimit: number, current: () => boolean) {
     const updatedAt = date(this.now());
-    const usage = { maxTokens: 0, dailyLimit, dayTokens: this.dayUsage(view, updatedAt.slice(0, 10)), chargedTokens: 0, calls: 0 };
-    await this.writeResult(view, occurrence, { state: "no-op", updatedAt, maintenance: { attempt: 0, usage, changes: [], reason } }, [], current);
+    const usage = {
+      maxTokens: 0,
+      dailyLimit,
+      dayTokens: this.dayUsage(view, updatedAt.slice(0, 10)),
+      chargedTokens: 0,
+      calls: 0,
+    };
+    await this.writeResult(
+      view,
+      occurrence,
+      { state: "no-op", updatedAt, maintenance: { attempt: 0, usage, changes: [], reason } },
+      [],
+      current,
+    );
   }
 
-  async claim(view: KnowledgeSnapshot, key: string, occurrence: string, dailyLimit: number, requested: number, current: () => boolean, pin?: Write) {
+  async claim(
+    view: KnowledgeSnapshot,
+    key: string,
+    occurrence: string,
+    dailyLimit: number,
+    requested: number,
+    current: () => boolean,
+    pin?: Write,
+  ) {
     const prior = readKnowledgeRecord(view, workPath(key), workShape);
     const now = this.now();
     const day = date(now).slice(0, 10);
@@ -76,35 +103,74 @@ export class MaintenanceWork {
       await this.writeResult(
         view,
         occurrence,
-        { state: "dead-letter", updatedAt: date(now), ...(pin && { batch: { id: key, completedAt: null, operations: 0, modelCalls: 0 } }), maintenance: { attempt: prior.data.attempt, usage, changes: [], reason: "lease-exhausted" } },
+        {
+          state: "dead-letter",
+          updatedAt: date(now),
+          ...(pin && { batch: { id: key, completedAt: null, operations: 0, modelCalls: 0 } }),
+          maintenance: { attempt: prior.data.attempt, usage, changes: [], reason: "lease-exhausted" },
+        },
         [knowledgeRecordStep(workPath(key), { ...prior.data, state: "dead-letter", until: 0 }, prior.version)],
         current,
       );
       return;
     }
-    const work: Work = { key, token: randomUUID(), ...epoch(view), attempt: (prior?.data.attempt ?? 0) + 1, state: "leased", until: now + 45_000 };
+    const work: Work = {
+      key,
+      token: randomUUID(),
+      ...epoch(view),
+      attempt: (prior?.data.attempt ?? 0) + 1,
+      state: "leased",
+      until: now + 45_000,
+    };
     const costPath = usagePrefix + day + "/" + work.token + ".json";
     await this.writer.commit({
       expectedCommitSeq: view.commitSeq,
       expectedEpochs: epoch(view),
       intentKey: "maintenance-lease:" + work.token,
       fingerprint: maintenanceFingerprint(work),
-      writes: [...(pin ? [pin] : []), knowledgeRecordStep(workPath(key), work, prior?.version ?? null), knowledgeRecordStep(costPath, { tokens: maxTokens }, null)],
+      writes: [
+        ...(pin ? [pin] : []),
+        knowledgeRecordStep(workPath(key), work, prior?.version ?? null),
+        knowledgeRecordStep(costPath, { tokens: maxTokens }, null),
+      ],
       fence: () => {
         if (!current()) throw errors.permissionDenied("整理发生已取消");
       },
     });
-    return { work, costPath, usage, archive: !!pin, spent: { calls: 0, chargedTokens: 0, maxTokens: 0 }, view: this.writer.snapshot(), occurrence };
+    return {
+      work,
+      costPath,
+      usage,
+      archive: !!pin,
+      spent: { calls: 0, chargedTokens: 0, maxTokens: 0 },
+      view: this.writer.snapshot(),
+      occurrence,
+    };
   }
 
   /** Save only a verified sub-batch. No active document or consumption is advanced here. */
-  async advance(lease: NonNullable<Awaited<ReturnType<MaintenanceWork["claim"]>>>, step: Write, spent: Pick<MaintenanceUsage, "calls" | "chargedTokens">, requested: number, current: () => boolean) {
+  async advance(
+    lease: NonNullable<Awaited<ReturnType<MaintenanceWork["claim"]>>>,
+    step: Write,
+    spent: Pick<MaintenanceUsage, "calls" | "chargedTokens">,
+    requested: number,
+    current: () => boolean,
+  ) {
     const { view, work, usage } = lease;
     const stored = readKnowledgeRecord(view, workPath(work.key), workShape);
     const now = this.now();
-    if (!stored || stored.data.token !== work.token || stored.data.state !== "leased" || now >= work.until || !current()) throw errors.versionConflict(work.key);
+    if (
+      !stored ||
+      stored.data.token !== work.token ||
+      stored.data.state !== "leased" ||
+      now >= work.until ||
+      !current()
+    )
+      throw errors.versionConflict(work.key);
     const day = date(now).slice(0, 10);
-    const dayTokens = this.dayUsage(view, day) + (lease.costPath.startsWith(usagePrefix + day + "/") ? spent.chargedTokens - usage.maxTokens : 0);
+    const dayTokens =
+      this.dayUsage(view, day) +
+      (lease.costPath.startsWith(usagePrefix + day + "/") ? spent.chargedTokens - usage.maxTokens : 0);
     const maxTokens = Math.min(requested, Math.max(0, usage.dailyLimit - dayTokens));
     const next = { ...work, until: now + 45_000 };
     const costPath = usagePrefix + day + "/" + randomUUID() + ".json";
@@ -149,15 +215,32 @@ export class MaintenanceWork {
     const success = state === "committed" || state === "no-op";
     const view = success ? lease.view : this.writer.snapshot();
     const stored = readKnowledgeRecord(view, workPath(lease.work.key), workShape);
-    if (!stored || stored.data.token !== lease.work.token || stored.data.state !== "leased" || this.now() >= stored.data.until) return;
+    if (
+      !stored ||
+      stored.data.token !== lease.work.token ||
+      stored.data.state !== "leased" ||
+      this.now() >= stored.data.until
+    )
+      return;
     const waiting = state === "blocked" && reason === "daily-budget" && usage.calls === 0 && usage.chargedTokens === 0;
     const attempt = stored.data.attempt - Number(waiting || state === "cancelled");
     const failed = state === "dead-letter" || (state === "retry" && attempt >= 3);
-    const retryAt = waiting ? (Math.floor(this.now() / 86_400_000) + 1) * 86_400_000 : !success && !failed && state !== "cancelled" ? this.now() + 15_000 * 2 ** (attempt - 1) : 0;
+    const retryAt = waiting
+      ? (Math.floor(this.now() / 86_400_000) + 1) * 86_400_000
+      : !success && !failed && state !== "cancelled"
+        ? this.now() + 15_000 * 2 ** (attempt - 1)
+        : 0;
     const result: MaintenanceResult = {
       state: failed ? "dead-letter" : state,
       updatedAt: date(this.now()),
-      ...(lease.archive && { batch: { id: lease.work.key, completedAt: success ? completedAt : null, operations: changes.length, modelCalls: lease.spent.calls + usage.calls } }),
+      ...(lease.archive && {
+        batch: {
+          id: lease.work.key,
+          completedAt: success ? completedAt : null,
+          operations: changes.length,
+          modelCalls: lease.spent.calls + usage.calls,
+        },
+      }),
       maintenance: {
         attempt,
         ...(retryAt && { retryAt: date(retryAt) }),
@@ -179,7 +262,20 @@ export class MaintenanceWork {
       [
         knowledgeRecordStep(
           workPath(lease.work.key),
-          { ...stored.data, attempt, state: success ? "done" : failed ? "dead-letter" : waiting ? "waiting-budget" : state === "cancelled" ? "cancelled" : "retry", until: retryAt },
+          {
+            ...stored.data,
+            attempt,
+            state: success
+              ? "done"
+              : failed
+                ? "dead-letter"
+                : waiting
+                  ? "waiting-budget"
+                  : state === "cancelled"
+                    ? "cancelled"
+                    : "retry",
+            until: retryAt,
+          },
           stored.version,
         ),
         knowledgeRecordStep(lease.costPath, { tokens: usage.chargedTokens }, view.read(lease.costPath)!.version),
@@ -192,7 +288,15 @@ export class MaintenanceWork {
     return result;
   }
 
-  private async writeResult(view: KnowledgeSnapshot, occurrence: string, result: MaintenanceResult, writes: readonly Write[], current: () => boolean, validate?: (phase: "writing" | "finalizing") => void, removes: readonly string[] = []) {
+  private async writeResult(
+    view: KnowledgeSnapshot,
+    occurrence: string,
+    result: MaintenanceResult,
+    writes: readonly Write[],
+    current: () => boolean,
+    validate?: (phase: "writing" | "finalizing") => void,
+    removes: readonly string[] = [],
+  ) {
     const path = resultPath(occurrence);
     await this.writer.commit({
       expectedCommitSeq: view.commitSeq,

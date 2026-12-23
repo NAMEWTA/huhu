@@ -24,16 +24,29 @@ export interface HealthCheck {
   status: "ok" | "warning" | "error";
   detail: string;
   /** 界面可直接渲染的修复入口。 */
-  action?: { label: string; target: string; /** 有值时界面直接调用这个能力（如“重启 Core”），而不是跳转模块 */ capability?: string };
+  action?: {
+    label: string;
+    target: string;
+    /** 有值时界面直接调用这个能力（如“重启 Core”），而不是跳转模块 */ capability?: string;
+  };
 }
 
-const CheckDto = z.object({ id: z.string(), title: z.string(), status: z.enum(["ok", "warning", "error"]), detail: z.string(), action: z.object({ label: z.string(), target: z.string(), capability: z.string().optional() }).optional() });
+const CheckDto = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: z.enum(["ok", "warning", "error"]),
+  detail: z.string(),
+  action: z.object({ label: z.string(), target: z.string(), capability: z.string().optional() }).optional(),
+});
 
 const diagnosticModules = new Set(["任务", "笔记", "档案", "自动化", "插件", "同步", "远程"]);
 const eventStatuses = { success: "操作完成", error: "操作出错", neutral: "状态已更新" };
 const checkStatuses = { ok: "正常", warning: "需要检查", error: "检查失败" };
 
-function publicEvents(events: EventLog, query: { limit?: number | undefined; module?: string | undefined; query?: string | undefined }) {
+function publicEvents(
+  events: EventLog,
+  query: { limit?: number | undefined; module?: string | undefined; query?: string | undefined },
+) {
   const recent = events.list({ limit: 1000, module: query.module });
   const needle = query.query?.trim().toLowerCase();
   return recent
@@ -48,14 +61,27 @@ function publicChecks(checks: HealthCheck[]): HealthCheck[] {
 }
 
 /** 健康检查：只读，汇总各子系统的真实状态。 */
-export async function runHealth(d: HealthDeps): Promise<{ overall: "ok" | "warning" | "error"; checks: HealthCheck[] }> {
+export async function runHealth(
+  d: HealthDeps,
+): Promise<{ overall: "ok" | "warning" | "error"; checks: HealthCheck[] }> {
   const checks: HealthCheck[] = [];
   const plugins = d.plugins.list();
   const failed = plugins.filter((p) => p.runtimeState === "failed");
   checks.push(
     failed.length === 0
-      ? { id: "plugins", title: "插件", status: "ok", detail: `${plugins.filter((p) => p.runtimeState === "active").length} 个插件运行正常` }
-      : { id: "plugins", title: "插件", status: "error", detail: failed.map((p) => `${p.id}：${p.error ?? "启动失败"}`).join("；"), action: { label: "打开插件中心", target: "plugins" } },
+      ? {
+          id: "plugins",
+          title: "插件",
+          status: "ok",
+          detail: `${plugins.filter((p) => p.runtimeState === "active").length} 个插件运行正常`,
+        }
+      : {
+          id: "plugins",
+          title: "插件",
+          status: "error",
+          detail: failed.map((p) => `${p.id}：${p.error ?? "启动失败"}`).join("；"),
+          action: { label: "打开插件中心", target: "plugins" },
+        },
   );
   const problems = d.fileProblems();
   checks.push(
@@ -71,15 +97,35 @@ export async function runHealth(d: HealthDeps): Promise<{ overall: "ok" | "warni
             .join("；")}`,
         },
   );
-  checks.push({ id: "index", title: "索引", status: d.index.indexing ? "warning" : "ok", detail: d.index.indexing ? "正在建立索引" : `已索引 ${d.index.counts()["files"] ?? 0} 个文件` });
+  checks.push({
+    id: "index",
+    title: "索引",
+    status: d.index.indexing ? "warning" : "ok",
+    detail: d.index.indexing ? "正在建立索引" : `已索引 ${d.index.counts()["files"] ?? 0} 个文件`,
+  });
   checks.push(
     d.watcherMode() === "native"
       ? { id: "watcher", title: "文件监听", status: "ok", detail: "使用系统原生监听" }
-      : { id: "watcher", title: "文件监听", status: "warning", detail: "原生监听不可用，已回退为每 30 秒轮询（外部修改可能延迟出现）" },
+      : {
+          id: "watcher",
+          title: "文件监听",
+          status: "warning",
+          detail: "原生监听不可用，已回退为每 30 秒轮询（外部修改可能延迟出现）",
+        },
   );
-  if (d.vault.readOnly) checks.push({ id: "readonly", title: "Vault 模式", status: "warning", detail: "以只读方式打开，对笔记等 Vault 文件的写入都会被拒绝" });
+  if (d.vault.readOnly)
+    checks.push({
+      id: "readonly",
+      title: "Vault 模式",
+      status: "warning",
+      detail: "以只读方式打开，对笔记等 Vault 文件的写入都会被拒绝",
+    });
   checks.push(...((await d.extra?.()) ?? []));
-  const overall = checks.some((c) => c.status === "error") ? "error" : checks.some((c) => c.status === "warning") ? "warning" : "ok";
+  const overall = checks.some((c) => c.status === "error")
+    ? "error"
+    : checks.some((c) => c.status === "warning")
+      ? "warning"
+      : "ok";
   return { overall, checks };
 }
 
@@ -94,7 +140,9 @@ export function registerHealthCapabilities(registry: CapabilityRegistry, d: Heal
     output: z.object({ overall: z.enum(["ok", "warning", "error"]), checks: z.array(CheckDto) }),
     handler: async ({ caller, knowledge }) => {
       const result = await runHealth(d);
-      return isWorkbenchCaller(caller) && !knowledge?.deniesBulk ? result : { ...result, checks: publicChecks(result.checks) };
+      return isWorkbenchCaller(caller) && !knowledge?.deniesBulk
+        ? result
+        : { ...result, checks: publicChecks(result.checks) };
     },
   });
   const off2 = d.events
@@ -105,14 +153,32 @@ export function registerHealthCapabilities(registry: CapabilityRegistry, d: Heal
         risk: "high",
         exposable: true,
         defaultExposed: false,
-        input: z.object({ limit: z.number().int().min(1).max(1000).optional(), module: z.string().optional(), query: z.string().optional() }),
-        output: z.object({ events: z.array(z.object({ id: z.string(), time: z.string(), module: z.string(), message: z.string(), tone: z.enum(["success", "error", "neutral"]) })), modules: z.array(z.string()) }),
+        input: z.object({
+          limit: z.number().int().min(1).max(1000).optional(),
+          module: z.string().optional(),
+          query: z.string().optional(),
+        }),
+        output: z.object({
+          events: z.array(
+            z.object({
+              id: z.string(),
+              time: z.string(),
+              module: z.string(),
+              message: z.string(),
+              tone: z.enum(["success", "error", "neutral"]),
+            }),
+          ),
+          modules: z.array(z.string()),
+        }),
         handler: ({ caller, knowledge }, i) =>
           knowledge?.deniesBulk
             ? { events: [], modules: [] }
             : isWorkbenchCaller(caller)
               ? { events: d.events!.list(i), modules: d.events!.modules() }
-              : { events: publicEvents(d.events!, i), modules: d.events!.modules().filter((module) => diagnosticModules.has(module)) },
+              : {
+                  events: publicEvents(d.events!, i),
+                  modules: d.events!.modules().filter((module) => diagnosticModules.has(module)),
+                },
       })
     : () => undefined;
   // 诊断包：只含版本 / 模块状态 / 检查结果 / 事件记录（事件里是面向用户的一行描述），由引擎生成，不含笔记正文与凭据值
@@ -127,7 +193,15 @@ export function registerHealthCapabilities(registry: CapabilityRegistry, d: Heal
     output: z.object({
       time: z.string(),
       vault: z.object({ id: z.string(), readOnly: z.boolean(), counts: z.record(z.string(), z.number()) }),
-      plugins: z.array(z.object({ id: z.string(), version: z.string(), runtimeState: PluginStatusSchema.shape.runtimeState, reasonCode: PluginStatusSchema.shape.reasonCode, error: z.string().optional() })),
+      plugins: z.array(
+        z.object({
+          id: z.string(),
+          version: z.string(),
+          runtimeState: PluginStatusSchema.shape.runtimeState,
+          reasonCode: PluginStatusSchema.shape.reasonCode,
+          error: z.string().optional(),
+        }),
+      ),
       overall: z.string(),
       checks: z.array(CheckDto),
       events: z.array(z.object({ time: z.string(), module: z.string(), message: z.string(), tone: z.string() })),
@@ -136,11 +210,21 @@ export function registerHealthCapabilities(registry: CapabilityRegistry, d: Heal
       if (knowledge?.deniesBulk) throw errors.permissionDenied("当前资料范围需要专用诊断导出");
       const workbench = isWorkbenchCaller(caller);
       const r = await runHealth(d);
-      const events = !d.events ? [] : workbench ? d.events.list({ limit: 500, module }) : publicEvents(d.events, { limit: 500, module });
+      const events = !d.events
+        ? []
+        : workbench
+          ? d.events.list({ limit: 500, module })
+          : publicEvents(d.events, { limit: 500, module });
       return {
         time: new Date().toISOString(),
         vault: { id: d.vault.id, readOnly: d.vault.readOnly, counts: d.index.counts() },
-        plugins: d.plugins.list().map(({ id, version, runtimeState, reasonCode, error }) => ({ id, version, runtimeState, reasonCode, ...(workbench && error && { error }) })),
+        plugins: d.plugins.list().map(({ id, version, runtimeState, reasonCode, error }) => ({
+          id,
+          version,
+          runtimeState,
+          reasonCode,
+          ...(workbench && error && { error }),
+        })),
         overall: r.overall,
         checks: workbench ? r.checks : publicChecks(r.checks),
         events: events.map(({ time, module, message, tone }) => ({ time, module, message, tone })),

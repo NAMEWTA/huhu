@@ -31,7 +31,10 @@ export const TaskFolderTreeSchema = z.strictObject({
 export type TaskFolderTree = z.infer<typeof TaskFolderTreeSchema>;
 
 const TreeVersion = { expectedTreeVersion: z.string().nullable().optional() };
-const Placement = z.union([z.strictObject({ order: TaskOrderSchema }), z.strictObject({ beforeId: TaskFolderIdSchema.nullable() })]);
+const Placement = z.union([
+  z.strictObject({ order: TaskOrderSchema }),
+  z.strictObject({ beforeId: TaskFolderIdSchema.nullable() }),
+]);
 export const CreateTaskFolderSchema = z.strictObject({
   ...TreeVersion,
   parentId: TaskFolderIdSchema.nullable(),
@@ -42,7 +45,11 @@ export const CreateTaskFolderSchema = z.strictObject({
 const Versioned = { id: TaskFolderIdSchema, expectedVersion: z.string().min(1), ...TreeVersion };
 export const UpdateTaskFolderSchema = z.strictObject({
   ...Versioned,
-  patch: z.strictObject({ name: TaskFolderNameSchema.optional(), icon: Icon.optional(), placement: Placement.optional() }),
+  patch: z.strictObject({
+    name: TaskFolderNameSchema.optional(),
+    icon: Icon.optional(),
+    placement: Placement.optional(),
+  }),
 });
 export const MoveTaskFolderSchema = z.strictObject({
   ...Versioned,

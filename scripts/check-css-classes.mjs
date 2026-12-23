@@ -10,7 +10,13 @@ import postcss from "postcss";
 import selectorParser from "postcss-selector-parser";
 import ts from "typescript";
 
-const prefixes = ["hu-", "shell-", "editor-", "is-", ...Object.values(builtinPluginMeta).map(({ cssPrefix }) => cssPrefix)];
+const prefixes = [
+  "hu-",
+  "shell-",
+  "editor-",
+  "is-",
+  ...Object.values(builtinPluginMeta).map(({ cssPrefix }) => cssPrefix),
+];
 export const hasCssClassPrefix = (name) => prefixes.some((prefix) => name.startsWith(prefix));
 
 if (import.meta.main) checkCssClasses();
@@ -24,9 +30,25 @@ function checkCssClasses() {
 
   const files = execSync("git ls-files -co --exclude-standard", { encoding: "utf8" })
     .split("\n")
-    .filter((f) => f && fs.existsSync(f) && !f.startsWith(".agents/") && !f.startsWith("temp/") && !f.includes("node_modules") && !f.startsWith("packages/editor/src/vendor/open-knowledge/") && f !== "packages/editor/src/ok/ok-globals.css");
+    .filter(
+      (f) =>
+        f &&
+        fs.existsSync(f) &&
+        !f.startsWith(".agents/") &&
+        !f.startsWith("temp/") &&
+        !f.includes("node_modules") &&
+        !f.startsWith("packages/editor/src/vendor/open-knowledge/") &&
+        f !== "packages/editor/src/ok/ok-globals.css",
+    );
   const cssFiles = files.filter((f) => f.endsWith(".css") && !f.includes("generated"));
-  const tsFiles = files.filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".d.ts") && !f.startsWith("tests/") && !/\/test\//.test(f) && !f.includes("/vendor/"));
+  const tsFiles = files.filter(
+    (f) =>
+      /\.tsx?$/.test(f) &&
+      !f.endsWith(".d.ts") &&
+      !f.startsWith("tests/") &&
+      !/\/test\//.test(f) &&
+      !f.includes("/vendor/"),
+  );
 
   const defined = new Set();
   const errors = [];
@@ -40,32 +62,54 @@ function checkCssClasses() {
           defined.add(n.value);
           const c = n.value;
           if (THIRD.test(c) || STATE.test(c) || hasCssClassPrefix(c) || allowed.has(c)) return;
-          errors.push(`${f}:${rule.source.start.line} 类名 .${c} 不符合前缀规则（共享组件 hu-，工作台 shell-，插件用插件前缀）；历史遗留请登记到 scripts/css-class-exceptions.json`);
+          errors.push(
+            `${f}:${rule.source.start.line} 类名 .${c} 不符合前缀规则（共享组件 hu-，工作台 shell-，插件用插件前缀）；历史遗留请登记到 scripts/css-class-exceptions.json`,
+          );
         }),
       ).processSync(rule.selector);
     });
   }
 
   const CALLS = new Set(["cn", "clsx", "classNames", "cx"]);
-  const isStr = (n) => ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n);
+  const isStr = (n) =>
+    ts.isStringLiteral(n) ||
+    ts.isNoSubstitutionTemplateLiteral(n) ||
+    ts.isTemplateHead(n) ||
+    ts.isTemplateMiddle(n) ||
+    ts.isTemplateTail(n);
   for (const f of tsFiles) {
     const src = fs.readFileSync(f, "utf8");
-    const sf = ts.createSourceFile(f, src, ts.ScriptTarget.Latest, true, f.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const sf = ts.createSourceFile(
+      f,
+      src,
+      ts.ScriptTarget.Latest,
+      true,
+      f.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    );
     const check = (n) => {
       if (isStr(n)) {
         for (const t of n.text.split(/\s+/)) {
           if (!t || t.endsWith("-") || !/^[A-Za-z_][\w-]*$/.test(t)) continue;
           if (defined.has(t) || THIRD.test(t) || STATE.test(t)) continue;
           // 只检查“看起来是我们的类名”的 token：带前缀者
-          if (hasCssClassPrefix(t) || allowed.has(t)) errors.push(`${f}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1} class 上下文里的 "${t}" 在 CSS 里没有定义`);
+          if (hasCssClassPrefix(t) || allowed.has(t))
+            errors.push(
+              `${f}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1} class 上下文里的 "${t}" 在 CSS 里没有定义`,
+            );
         }
       }
       ts.forEachChild(n, check);
     };
     const callee = (e) => (ts.isIdentifier(e) ? e.text : ts.isPropertyAccessExpression(e) ? e.name.text : "");
     const visit = (n) => {
-      if (ts.isJsxAttribute(n) && ["className", "class"].includes(n.name.getText()) && n.initializer) check(n.initializer);
-      else if (ts.isCallExpression(n) && (CALLS.has(callee(n.expression)) || /classList\.(add|remove|toggle|contains|replace)$/.test(n.expression.getText()))) n.arguments.forEach(check);
+      if (ts.isJsxAttribute(n) && ["className", "class"].includes(n.name.getText()) && n.initializer)
+        check(n.initializer);
+      else if (
+        ts.isCallExpression(n) &&
+        (CALLS.has(callee(n.expression)) ||
+          /classList\.(add|remove|toggle|contains|replace)$/.test(n.expression.getText()))
+      )
+        n.arguments.forEach(check);
       ts.forEachChild(n, visit);
     };
     visit(sf);

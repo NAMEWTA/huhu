@@ -8,7 +8,11 @@ const transport = vi.hoisted(() => ({
   connections: [] as { url: string; address: string }[],
 }));
 vi.mock("node:dns", () => ({
-  lookup: (name: string, _options: unknown, callback: (error: null, addresses: { address: string; family: number }[]) => void) => {
+  lookup: (
+    name: string,
+    _options: unknown,
+    callback: (error: null, addresses: { address: string; family: number }[]) => void,
+  ) => {
     const addresses = [{ address: "93.184.216.34", family: 4 }];
     if (name === "mixed.fixture.invalid") addresses.push({ address: "127.0.0.1", family: 4 });
     callback(null, addresses);
@@ -32,7 +36,10 @@ vi.mock("node:https", () => ({
         const body = url.endsWith("/over") ? Buffer.alloc(512 * 1024 + 1) : Buffer.from("synthetic image");
         const response = Object.assign(Readable.from([body]), {
           statusCode: url.endsWith("/redirect") ? 302 : 200,
-          headers: { "content-type": url.endsWith("/svg") ? "image/svg+xml" : "image/png", location: "https://other.fixture.invalid/leak" },
+          headers: {
+            "content-type": url.endsWith("/svg") ? "image/svg+xml" : "image/png",
+            location: "https://other.fixture.invalid/leak",
+          },
         });
         ready(response);
       }),
@@ -51,7 +58,13 @@ test("单封批准只接通合规图片的固定 DNS 地址，限制响应类型
     new AbortController().signal,
   );
   expect(result).toEqual({
-    images: [{ url: "https://images.fixture.invalid/ok", mediaType: "image/png", base64: Buffer.from("synthetic image").toString("base64") }],
+    images: [
+      {
+        url: "https://images.fixture.invalid/ok",
+        mediaType: "image/png",
+        base64: Buffer.from("synthetic image").toString("base64"),
+      },
+    ],
     failed: 5,
   });
   expect(transport.connections.map(({ url }) => new URL(url).pathname)).toEqual(["/ok", "/over", "/svg", "/redirect"]);
@@ -60,7 +73,20 @@ test("单封批准只接通合规图片的固定 DNS 地址，限制响应类型
 });
 
 test("拒绝私有地址、映射地址、回环、链路本地及特殊用途地址", () => {
-  for (const address of ["127.0.0.1", "10.2.3.4", "169.254.169.254", "100.64.0.1", "192.168.0.1", "0.0.0.0", "::1", "::ffff:127.0.0.1", "fe80::1", "fd00::1", "2002::1", "2001:db8::1"]) {
+  for (const address of [
+    "127.0.0.1",
+    "10.2.3.4",
+    "169.254.169.254",
+    "100.64.0.1",
+    "192.168.0.1",
+    "0.0.0.0",
+    "::1",
+    "::ffff:127.0.0.1",
+    "fe80::1",
+    "fd00::1",
+    "2002::1",
+    "2001:db8::1",
+  ]) {
     expect(isPublicImageAddress(address), address).toBe(false);
   }
   expect(isPublicImageAddress("93.184.216.34")).toBe(true);

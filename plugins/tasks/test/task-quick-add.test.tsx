@@ -9,7 +9,15 @@ import { deferred, makeTask } from "./ui-task-fixture.js";
 const fixture = vi.hoisted(() => ({ call: vi.fn(), readOperation: vi.fn(), ids: 0 }));
 vi.mock("@huhu/workbench", async () => {
   const drafts = await import("../../../packages/workbench/src/state/browser-drafts.js");
-  const engine = { call: fixture.call, readOperation: fixture.readOperation, endpoint: { baseUrl: location.origin, vaultId: "vault", host: { kind: "browser" as const, sessionId: "quick", draftScopeId: "quick", generation: "one" } } };
+  const engine = {
+    call: fixture.call,
+    readOperation: fixture.readOperation,
+    endpoint: {
+      baseUrl: location.origin,
+      vaultId: "vault",
+      host: { kind: "browser" as const, sessionId: "quick", draftScopeId: "quick", generation: "one" },
+    },
+  };
   drafts.switchBrowserDraftScope(engine.endpoint);
   return {
     ...drafts,
@@ -20,25 +28,47 @@ vi.mock("@huhu/workbench", async () => {
 });
 const { CapabilityError } = await import("@huhu/workbench");
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 const { TaskQuickAdd, useTaskQuickDraft } = await import("../src/ui/TaskQuickAdd.js");
 
-const folder = { version: "v1", createdAt: "", updatedAt: "", colorSlot: 0, icon: null, id: "work", parentId: null, name: "工作", order: 0, openCount: 0, directOpenCount: 0, path: ["工作"] };
+const folder = {
+  version: "v1",
+  createdAt: "",
+  updatedAt: "",
+  colorSlot: 0,
+  icon: null,
+  id: "work",
+  parentId: null,
+  name: "工作",
+  order: 0,
+  openCount: 0,
+  directOpenCount: 0,
+  path: ["工作"],
+};
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 const onCreated = vi.fn();
 const onDetailed = vi.fn();
 
-function Harness({ scope = "next", defaultTarget = "work", due, ...props }: Partial<ComponentProps<typeof TaskQuickAdd>> & { scope?: string; defaultTarget?: string }) {
+function Harness({
+  scope = "next",
+  defaultTarget = "work",
+  due,
+  ...props
+}: Partial<ComponentProps<typeof TaskQuickAdd>> & { scope?: string; defaultTarget?: string }) {
   const draft = useTaskQuickDraft(scope, defaultTarget, due, Boolean(props.readOnly), onCreated);
   return (
     <>
       <button data-testid="quick-other-target" onClick={() => draft.onTarget(null)}>
         根目录
       </button>
-      {scope === "completed" ? null : <TaskQuickAdd key={scope} {...draft} folders={[folder]} readOnly={false} onDetailed={onDetailed} {...props} />}
+      {scope === "completed" ? null : (
+        <TaskQuickAdd key={scope} {...draft} folders={[folder]} readOnly={false} onDetailed={onDetailed} {...props} />
+      )}
     </>
   );
 }
@@ -86,9 +116,15 @@ test("输入法合成期间的 Enter（isComposing 或 keyCode 229）只确认�
   fixture.call.mockResolvedValue(makeTask("new"));
   await act(async () => root.render(<Harness />));
   type("写周报");
-  expect(confirmsComposition({ key: "Enter", nativeEvent: { isComposing: true, keyCode: 13 } as KeyboardEvent })).toBe(true);
-  expect(confirmsComposition({ key: "Enter", nativeEvent: { isComposing: false, keyCode: 229 } as KeyboardEvent })).toBe(true);
-  expect(confirmsComposition({ key: "Enter", nativeEvent: { isComposing: false, keyCode: 13 } as KeyboardEvent })).toBe(false);
+  expect(confirmsComposition({ key: "Enter", nativeEvent: { isComposing: true, keyCode: 13 } as KeyboardEvent })).toBe(
+    true,
+  );
+  expect(
+    confirmsComposition({ key: "Enter", nativeEvent: { isComposing: false, keyCode: 229 } as KeyboardEvent }),
+  ).toBe(true);
+  expect(confirmsComposition({ key: "Enter", nativeEvent: { isComposing: false, keyCode: 13 } as KeyboardEvent })).toBe(
+    false,
+  );
   expect(keydown({ key: "Enter", isComposing: true }).defaultPrevented).toBe(true);
   expect(keydown({ key: "Enter", keyCode: 229 }).defaultPrevented).toBe(true);
   expect(keydown({ key: "Enter", repeat: true }).defaultPrevented).toBe(true);
@@ -161,7 +197,11 @@ test("成功创建：带上目标分类与去空格标题，清空输入并通�
   expect(host.querySelector('[data-testid="task-quick-target"]')?.textContent).toBe("工作");
   type("  写周报  ");
   await act(async () => send().click());
-  expect(fixture.call).toHaveBeenCalledExactlyOnceWith("tasks.create", { title: "写周报", folderId: "work" }, { write: true, intentKey: "intent-1" });
+  expect(fixture.call).toHaveBeenCalledExactlyOnceWith(
+    "tasks.create",
+    { title: "写周报", folderId: "work" },
+    { write: true, intentKey: "intent-1" },
+  );
   expect(onCreated).toHaveBeenCalledWith(created);
   expect(input().value).toBe("");
 });
@@ -273,7 +313,9 @@ test("创建响应丢失后重开，未决与已完成均只查原键，回读�
   const created = makeTask("created", { title: "回读任务" });
   fixture.call.mockRejectedValueOnce(new Error("响应丢失")).mockResolvedValueOnce(created);
   const receipt = { capability: "tasks.create", operationId: "op" };
-  fixture.readOperation.mockResolvedValueOnce({ ...receipt, state: "unknown" }).mockResolvedValueOnce({ ...receipt, state: "completed", result: { ok: true, data: { id: created.id } } });
+  fixture.readOperation
+    .mockResolvedValueOnce({ ...receipt, state: "unknown" })
+    .mockResolvedValueOnce({ ...receipt, state: "completed", result: { ok: true, data: { id: created.id } } });
   await act(async () => root.render(<Harness />));
   type(created.title);
   await act(async () => send().click());
@@ -307,35 +349,45 @@ test("核对原创建期间撤权，即使回执不存在也不得重发", async
   expect(send().disabled).toBe(true);
 });
 
-test.each(["核对成功", "核对失败", "回读成功", "回读失败"])("同一会话重挂后旧实例的%s不触碰新输入和通知", async (mode) => {
-  const late = deferred<unknown>();
-  const task = makeTask("old", { title: "旧输入" });
-  const receipt = { capability: "tasks.create", state: "completed", operationId: "old-op", result: { ok: true, data: { id: task.id } } };
-  const reading = mode.startsWith("回读");
-  fixture.call.mockRejectedValueOnce(new Error("响应断开")).mockReturnValueOnce(reading ? late.promise : Promise.resolve(task));
-  fixture.readOperation.mockReturnValueOnce(reading ? Promise.resolve(receipt) : late.promise);
-  const reload = async () => {
-    await act(async () => root.render(null));
+test.each(["核对成功", "核对失败", "回读成功", "回读失败"])(
+  "同一会话重挂后旧实例的%s不触碰新输入和通知",
+  async (mode) => {
+    const late = deferred<unknown>();
+    const task = makeTask("old", { title: "旧输入" });
+    const receipt = {
+      capability: "tasks.create",
+      state: "completed",
+      operationId: "old-op",
+      result: { ok: true, data: { id: task.id } },
+    };
+    const reading = mode.startsWith("回读");
+    fixture.call
+      .mockRejectedValueOnce(new Error("响应断开"))
+      .mockReturnValueOnce(reading ? late.promise : Promise.resolve(task));
+    fixture.readOperation.mockReturnValueOnce(reading ? Promise.resolve(receipt) : late.promise);
+    const reload = async () => {
+      await act(async () => root.render(null));
+      await act(async () => root.render(<Harness />));
+    };
     await act(async () => root.render(<Harness />));
-  };
-  await act(async () => root.render(<Harness />));
-  type(task.title);
-  await act(async () => send().click());
-  await act(async () => send().click());
-  expect(fixture.readOperation).toHaveBeenCalledOnce();
-  expect(fixture.call).toHaveBeenCalledTimes(reading ? 2 : 1);
-  await reload();
-  type("新输入");
-  const before = JSON.stringify(localStorage);
-  await act(async () => {
-    if (mode.endsWith("成功")) late.resolve(reading ? task : receipt);
-    else late.reject(new Error("迟到的错误"));
-  });
-  expect(input().value).toBe("新输入");
-  expect(JSON.stringify(localStorage)).toBe(before);
-  expect(onCreated).not.toHaveBeenCalled();
-  expect(fixture.call).toHaveBeenCalledTimes(reading ? 2 : 1);
-  await reload();
-  expect(input().value).toBe("新输入");
-  expect(host.textContent).not.toContain("迟到的错误");
-});
+    type(task.title);
+    await act(async () => send().click());
+    await act(async () => send().click());
+    expect(fixture.readOperation).toHaveBeenCalledOnce();
+    expect(fixture.call).toHaveBeenCalledTimes(reading ? 2 : 1);
+    await reload();
+    type("新输入");
+    const before = JSON.stringify(localStorage);
+    await act(async () => {
+      if (mode.endsWith("成功")) late.resolve(reading ? task : receipt);
+      else late.reject(new Error("迟到的错误"));
+    });
+    expect(input().value).toBe("新输入");
+    expect(JSON.stringify(localStorage)).toBe(before);
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(fixture.call).toHaveBeenCalledTimes(reading ? 2 : 1);
+    await reload();
+    expect(input().value).toBe("新输入");
+    expect(host.textContent).not.toContain("迟到的错误");
+  },
+);

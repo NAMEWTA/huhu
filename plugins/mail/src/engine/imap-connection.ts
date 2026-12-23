@@ -2,11 +2,16 @@ import { ImapFlow } from "imapflow";
 import { MailAccountError, type MailAccountErrorCode, type MailDiscoveryRequest } from "./discovery.js";
 
 function imapFailure(error: unknown, failure: MailAccountErrorCode): MailAccountErrorCode {
-  const { code = "", authenticationFailed, tlsFailed } = (error ?? {}) as { code?: string; authenticationFailed?: boolean; tlsFailed?: boolean };
+  const {
+    code = "",
+    authenticationFailed,
+    tlsFailed,
+  } = (error ?? {}) as { code?: string; authenticationFailed?: boolean; tlsFailed?: boolean };
   if (authenticationFailed) return "authentication";
   if (code === "ETIMEOUT" || code === "ETIMEDOUT" || code.endsWith("_TIMEOUT")) return "timeout";
   if (tlsFailed || /^(ERR_(TLS|SSL)_|CERT_|SELF_SIGNED_|DEPTH_ZERO_|UNABLE_TO_|STARTTLS_)/.test(code)) return "tls";
-  if (/^(E(CONN|HOST|NET|PIPE|AI_|NOTFOUND|ConnectionClosed)|NoConnection|ClosedAfterConnect)/.test(code)) return "network";
+  if (/^(E(CONN|HOST|NET|PIPE|AI_|NOTFOUND|ConnectionClosed)|NoConnection|ClosedAfterConnect)/.test(code))
+    return "network";
   return failure;
 }
 

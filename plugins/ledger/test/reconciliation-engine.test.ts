@@ -17,7 +17,8 @@ const cleanup: Array<() => void | Promise<void>> = [];
 afterEach(async () => {
   for (const close of cleanup.splice(0).reverse()) await close();
 });
-const selection = (rows: LedgerRecord[]) => rows.map(({ id, revision }) => ({ recordId: id, recordRevision: revision }));
+const selection = (rows: LedgerRecord[]) =>
+  rows.map(({ id, revision }) => ({ recordId: id, recordRevision: revision }));
 
 async function setup() {
   const directory = mkdtempSync(path.join(tmpdir(), "huhu-ledger-reconcile-"));
@@ -44,17 +45,43 @@ async function setup() {
   const version = async () => ({ bookId: book.id, expectedRevision: (await accounts()).book.revision });
   const records = () => engine.call<RecordsPage>("ledger.records.list", { bookId: book.id });
   function input(type: "income" | "expense", accountId: string, amountMinor: string) {
-    return { type, accountId, amountMinor, currency: "CNY", occurredAt, categoryId: null, tagIds: [], attachmentIds: [], payee: "测试商户", memo: "演练" };
+    return {
+      type,
+      accountId,
+      amountMinor,
+      currency: "CNY",
+      occurredAt,
+      categoryId: null,
+      tagIds: [],
+      attachmentIds: [],
+      payee: "测试商户",
+      memo: "演练",
+    };
   }
-  const create = async (title: string, draft: unknown) => engine.call<LedgerRecord>("ledger.records.create", { ...(await version()), title, intentKey: randomUUID(), record: draft });
+  const create = async (title: string, draft: unknown) =>
+    engine.call<LedgerRecord>("ledger.records.create", {
+      ...(await version()),
+      title,
+      intentKey: randomUUID(),
+      record: draft,
+    });
   async function category(name: string) {
-    return (await engine.call<DictionaryItem>("ledger.dictionaries.save", { ...(await version()), kind: "category", name })).id;
+    return (
+      await engine.call<DictionaryItem>("ledger.dictionaries.save", { ...(await version()), kind: "category", name })
+    ).id;
   }
   const statePath = bookDirectory(book.id) + "/state.json";
   const stored = () => stateSchema.parse(JSON.parse(engine.vault.files.read(statePath)!.bytes.toString("utf8")));
-  async function references(items: ReturnType<typeof stored>["recordReferences"], importRows: Record<string, string> = {}) {
+  async function references(
+    items: ReturnType<typeof stored>["recordReferences"],
+    importRows: Record<string, string> = {},
+  ) {
     const current = engine.vault.files.read(statePath)!;
-    await engine.vault.files.write(statePath, Buffer.from(JSON.stringify({ ...stored(), recordReferences: items, importRows })), { expectedVersion: current.version });
+    await engine.vault.files.write(
+      statePath,
+      Buffer.from(JSON.stringify({ ...stored(), recordReferences: items, importRows })),
+      { expectedVersion: current.version },
+    );
   }
   return { engine, book, first, second, version, accounts, records, input, create, category, stored, references };
 }
@@ -75,14 +102,23 @@ test("100 expense and 60+40 refunds form one cross-account group; rollback resto
       sameAccount: true,
     }),
   ).toMatchObject({ groups: [] });
-  const candidates = await f.engine.call<CandidateGroups>("ledger.reconciliation.offsetCandidates", { bookId: f.book.id, recordId: charge.id });
+  const candidates = await f.engine.call<CandidateGroups>("ledger.reconciliation.offsetCandidates", {
+    bookId: f.book.id,
+    recordId: charge.id,
+  });
   expect(candidates.groups).toHaveLength(1);
-  expect(new Set(candidates.groups[0]!.map(({ record }) => record.id))).toEqual(new Set([charge.id, refund1.id, refund2.id]));
+  expect(new Set(candidates.groups[0]!.map(({ record }) => record.id))).toEqual(
+    new Set([charge.id, refund1.id, refund2.id]),
+  );
   const input = { ...(await f.version()), members: selection([charge, refund1, refund2]) };
   const preview = await f.engine.call<OffsetPreview>("ledger.reconciliation.previewOffset", input);
   expect(preview).toMatchObject({ currency: "CNY", amountMinor: "10000" });
   await f.engine.call("ledger.reconciliation.confirmOffset", { ...input, previewId: preview.previewId });
-  expect(await f.records()).toMatchObject({ total: 3, totals: [], rows: [{ offset: true }, { offset: true }, { offset: true }] });
+  expect(await f.records()).toMatchObject({
+    total: 3,
+    totals: [],
+    rows: [{ offset: true }, { offset: true }, { offset: true }],
+  });
   expect((await f.accounts()).accounts.map(({ balanceMinor }) => balanceMinor)).toEqual(balances);
 
   const write = {
@@ -92,9 +128,18 @@ test("100 expense and 60+40 refunds form one cross-account group; rollback resto
     title: "原支出",
     record: f.input("expense", f.first.id, "9900"),
   };
-  expect(await f.engine.invoke("ledger.records.update", write)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-  await f.engine.call("ledger.records.update", { ...write, record: { ...f.input("expense", f.first.id, "10000"), memo: "已核对" } });
-  const group = await f.engine.call<OffsetGroupView>("ledger.reconciliation.offsetGroup", { bookId: f.book.id, recordId: refund1.id });
+  expect(await f.engine.invoke("ledger.records.update", write)).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_INPUT" },
+  });
+  await f.engine.call("ledger.records.update", {
+    ...write,
+    record: { ...f.input("expense", f.first.id, "10000"), memo: "已核对" },
+  });
+  const group = await f.engine.call<OffsetGroupView>("ledger.reconciliation.offsetGroup", {
+    bookId: f.book.id,
+    recordId: refund1.id,
+  });
   expect(group.rows).toHaveLength(3);
   expect(
     await f.engine.call("ledger.reconciliation.undoOffset", {
@@ -119,7 +164,9 @@ test("L11 导入、平账、预算、总览、报表与 CSV 共用业务日和�
     fileName: "一条账单.csv",
     source: "csv",
     sourceTimeZone: "Asia/Taipei",
-    base64: Buffer.from(`日期,事项,金额,类型,账户,交易单号\n${businessDate} 00:00:00,报销支出,100.00,支出,银行,upstream-charge\n`).toString("base64"),
+    base64: Buffer.from(
+      `日期,事项,金额,类型,账户,交易单号\n${businessDate} 00:00:00,报销支出,100.00,支出,银行,upstream-charge\n`,
+    ).toString("base64"),
   });
   expect(preview.rows[0]).toMatchObject({ businessDate, state: "ready" });
   await call("ledger.imports.confirm", {
@@ -141,7 +188,19 @@ test("L11 导入、平账、预算、总览、报表与 CSV 共用业务日和�
   const deposit = await f.create("日元收入", { ...f.input("income", yen, "750"), currency: "JPY" });
   await call("ledger.budgets.saveBatch", {
     ...(await f.version()),
-    budgets: [{ definition: { type: "fixed", name: "报销预算", month: businessDate.slice(0, 7), currency: "CNY", direction: "expense", categoryIds: [], limitMinor: "15000" } }],
+    budgets: [
+      {
+        definition: {
+          type: "fixed",
+          name: "报销预算",
+          month: businessDate.slice(0, 7),
+          currency: "CNY",
+          direction: "expense",
+          categoryIds: [],
+          limitMinor: "15000",
+        },
+      },
+    ],
   });
   const budgets = () => call<BudgetOverview>("ledger.budgets.list", budgetQuery);
   expect((await budgets()).totals).toMatchObject([{ currency: "CNY", actualMinor: "10000", remainingMinor: "5000" }]);
@@ -153,7 +212,11 @@ test("L11 导入、平账、预算、总览、报表与 CSV 共用业务日和�
   expect((await f.accounts()).accounts.map(({ id, balanceMinor }) => [id, balanceMinor])).toEqual(before);
   const monthly = await budgets();
   expect(monthly.totals).toMatchObject([{ currency: "CNY", actualMinor: "0", remainingMinor: "15000" }]);
-  expect(await call("ledger.overview.activity", { bookId })).toMatchObject({ businessDate, revision: monthly.revision, budgetTotals: monthly.totals });
+  expect(await call("ledger.overview.activity", { bookId })).toMatchObject({
+    businessDate,
+    revision: monthly.revision,
+    budgetTotals: monthly.totals,
+  });
   const report = await call("ledger.reports.query", { bookId, ...period });
   expect(report).toMatchObject({
     series: [
@@ -177,8 +240,16 @@ test("merge checks current member versions, resolves account/category conflicts 
   const f = await setup();
   const originalCategory = await f.category("交通");
   const duplicateCategory = await f.category("差旅");
-  const keep = await f.create("原流水", { ...f.input("expense", f.first.id, "4230"), categoryId: originalCategory, memo: "原备注" });
-  const duplicate = await f.create("另一个来源", { ...f.input("expense", f.second.id, "4230"), categoryId: duplicateCategory, memo: "补充凭证" });
+  const keep = await f.create("原流水", {
+    ...f.input("expense", f.first.id, "4230"),
+    categoryId: originalCategory,
+    memo: "原备注",
+  });
+  const duplicate = await f.create("另一个来源", {
+    ...f.input("expense", f.second.id, "4230"),
+    categoryId: duplicateCategory,
+    memo: "补充凭证",
+  });
   const base64 = Buffer.from("真实受管凭证").toString("base64");
   const receipt = await f.engine.call<Attachment>("ledger.attachments.upload", {
     ...(await f.version()),
@@ -198,14 +269,27 @@ test("merge checks current member versions, resolves account/category conflicts 
   );
   const defaults = await f.engine.call<CandidateGroups>("ledger.reconciliation.duplicates", { bookId: f.book.id });
   expect(defaults.groups).toEqual([]);
-  const search = await f.engine.call<CandidateGroups>("ledger.reconciliation.duplicates", { bookId: f.book.id, sameAccount: false, samePayee: true });
+  const search = await f.engine.call<CandidateGroups>("ledger.reconciliation.duplicates", {
+    bookId: f.book.id,
+    sameAccount: false,
+    samePayee: true,
+  });
   expect(search.groups).toHaveLength(1);
-  const input = { ...(await f.version()), members: selection(search.groups[0]!.map(({ record }) => record)), keepRecordId: keep.id };
+  const input = {
+    ...(await f.version()),
+    members: selection(search.groups[0]!.map(({ record }) => record)),
+    keepRecordId: keep.id,
+  };
   const preview = await f.engine.call<MergePreview>("ledger.reconciliation.previewMerge", input);
-  expect(preview).toMatchObject({ references: { attachments: 1, notes: 1, occurrences: 1, conflictingOccurrences: [] }, memoOverflow: false });
+  expect(preview).toMatchObject({
+    references: { attachments: 1, notes: 1, occurrences: 1, conflictingOccurrences: [] },
+    memoOverflow: false,
+  });
   expect(preview.accounts).toHaveLength(2);
   expect(preview.categories).toHaveLength(2);
-  expect(await f.engine.invoke("ledger.reconciliation.confirmMerge", { ...input, previewId: preview.previewId })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(
+    await f.engine.invoke("ledger.reconciliation.confirmMerge", { ...input, previewId: preview.previewId }),
+  ).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
   await f.category("使预览过期的写入");
   expect(
     await f.engine.invoke("ledger.reconciliation.confirmMerge", {
@@ -219,15 +303,25 @@ test("merge checks current member versions, resolves account/category conflicts 
 
   const current = { ...input, ...(await f.version()) };
   const renewed = await f.engine.call<MergePreview>("ledger.reconciliation.previewMerge", current);
-  const result = await f.engine.call<{ retained: LedgerRecord; removed: string[] }>("ledger.reconciliation.confirmMerge", {
-    ...current,
-    previewId: renewed.previewId,
-    accountId: f.first.id,
-    categoryId: originalCategory,
-    memo: "核对过的备注",
+  const result = await f.engine.call<{ retained: LedgerRecord; removed: string[] }>(
+    "ledger.reconciliation.confirmMerge",
+    {
+      ...current,
+      previewId: renewed.previewId,
+      accountId: f.first.id,
+      categoryId: originalCategory,
+      memo: "核对过的备注",
+    },
+  );
+  expect(result).toMatchObject({
+    retained: { id: keep.id, accountId: f.first.id, categoryId: originalCategory, attachmentIds: [receipt.id] },
+    removed: [duplicate.id],
   });
-  expect(result).toMatchObject({ retained: { id: keep.id, accountId: f.first.id, categoryId: originalCategory, attachmentIds: [receipt.id] }, removed: [duplicate.id] });
-  expect(await f.engine.call("ledger.attachments.read", { bookId: f.book.id, attachmentId: receipt.id })).toEqual({ status: "available", attachment: receipt, base64 });
+  expect(await f.engine.call("ledger.attachments.read", { bookId: f.book.id, attachmentId: receipt.id })).toEqual({
+    status: "available",
+    attachment: receipt,
+    base64,
+  });
   expect(f.stored().recordReferences).toEqual([
     { kind: "note", targetId: "note-sample", recordId: keep.id },
     { kind: "occurrence", targetId: "plan-1:2026-11", recordId: keep.id },
@@ -242,7 +336,10 @@ test("one-to-one candidates precede splits and a merge cannot collapse distinct 
   const exact = await f.create("全额退款", f.input("income", f.first.id, "10000"));
   await f.create("拆分一", f.input("income", f.first.id, "6000"));
   await f.create("拆分二", f.input("income", f.first.id, "4000"));
-  const groups = await f.engine.call<CandidateGroups>("ledger.reconciliation.offsetCandidates", { bookId: f.book.id, recordId: anchor.id });
+  const groups = await f.engine.call<CandidateGroups>("ledger.reconciliation.offsetCandidates", {
+    bookId: f.book.id,
+    recordId: anchor.id,
+  });
   expect(groups.groups.map((group) => group.length)).toEqual([2, 3]);
   expect(groups.groups[0]?.[1]?.record.id).toBe(exact.id);
 
@@ -254,6 +351,8 @@ test("one-to-one candidates precede splits and a merge cannot collapse distinct 
   const input = { ...(await f.version()), keepRecordId: anchor.id, members: selection([anchor, copy]) };
   const preview = await f.engine.call<MergePreview>("ledger.reconciliation.previewMerge", input);
   expect(preview.references.conflictingOccurrences).toEqual(["plan:period-a", "plan:period-b"]);
-  expect(await f.engine.invoke("ledger.reconciliation.confirmMerge", { ...input, previewId: preview.previewId })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(
+    await f.engine.invoke("ledger.reconciliation.confirmMerge", { ...input, previewId: preview.previewId }),
+  ).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
   expect((await f.records()).total).toBe(5);
 });

@@ -10,8 +10,10 @@ import type { KnowledgeCommit, KnowledgeSnapshot } from "./publication.js";
 
 const day = 86_400_000;
 const normalize = (value: string) => value.normalize("NFKC").trim().toLowerCase().replace(/\s+/gu, " ");
-export const sameScope = (a: MemoryRecord["scope"], b: MemoryRecord["scope"]) => scopeMatches(a, b) && scopeMatches(b, a);
-export const scopeIdentity = (scope: MemoryRecord["scope"]) => JSON.stringify(Object.entries(scope).sort(([a], [b]) => a.localeCompare(b)));
+export const sameScope = (a: MemoryRecord["scope"], b: MemoryRecord["scope"]) =>
+  scopeMatches(a, b) && scopeMatches(b, a);
+export const scopeIdentity = (scope: MemoryRecord["scope"]) =>
+  JSON.stringify(Object.entries(scope).sort(([a], [b]) => a.localeCompare(b)));
 
 export function sameFact(a: MemoryRecord, b: MemoryRecord) {
   return (
@@ -26,11 +28,19 @@ export function sameFact(a: MemoryRecord, b: MemoryRecord) {
 }
 
 export function overlaps(a: MemoryRecord, b: MemoryRecord) {
-  return (!a.validFrom || !b.validTo || a.validFrom < b.validTo) && (!b.validFrom || !a.validTo || b.validFrom < a.validTo);
+  return (
+    (!a.validFrom || !b.validTo || a.validFrom < b.validTo) && (!b.validFrom || !a.validTo || b.validFrom < a.validTo)
+  );
 }
 
 function equivalent(a: MemoryRecord, b: MemoryRecord) {
-  return a.type === b.type && a.validFrom === b.validFrom && a.validTo === b.validTo && ((!a.fact && !b.fact) || sameFact(a, b)) && memoryFingerprint(a) === memoryFingerprint(b);
+  return (
+    a.type === b.type &&
+    a.validFrom === b.validFrom &&
+    a.validTo === b.validTo &&
+    ((!a.fact && !b.fact) || sameFact(a, b)) &&
+    memoryFingerprint(a) === memoryFingerprint(b)
+  );
 }
 
 export function physicalVersion(view: KnowledgeSnapshot, files: VaultFiles, path: string) {
@@ -41,7 +51,11 @@ export function physicalVersion(view: KnowledgeSnapshot, files: VaultFiles, path
   return file.version;
 }
 
-export function consolidateRows(batch: readonly MemoryRecord[], all: readonly MemoryRecord[], writable: (row: MemoryRecord) => boolean) {
+export function consolidateRows(
+  batch: readonly MemoryRecord[],
+  all: readonly MemoryRecord[],
+  writable: (row: MemoryRecord) => boolean,
+) {
   const changes: MaintenanceChange[] = [];
   const edits = new Map<string, MemoryRecord>();
   const get = (row: MemoryRecord) => edits.get(row.id) ?? row;
@@ -50,8 +64,15 @@ export function consolidateRows(batch: readonly MemoryRecord[], all: readonly Me
     const row = get(original);
     if (row.status !== "candidate" && row.status !== "active") continue;
     const duplicates = all
-      .filter((other) => (get(other).status === "active" || get(other).status === "candidate") && equivalent(row, other))
-      .sort((left, right) => Number(right.status === "active") - Number(left.status === "active") || left.recordedAt.localeCompare(right.recordedAt) || left.id.localeCompare(right.id));
+      .filter(
+        (other) => (get(other).status === "active" || get(other).status === "candidate") && equivalent(row, other),
+      )
+      .sort(
+        (left, right) =>
+          Number(right.status === "active") - Number(left.status === "active") ||
+          left.recordedAt.localeCompare(right.recordedAt) ||
+          left.id.localeCompare(right.id),
+      );
     const first = duplicates[0];
     if (first && first.id !== row.id) {
       const primary = get(first);
@@ -59,7 +80,14 @@ export function consolidateRows(batch: readonly MemoryRecord[], all: readonly Me
         changes.push({ kind: "skipped", ref: memoryRef(row), reason: "locked-or-edited" });
         continue;
       }
-      if (primary.status !== row.status || primary.confirmed !== row.confirmed || primary.disputed || row.disputed || primary.replaces !== row.replaces || primary.supersedes !== row.supersedes) {
+      if (
+        primary.status !== row.status ||
+        primary.confirmed !== row.confirmed ||
+        primary.disputed ||
+        row.disputed ||
+        primary.replaces !== row.replaces ||
+        primary.supersedes !== row.supersedes
+      ) {
         changes.push({ kind: "skipped", ref: memoryRef(row), reason: "separate-review" });
         continue;
       }
@@ -69,7 +97,13 @@ export function consolidateRows(batch: readonly MemoryRecord[], all: readonly Me
       changes.push({ kind: "merged", ref: memoryRef(row), reason: "same-statement-and-scope" });
       continue;
     }
-    const peers = active.filter((other) => row.id !== other.id && sameFact(other, row) && overlaps(other, row) && memoryFingerprint(other) !== memoryFingerprint(row));
+    const peers = active.filter(
+      (other) =>
+        row.id !== other.id &&
+        sameFact(other, row) &&
+        overlaps(other, row) &&
+        memoryFingerprint(other) !== memoryFingerprint(row),
+    );
     if (!peers.length || row.locked || !writable(row)) continue;
     if (row.status === "candidate") {
       const target = peers.length === 1 ? memoryRef(get(peers[0]!)) : undefined;
@@ -111,10 +145,17 @@ export function coreWrites(
       const row = edits.get(original.id) ?? original;
       const used = memoryUse(view, row, now);
       if (row.locked || physicalVersion(view, files, row.path) === undefined) {
-        if (row.core || used.recentSessions >= 2) changes.push({ kind: "skipped", ref: memoryRef(row), reason: "locked-or-edited" });
+        if (row.core || used.recentSessions >= 2)
+          changes.push({ kind: "skipped", ref: memoryRef(row), reason: "locked-or-edited" });
         continue;
       }
-      if (mode !== "promote" && original.core && (row.status !== "active" || (!!row.validTo && row.validTo <= nowIso) || now - Math.max(used.last, Date.parse(row.recordedAt)) >= 90 * day)) {
+      if (
+        mode !== "promote" &&
+        original.core &&
+        (row.status !== "active" ||
+          (!!row.validTo && row.validTo <= nowIso) ||
+          now - Math.max(used.last, Date.parse(row.recordedAt)) >= 90 * day)
+      ) {
         core.delete(row.id);
         continue;
       }
@@ -146,7 +187,11 @@ export function coreWrites(
     for (const row of affected) {
       const pinned = core.has(row.id);
       edits.set(row.id, { ...(edits.get(row.id) ?? row), core: pinned });
-      changes.push({ kind: pinned ? "promoted" : "demoted", ref: memoryRef(row), reason: pinned ? "verified-and-reused" : "inactive-expired-or-unused" });
+      changes.push({
+        kind: pinned ? "promoted" : "demoted",
+        ref: memoryRef(row),
+        reason: pinned ? "verified-and-reused" : "inactive-expired-or-unused",
+      });
     }
     const pages = [...core.values()].flatMap((row) => {
       if (
@@ -168,7 +213,8 @@ export function coreWrites(
       if ((previous !== undefined || pages.length) && previous !== navigation.core) throw errors.versionConflict(path);
       continue;
     }
-    if ((expectedVersion !== null || pages.length) && previous !== navigation.core) writes.push({ action: "write", path, expectedVersion, bytes: Buffer.from(navigation.core) });
+    if ((expectedVersion !== null || pages.length) && previous !== navigation.core)
+      writes.push({ action: "write", path, expectedVersion, bytes: Buffer.from(navigation.core) });
   }
   return { changes, writes };
 }

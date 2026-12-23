@@ -19,14 +19,20 @@ export interface RailRow {
 const folderRow = (i: number): RailRow => ({ top: i * ROW, mid: i * ROW + 32, bottom: (i + 1) * ROW, clear: 12 });
 
 /** A line bending from lane `x0` to `x1` between heights `y0` and `y1`. */
-const bend = (x0: number, x1: number, y0: number, y1: number) => `C${x0} ${y0 + (3 * (y1 - y0)) / 5} ${x1} ${y0 + (2 * (y1 - y0)) / 5} ${x1} ${y1}`;
+const bend = (x0: number, x1: number, y0: number, y1: number) =>
+  `C${x0} ${y0 + (3 * (y1 - y0)) / 5} ${x1} ${y0 + (2 * (y1 - y0)) / 5} ${x1} ${y1}`;
 
 /** Lanes like a subway map, each dependency running down one from its first task's row to the
  * second's, in at most `max` lanes; none when it can't be done. Dependencies may share a lane: those
  * of a task with several after it, branching off to each, and those into a task from tasks with one
  * after them, merging. Of sharing both ways, one, or neither, the layout with the fewest crossings
  * is taken, then the one with the fewest lanes. */
-export function railLayout(list: readonly (TaskGraphNode & { readiness: TaskDto["readiness"] })[], dependencies: DependencyIndex, max: number, row = folderRow) {
+export function railLayout(
+  list: readonly (TaskGraphNode & { readiness: TaskDto["readiness"] })[],
+  dependencies: DependencyIndex,
+  max: number,
+  row = folderRow,
+) {
   const index = new Map(list.map((t, i) => [t.id, i]));
   if (!list.length) return null;
   const edges = edgesAmong(dependencies, new Set(index.keys()));
@@ -35,12 +41,19 @@ export function railLayout(list: readonly (TaskGraphNode & { readiness: TaskDto[
   for (const [a] of edges) outs.set(a, (outs.get(a) ?? 0) + 1);
   const fanOut = ([a]: Edge) => outs.get(a)! > 1;
   // Crossings are counted only for layouts that fit: few lanes keep that cheap.
-  const fits = [(e: Edge) => (fanOut(e) ? `from ${e[0]}` : `to ${e[1]}`), (e: Edge) => (fanOut(e) ? `from ${e[0]}` : e.join(">")), (e: Edge) => (fanOut(e) ? e.join(">") : `to ${e[1]}`), (e: Edge) => e.join(">")]
+  const fits = [
+    (e: Edge) => (fanOut(e) ? `from ${e[0]}` : `to ${e[1]}`),
+    (e: Edge) => (fanOut(e) ? `from ${e[0]}` : e.join(">")),
+    (e: Edge) => (fanOut(e) ? e.join(">") : `to ${e[1]}`),
+    (e: Edge) => e.join(">"),
+  ]
     .map((lineOf) => place(list, index, edges, lineOf, max))
     .filter((p) => p !== null)
     .map((p) => ({ ...p, crossings: crossings(p, edges, index) }));
   if (!fits.length) return null;
-  const best = fits.reduce((x, y) => (y.crossings < x.crossings || (y.crossings === x.crossings && y.lanes < x.lanes) ? y : x));
+  const best = fits.reduce((x, y) =>
+    y.crossings < x.crossings || (y.crossings === x.crossings && y.lanes < x.lanes) ? y : x,
+  );
 
   const paths = edges
     .map(([a, b]) => {
@@ -56,7 +69,14 @@ export function railLayout(list: readonly (TaskGraphNode & { readiness: TaskDto[
     // Over the others where they share a lane.
     .sort((p, q) => Number(p.live) - Number(q.live));
   const { lanes, crossings: crossed, col } = best;
-  return { lanes, crossings: crossed, gutter: 16 + lanes * LANE + 12, height: row(list.length - 1).bottom, paths, x: (t: TaskGraphNode) => laneX(col.get(t.id)!) };
+  return {
+    lanes,
+    crossings: crossed,
+    gutter: 16 + lanes * LANE + 12,
+    height: row(list.length - 1).bottom,
+    paths,
+    x: (t: TaskGraphNode) => laneX(col.get(t.id)!),
+  };
 }
 
 type Placed = NonNullable<ReturnType<typeof place>>;
@@ -64,11 +84,21 @@ type Placed = NonNullable<ReturnType<typeof place>>;
 /** Puts each line (the dependencies `lineOf` gives one name) in a lane, row by row, and each task in
  * a lane that ends at it, or in a free one; none when that takes more than `max` lanes. A line from
  * a task goes on straight down from it; one that several tasks merge into runs beside them. */
-function place(list: readonly TaskGraphNode[], index: Map<string, number>, edges: Edge[], lineOf: (e: Edge) => string, max: number) {
+function place(
+  list: readonly TaskGraphNode[],
+  index: Map<string, number>,
+  edges: Edge[],
+  lineOf: (e: Edge) => string,
+  max: number,
+) {
   const lines = new Map<string, { start: number; end: number; from: Set<string> }>();
   for (const e of edges) {
     const l = lines.get(lineOf(e)) ?? { start: Infinity, end: -Infinity, from: new Set() };
-    lines.set(lineOf(e), { start: Math.min(l.start, index.get(e[0])!), end: Math.max(l.end, index.get(e[1])!), from: l.from.add(e[0]) });
+    lines.set(lineOf(e), {
+      start: Math.min(l.start, index.get(e[0])!),
+      end: Math.max(l.end, index.get(e[1])!),
+      from: l.from.add(e[0]),
+    });
   }
   const merges = (k: string) => lines.get(k)!.from.size > 1;
   const at = (row: (l: { start: number; end: number }) => number) => {
@@ -94,7 +124,9 @@ function place(list: readonly TaskGraphNode[], index: Map<string, number>, edges
     for (const i of ends) taken[i] = null;
     // The one ending soonest goes on straight down. Past the last lane allowed, the rest are not worth
     // placing: a task can have thousands after it.
-    const ordered = starting[r]!.sort((x, y) => Number(merges(x)) - Number(merges(y)) || lines.get(x)!.end - lines.get(y)!.end);
+    const ordered = starting[r]!.sort(
+      (x, y) => Number(merges(x)) - Number(merges(y)) || lines.get(x)!.end - lines.get(y)!.end,
+    );
     for (const [n, k] of ordered.entries()) {
       const i = n === 0 && !merges(k) && !taken[c] ? c : free(c);
       if (i >= max) return null;
@@ -130,7 +162,9 @@ function crossings({ col, lane }: Placed, edges: Edge[], index: Map<string, numb
   // Going down, with each lane's first span not yet passed.
   const next = new Map<number, number>();
   let n = 0;
-  for (const [top, a, b] of [...bends].map((k) => k.split(" ").map(Number) as [number, number, number]).sort((x, y) => x[0]! - y[0]!)) {
+  for (const [top, a, b] of [...bends]
+    .map((k) => k.split(" ").map(Number) as [number, number, number])
+    .sort((x, y) => x[0]! - y[0]!)) {
     for (let c = Math.min(a, b) + 1; c < Math.max(a, b); c++) {
       const s = spans.get(c) ?? [];
       let i = next.get(c) ?? 0;

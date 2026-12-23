@@ -30,7 +30,20 @@ test("U09 本机目录与项目历史按来源分页，取消跨检出恢复不�
     fixture = await openApp(
       {},
       withPluginChoices({ homecli: true }, (root) => {
-        const git = (...args: string[]) => execFileSync("git", ["-C", root, "-c", "core.symlinks=false", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
+        const git = (...args: string[]) =>
+          execFileSync("git", [
+            "-C",
+            root,
+            "-c",
+            "core.symlinks=false",
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            ...args,
+          ]);
         git("init", "-b", "main", "--template=");
         git("commit", "--allow-empty", "-m", "不能显示为对话");
         git("worktree", "add", "-b", "review", linked);
@@ -41,7 +54,13 @@ test("U09 本机目录与项目历史按来源分页，取消跨检出恢复不�
           const timestamp = new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString();
           const records = [
             { type: "session", version: 3, id, timestamp, cwd },
-            { type: "message", id: "p1", parentId: null, timestamp, message: { role: "user", content: [{ type: "text", text: `原生指令 ${i}` }] } },
+            {
+              type: "message",
+              id: "p1",
+              parentId: null,
+              timestamp,
+              message: { role: "user", content: [{ type: "text", text: `原生指令 ${i}` }] },
+            },
           ];
           writeFileSync(path.join(history, id + ".jsonl"), records.map((row) => JSON.stringify(row)).join("\n") + "\n");
         }
@@ -59,7 +78,8 @@ test("U09 本机目录与项目历史按来源分页，取消跨检出恢复不�
         agy: { enabled: false },
       },
     });
-    const sessions = () => desktopCall<{ id: string }[]>(page, "homecli.sessions.list").then((rows) => rows.map(({ id }) => id));
+    const sessions = () =>
+      desktopCall<{ id: string }[]>(page, "homecli.sessions.list").then((rows) => rows.map(({ id }) => id));
     const initial = await sessions();
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await openWorkspaceTool(page, "历史");
@@ -96,7 +116,9 @@ test("U09 本机目录与项目历史按来源分页，取消跨检出恢复不�
       await panel.getByRole("button", { name: "加载更多" }).click();
       await expect(rows).toHaveCount(count);
     }
-    expect(new Set(await rows.allTextContents())).toEqual(new Set(Array.from({ length: 53 }, (_, i) => `原生指令 ${i}`)));
+    expect(new Set(await rows.allTextContents())).toEqual(
+      new Set(Array.from({ length: 53 }, (_, i) => `原生指令 ${i}`)),
+    );
     const project = panel.getByRole("tab", { name: "项目", exact: true });
     await project.press("Enter");
     await expect(project).toBeFocused();
@@ -116,9 +138,18 @@ test("U09 本机目录与项目历史按来源分页，取消跨检出恢复不�
     await page.route("**/api/v1/call", async (route) => {
       const request = route.request();
       const input = request.method() === "POST" ? request.postDataJSON() : null;
-      if (!appended && input?.capability === "homecli.history.local.read" && input.input?.nativeSessionId === "u09-history-53") {
+      if (
+        !appended &&
+        input?.capability === "homecli.history.local.read" &&
+        input.input?.nativeSessionId === "u09-history-53"
+      ) {
         appended = true;
-        const message = { type: "message", id: "p2", parentId: "p1", message: { role: "user", content: "追加的新修订" } };
+        const message = {
+          type: "message",
+          id: "p2",
+          parentId: "p1",
+          message: { role: "user", content: "追加的新修订" },
+        };
         appendFileSync(path.join(history, "u09-history-53.jsonl"), JSON.stringify(message) + "\n");
       }
       await route.continue();
@@ -140,7 +171,20 @@ test("U09 从其他项目直达检出时恢复该分栏的输入、目录和变�
   const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-u09-checkouts-")));
   const linked = path.join(scratch, "linked");
   const other = path.join(scratch, "other");
-  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "core.symlinks=false", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync("git", [
+      "-C",
+      cwd,
+      "-c",
+      "core.symlinks=false",
+      "-c",
+      "user.name=Fixture",
+      "-c",
+      "user.email=fixture@example.invalid",
+      "-c",
+      "commit.gpgsign=false",
+      ...args,
+    ]);
   let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
     mkdirSync(other);
@@ -157,9 +201,15 @@ test("U09 从其他项目直达检出时恢复该分栏的输入、目录和变�
     );
     const { page, vault } = fixture;
     await engineReady(page);
-    const spaces = await desktopCall<{ id: string; root: string; revision: number }[]>(page, "homecli.workspaces.local.list");
+    const spaces = await desktopCall<{ id: string; root: string; revision: number }[]>(
+      page,
+      "homecli.workspaces.local.list",
+    );
     const primary = spaces.find(({ root }) => root === vault)!;
-    const away = await desktopCall<{ id: string }>(page, "homecli.workspaces.local.save", { name: "其他项目", root: other });
+    const away = await desktopCall<{ id: string }>(page, "homecli.workspaces.local.save", {
+      name: "其他项目",
+      root: other,
+    });
     const basis = await desktopCall<WorkspaceView>(page, "homecli.layout.local.get", { spaceId: primary.id });
     const launch = (baseVersion: number, target: object, checkoutRoot?: string) =>
       desktopCall<WorkspaceLaunchView>(page, "homecli.sessions.launchInWorkspace", {
@@ -172,14 +222,19 @@ test("U09 从其他项目直达检出时恢复该分栏的输入、目录和变�
         checkoutRoot,
       });
     const main = await launch(basis.version, { kind: "tab" });
-    const review = await launch(main.workspace.version, { kind: "leaf", ...main.placement!, direction: "right" }, linked);
+    const review = await launch(
+      main.workspace.version,
+      { kind: "leaf", ...main.placement!, direction: "right" },
+      linked,
+    );
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const project = (id: string) => page.locator(`[data-testid="homecli-space-item"][data-space-id="${id}"]`);
     await project(primary.id).click();
     const pane = (id: string) => page.locator(`[data-testid="workspace-pane"][data-session-id="${id}"]`);
     const right = pane(review.sessionId);
     await expect(right.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
-    if (process.platform === "win32") await expect(right.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
+    if (process.platform === "win32")
+      await expect(right.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
     await right.locator(".xterm-helper-textarea").focus();
     await page.keyboard.insertText("draft-u09-linked");
     await expect(right.locator(".xterm-rows")).toContainText("draft-u09-linked");
@@ -216,7 +271,20 @@ test("U09 整机范围隔离工作树查询失败的次级项目，刷新后按�
   try {
     mkdirSync(project);
     mkdirSync(history);
-    const git = (...args: string[]) => execFileSync("git", ["-C", project, "-c", "core.symlinks=false", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
+    const git = (...args: string[]) =>
+      execFileSync("git", [
+        "-C",
+        project,
+        "-c",
+        "core.symlinks=false",
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=fixture@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        ...args,
+      ]);
     git("init", "-b", "main", "--template=");
     git("commit", "--allow-empty", "-m", "base");
     git("worktree", "add", "-b", "review", linked);
@@ -224,14 +292,22 @@ test("U09 整机范围隔离工作树查询失败的次级项目，刷新后按�
     mkdirSync(cwd);
     const records = [
       { type: "session", version: 3, id: "u09-nested", cwd },
-      { type: "message", id: "p1", parentId: null, message: { role: "user", content: [{ type: "text", text: "次级检出原句" }] } },
+      {
+        type: "message",
+        id: "p1",
+        parentId: null,
+        message: { role: "user", content: [{ type: "text", text: "次级检出原句" }] },
+      },
     ];
     writeFileSync(path.join(history, "nested.jsonl"), records.map((row) => JSON.stringify(row)).join("\n") + "\n");
     fixture = await openApp({}, withPluginChoices({ homecli: true }));
     const { page } = fixture;
     await engineReady(page);
     const [main] = await desktopCall<{ id: string }[]>(page, "homecli.workspaces.local.list");
-    const secondary = await desktopCall<{ id: string }>(page, "homecli.workspaces.local.save", { root: project, name: "次级项目" });
+    const secondary = await desktopCall<{ id: string }>(page, "homecli.workspaces.local.save", {
+      root: project,
+      name: "次级项目",
+    });
     await desktopCall(page, "homecli.runtime.settings.update", {
       expectedRevision: 0,
       defaultAgent: null,
@@ -295,12 +371,15 @@ test("U09 Web 390 同向嵌套逐层调节并保留终端输入", async () => {
       await button.click();
       await page.getByTestId("launch-shell").click();
       await expect(panes).toHaveCount(count);
-      await expect(panes.last().getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
+      await expect(panes.last().getByTestId("terminal-view")).toHaveAttribute("data-state", "open", {
+        timeout: 20_000,
+      });
     }
     await launch(page.getByRole("button", { name: "新建会话", exact: true }), 1);
     const first = panes.first().getByTestId("terminal-view");
     const original = await first.elementHandle();
-    if (process.platform === "win32") await expect(first.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
+    if (process.platform === "win32")
+      await expect(first.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
     await first.locator(".xterm-helper-textarea").focus();
     await page.keyboard.type("echo U09-KEPT");
     await expect(first.locator(".xterm-rows")).toContainText("echo U09-KEPT");

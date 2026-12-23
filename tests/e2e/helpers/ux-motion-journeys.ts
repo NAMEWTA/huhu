@@ -5,7 +5,13 @@ import type { TaskDto } from "../../../packages/contracts/src/index.js";
 import { call } from "../knowledge/session-slow-bridge.js";
 import { dateSegment, expectDate, fillDate } from "./date-fields.js";
 import { sampleMotion } from "./motion-perf.js";
-import { clickMotion, deliverMotionPointer, motionPoint, type MotionPointer, type UxMotionEvidence } from "./ux-motion-evidence.js";
+import {
+  clickMotion,
+  deliverMotionPointer,
+  motionPoint,
+  type MotionPointer,
+  type UxMotionEvidence,
+} from "./ux-motion-evidence.js";
 import { uxMotionRecordCount } from "./ux-motion-vault.js";
 import { openModuleFromDrawer } from "./workbench-navigation.js";
 
@@ -33,9 +39,18 @@ export async function sampleLedgerOverlays(page: Page, evidence: UxMotionEvidenc
   const ledger = await enterLedgerRecords(page);
   const recordForm = 'dialog[data-testid="ledger-record-form"]';
   const openForm = ledger.getByRole("button", { name: "记一笔", exact: true });
-  const closeForm = page.getByRole("dialog", { name: "记一笔", exact: true }).getByRole("button", { name: "取消", exact: true });
+  const closeForm = page
+    .getByRole("dialog", { name: "记一笔", exact: true })
+    .getByRole("button", { name: "取消", exact: true });
   await evidence.measure(page, "ledger-dialog", async (record) => {
-    await record(clickMotion(page, openForm, { label: "ledger-dialog-open", feedback: { selector: `${recordForm}[open]` }, animations: recordForm }, pointer));
+    await record(
+      clickMotion(
+        page,
+        openForm,
+        { label: "ledger-dialog-open", feedback: { selector: `${recordForm}[open]` }, animations: recordForm },
+        pointer,
+      ),
+    );
     await record(
       clickMotion(
         page,
@@ -62,9 +77,17 @@ export async function sampleLedgerOverlays(page: Page, evidence: UxMotionEvidenc
   await expect(ledger.getByText(`${uxMotionRecordCount} 笔`, { exact: true })).toBeVisible();
   const typeFilter = ledger.getByRole("button", { name: "按类型筛选", exact: true });
   const content = '[role="dialog"][aria-label="按类型筛选"]';
-  const done = page.getByRole("dialog", { name: "按类型筛选", exact: true }).getByRole("button", { name: "完成", exact: true });
+  const done = page
+    .getByRole("dialog", { name: "按类型筛选", exact: true })
+    .getByRole("button", { name: "完成", exact: true });
   await evidence.measure(page, "ledger-anchored-popover", async (record) => {
-    await record(clickMotion(page, typeFilter, { label: "ledger-popover-open", feedback: { selector: content }, animations: content }));
+    await record(
+      clickMotion(page, typeFilter, {
+        label: "ledger-popover-open",
+        feedback: { selector: content },
+        animations: content,
+      }),
+    );
     await record(
       clickMotion(page, done, {
         label: "ledger-popover-close",
@@ -100,7 +123,8 @@ async function changeLedgerMonth(page: Page, month: Locator, target: 1 | 2) {
       const axes = () => chart.getOption().xAxis[0]?.data.join(",");
       const from = months(3 - target);
       const to = months(target);
-      if (!chart.getOption().animation || axes() !== from || document.activeElement !== segment) throw new Error("图表动效、起始月份或输入焦点不符");
+      if (!chart.getOption().animation || axes() !== from || document.activeElement !== segment)
+        throw new Error("图表动效、起始月份或输入焦点不符");
       // Read a copy, so repeated pixel checks don't switch the measured canvas to software rendering.
       const copy = document.createElement("canvas");
       copy.width = canvas.width;
@@ -112,7 +136,8 @@ async function changeLedgerMonth(page: Page, month: Locator, target: 1 | 2) {
         return new Uint32Array(context.getImageData(0, 0, copy.width, copy.height).data.buffer);
       };
       const before = pixels();
-      const changed = (current: Uint32Array, other: Uint32Array) => current.some((pixel, i) => pixel !== 0 && pixel !== other[i]);
+      const changed = (current: Uint32Array, other: Uint32Array) =>
+        current.some((pixel, i) => pixel !== 0 && pixel !== other[i]);
       let frame = 0;
       let previous: number | undefined;
       let inputAt: number | undefined;
@@ -122,9 +147,15 @@ async function changeLedgerMonth(page: Page, month: Locator, target: 1 | 2) {
       let renders = 0;
       let stable = 0;
       const frameGapsMs: number[] = [];
-      const { promise, resolve } = Promise.withResolvers<null | { feedbackMs: number; settledMs: number; frameGapsMs: number[]; chart: { from: string; to: string; key: string; renders: number } }>();
+      const { promise, resolve } = Promise.withResolvers<null | {
+        feedbackMs: number;
+        settledMs: number;
+        frameGapsMs: number[];
+        chart: { from: string; to: string; key: string; renders: number };
+      }>();
       const input = (event: KeyboardEvent) => {
-        if (inputAt !== undefined || !event.isTrusted || event.repeat || event.key !== key || event.target !== segment) return;
+        if (inputAt !== undefined || !event.isTrusted || event.repeat || event.key !== key || event.target !== segment)
+          return;
         inputAt = event.timeStamp;
         performance.mark(`${mark}:input`, { startTime: inputAt });
       };
@@ -140,7 +171,12 @@ async function changeLedgerMonth(page: Page, month: Locator, target: 1 | 2) {
       const watch = (now: number) => {
         if (inputAt !== undefined && previous !== undefined) frameGapsMs.push(now - previous);
         previous = now;
-        if (inputAt !== undefined && renders && canvas.isConnected && canvas.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
+        if (
+          inputAt !== undefined &&
+          renders &&
+          canvas.isConnected &&
+          canvas.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+        ) {
           const box = canvas.getBoundingClientRect();
           if (box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth) {
             if (feedbackAt === undefined) {
@@ -154,7 +190,12 @@ async function changeLedgerMonth(page: Page, month: Locator, target: 1 | 2) {
               if (axes() !== to || !changed(final, before) || !changed(final, firstPixels!)) return resolve(null);
               performance.mark(`${mark}:finished`, { startTime: finishedAt });
               const settled = performance.mark(`${mark}:settled`);
-              return resolve({ feedbackMs: feedbackAt - inputAt, settledMs: settled.startTime - inputAt, frameGapsMs: frameGapsMs.slice(0, -1), chart: { from, to, key, renders } });
+              return resolve({
+                feedbackMs: feedbackAt - inputAt,
+                settledMs: settled.startTime - inputAt,
+                frameGapsMs: frameGapsMs.slice(0, -1),
+                chart: { from, to, key, renders },
+              });
             }
           }
         }
@@ -171,7 +212,8 @@ async function changeLedgerMonth(page: Page, month: Locator, target: 1 | 2) {
           chart.off("rendered", rendered);
           chart.off("finished", finished);
           cancelAnimationFrame(frame);
-          for (const phase of ["input", "rendered", "feedback", "finished", "settled"]) performance.clearMarks(`${mark}:${phase}`);
+          for (const phase of ["input", "rendered", "feedback", "finished", "settled"])
+            performance.clearMarks(`${mark}:${phase}`);
           resolve(null);
         },
       };
@@ -220,7 +262,13 @@ export async function sampleLedgerChart(page: Page, evidence: UxMotionEvidence) 
   const drill = page.getByRole("dialog", { name: "收入明细", exact: true });
   const withTable = "dialog.hu-modal[open]:has(.ledger-chart-table table)";
   await evidence.measure(page, "ledger-chart-drill", async (record) => {
-    await record(clickMotion(page, income, { label: "ledger-chart-drill-open", feedback: { selector: withTable }, animations: "dialog.hu-modal[open]" }));
+    await record(
+      clickMotion(page, income, {
+        label: "ledger-chart-drill-open",
+        feedback: { selector: withTable },
+        animations: "dialog.hu-modal[open]",
+      }),
+    );
     await expect(drill.getByRole("status")).toHaveText("500 笔");
     await expect(drill.getByRole("table", { name: "收入明细", exact: true })).toBeVisible();
     await record(
@@ -243,7 +291,12 @@ export async function sampleLedgerChart(page: Page, evidence: UxMotionEvidence) 
       await expect(months).toHaveText(["2026-01", "2026-02", "2026-03"].slice(target - 1));
     }
   });
-  evidence.observe("ledgerChartPeriod", { starts: ["2026-01-01", "2026-02-01"], end: "2026-03-01", input: "ArrowUp / ArrowDown", cache: "两个期间已读取" });
+  evidence.observe("ledgerChartPeriod", {
+    starts: ["2026-01-01", "2026-02-01"],
+    end: "2026-03-01",
+    input: "ArrowUp / ArrowDown",
+    cache: "两个期间已读取",
+  });
 }
 
 export async function samplePalette(page: Page, evidence: UxMotionEvidence, mode: "normal" | "reverse" | "reduced") {
@@ -339,7 +392,9 @@ export async function sampleDrawerInterruption(page: Page, evidence: UxMotionEvi
               },
               async () => {
                 await delay(Math.max(0, 100 - (performance.now() - start)));
-                const animationInProgress = await drawer.evaluate((node) => node.getAnimations({ subtree: true }).some((animation) => animation.playState === "running"));
+                const animationInProgress = await drawer.evaluate((node) =>
+                  node.getAnimations({ subtree: true }).some((animation) => animation.playState === "running"),
+                );
                 const reversedAtMs = performance.now() - start;
                 await page.keyboard.press("Escape");
                 rounds.push({ reversedAtMs, animationInProgress });
@@ -355,7 +410,9 @@ export async function sampleDrawerInterruption(page: Page, evidence: UxMotionEvi
 
   const point = await motionPoint(trigger);
   await deliverMotionPointer(page, point, pointer);
-  const animationBeforeReduce = await drawer.evaluate((node) => node.getAnimations({ subtree: true }).some((animation) => animation.playState === "running"));
+  const animationBeforeReduce = await drawer.evaluate((node) =>
+    node.getAnimations({ subtree: true }).some((animation) => animation.playState === "running"),
+  );
   try {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
@@ -393,15 +450,32 @@ export async function sampleTaskCompletion(page: Page, evidence: UxMotionEvidenc
         const observer = new MutationObserver((changes) => {
           for (const change of changes) {
             if (change.target !== owner) continue;
-            if (!started && change.attributeName === "data-collapsing" && owner.hasAttribute("data-collapsing") && node.isConnected) {
+            if (
+              !started &&
+              change.attributeName === "data-collapsing" &&
+              owner.hasAttribute("data-collapsing") &&
+              node.isConnected
+            ) {
               performance.mark(`${mark}:start`);
               started = true;
             }
-            if (started && !animated && change.attributeName === "data-collapse-detached" && owner.hasAttribute("data-collapse-detached")) {
-              animated = owner.getAnimations().some((animation) => animation.pending || animation.playState === "running");
+            if (
+              started &&
+              !animated &&
+              change.attributeName === "data-collapse-detached" &&
+              owner.hasAttribute("data-collapse-detached")
+            ) {
+              animated = owner
+                .getAnimations()
+                .some((animation) => animation.pending || animation.playState === "running");
               if (animated) performance.mark(`${mark}:animated`);
             }
-            if (animated && !finished && change.attributeName === "data-collapse-finished" && change.oldValue === null) {
+            if (
+              animated &&
+              !finished &&
+              change.attributeName === "data-collapse-finished" &&
+              change.oldValue === null
+            ) {
               performance.mark(`${mark}:finished`);
               finished = true;
             }
@@ -412,7 +486,11 @@ export async function sampleTaskCompletion(page: Page, evidence: UxMotionEvidenc
           resolve(finished);
         });
         observer.observe(node.closest(".tasks-views") ?? document.body, { subtree: true, childList: true });
-        observer.observe(owner, { attributes: true, attributeOldValue: true, attributeFilter: ["data-collapsing", "data-collapse-detached", "data-collapse-finished"] });
+        observer.observe(owner, {
+          attributes: true,
+          attributeOldValue: true,
+          attributeFilter: ["data-collapsing", "data-collapse-detached", "data-collapse-finished"],
+        });
         cancel = () => {
           observer.disconnect();
           resolve(false);
@@ -421,7 +499,11 @@ export async function sampleTaskCompletion(page: Page, evidence: UxMotionEvidenc
       return { result, cancel };
     }, departure);
     try {
-      const sample = await clickMotion(page, status, { label: "task-complete-preview", feedback: { selector: state("completed") }, animations: `${rowSelector} [data-testid="task-status"] *` });
+      const sample = await clickMotion(page, status, {
+        label: "task-complete-preview",
+        feedback: { selector: state("completed") },
+        animations: `${rowSelector} [data-testid="task-status"] *`,
+      });
       await record(Promise.resolve({ ...sample, departure }));
       const removed = await watcher.evaluate(async ({ result, cancel }) => {
         const timeout = setTimeout(cancel, 20_000);

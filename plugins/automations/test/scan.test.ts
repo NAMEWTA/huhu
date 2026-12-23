@@ -6,9 +6,12 @@ import { dispatchWindow } from "../src/engine/dispatch-window.js";
 import { classify, type ScanEnv, type SnapshotTask } from "../src/engine/scan.js";
 import { t } from "../src/ui/i18n.js";
 
-test.each(["session-busy", "session-unavailable", "session-unsupported"] as const)("已有会话跳过原因 %s 有中文文案", (reason) => {
-  expect(t.reasons[reason]).toMatch(/^\p{Script=Han}+/u);
-});
+test.each(["session-busy", "session-unavailable", "session-unsupported"] as const)(
+  "已有会话跳过原因 %s 有中文文案",
+  (reason) => {
+    expect(t.reasons[reason]).toMatch(/^\p{Script=Han}+/u);
+  },
+);
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -38,18 +41,55 @@ test("窗口使用规则当地日历的半开边界，含周一、跨月和 DST"
     return [new Date(start).toISOString(), new Date(end).toISOString()];
   };
   const monday = new Date("2026-11-16T02:00:00Z");
-  expect(bounds({ kind: "today" }, "Asia/Taipei", monday)).toEqual(["2026-11-15T16:00:00.000Z", "2026-11-16T16:00:00.000Z"]);
-  expect(bounds({ kind: "week" }, "Asia/Taipei", monday)).toEqual(["2026-11-15T16:00:00.000Z", "2026-11-22T16:00:00.000Z"]);
-  expect(bounds({ kind: "month" }, "Asia/Taipei", monday)).toEqual(["2026-10-31T16:00:00.000Z", "2026-11-30T16:00:00.000Z"]);
-  expect(bounds({ kind: "next-seven-days" }, "Asia/Taipei", monday)).toEqual(["2026-11-15T16:00:00.000Z", "2026-11-22T16:00:00.000Z"]);
-  expect(bounds({ kind: "next-seven-days" }, "Asia/Taipei", new Date("2026-11-30T02:00:00Z"))).toEqual(["2026-11-29T16:00:00.000Z", "2026-12-06T16:00:00.000Z"]);
-  expect(bounds({ kind: "today" }, "America/New_York", new Date("2026-03-08T16:00:00Z"))).toEqual(["2026-03-08T05:00:00.000Z", "2026-03-09T04:00:00.000Z"]);
-  expect(bounds({ kind: "today" }, "America/New_York", new Date("2026-11-01T16:00:00Z"))).toEqual(["2026-11-01T04:00:00.000Z", "2026-11-02T05:00:00.000Z"]);
-  expect(bounds({ kind: "custom", start: "2026-11-20T09:00:00+08:00", end: "2026-11-20T10:00:00+08:00" }, "Asia/Taipei", monday)).toEqual(["2026-11-20T01:00:00.000Z", "2026-11-20T02:00:00.000Z"]);
+  expect(bounds({ kind: "today" }, "Asia/Taipei", monday)).toEqual([
+    "2026-11-15T16:00:00.000Z",
+    "2026-11-16T16:00:00.000Z",
+  ]);
+  expect(bounds({ kind: "week" }, "Asia/Taipei", monday)).toEqual([
+    "2026-11-15T16:00:00.000Z",
+    "2026-11-22T16:00:00.000Z",
+  ]);
+  expect(bounds({ kind: "month" }, "Asia/Taipei", monday)).toEqual([
+    "2026-10-31T16:00:00.000Z",
+    "2026-11-30T16:00:00.000Z",
+  ]);
+  expect(bounds({ kind: "next-seven-days" }, "Asia/Taipei", monday)).toEqual([
+    "2026-11-15T16:00:00.000Z",
+    "2026-11-22T16:00:00.000Z",
+  ]);
+  expect(bounds({ kind: "next-seven-days" }, "Asia/Taipei", new Date("2026-11-30T02:00:00Z"))).toEqual([
+    "2026-11-29T16:00:00.000Z",
+    "2026-12-06T16:00:00.000Z",
+  ]);
+  expect(bounds({ kind: "today" }, "America/New_York", new Date("2026-03-08T16:00:00Z"))).toEqual([
+    "2026-03-08T05:00:00.000Z",
+    "2026-03-09T04:00:00.000Z",
+  ]);
+  expect(bounds({ kind: "today" }, "America/New_York", new Date("2026-11-01T16:00:00Z"))).toEqual([
+    "2026-11-01T04:00:00.000Z",
+    "2026-11-02T05:00:00.000Z",
+  ]);
+  expect(
+    bounds(
+      { kind: "custom", start: "2026-11-20T09:00:00+08:00", end: "2026-11-20T10:00:00+08:00" },
+      "Asia/Taipei",
+      monday,
+    ),
+  ).toEqual(["2026-11-20T01:00:00.000Z", "2026-11-20T02:00:00.000Z"]);
   const window = dispatchWindow({ kind: "today" }, "Asia/Taipei", monday);
-  const setup = (now: Date) => classify([agent("开始", { availableAt: new Date(window.start).toISOString() }), agent("终点", { availableAt: new Date(window.end).toISOString() })], env(), { window, now });
+  const setup = (now: Date) =>
+    classify(
+      [
+        agent("开始", { availableAt: new Date(window.start).toISOString() }),
+        agent("终点", { availableAt: new Date(window.end).toISOString() }),
+      ],
+      env(),
+      { window, now },
+    );
   expect(setup(new Date(window.start)).candidates.map(({ task }) => task.id)).toEqual(["开始"]);
-  expect(setup(new Date(window.end)).skipped.map(({ task, reason }) => [task.id, reason])).toEqual([["终点", "outside-window"]]);
+  expect(setup(new Date(window.end)).skipped.map(({ task, reason }) => [task.id, reason])).toEqual([
+    ["终点", "outside-window"],
+  ]);
 });
 
 describe("classify（预览与扫描共用）", () => {
@@ -99,10 +139,14 @@ describe("classify（预览与扫描共用）", () => {
   });
   test("恢复后暂停；缺 Space / 目录不可访问 / CLI 未安装", () => {
     expect(classify([agent("a")], env({ holds: (id) => id === "a" })).skipped[0]?.reason).toBe("held-after-restore");
-    expect(classify([agent("a", { execution: { spaceId: null, provider: "codex" } })], env()).skipped[0]?.reason).toBe("missing-space");
+    expect(classify([agent("a", { execution: { spaceId: null, provider: "codex" } })], env()).skipped[0]?.reason).toBe(
+      "missing-space",
+    );
     expect(classify([agent("a", { execution: null })], env()).skipped[0]?.reason).toBe("missing-space");
     expect(classify([agent("a")], env({ spaceAccessible: () => "missing" })).skipped[0]?.reason).toBe("missing-space");
-    expect(classify([agent("a")], env({ spaceAccessible: () => "inaccessible" })).skipped[0]?.reason).toBe("space-inaccessible");
+    expect(classify([agent("a")], env({ spaceAccessible: () => "inaccessible" })).skipped[0]?.reason).toBe(
+      "space-inaccessible",
+    );
     expect(classify([agent("a")], env({ cliAvailable: () => false })).skipped[0]?.reason).toBe("cli-missing");
   });
 });
@@ -116,8 +160,12 @@ describe("HoldStore（ACC-AU-12）", () => {
     h.hold("task-1", "hash-a");
     expect(h.isHeld("task-1", "hash-a")).toBe(true);
     expect(h.isHeld("task-1", "hash-b")).toBe(false);
-    expect(classify([agent("task-1", { inputHash: "hash-a" })], env({ holds: (t, x) => h.isHeld(t, x) })).skipped[0]?.reason).toBe("held-after-restore");
-    expect(classify([agent("task-1", { inputHash: "hash-b" })], env({ holds: (t, x) => h.isHeld(t, x) })).candidates).toHaveLength(1);
+    expect(
+      classify([agent("task-1", { inputHash: "hash-a" })], env({ holds: (t, x) => h.isHeld(t, x) })).skipped[0]?.reason,
+    ).toBe("held-after-restore");
+    expect(
+      classify([agent("task-1", { inputHash: "hash-b" })], env({ holds: (t, x) => h.isHeld(t, x) })).candidates,
+    ).toHaveLength(1);
     h.release("task-1");
     expect(h.isHeld("task-1", "hash-a")).toBe(false);
     h.hold("task-2", "x");

@@ -23,12 +23,26 @@ const panel = {
   retention: Retention,
 };
 const planRevision = { expectedPlanRevision: z.string().nullable().optional() };
-export const SaveMonitorPanel = z.strictObject({ ...panel, previous: MonitorPanelRevision.optional(), ...planRevision });
+export const SaveMonitorPanel = z.strictObject({
+  ...panel,
+  previous: MonitorPanelRevision.optional(),
+  ...planRevision,
+});
 export type SaveMonitorPanel = z.infer<typeof SaveMonitorPanel>;
-export const MonitorPanel = z.strictObject({ ...panel, id: z.uuid(), revision: z.uuid(), plan: AutomationPlanSummarySchema.strip().optional() });
+export const MonitorPanel = z.strictObject({
+  ...panel,
+  id: z.uuid(),
+  revision: z.uuid(),
+  plan: AutomationPlanSummarySchema.strip().optional(),
+});
 export type MonitorPanel = z.infer<typeof MonitorPanel>;
 
-export const MonitorSessionOpen = z.strictObject({ hostId: z.string().min(1), shellId: z.string().min(1), interval: SessionInterval, sudo: z.boolean().optional() });
+export const MonitorSessionOpen = z.strictObject({
+  hostId: z.string().min(1),
+  shellId: z.string().min(1),
+  interval: SessionInterval,
+  sudo: z.boolean().optional(),
+});
 export const MonitorSessionId = z.strictObject({ id: z.uuid() });
 export const MonitorSessionChange = z.discriminatedUnion("action", [
   MonitorSessionId.extend({ action: z.enum(["pause", "continue", "retry", "close"]) }),
@@ -50,7 +64,9 @@ export const MonitorSample = z.object({
     .max(MONITOR_CORE_LIMIT)
     .optional(),
   memory: z.object({ total: z.number().positive(), available: z.number().nonnegative() }).optional(),
-  disk: z.object({ mount: z.string().max(100), total: z.number().positive(), available: z.number().nonnegative() }).optional(),
+  disk: z
+    .object({ mount: z.string().max(100), total: z.number().positive(), available: z.number().nonnegative() })
+    .optional(),
   network: NetworkRate.optional(),
   interfaces: z
     .array(NetworkRate.extend({ name: z.string().min(1).max(64) }))
@@ -66,7 +82,19 @@ export const MonitorHost = z.object({
   hostId: z.string(),
   connectionId: z.string().optional(),
   sudo: z.boolean().optional(),
-  state: z.enum(["connecting", "trust", "sampling", "running", "paused", "stopped", "disconnected", "unsupported", "denied", "failed", "missing"]),
+  state: z.enum([
+    "connecting",
+    "trust",
+    "sampling",
+    "running",
+    "paused",
+    "stopped",
+    "disconnected",
+    "unsupported",
+    "denied",
+    "failed",
+    "missing",
+  ]),
   platform: z.enum(["linux", "windows"]).optional(),
   prompt: HostKeyPrompt.optional(),
   message: z.string().optional(),
@@ -76,9 +104,19 @@ export const MonitorHost = z.object({
   history: z.array(MonitorPoint),
 });
 export type MonitorHost = z.infer<typeof MonitorHost>;
-export const MonitorSession = MonitorSessionId.extend({ interval: SessionInterval, host: MonitorHost, source: z.literal("external").optional() });
+export const MonitorSession = MonitorSessionId.extend({
+  interval: SessionInterval,
+  host: MonitorHost,
+  source: z.literal("external").optional(),
+});
 export type MonitorSession = z.infer<typeof MonitorSession>;
-export const MonitorPanelRun = z.object({ id: z.uuid(), revision: z.uuid(), state: z.enum(["running", "paused", "stopped"]), hosts: z.array(MonitorHost), plan: AutomationPlanSummarySchema.strip().optional() });
+export const MonitorPanelRun = z.object({
+  id: z.uuid(),
+  revision: z.uuid(),
+  state: z.enum(["running", "paused", "stopped"]),
+  hosts: z.array(MonitorHost),
+  plan: AutomationPlanSummarySchema.strip().optional(),
+});
 export type MonitorPanelRun = z.infer<typeof MonitorPanelRun>;
 
 export const MonitorTool = z.enum(["processes", "containers", "images"]);
@@ -90,7 +128,16 @@ export const MonitorToolResult = z.object({
   tool: MonitorTool,
   state: z.enum(["ready", "denied", "unsupported", "failed"]),
   message: z.string().optional(),
-  rows: z.array(z.object({ id: z.string(), name: z.string(), detail: z.string().optional(), startTicks: ProcessStartTicks.optional() })).max(64),
+  rows: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        detail: z.string().optional(),
+        startTicks: ProcessStartTicks.optional(),
+      }),
+    )
+    .max(64),
 });
 export type MonitorToolResult = z.infer<typeof MonitorToolResult>;
 

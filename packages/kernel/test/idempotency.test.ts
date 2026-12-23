@@ -57,7 +57,8 @@ test.each(["complete", "torn"] as const)("完整或撕裂的无换行尾部（%s
   const recovered = new IdempotencyStore(file);
   recovered.record(owner, capability, "next-key", input, saved);
   const reopened = new IdempotencyStore(file);
-  for (const check of [key, "next-key"]) expect(reopened.lookup(owner, capability, check, input)).toEqual({ hit: true, mismatch: false, result: saved });
+  for (const check of [key, "next-key"])
+    expect(reopened.lookup(owner, capability, check, input)).toEqual({ hit: true, mismatch: false, result: saved });
   expect(readFileSync(file, "utf8").trim().split("\n")).toHaveLength(2);
 });
 
@@ -71,8 +72,12 @@ test("中部损坏保留可读回执和原始日志，拒绝未知新键", async
   const recovered = new IdempotencyStore(file);
   let ran = 0;
   const service = dispatcher(recovered, () => ({ count: ++ran }));
-  for (const check of [key, "next-key"]) expect(await service.call(owner, { ...request, idempotencyKey: check })).toEqual(saved);
-  expect(await service.call(owner, { ...request, idempotencyKey: "unseen-key" })).toMatchObject({ ok: false, error: { retryable: false, details: { outcome: "not-accepted" } } });
+  for (const check of [key, "next-key"])
+    expect(await service.call(owner, { ...request, idempotencyKey: check })).toEqual(saved);
+  expect(await service.call(owner, { ...request, idempotencyKey: "unseen-key" })).toMatchObject({
+    ok: false,
+    error: { retryable: false, details: { outcome: "not-accepted" } },
+  });
   expect(ran).toBe(0);
   expect(readFileSync(file, "utf8")).toBe(original);
 });
@@ -88,12 +93,18 @@ test("副作用发生后结果写入失败，重启仍识别受理，异输入�
     return { count: ran };
   });
   const result = await service.call(owner, request);
-  expect(result).toMatchObject({ ok: false, error: { retryable: false, details: { outcome: "unknown", verification: "receipt-not-confirmed" } } });
+  expect(result).toMatchObject({
+    ok: false,
+    error: { retryable: false, details: { outcome: "unknown", verification: "receipt-not-confirmed" } },
+  });
   rmSync(file, { recursive: true });
   renameSync(backup, file);
   const reopened = dispatcher(new IdempotencyStore(file), () => ({ count: ++ran }));
   expect(await reopened.call(owner, request)).toEqual(result);
-  expect(await reopened.call(owner, { ...request, input: { count: 2 } })).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
+  expect(await reopened.call(owner, { ...request, input: { count: 2 } })).toMatchObject({
+    ok: false,
+    error: { code: "IDEMPOTENCY_MISMATCH" },
+  });
   expect(ran).toBe(1);
 });
 
@@ -110,7 +121,8 @@ test("已确认的可重试错误持久释放受理键", async () => {
 test("精确 24 小时边界与长期日志整理保留有效条目", () => {
   const file = journal();
   let now = day * 365;
-  const row = (id: string, at: number) => JSON.stringify({ k: `${owner}|${capability}|${id}`, h: IdempotencyStore.hashInput(input), at, result: saved });
+  const row = (id: string, at: number) =>
+    JSON.stringify({ k: `${owner}|${capability}|${id}`, h: IdempotencyStore.hashInput(input), at, result: saved });
   const old = Array.from({ length: 20_000 }, (_, i) => row(`expired-${i}`, now - day - i));
   writeFileSync(file, [...old, row(key, now - day + 1), row("current", now)].join("\n") + "\n");
   const store = new IdempotencyStore(file, () => now);
@@ -121,5 +133,6 @@ test("精确 24 小时边界与长期日志整理保留有效条目", () => {
   store.record(owner, capability, "newest", input, saved);
   expect(readFileSync(file, "utf8").trim().split("\n")).toHaveLength(2);
   const reopened = new IdempotencyStore(file, () => now);
-  for (const check of ["current", "newest"]) expect(reopened.lookup(owner, capability, check, input)).toMatchObject({ hit: true });
+  for (const check of ["current", "newest"])
+    expect(reopened.lookup(owner, capability, check, input)).toMatchObject({ hit: true });
 });

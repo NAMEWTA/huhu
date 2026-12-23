@@ -27,7 +27,8 @@ function readIndexText(abs: string, expected?: BigIntStats): string | null | und
     while (length < bytes.length) {
       const count = readSync(fd, bytes, length, bytes.length - length, null);
       if (count === 0) {
-        if (length !== Number(stat.size) || (expected && !sameRevision(stat, lstatSync(abs, { bigint: true })))) return undefined;
+        if (length !== Number(stat.size) || (expected && !sameRevision(stat, lstatSync(abs, { bigint: true }))))
+          return undefined;
         return bytes.toString("utf8", 0, length);
       }
       length += count;
@@ -209,9 +210,20 @@ export class VaultIndex {
     const typedKnowledge = knowledgeKind && KINDS[knowledgeKind].schema.safeParse(fm.data).success;
     // 文件夹笔记（文件夹里的 index.md）没有显式标题时，以文件夹名为标题（不取 H1）
     const folder = folderNoteDir(rel);
-    const title = typeof fm.data["title"] === "string" ? (fm.data["title"] as string) : folder !== null ? path.posix.basename(folder) : (/^#\s+(.+)$/m.exec(body)?.[1] ?? base);
+    const title =
+      typeof fm.data["title"] === "string"
+        ? (fm.data["title"] as string)
+        : folder !== null
+          ? path.posix.basename(folder)
+          : (/^#\s+(.+)$/m.exec(body)?.[1] ?? base);
     const yamlTags = fm.data["tags"];
-    const tags = [...new Set((Array.isArray(yamlTags) ? yamlTags : [yamlTags]).flatMap((tag) => (typeof tag === "string" && tag.trim() ? [tag.trim()] : [])))];
+    const tags = [
+      ...new Set(
+        (Array.isArray(yamlTags) ? yamlTags : [yamlTags]).flatMap((tag) =>
+          typeof tag === "string" && tag.trim() ? [tag.trim()] : [],
+        ),
+      ),
+    ];
     const links = parseWikiLinks(body);
     if (!huhuKind || typedKnowledge) notes.set(rel, { path: rel, title, tags, links });
     else notes.delete(rel);
@@ -230,7 +242,8 @@ export class VaultIndex {
     for (const [p, info] of snap) {
       const known = this.tree.get(p);
       if (!known || known.type !== "file") changes.push({ path: p, change: "created" });
-      else if (known.size !== info.size || known.mtimeMs !== info.mtimeMs) changes.push({ path: p, change: "modified" });
+      else if (known.size !== info.size || known.mtimeMs !== info.mtimeMs)
+        changes.push({ path: p, change: "modified" });
     }
     for (const [p, e] of this.tree) if (e.type === "file" && !snap.has(p)) changes.push({ path: p, change: "deleted" });
     if (changes.length > 0) this.applyChanges(changes);
@@ -238,7 +251,9 @@ export class VaultIndex {
   }
 
   /** 监听事件的增量更新。 */
-  applyChanges(changes: { path: string; change: "created" | "modified" | "deleted" | "renamed"; from?: string }[]): void {
+  applyChanges(
+    changes: { path: string; change: "created" | "modified" | "deleted" | "renamed"; from?: string }[],
+  ): void {
     if (this.closed) return;
     if (this._indexing)
       for (const c of changes) {
@@ -383,7 +398,10 @@ export class VaultIndex {
     return selected.map((path) => this.tree.get(path)!);
   }
 
-  query(term: string, opts: { kind?: string; limit?: number; allow?: (path: string) => boolean } = {}): { indexing: boolean; hits: SearchHit[] } {
+  query(
+    term: string,
+    opts: { kind?: string; limit?: number; allow?: (path: string) => boolean } = {},
+  ): { indexing: boolean; hits: SearchHit[] } {
     return { indexing: this._indexing, hits: this.search.query(term, opts) };
   }
 
@@ -409,7 +427,9 @@ export class VaultIndex {
         matches.add(path.basename(target, path.extname(target)));
       }
     }
-    return [...this.notes.values()].filter((n) => !targets.has(n.path) && n.links.some((l) => matches.has(l.target))).map((n) => ({ path: n.path, title: n.title }));
+    return [...this.notes.values()]
+      .filter((n) => !targets.has(n.path) && n.links.some((l) => matches.has(l.target)))
+      .map((n) => ({ path: n.path, title: n.title }));
   }
 
   /** 全部标签及出现的笔记数（标签云用）。 */
@@ -419,7 +439,9 @@ export class VaultIndex {
       if (allow && !allow(n.path)) continue;
       for (const t of new Set(n.tags)) m.set(t, (m.get(t) ?? 0) + 1);
     }
-    return [...m.entries()].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+    return [...m.entries()]
+      .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
   }
 
   tagsOf(rel: string): string[] {

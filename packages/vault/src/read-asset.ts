@@ -2,9 +2,17 @@ import { closeSync, constants, fstatSync, openSync, readSync, statSync, type Big
 import { errors } from "@huhu/contracts";
 import { resolveReadableAsset } from "./paths.js";
 
-const assetVersion = (stat: BigIntStats): string => `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
+const assetVersion = (stat: BigIntStats): string =>
+  `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
 
-export function readAsset(root: string, rel: string, offset: number, length: number, expectedVersion?: string, maxSize?: number) {
+export function readAsset(
+  root: string,
+  rel: string,
+  offset: number,
+  length: number,
+  expectedVersion?: string,
+  maxSize?: number,
+) {
   const real = resolveReadableAsset(root, rel);
   const pathStat = () => statSync(resolveReadableAsset(root, rel), { bigint: true });
   if (!pathStat().isFile()) throw errors.notFound(`文件不存在：${rel}`);
@@ -19,7 +27,10 @@ export function readAsset(root: string, rel: string, offset: number, length: num
       if (current !== version) throw errors.versionConflict(current);
     };
     if (expectedVersion !== undefined && expectedVersion !== version) throw errors.versionConflict(version);
-    if (maxSize !== undefined && size > maxSize) throw errors.invalidInput(`文件超过 ${maxSize < 1024 * 1024 ? `${maxSize / 1024} KiB` : `${maxSize / 1024 / 1024} MiB`}，不支持预览`);
+    if (maxSize !== undefined && size > maxSize)
+      throw errors.invalidInput(
+        `文件超过 ${maxSize < 1024 * 1024 ? `${maxSize / 1024} KiB` : `${maxSize / 1024 / 1024} MiB`}，不支持预览`,
+      );
     verifyPath();
     const bytes = Buffer.alloc(Math.min(length, Math.max(0, size - offset)));
     let read = 0;

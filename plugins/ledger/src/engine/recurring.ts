@@ -1,7 +1,27 @@
-import { AUTOMATIONS_HOST_SERVICE, DOMAIN_AUTOMATION_ACTIONS, errors, isHuhuError, ledgerBusinessDate, type ActionDefinition, type AutomationObjectRef, type AutomationPlanHost, type PlanSchedule } from "@huhu/contracts";
+import {
+  AUTOMATIONS_HOST_SERVICE,
+  DOMAIN_AUTOMATION_ACTIONS,
+  errors,
+  isHuhuError,
+  ledgerBusinessDate,
+  type ActionDefinition,
+  type AutomationObjectRef,
+  type AutomationPlanHost,
+  type PlanSchedule,
+} from "@huhu/contracts";
 import { automationIntentId, canonicalJson, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import type { z } from "zod";
-import { recurringPlanId, type EditRecurringCalendar, type OpenRecurring, type RecurringList, type RecurringPeriod, type RecurringPreview, type RecurringRow, type RecurringRule, type RetryRecurring } from "../shared/recurring.js";
+import {
+  recurringPlanId,
+  type EditRecurringCalendar,
+  type OpenRecurring,
+  type RecurringList,
+  type RecurringPeriod,
+  type RecurringPreview,
+  type RecurringRow,
+  type RecurringRule,
+  type RetryRecurring,
+} from "../shared/recurring.js";
 import { requireActiveBook, validateLedgerAccount } from "./accounts.js";
 import { saveRecord } from "./records.js";
 import type { BookState, LedgerStore, StoredBookState } from "./store.js";
@@ -9,7 +29,10 @@ import type { BookState, LedgerStore, StoredBookState } from "./store.js";
 type Authorization = CapabilityContext;
 type Slot = { periodId: string; date: string; scheduledAt: string };
 const actionId = DOMAIN_AUTOMATION_ACTIONS.recurring;
-const target = (bookId: string, ruleId: string): AutomationObjectRef => ({ kind: "ledger-recurring", id: JSON.stringify([bookId, ruleId]) });
+const target = (bookId: string, ruleId: string): AutomationObjectRef => ({
+  kind: "ledger-recurring",
+  id: JSON.stringify([bookId, ruleId]),
+});
 const businessWindow = { kind: "bounded-window" as const, windowMinutes: 45 * 24 * 60, limit: 31 };
 const calendarField = { required: true, nullable: false, fixedReason: "请在账本固定收支条目中修改日历" };
 const action: ActionDefinition = {
@@ -32,7 +55,16 @@ const action: ActionDefinition = {
     },
     { ...calendarField, path: "trigger.startOn", label: "起始业务日", kind: "date" },
     { ...calendarField, path: "trigger.time", label: "本地时间", kind: "time" },
-    { ...calendarField, required: false, path: "trigger.dayOfMonth", label: "月内日期", kind: "number", min: 1, max: 31, step: 1 },
+    {
+      ...calendarField,
+      required: false,
+      path: "trigger.dayOfMonth",
+      label: "月内日期",
+      kind: "number",
+      min: 1,
+      max: 31,
+      step: 1,
+    },
     { ...calendarField, required: false, path: "trigger.weekdays", label: "星期", kind: "weekdays" },
   ],
   selectors: [{ selectorId: "rule", kind: "ledger-recurring", label: "固定收支条目" }],
@@ -47,15 +79,43 @@ const action: ActionDefinition = {
 function schedule(rule: Pick<RecurringRule, "startOn" | "frequency">): Extract<PlanSchedule, { kind: "calendar" }> {
   const { startOn, frequency } = rule;
   const start = new Date(startOn + "T00:00:00Z");
-  return { kind: "calendar", frequency, startOn, time: "00:00", ...(frequency === "weekly" && { weekdays: [start.getUTCDay()] }), ...(frequency === "monthly" && { dayOfMonth: start.getUTCDate() }) };
+  return {
+    kind: "calendar",
+    frequency,
+    startOn,
+    time: "00:00",
+    ...(frequency === "weekly" && { weekdays: [start.getUTCDay()] }),
+    ...(frequency === "monthly" && { dayOfMonth: start.getUTCDate() }),
+  };
 }
 
-function applyPeriod(state: BookState, rule: RecurringRule, slot: Slot, occurrenceId: string, previous?: RecurringPeriod) {
+function applyPeriod(
+  state: BookState,
+  rule: RecurringRule,
+  slot: Slot,
+  occurrenceId: string,
+  previous?: RecurringPeriod,
+) {
   const { type, currency, accountId, amountMinor, memo, title } = rule;
   const base = { ...slot, occurrenceId, ruleId: rule.id, attempts: (previous?.attempts ?? 0) + 1 };
   let period: RecurringPeriod;
   try {
-    const row = saveRecord(state, { type, currency, accountId, amountMinor, memo, occurredAt: slot.scheduledAt, payee: null, categoryId: null, tagIds: [], attachmentIds: [] }, title);
+    const row = saveRecord(
+      state,
+      {
+        type,
+        currency,
+        accountId,
+        amountMinor,
+        memo,
+        occurredAt: slot.scheduledAt,
+        payee: null,
+        categoryId: null,
+        tagIds: [],
+        attachmentIds: [],
+      },
+      title,
+    );
     period = { ...base, state: "generated", recordId: row.id, error: null };
     state.recordReferences.push({ kind: "occurrence", targetId: slot.periodId, recordId: row.id });
   } catch (failure) {
@@ -90,11 +150,15 @@ export class LedgerRecurring {
           const { rule } = this.binding(reference);
           const initial = operation === "preview" || operation === "create";
           const calendar = schedule(!initial && trigger.kind === "calendar" ? trigger : rule);
-          return canonicalJson(trigger) === canonicalJson(calendar) ? [] : [{ path: "trigger", reason: "fixed", message: "请在账本固定收支条目中修改日历" }];
+          return canonicalJson(trigger) === canonicalJson(calendar)
+            ? []
+            : [{ path: "trigger", reason: "fixed", message: "请在账本固定收支条目中修改日历" }];
         },
         availability: ({ target: reference }) => {
           try {
-            return this.binding(reference).state.book.status === "active" ? { state: "ready" } : { state: "blocked", reason: "target-unavailable" };
+            return this.binding(reference).state.book.status === "active"
+              ? { state: "ready" }
+              : { state: "blocked", reason: "target-unavailable" };
           } catch {
             return { state: "blocked", reason: "target-unavailable" };
           }
@@ -111,16 +175,26 @@ export class LedgerRecurring {
           const periodId = `${rule.id}:${date}`;
           const prior = state.recurringPeriods.find((period) => period.periodId === periodId);
           if (prior) return this.effect(occurrence.operationRef, prior);
-          const period = await this.store.change({ signal: context.signal, assertCapabilityCurrent: context.assertAdmissible }, state.book.id, state.book.revision, (draft) => {
-            requireActiveBook(draft);
-            return draft.recurringPeriods.find((row) => row.periodId === periodId) ?? applyPeriod(draft, this.find(draft, rule.id), { periodId, date, scheduledAt }, occurrence.occurrenceId);
-          });
+          const period = await this.store.change(
+            { signal: context.signal, assertCapabilityCurrent: context.assertAdmissible },
+            state.book.id,
+            state.book.revision,
+            (draft) => {
+              requireActiveBook(draft);
+              return (
+                draft.recurringPeriods.find((row) => row.periodId === periodId) ??
+                applyPeriod(draft, this.find(draft, rule.id), { periodId, date, scheduledAt }, occurrence.occurrenceId)
+              );
+            },
+          );
           return this.effect(occurrence.operationRef, period);
         },
         inspect: async (ref) => {
           const id = ref.replace(/^occ-/, "");
           for (const book of this.store.list().books) {
-            const period = this.store.snapshot(book.id).recurringPeriods.find(({ occurrenceId }) => occurrenceId === id);
+            const period = this.store
+              .snapshot(book.id)
+              .recurringPeriods.find(({ occurrenceId }) => occurrenceId === id);
             if (period) return { kind: "accepted", effect: this.effect(ref, period) };
           }
           return { kind: "confirmed-not-accepted", reason: "未保存该业务日期的收支流水" };
@@ -155,7 +229,8 @@ export class LedgerRecurring {
     } catch {
       throw errors.notFound("固定收支来源不存在");
     }
-    if (typeof bookId !== "string" || typeof ruleId !== "string" || reference.id !== target(bookId, ruleId).id) throw errors.notFound("固定收支来源不存在");
+    if (typeof bookId !== "string" || typeof ruleId !== "string" || reference.id !== target(bookId, ruleId).id)
+      throw errors.notFound("固定收支来源不存在");
     const state = this.store.snapshot(bookId);
     return { state, rule: this.find(state, ruleId) };
   }
@@ -202,9 +277,15 @@ export class LedgerRecurring {
     const owned = this.host?.userPlan(actionId, target(state.book.id, rule.id));
     const trigger = owned?.configuration?.trigger;
     return {
-      rule: { ...rule, ...(owned && { planId: owned.detail.planId }), ...(trigger?.kind === "calendar" && { startOn: trigger.startOn, frequency: trigger.frequency }) },
+      rule: {
+        ...rule,
+        ...(owned && { planId: owned.detail.planId }),
+        ...(trigger?.kind === "calendar" && { startOn: trigger.startOn, frequency: trigger.frequency }),
+      },
       plan: owned?.detail ?? null,
-      periods: state.recurringPeriods.filter(({ ruleId }) => ruleId === rule.id).sort((a, b) => b.date.localeCompare(a.date)),
+      periods: state.recurringPeriods
+        .filter(({ ruleId }) => ruleId === rule.id)
+        .sort((a, b) => b.date.localeCompare(a.date)),
     };
   }
 
@@ -231,12 +312,21 @@ export class LedgerRecurring {
         planId: prior.detail.planId,
         expectedRevision: input.expectedPlanRevision,
         intentId: input.intentId,
-        patch: { "trigger.frequency": next.frequency, "trigger.startOn": next.startOn, ...(next.weekdays && { "trigger.weekdays": next.weekdays }), ...(next.dayOfMonth && { "trigger.dayOfMonth": next.dayOfMonth }) },
+        patch: {
+          "trigger.frequency": next.frequency,
+          "trigger.startOn": next.startOn,
+          ...(next.weekdays && { "trigger.weekdays": next.weekdays }),
+          ...(next.dayOfMonth && { "trigger.dayOfMonth": next.dayOfMonth }),
+        },
       },
       c,
-      { expectedTarget: object, confirmedFields: ["trigger.frequency", "trigger.startOn", "trigger.weekdays", "trigger.dayOfMonth"] },
+      {
+        expectedTarget: object,
+        confirmedFields: ["trigger.frequency", "trigger.startOn", "trigger.weekdays", "trigger.dayOfMonth"],
+      },
     );
-    if (result.outcome === "not-accepted" && result.error.kind === "revision-conflict") throw errors.versionConflict(result.error.currentRevision);
+    if (result.outcome === "not-accepted" && result.error.kind === "revision-conflict")
+      throw errors.versionConflict(result.error.currentRevision);
     if (result.outcome !== "completed") throw errors.invalidInput("无法更新日历，请核对计划状态与待结算期次", result);
     return this.row(this.store.snapshot(input.bookId), rule);
   }
@@ -268,7 +358,12 @@ export class LedgerRecurring {
       c.assertCapabilityCurrent?.();
       if (this.host !== host) throw errors.pluginDisabled("automations");
       const current = this.plan(bookId, rule.id);
-      if (!current || current.revision !== plan?.revision || current.intent !== "enabled" || current.availability.state !== "ready") {
+      if (
+        !current ||
+        current.revision !== plan?.revision ||
+        current.intent !== "enabled" ||
+        current.availability.state !== "ready"
+      ) {
         throw errors.permissionDenied("原计划需要在本机启用后才能重试");
       }
     };
@@ -282,7 +377,13 @@ export class LedgerRecurring {
       (draft) => {
         requireActiveBook(draft);
         const prior = draft.recurringPeriods.find((row) => row.periodId === periodId && row.ruleId === ruleId)!;
-        return applyPeriod(draft, rule, { periodId, date: prior.date, scheduledAt: prior.scheduledAt }, prior.occurrenceId, prior);
+        return applyPeriod(
+          draft,
+          rule,
+          { periodId, date: prior.date, scheduledAt: prior.scheduledAt },
+          prior.occurrenceId,
+          prior,
+        );
       },
     );
   }

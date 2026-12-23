@@ -138,17 +138,36 @@ export function makeSshTerminalBridge(attachShell: SshTerminalAttacher) {
         return;
       }
       try {
-        const event = JSON.parse(String(data)) as { type?: string; cols?: number; rows?: number; id?: string; members?: number; generation?: number; position?: number };
+        const event = JSON.parse(String(data)) as {
+          type?: string;
+          cols?: number;
+          rows?: number;
+          id?: string;
+          members?: number;
+          generation?: number;
+          position?: number;
+        };
         const { cols, rows } = event;
         if (event.type === "output-ack") {
           const { position } = event;
-          if (event.generation === generation && position !== undefined && Number.isSafeInteger(position) && position > acknowledged && position <= sent) {
+          if (
+            event.generation === generation &&
+            position !== undefined &&
+            Number.isSafeInteger(position) &&
+            position > acknowledged &&
+            position <= sent
+          ) {
             acknowledged = position;
             updateBackpressure();
           }
           return;
         }
-        if (request.allowHandoff && event.type === "prepare-handoff" && source === socket && HandoffId.safeParse(event.id).success) {
+        if (
+          request.allowHandoff &&
+          event.type === "prepare-handoff" &&
+          source === socket &&
+          HandoffId.safeParse(event.id).success
+        ) {
           const id = event.id!;
           const count = event.members ?? 1;
           if (!Number.isInteger(count) || count < 1 || count > MAX_WORKSPACE_PANES || active.has(source)) return;
@@ -170,15 +189,33 @@ export function makeSshTerminalBridge(attachShell: SshTerminalAttacher) {
         if (request.allowHandoff && request.observe && event.type === "claim-handoff") {
           const group = prepared.get(shellId);
           const member = group?.members.get(shellId);
-          if (!source || !group || !member || member.claim || member.source !== source || group.id !== event.id || source.readyState !== source.OPEN) {
+          if (
+            !source ||
+            !group ||
+            !member ||
+            member.claim ||
+            member.source !== source ||
+            group.id !== event.id ||
+            source.readyState !== source.OPEN
+          ) {
             socket.close(4403, "原终端未授权输入交接");
             return;
           }
-          member.claim = { socket, resize: () => attachment.resize(size(request.cols, 1, 500), size(request.rows, 1, 300)) };
+          member.claim = {
+            socket,
+            resize: () => attachment.resize(size(request.cols, 1, 500), size(request.rows, 1, 300)),
+          };
           if (group.members.size !== group.size || [...group.members.values()].some(({ claim }) => !claim)) return;
           clearHandoff(group);
           const members = [...group.members];
-          if (members.some(([shell, { source: origin, claim }]) => origin.readyState !== origin.OPEN || controllers.get(shell) !== origin || claim!.socket.readyState !== claim!.socket.OPEN)) {
+          if (
+            members.some(
+              ([shell, { source: origin, claim }]) =>
+                origin.readyState !== origin.OPEN ||
+                controllers.get(shell) !== origin ||
+                claim!.socket.readyState !== claim!.socket.OPEN,
+            )
+          ) {
             for (const [, { claim }] of members) claim!.socket.close(4403, "原工作区已变更");
             return;
           }
@@ -219,14 +256,25 @@ export function makeSshTerminalBridge(attachShell: SshTerminalAttacher) {
   };
 }
 
-export function registerSshTerminalBridge(api: HuhuApi, manager: SshManager, webPrincipal?: SshWebPrincipalLookup): void {
+export function registerSshTerminalBridge(
+  api: HuhuApi,
+  manager: SshManager,
+  webPrincipal?: SshWebPrincipalLookup,
+): void {
   const bridge = makeSshTerminalBridge((id, view) => manager.attachShell(id, view));
   api.provide("terminalBridge:ssh", bridge);
   if (!webPrincipal) return;
 
   const ownerOf: PublicTerminalAccess["ownerOf"] = (id, viewer) => {
     const owner = manager.workbenchShellOwner(id);
-    if (!owner || owner.caller !== viewer.caller || owner.subject !== viewer.subject || owner.signal !== viewer.signal || viewer.signal.aborted) return undefined;
+    if (
+      !owner ||
+      owner.caller !== viewer.caller ||
+      owner.subject !== viewer.subject ||
+      owner.signal !== viewer.signal ||
+      viewer.signal.aborted
+    )
+      return undefined;
     if (webPrincipal(owner.caller, owner.subject) !== owner) return undefined;
     return { caller: owner.caller, subject: owner.subject };
   };

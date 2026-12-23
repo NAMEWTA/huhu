@@ -1,7 +1,16 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -25,8 +34,21 @@ import {
   type TaskDto,
   type TaskRunSummary,
 } from "../../../packages/contracts/src/index.js";
-import { engineControlSocket, engineEndpointPath, engineHostControl, probeEngine, readEngineEndpoint } from "../../../packages/vault/src/engine-endpoint.js";
-import { mcpRequest, mcpRpc, openMcpSession, openRecoverableMcpSession, recoveryInitialize, recoveryMeta } from "../../../packages/kernel/test/fixtures/mcp-http.js";
+import {
+  engineControlSocket,
+  engineEndpointPath,
+  engineHostControl,
+  probeEngine,
+  readEngineEndpoint,
+} from "../../../packages/vault/src/engine-endpoint.js";
+import {
+  mcpRequest,
+  mcpRpc,
+  openMcpSession,
+  openRecoverableMcpSession,
+  recoveryInitialize,
+  recoveryMeta,
+} from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
 import { startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
 import { stopCandidateCore, withFixtureCleanup } from "../helpers/candidate-desktop.js";
@@ -37,11 +59,20 @@ test.use({ trace: "off", screenshot: "off", video: "off" });
 const root = path.resolve(import.meta.dirname, "../../..");
 const version: string = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version;
 const packageName = `HUHU-${version}-server-linux-amd64`;
-const Ready = z.strictObject({ type: z.literal("ready"), pid: z.int().positive(), vaultId: z.string(), addresses: z.array(z.url()).nonempty() });
+const Ready = z.strictObject({
+  type: z.literal("ready"),
+  pid: z.int().positive(),
+  vaultId: z.string(),
+  addresses: z.array(z.url()).nonempty(),
+});
 const Created = AccessKeyCreateResultSchema.extend({ url: z.url().optional() });
 
 async function start(executable: string, env: NodeJS.ProcessEnv, vault: string, args: string[]) {
-  const child = spawn(executable, ["serve", "--vault", vault, ...args], { env, cwd: env.HOME, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(executable, ["serve", "--vault", vault, ...args], {
+    env,
+    cwd: env.HOME,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   const exited = once(child, "close");
   const lines = createInterface({ input: child.stdout });
   child.stderr.resume();
@@ -116,7 +147,8 @@ test("干净服务包首登与重启", async () => {
     expect(node.readUInt16LE(18)).toBe(62);
     expect(cli("--version").stdout.trim()).toBe(version);
     expect(cli("--skill").status).toBe(0);
-    for (const file of ["lib/huhu-agent-pty", "lib/protected-launch-helper.cjs", "licenses/agent-pty"]) expect(existsSync(path.join(prefix, file))).toBe(false);
+    for (const file of ["lib/huhu-agent-pty", "lib/protected-launch-helper.cjs", "licenses/agent-pty"])
+      expect(existsSync(path.join(prefix, file))).toBe(false);
     expect(cli("serve", "--vault", vault, "--listen", "127.0.0.1:0").status).toBe(1);
     expect(cli("host", "init-credentials").status).toBe(0);
     expect(statSync(path.join(state, "credential-root.key")).mode & 0o777).toBe(0o600);
@@ -153,7 +185,9 @@ test("干净服务包首登与重启", async () => {
     const session = cookies.find((entry) => entry.httpOnly);
     if (!session) throw new Error("工作台没有获得 HttpOnly 会话");
     const cookie = `${session.name}=${session.value}`;
-    const bootstrap = WebBootstrapSchema.parse(await (await fetch(base + "/api/v1/bootstrap", { headers: { cookie } })).json());
+    const bootstrap = WebBootstrapSchema.parse(
+      await (await fetch(base + "/api/v1/bootstrap", { headers: { cookie } })).json(),
+    );
     expect(bootstrap.vaultId).toBe(host.ready.vaultId);
     await call(base, { origin: base, cookie }, "plugins.setEnabled", { id: "mcp", enabled: true });
     await call(base, { origin: base, cookie }, "gateway.mcp.update", { enabled: true });
@@ -165,13 +199,22 @@ test("干净服务包首登与重启", async () => {
     const localBase = "http://127.0.0.1:" + local.status.port;
     const owner = { authorization: "Bearer " + local.rendererToken };
     const changes = [{ capability: "vault.info", exposed: true }];
-    const preview = (await call(localBase, owner, "gateway.policy.preview", { changes })) as { revision: number; catalogRevision: string };
-    await call(localBase, owner, "gateway.policy.update", { changes, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
+    const preview = (await call(localBase, owner, "gateway.policy.preview", { changes })) as {
+      revision: number;
+      catalogRevision: string;
+    };
+    await call(localBase, owner, "gateway.policy.update", {
+      changes,
+      expectedRevision: preview.revision,
+      catalogRevision: preview.catalogRevision,
+    });
     const mcp = base + "/mcp";
     const handle = await openMcpSession(mcp, tool.token);
     const directory = await (await mcpRequest(mcp, tool.token, mcpRpc("tools/list"), handle)).json();
     expect(directory.result.tools.map((entry: { name: string }) => entry.name)).toContain("vault_info");
-    const invocation = await (await mcpRequest(mcp, tool.token, mcpRpc("tools/call", { name: "vault_info", arguments: {} }), handle)).json();
+    const invocation = await (
+      await mcpRequest(mcp, tool.token, mcpRpc("tools/call", { name: "vault_info", arguments: {} }), handle)
+    ).json();
     expect(invocation.result.isError).not.toBe(true);
     expect(JSON.stringify(invocation.result)).toContain(bootstrap.vaultId);
     await browser.close();
@@ -179,12 +222,20 @@ test("干净服务包首登与重启", async () => {
     const socket = engineControlSocket(descriptor.endpoint.rootBinding);
     expect(await host.stop()).toBe(0);
     host = undefined;
-    for (const file of [engineEndpointPath(vault), path.join(vault, ".huhu/writer.lock"), socket]) expect(existsSync(file)).toBe(false);
+    for (const file of [engineEndpointPath(vault), path.join(vault, ".huhu/writer.lock"), socket])
+      expect(existsSync(file)).toBe(false);
     host = await start(executable, env, vault, []);
     const resumed = host.ready.addresses[0]!;
     expect(host.ready.vaultId).toBe(bootstrap.vaultId);
     expect((await fetch(resumed + "/api/v1/bootstrap", { headers: { cookie } })).status).toBe(401);
-    expect((await fetch(resumed + "/api/v1/session", { method: "POST", headers: { origin: resumed, authorization: "Bearer " + web.token } })).status).toBe(204);
+    expect(
+      (
+        await fetch(resumed + "/api/v1/session", {
+          method: "POST",
+          headers: { origin: resumed, authorization: "Bearer " + web.token },
+        })
+      ).status,
+    ).toBe(204);
     expect(result("access", "revoke", tool.id).revoked).toBe(true);
     expect(await host.stop()).toBe(0);
     host = undefined;
@@ -224,13 +275,24 @@ async function preparePackageScan(page: Page, provider: string, home: string) {
   await webCall(page, "homecli.runtime.settings.update", {
     ...settings,
     expectedRevision: settings.revision,
-    agents: { ...settings.agents, codex: { ...settings.agents["codex"], command: provider, env: { CODEX_HOME: home } } },
+    agents: {
+      ...settings.agents,
+      codex: { ...settings.agents["codex"], command: provider, env: { CODEX_HOME: home } },
+    },
   });
-  const { plans } = PlanListPageSchema.parse(await webCall(page, "automations.plans.list", { ...scanScope, managementKind: "builtin" }));
+  const { plans } = PlanListPageSchema.parse(
+    await webCall(page, "automations.plans.list", { ...scanScope, managementKind: "builtin" }),
+  );
   expect(plans).toHaveLength(1);
   const builtin = plans[0]!;
   // Keep the automatic interval out of the two manual scans, even across a clock boundary.
-  expect(await webCall(page, "automations.plans.pause", { planId: builtin.planId, expectedRevision: builtin.revision, intentId: randomUUID() })).toMatchObject({ outcome: "completed" });
+  expect(
+    await webCall(page, "automations.plans.pause", {
+      planId: builtin.planId,
+      expectedRevision: builtin.revision,
+      intentId: randomUUID(),
+    }),
+  ).toMatchObject({ outcome: "completed" });
   const created = PlanMutationResultSchema.parse(
     await webCall(page, "automations.plans.createUser", {
       actionId: scanScope.actionId,
@@ -253,7 +315,15 @@ async function preparePackageScan(page: Page, provider: string, home: string) {
   return { plan: { planId, revision }, taskId: task.id };
 }
 
-async function exercisePublicScan(vault: string, page: Page, origin: string, tool: AccessKeyCreateResult, vaultInstance: string, plan: PlanRef, taskId: string) {
+async function exercisePublicScan(
+  vault: string,
+  page: Page,
+  origin: string,
+  tool: AccessKeyCreateResult,
+  vaultInstance: string,
+  plan: PlanRef,
+  taskId: string,
+) {
   const { control, endpoint } = packageControl(vault);
   const local = await probeEngine(endpoint, "attach");
   const privateBase = "http://127.0.0.1:" + local.status.port;
@@ -264,7 +334,9 @@ async function exercisePublicScan(vault: string, page: Page, origin: string, too
   await expose("automations.plans.history");
   const resolve = createRequire(new URL("../../../packages/kernel/package.json", import.meta.url)).resolve;
   const { Client } = await import(pathToFileURL(resolve("@modelcontextprotocol/sdk/client/index.js")).href);
-  const { StreamableHTTPClientTransport } = await import(pathToFileURL(resolve("@modelcontextprotocol/sdk/client/streamableHttp.js")).href);
+  const { StreamableHTTPClientTransport } = await import(
+    pathToFileURL(resolve("@modelcontextprotocol/sdk/client/streamableHttp.js")).href
+  );
   const client = new Client({ name: "huhu-package-scan", version: "1" });
   let proof: string | undefined;
   const transport = new StreamableHTTPClientTransport(new URL("/mcp", origin), {
@@ -272,7 +344,8 @@ async function exercisePublicScan(vault: string, page: Page, origin: string, too
     // The SDK exposes the transport handle but not the recovery proof from initialize.
     fetch: async (url: URL, init: RequestInit) => {
       const response = await fetch(url, init);
-      if (!proof && response.ok && response.headers.has("mcp-session-id")) proof = (await response.clone().json()).result._meta[recoveryMeta];
+      if (!proof && response.ok && response.headers.has("mcp-session-id"))
+        proof = (await response.clone().json()).result._meta[recoveryMeta];
       return response;
     },
   });
@@ -285,20 +358,33 @@ async function exercisePublicScan(vault: string, page: Page, origin: string, too
     const handle = transport.sessionId;
     if (!proof || !handle) throw new Error("公开 MCP 未签发会话及恢复证明");
     expect(await names()).not.toContain(scan.name);
-    expect(await client.callTool(scan)).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("CAPABILITY_NOT_EXPOSED") }] });
+    expect(await client.callTool(scan)).toMatchObject({
+      isError: true,
+      content: [{ text: expect.stringContaining("CAPABILITY_NOT_EXPOSED") }],
+    });
     await expose(runNow);
     expect(await names()).toEqual(expect.arrayContaining(["automations_plans_list", history.name, scan.name]));
-    const listed = await client.callTool({ name: "automations_plans_list", arguments: { ...scanScope, managementKind: "user" } });
+    const listed = await client.callTool({
+      name: "automations_plans_list",
+      arguments: { ...scanScope, managementKind: "user" },
+    });
     expect(PlanListPageSchema.parse(listed.structuredContent.data).plans).toMatchObject([plan]);
     const admitted = PlanMutationResultSchema.parse((await client.callTool(scan)).structuredContent.data);
     if (admitted.outcome !== "admitted") throw new Error("公开 MCP 扫描未受理");
     const { occurrenceId, operationRef, createdBy } = admitted.occurrence;
     expect(createdBy.slice(0, 2)).toEqual([vaultInstance, "http"]);
-    const [entry, instance, credential] = z.tuple([z.string(), z.string(), z.string(), z.uuidv4()]).parse(JSON.parse(createdBy[2]));
+    const [entry, instance, credential] = z
+      .tuple([z.string(), z.string(), z.string(), z.uuidv4()])
+      .parse(JSON.parse(createdBy[2]));
     expect([entry, instance, credential]).toEqual(["mcp-http", vaultInstance, tool.id]);
     expect(admitted.occurrence).toMatchObject({ plan, timing: { trigger: "manual", intentId: intent.intentId } });
     const completed = { occurrenceId, operationRef, phase: "acknowledged", state: "no-change" };
-    await expect.poll(async () => PlanHistoryPageSchema.parse((await client.callTool(history)).structuredContent.data).occurrences, { timeout: 20_000 }).toContainEqual(expect.objectContaining(completed));
+    await expect
+      .poll(
+        async () => PlanHistoryPageSchema.parse((await client.callTool(history)).structuredContent.data).occurrences,
+        { timeout: 20_000 },
+      )
+      .toContainEqual(expect.objectContaining(completed));
     expect(await webCall(page, "tasks.automation.receipt", { operationRef })).toMatchObject({
       kind: "scan",
       occurrence: { occurrenceId, operationRef, plan },
@@ -323,9 +409,14 @@ async function exercisePublicScan(vault: string, page: Page, origin: string, too
     const listener = await control.status();
     if (listener.state !== "running") throw new Error("公开监听已提前关闭");
     const config = { bind: listener.bind, port: listener.port };
-    expect(await control.configure({ ...config, enabled: false })).toMatchObject({ state: "stopped", reason: "disabled" });
+    expect(await control.configure({ ...config, enabled: false })).toMatchObject({
+      state: "stopped",
+      reason: "disabled",
+    });
     const recovered = await openRecoverableMcpSession(privateUrl, tool.token, proof);
-    await expect(fetch(origin + "/readyz", { signal: AbortSignal.timeout(2_000) })).rejects.toMatchObject({ cause: { code: "ECONNREFUSED" } });
+    await expect(fetch(origin + "/readyz", { signal: AbortSignal.timeout(2_000) })).rejects.toMatchObject({
+      cause: { code: "ECONNREFUSED" },
+    });
     expect(await readHistory(recovered.handle)).toEqual(before);
     expect(await readHistory(privateHandle)).toEqual(before);
     const rebound = await control.configure({ ...config, enabled: true });
@@ -337,7 +428,16 @@ async function exercisePublicScan(vault: string, page: Page, origin: string, too
     const directory = await (await mcpRequest(origin + "/mcp", tool.token, mcpRpc("tools/list"), fresh)).json();
     expect(directory.result.tools).toContainEqual(expect.objectContaining({ name: scan.name }));
     expect(await readHistory(privateHandle)).toEqual(before);
-    return { toolKeyId: tool.id, intentId: intent.intentId, occurrenceId, operationRef, state: completed.state, skipped: "has-dispatch", privateSessionPreserved: true, publicHandleExpired: true };
+    return {
+      toolKeyId: tool.id,
+      intentId: intent.intentId,
+      occurrenceId,
+      operationRef,
+      state: completed.state,
+      skipped: "has-dispatch",
+      privateSessionPreserved: true,
+      publicHandleExpired: true,
+    };
   } finally {
     await client.close();
   }
@@ -377,7 +477,8 @@ test("旅程 3 发行服务同一 Web Key 派遣重启对账与公开 MCP 授权
   let host: Awaited<ReturnType<typeof start>> | undefined;
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
   await withFixtureCleanup(async () => {
-    for (const dir of [vault, env.HOME, env.XDG_RUNTIME_DIR, env.CODEX_HOME, env.HUHU_CODEX_DISPATCH_HOME]) mkdirSync(dir, { mode: 0o700 });
+    for (const dir of [vault, env.HOME, env.XDG_RUNTIME_DIR, env.CODEX_HOME, env.HUHU_CODEX_DISPATCH_HOME])
+      mkdirSync(dir, { mode: 0o700 });
     expect(spawnSync("tar", ["-xzf", archive, "-C", scratch]).status).toBe(0);
     expect(spawnSync(executable, ["host", "init-credentials"], { env, cwd: env.HOME, timeout: 20_000 }).status).toBe(0);
     expect(statSync(path.join(env.HUHU_STATE_DIR, "credential-root.key")).mode & 0o777).toBe(0o600);
@@ -406,19 +507,34 @@ test("旅程 3 发行服务同一 Web Key 派遣重启对账与公开 MCP 授权
     const admitted = PlanMutationResultSchema.parse(await webCall(first, runNow, intent));
     if (admitted.outcome !== "admitted") throw new Error("浏览器派遣未受理");
     const { operationRef, occurrenceId } = admitted.occurrence;
-    const occurrence = { operationRef, occurrenceId, plan, createdBy: principal, timing: { trigger: "manual", intentId: intent.intentId } };
+    const occurrence = {
+      operationRef,
+      occurrenceId,
+      plan,
+      createdBy: principal,
+      timing: { trigger: "manual", intentId: intent.intentId },
+    };
     expect(admitted.occurrence).toMatchObject(occurrence);
-    const history = async (page: Page) => PlanHistoryPageSchema.parse(await webCall(page, "automations.plans.history", { planId: plan.planId, limit: 10 })).occurrences;
+    const history = async (page: Page) =>
+      PlanHistoryPageSchema.parse(await webCall(page, "automations.plans.history", { planId: plan.planId, limit: 10 }))
+        .occurrences;
     const dispatches = (page: Page) => webCall<TaskDispatchView[]>(page, "tasks.dispatch.list", { taskId });
     const receipt = (page: Page) => webCall(page, "tasks.automation.receipt", { operationRef });
     const requests = responses.requests;
     await expect.poll(() => requests.length, { timeout: 45_000 }).toBe(1);
     const requestsBeforeRestart = requests.length;
-    await expect.poll(() => dispatches(first), { timeout: 15_000 }).toMatchObject([{ taskId, state: "running", attempt: 1 }]);
+    await expect
+      .poll(() => dispatches(first), { timeout: 15_000 })
+      .toMatchObject([{ taskId, state: "running", attempt: 1 }]);
     const [dispatch] = await dispatches(first);
     const { dispatchId, runId, attempt } = dispatch!;
     const identity = { taskId, dispatchId, runId, attempt };
-    expect(await receipt(first)).toMatchObject({ kind: "scan", occurrence: { operationRef, occurrenceId, plan }, pending: false, executions: [{ receipt: identity }] });
+    expect(await receipt(first)).toMatchObject({
+      kind: "scan",
+      occurrence: { operationRef, occurrenceId, plan },
+      pending: false,
+      executions: [{ receipt: identity }],
+    });
     await expect.poll(() => history(first)).toMatchObject([{ ...occurrence, phase: "acknowledged", state: "running" }]);
 
     // Keep the native turn in flight while the browser disconnects and the writer is replaced.
@@ -440,11 +556,22 @@ test("旅程 3 发行服务同一 Web Key 派遣重启对账与公开 MCP 授权
     expect(await receipt(page)).toMatchObject({ executions: [{ receipt: identity }] });
     release.resolve();
     const runs = () => webCall<TaskRunSummary[]>(page, "tasks.runs", { id: taskId });
-    await expect.poll(runs, { timeout: 45_000 }).toMatchObject([{ id: runId, state: "succeeded", executionInput: { dispatchId, attempt }, result: { kind: "result", delivery: "delivered", receiptId: expect.any(String) } }]);
+    await expect.poll(runs, { timeout: 45_000 }).toMatchObject([
+      {
+        id: runId,
+        state: "succeeded",
+        executionInput: { dispatchId, attempt },
+        result: { kind: "result", delivery: "delivered", receiptId: expect.any(String) },
+      },
+    ]);
     const receiptId = (await runs())[0]!.result!.receiptId;
-    await expect.poll(() => history(page), { timeout: 20_000 }).toMatchObject([{ ...occurrence, phase: "acknowledged", state: "completed" }]);
+    await expect
+      .poll(() => history(page), { timeout: 20_000 })
+      .toMatchObject([{ ...occurrence, phase: "acknowledged", state: "completed" }]);
     expect(await webCall(page, runNow, intent)).toEqual(admitted);
-    expect(await receipt(page)).toMatchObject({ executions: [{ receipt: identity, run: { id: runId, result: { receiptId } } }] });
+    expect(await receipt(page)).toMatchObject({
+      executions: [{ receipt: identity, run: { id: runId, result: { receiptId } } }],
+    });
     const task = await webCall<TaskDto>(page, "tasks.read", { id: taskId });
     const deliveries = task.comments.filter(({ event }) => event === "result");
     expect(deliveries).toMatchObject([{ source: "agent", run: runId, body: marker }]);
@@ -457,7 +584,13 @@ test("旅程 3 发行服务同一 Web Key 派遣重启对账与公开 MCP 授权
     expect(mcp.operationRef).not.toBe(operationRef);
     const { endpoint } = packageControl(vault);
     const local = await probeEngine(endpoint, "attach");
-    const localCall = (capability: string, input: object) => call("http://127.0.0.1:" + local.status.port, { authorization: "Bearer " + local.rendererToken }, capability, input);
+    const localCall = (capability: string, input: object) =>
+      call(
+        "http://127.0.0.1:" + local.status.port,
+        { authorization: "Bearer " + local.rendererToken },
+        capability,
+        input,
+      );
     const finalDispatches = z.array(TaskDispatchViewSchema).parse(await localCall("tasks.dispatch.list", { taskId }));
     expect(finalDispatches).toMatchObject([identity]);
     expect(await localCall("tasks.runs", { id: taskId })).toMatchObject([{ id: runId, result: { receiptId } }]);

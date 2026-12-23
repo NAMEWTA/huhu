@@ -39,7 +39,9 @@ export class DeviceDispatchBudget {
 
   status(kind: Slots): { limit: number | null; occupied: number | null } {
     const configured = this.limits[kind];
-    return configured === undefined ? { limit: null, occupied: null } : { limit: configured, occupied: this.occupants(kind).length };
+    return configured === undefined
+      ? { limit: null, occupied: null }
+      : { limit: configured, occupied: this.occupants(kind).length };
   }
 
   private locked(fn: () => boolean): boolean {
@@ -95,7 +97,11 @@ export class DeviceDispatchBudget {
 
 export function loadDeviceDispatchBudget(vaultRoot: string): DeviceDispatchBudget | undefined {
   const configDir = process.env["XDG_CONFIG_HOME"];
-  const file = path.join(configDir && path.isAbsolute(configDir) ? configDir : path.join(homedir(), ".config"), "huhu", "dispatch-limits.json");
+  const file = path.join(
+    configDir && path.isAbsolute(configDir) ? configDir : path.join(homedir(), ".config"),
+    "huhu",
+    "dispatch-limits.json",
+  );
   let limits: Limits;
   try {
     limits = limitsSchema.parse(JSON.parse(readFileSync(file, "utf8")));
@@ -104,9 +110,13 @@ export function loadDeviceDispatchBudget(vaultRoot: string): DeviceDispatchBudge
     throw new Error("本机 Agent 派遣资源配置无效", { cause: error });
   }
   if (!limits.active && !limits.retained) return undefined;
-  const directory = path.join(path.dirname(engineControlSocket("dispatch-budget", true)), `dispatch-slots-${digest(file).slice(0, 24)}`);
+  const directory = path.join(
+    path.dirname(engineControlSocket("dispatch-budget", true)),
+    `dispatch-slots-${digest(file).slice(0, 24)}`,
+  );
   mkdirSync(directory, { mode: 0o700, recursive: true });
   const info = lstatSync(directory);
-  if (!info.isDirectory() || info.uid !== process.getuid?.() || (info.mode & 0o077) !== 0) throw new Error("派遣资源目录不可信");
+  if (!info.isDirectory() || info.uid !== process.getuid?.() || (info.mode & 0o077) !== 0)
+    throw new Error("派遣资源目录不可信");
   return new DeviceDispatchBudget(directory, digest(endpointRootBinding(vaultRoot)), limits);
 }

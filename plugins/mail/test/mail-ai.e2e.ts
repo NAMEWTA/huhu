@@ -37,7 +37,11 @@ test("桌面邮件 AI 设置用合成消息测试，失败可修正并保留已�
     await expect(page.getByText(/已保存 · 启用 · Key 未配置/)).toContainText("synthetic-ui-model");
     expect(provider.requests).toHaveLength(3);
     expect(provider.requests.every(({ authorization }) => authorization === undefined)).toBe(true);
-    expect(provider.requests[0]?.body).toEqual({ model: "synthetic-ui-model", messages: [{ role: "user", content: "Huhu Mail connection test. Reply with OK." }], stream: false });
+    expect(provider.requests[0]?.body).toEqual({
+      model: "synthetic-ui-model",
+      messages: [{ role: "user", content: "Huhu Mail connection test. Reply with OK." }],
+      stream: false,
+    });
     await page.reload();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
     const mail = page.getByText("邮件 AI 设置", { exact: true });
@@ -47,7 +51,10 @@ test("桌面邮件 AI 设置用合成消息测试，失败可修正并保留已�
     await expect(form.getByLabel("新 API Key")).toHaveCount(0);
     expect(provider.requests).toHaveLength(3);
     expect(pageErrors).toEqual([]);
-    console.log("Desktop runtime", await app.evaluate(() => ({ electron: process.versions.electron, chromium: process.versions.chrome })));
+    console.log(
+      "Desktop runtime",
+      await app.evaluate(() => ({ electron: process.versions.electron, chromium: process.versions.chrome })),
+    );
   } finally {
     await Promise.all([close(), provider.close()]);
   }
@@ -62,9 +69,26 @@ test("桌面邮件 AI 只提交确认片段，采纳回复后使用原有编辑�
     uidValidity: 42,
     subject,
     seen: true,
-    source: ["From: Fixture Sender <sender@example.test>", "To: user@example.test", `Message-ID: <fixture-${uid}@example.test>`, `Date: ${new Date().toUTCString()}`, `Subject: ${subject}`, "", body, ""].join("\r\n"),
+    source: [
+      "From: Fixture Sender <sender@example.test>",
+      "To: user@example.test",
+      `Message-ID: <fixture-${uid}@example.test>`,
+      `Date: ${new Date().toUTCString()}`,
+      `Subject: ${subject}`,
+      "",
+      body,
+      "",
+    ].join("\r\n"),
   });
-  const imap = await openImapFixture({ windows: { INBOX: { uidValidity: 42, messages: [mail(1, "Fixture selected", `${selected}\r\n${unselected}`), mail(2, "Fixture other", other)] } }, allowIdle: false });
+  const imap = await openImapFixture({
+    windows: {
+      INBOX: {
+        uidValidity: 42,
+        messages: [mail(1, "Fixture selected", `${selected}\r\n${unselected}`), mail(2, "Fixture other", other)],
+      },
+    },
+    allowIdle: false,
+  });
   const provider = await aiFixture();
   const { page, close } = await openApp();
   try {
@@ -74,7 +98,12 @@ test("桌面邮件 AI 只提交确认片段，采纳回复后使用原有编辑�
       const response = await fetch(`${engine.baseUrl}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${engine.host.token}`, "content-type": "application/json" },
-        body: JSON.stringify({ capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+        body: JSON.stringify({
+          capability,
+          input,
+          requestId: crypto.randomUUID(),
+          idempotencyKey: crypto.randomUUID(),
+        }),
       });
       const result = await response.json();
       expect(result.ok, `${capability}: ${JSON.stringify(result.error)}`).toBe(true);
@@ -82,7 +111,15 @@ test("桌面邮件 AI 只提交确认片段，采纳回复后使用原有编辑�
     }
     const host = { host: "127.0.0.1", port: imap.port, security: "none" };
     const { setupId } = await call<{ setupId: string }>("mail.accounts.testConnection", {
-      settings: { provider: "custom_imap", email: "user@example.test", label: "AI 测试邮箱", auth: "password", imap: host, smtpEnabled: false, smtp: host },
+      settings: {
+        provider: "custom_imap",
+        email: "user@example.test",
+        label: "AI 测试邮箱",
+        auth: "password",
+        imap: host,
+        smtpEnabled: false,
+        smtp: host,
+      },
       password: "synthetic-imap-password",
     });
     const { accountId } = await call<{ accountId: string }>("mail.accounts.save", { setupId, folders: ["INBOX"] });
@@ -100,7 +137,12 @@ test("桌面邮件 AI 只提交确认片段，采纳回复后使用原有编辑�
     await expect(ai).toBeDisabled();
     expect(provider.requests).toHaveLength(0);
 
-    await call("mail.ai.saveSettings", { expectedRevision: null, enabled: true, endpoint: provider.url, model: "synthetic-selection-model" });
+    await call("mail.ai.saveSettings", {
+      expectedRevision: null,
+      enabled: true,
+      endpoint: provider.url,
+      model: "synthetic-selection-model",
+    });
     await expect(ai).toBeEnabled();
     const assistant = page.getByRole("dialog", { name: "选择交给 AI 的内容" });
     const confirm = assistant.getByRole("button", { name: "同意发送所示内容" });
@@ -160,8 +202,12 @@ test("桌面邮件 AI 只提交确认片段，采纳回复后使用原有编辑�
     expect(await call("mail.outbox.list")).toEqual({ operations: [] });
     expect(provider.requests).toHaveLength(4);
     for (const request of provider.requests.slice(1)) {
-      expect(request.body).toMatchObject({ stream: false, messages: [{ role: "system" }, { role: "user", content: selected }] });
-      for (const omitted of [unselected, other, "sender@example.test", "Fixture selected", "mail.outbox.submit"]) expect(JSON.stringify(request.body)).not.toContain(omitted);
+      expect(request.body).toMatchObject({
+        stream: false,
+        messages: [{ role: "system" }, { role: "user", content: selected }],
+      });
+      for (const omitted of [unselected, other, "sender@example.test", "Fixture selected", "mail.outbox.submit"])
+        expect(JSON.stringify(request.body)).not.toContain(omitted);
     }
   } finally {
     await Promise.all([close(), provider.close(), imap.close()]);
@@ -176,7 +222,14 @@ test("桌面和 Web 工作台批准外部邮件 AI 请求，工具只能发送�
     message: {
       uidValidity: 42,
       subject: "External approval fixture",
-      source: ["From: fixture@example.test", "To: reader@example.test", "Subject: External approval fixture", "", excerpt, privateText].join("\r\n"),
+      source: [
+        "From: fixture@example.test",
+        "To: reader@example.test",
+        "Subject: External approval fixture",
+        "",
+        excerpt,
+        privateText,
+      ].join("\r\n"),
     },
   });
   const provider = await aiFixture();
@@ -189,7 +242,12 @@ test("桌面和 Web 工作台批准外部邮件 AI 请求，工具只能发送�
       const response = await fetch(`${engine.baseUrl}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-        body: JSON.stringify({ capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+        body: JSON.stringify({
+          capability,
+          input,
+          requestId: crypto.randomUUID(),
+          idempotencyKey: crypto.randomUUID(),
+        }),
       });
       expect(response.status).toBe(200);
       return response.json() as Promise<{ ok: boolean; data?: unknown; error?: unknown }>;
@@ -201,18 +259,35 @@ test("桌面和 Web 工作台批准外部邮件 AI 请求，工具只能发送�
     }
     const host = { host: "127.0.0.1", port: imap.port, security: "none" };
     const { setupId } = await desktop<{ setupId: string }>("mail.accounts.testConnection", {
-      settings: { provider: "custom_imap", email: "reader@example.test", label: "AI approval fixture", auth: "password", imap: host, smtpEnabled: false, smtp: host },
+      settings: {
+        provider: "custom_imap",
+        email: "reader@example.test",
+        label: "AI approval fixture",
+        auth: "password",
+        imap: host,
+        smtpEnabled: false,
+        smtp: host,
+      },
       password: "synthetic-imap-password",
     });
     const { accountId } = await desktop<{ accountId: string }>("mail.accounts.save", { setupId, folders: ["INBOX"] });
     const { accounts } = await desktop<{ accounts: { revision: string }[] }>("mail.accounts.list");
-    const { revision: settingsRevision } = await desktop<{ revision: string }>("mail.ai.saveSettings", { expectedRevision: null, enabled: true, endpoint: provider.url, model: "approval-fixture" });
+    const { revision: settingsRevision } = await desktop<{ revision: string }>("mail.ai.saveSettings", {
+      expectedRevision: null,
+      enabled: true,
+      endpoint: provider.url,
+      model: "approval-fixture",
+    });
     const box = { accountId, folder: "INBOX" };
     const { message } = await desktop<{ message: { localMessageId: string } }>("mail.sync.refresh", box);
     const identity = { ...box, localMessageId: message.localMessageId };
     const { sourceDigest } = await desktop<{ sourceDigest: string }>("mail.messages.loadBody", identity);
-    for (const name of ["mail.ai.prepare", "mail.ai.chat"]) await desktop("gateway.update", { capability: name, exposed: true });
-    const { token } = await desktop<{ token: string }>("access.keys.create", { purpose: "tool", name: "AI approval UI fixture" });
+    for (const name of ["mail.ai.prepare", "mail.ai.chat"])
+      await desktop("gateway.update", { capability: name, exposed: true });
+    const { token } = await desktop<{ token: string }>("access.keys.create", {
+      purpose: "tool",
+      name: "AI approval UI fixture",
+    });
     const access = await createWebAccess(page, await startLocalHost(page), "Mail 工作台");
     browser = await chromium.launch({ headless: true });
     const web = await browser.newPage();
@@ -234,7 +309,10 @@ test("桌面和 Web 工作台批准外部邮件 AI 请求，工具只能发送�
       );
       expect(prepared).toMatchObject({ ok: true, data: { state: "pending" } });
       const { approvalId } = prepared.data as { approvalId: string };
-      expect(await call("mail.ai.chat", { approvalId }, token)).toMatchObject({ ok: false, error: { details: { reason: "approval-required" } } });
+      expect(await call("mail.ai.chat", { approvalId }, token)).toMatchObject({
+        ok: false,
+        error: { details: { reason: "approval-required" } },
+      });
       expect(provider.requests).toHaveLength(before);
 
       const prompt = workbench.getByRole("button", { name: "待确认的邮件 AI 请求（1）" });
@@ -253,7 +331,10 @@ test("桌面和 Web 工作台批准外部邮件 AI 请求，工具只能发送�
       await expect(dialog).toBeHidden();
       expect(provider.requests).toHaveLength(before);
       expect(await call("mail.ai.chat", { approvalId }, token)).toMatchObject({ ok: true, data: { text: "OK" } });
-      expect(await call("mail.ai.chat", { approvalId }, token)).toMatchObject({ ok: true, data: { state: "completed" } });
+      expect(await call("mail.ai.chat", { approvalId }, token)).toMatchObject({
+        ok: true,
+        data: { state: "completed" },
+      });
       expect(provider.requests).toHaveLength(before + 1);
       expect(JSON.stringify(provider.requests.at(-1)?.body)).toContain(excerpt);
       expect(JSON.stringify(provider.requests.at(-1)?.body)).not.toContain(privateText);

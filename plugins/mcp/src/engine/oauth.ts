@@ -3,7 +3,12 @@ import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { errors, type McpSource } from "@huhu/contracts";
-import { discoverOAuthServerInfo, exchangeAuthorization, registerClient, startAuthorization } from "@modelcontextprotocol/sdk/client/auth.js";
+import {
+  discoverOAuthServerInfo,
+  exchangeAuthorization,
+  registerClient,
+  startAuthorization,
+} from "@modelcontextprotocol/sdk/client/auth.js";
 import { credentialFailure, expiry, type McpCredentials, type OAuthMaterial } from "./credentials.js";
 import type { EngineEndpoint } from "./network.js";
 import { oauthFetch, oauthUrl } from "./oauth-network.js";
@@ -23,7 +28,8 @@ type Attempt = {
   proof: string;
   redeem?: (code: string) => Promise<void>;
 };
-const ownerOf = (context: Sender) => canonicalJson([context.caller, context.subject ?? null, context.delegatedBy ?? null]);
+const ownerOf = (context: Sender) =>
+  canonicalJson([context.caller, context.subject ?? null, context.delegatedBy ?? null]);
 const bindTime = 5 * 60_000;
 const retention = 10 * 60_000;
 
@@ -42,13 +48,25 @@ export class McpOAuth {
   constructor(
     private readonly credentials: McpCredentials,
     private readonly endpoint: EngineEndpoint,
-    private readonly publish: (source: McpSource, account: string, material: OAuthMaterial, context: CapabilityContext, isCurrent: () => boolean) => Promise<void>,
+    private readonly publish: (
+      source: McpSource,
+      account: string,
+      material: OAuthMaterial,
+      context: CapabilityContext,
+      isCurrent: () => boolean,
+    ) => Promise<void>,
   ) {}
 
-  async begin(source: McpSource, account: string, context: CapabilityContext, registration: { clientId?: string | undefined; callbackPort?: number | undefined } = {}) {
+  async begin(
+    source: McpSource,
+    account: string,
+    context: CapabilityContext,
+    registration: { clientId?: string | undefined; callbackPort?: number | undefined } = {},
+  ) {
     if (!this.credentials.available) throw credentialFailure(undefined);
     if (this.closed) throw errors.engineClosing();
-    if (source.configuration.transport !== "streamable-http" || source.configuration.authentication.kind !== "oauth") throw errors.invalidInput("请先为 Streamable HTTP 来源选择 OAuth");
+    if (source.configuration.transport !== "streamable-http" || source.configuration.authentication.kind !== "oauth")
+      throw errors.invalidInput("请先为 Streamable HTTP 来源选择 OAuth");
     this.cancelSource(source.sourceId);
     const now = Date.now();
     for (const [id, attempt] of this.attempts) if (attempt.expiresAt + retention < now) this.attempts.delete(id);
@@ -73,7 +91,12 @@ export class McpOAuth {
           resolve();
         });
       });
-      if (this.closed || context.signal.aborted || this.starting.get(source.sourceId) !== generation || !this.credentials.current(source)) {
+      if (
+        this.closed ||
+        context.signal.aborted ||
+        this.starting.get(source.sourceId) !== generation ||
+        !this.credentials.current(source)
+      ) {
         throw errors.versionConflict(String(source.revision));
       }
     } catch (error) {
@@ -89,7 +112,18 @@ export class McpOAuth {
       if (entry) this.stop(entry, "expired");
     }, bindTime);
     timer.unref();
-    const attempt: Attempt = { id, sourceId: source.sourceId, owner: ownerOf(context), state: "waiting", expiresAt: now + bindTime, controller, server, timer, redirect, proof: randomBytes(32).toString("hex") };
+    const attempt: Attempt = {
+      id,
+      sourceId: source.sourceId,
+      owner: ownerOf(context),
+      state: "waiting",
+      expiresAt: now + bindTime,
+      controller,
+      server,
+      timer,
+      redirect,
+      proof: randomBytes(32).toString("hex"),
+    };
     entry = attempt;
     this.attempts.set(id, attempt);
     const isCurrent = () => {
@@ -106,12 +140,23 @@ export class McpOAuth {
       const discovery = await discoverOAuthServerInfo(sourceUrl, { fetchFn });
       const issuer = oauthUrl(discovery.authorizationServerUrl, sourceUrl, this.endpoint);
       const metadata = discovery.authorizationServerMetadata;
-      if (!metadata || (!registration.clientId && !metadata.registration_endpoint)) throw errors.invalidInput("此 OAuth 服务需要预注册客户端 ID");
-      for (const endpoint of [metadata.authorization_endpoint, metadata.token_endpoint, !registration.clientId && metadata.registration_endpoint]) {
+      if (!metadata || (!registration.clientId && !metadata.registration_endpoint))
+        throw errors.invalidInput("此 OAuth 服务需要预注册客户端 ID");
+      for (const endpoint of [
+        metadata.authorization_endpoint,
+        metadata.token_endpoint,
+        !registration.clientId && metadata.registration_endpoint,
+      ]) {
         if (endpoint) oauthUrl(endpoint, sourceUrl, this.endpoint);
       }
-      const resource = discovery.resourceMetadata ? oauthUrl(discovery.resourceMetadata.resource, sourceUrl, this.endpoint) : sourceUrl;
-      if (resource.origin !== sourceUrl.origin || (!sourceUrl.pathname.startsWith(resource.pathname.replace(/\/$/, "") + "/") && sourceUrl.pathname !== resource.pathname)) {
+      const resource = discovery.resourceMetadata
+        ? oauthUrl(discovery.resourceMetadata.resource, sourceUrl, this.endpoint)
+        : sourceUrl;
+      if (
+        resource.origin !== sourceUrl.origin ||
+        (!sourceUrl.pathname.startsWith(resource.pathname.replace(/\/$/, "") + "/") &&
+          sourceUrl.pathname !== resource.pathname)
+      ) {
         throw errors.permissionDenied("OAuth 资源与来源目标不符");
       }
       const client = registration.clientId
@@ -127,9 +172,16 @@ export class McpOAuth {
               token_endpoint_auth_method: "none",
             },
           });
-      const start = await startAuthorization(issuer, { metadata, clientInformation: client, redirectUrl: redirect, state: attempt.proof, resource });
+      const start = await startAuthorization(issuer, {
+        metadata,
+        clientInformation: client,
+        redirectUrl: redirect,
+        state: attempt.proof,
+        resource,
+      });
       const link = oauthUrl(start.authorizationUrl, sourceUrl, this.endpoint);
-      if (link.origin !== issuer.origin && link.origin !== sourceUrl.origin) throw errors.permissionDenied("OAuth 授权页与签发方不匹配");
+      if (link.origin !== issuer.origin && link.origin !== sourceUrl.origin)
+        throw errors.permissionDenied("OAuth 授权页与签发方不匹配");
       if (signal.aborted || !isCurrent()) throw errors.versionConflict(String(source.revision));
       attempt.redeem = async (code) => {
         if (!isCurrent()) throw errors.versionConflict(String(source.revision));
@@ -144,7 +196,21 @@ export class McpOAuth {
           fetchFn: oauthFetch(sourceUrl, exchangeSignal, this.endpoint),
         });
         if (!isCurrent()) throw errors.versionConflict(String(source.revision));
-        await this.publish(source, account, { kind: "oauth", issuer: issuer.href, client, metadata, resource: resource.href, tokens, expiresAt: expiry(tokens.expires_in) }, { ...context, signal: exchangeSignal }, isCurrent);
+        await this.publish(
+          source,
+          account,
+          {
+            kind: "oauth",
+            issuer: issuer.href,
+            client,
+            metadata,
+            resource: resource.href,
+            tokens,
+            expiresAt: expiry(tokens.expires_in),
+          },
+          { ...context, signal: exchangeSignal },
+          isCurrent,
+        );
       };
       return { attemptId: id, authorizationUrl: link.href, expiresAt: attempt.expiresAt };
     } catch (error) {
@@ -165,12 +231,16 @@ export class McpOAuth {
         .end(message);
     if (request.method !== "GET" || request.headers.host !== attempt.redirect.host) return reply(400, "无效的授权回调");
     const status = await this.exchange(attempt, request.url ?? "");
-    return reply(status, status === 200 ? "授权已完成。现在可以关闭此页面。" : "授权回调无效、已过期或来源配置已经变化。");
+    return reply(
+      status,
+      status === 200 ? "授权已完成。现在可以关闭此页面。" : "授权回调无效、已过期或来源配置已经变化。",
+    );
   }
 
   async complete(context: Sender, id: string, callbackUrl: string) {
     const attempt = this.owned(context, id);
-    if (!URL.canParse(callbackUrl) || (await this.exchange(attempt, callbackUrl)) !== 200) throw errors.invalidInput("授权回调无效或已过期");
+    if (!URL.canParse(callbackUrl) || (await this.exchange(attempt, callbackUrl)) !== 200)
+      throw errors.invalidInput("授权回调无效或已过期");
     return this.status(context, id);
   }
 

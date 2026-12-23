@@ -4,14 +4,42 @@ import { openApp, withPluginChoices } from "./helpers/launch.js";
 import { treeItem } from "./helpers/tree.js";
 
 /** 主要模块（rail 按钮名称）。每个都跑 axe，serious / critical 不允许出现。 */
-const MODULES = ["工作台", "任务", "知识库", "保险箱", "自动化", "版本历史", "远程连接", "HomeCLI", "健康中心", "能力网关", "插件中心", "设置"];
+const MODULES = [
+  "工作台",
+  "任务",
+  "知识库",
+  "保险箱",
+  "自动化",
+  "版本历史",
+  "远程连接",
+  "HomeCLI",
+  "健康中心",
+  "能力网关",
+  "插件中心",
+  "设置",
+];
 
 /** Electron 窗口不支持 @axe-core/playwright（它要新建页面）：直接把 axe-core 注入当前页面运行。 */
 async function violations(page: Page): Promise<string[]> {
   await page.waitForTimeout(700); // 等入场动画结束：半透明过渡中的文字会被算成对比度不足（偶发误报）
   await page.evaluate(axe.source);
   const found = await page.evaluate(async () => {
-    const run = (window as unknown as { axe: { run(ctx: Document, opts: unknown): Promise<{ violations: { id: string; impact: string | null; nodes: { target: unknown[]; html: string; any: { message: string }[] }[] }[] }> } }).axe.run;
+    const run = (
+      window as unknown as {
+        axe: {
+          run(
+            ctx: Document,
+            opts: unknown,
+          ): Promise<{
+            violations: {
+              id: string;
+              impact: string | null;
+              nodes: { target: unknown[]; html: string; any: { message: string }[] }[];
+            }[];
+          }>;
+        };
+      }
+    ).axe.run;
     const r = await run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } });
     return r.violations
       .filter((v) => v.impact === "serious" || v.impact === "critical")
@@ -27,7 +55,10 @@ async function violations(page: Page): Promise<string[]> {
 }
 
 test("axe：每个模块主页面没有 serious / critical 违规", async () => {
-  const { page, close } = await openApp({}, withPluginChoices({ homecli: true, ledger: true, mail: true, safe: true, ssh: true, versioning: true }));
+  const { page, close } = await openApp(
+    {},
+    withPluginChoices({ homecli: true, ledger: true, mail: true, safe: true, ssh: true, versioning: true }),
+  );
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const found: Record<string, string[]> = {};
@@ -50,7 +81,9 @@ test("axe：顶栏搜索与速记对话框", async () => {
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.keyboard.press("ControlOrMeta+K");
-    await expect(page.getByTestId("window-titlebar").getByRole("search", { name: "搜索与命令" }).getByRole("combobox")).toBeFocused();
+    await expect(
+      page.getByTestId("window-titlebar").getByRole("search", { name: "搜索与命令" }).getByRole("combobox"),
+    ).toBeFocused();
     expect(await violations(page)).toEqual([]);
     await page.keyboard.press("Escape");
     await page.keyboard.press("ControlOrMeta+Shift+N");
@@ -76,7 +109,9 @@ test("键盘：不碰鼠标新建笔记、新建任务并用空格勾选", async
     await expect(page.getByTestId("new-note-dialog")).toBeHidden();
     await expect(page.getByTestId("document-tab").filter({ hasText: "键盘笔记" })).toBeVisible();
     // 任务
-    const tasks = page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "任务", exact: true });
+    const tasks = page
+      .getByRole("navigation", { name: "功能图标栏" })
+      .getByRole("button", { name: "任务", exact: true });
     await tasks.focus();
     await expect(tasks).toBeFocused();
     await page.keyboard.press("Enter");

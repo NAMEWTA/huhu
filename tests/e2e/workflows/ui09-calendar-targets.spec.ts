@@ -17,11 +17,22 @@ async function targets(label: string, controls: Locator) {
       // The rect updates synchronously. Give Chromium a paint before hit-testing the scrolled surface.
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       const { width, height, left, top, right, bottom } = node.getBoundingClientRect();
-      const points = [left + 1, (left + right) / 2, right - 1].flatMap((x) => [top + 1, (top + bottom) / 2, bottom - 1].map((y) => ({ x, y, hit: node.contains(document.elementFromPoint(x, y)) })));
+      const points = [left + 1, (left + right) / 2, right - 1].flatMap((x) =>
+        [top + 1, (top + bottom) / 2, bottom - 1].map((y) => ({
+          x,
+          y,
+          hit: node.contains(document.elementFromPoint(x, y)),
+        })),
+      );
       const scroll = node.closest(".hu-calendar-scroll, .hu-data-table-scroll");
       const surface = node.closest(".hu-date-popover, .hu-date-box, .hu-month-calendar, .ledger-calendar-grid");
       measurements.push({
-        name: node.getAttribute("data-date") ?? node.getAttribute("data-calendar-date") ?? node.getAttribute("data-segment") ?? node.getAttribute("aria-label") ?? node.textContent,
+        name:
+          node.getAttribute("data-date") ??
+          node.getAttribute("data-calendar-date") ??
+          node.getAttribute("data-segment") ??
+          node.getAttribute("aria-label") ??
+          node.textContent,
         width,
         height,
         left,
@@ -39,7 +50,16 @@ async function targets(label: string, controls: Locator) {
   });
   await test.info().attach(label, { contentType: "application/json", body: JSON.stringify(samples, null, 2) });
   expect(samples.length).toBeGreaterThan(0);
-  expect(samples.filter((sample) => sample.width < 44 || sample.height < 44 || sample.points.some(({ hit }) => !hit) || sample.pageOverflow > 0 || sample.surfaceOverflow > 0)).toEqual([]);
+  expect(
+    samples.filter(
+      (sample) =>
+        sample.width < 44 ||
+        sample.height < 44 ||
+        sample.points.some(({ hit }) => !hit) ||
+        sample.pageOverflow > 0 ||
+        sample.surfaceOverflow > 0,
+    ),
+  ).toEqual([]);
   return samples;
 }
 
@@ -58,18 +78,27 @@ async function edgeTap(cdp: CDPSession, target: Locator, side: "left" | "right")
     const options = { capture: true, once: true, signal: listeners.signal };
     const recordClick = (event: Event) => {
       const hit = event.target instanceof Element ? event.target : null;
-      clickTarget = node.contains(hit) ? "target" : (hit?.closest("button")?.getAttribute("data-date") ?? hit?.tagName ?? "other");
+      clickTarget = node.contains(hit)
+        ? "target"
+        : (hit?.closest("button")?.getAttribute("data-date") ?? hit?.tagName ?? "other");
     };
     document.addEventListener("click", recordClick, options);
     for (const type of ["pointerdown", "pointerup", "click"]) {
-      node.addEventListener(type, (event: Event) => events.push(event instanceof PointerEvent && event.isTrusted ? `${type}:${event.pointerType}` : "untrusted"), options);
+      node.addEventListener(
+        type,
+        (event: Event) =>
+          events.push(event instanceof PointerEvent && event.isTrusted ? `${type}:${event.pointerType}` : "untrusted"),
+        options,
+      );
     }
     return { read: () => ({ events, clickTarget }), stop: () => listeners.abort() };
   });
   try {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await expect.poll(() => trace.evaluate((probe) => probe.read())).toEqual({ events: ["pointerdown:touch", "pointerup:touch", "click:touch"], clickTarget: "target" });
+    await expect
+      .poll(() => trace.evaluate((probe) => probe.read()))
+      .toEqual({ events: ["pointerdown:touch", "pointerup:touch", "click:touch"], clickTarget: "target" });
   } finally {
     await trace.evaluate((probe) => probe.stop());
     await trace.dispose();
@@ -91,7 +120,9 @@ async function keyboardFocus(target: Locator) {
 }
 
 async function month(cdp: CDPSession, label: string, grid: Locator) {
-  const days = grid.locator("tbody :is(button[data-date], .hu-date-day:not([data-outside-month]), button[aria-pressed])");
+  const days = grid.locator(
+    "tbody :is(button[data-date], .hu-date-day:not([data-outside-month]), button[aria-pressed])",
+  );
   const scroll = grid.locator("..");
   await expect(grid.locator("thead th")).toHaveCount(7);
   await grid.locator("thead th").nth(3).scrollIntoViewIfNeeded();
@@ -116,7 +147,11 @@ async function month(cdp: CDPSession, label: string, grid: Locator) {
     try {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
       try {
-        for (const dx of [24, 64, 96, 104, 108]) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...point, x: point.x - dx }] });
+        for (const dx of [24, 64, 96, 104, 108])
+          await cdp.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ ...point, x: point.x - dx }],
+          });
       } finally {
         await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       }
@@ -131,7 +166,9 @@ async function month(cdp: CDPSession, label: string, grid: Locator) {
   const samples = await targets(label, days);
   const prefix = samples[0]!.name!.slice(0, 7);
   const count = new Date(Date.UTC(Number(prefix.slice(0, 4)), Number(prefix.slice(5)), 0)).getUTCDate();
-  expect(samples.map(({ name }) => name)).toEqual(Array.from({ length: count }, (_, index) => `${prefix}-${String(index + 1).padStart(2, "0")}`));
+  expect(samples.map(({ name }) => name)).toEqual(
+    Array.from({ length: count }, (_, index) => `${prefix}-${String(index + 1).padStart(2, "0")}`),
+  );
   return days;
 }
 
@@ -191,7 +228,9 @@ async function dateFields(page: Page, cdp: CDPSession) {
   await expect(picker.locator("option:checked")).toHaveText("2028年2月");
   const monthTarget = await picker.evaluate((node) => {
     const { width, height, x, y } = node.getBoundingClientRect();
-    const corners = [-21, 21].flatMap((dx) => [-21, 21].map((dy) => node.contains(document.elementFromPoint(x + width / 2 + dx, y + height / 2 + dy))));
+    const corners = [-21, 21].flatMap((dx) =>
+      [-21, 21].map((dy) => node.contains(document.elementFromPoint(x + width / 2 + dx, y + height / 2 + dy))),
+    );
     return { width, height, corners };
   });
   expect(Math.min(monthTarget.width, monthTarget.height)).toBeGreaterThanOrEqual(44);
@@ -226,7 +265,10 @@ async function ledger(page: Page, cdp: CDPSession, narrow: boolean) {
   const grid = active.getByRole("table", { name: /业务日历/ });
   const today = grid.locator('[aria-current="date"]');
   await expect(today).toHaveAttribute("aria-pressed", "true");
-  await targets("账本翻月和本月", active.locator(".ledger-calendar-navigation button").or(active.getByRole("button", { name: "本月", exact: true })));
+  await targets(
+    "账本翻月和本月",
+    active.locator(".ledger-calendar-navigation button").or(active.getByRole("button", { name: "本月", exact: true })),
+  );
   await edgeTap(cdp, active.getByRole("button", { name: "下个月" }), "left");
   await expect(today).toHaveCount(0);
   await month(cdp, "账本业务日历全月", grid);
@@ -240,7 +282,9 @@ async function ledger(page: Page, cdp: CDPSession, narrow: boolean) {
     await edgeTap(cdp, day, edge);
     await expect(day).toHaveAttribute("aria-pressed", "true");
     await expect(other).toHaveAttribute("aria-pressed", "false");
-    await expect(active.getByRole("heading", { name: `${await day.getAttribute("aria-label")} 流水`, exact: true })).toBeVisible();
+    await expect(
+      active.getByRole("heading", { name: `${await day.getAttribute("aria-label")} 流水`, exact: true }),
+    ).toBeVisible();
   }
   await second.press("Shift+Tab");
   await keyboardFocus(first);
@@ -263,7 +307,10 @@ async function ledger(page: Page, cdp: CDPSession, narrow: boolean) {
   const range = page.getByRole("dialog", { name: "选择报表期间" });
   const grids = range.getByRole("grid");
   await expect(grids).toHaveCount(2);
-  await targets("报表期间预设、翻月和操作", range.locator(".hu-date-presets button, .hu-date-navigation button, .hu-date-actions button"));
+  await targets(
+    "报表期间预设、翻月和操作",
+    range.locator(".hu-date-presets button, .hu-date-navigation button, .hu-date-actions button"),
+  );
   const from = (await month(cdp, "报表期间首月", grids.first())).nth(12);
   const to = (await month(cdp, "报表期间次月", grids.last())).nth(1);
   const firstDate = (await from.getAttribute("data-calendar-date"))!;
@@ -291,14 +338,31 @@ for (const [host, width] of [
     try {
       const owner = desktop.page;
       await engineReady(owner);
-      const book = await call<{ id: string; revision: string }>(owner, "ledger.books.create", { name: "日历验收", defaultCurrency: "CNY", firstAccount: { name: "现金" } });
-      const { accounts } = await call<{ accounts: { id: string }[] }>(owner, "ledger.accounts.list", { bookId: book.id });
+      const book = await call<{ id: string; revision: string }>(owner, "ledger.books.create", {
+        name: "日历验收",
+        defaultCurrency: "CNY",
+        firstAccount: { name: "现金" },
+      });
+      const { accounts } = await call<{ accounts: { id: string }[] }>(owner, "ledger.accounts.list", {
+        bookId: book.id,
+      });
       await call(owner, "ledger.records.create", {
         bookId: book.id,
         expectedRevision: book.revision,
         intentKey: randomUUID(),
         title: "日历车票",
-        record: { type: "expense", accountId: accounts[0]!.id, currency: "CNY", amountMinor: "123", occurredAt: new Date().toISOString(), categoryId: null, tagIds: [], payee: null, memo: null, attachmentIds: [] },
+        record: {
+          type: "expense",
+          accountId: accounts[0]!.id,
+          currency: "CNY",
+          amountMinor: "123",
+          occurredAt: new Date().toISOString(),
+          categoryId: null,
+          tagIds: [],
+          payee: null,
+          memo: null,
+          attachmentIds: [],
+        },
       });
       const narrow = width <= 820;
       const viewport = { width, height: 844 };
@@ -314,8 +378,11 @@ for (const [host, width] of [
       }
       const cdp = await page.context().newCDPSession(page);
       try {
-        if (host === "Electron") await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
-        await expect.poll(() => page.evaluate(() => ({ width: innerWidth, coarse: matchMedia("(any-pointer: coarse)").matches }))).toEqual({ width, coarse: true });
+        if (host === "Electron")
+          await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+        await expect
+          .poll(() => page.evaluate(() => ({ width: innerWidth, coarse: matchMedia("(any-pointer: coarse)").matches })))
+          .toEqual({ width, coarse: true });
         await test.step("日记日期、翻月与创建确认", () => notes(page, cdp, narrow));
         await test.step("新建任务的时刻、闰日和清除", () => dateFields(page, cdp));
         await test.step("业务日流水和跨月报表期间", () => ledger(page, cdp, narrow));

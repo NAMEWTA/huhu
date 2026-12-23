@@ -7,7 +7,11 @@ export interface DirectoryHistory<T> {
 
 const limit = 64;
 
-export function recordDirectoryMove<T>(history: DirectoryHistory<T>, previous: T, direction: DirectoryMove): DirectoryHistory<T> {
+export function recordDirectoryMove<T>(
+  history: DirectoryHistory<T>,
+  previous: T,
+  direction: DirectoryMove,
+): DirectoryHistory<T> {
   switch (direction) {
     case "back":
       return { back: history.back.slice(0, -1), forward: [...history.forward, previous].slice(-limit) };

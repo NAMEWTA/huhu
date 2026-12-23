@@ -3,7 +3,12 @@ import { useEngine } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 
 export function PassphraseHint() {
-  return <p className="hu-hint-text">口令保存在资料库所在设备的 .huhu/local/ 下，仅当前副本自动解锁，换设备后需要重新输入。Huhu 同步和导出会跳过此目录，直接复制整个文件夹会带上口令。请单独保管口令。</p>;
+  return (
+    <p className="hu-hint-text">
+      口令保存在资料库所在设备的 .huhu/local/ 下，仅当前副本自动解锁，换设备后需要重新输入。Huhu
+      同步和导出会跳过此目录，直接复制整个文件夹会带上口令。请单独保管口令。
+    </p>
+  );
 }
 
 export function UnlockCredentials({ onClose, onUnlocked }: { onClose(): void; onUnlocked(): void }) {
@@ -32,7 +37,16 @@ export function UnlockCredentials({ onClose, onUnlocked }: { onClose(): void; on
     }
   }
   return (
-    <SlideDrawer open={open} side="right" variant="panel" title="解锁 SSH 凭据" onClose={() => setOpen(false)} onClosed={() => (unlocked.current ? onUnlocked() : onClose())} busy={busy} initialFocusRef={input}>
+    <SlideDrawer
+      open={open}
+      side="right"
+      variant="panel"
+      title="解锁 SSH 凭据"
+      onClose={() => setOpen(false)}
+      onClosed={() => (unlocked.current ? onUnlocked() : onClose())}
+      busy={busy}
+      initialFocusRef={input}
+    >
       <form className="hu-stack" onSubmit={(event) => void submit(event)}>
         <p>此副本已收到密文，请输入原加密口令。忘记口令后无法恢复原密码。</p>
         <Field label="加密口令" htmlFor={id}>

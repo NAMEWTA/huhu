@@ -1,7 +1,17 @@
 import { errors } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
-import { EDIT_MAX_BYTES, FileDirectory, FileDocument, FileDocumentRevision, FileDocumentVersion, FileSessionId, FileProperties, FileAttributes, RemoteFilePath } from "../shared/files.js";
+import {
+  EDIT_MAX_BYTES,
+  FileDirectory,
+  FileDocument,
+  FileDocumentRevision,
+  FileDocumentVersion,
+  FileSessionId,
+  FileProperties,
+  FileAttributes,
+  RemoteFilePath,
+} from "../shared/files.js";
 import type { FileSessions } from "./file-sessions.js";
 import type { SshManager } from "./manager.js";
 import { list, realpath, remove } from "./sftp.js";
@@ -138,7 +148,8 @@ export const sshPrivilegedFileDescriptors = {
 
 export function registerPrivilegedFiles(api: HuhuApi, files: FileSessions, manager: SshManager) {
   const source = (caller: string, id: string, sudoSessionId?: string) => {
-    if (caller !== "desktop" || files.get(id).source === "external") throw errors.permissionDenied("本机 SSH 文件 sudo");
+    if (caller !== "desktop" || files.get(id).source === "external")
+      throw errors.permissionDenied("本机 SSH 文件 sudo");
     return files.sudoSource(id, { sudoSessionId });
   };
   api.defineCapability(
@@ -160,7 +171,10 @@ export function registerPrivilegedFiles(api: HuhuApi, files: FileSessions, manag
     bindCapability(probe, async ({ caller, signal }, { fileSessionId }) => {
       const session = source(caller, fileSessionId);
       try {
-        await manager.withSftp(session, "sudo.probe", "sudo SFTP", (channel) => realpath(channel, "."), { signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]), elevated: true });
+        await manager.withSftp(session, "sudo.probe", "sudo SFTP", (channel) => realpath(channel, "."), {
+          signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+          elevated: true,
+        });
         return { available: true };
       } catch {
         signal.throwIfAborted();
@@ -169,7 +183,15 @@ export function registerPrivilegedFiles(api: HuhuApi, files: FileSessions, manag
     }),
   );
   api.defineCapability(
-    bindCapability(browse, ({ caller, signal }, { fileSessionId, path, sudoSessionId }) => manager.withSftp(source(caller, fileSessionId, sudoSessionId), "sudo.list", path, (channel) => list(channel, path), { signal, elevated: true })),
+    bindCapability(browse, ({ caller, signal }, { fileSessionId, path, sudoSessionId }) =>
+      manager.withSftp(
+        source(caller, fileSessionId, sudoSessionId),
+        "sudo.list",
+        path,
+        (channel) => list(channel, path),
+        { signal, elevated: true },
+      ),
+    ),
   );
   api.defineCapability(
     bindCapability(read, ({ caller, signal }, { fileSessionId, path, sudoSessionId }) => {
@@ -190,16 +212,26 @@ export function registerPrivilegedFiles(api: HuhuApi, files: FileSessions, manag
     }),
   );
   api.defineCapability(
-    bindCapability(attributes, ({ caller, signal }, { fileSessionId, path, expectedRevision, change, sudoSessionId }) => {
-      source(caller, fileSessionId);
-      return files.changeProperties(fileSessionId, path, expectedRevision, change, signal, undefined, { sudoSessionId });
-    }),
+    bindCapability(
+      attributes,
+      ({ caller, signal }, { fileSessionId, path, expectedRevision, change, sudoSessionId }) => {
+        source(caller, fileSessionId);
+        return files.changeProperties(fileSessionId, path, expectedRevision, change, signal, undefined, {
+          sudoSessionId,
+        });
+      },
+    ),
   );
   api.defineCapability(
-    bindCapability(move, ({ caller, signal }, { fileSessionId, path, expectedRevision, destination, sudoSessionId }) => {
-      source(caller, fileSessionId);
-      return files.moveEntry(fileSessionId, path, expectedRevision, destination, signal, undefined, { sudoSessionId });
-    }),
+    bindCapability(
+      move,
+      ({ caller, signal }, { fileSessionId, path, expectedRevision, destination, sudoSessionId }) => {
+        source(caller, fileSessionId);
+        return files.moveEntry(fileSessionId, path, expectedRevision, destination, signal, undefined, {
+          sudoSessionId,
+        });
+      },
+    ),
   );
   api.defineCapability(
     bindCapability(erase, async ({ caller, signal }, { fileSessionId, path, expectedRevision, sudoSessionId }) => {

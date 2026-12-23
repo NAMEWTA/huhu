@@ -44,7 +44,12 @@ const INPUT_RULES: Array<{ name: string; keys: string; sel: string; hasText?: st
   { name: "三级标题 ### ", keys: "### 标题三", sel: "h3", hasText: "标题三" },
   { name: "无序列表 - ", keys: "- 条目", sel: "ul li", hasText: "条目" },
   { name: "有序列表 1. ", keys: "1. 条目", sel: "ol li", hasText: "条目" },
-  { name: "任务列表 [ ] ", keys: "[ ] 待办", sel: 'ul[data-type="taskList"] li, li[data-type="taskItem"]', hasText: "待办" },
+  {
+    name: "任务列表 [ ] ",
+    keys: "[ ] 待办",
+    sel: 'ul[data-type="taskList"] li, li[data-type="taskItem"]',
+    hasText: "待办",
+  },
   { name: "引用 > ", keys: "> 引文", sel: "blockquote", hasText: "引文" },
   { name: "代码块 ```", keys: "```\n代码", sel: "pre", hasText: "代码" },
   { name: "分隔线 ---", keys: "---", sel: "hr" },
@@ -143,20 +148,36 @@ test("矩阵·快捷键与粘贴：格式键、块移动、纯文本 / HTML / �
     const undone = (await prose(page).innerText()).replace(/\s+/g, "");
     await page.keyboard.press("ControlOrMeta+Shift+z");
     const redone = (await prose(page).innerText()).replace(/\s+/g, "");
-    results["Mod-z / Mod-Shift-z 撤销重做"] = undone !== before && redone === before ? "通过" : `撤销前 ${before} / 撤销后 ${undone} / 重做后 ${redone}`;
+    results["Mod-z / Mod-Shift-z 撤销重做"] =
+      undone !== before && redone === before ? "通过" : `撤销前 ${before} / 撤销后 ${undone} / 重做后 ${redone}`;
 
     // 粘贴：纯文本 Markdown → 结构化块
     await freshDoc(page);
     await paste({ "text/plain": "# 粘贴标题\n\n- 甲\n- 乙\n\n正文段" });
-    results["粘贴 Markdown 文本"] = (await prose(page).locator("h1").count()) > 0 && (await prose(page).locator("ul li").count()) >= 2 ? "通过" : "未结构化";
+    results["粘贴 Markdown 文本"] =
+      (await prose(page).locator("h1").count()) > 0 && (await prose(page).locator("ul li").count()) >= 2
+        ? "通过"
+        : "未结构化";
     // 粘贴：HTML
     await freshDoc(page);
-    await paste({ "text/html": "<h2>网页标题</h2><p>有 <strong>粗</strong> 有 <a href='https://example.com'>链接</a></p>", "text/plain": "网页标题 有 粗 有 链接" });
-    results["粘贴 HTML"] = (await prose(page).locator("h2").count()) > 0 && (await prose(page).locator("strong").count()) > 0 && (await prose(page).locator("a, [data-link]").count()) > 0 ? "通过" : "未转换";
+    await paste({
+      "text/html": "<h2>网页标题</h2><p>有 <strong>粗</strong> 有 <a href='https://example.com'>链接</a></p>",
+      "text/plain": "网页标题 有 粗 有 链接",
+    });
+    results["粘贴 HTML"] =
+      (await prose(page).locator("h2").count()) > 0 &&
+      (await prose(page).locator("strong").count()) > 0 &&
+      (await prose(page).locator("a, [data-link]").count()) > 0
+        ? "通过"
+        : "未转换";
     // 粘贴：裸 URL
     await freshDoc(page);
     await paste({ "text/plain": "https://example.com/裸链" });
-    results["粘贴裸 URL"] = (await prose(page).locator("a, [data-link]").count()) > 0 || (await prose(page).innerText()).includes("example.com") ? "通过（落为链接或文本）" : "无内容";
+    results["粘贴裸 URL"] =
+      (await prose(page).locator("a, [data-link]").count()) > 0 ||
+      (await prose(page).innerText()).includes("example.com")
+        ? "通过（落为链接或文本）"
+        : "无内容";
 
     save({ shortcutsAndPaste: results });
     expect(Object.entries(results).filter(([, v]) => !v.startsWith("通过"))).toEqual([]);

@@ -8,7 +8,10 @@ export function archiveSegments(path: string): string[] | null {
   if (normalized === ARCHIVE_ROOT) return [];
   if (!normalized.startsWith(ARCHIVE_ROOT + "/")) return null;
   const parts = normalized.slice(ARCHIVE_ROOT.length + 1).split("/");
-  if (parts.some((part) => !part || part.startsWith(".") || part.toLowerCase() === "node_modules" || /[\\\0]/.test(part))) return null;
+  if (
+    parts.some((part) => !part || part.startsWith(".") || part.toLowerCase() === "node_modules" || /[\\\0]/.test(part))
+  )
+    return null;
   return parts;
 }
 
@@ -30,7 +33,8 @@ export function fieldNameProblem(name: string): string | null {
   if (!name) return "字段名不能为空";
   if (/[:#\n\r]/.test(name)) return "字段名不能包含 : # 或换行";
   const lower = name.toLowerCase();
-  if ((RESERVED_FIELD_NAMES as readonly string[]).includes(lower) || lower.startsWith("huhu")) return `「${name}」是保留名，不能用作字段名`;
+  if ((RESERVED_FIELD_NAMES as readonly string[]).includes(lower) || lower.startsWith("huhu"))
+    return `「${name}」是保留名，不能用作字段名`;
   return null;
 }
 
@@ -39,8 +43,10 @@ const httpUrl = (v: unknown) => typeof v === "string" && /^https?:\/\/[^\s]+$/i.
 export function fieldValueProblem(def: ArchiveFieldDef, value: unknown): string | null {
   if (value === undefined || value === null || value === "") return null;
   if (def.type === "url" && !httpUrl(value)) return `「${def.name}」需要 http(s) 链接`;
-  if (def.type === "number" && typeof value !== "number" && Number.isNaN(Number(value))) return `「${def.name}」需要数字`;
-  if (def.type === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return `「${def.name}」日期格式应为 YYYY-MM-DD`;
+  if (def.type === "number" && typeof value !== "number" && Number.isNaN(Number(value)))
+    return `「${def.name}」需要数字`;
+  if (def.type === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(String(value)))
+    return `「${def.name}」日期格式应为 YYYY-MM-DD`;
   return null;
 }
 
@@ -82,7 +88,11 @@ export const ArchiveDtoSchema = z.object({
 });
 export type ArchiveDto = z.infer<typeof ArchiveDtoSchema>;
 
-export const ArchiveFileSchema = z.object({ path: z.string(), name: z.string(), kind: z.enum(["note", "file", "folder"]) });
+export const ArchiveFileSchema = z.object({
+  path: z.string(),
+  name: z.string(),
+  kind: z.enum(["note", "file", "folder"]),
+});
 export const ArchiveDetailDtoSchema = ArchiveDtoSchema.extend({
   body: z.string(),
   /** index.md 当前版本；还没有 index.md 时为 null（第一次保存字段时创建）。 */

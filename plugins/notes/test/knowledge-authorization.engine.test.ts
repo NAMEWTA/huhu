@@ -44,24 +44,47 @@ test(
     let engine: Awaited<ReturnType<typeof boot>> | undefined;
     try {
       engine = await boot({ vaultPath: f.root, create: true });
-      const request = (caller: "desktop" | "web:fixture", capability: string, input: object) => engine!.dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
-      expect(await request("web:fixture", "notes.read", { path: file })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+      const request = (caller: "desktop" | "web:fixture", capability: string, input: object) =>
+        engine!.dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+      expect(await request("web:fixture", "notes.read", { path: file })).toMatchObject({
+        ok: false,
+        error: { code: "NOT_FOUND" },
+      });
       expect(await request("desktop", "notes.read", { path: file })).toMatchObject({ ok: true, data: { text } });
-      expect(await request("web:fixture", "knowledge.policy.update", { expectedRevision: "r0", grants: [] })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
-      const policy = await request("desktop", "knowledge.policy.update", { expectedRevision: "r0", grants: [{ subject: "web:fixture", scope, purposes: ["recall"] }] });
+      expect(
+        await request("web:fixture", "knowledge.policy.update", { expectedRevision: "r0", grants: [] }),
+      ).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+      const policy = await request("desktop", "knowledge.policy.update", {
+        expectedRevision: "r0",
+        grants: [{ subject: "web:fixture", scope, purposes: ["recall"] }],
+      });
       expect(policy).toMatchObject({ ok: true, data: { policyEpoch: 1 } });
       const resources = { "knowledge.scopes": [scope.scopeId] };
       const preview = await request("desktop", "gateway.policy.preview", { resources });
       expect(preview.ok).toBe(true);
       if (!preview.ok) throw new Error(preview.error.message);
       const { revision, catalogRevision } = preview.data as { revision: number; catalogRevision: string };
-      expect(await request("desktop", "gateway.policy.update", { resources, expectedRevision: revision, catalogRevision })).toMatchObject({ ok: true, data: { changed: true } });
+      expect(
+        await request("desktop", "gateway.policy.update", { resources, expectedRevision: revision, catalogRevision }),
+      ).toMatchObject({ ok: true, data: { changed: true } });
       expect(await request("web:fixture", "notes.read", { path: file })).toMatchObject({ ok: true, data: { text } });
-      expect(await request("desktop", "plugins.setEnabled", { id: "notes", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
-      expect(await request("web:fixture", "vault.readFile", { path: file })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
-      expect(await request("desktop", "plugins.setEnabled", { id: "notes", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
+      expect(await request("desktop", "plugins.setEnabled", { id: "notes", enabled: false })).toMatchObject({
+        ok: true,
+        data: { runtimeState: "inactive" },
+      });
+      expect(await request("web:fixture", "vault.readFile", { path: file })).toMatchObject({
+        ok: false,
+        error: { code: "NOT_FOUND" },
+      });
+      expect(await request("desktop", "plugins.setEnabled", { id: "notes", enabled: true })).toMatchObject({
+        ok: true,
+        data: { runtimeState: "active" },
+      });
       f.put(".huhu/knowledge/state/publication.json", "{");
-      expect(await request("web:fixture", "vault.readRange", { path: file, offset: 0, length: 12 })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+      expect(await request("web:fixture", "vault.readRange", { path: file, offset: 0, length: 12 })).toMatchObject({
+        ok: false,
+        error: { code: "NOT_FOUND" },
+      });
     } finally {
       await engine?.shutdown();
       rmSync(f.root, { recursive: true, force: true });
@@ -103,24 +126,41 @@ test(
       seedPluginPreferences(f.root, { mcp: true });
       engine = await boot({ vaultPath: f.root, create: true });
       const desktop = async <T>(capability: string, input: object) => {
-        const answer = await engine!.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+        const answer = await engine!.dispatcher.call("desktop", {
+          capability,
+          input,
+          requestId: randomUUID(),
+          idempotencyKey: randomUUID(),
+        });
         if (!answer.ok) throw new Error(JSON.stringify(answer.error));
         return answer.data as T;
       };
-      const credential = await desktop<{ token: string; id: string }>("access.keys.create", { purpose: "tool", name: "dashboard credential" });
+      const credential = await desktop<{ token: string; id: string }>("access.keys.create", {
+        purpose: "tool",
+        name: "dashboard credential",
+      });
       const policy = await desktop<{ revision: string }>("knowledge.policy.update", {
         expectedRevision: "r0",
         grants: [{ subject: `mcp:${credential.id}`, scope, purposes: ["recall"] }],
       });
       const resources = { "knowledge.scopes": [scope.scopeId] };
-      const { revision, catalogRevision } = await desktop<{ revision: number; catalogRevision: string }>("gateway.policy.preview", { resources });
+      const { revision, catalogRevision } = await desktop<{ revision: number; catalogRevision: string }>(
+        "gateway.policy.preview",
+        { resources },
+      );
       await desktop("gateway.policy.update", { resources, expectedRevision: revision, catalogRevision });
-      for (const capability of ["notes.list", "notes.read", "home.notes.recent", "home.summary"]) await desktop("gateway.update", { capability, exposed: true });
+      for (const capability of ["notes.list", "notes.read", "home.notes.recent", "home.summary"])
+        await desktop("gateway.update", { capability, exposed: true });
       await desktop("gateway.mcp.update", { enabled: true });
       const endpoint = `http://127.0.0.1:${engine.port}/mcp`;
       const session = await openMcpSession(endpoint, credential.token);
       const call = async (name: string) => {
-        const response = await mcpRequest(endpoint, credential.token, mcpRpc("tools/call", { name, arguments: {} }), session);
+        const response = await mcpRequest(
+          endpoint,
+          credential.token,
+          mcpRpc("tools/call", { name, arguments: {} }),
+          session,
+        );
         expect(response.status).toBe(200);
         const body = (await response.json()) as { result: { structuredContent: { data: unknown } } };
         return body.result.structuredContent.data;
@@ -159,7 +199,8 @@ test("unregistered Markdown copies cannot inherit authority by moving, while ord
       f.put("Public.md", content);
       expect(guard.allowPath("Public.md")).toBe(false);
       expect(select.includeFile("Public.md")).toBe(false);
-      for (const direction of ["inbound", "outbound"] as const) expect(policy.check("Public.md", Buffer.from(content), direction)).toBeTruthy();
+      for (const direction of ["inbound", "outbound"] as const)
+        expect(policy.check("Public.md", Buffer.from(content), direction)).toBeTruthy();
     }
     const ordinary = "普通笔记 Cafe\u0301 with English.";
     f.put("Public.md", ordinary);
@@ -189,22 +230,34 @@ test(
     f.put(original, text);
     seedPluginPreferences(f.root, { versioning: true });
     const engine = await boot({ vaultPath: f.root, create: true });
-    const request = (caller: "desktop" | "web:a" | "web:b", capability: string, input: object) => engine.dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    const request = (caller: "desktop" | "web:a" | "web:b", capability: string, input: object) =>
+      engine.dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
     const desktop = async <T>(capability: string, input: object) => {
       const answer = await request("desktop", capability, input);
       if (!answer.ok) throw new Error(JSON.stringify(answer.error));
       return answer.data as T;
     };
     try {
-      const source = await desktop<KnowledgeCapabilityOutput<"knowledge.sources.configure">>("knowledge.sources.configure", {
-        registration: { kind: "vault", path: original },
-        scope: sourceScope,
-        expectedRevision: "r0",
-        permissions: { recall: true, evidence: true, export: true },
+      const source = await desktop<KnowledgeCapabilityOutput<"knowledge.sources.configure">>(
+        "knowledge.sources.configure",
+        {
+          registration: { kind: "vault", path: original },
+          scope: sourceScope,
+          expectedRevision: "r0",
+          permissions: { recall: true, evidence: true, export: true },
+        },
+      );
+      const raw = await desktop<KnowledgeCapabilityOutput<"knowledge.search">>("knowledge.search", {
+        query: original,
+        view: "raw",
       });
-      const raw = await desktop<KnowledgeCapabilityOutput<"knowledge.search">>("knowledge.search", { query: original, view: "raw" });
       const remember = async (statement: string, sourceRefs: string[]) => {
-        const saved = await desktop<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", { type: "fact", statement, scope, sourceRefs });
+        const saved = await desktop<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", {
+          type: "fact",
+          statement,
+          scope,
+          sourceRefs,
+        });
         return desktop<KnowledgeCapabilityOutput<"knowledge.read">>("knowledge.read", { ref: saved.ref });
       };
       const page = await remember("Dependent bridge", [raw.hits[0]!.ref]);
@@ -217,8 +270,14 @@ test(
       const policy = await desktop<{ revision: string }>("knowledge.policy.read", {});
       await desktop("knowledge.policy.update", { expectedRevision: policy.revision, grants });
       const resources = { "knowledge.scopes": [scope.scopeId, sourceScope.scopeId] };
-      const preview = await desktop<{ revision: number; catalogRevision: string }>("gateway.policy.preview", { resources });
-      await desktop("gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
+      const preview = await desktop<{ revision: number; catalogRevision: string }>("gateway.policy.preview", {
+        resources,
+      });
+      await desktop("gateway.policy.update", {
+        resources,
+        expectedRevision: preview.revision,
+        catalogRevision: preview.catalogRevision,
+      });
       const input = { path: page.path! };
       expect(await request("web:a", "notes.read", input)).toMatchObject({ ok: true });
       expect(await request("web:b", "notes.read", input)).toMatchObject({ ok: false });
@@ -238,9 +297,14 @@ test(
       expect(reader.allowPath(other.path!)).toBe(true);
       expect(selection().includeFile(input.path)).toBe(false);
       f.put(original, text);
-      await desktop("knowledge.sources.configure", { sourceId: source.sourceId, expectedRevision: source.configurationRevision, permissions: {} });
+      await desktop("knowledge.sources.configure", {
+        sourceId: source.sourceId,
+        expectedRevision: source.configurationRevision,
+        permissions: {},
+      });
       for (const caller of ["desktop", "web:a"] as const) {
-        for (const capability of ["notes.read", "comments.list", "history.timeline"]) expect(await request(caller, capability, input)).toMatchObject({ ok: false });
+        for (const capability of ["notes.read", "comments.list", "history.timeline"])
+          expect(await request(caller, capability, input)).toMatchObject({ ok: false });
         expect(await request(caller, "notes.read", { path: other.path })).toMatchObject({ ok: true });
       }
       expect(await request("desktop", "knowledge.read", { ref: page.ref })).toMatchObject({ ok: false });

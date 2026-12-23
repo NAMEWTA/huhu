@@ -3,7 +3,17 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { GatewayAudit } from "../src/index.js";
-import { cli, expected, fixture, policy, rare, rates, verifiedRule, verify, wide } from "./search-restricted-fixture.js";
+import {
+  cli,
+  expected,
+  fixture,
+  policy,
+  rare,
+  rates,
+  verifiedRule,
+  verify,
+  wide,
+} from "./search-restricted-fixture.js";
 
 const workspace = () => mkdtempDisposableSync(path.join(tmpdir(), "huhu-restricted-"));
 
@@ -41,7 +51,13 @@ test("对照会拒绝相同集合错序、错分、错字段、少行及错误�
   const ref = expected(f.docs.slice(0, 50), wide);
   verify(await f.call("cli"), ref);
   const [first, ...rest] = ref.hits;
-  for (const hits of [[...ref.hits].reverse(), [{ ...first!, score: 0 }, ...rest], [{ ...first!, id: "task-fake" }, ...rest], rest]) expect(() => verify({ ok: true, data: { ...ref, hits } }, ref)).toThrow();
+  for (const hits of [
+    [...ref.hits].reverse(),
+    [{ ...first!, score: 0 }, ...rest],
+    [{ ...first!, id: "task-fake" }, ...rest],
+    rest,
+  ])
+    expect(() => verify({ ok: true, data: { ...ref, hits } }, ref)).toThrow();
   f.config.exposed = false;
   const denied = await f.call("cli");
   expect(() => verify(denied, expected([], wide))).toThrow();

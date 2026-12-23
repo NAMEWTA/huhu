@@ -4,7 +4,17 @@
 // 用法：node scripts/ok-patches.mjs [--check] [--json] 或 OK_SRC=... node scripts/ok-patches.mjs [--replay | --refresh-replay]
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { gzipSync, gunzipSync } from "node:zlib";
@@ -36,7 +46,10 @@ function filePaths(root, dir = root) {
 }
 
 function upstreamObjects(upstream, pin) {
-  const gitTree = execFileSync("git", ["-C", upstream, "ls-tree", "-rz", pin], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+  const gitTree = execFileSync("git", ["-C", upstream, "ls-tree", "-rz", pin], {
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+  });
   return new Map(
     gitTree
       .split("\0")
@@ -56,7 +69,9 @@ function upstreamPathFor(target, objects) {
   const file = target.split("/").at(-1);
   const exact = `packages/server/src/${file}`;
   if (objects.has(exact)) return exact;
-  const named = [...objects.keys()].filter((path) => path.startsWith("packages/server/src/") && path.endsWith(`/${file}`));
+  const named = [...objects.keys()].filter(
+    (path) => path.startsWith("packages/server/src/") && path.endsWith(`/${file}`),
+  );
   return named.length === 1 ? named[0] : null;
 }
 
@@ -89,7 +104,8 @@ function replayVendor({ root, pin, env, manifest, patch, sourcePath }, refresh) 
   if (!upstream) throw new Error(`需要 ${env}=<固定上游 Git 工作副本>`);
   const objects = upstreamObjects(upstream, pin);
   const scratch = mkdtempSync(join(tmpdir(), "huhu-ok-replay-"));
-  const git = (args, options = {}) => execFileSync("git", ["-c", "core.autocrlf=false", "-c", "core.fileMode=false", "-C", scratch, ...args], options);
+  const git = (args, options = {}) =>
+    execFileSync("git", ["-c", "core.autocrlf=false", "-c", "core.fileMode=false", "-C", scratch, ...args], options);
   try {
     const actualFiles = filePaths(root).sort();
     const actual = new Map(actualFiles.map((path) => [path, sha(join(root, path))]));
@@ -105,7 +121,8 @@ function replayVendor({ root, pin, env, manifest, patch, sourcePath }, refresh) 
         row.method = unchanged ? "copy" : row.upstream ? "patch" : "local";
         if (!unchanged) {
           const index = notes.findIndex((line) => line.includes(`\`${row.target}\``));
-          row.description = index >= 0 ? `PATCHES.md:${index + 1} ${notes[index].trim()}` : "本地说明或生成文件，实际改动见重放补丁。";
+          row.description =
+            index >= 0 ? `PATCHES.md:${index + 1} ${notes[index].trim()}` : "本地说明或生成文件，实际改动见重放补丁。";
         }
       }
       git(["init", "-q"]);
@@ -116,7 +133,9 @@ function replayVendor({ root, pin, env, manifest, patch, sourcePath }, refresh) 
         cpSync(join(root, path), join(scratch, path));
       }
       git(["add", "-f", "."]);
-      const delta = git(["diff", "--cached", "--no-ext-diff", "--binary", "--full-index", base, "--"], { maxBuffer: 64 * 1024 * 1024 });
+      const delta = git(["diff", "--cached", "--no-ext-diff", "--binary", "--full-index", base, "--"], {
+        maxBuffer: 64 * 1024 * 1024,
+      });
       writeFileSync(manifest, JSON.stringify({ upstreamCommit: pin, files: rows }, null, 2) + "\n");
       writeFileSync(patch, gzipSync(delta, { level: 9 }));
       console.log(`已登记 ${rows.length} 项来源，差异补丁 ${delta.length} 字节`);
@@ -138,7 +157,14 @@ function replayVendor({ root, pin, env, manifest, patch, sourcePath }, refresh) 
   }
 }
 
-const OK = { root: V, pin: PIN, env: "OK_SRC", manifest: REPLAY_MANIFEST, patch: REPLAY_PATCH, sourcePath: upstreamPathFor };
+const OK = {
+  root: V,
+  pin: PIN,
+  env: "OK_SRC",
+  manifest: REPLAY_MANIFEST,
+  patch: REPLAY_PATCH,
+  sourcePath: upstreamPathFor,
+};
 const orcaEditor = "src/renderer/src/components/editor";
 const ORCA = {
   root: join(ROOT, "plugins/notes/src/vendor/orca/pdf"),
@@ -161,11 +187,26 @@ const ORCA = {
 const ORCA_RELATED = new Map([
   ["config/patches/pdfjs-dist@6.3.289.patch", ["patches/pdfjs-dist@6.3.289.patch", "R-44 PDF.js 局部渲染补丁"]],
   ["config/build-plugins/pdfjs-viewer-assets.ts", ["scripts/pdfjs-viewer-assets.ts", "R-44 调整依赖解析根"]],
-  [`${orcaEditor}/file-view-preference-storage.ts`, ["plugins/notes/src/vendor/orca/pdf/pdf-scale-preference-storage.ts", "P-S7-04 合并偏好存储逻辑"]],
-  [`${orcaEditor}/pdf-orca-media-range-transport.test.ts`, ["plugins/notes/test/orca-pdf-range-transport.test.ts", "范围读适配"]],
-  [`${orcaEditor}/pdf-scale-preference.test.ts`, ["plugins/notes/test/orca-pdf-scale-preference.test.ts", "本地缩放偏好适配"]],
-  [`${orcaEditor}/image-viewer-zoom.test.ts`, ["plugins/notes/test/orca-pdf-zoom-wheel.test.ts", "滚轮缩放测试改用 Huhu 摘取模块"]],
-  [`${orcaEditor}/pdf-view-position.test.ts`, ["plugins/notes/test/orca-pdf-view-position.test.ts", "本地查看位置适配"]],
+  [
+    `${orcaEditor}/file-view-preference-storage.ts`,
+    ["plugins/notes/src/vendor/orca/pdf/pdf-scale-preference-storage.ts", "P-S7-04 合并偏好存储逻辑"],
+  ],
+  [
+    `${orcaEditor}/pdf-orca-media-range-transport.test.ts`,
+    ["plugins/notes/test/orca-pdf-range-transport.test.ts", "范围读适配"],
+  ],
+  [
+    `${orcaEditor}/pdf-scale-preference.test.ts`,
+    ["plugins/notes/test/orca-pdf-scale-preference.test.ts", "本地缩放偏好适配"],
+  ],
+  [
+    `${orcaEditor}/image-viewer-zoom.test.ts`,
+    ["plugins/notes/test/orca-pdf-zoom-wheel.test.ts", "滚轮缩放测试改用 Huhu 摘取模块"],
+  ],
+  [
+    `${orcaEditor}/pdf-view-position.test.ts`,
+    ["plugins/notes/test/orca-pdf-view-position.test.ts", "本地查看位置适配"],
+  ],
 ]);
 
 const ORCA_OMISSIONS = new Map([
@@ -187,7 +228,8 @@ function checkReplayCatalog(origin, ledger, objects = null) {
     throw new Error(`目录与来源清单不符：
 ${differences.join("\n")}`);
   for (const row of ledger.files) {
-    if (row.upstream && objects && objects.get(row.upstream) !== row.blob) throw new Error(`固定来源不符：${row.upstream}`);
+    if (row.upstream && objects && objects.get(row.upstream) !== row.blob)
+      throw new Error(`固定来源不符：${row.upstream}`);
   }
 }
 
@@ -220,13 +262,21 @@ function sourceCatalog(refresh) {
       const upstream = "packages/app/src/globals.css";
       const row = sources.get(upstream);
       if (!row) throw new Error("OK 台账必须保留 globals.css 的生成来源");
-      sources.set(upstream, { ...row, derived: "packages/editor/src/ok/ok-globals.css", reason: `${row.reason}；P-WP6-01 生成隔离样式` });
+      sources.set(upstream, {
+        ...row,
+        derived: "packages/editor/src/ok/ok-globals.css",
+        reason: `${row.reason}；P-WP6-01 生成隔离样式`,
+      });
       for (const file of filePaths(join(ROOT, "patches"))) {
         const target = `patches/${file}`;
         if (!objects.has(target)) continue;
         const bytes = readFileSync(join(ROOT, target));
         const blob = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
-        sources.set(target, { target, action: blob === objects.get(target) ? "copy" : "patch", reason: "R-51 pnpm patchedDependencies" });
+        sources.set(target, {
+          target,
+          action: blob === objects.get(target) ? "copy" : "patch",
+          reason: "R-51 pnpm patchedDependencies",
+        });
       }
     }
     const archived = new Set(origin === OK ? man.files.map(({ upstream }) => upstream) : []);
@@ -282,7 +332,9 @@ const testsModified = [];
 // 收尾迁入的测试有固定上游 blob，归档测试清单仍按归档时的版本保存。
 const replay = existsSync(REPLAY_MANIFEST) ? JSON.parse(readFileSync(REPLAY_MANIFEST, "utf8")) : null;
 const replayTestBlobs = new Map(
-  (replay?.upstreamCommit === PIN ? replay.files : []).filter(({ target, upstream, blob }) => blob && upstream === `packages/${target}` && /\.test\.tsx?$/.test(target)).map(({ target, blob }) => [target, blob]),
+  (replay?.upstreamCommit === PIN ? replay.files : [])
+    .filter(({ target, upstream, blob }) => blob && upstream === `packages/${target}` && /\.test\.tsx?$/.test(target))
+    .map(({ target, blob }) => [target, blob]),
 );
 const EXTRA_OK = new Set(["PATCHES.md", "UPSTREAM.md", "LICENSE"]);
 function walk(d) {
@@ -313,7 +365,9 @@ walk(V);
 
 const patchesFile = join(V, "PATCHES.md");
 const registered = new Set();
-if (existsSync(patchesFile)) for (const m of readFileSync(patchesFile, "utf8").matchAll(/`((?:app|core|server-bridge)\/[^`\s]+)`/g)) registered.add(m[1]);
+if (existsSync(patchesFile))
+  for (const m of readFileSync(patchesFile, "utf8").matchAll(/`((?:app|core|server-bridge)\/[^`\s]+)`/g))
+    registered.add(m[1]);
 const actual = new Set([...modified, ...removed, ...added, ...testsModified]);
 const unregistered = [...actual].filter((p) => !registered.has(p));
 const stale = [...registered].filter((p) => !actual.has(p));
@@ -339,8 +393,12 @@ if (process.argv.includes("--write-tests-manifest")) {
   console.log(`tests-manifest: ${Object.keys(out).length} files`);
   process.exit(0);
 }
-if (process.argv.includes("--json")) console.log(JSON.stringify({ modified, testsModified, removed, added, unregistered, stale }, null, 2));
-else console.log(`改动 ${modified.length}｜测试改动 ${testsModified.length}｜删除 ${removed.length}｜新增 ${added.length}｜PATCHES.md 登记 ${registered.size}｜未登记 ${unregistered.length}｜多余登记 ${stale.length}`);
+if (process.argv.includes("--json"))
+  console.log(JSON.stringify({ modified, testsModified, removed, added, unregistered, stale }, null, 2));
+else
+  console.log(
+    `改动 ${modified.length}｜测试改动 ${testsModified.length}｜删除 ${removed.length}｜新增 ${added.length}｜PATCHES.md 登记 ${registered.size}｜未登记 ${unregistered.length}｜多余登记 ${stale.length}`,
+  );
 if (unregistered.length) console.log("未登记：\n  " + unregistered.join("\n  "));
 if (stale.length) console.log("多余登记：\n  " + stale.join("\n  "));
 if (process.argv.includes("--check") && (unregistered.length || stale.length)) process.exit(1);

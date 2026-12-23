@@ -12,9 +12,23 @@ type Status = {
 };
 const progress = { checking: 1, waiting: 1, download: 2, install: 3, handshake: 4 } as const;
 const officialPage = "https://github.com/herdrdev/herdr-core";
-const wording = { checking: "检查终端服务", waiting: "等待其他安装完成", download: "下载官方安装器", install: "安装或更新终端服务", handshake: "验证服务连接" } as const;
+const wording = {
+  checking: "检查终端服务",
+  waiting: "等待其他安装完成",
+  download: "下载官方安装器",
+  install: "安装或更新终端服务",
+  handshake: "验证服务连接",
+} as const;
 
-export function HcRuntimeStatus({ desktop, compact = false, onReady }: { desktop: boolean; compact?: boolean; onReady?(): void }) {
+export function HcRuntimeStatus({
+  desktop,
+  compact = false,
+  onReady,
+}: {
+  desktop: boolean;
+  compact?: boolean;
+  onReady?(): void;
+}) {
   const engine = useEngine();
   const [status, setStatus] = useState<Status>();
   const [error, setError] = useState<string>();
@@ -82,9 +96,20 @@ export function HcRuntimeStatus({ desktop, compact = false, onReady }: { desktop
   const phase = status?.phase ?? "idle";
   const missing = !!status && !status.executable;
   const step = phase in progress ? progress[phase as keyof typeof progress] : undefined;
-  const failure = error || status?.reason ? "终端服务" + (phase === "cancelled" ? "已取消" : "暂不可用") + "（" + (step ? wording[phase as keyof typeof wording] : "检测连接") + "）。请重新检测或检查安装。" : null;
+  const failure =
+    error || status?.reason
+      ? "终端服务" +
+        (phase === "cancelled" ? "已取消" : "暂不可用") +
+        "（" +
+        (step ? wording[phase as keyof typeof wording] : "检测连接") +
+        "）。请重新检测或检查安装。"
+      : null;
   return (
-    <section className={compact ? "homecli-hc-preparation" : "hu-settings-section hu-card"} aria-label={compact ? "终端服务准备" : "终端服务"} data-testid={compact ? undefined : "homecli-core-row"}>
+    <section
+      className={compact ? "homecli-hc-preparation" : "hu-settings-section hu-card"}
+      aria-label={compact ? "终端服务准备" : "终端服务"}
+      data-testid={compact ? undefined : "homecli-core-row"}
+    >
       {!compact ? (
         <>
           <h2>终端服务</h2>
@@ -104,13 +129,27 @@ export function HcRuntimeStatus({ desktop, compact = false, onReady }: { desktop
       {failure && (
         <div role="alert">
           {failure}
-          <CopyFeedbackButton label="复制脱敏错误" value={failure} errorMessage="复制失败" writeText={host()?.copyText} />
+          <CopyFeedbackButton
+            label="复制脱敏错误"
+            value={failure}
+            errorMessage="复制失败"
+            writeText={host()?.copyText}
+          />
         </div>
       )}
-      {missing && step === undefined ? <p className="homecli-tools-muted">HomeCLI 需要终端服务来管理本机和远程机器上的会话。安装器会将服务装入当前用户目录。</p> : null}
+      {missing && step === undefined ? (
+        <p className="homecli-tools-muted">
+          HomeCLI 需要终端服务来管理本机和远程机器上的会话。安装器会将服务装入当前用户目录。
+        </p>
+      ) : null}
       {desktop && step === undefined && (!compact || !ready) ? (
         <div className="row">
-          <Button variant={missing ? "primary" : "secondary"} disabled={busy} data-testid={missing ? "homecli-hc-install" : undefined} onClick={() => void run("prepare")}>
+          <Button
+            variant={missing ? "primary" : "secondary"}
+            disabled={busy}
+            data-testid={missing ? "homecli-hc-install" : undefined}
+            onClick={() => void run("prepare")}
+          >
             {missing ? "安装终端服务" : "重新检测终端服务"}
           </Button>
           {missing ? (
@@ -158,7 +197,11 @@ export function HcRuntimeStatus({ desktop, compact = false, onReady }: { desktop
           </>
         }
       >
-        <p>{confirm === "restart" ? "服务将短暂断开并重新连接。运行中的终端会保留。" : "当前系统用户的所有资料库共用此服务。更新后将重新核对可执行文件和服务版本。"}</p>
+        <p>
+          {confirm === "restart"
+            ? "服务将短暂断开并重新连接。运行中的终端会保留。"
+            : "当前系统用户的所有资料库共用此服务。更新后将重新核对可执行文件和服务版本。"}
+        </p>
       </Dialog>
     </section>
   );

@@ -3,10 +3,22 @@ import { useRef, useState, type PointerEvent } from "react";
 import { moveTab, type SpaceLayout } from "../shared/workspace-layout.js";
 
 // The workspace contract contains only tab identity and the pane tree. Custom labels are view state.
-export function useWorkspaceTabs(scope: string, layout: SpaceLayout | undefined, editable: boolean, save: (layout: SpaceLayout) => void) {
+export function useWorkspaceTabs(
+  scope: string,
+  layout: SpaceLayout | undefined,
+  editable: boolean,
+  save: (layout: SpaceLayout) => void,
+) {
   const [names, setNames] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<{ key: string; name: string; scope: string }>();
-  const drag = useRef<{ pointer: number; source: string; x: number; y: number; layout: SpaceLayout; scope: string } | null>(null);
+  const drag = useRef<{
+    pointer: number;
+    source: string;
+    x: number;
+    y: number;
+    layout: SpaceLayout;
+    scope: string;
+  } | null>(null);
   const key = (id: string) => JSON.stringify([scope, id]);
   function move(source: string, destination?: string) {
     if (!layout || !editable || !destination || source === destination) return;
@@ -21,7 +33,11 @@ export function useWorkspaceTabs(scope: string, layout: SpaceLayout | undefined,
       return [
         { label: "重命名标签", run: () => setEditing({ key: key(id), name: names[key(id)] ?? "", scope }) },
         { label: "左移标签", disabled: !editable || index <= 0, run: () => move(id, tabs[index - 1]?.id) },
-        { label: "右移标签", disabled: !editable || index < 0 || index >= tabs.length - 1, run: () => move(id, tabs[index + 1]?.id) },
+        {
+          label: "右移标签",
+          disabled: !editable || index < 0 || index >= tabs.length - 1,
+          run: () => move(id, tabs[index + 1]?.id),
+        },
       ];
     },
     gestures: {
@@ -34,13 +50,23 @@ export function useWorkspaceTabs(scope: string, layout: SpaceLayout | undefined,
       onPointerMove(event: PointerEvent<HTMLDivElement>) {
         const start = drag.current;
         if (!start || event.pointerId !== start.pointer || !event.buttons) return;
-        if (Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 6) event.currentTarget.setPointerCapture(event.pointerId);
+        if (Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 6)
+          event.currentTarget.setPointerCapture(event.pointerId);
       },
       onPointerUp(event: PointerEvent<HTMLDivElement>) {
         const start = drag.current;
         drag.current = null;
-        if (!start || start.layout !== layout || start.scope !== scope || start.pointer !== event.pointerId || !event.currentTarget.hasPointerCapture?.(event.pointerId)) return;
-        const end = event.currentTarget.ownerDocument.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-strip-tab]");
+        if (
+          !start ||
+          start.layout !== layout ||
+          start.scope !== scope ||
+          start.pointer !== event.pointerId ||
+          !event.currentTarget.hasPointerCapture?.(event.pointerId)
+        )
+          return;
+        const end = event.currentTarget.ownerDocument
+          .elementFromPoint(event.clientX, event.clientY)
+          ?.closest<HTMLElement>("[data-strip-tab]");
         if (end && event.currentTarget.contains(end)) move(start.source, end.dataset.stripTab);
       },
       onPointerCancel() {
@@ -72,7 +98,13 @@ export function useWorkspaceTabs(scope: string, layout: SpaceLayout | undefined,
               }
             >
               <Field label="标签名称">
-                <input className="hu-input" aria-label="标签名称" value={editing.name} maxLength={120} onChange={(event) => setEditing({ ...editing, name: event.currentTarget.value })} />
+                <input
+                  className="hu-input"
+                  aria-label="标签名称"
+                  value={editing.name}
+                  maxLength={120}
+                  onChange={(event) => setEditing({ ...editing, name: event.currentTarget.value })}
+                />
               </Field>
             </Dialog>
           ) : null

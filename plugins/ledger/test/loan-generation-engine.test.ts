@@ -25,7 +25,16 @@ test("L8 confirmation posts only selected due periods, retries after restart, an
     const account = (await accounts()).accounts[0]!;
     const loan = await engine.call<Loan>("ledger.loans.create", {
       ...(await version()),
-      definition: { name: "设备贷款", method: "equal-principal", principalMinor: "30000", currency: "CNY", annualRatePercent: "12", months: 3, startOn: "2026-01-31", accountId: account.id },
+      definition: {
+        name: "设备贷款",
+        method: "equal-principal",
+        principalMinor: "30000",
+        currency: "CNY",
+        annualRatePercent: "12",
+        months: 3,
+        startOn: "2026-01-31",
+        accountId: account.id,
+      },
     });
     const query = { ...ref, loanId: loan.id };
     const history = () => engine!.call<LoanHistory>("ledger.loans.previewHistory", query);
@@ -39,7 +48,9 @@ test("L8 confirmation posts only selected due periods, retries after restart, an
     await engine.close();
     engine = await ledgerEngine(root);
     expect((await records()).total).toBe(0);
-    expect(await engine.invoke("ledger.loans.confirmHistory", { ...preview.preview, selected: [1, 3] })).toMatchObject({ ok: false });
+    expect(await engine.invoke("ledger.loans.confirmHistory", { ...preview.preview, selected: [1, 3] })).toMatchObject({
+      ok: false,
+    });
     expect((await records()).total).toBe(0);
 
     const confirm = { ...preview.preview, selected: [2] };
@@ -47,14 +58,20 @@ test("L8 confirmation posts only selected due periods, retries after restart, an
     const [first, concurrent] = await Promise.all([post(), post()]);
     expect(concurrent).toEqual(first);
     expect(first).toMatchObject([{ loanId: loan.id, number: 2 }]);
-    expect((await records()).rows).toMatchObject([{ businessDate: "2026-03-31", record: { id: first[0]!.recordId, amountMinor: "10200" } }]);
+    expect((await records()).rows).toMatchObject([
+      { businessDate: "2026-03-31", record: { id: first[0]!.recordId, amountMinor: "10200" } },
+    ]);
     expect((await history()).installments.map(({ status }) => status)).toEqual(["due", "generated", "future"]);
 
     await engine.close();
     engine = await ledgerEngine(root);
     expect(await post()).toEqual(first);
     const row = (await records()).rows[0]!;
-    const input = { ...(await version()), action: { kind: "delete" }, selection: [{ recordId: row.record.id, recordRevision: row.record.revision }] };
+    const input = {
+      ...(await version()),
+      action: { kind: "delete" },
+      selection: [{ recordId: row.record.id, recordRevision: row.record.revision }],
+    };
     const removal = await engine.call<BatchPreview>("ledger.records.previewBatch", input);
     await engine.call("ledger.records.confirmBatch", { ...input, previewId: removal.previewId });
     expect((await history()).installments[1]).toMatchObject({ status: "generated", recordId: null });
@@ -64,7 +81,10 @@ test("L8 confirmation posts only selected due periods, retries after restart, an
     await engine.call("ledger.loans.confirmHistory", { ...(await history()).preview, selected: [1] });
     await engine.call("ledger.loans.remove", { ...(await version()), loanId: loan.id });
     expect((await records()).rows).toMatchObject([{ businessDate: "2026-02-28", record: { amountMinor: "10300" } }]);
-    expect(await engine.invoke("ledger.loans.confirmHistory", confirm)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    expect(await engine.invoke("ledger.loans.confirmHistory", confirm)).toMatchObject({
+      ok: false,
+      error: { code: "NOT_FOUND" },
+    });
   } finally {
     await engine?.close();
     vi.useRealTimers();

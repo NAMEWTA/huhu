@@ -7,13 +7,25 @@ import { performance } from "node:perf_hooks";
 import { parseArgs } from "node:util";
 
 const { values, positionals } = parseArgs({
-  options: { aa: { type: "boolean" }, pairs: { type: "string" }, "trace-modules": { type: "boolean" }, "nav-only": { type: "boolean" }, "frame-click": { type: "boolean" } },
+  options: {
+    aa: { type: "boolean" },
+    pairs: { type: "string" },
+    "trace-modules": { type: "boolean" },
+    "nav-only": { type: "boolean" },
+    "frame-click": { type: "boolean" },
+  },
   allowPositionals: true,
 });
 const aa = values.aa;
 const [baselineRoot, count] = aa ? [null, positionals[0]] : positionals;
-if ((!aa && !baselineRoot) || positionals.length > (aa ? 1 : 2) || (count !== undefined && values.pairs !== undefined)) {
-  throw new Error("用法：node scripts/measure-notes-startup.mjs (<rc.4 worktree> | --aa) [每侧次数 | --pairs N] [--trace-modules | --nav-only] [--frame-click]");
+if (
+  (!aa && !baselineRoot) ||
+  positionals.length > (aa ? 1 : 2) ||
+  (count !== undefined && values.pairs !== undefined)
+) {
+  throw new Error(
+    "用法：node scripts/measure-notes-startup.mjs (<rc.4 worktree> | --aa) [每侧次数 | --pairs N] [--trace-modules | --nav-only] [--frame-click]",
+  );
 }
 const pairsRequested = Number(values.pairs ?? count ?? 20);
 const traceModules = values["trace-modules"];
@@ -45,7 +57,8 @@ const earlyNavigation = [
   {
     id: "tasks",
     name: "任务",
-    selector: '[data-testid="tasks-module"] main.tasks-task-main [data-testid="task-row"] .tasks-task-name > span:first-child',
+    selector:
+      '[data-testid="tasks-module"] main.tasks-task-main [data-testid="task-row"] .tasks-task-name > span:first-child',
     text: new RegExp(`^${taskTitle}$`),
     frameMetric: "tasksEarlyNavDataMs",
     locatorMetric: "tasksEarlyNavDataLocatorMs",
@@ -63,8 +76,16 @@ const earlyNavigation = [
     body: "<task>\n\n用于测量任务冷启动。\n\n</task>\n",
   },
 ];
-const navigationMetrics = earlyNavigation.flatMap(({ id, frameMetric, locatorMetric }) => [frameMetric, locatorMetric, `${id}RailReadyMs`, `${id}RailClickMs`, `${id}ClickToDataMs`]);
-const metrics = navOnly ? navigationMetrics : ["homeMs", "homeLocatorMs", "noteMs", homeData.frameMetric, homeData.locatorMetric, ...navigationMetrics];
+const navigationMetrics = earlyNavigation.flatMap(({ id, frameMetric, locatorMetric }) => [
+  frameMetric,
+  locatorMetric,
+  `${id}RailReadyMs`,
+  `${id}RailClickMs`,
+  `${id}ClickToDataMs`,
+]);
+const metrics = navOnly
+  ? navigationMetrics
+  : ["homeMs", "homeLocatorMs", "noteMs", homeData.frameMetric, homeData.locatorMetric, ...navigationMetrics];
 const chunkName = /^(?:rich-|host-fetch-|NoteEditorSurface-|explorer-|ok-globals-|katex-).*\.(js|css)$/;
 const sizeOf = (dir) =>
   readdirSync(dir, { withFileTypes: true, recursive: true })
@@ -105,7 +126,9 @@ console.log(
     coldLaunchesPerBuildPerPair: navOnly ? 2 : 3,
     fixtureNotes: 2001,
     earlyNavigation: "fresh process, profile and vault; click the target rail button as soon as actionable",
-    clickDriver: frameClick ? "trusted pointer from first hit-testable renderer frame" : "Playwright locator actionability",
+    clickDriver: frameClick
+      ? "trusted pointer from first hit-testable renderer frame"
+      : "Playwright locator actionability",
     bootstrapResamples,
     bootstrapSeed,
   }),
@@ -145,7 +168,9 @@ async function timeVisibleData(page, launchStart, { selector, text, frameMetric,
         const item = document.querySelector(selector);
         if (!item || !new RegExp(pattern).test(item.textContent.trim())) return false;
         const rect = item.getBoundingClientRect();
-        return rect.width && rect.height && getComputedStyle(item).visibility === "visible" ? performance.timeOrigin + performance.now() : false;
+        return rect.width && rect.height && getComputedStyle(item).visibility === "visible"
+          ? performance.timeOrigin + performance.now()
+          : false;
       },
       { selector, pattern: text.source },
       { polling: "raf", timeout: readyTimeout },
@@ -182,10 +207,18 @@ async function timeHomeAndNote(build, sample) {
       .then((handle) => handle.jsonValue());
     const homeLocator = (async () => {
       await page.getByTestId("home-module").waitFor();
-      await page.waitForFunction(() => document.querySelector('[data-testid="engine-state"]')?.textContent === "引擎就绪", null, { timeout: 30_000, polling: "raf" });
+      await page.waitForFunction(
+        () => document.querySelector('[data-testid="engine-state"]')?.textContent === "引擎就绪",
+        null,
+        { timeout: 30_000, polling: "raf" },
+      );
       return performance.now() - launchStart;
     })();
-    const [homeFrameTimestamp, homeLocatorMs, homeDataTimes] = await Promise.all([homeFrame, homeLocator, timeVisibleData(page, launchStart, homeData)]);
+    const [homeFrameTimestamp, homeLocatorMs, homeDataTimes] = await Promise.all([
+      homeFrame,
+      homeLocator,
+      timeVisibleData(page, launchStart, homeData),
+    ]);
     const homeMs = homeFrameTimestamp - (performance.timeOrigin + launchStart);
     const parsed = new Set();
     if (traceModules) {
@@ -198,7 +231,9 @@ async function timeHomeAndNote(build, sample) {
     }
     const homeFiles = [...parsed];
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
-    const file = build.legacy ? page.getByRole("button", { name: /冷启动探针/ }).first() : page.locator('[data-testid="notes-resource-tree"] [data-item-path="冷启动探针.md"]');
+    const file = build.legacy
+      ? page.getByRole("button", { name: /冷启动探针/ }).first()
+      : page.locator('[data-testid="notes-resource-tree"] [data-item-path="冷启动探针.md"]');
     try {
       await file.waitFor();
     } catch (error) {
@@ -219,7 +254,9 @@ async function timeHomeAndNote(build, sample) {
       ({ text, selector }) => {
         const editor = document.querySelector(`[data-testid="markdown-editor"] ${selector}[contenteditable="true"]`);
         const mark = performance.getEntriesByName("first-note-click")[0];
-        return mark && editor?.textContent?.includes(text) && editor.getClientRects().length ? performance.now() - mark.startTime : false;
+        return mark && editor?.textContent?.includes(text) && editor.getClientRects().length
+          ? performance.now() - mark.startTime
+          : false;
       },
       { text: fixtureText, selector: target },
       { polling: "raf", timeout: 15_000 },
@@ -228,10 +265,20 @@ async function timeHomeAndNote(build, sample) {
     const noteFiles = [...parsed];
     const editorAt = (files) => files.filter((name) => chunkName.test(name));
     const byPhase = { home: editorAt(homeFiles), note: editorAt(noteFiles) };
-    if (traceModules && !build.legacy && (byPhase.home.length || !byPhase.note.some((name) => name.startsWith("rich-")))) {
+    if (
+      traceModules &&
+      !build.legacy &&
+      (byPhase.home.length || !byPhase.note.some((name) => name.startsWith("rich-")))
+    ) {
       throw new Error(`编辑器块加载时机异常：${JSON.stringify(byPhase)}`);
     }
-    return { homeMs, homeLocatorMs, ...homeDataTimes, noteMs, modules: traceModules ? { editor: byPhase, all: { home: homeFiles, note: noteFiles } } : undefined };
+    return {
+      homeMs,
+      homeLocatorMs,
+      ...homeDataTimes,
+      noteMs,
+      modules: traceModules ? { editor: byPhase, all: { home: homeFiles, note: noteFiles } } : undefined,
+    };
   });
 }
 
@@ -242,7 +289,9 @@ async function timeBuild(build, sample) {
       build,
       sample,
       async (page, launchStart) => {
-        const button = page.locator("[data-shell-rail-item]").and(page.getByRole("button", { name: scenario.name, exact: true }));
+        const button = page
+          .locator("[data-shell-rail-item]")
+          .and(page.getByRole("button", { name: scenario.name, exact: true }));
         // Record the actual trusted click in the same renderer clock as data readiness.
         // Otherwise launch-to-data cannot distinguish delayed input from slow module loading.
         await page.evaluate((name) => {
@@ -260,7 +309,9 @@ async function timeBuild(build, sample) {
         const railReady = page
           .waitForFunction(
             (name) => {
-              const rail = [...document.querySelectorAll("button[data-shell-rail-item]:not(:disabled)")].find((item) => item.getAttribute("aria-label") === name);
+              const rail = [...document.querySelectorAll("button[data-shell-rail-item]:not(:disabled)")].find(
+                (item) => item.getAttribute("aria-label") === name,
+              );
               if (!rail || rail.closest('[aria-disabled="true"]')) return false;
               const { x, y, width, height } = rail.getBoundingClientRect();
               const cx = x + width / 2;
@@ -272,9 +323,18 @@ async function timeBuild(build, sample) {
             { polling: "raf", timeout: readyTimeout },
           )
           .then((handle) => handle.jsonValue());
-        const click = frameClick ? railReady.then(({ x, y }) => page.mouse.click(x, y)) : button.click({ timeout: readyTimeout });
-        const [dataTimes, { timestamp: readyTimestamp }] = await Promise.all([timeVisibleData(page, launchStart, scenario), railReady, click]);
-        const clickTimestamp = await page.evaluate(() => performance.timeOrigin + (performance.getEntriesByName("startup-rail-click", "mark")[0]?.startTime ?? NaN));
+        const click = frameClick
+          ? railReady.then(({ x, y }) => page.mouse.click(x, y))
+          : button.click({ timeout: readyTimeout });
+        const [dataTimes, { timestamp: readyTimestamp }] = await Promise.all([
+          timeVisibleData(page, launchStart, scenario),
+          railReady,
+          click,
+        ]);
+        const clickTimestamp = await page.evaluate(
+          () =>
+            performance.timeOrigin + (performance.getEntriesByName("startup-rail-click", "mark")[0]?.startTime ?? NaN),
+        );
         if (!Number.isFinite(clickTimestamp)) throw new Error(`${scenario.name} 未捕获到导航点击`);
         const clickMs = clickTimestamp - (performance.timeOrigin + launchStart);
         return {
@@ -338,13 +398,25 @@ try {
   for (const [build, samples] of Object.entries(observations)) {
     for (const metric of metrics) {
       const values = [...samples.values()].map((sample) => sample[metric]).sort((a, b) => a - b);
-      console.log(JSON.stringify({ build, metric, n: values.length, min: values[0] ?? null, p50: percentile(values, 0.5) ?? null, p95: percentile(values, 0.95) ?? null, max: values.at(-1) ?? null }));
+      console.log(
+        JSON.stringify({
+          build,
+          metric,
+          n: values.length,
+          min: values[0] ?? null,
+          p50: percentile(values, 0.5) ?? null,
+          p95: percentile(values, 0.95) ?? null,
+          max: values.at(-1) ?? null,
+        }),
+      );
     }
   }
   const [left, right] = builds.map(({ name }) => name);
   const pairedSamples = [...observations[left]].filter(([sample]) => observations[right].has(sample));
   for (const metric of metrics) {
-    const deltas = pairedSamples.map(([sample, first]) => observations[right].get(sample)[metric] - first[metric]).sort((a, b) => a - b);
+    const deltas = pairedSamples
+      .map(([sample, first]) => observations[right].get(sample)[metric] - first[metric])
+      .sort((a, b) => a - b);
     const pairs = deltas.length;
     console.log(
       JSON.stringify({

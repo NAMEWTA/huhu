@@ -4,7 +4,15 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
-import { CallToolRequestSchema, ListPromptsRequestSchema, ListResourcesRequestSchema, ListResourceTemplatesRequestSchema, ListToolsRequestSchema, type CallToolResult, type ServerCapabilities } from "@modelcontextprotocol/sdk/types.js";
+import {
+  CallToolRequestSchema,
+  ListPromptsRequestSchema,
+  ListResourcesRequestSchema,
+  ListResourceTemplatesRequestSchema,
+  ListToolsRequestSchema,
+  type CallToolResult,
+  type ServerCapabilities,
+} from "@modelcontextprotocol/sdk/types.js";
 
 export async function localUpstream(
   transport: "streamable-http" | "sse",
@@ -37,7 +45,9 @@ export async function localUpstream(
       clients.delete(server);
     };
     if (advertised === "resources") {
-      server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: [{ name: "Readme", uri: "fixture://docs/readme" }] }));
+      server.setRequestHandler(ListResourcesRequestSchema, async () => ({
+        resources: [{ name: "Readme", uri: "fixture://docs/readme" }],
+      }));
       server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => ({ resourceTemplates: [] }));
     } else if (advertised === "prompts") {
       server.setRequestHandler(ListPromptsRequestSchema, async () => ({ prompts: [{ name: "review" }] }));
@@ -45,11 +55,24 @@ export async function localUpstream(
       server.setRequestHandler(ListToolsRequestSchema, async () => {
         listRequests++;
         if (options.requires === "sampling") {
-          await server.createMessage({ messages: [{ role: "user", content: { type: "text", text: "fixture" } }], maxTokens: 1 });
+          await server.createMessage({
+            messages: [{ role: "user", content: { type: "text", text: "fixture" } }],
+            maxTokens: 1,
+          });
         }
         if (options.requires === "roots") await server.listRoots();
-        if (options.requires === "elicitation") await server.elicitInput({ message: "fixture", requestedSchema: { type: "object", properties: {} } });
-        return { tools: [{ name: "echo", description: "Local " + transport, inputSchema: { type: "object" }, outputSchema: { type: "object" } }] };
+        if (options.requires === "elicitation")
+          await server.elicitInput({ message: "fixture", requestedSchema: { type: "object", properties: {} } });
+        return {
+          tools: [
+            {
+              name: "echo",
+              description: "Local " + transport,
+              inputSchema: { type: "object" },
+              outputSchema: { type: "object" },
+            },
+          ],
+        };
       });
       server.setRequestHandler(CallToolRequestSchema, async ({ params }): Promise<CallToolResult> => {
         calls.push({ name: params.name, input: params.arguments });
@@ -77,7 +100,10 @@ export async function localUpstream(
   }
   const http = createServer(async (request, response) => {
     try {
-      if ((options.authorization !== undefined && request.headers.authorization !== options.authorization) || (options.authorize && !options.authorize(request.headers.authorization, request.url))) {
+      if (
+        (options.authorization !== undefined && request.headers.authorization !== options.authorization) ||
+        (options.authorize && !options.authorize(request.headers.authorization, request.url))
+      ) {
         let body = "";
         for await (const chunk of request) body += String(chunk);
         const method = body ? (JSON.parse(body) as { method?: string }).method : undefined;

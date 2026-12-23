@@ -51,9 +51,11 @@ export function TaskFolderEditor({
   const iconId = useId();
   const blocked = edit.mode === "move" ? folderScope(tree.folders, edit.folder.id, true) : undefined;
   const parents = tree.folders.filter(({ id }) => !blocked?.has(id));
-  const duplicate = (name: string) => tree.folders.some((entry) => entry.id !== folder?.id && entry.parentId === parentId && entry.name === name.trim());
+  const duplicate = (name: string) =>
+    tree.folders.some((entry) => entry.id !== folder?.id && entry.parentId === parentId && entry.name === name.trim());
   const sameParent = edit.mode === "move" && parentId === edit.folder.parentId;
-  const parentPath = parentId === null ? "根目录" : (tree.folders.find(({ id }) => id === parentId)?.path.join(" / ") ?? "分类不可用");
+  const parentPath =
+    parentId === null ? "根目录" : (tree.folders.find(({ id }) => id === parentId)?.path.join(" / ") ?? "分类不可用");
   const title = edit.mode === "create" ? "新建分类" : edit.mode === "edit" ? "编辑分类" : "移动分类";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -70,7 +72,9 @@ export function TaskFolderEditor({
       setError("目标分类已有同名子分类。");
       return;
     }
-    const preconditions = folder ? { id: folder.id, expectedVersion: folder.version, expectedTreeVersion: treeVersion } : { expectedTreeVersion: treeVersion };
+    const preconditions = folder
+      ? { id: folder.id, expectedVersion: folder.version, expectedTreeVersion: treeVersion }
+      : { expectedTreeVersion: treeVersion };
     const input =
       edit.mode === "create"
         ? { ...preconditions, parentId, name: validated.data }
@@ -83,7 +87,11 @@ export function TaskFolderEditor({
     setError("");
     setBusy(true);
     try {
-      const result = await engine.call<TaskFolderWriteResult>(edit.mode === "edit" ? "tasks.folders.update" : `tasks.folders.${edit.mode}`, input, { write: true, intentKey: intent.current.key });
+      const result = await engine.call<TaskFolderWriteResult>(
+        edit.mode === "edit" ? "tasks.folders.update" : `tasks.folders.${edit.mode}`,
+        input,
+        { write: true, intentKey: intent.current.key },
+      );
       onSaved(result.folder);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -135,7 +143,12 @@ export function TaskFolderEditor({
           ) : null}
           {edit.mode === "move" ? (
             <Field label="父级分类" htmlFor={parentLabelId}>
-              <Select id={parentLabelId} value={parentId ?? ""} autoFocus={edit.mode === "move"} onChange={(event) => setParent(event.currentTarget.value || null)}>
+              <Select
+                id={parentLabelId}
+                value={parentId ?? ""}
+                autoFocus={edit.mode === "move"}
+                onChange={(event) => setParent(event.currentTarget.value || null)}
+              >
                 <FolderOptions folders={parents} />
               </Select>
             </Field>

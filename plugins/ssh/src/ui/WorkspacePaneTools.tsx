@@ -76,7 +76,13 @@ export function WorkspacePaneTools({
     if (position !== dock) {
       if (!visible || !movable || !dragging) return null;
       return (
-        <div ref={dropTarget} className="ssh-pane-toolbar-drop" data-toolbar-drop={dock} data-over={over} aria-hidden="true">
+        <div
+          ref={dropTarget}
+          className="ssh-pane-toolbar-drop"
+          data-toolbar-drop={dock}
+          data-over={over}
+          aria-hidden="true"
+        >
           移至分栏{dockName[dock]}
         </div>
       );
@@ -93,7 +99,8 @@ export function WorkspacePaneTools({
         data-position={dock}
         data-size={size}
         onFocusCapture={(event) => {
-          if (!nativeFocusGroup && event.target instanceof HTMLButtonElement) setFocused(event.target.dataset.tool as Tool);
+          if (!nativeFocusGroup && event.target instanceof HTMLButtonElement)
+            setFocused(event.target.dataset.tool as Tool);
         }}
         onKeyDown={(event) => {
           if (nativeFocusGroup || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -103,7 +110,12 @@ export function WorkspacePaneTools({
           event.preventDefault();
           const reverse = getComputedStyle(event.currentTarget).direction === "rtl";
           const delta = (event.key === "ArrowRight") !== reverse ? 1 : -1;
-          const next = event.key === "Home" ? 0 : event.key === "End" ? controls.length - 1 : (index + delta + controls.length) % controls.length;
+          const next =
+            event.key === "Home"
+              ? 0
+              : event.key === "End"
+                ? controls.length - 1
+                : (index + delta + controls.length) % controls.length;
           controls[next]?.focus();
         }}
       >

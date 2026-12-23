@@ -1,5 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { CreateTaskFolderSchema, errors, HuhuError, MoveTaskFolderSchema, TaskFolderSchema, UpdateTaskFolderSchema, type TaskFolder, type TaskFolderTree, type TaskFolderWriteResult } from "@huhu/contracts";
+import {
+  CreateTaskFolderSchema,
+  errors,
+  HuhuError,
+  MoveTaskFolderSchema,
+  TaskFolderSchema,
+  UpdateTaskFolderSchema,
+  type TaskFolder,
+  type TaskFolderTree,
+  type TaskFolderWriteResult,
+} from "@huhu/contracts";
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { isFolderIcon } from "../shared/folder-look.js";
@@ -7,7 +17,11 @@ import { compareTaskOrder } from "../shared/folders.js";
 import { WriteQueue } from "../shared/write-queue.js";
 
 export const TASK_FOLDERS_PATH = ".huhu/tasks/folder-tree.json";
-const Store = z.strictObject({ schema: z.literal(1), nextColorSlot: z.int().nonnegative(), folders: z.array(TaskFolderSchema) });
+const Store = z.strictObject({
+  schema: z.literal(1),
+  nextColorSlot: z.int().nonnegative(),
+  folders: z.array(TaskFolderSchema),
+});
 type Create = z.infer<typeof CreateTaskFolderSchema>;
 type Update = z.infer<typeof UpdateTaskFolderSchema>;
 type Move = z.infer<typeof MoveTaskFolderSchema>;
@@ -53,7 +67,10 @@ export class TaskFolderSnapshot {
       const folder = pending.pop()!;
       const parent = folder.parentId === null ? undefined : this.paths.get(folder.parentId);
       this.ordered.push(folder);
-      this.paths.set(folder.id, { path: [...(parent?.path ?? []), folder.name], ancestors: folder.parentId === null ? [] : [...parent!.ancestors, folder.parentId] });
+      this.paths.set(folder.id, {
+        path: [...(parent?.path ?? []), folder.name],
+        ancestors: folder.parentId === null ? [] : [...parent!.ancestors, folder.parentId],
+      });
       const nested = children.get(folder.id) ?? [];
       for (let i = nested.length - 1; i >= 0; i--) pending.push(nested[i]!);
     }
@@ -86,7 +103,12 @@ export class TaskFolderSnapshot {
     return {
       treeVersion: this.treeVersion,
       root: { id: null, openCount, directOpenCount: counts.get(null) ?? 0 },
-      folders: this.ordered.map((folder) => ({ ...folder, path: [...this.paths.get(folder.id)!.path], openCount: totals.get(folder.id) ?? 0, directOpenCount: counts.get(folder.id) ?? 0 })),
+      folders: this.ordered.map((folder) => ({
+        ...folder,
+        path: [...this.paths.get(folder.id)!.path],
+        openCount: totals.get(folder.id) ?? 0,
+        directOpenCount: counts.get(folder.id) ?? 0,
+      })),
     };
   }
 }
@@ -106,10 +128,14 @@ export class TaskFolders {
     const version = file?.version ?? null;
     if (this.cached?.treeVersion === version) return this.cached;
     try {
-      const { folders, nextColorSlot } = file ? Store.parse(JSON.parse(file.bytes.toString("utf8"))) : { folders: [], nextColorSlot: 0 };
+      const { folders, nextColorSlot } = file
+        ? Store.parse(JSON.parse(file.bytes.toString("utf8")))
+        : { folders: [], nextColorSlot: 0 };
       return (this.cached = new TaskFolderSnapshot(version, folders, nextColorSlot));
     } catch (error) {
-      throw new HuhuError("WRITE_PARTIAL", "任务分类树无法读取", { details: { path: TASK_FOLDERS_PATH, reason: error instanceof Error ? error.message : String(error) } });
+      throw new HuhuError("WRITE_PARTIAL", "任务分类树无法读取", {
+        details: { path: TASK_FOLDERS_PATH, reason: error instanceof Error ? error.message : String(error) },
+      });
     }
   }
 
@@ -124,7 +150,12 @@ export class TaskFolders {
   prepareWrite(tree: TaskFolderSnapshot, folders: TaskFolder[], nextColorSlot = tree.nextColorSlot) {
     const parsed = Store.parse({ schema: 1, folders, nextColorSlot });
     new TaskFolderSnapshot(tree.treeVersion, parsed.folders, parsed.nextColorSlot);
-    return { action: "write", path: TASK_FOLDERS_PATH, bytes: Buffer.from(JSON.stringify(parsed, null, 2) + "\n"), expectedVersion: tree.treeVersion } as const;
+    return {
+      action: "write",
+      path: TASK_FOLDERS_PATH,
+      bytes: Buffer.from(JSON.stringify(parsed, null, 2) + "\n"),
+      expectedVersion: tree.treeVersion,
+    } as const;
   }
 
   create(input: Create, beforeCommit?: () => void): Promise<TaskFolderWriteResult> {
@@ -144,7 +175,10 @@ export class TaskFolders {
           updatedAt: at,
           version: randomUUID(),
         };
-        return { ...this.place(tree, folder, input.placement ?? { beforeId: null }, at), nextColorSlot: tree.nextColorSlot + 1 };
+        return {
+          ...this.place(tree, folder, input.placement ?? { beforeId: null }, at),
+          nextColorSlot: tree.nextColorSlot + 1,
+        };
       },
       beforeCommit,
     );
@@ -200,7 +234,8 @@ export class TaskFolders {
     const changed = new Map([[folder.id, folder]]);
     if (placement && "order" in placement) folder.order = placement.order;
     else if (placement) {
-      const index = placement.beforeId === null ? siblings.length : siblings.findIndex(({ id }) => id === placement.beforeId);
+      const index =
+        placement.beforeId === null ? siblings.length : siblings.findIndex(({ id }) => id === placement.beforeId);
       if (index < 0) throw errors.invalidInput("排序锚点必须是目标下的同级分类");
       const previous = siblings[index - 1]?.order ?? -1;
       const next = siblings[index]?.order;
@@ -211,7 +246,8 @@ export class TaskFolders {
         siblings.splice(index, 0, folder);
         siblings.forEach((entry, order) => {
           if (entry.id === folder.id) folder.order = order;
-          else if (entry.order !== order) changed.set(entry.id, { ...entry, order, version: randomUUID(), updatedAt: at });
+          else if (entry.order !== order)
+            changed.set(entry.id, { ...entry, order, version: randomUUID(), updatedAt: at });
         });
       }
     }
@@ -222,13 +258,17 @@ export class TaskFolders {
   private write(
     expectedTreeVersion: string | null | undefined,
     op: "created" | "updated",
-    edit: (tree: TaskFolderSnapshot, at: string) => { folder: TaskFolder; folders: TaskFolder[]; nextColorSlot?: number },
+    edit: (
+      tree: TaskFolderSnapshot,
+      at: string,
+    ) => { folder: TaskFolder; folders: TaskFolder[]; nextColorSlot?: number },
     beforeCommit?: () => void,
   ): Promise<TaskFolderWriteResult> {
     return this.withWrite(async () => {
       this.files.assertWritable();
       const tree = this.snapshot();
-      if (expectedTreeVersion !== undefined && tree.treeVersion !== expectedTreeVersion) throw errors.versionConflict(tree.treeVersion ?? "");
+      if (expectedTreeVersion !== undefined && tree.treeVersion !== expectedTreeVersion)
+        throw errors.versionConflict(tree.treeVersion ?? "");
       const { folder, folders, nextColorSlot } = edit(tree, this.now().toISOString());
       const { path, bytes, expectedVersion } = this.prepareWrite(tree, folders, nextColorSlot);
       const result = await this.files.write(path, bytes, { expectedVersion, ...(beforeCommit && { beforeCommit }) });

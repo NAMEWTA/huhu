@@ -1,6 +1,11 @@
 import path from "node:path";
 import { errors } from "@huhu/contracts";
-import { gitHistoryEnvironment, gitHistoryRequest, gitHistoryResponse, readGitHistory } from "@huhu/contracts/git-history";
+import {
+  gitHistoryEnvironment,
+  gitHistoryRequest,
+  gitHistoryResponse,
+  readGitHistory,
+} from "@huhu/contracts/git-history";
 import { protectedKindOf } from "@huhu/vault";
 import { bindCapability, defineCapabilityDescriptor, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
@@ -9,13 +14,19 @@ import { verifyLocalCheckout } from "./project-worktrees.js";
 import type { SpaceStore } from "./spaces.js";
 import { workbenchGit, workbenchGitSummary, type WorkbenchGit } from "./workbench-git.js";
 
-const selection = z.strictObject({ spaceId: z.string().min(1).max(128), spaceRevision: z.int().positive(), checkoutRoot: z.string().min(1).max(4096).optional() });
+const selection = z.strictObject({
+  spaceId: z.string().min(1).max(128),
+  spaceRevision: z.int().positive(),
+  checkoutRoot: z.string().min(1).max(4096).optional(),
+});
 const filePath = z
   .string()
   .min(1)
   .max(4096)
   .regex(/^[^\p{Cc}]+$/u);
-export const workbenchGitSummarySchema = z.object({ branch: z.string(), ahead: z.int().nonnegative(), behind: z.int().nonnegative(), linked: z.boolean() }).nullable();
+export const workbenchGitSummarySchema = z
+  .object({ branch: z.string(), ahead: z.int().nonnegative(), behind: z.int().nonnegative(), linked: z.boolean() })
+  .nullable();
 const status = z.object({
   files: z.array(z.object({ path: z.string(), state: z.string() })),
   branch: z.string(),
@@ -24,7 +35,14 @@ const status = z.object({
 const read = { plugin: "homecli", scope: "read", risk: "normal", exposable: false, defaultExposed: false } as const;
 
 export const workbenchChangeDescriptors = {
-  summary: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.local.gitSummary", title: "读取工作区分支", description: "读取分支、上游差异和 worktree 类型。", input: selection, output: workbenchGitSummarySchema }),
+  summary: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.workspaces.local.gitSummary",
+    title: "读取工作区分支",
+    description: "读取分支、上游差异和 worktree 类型。",
+    input: selection,
+    output: workbenchGitSummarySchema,
+  }),
   history: defineCapabilityDescriptor({
     ...read,
     name: "homecli.workspaces.local.gitHistory",
@@ -33,7 +51,14 @@ export const workbenchChangeDescriptors = {
     input: selection.extend({ request: gitHistoryRequest }),
     output: gitHistoryResponse,
   }),
-  status: defineCapabilityDescriptor({ ...read, name: "homecli.workspaces.local.changes", title: "工作区变更", description: "读取当前 Git 仓库的分支、文件范围和修订。", input: selection, output: status }),
+  status: defineCapabilityDescriptor({
+    ...read,
+    name: "homecli.workspaces.local.changes",
+    title: "工作区变更",
+    description: "读取当前 Git 仓库的分支、文件范围和修订。",
+    input: selection,
+    output: status,
+  }),
   diff: defineCapabilityDescriptor({
     ...read,
     name: "homecli.workspaces.local.diff",
@@ -50,13 +75,20 @@ export const workbenchChangeDescriptors = {
     name: "homecli.workspaces.local.commit",
     title: "提交工作区所选文件",
     description: "核对确认时的修订并仅提交所选文件。",
-    input: selection.extend({ paths: z.array(filePath).min(1).max(LIMITS.files), message: z.string().trim().min(1).max(2048), revision: z.string().min(1).max(128) }),
+    input: selection.extend({
+      paths: z.array(filePath).min(1).max(LIMITS.files),
+      message: z.string().trim().min(1).max(2048),
+      revision: z.string().min(1).max(128),
+    }),
     output: z.object({ commit: z.string() }),
   }),
 };
 
 export function registerWorkbenchChanges(api: HuhuApi, spaces: SpaceStore) {
-  async function resolveRoot({ spaceId, spaceRevision, checkoutRoot }: z.infer<typeof selection>, { caller, signal }: CapabilityContext) {
+  async function resolveRoot(
+    { spaceId, spaceRevision, checkoutRoot }: z.infer<typeof selection>,
+    { caller, signal }: CapabilityContext,
+  ) {
     const { root } = spaces.validateForLaunch(spaceId, spaceRevision);
     if (!checkoutRoot) return root;
     if (caller !== "desktop") throw errors.permissionDenied("请在本机桌面选择 Git 工作树");
@@ -68,7 +100,14 @@ export function registerWorkbenchChanges(api: HuhuApi, spaces: SpaceStore) {
   async function repository(input: z.infer<typeof selection>, capability: CapabilityContext, env?: NodeJS.ProcessEnv) {
     const { signal } = capability;
     const root = await resolveRoot(input, capability);
-    const git: WorkbenchGit = (argv, stdin) => runWorkspaceGit(root, ["-c", `core.hooksPath=${process.platform === "win32" ? "NUL" : "/dev/null"}`, ...argv], signal, stdin, env);
+    const git: WorkbenchGit = (argv, stdin) =>
+      runWorkspaceGit(
+        root,
+        ["-c", `core.hooksPath=${process.platform === "win32" ? "NUL" : "/dev/null"}`, ...argv],
+        signal,
+        stdin,
+        env,
+      );
     const top = await git(["rev-parse", "--show-toplevel"]);
     if (top.code !== 0 || path.relative(top.stdout.trim(), root)) throw errors.invalidInput("请选择 Git 仓库的根目录");
     signal.throwIfAborted();
@@ -92,8 +131,16 @@ export function registerWorkbenchChanges(api: HuhuApi, spaces: SpaceStore) {
       return readGitHistory(git, input.request, (name) => !protectedKindOf(name));
     }),
   );
-  api.defineCapability(bindCapability(workbenchChangeDescriptors.status, async (capability, input) => (await context(input, capability)).status()));
-  api.defineCapability(bindCapability(workbenchChangeDescriptors.diff, async (capability, input) => (await context(input, capability)).diff(input.path, input.revision)));
+  api.defineCapability(
+    bindCapability(workbenchChangeDescriptors.status, async (capability, input) =>
+      (await context(input, capability)).status(),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(workbenchChangeDescriptors.diff, async (capability, input) =>
+      (await context(input, capability)).diff(input.path, input.revision),
+    ),
+  );
   api.defineCapability(
     bindCapability(workbenchChangeDescriptors.commit, async (capability, input) => {
       api.vault.files.assertWritable();

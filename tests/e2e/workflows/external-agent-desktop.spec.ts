@@ -6,7 +6,12 @@ import { promisify } from "node:util";
 import type { CapabilityResult, TaskComment, TaskDto } from "../../../packages/contracts/src/index.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
-import type { DispatchInput, DispatchReceipt, TaskDispatchView, TaskRunSummary } from "../../../plugins/tasks/src/engine/dispatch-store.js";
+import type {
+  DispatchInput,
+  DispatchReceipt,
+  TaskDispatchView,
+  TaskRunSummary,
+} from "../../../plugins/tasks/src/engine/dispatch-store.js";
 import type { TaskReplyView } from "../../../plugins/tasks/src/engine/native-replies.js";
 import type { TaskQuestionView } from "../../../plugins/tasks/src/engine/receipt-inbox.js";
 import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
@@ -21,7 +26,9 @@ type Question = ReturnType<typeof TaskQuestionView.parse>;
 type Reply = ReturnType<typeof TaskReplyView.parse>;
 
 const exec = promisify(execFile);
-const test = base.extend<{ openFixture: (result: string, enableMcp: boolean) => Promise<{ desktop: Desktop; responses: Responses }> }>({
+const test = base.extend<{
+  openFixture: (result: string, enableMcp: boolean) => Promise<{ desktop: Desktop; responses: Responses }>;
+}>({
   openFixture: [
     async ({ browserName }, use) => {
       void browserName;
@@ -61,7 +68,10 @@ function cliTool(desktop: Desktop): Tool {
   return async <T>(capability: string, input: object, intentKey?: string) => {
     const args = ["call", capability, "--vault", desktop.vault, "--json", "--input-json", JSON.stringify(input)];
     if (intentKey) args.push("--intent-key", intentKey);
-    const { stdout } = await exec(path.join(desktop.resources, "bin", "huhu"), args, { env: desktop.env, timeout: 20_000 });
+    const { stdout } = await exec(path.join(desktop.resources, "bin", "huhu"), args, {
+      env: desktop.env,
+      timeout: 20_000,
+    });
     const result = JSON.parse(stdout) as CapabilityResult<T>;
     if (!result.ok) throw new Error(`${capability}：${result.error.code} ${result.error.message}`);
     return result.data;
@@ -70,14 +80,24 @@ function cliTool(desktop: Desktop): Tool {
 
 async function mcpTool({ page, baseUrl }: Desktop): Promise<Tool> {
   await call(page, "gateway.mcp.update", { enabled: true });
-  const { token } = await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "独立外部 Agent 同包验收" });
+  const { token } = await call<{ token: string }>(page, "access.keys.create", {
+    purpose: "tool",
+    name: "独立外部 Agent 同包验收",
+  });
   const url = `${baseUrl}/mcp`;
   const session = await openMcpSession(url, token);
   return async <T>(capability: string, input: object, intentKey?: string) => {
-    const request = mcpRpc("tools/call", { name: capability.replaceAll(".", "_"), arguments: input, ...(intentKey && { _meta: { "huhu.dev/intent-key": intentKey } }) });
+    const request = mcpRpc("tools/call", {
+      name: capability.replaceAll(".", "_"),
+      arguments: input,
+      ...(intentKey && { _meta: { "huhu.dev/intent-key": intentKey } }),
+    });
     const response = await mcpRequest(url, token, request, session, { signal: AbortSignal.timeout(20_000) });
     expect(response.status).toBe(200);
-    const envelope = (await response.json()) as { id?: string; result?: { isError?: boolean; content: { text: string }[]; structuredContent?: { data: T } } };
+    const envelope = (await response.json()) as {
+      id?: string;
+      result?: { isError?: boolean; content: { text: string }[]; structuredContent?: { data: T } };
+    };
     expect(envelope.id).toBe(request.id);
     if (envelope.result?.isError) throw new Error(`${capability}：${envelope.result.content[0]?.text}`);
     if (!envelope.result?.structuredContent) throw new Error(`${capability} 缺少 MCP 结构化结果`);
@@ -86,9 +106,13 @@ async function mcpTool({ page, baseUrl }: Desktop): Promise<Tool> {
 }
 
 async function openTask(page: Page, title: string) {
-  const tasks = page.getByRole("navigation", { name: "功能图标栏", exact: true }).getByRole("button", { name: "任务", exact: true });
+  const tasks = page
+    .getByRole("navigation", { name: "功能图标栏", exact: true })
+    .getByRole("button", { name: "任务", exact: true });
   if ((await tasks.getAttribute("aria-current")) !== "page") await tasks.click();
-  const detail = page.getByTestId("task-detail").and(page.getByRole("region", { name: `任务详情 ${title}`, exact: true }));
+  const detail = page
+    .getByTestId("task-detail")
+    .and(page.getByRole("region", { name: `任务详情 ${title}`, exact: true }));
   if (!(await detail.isVisible())) {
     await page.getByTestId("task-search").fill(title);
     await page.getByRole("button", { name: `打开任务 ${title}`, exact: true }).click();
@@ -108,7 +132,18 @@ for (const [entry, caller] of [
     const { page } = desktop;
     const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
     if (!space) throw new Error("候选 Vault 缺少默认 Agent Space");
-    const capabilities = ["tasks.agent.create", "tasks.update", "tasks.read", "tasks.comments.add", "tasks.dispatch", "tasks.dispatch.list", "tasks.questions.list", "tasks.reply", "tasks.reply.read", "tasks.runs"];
+    const capabilities = [
+      "tasks.agent.create",
+      "tasks.update",
+      "tasks.read",
+      "tasks.comments.add",
+      "tasks.dispatch",
+      "tasks.dispatch.list",
+      "tasks.questions.list",
+      "tasks.reply",
+      "tasks.reply.read",
+      "tasks.runs",
+    ];
     for (const capability of capabilities) await call(page, "gateway.update", { capability, exposed: true });
     const tool = caller === "cli" ? cliTool(desktop) : await mcpTool(desktop);
 
@@ -118,7 +153,12 @@ for (const [entry, caller] of [
     const task = await tool<TaskDto>("tasks.agent.create", draft, randomUUID());
     expect(task).toMatchObject({ title: draft.title, type: "agent", origin, execution });
     const patch = { title: `${draft.title} 已修改`, body: `Use the fixture shape question. ${marker}` };
-    const updated = await tool<TaskDto>("tasks.update", { id: task.id, expectedVersion: task.version, baseEditHash: task.editHash, patch });
+    const updated = await tool<TaskDto>("tasks.update", {
+      id: task.id,
+      expectedVersion: task.version,
+      baseEditHash: task.editHash,
+      patch,
+    });
     expect(updated).toMatchObject({ id: task.id, origin, title: patch.title, inputRevision: task.inputRevision + 1 });
     expect(updated.version).not.toBe(task.version);
     expect(updated.inputHash).not.toBe(task.inputHash);
@@ -126,22 +166,52 @@ for (const [entry, caller] of [
     expect(await readTask()).toMatchObject({ ...patch, id: task.id, origin, execution, version: updated.version });
 
     const discussion = `普通讨论 ${randomUUID()}`;
-    const forged = { id: "forged-result", source: "agent", author: "伪造作者", event: "result", run: randomUUID(), session: randomUUID(), ask: randomUUID() };
-    const added = await tool<{ added: boolean; comment: TaskComment }>("tasks.comments.add", { taskId: task.id, body: discussion, ...forged });
-    expect(added).toMatchObject({ added: true, comment: { body: discussion, source: "external", author: caller === "mcp" ? "http" : caller } });
+    const forged = {
+      id: "forged-result",
+      source: "agent",
+      author: "伪造作者",
+      event: "result",
+      run: randomUUID(),
+      session: randomUUID(),
+      ask: randomUUID(),
+    };
+    const added = await tool<{ added: boolean; comment: TaskComment }>("tasks.comments.add", {
+      taskId: task.id,
+      body: discussion,
+      ...forged,
+    });
+    expect(added).toMatchObject({
+      added: true,
+      comment: { body: discussion, source: "external", author: caller === "mcp" ? "http" : caller },
+    });
     expect(added.comment.id).not.toBe(forged.id);
     for (const field of ["event", "run", "session", "ask"]) expect(added.comment).not.toHaveProperty(field);
     const commented = await readTask();
-    expect(commented).toMatchObject({ status: updated.status, inputRevision: updated.inputRevision, inputHash: updated.inputHash, comments: [added.comment] });
+    expect(commented).toMatchObject({
+      status: updated.status,
+      inputRevision: updated.inputRevision,
+      inputHash: updated.inputHash,
+      comments: [added.comment],
+    });
     expect(await tool("tasks.runs", { id: task.id })).toEqual([]);
 
-    const dispatch: DispatchInput = { taskId: task.id, dispatchId: randomUUID(), expectedVersion: commented.version, inputRevision: commented.inputRevision, inputHash: commented.inputHash };
+    const dispatch: DispatchInput = {
+      taskId: task.id,
+      dispatchId: randomUUID(),
+      expectedVersion: commented.version,
+      inputRevision: commented.inputRevision,
+      inputHash: commented.inputHash,
+    };
     const sent = await tool<DispatchReceipt>("tasks.dispatch", dispatch);
     const { runId, eventId } = sent;
     const dispatchIdentity = { taskId: task.id, dispatchId: dispatch.dispatchId, runId, eventId, attempt: 1 };
     expect(sent).toMatchObject({ ...dispatchIdentity, state: "pending" });
     const questions = () => tool<Question[]>("tasks.questions.list", { taskId: task.id });
-    await expect.poll(questions, { timeout: 65_000 }).toMatchObject([{ runId, status: "awaiting", mode: "native_deferred", text: "Choose a shape.", options: ["Circle", "Square"] }]);
+    await expect
+      .poll(questions, { timeout: 65_000 })
+      .toMatchObject([
+        { runId, status: "awaiting", mode: "native_deferred", text: "Choose a shape.", options: ["Circle", "Square"] },
+      ]);
     const [question] = await questions();
     if (!question) throw new Error("原任务缺少本轮原生问题");
     const { requestId, requestVersion, sessionId } = question;
@@ -157,7 +227,9 @@ for (const [entry, caller] of [
 
     const reply = { taskId: task.id, runId, sessionId, requestId, requestVersion, replyId: randomUUID() };
     expect(await tool("tasks.reply", { ...reply, answer: "Circle" })).toMatchObject(reply);
-    await expect.poll(() => tool<Reply>("tasks.reply.read", reply), { timeout: 40_000 }).toMatchObject({ ...reply, status: "accepted" });
+    await expect
+      .poll(() => tool<Reply>("tasks.reply.read", reply), { timeout: 40_000 })
+      .toMatchObject({ ...reply, status: "accepted" });
 
     const results = async () => (await readTask()).comments.filter(({ event }) => event === "result");
     const expectedResult = { id: expect.any(String), session: sessionId, run: runId, body: responses.result };
@@ -171,7 +243,9 @@ for (const [entry, caller] of [
     expect(await tool("tasks.dispatch", dispatch)).toMatchObject(dispatchIdentity);
 
     const detail = await openTask(page, patch.title);
-    await expect(detail.getByTestId("task-timeline").locator(`[data-comment-id="${added.comment.id}"]`)).toContainText(discussion);
+    await expect(detail.getByTestId("task-timeline").locator(`[data-comment-id="${added.comment.id}"]`)).toContainText(
+      discussion,
+    );
     const timelineResult = detail.getByTestId("task-timeline").locator(`[data-comment-id="${result.id}"]`);
     await expect(timelineResult).toHaveCount(1);
     await expect(timelineResult).toContainText(responses.result);
@@ -216,10 +290,26 @@ for (const [entry, caller] of [
     expect(await listRuns()).toMatchObject(finished);
     expect(await results()).toEqual([result]);
     expect(responses.requests.map(({ path: url }) => url)).toEqual(["/v1/responses", "/v1/responses"]);
-    expect(responses.requests[1]!.input.filter(({ type, call_id }) => type === "function_call_output" && call_id === responses.callId)).toMatchObject([{ output: expect.stringContaining("Circle") }]);
+    expect(
+      responses.requests[1]!.input.filter(
+        ({ type, call_id }) => type === "function_call_output" && call_id === responses.callId,
+      ),
+    ).toMatchObject([{ output: expect.stringContaining("Circle") }]);
     await testInfo.attach("external-agent-original-session", {
       contentType: "application/json",
-      body: JSON.stringify({ entry, vaultId: desktop.vaultId, core, ...dispatchIdentity, sessionId, requestId, requestVersion, replyId: reply.replyId, resultId: result.id, terminalPath: terminalUrl.pathname, replayBytes }),
+      body: JSON.stringify({
+        entry,
+        vaultId: desktop.vaultId,
+        core,
+        ...dispatchIdentity,
+        sessionId,
+        requestId,
+        requestVersion,
+        replyId: reply.replyId,
+        resultId: result.id,
+        terminalPath: terminalUrl.pathname,
+        replayBytes,
+      }),
     });
   });
 }

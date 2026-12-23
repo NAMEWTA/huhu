@@ -16,7 +16,12 @@ import {
 import type { HuhuApi, ScopedServiceBinding } from "@huhu/kernel";
 import { actionRegistrationProblems, builtinRegistrationProblems } from "./policy.js";
 
-export { AUTOMATIONS_HOST_SERVICE, type AutomationPlanHost, type AutomationRegistration, type ScopedAutomationHandlers as RegisteredAutomationHandlers } from "@huhu/contracts";
+export {
+  AUTOMATIONS_HOST_SERVICE,
+  type AutomationPlanHost,
+  type AutomationRegistration,
+  type ScopedAutomationHandlers as RegisteredAutomationHandlers,
+} from "@huhu/contracts";
 type ActionRegistrationHandlers = Parameters<AutomationRegistration["registerAction"]>[1];
 
 export interface RegisteredAutomationAction {
@@ -50,7 +55,10 @@ export class ActionRegistry {
 
   constructor(private readonly vaultId: string) {}
 
-  provide(api: HuhuApi, lifecycle?: (binding: ScopedServiceBinding) => Omit<AutomationPlanHost, keyof AutomationRegistration>): () => void | Promise<void> {
+  provide(
+    api: HuhuApi,
+    lifecycle?: (binding: ScopedServiceBinding) => Omit<AutomationPlanHost, keyof AutomationRegistration>,
+  ): () => void | Promise<void> {
     return api.provideScoped<AutomationRegistration>(AUTOMATIONS_HOST_SERVICE, (binding) => {
       this.assertRegistration(binding);
       return {
@@ -64,7 +72,20 @@ export class ActionRegistry {
   getAction(id: string): RegisteredAutomationAction | undefined {
     const entry = this.actions.get(id);
     if (!entry || !this.isCurrent(entry)) return undefined;
-    const { definition, pluginId, origin, commandRevision, signal, handlers, verifyObject, availability, operationRef, missedPolicy, validatePlan, assertCurrent } = entry;
+    const {
+      definition,
+      pluginId,
+      origin,
+      commandRevision,
+      signal,
+      handlers,
+      verifyObject,
+      availability,
+      operationRef,
+      missedPolicy,
+      validatePlan,
+      assertCurrent,
+    } = entry;
     return {
       definition: structuredClone(definition),
       pluginId,
@@ -91,13 +112,19 @@ export class ActionRegistry {
   }
 
   listBuiltinVersions(): Array<readonly [string, string]> {
-    return [...this.builtins.values()].filter(({ action }) => this.isCurrent(action)).map(({ definition }) => [definition.definitionId, definition.version]);
+    return [...this.builtins.values()]
+      .filter(({ action }) => this.isCurrent(action))
+      .map(({ definition }) => [definition.definitionId, definition.version]);
   }
 
   builtinFor(binding: ScopedServiceBinding, id: string) {
     this.assertRegistration(binding);
     const entry = this.builtins.get(id);
-    if (binding.consumer.origin !== "builtin" || entry?.action.binding.consumer !== binding.consumer || entry.action.binding.provider !== binding.provider) {
+    if (
+      binding.consumer.origin !== "builtin" ||
+      entry?.action.binding.consumer !== binding.consumer ||
+      entry.action.binding.provider !== binding.provider
+    ) {
       throw errors.permissionDenied(id);
     }
     const assertCurrent = () => {
@@ -106,7 +133,11 @@ export class ActionRegistry {
       entry.action.assertCurrent();
     };
     assertCurrent();
-    return { definition: structuredClone(entry.definition), action: this.getAction(entry.definition.actionId)!, assertCurrent };
+    return {
+      definition: structuredClone(entry.definition),
+      action: this.getAction(entry.definition.actionId)!,
+      assertCurrent,
+    };
   }
 
   private isCurrent(entry: ActionEntry): boolean {
@@ -121,23 +152,45 @@ export class ActionRegistry {
   private assertRegistration(binding: ScopedServiceBinding): void {
     binding.assertActive();
     const { consumer, provider } = binding;
-    if (consumer.vaultId !== this.vaultId || provider.vaultId !== this.vaultId || provider.pluginId !== "automations" || (consumer.origin === "external" && !consumer.grants.includes("automations.register"))) {
+    if (
+      consumer.vaultId !== this.vaultId ||
+      provider.vaultId !== this.vaultId ||
+      provider.pluginId !== "automations" ||
+      (consumer.origin === "external" && !consumer.grants.includes("automations.register"))
+    ) {
       throw errors.permissionDenied(AUTOMATIONS_HOST_SERVICE);
     }
   }
 
-  private registerAction(binding: ScopedServiceBinding, raw: ActionDefinition, callbacks: ActionRegistrationHandlers): () => void {
+  private registerAction(
+    binding: ScopedServiceBinding,
+    raw: ActionDefinition,
+    callbacks: ActionRegistrationHandlers,
+  ): () => void {
     this.assertRegistration(binding);
     const parsed = ActionDefinitionSchema.safeParse(raw);
     if (!parsed.success) throw errors.invalidInput("动作声明无效", parsed.error.issues);
     const definition = parsed.data;
     const pluginId = binding.consumer.pluginId;
     const problems = actionRegistrationProblems(definition, pluginId);
-    if (definition.fields.some(({ inputOnCreate }) => inputOnCreate) && (binding.consumer.origin !== "builtin" || !callbacks.validatePlan)) throw errors.invalidInput("固定创建值需要可信领域校验");
-    if (binding.consumer.origin === "external" && (callbacks.operationRef || callbacks.missedPolicy || callbacks.validatePlan)) throw errors.permissionDenied(definition.actionId);
+    if (
+      definition.fields.some(({ inputOnCreate }) => inputOnCreate) &&
+      (binding.consumer.origin !== "builtin" || !callbacks.validatePlan)
+    )
+      throw errors.invalidInput("固定创建值需要可信领域校验");
+    if (
+      binding.consumer.origin === "external" &&
+      (callbacks.operationRef || callbacks.missedPolicy || callbacks.validatePlan)
+    )
+      throw errors.permissionDenied(definition.actionId);
     if (problems.length) throw errors.invalidInput("动作登记校验失败", problems);
     if (this.actions.has(definition.actionId)) throw errors.nameConflict(definition.actionId);
-    if (typeof callbacks.preflight !== "function" || typeof callbacks.execute !== "function" || typeof callbacks.verifyObject !== "function" || (callbacks.inspect !== undefined && typeof callbacks.inspect !== "function")) {
+    if (
+      typeof callbacks.preflight !== "function" ||
+      typeof callbacks.execute !== "function" ||
+      typeof callbacks.verifyObject !== "function" ||
+      (callbacks.inspect !== undefined && typeof callbacks.inspect !== "function")
+    ) {
       throw errors.invalidInput("动作处理函数不完整");
     }
 
@@ -150,7 +203,8 @@ export class ActionRegistry {
     const target = definition.selectors.find(({ selectorId }) => selectorId === definition.targetSelectorId)!;
     const assertTarget = (reference: unknown) => {
       const parsed = AutomationObjectRefSchema.safeParse(reference);
-      if (!parsed.success || parsed.data.kind !== target.kind) throw errors.invalidInput("动作目标与已登记选择器不匹配");
+      if (!parsed.success || parsed.data.kind !== target.kind)
+        throw errors.invalidInput("动作目标与已登记选择器不匹配");
     };
     const run = async <T>(callerSignal: AbortSignal, invoke: (signal: AbortSignal) => Promise<T>): Promise<T> => {
       assertCurrent();
@@ -190,7 +244,12 @@ export class ActionRegistry {
               },
             });
           }),
-        ...(inspect && { inspect: (operationRef, context) => run(context.signal, (active) => inspect(operationRef, { principal: [...context.principal], signal: active })) }),
+        ...(inspect && {
+          inspect: (operationRef, context) =>
+            run(context.signal, (active) =>
+              inspect(operationRef, { principal: [...context.principal], signal: active }),
+            ),
+        }),
       },
       missedPolicy: (input) => {
         assertCurrent();
@@ -199,8 +258,13 @@ export class ActionRegistry {
         if (
           !definition.missed.allowed.some((maximum) => {
             if (policy.kind === "skip") return maximum.kind === "skip";
-            if (policy.kind === "latest-within-grace") return maximum.kind === policy.kind && policy.graceMinutes <= maximum.graceMinutes;
-            return maximum.kind === policy.kind && policy.windowMinutes <= maximum.windowMinutes && policy.limit <= maximum.limit;
+            if (policy.kind === "latest-within-grace")
+              return maximum.kind === policy.kind && policy.graceMinutes <= maximum.graceMinutes;
+            return (
+              maximum.kind === policy.kind &&
+              policy.windowMinutes <= maximum.windowMinutes &&
+              policy.limit <= maximum.limit
+            );
           })
         )
           throw errors.invalidInput("错过策略超出动作声明范围");
@@ -210,7 +274,8 @@ export class ActionRegistry {
         operationRef: (input: Parameters<NonNullable<ActionRegistrationHandlers["operationRef"]>>[0]) => {
           assertCurrent();
           const ref = callbacks.operationRef!(structuredClone(input));
-          if (typeof ref !== "string" || ref.length === 0 || ref.length > 256) throw errors.invalidInput("发生操作引用无效");
+          if (typeof ref !== "string" || ref.length === 0 || ref.length > 256)
+            throw errors.invalidInput("发生操作引用无效");
           return ref;
         },
       }),
@@ -255,7 +320,12 @@ export class ActionRegistry {
     if (!parsed.success) throw errors.invalidInput("内置计划定义无效", parsed.error.issues);
     const definition = parsed.data;
     const action = this.actions.get(definition.actionId);
-    if (!action || action.binding.consumer !== binding.consumer || action.binding.provider !== binding.provider || !this.isCurrent(action)) {
+    if (
+      !action ||
+      action.binding.consumer !== binding.consumer ||
+      action.binding.provider !== binding.provider ||
+      !this.isCurrent(action)
+    ) {
       throw errors.permissionDenied(definition.actionId);
     }
     const problems = builtinRegistrationProblems(definition, action.definition, binding.consumer.pluginId);

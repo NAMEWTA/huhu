@@ -3,7 +3,15 @@ import { useEngine, useModuleIcons, writeAutomationPlanLink, type ModuleProps } 
 import { leaveTaskDetail } from "./detail-draft.js";
 
 /** The plan link changes browser history, so guard the entire action, including the URL. */
-export function TaskPlanLink({ planId, onNavigate, label }: { planId: string; onNavigate: ModuleProps["onNavigate"]; label: string }) {
+export function TaskPlanLink({
+  planId,
+  onNavigate,
+  label,
+}: {
+  planId: string;
+  onNavigate: ModuleProps["onNavigate"];
+  label: string;
+}) {
   const engine = useEngine();
   const modules = useModuleIcons();
   if (!onNavigate || !modules.automations) return null;

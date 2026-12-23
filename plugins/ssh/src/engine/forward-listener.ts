@@ -3,7 +3,12 @@ import net, { type Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import { HuhuError } from "@huhu/contracts";
 import type { Client, ClientChannel, TcpConnectionDetails } from "ssh2";
-import { FORWARD_BIND, type ForwardDestination, type ForwardListenerView, type ForwardRule } from "../shared/forwarding.js";
+import {
+  FORWARD_BIND,
+  type ForwardDestination,
+  type ForwardListenerView,
+  type ForwardRule,
+} from "../shared/forwarding.js";
 import { httpDestination, SOCKS_OK, socksDestination, socksFailure } from "./forward-proxy.js";
 import { sshRequest } from "./ssh-request.js";
 import { dialShellRelay } from "./shell-relay.js";
@@ -11,7 +16,13 @@ import { dialShellRelay } from "./shell-relay.js";
 const MAX_CONNECTIONS = 64;
 const HANDSHAKE_MS = 10_000;
 type Incoming = (accept: () => ClientChannel, reject: () => void) => void;
-const routers = new WeakMap<Client, { ports: Map<number, Incoming>; receive(info: TcpConnectionDetails, accept: () => ClientChannel, reject: () => void): void }>();
+const routers = new WeakMap<
+  Client,
+  {
+    ports: Map<number, Incoming>;
+    receive(info: TcpConnectionDetails, accept: () => ClientChannel, reject: () => void): void;
+  }
+>();
 
 function routeRemote(client: Client, port: number, incoming: Incoming): () => void {
   let router = routers.get(client);
@@ -63,7 +74,13 @@ export class ForwardListener {
   ) {}
 
   stats() {
-    return { active: this.active, accepted: this.accepted, uploaded: this.uploaded, downloaded: this.downloaded, ...(this.lastError && { lastError: this.lastError }) };
+    return {
+      active: this.active,
+      accepted: this.accepted,
+      uploaded: this.uploaded,
+      downloaded: this.downloaded,
+      ...(this.lastError && { lastError: this.lastError }),
+    };
   }
 
   enable() {
@@ -93,11 +110,17 @@ export class ForwardListener {
         AbortSignal.any([signal, AbortSignal.timeout(HANDSHAKE_MS)]),
         (done) => {
           this.client.forwardIn(FORWARD_BIND, rule.listenPort, (error, port) => {
-            this.remote = error?.message === `Unable to bind to ${FORWARD_BIND}:${rule.listenPort}` ? "denied" : error ? "pending" : "bound";
+            this.remote =
+              error?.message === `Unable to bind to ${FORWARD_BIND}:${rule.listenPort}`
+                ? "denied"
+                : error
+                  ? "pending"
+                  : "bound";
             const actual = port || rule.listenPort;
             if (!error && actual > 0 && actual <= 65535) this.remotePort = actual;
             received();
-            if (this.remote === "denied") done(new HuhuError("NAME_CONFLICT", "远端拒绝监听。请检查端口占用及服务器的转发策略。"));
+            if (this.remote === "denied")
+              done(new HuhuError("NAME_CONFLICT", "远端拒绝监听。请检查端口占用及服务器的转发策略。"));
             else if (error) done(error);
             else if (this.remotePort === undefined) done(new HuhuError("INTERNAL", "服务器未返回有效的远端监听端口"));
             else done(null, this.remotePort);
@@ -109,7 +132,13 @@ export class ForwardListener {
       );
       if (!this.unroute) this.unroute = attach(assigned);
       // The SSH success reply cannot attest the address selected by the server's bind policy.
-      return { device: "remote", requestedHost: FORWARD_BIND, requestedPort: rule.listenPort, port: assigned, binding: "server-policy-unknown" };
+      return {
+        device: "remote",
+        requestedHost: FORWARD_BIND,
+        requestedPort: rule.listenPort,
+        port: assigned,
+        binding: "server-policy-unknown",
+      };
     }
 
     if (rule.mode === "http-connect") {
@@ -145,7 +174,8 @@ export class ForwardListener {
       server.listen({ host: FORWARD_BIND, port: rule.listenPort, exclusive: true }, resolve);
     });
     const bound = server.address();
-    if (!bound || typeof bound === "string" || bound.address !== FORWARD_BIND) throw new HuhuError("INTERNAL", "无法确认本机回环监听地址");
+    if (!bound || typeof bound === "string" || bound.address !== FORWARD_BIND)
+      throw new HuhuError("INTERNAL", "无法确认本机回环监听地址");
     return { device: "local", host: bound.address, port: bound.port };
   }
 
@@ -163,7 +193,8 @@ export class ForwardListener {
         });
       }
       if (this.remotePort) await this.unbind(this.remotePort);
-      else if (this.remote !== "denied" && this.remote !== "idle") throw new HuhuError("INTERNAL", "未确认远端已释放端口");
+      else if (this.remote !== "denied" && this.remote !== "idle")
+        throw new HuhuError("INTERNAL", "未确认远端已释放端口");
     }
     this.unroute?.();
     this.unroute = undefined;
@@ -171,7 +202,9 @@ export class ForwardListener {
 
   private unbind(port: number) {
     this.unbinding ??= sshRequest<void>(this.client, AbortSignal.timeout(HANDSHAKE_MS), (done) => {
-      this.client.unforwardIn(FORWARD_BIND, port, (error) => done(error ? new HuhuError("INTERNAL", "未确认远端已释放端口") : undefined));
+      this.client.unforwardIn(FORWARD_BIND, port, (error) =>
+        done(error ? new HuhuError("INTERNAL", "未确认远端已释放端口") : undefined),
+      );
     }).catch((error: unknown) => {
       delete this.unbinding;
       throw error;
@@ -215,7 +248,12 @@ export class ForwardListener {
     }
   }
 
-  private async outbound(socket: Socket, target: ForwardDestination, mode: "local" | "http-connect" | "socks5", head?: Buffer) {
+  private async outbound(
+    socket: Socket,
+    target: ForwardDestination,
+    mode: "local" | "http-connect" | "socks5",
+    head?: Buffer,
+  ) {
     let channel: ClientChannel;
     const socketLifetime = new AbortController();
     const closed = () => socketLifetime.abort();
@@ -232,7 +270,11 @@ export class ForwardListener {
               (late) => late.destroy(),
             );
     } catch (reason) {
-      if (this.serving && !socket.destroyed) this.lastError = this.rule.relay === "shell" && reason instanceof HuhuError ? reason.message : "SSH 拒绝打开 TCP 出口或目的地不可达";
+      if (this.serving && !socket.destroyed)
+        this.lastError =
+          this.rule.relay === "shell" && reason instanceof HuhuError
+            ? reason.message
+            : "SSH 拒绝打开 TCP 出口或目的地不可达";
       if (mode === "http-connect") socket.end("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n");
       else if (mode === "socks5") socket.end(socksFailure(5));
       else socket.destroy();

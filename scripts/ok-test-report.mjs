@@ -72,5 +72,12 @@ ${na.map((x) => `- \`${x.file}\`：${x.reason}`).join("\n")}
 `;
 const report = join(createOkParityRun("ok-test-report"), "vendor-test-results.md");
 writeFileSync(report, md);
-console.log({ total, passAsIs: passAsIs.length, passAdapted: passAdapted.length, failed: failed.length, na: na.length, rate: rate + "%" });
+console.log({
+  total,
+  passAsIs: passAsIs.length,
+  passAdapted: passAdapted.length,
+  failed: failed.length,
+  na: na.length,
+  rate: rate + "%",
+});
 console.log(`报告 ${report}`);

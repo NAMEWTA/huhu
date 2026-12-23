@@ -58,13 +58,18 @@ class SystemCredentialProtection implements LocalCredentialProtection {
 export type ModuleCredentialHost = Pick<CredentialOwner<unknown>, "localRoot" | "localVaultInstanceId" | "protection">;
 
 /** App-private host configuration, available only to the Engine's trusted module assembly. */
-export function createModuleCredentialHost(vault: Vault, userData: string, protection: LocalCredentialProtection = new SystemCredentialProtection()): ModuleCredentialHost | undefined {
+export function createModuleCredentialHost(
+  vault: Vault,
+  userData: string,
+  protection: LocalCredentialProtection = new SystemCredentialProtection(),
+): ModuleCredentialHost | undefined {
   try {
     if (!path.isAbsolute(userData)) return undefined;
     const localRoot = path.join(realpathSync.native(userData), "module-credentials");
     const root = realpathSync.native(vault.root);
     const relative = path.relative(root, localRoot);
-    if (relative === "" || (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(`..${path.sep}`))) return undefined;
+    if (relative === "" || (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(`..${path.sep}`)))
+      return undefined;
     const current = lstatSync(localRoot, { throwIfNoEntry: false });
     if (current ? !current.isDirectory() : vault.readOnly) return undefined;
     const stat = statSync(root, { bigint: true });

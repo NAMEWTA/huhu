@@ -29,14 +29,25 @@ export function placeAnchoredPopover(anchor: Rect, size: Size, view: Rect, align
   const preferred = fromRight ? anchor.right - size.width : anchor.left;
   const flipped = fromRight ? anchor.left : anchor.right - size.width;
   const fits = (left: number) => left >= view.left + GUTTER && left + size.width <= view.right - GUTTER;
-  const left = clamp(!fits(preferred) && fits(flipped) ? flipped : preferred, view.left + GUTTER, view.right - size.width - GUTTER);
+  const left = clamp(
+    !fits(preferred) && fits(flipped) ? flipped : preferred,
+    view.left + GUTTER,
+    view.right - size.width - GUTTER,
+  );
   const below = anchor.bottom + GAP;
   const above = anchor.top - GAP - size.height;
-  const top = clamp(below + size.height <= view.bottom - GUTTER || above < view.top + GUTTER ? below : above, view.top + GUTTER, view.bottom - size.height - GUTTER);
+  const top = clamp(
+    below + size.height <= view.bottom - GUTTER || above < view.top + GUTTER ? below : above,
+    view.top + GUTTER,
+    view.bottom - size.height - GUTTER,
+  );
   return { left, top };
 }
 
-export interface AnchoredPopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange" | "style" | "className" | "dangerouslySetInnerHTML"> {
+export interface AnchoredPopoverProps extends Omit<
+  HTMLAttributes<HTMLDivElement>,
+  "onChange" | "style" | "className" | "dangerouslySetInnerHTML"
+> {
   style?: never;
   className?: never;
   variant?: "menu" | "context" | "options" | "calendar" | "tabs" | "search" | "field" | "filter" | "panel" | "list";
@@ -94,8 +105,17 @@ export function AnchoredPopover({
   const visible = open && paneActive && dialogActive && canRestoreOverlayFocus(anchor);
   const native = typeof HTMLElement !== "undefined" && typeof HTMLElement.prototype.showPopover === "function";
   const anchorName = `--hu-popover-${useId().replace(/[^a-z0-9_-]/gi, "")}`;
-  const cssAnchor = native && !point && typeof CSS !== "undefined" && CSS.supports("position-area", "block-end") && CSS.supports("position-try-fallbacks", "flip-block, flip-inline, flip-block flip-inline");
-  const discrete = native && typeof CSS !== "undefined" && CSS.supports("overlay", "auto") && CSS.supports("transition-behavior", "allow-discrete");
+  const cssAnchor =
+    native &&
+    !point &&
+    typeof CSS !== "undefined" &&
+    CSS.supports("position-area", "block-end") &&
+    CSS.supports("position-try-fallbacks", "flip-block, flip-inline, flip-block flip-inline");
+  const discrete =
+    native &&
+    typeof CSS !== "undefined" &&
+    CSS.supports("overlay", "auto") &&
+    CSS.supports("transition-behavior", "allow-discrete");
   const layer = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const [present, setPresent] = useState(false);
@@ -135,7 +155,11 @@ export function AnchoredPopover({
         node.style.top = `${saved.top}px`;
       }
       const focused = anchor.ownerDocument.activeElement;
-      if (paneActive && dialogActive && (!canRestoreOverlayFocus(focused) || focused === anchor.ownerDocument.body || body.contains(focused))) {
+      if (
+        paneActive &&
+        dialogActive &&
+        (!canRestoreOverlayFocus(focused) || focused === anchor.ownerDocument.body || body.contains(focused))
+      ) {
         restoreOverlayFocus(latest.current.returnFocus, latest.current.resolveReturnFocus);
       }
       const hide = () => {
@@ -178,7 +202,9 @@ export function AnchoredPopover({
         latest.current.onOpenChange(false);
         return;
       }
-      const origin = point ? { left: point.x, right: point.x, top: point.y, bottom: point.y } : anchor.getBoundingClientRect();
+      const origin = point
+        ? { left: point.x, right: point.x, top: point.y, bottom: point.y }
+        : anchor.getBoundingClientRect();
       const left = visual?.offsetLeft ?? 0;
       const top = visual?.offsetTop ?? 0;
       const width = visual?.width ?? doc.documentElement.clientWidth;
@@ -189,16 +215,32 @@ export function AnchoredPopover({
       if (matchAnchor) body.style.inlineSize = `${origin.right - origin.left}px`;
       // Measure the untransformed layer, even while its surface is scaling.
       let rect = node.getBoundingClientRect();
-      if (!cssAnchor || (width > 0 && (rect.left < bounds.left || rect.right > bounds.right || rect.top < bounds.top || rect.bottom > bounds.bottom))) {
+      if (
+        !cssAnchor ||
+        (width > 0 &&
+          (rect.left < bounds.left ||
+            rect.right > bounds.right ||
+            rect.top < bounds.top ||
+            rect.bottom > bounds.bottom))
+      ) {
         node.removeAttribute("data-css-anchor");
-        const next = placeAnchoredPopover(origin, rect, bounds, align, win?.getComputedStyle(anchor).direction === "rtl");
+        const next = placeAnchoredPopover(
+          origin,
+          rect,
+          bounds,
+          align,
+          win?.getComputedStyle(anchor).direction === "rtl",
+        );
         node.style.left = `${next.left}px`;
         node.style.top = `${next.top}px`;
         rect = node.getBoundingClientRect();
       }
       lastPosition.current = { left: rect.left, top: rect.top };
       const x = (origin.left + origin.right) / 2;
-      node.style.setProperty("--hu-popup-origin", `${clamp(x - rect.left, 0, rect.width)}px ${rect.top >= origin.bottom ? "top" : "bottom"}`);
+      node.style.setProperty(
+        "--hu-popup-origin",
+        `${clamp(x - rect.left, 0, rect.width)}px ${rect.top >= origin.bottom ? "top" : "bottom"}`,
+      );
     };
     const originalAnchorName = anchor.style.getPropertyValue("anchor-name");
     if (cssAnchor) {
@@ -207,7 +249,8 @@ export function AnchoredPopover({
     }
     position();
     if (latest.current.autoFocus && !body.contains(doc.activeElement)) {
-      const target = body.querySelector<HTMLElement>("[data-popover-focus]") ?? body.querySelector<HTMLElement>(FOCUSABLE) ?? body;
+      const target =
+        body.querySelector<HTMLElement>("[data-popover-focus]") ?? body.querySelector<HTMLElement>(FOCUSABLE) ?? body;
       target.focus({ preventScroll: true });
       if (body.scrollHeight > body.clientHeight) target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     }
@@ -262,7 +305,22 @@ export function AnchoredPopover({
       visual?.removeEventListener("scroll", position);
       observer?.disconnect();
     };
-  }, [visible, open, anchor, align, cssAnchor, discrete, native, paneActive, dialogActive, point?.x, point?.y, matchAnchor, dismissOnOutside, dismissOnEscape]);
+  }, [
+    visible,
+    open,
+    anchor,
+    align,
+    cssAnchor,
+    discrete,
+    native,
+    paneActive,
+    dialogActive,
+    point?.x,
+    point?.y,
+    matchAnchor,
+    dismissOnOutside,
+    dismissOnEscape,
+  ]);
 
   const container = anchor && (visible || present) ? invokerOverlayContainer(anchor) : null;
   if (!container) return null;

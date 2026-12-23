@@ -19,7 +19,8 @@ export function changesForwardEndpoint(current: ForwardRule, draft: SaveForward)
     current.listenPort !== draft.listenPort ||
     current.resume !== draft.resume ||
     current.relay !== draft.relay ||
-    ("target" in current && (!("target" in draft) || current.target.host !== draft.target.host || current.target.port !== draft.target.port))
+    ("target" in current &&
+      (!("target" in draft) || current.target.host !== draft.target.host || current.target.port !== draft.target.port))
   );
 }
 
@@ -42,7 +43,8 @@ export class ForwardRules {
       throw errors.invalidInput("转发规则文件不是有效 JSON");
     }
     const parsed = State.safeParse(content);
-    if (!parsed.success || new Set(parsed.data.rules.map(({ id }) => id)).size !== parsed.data.rules.length) throw errors.invalidInput("转发规则文件格式无效");
+    if (!parsed.success || new Set(parsed.data.rules.map(({ id }) => id)).size !== parsed.data.rules.length)
+      throw errors.invalidInput("转发规则文件格式无效");
     return { rules: parsed.data.rules, fileVersion: file.version };
   }
 
@@ -52,14 +54,21 @@ export class ForwardRules {
 
   assertUnused(hostId: string) {
     const references = this.list().filter((rule) => rule.hostId === hostId);
-    if (references.length) throw errors.invalidInput(`该主机仍被转发规则引用：${references.map(({ name }) => name).join("、")}`);
+    if (references.length)
+      throw errors.invalidInput(`该主机仍被转发规则引用：${references.map(({ name }) => name).join("、")}`);
   }
 
   require(input: ForwardRevision) {
     return this.match(this.list(), input);
   }
 
-  save(input: SaveForward, signal: AbortSignal, beforeChange: (rule: ForwardRule) => Promise<unknown>, scope?: ForwardRuleScope, assertCurrent?: () => void) {
+  save(
+    input: SaveForward,
+    signal: AbortSignal,
+    beforeChange: (rule: ForwardRule) => Promise<unknown>,
+    scope?: ForwardRuleScope,
+    assertCurrent?: () => void,
+  ) {
     return this.hosts.withStableDirectory(async () => {
       this.files.assertWritable();
       const { rules, fileVersion } = this.read();
@@ -74,12 +83,20 @@ export class ForwardRules {
       if (existing) await beforeChange(existing);
       signal.throwIfAborted();
       assertCurrent?.();
-      await this.write(existing ? rules.map((rule) => (rule.id === existing.id ? saved : rule)) : [...rules, saved], fileVersion);
+      await this.write(
+        existing ? rules.map((rule) => (rule.id === existing.id ? saved : rule)) : [...rules, saved],
+        fileVersion,
+      );
       return saved;
     });
   }
 
-  delete(input: ForwardRevision, signal: AbortSignal, beforeChange: (rule: ForwardRule) => Promise<unknown>, scope?: ForwardRuleScope) {
+  delete(
+    input: ForwardRevision,
+    signal: AbortSignal,
+    beforeChange: (rule: ForwardRule) => Promise<unknown>,
+    scope?: ForwardRuleScope,
+  ) {
     return this.hosts.withStableDirectory(async () => {
       this.files.assertWritable();
       const { rules, fileVersion } = this.read();
@@ -104,6 +121,8 @@ export class ForwardRules {
   }
 
   private async write(rules: ForwardRule[], expectedVersion: string | null) {
-    await this.files.write(FILE, Buffer.from(JSON.stringify({ version: 1, rules }, null, 2) + "\n"), { expectedVersion });
+    await this.files.write(FILE, Buffer.from(JSON.stringify({ version: 1, rules }, null, 2) + "\n"), {
+      expectedVersion,
+    });
   }
 }

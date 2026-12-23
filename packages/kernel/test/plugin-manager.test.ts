@@ -5,11 +5,26 @@ import { PluginManifestSchema, type PluginSelection } from "@huhu/contracts";
 import { Vault } from "@huhu/vault";
 import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
-import { CapabilityRegistry, EventBus, PluginManager, createHuhuContext, defineCapability, type PluginEntry } from "../src/index.js";
+import {
+  CapabilityRegistry,
+  EventBus,
+  PluginManager,
+  createHuhuContext,
+  defineCapability,
+  type PluginEntry,
+} from "../src/index.js";
 import { PLUGIN_PREFERENCES_FILE, PluginPreferences } from "../src/plugin-preferences.js";
 
 function manifest(id: string, dependsOn: string[] = []) {
-  return PluginManifestSchema.parse({ id, title: id, description: "", version: "1.0.0", origin: "builtin", defaultEnabled: true, dependsOn });
+  return PluginManifestSchema.parse({
+    id,
+    title: id,
+    description: "",
+    version: "1.0.0",
+    origin: "builtin",
+    defaultEnabled: true,
+    dependsOn,
+  });
 }
 function setup(selection?: (id: string) => PluginSelection) {
   const registry = new CapabilityRegistry();
@@ -20,7 +35,17 @@ function setup(selection?: (id: string) => PluginSelection) {
   const pm = new PluginManager(root, facade, events, selection && { selection });
   return { registry, events, pm, seen, root };
 }
-const cap = (name: string, plugin: string) => defineCapability({ name, plugin, scope: "read", input: z.object({}), output: z.unknown(), exposable: true, defaultExposed: true, handler: () => 1 });
+const cap = (name: string, plugin: string) =>
+  defineCapability({
+    name,
+    plugin,
+    scope: "read",
+    input: z.object({}),
+    output: z.unknown(),
+    exposable: true,
+    defaultExposed: true,
+    handler: () => 1,
+  });
 
 describe("PluginManager", () => {
   test.each([
@@ -80,7 +105,10 @@ describe("PluginManager", () => {
       expect(pm.isEnabled("child")).toBe(false);
       expect(pm.status("child")).toMatchObject({ reasonCode: "dependency-disabled", missingOrDisabledDeps: ["base"] });
       expect(pm.isEnabled("orphan")).toBe(false);
-      expect(pm.status("orphan")).toMatchObject({ reasonCode: "missing-dependency", missingOrDisabledDeps: ["missing"] });
+      expect(pm.status("orphan")).toMatchObject({
+        reasonCode: "missing-dependency",
+        missingOrDisabledDeps: ["missing"],
+      });
       expect(pm.state("base")).toBe("disabled");
       expect(registry.list()).toEqual([]);
       expect(timers).toEqual([]);
@@ -206,13 +234,22 @@ describe("PluginManager", () => {
     const { pm } = setup();
     const applied: string[] = [];
     pm.register({ manifest: manifest("child", ["ondemand"]), apply: () => void applied.push("child") });
-    pm.register({ manifest: { ...manifest("ondemand"), activation: "on-demand" }, apply: () => void applied.push("ondemand") });
+    pm.register({
+      manifest: { ...manifest("ondemand"), activation: "on-demand" },
+      apply: () => void applied.push("ondemand"),
+    });
     try {
       await pm.reconcile();
       expect(applied).toEqual([]);
-      expect(pm.status("child")).toMatchObject({ reasonCode: "dependency-disabled", missingOrDisabledDeps: ["ondemand"] });
+      expect(pm.status("child")).toMatchObject({
+        reasonCode: "dependency-disabled",
+        missingOrDisabledDeps: ["ondemand"],
+      });
       expect(pm.status("ondemand")).toMatchObject({ reasonCode: "awaiting-activation", runtimeState: "inactive" });
-      expect(await Promise.all([pm.activateOnDemand("ondemand"), pm.activateOnDemand("ondemand")])).toEqual(["active", "active"]);
+      expect(await Promise.all([pm.activateOnDemand("ondemand"), pm.activateOnDemand("ondemand")])).toEqual([
+        "active",
+        "active",
+      ]);
       expect(applied).toEqual(["ondemand", "child"]);
     } finally {
       await pm.disposeAll();
@@ -414,7 +451,11 @@ describe("PluginManager", () => {
     });
     const name = "fixture.concurrent.read";
     const entry = (id: string, capability: string): PluginEntry => ({
-      manifest: PluginManifestSchema.parse({ ...manifest(id), origin: "external", contributes: { capabilities: [capability] } }),
+      manifest: PluginManifestSchema.parse({
+        ...manifest(id),
+        origin: "external",
+        contributes: { capabilities: [capability] },
+      }),
       apply: () => undefined,
     });
     const apply = vi.fn();
@@ -432,7 +473,9 @@ describe("PluginManager", () => {
       await entered;
       expect(registry.knownPlugin(name)).toBe("failed");
       expect(() => pm.register(challenger, true)).toThrow(expect.objectContaining({ code: "NAME_CONFLICT" }));
-      expect(() => pm.register(entry("alias", "fixture.concurrent_read"), true)).toThrow(expect.objectContaining({ code: "NAME_CONFLICT" }));
+      expect(() => pm.register(entry("alias", "fixture.concurrent_read"), true)).toThrow(
+        expect.objectContaining({ code: "NAME_CONFLICT" }),
+      );
     } finally {
       finish();
       await rollback;

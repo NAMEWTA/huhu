@@ -15,10 +15,14 @@ export interface TaskFilter {
   tags: string[];
 }
 export const NO_FILTER: TaskFilter = { folders: [], type: "", tags: [] };
-export const isFiltered = (filter: TaskFilter) => filter.folders.length > 0 || filter.type !== "" || filter.tags.length > 0;
+export const isFiltered = (filter: TaskFilter) =>
+  filter.folders.length > 0 || filter.type !== "" || filter.tags.length > 0;
 
 /** 已选分类的并集（含子树）。未选返回 undefined，表示不限。 */
-export function filterScope(folders: readonly Folder[], selected: readonly string[]): ReadonlySet<string | null> | undefined {
+export function filterScope(
+  folders: readonly Folder[],
+  selected: readonly string[],
+): ReadonlySet<string | null> | undefined {
   const known = selected.filter((id) => folders.some((folder) => folder.id === id));
   if (known.length === 0) return undefined;
   const scope = new Set<string | null>();
@@ -26,13 +30,24 @@ export function filterScope(folders: readonly Folder[], selected: readonly strin
   return scope;
 }
 
-export function matchesFilter(task: TaskDto, filter: TaskFilter, scope: ReadonlySet<string | null> | undefined): boolean {
-  return (!scope || scope.has(task.folderId)) && (!filter.type || task.type === filter.type) && matchesTags(task.tags, filter.tags);
+export function matchesFilter(
+  task: TaskDto,
+  filter: TaskFilter,
+  scope: ReadonlySet<string | null> | undefined,
+): boolean {
+  return (
+    (!scope || scope.has(task.folderId)) &&
+    (!filter.type || task.type === filter.type) &&
+    matchesTags(task.tags, filter.tags)
+  );
 }
 
 /** 分类的排序名次：根最前，其后按树顺序。 */
 export function folderRank(folders: readonly Folder[]): Map<string | null, number> {
-  return new Map<string | null, number>([[null, 0], ...folders.map(({ id }, index): [string, number] => [id, index + 1])]);
+  return new Map<string | null, number>([
+    [null, 0],
+    ...folders.map(({ id }, index): [string, number] => [id, index + 1]),
+  ]);
 }
 
 export interface NextSection {
@@ -44,7 +59,12 @@ export interface NextSection {
  * 「接下来」：只列可做的未完成项，按工作台今天重新分组（不依赖服务端上一次推导的日期），
  * 非空组按 已逾期 / 今天 / 7 天内 / 以后 / 无截止时间 排列，组内按有效截止、分类树顺序、任务顺序、ID 排序。
  */
-export function nextSections(tasks: readonly TaskDto[], today: string, filter: TaskFilter, folders: readonly Folder[]): NextSection[] {
+export function nextSections(
+  tasks: readonly TaskDto[],
+  today: string,
+  filter: TaskFilter,
+  folders: readonly Folder[],
+): NextSection[] {
   const scope = filterScope(folders, filter.folders);
   const rank = folderRank(folders);
   const groups = new Map<TaskNextGroup, TaskDto[]>(NEXT_GROUPS.map((group) => [group, []]));
@@ -69,7 +89,11 @@ export interface CompletedDay {
 
 /** 已完成历史：按工作台全局时区的完成日分组，日期和组内都是新到旧。 */
 export function completedDays(tasks: readonly TaskDto[], zone: string): CompletedDay[] {
-  const done = tasks.filter((task): task is TaskDto & { completedAt: string } => task.status === "completed" && task.completedAt !== null).sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt) || a.id.localeCompare(b.id));
+  const done = tasks
+    .filter(
+      (task): task is TaskDto & { completedAt: string } => task.status === "completed" && task.completedAt !== null,
+    )
+    .sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt) || a.id.localeCompare(b.id));
   const days = new Map<string, TaskDto[]>();
   for (const task of done) {
     const day = dayInZone(task.completedAt, zone);
@@ -80,7 +104,9 @@ export function completedDays(tasks: readonly TaskDto[], zone: string): Complete
 
 /** 搜索范围跨分类与完成状态：标题、正文、分类路径多词 AND，先未完成后已完成。 */
 export function searchTasks(tasks: readonly TaskDto[], query: string): TaskDto[] {
-  return tasks.filter((task) => matchesQuery(task, query)).sort((a, b) => Number(a.status === "completed") - Number(b.status === "completed"));
+  return tasks
+    .filter((task) => matchesQuery(task, query))
+    .sort((a, b) => Number(a.status === "completed") - Number(b.status === "completed"));
 }
 
 function splitFolderTasks(tasks: readonly TaskDto[]): { open: TaskDto[]; done: TaskDto[] } {
@@ -91,13 +117,21 @@ function splitFolderTasks(tasks: readonly TaskDto[]): { open: TaskDto[]; done: T
 }
 
 /** 子树未完成项统一按拓扑排序，已完成项按完成时间倒序。 */
-export function folderTasksInScope(index: DependencyIndex<TaskDto>, folderIds: ReadonlySet<string | null>): { open: TaskDto[]; done: TaskDto[] } {
+export function folderTasksInScope(
+  index: DependencyIndex<TaskDto>,
+  folderIds: ReadonlySet<string | null>,
+): { open: TaskDto[]; done: TaskDto[] } {
   const members = [...index.byId.values()].filter(({ folderId }) => folderIds.has(folderId));
   return splitFolderTasks(topologicalFolderTasks(index, members));
 }
 
 /** Preserve rendered order for batch commands, including commands with just one checked task. */
-export function batchTaskSelection(rendered: readonly TaskDto[], folderIds: ReadonlySet<string | null> | undefined, checked: ReadonlySet<string>, canPick: (task: TaskDto) => boolean) {
+export function batchTaskSelection(
+  rendered: readonly TaskDto[],
+  folderIds: ReadonlySet<string | null> | undefined,
+  checked: ReadonlySet<string>,
+  canPick: (task: TaskDto) => boolean,
+) {
   const visible = new Map<string, TaskDto>();
   for (const task of rendered) {
     if (folderIds && !folderIds.has(task.folderId)) continue;
@@ -116,7 +150,8 @@ export interface FolderNode {
 export function folderTree(folders: readonly Folder[]): FolderNode[] {
   const nodes = new Map(folders.map((folder) => [folder.id, { folder, children: [] as FolderNode[] }]));
   const roots: FolderNode[] = [];
-  for (const node of nodes.values()) (node.folder.parentId === null ? roots : (nodes.get(node.folder.parentId)?.children ?? roots)).push(node);
+  for (const node of nodes.values())
+    (node.folder.parentId === null ? roots : (nodes.get(node.folder.parentId)?.children ?? roots)).push(node);
   const byOrder = (a: FolderNode, b: FolderNode) => compareTaskOrder(a.folder, b.folder);
   roots.sort(byOrder);
   for (const node of nodes.values()) node.children.sort(byOrder);

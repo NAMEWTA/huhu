@@ -1,19 +1,38 @@
 import { createHash, randomUUID } from "node:crypto";
-import fs, { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import fs, {
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { CapabilityResultSchema } from "@huhu/contracts";
 import { importPackage } from "@huhu/vault";
 import { assert, expect, test as engineTest, vi } from "vitest";
 import { boot, type RunningEngine } from "./fixtures/engine.js";
-import { MAIL_DRAFT_ATTACHMENTS_SERVICE, mailAttachmentPackagePaths, MAX_DRAFT_ATTACHMENT_BYTES, type MailAttachmentSource, type MailDraftAttachments } from "../src/engine/index.js";
+import {
+  MAIL_DRAFT_ATTACHMENTS_SERVICE,
+  mailAttachmentPackagePaths,
+  MAX_DRAFT_ATTACHMENT_BYTES,
+  type MailAttachmentSource,
+  type MailDraftAttachments,
+} from "../src/engine/index.js";
 
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
   return { ...actual, renameSync: vi.fn(actual.renameSync) };
 });
 
-const shared = vi.hoisted(() => ({ services: new Map<string, MailDraftAttachments>(), beforeExport: new Map<string, () => Promise<void>>() }));
+const shared = vi.hoisted(() => ({
+  services: new Map<string, MailDraftAttachments>(),
+  beforeExport: new Map<string, () => Promise<void>>(),
+}));
 vi.mock("@huhu/vault", async (original) => {
   const vault = await original<typeof import("@huhu/vault")>();
   return {
@@ -35,7 +54,8 @@ vi.mock("@huhu/plugin-mail/engine", async (original) => {
           ...api,
           provide(name, service) {
             api.provide(name, service);
-            if (name === mail.MAIL_DRAFT_ATTACHMENTS_SERVICE) shared.services.set(api.vault.files.root, service as MailDraftAttachments);
+            if (name === mail.MAIL_DRAFT_ATTACHMENTS_SERVICE)
+              shared.services.set(api.vault.files.root, service as MailDraftAttachments);
           },
         },
         ...options,
@@ -60,9 +80,18 @@ engineTest(
       const status = await call(writer, "safe.status", {});
       assert(status.ok);
       const session = status.data;
-      const created = await call(writer, "safe.entries.create", { session, expectedRevision: 0, name: "导出并发夹具", accounts: [{ account: "fixture", password: randomUUID() }] });
+      const created = await call(writer, "safe.entries.create", {
+        session,
+        expectedRevision: 0,
+        name: "导出并发夹具",
+        accounts: [{ account: "fixture", password: randomUUID() }],
+      });
       assert(created.ok);
-      const { entryId, revision, accountIds } = created.data as { entryId: string; revision: number; accountIds: string[] };
+      const { entryId, revision, accountIds } = created.data as {
+        entryId: string;
+        revision: number;
+        accountIds: string[];
+      };
 
       const pathBeforeWrite = path.join(root, "readonly-race.zip");
       const entered = Promise.withResolvers<void>();
@@ -73,8 +102,18 @@ engineTest(
       });
       const exportAttempt = call(reader, "vault.exportPackage", { dest: pathBeforeWrite });
       try {
-        expect(await Promise.race([entered.promise.then(() => "entered"), exportAttempt.then(() => "finished")])).toBe("entered");
-        expect(await call(writer, "safe.accounts.update", { session, entryId, expectedRevision: revision, accountId: accountIds[0], password: { kind: "set", value: randomUUID() } })).toMatchObject({ ok: true });
+        expect(await Promise.race([entered.promise.then(() => "entered"), exportAttempt.then(() => "finished")])).toBe(
+          "entered",
+        );
+        expect(
+          await call(writer, "safe.accounts.update", {
+            session,
+            entryId,
+            expectedRevision: revision,
+            accountId: accountIds[0],
+            password: { kind: "set", value: randomUUID() },
+          }),
+        ).toMatchObject({ ok: true });
       } finally {
         resume.resolve();
       }
@@ -108,7 +147,9 @@ engineTest(
       const exportAttempt = call(reader, "vault.exportPackage", { dest });
       const bytes = Buffer.from("attachment added after reading the old draft");
       try {
-        expect(await Promise.race([entered.promise.then(() => "entered"), exportAttempt.then(() => "finished")])).toBe("entered");
+        expect(await Promise.race([entered.promise.then(() => "entered"), exportAttempt.then(() => "finished")])).toBe(
+          "entered",
+        );
         await managed.addAttachment(
           { draftId: draft.draftId, expectedRevision: draft.revision },
           {
@@ -136,7 +177,13 @@ engineTest(
   30_000,
 );
 
-async function fixture(run: (root: string, vaultPath: string, open: (options?: Partial<Parameters<typeof boot>[0]>) => Promise<RunningEngine>) => Promise<void>) {
+async function fixture(
+  run: (
+    root: string,
+    vaultPath: string,
+    open: (options?: Partial<Parameters<typeof boot>[0]>) => Promise<RunningEngine>,
+  ) => Promise<void>,
+) {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-mail-attachments-"));
   const vaultPath = path.join(root, "vault");
   const engines: RunningEngine[] = [];
@@ -203,8 +250,14 @@ engineTest(
       const sibling = await newDraft(engine);
       const sharedBytes = Buffer.from("shared committed attachment");
       const sharedPath = `${objects}/${hash(sharedBytes)}`;
-      const committed = await managed.addAttachment({ draftId: initial.draftId, expectedRevision: initial.revision }, source("shared.bin", sharedBytes));
-      const other = await managed.addAttachment({ draftId: sibling.draftId, expectedRevision: sibling.revision }, source("same-bytes.bin", sharedBytes));
+      const committed = await managed.addAttachment(
+        { draftId: initial.draftId, expectedRevision: initial.revision },
+        source("shared.bin", sharedBytes),
+      );
+      const other = await managed.addAttachment(
+        { draftId: sibling.draftId, expectedRevision: sibling.revision },
+        source("same-bytes.bin", sharedBytes),
+      );
       const input = { draftId: initial.draftId, expectedRevision: committed.draft.revision };
       const interrupted = Buffer.from("cancelled after object publication");
       const interruptedPath = `${objects}/${hash(interrupted)}`;
@@ -212,14 +265,21 @@ engineTest(
       const conflictedPath = `${objects}/${hash(conflicted)}`;
       const exportAndVerify = async (suffix: string) => {
         const dest = path.join(root, `attachments-${suffix}.zip`);
-        expect(await call(engine, "vault.exportPackage", { dest, includeAttachments: true })).toMatchObject({ ok: true });
+        expect(await call(engine, "vault.exportPackage", { dest, includeAttachments: true })).toMatchObject({
+          ok: true,
+        });
         const restored = path.join(root, `restored-${suffix}`);
         importPackage(dest, restored);
         expect(readFileSync(path.join(restored, sharedPath))).toEqual(sharedBytes);
         expect(existsSync(path.join(restored, interruptedPath))).toBe(false);
         expect(existsSync(path.join(restored, conflictedPath))).toBe(false);
       };
-      const gates = new Map([interruptedPath, conflictedPath].map((rel) => [rel, { published: Promise.withResolvers<void>(), release: Promise.withResolvers<void>() }]));
+      const gates = new Map(
+        [interruptedPath, conflictedPath].map((rel) => [
+          rel,
+          { published: Promise.withResolvers<void>(), release: Promise.withResolvers<void>() },
+        ]),
+      );
       const abort = new AbortController();
       const files = engine.vault.files;
       const write = files.write.bind(files);
@@ -239,7 +299,9 @@ engineTest(
         }
       });
       try {
-        const cancelled = managed.addAttachment(input, source("cancel.bin", interrupted), abort.signal).catch((error: unknown) => error);
+        const cancelled = managed
+          .addAttachment(input, source("cancel.bin", interrupted), abort.signal)
+          .catch((error: unknown) => error);
         const cancelGate = gates.get(interruptedPath)!;
         await cancelGate.published.promise;
         expect(files.read(interruptedPath)?.bytes).toEqual(interrupted);
@@ -247,7 +309,9 @@ engineTest(
         cancelGate.release.resolve();
         expect(await cancelled).toMatchObject({ details: { reason: "attachment-import-interrupted" } });
 
-        const competing = managed.addAttachment(input, source("conflict.bin", conflicted)).catch((error: unknown) => error);
+        const competing = managed
+          .addAttachment(input, source("conflict.bin", conflicted))
+          .catch((error: unknown) => error);
         const conflictGate = gates.get(conflictedPath)!;
         await conflictGate.published.promise;
         expect(files.read(conflictedPath)?.bytes).toEqual(conflicted);
@@ -268,10 +332,19 @@ engineTest(
         conflictGate.release.resolve();
         expect(await competing).toMatchObject({ details: { reason: "draft-write-failed" } });
         expect(rejectedWrite).toMatchObject({ code: "VERSION_CONFLICT" });
-        expect(await call(engine, "mail.drafts.get", { draftId: initial.draftId })).toEqual({ ok: true, data: { draft: committed.draft } });
+        expect(await call(engine, "mail.drafts.get", { draftId: initial.draftId })).toEqual({
+          ok: true,
+          data: { draft: committed.draft },
+        });
         expect(await call(engine, "mail.drafts.get", { draftId: sibling.draftId })).toMatchObject({
           ok: true,
-          data: { draft: { revision: winner.drafts[sibling.draftId].revision, subject: "separately committed sibling", attachments: other.draft.attachments } },
+          data: {
+            draft: {
+              revision: winner.drafts[sibling.draftId].revision,
+              subject: "separately committed sibling",
+              attachments: other.draft.attachments,
+            },
+          },
         });
         expect(await exportPaths).toEqual(new Set([sharedPath]));
         await exportWhileQueued;
@@ -282,8 +355,14 @@ engineTest(
         for (const { release } of gates.values()) release.resolve();
         pause.mockRestore();
       }
-      expect(await call(engine, "plugins.setEnabled", { id: "mail", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
-      expect(await call(engine, "mail.drafts.list", {})).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
+      expect(await call(engine, "plugins.setEnabled", { id: "mail", enabled: false })).toMatchObject({
+        ok: true,
+        data: { runtimeState: "inactive" },
+      });
+      expect(await call(engine, "mail.drafts.list", {})).toMatchObject({
+        ok: false,
+        error: { code: "PLUGIN_DISABLED" },
+      });
       expect(mailAttachmentPackagePaths(files)).toEqual(new Set([sharedPath]));
       await exportAndVerify("disabled");
       await engine.shutdown();
@@ -301,7 +380,10 @@ engineTest(
     await fixture(async (root, vaultPath, open) => {
       const engine = await open({ create: true });
       const draft = await newDraft(engine);
-      expect(await call(engine, "plugins.setEnabled", { id: "mail", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
+      expect(await call(engine, "plugins.setEnabled", { id: "mail", enabled: false })).toMatchObject({
+        ok: true,
+        data: { runtimeState: "inactive" },
+      });
       const dest = path.join(root, "before-mail-enabled.zip");
       const entering = Promise.withResolvers<void>();
       const resume = Promise.withResolvers<void>();
@@ -316,7 +398,10 @@ engineTest(
       let reading = false;
       let adding: ReturnType<MailDraftAttachments["addAttachment"]> | undefined;
       try {
-        expect(await call(engine, "plugins.setEnabled", { id: "mail", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
+        expect(await call(engine, "plugins.setEnabled", { id: "mail", enabled: true })).toMatchObject({
+          ok: true,
+          data: { runtimeState: "active" },
+        });
         adding = service(engine).addAttachment(
           { draftId: draft.draftId, expectedRevision: draft.revision },
           {
@@ -339,7 +424,9 @@ engineTest(
       expect(readFileSync(path.join(vaultPath, relative))).toEqual(bytes);
       const restored = path.join(root, "restored-before-mail-enabled");
       importPackage(dest, restored);
-      expect(JSON.parse(readFileSync(path.join(restored, draftsFile), "utf8")).drafts[draft.draftId]).toMatchObject({ revision: draft.revision });
+      expect(JSON.parse(readFileSync(path.join(restored, draftsFile), "utf8")).drafts[draft.draftId]).toMatchObject({
+        revision: draft.revision,
+      });
       expect(existsSync(path.join(restored, relative))).toBe(false);
     });
   },
@@ -357,11 +444,15 @@ engineTest(
       expect(mailAttachmentPackagePaths(files)).toEqual(new Set());
 
       await files.write(draftsFile, Buffer.from(JSON.stringify({ format: 2, drafts: {} })));
-      expect(() => mailAttachmentPackagePaths(files)).toThrow(expect.objectContaining({ code: "INTERNAL", details: { reason: "draft-read-failed" } }));
+      expect(() => mailAttachmentPackagePaths(files)).toThrow(
+        expect.objectContaining({ code: "INTERNAL", details: { reason: "draft-read-failed" } }),
+      );
 
       await files.write(draftsFile, Buffer.from(JSON.stringify({ format: 1, drafts: {} })));
       await files.write(`.huhu/mail/outbox/${"a".repeat(64)}.json`, Buffer.from("{"));
-      expect(() => mailAttachmentPackagePaths(files)).toThrow(expect.objectContaining({ code: "INTERNAL", details: { reason: "outbox-read-failed" } }));
+      expect(() => mailAttachmentPackagePaths(files)).toThrow(
+        expect.objectContaining({ code: "INTERNAL", details: { reason: "outbox-read-failed" } }),
+      );
       expect(files.read(`${objects}/${hash(orphan)}`)?.bytes).toEqual(orphan);
     });
   },
@@ -382,31 +473,59 @@ engineTest(
       const secondFile = path.join(root, "duplicate.bin");
       writeFileSync(firstFile, bytes);
       writeFileSync(secondFile, bytes);
-      const hostRead = vi.fn((file: string, signal: AbortSignal) => createReadStream(file, { signal, highWaterMark: 2 }));
-      const fromSelection = (file: string): MailAttachmentSource => ({ name: path.basename(file), size: bytes.length, read: (signal) => hostRead(file, signal) });
-      const firstAdded = await managed.addAttachment({ draftId: first.draftId, expectedRevision: first.revision }, fromSelection(firstFile));
+      const hostRead = vi.fn((file: string, signal: AbortSignal) =>
+        createReadStream(file, { signal, highWaterMark: 2 }),
+      );
+      const fromSelection = (file: string): MailAttachmentSource => ({
+        name: path.basename(file),
+        size: bytes.length,
+        read: (signal) => hostRead(file, signal),
+      });
+      const firstAdded = await managed.addAttachment(
+        { draftId: first.draftId, expectedRevision: first.revision },
+        fromSelection(firstFile),
+      );
       const firstRef = { digest, name: "first.bin", size: bytes.length, state: "ready" };
       expect(firstAdded).toMatchObject({ deduped: false, draft: { attachments: [firstRef] } });
       expect(firstAdded.draft.revision).not.toBe(first.revision);
-      const duplicate = await managed.addAttachment({ draftId: first.draftId, expectedRevision: firstAdded.draft.revision }, fromSelection(secondFile));
+      const duplicate = await managed.addAttachment(
+        { draftId: first.draftId, expectedRevision: firstAdded.draft.revision },
+        fromSelection(secondFile),
+      );
       expect(duplicate).toEqual({ draft: firstAdded.draft, deduped: true });
-      const secondAdded = await managed.addAttachment({ draftId: second.draftId, expectedRevision: second.revision }, fromSelection(secondFile));
-      expect(secondAdded).toMatchObject({ deduped: false, draft: { attachments: [{ ...firstRef, name: "duplicate.bin" }] } });
+      const secondAdded = await managed.addAttachment(
+        { draftId: second.draftId, expectedRevision: second.revision },
+        fromSelection(secondFile),
+      );
+      expect(secondAdded).toMatchObject({
+        deduped: false,
+        draft: { attachments: [{ ...firstRef, name: "duplicate.bin" }] },
+      });
       expect(hostRead).toHaveBeenCalledTimes(3);
       expect(readdirSync(path.join(vaultPath, objects))).toEqual([digest]);
       const otherBytes = Buffer.from("same name with different bytes");
       const otherDigest = hash(otherBytes);
-      const withOther = await managed.addAttachment({ draftId: first.draftId, expectedRevision: firstAdded.draft.revision }, source("first.bin", otherBytes));
+      const withOther = await managed.addAttachment(
+        { draftId: first.draftId, expectedRevision: firstAdded.draft.revision },
+        source("first.bin", otherBytes),
+      );
       expect(withOther.draft.attachments?.map((ref) => ref.digest)).toEqual([digest, otherDigest]);
       renameSync(firstFile, `${firstFile}.moved`);
       rmSync(secondFile);
-      const beforeClose = await call(engine, "mail.drafts.save", { draftId: first.draftId, expectedRevision: withOther.draft.revision, draft: { ...content, subject: "保留附件" } });
+      const beforeClose = await call(engine, "mail.drafts.save", {
+        draftId: first.draftId,
+        expectedRevision: withOther.draft.revision,
+        draft: { ...content, subject: "保留附件" },
+      });
       assert(beforeClose.ok);
       await engine.shutdown();
       expect(() => managed.readAttachment({ draftId: first.draftId, digest })).toThrow();
       engine = await open();
       managed = service(engine);
-      expect(await call(engine, "mail.drafts.get", { draftId: first.draftId })).toEqual({ ok: true, data: { draft: beforeClose.data } });
+      expect(await call(engine, "mail.drafts.get", { draftId: first.draftId })).toEqual({
+        ok: true,
+        data: { draft: beforeClose.data },
+      });
       expect(managed.readAttachment({ draftId: first.draftId, digest })).toEqual({ ...firstRef, bytes });
       expect(hostRead).toHaveBeenCalledTimes(3);
 
@@ -419,7 +538,14 @@ engineTest(
         return release.promise;
       });
       const exportInput = { dest: archive, includeAttachments: false };
-      expect(await engine.dispatcher.call("web:fixture", { capability: "vault.exportPackage", input: exportInput, requestId: randomUUID(), idempotencyKey: randomUUID() })).toMatchObject({
+      expect(
+        await engine.dispatcher.call("web:fixture", {
+          capability: "vault.exportPackage",
+          input: exportInput,
+          requestId: randomUUID(),
+          idempotencyKey: randomUUID(),
+        }),
+      ).toMatchObject({
         ok: false,
         error: { code: "PERMISSION_DENIED" },
       });
@@ -432,11 +558,21 @@ engineTest(
       ]);
       const revision = (beforeClose.data as { revision: string }).revision;
       const removeInput = { draftId: first.draftId, expectedRevision: revision, digest };
-      expect(await engine.dispatcher.call("cli", { capability: "mail.drafts.removeAttachment", input: removeInput, requestId: randomUUID(), idempotencyKey: randomUUID() })).toMatchObject({
+      expect(
+        await engine.dispatcher.call("cli", {
+          capability: "mail.drafts.removeAttachment",
+          input: removeInput,
+          requestId: randomUUID(),
+          idempotencyKey: randomUUID(),
+        }),
+      ).toMatchObject({
         ok: false,
         error: { code: "CAPABILITY_NOT_EXPOSED" },
       });
-      expect(await call(engine, "mail.drafts.removeAttachment", { ...removeInput, path: firstFile })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+      expect(await call(engine, "mail.drafts.removeAttachment", { ...removeInput, path: firstFile })).toMatchObject({
+        ok: false,
+        error: { code: "INVALID_INPUT" },
+      });
       const removing = call(engine, "mail.drafts.removeAttachment", removeInput);
       const sweeping = managed.sweepUnreferenced();
       let settled = false;
@@ -447,22 +583,48 @@ engineTest(
       release.resolve();
       expect(settled).toBe(false);
       const exportedZip = await exported;
-      expect(exportedZip).toMatchObject({ ok: true, data: { path: archive, sha256: hash(readFileSync(archive)), vaultId: engine.vault.id } });
+      expect(exportedZip).toMatchObject({
+        ok: true,
+        data: { path: archive, sha256: hash(readFileSync(archive)), vaultId: engine.vault.id },
+      });
       expect(await removing).toMatchObject({ ok: true, data: { attachments: [{ digest: otherDigest }] } });
-      expect(await call(engine, "mail.drafts.removeAttachment", removeInput)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+      expect(await call(engine, "mail.drafts.removeAttachment", removeInput)).toMatchObject({
+        ok: false,
+        error: { code: "VERSION_CONFLICT" },
+      });
       expect(await sweeping).toEqual({ removed: [], failed: [] });
       expect(importPackage(archive, destination).vaultId).toBe(engine.vault.id);
       const restored = await open({ vaultPath: destination, readOnly: true });
       const restoredAttachments = service(restored);
-      expect(await call(restored, "mail.drafts.get", { draftId: first.draftId })).toEqual({ ok: true, data: { draft: beforeClose.data } });
+      expect(await call(restored, "mail.drafts.get", { draftId: first.draftId })).toEqual({
+        ok: true,
+        data: { draft: beforeClose.data },
+      });
       expect(restoredAttachments.readAttachment({ draftId: first.draftId, digest })).toEqual({ ...firstRef, bytes });
-      await expect(restoredAttachments.addAttachment({ draftId: first.draftId, expectedRevision: revision }, source("a.bin", bytes))).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
-      expect(await call(restored, "mail.drafts.removeAttachment", removeInput)).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
-      expect(() => restoredAttachments.sweepUnreferenced()).toThrow(expect.objectContaining({ code: "READ_ONLY_VAULT" }));
-      expect(() => managed.readAttachment({ draftId: first.draftId, digest })).toThrow(expect.objectContaining({ code: "NOT_FOUND" }));
+      await expect(
+        restoredAttachments.addAttachment(
+          { draftId: first.draftId, expectedRevision: revision },
+          source("a.bin", bytes),
+        ),
+      ).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+      expect(await call(restored, "mail.drafts.removeAttachment", removeInput)).toMatchObject({
+        ok: false,
+        error: { code: "READ_ONLY_VAULT" },
+      });
+      expect(() => restoredAttachments.sweepUnreferenced()).toThrow(
+        expect.objectContaining({ code: "READ_ONLY_VAULT" }),
+      );
+      expect(() => managed.readAttachment({ draftId: first.draftId, digest })).toThrow(
+        expect.objectContaining({ code: "NOT_FOUND" }),
+      );
       expect(managed.readAttachment({ draftId: second.draftId, digest })).toMatchObject({ state: "ready", bytes });
 
-      expect(await call(engine, "mail.drafts.discard", { draftId: second.draftId, expectedRevision: secondAdded.draft.revision })).toMatchObject({ ok: true });
+      expect(
+        await call(engine, "mail.drafts.discard", {
+          draftId: second.draftId,
+          expectedRevision: secondAdded.draft.revision,
+        }),
+      ).toMatchObject({ ok: true });
       expect(await managed.sweepUnreferenced()).toEqual({ removed: [digest], failed: [] });
       expect(readdirSync(path.join(vaultPath, objects))).toEqual([otherDigest]);
     });
@@ -479,7 +641,10 @@ engineTest(
       const initial = await newDraft(engine);
       const good = Buffer.from("valid attachment bytes");
       const digest = hash(good);
-      const attached = await managed.addAttachment({ draftId: initial.draftId, expectedRevision: initial.revision }, source("keep.bin", good));
+      const attached = await managed.addAttachment(
+        { draftId: initial.draftId, expectedRevision: initial.revision },
+        source("keep.bin", good),
+      );
       const input = { draftId: initial.draftId, expectedRevision: attached.draft.revision };
       const snapshot = path.join(vaultPath, draftsFile);
       const blob = path.join(vaultPath, objects, digest);
@@ -490,13 +655,23 @@ engineTest(
         expect(readdirSync(path.join(vaultPath, objects))).toEqual([digest]);
       };
       const neverRead = vi.fn(source("over.bin", Buffer.alloc(0)).read);
-      await expect(managed.addAttachment(input, { name: "over.bin", size: MAX_DRAFT_ATTACHMENT_BYTES + 1, read: neverRead })).rejects.toMatchObject({ details: { reason: "attachment-too-large", maxBytes: MAX_DRAFT_ATTACHMENT_BYTES } });
+      await expect(
+        managed.addAttachment(input, { name: "over.bin", size: MAX_DRAFT_ATTACHMENT_BYTES + 1, read: neverRead }),
+      ).rejects.toMatchObject({ details: { reason: "attachment-too-large", maxBytes: MAX_DRAFT_ATTACHMENT_BYTES } });
       expect(neverRead).not.toHaveBeenCalled();
       const notChosen = new AbortController();
       notChosen.abort();
-      await expect(managed.addAttachment(input, { name: "cancelled.bin", size: 0, read: neverRead }, notChosen.signal)).rejects.toMatchObject({ details: { reason: "attachment-import-interrupted" } });
+      await expect(
+        managed.addAttachment(input, { name: "cancelled.bin", size: 0, read: neverRead }, notChosen.signal),
+      ).rejects.toMatchObject({ details: { reason: "attachment-import-interrupted" } });
       expect(neverRead).not.toHaveBeenCalled();
-      await expect(managed.addAttachment(input, { name: "absent.bin", size: 2, read: (signal) => createReadStream(path.join(root, "absent.bin"), { signal }) })).rejects.toMatchObject({
+      await expect(
+        managed.addAttachment(input, {
+          name: "absent.bin",
+          size: 2,
+          read: (signal) => createReadStream(path.join(root, "absent.bin"), { signal }),
+        }),
+      ).rejects.toMatchObject({
         code: "NOT_FOUND",
         details: { reason: "attachment-source-missing" },
       });
@@ -516,8 +691,14 @@ engineTest(
           abort.signal,
         ),
       ).rejects.toMatchObject({ details: { reason: "attachment-import-interrupted" } });
-      await expect(managed.addAttachment(input, { ...source("short.bin", Buffer.from([1])), size: 2 })).rejects.toMatchObject({ details: { reason: "attachment-import-interrupted", receivedBytes: 1, expectedBytes: 2 } });
-      await expect(managed.addAttachment(input, { ...source("grown.bin", Buffer.from([1, 2])), size: 1 })).rejects.toMatchObject({ details: { reason: "attachment-size-mismatch" } });
+      await expect(
+        managed.addAttachment(input, { ...source("short.bin", Buffer.from([1])), size: 2 }),
+      ).rejects.toMatchObject({
+        details: { reason: "attachment-import-interrupted", receivedBytes: 1, expectedBytes: 2 },
+      });
+      await expect(
+        managed.addAttachment(input, { ...source("grown.bin", Buffer.from([1, 2])), size: 1 }),
+      ).rejects.toMatchObject({ details: { reason: "attachment-size-mismatch" } });
       assertUnchanged();
 
       const candidate = Buffer.from("new bytes during interrupted commit");
@@ -536,14 +717,23 @@ engineTest(
         throw Object.assign(new Error("synthetic atomic snapshot failure"), { code: "EIO" });
       });
       try {
-        await expect(managed.addAttachment(input, source("fail.bin", candidate))).rejects.toMatchObject({ details: { reason: "attachment-write-failed", digest: candidateDigest } });
+        await expect(managed.addAttachment(input, source("fail.bin", candidate))).rejects.toMatchObject({
+          details: { reason: "attachment-write-failed", digest: candidateDigest },
+        });
         assertUnchanged();
         failure.mockRestore();
-        await expect(managed.addAttachment(input, source("fail.bin", candidate))).rejects.toMatchObject({ details: { reason: "draft-write-failed" } });
+        await expect(managed.addAttachment(input, source("fail.bin", candidate))).rejects.toMatchObject({
+          details: { reason: "draft-write-failed" },
+        });
         expect(readFileSync(snapshot)).toEqual(original);
         expect(readFileSync(blob)).toEqual(good);
-        expect(await call(engine, "mail.drafts.get", { draftId: initial.draftId })).toEqual({ ok: true, data: { draft: attached.draft } });
-        expect(() => managed.readAttachment({ draftId: initial.draftId, digest: candidateDigest })).toThrow(expect.objectContaining({ code: "NOT_FOUND" }));
+        expect(await call(engine, "mail.drafts.get", { draftId: initial.draftId })).toEqual({
+          ok: true,
+          data: { draft: attached.draft },
+        });
+        expect(() => managed.readAttachment({ draftId: initial.draftId, digest: candidateDigest })).toThrow(
+          expect.objectContaining({ code: "NOT_FOUND" }),
+        );
         expect(readFileSync(candidateBlob)).toEqual(candidate);
         expect(await managed.sweepUnreferenced()).toEqual({ removed: [candidateDigest], failed: [] });
         assertUnchanged();
@@ -563,12 +753,21 @@ engineTest(
       rmSync(blob);
       expect(managed.readAttachment({ draftId: initial.draftId, digest })).toMatchObject({ state: "missing" });
       expect(mailAttachmentPackagePaths(engine.vault.files)).toEqual(new Set([`${objects}/${digest}`]));
-      expect(await call(engine, "mail.drafts.get", { draftId: initial.draftId })).toMatchObject({ ok: true, data: { draft: { revision: input.expectedRevision, attachments: [{ digest, state: "missing" }] } } });
+      expect(await call(engine, "mail.drafts.get", { draftId: initial.draftId })).toMatchObject({
+        ok: true,
+        data: { draft: { revision: input.expectedRevision, attachments: [{ digest, state: "missing" }] } },
+      });
       writeFileSync(blob, Buffer.alloc(good.length, 1));
       expect(managed.readAttachment({ draftId: initial.draftId, digest })).toMatchObject({ state: "corrupt" });
       expect(mailAttachmentPackagePaths(engine.vault.files)).toEqual(new Set([`${objects}/${digest}`]));
-      expect(await call(engine, "mail.drafts.get", { draftId: initial.draftId })).toMatchObject({ ok: true, data: { draft: { revision: input.expectedRevision, attachments: [{ digest, state: "corrupt" }] } } });
-      expect(await managed.addAttachment(input, source("repair.bin", good))).toEqual({ deduped: true, draft: attached.draft });
+      expect(await call(engine, "mail.drafts.get", { draftId: initial.draftId })).toMatchObject({
+        ok: true,
+        data: { draft: { revision: input.expectedRevision, attachments: [{ digest, state: "corrupt" }] } },
+      });
+      expect(await managed.addAttachment(input, source("repair.bin", good))).toEqual({
+        deduped: true,
+        draft: attached.draft,
+      });
       assertUnchanged();
     });
   },
@@ -610,13 +809,28 @@ engineTest(
       await expect(managed.removeAttachment({ ...input, digest })).rejects.toMatchObject(conflict);
       expect(otherRead).not.toHaveBeenCalled();
       expect(readdirSync(path.join(vaultPath, objects))).toEqual([digest]);
-      expect(await call(engine, "mail.drafts.save", { draftId: input.draftId, expectedRevision: winner.draft.revision, draft: { ...content, attachments: [{ digest, path: "C:\\fake.bin" }] } })).toMatchObject({
+      expect(
+        await call(engine, "mail.drafts.save", {
+          draftId: input.draftId,
+          expectedRevision: winner.draft.revision,
+          draft: { ...content, attachments: [{ digest, path: "C:\\fake.bin" }] },
+        }),
+      ).toMatchObject({
         ok: false,
         error: { code: "INVALID_INPUT" },
       });
-      expect(await call(engine, "mail.drafts.addAttachment", { ...input, path: "C:\\fake.bin" })).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_FOUND" } });
-      expect(await call(engine, "vault.readBinary", { path: `${objects}/${digest}` })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
-      expect(await call(engine, "mail.drafts.get", { draftId: input.draftId })).toEqual({ ok: true, data: { draft: winner.draft } });
+      expect(await call(engine, "mail.drafts.addAttachment", { ...input, path: "C:\\fake.bin" })).toMatchObject({
+        ok: false,
+        error: { code: "CAPABILITY_NOT_FOUND" },
+      });
+      expect(await call(engine, "vault.readBinary", { path: `${objects}/${digest}` })).toMatchObject({
+        ok: false,
+        error: { code: "PERMISSION_DENIED" },
+      });
+      expect(await call(engine, "mail.drafts.get", { draftId: input.draftId })).toEqual({
+        ok: true,
+        data: { draft: winner.draft },
+      });
 
       const reading = Promise.withResolvers<void>();
       let closedSource = false;
@@ -645,7 +859,10 @@ engineTest(
       expect(closedSource).toBe(true);
       expect(await stopped).toMatchObject({ details: { reason: "attachment-import-interrupted" } });
       const reopened = await open();
-      expect(await call(reopened, "mail.drafts.get", { draftId: input.draftId })).toEqual({ ok: true, data: { draft: winner.draft } });
+      expect(await call(reopened, "mail.drafts.get", { draftId: input.draftId })).toEqual({
+        ok: true,
+        data: { draft: winner.draft },
+      });
       expect(readdirSync(path.join(vaultPath, objects))).toEqual([digest]);
     });
   },

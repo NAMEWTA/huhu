@@ -1,7 +1,23 @@
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { createHash, randomUUID } from "node:crypto";
-import { accessSync, chmodSync, constants as fsConstants, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  chmodSync,
+  constants as fsConstants,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  rmdirSync,
+  statSync,
+  unlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { HuhuError, newVaultId, errors } from "@huhu/contracts";
@@ -26,7 +42,9 @@ export const FORMAT_VERSION = 1;
 function notWritable(e: unknown, root: string): HuhuError | null {
   const code = (e as { code?: string }).code;
   if (code !== "EACCES" && code !== "EPERM" && code !== "EROFS") return null;
-  return new HuhuError("READ_ONLY_VAULT", `无法写入此目录：${root}（没有写权限），可以只读打开`, { recovery: [{ action: "open-readonly", label: "只读打开" }] });
+  return new HuhuError("READ_ONLY_VAULT", `无法写入此目录：${root}（没有写权限），可以只读打开`, {
+    recovery: [{ action: "open-readonly", label: "只读打开" }],
+  });
 }
 
 /** 是否含控制字符（allowNewline 时允许 \n 与 \t）。逐码判断，避免控制字符正则。 */
@@ -47,7 +65,8 @@ function scratchStateDir(real: string): string {
   // 临时目录是公共位置：只使用属于当前用户的真实目录（不是符号链接），且不对其他用户开放
   const st = lstatSync(base);
   const uid = process.getuid?.();
-  if (!st.isDirectory() || st.isSymbolicLink() || (uid !== undefined && st.uid !== uid)) throw errors.invalidInput(`临时状态目录不可信：${base}`);
+  if (!st.isDirectory() || st.isSymbolicLink() || (uid !== undefined && st.uid !== uid))
+    throw errors.invalidInput(`临时状态目录不可信：${base}`);
   if (process.platform !== "win32") chmodSync(base, 0o700);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   return dir;
@@ -87,7 +106,8 @@ function windowsProcessStart() {
     if (!handle) throw new Error("无法查询写者进程");
     try {
       const created = Buffer.alloc(8);
-      if (!times(handle, created, Buffer.alloc(8), Buffer.alloc(8), Buffer.alloc(8))) throw new Error("无法查询写者启动时间");
+      if (!times(handle, created, Buffer.alloc(8), Buffer.alloc(8), Buffer.alloc(8)))
+        throw new Error("无法查询写者启动时间");
       return created.readBigUInt64LE().toString();
     } finally {
       close(handle);
@@ -104,7 +124,11 @@ function processStart(pid: number) {
     if (!ticks) throw new Error("无法查询写者启动时间");
     return readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim() + ":" + ticks;
   }
-  const started = execFileSync("/bin/ps", ["-p", String(pid), "-o", "lstart="], { encoding: "utf8", env: { LC_ALL: "C", TZ: "UTC" }, timeout: 2000 }).trim();
+  const started = execFileSync("/bin/ps", ["-p", String(pid), "-o", "lstart="], {
+    encoding: "utf8",
+    env: { LC_ALL: "C", TZ: "UTC" },
+    timeout: 2000,
+  }).trim();
   if (!started) throw new Error("无法查询写者启动时间");
   return started;
 }
@@ -145,7 +169,10 @@ function retireLock(lock: string, acquired: string, marker: string | undefined) 
 
 async function acquireWriter(root: string) {
   const lock = path.join(root, HUHU_DIR, "writer.lock");
-  const busy = () => new HuhuError("READ_ONLY_VAULT", "Vault 正被另一个 HUHU 实例使用，可以只读打开", { recovery: [{ action: "open-readonly", label: "只读打开" }] });
+  const busy = () =>
+    new HuhuError("READ_ONLY_VAULT", "Vault 正被另一个 HUHU 实例使用，可以只读打开", {
+      recovery: [{ action: "open-readonly", label: "只读打开" }],
+    });
   const stale = instance(lock);
   if (stale) {
     if (!lstatSync(lock).isDirectory()) throw busy();
@@ -351,7 +378,9 @@ export class Vault {
 
   private readDisk(): VaultJson | null {
     try {
-      const parsed = VaultJsonSchema.safeParse(JSON.parse(readFileSync(path.join(this.root, HUHU_DIR, "vault.json"), "utf8")));
+      const parsed = VaultJsonSchema.safeParse(
+        JSON.parse(readFileSync(path.join(this.root, HUHU_DIR, "vault.json"), "utf8")),
+      );
       return parsed.success ? parsed.data : null;
     } catch {
       return null;
@@ -395,7 +424,8 @@ export class Vault {
     if (existsSync(metaPath)) {
       const parsed = VaultJsonSchema.safeParse(JSON.parse(readFileSync(metaPath, "utf8")));
       if (!parsed.success) throw errors.invalidInput("vault.json 格式不正确", parsed.error.issues);
-      if (parsed.data.formatVersion > FORMAT_VERSION && !opts.readOnly) throw new HuhuError("READ_ONLY_VAULT", "该 Vault 由更新版本的 HUHU 创建，只能只读打开");
+      if (parsed.data.formatVersion > FORMAT_VERSION && !opts.readOnly)
+        throw new HuhuError("READ_ONLY_VAULT", "该 Vault 由更新版本的 HUHU 创建，只能只读打开");
       info = parsed.data;
       // 只读打开一个 .huhu 不可写的 Vault：运行状态改放临时目录
       if (opts.readOnly && !isWritableDir(path.join(real, HUHU_DIR))) stateDir = scratchStateDir(real);
@@ -403,14 +433,28 @@ export class Vault {
       if (opts.readOnly) throw errors.readOnlyVault();
       try {
         mkdirSync(path.join(real, HUHU_DIR), { recursive: true });
-        info = { kind: "huhu-vault", id: newVaultId(), name: opts.name ?? path.basename(real), description: "", formatVersion: FORMAT_VERSION, createdAt: new Date().toISOString() };
+        info = {
+          kind: "huhu-vault",
+          id: newVaultId(),
+          name: opts.name ?? path.basename(real),
+          description: "",
+          formatVersion: FORMAT_VERSION,
+          createdAt: new Date().toISOString(),
+        };
         writeFileSync(metaPath, JSON.stringify(info, null, 2) + "\n");
       } catch (e) {
         throw notWritable(e, real) ?? e;
       }
     } else if (opts.readOnly) {
       // 只读浏览一个普通文件夹（比如没有写权限）：不创建 .huhu；Vault 身份由路径派生，运行状态放临时目录
-      info = { kind: "huhu-vault", id: `vault-${createHash("sha1").update(real).digest("hex").slice(0, 12)}`, name: path.basename(real), description: "", formatVersion: FORMAT_VERSION, createdAt: new Date(0).toISOString() };
+      info = {
+        kind: "huhu-vault",
+        id: `vault-${createHash("sha1").update(real).digest("hex").slice(0, 12)}`,
+        name: path.basename(real),
+        description: "",
+        formatVersion: FORMAT_VERSION,
+        createdAt: new Date(0).toISOString(),
+      };
       stateDir = scratchStateDir(real);
     } else {
       throw errors.notFound(`不是 HUHU Vault：${real}`);

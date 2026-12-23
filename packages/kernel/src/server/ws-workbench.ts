@@ -11,20 +11,35 @@ export interface WorkbenchStreamPrincipal {
   readonly signal: AbortSignal;
 }
 
-export type TerminalBridge = (terminalId: string, ws: WebSocket, opts: { cols: number; rows: number; observe: boolean; allowHandoff?: boolean }) => Promise<boolean> | boolean;
-export type AuthenticatedTerminalBridge = (...args: [...Parameters<TerminalBridge>, principal: WorkbenchStreamPrincipal]) => ReturnType<TerminalBridge>;
+export type TerminalBridge = (
+  terminalId: string,
+  ws: WebSocket,
+  opts: { cols: number; rows: number; observe: boolean; allowHandoff?: boolean },
+) => Promise<boolean> | boolean;
+export type AuthenticatedTerminalBridge = (
+  ...args: [...Parameters<TerminalBridge>, principal: WorkbenchStreamPrincipal]
+) => ReturnType<TerminalBridge>;
 
 interface StreamOptions {
   events: EventBus;
   terminal?: AuthenticatedTerminalBridge;
-  authorize(req: IncomingMessage, terminal: boolean): (Omit<WorkbenchStreamPrincipal, "subject"> & { subject?: string }) | { status: number };
+  authorize(
+    req: IncomingMessage,
+    terminal: boolean,
+  ): (Omit<WorkbenchStreamPrincipal, "subject"> & { subject?: string }) | { status: number };
   authorizeTerminal?(terminalId: string, principal: WorkbenchStreamPrincipal): boolean;
   bearerProtocol?: boolean;
   filterEvent?(caller: Caller, event: HuhuEvent, principal: WorkbenchStreamPrincipal): HuhuEvent | null;
 }
 
 export const REPLAY_GRACE_MS = 1000;
-type EventJournal = { clients: Set<WebSocket>; expiry?: NodeJS.Timeout | undefined; principal: WorkbenchStreamPrincipal; replay: EventReplay; dispose?(): void };
+type EventJournal = {
+  clients: Set<WebSocket>;
+  expiry?: NodeJS.Timeout | undefined;
+  principal: WorkbenchStreamPrincipal;
+  replay: EventReplay;
+  dispose?(): void;
+};
 const journalKey = ({ caller, signal }: WorkbenchStreamPrincipal) => (caller === "desktop" ? caller : signal);
 
 /**
@@ -44,7 +59,8 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: 2 * 1024 * 1024,
-    handleProtocols: (protocols) => (options.bearerProtocol ? ([...protocols].find((p) => p.startsWith("bearer.")) ?? false) : false),
+    handleProtocols: (protocols) =>
+      options.bearerProtocol ? ([...protocols].find((p) => p.startsWith("bearer.")) ?? false) : false,
   });
   const send = (ws: WebSocket, frame: EventFrame) => {
     if (ws.readyState !== WebSocket.OPEN) return;
@@ -79,7 +95,9 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
       for (const [ws, p] of eventClients) if (!p.signal.aborted) send(ws, frame ?? resync(replay));
       return;
     }
-    const reset = event.type === "knowledge.policyChanged" || (event.type === "plugin.stateChanged" && (event.payload as { id?: string }).id === "notes");
+    const reset =
+      event.type === "knowledge.policyChanged" ||
+      (event.type === "plugin.stateChanged" && (event.payload as { id?: string }).id === "notes");
     for (const scope of active) {
       if (scope.principal.signal.aborted) {
         const replacement = Array.from(scope.clients, (ws) => eventClients.get(ws)).find((p) => p && !p.signal.aborted);
@@ -139,12 +157,23 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
 
       const terminal = options.terminal;
       if (terminalId && terminal) {
-        const dims = (name: string, fallback: number) => Math.min(500, Math.max(1, Math.trunc(Number(url.searchParams.get(name))) || fallback));
+        const dims = (name: string, fallback: number) =>
+          Math.min(500, Math.max(1, Math.trunc(Number(url.searchParams.get(name))) || fallback));
         void Promise.resolve()
           .then(() => {
             if (ws.readyState !== WebSocket.OPEN || signal.aborted) return true;
             if (!canAttachTerminal(terminalId, principal)) return false;
-            return terminal(terminalId, ws, { cols: dims("cols", 80), rows: dims("rows", 24), observe: url.searchParams.get("mode") === "observe", ...(principal.caller === "desktop" && { allowHandoff: true }) }, principal);
+            return terminal(
+              terminalId,
+              ws,
+              {
+                cols: dims("cols", 80),
+                rows: dims("rows", 24),
+                observe: url.searchParams.get("mode") === "observe",
+                ...(principal.caller === "desktop" && { allowHandoff: true }),
+              },
+              principal,
+            );
           })
           .then((ok) => {
             if (!ok) ws.close(4404, "会话不存在");
@@ -203,7 +232,8 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
       if (last === null) {
         send(ws, eventFrame({ type: "hello", seq: journal.lastSeq, epoch: journal.epoch }));
       } else {
-        const result = epoch !== null && epoch !== journal.epoch ? { resync: true as const } : journal.since(Number(last));
+        const result =
+          epoch !== null && epoch !== journal.epoch ? { resync: true as const } : journal.since(Number(last));
         if (result.resync) return send(ws, resync(journal));
         const frames: EventFrame[] = [];
         let bytes = 0;

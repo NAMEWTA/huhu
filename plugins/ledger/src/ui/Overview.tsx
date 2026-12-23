@@ -1,4 +1,13 @@
-import { Banner, Card, Dialog, DialogPresence, SortableControls, SortableList, useRetainedValue, type DialogPresentation } from "@huhu/ui";
+import {
+  Banner,
+  Card,
+  Dialog,
+  DialogPresence,
+  SortableControls,
+  SortableList,
+  useRetainedValue,
+  type DialogPresentation,
+} from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import { useCapability } from "@huhu/workbench";
 import { Banknote, CircleDollarSign, CreditCard, Landmark, Plus, TrendingUp, Wallet, WalletCards } from "lucide-react";
@@ -16,17 +25,42 @@ import { useLedgerAction } from "./primitives.js";
 import { RecordEditor } from "./RecordEditor.js";
 import "./overview.css";
 
-const accountIcons = { bank: Landmark, cash: Banknote, wallet: Wallet, credit: CreditCard, investment: TrendingUp, other: CircleDollarSign };
+const accountIcons = {
+  bank: Landmark,
+  cash: Banknote,
+  wallet: Wallet,
+  credit: CreditCard,
+  investment: TrendingUp,
+  other: CircleDollarSign,
+};
 type Period = ReturnType<typeof ledgerMonthRange>;
 
 // 当前余额与所选期间独立。按币种累加最小单位，归档账户仍计入余额。
-export function overviewBalances(defaultCurrency: Book["defaultCurrency"], accounts: readonly Pick<AccountsView["accounts"][number], "currency" | "balanceMinor">[]) {
+export function overviewBalances(
+  defaultCurrency: Book["defaultCurrency"],
+  accounts: readonly Pick<AccountsView["accounts"][number], "currency" | "balanceMinor">[],
+) {
   const balances = new Map<Book["defaultCurrency"], bigint>([[defaultCurrency, 0n]]);
-  for (const { currency, balanceMinor } of accounts) balances.set(currency, (balances.get(currency) ?? 0n) + BigInt(balanceMinor));
+  for (const { currency, balanceMinor } of accounts)
+    balances.set(currency, (balances.get(currency) ?? 0n) + BigInt(balanceMinor));
   return balances;
 }
 
-function Summary({ view, rows, dates, label, hidden, onAccounts }: { view: AccountsView; rows: RecordsPage; dates: Period; label: string; hidden: boolean; onAccounts(): void }) {
+function Summary({
+  view,
+  rows,
+  dates,
+  label,
+  hidden,
+  onAccounts,
+}: {
+  view: AccountsView;
+  rows: RecordsPage;
+  dates: Period;
+  label: string;
+  hidden: boolean;
+  onAccounts(): void;
+}) {
   const navigation = useContext(LedgerNavigationContext);
   const balances = useMemo(() => overviewBalances(view.book.defaultCurrency, view.accounts), [view]);
   const totals = new Map(rows.totals.map((total) => [total.currency, total]));
@@ -41,7 +75,13 @@ function Summary({ view, rows, dates, label, hidden, onAccounts }: { view: Accou
             currency={currency}
             onOpen={(key) => {
               if (key === "balance") onAccounts();
-              else navigation?.showRecords({ ...dates, currency, offset: false, types: key === "net" ? ["income", "expense"] : [key] });
+              else
+                navigation?.showRecords({
+                  ...dates,
+                  currency,
+                  offset: false,
+                  types: key === "net" ? ["income", "expense"] : [key],
+                });
             }}
             balanceMinor={String(balances.get(currency) ?? 0n)}
             incomeMinor={total?.incomeMinor ?? "0"}
@@ -64,12 +104,19 @@ const AccountRows = memo(function AccountRows({ view }: { view: AccountsView }) 
         const Icon = accountIcons[account.type];
         const type = labels.get(account.labels.accountTypeId ?? "") ?? accountTypes[account.type];
         const bank = labels.get(account.labels.bankId ?? "");
-        const details = [type, bank].filter((label, index, all) => label && label !== account.name && all.indexOf(label) === index);
+        const details = [type, bank].filter(
+          (label, index, all) => label && label !== account.name && all.indexOf(label) === index,
+        );
         if (account.status === "archived") details.unshift("已归档");
         const detail = details.join(" · ");
         return (
           <li key={account.id}>
-            <Button layout="item" variant="ghost" title={account.name} onClick={() => navigation?.showRecords({ accountIds: [account.id] })}>
+            <Button
+              layout="item"
+              variant="ghost"
+              title={account.name}
+              onClick={() => navigation?.showRecords({ accountIds: [account.id] })}
+            >
               <span className="ledger-account-icon">
                 <Icon size={16} aria-hidden />
               </span>
@@ -94,10 +141,18 @@ function RecentRows({ view, rows, dates }: { view: AccountsView; rows: RecordsPa
   return (
     <ul className="ledger-overview-rows">
       {rows.rows.map(({ record, title, businessDate }) => {
-        const source = record.type === "transfer" ? name(record.fromAccountId) + " → " + name(record.toAccountId) : name(record.accountId);
+        const source =
+          record.type === "transfer"
+            ? name(record.fromAccountId) + " → " + name(record.toAccountId)
+            : name(record.accountId);
         return (
           <li key={record.id}>
-            <Button layout="item" variant="ghost" title={title + " · " + source} onClick={() => navigation?.showRecords({ ...dates, offset: false }, record.id)}>
+            <Button
+              layout="item"
+              variant="ghost"
+              title={title + " · " + source}
+              onClick={() => navigation?.showRecords({ ...dates, offset: false }, record.id)}
+            >
               <time dateTime={businessDate}>{businessDate.slice(5).replace("-", "/")}</time>
               <span className="ledger-overview-label">
                 <span>{title}</span>
@@ -116,9 +171,23 @@ function RecentRows({ view, rows, dates }: { view: AccountsView; rows: RecordsPa
 
 const cardLabels = { summary: "本月汇总", recent: "最近流水", balances: "账户余额" };
 
-export function Overview({ book, readOnly, openResource, onSection, onCycle }: { book: Book; readOnly: boolean; openResource(path: string): void; onSection(section: string): void; onCycle(target: CycleTarget): void }) {
+export function Overview({
+  book,
+  readOnly,
+  openResource,
+  onSection,
+  onCycle,
+}: {
+  book: Book;
+  readOnly: boolean;
+  openResource(path: string): void;
+  onSection(section: string): void;
+  onCycle(target: CycleTarget): void;
+}) {
   const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId: book.id });
-  const prefs = useCapability<{ revision: string; cards: ReportCards }>("ledger.reports.preferences", { bookId: book.id });
+  const prefs = useCapability<{ revision: string; cards: ReportCards }>("ledger.reports.preferences", {
+    bookId: book.id,
+  });
   const action = useLedgerAction();
   const [recordBook, setRecordBook] = useState<Book>();
   const [draft, setDraft] = useState<{ revision: string; cards: ReportCards } | null>(null);
@@ -132,7 +201,11 @@ export function Overview({ book, readOnly, openResource, onSection, onCycle }: {
   const label = month && month !== day?.slice(0, 7) ? month + " " : "本月";
   const showSummary = cards.some(({ id, visible }) => id === "summary" && visible);
   const showRecent = cards.some(({ id, visible }) => id === "recent" && visible);
-  const monthly = useCapability<RecordsPage>("ledger.records.list", { bookId: book.id, pageSize: 5, filters: { ...dates, offset: false } }, { enabled: !!dates && (showSummary || showRecent) });
+  const monthly = useCapability<RecordsPage>(
+    "ledger.records.list",
+    { bookId: book.id, pageSize: 5, filters: { ...dates, offset: false } },
+    { enabled: !!dates && (showSummary || showRecent) },
+  );
   // 换月期间保留数字节点供动效复用，旧金额不可见。
   const retained = useRetainedValue(monthly.data);
 
@@ -143,7 +216,11 @@ export function Overview({ book, readOnly, openResource, onSection, onCycle }: {
   const error = accounts.error ?? prefs.error ?? monthly.error;
   async function save() {
     if (!draft) return;
-    const updated = await action.run("ledger.reports.savePreferences", { bookId: book.id, expectedRevision: draft.revision, cards: draft.cards });
+    const updated = await action.run("ledger.reports.savePreferences", {
+      bookId: book.id,
+      expectedRevision: draft.revision,
+      cards: draft.cards,
+    });
     if (updated) setDraft(null);
   }
   return (
@@ -155,7 +232,12 @@ export function Overview({ book, readOnly, openResource, onSection, onCycle }: {
           <Button icon={WalletCards} disabled={!open || !view || accounts.isError} onClick={() => accountEditor.open()}>
             新增账户
           </Button>
-          <Button icon={Plus} variant="primary" disabled={!open || accounts.isError || !view?.accounts.some(({ status }) => status === "active")} onClick={() => setRecordBook(view?.book)}>
+          <Button
+            icon={Plus}
+            variant="primary"
+            disabled={!open || accounts.isError || !view?.accounts.some(({ status }) => status === "active")}
+            onClick={() => setRecordBook(view?.book)}
+          >
             记一笔
           </Button>
         </>
@@ -164,17 +246,29 @@ export function Overview({ book, readOnly, openResource, onSection, onCycle }: {
         day &&
         dates && (
           <div className="ledger-period-bar">
-            <LedgerMonth today={day} month={month} onChange={(value) => navigation?.selectMonth(value === day.slice(0, 7) ? undefined : value)} />
+            <LedgerMonth
+              today={day}
+              month={month}
+              onChange={(value) => navigation?.selectMonth(value === day.slice(0, 7) ? undefined : value)}
+            />
             <span className="muted" role="status" title={dates.from + " 至 " + dates.to}>
-              <time dateTime={dates.from}>{dates.from.slice(5).replace("-", "/")}</time> 至 <time dateTime={dates.to}>{dates.to.slice(5).replace("-", "/")}</time>
-              {(showSummary || showRecent) && (monthly.isPending ? " · 正在读取…" : currentRecords ? " · " + currentRecords.total + " 笔流水" : "")}
+              <time dateTime={dates.from}>{dates.from.slice(5).replace("-", "/")}</time> 至{" "}
+              <time dateTime={dates.to}>{dates.to.slice(5).replace("-", "/")}</time>
+              {(showSummary || showRecent) &&
+                (monthly.isPending ? " · 正在读取…" : currentRecords ? " · " + currentRecords.total + " 笔流水" : "")}
             </span>
           </div>
         )
       }
       toolbarEnd={
         <>
-          <FinancialNotesButton book={book} owner={{ kind: "book" }} title={book.name} readOnly={readOnly} openResource={openResource} />
+          <FinancialNotesButton
+            book={book}
+            owner={{ kind: "book" }}
+            title={book.name}
+            readOnly={readOnly}
+            openResource={openResource}
+          />
           {open && preferences && (
             <Button
               onClick={() => {
@@ -195,7 +289,20 @@ export function Overview({ book, readOnly, openResource, onSection, onCycle }: {
           {cards
             .filter((card) => card.visible)
             .map(({ id }) => {
-              if (id === "summary") return retained && <Summary key={id} view={view} rows={retained} hidden={!currentRecords} dates={dates} label={label} onAccounts={manage} />;
+              if (id === "summary")
+                return (
+                  retained && (
+                    <Summary
+                      key={id}
+                      view={view}
+                      rows={retained}
+                      hidden={!currentRecords}
+                      dates={dates}
+                      label={label}
+                      onAccounts={manage}
+                    />
+                  )
+                );
               if (id === "balances")
                 return (
                   <Card
@@ -215,12 +322,20 @@ export function Overview({ book, readOnly, openResource, onSection, onCycle }: {
                   key={id}
                   title={cardLabels[id]}
                   metadata={
-                    <Button variant="ghost" controlSize="compact" onClick={() => navigation?.showRecords({ ...dates, offset: false })}>
+                    <Button
+                      variant="ghost"
+                      controlSize="compact"
+                      onClick={() => navigation?.showRecords({ ...dates, offset: false })}
+                    >
                       全部流水
                     </Button>
                   }
                 >
-                  {currentRecords ? <RecentRows view={view} rows={currentRecords} dates={dates} /> : <p className="muted">{monthly.isError ? "流水读取失败" : "正在读取流水…"}</p>}
+                  {currentRecords ? (
+                    <RecentRows view={view} rows={currentRecords} dates={dates} />
+                  ) : (
+                    <p className="muted">{monthly.isError ? "流水读取失败" : "正在读取流水…"}</p>
+                  )}
                 </Card>
               );
             })}
@@ -233,7 +348,14 @@ export function Overview({ book, readOnly, openResource, onSection, onCycle }: {
       )}
       {accountEditor.dialog}
       <OverviewActivityCards book={book} openBudgets={() => onSection("budgets")} openCycles={onCycle} />
-      {recordBook && accounts.data && <RecordEditor book={recordBook} view={accounts.data} onClose={() => setRecordBook(undefined)} onSaved={(id, date) => navigation?.saved(id, date, false)} />}
+      {recordBook && accounts.data && (
+        <RecordEditor
+          book={recordBook}
+          view={accounts.data}
+          onClose={() => setRecordBook(undefined)}
+          onSaved={(id, date) => navigation?.saved(id, date, false)}
+        />
+      )}
       <DialogPresence>
         {(presentation) =>
           draft ? (
@@ -264,7 +386,14 @@ export function OverviewCardsDialog({
   onChange,
   onSave,
   onClose,
-}: { cards: ReportCards; error: string | undefined; working: boolean; onChange(cards: ReportCards): void; onSave(): void; onClose(): void } & { presentation?: DialogPresentation }) {
+}: {
+  cards: ReportCards;
+  error: string | undefined;
+  working: boolean;
+  onChange(cards: ReportCards): void;
+  onSave(): void;
+  onClose(): void;
+} & { presentation?: DialogPresentation }) {
   function reorder(ids: string[]) {
     const byId = new Map(cards.map((card) => [card.id, card]));
     onChange(ids.flatMap((id) => byId.get(id as ReportCards[number]["id"]) ?? []));
@@ -292,7 +421,16 @@ export function OverviewCardsDialog({
         renderItem={({ id, visible }, controls) => (
           <div className="hu-toolbar">
             <label>
-              <input type="checkbox" checked={visible} onChange={(event) => onChange(cards.map((card) => (card.id === id ? { ...card, visible: event.currentTarget.checked } : card)))} /> {cardLabels[id]}
+              <input
+                type="checkbox"
+                checked={visible}
+                onChange={(event) =>
+                  onChange(
+                    cards.map((card) => (card.id === id ? { ...card, visible: event.currentTarget.checked } : card)),
+                  )
+                }
+              />{" "}
+              {cardLabels[id]}
             </label>
             <SortableControls controls={controls} label={cardLabels[id]} />
           </div>

@@ -27,7 +27,13 @@ const git = (root: string, ...args: string[]) =>
   execFileSync("git", ["-C", root, "-c", "core.quotepath=false", "-c", "core.autocrlf=false", ...args], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" },
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: "t",
+      GIT_AUTHOR_EMAIL: "t@t",
+      GIT_COMMITTER_NAME: "t",
+      GIT_COMMITTER_EMAIL: "t@t",
+    },
   });
 
 async function twoVaults(validateTasks = false) {
@@ -39,7 +45,18 @@ async function twoVaults(validateTasks = false) {
   })();
   await new VaultGit(a.root).init();
   git(a.root, "checkout", "-q", "-b", "main");
-  const sync = (root: string) => new VaultSync(root, undefined, {}, undefined, false, undefined, undefined, undefined, validateTasks ? taskSyncValidation(root) : undefined);
+  const sync = (root: string) =>
+    new VaultSync(
+      root,
+      undefined,
+      {},
+      undefined,
+      false,
+      undefined,
+      undefined,
+      undefined,
+      validateTasks ? taskSyncValidation(root) : undefined,
+    );
   const asy = sync(a.root);
   asy.update({ remote, branch: "main", mode: "full" });
   // B 是另一台设备上的空副本：只做 git init，首次拉取时不能与本地同名文件冲突
@@ -87,7 +104,11 @@ test.each(["cycle", "orphan"] as const)("两份有效离线任务图合出 %s �
   const localBytes = readFileSync(path.join(a.root, second));
   const reason = issue === "cycle" ? "依赖成环" : "不存在或无法读取";
 
-  await expect(a.sync.run("sync")).rejects.toMatchObject({ code: "GIT_CONFLICT", message: expect.stringContaining(reason), details: { files: expect.arrayContaining([first, second]) } });
+  await expect(a.sync.run("sync")).rejects.toMatchObject({
+    code: "GIT_CONFLICT",
+    message: expect.stringContaining(reason),
+    details: { files: expect.arrayContaining([first, second]) },
+  });
   const session = (await a.sync.conflicts())!;
   expect(a.sync.status().name).toBe("conflict");
   expect(git(a.root, "rev-parse", "HEAD").trim()).toBe(session.localHead);
@@ -95,21 +116,36 @@ test.each(["cycle", "orphan"] as const)("两份有效离线任务图合出 %s �
   expect(session.remoteHead).toBe(remoteHead);
   expect(readFileSync(path.join(a.root, first), "utf8")).toBe(taskMarkdown("task-a"));
   expect(readFileSync(path.join(a.root, second))).toEqual(localBytes);
-  expect(await a.sync.conflictFile(first)).toMatchObject({ kind: "whole", reason: expect.stringContaining(reason), ours: { exists: true }, theirs: { exists: issue === "cycle" } });
-  expect(await a.sync.conflictFile(second)).toMatchObject({ kind: "whole", ours: { preview: expect.stringContaining('prerequisiteIds: ["task-a"]') } });
+  expect(await a.sync.conflictFile(first)).toMatchObject({
+    kind: "whole",
+    reason: expect.stringContaining(reason),
+    ours: { exists: true },
+    theirs: { exists: issue === "cycle" },
+  });
+  expect(await a.sync.conflictFile(second)).toMatchObject({
+    kind: "whole",
+    ours: { preview: expect.stringContaining('prerequisiteIds: ["task-a"]') },
+  });
 
   const invalid = [
     { path: first, whole: "theirs" },
     { path: second, whole: "ours" },
   ] as const;
-  await expect(a.sync.resolveConflicts(session.id, [...invalid])).rejects.toMatchObject({ code: "INVALID_INPUT", message: expect.stringContaining(reason) });
+  await expect(a.sync.resolveConflicts(session.id, [...invalid])).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    message: expect.stringContaining(reason),
+  });
   expect((await a.sync.conflicts())?.id).toBe(session.id);
   const resolved = await a.sync.resolveConflicts(session.id, [
     { path: first, whole: "ours" },
     { path: second, whole: "ours" },
   ]);
   expect(resolved.pushed).toBe(true);
-  expect(git(a.root, "rev-list", "--parents", "-1", "HEAD").trim().split(" ")).toEqual([resolved.commit, session.localHead, session.remoteHead]);
+  expect(git(a.root, "rev-list", "--parents", "-1", "HEAD").trim().split(" ")).toEqual([
+    resolved.commit,
+    session.localHead,
+    session.remoteHead,
+  ]);
   expect(await a.sync.conflicts()).toBeNull();
   expect(git(remote, "rev-parse", "HEAD").trim()).toBe(resolved.commit);
 });
@@ -142,13 +178,27 @@ describe("纳入范围（ACC-VS-06）", () => {
     expect(classify(".HUHU/Local/other", []).include).toBe(false);
   });
   test("default sync exclusions keep private managed knowledge local and retain ordinary Wiki paths", () => {
-    for (const file of [".huhu/knowledge/wiki/wiki-example01/memories/a.md", ".huhu/knowledge/evidence/a.md", ".huhu/knowledge/wiki/wiki-example01/MEMORY.md", ".huhu/knowledge/skill-drafts/id/SKILL.md"]) {
+    for (const file of [
+      ".huhu/knowledge/wiki/wiki-example01/memories/a.md",
+      ".huhu/knowledge/evidence/a.md",
+      ".huhu/knowledge/wiki/wiki-example01/MEMORY.md",
+      ".huhu/knowledge/skill-drafts/id/SKILL.md",
+    ]) {
       expect(classify(file, DEFAULT_SYNC.exclude).include, file).toBe(false);
     }
     expect(classify("Wiki/page.md", DEFAULT_SYNC.exclude).include).toBe(true);
   });
   test("Markdown/附件与白名单内的 .huhu 文件纳入；runtime/cache/drafts/operations/claims/history 跳过", () => {
-    for (const p of ["笔记/a.md", "img/x.png", ".huhu/vault.json", ".huhu/settings.json", ".huhu/notes/identities.json", ".huhu/ssh/known_hosts", ".huhu/tasks/folder-tree.json"]) expect(classify(p, []).include, p).toBe(true);
+    for (const p of [
+      "笔记/a.md",
+      "img/x.png",
+      ".huhu/vault.json",
+      ".huhu/settings.json",
+      ".huhu/notes/identities.json",
+      ".huhu/ssh/known_hosts",
+      ".huhu/tasks/folder-tree.json",
+    ])
+      expect(classify(p, []).include, p).toBe(true);
     for (const p of [
       ".huhu/runtime/m/engine.json",
       ".huhu/cache/x",
@@ -218,7 +268,9 @@ describe("同步", () => {
     expect(git(remote, "show-ref")).toBe(upstream);
     git(a.root, "add", outgoing);
     git(a.root, "-c", "commit.gpgsign=false", "commit", "-qm", "新来源");
-    await expect(a.sync.previewFile(preview.comparison, "pull", incoming, signal)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(a.sync.previewFile(preview.comparison, "pull", incoming, signal)).rejects.toMatchObject({
+      code: "VERSION_CONFLICT",
+    });
   });
 
   test("待同步的受保护文件可查看预览状态，正文和排除文件仍不可读", async () => {
@@ -241,7 +293,9 @@ describe("同步", () => {
     const restricted = { kind: "file", before: { kind: "restricted" }, after: { kind: "restricted" } };
     await expect(a.sync.previewFile(preview.comparison, "push", outgoing, signal)).resolves.toEqual(restricted);
     await expect(a.sync.previewFile(preview.comparison, "pull", incoming, signal)).resolves.toEqual(restricted);
-    await expect(a.sync.previewFile(preview.comparison, "push", excluded, signal)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+    await expect(a.sync.previewFile(preview.comparison, "push", excluded, signal)).rejects.toMatchObject({
+      code: "PERMISSION_DENIED",
+    });
   });
 
   test("预览：待推送与跳过分开列出；不是仓库 / 未配置远端时给出明确错误", async () => {
@@ -267,7 +321,9 @@ describe("同步", () => {
     put(a.root, "笔记/a.md", "来自 A");
     put(a.root, ".huhu/drafts/d.json", "不应同步");
     put(a.root, ".gitignore", "# 用户自定义规则\n");
-    const databaseFiles = ["", "-journal", "-wal", "-shm"].map((suffix) => ".huhu/automations/automations.sqlite" + suffix);
+    const databaseFiles = ["", "-journal", "-wal", "-shm"].map(
+      (suffix) => ".huhu/automations/automations.sqlite" + suffix,
+    );
     for (const file of databaseFiles) put(a.root, file, "本机状态");
     put(a.root, ".huhu/automations/scripts.json", "{}");
     put(a.root, "私人.md", "用户自己暂存的");
@@ -315,16 +371,19 @@ describe("同步", () => {
 });
 
 describe("审计回归", () => {
-  test.skipIf(process.platform === "win32")("文件名里的通配符不是 pathspec：排除的 xsecret.md 不会被纳入文件 x* 带上远端", async () => {
-    const { a, remote } = await twoVaults();
-    a.sync.update({ exclude: ["xsecret.md"] });
-    put(a.root, "x*", "纳入");
-    put(a.root, "xsecret.md", "不应上传");
-    await a.sync.run("sync");
-    const tree = git(remote, "ls-tree", "-r", "--name-only", "main");
-    expect(tree).toContain("x*");
-    expect(tree).not.toContain("xsecret.md");
-  });
+  test.skipIf(process.platform === "win32")(
+    "文件名里的通配符不是 pathspec：排除的 xsecret.md 不会被纳入文件 x* 带上远端",
+    async () => {
+      const { a, remote } = await twoVaults();
+      a.sync.update({ exclude: ["xsecret.md"] });
+      put(a.root, "x*", "纳入");
+      put(a.root, "xsecret.md", "不应上传");
+      await a.sync.run("sync");
+      const tree = git(remote, "ls-tree", "-r", "--name-only", "main");
+      expect(tree).toContain("x*");
+      expect(tree).not.toContain("xsecret.md");
+    },
+  );
   test("暂存的重命名不会让同步失败（旧路径条目被跳过）", async () => {
     const { a } = await twoVaults();
     put(a.root, "旧名字.md", "内容内容内容内容内容\n");
@@ -373,8 +432,12 @@ describe("审计回归", () => {
 
   test("配置校验：间隔 30–3600 整数；远端地址不能带用户名密码/令牌，但 ssh 用户名可以", async () => {
     const { a } = await twoVaults();
-    expect(a.sync.update({ pullIntervalSec: 45, pushIntervalSec: 120 })).toMatchObject({ pullIntervalSec: 45, pushIntervalSec: 120 });
-    for (const bad of [29, 3601, 60.5, Number.NaN]) expect(() => a.sync.update({ pullIntervalSec: bad })).toThrow(/30–3600/);
+    expect(a.sync.update({ pullIntervalSec: 45, pushIntervalSec: 120 })).toMatchObject({
+      pullIntervalSec: 45,
+      pushIntervalSec: 120,
+    });
+    for (const bad of [29, 3601, 60.5, Number.NaN])
+      expect(() => a.sync.update({ pullIntervalSec: bad })).toThrow(/30–3600/);
     expect(() => a.sync.update({ remote: "https://user:ghp_secret@github.com/x/y.git" })).toThrow(/用户名密码或令牌/);
     expect(() => a.sync.update({ remote: "https://:ghp_secret@github.com/x/y.git" })).toThrow(/用户名密码或令牌/);
     expect(() => a.sync.update({ remote: "https://ghp_onlytoken@github.com/x/y.git" })).toThrow(/用户名密码或令牌/); // 只有令牌的写法
@@ -386,7 +449,10 @@ describe("审计回归", () => {
   test("配置文件里手改成非法间隔：读取时回退默认值", async () => {
     const { a } = await twoVaults();
     a.sync.update({ remote: a.sync.config().remote });
-    writeFileSync(path.join(a.root, ".huhu/sync/config.json"), JSON.stringify({ ...a.sync.config(), pullIntervalSec: "abc", pushIntervalSec: 5 }));
+    writeFileSync(
+      path.join(a.root, ".huhu/sync/config.json"),
+      JSON.stringify({ ...a.sync.config(), pullIntervalSec: "abc", pushIntervalSec: 5 }),
+    );
     expect(a.sync.config()).toMatchObject({ pullIntervalSec: 30, pushIntervalSec: 60 });
   });
 
@@ -394,7 +460,10 @@ describe("审计回归", () => {
     const { a } = await twoVaults();
     const original = a.sync.config();
     const configFile = path.join(a.root, ".huhu/sync/config.json");
-    writeFileSync(configFile, JSON.stringify({ ...original, credential: "safe://item-fixture", credentialUser: "retired-user" }));
+    writeFileSync(
+      configFile,
+      JSON.stringify({ ...original, credential: "safe://item-fixture", credentialUser: "retired-user" }),
+    );
     expect(a.sync.config()).toEqual(original);
     put(a.root, "local.md", "local file remote fixture");
     await expect(a.sync.run("sync")).resolves.toMatchObject({ pushed: true });
@@ -410,11 +479,22 @@ describe("审计回归", () => {
     const { spawnSync } = await import("node:child_process");
     const f = path.join(tmp(), "askpass.sh");
     writeFileSync(f, POSIX_ASKPASS, { mode: 0o700 });
-    const ask = (prompt: string, host = "git.example.com") => spawnSync("sh", [f, prompt], { env: { PATH: process.env["PATH"] ?? "", HUHU_GIT_HOST: host, HUHU_GIT_USER: "alice", HUHU_GIT_TOKEN: "tok en!&^%" }, encoding: "utf8" });
+    const ask = (prompt: string, host = "git.example.com") =>
+      spawnSync("sh", [f, prompt], {
+        env: {
+          PATH: process.env["PATH"] ?? "",
+          HUHU_GIT_HOST: host,
+          HUHU_GIT_USER: "alice",
+          HUHU_GIT_TOKEN: "tok en!&^%",
+        },
+        encoding: "utf8",
+      });
     expect(ask("Username for 'https://git.example.com': ")).toMatchObject({ status: 0, stdout: "alice" });
     expect(ask("Password for 'https://alice@git.example.com': ")).toMatchObject({ status: 0, stdout: "tok en!&^%" }); // 特殊字符原样输出
     expect(ask("Password for 'https://alice@GIT.Example.com/': ")).toMatchObject({ status: 0, stdout: "tok en!&^%" });
-    expect(ask("Password for 'https://alice@git.example.com:8443': ", "git.example.com:8443")).toMatchObject({ status: 0 });
+    expect(ask("Password for 'https://alice@git.example.com:8443': ", "git.example.com:8443")).toMatchObject({
+      status: 0,
+    });
     for (const bad of [
       "Password for 'https://alice@git.example.com.evil.example': ",
       "Password for 'https://alice@evilgit.example.com': ",

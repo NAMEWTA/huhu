@@ -1,10 +1,23 @@
 import type { DocTab } from "@huhu/contracts";
 import { isHiddenByRules } from "@huhu/contracts";
 import { describe, expect, test } from "vitest";
-import { activeTab, archiveRecordPath, createDocTabsState, docTabsReducer, tabFilePath, tabKey, type DocTabsState } from "../src/ui/tabs/docTabs.js";
+import {
+  activeTab,
+  archiveRecordPath,
+  createDocTabsState,
+  docTabsReducer,
+  tabFilePath,
+  tabKey,
+  type DocTabsState,
+} from "../src/ui/tabs/docTabs.js";
 import { contextOfTab, initialSidebarState, sidebarReducer } from "../src/ui/tabs/sidebarContext.js";
 
-const f = (path: string, view: "rich" | "source" | "read" = "rich", vaultId = "v1"): DocTab => ({ kind: "file", vaultId, path, view });
+const f = (path: string, view: "rich" | "source" | "read" = "rich", vaultId = "v1"): DocTab => ({
+  kind: "file",
+  vaultId,
+  path,
+  view,
+});
 const run = (s: DocTabsState, ...a: Parameters<typeof docTabsReducer>[1][]) => a.reduce(docTabsReducer, s);
 
 describe("docTabs reducer", () => {
@@ -22,7 +35,10 @@ describe("docTabs reducer", () => {
   });
 
   test("关闭：活动标签关闭后取右邻，否则左邻；关闭非活动标签不改变活动", () => {
-    let s = run(createDocTabsState("v1"), ...["a.md", "b.md", "c.md"].map((p) => ({ type: "open", tab: f(p) }) as const));
+    let s = run(
+      createDocTabsState("v1"),
+      ...["a.md", "b.md", "c.md"].map((p) => ({ type: "open", tab: f(p) }) as const),
+    );
     s = run(s, { type: "focus", key: "file:v1:b.md" }, { type: "close", key: "file:v1:b.md" });
     expect(s.activeKey).toBe("file:v1:c.md");
     s = run(s, { type: "close", key: "file:v1:c.md" });
@@ -43,7 +59,9 @@ describe("docTabs reducer", () => {
       { type: "open", tab: f(".huhu/notes/archives/人物/张三/index.md") },
     );
     expect(s.tabs).toHaveLength(4); // 记录标签与文件标签是两个视图标签，但共享同一文件
-    expect(archiveRecordPath(rec as Extract<DocTab, { kind: "archive-record" }>)).toBe(".huhu/notes/archives/人物/张三/index.md");
+    expect(archiveRecordPath(rec as Extract<DocTab, { kind: "archive-record" }>)).toBe(
+      ".huhu/notes/archives/人物/张三/index.md",
+    );
     expect(tabFilePath(rec)).toBe(tabFilePath(f(".huhu/notes/archives/人物/张三/index.md")));
     expect(tabFilePath({ kind: "archives-home", vaultId: "v1" })).toBeNull();
   });
@@ -55,7 +73,12 @@ describe("docTabs reducer", () => {
     s = run(s, { type: "switchVault", vaultId: "v2" });
     expect(s).toMatchObject({ vaultId: "v2", tabs: [], activeKey: null, epoch: 1 });
     expect(run(s, { type: "open", tab: f("x.md", "rich", "v1") })).toBe(s);
-    s = run(s, { type: "restore", vaultId: "v2", tabs: [f("a.md", "rich", "v2"), f("b.md", "rich", "v1")], activeKey: "file:v2:a.md" });
+    s = run(s, {
+      type: "restore",
+      vaultId: "v2",
+      tabs: [f("a.md", "rich", "v2"), f("b.md", "rich", "v1")],
+      activeKey: "file:v2:a.md",
+    });
     expect(s.tabs.map(tabKey)).toEqual(["file:v2:a.md"]);
     expect(s.activeKey).toBe("file:v2:a.md");
     expect(s.epoch).toBe(2);
@@ -64,7 +87,13 @@ describe("docTabs reducer", () => {
   });
 
   test("改名 / 移动：路径与目录前缀跟着变，活动标签保持；撞名去重", () => {
-    let s = run(createDocTabsState("v1"), { type: "open", tab: f("d/a.md") }, { type: "open", tab: f("d/sub/b.md") }, { type: "open", tab: f("other.md") }, { type: "focus", key: "file:v1:d/a.md" });
+    let s = run(
+      createDocTabsState("v1"),
+      { type: "open", tab: f("d/a.md") },
+      { type: "open", tab: f("d/sub/b.md") },
+      { type: "open", tab: f("other.md") },
+      { type: "focus", key: "file:v1:d/a.md" },
+    );
     s = run(s, { type: "remap", from: "d", to: "e" });
     expect(s.tabs.map((t) => (t.kind === "file" ? t.path : ""))).toEqual(["e/a.md", "e/sub/b.md", "other.md"]);
     expect(s.activeKey).toBe("file:v1:e/a.md");
@@ -77,7 +106,12 @@ describe("docTabs reducer", () => {
     const renamed = ".huhu/notes/archives/人物/张 三/index.md";
     const record: DocTab = { kind: "archive-record", vaultId: "v1", type: "人物", name: "张三" };
     const home: DocTab = { kind: "archives-home", vaultId: "v1" };
-    let s = run(createDocTabsState("v1"), { type: "open", tab: home }, { type: "open", tab: f(original) }, { type: "open", tab: record });
+    let s = run(
+      createDocTabsState("v1"),
+      { type: "open", tab: home },
+      { type: "open", tab: f(original) },
+      { type: "open", tab: record },
+    );
     s = run(s, { type: "remap", from: ".huhu/notes/archives/人物/张三", to: ".huhu/notes/archives/人物/张 三" });
     expect(s.tabs.map(tabFilePath)).toEqual([null, renamed, renamed]);
     expect(activeTab(s)).toMatchObject({ kind: "archive-record", name: "张 三" });
@@ -86,7 +120,12 @@ describe("docTabs reducer", () => {
   });
 
   test("prune：不存在的文件标签消失，档案视图标签保留；活动标签被移除则回退", () => {
-    let s = run(createDocTabsState("v1"), { type: "open", tab: f("a.md") }, { type: "open", tab: { kind: "archives-home", vaultId: "v1" } }, { type: "open", tab: f("b.md") });
+    let s = run(
+      createDocTabsState("v1"),
+      { type: "open", tab: f("a.md") },
+      { type: "open", tab: { kind: "archives-home", vaultId: "v1" } },
+      { type: "open", tab: f("b.md") },
+    );
     s = run(s, { type: "prune", alive: new Set(["a.md"]) });
     expect(s.tabs.map(tabKey)).toEqual(["file:v1:a.md", "archives-home:v1"]);
     expect(s.activeKey).toBe("file:v1:a.md");
@@ -125,7 +164,10 @@ describe("sidebarContext reducer（E02）", () => {
     s = sidebarReducer(s, { type: "expand", path: ".huhu/notes/archives/人物", open: true });
     s = sidebarReducer(s, { type: "select", path: ".huhu/notes/archives/人物" });
     expect(s.views.files).toEqual({ expanded: ["docs"], selected: "docs/a.md" });
-    expect(s.views.archives).toEqual({ expanded: [".huhu/notes/archives/人物"], selected: ".huhu/notes/archives/人物" });
+    expect(s.views.archives).toEqual({
+      expanded: [".huhu/notes/archives/人物"],
+      selected: ".huhu/notes/archives/人物",
+    });
     s = sidebarReducer(s, { type: "choose", context: "files" });
     s = sidebarReducer(s, { type: "expand", path: "docs", open: false });
     expect(s.views.files.expanded).toEqual([]);

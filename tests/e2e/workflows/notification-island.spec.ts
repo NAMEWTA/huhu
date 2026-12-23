@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
-import { webKeyLink, type AccessKeyCreateResult, type PublicHostStatus } from "../../../packages/contracts/src/public-host.js";
+import {
+  webKeyLink,
+  type AccessKeyCreateResult,
+  type PublicHostStatus,
+} from "../../../packages/contracts/src/public-host.js";
 import type { Notification } from "../../../packages/kernel/src/notifications.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 import { rmTree } from "../helpers/launch.js";
@@ -50,7 +54,9 @@ async function checkIslandTheme(panel: Locator, mode: "light" | "dark") {
           surface: style.backgroundColor === color("panel"),
           count: getComputedStyle(bell).color === color("accent-text"),
           badge: getComputedStyle(node.querySelector(".shell-notice-icon")!).backgroundColor === color("accent-soft"),
-          typography: elements.every((element) => getComputedStyle(element).fontFamily === getComputedStyle(document.body).fontFamily),
+          typography: elements.every(
+            (element) => getComputedStyle(element).fontFamily === getComputedStyle(document.body).fontFamily,
+          ),
           font: style.fontFamily,
         });
       }
@@ -62,7 +68,13 @@ async function checkIslandTheme(panel: Locator, mode: "light" | "dark") {
     }
   });
   for (const reading of readings) {
-    expect(reading, `${reading.theme} / ${mode}`).toMatchObject({ scheme: mode, surface: true, count: true, badge: true, typography: true });
+    expect(reading, `${reading.theme} / ${mode}`).toMatchObject({
+      scheme: mode,
+      surface: true,
+      count: true,
+      badge: true,
+      typography: true,
+    });
     expect(reading.font).toContain("Noto Sans SC Variable");
   }
 }
@@ -82,12 +94,24 @@ test("顶部通知灵动岛在桌面和触屏居中，开合不写，操作后�
     webAssetsDir: path.resolve(import.meta.dirname, "../../../apps/web/dist"),
   });
   try {
-    const status = await engineCall<PublicHostStatus>(engine, "host.configure", { enabled: true, bind: "127.0.0.1", port: 0 });
+    const status = await engineCall<PublicHostStatus>(engine, "host.configure", {
+      enabled: true,
+      bind: "127.0.0.1",
+      port: 0,
+    });
     const read = () => engineCall<Notification[]>(engine, "notifications.list", {});
     for (const touch of [true, false]) {
-      const page = await browser.newPage({ viewport: touch ? { width: 320, height: 600 } : { width: 1280, height: 800 }, hasTouch: touch, isMobile: touch, locale: "zh-CN" });
+      const page = await browser.newPage({
+        viewport: touch ? { width: 320, height: 600 } : { width: 1280, height: 800 },
+        hasTouch: touch,
+        isMobile: touch,
+        locale: "zh-CN",
+      });
       try {
-        const key = await engineCall<AccessKeyCreateResult>(engine, "access.keys.create", { name: "灵动岛测试", purpose: "web" });
+        const key = await engineCall<AccessKeyCreateResult>(engine, "access.keys.create", {
+          name: "灵动岛测试",
+          purpose: "web",
+        });
         const link = webKeyLink(status, key.token);
         if (!link) throw new Error("缺少测试 Web 入口");
         await connectWebWorkbench(page, link);
@@ -99,7 +123,9 @@ test("顶部通知灵动岛在桌面和触屏居中，开合不写，操作后�
         const titlebar = page.getByTestId("window-titlebar");
         const vault = titlebar.getByTestId("vault-name");
         await expect(vault).toHaveAttribute("title", path.basename(vaultPath));
-        expect(await vault.evaluate((node) => node.getBoundingClientRect().right)).toBeLessThan((await trigger.boundingBox())!.x);
+        expect(await vault.evaluate((node) => node.getBoundingClientRect().right)).toBeLessThan(
+          (await trigger.boundingBox())!.x,
+        );
         await titlebar.getByTestId("workbench-nav-button").click({ trial: true });
         await titlebar.getByTestId("search-toggle").click({ trial: true });
         await page.evaluate(() => document.fonts.ready);
@@ -109,12 +135,16 @@ test("顶部通知灵动岛在桌面和触屏居中，开合不写，操作后�
             const swatch = document.createElement("span");
             swatch.style.backgroundColor = "var(--accent-soft)";
             button.append(swatch);
-            const matches = getComputedStyle(button, "::before").backgroundColor === getComputedStyle(swatch).backgroundColor;
+            const matches =
+              getComputedStyle(button, "::before").backgroundColor === getComputedStyle(swatch).backgroundColor;
             swatch.remove();
             return matches;
           }),
         ).toBe(true);
-        await titlebar.screenshot({ path: info.outputPath(touch ? "touch-bar.png" : "wide-bar.png"), animations: "disabled" });
+        await titlebar.screenshot({
+          path: info.outputPath(touch ? "touch-bar.png" : "wide-bar.png"),
+          animations: "disabled",
+        });
         const bounds = (await trigger.boundingBox())!;
         for (const x of [4, bounds.width / 2, bounds.width - 4]) {
           const position = { x, y: bounds.height / 2 };
@@ -132,14 +162,25 @@ test("顶部通知灵动岛在桌面和触屏居中，开合不写，操作后�
         await expect(panel).toHaveAttribute("data-side", "top");
         await expect(panel.getByTestId("notice-item")).toHaveCount(3);
         await centered(panel);
-        await panel.evaluate((node) => Promise.allSettled(node.getAnimations({ subtree: true }).map((a) => a.finished)));
-        expect(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().bottom <= innerHeight)).toBe(true);
+        await panel.evaluate((node) =>
+          Promise.allSettled(node.getAnimations({ subtree: true }).map((a) => a.finished)),
+        );
+        expect(
+          await panel.evaluate(
+            (node) => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().bottom <= innerHeight,
+          ),
+        ).toBe(true);
         await checkIslandTheme(panel, "light");
         const session = await page.context().newCDPSession(page);
         await session.send("DOM.enable");
         await session.send("CSS.enable");
         const { root: doc } = await session.send("DOM.getDocument");
-        for (const selector of ['[data-testid="unread-count"]', ".shell-notice-copy strong", ".shell-notice-copy small", ".shell-notice-meta time"]) {
+        for (const selector of [
+          '[data-testid="unread-count"]',
+          ".shell-notice-copy strong",
+          ".shell-notice-copy small",
+          ".shell-notice-meta time",
+        ]) {
           const { nodeId } = await session.send("DOM.querySelector", { nodeId: doc.nodeId, selector });
           const { fonts } = await session.send("CSS.getPlatformFontsForNode", { nodeId });
           expect(fonts, selector).not.toHaveLength(0);
@@ -154,7 +195,13 @@ test("顶部通知灵动岛在桌面和触屏居中，开合不写，操作后�
         if (touch) {
           await page.locator("html").evaluate((root) => root.style.setProperty("--font-size", "18px"));
           await expect(panel.locator("strong").first()).toHaveCSS("font-size", "18px");
-          expect(await panel.evaluate((node) => [node, ...node.querySelectorAll("button, .shell-notice-actions")].every((item) => item.scrollWidth <= item.clientWidth + 1))).toBe(true);
+          expect(
+            await panel.evaluate((node) =>
+              [node, ...node.querySelectorAll("button, .shell-notice-actions")].every(
+                (item) => item.scrollWidth <= item.clientWidth + 1,
+              ),
+            ),
+          ).toBe(true);
           await panel.screenshot({ path: info.outputPath("large-type.png") });
           await page.setViewportSize({ width: 320, height: 240 });
           await panel.getByTestId("notice-item").last().scrollIntoViewIfNeeded();

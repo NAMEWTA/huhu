@@ -1,5 +1,12 @@
 import { Context } from "@huhu/cordis";
-import { errors, EVENT_PAYLOADS, isAutomationPlanEvent, type EventPayload, type EventType, type HuhuEvent } from "@huhu/contracts";
+import {
+  errors,
+  EVENT_PAYLOADS,
+  isAutomationPlanEvent,
+  type EventPayload,
+  type EventType,
+  type HuhuEvent,
+} from "@huhu/contracts";
 import type { SemanticRepository, SystemDeletion, VaultFiles, VaultIndex } from "@huhu/vault";
 import type { CapabilityDefinition, CapabilityRegistry } from "./capabilities/define.js";
 
@@ -55,7 +62,10 @@ export interface HuhuApi {
   provide(name: string, service: unknown): void;
   service<T>(name: string): T | undefined;
   provideScoped<T>(name: string, factory: (binding: ScopedServiceBinding) => T): ServiceCleanup;
-  useService<T>(name: string, setup: (service: T, binding: ScopedServiceBinding) => void | ServiceCleanup | Promise<void | ServiceCleanup>): ServiceCleanup;
+  useService<T>(
+    name: string,
+    setup: (service: T, binding: ScopedServiceBinding) => void | ServiceCleanup | Promise<void | ServiceCleanup>,
+  ): ServiceCleanup;
   defineCapability<I, O>(def: CapabilityDefinition<I, O>): void;
   events: Pick<EventBus, "publish" | "subscribe">;
   call(capability: string, input: unknown, opts?: { idempotencyKey?: string; signal?: AbortSignal }): Promise<unknown>;
@@ -94,7 +104,13 @@ interface ScopedProvider<T> {
 
 const scopedServiceKey = (name: string) => `huhu.scoped:${name}`;
 
-function connectScopedService<T>(name: string, context: Context, consumerContext: Context, consumer: ScopedPluginIdentity, setup: (service: T, binding: ScopedServiceBinding) => void | ServiceCleanup | Promise<void | ServiceCleanup>) {
+function connectScopedService<T>(
+  name: string,
+  context: Context,
+  consumerContext: Context,
+  consumer: ScopedPluginIdentity,
+  setup: (service: T, binding: ScopedServiceBinding) => void | ServiceCleanup | Promise<void | ServiceCleanup>,
+) {
   const provider = context.get(scopedServiceKey(name)) as ScopedProvider<T> | undefined;
   if (!provider) return;
   const generation = context.fiber.uid;
@@ -107,7 +123,12 @@ function connectScopedService<T>(name: string, context: Context, consumerContext
     signal: controller.signal,
     assertActive() {
       controller.signal.throwIfAborted();
-      if (context.fiber.uid !== generation || consumerContext.fiber.uid !== consumer.generation || provider.context.fiber.uid !== provider.identity.generation || context.get(scopedServiceKey(name)) !== provider) {
+      if (
+        context.fiber.uid !== generation ||
+        consumerContext.fiber.uid !== consumer.generation ||
+        provider.context.fiber.uid !== provider.identity.generation ||
+        context.get(scopedServiceKey(name)) !== provider
+      ) {
         throw errors.pluginDisabled(provider.identity.pluginId);
       }
     },
@@ -153,18 +174,29 @@ export interface RootDeps {
   registry: CapabilityRegistry;
   events: EventBus;
   vault: VaultServices;
-  call: (caller: `plugin:${string}`, capability: string, input: unknown, idempotencyKey?: string, signal?: AbortSignal) => Promise<unknown>;
+  call: (
+    caller: `plugin:${string}`,
+    capability: string,
+    input: unknown,
+    idempotencyKey?: string,
+    signal?: AbortSignal,
+  ) => Promise<unknown>;
 }
 
 /** 创建绑定了 HUHU 门面的根上下文；`forPlugin` 为每个插件生成带其身份的门面。 */
-export function createHuhuContext(deps: RootDeps): { root: Context; facade: PluginFacade; getService<T>(name: string): T | undefined } {
+export function createHuhuContext(deps: RootDeps): {
+  root: Context;
+  facade: PluginFacade;
+  getService<T>(name: string): T | undefined;
+} {
   const root = new Context();
   const services = new Map<string, unknown>();
   const facade: PluginFacade = (pluginId, ctx, authority) => ({
     // 订阅挂到插件作用域，停用后不再收到事件
     events: {
       publish: (type, payload) => {
-        if (isAutomationPlanEvent(type, payload) && pluginId !== "automations") throw errors.permissionDenied("发布计划变更");
+        if (isAutomationPlanEvent(type, payload) && pluginId !== "automations")
+          throw errors.permissionDenied("发布计划变更");
         return deps.events.publish(type, payload);
       },
       subscribe: (fn: (e: HuhuEvent) => void) => {
@@ -172,7 +204,12 @@ export function createHuhuContext(deps: RootDeps): { root: Context; facade: Plug
         ctx.effect(() => {
           off = deps.events.subscribe((event) => {
             if (isAutomationPlanEvent(event.type, event.payload)) {
-              if (event.payload.sourcePlugin !== pluginId || !authority || (authority.origin === "external" && !authority.grants().includes("automations.register"))) return;
+              if (
+                event.payload.sourcePlugin !== pluginId ||
+                !authority ||
+                (authority.origin === "external" && !authority.grants().includes("automations.register"))
+              )
+                return;
             }
             return fn(event);
           });
@@ -199,11 +236,14 @@ export function createHuhuContext(deps: RootDeps): { root: Context; facade: Plug
     },
     useService(name, setup) {
       const identity = scopedIdentity(pluginId, ctx, deps.vault.vaultId, authority);
-      const fiber = ctx.inject([scopedServiceKey(name)], (context) => connectScopedService(name, context, ctx, identity, setup));
+      const fiber = ctx.inject([scopedServiceKey(name)], (context) =>
+        connectScopedService(name, context, ctx, identity, setup),
+      );
       return () => fiber.dispose();
     },
     defineCapability(def) {
-      if (def.plugin !== pluginId) throw errors.permissionDenied(`${def.name}（插件 ${pluginId} 不能注册属于 ${def.plugin} 的能力）`);
+      if (def.plugin !== pluginId)
+        throw errors.permissionDenied(`${def.name}（插件 ${pluginId} 不能注册属于 ${def.plugin} 的能力）`);
       ctx.effect(() => deps.registry.register(def));
     },
     call: async (capability, input, opts) => {
@@ -215,7 +255,12 @@ export function createHuhuContext(deps: RootDeps): { root: Context; facade: Plug
   return { root, facade, getService: <T>(name: string) => services.get(name) as T | undefined };
 }
 
-function scopedIdentity(pluginId: string, ctx: Context, vaultId: string, authority: PluginScopeAuthority | undefined): ScopedPluginIdentity {
+function scopedIdentity(
+  pluginId: string,
+  ctx: Context,
+  vaultId: string,
+  authority: PluginScopeAuthority | undefined,
+): ScopedPluginIdentity {
   const generation = ctx.fiber.uid;
   if (!authority || !generation) throw errors.permissionDenied(pluginId);
   return Object.freeze({

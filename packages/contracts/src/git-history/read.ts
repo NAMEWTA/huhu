@@ -5,20 +5,48 @@ export const gitHistoryPath = z
   .string()
   .min(1)
   .max(4096)
-  .refine((value) => !/^[\\/]/u.test(value) && !value.includes("\0") && value.split("/").every((part) => part && part !== "." && part !== ".."));
+  .refine(
+    (value) =>
+      !/^[\\/]/u.test(value) &&
+      !value.includes("\0") &&
+      value.split("/").every((part) => part && part !== "." && part !== ".."),
+  );
 const ref = z.object({ id: z.string(), name: z.string(), commit: oid, kind: z.enum(["branch", "remote", "tag"]) });
 const commit = z.object({ id: oid, parents: z.array(oid), author: z.string(), at: z.string(), subject: z.string() });
 const lineCount = z.int().nonnegative().nullable();
-const change = z.object({ path: gitHistoryPath, oldPath: gitHistoryPath.nullable(), status: z.string(), additions: lineCount, deletions: lineCount });
-const content = z.discriminatedUnion("kind", [z.object({ kind: z.literal("text"), text: z.string() }), z.object({ kind: z.enum(["absent", "binary", "truncated", "unavailable", "restricted"]) })]);
+const change = z.object({
+  path: gitHistoryPath,
+  oldPath: gitHistoryPath.nullable(),
+  status: z.string(),
+  additions: lineCount,
+  deletions: lineCount,
+});
+const content = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("text"), text: z.string() }),
+  z.object({ kind: z.enum(["absent", "binary", "truncated", "unavailable", "restricted"]) }),
+]);
 export const gitHistoryRequest = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("history"), ref: z.string().max(1024), limit: z.int().min(1).max(1000) }),
   z.object({ kind: z.literal("commit"), id: oid }),
   z.object({ kind: z.literal("file"), id: oid, path: gitHistoryPath, oldPath: gitHistoryPath.nullable() }),
 ]);
 export const gitHistoryResponse = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("history"), head: oid.nullable(), branch: z.string().nullable(), refs: z.array(ref), commits: z.array(commit), more: z.boolean() }),
-  z.object({ kind: z.literal("commit"), commit, changes: z.array(change), truncated: z.boolean(), restricted: z.boolean(), comparisonError: z.string().optional() }),
+  z.object({
+    kind: z.literal("history"),
+    head: oid.nullable(),
+    branch: z.string().nullable(),
+    refs: z.array(ref),
+    commits: z.array(commit),
+    more: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal("commit"),
+    commit,
+    changes: z.array(change),
+    truncated: z.boolean(),
+    restricted: z.boolean(),
+    comparisonError: z.string().optional(),
+  }),
   z.object({ kind: z.literal("file"), before: content, after: content }),
 ]);
 export type GitHistoryRequest = z.infer<typeof gitHistoryRequest>;
@@ -26,7 +54,9 @@ export type GitHistoryResponse = z.infer<typeof gitHistoryResponse>;
 export type HistoryCommit = z.infer<typeof commit>;
 export type HistoryRef = z.infer<typeof ref>;
 export type HistoryFileContent = z.infer<typeof content>;
-export type GitHistoryRunner = (args: string[]) => Promise<{ code: number | null | undefined; stdout: string; stderr?: string }>;
+export type GitHistoryRunner = (
+  args: string[],
+) => Promise<{ code: number | null | undefined; stdout: string; stderr?: string }>;
 
 const format = "%H%x00%P%x00%an%x00%aI%x00%s";
 /** Graph queries read only objects already present in the repository. */
@@ -53,7 +83,14 @@ export function parseHistoryRefs(text: string): HistoryRef[] {
     if (symbolic || !oid) continue;
     const match = /^refs\/(heads|remotes|tags)\/(.+)$/u.exec(id);
     if (!match) continue;
-    refs.push(ref.parse({ id, name: match[2], commit: oid, kind: match[1] === "heads" ? "branch" : match[1] === "remotes" ? "remote" : "tag" }));
+    refs.push(
+      ref.parse({
+        id,
+        name: match[2],
+        commit: oid,
+        kind: match[1] === "heads" ? "branch" : match[1] === "remotes" ? "remote" : "tag",
+      }),
+    );
   }
   return refs;
 }
@@ -77,7 +114,11 @@ function historyChanges(output: string, canRead: (path: string) => boolean) {
     const oldPath = status === "R" || status === "C" ? fields[index++] : null;
     const path = fields[index++];
     if (!path || oldPath === undefined) throw new Error("Git 返回的变更路径不完整。");
-    if (!gitHistoryPath.safeParse(path).success || !canRead(path) || (oldPath !== null && (!gitHistoryPath.safeParse(oldPath).success || !canRead(oldPath)))) {
+    if (
+      !gitHistoryPath.safeParse(path).success ||
+      !canRead(path) ||
+      (oldPath !== null && (!gitHistoryPath.safeParse(oldPath).success || !canRead(oldPath)))
+    ) {
       restricted = true;
       continue;
     }
@@ -92,7 +133,11 @@ function historyChanges(output: string, canRead: (path: string) => boolean) {
     const path = stat[3] || fields[index++];
     const entry = path && visible.get(path);
     if (!entry || entry.oldPath !== oldPath) continue;
-    changes.push({ ...entry, additions: stat[1] === "-" ? null : Number(stat[1]), deletions: stat[2] === "-" ? null : Number(stat[2]) });
+    changes.push({
+      ...entry,
+      additions: stat[1] === "-" ? null : Number(stat[1]),
+      deletions: stat[2] === "-" ? null : Number(stat[2]),
+    });
     visible.delete(entry.path);
   }
   if (visible.size) throw new Error("Git 返回的文件统计不完整。");
@@ -100,7 +145,11 @@ function historyChanges(output: string, canRead: (path: string) => boolean) {
 }
 
 /** 这里只接受固定读操作。引用选择先匹配 Git 返回的完整 ref，再用对象 ID 调 Git。 */
-export async function readGitHistory(git: GitHistoryRunner, request: GitHistoryRequest, canRead: (path: string) => boolean): Promise<GitHistoryResponse> {
+export async function readGitHistory(
+  git: GitHistoryRunner,
+  request: GitHistoryRequest,
+  canRead: (path: string) => boolean,
+): Promise<GitHistoryResponse> {
   const run = (args: string[]) => git(["--no-replace-objects", "--no-optional-locks", "--literal-pathspecs", ...args]);
   async function read(args: string[]) {
     const result = await run(args);
@@ -110,18 +159,50 @@ export async function readGitHistory(git: GitHistoryRunner, request: GitHistoryR
 
   if (request.kind === "history") {
     const headResult = await run(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]);
-    if (headResult.code !== 0 && headResult.code !== 1) throw new Error(headResult.stderr?.trim() || "无法读取当前 Git 仓库，确认目录和 Git 是否可用。");
+    if (headResult.code !== 0 && headResult.code !== 1)
+      throw new Error(headResult.stderr?.trim() || "无法读取当前 Git 仓库，确认目录和 Git 是否可用。");
     const head = headResult.code === 0 ? oid.parse(headResult.stdout.trim()) : null;
     const branchResult = await run(["symbolic-ref", "--quiet", "HEAD"]);
     const branch = branchResult.code === 0 ? branchResult.stdout.trim() : null;
-    const refs = parseHistoryRefs(await read(["for-each-ref", "--format=%(refname)%00%(objecttype)%00%(objectname)%00%(*objecttype)%00%(*objectname)%00%(symref)", "refs/heads", "refs/remotes", "refs/tags"]));
+    const refs = parseHistoryRefs(
+      await read([
+        "for-each-ref",
+        "--format=%(refname)%00%(objecttype)%00%(objectname)%00%(*objecttype)%00%(*objectname)%00%(symref)",
+        "refs/heads",
+        "refs/remotes",
+        "refs/tags",
+      ]),
+    );
     const tip = request.ref === "@head" ? head : refs.find(({ id }) => id === request.ref)?.commit;
-    const targets = request.ref === "*" ? [...(head ? [head] : []), "--branches", "--remotes", "--tags"] : tip ? [tip] : [];
-    const commits = targets.length ? parseCommits(await read(["log", "--topo-order", "--no-show-signature", `--max-count=${request.limit + 1}`, `--format=${format}`, "-z", ...targets, "--"])) : [];
-    return { kind: "history", head, branch, refs, commits: commits.slice(0, request.limit), more: commits.length > request.limit };
+    const targets =
+      request.ref === "*" ? [...(head ? [head] : []), "--branches", "--remotes", "--tags"] : tip ? [tip] : [];
+    const commits = targets.length
+      ? parseCommits(
+          await read([
+            "log",
+            "--topo-order",
+            "--no-show-signature",
+            `--max-count=${request.limit + 1}`,
+            `--format=${format}`,
+            "-z",
+            ...targets,
+            "--",
+          ]),
+        )
+      : [];
+    return {
+      kind: "history",
+      head,
+      branch,
+      refs,
+      commits: commits.slice(0, request.limit),
+      more: commits.length > request.limit,
+    };
   }
 
-  const [selected] = parseCommits(await read(["log", "-1", "--no-show-signature", `--format=${format}`, "-z", request.id, "--"]));
+  const [selected] = parseCommits(
+    await read(["log", "-1", "--no-show-signature", `--format=${format}`, "-z", request.id, "--"]),
+  );
   if (!selected || selected.id !== request.id) throw new Error("提交对象不可用。");
   // Shallow boundaries can elide parents in git log. The commit header still carries their IDs.
   const header = (await read(["cat-file", "commit", selected.id])).split("\n\n", 1)[0] ?? "";
@@ -132,8 +213,31 @@ export async function readGitHistory(git: GitHistoryRunner, request: GitHistoryR
   const parent = selected.parents[0];
 
   if (request.kind === "commit") {
-    const comparison = await run(["diff-tree", "--no-commit-id", "--root", "-r", "-M", "--no-ext-diff", "--no-textconv", "--no-color", "--raw", "--numstat", "-z", ...(parent ? [parent] : []), selected.id, "--"]);
-    if (comparison.code !== 0) return { kind: "commit", commit: selected, changes: [], truncated: false, restricted: false, comparisonError: "比较所需的父提交或文件对象不可用。" };
+    const comparison = await run([
+      "diff-tree",
+      "--no-commit-id",
+      "--root",
+      "-r",
+      "-M",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--no-color",
+      "--raw",
+      "--numstat",
+      "-z",
+      ...(parent ? [parent] : []),
+      selected.id,
+      "--",
+    ]);
+    if (comparison.code !== 0)
+      return {
+        kind: "commit",
+        commit: selected,
+        changes: [],
+        truncated: false,
+        restricted: false,
+        comparisonError: "比较所需的父提交或文件对象不可用。",
+      };
     return { kind: "commit", commit: selected, ...historyChanges(comparison.stdout, canRead) };
   }
 
@@ -142,7 +246,12 @@ export async function readGitHistory(git: GitHistoryRunner, request: GitHistoryR
   return { kind: "file", before, after };
 }
 
-export async function readHistoryBlob(run: GitHistoryRunner, revision: string | undefined, name: string, canRead: (path: string) => boolean): Promise<HistoryFileContent> {
+export async function readHistoryBlob(
+  run: GitHistoryRunner,
+  revision: string | undefined,
+  name: string,
+  canRead: (path: string) => boolean,
+): Promise<HistoryFileContent> {
   if (!canRead(name)) return { kind: "restricted" };
   if (!revision) return { kind: "absent" };
   const entry = await run(["ls-tree", "-z", revision, "--", name]);

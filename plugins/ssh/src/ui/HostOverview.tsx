@@ -13,14 +13,18 @@ import { authAvailability, authLabels, type Host } from "./host-record.js";
 
 function proxyDescription(proxy: OutboundProxySummary): string {
   if (proxy.source === "command") return "本机批准的 ProxyCommand";
-  if (proxy.name) return `${proxy.source === "inherit" ? "Vault 默认代理" : "主机指定代理"} ${proxy.name}（${proxy.protocol === "socks5" ? "SOCKS5" : "HTTP CONNECT"}）`;
+  if (proxy.name)
+    return `${proxy.source === "inherit" ? "Vault 默认代理" : "主机指定代理"} ${proxy.name}（${proxy.protocol === "socks5" ? "SOCKS5" : "HTTP CONNECT"}）`;
   return proxy.source === "inherit" ? "继承 Vault 默认，首段直连" : "按主机设置首段直连";
 }
 
 export type SshAuditEntry = { at: string; action: string; hostId: string; result?: string; detail?: string };
 export type RouteDisplayHost = Pick<Host, "id" | "name" | "host" | "port" | "user" | "jumpHostIds" | "routeDisabled">;
 
-export function resolveRoute<T extends RouteDisplayHost>(hosts: readonly T[], id: string): { chain: T[]; error?: string } {
+export function resolveRoute<T extends RouteDisplayHost>(
+  hosts: readonly T[],
+  id: string,
+): { chain: T[]; error?: string } {
   try {
     return { chain: routeForHost(new Map(hosts.map((host) => [host.id, host])), id) };
   } catch (error) {
@@ -28,7 +32,17 @@ export function resolveRoute<T extends RouteDisplayHost>(hosts: readonly T[], id
   }
 }
 
-export function RouteChain({ chain, target, hosts, menu }: { chain: readonly RouteDisplayHost[]; target: string; hosts: readonly RouteDisplayHost[]; menu?: (host: RouteDisplayHost) => ReactNode }) {
+export function RouteChain({
+  chain,
+  target,
+  hosts,
+  menu,
+}: {
+  chain: readonly RouteDisplayHost[];
+  target: string;
+  hosts: readonly RouteDisplayHost[];
+  menu?: (host: RouteDisplayHost) => ReactNode;
+}) {
   const byId = new Map(hosts.map((host) => [host.id, host]));
   const references = new Map<string, number>();
   for (const host of hosts) {
@@ -55,7 +69,13 @@ export function RouteChain({ chain, target, hosts, menu }: { chain: readonly Rou
             <code>
               {host.user}@{hostEndpoint(host)}
             </code>
-            <div className="ssh-route-tags">{host.id === target ? <Badge>目标</Badge> : shared > 0 && <Badge tone="warning">共用 · 还有 {shared} 台</Badge>}</div>
+            <div className="ssh-route-tags">
+              {host.id === target ? (
+                <Badge>目标</Badge>
+              ) : (
+                shared > 0 && <Badge tone="warning">共用 · 还有 {shared} 台</Badge>
+              )}
+            </div>
             {host.id !== target && menu && <div className="ssh-route-action">{menu(host)}</div>}
           </li>
         );
@@ -128,14 +148,32 @@ export function HostOverview({
   const { chain, error } = resolveRoute(hosts, host.id);
   const connected = state === "connected";
   const failed = state === "failed" || state === "key-changed";
-  const status = connected ? "已连接" : state === "key-changed" ? "主机密钥发生变化" : failed ? "连接失败" : state === "waiting" ? "等待核对" : state === "auth-waiting" ? "等待认证" : state === "connecting" ? "连接中" : "未连接";
+  const status = connected
+    ? "已连接"
+    : state === "key-changed"
+      ? "主机密钥发生变化"
+      : failed
+        ? "连接失败"
+        : state === "waiting"
+          ? "等待核对"
+          : state === "auth-waiting"
+            ? "等待认证"
+            : state === "connecting"
+              ? "连接中"
+              : "未连接";
   const rows: { label: string; value: ReactNode }[] = [
     { label: "地址", value: <code>{host.host}</code> },
     { label: "端口", value: <code>{host.port}</code> },
     { label: "用户名", value: host.user },
     {
       label: fingerprint ? "本次核验指纹" : "已保存指纹",
-      value: fingerprint ? <code>{fingerprint}</code> : savedFingerprints?.length ? <code>{savedFingerprints.join(" · ")}</code> : "暂无可展示的记录",
+      value: fingerprint ? (
+        <code>{fingerprint}</code>
+      ) : savedFingerprints?.length ? (
+        <code>{savedFingerprints.join(" · ")}</code>
+      ) : (
+        "暂无可展示的记录"
+      ),
     },
     {
       label: "认证",
@@ -149,7 +187,9 @@ export function HostOverview({
     { label: "版本", value: <code>{host.revision}</code> },
   ];
   if (host.tags.length) rows.push({ label: "标签", value: host.tags.join("、") });
-  const recent = audit.filter((entry) => entry.hostId === host.id && ["connect", "disconnect"].includes(entry.action)).slice(0, 6);
+  const recent = audit
+    .filter((entry) => entry.hostId === host.id && ["connect", "disconnect"].includes(entry.action))
+    .slice(0, 6);
   const terms = hostSearchTerms(query);
   const matchingHosts = hosts.filter((candidate) => matchesHostSearch(candidate, terms));
   return (
@@ -185,7 +225,11 @@ export function HostOverview({
           </Select>
         </div>
         <SearchBox value={query} onChange={setQuery} placeholder="搜索主机" />
-        <Button icon={FolderOpen} aria-label={connected ? "返回会话文件" : "打开独立文件管理"} onClick={() => (connected ? onSessionFiles(host) : onFiles(host))}>
+        <Button
+          icon={FolderOpen}
+          aria-label={connected ? "返回会话文件" : "打开独立文件管理"}
+          onClick={() => (connected ? onSessionFiles(host) : onFiles(host))}
+        >
           SFTP
         </Button>
         <Button icon={Pencil} data-testid="ssh-host-edit" onClick={() => onAction({ kind: "edit", host })}>
@@ -236,7 +280,9 @@ export function HostOverview({
           ) : (
             <>
               <RouteChain chain={chain} target={host.id} hosts={hosts} />
-              {outbound && (outbound.source === "command" || outbound.name) && <p className="muted">{proxyDescription(outbound)}</p>}
+              {outbound && (outbound.source === "command" || outbound.name) && (
+                <p className="muted">{proxyDescription(outbound)}</p>
+              )}
             </>
           )}
         </section>
@@ -259,7 +305,9 @@ export function HostOverview({
             <ul className="ssh-connection-log">
               {recent.map((entry, i) => (
                 <li key={`${entry.at}:${i}`}>
-                  <time dateTime={entry.at}>{formatVaultInstant(entry.at, zone, { seconds: true })}</time> {entry.action === "connect" ? "连接" : "断开"} · {entry.result === "ok" ? "成功" : entry.result} {entry.detail}
+                  <time dateTime={entry.at}>{formatVaultInstant(entry.at, zone, { seconds: true })}</time>{" "}
+                  {entry.action === "connect" ? "连接" : "断开"} · {entry.result === "ok" ? "成功" : entry.result}{" "}
+                  {entry.detail}
                 </li>
               ))}
             </ul>

@@ -7,7 +7,9 @@ import { CommitGraph, type LoadGitHistory } from "../src/components/CommitGraph.
 import { GitFileComparison } from "../src/components/GitFileComparison.js";
 import type { GitHistoryResponse, HistoryCommit } from "@huhu/contracts/git-history";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 let host: HTMLDivElement;
@@ -33,9 +35,22 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const base: HistoryCommit = { id: "a".repeat(40), parents: [], subject: "根提交", author: "甲", at: "2026-12-12T12:00:00Z" };
+const base: HistoryCommit = {
+  id: "a".repeat(40),
+  parents: [],
+  subject: "根提交",
+  author: "甲",
+  at: "2026-12-12T12:00:00Z",
+};
 const head = { ...base, id: "b".repeat(40), parents: [base.id], subject: "最新提交" };
-const history = { kind: "history", head: head.id, branch: null, refs: [], commits: [head, base], more: false } satisfies GitHistoryResponse;
+const history = {
+  kind: "history",
+  head: head.id,
+  branch: null,
+  refs: [],
+  commits: [head, base],
+  more: false,
+} satisfies GitHistoryResponse;
 const detail = (commit: HistoryCommit) =>
   ({
     kind: "commit",
@@ -47,11 +62,25 @@ const detail = (commit: HistoryCommit) =>
     truncated: false,
     restricted: false,
   }) satisfies GitHistoryResponse;
-const file = (text: string) => ({ kind: "file", before: { kind: "absent" }, after: { kind: "text", text } }) satisfies GitHistoryResponse;
-const show = (load: LoadGitHistory, scopeKey = "machine-1") => act(async () => root.render(<CommitGraph root="/same" source="工作区" scopeKey={scopeKey} returnLabel="返回工作区" load={load} onClose={vi.fn()} />));
+const file = (text: string) =>
+  ({ kind: "file", before: { kind: "absent" }, after: { kind: "text", text } }) satisfies GitHistoryResponse;
+const show = (load: LoadGitHistory, scopeKey = "machine-1") =>
+  act(async () =>
+    root.render(
+      <CommitGraph
+        root="/same"
+        source="工作区"
+        scopeKey={scopeKey}
+        returnLabel="返回工作区"
+        load={load}
+        onClose={vi.fn()}
+      />,
+    ),
+  );
 const click = (element: HTMLElement) => act(async () => element.click());
 const row = (id: string) => host.querySelector<HTMLButtonElement>(`[data-commit="${id}"] button`)!;
-const tab = (name: string) => [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((button) => button.textContent?.trim() === name)!;
+const tab = (name: string) =>
+  [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((button) => button.textContent?.trim() === name)!;
 
 test("首文件自动读取，改名切换传旧路径，迟到的成功结果不能覆盖当前文件", async () => {
   let release!: (data: GitHistoryResponse) => void;
@@ -116,7 +145,16 @@ test("切换提交和同路径不同机器时取消旧读取，刷新不沿用�
 });
 
 test("删除前正文与二进制、截断、受保护和不可用提示互不混用", async () => {
-  await act(async () => root.render(<GitFileComparison path="gone.md" labels={["父提交", "当前"]} before={{ kind: "text", text: "已删除" }} after={{ kind: "absent" }} />));
+  await act(async () =>
+    root.render(
+      <GitFileComparison
+        path="gone.md"
+        labels={["父提交", "当前"]}
+        before={{ kind: "text", text: "已删除" }}
+        after={{ kind: "absent" }}
+      />,
+    ),
+  );
   await click(tab("删除前"));
   expect(host.querySelector("pre")?.textContent).toBe("已删除");
   for (const [kind, hint] of [
@@ -125,7 +163,11 @@ test("删除前正文与二进制、截断、受保护和不可用提示互不�
     ["restricted", "受保护"],
     ["unavailable", "不可用"],
   ] as const) {
-    await act(async () => root.render(<GitFileComparison path="gone.md" labels={["父提交", "当前"]} before={{ kind }} after={{ kind: "absent" }} />));
+    await act(async () =>
+      root.render(
+        <GitFileComparison path="gone.md" labels={["父提交", "当前"]} before={{ kind }} after={{ kind: "absent" }} />,
+      ),
+    );
     expect(host.textContent).toContain(hint);
     expect(host.textContent).not.toContain("已删除");
     expect(host.querySelector("pre")).toBeNull();
@@ -136,7 +178,8 @@ test("选择默认预览的第二个文件后，刷新不能跟着新 HEAD 跳�
   const updated = { ...head, id: "c".repeat(40), parents: [head.id], subject: "后来提交" };
   let moved = false;
   const load: LoadGitHistory = async (request) => {
-    if (request.kind === "history") return moved ? { ...history, head: updated.id, commits: [updated, head, base] } : history;
+    if (request.kind === "history")
+      return moved ? { ...history, head: updated.id, commits: [updated, head, base] } : history;
     if (request.kind === "commit") return detail(request.id === updated.id ? updated : head);
     return file(request.id + "/" + request.path);
   };
@@ -151,9 +194,19 @@ test("选择默认预览的第二个文件后，刷新不能跟着新 HEAD 跳�
 });
 
 test("跳到下一页父提交后返回图谱，焦点落在新加载的父节点", async () => {
-  const commits = Array.from({ length: 101 }, (_, index) => ({ ...head, id: index.toString(16).padStart(40, "0"), parents: [(index + 1).toString(16).padStart(40, "0")] }));
+  const commits = Array.from({ length: 101 }, (_, index) => ({
+    ...head,
+    id: index.toString(16).padStart(40, "0"),
+    parents: [(index + 1).toString(16).padStart(40, "0")],
+  }));
   const load: LoadGitHistory = async (request) => {
-    if (request.kind === "history") return { ...history, head: commits[0]!.id, commits: commits.slice(0, request.limit), more: request.limit < commits.length };
+    if (request.kind === "history")
+      return {
+        ...history,
+        head: commits[0]!.id,
+        commits: commits.slice(0, request.limit),
+        more: request.limit < commits.length,
+      };
     if (request.kind === "commit") return detail(commits.find((entry) => entry.id === request.id)!);
     return file("正文");
   };
@@ -171,9 +224,30 @@ test("跳到下一页父提交后返回图谱，焦点落在新加载的父节�
 
 test("重开图谱在异步载入后只滚动一次，焦点留在返回入口", async () => {
   const scroll = vi.fn();
-  const load: LoadGitHistory = async (request) => (request.kind === "history" ? history : request.kind === "commit" ? detail(base) : file("正文"));
-  const selection = { scope: JSON.stringify(["machine-1", "/same", "工作区", null, null]), ref: "*", limit: 100, query: "", commit: base.id, expanded: false };
-  const render = (query: string) => act(async () => root.render(<CommitGraph root="/same" source="工作区" scopeKey="machine-1" returnLabel="返回工作区" load={load} selection={{ ...selection, query }} onClose={vi.fn()} />));
+  const load: LoadGitHistory = async (request) =>
+    request.kind === "history" ? history : request.kind === "commit" ? detail(base) : file("正文");
+  const selection = {
+    scope: JSON.stringify(["machine-1", "/same", "工作区", null, null]),
+    ref: "*",
+    limit: 100,
+    query: "",
+    commit: base.id,
+    expanded: false,
+  };
+  const render = (query: string) =>
+    act(async () =>
+      root.render(
+        <CommitGraph
+          root="/same"
+          source="工作区"
+          scopeKey="machine-1"
+          returnLabel="返回工作区"
+          load={load}
+          selection={{ ...selection, query }}
+          onClose={vi.fn()}
+        />,
+      ),
+    );
   const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
   Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scroll });
   try {

@@ -30,27 +30,30 @@ test("SSH text copies are owned by the original window and survive closing its e
   }
 });
 
-test.skipIf(process.platform === "win32")("write-back reads neither replacement links nor oversized or non-text content", () => {
-  const folder = mkdtempSync(path.join(tmpdir(), "huhu-ssh-external-editor-test-"));
-  const owner = {};
-  const drafts = new SshExternalDrafts();
-  try {
-    const local = path.join(folder, "copy.txt");
-    const { id } = drafts.create(owner, local, "original");
-    writeFileSync(local, Buffer.alloc(1024 * 1024 + 1, "a"));
-    expect(() => drafts.read(owner, id)).toThrow(/UTF-8/u);
-    writeFileSync(local, Buffer.from([255]));
-    expect(() => drafts.read(owner, id)).toThrow(/UTF-8/u);
-    rmSync(local);
-    const directory = path.join(folder, "other");
-    mkdirSync(directory);
-    const outside = path.join(directory, "other.txt");
-    writeFileSync(outside, "private local text");
-    symlinkSync(outside, local);
-    expect(() => drafts.read(owner, id)).toThrow(/无法读取/u);
-    drafts.clear();
-    expect(() => drafts.read(owner, id)).toThrow(/授权/u);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+test.skipIf(process.platform === "win32")(
+  "write-back reads neither replacement links nor oversized or non-text content",
+  () => {
+    const folder = mkdtempSync(path.join(tmpdir(), "huhu-ssh-external-editor-test-"));
+    const owner = {};
+    const drafts = new SshExternalDrafts();
+    try {
+      const local = path.join(folder, "copy.txt");
+      const { id } = drafts.create(owner, local, "original");
+      writeFileSync(local, Buffer.alloc(1024 * 1024 + 1, "a"));
+      expect(() => drafts.read(owner, id)).toThrow(/UTF-8/u);
+      writeFileSync(local, Buffer.from([255]));
+      expect(() => drafts.read(owner, id)).toThrow(/UTF-8/u);
+      rmSync(local);
+      const directory = path.join(folder, "other");
+      mkdirSync(directory);
+      const outside = path.join(directory, "other.txt");
+      writeFileSync(outside, "private local text");
+      symlinkSync(outside, local);
+      expect(() => drafts.read(owner, id)).toThrow(/无法读取/u);
+      drafts.clear();
+      expect(() => drafts.read(owner, id)).toThrow(/授权/u);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  },
+);

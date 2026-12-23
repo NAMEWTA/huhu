@@ -50,7 +50,9 @@ export function AppMenuButton({ rail = false, items = [] }: { rail?: boolean; it
       >
         {brand}
       </ContentButton>
-      {!menu?.button && <ActionMenu label="Huhu 应用菜单" anchor={trigger.current} open={open} onOpenChange={setOpen} items={items} />}
+      {!menu?.button && (
+        <ActionMenu label="Huhu 应用菜单" anchor={trigger.current} open={open} onOpenChange={setOpen} items={items} />
+      )}
     </>
   );
 }

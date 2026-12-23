@@ -30,10 +30,16 @@ export function executionReceiptIdentity(receipt: ExecutionReceipt): ExecutionRe
   return { version, receiptId, execution, payloadSha256 };
 }
 
-type ReceiptValidation = { status: "new" | "duplicate"; receipt: ExecutionReceipt; identity: ExecutionReceiptIdentity } | { status: "rejected"; reason: "invalid_receipt" | "binding_mismatch" | "receipt_conflict" };
+type ReceiptValidation =
+  | { status: "new" | "duplicate"; receipt: ExecutionReceipt; identity: ExecutionReceiptIdentity }
+  | { status: "rejected"; reason: "invalid_receipt" | "binding_mismatch" | "receipt_conflict" };
 
 /** expectedExecution 来自本地权威运行记录，recorded 来自以收到的 receiptId 查询的接收记录。 */
-export function validateExecutionReceipt(input: unknown, expectedExecution: ExecutionBinding, recorded?: ExecutionReceiptIdentity): ReceiptValidation {
+export function validateExecutionReceipt(
+  input: unknown,
+  expectedExecution: ExecutionBinding,
+  recorded?: ExecutionReceiptIdentity,
+): ReceiptValidation {
   const parsed = ExecutionReceiptSchema.safeParse(input);
   if (!parsed.success) return { status: "rejected", reason: "invalid_receipt" };
 
@@ -49,10 +55,17 @@ export function validateExecutionReceipt(input: unknown, expectedExecution: Exec
   return { status: recorded ? "duplicate" : "new", receipt, identity };
 }
 
-type ReceiptAckDecision = { status: "ack"; ack: ExecutionReceiptAck } | { status: "pending"; reason: "missing_durable_receipt" | "missing_durable_consumption" };
+type ReceiptAckDecision =
+  | { status: "ack"; ack: ExecutionReceiptAck }
+  | { status: "pending"; reason: "missing_durable_receipt" | "missing_durable_consumption" };
 
 /** 回读接收方已提交的原回执后签发 ACK。Tasks 还须回读原运行绑定及能重建投递的记录。 */
-export function createExecutionReceiptAck(receipt: ExecutionReceipt, stage: ExecutionReceiptAckStage, durableReceipt: unknown, durableConsumption?: unknown): ReceiptAckDecision {
+export function createExecutionReceiptAck(
+  receipt: ExecutionReceipt,
+  stage: ExecutionReceiptAckStage,
+  durableReceipt: unknown,
+  durableConsumption?: unknown,
+): ReceiptAckDecision {
   const identity = executionReceiptIdentity(receipt);
   const received = ExecutionReceiptSchema.safeParse(durableReceipt);
   if (!received.success || canonicalJson(executionReceiptIdentity(received.data)) !== canonicalJson(identity)) {
@@ -61,7 +74,11 @@ export function createExecutionReceiptAck(receipt: ExecutionReceipt, stage: Exec
 
   if (stage === "tasks_consumed") {
     const consumption = TasksReceiptConsumptionSchema.safeParse(durableConsumption);
-    if (!consumption.success || canonicalJson(consumption.data.execution) !== canonicalJson(identity.execution) || canonicalJson(consumption.data.delivery.receipt) !== canonicalJson(identity)) {
+    if (
+      !consumption.success ||
+      canonicalJson(consumption.data.execution) !== canonicalJson(identity.execution) ||
+      canonicalJson(consumption.data.delivery.receipt) !== canonicalJson(identity)
+    ) {
       return { status: "pending", reason: "missing_durable_consumption" };
     }
   }
@@ -70,7 +87,15 @@ export function createExecutionReceiptAck(receipt: ExecutionReceipt, stage: Exec
 }
 
 /** 在可信传输完成鉴权后，比对 ACK 与发送方仍持有的原回执及预期阶段。 */
-export function validateExecutionReceiptAck(input: unknown, expectedStage: ExecutionReceiptAckStage, expected: ExecutionReceiptIdentity): boolean {
+export function validateExecutionReceiptAck(
+  input: unknown,
+  expectedStage: ExecutionReceiptAckStage,
+  expected: ExecutionReceiptIdentity,
+): boolean {
   const parsed = ExecutionReceiptAckSchema.safeParse(input);
-  return parsed.success && parsed.data.stage === expectedStage && canonicalJson(parsed.data.receipt) === canonicalJson(expected);
+  return (
+    parsed.success &&
+    parsed.data.stage === expectedStage &&
+    canonicalJson(parsed.data.receipt) === canonicalJson(expected)
+  );
 }

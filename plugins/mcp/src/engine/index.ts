@@ -1,4 +1,10 @@
-import { bindCapability, defineCapabilityDescriptor, type CapabilityContext, type PluginEntry, canonicalJson } from "@huhu/kernel";
+import {
+  bindCapability,
+  defineCapabilityDescriptor,
+  type CapabilityContext,
+  type PluginEntry,
+  canonicalJson,
+} from "@huhu/kernel";
 import manifestFile from "../../huhu-plugin.json" with { type: "json" };
 import { randomUUID } from "node:crypto";
 import {
@@ -18,7 +24,13 @@ import { McpSourceRuntime, routeOwner, type McpSourceRuntimeOptions } from "./ru
 import { McpSourceStore } from "./store.js";
 import { MAX_MCP_SOURCES, McpSourceImport, mcpImportPreview, sourceNamespace } from "./import.js";
 import { validateCredentialHeaders, validateSourceConfiguration } from "./transport.js";
-import { clearCredential, credentialReference, McpCredentials, type McpCredentialHost, type McpCredentialMaterial } from "./credentials.js";
+import {
+  clearCredential,
+  credentialReference,
+  McpCredentials,
+  type McpCredentialHost,
+  type McpCredentialMaterial,
+} from "./credentials.js";
 import { approvalPreview, processExit, sourceView, sourcesView } from "../shared/source-view.js";
 import { McpOAuth } from "./oauth.js";
 
@@ -38,19 +50,40 @@ const sourceInput = McpSourceSchema.pick({ displayName: true, namespace: true, c
 const state = McpSourceCatalogSchema.shape.state;
 const account = z.string().trim().min(1).max(128);
 const loginId = z.strictObject({ attemptId: z.uuid() });
-const loginState = loginId.extend({ state: z.enum(["waiting", "exchanging", "complete", "cancelled", "expired", "failed"]), expiresAt: z.number() });
-const health = z.strictObject({ state, exit: processExit.nullable(), checkedAt: z.string(), diagnostic: z.string().nullable(), toolCount: revision });
+const loginState = loginId.extend({
+  state: z.enum(["waiting", "exchanging", "complete", "cancelled", "expired", "failed"]),
+  expiresAt: z.number(),
+});
+const health = z.strictObject({
+  state,
+  exit: processExit.nullable(),
+  checkedAt: z.string(),
+  diagnostic: z.string().nullable(),
+  toolCount: revision,
+});
 const policyInput = z.strictObject({
   expectedPolicyRevision: revision,
   expectedCatalogRevision: revision,
   choices: z
-    .array(z.strictObject({ sourceId: id, kind: z.enum(MCP_ENTRY_KINDS).optional(), upstreamIdentity: id, selected: z.boolean() }))
+    .array(
+      z.strictObject({
+        sourceId: id,
+        kind: z.enum(MCP_ENTRY_KINDS).optional(),
+        upstreamIdentity: id,
+        selected: z.boolean(),
+      }),
+    )
     .min(1)
     .max(2048),
 });
 const approvalInput = sourceRevision.extend({ configurationFingerprint: z.string().regex(/^[a-f0-9]{64}$/) });
 
-function descriptor<I, O>(name: keyof typeof MCP_MANAGEMENT_ACCESS, title: string, input: z.ZodType<I>, output: z.ZodType<O>) {
+function descriptor<I, O>(
+  name: keyof typeof MCP_MANAGEMENT_ACCESS,
+  title: string,
+  input: z.ZodType<I>,
+  output: z.ZodType<O>,
+) {
   const [scope, risk, defaultExposed] = MCP_MANAGEMENT_ACCESS[name];
   return defineCapabilityDescriptor({
     name,
@@ -71,10 +104,30 @@ const descriptors = {
   list: descriptor("mcp.sources.list", "列出 MCP 来源", none, sourcesView),
   get: descriptor("mcp.sources.get", "查看 MCP 来源", sourceId, sourceView),
   create: descriptor("mcp.sources.create", "添加 MCP 来源（默认停用）", sourceInput, McpSourceSchema),
-  update: descriptor("mcp.sources.update", "更新 MCP 来源配置", sourceRevision.extend(sourceInput.omit({ namespace: true }).shape), McpSourceSchema),
-  deletePreview: descriptor("mcp.sources.deletePreview", "预览 MCP 来源删除影响", sourceRevision, McpSourceDeletePreviewSchema),
-  delete: descriptor("mcp.sources.delete", "删除 MCP 来源", sourceRevision.extend({ expectedPolicyRevision: revision.optional() }), sourceId),
-  setEnabled: descriptor("mcp.sources.setEnabled", "启用或停用 MCP 来源", sourceRevision.extend({ enabled: z.boolean() }), McpSourceSchema),
+  update: descriptor(
+    "mcp.sources.update",
+    "更新 MCP 来源配置",
+    sourceRevision.extend(sourceInput.omit({ namespace: true }).shape),
+    McpSourceSchema,
+  ),
+  deletePreview: descriptor(
+    "mcp.sources.deletePreview",
+    "预览 MCP 来源删除影响",
+    sourceRevision,
+    McpSourceDeletePreviewSchema,
+  ),
+  delete: descriptor(
+    "mcp.sources.delete",
+    "删除 MCP 来源",
+    sourceRevision.extend({ expectedPolicyRevision: revision.optional() }),
+    sourceId,
+  ),
+  setEnabled: descriptor(
+    "mcp.sources.setEnabled",
+    "启用或停用 MCP 来源",
+    sourceRevision.extend({ enabled: z.boolean() }),
+    McpSourceSchema,
+  ),
   importPreview: descriptor(
     "mcp.sources.importPreview",
     "预览导入 MCP 配置",
@@ -93,7 +146,12 @@ const descriptors = {
     McpImportConfirmationSchema.refine((input) => input.selections.length <= MAX_MCP_SOURCES),
     z.strictObject({ revision, sources: z.array(McpSourceSchema) }),
   ),
-  export: descriptor("mcp.sources.export", "脱敏导出 MCP 配置", none, z.strictObject({ mcpServers: z.record(z.string(), z.record(z.string(), z.unknown())) })),
+  export: descriptor(
+    "mcp.sources.export",
+    "脱敏导出 MCP 配置",
+    none,
+    z.strictObject({ mcpServers: z.record(z.string(), z.record(z.string(), z.unknown())) }),
+  ),
   check: descriptor("mcp.sources.check", "临时检查 MCP 来源", sourceRevision, health),
   reconnect: descriptor("mcp.sources.reconnect", "重新连接 MCP 来源", sourceRevision, health),
   refresh: descriptor("mcp.sources.refresh", "刷新 MCP 目录", sourceRevision, health),
@@ -101,7 +159,12 @@ const descriptors = {
   diagnostics: descriptor("mcp.diagnostics.get", "查看 MCP 来源诊断", sourceId, sourceView),
   previewPolicy: descriptor("mcp.policy.preview", "预览外部 MCP 发布策略", policyInput, McpPublishPolicySchema),
   updatePolicy: descriptor("mcp.policy.update", "更新外部 MCP 发布策略", policyInput, McpPublishPolicySchema),
-  previewApproval: descriptor("mcp.executionApproval.preview", "核对 MCP 本机执行许可", sourceRevision, approvalPreview),
+  previewApproval: descriptor(
+    "mcp.executionApproval.preview",
+    "核对 MCP 本机执行许可",
+    sourceRevision,
+    approvalPreview,
+  ),
   confirmApproval: descriptor("mcp.executionApproval.confirm", "授予 MCP 本机执行许可", approvalInput, approvalPreview),
   revokeApproval: descriptor("mcp.executionApproval.revoke", "撤销 MCP 本机执行许可", approvalInput, approvalPreview),
   bindCredential: descriptor(
@@ -118,7 +181,14 @@ const descriptors = {
   beginOAuth: descriptor(
     "mcp.oauth.begin",
     "开始或完成 MCP OAuth 登录",
-    z.union([sourceRevision.extend({ account, clientId: z.string().trim().min(1).max(512).optional(), callbackPort: z.int().min(1024).max(65535).optional() }), loginId.extend({ callbackUrl: z.string().min(1).max(16384) })]),
+    z.union([
+      sourceRevision.extend({
+        account,
+        clientId: z.string().trim().min(1).max(512).optional(),
+        callbackPort: z.int().min(1024).max(65535).optional(),
+      }),
+      loginId.extend({ callbackUrl: z.string().min(1).max(16384) }),
+    ]),
     z.union([loginId.extend({ authorizationUrl: z.url(), expiresAt: z.number() }), loginState]),
   ),
   oauthStatus: descriptor("mcp.oauth.status", "查询 MCP OAuth 登录状态", loginId, loginState),
@@ -129,7 +199,9 @@ const descriptors = {
 export const mcpSourceDescriptors = Object.values(descriptors);
 const manifest = PluginManifestSchema.parse(manifestFile);
 
-export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { approvalPath?: string; hostId: string; credentialHost?: McpCredentialHost }): PluginEntry {
+export function createMcpSourcePlugin(
+  options: McpSourceRuntimeOptions & { approvalPath?: string; hostId: string; credentialHost?: McpCredentialHost },
+): PluginEntry {
   return {
     manifest,
     async apply(ctx, api) {
@@ -149,15 +221,30 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
         store,
         {
           ...options,
-          catalogChanged: () => api.events.publish("entity.changed", { kind: "mcp-source", id: "catalog", op: "updated" }),
+          catalogChanged: () =>
+            api.events.publish("entity.changed", { kind: "mcp-source", id: "catalog", op: "updated" }),
         },
         credentials,
       );
-      const emit = (id: string, op: "created" | "updated" | "deleted" = "updated") => api.events.publish("entity.changed", { kind: "mcp-source", id, op });
-      const present = async (source: Parameters<typeof runtime.view>[0]) => ({ ...runtime.view(source), credential: await credentials.status(source) });
-      const replaceCredential = async (source: Parameters<typeof runtime.view>[0], identity: string, material: McpCredentialMaterial | undefined, context: CapabilityContext, isCurrent = () => credentials.current(source)) => {
+      const emit = (id: string, op: "created" | "updated" | "deleted" = "updated") =>
+        api.events.publish("entity.changed", { kind: "mcp-source", id, op });
+      const present = async (source: Parameters<typeof runtime.view>[0]) => ({
+        ...runtime.view(source),
+        credential: await credentials.status(source),
+      });
+      const replaceCredential = async (
+        source: Parameters<typeof runtime.view>[0],
+        identity: string,
+        material: McpCredentialMaterial | undefined,
+        context: CapabilityContext,
+        isCurrent = () => credentials.current(source),
+      ) => {
         const staged = material && (await credentials.stage(source, identity, material, context.signal, isCurrent));
-        const next = { ...source, configuration: staged?.configuration ?? clearCredential(source.configuration), revision: source.revision + 1 };
+        const next = {
+          ...source,
+          configuration: staged?.configuration ?? clearCredential(source.configuration),
+          revision: source.revision + 1,
+        };
         try {
           await store.change(
             context,
@@ -203,7 +290,12 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
         if (source.revision !== expectedRevision) throw errors.versionConflict(String(source.revision));
         return source;
       };
-      const probe = async (context: CapabilityContext, input: z.infer<typeof sourceRevision>, reconnect: boolean, useLive: boolean) => {
+      const probe = async (
+        context: CapabilityContext,
+        input: z.infer<typeof sourceRevision>,
+        reconnect: boolean,
+        useLive: boolean,
+      ) => {
         const source = getChecked(input);
         store.files.assertWritable();
         context.signal.throwIfAborted();
@@ -211,7 +303,13 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
         if (reconnect) runtime.invalidate(source.sourceId);
         const result = await runtime.check(source, context.signal, useLive);
         emit(source.sourceId);
-        return { state: result.state, exit: result.exit ?? null, checkedAt: result.checkedAt, diagnostic: result.diagnostic, toolCount: result.state === "ready" ? result.entries.filter((entry) => entry.kind === "tool").length : 0 };
+        return {
+          state: result.state,
+          exit: result.exit ?? null,
+          checkedAt: result.checkedAt,
+          diagnostic: result.diagnostic,
+          toolCount: result.state === "ready" ? result.entries.filter((entry) => entry.kind === "tool").length : 0,
+        };
       };
       const preview = (input: z.infer<typeof sourceRevision>) => {
         const source = getChecked(input);
@@ -225,11 +323,19 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
         emit(input.sourceId);
         return preview(input);
       };
-      const nextPolicy = (data: ReturnType<McpSourceStore["read"]>["data"], input: z.infer<typeof policyInput>, reserveNames = false) => {
+      const nextPolicy = (
+        data: ReturnType<McpSourceStore["read"]>["data"],
+        input: z.infer<typeof policyInput>,
+        reserveNames = false,
+      ) => {
         const catalog = runtime.catalogView();
-        if (data.policy.revision !== input.expectedPolicyRevision) throw errors.versionConflict(String(data.policy.revision));
-        if (catalog.catalogRevision !== input.expectedCatalogRevision) throw errors.versionConflict(String(catalog.catalogRevision));
-        const index = new Map(data.policy.selected.map((entry) => [routeOwner(entry.sourceId, entry.kind, entry.upstreamIdentity), entry]));
+        if (data.policy.revision !== input.expectedPolicyRevision)
+          throw errors.versionConflict(String(data.policy.revision));
+        if (catalog.catalogRevision !== input.expectedCatalogRevision)
+          throw errors.versionConflict(String(catalog.catalogRevision));
+        const index = new Map(
+          data.policy.selected.map((entry) => [routeOwner(entry.sourceId, entry.kind, entry.upstreamIdentity), entry]),
+        );
         const seen = new Set<string>();
         for (const { sourceId, kind = "tool", upstreamIdentity, selected } of input.choices) {
           if (sourceId === "builtin") throw errors.invalidInput("内置条目请通过能力网关授权");
@@ -237,7 +343,9 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
           if (seen.has(key)) throw errors.invalidInput("发布选择包含重复工具");
           seen.add(key);
           if (selected) {
-            const entry = catalog.entries.find((item) => item.sourceId === sourceId && item.kind === kind && item.upstreamIdentity === upstreamIdentity);
+            const entry = catalog.entries.find(
+              (item) => item.sourceId === sourceId && item.kind === kind && item.upstreamIdentity === upstreamIdentity,
+            );
             if (!entry) throw errors.notFound("当前目录中没有该条目");
             if (
               (kind === "tool" && options.isBuiltinName(entry.publicKey)) ||
@@ -253,23 +361,38 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
             index.set(key, { sourceId, upstreamIdentity, kind });
           } else index.delete(key);
         }
-        return { revision: data.policy.revision + 1, catalogRevision: catalog.catalogRevision, selected: [...index.values()] };
+        return {
+          revision: data.policy.revision + 1,
+          catalogRevision: catalog.catalogRevision,
+          selected: [...index.values()],
+        };
       };
       api.defineCapability(
         bindCapability(descriptors.list, async () => {
           const { data, rejectedCount } = store.read();
-          return { revision: data.revision, rejectedCount, sources: await Promise.all(data.sources.map(present)), readOnly: store.files.readOnly, credentialHostAvailable: credentials.available };
+          return {
+            revision: data.revision,
+            rejectedCount,
+            sources: await Promise.all(data.sources.map(present)),
+            readOnly: store.files.readOnly,
+            credentialHostAvailable: credentials.available,
+          };
         }),
       );
       api.defineCapability(bindCapability(descriptors.get, (_context, input) => present(store.source(input.sourceId))));
-      api.defineCapability(bindCapability(descriptors.diagnostics, (_context, input) => present(store.source(input.sourceId))));
+      api.defineCapability(
+        bindCapability(descriptors.diagnostics, (_context, input) => present(store.source(input.sourceId))),
+      );
       api.defineCapability(
         bindCapability(descriptors.create, async (context, input) => {
           validateSourceConfiguration(input.configuration);
           const source = { ...input, sourceId: randomUUID(), enabled: false, revision: 1 };
           await store.change(context, (data) => {
             if (data.sources.length >= MAX_MCP_SOURCES) throw errors.invalidInput("MCP 来源总数已达上限");
-            if (Object.hasOwn(data.namespaces, source.namespace) || data.sources.some(({ displayName }) => displayName === source.displayName)) {
+            if (
+              Object.hasOwn(data.namespaces, source.namespace) ||
+              data.sources.some(({ displayName }) => displayName === source.displayName)
+            ) {
               throw errors.nameConflict(source.namespace);
             }
             data.namespaces[source.namespace] = source.sourceId;
@@ -283,13 +406,19 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
         bindCapability(descriptors.update, async (context, input) => {
           const previous = getChecked(input);
           const priorRef = credentialReference(previous);
-          const retainsCredential = !!priorRef && canonicalJson(previous.configuration) === canonicalJson(input.configuration);
+          const retainsCredential =
+            !!priorRef && canonicalJson(previous.configuration) === canonicalJson(input.configuration);
           const configuration = retainsCredential ? previous.configuration : clearCredential(input.configuration);
           if (!retainsCredential) validateSourceConfiguration(configuration);
           const changed = canonicalJson(previous.configuration) !== canonicalJson(configuration);
           const next = { ...previous, displayName: input.displayName, configuration, revision: previous.revision + 1 };
           await store.change(context, (data) => {
-            if (data.sources.some((source) => source.sourceId !== input.sourceId && source.displayName === next.displayName)) throw errors.nameConflict(next.displayName);
+            if (
+              data.sources.some(
+                (source) => source.sourceId !== input.sourceId && source.displayName === next.displayName,
+              )
+            )
+              throw errors.nameConflict(next.displayName);
             if (changed) data.connectionRevisions[input.sourceId] = (data.connectionRevisions[input.sourceId] ?? 0) + 1;
             data.sources = data.sources.map((source) => (source.sourceId === input.sourceId ? next : source));
           });
@@ -320,7 +449,8 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
             }
             data.sources = data.sources.filter(({ sourceId }) => sourceId !== input.sourceId);
             const selected = data.policy.selected.filter(({ sourceId }) => sourceId !== input.sourceId);
-            if (selected.length !== data.policy.selected.length) data.policy = { ...data.policy, revision: data.policy.revision + 1, selected };
+            if (selected.length !== data.policy.selected.length)
+              data.policy = { ...data.policy, revision: data.policy.revision + 1, selected };
           });
           runtime.invalidate(input.sourceId, true);
           oauth.cancelSource(input.sourceId);
@@ -347,14 +477,26 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
         }),
       );
       api.defineCapability(bindCapability(descriptors.check, (context, input) => probe(context, input, false, false)));
-      api.defineCapability(bindCapability(descriptors.importPreview, (context, input) => importer.preview(context, input.text)));
-      api.defineCapability(bindCapability(descriptors.importCancel, (context, input) => importer.cancel(context, input.previewId)));
-      api.defineCapability(bindCapability(descriptors.importCommit, (context, input) => importer.commit(context, input)));
+      api.defineCapability(
+        bindCapability(descriptors.importPreview, (context, input) => importer.preview(context, input.text)),
+      );
+      api.defineCapability(
+        bindCapability(descriptors.importCancel, (context, input) => importer.cancel(context, input.previewId)),
+      );
+      api.defineCapability(
+        bindCapability(descriptors.importCommit, (context, input) => importer.commit(context, input)),
+      );
       api.defineCapability(bindCapability(descriptors.export, () => importer.export()));
       api.defineCapability(bindCapability(descriptors.refresh, (context, input) => probe(context, input, false, true)));
-      api.defineCapability(bindCapability(descriptors.reconnect, (context, input) => probe(context, input, true, true)));
-      api.defineCapability(bindCapability(descriptors.catalog, (_context, input) => runtime.catalogView(input.sourceId)));
-      api.defineCapability(bindCapability(descriptors.previewPolicy, (_context, input) => nextPolicy(store.read().data, input)));
+      api.defineCapability(
+        bindCapability(descriptors.reconnect, (context, input) => probe(context, input, true, true)),
+      );
+      api.defineCapability(
+        bindCapability(descriptors.catalog, (_context, input) => runtime.catalogView(input.sourceId)),
+      );
+      api.defineCapability(
+        bindCapability(descriptors.previewPolicy, (_context, input) => nextPolicy(store.read().data, input)),
+      );
       api.defineCapability(
         bindCapability(descriptors.updatePolicy, async (context, input) => {
           const written = await store.change(
@@ -363,7 +505,8 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
               data.policy = nextPolicy(data, input, true);
             },
             () => {
-              if (input.expectedCatalogRevision !== runtime.catalogRevision) throw errors.versionConflict(String(runtime.catalogRevision));
+              if (input.expectedCatalogRevision !== runtime.catalogRevision)
+                throw errors.versionConflict(String(runtime.catalogRevision));
             },
           );
           runtime.publicationChanged();
@@ -372,8 +515,12 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
         }),
       );
       api.defineCapability(bindCapability(descriptors.previewApproval, (_context, input) => preview(input)));
-      api.defineCapability(bindCapability(descriptors.confirmApproval, (context, input) => approve(context, input, true)));
-      api.defineCapability(bindCapability(descriptors.revokeApproval, (context, input) => approve(context, input, false)));
+      api.defineCapability(
+        bindCapability(descriptors.confirmApproval, (context, input) => approve(context, input, true)),
+      );
+      api.defineCapability(
+        bindCapability(descriptors.revokeApproval, (context, input) => approve(context, input, false)),
+      );
       api.defineCapability(
         bindCapability(descriptors.bindCredential, async (context, input) => {
           const source = getChecked(input);
@@ -383,7 +530,9 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
           const headers = { [input.header]: input.value };
           validateCredentialHeaders(headers);
           oauth.cancelSource(input.sourceId);
-          return present(await replaceCredential(source, input.account, { kind: "remote", headers, query: "" }, context));
+          return present(
+            await replaceCredential(source, input.account, { kind: "remote", headers, query: "" }, context),
+          );
         }),
       );
       const unlink = async (context: CapabilityContext, input: z.infer<typeof sourceRevision>) => {
@@ -395,15 +544,27 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
       api.defineCapability(
         bindCapability(descriptors.logoutOAuth, async (context, input) => {
           const source = getChecked(input);
-          if (source.configuration.transport !== "streamable-http" || source.configuration.authentication.kind !== "oauth") throw errors.invalidInput("来源未配置 OAuth");
+          if (
+            source.configuration.transport !== "streamable-http" ||
+            source.configuration.authentication.kind !== "oauth"
+          )
+            throw errors.invalidInput("来源未配置 OAuth");
           return unlink(context, input);
         }),
       );
       api.defineCapability(
-        bindCapability(descriptors.beginOAuth, async (context, input) => ("callbackUrl" in input ? oauth.complete(context, input.attemptId, input.callbackUrl) : oauth.begin(getChecked(input), input.account, context, input))),
+        bindCapability(descriptors.beginOAuth, async (context, input) =>
+          "callbackUrl" in input
+            ? oauth.complete(context, input.attemptId, input.callbackUrl)
+            : oauth.begin(getChecked(input), input.account, context, input),
+        ),
       );
-      api.defineCapability(bindCapability(descriptors.oauthStatus, (context, input) => oauth.status(context, input.attemptId)));
-      api.defineCapability(bindCapability(descriptors.cancelOAuth, (context, input) => oauth.cancel(context, input.attemptId)));
+      api.defineCapability(
+        bindCapability(descriptors.oauthStatus, (context, input) => oauth.status(context, input.attemptId)),
+      );
+      api.defineCapability(
+        bindCapability(descriptors.cancelOAuth, (context, input) => oauth.cancel(context, input.attemptId)),
+      );
     },
   };
 }

@@ -1,6 +1,14 @@
 import enginePackage from "../package.json" with { type: "json" };
 import { createEnginePublicHost } from "./public-host.js";
-import { McpSessionResources, startEngineServer, type Dispatcher, type EventBus, type ExternalMcpTools, type KnowledgeAccessGate, type RunningServer } from "@huhu/kernel";
+import {
+  McpSessionResources,
+  startEngineServer,
+  type Dispatcher,
+  type EventBus,
+  type ExternalMcpTools,
+  type KnowledgeAccessGate,
+  type RunningServer,
+} from "@huhu/kernel";
 import { MCP_SOURCES_SERVICE } from "@huhu/plugin-mcp/engine";
 import type { EngineMode } from "@huhu/vault";
 import type { BuiltinEngineContext } from "./builtin-engine-registry.js";
@@ -15,13 +23,27 @@ export function createBootTransport(
   opts: { webAssetsDir?: string; lifecycle?: { mode: EngineMode }; port?: number },
   defer: (fn: () => void | Promise<void>) => void,
 ) {
-  const { vault, tokens, registry, plugins, getService, mcpListener, mcpVaultInstance, gatewayTokens, mcpRegistries, taskMcp } = context;
+  const {
+    vault,
+    tokens,
+    registry,
+    plugins,
+    getService,
+    mcpListener,
+    mcpVaultInstance,
+    gatewayTokens,
+    mcpRegistries,
+    taskMcp,
+  } = context;
   const mcpOptions = {
     mcpHttp: { enabled: () => mcpListener.enabled() && plugins.isEnabled("mcp") },
     externalMcpTools: () => (plugins.isEnabled("mcp") ? getService<ExternalMcpTools>(MCP_SOURCES_SERVICE) : undefined),
     mcpSignal: () => gatewayTokens.mcpSignal(),
     vaultInstance: mcpVaultInstance,
-    ...(!vault.files.readOnly && context.hasRootIdentity && { mcpRecovery: { directory: vault.runtimeDir, generation: () => gatewayTokens.mcpRecoveryGeneration() } }),
+    ...(!vault.files.readOnly &&
+      context.hasRootIdentity && {
+        mcpRecovery: { directory: vault.runtimeDir, generation: () => gatewayTokens.mcpRecoveryGeneration() },
+      }),
     dispatcher: real,
     registry,
     events,
@@ -50,7 +72,9 @@ export function createBootTransport(
     let server: RunningServer;
     const terminal: NonNullable<Parameters<typeof startEngineServer>[0]["terminal"]> = (id, ws, options) => {
       if (id.startsWith("hc-terminal-") && !options.allowHandoff) return false;
-      const bridge = getService<(i: string, w: typeof ws, x: typeof options) => Promise<boolean>>(id.startsWith("ssh-") ? "terminalBridge:ssh" : "terminalBridge:homecli");
+      const bridge = getService<(i: string, w: typeof ws, x: typeof options) => Promise<boolean>>(
+        id.startsWith("ssh-") ? "terminalBridge:ssh" : "terminalBridge:homecli",
+      );
       return bridge ? bridge(id, ws, options) : false;
     };
     const port = mcpListener.port ?? opts.port;
@@ -66,7 +90,9 @@ export function createBootTransport(
       mcpListener.bound(server.port);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "EADDRINUSE") {
-        throw Object.assign(new Error(`Engine 无法使用本机端口 ${port}，该端口已被占用`, { cause: error }), { code: "EADDRINUSE" });
+        throw Object.assign(new Error(`Engine 无法使用本机端口 ${port}，该端口已被占用`, { cause: error }), {
+          code: "EADDRINUSE",
+        });
       }
       throw error;
     }

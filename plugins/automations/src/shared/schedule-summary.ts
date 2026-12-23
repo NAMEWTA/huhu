@@ -14,7 +14,13 @@ function scheduleLabel(expression: string): string {
   if (interval !== null) return `每 ${interval} 分钟`;
   const minuteStep = /^\*\/(\d+) \* \* \* \*$/.exec(cron);
   const hourStep = /^0 \*\/(\d+) \* \* \*$/.exec(cron);
-  const minutes = minuteStep ? Number(minuteStep[1]) : hourStep ? 60 * Number(hourStep[1]) : cron === "0 * * * *" ? 60 : 0;
+  const minutes = minuteStep
+    ? Number(minuteStep[1])
+    : hourStep
+      ? 60 * Number(hourStep[1])
+      : cron === "0 * * * *"
+        ? 60
+        : 0;
   if (isCronInterval(minutes) && (!minuteStep || minutes < 60)) return `每 ${minutes} 分钟`;
 
   const at = /^(\d{1,2}) (\d{1,2}) \* \* (\*|1-5|[0-6](?:,[0-6])*)$/.exec(cron);
@@ -62,5 +68,7 @@ export function projectedScheduleSummary(policy: PlanFieldPolicy, zone: string):
   const schedule = PlanScheduleSchema.safeParse(visible);
   if (schedule.success) return describeSchedule(schedule.data, zone);
   const kind = visible["kind"];
-  return typeof kind === "string" && Object.hasOwn(kindLabels, kind) ? kindLabels[kind as keyof typeof kindLabels] : "计划";
+  return typeof kind === "string" && Object.hasOwn(kindLabels, kind)
+    ? kindLabels[kind as keyof typeof kindLabels]
+    : "计划";
 }

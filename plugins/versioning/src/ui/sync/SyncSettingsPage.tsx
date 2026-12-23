@@ -9,7 +9,13 @@ import type { Cfg, SyncStatus } from "./types.js";
 import type { GitPlanRevisions } from "../../engine/sync-plans.js";
 import type { GitAuthSummary } from "../../engine/remote-auth.js";
 
-type ScheduleDraft = { mode: Cfg["mode"]; pullSec: string; pushSec: string; revisions: GitPlanRevisions; revision: string | undefined };
+type ScheduleDraft = {
+  mode: Cfg["mode"];
+  pullSec: string;
+  pushSec: string;
+  revisions: GitPlanRevisions;
+  revision: string | undefined;
+};
 const intervalPresets = [1, 5, 10, 15, 30, 60];
 
 /** 同步设置页（versioning 插件）：远端、分支、凭据、同步模式、间隔与排除规则。状态、预览与执行留在版本模块的同步页。 */
@@ -27,7 +33,15 @@ export function SyncSettingsPage({ onNavigate }: Pick<ModuleProps, "onNavigate">
   return <SyncSettingsForm cfg={cfg.data} status={status.data} onNavigate={onNavigate} />;
 }
 
-function SyncSettingsForm({ cfg, status, onNavigate }: { cfg: Cfg; status: SyncStatus | undefined; onNavigate: ModuleProps["onNavigate"] }) {
+function SyncSettingsForm({
+  cfg,
+  status,
+  onNavigate,
+}: {
+  cfg: Cfg;
+  status: SyncStatus | undefined;
+  onNavigate: ModuleProps["onNavigate"];
+}) {
   const engine = useEngine();
   const call = useCall();
   const [remote, setRemote] = useState(cfg.remote);
@@ -43,7 +57,11 @@ function SyncSettingsForm({ cfg, status, onNavigate }: { cfg: Cfg; status: SyncS
   const intervalOptions = useId();
   // The write receipt is available even while the "sync.get" observer is still rendering the old config.
   const currentConfig = authRetry ?? cfg;
-  const base = { mode: currentConfig.mode, pullSec: String(currentConfig.pullIntervalSec), pushSec: String(currentConfig.pushIntervalSec) };
+  const base = {
+    mode: currentConfig.mode,
+    pullSec: String(currentConfig.pullIntervalSec),
+    pushSec: String(currentConfig.pushIntervalSec),
+  };
   const { mode, pullSec, pushSec } = schedule ?? base;
   const updateSchedule = (patch: Partial<typeof base>) =>
     setSchedule((previous) => ({
@@ -66,10 +84,20 @@ function SyncSettingsForm({ cfg, status, onNavigate }: { cfg: Cfg; status: SyncS
   const readOnly = status?.name === "read-only";
   const authenticates = canConfigureAuth(remote.trim());
   const desktop = Boolean(host());
-  const combinedAuth = desktop && authenticates && (cfg.remote !== remote.trim() || authRetry !== null || (busy && Boolean(username || token)));
+  const combinedAuth =
+    desktop &&
+    authenticates &&
+    (cfg.remote !== remote.trim() || authRetry !== null || (busy && Boolean(username || token)));
   const hasCredentials = combinedAuth && Boolean(username || token);
   const validCredentials = Boolean(username.trim() && token);
-  const canSave = (dirty || hasCredentials) && !busy && !readOnly && Boolean(remote.trim() && branch.trim()) && (mode === "off" || okSec(pullSec)) && (mode !== "full" || okSec(pushSec)) && (!hasCredentials || validCredentials);
+  const canSave =
+    (dirty || hasCredentials) &&
+    !busy &&
+    !readOnly &&
+    Boolean(remote.trim() && branch.trim()) &&
+    (mode === "off" || okSec(pullSec)) &&
+    (mode !== "full" || okSec(pushSec)) &&
+    (!hasCredentials || validCredentials);
 
   async function save() {
     if (!canSave || pending.current) return;
@@ -80,7 +108,9 @@ function SyncSettingsForm({ cfg, status, onNavigate }: { cfg: Cfg; status: SyncS
       ? await call<Cfg>("sync.update", {
           remote: remote.trim(),
           branch: branch.trim(),
-          ...((schedule ? schedule.revision : cfg.revision) && { expectedRevision: schedule ? schedule.revision : cfg.revision }),
+          ...((schedule ? schedule.revision : cfg.revision) && {
+            expectedRevision: schedule ? schedule.revision : cfg.revision,
+          }),
           ...(schedule && {
             expectedPlans: schedule.revisions,
             ...(mode !== cfg.mode && { mode }),
@@ -104,8 +134,17 @@ function SyncSettingsForm({ cfg, status, onNavigate }: { cfg: Cfg; status: SyncS
       if (hasCredentials) {
         try {
           const current = await engine.call<GitAuthSummary>("sync.auth.get", { remote: r.data.remote });
-          const credential = { action: "replace", username: username.trim(), token, ...(current.state === "needs-reconfiguration" && { reconfigure: true }) };
-          const saved = await call<GitAuthSummary>("sync.auth.configure", { remote: r.data.remote, expectedRevision: current.revision, credential });
+          const credential = {
+            action: "replace",
+            username: username.trim(),
+            token,
+            ...(current.state === "needs-reconfiguration" && { reconfigure: true }),
+          };
+          const saved = await call<GitAuthSummary>("sync.auth.configure", {
+            remote: r.data.remote,
+            expectedRevision: current.revision,
+            credential,
+          });
           if (!saved.ok) throw new Error(t.sync.credentialSaveError);
           setUsername("");
           setToken("");
@@ -153,7 +192,14 @@ function SyncSettingsForm({ cfg, status, onNavigate }: { cfg: Cfg; status: SyncS
               />
             </SettingsRow>
             <SettingsRow label title={t.sync.branch}>
-              <input className="hu-input" data-testid="sync-branch" disabled={busy || readOnly} value={branch} onChange={(e) => setBranch(e.target.value)} required />
+              <input
+                className="hu-input"
+                data-testid="sync-branch"
+                disabled={busy || readOnly}
+                value={branch}
+                onChange={(e) => setBranch(e.target.value)}
+                required
+              />
             </SettingsRow>
             {combinedAuth ? (
               <fieldset className="hu-sync-fields" disabled={busy || readOnly} data-testid="sync-auth-with-remote">
@@ -168,7 +214,15 @@ function SyncSettingsForm({ cfg, status, onNavigate }: { cfg: Cfg; status: SyncS
               <legend>{t.sync.mode}</legend>
               <div role="radiogroup" aria-label={t.sync.mode} className="hu-sync-actions">
                 {(["off", "follow", "full"] as const).map((m) => (
-                  <Button key={m} type="button" role="radio" aria-checked={mode === m} variant={mode === m ? "primary" : "secondary"} data-testid={`sync-mode-${m}`} onClick={() => updateSchedule({ mode: m })}>
+                  <Button
+                    key={m}
+                    type="button"
+                    role="radio"
+                    aria-checked={mode === m}
+                    variant={mode === m ? "primary" : "secondary"}
+                    data-testid={`sync-mode-${m}`}
+                    onClick={() => updateSchedule({ mode: m })}
+                  >
                     {t.sync.modes[m]}
                   </Button>
                 ))}
@@ -224,14 +278,36 @@ function SyncSettingsForm({ cfg, status, onNavigate }: { cfg: Cfg; status: SyncS
             ) : null}
             {!cfg.periodics ? <p role="status">周期计划服务暂不可用。</p> : null}
             <div className="hu-sync-actions">
-              {cfg.periodics?.pull && cfg.periodics.pull.state !== "retired" && <AutomationPlanLink planId={cfg.periodics.pull.planId} onNavigate={onNavigate} label="管理 Git 拉取计划" />}
-              {cfg.periodics?.sync && cfg.periodics.sync.state !== "retired" && <AutomationPlanLink planId={cfg.periodics.sync.planId} onNavigate={onNavigate} label="管理 Git 同步计划" />}
+              {cfg.periodics?.pull && cfg.periodics.pull.state !== "retired" && (
+                <AutomationPlanLink
+                  planId={cfg.periodics.pull.planId}
+                  onNavigate={onNavigate}
+                  label="管理 Git 拉取计划"
+                />
+              )}
+              {cfg.periodics?.sync && cfg.periodics.sync.state !== "retired" && (
+                <AutomationPlanLink
+                  planId={cfg.periodics.sync.planId}
+                  onNavigate={onNavigate}
+                  label="管理 Git 同步计划"
+                />
+              )}
             </div>
           </SettingsGroup>
         </div>
-        <SettingsGroup title="排除规则" description="默认排除记忆、证据、核心索引和技能草案。去掉这些规则后，遗忘只能清理本机，无法撤回已经推送的远端副本。">
+        <SettingsGroup
+          title="排除规则"
+          description="默认排除记忆、证据、核心索引和技能草案。去掉这些规则后，遗忘只能清理本机，无法撤回已经推送的远端副本。"
+        >
           <SettingsRow label title={t.sync.exclude}>
-            <textarea className="hu-input" data-testid="sync-exclude" rows={5} disabled={busy || readOnly} value={exclude} onChange={(e) => setExclude(e.target.value)} />
+            <textarea
+              className="hu-input"
+              data-testid="sync-exclude"
+              rows={5}
+              disabled={busy || readOnly}
+              value={exclude}
+              onChange={(e) => setExclude(e.target.value)}
+            />
           </SettingsRow>
         </SettingsGroup>
         <div className="hu-sync-actions">
@@ -239,14 +315,20 @@ function SyncSettingsForm({ cfg, status, onNavigate }: { cfg: Cfg; status: SyncS
             {t.sync.save}
           </Button>
           {msg ? (
-            <div role={msg.tone === "error" ? "alert" : "status"} className={msg.tone === "error" ? "hu-overdue" : undefined} data-testid="sync-message">
+            <div
+              role={msg.tone === "error" ? "alert" : "status"}
+              className={msg.tone === "error" ? "hu-overdue" : undefined}
+              data-testid="sync-message"
+            >
               {msg.text}
             </div>
           ) : null}
         </div>
       </form>
       {authenticates && !desktop ? <p role="status">{t.sync.credentialDesktop}</p> : null}
-      {authenticates && desktop && !combinedAuth ? <GitAuthPanel key={cfg.remote} remote={cfg.remote} readOnly={readOnly} /> : null}
+      {authenticates && desktop && !combinedAuth ? (
+        <GitAuthPanel key={cfg.remote} remote={cfg.remote} readOnly={readOnly} />
+      ) : null}
     </div>
   );
 }

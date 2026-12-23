@@ -39,7 +39,13 @@ export class ForwardRuns {
 
   save(input: SaveForward, signal: AbortSignal, scope?: ForwardRuleScope, assertCurrent?: () => void) {
     return this.serial(async () => {
-      const saved = await this.rules.save(input, signal, (old) => this.stopRule(old), scope && this.inactiveScope(scope), assertCurrent);
+      const saved = await this.rules.save(
+        input,
+        signal,
+        (old) => this.stopRule(old),
+        scope && this.inactiveScope(scope),
+        assertCurrent,
+      );
       this.runs.delete(saved.id);
       return saved;
     });
@@ -47,7 +53,12 @@ export class ForwardRuns {
 
   delete(input: ForwardRevision, signal: AbortSignal, scope?: ForwardRuleScope) {
     return this.serial(async () => {
-      const result = await this.rules.delete(input, signal, (old) => this.stopRule(old), scope && this.inactiveScope(scope));
+      const result = await this.rules.delete(
+        input,
+        signal,
+        (old) => this.stopRule(old),
+        scope && this.inactiveScope(scope),
+      );
       this.runs.delete(input.id);
       return result;
     });
@@ -57,7 +68,8 @@ export class ForwardRuns {
     return (rule) => {
       scope(rule);
       const run = this.runs.get(rule.id);
-      if (run && (live.has(run.view.state) || run.view.state === "interrupted" || run.lease)) throw errors.permissionDenied("转发规则仍在使用");
+      if (run && (live.has(run.view.state) || run.view.state === "interrupted" || run.lease))
+        throw errors.permissionDenied("转发规则仍在使用");
     };
   }
 
@@ -76,10 +88,23 @@ export class ForwardRuns {
         return this.snapshot(previous);
       }
       const resume = mode !== "start";
-      if (resume ? !rule.resume || previous?.view.state !== "interrupted" : previous?.view.state === "interrupted") throw errors.invalidInput("请使用当前规则允许的启动或恢复操作");
-      if ([...this.runs.values()].filter((run) => live.has(run.view.state)).length >= 32) throw errors.invalidInput("最多允许运行 32 条转发规则");
-      const view: ForwardRun = { id: randomUUID(), ruleId: rule.id, revision: rule.revision, state: "starting", ...empty };
-      const run: Run = { view, rule, abort: new AbortController(), ...(resume && previous?.routeIdentity && { routeIdentity: previous.routeIdentity }) };
+      if (resume ? !rule.resume || previous?.view.state !== "interrupted" : previous?.view.state === "interrupted")
+        throw errors.invalidInput("请使用当前规则允许的启动或恢复操作");
+      if ([...this.runs.values()].filter((run) => live.has(run.view.state)).length >= 32)
+        throw errors.invalidInput("最多允许运行 32 条转发规则");
+      const view: ForwardRun = {
+        id: randomUUID(),
+        ruleId: rule.id,
+        revision: rule.revision,
+        state: "starting",
+        ...empty,
+      };
+      const run: Run = {
+        view,
+        rule,
+        abort: new AbortController(),
+        ...(resume && previous?.routeIdentity && { routeIdentity: previous.routeIdentity }),
+      };
       this.runs.set(rule.id, run);
       this.changed(rule.id);
       run.task = this.launch(run, mode === "scheduled-resume" ? signal : undefined);
@@ -144,12 +169,19 @@ export class ForwardRuns {
     const report = (status: ConnectionStatus) => {
       if (abort.signal.aborted) return;
       if (status.state === "waiting") this.update(run, { state: "waiting", prompt: status.prompt });
-      else if (status.state === "key-changed") this.update(run, { state: "starting", prompt: status.prompt, message: "主机密钥发生变化，已拒绝连接" });
+      else if (status.state === "key-changed")
+        this.update(run, { state: "starting", prompt: status.prompt, message: "主机密钥发生变化，已拒绝连接" });
       else this.update(run, { state: "starting", prompt: undefined });
     };
     try {
       abort.signal.throwIfAborted();
-      const lease = await this.manager.acquireForward(rule.hostId, rule.boundTarget, abort.signal, report, run.routeIdentity);
+      const lease = await this.manager.acquireForward(
+        rule.hostId,
+        rule.boundTarget,
+        abort.signal,
+        report,
+        run.routeIdentity,
+      );
       run.lease = lease;
       abort.signal.throwIfAborted();
       run.routeIdentity = lease.routeIdentity;
@@ -159,7 +191,11 @@ export class ForwardRuns {
           const phase = run.view.state;
           if (phase !== "running" && phase !== "stop-failed") return;
           await this.close(run);
-          this.update(run, { state: phase === "running" && rule.resume ? "interrupted" : "stopped", listener: undefined, message: "原 SSH 连接或跳板已断开，监听已释放" });
+          this.update(run, {
+            state: phase === "running" && rule.resume ? "interrupted" : "stopped",
+            listener: undefined,
+            message: "原 SSH 连接或跳板已断开，监听已释放",
+          });
         }).catch(() => undefined);
       };
       lease.client.once("close", disconnected);
@@ -181,9 +217,19 @@ export class ForwardRuns {
       try {
         await this.close(run);
         if (stopping()) return;
-        this.update(run, cancelled() ? { state: "interrupted", prompt: undefined, listener: undefined, message: "自动恢复已取消" } : { state: "failed", message: reason(error) });
+        this.update(
+          run,
+          cancelled()
+            ? { state: "interrupted", prompt: undefined, listener: undefined, message: "自动恢复已取消" }
+            : { state: "failed", message: reason(error) },
+        );
       } catch (cleanup) {
-        if (!stopping()) this.update(run, { state: "stop-failed", prompt: undefined, message: `${cancelled() ? "自动恢复已取消" : reason(error)}。${reason(cleanup)}` });
+        if (!stopping())
+          this.update(run, {
+            state: "stop-failed",
+            prompt: undefined,
+            message: `${cancelled() ? "自动恢复已取消" : reason(error)}。${reason(cleanup)}`,
+          });
       }
     } finally {
       transferLifetime();

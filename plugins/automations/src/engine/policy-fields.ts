@@ -22,14 +22,38 @@ const scheduleFields = {
   once: [{ ...required, path: "trigger.at", label: "执行时间", kind: "instant" }],
   interval: [
     { ...required, path: "trigger.every", label: "运行频率", kind: "number", min: 1, step: 1 },
-    { ...required, path: "trigger.unit", label: "频率单位", kind: "enum", choices: PlanIntervalUnitSchema.options.map((value, index) => ({ value, label: ["秒", "分钟", "小时"][index]! })) },
+    {
+      ...required,
+      path: "trigger.unit",
+      label: "频率单位",
+      kind: "enum",
+      choices: PlanIntervalUnitSchema.options.map((value, index) => ({ value, label: ["秒", "分钟", "小时"][index]! })),
+    },
   ],
   calendar: [
-    { ...required, path: "trigger.frequency", label: "周期", kind: "enum", choices: PlanCalendarFrequencySchema.options.map((value, index) => ({ value, label: ["每天", "每周", "每月"][index]! })) },
+    {
+      ...required,
+      path: "trigger.frequency",
+      label: "周期",
+      kind: "enum",
+      choices: PlanCalendarFrequencySchema.options.map((value, index) => ({
+        value,
+        label: ["每天", "每周", "每月"][index]!,
+      })),
+    },
     { ...required, path: "trigger.time", label: "本地时间", kind: "time" },
     { ...required, path: "trigger.startOn", label: "起始日期", kind: "date" },
     { ...required, required: false, path: "trigger.weekdays", label: "星期", kind: "weekdays" },
-    { ...required, required: false, path: "trigger.dayOfMonth", label: "日期", kind: "number", min: 1, max: 31, step: 1 },
+    {
+      ...required,
+      required: false,
+      path: "trigger.dayOfMonth",
+      label: "日期",
+      kind: "number",
+      min: 1,
+      max: 31,
+      step: 1,
+    },
   ],
   cron: [{ ...required, path: "trigger.expression", label: "Cron 表达式", kind: "text" }],
 } satisfies Record<TriggerKind, PlanField[]>;
@@ -43,7 +67,12 @@ export function declaredFields(action: ActionDefinition): Map<string, PlanField>
     kind: "enum",
     choices: action.triggers.map((value) => ({ value, label: triggerLabels[value] })),
   };
-  const fields = new Map([kind, ...action.triggers.flatMap<PlanField>((trigger) => scheduleFields[trigger])].map((field) => [field.path, field]));
+  const fields = new Map(
+    [kind, ...action.triggers.flatMap<PlanField>((trigger) => scheduleFields[trigger])].map((field) => [
+      field.path,
+      field,
+    ]),
+  );
   for (const field of action.fields) fields.set(field.path, field);
   return fields;
 }
@@ -85,14 +114,16 @@ export function fieldValueProblem(field: PlanField, value: FieldValue): PlanFiel
   if (value === null) return field.nullable ? undefined : "invalid";
   if (field.kind === "number") {
     if (typeof value !== "number" || !Number.isFinite(value)) return "invalid";
-    if ((field.min !== undefined && value < field.min) || (field.max !== undefined && value > field.max)) return "out-of-range";
+    if ((field.min !== undefined && value < field.min) || (field.max !== undefined && value > field.max))
+      return "out-of-range";
     if (field.step !== undefined) {
       const steps = (value - (field.min ?? 0)) / field.step;
       if (!Number.isFinite(steps) || Math.abs(steps - Math.round(steps)) > 1e-9) return "out-of-range";
     }
     return undefined;
   }
-  if (field.kind === "enum") return field.choices.some((choice) => isDeepStrictEqual(value, choice.value)) ? undefined : "out-of-range";
+  if (field.kind === "enum")
+    return field.choices.some((choice) => isDeepStrictEqual(value, choice.value)) ? undefined : "out-of-range";
   if (field.kind === "text") return typeof value === "string" ? undefined : "invalid";
   if (field.kind === "boolean") return typeof value === "boolean" ? undefined : "invalid";
   return planFieldFormats[field.kind].safeParse(value).success ? undefined : "invalid";
@@ -106,7 +137,13 @@ export function parameterLeaves(params: PlanParams, fields: ReadonlyMap<string, 
       return;
     }
     const path = `${parent}.${key}`;
-    if (fields.has(path) || !value || typeof value !== "object" || Array.isArray(value) || ![...fields.keys()].some((declared) => declared.startsWith(`${path}.`))) {
+    if (
+      fields.has(path) ||
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      ![...fields.keys()].some((declared) => declared.startsWith(`${path}.`))
+    ) {
       result.push([path, value]);
       return;
     }
@@ -118,7 +155,10 @@ export function parameterLeaves(params: PlanParams, fields: ReadonlyMap<string, 
   return result;
 }
 
-export function configurationFields(config: { trigger: PlanSchedule; params: PlanParams }, fields: ReadonlyMap<string, unknown>): PlanParams {
+export function configurationFields(
+  config: { trigger: PlanSchedule; params: PlanParams },
+  fields: ReadonlyMap<string, unknown>,
+): PlanParams {
   const values = Object.fromEntries<FieldValue>(parameterLeaves(config.params, fields));
   for (const [key, value] of Object.entries(config.trigger)) {
     if (value !== undefined) values[`trigger.${key}`] = value;
@@ -129,7 +169,9 @@ export function configurationFields(config: { trigger: PlanSchedule; params: Pla
 export function scheduleProblem(value: unknown, action: ActionDefinition): PlanFieldError[] {
   const parsed = PlanScheduleSchema.safeParse(value);
   if (!parsed.success) {
-    return parsed.error.issues.map(({ path }) => fieldError(path.length ? `trigger.${path.join(".")}` : "trigger", "invalid"));
+    return parsed.error.issues.map(({ path }) =>
+      fieldError(path.length ? `trigger.${path.join(".")}` : "trigger", "invalid"),
+    );
   }
   if (!action.triggers.includes(parsed.data.kind)) return [fieldError("trigger.kind", "out-of-range")];
   if (parsed.data.kind === "cron") {

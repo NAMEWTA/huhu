@@ -61,7 +61,11 @@ export const BackupPreview = z.strictObject({
   sourceTimeZone: LedgerTimeZone.optional(),
   currency: LedgerCurrency,
   modules: moduleSelection,
-  counts: z.strictObject({ accounts: z.int().nonnegative(), records: z.int().nonnegative(), attachments: z.int().nonnegative() }),
+  counts: z.strictObject({
+    accounts: z.int().nonnegative(),
+    records: z.int().nonnegative(),
+    attachments: z.int().nonnegative(),
+  }),
   issues: z.array(issue),
   warnings: z.array(z.string()),
 });

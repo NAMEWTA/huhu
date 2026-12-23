@@ -11,7 +11,12 @@ export function coreSockets(endpoint: string): string[] {
   if (!existsSync(directory)) return [];
   const base = path.basename(endpoint, ".sock");
   return readdirSync(directory)
-    .filter((name) => name === path.basename(endpoint) || name === `${base}.holder.sock` || (name.startsWith(`${base}.holder.`) && name.endsWith(".sock")))
+    .filter(
+      (name) =>
+        name === path.basename(endpoint) ||
+        name === `${base}.holder.sock` ||
+        (name.startsWith(`${base}.holder.`) && name.endsWith(".sock")),
+    )
     .map((name) => path.join(directory, name));
 }
 
@@ -27,10 +32,15 @@ export async function stopScopedCore(binary: string, env: NodeJS.ProcessEnv, end
         .map((file) => lstatSync(file, { throwIfNoEntry: false }))
         .filter((socket) => socket !== undefined);
       if (!sockets.length) return acknowledged;
-      if (sockets.some((socket) => !socket.isSocket() || socket.uid !== process.getuid?.())) throw new Error(`Core socket 不属于测试夹具：${endpoint}`);
+      if (sockets.some((socket) => !socket.isSocket() || socket.uid !== process.getuid?.()))
+        throw new Error(`Core socket 不属于测试夹具：${endpoint}`);
     }
     if (!acknowledged) {
-      const { stdout } = await exec(binary, ["server", "stop", "--json"], { env: commandEnv, timeout: Math.max(1, deadline - Date.now()), windowsHide: true });
+      const { stdout } = await exec(binary, ["server", "stop", "--json"], {
+        env: commandEnv,
+        timeout: Math.max(1, deadline - Date.now()),
+        windowsHide: true,
+      });
       acknowledged = (JSON.parse(stdout) as { stopped: boolean }).stopped;
       if (process.platform === "win32") return acknowledged;
     }
@@ -59,12 +69,23 @@ export async function stopVaultProcesses(vault: string): Promise<void> {
       );
       const { HC_SOCKET: socket, HC_SESSION: session, XDG_STATE_HOME: state, XDG_CONFIG_HOME: config } = env;
       const runtime = state && path.dirname(state);
-      const owned = runtime && path.dirname(path.dirname(runtime)) === vaultRuntime && path.basename(runtime) === "herdr" && state === path.join(runtime, "state") && config === path.join(runtime, "config");
+      const owned =
+        runtime &&
+        path.dirname(path.dirname(runtime)) === vaultRuntime &&
+        path.basename(runtime) === "herdr" &&
+        state === path.join(runtime, "state") &&
+        config === path.join(runtime, "config");
       const marked = env.HUHU_VAULT === vault || env.HUHU_VAULT === canonicalVault;
       if (!owned && !marked) continue;
       const [, action] = readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0");
       if (action === "serve" || action === "hold") {
-        if (owned && session === "huhu" && socket && path.isAbsolute(socket) && /^huhu-[a-z0-9]{8}-[a-z0-9]{4}(?:-r)?\.sock$/u.test(path.basename(socket))) {
+        if (
+          owned &&
+          session === "huhu" &&
+          socket &&
+          path.isAbsolute(socket) &&
+          /^huhu-[a-z0-9]{8}-[a-z0-9]{4}(?:-r)?\.sock$/u.test(path.basename(socket))
+        ) {
           scopes.set(socket, { bin: readlinkSync(`/proc/${pid}/exe`), env });
         }
         continue;

@@ -20,13 +20,18 @@ export interface ReferenceIndex {
 }
 
 const emptyEntries: VaultIndexSnapshot["entries"] = [];
-const referenceLists = new WeakMap<VaultIndexSnapshot["entries"], { candidates: ResourceCandidate[]; known: Set<string> }>();
+const referenceLists = new WeakMap<
+  VaultIndexSnapshot["entries"],
+  { candidates: ResourceCandidate[]; known: Set<string> }
+>();
 
 // 查询缓存以新数组发布索引变化。正文、评论和其他编辑器可复用同一份排序与查找表。
 function referenceList(entries: VaultIndexSnapshot["entries"]) {
   const existing = referenceLists.get(entries);
   if (existing) return existing;
-  const candidates = buildCandidates(entries).map((candidate) => (candidate.kind === "folder" ? { ...candidate, path: candidate.path + "/" } : candidate));
+  const candidates = buildCandidates(entries).map((candidate) =>
+    candidate.kind === "folder" ? { ...candidate, path: candidate.path + "/" } : candidate,
+  );
   const list = { candidates, known: new Set(candidates.map((candidate) => candidate.path)) };
   referenceLists.set(entries, list);
   return list;
@@ -51,6 +56,9 @@ export function useReferenceIndex(): ReferenceIndex {
       : all.toSorted((a, b) => (b.mtimeMs ?? 0) - (a.mtimeMs ?? 0)).slice(0, 20);
     return ranked.slice(0, 30).map((c) => ({ path: c.path, kind: c.kind }));
   }, []);
-  const exists = useCallback((target: string) => known.has(target.replace(/#.*$/, "")) || known.has(`${target.replace(/#.*$/, "")}/`), [known]);
+  const exists = useCallback(
+    (target: string) => known.has(target.replace(/#.*$/, "")) || known.has(`${target.replace(/#.*$/, "")}/`),
+    [known],
+  );
   return { search, exists, pages: candidates };
 }

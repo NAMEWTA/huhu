@@ -6,7 +6,9 @@ import { test, expect, vi } from "vitest";
 import { BrowserPackages } from "../src/settings/BrowserPackages.js";
 import { EngineClient, browserSessionLifetime } from "../src/engine-client/client.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as { createRoot(container: Element): { render(node: ReactNode): void; unmount(): void } };
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as { createRoot(container: Element): { render(node: ReactNode): void; unmount(): void } };
 let client: EngineClient;
 vi.mock("../src/engine-client/react.js", () => ({
   useEngine: () => client,
@@ -20,11 +22,23 @@ test.each([
   [401, "操作结果未知"],
   [502, "HTTP 502"],
 ] as const)("本机 ZIP 上传 HTTP %i 展示结果并冻结失效会话", async (status, expected) => {
-  const endpoint = { baseUrl: "http://localhost", vaultId: "test", host: { kind: "browser" as const, sessionId: "s", draftScopeId: "d", generation: "g" } };
+  const endpoint = {
+    baseUrl: "http://localhost",
+    vaultId: "test",
+    host: { kind: "browser" as const, sessionId: "s", draftScopeId: "d", generation: "g" },
+  };
   const result =
     status === 200
       ? { ok: true, data: { files: 2, targetDir: "restored" } }
-      : { ok: false, error: { code: status === 401 ? "PERMISSION_DENIED" : "INVALID_INPUT", message: "超过授权大小", retryable: false, details: { outcome: status === 401 ? "unknown" : "rejected" } } };
+      : {
+          ok: false,
+          error: {
+            code: status === 401 ? "PERMISSION_DENIED" : "INVALID_INPUT",
+            message: "超过授权大小",
+            retryable: false,
+            details: { outcome: status === 401 ? "unknown" : "rejected" },
+          },
+        };
   const request = vi
     .fn()
     .mockResolvedValueOnce(Response.json({ ok: true, data: { handle: "once" } }))
@@ -56,7 +70,10 @@ test.each([
       name.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
     expect(request).toHaveBeenCalledTimes(2);
-    expect(request).toHaveBeenLastCalledWith("/api/v1/transfers/once", expect.objectContaining({ method: "PUT", redirect: "error", credentials: "same-origin" }));
+    expect(request).toHaveBeenLastCalledWith(
+      "/api/v1/transfers/once",
+      expect.objectContaining({ method: "PUT", redirect: "error", credentials: "same-origin" }),
+    );
     const text = host.querySelector("[data-testid=package-import-result]")?.textContent;
     expect(text).toContain(expected);
     expect(text).not.toContain("[object Object]");

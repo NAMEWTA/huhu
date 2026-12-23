@@ -1,5 +1,17 @@
-import { HuhuError, KNOWLEDGE_CAPABILITY_CONTRACTS as contracts, errors, type KnowledgeCapabilityInput, type Occurrence } from "@huhu/contracts";
-import { bindCapability, defineCapabilityDescriptor as descriptor, durableExternal, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
+import {
+  HuhuError,
+  KNOWLEDGE_CAPABILITY_CONTRACTS as contracts,
+  errors,
+  type KnowledgeCapabilityInput,
+  type Occurrence,
+} from "@huhu/contracts";
+import {
+  bindCapability,
+  defineCapabilityDescriptor as descriptor,
+  durableExternal,
+  type CapabilityContext,
+  type HuhuApi,
+} from "@huhu/kernel";
 import { wikiActivity, wikiPages } from "../../shared/wiki.js";
 import type { WikiCompiler } from "./compiler.js";
 import type { WikiReader } from "./read.js";
@@ -77,17 +89,29 @@ const activity = descriptor({
 });
 export const wikiDescriptors = [compile, status, pages, lint, diff, history, restore, activity];
 
-export function registerWiki(api: HuhuApi, compiler: WikiCompiler, reader: WikiReader, runWiki: (context: CapabilityContext, input: KnowledgeCapabilityInput<"wiki.compile">) => Occurrence | null) {
+export function registerWiki(
+  api: HuhuApi,
+  compiler: WikiCompiler,
+  reader: WikiReader,
+  runWiki: (context: CapabilityContext, input: KnowledgeCapabilityInput<"wiki.compile">) => Occurrence | null,
+) {
   api.defineCapability(
     bindCapability(compile, async (ctx, input) => {
       compiler.collection(input.scope ?? {}, input.collectionId);
       if (!compiler.model.configured()) {
         await compiler.markBlocked(input.scope ?? {}, input.collectionId);
-        throw new HuhuError("PROVIDER_UNAUTHENTICATED", "尚未配置知识模型", { details: { reason: "MODEL_UNAVAILABLE" } });
+        throw new HuhuError("PROVIDER_UNAUTHENTICATED", "尚未配置知识模型", {
+          details: { reason: "MODEL_UNAVAILABLE" },
+        });
       }
       const occurrence = runWiki(ctx, input);
       if (!occurrence) throw errors.notFound("Wiki 构建计划");
-      return { operationId: ctx.parentOperationId ?? ctx.requestId, state: "pending" as const, runId: occurrence.occurrenceId, occurrenceId: occurrence.occurrenceId };
+      return {
+        operationId: ctx.parentOperationId ?? ctx.requestId,
+        state: "pending" as const,
+        runId: occurrence.occurrenceId,
+        occurrenceId: occurrence.occurrenceId,
+      };
     }),
   );
   api.defineCapability(

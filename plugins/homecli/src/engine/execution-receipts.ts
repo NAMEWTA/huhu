@@ -1,8 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ExecutionReceiptAckSchema, ExecutionReceiptIdentitySchema, ExecutionReceiptSchema, type ExecutionBinding, type ExecutionReceipt, type ExecutionReceiptAck } from "@huhu/contracts";
-import { createExecutionReceiptAck, validateExecutionReceipt, validateExecutionReceiptAck } from "@huhu/contracts/execution-receipt/engine";
+import {
+  ExecutionReceiptAckSchema,
+  ExecutionReceiptIdentitySchema,
+  ExecutionReceiptSchema,
+  type ExecutionBinding,
+  type ExecutionReceipt,
+  type ExecutionReceiptAck,
+} from "@huhu/contracts";
+import {
+  createExecutionReceiptAck,
+  validateExecutionReceipt,
+  validateExecutionReceiptAck,
+} from "@huhu/contracts/execution-receipt/engine";
 import type { HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import type { AgentDispatchStore } from "./dispatch-store.js";
@@ -63,7 +74,8 @@ export class ExecutionReceipts {
   }
 
   receive(input: unknown, expected: ExecutionBinding): ExecutionReceiptAck | undefined {
-    if (expected.vaultId !== this.scope.vaultId || expected.sessionBinding.machineId !== this.scope.machineId) return undefined;
+    if (expected.vaultId !== this.scope.vaultId || expected.sessionBinding.machineId !== this.scope.machineId)
+      return undefined;
     const initial = validateExecutionReceipt(input, expected);
     if (initial.status === "rejected") return undefined;
     const file = this.file(initial.receipt.receiptId);
@@ -102,8 +114,13 @@ export class ExecutionReceipts {
   consumed(receipt: ExecutionReceipt, reply: unknown): void {
     const file = this.file(receipt.receiptId);
     const current = this.read(file);
-    if (!current || validateExecutionReceipt(receipt, current.identity.execution, current.identity).status !== "duplicate") return;
-    if (validateExecutionReceiptAck(reply, "tasks_consumed", current.identity)) putReceiptFile(file + ".tasks-ack", reply, true);
+    if (
+      !current ||
+      validateExecutionReceipt(receipt, current.identity.execution, current.identity).status !== "duplicate"
+    )
+      return;
+    if (validateExecutionReceiptAck(reply, "tasks_consumed", current.identity))
+      putReceiptFile(file + ".tasks-ack", reply, true);
   }
 }
 
@@ -126,7 +143,9 @@ export function pollExecutionReceipts(
         signal.throwIfAborted();
         try {
           reconcile(record.execution);
-          for (const report of sessions.nativeReports(record.execution, record.inputSha256, record.resultMode, () => dispatches.stopIntent(record.execution))) {
+          for (const report of sessions.nativeReports(record.execution, record.inputSha256, record.resultMode, () =>
+            dispatches.stopIntent(record.execution),
+          )) {
             try {
               const ack = receipts.receive(report.receipt, record.execution);
               if (ack) report.acknowledge(ack);

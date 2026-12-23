@@ -19,14 +19,46 @@ const run = promisify(execFile);
 const byteBlock = 1024 * 1024;
 const networkWindow = 25;
 const inactive = new Set(["failed", "cancelled", "skipped", "uncertain", "waiting"]);
-const formal = { warmups: 5, cycles: 30, panes: 4, inputs: 100, execBytes: 64 * byteBlock, fileBytes: 1024 * byteBlock, fileRuns: 3, entries: 10_000, idleMs: 30_000, pressureMs: 60_000, slowMs: 250, reclaimMs: [0, 1000, 5000, 30_000] };
-const smoke = { warmups: 1, cycles: 2, panes: 4, inputs: 3, execBytes: 96 * 1024, fileBytes: 768 * 1024, fileRuns: 1, entries: 8, idleMs: 100, pressureMs: 300, slowMs: 25, reclaimMs: [0, 100, 300] };
+const formal = {
+  warmups: 5,
+  cycles: 30,
+  panes: 4,
+  inputs: 100,
+  execBytes: 64 * byteBlock,
+  fileBytes: 1024 * byteBlock,
+  fileRuns: 3,
+  entries: 10_000,
+  idleMs: 30_000,
+  pressureMs: 60_000,
+  slowMs: 250,
+  reclaimMs: [0, 1000, 5000, 30_000],
+};
+const smoke = {
+  warmups: 1,
+  cycles: 2,
+  panes: 4,
+  inputs: 3,
+  execBytes: 96 * 1024,
+  fileBytes: 768 * 1024,
+  fileRuns: 1,
+  entries: 8,
+  idleMs: 100,
+  pressureMs: 300,
+  slowMs: 25,
+  reclaimMs: [0, 100, 300],
+};
 
 const stats = (values) => {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
-  return { count: sorted.length, median: sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2, p95: sorted[Math.ceil(sorted.length * 0.95) - 1], min: sorted[0], max: sorted.at(-1) };
+  return {
+    count: sorted.length,
+    median: sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2,
+    p95: sorted[Math.ceil(sorted.length * 0.95) - 1],
+    min: sorted[0],
+    max: sorted.at(-1),
+  };
 };
 
 async function poll(get, timeout = 30_000, interval = networkWindow) {
@@ -67,7 +99,9 @@ async function proc(pid, sockets = false) {
       .map((line) => line.trim().split(/\s+/))
       .filter((fields) => inodes.has(fields[9]));
     const tasks = (await optional(readdir(root + "/task"))) ?? [];
-    const children = await Promise.all(tasks.map((task) => optional(readFile(root + "/task/" + task + "/children", "utf8"))));
+    const children = await Promise.all(
+      tasks.map((task) => optional(readFile(root + "/task/" + task + "/children", "utf8"))),
+    );
     Object.assign(result, {
       socketFds: inodes.size,
       tcp: tcp.map((row) => ({ local: row[1], remote: row[2], state: row[3], inode: row[9] })),
@@ -104,7 +138,10 @@ async function digest(file) {
 }
 
 function connectTerminal(endpoint, token, id, { observe = false, slowMs = 0 } = {}) {
-  const url = new URL(`/ws/terminal/${encodeURIComponent(id)}?cols=80&rows=24${observe ? "&mode=observe" : ""}`, endpoint.replace(/^http/, "ws"));
+  const url = new URL(
+    `/ws/terminal/${encodeURIComponent(id)}?cols=80&rows=24${observe ? "&mode=observe" : ""}`,
+    endpoint.replace(/^http/, "ws"),
+  );
   const socket = new WebSocket(url, [`bearer.${token}`]);
   socket.binaryType = "arraybuffer";
   const decoder = new TextDecoder();
@@ -148,13 +185,21 @@ function connectTerminal(endpoint, token, id, { observe = false, slowMs = 0 } = 
       if (pending === page) pending = undefined;
       if (!slowMs) text = (text + decoder.decode(data, { stream: true })).slice(-4096);
       if (socket.readyState === WebSocket.OPEN) {
-        if (window !== undefined) socket.send(JSON.stringify({ type: "output-ack", generation: window, position: page.end }));
+        if (window !== undefined)
+          socket.send(JSON.stringify({ type: "output-ack", generation: window, position: page.end }));
         if (slowMs && !pending) socket.resume();
       }
     });
   });
   return {
-    ready: () => poll(() => (closed ? Promise.reject(new Error("SSH terminal closed before it became ready")) : socket.readyState === WebSocket.OPEN && (observe || active) ? true : undefined)),
+    ready: () =>
+      poll(() =>
+        closed
+          ? Promise.reject(new Error("SSH terminal closed before it became ready"))
+          : socket.readyState === WebSocket.OPEN && (observe || active)
+            ? true
+            : undefined,
+      ),
     async send(command, marker, timeout = 90_000) {
       text = "";
       const start = performance.now();
@@ -181,18 +226,52 @@ function connectTerminal(endpoint, token, id, { observe = false, slowMs = 0 } = 
 async function main() {
   assert.equal(process.platform, "linux");
   const [configPath, output, mode] = process.argv.slice(2);
-  assert(configPath && output && (mode === undefined || mode === "--smoke"), "Usage: node scripts/measure-ssh-workbench.mjs CONFIG.json REPORT.json [--smoke]");
+  assert(
+    configPath && output && (mode === undefined || mode === "--smoke"),
+    "Usage: node scripts/measure-ssh-workbench.mjs CONFIG.json REPORT.json [--smoke]",
+  );
   const config = JSON.parse(await readFile(configPath, "utf8"));
-  const { endpoint, rendererToken, hostId, fingerprints, enginePid, rendererPids = [], label, sha, dir, dataRoot, network, forwardTarget } = config;
+  const {
+    endpoint,
+    rendererToken,
+    hostId,
+    fingerprints,
+    enginePid,
+    rendererPids = [],
+    label,
+    sha,
+    dir,
+    dataRoot,
+    network,
+    forwardTarget,
+  } = config;
   const fixture = mode === "--smoke";
   const scale = fixture ? smoke : formal;
   assert(/^[\w.-]+$/.test(label) && /^[a-f\d]{40}$/.test(sha), "Identify the measured revision");
-  assert(/^\/[-/\w.]+$/.test(dir) && path.isAbsolute(dataRoot), "Use a dedicated fixture directory and accessible absolute file path");
-  assert(Number.isInteger(enginePid) && enginePid > 0 && (fixture || (rendererPids.length > 0 && config.eventLoopLog && network)), "Declare the Engine/renderer PIDs, the delay log and actual network settings");
+  assert(
+    /^\/[-/\w.]+$/.test(dir) && path.isAbsolute(dataRoot),
+    "Use a dedicated fixture directory and accessible absolute file path",
+  );
+  assert(
+    Number.isInteger(enginePid) &&
+      enginePid > 0 &&
+      (fixture || (rendererPids.length > 0 && config.eventLoopLog && network)),
+    "Declare the Engine/renderer PIDs, the delay log and actual network settings",
+  );
   assert.equal(fingerprints.length, 4, "Register the four expected fingerprint values");
-  assert(typeof forwardTarget?.host === "string" && forwardTarget.host.length > 0 && Number.isInteger(forwardTarget.port) && forwardTarget.port > 0 && forwardTarget.port <= 65535, "Declare the routed probe responder");
+  assert(
+    typeof forwardTarget?.host === "string" &&
+      forwardTarget.host.length > 0 &&
+      Number.isInteger(forwardTarget.port) &&
+      forwardTarget.port > 0 &&
+      forwardTarget.port <= 65535,
+    "Declare the routed probe responder",
+  );
   if (!fixture) {
-    assert(rendererPids.every((pid) => Number.isInteger(pid) && pid > 0) && config.renderer, "Record the renderer environment");
+    assert(
+      rendererPids.every((pid) => Number.isInteger(pid) && pid > 0) && config.renderer,
+      "Record the renderer environment",
+    );
     assert.equal(network.conditions.bandwidthMbit, 100);
     assert.equal(network.conditions.oneWayDelayMs, 10);
     assert.equal(network.conditions.lossPercent, 0);
@@ -200,7 +279,10 @@ async function main() {
     assert(await proc(enginePid), "The declared Engine is not running");
     for (const pid of rendererPids) assert(await proc(pid), "A declared renderer is not running");
   }
-  assert(fixture || (Number.isInteger(config.forwardPort) && config.forwardPort >= 1024 && config.forwardPort <= 65535), "Use the same fixed port for the baseline and candidate");
+  assert(
+    fixture || (Number.isInteger(config.forwardPort) && config.forwardPort >= 1024 && config.forwardPort <= 65535),
+    "Use the same fixed port for the baseline and candidate",
+  );
   const local = await mkdtemp(path.join(dataRoot, "ssh-perf-"));
   const modeName = fixture ? "fake-smoke" : "isolated-linux";
   const consumer = "four SSH WebSocket consumers with paced transport and observer acknowledgements";
@@ -213,7 +295,15 @@ async function main() {
     forwardTarget,
     consumer,
     network: network ?? null,
-    environment: { platform: release(), node: process.version, cpuCount: availableParallelism(), totalMemoryBytes: totalmem(), enginePid, rendererPids, renderer: config.renderer ?? null },
+    environment: {
+      platform: release(),
+      node: process.version,
+      cpuCount: availableParallelism(),
+      totalMemoryBytes: totalmem(),
+      enginePid,
+      rendererPids,
+      renderer: config.renderer ?? null,
+    },
     stages: [],
     samples: [],
     lifecycle: [],
@@ -221,23 +311,43 @@ async function main() {
   };
   const headers = { "content-type": "application/json", authorization: `Bearer ${rendererToken}` };
   async function call(name, input = {}) {
-    const response = await fetch(endpoint + "/api/v1/call", { method: "POST", headers, body: JSON.stringify({ capability: name, input, requestId: randomUUID(), idempotencyKey: randomUUID() }), signal: AbortSignal.timeout(30 * 60_000) });
+    const response = await fetch(endpoint + "/api/v1/call", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ capability: name, input, requestId: randomUUID(), idempotencyKey: randomUUID() }),
+      signal: AbortSignal.timeout(30 * 60_000),
+    });
     if (!response.ok) throw new Error(name + " returned HTTP " + response.status);
     const result = await response.json();
     if (!result.ok) throw new Error(name + ": " + result.error.code + " " + result.error.message);
     return result.data;
   }
   async function capture(label, sampling = false) {
-    const record = { label, at: Date.now(), engine: await proc(enginePid, !sampling), renderers: await Promise.all(rendererPids.map((pid) => proc(pid, !sampling))) };
+    const record = {
+      label,
+      at: Date.now(),
+      engine: await proc(enginePid, !sampling),
+      renderers: await Promise.all(rendererPids.map((pid) => proc(pid, !sampling))),
+    };
     if (!sampling && !fixture) {
-      record.ss = (await run("ss", ["-H", "-tuanp"])).stdout.split("\n").filter((line) => [enginePid, ...rendererPids, ...(config.serverPids ?? [])].some((pid) => line.includes(`pid=${pid},`)));
+      record.ss = (await run("ss", ["-H", "-tuanp"])).stdout
+        .split("\n")
+        .filter((line) =>
+          [enginePid, ...rendererPids, ...(config.serverPids ?? [])].some((pid) => line.includes(`pid=${pid},`)),
+        );
       if (record.engine && !label.startsWith("plugin-stop") && !label.startsWith("vault-stop")) {
-        const [connections, shells, files, forwards] = await Promise.all(["ssh.connections.status", "ssh.shells.list", "ssh.fileSessions.list", "ssh.forwarding.runs.list"].map((name) => call(name)));
+        const [connections, shells, files, forwards] = await Promise.all(
+          ["ssh.connections.status", "ssh.shells.list", "ssh.fileSessions.list", "ssh.forwarding.runs.list"].map(
+            (name) => call(name),
+          ),
+        );
         record.ssh = {
           connections: connections.filter(({ state }) => state === "connected").length,
           openShells: shells.filter(({ state }) => state !== "ended").length,
           fileSessions: files.filter(({ state }) => state === "ready").length,
-          forwards: forwards.filter(({ state }) => state === "running").map(({ listener, active, connection }) => ({ listener, active, holders: connection?.holders ?? null })),
+          forwards: forwards
+            .filter(({ state }) => state === "running")
+            .map(({ listener, active, connection }) => ({ listener, active, holders: connection?.holders ?? null })),
         };
       }
     }
@@ -290,16 +400,29 @@ async function main() {
           assert.equal(fingerprint, expected[hop]);
           handled.add(promptId);
           const seenMs = performance.now() - start;
-          const result = await call("ssh.hostKey.decide", { attemptId: status.attemptId, hop, promptId, accept: true, remember: true });
+          const result = await call("ssh.hostKey.decide", {
+            attemptId: status.attemptId,
+            hop,
+            promptId,
+            accept: true,
+            remember: true,
+          });
           assert.equal(result.applied, true);
           prompts.push({ type: "trust", hop, seenMs, answerMs: performance.now() - start });
         } else if (status?.state === "auth-waiting" && !handled.has(status.authPrompt.promptId)) {
           const { hop, questions, promptId } = status.authPrompt;
-          const response = keyboard[hop]?.filter((round) => JSON.stringify(round.questions) === JSON.stringify(questions.map(({ text }) => text)));
+          const response = keyboard[hop]?.filter(
+            (round) => JSON.stringify(round.questions) === JSON.stringify(questions.map(({ text }) => text)),
+          );
           assert.equal(response?.length, 1, "Unexpected keyboard challenge");
           handled.add(promptId);
           const seenMs = performance.now() - start;
-          const result = await call("ssh.authentication.answer", { attemptId: status.attemptId, hop, promptId, answers: response[0].answers });
+          const result = await call("ssh.authentication.answer", {
+            attemptId: status.attemptId,
+            hop,
+            promptId,
+            answers: response[0].answers,
+          });
           assert.equal(result.applied, true);
           prompts.push({ type: "keyboard", hop, seenMs, answerMs: performance.now() - start });
         }
@@ -307,7 +430,11 @@ async function main() {
       const reply = await connecting;
       if (reply.error) throw reply.error;
       assert.equal(final.route?.length, 4);
-      return { ms: performance.now() - start, route: final.route.map(({ name, timeline }) => ({ name, timeline })), prompts };
+      return {
+        ms: performance.now() - start,
+        route: final.route.map(({ name, timeline }) => ({ name, timeline })),
+        prompts,
+      };
     } catch (error) {
       await call("ssh.disconnect", { hostId: target }).catch(() => undefined);
       await connecting;
@@ -335,7 +462,8 @@ async function main() {
         const job = queue.jobs.find((item) => item.transferId === transferId);
         assert(job);
         if (job.bytes > 0 && firstProgressMs === undefined) firstProgressMs = performance.now() - start;
-        if (job.state === "completed" || inactive.has(job.state)) return { job, limits: { live: queue.liveLimit, parallel: queue.parallel } };
+        if (job.state === "completed" || inactive.has(job.state))
+          return { job, limits: { live: queue.liveLimit, parallel: queue.parallel } };
       },
       30 * 60_000,
       100,
@@ -343,7 +471,13 @@ async function main() {
     const { job, limits } = result;
     assert.equal(job.state, cancel ? "cancelled" : "completed", job.message);
     const ms = performance.now() - start;
-    return { ms, firstProgressMs: firstProgressMs ?? null, bytes: job.bytes, mibPerSecond: job.bytes / byteBlock / (ms / 1000), limits };
+    return {
+      ms,
+      firstProgressMs: firstProgressMs ?? null,
+      bytes: job.bytes,
+      mibPerSecond: job.bytes / byteBlock / (ms / 1000),
+      limits,
+    };
   }
   const marker = (value) => `HUHU_PROBE_${value}`;
   const showMarker = (value) => `printf '\\n%s%s\\n' HUHU_PROBE_ ${value}`;
@@ -379,7 +513,12 @@ async function main() {
         await disconnect();
         (i < scale.warmups ? warmups : runs).push({ ...connection, disconnectMs: performance.now() - start });
       }
-      return { warmups, runs, connectMs: stats(runs.map(({ ms }) => ms)), disconnectMs: stats(runs.map(({ disconnectMs }) => disconnectMs)) };
+      return {
+        warmups,
+        runs,
+        connectMs: stats(runs.map(({ ms }) => ms)),
+        disconnectMs: stats(runs.map(({ disconnectMs }) => disconnectMs)),
+      };
     }
     await snapshotAfter("disconnect");
     await connect(false);
@@ -400,21 +539,35 @@ async function main() {
         await Promise.all(sockets.map((terminal) => terminal.ready()));
         await sockets[0].send(showMarker("ready") + "\r", marker("ready"));
         files = await session();
-        probeRule = await call("ssh.forwarding.rules.save", { name: "SSH load probe", hostId, mode: "socks5", listenPort: config.forwardPort ?? 0, resume: false });
+        probeRule = await call("ssh.forwarding.rules.save", {
+          name: "SSH load probe",
+          hostId,
+          mode: "socks5",
+          listenPort: config.forwardPort ?? 0,
+          resume: false,
+        });
         const { id, revision: expectedRevision } = probeRule;
         await call("ssh.forwarding.runs.start", { id, expectedRevision });
-        const running = await poll(async () => (await call("ssh.forwarding.runs.list")).find(({ ruleId, state }) => ruleId === id && state === "running"));
+        const running = await poll(async () =>
+          (await call("ssh.forwarding.runs.list")).find(({ ruleId, state }) => ruleId === id && state === "running"),
+        );
         assert(running.listener?.device === "local", "Expected an Engine SOCKS5 listener");
 
         const startingBytes = sockets[0].counts().bytes;
         const pressureStarted = performance.now();
-        const loaded = sockets[0].send(stream(scale.execBytes) + "; " + showMarker("stream_end") + "\r", marker("stream_end"));
+        const loaded = sockets[0].send(
+          stream(scale.execBytes) + "; " + showMarker("stream_end") + "\r",
+          marker("stream_end"),
+        );
         loaded.catch(() => undefined);
         concurrent = (async () => {
           await poll(() => (sockets[0].counts().bytes - startingBytes >= 4096 ? true : undefined), 5000, 2);
           const [listing, forward] = await Promise.all([
             call("ssh.sftp.list", { fileSessionId: files.fileSessionId, path: dir }),
-            probeForwarding(running.listener.port, forwardTarget).then((receipt) => ({ ...receipt, completedAfterMs: performance.now() - pressureStarted })),
+            probeForwarding(running.listener.port, forwardTarget).then((receipt) => ({
+              ...receipt,
+              completedAfterMs: performance.now() - pressureStarted,
+            })),
           ]);
           return { listedEntries: listing.entries.length, listener: running.listener, forward };
         })();
@@ -422,7 +575,10 @@ async function main() {
         const response = [];
         for (let i = 0; i < scale.inputs; i++) response.push(await sockets[1].send(showMarker(i) + "\r", marker(i)));
         const [pressureMs, concurrentServices] = await Promise.all([loaded, concurrent]);
-        assert(concurrentServices.forward.completedAfterMs < pressureMs, "The routed receipt arrived outside the terminal pressure window");
+        assert(
+          concurrentServices.forward.completedAfterMs < pressureMs,
+          "The routed receipt arrived outside the terminal pressure window",
+        );
         assert(sockets[0].counts().bytes >= scale.execBytes, "Pressure terminal did not receive the declared output");
         let interruptMs = null;
         if (!fixture) {
@@ -484,12 +640,29 @@ async function main() {
         const names = listing.entries.map(({ name }) => name).sort();
         const expected = Array.from({ length: scale.entries }, (_, i) => `entry-${String(i).padStart(5, "0")}`);
         assert.deepEqual(names, expected);
-        const directory = { count: names.length, ms: performance.now() - start, sha256: createHash("sha256").update(names.join("\n")).digest("hex") };
-        return { sha256, uploads, downloads, directory, throughputMiBps: { upload: stats(uploads.map(({ mibPerSecond }) => mibPerSecond)), download: stats(downloads.map(({ mibPerSecond }) => mibPerSecond)) } };
+        const directory = {
+          count: names.length,
+          ms: performance.now() - start,
+          sha256: createHash("sha256").update(names.join("\n")).digest("hex"),
+        };
+        return {
+          sha256,
+          uploads,
+          downloads,
+          directory,
+          throughputMiBps: {
+            upload: stats(uploads.map(({ mibPerSecond }) => mibPerSecond)),
+            download: stats(downloads.map(({ mibPerSecond }) => mibPerSecond)),
+          },
+        };
       });
       await capture("before-cancel");
       report.cancel = await transfer(asLocal(source), remote("cancelled.bin"), true);
-      assert(!(await call("ssh.sftp.list", { fileSessionId: files.fileSessionId, path: dir })).entries.some(({ name }) => name === "cancelled.bin"));
+      assert(
+        !(await call("ssh.sftp.list", { fileSessionId: files.fileSessionId, path: dir })).entries.some(
+          ({ name }) => name === "cancelled.bin",
+        ),
+      );
       await snapshotAfter("cancel");
     } finally {
       for (const path of stagedRemote) await call("ssh.sftp.delete", { fileSessionId: files.fileSessionId, path });
@@ -501,11 +674,21 @@ async function main() {
     let disabled = false;
     try {
       assert.equal((await call("ssh.fileSessions.list")).length, 1);
-      rule = await call("ssh.forwarding.rules.save", { name: "SSH perf fixture", hostId, mode: "socks5", listenPort: config.forwardPort ?? 0, resume: false });
+      rule = await call("ssh.forwarding.rules.save", {
+        name: "SSH perf fixture",
+        hostId,
+        mode: "socks5",
+        listenPort: config.forwardPort ?? 0,
+        resume: false,
+      });
       const ruleId = rule.id;
       const runForward = async () => {
         await call("ssh.forwarding.runs.start", { id: ruleId, expectedRevision: rule.revision });
-        return poll(async () => (await call("ssh.forwarding.runs.list")).find(({ ruleId: id, state }) => id === ruleId && state === "running"));
+        return poll(async () =>
+          (await call("ssh.forwarding.runs.list")).find(
+            ({ ruleId: id, state }) => id === ruleId && state === "running",
+          ),
+        );
       };
       const forward = await runForward();
       assert(forward.listener?.port > 0);
@@ -522,11 +705,20 @@ async function main() {
       await snapshotAfter("plugin-stop");
       await call("plugins.setEnabled", { id: "ssh", enabled: true });
       disabled = false;
-      for (const name of ["ssh.connections.status", "ssh.shells.list", "ssh.fileSessions.list", "ssh.forwarding.runs.list"]) assert.deepEqual(await call(name), []);
+      for (const name of [
+        "ssh.connections.status",
+        "ssh.shells.list",
+        "ssh.fileSessions.list",
+        "ssh.forwarding.runs.list",
+      ])
+        assert.deepEqual(await call(name), []);
     } finally {
       if (disabled) await call("plugins.setEnabled", { id: "ssh", enabled: true }).catch(() => undefined);
       await closeSession(binding).catch(() => undefined);
-      if (rule) await call("ssh.forwarding.rules.delete", { id: rule.id, expectedRevision: rule.revision }).catch(() => undefined);
+      if (rule)
+        await call("ssh.forwarding.rules.delete", { id: rule.id, expectedRevision: rule.revision }).catch(
+          () => undefined,
+        );
       await disconnect();
     }
     if (config.stopEngineAtEnd && !fixture) {
@@ -572,7 +764,11 @@ async function main() {
       const rows = report.samples.filter(({ at }) => at >= start && at <= end);
       const last = report.samples.filter(({ at }) => at <= after).at(-1);
       const metric = (get) => ({ peak: rows.length ? Math.max(...rows.map(get)) : null, end: last ? get(last) : null });
-      return { name, engine: metric(({ engine }) => engine?.rssBytes ?? 0), renderers: rendererPids.map((pid, i) => ({ pid, ...metric(({ renderers }) => renderers[i]?.rssBytes ?? 0) })) };
+      return {
+        name,
+        engine: metric(({ engine }) => engine?.rssBytes ?? 0),
+        renderers: rendererPids.map((pid, i) => ({ pid, ...metric(({ renderers }) => renderers[i]?.rssBytes ?? 0) })),
+      };
     });
     try {
       await mkdir(path.dirname(output), { recursive: true });
@@ -637,13 +833,17 @@ async function listens(port) {
 }
 
 async function compare(baselineFile, candidateFile) {
-  const [baseline, candidate] = await Promise.all([baselineFile, candidateFile].map(async (file) => JSON.parse(await readFile(file, "utf8"))));
+  const [baseline, candidate] = await Promise.all(
+    [baselineFile, candidateFile].map(async (file) => JSON.parse(await readFile(file, "utf8"))),
+  );
   assert.equal(baseline.mode, "isolated-linux");
   assert.equal(candidate.mode, baseline.mode);
   assert.equal(baseline.sha, "9cfd322c374bad1cd01dea1a8f464e2f78145c22", "Use the SSH 01 source baseline");
   assert.notEqual(candidate.sha, baseline.sha);
-  for (const key of ["scale", "forwardPort", "forwardTarget", "consumer"]) assert.deepEqual(candidate[key], baseline[key], key + " differs");
-  for (const key of ["platform", "node", "cpuCount", "totalMemoryBytes", "renderer"]) assert.deepEqual(candidate.environment[key], baseline.environment[key], key + " differs");
+  for (const key of ["scale", "forwardPort", "forwardTarget", "consumer"])
+    assert.deepEqual(candidate[key], baseline[key], key + " differs");
+  for (const key of ["platform", "node", "cpuCount", "totalMemoryBytes", "renderer"])
+    assert.deepEqual(candidate.environment[key], baseline.environment[key], key + " differs");
   assert.deepEqual(candidate.network.conditions, baseline.network.conditions, "Network and disk conditions differ");
   assert.equal(candidate.environment.rendererPids.length, baseline.environment.rendererPids.length);
   assert(baseline.failures.length === 0 && candidate.failures.length === 0, "Compare two complete runs");
@@ -653,13 +853,24 @@ async function compare(baselineFile, candidateFile) {
     inputMs: stages.find(({ name }) => name === "terminals-and-exec").result.responseMs,
     forward: stages.find(({ name }) => name === "terminals-and-exec").result.concurrentServices.forward,
     throughputMiBps: stages.find(({ name }) => name === "sftp").result.throughputMiBps,
-    rss: rss.map(({ name, engine, renderers }) => ({ name, engine, renderers: renderers.map(({ peak, end }) => ({ peak, end })) })),
+    rss: rss.map(({ name, engine, renderers }) => ({
+      name,
+      engine,
+      renderers: renderers.map(({ peak, end }) => ({ peak, end })),
+    })),
     eventLoopSummary,
     lifecycle: lifecycle.map(({ label, engine, renderers, ssh }) => ({
       label,
       ssh,
       engine: engine && { socketFds: engine.socketFds, listeners: engine.listeners, children: engine.children.length },
-      renderers: renderers.map((renderer) => renderer && { socketFds: renderer.socketFds, listeners: renderer.listeners, children: renderer.children.length }),
+      renderers: renderers.map(
+        (renderer) =>
+          renderer && {
+            socketFds: renderer.socketFds,
+            listeners: renderer.listeners,
+            children: renderer.children.length,
+          },
+      ),
     })),
   });
   process.stdout.write(JSON.stringify({ baseline: summary(baseline), candidate: summary(candidate) }, null, 2) + "\n");

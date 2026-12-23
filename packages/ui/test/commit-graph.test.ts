@@ -14,7 +14,10 @@ function fixture() {
   const root = mkdtempSync(join(tmpdir(), "huhu-git-graph-"));
   const git = initGraphRepository(root);
   const run = async (args: string[]) => {
-    const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf8", env: { ...process.env, ...gitHistoryEnvironment } });
+    const result = spawnSync("git", ["-C", root, ...args], {
+      encoding: "utf8",
+      env: { ...process.env, ...gitHistoryEnvironment },
+    });
     return { code: result.status, stdout: result.stdout, stderr: result.stderr };
   };
   return { root, git, run, close: () => rmSync(root, { recursive: true, force: true }) };
@@ -24,7 +27,13 @@ describe("真实 Git 提交图谱", () => {
   test("空仓库的当前分支有名称而没有提交", async () => {
     const repo = fixture();
     try {
-      await expect(readGitHistory(repo.run, { kind: "history", ref: "*", limit: 100 }, allow)).resolves.toMatchObject({ kind: "history", branch: "refs/heads/main", commits: [], more: false, head: null });
+      await expect(readGitHistory(repo.run, { kind: "history", ref: "*", limit: 100 }, allow)).resolves.toMatchObject({
+        kind: "history",
+        branch: "refs/heads/main",
+        commits: [],
+        more: false,
+        head: null,
+      });
     } finally {
       repo.close();
     }
@@ -44,7 +53,10 @@ describe("真实 Git 提交图谱", () => {
       const head = repo.git("rev-parse", "HEAD");
       execFileSync("git", ["clone", "--depth=1", "-q", pathToFileURL(repo.root).href, copy]);
       const run = async (args: string[]) => {
-        const result = spawnSync("git", ["-C", copy, ...args], { encoding: "utf8", env: { ...process.env, ...gitHistoryEnvironment } });
+        const result = spawnSync("git", ["-C", copy, ...args], {
+          encoding: "utf8",
+          env: { ...process.env, ...gitHistoryEnvironment },
+        });
         return { code: result.status, stdout: result.stdout, stderr: result.stderr };
       };
       expect(await readGitHistory(run, { kind: "commit", id: head }, allow)).toMatchObject({
@@ -52,7 +64,9 @@ describe("真实 Git 提交图谱", () => {
         changes: [],
         comparisonError: expect.any(String),
       });
-      expect(await readGitHistory(run, { kind: "file", id: head, path: "guide.md", oldPath: null }, allow)).toMatchObject({
+      expect(
+        await readGitHistory(run, { kind: "file", id: head, path: "guide.md", oldPath: null }, allow),
+      ).toMatchObject({
         before: { kind: "unavailable" },
         after: { kind: "text", text: "更新" },
       });
@@ -73,7 +87,12 @@ describe("真实 Git 提交图谱", () => {
       expect(result.head).toBe(head);
       expect(result.commits.map(({ id }) => id)).toEqual([head, side, main, base]);
       expect(result.commits[0]?.parents).toEqual([main, side]);
-      expect(graphRefs(result.refs, result.branch).map(({ id }) => id)).toEqual(["refs/heads/main", "refs/remotes/origin/side", "refs/heads/side", "refs/tags/v1"]);
+      expect(graphRefs(result.refs, result.branch).map(({ id }) => id)).toEqual([
+        "refs/heads/main",
+        "refs/remotes/origin/side",
+        "refs/heads/side",
+        "refs/tags/v1",
+      ]);
       expect(result.refs.find((ref) => ref.kind === "tag")?.commit).toBe(side);
       const rows = graphRows(result.commits, result.refs, result.head);
       expect(rows.map((row) => laneX(row.index))).toEqual([10, 25, 10, 10]);
@@ -105,24 +124,43 @@ describe("真实 Git 提交图谱", () => {
           { path: "remove.md", additions: 1, deletions: 0 },
         ],
       });
-      expect(await readGitHistory(run, { kind: "file", id: head, path: "restricted.txt", oldPath: null }, allow)).toMatchObject({ before: { kind: "restricted" }, after: { kind: "restricted" } });
-      const hidden = await readGitHistory(run, { kind: "commit", id: head }, (path) => allow(path) && path !== "old.md");
+      expect(
+        await readGitHistory(run, { kind: "file", id: head, path: "restricted.txt", oldPath: null }, allow),
+      ).toMatchObject({ before: { kind: "restricted" }, after: { kind: "restricted" } });
+      const hidden = await readGitHistory(
+        run,
+        { kind: "commit", id: head },
+        (path) => allow(path) && path !== "old.md",
+      );
       expect(hidden).toMatchObject({ restricted: true, changes: [{ path: "cover.png" }] });
       expect(JSON.stringify(hidden)).not.toMatch(/old\.md|renamed\.md|restricted\.txt/u);
-      expect(await readGitHistory(run, { kind: "file", id: main, path: "remove.md", oldPath: null }, allow)).toMatchObject({
+      expect(
+        await readGitHistory(run, { kind: "file", id: main, path: "remove.md", oldPath: null }, allow),
+      ).toMatchObject({
         before: { kind: "text", text: "删除前正文\n" },
         after: { kind: "absent" },
       });
-      expect(await readGitHistory(run, { kind: "file", id: head, path: "renamed.md", oldPath: "old.md" }, allow)).toEqual({
+      expect(
+        await readGitHistory(run, { kind: "file", id: head, path: "renamed.md", oldPath: "old.md" }, allow),
+      ).toEqual({
         kind: "file",
         before: { kind: "text", text: "根文件\n" },
         after: { kind: "text", text: "根文件\n" },
       });
-      expect(await readGitHistory(run, { kind: "file", id: head, path: "cover.png", oldPath: null }, allow)).toEqual({ kind: "file", before: { kind: "absent" }, after: { kind: "binary" } });
-      expect(await readGitHistory(run, { kind: "file", id: base, path: "old.md", oldPath: null }, allow)).toMatchObject({ before: { kind: "absent" } });
+      expect(await readGitHistory(run, { kind: "file", id: head, path: "cover.png", oldPath: null }, allow)).toEqual({
+        kind: "file",
+        before: { kind: "absent" },
+        after: { kind: "binary" },
+      });
+      expect(await readGitHistory(run, { kind: "file", id: base, path: "old.md", oldPath: null }, allow)).toMatchObject(
+        { before: { kind: "absent" } },
+      );
       expect(git("status", "--porcelain=v1", "-uall")).toBe(beforeTree);
       expect(git("show-ref")).toBe(beforeRefs);
-      expect(historyCounts(git("rev-list", "--left-right", "--count", `${main}...${side}`))).toEqual({ ahead: 1, behind: 1 });
+      expect(historyCounts(git("rev-list", "--left-right", "--count", `${main}...${side}`))).toEqual({
+        ahead: 1,
+        behind: 1,
+      });
     } finally {
       close();
     }
@@ -130,7 +168,21 @@ describe("真实 Git 提交图谱", () => {
 });
 
 test("工作树补丁保留 Git 的增删行、不同 hunk 的原始行号和仅文件末尾换行的变化", () => {
-  const patch = ["diff --git a/file.md b/file.md", "--- a/file.md", "+++ b/file.md", "@@ -2,2 +2,3 @@", " same", "-old", "+new", "+extra", "@@ -18 +19 @@", "-last", "\\ No newline at end of file", "+last", ""].join("\n");
+  const patch = [
+    "diff --git a/file.md b/file.md",
+    "--- a/file.md",
+    "+++ b/file.md",
+    "@@ -2,2 +2,3 @@",
+    " same",
+    "-old",
+    "+new",
+    "+extra",
+    "@@ -18 +19 @@",
+    "-last",
+    "\\ No newline at end of file",
+    "+last",
+    "",
+  ].join("\n");
   const { split, unified, added, removed } = buildPatchRows(patch);
   expect([added, removed]).toEqual([3, 2]);
   expect(unified).toEqual([

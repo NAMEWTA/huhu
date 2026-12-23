@@ -30,13 +30,18 @@ function writeJson(key: string, value: unknown) {
   }
 }
 
-const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : []);
+const strings = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
 
 export function readFilter(vaultId: string): TaskFilter {
   const stored = readJson(filterStorageKey(vaultId));
   if (typeof stored !== "object" || stored === null) return NO_FILTER;
   const record = stored as Record<string, unknown>;
-  return { folders: strings(record["folders"]), type: record["type"] === "human" || record["type"] === "agent" ? record["type"] : "", tags: strings(record["tags"]) };
+  return {
+    folders: strings(record["folders"]),
+    type: record["type"] === "human" || record["type"] === "agent" ? record["type"] : "",
+    tags: strings(record["tags"]),
+  };
 }
 
 export function useStoredFilter(vaultId: string) {
@@ -53,7 +58,9 @@ export function useStoredFilter(vaultId: string) {
 
 /** 已折叠的分类 ID；虚拟根用 "@root"。 */
 export function useStoredCollapsed(vaultId: string) {
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set(strings(readJson(treeStorageKey(vaultId)))));
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
+    () => new Set(strings(readJson(treeStorageKey(vaultId)))),
+  );
   const update = useCallback(
     (next: ReadonlySet<string>) => {
       setCollapsed(next);

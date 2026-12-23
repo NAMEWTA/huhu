@@ -13,7 +13,12 @@ import { startWebOAuthIssuer } from "./fixtures/web-oauth.js";
 
 test("机密 Web 客户端要求 ID 和服务器端密钥，环境值不回到浏览器", () => {
   expect(createMailWebOAuthIssuers({ HUHU_MAIL_MICROSOFT_WEB_CLIENT_ID: "fixture-ms" })).toEqual({});
-  expect(createMailWebOAuthIssuers({ HUHU_MAIL_MICROSOFT_WEB_CLIENT_ID: "fixture-ms", HUHU_MAIL_MICROSOFT_WEB_CLIENT_SECRET: "fixture-secret" }).outlook).toMatchObject({
+  expect(
+    createMailWebOAuthIssuers({
+      HUHU_MAIL_MICROSOFT_WEB_CLIENT_ID: "fixture-ms",
+      HUHU_MAIL_MICROSOFT_WEB_CLIENT_SECRET: "fixture-secret",
+    }).outlook,
+  ).toMatchObject({
     clientId: "fixture-ms",
     clientSecret: "fixture-secret",
   });
@@ -55,7 +60,11 @@ test("Web OAuth 使用精确 HTTPS 回调、PKCE、单次 state 及发起会话"
     vaultInstance: "instance",
   });
   const first = new AbortController();
-  const viewers = [actor("first", first.signal), actor("second", new AbortController().signal), actor("http", new AbortController().signal)];
+  const viewers = [
+    actor("first", first.signal),
+    actor("second", new AbortController().signal),
+    actor("http", new AbortController().signal),
+  ];
   const drain = registerMailOAuth(
     api,
     accounts,
@@ -63,9 +72,14 @@ test("Web OAuth 使用精确 HTTPS 回调、PKCE、单次 state 及发起会话"
     lifetime.signal,
     { ledger: new OperationReceipts(path.join(root, "intents")), vaultInstance: "instance" },
     (caller, subject) => viewers.find((viewer) => viewer.caller === caller && viewer.subject === subject) ?? null,
-    { callbackOrigin: (viewer) => (viewer.sessionId === "http" ? undefined : origin), issuers: { gmail: provider.issuer } },
+    {
+      callbackOrigin: (viewer) => (viewer.sessionId === "http" ? undefined : origin),
+      issuers: { gmail: provider.issuer },
+    },
   );
-  const server = createServer((request, response) => handler!(request, response, (request.headers["x-fixture-origin"] as string) || origin));
+  const server = createServer((request, response) =>
+    handler!(request, response, (request.headers["x-fixture-origin"] as string) || origin),
+  );
   server.listen(0, "127.0.0.1");
   onTestFinished(async () => {
     lifetime.abort();
@@ -77,21 +91,33 @@ test("Web OAuth 使用精确 HTTPS 回调、PKCE、单次 state 及发起会话"
   await once(server, "listening");
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("回调测试监听未启动");
-  const callback = (url: URL, admittedOrigin?: string) => fetch(`http://127.0.0.1:${address.port}${url.pathname}${url.search}`, admittedOrigin ? { headers: { "x-fixture-origin": admittedOrigin } } : undefined);
+  const callback = (url: URL, admittedOrigin?: string) =>
+    fetch(
+      `http://127.0.0.1:${address.port}${url.pathname}${url.search}`,
+      admittedOrigin ? { headers: { "x-fixture-origin": admittedOrigin } } : undefined,
+    );
   const call = async <T>(name: string, input: unknown = {}, viewer = viewers[0]!): Promise<T> => {
     const registered = registry.get("mail.oauth." + name)!;
     const key = randomUUID();
-    return (await registered.handler({ caller: viewer.caller, subject: viewer.subject, signal: viewer.signal, idempotencyKey: key, requestId: key }, registered.input.parse(input))) as T;
+    return (await registered.handler(
+      { caller: viewer.caller, subject: viewer.subject, signal: viewer.signal, idempotencyKey: key, requestId: key },
+      registered.input.parse(input),
+    )) as T;
   };
   expect(await call("availability", {}, viewers[2])).toMatchObject({ gmail: false });
-  await expect(call("begin", { provider: "gmail", email: "http@example.test" }, viewers[2])).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  await expect(call("begin", { provider: "gmail", email: "http@example.test" }, viewers[2])).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+  });
   expect(await call("availability")).toMatchObject({ gmail: true, callbackUrl: origin + "/mail/oauth/callback" });
-  const begin = (email: string) => call<{ authorizationUrl: string; sessionId: string }>("begin", { provider: "gmail", email });
+  const begin = (email: string) =>
+    call<{ authorizationUrl: string; sessionId: string }>("begin", { provider: "gmail", email });
   const session = await begin("example@example.test");
   const target = provider.callback(session.authorizationUrl);
   expect(target.origin + target.pathname).toBe(origin + "/mail/oauth/callback");
   expect(session.authorizationUrl).not.toContain("fixture-web-client-secret");
-  await expect(call("status", { sessionId: session.sessionId }, viewers[1])).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(call("status", { sessionId: session.sessionId }, viewers[1])).rejects.toMatchObject({
+    code: "NOT_FOUND",
+  });
   const incorrect = new URL(target);
   incorrect.searchParams.set("state", "wrong");
   expect((await callback(incorrect)).status).toBe(400);
@@ -100,7 +126,9 @@ test("Web OAuth 使用精确 HTTPS 回调、PKCE、单次 state 及发起会话"
   expect((await callback(target)).status).toBe(400);
   await expect.poll(() => call("status", { sessionId: session.sessionId })).toMatchObject({ phase: "configured" });
   expect(store).toHaveBeenCalledOnce();
-  expect(provider.exchanges).toEqual([{ redirect: origin + "/mail/oauth/callback", verifier: expect.stringMatching(/^[\w-]{43}$/) }]);
+  expect(provider.exchanges).toEqual([
+    { redirect: origin + "/mail/oauth/callback", verifier: expect.stringMatching(/^[\w-]{43}$/) },
+  ]);
 
   const revoked = await begin("revoked@example.test");
   const late = provider.callback(revoked.authorizationUrl);

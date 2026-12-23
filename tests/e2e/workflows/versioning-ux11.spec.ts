@@ -72,13 +72,18 @@ test("桌面版本历史打开原名笔记，Git 全部暂存、取消与提交�
     await page.getByRole("searchbox", { name: "搜索变更文件" }).fill("一号");
     await expect(page.getByTestId("git-change")).toHaveCount(1);
     await page.getByRole("button", { name: "全部暂存", exact: true }).click();
-    await expect.poll(() => git(vault, "-c", "core.quotePath=false", "diff", "--cached", "--name-only").split("\n").sort()).toEqual(["一号待提交.md", "二号待提交.md"]);
+    await expect
+      .poll(() => git(vault, "-c", "core.quotePath=false", "diff", "--cached", "--name-only").split("\n").sort())
+      .toEqual(["一号待提交.md", "二号待提交.md"]);
     try {
       await expect(page.getByText("已暂存 2 个文件", { exact: true })).toBeVisible();
     } catch (failure) {
       const state = await call(page, "git.status", {}).catch((error: unknown) => ({ error: String(error) }));
       const alerts = await page.getByTestId("git-page").getByRole("alert").allTextContents();
-      await test.info().attach("git-stage-business-state", { contentType: "application/json", body: JSON.stringify({ state, alerts }, null, 2) });
+      await test.info().attach("git-stage-business-state", {
+        contentType: "application/json",
+        body: JSON.stringify({ state, alerts }, null, 2),
+      });
       throw failure;
     }
     await page.getByRole("button", { name: "暂存区", exact: true }).click();
@@ -139,7 +144,13 @@ test("独立手机 Web 全宽读提交差异，返回、浏览器后退和宽窄
     url.pathname = entry;
     const browser = await chromium.launch();
     try {
-      const web = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "zh-CN", reducedMotion: "reduce" });
+      const web = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+        locale: "zh-CN",
+        reducedMotion: "reduce",
+      });
       await connectWebWorkbench(web, url.href);
       const gitPage = web.getByTestId("git-page");
       const graph = gitPage.getByTestId("commit-graph");
@@ -169,8 +180,14 @@ test("独立手机 Web 全宽读提交差异，返回、浏览器后退和宽窄
         const diff = node.querySelector<HTMLElement>(".hu-review-diff")!;
         const aside = node.querySelector<HTMLElement>(".hu-graph-details")!;
         const style = getComputedStyle(aside);
-        const pane = node.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-        return { diff: diff.getBoundingClientRect().width, pane, viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth };
+        const pane =
+          node.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return {
+          diff: diff.getBoundingClientRect().width,
+          pane,
+          viewport: document.documentElement.clientWidth,
+          document: document.documentElement.scrollWidth,
+        };
       });
       expect(width.diff).toBeGreaterThanOrEqual(width.pane - 4);
       expect(width.document).toBeLessThanOrEqual(width.viewport);
@@ -260,7 +277,12 @@ test("U14 资料库 Git 与同步共用只读图谱，沿双父切文件和快�
     await engineReady(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole("button", { name: "版本历史", exact: true }).first().click();
-    const fingerprint = () => [git(vault, "show-ref"), git(vault, "ls-files", "--stage"), git(vault, "--no-optional-locks", "status", "--porcelain"), readFileSync(path.join(vault, "uncommitted.md"), "utf8")];
+    const fingerprint = () => [
+      git(vault, "show-ref"),
+      git(vault, "ls-files", "--stage"),
+      git(vault, "--no-optional-locks", "status", "--porcelain"),
+      readFileSync(path.join(vault, "uncommitted.md"), "utf8"),
+    ];
     const before = fingerprint();
     for (const area of ["git", "sync"] as const) {
       await page.getByTestId("versioning-nav-" + area).click();

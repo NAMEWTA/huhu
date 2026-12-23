@@ -109,13 +109,34 @@ function VaultForm({
           }}
         >
           <Field label={c.name}>
-            <input data-testid="svault-name" aria-label={c.name} value={name} maxLength={80} disabled={info.readOnly || saving} onChange={(e) => setName(e.target.value)} />
+            <input
+              data-testid="svault-name"
+              aria-label={c.name}
+              value={name}
+              maxLength={80}
+              disabled={info.readOnly || saving}
+              onChange={(e) => setName(e.target.value)}
+            />
           </Field>
           <Field label={c.description}>
-            <textarea data-testid="svault-description" aria-label={c.description} rows={2} maxLength={500} value={desc} disabled={info.readOnly || saving} onChange={(e) => setDesc(e.target.value)} />
+            <textarea
+              data-testid="svault-description"
+              aria-label={c.description}
+              rows={2}
+              maxLength={500}
+              value={desc}
+              disabled={info.readOnly || saving}
+              onChange={(e) => setDesc(e.target.value)}
+            />
           </Field>
           <div className="row">
-            <Button type="submit" variant="primary" loading={saving} disabled={!dirty || !valid || info.readOnly} data-testid="svault-save">
+            <Button
+              type="submit"
+              variant="primary"
+              loading={saving}
+              disabled={!dirty || !valid || info.readOnly}
+              data-testid="svault-save"
+            >
               {c.save}
             </Button>
           </div>
@@ -132,7 +153,14 @@ function VaultForm({
         ) : null}
         <Field label={c.root} description="修改名称或描述后，目录位置保持原样。">
           <div className="row">
-            <textarea className="hu-code-field" rows={2} readOnly aria-label={c.root} data-testid="svault-root" value={root || "…"} />
+            <textarea
+              className="hu-code-field"
+              rows={2}
+              readOnly
+              aria-label={c.root}
+              data-testid="svault-root"
+              value={root || "…"}
+            />
             {host()?.revealVault ? (
               <Button icon={Folder} onClick={() => void host()?.revealVault()} data-testid="svault-reveal">
                 {c.reveal}
@@ -156,7 +184,13 @@ function VaultForm({
           }
         >
           <div data-testid="svault-copy">
-            <CopyFeedbackButton label={c.copy} text={c.copy} value={info.id} writeText={host()?.copyText} successMessage={c.copied} />
+            <CopyFeedbackButton
+              label={c.copy}
+              text={c.copy}
+              value={info.id}
+              writeText={host()?.copyText}
+              successMessage={c.copied}
+            />
           </div>
         </SettingsRow>
       </SettingsGroup>

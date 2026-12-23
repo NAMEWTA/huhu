@@ -8,7 +8,11 @@ import { networkInterfaces, tmpdir } from "node:os";
 import path from "node:path";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
-import { webKeyLink, type AccessKeyCreateResult, type PublicHostStatus } from "../../../packages/contracts/src/public-host.js";
+import {
+  webKeyLink,
+  type AccessKeyCreateResult,
+  type PublicHostStatus,
+} from "../../../packages/contracts/src/public-host.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { startWebOAuthIssuer } from "../../../plugins/mail/test/fixtures/web-oauth.js";
@@ -22,7 +26,10 @@ import { browserBinary, fileRowAction, sshSessionPanel } from "../ssh/workbench.
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const png = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
 const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 const image = "图像.png";
 
@@ -43,7 +50,9 @@ test("无保存器大文件与数据包", async () => {
   test.setTimeout(120_000);
   const bind = Object.values(networkInterfaces())
     .flatMap((entries) => entries ?? [])
-    .find(({ family, internal, address }) => family === "IPv4" && !internal && !address.startsWith("169.254."))?.address;
+    .find(
+      ({ family, internal, address }) => family === "IPv4" && !internal && !address.startsWith("169.254."),
+    )?.address;
   if (!bind || !browserBinary) throw new Error("需要实际非回环 IPv4 与 Chromium");
   const ssh = await startFakeSsh();
   const desktop = await openApp({}, (vault) => {
@@ -63,11 +72,19 @@ test("无保存器大文件与数据包", async () => {
       credentials: [{ purpose: "password", action: "replace", value: "pw" }],
     });
     await call(desktop.page, "ssh.connect", { hostId, background: true });
-    const state = async () => (await call<ConnectionStatus[]>(desktop.page, "ssh.connections.status", {})).find((entry) => entry.hostId === hostId);
+    const state = async () =>
+      (await call<ConnectionStatus[]>(desktop.page, "ssh.connections.status", {})).find(
+        (entry) => entry.hostId === hostId,
+      );
     await expect.poll(async () => (await state())?.state).toBe("waiting");
     const waiting = await state();
     if (waiting?.state !== "waiting") throw new Error("缺少 SSH 测试主机指纹");
-    await call(desktop.page, "ssh.hostKey.decide", { attemptId: waiting.attemptId, hop: waiting.prompt.hop, promptId: waiting.prompt.promptId, accept: true });
+    await call(desktop.page, "ssh.hostKey.decide", {
+      attemptId: waiting.attemptId,
+      hop: waiting.prompt.hop,
+      promptId: waiting.prompt.promptId,
+      accept: true,
+    });
     await expect.poll(async () => (await state())?.state).toBe("connected");
     const samples = [
       { name: "局域网小文件.bin", bytes: Buffer.alloc(4 * 1024 * 1024 + 17, 71) },
@@ -75,12 +92,18 @@ test("无保存器大文件与数据包", async () => {
     ];
     for (const { name, bytes } of samples) ssh.fs.files.set("/home/test/" + name, bytes);
     const status = await call<PublicHostStatus>(desktop.page, "host.configure", { enabled: true, bind, port: 0 });
-    const key = await call<AccessKeyCreateResult>(desktop.page, "access.keys.create", { name: "LAN 文件验收", purpose: "web" });
+    const key = await call<AccessKeyCreateResult>(desktop.page, "access.keys.create", {
+      name: "LAN 文件验收",
+      purpose: "web",
+    });
     const browser = await chromium.launch({ executablePath: browserBinary });
     try {
       const web = await browser.newPage({ acceptDownloads: true, viewport: { width: 1360, height: 900 } });
       await login(web, status, key);
-      expect(await web.evaluate(() => [isSecureContext, typeof Reflect.get(window, "showSaveFilePicker")])).toEqual([false, "undefined"]);
+      expect(await web.evaluate(() => [isSecureContext, typeof Reflect.get(window, "showSaveFilePicker")])).toEqual([
+        false,
+        "undefined",
+      ]);
       await enable(web, "远程连接");
       await web.getByTestId("ssh-module").getByRole("button", { name: "切换到连接", exact: true }).click();
       await sshSessionPanel(web, "文件");
@@ -93,7 +116,8 @@ test("无保存器大文件与数据包", async () => {
       const measurements: { bytes: number; rendererGrowth: number; digest: string }[] = [];
       const rpc: string[] = [];
       web.on("request", (req) => {
-        if (req.method() === "POST" && new URL(req.url()).pathname === "/api/v1/call") rpc.push(req.postDataJSON()?.capability);
+        if (req.method() === "POST" && new URL(req.url()).pathname === "/api/v1/call")
+          rpc.push(req.postDataJSON()?.capability);
       });
       for (const { name, bytes } of samples) {
         const before = await heapBytes();
@@ -109,7 +133,9 @@ test("无保存器大文件与数据包", async () => {
           const downloading = web.waitForEvent("download");
           await fileRowAction(files, name, "下载");
           const download = await downloading;
-          await expect(files.getByText("已提交浏览器下载，可在下载列表查看进度", { exact: true }).first()).toBeVisible();
+          await expect(
+            files.getByText("已提交浏览器下载，可在下载列表查看进度", { exact: true }).first(),
+          ).toBeVisible();
           expect(new URL(download.url()).pathname).toMatch(/^\/api\/v1\/transfers\/[\w-]+$/);
           expect(download.suggestedFilename()).toBe(name);
           expect(await download.failure()).toBeNull();
@@ -125,7 +151,10 @@ test("无保存器大文件与数据包", async () => {
         }
       }
       expect(measurements[1]!.rendererGrowth).toBeLessThan(16 * 1024 * 1024);
-      await test.info().attach("browser download measurements", { body: JSON.stringify(measurements), contentType: "application/json" });
+      await test.info().attach("browser download measurements", {
+        body: JSON.stringify(measurements),
+        contentType: "application/json",
+      });
       expect(rpc.filter((name) => name === "ssh.sftp.download.grant")).toHaveLength(2);
       expect(rpc).not.toContain("ssh.sftp.download");
 
@@ -148,8 +177,14 @@ test("无保存器大文件与数据包", async () => {
       await web.getByTestId("package-restore-name").fill("从本机上传恢复");
       await web.getByTestId("package-file").setInputFiles([]);
       await expect(restore).toBeDisabled();
-      await web.getByTestId("package-file").setInputFiles({ name: "LAN 客户端数据.zip", mimeType: "application/zip", buffer: readFileSync((await bundle.path())!) });
-      const upload = web.waitForRequest((req) => req.method() === "PUT" && new URL(req.url()).pathname.startsWith("/api/v1/transfers/"));
+      await web.getByTestId("package-file").setInputFiles({
+        name: "LAN 客户端数据.zip",
+        mimeType: "application/zip",
+        buffer: readFileSync((await bundle.path())!),
+      });
+      const upload = web.waitForRequest(
+        (req) => req.method() === "PUT" && new URL(req.url()).pathname.startsWith("/api/v1/transfers/"),
+      );
       await restore.click();
       expect((await upload).headers()["content-type"]).toBe("application/octet-stream");
       await expect(web.getByTestId("package-import-result")).toContainText("从本机上传恢复");
@@ -181,24 +216,35 @@ test("隔离预览与邮箱回调", async () => {
   mkdirSync(device);
   seedPluginPreferences(vault, { notes: true, mail: true });
   writeFileSync(path.join(vault, image), png);
-  writeFileSync(path.join(vault, "隔离预览.html"), `<h1>隔离正文</h1><img src="./${image}"><script>document.body.dataset.origin = self.origin;</script>`);
+  writeFileSync(
+    path.join(vault, "隔离预览.html"),
+    `<h1>隔离正文</h1><img src="./${image}"><script>document.body.dataset.origin = self.origin;</script>`,
+  );
   writeFileSync(path.join(vault, "附件测试.md"), "# 从文件选择器插入附件\n");
   const provider = await startWebOAuthIssuer();
-  const imap = await openImapFixture({ acceptOAuth: (email, token) => email === "mail-fixture@example.test" && token === "fixture-access" });
+  const imap = await openImapFixture({
+    acceptOAuth: (email, token) => email === "mail-fixture@example.test" && token === "fixture-access",
+  });
   provider.issuer.protocol = {
     imap: { host: "127.0.0.1", port: imap.port, security: "none" },
     smtp: { host: "127.0.0.1", port: 465, security: "tls" },
   };
   const cert = path.resolve(import.meta.dirname, "../../../plugins/mail/test/fixtures/loopback-cert.pem");
   let targetPort = 0;
-  const proxy = createServer({ cert: readFileSync(cert), key: readFileSync(cert.replace("cert.pem", "key.pem")) }, (req, res) => {
-    const upstream = request({ hostname: "127.0.0.1", port: targetPort, method: req.method, path: req.url, headers: req.headers }, (reply) => {
-      res.writeHead(reply.statusCode ?? 502, reply.headers);
-      reply.pipe(res);
-    });
-    upstream.on("error", () => res.writeHead(502).end());
-    req.pipe(upstream);
-  });
+  const proxy = createServer(
+    { cert: readFileSync(cert), key: readFileSync(cert.replace("cert.pem", "key.pem")) },
+    (req, res) => {
+      const upstream = request(
+        { hostname: "127.0.0.1", port: targetPort, method: req.method, path: req.url, headers: req.headers },
+        (reply) => {
+          res.writeHead(reply.statusCode ?? 502, reply.headers);
+          reply.pipe(res);
+        },
+      );
+      upstream.on("error", () => res.writeHead(502).end());
+      req.pipe(upstream);
+    },
+  );
   proxy.listen(0, "127.0.0.1");
   await once(proxy, "listening");
   const address = proxy.address();
@@ -221,13 +267,25 @@ test("隔离预览与邮箱回调", async () => {
         webIssuers: { gmail: provider.issuer },
       },
     });
-    const status = await engineCall<PublicHostStatus>(engine, "host.configure", { enabled: true, bind: "127.0.0.1", port: 0, publicOrigin: origin });
+    const status = await engineCall<PublicHostStatus>(engine, "host.configure", {
+      enabled: true,
+      bind: "127.0.0.1",
+      port: 0,
+      publicOrigin: origin,
+    });
     if (status.state !== "running") throw new Error("HTTPS 测试 Host 未启动");
     targetPort = status.port;
-    const key = await engineCall<AccessKeyCreateResult>(engine, "access.keys.create", { name: "预览 OAuth 测试", purpose: "web" });
+    const key = await engineCall<AccessKeyCreateResult>(engine, "access.keys.create", {
+      name: "预览 OAuth 测试",
+      purpose: "web",
+    });
     const browser = await chromium.launch({ executablePath: browserBinary });
     try {
-      const context = await browser.newContext({ ignoreHTTPSErrors: true, acceptDownloads: true, viewport: { width: 1360, height: 900 } });
+      const context = await browser.newContext({
+        ignoreHTTPSErrors: true,
+        acceptDownloads: true,
+        viewport: { width: 1360, height: 900 },
+      });
       const web = await context.newPage();
       const lan = await browser.newPage({ viewport: { width: 1360, height: 900 } });
       const { publicOrigin: _publicOrigin, ...lanStatus } = status;
@@ -248,7 +306,9 @@ test("隔离预览与邮箱回调", async () => {
       const frame = web.frameLocator('[data-testid="html-preview-frame"]');
       await expect(frame.getByRole("heading", { name: "隔离正文" })).toBeVisible();
       await expect(frame.locator("body")).toHaveAttribute("data-origin", "null");
-      await expect.poll(() => frame.locator("img").evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(1);
+      await expect
+        .poll(() => frame.locator("img").evaluate((element: HTMLImageElement) => element.naturalWidth))
+        .toBe(1);
       const previewUrl = await web.getByTestId("html-preview-frame").getAttribute("src");
       const direct = await web.context().newPage();
       await direct.goto(new URL(previewUrl!, origin).href);
@@ -278,7 +338,10 @@ test("隔离预览与邮箱回调", async () => {
       const providerRequests: string[] = [];
       await web.context().route("https://provider.example.test/authorize?**", async (route) => {
         providerRequests.push(route.request().url());
-        await route.fulfill({ contentType: "text/html; charset=utf-8", body: "<title>授权测试提供方</title><h1>授权测试提供方</h1>" });
+        await route.fulfill({
+          contentType: "text/html; charset=utf-8",
+          body: "<title>授权测试提供方</title><h1>授权测试提供方</h1>",
+        });
       });
       const popupRequest = web.context().waitForEvent("page");
       await dialog.getByRole("button", { name: "开始 OAuth 授权" }).click();

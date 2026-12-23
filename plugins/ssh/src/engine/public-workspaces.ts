@@ -2,7 +2,14 @@ import { createHash, randomUUID } from "node:crypto";
 import { CapabilityIntentKeySchema, errors, HuhuError } from "@huhu/contracts";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
-import { ChangeWorkspaceRun, layoutProblem, MAX_WORKSPACE_PANES, WorkspaceLayout, WorkspaceName, WorkspaceRun } from "../shared/workspace.js";
+import {
+  ChangeWorkspaceRun,
+  layoutProblem,
+  MAX_WORKSPACE_PANES,
+  WorkspaceLayout,
+  WorkspaceName,
+  WorkspaceRun,
+} from "../shared/workspace.js";
 import type { HostIntents } from "./host-intents.js";
 import { OwnedConnection, type PublicSshProbes } from "./public-probes.js";
 import { assertSshHosts, externalSshOwner, hasSshHosts, readBoundRoute, selectedSshHosts } from "./public-resources.js";
@@ -11,9 +18,19 @@ import { editWorkspacePanes } from "./workspace-runs.js";
 import type { WorkspaceTemplates } from "./workspace-templates.js";
 import { workspaceTarget } from "./workspace-target.js";
 
-const runtime = { connections: z.array(OwnedConnection).min(1).max(MAX_WORKSPACE_PANES), intentKey: CapabilityIntentKeySchema };
-export const StartOwnedWorkspace = z.union([z.strictObject({ ...runtime, name: WorkspaceName, layout: WorkspaceLayout }), z.strictObject({ ...runtime, templateId: z.uuid(), expectedRevision: z.uuid() })]);
-export const OwnedRun = z.strictObject({ id: z.uuid(), generation: z.int().min(1), intentKey: CapabilityIntentKeySchema });
+const runtime = {
+  connections: z.array(OwnedConnection).min(1).max(MAX_WORKSPACE_PANES),
+  intentKey: CapabilityIntentKeySchema,
+};
+export const StartOwnedWorkspace = z.union([
+  z.strictObject({ ...runtime, name: WorkspaceName, layout: WorkspaceLayout }),
+  z.strictObject({ ...runtime, templateId: z.uuid(), expectedRevision: z.uuid() }),
+]);
+export const OwnedRun = z.strictObject({
+  id: z.uuid(),
+  generation: z.int().min(1),
+  intentKey: CapabilityIntentKeySchema,
+});
 export const ReconnectOwnedRun = OwnedRun.extend({ connections: runtime.connections });
 export const ChangeOwnedWorkspaceLayout = OwnedRun.extend(ChangeWorkspaceRun.omit({ id: true }).shape);
 export const SaveOwnedTemplate = OwnedRun.extend({ name: WorkspaceName });
@@ -31,7 +48,15 @@ const LayoutReceipt = z.union([
 ]);
 const TemplateReceipt = z.strictObject({ id: z.uuid(), revision: z.uuid() });
 type Address = z.infer<typeof OwnedConnection>;
-type Owned = { owner: string; bindings: Address[]; hostIds: readonly string[]; view: WorkspaceRun; detach(paneId?: string): void; authorized(): boolean; revoked?: true };
+type Owned = {
+  owner: string;
+  bindings: Address[];
+  hostIds: readonly string[];
+  view: WorkspaceRun;
+  detach(paneId?: string): void;
+  authorized(): boolean;
+  revoked?: true;
+};
 
 export class PublicWorkspaces {
   private readonly runs = new Map<string, Owned>();
@@ -52,7 +77,14 @@ export class PublicWorkspaces {
     const authorize = () => {
       const active = connections.map((binding) => this.connections.connection(context, binding));
       const template = "templateId" in input ? this.template(input.templateId, input.expectedRevision) : undefined;
-      if (template && (template.panes.length !== connections.length || template.panes.some(({ hostId, target }, index) => hostId !== connections[index]!.hostId || target !== active[index]!.targetIdentity))) {
+      if (
+        template &&
+        (template.panes.length !== connections.length ||
+          template.panes.some(
+            ({ hostId, target }, index) =>
+              hostId !== connections[index]!.hostId || target !== active[index]!.targetIdentity,
+          ))
+      ) {
         throw errors.notFound("工作区模板的原主机与路由");
       }
       const layout = template?.layout ?? ("layout" in input ? input.layout : undefined);
@@ -60,7 +92,13 @@ export class PublicWorkspaces {
       if (!layout || !name) throw errors.invalidInput("工作区模板不可用");
       const problem = layoutProblem(connections, layout);
       if (problem) throw errors.invalidInput(problem);
-      return { hostIds: active.flatMap((connection) => connection.hostIds), name, layout, templateId: template?.id, active };
+      return {
+        hostIds: active.flatMap((connection) => connection.hostIds),
+        name,
+        layout,
+        templateId: template?.id,
+        active,
+      };
     };
     const initial = authorize();
     const result = await this.intentStore().run(context, "ssh.workspace.runs.start", {
@@ -70,7 +108,12 @@ export class PublicWorkspaces {
       output: RunReceipt,
       authorize: () => authorize().hostIds,
       run: async () => {
-        if (this.runs.size + this.pending.size >= 32 || [...this.runs.values()].filter((run) => run.owner === owner && this.snapshot(run).panes.some(({ phase }) => phase === "ready")).length >= 4) {
+        if (
+          this.runs.size + this.pending.size >= 32 ||
+          [...this.runs.values()].filter(
+            (run) => run.owner === owner && this.snapshot(run).panes.some(({ phase }) => phase === "ready"),
+          ).length >= 4
+        ) {
           throw errors.invalidInput("SSH 工作区运行数量已达上限");
         }
         const { name, layout, templateId, active, hostIds } = authorize();
@@ -82,7 +125,12 @@ export class PublicWorkspaces {
           name,
           layout,
           ...(templateId && { templateId }),
-          panes: active.map(({ origin }) => ({ paneId: randomUUID(), hostId: origin.hostId, label: origin.name, phase: "connecting" })),
+          panes: active.map(({ origin }) => ({
+            paneId: randomUUID(),
+            hostId: origin.hostId,
+            label: origin.name,
+            phase: "connecting",
+          })),
         };
         await this.openPanes(context, owner, view, connections, hostIds, intentKey);
         return { id: view.id, generation: view.generation };
@@ -91,10 +139,19 @@ export class PublicWorkspaces {
     return this.resolve(context, result.id, result.generation);
   }
 
-  async reconnect(context: CapabilityContext, { id, generation, intentKey, connections }: z.infer<typeof ReconnectOwnedRun>) {
+  async reconnect(
+    context: CapabilityContext,
+    { id, generation, intentKey, connections }: z.infer<typeof ReconnectOwnedRun>,
+  ) {
     const authorize = () => {
       const run = this.owned(context, id);
-      if (run.bindings.length !== connections.length || run.bindings.some((item, index) => item.hostId !== connections[index]!.hostId || item.routeRevision !== connections[index]!.routeRevision)) {
+      if (
+        run.bindings.length !== connections.length ||
+        run.bindings.some(
+          (item, index) =>
+            item.hostId !== connections[index]!.hostId || item.routeRevision !== connections[index]!.routeRevision,
+        )
+      ) {
         throw errors.notFound("原工作区主机与路由");
       }
       for (const binding of connections) this.connections.connection(context, binding);
@@ -119,7 +176,10 @@ export class PublicWorkspaces {
     return this.resolve(context, id, result.generation);
   }
 
-  async changeLayout(context: CapabilityContext, { id, generation, expectedLayoutRevision, intentKey, change }: z.infer<typeof ChangeOwnedWorkspaceLayout>) {
+  async changeLayout(
+    context: CapabilityContext,
+    { id, generation, expectedLayoutRevision, intentKey, change }: z.infer<typeof ChangeOwnedWorkspaceLayout>,
+  ) {
     const authorize = () => this.owned(context, id).hostIds;
     const result = await this.intentStore().run(context, "ssh.workspace.runs.changeLayout", {
       hosts: authorize(),
@@ -138,7 +198,13 @@ export class PublicWorkspaces {
         const nextBindings = panes.map(({ paneId }) => bindings.get(paneId)!);
         const kept = new Set(panes.map(({ paneId }) => paneId));
         const closed = run.view.panes.filter(({ paneId }) => !kept.has(paneId));
-        const nextHosts = closed.length ? [...new Set(nextBindings.flatMap((binding) => readBoundRoute(this.files, context, binding).map(({ id }) => id)))] : run.hostIds;
+        const nextHosts = closed.length
+          ? [
+              ...new Set(
+                nextBindings.flatMap((binding) => readBoundRoute(this.files, context, binding).map(({ id }) => id)),
+              ),
+            ]
+          : run.hostIds;
         const layoutRevision = randomUUID();
         run.bindings = nextBindings;
         run.hostIds = nextHosts;
@@ -174,7 +240,10 @@ export class PublicWorkspaces {
     return this.resolve(context, id, generation);
   }
 
-  async saveTemplate(context: CapabilityContext, { id, generation, intentKey, name }: z.infer<typeof SaveOwnedTemplate>) {
+  async saveTemplate(
+    context: CapabilityContext,
+    { id, generation, intentKey, name }: z.infer<typeof SaveOwnedTemplate>,
+  ) {
     const authorize = () => this.owned(context, id).hostIds;
     const result = await this.intentStore().run(context, "ssh.workspace.runs.saveTemplate", {
       hosts: authorize(),
@@ -185,10 +254,20 @@ export class PublicWorkspaces {
       run: async (check) => {
         const run = this.owned(context, id);
         this.resolve(context, id, generation);
-        const saved = await this.templates.save({ name, layout: run.view.layout, panes: run.bindings.map(({ hostId }) => ({ hostId })), rebindHostIds: [] }, context.signal, undefined, () => {
-          check();
-          return new Map(run.bindings.map((binding) => [binding.hostId, workspaceTarget(readBoundRoute(this.files, context, binding))]));
-        });
+        const saved = await this.templates.save(
+          { name, layout: run.view.layout, panes: run.bindings.map(({ hostId }) => ({ hostId })), rebindHostIds: [] },
+          context.signal,
+          undefined,
+          () => {
+            check();
+            return new Map(
+              run.bindings.map((binding) => [
+                binding.hostId,
+                workspaceTarget(readBoundRoute(this.files, context, binding)),
+              ]),
+            );
+          },
+        );
         return { id: saved.id, revision: saved.revision };
       },
     });
@@ -237,7 +316,14 @@ export class PublicWorkspaces {
     this.runs.clear();
   }
 
-  private async openPanes(context: CapabilityContext, owner: string, view: WorkspaceRun, bindings: Address[], hostIds: readonly string[], intentKey: string) {
+  private async openPanes(
+    context: CapabilityContext,
+    owner: string,
+    view: WorkspaceRun,
+    bindings: Address[],
+    hostIds: readonly string[],
+    intentKey: string,
+  ) {
     const signals = bindings.map((binding) => this.connections.connection(context, binding).signal);
     const controller = new AbortController();
     this.pending.set(view.id, controller);
@@ -249,7 +335,10 @@ export class PublicWorkspaces {
         const key = createHash("sha256")
           .update(JSON.stringify([view.id, view.generation, index, intentKey]))
           .digest("hex");
-        const shell = await this.shells.open({ ...context, signal }, { ...binding, cols: 80, rows: 24, intentKey: key });
+        const shell = await this.shells.open(
+          { ...context, signal },
+          { ...binding, cols: 80, rows: 24, intentKey: key },
+        );
         panes.push({ ...view.panes[index]!, sessionId: shell.shellId, phase: "ready" });
       }
       signal.throwIfAborted();
@@ -300,7 +389,12 @@ export class PublicWorkspaces {
   }
 
   private snapshot({ view }: Owned): WorkspaceRun {
-    return { ...view, panes: view.panes.map((pane) => (this.shells.state(pane.sessionId ?? "") === "running" ? pane : { ...pane, phase: "ended" })) };
+    return {
+      ...view,
+      panes: view.panes.map((pane) =>
+        this.shells.state(pane.sessionId ?? "") === "running" ? pane : { ...pane, phase: "ended" },
+      ),
+    };
   }
 
   private owned(context: CapabilityContext, id: string) {

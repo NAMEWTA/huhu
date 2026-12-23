@@ -16,7 +16,9 @@ import { collectDefault, collectStates, diffSnap, type Snap, type StateDelta } f
  */
 const NAME = process.env["VISUAL_NAME"] ?? "scratch";
 const MODE = process.env["VISUAL_MODE"] === "compare" ? "compare" : "baseline";
-const THEME_LIST = (process.env["VISUAL_THEMES"] ?? "claude").split(",").filter((t) => (THEMES as readonly string[]).includes(t));
+const THEME_LIST = (process.env["VISUAL_THEMES"] ?? "claude")
+  .split(",")
+  .filter((t) => (THEMES as readonly string[]).includes(t));
 const STATES = process.env["VISUAL_STATES"] !== "0";
 const DIR = path.resolve(import.meta.dirname, "../../.visual", NAME, "snap");
 const ONLY = process.env["VISUAL_SCREENS"]?.split(",").filter(Boolean);
@@ -34,7 +36,12 @@ test("样式等价性快照", async () => {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
     await page.clock.setFixedTime(FIXED_TIME);
     const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: 1440,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
     // 验证验证工具本身：VISUAL_INJECT 注入一段样式，应当被比对发现（见 verification.md §6）
     if (process.env["VISUAL_INJECT"]) await page.addStyleTag({ content: process.env["VISUAL_INJECT"] });
     const t0 = Date.now();
@@ -82,7 +89,13 @@ test("样式等价性快照", async () => {
             }
           }
           console.log(`${combo}: ${Object.keys(snap).length} 元素，${Object.keys(states).length} 个状态增量`);
-          await expect.soft(page).toHaveScreenshot(`${combo}.png`, { animations: "disabled", caret: "hide", threshold: 0, maxDiffPixels: SCREEN_TOLERANCE[screen.id]?.pixels ?? NOISE_PIXELS, mask: MASKS.map((m) => m.locate(page)) });
+          await expect.soft(page).toHaveScreenshot(`${combo}.png`, {
+            animations: "disabled",
+            caret: "hide",
+            threshold: 0,
+            maxDiffPixels: SCREEN_TOLERANCE[screen.id]?.pixels ?? NOISE_PIXELS,
+            mask: MASKS.map((m) => m.locate(page)),
+          });
         }
       }
       await screen.leave?.(page);

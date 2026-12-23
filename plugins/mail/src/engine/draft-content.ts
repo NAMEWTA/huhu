@@ -45,7 +45,13 @@ export const storedDraftContent = draftContent.extend({ attachments: attachmentR
 export type DraftContent = z.infer<typeof draftContent>;
 export type StoredDraftContent = z.infer<typeof storedDraftContent>;
 
-const escapeHtml = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+const escapeHtml = (value: string) =>
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
 const inlineTags = new Map([
   ["bold", "strong"],
   ["italic", "em"],
@@ -91,10 +97,16 @@ export function renderDraftBody(body: DraftContent["body"]) {
     const html = children.map((child) => child.html).join("");
     if (node.type === "codeBlock") return { text: text + "\n", html: `<pre><code>${html}</code></pre>` };
     const level = node.attrs?.level;
-    const tag = node.type === "heading" ? `h${typeof level === "number" && [1, 2, 3, 4, 5, 6].includes(level) ? level : 1}` : blockTags.get(node.type);
+    const tag =
+      node.type === "heading"
+        ? `h${typeof level === "number" && [1, 2, 3, 4, 5, 6].includes(level) ? level : 1}`
+        : blockTags.get(node.type);
     if (!tag) return { text, html };
     const line = node.type === "listItem" ? "- " + text : text;
-    return { text: line.endsWith("\n") && node.type !== "paragraph" ? line : line + "\n", html: `<${tag}>${html}</${tag}>` };
+    return {
+      text: line.endsWith("\n") && node.type !== "paragraph" ? line : line + "\n",
+      html: `<${tag}>${html}</${tag}>`,
+    };
   }
   return render(body);
 }

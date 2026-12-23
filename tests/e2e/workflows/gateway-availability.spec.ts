@@ -27,7 +27,9 @@ test("新库默认启用管理插件并可检查内置能力，按键往返所�
     await dialog.getByRole("button", { name: "查看所属插件" }).press("Enter");
     const pane = page.locator('[data-pane="plugin:tasks"][data-layer="active"]');
     await expect(pane.getByTestId("plugin-detail").getByRole("heading", { name: "任务", exact: true })).toBeVisible();
-    await expect(pane.getByTestId("plugin-permissions-runtime").getByTestId("plugin-capabilities")).toContainText("tasks.list");
+    await expect(pane.getByTestId("plugin-permissions-runtime").getByTestId("plugin-capabilities")).toContainText(
+      "tasks.list",
+    );
     await page.getByRole("button", { name: "返回能力目录" }).press("Enter");
     await expect(filter).toHaveValue("tasks.list");
     await expect(item).toBeFocused();
@@ -61,7 +63,9 @@ test("端口错误与取消启动保持宿主原状，来源读取失败可重�
     await page.route("**/api/v1/call", async (route) => {
       const request = route.request();
       if (fail && request.method() === "POST" && request.postDataJSON().capability === "mcp.sources.list") {
-        await route.fulfill({ json: { ok: false, error: { code: "INTERNAL", message: "来源暂不可读", retryable: false } } });
+        await route.fulfill({
+          json: { ok: false, error: { code: "INTERNAL", message: "来源暂不可读", retryable: false } },
+        });
       } else await route.continue();
     });
     await openMcp(page);
@@ -127,7 +131,9 @@ test("切换后的知识工具按开放名单登记，网关与插件授权均�
     await openMcp(page);
     type Entry = { plugin: string; name: string; exposable: boolean; selected: boolean | null; exposed: boolean };
     const entries = await call<Entry[]>(page, "capabilities.list", { includeInactive: true });
-    const knowledge = entries.filter((entry) => entry.plugin === "notes" && /^(knowledge|memory|wiki)\./.test(entry.name));
+    const knowledge = entries.filter(
+      (entry) => entry.plugin === "notes" && /^(knowledge|memory|wiki)\./.test(entry.name),
+    );
     const allowed = [
       "knowledge.describe",
       "knowledge.search",

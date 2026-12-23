@@ -3,8 +3,12 @@ import path from "node:path";
 import { digest, discoverSkillIndex, SKILL_INDEX, sourceSkillsDirectory } from "@huhu/vault/bundled-skills";
 
 const [mode = "cli", packaged] = process.argv.slice(2);
-if (mode !== "cli" && mode !== "desktop" && !(mode === "verify" && packaged)) throw new Error("需要 cli、desktop 或 verify <发行资源目录>");
-const target = mode === "verify" ? path.resolve(packaged!) : path.resolve(import.meta.dirname, mode === "desktop" ? "../../desktop/dist/skills" : "../dist/skills");
+if (mode !== "cli" && mode !== "desktop" && !(mode === "verify" && packaged))
+  throw new Error("需要 cli、desktop 或 verify <发行资源目录>");
+const target =
+  mode === "verify"
+    ? path.resolve(packaged!)
+    : path.resolve(import.meta.dirname, mode === "desktop" ? "../../desktop/dist/skills" : "../dist/skills");
 const source = sourceSkillsDirectory();
 const index = discoverSkillIndex(source);
 const assets = new Map<string, Buffer>();

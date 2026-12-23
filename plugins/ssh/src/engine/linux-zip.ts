@@ -96,7 +96,11 @@ with zipfile.ZipFile(archive_path, "r") as archive:
 print(json.dumps(rows, ensure_ascii=True), end="")
 `;
 
-export async function linuxZip(action: "probe" | "create" | "read", stage: string, signal?: AbortSignal): Promise<string> {
+export async function linuxZip(
+  action: "probe" | "create" | "read",
+  stage: string,
+  signal?: AbortSignal,
+): Promise<string> {
   if (process.platform !== "linux") throw errors.invalidInput("Linux ZIP 后端不可用");
   try {
     const { stdout } = await execute(executable, ["-I", "-c", script, action, stage], {

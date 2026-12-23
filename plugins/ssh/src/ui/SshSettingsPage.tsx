@@ -1,7 +1,13 @@
 import { Select, SettingsGroup, SettingsRow, Button, EmptyState, SearchBox } from "@huhu/ui";
 import { host } from "@huhu/workbench";
 import { useId, useState, type FormEvent } from "react";
-import { deviceDefaults, saveDevicePreferences, terminalScrollbackChoices, useDevicePreferences, type DevicePreferences } from "./device-preferences.js";
+import {
+  deviceDefaults,
+  saveDevicePreferences,
+  terminalScrollbackChoices,
+  useDevicePreferences,
+  type DevicePreferences,
+} from "./device-preferences.js";
 import { canScaleTerminal } from "./SshTerminal.js";
 import { SshVaultSettings } from "./SshVaultSettings.js";
 import { SshStartupSettings } from "./SshStartupSettings.js";
@@ -50,7 +56,16 @@ const fields = {
   followFileDirectory: "Shell 跟随文件面板",
 } satisfies Partial<Record<keyof DevicePreferences, string>>;
 const keys = {
-  layout: ["tabs", "paneTools", "groupVerticalTabs", "collapseVerticalGroups", "paneToolOrder", "paneToolSize", "paneToolsMovable", "restoreWorkspace"],
+  layout: [
+    "tabs",
+    "paneTools",
+    "groupVerticalTabs",
+    "collapseVerticalGroups",
+    "paneToolOrder",
+    "paneToolSize",
+    "paneToolsMovable",
+    "restoreWorkspace",
+  ],
   terminal: [
     "fontSize",
     "font",
@@ -67,13 +82,27 @@ const keys = {
     "terminalCompletion",
     "terminalBellNotice",
   ],
-  files: ["showDotFiles", "fileSort", "remoteOnLeft", "fileOpenMode", "showPaneFiles", "paneFilePosition", "showFileTree", "hiddenFileColumns", "downloadDirectory", "initialRemoteDirectory", "followShellDirectory", "followFileDirectory"],
+  files: [
+    "showDotFiles",
+    "fileSort",
+    "remoteOnLeft",
+    "fileOpenMode",
+    "showPaneFiles",
+    "paneFilePosition",
+    "showFileTree",
+    "hiddenFileColumns",
+    "downloadDirectory",
+    "initialRemoteDirectory",
+    "followShellDirectory",
+    "followFileDirectory",
+  ],
   connection: ["defaultAuthKind"],
 } as const satisfies Record<Category, readonly (keyof typeof fields)[]>;
 const startupSearch = "SSH 启动与恢复 启动时自动连接的主机 工作区恢复策略";
 const vaultSearch = {
   files: "并发传输数 SFTP",
-  connection: "连接超时（秒） 协议保活间隔（秒） 协议保活最大次数 断线后自动重连 自动重连次数 重试间隔 退避上限 同主机的新终端复用 SSH 连接",
+  connection:
+    "连接超时（秒） 协议保活间隔（秒） 协议保活最大次数 断线后自动重连 自动重连次数 重试间隔 退避上限 同主机的新终端复用 SSH 连接",
   terminal: "录制与历史 允许开始新的终端录制 录制历史上限",
 };
 
@@ -84,7 +113,9 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
   const [draft, setDraft] = useState(saved);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const shown = (field: keyof typeof fields) => keys[category].some((key) => key === field) && (labels[category].toLowerCase().includes(filter) || fields[field].toLowerCase().includes(filter));
+  const shown = (field: keyof typeof fields) =>
+    keys[category].some((key) => key === field) &&
+    (labels[category].toLowerCase().includes(filter) || fields[field].toLowerCase().includes(filter));
   const desktop = Boolean(host());
   const different = (key: keyof typeof fields) => JSON.stringify(draft[key]) !== JSON.stringify(base[key]);
   const changed = keys[category].some(different);
@@ -107,7 +138,11 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
     }
   }
   return (
-    <SettingsGroup as="form" title={category === "files" ? "本机文件视图" : category === "connection" ? "本机新建主机设置" : labels[category]} onSubmit={submit}>
+    <SettingsGroup
+      as="form"
+      title={category === "files" ? "本机文件视图" : category === "connection" ? "本机新建主机设置" : labels[category]}
+      onSubmit={submit}
+    >
       <p>保存后应用到本机。</p>
       {shown("tabs") && (
         <SettingsRow label title={fields.tabs}>
@@ -119,7 +154,15 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
       )}
       {shown("paneTools") && (
         <SettingsRow label title={fields.paneTools}>
-          <Select value={draft.paneTools} onChange={(event) => set("paneTools", event.target.value === "bottom" ? "bottom" : event.target.value === "hidden" ? "hidden" : "top")}>
+          <Select
+            value={draft.paneTools}
+            onChange={(event) =>
+              set(
+                "paneTools",
+                event.target.value === "bottom" ? "bottom" : event.target.value === "hidden" ? "hidden" : "top",
+              )
+            }
+          >
             <option value="top">上方</option>
             <option value="bottom">下方</option>
             <option value="hidden">隐藏</option>
@@ -128,17 +171,30 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
       )}
       {shown("groupVerticalTabs") && (
         <SettingsRow label title={fields.groupVerticalTabs}>
-          <input type="checkbox" checked={draft.groupVerticalTabs} onChange={(event) => set("groupVerticalTabs", event.target.checked)} />
+          <input
+            type="checkbox"
+            checked={draft.groupVerticalTabs}
+            onChange={(event) => set("groupVerticalTabs", event.target.checked)}
+          />
         </SettingsRow>
       )}
       {shown("collapseVerticalGroups") && (
         <SettingsRow label title={fields.collapseVerticalGroups}>
-          <input type="checkbox" checked={draft.collapseVerticalGroups} onChange={(event) => set("collapseVerticalGroups", event.currentTarget.checked)} />
+          <input
+            type="checkbox"
+            checked={draft.collapseVerticalGroups}
+            onChange={(event) => set("collapseVerticalGroups", event.currentTarget.checked)}
+          />
         </SettingsRow>
       )}
       {shown("paneToolOrder") && (
         <SettingsRow label title={fields.paneToolOrder}>
-          <Select value={draft.paneToolOrder} onChange={(event) => set("paneToolOrder", event.target.value === "monitor-first" ? "monitor-first" : "files-first")}>
+          <Select
+            value={draft.paneToolOrder}
+            onChange={(event) =>
+              set("paneToolOrder", event.target.value === "monitor-first" ? "monitor-first" : "files-first")
+            }
+          >
             <option value="files-first">文件在前</option>
             <option value="monitor-first">监控在前</option>
           </Select>
@@ -146,7 +202,15 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
       )}
       {shown("paneToolSize") && (
         <SettingsRow label title={fields.paneToolSize}>
-          <Select value={draft.paneToolSize} onChange={(event) => set("paneToolSize", event.target.value === "large" ? "large" : event.target.value === "medium" ? "medium" : "small")}>
+          <Select
+            value={draft.paneToolSize}
+            onChange={(event) =>
+              set(
+                "paneToolSize",
+                event.target.value === "large" ? "large" : event.target.value === "medium" ? "medium" : "small",
+              )
+            }
+          >
             <option value="small">小</option>
             <option value="medium">中</option>
             <option value="large">大</option>
@@ -155,25 +219,49 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
       )}
       {shown("paneToolsMovable") && (
         <SettingsRow label title={fields.paneToolsMovable}>
-          <input type="checkbox" checked={draft.paneToolsMovable} onChange={(event) => set("paneToolsMovable", event.currentTarget.checked)} />
+          <input
+            type="checkbox"
+            checked={draft.paneToolsMovable}
+            onChange={(event) => set("paneToolsMovable", event.currentTarget.checked)}
+          />
         </SettingsRow>
       )}
       {shown("restoreWorkspace") && (
         <SettingsRow label title={fields.restoreWorkspace}>
-          <input type="checkbox" checked={draft.restoreWorkspace} onChange={(event) => set("restoreWorkspace", event.target.checked)} />
+          <input
+            type="checkbox"
+            checked={draft.restoreWorkspace}
+            onChange={(event) => set("restoreWorkspace", event.target.checked)}
+          />
         </SettingsRow>
       )}
       {shown("restoreWorkspace") && <p>该选项只恢复视图。断开的连接仍需手动重连。</p>}
 
       {shown("fontSize") && (
         <SettingsRow label title={fields.fontSize}>
-          <input type="number" value={Number.isNaN(draft.fontSize) ? "" : draft.fontSize} required min={9} max={28} disabled={!canScaleTerminal()} onChange={(event) => set("fontSize", event.target.valueAsNumber)} />
+          <input
+            type="number"
+            value={Number.isNaN(draft.fontSize) ? "" : draft.fontSize}
+            required
+            min={9}
+            max={28}
+            disabled={!canScaleTerminal()}
+            onChange={(event) => set("fontSize", event.target.valueAsNumber)}
+          />
         </SettingsRow>
       )}
       {shown("fontSize") && !canScaleTerminal() && <p>当前宿主不支持终端布局缩放。</p>}
       {shown("font") && (
         <SettingsRow label title={fields.font}>
-          <Select value={draft.font} onChange={(event) => set("font", event.target.value === "jetbrains" ? "jetbrains" : event.target.value === "system" ? "system" : "theme")}>
+          <Select
+            value={draft.font}
+            onChange={(event) =>
+              set(
+                "font",
+                event.target.value === "jetbrains" ? "jetbrains" : event.target.value === "system" ? "system" : "theme",
+              )
+            }
+          >
             <option value="theme">跟随 Huhu 主题</option>
             <option value="jetbrains">JetBrains Mono</option>
             <option value="system">系统等宽字体</option>
@@ -182,7 +270,10 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
       )}
       {shown("terminalLineHeight") && (
         <SettingsRow label title={fields.terminalLineHeight}>
-          <Select value={draft.terminalLineHeight} onChange={(event) => set("terminalLineHeight", event.target.value === "roomy" ? "roomy" : "normal")}>
+          <Select
+            value={draft.terminalLineHeight}
+            onChange={(event) => set("terminalLineHeight", event.target.value === "roomy" ? "roomy" : "normal")}
+          >
             <option value="normal">标准</option>
             <option value="roomy">宽松</option>
           </Select>
@@ -190,7 +281,15 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
       )}
       {shown("terminalCursor") && (
         <SettingsRow label title={fields.terminalCursor}>
-          <Select value={draft.terminalCursor} onChange={(event) => set("terminalCursor", event.target.value === "bar" ? "bar" : event.target.value === "underline" ? "underline" : "block")}>
+          <Select
+            value={draft.terminalCursor}
+            onChange={(event) =>
+              set(
+                "terminalCursor",
+                event.target.value === "bar" ? "bar" : event.target.value === "underline" ? "underline" : "block",
+              )
+            }
+          >
             <option value="block">方块</option>
             <option value="bar">竖线</option>
             <option value="underline">下划线</option>
@@ -199,12 +298,25 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
       )}
       {shown("terminalCursorBlink") && (
         <SettingsRow label title={fields.terminalCursorBlink}>
-          <input type="checkbox" checked={draft.terminalCursorBlink} onChange={(event) => set("terminalCursorBlink", event.target.checked)} />
+          <input
+            type="checkbox"
+            checked={draft.terminalCursorBlink}
+            onChange={(event) => set("terminalCursorBlink", event.target.checked)}
+          />
         </SettingsRow>
       )}
       {shown("terminalScrollback") && (
         <SettingsRow label title={fields.terminalScrollback}>
-          <Select value={draft.terminalScrollback} onChange={(event) => set("terminalScrollback", terminalScrollbackChoices.find((lines) => lines === Number(event.target.value)) ?? deviceDefaults.terminalScrollback)}>
+          <Select
+            value={draft.terminalScrollback}
+            onChange={(event) =>
+              set(
+                "terminalScrollback",
+                terminalScrollbackChoices.find((lines) => lines === Number(event.target.value)) ??
+                  deviceDefaults.terminalScrollback,
+              )
+            }
+          >
             {terminalScrollbackChoices.map((lines) => (
               <option value={lines} key={lines}>
                 {lines}
@@ -215,27 +327,57 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
       )}
       {shown("terminalWordSeparator") && (
         <SettingsRow label title={fields.terminalWordSeparator}>
-          <input type="text" value={draft.terminalWordSeparator} maxLength={100} onChange={(event) => set("terminalWordSeparator", event.currentTarget.value)} />
+          <input
+            type="text"
+            value={draft.terminalWordSeparator}
+            maxLength={100}
+            onChange={(event) => set("terminalWordSeparator", event.currentTarget.value)}
+          />
         </SettingsRow>
       )}
       {shown("terminalLinkActivation") && (
         <SettingsRow label title={fields.terminalLinkActivation}>
-          <input type="checkbox" checked={draft.terminalLinkActivation} onChange={(event) => set("terminalLinkActivation", event.currentTarget.checked)} />
+          <input
+            type="checkbox"
+            checked={draft.terminalLinkActivation}
+            onChange={(event) => set("terminalLinkActivation", event.currentTarget.checked)}
+          />
         </SettingsRow>
       )}
-      {(["terminalCopyOnSelect", "terminalRightClickWord", "terminalScrollOnInput", "terminalCompletion", "terminalBellNotice"] as const).map(
+      {(
+        [
+          "terminalCopyOnSelect",
+          "terminalRightClickWord",
+          "terminalScrollOnInput",
+          "terminalCompletion",
+          "terminalBellNotice",
+        ] as const
+      ).map(
         (field) =>
           shown(field) && (
             <SettingsRow key={field} label title={fields[field]}>
-              <input type="checkbox" checked={draft[field]} onChange={(event) => set(field, event.currentTarget.checked)} />
+              <input
+                type="checkbox"
+                checked={draft[field]}
+                onChange={(event) => set(field, event.currentTarget.checked)}
+              />
             </SettingsRow>
           ),
       )}
-      {shown("terminalHighlightRules") && <TerminalHighlightSettings label={fields.terminalHighlightRules} rules={draft.terminalHighlightRules} change={(rules) => set("terminalHighlightRules", rules)} />}
+      {shown("terminalHighlightRules") && (
+        <TerminalHighlightSettings
+          label={fields.terminalHighlightRules}
+          rules={draft.terminalHighlightRules}
+          change={(rules) => set("terminalHighlightRules", rules)}
+        />
+      )}
       {shown("defaultAuthKind") &&
         (desktop ? (
           <SettingsRow label title={fields.defaultAuthKind}>
-            <Select value={draft.defaultAuthKind} onChange={(event) => set("defaultAuthKind", AuthKind.parse(event.currentTarget.value))}>
+            <Select
+              value={draft.defaultAuthKind}
+              onChange={(event) => set("defaultAuthKind", AuthKind.parse(event.currentTarget.value))}
+            >
               {AuthKind.options.map((kind) => (
                 <option key={kind} value={kind}>
                   {authLabels[kind]}
@@ -249,12 +391,24 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
       {category === "terminal" && !filter && <p>配色跟随 Huhu 外观。减少回滚行数会截去本机已打开视图中更早的内容。</p>}
       {shown("showDotFiles") && (
         <SettingsRow label title={fields.showDotFiles}>
-          <input type="checkbox" checked={draft.showDotFiles} onChange={(event) => set("showDotFiles", event.target.checked)} />
+          <input
+            type="checkbox"
+            checked={draft.showDotFiles}
+            onChange={(event) => set("showDotFiles", event.target.checked)}
+          />
         </SettingsRow>
       )}
       {shown("fileSort") && (
         <SettingsRow label title={fields.fileSort}>
-          <Select value={draft.fileSort} onChange={(event) => set("fileSort", event.target.value === "size" ? "size" : event.target.value === "modified" ? "modified" : "name")}>
+          <Select
+            value={draft.fileSort}
+            onChange={(event) =>
+              set(
+                "fileSort",
+                event.target.value === "size" ? "size" : event.target.value === "modified" ? "modified" : "name",
+              )
+            }
+          >
             <option value="name">名称</option>
             <option value="modified">最近修改</option>
             <option value="size">大小（降序）</option>
@@ -263,18 +417,31 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
       )}
       {shown("remoteOnLeft") && (
         <SettingsRow label title={fields.remoteOnLeft}>
-          <input type="checkbox" checked={draft.remoteOnLeft} onChange={(event) => set("remoteOnLeft", event.target.checked)} />
+          <input
+            type="checkbox"
+            checked={draft.remoteOnLeft}
+            onChange={(event) => set("remoteOnLeft", event.target.checked)}
+          />
         </SettingsRow>
       )}
       {shown("showPaneFiles") && (
         <SettingsRow label title={fields.showPaneFiles}>
-          <input type="checkbox" checked={draft.showPaneFiles} onChange={(event) => set("showPaneFiles", event.target.checked)} />
+          <input
+            type="checkbox"
+            checked={draft.showPaneFiles}
+            onChange={(event) => set("showPaneFiles", event.target.checked)}
+          />
         </SettingsRow>
       )}
       {shown("showPaneFiles") && <p>打开工作区时，工具栏可见的已连接分栏会展开文件视图。</p>}
       {shown("paneFilePosition") && (
         <SettingsRow label title={fields.paneFilePosition}>
-          <Select value={draft.paneFilePosition} onChange={(event) => set("paneFilePosition", event.currentTarget.value as DevicePreferences["paneFilePosition"])}>
+          <Select
+            value={draft.paneFilePosition}
+            onChange={(event) =>
+              set("paneFilePosition", event.currentTarget.value as DevicePreferences["paneFilePosition"])
+            }
+          >
             <option value="below">下方</option>
             <option value="left">左侧</option>
             <option value="right">右侧</option>
@@ -283,7 +450,11 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
       )}
       {shown("showFileTree") && (
         <SettingsRow label title={fields.showFileTree}>
-          <input type="checkbox" checked={draft.showFileTree} onChange={(event) => set("showFileTree", event.currentTarget.checked)} />
+          <input
+            type="checkbox"
+            checked={draft.showFileTree}
+            onChange={(event) => set("showFileTree", event.currentTarget.checked)}
+          />
         </SettingsRow>
       )}
       {shown("hiddenFileColumns") && (
@@ -296,7 +467,14 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
                 <input
                   type="checkbox"
                   checked={!draft.hiddenFileColumns.includes(column)}
-                  onChange={(event) => set("hiddenFileColumns", event.currentTarget.checked ? draft.hiddenFileColumns.filter((id) => id !== column) : [...draft.hiddenFileColumns, column])}
+                  onChange={(event) =>
+                    set(
+                      "hiddenFileColumns",
+                      event.currentTarget.checked
+                        ? draft.hiddenFileColumns.filter((id) => id !== column)
+                        : [...draft.hiddenFileColumns, column],
+                    )
+                  }
                 />
               </SettingsRow>
             );
@@ -305,20 +483,34 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
       )}
       {shown("initialRemoteDirectory") && (
         <SettingsRow label title={fields.initialRemoteDirectory}>
-          <input value={draft.initialRemoteDirectory} maxLength={4096} placeholder="远端登录目录" onChange={(event) => set("initialRemoteDirectory", event.currentTarget.value)} />
+          <input
+            value={draft.initialRemoteDirectory}
+            maxLength={4096}
+            placeholder="远端登录目录"
+            onChange={(event) => set("initialRemoteDirectory", event.currentTarget.value)}
+          />
         </SettingsRow>
       )}
       {shown("downloadDirectory") &&
         (desktop ? (
           <SettingsRow label title={fields.downloadDirectory}>
-            <input value={draft.downloadDirectory} maxLength={4096} placeholder="本机绝对目录" onChange={(event) => set("downloadDirectory", event.currentTarget.value)} />
+            <input
+              value={draft.downloadDirectory}
+              maxLength={4096}
+              placeholder="本机绝对目录"
+              onChange={(event) => set("downloadDirectory", event.currentTarget.value)}
+            />
           </SettingsRow>
         ) : (
           <p>浏览器管理本地下载位置。</p>
         ))}
       {shown("fileOpenMode") && desktop && (
         <SettingsRow title={<label htmlFor={fileOpenModeId}>{fields.fileOpenMode}</label>}>
-          <Select id={fileOpenModeId} value={draft.fileOpenMode} onChange={(event) => set("fileOpenMode", event.target.value === "window" ? "window" : "tab")}>
+          <Select
+            id={fileOpenModeId}
+            value={draft.fileOpenMode}
+            onChange={(event) => set("fileOpenMode", event.target.value === "window" ? "window" : "tab")}
+          >
             <option value="tab">工作台内</option>
             <option value="window">独立窗口</option>
           </Select>
@@ -349,7 +541,10 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
         </Button>
         <Button
           onClick={() => {
-            setDraft((current) => ({ ...current, ...Object.fromEntries(keys[category].map((key) => [key, deviceDefaults[key]])) }));
+            setDraft((current) => ({
+              ...current,
+              ...Object.fromEntries(keys[category].map((key) => [key, deviceDefaults[key]])),
+            }));
             setNotice("默认值已载入，保存后生效。");
             setError("");
           }}
@@ -372,7 +567,11 @@ export function SshSettingsPage() {
   const matchesCategory = (key: Category) => labels[key].toLowerCase().includes(filter);
   const matchesStartup = startupSearch.toLowerCase().includes(filter);
   const categories = (Object.keys(labels) as Category[]).filter(
-    (key) => matchesCategory(key) || matchesDevice(key) || ((key === "connection" || key === "files" || key === "terminal") && matchesVault(key)) || (key === "connection" && matchesStartup),
+    (key) =>
+      matchesCategory(key) ||
+      matchesDevice(key) ||
+      ((key === "connection" || key === "files" || key === "terminal") && matchesVault(key)) ||
+      (key === "connection" && matchesStartup),
   );
   const selected = categories.includes(category) ? category : categories[0];
   return (
@@ -387,11 +586,19 @@ export function SshSettingsPage() {
       </div>
       {selected ? (
         <div className="hu-settings-stack">
-          {(matchesCategory(selected) || matchesDevice(selected)) && <DeviceForm key={selected} category={selected} filter={filter} />}
-          {selected === "connection" && (matchesCategory("connection") || matchesVault("connection")) && <SshVaultSettings section="connection" />}
+          {(matchesCategory(selected) || matchesDevice(selected)) && (
+            <DeviceForm key={selected} category={selected} filter={filter} />
+          )}
+          {selected === "connection" && (matchesCategory("connection") || matchesVault("connection")) && (
+            <SshVaultSettings section="connection" />
+          )}
           {selected === "connection" && (matchesCategory("connection") || matchesStartup) && <SshStartupSettings />}
-          {selected === "files" && (labels.files.includes(filter) || matchesVault("files")) && <SshVaultSettings section="transfer" />}
-          {selected === "terminal" && (matchesCategory("terminal") || matchesVault("terminal")) && <SshVaultSettings section="recording" />}
+          {selected === "files" && (labels.files.includes(filter) || matchesVault("files")) && (
+            <SshVaultSettings section="transfer" />
+          )}
+          {selected === "terminal" && (matchesCategory("terminal") || matchesVault("terminal")) && (
+            <SshVaultSettings section="recording" />
+          )}
         </div>
       ) : (
         <EmptyState title="没有匹配的 SSH 设置" />

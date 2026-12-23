@@ -13,7 +13,14 @@ export const repositoryName = /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/u;
 export function endpoint(value, github = false) {
   const url = new URL(value);
   const local = url.protocol === "http:" && loopback.has(url.hostname);
-  if (url.username || url.password || url.search || url.hash || url.pathname !== "/" || !(local || (github ? url.origin === "https://api.github.com" : url.protocol === "https:"))) {
+  if (
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    url.pathname !== "/" ||
+    !(local || (github ? url.origin === "https://api.github.com" : url.protocol === "https:"))
+  ) {
     throw new Error("Invalid connector endpoint");
   }
   return url;
@@ -27,7 +34,11 @@ async function json(url, init) {
 
 export function githubClient(base, token, repository) {
   const prefix = `/repos/${repository}`;
-  const headers = { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2026-03-10" };
+  const headers = {
+    authorization: `Bearer ${token}`,
+    accept: "application/vnd.github+json",
+    "x-github-api-version": "2026-03-10",
+  };
   const request = (path, init = {}) => json(new URL(path, base), { ...init, headers: { ...headers, ...init.headers } });
 
   async function* pages(path) {
@@ -35,7 +46,11 @@ export function githubClient(base, token, repository) {
     let url = first;
     const seen = new Set();
     while (url && seen.size < 30) {
-      if (seen.has(url.href) || url.origin !== first.origin || url.pathname.toLowerCase() !== first.pathname.toLowerCase()) {
+      if (
+        seen.has(url.href) ||
+        url.origin !== first.origin ||
+        url.pathname.toLowerCase() !== first.pathname.toLowerCase()
+      ) {
         throw new Error("Unexpected GitHub pagination target");
       }
       seen.add(url.href);
@@ -79,7 +94,13 @@ export function huhuClient(base, token) {
 async function readCursor(file, binding) {
   try {
     const previous = JSON.parse(await readFile(file, "utf8"));
-    if (previous.schema !== 1 || previous.sourceId !== binding.sourceId || previous.repositoryId !== binding.repositoryId || previous.repository !== binding.repository || !id.test(previous.eventId)) {
+    if (
+      previous.schema !== 1 ||
+      previous.sourceId !== binding.sourceId ||
+      previous.repositoryId !== binding.repositoryId ||
+      previous.repository !== binding.repository ||
+      !id.test(previous.eventId)
+    ) {
       throw new Error("Cursor belongs to a different configured source");
     }
     return previous.eventId;
@@ -92,7 +113,11 @@ async function readCursor(file, binding) {
 async function saveCursor(file, binding, eventId) {
   const temporary = `${file}.${randomUUID()}.tmp`;
   try {
-    await writeFile(temporary, JSON.stringify({ schema: 1, ...binding, eventId }) + "\n", { flag: "wx", mode: 0o600, flush: true });
+    await writeFile(temporary, JSON.stringify({ schema: 1, ...binding, eventId }) + "\n", {
+      flag: "wx",
+      mode: 0o600,
+      flush: true,
+    });
     await rename(temporary, file);
   } finally {
     await rm(temporary, { force: true });
@@ -122,7 +147,9 @@ export async function scan(github, huhu, binding, file) {
     }
   }
   if (!found) {
-    throw new Error(`GitHub event cursor ${cursor} is outside the visible history. Use --inspect-issue NUMBER to verify known affected objects before choosing a new cursor.`);
+    throw new Error(
+      `GitHub event cursor ${cursor} is outside the visible history. Use --inspect-issue NUMBER to verify known affected objects before choosing a new cursor.`,
+    );
   }
 
   const receipts = [];
@@ -160,7 +187,13 @@ async function main() {
   const repository = values.repository?.toLowerCase();
   const repositoryId = Number(values["repository-id"]);
   const githubToken = process.env.HUHU_CONNECTOR_GITHUB_TOKEN;
-  if (!repository || !repositoryName.test(repository) || !Number.isSafeInteger(repositoryId) || repositoryId <= 0 || !githubToken) {
+  if (
+    !repository ||
+    !repositoryName.test(repository) ||
+    !Number.isSafeInteger(repositoryId) ||
+    repositoryId <= 0 ||
+    !githubToken
+  ) {
     throw new Error("Specify --repository OWNER/REPO --repository-id ID and HUHU_CONNECTOR_GITHUB_TOKEN");
   }
   const github = githubClient(endpoint(values.api, true), githubToken, repository);
@@ -169,7 +202,8 @@ async function main() {
     const number = values["inspect-issue"];
     if (!/^[1-9]\d*$/u.test(number)) throw new Error("Invalid Issue number");
     const { value: issue } = await github.request(`/repos/${repository}/issues/${number}`);
-    if (issue.number !== Number(number) || "pull_request" in issue) throw new Error("Expected the configured repository's Issue");
+    if (issue.number !== Number(number) || "pull_request" in issue)
+      throw new Error("Expected the configured repository's Issue");
     const commentIds = [];
     for await (const page of github.pages(`/issues/${number}/comments`)) commentIds.push(...page.map(({ id }) => id));
     console.log(JSON.stringify({ issueId: issue.id, number: issue.number, url: issue.html_url, commentIds }));

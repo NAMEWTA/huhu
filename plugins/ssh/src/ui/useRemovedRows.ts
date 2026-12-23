@@ -9,7 +9,9 @@ interface Removal<T> {
 /** Hold a deleted row in its original slot until the exit ends and the list reflects the receipt. */
 export function useRemovedRows<T>(rows: readonly T[], keyOf: (row: T) => string) {
   const [removals, setRemovals] = useState<Removal<T>[]>([]);
-  const remaining = removals.filter(({ row, collapsed }) => !collapsed || rows.some((item) => keyOf(item) === keyOf(row)));
+  const remaining = removals.filter(
+    ({ row, collapsed }) => !collapsed || rows.some((item) => keyOf(item) === keyOf(row)),
+  );
   if (remaining.length !== removals.length) setRemovals(remaining);
 
   const ids = new Set(remaining.map(({ row }) => keyOf(row)));
@@ -22,11 +24,16 @@ export function useRemovedRows<T>(rows: readonly T[], keyOf: (row: T) => string)
     remove(row: T) {
       const id = keyOf(row);
       const index = visible.findIndex((item) => keyOf(item) === id);
-      setRemovals((current) => [...current.filter((item) => keyOf(item.row) !== id), { row, index: Math.max(0, index), collapsed: false }]);
+      setRemovals((current) => [
+        ...current.filter((item) => keyOf(item.row) !== id),
+        { row, index: Math.max(0, index), collapsed: false },
+      ]);
     },
     isCollapsing: (row: T) => remaining.some((item) => !item.collapsed && keyOf(item.row) === keyOf(row)),
     finish(row: T) {
-      setRemovals((current) => current.map((item) => (keyOf(item.row) === keyOf(row) ? { ...item, collapsed: true } : item)));
+      setRemovals((current) =>
+        current.map((item) => (keyOf(item.row) === keyOf(row) ? { ...item, collapsed: true } : item)),
+      );
     },
   };
 }

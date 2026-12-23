@@ -86,7 +86,9 @@ export function rewriteLinks(text: string, ctx: RewriteContext): RewriteResult {
     else {
       const name = baseNoExt(moved);
       // 改名/移动后裸名称仍唯一才保留裸写法，否则退回路径写法
-      const stillUnique = [...after].filter((p) => /\.(md|txt)$/i.test(p) && baseNoExt(p).toLowerCase() === name.toLowerCase()).length === 1;
+      const stillUnique =
+        [...after].filter((p) => /\.(md|txt)$/i.test(p) && baseNoExt(p).toLowerCase() === name.toLowerCase()).length ===
+        1;
       next = stillUnique ? name : stripExt(moved);
       if (bareHasMd) next += ".md";
     }
@@ -98,29 +100,33 @@ export function rewriteLinks(text: string, ctx: RewriteContext): RewriteResult {
   // 标准链接在 wiki 替换后的文本上再扫描，需要重新计算代码区间
   const code2 = codeRanges(wiki);
   const inCode2 = (i: number) => code2.some(([a, b]) => i >= a && i < b);
-  const out = wiki.replace(/(!?\[[^\]\n]*\]\()((?:[^()\s]|\([^()\s]*\))+)(\))/g, (full, open: string, href: string, close: string, offset: number) => {
-    if (inCode2(offset) || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("#") || href.startsWith("/")) return full;
-    const [rawPath = "", frag] = href.split("#", 2) as [string, string | undefined];
-    let decoded: string;
-    try {
-      decoded = decodeURI(rawPath);
-    } catch {
-      return full;
-    }
-    const target = path.normalize(path.join(path.dirname(ctx.filePath), decoded));
-    const moved = ctx.moves.get(target);
-    const targetAfter = moved ?? target;
-    // 目标没动、本文件也没动 → 不改
-    if (!moved && ctx.filePath === ctx.newFilePath) return full;
-    let rel = path.relative(path.dirname(ctx.newFilePath), targetAfter);
-    if (!rel.startsWith(".") && decoded.startsWith("./")) rel = `./${rel}`;
-    const encoded = rawPath.includes("%") ? encodeURI(rel) : rel;
-    if (encoded === rawPath) return full;
-    // 目标不在 Vault 已知文件中（死链）时不改写
-    if (!ctx.allPaths.includes(target)) return full;
-    changes++;
-    return `${open}${encoded}${frag !== undefined ? `#${frag}` : ""}${close}`;
-  });
+  const out = wiki.replace(
+    /(!?\[[^\]\n]*\]\()((?:[^()\s]|\([^()\s]*\))+)(\))/g,
+    (full, open: string, href: string, close: string, offset: number) => {
+      if (inCode2(offset) || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("#") || href.startsWith("/"))
+        return full;
+      const [rawPath = "", frag] = href.split("#", 2) as [string, string | undefined];
+      let decoded: string;
+      try {
+        decoded = decodeURI(rawPath);
+      } catch {
+        return full;
+      }
+      const target = path.normalize(path.join(path.dirname(ctx.filePath), decoded));
+      const moved = ctx.moves.get(target);
+      const targetAfter = moved ?? target;
+      // 目标没动、本文件也没动 → 不改
+      if (!moved && ctx.filePath === ctx.newFilePath) return full;
+      let rel = path.relative(path.dirname(ctx.newFilePath), targetAfter);
+      if (!rel.startsWith(".") && decoded.startsWith("./")) rel = `./${rel}`;
+      const encoded = rawPath.includes("%") ? encodeURI(rel) : rel;
+      if (encoded === rawPath) return full;
+      // 目标不在 Vault 已知文件中（死链）时不改写
+      if (!ctx.allPaths.includes(target)) return full;
+      changes++;
+      return `${open}${encoded}${frag !== undefined ? `#${frag}` : ""}${close}`;
+    },
+  );
 
   return { text: out, changes, ambiguous };
 }

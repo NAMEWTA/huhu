@@ -1,7 +1,15 @@
 import { errors, HuhuError } from "@huhu/contracts";
 import type { CapabilityContext } from "@huhu/kernel";
 import { z } from "zod";
-import { TransferId, type TransferBatch, type TransferBatchRequest, type TransferChoice, type TransferEndpoint, type TransferJob, type TransferRequest } from "../shared/transfers.js";
+import {
+  TransferId,
+  type TransferBatch,
+  type TransferBatchRequest,
+  type TransferChoice,
+  type TransferEndpoint,
+  type TransferJob,
+  type TransferRequest,
+} from "../shared/transfers.js";
 import type { HostIntents } from "./host-intents.js";
 import type { SshManager } from "./manager.js";
 import type { PublicFileSessions } from "./public-files.js";
@@ -24,16 +32,31 @@ export class PublicTransfers {
     private readonly changed: (id: string) => void,
   ) {}
 
-  async start(context: CapabilityContext, { intentKey, ...input }: TransferRequest & { intentKey?: string | undefined }) {
+  async start(
+    context: CapabilityContext,
+    { intentKey, ...input }: TransferRequest & { intentKey?: string | undefined },
+  ) {
     const authorize = () => this.hosts(context, input);
     const hosts = authorize();
     const queue = this.queue(context, true);
-    const { transferId } = await this.run(context, "start", intentKey, input, TransferId, hosts, authorize, async () => ({ transferId: queue.start(input).transferId }));
+    const { transferId } = await this.run(
+      context,
+      "start",
+      intentKey,
+      input,
+      TransferId,
+      hosts,
+      authorize,
+      async () => ({ transferId: queue.start(input).transferId }),
+    );
     authorize();
     return this.job(queue, transferId);
   }
 
-  async startBatch(context: CapabilityContext, { intentKey, ...input }: TransferBatchRequest & { intentKey?: string | undefined }) {
+  async startBatch(
+    context: CapabilityContext,
+    { intentKey, ...input }: TransferBatchRequest & { intentKey?: string | undefined },
+  ) {
     if (input.localFileSessionId !== undefined) throw errors.invalidInput("外部 SSH 传输不接受 Engine 本机会话");
     const authorize = () => this.hosts(context, input);
     const hosts = authorize();
@@ -52,7 +75,9 @@ export class PublicTransfers {
     selectedSshHosts(context);
     const snapshot = this.queues.get(externalSshOwner(context))?.list(false);
     const visible = (record: Endpoints) => this.visible(context, record);
-    return snapshot ? { ...snapshot, jobs: snapshot.jobs.filter(visible), batches: snapshot.batches.filter(visible) } : { jobs: [], batches: [], liveLimit: 32, parallel: 1, canQueue: true };
+    return snapshot
+      ? { ...snapshot, jobs: snapshot.jobs.filter(visible), batches: snapshot.batches.filter(visible) }
+      : { jobs: [], batches: [], liveLimit: 32, parallel: 1, canQueue: true };
   }
 
   workbenchList() {
@@ -69,23 +94,47 @@ export class PublicTransfers {
     for (const queue of this.queues.values()) queue.releaseFileSession(id);
   }
 
-  async control(context: CapabilityContext, action: Control, { transferId, intentKey, choice, conflictRevision }: Addr & { choice?: z.infer<typeof TransferChoice>; conflictRevision?: string | undefined }) {
+  async control(
+    context: CapabilityContext,
+    action: Control,
+    {
+      transferId,
+      intentKey,
+      choice,
+      conflictRevision,
+    }: Addr & { choice?: z.infer<typeof TransferChoice>; conflictRevision?: string | undefined },
+  ) {
     const queue = this.queue(context);
     const job = () => this.job(queue, transferId, true);
     const authorize = () => this.hosts(context, job());
     const hosts = authorize();
-    await this.run(context, action, intentKey, { transferId, choice, conflictRevision }, TransferId, hosts, authorize, async () => {
-      if (action === "decide") {
-        const current = job();
-        if (!choice || !conflictRevision || current.state !== "waiting" || current.conflictRevision !== conflictRevision) throw errors.notFound("原 SSH 传输冲突");
-        queue.decide(transferId, choice);
-      } else if (action === "recheck") {
-        await queue.recheck(transferId, context.signal);
-      } else {
-        queue[action](transferId);
-      }
-      return { transferId };
-    });
+    await this.run(
+      context,
+      action,
+      intentKey,
+      { transferId, choice, conflictRevision },
+      TransferId,
+      hosts,
+      authorize,
+      async () => {
+        if (action === "decide") {
+          const current = job();
+          if (
+            !choice ||
+            !conflictRevision ||
+            current.state !== "waiting" ||
+            current.conflictRevision !== conflictRevision
+          )
+            throw errors.notFound("原 SSH 传输冲突");
+          queue.decide(transferId, choice);
+        } else if (action === "recheck") {
+          await queue.recheck(transferId, context.signal);
+        } else {
+          queue[action](transferId);
+        }
+        return { transferId };
+      },
+    );
     authorize();
     return job();
   }
@@ -93,7 +142,9 @@ export class PublicTransfers {
   async origin(context: CapabilityContext, { transferId, intentKey }: Addr) {
     const queue = this.queue(context);
     const authorize = () => this.hosts(context, this.job(queue, transferId, true));
-    await this.run(context, "origin", intentKey, { transferId }, TransferId, authorize(), authorize, async () => ({ transferId }));
+    await this.run(context, "origin", intentKey, { transferId }, TransferId, authorize(), authorize, async () => ({
+      transferId,
+    }));
     authorize();
     return queue.openOrigin(transferId);
   }
@@ -134,8 +185,14 @@ export class PublicTransfers {
   }
 
   private hosts(context: CapabilityContext, { source, target }: Endpoints): string[] {
-    if (source.kind !== "remote" || target.kind !== "remote") throw errors.invalidInput("外部 SSH 传输只接受已绑定的远端文件会话");
-    return [...new Set([...this.sessions.authorize(context, source.fileSessionId), ...this.sessions.authorize(context, target.fileSessionId)])];
+    if (source.kind !== "remote" || target.kind !== "remote")
+      throw errors.invalidInput("外部 SSH 传输只接受已绑定的远端文件会话");
+    return [
+      ...new Set([
+        ...this.sessions.authorize(context, source.fileSessionId),
+        ...this.sessions.authorize(context, target.fileSessionId),
+      ]),
+    ];
   }
 
   private visible(context: CapabilityContext, input: Endpoints): boolean {
@@ -155,7 +212,16 @@ export class PublicTransfers {
     throw this.unknown();
   }
 
-  private run<T>(context: CapabilityContext, action: string, intentKey: string | undefined, input: unknown, output: z.ZodType<T>, hosts: readonly string[], authorize: () => readonly string[], work: () => Promise<T>) {
+  private run<T>(
+    context: CapabilityContext,
+    action: string,
+    intentKey: string | undefined,
+    input: unknown,
+    output: z.ZodType<T>,
+    hosts: readonly string[],
+    authorize: () => readonly string[],
+    work: () => Promise<T>,
+  ) {
     if (!intentKey || !this.intents) throw errors.invalidInput("外部 SSH 传输需要稳定意图键");
     return this.intents.run(context, `ssh.transfers.${action}`, {
       hosts,
@@ -167,7 +233,8 @@ export class PublicTransfers {
         try {
           return await work();
         } catch (error) {
-          if (error instanceof HuhuError && ["NOT_FOUND", "INVALID_INPUT", "VERSION_CONFLICT"].includes(error.code)) throw new HuhuError(error.code, "SSH 传输操作未完成");
+          if (error instanceof HuhuError && ["NOT_FOUND", "INVALID_INPUT", "VERSION_CONFLICT"].includes(error.code))
+            throw new HuhuError(error.code, "SSH 传输操作未完成");
           throw this.unknown();
         }
       },

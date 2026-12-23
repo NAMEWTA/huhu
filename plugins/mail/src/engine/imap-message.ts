@@ -7,10 +7,22 @@ export const IMAP_WINDOW = 200;
 const FETCH_PAGE = 25;
 const SOURCE_BUDGET = 18 * 1024 * 1024;
 
-export type ImapSyncMessage = { uid: number; subject: string; source?: Buffer; pending?: { bytes: number; envelope?: MessageEnvelopeObject | undefined }; seen: boolean; deleted: boolean };
+export type ImapSyncMessage = {
+  uid: number;
+  subject: string;
+  source?: Buffer;
+  pending?: { bytes: number; envelope?: MessageEnvelopeObject | undefined };
+  seen: boolean;
+  deleted: boolean;
+};
 export type ImapSyncCursor = { uidValidity: string; through?: number; cached: { uid: number; size: number }[] };
 
-export function fetchImapMessages(request: MailDiscoveryRequest, folder: string, previous: ImapSyncCursor | undefined, reset: (validity: string) => Promise<void>) {
+export function fetchImapMessages(
+  request: MailDiscoveryRequest,
+  folder: string,
+  previous: ImapSyncCursor | undefined,
+  reset: (validity: string) => Promise<void>,
+) {
   return withImapConnection(
     request,
     "cancelled",
@@ -22,7 +34,10 @@ export function fetchImapMessages(request: MailDiscoveryRequest, folder: string,
         const uidValidity = client.mailbox.uidValidity.toString();
         const canIdle = client.capabilities.has("IDLE");
         const exists = client.mailbox.exists;
-        const same = previous?.uidValidity === uidValidity && previous.through !== undefined ? { ...previous, through: previous.through } : undefined;
+        const same =
+          previous?.uidValidity === uidValidity && previous.through !== undefined
+            ? { ...previous, through: previous.through }
+            : undefined;
         if (previous && previous.uidValidity !== uidValidity) await reset(uidValidity);
         let expunged = false;
         client.on("expunge", () => {
@@ -30,7 +45,13 @@ export function fetchImapMessages(request: MailDiscoveryRequest, folder: string,
         });
         const stable = () => {
           request.signal.throwIfAborted();
-          if (expunged || !client.mailbox || client.mailbox.uidValidity.toString() !== uidValidity || client.mailbox.exists !== exists) throw new MailAccountError("mailbox-changed");
+          if (
+            expunged ||
+            !client.mailbox ||
+            client.mailbox.uidValidity.toString() !== uidValidity ||
+            client.mailbox.exists !== exists
+          )
+            throw new MailAccountError("mailbox-changed");
         };
         const headers = { uid: true, envelope: true, size: true, flags: true };
         const rows = [];
@@ -71,7 +92,11 @@ export function fetchImapMessages(request: MailDiscoveryRequest, folder: string,
           const end = Math.min(last, start + FETCH_PAGE - 1);
           const page = await client.fetchAll(`${start}:${end}`, headers);
           stable();
-          if (page.length !== end - start + 1 || new Set(page.map(({ seq }) => seq)).size !== page.length || page.some(({ seq, uid }) => seq < start || seq > end || (same && uid <= same.through))) {
+          if (
+            page.length !== end - start + 1 ||
+            new Set(page.map(({ seq }) => seq)).size !== page.length ||
+            page.some(({ seq, uid }) => seq < start || seq > end || (same && uid <= same.through))
+          ) {
             throw new MailAccountError("mailbox-changed");
           }
           rows.push(...page);
@@ -98,20 +123,39 @@ export function fetchImapMessages(request: MailDiscoveryRequest, folder: string,
         if (new Set(rows.map(({ uid }) => uid)).size !== rows.length) throw new MailAccountError("message-read");
         const retained = new Map(same?.cached.map(({ uid, size }) => [uid, size]));
         // Keep every new UID in a paged catch-up, including the pages before the latest window.
-        const ordered = rows.filter(({ seq, uid }) => seq >= windowStart || (same && uid > same.through)).sort((a, b) => (same ? a.uid - b.uid : b.uid - a.uid));
+        const ordered = rows
+          .filter(({ seq, uid }) => seq >= windowStart || (same && uid > same.through))
+          .sort((a, b) => (same ? a.uid - b.uid : b.uid - a.uid));
         const messages: ImapSyncMessage[] = [];
         let through = same?.through ?? 0;
         let bytes = 0;
         for (const row of ordered) {
-          if (!Number.isSafeInteger(row.uid) || row.uid < 1 || row.size === undefined || !Number.isSafeInteger(row.size) || row.size < 0) throw new MailAccountError("message-read");
-          const message: ImapSyncMessage = { uid: row.uid, subject: row.envelope?.subject ?? "", seen: row.flags?.has("\\Seen") ?? false, deleted: row.flags?.has("\\Deleted") ?? false };
+          if (
+            !Number.isSafeInteger(row.uid) ||
+            row.uid < 1 ||
+            row.size === undefined ||
+            !Number.isSafeInteger(row.size) ||
+            row.size < 0
+          )
+            throw new MailAccountError("message-read");
+          const message: ImapSyncMessage = {
+            uid: row.uid,
+            subject: row.envelope?.subject ?? "",
+            seen: row.flags?.has("\\Seen") ?? false,
+            deleted: row.flags?.has("\\Deleted") ?? false,
+          };
           if (retained.get(row.uid) !== row.size && !message.deleted) {
             if (row.size > MAX_IMAP_SOURCE_BYTES || bytes + row.size > SOURCE_BUDGET) {
               message.pending = { bytes: row.size, envelope: row.envelope };
             } else {
-              const body = await client.fetchOne(String(row.uid), { uid: true, source: { start: 0, maxLength: MAX_IMAP_SOURCE_BYTES + 1 } }, { uid: true });
+              const body = await client.fetchOne(
+                String(row.uid),
+                { uid: true, source: { start: 0, maxLength: MAX_IMAP_SOURCE_BYTES + 1 } },
+                { uid: true },
+              );
               stable();
-              if (!body || body.uid !== row.uid || !body.source || body.source.byteLength !== row.size) throw new MailAccountError("message-read");
+              if (!body || body.uid !== row.uid || !body.source || body.source.byteLength !== row.size)
+                throw new MailAccountError("message-read");
               message.source = body.source;
               bytes += row.size;
             }
@@ -131,7 +175,11 @@ export function fetchImapMessages(request: MailDiscoveryRequest, folder: string,
 
 export type ImapDownload = { uid: number; uidValidity: string; bytes: number };
 
-export function downloadImapSource(request: MailDiscoveryRequest, folder: string, { uid, uidValidity, bytes }: ImapDownload) {
+export function downloadImapSource(
+  request: MailDiscoveryRequest,
+  folder: string,
+  { uid, uidValidity, bytes }: ImapDownload,
+) {
   return withImapConnection(
     request,
     "cancelled",
@@ -141,9 +189,14 @@ export function downloadImapSource(request: MailDiscoveryRequest, folder: string
       try {
         const current = () => client.mailbox && client.mailbox.uidValidity.toString() === uidValidity;
         if (!current()) throw new MailAccountError("mailbox-changed");
-        const row = await client.fetchOne(String(uid), { uid: true, flags: true, size: true, source: { start: 0, maxLength: bytes + 1 } }, { uid: true });
+        const row = await client.fetchOne(
+          String(uid),
+          { uid: true, flags: true, size: true, source: { start: 0, maxLength: bytes + 1 } },
+          { uid: true },
+        );
         request.signal.throwIfAborted();
-        if (!current() || !row || row.uid !== uid || row.flags?.has("\\Deleted") || row.size !== bytes) throw new MailAccountError("mailbox-changed");
+        if (!current() || !row || row.uid !== uid || row.flags?.has("\\Deleted") || row.size !== bytes)
+          throw new MailAccountError("mailbox-changed");
         if (!row.flags || !row.source || row.source.byteLength !== bytes) throw new MailAccountError("message-read");
         return row.source;
       } finally {
@@ -154,7 +207,12 @@ export function downloadImapSource(request: MailDiscoveryRequest, folder: string
   );
 }
 
-export function waitForImapActivity(request: MailDiscoveryRequest, folder: string, cursor: { uidValidity: string; through: number }, wake: () => void) {
+export function waitForImapActivity(
+  request: MailDiscoveryRequest,
+  folder: string,
+  cursor: { uidValidity: string; through: number },
+  wake: () => void,
+) {
   return withImapConnection(
     request,
     "cancelled",
@@ -164,7 +222,11 @@ export function waitForImapActivity(request: MailDiscoveryRequest, folder: strin
       const lock = await client.getMailboxLock(folder, { readOnly: true });
       try {
         if (!client.mailbox) return;
-        if (client.mailbox.uidValidity.toString() !== cursor.uidValidity || (client.mailbox.uidNext && client.mailbox.uidNext > cursor.through + 1)) return wake();
+        if (
+          client.mailbox.uidValidity.toString() !== cursor.uidValidity ||
+          (client.mailbox.uidNext && client.mailbox.uidNext > cursor.through + 1)
+        )
+          return wake();
         client.once("exists", wake);
         client.once("expunge", wake);
         await client.idle();
@@ -178,7 +240,13 @@ export function waitForImapActivity(request: MailDiscoveryRequest, folder: strin
   );
 }
 
-export function markImapMessageRead(request: MailDiscoveryRequest, folder: string, validity: string, uid: number, seen: boolean) {
+export function markImapMessageRead(
+  request: MailDiscoveryRequest,
+  folder: string,
+  validity: string,
+  uid: number,
+  seen: boolean,
+) {
   return withImapConnection(request, "cancelled", "message-read", async (client) => {
     const lock = await client.getMailboxLock(folder);
     try {
@@ -187,7 +255,9 @@ export function markImapMessageRead(request: MailDiscoveryRequest, folder: strin
       if (client.mailbox && client.mailbox.readOnly) return "local";
       request.signal.throwIfAborted();
       const options = { uid: true, silent: true };
-      const updated = seen ? await client.messageFlagsAdd(String(uid), ["\\Seen"], options) : await client.messageFlagsRemove(String(uid), ["\\Seen"], options);
+      const updated = seen
+        ? await client.messageFlagsAdd(String(uid), ["\\Seen"], options)
+        : await client.messageFlagsRemove(String(uid), ["\\Seen"], options);
       if (!updated) return "local";
       const verified = await client.fetchOne(String(uid), { uid: true, flags: true }, { uid: true });
       if (!currentMailbox() || !verified || verified.uid !== uid) return "needs-refresh";

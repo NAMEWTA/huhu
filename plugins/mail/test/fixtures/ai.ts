@@ -15,18 +15,31 @@ export async function aiFixture(secure = false) {
     const chunks: Buffer[] = [];
     request.on("data", (chunk: Buffer) => chunks.push(chunk));
     request.on("end", () => {
-      requests.push({ path: request.url, authorization: request.headers.authorization, body: JSON.parse(Buffer.concat(chunks).toString("utf8")) });
+      requests.push({
+        path: request.url,
+        authorization: request.headers.authorization,
+        body: JSON.parse(Buffer.concat(chunks).toString("utf8")),
+      });
       void Promise.resolve(behavior.wait).then(() => {
         if (response.destroyed) return;
         response.writeHead(behavior.status ?? 200, {
           "content-type": "application/json",
           ...(behavior.redirect && { location: behavior.redirect }),
         });
-        response.end(JSON.stringify({ choices: [{ message: { content: behavior.text ?? "OK", tool_calls: behavior.toolCalls } }] }));
+        response.end(
+          JSON.stringify({
+            choices: [{ message: { content: behavior.text ?? "OK", tool_calls: behavior.toolCalls } }],
+          }),
+        );
       });
     });
   };
-  const server = secure ? createSecureServer({ key: readFileSync(new URL("./loopback-key.pem", import.meta.url)), cert: readFileSync(aiFixtureCert) }, respond) : createServer(respond);
+  const server = secure
+    ? createSecureServer(
+        { key: readFileSync(new URL("./loopback-key.pem", import.meta.url)), cert: readFileSync(aiFixtureCert) },
+        respond,
+      )
+    : createServer(respond);
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", resolve);

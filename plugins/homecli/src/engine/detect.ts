@@ -29,7 +29,11 @@ export interface DetectInfo {
  * 所有智能体共用一份表；顺序：版本管理器 → 用户级目录 → 系统目录。
  * 来源：Orca src/shared/node-cli-command-resolution.ts（MIT, Copyright 2026 Lovecast Inc.）。
  */
-export function installDirs(home: string = homedir(), platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): string[] {
+export function installDirs(
+  home: string = homedir(),
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
   const dirs: string[] = [];
   try {
     const nvm = path.join(home, ".nvm", "versions", "node");
@@ -38,11 +42,23 @@ export function installDirs(home: string = homedir(), platform: NodeJS.Platform 
     /* 没装 nvm */
   }
   const volta = env["VOLTA_HOME"];
-  dirs.push(path.join(volta && path.isAbsolute(volta) ? volta : path.join(home, ".volta"), "bin"), path.join(home, ".asdf", "shims"), path.join(home, ".local", "share", "mise", "shims"), path.join(home, ".local", "bin"));
+  dirs.push(
+    path.join(volta && path.isAbsolute(volta) ? volta : path.join(home, ".volta"), "bin"),
+    path.join(home, ".asdf", "shims"),
+    path.join(home, ".local", "share", "mise", "shims"),
+    path.join(home, ".local", "bin"),
+  );
   if (platform === "win32") {
-    dirs.push(path.join(home, "AppData", "Roaming", "npm"), path.join(home, "AppData", "Local", "pnpm"), path.join(home, "AppData", "Local", "Yarn", "bin"));
+    dirs.push(
+      path.join(home, "AppData", "Roaming", "npm"),
+      path.join(home, "AppData", "Local", "pnpm"),
+      path.join(home, "AppData", "Local", "Yarn", "bin"),
+    );
   } else {
-    dirs.push(platform === "darwin" ? path.join(home, "Library", "pnpm") : path.join(home, ".local", "share", "pnpm"), path.join(home, ".yarn", "bin"));
+    dirs.push(
+      platform === "darwin" ? path.join(home, "Library", "pnpm") : path.join(home, ".local", "share", "pnpm"),
+      path.join(home, ".yarn", "bin"),
+    );
   }
   dirs.push(path.join(home, ".bun", "bin"));
   if (platform === "darwin") dirs.push("/opt/homebrew/bin", "/usr/local/bin");
@@ -51,7 +67,12 @@ export function installDirs(home: string = homedir(), platform: NodeJS.Platform 
 }
 
 /** 运行 `<exe> <args>`，5 秒超时；返回首行文本或 null。 */
-export async function probeVersion(exe: string, args: string[] = ["--version"], timeoutMs = 5000, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
+export async function probeVersion(
+  exe: string,
+  args: string[] = ["--version"],
+  timeoutMs = 5000,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<string | null> {
   const stdout = await probeText(exe, args, timeoutMs, env);
   return (
     stdout
@@ -61,7 +82,11 @@ export async function probeVersion(exe: string, args: string[] = ["--version"], 
   );
 }
 
-export async function supportsPiHistory(exe: string, mode: "resume" | "fork" | "new", env: NodeJS.ProcessEnv): Promise<boolean> {
+export async function supportsPiHistory(
+  exe: string,
+  mode: "resume" | "fork" | "new",
+  env: NodeJS.ProcessEnv,
+): Promise<boolean> {
   return (await probePiHistory(exe, env))[mode];
 }
 
@@ -71,11 +96,18 @@ async function probePiHistory(exe: string, env: NodeJS.ProcessEnv) {
   return { resume: /^\s+--session\s/m.test(help), fork: sessionId && /^\s+--fork\s/m.test(help), new: sessionId };
 }
 
-const helpOption = (help: string, flag: string): boolean => help.split(/\r?\n/).some((line) => line.trimStart().startsWith("-") && line.split(/[^\w-]+/).includes(`--${flag}`));
+const helpOption = (help: string, flag: string): boolean =>
+  help.split(/\r?\n/).some((line) => line.trimStart().startsWith("-") && line.split(/[^\w-]+/).includes(`--${flag}`));
 
-export async function probeHistory(provider: HistoryEntry["provider"], exe: string, env: NodeJS.ProcessEnv, version?: string | null): Promise<NonNullable<DetectInfo["history"]>> {
+export async function probeHistory(
+  provider: HistoryEntry["provider"],
+  exe: string,
+  env: NodeJS.ProcessEnv,
+  version?: string | null,
+): Promise<NonNullable<DetectInfo["history"]>> {
   if (provider === "pi") return probePiHistory(exe, env);
-  if (provider === "agy") return { resume: helpOption((await probeText(exe, ["--help"], 5000, env)) ?? "", "conversation"), fork: false };
+  if (provider === "agy")
+    return { resume: helpOption((await probeText(exe, ["--help"], 5000, env)) ?? "", "conversation"), fork: false };
   if (provider === "claude") {
     const help = (await probeText(exe, ["--help"], 5000, env)) ?? "";
     const resume = helpOption(help, "resume");
@@ -109,9 +141,14 @@ function probeText(exe: string, args: string[], timeoutMs: number, env: NodeJS.P
     childEnv = { ...env, ...vars };
   }
   return new Promise((resolve) => {
-    execFile(command, argv, { timeout: timeoutMs, env: childEnv, windowsHide: true, windowsVerbatimArguments: batch }, (err, stdout) => {
-      resolve(err ? null : String(stdout));
-    });
+    execFile(
+      command,
+      argv,
+      { timeout: timeoutMs, env: childEnv, windowsHide: true, windowsVerbatimArguments: batch },
+      (err, stdout) => {
+        resolve(err ? null : String(stdout));
+      },
+    );
   });
 }
 
@@ -155,13 +192,20 @@ export class AgentDetector {
     return entry ? this.locateEntry(entry, settings) : null;
   }
 
-  private locateEntry(entry: AgentCatalogEntry, settings: AgentSettingsFile): { path: string; via: NonNullable<DetectInfo["via"]> } | null {
+  private locateEntry(
+    entry: AgentCatalogEntry,
+    settings: AgentSettingsFile,
+  ): { path: string; via: NonNullable<DetectInfo["via"]> } | null {
     if (!isEnabled(settings, entry.id)) return null;
     const env = this.d.env ?? process.env;
     const platform = this.d.platform ?? process.platform;
     const override = entryOf(settings, entry.id).command?.trim();
     if (override) {
-      const found = path.isAbsolute(override) ? (runnable(override, platform) ? override : null) : findOnPath(override, env, platform);
+      const found = path.isAbsolute(override)
+        ? runnable(override, platform)
+          ? override
+          : null
+        : findOnPath(override, env, platform);
       return found ? { path: found, via: "override" } : null;
     }
     // Core can run native programs and cmd/bat shims. Shell associations in PATHEXT

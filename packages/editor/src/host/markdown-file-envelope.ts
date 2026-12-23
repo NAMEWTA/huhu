@@ -99,7 +99,11 @@ function restoredSeparator(doc: Y.Doc, id: Y.ID): Y.ID {
 }
 
 /** Keep deleted separators on the same undo stack items as their Y.Text characters. */
-export function observeMarkdownFileHistory(text: Y.Text, state: { current: string | null }, getHistory: () => Y.UndoManager): () => void {
+export function observeMarkdownFileHistory(
+  text: Y.Text,
+  state: { current: string | null },
+  getHistory: () => Y.UndoManager,
+): () => void {
   const doc = text.doc!;
   let previous = new Map<string, Separator>();
   let indexedFile = state.current;

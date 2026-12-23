@@ -19,14 +19,20 @@ export function detailPatch(base: TaskDto, draft: TaskDraft): Partial<Writable> 
     after.execution = before.execution;
     after.availableAt = before.availableAt;
   }
-  return Object.fromEntries(Object.entries(after).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key as keyof Writable])));
+  return Object.fromEntries(
+    Object.entries(after).filter(
+      ([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key as keyof Writable]),
+    ),
+  );
 }
 
 /** 三方合并。仅相对原基线发生过变化、且双方值仍不同的字段需要裁决。 */
 export function mergeDetail(base: TaskDto, draft: TaskDraft, latest: TaskDto, acceptRemote = false) {
   const patch = detailPatch(base, draft);
   const remote = detailPatch(base, draftFromTask(latest));
-  const conflicts = (Object.keys(patch) as (keyof Writable)[]).filter((key) => Object.hasOwn(remote, key) && JSON.stringify(patch[key]) !== JSON.stringify(remote[key]));
+  const conflicts = (Object.keys(patch) as (keyof Writable)[]).filter(
+    (key) => Object.hasOwn(remote, key) && JSON.stringify(patch[key]) !== JSON.stringify(remote[key]),
+  );
   if (acceptRemote) for (const key of conflicts) delete patch[key];
   return { conflicts, draft: draftFromTask({ ...latest, ...patch }) };
 }

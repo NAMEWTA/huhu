@@ -193,18 +193,29 @@ function commonPrefixLen(a: string, b: string): number {
   return i;
 }
 
-export function contextMatchScore(text: string, span: { readonly start: number; readonly end: number }, context: { readonly prefix?: string; readonly suffix?: string }, { syntaxIn, syntaxInContext = false }: ContextMatchOptions): number {
+export function contextMatchScore(
+  text: string,
+  span: { readonly start: number; readonly end: number },
+  context: { readonly prefix?: string; readonly suffix?: string },
+  { syntaxIn, syntaxInContext = false }: ContextMatchOptions,
+): number {
   const prefix = context.prefix ?? "";
   const suffix = context.suffix ?? "";
   const syntax = syntaxIn === "haystack";
   let score = 0;
   if (prefix.length > 0) {
     const window = prefix.length * CONTEXT_WINDOW_FACTOR + CONTEXT_WINDOW_FLOOR;
-    score += commonSuffixLen(condense(prefix, 0, prefix.length, syntaxInContext), condense(text, span.start - window, span.start, syntax));
+    score += commonSuffixLen(
+      condense(prefix, 0, prefix.length, syntaxInContext),
+      condense(text, span.start - window, span.start, syntax),
+    );
   }
   if (suffix.length > 0) {
     const window = suffix.length * CONTEXT_WINDOW_FACTOR + CONTEXT_WINDOW_FLOOR;
-    score += commonPrefixLen(condense(suffix, 0, suffix.length, syntaxInContext), condense(text, span.end, span.end + window, syntax));
+    score += commonPrefixLen(
+      condense(suffix, 0, suffix.length, syntaxInContext),
+      condense(text, span.end, span.end + window, syntax),
+    );
   }
   return score;
 }
@@ -217,7 +228,9 @@ export function contextEvidenceFloor(
   { syntaxInContext = false }: { readonly syntaxInContext?: boolean } = {},
 ): number {
   const MAX_FLOOR = 8;
-  const available = condense(context.prefix ?? "", 0, Number.POSITIVE_INFINITY, syntaxInContext).length + condense(context.suffix ?? "", 0, Number.POSITIVE_INFINITY, syntaxInContext).length;
+  const available =
+    condense(context.prefix ?? "", 0, Number.POSITIVE_INFINITY, syntaxInContext).length +
+    condense(context.suffix ?? "", 0, Number.POSITIVE_INFINITY, syntaxInContext).length;
   return Math.min(MAX_FLOOR, available);
 }
 
@@ -243,7 +256,8 @@ export function findAllPassages(haystack: string, needle: string): PassageMatch[
   for (let start = 0; start < haystack.length; start += 1) {
     const first = haystack[start];
     if (first === undefined || isSpace(first)) continue;
-    if (first !== needle[0] && (syntaxRunAt(haystack, start) > 0 || renderedCharRefRunAt(haystack, start) !== null)) continue;
+    if (first !== needle[0] && (syntaxRunAt(haystack, start) > 0 || renderedCharRefRunAt(haystack, start) !== null))
+      continue;
     let hi = start;
     let ni = 0;
     while (hi < haystack.length && ni < needle.length) {

@@ -44,12 +44,21 @@ const parentOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")
 const listDir = (dir: string): HostFsEntry[] =>
   [...files.entries()]
     .filter(([p]) => parentOf(p) === dir && p !== "")
-    .map(([p, v]) => ({ name: p.split("/").at(-1)!, path: p, kind: v.dir ? ("dir" as const) : ("file" as const), size: v.size, mtimeMs: 1_700_000_000_000 }))
+    .map(([p, v]) => ({
+      name: p.split("/").at(-1)!,
+      path: p,
+      kind: v.dir ? ("dir" as const) : ("file" as const),
+      size: v.size,
+      mtimeMs: 1_700_000_000_000,
+    }))
     .sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "dir" ? -1 : 1));
 
 const deps: FilesRouteDeps = {
   list: async (dir) => ({ entries: listDir(dir) }),
-  listDocumentPaths: async () => [...files.entries()].filter(([, v]) => !v.dir).map(([p]) => ({ name: p.split("/").at(-1)!, path: p, kind: "file" as const, size: 5 })),
+  listDocumentPaths: async () =>
+    [...files.entries()]
+      .filter(([, v]) => !v.dir)
+      .map(([p]) => ({ name: p.split("/").at(-1)!, path: p, kind: "file" as const, size: 5 })),
   hiddenPaths: () => hiddenPaths,
   showHidden: () => state.showHidden,
   rename: async (i) => {
@@ -85,7 +94,14 @@ setHostHiddenPaths({
 
 declare global {
   interface Window {
-    __tree: { seed: typeof seed; files: typeof files; hidden: string[]; state: typeof state; log: unknown[]; opened: string[] };
+    __tree: {
+      seed: typeof seed;
+      files: typeof files;
+      hidden: string[];
+      state: typeof state;
+      log: unknown[];
+      opened: string[];
+    };
   }
 }
 window.__tree = { seed, files, hidden: hiddenPaths, state, log, opened };
@@ -98,16 +114,26 @@ void dynamicActivate("en").then(() => {
           <QueryClientProvider client={new QueryClient()}>
             <TooltipProvider>
               <HostConfigProvider>
-                <DocumentProvider host={{ openTarget: (t) => void opened.push(JSON.stringify(t)), openDocument: (d) => void opened.push(d) }}>
+                <DocumentProvider
+                  host={{
+                    openTarget: (t) => void opened.push(JSON.stringify(t)),
+                    openDocument: (d) => void opened.push(d),
+                  }}
+                >
                   <PageListProvider>
                     <ExternalHandoffGateProvider>
                       <SidebarProvider>
-                        <div className="ok-root" style={{ height: "100vh", width: 320, display: "flex", flexDirection: "column" }} data-testid="tree-root">
+                        <div
+                          className="ok-root"
+                          style={{ height: "100vh", width: 320, display: "flex", flexDirection: "column" }}
+                          data-testid="tree-root"
+                        >
                           <FileTree
                             requestSystemDelete={(paths) => {
                               for (const target of paths) {
                                 log.push(["delete", target]);
-                                for (const key of files.keys()) if (key === target || key.startsWith(`${target}/`)) files.delete(key);
+                                for (const key of files.keys())
+                                  if (key === target || key.startsWith(`${target}/`)) files.delete(key);
                               }
                               emitDocumentsChanged(["files"]);
                             }}

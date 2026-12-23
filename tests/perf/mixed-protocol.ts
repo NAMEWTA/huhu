@@ -10,7 +10,15 @@ export type Subject = (typeof subjects)[number];
 export const deadlines = { search: 250, edit: 1_000, attachment: 2_000, due: 2_000 };
 export type Kind = keyof typeof deadlines;
 export type Phase = "warmup" | "measure" | "calibration";
-export type Action = { id: string; group: number; phase: Phase; kind: Kind; at: number; deadline: number; ordinal: number };
+export type Action = {
+  id: string;
+  group: number;
+  phase: Phase;
+  kind: Kind;
+  at: number;
+  deadline: number;
+  ordinal: number;
+};
 export type Sample = Action & { start: number; end: number; ok: boolean; error?: string; unresolved: boolean };
 
 export function rejectRendererOverride(env: NodeJS.ProcessEnv) {
@@ -50,7 +58,10 @@ function checkWindow(p: Protocol) {
     assert(g === 1 && warmup === 0 && measure === 8 && warmGroups === 0 && groups === 1, "校准窗口错误");
   } else {
     assert(warmup === 60 && (measure === 300 || measure === 1800), "正式档须预热 60 秒，测量 300 秒或持续复验 1800 秒");
-    assert(Number.isInteger(g) && g >= 1 && g <= 24 && warmGroups === g && groups === g * (1 + measure / 60), "正式档组数错误");
+    assert(
+      Number.isInteger(g) && g >= 1 && g <= 24 && warmGroups === g && groups === g * (1 + measure / 60),
+      "正式档组数错误",
+    );
   }
   assert.equal(stop, (warmup + measure) * 1_000, "停发时间错误");
 }
@@ -85,7 +96,15 @@ export function schedule(p: Protocol): Action[] {
     const phase = p.calibration ? "calibration" : group < p.warmGroups ? "warmup" : "measure";
     function add(kind: Kind, fraction: number, ordinal = 0) {
       const at = Math.round((group + fraction) * width);
-      actions.push({ id: `${group}-${kind}-${ordinal}`, group, phase, kind, ordinal, at, deadline: at + deadlines[kind] });
+      actions.push({
+        id: `${group}-${kind}-${ordinal}`,
+        group,
+        phase,
+        kind,
+        ordinal,
+        at,
+        deadline: at + deadlines[kind],
+      });
     }
     for (let i = 0; i < queries; i++) add("search", i / queries, i);
     add("edit", 1 / 4);
@@ -100,7 +119,8 @@ export const taskId = (group: number) => "task-mixed" + String(group).padStart(4
 export const taskTitle = (group: number) => "Todo" + String(group).padStart(4, "0");
 export const taskBody = (group: number) => "edited" + group;
 export const attachmentPath = (group: number) => `Restricted/asset${group}.bin`;
-export const attachmentBytes = (group: number, mib: number) => Buffer.alloc(mib * 1024 * 1024, sha256("mixed-v1/" + group));
+export const attachmentBytes = (group: number, mib: number) =>
+  Buffer.alloc(mib * 1024 * 1024, sha256("mixed-v1/" + group));
 export const scopedPath = (subject: Subject) => `Scoped/${subject}.md`;
 export const sharedPath = (index: number) => `Public/doc${String(index).padStart(4, "0")}.md`;
 export const hiddenPath = (index: number) => `Restricted/doc${String(index).padStart(4, "0")}.md`;
@@ -117,7 +137,13 @@ export function query(ordinal: number) {
   const average = (5_000 * 6 + 1_000 * 8) / 6_000;
   const idf = Math.log((6_000 - paths.length + 0.5) / (paths.length + 0.5));
   const score = (idf * 2.2) / (1 + 1.2 * (0.25 + (0.75 * 6) / average));
-  const hits = paths.map((path) => ({ path, title: path.split("/")[1]!.slice(0, -3), kind: "note", archive: false, score }));
+  const hits = paths.map((path) => ({
+    path,
+    title: path.split("/")[1]!.slice(0, -3),
+    kind: "note",
+    archive: false,
+    score,
+  }));
   return { subject, input: { query: term, limit: 5 }, expected: { indexing: false, hits } };
 }
 
@@ -127,10 +153,17 @@ export function verifySearch(ordinal: number, reply: ReturnType<typeof query>["e
   for (const [i, hit] of reply.hits.entries()) {
     assert(Number.isFinite(hit.score) && Math.abs(hit.score - expected.hits[i]!.score) <= 1e-12, "BM25 分数错误");
   }
-  assert.deepEqual({ ...reply, hits: reply.hits.map((hit, i) => ({ ...hit, score: expected.hits[i]!.score })) }, expected);
+  assert.deepEqual(
+    { ...reply, hits: reply.hits.map((hit, i) => ({ ...hit, score: expected.hits[i]!.score })) },
+    expected,
+  );
 }
 
-export type ToolResult<T> = { isError?: boolean; content: { type: string; text: string }[]; structuredContent?: { data: T } };
+export type ToolResult<T> = {
+  isError?: boolean;
+  content: { type: string; text: string }[];
+  structuredContent?: { data: T };
+};
 
 export function verifyMcpRead<T>(result: ToolResult<T>, verify?: (data: T) => void) {
   assert(result.structuredContent && !result.isError, "MCP 读取失败或缺少结构化结果");
@@ -194,7 +227,10 @@ export function summarize(p: Protocol, rows: Sample[]) {
   assert.equal(byId.size, rows.length, "重复的终态记录");
   const ids = new Set(planned.map((action) => action.id));
   for (const row of rows) {
-    assert(ids.has(row.id) && row.start >= row.at && row.end >= row.start && Number.isFinite(row.end), "无效样本 " + row.id);
+    assert(
+      ids.has(row.id) && row.start >= row.at && row.end >= row.start && Number.isFinite(row.end),
+      "无效样本 " + row.id,
+    );
   }
   const correct = (row: Sample) => row.ok && row.error === undefined && !row.unresolved;
   const onTime = (row: Sample) => correct(row) && row.end <= row.deadline;
@@ -219,7 +255,14 @@ export function summarize(p: Protocol, rows: Sample[]) {
     const inFlight = rows.filter((r) => r.start < at && (r.end >= at || r.unresolved)).length;
     const pending = planned.filter((a) => a.at < at && (!byId.has(a.id) || byId.get(a.id)!.start >= at)).length;
     const backlog = pending + inFlight;
-    minutes.push({ at, pending, inFlight, backlog, delta: backlog - previous, slopePerMinute: ((backlog - previous) * 60_000) / (at - previousAt) });
+    minutes.push({
+      at,
+      pending,
+      inFlight,
+      backlog,
+      delta: backlog - previous,
+      slopePerMinute: ((backlog - previous) * 60_000) / (at - previousAt),
+    });
     previousAt = at;
     previous = backlog;
     if (at === p.stop) break;
@@ -268,13 +311,26 @@ export function summarize(p: Protocol, rows: Sample[]) {
 
 export type Reminder = PlanRef & { at: string; title: string; group: number };
 
-export type Notice = { id: string; module: string; title: string; body?: string; occurrence?: { planId: string; occurrenceId: string } };
+export type Notice = {
+  id: string;
+  module: string;
+  title: string;
+  body?: string;
+  occurrence?: { planId: string; occurrenceId: string };
+};
 
 export function verifyReceipt(reminder: Reminder, row: Occurrence, notices: Notice[]) {
   assert.deepEqual(row.plan, { planId: reminder.planId, revision: reminder.revision });
-  assert(row.timing.trigger === "scheduled" && row.timing.scheduledFor === reminder.at && row.timing.slotKey === reminder.at);
+  assert(
+    row.timing.trigger === "scheduled" && row.timing.scheduledFor === reminder.at && row.timing.slotKey === reminder.at,
+  );
   assert(row.actualAt && Date.parse(row.actualAt) >= Date.parse(reminder.at));
-  assert(row.operationRef === "occ-" + row.occurrenceId && row.occurrenceId && row.phase === "acknowledged" && row.state === "completed");
+  assert(
+    row.operationRef === "occ-" + row.occurrenceId &&
+      row.occurrenceId &&
+      row.phase === "acknowledged" &&
+      row.state === "completed",
+  );
   const matches = notices.filter((n) => n.occurrence?.planId === reminder.planId);
   assert.equal(matches.length, 1, "通知不唯一 " + reminder.planId);
   const notice = matches[0]!;

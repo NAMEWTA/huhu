@@ -1,9 +1,20 @@
 import { EventEmitter } from "node:events";
 import { describe, expect, test, vi } from "vitest";
 
-const attaches: { cols: number; rows: number; observe: boolean; writes: Buffer[]; resizes: [number, number][]; emit(bytes: Buffer): void; end(reason: unknown): void }[] = [];
+const attaches: {
+  cols: number;
+  rows: number;
+  observe: boolean;
+  writes: Buffer[];
+  resizes: [number, number][];
+  emit(bytes: Buffer): void;
+  end(reason: unknown): void;
+}[] = [];
 vi.mock("@huhu/herdr-client", () => ({
-  attachTerminal: async (endpoint: unknown, o: { cols: number; rows: number; observe: boolean; verifyTerminal: (terminal: unknown) => void }) => {
+  attachTerminal: async (
+    endpoint: unknown,
+    o: { cols: number; rows: number; observe: boolean; verifyTerminal: (terminal: unknown) => void },
+  ) => {
     if (endpoint === "shell-grid") o.verifyTerminal({ cols: 200, rows: 120 });
     let data: ((bytes: Buffer) => void) | undefined;
     let closed: ((reason: unknown) => void) | undefined;
@@ -102,7 +113,10 @@ test("仅 Windows 本地 Shell 控制流在同代校验后先发送首屏网格�
 
 describe("终端桥：同一会话只有一个视图可输入（ACC-AG-09）", () => {
   const bridge = createTerminalBridge({
-    sessions: { find: () => ({ id: "s1", terminalId: "t1" }), terminalAttachment: () => ({ verify: async () => undefined, verifyTerminal: () => undefined }) } as never,
+    sessions: {
+      find: () => ({ id: "s1", terminalId: "t1" }),
+      terminalAttachment: () => ({ verify: async () => undefined, verifyTerminal: () => undefined }),
+    } as never,
     core: { ensure: async () => undefined, endpoint: {} } as never,
   });
 
@@ -144,7 +158,10 @@ describe("终端桥：同一会话只有一个视图可输入（ACC-AG-09）", (
   test("受控任务派遣的终端连接只能观察", async () => {
     attaches.length = 0;
     const bridge = createTerminalBridge({
-      sessions: { find: () => ({ id: "task", terminalId: "t1", dispatchOwned: true }), terminalAttachment: () => ({ verify: async () => undefined, verifyTerminal: () => undefined }) } as never,
+      sessions: {
+        find: () => ({ id: "task", terminalId: "t1", dispatchOwned: true }),
+        terminalAttachment: () => ({ verify: async () => undefined, verifyTerminal: () => undefined }),
+      } as never,
       core: { ensure: async () => undefined, endpoint: {} } as never,
     });
     const viewer = new FakeWs();
@@ -165,7 +182,11 @@ test("远端中继断流通知跨帧时关闭局部附着，停止旧流输入",
   };
   const machines = { allowsInput: () => true, terminal: vi.fn(async () => remote) };
   const core = { ensure: vi.fn(), endpoint: "fixture" };
-  const bridge = createTerminalBridge({ sessions: { list: () => [] } as never, core: core as never, machines: machines as never });
+  const bridge = createTerminalBridge({
+    sessions: { list: () => [] } as never,
+    core: core as never,
+    machines: machines as never,
+  });
   const ws = new FakeWs();
   await bridge(sessionId, ws as never, { cols: 80, rows: 24, observe: false });
   expect(core.ensure).not.toHaveBeenCalled();
@@ -175,7 +196,13 @@ test("远端中继断流通知跨帧时关闭局部附着，停止旧流输入",
     .find(({ mode }) => mode === "control")?.controlId;
   expect(proof).toEqual(expect.any(String));
   expect(hasRemoteTerminalControl(machines as never, remote as never, proof)).toBe(true);
-  expect(hasRemoteTerminalControl(machines as never, { ...remote, identity: { ...remote.identity, external: true } } as never, proof)).toBe(false);
+  expect(
+    hasRemoteTerminalControl(
+      machines as never,
+      { ...remote, identity: { ...remote.identity, external: true } } as never,
+      proof,
+    ),
+  ).toBe(false);
   const notice = Buffer.from("\x18\r\n[line to box lost; reconnecting...]\r\n");
   attaches[0]!.emit(notice.subarray(0, 5));
   expect(ws.readyState).toBe(ws.OPEN);
@@ -205,7 +232,11 @@ test("核对期间收到机器撤销通知，旧 WebSocket 不取得输入租约
       },
     }),
   };
-  const bridge = createTerminalBridge({ sessions: {} as never, core: { endpoint: "fixture" } as never, machines: machines as never });
+  const bridge = createTerminalBridge({
+    sessions: {} as never,
+    core: { endpoint: "fixture" } as never,
+    machines: machines as never,
+  });
   const before = attaches.length;
   const ws = new FakeWs();
   await expect(bridge(id, ws as never, { cols: 80, rows: 24, observe: false })).resolves.toBe(true);
@@ -218,7 +249,10 @@ test("核对期间收到机器撤销通知，旧 WebSocket 不取得输入租约
 describe("Core 传输丢失与进程退出的区分", () => {
   const managed = () =>
     createTerminalBridge({
-      sessions: { find: () => ({ id: "s1", terminalId: "t1" }), terminalAttachment: () => ({ verify: async () => undefined, verifyTerminal: () => undefined }) } as never,
+      sessions: {
+        find: () => ({ id: "s1", terminalId: "t1" }),
+        terminalAttachment: () => ({ verify: async () => undefined, verifyTerminal: () => undefined }),
+      } as never,
       core: { ensure: async () => undefined, endpoint: {} } as never,
     });
 

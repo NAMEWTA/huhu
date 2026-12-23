@@ -1,4 +1,10 @@
-import { type LedgerRecord, ledgerBusinessDate, ledgerDecimalToMinor, ledgerMinorToDecimal, ledgerSourceTime } from "@huhu/contracts";
+import {
+  type LedgerRecord,
+  ledgerBusinessDate,
+  ledgerDecimalToMinor,
+  ledgerMinorToDecimal,
+  ledgerSourceTime,
+} from "@huhu/contracts";
 import { FileInput, type DialogPresentation, Button, CalendarDateField, Dialog, FormDialog, Select } from "@huhu/ui";
 import { createRequestId, useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -11,7 +17,19 @@ type RecordKind = keyof typeof recordKinds;
 
 type AmountName = "amount" | "toAmount";
 
-function AmountField({ name, currency, value, invalid, clear }: { name: AmountName; currency: string | undefined; value: string; invalid: boolean; clear(): void }) {
+function AmountField({
+  name,
+  currency,
+  value,
+  invalid,
+  clear,
+}: {
+  name: AmountName;
+  currency: string | undefined;
+  value: string;
+  invalid: boolean;
+  clear(): void;
+}) {
   const id = useId();
   const incoming = name === "toAmount";
   return (
@@ -37,19 +55,36 @@ function AmountField({ name, currency, value, invalid, clear }: { name: AmountNa
   );
 }
 
-export function RecordEditor({ book, view, row, initialAccountId, onClose, onSaved }: { book: Book; view: AccountsView; row?: RecordView; initialAccountId?: string; onClose(): void; onSaved(id: string, businessDate: string): void }) {
+export function RecordEditor({
+  book,
+  view,
+  row,
+  initialAccountId,
+  onClose,
+  onSaved,
+}: {
+  book: Book;
+  view: AccountsView;
+  row?: RecordView;
+  initialAccountId?: string;
+  onClose(): void;
+  onSaved(id: string, businessDate: string): void;
+}) {
   const [open, setOpen] = useState(true);
   const action = useLedgerAction();
   const settings = useWorkbenchTimeZone();
   const previous = row?.record;
   const [draftDate, setDraftDate] = useState<string | null>(null);
-  const date = draftDate ?? (previous ? ledgerBusinessDate(previous.occurredAt, settings.zone ?? view.zone) : view.businessDate);
+  const date =
+    draftDate ?? (previous ? ledgerBusinessDate(previous.occurredAt, settings.zone ?? view.zone) : view.businessDate);
   const [type, setType] = useState<RecordKind>(previous?.type ?? "expense");
   const [category, setCategory] = useState(previous?.categoryId ?? "");
   const lastIntent = useRef<{ body: string; key: string }>(null);
   const source = previous?.type === "transfer" ? previous.fromAccountId : previous?.accountId;
   const oldTo = previous?.type === "transfer" ? previous.toAccountId : undefined;
-  const [sourceId, setSourceId] = useState(source ?? initialAccountId ?? view.accounts.find(({ status }) => status === "active")?.id ?? "");
+  const [sourceId, setSourceId] = useState(
+    source ?? initialAccountId ?? view.accounts.find(({ status }) => status === "active")?.id ?? "",
+  );
   const [targetId, setTargetId] = useState(oldTo ?? "");
   const [invalid, setInvalid] = useState<AmountName>();
   const sourceCurrency = view.accounts.find(({ id }) => id === sourceId)?.currency;
@@ -61,7 +96,11 @@ export function RecordEditor({ book, view, row, initialAccountId, onClose, onSav
       action.clearError();
     }
   }
-  const currentAmount = previous ? (previous.type === "transfer" ? ledgerMinorToDecimal(previous.fromAmountMinor, previous.fromCurrency) : ledgerMinorToDecimal(previous.amountMinor, previous.currency)) : "";
+  const currentAmount = previous
+    ? previous.type === "transfer"
+      ? ledgerMinorToDecimal(previous.fromAmountMinor, previous.fromCurrency)
+      : ledgerMinorToDecimal(previous.amountMinor, previous.currency)
+    : "";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -76,7 +115,12 @@ export function RecordEditor({ book, view, row, initialAccountId, onClose, onSav
         payee: fieldValue(form, "payee") || null,
         memo: fieldValue(form, "memo") || null,
         // 转账不适用分类：界面隐藏该字段，已有转账原值保持不变。
-        categoryId: type === "transfer" ? (previous?.type === "transfer" ? (previous.categoryId ?? null) : null) : category || null,
+        categoryId:
+          type === "transfer"
+            ? previous?.type === "transfer"
+              ? (previous.categoryId ?? null)
+              : null
+            : category || null,
         tagIds: form.getAll("tag").map(String),
         attachmentIds: previous?.attachmentIds ?? [],
       };
@@ -95,16 +139,32 @@ export function RecordEditor({ book, view, row, initialAccountId, onClose, onSav
         const from = ledgerDecimalToMinor(fieldValue(form, "amount"), account.currency);
         if (BigInt(from) <= 0n) throw new Error("请输入该账户币种可精确表示的正数");
         checking = undefined;
-        const fields = { ...metadata, occurredAt: previous && ledgerBusinessDate(previous.occurredAt, settings.zone) === day ? previous.occurredAt : local.occurredAt };
+        const fields = {
+          ...metadata,
+          occurredAt:
+            previous && ledgerBusinessDate(previous.occurredAt, settings.zone) === day
+              ? previous.occurredAt
+              : local.occurredAt,
+        };
         if (type === "transfer") {
           const to = view.accounts.find((entry) => entry.id === fieldValue(form, "to"));
           if (!to || to.id === account.id) throw new Error("请选择不同的转出和转入账户");
           checking = "toAmount";
           const raw = fieldValue(form, "toAmount");
           const amount = raw ? ledgerDecimalToMinor(raw, to.currency) : to.currency === account.currency ? from : "0";
-          if (BigInt(amount) <= 0n || (to.currency === account.currency && amount !== from)) throw new Error("同币种转账金额须相同，跨币种须填写实际转入金额");
+          if (BigInt(amount) <= 0n || (to.currency === account.currency && amount !== from))
+            throw new Error("同币种转账金额须相同，跨币种须填写实际转入金额");
           checking = undefined;
-          record = { ...fields, type, fromAccountId: account.id, fromCurrency: account.currency, fromAmountMinor: from, toAccountId: to.id, toCurrency: to.currency, toAmountMinor: amount };
+          record = {
+            ...fields,
+            type,
+            fromAccountId: account.id,
+            fromCurrency: account.currency,
+            fromAmountMinor: from,
+            toAccountId: to.id,
+            toCurrency: to.currency,
+            toAmountMinor: amount,
+          };
         } else record = { ...fields, type, accountId: account.id, currency: account.currency, amountMinor: from };
       }
       const payload = { ...bookVersion(book), record, title: fieldValue(form, "title") };
@@ -112,7 +172,12 @@ export function RecordEditor({ book, view, row, initialAccountId, onClose, onSav
       if (lastIntent.current?.body !== body) lastIntent.current = { body, key: createRequestId() };
       const intent = lastIntent.current.key;
       const result = previous
-        ? await action.run<LedgerRecord>("ledger.records.update", { ...payload, recordId: previous.id, recordRevision: previous.revision }, true, intent)
+        ? await action.run<LedgerRecord>(
+            "ledger.records.update",
+            { ...payload, recordId: previous.id, recordRevision: previous.revision },
+            true,
+            intent,
+          )
         : await action.run<LedgerRecord>("ledger.records.create", { ...payload, intentKey: intent }, true, intent);
       if (result) {
         setOpen(false);
@@ -151,7 +216,12 @@ export function RecordEditor({ book, view, row, initialAccountId, onClose, onSav
           <Button disabled={action.working} onClick={() => setOpen(false)}>
             取消
           </Button>
-          <Button form={formId} type="submit" variant="primary" disabled={action.working || (!row?.offset && !settings.zone)}>
+          <Button
+            form={formId}
+            type="submit"
+            variant="primary"
+            disabled={action.working || (!row?.offset && !settings.zone)}
+          >
             保存流水
           </Button>
         </>
@@ -181,12 +251,22 @@ export function RecordEditor({ book, view, row, initialAccountId, onClose, onSav
                   ))}
                 </Select>
               </LedgerField>
-              <AmountField name="amount" currency={sourceCurrency} value={currentAmount} invalid={invalid === "amount"} clear={clearAmountError} />
+              <AmountField
+                name="amount"
+                currency={sourceCurrency}
+                value={currentAmount}
+                invalid={invalid === "amount"}
+                clear={clearAmountError}
+              />
               {type === "transfer" && (
                 <AmountField
                   name="toAmount"
                   currency={targetCurrency}
-                  value={previous?.type === "transfer" ? ledgerMinorToDecimal(previous.toAmountMinor, previous.toCurrency) : ""}
+                  value={
+                    previous?.type === "transfer"
+                      ? ledgerMinorToDecimal(previous.toAmountMinor, previous.toCurrency)
+                      : ""
+                  }
                   invalid={invalid === "toAmount"}
                   clear={clearAmountError}
                 />
@@ -198,7 +278,10 @@ export function RecordEditor({ book, view, row, initialAccountId, onClose, onSav
               <Select name="category" value={category} onChange={(event) => setCategory(event.currentTarget.value)}>
                 <option value="">未分类</option>
                 {view.dictionary
-                  .filter((item) => item.kind === "category" && (item.status === "active" || item.id === previous?.categoryId))
+                  .filter(
+                    (item) =>
+                      item.kind === "category" && (item.status === "active" || item.id === previous?.categoryId),
+                  )
                   .map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
@@ -260,7 +343,15 @@ export function RecordEditor({ book, view, row, initialAccountId, onClose, onSav
                 </LedgerField>
               )}
               <WorkbenchTimeZoneStatus status={settings} />
-              <CalendarDateField label="业务日期" showLabel timeZone={settings.zone ?? view.zone} required disabled={!settings.zone} value={date} onChange={setDraftDate} />
+              <CalendarDateField
+                label="业务日期"
+                showLabel
+                timeZone={settings.zone ?? view.zone}
+                required
+                disabled={!settings.zone}
+                value={date}
+                onChange={setDraftDate}
+              />
             </>
           )}
           <LedgerField label="交易对方">
@@ -270,10 +361,13 @@ export function RecordEditor({ book, view, row, initialAccountId, onClose, onSav
             <fieldset className="ledger-record-tags">
               <legend>标签</legend>
               {view.dictionary
-                .filter((item) => item.kind === "tag" && (item.status === "active" || previous?.tagIds.includes(item.id)))
+                .filter(
+                  (item) => item.kind === "tag" && (item.status === "active" || previous?.tagIds.includes(item.id)),
+                )
                 .map(({ id, name }) => (
                   <label key={id}>
-                    <input type="checkbox" name="tag" value={id} defaultChecked={previous?.tagIds.includes(id)} /> {name}
+                    <input type="checkbox" name="tag" value={id} defaultChecked={previous?.tagIds.includes(id)} />{" "}
+                    {name}
                   </label>
                 ))}
             </fieldset>
@@ -284,7 +378,13 @@ export function RecordEditor({ book, view, row, initialAccountId, onClose, onSav
   );
 }
 
-export function AttachmentsDialog({ presentation, book, recordId, readOnly, onClose }: { book: Book; recordId: string; readOnly: boolean; onClose(): void } & { presentation?: DialogPresentation }) {
+export function AttachmentsDialog({
+  presentation,
+  book,
+  recordId,
+  readOnly,
+  onClose,
+}: { book: Book; recordId: string; readOnly: boolean; onClose(): void } & { presentation?: DialogPresentation }) {
   const query = useCapability<RecordView>("ledger.records.get", { bookId: book.id, recordId });
   const action = useLedgerAction();
   const [file, setFile] = useState<File>();
@@ -324,7 +424,11 @@ export function AttachmentsDialog({ presentation, book, recordId, readOnly, onCl
   }
 
   async function download(attachmentId: string) {
-    const result = await action.run<import("zod").infer<typeof AttachmentRead>>("ledger.attachments.read", { bookId: book.id, attachmentId }, false);
+    const result = await action.run<import("zod").infer<typeof AttachmentRead>>(
+      "ledger.attachments.read",
+      { bookId: book.id, attachmentId },
+      false,
+    );
     if (!result) return;
     if (result.status === "missing") {
       action.setError("凭证文件缺失或内容已变化");
@@ -371,7 +475,11 @@ export function AttachmentsDialog({ presentation, book, recordId, readOnly, onCl
                     {attachment.missing ? (
                       <span>· 文件缺失</span>
                     ) : (
-                      <Button disabled={busy} onClick={() => void download(attachment.id)} aria-label={`下载 ${attachment.fileName}`}>
+                      <Button
+                        disabled={busy}
+                        onClick={() => void download(attachment.id)}
+                        aria-label={`下载 ${attachment.fileName}`}
+                      >
                         下载
                       </Button>
                     )}
@@ -382,7 +490,11 @@ export function AttachmentsDialog({ presentation, book, recordId, readOnly, onCl
             {!readOnly && (
               <form id={formId} onSubmit={upload}>
                 <LedgerField label="选择凭证文件">
-                  <FileInput disabled={busy} name="attachment" onChange={(event) => setFile(event.currentTarget.files?.[0])} />
+                  <FileInput
+                    disabled={busy}
+                    name="attachment"
+                    onChange={(event) => setFile(event.currentTarget.files?.[0])}
+                  />
                 </LedgerField>
               </form>
             )}

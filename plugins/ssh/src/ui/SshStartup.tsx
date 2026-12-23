@@ -15,12 +15,15 @@ export function SshStartup() {
     started.current = engine;
     const { hostIds, restore } = readStartupPreferences(engine.vaultId);
     async function start() {
-      const pending = restore === "manual" ? [] : await engine.call<WorkspaceRun[]>("ssh.workspace.runs.list").catch(() => []);
+      const pending =
+        restore === "manual" ? [] : await engine.call<WorkspaceRun[]>("ssh.workspace.runs.list").catch(() => []);
       const restored = restoredRuns(restore, pending, lastWorkspace(engine.vaultId));
       const restoredHosts = new Set(restored.flatMap(({ panes }) => panes.map(({ hostId }) => hostId)));
       await Promise.allSettled([
         ...restored.map(({ id }) => engine.call("ssh.workspace.runs.reconnect", { id }, { write: true })),
-        ...hostIds.filter((hostId) => !restoredHosts.has(hostId)).map((hostId) => engine.call("ssh.connect", { hostId, background: true }, { write: true })),
+        ...hostIds
+          .filter((hostId) => !restoredHosts.has(hostId))
+          .map((hostId) => engine.call("ssh.connect", { hostId, background: true }, { write: true })),
       ]);
     }
     void start();

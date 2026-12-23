@@ -13,10 +13,16 @@ import { baseTask, makeTask } from "./ui-task-fixture.js";
 
 const fixture = vi.hoisted(() => ({ dependents: [] as TaskReachableDependent[] }));
 vi.mock("@huhu/workbench", () => ({
-  useCapability: (capability: string) => ({ data: capability === "tasks.dependencies.reachable" ? { dependents: fixture.dependents } : undefined, isLoading: false, error: null }),
+  useCapability: (capability: string) => ({
+    data: capability === "tasks.dependencies.reachable" ? { dependents: fixture.dependents } : undefined,
+    isLoading: false,
+    error: null,
+  }),
 }));
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -55,7 +61,11 @@ const context = (patch: Partial<RowContext> = {}): RowContext => ({
   removing: new Set(),
   onStatus: vi.fn(),
   onOpen: vi.fn(),
-  folderBadges: { foldersById: new Map([["work", folder("work", ["工作", "发布"], 3)]]), labels: new Map(), onOpenFolder: vi.fn() },
+  folderBadges: {
+    foldersById: new Map([["work", folder("work", ["工作", "发布"], 3)]]),
+    labels: new Map(),
+    onOpenFolder: vi.fn(),
+  },
   onDelete: vi.fn(),
   onRemoved: vi.fn(),
   onOpenTask: vi.fn(),
@@ -94,8 +104,15 @@ const mount = (node: ReactNode) => act(() => root.render(<MotionProvider prefere
 const rowOf = (id: string) => host.querySelector<HTMLElement>(`[data-task-id="${id}"]`)!;
 const circle = (id: string) => rowOf(id).querySelector<HTMLButtonElement>('[data-testid="task-status"]')!;
 const title = (id: string) => rowOf(id).querySelector<HTMLButtonElement>('[data-testid="task-open"]')!;
-const scroller = (id: string) => rowOf(id).closest(".hu-swipe-row")!.querySelector<HTMLElement>(".hu-swipe-row-scroller")!;
-const touch = (id: string, type: string) => act(() => void scroller(id).dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { changedTouches: [{ identifier: 1 }] })));
+const scroller = (id: string) =>
+  rowOf(id).closest(".hu-swipe-row")!.querySelector<HTMLElement>(".hu-swipe-row-scroller")!;
+const touch = (id: string, type: string) =>
+  act(
+    () =>
+      void scroller(id).dispatchEvent(
+        Object.assign(new Event(type, { bubbles: true }), { changedTouches: [{ identifier: 1 }] }),
+      ),
+  );
 const scrollTo_ = (id: string, left: number) =>
   act(() => {
     scroller(id).scrollLeft = left;
@@ -123,7 +140,9 @@ test("圆圈和标题是两个独立命中目标：圆圈只切换状态，标�
 
 test("只读和写入中的圆圈仍可聚焦，激活时不提交", async () => {
   ctx = context({ pending: (task) => task.id === "p1" });
-  await mount([makeTask("r1", { readOnly: true }), makeTask("p1")].map((task) => <TaskRow key={task.id} task={task} ctx={ctx} />));
+  await mount(
+    [makeTask("r1", { readOnly: true }), makeTask("p1")].map((task) => <TaskRow key={task.id} task={task} ctx={ctx} />),
+  );
   for (const id of ["r1", "p1"]) {
     const button = circle(id);
     button.focus();
@@ -173,7 +192,9 @@ test("次行：分类路径可点进文件夹，逾期用危险色，等待前�
   expect(badge.textContent).toBe("发布");
   expect(badge.getAttribute("aria-label")).toBe("定位分类 工作 / 发布");
   expect(badge.hasAttribute("style")).toBe(false);
-  expect(badge.querySelector<HTMLElement>('[aria-hidden="true"]')?.style.getPropertyValue("--tasks-chip-dot")).toBe("var(--tag-4)");
+  expect(badge.querySelector<HTMLElement>('[aria-hidden="true"]')?.style.getPropertyValue("--tasks-chip-dot")).toBe(
+    "var(--tag-4)",
+  );
   expect(meta.querySelector(".tasks-piece.is-danger")?.textContent).toBe("昨天");
   expect(meta.textContent).toContain("解锁 2 项");
   expect(meta.querySelector('[data-testid="task-agent-mark"]')?.textContent).toBe("待派发");
@@ -186,18 +207,30 @@ test("同名分类取最短路径后缀，普通标签规范化后使用相同�
   const b = folder("b", ["B", "项目", "发布"], 8);
   const c = folder("c", ["C", "文档", "发布"], 3);
   const foldersById = new Map([a, b, c].map((entry) => [entry.id, entry]));
-  const tasks = [makeTask("first", { folderId: a.id, tags: ["## Cafe\u0301", "Café", "QA", "qa"] }), makeTask("second", { folderId: b.id, tags: ["Café"] }), makeTask("third", { folderId: c.id }), makeTask("root", { folderId: null })];
+  const tasks = [
+    makeTask("first", { folderId: a.id, tags: ["## Cafe\u0301", "Café", "QA", "qa"] }),
+    makeTask("second", { folderId: b.id, tags: ["Café"] }),
+    makeTask("third", { folderId: c.id }),
+    makeTask("root", { folderId: null }),
+  ];
   const labels = folderBadgeLabels(tasks, foldersById);
   expect([...labels.values()]).toEqual(["A / 项目 / 发布", "B / 项目 / 发布", "文档 / 发布"]);
   const toggle = vi.fn();
-  ctx = context({ folderBadges: { foldersById, labels, onOpenFolder: vi.fn() }, selection: { selected: new Set(), eligible: new Set(["first"]), toggle } });
+  ctx = context({
+    folderBadges: { foldersById, labels, onOpenFolder: vi.fn() },
+    selection: { selected: new Set(), eligible: new Set(["first"]), toggle },
+  });
   await mount(tasks.map((task) => <TaskRow key={task.id} task={task} ctx={ctx} />));
   const badge = (id: string) => rowOf(id).querySelector<HTMLButtonElement>('[data-testid="task-path"]')!;
   const tags = (id: string) => [...rowOf(id).querySelectorAll<HTMLElement>('[data-testid="task-tag-badge"]')];
   expect(badge("first").textContent).toBe("A / 项目 / 发布");
   expect(badge("second").dataset["colorSlot"]).toBe("8");
   expect(badge("second").hasAttribute("style")).toBe(false);
-  expect(badge("second").querySelector<HTMLElement>('[aria-hidden="true"]')?.style.getPropertyValue("--tasks-folder-ink-dark")).toBe("hsl(24 59% 73%)");
+  expect(
+    badge("second")
+      .querySelector<HTMLElement>('[aria-hidden="true"]')
+      ?.style.getPropertyValue("--tasks-folder-ink-dark"),
+  ).toBe("hsl(24 59% 73%)");
   expect(badge("root").textContent).toBe("未分类");
   expect(badge("root").hasAttribute("data-color-slot")).toBe(false);
   expect(tags("first").map((tag) => tag.textContent)).toEqual(["#Café", "#QA", "#qa"]);
@@ -216,7 +249,16 @@ test("同名分类取最短路径后缀，普通标签规范化后使用相同�
 });
 
 test("后续展开：先列 8 项，其余折成「还有 N 项」，展开点击打开对应后续", async () => {
-  fixture.dependents = Array.from({ length: 10 }, (_, index) => ({ id: `n${index}`, title: `后续${index}`, reasons: ["完成后可做"], unlocksOnCompletion: true }) as unknown as TaskReachableDependent);
+  fixture.dependents = Array.from(
+    { length: 10 },
+    (_, index) =>
+      ({
+        id: `n${index}`,
+        title: `后续${index}`,
+        reasons: ["完成后可做"],
+        unlocksOnCompletion: true,
+      }) as unknown as TaskReachableDependent,
+  );
   ctx = context({ hasFollowing: () => true });
   await mount(<TaskRow task={baseTask} ctx={ctx} showChain />);
   const toggle = rowOf("t1").querySelector<HTMLButtonElement>('[data-testid="task-chain-toggle"]')!;
@@ -244,13 +286,27 @@ test("接下来打开、切换与关闭详情时，只重算选中项所在批�
   const status = { loading: false, error: null, retry: vi.fn() };
   const onClearFilter = vi.fn();
   const render = (selectedId: string | null) =>
-    mount(<NextBody sections={sections} counts={new Map([["none" as const, tasks.length]])} data={data} selectedId={selectedId} fresh={fresh} folds={folds} filtered={false} status={status} onClearFilter={onClearFilter} />);
+    mount(
+      <NextBody
+        sections={sections}
+        counts={new Map([["none" as const, tasks.length]])}
+        data={data}
+        selectedId={selectedId}
+        fresh={fresh}
+        folds={folds}
+        filtered={false}
+        status={status}
+        onClearFilter={onClearFilter}
+      />,
+    );
   fixture.dependents = [{ id: "next-64", title: "next-64", reasons: ["完成后可做"], unlocksOnCompletion: true }];
 
   await render(null);
   expect(pending).toHaveBeenCalledTimes(65);
   const middle = title("next-24");
-  await act(async () => rowOf("next-24").querySelector<HTMLButtonElement>('[data-testid="task-chain-toggle"]')!.click());
+  await act(async () =>
+    rowOf("next-24").querySelector<HTMLButtonElement>('[data-testid="task-chain-toggle"]')!.click(),
+  );
   const chainLine = host.querySelector(".tasks-chain-line")!;
 
   pending.mockClear();
@@ -308,8 +364,15 @@ test("触屏右滑超过 90px 走完成，不足不触发；没有触摸的滚�
 
 test("已完成、只读或正在写入的行没有右滑完成，只留删除", async () => {
   ctx = context({ pending: (task) => task.id === "p1" });
-  await mount([makeTask("d1", { status: "completed", completedAt: "2026-12-02T00:00:00Z" }), makeTask("r1", { readOnly: true }), makeTask("p1")].map((task) => <TaskRow key={task.id} task={task} ctx={ctx} />));
-  for (const id of ["d1", "r1", "p1"]) expect(rowOf(id).closest(".hu-swipe-row")?.querySelector(".hu-swipe-row-lead")).toBeNull();
+  await mount(
+    [
+      makeTask("d1", { status: "completed", completedAt: "2026-12-02T00:00:00Z" }),
+      makeTask("r1", { readOnly: true }),
+      makeTask("p1"),
+    ].map((task) => <TaskRow key={task.id} task={task} ctx={ctx} />),
+  );
+  for (const id of ["d1", "r1", "p1"])
+    expect(rowOf(id).closest(".hu-swipe-row")?.querySelector(".hu-swipe-row-lead")).toBeNull();
 });
 
 test("左滑只揭示删除，删除经 onDelete 交给系统删除对话框", async () => {
@@ -400,8 +463,14 @@ test("长分组末行保留原生焦点，详情与批量选中分别更新行�
 
 test("行呈现参数不变时，动作仍使用最新提交的处理器", async () => {
   function StableRow({ state }: { state: RowContext }) {
-    const { onOpenFolder, ...actions } = useTaskRowActions({ ...state, onOpenFolder: state.folderBadges.onOpenFolder, onPick: vi.fn() });
-    return <TaskRow task={baseTask} ctx={{ ...state, ...actions, folderBadges: { ...state.folderBadges, onOpenFolder } }} />;
+    const { onOpenFolder, ...actions } = useTaskRowActions({
+      ...state,
+      onOpenFolder: state.folderBadges.onOpenFolder,
+      onPick: vi.fn(),
+    });
+    return (
+      <TaskRow task={baseTask} ctx={{ ...state, ...actions, folderBadges: { ...state.folderBadges, onOpenFolder } }} />
+    );
   }
 
   await mount(<StableRow state={ctx} />);

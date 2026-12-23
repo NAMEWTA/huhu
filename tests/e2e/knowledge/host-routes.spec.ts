@@ -26,13 +26,18 @@ test("宿主路由：打开笔记、切源码、打开批注页，没有 /api 40
     await page.getByRole("button", { name: "知识库" }).first().click();
     await treeSettled(page);
     await treeItem(page, "路由.md").click();
-    await expect(page.getByTestId("markdown-editor").locator(".ProseMirror").first()).toContainText("正文", { timeout: 30_000 });
+    await expect(page.getByTestId("markdown-editor").locator(".ProseMirror").first()).toContainText("正文", {
+      timeout: 30_000,
+    });
     // 源码模式：lint / audit 诊断订阅
     await page.getByRole("tab", { name: "源码" }).click();
-    await expect(page.getByTestId("markdown-editor").locator(".cm-content").first()).toContainText("正文", { timeout: 20_000 });
+    await expect(page.getByTestId("markdown-editor").locator(".cm-content").first()).toContainText("正文", {
+      timeout: 20_000,
+    });
     await page.getByRole("tab", { name: "实时预览" }).click();
     // 批注页（详情栏的 OkRoot 只带评论路由）
-    if (!(await page.getByTestId("note-inspector").isVisible())) await page.getByRole("button", { name: "文档详情" }).click();
+    if (!(await page.getByTestId("note-inspector").isVisible()))
+      await page.getByRole("button", { name: "文档详情" }).click();
     await page.getByTestId("note-inspector").getByRole("tab", { name: "批注" }).click();
     await expect(page.getByTestId("comments-panel")).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1500);

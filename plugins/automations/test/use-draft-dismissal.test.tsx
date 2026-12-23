@@ -8,7 +8,9 @@ import { useDraftDismissal } from "@huhu/workbench";
 import { MotionProvider } from "@huhu/ui";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -23,7 +25,13 @@ let root: ReturnType<typeof createRoot>;
 
 let onClose: () => void;
 function Host({ dirty, locked, saving }: State) {
-  const { confirmation, dismiss } = useDraftDismissal({ dirty, locked, saving, close: onClose, registerLeaveGuard: undefined });
+  const { confirmation, dismiss } = useDraftDismissal({
+    dirty,
+    locked,
+    saving,
+    close: onClose,
+    registerLeaveGuard: undefined,
+  });
   return (
     <>
       <button onClick={dismiss}>关闭表单</button>
@@ -36,7 +44,8 @@ const show = (state: State | null) =>
   act(async () => {
     root.render(state && <Host {...state} />);
   });
-const button = (text: string) => Array.from(document.querySelectorAll("button")).find((element) => element.textContent?.trim() === text);
+const button = (text: string) =>
+  Array.from(document.querySelectorAll("button")).find((element) => element.textContent?.trim() === text);
 
 function exit(signal = new AbortController().signal) {
   const waitForUser = vi.fn((decision: Promise<unknown>) => decision);

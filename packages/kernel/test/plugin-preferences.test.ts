@@ -1,4 +1,17 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempDisposableSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { desiredEnabled } from "@huhu/contracts";
@@ -67,7 +80,10 @@ test.each([
   { name: "legacy format", bytes: Buffer.from('{ "builtin": { "example-plugin": { "enabled": true } } }\n') },
   { name: "broken JSON", bytes: Buffer.from('{"formatVersion":1, "revision": 8,\n') },
   { name: "unknown format", bytes: Buffer.from('{"formatVersion":2,"revision":8,"overrides":{}}') },
-  { name: "non-boolean override", bytes: Buffer.from('{"formatVersion":1,"revision":8,"overrides":{"example-plugin":{"enabled":"false"}}}') },
+  {
+    name: "non-boolean override",
+    bytes: Buffer.from('{"formatVersion":1,"revision":8,"overrides":{"example-plugin":{"enabled":"false"}}}'),
+  },
   { name: "invalid UTF-8", bytes: Buffer.from([0x7b, 0xc3, 0x28, 0x7d]) },
 ])("preserves $name bytes until the next explicit update", async ({ bytes }) => {
   const root = makeRoot();
@@ -150,7 +166,11 @@ test("serializes one owner's requests and commits each whole batch in one write"
   expect(await Promise.all([first, second])).toEqual([{ revision: 1 }, { revision: 2 }]);
   expect(write).toHaveBeenCalledTimes(2);
   expect(write.mock.calls.map(([, , options]) => options?.expectedVersion)).toEqual([null, expect.any(String)]);
-  expect(stored(root)).toEqual({ formatVersion: 1, revision: 2, overrides: { first: { enabled: true }, second: { enabled: false } } });
+  expect(stored(root)).toEqual({
+    formatVersion: 1,
+    revision: 2,
+    overrides: { first: { enabled: true }, second: { enabled: false } },
+  });
 });
 
 test("a concurrent create conflicts and the winner's complete batch stays on disk", async () => {
@@ -173,7 +193,11 @@ test("a concurrent create conflicts and the winner's complete batch stays on dis
 
   await expect(contender).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
   await expect(winner).resolves.toEqual({ revision: 1 });
-  expect(stored(root)).toEqual({ formatVersion: 1, revision: 1, overrides: { first: { enabled: true }, "first-extra": { enabled: false } } });
+  expect(stored(root)).toEqual({
+    formatVersion: 1,
+    revision: 1,
+    overrides: { first: { enabled: true }, "first-extra": { enabled: false } },
+  });
   expect(second.status()).toEqual({ state: "ready", revision: 1 });
   expect(await second.update(new Map([["second", false]]))).toEqual({ revision: 2 });
   expect(first.selection("first-extra")).toEqual({ source: "user", enabled: false });
@@ -264,28 +288,33 @@ test("treats a directory occupying the preference path as unrecognized and refus
 
   expect(preferences.status()).toEqual({ state: "unrecognized", revision: 0 });
   expect(preferences.selection("example-plugin")).toEqual({ source: "default" });
-  await expect(preferences.update(new Map([["example-plugin", true]]))).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  await expect(preferences.update(new Map([["example-plugin", true]]))).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+  });
   expect(statSync(occupied).isDirectory()).toBe(true);
 });
 
-test.skipIf(process.platform === "win32")("rejects a symlink substituted at commit without touching its referent", async () => {
-  const root = makeRoot();
-  seedPluginPreferences(root, { original: true });
-  const vault = await open(root);
-  const preferences = new PluginPreferences(vault.files);
-  const file = preferencePath(root);
-  const bytes = readFileSync(file);
-  const referent = path.join(root, "unrelated.json");
-  writeFileSync(referent, bytes);
-  changeBeforePublication(vault.files, () => {
-    unlinkSync(file);
-    symlinkSync(referent, file);
-  });
+test.skipIf(process.platform === "win32")(
+  "rejects a symlink substituted at commit without touching its referent",
+  async () => {
+    const root = makeRoot();
+    seedPluginPreferences(root, { original: true });
+    const vault = await open(root);
+    const preferences = new PluginPreferences(vault.files);
+    const file = preferencePath(root);
+    const bytes = readFileSync(file);
+    const referent = path.join(root, "unrelated.json");
+    writeFileSync(referent, bytes);
+    changeBeforePublication(vault.files, () => {
+      unlinkSync(file);
+      symlinkSync(referent, file);
+    });
 
-  await expect(preferences.update(new Map([["fresh", true]]))).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-  expect(readFileSync(referent)).toEqual(bytes);
-  expect(preferences.status()).toEqual({ state: "unrecognized", revision: 0 });
-});
+    await expect(preferences.update(new Map([["fresh", true]]))).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(readFileSync(referent)).toEqual(bytes);
+    expect(preferences.status()).toEqual({ state: "unrecognized", revision: 0 });
+  },
+);
 
 test("reads the Vault's own choices when opened read-only and refuses enable, disable and reset", async () => {
   const root = makeRoot();
@@ -303,13 +332,18 @@ test("reads the Vault's own choices when opened read-only and refuses enable, di
   try {
     if (canUseModeBits) {
       expect(readonly.stateDir).not.toBe(stateDir);
-      writeFileSync(path.join(readonly.stateDir, "plugins.json"), '{"formatVersion":1,"revision":9,"overrides":{"recorded":{"enabled":true}}}');
+      writeFileSync(
+        path.join(readonly.stateDir, "plugins.json"),
+        '{"formatVersion":1,"revision":9,"overrides":{"recorded":{"enabled":true}}}',
+      );
     }
     const preferences = new PluginPreferences(readonly.files);
     expect(preferences.status()).toEqual({ state: "ready", revision: 1 });
     expect(preferences.selection("recorded")).toEqual({ source: "user", enabled: false });
     for (const enabled of [true, false, null]) {
-      await expect(preferences.update(new Map([["recorded", enabled]]))).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+      await expect(preferences.update(new Map([["recorded", enabled]]))).rejects.toMatchObject({
+        code: "READ_ONLY_VAULT",
+      });
     }
     expect(readFileSync(file)).toEqual(bytes);
   } finally {

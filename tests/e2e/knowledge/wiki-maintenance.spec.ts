@@ -34,13 +34,22 @@ test("M9b Wiki 从版本面板恢复受权修订并保留人工段落", async ()
         },
         "m9b-wiki-source",
       );
-      await call(page, "knowledge.model.configure", { enabled: true, expectedRevision: null, endpoint: provider.endpoint, model: "wiki-fixture" });
+      await call(page, "knowledge.model.configure", {
+        enabled: true,
+        expectedRevision: null,
+        endpoint: provider.endpoint,
+        model: "wiki-fixture",
+      });
       const initial = await call<KnowledgeCapabilityOutput<"wiki.compile">>(page, "wiki.compile", {}, "m9b-first");
       await waitForWikiBuild(page, 1, initial);
       const pages = await call<WikiPages>(page, "wiki.pages", {});
       const first = pages.pages.find(({ title }) => title === "铜湾")!;
       const note = await call<{ text: string; version: string }>(page, "notes.read", { path: first.path });
-      await call(page, "notes.save", { path: first.path, expectedVersion: note.version, text: note.text + "\n保留这段人工记录。\n" });
+      await call(page, "notes.save", {
+        path: first.path,
+        expectedVersion: note.version,
+        text: note.text + "\n保留这段人工记录。\n",
+      });
       const history = () => call<KnowledgeCapabilityOutput<"wiki.history">>(page, "wiki.history", { pageId: first.id });
       const [authored] = await history();
       expect(authored!.revision).not.toBe(first.revision);
@@ -57,9 +66,16 @@ test("M9b Wiki 从版本面板恢复受权修订并保留人工段落", async ()
       await waitForWikiBuild(page, 1, { after: initial.occurrenceId });
       await expect.poll(() => readFileSync(path.join(vault, first.path), "utf8")).toContain("铜湾允许通行。");
       const rebuilt = await history();
-      expect(rebuilt).toMatchObject([{ current: true }, { current: false, ref: authored!.ref }, { current: false, ref: first.ref }]);
+      expect(rebuilt).toMatchObject([
+        { current: true },
+        { current: false, ref: authored!.ref },
+        { current: false, ref: first.ref },
+      ]);
       await wiki.getByRole("navigation", { name: "Wiki 目录" }).getByRole("button", { name: "总览" }).click();
-      await wiki.getByRole("navigation", { name: "Wiki 目录" }).getByRole("button", { name: "铜湾", exact: true }).click();
+      await wiki
+        .getByRole("navigation", { name: "Wiki 目录" })
+        .getByRole("button", { name: "铜湾", exact: true })
+        .click();
       await wiki.getByRole("button", { name: "版本比较" }).click();
       const revision = wiki.getByLabel("历史修订", { exact: true });
       await expect(revision).toHaveValue(authored!.revision);
@@ -77,8 +93,20 @@ test("M9b Wiki 从版本面板恢复受权修订并保留人工段落", async ()
       expect(versions[0]).toMatchObject({ current: true, reason: "恢复历史生成区" });
       expect(versions[0]!.revision).not.toBe(first.revision);
       expect(versions[0]!.revision).not.toBe(rebuilt[0]!.revision);
-      await call(page, "knowledge.sources.configure", { sourceId: source.sourceId, expectedRevision: source.configurationRevision, permissions: {} }, "m9b-withdraw");
-      await expect(call(page, "wiki.restore", { ref: rebuilt[0]!.ref, expectedRevision: versions[0]!.revision }, "m9b-withdrawn-restore")).rejects.toThrow("NOT_FOUND");
+      await call(
+        page,
+        "knowledge.sources.configure",
+        { sourceId: source.sourceId, expectedRevision: source.configurationRevision, permissions: {} },
+        "m9b-withdraw",
+      );
+      await expect(
+        call(
+          page,
+          "wiki.restore",
+          { ref: rebuilt[0]!.ref, expectedRevision: versions[0]!.revision },
+          "m9b-withdrawn-restore",
+        ),
+      ).rejects.toThrow("NOT_FOUND");
     } finally {
       await close();
     }

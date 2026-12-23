@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "printWidth": 240,
+  "printWidth": 120,
   "ignorePatterns": [
     ".agents/**",
     ".claude/**",

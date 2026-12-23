@@ -1,4 +1,13 @@
-import { AUTOMATIONS_HOST_SERVICE, DOMAIN_AUTOMATION_ACTIONS, errors, type ActionDefinition, type AutomationPlanHost, type Plan, type PlanOperation, type PlanWrite } from "@huhu/contracts";
+import {
+  AUTOMATIONS_HOST_SERVICE,
+  DOMAIN_AUTOMATION_ACTIONS,
+  errors,
+  type ActionDefinition,
+  type AutomationPlanHost,
+  type Plan,
+  type PlanOperation,
+  type PlanWrite,
+} from "@huhu/contracts";
 import type { FocusDeadline, FocusDeadlinePort, HuhuApi } from "@huhu/kernel";
 import { describeAction } from "./policy.js";
 import { getPlan, insertPlan, replacePlan, type PlanRecord } from "./plan-records.js";
@@ -42,7 +51,8 @@ function record(deadline: FocusDeadline, instance: string, vaultId: string): Pla
   const target = { kind: "focus-session", id: planId };
   const nextAt = state === "enabled" ? scheduledFor : null;
   return {
-    state: state === "deleted" ? "retired" : state === "paused" ? "paused" : state === "enabled" ? "scheduled" : "finished",
+    state:
+      state === "deleted" ? "retired" : state === "paused" ? "paused" : state === "enabled" ? "scheduled" : "finished",
     nextAt,
     slotKey: nextAt,
     suspended: false,
@@ -68,24 +78,38 @@ function record(deadline: FocusDeadline, instance: string, vaultId: string): Pla
   };
 }
 
-export function changeFocus(home: FocusDeadlinePort, plan: Plan, operation: PlanOperation, intentId: string): PlanRecord {
+export function changeFocus(
+  home: FocusDeadlinePort,
+  plan: Plan,
+  operation: PlanOperation,
+  intentId: string,
+): PlanRecord {
   const base = { planId: plan.planId, expectedRevision: plan.revision, intentId };
   let write: PlanWrite;
   if (operation === "delete") write = { ...base, change: "delete" };
-  else if (operation === "pause" || operation === "resume") write = { ...base, change: "set-intent", intent: operation === "pause" ? "paused" : "enabled" };
-  else if (operation === "update" && plan.managementKind === "user" && plan.trigger.kind === "once") write = { ...base, change: "reschedule", trigger: { kind: "once", scheduledFor: plan.trigger.at } };
+  else if (operation === "pause" || operation === "resume")
+    write = { ...base, change: "set-intent", intent: operation === "pause" ? "paused" : "enabled" };
+  else if (operation === "update" && plan.managementKind === "user" && plan.trigger.kind === "once")
+    write = { ...base, change: "reschedule", trigger: { kind: "once", scheduledFor: plan.trigger.at } };
   else throw errors.invalidInput("不支持的专注操作");
   return record(home.change(write), plan.createdBy[0], plan.owner.vaultId);
 }
 
-export function registerFocus(api: HuhuApi, home: FocusDeadlinePort, plans: PlanService, deliveries: ReminderDeliveries, onError: (error: unknown) => void) {
+export function registerFocus(
+  api: HuhuApi,
+  home: FocusDeadlinePort,
+  plans: PlanService,
+  deliveries: ReminderDeliveries,
+  onError: (error: unknown) => void,
+) {
   const sync = (current = home.current()) => {
     if (!current || plans.database.readOnly) return;
     const next = record(current, plans.executionScope().instance, api.vault.vaultId);
     plans.database.write((db) => {
       const prior = getPlan(db, current.planId);
       if (!prior) insertPlan(db, next);
-      else if (prior.plan.revision !== current.revision || (next.state === "finished" && prior.state !== "finished")) replacePlan(db, prior.plan.revision, next);
+      else if (prior.plan.revision !== current.revision || (next.state === "finished" && prior.state !== "finished"))
+        replacePlan(db, prior.plan.revision, next);
     });
   };
   api.useService<AutomationPlanHost>(AUTOMATIONS_HOST_SERVICE, (host) => {
@@ -93,7 +117,9 @@ export function registerFocus(api: HuhuApi, home: FocusDeadlinePort, plans: Plan
       verifyObject: (_selector, target) => (home.current()?.planId === target.id ? "allowed" : "not-owned"),
       preflight: async () => ({ kind: "ready", safeSummary: "结算专注时段" }),
       async execute(_input, { occurrence, assertAdmissible }) {
-        return deliveries.deliverReminder(occurrence, "专注完成", "notification", assertAdmissible, { source: "focus-deadline" });
+        return deliveries.deliverReminder(occurrence, "专注完成", "notification", assertAdmissible, {
+          source: "focus-deadline",
+        });
       },
       inspect: async (ref) => deliveries.reconcileReminder(ref),
     });

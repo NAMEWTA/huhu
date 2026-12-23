@@ -5,7 +5,13 @@ import { KnowledgeSessions } from "./sessions.js";
 
 const read = { plugin: "notes", scope: "read", risk: "normal", exposable: true, defaultExposed: false } as const;
 const write = { ...read, ...durableExternal, scope: "write", risk: "high", individualExposure: true } as const;
-const list = describe({ ...read, ...contracts["knowledge.sources.list"], name: "knowledge.sources.list", title: "列出获准知识来源", description: "按范围列出来源、用途和摄入断点。结果不含来源正文。" });
+const list = describe({
+  ...read,
+  ...contracts["knowledge.sources.list"],
+  name: "knowledge.sources.list",
+  title: "列出获准知识来源",
+  description: "按范围列出来源、用途和摄入断点。结果不含来源正文。",
+});
 const configure = describe({
   ...write,
   ...contracts["knowledge.sources.configure"],
@@ -15,7 +21,13 @@ const configure = describe({
   exposable: false,
   desktopOnly: true,
 });
-const ingest = describe({ ...write, ...contracts["knowledge.sources.ingest"], name: "knowledge.sources.ingest", title: "摄入知识证据", description: "从登记端读取一页或提交规范化外部片段，返回准入计数和断点。需要稳定意图键。" });
+const ingest = describe({
+  ...write,
+  ...contracts["knowledge.sources.ingest"],
+  name: "knowledge.sources.ingest",
+  title: "摄入知识证据",
+  description: "从登记端读取一页或提交规范化外部片段，返回准入计数和断点。需要稳定意图键。",
+});
 const search = describe({
   ...read,
   ...contracts["knowledge.sessions.search"],

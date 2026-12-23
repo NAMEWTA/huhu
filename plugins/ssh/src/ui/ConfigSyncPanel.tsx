@@ -4,9 +4,23 @@ import { useState, type FormEvent } from "react";
 import type { ConfigField, ConfigSyncPreview } from "../shared/config-sync.js";
 import type { Host } from "./host-record.js";
 
-const states = { same: "一致", file: "配置文件有修改", huhu: "Huhu 有修改", conflict: "两侧均有修改", unbound: "待确定基准" };
+const states = {
+  same: "一致",
+  file: "配置文件有修改",
+  huhu: "Huhu 有修改",
+  conflict: "两侧均有修改",
+  unbound: "待确定基准",
+};
 
-export function ConfigSyncPanel({ hosts, onBack, onChanged }: { hosts: readonly Host[]; onBack(): void; onChanged(): Promise<unknown> }) {
+export function ConfigSyncPanel({
+  hosts,
+  onBack,
+  onChanged,
+}: {
+  hosts: readonly Host[];
+  onBack(): void;
+  onChanged(): Promise<unknown>;
+}) {
   const engine = useEngine();
   const [source, setSource] = useState({ path: "", alias: "", hostId: "" });
   const [preview, setPreview] = useState<ConfigSyncPreview>();
@@ -51,7 +65,13 @@ export function ConfigSyncPanel({ hosts, onBack, onChanged }: { hosts: readonly 
     setFeedback("");
     setAnnouncement("");
     try {
-      setPreview(await engine.call<ConfigSyncPreview>("ssh.configSync.apply", { ...source, fingerprint, comparison, hostRevision, stateRevision, field, direction }, { write: true }));
+      setPreview(
+        await engine.call<ConfigSyncPreview>(
+          "ssh.configSync.apply",
+          { ...source, fingerprint, comparison, hostRevision, stateRevision, field, direction },
+          { write: true },
+        ),
+      );
       await onChanged();
       setAnnouncement(`${field} 同步结果已更新`);
     } catch (reason) {
@@ -62,7 +82,11 @@ export function ConfigSyncPanel({ hosts, onBack, onChanged }: { hosts: readonly 
   }
   return (
     <section className="hu-view-content">
-      <PageHead title="OpenSSH 配置同步" description="选择配置文件和已保存主机，预览 Host 块中的跳板、身份文件与保活字段。" actions={<Button onClick={onBack}>返回跳板路由</Button>} />
+      <PageHead
+        title="OpenSSH 配置同步"
+        description="选择配置文件和已保存主机，预览 Host 块中的跳板、身份文件与保活字段。"
+        actions={<Button onClick={onBack}>返回跳板路由</Button>}
+      />
       <form className="hu-card hu-form-body" onSubmit={(event) => void inspect(event)}>
         <label className="hu-field">
           配置文件
@@ -73,11 +97,22 @@ export function ConfigSyncPanel({ hosts, onBack, onChanged }: { hosts: readonly 
         </Button>
         <label className="hu-field">
           OpenSSH Host 别名
-          <input value={source.alias} required maxLength={255} disabled={busy} onChange={(event) => edit({ alias: event.currentTarget.value.trim() })} />
+          <input
+            value={source.alias}
+            required
+            maxLength={255}
+            disabled={busy}
+            onChange={(event) => edit({ alias: event.currentTarget.value.trim() })}
+          />
         </label>
         <label className="hu-field">
           Huhu 主机
-          <Select value={source.hostId} required disabled={busy} onChange={(event) => edit({ hostId: event.currentTarget.value })}>
+          <Select
+            value={source.hostId}
+            required
+            disabled={busy}
+            onChange={(event) => edit({ hostId: event.currentTarget.value })}
+          >
             <option value="">选择主机</option>
             {hosts.map(({ id, name }) => (
               <option key={id} value={id}>

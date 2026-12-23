@@ -5,7 +5,15 @@ import { createRequestId, randomUuidV4, useEngine } from "@huhu/workbench";
 import { ArrowUp, Folder, Plus } from "lucide-react";
 import { useId, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent } from "react";
 import { z } from "zod";
-import { CreateIntent, draftSessionActive, pendingCreate, taskReceipt, useTaskDraft, useQuickDraftFailed, type QuickSource } from "./task-drafts.js";
+import {
+  CreateIntent,
+  draftSessionActive,
+  pendingCreate,
+  taskReceipt,
+  useTaskDraft,
+  useQuickDraftFailed,
+  type QuickSource,
+} from "./task-drafts.js";
 import { FolderOptions } from "./TaskFolderEditor.js";
 import { t } from "./i18n.js";
 
@@ -20,18 +28,29 @@ export function titleProblem(raw: string): string | null {
 }
 
 /** 中文输入法正在合成时的 Enter 只用来确认候选，不提交（isComposing，或 Safari 的 keyCode 229）。 */
-export const confirmsComposition = (event: Pick<KeyboardEvent, "key" | "nativeEvent">): boolean => event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229);
+export const confirmsComposition = (event: Pick<KeyboardEvent, "key" | "nativeEvent">): boolean =>
+  event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229);
 
 const QuickRecord = z.object({
   text: z.string(),
   revision: z.string(),
   target: z.string().nullable().optional(),
-  attempt: CreateIntent.extend({ title: z.string(), folderId: z.string().nullable(), due: z.string().optional() }).optional(),
+  attempt: CreateIntent.extend({
+    title: z.string(),
+    folderId: z.string().nullable(),
+    due: z.string().optional(),
+  }).optional(),
 });
 type QuickDraft = z.infer<typeof QuickRecord> & { sending?: boolean; error?: string };
 const EMPTY_DRAFT: QuickDraft = { text: "", revision: "" };
 
-export function useTaskQuickDraft(scope: string, defaultTarget: string | null, due: string | undefined, readOnly: boolean, onCreated: (task: TaskDto) => void) {
+export function useTaskQuickDraft(
+  scope: string,
+  defaultTarget: string | null,
+  due: string | undefined,
+  readOnly: boolean,
+  onCreated: (task: TaskDto) => void,
+) {
   const engine = useEngine();
   const resource = "tasks-quick/" + scope;
   const { ready, initial, persist, error, retry } = useTaskDraft(engine, resource);
@@ -79,14 +98,24 @@ export function useTaskQuickDraft(scope: string, defaultTarget: string | null, d
     retryRead: error && !ready ? retry : undefined,
     checking: !!draft.attempt,
     isSending: () => !ready || !!drafts.current.get(scope)?.sending || !!drafts.current.get(scope)?.attempt,
-    error: error || (failed && "快速任务草稿尚未保存。连接恢复后会自动重试，请先保留当前页面。") || draft.error || (draft.attempt && !draft.sending ? `请先核对「${draft.attempt.title}」，查不到原操作时将重试创建。` : ""),
+    error:
+      error ||
+      (failed && "快速任务草稿尚未保存。连接恢复后会自动重试，请先保留当前页面。") ||
+      draft.error ||
+      (draft.attempt && !draft.sending ? `请先核对「${draft.attempt.title}」，查不到原操作时将重试创建。` : ""),
     onDraft: (text: string) => update((current) => ({ ...current, text, revision: randomUuidV4(), error: "" })),
-    onTarget: (target: string | null) => update((current) => ({ ...current, target, revision: randomUuidV4(), error: "" })),
+    onTarget: (target: string | null) =>
+      update((current) => ({ ...current, target, revision: randomUuidV4(), error: "" })),
     source: draft.text ? { resource, revision: draft.revision } : undefined,
     clearSubmittedText: (source: QuickSource | undefined) =>
-      update((current) => (source?.resource === resource && current.revision === source.revision && !current.attempt ? { ...current, text: "", revision: randomUuidV4(), error: "" } : current)),
+      update((current) =>
+        source?.resource === resource && current.revision === source.revision && !current.attempt
+          ? { ...current, text: "", revision: randomUuidV4(), error: "" }
+          : current,
+      ),
     async onSubmit() {
-      if (!ready || readOnly || drafts.current.get(scope)?.sending || (!draft.attempt && titleProblem(draft.text))) return;
+      if (!ready || readOnly || drafts.current.get(scope)?.sending || (!draft.attempt && titleProblem(draft.text)))
+        return;
       const attempt = draft.attempt ?? { title: draft.text.trim(), folderId, due, intentKey: createRequestId() };
       const token = Symbol();
       operations.current.set(resource, token);
@@ -98,20 +127,39 @@ export function useTaskQuickDraft(scope: string, defaultTarget: string | null, d
         const saved = draft.attempt ? await taskReceipt(engine, "tasks.create", attempt, undefined, owns) : undefined;
         if (!owns()) return;
         if (saved === null) {
-          await update((current) => ({ ...current, attempt: undefined, error: "原创建操作已失败，请检查草稿后重新提交。" }));
+          await update((current) => ({
+            ...current,
+            attempt: undefined,
+            error: "原创建操作已失败，请检查草稿后重新提交。",
+          }));
           return;
         }
         if (!saved && !writable.current) return;
         submitted = !saved;
-        const created = saved ?? (await engine.call<TaskDto>("tasks.create", { title: attempt.title, folderId: attempt.folderId, ...(attempt.due && { due: attempt.due }) }, { write: true, intentKey: attempt.intentKey }));
+        const created =
+          saved ??
+          (await engine.call<TaskDto>(
+            "tasks.create",
+            { title: attempt.title, folderId: attempt.folderId, ...(attempt.due && { due: attempt.due }) },
+            { write: true, intentKey: attempt.intentKey },
+          ));
         if (!owns()) return;
-        await update((current) => ({ ...current, attempt: undefined, ...(current.text.trim() === attempt.title && current.target === draft.target && { text: "", revision: randomUuidV4() }) }));
+        await update((current) => ({
+          ...current,
+          attempt: undefined,
+          ...(current.text.trim() === attempt.title &&
+            current.target === draft.target && { text: "", revision: randomUuidV4() }),
+        }));
         if (owns()) onCreated(created);
       } catch (cause) {
         if (!owns()) return;
         const failure = cause instanceof Error ? cause.message : String(cause);
         const pending = submitted ? pendingCreate(attempt, cause) : attempt;
-        await update((current) => ({ ...current, attempt: pending ? { ...attempt, ...pending } : undefined, error: failure }));
+        await update((current) => ({
+          ...current,
+          attempt: pending ? { ...attempt, ...pending } : undefined,
+          error: failure,
+        }));
       } finally {
         const entry = drafts.current.get(scope);
         if (entry && owns()) {
@@ -186,7 +234,14 @@ export function TaskQuickAdd({
           onSubmit();
         }}
       >
-        <IconButton icon={Plus} label={t.create} aria-haspopup="dialog" disabled={loading || checking || readOnly || sending} data-testid="task-new" onClick={() => !composing.current && onDetailed()} />
+        <IconButton
+          icon={Plus}
+          label={t.create}
+          aria-haspopup="dialog"
+          disabled={loading || checking || readOnly || sending}
+          data-testid="task-new"
+          onClick={() => !composing.current && onDetailed()}
+        />
         <EntryInput
           variant="inset"
           ref={title}
@@ -207,7 +262,8 @@ export function TaskQuickAdd({
             composing.current = false;
           }}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.repeat || composing.current || confirmsComposition(event))) event.preventDefault();
+            if (event.key === "Enter" && (event.repeat || composing.current || confirmsComposition(event)))
+              event.preventDefault();
           }}
         />
         <span className="tasks-quick-target">
@@ -246,7 +302,16 @@ export function TaskQuickAdd({
           {error || problem}
         </p>
       ) : null}
-      <AnchoredPopover anchor={targetButton.current} returnFocus={targetButton.current} open={choosing && !readOnly} onOpenChange={setChoosing} align="end" id={targetPopupId} variant="field" data-testid="task-target-popover">
+      <AnchoredPopover
+        anchor={targetButton.current}
+        returnFocus={targetButton.current}
+        open={choosing && !readOnly}
+        onOpenChange={setChoosing}
+        align="end"
+        id={targetPopupId}
+        variant="field"
+        data-testid="task-target-popover"
+      >
         <label className="hu-field-label" htmlFor={targetId}>
           {t.quick.targetLabel}
         </label>

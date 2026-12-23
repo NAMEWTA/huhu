@@ -19,7 +19,14 @@ export function serverCredentialFixture() {
     } finally {
       rootKey.fill(0);
     }
-    return { directory, state, vault, rootFile, protectedDirectory, provider: () => new ServerCredentialProtection(state, rootFile) };
+    return {
+      directory,
+      state,
+      vault,
+      rootFile,
+      protectedDirectory,
+      provider: () => new ServerCredentialProtection(state, rootFile),
+    };
   } catch (error) {
     directory.remove();
     throw error;

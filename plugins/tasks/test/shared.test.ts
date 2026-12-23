@@ -12,7 +12,11 @@ test("分类保留 40 个可选图标", () => {
 });
 
 const T = "2026-11-10";
-const t = (due: string | null, completed = false) => ({ due, status: completed ? ("completed" as const) : ("open" as const), readiness: completed ? "completed" : "ready" });
+const t = (due: string | null, completed = false) => ({
+  due,
+  status: completed ? ("completed" as const) : ("open" as const),
+  readiness: completed ? "completed" : "ready",
+});
 
 describe("分类", () => {
   test("today 使用自身截止，next 只匹配可做项，completed 筛选已完成项", () => {
@@ -48,9 +52,17 @@ describe("分类", () => {
 });
 
 describe("输入版本", () => {
-  const base = { body: "正文 [[设计/]]", execution: { spaceId: "s1", provider: "codex", model: null, effort: null, fast: false } };
+  const base = {
+    body: "正文 [[设计/]]",
+    execution: { spaceId: "s1", provider: "codex", model: null, effort: null, fast: false },
+  };
   test("键顺序无关；长度 16", () => {
-    expect(inputHash(base)).toBe(inputHash({ body: base.body, execution: { fast: false, effort: null, model: null, provider: "codex", spaceId: "s1" } }));
+    expect(inputHash(base)).toBe(
+      inputHash({
+        body: base.body,
+        execution: { fast: false, effort: null, model: null, provider: "codex", spaceId: "s1" },
+      }),
+    );
     expect(inputHash(base)).toHaveLength(16);
   });
   test("正文/执行任一变化 → 变化；标题不在输入里", () => {
@@ -71,7 +83,10 @@ describe("输入版本", () => {
       const { execFileSync } = await import("node:child_process");
       const code = `import('${new URL("../src/shared/categories.ts", import.meta.url).href}').then(m=>console.log(JSON.stringify([m.inCategory({due:'2026-11-10',status:'open'},'today','2026-11-10'),m.addCalendarDays('2026-11-10',7)])))`;
       for (const tz of ["Pacific/Auckland", "America/Los_Angeles", "UTC"]) {
-        const out = execFileSync(process.execPath, [createRequire(import.meta.url).resolve("tsx/cli"), "-e", code], { env: { ...process.env, TZ: tz }, encoding: "utf8" });
+        const out = execFileSync(process.execPath, [createRequire(import.meta.url).resolve("tsx/cli"), "-e", code], {
+          env: { ...process.env, TZ: tz },
+          encoding: "utf8",
+        });
         expect(JSON.parse(out.trim().split("\n").pop() as string)).toEqual([true, "2026-11-17"]);
       }
     }, 60_000);

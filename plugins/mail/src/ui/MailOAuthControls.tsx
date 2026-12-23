@@ -4,7 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import type { OAuthProvider } from "../engine/oauth-provider.js";
 
 type Availability = { host: string; gmail: boolean; outlook: boolean; callbackUrl?: string };
-type Status = { sessionId: string; host: string; phase: "waiting" | "finishing" | "configured" | "failed" | "cancelled" | "expired" | "unknown"; reason?: string; accountId?: string; authorizationUrl?: string };
+type Status = {
+  sessionId: string;
+  host: string;
+  phase: "waiting" | "finishing" | "configured" | "failed" | "cancelled" | "expired" | "unknown";
+  reason?: string;
+  accountId?: string;
+  authorizationUrl?: string;
+};
 const reasons: Record<string, string> = {
   "not-configured": "此主机尚未配置该服务的授权客户端。",
   "browser-unavailable": "无法在 Engine 主机上打开系统浏览器。",
@@ -31,7 +38,13 @@ export function MailOAuthControls({
   valid,
   onSaved,
 }: {
-  input: { provider: OAuthProvider; email: string; label: string; smtp: boolean; repair?: { accountId: string; expectedRevision: string } };
+  input: {
+    provider: OAuthProvider;
+    email: string;
+    label: string;
+    smtp: boolean;
+    repair?: { accountId: string; expectedRevision: string };
+  };
   valid(): boolean;
   onSaved(accountId: string): void;
 }) {
@@ -74,19 +87,23 @@ export function MailOAuthControls({
     if (!active || !status) return;
     const controller = new AbortController();
     const tick = setTimeout(() => {
-      void engine.call<Status>("mail.oauth.status", { sessionId: status.sessionId }, { signal: controller.signal }).then(
-        (result) => {
-          if (controller.signal.aborted) return;
-          setFeedback("");
-          setStatus((current) => (current === status ? result : current));
-        },
-        (error: unknown) => {
-          if (controller.signal.aborted) return;
-          const disappeared = error instanceof CapabilityError && error.code === "NOT_FOUND";
-          setFeedback(disappeared ? "授权会话已结束，请重新授权。" : "暂时无法读取授权状态。");
-          setStatus((current) => (current === status ? { ...status, ...(disappeared && { phase: "failed" }) } : current));
-        },
-      );
+      void engine
+        .call<Status>("mail.oauth.status", { sessionId: status.sessionId }, { signal: controller.signal })
+        .then(
+          (result) => {
+            if (controller.signal.aborted) return;
+            setFeedback("");
+            setStatus((current) => (current === status ? result : current));
+          },
+          (error: unknown) => {
+            if (controller.signal.aborted) return;
+            const disappeared = error instanceof CapabilityError && error.code === "NOT_FOUND";
+            setFeedback(disappeared ? "授权会话已结束，请重新授权。" : "暂时无法读取授权状态。");
+            setStatus((current) =>
+              current === status ? { ...status, ...(disappeared && { phase: "failed" }) } : current,
+            );
+          },
+        );
     }, 750);
     return () => {
       clearTimeout(tick);
@@ -114,7 +131,8 @@ export function MailOAuthControls({
       session.current = result.sessionId;
       setStatus(result);
       if (web && result.phase === "waiting") {
-        const url = result.authorizationUrl && URL.canParse(result.authorizationUrl) ? new URL(result.authorizationUrl) : null;
+        const url =
+          result.authorizationUrl && URL.canParse(result.authorizationUrl) ? new URL(result.authorizationUrl) : null;
         if (url?.protocol !== "https:") {
           await cancel(result.sessionId).then(setStatus);
           throw new Error("邮箱授权地址无效");
@@ -126,7 +144,8 @@ export function MailOAuthControls({
         }
       }
     } catch (error) {
-      if (!controller.signal.aborted) setFeedback(error instanceof CapabilityError ? (reasons[String(error.details?.reason)] ?? failure) : failure);
+      if (!controller.signal.aborted)
+        setFeedback(error instanceof CapabilityError ? (reasons[String(error.details?.reason)] ?? failure) : failure);
     } finally {
       if (unopened.current === popup) {
         popup?.close();
@@ -140,7 +159,15 @@ export function MailOAuthControls({
   const host = status?.host ?? availability.data?.host;
   const callback = availability.data?.callbackUrl;
   const ready = availability.data?.[input.provider] === true && (!web || Boolean(callback));
-  const text = active ? (status.phase === "waiting" ? (web ? "请在邮箱服务的授权页面完成授权。" : `请在 ${host} 的系统浏览器中查看授权。`) : "正在核验邮箱身份和访问权限。") : status?.reason ? (reasons[status.reason] ?? failure) : "";
+  const text = active
+    ? status.phase === "waiting"
+      ? web
+        ? "请在邮箱服务的授权页面完成授权。"
+        : `请在 ${host} 的系统浏览器中查看授权。`
+      : "正在核验邮箱身份和访问权限。"
+    : status?.reason
+      ? (reasons[status.reason] ?? failure)
+      : "";
   return (
     <div>
       {availability.isError ? (
@@ -159,7 +186,9 @@ export function MailOAuthControls({
           回调地址 <code>{callback}</code>
         </p>
       )}
-      {input.provider === "outlook" && <p>浏览器授权用于 Outlook IMAP 和 SMTP。已有的 Microsoft Graph 邮件权限可自动用于收件箱。</p>}
+      {input.provider === "outlook" && (
+        <p>浏览器授权用于 Outlook IMAP 和 SMTP。已有的 Microsoft Graph 邮件权限可自动用于收件箱。</p>
+      )}
       <Button type="button" disabled={!ready || active} loading={starting} onClick={() => void begin()}>
         {web ? "开始 OAuth 授权" : input.repair ? "在系统浏览器重新授权" : "在系统浏览器授权"}
       </Button>

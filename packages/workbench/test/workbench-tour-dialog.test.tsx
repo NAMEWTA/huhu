@@ -6,7 +6,9 @@ import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { WorkbenchTourDialog } from "../src/launch/WorkbenchTourDialog.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -70,7 +72,8 @@ beforeEach(() => {
 afterEach(async () => {
   await act(() => root.unmount());
   host.remove();
-  for (const key of ["clientWidth", "scrollLeft", "scrollTo", "onscrollend"]) delete (HTMLElement.prototype as unknown as Record<string, unknown>)[key];
+  for (const key of ["clientWidth", "scrollLeft", "scrollTo", "onscrollend"])
+    delete (HTMLElement.prototype as unknown as Record<string, unknown>)[key];
   resizeCallbacks.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -115,9 +118,13 @@ const scrollTo = (left: number) =>
     pager().dispatchEvent(new Event("scroll"));
   });
 const scrollEnd = () => act(async () => void pager().dispatchEvent(new Event("scrollend")));
-const key = (name: string, target: Element = pager()) => act(async () => void target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })));
+const key = (name: string, target: Element = pager()) =>
+  act(
+    async () => void target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })),
+  );
 /** Browsers that report `scrollend` expose an `onscrollend` handler property; jsdom does not. */
-const supportScrollEnd = () => Object.defineProperty(HTMLElement.prototype, "onscrollend", { configurable: true, writable: true, value: null });
+const supportScrollEnd = () =>
+  Object.defineProperty(HTMLElement.prototype, "onscrollend", { configurable: true, writable: true, value: null });
 
 test("three pages, the first one current, focus on the pager, no automatic movement", async () => {
   await open();
@@ -263,7 +270,11 @@ test("the last page offers 完成; skip, Esc, the close button and the backdrop 
   expect(onClose).toHaveBeenCalledTimes(1);
   expect(q("workbench-tour")).toBeNull();
 
-  for (const leave of [() => click(q("tour-skip")), () => act(async () => void q("workbench-tour").dispatchEvent(new Event("cancel", { cancelable: true }))), () => click(host.querySelector("button[aria-label=关闭]")!)]) {
+  for (const leave of [
+    () => click(q("tour-skip")),
+    () => act(async () => void q("workbench-tour").dispatchEvent(new Event("cancel", { cancelable: true }))),
+    () => click(host.querySelector("button[aria-label=关闭]")!),
+  ]) {
     await act(async () => host.querySelector<HTMLButtonElement>("[data-testid=invoker]")!.click());
     expect(q("workbench-tour")).not.toBeNull();
     await leave();

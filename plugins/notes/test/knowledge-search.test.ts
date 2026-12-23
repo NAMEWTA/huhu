@@ -20,7 +20,13 @@ function document(n: number, roots: string[] = [], projectId = "project-a"): Sea
     claimIds: [],
     rootEvidenceIds: roots,
     evidenceStatus: "none",
-    trust: { status: "active", origin: "owner", confirmed: true, epistemic: "explicit", independentRoots: roots.length },
+    trust: {
+      status: "active",
+      origin: "owner",
+      confirmed: true,
+      epistemic: "explicit",
+      independentRoots: roots.length,
+    },
     time: { recordedAt: "2026-12-12T00:00:00Z", validFrom: null, validTo: null },
     applicability: { scope: { projectId } },
     coverage: { state: "complete" },
@@ -39,7 +45,10 @@ test("exact titles, aliases, identifiers and paths can select page 201 before lo
   target.links = [docs[0]!.item.title];
   docs[0]!.links = [target.item.title];
   for (const query of ["铜湾", target.item.id, target.item.path!, target.item.title]) {
-    expect(rank(docs, query)[0]).toMatchObject({ item: { ref: target.item.ref }, lanes: expect.arrayContaining(["exact"]) });
+    expect(rank(docs, query)[0]).toMatchObject({
+      item: { ref: target.item.ref },
+      lanes: expect.arrayContaining(["exact"]),
+    });
   }
   expect(rank(docs, "深水航道")).toMatchObject([{ item: { ref: target.item.ref }, lanes: ["fts"] }]);
   const ids = (rows: SearchDocument[]) => rank(rows, "夜間接駁").map(({ item }) => item.id);
@@ -62,7 +71,14 @@ test("same page and identical roots collapse, but partial, disputed, unrooted an
   expect(rank(rows, "*").map(({ item }) => item.id)).toEqual([first, corrected, ...others].map(({ item }) => item.id));
 });
 
-function resident(pool: KnowledgeTables, docs: SearchDocument[], query: string, key = "visible", seq = 1, signal = new AbortController().signal) {
+function resident(
+  pool: KnowledgeTables,
+  docs: SearchDocument[],
+  query: string,
+  key = "visible",
+  seq = 1,
+  signal = new AbortController().signal,
+) {
   return rankKnowledge(docs, query, false, Infinity, true, pool.scan(key, seq, signal));
 }
 
@@ -78,10 +94,21 @@ test("visible-only rebuild and resident scoring agree across changes of scope, p
     const actual = resident(pool, visible, query);
     expect(actual.partial).toBe(false);
     expect(actual.hits).toEqual(expected);
-    for (let i = 0; i < expected.length; i += 20) expect(actual.hits.slice(i, i + 20)).toEqual(expected.slice(i, i + 20));
+    for (let i = 0; i < expected.length; i += 20)
+      expect(actual.hits.slice(i, i + 20)).toEqual(expected.slice(i, i + 20));
   };
   try {
-    for (const query of ["海湾", "銅灣", "湾", "backoff", "Backoff delay missing", "港口", "unmatched", last.item.path!]) compare(query);
+    for (const query of [
+      "海湾",
+      "銅灣",
+      "湾",
+      "backoff",
+      "Backoff delay missing",
+      "港口",
+      "unmatched",
+      last.item.path!,
+    ])
+      compare(query);
     const before = resident(pool, visible, "铜湾");
     resident(pool, [...outside, ...visible], "铜湾", "owner");
     expect(resident(pool, visible, "铜湾")).toEqual(before);
@@ -165,7 +192,10 @@ test("partial writes, cancellation, byte and table eviction, expiry and shutdown
 });
 
 test("W09 alternating cold, warm and one-page cost on the same 320 visible documents", () => {
-  const base = Array.from({ length: 320 }, (_, i) => ({ ...document(i + 1), body: "铜湾码头 " + i + " service schedule 夜間接駁" }));
+  const base = Array.from({ length: 320 }, (_, i) => ({
+    ...document(i + 1),
+    body: "铜湾码头 " + i + " service schedule 夜間接駁",
+  }));
   const edited = base.map((row, i) => (i === 200 ? { ...row, body: "海湾改址 service schedule" } : row));
   const workload: [string, SearchDocument[], string][] = [
     ["cold", base, "接驳"],

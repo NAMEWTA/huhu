@@ -1,5 +1,11 @@
 import { createHash } from "node:crypto";
-import { AutomationExecutionReceiptSchema, errors, type AutomationExecutionReceipt, type AutomationInspectResult, type ScopedAutomationHandlers } from "@huhu/contracts";
+import {
+  AutomationExecutionReceiptSchema,
+  errors,
+  type AutomationExecutionReceipt,
+  type AutomationInspectResult,
+  type ScopedAutomationHandlers,
+} from "@huhu/contracts";
 import { machineId, VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import type { VaultServices } from "./context.js";
@@ -41,15 +47,26 @@ export class AutomationCheckpoints {
     return { kind: "accepted", effect: row.receipt };
   }
 
-  async run(context: Execution, perform: () => Promise<AutomationExecutionReceipt>): Promise<AutomationExecutionReceipt> {
+  async run(
+    context: Execution,
+    perform: () => Promise<AutomationExecutionReceipt>,
+  ): Promise<AutomationExecutionReceipt> {
     const { operationRef } = context.occurrence;
     const prior = this.read(operationRef);
-    if (prior) return prior.receipt ?? { state: "unknown", operationRef, domainRef: null, safeSummary: "领域已领取，最终结果待核实" };
+    if (prior)
+      return (
+        prior.receipt ?? { state: "unknown", operationRef, domainRef: null, safeSummary: "领域已领取，最终结果待核实" }
+      );
     const path = this.path(operationRef);
-    const admitted = await this.files.write(path, Buffer.from(JSON.stringify({ operationRef, receipt: null })), { expectedVersion: null, beforeCommit: context.assertAdmissible });
+    const admitted = await this.files.write(path, Buffer.from(JSON.stringify({ operationRef, receipt: null })), {
+      expectedVersion: null,
+      beforeCommit: context.assertAdmissible,
+    });
     const receipt = AutomationExecutionReceiptSchema.parse(await perform());
     if (receipt.operationRef !== operationRef) throw errors.idempotencyMismatch();
-    await this.files.write(path, Buffer.from(JSON.stringify({ operationRef, receipt })), { expectedVersion: admitted.version });
+    await this.files.write(path, Buffer.from(JSON.stringify({ operationRef, receipt })), {
+      expectedVersion: admitted.version,
+    });
     return receipt;
   }
 }

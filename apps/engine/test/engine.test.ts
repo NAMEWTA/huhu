@@ -1,6 +1,18 @@
-import { OccurrenceDetailSchema, PlanHistoryPageSchema, PlanListPageSchema, PlanMutationResultSchema, PlanPreviewSchema } from "@huhu/contracts";
+import {
+  OccurrenceDetailSchema,
+  PlanHistoryPageSchema,
+  PlanListPageSchema,
+  PlanMutationResultSchema,
+  PlanPreviewSchema,
+} from "@huhu/contracts";
 import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
-import { initializeMcp, issueMcpCredential, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
+import {
+  initializeMcp,
+  issueMcpCredential,
+  mcpRequest,
+  mcpRpc,
+  openMcpSession,
+} from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { spawn } from "node:child_process";
 import { withFakeCodex } from "./fixtures/fake-codex.js";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -32,26 +44,60 @@ const tmp = () => {
 };
 
 const post = (e: RunningEngine, token: string, body: unknown) =>
-  fetch(`http://127.0.0.1:${e.port}/api/v1/call`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json() as Promise<Reply>);
+  fetch(`http://127.0.0.1:${e.port}/api/v1/call`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  }).then((r) => r.json() as Promise<Reply>);
 async function allowTools(e: RunningEngine, ...names: string[]) {
   for (const capability of names) {
-    expect(await post(e, e.rendererToken, { capability: "gateway.update", input: { capability, exposed: true }, requestId: `allow-${capability}` })).toMatchObject({ ok: true });
+    expect(
+      await post(e, e.rendererToken, {
+        capability: "gateway.update",
+        input: { capability, exposed: true },
+        requestId: `allow-${capability}`,
+      }),
+    ).toMatchObject({ ok: true });
   }
 }
 
 describe("首页布局读取", () => {
-  const board = { schemaVersion: 1, boardId: "home", revision: "r1", updatedAt: "2026-11-19T00:00:00Z", instances: [], layout: [] };
+  const board = {
+    schemaVersion: 1,
+    boardId: "home",
+    revision: "r1",
+    updatedAt: "2026-11-19T00:00:00Z",
+    instances: [],
+    layout: [],
+  };
   const focus = { instanceId: "focus-a", widgetType: "widget:kernel:focus", config: {}, hidden: false };
   const withCard = { ...board, instances: [focus], layout: [{ instanceId: focus.instanceId, x: 0, y: 0, w: 3, h: 2 }] };
-  const getBoard = (e: RunningEngine) => post(e, e.rendererToken, { capability: "home.dashboard.get", input: {}, requestId: "dashboard" });
+  const getBoard = (e: RunningEngine) =>
+    post(e, e.rendererToken, { capability: "home.dashboard.get", input: {}, requestId: "dashboard" });
 
   test("W02-02 正常启动的 Engine 经 HTTP 提交整板，重启后保留 revision、实例与几何", async () => {
     const root = tmp();
     const engine = await boot({ vaultPath: root, create: true });
     engines.push(engine);
     const input = { baseRevision: "0", instances: withCard.instances, layout: withCard.layout };
-    const saved = await post(engine, engine.rendererToken, { capability: "home.dashboard.update", input, requestId: "submit-board", idempotencyKey: "submit-board" });
-    expect(saved).toMatchObject({ ok: true, data: { source: "stored", board: { revision: expect.any(String), updatedAt: expect.any(String), instances: input.instances, layout: input.layout } } });
+    const saved = await post(engine, engine.rendererToken, {
+      capability: "home.dashboard.update",
+      input,
+      requestId: "submit-board",
+      idempotencyKey: "submit-board",
+    });
+    expect(saved).toMatchObject({
+      ok: true,
+      data: {
+        source: "stored",
+        board: {
+          revision: expect.any(String),
+          updatedAt: expect.any(String),
+          instances: input.instances,
+          layout: input.layout,
+        },
+      },
+    });
     await engine.shutdown();
     engines.pop();
     const reopened = await boot({ vaultPath: root });
@@ -65,7 +111,18 @@ describe("首页布局读取", () => {
     const home = path.join(e.vault.root, ".huhu", "home");
     const file = path.join(home, "widgets.json");
     const first = await getBoard(e);
-    expect(first).toMatchObject({ ok: true, data: { source: "default", writable: true, vaultId: e.vault.id, board: { revision: "0", instances: ["metrics", "tasks", "notes", "focus"].map((id) => ({ instanceId: `default-${id}` })) } } });
+    expect(first).toMatchObject({
+      ok: true,
+      data: {
+        source: "default",
+        writable: true,
+        vaultId: e.vault.id,
+        board: {
+          revision: "0",
+          instances: ["metrics", "tasks", "notes", "focus"].map((id) => ({ instanceId: `default-${id}` })),
+        },
+      },
+    });
     expect(await getBoard(e)).toEqual(first);
     expect(existsSync(file)).toBe(false);
 
@@ -74,11 +131,19 @@ describe("首页布局读取", () => {
       const bytes = JSON.stringify(saved);
       writeFileSync(file, bytes);
       for (let i = 0; i < 2; i++) {
-        expect(await getBoard(e)).toMatchObject({ ok: true, data: { source: "stored", writable: true, vaultId: e.vault.id, board: saved } });
+        expect(await getBoard(e)).toMatchObject({
+          ok: true,
+          data: { source: "stored", writable: true, vaultId: e.vault.id, board: saved },
+        });
       }
       expect(readFileSync(file, "utf8")).toBe(bytes);
     }
-    const oldWrite = await post(e, e.rendererToken, { capability: "home.widgets.update", input: { hidden: [] }, requestId: "old-dashboard", idempotencyKey: "old-dashboard" });
+    const oldWrite = await post(e, e.rendererToken, {
+      capability: "home.widgets.update",
+      input: { hidden: [] },
+      requestId: "old-dashboard",
+      idempotencyKey: "old-dashboard",
+    });
     expect(oldWrite).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_FOUND" } });
     expect(readFileSync(file, "utf8")).toBe(JSON.stringify(withCard));
 
@@ -103,11 +168,17 @@ describe("首页布局读取", () => {
     const file = path.join(dir, ".huhu", "home", "widgets.json");
     const readonlyEngine = await boot({ vaultPath: dir, readOnly: true });
     engines.push(readonlyEngine);
-    expect(await getBoard(readonlyEngine)).toMatchObject({ ok: true, data: { source: "default", writable: false, vaultId: readonlyEngine.vault.id } });
+    expect(await getBoard(readonlyEngine)).toMatchObject({
+      ok: true,
+      data: { source: "default", writable: false, vaultId: readonlyEngine.vault.id },
+    });
     expect(existsSync(file)).toBe(false);
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify(withCard));
-    expect(await getBoard(readonlyEngine)).toMatchObject({ ok: true, data: { source: "stored", writable: false, vaultId: readonlyEngine.vault.id, board: withCard } });
+    expect(await getBoard(readonlyEngine)).toMatchObject({
+      ok: true,
+      data: { source: "stored", writable: false, vaultId: readonlyEngine.vault.id, board: withCard },
+    });
     expect(readFileSync(file, "utf8")).toBe(JSON.stringify(withCard));
     rmSync(file);
     mkdirSync(file);
@@ -150,7 +221,11 @@ describe("Engine 启动与关闭", () => {
     async () => {
       const dir = tmp();
       const tsx = createRequire(import.meta.url).resolve("tsx/cli");
-      const child = spawn(process.execPath, [tsx, path.resolve(import.meta.dirname, "../src/main.ts"), "--vault", dir, "--create"], { stdio: ["ignore", "pipe", "pipe"] });
+      const child = spawn(
+        process.execPath,
+        [tsx, path.resolve(import.meta.dirname, "../src/main.ts"), "--vault", dir, "--create"],
+        { stdio: ["ignore", "pipe", "pipe"] },
+      );
       const ready: { type: string; port: number } = await new Promise((resolve, reject) => {
         let out = "";
         child.stdout.on("data", (d) => {
@@ -189,11 +264,18 @@ describe("Engine 启动与关闭", () => {
     mkdirSync(path.join(dir, "empty"));
     const e = await boot({ vaultPath: dir, create: true });
     engines.push(e);
-    const call = (capability: string, input: unknown, token = e.rendererToken) => post(e, token, { capability, input, requestId: "r" });
-    const list = (await call("vault.list", {})).data as unknown as { entries: { name: string; kind: string }[]; total: number; counts: { files: number; dirs: number } };
+    const call = (capability: string, input: unknown, token = e.rendererToken) =>
+      post(e, token, { capability, input, requestId: "r" });
+    const list = (await call("vault.list", {})).data as unknown as {
+      entries: { name: string; kind: string }[];
+      total: number;
+      counts: { files: number; dirs: number };
+    };
     expect(list.entries.map((x) => x.name)).toEqual(["empty", "a.md", "data.bin"]); // .huhu 默认不列
     expect(list.counts).toEqual({ files: 2, dirs: 1 });
-    const withProt = (await call("vault.list", { includeProtected: true })).data as unknown as { entries: { name: string; protected?: string }[] };
+    const withProt = (await call("vault.list", { includeProtected: true })).data as unknown as {
+      entries: { name: string; protected?: string }[];
+    };
     expect(withProt.entries.find((x) => x.name === ".huhu")?.protected).toBe("internal");
     expect((await call("vault.list", { dir: "../.." })).error?.code).toBe("PATH_OUTSIDE_VAULT");
     // 外部入口：默认不开放；开放后也不能列受保护目录
@@ -204,15 +286,29 @@ describe("Engine 启动与关闭", () => {
     expect(publicListing.data).toMatchObject({ entries: [{ name: "empty" }, { name: "a.md" }, { name: "data.bin" }] });
     expect((await call("vault.list", { includeProtected: true }, e.cliToken)).error?.code).toBe("INVALID_INPUT");
     expect((await call("vault.list", { dir: ".huhu" }, e.cliToken)).error?.code).toBe("INVALID_INPUT");
-    const r = (await call("vault.readRange", { path: "data.bin", offset: 2, length: 4 })).data as unknown as { base64: string; size: number; eof: boolean; length: number };
+    const r = (await call("vault.readRange", { path: "data.bin", offset: 2, length: 4 })).data as unknown as {
+      base64: string;
+      size: number;
+      eof: boolean;
+      length: number;
+    };
     expect(Buffer.from(r.base64, "base64").toString()).toBe("2345");
     expect(r).toMatchObject({ size: 10, eof: false, length: 4 });
-    const tail = (await call("vault.readRange", { path: "data.bin", offset: 8, length: 100 })).data as unknown as { base64: string; eof: boolean };
+    const tail = (await call("vault.readRange", { path: "data.bin", offset: 8, length: 100 })).data as unknown as {
+      base64: string;
+      eof: boolean;
+    };
     expect(Buffer.from(tail.base64, "base64").toString()).toBe("89");
     expect(tail.eof).toBe(true);
-    expect((await call("vault.readRange", { path: "../x", offset: 0, length: 1 })).error?.code).toBe("PATH_OUTSIDE_VAULT");
-    expect((await call("vault.readRange", { path: "data.bin", offset: 0, length: 5 * 1024 * 1024 })).error?.code).toBe("INVALID_INPUT");
-    expect((await call("vault.readRange", { path: "data.bin", offset: 0, length: 1 }, e.cliToken)).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
+    expect((await call("vault.readRange", { path: "../x", offset: 0, length: 1 })).error?.code).toBe(
+      "PATH_OUTSIDE_VAULT",
+    );
+    expect((await call("vault.readRange", { path: "data.bin", offset: 0, length: 5 * 1024 * 1024 })).error?.code).toBe(
+      "INVALID_INPUT",
+    );
+    expect((await call("vault.readRange", { path: "data.bin", offset: 0, length: 1 }, e.cliToken)).error?.code).toBe(
+      "CAPABILITY_NOT_EXPOSED",
+    );
   });
   test("vault.indexEntries / vault.search / vault.readFile 与外部修改后的增量索引", async () => {
     const dir = tmp();
@@ -220,13 +316,16 @@ describe("Engine 启动与关闭", () => {
     writeFileSync(path.join(dir, "笔记.md"), "# 笔记\n关于知识库的想法\n");
     const e = await boot({ vaultPath: dir, create: true });
     engines.push(e);
-    const call = (capability: string, input: unknown, token = e.rendererToken) => post(e, token, { capability, input, requestId: "r" });
+    const call = (capability: string, input: unknown, token = e.rendererToken) =>
+      post(e, token, { capability, input, requestId: "r" });
     await e.index.build();
     expect((await call("vault.indexEntries", {})).data.map((x) => x.path)).toContain("笔记.md");
     expect((await call("vault.search", { query: "知识库" })).data.hits[0]?.path).toBe("笔记.md");
     expect((await call("vault.readFile", { path: "笔记.md" })).data.text).toContain("想法");
     expect((await call("vault.readFile", { path: "../etc/passwd" })).error?.code).toBe("PATH_OUTSIDE_VAULT");
-    const managed = (await call("vault.managedFiles", {})).data as unknown as { files: { path: string; domain: string }[] };
+    const managed = (await call("vault.managedFiles", {})).data as unknown as {
+      files: { path: string; domain: string }[];
+    };
     expect(managed.files.find((f) => f.path === "笔记.md")?.domain).toBe("notes");
     expect(managed.files.find((f) => f.path === ".huhu/vault.json")?.domain).toBe("config");
     expect(managed.files.some((f) => /^\.huhu\/(runtime|history|cache|safe|operations)\//.test(f.path))).toBe(false); // 运行态、历史、缓存、密文不列出
@@ -248,25 +347,59 @@ describe("Engine 启动与关闭", () => {
     const e = await boot({ vaultPath: tmp(), create: true });
     engines.push(e);
     const call = (capability: string, input: unknown, key?: string) =>
-      post(e, e.rendererToken, { capability, input, requestId: "r", ...(key ? { idempotencyKey: key } : {}) }) as unknown as Promise<{
+      post(e, e.rendererToken, {
+        capability,
+        input,
+        requestId: "r",
+        ...(key ? { idempotencyKey: key } : {}),
+      }) as unknown as Promise<{
         ok: boolean;
-        data: { id: string; version: string; status: string; type: string; title: string; tags: string[]; origin: { kind: string } };
+        data: {
+          id: string;
+          version: string;
+          status: string;
+          type: string;
+          title: string;
+          tags: string[];
+          origin: { kind: string };
+        };
         error?: { code: string };
       }>;
     const created = await call("tasks.create", { title: "写周报", type: "human", tags: ["#周报"] }, "key-create-1");
     expect(created.ok).toBe(true);
     expect(created.data).toMatchObject({ type: "human", status: "open", tags: ["周报"], origin: { kind: "desktop" } });
     expect((await call("tasks.create", { title: "写周报", type: "human" })).error?.code).toBe("INVALID_INPUT"); // 缺幂等键
-    const done = await call("tasks.setStatus", { id: created.data.id, status: "completed", expectedVersion: created.data.version }, "key-done-1");
+    const done = await call(
+      "tasks.setStatus",
+      { id: created.data.id, status: "completed", expectedVersion: created.data.version },
+      "key-done-1",
+    );
     expect(done.data.status).toBe("completed");
-    const list = (await post(e, e.rendererToken, { capability: "tasks.list", input: { status: ["completed"] }, requestId: "r" })) as unknown as { data: { title: string }[] };
+    const list = (await post(e, e.rendererToken, {
+      capability: "tasks.list",
+      input: { status: ["completed"] },
+      requestId: "r",
+    })) as unknown as { data: { title: string }[] };
     expect(list.data.map((t) => t.title)).toEqual(["写周报"]);
-    const tagged = (await post(e, e.rendererToken, { capability: "tasks.list", input: { tags: ["周报"] }, requestId: "r" })) as unknown as { data: { title: string }[] };
+    const tagged = (await post(e, e.rendererToken, {
+      capability: "tasks.list",
+      input: { tags: ["周报"] },
+      requestId: "r",
+    })) as unknown as { data: { title: string }[] };
     expect(tagged.data).toHaveLength(1);
     // 用户明确开放查询后，外部入口仍不能创建任务。
     await allowTools(e, "tasks.list");
     expect((await post(e, e.cliToken, { capability: "tasks.list", input: {}, requestId: "r" })).ok).toBe(true);
-    expect((await post(e, e.cliToken, { capability: "tasks.create", input: { title: "x" }, requestId: "r", idempotencyKey: "key-cli-1" })).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
+    expect(
+      (
+        await post(e, e.cliToken, {
+          capability: "tasks.create",
+          input: { title: "x" },
+          requestId: "r",
+          idempotencyKey: "key-cli-1",
+        })
+      ).error?.code,
+    ).toBe("CAPABILITY_NOT_EXPOSED");
   });
   test.each([
     ["已移走", "NOT_FOUND", "目标文件夹不存在：已移走"],
@@ -278,7 +411,8 @@ describe("Engine 启动与关闭", () => {
       const dir = tmp();
       const e = await boot({ vaultPath: dir, create: true });
       engines.push(e);
-      const call = (capability: string, input: unknown) => post(e, e.rendererToken, { capability, input, requestId: capability, idempotencyKey: capability });
+      const call = (capability: string, input: unknown) =>
+        post(e, e.rendererToken, { capability, input, requestId: capability, idempotencyKey: capability });
       await call("folders.create", { path: "目标" });
       const created = await call("notes.create", { name: "笔记", folder: "目标" });
       expect(created).toMatchObject({ ok: true, data: { path: "目标/笔记.md" } });
@@ -299,7 +433,8 @@ describe("Engine 启动与关闭", () => {
     const dir = tmp();
     const e = await boot({ vaultPath: dir, create: true });
     engines.push(e);
-    const call = (capability: string, input: unknown) => post(e, e.rendererToken, { capability, input, requestId: capability, idempotencyKey: capability });
+    const call = (capability: string, input: unknown) =>
+      post(e, e.rendererToken, { capability, input, requestId: capability, idempotencyKey: capability });
     const created = await call("notes.create", { name: "移回根", folder: "子目录" });
     expect(created).toMatchObject({ ok: true, data: { path: "子目录/移回根.md" } });
     const source = path.join(dir, "子目录/移回根.md");
@@ -325,13 +460,22 @@ describe("Engine 启动与关闭", () => {
     const x = await call("notes.create", { name: "X" });
     const a = await call("notes.create", { name: "A" });
     const aRead = await call("notes.read", { path: a.data.path }, "key-read-a-1");
-    const saved = await call("notes.save", { path: a.data.path, text: "见 [[X]]\n", expectedVersion: aRead.data.version });
+    const saved = await call("notes.save", {
+      path: a.data.path,
+      text: "见 [[X]]\n",
+      expectedVersion: aRead.data.version,
+    });
     expect(saved.ok).toBe(true);
-    expect((await call("notes.save", { path: a.data.path, text: "覆盖", expectedVersion: aRead.data.version })).error?.code).toBe("VERSION_CONFLICT");
+    expect(
+      (await call("notes.save", { path: a.data.path, text: "覆盖", expectedVersion: aRead.data.version })).error?.code,
+    ).toBe("VERSION_CONFLICT");
     const renamed = await call("notes.rename", { path: x.data.path, newName: "Y" });
     expect(renamed.data.moved).toEqual({ "X.md": "Y.md" });
     expect((await call("notes.read", { path: a.data.path }, "key-read-a2-1")).data.text).toBe("见 [[Y]]\n");
-    const bl = (await call("notes.backlinks", { path: "Y.md" }, "key-backlinks-1")) as unknown as { data: { path: string }[]; error?: unknown };
+    const bl = (await call("notes.backlinks", { path: "Y.md" }, "key-backlinks-1")) as unknown as {
+      data: { path: string }[];
+      error?: unknown;
+    };
     expect(bl.error).toBeUndefined();
     expect(bl.data.map((b) => b.path)).toEqual(["A.md"]);
     expect((await call("notes.openDaily", { date: "2026-11-10" })).data.path).toBe("日记/2026-11-10 · 每日笔记.md");
@@ -345,15 +489,32 @@ describe("Engine 启动与关闭", () => {
     const e = await boot({ vaultPath: pluginVault, create: true });
     engines.push(e);
     await allowTools(e, "archives.list", "tasks.create");
-    const create = (token: string, capability: string, input: object) => post(e, token, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
-    expect(await create(e.cliToken, "tasks.create", { title: "来自 CLI" })).toMatchObject({ ok: true, data: { title: "来自 CLI", origin: { kind: "external", caller: "cli" } } });
+    const create = (token: string, capability: string, input: object) =>
+      post(e, token, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    expect(await create(e.cliToken, "tasks.create", { title: "来自 CLI" })).toMatchObject({
+      ok: true,
+      data: { title: "来自 CLI", origin: { kind: "external", caller: "cli" } },
+    });
     const type = ".huhu/notes/archives/项目/";
-    expect(await create(e.rendererToken, "archives.types.save", { name: "项目", fields: [] })).toMatchObject({ ok: true, data: { path: type } });
-    expect(await create(e.rendererToken, "archives.create", { type, name: "新项目", body: "一个项目想法" })).toMatchObject({ ok: true, data: { path: type + "新项目/" } });
-    expect(await post(e, e.rendererToken, { capability: "inbox.capture", input: { body: "旧调用" }, requestId: "retired" })).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_FOUND" } });
+    expect(await create(e.rendererToken, "archives.types.save", { name: "项目", fields: [] })).toMatchObject({
+      ok: true,
+      data: { path: type },
+    });
+    expect(
+      await create(e.rendererToken, "archives.create", { type, name: "新项目", body: "一个项目想法" }),
+    ).toMatchObject({ ok: true, data: { path: type + "新项目/" } });
+    expect(
+      await post(e, e.rendererToken, { capability: "inbox.capture", input: { body: "旧调用" }, requestId: "retired" }),
+    ).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_FOUND" } });
     expect(readFileSync(previous, "utf8")).toBe("原始内容\n");
     // ACC-AR：archives.list 按用户选择开放。
-    expect(((await post(e, e.cliToken, { capability: "archives.list", input: {}, requestId: "r" })) as unknown as { ok: boolean }).ok).toBe(true);
+    expect(
+      (
+        (await post(e, e.cliToken, { capability: "archives.list", input: {}, requestId: "r" })) as unknown as {
+          ok: boolean;
+        }
+      ).ok,
+    ).toBe(true);
   });
   test("AR-15 档案及类型工具默认关闭，可逐项开放", async () => {
     const dir = tmp();
@@ -365,7 +526,13 @@ describe("Engine 启动与关闭", () => {
     const e = await boot({ vaultPath: dir, create: true, moveToSystemTrash });
     engines.push(e);
     type R = { ok: boolean; data: any; error?: { code: string } }; // eslint-disable-line
-    const call = (token: string, capability: string, input: unknown): Promise<R> => post(e, token, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
+    const call = (token: string, capability: string, input: unknown): Promise<R> =>
+      post(e, token, {
+        capability,
+        input,
+        requestId: "r",
+        idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+      }) as unknown as Promise<R>;
     await call(e.rendererToken, "archives.types.save", {
       name: "通讯录",
       fields: [
@@ -375,18 +542,37 @@ describe("Engine 启动与关闭", () => {
     });
     await allowTools(e, "archives.list", "archives.read");
     expect((await call(e.cliToken, "archives.list", {})).ok).toBe(true);
-    expect((await call(e.cliToken, "archives.create", { type: "通讯录", name: "张三" })).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
-    for (const cap of ["archives.create", "archives.update", "archives.move", "archives.delete"]) expect((await call(e.rendererToken, "gateway.update", { capability: cap, exposed: true })).ok).toBe(true);
+    expect((await call(e.cliToken, "archives.create", { type: "通讯录", name: "张三" })).error?.code).toBe(
+      "CAPABILITY_NOT_EXPOSED",
+    );
+    for (const cap of ["archives.create", "archives.update", "archives.move", "archives.delete"])
+      expect((await call(e.rendererToken, "gateway.update", { capability: cap, exposed: true })).ok).toBe(true);
     for (const cap of ["archives.types.list", "archives.types.save", "archives.types.delete"]) {
       expect((await call(e.cliToken, cap, {})).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
       expect((await call(e.rendererToken, "gateway.update", { capability: cap, exposed: true })).ok).toBe(true);
     }
     expect((await call(e.cliToken, "archives.types.list", {})).ok).toBe(true);
-    const created = await call(e.cliToken, "archives.create", { type: ".huhu/notes/archives/通讯录/", name: "张三", fields: { 电话: "0123", 生日: "1990-05-01" }, body: "备注\n" });
+    const created = await call(e.cliToken, "archives.create", {
+      type: ".huhu/notes/archives/通讯录/",
+      name: "张三",
+      fields: { 电话: "0123", 生日: "1990-05-01" },
+      body: "备注\n",
+    });
     expect(created.ok).toBe(true);
-    expect(created.data).toMatchObject({ path: ".huhu/notes/archives/通讯录/张三/", name: "张三", fields: { 电话: "0123", 生日: "1990-05-01" }, undefinedFields: [], invalidFields: [] });
-    expect(readFileSync(path.join(dir, ".huhu/notes/archives/通讯录/张三/index.md"), "utf8")).toBe('---\n电话: "0123"\n生日: 1990-05-01\n---\n备注\n');
-    expect((await call(e.cliToken, "archives.create", { type: "通讯录", name: "李四", fields: { 生日: "1990/5/1" } })).error?.code).toBe("INVALID_INPUT");
+    expect(created.data).toMatchObject({
+      path: ".huhu/notes/archives/通讯录/张三/",
+      name: "张三",
+      fields: { 电话: "0123", 生日: "1990-05-01" },
+      undefinedFields: [],
+      invalidFields: [],
+    });
+    expect(readFileSync(path.join(dir, ".huhu/notes/archives/通讯录/张三/index.md"), "utf8")).toBe(
+      '---\n电话: "0123"\n生日: 1990-05-01\n---\n备注\n',
+    );
+    expect(
+      (await call(e.cliToken, "archives.create", { type: "通讯录", name: "李四", fields: { 生日: "1990/5/1" } })).error
+        ?.code,
+    ).toBe("INVALID_INPUT");
     const dup = await call(e.cliToken, "archives.create", { type: "通讯录", name: "张三" });
     expect(dup.data.name).toMatch(/^张三-[a-z0-9]{4}$/);
     const read = await call(e.cliToken, "archives.read", { path: ".huhu/notes/archives/通讯录/张三/" });
@@ -396,29 +582,50 @@ describe("Engine 启动与关闭", () => {
     await call(e.rendererToken, "notes.create", { name: "计划" });
     const plan = path.join(dir, "计划.md");
     writeFileSync(plan, "见 [[.huhu/notes/archives/通讯录/张三/]]\n");
-    const upd = await call(e.cliToken, "archives.update", { path: ".huhu/notes/archives/通讯录/张三/", expectedVersion: read.data.version, name: "张三丰", fields: { 电话: "999" } });
-    expect(upd.data).toMatchObject({ path: ".huhu/notes/archives/通讯录/张三丰/", fields: { 电话: "999" }, noteId: read.data.noteId });
+    const upd = await call(e.cliToken, "archives.update", {
+      path: ".huhu/notes/archives/通讯录/张三/",
+      expectedVersion: read.data.version,
+      name: "张三丰",
+      fields: { 电话: "999" },
+    });
+    expect(upd.data).toMatchObject({
+      path: ".huhu/notes/archives/通讯录/张三丰/",
+      fields: { 电话: "999" },
+      noteId: read.data.noteId,
+    });
     expect(readFileSync(plan, "utf8")).toBe("见 [[.huhu/notes/archives/通讯录/张三丰/]]\n");
     const renamedPath = ".huhu/notes/archives/通讯录/张三丰";
     const archived = readFileSync(path.join(dir, renamedPath, "index.md"), "utf8");
     const listed = await call(e.cliToken, "archives.list", { type: "通讯录" });
     const shown = listed.data.find((item: { path: string }) => item.path === renamedPath + "/");
     expect(shown.deletionRevision).toEqual(expect.any(String));
-    expect(await call(e.cliToken, "archives.delete", { path: shown.path })).toMatchObject({ error: { code: "INVALID_INPUT" } });
+    expect(await call(e.cliToken, "archives.delete", { path: shown.path })).toMatchObject({
+      error: { code: "INVALID_INPUT" },
+    });
     const relocated = path.join(dir, ".huhu/notes/archives/通讯录/原档案");
     renameSync(path.join(dir, renamedPath), relocated);
     mkdirSync(path.join(dir, renamedPath));
     writeFileSync(path.join(dir, renamedPath, "index.md"), archived);
-    expect(await call(e.cliToken, "archives.delete", { path: shown.path, expectedVersion: shown.deletionRevision })).toMatchObject({ error: { code: "VERSION_CONFLICT" } });
+    expect(
+      await call(e.cliToken, "archives.delete", { path: shown.path, expectedVersion: shown.deletionRevision }),
+    ).toMatchObject({ error: { code: "VERSION_CONFLICT" } });
     expect(moveToSystemTrash).not.toHaveBeenCalled();
     expect(readFileSync(path.join(relocated, "index.md"), "utf8")).toBe(archived);
     expect(readFileSync(path.join(dir, renamedPath, "index.md"), "utf8")).toBe(archived);
     const replacement = await call(e.cliToken, "archives.read", { path: shown.path });
-    expect(await call(e.cliToken, "archives.delete", { path: shown.path, expectedVersion: replacement.data.deletionRevision })).toMatchObject({
+    expect(
+      await call(e.cliToken, "archives.delete", {
+        path: shown.path,
+        expectedVersion: replacement.data.deletionRevision,
+      }),
+    ).toMatchObject({
       ok: true,
       data: { status: "removed", path: renamedPath, disposition: "trash" },
     });
-    expect(moveToSystemTrash).toHaveBeenCalledExactlyOnceWith({ path: renamedPath, revision: replacement.data.deletionRevision });
+    expect(moveToSystemTrash).toHaveBeenCalledExactlyOnceWith({
+      path: renamedPath,
+      revision: replacement.data.deletionRevision,
+    });
     expect(existsSync(path.join(dir, renamedPath))).toBe(false);
     expect(readFileSync(path.join(trash, "index.md"), "utf8")).toBe(archived);
   }, 30_000);
@@ -427,17 +634,40 @@ describe("Engine 启动与关闭", () => {
     seedPluginPreferences(dir, { safe: true });
     const e = await boot({ vaultPath: dir, create: true });
     engines.push(e);
-    type R = { ok: boolean; data: { entryId: string; accountIds: string[]; password: string; instanceId: string; generation: number }; error?: { code: string } };
-    const call = (token: string, capability: string, input: unknown) => post(e, token, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
+    type R = {
+      ok: boolean;
+      data: { entryId: string; accountIds: string[]; password: string; instanceId: string; generation: number };
+      error?: { code: string };
+    };
+    const call = (token: string, capability: string, input: unknown) =>
+      post(e, token, {
+        capability,
+        input,
+        requestId: "r",
+        idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+      }) as unknown as Promise<R>;
     expect((await call(e.rendererToken, "safe.setup", { password: "correct horse battery" })).ok).toBe(true);
     const { instanceId, generation } = (await call(e.rendererToken, "safe.status", {})).data;
     const session = { instanceId, generation };
-    const { entryId, accountIds } = (await call(e.rendererToken, "safe.entries.create", { session, expectedRevision: 0, name: "GH", accounts: [{ account: "fixture", password: "HUHU-MARKER-7f3a" }] })).data;
-    expect((await call(e.rendererToken, "safe.accounts.reveal", { session, entryId, accountId: accountIds[0] })).data.password).toBe("HUHU-MARKER-7f3a");
-    for (const cap of ["safe.accounts.reveal", "safe.entries.list", "safe.status"]) expect((await call(e.cliToken, cap, {})).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
+    const { entryId, accountIds } = (
+      await call(e.rendererToken, "safe.entries.create", {
+        session,
+        expectedRevision: 0,
+        name: "GH",
+        accounts: [{ account: "fixture", password: "HUHU-MARKER-7f3a" }],
+      })
+    ).data;
+    expect(
+      (await call(e.rendererToken, "safe.accounts.reveal", { session, entryId, accountId: accountIds[0] })).data
+        .password,
+    ).toBe("HUHU-MARKER-7f3a");
+    for (const cap of ["safe.accounts.reveal", "safe.entries.list", "safe.status"])
+      expect((await call(e.cliToken, cap, {})).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
     await call(e.rendererToken, "safe.lock", {});
     expect((await call(e.rendererToken, "safe.entries.list", { session })).error?.code).toBe("SAFE_LOCKED");
-    expect((await call(e.rendererToken, "safe.unlock", { password: "wrong password!" })).error?.code).toBe("SAFE_BAD_PASSWORD");
+    expect((await call(e.rendererToken, "safe.unlock", { password: "wrong password!" })).error?.code).toBe(
+      "SAFE_BAD_PASSWORD",
+    );
     const { readdirSync, readFileSync, statSync } = await import("node:fs");
     const hits: string[] = [];
     const walk = (d: string) => {
@@ -455,7 +685,12 @@ describe("Engine 启动与关闭", () => {
     seedPluginPreferences(dir, { homecli: true });
     const e = await boot({ vaultPath: dir, create: true });
     engines.push(e);
-    const call = (token: string, capability: string, input: unknown) => post(e, token, { capability, input, requestId: "r" }) as unknown as Promise<{ ok: boolean; data: { root: string }[]; error?: { code: string } }>;
+    const call = (token: string, capability: string, input: unknown) =>
+      post(e, token, { capability, input, requestId: "r" }) as unknown as Promise<{
+        ok: boolean;
+        data: { root: string }[];
+        error?: { code: string };
+      }>;
     const spaces = await call(e.rendererToken, "homecli.workspaces.local.list", {});
     expect(spaces.data).toHaveLength(1);
     const { realpathSync } = await import("node:fs");
@@ -472,21 +707,50 @@ describe("Engine 启动与关闭", () => {
       seedPluginPreferences(dir, { homecli: true });
       const e = await boot({ vaultPath: dir, create: true });
       engines.push(e);
-      type R = { ok: boolean; data: { id: string; state: string; terminalId: string; revision: number; state2?: string; version: string | null } & { length?: number }; error?: { code: string } };
-      const call = (capability: string, input: unknown) => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
+      type R = {
+        ok: boolean;
+        data: {
+          id: string;
+          state: string;
+          terminalId: string;
+          revision: number;
+          state2?: string;
+          version: string | null;
+        } & { length?: number };
+        error?: { code: string };
+      };
+      const call = (capability: string, input: unknown) =>
+        post(e, e.rendererToken, {
+          capability,
+          input,
+          requestId: "r",
+          idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+        }) as unknown as Promise<R>;
       try {
         const status = await call("homecli.runtime.coreStatus", {});
         expect(status.data).toMatchObject({ state: "idle" });
-        const spaces = (await call("homecli.workspaces.local.list", {})) as unknown as { data: { id: string; revision: number }[] };
+        const spaces = (await call("homecli.workspaces.local.list", {})) as unknown as {
+          data: { id: string; revision: number }[];
+        };
         const sp = spaces.data[0] as { id: string; revision: number };
-        const s = await call("homecli.sessions.launch", { spaceId: sp.id, spaceRevision: sp.revision, provider: "shell", requestId: "req-http-1234" });
+        const s = await call("homecli.sessions.launch", {
+          spaceId: sp.id,
+          spaceRevision: sp.revision,
+          provider: "shell",
+          requestId: "req-http-1234",
+        });
         expect(s.data).toMatchObject({ state: "running" });
         expect((await call("homecli.runtime.coreStatus", {})).data).toMatchObject({ state: "connected" });
         expect((await call("homecli.sessions.kill", { id: s.data.id })).ok).toBe(true);
       } finally {
         const { HerdrCore } = await import("@huhu/plugin-homecli/engine");
         const { machineId } = await import("@huhu/vault");
-        await new HerdrCore({ bin: REAL_HERDR, vaultId: e.vault.id, machineId: machineId(), runtimeDir: path.join(dir, ".huhu", "runtime", machineId(), "herdr") }).stop();
+        await new HerdrCore({
+          bin: REAL_HERDR,
+          vaultId: e.vault.id,
+          machineId: machineId(),
+          runtimeDir: path.join(dir, ".huhu", "runtime", machineId(), "herdr"),
+        }).stop();
         delete process.env["HUHU_HOMECLI_HC_BIN"];
       }
     },
@@ -502,21 +766,55 @@ describe("Engine 启动与关闭", () => {
       const e = await boot({ vaultPath: dir, create: true });
       engines.push(e);
       type R = { ok: boolean; data: any; error?: { code: string } }; // eslint-disable-line
-      const call = (capability: string, input: unknown) => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
+      const call = (capability: string, input: unknown) =>
+        post(e, e.rendererToken, {
+          capability,
+          input,
+          requestId: "r",
+          idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+        }) as unknown as Promise<R>;
       const { HerdrCore } = await import("@huhu/plugin-homecli/engine");
       const { machineId } = await import("@huhu/vault");
-      const core = new HerdrCore({ bin: REAL_HERDR, vaultId: e.vault.id, machineId: machineId(), runtimeDir: path.join(dir, ".huhu", "runtime", machineId(), "herdr") });
+      const core = new HerdrCore({
+        bin: REAL_HERDR,
+        vaultId: e.vault.id,
+        machineId: machineId(),
+        runtimeDir: path.join(dir, ".huhu", "runtime", machineId(), "herdr"),
+      });
       try {
         const sp = (await call("homecli.workspaces.local.list", {})).data[0] as { id: string; revision: number };
-        expect((await call("homecli.workspaces.review.diff", { spaceId: sp.id })).data).toMatchObject({ isRepo: false, files: [] }); // 还不是仓库
+        expect((await call("homecli.workspaces.review.diff", { spaceId: sp.id })).data).toMatchObject({
+          isRepo: false,
+          files: [],
+        }); // 还不是仓库
         execFileSync("git", ["-C", dir, "init", "-q", "-b", "main"]);
         writeFileSync(path.join(dir, "审查笔记.md"), "第一行\n第二行\n");
         const diff = (await call("homecli.workspaces.review.diff", { spaceId: sp.id })).data;
         expect(diff.isRepo).toBe(true);
-        expect(diff.files.find((f: { path: string }) => f.path === "审查笔记.md")).toMatchObject({ status: "untracked", additions: 2 });
+        expect(diff.files.find((f: { path: string }) => f.path === "审查笔记.md")).toMatchObject({
+          status: "untracked",
+          additions: 2,
+        });
 
-        const s = (await call("homecli.sessions.launch", { spaceId: sp.id, spaceRevision: sp.revision, provider: "shell", requestId: "req-review-1" })).data as { id: string; terminalId: string };
-        expect((await call("homecli.workspaces.review.comment.add", { sessionId: s.id, path: "审查笔记.md", side: "new", line: 2, text: "REVIEWMARK 第二行需要补充来源" })).ok).toBe(true);
+        const s = (
+          await call("homecli.sessions.launch", {
+            spaceId: sp.id,
+            spaceRevision: sp.revision,
+            provider: "shell",
+            requestId: "req-review-1",
+          })
+        ).data as { id: string; terminalId: string };
+        expect(
+          (
+            await call("homecli.workspaces.review.comment.add", {
+              sessionId: s.id,
+              path: "审查笔记.md",
+              side: "new",
+              line: 2,
+              text: "REVIEWMARK 第二行需要补充来源",
+            })
+          ).ok,
+        ).toBe(true);
         const sent = await call("homecli.workspaces.review.send", { sessionId: s.id });
         expect(sent.data.sent).toBe(1);
         expect((await call("homecli.workspaces.review.comments", { sessionId: s.id })).data[0].sentAt).not.toBeNull();
@@ -531,14 +829,27 @@ describe("Engine 启动与关闭", () => {
         expect((await call("homecli.sessions.kill", { id: s.id })).ok).toBe(true);
         // 终端被结束后对账：记录变成 exited（真实 Core 的 finished 状态）
         await new Promise((r) => setTimeout(r, 2200));
-        const listed = (await call("homecli.sessions.list", { spaceId: sp.id })).data as { id: string; state: string }[];
+        const listed = (await call("homecli.sessions.list", { spaceId: sp.id })).data as {
+          id: string;
+          state: string;
+        }[];
         expect(listed.find((x) => x.id === s.id)?.state).toBe("exited");
         // 会话结束后再发：给出恢复会话的提示，意见保持未发送
-        await call("homecli.workspaces.review.comment.add", { sessionId: s.id, path: "审查笔记.md", side: "new", line: 1, text: "结束后的意见" });
+        await call("homecli.workspaces.review.comment.add", {
+          sessionId: s.id,
+          path: "审查笔记.md",
+          side: "new",
+          line: 1,
+          text: "结束后的意见",
+        });
         const late = await call("homecli.workspaces.review.send", { sessionId: s.id });
         expect(late.ok).toBe(false); // 终端已被结束：Core 明确拒绝
         expect(["INVALID_INPUT", "INTERNAL", "HERDR_UNAVAILABLE"]).toContain(late.error?.code);
-        expect((await call("homecli.workspaces.review.comments", { sessionId: s.id })).data.find((x: { text: string }) => x.text === "结束后的意见").sentAt).toBeNull(); // 保持未发送
+        expect(
+          (await call("homecli.workspaces.review.comments", { sessionId: s.id })).data.find(
+            (x: { text: string }) => x.text === "结束后的意见",
+          ).sentAt,
+        ).toBeNull(); // 保持未发送
       } finally {
         await core.stop();
         delete process.env["HUHU_HOMECLI_HC_BIN"];
@@ -552,7 +863,8 @@ describe("Engine 启动与关闭", () => {
     seedPluginPreferences(dir, { homecli: true });
     const e = await boot({ vaultPath: dir, create: true, taskDispatchExecutor: null });
     engines.push(e);
-    const call = (capability: string, input: unknown, key = `test-${Math.random().toString(36)}`) => post(e, e.rendererToken, { capability, input, requestId: "fixture-rule", idempotencyKey: key });
+    const call = (capability: string, input: unknown, key = `test-${Math.random().toString(36)}`) =>
+      post(e, e.rendererToken, { capability, input, requestId: "fixture-rule", idempotencyKey: key });
     const [space] = (await call("homecli.workspaces.local.list", {})).data as unknown as { id: string }[];
     const { data: task } = await call("tasks.create", {
       title: "整理资料",
@@ -581,12 +893,17 @@ describe("Engine 启动与关闭", () => {
     const history = () => call("automations.plans.history", { planId: plan.planId, limit: 4 });
     expect(PlanHistoryPageSchema.parse((await history()).data).occurrences).toEqual([]);
     const first = await call("automations.plans.runNow", input);
-    expect(first).toMatchObject({ ok: true, data: { outcome: "admitted", occurrence: { plan: { planId: plan.planId } } } });
+    expect(first).toMatchObject({
+      ok: true,
+      data: { outcome: "admitted", occurrence: { plan: { planId: plan.planId } } },
+    });
     const replay = await call("automations.plans.runNow", input);
     const original = PlanMutationResultSchema.parse(first.data);
     if (original.outcome !== "admitted") throw new Error("未受理首次运行");
     expect(replay.data).toMatchObject({ occurrence: { occurrenceId: original.occurrence.occurrenceId } });
-    await expect.poll(async () => (await call("tasks.dispatch.list", { taskId: task.id })).data, { timeout: 15_000 }).toMatchObject([{ dispatchId: expect.any(String), runId: expect.any(String) }]);
+    await expect
+      .poll(async () => (await call("tasks.dispatch.list", { taskId: task.id })).data, { timeout: 15_000 })
+      .toMatchObject([{ dispatchId: expect.any(String), runId: expect.any(String) }]);
     expect(PlanHistoryPageSchema.parse((await history()).data).occurrences).toHaveLength(1);
     expect(existsSync(path.join(dir, ".huhu/automations/task-runs"))).toBe(false);
     expect(await call("homecli.sessions.list", { spaceId: space!.id })).toMatchObject({ ok: true, data: [] });
@@ -597,7 +914,13 @@ describe("Engine 启动与关闭", () => {
     seedPluginPreferences(dir, { homecli: true });
     let engine = await boot({ vaultPath: dir, create: true, taskDispatchExecutor: null });
     engines.push(engine);
-    const call = (capability: string, input: unknown) => post(engine, engine.rendererToken, { capability, input, requestId: "cutover", idempotencyKey: `cutover-${Math.random().toString(36)}` });
+    const call = (capability: string, input: unknown) =>
+      post(engine, engine.rendererToken, {
+        capability,
+        input,
+        requestId: "cutover",
+        idempotencyKey: `cutover-${Math.random().toString(36)}`,
+      });
     const [space] = (await call("homecli.workspaces.local.list", {})).data as unknown as { id: string }[];
     const { data } = await call("tasks.create", {
       title: "已有旧记录的任务",
@@ -637,20 +960,37 @@ describe("Engine 启动与关闭", () => {
     const legacyDir = path.join(engine.vault.stateDir, "automations", "claims");
     mkdirSync(legacyDir, { recursive: true });
     const claimPath = path.join(legacyDir, processingKey.replaceAll(":", "_") + ".json");
-    const claim = JSON.stringify({ processingKey, taskId: task.id, runId, state: "queued", claimedAt: "2026-10-21T00:00:00Z" });
+    const claim = JSON.stringify({
+      processingKey,
+      taskId: task.id,
+      runId,
+      state: "queued",
+      claimedAt: "2026-10-21T00:00:00Z",
+    });
     writeFileSync(claimPath, claim);
     const before = readFileSync(path.join(dir, runPath));
     await engine.shutdown();
     engines.pop();
     engine = await boot({ vaultPath: dir, taskDispatchExecutor: null });
     engines.push(engine);
-    for (const capability of ["automations.runs.list", "automations.runs.read", "automations.runs.answer", "automations.runs.retry", "automations.runs.activeFor", "tasks.markDispatched"]) {
+    for (const capability of [
+      "automations.runs.list",
+      "automations.runs.read",
+      "automations.runs.answer",
+      "automations.runs.retry",
+      "automations.runs.activeFor",
+      "tasks.markDispatched",
+    ]) {
       expect(await call(capability, { runId })).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_FOUND" } });
     }
     expect(await call("tasks.runs", { id: task.id })).toMatchObject({ ok: true, data: [] });
-    expect(PlanPreviewSchema.parse((await call("automations.plans.preview", draft)).data).safeSummary).toContain("可派遣任务 1 项");
+    expect(PlanPreviewSchema.parse((await call("automations.plans.preview", draft)).data).safeSummary).toContain(
+      "可派遣任务 1 项",
+    );
     expect(await call("automations.plans.runNow", input)).toMatchObject({ ok: true, data: { outcome: "admitted" } });
-    await expect.poll(async () => (await call("tasks.dispatch.recent", {})).data, { timeout: 15_000 }).toMatchObject([{ dispatch: { taskId: task.id, runId: expect.not.stringMatching(runId) } }]);
+    await expect
+      .poll(async () => (await call("tasks.dispatch.recent", {})).data, { timeout: 15_000 })
+      .toMatchObject([{ dispatch: { taskId: task.id, runId: expect.not.stringMatching(runId) } }]);
     expect(readFileSync(claimPath, "utf8")).toBe(claim);
     expect(readFileSync(path.join(dir, runPath))).toEqual(before);
   }, 60_000);
@@ -660,21 +1000,44 @@ describe("Engine 启动与关闭", () => {
     const e = await boot({ vaultPath: pluginVault, create: true });
     engines.push(e);
     type R = { ok: boolean; data: unknown; error?: { code: string } };
-    const call = (capability: string, input: unknown): Promise<R> => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
+    const call = (capability: string, input: unknown): Promise<R> =>
+      post(e, e.rendererToken, {
+        capability,
+        input,
+        requestId: "r",
+        idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+      }) as unknown as Promise<R>;
     const note = (await call("notes.create", { name: "历史笔记" })).data as { path: string };
     const read1 = (await call("notes.read", { path: note.path })).data as { version: string };
-    const saved = (await call("notes.save", { path: note.path, text: "# 历史笔记\n\n第一版\n", expectedVersion: read1.version })).data as { version: string };
+    const saved = (
+      await call("notes.save", { path: note.path, text: "# 历史笔记\n\n第一版\n", expectedVersion: read1.version })
+    ).data as { version: string };
     const cp = await call("history.checkpoint", { path: note.path, title: "第一版" });
     expect(cp.error, JSON.stringify(cp.error)).toBeUndefined();
-    const saved2 = (await call("notes.save", { path: note.path, text: "# 历史笔记\n\n第二版\n", expectedVersion: saved.version })).data as { version: string };
+    const saved2 = (
+      await call("notes.save", { path: note.path, text: "# 历史笔记\n\n第二版\n", expectedVersion: saved.version })
+    ).data as { version: string };
     await call("history.checkpoint", { path: note.path, title: "第二版" });
-    const tl = (await call("history.timeline", { path: note.path })).data as { id: string; source: string; title: string | null }[];
+    const tl = (await call("history.timeline", { path: note.path })).data as {
+      id: string;
+      source: string;
+      title: string | null;
+    }[];
     const named = tl.filter(({ source }) => source === "checkpoint");
     expect(named.map((entry) => entry.title).slice(0, 2)).toEqual(["第二版", "第一版"]);
     const firstId = named[1]!.id;
-    expect(((await call("history.read", { path: note.path, entryId: firstId })).data as { text: string }).text).toContain("第一版");
-    expect((await call("history.restore", { path: note.path, entryId: firstId, expectedCurrentVersion: "wrong" })).error?.code).toBe("VERSION_CONFLICT");
-    const rest = await call("history.restore", { path: note.path, entryId: firstId, expectedCurrentVersion: saved2.version });
+    expect(
+      ((await call("history.read", { path: note.path, entryId: firstId })).data as { text: string }).text,
+    ).toContain("第一版");
+    expect(
+      (await call("history.restore", { path: note.path, entryId: firstId, expectedCurrentVersion: "wrong" })).error
+        ?.code,
+    ).toBe("VERSION_CONFLICT");
+    const rest = await call("history.restore", {
+      path: note.path,
+      entryId: firstId,
+      expectedCurrentVersion: saved2.version,
+    });
     expect(rest.error, JSON.stringify(rest.error)).toBeUndefined();
     expect(((await call("notes.read", { path: note.path })).data as { text: string }).text).toContain("第一版");
     {
@@ -686,9 +1049,14 @@ describe("Engine 启动与关闭", () => {
       expect(checkpoint.error).toBeUndefined();
       const entry = checkpoint.data as { id: string };
       const current = await e.vault.files.write(runPath, final);
-      expect(await call("history.restore", { path: runPath, entryId: entry.id, expectedCurrentVersion: current.version })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+      expect(
+        await call("history.restore", { path: runPath, entryId: entry.id, expectedCurrentVersion: current.version }),
+      ).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
       expect(e.vault.files.read(runPath)?.bytes).toEqual(final);
-      expect(await call("history.read", { path: runPath, entryId: entry.id })).toMatchObject({ ok: true, data: { text: original.toString("utf8") } });
+      expect(await call("history.read", { path: runPath, entryId: entry.id })).toMatchObject({
+        ok: true,
+        data: { text: original.toString("utf8") },
+      });
     }
   }, 60_000);
   test("SSH 使用资料库加密凭据，保险箱锁定时仍能确认指纹、连接和执行，审计无密码", async () => {
@@ -697,10 +1065,21 @@ describe("Engine 启动与关闭", () => {
     const desktopUserData = tmp();
     const pluginVault = tmp();
     seedPluginPreferences(pluginVault, { ssh: true, safe: true });
-    const e = await boot({ vaultPath: pluginVault, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
+    const e = await boot({
+      vaultPath: pluginVault,
+      desktopUserData,
+      moduleCredentialProtection: new TestProtection(desktopUserData),
+      create: true,
+    });
     engines.push(e);
     type R = { ok: boolean; data: unknown; error?: { code: string } };
-    const call = (capability: string, input: unknown): Promise<R> => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
+    const call = (capability: string, input: unknown): Promise<R> =>
+      post(e, e.rendererToken, {
+        capability,
+        input,
+        requestId: "r",
+        idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+      }) as unknown as Promise<R>;
     const prompts: { attemptId: string; hop: number }[] = [];
     e.events.subscribe((ev) => {
       if (ev.type === "ssh.hostKeyPrompt") prompts.push(ev.payload as { attemptId: string; hop: number });
@@ -724,15 +1103,23 @@ describe("Engine 启动与关闭", () => {
       expect((await call("safe.status", {})).data).toMatchObject({ locked: true });
       const connecting = call("ssh.connect", { hostId });
       for (let i = 0; i < 100 && prompts.length === 0; i++) await new Promise((r) => setTimeout(r, 30));
-      expect((await call("ssh.hostKey.decide", { attemptId: prompts[0]?.attemptId, hop: 0, accept: true })).data).toEqual({ applied: true });
+      expect(
+        (await call("ssh.hostKey.decide", { attemptId: prompts[0]?.attemptId, hop: 0, accept: true })).data,
+      ).toEqual({ applied: true });
       expect((await connecting).ok).toBe(true);
-      const out = (await call("ssh.exec.run", { hostId, command: "echo 远程你好" })).data as { stdout: { text: string }; exitCode: number };
+      const out = (await call("ssh.exec.run", { hostId, command: "echo 远程你好" })).data as {
+        stdout: { text: string };
+        exitCode: number;
+      };
       expect(out).toMatchObject({ stdout: { text: "远程你好\n" }, exitCode: 0 });
       expect((await call("ssh.disconnect", { hostId })).ok).toBe(true);
       const audit = JSON.stringify((await call("ssh.audit.list", {})).data);
       expect(audit).toContain("connect");
       expect(audit).not.toContain("s3cret-PW-marker");
-      expect(((await post(e, e.cliToken, { capability: "ssh.hosts.list", input: {}, requestId: "r" })) as unknown as R).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
+      expect(
+        ((await post(e, e.cliToken, { capability: "ssh.hosts.list", input: {}, requestId: "r" })) as unknown as R).error
+          ?.code,
+      ).toBe("CAPABILITY_NOT_EXPOSED");
     } finally {
       await srv.close();
     }
@@ -742,7 +1129,13 @@ describe("Engine 启动与关闭", () => {
     const e1 = await boot({ vaultPath: dir, create: true });
     engines.push(e1);
     type R = { ok: boolean; data: unknown; error?: { code: string } };
-    const call = (e: RunningEngine, capability: string, input: unknown): Promise<R> => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: randomUUID() }) as unknown as Promise<R>;
+    const call = (e: RunningEngine, capability: string, input: unknown): Promise<R> =>
+      post(e, e.rendererToken, {
+        capability,
+        input,
+        requestId: "r",
+        idempotencyKey: randomUUID(),
+      }) as unknown as Promise<R>;
     const t = (await call(e1, "tasks.create", { title: "到点提醒", type: "human" })).data as { id: string };
     const intentId = randomUUID();
     const dueAt = Date.now() + 1_200;
@@ -773,7 +1166,11 @@ describe("Engine 启动与关闭", () => {
     if (saved.outcome !== "completed") throw new Error(JSON.stringify(saved));
     const { planId, revision } = saved.plan;
     await expect
-      .poll(async () => (await call(e2, "automations.plans.list", { actionId: "tasks.todo.remind", reminderTaskId: t.id, limit: 10 })).data)
+      .poll(
+        async () =>
+          (await call(e2, "automations.plans.list", { actionId: "tasks.todo.remind", reminderTaskId: t.id, limit: 10 }))
+            .data,
+      )
       .toMatchObject({ plans: [{ planId, revision, nextAt: null, lastOccurrence: { state: "completed" } }] });
     const ids = ((await call(e2, "notifications.list", {})).data as { id: string }[]).map((n) => n.id);
     expect(((await call(e2, "notifications.markRead", { ids })).data as { changed: number }).changed).toBe(1);
@@ -787,14 +1184,30 @@ describe("Engine 启动与关闭", () => {
       const dir = tmp();
       const original = await boot({ vaultPath: dir, create: true });
       engines.push(original);
-      const call = (engine: RunningEngine, capability: string, input: unknown) => post(engine, engine.rendererToken, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+      const call = (engine: RunningEngine, capability: string, input: unknown) =>
+        post(engine, engine.rendererToken, {
+          capability,
+          input,
+          requestId: randomUUID(),
+          idempotencyKey: randomUUID(),
+        });
       expect((await call(original, "plugins.setEnabled", { id: "automations", enabled: false })).ok).toBe(true);
-      expect(await call(original, "home.focus.update", { action: "start" })).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
-      expect((await call(original, "home.focus.get", {})).data).toMatchObject({ running: false, endsAt: null, completedToday: 0 });
+      expect(await call(original, "home.focus.update", { action: "start" })).toMatchObject({
+        ok: false,
+        error: { code: "PLUGIN_DISABLED" },
+      });
+      expect((await call(original, "home.focus.get", {})).data).toMatchObject({
+        running: false,
+        endsAt: null,
+        completedToday: 0,
+      });
       expect((await call(original, "plugins.setEnabled", { id: "automations", enabled: true })).ok).toBe(true);
 
       const started = await call(original, "home.focus.update", { action: "start" });
-      expect(started).toMatchObject({ ok: true, data: { plan: { planId: expect.any(String), revision: expect.any(String) }, running: true } });
+      expect(started).toMatchObject({
+        ok: true,
+        data: { plan: { planId: expect.any(String), revision: expect.any(String) }, running: true },
+      });
       const { planId, revision } = (started.data as unknown as { plan: { planId: string; revision: string } }).plan;
       const intentId = randomUUID();
       const scheduledFor = new Date(Date.now() + 3_000).toISOString();
@@ -804,14 +1217,20 @@ describe("Engine 启动与关闭", () => {
         intentId,
         patch: { "trigger.at": scheduledFor },
       });
-      expect(moved).toMatchObject({ ok: true, data: { outcome: "completed", plan: { planId, revision: expect.any(String) } } });
+      expect(moved).toMatchObject({
+        ok: true,
+        data: { outcome: "completed", plan: { planId, revision: expect.any(String) } },
+      });
       const updated = await call(original, "home.focus.get", {});
       const ref = (updated.data as unknown as { plan: { planId: string; revision: string } }).plan;
       expect(ref.revision).not.toBe(revision);
       expect(updated.data).toMatchObject({ running: true, plan: ref, endsAt: scheduledFor });
       const paused = pauseBeforeShutdown ? await call(original, "home.focus.update", { action: "pause" }) : undefined;
       if (paused) {
-        expect(paused).toMatchObject({ ok: true, data: { running: false, endsAt: null, completedToday: 0, plan: { planId } } });
+        expect(paused).toMatchObject({
+          ok: true,
+          data: { running: false, endsAt: null, completedToday: 0, plan: { planId } },
+        });
       }
       await original.shutdown();
       engines.splice(engines.indexOf(original), 1);
@@ -826,16 +1245,29 @@ describe("Engine 启动与关闭", () => {
       engines.push(reopened);
       if (paused) {
         expect((await call(reopened, "home.focus.get", {})).data).toEqual(paused.data);
-        expect((await call(reopened, "automations.plans.read", { planId })).data).toMatchObject({ intent: "paused", nextAt: null, lastOccurrence: null });
+        expect((await call(reopened, "automations.plans.read", { planId })).data).toMatchObject({
+          intent: "paused",
+          nextAt: null,
+          lastOccurrence: null,
+        });
         expect((await call(reopened, "notifications.list", {})).data).toEqual([]);
         return;
       }
-      await expect.poll(async () => (await call(reopened, "home.focus.get", {})).data).toMatchObject({ running: false, completedToday: 1, plan: ref });
-      await expect.poll(async () => (await call(reopened, "automations.plans.read", { planId })).data).toMatchObject({ ...ref, nextAt: null, lastOccurrence: { state: "completed" } });
-      const notices = (await call(reopened, "notifications.list", {})).data as unknown as { id: string; title: string }[];
+      await expect
+        .poll(async () => (await call(reopened, "home.focus.get", {})).data)
+        .toMatchObject({ running: false, completedToday: 1, plan: ref });
+      await expect
+        .poll(async () => (await call(reopened, "automations.plans.read", { planId })).data)
+        .toMatchObject({ ...ref, nextAt: null, lastOccurrence: { state: "completed" } });
+      const notices = (await call(reopened, "notifications.list", {})).data as unknown as {
+        id: string;
+        title: string;
+      }[];
       expect(notices.filter(({ title }) => title === "专注完成")).toHaveLength(1);
       const reads = await Promise.all(Array.from({ length: 3 }, () => call(reopened, "home.focus.get", {})));
-      expect(reads.every(({ data }) => (data as unknown as { completedToday: number }).completedToday === 1)).toBe(true);
+      expect(reads.every(({ data }) => (data as unknown as { completedToday: number }).completedToday === 1)).toBe(
+        true,
+      );
     },
     15_000,
   );
@@ -844,11 +1276,23 @@ describe("Engine 启动与关闭", () => {
     const e1 = await boot({ vaultPath: dir, create: true });
     type R = { ok: boolean; data: unknown; error?: { code: string } };
     const call = (e: RunningEngine, capability: string, input: unknown): Promise<R> =>
-      post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
-    expect((await call(e1, "plugins.setEnabled", { id: "tasks", enabled: false })).data).toMatchObject({ runtimeState: "inactive" });
+      post(e, e.rendererToken, {
+        capability,
+        input,
+        requestId: "r",
+        idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+      }) as unknown as Promise<R>;
+    expect((await call(e1, "plugins.setEnabled", { id: "tasks", enabled: false })).data).toMatchObject({
+      runtimeState: "inactive",
+    });
     expect((await call(e1, "tasks.list", {})).error?.code).toBe("PLUGIN_DISABLED");
-    expect(JSON.parse(readFileSync(path.join(dir, ".huhu/plugins.json"), "utf8")).overrides.tasks).toEqual({ enabled: false });
-    expect(await call(e1, "plugins.setEnabled", { id: "kernel", enabled: false })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(JSON.parse(readFileSync(path.join(dir, ".huhu/plugins.json"), "utf8")).overrides.tasks).toEqual({
+      enabled: false,
+    });
+    expect(await call(e1, "plugins.setEnabled", { id: "kernel", enabled: false })).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT" },
+    });
     await e1.shutdown();
     const e2 = await boot({ vaultPath: dir });
     engines.push(e2);
@@ -856,7 +1300,9 @@ describe("Engine 启动与关闭", () => {
     const list = (await call(e2, "plugins.list", {})).data as { id: string; runtimeState: string }[];
     expect(list.find((p) => p.id === "tasks")?.runtimeState).toBe("inactive");
     expect(list.find((p) => p.id === "notes")?.runtimeState).toBe("active");
-    expect((await call(e2, "plugins.setEnabled", { id: "tasks", enabled: true })).data).toMatchObject({ runtimeState: "active" });
+    expect((await call(e2, "plugins.setEnabled", { id: "tasks", enabled: true })).data).toMatchObject({
+      runtimeState: "active",
+    });
     expect((await call(e2, "tasks.list", {})).ok).toBe(true);
   }, 30_000);
   test("ACC-SY-04：诊断数据（health.run / health.events / plugins.list）不含笔记正文与保险箱的标记文本", async () => {
@@ -864,14 +1310,33 @@ describe("Engine 启动与关闭", () => {
     seedPluginPreferences(dir, { safe: true });
     const e = await boot({ vaultPath: dir, create: true });
     engines.push(e);
-    const call = (capability: string, input: unknown) => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` });
+    const call = (capability: string, input: unknown) =>
+      post(e, e.rendererToken, {
+        capability,
+        input,
+        requestId: "r",
+        idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+      });
     const note = await call("notes.create", { name: "标记笔记" });
     const path = (note.data as unknown as { path: string }).path;
     const cur = await call("notes.read", { path });
-    await call("notes.save", { path, text: "HUHU-NOTE-MARKER\n", expectedVersion: (cur.data as unknown as { version: string }).version });
+    await call("notes.save", {
+      path,
+      text: "HUHU-NOTE-MARKER\n",
+      expectedVersion: (cur.data as unknown as { version: string }).version,
+    });
     expect((await call("safe.setup", { password: "correct horse battery" })).ok).toBe(true);
     const session = (await call("safe.status", {})).data;
-    expect((await call("safe.entries.create", { session, expectedRevision: 0, name: "HUHU-SAFE-MARKER", accounts: [{ account: "x", password: "HUHU-SAFE-MARKER-VALUE" }] })).ok).toBe(true);
+    expect(
+      (
+        await call("safe.entries.create", {
+          session,
+          expectedRevision: 0,
+          name: "HUHU-SAFE-MARKER",
+          accounts: [{ account: "x", password: "HUHU-SAFE-MARKER-VALUE" }],
+        })
+      ).ok,
+    ).toBe(true);
     const dump = JSON.stringify([
       (await call("health.run", {})).data,
       (await call("health.events", { limit: 500 })).data,
@@ -886,7 +1351,10 @@ describe("Engine 启动与关闭", () => {
     const dir = tmp();
     const { mkdirSync, writeFileSync } = await import("node:fs");
     mkdirSync(path.join(dir, ".huhu/tasks/items"), { recursive: true });
-    writeFileSync(path.join(dir, ".huhu/tasks/items", "bad.md"), "---\nhuhu: {kind: task, id: task-bad001, schema: 1}\ntitle: 1\n---\n");
+    writeFileSync(
+      path.join(dir, ".huhu/tasks/items", "bad.md"),
+      "---\nhuhu: {kind: task, id: task-bad001, schema: 1}\ntitle: 1\n---\n",
+    );
     let e: RunningEngine;
     vi.stubEnv("HUHU_HOMECLI_HC_BIN", path.join(dir, "missing-herdr-core"));
     try {
@@ -897,17 +1365,34 @@ describe("Engine 启动与关闭", () => {
     }
     engines.push(e);
     type R = { ok: boolean; data: unknown; error?: { code: string } };
-    const call = (capability: string, input: unknown): Promise<R> => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
+    const call = (capability: string, input: unknown): Promise<R> =>
+      post(e, e.rendererToken, {
+        capability,
+        input,
+        requestId: "r",
+        idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+      }) as unknown as Promise<R>;
     await call("tasks.list", {}); // 触发一次扫描，让文件问题登记
-    const h = (await call("health.run", {})).data as { overall: string; checks: { id: string; status: string; detail: string }[] };
+    const h = (await call("health.run", {})).data as {
+      overall: string;
+      checks: { id: string; status: string; detail: string }[];
+    };
     // 显式缺失的 Core 应提示处理，不依赖开发机器的 PATH 或随包资源。
-    const herdr = h.checks.find((c) => c.id === "herdr") as { status: string; action?: { label: string; capability?: string } } | undefined;
-    expect(herdr).toMatchObject({ status: "error", action: { label: "重启 Core", capability: "homecli.runtime.coreRestart" } });
+    const herdr = h.checks.find((c) => c.id === "herdr") as
+      | { status: string; action?: { label: string; capability?: string } }
+      | undefined;
+    expect(herdr).toMatchObject({
+      status: "error",
+      action: { label: "重启 Core", capability: "homecli.runtime.coreRestart" },
+    });
     expect(h.checks.filter((c) => c.id !== "herdr").some((c) => c.status === "error")).toBe(false);
     expect(h.checks.find((c) => c.id === "files")).toMatchObject({ status: "warning" });
     expect(h.checks.find((c) => c.id === "files")?.detail).toContain("bad.md");
     expect(h.checks.find((c) => c.id === "safe")).toMatchObject({ status: "ok", detail: "尚未设置" });
-    expect(((await post(e, e.cliToken, { capability: "health.run", input: {}, requestId: "r" })) as unknown as R).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
+    expect(
+      ((await post(e, e.cliToken, { capability: "health.run", input: {}, requestId: "r" })) as unknown as R).error
+        ?.code,
+    ).toBe("CAPABILITY_NOT_EXPOSED");
     const before = (await call("home.summary", {})).data as { tasksOpen: number; vault: { name: string } };
     expect(before.tasksOpen).toBe(0);
     await call("tasks.create", { title: "A", type: "human" });
@@ -924,23 +1409,38 @@ describe("Engine 启动与关闭", () => {
       fetch(`http://127.0.0.1:${e.port}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-        body: JSON.stringify({ capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }),
+        body: JSON.stringify({
+          capability,
+          input,
+          requestId: "r",
+          idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+        }),
       });
-    const created = ((await (await call(e1, e1.rendererToken, "access.keys.create", { purpose: "tool", name: "脚本" })).json()) as R).data as { id: string; token: string };
+    const created = (
+      (await (await call(e1, e1.rendererToken, "access.keys.create", { purpose: "tool", name: "脚本" })).json()) as R
+    ).data as { id: string; token: string };
     expect(created.token).toMatch(/^huhu_/);
     const stored = readFileSync(path.join(dir, ".huhu/gateways.json"), "utf8");
     expect(stored).not.toContain(created.token); // 只保存哈希
     expect(stored).toContain("脚本");
-    expect(((await (await call(e1, created.token, "vault.info")).json()) as R).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
+    expect(((await (await call(e1, created.token, "vault.info")).json()) as R).error?.code).toBe(
+      "CAPABILITY_NOT_EXPOSED",
+    );
     await allowTools(e1, "vault.info");
     expect(((await (await call(e1, created.token, "vault.info")).json()) as R).ok).toBe(true);
-    expect(((await (await call(e1, created.token, "safe.status")).json()) as R).error?.code).toBe("CAPABILITY_NOT_EXPOSED"); // 外部入口规则同样适用
-    expect(((await (await call(e1, created.token, "access.keys.list")).json()) as R).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
+    expect(((await (await call(e1, created.token, "safe.status")).json()) as R).error?.code).toBe(
+      "CAPABILITY_NOT_EXPOSED",
+    ); // 外部入口规则同样适用
+    expect(((await (await call(e1, created.token, "access.keys.list")).json()) as R).error?.code).toBe(
+      "CAPABILITY_NOT_EXPOSED",
+    );
     await e1.shutdown();
     const e2 = await boot({ vaultPath: dir });
     engines.push(e2);
     expect(((await (await call(e2, created.token, "vault.info")).json()) as R).ok).toBe(true);
-    expect(((await (await call(e2, e2.rendererToken, "access.keys.revoke", { id: created.id })).json()) as R).data).toEqual({ revoked: true });
+    expect(
+      ((await (await call(e2, e2.rendererToken, "access.keys.revoke", { id: created.id })).json()) as R).data,
+    ).toEqual({ revoked: true });
     expect((await call(e2, created.token, "vault.info")).status).toBe(401);
     expect(readFileSync(path.join(dir, ".huhu/gateways.json"), "utf8")).not.toContain("脚本");
   }, 30_000);
@@ -949,25 +1449,66 @@ describe("Engine 启动与关闭", () => {
     engines.push(e);
     type R = { ok: boolean; data: unknown; error?: { code: string } };
     const call = (token: string, capability: string, input: unknown = {}): Promise<R> =>
-      post(e, token, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
+      post(e, token, {
+        capability,
+        input,
+        requestId: "r",
+        idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+      }) as unknown as Promise<R>;
     await call(e.rendererToken, "tasks.create", { title: "T", type: "human" });
     const note = (await call(e.rendererToken, "notes.create", { name: "N" })).data as { path: string };
     const { version } = (await call(e.rendererToken, "notes.read", { path: note.path })).data as { version: string };
-    expect(await call(e.rendererToken, "notes.save", { path: note.path, expectedVersion: version, text: "# 正文样例\n" })).toMatchObject({ ok: true });
+    expect(
+      await call(e.rendererToken, "notes.save", { path: note.path, expectedVersion: version, text: "# 正文样例\n" }),
+    ).toMatchObject({ ok: true });
     await allowTools(e, "home.summary", "tasks.list", "notes.list");
-    expect((await call(e.cliToken, "home.summary")).data).toMatchObject({ tasksOpen: 1, notes: 1, recentNotes: [{ snippet: "" }] });
+    expect((await call(e.cliToken, "home.summary")).data).toMatchObject({
+      tasksOpen: 1,
+      notes: 1,
+      recentNotes: [{ snippet: "" }],
+    });
     await allowTools(e, "notes.read");
     expect((await call(e.cliToken, "home.summary")).data).toMatchObject({ recentNotes: [{ snippet: "正文样例" }] });
     // 用户关闭 notes.list 的对外开放后，外部调用 home.summary 看不到笔记；桌面仍然能看到
     await call(e.rendererToken, "gateway.update", { capability: "notes.list", exposed: false });
-    expect((await call(e.cliToken, "home.summary")).data as { notes: number; recentNotes: unknown[] }).toMatchObject({ notes: 0, recentNotes: [] });
+    expect((await call(e.cliToken, "home.summary")).data as { notes: number; recentNotes: unknown[] }).toMatchObject({
+      notes: 0,
+      recentNotes: [],
+    });
     expect(((await call(e.rendererToken, "home.summary")).data as { notes: number }).notes).toBe(1);
     // 开放 tasks.create 后，外部仍不能创建 Agent 执行的任务
     await call(e.rendererToken, "gateway.update", { capability: "tasks.create", exposed: true });
-    expect((await call(e.cliToken, "tasks.create", { title: "手动", type: "human" })).data).toMatchObject({ origin: { kind: "external" } });
-    expect((await call(e.cliToken, "tasks.create", { title: "Agent", type: "agent", execution: { spaceId: "space-1", provider: "codex" } })).error?.code).toBe("PERMISSION_DENIED");
-    expect((await call(e.cliToken, "tasks.create", { title: "带执行配置", type: "human", execution: { spaceId: "space-1", provider: "codex" } })).error?.code).toBe("PERMISSION_DENIED");
-    expect((await call(e.rendererToken, "tasks.create", { title: "桌面 Agent", type: "agent", body: "x", execution: { spaceId: "space-1", provider: "codex" } })).ok).toBe(true);
+    expect((await call(e.cliToken, "tasks.create", { title: "手动", type: "human" })).data).toMatchObject({
+      origin: { kind: "external" },
+    });
+    expect(
+      (
+        await call(e.cliToken, "tasks.create", {
+          title: "Agent",
+          type: "agent",
+          execution: { spaceId: "space-1", provider: "codex" },
+        })
+      ).error?.code,
+    ).toBe("PERMISSION_DENIED");
+    expect(
+      (
+        await call(e.cliToken, "tasks.create", {
+          title: "带执行配置",
+          type: "human",
+          execution: { spaceId: "space-1", provider: "codex" },
+        })
+      ).error?.code,
+    ).toBe("PERMISSION_DENIED");
+    expect(
+      (
+        await call(e.rendererToken, "tasks.create", {
+          title: "桌面 Agent",
+          type: "agent",
+          body: "x",
+          execution: { spaceId: "space-1", provider: "codex" },
+        })
+      ).ok,
+    ).toBe(true);
   }, 30_000);
   test.skipIf(!existsSync(REAL_HERDR) || process.platform === "win32")(
     "B04a/B07：同一会话的等待状态继续显示，显式观察计划在无页面时递送",
@@ -978,18 +1519,52 @@ describe("Engine 启动与关闭", () => {
       const e = await boot({ vaultPath: dir, create: true });
       engines.push(e);
       type R = { ok: boolean; data: any; error?: { code: string } }; // eslint-disable-line
-      const call = (capability: string, input: unknown): Promise<R> => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: randomUUID() }) as unknown as Promise<R>;
+      const call = (capability: string, input: unknown): Promise<R> =>
+        post(e, e.rendererToken, {
+          capability,
+          input,
+          requestId: "r",
+          idempotencyKey: randomUUID(),
+        }) as unknown as Promise<R>;
       const { HerdrCore } = await import("@huhu/plugin-homecli/engine");
       const { machineId } = await import("@huhu/vault");
-      const core = new HerdrCore({ bin: REAL_HERDR, vaultId: e.vault.id, machineId: machineId(), runtimeDir: path.join(dir, ".huhu", "runtime", machineId(), "herdr") });
+      const core = new HerdrCore({
+        bin: REAL_HERDR,
+        vaultId: e.vault.id,
+        machineId: machineId(),
+        runtimeDir: path.join(dir, ".huhu", "runtime", machineId(), "herdr"),
+      });
       try {
         const sp = (await call("homecli.workspaces.local.list", {})).data[0] as { id: string; revision: number };
         // Keep the foreground program alive while waiting for input and after reporting working.
-        const command = ["printf '\\033]7501;state=blocked:kind=permission:app=e2e\\033\\\\'", "read -r answer", "printf '\\033]7501;state=working:app=e2e\\033\\\\'", "read -r answer"].join("\n");
-        const s = (await call("homecli.sessions.launch", { spaceId: sp.id, spaceRevision: sp.revision, provider: "shell", shell: "sh", command, requestId: "req-wait-1234" })).data as { id: string; terminalId: string };
+        const command = [
+          "printf '\\033]7501;state=blocked:kind=permission:app=e2e\\033\\\\'",
+          "read -r answer",
+          "printf '\\033]7501;state=working:app=e2e\\033\\\\'",
+          "read -r answer",
+        ].join("\n");
+        const s = (
+          await call("homecli.sessions.launch", {
+            spaceId: sp.id,
+            spaceRevision: sp.revision,
+            provider: "shell",
+            shell: "sh",
+            command,
+            requestId: "req-wait-1234",
+          })
+        ).data as { id: string; terminalId: string };
         const client = await core.ensure();
-        const reminders = async () => ((await call("notifications.list", {})).data as { title: string; occurrence: { planId: string; occurrenceId: string } }[]).filter(({ title }) => title.startsWith("需要核对原会话"));
-        const waiting = async () => ((await call("homecli.sessions.list", {})).data as { id: string; waiting?: { active: boolean; n: number } }[]).find(({ id }) => id === s.id)?.waiting;
+        const reminders = async () =>
+          (
+            (await call("notifications.list", {})).data as {
+              title: string;
+              occurrence: { planId: string; occurrenceId: string };
+            }[]
+          ).filter(({ title }) => title.startsWith("需要核对原会话"));
+        const waiting = async () =>
+          (
+            (await call("homecli.sessions.list", {})).data as { id: string; waiting?: { active: boolean; n: number } }[]
+          ).find(({ id }) => id === s.id)?.waiting;
         await expect.poll(waiting, { timeout: 15_000 }).toMatchObject({ active: true, n: 1 });
         expect(await reminders()).toEqual([]);
         const intentId = randomUUID();
@@ -997,11 +1572,20 @@ describe("Engine 启动与关闭", () => {
           actionId: "homecli.observe.status",
           target: { kind: "homecli-observation", id: s.id },
           trigger: { kind: "interval", every: 1, unit: "seconds" },
-          params: { title: "需要核对原会话", condition: "waiting_input", seconds: 1, stopAtTerminal: true, effect: "both" },
+          params: {
+            title: "需要核对原会话",
+            condition: "waiting_input",
+            seconds: 1,
+            stopAtTerminal: true,
+            effect: "both",
+          },
           intent: "enabled",
           intentId,
         });
-        expect(result).toMatchObject({ ok: true, data: { outcome: "completed", plan: { scheduleSummary: "每 1 秒" } } });
+        expect(result).toMatchObject({
+          ok: true,
+          data: { outcome: "completed", plan: { scheduleSummary: "每 1 秒" } },
+        });
         await expect.poll(reminders, { timeout: 12_000 }).toEqual([
           expect.objectContaining({
             title: "需要核对原会话：等待输入",
@@ -1013,9 +1597,17 @@ describe("Engine 启动与关闭", () => {
           }),
         ]);
         const [notice] = await reminders();
-        const occurrence = OccurrenceDetailSchema.parse((await call("automations.plans.readOccurrence", { occurrenceId: notice!.occurrence.occurrenceId })).data).occurrence;
-        expect(occurrence).toMatchObject({ plan: { planId: result.data.plan.planId, revision: result.data.plan.revision }, timing: { trigger: "scheduled" } });
-        const tasks = async () => ((await call("tasks.list", {})).data as { title: string }[]).filter(({ title }) => title.startsWith("需要核对原会话"));
+        const occurrence = OccurrenceDetailSchema.parse(
+          (await call("automations.plans.readOccurrence", { occurrenceId: notice!.occurrence.occurrenceId })).data,
+        ).occurrence;
+        expect(occurrence).toMatchObject({
+          plan: { planId: result.data.plan.planId, revision: result.data.plan.revision },
+          timing: { trigger: "scheduled" },
+        });
+        const tasks = async () =>
+          ((await call("tasks.list", {})).data as { title: string }[]).filter(({ title }) =>
+            title.startsWith("需要核对原会话"),
+          );
         await expect.poll(async () => (await tasks()).map(({ title }) => title)).toEqual(["需要核对原会话：等待输入"]);
         for (let i = 0; i < 6; i++) await Promise.all([waiting(), waiting(), waiting()]);
         expect(await waiting()).toMatchObject({ active: true, n: 1 });
@@ -1039,14 +1631,31 @@ describe("Engine 启动与关闭", () => {
       const e = await boot({ vaultPath: dir, create: true });
       engines.push(e);
       type R = { ok: boolean; data: unknown; error?: { code: string } };
-      const call = (capability: string, input: unknown): Promise<R> => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
+      const call = (capability: string, input: unknown): Promise<R> =>
+        post(e, e.rendererToken, {
+          capability,
+          input,
+          requestId: "r",
+          idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+        }) as unknown as Promise<R>;
       const { WebSocket } = await import("ws");
       try {
-        const sp = ((await call("homecli.workspaces.local.list", {})).data as { id: string; revision: number }[])[0] as { id: string; revision: number };
-        const s = (await call("homecli.sessions.launch", { spaceId: sp.id, spaceRevision: sp.revision, provider: "shell", requestId: "req-ws-1234" })).data as { id: string; terminalId: string };
+        const sp = (
+          (await call("homecli.workspaces.local.list", {})).data as { id: string; revision: number }[]
+        )[0] as { id: string; revision: number };
+        const s = (
+          await call("homecli.sessions.launch", {
+            spaceId: sp.id,
+            spaceRevision: sp.revision,
+            provider: "shell",
+            requestId: "req-ws-1234",
+          })
+        ).data as { id: string; terminalId: string };
         const open = (token: string, id: string) =>
           new Promise<InstanceType<typeof WebSocket>>((resolve, reject) => {
-            const ws = new WebSocket(`ws://127.0.0.1:${e.port}/ws/terminal/${id}?cols=100&rows=30`, [`bearer.${token}`]);
+            const ws = new WebSocket(`ws://127.0.0.1:${e.port}/ws/terminal/${id}?cols=100&rows=30`, [
+              `bearer.${token}`,
+            ]);
             ws.on("open", () => resolve(ws));
             ws.on("error", reject);
             ws.on("unexpected-response", (_r, res) => reject(new Error(`status ${res.statusCode}`)));
@@ -1072,12 +1681,19 @@ describe("Engine 启动与关闭", () => {
         expect(out2).toContain("STILL-ALIVE");
         again.close();
         // 不存在的会话
-        const bad = await open(e.rendererToken, "sess-none").then((w) => new Promise<number>((r) => w.on("close", (code) => r(code))));
+        const bad = await open(e.rendererToken, "sess-none").then(
+          (w) => new Promise<number>((r) => w.on("close", (code) => r(code))),
+        );
         expect(bad).toBe(4404);
       } finally {
         const { HerdrCore } = await import("@huhu/plugin-homecli/engine");
         const { machineId } = await import("@huhu/vault");
-        await new HerdrCore({ bin: REAL_HERDR, vaultId: e.vault.id, machineId: machineId(), runtimeDir: path.join(dir, ".huhu", "runtime", machineId(), "herdr") }).stop();
+        await new HerdrCore({
+          bin: REAL_HERDR,
+          vaultId: e.vault.id,
+          machineId: machineId(),
+          runtimeDir: path.join(dir, ".huhu", "runtime", machineId(), "herdr"),
+        }).stop();
         delete process.env["HUHU_HOMECLI_HC_BIN"];
       }
     },
@@ -1089,10 +1705,21 @@ describe("Engine 启动与关闭", () => {
     const desktopUserData = tmp();
     const pluginVault = tmp();
     seedPluginPreferences(pluginVault, { ssh: true });
-    const e = await boot({ vaultPath: pluginVault, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
+    const e = await boot({
+      vaultPath: pluginVault,
+      desktopUserData,
+      moduleCredentialProtection: new TestProtection(desktopUserData),
+      create: true,
+    });
     engines.push(e);
     type R = { ok: boolean; data: unknown; error?: { code: string } };
-    const call = (capability: string, input: unknown): Promise<R> => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
+    const call = (capability: string, input: unknown): Promise<R> =>
+      post(e, e.rendererToken, {
+        capability,
+        input,
+        requestId: "r",
+        idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+      }) as unknown as Promise<R>;
     const prompts: { attemptId: string; hop: number }[] = [];
     e.events.subscribe((ev) => {
       if (ev.type === "ssh.hostKeyPrompt") prompts.push(ev.payload as { attemptId: string; hop: number });
@@ -1120,7 +1747,9 @@ describe("Engine 启动与关闭", () => {
       // 回放在连接建立时立即发出，所以收集器必须在 open 之前就挂好
       const open = (id: string) =>
         new Promise<InstanceType<typeof WebSocket> & { text: string }>((resolve, reject) => {
-          const ws = new WebSocket(`ws://127.0.0.1:${e.port}/ws/terminal/${id}?cols=100&rows=30`, [`bearer.${e.rendererToken}`]) as InstanceType<typeof WebSocket> & { text: string };
+          const ws = new WebSocket(`ws://127.0.0.1:${e.port}/ws/terminal/${id}?cols=100&rows=30`, [
+            `bearer.${e.rendererToken}`,
+          ]) as InstanceType<typeof WebSocket> & { text: string };
           ws.text = "";
           ws.on("message", (d, bin) => {
             if (bin) ws.text += d.toString();
@@ -1181,7 +1810,8 @@ describe("Engine 启动与关闭", () => {
       expect(await upgrade(token, "/ws/terminal/sess-fixture")).toBe(403);
       expect(await upgrade(token, "/ws/events?lastSeq=0")).toBe(403);
     }
-    const ping = (token: string) => fetch(`http://127.0.0.1:${e.port}/api/v1/capabilities`, { headers: { authorization: `Bearer ${token}` } });
+    const ping = (token: string) =>
+      fetch(`http://127.0.0.1:${e.port}/api/v1/capabilities`, { headers: { authorization: `Bearer ${token}` } });
     expect((await ping(a.token)).status).toBe(200);
     expect((await ping(b.token)).status).toBe(200);
     expect((await manage("access.keys.revoke", { id: a.id })).ok).toBe(true);
@@ -1195,7 +1825,12 @@ describe("Engine 启动与关闭", () => {
     const e = await boot({ vaultPath: tmp(), create: true });
     engines.push(e);
     for (const token of [e.rendererToken, e.cliToken]) {
-      for (const capability of ["homecli.sessions.launchProtected", "automations.terminal.external.run", "automations.terminal.environment.save", "automations.terminal.environment.get"]) {
+      for (const capability of [
+        "homecli.sessions.launchProtected",
+        "automations.terminal.external.run",
+        "automations.terminal.environment.save",
+        "automations.terminal.environment.get",
+      ]) {
         const result = await post(e, token, { capability, input: {}, requestId: randomUUID() });
         expect(result).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_FOUND" } });
       }
@@ -1209,21 +1844,35 @@ describe("Engine 启动与关闭", () => {
     const mcpToken = await issueMcpCredential(e);
     let session: string;
     const endpoint = `http://127.0.0.1:${e.port}/mcp`;
-    const rpc = (body: unknown) => mcpRequest(endpoint, mcpToken, body, session).then((r) => r.json() as Promise<{ result: { tools?: { name: string }[]; isError?: boolean; content?: { text: string }[] } }>);
+    const rpc = (body: unknown) =>
+      mcpRequest(endpoint, mcpToken, body, session).then(
+        (r) =>
+          r.json() as Promise<{
+            result: { tools?: { name: string }[]; isError?: boolean; content?: { text: string }[] };
+          }>,
+      );
     const call = (capability: string, input: unknown) =>
       fetch(`http://127.0.0.1:${e.port}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${e.rendererToken}`, "content-type": "application/json" },
-        body: JSON.stringify({ capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }),
+        body: JSON.stringify({
+          capability,
+          input,
+          requestId: "r",
+          idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+        }),
       }).then((r) => r.json() as Promise<{ ok: boolean; data: unknown }>);
     await call("gateway.mcp.update", { enabled: true });
     await allowTools(e, "tasks.list");
     session = await openMcpSession(endpoint, mcpToken);
-    const tools = async () => ((await rpc({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })).result.tools ?? []).map((t) => t.name);
+    const tools = async () =>
+      ((await rpc({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })).result.tools ?? []).map((t) => t.name);
     expect((await tools()).some((n) => n.startsWith("tasks_"))).toBe(true);
     await call("plugins.setEnabled", { id: "tasks", enabled: false });
     expect((await tools()).some((n) => n.startsWith("tasks_"))).toBe(false);
-    const stale = (await rpc({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "tasks_list", arguments: {} } })).result;
+    const stale = (
+      await rpc({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "tasks_list", arguments: {} } })
+    ).result;
     expect(stale.isError).toBe(true);
     expect(stale.content?.[0]?.text ?? "").toContain("PLUGIN_DISABLED");
     await call("plugins.setEnabled", { id: "tasks", enabled: true });
@@ -1241,7 +1890,12 @@ describe("Engine 启动与关闭", () => {
       fetch(`http://127.0.0.1:${e.port}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${e.rendererToken}`, "content-type": "application/json" },
-        body: JSON.stringify({ capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }),
+        body: JSON.stringify({
+          capability,
+          input,
+          requestId: "r",
+          idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+        }),
       }).then((r) => r.json() as Promise<{ ok: boolean; data: unknown }>);
     expect((await call("gateway.mcp.update", { enabled: true })).ok).toBe(true);
     expect((await mcpRequest(endpoint, null, initializeMcp)).status).toBe(401);
@@ -1258,7 +1912,12 @@ describe("Engine 启动与关闭", () => {
     expect(names).toEqual(expect.arrayContaining(["vault_info", "tasks_list"]));
     expect(names).not.toContain("safe_items_reveal");
     expect(names).not.toContain("tasks_create"); // 默认不对外
-    const callTool = async (name: string, args: unknown) => ((await (await rpc(mcpRpc("tools/call", { name, arguments: args }))).json()) as { result: { isError?: boolean; content: { text: string }[] } }).result;
+    const callTool = async (name: string, args: unknown) =>
+      (
+        (await (await rpc(mcpRpc("tools/call", { name, arguments: args }))).json()) as {
+          result: { isError?: boolean; content: { text: string }[] };
+        }
+      ).result;
     const info = await callTool("vault_info", {});
     expect(info.isError).toBeUndefined();
     expect(JSON.parse(info.content[0]?.text ?? "{}")).toMatchObject({ id: e.vault.id });
@@ -1267,9 +1926,13 @@ describe("Engine 启动与关闭", () => {
     expect(names).toContain("notes_create");
     const created = await callTool("notes_create", { name: "来自 MCP HTTP", body: "可重读的笔记" });
     expect(created.isError).toBeUndefined();
-    expect(JSON.parse(created.content[0]?.text ?? "{}")).toMatchObject({ path: "来自 MCP HTTP.md", id: expect.any(String) });
+    expect(JSON.parse(created.content[0]?.text ?? "{}")).toMatchObject({
+      path: "来自 MCP HTTP.md",
+      id: expect.any(String),
+    });
     // 另一网关令牌也可初始化。关闭 MCP 后立即 404。
-    const tok = ((await call("access.keys.create", { purpose: "tool", name: "mcp 客户端" })).data as { token: string }).token;
+    const tok = ((await call("access.keys.create", { purpose: "tool", name: "mcp 客户端" })).data as { token: string })
+      .token;
     const independent = await openMcpSession(endpoint, tok);
     expect((await mcpRequest(endpoint, tok, listRequest, independent)).status).toBe(200);
     await call("gateway.mcp.update", { enabled: false });
@@ -1278,16 +1941,31 @@ describe("Engine 启动与关闭", () => {
   test("外部调用者不能获得本机计划批准能力", async () => {
     const e = await boot({ vaultPath: tmp(), create: true });
     engines.push(e);
-    const request = (capability: string, input: object) => post(e, e.cliToken, { capability, input, requestId: randomUUID() });
+    const request = (capability: string, input: object) =>
+      post(e, e.cliToken, { capability, input, requestId: randomUUID() });
     const planId = randomUUID();
-    expect(await request("automations.terminal.approval.approve", { planId, expectedRevision: randomUUID(), expectedApprovalId: null, target: "1".repeat(64) })).toMatchObject({ ok: false });
-    for (const name of ["automations.create", "automations.update", "automations.setEnabled"]) expect(await request(name, {})).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_FOUND" } });
+    expect(
+      await request("automations.terminal.approval.approve", {
+        planId,
+        expectedRevision: randomUUID(),
+        expectedApprovalId: null,
+        target: "1".repeat(64),
+      }),
+    ).toMatchObject({ ok: false });
+    for (const name of ["automations.create", "automations.update", "automations.setEnabled"])
+      expect(await request(name, {})).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_FOUND" } });
   });
   test("ACC-SY-06：设置里的时区立即影响日记的“今天”（两个相差 25 小时的时区得到不同日期）", async () => {
     const e = await boot({ vaultPath: tmp(), create: true });
     engines.push(e);
     type R = { ok: boolean; data: any; error?: { code: string } }; // eslint-disable-line
-    const call = (capability: string, input: unknown): Promise<R> => post(e, e.rendererToken, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
+    const call = (capability: string, input: unknown): Promise<R> =>
+      post(e, e.rendererToken, {
+        capability,
+        input,
+        requestId: "r",
+        idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+      }) as unknown as Promise<R>;
     const dayIn = (zone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date());
     await call("settings.update", { patch: { dateTime: { zone: "Pacific/Kiritimati" } } });
     const east = await call("notes.openDaily", {});
@@ -1302,7 +1980,13 @@ describe("Engine 启动与关闭", () => {
     const e = await boot({ vaultPath: tmp(), create: true });
     engines.push(e);
     type R = { ok: boolean; data: any; error?: { code: string } }; // eslint-disable-line
-    const call = (token: string, capability: string, input: unknown): Promise<R> => post(e, token, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
+    const call = (token: string, capability: string, input: unknown): Promise<R> =>
+      post(e, token, {
+        capability,
+        input,
+        requestId: "r",
+        idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+      }) as unknown as Promise<R>;
     expect((await call(e.cliToken, "vault.update", { name: "外部改名" })).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
     expect((await call(e.cliToken, "vault.location", {})).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
     const r = await call(e.rendererToken, "vault.update", { name: "我的工作台", description: "说明" });
@@ -1312,7 +1996,10 @@ describe("Engine 启动与关闭", () => {
     expect(info.data).not.toHaveProperty("description"); // 描述不随 vault.info 对外
     const loc = await call(e.rendererToken, "vault.location", {});
     expect(loc.data).toMatchObject({ description: "说明" });
-    expect(JSON.parse(readFileSync(path.join(loc.data.root, ".huhu/vault.json"), "utf8"))).toMatchObject({ name: "我的工作台", description: "说明" });
+    expect(JSON.parse(readFileSync(path.join(loc.data.root, ".huhu/vault.json"), "utf8"))).toMatchObject({
+      name: "我的工作台",
+      description: "说明",
+    });
     expect((await call(e.rendererToken, "vault.update", { name: "" })).ok).toBe(false);
   }, 30_000);
   test("ACC-SY-08：导出受管数据包 → 在新目录导入：Markdown 与保险箱密文哈希一致，保险箱用原主密码解锁；导出结果的 SHA-256 与文件一致", async () => {
@@ -1323,13 +2010,28 @@ describe("Engine 启动与关闭", () => {
     const e = await boot({ vaultPath: pluginVault, create: true });
     engines.push(e);
     type R = { ok: boolean; data: any; error?: { code: string } }; // eslint-disable-line
-    const call = (token: string, capability: string, input: unknown): Promise<R> => post(e, token, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
+    const call = (token: string, capability: string, input: unknown): Promise<R> =>
+      post(e, token, {
+        capability,
+        input,
+        requestId: "r",
+        idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+      }) as unknown as Promise<R>;
     const note = (await call(e.rendererToken, "notes.create", { name: "要备份的笔记" })).data as { path: string };
     const ver = (await call(e.rendererToken, "notes.read", { path: note.path })).data.version as string;
-    await call(e.rendererToken, "notes.save", { path: note.path, text: "# 要备份的笔记\n\n正文 中文\n", expectedVersion: ver });
+    await call(e.rendererToken, "notes.save", {
+      path: note.path,
+      text: "# 要备份的笔记\n\n正文 中文\n",
+      expectedVersion: ver,
+    });
     await call(e.rendererToken, "safe.setup", { password: "correct horse battery" });
     const session = (await call(e.rendererToken, "safe.status", {})).data;
-    const made = await call(e.rendererToken, "safe.entries.create", { session, expectedRevision: 0, name: "令牌", accounts: [{ account: "fixture", password: "backup-secret-value" }] });
+    const made = await call(e.rendererToken, "safe.entries.create", {
+      session,
+      expectedRevision: 0,
+      name: "令牌",
+      accounts: [{ account: "fixture", password: "backup-secret-value" }],
+    });
     expect(made.ok).toBe(true);
     // 已替换的旧版本会被回收，另放一份清单未引用的密文来核对导出范围。
     const current = path.join(e.vault.root, ".huhu", "safe", "current");
@@ -1343,7 +2045,9 @@ describe("Engine 启动与关闭", () => {
     expect((await call(e.cliToken, "vault.exportPackage", { dest: zip })).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
     expect((await call(e.rendererToken, "vault.exportPackage", { dest: "relative.zip" })).ok).toBe(false);
     expect((await call(e.rendererToken, "vault.exportPackage", { dest: path.join(out, "a.txt") })).ok).toBe(false);
-    expect((await call(e.rendererToken, "vault.exportPackage", { dest: path.join(e.vault.root, "inside.zip") })).ok).toBe(false); // 不能导到 Vault 里面
+    expect(
+      (await call(e.rendererToken, "vault.exportPackage", { dest: path.join(e.vault.root, "inside.zip") })).ok,
+    ).toBe(false); // 不能导到 Vault 里面
 
     let markStaged!: () => void;
     let resumePublish!: () => void;
@@ -1361,12 +2065,23 @@ describe("Engine 启动与关闭", () => {
       }
       return write(...args);
     });
-    const edit = call(e.rendererToken, "safe.accounts.update", { session, entryId: made.data.entryId, accountId: made.data.accountIds[0], expectedRevision: made.data.revision, password: { kind: "set", value: "backup-new-generation" } });
+    const edit = call(e.rendererToken, "safe.accounts.update", {
+      session,
+      entryId: made.data.entryId,
+      accountId: made.data.accountIds[0],
+      expectedRevision: made.data.revision,
+      password: { kind: "set", value: "backup-new-generation" },
+    });
     const entered = await Promise.race([staged.then(() => true), edit.then(() => false)]);
     expect(entered).toBe(true);
     const backup = call(e.rendererToken, "vault.exportPackage", { dest: zip, includeAttachments: true });
     try {
-      expect(await Promise.race([backup.then(() => "finished"), new Promise((resolve) => setTimeout(() => resolve("pending"), 150))])).toBe("pending");
+      expect(
+        await Promise.race([
+          backup.then(() => "finished"),
+          new Promise((resolve) => setTimeout(() => resolve("pending"), 150)),
+        ]),
+      ).toBe("pending");
       expect(existsSync(zip)).toBe(false);
     } finally {
       resumePublish();
@@ -1381,7 +2096,14 @@ describe("Engine 启动与关闭", () => {
     expect((await call(e.rendererToken, "vault.exportPackage", { dest: zip })).ok).toBe(false); // 不覆盖已有文件
 
     const target = path.join(out, "restored");
-    expect((await call(e.rendererToken, "vault.importPackage", { zipPath: zip, targetDir: path.join(e.vault.root, "nested") })).ok).toBe(false); // 不能导进当前 Vault
+    expect(
+      (
+        await call(e.rendererToken, "vault.importPackage", {
+          zipPath: zip,
+          targetDir: path.join(e.vault.root, "nested"),
+        })
+      ).ok,
+    ).toBe(false); // 不能导进当前 Vault
     const im = await call(e.rendererToken, "vault.importPackage", { zipPath: zip, targetDir: target });
     expect(im.ok).toBe(true);
     expect(im.data.vaultId).not.toBe(e.vault.id); // 同 id 的 Vault 正开着：副本换新 id
@@ -1398,26 +2120,49 @@ describe("Engine 启动与关闭", () => {
     expect(safeFiles(target)).toEqual([entry, "keyring.json", "manifest.json"].sort());
     expect(safeFiles(e.vault.root)).toEqual([entry, unrelated, "keyring.json", "manifest.json"].sort());
     expect(readFileSync(path.join(current, unrelated)).equals(original)).toBe(true);
-    for (const file of safeFiles(target)) expect(sha(path.join(target, ".huhu", "safe", "current", file))).toBe(sha(path.join(e.vault.root, ".huhu", "safe", "current", file)));
+    for (const file of safeFiles(target))
+      expect(sha(path.join(target, ".huhu", "safe", "current", file))).toBe(
+        sha(path.join(e.vault.root, ".huhu", "safe", "current", file)),
+      );
     expect(existsSync(path.join(target, ".huhu", "safe", "audit.ndjson"))).toBe(false);
     // 经悬空符号链接指向 Vault 内部的导入目标：明确拒绝，而不是靠后续 mkdir 恰好失败
     const { symlinkSync } = await import("node:fs");
-    symlinkSync(path.join(e.vault.root, "ghost"), path.join(out, "linkgone"), process.platform === "win32" ? "junction" : "dir");
-    const viaLink = await call(e.rendererToken, "vault.importPackage", { zipPath: zip, targetDir: path.join(out, "linkgone", "new") });
+    symlinkSync(
+      path.join(e.vault.root, "ghost"),
+      path.join(out, "linkgone"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
+    const viaLink = await call(e.rendererToken, "vault.importPackage", {
+      zipPath: zip,
+      targetDir: path.join(out, "linkgone", "new"),
+    });
     expect(viaLink.ok).toBe(false);
     expect(viaLink.error?.code).toBe("INVALID_INPUT");
     expect(existsSync(path.join(e.vault.root, "ghost"))).toBe(false);
     mkdirSync(path.join(out, "occupied"));
     writeFileSync(path.join(out, "occupied", "x.txt"), "x");
-    expect((await call(e.rendererToken, "vault.importPackage", { zipPath: zip, targetDir: path.join(out, "occupied") })).ok).toBe(false); // 目标必须为空
+    expect(
+      (await call(e.rendererToken, "vault.importPackage", { zipPath: zip, targetDir: path.join(out, "occupied") })).ok,
+    ).toBe(false); // 目标必须为空
 
     // 用原主密码解锁导入后的保险箱
     const e2 = await boot({ vaultPath: target });
     engines.push(e2);
-    const unlock = (await post(e2, e2.rendererToken, { capability: "safe.unlock", input: { password: "correct horse battery" }, requestId: "r", idempotencyKey: "key-unlock-restored" })) as unknown as R;
+    const unlock = (await post(e2, e2.rendererToken, {
+      capability: "safe.unlock",
+      input: { password: "correct horse battery" },
+      requestId: "r",
+      idempotencyKey: "key-unlock-restored",
+    })) as unknown as R;
     expect(unlock.ok).toBe(true);
-    const restoredSession = (await post(e2, e2.rendererToken, { capability: "safe.status", input: {}, requestId: "safe-restored-status" })).data;
-    const restoredValue = await post(e2, e2.rendererToken, { capability: "safe.accounts.reveal", input: { session: restoredSession, entryId: made.data.entryId, accountId: made.data.accountIds[0] }, requestId: "safe-restored-reveal" });
+    const restoredSession = (
+      await post(e2, e2.rendererToken, { capability: "safe.status", input: {}, requestId: "safe-restored-status" })
+    ).data;
+    const restoredValue = await post(e2, e2.rendererToken, {
+      capability: "safe.accounts.reveal",
+      input: { session: restoredSession, entryId: made.data.entryId, accountId: made.data.accountIds[0] },
+      requestId: "safe-restored-reveal",
+    });
     expect(restoredValue).toMatchObject({ ok: true, data: { password: "backup-new-generation" } });
     const damaged = path.join(e.vault.root, ".huhu", "safe", "current", entry);
     const ciphertext = readFileSync(damaged);
@@ -1434,14 +2179,21 @@ describe("Engine 启动与关闭", () => {
     const e = await boot({ vaultPath: tmp(), create: true });
     engines.push(e);
     type R = { ok: boolean; data: any; error?: { code: string } }; // eslint-disable-line
-    const call = (token: string, capability: string, input: unknown): Promise<R> => post(e, token, { capability, input, requestId: "r", idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}` }) as unknown as Promise<R>;
+    const call = (token: string, capability: string, input: unknown): Promise<R> =>
+      post(e, token, {
+        capability,
+        input,
+        requestId: "r",
+        idempotencyKey: `key-${capability}-${Math.random().toString(36).slice(2)}`,
+      }) as unknown as Promise<R>;
     expect((await call(e.cliToken, "vault.reindexCancel", {})).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
     expect((await call(e.rendererToken, "vault.reindexCancel", {})).data).toEqual({ cancelled: false });
     expect((await call(e.rendererToken, "vault.reindex", {})).data).toEqual({ completed: true });
   }, 30_000);
   test("AW6：固定需求计划立即反映 homecli 设置，保留原修订与暂停意图", async () => {
     const root = tmp();
-    const configure = (engine: RunningEngine, capability: string, input: unknown = {}) => post(engine, engine.rendererToken, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    const configure = (engine: RunningEngine, capability: string, input: unknown = {}) =>
+      post(engine, engine.rendererToken, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
     const setCodex = async (engine: RunningEngine, enabled: boolean) => {
       const current = await configure(engine, "homecli.runtime.settings.get");
       const { settings } = current.data as unknown as { settings: { revision: number } };
@@ -1479,7 +2231,14 @@ describe("Engine 启动与关闭", () => {
     expect(await read()).toMatchObject({ ok: true, data: { ...identity, availability: unavailable } });
 
     await setCodex(engine, true);
-    expect(await read()).toMatchObject({ ok: true, data: { ...identity, availability: { state: "ready" }, policy: { allowedOperations: expect.arrayContaining(["resume"]) } } });
+    expect(await read()).toMatchObject({
+      ok: true,
+      data: {
+        ...identity,
+        availability: { state: "ready" },
+        policy: { allowedOperations: expect.arrayContaining(["resume"]) },
+      },
+    });
     await setCodex(engine, false);
     expect(await read()).toMatchObject({ ok: true, data: { ...identity, availability: unavailable } });
   }, 15_000);
@@ -1488,11 +2247,17 @@ describe("Engine 启动与关闭", () => {
     seedPluginPreferences(pluginVault, { mcp: true });
     const e = await boot({ vaultPath: pluginVault, create: true });
     engines.push(e);
-    await post(e, e.rendererToken, { capability: "gateway.mcp.update", input: { enabled: true }, requestId: "r", idempotencyKey: "key-mcp-enable-1" });
+    await post(e, e.rendererToken, {
+      capability: "gateway.mcp.update",
+      input: { enabled: true },
+      requestId: "r",
+      idempotencyKey: "key-mcp-enable-1",
+    });
     const endpoint = `http://127.0.0.1:${e.port}/mcp`;
     const mcpToken = await issueMcpCredential(e);
     const sessions = await Promise.all(Array.from({ length: 8 }, () => openMcpSession(endpoint, mcpToken)));
-    const slow = (index = 0) => mcpRequest(endpoint, mcpToken, mcpRpc("tools/list"), sessions[index % sessions.length]).then((r) => r.status);
+    const slow = (index = 0) =>
+      mcpRequest(endpoint, mcpToken, mcpRpc("tools/list"), sessions[index % sessions.length]).then((r) => r.status);
     const statuses = await Promise.all(Array.from({ length: 80 }, (_, index) => slow(index)));
     expect(statuses.every((s) => s === 200 || s === 429)).toBe(true);
     // 引擎仍然健康，并且并发回落后可以再次正常使用
@@ -1501,16 +2266,22 @@ describe("Engine 启动与关闭", () => {
   test("notes.create 的 Vault 模板路径仅桌面可用，CLI 仍可使用内置模板", async () => {
     const e = await boot({ vaultPath: tmp(), create: true });
     engines.push(e);
-    const call = (token: string, capability: string, input: unknown) => post(e, token, { capability, input, requestId: "r", idempotencyKey: crypto.randomUUID() });
+    const call = (token: string, capability: string, input: unknown) =>
+      post(e, token, { capability, input, requestId: "r", idempotencyKey: crypto.randomUUID() });
     const markdown = "# 本地模板测试\n\n模板正文\n";
     writeFileSync(path.join(e.vault.root, "样板.md"), markdown);
     expect((await call(e.rendererToken, "notes.templates.import", { path: "样板.md" })).ok).toBe(true);
     expect((await call(e.rendererToken, "gateway.update", { capability: "notes.read", exposed: false })).ok).toBe(true);
-    expect((await call(e.rendererToken, "gateway.update", { capability: "notes.create", exposed: true })).ok).toBe(true);
+    expect((await call(e.rendererToken, "gateway.update", { capability: "notes.create", exposed: true })).ok).toBe(
+      true,
+    );
 
     const templatePath = "模板/样板.md";
     expect((await call(e.cliToken, "notes.read", { path: templatePath })).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
-    expect(await call(e.cliToken, "notes.create", { name: "外部本地模板", templatePath })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+    expect(await call(e.cliToken, "notes.create", { name: "外部本地模板", templatePath })).toMatchObject({
+      ok: false,
+      error: { code: "PERMISSION_DENIED" },
+    });
     expect(existsSync(path.join(e.vault.root, "外部本地模板.md"))).toBe(false);
     expect((await call(e.cliToken, "notes.create", { name: "外部会议", template: "meeting" })).ok).toBe(true);
     expect(readFileSync(path.join(e.vault.root, "外部会议.md"), "utf8")).toContain("## 参会者");
@@ -1521,7 +2292,11 @@ describe("Engine 启动与关闭", () => {
     const e = await boot({ vaultPath: tmp(), create: true });
     engines.push(e);
     const plans = async () => {
-      const result = await post(e, e.rendererToken, { capability: "automations.plans.list", input: { limit: 100 }, requestId: randomUUID() });
+      const result = await post(e, e.rendererToken, {
+        capability: "automations.plans.list",
+        input: { limit: 100 },
+        requestId: randomUUID(),
+      });
       expect(result.ok).toBe(true);
       return PlanListPageSchema.parse(result.data)
         .plans.map(({ planId, revision }) => ({ planId, revision }))
@@ -1529,7 +2304,8 @@ describe("Engine 启动与关闭", () => {
     };
     const before = await plans();
     expect(before.length).toBeGreaterThan(0);
-    const call = (token: string, capability: string, input: unknown): Promise<{ ok: boolean; data: unknown }> => post(e, token, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    const call = (token: string, capability: string, input: unknown): Promise<{ ok: boolean; data: unknown }> =>
+      post(e, token, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
     for (const capability of ["notes.create", "notes.save", "notes.move"]) {
       expect((await call(e.rendererToken, "gateway.update", { capability, exposed: true })).ok).toBe(true);
     }
@@ -1537,7 +2313,10 @@ describe("Engine 启动与关闭", () => {
     expect(created.ok).toBe(true);
     const { path: notePath } = created.data as { path: string };
     const file = e.vault.files.read(notePath)!;
-    expect((await call(e.cliToken, "notes.save", { path: notePath, expectedVersion: file.version, text: "# 排期说明\n" })).ok).toBe(true);
+    expect(
+      (await call(e.cliToken, "notes.save", { path: notePath, expectedVersion: file.version, text: "# 排期说明\n" }))
+        .ok,
+    ).toBe(true);
     expect((await call(e.cliToken, "notes.move", { path: notePath, targetDir: "" })).ok).toBe(true);
     expect(await plans()).toEqual(before);
   }, 30_000);

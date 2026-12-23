@@ -93,11 +93,25 @@ export class WebSessions {
 
   constructor(private readonly options: WebSessionsOptions) {
     const { ttlMs, maxSessionsPerKey, maxSessions, failuresPerAddress, failuresGlobal } = options.policy;
-    const limits = [ttlMs, maxSessionsPerKey, maxSessions, failuresPerAddress.attempts, failuresPerAddress.windowMs, failuresGlobal.attempts, failuresGlobal.windowMs];
+    const limits = [
+      ttlMs,
+      maxSessionsPerKey,
+      maxSessions,
+      failuresPerAddress.attempts,
+      failuresPerAddress.windowMs,
+      failuresGlobal.attempts,
+      failuresGlobal.windowMs,
+    ];
     if (limits.some((value) => !Number.isSafeInteger(value) || value <= 0)) {
       throw new RangeError("Web session limits must be positive safe integers");
     }
-    this.policy = { ttlMs, maxSessionsPerKey, maxSessions, failuresPerAddress: { ...failuresPerAddress }, failuresGlobal: { ...failuresGlobal } };
+    this.policy = {
+      ttlMs,
+      maxSessionsPerKey,
+      maxSessions,
+      failuresPerAddress: { ...failuresPerAddress },
+      failuresGlobal: { ...failuresGlobal },
+    };
   }
 
   openGeneration(id: string): WebSessionGeneration {
@@ -172,7 +186,10 @@ export class WebSessions {
     const previous = this.find(generation, request.previousToken, createdAt);
     const replaced = previous?.principal.origin === request.origin ? previous : undefined;
     const siblings = this.byKey.get(keyId) ?? new Set<Session>();
-    const oldest = siblings.size >= this.policy.maxSessionsPerKey && (!replaced || !siblings.has(replaced)) ? siblings.values().next().value : undefined;
+    const oldest =
+      siblings.size >= this.policy.maxSessionsPerKey && (!replaced || !siblings.has(replaced))
+        ? siblings.values().next().value
+        : undefined;
 
     const token = randomBytes(32).toString("base64url");
     const sessionId = randomUUID();

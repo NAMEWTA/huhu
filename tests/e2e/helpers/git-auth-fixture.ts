@@ -11,7 +11,11 @@ export const gitFixtureCertificate = fileURLToPath(new URL("loopback-cert.pem", 
 type RequestRecord = { path: string; service: string | null; auth: "none" | "correct" | "other" };
 
 // Smart HTTP fixture adapted from versioning/test/remote-auth.engine.test.ts.
-export async function openGitAuthFixture(root: string, env: NodeJS.ProcessEnv, login: { username: string; token: string }) {
+export async function openGitAuthFixture(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  login: { username: string; token: string },
+) {
   const expected = `Basic ${Buffer.from(`${login.username}:${login.token}`).toString("base64")}`;
   const requests: RequestRecord[] = [];
   const backends = new Map<ChildProcess, Promise<void>>();
@@ -75,14 +79,17 @@ export async function openGitAuthFixture(root: string, env: NodeJS.ProcessEnv, l
     });
   }
 
-  const server = createServer({ cert: readFileSync(gitFixtureCertificate), key: readFileSync(new URL("loopback-key.pem", tlsFixtures)) }, (request, response) => {
-    const url = new URL(request.url ?? "/", "https://127.0.0.1");
-    const authorization = request.headers.authorization;
-    const auth = !authorization ? "none" : authorization === expected ? "correct" : "other";
-    requests.push({ path: url.pathname, service: url.searchParams.get("service"), auth });
-    if (auth === "correct") runBackend(request, response, url);
-    else response.writeHead(401, { "WWW-Authenticate": 'Basic realm="fixture"' }).end();
-  });
+  const server = createServer(
+    { cert: readFileSync(gitFixtureCertificate), key: readFileSync(new URL("loopback-key.pem", tlsFixtures)) },
+    (request, response) => {
+      const url = new URL(request.url ?? "/", "https://127.0.0.1");
+      const authorization = request.headers.authorization;
+      const auth = !authorization ? "none" : authorization === expected ? "correct" : "other";
+      requests.push({ path: url.pathname, service: url.searchParams.get("service"), auth });
+      if (auth === "correct") runBackend(request, response, url);
+      else response.writeHead(401, { "WWW-Authenticate": 'Basic realm="fixture"' }).end();
+    },
+  );
 
   const port = await new Promise<number>((resolve, reject) => {
     server.once("error", reject);
@@ -97,7 +104,9 @@ export async function openGitAuthFixture(root: string, env: NodeJS.ProcessEnv, l
     base: `https://127.0.0.1:${port}`,
     requests,
     async close() {
-      const closed = new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+      const closed = new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
       const active = [...backends];
       const shutdown = Promise.allSettled([closed, ...active.map(([, exited]) => exited)] as const);
       await withFixtureCleanup(async () => {}, [

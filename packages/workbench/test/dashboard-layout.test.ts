@@ -1,6 +1,15 @@
 import { DashboardBoardSchema, defaultDashboardBoard, kernelHomeWidgets } from "@huhu/contracts";
 import { describe, expect, it } from "vitest";
-import { appendPlacement, movePlacement, orderPlacements, placementAnnouncement, reorderPlacements, resizePlacement, samePlacement, type Placement } from "../src/home/dashboard-layout.js";
+import {
+  appendPlacement,
+  movePlacement,
+  orderPlacements,
+  placementAnnouncement,
+  reorderPlacements,
+  resizePlacement,
+  samePlacement,
+  type Placement,
+} from "../src/home/dashboard-layout.js";
 
 const focus: Placement = { instanceId: "focus", x: 0, y: 0, w: 3, h: 2 };
 const tasks: Placement = { instanceId: "tasks", x: 3, y: 2, w: 3, h: 3 };

@@ -75,7 +75,9 @@ test("T3 工作台及设置左抽屉 819／820／821、归焦与减少动态", a
       await settings.getByTestId("settings-nav-shortcuts").click();
       await expect(settings).toHaveCount(0);
       await expect(section).toBeFocused();
-      await expect(page.getByTestId("settings-module").getByRole("heading", { name: "快捷键", exact: true }).first()).toBeVisible();
+      await expect(
+        page.getByTestId("settings-module").getByRole("heading", { name: "快捷键", exact: true }).first(),
+      ).toBeVisible();
 
       await section.click();
       await expect(settings.getByTestId("settings-nav-shortcuts")).toBeFocused();
@@ -151,7 +153,9 @@ test("U16 四主题浅暗下抽屉与常驻栏共享底色、选中位置和可�
         expect(contrast(colors.icon, colors.active)).toBeGreaterThanOrEqual(3);
         expect(colors.dot).toBe(colors.icon);
         const other = drawer.getByTestId("rail-module-home");
-        const text = await other.evaluate((button) => getComputedStyle(button.querySelector(".shell-nav-label")!).color);
+        const text = await other.evaluate(
+          (button) => getComputedStyle(button.querySelector(".shell-nav-label")!).color,
+        );
         expect(contrast(text, colors.rail)).toBeGreaterThanOrEqual(4.5);
         await page.setViewportSize({ width: 821, height: 720 });
         await expect(drawer).toHaveCount(0);

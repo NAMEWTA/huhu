@@ -1373,14 +1373,20 @@
   [data-editor-mode] [class~="tiptap-editor-portal-content"] > .ProseMirror:where(.ok-root *) pre {
     overflow-wrap: normal;
   }
-  [data-editor-mode="preview"] .ProseMirror:where([class~="ok-root"] *)[contenteditable="false"] [class~="tableWrapper"] {
+  [data-editor-mode="preview"]
+    .ProseMirror:where([class~="ok-root"] *)[contenteditable="false"]
+    [class~="tableWrapper"] {
     margin-block: var(--space-3) var(--space-4);
   }
   [data-editor-mode="preview"] .ProseMirror:where([class~="ok-root"] *)[contenteditable="false"] table {
     table-layout: auto;
     font-size: var(--fs-body);
   }
-  [data-editor-mode="preview"] .ProseMirror:where([class~="ok-root"] *)[contenteditable="false"] table tr > :is(th, td) {
+  [data-editor-mode="preview"]
+    .ProseMirror:where([class~="ok-root"] *)[contenteditable="false"]
+    table
+    tr
+    > :is(th, td) {
     position: static;
     border: 0;
     border-block-end: 1px solid var(--line);
@@ -1390,17 +1396,33 @@
     overflow-wrap: anywhere;
     background: transparent;
   }
-  [data-editor-mode="preview"] .ProseMirror:where([class~="ok-root"] *)[contenteditable="false"] table tr > :is(th, td):first-child {
+  [data-editor-mode="preview"]
+    .ProseMirror:where([class~="ok-root"] *)[contenteditable="false"]
+    table
+    tr
+    > :is(th, td):first-child {
     padding-inline-start: 0;
   }
-  [data-editor-mode="preview"] .ProseMirror:where([class~="ok-root"] *)[contenteditable="false"] table tr > :is(th, td):last-child {
+  [data-editor-mode="preview"]
+    .ProseMirror:where([class~="ok-root"] *)[contenteditable="false"]
+    table
+    tr
+    > :is(th, td):last-child {
     padding-inline-end: 0;
   }
-  [data-editor-mode="preview"] .ProseMirror:where([class~="ok-root"] *)[contenteditable="false"] table :is(thead tr, tbody tr:first-child) > th {
+  [data-editor-mode="preview"]
+    .ProseMirror:where([class~="ok-root"] *)[contenteditable="false"]
+    table
+    :is(thead tr, tbody tr:first-child)
+    > th {
     padding-block: 8.8px;
     font-weight: 600;
   }
-  [data-editor-mode="preview"] .ProseMirror:where([class~="ok-root"] *)[contenteditable="false"] table :is(th, td) :is(code, a) {
+  [data-editor-mode="preview"]
+    .ProseMirror:where([class~="ok-root"] *)[contenteditable="false"]
+    table
+    :is(th, td)
+    :is(code, a) {
     white-space: normal;
     overflow-wrap: anywhere;
   }

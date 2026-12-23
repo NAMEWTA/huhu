@@ -74,14 +74,22 @@ function csvRows(text: string): TableRow[] {
 function requireBoundedWorkbook(bytes: Buffer) {
   const end = bytes.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
   const invalid = () => errors.invalidInput("微信 XLSX 已加密、损坏或超出体积上限");
-  if (end < 0 || end + 22 > bytes.length || end + 22 + bytes.readUInt16LE(end + 20) !== bytes.length || bytes.readUInt32LE(end + 4) !== 0 || bytes.readUInt16LE(end + 8) !== bytes.readUInt16LE(end + 10)) throw invalid();
+  if (
+    end < 0 ||
+    end + 22 > bytes.length ||
+    end + 22 + bytes.readUInt16LE(end + 20) !== bytes.length ||
+    bytes.readUInt32LE(end + 4) !== 0 ||
+    bytes.readUInt16LE(end + 8) !== bytes.readUInt16LE(end + 10)
+  )
+    throw invalid();
   const count = bytes.readUInt16LE(end + 10);
   let cursor = bytes.readUInt32LE(end + 16);
   let expanded = 0;
   let workbook = false;
   if (count > 256 || cursor + bytes.readUInt32LE(end + 12) !== end) throw invalid();
   for (let index = 0; index < count; index++) {
-    if (cursor + 46 > end || bytes.readUInt32LE(cursor) !== 0x02014b50 || (bytes.readUInt16LE(cursor + 8) & 1) !== 0) throw invalid();
+    if (cursor + 46 > end || bytes.readUInt32LE(cursor) !== 0x02014b50 || (bytes.readUInt16LE(cursor + 8) & 1) !== 0)
+      throw invalid();
     const nameLength = bytes.readUInt16LE(cursor + 28);
     const next = cursor + 46 + nameLength + bytes.readUInt16LE(cursor + 30) + bytes.readUInt16LE(cursor + 32);
     if (next > end) throw invalid();
@@ -96,10 +104,21 @@ function requireBoundedWorkbook(bytes: Buffer) {
 function wechatRows(bytes: Buffer): TableRow[] {
   requireBoundedWorkbook(bytes);
   try {
-    const workbook = xlsx.read(bytes, { type: "buffer", sheetRows: maxStatementRows + 201, sheets: 0, cellFormula: false, cellHTML: false });
+    const workbook = xlsx.read(bytes, {
+      type: "buffer",
+      sheetRows: maxStatementRows + 201,
+      sheets: 0,
+      cellFormula: false,
+      cellHTML: false,
+    });
     const sheet = workbook.Sheets[workbook.SheetNames[0] ?? ""];
     if (!sheet) throw new Error("Missing sheet");
-    const rows = xlsx.utils.sheet_to_json<(number | string)[]>(sheet, { header: 1, defval: "", blankrows: true, raw: true });
+    const rows = xlsx.utils.sheet_to_json<(number | string)[]>(sheet, {
+      header: 1,
+      defval: "",
+      blankrows: true,
+      raw: true,
+    });
     const date1904 = workbook.Workbook?.WBProps?.date1904 === true;
     const dateColumn = rows.find((row) => row.includes("交易时间"))?.indexOf("交易时间") ?? -1;
     return rows.map((row, index) => ({
@@ -121,7 +140,8 @@ function alipayAccount(value: string) {
   const specialty = ["花呗", "余利宝", "余额宝", "蚂蚁财富"].find((item) => value.includes(item));
   return specialty ?? (!value || /^(余额|账户余额|集分宝|红包|淘金币|支付宝|他人代付)/.test(value) ? "支付宝" : value);
 }
-const wechatAccount = (value: string) => (!value || /^[/\\]$/.test(value) || /^(零钱|零钱通)$/.test(value) ? "微信" : value);
+const wechatAccount = (value: string) =>
+  !value || /^[/\\]$/.test(value) || /^(零钱|零钱通)$/.test(value) ? "微信" : value;
 const jdAccount = (value: string) => (!value || /京东白条/.test(value) ? "京东" : value);
 
 function nativeRow(source: BillSource, get: Access, line: number): StatementRow {
@@ -154,7 +174,14 @@ function nativeRow(source: BillSource, get: Access, line: number): StatementRow 
         base.toAccount = "花呗";
       } else if (/收益|分红/.test(title) || status === "退款成功") base.kind = "income";
       else if (category === "投资理财" && /余额宝|余利宝|蚂蚁财富|蚂蚁智还/.test(title + payee)) {
-        const fund = alipayAccount(payee) !== "支付宝" && /余额宝|余利宝|蚂蚁财富/.test(payee) ? alipayAccount(payee) : /余利宝/.test(title) ? "余利宝" : /余额宝/.test(title) ? "余额宝" : "蚂蚁财富";
+        const fund =
+          alipayAccount(payee) !== "支付宝" && /余额宝|余利宝|蚂蚁财富/.test(payee)
+            ? alipayAccount(payee)
+            : /余利宝/.test(title)
+              ? "余利宝"
+              : /余额宝/.test(title)
+                ? "余额宝"
+                : "蚂蚁财富";
         base.kind = "transfer";
         if (/转出到银行卡|提现/.test(title)) {
           base.toAccount = base.account;
@@ -195,7 +222,9 @@ function nativeRow(source: BillSource, get: Access, line: number): StatementRow 
 function customRow(row: TableRow, columns: CsvColumns): StatementRow {
   const get = (column: number | undefined) => (column === undefined ? "" : (row.cells[column - 1] ?? ""));
   const raw = normalized(get(columns.type));
-  const kind = (Object.entries(columns.typeValues) as [Kind, string][]).find(([, label]) => normalized(label) === raw)?.[0] ?? null;
+  const kind =
+    (Object.entries(columns.typeValues) as [Kind, string][]).find(([, label]) => normalized(label) === raw)?.[0] ??
+    null;
   return {
     line: row.line,
     date: get(columns.date),
@@ -219,19 +248,40 @@ export function parseStatement(bytes: Buffer, source: BillSource, columns?: CsvC
   const csv = source === "wechat" ? undefined : textCsv(bytes);
   const table = csv ? csvRows(csv.text) : wechatRows(bytes);
   const headerIndex = table.findIndex(({ line, cells }) =>
-    columns ? line === columns.headerLine : line <= 200 && cells.some((cell) => recognized.test(normalized(cell))) && cells.some((cell) => /^(金额|金额\(元\)|amount)$/.test(normalized(cell))),
+    columns
+      ? line === columns.headerLine
+      : line <= 200 &&
+        cells.some((cell) => recognized.test(normalized(cell))) &&
+        cells.some((cell) => /^(金额|金额\(元\)|amount)$/.test(normalized(cell))),
   );
   if (headerIndex === -1) throw errors.invalidInput("找不到账单表头，请核对来源和表头行");
   const header = table[headerIndex]!.cells.map(normalized);
   if (
     columns &&
-    [columns.date, columns.amount, columns.type, columns.account, columns.title, columns.toAccount, columns.toAmount, columns.currency, columns.payee, columns.category, columns.memo, columns.number].some(
-      (index) => index !== undefined && index > header.length,
-    )
+    [
+      columns.date,
+      columns.amount,
+      columns.type,
+      columns.account,
+      columns.title,
+      columns.toAccount,
+      columns.toAmount,
+      columns.currency,
+      columns.payee,
+      columns.category,
+      columns.memo,
+      columns.number,
+    ].some((index) => index !== undefined && index > header.length)
   )
     throw errors.invalidInput("指定列超出所选表头范围");
-  const values = table.slice(headerIndex + 1).filter(({ cells }) => cells.some(Boolean) && !/^[-—=]{3,}/.test(cells[0] ?? "") && !/^(合计|共计|本页|总计)/.test(cells[0] ?? ""));
-  if (values.length === 0 || values.length > maxStatementRows) throw errors.invalidInput("账单可导入行数需在 1 到 10,000 之间");
+  const values = table
+    .slice(headerIndex + 1)
+    .filter(
+      ({ cells }) =>
+        cells.some(Boolean) && !/^[-—=]{3,}/.test(cells[0] ?? "") && !/^(合计|共计|本页|总计)/.test(cells[0] ?? ""),
+    );
+  if (values.length === 0 || values.length > maxStatementRows)
+    throw errors.invalidInput("账单可导入行数需在 1 到 10,000 之间");
   const rows = values.map((row) => {
     if (columns) return customRow(row, columns);
     const get: Access = (names) => {

@@ -8,12 +8,26 @@ import { HostSidebar } from "../src/ui/HostSidebar.js";
 import { RouteChain, resolveRoute } from "../src/ui/HostOverview.js";
 import type { Host } from "../src/ui/host-record.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
 function makeHost(id: string, name: string, jump?: string): Host {
-  return { id, name, host: `${id}.test`, user: "tester", port: 22, tags: [], jumpHostIds: jump ? [jump] : [], revision: id, auth: { kind: "agent", source: "ssh" }, authState: {}, configured: true };
+  return {
+    id,
+    name,
+    host: `${id}.test`,
+    user: "tester",
+    port: 22,
+    tags: [],
+    jumpHostIds: jump ? [jump] : [],
+    revision: id,
+    auth: { kind: "agent", source: "ssh" },
+    authState: {},
+    configured: true,
+  };
 }
 
 const fake = vi.hoisted(() => {
@@ -29,7 +43,16 @@ vi.mock("@huhu/workbench", async (original) => {
   const workbench = await original<typeof import("@huhu/workbench")>();
   const engine = {
     vaultId: "fixture",
-    endpoint: { baseUrl: "http://127.0.0.1", vaultId: "fixture", host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } },
+    endpoint: {
+      baseUrl: "http://127.0.0.1",
+      vaultId: "fixture",
+      host: {
+        kind: "browser" as const,
+        sessionId: "test-session",
+        draftScopeId: "test-draft-scope",
+        generation: "test-generation",
+      },
+    },
     call: fake.call,
   };
   return {
@@ -111,7 +134,11 @@ test("SSH 目录按分组收起主机，搜索仍能显示命中，清空后恢�
   expect(container.textContent).toContain("没有匹配的主机");
   const clear = [...container.querySelectorAll("button")].find((button) => button.textContent === "清除搜索")!;
   await act(() => clear.click());
-  expect([...container.querySelectorAll("button")].find((button) => button.textContent?.includes("生产环境"))?.getAttribute("aria-expanded")).toBe("false");
+  expect(
+    [...container.querySelectorAll("button")]
+      .find((button) => button.textContent?.includes("生产环境"))
+      ?.getAttribute("aria-expanded"),
+  ).toBe("false");
   expect(container.querySelectorAll("button:has(> .ssh-host-select)")).toHaveLength(2);
 });
 
@@ -119,7 +146,11 @@ test("路由按拨号顺序展示并统计真实共享跳板，缺失和环路�
   const route = resolveRoute(hosts, prod.id);
   expect(route.chain.map(({ id }) => id)).toEqual([gateway.id, prod.id]);
   await act(() => root.render(<RouteChain chain={route.chain} target={prod.id} hosts={hosts} />));
-  expect([...container.querySelectorAll("li strong")].map((node) => node.textContent)).toEqual(["服务端", "网关", "生产"]);
+  expect([...container.querySelectorAll("li strong")].map((node) => node.textContent)).toEqual([
+    "服务端",
+    "网关",
+    "生产",
+  ]);
   expect(container.textContent).toContain("共用 · 还有 1 台");
   expect(container.querySelector("[data-target=true]")?.textContent).toContain("目标");
   expect(resolveRoute([prod], prod.id).error).toContain("主机或跳板已移除");
@@ -140,7 +171,9 @@ test("SSH 模块只有用户发起连接才添加会话页签", async () => {
 });
 
 test.each([false, true])("SSH 窄屏返回保留目录节点与同组焦点，即使邻项移动：%s", async (moveNeighbour) => {
-  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(max-width: 820px)" }));
+  vi.stubGlobal("matchMedia", (query: string) =>
+    Object.assign(new EventTarget(), { matches: query === "(max-width: 820px)" }),
+  );
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(740);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 740, 500));
   fake.data.set("ssh.hosts.list", hosts);
@@ -151,7 +184,16 @@ test.each([false, true])("SSH 窄屏返回保留目录节点与同组焦点，�
       { groupId: "group", name: "同组", parentId: null },
       { groupId: "other", name: "其他分组", parentId: null },
     ],
-    hosts: [prod, gateway, backup].map(({ id, host, name, user, port, tags }) => ({ hostId: id, host, name, user, port, tags, groupId: id === gateway.id && !moveNeighbour ? "other" : "group", pinned: false })),
+    hosts: [prod, gateway, backup].map(({ id, host, name, user, port, tags }) => ({
+      hostId: id,
+      host,
+      name,
+      user,
+      port,
+      tags,
+      groupId: id === gateway.id && !moveNeighbour ? "other" : "group",
+      pinned: false,
+    })),
   };
   fake.data.set("ssh.hosts.directory", directory);
   await act(() => root.render(<SshModule />));
@@ -161,7 +203,9 @@ test.each([false, true])("SSH 窄屏返回保留目录节点与同组焦点，�
       node.click();
     });
   const byName = (name: string) => {
-    const button = [...container.querySelectorAll("button")].find((node) => (node.getAttribute("aria-label") ?? node.textContent)?.trim() === name);
+    const button = [...container.querySelectorAll("button")].find(
+      (node) => (node.getAttribute("aria-label") ?? node.textContent)?.trim() === name,
+    );
     if (!button) throw new Error(`找不到按钮「${name}」`);
     return button;
   };
@@ -193,7 +237,12 @@ test.each([false, true])("SSH 窄屏返回保留目录节点与同组焦点，�
   expect(master.scrollTop).toBe(180);
   expect(document.activeElement).toBe(row);
   await click(row);
-  const latest = moveNeighbour ? { ...directory, hosts: directory.hosts.map((entry) => (entry.hostId === gateway.id ? { ...entry, groupId: "other" } : entry)) } : directory;
+  const latest = moveNeighbour
+    ? {
+        ...directory,
+        hosts: directory.hosts.map((entry) => (entry.hostId === gateway.id ? { ...entry, groupId: "other" } : entry)),
+      }
+    : directory;
   if (moveNeighbour) {
     fake.data.set("ssh.hosts.directory", latest);
     await act(() => root.render(<SshModule />));
@@ -201,7 +250,10 @@ test.each([false, true])("SSH 窄屏返回保留目录节点与同组焦点，�
   }
   const remove = async (remaining: Host[]) => {
     fake.data.set("ssh.hosts.list", remaining);
-    fake.data.set("ssh.hosts.directory", { ...latest, hosts: latest.hosts.filter(({ hostId }) => remaining.some(({ id }) => id === hostId)) });
+    fake.data.set("ssh.hosts.directory", {
+      ...latest,
+      hosts: latest.hosts.filter(({ hostId }) => remaining.some(({ id }) => id === hostId)),
+    });
     await act(() => root.render(<SshModule />));
   };
   await remove([gateway, backup]);
@@ -211,7 +263,16 @@ test.each([false, true])("SSH 窄屏返回保留目录节点与同组焦点，�
   expect(document.activeElement).toBe(next);
   await click(next);
   const newcomer = makeHost("new", "新同组主机");
-  latest.hosts.push({ hostId: newcomer.id, host: newcomer.host, name: newcomer.name, user: newcomer.user, port: newcomer.port, tags: newcomer.tags, groupId: "group", pinned: false });
+  latest.hosts.push({
+    hostId: newcomer.id,
+    host: newcomer.host,
+    name: newcomer.name,
+    user: newcomer.user,
+    port: newcomer.port,
+    tags: newcomer.tags,
+    groupId: "group",
+    pinned: false,
+  });
   await remove([gateway, newcomer]);
   const replacement = master.querySelector<HTMLButtonElement>('[aria-label="打开主机详情 新同组主机"]')!;
   expect(document.activeElement).toBe(replacement);
@@ -252,7 +313,11 @@ test("新建主机关闭后恢复非敏感部分，密码清空且成功保存�
   expect(fake.call).not.toHaveBeenCalled();
   await open();
   await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="ssh-host-save"]')!.click());
-  expect(fake.call).toHaveBeenCalledWith("ssh.hosts.configure", expect.objectContaining({ name: "草稿主机", port: 2222, credentials: [] }), { write: true });
+  expect(fake.call).toHaveBeenCalledWith(
+    "ssh.hosts.configure",
+    expect.objectContaining({ name: "草稿主机", port: 2222, credentials: [] }),
+    { write: true },
+  );
   await open();
   expect(input('[name="name"]').value).toBe("");
 });

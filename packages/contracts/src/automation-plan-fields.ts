@@ -69,7 +69,12 @@ const numberField = field.extend({
 });
 
 export const PlanFieldSchema = z
-  .discriminatedUnion("kind", [field.extend({ kind: z.enum(["text", "boolean", "instant", "time", "date", "weekdays"]) }), numberField, enumField, field.extend({ kind: z.literal("object"), selectorId: automationId })])
+  .discriminatedUnion("kind", [
+    field.extend({ kind: z.enum(["text", "boolean", "instant", "time", "date", "weekdays"]) }),
+    numberField,
+    enumField,
+    field.extend({ kind: z.literal("object"), selectorId: automationId }),
+  ])
   .superRefine((value, context) => {
     if (value.kind === "number" && value.min !== undefined && value.max !== undefined && value.min > value.max) {
       context.addIssue({ code: "custom", path: ["max"], message: "最大值不能小于最小值" });

@@ -41,7 +41,8 @@ export type UxMotionTraceEvent = {
 export function readUxMotionTrace(file: string, wheel?: boolean) {
   const source = readFileSync(file, "utf8");
   const hasWheel = wheel ?? source.includes('"wheel"');
-  return (JSON.parse(hasWheel ? preserveWheelIds(source) : source) as { traceEvents: UxMotionTraceEvent[] }).traceEvents;
+  return (JSON.parse(hasWheel ? preserveWheelIds(source) : source) as { traceEvents: UxMotionTraceEvent[] })
+    .traceEvents;
 }
 
 // The regular motion helper records filmstrips. This measured pass also needs
@@ -50,16 +51,21 @@ export async function traceUxMotion(page: Page, file: string, run: () => Promise
   const cdp = await page.context().newCDPSession(page);
   try {
     await cdp.send("Tracing.start", {
-      categories: "devtools.timeline,disabled-by-default-devtools.timeline,disabled-by-default-devtools.timeline.frame,blink.user_timing,latency",
+      categories:
+        "devtools.timeline,disabled-by-default-devtools.timeline,disabled-by-default-devtools.timeline.frame,blink.user_timing,latency",
       transferMode: "ReturnAsStream",
     });
     try {
       await run();
       // Allow the final frame's asynchronous presentation feedback to reach the trace.
-      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      await page.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+      );
     } finally {
       const complete = new Promise<string>((resolve, reject) => {
-        cdp.once("Tracing.tracingComplete", ({ stream }) => (stream ? resolve(stream) : reject(new Error("Chromium trace 未返回数据流"))));
+        cdp.once("Tracing.tracingComplete", ({ stream }) =>
+          stream ? resolve(stream) : reject(new Error("Chromium trace 未返回数据流")),
+        );
       });
       await cdp.send("Tracing.end");
       const handle = await complete;
@@ -84,14 +90,21 @@ export async function traceUxMotion(page: Page, file: string, run: () => Promise
 }
 
 export const uxMotionRepetitions = 20;
-export const uxMotionBudget = { feedbackP95Ms: 100, slowFrame60HzMs: 33.4, frame120HzMs: 8.3, slowFramesPct: 5, longTaskMs: 50 };
+export const uxMotionBudget = {
+  feedbackP95Ms: 100,
+  slowFrame60HzMs: 33.4,
+  frame120HzMs: 8.3,
+  slowFramesPct: 5,
+  longTaskMs: 50,
+};
 export const uxMotionActionPairs = new Map([
   ["command-palette", ["palette-open", "palette-escape"]],
   ["command-palette-reverse", ["palette-reverse-open", "palette-reverse-escape"]],
   ["command-palette-reduced", ["palette-reduced-open", "palette-reduced-escape"]],
   ["ledger-chart-period-change", ["ledger-chart-period-february", "ledger-chart-period-january"]],
 ]);
-export const percentile = (values: number[], rank: number) => [...values].sort((a, b) => a - b)[Math.ceil(values.length * rank) - 1] ?? null;
+export const percentile = (values: number[], rank: number) =>
+  [...values].sort((a, b) => a - b)[Math.ceil(values.length * rank) - 1] ?? null;
 
 type Event = UxMotionTraceEvent;
 export type UxMotionStep = {
@@ -103,13 +116,20 @@ export type UxMotionStep = {
 };
 const sameThread = (left: Event, right: Event) => left.pid === right.pid && left.tid === right.tid;
 const contains = (event: Event, ts: number) => event.ts <= ts && ts <= event.ts + (event.dur ?? 0);
-const validFrame = (event: Event) => Boolean(event.args?.id && event.args.begin_frame_id?.source_id && event.args.begin_frame_id.sequence_number);
+const validFrame = (event: Event) =>
+  Boolean(event.args?.id && event.args.begin_frame_id?.source_id && event.args.begin_frame_id.sequence_number);
 const missing = (status: string) => ({ status, inputToPresentationMs: null });
 
 // Event Timing measures the next paint, which can precede the first frame showing the requested state.
 function eventPresentation(input: Event, type: string, events: Event[], feedbackTs: number) {
   if (type === "wheel") return missing("wheel-not-event-timing");
-  const origins = events.filter(({ name, ts, args }) => name === "EventTiming" && args?.data?.type === type && Boolean(args.data.interactionId) && Math.abs(ts - input.ts) <= 150);
+  const origins = events.filter(
+    ({ name, ts, args }) =>
+      name === "EventTiming" &&
+      args?.data?.type === type &&
+      Boolean(args.data.interactionId) &&
+      Math.abs(ts - input.ts) <= 150,
+  );
   if (origins.length !== 1) return missing(origins.length ? "event-timing-ambiguous" : "event-timing-missing");
   const origin = origins[0]!;
   const duration = origin.args?.data?.duration;
@@ -121,9 +141,15 @@ function eventPresentation(input: Event, type: string, events: Event[], feedback
   const explicit = atEnd.filter(
     (event) =>
       (created && event.name === "EventPresentation") ||
-      (event.name === "AnimationFrame::Presentation" && validFrame(event) && events.some((frame) => frame.name === "AnimationFrame" && frame.ph === "b" && frame.args?.id === event.args?.id && frame.ts <= end)),
+      (event.name === "AnimationFrame::Presentation" &&
+        validFrame(event) &&
+        events.some(
+          (frame) =>
+            frame.name === "AnimationFrame" && frame.ph === "b" && frame.args?.id === event.args?.id && frame.ts <= end,
+        )),
   );
-  if (new Set(explicit.map((event) => event.ts)).size !== 1) return missing(explicit.length ? "event-presentation-ambiguous" : "event-presentation-missing");
+  if (new Set(explicit.map((event) => event.ts)).size !== 1)
+    return missing(explicit.length ? "event-presentation-ambiguous" : "event-presentation-missing");
   const presented = explicit[0]!;
   return {
     status: "presented",
@@ -138,31 +164,84 @@ function eventPresentation(input: Event, type: string, events: Event[], feedback
 
 // Chromium reuses the async track id across renders. The enclosing AnimationFrame's args.id
 // identifies the exact frame, even when its presentation arrives after the next render.
-function feedbackPresentation(input: Event, type: string, events: Event[], feedbackTs: number, toleranceUs: number, wheel?: { resolve: ReturnType<typeof indexWheelTrace>; settled: Event }) {
+function feedbackPresentation(
+  input: Event,
+  type: string,
+  events: Event[],
+  feedbackTs: number,
+  toleranceUs: number,
+  wheel?: { resolve: ReturnType<typeof indexWheelTrace>; settled: Event },
+) {
   const callTime = input.args?.data?.callTime;
   if (callTime === undefined || callTime > feedbackTs + toleranceUs) return missing("input-call-time-missing-or-late");
-  const dispatch = events.filter((event) => event.name === "EventDispatch" && event.ph === "X" && event.args?.data?.type === type && contains(event, callTime));
+  const dispatch = events.filter(
+    (event) =>
+      event.name === "EventDispatch" &&
+      event.ph === "X" &&
+      event.args?.data?.type === type &&
+      contains(event, callTime),
+  );
   if (dispatch.length !== 1) return missing(dispatch.length ? "dispatch-ambiguous" : "dispatch-missing");
-  const callbacks = events.filter((event) => event.name === "FireAnimationFrame" && event.ph === "X" && event.ts >= callTime && event.ts <= feedbackTs + toleranceUs && event.ts + (event.dur ?? 0) >= feedbackTs - toleranceUs);
+  const callbacks = events.filter(
+    (event) =>
+      event.name === "FireAnimationFrame" &&
+      event.ph === "X" &&
+      event.ts >= callTime &&
+      event.ts <= feedbackTs + toleranceUs &&
+      event.ts + (event.dur ?? 0) >= feedbackTs - toleranceUs,
+  );
   if (!callbacks.length) return missing("feedback-raf-missing");
   const first = callbacks[0]!.ts;
   const last = callbacks.at(-1)!;
   const begin = events.findLast((event) => event.name === "AnimationFrame" && event.ph === "b" && event.ts <= first);
-  const render = events.findLast((event) => event.name === "AnimationFrame::Render" && event.ph === "b" && event.ts <= first);
-  const renderEnd = events.find((event) => event.name === "AnimationFrame::Render" && event.ph === "e" && event.ts >= (render?.ts ?? first));
-  const frameEnd = events.find((event) => event.name === "AnimationFrame" && event.ph === "e" && event.ts >= (begin?.ts ?? first));
-  if (!begin?.args?.id || !render || !renderEnd || !frameEnd || frameEnd.ts < renderEnd.ts || begin.ts > render.ts || renderEnd.ts < last.ts + (last.dur ?? 0)) return missing("feedback-render-missing-or-ambiguous");
+  const render = events.findLast(
+    (event) => event.name === "AnimationFrame::Render" && event.ph === "b" && event.ts <= first,
+  );
+  const renderEnd = events.find(
+    (event) => event.name === "AnimationFrame::Render" && event.ph === "e" && event.ts >= (render?.ts ?? first),
+  );
+  const frameEnd = events.find(
+    (event) => event.name === "AnimationFrame" && event.ph === "e" && event.ts >= (begin?.ts ?? first),
+  );
+  if (
+    !begin?.args?.id ||
+    !render ||
+    !renderEnd ||
+    !frameEnd ||
+    frameEnd.ts < renderEnd.ts ||
+    begin.ts > render.ts ||
+    renderEnd.ts < last.ts + (last.dur ?? 0)
+  )
+    return missing("feedback-render-missing-or-ambiguous");
   const frameId = begin.args.id;
-  if (events.filter((event) => event.name === "AnimationFrame" && event.ph === "b" && event.args?.id === frameId).length !== 1) return missing("frame-id-ambiguous");
-  const presents = events.filter((event) => event.name === "AnimationFrame::Presentation" && event.args?.id === frameId);
-  if (presents.length !== 1) return missing(presents.length ? "frame-presentation-ambiguous" : "frame-presentation-missing");
+  if (
+    events.filter((event) => event.name === "AnimationFrame" && event.ph === "b" && event.args?.id === frameId)
+      .length !== 1
+  )
+    return missing("frame-id-ambiguous");
+  const presents = events.filter(
+    (event) => event.name === "AnimationFrame::Presentation" && event.args?.id === frameId,
+  );
+  if (presents.length !== 1)
+    return missing(presents.length ? "frame-presentation-ambiguous" : "frame-presentation-missing");
   const presented = presents[0]!;
   const proof = validFrame(presented)
     ? { evidence: presented.name, beginFrame: presented.args!.begin_frame_id, presentationTsUs: presented.ts }
-    : wheel?.resolve({ input, dispatch: dispatch[0]!, callbacks, begin, render, renderEnd, frameEnd, presented, settled: wheel.settled });
+    : wheel?.resolve({
+        input,
+        dispatch: dispatch[0]!,
+        callbacks,
+        begin,
+        render,
+        renderEnd,
+        frameEnd,
+        presented,
+        settled: wheel.settled,
+      });
   if (!proof) return missing("frame-without-compositor-id");
   if (typeof proof === "string") return missing(proof);
-  if (proof.presentationTsUs < renderEnd.ts || proof.presentationTsUs < feedbackTs) return missing("presentation-before-feedback");
+  if (proof.presentationTsUs < renderEnd.ts || proof.presentationTsUs < feedbackTs)
+    return missing("presentation-before-feedback");
   return {
     status: "presented",
     ...proof,
@@ -182,7 +261,9 @@ function paletteMotion(input: Event, marks: Map<string, Event>, animations: Even
   if (!match) return null;
   const [, prefix, phase] = match;
   const requested = prefix === "palette-reverse" ? "reverse" : prefix === "palette-reduced" ? "reduced" : "normal";
-  const inputs = [...marks.values()].filter((m) => sameThread(input, m) && m.name.endsWith(":input")).sort((a, b) => a.ts - b.ts);
+  const inputs = [...marks.values()]
+    .filter((m) => sameThread(input, m) && m.name.endsWith(":input"))
+    .sort((a, b) => a.ts - b.ts);
   const index = inputs.indexOf(input) - (phase === "escape" ? 1 : 0);
   const open = inputs[index];
   const escape = inputs[index + 1];
@@ -207,10 +288,17 @@ function paletteMotion(input: Event, marks: Map<string, Event>, animations: Even
     return missingPair;
   const tracks = animations.filter((event) => sameThread(event, input) && event.ts >= open.ts && event.ts < next);
   const span = (node: string, property: string, closing = false) => {
-    const starts = tracks.filter((e) => e.ph === "b" && (closing ? e.ts >= dispatch : e.ts < dispatch) && e.args?.data?.nodeName === node && e.args.data.displayName === property);
+    const starts = tracks.filter(
+      (e) =>
+        e.ph === "b" &&
+        (closing ? e.ts >= dispatch : e.ts < dispatch) &&
+        e.args?.data?.nodeName === node &&
+        e.args.data.displayName === property,
+    );
     const begin = starts[0];
     const id = begin?.id2?.local;
-    if (starts.length !== 1 || !begin || !id || !begin.args?.data?.nodeId || begin.args.data.state !== "running") return null;
+    if (starts.length !== 1 || !begin || !id || !begin.args?.data?.nodeId || begin.args.data.state !== "running")
+      return null;
     const end = tracks.slice(tracks.indexOf(begin) + 1).find((e) => e.id2?.local === id && e.cat === begin.cat);
     if (end?.ph !== "e" || end.ts <= begin.ts) return null;
     return { id, nodeId: begin.args.data.nodeId, startUs: begin.ts, endUs: end.ts, state: begin.args.endData?.state };
@@ -220,9 +308,15 @@ function paletteMotion(input: Event, marks: Map<string, Event>, animations: Even
   const fade = span(surface, "opacity");
   const scale = span(surface, "scale");
   const exit = span("DIV class='shell-search-panel'", "opacity", true);
-  const spatial = tracks.some((e) => e.ph === "b" && (e.args?.data?.displayName === "shell-search-expand" || (e.args?.data?.nodeName === surface && e.args.data.displayName === "scale")));
+  const spatial = tracks.some(
+    (e) =>
+      e.ph === "b" &&
+      (e.args?.data?.displayName === "shell-search-expand" ||
+        (e.args?.data?.nodeName === surface && e.args.data.displayName === "scale")),
+  );
   const reversed = expansion && expansion.startUs < escape.ts && dispatch < expansion.endUs;
-  const completed = (animation: typeof expansion) => animation?.state === "finished" && animation.endUs <= openEnd.ts && openEnd.ts < escape.ts;
+  const completed = (animation: typeof expansion) =>
+    animation?.state === "finished" && animation.endUs <= openEnd.ts && openEnd.ts < escape.ts;
   let observed = "incomplete";
   if (reversed) observed = "reverse";
   else if (completed(fade) && !spatial) observed = "reduced";
@@ -231,7 +325,8 @@ function paletteMotion(input: Event, marks: Map<string, Event>, animations: Even
   return {
     requested,
     observed,
-    valid: observed === requested && openEnd.ts >= openThrough && exit?.state === "finished" && exit.endUs <= closeEnd.ts,
+    valid:
+      observed === requested && openEnd.ts >= openThrough && exit?.state === "finished" && exit.endUs <= closeEnd.ts,
     endUs: phase === "open" ? Math.max(openThrough, reversed ? closeEnd.ts : 0) : (exit?.endUs ?? 0),
     escapeUs: escape.ts,
     escapeFromOpenMs: (escape.ts - open.ts) / 1_000,
@@ -243,7 +338,13 @@ function paletteMotion(input: Event, marks: Map<string, Event>, animations: Even
   };
 }
 
-function ledgerMotion(step: UxMotionStep, input: Event, feedback: Event | undefined, end: Event, marks: Map<string, Event>) {
+function ledgerMotion(
+  step: UxMotionStep,
+  input: Event,
+  feedback: Event | undefined,
+  end: Event,
+  marks: Map<string, Event>,
+) {
   const direction = /^mo11:ledger-chart-period-(january|february):/.exec(step.mark)?.[1];
   if (!direction) return null;
   const rendered = marks.get(`${step.mark}:rendered`);
@@ -268,49 +369,85 @@ function ledgerMotion(step: UxMotionStep, input: Event, feedback: Event | undefi
     feedback.ts < finished.ts &&
     finished.ts <= end.ts,
   );
-  return { valid, renderedUs: rendered?.ts, finishedUs: finished?.ts, finishedMs: valid ? (finished!.ts - input.ts) / 1_000 : null };
+  return {
+    valid,
+    renderedUs: rendered?.ts,
+    finishedUs: finished?.ts,
+    finishedMs: valid ? (finished!.ts - input.ts) / 1_000 : null,
+  };
 }
 
 function rendererFrameWindow(start: Event, end: Event, events: Event[], feedbackTs?: number) {
-  const renders = events.filter((event) => event.name === "AnimationFrame::Render" && event.ph === "b").map((event) => event.ts);
+  const renders = events
+    .filter((event) => event.name === "AnimationFrame::Render" && event.ph === "b")
+    .map((event) => event.ts);
   const prior = renders.findLast((ts) => ts < start.ts);
   const inside = [...new Set(renders.filter((ts) => ts >= start.ts && ts <= end.ts))];
   const exit = feedbackTs === undefined;
   // The last pre-collapse render may be seconds away. Count only adjacent real renders
   // during exit, keeping the two partial intervals separate so they cannot dilute the ratio.
   const distinct = exit || prior === undefined ? inside : [prior, ...inside];
-  const edgesMs = inside.length ? [...(exit ? [(inside[0]! - start.ts) / 1_000] : []), (end.ts - inside.at(-1)!) / 1_000] : [];
+  const edgesMs = inside.length
+    ? [...(exit ? [(inside[0]! - start.ts) / 1_000] : []), (end.ts - inside.at(-1)!) / 1_000]
+    : [];
   const gapsMs = distinct.slice(1).map((ts, index) => (ts - distinct[index]!) / 1_000);
   const callbacks = events.filter((event) => event.name === "FireAnimationFrame" && event.ph === "X");
   const priorCallback = callbacks.findLast(({ ts }) => ts < start.ts);
-  const feedbackCallback = feedbackTs === undefined ? undefined : callbacks.find(({ ts, dur }) => ts >= start.ts && ts <= feedbackTs + 150 && ts + (dur ?? 0) >= feedbackTs - 150);
+  const feedbackCallback =
+    feedbackTs === undefined
+      ? undefined
+      : callbacks.find(
+          ({ ts, dur }) => ts >= start.ts && ts <= feedbackTs + 150 && ts + (dur ?? 0) >= feedbackTs - 150,
+        );
   return {
-    complete: exit ? inside.length >= 2 : prior !== undefined && inside.length > 0 && Boolean(priorCallback && feedbackCallback),
+    complete: exit
+      ? inside.length >= 2
+      : prior !== undefined && inside.length > 0 && Boolean(priorCallback && feedbackCallback),
     gapsMs,
     edgesMs,
     renderStartsUs: inside,
-    inputCrossingFrameGapMs: !exit && prior !== undefined && inside[0] !== undefined ? (inside[0] - prior) / 1_000 : null,
-    previousRafToFeedbackRafMs: priorCallback && feedbackCallback ? (feedbackCallback.ts - priorCallback.ts) / 1_000 : null,
+    inputCrossingFrameGapMs:
+      !exit && prior !== undefined && inside[0] !== undefined ? (inside[0] - prior) / 1_000 : null,
+    previousRafToFeedbackRafMs:
+      priorCallback && feedbackCallback ? (feedbackCallback.ts - priorCallback.ts) / 1_000 : null,
   };
 }
 
 function measureWindow(start: Event, end: Event, work: Event[], timings: Event[], feedbackTs?: number) {
   const range = work.filter(
-    (event) => event.pid === start.pid && (event.tid === start.tid || ["DrawFrame", "BeginFrame", "DroppedFrame"].includes(event.name)) && event.ts < end.ts && (event.ts >= start.ts || event.ts + (event.dur ?? 0) > start.ts),
+    (event) =>
+      event.pid === start.pid &&
+      (event.tid === start.tid || ["DrawFrame", "BeginFrame", "DroppedFrame"].includes(event.name)) &&
+      event.ts < end.ts &&
+      (event.ts >= start.ts || event.ts + (event.dur ?? 0) > start.ts),
   );
   const tasks = range.filter((event) => event.name === "RunTask" && event.ph === "X");
   const longTasks = tasks
     .filter((task) => (task.dur ?? 0) > uxMotionBudget.longTaskMs * 1_000)
     .map(({ ts, dur }) => {
       const gcUs = work
-        .filter((event) => sameThread(start, event) && ["MajorGC", "MinorGC"].includes(event.name) && event.ph === "X" && event.dur && event.ts >= ts && event.ts + event.dur <= ts + dur!)
+        .filter(
+          (event) =>
+            sameThread(start, event) &&
+            ["MajorGC", "MinorGC"].includes(event.name) &&
+            event.ph === "X" &&
+            event.dur &&
+            event.ts >= ts &&
+            event.ts + event.dur <= ts + dur!,
+        )
         .reduce((sum, event) => sum + event.dur!, 0);
-      return { startedMsFromWindow: (ts - start.ts) / 1_000, durationMs: dur! / 1_000, cause: gcUs / dur! >= 0.8 ? "gc" : "script-or-render" };
+      return {
+        startedMsFromWindow: (ts - start.ts) / 1_000,
+        durationMs: dur! / 1_000,
+        cause: gcUs / dur! >= 0.8 ? "gc" : "script-or-render",
+      };
     });
   const rendererTrace = range.filter((event) => !["RunTask", "MajorGC", "MinorGC"].includes(event.name));
   // Union nested style events and clip crossing work to [start, end). Keep full RunTask durations above.
   function cost(names: string[]) {
-    const entries = rendererTrace.filter((event) => names.includes(event.name) && event.ph === "X").sort((a, b) => a.ts - b.ts);
+    const entries = rendererTrace
+      .filter((event) => names.includes(event.name) && event.ph === "X")
+      .sort((a, b) => a.ts - b.ts);
     let through = start.ts;
     let us = 0;
     for (const { ts, dur } of entries) {
@@ -352,16 +489,45 @@ export function uxMotionWindows(file: string, hasWheel?: boolean) {
     if (marks.has(event.name)) throw new Error(`重复的采样标记 ${event.name}`);
     marks.set(event.name, event);
   }
-  const work = events.filter(({ name }) => ["Layout", "UpdateLayoutTree", "RecalculateStyles", "RecalculateStyle", "Paint", "DrawFrame", "BeginFrame", "DroppedFrame", "RunTask", "MajorGC", "MinorGC"].includes(name));
-  const animations = events.filter(({ name, ph }) => name === "Animation" && (ph === "b" || ph === "e")).sort((a, b) => a.ts - b.ts);
+  const work = events.filter(({ name }) =>
+    [
+      "Layout",
+      "UpdateLayoutTree",
+      "RecalculateStyles",
+      "RecalculateStyle",
+      "Paint",
+      "DrawFrame",
+      "BeginFrame",
+      "DroppedFrame",
+      "RunTask",
+      "MajorGC",
+      "MinorGC",
+    ].includes(name),
+  );
+  const animations = events
+    .filter(({ name, ph }) => name === "Animation" && (ph === "b" || ph === "e"))
+    .sort((a, b) => a.ts - b.ts);
   const timings = events
-    .filter(({ name }) => ["EventTiming", "EventCreation", "EventPresentation", "EventFallbackTime", "EventDispatch", "AnimationFrame::Presentation", "AnimationFrame", "AnimationFrame::Render", "FireAnimationFrame"].includes(name))
+    .filter(({ name }) =>
+      [
+        "EventTiming",
+        "EventCreation",
+        "EventPresentation",
+        "EventFallbackTime",
+        "EventDispatch",
+        "AnimationFrame::Presentation",
+        "AnimationFrame",
+        "AnimationFrame::Render",
+        "FireAnimationFrame",
+      ].includes(name),
+    )
     .sort((a, b) => a.ts - b.ts);
   return (step: UxMotionStep) => {
     const { mark, inputType, feedbackMs, departure } = step;
     const input = marks.get(`${mark}:input`);
     const end = marks.get(`${mark}:settled`);
-    if (!input || !end || !sameThread(input, end) || input.ts >= end.ts) throw new Error(`Chromium trace 缺少有效采样边界: ${mark}`);
+    if (!input || !end || !sameThread(input, end) || input.ts >= end.ts)
+      throw new Error(`Chromium trace 缺少有效采样边界: ${mark}`);
     const thread = timings.filter((event) => sameThread(input, event));
     const feedback = marks.get(`${mark}:feedback`);
     const feedbackTs = feedback?.ts ?? input.ts + feedbackMs * 1_000;
@@ -369,7 +535,14 @@ export function uxMotionWindows(file: string, hasWheel?: boolean) {
     const presentation =
       !feedback || !sameThread(input, feedback) || feedbackTs < input.ts || feedbackTs >= end.ts
         ? missing("feedback-mark-missing-or-invalid")
-        : feedbackPresentation(input, type, thread, feedbackTs, 0, type === "wheel" ? { resolve: (wheel ??= indexWheelTrace(events)), settled: end } : undefined);
+        : feedbackPresentation(
+            input,
+            type,
+            thread,
+            feedbackTs,
+            0,
+            type === "wheel" ? { resolve: (wheel ??= indexWheelTrace(events)), settled: end } : undefined,
+          );
     const palette = paletteMotion(input, marks, animations);
     const ledger = ledgerMotion(step, input, feedback, end, marks);
     // Keep the original DOM boundary. Only a proven business frame can extend it,
@@ -392,7 +565,13 @@ export function uxMotionWindows(file: string, hasWheel?: boolean) {
       start.ts <= animated.ts &&
       animated.ts < finished.ts &&
       finished.ts <= removed.ts
-        ? { ...measureWindow(start, removed, work, thread), animatedUs: animated.ts, finishedUs: finished.ts, startFromInputMs: (start.ts - input.ts) / 1_000, removedFromInputMs: (removed.ts - input.ts) / 1_000 }
+        ? {
+            ...measureWindow(start, removed, work, thread),
+            animatedUs: animated.ts,
+            finishedUs: finished.ts,
+            startFromInputMs: (start.ts - input.ts) / 1_000,
+            removedFromInputMs: (removed.ts - input.ts) / 1_000,
+          }
         : null;
     return {
       ...measureWindow(input, windowEnd, work, thread, feedbackTs),
@@ -416,7 +595,11 @@ function summarizeWindows(rows: WindowMetrics[], refreshBand: number | null) {
   const complete = rows.length === uxMotionRepetitions && frameWindowsObserved === rows.length && frames.length > 0;
   const slow = (limit: number) => frames.filter((gap) => gap > limit).length;
   const slow60 = slow(uxMotionBudget.slowFrame60HzMs);
-  const boundaryGapsOverBudget = complete && refreshBand !== null ? edges.filter((ms) => ms > (refreshBand === 60 ? uxMotionBudget.slowFrame60HzMs : uxMotionBudget.frame120HzMs)).length : null;
+  const boundaryGapsOverBudget =
+    complete && refreshBand !== null
+      ? edges.filter((ms) => ms > (refreshBand === 60 ? uxMotionBudget.slowFrame60HzMs : uxMotionBudget.frame120HzMs))
+          .length
+      : null;
   const total = (key: keyof WindowMetrics["traceWork"]) => rows.reduce((sum, row) => sum + row.traceWork[key], 0);
   const tasks = rows.flatMap((row) => row.longTasks);
   return {
@@ -426,8 +609,12 @@ function summarizeWindows(rows: WindowMetrics[], refreshBand: number | null) {
     boundaryGapsOverBudget,
     slowFrameCount60Hz: refreshBand === 60 && complete ? slow60 : null,
     slowFrames60HzPct: refreshBand === 60 && complete ? (100 * slow60) / frames.length : null,
-    slowFramesWithBoundary60HzPct: refreshBand === 60 && boundaryGapsOverBudget !== null ? (100 * (slow60 + boundaryGapsOverBudget)) / (frames.length + boundaryGapsOverBudget) : null,
-    framesOver8_3MsAt120HzPct: refreshBand === 120 && complete ? (100 * slow(uxMotionBudget.frame120HzMs)) / frames.length : null,
+    slowFramesWithBoundary60HzPct:
+      refreshBand === 60 && boundaryGapsOverBudget !== null
+        ? (100 * (slow60 + boundaryGapsOverBudget)) / (frames.length + boundaryGapsOverBudget)
+        : null,
+    framesOver8_3MsAt120HzPct:
+      refreshBand === 120 && complete ? (100 * slow(uxMotionBudget.frame120HzMs)) / frames.length : null,
     traceWork: {
       layoutCount: total("layoutCount"),
       layoutMs: total("layoutMs"),
@@ -445,14 +632,25 @@ function summarizePresentation(results: { status: string; inputToPresentationMs:
   const presented = results.flatMap((result) => result.inputToPresentationMs ?? []);
   const missingByReason: Record<string, number> = {};
   for (const result of results) {
-    if (result.inputToPresentationMs === null) missingByReason[result.status] = (missingByReason[result.status] ?? 0) + 1;
+    if (result.inputToPresentationMs === null)
+      missingByReason[result.status] = (missingByReason[result.status] ?? 0) + 1;
   }
   const complete = results.length === uxMotionRepetitions && presented.length === results.length;
   const p95Ms = complete ? percentile(presented, 0.95) : null;
-  return { observed: presented.length, expected: uxMotionRepetitions, missingByReason, p95Ms, budgetMet: p95Ms === null ? null : p95Ms <= uxMotionBudget.feedbackP95Ms };
+  return {
+    observed: presented.length,
+    expected: uxMotionRepetitions,
+    missingByReason,
+    p95Ms,
+    budgetMet: p95Ms === null ? null : p95Ms <= uxMotionBudget.feedbackP95Ms,
+  };
 }
 
-export function summarizeUxMotionActions<T extends UxMotionStep>(tracePath: string, samples: T[], refreshBand: number | null) {
+export function summarizeUxMotionActions<T extends UxMotionStep>(
+  tracePath: string,
+  samples: T[],
+  refreshBand: number | null,
+) {
   const readWindow = uxMotionWindows(
     tracePath,
     samples.some((step) => step.inputType === "wheel"),
@@ -461,7 +659,15 @@ export function summarizeUxMotionActions<T extends UxMotionStep>(tracePath: stri
   for (const step of samples) {
     const label = step.mark.split(":")[1]!;
     const rows = grouped.get(label) ?? [];
-    if (rows.some((row) => row.mark === step.mark || row.inputType !== step.inputType || (step.departure && row.departure === step.departure))) throw new Error(`采样重复或输入类型不一致 ${step.mark}`);
+    if (
+      rows.some(
+        (row) =>
+          row.mark === step.mark ||
+          row.inputType !== step.inputType ||
+          (step.departure && row.departure === step.departure),
+      )
+    )
+      throw new Error(`采样重复或输入类型不一致 ${step.mark}`);
     rows.push({ ...step, ...readWindow(step) });
     grouped.set(label, rows);
   }
@@ -473,12 +679,15 @@ export function summarizeUxMotionActions<T extends UxMotionStep>(tracePath: stri
       samples: rows,
       ...summarizeWindows(rows, refreshBand),
       extendedWindows: rows.filter((row) => row.endUs > row.settledUs).length,
-      motionProofFailures: rows.filter((row) => row.palette?.valid === false || row.ledger?.valid === false).map((row) => row.mark),
+      motionProofFailures: rows
+        .filter((row) => row.palette?.valid === false || row.ledger?.valid === false)
+        .map((row) => row.mark),
       durationP95Ms: percentile(
         rows.map((row) => row.durationMs),
         0.95,
       ),
-      chartFinishedP95Ms: finishes.length === uxMotionRepetitions && finishes.length === rows.length ? percentile(finishes, 0.95) : null,
+      chartFinishedP95Ms:
+        finishes.length === uxMotionRepetitions && finishes.length === rows.length ? percentile(finishes, 0.95) : null,
       inputCrossingFrameP95Ms: percentile(
         rows.flatMap((row) => row.frameWindow.inputCrossingFrameGapMs ?? []),
         0.95,

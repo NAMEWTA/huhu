@@ -22,14 +22,23 @@ const tls = {
 };
 
 type Auth = { revision: string | null; state: string };
-type SyncState = { name: string; detail: string; pausedReason: string | null; authPause?: { source: string; target: string; revision: string | null; reason: string } };
+type SyncState = {
+  name: string;
+  detail: string;
+  pausedReason: string | null;
+  authPause?: { source: string; target: string; revision: string | null; reason: string };
+};
 const roots: string[] = [];
 const engines: Array<{ engine: RunningEngine; client: EngineClient }> = [];
 const servers: ReturnType<typeof createServer>[] = [];
 const cgis = new Set<ReturnType<typeof spawn>>();
 
 function git(dir: string, ...args: string[]) {
-  return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  return execFileSync("git", ["-C", dir, ...args], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
+  });
 }
 
 async function fixture() {
@@ -46,13 +55,22 @@ async function fixture() {
   git(vaultPath, "init", "--quiet", "--initial-branch=main");
   for (const name of ["a.git", "b.git"]) git(remoteRoot, "init", "--bare", "--quiet", "--initial-branch=main", name);
   seedPluginPreferences(vaultPath, { versioning: true, safe: true });
-  const engine = await boot({ vaultPath, desktopUserData: profile, moduleCredentialProtection: new TestProtection(profile), create: true });
+  const engine = await boot({
+    vaultPath,
+    desktopUserData: profile,
+    moduleCredentialProtection: new TestProtection(profile),
+    create: true,
+  });
   const client = clientFor(engine);
   return { root, vaultPath, profile, remoteRoot, engine, client, privateGitConfig };
 }
 
 function clientFor(engine: RunningEngine) {
-  const client = new EngineClient({ baseUrl: `http://127.0.0.1:${engine.port}`, host: { kind: "desktop" as const, token: engine.rendererToken }, vaultId: engine.vault.id });
+  const client = new EngineClient({
+    baseUrl: `http://127.0.0.1:${engine.port}`,
+    host: { kind: "desktop" as const, token: engine.rendererToken },
+    vaultId: engine.vault.id,
+  });
   engines.push({ engine, client });
   return client;
 }
@@ -123,7 +141,9 @@ async function remote(root: string, username: string, token: string, tls?: { cer
     if (afterAuth) return afterAuth(req, res);
     runBackend(root, req, res, url);
   };
-  const server = tls ? createHttpsServer({ cert: readFileSync(tls.cert), key: readFileSync(tls.key) }, handle) : createServer(handle);
+  const server = tls
+    ? createHttpsServer({ cert: readFileSync(tls.cert), key: readFileSync(tls.key) }, handle)
+    : createServer(handle);
   servers.push(server);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -148,7 +168,18 @@ function event() {
 function seedDivergedRemote(live: Awaited<ReturnType<typeof fixture>>) {
   const repository = path.join(live.remoteRoot, "a.git");
   const peer = path.join(live.root, "peer");
-  const commit = (directory: string) => git(directory, "-c", "user.name=Fixture", "-c", "user.email=fixture@localhost", "commit", "--quiet", "-m", "Synthetic sync fixture");
+  const commit = (directory: string) =>
+    git(
+      directory,
+      "-c",
+      "user.name=Fixture",
+      "-c",
+      "user.email=fixture@localhost",
+      "commit",
+      "--quiet",
+      "-m",
+      "Synthetic sync fixture",
+    );
   writeFileSync(path.join(live.vaultPath, "base.md"), "common fixture");
   git(live.vaultPath, "add", "--", "base.md");
   commit(live.vaultPath);
@@ -174,13 +205,26 @@ engineTest(
     const endpoint = await remote(live.remoteRoot, user, accepted, tls);
     const target = `${endpoint.base}/a.git`;
     const status = () => live.client.call<SyncState>("sync.status");
-    const save = (expectedRevision: string | null, token: string) => live.client.call<Auth>("sync.auth.configure", { remote: target, expectedRevision, credential: { action: "replace", username: user, token } });
-    await live.client.call("sync.update", { remote: target, mode: "full", pullIntervalSec: 3600, pushIntervalSec: 3600 }, { write: true });
+    const save = (expectedRevision: string | null, token: string) =>
+      live.client.call<Auth>("sync.auth.configure", {
+        remote: target,
+        expectedRevision,
+        credential: { action: "replace", username: user, token },
+      });
+    await live.client.call(
+      "sync.update",
+      { remote: target, mode: "full", pullIntervalSec: 3600, pushIntervalSec: 3600 },
+      { write: true },
+    );
     const initial = await save(null, rejected);
     const config = await live.client.call<{ remote: string; mode: string; revision: string }>("sync.get");
     writeFileSync(path.join(live.vaultPath, "repair.md"), "P4.2 isolated repair fixture");
     expect(await capture(live.client.call("sync.run", { mode: "sync" }, { write: true }))).toBe("GIT_AUTH_FAILED");
-    expect(await status()).toMatchObject({ name: "auth-failed", pausedReason: "auth-failed", authPause: { source: "versioning", target, revision: initial.revision, reason: "remote-rejected" } });
+    expect(await status()).toMatchObject({
+      name: "auth-failed",
+      pausedReason: "auth-failed",
+      authPause: { source: "versioning", target, revision: initial.revision, reason: "remote-rejected" },
+    });
     expect(endpoint.seen.map((request) => request.auth)).toEqual(["none", "other"]);
     const before = endpoint.seen.length;
     const safe = randomUUID();
@@ -197,14 +241,26 @@ engineTest(
     expect(saved.state).toBe("configured");
     await expect.poll(async () => (await status()).pausedReason, { timeout: 20_000 }).toBeNull();
     expect(await status()).toMatchObject({ name: "idle" });
-    expect(await live.client.call("sync.get")).toMatchObject({ remote: config.remote, mode: config.mode, revision: config.revision });
+    expect(await live.client.call("sync.get")).toMatchObject({
+      remote: config.remote,
+      mode: config.mode,
+      revision: config.revision,
+    });
     expect(readFileSync(path.join(live.vaultPath, "incoming.md"), "utf8")).toBe("P4.2 isolated fetch fixture");
     expect(git(path.join(live.remoteRoot, "a.git"), "show", "main:repair.md")).toBe("P4.2 isolated repair fixture");
     const after = endpoint.seen.slice(before);
     expect(after).toHaveLength(7);
-    expect(after.filter((request) => request.path === "/a.git/info/refs" && request.auth === "correct").map((request) => request.service)).toEqual(["git-upload-pack", "git-receive-pack"]);
-    expect(after.filter((request) => request.path === "/a.git/git-upload-pack" && request.auth === "correct")).toHaveLength(2);
-    expect(after.filter((request) => request.path === "/a.git/git-receive-pack" && request.auth === "correct")).toHaveLength(1);
+    expect(
+      after
+        .filter((request) => request.path === "/a.git/info/refs" && request.auth === "correct")
+        .map((request) => request.service),
+    ).toEqual(["git-upload-pack", "git-receive-pack"]);
+    expect(
+      after.filter((request) => request.path === "/a.git/git-upload-pack" && request.auth === "correct"),
+    ).toHaveLength(2);
+    expect(
+      after.filter((request) => request.path === "/a.git/git-receive-pack" && request.auth === "correct"),
+    ).toHaveLength(1);
     expect(await capture(save(initial.revision, rejected))).toBe("VERSION_CONFLICT");
     await delay(300);
     expect(endpoint.seen).toHaveLength(before + after.length);
@@ -220,9 +276,14 @@ engineTest(
     const endpoint = await remote(live.remoteRoot, user, randomUUID());
     const a = `${endpoint.base}/a.git`;
     const b = `${endpoint.base}/b.git`;
-    const select = (remote: string) => live.client.call("sync.update", { remote, mode: "follow", pullIntervalSec: 3600 }, { write: true });
+    const select = (remote: string) =>
+      live.client.call("sync.update", { remote, mode: "follow", pullIntervalSec: 3600 }, { write: true });
     const configure = (remote: string, expectedRevision: string | null, action: "replace" | "keep") =>
-      live.client.call<Auth>("sync.auth.configure", { remote, expectedRevision, credential: action === "keep" ? { action } : { action, username: user, token: randomUUID() } });
+      live.client.call<Auth>("sync.auth.configure", {
+        remote,
+        expectedRevision,
+        credential: action === "keep" ? { action } : { action, username: user, token: randomUUID() },
+      });
     const pull = (client = live.client) => client.call("sync.run", { mode: "pull" }, { write: true });
     const status = (client = live.client) => client.call<SyncState>("sync.status");
 
@@ -243,19 +304,37 @@ engineTest(
     expect(endpoint.seen).toHaveLength(4);
     const retry = await configure(b, kept.revision, "replace");
     await expect.poll(async () => (await status()).authPause?.revision, { timeout: 15_000 }).toBe(retry.revision);
-    expect(await status()).toMatchObject({ pausedReason: "auth-failed", authPause: { target: b, reason: "remote-rejected" } });
+    expect(await status()).toMatchObject({
+      pausedReason: "auth-failed",
+      authPause: { target: b, reason: "remote-rejected" },
+    });
     expect(endpoint.seen.slice(4)).toEqual([
       { path: "/b.git/info/refs", service: "git-upload-pack", auth: "none" },
       { path: "/b.git/info/refs", service: "git-upload-pack", auth: "other" },
     ]);
 
-    const readonly = clientFor(await boot({ vaultPath: live.vaultPath, desktopUserData: live.profile, moduleCredentialProtection: new TestProtection(live.profile), readOnly: true }));
+    const readonly = clientFor(
+      await boot({
+        vaultPath: live.vaultPath,
+        desktopUserData: live.profile,
+        moduleCredentialProtection: new TestProtection(live.profile),
+        readOnly: true,
+      }),
+    );
     const gitConfig = path.join(live.vaultPath, ".git", "config");
     const before = readFileSync(gitConfig);
     expect(await status(readonly)).toMatchObject({ name: "read-only", detail: "Vault 以只读方式打开" });
     expect(await capture(readonly.call("sync.preview", {}, { write: true }))).toBe("READ_ONLY_VAULT");
     expect(await capture(pull(readonly))).toBe("READ_ONLY_VAULT");
-    expect(await capture(readonly.call("sync.auth.configure", { remote: b, expectedRevision: retry.revision, credential: { action: "replace", username: user, token: randomUUID() } }))).toBe("READ_ONLY_VAULT");
+    expect(
+      await capture(
+        readonly.call("sync.auth.configure", {
+          remote: b,
+          expectedRevision: retry.revision,
+          credential: { action: "replace", username: user, token: randomUUID() },
+        }),
+      ),
+    ).toBe("READ_ONLY_VAULT");
     expect(readFileSync(gitConfig)).toEqual(before);
     expect(endpoint.seen).toHaveLength(6);
   },
@@ -270,7 +349,11 @@ afterEach(async () => {
         const current = await client.call<Auth>("sync.auth.get").catch(() => null);
         if (current?.revision && engine.moduleCredentialHost && !engine.vault.readOnly) {
           const { remote } = await client.call<{ remote: string }>("sync.get");
-          await client.call("sync.auth.configure", { remote, expectedRevision: current.revision, credential: { action: "clear" } });
+          await client.call("sync.auth.configure", {
+            remote,
+            expectedRevision: current.revision,
+            credential: { action: "clear" },
+          });
         }
       } finally {
         await engine.shutdown();
@@ -299,7 +382,11 @@ test("HTTP 目标归一化端口和仓库，并拒绝 URL 内嵌认证材料与�
   expect(httpTarget("HTTPS://EXAMPLE.INVALID:443/team/%72epo.git/")).toBe("https://example.invalid/team/repo.git");
   expect(httpTarget("https://example.invalid:8443/team/repo.git")).toBe("https://example.invalid:8443/team/repo.git");
   expect(httpTarget("ssh://git@127.0.0.1/fixture.git")).toBeNull();
-  for (const invalid of ["https://fixture@127.0.0.1/fixture.git", "https://127.0.0.1/fixture.git?fixture=value", "https://127.0.0.1/a%2Fb.git"]) {
+  for (const invalid of [
+    "https://fixture@127.0.0.1/fixture.git",
+    "https://127.0.0.1/fixture.git?fixture=value",
+    "https://127.0.0.1/a%2Fb.git",
+  ]) {
     expect(() => httpTarget(invalid)).toThrow();
   }
 });
@@ -318,25 +405,50 @@ engineTest(
     const status = () => live.client.call<SyncState>("sync.status");
     const readAuth = () => live.client.call<Auth>("sync.auth.get");
     const pull = () => live.client.call("sync.run", { mode: "pull" }, { write: true });
-    const configure = (expectedRevision: string | null, value = token) => live.client.call<Auth>("sync.auth.configure", { remote: config.remote, expectedRevision, credential: { action: "replace", username: user, token: value } });
+    const configure = (expectedRevision: string | null, value = token) =>
+      live.client.call<Auth>("sync.auth.configure", {
+        remote: config.remote,
+        expectedRevision,
+        credential: { action: "replace", username: user, token: value },
+      });
 
     await live.client.call("safe.setup", { password: safePassword });
-    const legacy = await writeLegacyItem(live.vaultPath, { masterPassword: safePassword, value: previousValue, type: "token", allowedModules: ["versioning"] });
+    const legacy = await writeLegacyItem(live.vaultPath, {
+      masterPassword: safePassword,
+      value: previousValue,
+      type: "token",
+      allowedModules: ["versioning"],
+    });
     const reference = legacy.reference;
     const originalLegacy = [readFileSync(legacy.metadataPath), readFileSync(legacy.sealedPath)];
     const configDir = path.join(live.vaultPath, ".huhu", "sync");
     const configFile = path.join(configDir, "config.json");
     mkdirSync(configDir, { recursive: true });
-    writeFileSync(configFile, JSON.stringify({ remote: config.remote, branch: config.branch, credential: reference, credentialUser: previousUser }));
+    writeFileSync(
+      configFile,
+      JSON.stringify({
+        remote: config.remote,
+        branch: config.branch,
+        credential: reference,
+        credentialUser: previousUser,
+      }),
+    );
     await live.client.call("sync.update", { mode: "follow", pullIntervalSec: 3600 }, { write: true });
     expect(await live.client.call("sync.get")).toMatchObject(config);
     expect(await readAuth()).toEqual({ revision: null, state: "needs-reconfiguration" });
     expect(await status()).toMatchObject({ name: "auth-failed", detail: expect.stringContaining("重新配置") });
-    expect(await capture(live.client.call("sync.update", { credential: reference, credentialUser: previousUser }, { write: true }))).toBe("INVALID_INPUT");
+    expect(
+      await capture(
+        live.client.call("sync.update", { credential: reference, credentialUser: previousUser }, { write: true }),
+      ),
+    ).toBe("INVALID_INPUT");
     expect(await capture(live.client.call("sync.preview", {}, { write: true }))).toBe("GIT_AUTH_FAILED");
     const failed = await pull().catch((error: CapabilityError) => error);
     expect(failed).toMatchObject({ code: "GIT_AUTH_FAILED", details: { reason: "needs-reconfiguration" } });
-    expect(await status()).toMatchObject({ pausedReason: "auth-failed", authPause: { source: "versioning", target: config.remote, revision: null, reason: "needs-reconfiguration" } });
+    expect(await status()).toMatchObject({
+      pausedReason: "auth-failed",
+      authPause: { source: "versioning", target: config.remote, revision: null, reason: "needs-reconfiguration" },
+    });
     for (const secret of [reference, previousUser, previousValue]) {
       const visible = JSON.stringify([await live.client.call("sync.get"), await readAuth(), await status(), failed]);
       expect(visible.includes(secret)).toBe(false);
@@ -352,7 +464,12 @@ engineTest(
     expect(JSON.parse(readFileSync(configFile, "utf8"))).toEqual({
       remote: config.remote,
       branch: config.branch,
-      exclude: ["/.huhu/knowledge/wiki/*/memories/", "/.huhu/knowledge/evidence/", "/.huhu/knowledge/wiki/*/MEMORY.md", "/.huhu/knowledge/skill-drafts/"],
+      exclude: [
+        "/.huhu/knowledge/wiki/*/memories/",
+        "/.huhu/knowledge/evidence/",
+        "/.huhu/knowledge/wiki/*/MEMORY.md",
+        "/.huhu/knowledge/skill-drafts/",
+      ],
       authReconfigurationRequired: true,
     });
 
@@ -360,12 +477,18 @@ engineTest(
     expect(saved.state).toBe("configured");
     await expect.poll(async () => (await status()).pausedReason, { timeout: 15_000 }).toBeNull();
     expect((await status()).name).toBe("idle");
-    expect(endpoint.seen.filter((request) => request.auth === "correct" && request.path.endsWith("/info/refs")).map((request) => request.service)).toEqual(["git-upload-pack"]);
+    expect(
+      endpoint.seen
+        .filter((request) => request.auth === "correct" && request.path.endsWith("/info/refs"))
+        .map((request) => request.service),
+    ).toEqual(["git-upload-pack"]);
     expect(endpoint.seen.some((request) => request.auth === "other")).toBe(false);
 
     const requests = endpoint.seen.length;
     expect(await capture(configure(null))).toBe("VERSION_CONFLICT");
-    const protection = vi.spyOn(live.engine.moduleCredentialHost!.protection, "read").mockRejectedValue(new LocalProtectionError("unavailable"));
+    const protection = vi
+      .spyOn(live.engine.moduleCredentialHost!.protection, "read")
+      .mockRejectedValue(new LocalProtectionError("unavailable"));
     try {
       expect(await readAuth()).toEqual({ ...saved, state: "temporarily-unavailable" });
       expect(await capture(configure(saved.revision, `failed-${randomUUID()}`))).toBe("GIT_AUTH_FAILED");
@@ -389,13 +512,21 @@ engineTest(
     const a = await remote(live.remoteRoot, user, token);
     const b = await remote(live.remoteRoot, user, token);
     const choose = (remote: string) => live.client.call("sync.update", { remote }, { write: true });
-    const configure = (remote: string, expectedRevision: string | null) => live.client.call<Auth>("sync.auth.configure", { remote, expectedRevision, credential: { action: "replace", username: user, token } });
+    const configure = (remote: string, expectedRevision: string | null) =>
+      live.client.call<Auth>("sync.auth.configure", {
+        remote,
+        expectedRevision,
+        credential: { action: "replace", username: user, token },
+      });
     const operation = (mode: "pull" | "push") => live.client.call("sync.run", { mode }, { write: true });
     const first = `${a.base}/a.git`;
     const helperStore = path.join(live.root, "git-credentials");
     const helperContents = `${a.base.replace("://", "://stale:helper-fixture@")}\n`;
     writeFileSync(helperStore, helperContents);
-    writeFileSync(live.privateGitConfig, `[credential]\n\thelper = store --file="${helperStore.replaceAll("\\", "/")}"\n`);
+    writeFileSync(
+      live.privateGitConfig,
+      `[credential]\n\thelper = store --file="${helperStore.replaceAll("\\", "/")}"\n`,
+    );
     await choose(first);
     const setting = configure(first, null);
     expect(await capture(setting)).toBe("OK");
@@ -424,11 +555,24 @@ engineTest(
     expect(await capture(configure(`${b.base}/b.git`, saved.revision))).toBe("OK");
     expect(await capture(operation("push"))).toBe("OK");
     expect(b.seen.some((record) => record.auth === "correct")).toBe(true);
-    expect(git(path.join(live.remoteRoot, "b.git"), "ls-tree", "-r", "--name-only", "main").includes(".huhu/module-credentials/")).toBe(false);
+    expect(
+      git(path.join(live.remoteRoot, "b.git"), "ls-tree", "-r", "--name-only", "main").includes(
+        ".huhu/module-credentials/",
+      ),
+    ).toBe(false);
 
-    const body = JSON.stringify([await live.client.call("sync.get"), await live.client.call("sync.auth.get"), await live.client.call("capabilities.list")]);
+    const body = JSON.stringify([
+      await live.client.call("sync.get"),
+      await live.client.call("sync.auth.get"),
+      await live.client.call("capabilities.list"),
+    ]);
     expect([user, token].some((secret) => body.includes(secret))).toBe(false);
-    for (const file of [path.join(live.vaultPath, ".git", "config"), path.join(live.vaultPath, ".huhu", "sync", "config.json"), path.join(live.engine.vault.runtimeDir, "idempotency.ndjson"), live.privateGitConfig]) {
+    for (const file of [
+      path.join(live.vaultPath, ".git", "config"),
+      path.join(live.vaultPath, ".huhu", "sync", "config.json"),
+      path.join(live.engine.vault.runtimeDir, "idempotency.ndjson"),
+      live.privateGitConfig,
+    ]) {
       const bytes = readFileSync(file);
       expect([user, token].some((secret) => bytes.includes(secret))).toBe(false);
     }
@@ -455,17 +599,27 @@ engineTest(
     const saved = await live.client.call<Auth>("sync.auth.configure", input);
     const cli = new EngineClient({ ...live.client.endpoint, host: { kind: "desktop", token: live.engine.cliToken } });
     expect(await capture(cli.call("sync.auth.configure", input))).toBe("CAPABILITY_NOT_EXPOSED");
-    const web = await live.engine.dispatcher.call("web:fixture", { capability: "sync.auth.configure", input, requestId: randomUUID() });
+    const web = await live.engine.dispatcher.call("web:fixture", {
+      capability: "sync.auth.configure",
+      input,
+      requestId: randomUUID(),
+    });
     expect(web).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
     expect(await capture(live.client.call("sync.auth.configure", input))).toBe("VERSION_CONFLICT");
 
     const gitRun = GitRunner.prototype.run;
     let sensitiveProcessInput = false;
     const launchers: string[] = [];
-    vi.spyOn(GitRunner.prototype, "run").mockImplementation(function (this: GitRunner, args: string[], options?: RunOpts) {
+    vi.spyOn(GitRunner.prototype, "run").mockImplementation(function (
+      this: GitRunner,
+      args: string[],
+      options?: RunOpts,
+    ) {
       if (options?.env?.["GIT_ASKPASS"]) {
         launchers.push(options.env["GIT_ASKPASS"]);
-        const env = Object.entries(options.env).filter(([name]) => process.platform === "win32" || (name !== "HUHU_GIT_USER" && name !== "HUHU_GIT_TOKEN"));
+        const env = Object.entries(options.env).filter(
+          ([name]) => process.platform === "win32" || (name !== "HUHU_GIT_USER" && name !== "HUHU_GIT_TOKEN"),
+        );
         const material = JSON.stringify([args, env]);
         sensitiveProcessInput ||= material.includes(user) || material.includes(token);
       }
@@ -487,23 +641,32 @@ engineTest(
     for (const different of [first.replace("https:", "http:"), first.replace("127.0.0.1", "localhost")]) {
       const requests = a.seen.length;
       await choose(different);
-      expect(await live.client.call("sync.auth.get")).toMatchObject({ revision: saved.revision, state: "needs-reconfiguration" });
+      expect(await live.client.call("sync.auth.get")).toMatchObject({
+        revision: saved.revision,
+        state: "needs-reconfiguration",
+      });
       expect(await capture(pull())).toBe("GIT_AUTH_FAILED");
       expect(a.seen.length).toBe(requests);
     }
     await choose(first);
     git(live.vaultPath, "config", `http.${first}.followRedirects`, "true");
-    a.afterAuth((_req, reply) => reply.writeHead(302, { Location: `${repoB}/info/refs?service=git-upload-pack` }).end());
+    a.afterAuth((_req, reply) =>
+      reply.writeHead(302, { Location: `${repoB}/info/refs?service=git-upload-pack` }).end(),
+    );
     const rejected = await pull().catch((error: CapabilityError) => error);
     expect(rejected instanceof CapabilityError).toBe(true);
     expect(b.seen).toHaveLength(0);
-    a.afterAuth((_req, reply) => reply.writeHead(302, { Location: `${a.base}/b.git/info/refs?service=git-upload-pack` }).end());
+    a.afterAuth((_req, reply) =>
+      reply.writeHead(302, { Location: `${a.base}/b.git/info/refs?service=git-upload-pack` }).end(),
+    );
     expect(await capture(pull())).not.toBe("OK");
     expect(a.seen.some((request) => request.path.startsWith("/b.git"))).toBe(false);
 
     a.afterAuth((_req, reply) => reply.writeHead(403).end(token));
     const denied = await pull().catch((error: CapabilityError) => error);
-    expect(denied instanceof CapabilityError && denied.code === "GIT_AUTH_FAILED" && !JSON.stringify(denied).includes(token)).toBe(true);
+    expect(
+      denied instanceof CapabilityError && denied.code === "GIT_AUTH_FAILED" && !JSON.stringify(denied).includes(token),
+    ).toBe(true);
 
     const authenticated = event();
     const disconnected = event();
@@ -514,16 +677,24 @@ engineTest(
       authenticated.fire();
     });
     const cancel = new AbortController();
-    const pending = live.engine.dispatcher.call("desktop", { capability: "sync.run", input: { mode: "pull" }, idempotencyKey: randomUUID(), requestId: randomUUID() }, cancel.signal);
+    const pending = live.engine.dispatcher.call(
+      "desktop",
+      { capability: "sync.run", input: { mode: "pull" }, idempotencyKey: randomUUID(), requestId: randomUUID() },
+      cancel.signal,
+    );
     try {
       expect(await Promise.race([authenticated.promise.then(() => true), pending.then(() => false)])).toBe(true);
       const launcher = launchers.at(-1)!;
       expect(existsSync(launcher)).toBe(true);
-      const secretOnDisk = readdirSync(path.dirname(launcher)).some((file) => readFileSync(path.join(path.dirname(launcher), file)).includes(token));
+      const secretOnDisk = readdirSync(path.dirname(launcher)).some((file) =>
+        readFileSync(path.join(path.dirname(launcher), file)).includes(token),
+      );
       expect(secretOnDisk).toBe(false);
       cancel.abort();
       await expect(Promise.race([pending, delay(8000, null, { ref: false })])).resolves.toMatchObject({ ok: false });
-      await expect(Promise.race([disconnected.promise.then(() => true), delay(8000, false, { ref: false })])).resolves.toBe(true);
+      await expect(
+        Promise.race([disconnected.promise.then(() => true), delay(8000, false, { ref: false })]),
+      ).resolves.toBe(true);
       await expect.poll(() => existsSync(launcher), { timeout: 8000 }).toBe(false);
     } finally {
       cancel.abort();

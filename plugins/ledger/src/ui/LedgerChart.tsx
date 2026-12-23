@@ -7,7 +7,17 @@ import type { ChartTheme } from "./report-chart-options.js";
 
 const LedgerCanvas = lazy(() => import("./LedgerCanvas.js"));
 
-export function LedgerChart({ id, build, onSelect, compact = false }: { id: string; build(theme: ChartTheme): EChartsOption; onSelect?(point: ChartSelection): void; compact?: boolean }) {
+export function LedgerChart({
+  id,
+  build,
+  onSelect,
+  compact = false,
+}: {
+  id: string;
+  build(theme: ChartTheme): EChartsOption;
+  onSelect?(point: ChartSelection): void;
+  compact?: boolean;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const chartRef = useRef<ReactECharts>(null);
   const [theme, setTheme] = useState<ChartTheme>();
@@ -40,7 +50,8 @@ export function LedgerChart({ id, build, onSelect, compact = false }: { id: stri
       setSized(true);
       // 图表可能在快速换月时重建。按当前挂载的画布取实例，避免缩放已离场的那一份。
       const chart = chartRef.current?.getEchartsInstance();
-      if (chart && !chart.isDisposed() && (chart.getWidth() !== width || chart.getHeight() !== height)) chart.resize({ width, height });
+      if (chart && !chart.isDisposed() && (chart.getWidth() !== width || chart.getHeight() !== height))
+        chart.resize({ width, height });
     };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
@@ -53,7 +64,12 @@ export function LedgerChart({ id, build, onSelect, compact = false }: { id: stri
   }, [active]);
 
   return (
-    <div ref={container} className={compact ? "ledger-chart ledger-chart-compact" : "ledger-chart"} data-testid={`ledger-chart-${id}`} aria-hidden="true">
+    <div
+      ref={container}
+      className={compact ? "ledger-chart ledger-chart-compact" : "ledger-chart"}
+      data-testid={`ledger-chart-${id}`}
+      aria-hidden="true"
+    >
       {sized && theme && (
         <Suspense fallback={null}>
           <LedgerCanvas
@@ -75,7 +91,15 @@ export function LedgerChart({ id, build, onSelect, compact = false }: { id: stri
 }
 
 /** hideCaption：外层卡片已显示同一标题时，只把标题留给读屏器，避免重复。 */
-export function ReportTable({ title, hideCaption = false, children }: { title: string; hideCaption?: boolean; children: ReactNode }) {
+export function ReportTable({
+  title,
+  hideCaption = false,
+  children,
+}: {
+  title: string;
+  hideCaption?: boolean;
+  children: ReactNode;
+}) {
   const caption = useId();
   return (
     <div className="hu-data-table-scroll ledger-chart-table" role="region" aria-labelledby={caption} tabIndex={0}>

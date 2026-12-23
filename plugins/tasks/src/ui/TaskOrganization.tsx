@@ -1,4 +1,13 @@
-import { TaskEarlyCompletionDisclosure, type TaskBatchResult, type TaskDeletionResult, type TaskDto, type TaskFolderCopyResult, type TaskFolderDeletePreviewResult, type TaskFolderTree, type TaskStatus } from "@huhu/contracts";
+import {
+  TaskEarlyCompletionDisclosure,
+  type TaskBatchResult,
+  type TaskDeletionResult,
+  type TaskDto,
+  type TaskFolderCopyResult,
+  type TaskFolderDeletePreviewResult,
+  type TaskFolderTree,
+  type TaskStatus,
+} from "@huhu/contracts";
 import { Banner, Button, Dialog, Field, IconButton, Select } from "@huhu/ui";
 import { CapabilityError, createRequestId, useCapability, useEngine } from "@huhu/workbench";
 import { SquareCheck } from "lucide-react";
@@ -34,19 +43,38 @@ export function canOrganize(task: TaskDto) {
 }
 
 const versions = (tasks: readonly TaskDto[]) => tasks.map(({ id, version }) => ({ id, expectedVersion: version }));
-const resumable = (receipt: TaskDeleteReceipt) => Boolean(receipt.folderConflictReason) || receipt.state === "needs_attention" || receipt.items.some(({ result }) => ["confirm-permanent", "pending", "uncertain"].includes(result.status));
+const resumable = (receipt: TaskDeleteReceipt) =>
+  Boolean(receipt.folderConflictReason) ||
+  receipt.state === "needs_attention" ||
+  receipt.items.some(({ result }) => ["confirm-permanent", "pending", "uncertain"].includes(result.status));
 
-export function TaskDeletionRecovery({ records, writable, onOpen }: { records: readonly TaskDeleteReceipt[]; writable: boolean; onOpen(receipt: TaskDeleteReceipt): void }) {
+export function TaskDeletionRecovery({
+  records,
+  writable,
+  onOpen,
+}: {
+  records: readonly TaskDeleteReceipt[];
+  writable: boolean;
+  onOpen(receipt: TaskDeleteReceipt): void;
+}) {
   const pending = records.filter(resumable);
   if (!pending.length) return null;
   return (
     <Banner tone="warning">
       <div className="tasks-organization-bar" data-testid="task-deletion-recovery">
         <span>
-          有 {pending.length} 个删除操作待恢复。{pending.some(({ state }) => state === "needs_attention") ? "待核实操作的相关任务受恢复保护，暂停自动派发。" : ""}
+          有 {pending.length} 个删除操作待恢复。
+          {pending.some(({ state }) => state === "needs_attention")
+            ? "待核实操作的相关任务受恢复保护，暂停自动派发。"
+            : ""}
         </span>
         {pending.map((receipt, index) => (
-          <Button key={receipt.operationId} disabled={!writable} data-operation-id={receipt.operationId} onClick={() => onOpen(receipt)}>
+          <Button
+            key={receipt.operationId}
+            disabled={!writable}
+            data-operation-id={receipt.operationId}
+            onClick={() => onOpen(receipt)}
+          >
             {pending.length === 1 ? "继续恢复" : `继续恢复第 ${index + 1} 项`}
           </Button>
         ))}
@@ -55,13 +83,34 @@ export function TaskDeletionRecovery({ records, writable, onOpen }: { records: r
   );
 }
 
-export function BatchHeader({ active, disabled, visible, picked, onToggle, onSelectAll }: { active: boolean; disabled: boolean; visible: readonly TaskDto[]; picked: readonly TaskDto[]; onToggle(): void; onSelectAll(): void }) {
+export function BatchHeader({
+  active,
+  disabled,
+  visible,
+  picked,
+  onToggle,
+  onSelectAll,
+}: {
+  active: boolean;
+  disabled: boolean;
+  visible: readonly TaskDto[];
+  picked: readonly TaskDto[];
+  onToggle(): void;
+  onSelectAll(): void;
+}) {
   if (!active) return <IconButton icon={SquareCheck} label="批量选择" disabled={disabled} onClick={onToggle} />;
   const all = visible.length > 0 && picked.length === visible.length;
   return (
     <>
       <span role="status">已选 {picked.length} 项</span>
-      <Button controlSize="compact" variant="ghost" disabled={!visible.length} aria-pressed={all} aria-label={all ? "全不选" : "全选"} onClick={onSelectAll}>
+      <Button
+        controlSize="compact"
+        variant="ghost"
+        disabled={!visible.length}
+        aria-pressed={all}
+        aria-label={all ? "全不选" : "全选"}
+        onClick={onSelectAll}
+      >
         {all ? "全不选" : "全选"}
       </Button>
       <Button controlSize="compact" variant="ghost" onClick={onToggle}>
@@ -71,33 +120,68 @@ export function BatchHeader({ active, disabled, visible, picked, onToggle, onSel
   );
 }
 
-export function BatchToolbar({ tasks, completed, disabled, onAction }: { tasks: readonly TaskDto[]; completed: boolean; disabled: boolean; onAction(operation: TaskOperation): void }) {
+export function BatchToolbar({
+  tasks,
+  completed,
+  disabled,
+  onAction,
+}: {
+  tasks: readonly TaskDto[];
+  completed: boolean;
+  disabled: boolean;
+  onAction(operation: TaskOperation): void;
+}) {
   const empty = !tasks.length || disabled;
   const hasOpen = tasks.some((task) => task.status === "open");
   const hasCompleted = tasks.some((task) => task.status === "completed");
   return (
     <div className="tasks-organization-bar" role="group" aria-label="批量操作">
       {!completed && (hasOpen || !tasks.length) ? (
-        <Button controlSize="compact" variant="ghost" disabled={empty} onClick={() => onAction({ kind: "status", tasks, status: "completed" })}>
+        <Button
+          controlSize="compact"
+          variant="ghost"
+          disabled={empty}
+          onClick={() => onAction({ kind: "status", tasks, status: "completed" })}
+        >
           完成
         </Button>
       ) : null}
       {completed || hasCompleted ? (
-        <Button controlSize="compact" variant="ghost" disabled={empty || !hasCompleted} onClick={() => onAction({ kind: "status", tasks, status: "open" })}>
+        <Button
+          controlSize="compact"
+          variant="ghost"
+          disabled={empty || !hasCompleted}
+          onClick={() => onAction({ kind: "status", tasks, status: "open" })}
+        >
           重开
         </Button>
       ) : null}
       {!completed ? (
         <>
-          <Button controlSize="compact" variant="ghost" disabled={empty || tasks.length < 2} onClick={() => onAction({ kind: "chain", tasks })}>
+          <Button
+            controlSize="compact"
+            variant="ghost"
+            disabled={empty || tasks.length < 2}
+            onClick={() => onAction({ kind: "chain", tasks })}
+          >
             按顺序串联
           </Button>
-          <Button controlSize="compact" variant="ghost" disabled={empty} onClick={() => onAction({ kind: "move", tasks })}>
+          <Button
+            controlSize="compact"
+            variant="ghost"
+            disabled={empty}
+            onClick={() => onAction({ kind: "move", tasks })}
+          >
             移动
           </Button>
         </>
       ) : null}
-      <Button controlSize="compact" variant="danger" disabled={empty} onClick={() => onAction({ kind: "batch-delete", tasks })}>
+      <Button
+        controlSize="compact"
+        variant="danger"
+        disabled={empty}
+        onClick={() => onAction({ kind: "batch-delete", tasks })}
+      >
         删除
       </Button>
     </div>
@@ -116,7 +200,11 @@ const titleFor = {
 
 const Waiting = z.array(TaskEarlyCompletionDisclosure);
 const waitingFor = ({ tasks, status }: StatusCommand): z.infer<typeof Waiting> =>
-  status === "completed" ? tasks.filter((task) => task.status === "open" && task.waitingReasons.length).map(({ id, waitingReasons }) => ({ id, reasons: waitingReasons })) : [];
+  status === "completed"
+    ? tasks
+        .filter((task) => task.status === "open" && task.waitingReasons.length)
+        .map(({ id, waitingReasons }) => ({ id, reasons: waitingReasons }))
+    : [];
 
 export function TaskOrganizationDialog({
   operation,
@@ -144,11 +232,23 @@ export function TaskOrganizationDialog({
   resolveReturnFocus?: (() => HTMLElement | null) | undefined;
 }) {
   const engine = useEngine();
-  const preview = useCapability<Preview>("tasks.folders.deletePreview", operation.kind === "folder-delete" ? { folderId: operation.folder.id } : {}, { enabled: operation.kind === "folder-delete" });
-  const [deletePreview, setDeletePreview] = useState<Preview | null>(() => (operation.kind === "folder-delete" ? (operation.preview ?? preview.data ?? null) : null));
+  const preview = useCapability<Preview>(
+    "tasks.folders.deletePreview",
+    operation.kind === "folder-delete" ? { folderId: operation.folder.id } : {},
+    { enabled: operation.kind === "folder-delete" },
+  );
+  const [deletePreview, setDeletePreview] = useState<Preview | null>(() =>
+    operation.kind === "folder-delete" ? (operation.preview ?? preview.data ?? null) : null,
+  );
   // Capture the first snapshot that can actually render, even when opening with an empty cache.
   if (open && operation.kind === "folder-delete" && !deletePreview && preview.data) setDeletePreview(preview.data);
-  const [destination, setDestination] = useState<string | null>(operation.kind === "copy" ? operation.folder.parentId : operation.kind === "move" ? (operation.tasks[0]?.folderId ?? null) : null);
+  const [destination, setDestination] = useState<string | null>(
+    operation.kind === "copy"
+      ? operation.folder.parentId
+      : operation.kind === "move"
+        ? (operation.tasks[0]?.folderId ?? null)
+        : null,
+  );
   const [name, setName] = useState("");
   const [waiting, setWaiting] = useState(() => (operation.kind === "status" ? waitingFor(operation) : []));
   const [verified, setVerified] = useState<string[]>([]);
@@ -171,15 +271,30 @@ export function TaskOrganizationDialog({
   const destinationId = useId();
   const nameId = useId();
   const titleOf = (id: string) => tasks.find((task) => task.id === id)?.title ?? id;
-  const title = operation.kind === "status" ? (operation.status === "open" ? "批量重开任务" : waiting.length ? "提前完成任务" : "批量完成任务") : titleFor[operation.kind];
+  const title =
+    operation.kind === "status"
+      ? operation.status === "open"
+        ? "批量重开任务"
+        : waiting.length
+          ? "提前完成任务"
+          : "批量完成任务"
+      : titleFor[operation.kind];
   const receipt = operation.kind === "receipt" ? operation.receipt : null;
   const selected = reviewed ?? ("tasks" in operation ? operation.tasks : []);
   const copy = operation.kind === "copy-result" ? operation.receipt : null;
   const plan = deletePreview;
   const folderToPreview = receipt?.folderConflictReason ? folders.find(({ id }) => id === receipt.folderId) : undefined;
   const version = selected[0]?.graphVersion;
-  const permanentItems = receipt?.items.flatMap(({ id, result }) => (result.status === "confirm-permanent" ? [{ id, confirmation: { revision: result.revision, token: result.token } }] : [])) ?? [];
-  const canResume = receipt && (receipt.state === "needs_attention" || receipt.items.some(({ result }) => result.status === "pending" || result.status === "uncertain"));
+  const permanentItems =
+    receipt?.items.flatMap(({ id, result }) =>
+      result.status === "confirm-permanent"
+        ? [{ id, confirmation: { revision: result.revision, token: result.token } }]
+        : [],
+    ) ?? [];
+  const canResume =
+    receipt &&
+    (receipt.state === "needs_attention" ||
+      receipt.items.some(({ result }) => result.status === "pending" || result.status === "uncertain"));
   const showConfirm = !copy && (!receipt || permanent || canResume);
   const readError = operation.kind === "folder-delete" && !plan ? preview.error?.message : undefined;
   const ready =
@@ -205,7 +320,12 @@ export function TaskOrganizationDialog({
     setBusy(true);
     try {
       if (operation.kind === "copy") {
-        const result = await write<z.infer<typeof TaskFolderCopyResult>>("tasks.folders.copy", { folderId: operation.folder.id, parentId: destination, ...(name.trim() && { name: name.trim() }), expectedTreeVersion: operation.treeVersion });
+        const result = await write<z.infer<typeof TaskFolderCopyResult>>("tasks.folders.copy", {
+          folderId: operation.folder.id,
+          parentId: destination,
+          ...(name.trim() && { name: name.trim() }),
+          expectedTreeVersion: operation.treeVersion,
+        });
         onChanged({ kind: "copy-result", receipt: result });
       } else if (operation.kind === "folder-delete" && plan) {
         onChanged({
@@ -218,34 +338,62 @@ export function TaskOrganizationDialog({
           }),
         });
       } else if (operation.kind === "batch-delete") {
-        onChanged({ kind: "receipt", receipt: await write<TaskDeleteReceipt>("tasks.batch.delete", { tasks: versions(selected), expectedGraphVersion: version }) });
+        onChanged({
+          kind: "receipt",
+          receipt: await write<TaskDeleteReceipt>("tasks.batch.delete", {
+            tasks: versions(selected),
+            expectedGraphVersion: version,
+          }),
+        });
       } else if (receipt) {
         onChanged({
           kind: "receipt",
-          receipt: await write<TaskDeleteReceipt>("tasks.deletions.resume", { operationId: receipt.operationId, ...(permanent && { confirmations: permanentItems }), ...(verified.length && { verifiedRemovedIds: verified }) }),
+          receipt: await write<TaskDeleteReceipt>("tasks.deletions.resume", {
+            operationId: receipt.operationId,
+            ...(permanent && { confirmations: permanentItems }),
+            ...(verified.length && { verifiedRemovedIds: verified }),
+          }),
         });
       } else if (operation.kind === "status" || operation.kind === "move" || operation.kind === "chain") {
         const base = { tasks: versions(selected) };
         const result =
           operation.kind === "status"
-            ? await write<z.infer<typeof TaskBatchResult>>("tasks.batch.setStatus", { ...base, status: operation.status, ...(waiting.length > 0 && { confirmedEarlyTasks: waiting }) })
+            ? await write<z.infer<typeof TaskBatchResult>>("tasks.batch.setStatus", {
+                ...base,
+                status: operation.status,
+                ...(waiting.length > 0 && { confirmedEarlyTasks: waiting }),
+              })
             : operation.kind === "move"
               ? await write<z.infer<typeof TaskBatchResult>>("tasks.batch.move", { ...base, folderId: destination })
-              : await write<z.infer<typeof TaskBatchResult>>("tasks.batch.chain", { ...base, expectedGraphVersion: version });
+              : await write<z.infer<typeof TaskBatchResult>>("tasks.batch.chain", {
+                  ...base,
+                  expectedGraphVersion: version,
+                });
         onChanged(`已更新 ${result.changedIds.length} 项待办。`);
       }
     } catch (cause) {
       const details = cause instanceof CapabilityError ? cause.details : undefined;
-      const updatedWaiting = details?.["reason"] === "early_completion_required" ? Waiting.safeParse(details["waiting"]) : undefined;
+      const updatedWaiting =
+        details?.["reason"] === "early_completion_required" ? Waiting.safeParse(details["waiting"]) : undefined;
       if (updatedWaiting?.success) {
         setWaiting(updatedWaiting.data);
         setError("等待任务已变化，请核对更新后的原因并重新确认。");
         refocusCancel.current = true;
-      } else if (cause instanceof CapabilityError && (cause.code === "VERSION_CONFLICT" || cause.code === "NOT_FOUND")) {
+      } else if (
+        cause instanceof CapabilityError &&
+        (cause.code === "VERSION_CONFLICT" || cause.code === "NOT_FOUND")
+      ) {
         setStale(true);
         const id = details?.["taskId"];
-        const affected = typeof id === "string" ? titleOf(id) : "folder" in operation ? operation.folder.name : selected.map((task) => task.title).join("、");
-        setError(`${cause.message}${affected ? `。涉及：${affected}` : ""}。${operation.kind === "folder-delete" ? "请重新预览后确认删除。" : "tasks" in operation ? "请读取最新任务后重新确认。" : "请关闭后重新选择。"}`);
+        const affected =
+          typeof id === "string"
+            ? titleOf(id)
+            : "folder" in operation
+              ? operation.folder.name
+              : selected.map((task) => task.title).join("、");
+        setError(
+          `${cause.message}${affected ? `。涉及：${affected}` : ""}。${operation.kind === "folder-delete" ? "请重新预览后确认删除。" : "tasks" in operation ? "请读取最新任务后重新确认。" : "请关闭后重新选择。"}`,
+        );
       } else if (Array.isArray(details?.["cycle"])) {
         setError(`任务依赖不能成环：${(details["cycle"] as string[]).map(titleOf).join(" → ")}`);
       } else {
@@ -263,15 +411,25 @@ export function TaskOrganizationDialog({
     writing.current = true;
     setBusy(true);
     try {
-      const latest = new Map((await engine.call<TaskDto[]>("tasks.list", { category: "all" })).map((task) => [task.id, task]));
+      const latest = new Map(
+        (await engine.call<TaskDto[]>("tasks.list", { category: "all" })).map((task) => [task.id, task]),
+      );
       const current = selected.flatMap(({ id }) => {
         const task = latest.get(id);
-        return task && canOrganize(task) && (operation.kind !== "status" || task.status !== operation.status) ? [task] : [];
+        return task && canOrganize(task) && (operation.kind !== "status" || task.status !== operation.status)
+          ? [task]
+          : [];
       });
       setReviewed(current);
       if (operation.kind === "status") setWaiting(waitingFor({ ...operation, tasks: current }));
       setStale(false);
-      setError(current.length < (operation.kind === "chain" ? 2 : 1) ? "所选任务已不足以继续此操作。" : current.length < selected.length ? "已移除不可操作的任务，请确认其余任务。" : "");
+      setError(
+        current.length < (operation.kind === "chain" ? 2 : 1)
+          ? "所选任务已不足以继续此操作。"
+          : current.length < selected.length
+            ? "已移除不可操作的任务，请确认其余任务。"
+            : "",
+      );
       refocusCancel.current = true;
       intent.current = null;
     } catch (cause) {
@@ -350,7 +508,12 @@ export function TaskOrganizationDialog({
             </Button>
           ) : null}
           {showConfirm ? (
-            <Button type="submit" form={formId} disabled={!ready || busy} variant={permanent || operation.kind.endsWith("delete") ? "danger" : "primary"}>
+            <Button
+              type="submit"
+              form={formId}
+              disabled={!ready || busy}
+              variant={permanent || operation.kind.endsWith("delete") ? "danger" : "primary"}
+            >
               {permanent ? "永久删除" : receipt ? "继续原删除" : operation.kind === "copy" ? "复制" : "确认"}
             </Button>
           ) : null}
@@ -366,14 +529,25 @@ export function TaskOrganizationDialog({
       >
         {operation.kind === "copy" || operation.kind === "move" ? (
           <Field label="目标分类" htmlFor={destinationId}>
-            <Select id={destinationId} value={destination ?? ""} disabled={busy} onChange={(event) => setDestination(event.currentTarget.value || null)}>
+            <Select
+              id={destinationId}
+              value={destination ?? ""}
+              disabled={busy}
+              onChange={(event) => setDestination(event.currentTarget.value || null)}
+            >
               <FolderOptions folders={folders} />
             </Select>
           </Field>
         ) : null}
         {operation.kind === "copy" ? (
           <Field label="副本名称" htmlFor={nameId}>
-            <input id={nameId} value={name} onChange={(event) => setName(event.currentTarget.value)} placeholder="自动生成副本名称" disabled={busy} />
+            <input
+              id={nameId}
+              value={name}
+              onChange={(event) => setName(event.currentTarget.value)}
+              placeholder="自动生成副本名称"
+              disabled={busy}
+            />
           </Field>
         ) : null}
         {copy ? (
@@ -392,8 +566,12 @@ export function TaskOrganizationDialog({
             <p role="status">正在读取删除预览…</p>
           )
         ) : null}
-        {operation.kind === "folder-delete" || operation.kind === "batch-delete" ? <p>系统会逐项尝试移入回收站。拒收的待办须再次确认才能永久删除。</p> : null}
-        {selected.length ? <p>{selected.map((task) => task.title).join(operation.kind === "chain" ? " → " : "、")}</p> : null}
+        {operation.kind === "folder-delete" || operation.kind === "batch-delete" ? (
+          <p>系统会逐项尝试移入回收站。拒收的待办须再次确认才能永久删除。</p>
+        ) : null}
+        {selected.length ? (
+          <p>{selected.map((task) => task.title).join(operation.kind === "chain" ? " → " : "、")}</p>
+        ) : null}
         {waiting.length ? (
           <ul>
             {waiting.map(({ id, reasons }) => (
@@ -427,7 +605,16 @@ export function TaskOrganizationDialog({
                         : result.reason}
                   {result.status === "uncertain" && !permanent ? (
                     <label>
-                      <input type="checkbox" checked={verified.includes(id)} disabled={busy} onChange={(event) => setVerified(event.currentTarget.checked ? [...verified, id] : verified.filter((entry) => entry !== id))} />
+                      <input
+                        type="checkbox"
+                        checked={verified.includes(id)}
+                        disabled={busy}
+                        onChange={(event) =>
+                          setVerified(
+                            event.currentTarget.checked ? [...verified, id] : verified.filter((entry) => entry !== id),
+                          )
+                        }
+                      />
                       我已在系统中核实此任务文件确实移除
                     </label>
                   ) : null}

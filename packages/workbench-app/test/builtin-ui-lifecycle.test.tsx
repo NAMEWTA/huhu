@@ -11,7 +11,10 @@ function fixture() {
   const stream = new EventTarget();
   const release: string[] = [];
   let unread = 0;
-  const source = { ...contributions, modules: contributions.modules.map((module) => ({ ...module, badge: () => unread })) };
+  const source = {
+    ...contributions,
+    modules: contributions.modules.map((module) => ({ ...module, badge: () => unread })),
+  };
   const load = vi.fn(async () => source);
   const entry = builtinUiModule(builtinPluginMeta.homecli, source, load, (ui) => ui);
   const receive = () => unread++;
@@ -27,13 +30,28 @@ function fixture() {
     },
   });
   registry.setEnabledPlugins(["homecli"]);
-  return { registry, load, entry, source, unregister, release, notify: () => stream.dispatchEvent(new Event("message")), count: () => unread };
+  return {
+    registry,
+    load,
+    entry,
+    source,
+    unregister,
+    release,
+    notify: () => stream.dispatchEvent(new Event("message")),
+    count: () => unread,
+  };
 }
 
 test("HomeCLI keeps its contributions and one live badge subscription through concurrent loads, disable and unregister", async () => {
   const { registry, load, release, unregister, notify, count } = fixture();
   const snapshot = registry.getSnapshot();
-  expect(snapshot.commands.map(({ id }) => id)).toEqual(["homecli.search", "homecli.history", "homecli.files", "homecli.changes", "homecli.commands"]);
+  expect(snapshot.commands.map(({ id }) => id)).toEqual([
+    "homecli.search",
+    "homecli.history",
+    "homecli.files",
+    "homecli.changes",
+    "homecli.commands",
+  ]);
   expect(snapshot.homeWidgets.map(({ id }) => id)).toEqual(["entry"]);
   expect(snapshot.settingsPages.map(({ id }) => id)).toEqual(["homecli"]);
   notify();
@@ -93,30 +111,33 @@ test("a module missing from the named contribution renders a working retry witho
   }
 });
 
-test.each(["resolve", "reject"] as const)("a late import (%s) cannot publish into a re-enabled or unregistered scope", async (outcome) => {
-  const { registry, load, source, notify, count } = fixture();
-  let resolve!: (value: typeof source) => void;
-  let reject!: (error: Error) => void;
-  load.mockReturnValueOnce(
-    new Promise<typeof source>((accept, fail) => {
-      resolve = accept;
-      reject = fail;
-    }),
-  );
-  const first = registry.load("homecli");
-  registry.setEnabledPlugins("pending");
-  registry.setEnabledPlugins(["homecli"]);
-  const second = registry.load("homecli");
-  if (outcome === "resolve") resolve(source);
-  else reject(new Error("stale failure"));
-  expect(await first).toBeUndefined();
-  expect((await second)?.default).toBe(contributions.modules[0]?.component);
-  expect(registry.load("homecli")).toBe(second);
-  registry.removePlugin("homecli");
-  notify();
-  expect(count()).toBe(0);
-  expect(registry.hasModule("homecli")).toBe(false);
-});
+test.each(["resolve", "reject"] as const)(
+  "a late import (%s) cannot publish into a re-enabled or unregistered scope",
+  async (outcome) => {
+    const { registry, load, source, notify, count } = fixture();
+    let resolve!: (value: typeof source) => void;
+    let reject!: (error: Error) => void;
+    load.mockReturnValueOnce(
+      new Promise<typeof source>((accept, fail) => {
+        resolve = accept;
+        reject = fail;
+      }),
+    );
+    const first = registry.load("homecli");
+    registry.setEnabledPlugins("pending");
+    registry.setEnabledPlugins(["homecli"]);
+    const second = registry.load("homecli");
+    if (outcome === "resolve") resolve(source);
+    else reject(new Error("stale failure"));
+    expect(await first).toBeUndefined();
+    expect((await second)?.default).toBe(contributions.modules[0]?.component);
+    expect(registry.load("homecli")).toBe(second);
+    registry.removePlugin("homecli");
+    notify();
+    expect(count()).toBe(0);
+    expect(registry.hasModule("homecli")).toBe(false);
+  },
+);
 
 function dependencies() {
   const registry = new BuiltinUiRegistry();
@@ -149,39 +170,62 @@ function dependencies() {
     contributions: { commands: [{ id: "dependent.open", plugin: "dependent", title: "Open", run: vi.fn() }] },
     connect: connection("dependent"),
   };
-  return { registry, events, receive, dependent, homecli: { ...entry, connect: connection("homecli") }, notify: () => stream.dispatchEvent(new Event("message")) };
+  return {
+    registry,
+    events,
+    receive,
+    dependent,
+    homecli: { ...entry, connect: connection("homecli") },
+    notify: () => stream.dispatchEvent(new Event("message")),
+  };
 }
 
-test.each(["disable", "pending", "unregister", "remove"] as const)("starts prerequisites first and releases dependents first on %s despite a failing disposer", async (action) => {
-  const { registry, events, receive, dependent, homecli, notify } = dependencies();
-  registry.registerBuiltin(dependent);
-  const unregister = registry.registerBuiltin(homecli);
-  registry.setEnabledPlugins(["dependent", "homecli"]);
-  expect(events).toEqual(["start homecli", "start dependent"]);
-  expect(registry.getSnapshot().commands).toHaveLength(6);
-  notify();
-  expect(receive.mock.calls).toEqual([["homecli"], ["dependent"]]);
-  const loading = registry.load("dependent");
-  expect(() => {
-    if (action === "remove") registry.removePlugin("homecli");
-    else if (action === "unregister") unregister();
-    else registry.setEnabledPlugins(action === "pending" ? "pending" : []);
-  }).toThrow(AggregateError);
-  expect(events).toEqual(["start homecli", "start dependent", "stop dependent", "stop homecli"]);
-  notify();
-  expect(receive).toHaveBeenCalledTimes(2);
-  expect(await loading).toBeUndefined();
-  expect(registry.getSnapshot()).toMatchObject({ pluginsPending: action === "pending", modules: [], commands: [], settingsPages: [], homeWidgets: [] });
-});
+test.each(["disable", "pending", "unregister", "remove"] as const)(
+  "starts prerequisites first and releases dependents first on %s despite a failing disposer",
+  async (action) => {
+    const { registry, events, receive, dependent, homecli, notify } = dependencies();
+    registry.registerBuiltin(dependent);
+    const unregister = registry.registerBuiltin(homecli);
+    registry.setEnabledPlugins(["dependent", "homecli"]);
+    expect(events).toEqual(["start homecli", "start dependent"]);
+    expect(registry.getSnapshot().commands).toHaveLength(6);
+    notify();
+    expect(receive.mock.calls).toEqual([["homecli"], ["dependent"]]);
+    const loading = registry.load("dependent");
+    expect(() => {
+      if (action === "remove") registry.removePlugin("homecli");
+      else if (action === "unregister") unregister();
+      else registry.setEnabledPlugins(action === "pending" ? "pending" : []);
+    }).toThrow(AggregateError);
+    expect(events).toEqual(["start homecli", "start dependent", "stop dependent", "stop homecli"]);
+    notify();
+    expect(receive).toHaveBeenCalledTimes(2);
+    expect(await loading).toBeUndefined();
+    expect(registry.getSnapshot()).toMatchObject({
+      pluginsPending: action === "pending",
+      modules: [],
+      commands: [],
+      settingsPages: [],
+      homeWidgets: [],
+    });
+  },
+);
 
-test.each(["unknown", "cycle"] as const)("rejects a graph with a dependency error (%s) before opening any connections", (kind) => {
-  const { registry, events, dependent, homecli } = dependencies();
-  registry.registerBuiltin(dependent);
-  if (kind === "cycle") registry.registerBuiltin({ ...homecli, dependsOn: ["dependent"] });
-  expect(() => registry.setEnabledPlugins(["dependent", "homecli"])).toThrow(kind === "unknown" ? "dependent.dependsOn: unknown plugin homecli" : "dependsOn: cycle dependent -> homecli -> dependent");
-  expect(events).toEqual([]);
-  expect(registry.getSnapshot().commands).toEqual([]);
-});
+test.each(["unknown", "cycle"] as const)(
+  "rejects a graph with a dependency error (%s) before opening any connections",
+  (kind) => {
+    const { registry, events, dependent, homecli } = dependencies();
+    registry.registerBuiltin(dependent);
+    if (kind === "cycle") registry.registerBuiltin({ ...homecli, dependsOn: ["dependent"] });
+    expect(() => registry.setEnabledPlugins(["dependent", "homecli"])).toThrow(
+      kind === "unknown"
+        ? "dependent.dependsOn: unknown plugin homecli"
+        : "dependsOn: cycle dependent -> homecli -> dependent",
+    );
+    expect(events).toEqual([]);
+    expect(registry.getSnapshot().commands).toEqual([]);
+  },
+);
 
 test("unregistering and replacing a prerequisite cascades through the selected graph only", () => {
   const { registry, events, receive, dependent, homecli, notify } = dependencies();

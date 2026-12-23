@@ -14,7 +14,11 @@ import { ContributionRegistry } from "@huhu/workbench";
 import { describe, expect, test } from "vitest";
 
 const safeUi = createSafeContributions(() => null);
-const plugins: { id: string; manifest: { id: string; contributes: { settingsPages: string[] } }; ui: Parameters<ContributionRegistry["register"]>[0] }[] = [
+const plugins: {
+  id: string;
+  manifest: { id: string; contributes: { settingsPages: string[] } };
+  ui: Parameters<ContributionRegistry["register"]>[0];
+}[] = [
   { id: "homecli", manifest: homecliManifest, ui: homecliUi },
   { id: "automations", manifest: automationsManifest, ui: automationsUi },
   { id: "notes", manifest: notesManifest, ui: createNotesContributions(() => {}) },
@@ -49,7 +53,11 @@ describe("设置页：清单与 UI 注册对齐（SF-06）", () => {
     const r = new ContributionRegistry();
     r.register(safeUi);
     r.register(versioningUi);
-    r.register({ settingsPages: [{ id: "appearance", plugin: "kernel", title: "外观", icon: null, order: 10, component: () => null }] });
+    r.register({
+      settingsPages: [
+        { id: "appearance", plugin: "kernel", title: "外观", icon: null, order: 10, component: () => null },
+      ],
+    });
     expect(r.getSnapshot().settingsPages.map((p) => p.id)).toEqual(["appearance"]);
     r.setEnabledPlugins(["safe", "versioning"]);
     expect(r.getSnapshot().settingsPages.map((p) => p.id)).toEqual(["appearance", "safe", "versioning"]);

@@ -11,7 +11,13 @@ import { discoverHc } from "../../../plugins/homecli/src/engine/hc-host-runtime.
 
 export async function candidateHostHc() {
   const configured = process.env["HUHU_HOMECLI_HC_BIN"];
-  const hc = await discoverHc({ ...(configured && { configured }), home: homedir(), env: process.env, platform: process.platform, signal: AbortSignal.timeout(8000) });
+  const hc = await discoverHc({
+    ...(configured && { configured }),
+    home: homedir(),
+    env: process.env,
+    platform: process.platform,
+    signal: AbortSignal.timeout(8000),
+  });
   return hc ? await realpath(hc.path) : undefined;
 }
 
@@ -25,7 +31,10 @@ function desktopAsar() {
   const desktopRequire = createRequire(new URL("../../../apps/desktop/package.json", import.meta.url));
   const builderRequire = createRequire(desktopRequire.resolve("electron-builder"));
   const libraryRequire = createRequire(builderRequire.resolve("app-builder-lib"));
-  return libraryRequire("@electron/asar") as { extractFile(file: string, entry: string): Buffer; listPackage(file: string): string[] };
+  return libraryRequire("@electron/asar") as {
+    extractFile(file: string, entry: string): Buffer;
+    listPackage(file: string): string[];
+  };
 }
 
 export function expectNoVectorResources(directory: string, archive?: string) {
@@ -63,20 +72,36 @@ async function extractCandidate() {
   await chmod(snapshot, 0o500);
   const sha = await digest(snapshot);
   expect(sha).toBe(process.env["HUHU_TASK_JOURNEY_PACKAGE_SHA"]);
-  await promisify(execFile)(snapshot, ["--appimage-extract"], { cwd: directory, env: candidateEnvironment(), maxBuffer: 16 * 1024 * 1024 });
+  await promisify(execFile)(snapshot, ["--appimage-extract"], {
+    cwd: directory,
+    env: candidateEnvironment(),
+    maxBuffer: 16 * 1024 * 1024,
+  });
   // The executable is derived from these exact artifact bytes, never supplied independently.
   const executablePath = await realpath(path.join(directory, "squashfs-root", "huhu"));
   expect(executablePath).toBe(path.join(directory, "squashfs-root", "huhu"));
   const resources = path.join(path.dirname(executablePath), "resources");
   const archive = path.join(resources, "app.asar");
   const { extractFile } = desktopAsar();
-  const build = JSON.parse(extractFile(archive, "out/build-info.json").toString("utf8")) as { commit: string; version: string };
+  const build = JSON.parse(extractFile(archive, "out/build-info.json").toString("utf8")) as {
+    commit: string;
+    version: string;
+  };
   expect(build.commit).toBe(commit);
   expect(existsSync(path.join(resources, "herdr"))).toBe(false);
-  for (const retired of ["agent-pty", "protected-launch"]) expect(existsSync(path.join(resources, retired))).toBe(false);
-  const files = [executablePath, archive, path.join(resources, "codex-dispatch/helper.cjs"), path.join(resources, "bin/huhu"), path.join(resources, "cli/cli.mjs")];
+  for (const retired of ["agent-pty", "protected-launch"])
+    expect(existsSync(path.join(resources, retired))).toBe(false);
+  const files = [
+    executablePath,
+    archive,
+    path.join(resources, "codex-dispatch/helper.cjs"),
+    path.join(resources, "bin/huhu"),
+    path.join(resources, "cli/cli.mjs"),
+  ];
   for (const file of files) expect(await realpath(file)).toBe(file);
-  const hashes = Object.fromEntries(await Promise.all([snapshot, ...files].map(async (file) => [path.relative(directory, file), await digest(file)])));
+  const hashes = Object.fromEntries(
+    await Promise.all([snapshot, ...files].map(async (file) => [path.relative(directory, file), await digest(file)])),
+  );
   return { directory, artifact, sha, commit: build.commit, version: build.version, executablePath, resources, hashes };
 }
 
@@ -94,9 +119,24 @@ export async function disposeCandidate() {
 
 export async function confirmCandidate(app: ElectronApplication, page: Page) {
   const expected = await candidatePackage();
-  for (const [file, sha] of Object.entries(expected.hashes)) expect(await digest(path.join(expected.directory, file))).toBe(sha);
-  const running = await app.evaluate(({ app }) => ({ packaged: app.isPackaged, executable: process.execPath, resources: process.resourcesPath, platform: process.platform, arch: process.arch, version: app.getVersion() }));
-  expect(running).toEqual({ packaged: true, executable: expected.executablePath, resources: expected.resources, platform: "linux", arch: "x64", version: expected.version });
+  for (const [file, sha] of Object.entries(expected.hashes))
+    expect(await digest(path.join(expected.directory, file))).toBe(sha);
+  const running = await app.evaluate(({ app }) => ({
+    packaged: app.isPackaged,
+    executable: process.execPath,
+    resources: process.resourcesPath,
+    platform: process.platform,
+    arch: process.arch,
+    version: app.getVersion(),
+  }));
+  expect(running).toEqual({
+    packaged: true,
+    executable: expected.executablePath,
+    resources: expected.resources,
+    platform: "linux",
+    arch: "x64",
+    version: expected.version,
+  });
   expect(page.url()).toMatch(/^huhu-app:\/\/workbench(?:\/|$)/u);
   expect(await page.evaluate(() => window.huhuHost.appInfo())).toMatchObject({ commit: expected.commit.slice(0, 12) });
   return { ...expected, running };

@@ -1,4 +1,11 @@
-import { Button, IconButton, PageHead, type PrepareTerminalHandoff, type TerminalInput, type TerminalViewProps } from "@huhu/ui";
+import {
+  Button,
+  IconButton,
+  PageHead,
+  type PrepareTerminalHandoff,
+  type TerminalInput,
+  type TerminalViewProps,
+} from "@huhu/ui";
 import { terminalToken, host, randomUuidV4, useEngine } from "@huhu/workbench";
 import { ExternalLink } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -13,7 +20,12 @@ export function MovableSshTerminal({
   disabled = false,
   toolbar,
   ...props
-}: TerminalViewProps & { name: string; visible?: boolean; disabled?: boolean; toolbar?: (move: ReactNode, input: TerminalInput | undefined) => ReactNode }) {
+}: TerminalViewProps & {
+  name: string;
+  visible?: boolean;
+  disabled?: boolean;
+  toolbar?: (move: ReactNode, input: TerminalInput | undefined) => ReactNode;
+}) {
   const engine = useEngine();
   const open = terminalHost()?.openSshTerminalWindow;
   const [prepare, setPrepare] = useState<PrepareTerminalHandoff>();
@@ -39,7 +51,12 @@ export function MovableSshTerminal({
   const moveLabel = "将终端移至新窗口";
   const moveIcon = visible ? (
     open ? (
-      <IconButton icon={ExternalLink} label={moveLabel} disabled={!prepare || moving || props.observe || disabled} onClick={() => void move()} />
+      <IconButton
+        icon={ExternalLink}
+        label={moveLabel}
+        disabled={!prepare || moving || props.observe || disabled}
+        onClick={() => void move()}
+      />
     ) : (
       <IconButton icon={ExternalLink} label="Web 端暂不支持将终端移至新窗口。" disabled />
     )
@@ -50,7 +67,11 @@ export function MovableSshTerminal({
       {!toolbar && visible && (
         <div className="ssh-workspace-controls">
           {open ? (
-            <Button type="button" disabled={!prepare || moving || props.observe || disabled} onClick={() => void move()}>
+            <Button
+              type="button"
+              disabled={!prepare || moving || props.observe || disabled}
+              onClick={() => void move()}
+            >
               {moveLabel}
             </Button>
           ) : (
@@ -83,7 +104,11 @@ export function SshTerminalWindow({ target }: { target: SshTerminalWindowTarget 
   const { endpoint } = useEngine();
   const [ready, setReady] = useState(false);
   return (
-    <main className="ssh-movable-terminal ssh-terminal-native-window" data-testid="ssh-terminal-window" data-shell-id={target.shellId}>
+    <main
+      className="ssh-movable-terminal ssh-terminal-native-window"
+      data-testid="ssh-terminal-window"
+      data-shell-id={target.shellId}
+    >
       <PageHead title={target.name} />
       <SshTerminal
         sessionId={target.shellId}

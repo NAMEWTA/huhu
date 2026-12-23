@@ -16,8 +16,20 @@ const destination = safeText
 const session = name.optional();
 
 export const machineAddInput = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("ssh"), target: destination, name: name.optional(), session, temporary: z.boolean().optional() }),
-  z.strictObject({ kind: z.literal("via"), command: safeText.refine((value) => value.trim() !== ""), name, session, temporary: z.boolean().optional() }),
+  z.strictObject({
+    kind: z.literal("ssh"),
+    target: destination,
+    name: name.optional(),
+    session,
+    temporary: z.boolean().optional(),
+  }),
+  z.strictObject({
+    kind: z.literal("via"),
+    command: safeText.refine((value) => value.trim() !== ""),
+    name,
+    session,
+    temporary: z.boolean().optional(),
+  }),
 ]);
 
 export const machineSelection = z.strictObject({ id: z.string().min(1).max(128), name });
@@ -33,7 +45,9 @@ export const machineStatus = machineSelection.extend({
   os: z.string().optional(),
   arch: z.string().optional(),
 });
-export const machineTerminalId = z.string().regex(/^hc-terminal-(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/u);
+export const machineTerminalId = z
+  .string()
+  .regex(/^hc-terminal-(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/u);
 export const machineTerminalView = z.strictObject({
   id: machineTerminalId,
   address: z.string(),

@@ -2,7 +2,14 @@ import { lstatSync } from "node:fs";
 import { errors, isHuhuError } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
-import { MAX_SHORTCUT_LIBRARY_BYTES, SaveShortcuts, SHORTCUTS_CHANGED, ShortcutLibrary, ShortcutLibraryFile, shortcutNames } from "../shared/shortcuts.js";
+import {
+  MAX_SHORTCUT_LIBRARY_BYTES,
+  SaveShortcuts,
+  SHORTCUTS_CHANGED,
+  ShortcutLibrary,
+  ShortcutLibraryFile,
+  shortcutNames,
+} from "../shared/shortcuts.js";
 
 const FILE = ".huhu/ssh/shortcuts.json";
 const TOO_LARGE = "快捷文本库超过 256 KiB";
@@ -19,7 +26,9 @@ export class SshShortcuts {
     if (!file) throw errors.versionConflict("");
     if (file.bytes.byteLength > MAX_SHORTCUT_LIBRARY_BYTES) throw errors.invalidInput(TOO_LARGE);
     try {
-      const { shortcuts } = ShortcutLibraryFile.parse(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(file.bytes)));
+      const { shortcuts } = ShortcutLibraryFile.parse(
+        JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(file.bytes)),
+      );
       return { revision: file.version, shortcuts };
     } catch {
       throw errors.invalidInput("快捷文本库格式无效");
@@ -78,7 +87,9 @@ export const sshShortcutDescriptors = {
   }),
 };
 
-export function registerShortcuts(api: Pick<HuhuApi, "defineCapability" | "events"> & { vault: Pick<HuhuApi["vault"], "files"> }): void {
+export function registerShortcuts(
+  api: Pick<HuhuApi, "defineCapability" | "events"> & { vault: Pick<HuhuApi["vault"], "files"> },
+): void {
   const store = new SshShortcuts(api.vault.files);
   api.defineCapability(bindCapability(sshShortcutDescriptors.shortcutsList, () => store.list()));
   api.defineCapability(

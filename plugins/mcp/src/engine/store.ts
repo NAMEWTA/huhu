@@ -1,13 +1,22 @@
 import { type CapabilityContext, canonicalJson } from "@huhu/kernel";
 import { createHash } from "node:crypto";
-import { errors, McpExecutionApprovalSchema, McpPublishPolicySchema, McpSourceSchema, type McpSource } from "@huhu/contracts";
+import {
+  errors,
+  McpExecutionApprovalSchema,
+  McpPublishPolicySchema,
+  McpSourceSchema,
+  type McpSource,
+} from "@huhu/contracts";
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { secretArgument } from "./diagnostics.js";
 
 const sourceFile = ".huhu/mcp/sources.json";
 const credentialBinding = z.object({ reference: z.string().min(1) });
-const safeSource = McpSourceSchema.refine(({ configuration }) => configuration.transport !== "stdio" || ![configuration.command, ...configuration.args].some(secretArgument));
+const safeSource = McpSourceSchema.refine(
+  ({ configuration }) =>
+    configuration.transport !== "stdio" || ![configuration.command, ...configuration.args].some(secretArgument),
+);
 const dataSchema = z.strictObject({
   format: z.literal(1),
   revision: z.int().nonnegative(),
@@ -20,7 +29,15 @@ const dataSchema = z.strictObject({
 const storedData = dataSchema.extend({ sources: z.array(z.unknown()) });
 type Data = z.infer<typeof dataSchema>;
 
-const emptyData = (): Data => ({ format: 1, revision: 0, sources: [], namespaces: {}, connectionRevisions: {}, publicKeys: {}, policy: { revision: 0, catalogRevision: 0, selected: [] } });
+const emptyData = (): Data => ({
+  format: 1,
+  revision: 0,
+  sources: [],
+  namespaces: {},
+  connectionRevisions: {},
+  publicKeys: {},
+  policy: { revision: 0, catalogRevision: 0, selected: [] },
+});
 
 const boundApproval = McpExecutionApprovalSchema.extend({ sourceRevision: z.int().positive() });
 const approvalFile = z.strictObject({
@@ -55,7 +72,12 @@ export class McpSourceStore {
       const sources = raw.sources.flatMap((row, index) => {
         const parsed = safeSource.safeParse(row);
         // The stable namespace is reserved for the ID assigned at creation.
-        if (parsed.success && parsed.data.sourceId.trim() && raw.namespaces[parsed.data.namespace] === parsed.data.sourceId) return [parsed.data];
+        if (
+          parsed.success &&
+          parsed.data.sourceId.trim() &&
+          raw.namespaces[parsed.data.namespace] === parsed.data.sourceId
+        )
+          return [parsed.data];
         rejected.set(index, row);
         return [];
       });
@@ -143,23 +165,40 @@ export class McpSourceStore {
       sourceRevision: source.revision,
       configurationFingerprint,
       authorizedFingerprint: saved?.configurationFingerprint ?? null,
-      approved: !this.files.readOnly && saved?.sourceRevision === source.revision && saved.configurationFingerprint === configurationFingerprint,
+      approved:
+        !this.files.readOnly &&
+        saved?.sourceRevision === source.revision &&
+        saved.configurationFingerprint === configurationFingerprint,
     };
   }
 
   approved(source: McpSource) {
     const latest = this.source(source.sourceId);
-    return latest.revision === source.revision && canonicalJson(latest.configuration) === canonicalJson(source.configuration) && this.approval(latest).approved;
+    return (
+      latest.revision === source.revision &&
+      canonicalJson(latest.configuration) === canonicalJson(source.configuration) &&
+      this.approval(latest).approved
+    );
   }
 
   // A local name/enable toggle changes optimistic concurrency, but never the
   // executable. Advance only an exact prior grant, using its own CAS version.
   async advanceApproval(context: CapabilityContext, previous: McpSource, next: McpSource) {
-    if (!this.local || previous.configuration.transport !== "stdio" || canonicalJson(previous.configuration) !== canonicalJson(next.configuration)) return;
+    if (
+      !this.local ||
+      previous.configuration.transport !== "stdio" ||
+      canonicalJson(previous.configuration) !== canonicalJson(next.configuration)
+    )
+      return;
     const fingerprint = this.fingerprint(next);
     const local = this.localApprovals();
     const grant = local.approvals.find(
-      (entry) => entry.sourceId === next.sourceId && entry.hostId === this.local?.hostId && entry.vaultInstance === this.local?.vaultInstance && entry.sourceRevision === previous.revision && entry.configurationFingerprint === fingerprint,
+      (entry) =>
+        entry.sourceId === next.sourceId &&
+        entry.hostId === this.local?.hostId &&
+        entry.vaultInstance === this.local?.vaultInstance &&
+        entry.sourceRevision === previous.revision &&
+        entry.configurationFingerprint === fingerprint,
     );
     if (!grant) return;
     grant.sourceRevision = next.revision;
@@ -186,10 +225,16 @@ export class McpSourceStore {
     await this.writeApprovals(context, source, fingerprint, { version: previous.version, approvals });
   }
 
-  private async writeApprovals(context: CapabilityContext, source: McpSource, fingerprint: string, { version, approvals }: ReturnType<McpSourceStore["localApprovals"]>) {
+  private async writeApprovals(
+    context: CapabilityContext,
+    source: McpSource,
+    fingerprint: string,
+    { version, approvals }: ReturnType<McpSourceStore["localApprovals"]>,
+  ) {
     const assertSource = () => {
       const current = this.source(source.sourceId);
-      if (current.revision !== source.revision || this.fingerprint(current) !== fingerprint) throw errors.versionConflict(String(current.revision));
+      if (current.revision !== source.revision || this.fingerprint(current) !== fingerprint)
+        throw errors.versionConflict(String(current.revision));
     };
     assertSource();
     await this.files.write(this.local!.path, Buffer.from(JSON.stringify({ format: 1, approvals }) + "\n"), {

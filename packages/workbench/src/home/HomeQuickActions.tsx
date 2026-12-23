@@ -68,7 +68,15 @@ function followForm(ui: StoreApi<UiState>, id: string, trigger: HTMLButtonElemen
   return stop;
 }
 
-export function HomeQuickActions({ hidden, ui, restore }: { hidden: boolean; ui: StoreApi<UiState>; restore: RefObject<boolean> }) {
+export function HomeQuickActions({
+  hidden,
+  ui,
+  restore,
+}: {
+  hidden: boolean;
+  ui: StoreApi<UiState>;
+  restore: RefObject<boolean>;
+}) {
   const actions = useQuickActions();
   const trigger = useRef<HTMLButtonElement>(null);
   const stop = useRef<(() => void) | null>(null);
@@ -89,7 +97,12 @@ export function HomeQuickActions({ hidden, ui, restore }: { hidden: boolean; ui:
       label="快捷新建"
       triggerRef={trigger}
       data-testid="global-create"
-      items={actions.map((action) => ({ id: action.id, label: action.label, icon: action.icon, run: (button) => invoke(action, button) }))}
+      items={actions.map((action) => ({
+        id: action.id,
+        label: action.label,
+        icon: action.icon,
+        run: (button) => invoke(action, button),
+      }))}
     />
   );
 }

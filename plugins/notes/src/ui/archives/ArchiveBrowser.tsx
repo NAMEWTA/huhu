@@ -45,11 +45,20 @@ export function ArchiveBrowser({
       open={record !== null}
       onBack={onBack}
       backLabel={folderName(typePath)}
-      resolveReturnFocus={() => list.current?.querySelector<HTMLElement>('[data-testid="archive-row"]') ?? list.current?.querySelector<HTMLElement>("input")}
+      resolveReturnFocus={() =>
+        list.current?.querySelector<HTMLElement>('[data-testid="archive-row"]') ??
+        list.current?.querySelector<HTMLElement>("input")
+      }
       testId="archive-browser"
       master={
         <div ref={list} className="notes-archive-list">
-          <ArchiveTypeView path={typePath} activePath={activePath} onOpenArchive={onOpenArchive} onOpenHome={onOpenHome} onArchiveRemoved={onArchiveRemoved} />
+          <ArchiveTypeView
+            path={typePath}
+            activePath={activePath}
+            onOpenArchive={onOpenArchive}
+            onOpenHome={onOpenHome}
+            onArchiveRemoved={onArchiveRemoved}
+          />
         </div>
       }
       detail={record ?? <EmptyState icon={FileText} title={a.pickArchive} />}

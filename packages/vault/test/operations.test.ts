@@ -69,71 +69,88 @@ function require_mkdir(p: string) {
 void vault;
 
 describe("VaultFiles", () => {
-  test.skipIf(process.platform !== "win32").each([false, true])("Windows 创建只发布一个名称，首次替换保留冲突保护（同步 %s）", async (sync) => {
-    const { root } = init();
-    const files = new VaultFiles(root);
-    const link = vi.mocked(fs.linkSync);
-    link.mockClear();
-    const target = path.join(root, "item.md");
-    const opts = sync ? { beforeCommit: () => undefined } : {};
-    const first = await files.write("item.md", Buffer.from("old"), { expectedVersion: null, ...opts });
-    expect(link).not.toHaveBeenCalled();
-    expect(fs.statSync(target).nlink).toBe(1);
-    expect(readdirSync(root).some((name) => name.startsWith(".huhu-create-"))).toBe(false);
-    await expect(files.write("item.md", Buffer.from("rival"), { expectedVersion: null, ...opts })).rejects.toMatchObject({ code: "NAME_CONFLICT" });
-    expect(readFileSync(target, "utf8")).toBe("old");
-    await files.write("item.md", Buffer.from("changed"), { expectedVersion: first.version, ...opts });
-    expect(readFileSync(target, "utf8")).toBe("changed");
-  });
+  test.skipIf(process.platform !== "win32").each([false, true])(
+    "Windows 创建只发布一个名称，首次替换保留冲突保护（同步 %s）",
+    async (sync) => {
+      const { root } = init();
+      const files = new VaultFiles(root);
+      const link = vi.mocked(fs.linkSync);
+      link.mockClear();
+      const target = path.join(root, "item.md");
+      const opts = sync ? { beforeCommit: () => undefined } : {};
+      const first = await files.write("item.md", Buffer.from("old"), { expectedVersion: null, ...opts });
+      expect(link).not.toHaveBeenCalled();
+      expect(fs.statSync(target).nlink).toBe(1);
+      expect(readdirSync(root).some((name) => name.startsWith(".huhu-create-"))).toBe(false);
+      await expect(
+        files.write("item.md", Buffer.from("rival"), { expectedVersion: null, ...opts }),
+      ).rejects.toMatchObject({ code: "NAME_CONFLICT" });
+      expect(readFileSync(target, "utf8")).toBe("old");
+      await files.write("item.md", Buffer.from("changed"), { expectedVersion: first.version, ...opts });
+      expect(readFileSync(target, "utf8")).toBe("changed");
+    },
+  );
 
-  test.skipIf(process.platform !== "win32")("替换被暂时占用时重新核对原版本和授权，避免覆盖等待期间的外改", async () => {
-    const { root } = init();
-    const files = new VaultFiles(root);
-    const target = path.join(root, "a.md");
-    const expectedVersion = versionOf(Buffer.from("A-old"));
-    const next = Buffer.from("edited");
-    const beforeCommit = vi.fn();
-    const busy = () => {
-      throw Object.assign(new Error("busy"), { code: "EPERM" });
-    };
-    vi.mocked(fs.renameSync).mockImplementationOnce(() => {
-      writeFileSync(target, "external");
-      busy();
-    });
-    await expect(files.write("a.md", next, { expectedVersion, beforeCommit })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-    expect(readFileSync(target, "utf8")).toBe("external");
-    expect(files.receipts.consume("a.md", versionOf(next))).toBe(false);
-    beforeCommit.mockClear();
-    for (let i = 0; i < 4; i++) vi.mocked(fs.renameSync).mockImplementationOnce(busy);
-    await files.write("a.md", next, { expectedVersion: versionOf(Buffer.from("external")), beforeCommit });
-    expect(beforeCommit).toHaveBeenCalledTimes(5);
-    expect(readFileSync(target)).toEqual(next);
-    vi.mocked(fs.renameSync).mockImplementationOnce(busy);
-    const revoked = vi
-      .fn()
-      .mockImplementationOnce(() => {})
-      .mockImplementation(() => {
-        throw new Error("revoked");
+  test.skipIf(process.platform !== "win32")(
+    "替换被暂时占用时重新核对原版本和授权，避免覆盖等待期间的外改",
+    async () => {
+      const { root } = init();
+      const files = new VaultFiles(root);
+      const target = path.join(root, "a.md");
+      const expectedVersion = versionOf(Buffer.from("A-old"));
+      const next = Buffer.from("edited");
+      const beforeCommit = vi.fn();
+      const busy = () => {
+        throw Object.assign(new Error("busy"), { code: "EPERM" });
+      };
+      vi.mocked(fs.renameSync).mockImplementationOnce(() => {
+        writeFileSync(target, "external");
+        busy();
       });
-    await expect(files.write("a.md", Buffer.from("revoked"), { expectedVersion: versionOf(next), beforeCommit: revoked })).rejects.toThrow("revoked");
-    expect(revoked).toHaveBeenCalledTimes(2);
-    expect(readFileSync(target)).toEqual(next);
-    vi.mocked(fs.renameSync).mockImplementationOnce((stage) => {
-      writeFileSync(stage, "modified");
-      busy();
-    });
-    await expect(files.write("a.md", Buffer.from("proposed"), { expectedVersion: versionOf(next) })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-    expect(readFileSync(target)).toEqual(next);
-    expect(files.receipts.consume("a.md", versionOf(next))).toBe(true);
-    expect(files.receipts.consume("a.md", versionOf(next))).toBe(false);
-  });
+      await expect(files.write("a.md", next, { expectedVersion, beforeCommit })).rejects.toMatchObject({
+        code: "VERSION_CONFLICT",
+      });
+      expect(readFileSync(target, "utf8")).toBe("external");
+      expect(files.receipts.consume("a.md", versionOf(next))).toBe(false);
+      beforeCommit.mockClear();
+      for (let i = 0; i < 4; i++) vi.mocked(fs.renameSync).mockImplementationOnce(busy);
+      await files.write("a.md", next, { expectedVersion: versionOf(Buffer.from("external")), beforeCommit });
+      expect(beforeCommit).toHaveBeenCalledTimes(5);
+      expect(readFileSync(target)).toEqual(next);
+      vi.mocked(fs.renameSync).mockImplementationOnce(busy);
+      const revoked = vi
+        .fn()
+        .mockImplementationOnce(() => {})
+        .mockImplementation(() => {
+          throw new Error("revoked");
+        });
+      await expect(
+        files.write("a.md", Buffer.from("revoked"), { expectedVersion: versionOf(next), beforeCommit: revoked }),
+      ).rejects.toThrow("revoked");
+      expect(revoked).toHaveBeenCalledTimes(2);
+      expect(readFileSync(target)).toEqual(next);
+      vi.mocked(fs.renameSync).mockImplementationOnce((stage) => {
+        writeFileSync(stage, "modified");
+        busy();
+      });
+      await expect(
+        files.write("a.md", Buffer.from("proposed"), { expectedVersion: versionOf(next) }),
+      ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+      expect(readFileSync(target)).toEqual(next);
+      expect(files.receipts.consume("a.md", versionOf(next))).toBe(true);
+      expect(files.receipts.consume("a.md", versionOf(next))).toBe(false);
+    },
+  );
 
   test("并发独占创建恰有一个成功，落盘字节来自成功方", async () => {
     const { root } = init();
     const f = new VaultFiles(root);
     const first = Buffer.from("first");
     const second = Buffer.from("second");
-    const results = await Promise.allSettled([f.write("new.md", first, { expectedVersion: null }), f.write("new.md", second, { expectedVersion: null })]);
+    const results = await Promise.allSettled([
+      f.write("new.md", first, { expectedVersion: null }),
+      f.write("new.md", second, { expectedVersion: null }),
+    ]);
     const i = results.findIndex((r) => r.status === "fulfilled");
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(results[1 - i]).toMatchObject({ status: "rejected", reason: { code: "NAME_CONFLICT" } });
@@ -166,7 +183,10 @@ describe("VaultFiles", () => {
     });
     try {
       const bytes = Buffer.from("published");
-      const result = await files.write("new.md", bytes, { expectedVersion: null, ...(sync ? { beforeCommit: () => undefined } : {}) });
+      const result = await files.write("new.md", bytes, {
+        expectedVersion: null,
+        ...(sync ? { beforeCommit: () => undefined } : {}),
+      });
       expect(result.version).toBe(versionOf(bytes));
       expect(read(root, "new.md")).toBe("published");
       expect(failures).toBe(1);
@@ -220,7 +240,17 @@ describe("VaultFiles", () => {
       });
       await files.write("stuck.md", Buffer.from("stuck"), { expectedVersion: null });
       fs.mkdirSync(path.join(root, ".huhu"), { recursive: true });
-      writeFileSync(path.join(root, ".huhu/vault.json"), JSON.stringify({ kind: "huhu-vault", id: "vault-stage1", name: "暂存", description: "", formatVersion: 1, createdAt: "2026-11-22T00:00:00Z" }));
+      writeFileSync(
+        path.join(root, ".huhu/vault.json"),
+        JSON.stringify({
+          kind: "huhu-vault",
+          id: "vault-stage1",
+          name: "暂存",
+          description: "",
+          formatVersion: 1,
+          createdAt: "2026-11-22T00:00:00Z",
+        }),
+      );
       const zip = path.join(path.dirname(root), "out.zip");
       const manifest = await exportPackage(root, zip);
       expect(readdirSync(root).some((name) => name.startsWith(".huhu-create-"))).toBe(true);
@@ -243,7 +273,9 @@ describe("VaultFiles", () => {
         throw Object.assign(new Error(code), { code });
       });
     try {
-      const results = await Promise.allSettled(["first", "second"].map((value) => files.write("new.md", Buffer.from(value), { expectedVersion: null })));
+      const results = await Promise.allSettled(
+        ["first", "second"].map((value) => files.write("new.md", Buffer.from(value), { expectedVersion: null })),
+      );
       const winner = results.findIndex((result) => result.status === "fulfilled");
       expect(results[1 - winner]).toMatchObject({ status: "rejected", reason: { code: "NAME_CONFLICT" } });
       expect(read(root, "new.md")).toBe(["first", "second"][winner]);
@@ -273,7 +305,9 @@ describe("VaultFiles", () => {
       move(from, to, label);
     });
     try {
-      expect(() => files.replaceRecoverably("a.md", Buffer.from("A-old"), Buffer.from("conversion"), 32, ops)).toThrow(/转换已停止/);
+      expect(() => files.replaceRecoverably("a.md", Buffer.from("A-old"), Buffer.from("conversion"), 32, ops)).toThrow(
+        /转换已停止/,
+      );
       const recovery = path.join(ops, "operations", "encoding-recovery");
       const copy = path.join(recovery, readdirSync(recovery)[0]!);
       expect(readFileSync(path.join(copy, "original"))).toEqual(Buffer.from("A-old"));
@@ -288,8 +322,13 @@ describe("VaultFiles", () => {
     const { root } = init();
     const f = new VaultFiles(root);
     const v1 = (await f.write("n.md", Buffer.from("1"), { expectedVersion: null })).version;
-    await expect(f.write("n.md", Buffer.from("2"), { expectedVersion: null })).rejects.toMatchObject({ code: "NAME_CONFLICT" });
-    await expect(f.write("n.md", Buffer.from("2"), { expectedVersion: "deadbeef" })).rejects.toMatchObject({ code: "VERSION_CONFLICT", details: { currentVersion: v1 } });
+    await expect(f.write("n.md", Buffer.from("2"), { expectedVersion: null })).rejects.toMatchObject({
+      code: "NAME_CONFLICT",
+    });
+    await expect(f.write("n.md", Buffer.from("2"), { expectedVersion: "deadbeef" })).rejects.toMatchObject({
+      code: "VERSION_CONFLICT",
+      details: { currentVersion: v1 },
+    });
     const v2 = (await f.write("n.md", Buffer.from("2"), { expectedVersion: v1 })).version;
     expect(f.receipts.consume("n.md", v2)).toBe(true);
     expect(f.receipts.consume("n.md", v2)).toBe(false);
@@ -300,13 +339,21 @@ describe("VaultFiles", () => {
     const f = new VaultFiles(root);
     const parallel = new VaultFiles(root);
     const expectedVersion = f.currentVersion("a.md");
-    const [first, second] = await Promise.allSettled([f.write("a.md", Buffer.from("accepted"), { expectedVersion }), parallel.write("a.md", Buffer.from("stale"), { expectedVersion })]);
+    const [first, second] = await Promise.allSettled([
+      f.write("a.md", Buffer.from("accepted"), { expectedVersion }),
+      parallel.write("a.md", Buffer.from("stale"), { expectedVersion }),
+    ]);
     const committed = versionOf(Buffer.from("accepted"));
     expect(first).toEqual({ status: "fulfilled", value: { version: committed } });
-    expect(second).toMatchObject({ status: "rejected", reason: { code: "VERSION_CONFLICT", details: { currentVersion: committed } } });
+    expect(second).toMatchObject({
+      status: "rejected",
+      reason: { code: "VERSION_CONFLICT", details: { currentVersion: committed } },
+    });
     expect(f.read("a.md")?.bytes.toString()).toBe("accepted");
     expect(parallel.receipts.consume("a.md", versionOf(Buffer.from("stale")))).toBe(false);
-    await expect(parallel.write("a.md", Buffer.from("retried"), { expectedVersion: committed })).resolves.toEqual({ version: versionOf(Buffer.from("retried")) });
+    await expect(parallel.write("a.md", Buffer.from("retried"), { expectedVersion: committed })).resolves.toEqual({
+      version: versionOf(Buffer.from("retried")),
+    });
   });
   test("回执过期", () => {
     let t = 0;
@@ -321,11 +368,14 @@ describe("VaultFiles", () => {
   });
   test("路径越界被拒", async () => {
     const { root } = init();
-    await expect(new VaultFiles(root).write("../x.md", Buffer.from("x"))).rejects.toMatchObject({ code: "PATH_OUTSIDE_VAULT" });
+    await expect(new VaultFiles(root).write("../x.md", Buffer.from("x"))).rejects.toMatchObject({
+      code: "PATH_OUTSIDE_VAULT",
+    });
   });
 });
 
-const read = (root: string, f: string) => (existsSync(path.join(root, f)) ? readFileSync(path.join(root, f), "utf8") : null);
+const read = (root: string, f: string) =>
+  existsSync(path.join(root, f)) ? readFileSync(path.join(root, f), "utf8") : null;
 function deferred<T = void>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
   let reject!: (reason?: unknown) => void;
@@ -349,11 +399,15 @@ describe("多文件操作", () => {
       await gate.promise;
       return actual.open(...args);
     });
-    const a = log.run("id", "first", [{ action: "write", path: "a.md", bytes: Buffer.from("first") }], { retainCommitProof: true });
+    const a = log.run("id", "first", [{ action: "write", path: "a.md", bytes: Buffer.from("first") }], {
+      retainCommitProof: true,
+    });
     await started.promise;
     const beforeCommit = vi.fn();
     try {
-      const b = log.run("id", "second", [{ action: "write", path: "b.md", bytes: Buffer.from("second") }], { beforeCommit });
+      const b = log.run("id", "second", [{ action: "write", path: "b.md", bytes: Buffer.from("second") }], {
+        beforeCommit,
+      });
       const conflict = expect(b).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { opId: "id" } });
       await Promise.resolve();
       expect(beforeCommit).not.toHaveBeenCalled();
@@ -429,7 +483,12 @@ describe("多文件操作", () => {
     const log = new OperationLog(new VaultFiles(root), ops);
     const op = await log.run("move-then-write", "change", [
       { action: "rename", from: "old", path: "new" },
-      { action: "write", path: "new/note", expectedVersion: versionOf(Buffer.from("before")), bytes: Buffer.from("next") },
+      {
+        action: "write",
+        path: "new/note",
+        expectedVersion: versionOf(Buffer.from("before")),
+        bytes: Buffer.from("next"),
+      },
     ]);
     expect(op.steps[1]!.creationStage).toMatch(/^new\/\.huhu-create-/);
     expect(read(root, "new/note")).toBe("next");
@@ -452,7 +511,9 @@ describe("多文件操作", () => {
     expect(op).toMatchObject({ state: "committed", diagnostics: [{ step: 0, path: stage }] });
     expect(log.recover()).toEqual([]);
     expect(() => log.purgeRetained(new Set(["a.md"]))).toThrow();
-    await expect(log.run("blocked", "other", [{ action: "delete", path: "b.md" }])).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
+    await expect(log.run("blocked", "other", [{ action: "delete", path: "b.md" }])).rejects.toMatchObject({
+      code: "WRITE_PARTIAL",
+    });
     expect(log.load("blocked")?.state).toBe("committed");
     expect(read(root, stage)).toBe("A-old");
     expect(read(root, "a.md")).toBe("next");
@@ -488,146 +549,165 @@ describe("多文件操作", () => {
   });
 
   for (const sync of [true, false]) {
-    test.each(["stat-fails", "empty-before-stat", "same-before-stat", "empty", "same", "close-fails"])("创建 " + (sync ? "同步" : "异步") + " 句柄取证或关闭时 %s，保留无法核实的条目", async (point) => {
-      const { root, ops } = init();
-      const files = new VaultFiles(root);
-      const log = new OperationLog(files, ops);
-      const real = await vi.importActual<typeof fs>("node:fs");
-      const actual = await vi.importActual<typeof fsPromises>("node:fs/promises");
-      const cause = new Error("first probe failed");
-      const probe = vi.spyOn(files, "assertWritable");
-      let stage: string | undefined;
-      let stageFd: number | undefined;
-      const substitute = () => {
-        real.renameSync(stage!, stage! + ".saved");
-        real.writeFileSync(stage!, point.startsWith("same") ? "intended" : "");
-      };
-      const opened = (p: unknown, fd: number) => {
-        stage = String(p);
-        stageFd = fd;
-        expect(log.load("copy")!.steps[0]!.creationStage).toBe(path.basename(stage));
-        if (point === "close-fails")
-          probe.mockImplementationOnce(() => {
-            throw cause;
+    test.each(["stat-fails", "empty-before-stat", "same-before-stat", "empty", "same", "close-fails"])(
+      "创建 " + (sync ? "同步" : "异步") + " 句柄取证或关闭时 %s，保留无法核实的条目",
+      async (point) => {
+        const { root, ops } = init();
+        const files = new VaultFiles(root);
+        const log = new OperationLog(files, ops);
+        const real = await vi.importActual<typeof fs>("node:fs");
+        const actual = await vi.importActual<typeof fsPromises>("node:fs/promises");
+        const cause = new Error("first probe failed");
+        const probe = vi.spyOn(files, "assertWritable");
+        let stage: string | undefined;
+        let stageFd: number | undefined;
+        const substitute = () => {
+          real.renameSync(stage!, stage! + ".saved");
+          real.writeFileSync(stage!, point.startsWith("same") ? "intended" : "");
+        };
+        const opened = (p: unknown, fd: number) => {
+          stage = String(p);
+          stageFd = fd;
+          expect(log.load("copy")!.steps[0]!.creationStage).toBe(path.basename(stage));
+          if (point === "close-fails")
+            probe.mockImplementationOnce(() => {
+              throw cause;
+            });
+        };
+        const stat = () => {
+          if (point === "stat-fails") throw new Error("stat failed");
+          if (point.endsWith("-before-stat")) substitute();
+        };
+        const closed = () => {
+          if (point === "close-fails") throw new Error("close failed too");
+          if (point === "empty" || point === "same") substitute();
+        };
+        if (sync) {
+          vi.mocked(fs.openSync).mockImplementation((name, flags, mode) => {
+            const fd = real.openSync(name, flags, mode);
+            if (String(name).includes(".huhu-create-")) opened(name, fd);
+            return fd;
           });
-      };
-      const stat = () => {
-        if (point === "stat-fails") throw new Error("stat failed");
-        if (point.endsWith("-before-stat")) substitute();
-      };
-      const closed = () => {
-        if (point === "close-fails") throw new Error("close failed too");
-        if (point === "empty" || point === "same") substitute();
-      };
-      if (sync) {
-        vi.mocked(fs.openSync).mockImplementation((name, flags, mode) => {
-          const fd = real.openSync(name, flags, mode);
-          if (String(name).includes(".huhu-create-")) opened(name, fd);
-          return fd;
-        });
-        vi.mocked(fs.fstatSync).mockImplementation(((fd: number, options: fs.StatOptions) => {
-          if (fd === stageFd) stat();
-          return real.fstatSync(fd, options);
-        }) as typeof fs.fstatSync);
-        vi.mocked(fs.closeSync).mockImplementation((fd) => {
-          real.closeSync(fd);
-          if (fd === stageFd) {
-            stageFd = undefined;
-            closed();
+          vi.mocked(fs.fstatSync).mockImplementation(((fd: number, options: fs.StatOptions) => {
+            if (fd === stageFd) stat();
+            return real.fstatSync(fd, options);
+          }) as typeof fs.fstatSync);
+          vi.mocked(fs.closeSync).mockImplementation((fd) => {
+            real.closeSync(fd);
+            if (fd === stageFd) {
+              stageFd = undefined;
+              closed();
+            }
+          });
+        } else
+          vi.mocked(fsPromises.open).mockImplementationOnce(async (...args) => {
+            const file = await actual.open(...args);
+            opened(args[0], file.fd);
+            const close = file.close.bind(file);
+            vi.spyOn(file, "close").mockImplementationOnce(async () => {
+              await close();
+              closed();
+            });
+            const inspect = file.stat.bind(file);
+            vi.spyOn(file, "stat").mockImplementationOnce(async () => {
+              stat();
+              return inspect({ bigint: true });
+            });
+            return file;
+          });
+        try {
+          await expect(
+            log.run(
+              "copy",
+              "copy",
+              [{ action: "write", path: "copy.md", bytes: Buffer.from(point.startsWith("empty") ? "" : "intended") }],
+              sync ? { beforePublish: () => {} } : {},
+            ),
+          ).rejects.toMatchObject({
+            code: "WRITE_PARTIAL",
+            details: { opId: "copy" },
+            ...(point === "close-fails" && { cause }),
+          });
+          expect(read(root, "copy.md")).toBeNull();
+          expect(readFileSync(stage!, "utf8")).toBe(point.startsWith("same") ? "intended" : "");
+          if (point.endsWith("-before-stat")) {
+            expect(log.load("copy")!.steps[0]!.creationStageIdentity).toBeUndefined();
+            expect(readFileSync(stage! + ".saved")).toHaveLength(0);
           }
-        });
-      } else
-        vi.mocked(fsPromises.open).mockImplementationOnce(async (...args) => {
-          const file = await actual.open(...args);
-          opened(args[0], file.fd);
-          const close = file.close.bind(file);
-          vi.spyOn(file, "close").mockImplementationOnce(async () => {
-            await close();
-            closed();
+          const b = new OperationLog(new VaultFiles(root), ops);
+          if (point === "close-fails") expect(b.recover()).toMatchObject([{ state: "needs_attention" }]);
+          expect(b.load("copy")).toMatchObject({
+            state: "needs_attention",
+            attention: ["copy.md"],
+            diagnostics: [{ path: path.basename(stage!) }],
           });
-          const inspect = file.stat.bind(file);
-          vi.spyOn(file, "stat").mockImplementationOnce(async () => {
-            stat();
-            return inspect({ bigint: true });
-          });
-          return file;
-        });
-      try {
-        await expect(log.run("copy", "copy", [{ action: "write", path: "copy.md", bytes: Buffer.from(point.startsWith("empty") ? "" : "intended") }], sync ? { beforePublish: () => {} } : {})).rejects.toMatchObject({
-          code: "WRITE_PARTIAL",
-          details: { opId: "copy" },
-          ...(point === "close-fails" && { cause }),
-        });
-        expect(read(root, "copy.md")).toBeNull();
-        expect(readFileSync(stage!, "utf8")).toBe(point.startsWith("same") ? "intended" : "");
-        if (point.endsWith("-before-stat")) {
-          expect(log.load("copy")!.steps[0]!.creationStageIdentity).toBeUndefined();
-          expect(readFileSync(stage! + ".saved")).toHaveLength(0);
+          expect(b.recover()).toEqual([]);
+          expect(existsSync(stage!)).toBe(true);
+        } finally {
+          probe.mockRestore();
+          vi.mocked(fs.openSync).mockReset();
+          vi.mocked(fs.fstatSync).mockReset();
+          vi.mocked(fs.closeSync).mockReset();
         }
-        const b = new OperationLog(new VaultFiles(root), ops);
-        if (point === "close-fails") expect(b.recover()).toMatchObject([{ state: "needs_attention" }]);
-        expect(b.load("copy")).toMatchObject({ state: "needs_attention", attention: ["copy.md"], diagnostics: [{ path: path.basename(stage!) }] });
-        expect(b.recover()).toEqual([]);
-        expect(existsSync(stage!)).toBe(true);
-      } finally {
-        probe.mockRestore();
-        vi.mocked(fs.openSync).mockReset();
-        vi.mocked(fs.fstatSync).mockReset();
-        vi.mocked(fs.closeSync).mockReset();
-      }
-    });
+      },
+    );
   }
 
-  test.each(["writeFile", "chmod", "sync", "close"] as const)("覆盖暂存在 %s 后失效，关柄、保留已登记条目并由 B 核对", async (point) => {
-    const { root, ops } = init();
-    const files = new VaultFiles(root);
-    const cause = new Error("lease invalid");
-    const probe = vi.spyOn(files, "assertWritable");
-    const log = new OperationLog(files, ops);
-    const actual = await vi.importActual<typeof fsPromises>("node:fs/promises");
-    let closed = false;
-    vi.mocked(fsPromises.open).mockImplementationOnce(async (...args) => {
-      const file = await actual.open(...args);
-      const trigger = (method: typeof point) => {
-        if (point === method)
-          probe.mockImplementationOnce(() => {
-            throw cause;
-          });
-      };
-      const write = file.writeFile.bind(file),
-        chmod = file.chmod.bind(file),
-        sync = file.sync.bind(file),
-        close = file.close.bind(file);
-      vi.spyOn(file, "writeFile").mockImplementationOnce(async (...params) => {
-        await write(...params);
-        trigger("writeFile");
+  test.each(["writeFile", "chmod", "sync", "close"] as const)(
+    "覆盖暂存在 %s 后失效，关柄、保留已登记条目并由 B 核对",
+    async (point) => {
+      const { root, ops } = init();
+      const files = new VaultFiles(root);
+      const cause = new Error("lease invalid");
+      const probe = vi.spyOn(files, "assertWritable");
+      const log = new OperationLog(files, ops);
+      const actual = await vi.importActual<typeof fsPromises>("node:fs/promises");
+      let closed = false;
+      vi.mocked(fsPromises.open).mockImplementationOnce(async (...args) => {
+        const file = await actual.open(...args);
+        const trigger = (method: typeof point) => {
+          if (point === method)
+            probe.mockImplementationOnce(() => {
+              throw cause;
+            });
+        };
+        const write = file.writeFile.bind(file),
+          chmod = file.chmod.bind(file),
+          sync = file.sync.bind(file),
+          close = file.close.bind(file);
+        vi.spyOn(file, "writeFile").mockImplementationOnce(async (...params) => {
+          await write(...params);
+          trigger("writeFile");
+        });
+        vi.spyOn(file, "chmod").mockImplementationOnce(async (mode) => {
+          await chmod(mode);
+          trigger("chmod");
+        });
+        vi.spyOn(file, "sync").mockImplementationOnce(async () => {
+          await sync();
+          trigger("sync");
+        });
+        vi.spyOn(file, "close").mockImplementationOnce(async () => {
+          await close();
+          closed = true;
+          trigger("close");
+        });
+        return file;
       });
-      vi.spyOn(file, "chmod").mockImplementationOnce(async (mode) => {
-        await chmod(mode);
-        trigger("chmod");
-      });
-      vi.spyOn(file, "sync").mockImplementationOnce(async () => {
-        await sync();
-        trigger("sync");
-      });
-      vi.spyOn(file, "close").mockImplementationOnce(async () => {
-        await close();
-        closed = true;
-        trigger("close");
-      });
-      return file;
-    });
-    await expect(log.run("io", "edit", [{ action: "write", path: "a.md", bytes: Buffer.from("next") }])).rejects.toMatchObject({ code: "WRITE_PARTIAL", cause, details: { opId: "io" } });
-    expect(closed).toBe(true);
-    const step = log.load("io")!.steps[0]!;
-    expect(step).toMatchObject({ phase: "prepared", done: false, creationStageIdentity: expect.any(String) });
-    expect(read(root, step.creationStage!)).toBe("next");
-    const b = new OperationLog(new VaultFiles(root), ops);
-    expect(b.recover()).toMatchObject([{ state: "rolled_back" }]);
-    expect(b.recover()).toEqual([]);
-    expect(read(root, step.creationStage!)).toBeNull();
-    expect(read(root, "a.md")).toBe("A-old");
-  });
+      await expect(
+        log.run("io", "edit", [{ action: "write", path: "a.md", bytes: Buffer.from("next") }]),
+      ).rejects.toMatchObject({ code: "WRITE_PARTIAL", cause, details: { opId: "io" } });
+      expect(closed).toBe(true);
+      const step = log.load("io")!.steps[0]!;
+      expect(step).toMatchObject({ phase: "prepared", done: false, creationStageIdentity: expect.any(String) });
+      expect(read(root, step.creationStage!)).toBe("next");
+      const b = new OperationLog(new VaultFiles(root), ops);
+      expect(b.recover()).toMatchObject([{ state: "rolled_back" }]);
+      expect(b.recover()).toEqual([]);
+      expect(read(root, step.creationStage!)).toBeNull();
+      expect(read(root, "a.md")).toBe("A-old");
+    },
+  );
 
   for (const scenario of ["overwrite", "case"]) {
     test.each([1, 2, 3, 4])("前向或逆向第 %i 跳移动后失效，新持有者按实际落点还原 " + scenario, async (hop) => {
@@ -646,11 +726,20 @@ describe("多文件操作", () => {
       });
       const log = new OperationLog(files, ops);
       try {
-        const operation = log.run("two", "change", [scenario === "overwrite" ? { action: "write", path: "a.md", bytes: Buffer.from("new") } : { action: "rename", from: "a.md", path: "A.md", caseOnly: true }], {
-          beforeFinalize() {
-            throw new Error("reverse");
+        const operation = log.run(
+          "two",
+          "change",
+          [
+            scenario === "overwrite"
+              ? { action: "write", path: "a.md", bytes: Buffer.from("new") }
+              : { action: "rename", from: "a.md", path: "A.md", caseOnly: true },
+          ],
+          {
+            beforeFinalize() {
+              throw new Error("reverse");
+            },
           },
-        });
+        );
         await expect(operation).rejects.toMatchObject({ code: "WRITE_PARTIAL", cause, details: { opId: "two" } });
         expect(movesMade).toBe(hop);
         const b = new OperationLog(new VaultFiles(root), ops);
@@ -664,205 +753,242 @@ describe("多文件操作", () => {
     });
   }
 
-  test.each(["undone", "committed", "rolled_back"])("同路径两次覆盖在 %s 正式改名前后中断，按最后正式版本恢复", async (state) => {
-    for (const after of [false, true]) {
-      const { root, ops } = init();
-      const files = new VaultFiles(root);
-      const probe = vi.spyOn(files, "assertWritable");
-      const cause = new Error("lease");
-      const real = await vi.importActual<typeof fs>("node:fs");
-      let hit = false;
-      vi.mocked(fs.renameSync).mockImplementation((from, to) => {
-        const candidate = JSON.parse(readFileSync(from, "utf8"));
-        const intercept = !hit && (state === "undone" ? candidate.steps[1]?.undone : candidate.state === state);
-        if (!intercept || after) real.renameSync(from, to);
-        if (intercept) {
-          hit = true;
-          probe.mockImplementationOnce(() => {
-            throw cause;
-          });
-          if (!after) throw new Error("interrupted before rename");
-        }
-      });
-      try {
-        const log = new OperationLog(files, ops);
-        const task = log.run(
-          "double",
-          "edit",
-          ["middle", "final"].map((value) => ({ action: "write", path: "a.md", bytes: Buffer.from(value) })),
-          {
-            beforeFinalize() {
-              if (state !== "committed") throw new Error("reverse");
-            },
-          },
-        );
-        const committed = state === "committed" && after;
-        if (committed) await expect(task).resolves.toMatchObject({ state: "committed" });
-        else await expect(task).rejects.toMatchObject({ code: "WRITE_PARTIAL", cause, details: { opId: "double" } });
-        expect(hit).toBe(true);
-        const b = new OperationLog(new VaultFiles(root), ops);
-        const record = b.load("double")!;
-        if (state === "undone") expect(!!record.steps[1]!.undone).toBe(after);
-        expect(record.state).toBe(after && state !== "undone" ? state : "prepared");
-        expect(b.recover().map((op) => op.state)).toEqual(record.state === "prepared" ? ["rolled_back"] : []);
-        expect(b.recover()).toEqual([]);
-        expect(read(root, "a.md")).toBe(committed ? "final" : "A-old");
-        expect(readdirSync(root).sort()).toEqual(["a.md", "b.md", "c.md", "e.md"]);
-      } finally {
-        vi.mocked(fs.renameSync).mockReset();
-      }
-    }
-  });
-
-  test.each(["directory", "hardlink", "junction", "modified", "outside", "parent", "moved-empty", "moved-missing"])("恢复 prepared 暂存时发现 %s，保留现场、路径及原因", async (fault) => {
-    const { root, ops } = init();
-    const files = new VaultFiles(root);
-    const log = new OperationLog(files, ops);
-    mkdirSync(path.join(root, "child"));
-    const probe = vi.spyOn(files, "assertWritable");
-    const actual = await vi.importActual<typeof fsPromises>("node:fs/promises");
-    vi.mocked(fsPromises.open).mockImplementationOnce(async (...args) => {
-      const file = await actual.open(...args);
-      const close = file.close.bind(file);
-      vi.spyOn(file, "close").mockImplementationOnce(async () => {
-        await close();
-        probe.mockImplementationOnce(() => {
-          throw new Error("lost");
+  test.each(["undone", "committed", "rolled_back"])(
+    "同路径两次覆盖在 %s 正式改名前后中断，按最后正式版本恢复",
+    async (state) => {
+      for (const after of [false, true]) {
+        const { root, ops } = init();
+        const files = new VaultFiles(root);
+        const probe = vi.spyOn(files, "assertWritable");
+        const cause = new Error("lease");
+        const real = await vi.importActual<typeof fs>("node:fs");
+        let hit = false;
+        vi.mocked(fs.renameSync).mockImplementation((from, to) => {
+          const candidate = JSON.parse(readFileSync(from, "utf8"));
+          const intercept = !hit && (state === "undone" ? candidate.steps[1]?.undone : candidate.state === state);
+          if (!intercept || after) real.renameSync(from, to);
+          if (intercept) {
+            hit = true;
+            probe.mockImplementationOnce(() => {
+              throw cause;
+            });
+            if (!after) throw new Error("interrupted before rename");
+          }
         });
-      });
-      return file;
-    });
-    await expect(log.run("hold", "edit", [{ action: "write", path: "child/file", bytes: Buffer.from("data") }])).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
-    const op = log.load("hold")!;
-    const step = op.steps[0]!;
-    let stage = path.join(root, step.creationStage!);
-    if (fault === "hardlink") fs.linkSync(stage, stage + "-foreign");
-    if (fault === "modified") writeFileSync(stage, "evil");
-    if (fault === "directory" || fault === "junction") {
-      fs.renameSync(stage, stage + ".old");
-      if (fault === "directory") mkdirSync(stage);
-      else fs.symlinkSync(ops, stage, "junction");
-    }
-    if (fault === "outside") {
-      step.creationStage = "../ops/hold.json";
-      writeFileSync(path.join(ops, "hold.json"), JSON.stringify(op));
-    }
-    if (fault === "parent" || fault.startsWith("moved-")) {
-      fs.renameSync(path.join(root, "child"), path.join(root, "elsewhere"));
-      if (fault !== "moved-missing") mkdirSync(path.join(root, "child"));
-      const moved = path.join(root, "elsewhere", path.basename(stage));
-      if (fault === "parent") fs.renameSync(moved, stage);
-      else stage = moved;
-    }
-    const next = new OperationLog(new VaultFiles(root), ops);
-    const before = fs.lstatSync(stage, { bigint: true });
-    expect(next.recover()).toMatchObject([{ state: "needs_attention", attention: ["child/file"], diagnostics: [{ path: step.creationStage, reason: expect.any(String) }] }]);
-    expect(next.recover()).toEqual([]);
-    expect(fs.lstatSync(stage, { bigint: true }).ino).toBe(before.ino);
-    expect(() => next.purgeRetained(new Set(["child/file"]))).toThrow();
-    if (fault.startsWith("moved-")) {
-      await expect(next.run("hold", "retry", [{ action: "delete", path: "a.md" }])).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { state: "needs_attention" } });
-      expect(readFileSync(stage, "utf8")).toBe("data");
-      expect(next.load("hold")?.steps).toEqual(op.steps);
-      expect(read(root, "a.md")).toBe("A-old");
-    }
-  });
+        try {
+          const log = new OperationLog(files, ops);
+          const task = log.run(
+            "double",
+            "edit",
+            ["middle", "final"].map((value) => ({ action: "write", path: "a.md", bytes: Buffer.from(value) })),
+            {
+              beforeFinalize() {
+                if (state !== "committed") throw new Error("reverse");
+              },
+            },
+          );
+          const committed = state === "committed" && after;
+          if (committed) await expect(task).resolves.toMatchObject({ state: "committed" });
+          else await expect(task).rejects.toMatchObject({ code: "WRITE_PARTIAL", cause, details: { opId: "double" } });
+          expect(hit).toBe(true);
+          const b = new OperationLog(new VaultFiles(root), ops);
+          const record = b.load("double")!;
+          if (state === "undone") expect(!!record.steps[1]!.undone).toBe(after);
+          expect(record.state).toBe(after && state !== "undone" ? state : "prepared");
+          expect(b.recover().map((op) => op.state)).toEqual(record.state === "prepared" ? ["rolled_back"] : []);
+          expect(b.recover()).toEqual([]);
+          expect(read(root, "a.md")).toBe(committed ? "final" : "A-old");
+          expect(readdirSync(root).sort()).toEqual(["a.md", "b.md", "c.md", "e.md"]);
+        } finally {
+          vi.mocked(fs.renameSync).mockReset();
+        }
+      }
+    },
+  );
 
-  for (const recreate of [false, true]) {
-    test.each(["delete", "rename", "rollback"])("终态 %s 的父目录整体移走，原位重建 " + recreate + "，保留证据并阻止重交和过期", async (kind) => {
+  test.each(["directory", "hardlink", "junction", "modified", "outside", "parent", "moved-empty", "moved-missing"])(
+    "恢复 prepared 暂存时发现 %s，保留现场、路径及原因",
+    async (fault) => {
       const { root, ops } = init();
-      const child = path.join(root, "child");
-      const moved = path.join(root, "moved");
-      mkdirSync(child);
-      if (kind !== "rollback") writeFileSync(path.join(child, "a.md"), "original");
       const files = new VaultFiles(root);
       const log = new OperationLog(files, ops);
-      const state = kind === "rollback" ? "rolled_back" : "committed";
-      const real = await vi.importActual<typeof fs>("node:fs");
+      mkdirSync(path.join(root, "child"));
       const probe = vi.spyOn(files, "assertWritable");
-      vi.mocked(fs.renameSync).mockImplementation((from, to) => {
-        const terminal = JSON.parse(readFileSync(from, "utf8")).state === state;
-        real.renameSync(from, to);
-        if (terminal)
+      const actual = await vi.importActual<typeof fsPromises>("node:fs/promises");
+      vi.mocked(fsPromises.open).mockImplementationOnce(async (...args) => {
+        const file = await actual.open(...args);
+        const close = file.close.bind(file);
+        vi.spyOn(file, "close").mockImplementationOnce(async () => {
+          await close();
           probe.mockImplementationOnce(() => {
-            throw new Error("lost before cleanup");
+            throw new Error("lost");
           });
+        });
+        return file;
       });
-      try {
-        const task = log.run(
-          "settled",
-          kind,
-          [
-            kind === "delete"
-              ? { action: "delete", path: "child/a.md" }
-              : kind === "rename"
-                ? { action: "rename", caseOnly: true, from: "child/a.md", path: "child/A.md" }
-                : { action: "write", path: "child/a.md", bytes: Buffer.from("new") },
-          ],
-          {
-            beforeFinalize() {
-              if (kind === "rollback") throw new Error("rollback requested");
-            },
-          },
-        );
-        if (kind === "rollback") await expect(task).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
-        else await expect(task).resolves.toMatchObject({ state });
-      } finally {
-        vi.mocked(fs.renameSync).mockReset();
-        probe.mockRestore();
+      await expect(
+        log.run("hold", "edit", [{ action: "write", path: "child/file", bytes: Buffer.from("data") }]),
+      ).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
+      const op = log.load("hold")!;
+      const step = op.steps[0]!;
+      let stage = path.join(root, step.creationStage!);
+      if (fault === "hardlink") fs.linkSync(stage, stage + "-foreign");
+      if (fault === "modified") writeFileSync(stage, "evil");
+      if (fault === "directory" || fault === "junction") {
+        fs.renameSync(stage, stage + ".old");
+        if (fault === "directory") mkdirSync(stage);
+        else fs.symlinkSync(ops, stage, "junction");
       }
-      const before = log.load("settled")!;
-      const step = before.steps[0]!;
-      const expected = step.retained?.dir ?? (step.renameStage ? path.posix.dirname(step.renameStage) : step.creationStage!);
-      fs.renameSync(child, moved);
-      if (recreate) mkdirSync(child);
-      const snapshot = () =>
-        readdirSync(moved, { recursive: true, encoding: "utf8" })
-          .sort()
-          .map((name) => {
-            const file = path.join(moved, name);
-            const info = fs.lstatSync(file, { bigint: true });
-            return [name, info.ino, info.isFile() ? readFileSync(file, "utf8") : null];
-          });
-      const left = snapshot();
-      expect(left.length).toBeGreaterThan(0);
-      const next = new OperationLog(new VaultFiles(root), ops, () => Date.now() + 31 * 86400_000);
+      if (fault === "outside") {
+        step.creationStage = "../ops/hold.json";
+        writeFileSync(path.join(ops, "hold.json"), JSON.stringify(op));
+      }
+      if (fault === "parent" || fault.startsWith("moved-")) {
+        fs.renameSync(path.join(root, "child"), path.join(root, "elsewhere"));
+        if (fault !== "moved-missing") mkdirSync(path.join(root, "child"));
+        const moved = path.join(root, "elsewhere", path.basename(stage));
+        if (fault === "parent") fs.renameSync(moved, stage);
+        else stage = moved;
+      }
+      const next = new OperationLog(new VaultFiles(root), ops);
+      const before = fs.lstatSync(stage, { bigint: true });
+      expect(next.recover()).toMatchObject([
+        {
+          state: "needs_attention",
+          attention: ["child/file"],
+          diagnostics: [{ path: step.creationStage, reason: expect.any(String) }],
+        },
+      ]);
       expect(next.recover()).toEqual([]);
-      expect(next.load("settled")).toMatchObject({ state, steps: before.steps, diagnostics: [{ step: 0, path: expected, reason: expect.any(String) }] });
-      const saved = read(ops, "settled.json");
-      expect(next.recover()).toEqual([]);
-      expect(() => next.purgeRetained(new Set(["child/a.md"]))).toThrow();
-      await expect(next.run("settled", "retry", [{ action: "delete", path: "a.md" }])).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { state } });
-      expect(read(ops, "settled.json")).toBe(saved);
-      expect(snapshot()).toEqual(left);
-      expect(existsSync(child)).toBe(recreate);
-      if (recreate) expect(readdirSync(child)).toEqual([]);
-    });
+      expect(fs.lstatSync(stage, { bigint: true }).ino).toBe(before.ino);
+      expect(() => next.purgeRetained(new Set(["child/file"]))).toThrow();
+      if (fault.startsWith("moved-")) {
+        await expect(next.run("hold", "retry", [{ action: "delete", path: "a.md" }])).rejects.toMatchObject({
+          code: "WRITE_PARTIAL",
+          details: { state: "needs_attention" },
+        });
+        expect(readFileSync(stage, "utf8")).toBe("data");
+        expect(next.load("hold")?.steps).toEqual(op.steps);
+        expect(read(root, "a.md")).toBe("A-old");
+      }
+    },
+  );
+
+  for (const recreate of [false, true]) {
+    test.each(["delete", "rename", "rollback"])(
+      "终态 %s 的父目录整体移走，原位重建 " + recreate + "，保留证据并阻止重交和过期",
+      async (kind) => {
+        const { root, ops } = init();
+        const child = path.join(root, "child");
+        const moved = path.join(root, "moved");
+        mkdirSync(child);
+        if (kind !== "rollback") writeFileSync(path.join(child, "a.md"), "original");
+        const files = new VaultFiles(root);
+        const log = new OperationLog(files, ops);
+        const state = kind === "rollback" ? "rolled_back" : "committed";
+        const real = await vi.importActual<typeof fs>("node:fs");
+        const probe = vi.spyOn(files, "assertWritable");
+        vi.mocked(fs.renameSync).mockImplementation((from, to) => {
+          const terminal = JSON.parse(readFileSync(from, "utf8")).state === state;
+          real.renameSync(from, to);
+          if (terminal)
+            probe.mockImplementationOnce(() => {
+              throw new Error("lost before cleanup");
+            });
+        });
+        try {
+          const task = log.run(
+            "settled",
+            kind,
+            [
+              kind === "delete"
+                ? { action: "delete", path: "child/a.md" }
+                : kind === "rename"
+                  ? { action: "rename", caseOnly: true, from: "child/a.md", path: "child/A.md" }
+                  : { action: "write", path: "child/a.md", bytes: Buffer.from("new") },
+            ],
+            {
+              beforeFinalize() {
+                if (kind === "rollback") throw new Error("rollback requested");
+              },
+            },
+          );
+          if (kind === "rollback") await expect(task).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
+          else await expect(task).resolves.toMatchObject({ state });
+        } finally {
+          vi.mocked(fs.renameSync).mockReset();
+          probe.mockRestore();
+        }
+        const before = log.load("settled")!;
+        const step = before.steps[0]!;
+        const expected =
+          step.retained?.dir ?? (step.renameStage ? path.posix.dirname(step.renameStage) : step.creationStage!);
+        fs.renameSync(child, moved);
+        if (recreate) mkdirSync(child);
+        const snapshot = () =>
+          readdirSync(moved, { recursive: true, encoding: "utf8" })
+            .sort()
+            .map((name) => {
+              const file = path.join(moved, name);
+              const info = fs.lstatSync(file, { bigint: true });
+              return [name, info.ino, info.isFile() ? readFileSync(file, "utf8") : null];
+            });
+        const left = snapshot();
+        expect(left.length).toBeGreaterThan(0);
+        const next = new OperationLog(new VaultFiles(root), ops, () => Date.now() + 31 * 86400_000);
+        expect(next.recover()).toEqual([]);
+        expect(next.load("settled")).toMatchObject({
+          state,
+          steps: before.steps,
+          diagnostics: [{ step: 0, path: expected, reason: expect.any(String) }],
+        });
+        const saved = read(ops, "settled.json");
+        expect(next.recover()).toEqual([]);
+        expect(() => next.purgeRetained(new Set(["child/a.md"]))).toThrow();
+        await expect(next.run("settled", "retry", [{ action: "delete", path: "a.md" }])).rejects.toMatchObject({
+          code: "WRITE_PARTIAL",
+          details: { state },
+        });
+        expect(read(ops, "settled.json")).toBe(saved);
+        expect(snapshot()).toEqual(left);
+        expect(existsSync(child)).toBe(recreate);
+        if (recreate) expect(readdirSync(child)).toEqual([]);
+      },
+    );
   }
 
-  test.each(["write", "delete", "rename"] as const)("在途条件写先于多文件 %s 提交，旧版本不得同时成功", async (action) => {
-    const { root, ops } = init();
-    const files = new VaultFiles(root);
-    const log = new OperationLog(new VaultFiles(root), ops);
-    const old = versionOf(Buffer.from("A-old"));
-    const accepted = files.write("a.md", Buffer.from("first"), { expectedVersion: old });
-    const step = action === "write" ? { action, path: "a.md", bytes: Buffer.from("stale") } : action === "rename" ? { action, from: "a.md", path: "moved.md" } : { action, path: "a.md" };
-    const stale = expect(log.run("stale", action, [step])).rejects.toMatchObject({
-      code: "VERSION_CONFLICT",
-      details: { path: "a.md", currentVersion: versionOf(Buffer.from("first")) },
-    });
-    await expect(accepted).resolves.toEqual({ version: versionOf(Buffer.from("first")) });
-    await stale;
-    expect(read(root, "a.md")).toBe("first");
-    expect(read(root, "moved.md")).toBeNull();
-  });
+  test.each(["write", "delete", "rename"] as const)(
+    "在途条件写先于多文件 %s 提交，旧版本不得同时成功",
+    async (action) => {
+      const { root, ops } = init();
+      const files = new VaultFiles(root);
+      const log = new OperationLog(new VaultFiles(root), ops);
+      const old = versionOf(Buffer.from("A-old"));
+      const accepted = files.write("a.md", Buffer.from("first"), { expectedVersion: old });
+      const step =
+        action === "write"
+          ? { action, path: "a.md", bytes: Buffer.from("stale") }
+          : action === "rename"
+            ? { action, from: "a.md", path: "moved.md" }
+            : { action, path: "a.md" };
+      const stale = expect(log.run("stale", action, [step])).rejects.toMatchObject({
+        code: "VERSION_CONFLICT",
+        details: { path: "a.md", currentVersion: versionOf(Buffer.from("first")) },
+      });
+      await expect(accepted).resolves.toEqual({ version: versionOf(Buffer.from("first")) });
+      await stale;
+      expect(read(root, "a.md")).toBe("first");
+      expect(read(root, "moved.md")).toBeNull();
+    },
+  );
 
   test.each(["delete", "rename"] as const)("先排队的 %s 提交后迟到的旧写入不能复生原路径", async (action) => {
     const { root, ops } = init();
     const files = new VaultFiles(root);
     const log = new OperationLog(files, ops);
     const expectedVersion = files.currentVersion("a.md")!;
-    const step = action === "rename" ? { action, from: "a.md", path: "A.md", caseOnly: true as const } : { action, path: "a.md" };
+    const step =
+      action === "rename" ? { action, from: "a.md", path: "A.md", caseOnly: true as const } : { action, path: "a.md" };
     const moved = log.run("move-first", action, [step]);
     const stale = files.write("./a.md", Buffer.from("stale"), { expectedVersion });
     const insensitive = action === "rename" && existsSync(path.join(root, "A.md"));
@@ -886,7 +1012,10 @@ describe("多文件操作", () => {
         expectedVersion,
         beforeCommit: () => writeFileSync(path.join(root, "a.md"), "outside"),
       }),
-    ).rejects.toMatchObject({ code: "VERSION_CONFLICT", details: { currentVersion: versionOf(Buffer.from("outside")) } });
+    ).rejects.toMatchObject({
+      code: "VERSION_CONFLICT",
+      details: { currentVersion: versionOf(Buffer.from("outside")) },
+    });
     expect(read(root, "a.md")).toBe("outside");
     expect(files.receipts.consume("a.md", versionOf(Buffer.from("mine")))).toBe(false);
   });
@@ -899,7 +1028,12 @@ describe("多文件操作", () => {
     const old = versionOf(Buffer.from("A-old"));
     const staleWrite = files.write("a.md", Buffer.from("stale"), { expectedVersion: old });
     const staleDelete = log.run("stale-delete", "delete", [{ action: "delete", path: "a.md", expectedVersion: old }]);
-    const errors = [staleWrite, staleDelete].map((result) => expect(result).rejects.toMatchObject({ code: "VERSION_CONFLICT", details: { currentVersion: versionOf(Buffer.from("outside")) } }));
+    const errors = [staleWrite, staleDelete].map((result) =>
+      expect(result).rejects.toMatchObject({
+        code: "VERSION_CONFLICT",
+        details: { currentVersion: versionOf(Buffer.from("outside")) },
+      }),
+    );
     await blocker;
     await Promise.all(errors);
     expect(read(root, "a.md")).toBe("outside");
@@ -912,7 +1046,9 @@ describe("多文件操作", () => {
     const files = new VaultFiles(root);
     const log = new OperationLog(files, ops);
     const moved = log.run("folder", "rename", [{ action: "rename", from: "folder", path: "next" }]);
-    await expect(files.write("folder/note.md", Buffer.from("late"), { expectedVersion: versionOf(Buffer.from("old")) })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      files.write("folder/note.md", Buffer.from("late"), { expectedVersion: versionOf(Buffer.from("old")) }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect((await moved).state).toBe("committed");
     expect(existsSync(path.join(root, "folder"))).toBe(false);
     expect(read(root, "next/note.md")).toBe("old");
@@ -947,69 +1083,77 @@ describe("多文件操作", () => {
     expect(read(root, "d.md")).toBe("C-old");
     expect(read(root, "c.md")).toBeNull();
   });
-  test.each(["rollback", "journal", "cleanup"])("一次租约核验异常立即停止操作，不降级为普通条目冲突 %s", async (phase) => {
-    const { root, ops } = init();
-    const files = new VaultFiles(root);
-    const log = new OperationLog(files, ops);
-    const interrupted = new Error("lease not verified");
-    const probe = vi.spyOn(files, "assertWritable");
-    const failNextCheck = () =>
-      probe.mockImplementationOnce(() => {
-        throw interrupted;
+  test.each(["rollback", "journal", "cleanup"])(
+    "一次租约核验异常立即停止操作，不降级为普通条目冲突 %s",
+    async (phase) => {
+      const { root, ops } = init();
+      const files = new VaultFiles(root);
+      const log = new OperationLog(files, ops);
+      const interrupted = new Error("lease not verified");
+      const probe = vi.spyOn(files, "assertWritable");
+      const failNextCheck = () =>
+        probe.mockImplementationOnce(() => {
+          throw interrupted;
+        });
+      const real = await vi.importActual<typeof import("node:fs")>("node:fs");
+      const move = moves.renameNoReplace;
+      const spy = vi.spyOn(moves, "renameNoReplace").mockImplementation((from, to, label) => {
+        move(from, to, label);
+        if (phase === "rollback" && path.basename(to) === "discarded") failNextCheck();
       });
-    const real = await vi.importActual<typeof import("node:fs")>("node:fs");
-    const move = moves.renameNoReplace;
-    const spy = vi.spyOn(moves, "renameNoReplace").mockImplementation((from, to, label) => {
-      move(from, to, label);
-      if (phase === "rollback" && path.basename(to) === "discarded") failNextCheck();
-    });
-    try {
-      const result = log.run(
-        "fence",
-        "edit",
-        [
-          { action: "write", path: "a.md", bytes: Buffer.from("A-new") },
-          { action: "write", path: "b.md", bytes: Buffer.from("B-new") },
-        ],
-        {
-          afterPublish(index) {
-            if (phase !== "journal" || index !== 1) return;
-            vi.mocked(fs.writeFileSync).mockImplementationOnce((...args) => {
-              real.writeFileSync(...args);
-              failNextCheck();
-            });
-          },
-          beforeFinalize() {
-            if (phase === "rollback") throw new Error("rollback requested");
-            if (phase === "cleanup")
-              vi.mocked(fs.rmSync).mockImplementationOnce((...args) => {
-                real.rmSync(...args);
+      try {
+        const result = log.run(
+          "fence",
+          "edit",
+          [
+            { action: "write", path: "a.md", bytes: Buffer.from("A-new") },
+            { action: "write", path: "b.md", bytes: Buffer.from("B-new") },
+          ],
+          {
+            afterPublish(index) {
+              if (phase !== "journal" || index !== 1) return;
+              vi.mocked(fs.writeFileSync).mockImplementationOnce((...args) => {
+                real.writeFileSync(...args);
                 failNextCheck();
               });
+            },
+            beforeFinalize() {
+              if (phase === "rollback") throw new Error("rollback requested");
+              if (phase === "cleanup")
+                vi.mocked(fs.rmSync).mockImplementationOnce((...args) => {
+                  real.rmSync(...args);
+                  failNextCheck();
+                });
+            },
           },
-        },
-      );
-      if (phase === "cleanup") await expect(result).resolves.toMatchObject({ state: "committed" });
-      else await expect(result).rejects.toMatchObject({ code: "WRITE_PARTIAL", cause: interrupted, details: { opId: "fence" } });
-      const fresh = new OperationLog(new VaultFiles(root), ops);
-      const record = fresh.load("fence")!;
-      expect(record.state).toBe(phase === "cleanup" ? "committed" : "prepared");
-      expect(read(root, "a.md")).toBe("A-new");
-      expect(read(root, "b.md")).toBe(phase === "rollback" ? null : "B-new");
-      if (phase === "journal") expect(record.steps[1]).toMatchObject({ phase: "accepted", done: false });
-      if (phase === "cleanup") expect(existsSync(path.join(root, record.steps[0]!.retained!.dir))).toBe(true);
-      expect(fresh.retainedOriginal(record.steps[1]!)?.toString()).toBe("B-old");
-      expect(fresh.recover().map((op) => op.state)).toEqual(phase === "cleanup" ? [] : ["rolled_back"]);
-      expect(read(root, "a.md")).toBe(phase === "cleanup" ? "A-new" : "A-old");
-      expect(read(root, "b.md")).toBe(phase === "cleanup" ? "B-new" : "B-old");
-      expect(readdirSync(root).sort()).toEqual(["a.md", "b.md", "c.md", "e.md"]);
-    } finally {
-      spy.mockRestore();
-      probe.mockRestore();
-      vi.mocked(fs.writeFileSync).mockReset();
-      vi.mocked(fs.rmSync).mockReset();
-    }
-  });
+        );
+        if (phase === "cleanup") await expect(result).resolves.toMatchObject({ state: "committed" });
+        else
+          await expect(result).rejects.toMatchObject({
+            code: "WRITE_PARTIAL",
+            cause: interrupted,
+            details: { opId: "fence" },
+          });
+        const fresh = new OperationLog(new VaultFiles(root), ops);
+        const record = fresh.load("fence")!;
+        expect(record.state).toBe(phase === "cleanup" ? "committed" : "prepared");
+        expect(read(root, "a.md")).toBe("A-new");
+        expect(read(root, "b.md")).toBe(phase === "rollback" ? null : "B-new");
+        if (phase === "journal") expect(record.steps[1]).toMatchObject({ phase: "accepted", done: false });
+        if (phase === "cleanup") expect(existsSync(path.join(root, record.steps[0]!.retained!.dir))).toBe(true);
+        expect(fresh.retainedOriginal(record.steps[1]!)?.toString()).toBe("B-old");
+        expect(fresh.recover().map((op) => op.state)).toEqual(phase === "cleanup" ? [] : ["rolled_back"]);
+        expect(read(root, "a.md")).toBe(phase === "cleanup" ? "A-new" : "A-old");
+        expect(read(root, "b.md")).toBe(phase === "cleanup" ? "B-new" : "B-old");
+        expect(readdirSync(root).sort()).toEqual(["a.md", "b.md", "c.md", "e.md"]);
+      } finally {
+        spy.mockRestore();
+        probe.mockRestore();
+        vi.mocked(fs.writeFileSync).mockReset();
+        vi.mocked(fs.rmSync).mockReset();
+      }
+    },
+  );
 
   test("步骤失败回滚并抛 WRITE_PARTIAL", async () => {
     const { root, ops } = init();
@@ -1037,7 +1181,11 @@ describe("多文件操作", () => {
       if (rel === destination && !found) writeFileSync(path.join(root, rel), "rival", { flag: "wx" });
       return found;
     });
-    await expect(log.run("late-collision", "rename", [{ action: "rename", from: "a.md", path: destination, ...(caseOnly ? { caseOnly: true } : {}) }])).rejects.toMatchObject(
+    await expect(
+      log.run("late-collision", "rename", [
+        { action: "rename", from: "a.md", path: destination, ...(caseOnly ? { caseOnly: true } : {}) },
+      ]),
+    ).rejects.toMatchObject(
       aliasesSource ? { code: "WRITE_PARTIAL", details: { state: "needs_attention" } } : { code: "NAME_CONFLICT" },
     );
     expect(read(root, destination)).toBe("rival");
@@ -1056,7 +1204,9 @@ describe("多文件操作", () => {
       expect(readdirSync(root)).toEqual(expect.arrayContaining([expect.stringMatching(/^\.huhu-case-/)]));
       return true;
     });
-    await expect(log.run("case-fails", "rename-case", [{ action: "rename", from: "a.md", path: "A.md", caseOnly: true }])).rejects.toMatchObject({ code: "NAME_CONFLICT" });
+    await expect(
+      log.run("case-fails", "rename-case", [{ action: "rename", from: "a.md", path: "A.md", caseOnly: true }]),
+    ).rejects.toMatchObject({ code: "NAME_CONFLICT" });
     expect(readdirSync(root).sort()).toEqual(["a.md", "b.md", "c.md", "e.md"]);
     expect(read(root, "a.md")).toBe("A-old");
     expect(log.load("case-fails")?.state).toBe("rolled_back");
@@ -1078,7 +1228,9 @@ describe("多文件操作", () => {
       aliased = true;
       return true;
     });
-    await expect(log.run("case-alias", "rename-case", [{ action: "rename", from: "a.md", path: "A.md", caseOnly: true }])).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { state: "needs_attention" } });
+    await expect(
+      log.run("case-alias", "rename-case", [{ action: "rename", from: "a.md", path: "A.md", caseOnly: true }]),
+    ).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { state: "needs_attention" } });
     expect(read(root, "A.md")).toBe("competing file");
     const stage = log.load("case-alias")?.steps[0]?.renameStage;
     expect(stage && read(root, stage)).toBe("A-old");
@@ -1174,13 +1326,21 @@ describe("多文件操作", () => {
     const log = new OperationLog(new VaultFiles(root), ops);
     const next = Buffer.from("same intended bytes");
     await expect(
-      log.run("unaccepted", "test", [{ action: "write", path: "a.md", bytes: Buffer.from("own bytes") }, action === "write" ? { action, path: "b.md", bytes: next } : { action, path: "b.md" }], {
-        afterStep: () => {
-          if (action === "write") writeFileSync(path.join(root, "b.md"), next);
-          else rmSync(path.join(root, "b.md"));
-          throw new Error("stop before second step");
+      log.run(
+        "unaccepted",
+        "test",
+        [
+          { action: "write", path: "a.md", bytes: Buffer.from("own bytes") },
+          action === "write" ? { action, path: "b.md", bytes: next } : { action, path: "b.md" },
+        ],
+        {
+          afterStep: () => {
+            if (action === "write") writeFileSync(path.join(root, "b.md"), next);
+            else rmSync(path.join(root, "b.md"));
+            throw new Error("stop before second step");
+          },
         },
-      }),
+      ),
     ).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { state: "rolled_back" } });
     expect(read(root, "a.md")).toBe("A-old");
     expect(read(root, "b.md")).toBe(action === "write" ? next.toString() : null);
@@ -1190,7 +1350,9 @@ describe("多文件操作", () => {
   test.each([0, 1, 2])("步骤 %i 发布后确认前进程退出，按原条目身份恢复", (crashAfter) => {
     const { root, ops } = init();
     const script = path.resolve(import.meta.dirname, "fixtures/crash-op.mjs");
-    const child = spawnSync(process.execPath, [tsxCli, script, root, ops, String(crashAfter), "afterPublish"], { encoding: "utf8" });
+    const child = spawnSync(process.execPath, [tsxCli, script, root, ops, String(crashAfter), "afterPublish"], {
+      encoding: "utf8",
+    });
     expect(child.status, child.stderr).toBe(7);
     const reopened = new OperationLog(new VaultFiles(root), ops);
     expect(reopened.load("op1")?.steps[crashAfter]).toMatchObject({ phase: "accepted", done: false });
@@ -1230,7 +1392,10 @@ describe("多文件操作", () => {
     expect(retained).toBeDefined();
     expect(log.recover()).toMatchObject([{ state: "needs_attention", attention: ["b.md"] }]);
     expect(log.recover()).toEqual([]);
-    await expect(log.run("op1", "test", [{ action: "delete", path: "b.md" }])).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { opId: "op1", state: "needs_attention" } });
+    await expect(log.run("op1", "test", [{ action: "delete", path: "b.md" }])).rejects.toMatchObject({
+      code: "WRITE_PARTIAL",
+      details: { opId: "op1", state: "needs_attention" },
+    });
     expect(read(root, "b.md")).toBe("replacement");
     expect(read(root, `${retained!.dir}/original`)).toBe("B-old");
     expect(read(root, "a.md")).toBe("A-old");
@@ -1273,7 +1438,15 @@ describe("多文件操作", () => {
         kind: "test",
         state: "prepared",
         createdAt: new Date().toISOString(),
-        steps: [{ action: "delete", path: "a.md", beforeVersion: versionOf(Buffer.from("A-old")), afterVersion: null, done: true }],
+        steps: [
+          {
+            action: "delete",
+            path: "a.md",
+            beforeVersion: versionOf(Buffer.from("A-old")),
+            afterVersion: null,
+            done: true,
+          },
+        ],
       }),
     );
     const log = new OperationLog(new VaultFiles(root), ops);

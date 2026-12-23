@@ -1,5 +1,14 @@
 import { TaskExecutionSchema, TaskTypeSchema, type TaskDto } from "@huhu/contracts";
-import { browserDraftStorage, browserSessionLifetime, CapabilityError, randomUuidV4, registerExitParticipant, useEngine, useHasCapability, type EngineClient } from "@huhu/workbench";
+import {
+  browserDraftStorage,
+  browserSessionLifetime,
+  CapabilityError,
+  randomUuidV4,
+  registerExitParticipant,
+  useEngine,
+  useHasCapability,
+  type EngineClient,
+} from "@huhu/workbench";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
 import { WriteQueue } from "../shared/write-queue.js";
@@ -59,7 +68,9 @@ function subscribe(changed: () => void) {
   };
 }
 function pendingFor(engine: EngineClient) {
-  return engine.endpoint.host.kind === "desktop" ? [...pending.values()].filter((item) => item.vaultId === engine.endpoint.vaultId) : [];
+  return engine.endpoint.host.kind === "desktop"
+    ? [...pending.values()].filter((item) => item.vaultId === engine.endpoint.vaultId)
+    : [];
 }
 export function hasPendingQuickDraft(engine: EngineClient) {
   return pendingFor(engine).length > 0;
@@ -108,7 +119,11 @@ function sendQuick(owner: Connection, key: string, record: PendingQuick) {
         if (stored.value !== null && typeof stored.value !== "string") throw new Error(storageError);
       }
       try {
-        const receipt = await owner.engine.call<{ saved: boolean }>("tasks.drafts.write", { resource, value }, { write: true, idempotencyKey });
+        const receipt = await owner.engine.call<{ saved: boolean }>(
+          "tasks.drafts.write",
+          { resource, value },
+          { write: true, idempotencyKey },
+        );
         assertCurrent();
         if (receipt.saved !== (value !== null)) throw new Error(storageError);
       } catch (error) {
@@ -200,10 +215,23 @@ export function taskDraftStorage(engine: EngineClient, resource: string) {
     read: () => {
       const buffered = pending.get(key);
       if (buffered) return buffered.value;
-      return local.run(key, async () => (await engine.call<{ value: string | null }>("tasks.drafts.read", { resource })).value);
+      return local.run(
+        key,
+        async () => (await engine.call<{ value: string | null }>("tasks.drafts.read", { resource })).value,
+      );
     },
     write: (value: string | null, revision?: string) => {
-      if (revision !== undefined) return writeQuick(engine, key, { vaultId, resource, revision, value, idempotencyKey: randomUuidV4(), failed: false, inFlight: false, uncertain: false });
+      if (revision !== undefined)
+        return writeQuick(engine, key, {
+          vaultId,
+          resource,
+          revision,
+          value,
+          idempotencyKey: randomUuidV4(),
+          failed: false,
+          inFlight: false,
+          uncertain: false,
+        });
       return local.run(key, async () => {
         await engine.call("tasks.drafts.write", { resource, value }, { write: true });
       });
@@ -257,10 +285,21 @@ export function useTaskDraft(engine: EngineClient, resource: string) {
     [store, engine],
   );
   const current = loaded?.store === store ? loaded : undefined;
-  return { ready: !!current && !current.failed, initial: current?.value ?? null, error: current?.failed ? "无法读取本机任务草稿，请重试。" : error, persist, retry: () => setRetry((n) => n + 1) };
+  return {
+    ready: !!current && !current.failed,
+    initial: current?.value ?? null,
+    error: current?.failed ? "无法读取本机任务草稿，请重试。" : error,
+    persist,
+    retry: () => setRetry((n) => n + 1),
+  };
 }
 
-export const CreateIntent = z.object({ intentKey: z.string().min(1), operationId: z.string().optional(), reminderIntentId: z.string().min(1).optional(), taskId: z.string().min(1).optional() });
+export const CreateIntent = z.object({
+  intentKey: z.string().min(1),
+  operationId: z.string().optional(),
+  reminderIntentId: z.string().min(1).optional(),
+  taskId: z.string().min(1).optional(),
+});
 export type CreateIntent = z.infer<typeof CreateIntent>;
 const QuickSource = z.object({ resource: z.string(), revision: z.string().min(1) });
 export type QuickSource = z.infer<typeof QuickSource>;
@@ -285,7 +324,16 @@ export const NewTaskDraft = z.object({
 export function rejectedWrite(error: unknown) {
   return (
     error instanceof CapabilityError &&
-    (error.details?.["outcome"] === "not-accepted" || (["INVALID_INPUT", "PERMISSION_DENIED", "READ_ONLY_VAULT", "NOT_FOUND", "CAPABILITY_NOT_EXPOSED", "VERSION_CONFLICT"].includes(error.code) && error.details?.["outcome"] !== "unknown"))
+    (error.details?.["outcome"] === "not-accepted" ||
+      ([
+        "INVALID_INPUT",
+        "PERMISSION_DENIED",
+        "READ_ONLY_VAULT",
+        "NOT_FOUND",
+        "CAPABILITY_NOT_EXPOSED",
+        "VERSION_CONFLICT",
+      ].includes(error.code) &&
+        error.details?.["outcome"] !== "unknown"))
   );
 }
 
@@ -295,17 +343,34 @@ export function pendingCreate(intent: CreateIntent, error: unknown) {
   return typeof operationId === "string" ? { ...intent, operationId } : intent;
 }
 
-export async function taskReceipt(engine: EngineClient, capability: "tasks.update" | "tasks.create", intent: CreateIntent, taskId?: string, active: () => boolean = () => true) {
+export async function taskReceipt(
+  engine: EngineClient,
+  capability: "tasks.update" | "tasks.create",
+  intent: CreateIntent,
+  taskId?: string,
+  active: () => boolean = () => true,
+) {
   const missing = Symbol();
   const receipt = await engine
-    .readOperation<{ state: string; operationId: string; capability: string; result?: { ok: boolean; data?: { id: string } } }>({ capability, intentKey: intent.intentKey })
+    .readOperation<{
+      state: string;
+      operationId: string;
+      capability: string;
+      result?: { ok: boolean; data?: { id: string } };
+    }>({ capability, intentKey: intent.intentKey })
     .catch((error: unknown): typeof missing => {
       if (error instanceof CapabilityError && error.code === "NOT_FOUND" && !intent.operationId) return missing;
       throw error;
     });
   if (!active() || !draftSessionActive(engine)) throw new Error("会话已失效");
   if (receipt === missing) return undefined;
-  if (!receipt || receipt.capability !== capability || !receipt.operationId || (intent.operationId && intent.operationId !== receipt.operationId)) throw new Error("原操作标识不匹配");
+  if (
+    !receipt ||
+    receipt.capability !== capability ||
+    !receipt.operationId ||
+    (intent.operationId && intent.operationId !== receipt.operationId)
+  )
+    throw new Error("原操作标识不匹配");
   if (receipt.state === "failed" && receipt.result?.ok === false) return null;
   if (receipt.state !== "completed" || !receipt.result?.ok) throw new Error("原操作结果尚未确认，请稍后重新核对。");
   const id = receipt.result.data?.id;

@@ -4,7 +4,13 @@ import { CapabilityResultSchema, type CapabilityResult } from "@huhu/contracts";
 
 const version = "2025-11-25";
 
-export function mcpRequest(url: string, token: string | null, body?: unknown, handle?: string, init: RequestInit = {}): Promise<Response> {
+export function mcpRequest(
+  url: string,
+  token: string | null,
+  body?: unknown,
+  handle?: string,
+  init: RequestInit = {},
+): Promise<Response> {
   const headers = new Headers(init.headers);
   if (token) headers.set("authorization", `Bearer ${token}`);
   if (handle) headers.set("mcp-session-id", handle);
@@ -40,7 +46,11 @@ export function mcpRpc(method: string, params: unknown = {}) {
 
 export const recoveryMeta = "huhu.dev/session-recovery";
 
-export async function openRecoverableMcpSession(url: string, token: string, previous?: string): Promise<{ handle: string; recovery: string }> {
+export async function openRecoverableMcpSession(
+  url: string,
+  token: string,
+  previous?: string,
+): Promise<{ handle: string; recovery: string }> {
   const init = await mcpRequest(url, token, recoveryInitialize(previous));
   assert.equal(init.status, 200);
   const handle = init.headers.get("mcp-session-id");
@@ -54,7 +64,9 @@ export async function openRecoverableMcpSession(url: string, token: string, prev
 }
 
 export function recoveryInitialize(previous?: string) {
-  return previous === undefined ? initializeMcp : { ...initializeMcp, params: { ...initializeMcp.params, _meta: { [recoveryMeta]: previous } } };
+  return previous === undefined
+    ? initializeMcp
+    : { ...initializeMcp, params: { ...initializeMcp.params, _meta: { [recoveryMeta]: previous } } };
 }
 
 type RunningMcpEngine = { port: number; rendererToken: string };
@@ -72,7 +84,13 @@ export async function issueMcpCredential(engine: RunningMcpEngine): Promise<stri
   });
   assert.equal(response.status, 200);
   const result = CapabilityResultSchema.parse(await response.json());
-  assert.ok(result.ok && typeof result.data === "object" && result.data !== null && "token" in result.data && typeof result.data.token === "string");
+  assert.ok(
+    result.ok &&
+      typeof result.data === "object" &&
+      result.data !== null &&
+      "token" in result.data &&
+      typeof result.data.token === "string",
+  );
   return result.data.token;
 }
 
@@ -93,8 +111,14 @@ export async function openFixtureMcp(engine: RunningMcpEngine) {
         ...(intentKey && { _meta: { "huhu.dev/intent-key": intentKey } }),
       });
       assert.equal(response.status, 200);
-      const { result } = (await response.json()) as { result: { isError?: boolean; content: { text: string }[]; structuredContent?: object } };
-      return CapabilityResultSchema.parse(result.isError ? { ok: false, error: JSON.parse(result.content[0]!.text) } : { ok: true, ...result.structuredContent });
+      const { result } = (await response.json()) as {
+        result: { isError?: boolean; content: { text: string }[]; structuredContent?: object };
+      };
+      return CapabilityResultSchema.parse(
+        result.isError
+          ? { ok: false, error: JSON.parse(result.content[0]!.text) }
+          : { ok: true, ...result.structuredContent },
+      );
     },
   };
 }

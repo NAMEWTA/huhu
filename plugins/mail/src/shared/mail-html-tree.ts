@@ -1,6 +1,21 @@
 import type { DefaultTreeAdapterTypes } from "parse5";
 
-const excluded = new Set(["applet", "audio", "canvas", "embed", "form", "iframe", "math", "noscript", "object", "script", "style", "svg", "template", "video"]);
+const excluded = new Set([
+  "applet",
+  "audio",
+  "canvas",
+  "embed",
+  "form",
+  "iframe",
+  "math",
+  "noscript",
+  "object",
+  "script",
+  "style",
+  "svg",
+  "template",
+  "video",
+]);
 export const mailTextBreaks = new Set(["blockquote", "br", "div", "dd", "dt", "li", "p", "pre", "tr"]);
 export type MailHtmlNode = DefaultTreeAdapterTypes.ChildNode;
 

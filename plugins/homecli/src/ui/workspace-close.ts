@@ -7,7 +7,12 @@ export type CloseSelection = SchemaOutput<typeof closePreview>["selection"];
 export type ClosePreview = SchemaOutput<typeof closePreviewOutput>;
 
 export function describeCloseResults(results: WorkspaceCloseResult["results"]) {
-  const items = results.map(({ name, address, state }) => `${name} ${address} · ${state === "ended" ? "已退出" : state === "running" ? "仍在运行" : "退出待核对"}`).join("；");
+  const items = results
+    .map(
+      ({ name, address, state }) =>
+        `${name} ${address} · ${state === "ended" ? "已退出" : state === "running" ? "仍在运行" : "退出待核对"}`,
+    )
+    .join("；");
   return results.some(({ state }) => state !== "ended") ? `${items}。请重新核实未结束的会话。` : items;
 }
 
@@ -25,7 +30,11 @@ export function closeDestination(before: SpaceLayout, after: SpaceLayout, tab?: 
   const owner = nearest(before.tabs, after.tabs, tab);
   if (!owner) return null;
   const old = before.tabs.find((item) => item.id === owner.id);
-  const target = nearest<PaneLeaf>(old ? leaves(old.pane) : [], leaves(owner.pane), owner.id === tab ? leaf : undefined);
+  const target = nearest<PaneLeaf>(
+    old ? leaves(old.pane) : [],
+    leaves(owner.pane),
+    owner.id === tab ? leaf : undefined,
+  );
   return target ? { tab: owner.id, leaf: target } : null;
 }
 
@@ -45,13 +54,19 @@ export function pendingClose(key: string, layout?: SpaceLayout): CloseRequest | 
     if (!ids.length) return;
     return { ...pending, selection: { kind: "tabs", ids } };
   }
-  if (selection.kind === "pane" && !layout.tabs.some((tab) => tab.id === selection.tab && leaves(tab.pane).some((leaf) => leaf.id === selection.leaf))) return;
+  if (
+    selection.kind === "pane" &&
+    !layout.tabs.some((tab) => tab.id === selection.tab && leaves(tab.pane).some((leaf) => leaf.id === selection.leaf))
+  )
+    return;
   return pending;
 }
 
 // Only persist identities. A restored intent may inspect a process but never replay a kill or a stop.
 function persist(key: string, input?: CloseRequest) {
-  const record = input ? { ...input, controls: undefined, observers: undefined, generations: input.generations ?? {} } : undefined;
+  const record = input
+    ? { ...input, controls: undefined, observers: undefined, generations: input.generations ?? {} }
+    : undefined;
   unsaved.delete(key);
   try {
     if (record) localStorage.setItem(key, JSON.stringify(record));
@@ -61,15 +76,30 @@ function persist(key: string, input?: CloseRequest) {
   }
 }
 
-export async function closeWorkspace(engine: Engine, remote: boolean, input: CloseRequest, key: string, inspect = false, expected?: string) {
+export async function closeWorkspace(
+  engine: Engine,
+  remote: boolean,
+  input: CloseRequest,
+  key: string,
+  inspect = false,
+  expected?: string,
+) {
   const prefix = remote ? "homecli.layout" : "homecli.layout.local";
   let impact = await engine.call<ClosePreview>(prefix + ".closePreview", input);
   if (expected && expected !== impact.confirmation) throw new Error("工作区已变化，请重新核对。");
   const blocked = impact.terminals.filter((row) => row.action === "blocked");
-  if (!inspect && blocked.length) throw new Error("无法核实进程或终止权限，保留全部标签。" + blocked.map((row) => row.name).join("、"));
+  if (!inspect && blocked.length)
+    throw new Error("无法核实进程或终止权限，保留全部标签。" + blocked.map((row) => row.name).join("、"));
   // Use the inspected roots, including tabs whose terminal inventory has not loaded in this renderer.
-  const generations = Object.fromEntries(impact.terminals.flatMap((row) => (row.sessionId && row.generation ? [[row.sessionId, row.generation]] : [])));
-  if (inspect && impact.terminals.some((row) => row.sessionId && row.generation && input.generations?.[row.sessionId] !== row.generation)) {
+  const generations = Object.fromEntries(
+    impact.terminals.flatMap((row) => (row.sessionId && row.generation ? [[row.sessionId, row.generation]] : [])),
+  );
+  if (
+    inspect &&
+    impact.terminals.some(
+      (row) => row.sessionId && row.generation && input.generations?.[row.sessionId] !== row.generation,
+    )
+  ) {
     persist(key);
     throw new Error("原标签的会话已变化，请重新选择要关闭的会话。");
   }
@@ -94,7 +124,15 @@ export async function closeWorkspace(engine: Engine, remote: boolean, input: Clo
     if (updated.confirmation !== impact.confirmation) inspect = true;
     impact = updated;
   }
-  const result = await engine.call<WorkspaceCloseResult>(prefix + ".close", { ...input, confirmation: impact.confirmation, ...(inspect && { inspect: true }) }, { write: true });
-  if (result.results.every((row) => row.state === "ended") || (inspect && !stops.length && result.results.every((row) => row.state !== "unknown"))) persist(key);
+  const result = await engine.call<WorkspaceCloseResult>(
+    prefix + ".close",
+    { ...input, confirmation: impact.confirmation, ...(inspect && { inspect: true }) },
+    { write: true },
+  );
+  if (
+    result.results.every((row) => row.state === "ended") ||
+    (inspect && !stops.length && result.results.every((row) => row.state !== "unknown"))
+  )
+    persist(key);
   return result;
 }

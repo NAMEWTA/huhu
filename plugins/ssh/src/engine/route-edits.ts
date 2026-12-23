@@ -15,7 +15,11 @@ export const EditHostRoutes = z.strictObject({
   change: z.discriminatedUnion("action", [
     z.strictObject({ action: z.literal("associate"), jumpHostId: OwnedHostId, ifExists: z.enum(["skip", "replace"]) }),
     z.strictObject({ action: z.literal("setEnabled"), enabled: z.boolean() }),
-    z.strictObject({ action: z.literal("setJump"), jumpHostId: OwnedHostId.nullable(), enabled: z.boolean().optional() }),
+    z.strictObject({
+      action: z.literal("setJump"),
+      jumpHostId: OwnedHostId.nullable(),
+      enabled: z.boolean().optional(),
+    }),
   ]),
   previewRevision: SshRouteRevision.optional(),
 });
@@ -33,7 +37,9 @@ export type HostRouteEditResult = z.infer<typeof HostRouteEditResult>;
 
 export const HostRouteImpact = z.strictObject({
   revision: SshRouteRevision,
-  hosts: z.array(z.strictObject({ id: OwnedHostId, name: z.string(), before: z.array(z.string()), after: z.array(z.string()) })),
+  hosts: z.array(
+    z.strictObject({ id: OwnedHostId, name: z.string(), before: z.array(z.string()), after: z.array(z.string()) }),
+  ),
   templates: z.array(z.string()),
   rules: z.array(z.string()),
 });
@@ -41,7 +47,8 @@ export type HostRouteImpact = z.infer<typeof HostRouteImpact>;
 
 export function planRouteEdits(graph: ReadonlyMap<string, HostDefinition>, { targets, change }: EditHostRoutes) {
   const next = new Map<string, HostDefinition>();
-  if ("jumpHostId" in change && change.jumpHostId !== null && !graph.has(change.jumpHostId)) throw errors.notFound("所选 SSH 跳板不存在");
+  if ("jumpHostId" in change && change.jumpHostId !== null && !graph.has(change.jumpHostId))
+    throw errors.notFound("所选 SSH 跳板不存在");
   for (const { hostId } of targets) {
     const host = graph.get(hostId);
     if (!host) throw errors.notFound("SSH 主机不存在");
@@ -55,10 +62,19 @@ export function planRouteEdits(graph: ReadonlyMap<string, HostDefinition>, { tar
       const jump = change.jumpHostId ?? undefined;
       if (jump === hostId) throw errors.invalidInput(`「${host.name}」不能用自身作为跳板`);
       const enabled = change.action === "setJump" ? change.enabled : undefined;
-      if ((jump === directJump && (enabled === undefined || enabled === !host.routeDisabled)) || (directJump && change.action === "associate" && change.ifExists === "skip")) continue;
+      if (
+        (jump === directJump && (enabled === undefined || enabled === !host.routeDisabled)) ||
+        (directJump && change.action === "associate" && change.ifExists === "skip")
+      )
+        continue;
       const { viaShell: _transport, routeDisabled, ...definition } = host;
       const disabled = enabled === undefined ? routeDisabled : !enabled;
-      next.set(hostId, { ...definition, jumpHostIds: jump ? [jump] : [], ...(jump && disabled && { routeDisabled: true }), ...(jump === directJump && _transport && { viaShell: _transport }) });
+      next.set(hostId, {
+        ...definition,
+        jumpHostIds: jump ? [jump] : [],
+        ...(jump && disabled && { routeDisabled: true }),
+        ...(jump === directJump && _transport && { viaShell: _transport }),
+      });
     }
   }
   const proposed = new Map([...graph, ...next]);

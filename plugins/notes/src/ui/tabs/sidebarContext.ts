@@ -39,8 +39,12 @@ export const initialSidebarState: SidebarState = {
   views: { files: { expanded: [], selected: null }, archives: { expanded: [], selected: null } },
 };
 
-const patchView = (s: SidebarState, context: SidebarContext, f: (v: ContextView) => ContextView): SidebarState => ({ ...s, views: { ...s.views, [context]: f(s.views[context]) } });
-const remapPath = (p: string, from: string, to: string): string => (p === from ? to : p.startsWith(`${from}/`) ? `${to}${p.slice(from.length)}` : p);
+const patchView = (s: SidebarState, context: SidebarContext, f: (v: ContextView) => ContextView): SidebarState => ({
+  ...s,
+  views: { ...s.views, [context]: f(s.views[context]) },
+});
+const remapPath = (p: string, from: string, to: string): string =>
+  p === from ? to : p.startsWith(`${from}/`) ? `${to}${p.slice(from.length)}` : p;
 
 export function sidebarReducer(state: SidebarState, action: SidebarAction): SidebarState {
   switch (action.type) {
@@ -54,10 +58,20 @@ export function sidebarReducer(state: SidebarState, action: SidebarAction): Side
     case "expandArchives":
       return patchView(state, "archives", (view) => ({ ...view, expanded: action.paths }));
     case "expand":
-      return patchView(state, action.context ?? state.context, (v) => ({ ...v, expanded: action.open ? (v.expanded.includes(action.path) ? v.expanded : [...v.expanded, action.path]) : v.expanded.filter((p) => p !== action.path) }));
+      return patchView(state, action.context ?? state.context, (v) => ({
+        ...v,
+        expanded: action.open
+          ? v.expanded.includes(action.path)
+            ? v.expanded
+            : [...v.expanded, action.path]
+          : v.expanded.filter((p) => p !== action.path),
+      }));
     case "select":
       return patchView(state, action.context ?? state.context, (v) => ({ ...v, selected: action.path }));
     case "remap":
-      return patchView(state, "files", (v) => ({ expanded: v.expanded.map((p) => remapPath(p, action.from, action.to)), selected: v.selected === null ? null : remapPath(v.selected, action.from, action.to) }));
+      return patchView(state, "files", (v) => ({
+        expanded: v.expanded.map((p) => remapPath(p, action.from, action.to)),
+        selected: v.selected === null ? null : remapPath(v.selected, action.from, action.to),
+      }));
   }
 }

@@ -190,7 +190,10 @@ export const AGENT_CATALOG: readonly AgentCatalogEntry[] = [
         ],
       },
     },
-    interactive: { prompt: ["--prompt-interactive", "{v}"], resume: { position: "option", argv: ["--conversation", "{id}"] } },
+    interactive: {
+      prompt: ["--prompt-interactive", "{v}"],
+      resume: { position: "option", argv: ["--conversation", "{id}"] },
+    },
   },
 ];
 
@@ -221,7 +224,10 @@ const dispatchReasons = new Map<string, string>([
   ["claude_model_unsupported", "Claude Code 不支持当前模型或推理选项组合，请重新选择。"],
   ["claude_bidirectional_stream_required", "受控派遣需要支持双向 stream-json 的 Claude Code。"],
   ["claude_control_protocol_unsupported", "当前 Claude Code 缺少受控派遣所需的启动选项。"],
-  ["agy_login_required", "AGY 派发账户未登录，请在独立的 agy-home 目录下设置 HOME 和 ANTIGRAVITY_CLI_HOME 后执行 agy login。"],
+  [
+    "agy_login_required",
+    "AGY 派发账户未登录，请在独立的 agy-home 目录下设置 HOME 和 ANTIGRAVITY_CLI_HOME 后执行 agy login。",
+  ],
   ["agy_acp_no_controls", "AGY ACP 仅在本轮结束时确认结果，不支持回问和中断。"],
   ["pi_rpc_unavailable", "无法启动 Pi RPC，请检查 Pi 安装和运行目录。"],
   ["pi_rpc_protocol_unsupported", "当前 Pi 不支持受控派遣所需的 RPC 或隔离选项。"],

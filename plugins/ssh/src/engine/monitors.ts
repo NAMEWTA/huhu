@@ -49,7 +49,12 @@ type Binding = {
   dial?: AbortController;
   acquire?: () => MonitorConnection;
 };
-type Pane = { id: string; binding: Binding; interval: z.infer<typeof SessionInterval>; expiry?: ReturnType<typeof setTimeout> };
+type Pane = {
+  id: string;
+  binding: Binding;
+  interval: z.infer<typeof SessionInterval>;
+  expiry?: ReturnType<typeof setTimeout>;
+};
 type Dashboard = { panel: MonitorPanel; state: MonitorPanelRun["state"]; bindings: Binding[] };
 
 function reduceHistory(history: readonly MonitorPoint[]): MonitorPoint[] {
@@ -79,10 +84,20 @@ export class Monitors {
   ) {}
 
   open(input: z.infer<typeof MonitorSessionOpen>): MonitorSession {
-    return this.openConnection(input.hostId, input.interval, () => this.manager.monitorPane(input.hostId, input.shellId), input.sudo);
+    return this.openConnection(
+      input.hostId,
+      input.interval,
+      () => this.manager.monitorPane(input.hostId, input.shellId),
+      input.sudo,
+    );
   }
 
-  openConnection(hostId: string, interval: z.infer<typeof SessionInterval>, acquire: () => MonitorConnection, elevated = false): MonitorSession {
+  openConnection(
+    hostId: string,
+    interval: z.infer<typeof SessionInterval>,
+    acquire: () => MonitorConnection,
+    elevated = false,
+  ): MonitorSession {
     this.assertOpen();
     if (this.panes.size >= 24) throw errors.invalidInput("监控侧栏已达上限");
     const connection = acquire();
@@ -132,13 +147,22 @@ export class Monitors {
       if (this.plans) this.plans.wake(id);
       else for (const { source } of entry.bindings) if (source) this.requestSample(source);
     }
-    return entry ? { id, revision: entry.panel.revision, state: entry.state, hosts: entry.bindings.map((binding) => this.view(binding)), ...(plan && { plan }) } : null;
+    return entry
+      ? {
+          id,
+          revision: entry.panel.revision,
+          state: entry.state,
+          hosts: entry.bindings.map((binding) => this.view(binding)),
+          ...(plan && { plan }),
+        }
+      : null;
   }
 
   availability(id: string): PlanSummary["availability"] {
     if (!this.panels.get(id)) return { state: "blocked", reason: "target-unavailable" };
     const run = this.dashboards.get(id);
-    if (run && run.state !== "stopped" && run.bindings.some(({ source }) => source && !source.failure)) return { state: "ready" };
+    if (run && run.state !== "stopped" && run.bindings.some(({ source }) => source && !source.failure))
+      return { state: "ready" };
     return { state: "blocked", reason: "connection-unavailable", detail: "请在 SSH 面板启动或恢复连接" };
   }
 
@@ -176,7 +200,10 @@ export class Monitors {
     }
   }
 
-  async sampleDashboard(id: string, context: Parameters<ScopedAutomationHandlers["execute"]>[1]): Promise<"completed" | "skipped" | "partial" | "failed"> {
+  async sampleDashboard(
+    id: string,
+    context: Parameters<ScopedAutomationHandlers["execute"]>[1],
+  ): Promise<"completed" | "skipped" | "partial" | "failed"> {
     const run = this.dashboards.get(id);
     if (run?.state !== "running") return "skipped";
     context.assertAdmissible();
@@ -184,7 +211,12 @@ export class Monitors {
     const samples = await Promise.allSettled(
       [...sources].map(async (source) => {
         const period = this.period(source);
-        if (!period || source.request || (source.requestedAt !== undefined && Date.now() - source.requestedAt + 100 < period * 1_000)) return false;
+        if (
+          !period ||
+          source.request ||
+          (source.requestedAt !== undefined && Date.now() - source.requestedAt + 100 < period * 1_000)
+        )
+          return false;
         await this.sample(source, context.signal);
         if (source.failure) throw source.failure;
         return true;
@@ -201,7 +233,11 @@ export class Monitors {
       const plan = !scope && input.previous ? this.plans?.inspect(input.previous.id) : null;
       if (input.previous && !scope) this.plans?.check(input.previous.id, input.expectedPlanRevision);
       const previous = plan && input.previous ? this.panels.require(input.previous) : null;
-      const saved = await this.panels.save(previous ? { ...input, interval: previous.interval } : input, signal, scope && this.inactiveScope(scope));
+      const saved = await this.panels.save(
+        previous ? { ...input, interval: previous.interval } : input,
+        signal,
+        scope && this.inactiveScope(scope),
+      );
       this.clearDashboard(saved.id);
       if (!scope && this.plans) await this.plans.set(saved, "paused", signal, plan?.revision, input.interval);
       return !scope && this.plans ? this.plans.project(saved) : saved;
@@ -228,7 +264,11 @@ export class Monitors {
     };
   }
 
-  change(input: z.infer<typeof MonitorPanelChange>, signal: AbortSignal, acquire?: (hostId: string) => MonitorConnection) {
+  change(
+    input: z.infer<typeof MonitorPanelChange>,
+    signal: AbortSignal,
+    acquire?: (hostId: string) => MonitorConnection,
+  ) {
     return this.serial(async () => {
       this.assertOpen();
       signal.throwIfAborted();
@@ -236,7 +276,8 @@ export class Monitors {
       let run = this.dashboards.get(panel.id);
       this.plans?.check(panel.id, input.expectedPlanRevision);
       if (input.action === "start" && (!run || run.state === "stopped")) {
-        if ([...this.dashboards.values()].filter(({ state }) => state !== "stopped").length >= 8) throw errors.invalidInput("最多同时打开 8 个监控面板");
+        if ([...this.dashboards.values()].filter(({ state }) => state !== "stopped").length >= 8)
+          throw errors.invalidInput("最多同时打开 8 个监控面板");
         await this.plans?.set(panel, "enabled", signal, input.expectedPlanRevision);
         signal.throwIfAborted();
         const plan = this.plans?.inspect(panel.id);
@@ -348,7 +389,13 @@ export class Monitors {
   private view(binding: Binding): MonitorHost {
     const { host, source } = binding;
     this.trim(binding);
-    return { ...host, ...(binding.elevated && { sudo: true }), history: reduceHistory(host.history), interval: source ? this.period(source) : undefined, subscribers: source?.users.size ?? 0 };
+    return {
+      ...host,
+      ...(binding.elevated && { sudo: true }),
+      history: reduceHistory(host.history),
+      interval: source ? this.period(source) : undefined,
+      subscribers: source?.users.size ?? 0,
+    };
   }
 
   private dial(binding: Binding) {
@@ -362,7 +409,8 @@ export class Monitors {
       : this.manager.acquireMonitor(binding.host.hostId, dial.signal, (status) => {
           if (dial.signal.aborted || binding.dial !== dial) return;
           binding.host.state = status.state === "waiting" ? "trust" : "connecting";
-          binding.host.prompt = status.state === "waiting" || status.state === "key-changed" ? status.prompt : undefined;
+          binding.host.prompt =
+            status.state === "waiting" || status.state === "key-changed" ? status.prompt : undefined;
         });
     void connection.then(
       (connection) => {
@@ -402,11 +450,23 @@ export class Monitors {
     const { host } = binding;
     const elevated = binding.elevated ?? false;
     const key = JSON.stringify([connection.id, elevated]);
-    const source = this.sources.get(key) ?? { id: connection.id, key, elevated, client: connection.client, users: new Set<Binding>() };
+    const source = this.sources.get(key) ?? {
+      id: connection.id,
+      key,
+      elevated,
+      client: connection.client,
+      users: new Set<Binding>(),
+    };
     this.sources.set(key, source);
     source.users.add(binding);
     binding.source = source;
-    Object.assign(host, { connectionId: source.id, state: binding.enabled ? (source.failure?.phase ?? "sampling") : "paused", message: source.failure?.message, prompt: undefined, platform: source.platform });
+    Object.assign(host, {
+      connectionId: source.id,
+      state: binding.enabled ? (source.failure?.phase ?? "sampling") : "paused",
+      message: source.failure?.message,
+      prompt: undefined,
+      platform: source.platform,
+    });
     this.schedule(source);
     if (binding.panelId) this.plans?.wake(binding.panelId);
   }
@@ -455,7 +515,11 @@ export class Monitors {
     binding.release?.();
     delete binding.release;
     this.gap(binding);
-    Object.assign(binding.host, { state, prompt: undefined, message: state === "disconnected" ? "原 SSH 连接或分栏已关闭" : undefined });
+    Object.assign(binding.host, {
+      state,
+      prompt: undefined,
+      message: state === "disconnected" ? "原 SSH 连接或分栏已关闭" : undefined,
+    });
   }
 
   private unbindSource(binding: Binding) {
@@ -484,7 +548,8 @@ export class Monitors {
       delete historical.sample.cores;
       delete historical.sample.interfaces;
     }
-    if (last?.sample && Math.floor(last.at / width) === Math.floor(point.at / width)) history[history.length - 1] = historical;
+    if (last?.sample && Math.floor(last.at / width) === Math.floor(point.at / width))
+      history[history.length - 1] = historical;
     else history.push(historical);
     binding.host.latest = point;
     this.trim(binding);

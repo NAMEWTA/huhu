@@ -49,8 +49,30 @@ import {
   type EngineEndpoint,
   type VaultHostState,
 } from "@huhu/workbench";
-import { Activity, Bell, Blocks, HeartPulse, House, Monitor, Cable, Search, Server, Settings, ShieldCheck, SquareTerminal } from "lucide-react";
-import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import {
+  Activity,
+  Bell,
+  Blocks,
+  HeartPulse,
+  House,
+  Monitor,
+  Cable,
+  Search,
+  Server,
+  Settings,
+  ShieldCheck,
+  SquareTerminal,
+} from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useInsertionEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 
 import { BuiltinUiRegistry, builtinUiModules } from "./builtin-ui-registry.js";
 
@@ -58,7 +80,17 @@ export type EngineState = "starting" | "ready" | "stopped" | "crashed";
 const taskAutomationViews = { PlanScheduleControls, TaskRunDetails, taskRunLabel, describePlanTrigger };
 
 /** 按插件启用状态过滤 rail / 标签 / 命令（启停无需刷新页面）。 */
-function PluginFilter({ ready, registry, resetList, onVaultName }: { ready: boolean; registry: ContributionRegistry; resetList: RefObject<(() => void) | null>; onVaultName(name: string): void }) {
+function PluginFilter({
+  ready,
+  registry,
+  resetList,
+  onVaultName,
+}: {
+  ready: boolean;
+  registry: ContributionRegistry;
+  resetList: RefObject<(() => void) | null>;
+  onVaultName(name: string): void;
+}) {
   const { vaultId, endpoint } = useEngine();
   const qc = useQueryClient();
   const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info");
@@ -79,9 +111,18 @@ function PluginFilter({ ready, registry, resetList, onVaultName }: { ready: bool
     };
   }, [qc, registry, resetList, vaultId]);
   useLayoutEffect(() => {
-    registry.setEnabledPlugins(plugins.data?.filter(hasPluginContributions).map(({ id }) => id) ?? "pending", new Map(plugins.data?.flatMap((plugin) => (plugin.reasonCode ? [[plugin.id, plugin.reasonCode] as const] : []))));
+    registry.setEnabledPlugins(
+      plugins.data?.filter(hasPluginContributions).map(({ id }) => id) ?? "pending",
+      new Map(plugins.data?.flatMap((plugin) => (plugin.reasonCode ? [[plugin.id, plugin.reasonCode] as const] : []))),
+    );
   }, [plugins.data, registry]);
-  const canWriteDrafts = ready && endpoint.host.kind === "desktop" && vault.isSuccess && vault.data.readOnly === false && plugins.isSuccess && plugins.data.some((plugin) => plugin.id === "tasks" && plugin.runtimeState === "active");
+  const canWriteDrafts =
+    ready &&
+    endpoint.host.kind === "desktop" &&
+    vault.isSuccess &&
+    vault.data.readOnly === false &&
+    plugins.isSuccess &&
+    plugins.data.some((plugin) => plugin.id === "tasks" && plugin.runtimeState === "active");
   return canWriteDrafts ? <TaskQuickDraftConnection key={listGeneration} /> : null;
 }
 
@@ -129,8 +170,16 @@ interface AppProps {
 export function WorkbenchApp(props: AppProps) {
   const endpoint = props.endpoint;
   const currentScope = useRef<{ key: string; desktopVaultId: string | undefined }>(undefined);
-  const exitScope = endpoint ? (endpoint.host.kind === "browser" ? `browser:${endpoint.vaultId}:${endpoint.host.sessionId}` : `desktop:${endpoint.vaultId}`) : currentScope.current?.key;
-  const desktopVaultId = endpoint ? (endpoint.host.kind === "desktop" ? endpoint.vaultId : undefined) : currentScope.current?.desktopVaultId;
+  const exitScope = endpoint
+    ? endpoint.host.kind === "browser"
+      ? `browser:${endpoint.vaultId}:${endpoint.host.sessionId}`
+      : `desktop:${endpoint.vaultId}`
+    : currentScope.current?.key;
+  const desktopVaultId = endpoint
+    ? endpoint.host.kind === "desktop"
+      ? endpoint.vaultId
+      : undefined
+    : currentScope.current?.desktopVaultId;
   useInsertionEffect(() => {
     if (!exitScope) return;
     currentScope.current = { key: exitScope, desktopVaultId };
@@ -157,7 +206,15 @@ function WorkbenchView(props: AppProps) {
   if (!target) return <WorkbenchShell {...props} />;
   const { endpoint, state, onConnection } = props;
   if (!endpoint || target.vaultId !== endpoint.vaultId) {
-    return <EmptyState title={state === "starting" || (state === "ready" && !endpoint) ? "正在连接原 SSH 会话…" : "原 SSH 会话所在的 Vault 未连接"} />;
+    return (
+      <EmptyState
+        title={
+          state === "starting" || (state === "ready" && !endpoint)
+            ? "正在连接原 SSH 会话…"
+            : "原 SSH 会话所在的 Vault 未连接"
+        }
+      />
+    );
   }
   return (
     <EngineProvider endpoint={endpoint} {...(onConnection ? { onConnection } : {})}>
@@ -208,10 +265,14 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
         const request = ++notificationRequest.current;
         void ui.getState().openModule("automations", {
           guardCurrent: true,
-          isCurrent: () => request === notificationRequest.current && currentEndpoint.current?.vaultId === source.vaultId && currentEndpoint.current.baseUrl === source.baseUrl,
+          isCurrent: () =>
+            request === notificationRequest.current &&
+            currentEndpoint.current?.vaultId === source.vaultId &&
+            currentEndpoint.current.baseUrl === source.baseUrl,
           onOpen: () => writeAutomationOccurrenceLink(source.vaultId, occurrence),
         });
-      } else if (module === "mail") void requestMailNotification({ id, vaultId: source.vaultId, endpoint: source.baseUrl }, open);
+      } else if (module === "mail")
+        void requestMailNotification({ id, vaultId: source.vaultId, endpoint: source.baseUrl }, open);
       else open();
     },
     [ui],
@@ -220,7 +281,8 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
   // A new endpoint has a fresh registry and query cache. The navigation store stays with the shell.
   const registry = useMemo(() => {
     const r = new BuiltinUiRegistry();
-    for (const entry of builtinUiModules(r, ui, client, () => currentEndpoint.current === endpoint)) r.registerBuiltin(entry);
+    for (const entry of builtinUiModules(r, ui, client, () => currentEndpoint.current === endpoint))
+      r.registerBuiltin(entry);
     // Gateway authorization stays inspectable and revocable while SSH is disabled.
     r.register({ grantPanels: [{ id: "ssh.hosts", plugin: "kernel", component: SshHostGrants }] });
     r.register({ settingsPages: systemSettingsPages() });
@@ -339,7 +401,8 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
     void client
       .call<{ appearance: Record<string, unknown> }>("settings.get", {}, { signal: appearanceRead.signal })
       .then((settings) => {
-        if (!appearanceRead.signal.aborted && appearance.get() === initialAppearance) appearance.setForVault(client.endpoint, settings.appearance);
+        if (!appearanceRead.signal.aborted && appearance.get() === initialAppearance)
+          appearance.setForVault(client.endpoint, settings.appearance);
       })
       .catch(() => undefined);
     return () => {
@@ -359,9 +422,23 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
         {...(onRestartEngine ? { onRestartEngine } : {})}
         vaultName={vaultName}
         statusSlot={<ThemeToggle />}
-        notifications={<NotificationBell key={endpoint?.vaultId} onOpenCenter={() => ui.getState().openModule("health", { onOpen: () => ui.getState().setSection("health", "notifications") })} onOpenNotification={openNotification} />}
+        notifications={
+          <NotificationBell
+            key={endpoint?.vaultId}
+            onOpenCenter={() =>
+              ui.getState().openModule("health", { onOpen: () => ui.getState().setSection("health", "notifications") })
+            }
+            onOpenNotification={openNotification}
+          />
+        }
         statusBar={<ShellStatusBar ui={ui} />}
-        search={endpoint ? <WorkbenchCommandPalette registry={registry} ui={ui} /> : <CommandPalette registry={registry} ui={ui} />}
+        search={
+          endpoint ? (
+            <WorkbenchCommandPalette registry={registry} ui={ui} />
+          ) : (
+            <CommandPalette registry={registry} ui={ui} />
+          )
+        }
         {...(onVaultChange && { onVaultChange })}
         onOpenTour={() => setTourOpen(true)}
       />
@@ -374,7 +451,14 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
       {endpoint ? <DocumentSessionConnection /> : null}
       {endpoint && !browser && host() ? <SshStartup /> : null}
       {shell}
-      {endpoint ? <PluginFilter ready={shellState === "ready"} registry={registry} resetList={resetPluginList} onVaultName={setVaultName} /> : null}
+      {endpoint ? (
+        <PluginFilter
+          ready={shellState === "ready"}
+          registry={registry}
+          resetList={resetPluginList}
+          onVaultName={setVaultName}
+        />
+      ) : null}
       {endpoint ? <FocusPauseOnClose /> : null}
       {endpoint ? (
         <ReminderToasts

@@ -1,8 +1,34 @@
-import { type McpCatalogView, type McpEntryKind, type McpSource, type McpSourceDeletePreview, type McpSourceView } from "@huhu/contracts";
+import {
+  type McpCatalogView,
+  type McpEntryKind,
+  type McpSource,
+  type McpSourceDeletePreview,
+  type McpSourceView,
+} from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { Badge, Banner, Button, ConfirmDialog, CopyFeedbackButton, KeyValueGrid, CrossfadeSwitch, DataTable, Dialog, Select, useRetainedValue } from "@huhu/ui";
+import {
+  Badge,
+  Banner,
+  Button,
+  ConfirmDialog,
+  CopyFeedbackButton,
+  KeyValueGrid,
+  CrossfadeSwitch,
+  DataTable,
+  Dialog,
+  Select,
+  useRetainedValue,
+} from "@huhu/ui";
 import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
-import { host, queryKey, useCapability, useEngine, useEngineEvents, useQueryClient, useWorkbenchTimeZone } from "@huhu/workbench";
+import {
+  host,
+  queryKey,
+  useCapability,
+  useEngine,
+  useEngineEvents,
+  useQueryClient,
+  useWorkbenchTimeZone,
+} from "@huhu/workbench";
 import type { McpAvailability } from "./tool-directory.js";
 import { ToolPolicyCatalog, type BuiltinToolCatalog } from "./ToolPolicyCatalog.js";
 import type { ApprovalPreview, SourcesView } from "../shared/source-view.js";
@@ -24,8 +50,18 @@ const credentialStates: Record<string, string> = {
   "needs-reconfiguration": "需重新绑定",
   corrupt: "凭据不可读取",
 };
-const directoryId: Record<McpEntryKind, string> = { tool: "mcp-tools", resource: "mcp-resources", "resource-template": "mcp-templates", prompt: "mcp-prompts" };
-const entryLabels: Record<McpEntryKind, string> = { tool: "工具", resource: "资源", "resource-template": "资源模板", prompt: "提示" };
+const directoryId: Record<McpEntryKind, string> = {
+  tool: "mcp-tools",
+  resource: "mcp-resources",
+  "resource-template": "mcp-templates",
+  prompt: "mcp-prompts",
+};
+const entryLabels: Record<McpEntryKind, string> = {
+  tool: "工具",
+  resource: "资源",
+  "resource-template": "资源模板",
+  prompt: "提示",
+};
 type Row = McpCatalogView["entries"][number];
 type Choice = Pick<Row, "sourceId" | "kind" | "upstreamIdentity" | "selected">;
 type Subject = { sourceId: string; expectedRevision: number };
@@ -33,10 +69,23 @@ type Login = { attemptId: string; authorizationUrl: string; expiresAt: number };
 type LoginStatus = { state: "waiting" | "exchanging" | "complete" | "cancelled" | "expired" | "failed" };
 
 const ref = (source: McpSource): Subject => ({ sourceId: source.sourceId, expectedRevision: source.revision });
-const address = (source: McpSource) => (source.configuration.transport === "stdio" ? source.configuration.command : source.configuration.url);
+const address = (source: McpSource) =>
+  source.configuration.transport === "stdio" ? source.configuration.command : source.configuration.url;
 
 type Page = "directory" | "sources";
-export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page: Page; onPage: (page: Page) => void; kind: McpEntryKind; service: McpAvailability; builtin: BuiltinToolCatalog }) {
+export function McpSourcesPanel({
+  page,
+  onPage,
+  kind,
+  service,
+  builtin,
+}: {
+  page: Page;
+  onPage: (page: Page) => void;
+  kind: McpEntryKind;
+  service: McpAvailability;
+  builtin: BuiltinToolCatalog;
+}) {
   const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const queries = useQueryClient();
@@ -53,14 +102,21 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
   const [sourceFilter, setSourceFilter] = useState("all");
   const [entryState, setEntryState] = useState("all");
   const [toolSources, setToolSources] = useState<string[]>([]);
-  const [dialog, setDialog] = useState<"add" | "edit" | "import" | "confirm" | "delete" | "policy" | "auth" | null>(null);
+  const [dialog, setDialog] = useState<"add" | "edit" | "import" | "confirm" | "delete" | "policy" | "auth" | null>(
+    null,
+  );
   const retainedDialog = useRetainedValue(dialog);
   const [dialogSession, setDialogSession] = useState(0);
   const [dialogPresent, setDialogPresent] = useState(false);
   const [dialogSource, setDialogSource] = useState<McpSource>();
   const [confirm, setConfirm] = useState<{ title: string; text: string; action: string; input: unknown } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<McpSource | null>(null);
-  const [policy, setPolicy] = useState<{ choices: Choice[]; names: string[]; expectedCatalogRevision: number; expectedPolicyRevision: number } | null>(null);
+  const [policy, setPolicy] = useState<{
+    choices: Choice[];
+    names: string[];
+    expectedCatalogRevision: number;
+    expectedPolicyRevision: number;
+  } | null>(null);
   const [login, setLogin] = useState<Login | null>(null);
   const [busy, setBusy] = useState(false);
   const operating = useRef(false);
@@ -76,13 +132,34 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
   const deleteAction = useRef<HTMLButtonElement>(null);
   const directory = sources.data?.sources ?? [];
   const active = directory.find((entry) => entry.source.sourceId === selected);
-  const activeFilter = sourceFilter === "all" || sourceFilter === "builtin" || directory.some(({ source }) => source.sourceId === sourceFilter) ? sourceFilter : "all";
+  const activeFilter =
+    sourceFilter === "all" ||
+    sourceFilter === "builtin" ||
+    directory.some(({ source }) => source.sourceId === sourceFilter)
+      ? sourceFilter
+      : "all";
   const locked = !sources.data || sources.isError || sources.data.readOnly || busy;
   const entries = (catalog.data?.entries ?? []).filter((entry) => entry.kind === kind);
-  const visible = entries.filter((entry) => (activeFilter === "all" || entry.sourceId === activeFilter) && (entryState === "all" || entry.selected === (entryState === "selected")));
-  const externalReady = (entry: Row) => entry.selected && service === "ready" && !sources.isError && directory.some(({ source, state }) => source.sourceId === entry.sourceId && state === "ready");
-  const pending = useCapability<LoginStatus>("mcp.oauth.status", { attemptId: login?.attemptId ?? "" }, { enabled: login !== null });
-  const deletePreview = useCapability<McpSourceDeletePreview>("mcp.sources.deletePreview", deleteTarget ? ref(deleteTarget) : {}, { enabled: deleteTarget !== null });
+  const visible = entries.filter(
+    (entry) =>
+      (activeFilter === "all" || entry.sourceId === activeFilter) &&
+      (entryState === "all" || entry.selected === (entryState === "selected")),
+  );
+  const externalReady = (entry: Row) =>
+    entry.selected &&
+    service === "ready" &&
+    !sources.isError &&
+    directory.some(({ source, state }) => source.sourceId === entry.sourceId && state === "ready");
+  const pending = useCapability<LoginStatus>(
+    "mcp.oauth.status",
+    { attemptId: login?.attemptId ?? "" },
+    { enabled: login !== null },
+  );
+  const deletePreview = useCapability<McpSourceDeletePreview>(
+    "mcp.sources.deletePreview",
+    deleteTarget ? ref(deleteTarget) : {},
+    { enabled: deleteTarget !== null },
+  );
   useLayoutEffect(() => {
     if (!focusPage.current) return;
     focusPage.current = false;
@@ -118,7 +195,8 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
     return () => clearInterval(timer);
   }, [login, loginState, refetchLogin]);
   useEffect(() => {
-    if (loginState === "complete") void queries.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === engine.vaultId });
+    if (loginState === "complete")
+      void queries.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === engine.vaultId });
   }, [engine.vaultId, loginState, queries]);
 
   async function run<T = unknown>(name: string, input: unknown): Promise<T | null> {
@@ -200,7 +278,12 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
   }
   async function closeLogin() {
     if (operating.current) return;
-    if (login && (!loginState || loginState === "waiting" || loginState === "exchanging") && !(await run("mcp.oauth.cancel", { attemptId: login.attemptId }))) return;
+    if (
+      login &&
+      (!loginState || loginState === "waiting" || loginState === "exchanging") &&
+      !(await run("mcp.oauth.cancel", { attemptId: login.attemptId }))
+    )
+      return;
     close();
   }
   async function previewPolicy(rows: Row[], enabled: boolean) {
@@ -208,7 +291,12 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
     const input = {
       expectedCatalogRevision: catalog.data.catalogRevision,
       expectedPolicyRevision: catalog.data.policyRevision,
-      choices: rows.map(({ sourceId, kind, upstreamIdentity }) => ({ sourceId, kind, upstreamIdentity, selected: enabled })),
+      choices: rows.map(({ sourceId, kind, upstreamIdentity }) => ({
+        sourceId,
+        kind,
+        upstreamIdentity,
+        selected: enabled,
+      })),
     };
     if (!(await run("mcp.policy.preview", input))) return;
     setPolicy({ ...input, names: rows.map((row) => row.publicKey) });
@@ -235,12 +323,21 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   async function check(view: McpSourceView, action: string) {
-    const result = await run<{ diagnostic: string | null; state: McpSourceView["state"]; toolCount: number }>(action, ref(view.source));
-    if (result) setNotice(result.diagnostic ?? (result.state === "ready" ? `检查成功 · 发现 ${result.toolCount} 个工具` : states[result.state]));
+    const result = await run<{ diagnostic: string | null; state: McpSourceView["state"]; toolCount: number }>(
+      action,
+      ref(view.source),
+    );
+    if (result)
+      setNotice(
+        result.diagnostic ??
+          (result.state === "ready" ? `检查成功 · 发现 ${result.toolCount} 个工具` : states[result.state]),
+      );
   }
-  const auth = active?.source.configuration.transport !== "stdio" ? active?.source.configuration.authentication : undefined;
+  const auth =
+    active?.source.configuration.transport !== "stdio" ? active?.source.configuration.authentication : undefined;
   const isOAuth = auth?.kind === "oauth";
-  const dialogAuth = dialogSource?.configuration.transport !== "stdio" ? dialogSource?.configuration.authentication : undefined;
+  const dialogAuth =
+    dialogSource?.configuration.transport !== "stdio" ? dialogSource?.configuration.authentication : undefined;
   const dialogOAuth = dialogAuth?.kind === "oauth";
   const scopeRows = visible.filter((row) => row.sourceId !== "builtin");
 
@@ -283,7 +380,10 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
                           <h2>能力目录</h2>
                           <div className="row">
                             <McpField label="按来源筛选">
-                              <Select value={activeFilter} onChange={(event) => setSourceFilter(event.currentTarget.value)}>
+                              <Select
+                                value={activeFilter}
+                                onChange={(event) => setSourceFilter(event.currentTarget.value)}
+                              >
                                 <option value="all">全部来源</option>
                                 <option value="builtin">Huhu 内置</option>
                                 {directory.map(({ source }) => (
@@ -315,13 +415,19 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
                         {catalog.isPending ? (
                           <p role="status">正在读取能力目录…</p>
                         ) : catalog.isError ? (
-                          <Banner tone="danger" action={<Button onClick={() => void catalog.refetch()}>重试读取目录</Button>}>
+                          <Banner
+                            tone="danger"
+                            action={<Button onClick={() => void catalog.refetch()}>重试读取目录</Button>}
+                          >
                             无法读取{entryLabels[kind]}目录。{catalog.error.message}
                           </Banner>
                         ) : (
                           <>
                             <p role="status" className="hu-hint-text">
-                              当前资料库 · {entryLabels[kind]} {entries.length} 项 · 匹配 {visible.length} 项 · 外部可用 {service === "unknown" || sources.isError ? "待核实" : visible.filter(externalReady).length}
+                              当前资料库 · {entryLabels[kind]} {entries.length} 项 · 匹配 {visible.length} 项 · 外部可用{" "}
+                              {service === "unknown" || sources.isError
+                                ? "待核实"
+                                : visible.filter(externalReady).length}
                             </p>
                             <DataTable
                               virtualizeAfter={149}
@@ -339,16 +445,29 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
                                     清除筛选
                                   </Button>
                                 ) : (
-                                  <p>{sources.isError ? "来源状态未知，请重试读取来源。" : "此来源尚无已发现的条目。可以检查或刷新来源目录。"}</p>
+                                  <p>
+                                    {sources.isError
+                                      ? "来源状态未知，请重试读取来源。"
+                                      : "此来源尚无已发现的条目。可以检查或刷新来源目录。"}
+                                  </p>
                                 )
                               }
                               columns={[
-                                { id: "name", header: "公开标识", width: 270, cell: (entry) => <code>{entry.publicKey}</code> },
+                                {
+                                  id: "name",
+                                  header: "公开标识",
+                                  width: 270,
+                                  cell: (entry) => <code>{entry.publicKey}</code>,
+                                },
                                 {
                                   id: "source",
                                   header: "来源",
                                   width: 165,
-                                  cell: (entry) => (entry.sourceId === "builtin" ? "Huhu 内置" : (directory.find(({ source }) => source.sourceId === entry.sourceId)?.source.displayName ?? "外部 MCP")),
+                                  cell: (entry) =>
+                                    entry.sourceId === "builtin"
+                                      ? "Huhu 内置"
+                                      : (directory.find(({ source }) => source.sourceId === entry.sourceId)?.source
+                                          .displayName ?? "外部 MCP"),
                                 },
                                 {
                                   id: "policy",
@@ -360,7 +479,11 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
                                     if (!entry.selected) return "未开放";
                                     if (!origin || sources.isError) return "来源状态未知";
                                     if (origin.state !== "ready") return states[origin.state];
-                                    return service === "ready" ? "已开放" : service === "closed" ? "服务已关闭" : "服务状态未知";
+                                    return service === "ready"
+                                      ? "已开放"
+                                      : service === "closed"
+                                        ? "服务已关闭"
+                                        : "服务状态未知";
                                   },
                                 },
                                 {
@@ -369,7 +492,11 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
                                   width: 155,
                                   cell: (entry) =>
                                     entry.sourceId !== "builtin" ? (
-                                      <Button disabled={locked} aria-label={`${entry.selected ? "撤销开放" : "选择开放"} ${entry.publicKey}`} onClick={() => void previewPolicy([entry], !entry.selected)}>
+                                      <Button
+                                        disabled={locked}
+                                        aria-label={`${entry.selected ? "撤销开放" : "选择开放"} ${entry.publicKey}`}
+                                        onClick={() => void previewPolicy([entry], !entry.selected)}
+                                      >
                                         {entry.selected ? "撤销开放" : "选择开放"}
                                       </Button>
                                     ) : null,
@@ -405,7 +532,9 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
                 </Button>
               </div>
             </div>
-            {sources.data?.rejectedCount ? <Banner>已隔离 {sources.data.rejectedCount} 个无效来源。请检查来源配置，其余来源仍可使用。</Banner> : null}
+            {sources.data?.rejectedCount ? (
+              <Banner>已隔离 {sources.data.rejectedCount} 个无效来源。请检查来源配置，其余来源仍可使用。</Banner>
+            ) : null}
             {sources.data?.readOnly ? <p role="status">资料库以只读方式打开，可以查看配置和目录。</p> : null}
             {sources.isPending ? (
               <p role="status">正在读取外部来源…</p>
@@ -448,7 +577,14 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
                       </>
                     ),
                   },
-                  { id: "state", header: "连接状态", width: 150, cell: (entry) => <Badge tone={entry.state === "ready" ? "success" : "neutral"}>{states[entry.state]}</Badge> },
+                  {
+                    id: "state",
+                    header: "连接状态",
+                    width: 150,
+                    cell: (entry) => (
+                      <Badge tone={entry.state === "ready" ? "success" : "neutral"}>{states[entry.state]}</Badge>
+                    ),
+                  },
                   {
                     id: "auth",
                     header: "认证",
@@ -475,7 +611,8 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
                       const items = catalog.data.entries.filter((item) => item.sourceId === entry.source.sourceId);
                       return (
                         <>
-                          {entry.checkedAt ? formatVaultInstant(entry.checkedAt, zone) : "尚未检查"} · {items.filter((item) => item.selected).length}/{items.length} 已选择
+                          {entry.checkedAt ? formatVaultInstant(entry.checkedAt, zone) : "尚未检查"} ·{" "}
+                          {items.filter((item) => item.selected).length}/{items.length} 已选择
                         </>
                       );
                     },
@@ -508,7 +645,8 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
                 </div>
               </div>
               <p>
-                <code>{active.source.namespace}</code> · {active.source.enabled ? "已启用" : "未启用"} · {states[active.state]}
+                <code>{active.source.namespace}</code> · {active.source.enabled ? "已启用" : "未启用"} ·{" "}
+                {states[active.state]}
               </p>
               <p>{active.diagnostic ?? active.checkedAt ?? "尚未检查连接"}</p>
               <KeyValueGrid
@@ -517,7 +655,11 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
                   ...(active.execution
                     ? [
                         { label: "当前配置指纹", value: active.execution.configurationFingerprint, truncate: true },
-                        { label: "已授权指纹", value: active.execution.authorizedFingerprint ?? "未授权", truncate: true },
+                        {
+                          label: "已授权指纹",
+                          value: active.execution.authorizedFingerprint ?? "未授权",
+                          truncate: true,
+                        },
                       ]
                     : []),
                   ...(active.exit
@@ -535,7 +677,14 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
                   <pre tabIndex={0} aria-label="已脱敏的标准错误">
                     {active.exit.stderr}
                   </pre>
-                  <CopyFeedbackButton label="复制脱敏诊断" text="复制脱敏诊断" value={active.exit.stderr} writeText={host()?.copyText} successMessage="已复制脱敏诊断" errorMessage="复制失败，请手动复制" />
+                  <CopyFeedbackButton
+                    label="复制脱敏诊断"
+                    text="复制脱敏诊断"
+                    value={active.exit.stderr}
+                    writeText={host()?.copyText}
+                    successMessage="已复制脱敏诊断"
+                    errorMessage="复制失败，请手动复制"
+                  />
                 </div>
               )}
               <div className="row">
@@ -548,12 +697,19 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
                 <Button disabled={locked} onClick={() => void check(active, "mcp.sources.refresh")}>
                   刷新目录
                 </Button>
-                <Button disabled={locked} onClick={() => void run("mcp.sources.setEnabled", { ...ref(active.source), enabled: !active.source.enabled })}>
+                <Button
+                  disabled={locked}
+                  onClick={() =>
+                    void run("mcp.sources.setEnabled", { ...ref(active.source), enabled: !active.source.enabled })
+                  }
+                >
                   {active.source.enabled ? "停用来源" : "启用来源"}
                 </Button>
               </div>
               <h3>认证与本机许可</h3>
-              {active.execution?.authorizedFingerprint && !active.approved && !sources.data?.readOnly && <Banner>现有许可与当前修订或配置不匹配。请重新核对命令和配置指纹后授权。</Banner>}
+              {active.execution?.authorizedFingerprint && !active.approved && !sources.data?.readOnly && (
+                <Banner>现有许可与当前修订或配置不匹配。请重新核对命令和配置指纹后授权。</Banner>
+              )}
               {active.source.configuration.transport === "stdio" ? (
                 <Button disabled={locked} onClick={() => void confirmApproval(active)}>
                   {active.approved ? "撤销本机许可" : "核对命令并授权"}
@@ -610,9 +766,28 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
       {error && !dialog ? <p role="alert">{error}</p> : null}
 
       {dialogPresent && (retainedDialog === "add" || (retainedDialog === "edit" && dialogSource)) ? (
-        <McpSourceEditor key={dialogSession} open={dialog !== null} {...(dialogSource && { source: dialogSource })} busy={busy} error={error} save={run} onClose={close} onClosed={closed} />
+        <McpSourceEditor
+          key={dialogSession}
+          open={dialog !== null}
+          {...(dialogSource && { source: dialogSource })}
+          busy={busy}
+          error={error}
+          save={run}
+          onClose={close}
+          onClosed={closed}
+        />
       ) : null}
-      {dialogPresent && retainedDialog === "import" ? <McpImportDialog key={dialogSession} open={dialog === "import"} busy={busy} error={error} run={run} onClose={close} onClosed={closed} /> : null}
+      {dialogPresent && retainedDialog === "import" ? (
+        <McpImportDialog
+          key={dialogSession}
+          open={dialog === "import"}
+          busy={busy}
+          error={error}
+          run={run}
+          onClose={close}
+          onClosed={closed}
+        />
+      ) : null}
       {dialogPresent && retainedDialog === "confirm" && confirm ? (
         <ConfirmDialog
           open={dialog === "confirm"}
@@ -651,7 +826,13 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
                 disabled={locked || deletePreview.isFetching || deletePreview.isError || !deletePreview.data}
                 onClick={async () => {
                   if (!deletePreview.data) return;
-                  if (await run("mcp.sources.delete", { ...ref(deleteTarget), expectedPolicyRevision: deletePreview.data.policyRevision })) close();
+                  if (
+                    await run("mcp.sources.delete", {
+                      ...ref(deleteTarget),
+                      expectedPolicyRevision: deletePreview.data.policyRevision,
+                    })
+                  )
+                    close();
                 }}
               >
                 确认删除
@@ -667,7 +848,11 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
               <p role="alert">无法读取删除影响：{deletePreview.error.message}</p>
             ) : deletePreview.data ? (
               <>
-                <p>{deletePreview.data.entries.length ? `将撤下 ${deletePreview.data.entries.length} 项开放路由` : "没有开放路由"}</p>
+                <p>
+                  {deletePreview.data.entries.length
+                    ? `将撤下 ${deletePreview.data.entries.length} 项开放路由`
+                    : "没有开放路由"}
+                </p>
                 {deletePreview.data.entries.length ? (
                   <ul aria-label="将撤下的公开条目">
                     {deletePreview.data.entries.map(({ kind, publicKey }) => (
@@ -769,7 +954,8 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
                       const form = event.currentTarget;
                       const callbackUrl = String(new FormData(form).get("callbackUrl") ?? "").trim();
                       form.reset();
-                      if (await run("mcp.oauth.begin", { attemptId: login.attemptId, callbackUrl })) await refetchLogin();
+                      if (await run("mcp.oauth.begin", { attemptId: login.attemptId, callbackUrl }))
+                        await refetchLogin();
                     }}
                   >
                     <McpField label="异机登录回调地址">
@@ -818,9 +1004,22 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
                 if (dialogOAuth) {
                   const clientId = String(values.get("clientId") ?? "").trim();
                   const port = values.get("callbackPort");
-                  const started = await run<Login>("mcp.oauth.begin", { ...ref(dialogSource), account, ...(clientId && { clientId }), ...(port && { callbackPort: Number(port) }) });
+                  const started = await run<Login>("mcp.oauth.begin", {
+                    ...ref(dialogSource),
+                    account,
+                    ...(clientId && { clientId }),
+                    ...(port && { callbackPort: Number(port) }),
+                  });
                   if (started) setLogin(started);
-                } else if (await run("mcp.credentials.put", { ...ref(dialogSource), account, header: values.get("header"), value: values.get("value") })) close();
+                } else if (
+                  await run("mcp.credentials.put", {
+                    ...ref(dialogSource),
+                    account,
+                    header: values.get("header"),
+                    value: values.get("value"),
+                  })
+                )
+                  close();
               }}
             >
               <McpField label="账号标签">
@@ -834,12 +1033,22 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
                   <McpField label="固定回调端口（可选）">
                     <input name="callbackPort" type="number" min={1024} max={65535} />
                   </McpField>
-                  <p>留空将自动注册并使用临时端口。预注册时请使用支持 PKCE 的公共客户端，回调路径为 /oauth/mcp/callback。</p>
+                  <p>
+                    留空将自动注册并使用临时端口。预注册时请使用支持 PKCE 的公共客户端，回调路径为 /oauth/mcp/callback。
+                  </p>
                 </>
               ) : (
                 <>
                   <McpField label="认证请求头">
-                    <input name="header" defaultValue={dialogAuth?.kind === "credential" || dialogAuth?.kind === "credential-needed" ? dialogAuth.header : "Authorization"} required />
+                    <input
+                      name="header"
+                      defaultValue={
+                        dialogAuth?.kind === "credential" || dialogAuth?.kind === "credential-needed"
+                          ? dialogAuth.header
+                          : "Authorization"
+                      }
+                      required
+                    />
                   </McpField>
                   <McpField label="完整请求头值">
                     <input name="value" type="password" required autoComplete="off" />

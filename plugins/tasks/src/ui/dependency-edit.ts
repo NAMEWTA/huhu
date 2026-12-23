@@ -14,7 +14,12 @@ export function useDependencyEdit(onChanged: () => void | Promise<void>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const run = useCallback(
-    async (action: DependencyAction, beforeId: string, afterId: string, expectedGraphVersion: string): Promise<boolean> => {
+    async (
+      action: DependencyAction,
+      beforeId: string,
+      afterId: string,
+      expectedGraphVersion: string,
+    ): Promise<boolean> => {
       if (running.current) return false;
       running.current = true;
       setBusy(true);

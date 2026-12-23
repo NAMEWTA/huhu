@@ -5,13 +5,27 @@ import { z } from "zod";
 import { modelEndpoint } from "@huhu/kernel";
 import { KnowledgeModel, type KnowledgeModelBudget } from "../src/engine/knowledge/model.js";
 
-const budget: KnowledgeModelBudget = { maxInputTokens: 1200, maxOutputTokens: 60, maxTotalTokens: 3000, maxCalls: 2, maxRetries: 1, maxMs: 3000, timeoutMs: 1200, maxResponseBytes: 4096 };
+const budget: KnowledgeModelBudget = {
+  maxInputTokens: 1200,
+  maxOutputTokens: 60,
+  maxTotalTokens: 3000,
+  maxCalls: 2,
+  maxRetries: 1,
+  maxMs: 3000,
+  timeoutMs: 1200,
+  maxResponseBytes: 4096,
+};
 const messages = [{ role: "user" as const, content: "synthetic fixture" }];
 const shape = z.strictObject({ chosen: z.literal(true) });
 const usage = { prompt_tokens: 6, completion_tokens: 6, total_tokens: 12 };
-const response = (content: string, finish_reason = "stop", counts = usage) => ({ choices: [{ finish_reason, message: { content } }], usage: counts });
+const response = (content: string, finish_reason = "stop", counts = usage) => ({
+  choices: [{ finish_reason, message: { content } }],
+  usage: counts,
+});
 
-async function fixture(handler: (req: { path: string; body: Record<string, unknown> }, response: ServerResponse) => void) {
+async function fixture(
+  handler: (req: { path: string; body: Record<string, unknown> }, response: ServerResponse) => void,
+) {
   const requests: Array<{ path: string; body: Record<string, unknown>; authenticated: boolean }> = [];
   const server = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
@@ -45,9 +59,16 @@ test("completion requests use the approved endpoint, validate usage and share a 
     expect(modelEndpoint("http://127.example.invalid")).toBeUndefined();
     expect(modelEndpoint("https://name:pass@example.invalid/v1")).toBeUndefined();
     expect(modelEndpoint("https://example.invalid/v1?key=hidden")).toBeUndefined();
-    expect(modelEndpoint("https://example.invalid/proxy/chat/completions/")).toBe("https://example.invalid/proxy/chat/completions");
+    expect(modelEndpoint("https://example.invalid/proxy/chat/completions/")).toBe(
+      "https://example.invalid/proxy/chat/completions",
+    );
     const signal = new AbortController().signal;
-    const missingKey = new KnowledgeModel({ endpoint: "https://example.invalid", model: "fake-chat" }, undefined, budget, signal);
+    const missingKey = new KnowledgeModel(
+      { endpoint: "https://example.invalid", model: "fake-chat" },
+      undefined,
+      budget,
+      signal,
+    );
     await expect(missingKey.complete(messages, shape)).rejects.toMatchObject({ reason: "configuration" });
     expect(missingKey.usage().calls).toBe(0);
     const model = new KnowledgeModel({ endpoint: f.endpoint, model: "fake-chat" }, "fixture-key", budget, signal);
@@ -56,8 +77,16 @@ test("completion requests use the approved endpoint, validate usage and share a 
     await expect(model.complete(messages, shape)).rejects.toMatchObject({ reason: "budget" });
     expect(model.usage()).toEqual({ calls: 2, chargedTokens: 24 });
     expect(f.requests).toMatchObject([
-      { path: "/v1/chat/completions", authenticated: false, body: { model: "fake-chat", stream: false, max_tokens: 60 } },
-      { path: "/v1/chat/completions", authenticated: false, body: { model: "fake-chat", stream: false, max_tokens: 32 } },
+      {
+        path: "/v1/chat/completions",
+        authenticated: false,
+        body: { model: "fake-chat", stream: false, max_tokens: 60 },
+      },
+      {
+        path: "/v1/chat/completions",
+        authenticated: false,
+        body: { model: "fake-chat", stream: false, max_tokens: 32 },
+      },
     ]);
   } finally {
     await f.close();
@@ -67,7 +96,11 @@ test("completion requests use the approved endpoint, validate usage and share a 
 test.each([
   ["finish", (res: ServerResponse) => json(res, response('{"chosen":true}', "length"))],
   ["schema", (res: ServerResponse) => json(res, response('{"other":true}'))],
-  ["budget", (res: ServerResponse) => json(res, response('{"chosen":true}', "stop", { prompt_tokens: 6, completion_tokens: 61, total_tokens: 67 }))],
+  [
+    "budget",
+    (res: ServerResponse) =>
+      json(res, response('{"chosen":true}', "stop", { prompt_tokens: 6, completion_tokens: 61, total_tokens: 67 })),
+  ],
   ["redirect", (res: ServerResponse) => res.writeHead(302, { location: "/never" }).end()],
   ["size", (res: ServerResponse) => res.writeHead(200).end("x".repeat(4600))],
   ["finish", (res: ServerResponse) => json(res, response('{"chosen":true}', "content_filter"))],
@@ -75,7 +108,12 @@ test.each([
 ] as const)("rejects provider response with %s", async (reason, send) => {
   const f = await fixture((_req, res) => send(res));
   try {
-    const model = new KnowledgeModel({ endpoint: f.endpoint, model: "fake" }, undefined, budget, new AbortController().signal);
+    const model = new KnowledgeModel(
+      { endpoint: f.endpoint, model: "fake" },
+      undefined,
+      budget,
+      new AbortController().signal,
+    );
     await expect(model.complete(messages, shape)).rejects.toMatchObject({ reason });
     expect(f.requests).toHaveLength(1);
   } finally {
@@ -89,7 +127,12 @@ test("a stage deadline terminates an in-flight request without retrying", async 
     response.write("{");
   });
   try {
-    const model = new KnowledgeModel({ endpoint: f.endpoint, model: "fake" }, undefined, { ...budget, maxMs: 120 }, new AbortController().signal);
+    const model = new KnowledgeModel(
+      { endpoint: f.endpoint, model: "fake" },
+      undefined,
+      { ...budget, maxMs: 120 },
+      new AbortController().signal,
+    );
     await expect(model.complete(messages, shape)).rejects.toMatchObject({ reason: "timeout" });
     expect(f.requests).toHaveLength(1);
   } finally {

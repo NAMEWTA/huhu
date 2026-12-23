@@ -5,22 +5,47 @@ import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/
 import { z } from "zod";
 import type { AccountRemovals } from "./account-removals.js";
 import type { openMailAccounts } from "./accounts.js";
-import { assertAttachmentCapacity, assertImportActive, attachmentDetails, attachmentDigest, attachmentObjectPath, DraftAttachmentObjects, readAttachmentSource, type MailAttachmentSource } from "./draft-attachments.js";
+import {
+  assertAttachmentCapacity,
+  assertImportActive,
+  attachmentDetails,
+  attachmentDigest,
+  attachmentObjectPath,
+  DraftAttachmentObjects,
+  readAttachmentSource,
+  type MailAttachmentSource,
+} from "./draft-attachments.js";
 import { draftContent, storedDraftContent, uuid, type DraftContent, type StoredDraftContent } from "./draft-content.js";
 import { missingForwardAttachments, sameForwardSource, type ForwardContext } from "../shared/forward-context.js";
 import { requireCachedMessage } from "./message-cache.js";
-import { MAIL_OUTBOX_SERVICE, MailOutbox, outboxReceipt, outboxRetryInput, outboxStatusInput, outboxSubmitInput, outboxSummary, outboxView, type MailOutboxService } from "./outbox.js";
+import {
+  MAIL_OUTBOX_SERVICE,
+  MailOutbox,
+  outboxReceipt,
+  outboxRetryInput,
+  outboxStatusInput,
+  outboxSubmitInput,
+  outboxSummary,
+  outboxView,
+  type MailOutboxService,
+} from "./outbox.js";
 import { isOutboxRecordPath, OutboxStorage } from "./outbox-storage.js";
 import { forwardSource, sourceDigest } from "./prepare-forward.js";
 import type { MailSmtpTransport } from "./smtp.js";
-import { MAIL_WEB_ATTACHMENTS_SERVICE, registerWebAttachmentUploads, type MailWebPrincipalLookup } from "./web-attachments.js";
+import {
+  MAIL_WEB_ATTACHMENTS_SERVICE,
+  registerWebAttachmentUploads,
+  type MailWebPrincipalLookup,
+} from "./web-attachments.js";
 
 import { mailUnknown, type MailIntents } from "./tool-intents.js";
 
 const draftKey = z.strictObject({ draftId: uuid });
 const recipientFields = ["to", "cc", "bcc"] as const;
 const draftMetadata = draftKey.extend({ revision: uuid, updatedAt: z.iso.datetime() });
-const draftDetails = draftMetadata.extend(draftContent.shape).extend({ attachments: z.array(attachmentDetails).optional() });
+const draftDetails = draftMetadata
+  .extend(draftContent.shape)
+  .extend({ attachments: z.array(attachmentDetails).optional() });
 export const draftSummary = draftMetadata.extend(draftContent.pick({ accountId: true, subject: true }).shape);
 const saveInput = draftKey.extend({ expectedRevision: uuid.nullable(), draft: draftContent });
 const discardInput = draftKey.extend({ expectedRevision: uuid });
@@ -38,7 +63,10 @@ type MailAccounts = ReturnType<typeof openMailAccounts>;
 // This is Vault content. Read-only opens must read the original Vault, even with a scratch stateDir.
 export const draftsPath = ".huhu/mail/drafts.json";
 export const MAIL_DRAFT_ATTACHMENTS_SERVICE = "mail.draftAttachments";
-export type MailDraftAttachments = Pick<MailDrafts, "addAttachment" | "removeAttachment" | "readAttachment" | "withSnapshot"> & {
+export type MailDraftAttachments = Pick<
+  MailDrafts,
+  "addAttachment" | "removeAttachment" | "readAttachment" | "withSnapshot"
+> & {
   sweepUnreferenced(signal?: AbortSignal): ReturnType<MailDrafts["sweepUnreferenced"]>;
 };
 
@@ -63,7 +91,10 @@ function saveFailure(): HuhuError {
   return new HuhuError("INTERNAL", "保存邮件草稿失败", { details: { reason: "draft-write-failed" } });
 }
 
-export function readDraftSnapshot(files: VaultFiles, onBytes?: (bytes: Buffer) => void): { snapshot: Snapshot; version: string | null } {
+export function readDraftSnapshot(
+  files: VaultFiles,
+  onBytes?: (bytes: Buffer) => void,
+): { snapshot: Snapshot; version: string | null } {
   try {
     const file = files.read(draftsPath);
     if (!file) return { snapshot: { format: 1, drafts: {} }, version: null };
@@ -111,7 +142,8 @@ export function mailPackageSelection(files: VaultFiles) {
         if ((normalized === draftsPath || isOutboxRecordPath(normalized)) && !records.has(path)) throw changed();
       }
       for (const path of attachments) {
-        if (written.get(path) !== path.split("/").at(-1)) throw errors.invalidInput("备份所需的邮件附件已变化或缺失，请重新核对后导出");
+        if (written.get(path) !== path.split("/").at(-1))
+          throw errors.invalidInput("备份所需的邮件附件已变化或缺失，请重新核对后导出");
       }
     },
   };
@@ -165,7 +197,17 @@ export class MailDrafts {
   list(external = false) {
     return Object.entries(readDraftSnapshot(this.files).snapshot.drafts)
       .flatMap(([draftId, record]) =>
-        record.draft && this.visible(record.draft.accountId, external) ? [{ draftId, revision: record.revision, updatedAt: record.updatedAt, accountId: record.draft.accountId, subject: record.draft.subject }] : [],
+        record.draft && this.visible(record.draft.accountId, external)
+          ? [
+              {
+                draftId,
+                revision: record.revision,
+                updatedAt: record.updatedAt,
+                accountId: record.draft.accountId,
+                subject: record.draft.subject,
+              },
+            ]
+          : [],
       )
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.draftId.localeCompare(b.draftId));
   }
@@ -173,11 +215,17 @@ export class MailDrafts {
   accountRecords(accountId: string) {
     return Object.entries(readDraftSnapshot(this.files).snapshot.drafts)
       .sort(([a], [b]) => a.localeCompare(b))
-      .flatMap(([draftId, { draft, revision }]) => (draft?.accountId === accountId ? [{ draftId, revision, attachments: draft.attachments?.map(({ digest }) => digest) ?? [] }] : []));
+      .flatMap(([draftId, { draft, revision }]) =>
+        draft?.accountId === accountId
+          ? [{ draftId, revision, attachments: draft.attachments?.map(({ digest }) => digest) ?? [] }]
+          : [],
+      );
   }
 
   otherAttachmentDigests(accountId: string) {
-    return Object.values(readDraftSnapshot(this.files).snapshot.drafts).flatMap(({ draft }) => (draft && draft.accountId !== accountId ? (draft.attachments?.map(({ digest }) => digest) ?? []) : []));
+    return Object.values(readDraftSnapshot(this.files).snapshot.drafts).flatMap(({ draft }) =>
+      draft && draft.accountId !== accountId ? (draft.attachments?.map(({ digest }) => digest) ?? []) : [],
+    );
   }
 
   /** Caller holds the shared draft/outbox writer. Keep draft IDs reserved against delayed creates. */
@@ -189,21 +237,29 @@ export class MailDrafts {
       snapshot.drafts[draftId] = { draft: null, revision: randomUUID(), updatedAt: new Date().toISOString() };
       changed = true;
     }
-    if (changed) await this.files.write(draftsPath, Buffer.from(JSON.stringify(snapshot) + "\n"), { expectedVersion: version });
+    if (changed)
+      await this.files.write(draftsPath, Buffer.from(JSON.stringify(snapshot) + "\n"), { expectedVersion: version });
   }
 
-  async save({ draftId, expectedRevision, draft: content }: z.infer<typeof saveInput>, signal: AbortSignal): Promise<Draft> {
+  async save(
+    { draftId, expectedRevision, draft: content }: z.infer<typeof saveInput>,
+    signal: AbortSignal,
+  ): Promise<Draft> {
     const draft = normalizeDraft(content);
-    if (draft.reply && draft.accountId !== draft.reply.accountId) throw errors.invalidInput("回复必须使用原邮件所属的邮箱。");
+    if (draft.reply && draft.accountId !== draft.reply.accountId)
+      throw errors.invalidInput("回复必须使用原邮件所属的邮箱。");
     if (draft.reply && draft.forward) throw errors.invalidInput("一封草稿只能使用一种原邮件关联。");
     const record = await this.change(
       draftId,
       expectedRevision,
       () => signal.throwIfAborted(),
       async (previous) => {
-        if (previous && JSON.stringify(previous.reply) !== JSON.stringify(draft.reply)) throw errors.invalidInput("已保存草稿的原邮件关联不能更改。");
-        if (previous && !sameForwardSource(previous.forward, draft.forward)) throw errors.invalidInput("已保存草稿的转发来源不能更改。");
-        if (!previous && draft.forward) return { ...draft, attachments: await this.importForwardAttachments(draft.forward, signal) };
+        if (previous && JSON.stringify(previous.reply) !== JSON.stringify(draft.reply))
+          throw errors.invalidInput("已保存草稿的原邮件关联不能更改。");
+        if (previous && !sameForwardSource(previous.forward, draft.forward))
+          throw errors.invalidInput("已保存草稿的转发来源不能更改。");
+        if (!previous && draft.forward)
+          return { ...draft, attachments: await this.importForwardAttachments(draft.forward, signal) };
         return { ...draft, attachments: previous?.attachments };
       },
     );
@@ -252,12 +308,21 @@ export class MailDrafts {
     return { draftId, discarded: true as const };
   }
 
-  async addAttachment(input: z.infer<typeof discardInput>, source: MailAttachmentSource, requestSignal?: AbortSignal): Promise<{ draft: Draft; deduped: boolean }> {
+  async addAttachment(
+    input: z.infer<typeof discardInput>,
+    source: MailAttachmentSource,
+    requestSignal?: AbortSignal,
+  ): Promise<{ draft: Draft; deduped: boolean }> {
     const signal = requestSignal ? AbortSignal.any([requestSignal, this.lifetime]) : this.lifetime;
     return this.commitAttachment(input, () => readAttachmentSource(source, signal), signal);
   }
 
-  async addUploadedAttachment(input: z.infer<typeof discardInput>, source: MailAttachmentSource, signal: AbortSignal, sweep: (digest: string) => Promise<unknown>) {
+  async addUploadedAttachment(
+    input: z.infer<typeof discardInput>,
+    source: MailAttachmentSource,
+    signal: AbortSignal,
+    sweep: (digest: string) => Promise<unknown>,
+  ) {
     // A slow browser must finish reading its file before taking the draft writer.
     const staged = await readAttachmentSource(source, signal);
     try {
@@ -324,11 +389,14 @@ export class MailDrafts {
     if (record && record.revision !== expectedRevision) throw errors.versionConflict(record.revision);
     const draft = this.requireDraft(record?.draft);
     if (draft.reply && draft.forward) throw errors.invalidInput("一封草稿只能使用一种原邮件关联。");
-    if (missingForwardAttachments(draft.forward, draft.attachments ?? []).length) throw errors.invalidInput("请补选同名文件，或选择不转发缺少字节的附件。");
+    if (missingForwardAttachments(draft.forward, draft.attachments ?? []).length)
+      throw errors.invalidInput("请补选同名文件，或选择不转发缺少字节的附件。");
     const attachments = (draft.attachments ?? []).map((ref) => {
       const attachment = this.objects.read(ref);
       if (attachment.state !== "ready") {
-        throw new HuhuError("INVALID_INPUT", "请重新绑定或移除无法读取的附件", { details: { reason: "attachment-unavailable", digest: ref.digest, state: attachment.state } });
+        throw new HuhuError("INVALID_INPUT", "请重新绑定或移除无法读取的附件", {
+          details: { reason: "attachment-unavailable", digest: ref.digest, state: attachment.state },
+        });
       }
       return { filename: ref.name, content: attachment.bytes };
     });
@@ -380,7 +448,9 @@ export class MailDrafts {
       revision: record.revision,
       updatedAt: record.updatedAt,
       ...draft,
-      ...(attachments?.length && { attachments: attachments.map((ref) => ({ ...ref, state: this.objects.read(ref).state })) }),
+      ...(attachments?.length && {
+        attachments: attachments.map((ref) => ({ ...ref, state: this.objects.read(ref).state })),
+      }),
     };
   }
 
@@ -406,18 +476,29 @@ export class MailDrafts {
       if (previous && draft === previous.draft) return previous;
       const accountId = draft?.accountId;
       if (accountId && accountId !== previous?.draft?.accountId) {
-        const available = (await this.accounts?.list())?.some((account) => account.accountId === accountId && (draft.reply?.accountId === accountId || account.definition.settings.smtpEnabled));
-        if (!available) throw new HuhuError("INVALID_INPUT", "请选择可发信的邮箱账号", { details: { reason: "sender-not-available" } });
+        const available = (await this.accounts?.list())?.some(
+          (account) =>
+            account.accountId === accountId &&
+            (draft.reply?.accountId === accountId || account.definition.settings.smtpEnabled),
+        );
+        if (!available)
+          throw new HuhuError("INVALID_INPUT", "请选择可发信的邮箱账号", {
+            details: { reason: "sender-not-available" },
+          });
       }
       assertActive();
       const next = { revision: randomUUID(), updatedAt: new Date().toISOString(), draft };
       // An explicit discard removes all content and retains identity so a delayed creation cannot resurrect it.
       snapshot.drafts[draftId] = next;
       try {
-        await this.files.write(draftsPath, Buffer.from(JSON.stringify(snapshot) + "\n"), { expectedVersion: version, ...(guardCommit && { beforeCommit: assertActive }) });
+        await this.files.write(draftsPath, Buffer.from(JSON.stringify(snapshot) + "\n"), {
+          expectedVersion: version,
+          ...(guardCommit && { beforeCommit: assertActive }),
+        });
       } catch (error) {
         if (error instanceof HuhuError) {
-          if (error.code !== "VERSION_CONFLICT" && error.code !== "NAME_CONFLICT" && error.code !== "NOT_FOUND") throw error;
+          if (error.code !== "VERSION_CONFLICT" && error.code !== "NAME_CONFLICT" && error.code !== "NOT_FOUND")
+            throw error;
           const current = readDraftSnapshot(this.files).snapshot.drafts[draftId];
           if (current && current.revision !== expectedRevision) throw errors.versionConflict(current.revision);
           if (!current && expectedRevision !== null) throw errors.notFound("邮件草稿不存在");
@@ -450,7 +531,16 @@ export const draftDescriptors = {
     input: outboxSubmitInput,
     output: outboxReceipt,
   }),
-  outboxStatus: defineCapabilityDescriptor({ ...mailTool, name: "mail.outbox.status", title: "查看投递状态", description: "读取指定本机投递记录。", risk: "high", scope: "read", input: outboxStatusInput, output: outboxView }),
+  outboxStatus: defineCapabilityDescriptor({
+    ...mailTool,
+    name: "mail.outbox.status",
+    title: "查看投递状态",
+    description: "读取指定本机投递记录。",
+    risk: "high",
+    scope: "read",
+    input: outboxStatusInput,
+    output: outboxView,
+  }),
   outboxList: defineCapabilityDescriptor({
     ...mailTool,
     name: "mail.outbox.list",
@@ -503,7 +593,17 @@ export const draftDescriptors = {
     input: draftKey,
     output: z.strictObject({ draft: draftDetails.nullable() }),
   }),
-  draftsSave: defineCapabilityDescriptor({ ...mailTool, name: "mail.drafts.save", title: "保存草稿", description: "按草稿标识和版本保存。", risk: "normal", scope: "write", idempotency: "handler", input: saveInput, output: draftDetails }),
+  draftsSave: defineCapabilityDescriptor({
+    ...mailTool,
+    name: "mail.drafts.save",
+    title: "保存草稿",
+    description: "按草稿标识和版本保存。",
+    risk: "normal",
+    scope: "write",
+    idempotency: "handler",
+    input: saveInput,
+    output: draftDetails,
+  }),
   draftsDiscard: defineCapabilityDescriptor({
     ...mailTool,
     name: "mail.drafts.discard",
@@ -528,13 +628,23 @@ export const draftDescriptors = {
   }),
 };
 
-export function registerDrafts(api: HuhuApi, accounts: MailAccounts | undefined, lifetime: AbortSignal, transport: MailSmtpTransport | undefined, removals: AccountRemovals, once: MailIntents, webPrincipal?: MailWebPrincipalLookup) {
+export function registerDrafts(
+  api: HuhuApi,
+  accounts: MailAccounts | undefined,
+  lifetime: AbortSignal,
+  transport: MailSmtpTransport | undefined,
+  removals: AccountRemovals,
+  once: MailIntents,
+  webPrincipal?: MailWebPrincipalLookup,
+) {
   const drafts = new MailDrafts(api.vault.files, accounts, lifetime, removals);
   const outbox = new MailOutbox(api.vault.files, drafts, accounts, transport, lifetime);
   if (webPrincipal) {
     api.provide(
       MAIL_WEB_ATTACHMENTS_SERVICE,
-      registerWebAttachmentUploads(api, drafts, lifetime, webPrincipal, (digest) => drafts.sweepUnreferenced(() => outbox.attachmentDigests(), undefined, new Set([digest]))),
+      registerWebAttachmentUploads(api, drafts, lifetime, webPrincipal, (digest) =>
+        drafts.sweepUnreferenced(() => outbox.attachmentDigests(), undefined, new Set([digest])),
+      ),
     );
   }
   api.provide(MAIL_DRAFT_ATTACHMENTS_SERVICE, {
@@ -607,13 +717,22 @@ export function registerDrafts(api: HuhuApi, accounts: MailAccounts | undefined,
     if (!draft || draft.revision !== revision) throw mailUnknown();
     return draft;
   }
-  const draftIntent = ({ draftId, expectedRevision }: { draftId: string; expectedRevision: string | null }) => JSON.stringify([draftId, expectedRevision]);
+  const draftIntent = ({ draftId, expectedRevision }: { draftId: string; expectedRevision: string | null }) =>
+    JSON.stringify([draftId, expectedRevision]);
   const savedRevision = ({ draftId, revision }: Draft) => ({ draftId, revision });
   api.defineCapability(
     bindCapability(draftDescriptors.draftsSave, (context, input) => {
       const name = draftDescriptors.draftsSave.name;
       authorize(context.caller, name);
-      return once(context, name, draftIntent(input), input, () => drafts.save(input, AbortSignal.any([context.signal, lifetime])), savedRevision, readSaved);
+      return once(
+        context,
+        name,
+        draftIntent(input),
+        input,
+        () => drafts.save(input, AbortSignal.any([context.signal, lifetime])),
+        savedRevision,
+        readSaved,
+      );
     }),
   );
   api.defineCapability(

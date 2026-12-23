@@ -58,13 +58,17 @@ export const launchHash = (value: unknown): string => createHash("sha256").updat
 
 export async function identifyCore(client: HerdrClient): Promise<CoreIdentity> {
   const hello = await client.call<{ core?: { id?: string }; generation?: number }>("hello", { generation: 1 });
-  if (!hello.core?.id || hello.generation !== 1) throw new Error("Core did not confirm its identity and protocol generation");
+  if (!hello.core?.id || hello.generation !== 1)
+    throw new Error("Core did not confirm its identity and protocol generation");
   return { id: hello.core.id, generation: hello.generation };
 }
 
 export const sameCore = (a: CoreIdentity, b: CoreIdentity): boolean => a.id === b.id && a.generation === b.generation;
 
-export function launchLabels(vaultId: string, session: { id: string; spaceId: string; requestId: string; launchReceipt?: LaunchReceipt }): Record<string, string> {
+export function launchLabels(
+  vaultId: string,
+  session: { id: string; spaceId: string; requestId: string; launchReceipt?: LaunchReceipt },
+): Record<string, string> {
   const attempt = session.launchReceipt?.attempt;
   return {
     "huhu.vault": vaultId,
@@ -75,7 +79,8 @@ export function launchLabels(vaultId: string, session: { id: string; spaceId: st
   };
 }
 
-export const hasLaunchLabels = (terminal: Terminal, labels: Record<string, string>): boolean => Object.entries(labels).every(([key, value]) => terminal.labels?.[key] === value);
+export const hasLaunchLabels = (terminal: Terminal, labels: Record<string, string>): boolean =>
+  Object.entries(labels).every(([key, value]) => terminal.labels?.[key] === value);
 
 export function processBinding(terminal: Terminal): ProcessBinding | null {
   const { address, created_ms, pid, reason, state, finished_ms, exit_code } = terminal;
@@ -91,4 +96,5 @@ export function processBinding(terminal: Terminal): ProcessBinding | null {
   return { address, createdMs: created_ms, pid };
 }
 
-export const sameProcess = (a: ProcessBinding, b: ProcessBinding): boolean => a.address === b.address && a.createdMs === b.createdMs && a.pid === b.pid;
+export const sameProcess = (a: ProcessBinding, b: ProcessBinding): boolean =>
+  a.address === b.address && a.createdMs === b.createdMs && a.pid === b.pid;

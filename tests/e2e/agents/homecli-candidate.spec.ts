@@ -10,7 +10,13 @@ import type { Space } from "../../../plugins/homecli/src/shared/space.js";
 import type { WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 import { isolatedCore, localCoreRelay } from "../../../scripts/homecli-isolated-core.mjs";
 import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
-import { candidateEnvironment, candidateHostHc, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
+import {
+  candidateEnvironment,
+  candidateHostHc,
+  candidatePackage,
+  confirmCandidate,
+  disposeCandidate,
+} from "../helpers/candidate-package.js";
 import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 import { desktopCall } from "../ssh/workbench.js";
@@ -40,7 +46,11 @@ function seed(core: Core, name: string, cwd: string) {
     path.join(directory, "rollout-2026-" + nativeId + ".jsonl"),
     [
       { type: "session_meta", payload: { id: nativeId, cwd } },
-      { type: "response_item", id: "first-turn", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "HISTORY-" + name }] } },
+      {
+        type: "response_item",
+        id: "first-turn",
+        payload: { type: "message", role: "user", content: [{ type: "input_text", text: "HISTORY-" + name }] },
+      },
     ]
       .map((line) => JSON.stringify(line))
       .join("\n") + "\n",
@@ -52,7 +62,11 @@ async function processIdentity(core: Core, address: string) {
   const signal = AbortSignal.timeout(8_000);
   try {
     await client.connect(signal);
-    const { pid, created_ms, state } = await client.call<{ pid: number; created_ms: number; state: string }>("terminal.get", { terminal: address.split("/").at(-1) }, signal);
+    const { pid, created_ms, state } = await client.call<{ pid: number; created_ms: number; state: string }>(
+      "terminal.get",
+      { terminal: address.split("/").at(-1) },
+      signal,
+    );
     return { pid, created_ms, state };
   } finally {
     client.close();
@@ -85,7 +99,11 @@ test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区�
       relays.push(relay);
       targets.push({ name, core, relay });
     }
-    const overrides = { HUHU_HOMECLI_CORE_ENDPOINT: hub.endpoint, HUHU_HOMECLI_CORE_SESSION: hub.session, HUHU_HOMECLI_HC_BIN: binary };
+    const overrides = {
+      HUHU_HOMECLI_CORE_ENDPOINT: hub.endpoint,
+      HUHU_HOMECLI_CORE_SESSION: hub.session,
+      HUHU_HOMECLI_HC_BIN: binary,
+    };
     if (process.env["HUHU_TASK_JOURNEY_PACKAGE_ARTIFACT"]) {
       const vault = path.join(fixture, "vault");
       mkdirSync(vault);
@@ -109,11 +127,17 @@ test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区�
         id: "hc-terminal-" + randomUUID(),
       });
       const machinesFor = () => desktopCall<{ machines: MachineStatus[] }>(page, "homecli.machines.list");
-      await expect.poll(async () => (await machinesFor()).machines.find((item) => item.name === name)?.state).toBe("connected");
+      await expect
+        .poll(async () => (await machinesFor()).machines.find((item) => item.name === name)?.state)
+        .toBe("connected");
       const { machines } = await machinesFor();
       const machine = machines.find((item) => item.name === name)!;
       expect(machine.state).toBe("connected");
-      const space = await desktopCall<Space>(page, "homecli.workspaces.save", { name: name + " 项目", machineId: machine.id, directory: project });
+      const space = await desktopCall<Space>(page, "homecli.workspaces.save", {
+        name: name + " 项目",
+        machineId: machine.id,
+        directory: project,
+      });
       const scope = { spaceId: space.id, spaceRevision: space.revision };
       const layout = await desktopCall<WorkspaceView>(page, "homecli.layout.get", scope);
       const { terminal } = await desktopCall<{ terminal: MachineTerminalView }>(page, "homecli.workspaces.launch", {
@@ -152,7 +176,14 @@ test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区�
 
     box.relay.reconnect();
     await desktopCall(page, "homecli.machines.connect", { id: box.machine.id, name: box.machine.name });
-    await expect.poll(async () => (await desktopCall<{ machines: MachineStatus[] }>(page, "homecli.machines.list")).machines.find((item) => item.id === box.machine.id)?.state).toBe("connected");
+    await expect
+      .poll(
+        async () =>
+          (await desktopCall<{ machines: MachineStatus[] }>(page, "homecli.machines.list")).machines.find(
+            (item) => item.id === box.machine.id,
+          )?.state,
+      )
+      .toBe("connected");
     const restored = await open(box.name);
     await expect(restored.locator(".xterm-screen")).toContainText("AGENT-box");
     await restored.locator(".xterm-helper-textarea").focus();
@@ -163,17 +194,33 @@ test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区�
     expect(await processIdentity(lab.core, lab.terminal.address)).toEqual(lab.identity);
     const evidence = [];
     for (const row of rows) {
-      const { entries } = await desktopCall<{ entries: NativeHistoryRow[] }>(page, "homecli.history.list", { ...row.scope, machineId: row.machine.id, provider: "codex" });
+      const { entries } = await desktopCall<{ entries: NativeHistoryRow[] }>(page, "homecli.history.list", {
+        ...row.scope,
+        machineId: row.machine.id,
+        provider: "codex",
+      });
       const match = entries.find((entry) => entry.nativeSessionId === nativeId)!;
       const { title, updatedAt, cwd, pinned, ...source } = match as NativeHistoryRow & { pinned: boolean };
       expect(cwd).toBe(project);
       const window = await desktopCall<NativeHistoryWindow>(page, "homecli.history.read", { source });
       expect(window.state).toBe("exact");
       expect(window.fragments.map(({ quote }) => quote)).toEqual(["HISTORY-" + row.name]);
-      evidence.push({ machine: row.machine.id, core: row.machine.name, nativeId, address: row.terminal.address, process: row.identity, sourceId: source.sourceId, title, updatedAt, pinned });
+      evidence.push({
+        machine: row.machine.id,
+        core: row.machine.name,
+        nativeId,
+        address: row.terminal.address,
+        process: row.identity,
+        sourceId: source.sourceId,
+        title,
+        updatedAt,
+        pinned,
+      });
     }
     expect(evidence[0].sourceId).not.toBe(evidence[1].sourceId);
-    await test.info().attach("homecli-loopback-endpoints.json", { body: JSON.stringify(evidence), contentType: "application/json" });
+    await test
+      .info()
+      .attach("homecli-loopback-endpoints.json", { body: JSON.stringify(evidence), contentType: "application/json" });
   }, [
     ["关闭桌面", () => local?.close() ?? packaged?.close()],
     [

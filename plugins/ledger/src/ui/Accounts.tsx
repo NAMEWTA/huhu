@@ -17,7 +17,9 @@ const dictionaryKinds: Record<DictionaryItem["kind"], string> = {
   category: "流水分类",
   tag: "流水标签",
 };
-type Editor = { kind: "balance"; book: Book; row: AccountRow } | { kind: "dictionary"; book: Book; row?: DictionaryItem };
+type Editor =
+  | { kind: "balance"; book: Book; row: AccountRow }
+  | { kind: "dictionary"; book: Book; row?: DictionaryItem };
 
 export function AccountsSection({ book, readOnly }: { book: Book; readOnly: boolean }) {
   const navigation = useContext(LedgerNavigationContext);
@@ -29,7 +31,16 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
   const cancel = useRef<HTMLButtonElement>(null);
   const disabled = readOnly || book.status === "archived" || action.working;
   const accountEditor = useAccountEditor(query.data, disabled);
-  if (!query.data) return <LedgerLayout title="账户">{query.error ? <Banner tone="danger">{query.error.message}</Banner> : <Banner tone="blue">正在读取资金账户…</Banner>}</LedgerLayout>;
+  if (!query.data)
+    return (
+      <LedgerLayout title="账户">
+        {query.error ? (
+          <Banner tone="danger">{query.error.message}</Banner>
+        ) : (
+          <Banner tone="blue">正在读取资金账户…</Banner>
+        )}
+      </LedgerLayout>
+    );
   const view = query.data;
 
   function open(next: Editor) {
@@ -96,14 +107,34 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
             id: "name",
             header: "账户",
             cell: (row) => (
-              <Button variant="ghost" controlSize="compact" title="查看账户流水" onClick={() => navigation?.showRecords({ accountIds: [row.id] })}>
+              <Button
+                variant="ghost"
+                controlSize="compact"
+                title="查看账户流水"
+                onClick={() => navigation?.showRecords({ accountIds: [row.id] })}
+              >
                 {row.name}
               </Button>
             ),
           },
-          { id: "type", header: "类型", cell: (row) => view.dictionary.find(({ id }) => id === row.labels.accountTypeId)?.name ?? accountTypes[row.type] },
-          { id: "bank", header: "银行", cell: (row) => view.dictionary.find(({ id }) => id === row.labels.bankId)?.name ?? "—" },
-          { id: "balance", header: "余额", compact: true, format: "amount", cell: (row) => displayGroupedMoney(row.balanceMinor, row.currency) },
+          {
+            id: "type",
+            header: "类型",
+            cell: (row) =>
+              view.dictionary.find(({ id }) => id === row.labels.accountTypeId)?.name ?? accountTypes[row.type],
+          },
+          {
+            id: "bank",
+            header: "银行",
+            cell: (row) => view.dictionary.find(({ id }) => id === row.labels.bankId)?.name ?? "—",
+          },
+          {
+            id: "balance",
+            header: "余额",
+            compact: true,
+            format: "amount",
+            cell: (row) => displayGroupedMoney(row.balanceMinor, row.currency),
+          },
           { id: "status", header: "状态", cell: (row) => (row.status === "active" ? "使用中" : "已归档") },
           {
             id: "actions",
@@ -114,7 +145,11 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
                 <Button disabled={disabled} aria-label={`编辑账户 ${row.name}`} onClick={() => accountEditor.open(row)}>
                   编辑
                 </Button>
-                <Button disabled={disabled || row.status === "archived"} aria-label={`校准余额 ${row.name}`} onClick={() => open({ kind: "balance", book: view.book, row })}>
+                <Button
+                  disabled={disabled || row.status === "archived"}
+                  aria-label={`校准余额 ${row.name}`}
+                  onClick={() => open({ kind: "balance", book: view.book, row })}
+                >
                   校准余额
                 </Button>
                 <Button
@@ -157,7 +192,11 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
                 header: "操作",
                 cell: (row) => (
                   <div className="hu-toolbar">
-                    <Button disabled={disabled} aria-label={`编辑字典 ${row.name}`} onClick={() => open({ kind: "dictionary", book: view.book, row })}>
+                    <Button
+                      disabled={disabled}
+                      aria-label={`编辑字典 ${row.name}`}
+                      onClick={() => open({ kind: "dictionary", book: view.book, row })}
+                    >
                       编辑
                     </Button>
                     <Button
@@ -223,10 +262,12 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
                 ) : preview ? (
                   <>
                     <p>
-                      {preview.effectiveBusinessDate} 的现有余额为 {displayMoney(preview.currentBalanceMinor, editor.row.currency)}。
+                      {preview.effectiveBusinessDate} 的现有余额为{" "}
+                      {displayMoney(preview.currentBalanceMinor, editor.row.currency)}。
                     </p>
                     <p>
-                      新日初基准为 {displayMoney(preview.balanceMinor, editor.row.currency)}。{preview.replacedRevision && "同日旧基准将保留在历史中。"}
+                      新日初基准为 {displayMoney(preview.balanceMinor, editor.row.currency)}。
+                      {preview.replacedRevision && "同日旧基准将保留在历史中。"}
                     </p>
                     <Button onClick={() => setPreview(undefined)}>修改校准</Button>
                   </>
@@ -235,9 +276,21 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
                     <p>
                       {editor.row.name} · {editor.row.currency}
                     </p>
-                    <CalendarDateField label="生效业务日" showLabel timeZone={view.zone} name="day" required defaultValue={view.businessDate} />
+                    <CalendarDateField
+                      label="生效业务日"
+                      showLabel
+                      timeZone={view.zone}
+                      name="day"
+                      required
+                      defaultValue={view.businessDate}
+                    />
                     <LedgerField label="日初校准余额">
-                      <input name="balance" inputMode="decimal" required defaultValue={ledgerMinorToDecimal(editor.row.balanceMinor, editor.row.currency)} />
+                      <input
+                        name="balance"
+                        inputMode="decimal"
+                        required
+                        defaultValue={ledgerMinorToDecimal(editor.row.balanceMinor, editor.row.currency)}
+                      />
                     </LedgerField>
                     <ul aria-label="余额基准历史">
                       {editor.row.bases.map((base) => (

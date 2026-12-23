@@ -15,8 +15,24 @@ export interface BuiltinPluginMeta {
 
 // All current builtins participate in scheduling, recovery, service publication
 // or vault lifetime guards once enabled. A new vault's selection is independent.
-function builtin<const Id extends string>(id: Id, defaultEnabled: boolean, keepAlive: ModuleKeepAlivePolicy, optionalDeps: readonly string[] = [], cssPrefix = id + "-") {
-  return { id, packageName: `@huhu/plugin-${id}`, cssPrefix, defaultEnabled, keepAlive, activation: "vault-open", hasBackgroundGuards: true, dependsOn: [], optionalDeps } as const satisfies BuiltinPluginMeta;
+function builtin<const Id extends string>(
+  id: Id,
+  defaultEnabled: boolean,
+  keepAlive: ModuleKeepAlivePolicy,
+  optionalDeps: readonly string[] = [],
+  cssPrefix = id + "-",
+) {
+  return {
+    id,
+    packageName: `@huhu/plugin-${id}`,
+    cssPrefix,
+    defaultEnabled,
+    keepAlive,
+    activation: "vault-open",
+    hasBackgroundGuards: true,
+    dependsOn: [],
+    optionalDeps,
+  } as const satisfies BuiltinPluginMeta;
 }
 
 export const builtinPluginMeta = {
@@ -35,7 +51,10 @@ export const builtinPluginMeta = {
 export type BuiltinPluginId = keyof typeof builtinPluginMeta;
 
 /** Resolve hard dependencies only. Optional services may refer to each other. */
-export function builtinDependencyOrder<T extends { readonly id: string; readonly dependsOn?: readonly string[] }>(entries: readonly T[], selected?: ReadonlySet<string>): T[] {
+export function builtinDependencyOrder<T extends { readonly id: string; readonly dependsOn?: readonly string[] }>(
+  entries: readonly T[],
+  selected?: ReadonlySet<string>,
+): T[] {
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   const ordered: T[] = [];
   const visited = new Set<string>();

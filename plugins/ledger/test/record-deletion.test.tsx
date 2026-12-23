@@ -2,7 +2,16 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { MotionProvider, WorkbenchToaster } from "@huhu/ui";
-import { browserSessionLifetime, queryKey, type EngineEndpoint, type useQueryClient, CapabilityError, checkExitParticipants, localExitRequest, type ExitRequest } from "@huhu/workbench";
+import {
+  browserSessionLifetime,
+  queryKey,
+  type EngineEndpoint,
+  type useQueryClient,
+  CapabilityError,
+  checkExitParticipants,
+  localExitRequest,
+  type ExitRequest,
+} from "@huhu/workbench";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { RecordsSection } from "../src/ui/Records.js";
@@ -10,9 +19,16 @@ import { LedgerDeletionConnection, notifyLedgerConnection } from "../src/ui/inde
 import { activeDeletionNotice, useRecordDeletion } from "../src/ui/record-deletion.js";
 
 type Queries = ReturnType<typeof useQueryClient>;
-const { QueryClient, QueryObserver } = createRequire(new FileURL("../../../packages/workbench/package.json", import.meta.url))("@tanstack/react-query") as {
+const { QueryClient, QueryObserver } = createRequire(
+  new FileURL("../../../packages/workbench/package.json", import.meta.url),
+)("@tanstack/react-query") as {
   QueryClient: new () => Queries;
-  QueryObserver: new (client: Queries, options: { queryKey: readonly unknown[]; enabled: false } | { queryKey: readonly unknown[]; queryFn: () => Promise<unknown>; staleTime: number }) => { subscribe(fn: () => void): () => void };
+  QueryObserver: new (
+    client: Queries,
+    options:
+      | { queryKey: readonly unknown[]; enabled: false }
+      | { queryKey: readonly unknown[]; queryFn: () => Promise<unknown>; staleTime: number },
+  ) => { subscribe(fn: () => void): () => void };
 };
 const descriptions = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 vi.mock("@huhu/ui", async (importOriginal) => {
@@ -21,7 +37,8 @@ vi.mock("@huhu/ui", async (importOriginal) => {
     ...actual,
     showWorkbenchFeedback: (...args: Parameters<typeof actual.showWorkbenchFeedback>) => {
       const element = args[2]?.description;
-      if (element && typeof element === "object" && "props" in element) descriptions.push(element.props as Record<string, unknown>);
+      if (element && typeof element === "object" && "props" in element)
+        descriptions.push(element.props as Record<string, unknown>);
       return actual.showWorkbenchFeedback(...args);
     },
   };
@@ -30,7 +47,11 @@ vi.mock("@huhu/ui", async (importOriginal) => {
 let generation = 0;
 let subject: string;
 function connect(draftScopeId = subject) {
-  const endpoint: EngineEndpoint = { vaultId: "vault-a", baseUrl: "http://localhost", host: { kind: "browser", sessionId: "web-" + generation, draftScopeId, generation: "1" } };
+  const endpoint: EngineEndpoint = {
+    vaultId: "vault-a",
+    baseUrl: "http://localhost",
+    host: { kind: "browser", sessionId: "web-" + generation, draftScopeId, generation: "1" },
+  };
   const queries = new QueryClient();
   const connectionGeneration = ++generation;
   const catalog = queryKey(endpoint.vaultId, "capabilities.discovered", { connection: connectionGeneration });
@@ -38,7 +59,9 @@ function connect(draftScopeId = subject) {
     catalog,
     ["ledger.records.list", preview, batch].map((name) => ({ name })),
   );
-  queries.setQueryData(queryKey(endpoint.vaultId, "plugins.list"), [{ id: "ledger", desiredEnabled: true, runtimeState: "active" }]);
+  queries.setQueryData(queryKey(endpoint.vaultId, "plugins.list"), [
+    { id: "ledger", desiredEnabled: true, runtimeState: "active" },
+  ]);
   queries.setQueryData(queryKey(endpoint.vaultId, "vault.info"), { id: endpoint.vaultId, readOnly: false });
   return {
     vaultId: endpoint.vaultId,
@@ -71,23 +94,46 @@ class Socket {
 }
 const book = { id: "book-a", name: "账本", status: "active", revision: "r", defaultCurrency: "CNY" };
 let accountsReady = true;
-const accounts = { book, accounts: [{ id: "a1", name: "现金", status: "active", currency: "CNY" }], dictionary: [], zone: "UTC", businessDate: "2026-12-02" };
-const records = { book, total: 1, totals: [], rows: [{ title: "午餐", businessDate: "2026-12-02", attachments: [], record: { id: "record-a", revision: "v1", type: "expense", accountId: "a1", currency: "CNY", amountMinor: "100" } }] };
+const accounts = {
+  book,
+  accounts: [{ id: "a1", name: "现金", status: "active", currency: "CNY" }],
+  dictionary: [],
+  zone: "UTC",
+  businessDate: "2026-12-02",
+};
+const records = {
+  book,
+  total: 1,
+  totals: [],
+  rows: [
+    {
+      title: "午餐",
+      businessDate: "2026-12-02",
+      attachments: [],
+      record: { id: "record-a", revision: "v1", type: "expense", accountId: "a1", currency: "CNY", amountMinor: "100" },
+    },
+  ],
+};
 vi.mock("@huhu/workbench", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@huhu/workbench")>()),
   useEngine: () => client,
-  useCapability: (name: string) => ({ data: name === "ledger.accounts.list" ? (accountsReady ? accounts : undefined) : records }),
+  useCapability: (name: string) => ({
+    data: name === "ledger.accounts.list" ? (accountsReady ? accounts : undefined) : records,
+  }),
   useQueryClient: () => client.queries,
 }));
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 let root: ReturnType<typeof createRoot>;
 let version: string;
 const batch = "ledger.records.confirmBatch";
 const preview = "ledger.records.previewBatch";
-const business = () => client.call.mock.calls.map(([name]) => name).filter((name: string) => name.startsWith("ledger."));
+const business = () =>
+  client.call.mock.calls.map(([name]) => name).filter((name: string) => name.startsWith("ledger."));
 const button = (label: string) => [...document.querySelectorAll("button")].find((item) => item.textContent === label)!;
 const advance = (ms: number) =>
   act(async () => {
@@ -102,7 +148,11 @@ let activeOwner: ReturnType<typeof useRecordDeletion>["owner"];
 function Records() {
   const { owner, pending } = useRecordDeletion();
   activeOwner = owner;
-  return pending ? <span>已隐藏 {pending.recordId}</span> : <button onClick={() => owner.start("book-a", "record-a", version)}>删除流水</button>;
+  return pending ? (
+    <span>已隐藏 {pending.recordId}</span>
+  ) : (
+    <button onClick={() => owner.start("book-a", "record-a", version)}>删除流水</button>
+  );
 }
 const render = (ledger: boolean) =>
   act(async () => {
@@ -125,7 +175,13 @@ async function leaveRecords() {
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+  }));
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -152,15 +208,17 @@ beforeEach(async () => {
   client = connect();
   client.invalidateQueries.mockReset();
   client.readOperation.mockReset();
-  client.call.mockReset().mockImplementation(async (name: string, input: { selection: { recordRevision: string }[] }) => {
-    if (name === "plugins.list") return client.queries.getQueryData(queryKey(client.vaultId, name));
-    if (name === "vault.info") return { id: client.vaultId, readOnly: false };
-    if (name === "ledger.records.list") return { book: { id: "book-a", revision: "book-latest" } };
-    if (input.selection[0]?.recordRevision !== version) throw new CapabilityError("VERSION_CONFLICT", "流水已变更");
-    if (name === preview) return { previewId: "p1" };
-    if (name === batch) return { count: 1 };
-    throw new Error("意外调用");
-  });
+  client.call
+    .mockReset()
+    .mockImplementation(async (name: string, input: { selection: { recordRevision: string }[] }) => {
+      if (name === "plugins.list") return client.queries.getQueryData(queryKey(client.vaultId, name));
+      if (name === "vault.info") return { id: client.vaultId, readOnly: false };
+      if (name === "ledger.records.list") return { book: { id: "book-a", revision: "book-latest" } };
+      if (input.selection[0]?.recordRevision !== version) throw new CapabilityError("VERSION_CONFLICT", "流水已变更");
+      if (name === preview) return { previewId: "p1" };
+      if (name === batch) return { count: 1 };
+      throw new Error("意外调用");
+    });
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await render(true);
 });
@@ -204,11 +262,21 @@ test("第 4999 毫秒仍可撤销，满 5 秒仅对原库原账本原版本提�
   await advance(4998);
   expect(business()).toEqual([]);
   await advance(1);
-  const input = { bookId: "book-a", expectedRevision: "book-latest", selection: [{ recordId: "record-a", recordRevision: "v1" }], action: { kind: "delete" } };
+  const input = {
+    bookId: "book-a",
+    expectedRevision: "book-latest",
+    selection: [{ recordId: "record-a", recordRevision: "v1" }],
+    action: { kind: "delete" },
+  };
   expect(client.call).toHaveBeenNthCalledWith(2, preview, input, { signal: expect.any(AbortSignal) });
   const key = client.call.mock.calls[2]![2].intentKey;
   expect(key).toEqual(expect.any(String));
-  expect(client.call).toHaveBeenNthCalledWith(3, batch, { ...input, previewId: "p1" }, { write: true, intentKey: key, idempotencyKey: key, signal: expect.any(AbortSignal) });
+  expect(client.call).toHaveBeenNthCalledWith(
+    3,
+    batch,
+    { ...input, previewId: "p1" },
+    { write: true, intentKey: key, idempotencyKey: key, signal: expect.any(AbortSignal) },
+  );
   await advance(5000);
   expect(business()).toEqual(["ledger.records.list", preview, batch]);
   expect(client.invalidateQueries).toHaveBeenCalledOnce();
@@ -318,36 +386,39 @@ test("同库替换客户端时旧提示和退出等待立即结算，仅新连�
   expect(await checkExitParticipants(localExitRequest("vault"))).toBe(true);
 });
 
-test.each(["abort", "offline", "socket", "closing", "disabled", "permissions", "reset", "unmount"])("离开流水页后 %s 立即撤下提示，恢复后不续发", async (kind) => {
-  await leaveRecords();
-  const old = client;
-  const key = queryKey(client.vaultId, "plugins.list");
-  await act(async () => {
-    if (kind === "abort") browserSessionLifetime(client.endpoint)!.abort();
-    if (kind === "offline") window.dispatchEvent(new Event("offline"));
-    if (kind === "socket") Socket.latest.onclose!();
-    if (kind === "closing") Socket.latest.sendEvent("engine.closing", {});
-    if (kind === "disabled") {
-      Socket.latest.sendEvent("plugin.stateChanged", { id: "ledger", state: "disabled" });
-      client.queries.setQueryData(key, [{ id: "ledger", runtimeState: "inactive", desiredEnabled: false }]);
-      client.queries.setQueryData(key, [{ id: "ledger", runtimeState: "active", desiredEnabled: true }]);
-    }
-    if (kind === "permissions") client.queries.setQueryData(client.catalog, [{ name: "ledger.records.list" }]);
-    if (kind === "reset") await client.queries.resetQueries({ queryKey: key });
-    if (kind === "unmount") client.queries.removeQueries({ queryKey: key });
-  });
-  expect(activeOwner.target()).toBeUndefined();
-  expect(Socket.latest.close).toHaveBeenCalledOnce();
-  expect(button("撤销")).toBeUndefined();
-  expect(await checkExitParticipants(localExitRequest("vault"))).toBe(true);
-  client = connect();
-  await render(true);
-  await advance(6000);
-  expect(old.call).not.toHaveBeenCalled();
-  expect(business()).toEqual([]);
-  await leaveRecords();
-  await click("撤销");
-});
+test.each(["abort", "offline", "socket", "closing", "disabled", "permissions", "reset", "unmount"])(
+  "离开流水页后 %s 立即撤下提示，恢复后不续发",
+  async (kind) => {
+    await leaveRecords();
+    const old = client;
+    const key = queryKey(client.vaultId, "plugins.list");
+    await act(async () => {
+      if (kind === "abort") browserSessionLifetime(client.endpoint)!.abort();
+      if (kind === "offline") window.dispatchEvent(new Event("offline"));
+      if (kind === "socket") Socket.latest.onclose!();
+      if (kind === "closing") Socket.latest.sendEvent("engine.closing", {});
+      if (kind === "disabled") {
+        Socket.latest.sendEvent("plugin.stateChanged", { id: "ledger", state: "disabled" });
+        client.queries.setQueryData(key, [{ id: "ledger", runtimeState: "inactive", desiredEnabled: false }]);
+        client.queries.setQueryData(key, [{ id: "ledger", runtimeState: "active", desiredEnabled: true }]);
+      }
+      if (kind === "permissions") client.queries.setQueryData(client.catalog, [{ name: "ledger.records.list" }]);
+      if (kind === "reset") await client.queries.resetQueries({ queryKey: key });
+      if (kind === "unmount") client.queries.removeQueries({ queryKey: key });
+    });
+    expect(activeOwner.target()).toBeUndefined();
+    expect(Socket.latest.close).toHaveBeenCalledOnce();
+    expect(button("撤销")).toBeUndefined();
+    expect(await checkExitParticipants(localExitRequest("vault"))).toBe(true);
+    client = connect();
+    await render(true);
+    await advance(6000);
+    expect(old.call).not.toHaveBeenCalled();
+    expect(business()).toEqual([]);
+    await leaveRecords();
+    await click("撤销");
+  },
+);
 
 test("切页后仅工作台常驻插件观察者离场才释放，缓存仍有旧值也不续发", async () => {
   const queries = client.queries;
@@ -413,28 +484,31 @@ function lostReply() {
     .mockRejectedValueOnce(new TypeError("offline"));
 }
 
-test.each(["accepted", "unknown", "lookup-error"])("确认失联首次复核 %s，重按删除不换键，复核 completed 后才释放", async (state) => {
-  await leaveRecords();
-  lostReply();
-  if (state === "lookup-error") client.readOperation.mockRejectedValueOnce(new Error("unavailable"));
-  else client.readOperation.mockResolvedValueOnce({ state });
-  client.readOperation.mockResolvedValueOnce({ capability: batch, state: "completed" });
-  await advance(5100);
-  const intentKey = client.call.mock.calls[2]![2].intentKey;
-  expect(activeOwner.target()?.intentKey).toBe(intentKey);
-  expect(document.body.textContent).toContain("删除结果尚未确认");
-  expect(button("撤销")).toBeUndefined();
-  await render(true);
-  expect(activeOwner.start("book-a", "record-a", "v1")).toBe(false);
-  expect(business()).toEqual(["ledger.records.list", preview, batch]);
-  await click("重新核对删除结果");
-  expect(client.readOperation.mock.calls.map(([lookup]) => lookup)).toEqual([
-    { capability: batch, intentKey },
-    { capability: batch, intentKey },
-  ]);
-  expect(activeOwner.target()).toBeUndefined();
-  expect(business()).toEqual(["ledger.records.list", preview, batch]);
-});
+test.each(["accepted", "unknown", "lookup-error"])(
+  "确认失联首次复核 %s，重按删除不换键，复核 completed 后才释放",
+  async (state) => {
+    await leaveRecords();
+    lostReply();
+    if (state === "lookup-error") client.readOperation.mockRejectedValueOnce(new Error("unavailable"));
+    else client.readOperation.mockResolvedValueOnce({ state });
+    client.readOperation.mockResolvedValueOnce({ capability: batch, state: "completed" });
+    await advance(5100);
+    const intentKey = client.call.mock.calls[2]![2].intentKey;
+    expect(activeOwner.target()?.intentKey).toBe(intentKey);
+    expect(document.body.textContent).toContain("删除结果尚未确认");
+    expect(button("撤销")).toBeUndefined();
+    await render(true);
+    expect(activeOwner.start("book-a", "record-a", "v1")).toBe(false);
+    expect(business()).toEqual(["ledger.records.list", preview, batch]);
+    await click("重新核对删除结果");
+    expect(client.readOperation.mock.calls.map(([lookup]) => lookup)).toEqual([
+      { capability: batch, intentKey },
+      { capability: batch, intentKey },
+    ]);
+    expect(activeOwner.target()).toBeUndefined();
+    expect(business()).toEqual(["ledger.records.list", preview, batch]);
+  },
+);
 
 test("重连先于权限加载，原意图在重新授权后可复核，重复复核不会并发查询", async () => {
   await leaveRecords();
@@ -469,7 +543,11 @@ test("重连先于权限加载，原意图在重新授权后可复核，重复�
     finish();
   });
   expect(activeOwner.target()?.intentKey).toBe(key);
-  client.readOperation.mockResolvedValueOnce({ capability: batch, state: "failed", result: { ok: false, error: { message: "原账本只读" } } });
+  client.readOperation.mockResolvedValueOnce({
+    capability: batch,
+    state: "failed",
+    result: { ok: false, error: { message: "原账本只读" } },
+  });
   await act(async () => {
     activeOwner.recheck();
   });
@@ -483,7 +561,11 @@ test("重连先于权限加载，原意图在重新授权后可复核，重复�
 test("复核明确 failed 显示原始原因，不再占用待删位", async () => {
   await leaveRecords();
   lostReply();
-  client.readOperation.mockResolvedValueOnce({ capability: batch, state: "failed", result: { ok: false, error: { message: "原账本已归档" } } });
+  client.readOperation.mockResolvedValueOnce({
+    capability: batch,
+    state: "failed",
+    result: { ok: false, error: { message: "原账本已归档" } },
+  });
   await advance(5100);
   expect(activeOwner.target()).toBeUndefined();
   expect(document.body.textContent).toContain("原账本已归档");
@@ -507,7 +589,9 @@ test("原确认在途时连接替换，旧等待退出，新连接只能用原�
   await click("立即删除并离开");
   const intentKey = old.call.mock.calls[2]![2].intentKey;
   client = connect();
-  client.readOperation.mockResolvedValueOnce({ state: "accepted" }).mockResolvedValueOnce({ capability: batch, state: "completed" });
+  client.readOperation
+    .mockResolvedValueOnce({ state: "accepted" })
+    .mockResolvedValueOnce({ capability: batch, state: "completed" });
   await render(true);
   expect(activeOwner.target()?.intentKey).toBe(intentKey);
   await advance(1);
@@ -525,29 +609,41 @@ test("原确认在途时连接替换，旧等待退出，新连接只能用原�
 });
 
 // ws-workbench emits the same resync frame for either filtered source event.
-test.each(["knowledge.policyChanged", "notes plugin.stateChanged"])("第 2 秒 %s 重同步，主动重验后仍在原第 5 秒提交一次", async (source) => {
-  await leaveRecords();
-  await advance(1999);
-  await act(async () => {
-    const clearVault = () => client.queries.removeQueries({ queryKey: queryKey(client.vaultId, "vault.info") });
-    if (source === "knowledge.policyChanged") clearVault();
-    Socket.latest.sendEvent("resync", {});
-    if (source !== "knowledge.policyChanged") clearVault();
-  });
-  expect(client.call.mock.calls.map(([name]) => name)).toEqual(expect.arrayContaining(["plugins.list", "vault.info"]));
-  expect(client.capabilities).toHaveBeenCalled();
-  await advance(2999);
-  expect(client.call.mock.calls.filter(([name]) => name.startsWith("ledger."))).toHaveLength(0);
-  await advance(1);
-  expect(client.call.mock.calls.filter(([name]) => name.startsWith("ledger.")).map(([name]) => name)).toEqual(["ledger.records.list", preview, batch]);
-});
+test.each(["knowledge.policyChanged", "notes plugin.stateChanged"])(
+  "第 2 秒 %s 重同步，主动重验后仍在原第 5 秒提交一次",
+  async (source) => {
+    await leaveRecords();
+    await advance(1999);
+    await act(async () => {
+      const clearVault = () => client.queries.removeQueries({ queryKey: queryKey(client.vaultId, "vault.info") });
+      if (source === "knowledge.policyChanged") clearVault();
+      Socket.latest.sendEvent("resync", {});
+      if (source !== "knowledge.policyChanged") clearVault();
+    });
+    expect(client.call.mock.calls.map(([name]) => name)).toEqual(
+      expect.arrayContaining(["plugins.list", "vault.info"]),
+    );
+    expect(client.capabilities).toHaveBeenCalled();
+    await advance(2999);
+    expect(client.call.mock.calls.filter(([name]) => name.startsWith("ledger."))).toHaveLength(0);
+    await advance(1);
+    expect(client.call.mock.calls.filter(([name]) => name.startsWith("ledger.")).map(([name]) => name)).toEqual([
+      "ledger.records.list",
+      preview,
+      batch,
+    ]);
+  },
+);
 
 test.each(["权限撤销", "账本停用", "只读", "无法确认", "超时"])("重同步时%s，给出取消说明且不写入", async (cause) => {
   await leaveRecords();
   await advance(1999);
   if (cause === "权限撤销") client.capabilities.mockResolvedValueOnce([]);
   if (cause === "账本停用") client.call.mockResolvedValueOnce([]);
-  if (cause === "只读") client.call.mockResolvedValueOnce(client.queries.getQueryData(queryKey(client.vaultId, "plugins.list"))).mockResolvedValueOnce({ id: client.vaultId, readOnly: true });
+  if (cause === "只读")
+    client.call
+      .mockResolvedValueOnce(client.queries.getQueryData(queryKey(client.vaultId, "plugins.list")))
+      .mockResolvedValueOnce({ id: client.vaultId, readOnly: true });
   if (cause === "无法确认") client.capabilities.mockRejectedValueOnce(new Error("offline"));
   if (cause === "超时") client.capabilities.mockImplementationOnce(() => new Promise(() => {}));
   await act(async () => Socket.latest.sendEvent("resync", {}));
@@ -666,7 +762,9 @@ test("账户和授权缓存未就绪时横幅可主动核权，和提示共用 c
     controls.find((b) => !b.closest("[data-sonner-toast]"))!.click();
     controls.find((b) => b.closest("[data-sonner-toast]"))!.click();
   });
-  expect([...document.querySelectorAll("button")].filter((b) => b.textContent === "正在核对…" && b.disabled)).toHaveLength(2);
+  expect(
+    [...document.querySelectorAll("button")].filter((b) => b.textContent === "正在核对…" && b.disabled),
+  ).toHaveLength(2);
   expect(client.readOperation).toHaveBeenCalledTimes(2);
   await act(async () => finish());
   expect(client.readOperation).toHaveBeenLastCalledWith({ capability: batch, intentKey: key }, expect.any(AbortSignal));
@@ -698,74 +796,85 @@ test("原键查回明确无权时停发，离线操作不发请求，恢复后�
   expect(await checkExitParticipants(localExitRequest("vault"))).toBe(true);
 });
 
-test.each(["只读", "缺确认权限", "回执拒绝"])("稳定连接下独立核权遇到%s，三项授权重新读全后才核对原键", async (cause) => {
-  const key = await loseConfirmation();
-  const { queries, vaultId, catalog } = client;
-  const plugins = queryKey(vaultId, "plugins.list");
-  const info = queryKey(vaultId, "vault.info");
-  const keys = [plugins, info, catalog];
-  const values = keys.map((k) => queries.getQueryData(k));
-  let release!: () => void;
-  const beforeDenial = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const reads = values.map((data, i) =>
-    vi.fn(async () => {
-      if (i === 2) await beforeDenial;
-      return data;
-    }),
-  );
-  const stops = keys.map((k, i) => new QueryObserver(queries, { queryKey: k, queryFn: reads[i]!, staleTime: Infinity }).subscribe(() => {}));
-  const refetch = (k: readonly unknown[]) => queries.refetchQueries({ queryKey: k, exact: true });
-  try {
-    // This result arrives after the denial, but its request predates it.
-    const late = refetch(catalog);
-    if (cause === "只读") client.call.mockResolvedValueOnce(values[0]).mockResolvedValueOnce({ id: vaultId, readOnly: true });
-    if (cause === "缺确认权限") client.capabilities.mockResolvedValueOnce([{ name: "ledger.records.list" }, { name: preview }]);
-    if (cause === "回执拒绝") client.readOperation.mockRejectedValueOnce(new CapabilityError("PERMISSION_DENIED", "当前主体暂时不能查回"));
-    await click("重新核对删除结果");
-    const deniedCount = cause === "回执拒绝" ? 2 : 1;
-    const checkStopped = async () => {
+test.each(["只读", "缺确认权限", "回执拒绝"])(
+  "稳定连接下独立核权遇到%s，三项授权重新读全后才核对原键",
+  async (cause) => {
+    const key = await loseConfirmation();
+    const { queries, vaultId, catalog } = client;
+    const plugins = queryKey(vaultId, "plugins.list");
+    const info = queryKey(vaultId, "vault.info");
+    const keys = [plugins, info, catalog];
+    const values = keys.map((k) => queries.getQueryData(k));
+    let release!: () => void;
+    const beforeDenial = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const reads = values.map((data, i) =>
+      vi.fn(async () => {
+        if (i === 2) await beforeDenial;
+        return data;
+      }),
+    );
+    const stops = keys.map((k, i) =>
+      new QueryObserver(queries, { queryKey: k, queryFn: reads[i]!, staleTime: Infinity }).subscribe(() => {}),
+    );
+    const refetch = (k: readonly unknown[]) => queries.refetchQueries({ queryKey: k, exact: true });
+    try {
+      // This result arrives after the denial, but its request predates it.
+      const late = refetch(catalog);
+      if (cause === "只读")
+        client.call.mockResolvedValueOnce(values[0]).mockResolvedValueOnce({ id: vaultId, readOnly: true });
+      if (cause === "缺确认权限")
+        client.capabilities.mockResolvedValueOnce([{ name: "ledger.records.list" }, { name: preview }]);
+      if (cause === "回执拒绝")
+        client.readOperation.mockRejectedValueOnce(new CapabilityError("PERMISSION_DENIED", "当前主体暂时不能查回"));
+      await click("重新核对删除结果");
+      const deniedCount = cause === "回执拒绝" ? 2 : 1;
+      const checkStopped = async () => {
+        await click("重新核对删除结果");
+        await rejectExits();
+        await advance(30000);
+        expect(client.capabilities).toHaveBeenCalledTimes(2);
+        expect(client.readOperation).toHaveBeenCalledTimes(deniedCount);
+        expect(activeOwner.blocksDelete("book-a", "record-a")).toBe(true);
+        expect(keys.map((k) => queries.getQueryState(k)?.status)).toEqual(["success", "success", "success"]);
+      };
+      await checkStopped();
+      await act(async () => {
+        release();
+        await late;
+        await refetch(plugins);
+        await refetch(info);
+      });
+      await checkStopped();
+      await act(async () => {
+        queries.setQueryData(catalog, values[2]);
+      });
+      await checkStopped();
+      await act(async () => {
+        await refetch(catalog);
+      });
+      expect(reads.map((read) => read.mock.calls.length)).toEqual([1, 1, 2]);
+      expect(client.capabilities).toHaveBeenCalledTimes(3);
+      expect(client.readOperation).toHaveBeenCalledTimes(deniedCount + 1);
       await click("重新核对删除结果");
       await rejectExits();
-      await advance(30000);
-      expect(client.capabilities).toHaveBeenCalledTimes(2);
-      expect(client.readOperation).toHaveBeenCalledTimes(deniedCount);
-      expect(activeOwner.blocksDelete("book-a", "record-a")).toBe(true);
-      expect(keys.map((k) => queries.getQueryState(k)?.status)).toEqual(["success", "success", "success"]);
-    };
-    await checkStopped();
-    await act(async () => {
+      expect(client.readOperation).toHaveBeenCalledTimes(deniedCount + 4);
+      client.readOperation.mockResolvedValueOnce({ capability: batch, state: "completed" });
+      await click("重新核对删除结果");
+      expect(client.readOperation.mock.calls.map(([lookup]) => lookup)).toEqual(
+        Array(deniedCount + 5).fill({ capability: batch, intentKey: key }),
+      );
+      expect(activeOwner.target()).toBeUndefined();
+      for (const reason of ["vault", "window"] as const)
+        expect(await checkExitParticipants({ ...localExitRequest("vault"), reason })).toBe(true);
+      expect(business()).toEqual(["ledger.records.list", preview, batch]);
+    } finally {
       release();
-      await late;
-      await refetch(plugins);
-      await refetch(info);
-    });
-    await checkStopped();
-    await act(async () => {
-      queries.setQueryData(catalog, values[2]);
-    });
-    await checkStopped();
-    await act(async () => {
-      await refetch(catalog);
-    });
-    expect(reads.map((read) => read.mock.calls.length)).toEqual([1, 1, 2]);
-    expect(client.capabilities).toHaveBeenCalledTimes(3);
-    expect(client.readOperation).toHaveBeenCalledTimes(deniedCount + 1);
-    await click("重新核对删除结果");
-    await rejectExits();
-    expect(client.readOperation).toHaveBeenCalledTimes(deniedCount + 4);
-    client.readOperation.mockResolvedValueOnce({ capability: batch, state: "completed" });
-    await click("重新核对删除结果");
-    expect(client.readOperation.mock.calls.map(([lookup]) => lookup)).toEqual(Array(deniedCount + 5).fill({ capability: batch, intentKey: key }));
-    expect(activeOwner.target()).toBeUndefined();
-    for (const reason of ["vault", "window"] as const) expect(await checkExitParticipants({ ...localExitRequest("vault"), reason })).toBe(true);
-    expect(business()).toEqual(["ledger.records.list", preview, batch]);
-  } finally {
-    release();
-    for (const stop of stops) stop();
-  }
-});
+      for (const stop of stops) stop();
+    }
+  },
+);
 
 test("重试到期时暂缺库信息，补回同值只用完原有次数", async () => {
   const key = await loseConfirmation();
@@ -783,7 +892,9 @@ test("重试到期时暂缺库信息，补回同值只用完原有次数", async
   await advance(1);
   expect(client.readOperation).toHaveBeenCalledTimes(3);
   await advance(30000);
-  expect(client.readOperation.mock.calls.map(([lookup]) => lookup)).toEqual(Array(4).fill({ capability: batch, intentKey: key }));
+  expect(client.readOperation.mock.calls.map(([lookup]) => lookup)).toEqual(
+    Array(4).fill({ capability: batch, intentKey: key }),
+  );
   client.readOperation.mockResolvedValueOnce({ state: "completed", capability: batch });
   await click("重新核对删除结果");
   expect(business()).toEqual(["ledger.records.list", preview, batch]);
@@ -845,7 +956,9 @@ test.each(["预览变更", "确认删除"])("未决断连后不重挂流水页�
   expect(document.body.textContent).toContain("请先核对待删流水的删除结果");
   expect(activeOwner.start("book-a", "record-a", "v1")).toBe(false);
   await act(async () => {
-    client.queries.setQueryData(queryKey(client.vaultId, "plugins.list"), [{ id: "ledger", desiredEnabled: true, runtimeState: "active" }]);
+    client.queries.setQueryData(queryKey(client.vaultId, "plugins.list"), [
+      { id: "ledger", desiredEnabled: true, runtimeState: "active" },
+    ]);
     client.queries.setQueryData(queryKey(client.vaultId, "vault.info"), { id: client.vaultId, readOnly: false });
     notifyLedgerConnection(client.endpoint, "connected");
   });
@@ -864,7 +977,11 @@ test.each(["预览变更", "确认删除"])("未决断连后不重挂流水页�
 test.each(["自动", "手动"])("写后仅靠 HTTP %s查回，临时流迟到 close、帧与失败握手均不阻塞", async (mode) => {
   const plugins = queryKey(client.vaultId, "plugins.list");
   const refresh = vi.fn(async () => client.queries.getQueryData(plugins));
-  const unsubscribe = new QueryObserver(client.queries, { queryKey: plugins, queryFn: refresh, staleTime: Infinity }).subscribe(() => {});
+  const unsubscribe = new QueryObserver(client.queries, {
+    queryKey: plugins,
+    queryFn: refresh,
+    staleTime: Infinity,
+  }).subscribe(() => {});
   notifyLedgerConnection(client.endpoint, "connected");
   lostReply();
   client.readOperation.mockResolvedValue({ state: "accepted" });
@@ -889,10 +1006,13 @@ test.each(["自动", "手动"])("写后仅靠 HTTP %s查回，临时流迟到 cl
   await advance(30000);
   expect(refresh).not.toHaveBeenCalled();
   expect(Socket.opened).toBe(count);
-  expect(client.readOperation.mock.calls.map(([lookup]) => lookup)).toEqual(Array(2).fill({ capability: batch, intentKey: key }));
+  expect(client.readOperation.mock.calls.map(([lookup]) => lookup)).toEqual(
+    Array(2).fill({ capability: batch, intentKey: key }),
+  );
   expect(business()).toEqual(["ledger.records.list", preview, batch]);
   expect(activeOwner.target()).toBeUndefined();
-  for (const reason of ["vault", "window"] as const) expect(await checkExitParticipants({ ...localExitRequest("vault"), reason })).toBe(true);
+  for (const reason of ["vault", "window"] as const)
+    expect(await checkExitParticipants({ ...localExitRequest("vault"), reason })).toBe(true);
   unsubscribe();
 });
 
@@ -931,9 +1051,17 @@ test("同库 Web Key A → B → A，B 独立操作，A 以新会话在流水页
   });
   const secondKey = activeOwner.target()!.intentKey;
   expect(secondKey).not.toBe(key);
-  client.call.mockResolvedValueOnce({ book }).mockResolvedValueOnce({ previewId: "p" }).mockResolvedValueOnce({ count: 1 });
+  client.call
+    .mockResolvedValueOnce({ book })
+    .mockResolvedValueOnce({ previewId: "p" })
+    .mockResolvedValueOnce({ count: 1 });
   await advance(5000);
-  expect(client.call).toHaveBeenLastCalledWith(batch, expect.anything(), { write: true, intentKey: secondKey, idempotencyKey: secondKey, signal: expect.any(AbortSignal) });
+  expect(client.call).toHaveBeenLastCalledWith(batch, expect.anything(), {
+    write: true,
+    intentKey: secondKey,
+    idempotencyKey: secondKey,
+    signal: expect.any(AbortSignal),
+  });
   expect(activeOwner.target()).toBeUndefined();
   expect(client.readOperation).not.toHaveBeenCalled();
   await act(async () => browserSessionLifetime(client.endpoint)!.abort());
@@ -945,7 +1073,9 @@ test("同库 Web Key A → B → A，B 独立操作，A 以新会话在流水页
   await rejectExits();
   client.readOperation.mockResolvedValueOnce({ capability: batch, state: "completed" });
   await click("重新核对删除结果");
-  expect(client.readOperation.mock.calls).toEqual(Array(4).fill([{ capability: batch, intentKey: key }, expect.any(AbortSignal)]));
+  expect(client.readOperation.mock.calls).toEqual(
+    Array(4).fill([{ capability: batch, intentKey: key }, expect.any(AbortSignal)]),
+  );
   expect(business()).toEqual([]);
   expect(await checkExitParticipants(localExitRequest("vault"))).toBe(true);
 });
@@ -1037,6 +1167,9 @@ test("确认失联按同一意图查回执，不重发写入", async () => {
     .mockRejectedValueOnce(new TypeError("offline"));
   client.readOperation.mockResolvedValueOnce({ capability: batch, state: "completed" });
   await advance(7000);
-  expect(client.readOperation).toHaveBeenCalledWith({ capability: batch, intentKey: client.call.mock.calls[2]![2].intentKey }, expect.any(AbortSignal));
+  expect(client.readOperation).toHaveBeenCalledWith(
+    { capability: batch, intentKey: client.call.mock.calls[2]![2].intentKey },
+    expect.any(AbortSignal),
+  );
   expect(business()).toEqual(["ledger.records.list", preview, batch]);
 });

@@ -4,7 +4,11 @@ import { z } from "zod";
 import { attachmentName } from "./draft-attachments.js";
 
 const attachment = z.strictObject({ name: z.string(), mediaType: z.string() });
-export const messageBody = z.strictObject({ text: z.string().nullable(), untrustedHtml: z.string().nullable(), attachments: z.array(attachment) });
+export const messageBody = z.strictObject({
+  text: z.string().nullable(),
+  untrustedHtml: z.string().nullable(),
+  attachments: z.array(attachment),
+});
 
 function decodeCharset(bytes: Buffer, charset: MimeNode["charset"]) {
   try {
@@ -37,10 +41,21 @@ async function parse(source: Buffer, includeBytes: boolean) {
       if (parent.disposition === "attachment" || parent.filename) return;
     }
     const mediaType = node.contentType || "text/plain";
-    if (node.disposition === "attachment" || node.filename || (!node.multipart && !["text/plain", "text/html"].includes(mediaType))) {
+    if (
+      node.disposition === "attachment" ||
+      node.filename ||
+      (!node.multipart && !["text/plain", "text/html"].includes(mediaType))
+    ) {
       const name = node.filename || "未命名附件";
-      const inlineResource = node.disposition === "inline" || (node.disposition !== "attachment" && node.headers && !!node.headers.getFirst("Content-ID"));
-      const canDecode = includeBytes && !node.multipart && !inlineResource && mediaType !== "message/external-body" && attachmentName.safeParse(name).success;
+      const inlineResource =
+        node.disposition === "inline" ||
+        (node.disposition !== "attachment" && node.headers && !!node.headers.getFirst("Content-ID"));
+      const canDecode =
+        includeBytes &&
+        !node.multipart &&
+        !inlineResource &&
+        mediaType !== "message/external-body" &&
+        attachmentName.safeParse(name).success;
       let bytes: Buffer | undefined;
       if (canDecode) {
         const decoded = await decodePart(node);

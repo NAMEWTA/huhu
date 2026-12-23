@@ -8,7 +8,8 @@ import { call } from "./session-slow-bridge.js";
 // S3 / B06、B07、C05：真实 Electron 里的鼠标选区、上下行光标、IME 组合输入（CDP imeSetComposition，不是真实输入法）、坏 YAML 诊断与修复入口。
 // 预言机是浏览器自己的 caretRangeFromPoint；对照 rc.4 的取证见 evidence/repro/README.md。
 
-const para = (n: number) => `第 ${n} 段：这是一段用来测试光标移动与鼠标选区的中文正文，包含 English words 和更多文字，需要足够长才能在窗口里折行成两到三行显示，继续补充一些文字让它更长一些，直到确实折行。`;
+const para = (n: number) =>
+  `第 ${n} 段：这是一段用来测试光标移动与鼠标选区的中文正文，包含 English words 和更多文字，需要足够长才能在窗口里折行成两到三行显示，继续补充一些文字让它更长一些，直到确实折行。`;
 const DOC = ["# 选区", "", ...Array.from({ length: 6 }, (_, i) => `${para(i + 1)}\n`)].join("\n");
 
 async function gotoNotes(page: Page): Promise<void> {
@@ -44,7 +45,10 @@ async function installProbe(page: Page): Promise<void> {
         c.setStart(s.focusNode, s.focusOffset);
         c.collapse(true);
         let rect = c.getClientRects()[0] ?? c.getBoundingClientRect();
-        if (!rect || (rect.top === 0 && rect.height === 0)) rect = (s.focusNode.nodeType === 1 ? (s.focusNode as Element) : s.focusNode.parentElement!).getBoundingClientRect();
+        if (!rect || (rect.top === 0 && rect.height === 0))
+          rect = (
+            s.focusNode.nodeType === 1 ? (s.focusNode as Element) : s.focusNode.parentElement!
+          ).getBoundingClientRect();
         return { offset: r.toString().length, y: Math.round(rect.top - root().getBoundingClientRect().top) };
       },
       anchor() {
@@ -104,7 +108,12 @@ test("B06：鼠标拖选（段内与跨段）与上下行光标，不错位、�
       await page.mouse.move(x2, y, { steps: 10 });
       await page.mouse.up();
       const got = await page.evaluate(() => (window as unknown as { __p: { text(): string } }).__p.text());
-      const want = (await page.evaluate(([a, b, c, d]) => (window as unknown as { __p: { oracle(...n: number[]): string | null } }).__p.oracle(a!, b!, c!, d!), [x1, y, x2, y])) ?? "";
+      const want =
+        (await page.evaluate(
+          ([a, b, c, d]) =>
+            (window as unknown as { __p: { oracle(...n: number[]): string | null } }).__p.oracle(a!, b!, c!, d!),
+          [x1, y, x2, y],
+        )) ?? "";
       expect(want.length).toBeGreaterThan(0);
       expect(got.length).toBeGreaterThan(0);
       expect(Math.abs(got.length - want.length)).toBeLessThanOrEqual(2);
@@ -113,17 +122,23 @@ test("B06：鼠标拖选（段内与跨段）与上下行光标，不错位、�
     // 逐行 ArrowDown ×12 / ArrowUp ×12：偏移单调、单步纵向位移不超过 3 行
     await page.mouse.click(b3.x + b3.width * 0.4, b3.y);
     await page.waitForTimeout(150);
-    let prev = await page.evaluate(() => (window as unknown as { __p: { focus(): { offset: number; y: number } } }).__p.focus());
+    let prev = await page.evaluate(() =>
+      (window as unknown as { __p: { focus(): { offset: number; y: number } } }).__p.focus(),
+    );
     for (let i = 0; i < 12; i++) {
       await page.keyboard.press("ArrowDown");
-      const cur = await page.evaluate(() => (window as unknown as { __p: { focus(): { offset: number; y: number } } }).__p.focus());
+      const cur = await page.evaluate(() =>
+        (window as unknown as { __p: { focus(): { offset: number; y: number } } }).__p.focus(),
+      );
       expect(cur.offset).toBeGreaterThanOrEqual(prev.offset);
       expect(Math.abs(cur.y - prev.y)).toBeLessThan(3 * 29 + 40);
       prev = cur;
     }
     for (let i = 0; i < 12; i++) {
       await page.keyboard.press("ArrowUp");
-      const cur = await page.evaluate(() => (window as unknown as { __p: { focus(): { offset: number; y: number } } }).__p.focus());
+      const cur = await page.evaluate(() =>
+        (window as unknown as { __p: { focus(): { offset: number; y: number } } }).__p.focus(),
+      );
       expect(cur.offset).toBeLessThanOrEqual(prev.offset);
       expect(Math.abs(cur.y - prev.y)).toBeLessThan(3 * 29 + 40);
       prev = cur;
@@ -153,7 +168,12 @@ test("B06：鼠标拖选（段内与跨段）与上下行光标，不错位、�
     await page.mouse.move(x2, y2, { steps: 20 });
     await page.mouse.up();
     const got = await page.evaluate(() => (window as unknown as { __p: { text(): string } }).__p.text());
-    const want = (await page.evaluate(([a, b, c, d]) => (window as unknown as { __p: { oracle(...n: number[]): string | null } }).__p.oracle(a!, b!, c!, d!), [x1, y1, x2, y2])) ?? "";
+    const want =
+      (await page.evaluate(
+        ([a, b, c, d]) =>
+          (window as unknown as { __p: { oracle(...n: number[]): string | null } }).__p.oracle(a!, b!, c!, d!),
+        [x1, y1, x2, y2],
+      )) ?? "";
     expect(Math.abs(got.length - want.length)).toBeLessThanOrEqual(6);
     expect(got).toContain("第 3 段");
   } finally {
@@ -196,7 +216,9 @@ test("B07：IME 组合输入（CDP 合成，非真实输入法）——组合中
     await cdp.send("Input.imeSetComposition", { text: "ceshi", selectionStart: 5, selectionEnd: 5 });
     await cdp.send("Input.insertText", { text: "测试" });
     await page.getByRole("tab", { name: "源码" }).click();
-    await expect(page.getByTestId("markdown-editor").locator(".cm-content").first()).toContainText("你好测试", { timeout: 20_000 });
+    await expect(page.getByTestId("markdown-editor").locator(".cm-content").first()).toContainText("你好测试", {
+      timeout: 20_000,
+    });
   } finally {
     await close();
   }
@@ -274,7 +296,12 @@ test("B06 反向跨段、折行保横坐标、表格边界及拖选自动滚动"
         focus.setStart(sel.focusNode, sel.focusOffset);
         focus.collapse(true);
         const rect = focus.getBoundingClientRect();
-        return { direction: anchor.compareBoundaryPoints(Range.START_TO_START, focus), text: sel.toString(), x: rect.x, y: rect.y };
+        return {
+          direction: anchor.compareBoundaryPoints(Range.START_TO_START, focus),
+          text: sel.toString(),
+          x: rect.x,
+          y: rect.y,
+        };
       });
 
     const earlier = await point(p(2));
@@ -338,13 +365,17 @@ test("B08 保存、评论刷新、属性更新和列表更新保留活动实例�
     const editor = prose(page);
     await expect(editor.getByText("正文", { exact: true })).toBeVisible();
     const inspector = page.getByTestId("note-inspector");
-    if (!(await inspector.isVisible())) await page.getByTestId("note-toolbar").getByRole("button", { name: "文档详情" }).click();
+    if (!(await inspector.isVisible()))
+      await page.getByTestId("note-toolbar").getByRole("button", { name: "文档详情" }).click();
     await inspector.getByRole("tab", { name: "批注", exact: true }).click();
     type EditorDom = HTMLElement & { editor: { view: { composing: boolean } } };
     type CapturedEditor = { element: HTMLElement; editor: EditorDom["editor"] };
     await editor.evaluate((el) => {
       const dom = el as EditorDom;
-      (window as Window & { activeEditorProbe?: CapturedEditor }).activeEditorProbe = { element: dom, editor: dom.editor };
+      (window as Window & { activeEditorProbe?: CapturedEditor }).activeEditorProbe = {
+        element: dom,
+        editor: dom.editor,
+      };
     });
     await editor.getByText("正文", { exact: true }).click();
     await page.keyboard.press("End");
@@ -352,7 +383,11 @@ test("B08 保存、评论刷新、属性更新和列表更新保留活动实例�
     const persisted = () => readFileSync(file, "utf8");
     let committed = "正文";
     const keepComposition = async (pinyin: string, result: string, change: () => Promise<void>) => {
-      await cdp.send("Input.imeSetComposition", { text: pinyin, selectionStart: pinyin.length, selectionEnd: pinyin.length });
+      await cdp.send("Input.imeSetComposition", {
+        text: pinyin,
+        selectionStart: pinyin.length,
+        selectionEnd: pinyin.length,
+      });
       await expect(editor).toContainText(committed + pinyin);
       await change();
       await expect(editor).toBeFocused();
@@ -361,7 +396,12 @@ test("B08 保存、评论刷新、属性更新和列表更新保留活动实例�
           const dom = el as EditorDom;
           const snapshot = (window as Window & { activeEditorProbe?: CapturedEditor }).activeEditorProbe;
           const sel = window.getSelection();
-          return { sameDom: snapshot?.element === el, sameEditor: snapshot?.editor === dom.editor, composing: dom.editor.view.composing, selectionIsInside: el.contains(sel?.anchorNode ?? null) };
+          return {
+            sameDom: snapshot?.element === el,
+            sameEditor: snapshot?.editor === dom.editor,
+            composing: dom.editor.view.composing,
+            selectionIsInside: el.contains(sel?.anchorNode ?? null),
+          };
         }),
       ).toEqual({ sameDom: true, sameEditor: true, composing: true, selectionIsInside: true });
       expect(persisted()).not.toContain(pinyin);
@@ -407,7 +447,10 @@ test("B07 键盘操作列表、代码块和表格，并原生拖放正文", asyn
   const { page, vault, close } = await openApp();
   const file = path.join(vault, "编辑键盘.md");
   try {
-    writeFileSync(file, "- 外层\n- 移入内层\n\n1. 合并前\n2. 合并后\n\n```js\nlet x = 1;\n```\n\n表格前\n\n| 甲 | 乙 |\n| --- | --- |\n| 一 | 二 |\n\n拖动文字\n\n文字目标\n");
+    writeFileSync(
+      file,
+      "- 外层\n- 移入内层\n\n1. 合并前\n2. 合并后\n\n```js\nlet x = 1;\n```\n\n表格前\n\n| 甲 | 乙 |\n| --- | --- |\n| 一 | 二 |\n\n拖动文字\n\n文字目标\n",
+    );
     await gotoNotes(page);
     await treeItem(page, "编辑键盘.md").click();
     const editor = prose(page);
@@ -432,7 +475,9 @@ test("B07 键盘操作列表、代码块和表格，并原生拖放正文", asyn
     await editor.getByText("表格前", { exact: true }).click();
     await page.keyboard.press("Home");
     await page.keyboard.press("ArrowUp");
-    await expect.poll(() => editor.locator("pre").evaluate((code) => code.contains(window.getSelection()?.anchorNode ?? null))).toBe(true);
+    await expect
+      .poll(() => editor.locator("pre").evaluate((code) => code.contains(window.getSelection()?.anchorNode ?? null)))
+      .toBe(true);
 
     await page.keyboard.press("End");
     await page.keyboard.press("ArrowDown");
@@ -457,7 +502,8 @@ test("B07 键盘操作列表、代码块和表格，并原生拖放正文", asyn
     await page.keyboard.press("Shift+End");
     const drag = await source.evaluate((element) => {
       const selected = window.getSelection();
-      if (selected?.toString() !== "拖动文字" || !element.contains(selected.anchorNode)) throw new Error("拖放起始选区不正确");
+      if (selected?.toString() !== "拖动文字" || !element.contains(selected.anchorNode))
+        throw new Error("拖放起始选区不正确");
       const rect = selected.getRangeAt(0).getBoundingClientRect();
       return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
     });

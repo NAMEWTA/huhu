@@ -16,7 +16,8 @@ const last = "关闭前的最后输入";
 const written = original.replace("初始正文", `初始正文${first}${last}`);
 const prose = (page: Page) => page.getByTestId("markdown-editor").locator(".ProseMirror");
 async function openNote(page: Page): Promise<void> {
-  if (!(await page.getByTestId("notes-module").isVisible())) await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+  if (!(await page.getByTestId("notes-module").isVisible()))
+    await page.getByRole("button", { name: "知识库", exact: true }).first().click();
   await page.getByTestId("notes-section-all").click();
   await treeItem(page, name).click();
   await expect(prose(page)).toContainText("初始正文");
@@ -36,7 +37,10 @@ for (const choice of ["保存", "放弃"] as const) {
   test(`W05-W06 候选安装包：关闭时${choice}看板草稿，失败保留窗口并结算笔记`, async () => {
     test.skip(process.env["HUHU_CLOSE_PACKAGE_ACCEPTANCE"] !== "1", "通过隔离的候选安装包包装器运行");
     test.setTimeout(90_000);
-    const { app, page, vault, close } = await openCandidateDesktop({ identityAttachment: `close-${choice}-candidate`, prepareVault: (vault) => writeFileSync(path.join(vault, name), original) });
+    const { app, page, vault, close } = await openCandidateDesktop({
+      identityAttachment: `close-${choice}-candidate`,
+      prepareVault: (vault) => writeFileSync(path.join(vault, name), original),
+    });
     const filename = path.join(vault, name);
     const board = path.join(vault, ".huhu/home/widgets.json");
     await withFixtureCleanup(async () => {
@@ -59,7 +63,11 @@ for (const choice of ["保存", "放弃"] as const) {
       if (choice === "保存") {
         const rejectUpdate = async (route: import("@playwright/test").Route) => {
           if (route.request().postDataJSON()?.capability === "home.dashboard.update") {
-            await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, json: { ok: false, error: { code: "INVALID_INPUT", message: "写入测试失败" } } });
+            await route.fulfill({
+              status: 200,
+              headers: { "access-control-allow-origin": "*" },
+              json: { ok: false, error: { code: "INVALID_INPUT", message: "写入测试失败" } },
+            });
           } else await route.continue();
         };
         await page.route("**/api/v1/call", rejectUpdate);
@@ -80,7 +88,9 @@ for (const choice of ["保存", "放弃"] as const) {
       await dialog.getByRole("button", { name: `${choice}并离开` }).click();
       await closed;
       if (choice === "保存") {
-        expect(JSON.parse(readFileSync(board, "utf8")).instances).toContainEqual(expect.objectContaining({ instanceId: "default-focus", hidden: true }));
+        expect(JSON.parse(readFileSync(board, "utf8")).instances).toContainEqual(
+          expect.objectContaining({ instanceId: "default-focus", hidden: true }),
+        );
       } else {
         expect(existsSync(board)).toBe(false);
       }

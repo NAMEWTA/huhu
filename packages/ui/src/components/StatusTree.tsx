@@ -28,16 +28,34 @@ export function StatusTree({ busy, complete, children }: { busy: boolean; comple
   );
 }
 
-export function StatusBranch({ result, title, detail, action, recovery, waitingLabel, index, ...attributes }: StatusBranchProps) {
+export function StatusBranch({
+  result,
+  title,
+  detail,
+  action,
+  recovery,
+  waitingLabel,
+  index,
+  ...attributes
+}: StatusBranchProps) {
   const Icon = icons[result];
   return (
-    <li {...attributes} className="hu-status-branch" data-result={result} style={{ "--branch-index": index } as CSSProperties}>
+    <li
+      {...attributes}
+      className="hu-status-branch"
+      data-result={result}
+      style={{ "--branch-index": index } as CSSProperties}
+    >
       <Icon size={15} aria-hidden />
       <strong>{title}</strong>
       <span className="hu-status-detail">{detail}</span>
       {action}
       {recovery && <div className="hu-status-recovery">{recovery}</div>}
-      <div className={`hu-status-wait ${controlMotion.reveal}`} data-visible={result === "running" || undefined} aria-hidden="true">
+      <div
+        className={`hu-status-wait ${controlMotion.reveal}`}
+        data-visible={result === "running" || undefined}
+        aria-hidden="true"
+      >
         <div>
           <span>{waitingLabel}</span>
         </div>

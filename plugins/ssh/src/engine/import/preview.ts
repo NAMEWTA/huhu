@@ -1,7 +1,16 @@
 import { SshHostProfile, type SshHostProfile as Profile } from "../auth-profile.js";
 import { defaultVaultPreferences } from "../../shared/preferences.js";
 import { MAX_BYTES, type HostImportFormat, type ImportLocation } from "../../shared/host-import.js";
-import { badFile, decodeHostInput, MAX_RECORDS, optionalGroup, printable, type ImportIssue, type ParsedHosts, type RawHost } from "./input.js";
+import {
+  badFile,
+  decodeHostInput,
+  MAX_RECORDS,
+  optionalGroup,
+  printable,
+  type ImportIssue,
+  type ParsedHosts,
+  type RawHost,
+} from "./input.js";
 import { parseOpenSsh } from "./openssh.js";
 import { parseElecterm, parseNetcatty, parseWindTerm } from "./structured-formats.js";
 import { parseMobaXterm, parsePutty, parseSecureCRT, parseXshell } from "./text-formats.js";
@@ -14,7 +23,9 @@ export type HostImportSource = {
 };
 
 type ExistingHost = Pick<Profile, "name" | "host" | "user" | "port"> & { id: string };
-type Conflict = { kind: "existing"; hostId: string; field: "endpoint" | "name" } | { kind: "batch"; index: number; field: "endpoint" | "name" };
+type Conflict =
+  | { kind: "existing"; hostId: string; field: "endpoint" | "name" }
+  | { kind: "batch"; index: number; field: "endpoint" | "name" };
 type HostImportRow = {
   index: number;
   location: ImportLocation;
@@ -37,8 +48,10 @@ const parsers = {
 } satisfies Record<HostImportFormat, (text: string, name: string) => ParsedHosts>;
 
 function parse({ content, encoding, format }: HostImportSource, name: string): ParsedHosts {
-  if ((typeof content === "string" ? Buffer.byteLength(content, "utf8") : content.byteLength) > MAX_BYTES) return badFile("input-limit");
-  if (format === "xshell" && typeof content !== "string" && content[0] === 0x50 && content[1] === 0x4b) return badFile("unsupported-variant");
+  if ((typeof content === "string" ? Buffer.byteLength(content, "utf8") : content.byteLength) > MAX_BYTES)
+    return badFile("input-limit");
+  if (format === "xshell" && typeof content !== "string" && content[0] === 0x50 && content[1] === 0x4b)
+    return badFile("unsupported-variant");
   let text: string;
   try {
     text = decodeHostInput(content, encoding);
@@ -100,13 +113,20 @@ export function previewHostImport(source: HostImportSource, existing: readonly E
     const number = index + 1;
     const base = { index: number, location: row.location, issues: row.issues ?? [] };
     const profile = toProfile(row);
-    if (typeof profile === "string") return { ...base, state: "skipped", issues: [...base.issues, { code: profile, location: row.location }] };
+    if (typeof profile === "string")
+      return { ...base, state: "skipped", issues: [...base.issues, { code: profile, location: row.location }] };
     const endpoint = hostEndpoint(profile);
     const name = hostName(profile.name);
     const conflicts = [...(endpoints.get(endpoint) ?? []), ...(labels.get(name) ?? [])];
     addIdentity(endpoints, endpoint, { kind: "batch", index: number, field: "endpoint" });
     addIdentity(labels, name, { kind: "batch", index: number, field: "name" });
-    return { ...base, state: conflicts.length ? "conflict" : "ready", profile, group: optionalGroup(row.group), conflicts };
+    return {
+      ...base,
+      state: conflicts.length ? "conflict" : "ready",
+      profile,
+      group: optionalGroup(row.group),
+      conflicts,
+    };
   });
   return { format: source.format, filename: label, rows, issues: data.issues };
 }

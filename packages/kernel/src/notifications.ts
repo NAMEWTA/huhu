@@ -53,7 +53,11 @@ export class NotificationStore {
     mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = this.file + "." + randomUUID() + ".tmp";
     try {
-      writeFileSync(tmp, items.map((n) => JSON.stringify(n)).join("\n") + (items.length ? "\n" : ""), { flag: "wx", mode: 0o600, flush: true });
+      writeFileSync(tmp, items.map((n) => JSON.stringify(n)).join("\n") + (items.length ? "\n" : ""), {
+        flag: "wx",
+        mode: 0o600,
+        flush: true,
+      });
       renameSync(tmp, this.file);
       this.rows = items.length;
       this.needsNewline = false;
@@ -74,7 +78,9 @@ export class NotificationStore {
         existing.title !== input.title ||
         existing.module !== input.module ||
         existing.body !== (input.body || undefined) ||
-        (existing.occurrence && (existing.occurrence.planId !== input.occurrence?.planId || existing.occurrence.occurrenceId !== input.occurrence?.occurrenceId))
+        (existing.occurrence &&
+          (existing.occurrence.planId !== input.occurrence?.planId ||
+            existing.occurrence.occurrenceId !== input.occurrence?.occurrenceId))
       ) {
         throw errors.idempotencyMismatch();
       }

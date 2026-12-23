@@ -3,7 +3,12 @@ import { host, useCapability } from "@huhu/workbench";
 import { BookOpen, FolderOpen } from "lucide-react";
 import { useRef, useState } from "react";
 import { AGENT_CATALOG, isEnabled, type AgentSettingsFile } from "../shared/index.js";
-import { LaunchArgumentsSchema, LaunchDisplayNameSchema, type SplitDirection, type WorkspaceTarget } from "../shared/workspace-layout.js";
+import {
+  LaunchArgumentsSchema,
+  LaunchDisplayNameSchema,
+  type SplitDirection,
+  type WorkspaceTarget,
+} from "../shared/workspace-layout.js";
 import type { Worktree } from "../engine/project-worktrees.js";
 import type { AgentEnvironmentProfile, AgentEnvironmentSelection } from "../engine/launch-environment.js";
 import { LaunchConfiguration, type LaunchDraft } from "./LaunchConfiguration.js";
@@ -26,7 +31,11 @@ export interface Detected {
   installed: boolean;
 }
 export type LaunchScope = { spaceId: string; spaceRevision: number };
-export type LaunchDestination = { target: WorkspaceTarget; cwd?: string | undefined; checkoutRoot?: string | undefined };
+export type LaunchDestination = {
+  target: WorkspaceTarget;
+  cwd?: string | undefined;
+  checkoutRoot?: string | undefined;
+};
 export type LaunchFormSelection = LaunchDestination & { provider: string; options: LaunchOptions };
 
 const directions = [
@@ -36,7 +45,9 @@ const directions = [
   ["up", "向上分栏"],
 ] as const;
 const launchOrder: Record<string, number> = { codex: 0, claude: 1, pi: 2, agy: 3 };
-const launchAgents = [...AGENT_CATALOG].sort((left, right) => (launchOrder[left.id] ?? Infinity) - (launchOrder[right.id] ?? Infinity));
+const launchAgents = [...AGENT_CATALOG].sort(
+  (left, right) => (launchOrder[left.id] ?? Infinity) - (launchOrder[right.id] ?? Infinity),
+);
 
 export function LaunchMenu({
   presentation,
@@ -79,7 +90,9 @@ export function LaunchMenu({
   const [environment, setEnvironment] = useState<AgentEnvironmentSelection>();
   const [explicitDirectory, setExplicitDirectory] = useState(false);
   const [directory, setDirectory] = useState(destination.checkoutRoot ?? root);
-  const [position, setPosition] = useState(destination.target.kind === "leaf" ? (destination.target.direction ?? "empty") : "tab");
+  const [position, setPosition] = useState(
+    destination.target.kind === "leaf" ? (destination.target.direction ?? "empty") : "tab",
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const submitted = useRef(false);
@@ -88,27 +101,58 @@ export function LaunchMenu({
   const [modelQuery, setModelQuery] = useState("");
   const [drafts, setDrafts] = useState<Record<string, LaunchDraft>>({});
   const checkout = worktrees?.find(({ root }) => root === directory);
-  const target = position === "tab" ? { kind: "tab" as const } : position === "empty" ? destination.target : split && { ...split, direction: position as SplitDirection };
-  const cwd = !remoteScope && target?.kind === "tab" && directory === root && !explicitDirectory ? destination.cwd : undefined;
+  const target =
+    position === "tab"
+      ? { kind: "tab" as const }
+      : position === "empty"
+        ? destination.target
+        : split && { ...split, direction: position as SplitDirection };
+  const cwd =
+    !remoteScope && target?.kind === "tab" && directory === root && !explicitDirectory ? destination.cwd : undefined;
   const selected = target && { target, ...(cwd && { cwd }), ...(directory !== root && { checkoutRoot: directory }) };
   const targetCli = useCapability<{ provider: string; path: string | null }[]>(
     "homecli.workspaces.cli",
     { ...remoteScope, ...(selected?.checkoutRoot && { checkoutRoot: selected.checkoutRoot }) },
     { enabled: !!remoteScope && checkout?.availability !== "missing" },
   );
-  const installed = new Set(remoteScope ? targetCli.data?.filter(({ path }) => !!path).map(({ provider }) => provider) : detected?.filter(({ installed }) => installed).map(({ id }) => id));
+  const installed = new Set(
+    remoteScope
+      ? targetCli.data?.filter(({ path }) => !!path).map(({ provider }) => provider)
+      : detected?.filter(({ installed }) => installed).map(({ id }) => id),
+  );
   const recommended = settings.defaultAgent;
   const availableAgents = launchAgents.filter(({ id }) => installed.has(id) && isEnabled(settings, id));
-  const provider = chosenProvider === "template" || chosenProvider === "shell" || availableAgents.some(({ id }) => id === chosenProvider) ? chosenProvider! : (availableAgents.find(({ id }) => id === recommended)?.id ?? "shell");
-  const orderedAgents = recommended ? [...availableAgents.filter(({ id }) => id === recommended), ...availableAgents.filter(({ id }) => id !== recommended)] : availableAgents;
+  const provider =
+    chosenProvider === "template" ||
+    chosenProvider === "shell" ||
+    availableAgents.some(({ id }) => id === chosenProvider)
+      ? chosenProvider!
+      : (availableAgents.find(({ id }) => id === recommended)?.id ?? "shell");
+  const orderedAgents = recommended
+    ? [
+        ...availableAgents.filter(({ id }) => id === recommended),
+        ...availableAgents.filter(({ id }) => id !== recommended),
+      ]
+    : availableAgents;
   const canChooseEnvironment = Boolean(host()) && !remoteScope && provider !== "template";
-  const environmentQuery = useCapability<{ profiles: Pick<AgentEnvironmentProfile, "id" | "revision" | "name" | "provider">[] }>("homecli.sessions.environments.list", {}, { enabled: canChooseEnvironment });
+  const environmentQuery = useCapability<{
+    profiles: Pick<AgentEnvironmentProfile, "id" | "revision" | "name" | "provider">[];
+  }>("homecli.sessions.environments.list", {}, { enabled: canChooseEnvironment });
   const profiles = canChooseEnvironment ? (environmentQuery.data?.profiles ?? []) : [];
   const ordinaryProfiles = profiles.filter((profile) => profile.provider === provider);
   const entry = AGENT_CATALOG.find(({ id }) => id === provider);
-  const unavailable = checkout?.availability === "missing" ? "所选工作树目录不可用" : remoteScope && targetCli.isError ? targetCli.error.message : undefined;
+  const unavailable =
+    checkout?.availability === "missing"
+      ? "所选工作树目录不可用"
+      : remoteScope && targetCli.isError
+        ? targetCli.error.message
+        : undefined;
   const templateName = template || templates?.find((item) => !item.error)?.name || "";
-  const available = provider === "shell" || (provider === "template" ? templates?.some(({ name, error }) => name === templateName && !error) : installed.has(provider) && !!entry && isEnabled(settings, entry.id));
+  const available =
+    provider === "shell" ||
+    (provider === "template"
+      ? templates?.some(({ name, error }) => name === templateName && !error)
+      : installed.has(provider) && !!entry && isEnabled(settings, entry.id));
 
   function chooseProgram(value: string) {
     setProvider(value);
@@ -118,9 +162,15 @@ export function LaunchMenu({
     setError(undefined);
   }
 
-  function readSelection(element: HTMLFormElement, environment?: AgentEnvironmentSelection): LaunchFormSelection | undefined {
+  function readSelection(
+    element: HTMLFormElement,
+    environment?: AgentEnvironmentSelection,
+  ): LaunchFormSelection | undefined {
     if (!selected || !available || unavailable) return;
-    if (environment && !ordinaryProfiles.some(({ id, revision }) => id === environment.id && revision === environment.revision)) {
+    if (
+      environment &&
+      !ordinaryProfiles.some(({ id, revision }) => id === environment.id && revision === environment.revision)
+    ) {
       setEnvironment(undefined);
       setError("启动环境已变化，请重新选择。");
       return;
@@ -166,7 +216,12 @@ export function LaunchMenu({
       returnFocusRef={invoker}
       testId="launch-menu"
       onKeyDown={(event) => {
-        if (event.key === "Enter" && event.target instanceof HTMLInputElement && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat)) event.preventDefault();
+        if (
+          event.key === "Enter" &&
+          event.target instanceof HTMLInputElement &&
+          (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat)
+        )
+          event.preventDefault();
       }}
       error={error}
       busy={busy}
@@ -185,7 +240,14 @@ export function LaunchMenu({
           <Button type="button" variant="ghost" controlSize="compact" onClick={onClose} disabled={busy}>
             取消
           </Button>
-          <Button type="submit" form={form} variant="primary" controlSize="compact" data-testid={provider === "shell" ? "launch-shell" : "launch-submenu-start"} disabled={busy || !available || !!unavailable || !selected}>
+          <Button
+            type="submit"
+            form={form}
+            variant="primary"
+            controlSize="compact"
+            data-testid={provider === "shell" ? "launch-shell" : "launch-submenu-start"}
+            disabled={busy || !available || !!unavailable || !selected}
+          >
             启动会话
           </Button>
         </>
@@ -352,13 +414,25 @@ export function LaunchMenu({
               <div className="homecli-launch-target">
                 <label className="homecli-launch-field">
                   会话名称（可选）
-                  <input type="text" name="name" maxLength={100} autoComplete="off" placeholder={entry?.displayName ?? (provider === "template" ? templateName : "Shell")} />
+                  <input
+                    type="text"
+                    name="name"
+                    maxLength={100}
+                    autoComplete="off"
+                    placeholder={entry?.displayName ?? (provider === "template" ? templateName : "Shell")}
+                  />
                 </label>
                 <label className="homecli-launch-field">
                   打开位置
-                  <Select name="position" value={position} onChange={(event) => setPosition(event.target.value as typeof position)}>
+                  <Select
+                    name="position"
+                    value={position}
+                    onChange={(event) => setPosition(event.target.value as typeof position)}
+                  >
                     <option value="tab">新标签</option>
-                    {destination.target.kind === "leaf" && !destination.target.direction && <option value="empty">当前空分栏</option>}
+                    {destination.target.kind === "leaf" && !destination.target.direction && (
+                      <option value="empty">当前空分栏</option>
+                    )}
                     {split &&
                       directions.map(([direction, label]) => (
                         <option key={direction} value={direction}>

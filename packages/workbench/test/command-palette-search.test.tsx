@@ -3,7 +3,15 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CommandPalette, ContributionRegistry, QuickActionsProvider, createUiStore, type EngineClient, type ModuleContribution, type PaletteSearchHit } from "../src/index.js";
+import {
+  CommandPalette,
+  ContributionRegistry,
+  QuickActionsProvider,
+  createUiStore,
+  type EngineClient,
+  type ModuleContribution,
+  type PaletteSearchHit,
+} from "../src/index.js";
 
 const permissions = vi.hoisted(() => ({ readOnly: false, create: true, call: vi.fn() }));
 vi.mock("../src/engine-client/react.js", async (importOriginal) => ({
@@ -18,7 +26,9 @@ vi.mock("../src/engine-client/react.js", async (importOriginal) => ({
   useDiscoveredCapabilities: () => ({ data: permissions.create ? [{ name: "notes.create" }] : [] }),
 }));
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -28,7 +38,15 @@ interface Pending {
   resolve(hits: PaletteSearchHit[]): void;
 }
 
-const module = (id: string, title: string): ModuleContribution => ({ id, plugin: "kernel", title, group: "primary", order: 1, icon: null, component: () => null });
+const module = (id: string, title: string): ModuleContribution => ({
+  id,
+  plugin: "kernel",
+  title,
+  group: "primary",
+  order: 1,
+  icon: null,
+  component: () => null,
+});
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let registry: ContributionRegistry;
@@ -41,7 +59,13 @@ const clientNamed = (name: string) =>
     vaultId: name,
     call: vi.fn((method: string, params: { query?: string }, options?: { signal: AbortSignal }) => {
       if (method !== "vault.search") return Promise.resolve([]);
-      return new Promise((resolve) => pending.push({ query: params.query ?? "", signal: options!.signal, resolve: (hits) => resolve({ indexing: false, hits }) }));
+      return new Promise((resolve) =>
+        pending.push({
+          query: params.query ?? "",
+          signal: options!.signal,
+          resolve: (hits) => resolve({ indexing: false, hits }),
+        }),
+      );
     }),
   }) as unknown as EngineClient;
 
@@ -60,7 +84,11 @@ beforeEach(() => {
   });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const store = new Map<string, string>();
-  vi.stubGlobal("localStorage", { getItem: (name: string) => store.get(name) ?? null, setItem: (name: string, value: string) => void store.set(name, value), removeItem: (name: string) => void store.delete(name) });
+  vi.stubGlobal("localStorage", {
+    getItem: (name: string) => store.get(name) ?? null,
+    setItem: (name: string, value: string) => void store.set(name, value),
+    removeItem: (name: string) => void store.delete(name),
+  });
   pending = [];
   opened = [];
   registry = new ContributionRegistry();
@@ -79,12 +107,17 @@ afterEach(async () => {
 
 const mount = (client: EngineClient | null = clientNamed("vault-a")) =>
   act(async () => {
-    root.render(<CommandPalette registry={registry} ui={ui} client={client} onOpenResult={(hit) => opened.push(hit)} />);
+    root.render(
+      <CommandPalette registry={registry} ui={ui} client={client} onOpenResult={(hit) => opened.push(hit)} />,
+    );
   });
 const toggle = () => host.querySelector<HTMLButtonElement>('[data-testid="search-toggle"]')!;
 const panel = () => host.querySelector<HTMLElement>('[data-testid="command-palette"]');
 const input = () => host.querySelector<HTMLInputElement>('input[role="combobox"]')!;
-const options = () => [...host.querySelectorAll<HTMLElement>('[data-testid="palette-item"]')].map((option) => option.querySelector("strong")!.textContent);
+const options = () =>
+  [...host.querySelectorAll<HTMLElement>('[data-testid="palette-item"]')].map(
+    (option) => option.querySelector("strong")!.textContent,
+  );
 const key = (target: EventTarget, init: KeyboardEventInit & { keyCode?: number }) =>
   act(async () => {
     const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
@@ -174,7 +207,11 @@ test.each([
       .querySelector("form")!
       .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });
-  expect(permissions.call).toHaveBeenCalledExactlyOnceWith("notes.create", { name: "散步路线", ...template }, { write: true });
+  expect(permissions.call).toHaveBeenCalledExactlyOnceWith(
+    "notes.create",
+    { name: "散步路线", ...template },
+    { write: true },
+  );
   expect(quickNote()?.querySelector('[role="alert"]')?.textContent).toContain("同名");
   expect(quickNote()?.querySelector("input")?.value).toBe("散步路线");
   expect(quickNote()?.querySelector("select")?.value).toBe(selection);
@@ -210,7 +247,9 @@ test("08 初始是放大镜；点击后原位展开并聚焦输入，没有居�
 });
 
 test("扩展命令等待当前 Vault 的列表，停用时从已打开的搜索面板移除", async () => {
-  const call = vi.fn(async (name: string) => (name === "plugins.commands.list" ? [{ pluginId: "sample", id: "clip", title: "样例命令" }] : { result: "完成" }));
+  const call = vi.fn(async (name: string) =>
+    name === "plugins.commands.list" ? [{ pluginId: "sample", id: "clip", title: "样例命令" }] : { result: "完成" },
+  );
   await mount({ vaultId: "vault-a", call } as unknown as EngineClient);
   await modK();
   expect(call).not.toHaveBeenCalled();
@@ -231,7 +270,10 @@ test("命令行提供固定图槽和选中项的 Enter 提示，Esc 回到实际
     opener.focus();
     await modK(opener);
     const rows = [...host.querySelectorAll<HTMLButtonElement>('[role="listbox"] [role="option"]')];
-    expect(rows.map((row) => row.querySelector(".shell-command-icon")?.getAttribute("aria-hidden"))).toEqual(["true", "true"]);
+    expect(rows.map((row) => row.querySelector(".shell-command-icon")?.getAttribute("aria-hidden"))).toEqual([
+      "true",
+      "true",
+    ]);
     const shortcuts = () => rows.map((row) => row.querySelector("kbd")?.textContent);
     expect(shortcuts()).toEqual(["Enter", ""]);
     await key(input(), { key: "ArrowDown" });
@@ -346,7 +388,9 @@ test("单字中文搜索保留上一轮命中，且旧项在新请求完成前�
   await act(async () => pending[0]!.resolve([{ path: "税.md", kind: "note", title: "税表" }]));
 
   await type("税务");
-  const stale = [...host.querySelectorAll<HTMLButtonElement>('[role="option"]')].find((row) => row.textContent?.includes("税表"))!;
+  const stale = [...host.querySelectorAll<HTMLButtonElement>('[role="option"]')].find((row) =>
+    row.textContent?.includes("税表"),
+  )!;
   expect(stale.getAttribute("aria-disabled")).toBe("true");
   await act(async () => stale.click());
   expect(opened).toEqual([]);
@@ -383,9 +427,16 @@ test("选中命中项交给 onOpenResult，并随之收起", async () => {
   await modK();
   await type("观察");
   await debounce();
-  const result: PaletteSearchHit = { path: ".huhu/tasks/items/renamed.md", kind: "task", id: "task-by-identity", title: "蜻蜓观察" };
+  const result: PaletteSearchHit = {
+    path: ".huhu/tasks/items/renamed.md",
+    kind: "task",
+    id: "task-by-identity",
+    title: "蜻蜓观察",
+  };
   await act(async () => pending[0]!.resolve([result]));
-  const hit = [...host.querySelectorAll<HTMLElement>('[data-testid="palette-item"]')].find((item) => item.textContent?.includes("蜻蜓观察"))!;
+  const hit = [...host.querySelectorAll<HTMLElement>('[data-testid="palette-item"]')].find((item) =>
+    item.textContent?.includes("蜻蜓观察"),
+  )!;
   await act(() => hit.focus());
   expect(panel()).not.toBeNull();
   await act(async () => hit.click());
@@ -408,7 +459,10 @@ test("键盘移动选中项会把它滚进可视区（nearest），鼠标悬停�
     await key(input(), { key: "Home" });
     expect(scroll).toHaveBeenLastCalledWith({ block: "nearest" });
     scroll.mockClear();
-    await act(async () => void host.querySelectorAll("[role=option]")[1]!.dispatchEvent(new MouseEvent("pointermove", { bubbles: true })));
+    await act(
+      async () =>
+        void host.querySelectorAll("[role=option]")[1]!.dispatchEvent(new MouseEvent("pointermove", { bubbles: true })),
+    );
     expect(scroll).not.toHaveBeenCalled();
   } finally {
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
@@ -424,7 +478,9 @@ test("换了客户端：旧端点的扩展命令立刻消失，新清单回来�
   let release!: (value: unknown[]) => void;
   const second = {
     vaultId: "vault-b",
-    call: vi.fn((method: string) => (method === "plugins.commands.list" ? new Promise((resolve) => (release = resolve)) : Promise.resolve([]))),
+    call: vi.fn((method: string) =>
+      method === "plugins.commands.list" ? new Promise((resolve) => (release = resolve)) : Promise.resolve([]),
+    ),
   } as unknown as EngineClient;
   registry.setEnabledPlugins(["demo"]);
   await mount(first);

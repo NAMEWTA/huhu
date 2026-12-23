@@ -26,7 +26,12 @@ import { TaskScanSelector, type TaskQueryLike } from "./task-scan-selector.js";
 import { registerTerminalApprovals, type LocalApprovalStore } from "./terminal-approvals.js";
 import { registerTerminalPlan } from "./terminal-plan.js";
 
-export { ActionRegistry, AUTOMATIONS_HOST_SERVICE, type AutomationRegistration, type RegisteredAutomationAction } from "./action-registry.js";
+export {
+  ActionRegistry,
+  AUTOMATIONS_HOST_SERVICE,
+  type AutomationRegistration,
+  type RegisteredAutomationAction,
+} from "./action-registry.js";
 export { terminalApprovalDescriptors } from "./terminal-approvals.js";
 export const automationToolDescriptors = { ...planDescriptors, ...planManagementDescriptors };
 
@@ -71,17 +76,29 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     zone,
   });
   const exposure = new ExposureStore(api.vault.files);
-  const approvals = registerTerminalApprovals(api, opts.localApprovals, (id): Plan | undefined => runtime.plans.fixedTerminalPlan(id));
+  const approvals = registerTerminalApprovals(api, opts.localApprovals, (id): Plan | undefined =>
+    runtime.plans.fixedTerminalPlan(id),
+  );
   const runtime: ReturnType<typeof applyPlanRuntime> = applyPlanRuntime(ctx, api, {
     gate,
     ...(opts.focusDeadline && { focusDeadline: opts.focusDeadline }),
     now,
     timeZone: zone,
-    actionIds: () => [...Object.values(TASK_AUTOMATION_ACTIONS), ...Object.values(DOMAIN_AUTOMATION_ACTIONS), "mail.sync.refresh", "mail.draft.send", ...(opts.externalPlanActions?.() ?? [])],
+    actionIds: () => [
+      ...Object.values(TASK_AUTOMATION_ACTIONS),
+      ...Object.values(DOMAIN_AUTOMATION_ACTIONS),
+      "mail.sync.refresh",
+      "mail.draft.send",
+      ...(opts.externalPlanActions?.() ?? []),
+    ],
     autostart: false,
     fixedTerminalAvailability: approvals.fixedPlanAvailability,
     userOwner: (action) =>
-      [DOMAIN_AUTOMATION_ACTIONS.prompt, DOMAIN_AUTOMATION_ACTIONS.homecliObserve, DOMAIN_AUTOMATION_ACTIONS.terminal].some((id) => id === action.actionId)
+      [
+        DOMAIN_AUTOMATION_ACTIONS.prompt,
+        DOMAIN_AUTOMATION_ACTIONS.homecliObserve,
+        DOMAIN_AUTOMATION_ACTIONS.terminal,
+      ].some((id) => id === action.actionId)
         ? { scope: "device", vaultId: api.vault.vaultId, machineId: mid }
         : { scope: "vault", vaultId: api.vault.vaultId },
     ...(opts.planSourceReason && { sourceReason: opts.planSourceReason }),
@@ -91,13 +108,17 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
       const [, caller, subject] = principal;
       if (caller === "desktop") return true;
       if (caller === "cli" || caller === "http" || caller === "mcp") {
-        return opts.taskScanPrincipalCurrent?.(caller, subject) === true && toolSelection(exposure.snapshot(), planManagementDescriptors[operation].name) === true;
+        return (
+          opts.taskScanPrincipalCurrent?.(caller, subject) === true &&
+          toolSelection(exposure.snapshot(), planManagementDescriptors[operation].name) === true
+        );
       }
       return opts.planPrincipalCurrent?.(principal) === true;
     },
   });
   registerTerminalPlan(api, approvals.approvedFixedPlan);
-  api.provide(TASK_AUTOMATION_ADMISSION_SERVICE, ((occurrenceId) => runtime.allowsSourceWork(occurrenceId)) satisfies TaskAutomationAdmission);
+  api.provide(TASK_AUTOMATION_ADMISSION_SERVICE, ((occurrenceId) =>
+    runtime.allowsSourceWork(occurrenceId)) satisfies TaskAutomationAdmission);
   api.provide("taskScheduleAdmission", runtime.allowsTaskDispatch);
   api.provide(TASK_AUTOMATION_SELECTION_SERVICE, taskSelection);
   const currentTask = (id: string) => {
@@ -129,14 +150,26 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
           return tasks.comment(taskId, id, body);
         },
         focus,
-        (taskId, id, body) => currentTask(taskId)?.comments.some((comment) => comment.id === id && comment.event === "observation" && comment.source === "system" && comment.body === body),
+        (taskId, id, body) =>
+          currentTask(taskId)?.comments.some(
+            (comment) =>
+              comment.id === id &&
+              comment.event === "observation" &&
+              comment.source === "system" &&
+              comment.body === body,
+          ),
         (id) => runtime.allowsSourceWork(id),
       )
     : undefined;
   const skipPausedDeadline = () => {
     if (!focus || !reminders || stateFiles.readOnly || gate.view().paused) return;
     const deadline = focus.current();
-    if (deadline?.state === "enabled" && Date.parse(deadline.scheduledFor) <= now().getTime() && !gate.allows(deadline.scheduledFor)) focus.skip(deadline);
+    if (
+      deadline?.state === "enabled" &&
+      Date.parse(deadline.scheduledFor) <= now().getTime() &&
+      !gate.allows(deadline.scheduledFor)
+    )
+      focus.skip(deadline);
   };
   if (reminders) {
     skipPausedDeadline();
@@ -162,9 +195,19 @@ export function apply(ctx: Context, api: HuhuApi, opts: AutomationsOptions = {})
     };
   });
   api.events.subscribe((event) => {
-    if (event.type === "plugin.stateChanged" && "state" in event.payload && "id" in event.payload && event.payload.state !== "active" && !opts.isClosing?.()) runtime.suspendSource(event.payload.id);
+    if (
+      event.type === "plugin.stateChanged" &&
+      "state" in event.payload &&
+      "id" in event.payload &&
+      event.payload.state !== "active" &&
+      !opts.isClosing?.()
+    )
+      runtime.suspendSource(event.payload.id);
   });
-  api.provide("automations", { holdRestoredInput: (taskId: string, inputHash: string) => holdStore.hold(taskId, inputHash), releaseHold: (taskId: string) => holdStore.release(taskId) });
+  api.provide("automations", {
+    holdRestoredInput: (taskId: string, inputHash: string) => holdStore.hold(taskId, inputHash),
+    releaseHold: (taskId: string) => holdStore.release(taskId),
+  });
   registerPlanCatalogue(api, {
     gate,
     database: runtime.plans.database,

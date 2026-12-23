@@ -1,6 +1,15 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  truncateSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
@@ -34,7 +43,10 @@ function signer(key: string, passphrase?: string): ParsedKey {
 /** ssh2 occasionally writes an encrypted Ed25519 key it cannot parse back; keep generating until it round-trips. */
 function parsableEd25519(passphrase?: string) {
   for (let attempt = 0; attempt < 20; attempt += 1) {
-    const pair = ssh2.utils.generateKeyPairSync("ed25519", passphrase ? { passphrase, cipher: "aes256-ctr", rounds: 16 } : undefined);
+    const pair = ssh2.utils.generateKeyPairSync(
+      "ed25519",
+      passphrase ? { passphrase, cipher: "aes256-ctr", rounds: 16 } : undefined,
+    );
     if (!(ssh2.utils.parseKey(pair.private, passphrase) instanceof Error)) return pair;
   }
   throw new Error("ssh2 did not produce a parsable Ed25519 fixture key");
@@ -57,7 +69,11 @@ function sshString(data: string | Buffer) {
   return Buffer.concat([uint32(bytes.length), bytes]);
 }
 
-function issueCertificate(subject: ParsedKey, ca: ParsedKey, { kind = 1, serial = 1n, principals = sshString(principal), validAfter = 1n, validBefore = 2n } = {}) {
+function issueCertificate(
+  subject: ParsedKey,
+  ca: ParsedKey,
+  { kind = 1, serial = 1n, principals = sshString(principal), validAfter = 1n, validBefore = 2n } = {},
+) {
   // The fixture has fixed validity and an intentionally unrelated principal.
   // The client should pair the key regardless of the server's authorization policy.
   const barePublicKey = subject.getPublicSSH();
@@ -99,7 +115,8 @@ async function setup(options: { passphrase?: string; ed25519?: boolean; port?: n
     protection: new TestProtection(backend),
   });
   const passphrase = options.passphrase;
-  const pair = options.ed25519 === false ? ssh2.utils.generateKeyPairSync("ecdsa", { bits: 256 }) : parsableEd25519(passphrase);
+  const pair =
+    options.ed25519 === false ? ssh2.utils.generateKeyPairSync("ecdsa", { bits: 256 }) : parsableEd25519(passphrase);
   const subject = signer(pair.private, passphrase);
   const ca = signer(parsableEd25519().private);
   const identity = path.join(root, "fixture-key");
@@ -112,10 +129,15 @@ async function setup(options: { passphrase?: string; ed25519?: boolean; port?: n
     user: options.user ?? "saved-account",
     authKind: "identity-file",
     expectedRevision: null,
-    credentials: [{ action: "replace", purpose: "identityFile", value: identity }, ...(passphrase ? [{ action: "replace", purpose: "passphrase", value: passphrase }] : [])],
+    credentials: [
+      { action: "replace", purpose: "identityFile", value: identity },
+      ...(passphrase ? [{ action: "replace", purpose: "passphrase", value: passphrase }] : []),
+    ],
   });
   const saved = await hosts.configure({ ...input, vaultPassphrase: "ssh-fixture-wrap" }, new AbortController().signal);
-  const host = (await hosts.list()).find((entry): entry is ManagedHost => entry.id === saved.hostId && "revision" in entry)!;
+  const host = (await hosts.list()).find(
+    (entry): entry is ManagedHost => entry.id === saved.hostId && "revision" in entry,
+  )!;
   const draft = { ...input, hostId: host.id, expectedRevision: host.revision, credentials: [] };
   return { root, volume, hosts, host, draft, identity, companion, subject, ca, privateKey: pair.private };
 }
@@ -182,7 +204,13 @@ test("正常连接、草稿与外部连接都给现有 Client 传递证书和原
   expect(validate).toHaveBeenCalled();
   expect(dial).toHaveBeenCalledTimes(3);
   for (const [config] of dial.mock.calls) {
-    expect(config).toMatchObject({ host: host.host, port: host.port, username: host.user, privateKey, publicKeyCertificate: certificate });
+    expect(config).toMatchObject({
+      host: host.host,
+      port: host.port,
+      username: host.user,
+      privateKey,
+      publicKeyCertificate: certificate,
+    });
     expect(config).not.toHaveProperty("identityFile");
   }
 });
@@ -203,7 +231,11 @@ test("桌面草稿测试新选身份的伴随证书，改址后不继承已保�
   writeFileSync(alternate, privateKey);
   const certificate = issueCertificate(subject, ca).line;
   writeFileSync(alternate + "-cert.pub", certificate);
-  await hosts.withDraftAuthentication({ ...draft, credentials: [{ action: "replace", purpose: "identityFile", value: alternate }] }, host, connect);
+  await hosts.withDraftAuthentication(
+    { ...draft, credentials: [{ action: "replace", purpose: "identityFile", value: alternate }] },
+    host,
+    connect,
+  );
   expect(connect).toHaveBeenNthCalledWith(2, { privateKey, publicKeyCertificate: certificate });
 });
 
@@ -213,7 +245,10 @@ test("非 Ed25519 身份可用裸钥，存在不支持的伴随证书时拒绝�
   await hosts.withAuthentication(host, connect);
   expect(connect).toHaveBeenCalledExactlyOnceWith({ privateKey });
   writeFileSync(companion, "unsupported fixture");
-  await expect(hosts.withAuthentication(host, connect)).rejects.toMatchObject({ code: "SSH_AUTH_FAILED", details: { reason: "identity-certificate-unsupported" } });
+  await expect(hosts.withAuthentication(host, connect)).rejects.toMatchObject({
+    code: "SSH_AUTH_FAILED",
+    details: { reason: "identity-certificate-unsupported" },
+  });
   expect(connect).toHaveBeenCalledTimes(1);
 });
 
@@ -309,131 +344,194 @@ async function startSshd(config: string, port: number) {
   return () => output;
 }
 
-test.skipIf(process.platform !== "linux" || !sshd)("OpenSSH 服务端接受配对证书，拒绝后不尝试同一裸钥", { timeout: 15_000 }, async () => {
-  const port = await loopbackPort();
-  const { username: user } = userInfo();
-  const { root, hosts, host, draft, companion, subject, ca } = await setup({ port, user, passphrase: "fixture key passphrase" });
-  const pathFor = (name: string) => path.join(root, name);
-  const serverKey = parsableEd25519();
-  writeFileSync(pathFor("server-key"), serverKey.private.trimEnd() + "\n", { mode: 0o600 });
-  writeFileSync(pathFor("ca.pub"), `${ca.type} ${ca.getPublicSSH().toString("base64")}\n`);
-  writeFileSync(pathFor("authorized_keys"), "", { mode: 0o600 });
-  writeFileSync(pathFor("known_hosts"), `[127.0.0.1]:${port} ${serverKey.public.trimEnd()}\n`);
-  writeFileSync(
-    pathFor("sshd_config"),
-    [
-      `Port ${port}`,
-      "ListenAddress 127.0.0.1",
-      `HostKey ${pathFor("server-key")}`,
-      `PidFile ${pathFor("sshd.pid")}`,
-      `TrustedUserCAKeys ${pathFor("ca.pub")}`,
-      `AuthorizedKeysFile ${pathFor("authorized_keys")}`,
-      `AllowUsers ${user}`,
-      "StrictModes no",
-      "UsePAM no",
-      "PasswordAuthentication no",
-      "KbdInteractiveAuthentication no",
-      "AuthenticationMethods publickey",
-      "PermitUserRC no",
-      "DisableForwarding yes",
-      "ForceCommand /bin/echo huhu-certificate-fixture",
-      "",
-    ].join("\n"),
-  );
+test.skipIf(process.platform !== "linux" || !sshd)(
+  "OpenSSH 服务端接受配对证书，拒绝后不尝试同一裸钥",
+  { timeout: 15_000 },
+  async () => {
+    const port = await loopbackPort();
+    const { username: user } = userInfo();
+    const { root, hosts, host, draft, companion, subject, ca } = await setup({
+      port,
+      user,
+      passphrase: "fixture key passphrase",
+    });
+    const pathFor = (name: string) => path.join(root, name);
+    const serverKey = parsableEd25519();
+    writeFileSync(pathFor("server-key"), serverKey.private.trimEnd() + "\n", { mode: 0o600 });
+    writeFileSync(pathFor("ca.pub"), `${ca.type} ${ca.getPublicSSH().toString("base64")}\n`);
+    writeFileSync(pathFor("authorized_keys"), "", { mode: 0o600 });
+    writeFileSync(pathFor("known_hosts"), `[127.0.0.1]:${port} ${serverKey.public.trimEnd()}\n`);
+    writeFileSync(
+      pathFor("sshd_config"),
+      [
+        `Port ${port}`,
+        "ListenAddress 127.0.0.1",
+        `HostKey ${pathFor("server-key")}`,
+        `PidFile ${pathFor("sshd.pid")}`,
+        `TrustedUserCAKeys ${pathFor("ca.pub")}`,
+        `AuthorizedKeysFile ${pathFor("authorized_keys")}`,
+        `AllowUsers ${user}`,
+        "StrictModes no",
+        "UsePAM no",
+        "PasswordAuthentication no",
+        "KbdInteractiveAuthentication no",
+        "AuthenticationMethods publickey",
+        "PermitUserRC no",
+        "DisableForwarding yes",
+        "ForceCommand /bin/echo huhu-certificate-fixture",
+        "",
+      ].join("\n"),
+    );
 
-  await startSshd(pathFor("sshd_config"), port);
+    await startSshd(pathFor("sshd_config"), port);
 
-  const manager = new SshManager({
-    hosts,
-    knownHostsFile: pathFor("known_hosts"),
-    auditDir: pathFor("audit"),
-    now: () => new Date(),
-    withManagedAuth: (configured, connect) => hosts.withAuthentication(configured, connect),
-    publish: () => undefined,
-  });
-  cleanups.push(() => manager.disposeAll());
-  const now = BigInt(Math.floor(Date.now() / 1000));
-  const validity = { validAfter: now - 300n, validBefore: now + 300n };
-  const valid = issueCertificate(subject, ca, { ...validity, principals: sshString(user) });
-  writeFileSync(companion, valid.line + "\n");
-  await expect(testSshDraft(hosts, manager, draft, new AbortController().signal)).resolves.toEqual({ state: "authenticated" });
-  await manager.connect(host.id);
-  await expect(manager.exec(host.id, "ignored by fixture")).resolves.toMatchObject({ stdout: { text: "huhu-certificate-fixture\n" }, exitCode: 0 });
-  manager.disconnect(host.id);
+    const manager = new SshManager({
+      hosts,
+      knownHostsFile: pathFor("known_hosts"),
+      auditDir: pathFor("audit"),
+      now: () => new Date(),
+      withManagedAuth: (configured, connect) => hosts.withAuthentication(configured, connect),
+      publish: () => undefined,
+    });
+    cleanups.push(() => manager.disposeAll());
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    const validity = { validAfter: now - 300n, validBefore: now + 300n };
+    const valid = issueCertificate(subject, ca, { ...validity, principals: sshString(user) });
+    writeFileSync(companion, valid.line + "\n");
+    await expect(testSshDraft(hosts, manager, draft, new AbortController().signal)).resolves.toEqual({
+      state: "authenticated",
+    });
+    await manager.connect(host.id);
+    await expect(manager.exec(host.id, "ignored by fixture")).resolves.toMatchObject({
+      stdout: { text: "huhu-certificate-fixture\n" },
+      exitCode: 0,
+    });
+    manager.disconnect(host.id);
 
-  rmSync(companion);
-  await expect(manager.connect(host.id)).rejects.toMatchObject({ code: "SSH_AUTH_FAILED" });
-  writeFileSync(pathFor("authorized_keys"), `${subject.type} ${subject.getPublicSSH().toString("base64")}\n`);
-  const rejected = issueCertificate(subject, ca, { ...validity, principals: sshString("other-fixture-principal") });
-  writeFileSync(companion, rejected.line + "\n");
-  await expect(manager.connect(host.id)).rejects.toMatchObject({ code: "SSH_AUTH_FAILED" });
-  rmSync(companion);
-  await manager.connect(host.id);
-  manager.disconnect(host.id);
-});
+    rmSync(companion);
+    await expect(manager.connect(host.id)).rejects.toMatchObject({ code: "SSH_AUTH_FAILED" });
+    writeFileSync(pathFor("authorized_keys"), `${subject.type} ${subject.getPublicSSH().toString("base64")}\n`);
+    const rejected = issueCertificate(subject, ca, { ...validity, principals: sshString("other-fixture-principal") });
+    writeFileSync(companion, rejected.line + "\n");
+    await expect(manager.connect(host.id)).rejects.toMatchObject({ code: "SSH_AUTH_FAILED" });
+    rmSync(companion);
+    await manager.connect(host.id);
+    manager.disconnect(host.id);
+  },
+);
 
-test.skipIf(process.platform !== "linux" || !sshd)("同一 OpenSSH 传输用批准 CA 验证主机，重协商后仍在原连接，拒绝错误 CA 与已撤销叶钥", { timeout: 20_000 }, async () => {
-  const port = await loopbackPort();
-  const { username: user } = userInfo();
-  const { root, hosts, host, subject, ca } = await setup({ port, user });
-  const pathFor = (name: string) => path.join(root, name);
-  const serverKey = parsableEd25519();
-  const serverLeaf = signer(serverKey.private);
-  const authorityLine = (key: ParsedKey) => `${key.type} ${key.getPublicSSH().toString("base64")}`;
-  const now = BigInt(Math.floor(Date.now() / 1000));
-  const certificate = issueCertificate(serverLeaf, ca, { kind: 2, principals: sshString("127.0.0.1"), validAfter: now - 300n, validBefore: now + 300n });
-  writeFileSync(pathFor("server-key"), serverKey.private.trimEnd() + "\n", { mode: 0o600 });
-  writeFileSync(pathFor("server-key-cert.pub"), certificate.line + "\n");
-  writeFileSync(pathFor("authorized_keys"), `${authorityLine(subject)}\n`, { mode: 0o600 });
-  writeFileSync(
-    pathFor("sshd_config"),
-    [
-      `Port ${port}`,
-      "ListenAddress 127.0.0.1",
-      `HostKey ${pathFor("server-key")}`,
-      `HostCertificate ${pathFor("server-key-cert.pub")}`,
-      `PidFile ${pathFor("sshd.pid")}`,
-      `AuthorizedKeysFile ${pathFor("authorized_keys")}`,
-      `AllowUsers ${user}`,
-      "StrictModes no",
-      "UsePAM no",
-      "PasswordAuthentication no",
-      "KbdInteractiveAuthentication no",
-      "AuthenticationMethods publickey",
-      "PermitUserRC no",
-      "DisableForwarding yes",
-      "LogLevel DEBUG1",
-      "RekeyLimit 16K",
-      "ForceCommand /usr/bin/head -c 131072 /dev/zero",
-      "",
-    ].join("\n"),
-  );
-  const log = await startSshd(pathFor("sshd_config"), port);
-  const knownHostsFile = pathFor("known_hosts");
-  const manager = new SshManager({ hosts, knownHostsFile, auditDir: pathFor("audit"), now: () => new Date(), withManagedAuth: (configured, run) => hosts.withAuthentication(configured, run), publish: () => undefined });
-  cleanups.push(() => manager.disposeAll());
-  expect(manager.knownAuthorities()).toEqual({ revision: null, authorities: [] });
-  const { revision, authorities } = await manager.addHostAuthority(host, authorityLine(ca), null, new AbortController().signal);
-  const [authority] = authorities;
-  expect(authority).toMatchObject({ scope: `[127.0.0.1]:${port}`, keyType: "ssh-ed25519", fingerprint: fingerprintSha256(ca.getPublicSSH()) });
-  const { attemptId } = await manager.connect(host.id);
-  const result = await manager.exec(host.id, "fixture byte count");
-  expect(result.exitCode).toBe(0);
-  expect(result.stdout).toMatchObject({ endCursor: 131072, skippedBytes: 65536, truncated: true });
-  expect(result.stdout.text).toHaveLength(65536);
-  await expect.poll(() => log().match(/SSH2_MSG_NEWKEYS sent/gu)?.length ?? 0).toBeGreaterThan(1);
-  expect(manager.connectionStatuses()).toMatchObject([{ attemptId, state: "connected", route: [{ verifiedHost: { kind: "certificate", fingerprint: fingerprintSha256(serverLeaf.getPublicSSH()), authority: authority!.fingerprint } }] }]);
-  manager.disconnect(host.id);
+test.skipIf(process.platform !== "linux" || !sshd)(
+  "同一 OpenSSH 传输用批准 CA 验证主机，重协商后仍在原连接，拒绝错误 CA 与已撤销叶钥",
+  { timeout: 20_000 },
+  async () => {
+    const port = await loopbackPort();
+    const { username: user } = userInfo();
+    const { root, hosts, host, subject, ca } = await setup({ port, user });
+    const pathFor = (name: string) => path.join(root, name);
+    const serverKey = parsableEd25519();
+    const serverLeaf = signer(serverKey.private);
+    const authorityLine = (key: ParsedKey) => `${key.type} ${key.getPublicSSH().toString("base64")}`;
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    const certificate = issueCertificate(serverLeaf, ca, {
+      kind: 2,
+      principals: sshString("127.0.0.1"),
+      validAfter: now - 300n,
+      validBefore: now + 300n,
+    });
+    writeFileSync(pathFor("server-key"), serverKey.private.trimEnd() + "\n", { mode: 0o600 });
+    writeFileSync(pathFor("server-key-cert.pub"), certificate.line + "\n");
+    writeFileSync(pathFor("authorized_keys"), `${authorityLine(subject)}\n`, { mode: 0o600 });
+    writeFileSync(
+      pathFor("sshd_config"),
+      [
+        `Port ${port}`,
+        "ListenAddress 127.0.0.1",
+        `HostKey ${pathFor("server-key")}`,
+        `HostCertificate ${pathFor("server-key-cert.pub")}`,
+        `PidFile ${pathFor("sshd.pid")}`,
+        `AuthorizedKeysFile ${pathFor("authorized_keys")}`,
+        `AllowUsers ${user}`,
+        "StrictModes no",
+        "UsePAM no",
+        "PasswordAuthentication no",
+        "KbdInteractiveAuthentication no",
+        "AuthenticationMethods publickey",
+        "PermitUserRC no",
+        "DisableForwarding yes",
+        "LogLevel DEBUG1",
+        "RekeyLimit 16K",
+        "ForceCommand /usr/bin/head -c 131072 /dev/zero",
+        "",
+      ].join("\n"),
+    );
+    const log = await startSshd(pathFor("sshd_config"), port);
+    const knownHostsFile = pathFor("known_hosts");
+    const manager = new SshManager({
+      hosts,
+      knownHostsFile,
+      auditDir: pathFor("audit"),
+      now: () => new Date(),
+      withManagedAuth: (configured, run) => hosts.withAuthentication(configured, run),
+      publish: () => undefined,
+    });
+    cleanups.push(() => manager.disposeAll());
+    expect(manager.knownAuthorities()).toEqual({ revision: null, authorities: [] });
+    const { revision, authorities } = await manager.addHostAuthority(
+      host,
+      authorityLine(ca),
+      null,
+      new AbortController().signal,
+    );
+    const [authority] = authorities;
+    expect(authority).toMatchObject({
+      scope: `[127.0.0.1]:${port}`,
+      keyType: "ssh-ed25519",
+      fingerprint: fingerprintSha256(ca.getPublicSSH()),
+    });
+    const { attemptId } = await manager.connect(host.id);
+    const result = await manager.exec(host.id, "fixture byte count");
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toMatchObject({ endCursor: 131072, skippedBytes: 65536, truncated: true });
+    expect(result.stdout.text).toHaveLength(65536);
+    await expect.poll(() => log().match(/SSH2_MSG_NEWKEYS sent/gu)?.length ?? 0).toBeGreaterThan(1);
+    expect(manager.connectionStatuses()).toMatchObject([
+      {
+        attemptId,
+        state: "connected",
+        route: [
+          {
+            verifiedHost: {
+              kind: "certificate",
+              fingerprint: fingerprintSha256(serverLeaf.getPublicSSH()),
+              authority: authority!.fingerprint,
+            },
+          },
+        ],
+      },
+    ]);
+    manager.disconnect(host.id);
 
-  const approved = readFileSync(knownHostsFile, "utf8");
-  const authentications = () => log().match(/userauth-request.*method publickey/gu)?.length ?? 0;
-  const before = authentications();
-  expect(before).toBeGreaterThan(0);
-  const wrongCa = signer(parsableEd25519().private);
-  await manager.removeHostAuthority(authority!, revision, new AbortController().signal);
-  await manager.addHostAuthority(host, authorityLine(wrongCa), manager.knownAuthorities().revision, new AbortController().signal);
-  await expect(manager.connect(host.id)).rejects.toMatchObject({ code: "SSH_HOST_KEY_MISMATCH", details: { reason: "untrusted-ca", hop: 0 } });
-  writeFileSync(knownHostsFile, `${approved}@revoked [127.0.0.1]:${port} ${authorityLine(serverLeaf)}\n`);
-  await expect(manager.connect(host.id)).rejects.toMatchObject({ code: "SSH_HOST_KEY_MISMATCH", details: { reason: "revoked", hop: 0 } });
-  expect(authentications()).toBe(before);
-});
+    const approved = readFileSync(knownHostsFile, "utf8");
+    const authentications = () => log().match(/userauth-request.*method publickey/gu)?.length ?? 0;
+    const before = authentications();
+    expect(before).toBeGreaterThan(0);
+    const wrongCa = signer(parsableEd25519().private);
+    await manager.removeHostAuthority(authority!, revision, new AbortController().signal);
+    await manager.addHostAuthority(
+      host,
+      authorityLine(wrongCa),
+      manager.knownAuthorities().revision,
+      new AbortController().signal,
+    );
+    await expect(manager.connect(host.id)).rejects.toMatchObject({
+      code: "SSH_HOST_KEY_MISMATCH",
+      details: { reason: "untrusted-ca", hop: 0 },
+    });
+    writeFileSync(knownHostsFile, `${approved}@revoked [127.0.0.1]:${port} ${authorityLine(serverLeaf)}\n`);
+    await expect(manager.connect(host.id)).rejects.toMatchObject({
+      code: "SSH_HOST_KEY_MISMATCH",
+      details: { reason: "revoked", hop: 0 },
+    });
+    expect(authentications()).toBe(before);
+  },
+);

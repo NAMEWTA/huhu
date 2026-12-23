@@ -18,26 +18,46 @@ export function rememberedPassageDecorations(doc: ProseMirrorNode, passages: rea
     const range = findRangeInIndex(index, exact, { prefix, suffix, requireUnique: true });
     if (!range || range.from >= range.to) return [];
     const rendered = commentQuoteText(doc, range.from, range.to);
-    if (!findAllPassages(rendered, exact, { syntaxIn: "needle" }).some(({ start, end }) => start === 0 && end === rendered.length)) return [];
+    if (
+      !findAllPassages(rendered, exact, { syntaxIn: "needle" }).some(
+        ({ start, end }) => start === 0 && end === rendered.length,
+      )
+    )
+      return [];
     return [Decoration.inline(range.from, range.to, { nodeName: "mark", class: className })];
   });
   return DecorationSet.create(doc, marks);
 }
 
-export function useRememberedPassages(docName: string, mode: EditorViewMode, value: string, passages: readonly KnowledgePassage[] | undefined) {
+export function useRememberedPassages(
+  docName: string,
+  mode: EditorViewMode,
+  value: string,
+  passages: readonly KnowledgePassage[] | undefined,
+) {
   const surface = useSurface(docName, mode === "source");
   const marks = useMemo(() => {
     if (!surface) return null;
-    const matching = passages?.filter(({ exact, start, end }) => end > start && value.slice(start, end) === exact) ?? [];
-    if (!(surface instanceof EditorView)) return !surface.isDestroyed && matching.length ? rememberedPassageDecorations(surface.state.doc, matching) : DecorationSet.empty;
+    const matching =
+      passages?.filter(({ exact, start, end }) => end > start && value.slice(start, end) === exact) ?? [];
+    if (!(surface instanceof EditorView))
+      return !surface.isDestroyed && matching.length
+        ? rememberedPassageDecorations(surface.state.doc, matching)
+        : DecorationSet.empty;
     if (!matching.length) return SourceDecoration.none;
     const crlf = value.includes("\r");
-    const offset = (pos: number) => (crlf ? value.slice(0, pos).replace(/\r\n/g, "\n").length : pos) - Number(value.startsWith("\uFEFF"));
+    const offset = (pos: number) =>
+      (crlf ? value.slice(0, pos).replace(/\r\n/g, "\n").length : pos) - Number(value.startsWith("\uFEFF"));
     return SourceDecoration.set(
       matching.flatMap(({ exact, start, end }) => {
         const from = offset(start);
         const to = offset(end);
-        return from >= 0 && to <= surface.state.doc.length && from < to && surface.state.sliceDoc(from, to) === exact.replace(/\r\n?/g, "\n") ? [SourceDecoration.mark({ tagName: "mark", class: className }).range(from, to)] : [];
+        return from >= 0 &&
+          to <= surface.state.doc.length &&
+          from < to &&
+          surface.state.sliceDoc(from, to) === exact.replace(/\r\n?/g, "\n")
+          ? [SourceDecoration.mark({ tagName: "mark", class: className }).range(from, to)]
+          : [];
       }),
       true,
     );

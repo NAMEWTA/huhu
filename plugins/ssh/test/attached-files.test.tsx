@@ -7,7 +7,9 @@ import type { FileSession } from "../src/shared/files.js";
 import { AttachedFiles } from "../src/ui/FileWorkspace.js";
 
 // Reuse the desktop renderer for the component test.
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -68,18 +70,25 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const render = (shellId: string | null) => act(async () => void root.render(<AttachedFiles hostId="host" shellId={shellId} onOpen={() => {}} followDirectory />));
+const render = (shellId: string | null) =>
+  act(
+    async () => void root.render(<AttachedFiles hostId="host" shellId={shellId} onOpen={() => {}} followDirectory />),
+  );
 const calls = (capability: string) => call.mock.calls.filter(([name]) => name === capability);
 
 test("切换活动分栏只改绑目录跟随观察的 Shell：文件会话不关闭、不重建，面板不重新挂载", async () => {
   await render("shell-a");
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
-  expect(calls("ssh.fileSessions.open")).toEqual([["ssh.fileSessions.open", { hostId: "host", shellId: "shell-a", attached: true }, { write: true }]]);
+  expect(calls("ssh.fileSessions.open")).toEqual([
+    ["ssh.fileSessions.open", { hostId: "host", shellId: "shell-a", attached: true }, { write: true }],
+  ]);
   expect(mounts.shell).toBe("shell-a");
 
   await render("shell-b");
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
-  expect(calls("ssh.fileSessions.bindShell")).toEqual([["ssh.fileSessions.bindShell", { fileSessionId: "files-1", shellId: "shell-b" }, { write: true }]]);
+  expect(calls("ssh.fileSessions.bindShell")).toEqual([
+    ["ssh.fileSessions.bindShell", { fileSessionId: "files-1", shellId: "shell-b" }, { write: true }],
+  ]);
   expect(calls("ssh.fileSessions.open")).toHaveLength(1);
   expect(calls("ssh.fileSessions.close")).toHaveLength(0);
   expect(mounts.shell).toBe("shell-b");
@@ -96,13 +105,17 @@ test("切换活动分栏只改绑目录跟随观察的 Shell：文件会话不�
 test("初始没有活动 Shell 时先打开不带 Shell 的会话，Shell 出现后只改绑；卸载时才关闭会话", async () => {
   await render(null);
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
-  expect(calls("ssh.fileSessions.open")).toEqual([["ssh.fileSessions.open", { hostId: "host", attached: true }, { write: true }]]);
+  expect(calls("ssh.fileSessions.open")).toEqual([
+    ["ssh.fileSessions.open", { hostId: "host", attached: true }, { write: true }],
+  ]);
   await render("shell-a");
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
   expect(calls("ssh.fileSessions.bindShell")).toHaveLength(1);
   expect(calls("ssh.fileSessions.open")).toHaveLength(1);
   await act(() => root.render(<div />));
-  expect(calls("ssh.fileSessions.close")).toEqual([["ssh.fileSessions.close", { fileSessionId: "files-1", attached: true }, { write: true }]]);
+  expect(calls("ssh.fileSessions.close")).toEqual([
+    ["ssh.fileSessions.close", { fileSessionId: "files-1", attached: true }, { write: true }],
+  ]);
 });
 
 test("在改绑完成前切回原分栏，按顺序恢复观察目标并暂停目录跟随", async () => {

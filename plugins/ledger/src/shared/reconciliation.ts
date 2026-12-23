@@ -71,7 +71,11 @@ export const OffsetPreview = z.strictObject({
   amountMinor: LedgerMinorUnits,
 });
 export const ConfirmOffset = OffsetInput.extend({ previewId: digest });
-export const OffsetGroupView = z.strictObject({ group: LedgerOffsetGroup, rows: z.array(ReconciliationRow), expectedRevision: revision });
+export const OffsetGroupView = z.strictObject({
+  group: LedgerOffsetGroup,
+  rows: z.array(ReconciliationRow),
+  expectedRevision: revision,
+});
 export const UndoOffset = BookVersion.extend({ offsetId: EntryId, offsetRevision: revision });
 
 // Other ledger owners attach their stable identities here. Merging moves the association without editing those entities.

@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { sharedExtensions } from "../src/vendor/open-knowledge/core/src/extensions/shared";
-import { HTML_MAX_BYTES, HtmlPayloadTooLargeError, htmlToMdast, mdastToMarkdown } from "../src/vendor/open-knowledge/core/src/markdown/html-to-mdast";
+import {
+  HTML_MAX_BYTES,
+  HtmlPayloadTooLargeError,
+  htmlToMdast,
+  mdastToMarkdown,
+} from "../src/vendor/open-knowledge/core/src/markdown/html-to-mdast";
 import { MarkdownManager } from "../src/vendor/open-knowledge/core/src/markdown";
 
 const markdown = new MarkdownManager({ extensions: sharedExtensions });
@@ -26,7 +31,9 @@ describe("Markdown 保真", () => {
   test("行内百分号评论和独立 HTML 评论各自使用专用节点再还原", () => {
     const source = "正文 %%行内注释%% 继续\n\n<!-- 独立注释 -->\n";
     const document = markdown.parse(source);
-    expect(document.content?.[0]?.content?.find((node) => node.text === "行内注释")?.marks).toContainEqual(expect.objectContaining({ type: "comment" }));
+    expect(document.content?.[0]?.content?.find((node) => node.text === "行内注释")?.marks).toContainEqual(
+      expect.objectContaining({ type: "comment" }),
+    );
     expect(document.content?.[1]?.type).toBe("commentBlock");
     expect(markdown.serialize(document)).toBe(source);
   });
@@ -34,13 +41,18 @@ describe("Markdown 保真", () => {
   test("井号段落按普通文本解析和保存", () => {
     const parsed = markdown.parse("正文 #标签\n");
     expect(parsed.content?.[0]?.content).toEqual([{ type: "text", text: "正文 #标签" }]);
-    const edited = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "改过的正文 #标签" }] }] };
+    const edited = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "改过的正文 #标签" }] }],
+    };
     expect(markdown.serialize(edited)).toBe("改过的正文 #标签\n");
   });
 
   test("HTML 块节点序列化保留原始标记", () => {
     const content = "<!DOCTYPE html>";
-    expect(markdown.serialize({ type: "doc", content: [{ type: "htmlBlock", attrs: { content } }] })).toBe(`${content}\n`);
+    expect(markdown.serialize({ type: "doc", content: [{ type: "htmlBlock", attrs: { content } }] })).toBe(
+      `${content}\n`,
+    );
   });
 
   test("HTML 粘贴转换保留下划线形式与加粗，拒绝超过 5 MiB 的 ASCII 输入", () => {
@@ -92,14 +104,22 @@ describe("B01 Markdown 解析与序列化", () => {
     const fallback = content.find((node) => node.type === "rawMdxFallback");
     expect(fallback).toBeDefined();
     expect(markdown.serialize({ type: "doc", content: [fallback!] })).toContain(broken);
-    expect(content).toContainEqual(expect.objectContaining({ type: "paragraph", content: [{ type: "text", text: "after", marks: [expect.objectContaining({ type: "strong" })] }] }));
+    expect(content).toContainEqual(
+      expect.objectContaining({
+        type: "paragraph",
+        content: [{ type: "text", text: "after", marks: [expect.objectContaining({ type: "strong" })] }],
+      }),
+    );
   });
 
   test("保留链接角括号、实体与行内反斜杠，回读链接目标和文本一致", () => {
     const source = "[目的地](<./名字 (副本).md>) &amp; \\*\n";
     const doc = markdown.parse(source);
     const text = doc.content?.[0]?.content ?? [];
-    expect(text[0]).toMatchObject({ text: "目的地", marks: [expect.objectContaining({ type: "link", attrs: expect.objectContaining({ href: "./名字 (副本).md" }) })] });
+    expect(text[0]).toMatchObject({
+      text: "目的地",
+      marks: [expect.objectContaining({ type: "link", attrs: expect.objectContaining({ href: "./名字 (副本).md" }) })],
+    });
     expect(text.map((node) => node.text).join("")).toBe("目的地 &amp; *");
     expect(markdown.serialize(doc)).toBe(source);
   });
@@ -116,7 +136,10 @@ test.each([
   ["vscode-sample.html", /^```\n[\s\S]+\n```$/m],
   ["word-sample.html", /^#.+/m],
 ])("B01 转换固定剪贴板样本 %s 保留正文结构", (fixture, expected) => {
-  const file = new URL(`../src/vendor/open-knowledge/core/src/markdown/rehype-plugins/fixtures/${fixture}`, import.meta.url);
+  const file = new URL(
+    `../src/vendor/open-knowledge/core/src/markdown/rehype-plugins/fixtures/${fixture}`,
+    import.meta.url,
+  );
   const converted = mdastToMarkdown(htmlToMdast(readFileSync(file, "utf8")));
   expect(converted).toMatch(expected);
 });

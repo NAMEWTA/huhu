@@ -8,20 +8,38 @@ import { StderrCapture } from "../src/engine/diagnostics.js";
 import { ContributionRegistry, EngineClient, EngineProvider, EventStream } from "@huhu/workbench";
 import { McpSourcesPanel } from "../src/ui/McpSourcesPanel.js";
 
-const endpoint = { baseUrl: "http://127.0.0.1:1", host: { kind: "desktop" as const, token: "fixture" }, vaultId: "vault-a" };
+const endpoint = {
+  baseUrl: "http://127.0.0.1:1",
+  host: { kind: "desktop" as const, token: "fixture" },
+  vaultId: "vault-a",
+};
 const source = {
   sourceId: "target",
   revision: 9,
   displayName: "目标来源",
   namespace: "target",
   enabled: true,
-  configuration: { transport: "streamable-http", url: "https://example.test/mcp", headers: {}, authentication: { kind: "credential", reference: "private-reference", header: "Authorization" } },
+  configuration: {
+    transport: "streamable-http",
+    url: "https://example.test/mcp",
+    headers: {},
+    authentication: { kind: "credential", reference: "private-reference", header: "Authorization" },
+  },
 } as const;
 const list: McpSourcesView = {
   revision: 9,
   readOnly: false,
   credentialHostAvailable: true,
-  sources: [{ source, state: "ready", checkedAt: null, diagnostic: null, approved: true, credential: { state: "configured", account: "local-account" } }],
+  sources: [
+    {
+      source,
+      state: "ready",
+      checkedAt: null,
+      diagnostic: null,
+      approved: true,
+      credential: { state: "configured", account: "local-account" },
+    },
+  ],
 };
 const emptyCatalog: McpCatalogView = { catalogRevision: 0, policyRevision: 0, entries: [] };
 
@@ -37,7 +55,11 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function mount(call: (name: string, input: unknown) => Promise<unknown>, builtinReady = true, registry?: ContributionRegistry) {
+async function mount(
+  call: (name: string, input: unknown) => Promise<unknown>,
+  builtinReady = true,
+  registry?: ContributionRegistry,
+) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   // jsdom has dialog markup but lacks the native modal methods. Browser focus is exercised by the E2E spec.
   const prototype = HTMLDialogElement.prototype;
@@ -77,7 +99,13 @@ async function mount(call: (name: string, input: unknown) => Promise<unknown>, b
               onPage: vi.fn(),
               kind: "tool",
               service: "ready",
-              builtin: { entries: builtinReady ? [] : undefined, catalogFailed: false, policy: undefined, restriction: undefined, onInspect: vi.fn() },
+              builtin: {
+                entries: builtinReady ? [] : undefined,
+                catalogFailed: false,
+                policy: undefined,
+                restriction: undefined,
+                onInspect: vi.fn(),
+              },
             }),
       }),
     ),
@@ -104,7 +132,8 @@ async function clickButton(container: ParentNode, label: string) {
   });
 }
 
-const sourceSection = (panel: HTMLElement) => [...panel.querySelectorAll("h2")].find((heading) => heading.textContent === "外部 MCP 服务")!.closest("section")!;
+const sourceSection = (panel: HTMLElement) =>
+  [...panel.querySelectorAll("h2")].find((heading) => heading.textContent === "外部 MCP 服务")!.closest("section")!;
 
 test("shows the table loading state while neither directory is available", async () => {
   const catalog = Promise.withResolvers<McpCatalogView>();
@@ -150,7 +179,9 @@ test("renders source list read failure as an alert", async () => {
     const alert = sourceSection(panel).querySelector('[role="alert"]')!;
     expect(alert.textContent).toContain("无法读取外部 MCP 服务。来源暂时无法读取");
     expect(alert.querySelector("button")?.textContent).toBe("重试读取来源");
-    expect(panel.querySelector('[data-testid="mcp-tools"] [role="alert"]')?.textContent).toContain("无法读取外部 MCP 目录。");
+    expect(panel.querySelector('[data-testid="mcp-tools"] [role="alert"]')?.textContent).toContain(
+      "无法读取外部 MCP 目录。",
+    );
   });
 });
 
@@ -172,16 +203,31 @@ test("shows scoped, redacted deletion effects and submits the previewed revision
   await clickButton(panel, "删除");
   const dialog = panel.querySelector("dialog")!;
   expect(dialog.querySelector('[role="status"]')?.textContent).toBe("正在读取删除影响…");
-  expect([...dialog.querySelectorAll("button")].find((button) => button.textContent === "确认删除")?.disabled).toBe(true);
-  response.resolve({ policyRevision: 7, entries: [{ kind: "tool", publicKey: "target__echo" }], hasExecutionApproval: false, clearsLocalCredential: true });
+  expect([...dialog.querySelectorAll("button")].find((button) => button.textContent === "确认删除")?.disabled).toBe(
+    true,
+  );
+  response.resolve({
+    policyRevision: 7,
+    entries: [{ kind: "tool", publicKey: "target__echo" }],
+    hasExecutionApproval: false,
+    clearsLocalCredential: true,
+  });
   await waitFor(() => expect(dialog.textContent).toContain("将撤下 1 项开放路由"));
   expect(dialog.querySelector("ul")?.textContent).toContain("target__echo");
   expect(dialog.textContent).toContain("本机执行许可：无绑定");
   expect(dialog.textContent).toContain("本机凭据：有绑定，将移除");
   expect(dialog.textContent).not.toMatch(/private-reference|local-account|Authorization/);
-  expect(call).toHaveBeenCalledWith("mcp.sources.deletePreview", { sourceId: source.sourceId, expectedRevision: 9 }, expect.any(Object));
+  expect(call).toHaveBeenCalledWith(
+    "mcp.sources.deletePreview",
+    { sourceId: source.sourceId, expectedRevision: 9 },
+    expect.any(Object),
+  );
   await clickButton(dialog, "确认删除");
-  expect(call).toHaveBeenCalledWith("mcp.sources.delete", { sourceId: source.sourceId, expectedRevision: 9, expectedPolicyRevision: 7 }, { write: true });
+  expect(call).toHaveBeenCalledWith(
+    "mcp.sources.delete",
+    { sourceId: source.sourceId, expectedRevision: 9, expectedPolicyRevision: 7 },
+    { write: true },
+  );
   await waitFor(() => expect(panel.querySelector("dialog")).toBeNull());
 });
 
@@ -200,7 +246,9 @@ test.each(["empty", "error"])("renders %s deletion effects", async (state) => {
   const dialog = panel.querySelector("dialog")!;
   if (state === "error") {
     await waitFor(() => expect(dialog.querySelector('[role="alert"]')?.textContent).toContain("来源已变化"));
-    expect([...dialog.querySelectorAll("button")].find((button) => button.textContent === "确认删除")?.disabled).toBe(true);
+    expect([...dialog.querySelectorAll("button")].find((button) => button.textContent === "确认删除")?.disabled).toBe(
+      true,
+    );
   } else {
     await waitFor(() => expect(dialog.textContent).toContain("没有开放路由"));
     expect(dialog.textContent).toContain("本机凭据：无绑定");
@@ -219,45 +267,75 @@ function sourceEvents() {
     },
   );
   vi.spyOn(EngineClient.prototype, "capabilities").mockResolvedValue([]);
-  return (op: string) => socket.onmessage?.(new MessageEvent("message", { data: JSON.stringify({ type: "entity.changed", seq: 1, vaultId: endpoint.vaultId, payload: { kind: "mcp-source", id: source.sourceId, op } }) }));
+  return (op: string) =>
+    socket.onmessage?.(
+      new MessageEvent("message", {
+        data: JSON.stringify({
+          type: "entity.changed",
+          seq: 1,
+          vaultId: endpoint.vaultId,
+          payload: { kind: "mcp-source", id: source.sourceId, op },
+        }),
+      }),
+    );
 }
 
-test.each(["updated", "deleted", "revision", "fingerprint", "approval"])("drops a pending approval preview after %s even before opening the dialog", async (change) => {
-  const emitChange = sourceEvents();
-  const initial = { ...source, configuration: { transport: "stdio", command: "node", args: ["fixture.js"], environment: {} } };
-  const execution = { sourceRevision: source.revision, approved: false, configurationFingerprint: "original", authorizedFingerprint: null };
-  const preview = Promise.withResolvers<unknown>();
-  const row = { ...list.sources[0], source: initial, approved: false, execution };
-  let changed = false;
-  const call = vi.fn(async (name: string) => {
-    if (name === "mcp.sources.list") {
-      const latest = {
-        ...row,
-        source: { ...initial, revision: change === "revision" ? 10 : 9 },
-        approved: change === "approval",
-        execution: { ...execution, sourceRevision: change === "revision" ? 10 : 9, approved: change === "approval", configurationFingerprint: change === "fingerprint" ? "changed" : "original" },
-      };
-      return { ...list, rejectedCount: 1, sources: !changed ? [row] : change === "deleted" ? [] : [latest] };
-    }
-    if (name === "mcp.executionApproval.preview") return preview.promise;
-    if (name === "mcp.catalog.list") return emptyCatalog;
-    if (name === "gateway.get") return { mcp: { enabled: false }, toolAccess: { state: "ready", revision: 1 } };
-    if (name === "vault.info") return { readOnly: false };
-    return [];
-  });
-  const panel = await mount(call, true, new ContributionRegistry());
-  await clickButton(panel, "外部来源");
-  await waitFor(() => expect(panel.textContent).toContain("目标来源"));
-  await clickButton(panel, "目标来源");
-  await clickButton(panel, "核对命令并授权");
-  expect(call).toHaveBeenCalledWith("mcp.executionApproval.preview", expect.objectContaining({ sourceId: source.sourceId }), expect.anything());
-  changed = true;
-  if (change === "updated" || change === "deleted") await act(async () => emitChange(change));
-  await act(async () => preview.resolve({ ...execution, source: initial }));
-  await waitFor(() => expect(panel.textContent).toContain("许可或来源已变化"));
-  expect(document.querySelector("dialog")).toBeNull();
-  expect(panel.textContent).toContain("已隔离 1 个无效来源");
-});
+test.each(["updated", "deleted", "revision", "fingerprint", "approval"])(
+  "drops a pending approval preview after %s even before opening the dialog",
+  async (change) => {
+    const emitChange = sourceEvents();
+    const initial = {
+      ...source,
+      configuration: { transport: "stdio", command: "node", args: ["fixture.js"], environment: {} },
+    };
+    const execution = {
+      sourceRevision: source.revision,
+      approved: false,
+      configurationFingerprint: "original",
+      authorizedFingerprint: null,
+    };
+    const preview = Promise.withResolvers<unknown>();
+    const row = { ...list.sources[0], source: initial, approved: false, execution };
+    let changed = false;
+    const call = vi.fn(async (name: string) => {
+      if (name === "mcp.sources.list") {
+        const latest = {
+          ...row,
+          source: { ...initial, revision: change === "revision" ? 10 : 9 },
+          approved: change === "approval",
+          execution: {
+            ...execution,
+            sourceRevision: change === "revision" ? 10 : 9,
+            approved: change === "approval",
+            configurationFingerprint: change === "fingerprint" ? "changed" : "original",
+          },
+        };
+        return { ...list, rejectedCount: 1, sources: !changed ? [row] : change === "deleted" ? [] : [latest] };
+      }
+      if (name === "mcp.executionApproval.preview") return preview.promise;
+      if (name === "mcp.catalog.list") return emptyCatalog;
+      if (name === "gateway.get") return { mcp: { enabled: false }, toolAccess: { state: "ready", revision: 1 } };
+      if (name === "vault.info") return { readOnly: false };
+      return [];
+    });
+    const panel = await mount(call, true, new ContributionRegistry());
+    await clickButton(panel, "外部来源");
+    await waitFor(() => expect(panel.textContent).toContain("目标来源"));
+    await clickButton(panel, "目标来源");
+    await clickButton(panel, "核对命令并授权");
+    expect(call).toHaveBeenCalledWith(
+      "mcp.executionApproval.preview",
+      expect.objectContaining({ sourceId: source.sourceId }),
+      expect.anything(),
+    );
+    changed = true;
+    if (change === "updated" || change === "deleted") await act(async () => emitChange(change));
+    await act(async () => preview.resolve({ ...execution, source: initial }));
+    await waitFor(() => expect(panel.textContent).toContain("许可或来源已变化"));
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(panel.textContent).toContain("已隔离 1 个无效来源");
+  },
+);
 
 test("MCP tabs separate grant subjects, virtualize 160 tools and drop stale confirmation on a live source update", async () => {
   const registry = new ContributionRegistry();
@@ -267,7 +345,8 @@ test("MCP tabs separate grant subjects, virtualize 160 tools and drop stale conf
       {
         id: "example.hosts",
         plugin: "example",
-        component: ({ tokens }) => createElement("output", null, "可授权密钥 " + tokens?.map(({ name }) => name).join(",")),
+        component: ({ tokens }) =>
+          createElement("output", null, "可授权密钥 " + tokens?.map(({ name }) => name).join(",")),
       },
     ],
   });
@@ -277,8 +356,17 @@ test("MCP tabs separate grant subjects, virtualize 160 tools and drop stale conf
   const writeText = vi.fn(async () => {});
   vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
   let revision = 1;
-  const current = () => ({ ...source, revision, configuration: { transport: "stdio", command: "node", args: ["fixture.js"], environment: {} } });
-  const execution = () => ({ sourceRevision: revision, approved: false, configurationFingerprint: "配置-" + revision, authorizedFingerprint: "旧许可" });
+  const current = () => ({
+    ...source,
+    revision,
+    configuration: { transport: "stdio", command: "node", args: ["fixture.js"], environment: {} },
+  });
+  const execution = () => ({
+    sourceRevision: revision,
+    approved: false,
+    configurationFingerprint: "配置-" + revision,
+    authorizedFingerprint: "旧许可",
+  });
   const capture = new StderrCapture();
   capture.append(Buffer.from("连接失败\nfixtureOnlyValue\n"));
   const { stderr } = capture.finish({ command: "node", args: ["--clientSecret=fixtureOnlyValue"] }, true);
@@ -287,11 +375,32 @@ test("MCP tabs separate grant subjects, virtualize 160 tools and drop stale conf
     async (name) => {
       switch (name) {
         case "mcp.sources.list":
-          return { ...list, sources: [{ ...list.sources[0], source: current(), approved: false, execution: execution(), exit: { code: 23, signal: null, error: null, stderr, truncated: true } }] };
+          return {
+            ...list,
+            sources: [
+              {
+                ...list.sources[0],
+                source: current(),
+                approved: false,
+                execution: execution(),
+                exit: { code: 23, signal: null, error: null, stderr, truncated: true },
+              },
+            ],
+          };
         case "mcp.executionApproval.preview":
           return { ...execution(), source: current() };
         case "mcp.catalog.list":
-          return { ...emptyCatalog, entries: Array.from({ length: 160 }, (_, i) => ({ sourceId: source.sourceId, kind: "tool", upstreamIdentity: "item_" + i, publicKey: "target__item_" + i, description: "fixture", selected: false })) };
+          return {
+            ...emptyCatalog,
+            entries: Array.from({ length: 160 }, (_, i) => ({
+              sourceId: source.sourceId,
+              kind: "tool",
+              upstreamIdentity: "item_" + i,
+              publicKey: "target__item_" + i,
+              description: "fixture",
+              selected: false,
+            })),
+          };
         case "access.keys.list":
           return [
             { purpose: "web", name: "不可授予" },

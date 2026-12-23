@@ -19,7 +19,10 @@ test.each(["audit", "notifications"])("%s 超额后追加，重开不会延后�
   const writer = () => {
     const a = new GatewayAudit(kind === "audit" ? file : undefined);
     const n = new NotificationStore(file);
-    return (i: number) => (kind === "audit" ? a.add({ at: "", entry: "cli", capability: "test", code: "OK", ms: i }) : n.create({ title: String(i), module: "test" }, "id" + (i % (max + 1))));
+    return (i: number) =>
+      kind === "audit"
+        ? a.add({ at: "", entry: "cli", capability: "test", code: "OK", ms: i })
+        : n.create({ title: String(i), module: "test" }, "id" + (i % (max + 1)));
   };
   try {
     const add = writer();

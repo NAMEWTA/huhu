@@ -3,7 +3,13 @@ import { FileTree as PierreTree, useFileTree, type FileTreeProps as PierreTreePr
 import { useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { fileIconKind } from "./FileIcon.js";
 import type { FileTreeEntry } from "./file-tree-directory.js";
-import { applyFileTreeFolderIcon, fileTreeDensity, fileTreeIcons, fileTreeRowCSS, fileTreeStyle } from "./file-tree-presentation.js";
+import {
+  applyFileTreeFolderIcon,
+  fileTreeDensity,
+  fileTreeIcons,
+  fileTreeRowCSS,
+  fileTreeStyle,
+} from "./file-tree-presentation.js";
 
 export function fileTreeAncestors(path: string) {
   const directories = path.split("/").slice(0, -1);
@@ -86,7 +92,13 @@ export function FileTree({
   useLayoutEffect(() => {
     rendering.current = true;
     if (renderedPaths.current !== paths) {
-      const open = expanded ?? new Set([...knownDirectories].filter((path) => directoryHandle(model, path)?.isExpanded() || (initiallyOpen && !directoryHandle(model, path))));
+      const open =
+        expanded ??
+        new Set(
+          [...knownDirectories].filter(
+            (path) => directoryHandle(model, path)?.isExpanded() || (initiallyOpen && !directoryHandle(model, path)),
+          ),
+        );
       model.resetPaths(paths, { initialExpandedPaths: [...open].map((path) => `${path}/`) });
       renderedPaths.current = paths;
     }
@@ -157,7 +169,13 @@ export function FileTree({
     const frame = requestAnimationFrame(() => {
       sync();
       shadow?.addEventListener("focusin", revealFocus);
-      if (shadow) observer.observe(shadow, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-expanded", "data-item-path", "style"] });
+      if (shadow)
+        observer.observe(shadow, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          attributeFilter: ["aria-expanded", "data-item-path", "style"],
+        });
     });
     return () => {
       cancelAnimationFrame(frame);
@@ -167,7 +185,9 @@ export function FileTree({
   }, [items, itemTestId, label, model]);
 
   function activate(event: MouseEvent) {
-    const row = event.nativeEvent.composedPath().find((element): element is HTMLElement => element instanceof HTMLElement && !!element.dataset.itemType);
+    const row = event.nativeEvent
+      .composedPath()
+      .find((element): element is HTMLElement => element instanceof HTMLElement && !!element.dataset.itemType);
     const path = row?.dataset.itemPath;
     if (!path) return;
     const item = model.getItem(path);
@@ -189,7 +209,11 @@ export function FileTree({
   function handleKeyboard(event: KeyboardEvent) {
     if (event.nativeEvent.isComposing) return;
     if (event.key === "Enter") {
-      const row = event.nativeEvent.composedPath().find((element): element is HTMLButtonElement => element instanceof HTMLButtonElement && !!element.dataset.itemType);
+      const row = event.nativeEvent
+        .composedPath()
+        .find(
+          (element): element is HTMLButtonElement => element instanceof HTMLButtonElement && !!element.dataset.itemType,
+        );
       if (!row) return;
       event.preventDefault();
       event.stopPropagation();
@@ -208,7 +232,12 @@ export function FileTree({
 
   return (
     <div className="hu-file-tree">
-      <FileTreeSurface style={panelSelectionStyle} model={model} onClickCapture={activate} onKeyDownCapture={handleKeyboard} />
+      <FileTreeSurface
+        style={panelSelectionStyle}
+        model={model}
+        onClickCapture={activate}
+        onKeyDownCapture={handleKeyboard}
+      />
     </div>
   );
 }

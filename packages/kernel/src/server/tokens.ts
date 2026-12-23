@@ -7,12 +7,24 @@ function digest(token: string): Buffer {
 
 /** 令牌 → 调用者身份。只保存哈希，比较用 timingSafeEqual。 */
 export class TokenTable {
-  private readonly entries: { hash: Buffer; caller: Caller; subject: string; credentialId: string; lifetime: AbortController }[] = [];
+  private readonly entries: {
+    hash: Buffer;
+    caller: Caller;
+    subject: string;
+    credentialId: string;
+    lifetime: AbortController;
+  }[] = [];
 
   /** 生成并登记一个新令牌，返回明文（只此一次）。 */
   issue(caller: Caller): string {
     const token = randomBytes(32).toString("base64url");
-    this.entries.push({ hash: digest(token), caller, subject: caller, credentialId: randomUUID(), lifetime: new AbortController() });
+    this.entries.push({
+      hash: digest(token),
+      caller,
+      subject: caller,
+      credentialId: randomUUID(),
+      lifetime: new AbortController(),
+    });
     return token;
   }
 
@@ -53,14 +65,25 @@ export class TokenTable {
   }
 
   hasPrincipal(caller: Caller, subject: string): boolean {
-    return this.entries.some((entry) => entry.caller === caller && entry.subject === subject && !entry.lifetime.signal.aborted);
+    return this.entries.some(
+      (entry) => entry.caller === caller && entry.subject === subject && !entry.lifetime.signal.aborted,
+    );
   }
 
-  principal(token: string | undefined): { caller: Caller; subject: string; credentialId: string; signal: AbortSignal } | null {
+  principal(
+    token: string | undefined,
+  ): { caller: Caller; subject: string; credentialId: string; signal: AbortSignal } | null {
     if (!token) return null;
     const h = digest(token);
     let found: (typeof this.entries)[number] | undefined;
     for (const e of this.entries) if (timingSafeEqual(e.hash, h)) found = e; // 遍历全部，避免提前返回的时序差异
-    return found ? { caller: found.caller, subject: found.subject, credentialId: found.credentialId, signal: found.lifetime.signal } : null;
+    return found
+      ? {
+          caller: found.caller,
+          subject: found.subject,
+          credentialId: found.credentialId,
+          signal: found.lifetime.signal,
+        }
+      : null;
   }
 }

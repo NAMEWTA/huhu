@@ -52,7 +52,9 @@ test("S2b：打开—无编辑不写盘—输入—保存—重开一致；立�
     await treeItem(page, "S2b.md").click();
     await expect(prose(page)).toContainText("末尾追加一尾字", { timeout: 30_000 });
     await page.getByRole("tab", { name: "源码" }).click();
-    await expect(page.getByTestId("markdown-editor").locator(".cm-content").first()).toContainText("末尾追加一尾字", { timeout: 20_000 });
+    await expect(page.getByTestId("markdown-editor").locator(".cm-content").first()).toContainText("末尾追加一尾字", {
+      timeout: 20_000,
+    });
     await page.getByRole("tab", { name: "阅读" }).click();
     await expect(prose(page)).toContainText("末尾追加一尾字");
     await page.getByRole("tab", { name: "实时预览" }).click();

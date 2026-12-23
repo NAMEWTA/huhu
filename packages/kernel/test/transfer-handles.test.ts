@@ -7,11 +7,29 @@ test("满额只回收过期未领取或终态句柄，实际传输持续占用�
   vi.useFakeTimers();
   const handles = new TransferHandles("v", 1000, 2);
   const controller = new AbortController();
-  const session = { caller: "web:test", subject: "A", sessionId: "test", vaultId: "vault", vaultInstance: "v", generation: "1", origin: "https://test", createdAt: 0, expiresAt: Date.now() + 100000, signal: controller.signal } as const;
+  const session = {
+    caller: "web:test",
+    subject: "A",
+    sessionId: "test",
+    vaultId: "vault",
+    vaultInstance: "v",
+    generation: "1",
+    origin: "https://test",
+    createdAt: 0,
+    expiresAt: Date.now() + 100000,
+    signal: controller.signal,
+  } as const;
   const issue = () => handles.issue({ direction: "upload", session, maxBytes: 100, complete: async () => ({}) });
   const a = issue(),
     b = issue();
-  const busy = () => expect(issue).toThrow(expect.objectContaining({ code: "INTERNAL", retryable: true, details: expect.objectContaining({ reason: "transfer-capacity", outcome: "rejected" }) }));
+  const busy = () =>
+    expect(issue).toThrow(
+      expect.objectContaining({
+        code: "INTERNAL",
+        retryable: true,
+        details: expect.objectContaining({ reason: "transfer-capacity", outcome: "rejected" }),
+      }),
+    );
   busy();
   const claim = handles.claim(a, "upload", session)!;
   expect(claim).toBeDefined();

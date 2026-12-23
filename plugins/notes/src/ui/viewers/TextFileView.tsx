@@ -1,4 +1,10 @@
-import { PlainTextEditor, diagnoseJson, detectPlainFormat, lineSeparatorFor, type PlainTextEditorHandle } from "@huhu/editor";
+import {
+  PlainTextEditor,
+  diagnoseJson,
+  detectPlainFormat,
+  lineSeparatorFor,
+  type PlainTextEditorHandle,
+} from "@huhu/editor";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Banner, Button, Dialog, ReviewDiff, useRetainedValue } from "@huhu/ui";
 import { useWorkbenchTimeZone, host, useCapability } from "@huhu/workbench";
@@ -16,7 +22,17 @@ import { v } from "./strings.js";
  * 内容由 `DocumentSession` 持有（保存 / 冲突 / 草稿 / flush 与笔记同一套），编辑器是 `PlainTextEditor`（CM6，不绑 Y）；
  * JSON 的格式化只在点按钮时发生，保存路径永不重写内容。读取前先按字节确认是有效 UTF-8 文本，否则只读元信息，不会被当 UTF-8 覆盖。
  */
-export function TextFileView({ path, language, toolbarLead, sidecar }: { path: string; language: "text" | "json"; toolbarLead?: ReactNode | undefined; sidecar?: ((text: string) => ReactNode) | undefined }) {
+export function TextFileView({
+  path,
+  language,
+  toolbarLead,
+  sidecar,
+}: {
+  path: string;
+  language: "text" | "json";
+  toolbarLead?: ReactNode | undefined;
+  sidecar?: ((text: string) => ReactNode) | undefined;
+}) {
   const probe = useCapability<TextEncodingInfo>("notes.textEncoding", { path });
   const [failedConversion, setFailedConversion] = useState<{ path: string; message: string } | null>(null);
   if (probe.data?.state === "ok")
@@ -45,7 +61,9 @@ export function TextFileView({ path, language, toolbarLead, sidecar }: { path: s
             onConversionError={(message) => setFailedConversion({ path, message })}
           />
         ) : null}
-        {probe.data?.state === "binary" && !probe.data.encodings.length ? <p className="hu-hint-text">{v.binary}</p> : null}
+        {probe.data?.state === "binary" && !probe.data.encodings.length ? (
+          <p className="hu-hint-text">{v.binary}</p>
+        ) : null}
         {probe.error ? <p className="hu-field-error">{probe.error.message}</p> : null}
         {probe.isPending ? <p className="hu-hint-text">{v.reading}</p> : null}
       </div>
@@ -53,7 +71,17 @@ export function TextFileView({ path, language, toolbarLead, sidecar }: { path: s
   );
 }
 
-function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string; language: "text" | "json"; toolbarLead?: ReactNode | undefined; sidecar?: ((text: string) => ReactNode) | undefined }) {
+function TextEditorBody({
+  path,
+  language,
+  toolbarLead,
+  sidecar,
+}: {
+  path: string;
+  language: "text" | "json";
+  toolbarLead?: ReactNode | undefined;
+  sidecar?: ((text: string) => ReactNode) | undefined;
+}) {
   const { zone } = useWorkbenchTimeZone();
   const settings = useCapability<{ editor: { autosave: boolean } }>("settings.get", {});
   const autosave = settings.data?.editor.autosave !== false;
@@ -101,7 +129,15 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
   };
   const save = () => canSave && session?.save();
   const normalize = (ending: string) => {
-    if (!session || vaultReadOnly || encodingError || snap.writeUnconfirmed || state !== "saved" || session.currentText() !== text) return;
+    if (
+      !session ||
+      vaultReadOnly ||
+      encodingError ||
+      snap.writeUnconfirmed ||
+      state !== "saved" ||
+      session.currentText() !== text
+    )
+      return;
     session.setText(text.replace(/\r\n?|\n/g, ending), "plain");
   };
   const format = () => {
@@ -115,7 +151,8 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
       style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}
       data-testid="file-text-view"
       onKeyDownCapture={(event) => {
-        if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== "s") return;
+        if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== "s")
+          return;
         event.preventDefault();
         event.stopPropagation();
         if (!event.nativeEvent.isComposing && event.keyCode !== 229) void save();
@@ -125,7 +162,14 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
       <FileToolbar path={path}>
         {toolbarLead}
         {language === "json" ? (
-          <Button icon={Braces} title={v.formatHint} aria-label={v.format} data-testid="file-format-json" disabled={!loaded || readOnly || diag?.ok === false} onClick={format}>
+          <Button
+            icon={Braces}
+            title={v.formatHint}
+            aria-label={v.format}
+            data-testid="file-format-json"
+            disabled={!loaded || readOnly || diag?.ok === false}
+            onClick={format}
+          >
             <span className="notes-file-action-label">{v.format}</span>
           </Button>
         ) : null}
@@ -137,7 +181,10 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
           action={
             confirmReload ? (
               <>
-                <Button variant="danger" onClick={() => (setConfirmReload(false), void session.discardEditsAndReload())}>
+                <Button
+                  variant="danger"
+                  onClick={() => (setConfirmReload(false), void session.discardEditsAndReload())}
+                >
                   {v.reload}
                 </Button>
                 <Button onClick={() => setConfirmReload(false)}>{n.keepEditing}</Button>
@@ -145,7 +192,12 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
             ) : (
               <>
                 {snap.writeUnconfirmed && (
-                  <Button variant="primary" data-testid="note-verify-save" disabled={verifying} onClick={() => void verify()}>
+                  <Button
+                    variant="primary"
+                    data-testid="note-verify-save"
+                    disabled={verifying}
+                    onClick={() => void verify()}
+                  >
                     {verifying ? n.verifyingSave : n.verifySave}
                   </Button>
                 )}
@@ -171,7 +223,11 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
                     </Button>
                   </>
                 ) : null}
-                {state === "conflict" && <Button onClick={() => (snap.hasUnsaved ? setConfirmReload(true) : void session.load())}>{v.reload}</Button>}
+                {state === "conflict" && (
+                  <Button onClick={() => (snap.hasUnsaved ? setConfirmReload(true) : void session.load())}>
+                    {v.reload}
+                  </Button>
+                )}
               </>
             )
           }
@@ -181,8 +237,20 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
         </Banner>
       ) : null}
       {presentedDiff !== null ? (
-        <Dialog open={diffOf !== null} wide title={v.diffTitle} onClose={() => setDiffOf(null)} testId="note-diff-dialog" actions={<Button onClick={() => setDiffOf(null)}>{v.close}</Button>}>
-          <ReviewDiff before={presentedDiff} after={session?.currentText() ?? ""} path={path} writeClipboard={host()?.copyText} />
+        <Dialog
+          open={diffOf !== null}
+          wide
+          title={v.diffTitle}
+          onClose={() => setDiffOf(null)}
+          testId="note-diff-dialog"
+          actions={<Button onClick={() => setDiffOf(null)}>{v.close}</Button>}
+        >
+          <ReviewDiff
+            before={presentedDiff}
+            after={session?.currentText() ?? ""}
+            path={path}
+            writeClipboard={host()?.copyText}
+          />
         </Dialog>
       ) : null}
       {snap.draft ? (
@@ -200,7 +268,9 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
           {v.draftFound(formatVaultInstant(snap.draft.savedAt, zone))}
         </Banner>
       ) : null}
-      {snap.flushError && !encodingError && !snap.writeUnconfirmed ? <Banner tone="danger">{v.saveFailed(snap.flushError)}</Banner> : null}
+      {snap.flushError && !encodingError && !snap.writeUnconfirmed ? (
+        <Banner tone="danger">{v.saveFailed(snap.flushError)}</Banner>
+      ) : null}
       {vaultReadOnly && <Banner tone="blue">此资料库以只读方式打开，不能编辑或保存文件。</Banner>}
       {!eol.editable && !encodingError && (
         <Banner
@@ -220,7 +290,12 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
         </Banner>
       )}
       {diag ? (
-        <p className={diag.ok ? "hu-hint-text" : "hu-field-error"} role="status" data-testid="file-diagnostic" style={{ margin: "6px 12px" }}>
+        <p
+          className={diag.ok ? "hu-hint-text" : "hu-field-error"}
+          role="status"
+          data-testid="file-diagnostic"
+          style={{ margin: "6px 12px" }}
+        >
           {diag.ok ? v.jsonOk : v.jsonError(diag.message)}
         </p>
       ) : null}
@@ -232,7 +307,15 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
       {sidecar && loaded ? sidecar(text) : null}
       <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
         {loaded ? (
-          <PlainTextEditor ref={editor} documentId={`file:${path}`} value={text} language={language} readOnly={readOnly} ariaLabel={v.textLabel(path.split("/").at(-1) ?? path)} onChange={onChange} />
+          <PlainTextEditor
+            ref={editor}
+            documentId={`file:${path}`}
+            value={text}
+            language={language}
+            readOnly={readOnly}
+            ariaLabel={v.textLabel(path.split("/").at(-1) ?? path)}
+            onChange={onChange}
+          />
         ) : (
           <p className="hu-hint-text" style={{ margin: 12 }}>
             {v.reading}
@@ -242,7 +325,15 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
       <div className="notes-document-status">
         <span aria-hidden className="notes-save-dot" data-save-state={snap.writeUnconfirmed ? "conflict" : state} />
         <span data-testid="save-state" role="status">
-          {snap.writeUnconfirmed ? n.status.unknown : state === "saved" ? v.saved : state === "saving" ? v.saving : state === "conflict" ? v.conflictState : v.dirty}
+          {snap.writeUnconfirmed
+            ? n.status.unknown
+            : state === "saved"
+              ? v.saved
+              : state === "saving"
+                ? v.saving
+                : state === "conflict"
+                  ? v.conflictState
+                  : v.dirty}
         </span>
         <span className="hu-flex-fill" />
         {!autosave ? (

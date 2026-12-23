@@ -70,7 +70,11 @@ export class EventReplay {
 
   since(lastSeq: number): { resync: true } | { resync: false; events: ReplayEvent[] } {
     const oldest = this.seq - this.count + 1;
-    if (!Number.isInteger(lastSeq) || lastSeq < 0 || lastSeq > this.seq || lastSeq < oldest - 1) return { resync: true };
-    return { resync: false, events: Array.from({ length: this.seq - lastSeq }, (_, i) => this.buffer[(lastSeq + i) % REPLAY_BUFFER]!) };
+    if (!Number.isInteger(lastSeq) || lastSeq < 0 || lastSeq > this.seq || lastSeq < oldest - 1)
+      return { resync: true };
+    return {
+      resync: false,
+      events: Array.from({ length: this.seq - lastSeq }, (_, i) => this.buffer[(lastSeq + i) % REPLAY_BUFFER]!),
+    };
   }
 }

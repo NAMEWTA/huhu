@@ -40,7 +40,15 @@ export const LiveTerminalsSchema = z.strictObject({
 export type LiveTerminals = z.infer<typeof LiveTerminalsSchema>;
 
 export type Activity = WorkbenchAgent["activity"];
-export const activityLabels: Record<Activity, string> = { action: "等待输入", done: "未读完成", idle: "空闲", running: "运行中", waiting: "待命", unknown: "待核对", ended: "已结束" };
+export const activityLabels: Record<Activity, string> = {
+  action: "等待输入",
+  done: "未读完成",
+  idle: "空闲",
+  running: "运行中",
+  waiting: "待命",
+  unknown: "待核对",
+  ended: "已结束",
+};
 export function agentActivity(agent: Pick<WorkbenchAgent, "activity" | "offline">): Activity {
   return agent.offline && agent.activity !== "ended" ? "unknown" : agent.activity;
 }
@@ -51,7 +59,9 @@ export function needsAction(agent: WorkbenchAgent) {
 }
 
 export function displayAgent(agent: WorkbenchAgent, seen: ReadonlyMap<string, number>): WorkbenchAgent {
-  return agent.activity === "done" && agent.completedAt !== undefined && seen.get(agent.id) === agent.completedAt ? { ...agent, activity: "idle" } : agent;
+  return agent.activity === "done" && agent.completedAt !== undefined && seen.get(agent.id) === agent.completedAt
+    ? { ...agent, activity: "idle" }
+    : agent;
 }
 
 const rank: Record<Activity, number> = { action: 5, done: 5, running: 4, waiting: 3, idle: 2, unknown: 1, ended: 0 };
@@ -62,7 +72,10 @@ export function agentBranches(agents: WorkbenchAgent[], byPriority: boolean): Ag
   const unique = new Map(agents.map((agent) => [agent.id, agent]));
   const byParent = new Map<string | null, WorkbenchAgent[]>();
   for (const agent of unique.values()) {
-    const parent = agent.parentId && unique.has(agent.parentId) && unique.get(agent.parentId)?.machineId === agent.machineId ? agent.parentId : null;
+    const parent =
+      agent.parentId && unique.has(agent.parentId) && unique.get(agent.parentId)?.machineId === agent.machineId
+        ? agent.parentId
+        : null;
     const group = byParent.get(parent) ?? [];
     group.push(agent);
     byParent.set(parent, group);
@@ -71,7 +84,9 @@ export function agentBranches(agents: WorkbenchAgent[], byPriority: boolean): Ag
   function branch(agent: WorkbenchAgent, depth: number): AgentBranch {
     seen.add(agent.id);
     const children: AgentBranch[] = [];
-    if (depth < 12) for (const child of byParent.get(agent.id) ?? []) if (!seen.has(child.id)) children.push(branch(child, depth + 1));
+    if (depth < 12)
+      for (const child of byParent.get(agent.id) ?? [])
+        if (!seen.has(child.id)) children.push(branch(child, depth + 1));
     return {
       agent,
       children,
@@ -96,14 +111,36 @@ export function sessionGroups(
     if (filters.machine && (agent.machineId ?? "local") !== filters.machine) return false;
     if (filters.attention && !needsAction(agent)) return false;
     const space = (agent.spaceId && spaceNames.get(agent.spaceId)) || "未归类";
-    return !query || [agent.title, providerName(agent.provider), agent.address, agent.machine ?? "本机", space, agent.cwd, agent.currentCwd, agent.checkoutRoot, agent.branch].join(" ").toLocaleLowerCase().includes(query);
+    return (
+      !query ||
+      [
+        agent.title,
+        providerName(agent.provider),
+        agent.address,
+        agent.machine ?? "本机",
+        space,
+        agent.cwd,
+        agent.currentCwd,
+        agent.checkoutRoot,
+        agent.branch,
+      ]
+        .join(" ")
+        .toLocaleLowerCase()
+        .includes(query)
+    );
   });
   type Group = { key: string; title: string; activity?: Activity; branches: AgentBranch[]; count: number };
   const groups = new Map<string, Group>();
   if (filters.grouping === "priority") {
     for (const branch of agentBranches(selected, true)) {
       const activity = levels[branch.priority]!;
-      const group = groups.get(activity) ?? { key: activity, title: activity === "action" ? "需要处理" : activityLabels[activity], activity, branches: [], count: 0 };
+      const group = groups.get(activity) ?? {
+        key: activity,
+        title: activity === "action" ? "需要处理" : activityLabels[activity],
+        activity,
+        branches: [],
+        count: 0,
+      };
       group.branches.push(branch);
       group.count += branch.count;
       groups.set(activity, group);

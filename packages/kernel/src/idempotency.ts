@@ -1,5 +1,15 @@
 import { createHash, randomUUID } from "node:crypto";
-import { appendFileSync, openSync, closeSync, fsyncSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  openSync,
+  closeSync,
+  fsyncSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { CapabilityResultSchema, HuhuError, type CapabilityResult } from "@huhu/contracts";
 import { z } from "zod";
@@ -11,7 +21,12 @@ function probeJournal<T>(read: () => T): T {
     try {
       return read();
     } catch (error) {
-      if (process.platform !== "win32" || attempt >= 2 || !["EBUSY", "EPERM", "EACCES"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+      if (
+        process.platform !== "win32" ||
+        attempt >= 2 ||
+        !["EBUSY", "EPERM", "EACCES"].includes((error as NodeJS.ErrnoException).code ?? "")
+      )
+        throw error;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, attempt === 0 ? 3 : 9);
     }
   }
@@ -103,7 +118,12 @@ export class IdempotencyStore {
     return createHash("sha256").update(canonicalJson(input)).digest("hex").slice(0, 16);
   }
 
-  lookup(caller: string, capability: string, key: string, input: unknown): { hit: false } | { hit: true; mismatch: boolean; result: CapabilityResult<unknown> } {
+  lookup(
+    caller: string,
+    capability: string,
+    key: string,
+    input: unknown,
+  ): { hit: false } | { hit: true; mismatch: boolean; result: CapabilityResult<unknown> } {
     const nowMs = this.now();
     this.prune(nowMs);
     const id = `${caller}|${capability}|${key}`;
@@ -121,7 +141,10 @@ export class IdempotencyStore {
   accept(caller: string, capability: string, key: string, input: unknown): CapabilityResult<never> {
     const result: CapabilityResult<never> = {
       ok: false,
-      error: new HuhuError("INTERNAL", "调用结果待核实", { retryable: false, details: { outcome: "unknown", verification: "receipt-not-confirmed" } }).toJSON(),
+      error: new HuhuError("INTERNAL", "调用结果待核实", {
+        retryable: false,
+        details: { outcome: "unknown", verification: "receipt-not-confirmed" },
+      }).toJSON(),
     };
     this.record(caller, capability, key, input, result);
     return result;
@@ -164,7 +187,11 @@ export class IdempotencyStore {
     if (this.damaged) throw new Error("幂等记录需要修复，请检查文件占用后重启并核对原键");
     try {
       mkdirSync(path.dirname(this.file), { recursive: true });
-      if (this.needsRewrite || (this.expiredOnDisk && row.at >= this.nextCompaction) || this.rows > this.entries.size * 2 + COMPACT_AFTER_STALE_ROWS) {
+      if (
+        this.needsRewrite ||
+        (this.expiredOnDisk && row.at >= this.nextCompaction) ||
+        this.rows > this.entries.size * 2 + COMPACT_AFTER_STALE_ROWS
+      ) {
         this.compact(this.file);
         this.nextCompaction = row.at + PRUNE_INTERVAL_MS;
       }

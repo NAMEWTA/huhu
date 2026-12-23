@@ -11,28 +11,50 @@ const conversation = (id: string, who: string, subject: string) => ({
   participants: [who],
   unread: 0,
   count: 2,
-  latest: { source: "received", accountId: "acct", folder: "INBOX", localMessageId: `m-${id}`, subject, date: "2026-12-01T04:00:00Z" },
+  latest: {
+    source: "received",
+    accountId: "acct",
+    folder: "INBOX",
+    localMessageId: `m-${id}`,
+    subject,
+    date: "2026-12-01T04:00:00Z",
+  },
 });
 const conversations = [conversation("c1", "张三", "周报"), conversation("c2", "李四", "发票")];
 
 vi.mock("@huhu/workbench", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@huhu/workbench")>();
-  const engine = { vaultId: "vault-mail", endpoint: { baseUrl: "http://mail.test", vaultId: "vault-mail", host: { kind: "desktop", token: "fixture" } }, call: async () => null };
-  const result = (data: unknown) => ({ data, error: null, isPending: false, isError: false, isFetching: false, isSuccess: true, refetch: async () => undefined });
+  const engine = {
+    vaultId: "vault-mail",
+    endpoint: { baseUrl: "http://mail.test", vaultId: "vault-mail", host: { kind: "desktop", token: "fixture" } },
+    call: async () => null,
+  };
+  const result = (data: unknown) => ({
+    data,
+    error: null,
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    isSuccess: true,
+    refetch: async () => undefined,
+  });
   return {
     ...actual,
     useEngine: () => engine,
     useHasCapability: () => false,
     useQueryClient: () => ({ invalidateQueries: async () => undefined }),
     useEngineEvents: () => undefined,
-    useCapability: (name: string) => (name === "mail.conversations.list" ? result({ conversations, nextOffset: null }) : result(undefined)),
+    useCapability: (name: string) =>
+      name === "mail.conversations.list" ? result({ conversations, nextOffset: null }) : result(undefined),
   };
 });
 
 const { Mailbox } = await import("../src/ui/MailModule.js");
 const { MailAccountRemovalDialog } = await import("../src/ui/MailAccountRemovalDialog.js");
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -64,7 +86,11 @@ beforeEach(() => {
     },
   });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    const w = this.classList.contains("hu-mail-workspace") ? width : this.getAttribute("data-testid") === "mail-pane" ? 560 : 0;
+    const w = this.classList.contains("hu-mail-workspace")
+      ? width
+      : this.getAttribute("data-testid") === "mail-pane"
+        ? 560
+        : 0;
     return { width: w, height: 600, top: 0, left: 0, right: w, bottom: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
   });
   host = document.body.appendChild(document.createElement("div"));
@@ -83,8 +109,15 @@ const resizeTo = (next: number) =>
     observers.get(host.querySelector(".hu-mail-workspace")!)!([{ contentRect: { width: next } }]);
   });
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
-const click = (element: Element | null | undefined) => act(async () => void (element as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
-const mountMailbox = async (remembered?: { id: string; offset: number; contactFilter: string }, onConversation = vi.fn()) => {
+const click = (element: Element | null | undefined) =>
+  act(
+    async () =>
+      void (element as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })),
+  );
+const mountMailbox = async (
+  remembered?: { id: string; offset: number; contactFilter: string },
+  onConversation = vi.fn(),
+) => {
   await act(() =>
     root.render(
       <MotionProvider preference="reduced">
@@ -118,7 +151,10 @@ const mountMailbox = async (remembered?: { id: string; offset: number; contactFi
   );
   await settle();
 };
-const rowOf = (who: string) => Array.from(host.querySelectorAll<HTMLElement>('[data-testid="mail-conversation-row"]')).find((row) => row.textContent?.includes(who))!;
+const rowOf = (who: string) =>
+  Array.from(host.querySelectorAll<HTMLElement>('[data-testid="mail-conversation-row"]')).find((row) =>
+    row.textContent?.includes(who),
+  )!;
 const pane = () => host.querySelector<HTMLElement>('[data-testid="mail-pane"]')!;
 const master = () => host.querySelector<HTMLElement>(".hu-master-detail-master")!;
 
@@ -164,7 +200,9 @@ test("单栏时选中对话推入阅读栏；返回邮件列表保住联系人�
 
 test("联系人栏的定位覆盖只适用于并排布局", () => {
   const css = readFileSync(new FileURL("../src/ui/mail.css", import.meta.url), "utf8");
-  expect(css).toMatch(/\.hu-mail-contact-columns \.hu-master-detail\[data-layout="split"\] > \.hu-master-detail-master\s*\{[^}]*position: relative;/);
+  expect(css).toMatch(
+    /\.hu-mail-contact-columns \.hu-master-detail\[data-layout="split"\] > \.hu-master-detail-master\s*\{[^}]*position: relative;/,
+  );
   expect(css).not.toMatch(/\.hu-mail-contact-columns \.hu-master-detail-master\s*\{[^}]*position:/);
 });
 
@@ -192,7 +230,11 @@ test("删除邮箱确认的初始焦点在取消上", async () => {
   await act(() =>
     root.render(
       <MotionProvider preference="reduced">
-        <MailAccountRemovalDialog target={{ accountId: "acct", expectedRevision: "r1", label: "工作邮箱" }} onClose={() => undefined} onProgress={() => undefined} />
+        <MailAccountRemovalDialog
+          target={{ accountId: "acct", expectedRevision: "r1", label: "工作邮箱" }}
+          onClose={() => undefined}
+          onProgress={() => undefined}
+        />
       </MotionProvider>,
     ),
   );

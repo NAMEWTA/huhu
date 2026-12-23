@@ -4,7 +4,15 @@ import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@h
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import type { Book } from "../shared/books.js";
-import type { Reference, ReferenceList, ReferenceOwner, ReferenceView, ReviewDraft, ReviewNote, SetReference } from "../shared/references.js";
+import type {
+  Reference,
+  ReferenceList,
+  ReferenceOwner,
+  ReferenceView,
+  ReviewDraft,
+  ReviewNote,
+  SetReference,
+} from "../shared/references.js";
 import { ReportQuery, type ReportView } from "../shared/reports.js";
 import { fieldValue, LedgerField, useLedgerAction } from "./primitives.js";
 
@@ -15,7 +23,8 @@ type NoteEntry = { id: string | null; title: string; path: string };
 type OpenResource = (path: string) => void;
 const kindLabels = { note: "笔记", archive: "档案" };
 const ownerLabels = { book: "账本", budget: "预算", record: "流水" };
-const resourceKey = ({ kind, documentId, path }: Reference["resource"]) => JSON.stringify([kind, documentId, documentId === null ? path : null]);
+const resourceKey = ({ kind, documentId, path }: Reference["resource"]) =>
+  JSON.stringify([kind, documentId, documentId === null ? path : null]);
 
 function useNotesState() {
   const query = useCapability<PluginStatus[]>("plugins.list", {});
@@ -23,14 +32,40 @@ function useNotesState() {
   return { ...query, available: notes?.runtimeState === "active" };
 }
 
-export function FinancialNotesButton({ book, owner, title, readOnly, openResource }: { book: Book; owner: ReferenceOwner; title: string; readOnly: boolean; openResource: OpenResource }) {
+export function FinancialNotesButton({
+  book,
+  owner,
+  title,
+  readOnly,
+  openResource,
+}: {
+  book: Book;
+  owner: ReferenceOwner;
+  title: string;
+  readOnly: boolean;
+  openResource: OpenResource;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button aria-label={owner.kind === "book" ? "财务笔记" : `${title}的财务笔记`} onClick={() => setOpen(true)}>
         财务笔记
       </Button>
-      <DialogPresence>{(presentation) => open && <FinancialNotes presentation={presentation} book={book} owner={owner} title={title} readOnly={readOnly} close={() => setOpen(false)} openResource={openResource} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          open && (
+            <FinancialNotes
+              presentation={presentation}
+              book={book}
+              owner={owner}
+              title={title}
+              readOnly={readOnly}
+              close={() => setOpen(false)}
+              openResource={openResource}
+            />
+          )
+        }
+      </DialogPresence>
     </>
   );
 }
@@ -43,7 +78,14 @@ export function FinancialNotes({
   readOnly,
   close,
   openResource,
-}: { book: Book; owner: ReferenceOwner; title: string; readOnly: boolean; close(): void; openResource: OpenResource } & { presentation?: DialogPresentation }) {
+}: {
+  book: Book;
+  owner: ReferenceOwner;
+  title: string;
+  readOnly: boolean;
+  close(): void;
+  openResource: OpenResource;
+} & { presentation?: DialogPresentation }) {
   const input = { bookId: book.id, owner };
   const notes = useNotesState();
   const references = useCapability<z.infer<typeof ReferenceList>>("ledger.references.list", input);
@@ -120,7 +162,9 @@ export function FinancialNotes({
     >
       <div className="hu-stack">
         <p className="muted">{title}</p>
-        {notes.data && !notes.available && <p role="status">Notes 已停用。请在插件中心重新启用以打开或修复关联，账本仍可记账。</p>}
+        {notes.data && !notes.available && (
+          <p role="status">Notes 已停用。请在插件中心重新启用以打开或修复关联，账本仍可记账。</p>
+        )}
         {references.isPending && <p role="status">正在读取财务笔记…</p>}
         {data &&
           (data.rows.length ? (
@@ -132,19 +176,32 @@ export function FinancialNotes({
                   </span>
                   <div className="ledger-budget-options">
                     {status === "available" && notes.available && (
-                      <Button aria-label={`打开 ${resource.path}`} disabled={action.working} onClick={() => void openReference(id)}>
+                      <Button
+                        aria-label={`打开 ${resource.path}`}
+                        disabled={action.working}
+                        onClick={() => void openReference(id)}
+                      >
                         打开
                       </Button>
                     )}
                     {status === "missing" && (
                       <>
                         <span>资源已缺失</span>
-                        <Button aria-label={`选择替换资源 ${resource.path}`} disabled={locked || action.working || !notes.available} onClick={() => choose(id)}>
+                        <Button
+                          aria-label={`选择替换资源 ${resource.path}`}
+                          disabled={locked || action.working || !notes.available}
+                          onClick={() => choose(id)}
+                        >
                           选择替换资源
                         </Button>
                       </>
                     )}
-                    <Button variant="ghost" aria-label={`移除关联 ${resource.path}`} disabled={locked || action.working} onClick={() => void unlink(id)}>
+                    <Button
+                      variant="ghost"
+                      aria-label={`移除关联 ${resource.path}`}
+                      disabled={locked || action.working}
+                      onClick={() => void unlink(id)}
+                    >
                       移除关联
                     </Button>
                   </div>
@@ -155,7 +212,11 @@ export function FinancialNotes({
             <p>尚无财务笔记关联。</p>
           ))}
         <div>
-          <Button variant="primary" disabled={locked || action.working || !data || !notes.available} onClick={() => choose()}>
+          <Button
+            variant="primary"
+            disabled={locked || action.working || !data || !notes.available}
+            onClick={() => choose()}
+          >
             关联已有资源
           </Button>
         </div>
@@ -178,7 +239,19 @@ export function FinancialNotes({
   );
 }
 
-function ResourcePicker({ replacing, existing, disabled, save, cancel }: { replacing: boolean; existing: Reference["resource"][]; disabled: boolean; save(resource: PickedResource): Promise<void>; cancel(): void }) {
+function ResourcePicker({
+  replacing,
+  existing,
+  disabled,
+  save,
+  cancel,
+}: {
+  replacing: boolean;
+  existing: Reference["resource"][];
+  disabled: boolean;
+  save(resource: PickedResource): Promise<void>;
+  cancel(): void;
+}) {
   const notes = useCapability<NoteEntry[]>("notes.list", { filter: "all" });
   const archives = useCapability<ArchiveDto[]>("archives.list", {});
   const heading = useId();
@@ -190,12 +263,24 @@ function ResourcePicker({ replacing, existing, disabled, save, cancel }: { repla
     searchField.current?.focus();
   }, []);
   const resources: Resource[] = [
-    ...(notes.data ?? []).filter(({ path }) => path.split("/")[0]?.toLowerCase() !== "archives").map(({ path, id, title }): Resource => ({ kind: "note", path, documentId: id, title })),
-    ...(archives.data ?? []).map(({ path, noteId, name }): Resource => ({ kind: "archive", path, documentId: noteId, title: name })),
+    ...(notes.data ?? [])
+      .filter(({ path }) => path.split("/")[0]?.toLowerCase() !== "archives")
+      .map(({ path, id, title }): Resource => ({ kind: "note", path, documentId: id, title })),
+    ...(archives.data ?? []).map(({ path, noteId, name }): Resource => ({
+      kind: "archive",
+      path,
+      documentId: noteId,
+      title: name,
+    })),
   ];
   const known = new Set(existing.map(resourceKey));
   const query = search.trim().toLocaleLowerCase();
-  const visible = resources.filter((resource) => (!kind || kind === resource.kind) && !known.has(resourceKey(resource)) && `${resource.title} ${resource.path}`.toLocaleLowerCase().includes(query));
+  const visible = resources.filter(
+    (resource) =>
+      (!kind || kind === resource.kind) &&
+      !known.has(resourceKey(resource)) &&
+      `${resource.title} ${resource.path}`.toLocaleLowerCase().includes(query),
+  );
   const selectedResource = visible.find((resource) => resourceKey(resource) === selected);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -206,7 +291,12 @@ function ResourcePicker({ replacing, existing, disabled, save, cancel }: { repla
       <h3 id={heading}>{replacing ? "选择替换资源" : "选择已有资源"}</h3>
       <div className="ledger-budget-fields-grid">
         <LedgerField label="筛选资源">
-          <input ref={searchField} type="search" value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
+          <input
+            ref={searchField}
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+          />
         </LedgerField>
         <LedgerField label="资源类型">
           <Select
@@ -270,7 +360,14 @@ export function PeriodReview({
   currencies,
   close,
   openResource,
-}: { book: Book; readOnly: boolean; initial: ReviewFields; currencies: ReportView["currencies"]; close(): void; openResource: OpenResource } & { presentation?: DialogPresentation }) {
+}: {
+  book: Book;
+  readOnly: boolean;
+  initial: ReviewFields;
+  currencies: ReportView["currencies"];
+  close(): void;
+  openResource: OpenResource;
+} & { presentation?: DialogPresentation }) {
   const formId = useId();
   const notes = useNotesState();
   const action = useLedgerAction();
@@ -280,7 +377,13 @@ export function PeriodReview({
   const [name, setName] = useState("");
   const [result, setResult] = useState<z.infer<typeof ReviewNote>>();
   const locked = readOnly || book.status !== "active";
-  const reason = readOnly ? "当前 Vault 为只读，可以预览复盘。" : book.status !== "active" ? "账本已归档，可以预览复盘。" : notes.data && !notes.available ? "Notes 已停用，可以预览。重新启用后才能保存。" : undefined;
+  const reason = readOnly
+    ? "当前 Vault 为只读，可以预览复盘。"
+    : book.status !== "active"
+      ? "账本已归档，可以预览复盘。"
+      : notes.data && !notes.available
+        ? "Notes 已停用，可以预览。重新启用后才能保存。"
+        : undefined;
   const busy = action.working;
   function change(next: Partial<ReviewFields>) {
     setFields((previous) => ({ ...previous, ...next }));
@@ -295,7 +398,11 @@ export function PeriodReview({
       action.setError("请选择顺序正确且不超过 366 天的期间。");
       return;
     }
-    const response = await action.run<z.infer<typeof ReviewDraft>>("ledger.references.previewReview", query.data, false);
+    const response = await action.run<z.infer<typeof ReviewDraft>>(
+      "ledger.references.previewReview",
+      query.data,
+      false,
+    );
     if (response) {
       setDraft({ ...response, query: query.data });
       setName((previous) => previous || `账本复盘 ${query.data.from} 至 ${query.data.to}`);
@@ -332,7 +439,12 @@ export function PeriodReview({
             关闭复盘
           </Button>
           {!result && (
-            <Button type="submit" form={formId} variant="primary" disabled={!draft || locked || !notes.available || busy}>
+            <Button
+              type="submit"
+              form={formId}
+              variant="primary"
+              disabled={!draft || locked || !notes.available || busy}
+            >
               保存为笔记
             </Button>
           )}
@@ -373,7 +485,12 @@ export function PeriodReview({
             </div>
             <div className="ledger-budget-options">
               <label>
-                <input type="checkbox" checked={fields.includeOffset} onChange={(event) => change({ includeOffset: event.currentTarget.checked })} /> 纳入已平账流水
+                <input
+                  type="checkbox"
+                  checked={fields.includeOffset}
+                  onChange={(event) => change({ includeOffset: event.currentTarget.checked })}
+                />{" "}
+                纳入已平账流水
               </label>
               <Button type="submit" disabled={busy || !!result}>
                 生成 Markdown 预览
@@ -389,7 +506,14 @@ export function PeriodReview({
               {draft.markdown}
             </pre>
             <LedgerField label="复盘笔记名称">
-              <input name="name" required maxLength={100} value={name} onChange={(event) => setName(event.currentTarget.value)} disabled={locked || busy || !notes.available || !!result} />
+              <input
+                name="name"
+                required
+                maxLength={100}
+                value={name}
+                onChange={(event) => setName(event.currentTarget.value)}
+                disabled={locked || busy || !notes.available || !!result}
+              />
             </LedgerField>
           </form>
         )}

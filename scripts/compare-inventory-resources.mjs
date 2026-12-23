@@ -7,8 +7,17 @@ import path from "node:path";
 
 const [before, after, outputDirectory, repetitions = "3"] = process.argv.slice(2);
 const repeat = Number(repetitions);
-if (!before || !after || !outputDirectory || !Number.isSafeInteger(repeat) || repeat < 2 || process.platform !== "linux") {
-  throw new Error("Usage on Linux: node scripts/compare-inventory-resources.mjs BEFORE_CHECKOUT AFTER_CHECKOUT OUTPUT_DIRECTORY [REPETITIONS>=2]");
+if (
+  !before ||
+  !after ||
+  !outputDirectory ||
+  !Number.isSafeInteger(repeat) ||
+  repeat < 2 ||
+  process.platform !== "linux"
+) {
+  throw new Error(
+    "Usage on Linux: node scripts/compare-inventory-resources.mjs BEFORE_CHECKOUT AFTER_CHECKOUT OUTPUT_DIRECTORY [REPETITIONS>=2]",
+  );
 }
 const output = path.resolve(outputDirectory);
 const coreBinary = process.env.HUHU_HOMECLI_HC_BIN && realpathSync(process.env.HUHU_HOMECLI_HC_BIN);
@@ -28,7 +37,8 @@ function measure(cwd, name, args, environment, logDir) {
       env: { ...process.env, HUHU_HOMECLI_HC_BIN: coreBinary, ...environment },
       stdio: ["ignore", log, log],
     });
-    if (result.error || result.status !== 0) throw result.error ?? new Error(`${name} exited ${result.status}; see ${logDir}`);
+    if (result.error || result.status !== 0)
+      throw result.error ?? new Error(`${name} exited ${result.status}; see ${logDir}`);
   } finally {
     closeSync(log);
   }
@@ -45,10 +55,14 @@ const candidates = Object.fromEntries(
     const diff = readCommand(cwd, "git", ["diff", "HEAD", "--binary"]);
     const desktop = path.join(cwd, "apps/desktop/out/build-info.json");
     if (!existsSync(desktop)) throw new Error(`Missing Lead-built desktop at ${desktop}`);
-    return [name, { cwd, sha, trackedDiffSha256: createHash("sha256").update(diff).digest("hex"), desktop: readJson(desktop) }];
+    return [
+      name,
+      { cwd, sha, trackedDiffSha256: createHash("sha256").update(diff).digest("hex"), desktop: readJson(desktop) },
+    ];
   }),
 );
-if (candidates.before.cwd === candidates.after.cwd) throw new Error("Use separate prepared checkouts for the two candidates.");
+if (candidates.before.cwd === candidates.after.cwd)
+  throw new Error("Use separate prepared checkouts for the two candidates.");
 mkdirSync(output, { recursive: true });
 
 function attachments(report, directory) {
@@ -56,17 +70,27 @@ function attachments(report, directory) {
   function add(suite) {
     for (const spec of suite.specs ?? [])
       for (const test of spec.tests) {
-        if (test.status !== "expected" || test.results.at(-1)?.status !== "passed") throw new Error(`Missing passing result: ${spec.title}`);
-        for (const attachment of (test.results.at(-1)?.attachments ?? []).filter(({ contentType }) => contentType === "application/json")) {
+        if (test.status !== "expected" || test.results.at(-1)?.status !== "passed")
+          throw new Error(`Missing passing result: ${spec.title}`);
+        for (const attachment of (test.results.at(-1)?.attachments ?? []).filter(
+          ({ contentType }) => contentType === "application/json",
+        )) {
           if (!["f09-homecli-history", "f12-mime-journey", "f23-save-journey"].includes(attachment.name)) continue;
-          const content = attachment.body === undefined ? readFileSync(path.resolve(directory, attachment.path), "utf8") : Buffer.from(attachment.body, "base64").toString("utf8");
+          const content =
+            attachment.body === undefined
+              ? readFileSync(path.resolve(directory, attachment.path), "utf8")
+              : Buffer.from(attachment.body, "base64").toString("utf8");
           observations.push({ name: attachment.name, result: JSON.parse(content) });
         }
       }
     for (const child of suite.suites ?? []) add(child);
   }
   for (const suite of report.suites) add(suite);
-  exact(observations.map(({ name }) => name).sort(), ["f09-homecli-history", "f12-mime-journey", "f23-save-journey"], "Playwright measurements");
+  exact(
+    observations.map(({ name }) => name).sort(),
+    ["f09-homecli-history", "f12-mime-journey", "f23-save-journey"],
+    "Playwright measurements",
+  );
   return observations;
 }
 
@@ -101,8 +125,23 @@ function runSample(name, round) {
   measure(
     cwd,
     "workbench",
-    ["e2e", "tests/e2e/perf.spec.ts", "-g", "F09 Agent 历史分页|F12 同一 MIME|F23 大库正文", "--workers=1", "--retries=0", "--reporter=json", "--output", path.join(destination, "playwright-artifacts")],
-    { HUHU_AGENT_HISTORY_PERF: "1", HUHU_MAIL_PERF: "1", HUHU_F23_BASELINE: "1", PLAYWRIGHT_JSON_OUTPUT_FILE: playwrightReport },
+    [
+      "e2e",
+      "tests/e2e/perf.spec.ts",
+      "-g",
+      "F09 Agent 历史分页|F12 同一 MIME|F23 大库正文",
+      "--workers=1",
+      "--retries=0",
+      "--reporter=json",
+      "--output",
+      path.join(destination, "playwright-artifacts"),
+    ],
+    {
+      HUHU_AGENT_HISTORY_PERF: "1",
+      HUHU_MAIL_PERF: "1",
+      HUHU_F23_BASELINE: "1",
+      PLAYWRIGHT_JSON_OUTPUT_FILE: playwrightReport,
+    },
     destination,
   );
   const activity = readJson(activityFile);
@@ -113,12 +152,22 @@ function runSample(name, round) {
     "fixed dispatch workload",
   );
   exact(
-    automation.samples.map(({ historyCount, clients, activeRules, liveSessions, notifications }) => [historyCount, clients, activeRules, liveSessions, notifications]),
+    automation.samples.map(({ historyCount, clients, activeRules, liveSessions, notifications }) => [
+      historyCount,
+      clients,
+      activeRules,
+      liveSessions,
+      notifications,
+    ]),
     [0, 1000, 10000].flatMap((closed) => [1, 3, 0].map((clients) => [closed, clients, 1, 1, 1])),
     "fixed observation workload",
   );
   exact(
-    automation.cleanup.map(({ socketRemoved, coreReaped, sessionReaped }) => [socketRemoved, coreReaped, sessionReaped]),
+    automation.cleanup.map(({ socketRemoved, coreReaped, sessionReaped }) => [
+      socketRemoved,
+      coreReaped,
+      sessionReaped,
+    ]),
     [
       [true, true, true],
       [true, true, true],
@@ -157,7 +206,15 @@ function compare(measurements) {
   }
   const statistics = (values) => {
     const ranked = values.toSorted((a, b) => a - b);
-    return ranked.length ? { count: ranked.length, median: ranked[Math.ceil(ranked.length / 2) - 1], p95: ranked[Math.ceil(ranked.length * 0.95) - 1], min: ranked[0], max: ranked.at(-1) } : null;
+    return ranked.length
+      ? {
+          count: ranked.length,
+          median: ranked[Math.ceil(ranked.length / 2) - 1],
+          p95: ranked[Math.ceil(ranked.length * 0.95) - 1],
+          min: ranked[0],
+          max: ranked.at(-1),
+        }
+      : null;
   };
   return Object.fromEntries(
     [...metrics].map(([key, sides]) => {
@@ -188,6 +245,9 @@ const evidence = {
 for (let round = 1; round <= repeat; round++) {
   for (const name of round % 2 === 1 ? ["before", "after"] : ["after", "before"]) {
     measurements.push(runSample(name, round));
-    writeFileSync(path.join(output, "comparison.json"), JSON.stringify({ ...evidence, comparisons: compare(measurements) }, null, 2) + "\n");
+    writeFileSync(
+      path.join(output, "comparison.json"),
+      JSON.stringify({ ...evidence, comparisons: compare(measurements) }, null, 2) + "\n",
+    );
   }
 }

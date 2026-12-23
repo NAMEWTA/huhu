@@ -1,5 +1,11 @@
 import { errors } from "@huhu/contracts";
-import { WorkbenchHistoryWindowInput, type WorkbenchHistoryRow, type WorkbenchHistorySource, type WorkbenchHistoryTarget, type WorkbenchHistoryWindow } from "../../shared/native-history.js";
+import {
+  WorkbenchHistoryWindowInput,
+  type WorkbenchHistoryRow,
+  type WorkbenchHistorySource,
+  type WorkbenchHistoryTarget,
+  type WorkbenchHistoryWindow,
+} from "../../shared/native-history.js";
 import { launchHash } from "../launch-binding.js";
 import { historyEvidenceMessage } from "./transcript.js";
 
@@ -10,7 +16,11 @@ export type HistoryFile = {
   size: number;
   read(offset: number, length: number): Promise<Buffer | undefined>;
 };
-export type HistoryFiles = (target: WorkbenchHistoryTarget, signal?: AbortSignal, source?: WorkbenchHistorySource) => Promise<{ files: HistoryFile[]; limited: boolean }>;
+export type HistoryFiles = (
+  target: WorkbenchHistoryTarget,
+  signal?: AbortSignal,
+  source?: WorkbenchHistorySource,
+) => Promise<{ files: HistoryFile[]; limited: boolean }>;
 
 const pageBytes = 256 * 1024;
 const maxQuoteBytes = 24 * 1024;
@@ -33,7 +43,11 @@ export class NativeHistory {
     return { state: "exact" as const, found };
   }
 
-  async read(input: WorkbenchHistoryWindowInput, authorize: (source: WorkbenchHistorySource) => boolean | Promise<boolean>, signal?: AbortSignal): Promise<WorkbenchHistoryWindow> {
+  async read(
+    input: WorkbenchHistoryWindowInput,
+    authorize: (source: WorkbenchHistorySource) => boolean | Promise<boolean>,
+    signal?: AbortSignal,
+  ): Promise<WorkbenchHistoryWindow> {
     const { source, cursor, limit = 25, tail } = WorkbenchHistoryWindowInput.parse(input);
     const permitted = async () => {
       signal?.throwIfAborted();
@@ -110,11 +124,18 @@ export class NativeHistory {
           omissions.add("oversized-line");
           continue;
         }
-        const eventField = (value: unknown) => (typeof value === "string" && value.length > 0 && value.length <= 256 ? value : null);
+        const eventField = (value: unknown) =>
+          typeof value === "string" && value.length > 0 && value.length <= 256 ? value : null;
         result.fragments.push({
           eventId: launchHash([source.sourceId, lineOffset, raw]),
           byteOffset: lineOffset,
-          nativeEventId: eventField(record["uuid"] ?? record["id"] ?? (source.provider === "agy" && Number.isSafeInteger(record["step_index"]) ? String(record["step_index"]) : undefined)),
+          nativeEventId: eventField(
+            record["uuid"] ??
+              record["id"] ??
+              (source.provider === "agy" && Number.isSafeInteger(record["step_index"])
+                ? String(record["step_index"])
+                : undefined),
+          ),
           parentEventId: eventField(record["parentUuid"] ?? record["parentId"]),
           role: message.role,
           quote,

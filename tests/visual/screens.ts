@@ -23,7 +23,20 @@ const settingsPage = (id: string) => async (page: Page) => {
   await page.waitForTimeout(300);
 };
 
-const MODULES = ["工作台", "任务", "知识库", "保险箱", "自动化", "版本历史", "远程连接", "homecli", "健康中心", "能力网关", "插件中心", "设置"];
+const MODULES = [
+  "工作台",
+  "任务",
+  "知识库",
+  "保险箱",
+  "自动化",
+  "版本历史",
+  "远程连接",
+  "homecli",
+  "健康中心",
+  "能力网关",
+  "插件中心",
+  "设置",
+];
 
 export const SCREENS: Screen[] = [
   ...MODULES.map((m) => ({ id: `m-${m}`, enter: rail(m) })),
@@ -124,7 +137,10 @@ export const SCREENS: Screen[] = [
     },
     leave: esc,
   },
-  ...["appearance", "data", "date-time", "editor", "shortcuts", "vault", "versioning", "about"].map((id) => ({ id: `settings-${id}`, enter: settingsPage(id) })),
+  ...["appearance", "data", "date-time", "editor", "shortcuts", "vault", "versioning", "about"].map((id) => ({
+    id: `settings-${id}`,
+    enter: settingsPage(id),
+  })),
 ];
 
 export const THEMES = ["claude", "apple", "notion", "vercel"] as const;

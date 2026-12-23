@@ -17,9 +17,16 @@ type Source = {
 type Examples = {
   cliKnowledge(options: { vault: string; executable: string; prefix: string[] }): Source;
   mcpKnowledge(options: { url: string; token: string }): Promise<Source>;
-  knowledgeSession(options: { clearDerived(): void; now(): number; context?: { scope: { scopeId: string; projectId: string }; purpose: "model" } }): {
+  knowledgeSession(options: {
+    clearDerived(): void;
+    now(): number;
+    context?: { scope: { scopeId: string; projectId: string }; purpose: "model" };
+  }): {
     bind(source: Source): void;
-    forModel<T>(start: (snapshot: Snapshot, supplement: { pages: { ref: string; content: string }[] }) => T, options?: { query: string }): Promise<T>;
+    forModel<T>(
+      start: (snapshot: Snapshot, supplement: { pages: { ref: string; content: string }[] }) => T,
+      options?: { query: string },
+    ): Promise<T>;
     disconnect(): void;
   };
 };
@@ -32,15 +39,26 @@ test("real CLI and MCP SDK clear model state on invalidation, expiry, reconnect,
   const { cliKnowledge, mcpKnowledge, knowledgeSession } = (await import(/* @vite-ignore */ examplesPath)) as Examples;
   const clients: Source[] = [];
   const desktop = async <T>(capability: string, input: object = {}) => {
-    const reply = (await engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() })) as CapabilityResult<T>;
+    const reply = (await engine.dispatcher.call("desktop", {
+      capability,
+      input,
+      requestId: randomUUID(),
+      idempotencyKey: randomUUID(),
+    })) as CapabilityResult<T>;
     if (!reply.ok) throw new Error(JSON.stringify(reply.error));
     return reply.data;
   };
   try {
     const scope = { scopeId: "scope-context", projectId: "client test" };
     const other = { scopeId: "scope-other", projectId: "other client" };
-    const first = await desktop<{ id: string; token: string }>("access.keys.create", { purpose: "tool", name: "First context client" });
-    const second = await desktop<{ id: string; token: string }>("access.keys.create", { purpose: "tool", name: "Other context client" });
+    const first = await desktop<{ id: string; token: string }>("access.keys.create", {
+      purpose: "tool",
+      name: "First context client",
+    });
+    const second = await desktop<{ id: string; token: string }>("access.keys.create", {
+      purpose: "tool",
+      name: "Other context client",
+    });
     const grants = [
       { subject: "cli", scope, purposes: ["recall"] },
       { subject: "mcp:" + first.id, scope, purposes: ["recall"] },
@@ -49,12 +67,35 @@ test("real CLI and MCP SDK clear model state on invalidation, expiry, reconnect,
     const policy = await desktop<{ revision: string }>("knowledge.policy.read");
     await desktop("knowledge.policy.update", { expectedRevision: policy.revision, grants });
     const resources = { "knowledge.scopes": [scope.scopeId, other.scopeId] };
-    const preview = await desktop<{ revision: number; catalogRevision: string }>("gateway.policy.preview", { resources });
-    await desktop("gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
-    for (const capability of ["knowledge.describe", "knowledge.context.get", "knowledge.context.check", "knowledge.search", "knowledge.read"]) await desktop("gateway.update", { capability, exposed: true });
+    const preview = await desktop<{ revision: number; catalogRevision: string }>("gateway.policy.preview", {
+      resources,
+    });
+    await desktop("gateway.policy.update", {
+      resources,
+      expectedRevision: preview.revision,
+      catalogRevision: preview.catalogRevision,
+    });
+    for (const capability of [
+      "knowledge.describe",
+      "knowledge.context.get",
+      "knowledge.context.check",
+      "knowledge.search",
+      "knowledge.read",
+    ])
+      await desktop("gateway.update", { capability, exposed: true });
     await desktop("gateway.mcp.update", { enabled: false });
-    const firstMemory = await desktop<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", { statement: "Context owner one", type: "decision", scope, core: true });
-    const secondMemory = await desktop<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", { statement: "Context owner two", type: "decision", scope: other, core: true });
+    const firstMemory = await desktop<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", {
+      statement: "Context owner one",
+      type: "decision",
+      scope,
+      core: true,
+    });
+    const secondMemory = await desktop<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", {
+      statement: "Context owner two",
+      type: "decision",
+      scope: other,
+      core: true,
+    });
 
     if (!firstMemory.ref || !secondMemory.ref) throw new Error("Missing committed memory reference");
     const cliPath = fileURLToPath(new URL("../../../apps/cli/src/bin.ts", import.meta.url));
@@ -113,7 +154,11 @@ test("real CLI and MCP SDK clear model state on invalidation, expiry, reconnect,
       return source;
     }
     const sdk = await connect(first.token);
-    const restricted = knowledgeSession({ clearDerived: () => {}, now: Date.now, context: { scope, purpose: "model" } });
+    const restricted = knowledgeSession({
+      clearDerived: () => {},
+      now: Date.now,
+      context: { scope, purpose: "model" },
+    });
     restricted.bind(sdk);
     let started = false;
     await expect(

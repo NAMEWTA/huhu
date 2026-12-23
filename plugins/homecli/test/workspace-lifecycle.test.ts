@@ -34,7 +34,10 @@ function fixture() {
   let otherController = false;
   let unavailable: string | undefined;
   const client = {
-    async call(method: string, params: { value?: typeof document; version?: number; terminal?: string; keep?: boolean }) {
+    async call(
+      method: string,
+      params: { value?: typeof document; version?: number; terminal?: string; keep?: boolean },
+    ) {
       if (method === "doc.get") return { version, value: document };
       if (method === "doc.set") {
         events.push([method, params.version!]);
@@ -58,7 +61,8 @@ function fixture() {
         events.push([method, params.terminal!]);
         if (params.terminal === unavailable) throw new Error("reply lost");
         for (const [address, terminal] of terminals) {
-          if (params.terminal === address || (terminal.parent && params.terminal === `box/${terminal.parent}`)) terminals.set(address, { ...terminal, state: "finished" });
+          if (params.terminal === address || (terminal.parent && params.terminal === `box/${terminal.parent}`))
+            terminals.set(address, { ...terminal, state: "finished" });
         }
         return terminals.get(params.terminal!);
       }
@@ -79,8 +83,22 @@ function fixture() {
           client,
           terminals,
           roots: new Map([
-            ["session-one", { record: { terminalId: "box/t1", name: "root", state: "running" }, terminal: terminals.get("box/t1"), generation }],
-            ["session-two", { record: { terminalId: "box/t3", name: "second", state: "running" }, terminal: terminals.get("box/t3"), generation: "other" }],
+            [
+              "session-one",
+              {
+                record: { terminalId: "box/t1", name: "root", state: "running" },
+                terminal: terminals.get("box/t1"),
+                generation,
+              },
+            ],
+            [
+              "session-two",
+              {
+                record: { terminalId: "box/t3", name: "second", state: "running" },
+                terminal: terminals.get("box/t3"),
+                generation: "other",
+              },
+            ],
           ]),
         };
       },
@@ -118,11 +136,17 @@ test("新 Space 没有占位视图，首个标签只放入实际会话", async (
   const initial = await service.read("new-space");
   expect(initial).toMatchObject({ version: 0, layout: { tabs: [] } });
   const first = placeSession(initial.layout, { kind: "tab" }, "first-shell", "first")!;
-  expect(first.layout.tabs).toEqual([{ id: first.tab, pane: { kind: "leaf", id: first.leaf, sessionId: "first-shell" } }]);
+  expect(first.layout.tabs).toEqual([
+    { id: first.tab, pane: { kind: "leaf", id: first.leaf, sessionId: "first-shell" } },
+  ]);
   const selection = { kind: "space" as const };
-  expect(await service.previewClose({ spaceId: "new-space", baseVersion: 0, selection }, true)).toMatchObject({ tabs: 0 });
+  expect(await service.previewClose({ spaceId: "new-space", baseVersion: 0, selection }, true)).toMatchObject({
+    tabs: 0,
+  });
   const saved = await service.update("new-space", 0, first.layout, never);
-  expect(await service.previewClose({ spaceId: "new-space", baseVersion: saved.version, selection }, true)).toMatchObject({ tabs: 1 });
+  expect(
+    await service.previewClose({ spaceId: "new-space", baseVersion: saved.version, selection }, true),
+  ).toMatchObject({ tabs: 1 });
 });
 
 test("任一成员只读时整组拒绝，不写布局也不结束子进程", async () => {
@@ -139,7 +163,9 @@ test("任一成员只读时整组拒绝，不写布局也不结束子进程", as
       { address: "box/t3", action: "blocked", ownership: "observer" },
     ],
   });
-  await expect(service.close({ ...input, confirmation: preview.confirmation }, never)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  await expect(service.close({ ...input, confirmation: preview.confirmation }, never)).rejects.toMatchObject({
+    code: "PERMISSION_DENIED",
+  });
   expect(events).toEqual([]);
   expect(terminals.get("box/t3")?.state).toBe("live");
 });
@@ -215,12 +241,20 @@ test("会话关闭同时取证原进程与子进程", async () => {
 
 test("空布局直接插入首个真实标签，同代重复打开不重写，拒绝替换代次", async () => {
   const { service, events } = fixture();
-  const open = { spaceId: "new-space", baseVersion: 0, sessionId: "session-one", generation: "original", placementId: "assigned" };
+  const open = {
+    spaceId: "new-space",
+    baseVersion: 0,
+    sessionId: "session-one",
+    generation: "original",
+    placementId: "assigned",
+  };
   const first = await service.place(open, never);
   expect(first.layout.tabs).toHaveLength(1);
   expect(first.layout.tabs[0]?.pane).toMatchObject({ sessionId: open.sessionId });
   expect(await service.place(open, never)).toEqual(first);
-  await expect(service.place({ ...open, generation: "stale" }, never)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  await expect(service.place({ ...open, generation: "stale" }, never)).rejects.toMatchObject({
+    code: "PERMISSION_DENIED",
+  });
   expect(events).toEqual([
     ["doc.set", 1],
     ["terminal.keep", true],

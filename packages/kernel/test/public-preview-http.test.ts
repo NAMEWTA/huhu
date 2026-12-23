@@ -33,9 +33,13 @@ const scriptPath = "Docs/assets/module.js";
 const imagePath = "Docs/assets/pixel.png";
 const privatePath = "Memories/private.png";
 const unlistedPath = "Docs/assets/unlisted.png";
-const document = '<!doctype html><script type="module" src="assets/module.js"></script><img src="assets/pixel.png" alt="">';
+const document =
+  '<!doctype html><script type="module" src="assets/module.js"></script><img src="assets/pixel.png" alt="">';
 const module = 'document.body.dataset.loaded = "yes";';
-const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgaPj/HwAEggJ/59habAAAAABJRU5ErkJggg==", "base64");
+const pixel = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgaPj/HwAEggJ/59habAAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 async function fixture(sessionTtl = 30 * 60_000) {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-saved-html-preview-"));
@@ -60,7 +64,10 @@ async function fixture(sessionTtl = 30 * 60_000) {
   registry.declareDescriptors("notes", notes.notesCapabilityDescriptors, manifest.contributes.capabilities);
   const events = new EventBus(() => vault.id);
   const index = new VaultIndex(vault.root);
-  const repo = new SemanticRepository(vault.files, new OperationLog(vault.files, path.join(vault.stateDir, "operations")));
+  const repo = new SemanticRepository(
+    vault.files,
+    new OperationLog(vault.files, path.join(vault.stateDir, "operations")),
+  );
   const deletion = new SystemDeletion(vault.files, async () => false);
   const integration = createHuhuContext({
     registry,
@@ -91,7 +98,13 @@ async function fixture(sessionTtl = 30 * 60_000) {
   const sessions = new WebSessions({
     vaultId: vault.id,
     vaultInstance: vault.id,
-    policy: { ttlMs: sessionTtl, maxSessions: 6, maxSessionsPerKey: 4, failuresPerAddress: { attempts: 8, windowMs: 5_000 }, failuresGlobal: { attempts: 12, windowMs: 2_000 } },
+    policy: {
+      ttlMs: sessionTtl,
+      maxSessions: 6,
+      maxSessionsPerKey: 4,
+      failuresPerAddress: { attempts: 8, windowMs: 5_000 },
+      failuresGlobal: { attempts: 12, windowMs: 2_000 },
+    },
     authenticateKey: (bearer) => keys.authenticateKey(bearer),
   });
   let current: WebSessionGeneration | undefined;
@@ -149,8 +162,12 @@ async function fixture(sessionTtl = 30 * 60_000) {
   const status = await service.start("required", { enabled: true, bind: "127.0.0.1", port: 0 });
   if (status.state !== "running") throw new Error("Public Host did not start");
   const origin = `http://127.0.0.1:${status.port}`;
-  const request = (url: string, init?: RequestInit) => fetch(new URL(url, origin), { signal: AbortSignal.timeout(3_000), ...init });
-  const login = await request("/api/v1/session", { method: "POST", headers: { origin, authorization: `Bearer ${key.token}` } });
+  const request = (url: string, init?: RequestInit) =>
+    fetch(new URL(url, origin), { signal: AbortSignal.timeout(3_000), ...init });
+  const login = await request("/api/v1/session", {
+    method: "POST",
+    headers: { origin, authorization: `Bearer ${key.token}` },
+  });
   expect(login.status).toBe(204);
   const cookie = login.headers.get("set-cookie")!.split(";", 1)[0]!;
   const call = (capability: string, input: unknown, authenticated = true) =>
@@ -159,11 +176,21 @@ async function fixture(sessionTtl = 30 * 60_000) {
       headers: { origin, "content-type": "application/json", ...(authenticated && { cookie }) },
       body: JSON.stringify({ requestId: randomUUID(), capability, input }),
     });
-  const saved = z.object({ ok: z.literal(true), data: z.object({ path: z.literal(documentPath), text: z.literal(document), version: z.string() }) }).parse(await (await call("notes.read", { path: documentPath })).json());
+  const saved = z
+    .object({
+      ok: z.literal(true),
+      data: z.object({ path: z.literal(documentPath), text: z.literal(document), version: z.string() }),
+    })
+    .parse(await (await call("notes.read", { path: documentPath })).json());
   const input = { path: documentPath, expectedVersion: saved.data.version, resources: [scriptPath, imagePath] };
   const grant = async () => {
     const result = await (await call("notes.preview.grant", input)).json();
-    return z.object({ ok: z.literal(true), data: z.object({ url: z.string().regex(/^\/preview\/[0-9a-f]{32}\//), expiresAt: z.iso.datetime() }) }).parse(result).data;
+    return z
+      .object({
+        ok: z.literal(true),
+        data: z.object({ url: z.string().regex(/^\/preview\/[0-9a-f]{32}\//), expiresAt: z.iso.datetime() }),
+      })
+      .parse(result).data;
   };
   return {
     origin,
@@ -188,13 +215,24 @@ test("真实 Notes 会话按保存版本签发预览，直开 HTML 及相对 JS 
   const { origin, request, call, dispatcher, grant, input } = await fixture();
   expect((await call("notes.preview.grant", input, false)).status).toBe(401);
   expect(dispatcher.discover("http").some(({ name }) => name === "notes.preview.grant")).toBe(false);
-  await expect(dispatcher.call("desktop", { requestId: randomUUID(), capability: "notes.preview.grant", input })).resolves.toMatchObject({
+  await expect(
+    dispatcher.call("desktop", { requestId: randomUUID(), capability: "notes.preview.grant", input }),
+  ).resolves.toMatchObject({
     ok: false,
     error: { code: "PERMISSION_DENIED" },
   });
-  expect(await (await call("notes.preview.grant", { ...input, subject: "supplied-by-client" })).json()).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-  expect(await (await call("notes.preview.grant", { ...input, expectedVersion: "stale" })).json()).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
-  expect(await (await call("notes.preview.grant", { ...input, resources: [privatePath] })).json()).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+  expect(await (await call("notes.preview.grant", { ...input, subject: "supplied-by-client" })).json()).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_INPUT" },
+  });
+  expect(await (await call("notes.preview.grant", { ...input, expectedVersion: "stale" })).json()).toMatchObject({
+    ok: false,
+    error: { code: "VERSION_CONFLICT" },
+  });
+  expect(await (await call("notes.preview.grant", { ...input, resources: [privatePath] })).json()).toMatchObject({
+    ok: false,
+    error: { code: "NOT_FOUND" },
+  });
   const { url } = await grant();
   const relative = (suffix: string) => new URL(suffix, origin + url);
   const html = await request(url);

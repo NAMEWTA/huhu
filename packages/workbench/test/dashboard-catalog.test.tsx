@@ -7,7 +7,9 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { DashboardCatalog } from "../src/home/DashboardCatalog.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -37,7 +39,12 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const definitions = new Map<string, HomeWidgetDefinition>([kernelHomeWidgets.focus, kernelHomeWidgets.habits].map((definition) => [homeWidgetType(definition.owner, definition.id), definition]));
+const definitions = new Map<string, HomeWidgetDefinition>(
+  [kernelHomeWidgets.focus, kernelHomeWidgets.habits].map((definition) => [
+    homeWidgetType(definition.owner, definition.id),
+    definition,
+  ]),
+);
 const focusType = homeWidgetType("kernel", "focus");
 const habitsType = homeWidgetType("kernel", "habits");
 
@@ -64,9 +71,15 @@ async function open(overrides: Partial<Parameters<typeof DashboardCatalog>[0]> =
   return props;
 }
 
-const card = (name: string) => [...container.querySelectorAll<HTMLElement>("article")].find((element) => element.getAttribute("aria-labelledby") && element.querySelector('[role="heading"][aria-level="3"]')?.textContent === name)!;
+const card = (name: string) =>
+  [...container.querySelectorAll<HTMLElement>("article")].find(
+    (element) =>
+      element.getAttribute("aria-labelledby") &&
+      element.querySelector('[role="heading"][aria-level="3"]')?.textContent === name,
+  )!;
 const trigger = (name: string) => card(name).querySelector<HTMLButtonElement>(".hu-dashboard-flip-trigger > button")!;
-const faces = (name: string) => [...card(name).querySelectorAll<HTMLElement>(".hu-dashboard-flip-face")] as [HTMLElement, HTMLElement];
+const faces = (name: string) =>
+  [...card(name).querySelectorAll<HTMLElement>(".hu-dashboard-flip-face")] as [HTMLElement, HTMLElement];
 
 test("默认显示正面；点击触发器翻到背面查看来源和推荐尺寸，只有当前面对读屏可见", async () => {
   await open();
@@ -121,7 +134,11 @@ test("点击卡片本体（正面或背面）也会翻面，添加与恢复按�
   const buttons = [...card("专注").querySelectorAll<HTMLButtonElement>("button")];
   await act(async () => buttons.find((button) => button.getAttribute("aria-label") === "恢复隐藏卡片 专注")!.click());
   expect(props.onRestore).toHaveBeenCalledTimes(1);
-  await act(async () => [...card("习惯").querySelectorAll<HTMLButtonElement>("button")].find((button) => button.getAttribute("aria-label") === "当前不可用 习惯")!.click());
+  await act(async () =>
+    [...card("习惯").querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.getAttribute("aria-label") === "当前不可用 习惯")!
+      .click(),
+  );
   expect(props.onAdd).not.toHaveBeenCalled();
   expect(card("专注").dataset["flipped"]).toBeUndefined();
   await act(async () => trigger("专注").click());
@@ -161,7 +178,9 @@ test("插件不可用时仍可翻面阅读参数，添加按钮保持禁用", as
   expect(back.hasAttribute("inert")).toBe(false);
   expect(back.textContent).toContain("推荐尺寸 3 × 2");
   expect(back.textContent).toContain("当前不可用：习惯所在的插件已停用");
-  const add = [...card("习惯").querySelectorAll<HTMLButtonElement>("button")].find((button) => button.getAttribute("aria-label") === "当前不可用 习惯")!;
+  const add = [...card("习惯").querySelectorAll<HTMLButtonElement>("button")].find(
+    (button) => button.getAttribute("aria-label") === "当前不可用 习惯",
+  )!;
   expect(add.disabled).toBe(true);
 });
 
@@ -182,7 +201,9 @@ test("翻到背面后添加与恢复隐藏卡片仍可操作", async () => {
 test("翻面时添加按钮在背面可达并添加对应定义", async () => {
   const props = await open();
   await act(async () => trigger("专注").click());
-  const add = [...card("专注").querySelectorAll<HTMLButtonElement>("button")].find((button) => button.getAttribute("aria-label") === "添加 专注")!;
+  const add = [...card("专注").querySelectorAll<HTMLButtonElement>("button")].find(
+    (button) => button.getAttribute("aria-label") === "添加 专注",
+  )!;
   expect(add.closest(".hu-dashboard-flip-face")).toBeNull();
   await act(async () => add.click());
   expect(props.onAdd).toHaveBeenCalledWith(kernelHomeWidgets.focus);

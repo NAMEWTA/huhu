@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
-import { SettingsSchema, mergeSettings, type AppearanceDensity, type DesktopWorkbenchEndpoint, type Settings } from "@huhu/contracts";
+import {
+  SettingsSchema,
+  mergeSettings,
+  type AppearanceDensity,
+  type DesktopWorkbenchEndpoint,
+  type Settings,
+} from "@huhu/contracts";
 import { MotionProvider, appearanceController } from "@huhu/ui";
 import { QueryClient, QueryClientProvider, defaultScheduler, notifyManager } from "@tanstack/react-query";
 import { act, type ReactNode } from "react";
@@ -13,7 +19,9 @@ import { t } from "../src/i18n/zh-CN.js";
 import { ThemeToggle } from "../src/shell/ShellBars.js";
 import { SettingsModule } from "../src/settings/SettingsModule.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -23,7 +31,11 @@ const fixtures = vi.hoisted(() => ({
   write: vi.fn<(vaultId: string, patch: unknown) => Promise<Settings>>(),
   engine: {
     vaultId: "a",
-    endpoint: { baseUrl: "http://appearance.test", vaultId: "a", host: { kind: "desktop", token: "fixture" } } satisfies DesktopWorkbenchEndpoint,
+    endpoint: {
+      baseUrl: "http://appearance.test",
+      vaultId: "a",
+      host: { kind: "desktop", token: "fixture" },
+    } satisfies DesktopWorkbenchEndpoint,
     call: vi.fn<(capability: string, input: { patch: unknown }) => Promise<Settings>>(),
   },
 }));
@@ -32,12 +44,18 @@ vi.mock("../src/engine-client/react.js", async () => {
   const { useQuery, useQueryClient } = await import("@tanstack/react-query");
   return {
     useEngine: () => fixtures.engine,
-    useCapability: (name: string, input: unknown) => useQuery({ queryKey: queryKey(fixtures.engine.vaultId, name, input), queryFn: () => fixtures.read(fixtures.engine.vaultId) }),
+    useCapability: (name: string, input: unknown) =>
+      useQuery({
+        queryKey: queryKey(fixtures.engine.vaultId, name, input),
+        queryFn: () => fixtures.read(fixtures.engine.vaultId),
+      }),
     useQueryClient,
   };
 });
 
-const pages: SettingsPageContribution[] = [{ id: "appearance", plugin: "kernel", title: "外观", icon: null, order: 10, component: AppearancePage }];
+const pages: SettingsPageContribution[] = [
+  { id: "appearance", plugin: "kernel", title: "外观", icon: null, order: 10, component: AppearancePage },
+];
 const defaults = SettingsSchema.parse({});
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -92,7 +110,11 @@ function mount() {
 }
 
 const densityTab = (density: AppearanceDensity) =>
-  [...container.querySelectorAll<HTMLButtonElement>(`[role="tablist"][aria-label="${t.settings.density}"] [role="tab"]`)].find((button) => button.textContent?.trim() === t.settings.densityOptions[density])!;
+  [
+    ...container.querySelectorAll<HTMLButtonElement>(
+      `[role="tablist"][aria-label="${t.settings.density}"] [role="tab"]`,
+    ),
+  ].find((button) => button.textContent?.trim() === t.settings.densityOptions[density])!;
 const selected = (button: HTMLButtonElement) => button.getAttribute("aria-selected") === "true";
 const status = () => container.querySelector('[role="status"].shell-appearance-density-status')?.textContent;
 const appliedDensity = () => document.documentElement.dataset["density"];
@@ -137,7 +159,9 @@ test("四张预览随系统明暗更新，显式模式和当前焦点不受系�
   await changeMode(true);
   expect(samples().map((sample) => sample.dataset["mode"])).toEqual(Array(4).fill("dark"));
   expect(document.activeElement).toBe(card);
-  const light = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent?.trim() === t.settings.modeLight)!;
+  const light = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+    (tab) => tab.textContent?.trim() === t.settings.modeLight,
+  )!;
   await act(async () => light.click());
   await changeMode(false);
   await changeMode(true);
@@ -147,7 +171,9 @@ test("四张预览随系统明暗更新，显式模式和当前焦点不受系�
 });
 
 test("写入失败回到已保存档位，保持焦点并提示原因，重试成功后应用", async () => {
-  fixtures.write.mockRejectedValueOnce(new Error("当前 Vault 只读")).mockImplementation(async (vault, patch) => persist(vault, patch));
+  fixtures.write
+    .mockRejectedValueOnce(new Error("当前 Vault 只读"))
+    .mockImplementation(async (vault, patch) => persist(vault, patch));
   await mount();
   expect(selected(densityTab("default"))).toBe(true);
   await choose("touch");
@@ -172,7 +198,10 @@ test("保存回执赶上设置刷新时，保留正在操作的单选和焦点",
   const compact = densityTab("compact");
   await choose("compact");
   await act(async () => {
-    void invalidateForEvent(queries, "a", { type: "entity.changed", payload: { kind: "settings", id: "settings", op: "updated" } });
+    void invalidateForEvent(queries, "a", {
+      type: "entity.changed",
+      payload: { kind: "settings", id: "settings", op: "updated" },
+    });
   });
   expect(fixtures.read).toHaveBeenCalled();
   const saved = persist("a", { appearance: { density: "compact" } });

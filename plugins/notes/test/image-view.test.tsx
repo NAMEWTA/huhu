@@ -9,7 +9,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ImageView } from "../src/ui/viewers/ImageAndUnknown.js";
 
 // Use the repository's desktop renderer without adding a second renderer dependency to Notes.
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -17,7 +19,14 @@ const ok = (data: unknown) => Response.json({ ok: true, data });
 const fail = (message: string) => Response.json({ ok: false, error: { code: "INTERNAL", message } });
 const MIB = 1024 * 1024;
 const png = (tag: string) => "data:image/png;base64," + tag;
-const entry = (name: string, size = 100, extra: Record<string, unknown> = {}) => ({ name, path: "shots/" + name, kind: "file", size, mtimeMs: 7, ...extra });
+const entry = (name: string, size = 100, extra: Record<string, unknown> = {}) => ({
+  name,
+  path: "shots/" + name,
+  kind: "file",
+  size,
+  mtimeMs: 7,
+  ...extra,
+});
 
 type Call = { capability: string; input: Record<string, unknown> };
 type Handler = (input: Record<string, unknown>) => Response | Promise<Response>;
@@ -51,7 +60,11 @@ beforeEach(() => {
     },
   );
   reduced = false;
-  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce") ? reduced : false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("reduce") ? reduced : false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
       this.setAttribute("open", "");
@@ -99,7 +112,18 @@ beforeEach(() => {
 
 function view(path = "shots/a.png", vault = vaultName, size = 100) {
   return (
-    <EngineProvider endpoint={{ baseUrl: "http://notes-image.test", vaultId: vault, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}>
+    <EngineProvider
+      endpoint={{
+        baseUrl: "http://notes-image.test",
+        vaultId: vault,
+        host: {
+          kind: "browser" as const,
+          sessionId: "test-session",
+          draftScopeId: "test-draft-scope",
+          generation: "test-generation",
+        },
+      }}
+    >
       <MotionProvider preference={reduced ? "reduced" : "full"}>
         <ImageView key={vault + path} path={path} ext="png" size={size} mtimeMs={7} onOpenFile={opened} />
       </MotionProvider>
@@ -108,7 +132,10 @@ function view(path = "shots/a.png", vault = vaultName, size = 100) {
 }
 const show = (node: ReactNode) => act(() => root.render(node));
 const cover = () => container.querySelector<HTMLImageElement>('img[data-testid="file-image"]');
-const button = (name: string) => [...container.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === name || item.getAttribute("aria-label") === name)!;
+const button = (name: string) =>
+  [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+    (item) => item.textContent === name || item.getAttribute("aria-label") === name,
+  )!;
 const tiles = () => [...container.querySelectorAll<HTMLButtonElement>("[data-image-tile]")];
 const tile = (name: string) => tiles().find((item) => item.dataset.imagePath === "shots/" + name)!;
 const detailPane = () => container.querySelector<HTMLElement>(".hu-collapsible-header")!.parentElement!;
@@ -178,7 +205,10 @@ it("drops an older answer that arrives before the newer one as well", async () =
 
 it("drops the answer of the previous vault after switching vaults", async () => {
   const oldVault = deferred<Response>();
-  handlers["vault.readBinary"] = () => (calls.filter((call) => call.capability === "vault.readBinary").length === 1 ? oldVault.promise : ok({ base64: "NEWV" }));
+  handlers["vault.readBinary"] = () =>
+    calls.filter((call) => call.capability === "vault.readBinary").length === 1
+      ? oldVault.promise
+      : ok({ base64: "NEWV" });
   await show(view("shots/a.png", "vault-one"));
   await show(view("shots/a.png", "vault-two"));
   await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("NEWV")));
@@ -235,7 +265,14 @@ async function openCatalog(listing: unknown[], reads: Record<string, Handler | s
 }
 
 it("goes back to a catalog of the images next to this one and puts focus on its own thumbnail", async () => {
-  await openCatalog([entry("b.png"), entry("a.png"), entry("notes.md"), { name: "sub", path: "shots/sub", kind: "dir" }, entry("secret.png", 10, { protected: "git" }), entry("c.jpg")]);
+  await openCatalog([
+    entry("b.png"),
+    entry("a.png"),
+    entry("notes.md"),
+    { name: "sub", path: "shots/sub", kind: "dir" },
+    entry("secret.png", 10, { protected: "git" }),
+    entry("c.jpg"),
+  ]);
   expect(tiles().map((item) => item.dataset.imagePath)).toEqual(["shots/a.png", "shots/b.png", "shots/c.jpg"]);
   expect(calls.find((call) => call.capability === "vault.list")!.input).toMatchObject({ dir: "shots" });
   expect(detailPane().hidden).toBe(true);
@@ -245,7 +282,9 @@ it("goes back to a catalog of the images next to this one and puts focus on its 
 });
 
 it("keeps a stable, readable end state for images that are too large, have no thumbnail or cannot be read", async () => {
-  await openCatalog([entry("a.png"), entry("huge.png", 11 * MIB), entry("big.png", 3 * MIB), entry("gone.png")], { "shots/gone.png": () => fail("读取失败") });
+  await openCatalog([entry("a.png"), entry("huge.png", 11 * MIB), entry("big.png", 3 * MIB), entry("gone.png")], {
+    "shots/gone.png": () => fail("读取失败"),
+  });
   await waitFor(() => expect(tile("gone.png").textContent).toContain("无法读取"));
   expect(tile("huge.png").getAttribute("aria-disabled")).toBe("true");
   expect(tile("huge.png").textContent).toContain("超过 10 MiB，不在应用内预览");
@@ -291,7 +330,9 @@ it("shows a readable error, keeps the way back and disables the original when th
   await waitFor(() => expect(cover()).not.toBeNull());
   await act(async () => cover()!.dispatchEvent(new Event("error")));
   expect(cover()).toBeNull();
-  expect(container.querySelector('[data-testid="file-image-error"] [role="alert"]')?.textContent).toBe("无法显示这张图片：文件已损坏或格式不受支持。");
+  expect(container.querySelector('[data-testid="file-image-error"] [role="alert"]')?.textContent).toBe(
+    "无法显示这张图片：文件已损坏或格式不受支持。",
+  );
   expect(button("查看原图").disabled).toBe(true);
   expect(button("返回图片目录").disabled).toBe(false);
   // Opening another picture is not blocked by the earlier failure.
@@ -307,7 +348,11 @@ it("reports a catalog that cannot be listed and still lets the user get back to 
   await show(view());
   await waitFor(() => expect(cover()).not.toBeNull());
   await act(async () => button("返回图片目录").click());
-  await waitFor(() => expect(container.querySelector('[data-testid="image-catalog"] [role="alert"]')?.textContent).toContain("目录不可读"));
+  await waitFor(() =>
+    expect(container.querySelector('[data-testid="image-catalog"] [role="alert"]')?.textContent).toContain(
+      "目录不可读",
+    ),
+  );
 });
 
 it("opens its own thumbnail back into the detail and another image through the tab opener", async () => {
@@ -325,7 +370,8 @@ it("opens its own thumbnail back into the detail and another image through the t
 });
 
 it("reuses the thumbnail that was already decoded as the cover of the next open while the real read is pending", async () => {
-  handlers["vault.readBinary"] = (input) => (input.path === "shots/b.png" ? new Promise<Response>(() => undefined) : ok({ base64: "THMB" }));
+  handlers["vault.readBinary"] = (input) =>
+    input.path === "shots/b.png" ? new Promise<Response>(() => undefined) : ok({ base64: "THMB" });
   handlers["vault.list"] = () => ok({ entries: [entry("a.png"), entry("b.png")] });
   await show(view("shots/a.png"));
   await act(async () => button("返回图片目录").click());
@@ -343,14 +389,20 @@ function fakeViewTransitions() {
   const started: { names: (string | undefined)[]; finish(): void }[] = [];
   Object.defineProperty(HTMLImageElement.prototype, "complete", { configurable: true, get: () => true });
   Object.defineProperty(HTMLImageElement.prototype, "naturalWidth", { configurable: true, get: () => 640 });
-  HTMLElement.prototype.getBoundingClientRect = () => ({ width: 100, height: 80, top: 0, left: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON() {} }) as DOMRect;
+  HTMLElement.prototype.getBoundingClientRect = () =>
+    ({ width: 100, height: 80, top: 0, left: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON() {} }) as DOMRect;
   Object.assign(document, {
     startViewTransition(callback: () => Promise<void>) {
       const finished = deferred<void>();
       const record = { names: [] as (string | undefined)[], finish: () => finished.resolve() };
       started.push(record);
       const update = Promise.resolve().then(() => callback());
-      return { ready: Promise.resolve(), finished: finished.promise, updateCallbackDone: update, skipTransition: () => finished.resolve() };
+      return {
+        ready: Promise.resolve(),
+        finished: finished.promise,
+        updateCallbackDone: update,
+        skipTransition: () => finished.resolve(),
+      };
     },
   });
   return started;

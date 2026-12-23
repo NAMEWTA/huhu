@@ -38,7 +38,12 @@ export const PublicHostView = z.strictObject({
 type Files = HuhuApi["vault"]["files"];
 
 export function externalSshOwner({ caller, subject, session }: CapabilityContext): string {
-  if (!subject || (caller !== "cli" && caller !== "mcp" && caller !== "http") || (caller === "http" && caller === subject) || (caller === "mcp" && !session)) {
+  if (
+    !subject ||
+    (caller !== "cli" && caller !== "mcp" && caller !== "http") ||
+    (caller === "http" && caller === subject) ||
+    (caller === "mcp" && !session)
+  ) {
     throw errors.permissionDenied("SSH 外部资源");
   }
   return JSON.stringify([caller, subject]);
@@ -77,7 +82,11 @@ export function authorizedResourceRoute(files: Files, context: CapabilityContext
   return { chain, view: resourceView(chain, proxyVersion(files, chain)) };
 }
 
-export function readBoundRoute(files: Files, context: CapabilityContext, { hostId, routeRevision }: Pick<z.infer<typeof ResourceHost>, "hostId" | "routeRevision">): ManagedHost[] {
+export function readBoundRoute(
+  files: Files,
+  context: CapabilityContext,
+  { hostId, routeRevision }: Pick<z.infer<typeof ResourceHost>, "hostId" | "routeRevision">,
+): ManagedHost[] {
   const route = authorizedResourceRoute(files, context, hostId);
   if (route.view.routeRevision !== routeRevision) throw errors.versionConflict(route.view.routeRevision);
   return route.chain;
@@ -96,9 +105,13 @@ export function readPortableHosts(files: Files, ids?: ReadonlySet<string>): Mana
       if ((ids && !ids.has(id)) || !OwnedHostId.safeParse(id).success) return [];
       const { format: _format, authKind, ...profile } = row.definition;
       const required = purposes[authKind];
-      const authState: ManagedHost["authState"] = Object.fromEntries(required.map((purpose) => [purpose, row.configured.includes(purpose) ? "configured" : "unconfigured"]));
+      const authState: ManagedHost["authState"] = Object.fromEntries(
+        required.map((purpose) => [purpose, row.configured.includes(purpose) ? "configured" : "unconfigured"]),
+      );
       const configured = required.every((purpose) => purpose === "passphrase" || row.configured.includes(purpose));
-      return [{ ...profile, id, revision: row.revision, auth: { kind: authKind, source: "ssh" }, authState, configured }];
+      return [
+        { ...profile, id, revision: row.revision, auth: { kind: authKind, source: "ssh" }, authState, configured },
+      ];
     });
   } catch (error) {
     if (error instanceof CredentialError) throw errors.invalidInput("SSH 可移植配置无法读取");
@@ -121,7 +134,11 @@ function proxyVersion(files: Files, chain: readonly ManagedHost[]) {
 
 type VisibleSshRoute = ResourceHost & { user: string; targetIdentity: string; connectionIdentity: string };
 
-export function boundSshRoutes(files: Files, context: CapabilityContext, bindings: readonly z.infer<typeof RouteBinding>[]) {
+export function boundSshRoutes(
+  files: Files,
+  context: CapabilityContext,
+  bindings: readonly z.infer<typeof RouteBinding>[],
+) {
   const visible = visibleSshRoutes(files, context);
   const routes = new Map<string, VisibleSshRoute>();
   for (const { hostId, routeRevision } of bindings) {
@@ -143,7 +160,12 @@ export function visibleSshRoutes(files: Files, context: CapabilityContext): Read
       const chain = routeForHost(hosts, id);
       const targetIdentity = workspaceTarget(chain);
       const version = proxyVersion(files, chain);
-      routes.set(id, { ...resourceView(chain, version, targetIdentity), user: chain.at(-1)!.user, targetIdentity, connectionIdentity: connectionIdentity(chain, version) });
+      routes.set(id, {
+        ...resourceView(chain, version, targetIdentity),
+        user: chain.at(-1)!.user,
+        targetIdentity,
+        connectionIdentity: connectionIdentity(chain, version),
+      });
     } catch (error) {
       // Deleted, ungranted or invalid hops make the whole route unavailable.
       if (!(error instanceof HuhuError) || (error.code !== "NOT_FOUND" && error.code !== "INVALID_INPUT")) throw error;
@@ -152,11 +174,27 @@ export function visibleSshRoutes(files: Files, context: CapabilityContext): Read
   return routes;
 }
 
-function resourceView(chain: readonly ManagedHost[], version: string | undefined, targetIdentity = workspaceTarget(chain)): ResourceHost {
+function resourceView(
+  chain: readonly ManagedHost[],
+  version: string | undefined,
+  targetIdentity = workspaceTarget(chain),
+): ResourceHost {
   const resourceRoute = chain.map(({ id, revision, host, port }) => ({ hostId: id, revision, host, port }));
   const boundRevision = createHash("sha256")
-    .update(JSON.stringify([targetIdentity, chain.map(({ revision, configId }) => [revision, configId]), ...(version === undefined ? [] : [version])]))
+    .update(
+      JSON.stringify([
+        targetIdentity,
+        chain.map(({ revision, configId }) => [revision, configId]),
+        ...(version === undefined ? [] : [version]),
+      ]),
+    )
     .digest("hex");
   const target = chain.at(-1)!;
-  return { ...resourceRoute.at(-1)!, name: target.name, authKind: target.auth.kind, routeRevision: boundRevision, route: resourceRoute };
+  return {
+    ...resourceRoute.at(-1)!,
+    name: target.name,
+    authKind: target.auth.kind,
+    routeRevision: boundRevision,
+    route: resourceRoute,
+  };
 }

@@ -5,11 +5,14 @@ interface BridgeDoc {
   emit(event: string, args: unknown[]): void;
   getText(name: string): { toString(): string };
 }
-type EditorElement = HTMLElement & { editor?: { extensionManager: { extensions: { name: string; options: { document?: BridgeDoc } }[] } } };
+type EditorElement = HTMLElement & {
+  editor?: { extensionManager: { extensions: { name: string; options: { document?: BridgeDoc } }[] } };
+};
 
 export async function holdBridgeTimers(prose: Locator) {
   await prose.evaluate((element: EditorElement) => {
-    const doc = element.editor?.extensionManager.extensions.find((entry) => entry.name === "collaboration")?.options.document;
+    const doc = element.editor?.extensionManager.extensions.find((entry) => entry.name === "collaboration")?.options
+      .document;
     if (!doc) throw new Error("未挂载协作编辑器");
     const emit = doc.emit.bind(doc);
     let inside = false;
@@ -22,7 +25,8 @@ export async function holdBridgeTimers(prose: Locator) {
       inside = true;
       // 只影响当前 Y.Doc 内的实际桥调度。首笔测成慢结算，后续计时器等显式 flush。
       performance.now = () => (elapsed += 50);
-      browser.setTimeout = (callback, ms, ...inputs) => timeout(callback, ms !== undefined && ms >= 100 && ms <= 1500 ? 60_000 : ms, ...inputs);
+      browser.setTimeout = (callback, ms, ...inputs) =>
+        timeout(callback, ms !== undefined && ms >= 100 && ms <= 1500 ? 60_000 : ms, ...inputs);
       try {
         emit(event, args);
       } finally {
@@ -34,7 +38,8 @@ export async function holdBridgeTimers(prose: Locator) {
   });
   return () =>
     prose.evaluate((element: EditorElement) => {
-      const doc = element.editor?.extensionManager.extensions.find((entry) => entry.name === "collaboration")?.options.document;
+      const doc = element.editor?.extensionManager.extensions.find((entry) => entry.name === "collaboration")?.options
+        .document;
       if (!doc) throw new Error("未挂载协作编辑器");
       return doc.getText("source").toString();
     });
@@ -54,14 +59,18 @@ export async function engineReady(page: Page): Promise<void> {
         resources: performance.getEntriesByType("resource").map(({ name, duration }) => ({ name, duration })),
       }))
       .catch((failure: unknown) => ({ unavailable: String(failure) }));
-    await test.info().attach("engine-ready-failure", { body: JSON.stringify(document), contentType: "application/json" });
+    await test
+      .info()
+      .attach("engine-ready-failure", { body: JSON.stringify(document), contentType: "application/json" });
     throw error;
   }
 }
 
 export async function waitForVaultSwitch(page: Page, target: string): Promise<void> {
   try {
-    await expect.poll(() => page.evaluate(async () => (await window.huhuHost.vault?.state())?.path), { timeout: 20_000 }).toBe(target);
+    await expect
+      .poll(() => page.evaluate(async () => (await window.huhuHost.vault?.state())?.path), { timeout: 20_000 })
+      .toBe(target);
   } catch (error) {
     const status = await page.evaluate(() => {
       const menu = document.querySelector('[data-testid="vault-menu"]');
@@ -80,15 +89,30 @@ export async function waitForVaultSwitch(page: Page, target: string): Promise<vo
   await engineReady(page);
 }
 
-export async function call<T>(page: Page, capability: string, input: object, intentKey?: string, requestTimeoutMs?: number): Promise<T> {
+export async function call<T>(
+  page: Page,
+  capability: string,
+  input: object,
+  intentKey?: string,
+  requestTimeoutMs?: number,
+): Promise<T> {
   return page.evaluate(
     async ({ capability, input, intentKey, requestTimeoutMs }) => {
       const endpoint = await window.huhuHost?.engine();
       const signal = requestTimeoutMs === undefined ? undefined : AbortSignal.timeout(requestTimeoutMs);
       const res = await fetch(`${endpoint?.baseUrl ?? ""}/api/v1/call`, {
         method: "POST",
-        headers: { ...(endpoint?.host.token && { authorization: `Bearer ${endpoint.host.token}` }), "content-type": "application/json" },
-        body: JSON.stringify({ capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID(), intentKey }),
+        headers: {
+          ...(endpoint?.host.token && { authorization: `Bearer ${endpoint.host.token}` }),
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          capability,
+          input,
+          requestId: crypto.randomUUID(),
+          idempotencyKey: crypto.randomUUID(),
+          intentKey,
+        }),
         ...(signal && { signal }),
       });
       const result = await res.json();

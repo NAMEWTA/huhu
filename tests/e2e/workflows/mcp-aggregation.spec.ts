@@ -8,7 +8,12 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { newId } from "../../../packages/contracts/src/ids.js";
 import type { KnowledgeCapabilityOutput } from "../../../packages/contracts/src/knowledge-capabilities.js";
-import { mcpRequest, mcpRpc, openMcpSession, openRecoverableMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
+import {
+  mcpRequest,
+  mcpRpc,
+  openMcpSession,
+  openRecoverableMcpSession,
+} from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { localUpstream } from "../../../plugins/mcp/test/fixtures/mcp-upstream.js";
 import { loopbackOAuth } from "../../../plugins/mcp/test/fixtures/mcp-oauth.js";
 import { openApp, root, rmTree, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
@@ -19,7 +24,11 @@ import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/co
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
 type Source = { sourceId: string; revision: number; enabled: boolean; namespace: string };
-type Catalog = { policyRevision: number; catalogRevision: number; entries: { sourceId: string; upstreamIdentity: string; publicKey: string }[] };
+type Catalog = {
+  policyRevision: number;
+  catalogRevision: number;
+  entries: { sourceId: string; upstreamIdentity: string; publicKey: string }[];
+};
 const stdioFixture = path.resolve(import.meta.dirname, "../../fixtures/mcp-stdio.cjs");
 
 async function openMcp(page: Page) {
@@ -47,7 +56,13 @@ async function fromWorkbench<T>(page: Page, name: string, input: object): Promis
 
 const sourceRef = (source: Source) => ({ sourceId: source.sourceId, expectedRevision: source.revision });
 
-async function publication(page: Page, catalog: Catalog, sourceId: string, upstreamIdentity: string, selected: boolean) {
+async function publication(
+  page: Page,
+  catalog: Catalog,
+  sourceId: string,
+  upstreamIdentity: string,
+  selected: boolean,
+) {
   await fromWorkbench(page, "mcp.policy.update", {
     expectedCatalogRevision: catalog.catalogRevision,
     expectedPolicyRevision: catalog.policyRevision,
@@ -103,12 +118,17 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
     await expect(policy.locator('[data-cap="notes.read"]')).toContainText("服务已关闭");
 
     await call(page, "gateway.mcp.update", { enabled: true });
-    const { token } = await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "UX14 fixture" });
+    const { token } = await call<{ token: string }>(page, "access.keys.create", {
+      purpose: "tool",
+      name: "UX14 fixture",
+    });
     const rpc = await openClient(page, token);
     const { result: listed } = await rpc("tools/list");
     const cached = listed.tools.find(({ name }: { name: string }) => name === "notes_list");
     expect(cached).toBeDefined();
-    expect((await rpc("tools/call", { name: cached.name, arguments: {} })).result.structuredContent.data).toEqual(expect.any(Array));
+    expect((await rpc("tools/call", { name: cached.name, arguments: {} })).result.structuredContent.data).toEqual(
+      expect.any(Array),
+    );
 
     const access = await createWebAccess(page, await startLocalHost(page), "MCP 功能");
     browser = await chromium.launch();
@@ -141,10 +161,22 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
     expect(JSON.parse(denied.content[0].text)).toMatchObject({ code: "CAPABILITY_NOT_EXPOSED" });
     expect((await rpc("tools/list")).result.tools).not.toContainEqual(expect.objectContaining({ name: cached.name }));
 
-    const host = await call<{ hostId: string }>(page, "ssh.hosts.configure", { name: "UX14 撤销主机", host: "ssh-fixture.invalid", user: "fixture", authKind: "agent", expectedRevision: null });
+    const host = await call<{ hostId: string }>(page, "ssh.hosts.configure", {
+      name: "UX14 撤销主机",
+      host: "ssh-fixture.invalid",
+      user: "fixture",
+      authKind: "agent",
+      expectedRevision: null,
+    });
     const resources = { "ssh.hosts": [host.hostId] };
-    const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", { resources });
-    await call(page, "gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
+    const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", {
+      resources,
+    });
+    await call(page, "gateway.policy.update", {
+      resources,
+      expectedRevision: preview.revision,
+      catalogRevision: preview.catalogRevision,
+    });
     expect(await call(page, "gateway.get", {})).toMatchObject({ toolAccess: { resources } });
     await call(page, "plugins.setEnabled", { id: "ssh", enabled: false });
     await filter.fill("ssh.hosts.list");
@@ -162,11 +194,15 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
     await expect(unavailableHost).toHaveCount(0);
     expect(await call(page, "gateway.get", {})).toMatchObject({ toolAccess: { resources: { "ssh.hosts": [] } } });
 
-    expect(await page.evaluate((location) => window.huhuHost.vault.open(location, { kind: "open", readOnly: true }), vault)).toMatchObject({ ok: true });
+    expect(
+      await page.evaluate((location) => window.huhuHost.vault.open(location, { kind: "open", readOnly: true }), vault),
+    ).toMatchObject({ ok: true });
     await page.reload();
     await openMcp(page);
     await page.getByRole("tab", { name: "工具目录", exact: true }).click();
-    await expect(policy.getByRole("status").filter({ hasText: "资料库以只读方式打开，可以查看已有授权。" })).toBeVisible();
+    await expect(
+      policy.getByRole("status").filter({ hasText: "资料库以只读方式打开，可以查看已有授权。" }),
+    ).toBeVisible();
     await filter.fill("notes.list");
     await expect(policy.getByRole("switch", { name: "暴露 notes.list" })).toBeDisabled();
   } finally {
@@ -200,7 +236,12 @@ test("U08 统一目录多选来源与状态，开关失败回滚，混合批量�
       const source = await call<Source>(page, "mcp.sources.create", {
         displayName: `U08 来源 ${index}`,
         namespace: `u08_fixture_${index}`,
-        configuration: { transport: "streamable-http", url: upstream.url, headers: {}, authentication: { kind: "none" } },
+        configuration: {
+          transport: "streamable-http",
+          url: upstream.url,
+          headers: {},
+          authentication: { kind: "none" },
+        },
       });
       const enabled = await call<Source>(page, "mcp.sources.setEnabled", { ...sourceRef(source), enabled: true });
       await call(page, "mcp.sources.check", sourceRef(enabled));
@@ -208,8 +249,21 @@ test("U08 统一目录多选来源与状态，开关失败回滚，混合批量�
     }
     const first = await addSource(1);
     const cli = path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
-    const readCliCatalog = () => promisify(execFile)(process.execPath, [cli, "call", "mcp.catalog.list", "--vault", vault, "--input-json", JSON.stringify({ sourceId: first.sourceId }), "--json"]);
-    await expect(readCliCatalog()).rejects.toMatchObject({ code: 1, stdout: expect.stringContaining('"code":"CAPABILITY_NOT_EXPOSED"') });
+    const readCliCatalog = () =>
+      promisify(execFile)(process.execPath, [
+        cli,
+        "call",
+        "mcp.catalog.list",
+        "--vault",
+        vault,
+        "--input-json",
+        JSON.stringify({ sourceId: first.sourceId }),
+        "--json",
+      ]);
+    await expect(readCliCatalog()).rejects.toMatchObject({
+      code: 1,
+      stdout: expect.stringContaining('"code":"CAPABILITY_NOT_EXPOSED"'),
+    });
     await call(page, "gateway.update", { capability: "mcp.catalog.list", exposed: true });
     await filter.fill("u08_fixture");
     await expect(directory.getByTestId("cap-row")).toHaveCount(1);
@@ -285,12 +339,20 @@ test("U08 统一目录多选来源与状态，开关失败回滚，混合批量�
     const token = await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "U08 fixture" });
     await call(page, "gateway.mcp.update", { enabled: true });
     const rpc = await openClient(page, token.token);
-    const listed = async (): Promise<string[]> => (await rpc("tools/list")).result.tools.map(({ name }: { name: string }) => name);
+    const listed = async (): Promise<string[]> =>
+      (await rpc("tools/list")).result.tools.map(({ name }: { name: string }) => name);
     expect(await listed()).toEqual(expect.arrayContaining(["notes_list", "u08_fixture_1__echo"]));
     expect(await listed()).not.toContain("u08_fixture_2__echo");
 
     const { stdout } = await readCliCatalog();
-    expect(JSON.parse(stdout)).toMatchObject({ ok: true, data: { entries: expect.arrayContaining([expect.objectContaining({ publicKey: "u08_fixture_1__echo", selected: true })]) } });
+    expect(JSON.parse(stdout)).toMatchObject({
+      ok: true,
+      data: {
+        entries: expect.arrayContaining([
+          expect.objectContaining({ publicKey: "u08_fixture_1__echo", selected: true }),
+        ]),
+      },
+    });
 
     await panel.getByRole("button", { name: "撤销", exact: true }).click();
     await page.getByRole("dialog", { name: "撤销批量操作" }).getByRole("button", { name: "保存选择" }).click();
@@ -321,12 +383,31 @@ test("U08 网关工具写入与独立 SSH 授权保留知识资源组", async ()
     const knowledge = await call<KnowledgeCapabilityOutput<"knowledge.policy.read">>(page, "knowledge.policy.read", {});
     const grants = [{ subject: "cli", scope, purposes: ["recall"] }];
     const vaultRule = { path: "Docs", scope, permissions: { recall: true } };
-    expect(await call(page, "knowledge.policy.update", { expectedRevision: knowledge.revision, grants, vaultRule })).toMatchObject({ grants, vaultRules: [vaultRule] });
-    const host = await call<{ hostId: string }>(page, "ssh.hosts.configure", { name: "U08 主机夹具", host: "ssh-fixture.invalid", user: "fixture", authKind: "agent", expectedRevision: null });
+    expect(
+      await call(page, "knowledge.policy.update", { expectedRevision: knowledge.revision, grants, vaultRule }),
+    ).toMatchObject({ grants, vaultRules: [vaultRule] });
+    const host = await call<{ hostId: string }>(page, "ssh.hosts.configure", {
+      name: "U08 主机夹具",
+      host: "ssh-fixture.invalid",
+      user: "fixture",
+      authKind: "agent",
+      expectedRevision: null,
+    });
     const resources = { "knowledge.scopes": [scope.scopeId] };
-    const policy = () => call<{ toolAccess: { revision: number; choices: Record<string, boolean>; resources: Record<string, string[]> } }>(page, "gateway.get", {});
-    const seedPreview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", { resources });
-    await call(page, "gateway.policy.update", { resources, expectedRevision: seedPreview.revision, catalogRevision: seedPreview.catalogRevision });
+    const policy = () =>
+      call<{ toolAccess: { revision: number; choices: Record<string, boolean>; resources: Record<string, string[]> } }>(
+        page,
+        "gateway.get",
+        {},
+      );
+    const seedPreview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", {
+      resources,
+    });
+    await call(page, "gateway.policy.update", {
+      resources,
+      expectedRevision: seedPreview.revision,
+      catalogRevision: seedPreview.catalogRevision,
+    });
     const hosts = page.getByRole("form", { name: "允许外部工具访问的 SSH 主机" });
     const tools = page.getByRole("table", { name: "MCP 能力目录" });
 
@@ -334,7 +415,9 @@ test("U08 网关工具写入与独立 SSH 授权保留知识资源组", async ()
     await hostCheckbox.check();
     await hosts.getByRole("button", { name: "保存主机授权" }).click();
     await expect(hosts.getByRole("status")).toContainText("已保存 SSH 主机授权");
-    expect(await policy()).toMatchObject({ toolAccess: { revision: seedPreview.revision + 2, resources: { ...resources, "ssh.hosts": [host.hostId] } } });
+    expect(await policy()).toMatchObject({
+      toolAccess: { revision: seedPreview.revision + 2, resources: { ...resources, "ssh.hosts": [host.hostId] } },
+    });
     await page.getByRole("tab", { name: "工具目录", exact: true }).click();
     await expect(tools).toBeVisible();
     await expect(tools.getByText("U08 主机夹具")).toHaveCount(0);
@@ -343,12 +426,24 @@ test("U08 网关工具写入与独立 SSH 授权保留知识资源组", async ()
     await toggle.click();
     await expect(toggle).toBeChecked();
     await expect(toggle).toBeEnabled();
-    expect(await policy()).toMatchObject({ toolAccess: { revision: seedPreview.revision + 3, choices: { "notes.list": true }, resources: { ...resources, "ssh.hosts": [host.hostId] } } });
+    expect(await policy()).toMatchObject({
+      toolAccess: {
+        revision: seedPreview.revision + 3,
+        choices: { "notes.list": true },
+        resources: { ...resources, "ssh.hosts": [host.hostId] },
+      },
+    });
     await page.getByRole("tab", { name: "服务与策略", exact: true }).click();
     await hostCheckbox.uncheck();
     await hosts.getByRole("button", { name: "保存主机授权" }).click();
     await expect(hosts.getByRole("status")).toContainText("已保存 SSH 主机授权");
-    expect(await policy()).toMatchObject({ toolAccess: { revision: seedPreview.revision + 4, choices: { "notes.list": true }, resources: { ...resources, "ssh.hosts": [] } } });
+    expect(await policy()).toMatchObject({
+      toolAccess: {
+        revision: seedPreview.revision + 4,
+        choices: { "notes.list": true },
+        resources: { ...resources, "ssh.hosts": [] },
+      },
+    });
   } finally {
     await close();
   }
@@ -371,9 +466,16 @@ test("P1 Gateway 添加本地 stdio、检查并开放 echo，重开 Vault 后公
       configuration: { transport: "stdio", command: process.execPath, args: [stdioFixture, journal], environment: {} },
     });
     expect(source.enabled).toBe(false);
-    const { configurationFingerprint } = await fromWorkbench<{ configurationFingerprint: string }>(page, "mcp.executionApproval.preview", sourceRef(source));
+    const { configurationFingerprint } = await fromWorkbench<{ configurationFingerprint: string }>(
+      page,
+      "mcp.executionApproval.preview",
+      sourceRef(source),
+    );
     await fromWorkbench(page, "mcp.executionApproval.confirm", { ...sourceRef(source), configurationFingerprint });
-    expect(await fromWorkbench(page, "mcp.sources.check", sourceRef(source))).toMatchObject({ state: "ready", toolCount: 1 });
+    expect(await fromWorkbench(page, "mcp.sources.check", sourceRef(source))).toMatchObject({
+      state: "ready",
+      toolCount: 1,
+    });
     expect(events(journal).map(({ type }) => type)).toEqual(["start"]);
     const catalog = await fromWorkbench<Catalog>(page, "mcp.catalog.list", { sourceId: source.sourceId });
     expect(catalog.entries).toMatchObject([{ publicKey: "e2e_repo__echo" }]);
@@ -383,17 +485,32 @@ test("P1 Gateway 添加本地 stdio、检查并开放 echo，重开 Vault 后公
     await call(page, "gateway.mcp.update", { enabled: true });
     const { token } = await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "MCP E2E" });
     const rpc = await openClient(page, token);
-    expect((await rpc("tools/list")).result.tools).toEqual(expect.arrayContaining([expect.objectContaining({ name: "vault_info" }), expect.objectContaining({ name: "e2e_repo__echo" })]));
-    expect((await rpc("tools/call", { name: "e2e_repo__echo", arguments: { value: "round trip" } })).result.structuredContent).toEqual({ value: "round trip" });
-    expect(events(journal).filter(({ type }) => type === "call")).toMatchObject([{ name: "echo", args: { value: "round trip" } }]);
+    expect((await rpc("tools/list")).result.tools).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "vault_info" }),
+        expect.objectContaining({ name: "e2e_repo__echo" }),
+      ]),
+    );
+    expect(
+      (await rpc("tools/call", { name: "e2e_repo__echo", arguments: { value: "round trip" } })).result
+        .structuredContent,
+    ).toEqual({ value: "round trip" });
+    expect(events(journal).filter(({ type }) => type === "call")).toMatchObject([
+      { name: "echo", args: { value: "round trip" } },
+    ]);
 
     await app.close();
     app = await launch(vault);
     page = await app.firstWindow();
     await openMcp(page);
-    expect(await fromWorkbench(page, "mcp.sources.get", { sourceId: source.sourceId })).toMatchObject({ source: { enabled: true, namespace: "e2e_repo" }, approved: true });
+    expect(await fromWorkbench(page, "mcp.sources.get", { sourceId: source.sourceId })).toMatchObject({
+      source: { enabled: true, namespace: "e2e_repo" },
+      approved: true,
+    });
     const reopened = await openClient(page, token);
-    expect((await reopened("tools/list")).result.tools).toContainEqual(expect.objectContaining({ name: "e2e_repo__echo" }));
+    expect((await reopened("tools/list")).result.tools).toContainEqual(
+      expect.objectContaining({ name: "e2e_repo__echo" }),
+    );
   } finally {
     await app?.close().catch(() => undefined);
     rmTree(sandbox);
@@ -413,10 +530,19 @@ test("关闭发布后短检结束即回收，停插件和切库无旧连接", as
       const created = await fromWorkbench<Source>(page, "mcp.sources.create", {
         displayName: namespace,
         namespace,
-        configuration: { transport: "stdio", command: process.execPath, args: [stdioFixture, journal, definition], environment: {} },
+        configuration: {
+          transport: "stdio",
+          command: process.execPath,
+          args: [stdioFixture, journal, definition],
+          environment: {},
+        },
       });
       const input = sourceRef(created);
-      const { configurationFingerprint } = await fromWorkbench<{ configurationFingerprint: string }>(page, "mcp.executionApproval.preview", input);
+      const { configurationFingerprint } = await fromWorkbench<{ configurationFingerprint: string }>(
+        page,
+        "mcp.executionApproval.preview",
+        input,
+      );
       await fromWorkbench(page, "mcp.executionApproval.confirm", { ...input, configurationFingerprint });
       await fromWorkbench(page, "mcp.sources.check", input);
       const catalog = await fromWorkbench<Catalog>(page, "mcp.catalog.list", { sourceId: created.sourceId });
@@ -444,17 +570,35 @@ test("关闭发布后短检结束即回收，停插件和切库无旧连接", as
     const {
       mcp: { url },
     } = await status();
-    const issue = async (name: string) => (await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name })).token;
+    const issue = async (name: string) =>
+      (await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name })).token;
     const first = await issue("Lifecycle first");
     const second = await issue("Lifecycle peer");
     const old = await openRecoverableMcpSession(url, first);
     const peer = await openClient(page, second);
     const input = (source: string, value: string) => ({ name: source + "__echo", arguments: { value } });
-    expect((await peer("tools/list")).result.tools).toEqual(expect.arrayContaining([expect.objectContaining({ name: "removed__echo" }), expect.objectContaining({ name: "kept__echo" })]));
-    const failed = await mcpRequest(url, first, mcpRpc("tools/call", input("removed", "fixture-disconnect")), old.handle);
+    expect((await peer("tools/list")).result.tools).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "removed__echo" }),
+        expect.objectContaining({ name: "kept__echo" }),
+      ]),
+    );
+    const failed = await mcpRequest(
+      url,
+      first,
+      mcpRpc("tools/call", input("removed", "fixture-disconnect")),
+      old.handle,
+    );
     expect((await failed.json()).error.data.code).toBe("RUN_UNKNOWN");
-    const preview = await fromWorkbench<{ policyRevision: number }>(page, "mcp.sources.deletePreview", sourceRef(removed.source));
-    await fromWorkbench(page, "mcp.sources.delete", { ...sourceRef(removed.source), expectedPolicyRevision: preview.policyRevision });
+    const preview = await fromWorkbench<{ policyRevision: number }>(
+      page,
+      "mcp.sources.deletePreview",
+      sourceRef(removed.source),
+    );
+    await fromWorkbench(page, "mcp.sources.delete", {
+      ...sourceRef(removed.source),
+      expectedPolicyRevision: preview.policyRevision,
+    });
     await expect.poll(removed.live).toEqual([]);
     expect((await peer("tools/call", input("removed", "stale"))).error.data.code).toBe("CAPABILITY_NOT_FOUND");
     expect((await peer("tools/call", input("kept", "peer"))).result.structuredContent).toEqual({ value: "peer" });
@@ -479,10 +623,15 @@ test("关闭发布后短检结束即回收，停插件和切库无旧连接", as
     }
     await publishing(true);
     const beforeSwitch = await openClient(page, second);
-    expect((await beforeSwitch("tools/list")).result.tools).toContainEqual(expect.objectContaining({ name: "kept__echo" }));
+    expect((await beforeSwitch("tools/list")).result.tools).toContainEqual(
+      expect.objectContaining({ name: "kept__echo" }),
+    );
 
     const open = async (location: string, kind: "new" | "open") => {
-      const opened = await page.evaluate(([location, kind]) => window.huhuHost.vault.open(location, { kind }), [location, kind] as const);
+      const opened = await page.evaluate(([location, kind]) => window.huhuHost.vault.open(location, { kind }), [
+        location,
+        kind,
+      ] as const);
       expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true });
       await page.reload();
       await openMcp(page);
@@ -493,9 +642,13 @@ test("关闭发布后短检结束即回收，停插件和切库无旧连接", as
     await call(page, "plugins.setEnabled", { id: "mcp", enabled: true });
     await publishing(true);
     const secondVault = await openClient(page, await issue("Lifecycle other Vault"));
-    expect((await secondVault("tools/list")).result.tools.map(({ name }: { name: string }) => name)).not.toContain("kept__echo");
+    expect((await secondVault("tools/list")).result.tools.map(({ name }: { name: string }) => name)).not.toContain(
+      "kept__echo",
+    );
     const otherUrl = (await status()).mcp.url;
-    expect((await mcpRequest(otherUrl, second, mcpRpc("tools/call", input("kept", "wrong Vault")), old.handle)).ok).toBe(false);
+    expect(
+      (await mcpRequest(otherUrl, second, mcpRpc("tools/call", input("kept", "wrong Vault")), old.handle)).ok,
+    ).toBe(false);
     await open(vault, "open");
     await publishing(true);
     const fresh = await openClient(page, second);
@@ -536,13 +689,17 @@ test("L11 同一 MCP 目录保留外部工具，账本按授权开放、撤权�
     await publication(page, catalog, source.sourceId, "echo", true);
     await fromWorkbench(page, "mcp.sources.setEnabled", { ...sourceRef(source), enabled: true });
     await call(page, "gateway.mcp.update", { enabled: true });
-    const { token } = await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "账本联合验收" });
+    const { token } = await call<{ token: string }>(page, "access.keys.create", {
+      purpose: "tool",
+      name: "账本联合验收",
+    });
     const rpc = await openClient(page, token);
     const tool = "ledger_records_list";
     const echo = "ledger_fixture__echo";
     const listed = async () => (await rpc("tools/list")).result.tools.map(({ name }: { name: string }) => name);
     const view = () => rpc("tools/call", { name: tool, arguments: input });
-    const selectLedger = (exposed: boolean) => call(page, "gateway.update", { capability: "ledger.records.list", exposed });
+    const selectLedger = (exposed: boolean) =>
+      call(page, "gateway.update", { capability: "ledger.records.list", exposed });
     expect(await listed()).toContain(echo);
     expect(await listed()).not.toContain(tool);
 
@@ -557,7 +714,16 @@ test("L11 同一 MCP 目录保留外部工具，账本按授权开放、撤权�
     expect(filters).not.toHaveProperty("accountId");
     expect((await view()).result.structuredContent.data).toEqual(desktop);
     const cli = path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
-    const { stdout } = await promisify(execFile)(process.execPath, [cli, "call", "ledger.records.list", "--vault", vault, "--input-json", JSON.stringify(input), "--json"]);
+    const { stdout } = await promisify(execFile)(process.execPath, [
+      cli,
+      "call",
+      "ledger.records.list",
+      "--vault",
+      vault,
+      "--input-json",
+      JSON.stringify(input),
+      "--json",
+    ]);
     expect(JSON.parse(stdout)).toEqual({ ok: true, data: desktop });
 
     await selectLedger(false);
@@ -567,7 +733,9 @@ test("L11 同一 MCP 目录保留外部工具，账本按授权开放、撤权�
     await call(page, "plugins.setEnabled", { id: "ledger", enabled: false });
     expect(await listed()).not.toContain(tool);
     expect((await view()).result).toMatchObject({ isError: true });
-    expect((await rpc("tools/call", { name: echo, arguments: { value: "独立来源" } })).result.structuredContent).toEqual({ value: "独立来源", transport: "streamable-http" });
+    expect(
+      (await rpc("tools/call", { name: echo, arguments: { value: "独立来源" } })).result.structuredContent,
+    ).toEqual({ value: "独立来源", transport: "streamable-http" });
   } finally {
     try {
       await close();
@@ -623,37 +791,64 @@ test("P2 导入三个本地来源、聚合同名工具、刷新分页目录并�
     expect(sources.every((source) => !source.enabled)).toBe(true);
     expect(existsSync(journal)).toBe(false);
     const local = sources[0]!;
-    const { configurationFingerprint } = await fromWorkbench<{ configurationFingerprint: string }>(page, "mcp.executionApproval.preview", sourceRef(local));
+    const { configurationFingerprint } = await fromWorkbench<{ configurationFingerprint: string }>(
+      page,
+      "mcp.executionApproval.preview",
+      sourceRef(local),
+    );
     await fromWorkbench(page, "mcp.executionApproval.confirm", { ...sourceRef(local), configurationFingerprint });
     const enabled: Source[] = [];
     for (const source of sources) {
-      expect(await fromWorkbench(page, "mcp.sources.check", sourceRef(source))).toMatchObject({ state: "ready", toolCount: source.namespace === "repo" ? 3 : 1 });
+      expect(await fromWorkbench(page, "mcp.sources.check", sourceRef(source))).toMatchObject({
+        state: "ready",
+        toolCount: source.namespace === "repo" ? 3 : 1,
+      });
       const catalog = await fromWorkbench<Catalog>(page, "mcp.catalog.list", { sourceId: source.sourceId });
       await publication(page, catalog, source.sourceId, "echo", true);
-      enabled.push(await fromWorkbench<Source>(page, "mcp.sources.setEnabled", { ...sourceRef(source), enabled: true }));
+      enabled.push(
+        await fromWorkbench<Source>(page, "mcp.sources.setEnabled", { ...sourceRef(source), enabled: true }),
+      );
     }
     await call(page, "gateway.update", { capability: "vault.info", exposed: true });
     await call(page, "gateway.mcp.update", { enabled: true });
-    const { token } = await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "P2 local test" });
+    const { token } = await call<{ token: string }>(page, "access.keys.create", {
+      purpose: "tool",
+      name: "P2 local test",
+    });
     const rpc = await openClient(page, token);
     const expected = ["vault_info", "repo__echo", "http_repo__echo", "sse_repo__echo"];
     expect((await rpc("tools/list")).result.tools.map(({ name }: { name: string }) => name)).toEqual(expected);
-    expect((await rpc("tools/call", { name: "repo__echo", arguments: { value: "stdio" } })).result.structuredContent).toEqual({ value: "stdio" });
-    expect((await rpc("tools/call", { name: "http_repo__echo", arguments: { value: "http" } })).result.structuredContent).toEqual({ transport: "streamable-http", value: "http" });
-    expect((await rpc("tools/call", { name: "sse_repo__echo", arguments: { value: "fail" } })).result).toMatchObject({ isError: true, structuredContent: { transport: "sse", value: "fail" } });
+    expect(
+      (await rpc("tools/call", { name: "repo__echo", arguments: { value: "stdio" } })).result.structuredContent,
+    ).toEqual({ value: "stdio" });
+    expect(
+      (await rpc("tools/call", { name: "http_repo__echo", arguments: { value: "http" } })).result.structuredContent,
+    ).toEqual({ transport: "streamable-http", value: "http" });
+    expect((await rpc("tools/call", { name: "sse_repo__echo", arguments: { value: "fail" } })).result).toMatchObject({
+      isError: true,
+      structuredContent: { transport: "sse", value: "fail" },
+    });
 
     writeFileSync(definition, JSON.stringify({ names: [...names].reverse(), pageSize: 1, minLength: 1 }));
     await fromWorkbench(page, "mcp.sources.refresh", sourceRef(enabled[0]!));
-    expect((await rpc("tools/list")).result.tools.find(({ name }: { name: string }) => name === "repo__echo")).toMatchObject({
+    expect(
+      (await rpc("tools/list")).result.tools.find(({ name }: { name: string }) => name === "repo__echo"),
+    ).toMatchObject({
       outputSchema: { properties: { value: { minLength: 1 } } },
     });
     const catalog = await fromWorkbench<Catalog>(page, "mcp.catalog.list", {});
     await publication(page, catalog, sources[1]!.sourceId, "echo", false);
-    expect((await rpc("tools/list")).result.tools.map(({ name }: { name: string }) => name)).not.toContain("http_repo__echo");
-    expect((await rpc("tools/call", { name: "http_repo__echo", arguments: { value: "blocked" } })).error.data.code).toBe("CAPABILITY_NOT_EXPOSED");
+    expect((await rpc("tools/list")).result.tools.map(({ name }: { name: string }) => name)).not.toContain(
+      "http_repo__echo",
+    );
+    expect(
+      (await rpc("tools/call", { name: "http_repo__echo", arguments: { value: "blocked" } })).error.data.code,
+    ).toBe("CAPABILITY_NOT_EXPOSED");
     expect(http.calls).toEqual([{ name: "echo", input: { value: "http" } }]);
     expect(sse.calls).toEqual([{ name: "echo", input: { value: "fail" } }]);
-    expect(events(journal).filter(({ type }) => type === "call")).toMatchObject([{ name: "echo", args: { value: "stdio" } }]);
+    expect(events(journal).filter(({ type }) => type === "call")).toMatchObject([
+      { name: "echo", args: { value: "stdio" } },
+    ]);
   } finally {
     await app?.close().catch(() => undefined);
     await http?.close().catch(() => undefined);
@@ -744,18 +939,34 @@ test("P3 正式来源页面添加服务、预览发布并访问真实资源和�
     await detail.getByRole("button", { name: "启用来源", exact: true }).click();
     await expect(detail.getByRole("button", { name: "停用来源", exact: true })).toBeVisible();
     await call(page, "gateway.mcp.update", { enabled: true });
-    const { token } = await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "UI catalog" });
+    const { token } = await call<{ token: string }>(page, "access.keys.create", {
+      purpose: "tool",
+      name: "UI catalog",
+    });
     const rpc = await openClient(page, token);
-    expect((await rpc("tools/list")).result.tools).toContainEqual(expect.objectContaining({ name: "catalog_page__echo" }));
-    expect((await rpc("tools/call", { name: "catalog_page__echo", arguments: { value: "目录工具" } })).result.structuredContent).toEqual({ value: "目录工具" });
+    expect((await rpc("tools/list")).result.tools).toContainEqual(
+      expect.objectContaining({ name: "catalog_page__echo" }),
+    );
+    expect(
+      (await rpc("tools/call", { name: "catalog_page__echo", arguments: { value: "目录工具" } })).result
+        .structuredContent,
+    ).toEqual({ value: "目录工具" });
     expect((await rpc("resources/list")).result.resources).toContainEqual(expect.objectContaining({ uri }));
     expect((await rpc("resources/read", { uri })).result.contents).toMatchObject([{ uri, text: "Shared resource" }]);
     const uriTemplate = "mcp-source://catalog_page/fixture://group/{folder}/{name}{?q,format}";
     const expanded = "mcp-source://catalog_page/fixture://group/finance/report?q=CNY&format=md";
-    expect((await rpc("resources/templates/list")).result.resourceTemplates).toContainEqual(expect.objectContaining({ uriTemplate }));
-    expect((await rpc("resources/read", { uri: expanded })).result.contents).toMatchObject([{ uri: expanded, text: "Shared resource" }]);
-    expect((await rpc("prompts/list")).result.prompts).toContainEqual(expect.objectContaining({ name: "catalog_page__review" }));
-    expect((await rpc("prompts/get", { name: "catalog_page__review", arguments: { topic: "本机夹具" } })).result.messages).toMatchObject([{ content: { text: "本机夹具" } }, { content: { resource: { uri } } }]);
+    expect((await rpc("resources/templates/list")).result.resourceTemplates).toContainEqual(
+      expect.objectContaining({ uriTemplate }),
+    );
+    expect((await rpc("resources/read", { uri: expanded })).result.contents).toMatchObject([
+      { uri: expanded, text: "Shared resource" },
+    ]);
+    expect((await rpc("prompts/list")).result.prompts).toContainEqual(
+      expect.objectContaining({ name: "catalog_page__review" }),
+    );
+    expect(
+      (await rpc("prompts/get", { name: "catalog_page__review", arguments: { topic: "本机夹具" } })).result.messages,
+    ).toMatchObject([{ content: { text: "本机夹具" } }, { content: { resource: { uri } } }]);
   } finally {
     await app?.close().catch(() => undefined);
     rmTree(sandbox);
@@ -796,7 +1007,11 @@ test("P7 来源详情显示上游所需的未支持客户端能力", async () =>
 test("桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊断，键盘可取消并恢复焦点", async () => {
   test.setTimeout(60_000);
   const secret = "Bearer delete-preview-fixture";
-  const { app, page: desktop, close } = await openApp({ HUHU_MCP_DELETE_TEST_AUTH: secret }, withPluginChoices({ mcp: true }));
+  const {
+    app,
+    page: desktop,
+    close,
+  } = await openApp({ HUHU_MCP_DELETE_TEST_AUTH: secret }, withPluginChoices({ mcp: true }));
   let browser: Browser | undefined;
   const upstreams: Awaited<ReturnType<typeof localUpstream>>[] = [];
   let appearance: string | null | undefined;
@@ -817,23 +1032,45 @@ test("桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊
       call<Source>(desktop, "mcp.sources.create", {
         namespace,
         displayName,
-        configuration: { transport: "streamable-http", url, headers: {}, authentication: authorized ? { kind: "environment", name: "HUHU_MCP_DELETE_TEST_AUTH", header: "Authorization" } : { kind: "none" } },
+        configuration: {
+          transport: "streamable-http",
+          url,
+          headers: {},
+          authentication: authorized
+            ? { kind: "environment", name: "HUHU_MCP_DELETE_TEST_AUTH", header: "Authorization" }
+            : { kind: "none" },
+        },
       });
     const target = await register("remove_source", "待删除来源", upstream.url, true);
     const other = await register("keep_source", "保留来源", upstream.url, true);
     for (const source of [target, other]) {
-      expect(await call(desktop, "mcp.sources.check", sourceRef(source))).toMatchObject({ state: "ready", toolCount: 1 });
+      expect(await call(desktop, "mcp.sources.check", sourceRef(source))).toMatchObject({
+        state: "ready",
+        toolCount: 1,
+      });
       const { catalogRevision, policyRevision } = await call<Catalog>(desktop, "mcp.catalog.list", {});
-      await call(desktop, "mcp.policy.update", { expectedCatalogRevision: catalogRevision, expectedPolicyRevision: policyRevision, choices: [{ sourceId: source.sourceId, upstreamIdentity: "echo", selected: true }] });
+      await call(desktop, "mcp.policy.update", {
+        expectedCatalogRevision: catalogRevision,
+        expectedPolicyRevision: policyRevision,
+        choices: [{ sourceId: source.sourceId, upstreamIdentity: "echo", selected: true }],
+      });
       await call(desktop, "mcp.sources.setEnabled", { ...sourceRef(source), enabled: true });
     }
     await register("empty_source", "无能力来源", empty.url);
     await register("denied_source", "拒绝认证来源", upstream.url);
     await register("roots_source", "协议不兼容来源", incompatible.url);
     await call(desktop, "gateway.mcp.update", { enabled: true });
-    const { token } = await call<{ token: string }>(desktop, "access.keys.create", { purpose: "tool", name: "Delete preview fixture" });
+    const { token } = await call<{ token: string }>(desktop, "access.keys.create", {
+      purpose: "tool",
+      name: "Delete preview fixture",
+    });
     const rpc = await openClient(desktop, token);
-    expect((await rpc("tools/list")).result.tools).toEqual(expect.arrayContaining([expect.objectContaining({ name: "remove_source__echo" }), expect.objectContaining({ name: "keep_source__echo" })]));
+    expect((await rpc("tools/list")).result.tools).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "remove_source__echo" }),
+        expect.objectContaining({ name: "keep_source__echo" }),
+      ]),
+    );
     const tool = (namespace: string) => ({ name: namespace + "__echo", arguments: { value: namespace } });
     for (const source of [target, other]) {
       expect((await rpc("tools/call", tool(source.namespace))).result.structuredContent.value).toBe(source.namespace);
@@ -855,8 +1092,18 @@ test("桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊
       const panel = page.getByTestId("gateway-mcp-sources");
       const table = panel.getByRole("table", { name: "外部 MCP 服务列表" });
       const scroll = panel.getByRole("region", { name: "滚动查看外部 MCP 服务" });
-      await expect.poll(() => page.locator("html").evaluate((html) => getComputedStyle(html).getPropertyValue("--font-size").trim())).toBe("18px");
-      await expect(table.getByRole("columnheader")).toHaveText(["服务", "传输与地址", "连接状态", "认证", "最近检查 / 目录"]);
+      await expect
+        .poll(() =>
+          page.locator("html").evaluate((html) => getComputedStyle(html).getPropertyValue("--font-size").trim()),
+        )
+        .toBe("18px");
+      await expect(table.getByRole("columnheader")).toHaveText([
+        "服务",
+        "传输与地址",
+        "连接状态",
+        "认证",
+        "最近检查 / 目录",
+      ]);
       await scroll.focus();
       await page.keyboard.press("ArrowRight");
       await expect.poll(() => scroll.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
@@ -886,7 +1133,9 @@ test("桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊
       const cancel = dialog.getByRole("button", { name: "取消", exact: true });
       const confirm = dialog.getByRole("button", { name: "确认删除" });
       await expect(cancel).toBeFocused();
-      await expect(dialog.getByRole("list", { name: "将撤下的公开条目" }).getByRole("listitem")).toHaveText("工具 · remove_source__echo");
+      await expect(dialog.getByRole("list", { name: "将撤下的公开条目" }).getByRole("listitem")).toHaveText(
+        "工具 · remove_source__echo",
+      );
       await expect(dialog).toContainText("本机凭据：无绑定");
       await expect(dialog).not.toContainText(/keep_source__echo|HUHU_MCP_DELETE_TEST_AUTH|delete-preview-fixture/);
       await expect.poll(() => dialog.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
@@ -909,8 +1158,12 @@ test("桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊
       await expect(table.getByRole("button", { name: "查看 待删除来源" })).toHaveCount(0);
       await expect(table.getByRole("button", { name: "查看 保留来源" })).toBeVisible();
     }
-    expect((await rpc("tools/list")).result.tools).toEqual(expect.arrayContaining([expect.objectContaining({ name: "keep_source__echo" })]));
-    expect((await rpc("tools/list")).result.tools).not.toContainEqual(expect.objectContaining({ name: "remove_source__echo" }));
+    expect((await rpc("tools/list")).result.tools).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: "keep_source__echo" })]),
+    );
+    expect((await rpc("tools/list")).result.tools).not.toContainEqual(
+      expect.objectContaining({ name: "remove_source__echo" }),
+    );
     const received = upstream.calls.length;
     expect((await rpc("tools/call", tool(target.namespace))).error.data.code).toBe("CAPABILITY_NOT_FOUND");
     expect(upstream.calls).toHaveLength(received);
@@ -1042,7 +1295,10 @@ test("A09 三页签键盘导航、脱敏诊断复制与配置变更重授", asyn
   let app: Awaited<ReturnType<typeof launch>> | undefined;
   try {
     mkdirSync(vault);
-    writeFileSync(script, 'process.stderr.write("启动失败\\nAuthorization: Bearer syntheticA09Value\\n"+"x".repeat(8192));process.exitCode=23;');
+    writeFileSync(
+      script,
+      'process.stderr.write("启动失败\\nAuthorization: Bearer syntheticA09Value\\n"+"x".repeat(8192));process.exitCode=23;',
+    );
     seedPluginPreferences(vault, { mcp: true });
     app = await launch(vault);
     const page = await app.firstWindow();
@@ -1059,7 +1315,11 @@ test("A09 三页签键盘导航、脱敏诊断复制与配置变更重授", asyn
     await filter.fill("tasks.list");
     await expect(page.getByRole("button", { name: "查看能力 tasks.list", exact: true })).toBeVisible();
     const configuration = { transport: "stdio", command: process.execPath, args: [script], environment: {} };
-    const source = await call<Source>(page, "mcp.sources.create", { namespace: "a09", displayName: "诊断夹具", configuration });
+    const source = await call<Source>(page, "mcp.sources.create", {
+      namespace: "a09",
+      displayName: "诊断夹具",
+      configuration,
+    });
     await page.getByRole("button", { name: "管理外部来源" }).press("Enter");
     await page.getByRole("button", { name: "查看 诊断夹具" }).press("Enter");
     const detail = page.getByTestId("mcp-source-detail");
@@ -1084,14 +1344,27 @@ test("A09 三页签键盘导航、脱敏诊断复制与配置变更重授", asyn
       };
     });
     await detail.getByRole("button", { name: "复制脱敏诊断" }).click();
-    await expect.poll(() => app!.evaluate(() => Reflect.get(globalThis, "a09Copy") as string | undefined)).toBe("启动失败\n[已脱敏]");
-    const readSource = () => call<{ execution: { configurationFingerprint: string; authorizedFingerprint: string | null } }>(page, "mcp.sources.get", { sourceId: source.sourceId });
+    await expect
+      .poll(() => app!.evaluate(() => Reflect.get(globalThis, "a09Copy") as string | undefined))
+      .toBe("启动失败\n[已脱敏]");
+    const readSource = () =>
+      call<{ execution: { configurationFingerprint: string; authorizedFingerprint: string | null } }>(
+        page,
+        "mcp.sources.get",
+        { sourceId: source.sourceId },
+      );
     const previous = (await readSource()).execution.configurationFingerprint;
     const args = [script, "--changed"];
-    await call(page, "mcp.sources.update", { ...sourceRef(source), displayName: "诊断夹具", configuration: { ...configuration, args } });
+    await call(page, "mcp.sources.update", {
+      ...sourceRef(source),
+      displayName: "诊断夹具",
+      configuration: { ...configuration, args },
+    });
     await expect(grant).toBeVisible();
     await expect(detail.getByLabel("已脱敏的标准错误")).toHaveCount(0);
-    expect(await call(page, "mcp.sources.check", { sourceId: source.sourceId, expectedRevision: source.revision + 1 })).toMatchObject({ state: "approval-required" });
+    expect(
+      await call(page, "mcp.sources.check", { sourceId: source.sourceId, expectedRevision: source.revision + 1 }),
+    ).toMatchObject({ state: "approval-required" });
     const changed = (await readSource()).execution;
     expect(changed.configurationFingerprint).not.toBe(previous);
     expect(changed.authorizedFingerprint).not.toBe(changed.configurationFingerprint);
@@ -1104,7 +1377,12 @@ test("A09 三页签键盘导航、脱敏诊断复制与配置变更重授", asyn
     expect(await readSource()).toMatchObject({
       source: { sourceId: source.sourceId, revision: source.revision + 1, configuration: { args } },
       approved: true,
-      execution: { sourceRevision: source.revision + 1, approved: true, configurationFingerprint: changed.configurationFingerprint, authorizedFingerprint: changed.configurationFingerprint },
+      execution: {
+        sourceRevision: source.revision + 1,
+        approved: true,
+        configurationFingerprint: changed.configurationFingerprint,
+        authorizedFingerprint: changed.configurationFingerprint,
+      },
     });
     await detail.getByRole("button", { name: "检查连接" }).click();
     await expect(detail.getByText("退出码", { exact: true }).locator("..")).toContainText("23");

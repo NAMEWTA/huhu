@@ -1,4 +1,13 @@
-import { AUTOMATIONS_HOST_SERVICE, PlanDetailSchema, type ActionDefinition, type AutomationObjectRef, type AutomationPlanHost, type BuiltinPlanDefinition, type ScopedAutomationHandlers, type VerifyAutomationObject } from "@huhu/contracts";
+import {
+  AUTOMATIONS_HOST_SERVICE,
+  PlanDetailSchema,
+  type ActionDefinition,
+  type AutomationObjectRef,
+  type AutomationPlanHost,
+  type BuiltinPlanDefinition,
+  type ScopedAutomationHandlers,
+  type VerifyAutomationObject,
+} from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import type { MailAccount, openMailAccounts } from "./accounts.js";
@@ -31,7 +40,18 @@ const syncAction: ActionDefinition = {
   title: "同步邮箱账户",
   description: "刷新该账户已选的邮件目录。",
   triggers: ["interval"],
-  fields: [{ path: "trigger.every", kind: "number", label: "刷新间隔（分钟）", min: 1, max: 1440, step: 1, required: true, nullable: false }],
+  fields: [
+    {
+      path: "trigger.every",
+      kind: "number",
+      label: "刷新间隔（分钟）",
+      min: 1,
+      max: 1440,
+      step: 1,
+      required: true,
+      nullable: false,
+    },
+  ],
   selectors: [{ selectorId: accountKind, kind: accountKind, label: "邮箱账户" }],
   targetSelectorId: accountKind,
   missed: { allowed: [catchUp], default: catchUp },
@@ -65,7 +85,13 @@ export const syncSettingsDescriptor = defineCapabilityDescriptor({
   output: z.strictObject({ available: z.boolean(), accounts: z.array(syncAccount) }),
 });
 
-export function registerMailSyncSchedule(api: HuhuApi, accounts: ReturnType<typeof openMailAccounts> | undefined, messages: Pick<ReturnType<typeof registerMessageCache>, "refresh" | "signal">, stopped: AbortSignal, now: () => number) {
+export function registerMailSyncSchedule(
+  api: HuhuApi,
+  accounts: ReturnType<typeof openMailAccounts> | undefined,
+  messages: Pick<ReturnType<typeof registerMessageCache>, "refresh" | "signal">,
+  stopped: AbortSignal,
+  now: () => number,
+) {
   let planHost: AutomationPlanHost | undefined;
   let reconciliation: Promise<void> = Promise.resolve();
   const states = new Map<string, SyncState>();
@@ -86,11 +112,21 @@ export function registerMailSyncSchedule(api: HuhuApi, accounts: ReturnType<type
     watchers.delete(id);
   };
 
-  function watchInbox(account: MailAccount, cursor: NonNullable<Awaited<ReturnType<typeof messages.refresh>>["idle"]>, binding: AbortSignal) {
+  function watchInbox(
+    account: MailAccount,
+    cursor: NonNullable<Awaited<ReturnType<typeof messages.refresh>>["idle"]>,
+    binding: AbortSignal,
+  ) {
     if (!accounts || watchers.size >= 2 || binding.aborted) return;
     const { accountId, revision } = account;
     const controller = new AbortController();
-    const signal = AbortSignal.any([binding, stopped, controller.signal, accounts.signal(accountId), messages.signal()]);
+    const signal = AbortSignal.any([
+      binding,
+      stopped,
+      controller.signal,
+      accounts.signal(accountId),
+      messages.signal(),
+    ]);
     watchers.set(accountId, controller);
     const task = accounts
       .waitForInbox(
@@ -114,17 +150,31 @@ export function registerMailSyncSchedule(api: HuhuApi, accounts: ReturnType<type
     waiting.add(task);
   }
 
-  const verifyObject: VerifyAutomationObject = (selector, target) => (selector.kind === accountKind && target.kind === accountKind && !!accounts?.visibleDefinition(target.id) ? "allowed" : "invalid");
+  const verifyObject: VerifyAutomationObject = (selector, target) =>
+    selector.kind === accountKind && target.kind === accountKind && !!accounts?.visibleDefinition(target.id)
+      ? "allowed"
+      : "invalid";
 
-  async function refreshAccount(target: AutomationObjectRef, context: Parameters<ScopedAutomationHandlers["execute"]>[1], binding: AbortSignal) {
+  async function refreshAccount(
+    target: AutomationObjectRef,
+    context: Parameters<ScopedAutomationHandlers["execute"]>[1],
+    binding: AbortSignal,
+  ) {
     const accountId = target.id;
     const { occurrence, assertAdmissible } = context;
     const signal = AbortSignal.any([context.signal, stopped, messages.signal()]);
     const receipt = { operationRef: occurrence.operationRef, domainRef: target };
-    const skipped = (reason: string, safeSummary: string) => ({ ...receipt, state: "completed" as const, outcome: "skipped" as const, reason, safeSummary });
+    const skipped = (reason: string, safeSummary: string) => ({
+      ...receipt,
+      state: "completed" as const,
+      outcome: "skipped" as const,
+      reason,
+      safeSummary,
+    });
     const account = (await accounts?.list())?.find((row) => row.accountId === accountId);
     if (!accounts || !account) return skipped("account-unavailable", "邮箱账户已不可用");
-    if (account.authState["account-password"] !== "configured") return skipped("credentials-unavailable", "邮箱凭据不可用");
+    if (account.authState["account-password"] !== "configured")
+      return skipped("credentials-unavailable", "邮箱凭据不可用");
 
     let succeeded = 0;
     let failed = 0;
@@ -136,13 +186,15 @@ export function registerMailSyncSchedule(api: HuhuApi, accounts: ReturnType<type
       assertAdmissible();
       if (account.definition.oauth) await accounts.ensureOAuthAccess(accountId, signal);
       const current = accounts.visibleDefinition(accountId);
-      if (!current || (!account.definition.oauth && current.revision !== revision)) return skipped("account-changed", "邮箱账户配置已变化");
+      if (!current || (!account.definition.oauth && current.revision !== revision))
+        return skipped("account-changed", "邮箱账户配置已变化");
       revision = current.revision;
       let idle: Awaited<ReturnType<typeof messages.refresh>>["idle"];
       for (const folder of current.definition.folders) {
         signal.throwIfAborted();
         assertAdmissible();
-        if (accounts.visibleDefinition(accountId)?.revision !== revision) return skipped("account-changed", "邮箱账户配置已变化");
+        if (accounts.visibleDefinition(accountId)?.revision !== revision)
+          return skipped("account-changed", "邮箱账户配置已变化");
         try {
           let more: boolean;
           let folderUpdated = false;
@@ -162,11 +214,17 @@ export function registerMailSyncSchedule(api: HuhuApi, accounts: ReturnType<type
           failed++;
         }
       }
-      if (accounts.visibleDefinition(accountId)?.revision !== revision) return skipped("account-changed", "邮箱账户配置已变化");
+      if (accounts.visibleDefinition(accountId)?.revision !== revision)
+        return skipped("account-changed", "邮箱账户配置已变化");
       if (idle && !failed) watchInbox({ ...account, revision }, idle, binding);
       const safeSummary = `已刷新 ${succeeded} 个目录，${updated} 个有更新，${failed} 个失败`;
       if (failed) return { ...receipt, state: succeeded ? ("partial" as const) : ("failed" as const), safeSummary };
-      return { ...receipt, state: "completed" as const, safeSummary, ...(!updated && { outcome: "no-change" as const }) };
+      return {
+        ...receipt,
+        state: "completed" as const,
+        safeSummary,
+        ...(!updated && { outcome: "no-change" as const }),
+      };
     } catch (error) {
       signal.throwIfAborted();
       assertAdmissible();
@@ -217,7 +275,8 @@ export function registerMailSyncSchedule(api: HuhuApi, accounts: ReturnType<type
         const account = (await accounts?.list())?.find((row) => row.accountId === target.id);
         signal.throwIfAborted();
         if (!account) return { kind: "skipped", reason: "account-unavailable" };
-        if (account.authState["account-password"] !== "configured") return { kind: "skipped", reason: "credentials-unavailable" };
+        if (account.authState["account-password"] !== "configured")
+          return { kind: "skipped", reason: "credentials-unavailable" };
         return { kind: "ready", safeSummary: `刷新 ${account.definition.folders.length} 个已选目录` };
       },
       execute({ target }, context) {
@@ -253,7 +312,14 @@ export function registerMailSyncSchedule(api: HuhuApi, accounts: ReturnType<type
       const rows = host.builtins(definitionId).flatMap(({ detail, configuration }) => {
         const accountId = detail.target.id;
         if (configuration?.trigger.kind !== "interval" || !accounts.visibleDefinition(accountId)) return [];
-        return [{ accountId, plan: detail, minutes: configuration.trigger.every, ...(states.get(accountId) ?? { phase: "idle" as const, at: null }) }];
+        return [
+          {
+            accountId,
+            plan: detail,
+            minutes: configuration.trigger.every,
+            ...(states.get(accountId) ?? { phase: "idle" as const, at: null }),
+          },
+        ];
       });
       return { available: true, accounts: rows };
     }),

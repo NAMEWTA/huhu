@@ -3,7 +3,11 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
-import { DOMAIN_AUTOMATION_ACTIONS, type OwnedAutomationPlan, type TaskDto } from "../../../packages/contracts/src/index.js";
+import {
+  DOMAIN_AUTOMATION_ACTIONS,
+  type OwnedAutomationPlan,
+  type TaskDto,
+} from "../../../packages/contracts/src/index.js";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openPosixTestPty } from "../../../plugins/ssh/test/shell-relay-fixture.js";
@@ -26,7 +30,8 @@ export interface Walk {
 const button = (scope: Page | Locator, name: string) => scope.getByRole("button", { name, exact: true });
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 const toast = (page: Page, message: string) => page.locator("[data-sonner-toast]").filter({ hasText: message });
-const git = (vault: string, ...args: string[]) => execFileSync("git", ["-C", vault, "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
+const git = (vault: string, ...args: string[]) =>
+  execFileSync("git", ["-C", vault, "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
 
 // Only these two tracked files participate in the Git exercise, including after other modules write data.
 const files = ["agenda.md", "follow-up.md"];
@@ -57,8 +62,16 @@ while IFS= read -r line; do printf 'ACK:%s\\n' "$line"; done
 `,
     { mode: 0o700 },
   );
-  const agents = { codex: { command, args: [] }, claude: { enabled: false }, pi: { enabled: false }, agy: { enabled: false } };
-  writeFileSync(path.join(directory, "agents.json"), JSON.stringify({ schema: 1, revision: 0, defaultAgent: "codex", agents }));
+  const agents = {
+    codex: { command, args: [] },
+    claude: { enabled: false },
+    pi: { enabled: false },
+    agy: { enabled: false },
+  };
+  writeFileSync(
+    path.join(directory, "agents.json"),
+    JSON.stringify({ schema: 1, revision: 0, defaultAgent: "codex", agents }),
+  );
 
   git(vault, "init", "-q", "--initial-branch=main", "--template=");
   git(vault, "config", "user.name", "UX12 fixture");
@@ -124,7 +137,10 @@ async function tasks({ page, surface, owner, width, press, capture }: Walk) {
   await expect(detail.getByTestId("task-dependencies")).toContainText(next);
   const { dependentIds } = await read();
   expect(dependentIds).toHaveLength(1);
-  expect(await call(owner, "tasks.read", { id: dependentIds[0] })).toMatchObject({ title: next, prerequisiteIds: [id] });
+  expect(await call(owner, "tasks.read", { id: dependentIds[0] })).toMatchObject({
+    title: next,
+    prerequisiteIds: [id],
+  });
   const comment = "议程已确认";
   await press(detail.getByTestId("comment-input").locator(".ProseMirror"));
   await page.keyboard.insertText(comment);
@@ -135,11 +151,17 @@ async function tasks({ page, surface, owner, width, press, capture }: Walk) {
   await expect(preview).toContainText(title);
   const state = detail.getByTestId("detail-state");
   await expect(state).toHaveText("待提交");
-  await capture("任务评论已提交，完成操作处于撤销期", { id, state: await state.innerText(), notice: await preview.innerText() });
+  await capture("任务评论已提交，完成操作处于撤销期", {
+    id,
+    state: await state.innerText(),
+    notice: await preview.innerText(),
+  });
   await press(button(preview, "撤销"));
   await expect(toast(page, "已撤销完成")).toBeVisible();
   await expect(state).toHaveText("可做");
-  await expect(detail.getByTestId("task-comment").and(page.locator('[data-source="human"]'))).toHaveText([new RegExp(comment)]);
+  await expect(detail.getByTestId("task-comment").and(page.locator('[data-source="human"]'))).toHaveText([
+    new RegExp(comment),
+  ]);
   const task = await read();
   expect(task.status).toBe("open");
   const comments = task.comments.filter((entry) => entry.source === "human");
@@ -166,7 +188,9 @@ async function ledger({ page, surface, owner, press, capture }: Walk) {
   await chooser.setFiles({
     name: "周会.csv",
     mimeType: "text/csv",
-    buffer: Buffer.from("日期,事项,金额,类型,账户,备注,交易单号\n2026-06-01 09:30:00,纸张,12.50,支出,银行,印刷,ux12-1\n2026-06-01 11:30:00,茶点,28.00,支出,银行,餐饮,ux12-2\n"),
+    buffer: Buffer.from(
+      "日期,事项,金额,类型,账户,备注,交易单号\n2026-06-01 09:30:00,纸张,12.50,支出,银行,印刷,ux12-1\n2026-06-01 11:30:00,茶点,28.00,支出,银行,餐饮,ux12-2\n",
+    ),
   });
   await expect(wizard.getByLabel("账单来源", { exact: true })).toHaveValue("csv");
   await press(button(wizard, "预览账单"));
@@ -210,7 +234,8 @@ async function mail({ page, surface, press, capture, width }: Walk) {
       uid: 1,
       uidValidity: 42,
       subject: "早于今天的邮件",
-      source: "From: Teammate <sender@example.test>\r\nTo: fixture@example.test\r\nSubject: Archive fixture\r\nDate: Sun, 01 Nov 2026 10:00:00 GMT\r\n\r\nA prior message.\r\n",
+      source:
+        "From: Teammate <sender@example.test>\r\nTo: fixture@example.test\r\nSubject: Archive fixture\r\nDate: Sun, 01 Nov 2026 10:00:00 GMT\r\n\r\nA prior message.\r\n",
     },
   });
   try {
@@ -263,7 +288,9 @@ async function mail({ page, surface, press, capture, width }: Walk) {
     const range = await period.inputValue();
     expect(range).toBe("all");
     await press(conversation);
-    await press(surface.getByRole("region", { name: "往来邮件" }).getByRole("button", { name: "早于今天的邮件", exact: true }));
+    await press(
+      surface.getByRole("region", { name: "往来邮件" }).getByRole("button", { name: "早于今天的邮件", exact: true }),
+    );
     const message = surface.getByText("A prior message.", { exact: true });
     await expect(message).toBeVisible();
     await capture("保存本机 IMAP 邮箱，默认全部时间同步并阅读旧邮件", { range, message: await message.innerText() });
@@ -298,7 +325,12 @@ async function safe({ page, surface, owner, press, capture }: Walk) {
       ["safe-pane", "返回条目"],
     ] as const) {
       const container = surface.getByTestId(pane);
-      if ((await container.count()) && (await container.getAttribute("data-layout")) === "stack" && (await container.getAttribute("data-detail")) === "open") await press(button(container, label));
+      if (
+        (await container.count()) &&
+        (await container.getAttribute("data-layout")) === "stack" &&
+        (await container.getAttribute("data-detail")) === "open"
+      )
+        await press(button(container, label));
     }
   };
   await expect(surface.getByTestId("safe-account-row")).toContainText("fixture");
@@ -335,7 +367,10 @@ async function safe({ page, surface, owner, press, capture }: Walk) {
   await expect(search).toBeVisible();
   await expect(search).toHaveValue(title);
   await expect(surface.getByTestId("safe-item")).toHaveCount(1);
-  await capture("解锁并编辑账号，保存后保留原搜索", { query: await search.inputValue(), entries: await surface.getByTestId("safe-item").count() });
+  await capture("解锁并编辑账号，保存后保留原搜索", {
+    query: await search.inputValue(),
+    entries: await surface.getByTestId("safe-item").count(),
+  });
 
   await press(lock);
   await expect(password).toBeFocused();
@@ -354,12 +389,18 @@ async function safe({ page, surface, owner, press, capture }: Walk) {
   await password.fill(master);
   await expect(unlock).toBeDisabled();
   await expect.poll(seconds).toBeLessThan(first);
-  await capture("锁定后冷却计时递减且禁止提前提交", { first, next: await seconds(), disabled: await unlock.isDisabled() });
+  await capture("锁定后冷却计时递减且禁止提前提交", {
+    first,
+    next: await seconds(),
+    disabled: await unlock.isDisabled(),
+  });
 }
 
 export async function prepareHomecli(owner: Page, vault: string) {
   const command = path.join(vault, ".huhu", "homecli", providerFile);
-  expect(await call(owner, "homecli.runtime.settings.get", {})).toMatchObject({ settings: { defaultAgent: "codex", agents: { codex: { command } } } });
+  expect(await call(owner, "homecli.runtime.settings.get", {})).toMatchObject({
+    settings: { defaultAgent: "codex", agents: { codex: { command } } },
+  });
   const detected = await call<{ id: string; path?: string }[]>(owner, "homecli.runtime.catalog.refresh", {});
   expect(detected.find((entry) => entry.id === "codex")?.path).toBe(command);
   await call(owner, "homecli.runtime.prepare", {});
@@ -398,7 +439,11 @@ async function homecli({ page, surface, press, capture }: Walk) {
     indicator.evaluate((node) => {
       const bar = node.getBoundingClientRect();
       const selected = node.parentElement!.querySelector('[aria-selected="true"]')!.getBoundingClientRect();
-      return { x: bar.left, width: bar.width, aligned: Math.abs(bar.left - selected.left) < 1 && Math.abs(bar.width - selected.width) < 1 };
+      return {
+        x: bar.left,
+        width: bar.width,
+        aligned: Math.abs(bar.left - selected.left) < 1 && Math.abs(bar.width - selected.width) < 1,
+      };
     });
   await expect.poll(position).toMatchObject({ aligned: true });
   const start = await position();
@@ -419,13 +464,17 @@ async function homecli({ page, surface, press, capture }: Walk) {
   await input.pressSequentially("check");
   await input.press("Enter");
   await expect(rows).toContainText("ACK:check");
-  await capture("切换文件工具后同一会话继续响应", { session, response: await rows.locator("div").filter({ hasText: "ACK:check" }).first().innerText() });
+  await capture("切换文件工具后同一会话继续响应", {
+    session,
+    response: await rows.locator("div").filter({ hasText: "ACK:check" }).first().innerText(),
+  });
 }
 
 async function ssh({ page, surface, owner, vault, press, capture }: Walk) {
   if (process.platform === "win32") {
     const bash = process.env.HUHU_TEST_BASH;
-    if (!bash || !path.isAbsolute(bash) || !existsSync(bash)) throw new Error("Windows SSH 走查需要通过 HUHU_TEST_BASH 指定 Git Bash 绝对路径");
+    if (!bash || !path.isAbsolute(bash) || !existsSync(bash))
+      throw new Error("Windows SSH 走查需要通过 HUHU_TEST_BASH 指定 Git Bash 绝对路径");
   }
   const closed: Promise<void>[] = [];
   const server = await startFakeSsh({
@@ -524,7 +573,12 @@ async function automations({ page, surface, owner, width, press, capture }: Walk
   const save = button(editor, "保存计划");
   await expect(save).toBeEnabled();
   type Plan = OwnedAutomationPlan["detail"];
-  const list = () => call<{ plans: Pick<Plan, "planId">[] }>(owner, "automations.plans.list", { actionId: DOMAIN_AUTOMATION_ACTIONS.reminder, managementKind: "user", limit: 20 });
+  const list = () =>
+    call<{ plans: Pick<Plan, "planId">[] }>(owner, "automations.plans.list", {
+      actionId: DOMAIN_AUTOMATION_ACTIONS.reminder,
+      managementKind: "user",
+      limit: 20,
+    });
   expect((await list()).plans).toHaveLength(0);
   await press(save);
   await expect(editor).toBeHidden();
@@ -536,7 +590,14 @@ async function automations({ page, surface, owner, width, press, capture }: Walk
   expect(plan).toMatchObject({ intent: "enabled", state: "scheduled" });
   expect(plan.policy.fieldValues["params.text"]?.safeValue).toBe(text);
   await expect(page.getByTestId("rule-detail")).toContainText(plan.title);
-  await capture("从模板预览后创建计划，核对通知及启用状态", { planId, title: plan.title, intent: plan.intent, state: plan.state, text, revision: plan.revision });
+  await capture("从模板预览后创建计划，核对通知及启用状态", {
+    planId,
+    title: plan.title,
+    intent: plan.intent,
+    state: plan.state,
+    text,
+    revision: plan.revision,
+  });
 }
 
 async function versioning(walk: Walk) {
@@ -558,7 +619,11 @@ async function versioning(walk: Walk) {
   await press(row);
   const diff = graph.getByRole("region", { name: "差异 agenda.md", exact: true });
   await expect(diff).toContainText("第二版正文");
-  await capture("全部取消暂存后查看指定提交差异", { staged: staged(), commit: git(vault, "rev-parse", "HEAD"), diff: await diff.innerText() });
+  await capture("全部取消暂存后查看指定提交差异", {
+    staged: staged(),
+    commit: git(vault, "rev-parse", "HEAD"),
+    diff: await diff.innerText(),
+  });
   await interruptVersioning(walk, row, diff);
   await press(surface.getByTestId("versioning-nav-history"));
   await surface.getByTestId("history-file").fill("agenda");
@@ -566,7 +631,10 @@ async function versioning(walk: Walk) {
   await surface.getByLabel("版本名称").fill("走查版本");
   await press(button(surface, "保存当前版本"));
   // Saving opens the selected revision. Its list row is inert on narrow screens.
-  await expect(surface.getByTestId("history-entry").filter({ hasText: "走查版本" })).toHaveAttribute("aria-current", "true");
+  await expect(surface.getByTestId("history-entry").filter({ hasText: "走查版本" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
   await expect(surface.getByTestId("version-diff-labels")).toContainText("走查版本");
   await press(surface.getByTestId("history-edit-current"));
   const notes = page.getByTestId("notes-module");

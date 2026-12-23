@@ -17,8 +17,27 @@ export { SshWorkspaceWindow } from "./SshWorkspaceWindow.js";
 export { SshStartup } from "./SshStartup.js";
 
 export const contributions = {
-  modules: [{ id: "ssh", plugin: "ssh", title: t.title, group: "execution", order: 20, icon: <Server size={18} aria-hidden />, component: SshModule }] satisfies ModuleContribution[],
+  modules: [
+    {
+      id: "ssh",
+      plugin: "ssh",
+      title: t.title,
+      group: "execution",
+      order: 20,
+      icon: <Server size={18} aria-hidden />,
+      component: SshModule,
+    },
+  ] satisfies ModuleContribution[],
   homeWidgets: [defineHomeWidgetContribution(sshHostsWidget, 20, SshHomeWidget, SshHomeWidgetConfig)],
   homeWidgetSource: PluginManifestSchema.parse(manifest),
-  settingsPages: [{ id: "ssh", plugin: "ssh", title: "SSH 设置", icon: <Settings2 size={16} aria-hidden />, order: 35, component: SshSettingsPage }] satisfies SettingsPageContribution[],
+  settingsPages: [
+    {
+      id: "ssh",
+      plugin: "ssh",
+      title: "SSH 设置",
+      icon: <Settings2 size={16} aria-hidden />,
+      order: 35,
+      component: SshSettingsPage,
+    },
+  ] satisfies SettingsPageContribution[],
 };

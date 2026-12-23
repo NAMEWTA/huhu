@@ -2,7 +2,8 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 /** 知识库文件树（OK FileTree，行在 shadow DOM 里，Playwright 的 CSS 选择器自动穿透）。 */
 export const treeRows = (page: Page): Locator => page.locator('[data-testid="notes-resource-tree"] [data-item-path]');
-export const treeFileRows = (page: Page): Locator => page.locator('[data-testid="notes-resource-tree"] [data-item-type="file"]');
+export const treeFileRows = (page: Page): Locator =>
+  page.locator('[data-testid="notes-resource-tree"] [data-item-type="file"]');
 
 /**
  * 按名字找行。带扩展名的名字（`x.md`、`服务器.log`）按真实路径匹配（`data-item-path` 等于它或以 `/它` 结尾）：
@@ -17,7 +18,9 @@ export function treeItem(page: Page, name: string | RegExp): Locator {
 
 /** 只操作树中的文件夹，置顶副本没有 treeitem 角色和展开状态。 */
 export function treeFolder(page: Page, name: string): Locator {
-  return page.locator('[data-testid="notes-resource-tree"] [role="treeitem"][data-item-type="folder"]').filter({ hasText: name });
+  return page
+    .locator('[data-testid="notes-resource-tree"] [role="treeitem"][data-item-type="folder"]')
+    .filter({ hasText: name });
 }
 
 /** 等树稳定：行列表连续两次（间隔 500 ms）一致——文件事件合并后的重新列举会改变行位置，在那之前点击会点到别的行。 */

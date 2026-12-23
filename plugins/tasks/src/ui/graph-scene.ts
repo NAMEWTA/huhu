@@ -69,5 +69,8 @@ export function widest(ids: readonly string[], edges: readonly DependencyEdge[])
 /** 横排每个节点 184 宽；竖排按一层最多的节点数和容器宽度收窄到 104–146。 */
 export function nodeSize(across: boolean, perLayer: number, containerWidth: number): Size {
   if (across) return { width: 184, height: NODE_HEIGHT };
-  return { width: Math.floor(Math.max(104, Math.min(146, (containerWidth - 48 - (perLayer - 1) * 12) / perLayer))), height: NODE_HEIGHT };
+  return {
+    width: Math.floor(Math.max(104, Math.min(146, (containerWidth - 48 - (perLayer - 1) * 12) / perLayer))),
+    height: NODE_HEIGHT,
+  };
 }

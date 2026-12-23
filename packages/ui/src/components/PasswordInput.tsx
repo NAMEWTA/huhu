@@ -54,7 +54,10 @@ export function PasswordInput({
           onCompositionEnd?.(event);
         }}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && (composing.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) {
+          if (
+            event.key === "Enter" &&
+            (composing.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)
+          ) {
             event.preventDefault();
             event.stopPropagation();
             return;

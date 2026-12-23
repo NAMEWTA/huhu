@@ -2,8 +2,25 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { EVENT_PAYLOADS, AccessKeyCreateResultSchema, WorkbenchAccessKeySchema, CapabilityResultSchema, WebBootstrapSchema } from "@huhu/contracts";
-import { CapabilityRegistry, Dispatcher, EventBus, GatewayAudit, GatewayTokens, IdempotencyStore, KnowledgeAccessGate, McpRegistries, McpSessionResources, TokenTable } from "@huhu/kernel";
+import {
+  EVENT_PAYLOADS,
+  AccessKeyCreateResultSchema,
+  WorkbenchAccessKeySchema,
+  CapabilityResultSchema,
+  WebBootstrapSchema,
+} from "@huhu/contracts";
+import {
+  CapabilityRegistry,
+  Dispatcher,
+  EventBus,
+  GatewayAudit,
+  GatewayTokens,
+  IdempotencyStore,
+  KnowledgeAccessGate,
+  McpRegistries,
+  McpSessionResources,
+  TokenTable,
+} from "@huhu/kernel";
 import { MAIL_WEB_OAUTH_SERVICE, type MailWebOAuthCallback } from "@huhu/plugin-mail/engine";
 import { directoryInstance, Vault } from "@huhu/vault";
 import { assert, expect, test } from "vitest";
@@ -60,7 +77,13 @@ test("公开监听把当前 Vault、工作台、Key 管理和 MCP 接到同一�
     hostVersion: "test-engine",
     webVersion: "test-web",
     engineMode: "resident",
-    localMcpStatus: () => ({ enabled: true, url: "http://127.0.0.1:3761/mcp", activePort: 3761, configuredPort: null, restartRequired: false }),
+    localMcpStatus: () => ({
+      enabled: true,
+      url: "http://127.0.0.1:3761/mcp",
+      activePort: 3761,
+      configuredPort: null,
+      restartRequired: false,
+    }),
     dispatcher,
     registry,
     events,
@@ -82,11 +105,22 @@ test("公开监听把当前 Vault、工作台、Key 管理和 MCP 接到同一�
     const web = owner.keys.create({ name: "工作台", purpose: "web" });
     const tool = owner.keys.create({ name: "工具", purpose: "tool" });
     expect(await (await fetch(base + "/readyz")).text()).toBe("ready");
-    const login = await fetch(base + "/api/v1/session", { method: "POST", headers: { origin: base, authorization: "Bearer " + web.token } });
+    const login = await fetch(base + "/api/v1/session", {
+      method: "POST",
+      headers: { origin: base, authorization: "Bearer " + web.token },
+    });
     expect(login.status).toBe(204);
     const cookie = login.headers.get("set-cookie")!.split(";", 1)[0]!;
-    const bootstrap = WebBootstrapSchema.parse(await (await fetch(base + "/api/v1/bootstrap", { headers: { cookie } })).json());
-    expect(bootstrap).toMatchObject({ vaultId: vault.id, vaultInstance, generation: current.generation, hostVersion: "test-engine", webVersion: "test-web" });
+    const bootstrap = WebBootstrapSchema.parse(
+      await (await fetch(base + "/api/v1/bootstrap", { headers: { cookie } })).json(),
+    );
+    expect(bootstrap).toMatchObject({
+      vaultId: vault.id,
+      vaultInstance,
+      generation: current.generation,
+      hostVersion: "test-engine",
+      webVersion: "test-web",
+    });
     expect(bootstrap.capabilities.map((c) => c.name)).toContain("host.status");
     expect(bootstrap.capabilities.map((c) => c.name)).not.toContain("host.configure");
     expect(updates).toContain("host");
@@ -111,15 +145,28 @@ test("公开监听把当前 Vault、工作台、Key 管理和 MCP 接到同一�
     expect(readFileSync(path.join(vault.stateDir, "gateways.json"), "utf8")).not.toContain(created.token);
     const listing = await call("access.keys.list", {}, { cookie });
     assert(listing.ok);
-    expect(WorkbenchAccessKeySchema.array().parse(listing.data)).toEqual(expect.arrayContaining([expect.objectContaining({ id: created.id, purpose: "web", sessions: 0 }), expect.objectContaining({ id: web.id, sessions: 1 })]));
-    expect(await call("host.status", {}, { cookie })).toMatchObject({ ok: true, data: { listener: { state: "running" }, engineMode: "resident", mcpEnabled: true, localMcpUrl: null } });
+    expect(WorkbenchAccessKeySchema.array().parse(listing.data)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: created.id, purpose: "web", sessions: 0 }),
+        expect.objectContaining({ id: web.id, sessions: 1 }),
+      ]),
+    );
+    expect(await call("host.status", {}, { cookie })).toMatchObject({
+      ok: true,
+      data: { listener: { state: "running" }, engineMode: "resident", mcpEnabled: true, localMcpUrl: null },
+    });
     expect(JSON.stringify(listing)).not.toContain(created.token);
     const proxyHeaders = { host: proxy.host, origin: proxy.origin };
-    const proxyLogin = await httpResponse(base + "/api/v1/session", { method: "POST", headers: { ...proxyHeaders, authorization: "Bearer " + created.token } });
+    const proxyLogin = await httpResponse(base + "/api/v1/session", {
+      method: "POST",
+      headers: { ...proxyHeaders, authorization: "Bearer " + created.token },
+    });
     expect(proxyLogin.status).toBe(204);
     const proxyCookie = proxyLogin.headers["set-cookie"]?.[0]?.split(";", 1)[0];
     assert(proxyCookie);
-    const proxyBootstrap = await httpResponse(base + "/api/v1/bootstrap", { headers: { ...proxyHeaders, cookie: proxyCookie } });
+    const proxyBootstrap = await httpResponse(base + "/api/v1/bootstrap", {
+      headers: { ...proxyHeaders, cookie: proxyCookie },
+    });
     const proxySession = WebBootstrapSchema.parse(JSON.parse(proxyBootstrap.body));
     const proxyPrincipal = owner.principal(`web:${proxySession.sessionId}`, created.id);
     assert(proxyPrincipal);

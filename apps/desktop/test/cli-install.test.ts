@@ -1,8 +1,26 @@
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { PS_INSTALL, PS_READ, PS_UNINSTALL, cliInstall, cliStatus, cliUninstall, type CliDeps } from "../src/main/cli-install.js";
+import {
+  PS_INSTALL,
+  PS_READ,
+  PS_UNINSTALL,
+  cliInstall,
+  cliStatus,
+  cliUninstall,
+  type CliDeps,
+} from "../src/main/cli-install.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -27,7 +45,11 @@ function posix(over: Partial<CliDeps> = {}) {
 describe.skipIf(process.platform === "win32")("命令行安装（macOS / Linux：符号链接）", () => {
   test("开发运行（没有启动脚本）：不支持并说明原因，安装抛错", () => {
     const { deps } = posix({ launcher: null });
-    expect(cliStatus(deps)).toMatchObject({ supported: false, installed: false, reason: expect.stringContaining("开发") });
+    expect(cliStatus(deps)).toMatchObject({
+      supported: false,
+      installed: false,
+      reason: expect.stringContaining("开发"),
+    });
     expect(() => cliInstall(deps)).toThrow(/安装版/);
   });
   test("安装 → 状态已安装并指向启动脚本；重复安装幂等；~/.local/bin 不在 PATH 时 onPath=false", () => {

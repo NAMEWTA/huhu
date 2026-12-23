@@ -43,7 +43,11 @@ export interface VaultInstantOptions {
 }
 
 /** 只接收绝对时刻，避免把纯日期或无时区的壁钟时间当成设备本地时间。 */
-export function formatVaultInstant(value: string | number | Date | null | undefined, zone: string | null | undefined, { includeYear, seconds, now = Date.now() }: VaultInstantOptions = {}): string {
+export function formatVaultInstant(
+  value: string | number | Date | null | undefined,
+  zone: string | null | undefined,
+  { includeYear, seconds, now = Date.now() }: VaultInstantOptions = {},
+): string {
   if (value == null || value === "") return "未设置";
   const formatter = vaultFormatter(zone);
   if (!formatter || (typeof value === "string" && !isAbsoluteInstant(value))) return "时间暂不可用";

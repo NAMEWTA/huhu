@@ -1,10 +1,30 @@
 import { chmodSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { AutomationPlanSummarySchema, PlanHistoryPageSchema, PlanPreviewSchema, type BuiltinPlanDefinition, type PlanMissedPolicy } from "@huhu/contracts";
+import {
+  AutomationPlanSummarySchema,
+  PlanHistoryPageSchema,
+  PlanPreviewSchema,
+  type BuiltinPlanDefinition,
+  type PlanMissedPolicy,
+} from "@huhu/contracts";
 import { AUTOMATION_DATABASE_PATH, machineId } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
 import { journalEntry } from "../src/engine/plan-journal.js";
-import { baseTime, minute, first, second, everyMinute, extension, builtinAction, cleanups, directory, request, completedReceipt, open, admitted } from "./plan-runtime-fixture.js";
+import {
+  baseTime,
+  minute,
+  first,
+  second,
+  everyMinute,
+  extension,
+  builtinAction,
+  cleanups,
+  directory,
+  request,
+  completedReceipt,
+  open,
+  admitted,
+} from "./plan-runtime-fixture.js";
 
 // Windows chmod cannot remove directory write access. Limit the simulated denial to the metadata probe.
 const permissions = vi.hoisted(() => ({ readOnlyDirectory: "" }));
@@ -13,7 +33,8 @@ vi.mock("node:fs", async (original) => {
   return {
     ...fs,
     accessSync(file: import("node:fs").PathLike, mode?: number) {
-      if (permissions.readOnlyDirectory && file === permissions.readOnlyDirectory && mode === fs.constants.W_OK) throw Object.assign(new Error("read-only"), { code: "EACCES" });
+      if (permissions.readOnlyDirectory && file === permissions.readOnlyDirectory && mode === fs.constants.W_OK)
+        throw Object.assign(new Error("read-only"), { code: "EACCES" });
       return fs.accessSync(file, mode);
     },
   };
@@ -31,7 +52,9 @@ test("preview and persisted claims share millisecond boundaries, UTC cadence, DS
   expect(env.callbacks.execute).not.toHaveBeenCalled();
   env.set(baseTime + minute + 1);
   await Promise.all([env.runtime.tick(), env.runtime.tick()]);
-  expect((await env.history(plan.planId)).map(({ timing }) => timing)).toEqual([{ trigger: "scheduled", scheduledFor: trigger.at, slotKey: trigger.at }]);
+  expect((await env.history(plan.planId)).map(({ timing }) => timing)).toEqual([
+    { trigger: "scheduled", scheduledFor: trigger.at, slotKey: trigger.at },
+  ]);
   expect(env.callbacks.execute).toHaveBeenCalledTimes(1);
 
   const fold = Date.parse("2027-11-07T04:00:00Z");
@@ -44,11 +67,15 @@ test("preview and persisted claims share millisecond boundaries, UTC cadence, DS
   await env.tick();
   env.set(Date.parse("2027-11-07T06:30:00Z"));
   await env.tick();
-  expect((await env.history(clock.planId)).map(({ timing }) => timing)).toEqual([{ trigger: "scheduled", scheduledFor: next.next[0], slotKey: "2027-11-07T01:30:00.000[America/New_York]" }]);
+  expect((await env.history(clock.planId)).map(({ timing }) => timing)).toEqual([
+    { trigger: "scheduled", scheduledFor: next.next[0], slotKey: "2027-11-07T01:30:00.000[America/New_York]" },
+  ]);
   env.set(Date.parse("2027-11-07T07:00:00Z"), "UTC");
   await env.tick();
   const listing = await env.call("read", { planId: clock.planId });
-  expect(AutomationPlanSummarySchema.shape.nextAt.parse((listing as { nextAt: string }).nextAt)).toBe("2027-11-08T01:30:00.000Z");
+  expect(AutomationPlanSummarySchema.shape.nextAt.parse((listing as { nextAt: string }).nextAt)).toBe(
+    "2027-11-08T01:30:00.000Z",
+  );
   expect((await env.history(clock.planId))[0]?.effectiveZone).toBe("America/New_York");
 });
 
@@ -56,19 +83,26 @@ test.each([
   [{ kind: "skip" }, []],
   [{ kind: "latest-within-grace", graceMinutes: 3 }, [10]],
   [{ kind: "bounded-window", windowMinutes: 3, limit: 2 }, [8, 9]],
-] satisfies Array<[PlanMissedPolicy, number[]]>)("applies offline recovery policy %j without moving the anchored interval", async (policy, minutes) => {
-  const root = directory();
-  const action = { ...builtinAction, missed: { allowed: [policy], default: policy } };
-  const original = await open(root, { action });
-  const plan = await original.create();
-  await original.close();
-  const resumed = await open(root, { action, at: baseTime + 10.5 * minute });
-  await resumed.tick(4);
-  const sent = resumed.callbacks.execute.mock.calls.map(([, { occurrence }]) => occurrence.timing);
-  expect(sent.map((entry) => entry.trigger === "scheduled" && (Date.parse(entry.scheduledFor) - baseTime) / minute)).toEqual(minutes);
-  expect(await resumed.history(plan.planId)).toContainEqual(expect.objectContaining({ state: "missed" }));
-  expect(await resumed.call("read", { planId: plan.planId })).toMatchObject({ nextAt: new Date(baseTime + 11 * minute).toISOString() });
-});
+] satisfies Array<[PlanMissedPolicy, number[]]>)(
+  "applies offline recovery policy %j without moving the anchored interval",
+  async (policy, minutes) => {
+    const root = directory();
+    const action = { ...builtinAction, missed: { allowed: [policy], default: policy } };
+    const original = await open(root, { action });
+    const plan = await original.create();
+    await original.close();
+    const resumed = await open(root, { action, at: baseTime + 10.5 * minute });
+    await resumed.tick(4);
+    const sent = resumed.callbacks.execute.mock.calls.map(([, { occurrence }]) => occurrence.timing);
+    expect(
+      sent.map((entry) => entry.trigger === "scheduled" && (Date.parse(entry.scheduledFor) - baseTime) / minute),
+    ).toEqual(minutes);
+    expect(await resumed.history(plan.planId)).toContainEqual(expect.objectContaining({ state: "missed" }));
+    expect(await resumed.call("read", { planId: plan.planId })).toMatchObject({
+      nextAt: new Date(baseTime + 11 * minute).toISOString(),
+    });
+  },
+);
 
 test("manual intent is stable across sessions and restart, global pause fences automatic admissions, history pages seal their sequence", async () => {
   const root = directory();
@@ -86,12 +120,18 @@ test("manual intent is stable across sessions and restart, global pause fences a
   const firstPage = PlanHistoryPageSchema.parse(await env.call("history", { planId: plan.planId, limit: 1 }));
   const later = admitted(await env.run(request(plan)));
   await env.tick();
-  const secondPage = PlanHistoryPageSchema.parse(await env.call("history", { planId: plan.planId, limit: 1, cursor: firstPage.nextCursor }));
+  const secondPage = PlanHistoryPageSchema.parse(
+    await env.call("history", { planId: plan.planId, limit: 1, cursor: firstPage.nextCursor }),
+  );
   expect(firstPage.nextCursor).toBeTruthy();
   expect(secondPage.nextCursor).toBeNull();
-  expect(new Set([firstPage.occurrences[0]?.occurrenceId, secondPage.occurrences[0]?.occurrenceId])).toEqual(new Set([one.occurrenceId, other.occurrenceId]));
+  expect(new Set([firstPage.occurrences[0]?.occurrenceId, secondPage.occurrences[0]?.occurrenceId])).toEqual(
+    new Set([one.occurrenceId, other.occurrenceId]),
+  );
   expect((await env.history(plan.planId)).map(({ occurrenceId }) => occurrenceId)).toContain(later.occurrenceId);
-  expect(await env.call("read", { planId: plan.planId })).toMatchObject({ nextAt: new Date(baseTime + minute).toISOString() });
+  expect(await env.call("read", { planId: plan.planId })).toMatchObject({
+    nextAt: new Date(baseTime + minute).toISOString(),
+  });
 
   env.set(baseTime + 10 * minute);
   await env.gate.set(false, env.gate.view().revision, new AbortController().signal);
@@ -123,7 +163,11 @@ test("a claimed occurrence is reopened with the same frozen input, and CAS cance
   const reopened = await open(root);
   await reopened.tick();
   const execution = reopened.callbacks.execute.mock.calls[0];
-  expect(execution?.[1].occurrence).toMatchObject({ occurrenceId: admission.occurrenceId, operationRef: admission.operationRef, frozenInputRef: admission.frozenInputRef });
+  expect(execution?.[1].occurrence).toMatchObject({
+    occurrenceId: admission.occurrenceId,
+    operationRef: admission.operationRef,
+    frozenInputRef: admission.frozenInputRef,
+  });
   expect(execution?.[0]).toEqual({ target: first, params: {} });
   const pending = admitted(await reopened.run(request(plan)));
   let release!: () => void;
@@ -140,11 +184,16 @@ test("a claimed occurrence is reopened with the same frozen input, and CAS cance
   );
   const tick = reopened.runtime.tick();
   await preflight;
-  expect(await reopened.call("update", { ...request(plan), patch: { "trigger.every": 2 } })).toMatchObject({ outcome: "completed" });
+  expect(await reopened.call("update", { ...request(plan), patch: { "trigger.every": 2 } })).toMatchObject({
+    outcome: "completed",
+  });
   release();
   await tick;
   expect(reopened.callbacks.execute).toHaveBeenCalledTimes(1);
-  expect((await reopened.detail(pending.occurrenceId)).occurrence).toMatchObject({ state: "cancelled", reason: "plan-revision-changed" });
+  expect((await reopened.detail(pending.occurrenceId)).occurrence).toMatchObject({
+    state: "cancelled",
+    reason: "plan-revision-changed",
+  });
 });
 
 test("a dispatched occurrence survives loss of acknowledgement; unknown preserves the original key and retries only after domain proof", async () => {
@@ -154,7 +203,9 @@ test("a dispatched occurrence survives loss of acknowledgement; unknown preserve
   const plan = await env.create();
   const admission = admitted(await env.run(request(plan)));
   env.callbacks.execute.mockImplementationOnce(async (_input, { occurrence }) => {
-    expect(env.runtime.plans.database.read((db) => journalEntry(db, occurrence.occurrenceId))?.occurrence.phase).toBe("dispatched");
+    expect(env.runtime.plans.database.read((db) => journalEntry(db, occurrence.occurrenceId))?.occurrence.phase).toBe(
+      "dispatched",
+    );
     throw new Error("response lost");
   });
   await env.tick();
@@ -163,7 +214,11 @@ test("a dispatched occurrence survives loss of acknowledgement; unknown preserve
   const reopened = await open(root, { action, at: baseTime + 2000 });
   await reopened.tick();
   const original = await reopened.detail(admission.occurrenceId);
-  expect(original.occurrence).toMatchObject({ operationRef: admission.operationRef, phase: "dispatched", state: "unknown" });
+  expect(original.occurrence).toMatchObject({
+    operationRef: admission.operationRef,
+    phase: "dispatched",
+    state: "unknown",
+  });
   expect(reopened.callbacks.execute).not.toHaveBeenCalled();
   expect(reopened.callbacks.inspect.mock.calls[0]?.[0]).toBe(admission.operationRef);
   reopened.callbacks.inspect.mockResolvedValue({ kind: "confirmed-not-accepted", reason: "no-domain-receipt" });
@@ -171,7 +226,11 @@ test("a dispatched occurrence survives loss of acknowledgement; unknown preserve
   await reopened.tick();
   const retried = await reopened.detail(admission.occurrenceId);
   expect(retried.effects).toHaveLength(1);
-  expect(reopened.callbacks.execute.mock.calls[0]?.[1].occurrence).toMatchObject({ occurrenceId: admission.occurrenceId, operationRef: admission.operationRef, actualAt: original.occurrence.actualAt });
+  expect(reopened.callbacks.execute.mock.calls[0]?.[1].occurrence).toMatchObject({
+    occurrenceId: admission.occurrenceId,
+    operationRef: admission.operationRef,
+    actualAt: original.occurrence.actualAt,
+  });
   expect(retried.occurrence).toMatchObject({ phase: "acknowledged", state: "completed" });
 });
 
@@ -191,26 +250,42 @@ test("a previously acknowledged effect is reconciled in place through retirement
   await resumed.tick(3);
   expect(resumed.callbacks.execute).not.toHaveBeenCalled();
   expect(resumed.callbacks.inspect).toHaveBeenCalledTimes(1);
-  expect(await resumed.detail(once.occurrenceId)).toMatchObject({ occurrence: { phase: "acknowledged", state: "completed" }, effects: [expect.objectContaining({ operationRef: once.operationRef, state: "completed" })] });
+  expect(await resumed.detail(once.occurrenceId)).toMatchObject({
+    occurrence: { phase: "acknowledged", state: "completed" },
+    effects: [expect.objectContaining({ operationRef: once.operationRef, state: "completed" })],
+  });
 });
 
-test.each(["blocked", "first-claim", "resume-paused", undefined] as const)("requires durable parent admission %s before externally redelivering", async (parent) => {
-  const root = directory();
-  const active = await open(root, { external: true });
-  const plan = await active.create();
-  const occurrence = admitted(await active.run(request(plan)));
-  active.callbacks.execute.mockRejectedValue(new Error("external response uncertain"));
-  await active.tick();
-  await active.close();
-  const authorize = parent === undefined ? undefined : vi.fn(async () => parent);
-  const reopened = await open(root, { external: true, at: baseTime + 3000, ...(authorize && { authorizeExternalRetry: authorize }) });
-  reopened.callbacks.inspect.mockResolvedValue({ kind: "confirmed-not-accepted", reason: "no-domain-receipt" });
-  await reopened.tick();
-  if (authorize) expect(authorize).toHaveBeenCalledWith(expect.objectContaining({ pluginId: extension.id, occurrence: expect.objectContaining({ operationRef: occurrence.operationRef }) }));
-  const legal = parent === "first-claim" || parent === "resume-paused";
-  expect(reopened.callbacks.execute).toHaveBeenCalledTimes(legal ? 1 : 0);
-  expect((await reopened.detail(occurrence.occurrenceId)).occurrence.state).toBe(legal ? "completed" : "unknown");
-});
+test.each(["blocked", "first-claim", "resume-paused", undefined] as const)(
+  "requires durable parent admission %s before externally redelivering",
+  async (parent) => {
+    const root = directory();
+    const active = await open(root, { external: true });
+    const plan = await active.create();
+    const occurrence = admitted(await active.run(request(plan)));
+    active.callbacks.execute.mockRejectedValue(new Error("external response uncertain"));
+    await active.tick();
+    await active.close();
+    const authorize = parent === undefined ? undefined : vi.fn(async () => parent);
+    const reopened = await open(root, {
+      external: true,
+      at: baseTime + 3000,
+      ...(authorize && { authorizeExternalRetry: authorize }),
+    });
+    reopened.callbacks.inspect.mockResolvedValue({ kind: "confirmed-not-accepted", reason: "no-domain-receipt" });
+    await reopened.tick();
+    if (authorize)
+      expect(authorize).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pluginId: extension.id,
+          occurrence: expect.objectContaining({ operationRef: occurrence.operationRef }),
+        }),
+      );
+    const legal = parent === "first-claim" || parent === "resume-paused";
+    expect(reopened.callbacks.execute).toHaveBeenCalledTimes(legal ? 1 : 0);
+    expect((await reopened.detail(occurrence.occurrenceId)).occurrence.state).toBe(legal ? "completed" : "unknown");
+  },
+);
 
 test("read-only history uses the original database and never starts a scheduler or claims and delivers a pending occurrence", async () => {
   const root = directory();
@@ -246,44 +321,49 @@ test("read-only history uses the original database and never starts a scheduler 
   expect(readFileSync(file)).toEqual(original);
 });
 
-test.each(["skip", "coalesce"] as const)("the %s overlap policy keeps one sender per plan while another plan advances", async (overlap) => {
-  const env = await open(directory(), { action: { ...builtinAction, overlap } });
-  const busy = await env.create();
-  const independent = await env.create(everyMinute, second);
-  let release!: () => void;
-  let entered!: () => void;
-  const start = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
-  let held = false;
-  env.callbacks.execute.mockImplementation(async ({ target }, { occurrence }) => {
-    if (target.id === first.id && !held) {
-      held = true;
-      await new Promise<void>((resolve) => {
-        release = resolve;
-        entered();
-      });
-    }
-    return completedReceipt(occurrence);
-  });
-  env.set(baseTime + minute);
-  const running = env.runtime.tick();
-  await start;
-  await vi.waitFor(async () => expect((await env.history(independent.planId))[0]?.state).toBe("completed"));
-  env.set(baseTime + 2 * minute);
-  await env.tick();
-  env.set(baseTime + 3 * minute);
-  await env.tick();
-  expect(env.callbacks.execute.mock.calls.filter(([{ target }]) => target.id === first.id)).toHaveLength(1);
-  expect((await env.history(independent.planId)).filter(({ state }) => state === "completed").length).toBeGreaterThanOrEqual(2);
-  release();
-  await running;
-  await env.tick();
-  const history = await env.history(busy.planId);
-  expect(history.filter(({ state }) => state === "skipped")).toHaveLength(overlap === "coalesce" ? 1 : 2);
-  expect(history.filter(({ state }) => state === "completed")).toHaveLength(overlap === "coalesce" ? 2 : 1);
-  expect(env.failures).toEqual([]);
-});
+test.each(["skip", "coalesce"] as const)(
+  "the %s overlap policy keeps one sender per plan while another plan advances",
+  async (overlap) => {
+    const env = await open(directory(), { action: { ...builtinAction, overlap } });
+    const busy = await env.create();
+    const independent = await env.create(everyMinute, second);
+    let release!: () => void;
+    let entered!: () => void;
+    const start = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    let held = false;
+    env.callbacks.execute.mockImplementation(async ({ target }, { occurrence }) => {
+      if (target.id === first.id && !held) {
+        held = true;
+        await new Promise<void>((resolve) => {
+          release = resolve;
+          entered();
+        });
+      }
+      return completedReceipt(occurrence);
+    });
+    env.set(baseTime + minute);
+    const running = env.runtime.tick();
+    await start;
+    await vi.waitFor(async () => expect((await env.history(independent.planId))[0]?.state).toBe("completed"));
+    env.set(baseTime + 2 * minute);
+    await env.tick();
+    env.set(baseTime + 3 * minute);
+    await env.tick();
+    expect(env.callbacks.execute.mock.calls.filter(([{ target }]) => target.id === first.id)).toHaveLength(1);
+    expect(
+      (await env.history(independent.planId)).filter(({ state }) => state === "completed").length,
+    ).toBeGreaterThanOrEqual(2);
+    release();
+    await running;
+    await env.tick();
+    const history = await env.history(busy.planId);
+    expect(history.filter(({ state }) => state === "skipped")).toHaveLength(overlap === "coalesce" ? 1 : 2);
+    expect(history.filter(({ state }) => state === "completed")).toHaveLength(overlap === "coalesce" ? 2 : 1);
+    expect(env.failures).toEqual([]);
+  },
+);
 
 test("an explicit source suspension prevents catch-up after reactivation and preserves the anchored next slot", async () => {
   const policy = { kind: "latest-within-grace", graceMinutes: 20 } as const;
@@ -294,13 +374,21 @@ test("an explicit source suspension prevents catch-up after reactivation and pre
   await env.manager.disable(env.source.id);
   env.set(baseTime + 5 * minute);
   await env.tick();
-  expect(await env.call("read", { planId: plan.planId })).toMatchObject({ state: "blocked", availability: { reason: "plugin-disabled" } });
+  expect(await env.call("read", { planId: plan.planId })).toMatchObject({
+    state: "blocked",
+    availability: { reason: "plugin-disabled" },
+  });
   expect(await env.manager.enable(env.source.id)).toBe("active");
   await vi.waitFor(() => expect(env.runtime.plans.registry.getAction(builtinAction.actionId)).toBeDefined());
   await env.tick();
   expect(env.callbacks.execute).not.toHaveBeenCalled();
-  expect((await env.detail(pending.occurrenceId)).occurrence).toMatchObject({ state: "cancelled", reason: "plugin-disabled" });
-  expect(await env.call("read", { planId: plan.planId })).toMatchObject({ nextAt: new Date(baseTime + 6 * minute).toISOString() });
+  expect((await env.detail(pending.occurrenceId)).occurrence).toMatchObject({
+    state: "cancelled",
+    reason: "plugin-disabled",
+  });
+  expect(await env.call("read", { planId: plan.planId })).toMatchObject({
+    nextAt: new Date(baseTime + 6 * minute).toISOString(),
+  });
   env.set(baseTime + 6 * minute);
   await env.tick();
   expect(env.callbacks.execute).toHaveBeenCalledTimes(1);
@@ -315,12 +403,21 @@ test("a changed external command revision cannot inspect or resend the previousl
   await old.tick();
   await old.close();
   const authorize = vi.fn(async () => "resume-paused" as const);
-  const reopened = await open(root, { external: true, commandRevision: "fixture:2.0.0", at: baseTime + 2000, authorizeExternalRetry: authorize });
+  const reopened = await open(root, {
+    external: true,
+    commandRevision: "fixture:2.0.0",
+    at: baseTime + 2000,
+    authorizeExternalRetry: authorize,
+  });
   await reopened.tick();
   expect(reopened.callbacks.inspect).not.toHaveBeenCalled();
   expect(reopened.callbacks.execute).not.toHaveBeenCalled();
   expect(authorize).not.toHaveBeenCalled();
-  expect((await reopened.detail(occurrence.occurrenceId)).occurrence).toMatchObject({ state: "unknown", reason: "command-revision-changed", operationRef: occurrence.operationRef });
+  expect((await reopened.detail(occurrence.occurrenceId)).occurrence).toMatchObject({
+    state: "unknown",
+    reason: "command-revision-changed",
+    operationRef: occurrence.operationRef,
+  });
 });
 
 test("an inspection timeout or confirmed absence on an action forbidding redelivery keeps the occurrence uncertain", async () => {
@@ -332,11 +429,17 @@ test("an inspection timeout or confirmed absence on an action forbidding redeliv
   env.callbacks.inspect.mockImplementationOnce(() => new Promise(() => undefined));
   env.set(baseTime + 2000);
   await env.tick();
-  expect((await env.detail(occurrence.occurrenceId)).occurrence).toMatchObject({ state: "unknown", reason: "inspection-unconfirmed" });
+  expect((await env.detail(occurrence.occurrenceId)).occurrence).toMatchObject({
+    state: "unknown",
+    reason: "inspection-unconfirmed",
+  });
   env.callbacks.inspect.mockResolvedValue({ kind: "confirmed-not-accepted", reason: "not-accepted" });
   env.set(baseTime + 4000);
   await env.tick();
-  expect((await env.detail(occurrence.occurrenceId)).occurrence).toMatchObject({ state: "unknown", operationRef: occurrence.operationRef });
+  expect((await env.detail(occurrence.occurrenceId)).occurrence).toMatchObject({
+    state: "unknown",
+    operationRef: occurrence.operationRef,
+  });
   expect(env.callbacks.execute).toHaveBeenCalledTimes(1);
 });
 
@@ -385,7 +488,10 @@ test("a disconnected owner blocks pending manual and automatic work while an ava
   let connections = ["live"];
   const env = await open(root, {
     activeConnections: () => connections,
-    userOwner: (_, { target }) => (target.id === first.id ? { scope: "connection", vaultId, machineId: machineId(), connectionId: "live" } : { scope: "vault", vaultId }),
+    userOwner: (_, { target }) =>
+      target.id === first.id
+        ? { scope: "connection", vaultId, machineId: machineId(), connectionId: "live" }
+        : { scope: "vault", vaultId },
   });
   const plan = await env.create();
   const pending = admitted(await env.run(request(plan)));
@@ -393,14 +499,23 @@ test("a disconnected owner blocks pending manual and automatic work while an ava
   connections = [];
   env.set(baseTime + minute);
   await env.tick();
-  expect((await env.detail(pending.occurrenceId)).occurrence).toMatchObject({ state: "cancelled", reason: "connection-unavailable" });
-  expect(await env.call("read", { planId: plan.planId })).toMatchObject({ state: "blocked", availability: { reason: "connection-unavailable" } });
+  expect((await env.detail(pending.occurrenceId)).occurrence).toMatchObject({
+    state: "cancelled",
+    reason: "connection-unavailable",
+  });
+  expect(await env.call("read", { planId: plan.planId })).toMatchObject({
+    state: "blocked",
+    availability: { reason: "connection-unavailable" },
+  });
   expect(await env.history(healthy.planId)).toMatchObject([{ state: "completed" }]);
   connections = ["live"];
   env.set(baseTime + 5 * minute);
   await env.tick();
   expect(env.callbacks.execute.mock.calls.every(([input]) => input.target.id === second.id)).toBe(true);
-  expect(await env.call("read", { planId: plan.planId })).toMatchObject({ state: "scheduled", nextAt: new Date(baseTime + 6 * minute).toISOString() });
+  expect(await env.call("read", { planId: plan.planId })).toMatchObject({
+    state: "scheduled",
+    nextAt: new Date(baseTime + 6 * minute).toISOString(),
+  });
 });
 
 test("a no-change receipt remains an individual occurrence and a preflight cannot mutate frozen delivery input", async () => {
@@ -411,7 +526,10 @@ test("a no-change receipt remains an individual occurrence and a preflight canno
     context.principal[2] = "altered-by-preflight";
     return { kind: "ready", safeSummary: "Ready" };
   });
-  env.callbacks.execute.mockImplementation(async (_input, { occurrence }) => ({ ...completedReceipt(occurrence), outcome: "no-change" }));
+  env.callbacks.execute.mockImplementation(async (_input, { occurrence }) => ({
+    ...completedReceipt(occurrence),
+    outcome: "no-change",
+  }));
   env.set(baseTime + minute);
   await env.tick();
   expect(env.callbacks.execute.mock.calls[0]?.[0].target).toEqual(first);

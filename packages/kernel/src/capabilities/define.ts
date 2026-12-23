@@ -1,4 +1,12 @@
-import { HuhuError, type CapabilityRisk, type CapabilityScope, type McpSessionIdentity, type SshManagementGrant, type ToolAccessIdGroup, type PermanentDeletionConfirmation } from "@huhu/contracts";
+import {
+  HuhuError,
+  type CapabilityRisk,
+  type CapabilityScope,
+  type McpSessionIdentity,
+  type SshManagementGrant,
+  type ToolAccessIdGroup,
+  type PermanentDeletionConfirmation,
+} from "@huhu/contracts";
 import type { z } from "zod";
 import type { KnowledgeAccessGate } from "../knowledge-access.js";
 
@@ -24,7 +32,11 @@ export interface CapabilityContext {
 }
 
 /** Keep a second-step deletion confirmation bound to the live transport subject and capability. */
-export function systemDeletionOptions(context: CapabilityContext, capability: string, input: { expectedVersion?: string | undefined; confirmation?: PermanentDeletionConfirmation | undefined }) {
+export function systemDeletionOptions(
+  context: CapabilityContext,
+  capability: string,
+  input: { expectedVersion?: string | undefined; confirmation?: PermanentDeletionConfirmation | undefined },
+) {
   return {
     expectedVersion: input.expectedVersion,
     confirmation: input.confirmation,
@@ -95,7 +107,10 @@ export function defineCapabilityDescriptor<I, O>(descriptor: CapabilityDescripto
   return snapshot;
 }
 
-export function bindCapability<I, O>(descriptor: CapabilityDescriptor<I, O>, handler: CapabilityDefinition<NoInfer<I>, NoInfer<O>>["handler"]): CapabilityDefinition<I, O> {
+export function bindCapability<I, O>(
+  descriptor: CapabilityDescriptor<I, O>,
+  handler: CapabilityDefinition<NoInfer<I>, NoInfer<O>>["handler"],
+): CapabilityDefinition<I, O> {
   const fixed = defineCapabilityDescriptor(descriptor);
   const bound = Object.freeze({ ...fixed, handler });
   descriptorBindings.set(bound, fixed);
@@ -118,7 +133,12 @@ export class CapabilityRegistry {
   /** 每次安装只跟踪它新增的占位，已有历史归属仍由 toolOwners 保留。 */
   private readonly pendingInstalls = new Map<string, Set<string>>();
 
-  declareDescriptors(plugin: string, descriptors: readonly CapabilityDescriptor[], names: readonly string[] = [], pendingInstall = false): void {
+  declareDescriptors(
+    plugin: string,
+    descriptors: readonly CapabilityDescriptor[],
+    names: readonly string[] = [],
+    pendingInstall = false,
+  ): void {
     const additions = new Map<string, KnownCapability>();
     for (const source of descriptors) {
       const descriptor = defineCapabilityDescriptor(source);

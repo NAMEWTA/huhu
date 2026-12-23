@@ -27,8 +27,15 @@ const test = base.extend<{ desktop: Desktop }>({
       const win = await app.browserWindow(page);
       await win.evaluate((window) => window.setContentSize(1440, 900));
       const cdp = await page.context().newCDPSession(page);
-      await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-      await call(page, "settings.update", { patch: { appearance: { theme: "claude", mode: "light", density: "default", fontSize: 14 }, dateTime: { zone } } });
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width: 1440,
+        height: 900,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await call(page, "settings.update", {
+        patch: { appearance: { theme: "claude", mode: "light", density: "default", fontSize: 14 }, dateTime: { zone } },
+      });
       await page.reload();
       await engineReady(page);
       await expect(page.locator("html")).toHaveAttribute("data-theme", "claude");
@@ -69,35 +76,67 @@ async function capture(page: Page, id: string, subject: Locator, state: object =
     const anchor = await subject.boundingBox();
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     // Playwright's CSS locator includes the file tree's open shadow root.
-    const bounds = await page.locator("button, a, input, textarea, select, [contenteditable=true], [role=button], [role=tab], [role=menuitem], [role=checkbox], [data-item-path], [data-testid=archive-row]").evaluateAll((nodes) =>
-      nodes.flatMap((el) => {
-        const { x, y, width, height } = el.getBoundingClientRect();
-        if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || !width || !height || x >= innerWidth || y >= innerHeight || x + width <= 0 || y + height <= 0) return [];
-        const row = el.closest("[data-task-id], [data-record-id], [data-folder-id]");
-        return [
-          {
-            tag: el.tagName,
-            role: el.getAttribute("role"),
-            testId: el.getAttribute("data-testid"),
-            name: el.getAttribute("aria-label") ?? el.getAttribute("title") ?? el.getAttribute("data-item-path") ?? el.textContent?.trim().slice(0, 80),
-            objectId: row?.getAttribute("data-task-id") ?? row?.getAttribute("data-record-id") ?? row?.getAttribute("data-folder-id"),
-            focused: el.matches(":focus"),
-            selected: el.getAttribute("aria-selected") ?? el.getAttribute("aria-current"),
-            font: getComputedStyle(el).fontSize,
-            x,
-            y,
-            width,
-            height,
-          },
-        ];
-      }),
-    );
+    const bounds = await page
+      .locator(
+        "button, a, input, textarea, select, [contenteditable=true], [role=button], [role=tab], [role=menuitem], [role=checkbox], [data-item-path], [data-testid=archive-row]",
+      )
+      .evaluateAll((nodes) =>
+        nodes.flatMap((el) => {
+          const { x, y, width, height } = el.getBoundingClientRect();
+          if (
+            !el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
+            !width ||
+            !height ||
+            x >= innerWidth ||
+            y >= innerHeight ||
+            x + width <= 0 ||
+            y + height <= 0
+          )
+            return [];
+          const row = el.closest("[data-task-id], [data-record-id], [data-folder-id]");
+          return [
+            {
+              tag: el.tagName,
+              role: el.getAttribute("role"),
+              testId: el.getAttribute("data-testid"),
+              name:
+                el.getAttribute("aria-label") ??
+                el.getAttribute("title") ??
+                el.getAttribute("data-item-path") ??
+                el.textContent?.trim().slice(0, 80),
+              objectId:
+                row?.getAttribute("data-task-id") ??
+                row?.getAttribute("data-record-id") ??
+                row?.getAttribute("data-folder-id"),
+              focused: el.matches(":focus"),
+              selected: el.getAttribute("aria-selected") ?? el.getAttribute("aria-current"),
+              font: getComputedStyle(el).fontSize,
+              x,
+              y,
+              width,
+              height,
+            },
+          ];
+        }),
+      );
     const meta = await screen(page, id + ".png");
     const file = path.join(output, id + ".png");
     await mkdir(output, { recursive: true });
     await copyFile(meta.file, file, constants.COPYFILE_EXCL);
-    await writeFile(path.join(output, id + ".json"), JSON.stringify({ ...meta, file, id, host: "Electron", anchor, scrollWidth, bounds, state }, null, 2), { flag: "wx" });
-    expect.soft(meta, id).toMatchObject({ width: 1440, height: 900, dpr: 1, theme: "claude", mode: "light", density: "default", fontSetting: "14px" });
+    await writeFile(
+      path.join(output, id + ".json"),
+      JSON.stringify({ ...meta, file, id, host: "Electron", anchor, scrollWidth, bounds, state }, null, 2),
+      { flag: "wx" },
+    );
+    expect.soft(meta, id).toMatchObject({
+      width: 1440,
+      height: 900,
+      dpr: 1,
+      theme: "claude",
+      mode: "light",
+      density: "default",
+      fontSetting: "14px",
+    });
     expect.soft(scrollWidth, id).toBeLessThanOrEqual(meta.width);
     expect.soft(bounds.length, id).toBeGreaterThan(0);
     expect.soft(anchor, id).not.toBeNull();
@@ -105,7 +144,8 @@ async function capture(page: Page, id: string, subject: Locator, state: object =
 }
 
 const book = "读书与写作/旅行书单.md";
-const books = "沿着地图，去读一座城。\n\n## 在路上\n- 《看不见的城市》 · 伊塔洛·卡尔维诺\n- 《行走的哲学》 · 弗雷德里克·格鲁\n- 《悠游度过一天》 · 亨利·梭罗\n\n## 随手记\n把途中遇见的地名，贴回自己的地图。";
+const books =
+  "沿着地图，去读一座城。\n\n## 在路上\n- 《看不见的城市》 · 伊塔洛·卡尔维诺\n- 《行走的哲学》 · 弗雷德里克·格鲁\n- 《悠游度过一天》 · 亨利·梭罗\n\n## 随手记\n把途中遇见的地名，贴回自己的地图。";
 const harbor = "项目/沿海步道调研.md";
 const route = "沿海步道路线图\n北入口 · 灯塔 · 旧码头\n全程 1.6 公里。请留意潮汐。";
 const points = { name: "旧码头", order: 2, distance: "1.6 km" };
@@ -116,13 +156,25 @@ function seedFiles(vault: string) {
     writeFileSync(file, data, { flag: "wx" });
   };
   put(book, "---\ntags: [阅读]\n---\n" + books);
-  put(harbor, "从车站到海边，第一次来的人会在哪里停下脚步？\n\n## 走访路线\n沿着旧铁道走到观景台。留意光线变化、路口的指引和视线被遮挡的地方。\n\n## 下次走访\n- 北入口的坡道\n- 旧码头照明\n- 海风与行人的动线");
+  put(
+    harbor,
+    "从车站到海边，第一次来的人会在哪里停下脚步？\n\n## 走访路线\n沿着旧铁道走到观景台。留意光线变化、路口的指引和视线被遮挡的地方。\n\n## 下次走访\n- 北入口的坡道\n- 旧码头照明\n- 海风与行人的动线",
+  );
   put("项目/采访提纲.md", "第一眼最先看到的标志在哪里？");
   put("项目/港口旧照片.md", "---\ntags: [影像]\n---\n对照现在的海岸线。");
-  put("工作日志/本周回顾.md", "码头的标志已经换好。下周先确认改线时间，再把最新的分段图发给同事。\n\n## 待跟进\n- 补充北入口的导向照片\n- 和林可核对第二版图例\n- 更新走访路线");
+  put(
+    "工作日志/本周回顾.md",
+    "码头的标志已经换好。下周先确认改线时间，再把最新的分段图发给同事。\n\n## 待跟进\n- 补充北入口的导向照片\n- 和林可核对第二版图例\n- 更新走访路线",
+  );
   put(dailyNotePath(todayInZone(new Date(), zone)), "上次的采访已经整理完毕。");
-  put("参考资料/地图符号与印刷规格.md", "---\ntags: [印刷]\n---\nA3 横版，四周出血 3 mm。核对图例的最小字号和颜色。\n\n## 导出\n印刷文件使用 CMYK 格式。");
-  put("参考资料/海岸线观察手册 · 第二版校样及逐页勘误记录.md", "第 12 页地名统一使用「渔人码头」。第 19 页调整图片注释。");
+  put(
+    "参考资料/地图符号与印刷规格.md",
+    "---\ntags: [印刷]\n---\nA3 横版，四周出血 3 mm。核对图例的最小字号和颜色。\n\n## 导出\n印刷文件使用 CMYK 格式。",
+  );
+  put(
+    "参考资料/海岸线观察手册 · 第二版校样及逐页勘误记录.md",
+    "第 12 页地名统一使用「渔人码头」。第 19 页调整图片注释。",
+  );
   put("参考资料/展架尺寸.md", "常规宽度 60 厘米。");
   put("参考资料/点位.json", JSON.stringify(points, null, 2));
   put("参考资料/路线图校样.pdf", buildPdf([route], 0, "STSong-Light"));
@@ -244,7 +296,8 @@ test("P7 U04 新建笔记、文件夹和模板的取消与落盘", async ({ desk
   await expect(dialog.locator("textarea")).toHaveCount(0);
   await dialog.getByTestId("new-note-submit").click();
   await expect(dialog).toBeHidden();
-  const created = async () => (await call<{ path: string }[]>(page, "notes.list", {})).filter((row) => row.path.endsWith("印刷会议.md"));
+  const created = async () =>
+    (await call<{ path: string }[]>(page, "notes.list", {})).filter((row) => row.path.endsWith("印刷会议.md"));
   await expect.poll(created).toHaveLength(1);
   const body = text(vault, (await created())[0]!.path);
   expect(body).toContain("## 参会者");
@@ -297,9 +350,18 @@ test("P7 U04 真实知识编译与记忆回读", async ({ desktop: { page } }) =
       },
       "p7-wiki-source",
     );
-    await call(page, "knowledge.model.configure", { endpoint: provider.endpoint, model: "wiki-fixture", enabled: true, expectedRevision: null });
+    await call(page, "knowledge.model.configure", {
+      endpoint: provider.endpoint,
+      model: "wiki-fixture",
+      enabled: true,
+      expectedRevision: null,
+    });
     const statement = "沿海步道调研先核对北入口的坡道和旧码头照明。";
-    const memory = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", { statement, type: "decision", scope: {} });
+    const memory = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", {
+      statement,
+      type: "decision",
+      scope: {},
+    });
     await enter(page, "知识库");
     const tabs = page.getByRole("tablist", { name: "知识库视图" });
     await tabs.getByRole("tab", { name: /^记忆/ }).click();
@@ -309,11 +371,20 @@ test("P7 U04 真实知识编译与记忆回读", async ({ desktop: { page } }) =
     await tabs.getByRole("tab", { name: /^Wiki/ }).click();
     const wiki = page.getByRole("tabpanel", { name: "Wiki", exact: true });
     await button(wiki, "立即更新").click();
-    await expect.poll(async () => (await call<KnowledgeCapabilityOutput<"wiki.status">>(page, "wiki.status", {})).latestAttempt?.state, { timeout: 48_000 }).toBe("success");
+    await expect
+      .poll(
+        async () =>
+          (await call<KnowledgeCapabilityOutput<"wiki.status">>(page, "wiki.status", {})).latestAttempt?.state,
+        { timeout: 48_000 },
+      )
+      .toBe("success");
     const wikiDirectory = wiki.getByRole("navigation", { name: "Wiki 目录" });
     await button(wikiDirectory, "总览").click();
     await expect(wiki.getByRole("heading", { name: "Wiki 首页" })).toBeVisible();
-    await capture(page, "notes-wiki", button(wikiDirectory, "铜湾"), { sourceId: source.sourceId, provider: "wiki-fixture" });
+    await capture(page, "notes-wiki", button(wikiDirectory, "铜湾"), {
+      sourceId: source.sourceId,
+      provider: "wiki-fixture",
+    });
     await button(wikiDirectory, "铜湾").click();
     const article = wiki.getByRole("article", { name: "铜湾", exact: true });
     await expect(article).toContainText("Current picture");
@@ -347,7 +418,12 @@ async function contacts(page: Page) {
       { name: "下次见面", type: "date" },
     ],
   });
-  await call(page, "archives.create", { type: directory, name: "林可", body: "核对展架净宽。", fields: { 负责事项: "展览布置" } });
+  await call(page, "archives.create", {
+    type: directory,
+    name: "林可",
+    body: "核对展架净宽。",
+    fields: { 负责事项: "展览布置" },
+  });
 }
 
 const archiveFile = (page: Page, name: string) => page.getByTestId("archive-file").filter({ hasText: name });
@@ -416,7 +492,8 @@ const taskRow = (page: Page, id: string) =>
     .locator('[data-testid="task-row"][data-task-id="' + id + '"]')
     .filter({ visible: true });
 const taskRead = (page: Page, id: string) => call<TaskDto>(page, "tasks.read", { id });
-const taskFolder = async (page: Page, name: string, parentId: string | null = null) => (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId, name })).folder.id;
+const taskFolder = async (page: Page, name: string, parentId: string | null = null) =>
+  (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId, name })).folder.id;
 
 async function tasks(page: Page) {
   const project = await taskFolder(page, "山海计划");
@@ -442,7 +519,11 @@ async function tasks(page: Page) {
     );
   }
   const before = await taskRead(page, rows[1]!.id);
-  await call(page, "tasks.dependencies.add", { beforeId: before.id, afterId: rows[3]!.id, expectedGraphVersion: before.graphVersion });
+  await call(page, "tasks.dependencies.add", {
+    beforeId: before.id,
+    afterId: rows[3]!.id,
+    expectedGraphVersion: before.graphVersion,
+  });
   const finished = await taskRead(page, rows[8]!.id);
   await call(page, "tasks.setStatus", { id: finished.id, expectedVersion: finished.version, status: "completed" });
   const first = await taskRead(page, rows[0]!.id);
@@ -506,7 +587,9 @@ test("P7 U05 分类新建、任务表单与录入位置", async ({ desktop: { pa
   await folder.getByLabel("分类名称").fill("补访");
   await button(folder, "创建分类").click();
   await expect(folder).toBeHidden();
-  const saved = (await call<TaskFolderTree>(page, "tasks.folders.list", {})).folders.filter((item) => item.name === "补访");
+  const saved = (await call<TaskFolderTree>(page, "tasks.folders.list", {})).folders.filter(
+    (item) => item.name === "补访",
+  );
   expect(saved).toHaveLength(1);
   await page.getByTestId("task-nav-next").click();
   const add = active(page).getByTestId("task-new");
@@ -527,7 +610,8 @@ test("P7 U05 分类新建、任务表单与录入位置", async ({ desktop: { pa
   await quick.fill(title);
   await quick.press("Enter");
   await expect(quick).toHaveValue("");
-  const matches = async () => (await call<TaskDto[]>(page, "tasks.list", { category: "all" })).filter((task) => task.title === title);
+  const matches = async () =>
+    (await call<TaskDto[]>(page, "tasks.list", { category: "all" })).filter((task) => task.title === title);
   await expect.poll(matches).toHaveLength(1);
   expect((await matches())[0]).toMatchObject({ folderId: project, status: "open" });
 });
@@ -609,7 +693,10 @@ test("P7 U04 档案字段正文与子目录写回", async ({ desktop: { page, va
 
   await addFile(page, "folder", "校样");
   await archiveFile(page, "校样").click();
-  await expect(button(page.getByRole("navigation", { name: "当前目录" }), "校样")).toHaveAttribute("aria-current", "page");
+  await expect(button(page.getByRole("navigation", { name: "当前目录" }), "校样")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   const folder = person + "校样/";
   await addFile(page, "file", "说明.txt");
   await expect(archiveFile(page, "说明.txt")).toBeVisible();
@@ -618,10 +705,18 @@ test("P7 U04 档案字段正文与子目录写回", async ({ desktop: { page, va
   await page.keyboard.press("Escape");
   expect(text(vault, folder + "说明.txt")).toBe("");
   const upload = page.getByTestId("archive-file-input");
-  await upload.setInputFiles({ name: "受限.exe", mimeType: "application/octet-stream", buffer: Buffer.from("invalid") });
+  await upload.setInputFiles({
+    name: "受限.exe",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("invalid"),
+  });
   await expect(page.getByRole("region", { name: "档案文件" })).toContainText("不支持的附件类型");
   expect(existsSync(path.join(vault, folder, "受限.exe"))).toBe(false);
-  await upload.setInputFiles({ name: "点位.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(points)) });
+  await upload.setInputFiles({
+    name: "点位.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(points)),
+  });
   await expect(archiveFile(page, "点位.json")).toBeVisible();
   expect(JSON.parse(text(vault, folder + "点位.json"))).toEqual(points);
   await addFile(page, "note", "校对纪要", "对齐图例和入口标注。");
@@ -629,7 +724,9 @@ test("P7 U04 档案字段正文与子目录写回", async ({ desktop: { page, va
   await page.getByTestId("archive-breadcrumb").click();
   await expect(archiveFile(page, "校对纪要.md")).toBeVisible();
   expect(text(vault, folder + "校对纪要.md")).toContain("对齐图例和入口标注。");
-  expect(await call(page, "archives.read", { path: person })).toMatchObject({ fields: { ...contact, 负责事项: revision } });
+  expect(await call(page, "archives.read", { path: person })).toMatchObject({
+    fields: { ...contact, 负责事项: revision },
+  });
   expect(await call(page, "archives.list", { type: directory })).toHaveLength(2);
 });
 
@@ -639,7 +736,12 @@ base("知识作业与文档折叠互不影响", async () => {
     const provider = await wikiModel();
     try {
       await engineReady(page);
-      await call(page, "knowledge.model.configure", { endpoint: provider.endpoint, model: "wiki-fixture", enabled: true, expectedRevision: null });
+      await call(page, "knowledge.model.configure", {
+        endpoint: provider.endpoint,
+        model: "wiki-fixture",
+        enabled: true,
+        expectedRevision: null,
+      });
       const body = '起始\n\n<Accordion title="折叠甲">\n\n折叠甲正文\n\n</Accordion>\n';
       const note = await call<{ path: string }>(page, "notes.create", { name: "折叠核对", body });
       await enter(page, "知识库");
@@ -661,7 +763,12 @@ base("知识作业与文档折叠互不影响", async () => {
       expect(saved).toContain('<Accordion title="折叠甲">');
       const tabs = page.getByRole("tablist", { name: "知识库视图" });
       await tabs.getByRole("tab", { name: /^记忆/ }).click();
-      const jobs = async () => (await call<KnowledgeCapabilityOutput<"knowledge.jobs.list">>(page, "knowledge.jobs.list", { stage: "consolidate" })).jobs;
+      const jobs = async () =>
+        (
+          await call<KnowledgeCapabilityOutput<"knowledge.jobs.list">>(page, "knowledge.jobs.list", {
+            stage: "consolidate",
+          })
+        ).jobs;
       await button(page, "立即整理").click();
       await expect.poll(async () => (await jobs())[0]?.state, { timeout: 25_000 }).toBe("no-op");
       await button(page, "整理记录").click();

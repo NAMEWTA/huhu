@@ -10,7 +10,15 @@ type Request = { rows: Row[]; action: Action };
 const labels = { pause: "批量暂停", resume: "批量恢复" };
 const intents = { pause: "paused", resume: "enabled" } as const;
 
-export function PlanBatch({ rows, clear, beforeLeave }: { rows: Row[]; clear(): void; beforeLeave: (() => Promise<boolean>) | undefined }) {
+export function PlanBatch({
+  rows,
+  clear,
+  beforeLeave,
+}: {
+  rows: Row[];
+  clear(): void;
+  beforeLeave: (() => Promise<boolean>) | undefined;
+}) {
   const engine = useEngine();
   const cache = useQueryClient();
   const [request, setRequest] = useState<Request | null>(null);
@@ -60,8 +68,16 @@ export function PlanBatch({ rows, clear, beforeLeave }: { rows: Row[]; clear(): 
           }
           const intentId = createPlanIntentId();
           sent = true;
-          const result = await engine.call<z.infer<typeof PlanMutationResultSchema>>("automations.plans." + action, { planId, expectedRevision: revision, intentId }, { write: true, idempotencyKey: intentId });
-          if (result.outcome === "completed" && result.plan.planId === planId && result.plan.intent === intents[action]) {
+          const result = await engine.call<z.infer<typeof PlanMutationResultSchema>>(
+            "automations.plans." + action,
+            { planId, expectedRevision: revision, intentId },
+            { write: true, idempotencyKey: intentId },
+          );
+          if (
+            result.outcome === "completed" &&
+            result.plan.planId === planId &&
+            result.plan.intent === intents[action]
+          ) {
             status(action === "pause" ? "已暂停" : "已启用");
           } else if (result.outcome === "not-accepted") {
             status(result.error.kind === "revision-conflict" ? "计划已变化，未执行" : "未受理，请核对计划");
@@ -76,7 +92,10 @@ export function PlanBatch({ rows, clear, beforeLeave }: { rows: Row[]; clear(): 
       }
     } finally {
       try {
-        await cache.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === engine.vaultId && String(queryKey[1]).startsWith("automations.plans.") });
+        await cache.invalidateQueries({
+          predicate: ({ queryKey }) =>
+            queryKey[0] === engine.vaultId && String(queryKey[1]).startsWith("automations.plans."),
+        });
       } finally {
         running.current = false;
         setBusy(false);
@@ -111,7 +130,12 @@ export function PlanBatch({ rows, clear, beforeLeave }: { rows: Row[]; clear(): 
                 {finished ? "完成" : "取消"}
               </Button>
               {!finished && (
-                <Button variant="primary" loading={busy} disabled={!request} onClick={() => request && void apply(request)}>
+                <Button
+                  variant="primary"
+                  loading={busy}
+                  disabled={!request}
+                  onClick={() => request && void apply(request)}
+                >
                   确认{labels[shown.action]}
                 </Button>
               )}

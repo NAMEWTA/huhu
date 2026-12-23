@@ -4,7 +4,8 @@ import { useEngine } from "@huhu/workbench";
 import { useRef, useState } from "react";
 import type { HostKeyPrompt } from "../shared/trust.js";
 
-export const hostEndpoint = ({ host, port }: { host: string; port: number }) => `${host.includes(":") ? `[${host}]` : host}:${port}`;
+export const hostEndpoint = ({ host, port }: { host: string; port: number }) =>
+  `${host.includes(":") ? `[${host}]` : host}:${port}`;
 
 export function HostKeyDialog({
   presentation,
@@ -39,7 +40,11 @@ export function HostKeyDialog({
     setBusy(true);
     setError(null);
     try {
-      const { applied } = await engine.call<{ applied: boolean }>("ssh.hostKey.decide", { attemptId: prompt.attemptId, hop: prompt.hop, promptId: prompt.promptId, accept, remember }, { write: true });
+      const { applied } = await engine.call<{ applied: boolean }>(
+        "ssh.hostKey.decide",
+        { attemptId: prompt.attemptId, hop: prompt.hop, promptId: prompt.promptId, accept, remember },
+        { write: true },
+      );
       await onRefresh();
       if (applied) onClose();
       else setError("这次指纹提示已失效，请查看当前连接状态。");
@@ -57,7 +62,11 @@ export function HostKeyDialog({
       compact
       layout="large-form"
       title={changed ? "主机密钥发生变化" : "首次连接：确认主机身份"}
-      description={changed ? "已阻断本次连接。请通过独立渠道核对该跳的主机身份。" : "请通过独立渠道核对服务器指纹，再决定是否信任。"}
+      description={
+        changed
+          ? "已阻断本次连接。请通过独立渠道核对该跳的主机身份。"
+          : "请通过独立渠道核对服务器指纹，再决定是否信任。"
+      }
       testId="hostkey-dialog"
       initialFocusRef={cancelRef}
       resolveReturnFocus={resolveReturnFocus}

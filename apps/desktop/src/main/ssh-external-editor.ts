@@ -9,8 +9,10 @@ export class SshExternalDrafts {
   private readonly drafts = new Map<string, Draft>();
 
   create(owner: object, file: string, text: string): { id: string; file: string } {
-    if (path.extname(file).toLowerCase() !== ".txt" || !path.isAbsolute(file)) throw new Error("请选择新的 .txt 本机副本。");
-    if (text.includes("\0") || Buffer.byteLength(text, "utf8") > EDIT_MAX_BYTES) throw new Error("外部编辑需要 1 MiB 以内的 UTF-8 文本。");
+    if (path.extname(file).toLowerCase() !== ".txt" || !path.isAbsolute(file))
+      throw new Error("请选择新的 .txt 本机副本。");
+    if (text.includes("\0") || Buffer.byteLength(text, "utf8") > EDIT_MAX_BYTES)
+      throw new Error("外部编辑需要 1 MiB 以内的 UTF-8 文本。");
     file = path.join(realpathSync(path.dirname(file)), path.basename(file));
     try {
       writeFileSync(file, text, { flag: "wx", mode: 0o600 });
@@ -41,7 +43,14 @@ export class SshExternalDrafts {
       }
       const after = fstatSync(file, { bigint: true });
       const content = data.subarray(0, offset);
-      if (BigInt(offset) !== before.size || after.size !== before.size || after.mtimeNs !== before.mtimeNs || after.ctimeNs !== before.ctimeNs || content.includes(0)) throw new Error();
+      if (
+        BigInt(offset) !== before.size ||
+        after.size !== before.size ||
+        after.mtimeNs !== before.mtimeNs ||
+        after.ctimeNs !== before.ctimeNs ||
+        content.includes(0)
+      )
+        throw new Error();
       return new TextDecoder("utf-8", { fatal: true }).decode(content);
     } catch {
       throw new Error("无法读取本机副本。请确认编辑器已保存为 1 MiB 以内的 UTF-8 文本。");
@@ -51,7 +60,8 @@ export class SshExternalDrafts {
   }
 
   release(owner: object, id?: string) {
-    for (const [key, row] of this.drafts) if (row.owner === owner && (id === undefined || key === id)) this.drafts.delete(key);
+    for (const [key, row] of this.drafts)
+      if (row.owner === owner && (id === undefined || key === id)) this.drafts.delete(key);
   }
 
   clear() {

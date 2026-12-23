@@ -9,9 +9,17 @@ interface TourPage {
 }
 
 const PAGES: readonly TourPage[] = [
-  { icon: FolderOpen, title: "从一个资料库开始", body: "一个文件夹承载笔记、附件和工作台设置。工作台可以在桌面打开，也可以通过邀请在浏览器使用。" },
+  {
+    icon: FolderOpen,
+    title: "从一个资料库开始",
+    body: "一个文件夹承载笔记、附件和工作台设置。工作台可以在桌面打开，也可以通过邀请在浏览器使用。",
+  },
   { icon: NotebookPen, title: "用速记收集想法", body: "按 Mod+Shift+N 打开速记收集模板，保存后可在知识库继续编辑。" },
-  { icon: BookOpen, title: "从记录回到资料", body: "在知识库继续阅读。需要找回一张照片或一条记录时，打开顶部搜索即可。" },
+  {
+    icon: BookOpen,
+    title: "从记录回到资料",
+    body: "在知识库继续阅读。需要找回一张照片或一条记录时，打开顶部搜索即可。",
+  },
 ];
 const LAST = PAGES.length - 1;
 /** Without `scrollend` the landing is read this long after the last scroll event. */
@@ -163,8 +171,24 @@ export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }:
     }
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-    const target = event.key === "Home" ? 0 : event.key === "End" ? LAST : event.key === "ArrowLeft" ? candidateRef.current - 1 : event.key === "ArrowRight" ? candidateRef.current + 1 : null;
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.nativeEvent.isComposing ||
+      event.nativeEvent.keyCode === 229
+    )
+      return;
+    const target =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? LAST
+          : event.key === "ArrowLeft"
+            ? candidateRef.current - 1
+            : event.key === "ArrowRight"
+              ? candidateRef.current + 1
+              : null;
     if (target === null) return;
     event.preventDefault();
     seek(target);
@@ -207,7 +231,11 @@ export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }:
           <Button data-testid="tour-prev" disabled={settled === 0} onClick={() => seek(candidate - 1)}>
             上一页
           </Button>
-          <Button variant="primary" data-testid="tour-next" onClick={() => (settled === LAST ? onClose() : seek(candidate + 1))}>
+          <Button
+            variant="primary"
+            data-testid="tour-next"
+            onClick={() => (settled === LAST ? onClose() : seek(candidate + 1))}
+          >
             {settled === LAST ? "完成" : "下一页"}
           </Button>
         </>
@@ -229,7 +257,14 @@ export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }:
           onScrollEnd={() => settle(indexAt())}
         >
           {PAGES.map(({ icon: Icon, title, body }, index) => (
-            <div key={title} className="shell-tour-page" role="group" aria-roledescription="页面" aria-label={`${index + 1} / ${PAGES.length}`} inert={index !== settled}>
+            <div
+              key={title}
+              className="shell-tour-page"
+              role="group"
+              aria-roledescription="页面"
+              aria-label={`${index + 1} / ${PAGES.length}`}
+              inert={index !== settled}
+            >
               <div className="shell-tour-visual">
                 <Icon aria-hidden />
               </div>

@@ -57,7 +57,10 @@ async function switchVault(app: ElectronApplication, page: Page, target: string)
 test("B01：镜像与画板读取未打开文件，更新及切换资料库后释放旧快照", async ({ browserName }, testInfo) => {
   void browserName;
   const seed = (dir: string, text: string, width: number) => {
-    writeFileSync(path.join(dir, note), '<Mirror src="source" name="摘录" />\n\n<Excalidraw src="/board.excalidraw" title="画板" />\n');
+    writeFileSync(
+      path.join(dir, note),
+      '<Mirror src="source" name="摘录" />\n\n<Excalidraw src="/board.excalidraw" title="画板" />\n',
+    );
     writeFileSync(path.join(dir, "source.md"), source(text));
     writeFileSync(path.join(dir, "board.excalidraw"), board(width));
   };
@@ -122,7 +125,10 @@ test("B01：镜像与画板读取未打开文件，更新及切换资料库后�
     await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
   } finally {
     try {
-      await testInfo.attach("snapshot-renderer-diagnostics", { body: diagnostics.join("\n"), contentType: "text/plain" });
+      await testInfo.attach("snapshot-renderer-diagnostics", {
+        body: diagnostics.join("\n"),
+        contentType: "text/plain",
+      });
     } finally {
       try {
         await close();

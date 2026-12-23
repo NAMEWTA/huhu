@@ -1,11 +1,30 @@
 import { noteTemplates, todayInZone } from "@huhu/contracts";
 import { dailyNotePath } from "../shared/daily.js";
 import { legacyTextEncodings } from "../shared/text-encoding.js";
-import { archiveSegments, errors, isKnowledgeWikiPath, isWorkbenchCaller, PermanentDeletionConfirmation, SystemDeletionResult } from "@huhu/contracts";
+import {
+  archiveSegments,
+  errors,
+  isKnowledgeWikiPath,
+  isWorkbenchCaller,
+  PermanentDeletionConfirmation,
+  SystemDeletionResult,
+} from "@huhu/contracts";
 import type { Context } from "@huhu/cordis";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
-import { bindCapability, defineCapabilityDescriptor as descriptor, durableExternal, systemDeletionOptions } from "@huhu/kernel";
-import { MAX_PREVIEW_RESOURCES, normalizeRelPath, OperationLog, protectedKindOf, resolveReadableAsset, versionOf } from "@huhu/vault";
+import {
+  bindCapability,
+  defineCapabilityDescriptor as descriptor,
+  durableExternal,
+  systemDeletionOptions,
+} from "@huhu/kernel";
+import {
+  MAX_PREVIEW_RESOURCES,
+  normalizeRelPath,
+  OperationLog,
+  protectedKindOf,
+  resolveReadableAsset,
+  versionOf,
+} from "@huhu/vault";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -44,14 +63,30 @@ export { knowledgePackageSelection, prepareKnowledgeRestore } from "./knowledge/
 const publicTool = { plugin: "notes", risk: "normal", exposable: true, defaultExposed: false } as const;
 const Path = z.object({ path: z.string().min(1) });
 const DraftOutcome = z.literal("unknown").optional();
-const Draft = z.object({ path: z.string(), text: z.string(), baseVersion: z.string(), savedAt: z.string(), outcome: DraftOutcome });
+const Draft = z.object({
+  path: z.string(),
+  text: z.string(),
+  baseVersion: z.string(),
+  savedAt: z.string(),
+  outcome: DraftOutcome,
+});
 const StoredDraft = Draft.extend({ recordId: z.string().optional() });
 const VersionedPath = Path.extend({ expectedVersion: z.string().optional() });
 const DraftView = Draft.extend({ version: z.string().optional() });
 const HiddenPreferences = z.object({ hiddenPaths: z.array(z.string()), version: z.string().optional() });
 const HiddenSetResult = z.union([HiddenPreferences, z.object({ version: z.string() })]);
-const NoteRef = z.object({ path: z.string(), id: z.string().nullable(), title: z.string(), favorite: z.boolean().optional(), tags: z.array(z.string()).optional() });
-const Moved = z.object({ moved: z.record(z.string(), z.string()), rewrittenFiles: z.array(z.string()), ambiguous: z.array(z.string()) });
+const NoteRef = z.object({
+  path: z.string(),
+  id: z.string().nullable(),
+  title: z.string(),
+  favorite: z.boolean().optional(),
+  tags: z.array(z.string()).optional(),
+});
+const Moved = z.object({
+  moved: z.record(z.string(), z.string()),
+  rewrittenFiles: z.array(z.string()),
+  ambiguous: z.array(z.string()),
+});
 const Filter = z.union([z.enum(["all", "favorites", "daily"]), z.object({ tag: z.string().nullable() })]);
 
 const notesReadDescriptor = descriptor({
@@ -80,7 +115,14 @@ const notesPreviewDescriptor = descriptor({
 });
 
 const Cid = z.object({ id: z.string() });
-const Anchor = z.object({ exact: z.string(), prefix: z.string(), suffix: z.string(), start: z.number(), end: z.number(), sourceVersion: z.string() });
+const Anchor = z.object({
+  exact: z.string(),
+  prefix: z.string(),
+  suffix: z.string(),
+  start: z.number(),
+  end: z.number(),
+  sourceVersion: z.string(),
+});
 const CommentDto = z.object({
   id: z.string(),
   path: z.string(),
@@ -149,7 +191,11 @@ const noteTools = {
     ...publicTool,
     scope: "read",
     input: Path,
-    output: z.object({ state: z.enum(["ok", "binary", "encoding"]), encodings: z.array(z.enum(legacyTextEncodings)), version: z.string() }),
+    output: z.object({
+      state: z.enum(["ok", "binary", "encoding"]),
+      encodings: z.array(z.enum(legacyTextEncodings)),
+      version: z.string(),
+    }),
   }),
   previewEncoding: descriptor({
     name: "notes.previewEncoding",
@@ -178,7 +224,11 @@ const noteTools = {
     description: "保存笔记。",
     ...publicTool,
     scope: "write",
-    input: Path.extend({ text: z.string(), expectedVersion: z.string(), writeId: z.string().min(1).max(64).optional() }),
+    input: Path.extend({
+      text: z.string(),
+      expectedVersion: z.string(),
+      writeId: z.string().min(1).max(64).optional(),
+    }),
     output: z.object({ version: z.string() }),
   }),
   rename: descriptor({
@@ -232,7 +282,10 @@ const noteTools = {
     scope: "write",
     risk: "high",
     ...durableExternal,
-    input: VersionedPath.extend({ noteId: z.string().nullable().optional(), confirmation: PermanentDeletionConfirmation.optional() }),
+    input: VersionedPath.extend({
+      noteId: z.string().nullable().optional(),
+      confirmation: PermanentDeletionConfirmation.optional(),
+    }),
     output: SystemDeletionResult,
   }),
   hiddenGet: descriptor({
@@ -355,7 +408,14 @@ const noteTools = {
     description: "重定位批注。",
     ...publicTool,
     scope: "write",
-    input: Cid.extend({ start: z.number().int().optional(), end: z.number().int().optional(), quote: z.string().optional(), prefix: z.string().optional(), suffix: z.string().optional(), expectedSourceVersion: z.string().optional() }),
+    input: Cid.extend({
+      start: z.number().int().optional(),
+      end: z.number().int().optional(),
+      quote: z.string().optional(),
+      prefix: z.string().optional(),
+      suffix: z.string().optional(),
+      expectedSourceVersion: z.string().optional(),
+    }),
     output: CommentDto,
   }),
   commentsDelete: descriptor({
@@ -424,7 +484,10 @@ export interface NotesOptions {
   now?: () => Date;
   credentialHost?: KnowledgeModelHost;
   preview?: {
-    grant(actor: { caller: string; subject: string }, input: z.output<typeof notesPreviewDescriptor.input>): z.output<typeof notesPreviewDescriptor.output>;
+    grant(
+      actor: { caller: string; subject: string },
+      input: z.output<typeof notesPreviewDescriptor.input>,
+    ): z.output<typeof notesPreviewDescriptor.output>;
   };
 }
 
@@ -457,7 +520,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     else assertUnlinkedPath(files, path);
     return path;
   };
-  const writePath = (c: CapabilityContext, rel: string) => (workbench(c) ? workbenchPath(rel) : ordinaryNotePath(files, rel));
+  const writePath = (c: CapabilityContext, rel: string) =>
+    workbench(c) ? workbenchPath(rel) : ordinaryNotePath(files, rel);
   const checkVersion = (c: CapabilityContext, expected: string | null | undefined, actual: string | null) => {
     if (workbench(c) && expected === undefined) return;
     if (expected === undefined) throw errors.invalidInput("必须提供当前版本");
@@ -481,7 +545,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     if (sharedDraft(c)) return draftName(rel);
     const current = statSync(files.abs(rel), { bigint: true, throwIfNoEntry: false });
     if (!current?.isFile()) throw errors.notFound(rel);
-    const note = svc.noteId(rel) ?? JSON.stringify([rel, String(current.dev), String(current.ino), String(current.birthtimeNs)]);
+    const note =
+      svc.noteId(rel) ?? JSON.stringify([rel, String(current.dev), String(current.ino), String(current.birthtimeNs)]);
     return `tool-${createHash("sha256")
       .update(JSON.stringify([c.caller, c.subject, note]))
       .digest("hex")}.json`;
@@ -518,7 +583,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
       if (!draft) return [];
       if (existsSync(draftFile(draftName(to)))) throw errors.nameConflict(`目标路径已有草稿：${to}`);
       return [
-        { action: "write", path: `.huhu/drafts/${draftName(to)}`, bytes: Buffer.from(JSON.stringify({ ...draft, path: to })) },
+        {
+          action: "write",
+          path: `.huhu/drafts/${draftName(to)}`,
+          bytes: Buffer.from(JSON.stringify({ ...draft, path: to })),
+        },
         { action: "delete", path: `.huhu/drafts/${draftName(from)}` },
       ];
     },
@@ -542,7 +611,14 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
   });
   const ingestion = new KnowledgeIngestion(api, knowledge, now, () => wakeKnowledgePlans?.());
   registerKnowledgeIngestion(api, ingestion);
-  const jobs = registerKnowledgeJobs(api, knowledge, lifetime.signal, opts.credentialHost, ingestion, () => recall.memory);
+  const jobs = registerKnowledgeJobs(
+    api,
+    knowledge,
+    lifetime.signal,
+    opts.credentialHost,
+    ingestion,
+    () => recall.memory,
+  );
   wakeKnowledgePlans = jobs.wakeDirty;
   const wiki = new WikiReader(jobs.wiki.store);
   registerWiki(api, jobs.wiki, wiki, jobs.runWiki);
@@ -568,7 +644,16 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
   );
   recall.watch(lifetime.signal);
   registerKnowledgeRead(api, recall, forgetter);
-  registerKnowledgeSkills(api, new KnowledgeSkills(api, knowledge, recall.memory, (view, content, refs) => knowledgeIsolated(view) || deniesAdmission(view, content, refs), now));
+  registerKnowledgeSkills(
+    api,
+    new KnowledgeSkills(
+      api,
+      knowledge,
+      recall.memory,
+      (view, content, refs) => knowledgeIsolated(view) || deniesAdmission(view, content, refs),
+      now,
+    ),
+  );
 
   const knowledgeReady = knowledge.writer
     .recoverReceipt()
@@ -583,7 +668,12 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
   const directoryHints = new Set<string>();
   api.events.subscribe((event) => {
     if (event.type === "knowledge.policyChanged") recall.invalidateForgotten();
-    if (event.type === "plugin.stateChanged" && event.payload && "id" in event.payload && event.payload.id === "automations") {
+    if (
+      event.type === "plugin.stateChanged" &&
+      event.payload &&
+      "id" in event.payload &&
+      event.payload.id === "automations"
+    ) {
       void knowledgeReady.then(jobs.wakeDirty).catch(() => undefined);
     }
     // A page created and deleted within one batch may leave only its parent
@@ -611,7 +701,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     void knowledgeReady.then(() => knowledge.reconcile(from ? [from, path] : [path])).catch(() => undefined);
   });
   const author = (caller: string) => (isWorkbenchCaller(caller) ? "我" : caller);
-  const changed = (id: string | null, op: "created" | "updated" | "deleted") => api.events.publish("entity.changed", { kind: "note", id: id ?? "", op });
+  const changed = (id: string | null, op: "created" | "updated" | "deleted") =>
+    api.events.publish("entity.changed", { kind: "note", id: id ?? "", op });
 
   api.defineCapability(bind(noteTools.list, (_c, i) => svc.list(i.filter)));
   api.defineCapability(bind(notesReadDescriptor, (c, i) => svc.read(readPath(c, i.path))));
@@ -626,7 +717,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     );
   api.defineCapability(
     bind(noteTools.create, async (c, i) => {
-      if (i.templatePath !== undefined && !isWorkbenchCaller(c.caller)) throw errors.permissionDenied("Vault 本地模板（仅工作台可用）");
+      if (i.templatePath !== undefined && !isWorkbenchCaller(c.caller))
+        throw errors.permissionDenied("Vault 本地模板（仅工作台可用）");
       if (i.folder) writePath(c, i.folder);
       const r = await svc.create({
         name: i.name,
@@ -662,7 +754,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     }),
   );
   api.defineCapability(bind(noteTools.textEncoding, (c, i) => svc.inspectEncoding(readPath(c, i.path))));
-  api.defineCapability(bind(noteTools.previewEncoding, (c, i) => svc.previewEncoding(readPath(c, i.path), i.encoding, i.expectedVersion)));
+  api.defineCapability(
+    bind(noteTools.previewEncoding, (c, i) => svc.previewEncoding(readPath(c, i.path), i.encoding, i.expectedVersion)),
+  );
   api.defineCapability(
     bind(noteTools.convertEncoding, async (c, i) => {
       writePath(c, i.path);
@@ -675,7 +769,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     bind(noteTools.save, async (c, i) => {
       writePath(c, i.path);
       const r = await svc.save(i.path, i.text, i.expectedVersion, c.assertCapabilityCurrent);
-      api.service<{ saved(path: string, bytes: Uint8Array): void }>("versioningHistory")?.saved(i.path, Buffer.from(i.text));
+      api
+        .service<{ saved(path: string, bytes: Uint8Array): void }>("versioningHistory")
+        ?.saved(i.path, Buffer.from(i.text));
       const source = r.previous.version === i.expectedVersion ? r.previous : undefined;
       await comments.refind(i.path, i.text, r.version, source).catch(() => undefined); // 批注重定位失败不应让保存失败
       // Watcher 会过滤本 Engine 的写入回声；其他工作台仍需接收已提交正文的路径通知。
@@ -724,7 +820,12 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
         writePath(c, parent === "." ? "attachments" : `${parent}/attachments`);
         if (!z.base64().safeParse(i.dataBase64).success) throw errors.invalidInput("附件须使用 Base64 编码");
       }
-      const r = await svc.attach({ ...(i.notePath ? { notePath: i.notePath } : {}), ...(i.dir !== undefined ? { dir: i.dir } : {}), name: i.name, bytes: Buffer.from(i.dataBase64, "base64") });
+      const r = await svc.attach({
+        ...(i.notePath ? { notePath: i.notePath } : {}),
+        ...(i.dir !== undefined ? { dir: i.dir } : {}),
+        name: i.name,
+        bytes: Buffer.from(i.dataBase64, "base64"),
+      });
       const dir = r.path.includes("/") ? r.path.slice(0, r.path.lastIndexOf("/")) : "";
       api.events.publish("vault.dirChanged", { path: dir });
       return r;
@@ -749,7 +850,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
       return result;
     }),
   );
-  api.defineCapability(bind(noteTools.hiddenGet, (c) => (workbench(c) ? { hiddenPaths: svc.hiddenPaths() } : svc.hiddenPreferences())));
+  api.defineCapability(
+    bind(noteTools.hiddenGet, (c) => (workbench(c) ? { hiddenPaths: svc.hiddenPaths() } : svc.hiddenPreferences())),
+  );
   api.defineCapability(
     bind(noteTools.hiddenSet, async (c, i) => {
       if (!workbench(c)) {
@@ -786,7 +889,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     }),
   );
   api.defineCapability(bind(noteTools.folders, () => svc.folders()));
-  api.defineCapability(bind(noteTools.tags, (c) => (c.knowledge ? api.vault.index.allTags(c.knowledge.allowPath) : svc.tags())));
+  api.defineCapability(
+    bind(noteTools.tags, (c) => (c.knowledge ? api.vault.index.allTags(c.knowledge.allowPath) : svc.tags())),
+  );
   api.defineCapability(
     bind(noteTools.foldersCreate, async (c, i) => {
       await svc.createFolder(writePath(c, i.path));
@@ -794,7 +899,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
       return { ok: true as const };
     }),
   );
-  api.defineCapability(bind(noteTools.commentsList, (c, i) => comments.list(i.path === undefined ? undefined : readPath(c, i.path))));
+  api.defineCapability(
+    bind(noteTools.commentsList, (c, i) => comments.list(i.path === undefined ? undefined : readPath(c, i.path))),
+  );
   api.defineCapability(
     bind(noteTools.commentsCreate, (c, i) =>
       comments.create({
@@ -813,8 +920,21 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     ),
   );
   api.defineCapability(bind(noteTools.commentsUpdate, (_c, i) => comments.update(i.id, i.text, i.expectedVersion)));
-  api.defineCapability(bind(noteTools.commentsRelocate, (_c, i) => comments.relocate(i.id, { start: i.start, end: i.end, quote: i.quote, prefix: i.prefix, suffix: i.suffix, expectedSourceVersion: i.expectedSourceVersion })));
-  api.defineCapability(bind(noteTools.commentsDelete, async (_c, i) => (await comments.delete(i.id), { ok: true as const })));
+  api.defineCapability(
+    bind(noteTools.commentsRelocate, (_c, i) =>
+      comments.relocate(i.id, {
+        start: i.start,
+        end: i.end,
+        quote: i.quote,
+        prefix: i.prefix,
+        suffix: i.suffix,
+        expectedSourceVersion: i.expectedSourceVersion,
+      }),
+    ),
+  );
+  api.defineCapability(
+    bind(noteTools.commentsDelete, async (_c, i) => (await comments.delete(i.id), { ok: true as const })),
+  );
   // 手动保存模式下离开时保留的草稿：写在 .huhu/drafts/，不改动笔记文件（ACC-KN-04）
   api.defineCapability(
     bind(noteTools.draftGet, (c, i) => {
@@ -857,7 +977,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
         assertUnlinkedPath(files, destination);
         const version = files.currentVersion(destination);
         checkVersion(c, i.expectedDraftVersion, version);
-        await files.write(destination, data, { expectedVersion: version, ...(c.assertCapabilityCurrent && { beforeCommit: c.assertCapabilityCurrent }) });
+        await files.write(destination, data, {
+          expectedVersion: version,
+          ...(c.assertCapabilityCurrent && { beforeCommit: c.assertCapabilityCurrent }),
+        });
       }
       return { ok: true as const, ...(i.withVersion ? { version: versionOf(data) } : {}) };
     }),

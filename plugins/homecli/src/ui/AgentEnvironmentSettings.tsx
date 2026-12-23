@@ -1,4 +1,13 @@
-import { DialogPresence, type DialogPresentation, Select, Button, Dialog, SettingsGroup, SettingsRow, SwipeActionRow } from "@huhu/ui";
+import {
+  DialogPresence,
+  type DialogPresentation,
+  Select,
+  Button,
+  Dialog,
+  SettingsGroup,
+  SettingsRow,
+  SwipeActionRow,
+} from "@huhu/ui";
 import { host, useCapability, useEngine } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -6,7 +15,10 @@ import type { AgentEnvironmentProfile } from "../engine/launch-environment.js";
 import { AGENT_CATALOG } from "../shared/catalog.js";
 
 const listCapability = "homecli.sessions.environments.list";
-const providers = [...AGENT_CATALOG.map(({ id, displayName }) => ({ id, label: displayName })), { id: "shell", label: "终端" }] as const;
+const providers = [
+  ...AGENT_CATALOG.map(({ id, displayName }) => ({ id, label: displayName })),
+  { id: "shell", label: "终端" },
+] as const;
 type Profile = AgentEnvironmentProfile;
 type Variable = { id: number; name: string; value: string };
 type EnvironmentDraft = { name: string; provider: Profile["provider"]; rows: Variable[] };
@@ -33,7 +45,11 @@ export function AgentEnvironmentSettings() {
     setDeletingNow(true);
     setRemoveError(null);
     try {
-      await engine.call("homecli.sessions.environments.remove", { id: deleting.id, expectedRevision: deleting.revision }, { write: true });
+      await engine.call(
+        "homecli.sessions.environments.remove",
+        { id: deleting.id, expectedRevision: deleting.revision },
+        { write: true },
+      );
       setExit({
         profile: deleting,
         index: Math.max(
@@ -75,7 +91,11 @@ export function AgentEnvironmentSettings() {
             setDeleting(profile);
           }}
         >
-          <SettingsRow title={profile.name} description={providers.find(({ id }) => id === profile.provider)?.label ?? profile.provider} fullWidth />
+          <SettingsRow
+            title={profile.name}
+            description={providers.find(({ id }) => id === profile.provider)?.label ?? profile.provider}
+            fullWidth
+          />
         </SwipeActionRow>
       ))}
       <DialogPresence>
@@ -130,16 +150,30 @@ export function AgentEnvironmentSettings() {
   );
 }
 
-function EnvironmentForm({ presentation, profile, draft, close, saved }: { profile: Profile | null; draft?: EnvironmentDraft | undefined; close(draft?: EnvironmentDraft): void; saved(): void } & { presentation?: DialogPresentation }) {
+function EnvironmentForm({
+  presentation,
+  profile,
+  draft,
+  close,
+  saved,
+}: {
+  profile: Profile | null;
+  draft?: EnvironmentDraft | undefined;
+  close(draft?: EnvironmentDraft): void;
+  saved(): void;
+} & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const form = useId();
   const [name, setName] = useState(draft?.name ?? profile?.name ?? "");
   const [provider, setProvider] = useState<Profile["provider"]>(draft?.provider ?? profile?.provider ?? "codex");
   const [sequence, setSequence] = useState(() => Math.max(255, ...(draft?.rows.map(({ id }) => id) ?? [])) + 1);
-  const [rows, setRows] = useState<Variable[]>(() => draft?.rows ?? (profile?.ordinary ?? []).map((item, id) => ({ ...item, id })));
+  const [rows, setRows] = useState<Variable[]>(
+    () => draft?.rows ?? (profile?.ordinary ?? []).map((item, id) => ({ ...item, id })),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const edit = (id: number, changes: Partial<Variable>) => setRows((previous) => previous.map((row) => (row.id === id ? { ...row, ...changes } : row)));
+  const edit = (id: number, changes: Partial<Variable>) =>
+    setRows((previous) => previous.map((row) => (row.id === id ? { ...row, ...changes } : row)));
   const dismiss = () => {
     if (busy) return;
     close(profile ? undefined : { name, provider, rows });
@@ -194,11 +228,23 @@ function EnvironmentForm({ presentation, profile, draft, close, saved }: { profi
       <form id={form} autoComplete="off" onSubmit={(event) => void submit(event)}>
         <label className="hu-field" htmlFor={`${form}-name`}>
           <span>环境名称</span>
-          <input id={`${form}-name`} autoFocus required maxLength={160} value={name} onChange={(event) => setName(event.target.value)} />
+          <input
+            id={`${form}-name`}
+            autoFocus
+            required
+            maxLength={160}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
         </label>
         <div className="hu-field">
           <label htmlFor={`${form}-provider`}>智能体</label>
-          <Select id={`${form}-provider`} disabled={busy} value={provider} onChange={(event) => setProvider(event.target.value as Profile["provider"])}>
+          <Select
+            id={`${form}-provider`}
+            disabled={busy}
+            value={provider}
+            onChange={(event) => setProvider(event.target.value as Profile["provider"])}
+          >
             {providers.map(({ id, label }) => (
               <option key={id} value={id}>
                 {label}
@@ -214,11 +260,23 @@ function EnvironmentForm({ presentation, profile, draft, close, saved }: { profi
               <legend>普通变量 {index + 1}</legend>
               <label className="hu-field" htmlFor={name}>
                 <span>变量名</span>
-                <input id={name} required pattern="[A-Za-z_][A-Za-z0-9_]*" maxLength={128} value={row.name} onChange={(event) => edit(row.id, { name: event.target.value })} />
+                <input
+                  id={name}
+                  required
+                  pattern="[A-Za-z_][A-Za-z0-9_]*"
+                  maxLength={128}
+                  value={row.name}
+                  onChange={(event) => edit(row.id, { name: event.target.value })}
+                />
               </label>
               <label className="hu-field" htmlFor={value}>
                 <span>变量值</span>
-                <input id={value} maxLength={16384} value={row.value} onChange={(event) => edit(row.id, { value: event.target.value })} />
+                <input
+                  id={value}
+                  maxLength={16384}
+                  value={row.value}
+                  onChange={(event) => edit(row.id, { value: event.target.value })}
+                />
               </label>
               <Button variant="ghost" onClick={() => setRows((previous) => previous.filter(({ id }) => id !== row.id))}>
                 移除变量

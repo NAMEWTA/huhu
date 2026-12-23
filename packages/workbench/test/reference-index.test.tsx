@@ -8,7 +8,9 @@ import { useReferenceIndex, type ReferenceIndex } from "../src/resources/useRefe
 
 const query = vi.hoisted(() => ({ data: undefined as VaultIndexSnapshot | undefined }));
 vi.mock("../src/engine-client/react.js", () => ({ useCapability: () => query }));
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 

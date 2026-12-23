@@ -2,7 +2,15 @@ import { ContextMenu, IconButton, useCrossfadePaneActive } from "@huhu/ui";
 import { Ellipsis } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
 
-export function WorkbenchMenu({ label, children, testId }: { label: string; children(close: (after?: () => void) => void): ReactNode; testId?: string }) {
+export function WorkbenchMenu({
+  label,
+  children,
+  testId,
+}: {
+  label: string;
+  children(close: (after?: () => void) => void): ReactNode;
+  testId?: string;
+}) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);

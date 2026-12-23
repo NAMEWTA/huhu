@@ -18,7 +18,10 @@ test.each(["export", "import"])("%s 摘要中途取消，停止读流并保留�
   const stop = new AbortController();
   const call = async (name: string, input: unknown) => {
     const cap = registry.get("vault." + name + "Package")!;
-    return cap.handler({ caller: "cli", subject: "cli", signal: stop.signal, requestId: randomUUID() }, cap.input.parse(input));
+    return cap.handler(
+      { caller: "cli", subject: "cli", signal: stop.signal, requestId: randomUUID() },
+      cap.input.parse(input),
+    );
   };
   const packageId = randomUUID(),
     restoreId = randomUUID();
@@ -30,7 +33,9 @@ test.each(["export", "import"])("%s 摘要中途取消，停止读流并保留�
     source.once("data", () => stop.abort());
     return source;
   });
-  await expect(call(phase, saved ? { packageId, restoreId, expectedSha256: saved.sha256 } : { packageId })).rejects.toMatchObject({ name: "AbortError" });
+  await expect(
+    call(phase, saved ? { packageId, restoreId, expectedSha256: saved.sha256 } : { packageId }),
+  ).rejects.toMatchObject({ name: "AbortError" });
   expect(source?.destroyed).toBe(true);
   const archive = String(source!.path);
   expect(existsSync(archive)).toBe(true);

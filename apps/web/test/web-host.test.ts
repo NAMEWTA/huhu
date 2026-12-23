@@ -34,7 +34,10 @@ test("清理链接中的 Web Key 时保留深链与其他片段，失败后不�
   const key = takeWebKey();
   expect(fetch).not.toHaveBeenCalled();
   expect(key).toBe("test-key");
-  await expect(loginWithWebKey(key!, signal)).rejects.toMatchObject({ message: expect.stringContaining("网页访问密钥无效"), clearKey: true });
+  await expect(loginWithWebKey(key!, signal)).rejects.toMatchObject({
+    message: expect.stringContaining("网页访问密钥无效"),
+    clearKey: true,
+  });
   expect(takeWebKey()).toBeNull();
 });
 
@@ -51,10 +54,26 @@ test("登录后从 bootstrap 取得会话、稳定草稿范围和两侧版本", 
     hostVersion: bootstrap.hostVersion,
     webVersion: bootstrap.webVersion,
     capabilities: bootstrap.capabilities,
-    host: { kind: "browser", sessionId: bootstrap.sessionId, draftScopeId: bootstrap.draftScopeId, generation: bootstrap.generation },
+    host: {
+      kind: "browser",
+      sessionId: bootstrap.sessionId,
+      draftScopeId: bootstrap.draftScopeId,
+      generation: bootstrap.generation,
+    },
   });
-  expect(fetch.mock.calls[0]).toEqual([new URL("/api/v1/session", origin), expect.objectContaining({ method: "POST", credentials: "same-origin", redirect: "error", headers: { authorization: "Bearer test-key" } })]);
-  expect(fetch.mock.calls[1]).toEqual([new URL("/api/v1/bootstrap", origin), { cache: "no-store", redirect: "error", credentials: "same-origin", signal }]);
+  expect(fetch.mock.calls[0]).toEqual([
+    new URL("/api/v1/session", origin),
+    expect.objectContaining({
+      method: "POST",
+      credentials: "same-origin",
+      redirect: "error",
+      headers: { authorization: "Bearer test-key" },
+    }),
+  ]);
+  expect(fetch.mock.calls[1]).toEqual([
+    new URL("/api/v1/bootstrap", origin),
+    { cache: "no-store", redirect: "error", credentials: "same-origin", signal },
+  ]);
 });
 
 test("区分会话失效、网络错误与限流，登出只调用当前源", async () => {
@@ -69,5 +88,8 @@ test("区分会话失效、网络错误与限流，登出只调用当前源", as
   await expect(browserEndpoint(signal)).rejects.toThrow("无法连接");
   await expect(loginWithWebKey("test", signal)).rejects.toMatchObject({ retryAfterSeconds: 45 });
   await logoutBrowserSession(signal);
-  expect(fetch.mock.lastCall).toEqual([new URL("/api/v1/session", origin), { method: "DELETE", credentials: "same-origin", cache: "no-store", redirect: "error", signal }]);
+  expect(fetch.mock.lastCall).toEqual([
+    new URL("/api/v1/session", origin),
+    { method: "DELETE", credentials: "same-origin", cache: "no-store", redirect: "error", signal },
+  ]);
 });

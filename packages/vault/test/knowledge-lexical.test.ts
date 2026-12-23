@@ -35,13 +35,21 @@ test.each(QUESTIONS)("local search over eligible revisions · $id", (question) =
 test("path removal and rename preserve independent visible-only BM25 scores", () => {
   const resident = new KnowledgeLexicalIndex();
   const visible = new KnowledgeLexicalIndex();
-  const initial = { id: "a", path: "before.md", kind: "wiki", title: "東灣", tags: "港", body: "夜間接駁 Backoff delay" };
+  const initial = {
+    id: "a",
+    path: "before.md",
+    kind: "wiki",
+    title: "東灣",
+    tags: "港",
+    body: "夜間接駁 Backoff delay",
+  };
   const renamed = { ...initial, id: "a2", path: "after.md" };
   const second = { ...initial, id: "b", path: "b.md", body: "东湾只有夜间轮渡" };
   try {
     resident.add(initial);
     resident.add(second);
-    for (let n = 0; n < 250; n++) resident.add({ ...initial, id: "h" + n, path: "private/" + n, body: "东湾 夜间 接驳" });
+    for (let n = 0; n < 250; n++)
+      resident.add({ ...initial, id: "h" + n, path: "private/" + n, body: "东湾 夜间 接驳" });
     for (let n = 0; n < 250; n++) resident.removePath("private/" + n);
     resident.removePath(initial.path);
     resident.removePath(initial.path);
@@ -60,7 +68,9 @@ test("path removal and rename preserve independent visible-only BM25 scores", ()
 });
 
 test("each revision scores once per lane and its root occupies just one slot", () => {
-  expect(fuseKnowledgeRanks({ exact: ["b", "fork"], fts: ["a", "a", "b", "c"] }, (key) => (key === "fork" ? "a" : key))).toEqual([
+  expect(
+    fuseKnowledgeRanks({ exact: ["b", "fork"], fts: ["a", "a", "b", "c"] }, (key) => (key === "fork" ? "a" : key)),
+  ).toEqual([
     { key: "b", lanes: ["exact", "fts"] },
     { key: "fork", lanes: ["exact"] },
     { key: "c", lanes: ["fts"] },

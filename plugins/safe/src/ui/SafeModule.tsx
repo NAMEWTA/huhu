@@ -2,7 +2,17 @@ import { useControlErrorMotion } from "@huhu/ui/controls";
 import type { ModuleProps } from "@huhu/workbench";
 import { damagedSafeMessage, useSafeStatus, type Session } from "./useSafeStatus.js";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { controlMotion, Badge, Button, DataTable, Dialog, EmptyState, Field, PageHead, useCrossfadePaneActive } from "@huhu/ui";
+import {
+  controlMotion,
+  Badge,
+  Button,
+  DataTable,
+  Dialog,
+  EmptyState,
+  Field,
+  PageHead,
+  useCrossfadePaneActive,
+} from "@huhu/ui";
 import { useWorkbenchTimeZone, CapabilityError, useCapability, useEngine } from "@huhu/workbench";
 import { History, Lock, Settings, Unlock as UnlockIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -57,7 +67,9 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
   const leaveRef = useRef<Session | null>(null);
   useLayoutEffect(() => {
     if (active) {
-      leaveRef.current = leaveSession ? { instanceId: leaveSession.instanceId, generation: leaveSession.generation } : null;
+      leaveRef.current = leaveSession
+        ? { instanceId: leaveSession.instanceId, generation: leaveSession.generation }
+        : null;
     } else if (leaveRef.current) {
       void lockSession(leaveRef.current, true);
       leaveRef.current = null;
@@ -101,7 +113,13 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
   const actions = (
     <>
       {onNavigate && (
-        <Button icon={Settings} aria-label="设置" title="设置" data-testid="safe-open-settings" onClick={() => onNavigate("settings", "safe")}>
+        <Button
+          icon={Settings}
+          aria-label="设置"
+          title="设置"
+          data-testid="safe-open-settings"
+          onClick={() => onNavigate("settings", "safe")}
+        >
           <span className="safe-action-label">设置</span>
         </Button>
       )}
@@ -228,7 +246,15 @@ function Setup({ onSetup, error }: { onSetup(p: string): Promise<unknown>; error
           />
         </Field>
         <label className="row">
-          <input type="checkbox" aria-label={t.understood} aria-describedby={id + "-warning"} disabled={saving} checked={ok} onChange={(e) => setOk(e.target.checked)} /> {t.understood}
+          <input
+            type="checkbox"
+            aria-label={t.understood}
+            aria-describedby={id + "-warning"}
+            disabled={saving}
+            checked={ok}
+            onChange={(e) => setOk(e.target.checked)}
+          />{" "}
+          {t.understood}
         </label>
         <Button type="submit" variant="primary" icon={UnlockIcon} disabled={!valid} loading={saving}>
           {t.create}
@@ -242,7 +268,12 @@ function Setup({ onSetup, error }: { onSetup(p: string): Promise<unknown>; error
       <Button variant="ghost" disabled={saving} onClick={() => setExample(true)}>
         打开多账号示例
       </Button>
-      <Dialog open={example} title="多账号示例" onClose={() => setExample(false)} actions={<Button onClick={() => setExample(false)}>返回初设</Button>}>
+      <Dialog
+        open={example}
+        title="多账号示例"
+        onClose={() => setExample(false)}
+        actions={<Button onClick={() => setExample(false)}>返回初设</Button>}
+      >
         {example && <AccountExample />}
       </Dialog>
     </div>
@@ -277,7 +308,19 @@ function AccountExample() {
   );
 }
 
-function UnlockScreen({ onUnlock, error, cooldown, statusTime, refreshStatus }: { onUnlock(p: string): Promise<{ ok: true } | null>; error: string | null; cooldown: number; statusTime: number; refreshStatus(): Promise<unknown> }) {
+function UnlockScreen({
+  onUnlock,
+  error,
+  cooldown,
+  statusTime,
+  refreshStatus,
+}: {
+  onUnlock(p: string): Promise<{ ok: true } | null>;
+  error: string | null;
+  cooldown: number;
+  statusTime: number;
+  refreshStatus(): Promise<unknown>;
+}) {
   const [pw, setPw] = useState("");
   const passwordId = useId();
   const [unlocking, setUnlocking] = useState(false);
@@ -390,7 +433,16 @@ function Audit() {
             },
             { id: "action", header: "动作", width: 140, cell: (a) => ACTION_TEXT[a.action] ?? a.action },
             { id: "subject", header: "主体", width: 160, cell: (a) => a.subject },
-            { id: "result", header: "结果", width: 100, cell: (a) => <Badge tone={a.result === "ok" ? "success" : "danger"}>{a.result === "ok" ? "成功" : a.result === "denied" ? "被拒绝" : "失败"}</Badge> },
+            {
+              id: "result",
+              header: "结果",
+              width: 100,
+              cell: (a) => (
+                <Badge tone={a.result === "ok" ? "success" : "danger"}>
+                  {a.result === "ok" ? "成功" : a.result === "denied" ? "被拒绝" : "失败"}
+                </Badge>
+              ),
+            },
           ]}
         />
       ) : (

@@ -6,9 +6,15 @@ import { SafeModule } from "./SafeModule.js";
 import { SafeSettingsPage } from "./SafeSettingsPage.js";
 import { t } from "./i18n.js";
 
-export function createSafeContributions(getEngine: () => EngineClient | null): { modules: ModuleContribution[]; settingsPages: SettingsPageContribution[]; commands: CommandContribution[] } {
+export function createSafeContributions(getEngine: () => EngineClient | null): {
+  modules: ModuleContribution[];
+  settingsPages: SettingsPageContribution[];
+  commands: CommandContribution[];
+} {
   return {
-    commands: [{ id: "safe.lock", plugin: "safe", title: "立即锁定保险箱", run: () => void lockCurrentSafe(getEngine) }],
+    commands: [
+      { id: "safe.lock", plugin: "safe", title: "立即锁定保险箱", run: () => void lockCurrentSafe(getEngine) },
+    ],
     modules: [
       {
         id: "safe",
@@ -26,6 +32,15 @@ export function createSafeContributions(getEngine: () => EngineClient | null): {
         component: SafeModule,
       },
     ],
-    settingsPages: [{ id: "safe", plugin: "safe", title: "保险箱", icon: <ShieldCheck size={16} aria-hidden />, order: 20, component: SafeSettingsPage }],
+    settingsPages: [
+      {
+        id: "safe",
+        plugin: "safe",
+        title: "保险箱",
+        icon: <ShieldCheck size={16} aria-hidden />,
+        order: 20,
+        component: SafeSettingsPage,
+      },
+    ],
   };
 }

@@ -22,7 +22,12 @@ export const moduleAncestor = (rel: string) => moduleDocumentRoots.some((root) =
 export function isIgnored(rel: string): boolean {
   const parts = rel.split("/");
   const last = parts[parts.length - 1] ?? "";
-  return IGNORED_FILES.has(last) || (!isModuleDocument(rel) && !moduleDocumentRoots.includes(rel) && parts.some((p) => IGNORED_DIRS.has(p.toLowerCase()) || p.startsWith(CREATION_STAGE_PREFIX)));
+  return (
+    IGNORED_FILES.has(last) ||
+    (!isModuleDocument(rel) &&
+      !moduleDocumentRoots.includes(rel) &&
+      parts.some((p) => IGNORED_DIRS.has(p.toLowerCase()) || p.startsWith(CREATION_STAGE_PREFIX)))
+  );
 }
 
 type HashMode = boolean | "fallback" | "verify";
@@ -52,7 +57,8 @@ export function infoOf(abs: string, withHash: HashMode): FileInfo | null {
     if (!st.isFile() || st.nlink > 1n) return null;
     const size = Number(st.size);
     const identity = filesystemIdentity(st);
-    const verify = withHash === "verify" || ((withHash === true || (withHash === "fallback" && !identity)) && size <= HASH_LIMIT);
+    const verify =
+      withHash === "verify" || ((withHash === true || (withHash === "fallback" && !identity)) && size <= HASH_LIMIT);
     const hash = verify ? contentHash(abs, size) : null;
     return { identity, revision: st.mtimeNs + ":" + st.ctimeNs, size, mtimeMs: Number(st.mtimeMs), hash };
   } catch {
@@ -61,7 +67,11 @@ export function infoOf(abs: string, withHash: HashMode): FileInfo | null {
 }
 
 /** 遍历 Vault，返回相对路径 → 文件信息（忽略 .git/.huhu 等）。 */
-export function takeSnapshot(root: string, withHash: HashMode = "fallback", signal?: AbortSignal): Map<string, FileInfo> {
+export function takeSnapshot(
+  root: string,
+  withHash: HashMode = "fallback",
+  signal?: AbortSignal,
+): Map<string, FileInfo> {
   const out = new Map<string, FileInfo>();
   const walk = (dir: string, rel: string) => {
     signal?.throwIfAborted();

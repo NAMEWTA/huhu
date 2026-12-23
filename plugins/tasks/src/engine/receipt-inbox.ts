@@ -1,6 +1,15 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { errors, ExecutionReceiptSchema, HuhuError, isHuhuError, TasksReceiptConsumptionSchema, type ExecutionBinding, type ExecutionReceipt, type ExecutionReceiptAck } from "@huhu/contracts";
+import {
+  errors,
+  ExecutionReceiptSchema,
+  HuhuError,
+  isHuhuError,
+  TasksReceiptConsumptionSchema,
+  type ExecutionBinding,
+  type ExecutionReceipt,
+  type ExecutionReceiptAck,
+} from "@huhu/contracts";
 import { createExecutionReceiptAck, validateExecutionReceipt } from "@huhu/contracts/execution-receipt/engine";
 import { nativeTerminalCodes } from "@huhu/plugin-homecli/engine";
 import type { VaultFiles } from "@huhu/vault";
@@ -32,8 +41,14 @@ export const TaskQuestionView = z.strictObject({
   at: z.iso.datetime(),
 });
 type QuestionView = z.infer<typeof TaskQuestionView>;
-type StoredQuestion = { view: QuestionView; receipt: Extract<ExecutionReceipt, { kind: "question" }>; payloadHash: string };
-export type RunOutcome = { state: "succeeded" | "failed"; finishedAt: string; result: NonNullable<TaskRunSummary["result"]> } | { state: "unknown" | "interrupted" | "cancelled"; finishedAt: string | null };
+type StoredQuestion = {
+  view: QuestionView;
+  receipt: Extract<ExecutionReceipt, { kind: "question" }>;
+  payloadHash: string;
+};
+export type RunOutcome =
+  | { state: "succeeded" | "failed"; finishedAt: string; result: NonNullable<TaskRunSummary["result"]> }
+  | { state: "unknown" | "interrupted" | "cancelled"; finishedAt: string | null };
 
 const nativeTerminalStates = new Map<string, "unknown" | "interrupted" | "cancelled">([
   [nativeTerminalCodes.unconfirmed, "unknown"],
@@ -41,7 +56,9 @@ const nativeTerminalStates = new Map<string, "unknown" | "interrupted" | "cancel
   [nativeTerminalCodes.stopped, "cancelled"],
 ]);
 
-function hasResultMessage(receipt: ExecutionReceipt): receipt is Extract<ExecutionReceipt, { kind: "result" | "failed" }> {
+function hasResultMessage(
+  receipt: ExecutionReceipt,
+): receipt is Extract<ExecutionReceipt, { kind: "result" | "failed" }> {
   return receipt.kind === "result" || (receipt.kind === "failed" && !nativeTerminalStates.has(receipt.payload.code));
 }
 
@@ -104,7 +121,8 @@ export class TaskReceiptInbox {
         return record ? this.groups(record) : null;
       },
       (previous, current) => {
-        for (const group of [...previous, ...current]) if (group.startsWith("dispatch:")) this.reconsider.add(group.slice(9));
+        for (const group of [...previous, ...current])
+          if (group.startsWith("dispatch:")) this.reconsider.add(group.slice(9));
       },
     );
   }
@@ -139,7 +157,11 @@ export class TaskReceiptInbox {
     try {
       const record = RecordSchema.parse(JSON.parse(read.bytes.toString("utf8")));
       const { receipt, consumption } = record;
-      if (file !== this.file(receipt.receiptId) || createExecutionReceiptAck(receipt, "tasks_consumed", receipt, consumption).status !== "ack") throw new Error("Receipt identity mismatch");
+      if (
+        file !== this.file(receipt.receiptId) ||
+        createExecutionReceiptAck(receipt, "tasks_consumed", receipt, consumption).status !== "ack"
+      )
+        throw new Error("Receipt identity mismatch");
       return { record, version: read.version };
     } catch {
       throw new HuhuError("WRITE_PARTIAL", "任务回执记录损坏");
@@ -162,14 +184,18 @@ export class TaskReceiptInbox {
     const file = this.file(input.receiptId);
     const previous = this.read(file);
     const result = validateExecutionReceipt(input, expected, previous?.record.consumption.delivery.receipt);
-    if (result.status === "rejected") throw errors.invalidInput("任务回执身份或载荷不匹配", [{ reason: result.reason }]);
+    if (result.status === "rejected")
+      throw errors.invalidInput("任务回执身份或载荷不匹配", [{ reason: result.reason }]);
     holdFixtureReceipt(input);
     if (result.status === "new") {
       const key = fingerprint(input.receiptId);
       const record: DeliveryRecord = {
         format: 1,
         receipt: result.receipt,
-        consumption: { execution: expected, delivery: { receipt: result.identity, deliveryId: `delivery-${key}`, messageId: `receipt-${key}` } },
+        consumption: {
+          execution: expected,
+          delivery: { receipt: result.identity, deliveryId: `delivery-${key}`, messageId: `receipt-${key}` },
+        },
         at: this.now().toISOString(),
         status: superseded ? "superseded" : "pending",
       };
@@ -180,7 +206,12 @@ export class TaskReceiptInbox {
       }
     }
     const durable = this.read(file);
-    const ack = createExecutionReceiptAck(input, "tasks_consumed", durable?.record.receipt, durable?.record.consumption);
+    const ack = createExecutionReceiptAck(
+      input,
+      "tasks_consumed",
+      durable?.record.receipt,
+      durable?.record.consumption,
+    );
     if (ack.status !== "ack") {
       if (durable) throw errors.invalidInput("任务回执与先前保存的内容冲突");
       throw new HuhuError("WRITE_PARTIAL", "未能回读任务回执");
@@ -193,23 +224,43 @@ export class TaskReceiptInbox {
     return ack.ack;
   }
 
-  history(taskId: string, bound: (execution: ExecutionBinding) => boolean, onError: (error: unknown) => void = () => {}) {
+  history(
+    taskId: string,
+    bound: (execution: ExecutionBinding) => boolean,
+    onError: (error: unknown) => void = () => {},
+  ) {
     const { questions, outcomes } = this.currentHistory(this.index.paths(`task:${taskId}`, onError), bound, onError);
     return {
       outcomes,
-      questions: questions.map(({ view }) => view).sort((a, b) => a.at.localeCompare(b.at) || a.runId.localeCompare(b.runId) || a.requestId.localeCompare(b.requestId)),
+      questions: questions
+        .map(({ view }) => view)
+        .sort(
+          (a, b) =>
+            a.at.localeCompare(b.at) || a.runId.localeCompare(b.runId) || a.requestId.localeCompare(b.requestId),
+        ),
     };
   }
 
   committedResult(taskId: string, receiptId: string, bound: (execution: ExecutionBinding) => boolean) {
     const record = this.read(this.file(receiptId))?.record;
-    if (!record || record.status !== "delivered" || record.receipt.receiptId !== receiptId || record.receipt.kind !== "result" || record.receipt.execution.taskId !== taskId || !bound(record.receipt.execution)) {
+    if (
+      !record ||
+      record.status !== "delivered" ||
+      record.receipt.receiptId !== receiptId ||
+      record.receipt.kind !== "result" ||
+      record.receipt.execution.taskId !== taskId ||
+      !bound(record.receipt.execution)
+    ) {
       throw errors.notFound("找不到原任务已保存的结果");
     }
     return { receiptId, messageId: record.consumption.delivery.messageId, body: record.receipt.payload.message };
   }
 
-  schedulingHistory(bindings: ReadonlyMap<string, string>, onError: (error: unknown) => void, snapshot: ReceiptSnapshot) {
+  schedulingHistory(
+    bindings: ReadonlyMap<string, string>,
+    onError: (error: unknown) => void,
+    snapshot: ReceiptSnapshot,
+  ) {
     const { outcomes, questions } = this.dispatchHistory(bindings, onError, snapshot);
     const nativeWaits = new Map<string, QuestionView[]>();
     for (const { view, receipt } of questions) {
@@ -222,11 +273,18 @@ export class TaskReceiptInbox {
     return { outcomes, nativeWaits };
   }
 
-  outcomesFor(bindings: ReadonlyMap<string, string>, onError?: (error: unknown) => void): ReadonlyMap<string, RunOutcome> {
+  outcomesFor(
+    bindings: ReadonlyMap<string, string>,
+    onError?: (error: unknown) => void,
+  ): ReadonlyMap<string, RunOutcome> {
     return this.dispatchHistory(bindings, onError).outcomes;
   }
 
-  private dispatchHistory(bindings: ReadonlyMap<string, string>, onError?: (error: unknown) => void, snapshot?: ReceiptSnapshot) {
+  private dispatchHistory(
+    bindings: ReadonlyMap<string, string>,
+    onError?: (error: unknown) => void,
+    snapshot?: ReceiptSnapshot,
+  ) {
     const matches = (execution: ExecutionBinding) => bindings.get(execution.dispatchId) === fingerprint(execution);
     const files = bindings.size
       ? this.index.pathsFor(
@@ -239,16 +297,34 @@ export class TaskReceiptInbox {
 
   confirmedFailure(execution: ExecutionBinding): boolean {
     const bound = fingerprint(execution);
-    return this.currentHistory(this.index.paths(`dispatch:${execution.dispatchId}`), (candidate) => fingerprint(candidate) === bound).outcomes.get(execution.dispatchId)?.state === "failed";
+    return (
+      this.currentHistory(
+        this.index.paths(`dispatch:${execution.dispatchId}`),
+        (candidate) => fingerprint(candidate) === bound,
+      ).outcomes.get(execution.dispatchId)?.state === "failed"
+    );
   }
 
-  question(taskId: string, runId: string, requestId: string, bound: (execution: ExecutionBinding) => boolean): StoredQuestion | undefined {
-    return this.currentHistory(this.index.paths(`run:${runId}`), (execution) => execution.taskId === taskId && bound(execution))
+  question(
+    taskId: string,
+    runId: string,
+    requestId: string,
+    bound: (execution: ExecutionBinding) => boolean,
+  ): StoredQuestion | undefined {
+    return this.currentHistory(
+      this.index.paths(`run:${runId}`),
+      (execution) => execution.taskId === taskId && bound(execution),
+    )
       .questions.filter(({ view }) => view.requestId === requestId)
       .sort((a, b) => b.receipt.execution.attempt - a.receipt.execution.attempt)[0];
   }
 
-  private currentHistory(files: readonly string[], bound: (execution: ExecutionBinding) => boolean, onError?: (error: unknown) => void, snapshot?: ReceiptSnapshot) {
+  private currentHistory(
+    files: readonly string[],
+    bound: (execution: ExecutionBinding) => boolean,
+    onError?: (error: unknown) => void,
+    snapshot?: ReceiptSnapshot,
+  ) {
     const questions = new Map<string, StoredQuestion>();
     const terminal = new Map<string, { outcome: RunOutcome; payloadHash: string }>();
     for (const file of files) {
@@ -271,7 +347,11 @@ export class TaskReceiptInbox {
                 : {
                     state: receipt.kind === "failed" ? "failed" : "succeeded",
                     finishedAt: at,
-                    result: { kind: receipt.kind, delivery: status, ...(receipt.kind === "result" && { receiptId: receipt.receiptId }) },
+                    result: {
+                      kind: receipt.kind,
+                      delivery: status,
+                      ...(receipt.kind === "result" && { receiptId: receipt.receiptId }),
+                    },
                   };
               terminal.set(execution.dispatchId, { payloadHash, outcome });
             }
@@ -281,9 +361,20 @@ export class TaskReceiptInbox {
         const { requestId, requestVersion, mode, text, options } = receipt.payload;
         const key = fingerprint([execution.dispatchId, requestId]);
         const previous = questions.get(key);
-        const view: QuestionView = { runId: execution.runId, sessionId: execution.sessionBinding.sessionId, requestId, requestVersion, mode, text, options, at, status: "awaiting" };
+        const view: QuestionView = {
+          runId: execution.runId,
+          sessionId: execution.sessionBinding.sessionId,
+          requestId,
+          requestVersion,
+          mode,
+          text,
+          options,
+          at,
+          status: "awaiting",
+        };
         const payloadHash = fingerprint(receipt.payload);
-        if (!previous || requestVersion > previous.view.requestVersion) questions.set(key, { view, receipt, payloadHash });
+        if (!previous || requestVersion > previous.view.requestVersion)
+          questions.set(key, { view, receipt, payloadHash });
         else if (requestVersion === previous.view.requestVersion && payloadHash !== previous.payloadHash) {
           // Counterparts supplied the same version with conflicting content. This question cannot be answered.
           questions.set(key, { ...previous, view: { ...previous.view, status: "closed" } });
@@ -298,13 +389,20 @@ export class TaskReceiptInbox {
       outcomes,
       questions: [...questions.values()].map((question): StoredQuestion => {
         const { view } = question;
-        if (view.mode === "native_deferred" && outcomes.has(question.receipt.execution.dispatchId)) return { ...question, view: { ...view, status: "closed" } };
+        if (view.mode === "native_deferred" && outcomes.has(question.receipt.execution.dispatchId))
+          return { ...question, view: { ...view, status: "closed" } };
         return question;
       }),
     };
   }
 
-  async replay(tasks: TasksService, bound: (execution: ExecutionBinding) => boolean, signal: AbortSignal, onError?: (error: unknown) => void, snapshot?: ReceiptSnapshot): Promise<void> {
+  async replay(
+    tasks: TasksService,
+    bound: (execution: ExecutionBinding) => boolean,
+    signal: AbortSignal,
+    onError?: (error: unknown) => void,
+    snapshot?: ReceiptSnapshot,
+  ): Promise<void> {
     for (const file of this.index.paths("pending", onError)) {
       if (signal.aborted) return;
       try {

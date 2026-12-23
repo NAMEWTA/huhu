@@ -2,7 +2,13 @@ import type { MemoryRecord } from "./memory.js";
 import { safeEvidenceText } from "./evidence-filter.js";
 
 const labels = { preference: "偏好", fact: "事实", decision: "决策", experience: "经验", reference: "参考" };
-const purposes = { preference: "核对使用偏好", fact: "核对事实和时效", decision: "查阅决定及依据", experience: "参考既有经验", reference: "定位参考资料" };
+const purposes = {
+  preference: "核对使用偏好",
+  fact: "核对事实和时效",
+  decision: "查阅决定及依据",
+  experience: "参考既有经验",
+  reference: "定位参考资料",
+};
 
 type MemoryLabel = Pick<MemoryRecord, "id" | "type" | "statement">;
 
@@ -11,7 +17,8 @@ export function memoryTitle(row: MemoryLabel, authored?: string) {
   const title = authored?.trim();
   if (title && !title.includes(body) && safeEvidenceText(title)) return title;
   const first = Array.from(body.split(/\r?\n/u)[0]!);
-  const hint = first.length >= 8 ? first.slice(0, Math.min(16, Math.floor(first.length / 2))).join("") + "…" : row.id.slice(-6);
+  const hint =
+    first.length >= 8 ? first.slice(0, Math.min(16, Math.floor(first.length / 2))).join("") + "…" : row.id.slice(-6);
   return labels[row.type] + " · " + hint;
 }
 
@@ -46,17 +53,25 @@ const markdown = (value: string) =>
     .replace(/[\r\n]+/gu, " ")
     .replace(/[\\<>&[\]()*_`]/gu, "\\$&")
     .replaceAll("|", "｜");
-export const navigationPriority = (a: NavigationPage, b: NavigationPage) => Number(!!b.pinned) - Number(!!a.pinned) || Number(!!b.confirmed) - Number(!!a.confirmed) || (b.usage ?? 0) - (a.usage ?? 0) || a.id.localeCompare(b.id);
+export const navigationPriority = (a: NavigationPage, b: NavigationPage) =>
+  Number(!!b.pinned) - Number(!!a.pinned) ||
+  Number(!!b.confirmed) - Number(!!a.confirmed) ||
+  (b.usage ?? 0) - (a.usage ?? 0) ||
+  a.id.localeCompare(b.id);
 
 /** Both projections start from the same verified, single-collection inventory. No filesystem discovery here. */
 export function navigationProjection(pages: readonly NavigationPage[]) {
-  const visible = pages.filter((page) => safeEvidenceText([page.path, page.title, page.summary, page.category].join("\n")));
+  const visible = pages.filter((page) =>
+    safeEvidenceText([page.path, page.title, page.summary, page.category].join("\n")),
+  );
   const sorted = [...visible].sort(navigationPriority);
   const seen = new Set<string>();
   const entries = sorted.filter(({ id }) => !seen.has(id) && seen.add(id));
   const categories = [...new Set(entries.map((page) => page.category))].sort();
   const groups = categories.map((category) => {
-    const links = entries.filter((page) => page.category === category).map((page) => "- [[" + page.path + "|" + markdown(page.title) + "]]");
+    const links = entries
+      .filter((page) => page.category === category)
+      .map((page) => "- [[" + page.path + "|" + markdown(page.title) + "]]");
     return "## " + markdown(category) + "\n\n" + links.join("\n");
   });
   const index = "## 从哪里开始\n\n先阅读主题目录，再打开结论所引的准确来源修订。\n\n" + groups.join("\n\n");
@@ -75,7 +90,10 @@ export function navigationProjection(pages: readonly NavigationPage[]) {
       : (page.summary ?? page.category);
     return "- [" + markdown(page.title) + "](" + url + ") · " + markdown(summary) + " <!-- " + page.id + " -->\n";
   };
-  const compact = 2 + short.length >= 160 || Buffer.byteLength(heading) + short.reduce((bytes, page) => bytes + Buffer.byteLength(line(page, false)), 0) >= 20_000;
+  const compact =
+    2 + short.length >= 160 ||
+    Buffer.byteLength(heading) + short.reduce((bytes, page) => bytes + Buffer.byteLength(line(page, false)), 0) >=
+      20_000;
   let core = heading;
   let bytes = Buffer.byteLength(core);
   const included: NavigationPage[] = [];
@@ -87,7 +105,14 @@ export function navigationProjection(pages: readonly NavigationPage[]) {
     core += row;
     included.push(page);
   }
-  return { index, links: entries.map((page) => page.id), core, compact, included, omitted: short.length - included.length };
+  return {
+    index,
+    links: entries.map((page) => page.id),
+    core,
+    compact,
+    included,
+    omitted: short.length - included.length,
+  };
 }
 
 export function isCoreIndex(path: string, root: string) {

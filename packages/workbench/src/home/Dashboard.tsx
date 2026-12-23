@@ -1,11 +1,27 @@
-import { DASHBOARD_COLUMNS, defaultDashboardBoard, homeWidgetConfigSchema, homeWidgetType, type DashboardBoard, type DashboardRepairChange, type HomeWidgetDefinition } from "@huhu/contracts";
+import {
+  DASHBOARD_COLUMNS,
+  defaultDashboardBoard,
+  homeWidgetConfigSchema,
+  homeWidgetType,
+  type DashboardBoard,
+  type DashboardRepairChange,
+  type HomeWidgetDefinition,
+} from "@huhu/contracts";
 import { FileInput, Button, Dialog, IconButton, controlMotion, useEdgeLight, useRetainedValue } from "@huhu/ui";
 import { ChevronDown, ChevronUp, Copy, Grip, Plus, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { Component, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createRequestId } from "../engine-client/client.js";
 import { DashboardCatalog } from "./DashboardCatalog.js";
 import { DashboardGrid, DASHBOARD_NARROW_WIDTH } from "./DashboardGrid.js";
-import { appendPlacement, movePlacement, orderPlacements, placementAnnouncement, reorderPlacements, resizePlacement, type Placement } from "./dashboard-layout.js";
+import {
+  appendPlacement,
+  movePlacement,
+  orderPlacements,
+  placementAnnouncement,
+  reorderPlacements,
+  resizePlacement,
+  type Placement,
+} from "./dashboard-layout.js";
 import type { useDashboard } from "./useDashboard.js";
 import "./dashboard.css";
 
@@ -42,7 +58,11 @@ class WidgetBoundary extends Component<{ name: string; children: ReactNode }, { 
     return { failed: true };
   }
   override render() {
-    return this.state.failed ? <WidgetPlaceholder name={this.props.name} message="卡片显示失败" retry={() => this.setState({ failed: false })} /> : this.props.children;
+    return this.state.failed ? (
+      <WidgetPlaceholder name={this.props.name} message="卡片显示失败" retry={() => this.setState({ failed: false })} />
+    ) : (
+      this.props.children
+    );
   }
 }
 
@@ -85,7 +105,17 @@ interface DashboardProps {
   configureWidget?(instance: Instance, onChange: (config: Instance["config"]) => void, disabled: boolean): ReactNode;
 }
 
-export function Dashboard({ state, onEditingSession, definitions, definitionsReady, allowed, unavailableReason, sourceName, renderWidget, configureWidget }: DashboardProps) {
+export function Dashboard({
+  state,
+  onEditingSession,
+  definitions,
+  definitionsReady,
+  allowed,
+  unavailableReason,
+  sourceName,
+  renderWidget,
+  configureWidget,
+}: DashboardProps) {
   const [addOpen, setAddOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
@@ -128,9 +158,12 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
   const items = layout.filter((p) => editing || byId.get(p.instanceId)?.hidden === false);
   const settingsOpen = editing && Boolean(cardSettings && byId.has(cardSettings));
   const settingsCard = useRetainedValue(settingsOpen && cardSettings ? byId.get(cardSettings) : null);
-  const settingsPlacement = useRetainedValue(settingsOpen ? layout.find((item) => item.instanceId === cardSettings) : null);
+  const settingsPlacement = useRetainedValue(
+    settingsOpen ? layout.find((item) => item.instanceId === cardSettings) : null,
+  );
   const settingsDefinition = settingsCard && definitions.get(settingsCard.widgetType);
-  const label = (instance: Instance) => instance.title || definitions.get(instance.widgetType)?.title || instance.widgetType;
+  const label = (instance: Instance) =>
+    instance.title || definitions.get(instance.widgetType)?.title || instance.widgetType;
   const changeLayout = (next: Placement[] | undefined, id: string) => {
     if (!board || !editing || locked) return;
     if (!next) {
@@ -142,7 +175,11 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
     if (placed && instance) setFeedback(placementAnnouncement(label(instance), placed));
     state.update({ ...board, layout: next });
   };
-  function adjustCard(event: KeyboardEvent<HTMLButtonElement>, placement: Placement, definition: HomeWidgetDefinition | undefined) {
+  function adjustCard(
+    event: KeyboardEvent<HTMLButtonElement>,
+    placement: Placement,
+    definition: HomeWidgetDefinition | undefined,
+  ) {
     const step = arrowSteps.get(event.key);
     if (!board || !step || event.altKey || event.ctrlKey || event.metaKey) return;
     const [dx, dy] = step;
@@ -150,12 +187,15 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
     if (event.shiftKey ? !definition : narrow) return;
     event.preventDefault();
     const next =
-      event.shiftKey && definition ? resizePlacement(board.layout, { ...placement, w: placement.w + dx, h: placement.h + dy }, definition, narrow) : movePlacement(board.layout, { ...placement, x: placement.x + dx, y: placement.y + dy });
+      event.shiftKey && definition
+        ? resizePlacement(board.layout, { ...placement, w: placement.w + dx, h: placement.h + dy }, definition, narrow)
+        : movePlacement(board.layout, { ...placement, x: placement.x + dx, y: placement.y + dy });
     changeLayout(next, placement.instanceId);
     const tile = event.currentTarget.closest(".hu-dashboard-tile");
     if (next && tile)
       requestAnimationFrame(() => {
-        if (tile.contains(tile.ownerDocument.activeElement)) tile.scrollIntoView({ block: "nearest", inline: "nearest" });
+        if (tile.contains(tile.ownerDocument.activeElement))
+          tile.scrollIntoView({ block: "nearest", inline: "nearest" });
       });
   }
   const sorting = {
@@ -178,7 +218,10 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
   };
   const changeInstance = (id: string, patch: Partial<Instance>) => {
     if (!board) return;
-    state.update({ ...board, instances: board.instances.map((item) => (item.instanceId === id ? { ...item, ...patch } : item)) });
+    state.update({
+      ...board,
+      instances: board.instances.map((item) => (item.instanceId === id ? { ...item, ...patch } : item)),
+    });
   };
   function insert(instance: Instance, size: { w: number; h: number }) {
     if (!board || locked) return;
@@ -202,7 +245,11 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
     const defaults = defaultDashboardBoard();
     const instances = defaults.instances.filter((item) => allowed(item.widgetType));
     const ids = new Set(instances.map((item) => item.instanceId));
-    state.update({ ...state.draft.board, instances, layout: defaults.layout.filter((item) => ids.has(item.instanceId)) });
+    state.update({
+      ...state.draft.board,
+      instances,
+      layout: defaults.layout.filter((item) => ids.has(item.instanceId)),
+    });
     setFeedback("草稿已恢复为默认布局。");
     setResetOpen(false);
   }
@@ -284,12 +331,19 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
             <Button onClick={state.cancel} disabled={locked}>
               取消编辑
             </Button>
-            <Button variant="primary" data-testid="home-dashboard-save" onClick={() => void state.save()} disabled={locked || !state.dirty}>
+            <Button
+              variant="primary"
+              data-testid="home-dashboard-save"
+              onClick={() => void state.save()}
+              disabled={locked || !state.dirty}
+            >
               保存布局
             </Button>
           </div>
           <p id={layoutHelp} className="hu-hint-text hu-dashboard-layout-help">
-            {narrow ? "触屏长按手柄、鼠标拖动手柄，或用上移、下移按钮和手柄上的上下方向键调整顺序。" : "拖动手柄移动，拖动右下角缩放。聚焦手柄后可按方向键移动。"}
+            {narrow
+              ? "触屏长按手柄、鼠标拖动手柄，或用上移、下移按钮和手柄上的上下方向键调整顺序。"
+              : "拖动手柄移动，拖动右下角缩放。聚焦手柄后可按方向键移动。"}
             按 Shift 加方向键调整尺寸。
           </p>
         </>
@@ -330,25 +384,60 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
                 />
                 {sort ? (
                   <>
-                    <IconButton controlSize="micro" icon={ChevronUp} {...sort.moveUpProps} disabled={locked || sort.moveUpProps.disabled} label={`上移 ${name}`} />
-                    <IconButton controlSize="micro" icon={ChevronDown} {...sort.moveDownProps} disabled={locked || sort.moveDownProps.disabled} label={`下移 ${name}`} />
+                    <IconButton
+                      controlSize="micro"
+                      icon={ChevronUp}
+                      {...sort.moveUpProps}
+                      disabled={locked || sort.moveUpProps.disabled}
+                      label={`上移 ${name}`}
+                    />
+                    <IconButton
+                      controlSize="micro"
+                      icon={ChevronDown}
+                      {...sort.moveDownProps}
+                      disabled={locked || sort.moveDownProps.disabled}
+                      label={`下移 ${name}`}
+                    />
                   </>
                 ) : null}
                 {instance.hidden ? <span className="hu-dashboard-hidden-name">{name}</span> : null}
                 <label className="row">
-                  <input type="checkbox" checked={instance.hidden} disabled={locked} onChange={(event) => changeInstance(p.instanceId, { hidden: event.target.checked })} />
+                  <input
+                    type="checkbox"
+                    checked={instance.hidden}
+                    disabled={locked}
+                    onChange={(event) => changeInstance(p.instanceId, { hidden: event.target.checked })}
+                  />
                   隐藏
                 </label>
-                <IconButton controlSize="micro" icon={SlidersHorizontal} disabled={locked} label={`设置 ${name}`} onClick={() => setCardSettings(p.instanceId)} />
+                <IconButton
+                  controlSize="micro"
+                  icon={SlidersHorizontal}
+                  disabled={locked}
+                  label={`设置 ${name}`}
+                  onClick={() => setCardSettings(p.instanceId)}
+                />
               </div>
             ) : null;
             return (
-              <div key={p.instanceId} className={`hu-dashboard-tile ${controlMotion.transform}`} data-edge-light="" data-instance-id={p.instanceId} {...sort?.itemProps}>
+              <div
+                key={p.instanceId}
+                className={`hu-dashboard-tile ${controlMotion.transform}`}
+                data-edge-light=""
+                data-instance-id={p.instanceId}
+                {...sort?.itemProps}
+              >
                 {controls}
                 {!instance.hidden ? (
                   <div className="hu-dashboard-widget" inert={editing}>
                     <WidgetBoundary key={instance.widgetType} name={name}>
-                      <WidgetContent instance={instance} name={name} definition={definition} renderWidget={renderWidget} unavailableReason={unavailableReason} />
+                      <WidgetContent
+                        instance={instance}
+                        name={name}
+                        definition={definition}
+                        renderWidget={renderWidget}
+                        unavailableReason={unavailableReason}
+                      />
                     </WidgetBoundary>
                   </div>
                 ) : null}
@@ -359,7 +448,9 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
       )}
       {view && items.length === 0 ? (
         <div className="row">
-          <p className="hu-hint-text">首页尚未显示任何卡片。{view.writable && !definitionsReady && "小组件目录尚未就绪，暂时无法编辑。"}</p>
+          <p className="hu-hint-text">
+            首页尚未显示任何卡片。{view.writable && !definitionsReady && "小组件目录尚未就绪，暂时无法编辑。"}
+          </p>
           {view.writable && !editing ? (
             <Button onClick={openCatalog} disabled={locked || !definitionsReady}>
               添加首个小组件
@@ -367,7 +458,11 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
           ) : null}
         </div>
       ) : null}
-      <Dialog open={settingsOpen} title={settingsCard ? `设置 ${label(settingsCard)}` : "卡片设置"} onClose={() => setCardSettings(undefined)}>
+      <Dialog
+        open={settingsOpen}
+        title={settingsCard ? `设置 ${label(settingsCard)}` : "卡片设置"}
+        onClose={() => setCardSettings(undefined)}
+      >
         {settingsCard && settingsPlacement ? (
           <>
             <label className="hu-field">
@@ -388,8 +483,16 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
                   disabled={locked}
                   onClick={() => {
                     const size = settingsDefinition.defaultSize;
-                    const candidate = { ...settingsPlacement, ...size, x: Math.min(settingsPlacement.x, DASHBOARD_COLUMNS - size.w) };
-                    if (board) changeLayout(resizePlacement(board.layout, candidate, settingsDefinition, narrow), settingsCard.instanceId);
+                    const candidate = {
+                      ...settingsPlacement,
+                      ...size,
+                      x: Math.min(settingsPlacement.x, DASHBOARD_COLUMNS - size.w),
+                    };
+                    if (board)
+                      changeLayout(
+                        resizePlacement(board.layout, candidate, settingsDefinition, narrow),
+                        settingsCard.instanceId,
+                      );
                   }}
                 >
                   恢复推荐尺寸
@@ -400,7 +503,10 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
                   icon={Copy}
                   disabled={locked}
                   onClick={() => {
-                    insert({ ...settingsCard, instanceId: createRequestId(), config: structuredClone(settingsCard.config) }, settingsPlacement);
+                    insert(
+                      { ...settingsCard, instanceId: createRequestId(), config: structuredClone(settingsCard.config) },
+                      settingsPlacement,
+                    );
                     setCardSettings(undefined);
                   }}
                 >
@@ -412,7 +518,12 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
                 variant="danger"
                 disabled={locked}
                 onClick={() => {
-                  if (board) state.update({ ...board, instances: board.instances.filter((item) => item.instanceId !== settingsCard.instanceId), layout: board.layout.filter((item) => item.instanceId !== settingsCard.instanceId) });
+                  if (board)
+                    state.update({
+                      ...board,
+                      instances: board.instances.filter((item) => item.instanceId !== settingsCard.instanceId),
+                      layout: board.layout.filter((item) => item.instanceId !== settingsCard.instanceId),
+                    });
                   setCardSettings(undefined);
                 }}
               >
@@ -439,7 +550,11 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
           onClose={() => setAddOpen(false)}
         />
       )}
-      <Dialog open={backupOpen && (editing || view?.source === "invalid")} title="选择布局备份" onClose={() => setBackupOpen(false)}>
+      <Dialog
+        open={backupOpen && (editing || view?.source === "invalid")}
+        title="选择布局备份"
+        onClose={() => setBackupOpen(false)}
+      >
         <label htmlFor={backupPicker}>布局备份文件（JSON）</label>
         <FileInput
           id={backupPicker}
@@ -462,7 +577,12 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
             <Button autoFocus disabled={state.busy} onClick={state.closeRecovery}>
               保留原样
             </Button>
-            <Button variant="primary" loading={state.busy} disabled={!state.recovery?.preview.writable} onClick={state.confirmRecovery}>
+            <Button
+              variant="primary"
+              loading={state.busy}
+              disabled={!state.recovery?.preview.writable}
+              onClick={state.confirmRecovery}
+            >
               {restoring ? "确认恢复" : "确认修复"}
             </Button>
           </>
@@ -471,15 +591,26 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
       >
         {recovery ? (
           <>
-            <p>{recovery.preview.writable ? (restoring ? "确认后会保存这份布局，并替换当前布局草稿。" : "确认后将另存布局原件，再保存以下调整。") : "当前资料库为只读，可以查看预计布局。"}</p>
+            <p>
+              {recovery.preview.writable
+                ? restoring
+                  ? "确认后会保存这份布局，并替换当前布局草稿。"
+                  : "确认后将另存布局原件，再保存以下调整。"
+                : "当前资料库为只读，可以查看预计布局。"}
+            </p>
             {recovery.preview.changes.length ? (
               <ul>
                 {recovery.preview.changes.map((change) => {
-                  const instance = recovery.preview.board.instances.find(({ instanceId }) => instanceId === change.instanceId) ?? byId.get(change.instanceId);
+                  const instance =
+                    recovery.preview.board.instances.find(({ instanceId }) => instanceId === change.instanceId) ??
+                    byId.get(change.instanceId);
                   return (
                     <li key={change.instanceId}>
-                      <strong>{instance ? label(instance) : "已移除的卡片"}</strong> · {change.reasons.map((reason) => repairReasons[reason]).join("、")}
-                      {change.after ? `（第 ${change.after.x + 1} 列，第 ${change.after.y + 1} 行 · ${change.after.w} × ${change.after.h}）` : null}
+                      <strong>{instance ? label(instance) : "已移除的卡片"}</strong> ·{" "}
+                      {change.reasons.map((reason) => repairReasons[reason]).join("、")}
+                      {change.after
+                        ? `（第 ${change.after.x + 1} 列，第 ${change.after.y + 1} 行 · ${change.after.w} × ${change.after.h}）`
+                        : null}
                     </li>
                   );
                 })}
@@ -548,7 +679,12 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
             <Button disabled={state.busy} onClick={() => void state.chooseLeave("discard")}>
               放弃并离开
             </Button>
-            <Button variant="primary" disabled={state.busy} data-testid="home-dashboard-save-leave" onClick={() => void state.chooseLeave("save")}>
+            <Button
+              variant="primary"
+              disabled={state.busy}
+              data-testid="home-dashboard-save-leave"
+              onClick={() => void state.chooseLeave("save")}
+            >
               保存并离开
             </Button>
           </>

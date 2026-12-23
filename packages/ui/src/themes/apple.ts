@@ -6,8 +6,23 @@ export const apple: ThemeDefinition = {
   name: "Apple",
   description: "雾蓝色功能栏与蓝色主按钮",
   reference: "design-refs/apple/DESIGN.md",
-  type: { titleWeight: 600, titleTracking: "0", bodyLeading: 1.5, strongWeight: 600, labelTransform: "none", labelTracking: "0" },
-  shape: { control: "8px", card: "14px", popover: "13px", badge: "5px", buttonPrimary: "999px", pressTransform: "none", focusHalo: "none" },
+  type: {
+    titleWeight: 600,
+    titleTracking: "0",
+    bodyLeading: 1.5,
+    strongWeight: 600,
+    labelTransform: "none",
+    labelTracking: "0",
+  },
+  shape: {
+    control: "8px",
+    card: "14px",
+    popover: "13px",
+    badge: "5px",
+    buttonPrimary: "999px",
+    pressTransform: "none",
+    focusHalo: "none",
+  },
   modes: {
     light: {
       core: {

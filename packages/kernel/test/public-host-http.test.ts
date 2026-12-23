@@ -25,7 +25,11 @@ import { McpSessions } from "../src/server/mcp-http.js";
 import type { MailAttachmentUpload } from "../src/server/mail-attachment-http.js";
 import { McpSessionResources } from "../src/server/mcp-registries.js";
 import { PublicHostConfigService } from "../src/server/public-host-config.js";
-import { createPublicHostHttpHandler, createPublicMcpHttpHandler, type PublicHostHttpOptions } from "../src/server/public-host-http.js";
+import {
+  createPublicHostHttpHandler,
+  createPublicMcpHttpHandler,
+  type PublicHostHttpOptions,
+} from "../src/server/public-host-http.js";
 import type { PublicIngressMatch } from "../src/server/public-ingress.js";
 import { TaskMcpCredentials } from "../src/server/task-mcp.js";
 import { TokenTable } from "../src/server/tokens.js";
@@ -43,7 +47,12 @@ async function httpStatus(url: string, options: RequestOptions) {
   return (await httpResponse(url, options)).status;
 }
 
-async function fixture(options: Pick<PublicHostHttpOptions, "handlers"> & { policy?: Partial<WebSessionPolicy>; uploadMailAttachment?: MailAttachmentUpload } = {}) {
+async function fixture(
+  options: Pick<PublicHostHttpOptions, "handlers"> & {
+    policy?: Partial<WebSessionPolicy>;
+    uploadMailAttachment?: MailAttachmentUpload;
+  } = {},
+) {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-public-http-"));
   const vaultRoot = path.join(root, "vault");
   const assetRoot = path.join(root, "web");
@@ -53,7 +62,8 @@ async function fixture(options: Pick<PublicHostHttpOptions, "handlers"> & { poli
   writeFileSync(path.join(assetRoot, "assets/main.js"), "export const loaded = true;");
   for (const lang of ["en", "zh"]) {
     mkdirSync(path.join(assetRoot, "api/local-emoji", lang), { recursive: true });
-    for (const name of ["data", "messages"]) writeFileSync(path.join(assetRoot, "api/local-emoji", lang, `${name}.json`), JSON.stringify({ lang, name }));
+    for (const name of ["data", "messages"])
+      writeFileSync(path.join(assetRoot, "api/local-emoji", lang, `${name}.json`), JSON.stringify({ lang, name }));
   }
 
   const vault = await Vault.open(vaultRoot, { create: true });
@@ -62,7 +72,18 @@ async function fixture(options: Pick<PublicHostHttpOptions, "handlers"> & { poli
   const hostVersion = "fixture-host-1";
   const webVersion = "fixture-web-2";
   const registry = new CapabilityRegistry();
-  registry.register(defineCapability({ name: "fixture.info", plugin: "fixture", scope: "read", input: z.object({}), output: z.string(), exposable: true, defaultExposed: true, handler: () => "from-public-host" }));
+  registry.register(
+    defineCapability({
+      name: "fixture.info",
+      plugin: "fixture",
+      scope: "read",
+      input: z.object({}),
+      output: z.string(),
+      exposable: true,
+      defaultExposed: true,
+      handler: () => "from-public-host",
+    }),
+  );
   registry.register(
     defineCapability({
       name: "fixture.identity",
@@ -156,8 +177,19 @@ async function fixture(options: Pick<PublicHostHttpOptions, "handlers"> & { poli
     authenticateKey: (bearer) => keys.authenticateKey(bearer),
   });
   let activeWeb: WebSessionGeneration | undefined;
-  const webSessions = createPublicWebSessionHttp({ vaultInstance, dispatcher, hostVersion, webVersion, generation: (id) => (activeWeb?.generation === id ? activeWeb : undefined) });
-  const capabilities = createPublicCapabilityHttpHandler({ dispatcher, tokens, webSessions, ...(options.uploadMailAttachment && { uploadMailAttachment: options.uploadMailAttachment }) });
+  const webSessions = createPublicWebSessionHttp({
+    vaultInstance,
+    dispatcher,
+    hostVersion,
+    webVersion,
+    generation: (id) => (activeWeb?.generation === id ? activeWeb : undefined),
+  });
+  const capabilities = createPublicCapabilityHttpHandler({
+    dispatcher,
+    tokens,
+    webSessions,
+    ...(options.uploadMailAttachment && { uploadMailAttachment: options.uploadMailAttachment }),
+  });
   const tasks = new TaskMcpCredentials();
   const resources = new McpSessionResources({ vaultInstance });
   const serviceLifetime = new AbortController();
@@ -182,7 +214,16 @@ async function fixture(options: Pick<PublicHostHttpOptions, "handlers"> & { poli
     onBound(_server, generation) {
       const web = sessions.openGeneration(generation);
       activeWeb = web;
-      const mcp = new McpSessions({ dispatcher, registry, events: new EventBus(() => vault.id), mcpHttp: { enabled: () => mcpEnabled }, mcpSignal: () => serviceLifetime.signal }, resources);
+      const mcp = new McpSessions(
+        {
+          dispatcher,
+          registry,
+          events: new EventBus(() => vault.id),
+          mcpHttp: { enabled: () => mcpEnabled },
+          mcpSignal: () => serviceLifetime.signal,
+        },
+        resources,
+      );
       activeMcp = { generation, handler: createPublicMcpHttpHandler(mcp, tokens) };
       return () => {
         activeWeb = undefined;
@@ -261,15 +302,25 @@ test.each(["receiving", "committing", "published"])("公开 Host 邮件附件撤
   });
   const key = keys.create({ name: "Mail", purpose: "web" });
   const tool = keys.create({ name: "Tool", purpose: "tool" });
-  const login = await request(sessionPath, { method: "POST", headers: { origin: base, authorization: `Bearer ${key.token}` } });
+  const login = await request(sessionPath, {
+    method: "POST",
+    headers: { origin: base, authorization: `Bearer ${key.token}` },
+  });
   const cookie = issuedCookie(login.headers.get("set-cookie"));
   const bootstrap = WebBootstrapSchema.parse(await (await request(bootstrapPath, { headers: { cookie } })).json());
   const upload = (headers: Record<string, string>, body: NonNullable<RequestInit["body"]>) =>
-    request(`/api/v1/mail/attachments/${handle}`, { method: "POST", headers: { origin: base, "content-type": "application/octet-stream", ...headers }, body });
+    request(`/api/v1/mail/attachments/${handle}`, {
+      method: "POST",
+      headers: { origin: base, "content-type": "application/octet-stream", ...headers },
+      body,
+    });
   const bytes = new Uint8Array(9 * 1024 * 1024).fill(52);
   const response = await upload({ cookie }, bytes);
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ ok: true, data: { size: bytes.length, digest: createHash("sha256").update(bytes).digest("hex") } });
+  expect(await response.json()).toEqual({
+    ok: true,
+    data: { size: bytes.length, digest: createHash("sha256").update(bytes).digest("hex") },
+  });
   expect((await upload({ authorization: `Bearer ${tool.token}` }, "x")).status).toBe(403);
   expect((await upload({ cookie, authorization: `Bearer ${tool.token}` }, "x")).status).toBe(400);
   revoke = () => {
@@ -277,7 +328,10 @@ test.each(["receiving", "committing", "published"])("公开 Host 邮件附件撤
   };
   const after = await upload({ cookie }, "x");
   expect(after.status).toBe(401);
-  expect(await after.json()).toMatchObject({ ok: false, error: { retryable: false, details: { outcome: phase === "receiving" ? "rejected" : "unknown", handle } } });
+  expect(await after.json()).toMatchObject({
+    ok: false,
+    error: { retryable: false, details: { outcome: phase === "receiving" ? "rejected" : "unknown", handle } },
+  });
   const before = await upload({ cookie }, "x");
   expect(before.status).toBe(401);
   expect(await before.json()).toMatchObject({ ok: false, error: { details: { outcome: "rejected" } } });
@@ -286,7 +340,10 @@ test.each(["receiving", "committing", "published"])("公开 Host 邮件附件撤
 
 test("公开静态文件和共享模块表回壳，协议与未知路径保留各自错误类型", async () => {
   const { assetRoot, request } = await fixture();
-  for (const pathname of ["/", ...WEB_MODULE_ROUTES.flatMap(({ segment }) => [`/${segment}`, `/${segment}/嵌套/内容?view=current`])]) {
+  for (const pathname of [
+    "/",
+    ...WEB_MODULE_ROUTES.flatMap(({ segment }) => [`/${segment}`, `/${segment}/嵌套/内容?view=current`]),
+  ]) {
     const response = await request(pathname);
     expect(response.status, pathname).toBe(200);
     expect(response.headers.get("content-type")).toMatch(/^text\/html\b/);
@@ -326,7 +383,13 @@ test("公开静态文件和共享模块表回壳，协议与未知路径保留�
     expect(response.status, pathname).toBe(404);
     expect(response.headers.get("content-type")).toMatch(plain);
   }
-  for (const pathname of ["/mcp", "/mcp/extra", "/api/v1/unknown", "/api/local-emoji/en/unknown.json", "/api/v1/transfers/handle"]) {
+  for (const pathname of [
+    "/mcp",
+    "/mcp/extra",
+    "/api/v1/unknown",
+    "/api/local-emoji/en/unknown.json",
+    "/api/v1/transfers/handle",
+  ]) {
     const response = await request(pathname);
     expect(response.status, pathname).toBe(404);
     expect(response.headers.get("content-type")).toMatch(json);
@@ -344,7 +407,13 @@ test("按端点和方法分发，带过期 Cookie 的混用凭据业务请求也
     res.writeHead(204).end();
   };
   const { base, request, cookieName } = await fixture({
-    handlers: { capabilities: respond("capability"), mailAttachment: respond("mail attachment"), transfer: respond("transfer"), mailOAuth: respond("oauth"), preview: respond("preview") },
+    handlers: {
+      capabilities: respond("capability"),
+      mailAttachment: respond("mail attachment"),
+      transfer: respond("transfer"),
+      mailOAuth: respond("oauth"),
+      preview: respond("preview"),
+    },
   });
   const cookie = `${cookieName}=old-session`;
   const mixed = { cookie, authorization: "Bearer fixture-key" };
@@ -355,7 +424,10 @@ test("按端点和方法分发，带过期 Cookie 的混用凭据业务请求也
   ] as const) {
     const response = await request(pathname, { method, headers: mixed });
     expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", message: "ambiguous-credentials" } });
+    expect(await response.json()).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT", message: "ambiguous-credentials" },
+    });
   }
   const endpoints = [
     ["POST", "/api/v1/call", "capability"],
@@ -394,21 +466,32 @@ test("直连与保留 Host 的反代分别检查来源，工具无 Origin 与浏
   const cookie = `${cookieName}=old-session`;
   const api = "/api/v1/call";
   const direct = { origin: base, cookie };
-  const forwarded = { forwarded: "host=forwarded.example;proto=http", "x-forwarded-host": "different.example", "x-forwarded-proto": "http" };
+  const forwarded = {
+    forwarded: "host=forwarded.example;proto=http",
+    "x-forwarded-host": "different.example",
+    "x-forwarded-proto": "http",
+  };
   const viaProxy = { host: new URL(proxy).host, origin: proxy, ...forwarded };
   const tool = { authorization: "Bearer fixture-tool", cookie: "unrelated=1" };
   expect((await request(api, { method: "POST", headers: direct })).status).toBe(204);
   expect((await request(api, { method: "POST", headers: { cookie } })).status).toBe(403);
   expect((await request(api, { method: "POST", headers: { ...direct, ...forwarded } })).status).toBe(403);
-  expect(await httpStatus(base + api, { method: "POST", headers: { ...direct, host: `localhost:${status.port}` } })).toBe(403);
+  expect(
+    await httpStatus(base + api, { method: "POST", headers: { ...direct, host: `localhost:${status.port}` } }),
+  ).toBe(403);
   expect((await request(api, { method: "POST", headers: { ...direct, origin: proxy } })).status).toBe(403);
   expect(await httpStatus(base + api, { method: "POST", headers: { ...viaProxy, cookie } })).toBe(204);
   expect(await httpStatus(base + api, { method: "POST", headers: { ...viaProxy, origin: base, cookie } })).toBe(403);
   expect((await request(api, { method: "POST", headers: tool })).status).toBe(204);
   expect((await request(api, { method: "POST", headers: { ...tool, origin: proxy } })).status).toBe(403);
-  expect(await httpStatus(`${base}${bootstrapPath}`, { headers: { host: viaProxy.host, ...forwarded, cookie } })).toBe(401);
+  expect(await httpStatus(`${base}${bootstrapPath}`, { headers: { host: viaProxy.host, ...forwarded, cookie } })).toBe(
+    401,
+  );
   expect((await request("/api/v1/session", { method: "POST", headers: tool })).status).toBe(403);
-  const preflight = await request(api, { method: "OPTIONS", headers: { origin: "https://other.example", "access-control-request-method": "POST" } });
+  const preflight = await request(api, {
+    method: "OPTIONS",
+    headers: { origin: "https://other.example", "access-control-request-method": "POST" },
+  });
   expect(preflight.status).toBe(403);
   expect(preflight.headers.has("access-control-allow-origin")).toBe(false);
 
@@ -416,7 +499,9 @@ test("直连与保留 Host 的反代分别检查来源，工具无 Origin 与浏
   const rebound = await service.configure({ ...config, port: status.port, publicOrigin: httpsOnSameHost });
   expect(rebound).toMatchObject({ state: "running", publicOrigin: httpsOnSameHost, port: status.port });
   expect(await httpStatus(base + api, { method: "POST", headers: direct })).toBe(403);
-  expect(await httpStatus(base + api, { method: "POST", headers: { ...direct, origin: httpsOnSameHost, ...forwarded } })).toBe(204);
+  expect(
+    await httpStatus(base + api, { method: "POST", headers: { ...direct, origin: httpsOnSameHost, ...forwarded } }),
+  ).toBe(204);
 });
 
 test("健康探针只给存活状态，就绪随 Engine 启动和关闭阶段改变", async () => {
@@ -448,7 +533,9 @@ test("真实 /mcp 处理器保留 Tool 认证、JSON-RPC 方法错误和会话�
   expect(disabled.headers.get("content-type")).toMatch(json);
   enableMcp();
   for (const credential of [null, desktop, task]) {
-    const rejected = await mcpRequest(endpoint, credential, initializeMcp, undefined, { headers: { cookie: `${cookieName}=old-session` } });
+    const rejected = await mcpRequest(endpoint, credential, initializeMcp, undefined, {
+      headers: { cookie: `${cookieName}=old-session` },
+    });
     expect(rejected.status).toBe(401);
     expect(await rejected.json()).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED", message: "未授权" } });
   }
@@ -472,7 +559,20 @@ function issuedCookie(header: string | null | undefined): string {
 }
 
 test("公开 HTTP 用真实 Web Key 登录，bootstrap 发现当前 Web 能力并保留草稿归属", async () => {
-  const { request, base, keys, cookieName, vaultId, vaultInstance, hostVersion, webVersion, status, config, service, enableMcp } = await fixture();
+  const {
+    request,
+    base,
+    keys,
+    cookieName,
+    vaultId,
+    vaultInstance,
+    hostVersion,
+    webVersion,
+    status,
+    config,
+    service,
+    enableMcp,
+  } = await fixture();
   const key = keys.create({ name: "Web A", purpose: "web" });
   const other = keys.create({ name: "Web B", purpose: "web" });
   const tool = keys.create({ name: "Tool", purpose: "tool" });
@@ -491,7 +591,9 @@ test("公开 HTTP 用真实 Web Key 登录，bootstrap 发现当前 Web 能力�
     expect(raw).not.toContain(key.token);
     return WebBootstrapSchema.parse(JSON.parse(raw));
   };
-  expect((await request(sessionPath, { method: "POST", headers: { authorization: `Bearer ${key.token}` } })).status).toBe(403);
+  expect(
+    (await request(sessionPath, { method: "POST", headers: { authorization: `Bearer ${key.token}` } })).status,
+  ).toBe(403);
   expect((await login(tool.token)).status).toBe(401);
   expect((await request(bootstrapPath, { headers: { authorization: `Bearer ${key.token}` } })).status).toBe(401);
 
@@ -526,12 +628,21 @@ test("公开 HTTP 用真实 Web Key 登录，bootstrap 发现当前 Web 能力�
       body: JSON.stringify({ capability, input: {}, requestId: "fixture-session-identity" }),
     });
   const identity = await call("fixture.identity");
-  expect(await identity.json()).toMatchObject({ ok: true, data: { caller: `web:${firstBootstrap.sessionId}`, subject: key.id } });
-  expect(await (await call("fixture.desktop")).json()).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
-  expect((await request("/api/v1/capabilities", { headers: { authorization: `Bearer ${key.token}` } })).status).toBe(401);
+  expect(await identity.json()).toMatchObject({
+    ok: true,
+    data: { caller: `web:${firstBootstrap.sessionId}`, subject: key.id },
+  });
+  expect(await (await call("fixture.desktop")).json()).toMatchObject({
+    ok: false,
+    error: { code: "PERMISSION_DENIED" },
+  });
+  expect((await request("/api/v1/capabilities", { headers: { authorization: `Bearer ${key.token}` } })).status).toBe(
+    401,
+  );
   enableMcp();
   const shortToken = firstCookie.slice(firstCookie.indexOf("=") + 1);
-  for (const bearer of [key.token, shortToken]) expect((await mcpRequest(`${base}/mcp`, bearer, initializeMcp)).status).toBe(401);
+  for (const bearer of [key.token, shortToken])
+    expect((await mcpRequest(`${base}/mcp`, bearer, initializeMcp)).status).toBe(401);
 
   const refused = await login(tool.token, firstCookie);
   expect(refused.status).toBe(401);
@@ -591,14 +702,20 @@ test("HTTPS 反代按匹配的公开来源设置和清除 Secure Cookie，业务
       headers: { ...proxyHeaders, cookie: candidate, authorization: `Bearer ${tool.token}` },
     });
     expect(mixed.status).toBe(400);
-    expect(JSON.parse(mixed.body)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", message: "ambiguous-credentials" } });
+    expect(JSON.parse(mixed.body)).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT", message: "ambiguous-credentials" },
+    });
   }
   const otherCookieName = await httpResponse(base + "/api/v1/capabilities", {
     headers: { ...proxyHeaders, cookie: `${cookieName}=unrelated-on-https`, authorization: `Bearer ${tool.token}` },
   });
   expect(otherCookieName.status).toBe(200);
 
-  const crossOrigin = await httpResponse(base + sessionPath, { method: "DELETE", headers: { ...proxyHeaders, origin: base, cookie } });
+  const crossOrigin = await httpResponse(base + sessionPath, {
+    method: "DELETE",
+    headers: { ...proxyHeaders, origin: base, cookie },
+  });
   expect(crossOrigin.status).toBe(403);
   expect(crossOrigin.headers["set-cookie"]).toBeUndefined();
   const logout = await httpResponse(base + sessionPath, { method: "DELETE", headers: { ...proxyHeaders, cookie } });
@@ -652,7 +769,12 @@ test("反代下按 socket 统计失败，Retry-After 不受转发地址影响", 
   const login = (bearer: string, forwarded: string) =>
     httpResponse(base + sessionPath, {
       method: "POST",
-      headers: { host: new URL(proxy).host, origin: proxy, authorization: `Bearer ${bearer}`, "x-forwarded-for": forwarded },
+      headers: {
+        host: new URL(proxy).host,
+        origin: proxy,
+        authorization: `Bearer ${bearer}`,
+        "x-forwarded-for": forwarded,
+      },
     });
   expect((await login("missing", "192.0.2.1")).status).toBe(401);
   expect((await login("missing", "192.0.2.2")).status).toBe(401);

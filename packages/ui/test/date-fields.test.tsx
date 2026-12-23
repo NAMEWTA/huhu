@@ -4,14 +4,28 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CalendarDateField, CalendarDateRangeField, ClockField, DateTimeField, type DateRange } from "../src/components/DateFields.js";
+import {
+  CalendarDateField,
+  CalendarDateRangeField,
+  ClockField,
+  DateTimeField,
+  type DateRange,
+} from "../src/components/DateFields.js";
 import { Dialog } from "../src/components/Dialog.js";
 import { MonthCalendar } from "../src/components/MonthCalendar.js";
 import { ScheduledInstantField } from "../src/components/ScheduleSummary.js";
-import { readHostDate, readHostDateTime, resolveWallTime, writeHostDateTime, type HostDateTime } from "../src/components/date-values.js";
+import {
+  readHostDate,
+  readHostDateTime,
+  resolveWallTime,
+  writeHostDateTime,
+  type HostDateTime,
+} from "../src/components/date-values.js";
 import { HostDateField } from "../src/components/host-ui.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -42,7 +56,9 @@ async function typePart(part: string, value: string) {
   await act(() => segment(part).focus());
   for (const digit of value) {
     await act(() => {
-      segment(part).dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: digit, bubbles: true, cancelable: true }));
+      segment(part).dispatchEvent(
+        new InputEvent("beforeinput", { inputType: "insertText", data: digit, bubbles: true, cancelable: true }),
+      );
     });
   }
 }
@@ -128,9 +144,16 @@ test("夏令时重叠的两次时刻有不同偏移，缺口不能提交", () =>
     const instant = writeHostDateTime(field, overlap, newYork, occurrence)!;
     expect(instant).toEqual({ kind: "instant", value });
     expect(readHostDateTime(instant, newYork).occurrence).toBe(occurrence);
-    const local = { kind: "local-date-time", zone: newYork, value: { local: "2026-11-01T01:30", disambiguation: occurrence } } as const;
+    const local = {
+      kind: "local-date-time",
+      zone: newYork,
+      value: { local: "2026-11-01T01:30", disambiguation: occurrence },
+    } as const;
     expect(writeHostDateTime(local, readHostDateTime(local, newYork).wall, newYork, occurrence)).toEqual(local);
-    expect(writeHostDateTime({ ...local, value: null }, overlap, newYork, occurrence)).toEqual({ ...local, value: { ...local.value, local: "2026-11-01T01:30:00" } });
+    expect(writeHostDateTime({ ...local, value: null }, overlap, newYork, occurrence)).toEqual({
+      ...local,
+      value: { ...local.value, local: "2026-11-01T01:30:00" },
+    });
   }
 });
 
@@ -143,7 +166,9 @@ test("中文日期按年、月、日排列，键入与方向键更新 FormData",
       </form>,
     ),
   );
-  const parts = [...container.querySelectorAll("[data-segment]")].map((part) => part.getAttribute("data-segment")).filter((part) => part !== "literal");
+  const parts = [...container.querySelectorAll("[data-segment]")]
+    .map((part) => part.getAttribute("data-segment"))
+    .filter((part) => part !== "literal");
   expect(parts).toEqual(["year", "month", "day"]);
   const literals = [...container.querySelectorAll<HTMLElement>('[data-segment="literal"]')];
   expect(literals.length).toBeGreaterThan(0);
@@ -201,7 +226,12 @@ test("先聚焦对话框的日期编辑段，取消时回到打开按钮", async
         </button>
         <Dialog title="一次性跟进" open={open} onClose={() => setOpen(false)}>
           <form>
-            <DateTimeField label="跟进时间" field={{ kind: "instant", value: null }} timeZone={newYork} onChange={() => undefined} />
+            <DateTimeField
+              label="跟进时间"
+              field={{ kind: "instant", value: null }}
+              timeZone={newYork}
+              onChange={() => undefined}
+            />
             <input aria-label="备注" />
           </form>
         </Dialog>
@@ -215,18 +245,26 @@ test("先聚焦对话框的日期编辑段，取消时回到打开按钮", async
     trigger.click();
   });
   expect(document.activeElement).toBe(segment("year"));
-  await act(() => container.querySelector("dialog")!.dispatchEvent(new Event("cancel", { bubbles: true, cancelable: true })));
+  await act(() =>
+    container.querySelector("dialog")!.dispatchEvent(new Event("cancel", { bubbles: true, cancelable: true })),
+  );
   expect(document.activeElement).toBe(trigger);
 });
 
 test("排期缺少有效的库区时不能编辑，损坏的时刻可重新填写", async () => {
   const changed = vi.fn();
-  await act(() => root.render(<DateTimeField label="排程" field={{ kind: "instant", value: null }} onChange={changed} />));
+  await act(() =>
+    root.render(<DateTimeField label="排程" field={{ kind: "instant", value: null }} onChange={changed} />),
+  );
   expect(container.textContent).toContain("时间暂不可用");
   expect(container.querySelector<HTMLButtonElement>("[data-date-trigger]")!.disabled).toBe(true);
-  await act(() => root.render(<ScheduledInstantField label="排程" value={null} timeZone={taipei} onChange={changed} />));
+  await act(() =>
+    root.render(<ScheduledInstantField label="排程" value={null} timeZone={taipei} onChange={changed} />),
+  );
   expect(container.querySelector('[data-testid="schedule-summary"]')?.textContent).toBe("未设置");
-  await act(() => root.render(<ScheduledInstantField label="排程" value="bad-date" timeZone={taipei} onChange={changed} />));
+  await act(() =>
+    root.render(<ScheduledInstantField label="排程" value="bad-date" timeZone={taipei} onChange={changed} />),
+  );
   expect(container.textContent).toContain("时间暂不可用");
   expect(container.querySelector<HTMLButtonElement>("[data-date-trigger]")!.disabled).toBe(false);
   expect(changed).not.toHaveBeenCalled();
@@ -257,7 +295,9 @@ test("英文设备切换库区时重算分段和唯一摘要，保留原时刻",
   await act(() => root.render(<Reminder zone={newYork} />));
   expect(segment("hour").getAttribute("aria-valuenow")).toBe("20");
   expect(segment("day").getAttribute("aria-valuenow")).toBe("17");
-  expect(container.querySelector('[data-testid="schedule-summary"]')?.textContent).toBe("一次性 · 2026年12月17日 20:00");
+  expect(container.querySelector('[data-testid="schedule-summary"]')?.textContent).toBe(
+    "一次性 · 2026年12月17日 20:00",
+  );
   expect(container.textContent).not.toMatch(/America|UTC|GMT|AM|PM/);
   expect(changed).not.toHaveBeenCalled();
 });
@@ -288,15 +328,31 @@ test("区间组件保留两个日期，方向键编辑结束日期", async () =>
 
 test("日记月历在六周网格内跨行移动焦点，翻月和今天留在滚动区外", async () => {
   const change = vi.fn();
-  await act(() => root.render(<MonthCalendar language="zh-CN" value="2026-08-30" today="2026-08-31" availableDates={new Set(["2026-08-30"])} onChange={change} />));
+  await act(() =>
+    root.render(
+      <MonthCalendar
+        language="zh-CN"
+        value="2026-08-30"
+        today="2026-08-31"
+        availableDates={new Set(["2026-08-30"])}
+        onChange={change}
+      />,
+    ),
+  );
   const grid = container.querySelector<HTMLElement>('.hu-calendar-scroll > [role="grid"]')!;
   const active = () => grid.querySelector<HTMLButtonElement>('button[tabindex="0"]')!;
   expect(grid.querySelectorAll("tbody tr")).toHaveLength(6);
   expect(grid.querySelectorAll("button[data-date]")).toHaveLength(31);
   expect(active().dataset.hasNote).toBe("true");
   const controls = [...container.querySelectorAll<HTMLButtonElement>("button:not([data-date])")];
-  expect(controls.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["上个月", "下个月", "今天"]);
-  expect(controls.every((button) => button.hasAttribute("data-control-hit-box") && !button.closest(".hu-calendar-scroll"))).toBe(true);
+  expect(controls.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
+    "上个月",
+    "下个月",
+    "今天",
+  ]);
+  expect(
+    controls.every((button) => button.hasAttribute("data-control-hit-box") && !button.closest(".hu-calendar-scroll")),
+  ).toBe(true);
   await act(() => active().focus());
   await press(active(), "ArrowRight");
   expect(active().dataset.date).toBe("2026-08-31");
@@ -314,7 +370,9 @@ test.each([
   ["2027-01-10", ["2027-01", "2027-02"]],
   ["2026-02-03", ["2026-02", "2026-03"]],
 ])("双月区间日历从 %s 起两个月网格各自日期完整且不重复", async (from, months) => {
-  await act(() => root.render(<CalendarDateRangeField label="账本期间" value={{ from, to: from }} onChange={() => undefined} />));
+  await act(() =>
+    root.render(<CalendarDateRangeField label="账本期间" value={{ from, to: from }} onChange={() => undefined} />),
+  );
   await act(() => {
     const trigger = container.querySelector<HTMLButtonElement>("[data-date-trigger]")!;
     trigger.focus();
@@ -326,9 +384,14 @@ test.each([
   grids.forEach((grid, index) => {
     expect(grid.parentElement?.matches(".hu-calendar-scroll")).toBe(true);
     expect(grid.parentElement?.querySelector("header")).toBeNull();
-    const dates = [...grid.querySelectorAll<HTMLElement>(".hu-date-day:not([data-outside-month])")].map((cell) => cell.getAttribute("data-calendar-date")!);
+    const dates = [...grid.querySelectorAll<HTMLElement>(".hu-date-day:not([data-outside-month])")].map((cell) =>
+      cell.getAttribute("data-calendar-date")!,
+    );
     const [year, month] = months[index]!.split("-").map(Number) as [number, number];
-    const expected = Array.from({ length: new Date(Date.UTC(year, month, 0)).getUTCDate() }, (_, day) => `${months[index]}-${String(day + 1).padStart(2, "0")}`);
+    const expected = Array.from(
+      { length: new Date(Date.UTC(year, month, 0)).getUTCDate() },
+      (_, day) => `${months[index]}-${String(day + 1).padStart(2, "0")}`,
+    );
     expect(dates).toEqual(expected);
     // 行数等于该月实际跨越的周数（周一起始），没有多余的周行。
     const offset = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
@@ -338,9 +401,15 @@ test.each([
 
 test("可清除的区间日历通过弹层清除值并关闭", async () => {
   const changed = vi.fn();
-  await act(() => root.render(<CalendarDateRangeField label="账本期间" value={{ from: "2026-12-01", to: "2026-12-16" }} onChange={changed} />));
+  await act(() =>
+    root.render(
+      <CalendarDateRangeField label="账本期间" value={{ from: "2026-12-01", to: "2026-12-16" }} onChange={changed} />,
+    ),
+  );
   await act(() => container.querySelector<HTMLButtonElement>("[data-date-trigger]")!.click());
-  const clear = [...document.querySelectorAll<HTMLButtonElement>(".hu-date-actions button")].find((button) => button.textContent === "清除");
+  const clear = [...document.querySelectorAll<HTMLButtonElement>(".hu-date-actions button")].find(
+    (button) => button.textContent === "清除",
+  );
   expect(clear).toBeDefined();
   await act(() => clear!.click());
   expect(changed).toHaveBeenCalledWith(null);
@@ -367,9 +436,15 @@ test("原生对话框内的月历通过键盘选日，Esc 恢复日期按钮焦�
   expect(popup.querySelectorAll('[role="grid"]')).toHaveLength(1);
   expect(popup.querySelector(".hu-calendar-scroll > .hu-date-grid")).not.toBeNull();
   expect(trigger.hasAttribute("data-control-hit-box")).toBe(true);
-  expect(host.querySelectorAll(".hu-date-icon:not([data-control-hit-box]), .hu-date-actions button:not([data-control-hit-box])")).toHaveLength(0);
+  expect(
+    host.querySelectorAll(
+      ".hu-date-icon:not([data-control-hit-box]), .hu-date-actions button:not([data-control-hit-box])",
+    ),
+  ).toHaveLength(0);
   expect(popup.querySelector(".hu-date-navigation h2")).toBeNull();
-  expect(popup.querySelector<HTMLSelectElement>(".hu-date-navigation select")?.selectedOptions[0]?.textContent).toBe("2026年12月");
+  expect(popup.querySelector<HTMLSelectElement>(".hu-date-navigation select")?.selectedOptions[0]?.textContent).toBe(
+    "2026年12月",
+  );
   const activeDay = popup.querySelector<HTMLElement>(".hu-date-day[data-focused]")!;
   await press(activeDay, "ArrowRight");
   const nextDay = popup.querySelector<HTMLElement>(".hu-date-day[data-focused]")!;
@@ -465,7 +540,13 @@ test.each(["date", "instant"] as const)("%s 日历从属性按钮打开并在 Es
         {kind === "date" ? (
           <CalendarDateField label="截止" value="2026-12-17" calendar={calendar} />
         ) : (
-          <DateTimeField label="可做时间" timeZone={taipei} field={{ kind: "instant", value: "2026-12-17T02:30:00Z" }} onChange={() => undefined} calendar={calendar} />
+          <DateTimeField
+            label="可做时间"
+            timeZone={taipei}
+            field={{ kind: "instant", value: "2026-12-17T02:30:00Z" }}
+            onChange={() => undefined}
+            calendar={calendar}
+          />
         )}
       </>
     );
@@ -527,7 +608,16 @@ test("时刻滑尺支持吸附、逐分钟编辑和整天的边界，关闭后�
 
 test("日历滑尺通过已有时区校验处理夏令时缺口，修正后只写入有效时刻", async () => {
   const changed = vi.fn();
-  await act(() => root.render(<DateTimeField label="排程" timeZone={newYork} field={{ kind: "instant", value: "2026-03-08T06:30:00.000Z" }} onChange={changed} />));
+  await act(() =>
+    root.render(
+      <DateTimeField
+        label="排程"
+        timeZone={newYork}
+        field={{ kind: "instant", value: "2026-03-08T06:30:00.000Z" }}
+        onChange={changed}
+      />,
+    ),
+  );
   await act(() => container.querySelector<HTMLButtonElement>("[data-date-trigger]")!.click());
   const range = document.querySelector<HTMLInputElement>('input[type="range"]')!;
   await press(range, "PageUp");
@@ -541,7 +631,11 @@ test("日历滑尺通过已有时区校验处理夏令时缺口，修正后只�
 test("重复时刻在弹层选择较早或较晚，写回消歧选项且不暴露偏移", async () => {
   const changed = vi.fn();
   function Picker() {
-    const [field, setField] = useState<HostDateTime>({ kind: "local-date-time", zone: newYork, value: { local: "2026-11-01T00:30" } });
+    const [field, setField] = useState<HostDateTime>({
+      kind: "local-date-time",
+      zone: newYork,
+      value: { local: "2026-11-01T00:30" },
+    });
     return (
       <DateTimeField
         label="排程"
@@ -574,5 +668,9 @@ test("重复时刻在弹层选择较早或较晚，写回消歧选项且不暴�
   expect(popup.textContent).toContain("较晚（第二次）");
   expect(container.textContent).not.toMatch(/UTC|GMT|America/);
   await act(() => options[1]!.click());
-  expect(changed).toHaveBeenLastCalledWith({ kind: "local-date-time", zone: newYork, value: { local: "2026-11-01T01:30:00", disambiguation: "later" } });
+  expect(changed).toHaveBeenLastCalledWith({
+    kind: "local-date-time",
+    zone: newYork,
+    value: { local: "2026-11-01T01:30:00", disambiguation: "later" },
+  });
 });

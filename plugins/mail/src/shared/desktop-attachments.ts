@@ -10,9 +10,19 @@ export interface SelectDraftAttachment {
   expectedRevision: string;
 }
 
-export type DraftAttachmentError = "too-large" | "draft-limit" | "source-missing" | "interrupted" | "conflict" | "unavailable" | "failed";
+export type DraftAttachmentError =
+  | "too-large"
+  | "draft-limit"
+  | "source-missing"
+  | "interrupted"
+  | "conflict"
+  | "unavailable"
+  | "failed";
 
-export type SelectDraftAttachmentResult = { status: "cancelled" } | { status: "attached"; draft: DraftAttachmentState; deduped: boolean } | { status: "failed"; reason: DraftAttachmentError };
+export type SelectDraftAttachmentResult =
+  | { status: "cancelled" }
+  | { status: "attached"; draft: DraftAttachmentState; deduped: boolean }
+  | { status: "failed"; reason: DraftAttachmentError };
 
 /** Exposed by Electron as window.huhuHost.mailDraftAttachments. No paths or bytes cross this bridge. */
 export interface DesktopDraftAttachmentHost {

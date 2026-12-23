@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 
 /** 外壳的焦点区域（DOM 顺序）：功能图标栏 → 模块侧栏 → 内容 → 详情面板。元素用 `data-region` 标记。 */
-const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"], .cm-content';
+const FOCUSABLE =
+  'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"], .cm-content';
 /** 区域里优先落在“当前项”上：选中的导航项、当前页、已打开的标签。 */
 const PREFERRED = '[aria-current="page"], [aria-selected="true"], button.active, [data-region-focus]';
 
@@ -12,7 +13,9 @@ export function nextIndex(count: number, current: number, backwards: boolean): n
 }
 
 function visible(el: HTMLElement): boolean {
-  return !el.matches(":disabled") && !el.closest("[inert], [hidden], [aria-hidden='true']") && el.getClientRects().length > 0;
+  return (
+    !el.matches(":disabled") && !el.closest("[inert], [hidden], [aria-hidden='true']") && el.getClientRects().length > 0
+  );
 }
 
 export function cycleRegion(root: ParentNode, active: Element | null, backwards: boolean): boolean {
@@ -20,7 +23,9 @@ export function cycleRegion(root: ParentNode, active: Element | null, backwards:
   const cur = regions.findIndex((r) => active !== null && r.contains(active));
   const target = regions[nextIndex(regions.length, cur, backwards)];
   if (!target) return false;
-  const el = Array.from(target.querySelectorAll<HTMLElement>(PREFERRED)).find(visible) ?? Array.from(target.querySelectorAll<HTMLElement>(FOCUSABLE)).find(visible);
+  const el =
+    Array.from(target.querySelectorAll<HTMLElement>(PREFERRED)).find(visible) ??
+    Array.from(target.querySelectorAll<HTMLElement>(FOCUSABLE)).find(visible);
   if (el) el.focus();
   else {
     target.tabIndex = -1;
@@ -30,7 +35,15 @@ export function cycleRegion(root: ParentNode, active: Element | null, backwards:
 }
 
 export function handleRegionCycle(document: Document, event: KeyboardEvent): void {
-  if (event.defaultPrevented || event.isComposing || event.key !== "F6" || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.key !== "F6" ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey
+  )
+    return;
   if (document.querySelector("dialog[open]") || cycleRegion(document, document.activeElement, event.shiftKey)) {
     event.preventDefault();
     event.stopPropagation();

@@ -12,7 +12,9 @@ test.each([
   const { host } = await renderUi(<ShortcutKbd keys="Mod+Alt+Shift+N" platform={platform} />);
   expect([...host.querySelectorAll("kbd")].map((cap) => cap.textContent)).toEqual(expected);
   expect(host.innerHTML).not.toContain("Mod+");
-  expect(host.firstElementChild?.getAttribute("aria-label")).toBe(expected[0] === "⌘" ? "Command + Option + Shift + N" : "Ctrl + Alt + Shift + N");
+  expect(host.firstElementChild?.getAttribute("aria-label")).toBe(
+    expected[0] === "⌘" ? "Command + Option + Shift + N" : "Ctrl + Alt + Shift + N",
+  );
 });
 
 test("跟随浏览器平台，保留非修饰键及加号本身", async () => {

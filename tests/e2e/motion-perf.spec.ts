@@ -14,7 +14,10 @@ const p95 = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.max(0, Math.cei
 
 const motionOutput = path.resolve(import.meta.dirname, "../../temp/skills-hub/dev/stage1-motion-perf");
 const motionImage = "mo11-shared.png";
-const motionPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const motionPng = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
 const motionRepetitions = 20;
 const motionBudgets = { firstFeedbackP95Ms: 100, slowFrameMs: 33.4, slowFramesPct: 5, longTaskMs: 50, longTasks: 0 };
 
@@ -52,7 +55,9 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
     if (!box) throw new Error(`${probe.label}: 目标没有可点击的区域`);
     const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     // A finishing transition can still cover the page; wait, outside the sampled window, until the target takes the hit.
-    await expect.poll(() => locator.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), point)).toBe(true);
+    await expect
+      .poll(() => locator.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), point))
+      .toBe(true);
     return sampleMotion(page, probe, () => page.mouse.click(point.x, point.y));
   };
   const absent = (selector: string) => ({ selector, absent: true });
@@ -67,7 +72,8 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
         const drawer = page.getByRole("dialog", { name: "笔记列表", exact: true });
         // On the Web, route hydration opens the list or restores the image.
         // Wait for that result before interacting with either destination.
-        if (layout === "stack") await expect.poll(async () => (await drawer.isVisible()) || (await image.isVisible())).toBe(true);
+        if (layout === "stack")
+          await expect.poll(async () => (await drawer.isVisible()) || (await image.isVisible())).toBe(true);
         else if (!(await image.isVisible()) && !(await drawer.isVisible())) {
           await page.getByTestId("notes-module").getByRole("button", { name: "笔记列表", exact: true }).click();
           await expect(drawer).toBeVisible();
@@ -83,14 +89,37 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
         await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
       },
       run: async () => {
-        const steps = [await click({ label: "image-back", feedback: { selector: `[data-image-tile][data-image-path="${motionImage}"]` }, settled: absent("[data-shared-image]"), animations: imageAnimations }, backToImages)];
+        const steps = [
+          await click(
+            {
+              label: "image-back",
+              feedback: { selector: `[data-image-tile][data-image-path="${motionImage}"]` },
+              settled: absent("[data-shared-image]"),
+              animations: imageAnimations,
+            },
+            backToImages,
+          ),
+        ];
         await expect(catalogTile).toBeFocused();
-        steps.push(await click({ label: "image-open", feedback: { selector: imageDetailSelector }, settled: absent("[data-shared-image]"), animations: imageAnimations }, catalogTile));
+        steps.push(
+          await click(
+            {
+              label: "image-open",
+              feedback: { selector: imageDetailSelector },
+              settled: absent("[data-shared-image]"),
+              animations: imageAnimations,
+            },
+            catalogTile,
+          ),
+        );
         await expect(image).toHaveAttribute("alt", motionImage);
         await expect(image).toBeVisible();
         return steps;
       },
-      terminal: async () => ({ path: await image.getAttribute("data-image-path"), overlayCount: await page.locator("[data-shared-image]").count() }),
+      terminal: async () => ({
+        path: await image.getAttribute("data-image-path"),
+        overlayCount: await page.locator("[data-shared-image]").count(),
+      }),
     },
     {
       name: "three-workbench-tabs",
@@ -113,7 +142,9 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
             await click(
               {
                 label: `tab-${id}`,
-                feedback: { selector: `[id=${JSON.stringify(await destination.getAttribute("id"))}][aria-selected="true"]` },
+                feedback: {
+                  selector: `[id=${JSON.stringify(await destination.getAttribute("id"))}][aria-selected="true"]`,
+                },
                 settled: absent('.shell-page-surface > [data-layer="leaving"]'),
                 animations: ".shell-page-surface > .hu-crossfade-pane",
               },
@@ -124,7 +155,10 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
         }
         return steps;
       },
-      terminal: async () => ({ tab: await tabs.getByRole("tab", { selected: true }).innerText(), leaving: await page.locator('.shell-page-surface > [data-layer="leaving"]').count() }),
+      terminal: async () => ({
+        tab: await tabs.getByRole("tab", { selected: true }).innerText(),
+        leaving: await page.locator('.shell-page-surface > [data-layer="leaving"]').count(),
+      }),
     },
     {
       name: "home-flip-and-drag",
@@ -141,9 +175,27 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
           await board.getByRole("button", { name: "添加卡片", exact: true }).click();
           const face = ".hu-dashboard-catalog-card:has(.hu-dashboard-flip-trigger[aria-label='查看 专注 的参数'])";
           const animations = `${face} .hu-dashboard-flip-inner`;
-          const steps = [await click({ label: "home-flip-open", feedback: { selector: `${face}[data-flipped] .hu-dashboard-flip-trigger` }, animations }, flip)];
+          const steps = [
+            await click(
+              {
+                label: "home-flip-open",
+                feedback: { selector: `${face}[data-flipped] .hu-dashboard-flip-trigger` },
+                animations,
+              },
+              flip,
+            ),
+          ];
           await expect(catalog.locator(`${face} .hu-dashboard-flip-back`)).not.toHaveAttribute("inert");
-          steps.push(await click({ label: "home-flip-back", feedback: { selector: `${face}:not([data-flipped]) .hu-dashboard-flip-trigger` }, animations }, flip));
+          steps.push(
+            await click(
+              {
+                label: "home-flip-back",
+                feedback: { selector: `${face}:not([data-flipped]) .hu-dashboard-flip-trigger` },
+                animations,
+              },
+              flip,
+            ),
+          );
           await expect(flip).toHaveAttribute("aria-pressed", "false");
           await catalog.getByRole("button", { name: "关闭", exact: true }).click();
           await expect(catalog).toBeHidden();
@@ -190,7 +242,11 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
           if (await cancel.isVisible()) await cancel.click();
         }
       },
-      terminal: async () => ({ catalogOpen: await catalog.isVisible(), sorting: await board.locator("[data-sortable-lifted]").count(), editing: await board.getByRole("button", { name: "取消编辑", exact: true }).isVisible() }),
+      terminal: async () => ({
+        catalogOpen: await catalog.isVisible(),
+        sorting: await board.locator("[data-sortable-lifted]").count(),
+        editing: await board.getByRole("button", { name: "取消编辑", exact: true }).isVisible(),
+      }),
     },
     {
       name: "navigation-and-notification-island",
@@ -203,12 +259,26 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
         const steps: MotionSample[] = [];
         const nav = page.getByTestId("workbench-nav-button");
         for (const expanded of [true, false]) {
-          steps.push(await click({ label: expanded ? "rail-expand" : "rail-collapse", feedback: { selector: `[data-testid="workbench-nav-button"][aria-expanded="${expanded}"]` }, animations: ".hu-app" }, nav));
+          steps.push(
+            await click(
+              {
+                label: expanded ? "rail-expand" : "rail-collapse",
+                feedback: { selector: `[data-testid="workbench-nav-button"][aria-expanded="${expanded}"]` },
+                animations: ".hu-app",
+              },
+              nav,
+            ),
+          );
         }
         for (const [trigger, id, closeName, side] of [["bell", "notification-panel", "关闭通知", "top"]] as const) {
           const drawer = `[data-testid="${id}"]`;
           const animations = drawer;
-          steps.push(await click({ label: `${id}-open`, feedback: { selector: `${drawer}[open]` }, animations }, page.getByTestId(trigger)));
+          steps.push(
+            await click(
+              { label: `${id}-open`, feedback: { selector: `${drawer}[open]` }, animations },
+              page.getByTestId(trigger),
+            ),
+          );
           await expect(page.getByTestId(id)).toHaveAttribute("data-side", side);
           steps.push(
             await click(
@@ -262,8 +332,12 @@ function summarizeMotion(trials: MotionSample[][], longTasks: Awaited<ReturnType
     frameCount: frames.length,
     slowFrameCount: slow,
     slowFramesPct: (100 * slow) / frames.length,
-    longTaskCount: samples.flat().reduce((total, step) => total + step.longTasks.filter(({ cause }) => cause !== "gc").length, 0),
-    gcLongTaskCount: samples.flat().reduce((total, step) => total + step.longTasks.filter(({ cause }) => cause === "gc").length, 0),
+    longTaskCount: samples
+      .flat()
+      .reduce((total, step) => total + step.longTasks.filter(({ cause }) => cause !== "gc").length, 0),
+    gcLongTaskCount: samples
+      .flat()
+      .reduce((total, step) => total + step.longTasks.filter(({ cause }) => cause === "gc").length, 0),
     samples,
   };
 }
@@ -272,7 +346,16 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
   test.setTimeout(900_000);
   mkdirSync(motionOutput, { recursive: true });
   const metricsFile = path.join(motionOutput, "metrics.json");
-  const runs: { fixture: string; recordCount: number; host: string; platform: string; electron: string | null; chromium: string; zoom: number; journeys: unknown[] }[] = [];
+  const runs: {
+    fixture: string;
+    recordCount: number;
+    host: string;
+    platform: string;
+    electron: string | null;
+    chromium: string;
+    zoom: number;
+    journeys: unknown[];
+  }[] = [];
   const metrics = {
     gitCommit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: motionOutput, encoding: "utf8" }).trim(),
     targetHz: 60,
@@ -281,7 +364,8 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
     method: {
       firstFeedback: "可信 pointerdown 到旅程首步指定可见反馈的首个请求动画帧",
       frameWindow: "逐步记录输入至可见终态且相关动画停止，额外一帧确认终态",
-      longTasks: "Chromium trace 中渲染主线程在采样窗内重叠的 RunTask；其中 MajorGC/MinorGC 占时 ≥80% 的任务记为 gc，单列为 gcLongTaskCount，不计入动效自身长任务预算，因果归属可查同路径 trace",
+      longTasks:
+        "Chromium trace 中渲染主线程在采样窗内重叠的 RunTask；其中 MajorGC/MinorGC 占时 ≥80% 的任务记为 gc，单列为 gcLongTaskCount，不计入动效自身长任务预算，因果归属可查同路径 trace",
     },
     runs,
   };
@@ -293,7 +377,9 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
     await page.emulateMedia({ colorScheme: "light" });
     const setSystemMotion = async (prefersReducedMotion: boolean) => {
       await page.emulateMedia({ reducedMotion: prefersReducedMotion ? "reduce" : "no-preference" });
-      await expect.poll(() => motionEnvironment(page)).toMatchObject({ prefersReducedMotion, effectiveMotion: prefersReducedMotion ? "reduced" : "full" });
+      await expect
+        .poll(() => motionEnvironment(page))
+        .toMatchObject({ prefersReducedMotion, effectiveMotion: prefersReducedMotion ? "reduced" : "full" });
     };
     // Start from a real media-query change on hosts with either system preference.
     const initial = await motionEnvironment(page);
@@ -324,16 +410,31 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
       await setSystemMotion(true);
       await journey.setup();
       const reducedSteps = await journey.run();
-      const reduced = { environment: await motionEnvironment(page), terminal: await journey.terminal(), steps: reducedSteps };
+      const reduced = {
+        environment: await motionEnvironment(page),
+        terminal: await journey.terminal(),
+        steps: reducedSteps,
+      };
       expect(reduced.environment).toMatchObject({ prefersReducedMotion: true, effectiveMotion: "reduced" });
       expect(reduced.terminal).toEqual(normalTerminal);
       const screenshot = path.join(motionOutput, `${prefix}-${journey.name}-reduced.png`);
       await page.screenshot({ path: screenshot });
-      info.journeys.push({ name: journey.name, references: journey.references, environment, trace, warmTrace, ...summary, normalTerminal, reduced: { ...reduced, screenshot } });
+      info.journeys.push({
+        name: journey.name,
+        references: journey.references,
+        environment,
+        trace,
+        warmTrace,
+        ...summary,
+        normalTerminal,
+        reduced: { ...reduced, screenshot },
+      });
       await setSystemMotion(false);
 
       const label = `${prefix}/${journey.name}`;
-      expect.soft(summary.firstFeedbackP95Ms, `${label} 首次反馈 P95`).toBeLessThanOrEqual(motionBudgets.firstFeedbackP95Ms);
+      expect
+        .soft(summary.firstFeedbackP95Ms, `${label} 首次反馈 P95`)
+        .toBeLessThanOrEqual(motionBudgets.firstFeedbackP95Ms);
       expect.soft(summary.slowFramesPct, `${label} 慢帧占比`).toBeLessThan(motionBudgets.slowFramesPct);
       expect.soft(summary.longTaskCount, `${label} >50ms 主线程长任务`).toBe(motionBudgets.longTasks);
     }
@@ -364,14 +465,30 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
             win.setMinimumSize(640, 720);
             win.setContentSize(value, 900);
           }, width);
-        await sampleHost(page, motionJourneys(page, "split", desktopResize), { fixture, recordCount, host: "electron", platform: process.platform, ...versions, journeys: [] });
+        await sampleHost(page, motionJourneys(page, "split", desktopResize), {
+          fixture,
+          recordCount,
+          host: "electron",
+          platform: process.platform,
+          ...versions,
+          journeys: [],
+        });
 
         const browser = await chromium.launch();
         try {
           const web = await browser.newPage({ viewport: { width: 640, height: 900 } });
           await connectWebWorkbench(web, access.link);
           const webResize = (width: number) => web.setViewportSize({ width, height: 900 });
-          await sampleHost(web, motionJourneys(web, "stack", webResize), { fixture, recordCount, host: "web", platform: process.platform, electron: null, chromium: browser.version(), zoom: 1, journeys: [] });
+          await sampleHost(web, motionJourneys(web, "stack", webResize), {
+            fixture,
+            recordCount,
+            host: "web",
+            platform: process.platform,
+            electron: null,
+            chromium: browser.version(),
+            zoom: 1,
+            journeys: [],
+          });
         } finally {
           await browser.close();
         }

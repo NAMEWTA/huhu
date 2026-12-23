@@ -25,7 +25,12 @@ async function enterSettledDraft(page: Page, prose: Locator, text: string) {
 async function expectNoCommentSubmitted(page: Page, submit: Locator, taskId: string) {
   const writes: Request[] = [];
   const observe = (request: Request) => {
-    if (request.method() === "POST" && request.url().endsWith("/api/v1/call") && request.postDataJSON()?.capability === "tasks.comments.add") writes.push(request);
+    if (
+      request.method() === "POST" &&
+      request.url().endsWith("/api/v1/call") &&
+      request.postDataJSON()?.capability === "tasks.comments.add"
+    )
+      writes.push(request);
   };
   page.on("request", observe);
   try {
@@ -48,7 +53,13 @@ for (const closeTask of [false, true]) {
     const { page, close } = await openApp();
     try {
       await engineReady(page);
-      const { id } = await call<{ id: string }>(page, "tasks.create", { title, type: "human", body: "", due: null, tags: [] });
+      const { id } = await call<{ id: string }>(page, "tasks.create", {
+        title,
+        type: "human",
+        body: "",
+        due: null,
+        tags: [],
+      });
       await openTask(page);
       const prose = page.getByTestId("comment-input").locator(".ProseMirror");
       const submit = page.getByTestId(closeTask ? "comment-submit-close" : "comment-submit");
@@ -74,7 +85,9 @@ for (const closeTask of [false, true]) {
       if (closeTask) {
         await expect(page.getByRole("button", { name: "撤销", exact: true })).toBeVisible();
         expect((await call<{ status: string }>(page, "tasks.read", { id })).status).toBe("open");
-        await expect.poll(async () => (await call<{ status: string }>(page, "tasks.read", { id })).status, { timeout: 10_000 }).toBe("completed");
+        await expect
+          .poll(async () => (await call<{ status: string }>(page, "tasks.read", { id })).status, { timeout: 10_000 })
+          .toBe("completed");
       }
       // 重载应用窗口，从任务列表重开持久化内容。
       await page.reload();
@@ -101,7 +114,13 @@ test("H05 撤销到空，点击发表不提交评论", async () => {
   const { page, close } = await openApp();
   try {
     await engineReady(page);
-    const { id } = await call<{ id: string }>(page, "tasks.create", { title, type: "human", body: "", due: null, tags: [] });
+    const { id } = await call<{ id: string }>(page, "tasks.create", {
+      title,
+      type: "human",
+      body: "",
+      due: null,
+      tags: [],
+    });
     await openTask(page);
     const prose = page.getByTestId("comment-input").locator(".ProseMirror");
     const submit = page.getByTestId("comment-submit");
@@ -121,7 +140,13 @@ test("H05 删除到空，点击发表不提交仍在源缓冲里的旧文本", a
   const { page, close } = await openApp();
   try {
     await engineReady(page);
-    const { id } = await call<{ id: string }>(page, "tasks.create", { title, type: "human", body: "", due: null, tags: [] });
+    const { id } = await call<{ id: string }>(page, "tasks.create", {
+      title,
+      type: "human",
+      body: "",
+      due: null,
+      tags: [],
+    });
     await openTask(page);
     const prose = page.getByTestId("comment-input").locator(".ProseMirror");
     const submit = page.getByTestId("comment-submit");

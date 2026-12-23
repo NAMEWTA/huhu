@@ -18,11 +18,24 @@ const base = path.join(root, "temp/skills-hub/dev/2026-12-08-whole-system-perfor
 fs.mkdirSync(base, { recursive: true });
 const directory = fs.mkdtempSync(path.join(base, pair + "-"));
 console.log("[P03]", directory);
-const inputs = ["src/watch/watcher.ts", "src/watch/snapshot.ts", "src/write.ts", "src/receipts.ts", "src/index/vault-index.ts", "test/watch-receipts-perf.test.ts", "test/watch-receipts-fixture.ts"].map((s) => "packages/vault/" + s);
+const inputs = [
+  "src/watch/watcher.ts",
+  "src/watch/snapshot.ts",
+  "src/write.ts",
+  "src/receipts.ts",
+  "src/index/vault-index.ts",
+  "test/watch-receipts-perf.test.ts",
+  "test/watch-receipts-fixture.ts",
+].map((s) => "packages/vault/" + s);
 inputs.push("pnpm-lock.yaml");
 const isolated = process.env.HUHU_WATCH_ISOLATE;
-assert(isolated === undefined || isolated === "live" || isolated === "mismatch", "HUHU_WATCH_ISOLATE must be live or mismatch");
-export const plan = isolated ? ({ sizesMiB: [8], warmup: isolated, states: [isolated] } as const) : ({ sizesMiB: [1, 8, 32], warmup: "empty", states: ["empty", "live", "expired", "mismatch"] } as const);
+assert(
+  isolated === undefined || isolated === "live" || isolated === "mismatch",
+  "HUHU_WATCH_ISOLATE must be live or mismatch",
+);
+export const plan = isolated
+  ? ({ sizesMiB: [8], warmup: isolated, states: [isolated] } as const)
+  : ({ sizesMiB: [1, 8, 32], warmup: "empty", states: ["empty", "live", "expired", "mismatch"] } as const);
 const manifest = {
   pair,
   arm,
@@ -41,10 +54,19 @@ const manifest = {
         .digest("hex"),
     ]),
   ),
-  clock: "performance.now() ms from scenario start. inputMs precedes external write or first poll of the prepared self-write.",
-  scope: "poll() includes snapshot + classification/pairing + synchronous index delivery. Separate VaultFiles readback. Native batches use virtual timer boundaries. No native wait or remote transport.",
-  reads: "Logical bytes returned by readFileSync/readSync, SHA-256 constructions per phase. Linux read_bytes is process-wide storage I/O for poll only, null if unavailable.",
-  plan: { ...plan, cache: "freshly written files, no page cache eviction", path: "附件.bin", fill: 0x5a, mismatchLastByte: 0x41 },
+  clock:
+    "performance.now() ms from scenario start. inputMs precedes external write or first poll of the prepared self-write.",
+  scope:
+    "poll() includes snapshot + classification/pairing + synchronous index delivery. Separate VaultFiles readback. Native batches use virtual timer boundaries. No native wait or remote transport.",
+  reads:
+    "Logical bytes returned by readFileSync/readSync, SHA-256 constructions per phase. Linux read_bytes is process-wide storage I/O for poll only, null if unavailable.",
+  plan: {
+    ...plan,
+    cache: "freshly written files, no page cache eviction",
+    path: "附件.bin",
+    fill: 0x5a,
+    mismatchLastByte: 0x41,
+  },
 };
 fs.writeFileSync(path.join(directory, "manifest.json"), JSON.stringify(manifest, null, 2));
 
@@ -87,7 +109,12 @@ function scoped<T>(counter: ReturnType<typeof counters>, run: () => T) {
   }
 }
 
-const phase = () => ({ ...counters(), startMs: null as number | null, endMs: null as number | null, wallMs: null as number | null });
+const phase = () => ({
+  ...counters(),
+  startMs: null as number | null,
+  endMs: null as number | null,
+  wallMs: null as number | null,
+});
 function timed<T>(step: ReturnType<typeof phase>, run: () => T) {
   step.startMs = elapsed();
   try {
@@ -109,7 +136,15 @@ function storageRead() {
 }
 
 function pollRecord(nativeBatchMs: number | null) {
-  return { nativeBatchMs, startMs: 0, endMs: 0, wallMs: 0, storageReadBytes: null as number | null, snapshot: phase(), classification: phase() };
+  return {
+    nativeBatchMs,
+    startMs: 0,
+    endMs: 0,
+    wallMs: 0,
+    storageReadBytes: null as number | null,
+    snapshot: phase(),
+    classification: phase(),
+  };
 }
 let current: ReturnType<typeof pollRecord> | undefined;
 vi.doMock("../src/watch/snapshot.js", async (importOriginal) => {
@@ -164,7 +199,8 @@ export function poll(run: () => void, nativeBatchMs: number | null = null) {
     current = undefined;
     step.wallMs = step.endMs - step.startMs;
     step.classification.endMs ??= step.endMs;
-    if (step.classification.startMs !== null) step.classification.wallMs = step.classification.endMs - step.classification.startMs;
+    if (step.classification.startMs !== null)
+      step.classification.wallMs = step.classification.endMs - step.classification.startMs;
     const after = storageRead();
     if (before !== null && after !== null) step.storageReadBytes = after - before;
   }

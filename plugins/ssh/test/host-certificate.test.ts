@@ -53,7 +53,12 @@ test("matches OpenSSH authority scopes against the logical host and port", () =>
   expect(matchesKnownHostScope(hashed, token)).toBe(true);
   expect(matchesKnownHostScope(hashed, "[::1]:2201")).toBe(false);
   expect(knownHostRule(`# @revoked ${token} abc aaa`)).toBeUndefined();
-  expect(knownHostRule(`@revoked ${token} ssh-ed25519 ${leafKey.toString("base64")} public fixture`)).toEqual({ marker: "@revoked", scope: token, keyType: algorithm, key: leafKey });
+  expect(knownHostRule(`@revoked ${token} ssh-ed25519 ${leafKey.toString("base64")} public fixture`)).toEqual({
+    marker: "@revoked",
+    scope: token,
+    keyType: algorithm,
+    key: leafKey,
+  });
 });
 const authorityKey = Buffer.concat([sshString(algorithm), sshString(rawEd25519(authority.publicKey))]);
 const otherAuthority = generateKeyPairSync("ed25519");
@@ -95,7 +100,16 @@ function issue(options: IssueOptions = {}) {
     sshString(options.ca ?? authorityKey),
   ]);
   const proof = sign(null, data, options.signer ?? authority.privateKey);
-  return Buffer.concat([data, sshString(Buffer.concat([sshString(options.signatureAlgorithm ?? algorithm), sshString(proof.subarray(0, options.signatureLength ?? proof.length)), options.signatureTail ?? Buffer.alloc(0)]))]);
+  return Buffer.concat([
+    data,
+    sshString(
+      Buffer.concat([
+        sshString(options.signatureAlgorithm ?? algorithm),
+        sshString(proof.subarray(0, options.signatureLength ?? proof.length)),
+        options.signatureTail ?? Buffer.alloc(0),
+      ]),
+    ),
+  ]);
 }
 
 function tempDir(context: TestContext) {
@@ -124,15 +138,39 @@ test("revokes renewed certificates and bare keys with the same leaf within the r
   const renewed = issue({ serial: 11n, ca: otherAuthorityKey, signer: otherAuthority.privateKey });
   const different = issue({ subject: otherLeaf });
   const revoke = knownHostLine(`@revoked [${host}]:2200`, prior, OPENSSH_ED25519_CERT);
-  const certPolicy = withKnownHosts(context, revoke, knownHostLine(`@cert-authority [${host}]:2200`), knownHostLine(`@cert-authority [${host}]:2200`, otherAuthorityKey), knownHostLine(`@cert-authority [${host}]:2201`, otherAuthorityKey));
+  const certPolicy = withKnownHosts(
+    context,
+    revoke,
+    knownHostLine(`@cert-authority [${host}]:2200`),
+    knownHostLine(`@cert-authority [${host}]:2200`, otherAuthorityKey),
+    knownHostLine(`@cert-authority [${host}]:2201`, otherAuthorityKey),
+  );
   const now = time(issuedAt);
   for (const cert of [prior, renewed]) {
-    expect(certPolicy.check(host, 2200, OPENSSH_ED25519_CERT, cert, now)).toEqual({ state: "blocked", reason: "revoked" });
+    expect(certPolicy.check(host, 2200, OPENSSH_ED25519_CERT, cert, now)).toEqual({
+      state: "blocked",
+      reason: "revoked",
+    });
   }
-  expect(certPolicy.check(host, 2200, OPENSSH_ED25519_CERT, different, now)).toMatchObject({ state: "trusted", key: otherLeafKey });
-  expect(certPolicy.check(host, 2201, OPENSSH_ED25519_CERT, renewed, now)).toMatchObject({ state: "trusted", key: leafKey });
-  expect(verifyHostCertificate(renewed, host, now, [otherAuthorityKey], [prior])).toEqual({ ok: false, reason: "revoked" });
-  const barePolicy = withKnownHosts(context, revoke, knownHostLine(`[${host}]:2200`, leafKey), knownHostLine(`[${host}]:2201`, leafKey), knownHostLine(`[${host}]:2200`, otherLeafKey));
+  expect(certPolicy.check(host, 2200, OPENSSH_ED25519_CERT, different, now)).toMatchObject({
+    state: "trusted",
+    key: otherLeafKey,
+  });
+  expect(certPolicy.check(host, 2201, OPENSSH_ED25519_CERT, renewed, now)).toMatchObject({
+    state: "trusted",
+    key: leafKey,
+  });
+  expect(verifyHostCertificate(renewed, host, now, [otherAuthorityKey], [prior])).toEqual({
+    ok: false,
+    reason: "revoked",
+  });
+  const barePolicy = withKnownHosts(
+    context,
+    revoke,
+    knownHostLine(`[${host}]:2200`, leafKey),
+    knownHostLine(`[${host}]:2201`, leafKey),
+    knownHostLine(`[${host}]:2200`, otherLeafKey),
+  );
   expect(barePolicy.check(host, 2200, algorithm, leafKey, now)).toEqual({ state: "blocked", reason: "revoked" });
   expect(barePolicy.check(host, 2200, algorithm, otherLeafKey, now)).toEqual({ state: "trusted", key: otherLeafKey });
   expect(barePolicy.check(host, 2201, algorithm, leafKey, now)).toEqual({ state: "trusted", key: leafKey });
@@ -147,21 +185,47 @@ for (const { pattern, port } of [
 ]) {
   test(`applies ordinary ${pattern} pins to the certified leaf at port ${port}`, (context) => {
     const token = port === 22 ? host : `[${host}]:${port}`;
-    const store = withKnownHosts(context, knownHostLine(`@cert-authority ${token}`), knownHostLine(pattern, otherLeafKey), knownHostLine(`[${host}]:2201`, leafKey));
-    expect(store.check(host, port, OPENSSH_ED25519_CERT, issue(), time(issuedAt))).toEqual({ state: "mismatch", key: leafKey, recorded: [fingerprintSha256(otherLeafKey)] });
-    expect(store.check(host, port, OPENSSH_ED25519_CERT, issue({ subject: otherLeaf }), time(issuedAt))).toMatchObject({ state: "trusted", key: otherLeafKey });
+    const store = withKnownHosts(
+      context,
+      knownHostLine(`@cert-authority ${token}`),
+      knownHostLine(pattern, otherLeafKey),
+      knownHostLine(`[${host}]:2201`, leafKey),
+    );
+    expect(store.check(host, port, OPENSSH_ED25519_CERT, issue(), time(issuedAt))).toEqual({
+      state: "mismatch",
+      key: leafKey,
+      recorded: [fingerprintSha256(otherLeafKey)],
+    });
+    expect(store.check(host, port, OPENSSH_ED25519_CERT, issue({ subject: otherLeaf }), time(issuedAt))).toMatchObject({
+      state: "trusted",
+      key: otherLeafKey,
+    });
   });
 }
 
 test("accepts any matching pin, honors exclusions and keeps unmodified bare-key lookup", (context) => {
   const spare = "spare.fixture.invalid";
   const now = time(issuedAt);
-  const store = withKnownHosts(context, knownHostLine("@cert-authority *.fixture.invalid"), knownHostLine(`*.fixture.invalid,!${spare}`, otherLeafKey), knownHostLine(hashedScope(host), leafKey));
+  const store = withKnownHosts(
+    context,
+    knownHostLine("@cert-authority *.fixture.invalid"),
+    knownHostLine(`*.fixture.invalid,!${spare}`, otherLeafKey),
+    knownHostLine(hashedScope(host), leafKey),
+  );
   expect(store.check(host, 22, OPENSSH_ED25519_CERT, issue(), now)).toMatchObject({ state: "trusted", key: leafKey });
-  expect(store.check(spare, 22, OPENSSH_ED25519_CERT, issue({ principals: sshString(spare) }), now)).toMatchObject({ state: "trusted", key: leafKey });
-  const bare = withKnownHosts(context, knownHostLine(hashedScope(host), otherLeafKey), knownHostLine("*.fixture.invalid", otherLeafKey));
+  expect(store.check(spare, 22, OPENSSH_ED25519_CERT, issue({ principals: sshString(spare) }), now)).toMatchObject({
+    state: "trusted",
+    key: leafKey,
+  });
+  const bare = withKnownHosts(
+    context,
+    knownHostLine(hashedScope(host), otherLeafKey),
+    knownHostLine("*.fixture.invalid", otherLeafKey),
+  );
   expect(bare.check(host, 22, algorithm, leafKey, now)).toEqual({ state: "unknown" });
-  expect(bare.list()).toEqual([{ host: "*.fixture.invalid", port: 22, keyType: algorithm, fingerprint: fingerprintSha256(otherLeafKey) }]);
+  expect(bare.list()).toEqual([
+    { host: "*.fixture.invalid", port: 22, keyType: algorithm, fingerprint: fingerprintSha256(otherLeafKey) },
+  ]);
 });
 
 test("CA approvals preserve the chosen literal DNS/IP address and actual port", async (context) => {
@@ -180,13 +244,17 @@ test("CA approvals preserve the chosen literal DNS/IP address and actual port", 
     [host, 65536],
   ] as const;
   for (const [name, port] of cases) {
-    await expect(store.addAuthority(name, port, key, approved.revision, context.signal)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(store.addAuthority(name, port, key, approved.revision, context.signal)).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
     expect(store.authorities()).toEqual(approved);
   }
   expect(approved.authorities.map(({ scope }) => scope)).toEqual([`[${host}]:2222`]);
   expect(store.certificateRequired(host, 2222)).toBe(true);
   expect(store.certificateRequired(host, 22)).toBe(false);
-  expect(() => store.certificateRequired(`[${host}]:2222`, 22)).toThrow(expect.objectContaining({ code: "SSH_HOST_KEY_MISMATCH" }));
+  expect(() => store.certificateRequired(`[${host}]:2222`, 22)).toThrow(
+    expect.objectContaining({ code: "SSH_HOST_KEY_MISMATCH" }),
+  );
 
   for (const [name, port, expectedScope] of [
     ["192.0.2.10", 22, "192.0.2.10"],
@@ -232,31 +300,65 @@ test("verifies an independently generated ssh-keygen host certificate and return
     throw error;
   }
   keygen(["-q", "-t", "ed25519", "-N", "", "-f", subject]);
-  keygen(["-q", "-s", ca, "-I", "isolated-host-fixture", "-h", "-n", `${host},2001:db8::20`, "-V", "-1h:+1h", subject + ".pub"]);
+  keygen([
+    "-q",
+    "-s",
+    ca,
+    "-I",
+    "isolated-host-fixture",
+    "-h",
+    "-n",
+    `${host},2001:db8::20`,
+    "-V",
+    "-1h:+1h",
+    subject + ".pub",
+  ]);
   const caBlob = parseEd25519Authority(readFileSync(ca + ".pub", "utf8"));
   const subjectBlob = parseEd25519Authority(readFileSync(subject + ".pub", "utf8"));
   const [type, encoded] = readFileSync(subject + "-cert.pub", "utf8").split(/\s+/u);
   expect(type).toBe(OPENSSH_ED25519_CERT);
   const certificate = Buffer.from(encoded!, "base64");
   for (const principal of [host, "2001:db8::20"]) {
-    expect(verifyHostCertificate(certificate, principal, new Date(), [caBlob], [])).toEqual({ ok: true, leafKey: subjectBlob, authorityKey: caBlob });
+    expect(verifyHostCertificate(certificate, principal, new Date(), [caBlob], [])).toEqual({
+      ok: true,
+      leafKey: subjectBlob,
+      authorityKey: caBlob,
+    });
   }
 });
 
 test("verifies the original signed prefix, opaque extension data and the exact approved CA", () => {
-  const extensions = Buffer.concat([sshString("a@example.invalid"), sshString(Buffer.from([0, 255])), sshString("z@example.invalid"), sshString("")]);
+  const extensions = Buffer.concat([
+    sshString("a@example.invalid"),
+    sshString(Buffer.from([0, 255])),
+    sshString("z@example.invalid"),
+    sshString(""),
+  ]);
   const valid = issue({ extensions, validBefore: (1n << 64n) - 1n });
   const now = time(expiresAt, 999);
-  expect(verifyHostCertificate(valid, host, now, [otherAuthorityKey, authorityKey], [])).toEqual({ ok: true, leafKey, authorityKey });
-  expect(verifyHostCertificate(valid, host, now, [otherAuthorityKey], [])).toEqual({ ok: false, reason: "untrusted-ca" });
-  expect(verifyHostCertificate(issue({ signer: otherAuthority.privateKey }), host, time(issuedAt), [authorityKey], [])).toEqual({ ok: false, reason: "invalid-signature" });
+  expect(verifyHostCertificate(valid, host, now, [otherAuthorityKey, authorityKey], [])).toEqual({
+    ok: true,
+    leafKey,
+    authorityKey,
+  });
+  expect(verifyHostCertificate(valid, host, now, [otherAuthorityKey], [])).toEqual({
+    ok: false,
+    reason: "untrusted-ca",
+  });
+  expect(
+    verifyHostCertificate(issue({ signer: otherAuthority.privateKey }), host, time(issuedAt), [authorityKey], []),
+  ).toEqual({ ok: false, reason: "invalid-signature" });
   const changed = Buffer.from(valid);
   changed[sshString(OPENSSH_ED25519_CERT).length + 4] = 128;
-  expect(verifyHostCertificate(changed, host, now, [authorityKey], [])).toEqual({ ok: false, reason: "invalid-signature" });
+  expect(verifyHostCertificate(changed, host, now, [authorityKey], [])).toEqual({
+    ok: false,
+    reason: "invalid-signature",
+  });
 });
 
 test("binds exact logical principals, with no wildcard or unbound-host semantics", () => {
-  const verify = (certificate: Buffer, target = host) => verifyHostCertificate(certificate, target, time(issuedAt), [authorityKey], []);
+  const verify = (certificate: Buffer, target = host) =>
+    verifyHostCertificate(certificate, target, time(issuedAt), [authorityKey], []);
   for (const target of ["agent-side-name.fixture.invalid", host.toUpperCase(), host + ".", host + ":22"]) {
     expect(verify(issue(), target)).toEqual({ ok: false, reason: "principal-mismatch" });
   }
@@ -272,44 +374,78 @@ test("binds exact logical principals, with no wildcard or unbound-host semantics
     Buffer.concat(Array.from({ length: 257 }, (_, index) => sshString(`host-${index}.fixture.invalid`))),
     uint32(0xffffffff),
   ];
-  for (const principals of malformed) expect(verify(issue({ principals }))).toEqual({ ok: false, reason: "invalid-principals" });
+  for (const principals of malformed)
+    expect(verify(issue({ principals }))).toEqual({ ok: false, reason: "invalid-principals" });
 });
 
 test("handles certificate type, the half-open validity interval, and critical options", () => {
-  const verify = (certificate: Buffer, clock = time(issuedAt)) => verifyHostCertificate(certificate, host, clock, [authorityKey], []);
+  const verify = (certificate: Buffer, clock = time(issuedAt)) =>
+    verifyHostCertificate(certificate, host, clock, [authorityKey], []);
   expect(verify(issue({ kind: 1 }))).toEqual({ ok: false, reason: "wrong-type" });
-  expect(verify(issue({ certificateAlgorithm: "ssh-ed25519-cert" }))).toEqual({ ok: false, reason: "unsupported-certificate" });
+  expect(verify(issue({ certificateAlgorithm: "ssh-ed25519-cert" }))).toEqual({
+    ok: false,
+    reason: "unsupported-certificate",
+  });
   expect(verify(issue(), time(issuedAt - 1n, 999))).toEqual({ ok: false, reason: "not-yet-valid" });
   expect(verify(issue(), time(issuedAt))).toMatchObject({ ok: true });
   expect(verify(issue(), time(expiresAt - 1n, 999))).toMatchObject({ ok: true });
   expect(verify(issue(), time(expiresAt))).toEqual({ ok: false, reason: "expired" });
   expect(verify(issue({ validAfter: expiresAt }))).toEqual({ ok: false, reason: "invalid-validity" });
   expect(verify(issue(), new Date(NaN))).toEqual({ ok: false, reason: "invalid-validity" });
-  expect(verify(issue({ critical: Buffer.concat([sshString("unknown@example.invalid"), sshString("")]) }))).toEqual({ ok: false, reason: "unsupported-critical-option" });
+  expect(verify(issue({ critical: Buffer.concat([sshString("unknown@example.invalid"), sshString("")]) }))).toEqual({
+    ok: false,
+    reason: "unsupported-critical-option",
+  });
 });
 
 test("rejects oversized and malformed wire fields, authority keys and signature envelopes", () => {
   const verify = (certificate: Buffer) => verifyHostCertificate(certificate, host, time(issuedAt), [authorityKey], []);
   expect(verify(Buffer.alloc(64 * 1024 + 1))).toEqual({ ok: false, reason: "certificate-too-large" });
   expect(verify(uint32(0xffffffff))).toEqual({ ok: false, reason: "invalid-certificate" });
-  expect(verify(issue({ extensions: Buffer.concat([sshString("z"), sshString(""), sshString("a"), sshString("")]) }))).toEqual({ ok: false, reason: "invalid-certificate" });
-  expect(verify(issue({ ca: Buffer.concat([sshString("ssh-rsa"), sshString("fixture")]) }))).toEqual({ ok: false, reason: "unsupported-authority" });
-  expect(verify(issue({ ca: Buffer.concat([authorityKey, Buffer.from([0])]) }))).toEqual({ ok: false, reason: "invalid-certificate" });
-  for (const malformed of [issue({ signatureAlgorithm: OPENSSH_ED25519_CERT }), issue({ signatureLength: 63 }), issue({ signatureTail: Buffer.from([0]) }), issue().subarray(0, -1), Buffer.concat([issue(), Buffer.from([0])])])
+  expect(
+    verify(issue({ extensions: Buffer.concat([sshString("z"), sshString(""), sshString("a"), sshString("")]) })),
+  ).toEqual({ ok: false, reason: "invalid-certificate" });
+  expect(verify(issue({ ca: Buffer.concat([sshString("ssh-rsa"), sshString("fixture")]) }))).toEqual({
+    ok: false,
+    reason: "unsupported-authority",
+  });
+  expect(verify(issue({ ca: Buffer.concat([authorityKey, Buffer.from([0])]) }))).toEqual({
+    ok: false,
+    reason: "invalid-certificate",
+  });
+  for (const malformed of [
+    issue({ signatureAlgorithm: OPENSSH_ED25519_CERT }),
+    issue({ signatureLength: 63 }),
+    issue({ signatureTail: Buffer.from([0]) }),
+    issue().subarray(0, -1),
+    Buffer.concat([issue(), Buffer.from([0])]),
+  ])
     expect(verify(malformed)).toEqual({ ok: false, reason: "invalid-signature" });
 });
 
 test("checks revocation by full certificate, canonical leaf key or CA before other policy failures", () => {
   const certificate = issue({ kind: 1, signatureLength: 63 });
   for (const revoked of [certificate, leafKey, authorityKey]) {
-    expect(verifyHostCertificate(certificate, "wrong.fixture.invalid", time(expiresAt), [], [revoked])).toEqual({ ok: false, reason: "revoked" });
+    expect(verifyHostCertificate(certificate, "wrong.fixture.invalid", time(expiresAt), [], [revoked])).toEqual({
+      ok: false,
+      reason: "revoked",
+    });
   }
-  expect(verifyHostCertificate(issue(), host, time(issuedAt), [authorityKey], [otherAuthorityKey])).toMatchObject({ ok: true });
+  expect(verifyHostCertificate(issue(), host, time(issuedAt), [authorityKey], [otherAuthorityKey])).toMatchObject({
+    ok: true,
+  });
 });
 
 test("recognizes a CA by its revoked certificate leaf and requires complete revocation wire fields", () => {
-  const revokedAuthority = issue({ subject: rawEd25519(authority.publicKey), ca: otherAuthorityKey, signer: otherAuthority.privateKey });
-  expect(verifyHostCertificate(issue(), host, time(issuedAt), [authorityKey], [revokedAuthority])).toEqual({ ok: false, reason: "revoked" });
+  const revokedAuthority = issue({
+    subject: rawEd25519(authority.publicKey),
+    ca: otherAuthorityKey,
+    signer: otherAuthority.privateKey,
+  });
+  expect(verifyHostCertificate(issue(), host, time(issuedAt), [authorityKey], [revokedAuthority])).toEqual({
+    ok: false,
+    reason: "revoked",
+  });
   const truncated = issue({ serial: 1n }).subarray(0, -1);
   expect(verifyHostCertificate(issue(), host, time(issuedAt), [authorityKey], [truncated])).toMatchObject({ ok: true });
 });
@@ -324,9 +460,15 @@ test("shared wire reader preserves user certificate pairing and error categories
   };
   const user = write(issue({ kind: 1 }));
   expect(readIdentityCertificate(identity, algorithm, leafKey)).toBe(user);
-  expect(() => readIdentityCertificate(identity, algorithm, otherAuthorityKey)).toThrow(expect.objectContaining({ code: "SSH_AUTH_FAILED", details: { reason: "identity-certificate-mismatch" } }));
+  expect(() => readIdentityCertificate(identity, algorithm, otherAuthorityKey)).toThrow(
+    expect.objectContaining({ code: "SSH_AUTH_FAILED", details: { reason: "identity-certificate-mismatch" } }),
+  );
   write(issue());
-  expect(() => readIdentityCertificate(identity, algorithm, leafKey)).toThrow(expect.objectContaining({ code: "SSH_AUTH_FAILED", details: { reason: "identity-certificate-not-user" } }));
+  expect(() => readIdentityCertificate(identity, algorithm, leafKey)).toThrow(
+    expect.objectContaining({ code: "SSH_AUTH_FAILED", details: { reason: "identity-certificate-not-user" } }),
+  );
   write(issue({ kind: 1 }).subarray(0, -1));
-  expect(() => readIdentityCertificate(identity, algorithm, leafKey)).toThrow(expect.objectContaining({ code: "SSH_AUTH_FAILED", details: { reason: "identity-certificate-invalid" } }));
+  expect(() => readIdentityCertificate(identity, algorithm, leafKey)).toThrow(
+    expect.objectContaining({ code: "SSH_AUTH_FAILED", details: { reason: "identity-certificate-invalid" } }),
+  );
 });

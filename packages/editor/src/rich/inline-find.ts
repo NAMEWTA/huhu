@@ -43,7 +43,10 @@ export function findRanges(doc: string | Node, query: string, caseSensitive: boo
   if (!query || query.includes("\uFFFC")) return [];
   const { text, positions } = typeof doc === "string" ? { text: normalizeLines(doc), positions: null } : richText(doc);
   // Escaped literal matching preserves offsets even when case folding changes string length.
-  const pattern = new RegExp(normalizeLines(query).replace(/[.*+?^$()|[\]{}\\]/g, "\\$&"), caseSensitive ? "gu" : "giu");
+  const pattern = new RegExp(
+    normalizeLines(query).replace(/[.*+?^$()|[\]{}\\]/g, "\\$&"),
+    caseSensitive ? "gu" : "giu",
+  );
   const hits: Hit[] = [];
   for (const match of text.matchAll(pattern)) {
     const start = match.index;
@@ -56,7 +59,8 @@ export function findRanges(doc: string | Node, query: string, caseSensitive: boo
 
 // Inspect the actual slice, including empty wrappers and inline objects, before creating a transaction.
 function textOnly(doc: Node, { from, to }: Hit) {
-  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || from >= to || to >= doc.content.size) return false;
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || from >= to || to >= doc.content.size)
+    return false;
   if (!doc.resolve(from).parent.isTextblock || !doc.resolve(to).parent.isTextblock) return false;
   let safe = true;
   doc.slice(from, to).content.descendants((node) => {
@@ -72,7 +76,10 @@ export function replaceRanges(surface: Surface, hits: readonly Hit[], input: str
   if (surface instanceof EditorView) {
     if (surface.state.readOnly || surface.composing) return false;
     separateUndo?.();
-    surface.dispatch({ changes: hits.map(({ from, to }) => ({ from, to, insert: replacement })), userEvent: "input.replace" });
+    surface.dispatch({
+      changes: hits.map(({ from, to }) => ({ from, to, insert: replacement })),
+      userEvent: "input.replace",
+    });
     separateUndo?.();
     return true;
   }
@@ -85,7 +92,9 @@ export function replaceRanges(surface: Surface, hits: readonly Hit[], input: str
       tr.insertText(replacement, from, to);
     } else {
       const marks = tr.doc.resolve(from).marksAcross(tr.doc.resolve(to)) ?? [];
-      const blocks = replacement.split("\n").map((line) => schema.node("paragraph", null, line ? schema.text(line, marks) : undefined));
+      const blocks = replacement
+        .split("\n")
+        .map((line) => schema.node("paragraph", null, line ? schema.text(line, marks) : undefined));
       tr.replaceRange(from, to, new Slice(Fragment.fromArray(blocks), 1, 1));
     }
   }

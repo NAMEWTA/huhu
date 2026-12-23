@@ -1,7 +1,21 @@
-import type { CapabilityCatalogEntry, GatewayMcpStatus, KnowledgeCapabilityOutput, KnowledgeRef, ToolAccessSnapshot } from "@huhu/contracts";
+import type {
+  CapabilityCatalogEntry,
+  GatewayMcpStatus,
+  KnowledgeCapabilityOutput,
+  KnowledgeRef,
+  ToolAccessSnapshot,
+} from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { DialogPresence, Badge, Banner, Button, ChoiceSwitch, DataTable, EmptyState, Field, Select } from "@huhu/ui";
-import { useWorkbenchTimeZone, createRequestId, useCapability, useEngine, useEngineEvents, useHasCapability, useQueryClient } from "@huhu/workbench";
+import {
+  useWorkbenchTimeZone,
+  createRequestId,
+  useCapability,
+  useEngine,
+  useEngineEvents,
+  useHasCapability,
+  useQueryClient,
+} from "@huhu/workbench";
 import { ArrowUpRight, Play, Server, Terminal } from "lucide-react";
 import { useId, useState } from "react";
 import { KnowledgeReference, SearchStatus, visibleHits } from "./KnowledgeSearch.js";
@@ -31,13 +45,29 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
   const [evidence, setEvidence] = useState<KnowledgeRef>();
   const [changing, setChanging] = useState<string>();
   const [error, setError] = useState("");
-  const describe = useCapability<KnowledgeCapabilityOutput<"knowledge.describe">>("knowledge.describe", {}, { enabled: diagnose });
-  const context = useCapability<KnowledgeCapabilityOutput<"knowledge.context.get">>("knowledge.context.get", { maxTokens: 512, maxBytes: 4096 }, { enabled: fetchContext });
-  const hits = useCapability<Search>("knowledge.search", { query: submitted, view: corpus, limit: 5, ...(cursor && { cursor }) }, { enabled: !!submitted });
+  const describe = useCapability<KnowledgeCapabilityOutput<"knowledge.describe">>(
+    "knowledge.describe",
+    {},
+    { enabled: diagnose },
+  );
+  const context = useCapability<KnowledgeCapabilityOutput<"knowledge.context.get">>(
+    "knowledge.context.get",
+    { maxTokens: 512, maxBytes: 4096 },
+    { enabled: fetchContext },
+  );
+  const hits = useCapability<Search>(
+    "knowledge.search",
+    { query: submitted, view: corpus, limit: 5, ...(cursor && { cursor }) },
+    { enabled: !!submitted },
+  );
   const page = submitted && !hits.error && !hits.isFetching ? hits.data : undefined;
   const rows = page ? visibleHits(page, corpus) : [];
   const selected = reference && rows.some((row) => row.ref === reference);
-  const item = useCapability<Read>("knowledge.read", { ref: reference, freshness: "required", budget: { maxBytes: 4096 } }, { enabled: !!selected });
+  const item = useCapability<Read>(
+    "knowledge.read",
+    { ref: reference, freshness: "required", budget: { maxBytes: 4096 } },
+    { enabled: !!selected },
+  );
   const detail = selected && !item.error && !item.isFetching ? item.data : undefined;
   function turn(next?: string) {
     setCursor(next);
@@ -52,7 +82,9 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
     turn();
   });
   const status = gateway.error ? undefined : gateway.data;
-  const tools = catalog.error ? [] : (catalog.data?.filter(({ name }) => /^(knowledge|memory|wiki)\./.test(name)) ?? []);
+  const tools = catalog.error
+    ? []
+    : (catalog.data?.filter(({ name }) => /^(knowledge|memory|wiki)\./.test(name)) ?? []);
 
   async function toggle(capability: string, exposed: boolean) {
     if (!canChangePolicy || changing || status?.toolAccess.state !== "ready") return;
@@ -60,12 +92,22 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
     setError("");
     const changes = [{ capability, exposed }];
     try {
-      const preview = await api.call<Preview>("gateway.policy.preview", { changes, expectedRevision: status.toolAccess.revision });
-      await api.call("gateway.policy.update", { changes, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision }, { write: true, idempotencyKey: createRequestId() });
+      const preview = await api.call<Preview>("gateway.policy.preview", {
+        changes,
+        expectedRevision: status.toolAccess.revision,
+      });
+      await api.call(
+        "gateway.policy.update",
+        { changes, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision },
+        { write: true, idempotencyKey: createRequestId() },
+      );
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
-      await Promise.all([cache.invalidateQueries({ queryKey: [api.vaultId, "gateway.get"] }), cache.invalidateQueries({ queryKey: [api.vaultId, "capabilities.list"] })]);
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: [api.vaultId, "gateway.get"] }),
+        cache.invalidateQueries({ queryKey: [api.vaultId, "capabilities.list"] }),
+      ]);
       setChanging(undefined);
     }
   }
@@ -78,7 +120,9 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
             <Server size={15} aria-hidden /> MCP
           </h3>
           <div className="notes-knowledge-memory-actions">
-            <Badge tone={status?.mcp.enabled ? "success" : "neutral"}>{status ? (status.mcp.enabled ? "服务已开启" : "服务未开启") : "状态不可用"}</Badge>
+            <Badge tone={status?.mcp.enabled ? "success" : "neutral"}>
+              {status ? (status.mcp.enabled ? "服务已开启" : "服务未开启") : "状态不可用"}
+            </Badge>
             {status && <span className="notes-kn-meta">{status.tokens} 个客户端凭据</span>}
           </div>
           {status?.mcp.url && <code>{status.mcp.url}</code>}
@@ -100,7 +144,9 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
       </div>
       <section className="notes-kn-stack">
         <h3>当前开放的能力</h3>
-        {(error || catalog.error || gateway.error) && <Banner tone="danger">{error || catalog.error?.message || gateway.error?.message}</Banner>}
+        {(error || catalog.error || gateway.error) && (
+          <Banner tone="danger">{error || catalog.error?.message || gateway.error?.message}</Banner>
+        )}
         {status?.toolAccess.state === "error" && <Banner tone="warning">{status.toolAccess.message}</Banner>}
         {tools.length || catalog.isLoading ? (
           <div className="notes-kn-table-card">
@@ -112,8 +158,21 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
               loading={catalog.isLoading}
               columns={[
                 { id: "tool", header: "能力", cell: ({ name }) => <code>{name}</code> },
-                { id: "scope", header: "类型", width: 70, cell: ({ scope }) => (scope ? { read: "读取", write: "写入", execute: "执行", admin: "管理" }[scope] : "—") },
-                { id: "risk", header: "风险", width: 66, cell: ({ risk }) => <Badge tone={risk === "high" ? "danger" : "neutral"}>{risk === "high" ? "高" : "普通"}</Badge> },
+                {
+                  id: "scope",
+                  header: "类型",
+                  width: 70,
+                  cell: ({ scope }) =>
+                    scope ? { read: "读取", write: "写入", execute: "执行", admin: "管理" }[scope] : "—",
+                },
+                {
+                  id: "risk",
+                  header: "风险",
+                  width: 66,
+                  cell: ({ risk }) => (
+                    <Badge tone={risk === "high" ? "danger" : "neutral"}>{risk === "high" ? "高" : "普通"}</Badge>
+                  ),
+                },
                 {
                   id: "open",
                   header: "开放",
@@ -123,7 +182,13 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
                       <ChoiceSwitch
                         checked={tool.selected === true}
                         label={"开放 " + tool.name}
-                        disabled={!writable || !canChangePolicy || tool.availability !== "active" || status?.toolAccess.state !== "ready" || !!changing}
+                        disabled={
+                          !writable ||
+                          !canChangePolicy ||
+                          tool.availability !== "active" ||
+                          status?.toolAccess.state !== "ready" ||
+                          !!changing
+                        }
                         onChange={(value) => void toggle(tool.name, value)}
                       />
                     ) : (
@@ -162,13 +227,15 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
             {fetchContext && context.error && <p role="alert">{context.error.message}</p>}
             {fetchContext && !context.error && context.data && (
               <p role="status">
-                已取得 {context.data.items.length} 条短导航 · 省略 {context.data.omittedCount} 条 · 有效至 {formatVaultInstant(context.data.expiresAt, zone, { includeYear: true })}
+                已取得 {context.data.items.length} 条短导航 · 省略 {context.data.omittedCount} 条 · 有效至{" "}
+                {formatVaultInstant(context.data.expiresAt, zone, { includeYear: true })}
               </p>
             )}
             {describe.error && diagnose && <p role="alert">{describe.error.message}</p>}
             {describe.data && !describe.error && diagnose && (
               <div role="status">
-                协议 {describe.data.contractVersion} · {describe.data.collections.length} 个可用范围 · Vault 文本索引 {describe.data.index.indexing ? "正在重建" : describe.data.index.partial ? "覆盖不完整" : "未在重建"}
+                协议 {describe.data.contractVersion} · {describe.data.collections.length} 个可用范围 · Vault 文本索引{" "}
+                {describe.data.index.indexing ? "正在重建" : describe.data.index.partial ? "覆盖不完整" : "未在重建"}
                 <ul>
                   {describe.data.collections.map((collection) => (
                     <li key={collection.collectionId}>
@@ -210,7 +277,14 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
                 <option value="raw">原文</option>
               </Select>
               <Field label="试运行查询" htmlFor={id}>
-                <input className="hu-input" id={id} type="search" required value={query} onChange={(event) => setQuery(event.target.value)} />
+                <input
+                  className="hu-input"
+                  id={id}
+                  type="search"
+                  required
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
               </Field>
               <Button type="submit" icon={Play} disabled={invalidQuery} loading={!!submitted && hits.isFetching}>
                 试运行
@@ -248,7 +322,17 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
                 </Button>
               ))}
             <DialogPresence>
-              {(presentation) => evidence && detail?.sourceRefs.includes(evidence) && <KnowledgeReference presentation={presentation} key={evidence} reference={evidence} close={() => setEvidence(undefined)} />}
+              {(presentation) =>
+                evidence &&
+                detail?.sourceRefs.includes(evidence) && (
+                  <KnowledgeReference
+                    presentation={presentation}
+                    key={evidence}
+                    reference={evidence}
+                    close={() => setEvidence(undefined)}
+                  />
+                )
+              }
             </DialogPresence>
           </li>
         </ol>

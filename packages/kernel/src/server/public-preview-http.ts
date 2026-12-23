@@ -1,7 +1,16 @@
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { errors } from "@huhu/contracts";
-import { MAX_PREVIEW_FILE_BYTES, MAX_PREVIEW_RESOURCES, mimeFor, normalizeRelPath, previewCsp, readAsset, resolvePreviewPath, versionOf } from "@huhu/vault";
+import {
+  MAX_PREVIEW_FILE_BYTES,
+  MAX_PREVIEW_RESOURCES,
+  mimeFor,
+  normalizeRelPath,
+  previewCsp,
+  readAsset,
+  resolvePreviewPath,
+  versionOf,
+} from "@huhu/vault";
 import type { PublicIngressMatch } from "./public-ingress.js";
 import type { WebSessionPrincipal } from "./web-sessions.js";
 
@@ -33,7 +42,8 @@ export interface PublicHtmlPreviewOptions {
 const previewPath = (relative: string) => "/" + relative.split("/").map(encodeURIComponent).join("/");
 const unavailable = () => errors.notFound("预览文件不存在或不可访问");
 const html = (mime: string) => mime.startsWith("text/html;");
-const companion = (mime: string) => /^(?:image|font|audio|video)\//.test(mime) || mime.startsWith("text/css;") || mime.startsWith("text/javascript;");
+const companion = (mime: string) =>
+  /^(?:image|font|audio|video)\//.test(mime) || mime.startsWith("text/css;") || mime.startsWith("text/javascript;");
 
 /** Owns saved-version previews for one Vault. The opaque HTTP surface needs only the resulting nonce. */
 export class PublicHtmlPreviews {
@@ -46,7 +56,12 @@ export class PublicHtmlPreviews {
 
   grant(actor: PreviewActor, input: SavePreview): { url: string; expiresAt: string } {
     const principal = this.options.session(actor.caller, actor.subject);
-    if (!principal || principal.caller !== actor.caller || principal.subject !== actor.subject || !this.live(principal)) {
+    if (
+      !principal ||
+      principal.caller !== actor.caller ||
+      principal.subject !== actor.subject ||
+      !this.live(principal)
+    ) {
       throw errors.permissionDenied("当前 Web 会话");
     }
     const resources = input.resources ?? [];
@@ -93,7 +108,11 @@ export class PublicHtmlPreviews {
       "x-content-type-options": "nosniff",
     };
     const refused = (status = 404) => {
-      res.writeHead(status, { ...headers, "content-type": "text/plain; charset=utf-8", ...(status === 405 && { allow: "GET, HEAD" }) });
+      res.writeHead(status, {
+        ...headers,
+        "content-type": "text/plain; charset=utf-8",
+        ...(status === 405 && { allow: "GET, HEAD" }),
+      });
       res.end(req.method === "HEAD" ? undefined : status === 405 ? "方法不受支持" : "预览不可用");
     };
     const method = req.method;
@@ -147,13 +166,25 @@ export class PublicHtmlPreviews {
 
   private resolve(principal: WebSessionPrincipal, pathname: string): ResolvedAsset {
     const asset = resolvePreviewPath(this.options.root, pathname);
-    if (!asset.ok || !this.options.allowPath(principal, asset.requested) || (asset.rel !== asset.requested && !this.options.allowPath(principal, asset.rel))) throw unavailable();
+    if (
+      !asset.ok ||
+      !this.options.allowPath(principal, asset.requested) ||
+      (asset.rel !== asset.requested && !this.options.allowPath(principal, asset.rel))
+    )
+      throw unavailable();
     const mime = mimeFor(asset.abs);
     if (mime !== mimeFor(asset.requested)) throw unavailable();
     return { requested: asset.requested, rel: asset.rel, mime };
   }
 
   private read(asset: ResolvedAsset, method: "GET" | "HEAD", version?: string) {
-    return readAsset(this.options.root, asset.rel, 0, method === "HEAD" ? 0 : MAX_PREVIEW_FILE_BYTES, version, MAX_PREVIEW_FILE_BYTES);
+    return readAsset(
+      this.options.root,
+      asset.rel,
+      0,
+      method === "HEAD" ? 0 : MAX_PREVIEW_FILE_BYTES,
+      version,
+      MAX_PREVIEW_FILE_BYTES,
+    );
   }
 }

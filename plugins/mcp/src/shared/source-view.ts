@@ -16,7 +16,10 @@ const execution = z.strictObject({
 });
 export const approvalPreview = execution.extend({ source: McpSourceSchema });
 export const sourceView = McpSourceViewSchema.extend({ execution: execution.nullable(), exit: processExit.nullable() });
-export const sourcesView = McpSourcesViewSchema.extend({ rejectedCount: z.int().nonnegative(), sources: z.array(sourceView) });
+export const sourcesView = McpSourcesViewSchema.extend({
+  rejectedCount: z.int().nonnegative(),
+  sources: z.array(sourceView),
+});
 export type ProcessExit = z.infer<typeof processExit>;
 export type ApprovalPreview = z.infer<typeof approvalPreview>;
 export type SourcesView = z.infer<typeof sourcesView>;

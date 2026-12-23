@@ -18,7 +18,18 @@ export function createCommentsPort(call: EngineCall): CommentsPort {
   const w = { write: true };
   return {
     list: (path) => call<HuhuComment[]>("comments.list", path ? { path } : {}),
-    create: (i) => call<HuhuComment>("comments.create", { path: i.path, target: i.target, ...(i.property !== undefined ? { property: i.property } : {}), ...passage(i), text: i.text }, w),
+    create: (i) =>
+      call<HuhuComment>(
+        "comments.create",
+        {
+          path: i.path,
+          target: i.target,
+          ...(i.property !== undefined ? { property: i.property } : {}),
+          ...passage(i),
+          text: i.text,
+        },
+        w,
+      ),
     update: (id, text, expectedVersion) => call<HuhuComment>("comments.update", { id, text, expectedVersion }, w),
     relocate: (id, range) => call<HuhuComment>("comments.relocate", { id, ...passage(range) }, w),
     delete: async (id) => void (await call("comments.delete", { id }, w)),

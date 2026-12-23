@@ -7,7 +7,14 @@ import { Annotation, Compartment, EditorState, type Extension } from "@codemirro
 import { EditorView, drawSelection, highlightSpecialChars, keymap, lineNumbers } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef } from "react";
-import { detectPlainFormat, formatJsonText, lineSeparatorFor, restoreBom, stripBom, type FormatResult } from "./plain-text-format.js";
+import {
+  detectPlainFormat,
+  formatJsonText,
+  lineSeparatorFor,
+  restoreBom,
+  stripBom,
+  type FormatResult,
+} from "./plain-text-format.js";
 
 /** `.txt` / `.json` 的 CodeMirror 6 编辑器：不绑 Y，直接以会话文本为准；保存路径不重写内容（F01 / F02）。 */
 export type PlainTextLanguage = "text" | "json";
@@ -36,21 +43,39 @@ const highlight = HighlightStyle.define([
   { tag: [tags.string, tags.special(tags.string)], color: "var(--editor-plain-hl-string)" },
   { tag: [tags.number, tags.bool, tags.null, tags.atom], color: "var(--editor-plain-hl-number)" },
   { tag: [tags.keyword, tags.operatorKeyword], color: "var(--editor-plain-hl-keyword)" },
-  { tag: [tags.punctuation, tags.separator, tags.brace, tags.squareBracket], color: "var(--editor-plain-hl-punctuation)" },
+  {
+    tag: [tags.punctuation, tags.separator, tags.brace, tags.squareBracket],
+    color: "var(--editor-plain-hl-punctuation)",
+  },
   { tag: tags.invalid, color: "var(--editor-plain-hl-invalid)" },
 ]);
 
 const baseTheme = EditorView.theme({
   "&": { height: "100%", color: "var(--editor-plain-fg)", backgroundColor: "var(--editor-plain-bg)" },
-  ".cm-scroller": { fontFamily: "var(--font-ui)", fontSize: "var(--editor-plain-body-size)", lineHeight: "var(--editor-plain-body-leading)", overflow: "auto" },
+  ".cm-scroller": {
+    fontFamily: "var(--font-ui)",
+    fontSize: "var(--editor-plain-body-size)",
+    lineHeight: "var(--editor-plain-body-leading)",
+    overflow: "auto",
+  },
   ".cm-content": { caretColor: "var(--editor-plain-fg)", padding: "8px 0" },
-  ".cm-gutters": { backgroundColor: "var(--editor-plain-bg-panel)", color: "var(--editor-plain-fg-faint)", border: "none" },
+  ".cm-gutters": {
+    backgroundColor: "var(--editor-plain-bg-panel)",
+    color: "var(--editor-plain-fg-faint)",
+    border: "none",
+  },
   ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "transparent" },
   "&.cm-focused": { outline: "none" },
-  ".cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": { backgroundColor: "var(--editor-plain-selection-bg)" },
+  ".cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": {
+    backgroundColor: "var(--editor-plain-selection-bg)",
+  },
   ".cm-searchMatch": { backgroundColor: "var(--editor-plain-search-bg)" },
   ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "var(--editor-plain-search-bg-active)" },
-  ".cm-panels": { backgroundColor: "var(--editor-plain-bg-panel)", color: "var(--editor-plain-fg)", borderColor: "var(--editor-plain-border)" },
+  ".cm-panels": {
+    backgroundColor: "var(--editor-plain-bg-panel)",
+    color: "var(--editor-plain-fg)",
+    borderColor: "var(--editor-plain-border)",
+  },
   ".cm-specialChar": { color: "var(--editor-plain-hl-invalid)" },
   ".cm-lintRange-error": { backgroundImage: "none", textDecoration: "underline wavy var(--editor-plain-hl-invalid)" },
 });
@@ -59,7 +84,13 @@ const access = new Compartment();
 const lineEnding = new Compartment();
 const lineConfig = (separator: string | null) => (separator ? EditorState.lineSeparator.of(separator) : []);
 const permission = (readOnly: boolean) => [EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)];
-function buildExtensions(opts: { language: PlainTextLanguage; readOnly: boolean; separator: string | null; ariaLabel: string; onDoc: (text: string) => void }): Extension[] {
+function buildExtensions(opts: {
+  language: PlainTextLanguage;
+  readOnly: boolean;
+  separator: string | null;
+  ariaLabel: string;
+  onDoc: (text: string) => void;
+}): Extension[] {
   const ext: Extension[] = [
     lineNumbers(),
     highlightSpecialChars(),
@@ -81,7 +112,10 @@ function buildExtensions(opts: { language: PlainTextLanguage; readOnly: boolean;
   return ext;
 }
 
-export const PlainTextEditor = forwardRef<PlainTextEditorHandle, PlainTextEditorProps>(function PlainTextEditor({ documentId, value, language, readOnly = false, ariaLabel, onChange }, ref) {
+export const PlainTextEditor = forwardRef<PlainTextEditorHandle, PlainTextEditorProps>(function PlainTextEditor(
+  { documentId, value, language, readOnly = false, ariaLabel, onChange },
+  ref,
+) {
   const host = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
@@ -124,7 +158,8 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, PlainTextEditor
     const effects = [];
     if (view.state.readOnly !== locked) effects.push(access.reconfigure(permission(locked)));
     // 删除最后一个换行后仍保留原文件的行分隔符，撤销时可恢复原字节。
-    if (format.eol !== "none" && view.state.lineBreak !== (separator ?? "\n")) effects.push(lineEnding.reconfigure(lineConfig(separator)));
+    if (format.eol !== "none" && view.state.lineBreak !== (separator ?? "\n"))
+      effects.push(lineEnding.reconfigure(lineConfig(separator)));
     if (effects.length) view.dispatch({ effects });
   }, [locked, format.eol, separator]);
 
@@ -137,7 +172,10 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, PlainTextEditor
     const next = editable ? stripBom(value) : stripBom(value).replace(/\r\n?/g, "\n");
     // sliceDoc() 以 lineSeparator 连接，因此与会话文本直接可比
     if (current === next) return;
-    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next }, annotations: externalUpdate.of(true) });
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: next },
+      annotations: externalUpdate.of(true),
+    });
   }, [value, editable, format.bom]);
 
   useImperativeHandle(
@@ -152,7 +190,11 @@ export const PlainTextEditor = forwardRef<PlainTextEditorHandle, PlainTextEditor
         const r = formatJsonText(current);
         if (!r.ok || r.text === current) return r;
         const next = stripBom(r.text);
-        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next }, annotations: isolateHistory.of("full"), userEvent: "input.format" });
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: next },
+          annotations: isolateHistory.of("full"),
+          userEvent: "input.format",
+        });
         return r;
       },
     }),

@@ -1,17 +1,45 @@
 import { mailSize } from "./MailPresentation.js";
-import { type DialogPresentation, DialogPresence, Banner, CollapsibleRow, controlMotion, Dialog, Select } from "@huhu/ui";
+import {
+  type DialogPresentation,
+  DialogPresence,
+  Banner,
+  CollapsibleRow,
+  controlMotion,
+  Dialog,
+  Select,
+} from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import { CapabilityResultSchema } from "@huhu/contracts";
-import { browserSessionLifetime, CapabilityError, createRequestId, host, useEngine, useHasCapability, type ModuleProps } from "@huhu/workbench";
+import {
+  browserSessionLifetime,
+  CapabilityError,
+  createRequestId,
+  host,
+  useEngine,
+  useHasCapability,
+  type ModuleProps,
+} from "@huhu/workbench";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { EditorContent, useEditor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Fragment, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { MAX_DRAFT_ATTACHMENT_BYTES, type DesktopDraftAttachmentHost, type DraftAttachmentError, type DraftAttachmentState, type SelectDraftAttachmentResult } from "../shared/desktop-attachments.js";
+import {
+  MAX_DRAFT_ATTACHMENT_BYTES,
+  type DesktopDraftAttachmentHost,
+  type DraftAttachmentError,
+  type DraftAttachmentState,
+  type SelectDraftAttachmentResult,
+} from "../shared/desktop-attachments.js";
 import type { DraftContent } from "../engine/draft-content.js";
 import { missingForwardAttachments } from "../shared/forward-context.js";
-import { markSubmission, outcomeUncertain, recoverSubmission, submissionPending, type RecoveredSubmission } from "./outbox-recovery.js";
+import {
+  markSubmission,
+  outcomeUncertain,
+  recoverSubmission,
+  submissionPending,
+  type RecoveredSubmission,
+} from "./outbox-recovery.js";
 import { MailDraftPlans } from "./MailDraftPlans.js";
 import { MailField } from "./MailAccountDialog.js";
 import type { Draft, MailAccount } from "./mail-types.js";
@@ -23,7 +51,9 @@ type PendingAttachment = z.infer<typeof pendingAttachment>;
 const pendingInMemory = new Map<string, PendingAttachment>();
 function pendingUpload(key: string) {
   try {
-    return pendingAttachment.safeParse(JSON.parse(sessionStorage.getItem(key) ?? "null")).data ?? pendingInMemory.get(key);
+    return (
+      pendingAttachment.safeParse(JSON.parse(sessionStorage.getItem(key) ?? "null")).data ?? pendingInMemory.get(key)
+    );
   } catch {
     return pendingInMemory.get(key);
   }
@@ -59,7 +89,8 @@ const attachmentError: Record<DraftAttachmentError, string> = {
 const attachmentStatus = { ready: "已保存", missing: "文件缺失", corrupt: "文件已损坏", unreadable: "无法读取" };
 
 function draftError(err: unknown) {
-  if (err instanceof CapabilityError && err.code === "VERSION_CONFLICT") return "草稿已在别处更新。当前编辑仍保留，可先保存正文副本。";
+  if (err instanceof CapabilityError && err.code === "VERSION_CONFLICT")
+    return "草稿已在别处更新。当前编辑仍保留，可先保存正文副本。";
   if (err instanceof CapabilityError && err.message === "输入不符合要求") return "请核对收件人及正文大小后重试。";
   if (err instanceof Error && (err instanceof CapabilityError || err.message.startsWith("请检查"))) return err.message;
   return "暂时无法确认操作结果，请重试或查看记录。";
@@ -125,7 +156,9 @@ export function MailComposer({
   const cancelSend = useRef<HTMLButtonElement>(null);
   const keepEditing = useRef<HTMLButtonElement>(null);
   /** 刚被服务端确认移除的附件：行高收起之后才真正离开列表，不弹确认（07 只管不可恢复的删除，未发送草稿的附件随时可重新添加）。 */
-  const [departing, setDeparting] = useState<{ row: NonNullable<DraftAttachmentState["attachments"]>[number]; index: number }[]>([]);
+  const [departing, setDeparting] = useState<
+    { row: NonNullable<DraftAttachmentState["attachments"]>[number]; index: number }[]
+  >([]);
   const selection = useRef<AbortController | null>(null);
   const initial = draft ?? seed;
   const reply = initial?.reply;
@@ -133,13 +166,20 @@ export function MailComposer({
   const forwarding = !!forward;
   const newTopic = !!seed && !reply && !forwarding;
   const [draftId] = useState(() => draft?.draftId ?? newDraftId());
-  const uploadKey = engine.endpoint.host.kind === "browser" ? "huhu.mail.attachment." + JSON.stringify([engine.vaultId, engine.endpoint.host.draftScopeId, draftId]) : "";
+  const uploadKey =
+    engine.endpoint.host.kind === "browser"
+      ? "huhu.mail.attachment." + JSON.stringify([engine.vaultId, engine.endpoint.host.draftScopeId, draftId])
+      : "";
   const [unverified, setUnverified] = useState(() => (uploadKey ? pendingUpload(uploadKey) : undefined));
   const [revision, setRevision] = useState(draft?.revision ?? null);
   const revisionRef = useRef(revision);
   const [attachments, setAttachments] = useState(draft?.attachments ?? []);
   const [accountId, setAccountId] = useState((initial ? initial.accountId : initialAccountId) ?? "");
-  const [addresses, setAddresses] = useState({ to: initial?.to.join(", ") ?? "", cc: initial?.cc.join(", ") ?? "", bcc: initial?.bcc.join(", ") ?? "" });
+  const [addresses, setAddresses] = useState({
+    to: initial?.to.join(", ") ?? "",
+    cc: initial?.cc.join(", ") ?? "",
+    bcc: initial?.bcc.join(", ") ?? "",
+  });
   const [subject, setSubject] = useState(initial?.subject ?? "");
   const [dirty, setDirty] = useState(!!seed);
   const dirtyRef = useRef(!!seed);
@@ -149,8 +189,14 @@ export function MailComposer({
   const [error, setError] = useState<string | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState("");
   const submission = useRef<AbortController | null>(null);
-  const [recovery, setRecovery] = useState<RecoveredSubmission | undefined>(() => (draft && submissionPending(engine.vaultId, draftId, draft.revision) ? { state: "unknown", revision: draft.revision } : undefined));
-  const [busy, setBusy] = useState<"lookup" | "save" | "send" | "discard" | "prepare-attachment" | "attach" | "remove" | null>(null);
+  const [recovery, setRecovery] = useState<RecoveredSubmission | undefined>(() =>
+    draft && submissionPending(engine.vaultId, draftId, draft.revision)
+      ? { state: "unknown", revision: draft.revision }
+      : undefined,
+  );
+  const [busy, setBusy] = useState<
+    "lookup" | "save" | "send" | "discard" | "prepare-attachment" | "attach" | "remove" | null
+  >(null);
   const busyRef = useRef(false);
   const confirmedAction = useRef<"save" | "discard" | null>(null);
   const [discard, setDiscard] = useState<"discard" | "close" | null>(null);
@@ -247,13 +293,28 @@ export function MailComposer({
           seen.add(address);
           return true;
         });
-    const outgoing = { accountId: accountId || null, to: destination("to"), cc: destination("cc"), bcc: destination("bcc"), subject, body: body.current, reply, forward };
+    const outgoing = {
+      accountId: accountId || null,
+      to: destination("to"),
+      cc: destination("cc"),
+      bcc: destination("bcc"),
+      subject,
+      body: body.current,
+      reply,
+      forward,
+    };
     let saved: Draft;
     try {
-      saved = await engine.call<Draft>("mail.drafts.save", { draftId, expectedRevision: revisionRef.current, draft: outgoing }, { write: true, ...(signal && { signal }) });
+      saved = await engine.call<Draft>(
+        "mail.drafts.save",
+        { draftId, expectedRevision: revisionRef.current, draft: outgoing },
+        { write: true, ...(signal && { signal }) },
+      );
     } catch (error) {
       signal?.throwIfAborted();
-      const current = await engine.call<{ draft: Draft | null }>("mail.drafts.get", { draftId }, signal ? { signal } : undefined).catch(() => null);
+      const current = await engine
+        .call<{ draft: Draft | null }>("mail.drafts.get", { draftId }, signal ? { signal } : undefined)
+        .catch(() => null);
       if (!current?.draft || !sameContent(current.draft, outgoing)) throw error;
       saved = current.draft;
     }
@@ -285,7 +346,9 @@ export function MailComposer({
       onChanged("");
       setBusy("attach");
       signal.addEventListener("abort", cancel, { once: true });
-      const result = picker ? await picker.selectAndAdd({ operationId, vaultId: engine.vaultId, draftId, expectedRevision }) : await uploadAttachment(file!, expectedRevision, signal);
+      const result = picker
+        ? await picker.selectAndAdd({ operationId, vaultId: engine.vaultId, draftId, expectedRevision })
+        : await uploadAttachment(file!, expectedRevision, signal);
       if (signal.aborted || result.status === "cancelled" || result.status === "unknown") return;
       if (result.status === "failed") setError(attachmentError[result.reason]);
       else if (result.draft.draftId !== draftId) setError(attachmentError.failed);
@@ -308,8 +371,16 @@ export function MailComposer({
     }
   }
 
-  async function uploadAttachment(file: File, expectedRevision: string, signal: AbortSignal): Promise<SelectDraftAttachmentResult | { status: "unknown" }> {
-    const { handle } = await engine.call<{ handle: string }>("mail.drafts.beginAttachmentUpload", { draftId, expectedRevision, name: file.name, size: file.size }, { write: true });
+  async function uploadAttachment(
+    file: File,
+    expectedRevision: string,
+    signal: AbortSignal,
+  ): Promise<SelectDraftAttachmentResult | { status: "unknown" }> {
+    const { handle } = await engine.call<{ handle: string }>(
+      "mail.drafts.beginAttachmentUpload",
+      { draftId, expectedRevision, name: file.name, size: file.size },
+      { write: true },
+    );
     let cancel = true;
     const transfer = new AbortController();
     const interrupt = () => transfer.abort(signal.reason);
@@ -325,14 +396,17 @@ export function MailComposer({
       signal.addEventListener("abort", interrupt, { once: true });
       let response: Response;
       try {
-        response = await fetch(new URL(`/api/v1/mail/attachments/${encodeURIComponent(handle)}`, engine.endpoint.baseUrl), {
-          method: "POST",
-          headers: { "content-type": "application/octet-stream" },
-          redirect: "error",
-          credentials: "same-origin",
-          body: file,
-          signal: transfer.signal,
-        });
+        response = await fetch(
+          new URL(`/api/v1/mail/attachments/${encodeURIComponent(handle)}`, engine.endpoint.baseUrl),
+          {
+            method: "POST",
+            headers: { "content-type": "application/octet-stream" },
+            redirect: "error",
+            credentials: "same-origin",
+            body: file,
+            signal: transfer.signal,
+          },
+        );
       } catch (error) {
         if (signal.aborted) throw error;
         return unknown();
@@ -347,17 +421,23 @@ export function MailComposer({
       if (!result.success) return unknown();
       if (!result.data.ok) {
         const { code, message, details } = result.data.error;
-        if (details?.["outcome"] === "unknown" || (response.status === 401 && details?.["outcome"] !== "rejected")) return unknown();
-        if (response.status === 401) throw new CapabilityError("UNAUTHENTICATED", "浏览器会话已失效，本次附件上传未提交。", details);
+        if (details?.["outcome"] === "unknown" || (response.status === 401 && details?.["outcome"] !== "rejected"))
+          return unknown();
+        if (response.status === 401)
+          throw new CapabilityError("UNAUTHENTICATED", "浏览器会话已失效，本次附件上传未提交。", details);
         throw new CapabilityError(code, message, details);
       }
       const saved = result.data.data as SelectDraftAttachmentResult | null;
-      if (!response.ok || saved?.status !== "attached" || saved.draft?.draftId !== draftId || !saved.draft.revision) return unknown();
+      if (!response.ok || saved?.status !== "attached" || saved.draft?.draftId !== draftId || !saved.draft.revision)
+        return unknown();
       cancel = false;
       return saved;
     } finally {
       signal.removeEventListener("abort", interrupt);
-      if (cancel) await engine.call("mail.drafts.cancelAttachmentUpload", { handle }, { write: true, signal: AbortSignal.timeout(5_000) }).catch(() => undefined);
+      if (cancel)
+        await engine
+          .call("mail.drafts.cancelAttachmentUpload", { handle }, { write: true, signal: AbortSignal.timeout(5_000) })
+          .catch(() => undefined);
     }
   }
 
@@ -369,7 +449,11 @@ export function MailComposer({
     setAttachmentNotice("");
     try {
       const index = attachments.findIndex((row) => row.digest === digest);
-      const saved = await engine.call<Draft>("mail.drafts.removeAttachment", { draftId, digest, expectedRevision: revisionRef.current }, { write: true });
+      const saved = await engine.call<Draft>(
+        "mail.drafts.removeAttachment",
+        { draftId, digest, expectedRevision: revisionRef.current },
+        { write: true },
+      );
       acceptDraftState(saved);
       if (index >= 0) setDeparting((rows) => [...rows, { row: attachments[index]!, index }]);
       setAttachmentNotice("附件已移除。");
@@ -429,7 +513,8 @@ export function MailComposer({
     setError(null);
     try {
       if (action === "discard") {
-        if (revisionRef.current) await engine.call("mail.drafts.discard", { draftId, expectedRevision: revisionRef.current }, { write: true });
+        if (revisionRef.current)
+          await engine.call("mail.drafts.discard", { draftId, expectedRevision: revisionRef.current }, { write: true });
         onChanged("草稿已丢弃");
         onClose();
         return true;
@@ -440,7 +525,11 @@ export function MailComposer({
         markSubmission(engine.vaultId, draftId, expectedRevision, true);
         let receipt: { operationId: string };
         try {
-          receipt = await engine.call<{ operationId: string }>("mail.outbox.submit", { draftId, expectedRevision }, { write: true, signal });
+          receipt = await engine.call<{ operationId: string }>(
+            "mail.outbox.submit",
+            { draftId, expectedRevision },
+            { write: true, signal },
+          );
           if (signal.aborted) return false;
           if (!receipt?.operationId) throw new Error("未收到投递记录标识。");
         } catch (error) {
@@ -499,7 +588,10 @@ export function MailComposer({
 
   const sender = accounts.find((account) => account.accountId === accountId);
   const canSend = sender?.definition.settings.smtpEnabled && sender.authState["account-password"] === "configured";
-  const shownAttachments = departing.reduce((rows, { row, index }) => (rows.some(({ digest }) => digest === row.digest) ? rows : rows.toSpliced(index, 0, row)), attachments);
+  const shownAttachments = departing.reduce(
+    (rows, { row, index }) => (rows.some(({ digest }) => digest === row.digest) ? rows : rows.toSpliced(index, 0, row)),
+    attachments,
+  );
   const attachmentIssue = attachments.some(({ state }) => state !== "ready");
   const missingSource = missingForwardAttachments(
     forward,
@@ -510,13 +602,24 @@ export function MailComposer({
     if (item.available ? revision !== null : !missingSource.includes(item)) return [];
     return [{ ...item, index }];
   });
-  const senderOptions = accounts.filter((account) => (reply ? account.accountId === accountId : account.definition.settings.smtpEnabled));
+  const senderOptions = accounts.filter((account) =>
+    reply ? account.accountId === accountId : account.definition.settings.smtpEnabled,
+  );
   const senderInList = senderOptions.some((account) => account.accountId === accountId);
-  const blocked = !!unverified || !!recovery || editorError || !canSend || previousDelivery || attachmentIssue || missingSource.length > 0;
+  const blocked =
+    !!unverified ||
+    !!recovery ||
+    editorError ||
+    !canSend ||
+    previousDelivery ||
+    attachmentIssue ||
+    missingSource.length > 0;
 
   function send() {
     if (blocked || busyRef.current || readOnly) return;
-    const invalidAddress = addressFields.find(({ key }) => addresses[key].split(/[,，;；\s]+/).some((address) => address && !emailAddress.safeParse(address).success));
+    const invalidAddress = addressFields.find(({ key }) =>
+      addresses[key].split(/[,，;；\s]+/).some((address) => address && !emailAddress.safeParse(address).success),
+    );
     const problem = invalidAddress
       ? ({ name: invalidAddress.key, message: `请检查${invalidAddress.label}的邮箱地址。` } as const)
       : !Object.values(addresses).some((value) => /[^,，;；\s]/.test(value))
@@ -584,7 +687,15 @@ export function MailComposer({
   }
 
   const [primaryAddress, ...copyAddresses] = addressFields;
-  const composerTitle = reply ? (reply.mode === "reply-all" ? "回复全部" : "回复邮件") : forward ? "转发邮件" : newTopic ? "新话题" : "写信";
+  const composerTitle = reply
+    ? reply.mode === "reply-all"
+      ? "回复全部"
+      : "回复邮件"
+    : forward
+      ? "转发邮件"
+      : newTopic
+        ? "新话题"
+        : "写信";
   const formContent = (
     <>
       <form
@@ -598,7 +709,12 @@ export function MailComposer({
         }}
         onKeyDownCapture={(event) => {
           if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && event.target instanceof Element && event.target.closest("[contenteditable]")) {
+          if (
+            event.key === "Enter" &&
+            (event.metaKey || event.ctrlKey) &&
+            event.target instanceof Element &&
+            event.target.closest("[contenteditable]")
+          ) {
             event.preventDefault();
             event.stopPropagation();
             send();
@@ -649,7 +765,9 @@ export function MailComposer({
             </span>
           </Banner>
         )}
-        {!recovery && previousDelivery && <Banner>这份草稿已有投递记录。请在发件箱核对或重试明确未投递的收件人。</Banner>}
+        {!recovery && previousDelivery && (
+          <Banner>这份草稿已有投递记录。请在发件箱核对或重试明确未投递的收件人。</Banner>
+        )}
         {sender && !canSend && (
           <Banner>
             {sender.definition.settings.smtpEnabled
@@ -686,12 +804,19 @@ export function MailComposer({
             <legend className="hu-mail-visually-hidden">邮件内容</legend>
             {compactAddresses && (
               <div className="hu-mail-row">
-                <Button variant="ghost" icon={addressesVisible ? ChevronDown : ChevronRight} aria-expanded={addressesVisible} aria-controls={addressId} onClick={() => setAddressesOpen(!addressesOpen)}>
+                <Button
+                  variant="ghost"
+                  icon={addressesVisible ? ChevronDown : ChevronRight}
+                  aria-expanded={addressesVisible}
+                  aria-controls={addressId}
+                  onClick={() => setAddressesOpen(!addressesOpen)}
+                >
                   发件人、收件人和主题
                 </Button>
                 {!addressesVisible && (
                   <span className="hu-mail-help">
-                    {sender?.definition.settings.email || "未选发件人"} → {addresses.to || "未填收件人"} · {subject || "未填写主题"}
+                    {sender?.definition.settings.email || "未选发件人"} → {addresses.to || "未填收件人"} ·{" "}
+                    {subject || "未填写主题"}
                   </span>
                 )}
               </div>
@@ -733,7 +858,14 @@ export function MailComposer({
                 </p>
                 {addressField(primaryAddress)}
                 <span className="hu-mail-copies-toggle">
-                  <Button variant="ghost" icon={copiesVisible ? ChevronDown : ChevronRight} aria-expanded={copiesVisible} aria-controls={copiesId} disabled={copiesLocked} onClick={() => setCopiesOpen(!copiesOpen)}>
+                  <Button
+                    variant="ghost"
+                    icon={copiesVisible ? ChevronDown : ChevronRight}
+                    aria-expanded={copiesVisible}
+                    aria-controls={copiesId}
+                    disabled={copiesLocked}
+                    onClick={() => setCopiesOpen(!copiesOpen)}
+                  >
                     抄送 / 密送
                   </Button>
                 </span>
@@ -742,7 +874,10 @@ export function MailComposer({
                 </div>
                 <MailField
                   label="主题"
-                  {...(fieldError?.name === "subject" && { error: fieldError.message, errorId: `${recipientsId}-error` })}
+                  {...(fieldError?.name === "subject" && {
+                    error: fieldError.message,
+                    errorId: `${recipientsId}-error`,
+                  })}
                   control={(id) => (
                     <input
                       id={id}
@@ -764,24 +899,41 @@ export function MailComposer({
               <Button disabled={editorError || !editor} onClick={() => editor?.chain().focus().toggleBold().run()}>
                 粗体
               </Button>
-              <Button disabled={editorError || !editor} onClick={() => setLink(link === null ? "" : null)} aria-expanded={link !== null}>
+              <Button
+                disabled={editorError || !editor}
+                onClick={() => setLink(link === null ? "" : null)}
+                aria-expanded={link !== null}
+              >
                 添加链接
               </Button>
             </div>
             {link !== null && (
               <div className="hu-mail-row">
-                <MailField label="链接地址" control={(id) => <input id={id} name="link" value={link} onChange={(e) => setLink(e.target.value)} />} />
+                <MailField
+                  label="链接地址"
+                  control={(id) => <input id={id} name="link" value={link} onChange={(e) => setLink(e.target.value)} />}
+                />
                 <Button onClick={applyLink}>插入链接</Button>
               </div>
             )}
             {editorError && <Banner>此草稿的正文格式无法在当前编辑器中修改，原正文仍保留。</Banner>}
             <EditorContent className="hu-mail-editor" editor={editor} />
             {(attachments.length > 0 || originalAttachments.length > 0 || !readOnly) && (
-              <section className="hu-mail-attachments" aria-labelledby={attachmentsId} tabIndex={-1} ref={attachmentsGroup}>
+              <section
+                className="hu-mail-attachments"
+                aria-labelledby={attachmentsId}
+                tabIndex={-1}
+                ref={attachmentsGroup}
+              >
                 <div className="hu-mail-row">
                   <h3 id={attachmentsId}>附件</h3>
                   {attachmentEnabled && (
-                    <Button type="button" disabled={!!unverified} loading={busy === "prepare-attachment" || busy === "attach"} onClick={() => (picker ? void addAttachment() : attachmentInput.current?.click())}>
+                    <Button
+                      type="button"
+                      disabled={!!unverified}
+                      loading={busy === "prepare-attachment" || busy === "attach"}
+                      onClick={() => (picker ? void addAttachment() : attachmentInput.current?.click())}
+                    >
                       添加附件
                     </Button>
                   )}
@@ -805,12 +957,24 @@ export function MailComposer({
                 {shownAttachments.length > 0 && (
                   <ul aria-label="已有附件" role="list">
                     {shownAttachments.map(({ digest, name, size, state }) => (
-                      <CollapsibleRow as="li" key={digest} className="hu-mail-row" collapsing={!attachments.some((row) => row.digest === digest)} onCollapsed={() => setDeparting((rows) => rows.filter(({ row }) => row.digest !== digest))}>
+                      <CollapsibleRow
+                        as="li"
+                        key={digest}
+                        className="hu-mail-row"
+                        collapsing={!attachments.some((row) => row.digest === digest)}
+                        onCollapsed={() => setDeparting((rows) => rows.filter(({ row }) => row.digest !== digest))}
+                      >
                         <span>
                           {name} · {mailSize(size)} · {attachmentStatus[state]}
                         </span>
                         {!readOnly && (
-                          <Button type="button" variant="ghost" aria-label={`移除附件 ${name}`} disabled={busy !== null} onClick={() => void removeAttachment(digest)}>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            aria-label={`移除附件 ${name}`}
+                            disabled={busy !== null}
+                            onClick={() => void removeAttachment(digest)}
+                          >
                             移除
                           </Button>
                         )}
@@ -826,7 +990,12 @@ export function MailComposer({
                           {name} · {available ? "保存后携带" : "仅显示文件名，暂未下载"}
                         </span>
                         {!readOnly && (
-                          <Button type="button" variant="ghost" aria-label={`不转发 ${name}`} onClick={() => omitSourceAttachment(index)}>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            aria-label={`不转发 ${name}`}
+                            onClick={() => omitSourceAttachment(index)}
+                          >
                             不转发
                           </Button>
                         )}
@@ -847,18 +1016,37 @@ export function MailComposer({
         {attachmentIssue && <Banner>请先处理无法读取的附件。</Banner>}
         {missingSource.length > 0 && <Banner>请补选同名文件，或选择不转发未下载的附件。</Banner>}
         <footer className="hu-mail-row hu-mail-compose-actions">
-          <Button disabled={readOnly || busy !== null || (!dirty && revision !== null)} loading={busy === "save"} onClick={() => void run("save")}>
+          <Button
+            disabled={readOnly || busy !== null || (!dirty && revision !== null)}
+            loading={busy === "save"}
+            onClick={() => void run("save")}
+          >
             保存草稿
           </Button>
-          <Button variant="danger" disabled={readOnly || !!recovery || busy !== null} onClick={() => setDiscard("discard")}>
+          <Button
+            variant="danger"
+            disabled={readOnly || !!recovery || busy !== null}
+            onClick={() => setDiscard("discard")}
+          >
             丢弃
           </Button>
-          <Button type="submit" variant="primary" disabled={readOnly || busy !== null || !!blocked} loading={busy === "send"}>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={readOnly || busy !== null || !!blocked}
+            loading={busy === "send"}
+          >
             发送邮件
           </Button>
         </footer>
       </form>
-      <MailDraftPlans key={draftId} draftId={draftId} revision={dirty ? null : revision} writable={!readOnly && !busy && !recovery && !previousDelivery && !unverified} onNavigate={onNavigate} />
+      <MailDraftPlans
+        key={draftId}
+        draftId={draftId}
+        revision={dirty ? null : revision}
+        writable={!readOnly && !busy && !recovery && !previousDelivery && !unverified}
+        onNavigate={onNavigate}
+      />
     </>
   );
   return (
@@ -875,7 +1063,11 @@ export function MailComposer({
           compact
           testId="mail-composer-dialog"
           onClose={requestClose}
-          {...(readOnly ? { initialFocusRef: title } : forwarding || newTopic ? { initialFocusRef: recipientControl } : {})}
+          {...(readOnly
+            ? { initialFocusRef: title }
+            : forwarding || newTopic
+              ? { initialFocusRef: recipientControl }
+              : {})}
         >
           {formContent}
         </Dialog>

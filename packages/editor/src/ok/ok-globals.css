@@ -415,7 +415,12 @@
    `--foreground`. Mixing toward `--background` instead would drop the trough
    under WCAG AA on the default light theme. */
 @utility shimmer-subtle {
-  background: linear-gradient(90deg, var(--muted-foreground) 25%, color-mix(in oklab, var(--foreground) 35%, var(--muted-foreground)) 50%, var(--muted-foreground) 75%);
+  background: linear-gradient(
+    90deg,
+    var(--muted-foreground) 25%,
+    color-mix(in oklab, var(--foreground) 35%, var(--muted-foreground)) 50%,
+    var(--muted-foreground) 75%
+  );
   background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -586,7 +591,9 @@ body[style*="pointer-events: none"] .corner-card-column .floating-card-surface {
   }
 }
 
-[data-agent-flash-state="editing"][data-agent-flash-position="append"] .ProseMirror > *:nth-last-child(-n + 3 of :not(.ok-trailing-affordance, .ProseMirror-gapcursor)) {
+[data-agent-flash-state="editing"][data-agent-flash-position="append"]
+  .ProseMirror
+  > *:nth-last-child(-n + 3 of :not(.ok-trailing-affordance, .ProseMirror-gapcursor)) {
   animation: agent-flash 2s var(--ease-out-strong) forwards;
   position: relative;
 }
@@ -596,10 +603,14 @@ body[style*="pointer-events: none"] .corner-card-column .floating-card-surface {
 }
 
 /* Stagger — second affected block fires 30ms after first, third at 60ms */
-[data-agent-flash-state="editing"][data-agent-flash-position="append"] .ProseMirror > *:nth-last-child(2 of :not(.ok-trailing-affordance, .ProseMirror-gapcursor)) {
+[data-agent-flash-state="editing"][data-agent-flash-position="append"]
+  .ProseMirror
+  > *:nth-last-child(2 of :not(.ok-trailing-affordance, .ProseMirror-gapcursor)) {
   animation-delay: 30ms;
 }
-[data-agent-flash-state="editing"][data-agent-flash-position="append"] .ProseMirror > *:nth-last-child(1 of :not(.ok-trailing-affordance, .ProseMirror-gapcursor)) {
+[data-agent-flash-state="editing"][data-agent-flash-position="append"]
+  .ProseMirror
+  > *:nth-last-child(1 of :not(.ok-trailing-affordance, .ProseMirror-gapcursor)) {
   animation-delay: 0ms;
 }
 [data-agent-flash-state="editing"][data-agent-flash-position="prepend"] .ProseMirror > *:nth-child(1) {
@@ -626,7 +637,9 @@ body[style*="pointer-events: none"] .corner-card-column .floating-card-surface {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-agent-flash-state="editing"][data-agent-flash-position="append"] .ProseMirror > *:nth-last-child(-n + 3 of :not(.ok-trailing-affordance, .ProseMirror-gapcursor)) {
+  [data-agent-flash-state="editing"][data-agent-flash-position="append"]
+    .ProseMirror
+    > *:nth-last-child(-n + 3 of :not(.ok-trailing-affordance, .ProseMirror-gapcursor)) {
     animation: ok-agent-flash-bar 2s ease forwards;
     box-shadow: inset 3px 0 0 var(--color-agent);
   }
@@ -2462,7 +2475,12 @@ section[data-editor-pane-id] {
 
 /* A frozen-row cell's resize handle overhangs its right border; raise the cell
    holding it so the next cell in that row does not cover the overhang. */
-.ProseMirror .tableWrapper > table > tbody > tr:first-child:has(> th) > :is(th, td):not(:first-child):has(> .column-resize-handle) {
+.ProseMirror
+  .tableWrapper
+  > table
+  > tbody
+  > tr:first-child:has(> th)
+  > :is(th, td):not(:first-child):has(> .column-resize-handle) {
   z-index: 3;
 }
 
@@ -2546,7 +2564,9 @@ section[data-editor-pane-id] {
  * placeholder visible. `:has()` is supported on Chrome 105+, Safari 15.4+,
  * Firefox 121+; older Firefox sees the pre-fix behavior (placeholder still
  * visible behind the panel) as graceful degradation. */
-.tiptap-editor:has(.jsx-component-chrome button[data-slot="popover-trigger"][data-state="open"]) .ProseMirror p.is-empty::before {
+.tiptap-editor:has(.jsx-component-chrome button[data-slot="popover-trigger"][data-state="open"])
+  .ProseMirror
+  p.is-empty::before {
   content: none;
 }
 
@@ -3129,8 +3149,20 @@ button:active:not(:disabled) {
 
 @supports (animation-timeline: scroll(self)) {
   .scroll-fade-x {
-    -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, var(--scroll-fade-left)) 0, black 1rem, black calc(100% - 1rem), rgba(0, 0, 0, var(--scroll-fade-right)) 100%);
-    mask-image: linear-gradient(to right, rgba(0, 0, 0, var(--scroll-fade-left)) 0, black 1rem, black calc(100% - 1rem), rgba(0, 0, 0, var(--scroll-fade-right)) 100%);
+    -webkit-mask-image: linear-gradient(
+      to right,
+      rgba(0, 0, 0, var(--scroll-fade-left)) 0,
+      black 1rem,
+      black calc(100% - 1rem),
+      rgba(0, 0, 0, var(--scroll-fade-right)) 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      rgba(0, 0, 0, var(--scroll-fade-left)) 0,
+      black 1rem,
+      black calc(100% - 1rem),
+      rgba(0, 0, 0, var(--scroll-fade-right)) 100%
+    );
     animation-name: scroll-fade-left-in, scroll-fade-right-out;
     animation-duration: auto;
     animation-timing-function: linear;
@@ -3174,8 +3206,20 @@ button:active:not(:disabled) {
 
 @supports (animation-timeline: scroll(self)) {
   .scroll-fade-mask {
-    -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, var(--scroll-fade-top)) 0, black 1rem, black calc(100% - 1rem), rgba(0, 0, 0, var(--scroll-fade-bottom)) 100%);
-    mask-image: linear-gradient(to bottom, rgba(0, 0, 0, var(--scroll-fade-top)) 0, black 1rem, black calc(100% - 1rem), rgba(0, 0, 0, var(--scroll-fade-bottom)) 100%);
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, var(--scroll-fade-top)) 0,
+      black 1rem,
+      black calc(100% - 1rem),
+      rgba(0, 0, 0, var(--scroll-fade-bottom)) 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, var(--scroll-fade-top)) 0,
+      black 1rem,
+      black calc(100% - 1rem),
+      rgba(0, 0, 0, var(--scroll-fade-bottom)) 100%
+    );
     animation-name: scroll-fade-top-in, scroll-fade-bottom-out;
     animation-duration: auto;
     animation-timing-function: linear;
@@ -3187,7 +3231,11 @@ button:active:not(:disabled) {
   }
 
   .scroll-fade-mask-bottom {
-    -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 1.5rem), rgba(0, 0, 0, var(--scroll-fade-bottom)) 100%);
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      black calc(100% - 1.5rem),
+      rgba(0, 0, 0, var(--scroll-fade-bottom)) 100%
+    );
     mask-image: linear-gradient(to bottom, black calc(100% - 1.5rem), rgba(0, 0, 0, var(--scroll-fade-bottom)) 100%);
     animation-name: scroll-fade-bottom-out;
     animation-duration: auto;
@@ -3198,8 +3246,20 @@ button:active:not(:disabled) {
   }
 
   .scroll-fade-mask-x {
-    -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, var(--scroll-fade-left)) 0, black 1rem, black calc(100% - 1rem), rgba(0, 0, 0, var(--scroll-fade-right)) 100%);
-    mask-image: linear-gradient(to right, rgba(0, 0, 0, var(--scroll-fade-left)) 0, black 1rem, black calc(100% - 1rem), rgba(0, 0, 0, var(--scroll-fade-right)) 100%);
+    -webkit-mask-image: linear-gradient(
+      to right,
+      rgba(0, 0, 0, var(--scroll-fade-left)) 0,
+      black 1rem,
+      black calc(100% - 1rem),
+      rgba(0, 0, 0, var(--scroll-fade-right)) 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      rgba(0, 0, 0, var(--scroll-fade-left)) 0,
+      black 1rem,
+      black calc(100% - 1rem),
+      rgba(0, 0, 0, var(--scroll-fade-right)) 100%
+    );
     animation-name: scroll-fade-left-in, scroll-fade-right-out;
     animation-duration: auto;
     animation-timing-function: linear;
@@ -3226,8 +3286,20 @@ button:active:not(:disabled) {
 @supports (animation-timeline: scroll(self)) {
   @media (width < 40rem) {
     .scroll-fade-mask-x-max-sm {
-      -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, var(--scroll-fade-left)) 0, black 1rem, black calc(100% - 1rem), rgba(0, 0, 0, var(--scroll-fade-right)) 100%);
-      mask-image: linear-gradient(to right, rgba(0, 0, 0, var(--scroll-fade-left)) 0, black 1rem, black calc(100% - 1rem), rgba(0, 0, 0, var(--scroll-fade-right)) 100%);
+      -webkit-mask-image: linear-gradient(
+        to right,
+        rgba(0, 0, 0, var(--scroll-fade-left)) 0,
+        black 1rem,
+        black calc(100% - 1rem),
+        rgba(0, 0, 0, var(--scroll-fade-right)) 100%
+      );
+      mask-image: linear-gradient(
+        to right,
+        rgba(0, 0, 0, var(--scroll-fade-left)) 0,
+        black 1rem,
+        black calc(100% - 1rem),
+        rgba(0, 0, 0, var(--scroll-fade-right)) 100%
+      );
       animation-name: scroll-fade-left-in, scroll-fade-right-out;
       animation-duration: auto;
       animation-timing-function: linear;
@@ -3598,7 +3670,10 @@ html.dark [data-app-header] button[data-variant="ghost"]:is(:hover, [data-state=
   }
 }
 
-html.dark [data-app-header] [data-pane-switcher] button[data-variant="ghost"][aria-pressed="true"]:is(:hover, [data-state="open"]) {
+html.dark
+  [data-app-header]
+  [data-pane-switcher]
+  button[data-variant="ghost"][aria-pressed="true"]:is(:hover, [data-state="open"]) {
   background-color: oklch(from var(--foreground) l c h / 0.15);
 }
 
@@ -3688,7 +3763,11 @@ html.electron-mode.electron-platform-linux {
   }
 }
 
-[data-app-header] :is([data-variant^="ghost"], [data-slot="menubar-trigger"]):not([aria-pressed="true"]):is([data-state="open"], [aria-expanded="true"]) {
+[data-app-header]
+  :is([data-variant^="ghost"], [data-slot="menubar-trigger"]):not([aria-pressed="true"]):is(
+    [data-state="open"],
+    [aria-expanded="true"]
+  ) {
   background-color: var(--desk-hover);
 }
 
@@ -5438,64 +5517,124 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
   display: none;
 }
 
-.tabs-content[data-active-index="0"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(1) {
+.tabs-content[data-active-index="0"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(1) {
   display: block;
 }
-.tabs-content[data-active-index="1"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(2) {
+.tabs-content[data-active-index="1"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(2) {
   display: block;
 }
-.tabs-content[data-active-index="2"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(3) {
+.tabs-content[data-active-index="2"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(3) {
   display: block;
 }
-.tabs-content[data-active-index="3"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(4) {
+.tabs-content[data-active-index="3"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(4) {
   display: block;
 }
-.tabs-content[data-active-index="4"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(5) {
+.tabs-content[data-active-index="4"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(5) {
   display: block;
 }
-.tabs-content[data-active-index="5"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(6) {
+.tabs-content[data-active-index="5"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(6) {
   display: block;
 }
-.tabs-content[data-active-index="6"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(7) {
+.tabs-content[data-active-index="6"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(7) {
   display: block;
 }
-.tabs-content[data-active-index="7"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(8) {
+.tabs-content[data-active-index="7"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(8) {
   display: block;
 }
-.tabs-content[data-active-index="8"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(9) {
+.tabs-content[data-active-index="8"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(9) {
   display: block;
 }
-.tabs-content[data-active-index="9"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(10) {
+.tabs-content[data-active-index="9"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(10) {
   display: block;
 }
-.tabs-content[data-active-index="10"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(11) {
+.tabs-content[data-active-index="10"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(11) {
   display: block;
 }
-.tabs-content[data-active-index="11"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(12) {
+.tabs-content[data-active-index="11"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(12) {
   display: block;
 }
-.tabs-content[data-active-index="12"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(13) {
+.tabs-content[data-active-index="12"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(13) {
   display: block;
 }
-.tabs-content[data-active-index="13"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(14) {
+.tabs-content[data-active-index="13"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(14) {
   display: block;
 }
-.tabs-content[data-active-index="14"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(15) {
+.tabs-content[data-active-index="14"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(15) {
   display: block;
 }
-.tabs-content[data-active-index="15"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(16) {
+.tabs-content[data-active-index="15"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(16) {
   display: block;
 }
-.tabs-content[data-active-index="16"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(17) {
+.tabs-content[data-active-index="16"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(17) {
   display: block;
 }
-.tabs-content[data-active-index="17"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(18) {
+.tabs-content[data-active-index="17"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(18) {
   display: block;
 }
-.tabs-content[data-active-index="18"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(19) {
+.tabs-content[data-active-index="18"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(19) {
   display: block;
 }
-.tabs-content[data-active-index="19"] > .component-children > [data-node-view-content-react] > .react-renderer:nth-of-type(20) {
+.tabs-content[data-active-index="19"]
+  > .component-children
+  > [data-node-view-content-react]
+  > .react-renderer:nth-of-type(20) {
   display: block;
 }
 
@@ -5560,13 +5699,16 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
    border, padding, opacity) — the hint is conveyed by *presence*, not by
    styling the gear differently. Hover upgrades the pill to show every
    button via the hover rule above. */
-.jsx-component-wrapper[data-needs-config="true"]:not(:has(.component-children .jsx-component-wrapper:hover)) > .jsx-component-chrome {
+.jsx-component-wrapper[data-needs-config="true"]:not(:has(.component-children .jsx-component-wrapper:hover))
+  > .jsx-component-chrome {
   opacity: 1;
   pointer-events: auto;
 }
 /* In hint mode (not hovering the wrapper itself), hide every chrome button
    except the properties trigger so the gear is the only affordance shown. */
-.jsx-component-wrapper[data-needs-config="true"]:not(:hover):not(:has(.component-children .jsx-component-wrapper:hover)) > .jsx-component-chrome > button:not([aria-label*="properties"]) {
+.jsx-component-wrapper[data-needs-config="true"]:not(:hover):not(:has(.component-children .jsx-component-wrapper:hover))
+  > .jsx-component-chrome
+  > button:not([aria-label*="properties"]) {
   display: none;
 }
 
@@ -5740,7 +5882,10 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
 /* Full motion only: under reduced motion the agent flash is the accent-bar
    fade in both themes. */
 @media (prefers-reduced-motion: no-preference) {
-  .dark [data-agent-flash-state="editing"][data-agent-flash-position="append"] .ProseMirror > *:nth-last-child(-n + 3 of :not(.ok-trailing-affordance, .ProseMirror-gapcursor)) {
+  .dark
+    [data-agent-flash-state="editing"][data-agent-flash-position="append"]
+    .ProseMirror
+    > *:nth-last-child(-n + 3 of :not(.ok-trailing-affordance, .ProseMirror-gapcursor)) {
     animation-name: agent-flash-dark;
   }
   .dark [data-agent-flash-state="editing"][data-agent-flash-position="prepend"] .ProseMirror > *:nth-child(-n + 3) {
@@ -6178,7 +6323,8 @@ html [data-editor-file-list-slot] [data-slot="sidebar-inner"] {
    `tests/stress/new-block-caret.e2e.ts`. */
 /* HUHU P-S3-03：用子选择器代替逐块 Decoration（见 chunk-wrapper-decoration.ts）；:where 让该规则特异性只有 `.ProseMirror`，
    下面的 selection / codeBlock 例外规则无需提高特异性即可覆盖。 */
-.ProseMirror[data-ok-cv] > :where(:not(.ok-chunk-skip, .ProseMirror-widget, .ProseMirror-gapcursor, .ProseMirror-trailingBreak)) {
+.ProseMirror[data-ok-cv]
+  > :where(:not(.ok-chunk-skip, .ProseMirror-widget, .ProseMirror-gapcursor, .ProseMirror-trailingBreak)) {
   content-visibility: auto;
   contain-intrinsic-size: 0 var(--ok-cv-h, 80px);
   transition: content-visibility 0s 32ms allow-discrete;
@@ -6725,7 +6871,9 @@ html:not([data-color-theme]):not(.dark) [data-slot="kbd"] {
   --muted-foreground: #686868;
 }
 
-[data-agents-panel-mount][data-chat-alone] [data-agent-thread-root] > :not(.absolute):not([data-testid="agent-thread-transcript"]):not(:has([data-testid="agent-thread-transcript"])) {
+[data-agents-panel-mount][data-chat-alone]
+  [data-agent-thread-root]
+  > :not(.absolute):not([data-testid="agent-thread-transcript"]):not(:has([data-testid="agent-thread-transcript"])) {
   width: 100%;
   max-width: var(--chat-reading-width);
   margin-inline: auto;

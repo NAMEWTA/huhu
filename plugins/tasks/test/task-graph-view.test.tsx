@@ -10,18 +10,34 @@ import { indexDependencies } from "../src/shared/dependency-index.js";
 import type { TaskGraphViewProps } from "../src/ui/TaskGraphView.js";
 import { deferred, makeTask } from "./ui-task-fixture.js";
 
-const fixture = vi.hoisted(() => ({ call: vi.fn(), viewport: vi.fn(), getViewport: vi.fn(), layoutError: null as Error | null, layouts: [] as { ids: string[]; edges: string[]; across: boolean; width: number }[] }));
+const fixture = vi.hoisted(() => ({
+  call: vi.fn(),
+  viewport: vi.fn(),
+  getViewport: vi.fn(),
+  layoutError: null as Error | null,
+  layouts: [] as { ids: string[]; edges: string[]; across: boolean; width: number }[],
+}));
 vi.mock("@huhu/workbench", () => ({ useEngine: () => ({ call: fixture.call }) }));
 vi.mock("../src/ui/graph-layout.js", () => ({
   // 确定性的排版：按 id 顺序排一行（横排）或一列（竖排），每条边一段直线。
-  layout: async (ids: string[], edges: [string, string][], node: { width: number; height: number }, across: boolean) => {
+  layout: async (
+    ids: string[],
+    edges: [string, string][],
+    node: { width: number; height: number },
+    across: boolean,
+  ) => {
     if (fixture.layoutError) throw fixture.layoutError;
     fixture.layouts.push({ ids: [...ids], edges: edges.map(([a, b]) => `${a}>${b}`), across, width: node.width });
     return {
       width: across ? ids.length * (node.width + 40) : node.width,
       height: across ? node.height : ids.length * (node.height + 40),
       node,
-      at: new Map(ids.map((id, index) => [id, across ? { x: index * (node.width + 40), y: 0 } : { x: 0, y: index * (node.height + 40) }])),
+      at: new Map(
+        ids.map((id, index) => [
+          id,
+          across ? { x: index * (node.width + 40), y: 0 } : { x: 0, y: index * (node.height + 40) },
+        ]),
+      ),
       paths: new Map(edges.map(([a, b]) => [`${a}>${b}`, "M0 0 L10 10"])),
     };
   },
@@ -36,7 +52,8 @@ vi.mock("@xyflow/react", async (importOriginal) => {
       return useMemo(
         () => ({
           ...flow,
-          setViewport: (...args: Parameters<typeof flow.setViewport>) => fixture.viewport(...args) ?? flow.setViewport(...args),
+          setViewport: (...args: Parameters<typeof flow.setViewport>) =>
+            fixture.viewport(...args) ?? flow.setViewport(...args),
           getViewport: () => fixture.getViewport() ?? flow.getViewport(),
         }),
         [flow],
@@ -45,7 +62,9 @@ vi.mock("@xyflow/react", async (importOriginal) => {
   };
 });
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 const { default: TaskGraphView } = await import("../src/ui/TaskGraphView.js");
@@ -79,7 +98,9 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("ResizeObserver", FakeResizeObserver);
   // 外观控制器持有首次读取的 MediaQueryList；同一窗口内用同一个对象送系统事件。
-  vi.stubGlobal("matchMedia", (query: string) => (query === "(prefers-reduced-motion: reduce)" ? systemMotion : systemColor));
+  vi.stubGlobal("matchMedia", (query: string) =>
+    query === "(prefers-reduced-motion: reduce)" ? systemMotion : systemColor,
+  );
   vi.stubGlobal(
     "DOMMatrixReadOnly",
     class {
@@ -89,7 +110,17 @@ beforeEach(() => {
   );
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(500);
-  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ width: 900, height: 500, top: 0, left: 0, right: 900, bottom: 500, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+    width: 900,
+    height: 500,
+    top: 0,
+    left: 0,
+    right: 900,
+    bottom: 500,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  } as DOMRect);
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
       this.setAttribute("open", "");
@@ -129,7 +160,23 @@ afterEach(async () => {
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
 const workScope = new Set(["work"]);
 const foldersById: TaskGraphViewProps["foldersById"] = new Map([
-  ["lib", { id: "lib", parentId: null, name: "资料库", path: ["资料库"], colorSlot: 2, version: "v1", icon: null, order: 0, openCount: 1, directOpenCount: 1, createdAt: "", updatedAt: "" }],
+  [
+    "lib",
+    {
+      id: "lib",
+      parentId: null,
+      name: "资料库",
+      path: ["资料库"],
+      colorSlot: 2,
+      version: "v1",
+      icon: null,
+      order: 0,
+      openCount: 1,
+      directOpenCount: 1,
+      createdAt: "",
+      updatedAt: "",
+    },
+  ],
 ]);
 const fullProps = (props: Partial<TaskGraphViewProps> = {}): TaskGraphViewProps => ({
   folderIds: workScope,
@@ -148,7 +195,13 @@ const fullProps = (props: Partial<TaskGraphViewProps> = {}): TaskGraphViewProps 
 });
 function GraphHarness(props: TaskGraphViewProps) {
   const [includeCompleted, setIncludeCompleted] = useState(props.includeCompleted);
-  return <TaskGraphView {...props} includeCompleted={includeCompleted} onToggleCompleted={() => setIncludeCompleted((shown) => !shown)} />;
+  return (
+    <TaskGraphView
+      {...props}
+      includeCompleted={includeCompleted}
+      onToggleCompleted={() => setIncludeCompleted((shown) => !shown)}
+    />
+  );
 }
 async function mount(props: Partial<TaskGraphViewProps> = {}, preference: "reduced" | "full" = "full") {
   const full = fullProps(props);
@@ -165,27 +218,37 @@ async function mount(props: Partial<TaskGraphViewProps> = {}, preference: "reduc
 const get = <T extends HTMLElement>(id: string) => host.querySelector<T>(`[data-testid="${id}"]`)!;
 const node = (id: string) => host.querySelector<HTMLButtonElement>(`[data-testid="graph-node"][data-task-id="${id}"]`)!;
 const card = (id: string) => node(id).closest(".tasks-gnode")!;
-const click = (element: Element) => act(async () => void element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
-const escape = (target: Element = document.body) => act(() => void target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+const click = (element: Element) =>
+  act(async () => void element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+const escape = (target: Element = document.body) =>
+  act(
+    () => void target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })),
+  );
 const choose = (id: string, value: string) =>
   act(() => {
     const select = get<HTMLSelectElement>(id);
     select.value = value;
     select.dispatchEvent(new Event("change", { bubbles: true }));
   });
-const nodeIds = () => [...host.querySelectorAll<HTMLElement>('[data-testid="graph-node"]')].map((element) => element.dataset["taskId"]).sort();
+const nodeIds = () =>
+  [...host.querySelectorAll<HTMLElement>('[data-testid="graph-node"]')]
+    .map((element) => element.dataset["taskId"])
+    .sort();
 
-test.each(["across", "down"] as const)("关系图 %s 的点阵在原始缩放下使用 15px 点距、0.8px 半径和主题线色", async (direction) => {
-  const smallGraph = indexDependencies(tasks.filter(({ folderId }) => folderId === "work").slice(0, 3));
-  await mount({ across: direction === "across", index: smallGraph });
+test.each(["across", "down"] as const)(
+  "关系图 %s 的点阵在原始缩放下使用 15px 点距、0.8px 半径和主题线色",
+  async (direction) => {
+    const smallGraph = indexDependencies(tasks.filter(({ folderId }) => folderId === "work").slice(0, 3));
+    await mount({ across: direction === "across", index: smallGraph });
 
-  const background = host.querySelector<SVGSVGElement>('svg[data-testid="rf__background"]')!;
-  const pattern = background.querySelector("pattern")!;
-  expect(pattern.getAttribute("width")).toBe("15");
-  expect(pattern.getAttribute("height")).toBe("15");
-  expect(pattern.querySelector("circle")?.getAttribute("r")).toBe("0.8");
-  expect(background.style.getPropertyValue("--xy-background-pattern-color-props")).toBe("var(--line-strong)");
-});
+    const background = host.querySelector<SVGSVGElement>('svg[data-testid="rf__background"]')!;
+    const pattern = background.querySelector("pattern")!;
+    expect(pattern.getAttribute("width")).toBe("15");
+    expect(pattern.getAttribute("height")).toBe("15");
+    expect(pattern.querySelector("circle")?.getAttribute("r")).toBe("0.8");
+    expect(background.style.getPropertyValue("--xy-background-pattern-color-props")).toBe("var(--line-strong)");
+  },
+);
 
 test("节点：文件夹内未完成项加紧邻的跨夹节点（标注分类路径），传递冗余边不进排版", async () => {
   await mount();
@@ -292,7 +355,11 @@ test("连线：先点前置再点后续，调用 tasks.dependencies.add 并带 e
   expect(get("graph-connect-banner").textContent).toContain("「戊」");
   expect(card("e").className).toContain("is-source");
   await click(node("b"));
-  expect(fixture.call).toHaveBeenCalledExactlyOnceWith("tasks.dependencies.add", { beforeId: "e", afterId: "b", expectedGraphVersion: "graph-v1" }, { write: true });
+  expect(fixture.call).toHaveBeenCalledExactlyOnceWith(
+    "tasks.dependencies.add",
+    { beforeId: "e", afterId: "b", expectedGraphVersion: "graph-v1" },
+    { write: true },
+  );
   expect(onChanged).toHaveBeenCalled();
   // 连线继续等下一对，直到退出。
   expect(get("graph-connect-banner").textContent).toContain("请先点选前置事项");
@@ -305,7 +372,9 @@ test("详情打开后进入连线按变窄的画布取景，并在关系重排�
   const selectedId = "z";
   await mount({ selectedId });
   // 打开详情时，画布把偏右的选中节点移回视野，左侧候选可能随之移出画布。
-  expect(fixture.viewport).toHaveBeenLastCalledWith(expect.objectContaining({ x: expect.any(Number) }), { duration: MOTION_TOKENS.move });
+  expect(fixture.viewport).toHaveBeenLastCalledWith(expect.objectContaining({ x: expect.any(Number) }), {
+    duration: MOTION_TOKENS.move,
+  });
   fixture.viewport.mockClear();
   await click(get("graph-connect-toggle"));
   expect(fixture.viewport).toHaveBeenLastCalledWith({ x: 0, y: 0, zoom: 0.5 }, { duration: 0 });
@@ -314,7 +383,9 @@ test("详情打开后进入连线按变窄的画布取景，并在关系重排�
   await click(node("e"));
   expect(fixture.viewport).not.toHaveBeenCalled();
   await click(node("b"));
-  const updated = indexDependencies(tasks.map((task) => (task.id === "b" ? { ...task, prerequisiteIds: ["a", "e"] } : task)));
+  const updated = indexDependencies(
+    tasks.map((task) => (task.id === "b" ? { ...task, prerequisiteIds: ["a", "e"] } : task)),
+  );
   await mount({ index: updated, selectedId });
   expect(fixture.layouts.at(-1)!.edges).toContain("e>b");
   expect(fixture.viewport).toHaveBeenLastCalledWith({ x: 0, y: 0, zoom: 0.5 }, { duration: 0 });
@@ -371,7 +442,11 @@ test("点线删除：先弹居中确认并显示两个端点，焦点在取消�
   expect(fixture.call).not.toHaveBeenCalled();
   await click(edge!);
   await click(get("graph-unlink-confirm"));
-  expect(fixture.call).toHaveBeenCalledExactlyOnceWith("tasks.dependencies.remove", { beforeId: "a", afterId: "b", expectedGraphVersion: "graph-v1" }, { write: true });
+  expect(fixture.call).toHaveBeenCalledExactlyOnceWith(
+    "tasks.dependencies.remove",
+    { beforeId: "a", afterId: "b", expectedGraphVersion: "graph-v1" },
+    { write: true },
+  );
   expect(onChanged).toHaveBeenCalled();
 });
 
@@ -381,16 +456,31 @@ test("键盘等价入口：选中节点后用下拉添加前置、后续，逐�
   expect(keys.textContent).toContain("已选：乙");
   await choose("graph-key-before-select", "e");
   await click(get("graph-key-before-add"));
-  expect(fixture.call).toHaveBeenLastCalledWith("tasks.dependencies.add", { beforeId: "e", afterId: "b", expectedGraphVersion: "graph-v1" }, { write: true });
+  expect(fixture.call).toHaveBeenLastCalledWith(
+    "tasks.dependencies.add",
+    { beforeId: "e", afterId: "b", expectedGraphVersion: "graph-v1" },
+    { write: true },
+  );
   await choose("graph-key-after-select", "e");
   await click(get("graph-key-after-add"));
-  expect(fixture.call).toHaveBeenLastCalledWith("tasks.dependencies.add", { beforeId: "b", afterId: "e", expectedGraphVersion: "graph-v1" }, { write: true });
+  expect(fixture.call).toHaveBeenLastCalledWith(
+    "tasks.dependencies.add",
+    { beforeId: "b", afterId: "e", expectedGraphVersion: "graph-v1" },
+    { write: true },
+  );
   // 已有的前置 a 和后续 c 各有一个移除按钮，移除前同样确认。
   const removers = [...keys.querySelectorAll<HTMLButtonElement>('[data-testid="graph-key-remove"]')];
-  expect(removers.map((button) => button.getAttribute("aria-label")).sort()).toEqual(["移除与 丙 的依赖", "移除与 甲 的依赖"]);
+  expect(removers.map((button) => button.getAttribute("aria-label")).sort()).toEqual([
+    "移除与 丙 的依赖",
+    "移除与 甲 的依赖",
+  ]);
   await click(removers.find((button) => button.getAttribute("aria-label") === "移除与 甲 的依赖")!);
   await click(get("graph-unlink-confirm"));
-  expect(fixture.call).toHaveBeenLastCalledWith("tasks.dependencies.remove", { beforeId: "a", afterId: "b", expectedGraphVersion: "graph-v1" }, { write: true });
+  expect(fixture.call).toHaveBeenLastCalledWith(
+    "tasks.dependencies.remove",
+    { beforeId: "a", afterId: "b", expectedGraphVersion: "graph-v1" },
+    { write: true },
+  );
 });
 
 test("未选中时用折叠列表查看图上的边，只读时不显示写入操作", async () => {
@@ -417,7 +507,11 @@ test("展开连线列表后可以用双方标题核对删除，再走同一个�
   expect(dialog.textContent).toContain("乙");
   expect(fixture.call).not.toHaveBeenCalled();
   await click(get("graph-unlink-confirm"));
-  expect(fixture.call).toHaveBeenCalledExactlyOnceWith("tasks.dependencies.remove", { beforeId: "a", afterId: "b", expectedGraphVersion: "graph-v1" }, { write: true });
+  expect(fixture.call).toHaveBeenCalledExactlyOnceWith(
+    "tasks.dependencies.remove",
+    { beforeId: "a", afterId: "b", expectedGraphVersion: "graph-v1" },
+    { write: true },
+  );
 });
 
 test("空文件夹显示空状态而不渲染画布", async () => {
@@ -428,12 +522,19 @@ test("空文件夹显示空状态而不渲染画布", async () => {
 
 test.each(["edge", "keyboard"] as const)("删边确认固定打开时图版本（%s），冲突重读后要求重新确认", async (entry) => {
   const props = await mount({ selectedId: "b" });
-  const invoker = entry === "edge" ? host.querySelector('.react-flow__edge[data-id="a>b"]')! : get("graph-keys").querySelector('[aria-label="移除与 甲 的依赖"]')!;
+  const invoker =
+    entry === "edge"
+      ? host.querySelector('.react-flow__edge[data-id="a>b"]')!
+      : get("graph-keys").querySelector('[aria-label="移除与 甲 的依赖"]')!;
   await click(invoker);
   await mount({ ...props, index: indexDependencies(tasks.map((task) => ({ ...task, graphVersion: "graph-v2" }))) });
   fixture.call.mockRejectedValueOnce(new Error("关系版本冲突"));
   await click(get("graph-unlink-confirm"));
-  expect(fixture.call).toHaveBeenCalledExactlyOnceWith("tasks.dependencies.remove", { beforeId: "a", afterId: "b", expectedGraphVersion: "graph-v1" }, { write: true });
+  expect(fixture.call).toHaveBeenCalledExactlyOnceWith(
+    "tasks.dependencies.remove",
+    { beforeId: "a", afterId: "b", expectedGraphVersion: "graph-v1" },
+    { write: true },
+  );
   expect(onChanged).toHaveBeenCalledOnce();
   expect(get("graph-notice").textContent).toContain("重新确认");
   expect(get("graph-error").textContent).toContain("关系版本冲突");
@@ -571,7 +672,11 @@ test("U05 图节点和工具栏的空格不冒泡至平移快捷键，保留原�
   const pan = vi.fn();
   window.addEventListener("keydown", pan);
   try {
-    for (const target of [node("a"), get("graph-done-toggle"), get("graph-relations").querySelector("button[aria-expanded]")!]) {
+    for (const target of [
+      node("a"),
+      get("graph-done-toggle"),
+      get("graph-relations").querySelector("button[aria-expanded]")!,
+    ]) {
       const key = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
       act(() => void target.dispatchEvent(key));
       expect(key.defaultPrevented).toBe(false);
@@ -613,16 +718,22 @@ test("减少动效：视野外节点立即平移，图节点和边停止高亮�
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(500);
   await mount({ selectedId: "z" }, "reduced");
   expect(get("task-graph").hasAttribute("data-reduced-motion")).toBe(true);
-  expect(fixture.viewport).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: expect.any(Number) }), { duration: 0 });
+  expect(fixture.viewport).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: expect.any(Number) }), {
+    duration: 0,
+  });
   await mount({ selectedId: "z" });
   expect(get("task-graph").hasAttribute("data-reduced-motion")).toBe(false);
-  expect(fixture.viewport).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: expect.any(Number) }), { duration: MOTION_TOKENS.move });
+  expect(fixture.viewport).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: expect.any(Number) }), {
+    duration: MOTION_TOKENS.move,
+  });
 });
 
 test("系统减少动效在平移途中启用，即使节点已进入视口也立即落到记录的终点", async () => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(500);
   const animation = deferred<boolean>();
-  fixture.viewport.mockImplementation((_target, options) => (options.duration === MOTION_TOKENS.move ? animation.promise : undefined));
+  fixture.viewport.mockImplementation((_target, options) =>
+    options.duration === MOTION_TOKENS.move ? animation.promise : undefined,
+  );
   await mount({ selectedId: "z" });
   const [target, options] = fixture.viewport.mock.calls.at(-1)!;
   expect(options).toEqual({ duration: MOTION_TOKENS.move });

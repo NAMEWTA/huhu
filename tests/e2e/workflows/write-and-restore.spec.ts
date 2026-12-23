@@ -17,7 +17,12 @@ async function caller(page: Page): Promise<Call> {
         const r = await fetch(`${e.baseUrl}/api/v1/call`, {
           method: "POST",
           headers: { authorization: `Bearer ${e.host.token}`, "content-type": "application/json" },
-          body: JSON.stringify({ capability: cap, input: inp, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
+          body: JSON.stringify({
+            capability: cap,
+            input: inp,
+            requestId: crypto.randomUUID(),
+            idempotencyKey: crypto.randomUUID(),
+          }),
         });
         return r.json();
       },
@@ -28,7 +33,8 @@ async function caller(page: Page): Promise<Call> {
 test("写作与恢复：批注、版本、恢复，重开后一致", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-wf-"));
   seedPluginPreferences(vault, { versioning: true });
-  const launch = () => electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
+  const launch = () =>
+    electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
   let app: ElectronApplication = await launch();
   try {
     let page = await app.firstWindow();
@@ -45,19 +51,35 @@ test("写作与恢复：批注、版本、恢复，重开后一致", async () =>
 
     // 批注锚定在“发布准备”
     const start = text1.indexOf("发布准备");
-    const c = await call("comments.create", { path: note, target: "body", start, end: start + 4, text: "补充发布清单" });
+    const c = await call("comments.create", {
+      path: note,
+      target: "body",
+      start,
+      end: start + 4,
+      text: "补充发布清单",
+    });
     expect(c.ok).toBe(true);
 
     // 经外部 CLI 令牌创建任务，重启后按标题核对
     expect((await call("gateway.update", { capability: "tasks.create", exposed: true })).ok).toBe(true);
     const runtime = path.join(vault, ".huhu/runtime");
-    const desc = JSON.parse(readFileSync(path.join(runtime, readdirSync(runtime)[0] as string, "engine.json"), "utf8")) as { cliToken: string; port: number };
+    const desc = JSON.parse(
+      readFileSync(path.join(runtime, readdirSync(runtime)[0] as string, "engine.json"), "utf8"),
+    ) as { cliToken: string; port: number };
     const cap = await fetch(`http://127.0.0.1:${desc.port}/api/v1/call`, {
       method: "POST",
       headers: { authorization: `Bearer ${desc.cliToken}`, "content-type": "application/json" },
-      body: JSON.stringify({ capability: "tasks.create", input: { title: "外部创建的任务" }, requestId: "r1", idempotencyKey: "key-wf-capture-1" }),
+      body: JSON.stringify({
+        capability: "tasks.create",
+        input: { title: "外部创建的任务" },
+        requestId: "r1",
+        idempotencyKey: "key-wf-capture-1",
+      }),
     }).then((r) => r.json());
-    expect(cap).toMatchObject({ ok: true, data: { title: "外部创建的任务", origin: { kind: "external", caller: "cli" } } });
+    expect(cap).toMatchObject({
+      ok: true,
+      data: { title: "外部创建的任务", origin: { kind: "external", caller: "cli" } },
+    });
 
     // 命名版本 → 继续修改 → 恢复到命名版本
     expect((await call("history.checkpoint", { path: note, title: "周报初稿" })).ok).toBe(true);
@@ -78,7 +100,11 @@ test("写作与恢复：批注、版本、恢复，重开后一致", async () =>
     await versioning.getByTestId("versioning-nav-history").click();
     await expect(draft).toHaveValue("待写入的检查点");
     const now = await call("notes.read", { path: note });
-    const restored = await call("history.restore", { path: note, entryId: named!.id, expectedCurrentVersion: now.data.version });
+    const restored = await call("history.restore", {
+      path: note,
+      entryId: named!.id,
+      expectedCurrentVersion: now.data.version,
+    });
     expect(restored.ok).toBe(true);
     expect(readFileSync(path.join(vault, note), "utf8")).toBe(text1);
 
@@ -93,7 +119,9 @@ test("写作与恢复：批注、版本、恢复，重开后一致", async () =>
     expect(comments.data).toHaveLength(1);
     expect(comments.data[0]).toMatchObject({ state: "anchored" });
     expect(comments.data[0].anchor.exact).toBe("发布准备");
-    expect((await call("tasks.list", { category: "all" })).data).toEqual([expect.objectContaining({ title: "外部创建的任务" })]);
+    expect((await call("tasks.list", { category: "all" })).data).toEqual([
+      expect.objectContaining({ title: "外部创建的任务" }),
+    ]);
     expect(existsSync(path.join(vault, ".huhu/notes/comments"))).toBe(true);
   } finally {
     await app.close();

@@ -93,7 +93,8 @@ test.skipIf(!mode)(
     fs.mkdirSync(base, { recursive: true });
     const directory = fs.mkdtempSync(path.join(base, mode + "-"));
     console.log("[P02/P07]", directory);
-    const record = (row: unknown) => fs.appendFileSync(path.join(directory, "samples.ndjson"), JSON.stringify(row) + "\n");
+    const record = (row: unknown) =>
+      fs.appendFileSync(path.join(directory, "samples.ndjson"), JSON.stringify(row) + "\n");
     const sources = [
       "pnpm-lock.yaml",
       "packages/vault/src/index/search.ts",
@@ -116,15 +117,18 @@ test.skipIf(!mode)(
       arch: process.arch,
       commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(),
       hashes: Object.fromEntries(sources.map((name) => [name, sha(fs.readFileSync(path.join(root, name)))])),
-      clock: "performance.now ms. Prefix relative to each schedule. Dispatcher start to returned excludes verification and disk readback.",
-      scope: "In-process. Nested diagnostic timers overlap. UTF-8 text bytes, Linux process write_bytes delta, no cache eviction.",
+      clock:
+        "performance.now ms. Prefix relative to each schedule. Dispatcher start to returned excludes verification and disk readback.",
+      scope:
+        "In-process. Nested diagnostic timers overlap. UTF-8 text bytes, Linux process write_bytes delta, no cache eviction.",
       plan: { size: 10000, seedRecords: 498, limit: 5, prefixRps: [8, 24], seconds: 4, warmups: 1, samples: 5 },
     };
     fs.writeFileSync(path.join(directory, "manifest.json"), JSON.stringify(manifest, null, 2));
     const probe = mode === "stages" ? await import("./search-restricted-stages.js") : undefined;
     try {
       probe?.observeFiles();
-      const { fixture, policy, rates, verifiedRule, expected, verify, wide, rare } = await import("./search-restricted-fixture.js");
+      const { fixture, policy, rates, verifiedRule, expected, verify, wide, rare } =
+        await import("./search-restricted-fixture.js");
       using workspace = fs.mkdtempDisposableSync(path.join(tmpdir(), "huhu-restricted-perf-"));
       await using f = await fixture(workspace.path, manifest.plan.size, manifest.plan.seedRecords);
       const seed = JSON.stringify(f.docs);
@@ -163,10 +167,13 @@ test.skipIf(!mode)(
           const aliases = scenario.links ? changeLinks(f, workspace.path) : new Map<string, Alias>();
           const state = policy(percent, scenario.extra);
           if (scenario.unrestricted) Object.assign(state, { roots: [], paths: [] });
-          if (scenario.verified) state.paths = [...state.paths, ...f.docs.slice(0, 100).map((doc) => verifiedRule(f.vault, doc.path))];
+          if (scenario.verified)
+            state.paths = [...state.paths, ...f.docs.slice(0, 100).map((doc) => verifiedRule(f.vault, doc.path))];
           f.config.state = state;
           f.config.exposed = !scenario.denied;
-          const discovered = (scenario.unguarded ? f.plain : f.guarded).discover(entry).some((def) => def.name === "vault.search");
+          const discovered = (scenario.unguarded ? f.plain : f.guarded)
+            .discover(entry)
+            .some((def) => def.name === "vault.search");
           assert.equal(discovered, f.config.exposed);
           const actor = f.actor(entry);
           const guard = scenario.unguarded ? undefined : f.gate.guard(actor);
@@ -177,7 +184,17 @@ test.skipIf(!mode)(
             if (scenario.links && (i === 4 || (process.platform !== "win32" && i === 2))) return false;
             return i < percent * 100;
           });
-          record({ label, actor, discovered, active: guard?.active ?? null, deniesBulk: guard?.deniesBulk ?? null, stamp: guard?.stamp, state, visible: visible.length, aliases: [...aliases].filter(([, kind]) => kind !== "same") });
+          record({
+            label,
+            actor,
+            discovered,
+            active: guard?.active ?? null,
+            deniesBulk: guard?.deniesBulk ?? null,
+            stamp: guard?.stamp,
+            state,
+            visible: visible.length,
+            aliases: [...aliases].filter(([, kind]) => kind !== "same"),
+          });
           for (const query of [rare, wide, "absent"]) {
             const reference = expected(visible, query);
             for (let n = 0; n <= manifest.plan.samples; n++) {
@@ -244,7 +261,10 @@ test.skipIf(!mode)(
                   assert.equal(stats.audit.calls, entry === "desktop" ? 0 : 1);
                   assert.equal(stats.append.calls, entry !== "desktop" && external <= 500 ? 1 : 0);
                   assert.equal(stats.rewrite.calls, entry !== "desktop" && external > 500 ? 1 : 0);
-                  assert.equal(stats.auditBytes, entry === "desktop" ? 0 : external <= 500 ? fileBytes - before : fileBytes);
+                  assert.equal(
+                    stats.auditBytes,
+                    entry === "desktop" ? 0 : external <= 500 ? fileBytes - before : fileBytes,
+                  );
                   if (restricted) {
                     assert(stats.comparisons && stats.scanBytes);
                     // Every visible row still resolves both root and file. Logical denials may stop earlier.
@@ -252,7 +272,8 @@ test.skipIf(!mode)(
                     if (scenario.percent === 0) assert.equal(stats.realpath.calls, 0);
                   }
                   if (scenario.verified) assert(stats.current.calls);
-                  if (scenario.links) assert(stats.early.calls && (process.platform === "win32" || stats.different.calls));
+                  if (scenario.links)
+                    assert(stats.early.calls && (process.platform === "win32" || stats.different.calls));
                 }
                 record({ ...sample, verified: true });
               } catch (error) {

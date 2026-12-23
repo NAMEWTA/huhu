@@ -36,7 +36,8 @@ export function DirectoryFileTree({
     // 仅列举实际出现的子目录。打开深层文件时，从已加载的最近祖先继续。
     for (const directory of paths) {
       for (const entry of snapshot.get(directory)?.page?.entries ?? EMPTY_ENTRIES) {
-        if (entry.kind === "directory" && expanded.has(entry.path) && (!showEntry || showEntry(entry))) paths.add(entry.path);
+        if (entry.kind === "directory" && expanded.has(entry.path) && (!showEntry || showEntry(entry)))
+          paths.add(entry.path);
       }
     }
     return paths;
@@ -56,7 +57,11 @@ export function DirectoryFileTree({
     }
     return entries;
   }, [entriesRoot, showEntry, snapshot, visible]);
-  const treeOpen = useMemo(() => (entriesRoot ? new Set([...expanded].map((path) => (path ? `${entriesRoot}/${path}` : entriesRoot))) : expanded), [entriesRoot, expanded]);
+  const treeOpen = useMemo(
+    () =>
+      entriesRoot ? new Set([...expanded].map((path) => (path ? `${entriesRoot}/${path}` : entriesRoot))) : expanded,
+    [entriesRoot, expanded],
+  );
   const fromTree = (path: string) => (entriesRoot ? path.slice(entriesRoot.length + 1) : path);
   const treeSelected = entriesRoot ? (selected ? `${entriesRoot}/${selected}` : entriesRoot) : selected;
 
@@ -80,7 +85,8 @@ export function DirectoryFileTree({
         const view = snapshot.get(directory);
         const name = directory.split("/").at(-1) || entriesRoot || "当前目录";
         const page = view?.page;
-        const noVisibleEntries = page && !page.nextCursor && !page.truncated && !page.entries.some((entry) => !showEntry || showEntry(entry));
+        const noVisibleEntries =
+          page && !page.nextCursor && !page.truncated && !page.entries.some((entry) => !showEntry || showEntry(entry));
         const details = [
           view?.pending ? "正在读取目录…" : undefined,
           page?.truncated ? "远端结果已截断，目录内容未完整显示。" : undefined,
@@ -105,7 +111,11 @@ export function DirectoryFileTree({
               </Button>
             )}
             {page?.nextCursor ? (
-              <Button variant="ghost" disabled={view?.pending} onClick={() => void directories.read(directory, loadPage, "more")}>
+              <Button
+                variant="ghost"
+                disabled={view?.pending}
+                onClick={() => void directories.read(directory, loadPage, "more")}
+              >
                 加载 {name} 的下一页
               </Button>
             ) : view?.error ? (

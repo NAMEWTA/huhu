@@ -6,7 +6,10 @@ import type { SearchDocument } from "./search.js";
 
 // Keep only derived labels and offsets. The caller supplies newly read, hash-checked
 // bytes even on a hit. In particular this must never act as a revision archive.
-type Labels = Pick<ReturnType<typeof documentFields>, "title" | "aliases" | "tags" | "links"> & { offset: number; targets: string[] };
+type Labels = Pick<ReturnType<typeof documentFields>, "title" | "aliases" | "tags" | "links"> & {
+  offset: number;
+  targets: string[];
+};
 type Parsed = { hash: string; labels?: Labels; header?: { stamp: string; offset: number } };
 
 export class LexicalFields {
@@ -14,7 +17,15 @@ export class LexicalFields {
   expires = Infinity;
   unavailable = false;
 
-  boundary(row: { validFrom: string | null; validTo: string | null; recordedAt?: string; supersededAt?: string | null | undefined }, now: string) {
+  boundary(
+    row: {
+      validFrom: string | null;
+      validTo: string | null;
+      recordedAt?: string;
+      supersededAt?: string | null | undefined;
+    },
+    now: string,
+  ) {
     for (const time of [row.validFrom, row.validTo, row.recordedAt, row.supersededAt]) {
       if (time && Date.parse(time) > Date.parse(now)) this.expires = Math.min(this.expires, Date.parse(time));
     }
@@ -45,7 +56,14 @@ export class LexicalFields {
     if (!entry.labels) {
       const { title, aliases, tags, links, body } = documentFields(text);
       // Detach substring storage from the Markdown buffer.
-      entry.labels = structuredClone({ title, aliases, tags, links, targets: policyLinkTargets(body), offset: text.length - body.length });
+      entry.labels = structuredClone({
+        title,
+        aliases,
+        tags,
+        links,
+        targets: policyLinkTargets(body),
+        offset: text.length - body.length,
+      });
     }
     return { ...entry.labels, body: text.slice(entry.labels.offset) };
   }
@@ -188,12 +206,25 @@ export class KnowledgeTables {
         const path = item.path ?? item.ref;
         const prior = old?.members.get(key);
         const parsed = scan?.fields.entries.get(item.id);
-        const stamp = hashKnowledgeBytes(JSON.stringify([item.ref, path, item.title, tags, aliases, item.time, item.applicability.scope, parsed?.hash, body]));
+        const stamp = hashKnowledgeBytes(
+          JSON.stringify([
+            item.ref,
+            path,
+            item.title,
+            tags,
+            aliases,
+            item.time,
+            item.applicability.scope,
+            parsed?.hash,
+            body,
+          ]),
+        );
         let member = prior;
         if (!member || member.stamp !== stamp) {
           const labels = [item.id, path, item.title, ...aliases].map(knowledgeTerms);
           // Include retained strings (up to two bytes/code unit), map keys and row overhead.
-          const bytes = 512 + 2 * (key.length + path.length * 2 + stamp.length + JSON.stringify([labels, parsed]).length);
+          const bytes =
+            512 + 2 * (key.length + path.length * 2 + stamp.length + JSON.stringify([labels, parsed]).length);
           member = { path, stamp, exact: labels, bytes };
           additions.push(row);
         }
@@ -219,8 +250,17 @@ export class KnowledgeTables {
       if (scan && !this.closed && scan.seq >= this.latest && this.limits.tables > 0) {
         const bytes = index.storageBytes + metadata;
         if (bytes <= this.limits.bytes) {
-          while (this.tables.size >= this.limits.tables || this.stats.bytes + bytes > this.limits.bytes) this.drop(this.tables.keys().next().value!);
-          this.tables.set(scan.key, { index, members, fields, bytes, used: Date.now(), seq: scan.seq, expires: scan.fields.expires });
+          while (this.tables.size >= this.limits.tables || this.stats.bytes + bytes > this.limits.bytes)
+            this.drop(this.tables.keys().next().value!);
+          this.tables.set(scan.key, {
+            index,
+            members,
+            fields,
+            bytes,
+            used: Date.now(),
+            seq: scan.seq,
+            expires: scan.fields.expires,
+          });
           index = undefined;
           this.peakBytes = Math.max(this.peakBytes, this.stats.bytes);
           this.peakTables = Math.max(this.peakTables, this.tables.size);

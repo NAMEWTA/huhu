@@ -10,7 +10,12 @@ export class PinStore {
       if (!existsSync(this.file)) return {};
       const raw = JSON.parse(readFileSync(this.file, "utf8")) as unknown;
       if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-      return Object.fromEntries(Object.entries(raw as Record<string, unknown>).map(([k, v]) => [k, Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []]));
+      return Object.fromEntries(
+        Object.entries(raw as Record<string, unknown>).map(([k, v]) => [
+          k,
+          Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [],
+        ]),
+      );
     } catch {
       return {};
     }

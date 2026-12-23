@@ -1,6 +1,17 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { once } from "node:events";
@@ -127,7 +138,14 @@ function setup(mode: string) {
   const acp = mode.startsWith("acp");
   writeFileSync(script, acp ? acpFixture : fixture);
   const options = resolveAgyOptions(
-    { root, nodeBin: process.execPath, binary: process.execPath, home: path.join(root, "profile"), helper: path.resolve(import.meta.dirname, "../src/engine/agy-dispatch-helper.cjs"), fixtureArgs: [script, mode, trace] },
+    {
+      root,
+      nodeBin: process.execPath,
+      binary: process.execPath,
+      home: path.join(root, "profile"),
+      helper: path.resolve(import.meta.dirname, "../src/engine/agy-dispatch-helper.cjs"),
+      fixtureArgs: [script, mode, trace],
+    },
     () => undefined,
   );
   const driver = new (acp ? AcpFixtureDriver : AgyDispatch)(options, emptyAgentSettings);
@@ -135,8 +153,20 @@ function setup(mode: string) {
   async function launch() {
     const plan = await driver.prepare(acp ? {} : input);
     const [node, helper, file] = driver.start(plan, identity);
-    job.proc = spawn(node!, [helper!, file!], { cwd: root, windowsHide: true, env: { ...process.env, HC_TERMINAL_ID: "t1g1", HUHU_TASK_MCP_TOKEN: "must-not-leak" }, stdio: "ignore" });
-    const session = { id: identity.sessionId, coreId: identity.coreId, attempt: identity.attempt, address: "t1g1", pid: job.proc.pid!, generation: "generation1" };
+    job.proc = spawn(node!, [helper!, file!], {
+      cwd: root,
+      windowsHide: true,
+      env: { ...process.env, HC_TERMINAL_ID: "t1g1", HUHU_TASK_MCP_TOKEN: "must-not-leak" },
+      stdio: "ignore",
+    });
+    const session = {
+      id: identity.sessionId,
+      coreId: identity.coreId,
+      attempt: identity.attempt,
+      address: "t1g1",
+      pid: job.proc.pid!,
+      generation: "generation1",
+    };
     const thread = () => driver.thread(identity.vaultId, identity.machineId, session);
     const failure = () => driver.startupFailure(identity.vaultId, identity.machineId, session);
     const execution = (n: number): ExecutionBinding => ({
@@ -161,7 +191,9 @@ function setup(mode: string) {
       if (!channel) throw new Error("AGY input channel unavailable");
       channel.submit(text);
     };
-    const reports = (e: ExecutionBinding, stopId: string | null = null) => [...driver.readPendingReports(e, session, sha, undefined, () => stopId)];
+    const reports = (e: ExecutionBinding, stopId: string | null = null) => [
+      ...driver.readPendingReports(e, session, sha, undefined, () => stopId),
+    ];
     const events = () => (existsSync(trace) ? readFileSync(trace, "utf8").trim().split("\n") : []);
     return { driver, session, thread, execution, send, reports, signal, failure, events, dir: path.dirname(file!) };
   }
@@ -172,21 +204,27 @@ async function ready(mode: string) {
   await vi.waitFor(() => expect(context.thread()).toEqual({ threadId: "conversation-1", canContinue: true }), wait);
   return context;
 }
-test.skipIf(process.platform === "win32")("生产入口链接允许组写但无桥接证明仍只能手动启动，拒绝非私有目录", async () => {
-  const { root, options } = setup("stock");
-  const binary = path.join(root, "agy");
-  const target = path.join(root, "agy-cli");
-  const helper = path.join(root, "helper.cjs");
-  writeFileSync(target, '#!/usr/bin/env node\nconsole.log("--print\\n--input-format stream-json\\n--output-format stream-json");\n');
-  symlinkSync(target, binary);
-  copyFileSync(options.helper!, helper);
-  chmodSync(helper, 0o664);
-  chmodSync(target, 0o775);
-  const driver = new AgyDispatch({ ...options, binary, helper, fixtureArgs: [] }, emptyAgentSettings);
-  await expect(driver.prepare({})).rejects.toMatchObject({ details: { reason: "manual_launch_only" } });
-  chmodSync(root, 0o770);
-  await expect(driver.prepare({})).rejects.toMatchObject({ details: { reason: "controlled_home_unsafe" } });
-});
+test.skipIf(process.platform === "win32")(
+  "生产入口链接允许组写但无桥接证明仍只能手动启动，拒绝非私有目录",
+  async () => {
+    const { root, options } = setup("stock");
+    const binary = path.join(root, "agy");
+    const target = path.join(root, "agy-cli");
+    const helper = path.join(root, "helper.cjs");
+    writeFileSync(
+      target,
+      '#!/usr/bin/env node\nconsole.log("--print\\n--input-format stream-json\\n--output-format stream-json");\n',
+    );
+    symlinkSync(target, binary);
+    copyFileSync(options.helper!, helper);
+    chmodSync(helper, 0o664);
+    chmodSync(target, 0o775);
+    const driver = new AgyDispatch({ ...options, binary, helper, fixtureArgs: [] }, emptyAgentSettings);
+    await expect(driver.prepare({})).rejects.toMatchObject({ details: { reason: "manual_launch_only" } });
+    chmodSync(root, 0o770);
+    await expect(driver.prepare({})).rejects.toMatchObject({ details: { reason: "controlled_home_unsafe" } });
+  },
+);
 test.each([
   ["tui", "manual_launch_only"],
   ["stock", "provider_acceptance_unavailable"],
@@ -203,8 +241,12 @@ test("不继承写入、恢复和任务 MCP，且拒绝可变配置", async () =
   expect(registerControlledProviders([driver]).get("agy")).toBe(driver);
   expect(driver.modes).toEqual(["new", "existing"]);
   expect(driver.adapterId).toBe("agy-controlled-v2");
-  await expect(driver.prepare(input, { root: "x", rootIdentity: "x", files: [] })).rejects.toMatchObject({ details: { reason: "workspace_write_bridge_unverified" } });
-  await expect(driver.prepare({ ...input, resumeDispatchId: "prior" })).rejects.toMatchObject({ details: { reason: "resume_bridge_unverified" } });
+  await expect(driver.prepare(input, { root: "x", rootIdentity: "x", files: [] })).rejects.toMatchObject({
+    details: { reason: "workspace_write_bridge_unverified" },
+  });
+  await expect(driver.prepare({ ...input, resumeDispatchId: "prior" })).rejects.toMatchObject({
+    details: { reason: "resume_bridge_unverified" },
+  });
   const plan = await driver.prepare(input);
   expect(() => driver.start(plan, identity, {} as never)).toThrow();
   plan.effort = "low";
@@ -230,10 +272,14 @@ test("新建、原生问答单次确认、回执去重，同一进程可继续�
   await send(first);
   await vi.waitFor(() => expect(reports(first)[0]?.receipt.kind).toBe("question"), wait);
   const question = reports(first)[0]!;
-  if (question.receipt.kind !== "question" || question.receipt.payload.mode !== "native_deferred") throw new Error("missing native question");
+  if (question.receipt.kind !== "question" || question.receipt.payload.mode !== "native_deferred")
+    throw new Error("missing native question");
   const { requestId, nativeRequestId, requestVersion } = question.receipt.payload;
   const answer = { execution: first, requestId, nativeRequestId, requestVersion, replyId: "reply", answer: "甲" };
-  expect(driver.reconcile(first, session)).toMatchObject({ proof: { inputSha256: sha, nativeTurnId: "turn-1" }, finished: false });
+  expect(driver.reconcile(first, session)).toMatchObject({
+    proof: { inputSha256: sha, nativeTurnId: "turn-1" },
+    finished: false,
+  });
   expect(driver.answerAccepted(answer, session)).toBe(false);
   const inspect = await driver.answer(answer, session, signal);
   expect(await inspect?.exchange("inspect")).toBe("not_sent");
@@ -246,12 +292,21 @@ test("新建、原生问答单次确认、回执去重，同一进程可继续�
   await vi.waitFor(() => expect(driver.answerAccepted(answer, session)).toBe(true), wait);
   expect(driver.answerAccepted({ ...answer, answer: "乙" }, session)).toBe(false);
   await vi.waitFor(() => expect(driver.reconcile(first, session)?.terminalStatus).toBe("completed"), wait);
-  for (const report of reports(first)) report.acknowledge({ stage: "agent_received", receipt: executionReceiptIdentity(report.receipt) });
+  for (const report of reports(first))
+    report.acknowledge({ stage: "agent_received", receipt: executionReceiptIdentity(report.receipt) });
   expect(reports(first)).toEqual([]);
   await vi.waitFor(() => expect(thread()?.canContinue).toBe(true), wait);
   const next = execution(2);
   await send(next);
-  await vi.waitFor(() => expect(reports(next)[0]?.receipt).toMatchObject({ kind: "result", payload: { message: "执行完成" }, execution: next }), wait);
+  await vi.waitFor(
+    () =>
+      expect(reports(next)[0]?.receipt).toMatchObject({
+        kind: "result",
+        payload: { message: "执行完成" },
+        execution: next,
+      }),
+    wait,
+  );
   expect(driver.reconcile(next, session)?.proof.nativeTurnId).toBe("turn-2");
   expect(driver.reconcile(first, session)?.proof.nativeTurnId).toBe("turn-1");
   expect(events()).toEqual(["user", "control_response", "user"]);
@@ -263,14 +318,23 @@ test("停止须有同轮请求及中断终态，错误代际和伪造签名不�
   await vi.waitFor(() => expect(driver.reconcile(e, session)?.finished).toBe(false), wait);
   const stop = { execution: e, stopId: "stop-1" };
   expect(await driver.stop(stop, { ...session, pid: session.pid + 1 }, signal)).toBeNull();
-  expect(await driver.stop({ ...stop, execution: { ...e, sessionBinding: { ...e.sessionBinding, processGeneration: "other" } } }, session, signal)).toBeNull();
+  expect(
+    await driver.stop(
+      { ...stop, execution: { ...e, sessionBinding: { ...e.sessionBinding, processGeneration: "other" } } },
+      session,
+      signal,
+    ),
+  ).toBeNull();
   const channel = await driver.stop(stop, session, signal);
   expect(await channel?.exchange("submit")).toBe("unknown");
   channel?.close();
   await vi.waitFor(() => expect(driver.reconcile(e, session)?.terminalStatus).toBe("interrupted"), wait);
   expect(driver.stopWritten(stop, session, "turn-1")).toBe(true);
   expect(driver.stopWritten({ ...stop, stopId: "wrong" }, session, "turn-1")).toBe(false);
-  expect(reports(e, stop.stopId)[0]?.receipt).toMatchObject({ kind: "failed", payload: { code: nativeTerminalCodes.stopped } });
+  expect(reports(e, stop.stopId)[0]?.receipt).toMatchObject({
+    kind: "failed",
+    payload: { code: nativeTerminalCodes.stopped },
+  });
   const file = path.join(dir, runArtifact(e, "receipt", 2) + ".json");
   const envelope = JSON.parse(readFileSync(file, "utf8"));
   writeFileSync(file, JSON.stringify({ ...envelope, mac: "0".repeat(64) }));
@@ -285,7 +349,8 @@ test.each(["echo", "other", "missing", "wrong-intent", "exit", "bad-result"])(
     await send(e);
     await vi.waitFor(() => expect(existsSync(path.join(dir, "closed.json"))).toBe(true), wait);
     expect(thread()?.canContinue).toBe(false);
-    if (mode === "exit" || mode === "bad-result") expect(driver.reconcile(e, session)).toMatchObject({ finished: false, proof: { nativeTurnId: "turn-1" } });
+    if (mode === "exit" || mode === "bad-result")
+      expect(driver.reconcile(e, session)).toMatchObject({ finished: false, proof: { nativeTurnId: "turn-1" } });
     else expect(driver.reconcile(e, session)).toBeNull();
     expect(reports(e)).toEqual([]);
   },
@@ -341,8 +406,12 @@ fi
   );
   const driver = new AgyDispatch({ ...options, binary, fixtureArgs: [] }, emptyAgentSettings);
   await expect(driver.prepare({})).resolves.toMatchObject({ nativeChoiceBridge: false });
-  await expect(driver.prepare({ effort: "high" })).rejects.toMatchObject({ details: { reason: "provider_option_unsupported" } });
-  await expect(driver.prepare({}, { root, rootIdentity: "workspace", files: [] })).rejects.toMatchObject({ details: { reason: "workspace_write_bridge_unverified" } });
+  await expect(driver.prepare({ effort: "high" })).rejects.toMatchObject({
+    details: { reason: "provider_option_unsupported" },
+  });
+  await expect(driver.prepare({}, { root, rootIdentity: "workspace", files: [] })).rejects.toMatchObject({
+    details: { reason: "workspace_write_bridge_unverified" },
+  });
 });
 
 test.skipIf(process.platform !== "darwin")(
@@ -351,7 +420,15 @@ test.skipIf(process.platform !== "darwin")(
     const c = await ready("acp");
     const e = c.execution(1);
     await c.send(e);
-    await vi.waitFor(() => expect(c.driver.reconcile(e, c.session)).toMatchObject({ proof: { inputSha256: sha }, finished: true, terminalStatus: "completed" }), wait);
+    await vi.waitFor(
+      () =>
+        expect(c.driver.reconcile(e, c.session)).toMatchObject({
+          proof: { inputSha256: sha },
+          finished: true,
+          terminalStatus: "completed",
+        }),
+      wait,
+    );
     expect(c.reports(e)[0]?.receipt).toMatchObject({ kind: "result", payload: { message: "只读完成" } });
     expect(c.events()).toEqual([]);
   },

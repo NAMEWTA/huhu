@@ -48,7 +48,10 @@ export type KnowledgeWorkIntent = z.infer<typeof KnowledgeWorkIntent>;
 type WriteStep = Extract<OpStep, { action: "write" }>;
 type FileEntry = KnowledgePublicationManifest["files"][number];
 type Epochs = z.infer<typeof KnowledgeEpochs>;
-type WriterHooks = Pick<NonNullable<Parameters<OperationLog["run"]>[3]>, "afterPrepare" | "afterPublish" | "afterStep"> & {
+type WriterHooks = Pick<
+  NonNullable<Parameters<OperationLog["run"]>[3]>,
+  "afterPrepare" | "afterPublish" | "afterStep"
+> & {
   afterCommitted?: () => void;
 };
 export interface KnowledgeCommit {
@@ -68,12 +71,15 @@ export interface KnowledgeCommit {
   fence?: (phase: "writing" | "finalizing") => void;
 }
 
-export const publicationPending = () => new HuhuError("VERSION_CONFLICT", "知识发布待恢复", { details: { reason: "SOURCE_PENDING_RECONCILIATION" } });
-const sourceChanged = () => new HuhuError("VERSION_CONFLICT", "来源内容与发布的修订不符", { details: { reason: "SOURCE_CHANGED" } });
+export const publicationPending = () =>
+  new HuhuError("VERSION_CONFLICT", "知识发布待恢复", { details: { reason: "SOURCE_PENDING_RECONCILIATION" } });
+const sourceChanged = () =>
+  new HuhuError("VERSION_CONFLICT", "来源内容与发布的修订不符", { details: { reason: "SOURCE_CHANGED" } });
 const proofPath = (seq: number) => `${KNOWLEDGE_DIR}/commits/${seq}.json`;
 const intentPath = (key: string) => `${KNOWLEDGE_DIR}/intents/${hashKnowledgeBytes(key)}.json`;
 const jsonBytes = (data: unknown) => Buffer.from(JSON.stringify(data) + "\n");
-const parse = <T>(schema: z.ZodType<T>, bytes: Uint8Array): T => schema.parse(JSON.parse(Buffer.from(bytes).toString("utf8")));
+const parse = <T>(schema: z.ZodType<T>, bytes: Uint8Array): T =>
+  schema.parse(JSON.parse(Buffer.from(bytes).toString("utf8")));
 
 export class KnowledgeSnapshot {
   private readonly filesByLogicalPath = new Map<string, FileEntry>();
@@ -151,9 +157,23 @@ export class KnowledgeWriter {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  private readonly subscribers = new Set<(change: { commitSeq: number; paths: readonly string[]; previous: KnowledgeSnapshot; current: KnowledgeSnapshot }) => void>();
+  private readonly subscribers = new Set<
+    (change: {
+      commitSeq: number;
+      paths: readonly string[];
+      previous: KnowledgeSnapshot;
+      current: KnowledgeSnapshot;
+    }) => void
+  >();
 
-  subscribe(notify: (change: { commitSeq: number; paths: readonly string[]; previous: KnowledgeSnapshot; current: KnowledgeSnapshot }) => void) {
+  subscribe(
+    notify: (change: {
+      commitSeq: number;
+      paths: readonly string[];
+      previous: KnowledgeSnapshot;
+      current: KnowledgeSnapshot;
+    }) => void,
+  ) {
     this.subscribers.add(notify);
     return () => this.subscribers.delete(notify);
   }
@@ -164,7 +184,8 @@ export class KnowledgeWriter {
     try {
       const publication = parse(KnowledgePublication, raw.bytes);
       if (!CommitProof.shape.opId.safeParse(publication.opId).success) throw publicationPending();
-      if (publication.manifest.path !== `${KNOWLEDGE_DIR}/generations/${publication.opId}/manifest.json`) throw publicationPending();
+      if (publication.manifest.path !== `${KNOWLEDGE_DIR}/generations/${publication.opId}/manifest.json`)
+        throw publicationPending();
       return { ...raw, publication, hash: hashKnowledgeBytes(raw.bytes) };
     } catch {
       throw publicationPending();
@@ -199,7 +220,8 @@ export class KnowledgeWriter {
     if (!this.hasCommitted(raw)) throw publicationPending();
     const { publication } = raw;
     const manifest = this.files.read(publication.manifest.path);
-    if (!manifest || hashKnowledgeBytes(manifest.bytes) !== publication.manifest.contentHash) throw publicationPending();
+    if (!manifest || hashKnowledgeBytes(manifest.bytes) !== publication.manifest.contentHash)
+      throw publicationPending();
     const parsed = parse(KnowledgePublicationManifest, manifest.bytes);
     if (parsed.commitSeq !== publication.commitSeq) throw publicationPending();
     return new KnowledgeSnapshot(this.files, publication, parsed);
@@ -238,13 +260,18 @@ export class KnowledgeWriter {
     if (snapshot.commitSeq !== request.expectedCommitSeq) throw errors.versionConflict(String(snapshot.commitSeq));
     const policy = snapshot.publication?.policyEpoch ?? 0;
     const deletion = snapshot.publication?.deletionEpoch ?? 0;
-    if (request.expectedEpochs && (policy !== request.expectedEpochs.policyEpoch || deletion !== request.expectedEpochs.deletionEpoch)) {
+    if (
+      request.expectedEpochs &&
+      (policy !== request.expectedEpochs.policyEpoch || deletion !== request.expectedEpochs.deletionEpoch)
+    ) {
       throw errors.versionConflict(String(snapshot.commitSeq));
     }
     const epochs = request.epochs ?? { policyEpoch: policy, deletionEpoch: deletion };
-    if (epochs.policyEpoch < policy || epochs.deletionEpoch < deletion) throw errors.invalidInput("发布不能降低治理代次");
+    if (epochs.policyEpoch < policy || epochs.deletionEpoch < deletion)
+      throw errors.invalidInput("发布不能降低治理代次");
     const existing = this.readPublication();
-    if ((existing?.publication.commitSeq ?? 0) !== snapshot.commitSeq) throw errors.versionConflict(String(existing?.publication.commitSeq ?? 0));
+    if ((existing?.publication.commitSeq ?? 0) !== snapshot.commitSeq)
+      throw errors.versionConflict(String(existing?.publication.commitSeq ?? 0));
     const opId = `knowledge-${randomUUID()}`;
     const commitSeq = snapshot.commitSeq + 1;
     const receipt = Receipt.parse({ opId, commitSeq, fingerprint: request.fingerprint });
@@ -260,7 +287,8 @@ export class KnowledgeWriter {
       if (rel.startsWith(`${KNOWLEDGE_DIR}/`)) {
         const previous = snapshot.read(rel);
         if (write.expectedVersion === null && previous) throw errors.nameConflict(rel);
-        if (typeof write.expectedVersion === "string" && previous?.version !== write.expectedVersion) throw errors.versionConflict(previous?.version ?? "");
+        if (typeof write.expectedVersion === "string" && previous?.version !== write.expectedVersion)
+          throw errors.versionConflict(previous?.version ?? "");
         const stored = `${generation}/${rel.slice(KNOWLEDGE_DIR.length + 1)}`;
         entry = { path: stored, logicalPath: rel, contentHash: hashKnowledgeBytes(write.bytes) };
         steps.push({ ...write, path: stored, expectedVersion: null });
@@ -274,7 +302,8 @@ export class KnowledgeWriter {
     };
     for (const { path, contentHash } of request.observed ?? []) {
       const rel = KnowledgeVaultPath.parse(path);
-      if (seen.has(rel) || (rel.startsWith(".huhu/") && !isKnowledgeWikiPath(rel))) throw errors.invalidInput("观察路径重复或保留");
+      if (seen.has(rel) || (rel.startsWith(".huhu/") && !isKnowledgeWikiPath(rel)))
+        throw errors.invalidInput("观察路径重复或保留");
       seen.add(rel);
       if (contentHash === null) manifest.delete(rel);
       else manifest.set(rel, { logicalPath: rel, path: rel, contentHash });
@@ -304,15 +333,27 @@ export class KnowledgeWriter {
     }
     stage({ action: "write", path: intentPath(request.intentKey), bytes: jsonBytes(receipt), expectedVersion: null });
     const manifestPath = `${generation}/manifest.json`;
-    const collections = new Map(snapshot.manifest.collections.map((collection) => [collection.collectionId, collection]));
+    const collections = new Map(
+      snapshot.manifest.collections.map((collection) => [collection.collectionId, collection]),
+    );
     for (const collection of request.collections ?? []) {
       const previous = collections.get(collection.collectionId);
-      if (previous && (collection.corpusEpoch < previous.corpusEpoch || collection.membershipRulesRevision < previous.membershipRulesRevision)) {
+      if (
+        previous &&
+        (collection.corpusEpoch < previous.corpusEpoch ||
+          collection.membershipRulesRevision < previous.membershipRulesRevision)
+      ) {
         throw errors.invalidInput("发布不能降低知识集合代次");
       }
       collections.set(collection.collectionId, collection);
     }
-    const manifestBytes = jsonBytes(KnowledgePublicationManifest.parse({ commitSeq, files: [...manifest.values()], collections: [...collections.values()] }));
+    const manifestBytes = jsonBytes(
+      KnowledgePublicationManifest.parse({
+        commitSeq,
+        files: [...manifest.values()],
+        collections: [...collections.values()],
+      }),
+    );
     steps.push({ action: "write", path: manifestPath, bytes: manifestBytes, expectedVersion: null });
     const publication = KnowledgePublication.parse({
       formatVersion: 1,
@@ -332,7 +373,8 @@ export class KnowledgeWriter {
         request.authorizeEdit?.();
         verifyObserved();
         const current = this.readPublication();
-        if ((current?.version ?? null) !== (existing?.version ?? null)) throw errors.versionConflict(String(current?.publication.commitSeq ?? 0));
+        if ((current?.version ?? null) !== (existing?.version ?? null))
+          throw errors.versionConflict(String(current?.publication.commitSeq ?? 0));
         request.fence?.("writing");
       },
       beforePublish: (index) => {
@@ -344,7 +386,8 @@ export class KnowledgeWriter {
           if (step.path.startsWith(KNOWLEDGE_DIR + "/")) continue;
           // OperationLog still owns the extra creation-stage hard link until it commits.
           assertUnlinkedPath(this.files, step.path);
-          if (this.files.read(step.path, "sha256")?.sha256 !== manifest.get(step.path)?.contentHash) throw sourceChanged();
+          if (this.files.read(step.path, "sha256")?.sha256 !== manifest.get(step.path)?.contentHash)
+            throw sourceChanged();
         }
         request.fence?.("finalizing");
         if (versionOf(bytes) !== this.files.currentVersion(PUBLICATION_PATH)) throw publicationPending();
@@ -352,7 +395,11 @@ export class KnowledgeWriter {
     });
     hooks?.afterCommitted?.();
     await this.finishProof(publication, hashKnowledgeBytes(bytes));
-    const published = new KnowledgeSnapshot(this.files, publication, { commitSeq, files: [...manifest.values()], collections: [...collections.values()] });
+    const published = new KnowledgeSnapshot(this.files, publication, {
+      commitSeq,
+      files: [...manifest.values()],
+      collections: [...collections.values()],
+    });
     for (const notify of this.subscribers) {
       try {
         notify({ commitSeq, paths: [...seen], previous: snapshot, current: published });
@@ -386,7 +433,10 @@ export class KnowledgeWriter {
             if (info && (!info.isFile() || info.nlink !== 1)) throw errors.invalidInput("待清理的对象不再是独立文件");
             if (info) objects.push(relative);
           }
-          if (objects.some((rel) => rel.startsWith(prefix)) && view.publication?.manifest.path !== prefix + "manifest.json") {
+          if (
+            objects.some((rel) => rel.startsWith(prefix)) &&
+            view.publication?.manifest.path !== prefix + "manifest.json"
+          ) {
             candidates.add(prefix + "manifest.json");
             if (this.files.exists(prefix + "manifest.json")) objects.push(prefix + "manifest.json");
           }
@@ -400,7 +450,9 @@ export class KnowledgeWriter {
   }
 
   /** Rebuild an expendable projection against one generation, retrying if a commit overtakes it. */
-  async rebuildProjection<T>(build: (snapshot: KnowledgeSnapshot) => Promise<T>): Promise<{ indexedSeq: number; value: T }> {
+  async rebuildProjection<T>(
+    build: (snapshot: KnowledgeSnapshot) => Promise<T>,
+  ): Promise<{ indexedSeq: number; value: T }> {
     for (let attempt = 0; attempt < 3; attempt++) {
       const snapshot = this.snapshot();
       const value = await build(snapshot);

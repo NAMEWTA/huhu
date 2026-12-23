@@ -29,7 +29,16 @@ const Instant = z.iso.datetime();
 const Digest = z.string().regex(/^[a-f0-9]{64}$/);
 const FrozenContext = z.strictObject({
   messages: z.array(z.strictObject({ id: Id, body: z.string().max(8_000) })).max(8),
-  artifacts: z.array(z.strictObject({ path: z.string(), version: z.string(), expectedVersion: z.string().optional(), text: z.string().max(8_000) })).max(4),
+  artifacts: z
+    .array(
+      z.strictObject({
+        path: z.string(),
+        version: z.string(),
+        expectedVersion: z.string().optional(),
+        text: z.string().max(8_000),
+      }),
+    )
+    .max(4),
 });
 export const DispatchInput = TaskDispatchInputSchema;
 export const DispatchLookup = TaskDispatchLookupSchema;
@@ -47,7 +56,9 @@ export type TaskRunSummary = z.infer<typeof TaskRunSummary>;
 export type RecentTaskRun = z.infer<typeof RecentTaskRun>;
 
 // Keep the persisted owner fingerprint private.
-const StopRecord = StopReceipt.omit({ taskId: true, dispatchId: true, runId: true }).extend({ toolOwner: Digest.optional() });
+const StopRecord = StopReceipt.omit({ taskId: true, dispatchId: true, runId: true }).extend({
+  toolOwner: Digest.optional(),
+});
 export const ReplySource = z.strictObject({
   kind: z.literal("reply"),
   parent: ExecutionBindingSchema,
@@ -67,7 +78,14 @@ export const SupplementSource = z.strictObject({
   messageIds: z.array(Id).max(32),
   actor: ResponseActor.optional(),
 });
-const Source = z.discriminatedUnion("kind", [z.strictObject({ kind: z.literal("desktop") }), z.strictObject({ kind: z.literal("tool"), owner: Digest.optional() }), RuleSource, ReplySource, SupplementSource, FollowUpSource]);
+const Source = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("desktop") }),
+  z.strictObject({ kind: z.literal("tool"), owner: Digest.optional() }),
+  RuleSource,
+  ReplySource,
+  SupplementSource,
+  FollowUpSource,
+]);
 const Snapshot = InputIdentity.extend({
   taskId: Id,
   expectedVersion: z.string(),
@@ -87,7 +105,12 @@ export function dispatchSnapshotText({ body, source, context }: z.infer<typeof S
   const instructions = source.kind === "automation" ? source.instructions : undefined;
   const messages = context?.messages.map(({ body }) => body);
   const artifacts = context?.artifacts.map(({ path, version, text }) => `文件 ${path}（版本 ${version}）\n${text}`);
-  return [body, instructions, ...(messages?.length ? ["选取的任务消息", ...messages] : []), ...(artifacts?.length ? ["选取的关联产物", ...artifacts] : [])]
+  return [
+    body,
+    instructions,
+    ...(messages?.length ? ["选取的任务消息", ...messages] : []),
+    ...(artifacts?.length ? ["选取的关联产物", ...artifacts] : []),
+  ]
     .filter((part): part is string => part !== undefined && part !== "")
     .join("\n\n")
     .replace(/\r\n/g, "\n");
@@ -154,10 +177,15 @@ function storageIdOf(key: Buffer): string {
 }
 
 export function holdsTask({ state }: DispatchReceipt): boolean {
-  return state === "pending" || state === "claimed" || state === "sending" || state === "running" || state === "unknown";
+  return (
+    state === "pending" || state === "claimed" || state === "sending" || state === "running" || state === "unknown"
+  );
 }
 
-export function sameInput(task: Pick<DispatchInput, "inputRevision" | "inputHash">, input: Pick<DispatchInput, "inputRevision" | "inputHash">): boolean {
+export function sameInput(
+  task: Pick<DispatchInput, "inputRevision" | "inputHash">,
+  input: Pick<DispatchInput, "inputRevision" | "inputHash">,
+): boolean {
   return task.inputRevision === input.inputRevision && task.inputHash === input.inputHash;
 }
 
@@ -300,8 +328,19 @@ export class DispatchStore {
     try {
       const record = DispatchRecord.parse(JSON.parse(file.bytes.toString("utf8")));
       const { receipt, snapshot, claim, requestHash, snapshotHash } = record;
-      const { taskId, inputHash, inputRevision, expectedVersion, source, allowEarly, newRound, previousRunId, context } = snapshot;
-      if (receipt.parentRunId !== (newRound ? previousRunId : "parent" in source ? source.parent?.runId : undefined)) throw new Error("后续运行关联不一致");
+      const {
+        taskId,
+        inputHash,
+        inputRevision,
+        expectedVersion,
+        source,
+        allowEarly,
+        newRound,
+        previousRunId,
+        context,
+      } = snapshot;
+      if (receipt.parentRunId !== (newRound ? previousRunId : "parent" in source ? source.parent?.runId : undefined))
+        throw new Error("后续运行关联不一致");
       const input = {
         taskId,
         dispatchId: receipt.dispatchId,
@@ -310,15 +349,41 @@ export class DispatchStore {
         expectedVersion,
         ...(allowEarly !== undefined && { allowEarly }),
         ...(newRound && { newRound }),
-        ...(context && { context: { messageIds: context.messages.map(({ id }) => id), artifacts: context.artifacts.map(({ path, expectedVersion }) => ({ path, ...(expectedVersion !== undefined && { expectedVersion }) })) } }),
+        ...(context && {
+          context: {
+            messageIds: context.messages.map(({ id }) => id),
+            artifacts: context.artifacts.map(({ path, expectedVersion }) => ({
+              path,
+              ...(expectedVersion !== undefined && { expectedVersion }),
+            })),
+          },
+        }),
       };
-      if (receipt.eventId !== eventId || eventIdOf(receipt.dispatchId) !== eventId || receipt.taskId !== taskId || !isId(receipt.runId, "run")) throw new Error("派遣身份校验失败");
+      if (
+        receipt.eventId !== eventId ||
+        eventIdOf(receipt.dispatchId) !== eventId ||
+        receipt.taskId !== taskId ||
+        !isId(receipt.runId, "run")
+      )
+        throw new Error("派遣身份校验失败");
       const { retryOf } = record;
-      if (retryOf ? record.schema !== 2 || receipt.attempt < 2 || retryOf.intent.taskId !== taskId || retryDispatchId(retryOf.intent.dispatchId) !== receipt.dispatchId : receipt.attempt !== 1) {
+      if (
+        retryOf
+          ? record.schema !== 2 ||
+            receipt.attempt < 2 ||
+            retryOf.intent.taskId !== taskId ||
+            retryDispatchId(retryOf.intent.dispatchId) !== receipt.dispatchId
+          : receipt.attempt !== 1
+      ) {
         throw new Error("重试身份校验失败");
       }
-      if (fingerprint(snapshot) !== snapshotHash || fingerprint(retryOf?.intent ?? { input, source }) !== requestHash) throw new Error("请求或快照校验失败");
-      if ((receipt.state === "pending" && claim) || (["claimed", "sending", "running", "unknown"].includes(receipt.state) && !claim)) throw new Error("领取状态与记录不符");
+      if (fingerprint(snapshot) !== snapshotHash || fingerprint(retryOf?.intent ?? { input, source }) !== requestHash)
+        throw new Error("请求或快照校验失败");
+      if (
+        (receipt.state === "pending" && claim) ||
+        (["claimed", "sending", "running", "unknown"].includes(receipt.state) && !claim)
+      )
+        throw new Error("领取状态与记录不符");
       const execution = record.boundExecution;
       const selectedHost = record.agentTarget?.mode !== "resume" ? record.agentTarget?.host : undefined;
       if (record.stop && (!execution || receipt.state !== "running")) throw new Error("停止意图的原执行绑定无效");
@@ -331,7 +396,9 @@ export class DispatchStore {
           execution.runId !== receipt.runId ||
           execution.attempt !== receipt.attempt ||
           execution.sessionBinding.machineId !== (selectedHost?.machineId ?? claim?.machineId) ||
-          (selectedHost !== undefined && (execution.sessionBinding.coreId !== selectedHost.coreId || !execution.sessionBinding.coreAddress.includes("/"))))
+          (selectedHost !== undefined &&
+            (execution.sessionBinding.coreId !== selectedHost.coreId ||
+              !execution.sessionBinding.coreAddress.includes("/"))))
       ) {
         throw new Error("执行绑定与派遣记录不符");
       }
@@ -339,7 +406,8 @@ export class DispatchStore {
         const { seal: savedSeal, ...unsigned } = record;
         if (identityOf(unsigned) !== unsigned.identityHash) throw new Error("受理身份校验失败");
         const key = this.ownerKey(record);
-        if (key && !timingSafeEqual(Buffer.from(savedSeal, "hex"), Buffer.from(seal(unsigned, key), "hex"))) throw new Error("派遣记录签名校验失败");
+        if (key && !timingSafeEqual(Buffer.from(savedSeal, "hex"), Buffer.from(seal(unsigned, key), "hex")))
+          throw new Error("派遣记录签名校验失败");
       }
       return { record, version: file.version };
     } catch {
@@ -389,16 +457,28 @@ export class DispatchStore {
     return this.writeSealed({ ...record, identityHash: identityOf(record) }, key, null, beforeCommit);
   }
 
-  async write({ seal: _priorSeal, ...record }: OwnedRecord, expectedVersion: string, beforeCommit?: () => void): Promise<OwnedRecord> {
+  async write(
+    { seal: _priorSeal, ...record }: OwnedRecord,
+    expectedVersion: string,
+    beforeCommit?: () => void,
+  ): Promise<OwnedRecord> {
     const key = this.ownerKey(record);
     if (!key) throw new HuhuError("WRITE_PARTIAL", "无法验证任务派遣存储所有者");
     return this.writeSealed(record, key, expectedVersion, beforeCommit);
   }
 
-  private async writeSealed(unsigned: UnsealedRecord, key: Buffer, expectedVersion: string | null, beforeCommit?: () => void): Promise<OwnedRecord> {
+  private async writeSealed(
+    unsigned: UnsealedRecord,
+    key: Buffer,
+    expectedVersion: string | null,
+    beforeCommit?: () => void,
+  ): Promise<OwnedRecord> {
     const record = { ...unsigned, seal: seal(unsigned, key) };
     const location = this.path(record.receipt.eventId);
-    await this.files.write(location, Buffer.from(`${JSON.stringify(record, null, 2)}\n`), { expectedVersion, ...(beforeCommit && { beforeCommit }) });
+    await this.files.write(location, Buffer.from(`${JSON.stringify(record, null, 2)}\n`), {
+      expectedVersion,
+      ...(beforeCommit && { beforeCommit }),
+    });
     this.index.replace(location, this.groups(record));
     this.changed?.(record.receipt, expectedVersion === null ? "created" : "updated");
     return record;

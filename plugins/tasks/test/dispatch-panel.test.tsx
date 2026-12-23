@@ -8,7 +8,9 @@ import type { TaskDispatchSummary, TaskDto } from "@huhu/contracts";
 import type { TaskDispatchView, TaskRunSummary } from "../src/engine/dispatch-store.js";
 import { TaskDispatchPanel } from "../src/ui/TaskDispatchPanel.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 const fixture = vi.hoisted(() => ({
@@ -29,7 +31,11 @@ const fixture = vi.hoisted(() => ({
   mcpCatalogs: {} as Record<string, unknown>,
 }));
 
-const engine = vi.hoisted(() => ({ call: fixture.call, vaultId: "fixture", endpoint: { baseUrl: "http://tasks.test", vaultId: "fixture", host: { kind: "desktop", token: "desktop-fixture" } } }));
+const engine = vi.hoisted(() => ({
+  call: fixture.call,
+  vaultId: "fixture",
+  endpoint: { baseUrl: "http://tasks.test", vaultId: "fixture", host: { kind: "desktop", token: "desktop-fixture" } },
+}));
 vi.mock("@huhu/workbench", () => ({
   CapabilityError: fixture.CapabilityError,
   useEngine: () => engine,
@@ -37,7 +43,10 @@ vi.mock("@huhu/workbench", () => ({
   useQueryClient: () => fixture.queries,
   useCapability: (name: string) => ({
     observed: fixture.read(name),
-    data: name === "tasks.dispatch.summaries" ? [{ state: fixture.summaryState, occupied: false }] : fixture.mcpCatalogs[name],
+    data:
+      name === "tasks.dispatch.summaries"
+        ? [{ state: fixture.summaryState, occupied: false }]
+        : fixture.mcpCatalogs[name],
     refetch: fixture.refetch,
   }),
   createRequestId: () => "intent-fixture",
@@ -109,7 +118,14 @@ const receipt: TaskDispatchView = {
   cancelRequested: false,
   session: null,
 };
-const run: TaskRunSummary = { id: receipt.runId, state: "succeeded", startedAt: at, finishedAt: at, model: null, questions: 0 };
+const run: TaskRunSummary = {
+  id: receipt.runId,
+  state: "succeeded",
+  startedAt: at,
+  finishedAt: at,
+  model: null,
+  questions: 0,
+};
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
@@ -140,22 +156,45 @@ afterEach(async () => {
 });
 
 function render(runs: TaskRunSummary[] = [run], item = task) {
-  return act(() => root.render(<TaskDispatchPanel task={item} zone="UTC" onNavigate={fixture.navigate} rows={[receipt]} runs={runs} readError={null} onOpenAgent={() => {}} />));
+  return act(() =>
+    root.render(
+      <TaskDispatchPanel
+        task={item}
+        zone="UTC"
+        onNavigate={fixture.navigate}
+        rows={[receipt]}
+        runs={runs}
+        readError={null}
+        onOpenAgent={() => {}}
+      />,
+    ),
+  );
 }
 
-const button = (text: string) => Array.from(container.querySelectorAll("button")).find((element) => element.textContent?.trim() === text);
-const value = (text: string) => Array.from(container.querySelectorAll("dt")).find((element) => element.textContent === text)?.nextElementSibling;
+const button = (text: string) =>
+  Array.from(container.querySelectorAll("button")).find((element) => element.textContent?.trim() === text);
+const value = (text: string) =>
+  Array.from(container.querySelectorAll("dt")).find((element) => element.textContent === text)?.nextElementSibling;
 
 test("派发卡显示等待资格、禁用派发按钮和一份可读原因", async () => {
   fixture.summaryState = "unsubmitted";
   const waiting = "等待前置「核对首页文案」（task-private-id）";
-  await render([], { ...task, availableAt: at, readiness: "waiting", waitingReasons: [waiting], dispatchBlockers: [waiting, "没有选择工作目录（Space）"] });
+  await render([], {
+    ...task,
+    availableAt: at,
+    readiness: "waiting",
+    waitingReasons: [waiting],
+    dispatchBlockers: [waiting, "没有选择工作目录（Space）"],
+  });
   const card = container.querySelector('[data-testid="task-dispatch-card"]')!;
   expect(value("派发标记")?.textContent).toBe("未派发");
   expect(value("最早派发")?.querySelector("time")?.dateTime).toBe(at);
   expect(value("执行资格")?.textContent).toBe("等待前置");
   expect(button("派发给 Agent")?.disabled).toBe(true);
-  expect([...card.querySelectorAll("li")].map(({ textContent }) => textContent)).toEqual(["等待前置「核对首页文案」", "没有选择工作目录（Space）"]);
+  expect([...card.querySelectorAll("li")].map(({ textContent }) => textContent)).toEqual([
+    "等待前置「核对首页文案」",
+    "没有选择工作目录（Space）",
+  ]);
   expect(card.textContent).not.toContain("task-private-id");
   expect([...container.querySelectorAll('[role="status"]')].filter((node) => !node.textContent?.trim())).toEqual([]);
   await act(() => button("派发给 Agent")!.click());
@@ -168,14 +207,24 @@ test.each([true, false])("派发等待正文写入，只有成功时使用新输
   const writing = new Promise<TaskDto | false>((resolve) => {
     finish = resolve;
   });
-  const unregister = registerTaskDetailSession(engine, { taskId: task.id, flush: () => writing, leave: () => true, freeze: () => null });
+  const unregister = registerTaskDetailSession(engine, {
+    taskId: task.id,
+    flush: () => writing,
+    leave: () => true,
+    freeze: () => null,
+  });
   try {
     await render([]);
     await act(() => button("立即派遣")!.click());
     expect(fixture.call).not.toHaveBeenCalled();
     const latest = { ...task, version: "new", inputHash: "new-hash", inputRevision: 5 };
     await act(async () => finish(success ? latest : false));
-    if (success) expect(fixture.call).toHaveBeenCalledWith("tasks.dispatch", expect.objectContaining({ expectedVersion: "new", inputHash: "new-hash", inputRevision: 5 }), expect.anything());
+    if (success)
+      expect(fixture.call).toHaveBeenCalledWith(
+        "tasks.dispatch",
+        expect.objectContaining({ expectedVersion: "new", inputHash: "new-hash", inputRevision: 5 }),
+        expect.anything(),
+      );
     else expect(fixture.call).not.toHaveBeenCalled();
   } finally {
     unregister();
@@ -192,16 +241,33 @@ test("详情保留自身尝试和健康中心入口，不读取全局派遣资�
 });
 
 test("重试被调度只能显示排队，不能宣告 Agent 已受理", async () => {
-  await act(() => root.render(<TaskDispatchPanel task={task} zone="Asia/Taipei" rows={[{ ...receipt, state: "blocked", canRetry: true }]} runs={[]} readError={null} onOpenAgent={() => {}} />));
+  await act(() =>
+    root.render(
+      <TaskDispatchPanel
+        task={task}
+        zone="Asia/Taipei"
+        rows={[{ ...receipt, state: "blocked", canRetry: true }]}
+        runs={[]}
+        readError={null}
+        onOpenAgent={() => {}}
+      />,
+    ),
+  );
   await act(() => button("重试原输入")!.click());
-  expect(fixture.call).toHaveBeenCalledWith("tasks.dispatch.retry", expect.objectContaining({ dispatchId: receipt.dispatchId }), expect.anything());
+  expect(fixture.call).toHaveBeenCalledWith(
+    "tasks.dispatch.retry",
+    expect.objectContaining({ dispatchId: receipt.dispatchId }),
+    expect.anything(),
+  );
   expect(container.textContent).toContain("原输入已排队重试，等待 Agent 确认");
   expect(container.textContent).not.toContain("Agent 已受理");
   expect(container.querySelector("article time")?.textContent).toContain("01:00");
 });
 
 test("结束原轮次后显式派遣，仅冻结选中的评论和原产物版本", async () => {
-  fixture.call.mockImplementation(async (capability) => (capability === "vault.readFile" ? { version: "artifact-version" } : {}));
+  fixture.call.mockImplementation(async (capability) =>
+    capability === "vault.readFile" ? { version: "artifact-version" } : {},
+  );
   await render([{ ...run, state: "running", finishedAt: null }]);
   expect(button("开始新一轮")).toBeUndefined();
   await render();
@@ -220,7 +286,10 @@ test("结束原轮次后显式派遣，仅冻结选中的评论和原产物版�
         inputRevision: task.inputRevision,
         inputHash: task.inputHash,
         newRound: true,
-        context: { messageIds: ["summary"], artifacts: [{ path: "Notes/产物.txt", expectedVersion: "artifact-version" }] },
+        context: {
+          messageIds: ["summary"],
+          artifacts: [{ path: "Notes/产物.txt", expectedVersion: "artifact-version" }],
+        },
       },
     ],
   ]);
@@ -231,8 +300,20 @@ test("长外部工具的整行授权标签可勾选，并保存精确来源和�
     "capabilities.list": [{ name: "vault.info", exposed: true }],
     "mcp.catalog.list": {
       entries: [
-        { kind: "tool", sourceId: "allowed-source", upstreamIdentity: "echo", publicKey: "task_allowed__echo", selected: true },
-        { kind: "tool", sourceId: "other-source", upstreamIdentity: "echo", publicKey: "task_other__echo", selected: true },
+        {
+          kind: "tool",
+          sourceId: "allowed-source",
+          upstreamIdentity: "echo",
+          publicKey: "task_allowed__echo",
+          selected: true,
+        },
+        {
+          kind: "tool",
+          sourceId: "other-source",
+          upstreamIdentity: "echo",
+          publicKey: "task_other__echo",
+          selected: true,
+        },
       ],
     },
     "mcp.sources.list": {
@@ -268,7 +349,9 @@ test("长外部工具的整行授权标签可勾选，并保存精确来源和�
 
 test("派发活动更新任务版本后仍能撤销原工具授权", async () => {
   const current = { ...authorizedTask, version: "task-version-after-dispatch" };
-  fixture.call.mockRejectedValueOnce(new fixture.CapabilityError("VERSION_CONFLICT", "文件已被修改")).mockResolvedValueOnce(current);
+  fixture.call
+    .mockRejectedValueOnce(new fixture.CapabilityError("VERSION_CONFLICT", "文件已被修改"))
+    .mockResolvedValueOnce(current);
   await render([], authorizedTask);
   await act(async () => button("任务 MCP 授权")!.click());
   await act(async () => button("撤销任务授权")!.click());
@@ -282,22 +365,28 @@ test("派发活动更新任务版本后仍能撤销原工具授权", async () =>
 });
 
 test("撤权遇到新授权修订时提示重新核对", async () => {
-  fixture.call.mockRejectedValueOnce(new fixture.CapabilityError("VERSION_CONFLICT", "文件已被修改")).mockResolvedValueOnce({
-    ...authorizedTask,
-    version: "task-version-after-grant",
-    mcpAuthorization: { ...authorizedTask.mcpAuthorization, revision: "c4bddc59-2884-499b-9db4-f1def5ebd41e" },
-  });
+  fixture.call
+    .mockRejectedValueOnce(new fixture.CapabilityError("VERSION_CONFLICT", "文件已被修改"))
+    .mockResolvedValueOnce({
+      ...authorizedTask,
+      version: "task-version-after-grant",
+      mcpAuthorization: { ...authorizedTask.mcpAuthorization, revision: "c4bddc59-2884-499b-9db4-f1def5ebd41e" },
+    });
   await render([], authorizedTask);
   await act(async () => button("任务 MCP 授权")!.click());
   await act(async () => button("撤销任务授权")!.click());
 
   expect(fixture.call.mock.calls.map(([name]) => name)).toEqual(["tasks.mcp.authorize", "tasks.read"]);
   expect(fixture.queries.invalidateQueries).toHaveBeenCalledOnce();
-  expect(container.querySelector('dialog[open] [role="alert"]')?.textContent).toBe("任务工具授权已变化，请重新打开授权对话框核对。");
+  expect(container.querySelector('dialog[open] [role="alert"]')?.textContent).toBe(
+    "任务工具授权已变化，请重新打开授权对话框核对。",
+  );
 });
 
 test("授权已撤销时关闭对话框并刷新详情", async () => {
-  fixture.call.mockRejectedValueOnce(new fixture.CapabilityError("VERSION_CONFLICT", "文件已被修改")).mockResolvedValueOnce({ ...task, version: "task-version-after-revocation" });
+  fixture.call
+    .mockRejectedValueOnce(new fixture.CapabilityError("VERSION_CONFLICT", "文件已被修改"))
+    .mockResolvedValueOnce({ ...task, version: "task-version-after-revocation" });
   await render([], authorizedTask);
   await act(async () => button("任务 MCP 授权")!.click());
   await act(async () => button("撤销任务授权")!.click());

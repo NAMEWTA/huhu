@@ -40,7 +40,8 @@ export class TransferHandles {
     private readonly capacity = 256,
   ) {
     if (!Number.isSafeInteger(capacity) || capacity < 1) throw new RangeError("Invalid transfer capacity");
-    if (!Number.isSafeInteger(ttlMs) || ttlMs <= 0 || ttlMs > 2 ** 31 - 1) throw new RangeError("Invalid transfer handle lifetime");
+    if (!Number.isSafeInteger(ttlMs) || ttlMs <= 0 || ttlMs > 2 ** 31 - 1)
+      throw new RangeError("Invalid transfer handle lifetime");
   }
 
   issue(transfer: AuthorizedTransfer): string {
@@ -50,14 +51,22 @@ export class TransferHandles {
     signal.throwIfAborted();
     if (transfer.direction === "download") {
       if (transfer.size !== undefined && !validSize(transfer.size)) throw errors.invalidInput("下载大小无效");
-    } else if (!validSize(transfer.maxBytes) || (transfer.expectedSize !== undefined && (!validSize(transfer.expectedSize) || transfer.expectedSize > transfer.maxBytes))) {
+    } else if (
+      !validSize(transfer.maxBytes) ||
+      (transfer.expectedSize !== undefined &&
+        (!validSize(transfer.expectedSize) || transfer.expectedSize > transfer.maxBytes))
+    ) {
       throw errors.invalidInput("上传大小无效");
     }
 
     if (this.pending.size + this.active.size >= this.capacity) {
       const now = Date.now();
       for (const claim of this.pending.values()) if (claim.signal.aborted || claim.expiresAt <= now) claim.retire();
-      if (this.pending.size + this.active.size >= this.capacity) throw new HuhuError("INTERNAL", "传输句柄已满，请稍后重试", { retryable: true, details: { reason: "transfer-capacity", outcome: "rejected", retryAfterMs: 1000 } });
+      if (this.pending.size + this.active.size >= this.capacity)
+        throw new HuhuError("INTERNAL", "传输句柄已满，请稍后重试", {
+          retryable: true,
+          details: { reason: "transfer-capacity", outcome: "rejected", retryAfterMs: 1000 },
+        });
     }
     const handle = randomUUID();
     const retire = () => {

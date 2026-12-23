@@ -13,7 +13,9 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 const note = "项目/资料/中文笔记.md";
 
 async function withHost(page: Page, run: (desktop: Page, link: URL) => Promise<void>) {
-  const plugins = Object.fromEntries(["notes", "tasks", "mail", "safe", "homecli", "ssh", "automations", "versioning", "ledger"].map((id) => [id, true]));
+  const plugins = Object.fromEntries(
+    ["notes", "tasks", "mail", "safe", "homecli", "ssh", "automations", "versioning", "ledger"].map((id) => [id, true]),
+  );
   const desktop = await openApp(
     {},
     withPluginChoices(plugins, (vault) => {
@@ -54,7 +56,11 @@ test("HomeCLI 手机深链回到同一分栏，仅控制者可以使用输入条
     const location = chosen.placement!;
     const before = await read();
     const root = new URL("/homecli", link.origin);
-    const detail = new URL("/homecli/" + [space!.id, "pane", location.tab, location.leaf, chosen.sessionId].map(encodeURIComponent).join("/"), link.origin);
+    const detail = new URL(
+      "/homecli/" +
+        [space!.id, "pane", location.tab, location.leaf, chosen.sessionId].map(encodeURIComponent).join("/"),
+      link.origin,
+    );
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(root.href);
     await page
@@ -89,7 +95,9 @@ test("HomeCLI 手机深链回到同一分栏，仅控制者可以使用输入条
 
       await page.context().grantPermissions(["clipboard-read"], { origin: link.origin });
       await controls.getByRole("button", { name: "粘贴", exact: true }).click();
-      await page.getByLabel("终端输入文本").fill(process.platform === "win32" ? 'Write-Output ("中文主题" + "取回")' : "printf '\\n%s\\n' '中文主题取回'");
+      await page
+        .getByLabel("终端输入文本")
+        .fill(process.platform === "win32" ? 'Write-Output ("中文主题" + "取回")' : "printf '\\n%s\\n' '中文主题取回'");
       await page.getByRole("button", { name: "插入终端" }).click();
       const insertTrigger = controls.getByRole("button", { name: "粘贴", exact: true });
       await expect(insertTrigger).toBeFocused();
@@ -188,7 +196,8 @@ test("U16 网页任务草稿跨越横竖屏与导航断点，保存后桌面从�
     await quick.fill(original);
     await quick.press("Enter");
     await expect(quick).toHaveValue("");
-    const matches = async () => (await call<TaskDto[]>(desktop, "tasks.list", { category: "all" })).filter((item) => item.title === original);
+    const matches = async () =>
+      (await call<TaskDto[]>(desktop, "tasks.list", { category: "all" })).filter((item) => item.title === original);
     await expect.poll(matches).toHaveLength(1);
     const task = (await matches())[0]!;
     const read = () => call<TaskDto>(desktop, "tasks.read", { id: task.id });
@@ -259,11 +268,19 @@ test("T2 会话失效后按原 Key 显式恢复正文", async ({ page }) => {
     await body.fill("失效前的 T2 正文");
     await page.getByTestId("detail-close").click();
     await page.getByRole("button", { name: "继续编辑" }).click();
-    const response = await page.request.delete(new URL("/api/v1/session", link.origin).href, { headers: { origin: link.origin } });
+    const response = await page.request.delete(new URL("/api/v1/session", link.origin).href, {
+      headers: { origin: link.origin },
+    });
     expect(response.status()).toBe(204);
     await response.dispose();
     await expect(page.getByLabel("网页访问密钥", { exact: true })).toBeVisible();
-    const other = await createWebAccess(desktop, await call<{ listener: Awaited<ReturnType<typeof startLocalHost>> }>(desktop, "host.status", {}).then((s) => s.listener), "另一把 Key");
+    const other = await createWebAccess(
+      desktop,
+      await call<{ listener: Awaited<ReturnType<typeof startLocalHost>> }>(desktop, "host.status", {}).then(
+        (s) => s.listener,
+      ),
+      "另一把 Key",
+    );
     const otherLink = new URL(other.link);
     otherLink.pathname = url.pathname;
     await connectWebWorkbench(page, otherLink.href);
@@ -276,7 +293,10 @@ test("T2 会话失效后按原 Key 显式恢复正文", async ({ page }) => {
     await page.getByRole("button", { name: "核对草稿与原操作" }).click();
     await page.getByRole("button", { name: "恢复到编辑器" }).click();
     await expect(body).toContainText("失效前的 T2 正文");
-    expect(await call<TaskDto>(desktop, "tasks.read", { id: task.id })).toMatchObject({ version: task.version, body: "初始正文" });
+    expect(await call<TaskDto>(desktop, "tasks.read", { id: task.id })).toMatchObject({
+      version: task.version,
+      body: "初始正文",
+    });
   });
 });
 

@@ -135,7 +135,12 @@ type SubmitFieldUpdate = (update: (signal: AbortSignal) => Promise<unknown>) => 
 
 function isUnconfirmedWriteError(error: unknown): boolean {
   const result = error as { name?: string; details?: { outcome?: string } } | null;
-  return error instanceof TypeError || result?.name === "AbortError" || result?.name === "TimeoutError" || result?.details?.outcome === "unknown";
+  return (
+    error instanceof TypeError ||
+    result?.name === "AbortError" ||
+    result?.name === "TimeoutError" ||
+    result?.details?.outcome === "unknown"
+  );
 }
 
 function mergeText(base: string, mine: string, theirs: string): { text: string; conflicts: number } {
@@ -201,7 +206,11 @@ export class DocumentSession {
   private externalCheckSeq = 0;
   private deferredExternalCheck: { generation: number; loadSeq: number } | null = null;
   private readonly listeners = new Set<Listener>();
-  private readonly drainers = new Set<{ flush: () => void | Promise<void>; composition: EditorComposition | undefined; unsubscribe: (() => void) | undefined }>();
+  private readonly drainers = new Set<{
+    flush: () => void | Promise<void>;
+    composition: EditorComposition | undefined;
+    unsubscribe: (() => void) | undefined;
+  }>();
   private snap: SessionSnapshot;
 
   constructor(opts: SessionOptions) {
@@ -221,7 +230,9 @@ export class DocumentSession {
     const previous = this.connection;
     if (!previous || this.disposed) return;
     const draining = this.drainEditors().catch(() => undefined);
-    this.disconnectDrain = this.disconnectDrain ? Promise.all([this.disconnectDrain, draining]).then(() => undefined) : draining;
+    this.disconnectDrain = this.disconnectDrain
+      ? Promise.all([this.disconnectDrain, draining]).then(() => undefined)
+      : draining;
     const write = this.activeFileWrite;
     if (write?.submitted && !write.received) {
       this.interruptedWrite = write.submittedText === undefined ? {} : { text: write.submittedText };
@@ -269,7 +280,13 @@ export class DocumentSession {
         this.format = detectTextFormat(file.text);
         this.state = this.text === file.text ? "saved" : "dirty";
       } else if (this.interruptedWrite || this.lateWriteConflict) {
-        this.acceptReconciledDisk(file, this.interruptedWrite !== null, null, this.interruptedWrite?.text, this.interruptedWrite !== null);
+        this.acceptReconciledDisk(
+          file,
+          this.interruptedWrite !== null,
+          null,
+          this.interruptedWrite?.text,
+          this.interruptedWrite !== null,
+        );
       } else if (!this.hasUnsavedText()) {
         if (!this.matchesSavedFile(file)) this.adoptLoadedFile(file);
         this.flushError = null;
@@ -281,7 +298,14 @@ export class DocumentSession {
       this.interruptedWrite = null;
     } catch (error) {
       if (connection !== this.connection) return;
-      if (this.hasUnsavedText()) this.acceptReconciledDisk(null, this.interruptedWrite !== null, String(error), this.interruptedWrite?.text, this.interruptedWrite !== null);
+      if (this.hasUnsavedText())
+        this.acceptReconciledDisk(
+          null,
+          this.interruptedWrite !== null,
+          String(error),
+          this.interruptedWrite?.text,
+          this.interruptedWrite !== null,
+        );
       else this.flushError = String(error);
     } finally {
       if (connection === this.connection) {
@@ -333,7 +357,10 @@ export class DocumentSession {
       draft: this.draft?.content ?? null,
       format: this.format,
       hasUnsaved: this.activeFileWrite !== null || this.hasUnsavedText(),
-      writeUnconfirmed: this.activeFileWrite?.unconfirmed === true || this.interruptedWrite !== null || this.lateWriteConflict?.unconfirmed === true,
+      writeUnconfirmed:
+        this.activeFileWrite?.unconfirmed === true ||
+        this.interruptedWrite !== null ||
+        this.lateWriteConflict?.unconfirmed === true,
     };
   }
 
@@ -342,7 +369,11 @@ export class DocumentSession {
   }
 
   private hasUnsavedText(): boolean {
-    return this.interruptedWrite !== null || this.lateWriteConflict?.unknown === true || (this.savedText !== null && this.text !== this.savedText);
+    return (
+      this.interruptedWrite !== null ||
+      this.lateWriteConflict?.unknown === true ||
+      (this.savedText !== null && this.text !== this.savedText)
+    );
   }
 
   private currentDraft(): SessionDraft {
@@ -368,7 +399,14 @@ export class DocumentSession {
       }
       const content = this.currentDraft();
       const before = saved?.content;
-      if (before && before.text === content.text && before.baseVersion === content.baseVersion && before.outcome === content.outcome && before.matchesSubmitted === content.matchesSubmitted) return;
+      if (
+        before &&
+        before.text === content.text &&
+        before.baseVersion === content.baseVersion &&
+        before.outcome === content.outcome &&
+        before.matchesSubmitted === content.matchesSubmitted
+      )
+        return;
       const version = this.browserDraft.write(content);
       this.browserCheckpoint = { content, version };
       this.draftVersionForBuffer = version;
@@ -422,12 +460,17 @@ export class DocumentSession {
     return this.loadFile(expectedRevision, isCurrent, "load");
   }
 
-  private async loadFile(expectedRevision: number | undefined, isCurrent: () => boolean, reason: "load" | "discard" | "external"): Promise<boolean> {
+  private async loadFile(
+    expectedRevision: number | undefined,
+    isCurrent: () => boolean,
+    reason: "load" | "discard" | "external",
+  ): Promise<boolean> {
     const seq = ++this.loadSeq;
     const generation = this.baselineGeneration;
     const deferred = this.deferredExternalCheck;
     // 同一基线的后续后台读可以接续待核对。显式重载或删除造成的序号间隔仍使它失效。
-    if (reason === "external" && deferred?.generation === generation && deferred.loadSeq === seq - 1) deferred.loadSeq = seq;
+    if (reason === "external" && deferred?.generation === generation && deferred.loadSeq === seq - 1)
+      deferred.loadSeq = seq;
     const revision = this.revision;
     const canLoad = () => this.isBaselineCurrent(generation) && seq === this.loadSeq && isCurrent();
     const canAdopt = () => canLoad() && revision === this.revision;
@@ -458,7 +501,11 @@ export class DocumentSession {
           if (!canAdopt()) return false;
           if (reason === "external" && this.deferExternalCheckWhileComposing(generation, seq)) return false;
         }
-        if (expectedRevision !== undefined && (!canUseDraft() || expectedRevision !== this.revision || draft?.text !== this.text)) return false;
+        if (
+          expectedRevision !== undefined &&
+          (!canUseDraft() || expectedRevision !== this.revision || draft?.text !== this.text)
+        )
+          return false;
       } catch (error) {
         if (!canAdopt()) return false;
         if (this.clearDeniedBrowserDraft(error)) return false;
@@ -508,7 +555,12 @@ export class DocumentSession {
           this.draft = null;
           if (draft) {
             const { version, ...content } = draft;
-            if (discardEdits || content.text !== file.text || (content.outcome === "unknown" && !content.matchesSubmitted)) this.draft = { content, version };
+            if (
+              discardEdits ||
+              content.text !== file.text ||
+              (content.outcome === "unknown" && !content.matchesSubmitted)
+            )
+              this.draft = { content, version };
             else if (version !== undefined) this.discardKnownDraft(version);
           }
         }
@@ -565,7 +617,11 @@ export class DocumentSession {
 
   /** 注册在保存或检查未保存状态前向会话交付文本的编辑器。 */
   attachDrainer(fn: () => void | Promise<void>, composition?: EditorComposition): () => void {
-    const drainer = { flush: fn, composition, unsubscribe: composition?.onCompositionSettled(this.resumeAfterComposition) };
+    const drainer = {
+      flush: fn,
+      composition,
+      unsubscribe: composition?.onCompositionSettled(this.resumeAfterComposition),
+    };
     this.drainers.add(drainer);
     return () => {
       if (!this.drainers.delete(drainer)) return;
@@ -587,7 +643,12 @@ export class DocumentSession {
 
   // ---- 保存（串行）----
   private captureSave(): SaveSnapshot {
-    return { baselineGeneration: this.baselineGeneration, text: this.text, revision: this.revision, equivalentMarkdown: this.equivalentMarkdown };
+    return {
+      baselineGeneration: this.baselineGeneration,
+      text: this.text,
+      revision: this.revision,
+      equivalentMarkdown: this.equivalentMarkdown,
+    };
   }
 
   private beginFileWrite(write: ActiveFileWrite): void {
@@ -603,7 +664,8 @@ export class DocumentSession {
     } finally {
       if (this.activeFileWrite === write) {
         this.activeFileWrite = null;
-        if (this.state === "dirty" && this.text === this.savedText && !this.flushError && !this.lateWriteConflict) this.state = "saved";
+        if (this.state === "dirty" && this.text === this.savedText && !this.flushError && !this.lateWriteConflict)
+          this.state = "saved";
         this.emit();
       }
     }
@@ -613,7 +675,11 @@ export class DocumentSession {
     const change = write.externalChange;
     if (!change) return;
     delete write.externalChange;
-    const canCheck = () => this.isBaselineCurrent(change.generation) && change.loadSeq === this.loadSeq && !this.lateWriteConflict && !write.externalChange;
+    const canCheck = () =>
+      this.isBaselineCurrent(change.generation) &&
+      change.loadSeq === this.loadSeq &&
+      !this.lateWriteConflict &&
+      !write.externalChange;
     if (!canCheck()) return;
     let file: NoteFile;
     try {
@@ -636,7 +702,12 @@ export class DocumentSession {
     }
   }
 
-  private async doSave({ baselineGeneration, text: body, revision: rev, equivalentMarkdown }: SaveSnapshot): Promise<boolean> {
+  private async doSave({
+    baselineGeneration,
+    text: body,
+    revision: rev,
+    equivalentMarkdown,
+  }: SaveSnapshot): Promise<boolean> {
     if (!this.isBaselineCurrent(baselineGeneration) || this.lateWriteConflict) return false;
     if (this.savedText !== null && body === this.savedText) {
       if (this.state === "dirty" && this.text === this.savedText) {
@@ -666,7 +737,11 @@ export class DocumentSession {
       if (!this.isBaselineCurrent(baselineGeneration)) return false;
       outcome = "unknown";
       write.submitted = true;
-      const r = await this.request<{ version: string }>("notes.save", { path: this.id.path, text: body, expectedVersion: this.version, writeId }, { write: true });
+      const r = await this.request<{ version: string }>(
+        "notes.save",
+        { path: this.id.path, text: body, expectedVersion: this.version, writeId },
+        { write: true },
+      );
       outcome = "acknowledged";
       write.received = true;
       if (connection !== this.connection) return false;
@@ -741,24 +816,44 @@ export class DocumentSession {
       const generation = this.baselineGeneration;
       const diskRevision = this.diskRevision;
       const seq = this.loadSeq;
-      const canReconcile = () => this.isBaselineCurrent(generation) && seq === this.loadSeq && diskRevision === this.diskRevision;
+      const canReconcile = () =>
+        this.isBaselineCurrent(generation) && seq === this.loadSeq && diskRevision === this.diskRevision;
       let file: NoteFile;
       try {
         file = await this.request<NoteFile>("notes.read", { path: this.id.path });
       } catch (error) {
         if (!canReconcile()) continue;
-        this.acceptReconciledDisk(null, true, error instanceof Error ? error.message : String(error), write.submittedText, write.unconfirmed);
+        this.acceptReconciledDisk(
+          null,
+          true,
+          error instanceof Error ? error.message : String(error),
+          write.submittedText,
+          write.unconfirmed,
+        );
         return;
       }
       if (!canReconcile()) continue;
 
       const changed = !this.matchesSavedFile(file);
-      if (changed || writeUnconfirmed) this.acceptReconciledDisk(changed ? file : null, writeUnconfirmed, this.flushError, write.submittedText, write.unconfirmed);
+      if (changed || writeUnconfirmed)
+        this.acceptReconciledDisk(
+          changed ? file : null,
+          writeUnconfirmed,
+          this.flushError,
+          write.submittedText,
+          write.unconfirmed,
+        );
       return;
     }
   }
 
-  private acceptReconciledDisk(file: NoteFile | null, unknown: boolean, error: string | null, submittedText?: string, unconfirmed = false): void {
+  private acceptReconciledDisk(
+    file: NoteFile | null,
+    unknown: boolean,
+    error: string | null,
+    submittedText?: string,
+    unconfirmed = false,
+  ): void {
     const previous = this.lateWriteConflict;
     const ancestor = previous ? previous.ancestor : this.savedText;
     this.baselineGeneration++;
@@ -774,7 +869,15 @@ export class DocumentSession {
     // Whether a previous write had a missing receipt is independent of whether the baseline is safe to write.
     const missingReceipt = unconfirmed || previous?.unconfirmed === true;
     const submitted = submittedText ?? previous?.submittedText;
-    this.lateWriteConflict = unverified || this.text !== this.savedText ? { ancestor, unknown: unverified, unconfirmed: missingReceipt, ...(unverified && submitted !== undefined && { submittedText: submitted }) } : null;
+    this.lateWriteConflict =
+      unverified || this.text !== this.savedText
+        ? {
+            ancestor,
+            unknown: unverified,
+            unconfirmed: missingReceipt,
+            ...(unverified && submitted !== undefined && { submittedText: submitted }),
+          }
+        : null;
     this.state = this.lateWriteConflict ? "conflict" : "saved";
     this.flushError = error;
   }
@@ -819,7 +922,9 @@ export class DocumentSession {
   }
 
   /** 档案字段与正文共用队列。预检结束后用 submit 包住实际更新请求。 */
-  async writeFields(write: (version: string, submit: SubmitFieldUpdate, signal: AbortSignal) => Promise<unknown>): Promise<boolean> {
+  async writeFields(
+    write: (version: string, submit: SubmitFieldUpdate, signal: AbortSignal) => Promise<unknown>,
+  ): Promise<boolean> {
     if (this.reconnecting) await this.reconnecting;
     const connection = this.connection;
     if (!connection) return false;
@@ -833,7 +938,8 @@ export class DocumentSession {
     if (!isCurrent()) return false;
     const fieldSnapshot = this.captureSave();
     return this.queueSave(fieldSnapshot, async () => {
-      if (this.savedText !== null && fieldSnapshot.text !== this.savedText && !(await this.doSave(fieldSnapshot))) return false;
+      if (this.savedText !== null && fieldSnapshot.text !== this.savedText && !(await this.doSave(fieldSnapshot)))
+        return false;
       if (!isCurrent()) return false;
       const before = this.savedText ?? fieldSnapshot.text;
       const activity: ActiveFileWrite = {};
@@ -860,7 +966,8 @@ export class DocumentSession {
         if (!submitted || !isCurrent()) return false;
         const file = await this.request<NoteFile>("notes.read", { path: this.id.path });
         if (!isCurrent()) return false;
-        const merged = this.text === before ? { text: file.text, conflicts: 0 } : mergeText(before, this.text, file.text);
+        const merged =
+          this.text === before ? { text: file.text, conflicts: 0 } : mergeText(before, this.text, file.text);
         if (merged.conflicts) {
           this.state = "conflict";
           this.setError("档案已写入，仍有与磁盘版本冲突的未保存编辑");
@@ -1037,7 +1144,8 @@ export class DocumentSession {
     if (!canReopen() || (!this.activeFileWrite && !this.hasUnsavedText())) return;
     // 隐藏时的 checkpoint 已落盘。只在返回期间发生新输入时更新草稿。
     const canReloadDraft = () => canReopen() && !this.activeFileWrite && !this.lateWriteConflict;
-    if (canReloadDraft() && expectedRevision === this.revision && (await this.load(expectedRevision, canReloadDraft))) return;
+    if (canReloadDraft() && expectedRevision === this.revision && (await this.load(expectedRevision, canReloadDraft)))
+      return;
     if (canReopen()) await this.keepDraft();
   }
 
@@ -1153,7 +1261,13 @@ export class DocumentSession {
     const loadSeq = this.loadSeq;
     const diskRevision = this.diskRevision;
     const checkSeq = ++this.externalCheckSeq;
-    const canCheck = () => this.isBaselineCurrent(generation) && loadSeq === this.loadSeq && diskRevision === this.diskRevision && checkSeq === this.externalCheckSeq && !this.activeFileWrite && !this.lateWriteConflict;
+    const canCheck = () =>
+      this.isBaselineCurrent(generation) &&
+      loadSeq === this.loadSeq &&
+      diskRevision === this.diskRevision &&
+      checkSeq === this.externalCheckSeq &&
+      !this.activeFileWrite &&
+      !this.lateWriteConflict;
     let file: NoteFile;
     try {
       file = await this.request<NoteFile>("notes.read", { path: this.id.path });
@@ -1172,7 +1286,13 @@ export class DocumentSession {
   }
 
   private syncPoll(): void {
-    const want = this.connection && !this.reconnecting && this.state === "dirty" && !this.activeFileWrite && this.pollMs > 0 && !this.disposed;
+    const want =
+      this.connection &&
+      !this.reconnecting &&
+      this.state === "dirty" &&
+      !this.activeFileWrite &&
+      this.pollMs > 0 &&
+      !this.disposed;
     if (want && !this.poll) {
       this.poll = setInterval(() => {
         if (this.state !== "dirty" || this.activeFileWrite) return;
@@ -1180,7 +1300,14 @@ export class DocumentSession {
         const diskRevision = this.diskRevision;
         void this.request<NoteFile>("notes.read", { path: this.id.path })
           .then((f) => {
-            if (this.isBaselineCurrent(generation) && this.diskRevision === diskRevision && !this.activeFileWrite && this.state === "dirty" && f.version !== this.version && f.text !== this.text) {
+            if (
+              this.isBaselineCurrent(generation) &&
+              this.diskRevision === diskRevision &&
+              !this.activeFileWrite &&
+              this.state === "dirty" &&
+              f.version !== this.version &&
+              f.text !== this.text
+            ) {
               this.state = "conflict";
               this.emit();
             }
@@ -1202,7 +1329,8 @@ export class DocumentSession {
     const diskRevision = this.diskRevision;
     const seq = this.loadSeq;
     if (!pending?.unconfirmed || !this.isBaselineCurrent(generation)) return false;
-    const current = () => this.isBaselineCurrent(generation) && diskRevision === this.diskRevision && seq === this.loadSeq;
+    const current = () =>
+      this.isBaselineCurrent(generation) && diskRevision === this.diskRevision && seq === this.loadSeq;
     try {
       const file = await this.request<NoteFile>("notes.read", { path: this.id.path });
       if (!current()) return false;
@@ -1305,7 +1433,12 @@ export class DocumentSession {
     if (d.baseVersion !== this.version) this.version = d.baseVersion;
     if (d.outcome === "unknown") {
       const ancestor = this.lateWriteConflict ? this.lateWriteConflict.ancestor : this.savedText;
-      this.lateWriteConflict = { ancestor, unknown: true, unconfirmed: true, ...(d.matchesSubmitted === true && { submittedText: d.text }) };
+      this.lateWriteConflict = {
+        ancestor,
+        unknown: true,
+        unconfirmed: true,
+        ...(d.matchesSubmitted === true && { submittedText: d.text }),
+      };
       this.clearAutosave();
     }
     this.revision++;

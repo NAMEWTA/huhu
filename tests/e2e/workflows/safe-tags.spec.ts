@@ -66,7 +66,12 @@ test("保险箱操作同排，行内编辑独立于选中项，账号字段顺�
         { account: "工作室的备用账号（仅供排版与打印测试）", password: "" },
       ],
     });
-    await call("safe.entries.create", { session, expectedRevision: 1, name: "自然观察资料归档与协作平台（测试）", accounts: [{ account: "记录员", password: "" }] });
+    await call("safe.entries.create", {
+      session,
+      expectedRevision: 1,
+      name: "自然观察资料归档与协作平台（测试）",
+      accounts: [{ account: "记录员", password: "" }],
+    });
     await page.getByRole("button", { name: "手动锁定" }).click();
     await unlock(page);
     const safe = page.getByTestId("safe-module");
@@ -81,7 +86,10 @@ test("保险箱操作同排，行内编辑独立于选中项，账号字段顺�
       await expect(header.getByRole("button")).toHaveCount(3);
       const heights = await header.evaluate((node) => {
         const controls = Array.from(node.querySelectorAll("h1,button"), (el) => el.getBoundingClientRect());
-        return { sameRow: Math.max(...controls.map((r) => r.top)) < Math.min(...controls.map((r) => r.bottom)), fits: node.scrollWidth <= node.clientWidth };
+        return {
+          sameRow: Math.max(...controls.map((r) => r.top)) < Math.min(...controls.map((r) => r.bottom)),
+          fits: node.scrollWidth <= node.clientWidth,
+        };
       });
       expect(heights).toEqual({ sameRow: true, fits: true });
     };
@@ -94,12 +102,23 @@ test("保险箱操作同排，行内编辑独立于选中项，账号字段顺�
     const editor = page.getByTestId("safe-item-dialog");
     await expect(editor.getByLabel("账号（必填）")).toBeFocused();
     await editor.screenshot({ path: test.info().outputPath("add.png"), animations: "disabled" });
-    const fields = ["账号（必填）", "密码", "手机号", "邮箱", "备注"].map((name) => editor.getByLabel(name, { exact: true }));
-    for (const field of [fields[1]!, editor.getByRole("button", { name: "显示密码" }), editor.getByRole("button", { name: "生成随机密码" }), ...fields.slice(2)]) {
+    const fields = ["账号（必填）", "密码", "手机号", "邮箱", "备注"].map((name) =>
+      editor.getByLabel(name, { exact: true }),
+    );
+    for (const field of [
+      fields[1]!,
+      editor.getByRole("button", { name: "显示密码" }),
+      editor.getByRole("button", { name: "生成随机密码" }),
+      ...fields.slice(2),
+    ]) {
       await page.keyboard.press("Tab");
       await expect(field).toBeFocused();
     }
-    const [login, password, phone, email, note] = await Promise.all(fields.map((field) => field.evaluate((el) => el.getBoundingClientRect().toJSON() as { x: number; y: number; width: number })));
+    const [login, password, phone, email, note] = await Promise.all(
+      fields.map((field) =>
+        field.evaluate((el) => el.getBoundingClientRect().toJSON() as { x: number; y: number; width: number }),
+      ),
+    );
     expect(login!.y).toBe(password!.y);
     expect(phone!.y).toBe(email!.y);
     expect(phone!.y).toBeGreaterThan(login!.y);
@@ -155,7 +174,8 @@ test("保险箱操作同排，行内编辑独立于选中项，账号字段顺�
     const y = box.y + box.height / 2;
     const x = box.x + box.width * 0.8;
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-    for (const dx of [10, 35, 65, 100]) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - dx, y }] });
+    for (const dx of [10, 35, 65, 100])
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - dx, y }] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect(actions).toHaveAttribute("data-open", "");
     await expect(actions.getByRole("button", { name: "收起 editor@example.test 的删除操作" })).toBeVisible();
@@ -295,7 +315,10 @@ test("保险箱标签：复用、随条目保存、改名变色、冲突和解�
     await expect(row("合成条目甲")).toContainText(extra);
     const call = await desktopCall(page);
     const session = await call<{ instanceId: string; generation: number }>("safe.status");
-    const { entries: details } = await call<{ entries: Array<{ tagIds: string[]; accounts: unknown[] }> }>("safe.entries.summaryList", { session });
+    const { entries: details } = await call<{ entries: Array<{ tagIds: string[]; accounts: unknown[] }> }>(
+      "safe.entries.summaryList",
+      { session },
+    );
     expect(JSON.stringify(details).includes(secretWord)).toBe(false);
     expect(details.map((entry) => entry.tagIds.length).sort()).toEqual([0, 1]);
     expect(details.map((entry) => entry.accounts.length)).toEqual([1, 1]);
@@ -374,7 +397,9 @@ test("保险箱复制所选账号，连续复制不误清，剪贴板拒绝有�
     await expect(countdown).toHaveText(/将在 (?:2\d|30) 秒后/);
     // The first 30-second deadline has now passed, while the second copy still has time left.
     await expect(countdown).toHaveText(/将在 [4-8] 秒后/, { timeout: 28_000 });
-    expect(await app.evaluate(async ({ clipboard }) => (await clipboard.readText()) === "synthetic-second-clipboard-value")).toBe(true);
+    expect(
+      await app.evaluate(async ({ clipboard }) => (await clipboard.readText()) === "synthetic-second-clipboard-value"),
+    ).toBe(true);
     await page.getByTestId("safe-account-row").filter({ hasText: "第三账号" }).click();
     await app.evaluate(({ clipboard }) => {
       const write = clipboard.writeText;
@@ -407,7 +432,8 @@ test("保险箱复制所选账号，连续复制不误清，剪贴板拒绝有�
         return writes;
       };
     }, sentinel);
-    const hasSentinel = () => app.evaluate(async ({ clipboard }, text) => (await clipboard.readText()) === text, sentinel);
+    const hasSentinel = () =>
+      app.evaluate(async ({ clipboard }, text) => (await clipboard.readText()) === text, sentinel);
     await expect.poll(hasSentinel).toBe(true);
     let responseReady: boolean | undefined;
     const release = Promise.withResolvers<void>();
@@ -435,7 +461,9 @@ test("保险箱复制所选账号，连续复制不误清，剪贴板拒绝有�
       release.resolve();
     }
     await finished.promise;
-    expect(await app.evaluate(({ clipboard }) => (clipboard as typeof clipboard & ClipboardFixture).stopObservingWrites!())).toBe(0);
+    expect(
+      await app.evaluate(({ clipboard }) => (clipboard as typeof clipboard & ClipboardFixture).stopObservingWrites!()),
+    ).toBe(0);
     expect(await hasSentinel(), "延迟回复放行后，剪贴板应保持原样").toBe(true);
   } finally {
     await app
@@ -456,18 +484,42 @@ test("保险箱标签：多标签交集、账号命中、无标签及锁定清�
     await setup(page);
     const call = await desktopCall(page);
     const session = await call<{ instanceId: string; generation: number }>("safe.status");
-    const a = await call<{ tagId: string }>("safe.tags.create", { session, expectedRevision: 0, name: shared, color: "blue" });
-    const b = await call<{ tagId: string }>("safe.tags.create", { session, expectedRevision: 1, name: extra, color: "green" });
+    const a = await call<{ tagId: string }>("safe.tags.create", {
+      session,
+      expectedRevision: 0,
+      name: shared,
+      color: "blue",
+    });
+    const b = await call<{ tagId: string }>("safe.tags.create", {
+      session,
+      expectedRevision: 1,
+      name: extra,
+      color: "green",
+    });
     await call("safe.entries.create", {
       session,
       expectedRevision: 2,
       name: "两个标签",
       url: "https://url-marker5c61.example.test",
       tagIds: [a.tagId, b.tagId],
-      accounts: [{ account: "同名账号" }, { account: "同名账号", email: privateEmail, phone: "0012561", note: privateNote, password: secretWord }],
+      accounts: [
+        { account: "同名账号" },
+        { account: "同名账号", email: privateEmail, phone: "0012561", note: privateNote, password: secretWord },
+      ],
     });
-    await call("safe.entries.create", { session, expectedRevision: 3, name: "一个标签", tagIds: [a.tagId], accounts: [{ account: "一个" }] });
-    await call("safe.entries.create", { session, expectedRevision: 4, name: "没有标签", accounts: [{ account: "无" }] });
+    await call("safe.entries.create", {
+      session,
+      expectedRevision: 3,
+      name: "一个标签",
+      tagIds: [a.tagId],
+      accounts: [{ account: "一个" }],
+    });
+    await call("safe.entries.create", {
+      session,
+      expectedRevision: 4,
+      name: "没有标签",
+      accounts: [{ account: "无" }],
+    });
     await page.getByRole("button", { name: "手动锁定" }).click();
     await unlock(page);
 
@@ -483,7 +535,9 @@ test("保险箱标签：多标签交集、账号命中、无标签及锁定清�
     await expect(rows).toHaveCount(2);
     await second.press("Enter");
     await expect(rows).toHaveCount(1);
-    const selectedAccount = page.getByTestId("safe-accounts").locator('[data-testid="safe-account-row"][aria-pressed="true"]');
+    const selectedAccount = page
+      .getByTestId("safe-accounts")
+      .locator('[data-testid="safe-account-row"][aria-pressed="true"]');
     for (const query of [privateEmail, privateNote, "0012561"]) {
       await search.fill(query);
       await expect(rows).toContainText("命中账号 · 2. 同名账号");
@@ -565,7 +619,12 @@ test("保险箱条目行：直接删除先确认，取消保留条目，确认�
     await setup(page);
     const call = await desktopCall(page);
     const session = await call<{ instanceId: string; generation: number }>("safe.status");
-    await call("safe.entries.create", { session, expectedRevision: 0, name: "待删除条目", accounts: [{ account: "唯一账号", password: secretWord }] });
+    await call("safe.entries.create", {
+      session,
+      expectedRevision: 0,
+      name: "待删除条目",
+      accounts: [{ account: "唯一账号", password: secretWord }],
+    });
     await page.getByRole("button", { name: "手动锁定" }).click();
     await unlock(page);
     const rows = page.getByTestId("safe-item");
@@ -648,10 +707,17 @@ async function verifyLeaveLock(disableWhileLeaving: boolean) {
           if (!document.querySelector('.shell-page-surface > [data-pane="home"][data-layer="active"]')) return;
           observer.disconnect();
           const text = document.body.textContent ?? "";
-          document.documentElement.dataset["safeExitRedacted"] = String(!document.querySelector('[data-pane="safe"]') && secrets.every((secret) => !text.includes(secret)));
+          document.documentElement.dataset["safeExitRedacted"] = String(
+            !document.querySelector('[data-pane="safe"]') && secrets.every((secret) => !text.includes(secret)),
+          );
           (button as HTMLElement).click();
         });
-        observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-layer"] });
+        observer.observe(document.body, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          attributeFilter: ["data-layer"],
+        });
       },
       [secretWord, privateNote],
     );
@@ -762,7 +828,11 @@ test("保险箱改密校验与回读，在工作台使用全局命令锁定", as
     await page.keyboard.press("ControlOrMeta+k");
     const palette = page.getByTestId("command-palette");
     await palette.getByRole("combobox").fill("立即锁定保险箱");
-    await page.getByRole("listbox", { name: "搜索结果" }).getByRole("option").filter({ hasText: "立即锁定保险箱" }).click();
+    await page
+      .getByRole("listbox", { name: "搜索结果" })
+      .getByRole("option")
+      .filter({ hasText: "立即锁定保险箱" })
+      .click();
     await expect.poll(() => call("safe.status")).toMatchObject({ locked: true });
     await page.getByRole("button", { name: "保险箱", exact: true }).first().click();
     const unlockInput = page.getByTestId("safe-locked").getByLabel("主密码", { exact: true });
@@ -849,7 +919,10 @@ test("J14 追加移除、网址校验、第二账号三种密码处理与相邻�
 
     await accounts.nth(1).press("Enter");
     await expect(accounts.nth(1)).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByTestId("safe-account-swipe-row").nth(1).locator(".hu-swipe-row-face")).toHaveCSS("box-shadow", /inset/);
+    await expect(page.getByTestId("safe-account-swipe-row").nth(1).locator(".hu-swipe-row-face")).toHaveCSS(
+      "box-shadow",
+      /inset/,
+    );
     await expect(accounts.nth(2)).toHaveAttribute("aria-pressed", "false");
     await expect(detail.getByRole("button", { name: "复制备注" })).toBeVisible();
     await edit.click();

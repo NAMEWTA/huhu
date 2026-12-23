@@ -8,7 +8,10 @@ export async function fetchExternalLinkPreview(input: unknown) {
   try {
     // The guarded request also has its own deadline, which covers every HTTP hop
     // and body read. Race DNS resolution as well because lookup cannot be cancelled.
-    const result = await Promise.race([guardedFetch(input), delay(DEFAULT_TIMEOUT_MS, null, { signal: timer.signal, ref: false })]);
+    const result = await Promise.race([
+      guardedFetch(input),
+      delay(DEFAULT_TIMEOUT_MS, null, { signal: timer.signal, ref: false }),
+    ]);
     if (result === null) return { ok: false, reason: "timeout" };
     if (!result.ok) return result;
     const { title, description, siteName } = extractHtmlMetadata(new TextDecoder().decode(result.body));

@@ -2,7 +2,14 @@ import { fillDate } from "../helpers/date-fields.js";
 import { enterMotionModule } from "../helpers/ux-motion-journeys.js";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { TASK_AUTOMATION_ACTIONS, type Occurrence, type PlanDraft, type PlanMutationResultSchema, type PlanRef, type TaskDto } from "../../../packages/contracts/src/index.js";
+import {
+  TASK_AUTOMATION_ACTIONS,
+  type Occurrence,
+  type PlanDraft,
+  type PlanMutationResultSchema,
+  type PlanRef,
+  type TaskDto,
+} from "../../../packages/contracts/src/index.js";
 import type { TaskAutomationReceiptView } from "../../../plugins/tasks/src/engine/automation-runs.js";
 import type { z } from "zod";
 import { openApp } from "../helpers/launch.js";
@@ -15,25 +22,39 @@ const actions = TASK_AUTOMATION_ACTIONS;
 const future = () => new Date(Date.now() + 4_000).toISOString();
 const once = (at: string) => ({ kind: "once", at }) as const;
 const taskTarget = (task: TaskDto) => ({ kind: "task", id: task.id });
-const draft = (actionId: string, target: PlanDraft["target"], at: string, params: PlanDraft["params"] = {}): PlanDraft => ({
+const draft = (
+  actionId: string,
+  target: PlanDraft["target"],
+  at: string,
+  params: PlanDraft["params"] = {},
+): PlanDraft => ({
   actionId,
   target,
   trigger: once(at),
   params,
   intent: "enabled",
 });
-const createPlan = (call: Call, plan: PlanDraft, intentId = randomUUID()) => call<Mutation>("automations.plans.createUser", { ...plan, intentId });
+const createPlan = (call: Call, plan: PlanDraft, intentId = randomUUID()) =>
+  call<Mutation>("automations.plans.createUser", { ...plan, intentId });
 function saved(result: Mutation) {
   expect(result.outcome).toBe("completed");
   if (result.outcome !== "completed") throw new Error(JSON.stringify(result));
   return result.plan;
 }
-const history = async (call: Call, plan: PlanRef) => (await call<{ occurrences: Occurrence[] }>("automations.plans.history", { planId: plan.planId, limit: 10 })).occurrences;
-const receipt = (call: Call, operationRef: string) => call<TaskReceipt | null>("tasks.automation.receipt", { operationRef });
+const history = async (call: Call, plan: PlanRef) =>
+  (await call<{ occurrences: Occurrence[] }>("automations.plans.history", { planId: plan.planId, limit: 10 }))
+    .occurrences;
+const receipt = (call: Call, operationRef: string) =>
+  call<TaskReceipt | null>("tasks.automation.receipt", { operationRef });
 
 async function agent(call: Call, title: string) {
   const [workspace] = await call<{ id: string }[]>("homecli.workspaces.local.list");
-  return call<TaskDto>("tasks.create", { title, type: "agent", body: "用工作区内的原生会话执行夹具", execution: { spaceId: workspace!.id, provider: "codex", target: { mode: "new" } } });
+  return call<TaskDto>("tasks.create", {
+    title,
+    type: "agent",
+    body: "用工作区内的原生会话执行夹具",
+    execution: { spaceId: workspace!.id, provider: "codex", target: { mode: "new" } },
+  });
 }
 
 test("完成的 To Do 不提醒", async () => {
@@ -45,7 +66,11 @@ test("完成的 To Do 不提醒", async () => {
     const due = future();
     const plan = saved(await createPlan(call, draft(actions.reminder, taskTarget(task), due)));
     await call("tasks.setStatus", { id: task.id, expectedVersion: task.version, status: "completed" });
-    await expect.poll(() => history(call, plan), { timeout: 12_000 }).toMatchObject([{ timing: { trigger: "scheduled", scheduledFor: due }, state: "skipped", reason: "task-completed" }]);
+    await expect
+      .poll(() => history(call, plan), { timeout: 12_000 })
+      .toMatchObject([
+        { timing: { trigger: "scheduled", scheduledFor: due }, state: "skipped", reason: "task-completed" },
+      ]);
     expect(await call("notifications.list")).toEqual([]);
   } finally {
     await desktop.close();
@@ -58,12 +83,18 @@ test("模板两次发生各建一单，重传沿原任务", async () => {
     () => ({ result: "模板派遣夹具已执行" }),
     async ({ call }) => {
       const template = await agent(call, "重复计划模板");
-      const { plans } = await call<{ plans: Array<{ target: PlanDraft["target"] }> }>("automations.plans.list", { sourcePlugin: "tasks", managementKind: "builtin", limit: 10 });
+      const { plans } = await call<{ plans: Array<{ target: PlanDraft["target"] }> }>("automations.plans.list", {
+        sourcePlugin: "tasks",
+        managementKind: "builtin",
+        limit: 10,
+      });
       const due = future();
       const firstDraft = draft(actions.template, plans[0]!.target, due, { template: taskTarget(template) });
       const intentId = randomUUID();
       const plan = saved(await createPlan(call, firstDraft, intentId));
-      await expect.poll(() => history(call, plan), { timeout: 12_000 }).toMatchObject([{ timing: { scheduledFor: due } }]);
+      await expect
+        .poll(() => history(call, plan), { timeout: 12_000 })
+        .toMatchObject([{ timing: { scheduledFor: due } }]);
       const [first] = await history(call, plan);
       await expect
         .poll(() => receipt(call, first!.operationRef), { timeout: 35_000 })
@@ -93,7 +124,9 @@ test("模板两次发生各建一单，重传沿原任务", async () => {
       const after = (await receipt(call, second!.operationRef))!.executions[0]!.receipt;
       expect(after.taskId).not.toBe(before.taskId);
       expect((await receipt(call, first!.operationRef))!.executions[0]!.receipt.dispatchId).toBe(before.dispatchId);
-      expect((await call<TaskDto[]>("tasks.list")).map(({ id }) => id).sort()).toEqual([template.id, before.taskId, after.taskId].sort());
+      expect((await call<TaskDto[]>("tasks.list")).map(({ id }) => id).sort()).toEqual(
+        [template.id, before.taskId, after.taskId].sort(),
+      );
     },
   );
 });
@@ -111,10 +144,21 @@ test("跟进从原受理回读", async () => {
         .poll(() => receipt(call, occurrence!.operationRef), { timeout: 35_000 })
         .toMatchObject({
           kind: "follow-up",
-          executions: [{ receipt: { taskId: task.id, runId: expect.any(String), dispatchId: expect.any(String), session: { id: expect.any(String) } } }],
+          executions: [
+            {
+              receipt: {
+                taskId: task.id,
+                runId: expect.any(String),
+                dispatchId: expect.any(String),
+                session: { id: expect.any(String) },
+              },
+            },
+          ],
         });
       const original = (await receipt(call, occurrence!.operationRef))!.executions[0]!.receipt;
-      expect(await call("tasks.dispatch.list", { taskId: task.id })).toMatchObject([{ dispatchId: original.dispatchId, runId: original.runId }]);
+      expect(await call("tasks.dispatch.list", { taskId: task.id })).toMatchObject([
+        { dispatchId: original.dispatchId, runId: original.runId },
+      ]);
       expect(await history(call, plan)).toHaveLength(1);
       expect((await call<TaskDto[]>("tasks.list")).map(({ id }) => id)).toEqual([task.id]);
     },
@@ -143,7 +187,9 @@ test("任务提醒改期与中心同步", async () => {
     await expect(row).toContainText("每周");
     await expect(row).toContainText("14:35");
     await expect(row).not.toHaveAttribute("data-plan-revision", plan.revision);
-    const current = await call<{ revision: string; scheduleSummary: string }>("automations.plans.read", { planId: plan.planId });
+    const current = await call<{ revision: string; scheduleSummary: string }>("automations.plans.read", {
+      planId: plan.planId,
+    });
     expect(current.scheduleSummary).toContain("每周");
     expect(current.scheduleSummary).toContain("14:35");
     await expect(row).toHaveAttribute("data-plan-revision", current.revision);

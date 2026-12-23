@@ -47,7 +47,15 @@ test("邮件 AI 仅使用当次确认，拒绝重放、换 Vault 和旧目的地
     },
   ];
 
-  async function call(capability: string, input: unknown = {}, { client = engine, token = client.rendererToken, signal }: { client?: RunningEngine; token?: string; signal?: AbortSignal } = {}) {
+  async function call(
+    capability: string,
+    input: unknown = {},
+    {
+      client = engine,
+      token = client.rendererToken,
+      signal,
+    }: { client?: RunningEngine; token?: string; signal?: AbortSignal } = {},
+  ) {
     const response = await fetch(`http://127.0.0.1:${client.port}/api/v1/call`, {
       method: "POST",
       headers: {
@@ -135,7 +143,9 @@ test("邮件 AI 仅使用当次确认，拒绝重放、换 Vault 和旧目的地
       moduleCredentialProtection,
     });
     expect(restored.vault.id).toBe(engine.vault.id);
-    expect(await call(chat, { ...input, approvalId: next.approvalId }, { client: restored })).toMatchObject({ ok: false });
+    expect(await call(chat, { ...input, approvalId: next.approvalId }, { client: restored })).toMatchObject({
+      ok: false,
+    });
     expect(first.requests).toHaveLength(2);
 
     const replacement = await data<{ revision: string }>(save, {
@@ -152,7 +162,11 @@ test("邮件 AI 仅使用当次确认，拒绝重放、换 Vault 和旧目的地
     const question = " Which task is described? ";
     second.behavior.wait = hold.promise;
     const controller = new AbortController();
-    const waiting = call(chat, { ...input, approvalId: ready.approvalId, mode: "chat", question }, { signal: controller.signal });
+    const waiting = call(
+      chat,
+      { ...input, approvalId: ready.approvalId, mode: "chat", question },
+      { signal: controller.signal },
+    );
     const canceled = expect(waiting).rejects.toMatchObject({
       name: "AbortError",
     });

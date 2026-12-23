@@ -9,12 +9,42 @@ import ts from "typescript";
 
 const files = execSync("git ls-files -co --exclude-standard", { encoding: "utf8" })
   .split("\n")
-  .filter((f) => f && fs.existsSync(f) && !f.startsWith(".agents/") && !f.startsWith("temp/") && !f.includes("node_modules") && !f.startsWith("packages/editor/src/vendor/open-knowledge/") && f !== "packages/editor/src/ok/ok-globals.css");
+  .filter(
+    (f) =>
+      f &&
+      fs.existsSync(f) &&
+      !f.startsWith(".agents/") &&
+      !f.startsWith("temp/") &&
+      !f.includes("node_modules") &&
+      !f.startsWith("packages/editor/src/vendor/open-knowledge/") &&
+      f !== "packages/editor/src/ok/ok-globals.css",
+  );
 const errors = [];
-if (files.includes("packages/ui/src/styles/shared.css")) errors.push("packages/ui/src/styles/shared.css 不应存在：共享样式按组件拆在 components/ 下");
-const ownerOfCss = (f) => (f.startsWith("plugins/") ? f.split("/")[1] : f.startsWith("packages/workbench/") ? "workbench" : f.startsWith("packages/editor/") ? "editor" : f.startsWith("packages/ui/") ? "ui" : null);
-const ownerOfSrc = (f) => (f.startsWith("plugins/") ? f.split("/")[1] : f.startsWith("packages/") ? f.split("/")[1] : f.startsWith("apps/") ? "workbench" : null);
-const exceptions = new Set(fs.existsSync("scripts/css-ownership-exceptions.json") ? JSON.parse(fs.readFileSync("scripts/css-ownership-exceptions.json", "utf8")).classes : []);
+if (files.includes("packages/ui/src/styles/shared.css"))
+  errors.push("packages/ui/src/styles/shared.css 不应存在：共享样式按组件拆在 components/ 下");
+const ownerOfCss = (f) =>
+  f.startsWith("plugins/")
+    ? f.split("/")[1]
+    : f.startsWith("packages/workbench/")
+      ? "workbench"
+      : f.startsWith("packages/editor/")
+        ? "editor"
+        : f.startsWith("packages/ui/")
+          ? "ui"
+          : null;
+const ownerOfSrc = (f) =>
+  f.startsWith("plugins/")
+    ? f.split("/")[1]
+    : f.startsWith("packages/")
+      ? f.split("/")[1]
+      : f.startsWith("apps/")
+        ? "workbench"
+        : null;
+const exceptions = new Set(
+  fs.existsSync("scripts/css-ownership-exceptions.json")
+    ? JSON.parse(fs.readFileSync("scripts/css-ownership-exceptions.json", "utf8")).classes
+    : [],
+);
 
 const defined = new Map(); // class -> Set(owner)
 for (const f of files.filter((x) => x.endsWith(".css") && !x.includes("generated"))) {
@@ -31,12 +61,30 @@ for (const f of files.filter((x) => x.endsWith(".css") && !x.includes("generated
     ).processSync(r.selector);
   });
 }
-const isStr = (n) => ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n);
+const isStr = (n) =>
+  ts.isStringLiteral(n) ||
+  ts.isNoSubstitutionTemplateLiteral(n) ||
+  ts.isTemplateHead(n) ||
+  ts.isTemplateMiddle(n) ||
+  ts.isTemplateTail(n);
 const users = new Map(); // class -> Set(owner)
-for (const f of files.filter((x) => /\.tsx?$/.test(x) && !x.endsWith(".d.ts") && !x.startsWith("tests/") && !/\/test\//.test(x) && !x.includes("/vendor/"))) {
+for (const f of files.filter(
+  (x) =>
+    /\.tsx?$/.test(x) &&
+    !x.endsWith(".d.ts") &&
+    !x.startsWith("tests/") &&
+    !/\/test\//.test(x) &&
+    !x.includes("/vendor/"),
+)) {
   const o = ownerOfSrc(f);
   if (!o) continue;
-  const sf = ts.createSourceFile(f, fs.readFileSync(f, "utf8"), ts.ScriptTarget.Latest, true, f.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const sf = ts.createSourceFile(
+    f,
+    fs.readFileSync(f, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    f.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
   const walk = (n) => {
     if (isStr(n))
       for (const t of n.text.split(/\s+/))
@@ -53,7 +101,10 @@ for (const [c, owners] of defined) {
   if (cssOwners.includes("ui") || exceptions.has(c)) continue;
   const u = [...(users.get(c) ?? [])].filter((x) => x !== "ui");
   const foreign = u.filter((x) => !cssOwners.includes(x));
-  if (foreign.length) errors.push(`类 .${c} 定义在 ${cssOwners.join("+")} 的样式里，却被 ${foreign.join("、")} 使用；多个包共用的类应放进 packages/ui 的共享样式（或登记到 scripts/css-ownership-exceptions.json）`);
+  if (foreign.length)
+    errors.push(
+      `类 .${c} 定义在 ${cssOwners.join("+")} 的样式里，却被 ${foreign.join("、")} 使用；多个包共用的类应放进 packages/ui 的共享样式（或登记到 scripts/css-ownership-exceptions.json）`,
+    );
 }
 if (errors.length) {
   console.error(`check-css-ownership：${errors.length} 处问题`);

@@ -7,24 +7,55 @@ import { browserBinary, desktopCall, localWebLink, sshSetting, sshSidebar } from
 
 const imports = [
   ["openssh", "config", "Host openssh\n HostName openssh.invalid\n User fixture\n Port 2222"],
-  ["putty", "putty.reg", 'Windows Registry Editor Version 5.00\n[HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions\\putty]\n"HostName"="fixture@putty.invalid"\n"Protocol"="ssh"\n"PortNumber"=dword:000008ae'],
-  ["xshell", "xshell.xsh", "[CONNECTION]\nHost=xshell.invalid\nPort=2222\nProtocol=SSH2\n[CONNECTION:AUTHENTICATION]\nUserName=fixture"],
-  ["mobaxterm", "sessions.mxtsessions", "[Bookmarks_1]\nSubRep=Fixtures\\Moba\nmobaxterm=#109#0%mobaxterm.invalid%2222%fixture", "Fixtures / Moba"],
-  ["windterm", "user.sessions", '[{"session.label":"windterm","session.group":"Fixtures/Wind","session.target":"fixture@windterm.invalid","session.port":2222,"session.protocol":"SSH"}]', "Fixtures / Wind"],
+  [
+    "putty",
+    "putty.reg",
+    'Windows Registry Editor Version 5.00\n[HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions\\putty]\n"HostName"="fixture@putty.invalid"\n"Protocol"="ssh"\n"PortNumber"=dword:000008ae',
+  ],
+  [
+    "xshell",
+    "xshell.xsh",
+    "[CONNECTION]\nHost=xshell.invalid\nPort=2222\nProtocol=SSH2\n[CONNECTION:AUTHENTICATION]\nUserName=fixture",
+  ],
+  [
+    "mobaxterm",
+    "sessions.mxtsessions",
+    "[Bookmarks_1]\nSubRep=Fixtures\\Moba\nmobaxterm=#109#0%mobaxterm.invalid%2222%fixture",
+    "Fixtures / Moba",
+  ],
+  [
+    "windterm",
+    "user.sessions",
+    '[{"session.label":"windterm","session.group":"Fixtures/Wind","session.target":"fixture@windterm.invalid","session.port":2222,"session.protocol":"SSH"}]',
+    "Fixtures / Wind",
+  ],
   [
     "electerm",
     "bookmarks.json",
     JSON.stringify({
-      bookmarks: [{ id: "bm", title: "electerm", host: "electerm.invalid", port: "2222", username: "fixture", type: "ssh" }],
+      bookmarks: [
+        { id: "bm", title: "electerm", host: "electerm.invalid", port: "2222", username: "fixture", type: "ssh" },
+      ],
       bookmarkGroups: [{ id: "root", title: "Electerm fixtures", bookmarkIds: ["bm"] }],
     }),
     "Electerm fixtures",
   ],
-  ["netcatty", "hosts.csv", "Groups,Label,Hostname/IP,Protocol,Port,Username\nFixtures/Cat,netcatty,netcatty.invalid,SSH2,2222,fixture", "Fixtures / Cat"],
+  [
+    "netcatty",
+    "hosts.csv",
+    "Groups,Label,Hostname/IP,Protocol,Port,Username\nFixtures/Cat,netcatty,netcatty.invalid,SSH2,2222,fixture",
+    "Fixtures / Cat",
+  ],
   [
     "securecrt",
     "securecrt.ini",
-    Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('S:"Protocol Name"=SSH2\nS:"Hostname"=securecrt.invalid\nS:"Username"=fixture\nD:"[SSH2] Port"=000008ae\nS:"Password V2"=synthetic-ciphertext', "utf16le")]),
+    Buffer.concat([
+      Buffer.from([0xff, 0xfe]),
+      Buffer.from(
+        'S:"Protocol Name"=SSH2\nS:"Hostname"=securecrt.invalid\nS:"Username"=fixture\nD:"[SSH2] Port"=000008ae\nS:"Password V2"=synthetic-ciphertext',
+        "utf16le",
+      ),
+    ]),
   ],
 ] as const;
 
@@ -65,20 +96,31 @@ async function preview(page: Page, format: string, file: string) {
 }
 
 type SavedHost = { id: string; name: string; host: string; user: string; port: number };
-type Directory = { groups: { groupId: string; parentId: string | null; name: string }[]; hosts: { hostId: string; groupId: string | null }[] };
+type Directory = {
+  groups: { groupId: string; parentId: string | null; name: string }[];
+  hosts: { hostId: string; groupId: string | null }[];
+};
 
 test("H3.4 OpenSSH 同步预览双向差异并保留命令文本", async () => {
   const { app, page, vault, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await openSsh(page);
     const profile = { name: "Sync fixture", host: "sync.invalid", port: 22, user: "fixture", authKind: "agent" };
-    const saved = await desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", { ...profile, expectedRevision: null });
-    const list = () => desktopCall<Array<SavedHost & { revision: string; keepaliveIntervalSec?: number }>>(page, "ssh.hosts.list");
+    const saved = await desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", {
+      ...profile,
+      expectedRevision: null,
+    });
+    const list = () =>
+      desktopCall<Array<SavedHost & { revision: string; keepaliveIntervalSec?: number }>>(page, "ssh.hosts.list");
     const file = path.join(vault, "ssh-config-fixture");
-    const text = (interval: number) => `Host sync-target\n    ServerAliveInterval ${interval}\nHost unrelated\n    ProxyCommand fixture-do-not-execute %h %p\n`;
+    const text = (interval: number) =>
+      `Host sync-target\n    ServerAliveInterval ${interval}\nHost unrelated\n    ProxyCommand fixture-do-not-execute %h %p\n`;
     writeFileSync(file, text(30));
     await app.evaluate(({ dialog }, selected) => {
-      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [selected] })) as typeof dialog.showOpenDialog;
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [selected],
+      })) as typeof dialog.showOpenDialog;
     }, file);
     await sshSetting(page, "跳板路由");
     await page.getByRole("button", { name: "OpenSSH 配置同步", exact: true }).click();
@@ -97,7 +139,12 @@ test("H3.4 OpenSSH 同步预览双向差异并保留命令文本", async () => {
     expect(applied.keepaliveIntervalSec).toBe(30);
 
     writeFileSync(file, text(40));
-    await desktopCall(page, "ssh.hosts.configure", { ...profile, hostId: saved.hostId, expectedRevision: applied.revision, keepaliveIntervalSec: 60 });
+    await desktopCall(page, "ssh.hosts.configure", {
+      ...profile,
+      hostId: saved.hostId,
+      expectedRevision: applied.revision,
+      keepaliveIntervalSec: 60,
+    });
     await inspect.click();
     await expect(interval).toContainText("两侧均有修改");
     await expect(interval.getByText("40", { exact: true })).toBeVisible();
@@ -149,7 +196,16 @@ test("SSH 文件选择、八种格式映射、写入和重新打开目录", asyn
     const before = await desktopCall<SavedHost[]>(page, "ssh.hosts.list");
     const directory = await desktopCall<Directory>(page, "ssh.hosts.directory");
     expect(before).toHaveLength(imports.length);
-    for (const [format] of imports) expect(before).toContainEqual(expect.objectContaining({ id: expect.stringMatching(/^host-owned-/), name: format, host: `${format}.invalid`, user: "fixture", port: 2222 }));
+    for (const [format] of imports)
+      expect(before).toContainEqual(
+        expect.objectContaining({
+          id: expect.stringMatching(/^host-owned-/),
+          name: format,
+          host: `${format}.invalid`,
+          user: "fixture",
+          port: 2222,
+        }),
+      );
     expect(new Set(directory.hosts.map(({ hostId }) => hostId))).toEqual(new Set(before.map(({ id }) => id)));
     await nav(page).click();
     await page.reload();
@@ -178,7 +234,14 @@ test("SSH 取消零写入、过期重新预览、冲突处理和相同主机身�
   try {
     await openSsh(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(960, 600));
-    const saved = await desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", { name: "Mirror", host: "mirror.invalid", port: 22, user: "fixture", authKind: "agent", expectedRevision: null });
+    const saved = await desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", {
+      name: "Mirror",
+      host: "mirror.invalid",
+      port: 22,
+      user: "fixture",
+      authKind: "agent",
+      expectedRevision: null,
+    });
     const existing = (await desktopCall<SavedHost[]>(page, "ssh.hosts.list")).find((host) => host.id === saved.hostId);
     expect(existing).toBeDefined();
     const initial = await desktopCall(page, "ssh.hosts.directory");
@@ -217,7 +280,14 @@ test("SSH 取消零写入、过期重新预览、冲突处理和相同主机身�
     expect(await desktopCall(page, "ssh.hosts.directory")).toEqual(initial);
 
     await preview(page, "netcatty", file);
-    await desktopCall(page, "ssh.hosts.configure", { name: "Concurrent", host: "concurrent.invalid", port: 22, user: "fixture", authKind: "agent", expectedRevision: null });
+    await desktopCall(page, "ssh.hosts.configure", {
+      name: "Concurrent",
+      host: "concurrent.invalid",
+      port: 22,
+      user: "fixture",
+      authKind: "agent",
+      expectedRevision: null,
+    });
     await submit(page).click();
     await expect(modal(page).getByRole("alert")).toContainText("预览已过期");
     await expect(submit(page)).toHaveCount(0);
@@ -246,7 +316,9 @@ test("SSH 取消零写入、过期重新预览、冲突处理和相同主机身�
     await modal(page).getByRole("button", { name: "关闭", exact: true }).last().click();
     await expect(modal(page)).toBeHidden();
     await expect(hostList(page).locator(".ssh-host-select").filter({ hasText: "Mirror Copy" })).toBeVisible();
-    await expect(moduleView(page).getByRole("status").filter({ hasText: "已保存 2 台主机，分组待补齐。" })).toBeVisible();
+    await expect(
+      moduleView(page).getByRole("status").filter({ hasText: "已保存 2 台主机，分组待补齐。" }),
+    ).toBeVisible();
     rmSync(directoryFile);
     await openImport(page, "补齐导入分组");
     await expect(modal(page)).toHaveAccessibleName("补齐导入分组");

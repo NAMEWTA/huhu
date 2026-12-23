@@ -4,7 +4,10 @@ import path from "node:path";
 import { remoteArchiveProbe } from "../src/engine/public-archives.js";
 import type { FakeSshOptions } from "./fake-server.js";
 
-export function ownedArchiveFixture(root: string, onCommand?: (phase: "probe" | "run") => void): Pick<FakeSshOptions, "onInteractiveExec" | "onStat"> {
+export function ownedArchiveFixture(
+  root: string,
+  onCommand?: (phase: "probe" | "run") => void,
+): Pick<FakeSshOptions, "onInteractiveExec" | "onStat"> {
   return {
     onInteractiveExec: (command, channel) => {
       if (!command.startsWith("exec python3 -I -B -c ")) return false;
@@ -23,7 +26,14 @@ export function ownedArchiveFixture(root: string, onCommand?: (phase: "probe" | 
       if (!candidate.startsWith(root + path.sep)) return undefined;
       const st = lstatSync(candidate, { throwIfNoEntry: false });
       if (!st) return undefined;
-      return { mode: st.mode, size: st.size, uid: st.uid, gid: st.gid, mtime: Math.floor(st.mtimeMs / 1000), atime: Math.floor(st.atimeMs / 1000) };
+      return {
+        mode: st.mode,
+        size: st.size,
+        uid: st.uid,
+        gid: st.gid,
+        mtime: Math.floor(st.mtimeMs / 1000),
+        atime: Math.floor(st.atimeMs / 1000),
+      };
     },
   };
 }

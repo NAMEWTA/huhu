@@ -58,7 +58,9 @@ test("HTML 代码块和全部起始模板在沙箱渲染，编辑和重开仍生
     await markdown.click();
     await markdown.press("ControlOrMeta+End");
     await page.keyboard.insertText(
-      "\n\n```html preview\n" + `<h1 id="hello">手写预览</h1><img src="${url}"><output id="network"></output><script>fetch("${url}").then(() => network.textContent = "allowed", () => network.textContent = "blocked")</script>\n` + "```\n",
+      "\n\n```html preview\n" +
+        `<h1 id="hello">手写预览</h1><img src="${url}"><output id="network"></output><script>fetch("${url}").then(() => network.textContent = "allowed", () => network.textContent = "blocked")</script>\n` +
+        "```\n",
     );
     await page.getByRole("tab", { name: "实时预览", exact: true }).click();
     await expect(block.locator("iframe")).toHaveAttribute("src", "huhu-preview://editor/preview-frame.html");
@@ -73,7 +75,12 @@ test("HTML 代码块和全部起始模板在沙箱渲染，编辑和重开仍生
         } catch {
           // The browsing context has an opaque origin.
         }
-        return { origin: window.origin, parentReadable, node: "require" in window || "process" in window, host: "huhuHost" in window };
+        return {
+          origin: window.origin,
+          parentReadable,
+          node: "require" in window || "process" in window,
+          host: "huhuHost" in window,
+        };
       }),
     ).toEqual({ origin: "null", parentReadable: false, node: false, host: false });
     const { dialog, source } = await editPreview(page, block);
@@ -91,7 +98,10 @@ test("HTML 代码块和全部起始模板在沙箱渲染，编辑和重开仍生
       await page.keyboard.press("End");
       await page.keyboard.press("Enter");
       await page.keyboard.insertText("/");
-      await page.getByRole("listbox", { name: "斜杠命令" }).locator(`[data-slash-command="embed-starter-${id}"]`).click();
+      await page
+        .getByRole("listbox", { name: "斜杠命令" })
+        .locator(`[data-slash-command="embed-starter-${id}"]`)
+        .click();
       await expect(preview.getByText(initial, { exact: id !== "html" })).toBeVisible();
       if (id === "chart") await expect(preview.locator("#bars > div")).toHaveCount(5);
       if (id === "interactive-control") {
@@ -119,7 +129,10 @@ test("HTML 代码块和全部起始模板在沙箱渲染，编辑和重开仍生
     await expect(preview.locator("#manual-edited")).toHaveText("手写更新");
     await expect(preview.locator("#network")).toHaveText("blocked");
     expect(requests).toBe(0);
-    const versions = await app.evaluate(() => ({ electron: process.versions.electron, chromium: process.versions.chrome }));
+    const versions = await app.evaluate(() => ({
+      electron: process.versions.electron,
+      chromium: process.versions.chrome,
+    }));
     console.log(JSON.stringify({ ...versions, starters: starters.length, networkRequests: requests }));
   } finally {
     server.close();

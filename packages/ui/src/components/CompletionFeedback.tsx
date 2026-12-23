@@ -10,7 +10,9 @@ export function RowCompletionButton(props: ComponentProps<typeof CompletionButto
   return <CompletionButton {...props} data-resting={resting || undefined} />;
 }
 
-export function RowLinkButton(props: Pick<ComponentProps<typeof ContentButton>, "children" | "aria-label" | "onClick"> & { "data-testid"?: string }) {
+export function RowLinkButton(
+  props: Pick<ComponentProps<typeof ContentButton>, "children" | "aria-label" | "onClick"> & { "data-testid"?: string },
+) {
   return <ContentButton {...props} variant="link" data-row-action="link" />;
 }
 

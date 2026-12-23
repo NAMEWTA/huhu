@@ -7,19 +7,28 @@ import { describe, expect, test, vi } from "vitest";
 import { DispatchCapacity } from "../src/health/HealthModule.js";
 import { buildCandidates, searchCandidates } from "../src/resources/index.js";
 
-const capacity = vi.hoisted(() => ({ enabled: false, vaultId: "first", read: vi.fn<(name: string, vaultId: string, signal: AbortSignal) => Promise<unknown>>() }));
-vi.mock("../src/settings/WorkbenchTimeZone.js", () => ({ useWorkbenchTimeZone: () => ({ lastKnownZone: "Asia/Taipei" }) }));
+const capacity = vi.hoisted(() => ({
+  enabled: false,
+  vaultId: "first",
+  read: vi.fn<(name: string, vaultId: string, signal: AbortSignal) => Promise<unknown>>(),
+}));
+vi.mock("../src/settings/WorkbenchTimeZone.js", () => ({
+  useWorkbenchTimeZone: () => ({ lastKnownZone: "Asia/Taipei" }),
+}));
 vi.mock("../src/engine-client/react.js", () => ({
   useHasCapability: (name: string) => capacity.enabled && name === "tasks.dispatch.resources",
   useEngineEvents: () => {},
   useEngine: () => ({
     vaultId: capacity.vaultId,
-    call: (name: string, _input: unknown, { signal }: { signal: AbortSignal }) => capacity.read(name, capacity.vaultId, signal),
+    call: (name: string, _input: unknown, { signal }: { signal: AbortSignal }) =>
+      capacity.read(name, capacity.vaultId, signal),
   }),
 }));
 
 test("健康中心按库读取十项派遣容量，刷新失败保留旧值和时间，停用时中止查询", async () => {
-  const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+  const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+    "react-dom/client",
+  ) as {
     createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
   };
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -27,12 +36,25 @@ test("健康中心按库读取十项派遣容量，刷新失败保留旧值和�
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
-  const render = () => act(async () => root.render(createElement(QueryClientProvider, { client: queries }, createElement(DispatchCapacity))));
-  const value = (label: string) => [...container.querySelectorAll("dt")].find((item) => item.textContent === label)?.nextElementSibling?.textContent;
+  const render = () =>
+    act(async () =>
+      root.render(createElement(QueryClientProvider, { client: queries }, createElement(DispatchCapacity))),
+    );
+  const value = (label: string) =>
+    [...container.querySelectorAll("dt")].find((item) => item.textContent === label)?.nextElementSibling?.textContent;
   capacity.read
     .mockResolvedValueOnce({
       device: { active: { occupied: 0, limit: 2 }, retained: { occupied: null, limit: null } },
-      vault: { active: 0, retained: null, pending: 0, oldestPendingAt: null, unknown: 0, oldestUnknownAt: null, waitingNative: 1, oldestNativeWaitAt: "2026-11-26T17:00:00Z" },
+      vault: {
+        active: 0,
+        retained: null,
+        pending: 0,
+        oldestPendingAt: null,
+        unknown: 0,
+        oldestUnknownAt: null,
+        waitingNative: 1,
+        oldestNativeWaitAt: "2026-11-26T17:00:00Z",
+      },
     })
     .mockRejectedValueOnce(new Error("offline"))
     .mockImplementation(() => new Promise(() => {}));
@@ -80,7 +102,10 @@ describe("A04 `@` 候选来自索引查询，不依赖树的展开状态", () =>
     { path: ".huhu/state.json", type: "file" as const },
   ];
   test("未展开的大目录里的文件仍然可被找到；内部目录不出现，档案附件可引用", () => {
-    const c = buildCandidates([...tree, { path: ".huhu/notes/archives/通讯录/张三/可引用.html", type: "file" as const }]);
+    const c = buildCandidates([
+      ...tree,
+      { path: ".huhu/notes/archives/通讯录/张三/可引用.html", type: "file" as const },
+    ]);
     expect(c.some((x) => x.path === ".huhu/state.json")).toBe(false);
     expect(searchCandidates(c, "可引用")[0]?.path).toBe(".huhu/notes/archives/通讯录/张三/可引用.html");
     expect(searchCandidates(c, "needle")[0]?.path).toBe("Big/deep/needle.pdf");

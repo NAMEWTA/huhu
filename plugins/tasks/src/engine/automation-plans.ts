@@ -38,20 +38,49 @@ const text = (path: string, label: string, defaultValue?: string): PlanField => 
   ...optional,
   ...(defaultValue !== undefined && { defaultValue }),
 });
-const toggle = (path: string, label: string): PlanField => ({ path: `params.${path}`, kind: "boolean", label, ...optional, defaultValue: true });
+const toggle = (path: string, label: string): PlanField => ({
+  path: `params.${path}`,
+  kind: "boolean",
+  label,
+  ...optional,
+  defaultValue: true,
+});
 const windowKinds = ["today", "week", "month", "next-seven-days", "custom"] as const;
 const scanFields: PlanField[] = [
   text("tags", "全部匹配的标签（用逗号分隔）", ""),
   text("instructions", "补充指令", ""),
-  { path: "params.maxConcurrent", kind: "number", label: "同时派遣上限", ...optional, min: 1, max: 4, step: 1, defaultValue: 1 },
-  { path: "params.window.kind", kind: "enum", label: "任务派遣窗口", ...optional, choices: windowKinds.map((value, index) => ({ value, label: ["今天", "本周", "本月", "未来七天", "自定义"][index]! })) },
+  {
+    path: "params.maxConcurrent",
+    kind: "number",
+    label: "同时派遣上限",
+    ...optional,
+    min: 1,
+    max: 4,
+    step: 1,
+    defaultValue: 1,
+  },
+  {
+    path: "params.window.kind",
+    kind: "enum",
+    label: "任务派遣窗口",
+    ...optional,
+    choices: windowKinds.map((value, index) => ({
+      value,
+      label: ["今天", "本周", "本月", "未来七天", "自定义"][index]!,
+    })),
+  },
   { path: "params.window.start", kind: "instant", label: "窗口开始", ...optional },
   { path: "params.window.end", kind: "instant", label: "窗口结束", ...optional },
   toggle("includeOverdue", "包括已到期任务"),
   toggle("includeUnscheduled", "包括未设派遣时间的任务"),
 ];
 
-const action = (id: string, title: string, target: typeof taskSelector, options: Partial<ActionDefinition> = {}): ActionDefinition => ({
+const action = (
+  id: string,
+  title: string,
+  target: typeof taskSelector,
+  options: Partial<ActionDefinition> = {},
+): ActionDefinition => ({
   actionId: id,
   version: "1",
   title,
@@ -78,7 +107,16 @@ const scan = action(actionIds.scan, "扫描可派遣的 Agent 任务", vaultSele
 const template = action(actionIds.template, "从任务模板派遣", vaultSelector, {
   triggers: [...allTriggers],
   selectors: [vaultSelector, taskSelector],
-  fields: [{ path: "params.template", kind: "object", label: "Agent 任务模板", selectorId: taskSelector.selectorId, required: true, nullable: false }],
+  fields: [
+    {
+      path: "params.template",
+      kind: "object",
+      label: "Agent 任务模板",
+      selectorId: taskSelector.selectorId,
+      required: true,
+      nullable: false,
+    },
+  ],
   missed: { allowed: [catchUp], default: catchUp },
   overlap: "coalesce",
   operations: ["update", "pause", "resume", "runNow", "delete"],
@@ -92,14 +130,21 @@ const defaultScan: BuiltinPlanDefinition = {
   version: "1",
   instanceScope: "vault",
   deviceOwner: true,
-  defaults: { trigger: { kind: "interval", every: 15, unit: "minutes" }, params: { tags: "", instructions: "", maxConcurrent: 1, includeOverdue: true, includeUnscheduled: true } },
+  defaults: {
+    trigger: { kind: "interval", every: 15, unit: "minutes" },
+    params: { tags: "", instructions: "", maxConcurrent: 1, includeOverdue: true, includeUnscheduled: true },
+  },
   fixed: { "trigger.unit": { reason: "默认扫描以分钟计算", value: "minutes" } },
   overridable: ["trigger.every"],
   overrideChoices: { "trigger.every": [15, 30, 60].map((value) => ({ value, label: `${value} 分钟` })) },
   operations: ["update", "pause", "resume", "runNow", "restoreDefaults"],
 };
 
-const windowParams = z.strictObject({ kind: z.enum(windowKinds), start: z.iso.datetime().optional(), end: z.iso.datetime().optional() });
+const windowParams = z.strictObject({
+  kind: z.enum(windowKinds),
+  start: z.iso.datetime().optional(),
+  end: z.iso.datetime().optional(),
+});
 const scanParams = z.strictObject({
   tags: z.string().max(4096).default(""),
   instructions: z.string().max(20_000).default(""),
@@ -143,7 +188,13 @@ export function registerTaskAutomationPlans(api: HuhuApi, tasks: TasksService, r
     if (selector.kind === "vault") return reference.id === api.vault.vaultId ? "allowed" : "not-owned";
     // A previously verified local task may have been deleted. Preflight gives that state its own result.
     if (!reference.id.startsWith("task-")) return "invalid";
-    if (principal.permissions.some((permission) => permission === "createUser" || permission === "preview" || permission === "update") && !getTask(reference.id)) return "not-owned";
+    if (
+      principal.permissions.some(
+        (permission) => permission === "createUser" || permission === "preview" || permission === "update",
+      ) &&
+      !getTask(reference.id)
+    )
+      return "not-owned";
     return "allowed";
   };
 
@@ -151,7 +202,8 @@ export function registerTaskAutomationPlans(api: HuhuApi, tasks: TasksService, r
     const task = getTask(taskId);
     if (!task) return skipped("task-deleted");
     if (task.status === "completed") return skipped("task-completed");
-    if (task.readOnly || task.status !== "open" || (agentOnly && task.type !== "agent")) return skipped("task-unavailable");
+    if (task.readOnly || task.status !== "open" || (agentOnly && task.type !== "agent"))
+      return skipped("task-unavailable");
     return ready(task.title);
   };
 
@@ -171,7 +223,13 @@ export function registerTaskAutomationPlans(api: HuhuApi, tasks: TasksService, r
           await source.refresh();
           const selected = await source.scan(filter, instructions, context.signal);
           if (!selected.available) throw errors.pluginDisabled("tasks");
-          return { kind: "scan", candidates: selected.candidates, skipped: selected.skipped, instructions, maxConcurrent: filter.maxConcurrent };
+          return {
+            kind: "scan",
+            candidates: selected.candidates,
+            skipped: selected.skipped,
+            instructions,
+            maxConcurrent: filter.maxConcurrent,
+          };
         });
       },
       inspect: async (reference) => runs.inspect(reference),
@@ -184,7 +242,8 @@ export function registerTaskAutomationPlans(api: HuhuApi, tasks: TasksService, r
         const task = getTask(id);
         if (!task || task.type !== "agent" || !task.execution) return skipped("template-unavailable");
         const { spaceId, provider } = task.execution;
-        const issue = spaceId && provider ? scanner()?.templateIssue(spaceId, provider, task.body) : "template-target-unavailable";
+        const issue =
+          spaceId && provider ? scanner()?.templateIssue(spaceId, provider, task.body) : "template-target-unavailable";
         return issue ? skipped(issue) : ready(task.title);
       },
       async execute({ params }, context) {
@@ -195,8 +254,20 @@ export function registerTaskAutomationPlans(api: HuhuApi, tasks: TasksService, r
           const task = getTask(id);
           if (!task?.execution || task.type !== "agent") throw errors.notFound("任务模板");
           const { spaceId, provider } = task.execution;
-          if (!spaceId || !provider || scanner()?.templateIssue(spaceId, provider, task.body)) throw errors.invalidInput("任务模板执行配置不可用");
-          return { kind: "template", task: { id, title: task.title, body: task.body, version: task.version, inputRevision: task.inputRevision, inputHash: task.inputHash, execution: task.execution } };
+          if (!spaceId || !provider || scanner()?.templateIssue(spaceId, provider, task.body))
+            throw errors.invalidInput("任务模板执行配置不可用");
+          return {
+            kind: "template",
+            task: {
+              id,
+              title: task.title,
+              body: task.body,
+              version: task.version,
+              inputRevision: task.inputRevision,
+              inputHash: task.inputHash,
+              execution: task.execution,
+            },
+          };
         });
       },
       inspect: async (reference) => runs.inspect(reference),
@@ -209,7 +280,13 @@ export function registerTaskAutomationPlans(api: HuhuApi, tasks: TasksService, r
         const source = notifications();
         const task = getTask(target.id);
         if (!source) throw errors.pluginDisabled("automations");
-        if (!task || task.status !== "open") return { state: "failed", operationRef: occurrence.operationRef, domainRef: null, safeSummary: "任务已完成或删除" };
+        if (!task || task.status !== "open")
+          return {
+            state: "failed",
+            operationRef: occurrence.operationRef,
+            domainRef: null,
+            safeSummary: "任务已完成或删除",
+          };
         return source.send(occurrence, { id: task.id, title: `任务提醒：${task.title}` }, assertAdmissible);
       },
       async inspect(reference) {
@@ -224,9 +301,21 @@ export function registerTaskAutomationPlans(api: HuhuApi, tasks: TasksService, r
         return runs.submit(context, async () => {
           const task = getTask(target.id);
           if (!task || task.status !== "open" || task.type !== "agent") throw errors.notFound("可跟进任务");
-          const scheduledFor = context.occurrence.timing.trigger === "scheduled" ? context.occurrence.timing.scheduledFor : context.occurrence.actualAt;
+          const scheduledFor =
+            context.occurrence.timing.trigger === "scheduled"
+              ? context.occurrence.timing.scheduledFor
+              : context.occurrence.actualAt;
           if (!scheduledFor) throw errors.invalidInput("跟进时间无效");
-          return { kind: "follow-up", input: { taskId: task.id, inputRevision: task.inputRevision, inputHash: task.inputHash, scheduledFor, followUpId: context.occurrence.occurrenceId } };
+          return {
+            kind: "follow-up",
+            input: {
+              taskId: task.id,
+              inputRevision: task.inputRevision,
+              inputHash: task.inputHash,
+              scheduledFor,
+              followUpId: context.occurrence.occurrenceId,
+            },
+          };
         });
       },
       inspect: async (reference) => runs.inspect(reference),
@@ -241,15 +330,20 @@ export function registerTaskAutomationPlans(api: HuhuApi, tasks: TasksService, r
       verifyObject: verify,
       validatePlan({ trigger }) {
         if (trigger.kind !== "calendar") return [];
-        if (trigger.frequency === "monthly") return [{ path: "trigger.frequency", reason: "out-of-range", message: "任务提醒仅支持一次性、每日和每周。" }];
-        if (trigger.frequency === "weekly" && (trigger.weekdays?.length !== 1 || trigger.weekdays[0] !== new Date(trigger.startOn).getUTCDay()))
+        if (trigger.frequency === "monthly")
+          return [{ path: "trigger.frequency", reason: "out-of-range", message: "任务提醒仅支持一次性、每日和每周。" }];
+        if (
+          trigger.frequency === "weekly" &&
+          (trigger.weekdays?.length !== 1 || trigger.weekdays[0] !== new Date(trigger.startOn).getUTCDay())
+        )
           return [{ path: "trigger.weekdays", reason: "out-of-range", message: "每周提醒按开始日期的星期重复。" }];
         return [];
       },
     });
     host.registerAction(followUp, { ...registration.followUp, verifyObject: verify });
     host.registerBuiltin(defaultScan);
-    if (!api.vault.files.readOnly) await host.ensureBuiltin(defaultScan.definitionId, { kind: "vault", id: api.vault.vaultId });
+    if (!api.vault.files.readOnly)
+      await host.ensureBuiltin(defaultScan.definitionId, { kind: "vault", id: api.vault.vaultId });
     if (!binding.signal.aborted) runs.enable(binding.signal);
   });
 }

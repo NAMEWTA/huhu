@@ -1,13 +1,29 @@
-import { errors, ExecutionBindingSchema, ExecutionSessionBindingSchema, TaskExecutionProfileSchema, TaskHistorySelectionSchema } from "@huhu/contracts";
+import {
+  errors,
+  ExecutionBindingSchema,
+  ExecutionSessionBindingSchema,
+  TaskExecutionProfileSchema,
+  TaskHistorySelectionSchema,
+} from "@huhu/contracts";
 import { defineCapability as def, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import type { AgentDispatch } from "./dispatch.js";
 import type { RemoteTaskDispatch } from "./remote-task-dispatch.js";
-import { DispatchHost, DispatchInput, DispatchLookup, LaunchOptions, ProviderAcceptance, ResumePrepareInput } from "./dispatch-store.js";
+import {
+  DispatchHost,
+  DispatchInput,
+  DispatchLookup,
+  LaunchOptions,
+  ProviderAcceptance,
+  ResumePrepareInput,
+} from "./dispatch-store.js";
 import { NativeAnswer, NativeAnswerStatus } from "./native-answer.js";
 import { NativeStop, NativeStopStatus } from "./native-stop.js";
 
-const CapabilityState = z.object({ state: z.enum(["available", "conditional", "runtime_check", "unsupported"]), reason: z.string().optional() });
+const CapabilityState = z.object({
+  state: z.enum(["available", "conditional", "runtime_check", "unsupported"]),
+  reason: z.string().optional(),
+});
 export const AgentDispatchTargetInfoSchema = z.object({
   mode: z.enum(["new", "existing", "resume"]),
   provider: z.string(),
@@ -87,7 +103,9 @@ export function registerDispatch(api: HuhuApi, dispatch: AgentDispatch, remote?:
         trust(caller);
         if ("inputSha256" in input) return dispatch.prepareResume(input, signal);
         if (remote?.has(input.dispatchId)) return remote.dispatch(input, signal);
-        return remote?.handles(input.target.spaceId) && !dispatch.has(input.dispatchId) ? remote.dispatch(input, signal) : dispatch.dispatch(input, signal);
+        return remote?.handles(input.target.spaceId) && !dispatch.has(input.dispatchId)
+          ? remote.dispatch(input, signal)
+          : dispatch.dispatch(input, signal);
       },
     }),
   );
@@ -115,7 +133,11 @@ export function registerDispatch(api: HuhuApi, dispatch: AgentDispatch, remote?:
       output: answerOutput,
       handler: async ({ caller, signal }, input) => {
         trust(caller);
-        return { status: remote?.has(input.execution.dispatchId) ? NativeAnswerStatus.parse(await remote.control(input, "answer", true, signal)) : await dispatch.answer(input, true, signal) };
+        return {
+          status: remote?.has(input.execution.dispatchId)
+            ? NativeAnswerStatus.parse(await remote.control(input, "answer", true, signal))
+            : await dispatch.answer(input, true, signal),
+        };
       },
     }),
   );
@@ -128,7 +150,11 @@ export function registerDispatch(api: HuhuApi, dispatch: AgentDispatch, remote?:
       output: answerOutput,
       handler: async ({ caller, signal }, input) => {
         trust(caller);
-        return { status: remote?.has(input.execution.dispatchId) ? NativeAnswerStatus.parse(await remote.control(input, "answer", false, signal)) : await dispatch.answer(input, false, signal) };
+        return {
+          status: remote?.has(input.execution.dispatchId)
+            ? NativeAnswerStatus.parse(await remote.control(input, "answer", false, signal))
+            : await dispatch.answer(input, false, signal),
+        };
       },
     }),
   );
@@ -143,7 +169,11 @@ export function registerDispatch(api: HuhuApi, dispatch: AgentDispatch, remote?:
       output: stopOutput,
       handler: async ({ caller, signal }, input) => {
         trust(caller);
-        return { status: remote?.has(input.execution.dispatchId) ? NativeStopStatus.parse(await remote.control(input, "stop", true, signal)) : await dispatch.stop(input, true, signal) };
+        return {
+          status: remote?.has(input.execution.dispatchId)
+            ? NativeStopStatus.parse(await remote.control(input, "stop", true, signal))
+            : await dispatch.stop(input, true, signal),
+        };
       },
     }),
   );
@@ -156,7 +186,11 @@ export function registerDispatch(api: HuhuApi, dispatch: AgentDispatch, remote?:
       output: stopOutput,
       handler: async ({ caller, signal }, input) => {
         trust(caller);
-        return { status: remote?.has(input.execution.dispatchId) ? NativeStopStatus.parse(await remote.control(input, "stop", false, signal)) : await dispatch.stop(input, false, signal) };
+        return {
+          status: remote?.has(input.execution.dispatchId)
+            ? NativeStopStatus.parse(await remote.control(input, "stop", false, signal))
+            : await dispatch.stop(input, false, signal),
+        };
       },
     }),
   );

@@ -1,7 +1,17 @@
 import { createServer, type Socket } from "node:net";
 import { createInterface } from "node:readline";
 
-export type FixtureImapMessage = { emptyEnvelope?: boolean; uidValidity: number; uid?: number; subject: string; source: string; seen?: boolean; deleted?: boolean; refuseRead?: boolean; ignoreRead?: boolean };
+export type FixtureImapMessage = {
+  emptyEnvelope?: boolean;
+  uidValidity: number;
+  uid?: number;
+  subject: string;
+  source: string;
+  seen?: boolean;
+  deleted?: boolean;
+  refuseRead?: boolean;
+  ignoreRead?: boolean;
+};
 
 /** Folder discovery adaptation of the S0.2 synthetic IMAP endpoint. */
 export async function openImapFixture(
@@ -46,14 +56,25 @@ export async function openImapFixture(
       const message = options.mailboxes ? options.mailboxes[selected] : options.message;
       return message ? { uidValidity: message.uidValidity, messages: [message] } : undefined;
     };
-    const flags = (message: FixtureImapMessage) => [message.seen && "\\Seen", message.deleted && "\\Deleted"].filter(Boolean).join(" ");
+    const flags = (message: FixtureImapMessage) =>
+      [message.seen && "\\Seen", message.deleted && "\\Deleted"].filter(Boolean).join(" ");
     const inRange = (value: number, range: string, max: number) =>
       range.split(",").some((part) => {
         const [start, end = start] = part.split(":").map((item) => (item === "*" ? max : Number(item)));
-        return start !== undefined && end !== undefined && value >= Math.min(start, end) && value <= Math.max(start, end);
+        return (
+          start !== undefined && end !== undefined && value >= Math.min(start, end) && value <= Math.max(start, end)
+        );
       });
     function headers(tag: string, messages: FixtureImapMessage[], range: string, byUid: boolean) {
-      const rows = messages.map((message, index) => ({ message, seq: index + 1 })).filter(({ message, seq }) => inRange(byUid ? uidOf(message) : seq, range, byUid && messages.length ? uidOf(messages.at(-1)!) : messages.length));
+      const rows = messages
+        .map((message, index) => ({ message, seq: index + 1 }))
+        .filter(({ message, seq }) =>
+          inRange(
+            byUid ? uidOf(message) : seq,
+            range,
+            byUid && messages.length ? uidOf(messages.at(-1)!) : messages.length,
+          ),
+        );
       if (options.reverseFetch) rows.reverse();
       return socket.write(
         rows
@@ -71,7 +92,8 @@ export async function openImapFixture(
       sockets.delete(socket);
       if (sockets.size === 0) markDisconnected();
     });
-    const capabilities = () => `IMAP4rev1 NAMESPACE${options.allowIdle ? " IDLE" : ""}${options.acceptOAuth ? " AUTH=XOAUTH2 SASL-IR" : ""}`;
+    const capabilities = () =>
+      `IMAP4rev1 NAMESPACE${options.allowIdle ? " IDLE" : ""}${options.acceptOAuth ? " AUTH=XOAUTH2 SASL-IR" : ""}`;
     socket.write(`* OK [CAPABILITY ${capabilities()}] loopback fixture\r\n`);
     const lines = createInterface({ input: socket, crlfDelay: Infinity });
     lines.on("error", () => socket.destroy());
@@ -89,18 +111,27 @@ export async function openImapFixture(
           return socket.write("+ idling\r\n");
         case "LOGIN": {
           const supplied = line.match(/(?:"([a-z0-9-]+)"|([a-z0-9-]+))$/i);
-          const rejected = options.rejectLogin || (options.acceptPassword && !options.acceptPassword(supplied?.[1] ?? supplied?.[2] ?? ""));
+          const rejected =
+            options.rejectLogin ||
+            (options.acceptPassword && !options.acceptPassword(supplied?.[1] ?? supplied?.[2] ?? ""));
           return socket.write(rejected ? `${tag} NO [AUTHENTICATIONFAILED] denied\r\n` : `${tag} OK LOGIN\r\n`);
         }
         case "AUTHENTICATE": {
           const [, , method, encoded] = line.split(" ");
           const decoded = Buffer.from(encoded ?? "", "base64").toString("utf8");
           const [user, authorization, tail] = decoded.split("\x01", 3);
-          const accepted = method === "XOAUTH2" && user?.startsWith("user=") && authorization?.startsWith("auth=Bearer ") && tail === "" && decoded.endsWith("\x01\x01") && options.acceptOAuth?.(user.slice(5), authorization.slice(12));
+          const accepted =
+            method === "XOAUTH2" &&
+            user?.startsWith("user=") &&
+            authorization?.startsWith("auth=Bearer ") &&
+            tail === "" &&
+            decoded.endsWith("\x01\x01") &&
+            options.acceptOAuth?.(user.slice(5), authorization.slice(12));
           return socket.write(accepted ? `${tag} OK AUTHENTICATE\r\n` : `${tag} NO [AUTHENTICATIONFAILED] denied\r\n`);
         }
         case "NAMESPACE":
-          if (options.namespacedInbox) return socket.write(`* NAMESPACE (("INBOX." ".")) NIL NIL\r\n${tag} OK NAMESPACE\r\n`);
+          if (options.namespacedInbox)
+            return socket.write(`* NAMESPACE (("INBOX." ".")) NIL NIL\r\n${tag} OK NAMESPACE\r\n`);
           return socket.write(`* NAMESPACE (("" "/")) NIL NIL\r\n${tag} OK NAMESPACE\r\n`);
         case "LIST": {
           const request = line.slice(`${tag} ${verb} `.length);
@@ -110,9 +141,15 @@ export async function openImapFixture(
           if (options.disconnectDuringList) return socket.destroy();
           if (options.rejectList) return socket.write(`${tag} NO listing unavailable\r\n`);
           if (options.namespacedInbox) {
-            if (request === '"INBOX." "*"') return socket.write(`* LIST (\\HasNoChildren) "." "INBOX.Projects"\r\n${tag} OK LIST\r\n`);
+            if (request === '"INBOX." "*"')
+              return socket.write(`* LIST (\\HasNoChildren) "." "INBOX.Projects"\r\n${tag} OK LIST\r\n`);
             if (request !== '"" "INBOX"') return socket.write(`${tag} BAD unexpected LIST request\r\n`);
-            const inboxFlags = { selectable: "\\HasChildren", missing: "", noselect: "\\Noselect", nonexistent: "\\NonExistent" }[options.namespacedInbox];
+            const inboxFlags = {
+              selectable: "\\HasChildren",
+              missing: "",
+              noselect: "\\Noselect",
+              nonexistent: "\\NonExistent",
+            }[options.namespacedInbox];
             const response = inboxFlags ? `* LIST (${inboxFlags}) "." "inbox"\r\n` : "";
             return socket.write(`${response}${tag} OK LIST\r\n`);
           }
@@ -161,11 +198,14 @@ export async function openImapFixture(
             return socket.write(`${tag} OK STORE\r\n`);
           }
           const matchingFetch = line.toUpperCase().includes(`UID FETCH ${uid} `);
-          if (!matchingFetch || !/BODY\.PEEK\[\]/i.test(line)) return socket.write(`${tag} BAD unsupported UID command\r\n`);
+          if (!matchingFetch || !/BODY\.PEEK\[\]/i.test(line))
+            return socket.write(`${tag} BAD unsupported UID command\r\n`);
           fetchRequests.push(line);
           const send = () => {
             if (socket.destroyed) return;
-            socket.write(`* ${box.messages.indexOf(message) + 1} FETCH (UID ${uid} FLAGS (${flags(message)}) RFC822.SIZE ${Buffer.byteLength(message.source)} BODY[]<0> {${Buffer.byteLength(message.source)}}\r\n`);
+            socket.write(
+              `* ${box.messages.indexOf(message) + 1} FETCH (UID ${uid} FLAGS (${flags(message)}) RFC822.SIZE ${Buffer.byteLength(message.source)} BODY[]<0> {${Buffer.byteLength(message.source)}}\r\n`,
+            );
             socket.write(message.source);
             socket.write(`)\r\n${tag} OK UID FETCH\r\n`);
           };

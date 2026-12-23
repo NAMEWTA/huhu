@@ -1,5 +1,21 @@
 import { randomUUID } from "node:crypto";
-import { closeSync, fstatSync, fsyncSync, openSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  fstatSync,
+  fsyncSync,
+  openSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { errors, HuhuError } from "@huhu/contracts";
 import { CREATION_STAGE_PREFIX, normalizeRelPath } from "./paths.js";
@@ -136,12 +152,17 @@ function matchesNewIdentity(step: StepRecord, id: string | null): boolean {
 function matchesEntry(file: string, identity: string | undefined | null, version: string | null): boolean {
   if (!identity || entryIdentity(file) !== identity) return false;
   const info = lstatSync(file);
-  return info.isSymbolicLink() || (info.isDirectory() ? version === null : info.isFile() && versionOf(readFileSync(file)) === version);
+  return (
+    info.isSymbolicLink() ||
+    (info.isDirectory() ? version === null : info.isFile() && versionOf(readFileSync(file)) === version)
+  );
 }
 
 function sameDraft(file: string, id: string, bytes: string) {
   const info = lstatSync(file, { bigint: true, throwIfNoEntry: false });
-  return info?.isFile() && info.nlink === 1n && publicationIdentity(info) === id && readFileSync(file, "utf8") === bytes;
+  return (
+    info?.isFile() && info.nlink === 1n && publicationIdentity(info) === id && readFileSync(file, "utf8") === bytes
+  );
 }
 
 class UncertainLog extends HuhuError {
@@ -177,7 +198,8 @@ class Journal {
   }
 
   track(files: VaultFiles, ...names: string[]) {
-    for (const name of names) if (!this.tracked.has(name)) this.tracked.set(name, files.receipts.trackTemporaryFile(name));
+    for (const name of names)
+      if (!this.tracked.has(name)) this.tracked.set(name, files.receipts.trackTemporaryFile(name));
   }
   release() {
     for (const release of this.tracked.values()) release();
@@ -285,10 +307,15 @@ export class OperationLog {
 
   private inspect<T>(op: OpRecord, run: (journal: Journal) => T): T {
     const file = this.logPath(op.opId);
-    return this.files.synchronousOperation(op.opId, file, [...stepPaths(op.steps), ...op.steps.flatMap((s) => (s.retained ? [s.retained.target] : []))], {
-      lost,
-      run: (scope) => run(new Journal(scope, file, op)),
-    });
+    return this.files.synchronousOperation(
+      op.opId,
+      file,
+      [...stepPaths(op.steps), ...op.steps.flatMap((s) => (s.retained ? [s.retained.target] : []))],
+      {
+        lost,
+        run: (scope) => run(new Journal(scope, file, op)),
+      },
+    );
   }
 
   releaseCommitProof(opId: string): void {
@@ -320,7 +347,8 @@ export class OperationLog {
     const directory = this.entryPath(dir);
     if (!dirIdentity || !present(directory) || directoryIdentity(directory) !== dirIdentity) return null;
     const original = path.join(directory, "original");
-    if (!lstatSync(original, { throwIfNoEntry: false })?.isFile() || entryIdentity(original) !== originalIdentity) return null;
+    if (!lstatSync(original, { throwIfNoEntry: false })?.isFile() || entryIdentity(original) !== originalIdentity)
+      return null;
     const bytes = readFileSync(original);
     return versionOf(bytes) === step.beforeVersion ? bytes : null;
   }
@@ -331,7 +359,9 @@ export class OperationLog {
     steps = steps.map((step) => {
       const relative = normalizeRelPath(step.path);
       if (step.action === "rename") return { ...step, path: relative, from: normalizeRelPath(step.from) };
-      return step.action === "write" ? { ...step, path: relative, bytes: Buffer.from(step.bytes) } : { ...step, path: relative };
+      return step.action === "write"
+        ? { ...step, path: relative, bytes: Buffer.from(step.bytes) }
+        : { ...step, path: relative };
     });
     const versions = new Map<string, string | null>();
     const moves: { from: string; path: string }[] = [];
@@ -346,14 +376,20 @@ export class OperationLog {
     const records: StepRecord[] = steps.map((s) => {
       const target = s.action === "rename" ? s.from : s.path;
       const initial = originalPath(target);
-      const before = versions.has(target) ? (versions.get(target) ?? null) : initial === null ? null : this.files.currentVersion(initial);
+      const before = versions.has(target)
+        ? (versions.get(target) ?? null)
+        : initial === null
+          ? null
+          : this.files.currentVersion(initial);
       let parent = path.posix.dirname(s.path);
       if (s.action === "write" && before !== null && existsSync(this.files.abs(s.path))) {
         parent = path.posix.dirname(this.relative(replacementPath(this.files.abs(s.path))));
       }
       if (s.expectedVersion === null && before !== null) throw errors.nameConflict(target);
       if (typeof s.expectedVersion === "string" && s.expectedVersion !== before) {
-        throw new HuhuError("VERSION_CONFLICT", `文件在准备操作期间被修改：${target}`, { details: { path: target, currentVersion: before } });
+        throw new HuhuError("VERSION_CONFLICT", `文件在准备操作期间被修改：${target}`, {
+          details: { path: target, currentVersion: before },
+        });
       }
       const afterVersion = s.action === "write" ? versionOf(s.bytes) : s.action === "delete" ? null : before;
       if (s.action === "rename") {
@@ -371,15 +407,26 @@ export class OperationLog {
         path: s.path,
         ...(s.entityId !== undefined && { entityId: s.entityId }),
         ...(s.action === "rename" ? { from: s.from, renameIdentity: null } : {}),
-        ...(s.action === "write" ? { creationStage: path.posix.join(parent, `${CREATION_STAGE_PREFIX}${randomUUID()}`) } : {}),
-        ...(s.action === "rename" && s.caseOnly ? { renameStage: path.posix.join(path.posix.dirname(s.from), `.huhu-case-${randomUUID()}`, "entry") } : {}),
+        ...(s.action === "write"
+          ? { creationStage: path.posix.join(parent, `${CREATION_STAGE_PREFIX}${randomUUID()}`) }
+          : {}),
+        ...(s.action === "rename" && s.caseOnly
+          ? { renameStage: path.posix.join(path.posix.dirname(s.from), `.huhu-case-${randomUUID()}`, "entry") }
+          : {}),
         beforeVersion: before,
         afterVersion,
         done: false,
         phase: "prepared",
       };
     });
-    const op: OpRecord = { opId, kind, state: "prepared", steps: records, createdAt: new Date(this.now()).toISOString(), ...(hooks.retainCommitProof && { retainCommitProof: true }) };
+    const op: OpRecord = {
+      opId,
+      kind,
+      state: "prepared",
+      steps: records,
+      createdAt: new Date(this.now()).toISOString(),
+      ...(hooks.retainCommitProof && { retainCommitProof: true }),
+    };
     const file = this.logPath(opId);
     return this.files.withOperation(opId, file, stepPaths(records), {
       lost,
@@ -398,8 +445,17 @@ export class OperationLog {
     const { opId } = j.record;
     j.hook(hooks.beforeCommit);
     const previous = this.load(opId);
-    if (previous && (previous.state === "prepared" || previous.state === "needs_attention" || (previous.state === "committed" && previous.retainCommitProof) || this.staging(previous, undefined, undefined, true).problems.length)) {
-      throw new HuhuError("WRITE_PARTIAL", "原操作仍待核实，请查看恢复详情", { details: { opId, state: previous.state }, recovery: [{ action: "open-health", label: "查看恢复详情" }] });
+    if (
+      previous &&
+      (previous.state === "prepared" ||
+        previous.state === "needs_attention" ||
+        (previous.state === "committed" && previous.retainCommitProof) ||
+        this.staging(previous, undefined, undefined, true).problems.length)
+    ) {
+      throw new HuhuError("WRITE_PARTIAL", "原操作仍待核实，请查看恢复详情", {
+        details: { opId, state: previous.state },
+        recovery: [{ action: "open-health", label: "查看恢复详情" }],
+      });
     }
     if (j.record.steps[0]) this.checkStepVersion(j.record.steps[0]);
     const initial = j.record;
@@ -437,7 +493,13 @@ export class OperationLog {
             j.check();
             // An exclusive create explicitly rejected this name. Never undo
             // the competing entry even when its contents match our intent.
-            if (created(rec) && j.record.steps[i]!.phase === "accepted" && error instanceof HuhuError && error.code === "NAME_CONFLICT") j.step(i, { phase: "prepared" });
+            if (
+              created(rec) &&
+              j.record.steps[i]!.phase === "accepted" &&
+              error instanceof HuhuError &&
+              error.code === "NAME_CONFLICT"
+            )
+              j.step(i, { phase: "prepared" });
             throw error;
           }
           j.check();
@@ -461,11 +523,21 @@ export class OperationLog {
       j.scope.checkLost();
       if (error instanceof UncertainLog || j.record === initial) throw error;
       const restored = this.rollbackReserved(j);
-      if (restored.state === "rolled_back" && !restored.steps.some((s) => s.done) && error instanceof HuhuError && (error.code === "NAME_CONFLICT" || error.code === "VERSION_CONFLICT")) throw error;
-      throw new HuhuError("WRITE_PARTIAL", error instanceof HuhuError ? error.message : "多文件操作未能完成，已尝试回滚", {
-        details: { ...(error instanceof HuhuError && error.details), opId, state: restored.state },
-        recovery: [{ action: "open-health", label: "查看恢复详情" }],
-      });
+      if (
+        restored.state === "rolled_back" &&
+        !restored.steps.some((s) => s.done) &&
+        error instanceof HuhuError &&
+        (error.code === "NAME_CONFLICT" || error.code === "VERSION_CONFLICT")
+      )
+        throw error;
+      throw new HuhuError(
+        "WRITE_PARTIAL",
+        error instanceof HuhuError ? error.message : "多文件操作未能完成，已尝试回滚",
+        {
+          details: { ...(error instanceof HuhuError && error.details), opId, state: restored.state },
+          recovery: [{ action: "open-health", label: "查看恢复详情" }],
+        },
+      );
     }
     // The formal commit is final, including when a subsequent probe fails.
     try {
@@ -486,7 +558,12 @@ export class OperationLog {
     const logical = this.relative(target);
     const dir = path.posix.join(path.posix.dirname(logical), CREATION_STAGE_PREFIX + randomUUID());
     const directory = this.entryPath(dir);
-    const retained: RetainedEntry = { target: logical, originalIdentity: evidence(target), dir, parentIdentity: directoryIdentity(path.dirname(directory)) };
+    const retained: RetainedEntry = {
+      target: logical,
+      originalIdentity: evidence(target),
+      dir,
+      parentIdentity: directoryIdentity(path.dirname(directory)),
+    };
     j.step(i, { retained });
     j.track(this.files, dir, dir + "/original", dir + "/discarded");
     requireEvidence(directoryIdentity(path.dirname(directory)) === retained.parentIdentity, "保留目录父路径已变化");
@@ -499,7 +576,10 @@ export class OperationLog {
   private changeExisting(j: Journal, step: StepRecord, target: string, stage?: string) {
     const retained = step.retained!;
     this.checkStepVersion(step);
-    if ((stage && replacementPath(this.files.abs(step.path)) !== target) || !matchesEntry(target, retained.originalIdentity, step.beforeVersion)) {
+    if (
+      (stage && replacementPath(this.files.abs(step.path)) !== target) ||
+      !matchesEntry(target, retained.originalIdentity, step.beforeVersion)
+    ) {
       throw errors.versionConflict(this.files.currentVersion(step.path) ?? "");
     }
     const directory = this.retainedDirectory(retained);
@@ -516,7 +596,11 @@ export class OperationLog {
 
   private retainedDirectory(retained: RetainedEntry) {
     const directory = this.entryPath(retained.dir);
-    requireEvidence(directoryIdentity(path.dirname(directory)) === retained.parentIdentity && directoryIdentity(directory) === retained.dirIdentity, "保留目录身份不符");
+    requireEvidence(
+      directoryIdentity(path.dirname(directory)) === retained.parentIdentity &&
+        directoryIdentity(directory) === retained.dirIdentity,
+      "保留目录身份不符",
+    );
     return directory;
   }
 
@@ -541,7 +625,10 @@ export class OperationLog {
       j.check();
       j.step(i, { phase: "accepted", renameStageDirectoryIdentity: directoryIdentity(directory) });
       this.caseStage(j.record.steps[i]!);
-      requireEvidence(this.hasExactName(from) && matchesEntry(source, renameIdentity, step.beforeVersion), "源条目已变化");
+      requireEvidence(
+        this.hasExactName(from) && matchesEntry(source, renameIdentity, step.beforeVersion),
+        "源条目已变化",
+      );
       j.move(source, stage, from);
       at = stage;
     } else j.step(i, { phase: "accepted", renameIdentity });
@@ -554,7 +641,11 @@ export class OperationLog {
   private caseStage(step: StepRecord) {
     const stage = this.entryPath(step.renameStage!);
     const directory = path.dirname(stage);
-    requireEvidence(directoryIdentity(path.dirname(directory)) === step.renameParentIdentity && directoryIdentity(directory) === step.renameStageDirectoryIdentity, "中转目录身份不符");
+    requireEvidence(
+      directoryIdentity(path.dirname(directory)) === step.renameParentIdentity &&
+        directoryIdentity(directory) === step.renameStageDirectoryIdentity,
+      "中转目录身份不符",
+    );
     return stage;
   }
 
@@ -563,7 +654,9 @@ export class OperationLog {
     if (created(step) && this.files.exists(target)) throw errors.nameConflict(target);
     const currentVersion = this.files.currentVersion(target);
     if (currentVersion !== step.beforeVersion) {
-      throw new HuhuError("VERSION_CONFLICT", `文件在操作期间被修改：${target}`, { details: { path: target, currentVersion } });
+      throw new HuhuError("VERSION_CONFLICT", `文件在操作期间被修改：${target}`, {
+        details: { path: target, currentVersion },
+      });
     }
   }
 
@@ -573,7 +666,8 @@ export class OperationLog {
       // step's retained original, discarded entry and creation stage.
       for (let i = index - 1; i >= 0; i--) {
         const step = op.steps[i]!;
-        if (step.undone && step.from && atOrBelow(relative, step.path)) relative = step.from + relative.slice(step.path.length);
+        if (step.undone && step.from && atOrBelow(relative, step.path))
+          relative = step.from + relative.slice(step.path.length);
       }
       return relative;
     }
@@ -595,15 +689,25 @@ export class OperationLog {
   private hasExactName(rel: string): boolean {
     const absolute = this.entryPath(rel);
     const parent = path.dirname(absolute);
-    return existsSync(parent) && readdirSync(parent).some((name) => name.normalize("NFC") === path.basename(absolute).normalize("NFC"));
+    return (
+      existsSync(parent) &&
+      readdirSync(parent).some((name) => name.normalize("NFC") === path.basename(absolute).normalize("NFC"))
+    );
   }
 
   private verifyNew(step: StepRecord, file: string, peer?: string, allowEmpty = false) {
     const info = lstatSync(file, { bigint: true });
     requireEvidence(step.creationStageIdentity, "有暂存条目但未登记句柄身份");
     requireEvidence(info.isFile() && matchesNewIdentity(step, publicationIdentity(info)), "暂存文件类型或身份不符");
-    requireEvidence(info.nlink === 1n || (info.nlink === 2n && peer && peer !== file && entryIdentity(peer) === step.creationStageIdentity), "暂存文件存在意外硬链接");
-    requireEvidence((allowEmpty && info.size === 0n) || versionOf(readFileSync(file)) === step.afterVersion, "暂存内容不符");
+    requireEvidence(
+      info.nlink === 1n ||
+        (info.nlink === 2n && peer && peer !== file && entryIdentity(peer) === step.creationStageIdentity),
+      "暂存文件存在意外硬链接",
+    );
+    requireEvidence(
+      (allowEmpty && info.size === 0n) || versionOf(readFileSync(file)) === step.afterVersion,
+      "暂存内容不符",
+    );
   }
 
   private rollbackRetained(j: Journal, step: StepRecord, r: RetainedEntry) {
@@ -636,7 +740,10 @@ export class OperationLog {
     const target = this.entryPath(step.path);
     const stage = this.entryPath(step.creationStage!);
     const parent = path.dirname(stage);
-    requireEvidence(directoryIdentity(parent) === step.stageParentIdentity && replacementPath(path.dirname(target)) === parent, "创建父目录已变化");
+    requireEvidence(
+      directoryIdentity(parent) === step.stageParentIdentity && replacementPath(path.dirname(target)) === parent,
+      "创建父目录已变化",
+    );
     if (!present(target)) return;
     this.verifyNew(step, target, stage);
     j.move(target, stage + "-rollback", step.path);
@@ -654,7 +761,10 @@ export class OperationLog {
     if (s.renameStage) {
       const temporary = this.caseStage(s);
       if (!present(temporary)) {
-        requireEvidence(this.hasExactName(s.path) && matchesEntry(at, s.renameIdentity, s.afterVersion), "改名落点不符");
+        requireEvidence(
+          this.hasExactName(s.path) && matchesEntry(at, s.renameIdentity, s.afterVersion),
+          "改名落点不符",
+        );
         j.move(at, temporary, s.renameStage);
       }
       at = this.caseStage(s);
@@ -734,7 +844,10 @@ export class OperationLog {
         if (parentIdentity !== undefined) {
           requireEvidence(directoryIdentity(path.dirname(file)) === parentIdentity, "暂存父目录身份不符");
         } else {
-          requireEvidence(s.phase === "prepared" && !s.creationStageIdentity && !s.renameStageDirectoryIdentity && !present(file), "暂存父目录身份未登记");
+          requireEvidence(
+            s.phase === "prepared" && !s.creationStageIdentity && !s.renameStageDirectoryIdentity && !present(file),
+            "暂存父目录身份未登记",
+          );
           return;
         }
         if (!present(file)) return;
@@ -758,10 +871,18 @@ export class OperationLog {
             requireEvidence(path.basename(stage).startsWith(CREATION_STAGE_PREFIX), "暂存文件名称不符");
             let peer: string | undefined;
             if (created(s)) {
-              const later = op.steps.slice(i + 1).findIndex((other) => other.retained?.originalIdentity === s.creationStageIdentity);
+              const later = op.steps
+                .slice(i + 1)
+                .findIndex((other) => other.retained?.originalIdentity === s.creationStageIdentity);
               const retained = later < 0 ? undefined : op.steps[i + later + 1]!.retained;
               const link = op.state !== "committed" ? stage + "-rollback" : s.path;
-              peer = this.entryPath(name !== stage ? at(stage) : retained && op.state === "committed" ? this.stagePath(op, i + later + 1, retained.dir + "/original") : at(link));
+              peer = this.entryPath(
+                name !== stage
+                  ? at(stage)
+                  : retained && op.state === "committed"
+                    ? this.stagePath(op, i + later + 1, retained.dir + "/original")
+                    : at(link),
+              );
             }
             requireEvidence(entryIdentity(file) === s.creationStageIdentity, "暂存条目缺少匹配的句柄身份");
             this.verifyNew(s, file, peer, name === stage && s.phase === "prepared");
@@ -781,14 +902,24 @@ export class OperationLog {
           const directory = locate(r.dir, r.parentIdentity);
           if (!directory) continue;
           const verifyDir = () =>
-            requireEvidence(path.basename(directory).startsWith(CREATION_STAGE_PREFIX) && directoryIdentity(path.dirname(directory)) === r.parentIdentity && directoryIdentity(directory) === r.dirIdentity, "保留目录身份不符");
+            requireEvidence(
+              path.basename(directory).startsWith(CREATION_STAGE_PREFIX) &&
+                directoryIdentity(path.dirname(directory)) === r.parentIdentity &&
+                directoryIdentity(directory) === r.dirIdentity,
+              "保留目录身份不符",
+            );
           verifyDir();
           for (const name of readdirSync(directory)) {
             relative = at(r.dir + "/" + name);
             const file = path.join(directory, name);
             verifyDir();
             if (name === "original") {
-              requireEvidence(op.state === "committed" && matchesEntry(file, r.originalIdentity, s.beforeVersion) && lstatSync(file).nlink === 1, "原件身份、链接数或版本不符");
+              requireEvidence(
+                op.state === "committed" &&
+                  matchesEntry(file, r.originalIdentity, s.beforeVersion) &&
+                  lstatSync(file).nlink === 1,
+                "原件身份、链接数或版本不符",
+              );
             } else {
               requireEvidence(name === "discarded" && s.action === "write", "保留目录出现意外条目");
               this.verifyNew(s, file);
@@ -832,7 +963,8 @@ export class OperationLog {
     for (const op of this.list()) {
       if (!op.steps.some((s) => paths.has(s.path) || (s.from && paths.has(s.from)))) continue;
       this.inspect(op, (j) => {
-        if (op.state === "prepared" || op.state === "needs_attention") throw new HuhuError("WRITE_PARTIAL", "待恢复操作仍持有需清理的版本", { retryable: true });
+        if (op.state === "prepared" || op.state === "needs_attention")
+          throw new HuhuError("WRITE_PARTIAL", "待恢复操作仍持有需清理的版本", { retryable: true });
         const result = this.clean(j, paths);
         if (!result.complete) throw errors.permissionDenied("仍有待清理的操作副本");
         cleared += result.cleared;
@@ -845,7 +977,8 @@ export class OperationLog {
     this.files.admitOperation();
     const results: OpRecord[] = [];
     if (existsSync(this.dir)) {
-      for (const name of readdirSync(this.dir)) if (name.endsWith(".tmp")) console.error("[huhu] unpublished operation draft retained", name);
+      for (const name of readdirSync(this.dir))
+        if (name.endsWith(".tmp")) console.error("[huhu] unpublished operation draft retained", name);
     }
     for (const op of this.list()) {
       if (op.state === "needs_attention") continue;

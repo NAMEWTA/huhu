@@ -8,7 +8,11 @@ import { ModuleCredentials } from "@huhu/kernel";
 import { exportPackage, importPackage } from "@huhu/vault";
 import { assert, expect, test as engineTest, vi } from "vitest";
 import { boot, type RunningEngine } from "./fixtures/engine.js";
-import { accountPasswordPurpose, accountTargets, mailAccountDefinitionSchema } from "../src/engine/account-definition.js";
+import {
+  accountPasswordPurpose,
+  accountTargets,
+  mailAccountDefinitionSchema,
+} from "../src/engine/account-definition.js";
 import { openMailAccounts, type MailAccount } from "../src/engine/accounts.js";
 import { openImapFixture } from "./fixtures/imap.js";
 
@@ -75,7 +79,10 @@ engineTest("邮件账号在 Safe 锁定时可保存和读回，恢复后要求�
     expect(JSON.stringify(list).includes(password)).toBe(false);
     expect(await call(engine, "gateway.mcp.update", { enabled: true })).toMatchObject({ ok: true });
     const mcp = await openFixtureMcp(engine);
-    expect(await mcp.call("mail.accounts.list", {})).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
+    expect(await mcp.call("mail.accounts.list", {})).toMatchObject({
+      ok: false,
+      error: { code: "CAPABILITY_NOT_EXPOSED" },
+    });
     await exportPackage(vaultPath, archive);
     expect(importPackage(archive, restoredPath).vaultId).toBe(engine.vault.id);
 
@@ -83,12 +90,20 @@ engineTest("邮件账号在 Safe 锁定时可保存和读回，恢复后要求�
     engine = await boot({ vaultPath, desktopUserData });
     expect(await call(engine, "safe.status")).toMatchObject({ ok: true, data: { locked: true } });
     expect(await call(engine, "mail.accounts.list")).toMatchObject({ ok: true, data: { accounts: [saved] } });
-    expect(await credentials(engine).use(saved.accountId, [accountPasswordPurpose], async (_, keys) => keys.get(accountPasswordPurpose) === password)).toBe(true);
+    expect(
+      await credentials(engine).use(
+        saved.accountId,
+        [accountPasswordPurpose],
+        async (_, keys) => keys.get(accountPasswordPurpose) === password,
+      ),
+    ).toBe(true);
 
     restored = await boot({ vaultPath: restoredPath, desktopUserData });
     expect(await call(restored, "mail.accounts.list")).toMatchObject({
       ok: true,
-      data: { accounts: [{ accountId: saved.accountId, authState: { [accountPasswordPurpose]: "needs-reconfiguration" } }] },
+      data: {
+        accounts: [{ accountId: saved.accountId, authState: { [accountPasswordPurpose]: "needs-reconfiguration" } }],
+      },
     });
   } finally {
     try {
@@ -119,8 +134,14 @@ engineTest(
     const replacement = randomUUID();
     const otherPassword = randomUUID();
     let accepted = original;
-    const imapA = await openImapFixture({ acceptPassword: (value) => value === accepted, message: { uidValidity: 12, subject: "Repair A", source: "Subject: Repair A\r\n\r\nAlpha fixture\r\n" } });
-    const imapB = await openImapFixture({ acceptPassword: (value) => value === otherPassword, message: { uidValidity: 12, subject: "Repair B", source: "Subject: Repair B\r\n\r\nBeta fixture\r\n" } });
+    const imapA = await openImapFixture({
+      acceptPassword: (value) => value === accepted,
+      message: { uidValidity: 12, subject: "Repair A", source: "Subject: Repair A\r\n\r\nAlpha fixture\r\n" },
+    });
+    const imapB = await openImapFixture({
+      acceptPassword: (value) => value === otherPassword,
+      message: { uidValidity: 12, subject: "Repair B", source: "Subject: Repair B\r\n\r\nBeta fixture\r\n" },
+    });
     let engine: RunningEngine | undefined;
     const resume = Promise.withResolvers<void>();
 
@@ -141,7 +162,13 @@ engineTest(
     }
     function credentials(running: RunningEngine) {
       assert(running.moduleCredentialHost);
-      return new ModuleCredentials({ ...running.moduleCredentialHost, vault: running.vault, pluginId: "mail", definition: mailAccountDefinitionSchema, targets: ({ settings }) => accountTargets(settings) });
+      return new ModuleCredentials({
+        ...running.moduleCredentialHost,
+        vault: running.vault,
+        pluginId: "mail",
+        definition: mailAccountDefinitionSchema,
+        targets: ({ settings }) => accountTargets(settings),
+      });
     }
     async function list() {
       const result = await call("mail.accounts.list");
@@ -183,22 +210,36 @@ engineTest(
       const b = await account(bMail);
       const target = () => ({ accountId: a.accountId, expectedRevision: a.revision });
       const sync = (row: MailAccount) => call("mail.sync.refresh", { accountId: row.accountId, folder: "INBOX" });
-      const retained = (value: string) => owner.use(a.accountId, [accountPasswordPurpose], async (_, values) => values.get(accountPasswordPurpose) === value);
+      const retained = (value: string) =>
+        owner.use(
+          a.accountId,
+          [accountPasswordPurpose],
+          async (_, values) => values.get(accountPasswordPurpose) === value,
+        );
       expect(await sync(a)).toMatchObject({ ok: true, data: { message: { subject: "Repair A" } } });
       expect(await sync(b)).toMatchObject({ ok: true, data: { message: { subject: "Repair B" } } });
-      expect(await call("mail.accounts.testConnection", { ...target(), password: replacement })).toMatchObject({ ok: false, error: { details: { reason: "authentication" } } });
+      expect(await call("mail.accounts.testConnection", { ...target(), password: replacement })).toMatchObject({
+        ok: false,
+        error: { details: { reason: "authentication" } },
+      });
       expect(await account(aMail)).toEqual(a);
 
       accepted = replacement;
       const oldTarget = target();
       const stale = await setup({ ...oldTarget, password: replacement });
-      expect(await call("mail.accounts.rename", { ...oldTarget, label: "原邮箱显示名称" })).toMatchObject({ ok: true, data: { accountId: a.accountId } });
+      expect(await call("mail.accounts.rename", { ...oldTarget, label: "原邮箱显示名称" })).toMatchObject({
+        ok: true,
+        data: { accountId: a.accountId },
+      });
       a = await account(aMail);
       expect(a.revision).not.toBe(oldTarget.expectedRevision);
       expect(await retained(original)).toBe(true);
       expect(await call("mail.accounts.save", stale)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
       const count = imapA.commands.length;
-      expect(await call("mail.accounts.testConnection", { ...oldTarget, password: replacement })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+      expect(await call("mail.accounts.testConnection", { ...oldTarget, password: replacement })).toMatchObject({
+        ok: false,
+        error: { code: "VERSION_CONFLICT" },
+      });
       expect(imapA.commands).toHaveLength(count);
 
       const durable = await setup({ ...target(), password: replacement });

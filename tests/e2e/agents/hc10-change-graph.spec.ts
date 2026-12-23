@@ -6,7 +6,8 @@ import { expect, test, type Locator } from "@playwright/test";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { desktopCall } from "../ssh/workbench.js";
 
-const git = (root: string, ...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
+const git = (root: string, ...args: string[]) =>
+  execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
 function init(root: string) {
   git(root, "init", "-q", "-b", "main", "--template=");
   git(root, "config", "user.name", "图谱夹具");
@@ -37,7 +38,11 @@ function topology(root: string, prefix: string) {
   git(root, "merge", "-q", "--no-ff", "-m", `${prefix} 合并分叉`, "side");
   return { base, side, head: git(root, "rev-parse", "HEAD") };
 }
-const fingerprint = (root: string) => [git(root, "show-ref"), git(root, "status", "--porcelain=v1", "-uall"), git(root, "rev-parse", "HEAD")];
+const fingerprint = (root: string) => [
+  git(root, "show-ref"),
+  git(root, "status", "--porcelain=v1", "-uall"),
+  git(root, "rev-parse", "HEAD"),
+];
 const row = (surface: Locator, id: string) => surface.locator(`tr[data-commit="${id}"]`);
 const node = (surface: Locator, pathname: string) => surface.locator(`[role="treeitem"][data-item-path="${pathname}"]`);
 
@@ -54,7 +59,10 @@ test("hc10 工作区图谱沿父提交审阅真实改名和二进制，返回后
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.getByRole("button", { name: "Ctrl+Shift+P 命令", exact: true }).click();
-    await page.getByRole("dialog", { name: "工作台命令" }).getByRole("button", { name: "工作区变更", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "工作台命令" })
+      .getByRole("button", { name: "工作区变更", exact: true })
+      .click();
     const changes = page.getByRole("complementary", { name: "工作区变更" });
     const pending = node(changes.getByRole("tree", { name: "未提交变更" }), "pending.md");
     await pending.click();
@@ -143,8 +151,14 @@ test("hc10 Vault 同步保持待推拉方向，图谱读取独立仓库，显式
       const preview = page.getByTestId("sync-preview-result");
       await expect(preview).toContainText(/本地领先\s*2/);
       await expect(preview).toContainText(/远端领先\s*1/);
-      await expect(preview.getByRole("tab", { name: "待推送 · 1", exact: true })).toHaveAttribute("aria-selected", "true");
-      await expect(preview.getByRole("treeitem", { name: "outgoing.md", exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(preview.getByRole("tab", { name: "待推送 · 1", exact: true })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      await expect(preview.getByRole("treeitem", { name: "outgoing.md", exact: true })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
       await expect(preview.getByRole("region", { name: "差异 outgoing.md" })).toContainText("本地待提交文件");
       const pull = preview.getByRole("tab", { name: "待拉取 · 1", exact: true });
       await pull.click();
@@ -168,7 +182,10 @@ test("hc10 Vault 同步保持待推拉方向，图谱读取独立仓库，显式
       await graph.getByRole("button", { name: "返回同步对比" }).click();
       await expect(pull).toHaveAttribute("aria-selected", "true");
       await expect(incomingFile).toHaveAttribute("aria-selected", "true");
-      await expect(incomingDiff.getByRole("tab", { name: "并排", exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(incomingDiff.getByRole("tab", { name: "并排", exact: true })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
       expect(fingerprint(vault)).toEqual(before);
       expect(git(remote, "show-ref")).toBe(remoteBefore);
 

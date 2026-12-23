@@ -3,7 +3,11 @@ import path from "node:path";
 import MailComposer from "nodemailer/lib/mail-composer";
 import SMTPConnection from "nodemailer/lib/smtp-connection";
 import { PluginManifestSchema, type HomeWidgetDefinition } from "@huhu/contracts";
-import { builtinPluginMeta as meta, type BuiltinPluginId, type BuiltinPluginMeta } from "@huhu/contracts/builtin-plugin-meta";
+import {
+  builtinPluginMeta as meta,
+  type BuiltinPluginId,
+  type BuiltinPluginMeta,
+} from "@huhu/contracts/builtin-plugin-meta";
 import {
   builtinMcpDirectory,
   mcpToolName,
@@ -93,7 +97,11 @@ export interface BuiltinEnginePluginEntry {
   readonly meta: BuiltinPluginMeta;
   readonly capabilities: readonly CapabilityDescriptor[];
   readonly homeWidget?: { order: number; definition: HomeWidgetDefinition };
-  readonly backupParticipant?: { snapshot: object; validateStaging?: ValidatePackageStaging; prepareStaging?: typeof notes.prepareKnowledgeRestore };
+  readonly backupParticipant?: {
+    snapshot: object;
+    validateStaging?: ValidatePackageStaging;
+    prepareStaging?: typeof notes.prepareKnowledgeRestore;
+  };
   readonly health?: { order: number; check(context: BuiltinEngineContext): Promise<HealthCheck | undefined> };
   create(context: BuiltinEngineContext): PluginEntry;
 }
@@ -104,18 +112,41 @@ export const builtinEngineRegistry = {
   mcp: {
     meta: meta.mcp,
     capabilities: mcpSourceDescriptors,
-    create({ vault, moduleCredentialHost, mcpVaultInstance, hasRootIdentity, mcpListener, plugins, gatewayTokens, registry, dispatcherRef, gatewayAudit }) {
+    create({
+      vault,
+      moduleCredentialHost,
+      mcpVaultInstance,
+      hasRootIdentity,
+      mcpListener,
+      plugins,
+      gatewayTokens,
+      registry,
+      dispatcherRef,
+      gatewayAudit,
+    }) {
       return createMcpSourcePlugin({
         vaultInstance: mcpVaultInstance,
         hostId: machineId(),
         ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }),
-        ...(!vault.readOnly && hasRootIdentity && { approvalPath: path.relative(vault.root, path.join(vault.runtimeDir, "mcp-source-approvals.json")).split(path.sep).join("/") }),
-        publishSignal: () => (mcpListener.enabled() && plugins.isEnabled("mcp") ? gatewayTokens.mcpSignal() : undefined),
+        ...(!vault.readOnly &&
+          hasRootIdentity && {
+            approvalPath: path
+              .relative(vault.root, path.join(vault.runtimeDir, "mcp-source-approvals.json"))
+              .split(path.sep)
+              .join("/"),
+          }),
+        publishSignal: () =>
+          mcpListener.enabled() && plugins.isEnabled("mcp") ? gatewayTokens.mcpSignal() : undefined,
         endpoint: () => mcpListener.status().url,
         isBuiltinName: (name) => registry.knownNames().some((capability) => mcpToolName(capability) === name),
         builtinDirectory: () => {
           const dispatcher = dispatcherRef.current;
-          return builtinMcpDirectory(dispatcher?.discover("http").map((def) => ({ name: def.name, durableIntent: dispatcher.supportsDurableIntent(def) })) ?? [], true);
+          return builtinMcpDirectory(
+            dispatcher
+              ?.discover("http")
+              .map((def) => ({ name: def.name, durableIntent: dispatcher.supportsDurableIntent(def) })) ?? [],
+            true,
+          );
         },
         audit: (row) => gatewayAudit.add(row),
       });
@@ -127,23 +158,43 @@ export const builtinEngineRegistry = {
     homeWidget: { order: 4, definition: tasksHomeWidget },
     create: ({ settingsZone, schedulingReady, dispatchBudget, taskDispatchExecutor }) => ({
       manifest: PluginManifestSchema.parse(tasksManifest),
-      apply: (ctx, api) => tasks.apply(ctx, api, { zone: settingsZone, schedulingReady, ...(dispatchBudget && { dispatchBudget }), ...(taskDispatchExecutor !== undefined && { dispatchExecutor: taskDispatchExecutor }) }),
+      apply: (ctx, api) =>
+        tasks.apply(ctx, api, {
+          zone: settingsZone,
+          schedulingReady,
+          ...(dispatchBudget && { dispatchBudget }),
+          ...(taskDispatchExecutor !== undefined && { dispatchExecutor: taskDispatchExecutor }),
+        }),
     }),
   },
   notes: {
     meta: meta.notes,
     capabilities: notes.notesCapabilityDescriptors,
     homeWidget: { order: 5, definition: recentNotesHomeWidget },
-    backupParticipant: { snapshot: { knowledgePackageSelection: notes.knowledgePackageSelection }, prepareStaging: notes.prepareKnowledgeRestore },
+    backupParticipant: {
+      snapshot: { knowledgePackageSelection: notes.knowledgePackageSelection },
+      prepareStaging: notes.prepareKnowledgeRestore,
+    },
     create: (d) => ({
       manifest: PluginManifestSchema.parse(notesManifest),
-      apply: (ctx, api) => void notes.apply(ctx, api, { zone: d.settingsZone, preview: d.publicAccess.previews, ...(d.moduleCredentialHost && { credentialHost: { ...d.moduleCredentialHost, vault: d.vault } }) }),
+      apply: (ctx, api) =>
+        void notes.apply(ctx, api, {
+          zone: d.settingsZone,
+          preview: d.publicAccess.previews,
+          ...(d.moduleCredentialHost && { credentialHost: { ...d.moduleCredentialHost, vault: d.vault } }),
+        }),
     }),
   },
   ledger: {
     meta: meta.ledger,
     capabilities: ledger.ledgerCapabilityDescriptors,
-    backupParticipant: { snapshot: { withLedgerSnapshot: ledger.withLedgerSnapshot, ledgerPackageSelection: ledger.ledgerPackageSelection }, validateStaging: ledger.validateLedgerPackage },
+    backupParticipant: {
+      snapshot: {
+        withLedgerSnapshot: ledger.withLedgerSnapshot,
+        ledgerPackageSelection: ledger.ledgerPackageSelection,
+      },
+      validateStaging: ledger.validateLedgerPackage,
+    },
     create: ({ dispatcherRef, settingsZone }) => ({
       manifest: PluginManifestSchema.parse(ledgerManifest),
       apply: (ctx, api) => ledger.apply(ctx, api, () => dispatcherRef.current!, settingsZone),
@@ -152,7 +203,14 @@ export const builtinEngineRegistry = {
   mail: {
     meta: meta.mail,
     capabilities: mail.mailCapabilityDescriptors,
-    backupParticipant: { snapshot: { withMailSnapshot: mail.withMailSnapshot, mailPackageSelection: mail.mailPackageSelection, mailAccountPackageFile: mail.mailAccountPackageFile }, validateStaging: mail.validateMailPackage },
+    backupParticipant: {
+      snapshot: {
+        withMailSnapshot: mail.withMailSnapshot,
+        mailPackageSelection: mail.mailPackageSelection,
+        mailAccountPackageFile: mail.mailAccountPackageFile,
+      },
+      validateStaging: mail.validateMailPackage,
+    },
     create: (d) => ({
       manifest: PluginManifestSchema.parse(mailManifest),
       apply: (ctx, api) =>
@@ -163,20 +221,41 @@ export const builtinEngineRegistry = {
           mail.createMailSmtpTransport({ SMTPConnection, MailComposer }),
           { notify: ({ id, ...notice }) => void d.notifications.create(notice, id) },
           d.mailOAuth,
-          { aiCatalogDeclared: true, webPrincipal: d.publicAccess.principal, webOAuth: { callbackOrigin: d.publicAccess.callbackOrigin, issuers: d.mailOAuth?.webIssuers ?? mail.createMailWebOAuthIssuers(process.env) } },
+          {
+            aiCatalogDeclared: true,
+            webPrincipal: d.publicAccess.principal,
+            webOAuth: {
+              callbackOrigin: d.publicAccess.callbackOrigin,
+              issuers: d.mailOAuth?.webIssuers ?? mail.createMailWebOAuthIssuers(process.env),
+            },
+          },
         ),
     }),
   },
   safe: {
     meta: meta.safe,
     capabilities: safe.safeCapabilityDescriptors,
-    backupParticipant: { snapshot: { withSafePackageSnapshot: safe.withSafePackageSnapshot }, validateStaging: safe.validateSafePackage },
+    backupParticipant: {
+      snapshot: { withSafePackageSnapshot: safe.withSafePackageSnapshot },
+      validateStaging: safe.validateSafePackage,
+    },
     health: {
       order: 2,
       async check({ safeStatus: instance }) {
         const safeStatus = instance?.status();
         if (!safeStatus) return;
-        return { id: "safe", title: "保险箱", status: safeStatus.corrupt ? "error" : "ok", detail: safeStatus.corrupt ? "keyring 文件损坏，保险箱不可用" : safeStatus.initialized ? (safeStatus.locked ? "已锁定" : "已解锁") : "尚未设置" };
+        return {
+          id: "safe",
+          title: "保险箱",
+          status: safeStatus.corrupt ? "error" : "ok",
+          detail: safeStatus.corrupt
+            ? "keyring 文件损坏，保险箱不可用"
+            : safeStatus.initialized
+              ? safeStatus.locked
+                ? "已锁定"
+                : "已解锁"
+              : "尚未设置",
+        };
       },
     },
     create: (d) => ({
@@ -206,15 +285,27 @@ export const builtinEngineRegistry = {
     health: {
       order: 1,
       async check({ getService }) {
-        const cli = getService<{ core: { probe(): Promise<{ state: string; version: string | null; error?: string }> } }>("homecli");
+        const cli = getService<{
+          core: { probe(): Promise<{ state: string; version: string | null; error?: string }> };
+        }>("homecli");
         if (!cli) return;
         // 诊断是只读动作：不为检查而拉起 Core。未运行但随包程序在 → 正常（打开终端时按需启动）
-        const st = await cli.core.probe().catch((e: unknown) => ({ state: "unavailable", version: null, error: e instanceof Error ? e.message : String(e) }));
+        const st = await cli.core.probe().catch((e: unknown) => ({
+          state: "unavailable",
+          version: null,
+          error: e instanceof Error ? e.message : String(e),
+        }));
         return st.state === "connected"
           ? { id: "herdr", title: "Herdr Core", status: "ok", detail: `已连接${st.version ? ` · ${st.version}` : ""}` }
           : st.state === "idle"
             ? { id: "herdr", title: "Herdr Core", status: "ok", detail: "未运行，打开 Agent 终端时按需启动" }
-            : { id: "herdr", title: "Herdr Core", status: "error", detail: st.error ?? "未启动或连接失败", action: { label: "重启 Core", target: "homecli", capability: "homecli.runtime.coreRestart" } };
+            : {
+                id: "herdr",
+                title: "Herdr Core",
+                status: "error",
+                detail: st.error ?? "未启动或连接失败",
+                action: { label: "重启 Core", target: "homecli", capability: "homecli.runtime.coreRestart" },
+              };
       },
     },
     create(d) {
@@ -237,16 +328,29 @@ export const builtinEngineRegistry = {
             }),
             ...(moduleCredentialHost && {
               ...(process.platform === "darwin" && {
-                agyDispatch: { root: path.join(path.dirname(moduleCredentialHost.localRoot), "homecli", "agy-dispatch", moduleCredentialHost.localVaultInstanceId) },
+                agyDispatch: {
+                  root: path.join(
+                    path.dirname(moduleCredentialHost.localRoot),
+                    "homecli",
+                    "agy-dispatch",
+                    moduleCredentialHost.localVaultInstanceId,
+                  ),
+                },
               }),
               codexDispatch: {
-                root: path.join(path.dirname(moduleCredentialHost.localRoot), "homecli", "codex-dispatch", moduleCredentialHost.localVaultInstanceId),
+                root: path.join(
+                  path.dirname(moduleCredentialHost.localRoot),
+                  "homecli",
+                  "codex-dispatch",
+                  moduleCredentialHost.localVaultInstanceId,
+                ),
                 helper: process.env["HUHU_CODEX_DISPATCH_HELPER"],
                 nodeBin: process.env["HUHU_NODE_BIN"],
                 binary: process.env["HUHU_CODEX_DISPATCH_BIN"],
                 home: process.env["HUHU_CODEX_DISPATCH_HOME"],
                 taskMcp: {
-                  available: () => !!d.server && mcpListener.enabled() && plugins.isEnabled("mcp") && plugins.isEnabled("tasks"),
+                  available: () =>
+                    !!d.server && mcpListener.enabled() && plugins.isEnabled("mcp") && plugins.isEnabled("tasks"),
                   issue: ({ key, authorization }, runtime) => {
                     const server = d.server;
                     if (!server || !mcpListener.enabled() || !plugins.isEnabled("mcp")) return;
@@ -257,7 +361,9 @@ export const builtinEngineRegistry = {
                       plugins.isEnabled("mcp") &&
                       plugins.isEnabled("homecli") &&
                       plugins.isEnabled("tasks") &&
-                      getService<(dispatchKey: typeof key, grant: typeof authorization) => boolean>("taskMcpAuthorization")?.(key, authorization) === true;
+                      getService<(dispatchKey: typeof key, grant: typeof authorization) => boolean>(
+                        "taskMcpAuthorization",
+                      )?.(key, authorization) === true;
                     if (!current()) return;
                     const token = taskMcp.issue({ ...runtime, current, tools: authorization.tools });
                     return { url: `http://127.0.0.1:${server.port}/mcp`, token };
@@ -271,18 +377,37 @@ export const builtinEngineRegistry = {
   },
   automations: {
     meta: meta.automations,
-    capabilities: [...Object.values(automations.automationToolDescriptors), ...Object.values(automations.terminalApprovalDescriptors)],
+    capabilities: [
+      ...Object.values(automations.automationToolDescriptors),
+      ...Object.values(automations.terminalApprovalDescriptors),
+    ],
     homeWidget: { order: 3, definition: automationSummaryWidget },
     create(d) {
-      const { settingsZone, schedulingReady, mcpRegistries, tokens, mcpVaultInstance, gatewayTokens, plugins, exposure, moduleCredentialHost, notifications, home } = d;
+      const {
+        settingsZone,
+        schedulingReady,
+        mcpRegistries,
+        tokens,
+        mcpVaultInstance,
+        gatewayTokens,
+        plugins,
+        exposure,
+        moduleCredentialHost,
+        notifications,
+        home,
+      } = d;
       return {
         manifest: PluginManifestSchema.parse(automationsManifest),
         apply: (ctx, api) => {
-          const cli = () => api.service<{ spaces: { list(): { id: string; root: string }[] }; detector: homecli.AgentDetector }>("homecli");
+          const cli = () =>
+            api.service<{ spaces: { list(): { id: string; root: string }[] }; detector: homecli.AgentDetector }>(
+              "homecli",
+            );
           const { runtime: scheduler } = automations.apply(ctx, api, {
             zone: settingsZone,
             schedulingReady,
-            taskScanPrincipalCurrent: (caller, subject) => mcpRegistries.hasPrincipal(caller, subject) || (caller !== "mcp" && tokens.hasPrincipal(caller, subject)),
+            taskScanPrincipalCurrent: (caller, subject) =>
+              mcpRegistries.hasPrincipal(caller, subject) || (caller !== "mcp" && tokens.hasPrincipal(caller, subject)),
             planPrincipalCurrent: ([instance, kind, subject]) => {
               if (instance !== mcpVaultInstance || kind !== "web") return false;
               try {
@@ -294,12 +419,19 @@ export const builtinEngineRegistry = {
             planSourceReason: (id) => plugins.status(id)?.reasonCode,
             planCallerGrants: () => {
               const current = exposure.snapshot();
-              return (["preview", "createUser", "update", "pause", "resume", "delete", "restoreDefaults", "runNow"] as const).filter((operation) => toolSelection(current, `automations.plans.${operation}`) === true);
+              return (
+                ["preview", "createUser", "update", "pause", "resume", "delete", "restoreDefaults", "runNow"] as const
+              ).filter((operation) => toolSelection(current, `automations.plans.${operation}`) === true);
             },
             externalPlanActions: () => d.external.automationActionIds(),
             planExternalRetry: (request) => d.external.authorizeAutomationRetry(request),
             isClosing: d.isClosing,
-            ...(moduleCredentialHost && { localApprovals: { root: moduleCredentialHost.localRoot, vaultInstanceId: moduleCredentialHost.localVaultInstanceId } }),
+            ...(moduleCredentialHost && {
+              localApprovals: {
+                root: moduleCredentialHost.localRoot,
+                vaultInstanceId: moduleCredentialHost.localVaultInstanceId,
+              },
+            }),
             cliAvailable: (p) =>
               cli()
                 ?.detector.cached()
@@ -312,9 +444,16 @@ export const builtinEngineRegistry = {
               const s = cli()
                 ?.spaces.list()
                 .find((x) => x.id === id);
-              return s ? (existsSync(s.root) ? { state: "ok", root: s.root } : { state: "inaccessible" }) : { state: "missing" };
+              return s
+                ? existsSync(s.root)
+                  ? { state: "ok", root: s.root }
+                  : { state: "inaccessible" }
+                : { state: "missing" };
             },
-            reminderNotifications: { send: ({ id, ...notification }) => void notifications.create(notification, id), has: (id) => notifications.has(id) },
+            reminderNotifications: {
+              send: ({ id, ...notification }) => void notifications.create(notification, id),
+              has: (id) => notifications.has(id),
+            },
             focusDeadline: home.focusDeadline(),
           });
           d.planRuntime = scheduler;
@@ -338,7 +477,14 @@ export const builtinEngineRegistry = {
           knowledgeSync: notes.knowledgeSyncPolicy(vault.files, knowledgeWriter, () => plugins.isEnabled("notes")),
           candidateValidation: tasks.taskSyncValidation(vault.root),
           notifyHistoryFailure: (id, title) => {
-            notifications.create({ title, module: "versioning", body: "请检查本机 Git 和存储。保留的版本会自动重试，也可重新启用「版本与同步」后重试。" }, id);
+            notifications.create(
+              {
+                title,
+                module: "versioning",
+                body: "请检查本机 Git 和存储。保留的版本会自动重试，也可重新启用「版本与同步」后重试。",
+              },
+              id,
+            );
           },
           ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }),
         }),
@@ -348,7 +494,10 @@ export const builtinEngineRegistry = {
     meta: meta.ssh,
     capabilities: Object.values(ssh.sshCapabilityDescriptors),
     homeWidget: { order: 1, definition: sshHostsWidget },
-    backupParticipant: { snapshot: { sshPortablePackageFiles: ssh.sshPortablePackageFiles }, validateStaging: ssh.validateSshPackage },
+    backupParticipant: {
+      snapshot: { sshPortablePackageFiles: ssh.sshPortablePackageFiles },
+      validateStaging: ssh.validateSshPackage,
+    },
     create: (d) => ({
       manifest: PluginManifestSchema.parse(sshManifest),
       apply: (ctx, api) => {
@@ -356,7 +505,13 @@ export const builtinEngineRegistry = {
           ctx,
           api,
           d.moduleCredentialHost ? { ...d.moduleCredentialHost, vault: d.vault } : undefined,
-          !d.vault.files.readOnly && d.hasRootIdentity ? { runtimeDir: d.vault.runtimeDir, vaultInstance: d.mcpVaultInstance, retainActivity: d.retainLongOperation } : undefined,
+          !d.vault.files.readOnly && d.hasRootIdentity
+            ? {
+                runtimeDir: d.vault.runtimeDir,
+                vaultInstance: d.mcpVaultInstance,
+                retainActivity: d.retainLongOperation,
+              }
+            : undefined,
           { webPrincipal: d.publicAccess.principal, browserDownload: d.publicAccess.handles },
         );
       },
@@ -371,7 +526,13 @@ export function registerBuiltinPlugins(context: BuiltinEngineContext) {
     const plugin = entry.create(context);
     const { id, activation, defaultEnabled, hasBackgroundGuards } = entry.meta;
     const manifest = plugin.manifest;
-    if (manifest.id !== id || manifest.origin !== "builtin" || manifest.activation !== activation || manifest.defaultEnabled !== defaultEnabled || (hasBackgroundGuards && activation !== "vault-open")) {
+    if (
+      manifest.id !== id ||
+      manifest.origin !== "builtin" ||
+      manifest.activation !== activation ||
+      manifest.defaultEnabled !== defaultEnabled ||
+      (hasBackgroundGuards && activation !== "vault-open")
+    ) {
       throw new Error(`Inconsistent builtin plugin manifest: ${id}`);
     }
     context.plugins.register(plugin);

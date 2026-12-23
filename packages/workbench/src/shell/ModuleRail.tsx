@@ -7,7 +7,19 @@ import { AppMenuButton } from "./AppMenuButton.js";
 
 const noBadge = () => null;
 
-function ModuleButton({ module, current, currentRef, overlay, onSelect }: { module: ModuleContribution; current: boolean; currentRef?: RefObject<HTMLButtonElement | null>; overlay: boolean; onSelect(): void }) {
+function ModuleButton({
+  module,
+  current,
+  currentRef,
+  overlay,
+  onSelect,
+}: {
+  module: ModuleContribution;
+  current: boolean;
+  currentRef?: RefObject<HTMLButtonElement | null>;
+  overlay: boolean;
+  onSelect(): void;
+}) {
   // 钩子随模块独立挂载，插件启停不会改变外壳的钩子顺序。
   const useBadge = module.badge ?? noBadge;
   const count = useBadge();
@@ -37,7 +49,11 @@ function ModuleButton({ module, current, currentRef, overlay, onSelect }: { modu
   return overlay ? (
     trigger
   ) : (
-    <Hint label={<span data-rail-tip="">{badge ? `${module.title} · ${badge}` : module.title}</span>} side="right" dismiss="instant">
+    <Hint
+      label={<span data-rail-tip="">{badge ? `${module.title} · ${badge}` : module.title}</span>}
+      side="right"
+      dismiss="instant"
+    >
       {trigger}
     </Hint>
   );
@@ -136,14 +152,29 @@ export function ModuleRail({
         <span className="shell-rail-mark" aria-hidden />
         {actions}
         {items.map((module) => (
-          <ModuleButton key={module.id} module={module} current={module.id === active} currentRef={currentRef} overlay={overlay} onSelect={() => void openModule(module.id)} />
+          <ModuleButton
+            key={module.id}
+            module={module}
+            current={module.id === active}
+            currentRef={currentRef}
+            overlay={overlay}
+            onSelect={() => void openModule(module.id)}
+          />
         ))}
       </div>
     );
   }
 
   return (
-    <nav id={id} ref={rail} className="rail" aria-label={overlay ? "工作台导航" : "功能图标栏"} data-region="rail" data-expanded={expanded || undefined} data-overlay={overlay || undefined}>
+    <nav
+      id={id}
+      ref={rail}
+      className="rail"
+      aria-label={overlay ? "工作台导航" : "功能图标栏"}
+      data-region="rail"
+      data-expanded={expanded || undefined}
+      data-overlay={overlay || undefined}
+    >
       {!overlay && <AppMenuButton rail items={menuItems} />}
       {group(main, "hu-rail-scroll")}
       {group(system, "hu-rail-bottom", expanded && children)}

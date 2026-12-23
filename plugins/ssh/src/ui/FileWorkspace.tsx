@@ -1,6 +1,17 @@
 import { NewTabIconLink } from "@huhu/ui/controls";
 import { DialogPresence, Button, EmptyState, IconButton, PageHead } from "@huhu/ui";
-import { ArrowLeftRight, Archive, Bookmark, ExternalLink, FolderOpen, X, ArrowLeft, ArrowRight, ArrowUp, Search } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Archive,
+  Bookmark,
+  ExternalLink,
+  FolderOpen,
+  X,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Search,
+} from "lucide-react";
 import { host, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
 import { sshFileWindowUrl } from "../shared/file-window.js";
@@ -61,21 +72,30 @@ export function AttachedFiles({
   useEffect(() => {
     let closed = false;
     let id: string | undefined;
-    const close = (fileSessionId: string) => void engine.call("ssh.fileSessions.close", { fileSessionId, attached: true }, { write: true }).catch(() => undefined);
+    const close = (fileSessionId: string) =>
+      void engine
+        .call("ssh.fileSessions.close", { fileSessionId, attached: true }, { write: true })
+        .catch(() => undefined);
     const shell = observedShell.current;
-    void engine.call<FileSession>("ssh.fileSessions.open", { hostId, ...(shell ? { shellId: shell } : {}), attached: true }, { write: true }).then(
-      (value) => {
-        if (closed) close(value.fileSessionId);
-        else {
-          id = value.fileSessionId;
-          boundShell.current = { id, shellId: value.shellId };
-          setSession(value);
-        }
-      },
-      (error: unknown) => {
-        if (!closed && error instanceof Error) setError(error.message);
-      },
-    );
+    void engine
+      .call<FileSession>(
+        "ssh.fileSessions.open",
+        { hostId, ...(shell ? { shellId: shell } : {}), attached: true },
+        { write: true },
+      )
+      .then(
+        (value) => {
+          if (closed) close(value.fileSessionId);
+          else {
+            id = value.fileSessionId;
+            boundShell.current = { id, shellId: value.shellId };
+            setSession(value);
+          }
+        },
+        (error: unknown) => {
+          if (!closed && error instanceof Error) setError(error.message);
+        },
+      );
     return () => {
       closed = true;
       if (id) close(id);
@@ -92,9 +112,15 @@ export function AttachedFiles({
       .then(async () => {
         const origin = boundShell.current;
         if (stale || origin?.id !== sessionId || origin.shellId === shellId) return;
-        const next = await engine.call<FileSession>("ssh.fileSessions.bindShell", { fileSessionId: sessionId, shellId }, { write: true });
+        const next = await engine.call<FileSession>(
+          "ssh.fileSessions.bindShell",
+          { fileSessionId: sessionId, shellId },
+          { write: true },
+        );
         if (boundShell.current === origin) origin.shellId = next.shellId;
-        setSession((current) => (current?.fileSessionId === next.fileSessionId ? { ...current, shellId: next.shellId } : current));
+        setSession((current) =>
+          current?.fileSessionId === next.fileSessionId ? { ...current, shellId: next.shellId } : current,
+        );
       })
       .catch(() => undefined)
       .finally(() => {
@@ -106,7 +132,13 @@ export function AttachedFiles({
   }, [engine, followDirectory, sessionId, shellId]);
 
   useEngineEvents((event) => {
-    if (event.type === "ssh.connectionChanged" && "hostId" in event.payload && event.payload.hostId === hostId && "state" in event.payload && event.payload.state === "disconnected") {
+    if (
+      event.type === "ssh.connectionChanged" &&
+      "hostId" in event.payload &&
+      event.payload.hostId === hostId &&
+      "state" in event.payload &&
+      event.payload.state === "disconnected"
+    ) {
       setSession((current) => current && { ...current, state: "disconnected" });
     }
   });
@@ -120,7 +152,13 @@ export function AttachedFiles({
     setOpening(true);
     setError("");
     try {
-      await onOpen(await engine.call<FileSession>("ssh.fileSessions.open", { fromFileSessionId: session.fileSessionId }, { write: true }));
+      await onOpen(
+        await engine.call<FileSession>(
+          "ssh.fileSessions.open",
+          { fromFileSessionId: session.fileSessionId },
+          { write: true },
+        ),
+      );
     } catch (error) {
       if (error instanceof Error) setError(error.message);
     } finally {
@@ -139,7 +177,12 @@ export function AttachedFiles({
           compact={compact}
           onSftpReady={onSftpReady}
           followDirectory={followDirectory && !binding && session.shellId === shellId}
-          openStandalone={{ label: compact ? "在新页签打开独立文件视图" : "打开独立双栏", busy: opening, disabled: session.state !== "ready", run: () => void openIndependent() }}
+          openStandalone={{
+            label: compact ? "在新页签打开独立文件视图" : "打开独立双栏",
+            busy: opening,
+            disabled: session.state !== "ready",
+            run: () => void openIndependent(),
+          }}
         />
       ) : (
         !error && <p role="status">正在绑定文件会话…</p>
@@ -166,7 +209,11 @@ function LocalFiles({ id }: { id: string }) {
     setLoading(true);
     setError("");
     try {
-      const directory = await engine.call<FileDirectory>("ssh.fileSessions.localList", { fileSessionId: id, parts: next, ...(root ? { root } : {}) });
+      const directory = await engine.call<FileDirectory>("ssh.fileSessions.localList", {
+        fileSessionId: id,
+        parts: next,
+        ...(root ? { root } : {}),
+      });
       setWhere(directory);
       setParts(next);
       setFilter("");
@@ -189,9 +236,27 @@ function LocalFiles({ id }: { id: string }) {
         <>
           <div className="ssh-address">
             <div className="ssh-address-history" role="group" aria-label="本机目录导航">
-              <IconButton controlSize="compact" icon={ArrowLeft} label="后退本机目录" disabled={loading || history.back.length === 0} onClick={() => void navigate(history.back.at(-1)!, undefined, "back")} />
-              <IconButton controlSize="compact" icon={ArrowRight} label="前进本机目录" disabled={loading || history.forward.length === 0} onClick={() => void navigate(history.forward.at(-1)!, undefined, "forward")} />
-              <IconButton controlSize="compact" icon={ArrowUp} label="返回上级" disabled={loading || parts.length === 0} onClick={() => void navigate(parts.slice(0, -1))} />
+              <IconButton
+                controlSize="compact"
+                icon={ArrowLeft}
+                label="后退本机目录"
+                disabled={loading || history.back.length === 0}
+                onClick={() => void navigate(history.back.at(-1)!, undefined, "back")}
+              />
+              <IconButton
+                controlSize="compact"
+                icon={ArrowRight}
+                label="前进本机目录"
+                disabled={loading || history.forward.length === 0}
+                onClick={() => void navigate(history.forward.at(-1)!, undefined, "forward")}
+              />
+              <IconButton
+                controlSize="compact"
+                icon={ArrowUp}
+                label="返回上级"
+                disabled={loading || parts.length === 0}
+                onClick={() => void navigate(parts.slice(0, -1))}
+              />
             </div>
             <code className="ssh-local-path" title={where?.path}>
               {where?.path ?? "未选择本机目录"}
@@ -213,7 +278,13 @@ function LocalFiles({ id }: { id: string }) {
           <Toolbar label="本机文件操作">
             <label className="ssh-file-search ssh-local-filter">
               <Search size={14} aria-hidden />
-              <input type="search" aria-label="筛选本机目录" placeholder="筛选本机目录" value={filter} onChange={(event) => setFilter(event.target.value)} />
+              <input
+                type="search"
+                aria-label="筛选本机目录"
+                placeholder="筛选本机目录"
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+              />
             </label>
             <FloatingMenu
               label="本机书签"
@@ -221,13 +292,33 @@ function LocalFiles({ id }: { id: string }) {
               disabled={!where}
               entries={[
                 {
-                  label: where && bookmarks.some(({ path }) => path === where.path) ? "删除当前目录书签" : "添加当前目录书签",
-                  run: () => where && setBookmarks(bookmarks.some(({ path }) => path === where.path) ? bookmarks.filter(({ path }) => path !== where.path) : [...bookmarks, { path: where.path, parts }]),
+                  label:
+                    where && bookmarks.some(({ path }) => path === where.path)
+                      ? "删除当前目录书签"
+                      : "添加当前目录书签",
+                  run: () =>
+                    where &&
+                    setBookmarks(
+                      bookmarks.some(({ path }) => path === where.path)
+                        ? bookmarks.filter(({ path }) => path !== where.path)
+                        : [...bookmarks, { path: where.path, parts }],
+                    ),
                 },
-                ...(bookmarks.length ? (["separator", ...bookmarks.map(({ path, parts }) => ({ label: path, run: () => void navigate(parts) }))] as const) : []),
+                ...(bookmarks.length
+                  ? ([
+                      "separator",
+                      ...bookmarks.map(({ path, parts }) => ({ label: path, run: () => void navigate(parts) })),
+                    ] as const)
+                  : []),
               ]}
             />
-            <IconButton controlSize="compact" icon={Archive} label="本机 ZIP 归档" disabled={!where} onClick={() => setArchive(true)} />
+            <IconButton
+              controlSize="compact"
+              icon={Archive}
+              label="本机 ZIP 归档"
+              disabled={!where}
+              onClick={() => setArchive(true)}
+            />
           </Toolbar>
           {error && <p role="alert">{error}</p>}
           {batch.controls}
@@ -247,7 +338,18 @@ function LocalFiles({ id }: { id: string }) {
           </div>
           <DialogPresence>
             {(presentation) =>
-              archive && <ArchiveTools presentation={presentation} side="local" directory={where?.path ?? ""} entries={where?.entries ?? []} id={id} ready refresh={() => void navigate(parts)} onClose={() => setArchive(false)} />
+              archive && (
+                <ArchiveTools
+                  presentation={presentation}
+                  side="local"
+                  directory={where?.path ?? ""}
+                  entries={where?.entries ?? []}
+                  id={id}
+                  ready
+                  refresh={() => void navigate(parts)}
+                  onClose={() => setArchive(false)}
+                />
+              )
             }
           </DialogPresence>
         </>
@@ -266,7 +368,19 @@ export function SshFileWindow({ id }: { id: string }) {
   );
 }
 
-export function FileWorkspace({ active, selectedId, seed, onClose, focus }: { active: boolean; selectedId: string; seed: FileSession | null; onClose?: () => void; focus?: { id: string; path: string } | undefined }) {
+export function FileWorkspace({
+  active,
+  selectedId,
+  seed,
+  onClose,
+  focus,
+}: {
+  active: boolean;
+  selectedId: string;
+  seed: FileSession | null;
+  onClose?: () => void;
+  focus?: { id: string; path: string } | undefined;
+}) {
   const engine = useEngine();
   const { remoteOnLeft } = useDevicePreferences();
   const qc = useQueryClient();
@@ -275,13 +389,19 @@ export function FileWorkspace({ active, selectedId, seed, onClose, focus }: { ac
   const [reverse, setReverse] = useState(false);
   const [transfers, showTransfers] = useState(false);
   const [location, setLocation] = useState<{ id: string; path: string }>();
-  const current = sessions.data?.find(({ fileSessionId }) => fileSessionId === selectedId) ?? (seed?.fileSessionId === selectedId && !sessions.isFetchedAfterMount ? seed : undefined);
+  const current =
+    sessions.data?.find(({ fileSessionId }) => fileSessionId === selectedId) ??
+    (seed?.fileSessionId === selectedId && !sessions.isFetchedAfterMount ? seed : undefined);
   const refresh = () => qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.fileSessions.list"] });
   useEffect(() => {
     if (active) void qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.fileSessions.list"] });
   }, [active, qc, engine.vaultId, selectedId, seed]);
   useEngineEvents((event) => {
-    if (event.type === "ssh.connectionChanged" || (event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "ssh-external-file-session")) void refresh();
+    if (
+      event.type === "ssh.connectionChanged" ||
+      (event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "ssh-external-file-session")
+    )
+      void refresh();
   });
 
   async function close() {
@@ -297,11 +417,17 @@ export function FileWorkspace({ active, selectedId, seed, onClose, focus }: { ac
 
   const path = focus?.id === selectedId ? focus : location?.id === selectedId ? location : undefined;
   const remoteFirst = reverse ? !remoteOnLeft : remoteOnLeft;
-  const panes = current && current.source !== "external" ? [<LocalFiles key="local" id={selectedId} />, <FilesPanel key="remote" session={current} focus={path} fit />] : [];
+  const panes =
+    current && current.source !== "external"
+      ? [<LocalFiles key="local" id={selectedId} />, <FilesPanel key="remote" session={current} focus={path} fit />]
+      : [];
   if (remoteFirst) panes.reverse();
   return (
     <section className="ssh-independent-view" aria-label="独立文件视图" data-testid="ssh-file-workspace">
-      <PageHead title={current ? `文件 · ${current.name}` : "独立文件视图"} actions={!onClose && <Button onClick={() => showTransfers(!transfers)}>传输中心</Button>} />
+      <PageHead
+        title={current ? `文件 · ${current.name}` : "独立文件视图"}
+        actions={!onClose && <Button onClick={() => showTransfers(!transfers)}>传输中心</Button>}
+      />
       {(error || sessions.error) && <p role="alert">{error || sessions.error?.message}</p>}
       {transfers && (
         <TransferCenter
@@ -314,7 +440,13 @@ export function FileWorkspace({ active, selectedId, seed, onClose, focus }: { ac
       )}
       {!transfers && !current && !sessions.isPending && <EmptyState title="原文件会话已结束" />}
       {current && (
-        <section hidden={transfers} data-file-session-id={selectedId} data-connection-id={current.connectionId} data-testid="ssh-independent-files" aria-label={current.name}>
+        <section
+          hidden={transfers}
+          data-file-session-id={selectedId}
+          data-connection-id={current.connectionId}
+          data-testid="ssh-independent-files"
+          aria-label={current.name}
+        >
           <header className="ssh-file-session">
             <h3 className="ssh-file-session-title">{current.name}</h3>
             <code>{source(current)}</code>
@@ -325,12 +457,36 @@ export function FileWorkspace({ active, selectedId, seed, onClose, focus }: { ac
               </span>
             )}
             <div className="ssh-file-session-actions" data-control-hit-box="">
-              {panes.length > 0 && <IconButton controlSize="compact" icon={ArrowLeftRight} label="交换左右位置" onClick={() => setReverse(!reverse)} />}
-              {onClose && !host() && <NewTabIconLink href={sshFileWindowUrl(window.location.href, { vaultId: engine.vaultId, fileSessionId: selectedId })} icon={ExternalLink} controlSize="compact" label="在浏览器新标签页打开" />}
-              <IconButton controlSize="compact" icon={X} label={current.source === "external" ? "关闭外部文件会话" : "关闭独立文件视图"} onClick={() => void close()} />
+              {panes.length > 0 && (
+                <IconButton
+                  controlSize="compact"
+                  icon={ArrowLeftRight}
+                  label="交换左右位置"
+                  onClick={() => setReverse(!reverse)}
+                />
+              )}
+              {onClose && !host() && (
+                <NewTabIconLink
+                  href={sshFileWindowUrl(window.location.href, { vaultId: engine.vaultId, fileSessionId: selectedId })}
+                  icon={ExternalLink}
+                  controlSize="compact"
+                  label="在浏览器新标签页打开"
+                />
+              )}
+              <IconButton
+                controlSize="compact"
+                icon={X}
+                label={current.source === "external" ? "关闭外部文件会话" : "关闭独立文件视图"}
+                onClick={() => void close()}
+              />
             </div>
           </header>
-          {panes.length > 0 && (localPicker() ? <FileBatchProvider session={current}>{panes}</FileBatchProvider> : <div className="ssh-file-columns">{panes}</div>)}
+          {panes.length > 0 &&
+            (localPicker() ? (
+              <FileBatchProvider session={current}>{panes}</FileBatchProvider>
+            ) : (
+              <div className="ssh-file-columns">{panes}</div>
+            ))}
         </section>
       )}
     </section>

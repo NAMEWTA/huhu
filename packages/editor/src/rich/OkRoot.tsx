@@ -83,7 +83,20 @@ export function okRootClassName(dark: boolean, className?: string): string {
   return `ok-root${dark ? " dark" : ""}${className ? ` ${className}` : ""}`;
 }
 
-export function OkRoot({ children, locale, host, routes, config, poolKey, commentScope, documentHost, localReferences, acceptSidebarDrop, className, style }: OkRootProps) {
+export function OkRoot({
+  children,
+  locale,
+  host,
+  routes,
+  config,
+  poolKey,
+  commentScope,
+  documentHost,
+  localReferences,
+  acceptSidebarDrop,
+  className,
+  style,
+}: OkRootProps) {
   const dark = useHuhuDarkClass();
   const target = locale ? (locale.toLowerCase().startsWith("zh") ? "zh-Hans" : "en") : getRequestedLocale();
   const [ready, setReady] = useState(() => i18n.locale === target);
@@ -96,8 +109,14 @@ export function OkRoot({ children, locale, host, routes, config, poolKey, commen
     return off;
   }, [features, openExternal]);
   const requestLinkPreview = config?.linkPreviewsEnabled ? config.requestLinkPreview : undefined;
-  const request = useMemo(() => createHostFetch(routes ?? {}, requestLinkPreview ? linkPreviewRoutes(requestLinkPreview) : {}), [routes, requestLinkPreview]);
-  const queryClient = useMemo(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: false } } }), [poolKey]);
+  const request = useMemo(
+    () => createHostFetch(routes ?? {}, requestLinkPreview ? linkPreviewRoutes(requestLinkPreview) : {}),
+    [routes, requestLinkPreview],
+  );
+  const queryClient = useMemo(
+    () => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: false } } }),
+    [poolKey],
+  );
   // OK 的内部链接用 URL hash 表示导航（window.location.assign(#…)）；Huhu 没有 OK 的路由，这里把 hash 翻译成宿主回调后清掉它
   useEffect(() => {
     if (!documentHost || !root.current) return;
@@ -109,7 +128,8 @@ export function OkRoot({ children, locale, host, routes, config, poolKey, commen
       if (doc === null && asset === null) return;
       clearHashWithoutNavigation();
       if (doc !== null) documentHost.openDocument?.(doc);
-      else if (asset !== null) documentHost.openTarget?.({ kind: "asset", target: asset, assetPath: asset, mediaKind: null });
+      else if (asset !== null)
+        documentHost.openTarget?.({ kind: "asset", target: asset, assetPath: asset, mediaKind: null });
     };
     return listenForDocumentHash(root.current, onHash);
   }, [documentHost, ready]);
@@ -124,8 +144,10 @@ export function OkRoot({ children, locale, host, routes, config, poolKey, commen
     let live = true;
     void dynamicActivate(target).then(() => {
       if (!live) return;
-      for (const link of root.current?.querySelectorAll(".footnote-backref") ?? []) link.setAttribute("aria-label", t`Back to reference`);
-      for (const link of root.current?.querySelectorAll("[data-link]") ?? []) link.setAttribute("aria-label", linkLabel(link.getAttribute("href") ?? ""));
+      for (const link of root.current?.querySelectorAll(".footnote-backref") ?? [])
+        link.setAttribute("aria-label", t`Back to reference`);
+      for (const link of root.current?.querySelectorAll("[data-link]") ?? [])
+        link.setAttribute("aria-label", linkLabel(link.getAttribute("href") ?? ""));
       setReady(true);
     });
     return () => {

@@ -57,7 +57,9 @@ export function MonthCalendar({
     moveFocus.current = false;
     focusButton.current?.focus();
   }, [focusDay]);
-  const labels = language.startsWith("en") ? { previous: "Previous month", next: "Next month", today: "Today", existing: "daily note available" } : { previous: "上个月", next: "下个月", today: "今天", existing: "已有日记" };
+  const labels = language.startsWith("en")
+    ? { previous: "Previous month", next: "Next month", today: "Today", existing: "daily note available" }
+    : { previous: "上个月", next: "下个月", today: "今天", existing: "已有日记" };
   const formats = useMemo(
     () => ({
       heading: new Intl.DateTimeFormat(language, { year: "numeric", month: "long", timeZone: "UTC" }),
@@ -115,11 +117,23 @@ export function MonthCalendar({
   return (
     <section className="hu-month-calendar" aria-labelledby={heading}>
       <header>
-        <IconButton data-control-hit-box="" icon={ChevronLeft} label={labels.previous} disabled={year === 1 && month === 1} onClick={() => setFocusDay(addMonth(focusDay, -1))} />
+        <IconButton
+          data-control-hit-box=""
+          icon={ChevronLeft}
+          label={labels.previous}
+          disabled={year === 1 && month === 1}
+          onClick={() => setFocusDay(addMonth(focusDay, -1))}
+        />
         <strong id={heading} role="status">
           {title}
         </strong>
-        <IconButton data-control-hit-box="" icon={ChevronRight} label={labels.next} disabled={year === 9999 && month === 12} onClick={() => setFocusDay(addMonth(focusDay, 1))} />
+        <IconButton
+          data-control-hit-box=""
+          icon={ChevronRight}
+          label={labels.next}
+          disabled={year === 9999 && month === 12}
+          onClick={() => setFocusDay(addMonth(focusDay, 1))}
+        />
       </header>
       <div className="hu-calendar-scroll">
         <table role="grid" aria-labelledby={heading}>

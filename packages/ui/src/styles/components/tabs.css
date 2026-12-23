@@ -172,7 +172,10 @@
     background: var(--accent-soft);
   }
   @media (hover: hover) {
-    .hu-tabstrip-tools > .hu-icon-btn[aria-haspopup]:where(:hover:not([aria-expanded="true"], [aria-pressed="true"], :disabled, [aria-disabled="true"]))::before {
+    .hu-tabstrip-tools
+      > .hu-icon-btn[aria-haspopup]:where(
+        :hover:not([aria-expanded="true"], [aria-pressed="true"], :disabled, [aria-disabled="true"])
+      )::before {
       background: var(--muted-bg);
     }
   }

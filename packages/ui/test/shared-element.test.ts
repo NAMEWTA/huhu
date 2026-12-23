@@ -1,8 +1,23 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { announceImageArrival, awaitImageArrival, canRunSharedImageTransition, imageArrivalKey, isImageArrivalPending, runSharedImageTransition, skipSharedImageTransition } from "../src/index.js";
+import {
+  announceImageArrival,
+  awaitImageArrival,
+  canRunSharedImageTransition,
+  imageArrivalKey,
+  isImageArrivalPending,
+  runSharedImageTransition,
+  skipSharedImageTransition,
+} from "../src/index.js";
 
-type Fake = { callback(): void; finished: Promise<void>; resolve(): void; reject(): void; skip: ReturnType<typeof vi.fn>; update: Promise<void> };
+type Fake = {
+  callback(): void;
+  finished: Promise<void>;
+  resolve(): void;
+  reject(): void;
+  skip: ReturnType<typeof vi.fn>;
+  update: Promise<void>;
+};
 let fakes: Fake[];
 
 function deferred() {
@@ -44,7 +59,18 @@ function image(options: { decoded?: boolean; width?: number; height?: number; co
   const element = document.createElement("img");
   Object.defineProperty(element, "complete", { value: options.decoded ?? true, configurable: true });
   Object.defineProperty(element, "naturalWidth", { value: options.decoded === false ? 0 : 640, configurable: true });
-  element.getBoundingClientRect = () => ({ width: options.width ?? 120, height: options.height ?? 80, top: 0, left: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON() {} }) as DOMRect;
+  element.getBoundingClientRect = () =>
+    ({
+      width: options.width ?? 120,
+      height: options.height ?? 80,
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      x: 0,
+      y: 0,
+      toJSON() {},
+    }) as DOMRect;
   if (options.connected !== false) document.body.append(element);
   return element;
 }
@@ -133,7 +159,11 @@ test("reduced motion switches directly even when the API exists", () => {
 test("a preference that turns into reduced motion mid-flight skips the running transition", async () => {
   const source = image();
   const target = image({ connected: false });
-  const handle = runSharedImageTransition({ source, update: () => (document.body.append(target), target), reduced: false });
+  const handle = runSharedImageTransition({
+    source,
+    update: () => (document.body.append(target), target),
+    reduced: false,
+  });
   await flush();
   skipSharedImageTransition();
   expect(fakes[0]!.skip).toHaveBeenCalledTimes(1);
@@ -169,7 +199,11 @@ test("an update that finds no matching image leaves nothing named", async () => 
 test("a rejected transition (skipped by the browser) still resolves finished and cleans up", async () => {
   const source = image();
   const target = image({ connected: false });
-  const handle = runSharedImageTransition({ source, update: () => (document.body.append(target), target), reduced: false });
+  const handle = runSharedImageTransition({
+    source,
+    update: () => (document.body.append(target), target),
+    reduced: false,
+  });
   await flush();
   fakes[0]!.reject();
   await expect(handle.finished).resolves.toBeUndefined();
@@ -244,7 +278,11 @@ test("a target that arrives after the next transition took over keeps only the n
   });
   await flush();
   // The next navigation starts while the first update is still pending and ends up on the same node.
-  const next = runSharedImageTransition({ source: second, update: () => (document.body.append(shared), shared), reduced: false });
+  const next = runSharedImageTransition({
+    source: second,
+    update: () => (document.body.append(shared), shared),
+    reduced: false,
+  });
   const nextName = second.style.viewTransitionName;
   await flush();
   expect(shared.style.viewTransitionName).toBe(nextName);

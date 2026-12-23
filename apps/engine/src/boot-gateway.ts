@@ -1,5 +1,11 @@
 import { errors } from "@huhu/contracts";
-import { KnowledgeAccessGate, registerSystemCapabilities, toolResourceIds, type EventBus, type PluginPreferences } from "@huhu/kernel";
+import {
+  KnowledgeAccessGate,
+  registerSystemCapabilities,
+  toolResourceIds,
+  type EventBus,
+  type PluginPreferences,
+} from "@huhu/kernel";
 import { knowledgeAccessState } from "@huhu/plugin-notes/engine";
 import { hasSavedSshHosts } from "@huhu/plugin-ssh/engine";
 import type { BuiltinEngineContext } from "./builtin-engine-registry.js";
@@ -7,17 +13,21 @@ import type { BuiltinEngineContext } from "./builtin-engine-registry.js";
 export function registerGateway(context: BuiltinEngineContext, events: EventBus, preferences: PluginPreferences) {
   const { vault, registry, plugins, exposure, knowledgeWriter, mcpListener, gatewayTokens, gatewayAudit } = context;
   let sshGrantTimer: NodeJS.Timeout | undefined;
-  const publishToolAccess = () => events.publish("entity.changed", { kind: "tool-access", id: "policy", op: "updated" });
+  const publishToolAccess = () =>
+    events.publish("entity.changed", { kind: "tool-access", id: "policy", op: "updated" });
   function scheduleSshGrantExpiry() {
     clearTimeout(sshGrantTimer);
     if (context.isClosing()) return;
     const policy = exposure.snapshot();
     const now = Date.now();
-    const next = (policy.state === "ready" ? (policy.resources?.["ssh.management"] ?? []) : []).reduce((earliest, { expiresOn }) => {
-      if (!expiresOn) return earliest;
-      const end = Date.parse(`${expiresOn}T00:00:00Z`) + 86_400_000;
-      return end > now ? Math.min(earliest, end) : earliest;
-    }, Infinity);
+    const next = (policy.state === "ready" ? (policy.resources?.["ssh.management"] ?? []) : []).reduce(
+      (earliest, { expiresOn }) => {
+        if (!expiresOn) return earliest;
+        const end = Date.parse(`${expiresOn}T00:00:00Z`) + 86_400_000;
+        return end > now ? Math.min(earliest, end) : earliest;
+      },
+      Infinity,
+    );
     if (!Number.isFinite(next)) return;
     sshGrantTimer = setTimeout(
       () => {
@@ -28,18 +38,22 @@ export function registerGateway(context: BuiltinEngineContext, events: EventBus,
     ).unref();
   }
   const loadKnowledge = () => knowledgeAccessState(vault.files, knowledgeWriter, plugins.isEnabled("notes"));
-  const knowledgeAccess = new KnowledgeAccessGate(vault.root, loadKnowledge, () => toolResourceIds(exposure.snapshot(), "knowledge.scopes"));
+  const knowledgeAccess = new KnowledgeAccessGate(vault.root, loadKnowledge, () =>
+    toolResourceIds(exposure.snapshot(), "knowledge.scopes"),
+  );
   registerSystemCapabilities(
     registry,
     plugins,
     preferences,
     {
       snapshot: () => exposure.snapshot(),
-      setMany: (changes, revision, assertCatalog, resources) => exposure.setMany(changes, revision, assertCatalog, resources),
+      setMany: (changes, revision, assertCatalog, resources) =>
+        exposure.setMany(changes, revision, assertCatalog, resources),
       publishPolicyChange: () => {
         scheduleSshGrantExpiry();
         publishToolAccess();
-        if (knowledgeAccess.guard({ caller: "desktop", subject: "desktop" }).active) events.publish("knowledge.policyChanged", {});
+        if (knowledgeAccess.guard({ caller: "desktop", subject: "desktop" }).active)
+          events.publish("knowledge.policyChanged", {});
       },
     },
     () => vault.files.assertWritable(),

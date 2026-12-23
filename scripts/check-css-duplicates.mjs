@@ -13,7 +13,15 @@ const norm = (x) =>
     .trim();
 const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "--", "*.css"], { encoding: "utf8" })
   .split("\n")
-  .filter((f) => f && fs.existsSync(f) && !f.startsWith(".agents/") && !f.includes("generated") && !f.startsWith("packages/editor/src/vendor/open-knowledge/") && f !== "packages/editor/src/ok/ok-globals.css");
+  .filter(
+    (f) =>
+      f &&
+      fs.existsSync(f) &&
+      !f.startsWith(".agents/") &&
+      !f.includes("generated") &&
+      !f.startsWith("packages/editor/src/vendor/open-knowledge/") &&
+      f !== "packages/editor/src/ok/ok-globals.css",
+  );
 const found = {};
 const groupOf = (f) => (f.startsWith("packages/ui/src/styles/components/") ? "packages/ui/src/styles/components/*" : f);
 const counts = new Map();
@@ -39,7 +47,10 @@ if (process.argv.includes("--write")) {
   fs.writeFileSync(
     basePath,
     JSON.stringify(
-      { 说明: "历史遗留的重复选择器（文件|at-rule 上下文|选择器 → 出现次数）。合并这些重复会改变同特异性规则的覆盖顺序，需要逐条用 pnpm visual:compare 验证；新增的重复会让 scripts/check-css-duplicates.mjs 失败。", duplicates: found },
+      {
+        说明: "历史遗留的重复选择器（文件|at-rule 上下文|选择器 → 出现次数）。合并这些重复会改变同特异性规则的覆盖顺序，需要逐条用 pnpm visual:compare 验证；新增的重复会让 scripts/check-css-duplicates.mjs 失败。",
+        duplicates: found,
+      },
       null,
       1,
     ),
@@ -49,10 +60,14 @@ if (process.argv.includes("--write")) {
 }
 const base = JSON.parse(fs.readFileSync(basePath, "utf8")).duplicates;
 const errors = [];
-for (const [k, n] of Object.entries(found)) if ((base[k] ?? 1) < n) errors.push(`${k.split("|")[0]}：选择器 ${k.split("|")[2].slice(0, 80)} 重复 ${n} 次（登记 ${base[k] ?? 1} 次）`);
+for (const [k, n] of Object.entries(found))
+  if ((base[k] ?? 1) < n)
+    errors.push(`${k.split("|")[0]}：选择器 ${k.split("|")[2].slice(0, 80)} 重复 ${n} 次（登记 ${base[k] ?? 1} 次）`);
 if (errors.length) {
   console.error(`check-css-duplicates：${errors.length} 处新增重复`);
   for (const e of errors.slice(0, 40)) console.error("  " + e);
   process.exit(1);
 }
-console.log(`check-css-duplicates：通过（登记的历史重复 ${Object.keys(base).length} 条，当前 ${Object.keys(found).length} 条）`);
+console.log(
+  `check-css-duplicates：通过（登记的历史重复 ${Object.keys(base).length} 条，当前 ${Object.keys(found).length} 条）`,
+);

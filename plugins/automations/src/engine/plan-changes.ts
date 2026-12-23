@@ -14,13 +14,32 @@ export function observePlanWrites(db: DatabaseSync) {
     PRIMARY KEY (kind, id)
   ) WITHOUT ROWID`);
   const sources = [
-    { table: "plans", kind: "automation-plan", id: "plan_id", plan: "NEW.plan_id", fields: ["payload", "next_at", "suspended", "state"] },
-    { table: "occurrences", kind: "automation-occurrence", id: "occurrence_id", plan: "NEW.plan_id", fields: ["payload"] },
-    { table: "effects", kind: "automation-occurrence", id: "occurrence_id", plan: "(SELECT plan_id FROM occurrences WHERE occurrence_id = NEW.occurrence_id)", fields: ["payload"] },
+    {
+      table: "plans",
+      kind: "automation-plan",
+      id: "plan_id",
+      plan: "NEW.plan_id",
+      fields: ["payload", "next_at", "suspended", "state"],
+    },
+    {
+      table: "occurrences",
+      kind: "automation-occurrence",
+      id: "occurrence_id",
+      plan: "NEW.plan_id",
+      fields: ["payload"],
+    },
+    {
+      table: "effects",
+      kind: "automation-occurrence",
+      id: "occurrence_id",
+      plan: "(SELECT plan_id FROM occurrences WHERE occurrence_id = NEW.occurrence_id)",
+      fields: ["payload"],
+    },
   ];
   for (const { table, kind, id, plan, fields } of sources) {
     for (const verb of ["INSERT", "UPDATE"]) {
-      const when = verb === "UPDATE" ? "WHEN " + fields.map((field) => `OLD.${field} IS NOT NEW.${field}`).join(" OR ") : "";
+      const when =
+        verb === "UPDATE" ? "WHEN " + fields.map((field) => `OLD.${field} IS NOT NEW.${field}`).join(" OR ") : "";
       db.exec(`CREATE TEMP TRIGGER changed_${table}_${verb} AFTER ${verb} ON main.${table}
         ${when} BEGIN
           INSERT INTO plan_changes VALUES ('${kind}', NEW.${id}, ${plan}) ON CONFLICT DO NOTHING;

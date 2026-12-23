@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import { mergeSettings, SettingsSchema, type Settings } from "@huhu/contracts";
 import { CrossfadeSwitch, useWorkbenchFeedback } from "@huhu/ui";
-import { checkExitParticipants, createUiStore, EngineProvider, localExitRequest, queryKey, registerModuleLeaveGuard, useQueryClient } from "@huhu/workbench";
+import {
+  checkExitParticipants,
+  createUiStore,
+  EngineProvider,
+  localExitRequest,
+  queryKey,
+  registerModuleLeaveGuard,
+  useQueryClient,
+} from "@huhu/workbench";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { URL as FileURL } from "node:url";
@@ -17,10 +25,21 @@ vi.mock("@huhu/ui", async (importOriginal) => {
 });
 
 // Use the repository's desktop renderer without adding a second renderer dependency to Mail.
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
-const endpoint = { baseUrl: "http://mail-pane.test", vaultId: "mail-pane-test", host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } };
+const endpoint = {
+  baseUrl: "http://mail-pane.test",
+  vaultId: "mail-pane-test",
+  host: {
+    kind: "browser" as const,
+    sessionId: "test-session",
+    draftScopeId: "test-draft-scope",
+    generation: "test-generation",
+  },
+};
 const settingsKey = queryKey(endpoint.vaultId, "settings.get");
 const defaults = SettingsSchema.parse({});
 const ok = (data: unknown) => Response.json({ ok: true, data });
@@ -32,7 +51,15 @@ const account: MailAccount = {
   authState: { "account-password": "configured" },
   definition: {
     format: 1,
-    settings: { provider: "custom_imap", email: "pane@example.test", label: "Mail pane fixture", auth: "password", imap: address, smtpEnabled: false, smtp: address },
+    settings: {
+      provider: "custom_imap",
+      email: "pane@example.test",
+      label: "Mail pane fixture",
+      auth: "password",
+      imap: address,
+      smtpEnabled: false,
+      smtp: address,
+    },
     folders: [{ path: "INBOX", name: "INBOX", delimiter: "/", specialUse: null, flags: [] }],
   },
 };
@@ -73,7 +100,17 @@ async function waitFor(assert: () => void) {
   });
 }
 
-async function mount(options: { access?: Promise<Response>; read?: Promise<Response>; firstWrite?: Promise<Response>; accounts?: MailAccount[]; desktop?: boolean; keepMailMounted?: boolean; failDraftSave?: () => boolean } = {}) {
+async function mount(
+  options: {
+    access?: Promise<Response>;
+    read?: Promise<Response>;
+    firstWrite?: Promise<Response>;
+    accounts?: MailAccount[];
+    desktop?: boolean;
+    keepMailMounted?: boolean;
+    failDraftSave?: () => boolean;
+  } = {},
+) {
   const ui = createUiStore({ activeModule: "mail", openTabs: ["mail"] });
   const writes: Partial<Settings["mail"]>[] = [];
   let stored = defaults;
@@ -82,9 +119,16 @@ async function mount(options: { access?: Promise<Response>; read?: Promise<Respo
 
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     if (String(url).endsWith("/api/v1/capabilities?view=names")) {
-      return Response.json((options.desktop ? ["mail.accounts.save", "mail.ai.saveSettings"] : ["mail.drafts.beginAttachmentUpload"]).map((name) => ({ name })));
+      return Response.json(
+        (options.desktop ? ["mail.accounts.save", "mail.ai.saveSettings"] : ["mail.drafts.beginAttachmentUpload"]).map(
+          (name) => ({ name }),
+        ),
+      );
     }
-    const { capability, input } = JSON.parse(String(init.body)) as { capability: string; input: { patch: { mail: Partial<Settings["mail"]> }; draftId: string; draft: Draft } };
+    const { capability, input } = JSON.parse(String(init.body)) as {
+      capability: string;
+      input: { patch: { mail: Partial<Settings["mail"]> }; draftId: string; draft: Draft };
+    };
     switch (capability) {
       case "vault.info":
         return options.access ?? ok({ readOnly: false });
@@ -129,14 +173,22 @@ async function mount(options: { access?: Promise<Response>; read?: Promise<Respo
   const render = (active: boolean) =>
     act(() =>
       root.render(
-        <EngineProvider endpoint={options.desktop ? { ...endpoint, host: { kind: "desktop", token: "mail-test-token" } } : endpoint}>
+        <EngineProvider
+          endpoint={options.desktop ? { ...endpoint, host: { kind: "desktop", token: "mail-test-token" } } : endpoint}
+        >
           <Workspace active={active} />
         </EngineProvider>,
       ),
     );
   await render(true);
   const separator = () => container.querySelector<HTMLElement>('[role="separator"][aria-label="调整账号栏宽度"]');
-  await waitFor(() => expect(container.querySelector(options.accounts?.length === 0 ? "[data-testid=mail-no-accounts]" : "[data-mail-account]")).not.toBeNull());
+  await waitFor(() =>
+    expect(
+      container.querySelector(
+        options.accounts?.length === 0 ? "[data-testid=mail-no-accounts]" : "[data-mail-account]",
+      ),
+    ).not.toBeNull(),
+  );
   if (!options.access && options.accounts?.length !== 0) {
     const compose = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "写信");
     await waitFor(() => expect(compose?.disabled).toBe(false));
@@ -154,7 +206,9 @@ it("shows a single account empty state when the Vault has no mailboxes", async (
   const empty = () => container.querySelector("[data-testid=mail-no-accounts]")!;
   expect(empty().textContent).toContain("还没有邮箱账户");
   await waitFor(() => expect(empty().querySelector("[data-mail-add-account]")?.textContent).toBe("添加第一个邮箱"));
-  expect(container.querySelector(".hu-mail-account-columns, .hu-mail-conversation-list, .hu-mail-reading-empty")).toBeNull();
+  expect(
+    container.querySelector(".hu-mail-account-columns, .hu-mail-conversation-list, .hu-mail-reading-empty"),
+  ).toBeNull();
 });
 
 it("collapses Cc and Bcc in the composer until the toggle opens them", async () => {
@@ -168,12 +222,15 @@ it("collapses Cc and Bcc in the composer until the toggle opens them", async () 
     },
   });
   await mount();
-  const compose = () => Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "写信")!;
+  const compose = () =>
+    Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "写信")!;
   await act(async () => compose().click());
   await waitFor(() => expect(document.querySelector('input[name="to"]')).not.toBeNull());
   expect(document.querySelector('input[name="cc"]')).toBeNull();
   expect(document.querySelector('input[name="bcc"]')).toBeNull();
-  const toggle = Array.from(document.querySelectorAll("button")).find((button) => button.textContent === "抄送 / 密送")!;
+  const toggle = Array.from(document.querySelectorAll("button")).find(
+    (button) => button.textContent === "抄送 / 密送",
+  )!;
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
   await act(async () => toggle.click());
   expect(document.querySelector('input[name="cc"]')).not.toBeNull();
@@ -196,7 +253,8 @@ it.each([true, false])("取消离开时未保存的草稿和分栏宽度都保�
   expect(useWorkbenchFeedback).toHaveBeenCalledWith("mail");
   expect(useWorkbenchFeedback).not.toHaveBeenCalledWith("reminders");
   await mail.resize("End");
-  const button = (label: string) => Array.from(container.querySelectorAll("button")).find((entry) => entry.textContent === label)!;
+  const button = (label: string) =>
+    Array.from(container.querySelectorAll("button")).find((entry) => entry.textContent === label)!;
   await act(() => button("写信").click());
   const subject = () => container.querySelector<HTMLInputElement>('input[name="subject"]')!;
   await waitFor(() => expect(subject()).toBeTruthy());
@@ -234,7 +292,8 @@ it("successful module departure closes only the saved composer and lets Mail res
   });
   let failDraftSave = true;
   const mail = await mount({ keepMailMounted: true, failDraftSave: () => failDraftSave });
-  const button = (text: string) => Array.from(container.querySelectorAll("button")).find((entry) => entry.textContent?.trim() === text)!;
+  const button = (text: string) =>
+    Array.from(container.querySelectorAll("button")).find((entry) => entry.textContent?.trim() === text)!;
   const composer = () => container.querySelector<HTMLDialogElement>('[data-testid="mail-composer-dialog"]');
   const subject = () => composer()?.querySelector<HTMLInputElement>('input[name="subject"]');
   const editSubject = (value: string) =>
@@ -262,7 +321,9 @@ it("successful module departure closes only the saved composer and lets Mail res
   expect(subject()?.value).toBe("切换后继续编辑");
 
   failDraftSave = false;
-  await act(async () => expect(await checkExitParticipants({ ...localExitRequest("vault"), reason: "window" })).toBe(true));
+  await act(async () =>
+    expect(await checkExitParticipants({ ...localExitRequest("vault"), reason: "window" })).toBe(true),
+  );
   expect(composer()?.open).toBe(true);
   expect(button("定时发送")).toBe(schedule);
   expect(schedule.getAttribute("aria-expanded")).toBe("true");
@@ -337,7 +398,9 @@ it("previews pointer moves and saves only the committed width, preserving Home a
   expect(mail.width()).toBe("220");
   await mail.resize("End");
   expect(mail.width()).toBe("440");
-  await waitFor(() => expect(mail.writes).toEqual([{ accountWidth: 310 }, { accountWidth: 220 }, { accountWidth: 440 }]));
+  await waitFor(() =>
+    expect(mail.writes).toEqual([{ accountWidth: 310 }, { accountWidth: 220 }, { accountWidth: 440 }]),
+  );
 });
 
 it("keeps module navigation and Vault close pending until queued widths settle", async () => {
@@ -378,7 +441,9 @@ it("denies leave on a failed save and retries the same displayed value", async (
   expect(await close).toBe(false);
   expect(await mail.ui.getState().openModule("home")).toBe(false);
   expect(mail.width()).toBe("440");
-  const retry = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "重试保存分栏");
+  const retry = Array.from(container.querySelectorAll("button")).find(
+    (button) => button.textContent === "重试保存分栏",
+  );
   expect(retry).toBeDefined();
   await act(() => retry!.click());
   expect(mail.writes).toEqual([{ accountWidth: 440 }, { accountWidth: 440 }]);

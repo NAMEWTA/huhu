@@ -43,16 +43,24 @@ export function HcUpdateControl({
               : current?.reason && `${current.version ? `上次核实 · ${current.version} · ` : ""}${current.reason}`;
 
   const offline = machine?.state && machine.state !== "connected";
-  const display = offline && !busy && current?.phase !== "failed" && current?.version ? `上次核实 · ${current.version}` : summary;
+  const display =
+    offline && !busy && current?.phase !== "failed" && current?.version ? `上次核实 · ${current.version}` : summary;
   const note = display ?? fallback;
 
   async function check() {
     if (busy || pending.current) return;
     pending.current = true;
-    const save = (state: MachineUpdateState) => qc.setQueryData<Record<string, MachineUpdateState>>(key, (prior) => ({ ...prior, [id]: state }));
+    const save = (state: MachineUpdateState) =>
+      qc.setQueryData<Record<string, MachineUpdateState>>(key, (prior) => ({ ...prior, [id]: state }));
     save({ ...current, phase: "checking" });
     try {
-      save(await engine.call<MachineUpdateState>("homecli.machines.checkUpdate", machine ? { target: { id: machine.id, name: machine.name } } : {}, { write: true }));
+      save(
+        await engine.call<MachineUpdateState>(
+          "homecli.machines.checkUpdate",
+          machine ? { target: { id: machine.id, name: machine.name } } : {},
+          { write: true },
+        ),
+      );
       onChanged?.();
     } catch (failure) {
       save({ ...current, phase: "failed", reason: failure instanceof Error ? failure.message : String(failure) });
@@ -62,7 +70,12 @@ export function HcUpdateControl({
   }
 
   const result = (
-    <small role="status" title={note} className="homecli-hc-check-status" data-failed={current?.phase === "failed" || undefined}>
+    <small
+      role="status"
+      title={note}
+      className="homecli-hc-check-status"
+      data-failed={current?.phase === "failed" || undefined}
+    >
       {note}
     </small>
   );
@@ -100,7 +113,15 @@ export function HcUpdateControl({
 
   return (
     <div>
-      <Button variant="ghost" controlSize="compact" icon={RefreshCw} aria-label="检测与更新" title="检测与更新" aria-disabled={busy} onClick={() => void check()}>
+      <Button
+        variant="ghost"
+        controlSize="compact"
+        icon={RefreshCw}
+        aria-label="检测与更新"
+        title="检测与更新"
+        aria-disabled={busy}
+        onClick={() => void check()}
+      >
         检测与更新
       </Button>
       {showResult && result}

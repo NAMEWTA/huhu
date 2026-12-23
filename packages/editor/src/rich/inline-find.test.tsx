@@ -74,7 +74,8 @@ test.each([
   const scope = container.querySelector<HTMLElement>("[data-ok-editor]")!;
   expect(scope).toBeTruthy();
   vi.spyOn(scope, "getClientRects").mockReturnValue([new DOMRect(0, 0, 700, 500)] as unknown as DOMRectList);
-  const target = () => (mode === "source" ? getMarkdownSourceViewForDoc(name)?.contentDOM : getEditorForDoc(name)?.view.dom);
+  const target = () =>
+    mode === "source" ? getMarkdownSourceViewForDoc(name)?.contentDOM : getEditorForDoc(name)?.view.dom;
   await waitFor(() => expect(target()?.isConnected).toBe(true));
   const dom = target()!;
   if (!readOnly && mode !== "read") {

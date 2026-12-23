@@ -7,7 +7,14 @@ import type { MailAccount } from "./mail-types.js";
 
 export type RemovalTarget = { accountId: string; expectedRevision: string; label: string };
 
-export function MailAccountRemovalDialog({ presentation, target, onClose, onProgress }: { target: RemovalTarget; onClose(): void; onProgress(state?: "removed" | "pending"): void } & { presentation?: DialogPresentation }) {
+export function MailAccountRemovalDialog({
+  presentation,
+  target,
+  onClose,
+  onProgress,
+}: { target: RemovalTarget; onClose(): void; onProgress(state?: "removed" | "pending"): void } & {
+  presentation?: DialogPresentation;
+}) {
   const engine = useEngine();
   const cancel = useRef<HTMLButtonElement>(null);
   const [preview, setPreview] = useState<AccountRemovalPreview | null>(null);
@@ -28,7 +35,11 @@ export function MailAccountRemovalDialog({ presentation, target, onClose, onProg
         const { accounts } = await engine.call<{ accounts: MailAccount[] }>("mail.accounts.list", {}, { signal });
         expectedRevision = accounts.find((row) => row.accountId === accountId)?.revision ?? expectedRevision;
       }
-      const snapshot = await engine.call<AccountRemovalPreview>("mail.accounts.previewRemoval", { accountId, expectedRevision }, { signal });
+      const snapshot = await engine.call<AccountRemovalPreview>(
+        "mail.accounts.previewRemoval",
+        { accountId, expectedRevision },
+        { signal },
+      );
       if (!signal.aborted) setPreview(snapshot);
     })()
       .catch((err) => {
@@ -46,7 +57,11 @@ export function MailAccountRemovalDialog({ presentation, target, onClose, onProg
     setError("");
     const { accountId, expectedRevision, impactKey } = preview;
     try {
-      const { state } = await engine.call<{ state: "removed" | "pending" }>("mail.accounts.remove", { accountId, expectedRevision, impactKey }, { write: true });
+      const { state } = await engine.call<{ state: "removed" | "pending" }>(
+        "mail.accounts.remove",
+        { accountId, expectedRevision, impactKey },
+        { write: true },
+      );
       onProgress(state);
       if (state === "pending") {
         setPreview({ ...preview, pending: true });
@@ -98,7 +113,8 @@ export function MailAccountRemovalDialog({ presentation, target, onClose, onProg
           <ul aria-label="删除影响">
             <li>邮箱配置{preview.impact.credentials ? "及本机认证" : " · 无已登记的认证"}</li>
             <li>
-              {preview.impact.drafts} 份草稿，{preview.impact.attachments} 个附件对象的引用，其中 {preview.impact.sharedAttachments} 个仍有其他本机引用
+              {preview.impact.drafts} 份草稿，{preview.impact.attachments} 个附件对象的引用，其中{" "}
+              {preview.impact.sharedAttachments} 个仍有其他本机引用
             </li>
             <li>{preview.impact.cache} 份本机邮件缓存</li>
             <li>
@@ -106,7 +122,11 @@ export function MailAccountRemovalDialog({ presentation, target, onClose, onProg
             </li>
           </ul>
           <p>与该邮箱关联的编辑器将关闭。其他草稿仍在用的附件继续保留。</p>
-          {!!preview.impact.retained && <p>最多保留 {preview.impact.retained} 条可能已被服务端接受的投递记录，可在发件箱核对投递时间和收件人结果。</p>}
+          {!!preview.impact.retained && (
+            <p>
+              最多保留 {preview.impact.retained} 条可能已被服务端接受的投递记录，可在发件箱核对投递时间和收件人结果。
+            </p>
+          )}
         </>
       )}
     </Dialog>

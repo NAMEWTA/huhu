@@ -5,17 +5,28 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { TransferLocation } from "../src/shared/transfers.js";
 import type { ConnectionStatus } from "../src/shared/trust.js";
-import { ConnectionProgress, ConnectionWorkspace, connectionCancelled, type ResumeSession } from "../src/ui/ConnectionWorkspace.js";
+import {
+  ConnectionProgress,
+  ConnectionWorkspace,
+  connectionCancelled,
+  type ResumeSession,
+} from "../src/ui/ConnectionWorkspace.js";
 import type { Host } from "../src/ui/host-record.js";
 
 // Reuse the desktop renderer for the component test.
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
 const hostState = vi.hoisted(() => ({ desktop: true }));
 const call = vi.fn(async (_capability: string, _input?: unknown): Promise<unknown> => ({}));
-const engine = { call, vaultId: "vault", endpoint: { baseUrl: "http://127.0.0.1:1", vaultId: "vault", host: { kind: "desktop" as const, token: "token" } } };
+const engine = {
+  call,
+  vaultId: "vault",
+  endpoint: { baseUrl: "http://127.0.0.1:1", vaultId: "vault", host: { kind: "desktop" as const, token: "token" } },
+};
 const data = new Map<string, unknown>();
 const queries = { invalidateQueries: async () => undefined, setQueryData: () => undefined };
 vi.mock("@huhu/workbench", async (original) => ({
@@ -26,23 +37,47 @@ vi.mock("@huhu/workbench", async (original) => ({
       ? engine
       : {
           ...engine,
-          endpoint: { ...engine.endpoint, host: { kind: "browser", sessionId: "session", draftScopeId: "scope", generation: "generation" } },
+          endpoint: {
+            ...engine.endpoint,
+            host: { kind: "browser", sessionId: "session", draftScopeId: "scope", generation: "generation" },
+          },
         },
   useEngineEvents: () => undefined,
   useQueryClient: () => queries,
   queryKey: (...parts: unknown[]) => parts,
-  useCapability: (name: string) => ({ data: data.get(name), isPending: !data.has(name), isError: false, error: null, refetch: async () => ({}) }),
+  useCapability: (name: string) => ({
+    data: data.get(name),
+    isPending: !data.has(name),
+    isError: false,
+    error: null,
+    refetch: async () => ({}),
+  }),
   host: () => (hostState.desktop ? {} : undefined),
 }));
 // 终端、文件、监控、传输各有自己的单测；这里只核对抽屉如何挂载并传入它们。
 vi.mock("../src/ui/FileWorkspace.js", async () => {
   const { createElement, useEffect } = await import("react");
   return {
-    AttachedFiles: function AttachedFiles({ shellId, followDirectory, compact, onSession }: { shellId?: string | null; followDirectory?: boolean; compact?: boolean; onSession(session: unknown): void }) {
+    AttachedFiles: function AttachedFiles({
+      shellId,
+      followDirectory,
+      compact,
+      onSession,
+    }: {
+      shellId?: string | null;
+      followDirectory?: boolean;
+      compact?: boolean;
+      onSession(session: unknown): void;
+    }) {
       useEffect(() => {
         onSession({ state: "ready", connectionId: "connection", fileSessionId: "files" });
       }, [onSession]);
-      return createElement("div", { "data-testid": "attached-files", "data-shell-id": shellId ?? "", "data-follow": String(Boolean(followDirectory)), "data-compact": String(Boolean(compact)) });
+      return createElement("div", {
+        "data-testid": "attached-files",
+        "data-shell-id": shellId ?? "",
+        "data-follow": String(Boolean(followDirectory)),
+        "data-compact": String(Boolean(compact)),
+      });
     },
   };
 });
@@ -50,26 +85,50 @@ vi.mock("../src/ui/MonitorSidebar.js", async () => {
   const { createElement } = await import("react");
   return {
     MonitorSidebar: (props: { shellId: string; dock?: string; onClose?: () => void }) =>
-      createElement("div", { "data-testid": "monitor", "data-shell-id": props.shellId, "data-dock": props.dock ?? "", "data-closable": String(Boolean(props.onClose)) }),
+      createElement("div", {
+        "data-testid": "monitor",
+        "data-shell-id": props.shellId,
+        "data-dock": props.dock ?? "",
+        "data-closable": String(Boolean(props.onClose)),
+      }),
   };
 });
 vi.mock("../src/ui/TransferCenter.js", async () => {
   const { createElement } = await import("react");
   return {
     TransferCenter: (props: { onOrigin(location: unknown): void }) =>
-      createElement("button", { type: "button", "data-testid": "transfers", onClick: () => props.onOrigin({ fileSessionId: "origin-session", transferPath: "/srv/a.bin" }) }, "返回原文件会话"),
+      createElement(
+        "button",
+        {
+          type: "button",
+          "data-testid": "transfers",
+          onClick: () => props.onOrigin({ fileSessionId: "origin-session", transferPath: "/srv/a.bin" }),
+        },
+        "返回原文件会话",
+      ),
   };
 });
 vi.mock("../src/ui/SshTerminalWindow.js", async () => {
   const { createElement } = await import("react");
   return {
-    MovableSshTerminal: ({ toolbar }: { toolbar: (move: ReactNode) => ReactNode }) => createElement("div", { "data-testid": "terminal-stub" }, toolbar(null), createElement("input", { "data-testid": "terminal-test-input" })),
+    MovableSshTerminal: ({ toolbar }: { toolbar: (move: ReactNode) => ReactNode }) =>
+      createElement(
+        "div",
+        { "data-testid": "terminal-stub" },
+        toolbar(null),
+        createElement("input", { "data-testid": "terminal-test-input" }),
+      ),
   };
 });
 vi.mock("../src/ui/TerminalRecordings.js", () => ({ RecordTerminal: () => null }));
-vi.mock("../src/ui/HostSidebar.js", async (original) => ({ ...(await original<typeof import("../src/ui/HostSidebar.js")>()), ActionMenu: () => null }));
+vi.mock("../src/ui/HostSidebar.js", async (original) => ({
+  ...(await original<typeof import("../src/ui/HostSidebar.js")>()),
+  ActionMenu: () => null,
+}));
 vi.mock("../src/ui/HostOverview.js", () => ({ resolveRoute: () => ({ chain: [], error: "" }) }));
-vi.mock("../src/ui/HostKeyDialog.js", () => ({ hostEndpoint: (host: { host: string; port: number }) => `${host.host}:${host.port}` }));
+vi.mock("../src/ui/HostKeyDialog.js", () => ({
+  hostEndpoint: (host: { host: string; port: number }) => `${host.host}:${host.port}`,
+}));
 
 let root: ReturnType<typeof createRoot>;
 let container: HTMLDivElement;
@@ -116,7 +175,13 @@ afterEach(async () => {
 const host = { id: "host", name: "ubuntu26", user: "wta", host: "ubuntu26", port: 22 } as Host;
 const connected = { state: "connected", connectionId: "connection", attemptId: "attempt" } as ConnectionStatus;
 
-async function render(overrides: { status?: ConnectionStatus; resume?: ResumeSession; onTransferOrigin?: (location: TransferLocation) => void } = {}) {
+async function render(
+  overrides: {
+    status?: ConnectionStatus;
+    resume?: ResumeSession;
+    onTransferOrigin?: (location: TransferLocation) => void;
+  } = {},
+) {
   await act(async () => {
     root.render(
       <ConnectionWorkspace
@@ -140,7 +205,9 @@ async function render(overrides: { status?: ConnectionStatus; resume?: ResumeSes
   });
   return container.querySelector<HTMLElement>("aside[aria-label='SSH 面板']")!;
 }
-const tabs = (drawer: Element) => [...drawer.querySelectorAll<HTMLElement>("[aria-label='右侧面板'] [role='tab'], [aria-label='右侧面板'] button")];
+const tabs = (drawer: Element) => [
+  ...drawer.querySelectorAll<HTMLElement>("[aria-label='右侧面板'] [role='tab'], [aria-label='右侧面板'] button"),
+];
 const tabName = (tab: Element) => tab.textContent?.trim();
 const choose = (drawer: Element, label: string) =>
   act(async () =>
@@ -194,9 +261,22 @@ test("连接失败时直接展开脱敏日志，按资料库时间显示该跳�
     state: "failed",
     message: "认证失败",
     attemptId: "attempt-private",
-    route: [{ id: host.id, host: host.host, port: host.port, user: host.user, name: "private-hop", auth: "agent", stage: "failed", timeline: [{ at: "2026-12-16T11:09:01Z", stage: "failed" }] }],
+    route: [
+      {
+        id: host.id,
+        host: host.host,
+        port: host.port,
+        user: host.user,
+        name: "private-hop",
+        auth: "agent",
+        stage: "failed",
+        timeline: [{ at: "2026-12-16T11:09:01Z", stage: "failed" }],
+      },
+    ],
   };
-  await act(() => root.render(<ConnectionProgress host={host} hosts={[host]} status={status} pending={false} actions={null} />));
+  await act(() =>
+    root.render(<ConnectionProgress host={host} hosts={[host]} status={status} pending={false} actions={null} />),
+  );
   const log = container.querySelector(".ssh-connection-log")!;
   expect(log.textContent).toContain("12月16日 19:09:01");
   expect(log.textContent).toContain("第 1 跳 · 失败");
@@ -221,7 +301,11 @@ test("文件页签把活动终端和目录跟随交给附属文件面板，使�
   expect(files.dataset["follow"]).toBe("true");
   expect(files.dataset["shellId"]).toBe("shell-2");
   // 点击另一个终端后，文件面板绑定到它。
-  await act(async () => container.querySelector<HTMLElement>("section[aria-label='终端 1']")!.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+  await act(async () =>
+    container
+      .querySelector<HTMLElement>("section[aria-label='终端 1']")!
+      .dispatchEvent(new FocusEvent("focusin", { bubbles: true })),
+  );
   expect(drawer.querySelector<HTMLElement>("[data-testid='attached-files']")?.dataset["shellId"]).toBe("shell-1");
 });
 
@@ -251,7 +335,9 @@ test("传输页签挂载传输中心，并通过 onTransferOrigin 回到原文�
 });
 
 test("连接断开后监控页签给出说明而不是挂载采样", async () => {
-  const drawer = await render({ status: { state: "disconnected", connectionId: "connection", attemptId: "attempt" } as ConnectionStatus });
+  const drawer = await render({
+    status: { state: "disconnected", connectionId: "connection", attemptId: "attempt" } as ConnectionStatus,
+  });
   await choose(drawer, "监控");
   expect(drawer.querySelector("[data-testid='monitor']")).toBeNull();
   expect(drawer.querySelector("[data-panel='monitor']")?.textContent).toContain("连接已断开，监控已停用");
@@ -358,9 +444,25 @@ test("最大化分栏：打开的菜单或对话框先响应 Esc，之后才取�
 });
 
 test("主动取消连接显示「已取消」而不是连接失败；真正的失败仍是失败", () => {
-  expect(connectionCancelled({ state: "failed", message: "SSH 连接已取消", connectionId: "c", attemptId: "a" } as ConnectionStatus)).toBe(true);
-  expect(connectionCancelled({ state: "failed", message: "认证失败", connectionId: "c", attemptId: "a" } as ConnectionStatus)).toBe(false);
-  expect(connectionCancelled({ state: "connected", connectionId: "c", attemptId: "a" } as ConnectionStatus)).toBe(false);
+  expect(
+    connectionCancelled({
+      state: "failed",
+      message: "SSH 连接已取消",
+      connectionId: "c",
+      attemptId: "a",
+    } as ConnectionStatus),
+  ).toBe(true);
+  expect(
+    connectionCancelled({
+      state: "failed",
+      message: "认证失败",
+      connectionId: "c",
+      attemptId: "a",
+    } as ConnectionStatus),
+  ).toBe(false);
+  expect(connectionCancelled({ state: "connected", connectionId: "c", attemptId: "a" } as ConnectionStatus)).toBe(
+    false,
+  );
 });
 
 test("右侧面板切换只淡化工具区域，终端保留原输入 DOM 和选区", async () => {

@@ -13,7 +13,13 @@
         linear-gradient(var(--glint-center) 0 0);
       mask-composite: exclude;
       background:
-        radial-gradient(ellipse 46px 45px at var(--light-x) var(--light-y), var(--glint-center), transparent 52%), radial-gradient(circle 96px at var(--light-x) var(--light-y), var(--glint-warm), var(--glint-cool) 48%, transparent);
+        radial-gradient(ellipse 46px 45px at var(--light-x) var(--light-y), var(--glint-center), transparent 52%),
+        radial-gradient(
+          circle 96px at var(--light-x) var(--light-y),
+          var(--glint-warm),
+          var(--glint-cool) 48%,
+          transparent
+        );
       opacity: 0;
       transition: opacity var(--motion-exit) var(--ease-exit);
     }

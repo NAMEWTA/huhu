@@ -23,7 +23,10 @@ vi.mock("../../automations/src/engine/index.js", async (importOriginal) => {
   return {
     ...original,
     apply: ((ctx, api, options) => {
-      const result = original.apply(ctx, api, { ...options, ...(injection.now && { schedule: false, now: () => new Date(injection.now!()) }) });
+      const result = original.apply(ctx, api, {
+        ...options,
+        ...(injection.now && { schedule: false, now: () => new Date(injection.now!()) }),
+      });
       injection.runtime = result.runtime;
       return result;
     }) satisfies typeof original.apply,
@@ -33,7 +36,15 @@ vi.mock("../src/engine/registration.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../src/engine/registration.js")>();
   return {
     ...original,
-    apply: ((ctx, api, owner, transport, syncOptions, ...options) => original.apply(ctx, api, owner, transport, injection.options ?? syncOptions, ...options)) satisfies typeof original.apply,
+    apply: ((ctx, api, owner, transport, syncOptions, ...options) =>
+      original.apply(
+        ctx,
+        api,
+        owner,
+        transport,
+        injection.options ?? syncOptions,
+        ...options,
+      )) satisfies typeof original.apply,
   };
 });
 
@@ -46,7 +57,13 @@ function deferred() {
 }
 
 function message(uid: number, seen = false): FixtureImapMessage {
-  return { uid, uidValidity: 42, subject: `Fixture ${uid}`, seen, source: `From: Sender <sender@example.test>\r\nTo: fixture@example.test\r\nSubject: Fixture ${uid}\r\n\r\nBody start${uid}end\r\n` };
+  return {
+    uid,
+    uidValidity: 42,
+    subject: `Fixture ${uid}`,
+    seen,
+    source: `From: Sender <sender@example.test>\r\nTo: fixture@example.test\r\nSubject: Fixture ${uid}\r\n\r\nBody start${uid}end\r\n`,
+  };
 }
 
 engineTest(
@@ -59,7 +76,12 @@ engineTest(
     mkdirSync(desktopUserData);
     const box = { uidValidity: 42, messages: Array.from({ length: 205 }, (_, index) => message(index + 1)) };
     let fault: ((uid: number) => Promise<void>) | undefined;
-    const mailboxOptions = { windows: { INBOX: box }, reverseFetch: true, allowIdle: false, beforeSource: (uid: number) => fault?.(uid) ?? Promise.resolve() };
+    const mailboxOptions = {
+      windows: { INBOX: box },
+      reverseFetch: true,
+      allowIdle: false,
+      beforeSource: (uid: number) => fault?.(uid) ?? Promise.resolve(),
+    };
     const imap = await openImapFixture(mailboxOptions);
     const notices = new NotificationStore(path.join(root, "standalone-workbench-notifications.ndjson"));
     const published: string[] = [];
@@ -91,14 +113,27 @@ engineTest(
     let engine: RunningEngine | undefined;
     function request(capability: string, input: unknown = {}, signal?: AbortSignal, intentKey?: string) {
       assert(engine);
-      return engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: intentKey ?? randomUUID(), ...(intentKey && { intentKey }) }, signal);
+      return engine.dispatcher.call(
+        "desktop",
+        {
+          capability,
+          input,
+          requestId: randomUUID(),
+          idempotencyKey: intentKey ?? randomUUID(),
+          ...(intentKey && { intentKey }),
+        },
+        signal,
+      );
     }
     async function call<T = unknown>(capability: string, input: unknown = {}) {
       const response = await request(capability, input);
       assert(response.ok, JSON.stringify(response));
       return response.data as T;
     }
-    const schedule = () => call<{ accounts: { accountId: string; minutes: number; plan: z.infer<typeof PlanDetailSchema> }[] }>("mail.sync.settings");
+    const schedule = () =>
+      call<{ accounts: { accountId: string; minutes: number; plan: z.infer<typeof PlanDetailSchema> }[] }>(
+        "mail.sync.settings",
+      );
     async function changeSchedule(operation: "pause" | "resume" | "update", patch?: Record<string, number>) {
       const plan = (await schedule()).accounts[0]?.plan;
       assert(plan);
@@ -131,15 +166,24 @@ engineTest(
         password: `synthetic-${randomUUID()}`,
       });
       const { accountId } = await call<{ accountId: string }>("mail.accounts.save", { setupId, folders: ["INBOX"] });
-      await expect.poll(schedule).toMatchObject({ accounts: [{ accountId, minutes: 15, plan: { intent: "enabled", availability: { state: "ready" } } }] });
+      await expect.poll(schedule).toMatchObject({
+        accounts: [{ accountId, minutes: 15, plan: { intent: "enabled", availability: { state: "ready" } } }],
+      });
       const folder = { accountId, folder: "INBOX" };
       const bodyFetches = () => imap.fetchRequests.filter((line) => /BODY\.PEEK/i.test(line));
-      const refresh = () => call<{ message: { uid: number; localMessageId: string; readState: string } | null }>("mail.sync.refresh", folder);
+      const refresh = () =>
+        call<{ message: { uid: number; localMessageId: string; readState: string } | null }>(
+          "mail.sync.refresh",
+          folder,
+        );
       expect((await refresh()).message?.uid).toBe(205);
       expect(bodyFetches()).toHaveLength(200);
       expect(imap.fetchRequests.filter((line) => /^\S+ FETCH \d+:\d+ /i.test(line))).toHaveLength(8);
       expect(bodyFetches().some((line) => /UID FETCH 5 /.test(line))).toBe(false);
-      expect(await call("mail.conversations.search", { text: "start6end" })).toMatchObject({ cachedMessages: 200, total: 1 });
+      expect(await call("mail.conversations.search", { text: "start6end" })).toMatchObject({
+        cachedMessages: 200,
+        total: 1,
+      });
       expect(notices.list()).toHaveLength(0);
 
       box.messages[204]!.seen = true;
@@ -148,7 +192,11 @@ engineTest(
       expect(notices.list()).toHaveLength(0);
       expect(await nextDelay()).toBe(15 * 60_000);
       await changeSchedule("update", { "trigger.every": 1 });
-      box.messages.push(message(232), message(206), ...Array.from({ length: 25 }, (_, index) => message(index + 207, true)));
+      box.messages.push(
+        message(232),
+        message(206),
+        ...Array.from({ length: 25 }, (_, index) => message(index + 207, true)),
+      );
       let disconnected = false;
       fault = async (uid) => {
         if (uid === 207 && !disconnected) {
@@ -159,7 +207,9 @@ engineTest(
       await tick(60_000);
       expect(await nextDelay()).toBe(60_000);
       expect(disconnected).toBe(true);
-      expect(await call("mail.sync.settings")).toMatchObject({ accounts: [{ accountId, minutes: 1, phase: "retrying" }] });
+      expect(await call("mail.sync.settings")).toMatchObject({
+        accounts: [{ accountId, minutes: 1, phase: "retrying" }],
+      });
       expect(await call("mail.messages.latest", folder)).toMatchObject({ message: { uid: 205 } });
       expect(notices.list()).toHaveLength(0);
 
@@ -169,10 +219,14 @@ engineTest(
       };
       await tick(60_000);
       expect(await nextDelay()).toBe(59_000);
-      await expect.poll(() => call("mail.sync.settings"), waitForImap).toMatchObject({ accounts: [{ accountId, phase: "ready" }] });
+      await expect
+        .poll(() => call("mail.sync.settings"), waitForImap)
+        .toMatchObject({ accounts: [{ accountId, phase: "ready" }] });
       expect(await call("mail.messages.latest", folder)).toMatchObject({ message: { uid: 232 } });
       expect(notices.list()).toHaveLength(2);
-      const targets = await Promise.all(notices.list().map(({ id }) => call<MailLocationTarget>("mail.notifications.target", { id })));
+      const targets = await Promise.all(
+        notices.list().map(({ id }) => call<MailLocationTarget>("mail.notifications.target", { id })),
+      );
       expect(targets.map((target) => target.source === "imap" && target.uid).sort()).toEqual([206, 232]);
       for (const target of targets) {
         expect(target).toMatchObject({ ...folder, source: "imap", uidValidity: "42" });
@@ -198,7 +252,10 @@ engineTest(
       caller.abort();
       expect((await cancelled).ok).toBe(false);
       release.resolve();
-      await expect(Promise.all(pending)).resolves.toEqual([expect.objectContaining({ message: expect.objectContaining({ uid: 233 }) }), expect.objectContaining({ message: expect.objectContaining({ uid: 233 }) })]);
+      await expect(Promise.all(pending)).resolves.toEqual([
+        expect.objectContaining({ message: expect.objectContaining({ uid: 233 }) }),
+        expect.objectContaining({ message: expect.objectContaining({ uid: 233 }) }),
+      ]);
       expect(opens() - before).toBe(1);
       expect(published).toHaveLength(3);
       await refresh();
@@ -225,7 +282,9 @@ engineTest(
       now += 120_000;
       await injection.runtime.tick();
       expect(opens()).toBe(whilePaused);
-      expect(await schedule()).toMatchObject({ accounts: [{ minutes: 1, plan: { planId: paused.planId, intent: "paused" } }] });
+      expect(await schedule()).toMatchObject({
+        accounts: [{ minutes: 1, plan: { planId: paused.planId, intent: "paused" } }],
+      });
       expect((await refresh()).message?.uid).toBe(234);
       // A first sync can encounter a deleted message below the watermark. When it
       // becomes visible it belongs in the list but must not trigger an arrival.
@@ -241,8 +300,11 @@ engineTest(
       expect(first).toMatchObject({ uid: 42, pendingBytes: bytes });
       const key = { ...folder, localMessageId: first.localMessageId };
       const placeholder = { state: "download-required", bytes };
-      for (const read of ["mail.messages.loadSource", "mail.messages.loadBody", "mail.conversations.loadBody"]) expect(await call(read, key)).toEqual(placeholder);
-      expect(await call("mail.conversations.list", { accountId })).toMatchObject({ conversations: [{ participants: ["sender@example.test"], count: 1, latest: first }] });
+      for (const read of ["mail.messages.loadSource", "mail.messages.loadBody", "mail.conversations.loadBody"])
+        expect(await call(read, key)).toEqual(placeholder);
+      expect(await call("mail.conversations.list", { accountId })).toMatchObject({
+        conversations: [{ participants: ["sender@example.test"], count: 1, latest: first }],
+      });
       older.deleted = false;
       await refresh();
       expect(await call("mail.conversations.list", { accountId })).toMatchObject({ conversations: [{ count: 2 }] });
@@ -270,7 +332,8 @@ engineTest(
       const restored = box.messages[149]!;
       restored.deleted = true;
       await refresh();
-      const windowList = () => call<{ conversations: { conversationId: string; count: number }[] }>("mail.conversations.list", { accountId });
+      const windowList = () =>
+        call<{ conversations: { conversationId: string; count: number }[] }>("mail.conversations.list", { accountId });
       expect(await windowList()).toMatchObject({ conversations: [{ count: 199 }] });
       restored.deleted = false;
       restored.source = restored.source.padEnd(3 * 1024 * 1024, "x");
@@ -282,9 +345,15 @@ engineTest(
       } = await windowList();
       assert(group);
       expect(group.count).toBe(200);
-      const windowPage = (offset: number) => call<{ messages: { uid: number; localMessageId: string; pendingBytes?: number }[] }>("mail.conversations.messages", { accountId, conversationId: group.conversationId, offset, limit: 100 });
+      const windowPage = (offset: number) =>
+        call<{ messages: { uid: number; localMessageId: string; pendingBytes?: number }[] }>(
+          "mail.conversations.messages",
+          { accountId, conversationId: group.conversationId, offset, limit: 100 },
+        );
       const latestWindow = [...(await windowPage(0)).messages, ...(await windowPage(100)).messages];
-      expect(latestWindow.map(({ uid }) => uid).sort((a, b) => a - b)).toEqual(Array.from({ length: 200 }, (_, index) => index + 2));
+      expect(latestWindow.map(({ uid }) => uid).sort((a, b) => a - b)).toEqual(
+        Array.from({ length: 200 }, (_, index) => index + 2),
+      );
       const recovered = latestWindow.find(({ uid }) => uid === 150);
       assert(recovered);
       expect(recovered.pendingBytes).toBe(3 * 1024 * 1024);
@@ -293,16 +362,33 @@ engineTest(
       expect(await call("mail.notifications.target", { id: published.at(-1) })).toMatchObject({ ...folder, uid: 201 });
       const recoveredKey = { ...folder, localMessageId: recovered.localMessageId };
       expect(await call("mail.messages.downloadSource", recoveredKey)).toEqual({ state: "ready" });
-      expect(Buffer.from((await call<{ source: string }>("mail.messages.loadSource", recoveredKey)).source, "base64").toString()).toBe(restored.source);
+      expect(
+        Buffer.from(
+          (await call<{ source: string }>("mail.messages.loadSource", recoveredKey)).source,
+          "base64",
+        ).toString(),
+      ).toBe(restored.source);
 
       box.uidValidity = 46;
-      const anonymous = { ...message(1), emptyEnvelope: true, source: "Subject: No public address\r\nBcc: blind@example.test\r\n\r\nOnly body " + "x".repeat(2 * 1024 * 1024) };
+      const anonymous = {
+        ...message(1),
+        emptyEnvelope: true,
+        source: "Subject: No public address\r\nBcc: blind@example.test\r\n\r\nOnly body " + "x".repeat(2 * 1024 * 1024),
+      };
       box.messages = [anonymous];
       const anonymousMessage = (await refresh()).message!;
       const anonymousKey = { ...folder, localMessageId: anonymousMessage.localMessageId };
       const target = { ...anonymousKey, source: "imap", uid: 1, uidValidity: "46" };
       const verifyAnonymous = async () => {
-        expect(await windowList()).toMatchObject({ conversations: [{ participants: ["fixture@example.test"], count: 1, latest: { localMessageId: anonymousKey.localMessageId } }] });
+        expect(await windowList()).toMatchObject({
+          conversations: [
+            {
+              participants: ["fixture@example.test"],
+              count: 1,
+              latest: { localMessageId: anonymousKey.localMessageId },
+            },
+          ],
+        });
         expect(await call("mail.conversations.findMessage", { target })).toMatchObject({ message: target });
       };
       await verifyAnonymous();
@@ -334,7 +420,9 @@ engineTest(
       await expect.poll(imap.idleCount, waitForImap).toBe(0);
       fault = undefined;
       engine = await boot({ vaultPath, desktopUserData });
-      expect(await schedule()).toMatchObject({ accounts: [{ minutes: 1, plan: { planId: paused.planId, intent: "enabled" } }] });
+      expect(await schedule()).toMatchObject({
+        accounts: [{ minutes: 1, plan: { planId: paused.planId, intent: "enabled" } }],
+      });
       await engine.shutdown();
       engine = undefined;
       const beforeSwitch = opens();
@@ -351,7 +439,8 @@ engineTest(
       injection.now = undefined;
       await engine?.shutdown();
       await imap.close();
-      if (path.dirname(root) === tmpdir() && path.basename(root).startsWith("huhu-mail-sync-")) rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      if (path.dirname(root) === tmpdir() && path.basename(root).startsWith("huhu-mail-sync-"))
+        rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   },
   120_000,

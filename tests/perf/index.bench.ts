@@ -19,9 +19,26 @@ const words = ["发布", "计划", "复盘", "架构", "接口", "性能", "索�
 const samples: Sample[] = [];
 type Stage = "rebuild" | "search";
 type Sample = { stage: Stage; iteration: number; ms: number; rssBytes: number; correct: boolean };
-const host = { hostname: hostname(), os: platform(), release: release(), arch: arch(), cpu: cpus()[0]?.model, cores: cpus().length, memoryBytes: totalmem() };
+const host = {
+  hostname: hostname(),
+  os: platform(),
+  release: release(),
+  arch: arch(),
+  cpu: cpus()[0]?.model,
+  cores: cpus().length,
+  memoryBytes: totalmem(),
+};
 const runtime = { node: process.version, electron: process.versions.electron ?? null, mode: "vitest-source" };
-const scenario = { seed, notes, paragraphs, folders, sampleCount, batchSize, warmup: "one build and one search batch", cache: "same corpus, warmed filesystem cache" };
+const scenario = {
+  seed,
+  notes,
+  paragraphs,
+  folders,
+  sampleCount,
+  batchSize,
+  warmup: "one build and one search batch",
+  cache: "same corpus, warmed filesystem cache",
+};
 const queries: { text: string; expected: string }[] = [];
 let root = "";
 let digest = "";
@@ -46,7 +63,14 @@ function summarize(stage: Stage) {
     values.map((value) => Math.abs(value - median)).sort((a, b) => a - b),
     0.5,
   );
-  return { count: values.length, median, p95, variance, mad, peakSampleRssBytes: Math.max(...samples.filter((sample) => sample.stage === stage).map(({ rssBytes }) => rssBytes)) };
+  return {
+    count: values.length,
+    median,
+    p95,
+    variance,
+    mad,
+    peakSampleRssBytes: Math.max(...samples.filter((sample) => sample.stage === stage).map(({ rssBytes }) => rssBytes)),
+  };
 }
 
 function searchBatch(): boolean {
@@ -59,7 +83,8 @@ function searchBatch(): boolean {
 
 function record(stage: Stage, elapsed: number, correct: boolean): void {
   const iteration = samples.filter((sample) => sample.stage === stage).length + 1;
-  if (iteration <= sampleCount) samples.push({ stage, iteration, ms: elapsed, rssBytes: process.memoryUsage.rss(), correct });
+  if (iteration <= sampleCount)
+    samples.push({ stage, iteration, ms: elapsed, rssBytes: process.memoryUsage.rss(), correct });
   if (!correct) throw new Error(`性能样本正确性失败：${stage} #${iteration}`);
 }
 
@@ -74,7 +99,10 @@ beforeAll(async () => {
     const relative = notePath(n);
     const full = path.join(root, relative);
     mkdirSync(path.dirname(full), { recursive: true });
-    const body = Array.from({ length: paragraphs }, (_, p) => `${words[(seed + n + p) % words.length]}相关的第 ${p} 段，链接 [[笔记${(n + 1) % notes}]]。`).join("\n");
+    const body = Array.from(
+      { length: paragraphs },
+      (_, p) => `${words[(seed + n + p) % words.length]}相关的第 ${p} 段，链接 [[笔记${(n + 1) % notes}]]。`,
+    ).join("\n");
     const text = `# 笔记${n}\n\n#${words[n % words.length]}\n\n${marker(n)}\n${body}\n`;
     writeFileSync(full, text);
     hash.update(relative).update("\0").update(text).update("\0");
@@ -88,7 +116,8 @@ beforeAll(async () => {
   }
   digest = hash.digest("hex");
   index = new VaultIndex(root);
-  if (!(await index.build()) || index.counts().files !== notes || !searchBatch()) throw new Error("基准预热结果不符合固定样本");
+  if (!(await index.build()) || index.counts().files !== notes || !searchBatch())
+    throw new Error("基准预热结果不符合固定样本");
 }, 120_000);
 
 afterAll(() => {
@@ -101,8 +130,18 @@ afterAll(() => {
     const correct = samples.length === 2 * sampleCount && samples.every((sample) => sample.correct);
     if (!correct) violations.push("样本数量或正确性不符合约定");
     if (baselineFile) {
-      const baseline = JSON.parse(readFileSync(baselineFile, "utf8")) as { identity: typeof identity; correct: boolean; positiveControl: boolean; summary: typeof summary };
-      if (JSON.stringify(baseline.identity) !== JSON.stringify(identity) || !baseline.correct || baseline.positiveControl) violations.push("基线的机器、运行方式、工作负载或正确性不可比");
+      const baseline = JSON.parse(readFileSync(baselineFile, "utf8")) as {
+        identity: typeof identity;
+        correct: boolean;
+        positiveControl: boolean;
+        summary: typeof summary;
+      };
+      if (
+        JSON.stringify(baseline.identity) !== JSON.stringify(identity) ||
+        !baseline.correct ||
+        baseline.positiveControl
+      )
+        violations.push("基线的机器、运行方式、工作负载或正确性不可比");
       else
         for (const stage of ["rebuild", "search"] as const) {
           const base = baseline.summary[stage];
@@ -111,15 +150,26 @@ afterAll(() => {
           // Leave room for measured baseline variation and a minimum relative guard band.
           const tolerance = Math.max(0.15, (base.p95 - base.median) / base.median, (3 * base.mad) / base.median);
           const limit = base.median * (1 + tolerance);
-          comparison[stage] = { baselineMedianMs: base.median, candidateMedianMs: candidate.median, tolerance, limitMs: limit };
-          if (candidate.median > limit) violations.push(`${stage} median ${candidate.median.toFixed(3)} ms > ${limit.toFixed(3)} ms`);
+          comparison[stage] = {
+            baselineMedianMs: base.median,
+            candidateMedianMs: candidate.median,
+            tolerance,
+            limitMs: limit,
+          };
+          if (candidate.median > limit)
+            violations.push(`${stage} median ${candidate.median.toFixed(3)} ms > ${limit.toFixed(3)} ms`);
         }
     }
     const report = { commit, identity, correct, positiveControl, samples, summary, comparison, violations };
     if (directory) {
       mkdirSync(directory, { recursive: true });
       writeFileSync(path.join(directory, "index-benchmark.json"), JSON.stringify(report, null, 2) + "\n");
-      writeFileSync(path.join(directory, "index-benchmark.csv"), "stage,iteration,ms,rssBytes,correct\n" + samples.map((s) => [s.stage, s.iteration, s.ms, s.rssBytes, s.correct].join(",")).join("\n") + "\n");
+      writeFileSync(
+        path.join(directory, "index-benchmark.csv"),
+        "stage,iteration,ms,rssBytes,correct\n" +
+          samples.map((s) => [s.stage, s.iteration, s.ms, s.rssBytes, s.correct].join(",")).join("\n") +
+          "\n",
+      );
     }
     console.info("[index benchmark]", JSON.stringify({ commit, summary, comparison, violations }));
     if (violations.length) throw new Error(violations.join("；"));

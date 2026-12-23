@@ -28,13 +28,35 @@ export function TagBadge({ tag }: { tag: TagFields }) {
   );
 }
 
-export function TagFieldsInput({ value, onChange, nested = false }: { value: TagFields; onChange(next: TagFields): void; nested?: boolean }) {
+export function TagFieldsInput({
+  value,
+  onChange,
+  nested = false,
+}: {
+  value: TagFields;
+  onChange(next: TagFields): void;
+  nested?: boolean;
+}) {
   return (
     <div className="safe-form-pair">
-      <FormField label="标签名称">{(id) => <input id={id} required={!nested} pattern={String.raw`.*\S.*`} value={value.name} onChange={(event) => onChange({ ...value, name: event.target.value })} />}</FormField>
+      <FormField label="标签名称">
+        {(id) => (
+          <input
+            id={id}
+            required={!nested}
+            pattern={String.raw`.*\S.*`}
+            value={value.name}
+            onChange={(event) => onChange({ ...value, name: event.target.value })}
+          />
+        )}
+      </FormField>
       <FormField label="颜色">
         {(id) => (
-          <Select id={id} value={value.color} onChange={(event) => onChange({ ...value, color: event.target.value as SafeTagColor })}>
+          <Select
+            id={id}
+            value={value.color}
+            onChange={(event) => onChange({ ...value, color: event.target.value as SafeTagColor })}
+          >
             {SAFE_TAG_COLORS.map((color) => (
               <option key={color} value={color}>
                 {colorText[color]}
@@ -127,10 +149,17 @@ export function TagManager({
         return;
       }
       const base = { session, expectedRevision: revision };
-      const input = view.kind === "create" ? { ...base, ...fields } : { ...base, tagId: view.tag.tagId, ...(view.kind === "update" ? fields : {}) };
-      const receipt = await engine.call<{ status?: "saved" | "reused" }>(`safe.tags.${view.kind}`, input, { write: true, signal });
+      const input =
+        view.kind === "create"
+          ? { ...base, ...fields }
+          : { ...base, tagId: view.tag.tagId, ...(view.kind === "update" ? fields : {}) };
+      const receipt = await engine.call<{ status?: "saved" | "reused" }>(`safe.tags.${view.kind}`, input, {
+        write: true,
+        signal,
+      });
       if (signal.aborted) return;
-      const message = view.kind === "delete" ? "已删除标签" : receipt.status === "reused" ? "已复用现有标签" : "标签已保存";
+      const message =
+        view.kind === "delete" ? "已删除标签" : receipt.status === "reused" ? "已复用现有标签" : "标签已保存";
       try {
         await reload(signal);
         if (signal.aborted) return;
@@ -144,7 +173,8 @@ export function TagManager({
       }
     } catch (cause) {
       if (signal.aborted || onError(cause)) return;
-      if (cause instanceof CapabilityError && cause.code === "NAME_CONFLICT") setError("已有同名标签，请改用其他名称。");
+      if (cause instanceof CapabilityError && cause.code === "NAME_CONFLICT")
+        setError("已有同名标签，请改用其他名称。");
       else if (cause instanceof CapabilityError && cause.code === "VERSION_CONFLICT") {
         setConflict(true);
         setError("版本已变化，请重读标签后核对。");
@@ -221,8 +251,18 @@ export function TagManager({
                   </span>
                   <span>{counts.get(tag.tagId) ?? 0} 个条目</span>
                   <div className="safe-panel-actions">
-                    <IconButton rowAction="always" icon={Pencil} label={`编辑 ${tag.name}`} onClick={() => open({ kind: "update", tag })} />
-                    <IconButton rowAction="always" icon={Trash2} label={`删除 ${tag.name}`} onClick={() => open({ kind: "delete", tag })} />
+                    <IconButton
+                      rowAction="always"
+                      icon={Pencil}
+                      label={`编辑 ${tag.name}`}
+                      onClick={() => open({ kind: "update", tag })}
+                    />
+                    <IconButton
+                      rowAction="always"
+                      icon={Trash2}
+                      label={`删除 ${tag.name}`}
+                      onClick={() => open({ kind: "delete", tag })}
+                    />
                   </div>
                 </div>
               ))
@@ -244,7 +284,9 @@ export function TagManager({
           >
             <fieldset className="safe-editor-fields" disabled={pending}>
               <TagFieldsInput value={fields} onChange={setFields} />
-              {view.kind === "create" && tags.some((tag) => tag.name === fields.name.trim()) && <p role="status">已有同名标签。保存时将复用它并保留原颜色。</p>}
+              {view.kind === "create" && tags.some((tag) => tag.name === fields.name.trim()) && (
+                <p role="status">已有同名标签。保存时将复用它并保留原颜色。</p>
+              )}
             </fieldset>
           </form>
         )}

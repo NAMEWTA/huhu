@@ -1,4 +1,12 @@
-import { publicHostOrigin, type CapabilityCatalogEntry, type CapabilityScope, type GatewayMcpStatus, type HostAccessStatus, type McpCatalogView, type McpSourcesView } from "@huhu/contracts";
+import {
+  publicHostOrigin,
+  type CapabilityCatalogEntry,
+  type CapabilityScope,
+  type GatewayMcpStatus,
+  type HostAccessStatus,
+  type McpCatalogView,
+  type McpSourcesView,
+} from "@huhu/contracts";
 import { createRequestId, type EngineClient } from "@huhu/workbench";
 
 type ExternalEntry = McpCatalogView["entries"][number];
@@ -12,13 +20,41 @@ export type ToolRow = {
   description: string;
   source: ToolSource;
   selected: boolean;
-} & ({ kind: "builtin"; capability: CapabilityCatalogEntry } | { kind: "external"; entry: ExternalEntry; state: SourceView["state"] | undefined });
+} & (
+  | { kind: "builtin"; capability: CapabilityCatalogEntry }
+  | { kind: "external"; entry: ExternalEntry; state: SourceView["state"] | undefined }
+);
 
 export type ToolChange = { row: ToolRow; selected: boolean };
-type Target = { name: string; source: string; before: boolean; after: boolean; risk?: "normal" | "high"; scope?: CapabilityScope };
-type GatewayPreview = { revision: number; catalogRevision: string; targets: { capability: string; selected: boolean | null; exposed: boolean; risk: "normal" | "high"; scope: CapabilityScope }[] };
-type GatewayInput = { expectedRevision: number; catalogRevision: string; changes: { capability: string; exposed: boolean }[] };
-type ExternalInput = { expectedPolicyRevision: number; expectedCatalogRevision: number; choices: Pick<ExternalEntry, "sourceId" | "kind" | "upstreamIdentity" | "selected">[] };
+type Target = {
+  name: string;
+  source: string;
+  before: boolean;
+  after: boolean;
+  risk?: "normal" | "high";
+  scope?: CapabilityScope;
+};
+type GatewayPreview = {
+  revision: number;
+  catalogRevision: string;
+  targets: {
+    capability: string;
+    selected: boolean | null;
+    exposed: boolean;
+    risk: "normal" | "high";
+    scope: CapabilityScope;
+  }[];
+};
+type GatewayInput = {
+  expectedRevision: number;
+  catalogRevision: string;
+  changes: { capability: string; exposed: boolean }[];
+};
+type ExternalInput = {
+  expectedPolicyRevision: number;
+  expectedCatalogRevision: number;
+  choices: Pick<ExternalEntry, "sourceId" | "kind" | "upstreamIdentity" | "selected">[];
+};
 export type ToolPlan = {
   changes: ToolChange[];
   targets: Target[];
@@ -29,7 +65,10 @@ type Client = Pick<EngineClient, "call">;
 
 export type McpAvailability = "ready" | "closed" | "unknown";
 
-export function mcpAvailability(mcp: GatewayMcpStatus | undefined, host: HostAccessStatus | undefined): McpAvailability {
+export function mcpAvailability(
+  mcp: GatewayMcpStatus | undefined,
+  host: HostAccessStatus | undefined,
+): McpAvailability {
   if (!mcp || !host || host.mcpEnabled !== mcp.enabled) return "unknown";
   if (!mcp.enabled) return "closed";
   return host.localMcpUrl || publicHostOrigin(host.listener) ? "ready" : "unknown";
@@ -69,7 +108,11 @@ export function toolStatus(row: ToolRow, service: McpAvailability, sshHosts?: nu
   return "可调用";
 }
 
-export function toolDirectory(entries: CapabilityCatalogEntry[], external: McpCatalogView | undefined, sources: SourceView[]) {
+export function toolDirectory(
+  entries: CapabilityCatalogEntry[],
+  external: McpCatalogView | undefined,
+  sources: SourceView[],
+) {
   const sourceMap = new Map<string, ToolSource>();
   const sourceStates = new Map(sources.map(({ source, state }) => [source.sourceId, state]));
   const addSource = (kind: ToolSource["kind"], name: string, label: string) => {
@@ -79,8 +122,14 @@ export function toolDirectory(entries: CapabilityCatalogEntry[], external: McpCa
     return source;
   };
   for (const { source } of sources) {
-    const duplicates = sources.some((other) => other.source.sourceId !== source.sourceId && other.source.displayName === source.displayName);
-    addSource("external", source.sourceId, duplicates ? `${source.displayName} · ${source.namespace}` : source.displayName);
+    const duplicates = sources.some(
+      (other) => other.source.sourceId !== source.sourceId && other.source.displayName === source.displayName,
+    );
+    addSource(
+      "external",
+      source.sourceId,
+      duplicates ? `${source.displayName} · ${source.namespace}` : source.displayName,
+    );
   }
 
   const rows: ToolRow[] = entries.map((capability) => ({
@@ -89,7 +138,11 @@ export function toolDirectory(entries: CapabilityCatalogEntry[], external: McpCa
     name: capability.name,
     title: capability.title ?? capability.name,
     description: capability.description ?? "",
-    source: addSource("builtin", capability.plugin, capability.plugin === "kernel" ? "基础能力" : capability.plugin === "ssh" ? "SSH" : capability.plugin),
+    source: addSource(
+      "builtin",
+      capability.plugin,
+      capability.plugin === "kernel" ? "基础能力" : capability.plugin === "ssh" ? "SSH" : capability.plugin,
+    ),
     selected: capability.selected === true,
     capability,
   }));
@@ -122,15 +175,27 @@ export function matchTools(rows: ToolRow[], text: string, sources: readonly stri
 
 export function canChangeTool(row: ToolRow, selected: boolean, batch: boolean) {
   if (row.kind === "external") return selected ? row.state !== undefined : row.selected;
-  return row.capability.exposable && (selected ? row.capability.availability === "active" && !(batch && row.capability.individualExposure) : row.selected);
+  return (
+    row.capability.exposable &&
+    (selected
+      ? row.capability.availability === "active" && !(batch && row.capability.individualExposure)
+      : row.selected)
+  );
 }
 
-export async function previewToolChanges(client: Client, changes: ToolChange[], revisions: { builtin?: number; external?: McpCatalogView }) {
+export async function previewToolChanges(
+  client: Client,
+  changes: ToolChange[],
+  revisions: { builtin?: number; external?: McpCatalogView },
+) {
   const plans: ToolPlan[] = [];
   const builtin = changes.filter(({ row }) => row.kind === "builtin");
   if (builtin.length) {
     const patch = builtin.map(({ row, selected }) => ({ capability: row.name, exposed: selected }));
-    const preview = await client.call<GatewayPreview>("gateway.policy.preview", { changes: patch, ...(revisions.builtin === undefined ? {} : { expectedRevision: revisions.builtin }) });
+    const preview = await client.call<GatewayPreview>("gateway.policy.preview", {
+      changes: patch,
+      ...(revisions.builtin === undefined ? {} : { expectedRevision: revisions.builtin }),
+    });
     plans.push({
       kind: "builtin",
       input: { expectedRevision: preview.revision, catalogRevision: preview.catalogRevision, changes: patch },
@@ -146,14 +211,21 @@ export async function previewToolChanges(client: Client, changes: ToolChange[], 
       requestId: createRequestId(),
     });
   }
-  const external = changes.filter((change): change is ToolChange & { row: Extract<ToolRow, { kind: "external" }> } => change.row.kind === "external");
+  const external = changes.filter(
+    (change): change is ToolChange & { row: Extract<ToolRow, { kind: "external" }> } => change.row.kind === "external",
+  );
   if (external.length) {
     if (!revisions.external) throw new Error("请先刷新外部来源目录。");
     const catalog = revisions.external;
     const input = {
       expectedPolicyRevision: catalog.policyRevision,
       expectedCatalogRevision: catalog.catalogRevision,
-      choices: external.map(({ row: { entry }, selected }) => ({ sourceId: entry.sourceId, kind: entry.kind, upstreamIdentity: entry.upstreamIdentity, selected })),
+      choices: external.map(({ row: { entry }, selected }) => ({
+        sourceId: entry.sourceId,
+        kind: entry.kind,
+        upstreamIdentity: entry.upstreamIdentity,
+        selected,
+      })),
     };
     await client.call("mcp.policy.preview", input);
     plans.push({
@@ -163,7 +235,13 @@ export async function previewToolChanges(client: Client, changes: ToolChange[], 
       targets: external.map(({ row, selected }) => ({
         name: row.name,
         source: row.source.label,
-        before: catalog.entries.find((entry) => entry.sourceId === row.entry.sourceId && entry.kind === row.entry.kind && entry.upstreamIdentity === row.entry.upstreamIdentity)?.selected ?? false,
+        before:
+          catalog.entries.find(
+            (entry) =>
+              entry.sourceId === row.entry.sourceId &&
+              entry.kind === row.entry.kind &&
+              entry.upstreamIdentity === row.entry.upstreamIdentity,
+          )?.selected ?? false,
         after: selected,
       })),
       requestId: createRequestId(),
@@ -173,5 +251,9 @@ export async function previewToolChanges(client: Client, changes: ToolChange[], 
 }
 
 export function saveToolPlan(client: Client, plan: ToolPlan) {
-  return client.call<{ revision: number; changed?: boolean }>(plan.kind === "builtin" ? "gateway.policy.update" : "mcp.policy.update", plan.input, { write: true, idempotencyKey: plan.requestId });
+  return client.call<{ revision: number; changed?: boolean }>(
+    plan.kind === "builtin" ? "gateway.policy.update" : "mcp.policy.update",
+    plan.input,
+    { write: true, idempotencyKey: plan.requestId },
+  );
 }

@@ -11,7 +11,15 @@ export const t = {
     exitCode: "退出码",
     result: "结果",
     cancel: "取消运行",
-    state: { queued: "排队中", running: "运行中", waiting_input: "等你回答", succeeded: "已完成", failed: "失败", cancelled: "已取消", unknown: "结果未知" } as Record<string, string>,
+    state: {
+      queued: "排队中",
+      running: "运行中",
+      waiting_input: "等你回答",
+      succeeded: "已完成",
+      failed: "失败",
+      cancelled: "已取消",
+      unknown: "结果未知",
+    } as Record<string, string>,
   },
   reasons: {
     completed: "已完成",

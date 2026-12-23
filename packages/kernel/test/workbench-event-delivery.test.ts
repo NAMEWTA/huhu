@@ -14,7 +14,11 @@ async function fixture() {
   const principals = new Map<string, WorkbenchStreamPrincipal>();
   function credential(name: string, desktop = false) {
     const controller = new AbortController();
-    principals.set(name, { caller: desktop ? "desktop" : `web:${name}`, subject: desktop ? "desktop" : name, signal: controller.signal });
+    principals.set(name, {
+      caller: desktop ? "desktop" : `web:${name}`,
+      subject: desktop ? "desktop" : name,
+      signal: controller.signal,
+    });
     return controller;
   }
 
@@ -32,7 +36,8 @@ async function fixture() {
       projections.push({ id: event.id, subject, allowed });
       if (!allowed) return null;
       // Distinguish the two authorized payloads even when both groups see the same file.
-      if (subject === "b" && event.type === "vault.fileChanged") return { ...event, payload: { path, change: "modified" } };
+      if (subject === "b" && event.type === "vault.fileChanged")
+        return { ...event, payload: { path, change: "modified" } };
       return event;
     },
   });
@@ -57,7 +62,8 @@ async function fixture() {
   const { port } = address;
 
   async function open(name: string, cursor?: Head | "terminal") {
-    const route = cursor === "terminal" ? "terminal/p06" : cursor ? `events?lastSeq=${cursor.seq}&epoch=${cursor.epoch}` : "events";
+    const route =
+      cursor === "terminal" ? "terminal/p06" : cursor ? `events?lastSeq=${cursor.seq}&epoch=${cursor.epoch}` : "events";
     const started = performance.now();
     const before = projections.length;
     const sends = send.mock.calls.length;
@@ -84,7 +90,9 @@ async function fixture() {
 
   function counts() {
     const connections = streams.activeConnections();
-    const terminals = clients.filter((ws) => ws.url.endsWith("/terminal/p06") && ws.readyState === WebSocket.OPEN).length;
+    const terminals = clients.filter(
+      (ws) => ws.url.endsWith("/terminal/p06") && ws.readyState === WebSocket.OPEN,
+    ).length;
     return { connections, terminals, eventConnections: connections - terminals };
   }
   function publish(path: string) {
@@ -97,7 +105,10 @@ async function fixture() {
     const sent = send.mock.calls.length - before;
     const memory = process.memoryUsage();
     const sockets = counts();
-    console.info("P06", JSON.stringify({ id: event.id, ...sockets, calls, sent, elapsedMs, heapUsed: memory.heapUsed, rss: memory.rss }));
+    console.info(
+      "P06",
+      JSON.stringify({ id: event.id, ...sockets, calls, sent, elapsedMs, heapUsed: memory.heapUsed, rss: memory.rss }),
+    );
     return { event, calls, sent };
   }
   function listeners() {
@@ -155,7 +166,10 @@ describe.skipIf(process.env["HUHU_P06"] !== "1")("P06 workbench event delivery",
     await expect.poll(f.counts).toEqual({ connections: 0, eventConnections: 0, terminals: 0 });
     expect(first.frames).toEqual(expected);
     expect(sibling.frames).toEqual(expected);
-    expect(other.frames).toEqual([otherHello, { seq: 1, ...shared.event, payload: { path: "shared.md", change: "modified" } }]);
+    expect(other.frames).toEqual([
+      otherHello,
+      { seq: 1, ...shared.event, payload: { path: "shared.md", change: "modified" } },
+    ]);
     expect(terminal.frames).toEqual([]);
     expect(f.listeners()).toEqual([1, 1, 0]);
 
@@ -175,7 +189,9 @@ describe.skipIf(process.env["HUHU_P06"] !== "1")("P06 workbench event delivery",
         { seq: 4, ...offline.event },
         { seq: 5, ...last.event },
       ]);
-    expect(f.projections.slice(start)).toEqual([offline, last].map(({ event }) => ({ id: event.id, subject: "a", allowed: true })));
+    expect(f.projections.slice(start)).toEqual(
+      [offline, last].map(({ event }) => ({ id: event.id, subject: "a", allowed: true })),
+    );
 
     // Revoking only the second event must also withhold the otherwise valid prefix.
     f.denied.add("last.md");

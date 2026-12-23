@@ -30,7 +30,9 @@ export function PlanPreviewSave({
 }) {
   const [requested, setRequested] = useState<PlanDraft | null>(null);
   const current = draft !== null && JSON.stringify(requested) === JSON.stringify(draft);
-  const preview = useCapability<z.infer<typeof PlanPreviewSchema>>("automations.plans.preview", requested, { enabled: current });
+  const preview = useCapability<z.infer<typeof PlanPreviewSchema>>("automations.plans.preview", requested, {
+    enabled: current,
+  });
   const { zone } = useWorkbenchTimeZone();
   const zoneMatches = zone !== null && zone === preview.data?.timeZone;
   const write = usePlanSubmission("create:" + scope);
@@ -57,27 +59,34 @@ export function PlanPreviewSave({
       {current && preview.data && (
         <>
           <p>{preview.data.safeSummary}</p>
-          {preview.data.details && (preview.data.details.candidateCount > 0 || preview.data.details.skippedCount > 0) && (
-            <section aria-label="候选与跳过">
-              <h4>候选任务（{preview.data.details.candidateCount}）</h4>
-              <ul>
-                {preview.data.details.candidates.map((item, index) => (
-                  <li key={index}>{item.title}</li>
-                ))}
-              </ul>
-              {preview.data.details.candidateCount > preview.data.details.candidates.length && <p>另有 {preview.data.details.candidateCount - preview.data.details.candidates.length} 项候选未列出。</p>}
-              <h4>跳过任务（{preview.data.details.skippedCount}）</h4>
-              <ul>
-                {preview.data.details.skipped.map((item, index) => (
-                  <li key={index}>
-                    {item.title} · {reasonLabel?.(item.reason) ?? item.reason}
-                    {item.detail && " · " + item.detail}
-                  </li>
-                ))}
-              </ul>
-              {preview.data.details.skippedCount > preview.data.details.skipped.length && <p>另有 {preview.data.details.skippedCount - preview.data.details.skipped.length} 项跳过未列出。</p>}
-            </section>
-          )}
+          {preview.data.details &&
+            (preview.data.details.candidateCount > 0 || preview.data.details.skippedCount > 0) && (
+              <section aria-label="候选与跳过">
+                <h4>候选任务（{preview.data.details.candidateCount}）</h4>
+                <ul>
+                  {preview.data.details.candidates.map((item, index) => (
+                    <li key={index}>{item.title}</li>
+                  ))}
+                </ul>
+                {preview.data.details.candidateCount > preview.data.details.candidates.length && (
+                  <p>
+                    另有 {preview.data.details.candidateCount - preview.data.details.candidates.length} 项候选未列出。
+                  </p>
+                )}
+                <h4>跳过任务（{preview.data.details.skippedCount}）</h4>
+                <ul>
+                  {preview.data.details.skipped.map((item, index) => (
+                    <li key={index}>
+                      {item.title} · {reasonLabel?.(item.reason) ?? item.reason}
+                      {item.detail && " · " + item.detail}
+                    </li>
+                  ))}
+                </ul>
+                {preview.data.details.skippedCount > preview.data.details.skipped.length && (
+                  <p>另有 {preview.data.details.skippedCount - preview.data.details.skipped.length} 项跳过未列出。</p>
+                )}
+              </section>
+            )}
           {zoneMatches ? (
             <ol>
               {preview.data.next.map((time) => (
@@ -92,12 +101,17 @@ export function PlanPreviewSave({
         </>
       )}
       <Button
-        disabled={!writable || write.busy || (!write.original && (!current || !preview.isSuccess || preview.isFetching || !zoneMatches))}
+        disabled={
+          !writable ||
+          write.busy ||
+          (!write.original && (!current || !preview.isSuccess || preview.isFetching || !zoneMatches))
+        }
         onClick={async () => {
           onBusy?.(true);
           const result = await write.submit("automations.plans.createUser", { ...draft });
           onBusy?.(false);
-          if (result?.outcome === "not-accepted" && result.error.kind === "field-validation") onFieldErrors?.(result.error.fields);
+          if (result?.outcome === "not-accepted" && result.error.kind === "field-validation")
+            onFieldErrors?.(result.error.fields);
           if (result?.outcome === "completed") {
             setRequested(null);
             saved(result.plan.planId);

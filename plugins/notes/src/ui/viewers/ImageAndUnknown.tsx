@@ -59,7 +59,21 @@ const parentOf = (path: string) => (path.includes("/") ? path.slice(0, path.last
  * 图片（含 SVG：作为 <img> 显示，里面的脚本不会执行）。
  * 详情用折叠头图；返回到「同目录图片」目录，入口里的那张缩略图与头图之间是同一张图的共享过渡。
  */
-export function ImageView({ path, ext, size, mtimeMs, onOpenFile, active = true }: { path: string; ext: string; size: number; mtimeMs: number; onOpenFile?: (path: string) => void; active?: boolean }) {
+export function ImageView({
+  path,
+  ext,
+  size,
+  mtimeMs,
+  onOpenFile,
+  active = true,
+}: {
+  path: string;
+  ext: string;
+  size: number;
+  mtimeMs: number;
+  onOpenFile?: (path: string) => void;
+  active?: boolean;
+}) {
   const { reduced } = useMotionPolicy();
   const name = path.split("/").at(-1) ?? path;
   const heading = name.replace(/\.[^.]+$/, "") || name;
@@ -83,7 +97,10 @@ export function ImageView({ path, ext, size, mtimeMs, onOpenFile, active = true 
   }, [reduced]);
 
   const cover = () => detail.current?.querySelector<HTMLImageElement>("img[data-image-cover]") ?? null;
-  const tile = () => [...(catalog.current?.querySelectorAll<HTMLButtonElement>("[data-image-tile]") ?? [])].find((item) => item.dataset.imagePath === path) ?? null;
+  const tile = () =>
+    [...(catalog.current?.querySelectorAll<HTMLButtonElement>("[data-image-tile]") ?? [])].find(
+      (item) => item.dataset.imagePath === path,
+    ) ?? null;
 
   // The file tree disappears in detail mode. Move focus without scrolling away from the cover.
   useLayoutEffect(() => {
@@ -92,7 +109,8 @@ export function ImageView({ path, ext, size, mtimeMs, onOpenFile, active = true 
     // (shadow DOM) only gives up focus ownership on a real focusout, and would otherwise take focus back on return.
     let current = document.activeElement;
     while (current?.shadowRoot?.activeElement) current = current.shadowRoot.activeElement;
-    if (current instanceof HTMLElement && current !== document.body && !detail.current?.contains(current)) current.blur();
+    if (current instanceof HTMLElement && current !== document.body && !detail.current?.contains(current))
+      current.blur();
     title.current?.focus({ preventScroll: true });
   }, [active, mode, path, vaultId]);
 
@@ -101,11 +119,13 @@ export function ImageView({ path, ext, size, mtimeMs, onOpenFile, active = true 
     if (mode === "detail") {
       const key = imageArrivalKey("detail", vaultId, path);
       // 头图还在读取：焦点先交出，等图出来（src 变化后本效果重跑）再报到，共享过渡才有真正的目标图。
-      if (!cover() && !error && !decodeFailed && isImageArrivalPending(key)) title.current?.focus({ preventScroll: true });
+      if (!cover() && !error && !decodeFailed && isImageArrivalPending(key))
+        title.current?.focus({ preventScroll: true });
       else if (announceImageArrival(key, cover())) title.current?.focus({ preventScroll: true });
     } else {
       const button = tile();
-      if (announceImageArrival(imageArrivalKey("tile", vaultId, path), button?.querySelector("img") ?? null)) button?.focus();
+      if (announceImageArrival(imageArrivalKey("tile", vaultId, path), button?.querySelector("img") ?? null))
+        button?.focus();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, path, vaultId, src, error, decodeFailed]);
@@ -167,11 +187,16 @@ export function ImageView({ path, ext, size, mtimeMs, onOpenFile, active = true 
                 data-testid="file-image"
                 data-image-cover=""
                 data-image-path={path}
-                onLoad={({ currentTarget }) => setDimensions({ src, width: currentTarget.naturalWidth, height: currentTarget.naturalHeight })}
+                onLoad={({ currentTarget }) =>
+                  setDimensions({ src, width: currentTarget.naturalWidth, height: currentTarget.naturalHeight })
+                }
                 onError={() => setBroken({ path, src })}
               />
             ) : (
-              <div className="notes-image-cover-empty" data-testid={error || decodeFailed ? "file-image-error" : undefined}>
+              <div
+                className="notes-image-cover-empty"
+                data-testid={error || decodeFailed ? "file-image-error" : undefined}
+              >
                 {error || decodeFailed ? (
                   <p className="hu-field-error" role="alert">
                     {decodeFailed ? v.imageDecodeFailed : error || v.imageReadFailed}
@@ -185,17 +210,37 @@ export function ImageView({ path, ext, size, mtimeMs, onOpenFile, active = true 
             )
           }
           actions={
-            <Button ref={originalTrigger} icon={ImageIcon} variant="ghost" disabled={!src || decodeFailed} onClick={() => setOriginal(true)}>
+            <Button
+              ref={originalTrigger}
+              icon={ImageIcon}
+              variant="ghost"
+              disabled={!src || decodeFailed}
+              onClick={() => setOriginal(true)}
+            >
               {v.viewOriginal}
             </Button>
           }
         >
-          <ImageDetails path={path} name={name} dir={dir} size={size} mtimeMs={mtimeMs} dimensions={dimensions?.src === src && !decodeFailed ? dimensions : undefined} onOpenFile={onOpenFile} />
+          <ImageDetails
+            path={path}
+            name={name}
+            dir={dir}
+            size={size}
+            mtimeMs={mtimeMs}
+            dimensions={dimensions?.src === src && !decodeFailed ? dimensions : undefined}
+            onOpenFile={onOpenFile}
+          />
         </CollapsibleHeader>
       </div>
       {catalogMounted ? (
         <div ref={catalog} className="notes-image-pane" hidden={mode !== "catalog"}>
-          <ImageCatalog dir={dir} currentPath={path} focusPath={mode === "catalog" ? focusTile : undefined} onFocused={onFocused} onOpen={openFromCatalog} />
+          <ImageCatalog
+            dir={dir}
+            currentPath={path}
+            focusPath={mode === "catalog" ? focusTile : undefined}
+            onFocused={onFocused}
+            onOpen={openFromCatalog}
+          />
         </div>
       ) : null}
       {src && !decodeFailed ? (
@@ -297,7 +342,19 @@ function ImageDetails({
 }
 
 /** 未知 / 超限 / 二进制：只有元信息与适用操作，不伪装成功渲染。 */
-export function UnknownView({ path, size, mtimeMs, reason, ext }: { path: string; size: number; mtimeMs: number; reason: UnknownReason; ext: string }) {
+export function UnknownView({
+  path,
+  size,
+  mtimeMs,
+  reason,
+  ext,
+}: {
+  path: string;
+  size: number;
+  mtimeMs: number;
+  reason: UnknownReason;
+  ext: string;
+}) {
   const { zone } = useWorkbenchTimeZone();
   const name = path.split("/").at(-1) ?? path;
   return (

@@ -9,10 +9,19 @@ import { useCapability, useEngine, useQueryClient } from "../engine-client/react
 import { NotificationList, type WorkbenchNotice } from "./NotificationList.js";
 
 type LeavingNotice = { notice: WorkbenchNotice; index: number; before: string | undefined };
-export type OpenNotification = (notice: Pick<WorkbenchNotice, "id" | "module" | "occurrence">, endpoint: Pick<EngineEndpoint, "vaultId" | "baseUrl">) => void;
+export type OpenNotification = (
+  notice: Pick<WorkbenchNotice, "id" | "module" | "occurrence">,
+  endpoint: Pick<EngineEndpoint, "vaultId" | "baseUrl">,
+) => void;
 
 /** 顶栏通知入口。只在用户主动查看时展开，不预览通知正文。 */
-export function NotificationBell({ onOpenCenter, onOpenNotification }: { onOpenCenter?: () => void; onOpenNotification?: OpenNotification }) {
+export function NotificationBell({
+  onOpenCenter,
+  onOpenNotification,
+}: {
+  onOpenCenter?: () => void;
+  onOpenNotification?: OpenNotification;
+}) {
   const engine = useEngine();
   const qc = useQueryClient();
   const feedback = useWorkbenchFeedback();
@@ -27,7 +36,10 @@ export function NotificationBell({ onOpenCenter, onOpenNotification }: { onOpenC
   const list = useCapability<WorkbenchNotice[]>("notifications.list", {});
   const unread = (list.data ?? []).filter((n) => !n.read).length;
   const hasRead = list.data?.some((notice) => notice.read);
-  const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && q.queryKey[1] === "notifications.list" });
+  const refresh = () =>
+    qc.invalidateQueries({
+      predicate: (q) => q.queryKey[0] === engine.vaultId && q.queryKey[1] === "notifications.list",
+    });
   const source = clearSnapshot ?? list.data ?? [];
   const present = new Set(source.map(({ id }) => id));
   const removals = new Map([...removed].filter(([id, snapshot]) => snapshot || present.has(id)));
@@ -97,7 +109,9 @@ export function NotificationBell({ onOpenCenter, onOpenNotification }: { onOpenC
         ref={trigger}
         data-notification-trigger={list.isError ? "error" : unread ? "unread" : "idle"}
         data-testid="bell"
-        aria-label={list.isError ? "通知，读取失败" : list.isPending ? "正在读取通知" : `通知，${t.notifications.unread(unread)}`}
+        aria-label={
+          list.isError ? "通知，读取失败" : list.isPending ? "正在读取通知" : `通知，${t.notifications.unread(unread)}`
+        }
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
@@ -122,10 +136,21 @@ export function NotificationBell({ onOpenCenter, onOpenNotification }: { onOpenC
         testId="notification-panel"
         footer={
           <div className="shell-notice-actions">
-            <Button variant="ghost" icon={CheckCheck} disabled={!unread || list.isError || clearing} onClick={() => markRead("all")}>
+            <Button
+              variant="ghost"
+              icon={CheckCheck}
+              disabled={!unread || list.isError || clearing}
+              onClick={() => markRead("all")}
+            >
               {t.notifications.markAll}
             </Button>
-            <Button variant="ghost" icon={Trash2} disabled={!hasRead || list.isError} loading={clearing || leaving.length > 0} onClick={() => void clearRead()}>
+            <Button
+              variant="ghost"
+              icon={Trash2}
+              disabled={!hasRead || list.isError}
+              loading={clearing || leaving.length > 0}
+              onClick={() => void clearRead()}
+            >
               {t.notifications.clearRead}
             </Button>
             {onOpenCenter && (

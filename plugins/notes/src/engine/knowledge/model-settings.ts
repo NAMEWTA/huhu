@@ -1,5 +1,12 @@
 import { errors } from "@huhu/contracts";
-import { bindCapability, defineCapabilityDescriptor, modelEndpoint, ModuleCredentials, type CredentialOwner, type HuhuApi } from "@huhu/kernel";
+import {
+  bindCapability,
+  defineCapabilityDescriptor,
+  modelEndpoint,
+  ModuleCredentials,
+  type CredentialOwner,
+  type HuhuApi,
+} from "@huhu/kernel";
 import { z } from "zod";
 import { KnowledgeModel, KnowledgeModelError, type KnowledgeModelBudget } from "./model.js";
 
@@ -41,15 +48,31 @@ const configure = defineCapabilityDescriptor({
     endpoint: z.string().trim().min(1).max(2048),
     expectedRevision: z.string().nullable(),
     key: z
-      .discriminatedUnion("action", [z.strictObject({ action: z.literal("keep") }), z.strictObject({ action: z.literal("clear") }), z.strictObject({ action: z.literal("replace"), value: z.string().min(1).max(4096) })])
+      .discriminatedUnion("action", [
+        z.strictObject({ action: z.literal("keep") }),
+        z.strictObject({ action: z.literal("clear") }),
+        z.strictObject({ action: z.literal("replace"), value: z.string().min(1).max(4096) }),
+      ])
       .default({ action: "keep" }),
   }),
   output: summary,
 });
 export const knowledgeModelDescriptors = [read, configure];
 
-export function registerKnowledgeModel(api: HuhuApi, host: KnowledgeModelHost | undefined, life: AbortSignal, changed: () => Promise<void>) {
-  const store = host && new ModuleCredentials({ ...host, pluginId: owner, definition: configuration, targets: ({ endpoint }) => ({ [purpose]: endpoint }) });
+export function registerKnowledgeModel(
+  api: HuhuApi,
+  host: KnowledgeModelHost | undefined,
+  life: AbortSignal,
+  changed: () => Promise<void>,
+) {
+  const store =
+    host &&
+    new ModuleCredentials({
+      ...host,
+      pluginId: owner,
+      definition: configuration,
+      targets: ({ endpoint }) => ({ [purpose]: endpoint }),
+    });
   if (store && !api.vault.files.readOnly) void store.recover().catch(() => undefined);
   const saved = () => ModuleCredentials.readPortableDefinition(api.vault.files, owner, configuration, entityId);
   let replacement = new AbortController();
@@ -63,7 +86,10 @@ export function registerKnowledgeModel(api: HuhuApi, host: KnowledgeModelHost | 
   };
   const configured = () => {
     const entry = current();
-    return !!entry?.definition.enabled && (!entry.definition.endpoint.startsWith("https:") || entry.configured.includes(purpose));
+    return (
+      !!entry?.definition.enabled &&
+      (!entry.definition.endpoint.startsWith("https:") || entry.configured.includes(purpose))
+    );
   };
   const project = () => {
     const entry = current();
@@ -83,7 +109,8 @@ export function registerKnowledgeModel(api: HuhuApi, host: KnowledgeModelHost | 
       if ((existing?.revision ?? null) !== expectedRevision) throw errors.versionConflict(existing?.revision ?? "");
       const endpoint = modelEndpoint(raw.endpoint);
       if (!endpoint) throw errors.invalidInput("请输入 HTTPS 或无密钥的真实回环 HTTP 地址");
-      if (!endpoint.startsWith("https:") && key.action === "replace") throw errors.invalidInput("回环 HTTP 不发送 API 密钥");
+      if (!endpoint.startsWith("https:") && key.action === "replace")
+        throw errors.invalidInput("回环 HTTP 不发送 API 密钥");
       if (key.action === "replace" && [endpoint, input.model].some((text) => text.includes(key.value))) {
         throw errors.invalidInput("公开设置不能包含密钥");
       }
@@ -122,11 +149,16 @@ export function registerKnowledgeModel(api: HuhuApi, host: KnowledgeModelHost | 
       const definition = current()?.definition;
       return { daily: definition?.maintenanceDailyTokens ?? 48_000, batch: definition?.maintenanceBatchSize ?? 6 };
     },
-    async run<T>(limits: KnowledgeModelBudget, signal: AbortSignal, operation: (model: KnowledgeModel) => Promise<T>): Promise<T> {
+    async run<T>(
+      limits: KnowledgeModelBudget,
+      signal: AbortSignal,
+      operation: (model: KnowledgeModel) => Promise<T>,
+    ): Promise<T> {
       const entry = current();
       if (!entry || !configured()) throw new KnowledgeModelError("configuration");
       const lifetime = AbortSignal.any([signal, life, replacement.signal]);
-      if (!entry.definition.endpoint.startsWith("https:")) return operation(new KnowledgeModel(entry.definition, undefined, limits, lifetime));
+      if (!entry.definition.endpoint.startsWith("https:"))
+        return operation(new KnowledgeModel(entry.definition, undefined, limits, lifetime));
       if (!store) throw new KnowledgeModelError("configuration");
       const result = await store
         .use(entityId, [purpose], async (definition, values, revision) => {

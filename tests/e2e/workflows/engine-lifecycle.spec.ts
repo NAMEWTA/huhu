@@ -7,7 +7,12 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { OccurrenceDetailSchema, PlanHistoryPageSchema, PlanMutationResultSchema, TASK_AUTOMATION_ACTIONS } from "../../../packages/contracts/src/index.js";
+import {
+  OccurrenceDetailSchema,
+  PlanHistoryPageSchema,
+  PlanMutationResultSchema,
+  TASK_AUTOMATION_ACTIONS,
+} from "../../../packages/contracts/src/index.js";
 import { Vault } from "../../../packages/vault/src/index.js";
 import { rmTree, root, USER_DATA_ARG } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
@@ -18,9 +23,18 @@ const tsx = createRequire(cli).resolve("tsx/cli");
 
 function residentFixture() {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-engine-lifecycle-"));
-  const env = { ...process.env, HUHU_VAULT: vault, HUHU_ENGINE_ENTRY: entry, HUHU_WEB_ASSETS_DIR: path.resolve(root, "../web/dist") };
+  const env = {
+    ...process.env,
+    HUHU_VAULT: vault,
+    HUHU_ENGINE_ENTRY: entry,
+    HUHU_WEB_ASSETS_DIR: path.resolve(root, "../web/dist"),
+  };
   const command = async (action: string) => {
-    const { stdout } = await promisify(execFile)(process.execPath, [tsx, cli, "engine", action, "--vault", vault, "--json"], { env, timeout: 20_000 });
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [tsx, cli, "engine", action, "--vault", vault, "--json"],
+      { env, timeout: 20_000 },
+    );
     return JSON.parse(stdout) as { mode?: string; state: string; port?: number; pid?: number; vaultId?: string };
   };
   const launch = () => electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env });
@@ -28,7 +42,12 @@ function residentFixture() {
   async function start() {
     await (await Vault.open(vault, { create: true })).close();
     const resident = await command("start");
-    expect(resident).toMatchObject({ mode: "resident", state: "running", port: expect.any(Number), pid: expect.any(Number) });
+    expect(resident).toMatchObject({
+      mode: "resident",
+      state: "running",
+      port: expect.any(Number),
+      pid: expect.any(Number),
+    });
     return resident;
   }
   async function openDesktop() {
@@ -156,24 +175,45 @@ test("AW7 AU18 桌面和获邀 Web 全部关闭后，常驻 Engine 到期只递�
     const reopened = await fixture.openDesktop();
     const invitedAgain = await openWeb(reopened);
     for (const page of [reopened, invitedAgain]) {
-      await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "自动化", exact: true }).click();
+      await page
+        .getByRole("navigation", { name: "功能图标栏" })
+        .getByRole("button", { name: "自动化", exact: true })
+        .click();
       await page.getByTestId("plan-directory").locator(`[data-plan-id="${planId}"]`).getByTestId("rule-row").click();
       const detail = page.getByTestId("rule-detail");
       await expect(detail.getByRole("heading", { name: created.plan.title, exact: true })).toBeVisible();
       await detail.getByRole("button", { name: "查看触发记录" }).click();
-      expect(await call(page, "automations.plans.read", planInput)).toMatchObject({ planId, revision, state: "finished", nextAt: null });
-      const row = page.getByRole("table", { name: "触发记录", exact: true }).locator(`tr[data-occurrence-id="${occurrenceId}"]`);
+      expect(await call(page, "automations.plans.read", planInput)).toMatchObject({
+        planId,
+        revision,
+        state: "finished",
+        nextAt: null,
+      });
+      const row = page
+        .getByRole("table", { name: "触发记录", exact: true })
+        .locator(`tr[data-occurrence-id="${occurrenceId}"]`);
       await row.hover();
       await row.getByRole("button", { name: /^查看触发记录/ }).click();
-      await expect(page.getByTestId("occurrence-detail")).toHaveAttribute("data-operation-ref", occurrence.operationRef);
-      expect(PlanHistoryPageSchema.parse(await call(page, "automations.plans.history", historyInput)).occurrences).toEqual([occurrence]);
+      await expect(page.getByTestId("occurrence-detail")).toHaveAttribute(
+        "data-operation-ref",
+        occurrence.operationRef,
+      );
+      expect(
+        PlanHistoryPageSchema.parse(await call(page, "automations.plans.history", historyInput)).occurrences,
+      ).toEqual([occurrence]);
     }
-    const notifications = await call<{ id: string; title: string; occurrence?: { planId: string; occurrenceId: string } }[]>(reopened, "notifications.list", { module: "tasks" });
+    const notifications = await call<
+      { id: string; title: string; occurrence?: { planId: string; occurrenceId: string } }[]
+    >(reopened, "notifications.list", { module: "tasks" });
     const delivered = notifications.filter((notification) => notification.title === `任务提醒：${title}`);
     expect(delivered).toMatchObject([{ occurrence: { planId, occurrenceId } }]);
-    const receipt = OccurrenceDetailSchema.parse(await call(reopened, "automations.plans.readOccurrence", { occurrenceId }));
+    const receipt = OccurrenceDetailSchema.parse(
+      await call(reopened, "automations.plans.readOccurrence", { occurrenceId }),
+    );
     expect(receipt.occurrence).toEqual(occurrence);
-    expect(receipt.effects).toMatchObject([{ occurrenceId, state: "completed", domainRef: { kind: "notification", id: delivered[0]!.id } }]);
+    expect(receipt.effects).toMatchObject([
+      { occurrenceId, state: "completed", domainRef: { kind: "notification", id: delivered[0]!.id } },
+    ]);
   } finally {
     try {
       await browser?.close();

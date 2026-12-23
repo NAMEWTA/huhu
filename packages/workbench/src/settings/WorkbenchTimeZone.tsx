@@ -7,7 +7,9 @@ export function useWorkbenchTimeZone() {
   const query = useCapability<Settings>("settings.get");
   const configured = query.data?.dateTime?.zone;
   const lastKnownZone = isValidVaultTimeZone(configured) ? configured : null;
-  const error = query.error ?? (query.data && !query.isFetching && !lastKnownZone ? new Error("请在全局设置中选择有效时区。") : null);
+  const error =
+    query.error ??
+    (query.data && !query.isFetching && !lastKnownZone ? new Error("请在全局设置中选择有效时区。") : null);
   return { zone: query.isError || query.isFetching ? null : lastKnownZone, lastKnownZone, error, retry: query.refetch };
 }
 

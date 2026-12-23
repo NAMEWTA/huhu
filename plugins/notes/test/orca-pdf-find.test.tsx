@@ -19,9 +19,12 @@ function setup() {
   const view = render(markup(true));
   const open = (shown: boolean) => view.rerender(markup(shown));
   const query = (value: string) => fireEvent.change(view.getByTestId("pdf-find-input"), { target: { value } });
-  const count = (current: number, total: number) => bus.dispatch("updatefindmatchescount", { source: bus, matchesCount: { current, total } });
-  const control = (current: number, total: number, state: number = FindState.FOUND, rawQuery = "needle") => bus.dispatch("updatefindcontrolstate", { source: bus, state, rawQuery, matchesCount: { current, total } });
-  const reset = (highlightMatches: boolean) => bus.dispatch("updatetextlayermatches", { source: { highlightMatches }, pageIndex: -1 });
+  const count = (current: number, total: number) =>
+    bus.dispatch("updatefindmatchescount", { source: bus, matchesCount: { current, total } });
+  const control = (current: number, total: number, state: number = FindState.FOUND, rawQuery = "needle") =>
+    bus.dispatch("updatefindcontrolstate", { source: bus, state, rawQuery, matchesCount: { current, total } });
+  const reset = (highlightMatches: boolean) =>
+    bus.dispatch("updatetextlayermatches", { source: { highlightMatches }, pageIndex: -1 });
   return { bus, view, open, query, count, control, reset };
 }
 

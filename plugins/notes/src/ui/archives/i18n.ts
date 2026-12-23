@@ -30,7 +30,8 @@ export const a = {
   more: "更多",
   renameType: "改名",
   deleteType: "删除类型",
-  deleteTypeConfirm: (name: string, files: number) => `「${name}」会整体移入回收站（共 ${files} 个文件），可从回收站恢复。`,
+  deleteTypeConfirm: (name: string, files: number) =>
+    `「${name}」会整体移入回收站（共 ${files} 个文件），可从回收站恢复。`,
   search: "搜索档案",
   columnName: "名称",
   columnUpdated: "更新时间",
@@ -54,7 +55,8 @@ export const a = {
   rename: "改名",
   moveToType: "移到其他类型",
   deleteArchive: "删除档案",
-  deleteArchiveConfirm: (name: string, files: number) => `「${name}」会整体移入回收站（共 ${files} 个文件），可从回收站恢复。`,
+  deleteArchiveConfirm: (name: string, files: number) =>
+    `「${name}」会整体移入回收站（共 ${files} 个文件），可从回收站恢复。`,
   openAsArchive: "以档案视图打开",
   openAsMarkdown: "以 Markdown 打开",
   flushFailed: "同一文件在 Markdown 视图里有未保存的修改，保存失败；请先处理后再改字段。",

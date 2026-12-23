@@ -1,5 +1,11 @@
 import { ledgerMinorToDecimal } from "@huhu/contracts";
-import type { BarSeriesOption, EChartsOption, LineSeriesOption, TooltipComponentFormatterCallbackParams, TooltipComponentOption } from "echarts";
+import type {
+  BarSeriesOption,
+  EChartsOption,
+  LineSeriesOption,
+  TooltipComponentFormatterCallbackParams,
+  TooltipComponentOption,
+} from "echarts";
 import { displayMoney } from "../shared/money.js";
 
 export type ChartTheme = {
@@ -72,7 +78,13 @@ function chartNames(labels: string[]) {
   });
 }
 
-export function cartesianOption(theme: ChartTheme, currency: string, categories: string[], series: MoneySeries[], mode: "overview" | "line" | "bar" | "daily"): EChartsOption {
+export function cartesianOption(
+  theme: ChartTheme,
+  currency: string,
+  categories: string[],
+  series: MoneySeries[],
+  mode: "overview" | "line" | "bar" | "daily",
+): EChartsOption {
   const scale = 10 ** (ledgerMinorToDecimal("0", currency).split(".")[1]?.length ?? 0);
   const stacked = mode === "bar";
   const compact = mode === "overview";
@@ -98,7 +110,11 @@ export function cartesianOption(theme: ChartTheme, currency: string, categories:
         barMaxWidth: stacked ? 24 : 16,
         barGap: "28%",
         barCategoryGap: "40%",
-        data: stacked ? data.map((value, day) => (caps.get(day) === index ? { value, itemStyle: { borderRadius: rounded } } : value)) : data,
+        data: stacked
+          ? data.map((value, day) =>
+              caps.get(day) === index ? { value, itemStyle: { borderRadius: rounded } } : value,
+            )
+          : data,
         itemStyle: { ...(color && { color }), ...(!stacked && { borderRadius: rounded }) },
         emphasis: { focus: "series" },
       };
@@ -109,7 +125,13 @@ export function cartesianOption(theme: ChartTheme, currency: string, categories:
       smooth: false,
       symbol: "circle",
       symbolSize: categories.length > 12 ? 4 : 7,
-      lineStyle: { type: dashed ? "dashed" : "solid", width: 2.5, cap: "round", join: "round", ...(color && { color }) },
+      lineStyle: {
+        type: dashed ? "dashed" : "solid",
+        width: 2.5,
+        cap: "round",
+        join: "round",
+        ...(color && { color }),
+      },
       ...(color && { itemStyle: { color } }),
       ...(area &&
         color && {
@@ -138,7 +160,11 @@ export function cartesianOption(theme: ChartTheme, currency: string, categories:
     tooltip: {
       ...tooltip(theme),
       trigger: "axis",
-      axisPointer: { type: bar ? "shadow" : "line", lineStyle: { color: theme.border }, shadowStyle: { color: theme.border, opacity: 0.32 } },
+      axisPointer: {
+        type: bar ? "shadow" : "line",
+        lineStyle: { color: theme.border },
+        shadowStyle: { color: theme.border, opacity: 0.32 },
+      },
       formatter: (params) => {
         const entries = Array.isArray(params) ? params : [params];
         const words = entries.flatMap(({ seriesIndex, dataIndex }) => {
@@ -147,7 +173,11 @@ export function cartesianOption(theme: ChartTheme, currency: string, categories:
           return item && amount !== undefined && (!bar || amount !== "0") ? [{ name: item.name, amount }] : [];
         });
         const total = words.reduce((sum, { amount }) => sum + BigInt(amount), 0n).toString();
-        return textTooltip([entries[0]?.name ?? "", ...words.map(({ name, amount }) => `${name} ${displayMoney(amount, currency)}`), ...(stacked ? [`合计 ${displayMoney(total, currency)}`] : [])]);
+        return textTooltip([
+          entries[0]?.name ?? "",
+          ...words.map(({ name, amount }) => `${name} ${displayMoney(amount, currency)}`),
+          ...(stacked ? [`合计 ${displayMoney(total, currency)}`] : []),
+        ]);
       },
     },
     xAxis: {
@@ -162,7 +192,8 @@ export function cartesianOption(theme: ChartTheme, currency: string, categories:
         hideOverlap: true,
         formatter: (value: string) => {
           if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value.slice(5).replace("-", "/");
-          if (/^\d{4}-\d{2}$/.test(value)) return value.endsWith("-01") ? value.slice(2, 4) + "年1月" : Number(value.slice(5)) + "月";
+          if (/^\d{4}-\d{2}$/.test(value))
+            return value.endsWith("-01") ? value.slice(2, 4) + "年1月" : Number(value.slice(5)) + "月";
           return value;
         },
       },
@@ -172,7 +203,10 @@ export function cartesianOption(theme: ChartTheme, currency: string, categories:
       show: !compact,
       splitNumber: 4,
       minInterval: 1 / scale,
-      axisLabel: { color: theme.muted, formatter: (value: number) => (Math.abs(value) >= 10_000 ? `${value / 10_000}万` : String(value)) },
+      axisLabel: {
+        color: theme.muted,
+        formatter: (value: number) => (Math.abs(value) >= 10_000 ? `${value / 10_000}万` : String(value)),
+      },
       splitLine: { lineStyle: { color: theme.border, type: "dashed" } },
     },
     series: plotted,
@@ -189,7 +223,9 @@ export function pieOption(theme: ChartTheme, currency: string, slices: MoneySlic
       formatter: (params) => {
         const point = Array.isArray(params) ? params[0] : params;
         const slice = slices[point?.dataIndex ?? -1];
-        return slice ? textTooltip([slice.name, `${displayMoney(slice.amountMinor, currency)} · ${point?.percent ?? 0}%`]) : "";
+        return slice
+          ? textTooltip([slice.name, `${displayMoney(slice.amountMinor, currency)} · ${point?.percent ?? 0}%`])
+          : "";
       },
     },
     legend: legend(theme),
@@ -201,7 +237,10 @@ export function pieOption(theme: ChartTheme, currency: string, slices: MoneySlic
         bottom: 24,
         itemStyle: { borderRadius: 6, borderColor: theme.surface, borderWidth: 2 },
         label: { show: false },
-        emphasis: { label: { show: true, color: theme.foreground, position: "center", width: 96, overflow: "truncate" }, scaleSize: 4 },
+        emphasis: {
+          label: { show: true, color: theme.foreground, position: "center", width: 96, overflow: "truncate" },
+          scaleSize: 4,
+        },
         data: slices.map(({ amountMinor }, index) => ({ name: names[index]!, value: Number(amountMinor) })),
       },
     ],
@@ -215,7 +254,8 @@ export function radarOption(theme: ChartTheme, metrics: Metric[]): EChartsOption
     tooltip: {
       ...tooltip(theme),
       trigger: "item",
-      formatter: (_params: TooltipComponentFormatterCallbackParams) => textTooltip(available.map(({ label, score }) => `${label} ${score} / 100`)),
+      formatter: (_params: TooltipComponentFormatterCallbackParams) =>
+        textTooltip(available.map(({ label, score }) => `${label} ${score} / 100`)),
     },
     radar: {
       radius: "56%",

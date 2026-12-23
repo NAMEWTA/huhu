@@ -7,18 +7,44 @@ import { useDependencyEdit } from "./dependency-edit.js";
 import { t } from "./i18n.js";
 
 type Direction = "before" | "after";
-type RelationDialog = ({ kind: "add"; direction: Direction; otherId: string } | { kind: "remove"; direction: Direction; beforeId: string; afterId: string; beforeTitle: string; afterTitle: string; graphVersion: string }) & { open: boolean };
+type RelationDialog = (
+  | { kind: "add"; direction: Direction; otherId: string }
+  | {
+      kind: "remove";
+      direction: Direction;
+      beforeId: string;
+      afterId: string;
+      beforeTitle: string;
+      afterTitle: string;
+      graphVersion: string;
+    }
+) & { open: boolean };
 
 const directions = ["before", "after"] as const;
 
 export function dependencyChoices(tasks: readonly TaskDto[], excluded: ReadonlySet<string>) {
   return tasks
     .filter((row) => !row.readOnly && !row.recoveryProblem && !excluded.has(row.id))
-    .map((row) => ({ value: row.id, label: [...(row.folderPath.length ? row.folderPath : [t.folderRoot]), row.title].join(" / ") }))
+    .map((row) => ({
+      value: row.id,
+      label: [...(row.folderPath.length ? row.folderPath : [t.folderRoot]), row.title].join(" / "),
+    }))
     .sort((a, b) => a.label.localeCompare(b.label, "zh"));
 }
 
-export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }: { task: TaskDto; tasks: readonly TaskDto[]; writable: boolean; onOpen(id: string): void; onChanged(): void }) {
+export function TaskDependencyPanel({
+  task,
+  tasks,
+  writable,
+  onOpen,
+  onChanged,
+}: {
+  task: TaskDto;
+  tasks: readonly TaskDto[];
+  writable: boolean;
+  onOpen(id: string): void;
+  onChanged(): void;
+}) {
   const [dialog, setDialog] = useState<RelationDialog | null>(null);
   const edits = useDependencyEdit(onChanged);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -81,7 +107,15 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
 
   const addButton = (direction: Direction) => (
     <span className="tasks-relation-add" key={direction}>
-      <Button ref={direction === "before" ? addBefore : addAfter} controlSize="compact" variant="ghost" aria-label={`添加${t.graph[direction]}`} icon={Plus} disabled={!canWrite} onClick={() => openAdd(direction)}>
+      <Button
+        ref={direction === "before" ? addBefore : addAfter}
+        controlSize="compact"
+        variant="ghost"
+        aria-label={`添加${t.graph[direction]}`}
+        icon={Plus}
+        disabled={!canWrite}
+        onClick={() => openAdd(direction)}
+      >
         添加
       </Button>
     </span>
@@ -118,15 +152,29 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
                   {relatedIds[direction].map((id) => {
                     const related = byId?.get(id);
                     const title = related?.title ?? id;
-                    const removable = canEdit && (direction === "before" || (related && !related.readOnly && !related.recoveryProblem));
+                    const removable =
+                      canEdit && (direction === "before" || (related && !related.readOnly && !related.recoveryProblem));
                     return (
                       <li key={id}>
                         <ContentButton variant="link" disabled={!related} onClick={() => onOpen(id)}>
                           <CornerDownRight size={14} aria-hidden />
                           <span>{title}</span>
                         </ContentButton>
-                        <small>{!related ? "不可用" : { completed: "已完成", ready: "可做", broken: "异常", waiting: "等待中" }[related.readiness]}</small>
-                        {removable ? <IconButton icon={X} label={`移除关联 ${title}`} disabled={!canWrite} onClick={() => openRemove(direction, id, title)} /> : null}
+                        <small>
+                          {!related
+                            ? "不可用"
+                            : { completed: "已完成", ready: "可做", broken: "异常", waiting: "等待中" }[
+                                related.readiness
+                              ]}
+                        </small>
+                        {removable ? (
+                          <IconButton
+                            icon={X}
+                            label={`移除关联 ${title}`}
+                            disabled={!canWrite}
+                            onClick={() => openRemove(direction, id, title)}
+                          />
+                        ) : null}
                       </li>
                     );
                   })}
@@ -143,7 +191,11 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
           onClose={close}
           onClosed={() => setDialog(null)}
           title={`添加${t.graph[add.direction]}`}
-          description={add.direction === "before" ? `所选任务完成后，「${task.title}」才可做。` : `「${task.title}」完成后，所选任务才可做。`}
+          description={
+            add.direction === "before"
+              ? `所选任务完成后，「${task.title}」才可做。`
+              : `「${task.title}」完成后，所选任务才可做。`
+          }
           testId="detail-dependency-add"
           {...(!choices.length && { initialFocusRef: cancel })}
           busy={edits.busy}
@@ -167,7 +219,9 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
                 placeholder="按分类或标题搜索"
                 options={choices}
                 value={chosen ? add.otherId : ""}
-                onChange={(otherId) => setDialog((current) => (current?.kind === "add" && current.open ? { ...current, otherId } : current))}
+                onChange={(otherId) =>
+                  setDialog((current) => (current?.kind === "add" && current.open ? { ...current, otherId } : current))
+                }
               />
             </fieldset>
           ) : (
@@ -184,7 +238,11 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
           description={t.graph.unlinkBody(remove.beforeTitle, remove.afterTitle)}
           testId="detail-dependency-remove"
           initialFocusRef={cancel}
-          resolveReturnFocus={() => (returnAfterRemove.current === null ? null : (returnAfterRemove.current === "before" ? addBefore : addAfter).current)}
+          resolveReturnFocus={() =>
+            returnAfterRemove.current === null
+              ? null
+              : (returnAfterRemove.current === "before" ? addBefore : addAfter).current
+          }
           busy={edits.busy}
           error={edits.error || (stale ? t.graph.confirmAgain : undefined)}
           compact

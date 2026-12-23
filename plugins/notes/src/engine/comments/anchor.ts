@@ -1,5 +1,11 @@
 import { diffIndices } from "node-diff3";
-import { contextEvidenceFloor, contextMatchScore, findAllPassages, markdownPassageText, rewriteCeiling } from "./passage-match.js";
+import {
+  contextEvidenceFloor,
+  contextMatchScore,
+  findAllPassages,
+  markdownPassageText,
+  rewriteCeiling,
+} from "./passage-match.js";
 
 export interface Anchor {
   exact: string;
@@ -25,7 +31,12 @@ export type RefindResult =
     }
   | { status: "orphaned" };
 
-export function createAnchor(body: string, start: number, end: number, contextLen: number = DEFAULT_CONTEXT_LEN): Anchor {
+export function createAnchor(
+  body: string,
+  start: number,
+  end: number,
+  contextLen: number = DEFAULT_CONTEXT_LEN,
+): Anchor {
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > body.length || start >= end) {
     throw new Error(`invalid selection range [${start}, ${end}) for body length ${body.length}`);
   }
@@ -44,13 +55,23 @@ export function createAnchor(body: string, start: number, end: number, contextLe
   return { exact, prefix, suffix, start, end };
 }
 
-export function bestByContext<T extends Span>(body: string, hits: readonly T[], context: { prefix?: string; suffix?: string }, { contextIsMarkdown = false }: { contextIsMarkdown?: boolean } = {}): T[] {
+export function bestByContext<T extends Span>(
+  body: string,
+  hits: readonly T[],
+  context: { prefix?: string; suffix?: string },
+  { contextIsMarkdown = false }: { contextIsMarkdown?: boolean } = {},
+): T[] {
   const prefix = context.prefix ?? "";
   const suffix = context.suffix ?? "";
   let best: T[] = [];
   let bestScore = -1;
   for (const hit of hits) {
-    const score = contextMatchScore(body, hit, { prefix, suffix }, { syntaxIn: "haystack", syntaxInContext: contextIsMarkdown });
+    const score = contextMatchScore(
+      body,
+      hit,
+      { prefix, suffix },
+      { syntaxIn: "haystack", syntaxInContext: contextIsMarkdown },
+    );
     if (score > bestScore) {
       bestScore = score;
       best = [hit];
@@ -83,7 +104,8 @@ export function refind(body: string, anchor: Anchor, bodyOffset = 0, previous?: 
   const repeated = countOccurrences(markdownPassageText(previous ?? prefix + exact + suffix), rendered) > 1;
   if (repeated && previous !== undefined && previous.slice(anchor.start, anchor.end) === exact) {
     const mapped = mapUnchangedLines(previous, body, anchor);
-    if (mapped && mapped.start >= bodyOffset && body.slice(mapped.start, mapped.end) === exact) return { status: "anchored", ...mapped };
+    if (mapped && mapped.start >= bodyOffset && body.slice(mapped.start, mapped.end) === exact)
+      return { status: "anchored", ...mapped };
   }
 
   const best = bestByContext(body, [...byStart.values()], anchor, { contextIsMarkdown: true });
@@ -112,7 +134,10 @@ function mapUnchangedLines(before: string, after: string, span: Span): Span | un
   const next = after.split(/(?<=\n)/);
   const fromStart = unchangedOffset(original, next, span);
   if (fromStart === undefined) return;
-  const fromEnd = unchangedOffset(original.reverse(), next.reverse(), { start: before.length - span.end, end: before.length - span.start });
+  const fromEnd = unchangedOffset(original.reverse(), next.reverse(), {
+    start: before.length - span.end,
+    end: before.length - span.start,
+  });
   if (fromEnd === undefined || fromStart.start !== after.length - fromEnd.end) return;
   return fromStart;
 }

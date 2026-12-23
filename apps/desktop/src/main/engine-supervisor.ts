@@ -1,7 +1,13 @@
 import { app, MessageChannelMain, shell, utilityProcess, type UtilityProcess } from "electron";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { inspectSystemDeletion, probeEngine, readEngineEndpoint, type EngineEndpointRecord, type SystemTrashRequest } from "@huhu/vault";
+import {
+  inspectSystemDeletion,
+  probeEngine,
+  readEngineEndpoint,
+  type EngineEndpointRecord,
+  type SystemTrashRequest,
+} from "@huhu/vault";
 import type { PrivateMailAttachmentRequest, SelectDraftAttachmentResult } from "@huhu/plugin-mail/desktop-attachments";
 
 const mailGoogleClientSecret = process.env["HUHU_MAIL_GOOGLE_CLIENT_SECRET"];
@@ -34,12 +40,32 @@ function mailAuthorizationUrl(value: string): URL | undefined {
   if (typeof value !== "string" || value.length > 8_192 || !URL.canParse(value)) return undefined;
   const url = new URL(value);
   if (url.protocol !== "https:" || url.port || url.username || url.password || url.hash) return undefined;
-  const host = url.hostname === "accounts.google.com" && url.pathname === "/o/oauth2/v2/auth" ? "127.0.0.1" : url.hostname === "login.microsoftonline.com" && url.pathname === "/common/oauth2/v2.0/authorize" ? "localhost" : null;
-  if (!host || url.searchParams.get("response_type") !== "code" || url.searchParams.get("code_challenge_method") !== "S256") return undefined;
+  const host =
+    url.hostname === "accounts.google.com" && url.pathname === "/o/oauth2/v2/auth"
+      ? "127.0.0.1"
+      : url.hostname === "login.microsoftonline.com" && url.pathname === "/common/oauth2/v2.0/authorize"
+        ? "localhost"
+        : null;
+  if (
+    !host ||
+    url.searchParams.get("response_type") !== "code" ||
+    url.searchParams.get("code_challenge_method") !== "S256"
+  )
+    return undefined;
   const [target, extra] = url.searchParams.getAll("redirect_uri");
   if (!target || extra !== undefined || !URL.canParse(target)) return undefined;
   const callback = new URL(target);
-  if (callback.protocol !== "http:" || callback.hostname !== host || !callback.port || callback.pathname !== "/mail/oauth/callback" || callback.username || callback.password || callback.search || callback.hash) return undefined;
+  if (
+    callback.protocol !== "http:" ||
+    callback.hostname !== host ||
+    !callback.port ||
+    callback.pathname !== "/mail/oauth/callback" ||
+    callback.username ||
+    callback.password ||
+    callback.search ||
+    callback.hash
+  )
+    return undefined;
   return url;
 }
 
@@ -78,10 +104,15 @@ export class EngineSupervisor {
   }
 
   mailAttachmentEndpoint(vaultId: string): EngineEndpoint | null {
-    return this.state === "ready" && !this.stopping && !this.flags.readOnly && this.endpoint?.vaultId === vaultId ? this.endpoint : null;
+    return this.state === "ready" && !this.stopping && !this.flags.readOnly && this.endpoint?.vaultId === vaultId
+      ? this.endpoint
+      : null;
   }
 
-  addMailDraftAttachment(request: PrivateMailAttachmentRequest, signal: AbortSignal): Promise<SelectDraftAttachmentResult> {
+  addMailDraftAttachment(
+    request: PrivateMailAttachmentRequest,
+    signal: AbortSignal,
+  ): Promise<SelectDraftAttachmentResult> {
     const child = this.child;
     const unavailable = { status: "failed", reason: "unavailable" } as const;
     if (!child || !this.mailAttachmentEndpoint(request.vaultId)) return Promise.resolve(unavailable);
@@ -152,7 +183,10 @@ export class EngineSupervisor {
       })
       .catch(() => {
         if (generation !== this.stopGeneration) return;
-        this.lastError = { code: "ENGINE_CONFLICT", message: "已有 Engine 但无法确认 Vault 连接，请在原宿主检查或停止它" };
+        this.lastError = {
+          code: "ENGINE_CONFLICT",
+          message: "已有 Engine 但无法确认 Vault 连接，请在原宿主检查或停止它",
+        };
         this.set("crashed");
       });
   }
@@ -179,7 +213,12 @@ export class EngineSupervisor {
         return;
       }
     }
-    const args = ["--vault", this.vaultPath, ...(this.flags.create ? ["--create"] : []), ...(this.flags.readOnly ? ["--read-only"] : [])];
+    const args = [
+      "--vault",
+      this.vaultPath,
+      ...(this.flags.create ? ["--create"] : []),
+      ...(this.flags.readOnly ? ["--read-only"] : []),
+    ];
     const child = utilityProcess.fork(this.entry, args, {
       stdio: "pipe",
       serviceName: "huhu-engine",
@@ -188,19 +227,32 @@ export class EngineSupervisor {
         ...(mailGoogleClientSecret && { HUHU_MAIL_GOOGLE_CLIENT_SECRET: mailGoogleClientSecret }),
         HUHU_EXAMPLES_DIR: examplesDir(),
         ...(app.isPackaged && { HUHU_BUNDLED_SKILLS_DIR: path.join(process.resourcesPath, "skills") }),
-        HUHU_WEB_ASSETS_DIR: app.isPackaged ? path.join(process.resourcesPath, "web") : path.resolve(app.getAppPath(), "../web/dist"),
+        HUHU_WEB_ASSETS_DIR: app.isPackaged
+          ? path.join(process.resourcesPath, "web")
+          : path.resolve(app.getAppPath(), "../web/dist"),
         HUHU_DESKTOP_USER_DATA: app.getPath("userData"),
-        HUHU_NODE_BIN: process.execPath /* 主程序可执行文件：Engine 里启动监督进程要用它（utilityProcess 的 execPath 在 macOS 可能是 Helper） */,
+        HUHU_NODE_BIN:
+          process.execPath /* 主程序可执行文件：Engine 里启动监督进程要用它（utilityProcess 的 execPath 在 macOS 可能是 Helper） */,
         HUHU_CODEX_DISPATCH_HELPER:
           process.env["HUHU_CODEX_DISPATCH_HELPER"] ??
-          (app.isPackaged ? path.join(process.resourcesPath, "codex-dispatch", "helper.cjs") : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/codex-dispatch-helper.cjs")),
+          (app.isPackaged
+            ? path.join(process.resourcesPath, "codex-dispatch", "helper.cjs")
+            : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/codex-dispatch-helper.cjs")),
         HUHU_CLAUDE_DISPATCH_HELPER:
           process.env["HUHU_CLAUDE_DISPATCH_HELPER"] ??
-          (app.isPackaged ? path.join(process.resourcesPath, "claude-dispatch", "helper.cjs") : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/claude-dispatch-helper.cjs")),
+          (app.isPackaged
+            ? path.join(process.resourcesPath, "claude-dispatch", "helper.cjs")
+            : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/claude-dispatch-helper.cjs")),
         HUHU_PI_DISPATCH_HELPER:
-          process.env["HUHU_PI_DISPATCH_HELPER"] ?? (app.isPackaged ? path.join(process.resourcesPath, "pi-dispatch", "helper.cjs") : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/pi-dispatch-helper.cjs")),
+          process.env["HUHU_PI_DISPATCH_HELPER"] ??
+          (app.isPackaged
+            ? path.join(process.resourcesPath, "pi-dispatch", "helper.cjs")
+            : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/pi-dispatch-helper.cjs")),
         HUHU_AGY_DISPATCH_HELPER:
-          process.env["HUHU_AGY_DISPATCH_HELPER"] ?? (app.isPackaged ? path.join(process.resourcesPath, "agy-dispatch", "helper.cjs") : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/agy-dispatch-helper.cjs")),
+          process.env["HUHU_AGY_DISPATCH_HELPER"] ??
+          (app.isPackaged
+            ? path.join(process.resourcesPath, "agy-dispatch", "helper.cjs")
+            : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/agy-dispatch-helper.cjs")),
       },
     });
     this.child = child;
@@ -216,49 +268,52 @@ export class EngineSupervisor {
         }
       }
     });
-    child.on("message", (m: ReadyMessage | OAuthOpenMessage | ({ type: "system-trash:move"; id: string } & SystemTrashRequest)) => {
-      if (this.child !== child || !m || typeof m !== "object") return;
-      if (m.type === "system-trash:move") {
-        if (typeof m.id !== "string" || typeof m.path !== "string" || typeof m.revision !== "string") return;
-        void (async () => {
-          let accepted = false;
-          try {
-            if (this.state === "ready" && !this.stopping && !this.flags.readOnly) {
-              const item = inspectSystemDeletion(this.vaultPath, m.path);
-              if (item.revision === m.revision) {
-                await shell.trashItem(item.absolute);
-                accepted = !existsSync(item.absolute);
+    child.on(
+      "message",
+      (m: ReadyMessage | OAuthOpenMessage | ({ type: "system-trash:move"; id: string } & SystemTrashRequest)) => {
+        if (this.child !== child || !m || typeof m !== "object") return;
+        if (m.type === "system-trash:move") {
+          if (typeof m.id !== "string" || typeof m.path !== "string" || typeof m.revision !== "string") return;
+          void (async () => {
+            let accepted = false;
+            try {
+              if (this.state === "ready" && !this.stopping && !this.flags.readOnly) {
+                const item = inspectSystemDeletion(this.vaultPath, m.path);
+                if (item.revision === m.revision) {
+                  await shell.trashItem(item.absolute);
+                  accepted = !existsSync(item.absolute);
+                }
               }
+            } catch {
+              // Only the Engine can issue a permanent-deletion confirmation.
             }
-          } catch {
-            // Only the Engine can issue a permanent-deletion confirmation.
-          }
-          if (this.child === child) child.postMessage({ type: "system-trash:result", id: m.id, accepted });
-        })().catch(() => {});
-        return;
-      }
-      if (m.type === "mail-oauth:open") {
-        const url = this.state === "ready" && !this.stopping ? mailAuthorizationUrl(m.url) : undefined;
-        void (
-          url
-            ? shell.openExternal(url.href).then(
-                () => true,
-                () => false,
-              )
-            : Promise.resolve(false)
-        ).then((opened) => {
-          if (this.child !== child) return;
-          try {
-            child.postMessage({ type: "mail-oauth:opened", id: m.id, opened });
-          } catch {
-            // The old Engine may exit before the browser result returns.
-          }
-        });
-        return;
-      }
-      if (m.type !== "ready") return;
-      this.ready(m.port, m.rendererToken, m.vaultId);
-    });
+            if (this.child === child) child.postMessage({ type: "system-trash:result", id: m.id, accepted });
+          })().catch(() => {});
+          return;
+        }
+        if (m.type === "mail-oauth:open") {
+          const url = this.state === "ready" && !this.stopping ? mailAuthorizationUrl(m.url) : undefined;
+          void (
+            url
+              ? shell.openExternal(url.href).then(
+                  () => true,
+                  () => false,
+                )
+              : Promise.resolve(false)
+          ).then((opened) => {
+            if (this.child !== child) return;
+            try {
+              child.postMessage({ type: "mail-oauth:opened", id: m.id, opened });
+            } catch {
+              // The old Engine may exit before the browser result returns.
+            }
+          });
+          return;
+        }
+        if (m.type !== "ready") return;
+        this.ready(m.port, m.rendererToken, m.vaultId);
+      },
+    );
     child.on("exit", () => {
       if (this.child !== child) return;
       this.child = null;
@@ -285,7 +340,8 @@ export class EngineSupervisor {
       };
       const check = (s: EngineState) => {
         if (s === "ready") done({ ok: true });
-        else if (s === "crashed") done({ ok: false, ...(this.lastError ?? { code: "INTERNAL", message: "Engine 启动失败" }) });
+        else if (s === "crashed")
+          done({ ok: false, ...(this.lastError ?? { code: "INTERNAL", message: "Engine 启动失败" }) });
         else if (s === "stopped") done({ ok: false, code: "CANCELLED", message: "已取消" });
       };
       const timer = setTimeout(() => done({ ok: false, code: "TIMEOUT", message: "Engine 启动超时" }), timeoutMs);
@@ -304,7 +360,12 @@ export class EngineSupervisor {
       await fetch(`${ep.baseUrl}/api/v1/call`, {
         method: "POST",
         headers: { authorization: `Bearer ${ep.host.token}`, "content-type": "application/json" },
-        body: JSON.stringify({ capability, input, requestId: `main-${Date.now().toString(36)}`, idempotencyKey: `main-${capability}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}` }),
+        body: JSON.stringify({
+          capability,
+          input,
+          requestId: `main-${Date.now().toString(36)}`,
+          idempotencyKey: `main-${capability}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        }),
       });
     } catch {
       // Engine 正在退出
@@ -318,7 +379,8 @@ export class EngineSupervisor {
 
   /** 等待本次启动，停机或崩溃时拒绝尚未完成的等待。 */
   whenReady(): Promise<EngineEndpoint> {
-    if (this.stopping || this.state === "stopped" || this.state === "crashed") return Promise.reject(new Error(this.lastError?.message ?? "Engine 不可用"));
+    if (this.stopping || this.state === "stopped" || this.state === "crashed")
+      return Promise.reject(new Error(this.lastError?.message ?? "Engine 不可用"));
     if (this.endpoint) return Promise.resolve(this.endpoint);
     return new Promise((resolve, reject) => this.waiters.push({ resolve, reject }));
   }

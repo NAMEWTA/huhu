@@ -63,12 +63,23 @@ async function run() {
   const interval = Number(values["interval-ms"]);
   const role = values.root;
   const command = args[i + 1];
-  if (process.platform !== "win32" || i < 0 || !command || !values.out || !Number.isSafeInteger(interval) || interval < 100 || interval > 60_000 || (role !== "driver" && role !== "product") || /\.(cmd|bat|ps1)$/i.test(command))
+  if (
+    process.platform !== "win32" ||
+    i < 0 ||
+    !command ||
+    !values.out ||
+    !Number.isSafeInteger(interval) ||
+    interval < 100 ||
+    interval > 60_000 ||
+    (role !== "driver" && role !== "product") ||
+    /\.(cmd|bat|ps1)$/i.test(command)
+  )
     throw new Error();
   const dir = resolve(values.out);
   mkdirSync(dirname(dir), { recursive: true });
   mkdirSync(dir);
-  const save = (name: string, data: unknown) => writeFileSync(join(dir, name), JSON.stringify(data) + "\n", { flag: "wx" });
+  const save = (name: string, data: unknown) =>
+    writeFileSync(join(dir, name), JSON.stringify(data) + "\n", { flag: "wx" });
   const raw = join(dir, "samples.ndjson");
   writeFileSync(raw, "", { flag: "wx" });
   const reader = openReader();
@@ -109,7 +120,12 @@ async function run() {
     const exited = new Promise<Status>((resolveExit) => {
       child.once("error", (error: NodeJS.ErrnoException) => {
         if (pid) return;
-        resolveExit({ code: error.code === "ENOENT" ? 127 : 126, signal: null, launchFailed: true, exitedMs: elapsed() });
+        resolveExit({
+          code: error.code === "ENOENT" ? 127 : 126,
+          signal: null,
+          launchFailed: true,
+          exitedMs: elapsed(),
+        });
       });
       child.once("exit", (code, signal) => resolveExit({ code, signal, launchFailed: false, exitedMs: elapsed() }));
     });
@@ -186,7 +202,16 @@ async function run() {
     const summary = tree.summary();
     const missing = summary.processes.reduce((n, p) => n + p.missing, 0);
     const regressions = summary.processes.reduce((n, p) => n + p.regressions, 0);
-    const incomplete = !!(failures || summary.failedSweeps || summary.unresolved || !summary.root || missing || regressions || survivors?.length || skipped);
+    const incomplete = !!(
+      failures ||
+      summary.failedSweeps ||
+      summary.unresolved ||
+      !summary.root ||
+      missing ||
+      regressions ||
+      survivors?.length ||
+      skipped
+    );
     try {
       save("summary.json", {
         ...summary,
@@ -195,8 +220,20 @@ async function run() {
         elapsedMs: elapsed(),
         survivors,
         incomplete,
-        host: { end, minAvailableBytes: Math.min(minAvailableBytes, end.availableBytes), peakUnavailableBytes: Math.max(peakUnavailableBytes, end.unavailableBytes) },
-        sampler: { skipped, failures, missing, regressions, maxSweepMs, totalSweepMs, nodeCpuMicroseconds: process.cpuUsage() },
+        host: {
+          end,
+          minAvailableBytes: Math.min(minAvailableBytes, end.availableBytes),
+          peakUnavailableBytes: Math.max(peakUnavailableBytes, end.unavailableBytes),
+        },
+        sampler: {
+          skipped,
+          failures,
+          missing,
+          regressions,
+          maxSweepMs,
+          totalSweepMs,
+          nodeCpuMicroseconds: process.cpuUsage(),
+        },
       });
       if (incomplete) console.error("process-tree-windows: incomplete observations, check summary.json");
     } catch {
@@ -208,6 +245,8 @@ async function run() {
 }
 
 run().catch(() => {
-  console.error("process-tree-windows: check Windows PowerShell/CIM, fresh --out DIR [--interval-ms N] [--root driver|product] -- COMMAND");
+  console.error(
+    "process-tree-windows: check Windows PowerShell/CIM, fresh --out DIR [--interval-ms N] [--root driver|product] -- COMMAND",
+  );
   process.exitCode = 125;
 });

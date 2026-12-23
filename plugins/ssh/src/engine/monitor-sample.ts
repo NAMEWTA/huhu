@@ -1,7 +1,12 @@
 import { HuhuError } from "@huhu/contracts";
 import type { Client } from "ssh2";
 import { captureSshCommand, RemoteCommandError } from "./ssh-exec.js";
-import { MONITOR_CORE_LIMIT, MONITOR_INTERFACE_LIMIT, MonitorSample, type MonitorSample as Sample } from "../shared/monitoring.js";
+import {
+  MONITOR_CORE_LIMIT,
+  MONITOR_INTERFACE_LIMIT,
+  MonitorSample,
+  type MonitorSample as Sample,
+} from "../shared/monitoring.js";
 
 export const PLATFORM_COMMAND = "uname -s";
 // Fixed probes. Follow Motty remotestats' procfs counters and Windows CIM split.
@@ -48,7 +53,8 @@ try {
 } catch {}
 [Console]::WriteLine((ConvertTo-Json -InputObject $result -Depth 4 -Compress))
 `;
-export const powershellProbe = (script: string) => `powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand ${Buffer.from(`[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)\n${script}`, "utf16le").toString("base64")}`;
+export const powershellProbe = (script: string) =>
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand ${Buffer.from(`[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)\n${script}`, "utf16le").toString("base64")}`;
 export const WINDOWS_SAMPLE = powershellProbe(windowsScript);
 export type Platform = "linux" | "windows";
 
@@ -92,7 +98,8 @@ export async function detectPlatform(client: Client, signal: AbortSignal): Promi
 
 type Pair = [number, number];
 export type Counters = { at: number; cpu?: Pair; net?: Pair; cores: Map<number, Pair>; interfaces: Map<string, Pair> };
-const safe = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
+const safe = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
 
 function cpuPercent(current: Pair, previous: Pair) {
   const busy = current[0] - previous[0];
@@ -103,7 +110,8 @@ function cpuPercent(current: Pair, previous: Pair) {
 function networkRate(current: Pair, previous: Pair, elapsed: number) {
   const received = current[0] - previous[0];
   const sent = current[1] - previous[1];
-  if (elapsed > 0 && received >= 0 && sent >= 0) return { received: (received * 1000) / elapsed, sent: (sent * 1000) / elapsed };
+  if (elapsed > 0 && received >= 0 && sent >= 0)
+    return { received: (received * 1000) / elapsed, sent: (sent * 1000) / elapsed };
 }
 
 function linux(text: string, at: number, previous?: Counters) {
@@ -114,7 +122,14 @@ function linux(text: string, at: number, previous?: Counters) {
     if (field === "iface") {
       const received = b === undefined ? undefined : Number(b);
       const sent = c === undefined ? undefined : Number(c);
-      if (a && /^[\w.@-]{1,64}$/.test(a) && safe(received) && safe(sent) && counters.interfaces.size < MONITOR_INTERFACE_LIMIT) counters.interfaces.set(a, [received, sent]);
+      if (
+        a &&
+        /^[\w.@-]{1,64}$/.test(a) &&
+        safe(received) &&
+        safe(sent) &&
+        counters.interfaces.size < MONITOR_INTERFACE_LIMIT
+      )
+        counters.interfaces.set(a, [received, sent]);
       continue;
     }
     const first = a === undefined ? undefined : Number(a);
@@ -125,7 +140,8 @@ function linux(text: string, at: number, previous?: Counters) {
     if (!safe(second)) continue;
     if (field === "cpu" && first <= second) counters.cpu = [first, second];
     const core = field?.match(/^cpu(\d{1,6})$/);
-    if (core && first <= second && counters.cores.size < MONITOR_CORE_LIMIT) counters.cores.set(Number(core[1]), [first, second]);
+    if (core && first <= second && counters.cores.size < MONITOR_CORE_LIMIT)
+      counters.cores.set(Number(core[1]), [first, second]);
     if (field === "net") counters.net = [first, second];
     if (field === "memory" && first > 0 && second <= first) sample.memory = { total: first, available: second };
     if (field === "disk" && first > 0 && second <= first) sample.disk = { mount: "/", total: first, available: second };
@@ -147,7 +163,14 @@ function linux(text: string, at: number, previous?: Counters) {
     if (cores.length) sample.cores = cores;
     if (interfaces.length) sample.interfaces = interfaces;
   }
-  if (!Object.keys(sample).length && !counters.cpu && !counters.net && !counters.cores.size && !counters.interfaces.size) throw new SampleError("unsupported", "系统未返回可用监控指标");
+  if (
+    !Object.keys(sample).length &&
+    !counters.cpu &&
+    !counters.net &&
+    !counters.cores.size &&
+    !counters.interfaces.size
+  )
+    throw new SampleError("unsupported", "系统未返回可用监控指标");
   return { sample, counters };
 }
 
@@ -160,18 +183,32 @@ export async function monitorWithSudo(client: Client, platform: Platform, comman
   return result;
 }
 
-export async function readSample(client: Client, platform: Platform, signal: AbortSignal, previous?: Counters, elevated = false) {
+export async function readSample(
+  client: Client,
+  platform: Platform,
+  signal: AbortSignal,
+  previous?: Counters,
+  elevated = false,
+) {
   const command = platform === "linux" ? LINUX_SAMPLE : WINDOWS_SAMPLE;
-  const result = await (elevated ? monitorWithSudo(client, platform, command, signal) : monitorExec(client, command, signal));
-  if (result.stdout === "denied" || denied.test(result.stderr)) throw new SampleError("denied", "读取系统指标的权限不足");
-  if (result.stdout === "unsupported" || (platform === "windows" && result.code === 127)) throw new SampleError("unsupported", "系统监控工具不可用");
+  const result = await (elevated
+    ? monitorWithSudo(client, platform, command, signal)
+    : monitorExec(client, command, signal));
+  if (result.stdout === "denied" || denied.test(result.stderr))
+    throw new SampleError("denied", "读取系统指标的权限不足");
+  if (result.stdout === "unsupported" || (platform === "windows" && result.code === 127))
+    throw new SampleError("unsupported", "系统监控工具不可用");
   if (result.code !== 0 && result.code !== undefined) throw new SampleError("failed", "监控查询未正常完成");
   const at = Date.now();
   if (platform === "linux") return { at, ...linux(result.stdout, at, previous) };
   try {
     const parsed = MonitorSample.parse(JSON.parse(result.stdout));
     if (!Object.keys(parsed).length) throw new Error("missing values");
-    if ((parsed.memory && parsed.memory.available > parsed.memory.total) || (parsed.disk && parsed.disk.available > parsed.disk.total)) throw new Error("invalid capacity");
+    if (
+      (parsed.memory && parsed.memory.available > parsed.memory.total) ||
+      (parsed.disk && parsed.disk.available > parsed.disk.total)
+    )
+      throw new Error("invalid capacity");
     return { at, sample: parsed, counters: undefined };
   } catch {
     throw new SampleError("unsupported", "系统未返回可用的 Windows 监控指标");

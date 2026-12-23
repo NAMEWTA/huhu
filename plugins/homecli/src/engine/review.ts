@@ -39,9 +39,24 @@ export const LIMITS = { files: 500, filePatchBytes: 256 * 1024, totalPatchBytes:
 const EMPTY_TREE_SHA1 = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const EMPTY_TREE_SHA256 = "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321";
 
-function git(root: string, args: string[], signal?: AbortSignal, input?: string, envOverrides?: NodeJS.ProcessEnv): Promise<{ code: number; stdout: string; stderr: string }> {
+function git(
+  root: string,
+  args: string[],
+  signal?: AbortSignal,
+  input?: string,
+  envOverrides?: NodeJS.ProcessEnv,
+): Promise<{ code: number; stdout: string; stderr: string }> {
   const env = { ...process.env };
-  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE"]) delete env[name];
+  for (const name of [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_NAMESPACE",
+  ])
+    delete env[name];
   return new Promise((resolve) => {
     // 固定仓库目录，禁用外部 diff 和分页器。工作树写入仍由 Git 获取所需锁。
     const child = execFile(
@@ -54,10 +69,21 @@ function git(root: string, args: string[], signal?: AbortSignal, input?: string,
         maxBuffer: 32 * 1024 * 1024,
         windowsHide: true,
         ...(signal && { signal }),
-        env: { ...env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0", GIT_PAGER: "cat", GIT_EXTERNAL_DIFF: "", ...envOverrides },
+        env: {
+          ...env,
+          GIT_OPTIONAL_LOCKS: "0",
+          GIT_TERMINAL_PROMPT: "0",
+          GIT_PAGER: "cat",
+          GIT_EXTERNAL_DIFF: "",
+          ...envOverrides,
+        },
       },
       (err, stdout, stderr) => {
-        const code = err ? (typeof (err as { code?: unknown }).code === "number" ? (err as { code: number }).code : 1) : 0;
+        const code = err
+          ? typeof (err as { code?: unknown }).code === "number"
+            ? (err as { code: number }).code
+            : 1
+          : 0;
         resolve({ code, stdout: stdout ?? "", stderr: stderr ?? "" });
       },
     );
@@ -79,7 +105,14 @@ export function parsePatch(patch: string): Hunk[] {
   for (const raw of patch.split("\n")) {
     const m = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(raw);
     if (m) {
-      cur = { header: raw, oldStart: Number(m[1]), oldLines: m[2] === undefined ? 1 : Number(m[2]), newStart: Number(m[3]), newLines: m[4] === undefined ? 1 : Number(m[4]), lines: [] };
+      cur = {
+        header: raw,
+        oldStart: Number(m[1]),
+        oldLines: m[2] === undefined ? 1 : Number(m[2]),
+        newStart: Number(m[3]),
+        newLines: m[4] === undefined ? 1 : Number(m[4]),
+        lines: [],
+      };
       hunks.push(cur);
       o = cur.oldStart;
       n = cur.newStart;
@@ -100,7 +133,16 @@ export function parsePatch(patch: string): Hunk[] {
 }
 
 function untrackedFile(root: string, rel: string): ReviewFile {
-  const base: ReviewFile = { path: rel, oldPath: null, status: "untracked", binary: false, additions: 0, deletions: 0, tooLarge: false, hunks: [] };
+  const base: ReviewFile = {
+    path: rel,
+    oldPath: null,
+    status: "untracked",
+    binary: false,
+    additions: 0,
+    deletions: 0,
+    tooLarge: false,
+    hunks: [],
+  };
   try {
     const abs = path.join(root, rel);
     const st = lstatSync(abs);
@@ -119,7 +161,13 @@ function untrackedFile(root: string, rel: string): ReviewFile {
       oldLines: 0,
       newStart: 1,
       newLines: lines.length,
-      lines: lines.map((t, i) => ({ kind: "add" as const, oldLine: null, newLine: i + 1, text: t, ...(i === lines.length - 1 && !endsNl ? { noNewline: true } : {}) })),
+      lines: lines.map((t, i) => ({
+        kind: "add" as const,
+        oldLine: null,
+        newLine: i + 1,
+        text: t,
+        ...(i === lines.length - 1 && !endsNl ? { noNewline: true } : {}),
+      })),
     };
     return { ...base, additions: lines.length, hunks: [hunk] };
   } catch {
@@ -130,7 +178,8 @@ function untrackedFile(root: string, rel: string): ReviewFile {
 /** 工作树相对 HEAD 的变更（含未跟踪文件）。root 是 Space 根；不是 Git 仓库时 isRepo=false。 */
 export async function reviewDiff(root: string): Promise<ReviewDiff> {
   const inside = await git(root, ["rev-parse", "--is-inside-work-tree"]);
-  if (inside.code !== 0 || inside.stdout.trim() !== "true") return { isRepo: false, hasHead: false, truncated: false, files: [] };
+  if (inside.code !== 0 || inside.stdout.trim() !== "true")
+    return { isRepo: false, hasHead: false, truncated: false, files: [] };
   const hasHead = (await git(root, ["rev-parse", "--verify", "--quiet", "HEAD"])).code === 0;
   const sha256 = (await git(root, ["rev-parse", "--show-object-format"])).stdout.trim() === "sha256";
   const base = hasHead ? "HEAD" : sha256 ? EMPTY_TREE_SHA256 : EMPTY_TREE_SHA1; // 空仓库：与空树比较
@@ -147,10 +196,28 @@ export async function reviewDiff(root: string): Promise<ReviewDiff> {
     if (kind === "R" || kind === "C") {
       const from = status[i++] as string;
       const to = status[i++] as string;
-      files.set(to, { path: to, oldPath: from, status: "renamed", binary: false, additions: 0, deletions: 0, tooLarge: false, hunks: [] });
+      files.set(to, {
+        path: to,
+        oldPath: from,
+        status: "renamed",
+        binary: false,
+        additions: 0,
+        deletions: 0,
+        tooLarge: false,
+        hunks: [],
+      });
     } else {
       const p = status[i++] as string;
-      files.set(p, { path: p, oldPath: null, status: kind === "A" ? "added" : kind === "D" ? "deleted" : "modified", binary: false, additions: 0, deletions: 0, tooLarge: false, hunks: [] });
+      files.set(p, {
+        path: p,
+        oldPath: null,
+        status: kind === "A" ? "added" : kind === "D" ? "deleted" : "modified",
+        binary: false,
+        additions: 0,
+        deletions: 0,
+        tooLarge: false,
+        hunks: [],
+      });
     }
   }
   // numstat -z：`adds\tdels\tpath\0`；重命名为 `adds\tdels\t\0old\0new\0`
@@ -177,7 +244,9 @@ export async function reviewDiff(root: string): Promise<ReviewDiff> {
     }
   }
 
-  const untracked = (await git(root, ["ls-files", "--others", "--exclude-standard", "-z"])).stdout.split("\0").filter(Boolean);
+  const untracked = (await git(root, ["ls-files", "--others", "--exclude-standard", "-z"])).stdout
+    .split("\0")
+    .filter(Boolean);
   // 先按上限截断再读未跟踪文件，避免成千上万个文件都被读进内存
   const roomForUntracked = Math.max(0, LIMITS.files - files.size);
   const untrackedNames = untracked.filter((u) => !files.has(u));

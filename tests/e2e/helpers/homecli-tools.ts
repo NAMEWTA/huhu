@@ -2,7 +2,11 @@ import { expect, type Page } from "@playwright/test";
 import { call } from "../knowledge/session-slow-bridge.js";
 
 export async function expectHomecliCoreConnected(page: Page) {
-  await expect.poll(async () => (await call<{ state: string }>(page, "homecli.runtime.coreStatus", {})).state, { timeout: 20_000 }).toBe("connected");
+  await expect
+    .poll(async () => (await call<{ state: string }>(page, "homecli.runtime.coreStatus", {})).state, {
+      timeout: 20_000,
+    })
+    .toBe("connected");
 }
 
 export async function openWorkspaceTool(page: Page, name: "文件" | "历史" | "变更") {

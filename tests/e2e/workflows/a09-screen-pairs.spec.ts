@@ -26,13 +26,19 @@ test.skip(!process.env["HUHU_A09_ROOT"], "由 tests/e2e/helpers/a09/run.sh 校�
 test.use({ trace: "off", screenshot: "off", video: "off", deviceScaleFactor: 1, timezoneId: "Asia/Taipei" });
 test.setTimeout(120_000);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-const enter = (p: Page, name: string) => p.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name, exact: true }).click();
+const enter = (p: Page, name: string) =>
+  p.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name, exact: true }).click();
 const wide = { width: 1360, height: 840 };
 
 async function setup(app: Page, proto: Page, theme = "claude", viewport = wide) {
   await app.setViewportSize(viewport);
   await proto.setViewportSize(viewport);
-  await call(app, "settings.update", { patch: { appearance: { theme, mode: "light", density: "default", fontSize: 14 }, dateTime: { zone: "Asia/Taipei" } } });
+  await call(app, "settings.update", {
+    patch: {
+      appearance: { theme, mode: "light", density: "default", fontSize: 14 },
+      dateTime: { zone: "Asia/Taipei" },
+    },
+  });
   await app.reload();
   await engineReady(app);
 }
@@ -48,7 +54,9 @@ test("A09 #21 桌面监听与已收起明文的 Web Key", async ({ desktop, page
   await app.locator("#host-bind").fill("127.0.0.1");
   await app.locator("#host-port").fill("0");
   await button(app, "应用设置").click();
-  await expect.poll(async () => (await call<{ listener: { state: string } }>(app, "host.status", {})).listener.state).toBe("running");
+  await expect
+    .poll(async () => (await call<{ listener: { state: string } }>(app, "host.status", {})).listener.state)
+    .toBe("running");
   const {
     listener: { addresses },
   } = await call<{ listener: { addresses: { url: string }[] } }>(app, "host.status", {});
@@ -147,23 +155,38 @@ for (const host of ["Electron", "Web"] as const) {
     await proto.locator("#at").fill("2099-12-05T16:30");
     await proto.locator("#save-plan").click();
     await expect(source).toContainText(/2099.12.05.*16:30/);
-    const folder = async (name: string, parentId: string | null) => (await call<{ folder: { id: string } }>(owner, "tasks.folders.create", { name, parentId })).folder.id;
+    const folder = async (name: string, parentId: string | null) =>
+      (await call<{ folder: { id: string } }>(owner, "tasks.folders.create", { name, parentId })).folder.id;
     const parentId = await folder("A", null);
     const folderId = await folder("a1", parentId);
-    const task = await call<{ id: string }>(owner, "tasks.create", { title, folderId, tags: ["待审"], body: "核对任务在父分类视图中的归属和普通标签。提交确认前补齐宽屏和窄屏走查结果。" });
-    const { plan } = await call<{ plan: { planId: string; revision: string; title: string } }>(owner, "automations.plans.createUser", {
-      actionId: "tasks.todo.remind",
-      target: { kind: "task", id: task.id },
-      trigger: { kind: "once", at: "2099-12-04T08:30:00.000Z" },
-      intent: "enabled",
-      params: {},
-      intentId: randomUUID(),
+    const task = await call<{ id: string }>(owner, "tasks.create", {
+      title,
+      folderId,
+      tags: ["待审"],
+      body: "核对任务在父分类视图中的归属和普通标签。提交确认前补齐宽屏和窄屏走查结果。",
     });
+    const { plan } = await call<{ plan: { planId: string; revision: string; title: string } }>(
+      owner,
+      "automations.plans.createUser",
+      {
+        actionId: "tasks.todo.remind",
+        target: { kind: "task", id: task.id },
+        trigger: { kind: "once", at: "2099-12-04T08:30:00.000Z" },
+        intent: "enabled",
+        params: {},
+        intentId: randomUUID(),
+      },
+    );
     const app = host === "Web" ? await browser.newPage({ viewport: wide, timezoneId: "Asia/Taipei" }) : owner;
     try {
-      if (host === "Web") await connectWebWorkbench(app, (await createWebAccess(owner, await startLocalHost(owner), "T2 来源")).link);
+      if (host === "Web")
+        await connectWebWorkbench(app, (await createWebAccess(owner, await startLocalHost(owner), "T2 来源")).link);
       await enter(app, "任务");
-      await app.getByTestId("task-nav").locator(`[data-folder-id="${parentId}"]`).getByTestId("task-folder-link").click();
+      await app
+        .getByTestId("task-nav")
+        .locator(`[data-folder-id="${parentId}"]`)
+        .getByTestId("task-folder-link")
+        .click();
       await button(app, "打开任务 " + title).click();
       await app.getByTestId("task-reminders").click();
       const reminder = app.getByTestId("detail-reminders");
@@ -181,7 +204,9 @@ for (const host of ["Electron", "Web"] as const) {
       await expect(proto).toHaveURL(/#plans\/plan-task-t2$/);
       await expect(proto.locator("#plan-title")).toHaveText(name);
       await button(reminder, "在自动化中查看").click();
-      await expect(app.getByTestId("rule-detail").getByRole("heading", { name: plan.title, exact: true })).toBeVisible();
+      await expect(
+        app.getByTestId("rule-detail").getByRole("heading", { name: plan.title, exact: true }),
+      ).toBeVisible();
       const inspector = app.getByTestId("rule-detail");
       const row = app.getByTestId("plan-directory").locator(`[data-plan-id="${plan.planId}"]`);
       await expect(inspector.locator("hgroup")).toHaveText(name);
@@ -192,7 +217,8 @@ for (const host of ["Electron", "Web"] as const) {
       await expect(button(inspector, "打开来源任务")).toBeVisible();
       await expect(inspector).toContainText(title);
       const visibleText = await inspector.innerText();
-      for (const identity of ["planId", "revision", "managementKind", "createdVia", plan.planId, changed.revision]) expect(visibleText).not.toContain(identity);
+      for (const identity of ["planId", "revision", "managementKind", "createdVia", plan.planId, changed.revision])
+        expect(visibleText).not.toContain(identity);
       const drawer = app.getByTestId("plan-pane");
       await expect(drawer).toBeVisible();
       expect((await drawer.boundingBox())!.width).toBeLessThanOrEqual(421);
@@ -236,15 +262,25 @@ for (const mode of ["light", "dark"] as const)
       const appearance = app.getByTestId("settings-appearance");
       await appearance.getByTestId("theme-claude").click();
       await appearance.getByRole("tab", { name: mode === "light" ? "浅色" : "深色", exact: true }).click();
-      await appearance.getByRole("tab", { name: { default: "默认", compact: "紧凑", touch: "触摸" }[density], exact: true }).click();
+      await appearance
+        .getByRole("tab", { name: { default: "默认", compact: "紧凑", touch: "触摸" }[density], exact: true })
+        .click();
       await enter(app, "插件中心");
       await app.locator('[data-testid="plugin-row"][data-plugin="tasks"]').click();
-      const detail = app.getByTestId("plugin-detail").filter({ has: app.getByRole("heading", { name: "任务", level: 2, exact: true }) });
+      const detail = app
+        .getByTestId("plugin-detail")
+        .filter({ has: app.getByRole("heading", { name: "任务", level: 2, exact: true }) });
       await expect(detail.getByRole("switch")).toBeChecked();
       await expect(detail.getByTestId("plugin-restore")).toBeDisabled();
       await expect(detail).toContainText("跟随插件默认");
       await expect(detail.getByTestId("plugin-runtime-reason")).toContainText("已就绪");
-      await pair(proto, app, `25-tasks-${mode}-${density}`, { host: "Electron", plugin: "tasks", choice: "default", mode, density });
+      await pair(proto, app, `25-tasks-${mode}-${density}`, {
+        host: "Electron",
+        plugin: "tasks",
+        choice: "default",
+        mode,
+        density,
+      });
     });
   }
 
@@ -254,7 +290,8 @@ test("A09 #27 A 聚合及同页 T2 正文", async ({ desktop, page: proto }) => 
   await prototype(proto, "tasks");
   await app.clock.setFixedTime(new Date("2026-12-05T12:00:00+08:00"));
   const name = "核对分类任务卡片";
-  const group = async (name: string, parentId: string | null = null) => (await call<{ folder: { id: string } }>(app, "tasks.folders.create", { name, parentId })).folder.id;
+  const group = async (name: string, parentId: string | null = null) =>
+    (await call<{ folder: { id: string } }>(app, "tasks.folders.create", { name, parentId })).folder.id;
   const a = await group("A"),
     a1 = await group("a1", a),
     deep = await group("deep", a1),
@@ -263,16 +300,25 @@ test("A09 #27 A 聚合及同页 T2 正文", async ({ desktop, page: proto }) => 
   const b = await group("B"),
     b1 = await group("a1", b);
   await group("C");
-  const create = (title: string, folderId: string | null, fields: object = {}) => call<{ id: string; version: string; graphVersion: string }>(app, "tasks.create", { title, folderId, ...fields });
+  const create = (title: string, folderId: string | null, fields: object = {}) =>
+    call<{ id: string; version: string; graphVersion: string }>(app, "tasks.create", { title, folderId, ...fields });
   await create("整理发布清单", a, { tags: ["发布"], due: "2026-12-07" });
-  const t2 = await create(name, a1, { tags: ["待审"], body: "核对任务在父分类视图中的归属和普通标签。\n提交确认前补齐宽屏和窄屏走查结果。", due: "2026-12-05" });
+  const t2 = await create(name, a1, {
+    tags: ["待审"],
+    body: "核对任务在父分类视图中的归属和普通标签。\n提交确认前补齐宽屏和窄屏走查结果。",
+    due: "2026-12-05",
+  });
   const t3 = await create("归档深层任务", deep, { tags: ["待审"], due: "2026-12-05" });
   const t4 = await create("汇总验收结果", a2, { due: "2026-12-08" });
   const t5 = await create("复核交付材料", b1, { tags: ["待审"], due: "2026-12-05" });
   await create("保留交接记录", null);
   for (const task of [t3, t5]) {
     const { graphVersion } = await call<{ graphVersion: string }>(app, "tasks.read", { id: task.id });
-    await call(app, "tasks.dependencies.add", { beforeId: task.id, afterId: t4.id, expectedGraphVersion: graphVersion });
+    await call(app, "tasks.dependencies.add", {
+      beforeId: task.id,
+      afterId: t4.id,
+      expectedGraphVersion: graphVersion,
+    });
   }
   const { version } = await call<{ version: string }>(app, "tasks.read", { id: t3.id });
   await call(app, "tasks.setStatus", { id: t3.id, expectedVersion: version, status: "completed" });
@@ -280,7 +326,13 @@ test("A09 #27 A 聚合及同页 T2 正文", async ({ desktop, page: proto }) => 
   await app.getByTestId("task-nav").locator(`[data-folder-id="${a}"]`).getByTestId("task-folder-link").click();
   const row = app.getByRole("button", { name: "打开任务 " + name, exact: true });
   await expect(row).toBeVisible();
-  await expect(app.getByTestId("task-nav").locator(`[data-folder-id="${a}"]`).getByTestId("task-folder-link").locator(".tasks-count")).toHaveText("3");
+  await expect(
+    app
+      .getByTestId("task-nav")
+      .locator(`[data-folder-id="${a}"]`)
+      .getByTestId("task-folder-link")
+      .locator(".tasks-count"),
+  ).toHaveText("3");
 
   const prototypeT2 = proto.locator('#task-results [data-task-id="T2"] .tasks-row-open');
   await expect(prototypeT2).toContainText(name);
@@ -306,7 +358,10 @@ test("A09 UX S04 紧凑字号保存及恢复默认后可撤销", async ({ deskto
   await app.getByTestId("settings-nav-appearance").click();
   const appearance = app.getByTestId("settings-appearance");
   await appearance.getByRole("tab", { name: "紧凑", exact: true }).click();
-  for (const slider of [prototypeSettings.locator("#set-font-range"), appearance.getByRole("slider", { name: "界面字号" })]) {
+  for (const slider of [
+    prototypeSettings.locator("#set-font-range"),
+    appearance.getByRole("slider", { name: "界面字号" }),
+  ]) {
     const bounds = (await slider.boundingBox())!;
     const y = bounds.y + bounds.height / 2;
     const mouse = slider.page().mouse;
@@ -319,7 +374,9 @@ test("A09 UX S04 紧凑字号保存及恢复默认后可撤销", async ({ deskto
     }
     await expect(slider).toHaveValue("18");
   }
-  await expect.poll(async () => (await call<{ appearance: { fontSize: number } }>(app, "settings.get", {})).appearance.fontSize).toBe(18);
+  await expect
+    .poll(async () => (await call<{ appearance: { fontSize: number } }>(app, "settings.get", {})).appearance.fontSize)
+    .toBe(18);
   await expect(proto.locator("#set-font-val")).toHaveText("18 px");
   await pair(proto, app, "ux-settings", { host: "Electron", density: "compact", fontSize: 18 });
   await button(app, "恢复默认外观").click();
@@ -337,7 +394,15 @@ test("A09 UI P1 已填写任务的四像素键盘焦点", async ({ desktop, page
   await prototype(proto, "ui");
   await proto.locator("#open-demo").click();
   await proto.locator("#wide-focus").check();
-  await Promise.all([proto.evaluate(() => new Promise<void>((resolve) => document.getElementById("demo")!.addEventListener("close", () => resolve(), { once: true }))), proto.locator("#demo [data-close]").click()]);
+  await Promise.all([
+    proto.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          document.getElementById("demo")!.addEventListener("close", () => resolve(), { once: true }),
+        ),
+    ),
+    proto.locator("#demo [data-close]").click(),
+  ]);
   await proto.locator("#task-title").fill("草稿");
   await proto.locator("#task-title").press("Tab");
   const left = proto.locator("#task-save");
@@ -415,7 +480,11 @@ test("A09 #25 外部周报插件启用及邮件停用的依赖确认", async ({ 
 });
 
 for (const mobile of [false, true]) {
-  test(`A09 UI P2 ${mobile ? "390px 邮件阅读与返回" : "桌面拖动联系人栏"}`, async ({ desktop, browser, page: proto }) => {
+  test(`A09 UI P2 ${mobile ? "390px 邮件阅读与返回" : "桌面拖动联系人栏"}`, async ({
+    desktop,
+    browser,
+    page: proto,
+  }) => {
     const owner = desktop.page;
     const size = mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 };
     await setup(owner, proto, "claude", size);
@@ -445,20 +514,37 @@ for (const mobile of [false, true]) {
       await call(owner, "plugins.setEnabled", { id: "mail", enabled: true });
       const endpoint = { host: "127.0.0.1", port: imap.port, security: "none" };
       const { setupId } = await call<{ setupId: string }>(owner, "mail.accounts.testConnection", {
-        settings: { provider: "custom_imap", email: "demo@example.test", label: "演示邮件", auth: "password", imap: endpoint, smtpEnabled: false, smtp: endpoint },
+        settings: {
+          provider: "custom_imap",
+          email: "demo@example.test",
+          label: "演示邮件",
+          auth: "password",
+          imap: endpoint,
+          smtpEnabled: false,
+          smtp: endpoint,
+        },
         password: "fixture-loopback-password",
       });
-      const { accountId } = await call<{ accountId: string }>(owner, "mail.accounts.save", { setupId, folders: ["INBOX"] });
+      const { accountId } = await call<{ accountId: string }>(owner, "mail.accounts.save", {
+        setupId,
+        folders: ["INBOX"],
+      });
       await call(owner, "mail.sync.refresh", { accountId, folder: "INBOX", requestId: randomUUID() });
       if (mobile) {
         const url = new URL((await createWebAccess(owner, await startLocalHost(owner), "邮件手机验收")).link);
         url.pathname = "/mail";
         await connectWebWorkbench(app, url.href);
         await button(app, "切换邮箱").click();
-        await app.getByRole("dialog", { name: "邮箱账号" }).getByRole("button", { name: "演示邮件", exact: true }).click();
+        await app
+          .getByRole("dialog", { name: "邮箱账号" })
+          .getByRole("button", { name: "演示邮件", exact: true })
+          .click();
       } else {
         await enter(app, "邮件");
-        await app.getByRole("complementary", { name: "邮箱账号" }).getByRole("button", { name: "演示邮件", exact: true }).click();
+        await app
+          .getByRole("complementary", { name: "邮箱账号" })
+          .getByRole("button", { name: "演示邮件", exact: true })
+          .click();
       }
       await proto.locator("#nav-mail").click();
       const contact = app.getByTestId("mail-conversation-row").filter({ hasText: subject });
@@ -472,7 +558,9 @@ for (const mobile of [false, true]) {
       await proto.locator("#mail-action").click();
       await expect(proto.locator("#mail-action")).toHaveText("标为未读");
       await expect(proto.locator("#mail-body")).toHaveText(body);
-      const participant = app.getByRole("group", { name: "公开参与者" }).getByText("sender@example.test", { exact: true });
+      const participant = app
+        .getByRole("group", { name: "公开参与者" })
+        .getByText("sender@example.test", { exact: true });
       await expect(participant).toBeVisible();
       const lines = await participant.evaluate((element) => {
         const range = document.createRange();
@@ -579,7 +667,10 @@ test("A09 UI P3 暗色下回访活动终端和原输出", async ({ desktop, page
   expect(sessionId).toBeTruthy();
   const input = pane.locator(".xterm-helper-textarea");
   const escaped = Array.from(Buffer.from(message), (byte) => "\\" + byte.toString(8).padStart(3, "0")).join("");
-  const command = process.platform === "win32" ? `[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(message).toString("base64")}'))` : "printf '" + escaped + "\\n'";
+  const command =
+    process.platform === "win32"
+      ? `[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(message).toString("base64")}'))`
+      : "printf '" + escaped + "\\n'";
   await input.pressSequentially(command);
   await input.press("Enter");
   await expect(pane.locator(".xterm-rows")).toContainText(message);
@@ -616,7 +707,11 @@ test("A09 UI P3 第四季度报表在暗色下查看十二月结余", async ({ d
   await darkPrototype(proto);
   await expect(proto.locator("#report-selection")).toHaveText("十二月结余 ¥8,000");
   await call(app, "plugins.setEnabled", { id: "ledger", enabled: true });
-  const { id: bookId } = await call<{ id: string }>(app, "ledger.books.create", { name: "第四季度收支", defaultCurrency: "CNY", firstAccount: { name: "现金" } });
+  const { id: bookId } = await call<{ id: string }>(app, "ledger.books.create", {
+    name: "第四季度收支",
+    defaultCurrency: "CNY",
+    firstAccount: { name: "现金" },
+  });
   for (const [month, income, expense] of [
     ["10", "1280000", "610000"],
     ["11", "1460000", "740000"],
@@ -626,13 +721,28 @@ test("A09 UI P3 第四季度报表在暗色下查看十二月结余", async ({ d
       ["income", income],
       ["expense", expense],
     ] as const) {
-      const { book, accounts } = await call<{ book: { revision: string }; accounts: { id: string }[] }>(app, "ledger.accounts.list", { bookId });
+      const { book, accounts } = await call<{ book: { revision: string }; accounts: { id: string }[] }>(
+        app,
+        "ledger.accounts.list",
+        { bookId },
+      );
       await call(app, "ledger.records.create", {
         bookId,
         expectedRevision: book.revision,
         intentKey: randomUUID(),
         title: month + "月" + (type === "income" ? "收入" : "支出"),
-        record: { type, accountId: accounts[0]!.id, currency: "CNY", amountMinor, occurredAt: "2026-" + month + "-05T04:00:00Z", categoryId: null, tagIds: [], payee: null, memo: null, attachmentIds: [] },
+        record: {
+          type,
+          accountId: accounts[0]!.id,
+          currency: "CNY",
+          amountMinor,
+          occurredAt: "2026-" + month + "-05T04:00:00Z",
+          categoryId: null,
+          tagIds: [],
+          payee: null,
+          memo: null,
+          attachmentIds: [],
+        },
       });
     }
   }
@@ -662,10 +772,21 @@ test("A09 UI P3 第四季度报表在暗色下查看十二月结余", async ({ d
             palette.fillRect(0, 0, 1, 1);
             return palette.getImageData(0, 0, 1, 1).data.slice(0, 3);
           });
-          const pixels = context.getImageData(Math.floor(node.width * 0.7), 0, Math.ceil(node.width * 0.1), Math.floor(node.height * 0.75)).data;
+          const pixels = context.getImageData(
+            Math.floor(node.width * 0.7),
+            0,
+            Math.ceil(node.width * 0.1),
+            Math.floor(node.height * 0.75),
+          ).data;
           return colors.every((color) => {
             for (let i = 0; i < pixels.length; i += 4) {
-              if (pixels[i] === color[0] && pixels[i + 1] === color[1] && pixels[i + 2] === color[2] && pixels[i + 3] === 255) return true;
+              if (
+                pixels[i] === color[0] &&
+                pixels[i + 1] === color[1] &&
+                pixels[i + 2] === color[2] &&
+                pixels[i + 3] === 255
+              )
+                return true;
             }
             return false;
           });
@@ -678,10 +799,25 @@ test("A09 UI P3 第四季度报表在暗色下查看十二月结余", async ({ d
   const net = app.getByRole("button", { name: "2026-12 结余 CNY 8000.00", exact: true });
   await net.click();
   const drill = app.getByRole("dialog", { name: "2026-12 结余明细" });
-  for (const name of ["12月收入", "12月支出"]) await expect(drill.getByRole("rowheader", { name, exact: true })).toBeVisible();
+  for (const name of ["12月收入", "12月支出"])
+    await expect(drill.getByRole("rowheader", { name, exact: true })).toBeVisible();
   await screen(proto, "ui-ledger.prototype.png");
   await screen(app, "ui-ledger.product.png");
-  await writeFile(test.info().outputPath("ui-ledger.json"), JSON.stringify({ bookId, period: "2026-Q4", month: "2026-12", currency: "CNY", net: "8000.00", disposition: "原型在表内选中月份，产品打开结余明细弹窗，保留独立原图" }, null, 2));
+  await writeFile(
+    test.info().outputPath("ui-ledger.json"),
+    JSON.stringify(
+      {
+        bookId,
+        period: "2026-Q4",
+        month: "2026-12",
+        currency: "CNY",
+        net: "8000.00",
+        disposition: "原型在表内选中月份，产品打开结余明细弹窗，保留独立原图",
+      },
+      null,
+      2,
+    ),
+  );
 });
 
 test("A09 UI P1 邮件已读与应用外观的原型键盘焦点", async ({ page: proto }) => {

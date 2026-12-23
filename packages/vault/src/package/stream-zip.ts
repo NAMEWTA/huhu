@@ -46,7 +46,14 @@ function directory(fd: number) {
   const size = fstatSync(fd).size;
   const tail = read(fd, Math.max(0, size - 65557), Math.min(size, 65557));
   const index = tail.lastIndexOf(Buffer.from([80, 75, 5, 6]));
-  if (index < 0 || index + 22 > tail.length || index + 22 + tail.readUInt16LE(index + 20) !== tail.length || tail.readUInt32LE(index + 4) !== 0 || tail.readUInt16LE(index + 8) !== tail.readUInt16LE(index + 10)) invalid();
+  if (
+    index < 0 ||
+    index + 22 > tail.length ||
+    index + 22 + tail.readUInt16LE(index + 20) !== tail.length ||
+    tail.readUInt32LE(index + 4) !== 0 ||
+    tail.readUInt16LE(index + 8) !== tail.readUInt16LE(index + 10)
+  )
+    invalid();
   let end = size - tail.length + index;
   let count = tail.readUInt16LE(index + 10);
   let bytes = tail.readUInt32LE(index + 12);
@@ -60,8 +67,18 @@ function directory(fd: number) {
       const footer = read(fd, pos, 56);
       const declared = footer.readBigUInt64LE(4);
       if (declared < 44n || BigInt(pos) + 12n + declared !== BigInt(end - 20)) invalid();
-      if (footer.readUInt32LE() !== 0x06064b50 || footer.readBigUInt64LE(16) !== 0n || footer.readBigUInt64LE(24) !== footer.readBigUInt64LE(32)) invalid();
-      if ((count !== 0xffff && BigInt(count) !== footer.readBigUInt64LE(32)) || (bytes !== 0xffffffff && BigInt(bytes) !== footer.readBigUInt64LE(40)) || (offset !== 0xffffffff && BigInt(offset) !== footer.readBigUInt64LE(48))) invalid();
+      if (
+        footer.readUInt32LE() !== 0x06064b50 ||
+        footer.readBigUInt64LE(16) !== 0n ||
+        footer.readBigUInt64LE(24) !== footer.readBigUInt64LE(32)
+      )
+        invalid();
+      if (
+        (count !== 0xffff && BigInt(count) !== footer.readBigUInt64LE(32)) ||
+        (bytes !== 0xffffffff && BigInt(bytes) !== footer.readBigUInt64LE(40)) ||
+        (offset !== 0xffffffff && BigInt(offset) !== footer.readBigUInt64LE(48))
+      )
+        invalid();
       end = pos;
       count = Number(footer.readBigUInt64LE(32));
       bytes = Number(footer.readBigUInt64LE(40));
@@ -112,7 +129,13 @@ export function* packageEntries(fd: number, manifest: string, maxFile: number, m
     const record = read(fd, cursor, 46);
     const flags = record.readUInt16LE(8);
     const method = record.readUInt16LE(10);
-    if (record.readUInt32LE() !== 0x02014b50 || flags & 1 || (method !== 0 && method !== 8) || record.readUInt16LE(34) !== 0) invalid();
+    if (
+      record.readUInt32LE() !== 0x02014b50 ||
+      flags & 1 ||
+      (method !== 0 && method !== 8) ||
+      record.readUInt16LE(34) !== 0
+    )
+      invalid();
     const length = record.readUInt16LE(28);
     const extra = record.readUInt16LE(30);
     const next = cursor + 46 + length + extra + record.readUInt16LE(32);
@@ -127,7 +150,10 @@ export function* packageEntries(fd: number, manifest: string, maxFile: number, m
     const key = packageKey(name);
     if (keys.has(key)) invalid("重复路径：" + name);
     keys.add(key);
-    const { size, packed, local } = sizes([record.readUInt32LE(24), record.readUInt32LE(20), record.readUInt32LE(42)], read(fd, cursor + 46 + length, extra));
+    const { size, packed, local } = sizes(
+      [record.readUInt32LE(24), record.readUInt32LE(20), record.readUInt32LE(42)],
+      read(fd, cursor + 46 + length, extra),
+    );
     cursor = next;
     if (size > maxFile) invalid("文件过大：" + name);
     if (name === manifest && size > MAX_MANIFEST_BYTES) invalid("清单超过大小上限");
@@ -135,12 +161,22 @@ export function* packageEntries(fd: number, manifest: string, maxFile: number, m
     if (expanded > maxTotal) invalid("解压后总大小超过 4 GiB");
     if (local + 30 + length + packed > offset || (method === 0 && packed !== size)) invalid();
     const header = read(fd, local, 30);
-    if (header.readUInt32LE() !== 0x04034b50 || header.readUInt16LE(6) !== flags || header.readUInt16LE(8) !== method || header.readUInt16LE(26) !== length || !raw.equals(read(fd, local + 30, length))) invalid();
+    if (
+      header.readUInt32LE() !== 0x04034b50 ||
+      header.readUInt16LE(6) !== flags ||
+      header.readUInt16LE(8) !== method ||
+      header.readUInt16LE(26) !== length ||
+      !raw.equals(read(fd, local + 30, length))
+    )
+      invalid();
     const data = local + 30 + length + header.readUInt16LE(28);
     const crc = record.readUInt32LE(16);
     if (data + packed > offset) invalid();
     if (!(flags & 8)) {
-      const declared = sizes([header.readUInt32LE(22), header.readUInt32LE(18)], read(fd, local + 30 + length, header.readUInt16LE(28)));
+      const declared = sizes(
+        [header.readUInt32LE(22), header.readUInt32LE(18)],
+        read(fd, local + 30 + length, header.readUInt16LE(28)),
+      );
       if (header.readUInt32LE(14) !== crc || declared.size !== size || declared.packed !== packed) invalid();
     }
     const entry = { offset: data, packed, size, method, crc };
@@ -166,7 +202,11 @@ export function* packageEntries(fd: number, manifest: string, maxFile: number, m
     if (bytes.readUInt32LE(start) !== crc) invalid();
     if (length - start === 12) {
       if (bytes.readUInt32LE(start + 4) !== packed || bytes.readUInt32LE(start + 8) !== size) invalid();
-    } else if (bytes.readBigUInt64LE(start + 4) !== BigInt(packed) || bytes.readBigUInt64LE(start + 12) !== BigInt(size)) invalid();
+    } else if (
+      bytes.readBigUInt64LE(start + 4) !== BigInt(packed) ||
+      bytes.readBigUInt64LE(start + 12) !== BigInt(size)
+    )
+      invalid();
   }
   return entries;
 }

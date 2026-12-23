@@ -4,9 +4,15 @@ import { type DialogPresentation, DataTable, Dialog } from "@huhu/ui";
 import { useHasCapability, CapabilityError, useCapability, useEngine } from "@huhu/workbench";
 import { useId, useState } from "react";
 
-const keyOf = ({ sourceId, upstreamIdentity, sourceRevision }: TaskMcpTool) => JSON.stringify([sourceId, upstreamIdentity, sourceRevision]);
+const keyOf = ({ sourceId, upstreamIdentity, sourceRevision }: TaskMcpTool) =>
+  JSON.stringify([sourceId, upstreamIdentity, sourceRevision]);
 
-export function TaskMcpAuthorization({ presentation, task, close, refresh }: { task: TaskDto; close(): void; refresh(): Promise<unknown> } & { presentation?: DialogPresentation }) {
+export function TaskMcpAuthorization({
+  presentation,
+  task,
+  close,
+  refresh,
+}: { task: TaskDto; close(): void; refresh(): Promise<unknown> } & { presentation?: DialogPresentation }) {
   const engine = useEngine();
   const caps = useCapability<CapabilityCatalogEntry[]>("capabilities.list", { includeInactive: true });
   const catalog = useCapability<McpCatalogView>("mcp.catalog.list");
@@ -29,13 +35,21 @@ export function TaskMcpAuthorization({ presentation, task, close, refresh }: { t
     if (entry.kind !== "tool" || !entry.selected || entry.sourceId === "builtin") continue;
     const source = sources.data?.sources.find(({ source }) => source.sourceId === entry.sourceId);
     if (!source || source.state !== "ready") continue;
-    const tool = { sourceId: entry.sourceId, upstreamIdentity: entry.upstreamIdentity, sourceRevision: source.source.revision };
+    const tool = {
+      sourceId: entry.sourceId,
+      upstreamIdentity: entry.upstreamIdentity,
+      sourceRevision: source.source.revision,
+    };
     choices.set(keyOf(tool), { tool, name: entry.publicKey, source: source.source.displayName, available: true });
   }
   for (const tool of selected) {
     const key = keyOf(tool);
     if (choices.has(key)) continue;
-    const source = tool.sourceId === "builtin" ? "Huhu 内置" : (sources.data?.sources.find(({ source }) => source.sourceId === tool.sourceId)?.source.displayName ?? tool.sourceId);
+    const source =
+      tool.sourceId === "builtin"
+        ? "Huhu 内置"
+        : (sources.data?.sources.find(({ source }) => source.sourceId === tool.sourceId)?.source.displayName ??
+          tool.sourceId);
     choices.set(key, { tool, source, name: tool.upstreamIdentity, available: false });
   }
   const loading = caps.isPending || catalog.isPending || sources.isPending;
@@ -43,9 +57,16 @@ export function TaskMcpAuthorization({ presentation, task, close, refresh }: { t
     setSaving(true);
     setError(undefined);
     try {
-      const write = (expectedVersion: string) => engine.call("tasks.mcp.authorize", { id: task.id, expectedVersion, tools }, { write: true });
+      const write = (expectedVersion: string) =>
+        engine.call("tasks.mcp.authorize", { id: task.id, expectedVersion, tools }, { write: true });
       await write(initial.version).catch(async (failure: unknown) => {
-        if (tools.length || !initial.authorizationRevision || !(failure instanceof CapabilityError) || failure.code !== "VERSION_CONFLICT") throw failure;
+        if (
+          tools.length ||
+          !initial.authorizationRevision ||
+          !(failure instanceof CapabilityError) ||
+          failure.code !== "VERSION_CONFLICT"
+        )
+          throw failure;
         // Dispatch activity can change the file version without changing the grant being revoked.
         const current = await engine.call<TaskDto>("tasks.read", { id: task.id });
         if (!current.mcpAuthorization) return;
@@ -98,9 +119,13 @@ export function TaskMcpAuthorization({ presentation, task, close, refresh }: { t
       >
         <fieldset className="tasks-mcp-tools" disabled={!writable || saving}>
           <legend>允许此任务使用的工具</legend>
-          <p className="tasks-hint">默认不授权。所选工具仅在此任务的受控 Codex 新会话执行期间可用。更换执行配置或撤销授权后，原授权立即失效。</p>
+          <p className="tasks-hint">
+            默认不授权。所选工具仅在此任务的受控 Codex 新会话执行期间可用。更换执行配置或撤销授权后，原授权立即失效。
+          </p>
           {loading ? <p role="status">正在读取能力目录…</p> : null}
-          {!loading && (caps.isError || catalog.isError || sources.isError) ? <p role="status">部分能力目录无法读取。</p> : null}
+          {!loading && (caps.isError || catalog.isError || sources.isError) ? (
+            <p role="status">部分能力目录无法读取。</p>
+          ) : null}
           <DataTable
             label="任务工具目录"
             scrollLabel="滚动查看任务工具"
@@ -122,7 +147,15 @@ export function TaskMcpAuthorization({ presentation, task, close, refresh }: { t
                         name="tool"
                         checked={checked}
                         disabled={!eligible || (!checked && (!available || selected.length >= 64))}
-                        onChange={({ target }) => setSelected((items) => [...items.filter((item) => item.sourceId !== tool.sourceId || item.upstreamIdentity !== tool.upstreamIdentity), ...(target.checked ? [tool] : [])])}
+                        onChange={({ target }) =>
+                          setSelected((items) => [
+                            ...items.filter(
+                              (item) =>
+                                item.sourceId !== tool.sourceId || item.upstreamIdentity !== tool.upstreamIdentity,
+                            ),
+                            ...(target.checked ? [tool] : []),
+                          ])
+                        }
                       />
                       <span>
                         {`选择 ${name}（${source}）`}

@@ -12,17 +12,34 @@ import { ArchiveView } from "../src/ui/archives/ArchivesViews.js";
 import { ArchiveNavigationContext, remapArchiveType, type ArchiveNavigation } from "../src/ui/archives/typeChange.js";
 import { documentSessions } from "../src/ui/documents/useDocumentSession.js";
 import { activeTab, tabFilePath, tabKey } from "../src/ui/tabs/docTabs.js";
-import { archiveRecordTab, archiveTypeTab, createShellState, fileTab, shellReducer } from "../src/ui/tabs/shellState.js";
+import {
+  archiveRecordTab,
+  archiveTypeTab,
+  createShellState,
+  fileTab,
+  shellReducer,
+} from "../src/ui/tabs/shellState.js";
 import { DocumentSession } from "../src/ui/documents/DocumentSession.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
 const ok = (data: unknown) => Response.json({ ok: true, data });
 const fail = (message: string, code = "INTERNAL") => Response.json({ ok: false, error: { code, message } });
 const TYPE = ".huhu/notes/archives/通讯录/";
-const record = (name: string, phone: string) => ({ path: TYPE + name + "/", name, type: TYPE, updatedAt: "2026-01-02T03:04:05Z", fields: { 电话: phone }, invalidFields: [], version: "v1", deletionRevision: `dir-${phone}` });
+const record = (name: string, phone: string) => ({
+  path: TYPE + name + "/",
+  name,
+  type: TYPE,
+  updatedAt: "2026-01-02T03:04:05Z",
+  fields: { 电话: phone },
+  invalidFields: [],
+  version: "v1",
+  deletionRevision: `dir-${phone}`,
+});
 const contacts = [record("张三", "123"), record("李四", "456")];
 const type = { path: TYPE, name: "通讯录", icon: "folder", count: 2, fields: [{ name: "电话", type: "text" }] };
 
@@ -34,7 +51,11 @@ let handlers: Record<string, (input: Record<string, unknown>) => Response | Prom
 let paneWidth = 1000;
 let preference: "full" | "reduced" = "full";
 const observers = new Set<(entries: { contentRect: { width: number } }[]) => void>();
-const animate = vi.fn((_frames: Keyframe[], _options: KeyframeAnimationOptions) => ({ finished: Promise.resolve(), cancel() {}, finish() {} }));
+const animate = vi.fn((_frames: Keyframe[], _options: KeyframeAnimationOptions) => ({
+  finished: Promise.resolve(),
+  cancel() {},
+  finish() {},
+}));
 const opened = vi.fn();
 const removed = vi.fn();
 let serial = 0;
@@ -86,7 +107,10 @@ beforeEach(() => {
   paneWidth = 1000;
   preference = "full";
   calls = [];
-  handlers = { "archives.types.list": () => ok([type]), "archives.list": (input) => ok(contacts.filter((item) => !input.query || item.name.includes(String(input.query)))) };
+  handlers = {
+    "archives.types.list": () => ok([type]),
+    "archives.list": (input) => ok(contacts.filter((item) => !input.query || item.name.includes(String(input.query)))),
+  };
   opened.mockClear();
   removed.mockClear();
   vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
@@ -147,7 +171,18 @@ async function mount(initial: string | null = null, navigation = openArchiveTabs
   await act(async () =>
     root.render(
       <MotionProvider preference={preference}>
-        <EngineProvider endpoint={{ baseUrl: "http://archive-browser.test", vaultId: id, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}>
+        <EngineProvider
+          endpoint={{
+            baseUrl: "http://archive-browser.test",
+            vaultId: id,
+            host: {
+              kind: "browser" as const,
+              sessionId: "test-session",
+              draftScopeId: "test-draft-scope",
+              generation: "test-generation",
+            },
+          }}
+        >
           <Harness initial={initial} navigation={navigation} />
         </EngineProvider>
       </MotionProvider>,
@@ -157,7 +192,18 @@ async function mount(initial: string | null = null, navigation = openArchiveTabs
   return id;
 }
 const archiveChange = (vaultId: string, path: string, op: "updated" | "deleted") =>
-  act(async () => socket.onmessage?.(new MessageEvent("message", { data: JSON.stringify({ seq: 1, type: "entity.changed", vaultId, payload: { kind: "archive", id: path, path, op } }) })));
+  act(async () =>
+    socket.onmessage?.(
+      new MessageEvent("message", {
+        data: JSON.stringify({
+          seq: 1,
+          type: "entity.changed",
+          vaultId,
+          payload: { kind: "archive", id: path, path, op },
+        }),
+      }),
+    ),
+  );
 const setWidth = (width: number) => {
   paneWidth = width;
   return act(async () => observers.forEach((callback) => callback([{ contentRect: { width } }])));
@@ -168,7 +214,10 @@ const pane = () => container.querySelector<HTMLElement>('[data-testid="archive-b
 const master = () => container.querySelector<HTMLElement>(".hu-master-detail-master")!;
 const detail = () => container.querySelector<HTMLElement>(".hu-master-detail-detail")!;
 const back = () => container.querySelector<HTMLButtonElement>('[data-testid="archive-browser-back"]');
-const buttonNamed = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.getAttribute("aria-label") === name || item.textContent?.trim() === name)!;
+const buttonNamed = (name: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (item) => item.getAttribute("aria-label") === name || item.textContent?.trim() === name,
+  )!;
 const click = (element: Element) => act(async () => (element as HTMLElement).click());
 
 test("宽屏分栏：列表与档案页同时可见，点行只填充右侧，当前行被标出", async () => {
@@ -265,7 +314,10 @@ function openArchiveTabs(id: string) {
   ])
     shell = shellReducer(shell, { type: "open", tab });
   shell = shellReducer(shell, { type: "open", tab: typeTab });
-  shell = shellReducer(shell, { type: "sidebar", action: { type: "expand", path: ".huhu/notes/archives/通讯录", context: "archives", open: true } });
+  shell = shellReducer(shell, {
+    type: "sidebar",
+    action: { type: "expand", path: ".huhu/notes/archives/通讯录", context: "archives", open: true },
+  });
   const navigation: ArchiveNavigation = {
     get shell() {
       return shell;
@@ -306,9 +358,12 @@ test("U04 类型改名按回执重映射全部标签，未保存或写入失败�
   await waitFor(() => expect(dialog()?.textContent).toContain("模板写入失败"));
   expect(name.value).toBe("联系人");
   expect(navigation.shell).toBe(before);
-  handlers["archives.types.save"] = () => ok({ ...type, name: "联系人-1234", path: ".huhu/notes/archives/联系人-1234/" });
+  handlers["archives.types.save"] = () =>
+    ok({ ...type, name: "联系人-1234", path: ".huhu/notes/archives/联系人-1234/" });
   await submit();
-  await waitFor(() => expect(activeTab(navigation.shell.tabs)).toEqual(archiveTypeTab(id, ".huhu/notes/archives/联系人-1234")));
+  await waitFor(() =>
+    expect(activeTab(navigation.shell.tabs)).toEqual(archiveTypeTab(id, ".huhu/notes/archives/联系人-1234")),
+  );
   expect(hold).toHaveBeenCalledTimes(3);
   expect(opened).not.toHaveBeenCalled();
   expect(navigation.shell.tabs.tabs.map(tabFilePath)).toEqual([
@@ -342,7 +397,11 @@ test("U04 类型改名保留当前记录，切库后丢弃迟到回执", () => {
   remapArchiveType(navigation, ".huhu/notes/archives/通讯录", ".huhu/notes/archives/同事");
   expect(activeTab(navigation.shell.tabs)).toEqual(archiveRecordTab(id, ".huhu/notes/archives/同事/李四"));
   const before = navigation.shell;
-  remapArchiveType({ ...navigation, vaultRef: { current: vault() } }, ".huhu/notes/archives/同事", ".huhu/notes/archives/朋友");
+  remapArchiveType(
+    { ...navigation, vaultRef: { current: vault() } },
+    ".huhu/notes/archives/同事",
+    ".huhu/notes/archives/朋友",
+  );
   expect(navigation.shell).toBe(before);
 });
 
@@ -373,7 +432,13 @@ test("删除失败：行不收起，错误留在确认框里", async () => {
 });
 
 test("回收站不可用：只进入永久删除确认，行保持", async () => {
-  handlers["archives.delete"] = () => ok({ status: "confirm-permanent", path: TYPE + "张三/", revision: "r1", token: "3f6c2d0e-4f2e-4e0e-9d2a-1a2b3c4d5e6f" });
+  handlers["archives.delete"] = () =>
+    ok({
+      status: "confirm-permanent",
+      path: TYPE + "张三/",
+      revision: "r1",
+      token: "3f6c2d0e-4f2e-4e0e-9d2a-1a2b3c4d5e6f",
+    });
   await mount();
   await askDelete("张三");
   await click(document.querySelector('[data-testid="archive-row-delete-confirm"]')!);
@@ -386,7 +451,15 @@ test("回收站不可用：只进入永久删除确认，行保持", async () =>
 
 // Exercise the real ArchiveView → BodyEditor → DocumentSession path with a controllable IME port.
 vi.mock("@huhu/editor/rich", () => ({
-  CompactMarkdownInput({ value, onChange, onPort }: { value: string; onChange(text: string): void; onPort(port: Pick<RichEditorPort, "flush" | "isComposing" | "onCompositionSettled"> | null): void }) {
+  CompactMarkdownInput({
+    value,
+    onChange,
+    onPort,
+  }: {
+    value: string;
+    onChange(text: string): void;
+    onPort(port: Pick<RichEditorPort, "flush" | "isComposing" | "onCompositionSettled"> | null): void;
+  }) {
     const composing = useRef(false);
     const settled = useRef(new Set<() => void>());
     useEffect(() => {
@@ -422,7 +495,18 @@ async function mountRecord(session: DocumentSession) {
   const noop = () => undefined;
   await act(async () => {
     root.render(
-      <EngineProvider endpoint={{ baseUrl: "http://archive-browser.test", vaultId: id, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}>
+      <EngineProvider
+        endpoint={{
+          baseUrl: "http://archive-browser.test",
+          vaultId: id,
+          host: {
+            kind: "browser" as const,
+            sessionId: "test-session",
+            draftScopeId: "test-draft-scope",
+            generation: "test-generation",
+          },
+        }}
+      >
         <ArchiveNavigationContext.Provider value={openArchiveTabs(id)}>
           <ArchiveView
             path={original.path}
@@ -514,14 +598,20 @@ test.each(["列表", "详情"])("%s确认绑定打开时展示的档案，查询
   } else {
     id = vault();
     handlers["archives.read"] = () => ok({ ...original, undefinedFields: [], files: [], outgoing: [], backlinks: [] });
-    const session = new DocumentSession({ id: { vaultId: id, path: original.path + "index.md", epoch: 1 }, engine: { call: vi.fn() } });
+    const session = new DocumentSession({
+      id: { vaultId: id, path: original.path + "index.md", epoch: 1 },
+      engine: { call: vi.fn() },
+    });
     await mountRecord(session);
     await click(buttonNamed("删除档案"));
   }
 
   handlers["archives.list"] = () => ok([replacement, contacts[1]]);
   handlers["archives.read"] = () => ok({ ...replacement, undefinedFields: [], files: [], outgoing: [], backlinks: [] });
-  handlers["archives.delete"] = (input) => (input.expectedVersion === replacement.deletionRevision ? ok({ status: "removed" }) : fail("档案已变化，请关闭对话框并重新确认删除", "VERSION_CONFLICT"));
+  handlers["archives.delete"] = (input) =>
+    input.expectedVersion === replacement.deletionRevision
+      ? ok({ status: "removed" })
+      : fail("档案已变化，请关闭对话框并重新确认删除", "VERSION_CONFLICT");
   const replacementVisible = () => {
     if (entry === "详情") expect(container.querySelector('[data-testid="archive-fields"] dd')?.textContent).toBe("789");
     else expect(row(original.name).textContent).toContain("789");
@@ -530,14 +620,18 @@ test.each(["列表", "详情"])("%s确认绑定打开时展示的档案，查询
   await waitFor(replacementVisible);
   await click(document.querySelector('dialog[open] [data-testid$="delete-confirm"]')!);
   await waitFor(() => expect(dialog()?.textContent).toContain("重新确认删除"));
-  expect(calls.filter(({ capability }) => capability === "archives.delete")).toEqual([{ capability: "archives.delete", input: { path: original.path, expectedVersion: original.deletionRevision } }]);
+  expect(calls.filter(({ capability }) => capability === "archives.delete")).toEqual([
+    { capability: "archives.delete", input: { path: original.path, expectedVersion: original.deletionRevision } },
+  ]);
   expect(removed).not.toHaveBeenCalled();
   replacementVisible();
 });
 
 test("收到 removed 回执后才收起：先标记收起，动画结束后卸载并把焦点交给相邻行", async () => {
   const pending: (() => void)[] = [];
-  animate.mockImplementation(() => ({ finished: new Promise<void>((resolve) => pending.push(resolve)), cancel() {}, finish() {} }) as never);
+  animate.mockImplementation(
+    () => ({ finished: new Promise<void>((resolve) => pending.push(resolve)), cancel() {}, finish() {} }) as never,
+  );
   handlers["archives.delete"] = () => ok({ status: "removed", path: TYPE + "张三/", disposition: "trash" });
   await mount();
   await askDelete("张三");
@@ -580,7 +674,10 @@ test("档案变化事件先刷新列表、回执后到：原行保持位置并�
   expect(startCollapse).not.toHaveBeenCalled();
 
   await act(async () => pending.resolve(ok({ status: "removed", path: contacts[0]!.path, disposition: "trash" })));
-  expect(startCollapse).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ translate: expect.any(String), scale: "1 1", opacity: 1 }), expect.objectContaining({ translate: expect.any(String), scale: "1 0", opacity: 0 })]);
+  expect(startCollapse).toHaveBeenCalledExactlyOnceWith([
+    expect.objectContaining({ translate: expect.any(String), scale: "1 1", opacity: 1 }),
+    expect.objectContaining({ translate: expect.any(String), scale: "1 0", opacity: 0 }),
+  ]);
   expect(original.closest("[data-collapse-detached]")).not.toBeNull();
   expect(rowButtons()[0]).toBe(original);
   await act(async () => collapse.resolve());

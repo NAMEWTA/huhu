@@ -5,21 +5,64 @@ import { ConfigureGitAuth, GitAuthSummary } from "./remote-auth.js";
 import { SyncComparison, SyncConfigPatch, SyncConfigSchema } from "./sync.js";
 import { PlanDetailSchema } from "@huhu/contracts";
 
-const Entry = z.object({ id: z.string(), at: z.string(), source: z.string(), title: z.string().nullable(), path: z.string(), size: z.number() });
+const Entry = z.object({
+  id: z.string(),
+  at: z.string(),
+  source: z.string(),
+  title: z.string().nullable(),
+  path: z.string(),
+  size: z.number(),
+});
 const Path = z.object({ path: z.string().min(1) });
 const Commit = z.object({ id: z.string(), short: z.string(), author: z.string(), at: z.string(), subject: z.string() });
-const Status = z.object({ branch: z.string().nullable(), files: z.array(z.object({ path: z.string(), index: z.string(), worktree: z.string(), from: z.string().optional() })) });
-const Side = z.object({ exists: z.boolean(), mode: z.string().optional(), size: z.number().optional(), binary: z.boolean().optional(), preview: z.string().optional() });
-const Seg = z.union([z.object({ kind: z.literal("common"), text: z.string() }), z.object({ kind: z.literal("conflict"), index: z.number(), base: z.string(), ours: z.string(), theirs: z.string() })]);
+const Status = z.object({
+  branch: z.string().nullable(),
+  files: z.array(z.object({ path: z.string(), index: z.string(), worktree: z.string(), from: z.string().optional() })),
+});
+const Side = z.object({
+  exists: z.boolean(),
+  mode: z.string().optional(),
+  size: z.number().optional(),
+  binary: z.boolean().optional(),
+  preview: z.string().optional(),
+});
+const Seg = z.union([
+  z.object({ kind: z.literal("common"), text: z.string() }),
+  z.object({ kind: z.literal("conflict"), index: z.number(), base: z.string(), ours: z.string(), theirs: z.string() }),
+]);
 const Choice = z.union([z.enum(["ours", "theirs", "both"]), z.object({ custom: z.string().max(10 * 1024 * 1024) })]);
 const Repository = z.strictObject({ id: z.string(), head: z.string().nullable(), index: z.string().nullable() });
-const SyncTarget = z.strictObject({ repositoryId: z.string(), head: z.string().nullable(), remote: z.string(), branch: z.string(), authRevision: z.uuidv4().nullable() });
+const SyncTarget = z.strictObject({
+  repositoryId: z.string(),
+  head: z.string().nullable(),
+  remote: z.string(),
+  branch: z.string(),
+  authRevision: z.uuidv4().nullable(),
+});
 const ConflictTarget = z.object({ sessionId: z.string(), localHead: z.string(), remoteHead: z.string() });
 const common = { plugin: "versioning", exposable: true, defaultExposed: false } as const;
 
 export const versioningTools = {
-  historyTimeline: descriptor({ name: "history.timeline", title: "文件历史", description: "文件历史", ...common, risk: "normal", scope: "read", input: Path, output: z.array(Entry) }),
-  historyRead: descriptor({ name: "history.read", title: "历史版本内容", description: "历史版本内容", ...common, risk: "high", scope: "read", input: Path.extend({ entryId: z.string() }), output: z.object({ text: z.string() }) }),
+  historyTimeline: descriptor({
+    name: "history.timeline",
+    title: "文件历史",
+    description: "文件历史",
+    ...common,
+    risk: "normal",
+    scope: "read",
+    input: Path,
+    output: z.array(Entry),
+  }),
+  historyRead: descriptor({
+    name: "history.read",
+    title: "历史版本内容",
+    description: "历史版本内容",
+    ...common,
+    risk: "high",
+    scope: "read",
+    input: Path.extend({ entryId: z.string() }),
+    output: z.object({ text: z.string() }),
+  }),
   historyCheckpoint: descriptor({
     name: "history.checkpoint",
     title: "创建文件检查点",
@@ -50,7 +93,11 @@ export const versioningTools = {
     risk: "normal",
     scope: "read",
     input: z.object({}),
-    output: Status.extend({ isRepo: z.boolean(), installed: z.boolean().default(true), repository: Repository.optional() }),
+    output: Status.extend({
+      isRepo: z.boolean(),
+      installed: z.boolean().default(true),
+      repository: Repository.optional(),
+    }),
   }),
   gitInit: descriptor({
     name: "git.init",
@@ -74,7 +121,16 @@ export const versioningTools = {
     input: z.object({ request: gitHistoryRequest }),
     output: gitHistoryResponse,
   }),
-  gitLog: descriptor({ name: "git.log", title: "Git 提交历史", description: "Git 提交历史", ...common, risk: "normal", scope: "read", input: z.object({ limit: z.number().int().min(1).max(500).default(50) }), output: z.array(Commit) }),
+  gitLog: descriptor({
+    name: "git.log",
+    title: "Git 提交历史",
+    description: "Git 提交历史",
+    ...common,
+    risk: "normal",
+    scope: "read",
+    input: z.object({ limit: z.number().int().min(1).max(500).default(50) }),
+    output: z.array(Commit),
+  }),
   gitDiff: descriptor({
     name: "git.diff",
     title: "Git 差异",
@@ -126,7 +182,10 @@ export const versioningTools = {
     risk: "normal",
     scope: "read",
     input: z.object({}),
-    output: SyncConfigSchema.extend({ revision: z.string().optional(), periodics: z.object({ pull: PlanDetailSchema.nullable(), sync: PlanDetailSchema.nullable() }).optional() }),
+    output: SyncConfigSchema.extend({
+      revision: z.string().optional(),
+      periodics: z.object({ pull: PlanDetailSchema.nullable(), sync: PlanDetailSchema.nullable() }).optional(),
+    }),
   }),
   syncAuthGet: descriptor({
     name: "sync.auth.get",
@@ -159,7 +218,10 @@ export const versioningTools = {
     risk: "high",
     ...durableExternal,
     scope: "admin",
-    input: SyncConfigPatch.extend({ expectedRevision: z.string().optional(), expectedPlans: z.strictObject({ pull: z.string().nullable(), sync: z.string().nullable() }).optional() }),
+    input: SyncConfigPatch.extend({
+      expectedRevision: z.string().optional(),
+      expectedPlans: z.strictObject({ pull: z.string().nullable(), sync: z.string().nullable() }).optional(),
+    }),
     output: SyncConfigSchema.extend({ revision: z.string().optional() }),
   }),
   syncPreview: descriptor({
@@ -172,7 +234,14 @@ export const versioningTools = {
     scope: "execute",
     timeoutMs: 120_000,
     input: z.object({ expected: SyncTarget.optional() }),
-    output: z.object({ push: z.array(z.string()), skipped: z.array(z.object({ path: z.string(), reason: z.string() })), pull: z.array(z.string()), ahead: z.number(), behind: z.number(), comparison: SyncComparison }),
+    output: z.object({
+      push: z.array(z.string()),
+      skipped: z.array(z.object({ path: z.string(), reason: z.string() })),
+      pull: z.array(z.string()),
+      ahead: z.number(),
+      behind: z.number(),
+      comparison: SyncComparison,
+    }),
   }),
   syncPreviewFile: descriptor({
     ...common,
@@ -216,7 +285,14 @@ export const versioningTools = {
           createdAt: z.string(),
           localHead: z.string(),
           remoteHead: z.string(),
-          files: z.array(z.object({ path: z.string(), kind: z.enum(["blocks", "whole", "unknown"]), blocks: z.number(), reason: z.string().optional() })),
+          files: z.array(
+            z.object({
+              path: z.string(),
+              kind: z.enum(["blocks", "whole", "unknown"]),
+              blocks: z.number(),
+              reason: z.string().optional(),
+            }),
+          ),
         })
         .nullable(),
     }),
@@ -229,7 +305,10 @@ export const versioningTools = {
     risk: "high",
     scope: "read",
     input: Path.extend({ expected: ConflictTarget.optional() }),
-    output: z.union([z.object({ path: z.string(), kind: z.literal("blocks"), segments: z.array(Seg) }), z.object({ path: z.string(), kind: z.literal("whole"), reason: z.string(), ours: Side, theirs: Side })]),
+    output: z.union([
+      z.object({ path: z.string(), kind: z.literal("blocks"), segments: z.array(Seg) }),
+      z.object({ path: z.string(), kind: z.literal("whole"), reason: z.string(), ours: Side, theirs: Side }),
+    ]),
   }),
   conflictsResolve: descriptor({
     name: "conflicts.resolve",
@@ -243,7 +322,14 @@ export const versioningTools = {
     input: z.object({
       sessionId: z.string(),
       expected: ConflictTarget.optional(),
-      resolutions: z.array(z.union([z.object({ path: z.string(), blocks: z.array(Choice) }), z.object({ path: z.string(), whole: z.enum(["ours", "theirs", "delete"]) })])).min(1),
+      resolutions: z
+        .array(
+          z.union([
+            z.object({ path: z.string(), blocks: z.array(Choice) }),
+            z.object({ path: z.string(), whole: z.enum(["ours", "theirs", "delete"]) }),
+          ]),
+        )
+        .min(1),
     }),
     output: z.object({ commit: z.string(), pushed: z.boolean(), syncError: z.string().optional() }),
   }),
@@ -270,7 +356,14 @@ export const versioningTools = {
       name: z.string(),
       detail: z.string(),
       pausedReason: z.enum(["conflict", "auth-failed"]).nullable(),
-      authPause: z.object({ source: z.literal("versioning"), target: z.string(), revision: z.uuidv4().nullable(), reason: z.string() }).optional(),
+      authPause: z
+        .object({
+          source: z.literal("versioning"),
+          target: z.string(),
+          revision: z.uuidv4().nullable(),
+          reason: z.string(),
+        })
+        .optional(),
     }),
   }),
 };

@@ -54,7 +54,10 @@ export class PendingHistory {
       if (!this.history.supportsPath(file)) return;
       const stat = statSync(this.files.abs(file), { throwIfNoEntry: false });
       if (saved === undefined && (!stat?.isFile() || stat.size > HISTORY_MAX_BYTES)) return;
-      const bytes = saved === undefined ? readAsset(this.files.root, file, 0, HISTORY_MAX_BYTES, undefined, HISTORY_MAX_BYTES).bytes : Buffer.from(saved);
+      const bytes =
+        saved === undefined
+          ? readAsset(this.files.root, file, 0, HISTORY_MAX_BYTES, undefined, HISTORY_MAX_BYTES).bytes
+          : Buffer.from(saved);
       if (bytes.length > HISTORY_MAX_BYTES || !this.history.canRecord(file, bytes)) return;
       const version = versionOf(bytes);
       const executable = !!stat && (stat.mode & 0o100) !== 0;
@@ -98,7 +101,9 @@ export class PendingHistory {
       await slot?.processing;
       const file = this.files.read(`${this.directory}/${pathKey(relative)}.json`);
       const rows = file ? journal.parse(JSON.parse(file.bytes.toString("utf8"))).rows : [];
-      const retained = paths.has(relative) ? [] : rows.filter(({ bytes }) => !sensitive(Buffer.from(bytes, "base64").toString("utf8")));
+      const retained = paths.has(relative)
+        ? []
+        : rows.filter(({ bytes }) => !sensitive(Buffer.from(bytes, "base64").toString("utf8")));
       this.persist(relative, retained);
       if (slot) {
         slot.rows = retained;
@@ -126,7 +131,11 @@ export class PendingHistory {
     mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
     const temporary = `${file}.${randomUUID()}.tmp`;
     try {
-      writeFileSync(temporary, JSON.stringify({ format: 1, path: rel, rows }), { flag: "wx", mode: 0o600, flush: true });
+      writeFileSync(temporary, JSON.stringify({ format: 1, path: rel, rows }), {
+        flag: "wx",
+        mode: 0o600,
+        flush: true,
+      });
       renameSync(temporary, file);
     } finally {
       rmSync(temporary, { force: true });
@@ -146,7 +155,8 @@ export class PendingHistory {
       try {
         const recovered = journal.parse(JSON.parse(readFileSync(this.files.abs(`${this.directory}/${name}`), "utf8")));
         const rel = normalizeRelPath(recovered.path);
-        if (!this.history.supportsPath(rel) || name !== `${pathKey(rel)}.json`) throw new Error("Invalid history journal identity");
+        if (!this.history.supportsPath(rel) || name !== `${pathKey(rel)}.json`)
+          throw new Error("Invalid history journal identity");
         const rows = recovered.rows.filter(({ bytes }) => this.history.canRecord(rel, Buffer.from(bytes, "base64")));
         if (rows.length !== recovered.rows.length) this.persist(rel, rows);
         if (!rows.length) continue;
@@ -187,8 +197,16 @@ export class PendingHistory {
           slot.dirty = false;
         }
         const bytes = Buffer.from(current.bytes, "base64");
-        if (bytes.length > HISTORY_MAX_BYTES || versionOf(bytes) !== current.version) throw new Error("Invalid history revision");
-        await this.history.recordRevision(rel, bytes, current.executable, current.source, current.id, slot.recover.has(current.id));
+        if (bytes.length > HISTORY_MAX_BYTES || versionOf(bytes) !== current.version)
+          throw new Error("Invalid history revision");
+        await this.history.recordRevision(
+          rel,
+          bytes,
+          current.executable,
+          current.source,
+          current.id,
+          slot.recover.has(current.id),
+        );
         const rows = slot.rows.slice(1);
         this.persist(rel, rows);
         slot.rows = rows;

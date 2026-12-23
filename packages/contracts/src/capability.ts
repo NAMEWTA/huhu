@@ -45,8 +45,10 @@ export const ENGINE_PORT_CONFLICT_EXIT = 4;
 // 端口 0 仍可交给系统分配。已分配端口按 Fetch 的 HTTP(S) 限制检查。
 // https://fetch.spec.whatwg.org/#port-blocking
 const blockedHttpPorts = new Set([
-  1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102, 103, 104, 109, 110, 111, 113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179, 389, 427, 465, 512, 513, 514, 515, 526, 530, 531, 532, 540,
-  548, 554, 556, 563, 587, 601, 636, 989, 990, 993, 995, 1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080,
+  1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102, 103, 104, 109, 110,
+  111, 113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179, 389, 427, 465, 512, 513, 514, 515, 526, 530, 531, 532,
+  540, 548, 554, 556, 563, 587, 601, 636, 989, 990, 993, 995, 1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061,
+  6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080,
 ]);
 
 export const isBlockedHttpPort = (port: number): boolean => blockedHttpPorts.has(port);
@@ -116,8 +118,17 @@ export const ToolAccessFileSchema = z.strictObject({
   resources: ToolAccessResourcesSchema.optional(),
 });
 export const ToolAccessSnapshotSchema = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("ready"), revision: ToolAccessRevisionSchema, choices: ToolAccessChoicesSchema, resources: ToolAccessResourcesSchema.optional() }),
-  z.object({ state: z.literal("error"), reason: z.enum(["missing", "unreadable", "invalid-format"]), message: z.string() }),
+  z.object({
+    state: z.literal("ready"),
+    revision: ToolAccessRevisionSchema,
+    choices: ToolAccessChoicesSchema,
+    resources: ToolAccessResourcesSchema.optional(),
+  }),
+  z.object({
+    state: z.literal("error"),
+    reason: z.enum(["missing", "unreadable", "invalid-format"]),
+    message: z.string(),
+  }),
 ]);
 export type ToolAccessSnapshot = z.infer<typeof ToolAccessSnapshotSchema>;
 
@@ -140,7 +151,14 @@ export const CapabilityCatalogEntrySchema = z.object({
 });
 export type CapabilityCatalogEntry = z.infer<typeof CapabilityCatalogEntrySchema>;
 
-export const CapabilityDiscoveryEntrySchema = CapabilityCatalogEntrySchema.pick({ name: true, plugin: true, input: true, output: true, title: true, description: true }).extend({
+export const CapabilityDiscoveryEntrySchema = CapabilityCatalogEntrySchema.pick({
+  name: true,
+  plugin: true,
+  input: true,
+  output: true,
+  title: true,
+  description: true,
+}).extend({
   scope: z.enum(CAPABILITY_SCOPES),
   durableIntent: z.literal(true).optional(),
   intentRequired: z.literal(true).optional(),
@@ -152,7 +170,10 @@ export const CapabilityIntentKeySchema = z
   .min(8)
   .max(128)
   .regex(/^[A-Za-z0-9._-]+$/);
-export const CapabilityOperationLookupSchema = z.union([z.strictObject({ operationId: z.uuidv4() }), z.strictObject({ capability: z.string().min(1).max(128), intentKey: CapabilityIntentKeySchema })]);
+export const CapabilityOperationLookupSchema = z.union([
+  z.strictObject({ operationId: z.uuidv4() }),
+  z.strictObject({ capability: z.string().min(1).max(128), intentKey: CapabilityIntentKeySchema }),
+]);
 export type CapabilityOperationLookup = z.infer<typeof CapabilityOperationLookupSchema>;
 
 export const CapabilityRequestSchema = z.object({
@@ -164,9 +185,14 @@ export const CapabilityRequestSchema = z.object({
 });
 export type CapabilityRequest = z.infer<typeof CapabilityRequestSchema>;
 
-export type CapabilityResult<T> = { ok: true; data: T; opId?: string | undefined } | { ok: false; error: z.infer<typeof HuhuErrorSchema> };
+export type CapabilityResult<T> =
+  | { ok: true; data: T; opId?: string | undefined }
+  | { ok: false; error: z.infer<typeof HuhuErrorSchema> };
 
-export const CapabilityResultSchema = z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), data: z.unknown(), opId: z.string().optional() }), z.object({ ok: z.literal(false), error: HuhuErrorSchema })]);
+export const CapabilityResultSchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), data: z.unknown(), opId: z.string().optional() }),
+  z.object({ ok: z.literal(false), error: HuhuErrorSchema }),
+]);
 
 /** 把 zod 模式导出为 JSON Schema，供 capabilities.list 与 MCP 使用。 */
 export function toJsonSchema(schema: z.ZodType, io: "input" | "output" = "input"): unknown {

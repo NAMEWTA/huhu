@@ -13,7 +13,10 @@ function result(envelope) {
 
 export function cliKnowledge({ vault, executable = "huhu", prefix = [] }) {
   async function invoke(args) {
-    const { stdout } = await run(executable, [...prefix, ...args, "--vault", vault, "--json"], { timeout: 15_000, maxBuffer: 512_000 }).catch((failure) => {
+    const { stdout } = await run(executable, [...prefix, ...args, "--vault", vault, "--json"], {
+      timeout: 15_000,
+      maxBuffer: 512_000,
+    }).catch((failure) => {
       if (typeof failure.stdout === "string" && failure.stdout.trim()) return { stdout: failure.stdout };
       throw new Error("HUHU_CLI_UNAVAILABLE");
     });
@@ -64,7 +67,8 @@ export async function mcpKnowledge({ url, token }) {
     async call(name, input) {
       if (!connected) throw new Error("HUHU_DISCONNECTED");
       const reply = await client.callTool({ name: name.replaceAll(".", "_"), arguments: input });
-      if (!reply.isError && reply.structuredContent && "data" in reply.structuredContent) return reply.structuredContent.data;
+      if (!reply.isError && reply.structuredContent && "data" in reply.structuredContent)
+        return reply.structuredContent.data;
       const error = reply.content?.find((part) => part.type === "text");
       let code;
       try {
@@ -93,26 +97,45 @@ async function confirmTools(bound, query) {
 const injectionKey = (ref, section) => JSON.stringify([ref, section ?? null]);
 
 // The server meters the session. The caller also caps the combined UTF-8 text sent for one question.
-async function selectPages(bound, snapshot, injected, { query, section, evidence, maxBytes = 4096 }, { scope, purpose = "recall" }) {
+async function selectPages(
+  bound,
+  snapshot,
+  injected,
+  { query, section, evidence, maxBytes = 4096 },
+  { scope, purpose = "recall" },
+) {
   if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) throw new Error("HUHU_INVALID_BUDGET");
   let remaining = Math.min(8000, maxBytes);
   const pages = [];
   const selected = new Set();
   function account(reply) {
-    if (reply.policyEpoch !== snapshot.policyEpoch || reply.deletionEpoch !== snapshot.deletionEpoch) throw new Error("HUHU_SESSION_CHANGED");
+    if (reply.policyEpoch !== snapshot.policyEpoch || reply.deletionEpoch !== snapshot.deletionEpoch)
+      throw new Error("HUHU_SESSION_CHANGED");
     remaining = Math.min(remaining, reply.budget.sessionLimit - reply.budget.sessionChars);
   }
   const { snapshotId, policyEpoch, deletionEpoch } = snapshot;
   const binding = { snapshotId, policyEpoch, deletionEpoch, purpose };
-  const search = await bound.call("knowledge.search", { query, ...(scope && { scope }), supplement: binding, view: "auto", limit: 5, budget: { maxBytes: remaining } });
+  const search = await bound.call("knowledge.search", {
+    query,
+    ...(scope && { scope }),
+    supplement: binding,
+    view: "auto",
+    limit: 5,
+    budget: { maxBytes: remaining },
+  });
   account(search);
   if (!search.queryId) throw new Error("HUHU_INVALID_KNOWLEDGE_HIT");
   const selection = { ...binding, queryId: search.queryId };
   let omitted = search.dropped;
   for (const hit of search.hits.slice(0, 5)) {
-    if (!["wiki", "memory"].includes(hit.contentKind) || !hit.ref || hit.historical) throw new Error("HUHU_INVALID_KNOWLEDGE_HIT");
+    if (!["wiki", "memory"].includes(hit.contentKind) || !hit.ref || hit.historical)
+      throw new Error("HUHU_INVALID_KNOWLEDGE_HIT");
     const requested = hit.contentKind === "wiki" && section ? section : undefined;
-    if (selected.has(hit.ref) || (!evidence && (injected.has(injectionKey(hit.ref)) || injected.has(injectionKey(hit.ref, requested))))) continue;
+    if (
+      selected.has(hit.ref) ||
+      (!evidence && (injected.has(injectionKey(hit.ref)) || injected.has(injectionKey(hit.ref, requested))))
+    )
+      continue;
     selected.add(hit.ref);
     if (remaining <= 0) {
       omitted++;
@@ -128,24 +151,37 @@ async function selectPages(bound, snapshot, injected, { query, section, evidence
       omitted++;
       continue;
     }
-    if (page.ref !== hit.ref || page.contentKind !== hit.contentKind || page.historical) throw new Error("HUHU_REFERENCE_CHANGED");
+    if (page.ref !== hit.ref || page.contentKind !== hit.contentKind || page.historical)
+      throw new Error("HUHU_REFERENCE_CHANGED");
     const bytes = Buffer.byteLength(page.content ?? "");
     if (!bytes || bytes > remaining) omitted++;
     else {
       remaining -= bytes;
       const { ref, content, time, freshness, coverage, sourceRefs, truncated } = page;
-      pages.push({ ref, ...(requested && { section: requested }), content, time, freshness, coverage, sourceRefs, truncated });
+      pages.push({
+        ref,
+        ...(requested && { section: requested }),
+        content,
+        time,
+        freshness,
+        coverage,
+        sourceRefs,
+        truncated,
+      });
     }
     account(page);
   }
   const { route, coverage, freshness } = search;
   const supplement = { route, coverage, freshness, pages, omitted };
   if (evidence) {
-    const ref = pages.flatMap((page) => page.sourceRefs).find((candidate) => /^huhu:\/\/knowledge\/(source|evidence)\//.test(candidate));
+    const ref = pages
+      .flatMap((page) => page.sourceRefs)
+      .find((candidate) => /^huhu:\/\/knowledge\/(source|evidence)\//.test(candidate));
     if (!ref || remaining <= 0) throw new Error("HUHU_EVIDENCE_UNAVAILABLE");
     const proof = await bound.call("knowledge.read", { ref, supplement: selection, budget: { maxBytes: remaining } });
     account(proof);
-    if (proof.ref !== ref || proof.historical || !proof.content || Buffer.byteLength(proof.content) > remaining) throw new Error("HUHU_EVIDENCE_UNAVAILABLE");
+    if (proof.ref !== ref || proof.historical || !proof.content || Buffer.byteLength(proof.content) > remaining)
+      throw new Error("HUHU_EVIDENCE_UNAVAILABLE");
     const { content, time, freshness, truncated } = proof;
     supplement.evidence = { ref, content, time, freshness, truncated };
   }
@@ -182,8 +218,19 @@ export function knowledgeSession({ clearDerived, context = { maxTokens: 512, max
   async function check(bound, value) {
     if (!value || !(Date.parse(value.expiresAt) > now())) return false;
     const { snapshotId, policyEpoch, deletionEpoch } = value;
-    const checked = await bound.call("knowledge.context.check", { snapshotId, policyEpoch, deletionEpoch, scope: request.scope, purpose: request.purpose });
-    return checked.valid === true && checked.policyEpoch === policyEpoch && checked.deletionEpoch === deletionEpoch && Date.parse(value.expiresAt) > now();
+    const checked = await bound.call("knowledge.context.check", {
+      snapshotId,
+      policyEpoch,
+      deletionEpoch,
+      scope: request.scope,
+      purpose: request.purpose,
+    });
+    return (
+      checked.valid === true &&
+      checked.policyEpoch === policyEpoch &&
+      checked.deletionEpoch === deletionEpoch &&
+      Date.parse(value.expiresAt) > now()
+    );
   }
 
   function forModel(startModel, options = {}) {
@@ -246,14 +293,19 @@ async function main() {
   const evidence = flags.includes("--evidence");
   const { HUHU_VAULT_PATH, HUHU_MCP_URL, HUHU_MCP_TOKEN, HUHU_CLI } = process.env;
   let source;
-  if (mode === "cli" && HUHU_VAULT_PATH) source = cliKnowledge({ vault: HUHU_VAULT_PATH, ...(HUHU_CLI && { executable: HUHU_CLI }) });
-  else if (mode === "mcp" && HUHU_MCP_URL && HUHU_MCP_TOKEN) source = await mcpKnowledge({ url: HUHU_MCP_URL, token: HUHU_MCP_TOKEN });
+  if (mode === "cli" && HUHU_VAULT_PATH)
+    source = cliKnowledge({ vault: HUHU_VAULT_PATH, ...(HUHU_CLI && { executable: HUHU_CLI }) });
+  else if (mode === "mcp" && HUHU_MCP_URL && HUHU_MCP_TOKEN)
+    source = await mcpKnowledge({ url: HUHU_MCP_URL, token: HUHU_MCP_TOKEN });
   else throw new Error("Use cli with HUHU_VAULT_PATH, or mcp with HUHU_MCP_URL and HUHU_MCP_TOKEN");
 
   const session = knowledgeSession({ clearDerived() {} });
   session.bind(source);
   try {
-    const output = await session.forModel((snapshot, supplement, contractVersion) => ({ contractVersion, snapshot, supplement }), { query, section, evidence });
+    const output = await session.forModel(
+      (snapshot, supplement, contractVersion) => ({ contractVersion, snapshot, supplement }),
+      { query, section, evidence },
+    );
     process.stdout.write(JSON.stringify(output, null, 2) + "\n");
   } finally {
     session.disconnect();

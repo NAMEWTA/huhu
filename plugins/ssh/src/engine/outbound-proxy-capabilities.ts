@@ -1,7 +1,14 @@
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { errors } from "@huhu/contracts";
 import { z } from "zod";
-import { OutboundProxySummary, ProxyProfile, ProxyProfileRevision, ProxyRouting, SaveProxyProfile, SetDefaultProxy } from "../shared/outbound-proxy.js";
+import {
+  OutboundProxySummary,
+  ProxyProfile,
+  ProxyProfileRevision,
+  ProxyRouting,
+  SaveProxyProfile,
+  SetDefaultProxy,
+} from "../shared/outbound-proxy.js";
 import { OwnedHostId } from "./auth-profile.js";
 import type { HostConfigurations } from "./host-configurations.js";
 import { effectiveOutboundProxy, summarizeOutboundProxy, type OutboundProxies } from "./outbound-proxies.js";
@@ -64,9 +71,15 @@ export const sshOutboundProxyDescriptors = {
   }),
 };
 
-export function registerOutboundProxies(api: HuhuApi, proxies: OutboundProxies, hosts: HostConfigurations, device?: DeviceProxies): void {
+export function registerOutboundProxies(
+  api: HuhuApi,
+  proxies: OutboundProxies,
+  hosts: HostConfigurations,
+  device?: DeviceProxies,
+): void {
   const descriptors = sshOutboundProxyDescriptors;
-  const changed = () => api.events.publish("entity.changed", { kind: "ssh-outbound-proxy", id: "outbound", op: "updated" });
+  const changed = () =>
+    api.events.publish("entity.changed", { kind: "ssh-outbound-proxy", id: "outbound", op: "updated" });
   api.defineCapability(
     bindCapability(descriptors.outboundProxiesPreview, ({ caller }, { hostId }) => {
       const [host] = readPortableHosts(api.vault.files, new Set([hostId]));

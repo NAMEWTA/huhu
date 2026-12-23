@@ -27,7 +27,13 @@ test("explicit loopback accepts same-source reads but cannot redirect posts or c
       expect(visits.splice(0)).toEqual(["/start", "/next", "/ok"]);
       await expect(sourceFetch(source, purpose, source, { method: "POST", body: "private" })).rejects.toThrow();
       expect(visits.splice(0)).toEqual(["/start"]);
-      for (destination of ["http://10.1.0.1/", "http://127.0.0.1:1/", "https://example.invalid/", "file:///bad", "http://169.254.169.254/"]) {
+      for (destination of [
+        "http://10.1.0.1/",
+        "http://127.0.0.1:1/",
+        "https://example.invalid/",
+        "file:///bad",
+        "http://169.254.169.254/",
+      ]) {
         await expect(sourceFetch(source, purpose, source)).rejects.toThrow("许可");
         expect(visits.splice(0)).toEqual(["/start", "/next"]);
       }
@@ -41,7 +47,14 @@ test("explicit loopback accepts same-source reads but cannot redirect posts or c
 
 test("public origins reject mixed DNS answers, local aliases and alternate SSE send endpoints", async () => {
   const source = new URL("https://cloud.invalid/mcp");
-  for (const value of ["https://localhost/", "https://127.1/", "https://[::ffff:127.0.0.1]/", "https://[fd00::1]/", "https://[fe80::1]/", "http://cloud.invalid/"]) {
+  for (const value of [
+    "https://localhost/",
+    "https://127.1/",
+    "https://[::ffff:127.0.0.1]/",
+    "https://[fd00::1]/",
+    "https://[fe80::1]/",
+    "http://cloud.invalid/",
+  ]) {
     expect(() => assertTarget(source, new URL(value), "oauth")).toThrow();
   }
   expect(() => assertTarget(source, new URL("https://other.invalid/send"), "sse")).toThrow();
@@ -113,7 +126,9 @@ test("the validated address is dialled, then a changed DNS answer on the same or
 
 const localPrivate = Object.values(networkInterfaces())
   .flat()
-  .find((row) => row?.family === "IPv4" && /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(row.address))?.address;
+  .find(
+    (row) => row?.family === "IPv4" && /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(row.address),
+  )?.address;
 test.runIf(localPrivate)("an explicit private IPv4 source reaches its own local test listener", async () => {
   const server = createServer((req, res) => res.end(req.socket.localAddress));
   server.listen(0, localPrivate);

@@ -33,7 +33,11 @@ export interface CoreHello {
   framed: boolean;
 }
 
-export function verifyCoreHello(value: unknown, methods: readonly string[] = [], features: readonly string[] = []): CoreHello {
+export function verifyCoreHello(
+  value: unknown,
+  methods: readonly string[] = [],
+  features: readonly string[] = [],
+): CoreHello {
   const hello = value as Partial<CoreHello> | null;
   const advertisedMethods = hello?.methods;
   const advertisedFeatures = hello?.features;
@@ -114,7 +118,8 @@ export class HerdrClient {
         s.on("close", () => {
           if (this.socket !== s) return;
           this.socket = null;
-          for (const p of this.pending.values()) p.reject(new HuhuError("HERDR_UNAVAILABLE", "与 Herdr Core 的连接已断开"));
+          for (const p of this.pending.values())
+            p.reject(new HuhuError("HERDR_UNAVAILABLE", "与 Herdr Core 的连接已断开"));
           this.clearPlainLine();
           this.framed = false;
           this.decoder = new FrameDecoder();
@@ -198,7 +203,13 @@ export class HerdrClient {
   }
 
   private onMessage(line: string): void {
-    let msg: { id?: number; result?: unknown; error?: RpcError; method?: string; params?: { seq: number; type: string; terminal?: string; data?: unknown } };
+    let msg: {
+      id?: number;
+      result?: unknown;
+      error?: RpcError;
+      method?: string;
+      params?: { seq: number; type: string; terminal?: string; data?: unknown };
+    };
     try {
       msg = JSON.parse(line);
     } catch {
@@ -226,7 +237,12 @@ export class HerdrClient {
     return this.request(method, params, signal, false);
   }
 
-  private request<T>(method: string, params: unknown, signal: AbortSignal | undefined, switchToFramed: boolean): Promise<T> {
+  private request<T>(
+    method: string,
+    params: unknown,
+    signal: AbortSignal | undefined,
+    switchToFramed: boolean,
+  ): Promise<T> {
     if (signal?.aborted) return Promise.reject(signal.reason);
     const s = this.socket;
     if (!s) return Promise.reject(new HuhuError("HERDR_UNAVAILABLE", "尚未连接 Herdr Core"));
@@ -243,7 +259,10 @@ export class HerdrClient {
         reject(error);
       };
       const onAbort = () => fail(signal?.reason);
-      const timer = setTimeout(() => fail(new HuhuError("HERDR_UNAVAILABLE", `Herdr 调用超时：${method}`)), this.o.timeoutMs ?? 10_000);
+      const timer = setTimeout(
+        () => fail(new HuhuError("HERDR_UNAVAILABLE", `Herdr 调用超时：${method}`)),
+        this.o.timeoutMs ?? 10_000,
+      );
       this.pending.set(id, {
         switchToFramed,
         resolve: (value) => {
@@ -264,7 +283,11 @@ export class HerdrClient {
 
   /** 切换到 framed 模式（attach 需要）。 */
   async hello(signal?: AbortSignal, features: string[] = []): Promise<CoreHello> {
-    return verifyCoreHello(await this.request("hello", { generation: 1, framed: true, features }, signal, true), [], ["framed"]);
+    return verifyCoreHello(
+      await this.request("hello", { generation: 1, framed: true, features }, signal, true),
+      [],
+      ["framed"],
+    );
   }
 
   onStream(channel: number, fn: (f: Frame) => void): () => void {
@@ -329,8 +352,19 @@ export async function attachTerminal(
     const hello = await c.hello(o.signal);
     verifyCoreHello(hello, ["terminal.attach"], ["attach"]);
     await o.verify?.(c, hello);
-    r = await c.call<typeof r>("terminal.attach", { terminal: o.terminal, cols: o.cols, rows: o.rows, ...(o.observe ? { observe: true } : {}), ...(o.history ? { history: o.history } : {}) }, o.signal);
-    if (!Number.isSafeInteger(r?.channel) || r.channel <= 0) throw new HuhuError("HERDR_UNAVAILABLE", "Herdr Core 返回无效的终端通道");
+    r = await c.call<typeof r>(
+      "terminal.attach",
+      {
+        terminal: o.terminal,
+        cols: o.cols,
+        rows: o.rows,
+        ...(o.observe ? { observe: true } : {}),
+        ...(o.history ? { history: o.history } : {}),
+      },
+      o.signal,
+    );
+    if (!Number.isSafeInteger(r?.channel) || r.channel <= 0)
+      throw new HuhuError("HERDR_UNAVAILABLE", "Herdr Core 返回无效的终端通道");
     o.verifyTerminal?.(r.terminal);
   } catch (e) {
     c.close(); // attach 失败：不留下泄漏的 socket
@@ -400,7 +434,8 @@ export async function attachTerminal(
       if (!closed && !o.observe) c.sendFrame({ channel: r.channel, kind: FrameKind.DATA, payload: b });
     },
     resize: (cols, rows) => {
-      if (!closed && !o.observe) c.sendFrame({ channel: r.channel, kind: FrameKind.RESIZE, payload: resizeFrame(0, cols, rows).subarray(9) });
+      if (!closed && !o.observe)
+        c.sendFrame({ channel: r.channel, kind: FrameKind.RESIZE, payload: resizeFrame(0, cols, rows).subarray(9) });
     },
     close: () => {
       if (!closed) {
@@ -451,11 +486,21 @@ export async function subscribeEvents(
       o.onEvent(event);
     }
   };
-  const c = new HerdrClient({ endpoint, timeoutMs: 10_000, onEvent, onNotify: (m) => m === "missed" && lost("missed"), onClose: () => lost("closed") });
+  const c = new HerdrClient({
+    endpoint,
+    timeoutMs: 10_000,
+    onEvent,
+    onNotify: (m) => m === "missed" && lost("missed"),
+    onClose: () => lost("closed"),
+  });
   try {
     await c.connect();
-    const snapshot = await c.call<EventSubscription["snapshot"]>("events.subscribe", o.labels ? { labels: o.labels } : {});
-    if (!Number.isSafeInteger(snapshot?.seq) || !Array.isArray(snapshot.terminals)) throw new HuhuError("HERDR_UNAVAILABLE", "Herdr Core 返回无效的订阅快照");
+    const snapshot = await c.call<EventSubscription["snapshot"]>(
+      "events.subscribe",
+      o.labels ? { labels: o.labels } : {},
+    );
+    if (!Number.isSafeInteger(snapshot?.seq) || !Array.isArray(snapshot.terminals))
+      throw new HuhuError("HERDR_UNAVAILABLE", "Herdr Core 返回无效的订阅快照");
     await o.onSnapshot?.(snapshot);
     seq = snapshot.seq;
     for (const event of early.splice(0)) onEvent(event);

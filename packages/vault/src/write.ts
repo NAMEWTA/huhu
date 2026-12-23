@@ -1,5 +1,22 @@
 import { createHash, randomUUID } from "node:crypto";
-import fs, { type BigIntStats, closeSync, existsSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import fs, {
+  type BigIntStats,
+  closeSync,
+  existsSync,
+  fstatSync,
+  fsyncSync,
+  linkSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { open, rm, type FileHandle } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -30,7 +47,9 @@ export interface WriteOptions {
 }
 
 /** File birth time also guards against reuse of a previously released inode. */
-export function publicationIdentity(info: Parameters<typeof filesystemIdentity>[0] & { birthtimeNs: bigint }): string | null {
+export function publicationIdentity(
+  info: Parameters<typeof filesystemIdentity>[0] & { birthtimeNs: bigint },
+): string | null {
   const file = filesystemIdentity(info);
   return file && info.birthtimeNs > 0n ? `${file}:${info.birthtimeNs}` : null;
 }
@@ -47,7 +66,12 @@ export interface OperationScope {
   forward(): void;
   compensate(): void;
   checkLost(): void;
-  write(rel: string, bytes: Uint8Array, options: WriteOptions, transaction: TransactionWrite): Promise<{ version: string }>;
+  write(
+    rel: string,
+    bytes: Uint8Array,
+    options: WriteOptions,
+    transaction: TransactionWrite,
+  ): Promise<{ version: string }>;
 }
 
 interface OperationWork<T> {
@@ -268,7 +292,12 @@ export class VaultFiles {
   }
 
   /** @internal Reserve the official log and all business paths together. */
-  async withOperation<T>(opId: string, logPath: string, paths: readonly string[], work: OperationWork<Promise<T>>): Promise<T> {
+  async withOperation<T>(
+    opId: string,
+    logPath: string,
+    paths: readonly string[],
+    work: OperationWork<Promise<T>>,
+  ): Promise<T> {
     const members = new Set(paths.map((rel) => this.abs(rel)));
     const operation = this.scope(opId, members, work);
     return this.reserve([path.resolve(logPath), ...members], async () => {
@@ -337,11 +366,18 @@ export class VaultFiles {
       if (this.exists(rel)) throw errors.nameConflict(rel);
     } else if (expectedVersion !== undefined) {
       const current = this.currentVersion(rel);
-      if (current !== expectedVersion) throw current === null ? errors.notFound(`文件不存在：${rel}`) : errors.versionConflict(current);
+      if (current !== expectedVersion)
+        throw current === null ? errors.notFound(`文件不存在：${rel}`) : errors.versionConflict(current);
     }
   }
 
-  private async writeChecked(rel: string, bytes: Buffer, options: WriteOptions, check: () => void, transaction?: TransactionWrite): Promise<{ version: string }> {
+  private async writeChecked(
+    rel: string,
+    bytes: Buffer,
+    options: WriteOptions,
+    check: () => void,
+    transaction?: TransactionWrite,
+  ): Promise<{ version: string }> {
     check();
     const steps = this.stageWrite(rel, bytes, options, check, transaction);
     let result = steps.next();
@@ -360,7 +396,13 @@ export class VaultFiles {
 
   // A fenced create runs from authorization through publication in one turn.
   // The asynchronous driver sends failures back into this same close/finally.
-  private *stageWrite(rel: string, bytes: Buffer, { expectedVersion, beforeCommit }: WriteOptions, check: () => void, transaction?: TransactionWrite): Generator<Promise<unknown>, { version: string }, unknown> {
+  private *stageWrite(
+    rel: string,
+    bytes: Buffer,
+    { expectedVersion, beforeCommit }: WriteOptions,
+    check: () => void,
+    transaction?: TransactionWrite,
+  ): Generator<Promise<unknown>, { version: string }, unknown> {
     const create = expectedVersion === null;
     const sync = create && !!beforeCommit;
     const authorize = () => {
@@ -394,7 +436,10 @@ export class VaultFiles {
       const file = sync ? openSync(stage, "wx") : ((yield open(stage, "wx", previous?.mode)) as FileHandle);
       try {
         check();
-        const stat = typeof file === "number" ? fstatSync(file, { bigint: true }) : ((yield file.stat({ bigint: true })) as BigIntStats);
+        const stat =
+          typeof file === "number"
+            ? fstatSync(file, { bigint: true })
+            : ((yield file.stat({ bigint: true })) as BigIntStats);
         check();
         const identity = publicationIdentity(stat);
         if (!identity || !stat.isFile() || stat.nlink !== 1n) throw errors.invalidInput("无法核验暂存文件身份");
@@ -442,7 +487,12 @@ export class VaultFiles {
       const validate = () => {
         this.checkVersion(rel, expectedVersion);
         const current = this.abs(rel);
-        if ((!create && existsSync(current) ? replacementPath(current) : current) !== target || replacementPath(path.dirname(target)) !== directory || !matchesStage(evidence!) || !readFileSync(stage).equals(bytes))
+        if (
+          (!create && existsSync(current) ? replacementPath(current) : current) !== target ||
+          replacementPath(path.dirname(target)) !== directory ||
+          !matchesStage(evidence!) ||
+          !readFileSync(stage).equals(bytes)
+        )
           throw errors.versionConflict(expectedVersion ?? "");
         check();
       };

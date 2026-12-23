@@ -34,18 +34,40 @@ test("books and selection survive reopen and disable; another Vault and read-onl
   await first.plugins.disable("ledger");
   expect((await first.invoke("ledger.books.list")).ok).toBe(false);
   expect(await first.plugins.enable("ledger")).toBe("active");
-  expect(await first.call<BookList>("ledger.books.list")).toEqual({ books: [a, b], activeBookId: a.id, readOnly: false });
+  expect(await first.call<BookList>("ledger.books.list")).toEqual({
+    books: [a, b],
+    activeBookId: a.id,
+    readOnly: false,
+  });
   await first.close();
 
   const unrelated = await engine(directory());
-  expect(await unrelated.call<BookList>("ledger.books.list")).toEqual({ books: [], activeBookId: null, readOnly: false });
+  expect(await unrelated.call<BookList>("ledger.books.list")).toEqual({
+    books: [],
+    activeBookId: null,
+    readOnly: false,
+  });
   const reopened = await engine(root);
-  expect(await reopened.call<BookList>("ledger.books.list")).toEqual({ books: [a, b], activeBookId: a.id, readOnly: false });
+  expect(await reopened.call<BookList>("ledger.books.list")).toEqual({
+    books: [a, b],
+    activeBookId: a.id,
+    readOnly: false,
+  });
   await reopened.close();
   const reader = await engine(root, true);
-  expect(await reader.call<BookList>("ledger.books.list")).toEqual({ books: [a, b], activeBookId: a.id, readOnly: true });
-  expect(await reader.invoke("ledger.books.open", { bookId: b.id })).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
-  expect(await reader.invoke("ledger.books.create", input("拒绝"))).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
+  expect(await reader.call<BookList>("ledger.books.list")).toEqual({
+    books: [a, b],
+    activeBookId: a.id,
+    readOnly: true,
+  });
+  expect(await reader.invoke("ledger.books.open", { bookId: b.id })).toMatchObject({
+    ok: false,
+    error: { code: "READ_ONLY_VAULT" },
+  });
+  expect(await reader.invoke("ledger.books.create", input("拒绝"))).toMatchObject({
+    ok: false,
+    error: { code: "READ_ONLY_VAULT" },
+  });
 });
 
 test("archive preserves history; removal requires the preview revision and the current name", async () => {
@@ -55,10 +77,18 @@ test("archive preserves history; removal requires the preview revision and the c
   expect(started).toEqual({ book, accounts: 1, records: 0, attachments: 0 });
   const archived = await session.call<Book>("ledger.books.archive", version(book));
   expect(archived.status).toBe("archived");
-  expect(await session.invoke("ledger.books.remove", { ...version(book), confirmedName: "历史" })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  expect(await session.invoke("ledger.books.remove", { ...version(book), confirmedName: "历史" })).toMatchObject({
+    ok: false,
+    error: { code: "VERSION_CONFLICT" },
+  });
   const active = await session.call<Book>("ledger.books.restore", version(archived));
   const updated = await session.call<Book>("ledger.books.update", { ...version(active), name: "已更名" });
-  expect(await session.invoke("ledger.books.remove", { ...version(updated), confirmedName: "历史" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-  expect(await session.call("ledger.books.remove", { ...version(updated), confirmedName: "已更名" })).toEqual({ ok: true });
+  expect(await session.invoke("ledger.books.remove", { ...version(updated), confirmedName: "历史" })).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_INPUT" },
+  });
+  expect(await session.call("ledger.books.remove", { ...version(updated), confirmedName: "已更名" })).toEqual({
+    ok: true,
+  });
   expect(await session.call<BookList>("ledger.books.list")).toEqual({ books: [], activeBookId: null, readOnly: false });
 });

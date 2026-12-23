@@ -7,14 +7,24 @@ import type { SessionsService } from "./sessions.js";
 import type { InputOwnership } from "./input-ownership.js";
 import type { HcMachines } from "./hc-machines.js";
 
-export type TerminalBridge = (sessionId: string, ws: WebSocket, opts: { cols: number; rows: number; observe: boolean }) => Promise<boolean>;
+export type TerminalBridge = (
+  sessionId: string,
+  ws: WebSocket,
+  opts: { cols: number; rows: number; observe: boolean },
+) => Promise<boolean>;
 export type SessionTerminalBridge = (...args: [...Parameters<TerminalBridge>, signal: AbortSignal]) => Promise<boolean>;
 
 function floodStage() {
   const marker = Buffer.from("FLOOD-DONE-42-10485760");
   const overlap = marker.length - 1;
   let suffix = Buffer.alloc(0);
-  const stats = { frames: 0, bytes: 0, firstAt: null as number | null, lastAt: null as number | null, tailAt: null as number | null };
+  const stats = {
+    frames: 0,
+    bytes: 0,
+    firstAt: null as number | null,
+    lastAt: null as number | null,
+    tailAt: null as number | null,
+  };
   return {
     stats,
     record(payload: Buffer, at: number): number | undefined {
@@ -46,7 +56,9 @@ function observeFloodBridge(sessionId: string) {
   let closed = false;
   const emit = (event: string, at = Date.now()) => {
     lastLogAt = at;
-    process.stderr.write(`\n[huhu-terminal-flood-bridge] ${JSON.stringify({ sessionId, connectionId, event, at, core: core.stats, credit, sent: sent.stats, completed })}\n`);
+    process.stderr.write(
+      `\n[huhu-terminal-flood-bridge] ${JSON.stringify({ sessionId, connectionId, event, at, core: core.stats, credit, sent: sent.stats, completed })}\n`,
+    );
   };
   const checkpoint = (at: number) => {
     if (at - lastLogAt >= 1_000) emit("progress", at);
@@ -118,9 +130,17 @@ function relayLost(machine: string): (bytes: Buffer) => boolean {
 }
 
 type RemoteTerminal = Awaited<ReturnType<HcMachines["terminal"]>>;
-const remoteControl = new WeakMap<HcMachines, (terminal: RemoteTerminal, controlId: string | undefined, allowUnclaimed: boolean) => boolean>();
+const remoteControl = new WeakMap<
+  HcMachines,
+  (terminal: RemoteTerminal, controlId: string | undefined, allowUnclaimed: boolean) => boolean
+>();
 
-export function hasRemoteTerminalControl(machines: HcMachines, terminal: RemoteTerminal, controlId: string | undefined, allowUnclaimed = false) {
+export function hasRemoteTerminalControl(
+  machines: HcMachines,
+  terminal: RemoteTerminal,
+  controlId: string | undefined,
+  allowUnclaimed = false,
+) {
   return remoteControl.get(machines)?.(terminal, controlId, allowUnclaimed) === true;
 }
 
@@ -130,13 +150,25 @@ export function hasRemoteTerminalControl(machines: HcMachines, terminal: RemoteT
  * 客户端 → 服务端：二进制 = 键盘输入；文本 JSON `{type:"resize",cols,rows}`。
  * 关闭 WebSocket 只是 detach，进程继续运行（可从历史重新打开同一个终端）。
  */
-export function createTerminalBridge(d: { sessions: SessionsService; core: HerdrCore; machines?: HcMachines; ownership?: InputOwnership; signal?: AbortSignal }): TerminalBridge & { attachForSession: SessionTerminalBridge } {
+export function createTerminalBridge(d: {
+  sessions: SessionsService;
+  core: HerdrCore;
+  machines?: HcMachines;
+  ownership?: InputOwnership;
+  signal?: AbortSignal;
+}): TerminalBridge & { attachForSession: SessionTerminalBridge } {
   /** 每个会话同一时刻只有一个视图可以输入（ACC-AG-09）：后来的视图自动成为观察者，不能输入、不改变终端尺寸。 */
   const controllers = new Map<string, { ws: WebSocket; id: string; remote?: RemoteTerminal }>();
   if (d.machines)
     remoteControl.set(d.machines, (terminal, controlId, allowUnclaimed) => {
       const lease = controllers.get(terminal.view.id);
-      if (allowUnclaimed && !lease && controlId === undefined) return !d.signal?.aborted && !terminal.identity.controlled && !terminal.identity.external && d.machines!.allowsInput(terminal.view.id);
+      if (allowUnclaimed && !lease && controlId === undefined)
+        return (
+          !d.signal?.aborted &&
+          !terminal.identity.controlled &&
+          !terminal.identity.external &&
+          d.machines!.allowsInput(terminal.view.id)
+        );
       return (
         !!lease?.remote &&
         lease.ws.readyState === lease.ws.OPEN &&
@@ -151,7 +183,12 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
       );
     });
   const demoted = new Map<string, WebSocket[]>(); // 被降级的视图：控制者离开后通知第一个重新连接以接管输入
-  const attach = async (sessionId: string, ws: WebSocket, requested: Parameters<TerminalBridge>[2], sessionSignal?: AbortSignal) => {
+  const attach = async (
+    sessionId: string,
+    ws: WebSocket,
+    requested: Parameters<TerminalBridge>[2],
+    sessionSignal?: AbortSignal,
+  ) => {
     const signal = sessionSignal && d.signal ? AbortSignal.any([sessionSignal, d.signal]) : (sessionSignal ?? d.signal);
     if (signal?.aborted) return false;
     const hcTerminal = machineTerminalId.safeParse(sessionId).success;
@@ -160,13 +197,22 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     const diagnostic = process.env["HUHU_PERF_DIAGNOSTICS"] === "1" ? observeFloodBridge(sessionId) : undefined;
     const holder = controllers.get(sessionId);
     const taken = holder !== undefined && holder.ws.readyState === holder.ws.OPEN;
-    const controlId = !s?.controlled && !s?.dispatchOwned && !requested.observe && !taken && (!hcTerminal || d.machines?.allowsInput(sessionId)) ? randomUUID() : undefined;
+    const controlId =
+      !s?.controlled &&
+      !s?.dispatchOwned &&
+      !requested.observe &&
+      !taken &&
+      (!hcTerminal || d.machines?.allowsInput(sessionId))
+        ? randomUUID()
+        : undefined;
     const ownership = hcTerminal ? undefined : d.ownership;
     const recoveryOnly = controlId !== undefined && ownership !== undefined && d.sessions.reviewInputPending(sessionId);
     const reconnect = () => {
       if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ type: "mode", mode: "control-free" }));
     };
-    const release = controlId ? ownership?.take(sessionId, "manual", controlId, recoveryOnly ? { onReviewRecovered: reconnect } : undefined) : undefined;
+    const release = controlId
+      ? ownership?.take(sessionId, "manual", controlId, recoveryOnly ? { onReviewRecovered: reconnect } : undefined)
+      : undefined;
     const controlsView = controlId !== undefined && (ownership === undefined || release !== undefined);
     const opts = { ...requested, observe: !controlsView || recoveryOnly };
     const lease = controlsView ? { ws, id: controlId } : undefined;
@@ -193,11 +239,20 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     const queue: { data: Buffer; isBinary: boolean }[] = [];
     let term: Awaited<ReturnType<typeof attachTerminal>> | null = null;
     const handle = (data: Buffer, isBinary: boolean) => {
-      if (!term || opts.observe || !lease || controllers.get(sessionId) !== lease || ws.readyState !== ws.OPEN || signal?.aborted) return;
+      if (
+        !term ||
+        opts.observe ||
+        !lease ||
+        controllers.get(sessionId) !== lease ||
+        ws.readyState !== ws.OPEN ||
+        signal?.aborted
+      )
+        return;
       if (isBinary) return data.length <= 1024 * 1024 ? term.write(data) : undefined; // 单条输入过大直接忽略（也避免帧编码异常）
       try {
         const m = JSON.parse(data.toString("utf8")) as { type?: string; cols?: number; rows?: number };
-        if (m.type === "resize" && Number.isInteger(m.cols) && Number.isInteger(m.rows)) term.resize(Math.min(500, Math.max(1, m.cols as number)), Math.min(500, Math.max(1, m.rows as number)));
+        if (m.type === "resize" && Number.isInteger(m.cols) && Number.isInteger(m.rows))
+          term.resize(Math.min(500, Math.max(1, m.cols as number)), Math.min(500, Math.max(1, m.rows as number)));
       } catch {
         // 非 JSON 文本帧忽略
       }
@@ -264,7 +319,15 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
                 proof.verifyTerminal(terminal);
                 // Core queued the paint on the old grid before we could safely resize.
                 const { cols, rows } = terminal as { cols: number; rows: number };
-                if (Number.isInteger(cols) && Number.isInteger(rows) && cols >= 2 && cols <= 500 && rows >= 1 && rows <= 500) paintGrid = { cols, rows };
+                if (
+                  Number.isInteger(cols) &&
+                  Number.isInteger(rows) &&
+                  cols >= 2 &&
+                  cols <= 500 &&
+                  rows >= 1 &&
+                  rows <= 500
+                )
+                  paintGrid = { cols, rows };
               }
             : proof.verifyTerminal,
         ...(signal && { signal }),

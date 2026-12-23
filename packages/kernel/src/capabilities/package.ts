@@ -1,8 +1,27 @@
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
+import {
+  createReadStream,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import path from "node:path";
 import { errors, isKnowledgeWikiPath, isWorkbenchCaller } from "@huhu/contracts";
-import { directoryInstance, exportPackage, importPackage, PackageKnowledgeRestore, protectedKindOf, type PreparePackageStaging, type ValidatePackageStaging, type Vault } from "@huhu/vault";
+import {
+  directoryInstance,
+  exportPackage,
+  importPackage,
+  PackageKnowledgeRestore,
+  protectedKindOf,
+  type PreparePackageStaging,
+  type ValidatePackageStaging,
+  type Vault,
+} from "@huhu/vault";
 import { z } from "zod";
 import type { CapabilityContext, CapabilityRegistry } from "./define.js";
 import type { AuthorizedDownload, AuthorizedUpload } from "../server/transfer-handles.js";
@@ -52,9 +71,17 @@ function sha256File(file: string, signal: AbortSignal): Promise<string> {
   });
 }
 
-type ExportSelection = Pick<NonNullable<Parameters<typeof exportPackage>[2]>, "computedFiles" | "includeFile" | "verifyFiles"> & { externalFiles?: ReadonlySet<string> };
+type ExportSelection = Pick<
+  NonNullable<Parameters<typeof exportPackage>[2]>,
+  "computedFiles" | "includeFile" | "verifyFiles"
+> & { externalFiles?: ReadonlySet<string> };
 type PackageOptions = {
-  withSnapshot?: <T>(read: (signal: AbortSignal, selection?: ExportSelection) => Promise<T>, signal: AbortSignal, desktop: boolean, includeAttachments: boolean) => Promise<T>;
+  withSnapshot?: <T>(
+    read: (signal: AbortSignal, selection?: ExportSelection) => Promise<T>,
+    signal: AbortSignal,
+    desktop: boolean,
+    includeAttachments: boolean,
+  ) => Promise<T>;
   validateStaging?: ValidatePackageStaging;
   prepareStaging?: PreparePackageStaging;
   browserTransfers?: {
@@ -69,7 +96,11 @@ const leaf = z
   .trim()
   .min(1)
   .max(180)
-  .refine((name) => !/[/\\:\p{Cc}]/u.test(name) && name !== "." && name !== ".." && !name.startsWith(".") && !name.endsWith("."), "请输入单个文件或目录名称");
+  .refine(
+    (name) =>
+      !/[/\\:\p{Cc}]/u.test(name) && name !== "." && name !== ".." && !name.startsWith(".") && !name.endsWith("."),
+    "请输入单个文件或目录名称",
+  );
 const zipLeaf = leaf.refine((name) => name.toLowerCase().endsWith(".zip"), "请选择 ZIP 数据包");
 const maxUploadBytes = 1024 * 1024 * 1024;
 const browserPackage = { plugin: "kernel", exposable: false, defaultExposed: false, risk: "high" } as const;
@@ -85,11 +116,16 @@ function privateChild(parent: string, name: string, create: boolean): string {
   }
   const entry = lstatSync(child, { throwIfNoEntry: false });
   const uid = process.getuid?.();
-  if (!entry?.isDirectory() || (uid !== undefined && (entry.uid !== uid || (entry.mode & 0o077) !== 0))) throw errors.invalidInput("数据包目录不存在或不可信");
+  if (!entry?.isDirectory() || (uid !== undefined && (entry.uid !== uid || (entry.mode & 0o077) !== 0)))
+    throw errors.invalidInput("数据包目录不存在或不可信");
   return child;
 }
 
-export function registerPackageCapabilities(registry: CapabilityRegistry, vault: Vault, { withSnapshot, validateStaging, prepareStaging, browserTransfers }: PackageOptions = {}): () => void {
+export function registerPackageCapabilities(
+  registry: CapabilityRegistry,
+  vault: Vault,
+  { withSnapshot, validateStaging, prepareStaging, browserTransfers }: PackageOptions = {},
+): () => void {
   const publicTool = { plugin: "kernel", exposable: true, defaultExposed: false, desktopOnly: true } as const;
   const exporting = new Set<string>();
   function packageDirectory(caller: string, subject: string | undefined, create: boolean): string {
@@ -106,12 +142,20 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
     return privateChild(privateChild(parent, `.huhu-packages-${binding}`, create), owner, create);
   }
 
-  async function exportTo(c: CapabilityContext, dest: string, includeAttachments: boolean, backup: boolean, external: boolean) {
+  async function exportTo(
+    c: CapabilityContext,
+    dest: string,
+    includeAttachments: boolean,
+    backup: boolean,
+    external: boolean,
+  ) {
     if (backup && c.knowledge && !c.knowledge.canBackUp) throw errors.permissionDenied("请先核对知识发布与清理状态");
     c.signal.throwIfAborted();
-    if (!existsSync(path.dirname(dest)) || !statSync(path.dirname(dest)).isDirectory()) throw errors.invalidInput("导出目录不存在");
+    if (!existsSync(path.dirname(dest)) || !statSync(path.dirname(dest)).isDirectory())
+      throw errors.invalidInput("导出目录不存在");
     if (lexists(dest) || exporting.has(dest)) throw errors.invalidInput("目标文件已存在或正在导出");
-    if (within(realpathSync(vault.root), realish(dest))) throw errors.invalidInput("不能把数据包导出到 Vault 自己的目录里");
+    if (within(realpathSync(vault.root), realish(dest)))
+      throw errors.invalidInput("不能把数据包导出到 Vault 自己的目录里");
     const build = (signal: AbortSignal, selection?: ExportSelection) =>
       exportPackage(vault.root, dest, {
         includeAttachments,
@@ -120,7 +164,12 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
         verifyFiles: (files) => {
           selection?.verifyFiles?.(files);
           const current = c.currentKnowledge?.();
-          if (current?.active && (current.stamp !== c.knowledge?.stamp || (backup && !current.canBackUp) || (external && files.some(({ path }) => !current.allowPath(path, "export"))))) {
+          if (
+            current?.active &&
+            (current.stamp !== c.knowledge?.stamp ||
+              (backup && !current.canBackUp) ||
+              (external && files.some(({ path }) => !current.allowPath(path, "export"))))
+          ) {
             throw errors.permissionDenied("导出期间知识授权发生变化");
           }
         },
@@ -128,7 +177,11 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
           includeFile: (relative: string) => {
             if (protectedKindOf(relative) && !selection?.externalFiles?.has(relative)) {
               const state = relative.toLowerCase();
-              const shared = isKnowledgeWikiPath(relative) || state === ".huhu/vault.json" || state.startsWith(".huhu/home/") || (!!selection && (state.startsWith(".huhu/safe/") || state.startsWith(".huhu/mail/")));
+              const shared =
+                isKnowledgeWikiPath(relative) ||
+                state === ".huhu/vault.json" ||
+                state.startsWith(".huhu/home/") ||
+                (!!selection && (state.startsWith(".huhu/safe/") || state.startsWith(".huhu/mail/")));
               if (!shared) return false;
             }
             if (c.knowledge && !c.knowledge.allowPath(relative, "export")) return false;
@@ -141,7 +194,13 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
     try {
       const m = await (withSnapshot ? withSnapshot(build, c.signal, backup, includeAttachments) : build(c.signal));
       // The archive has already been published. Cancelling verification must not unlink it.
-      return { path: dest, size: statSync(dest).size, sha256: await sha256File(dest, c.signal), files: m.files.length, vaultId: m.vaultId };
+      return {
+        path: dest,
+        size: statSync(dest).size,
+        sha256: await sha256File(dest, c.signal),
+        files: m.files.length,
+        vaultId: m.vaultId,
+      };
     } finally {
       exporting.delete(dest);
     }
@@ -149,11 +208,13 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
 
   async function restoreTo(zipPath: string, targetDir: string, signal: AbortSignal) {
     signal.throwIfAborted();
-    if (!path.isAbsolute(zipPath) || !path.isAbsolute(targetDir) || zipPath.includes("\0") || targetDir.includes("\0")) throw errors.invalidInput("路径必须是绝对路径");
+    if (!path.isAbsolute(zipPath) || !path.isAbsolute(targetDir) || zipPath.includes("\0") || targetDir.includes("\0"))
+      throw errors.invalidInput("路径必须是绝对路径");
     if (!existsSync(zipPath) || !statSync(zipPath).isFile()) throw errors.invalidInput("数据包文件不存在");
     const root = realpathSync(vault.root);
     const target = realish(targetDir);
-    if (within(root, target) || within(target, root)) throw errors.invalidInput("目标目录不能在当前 Vault 里面，也不能包含它");
+    if (within(root, target) || within(target, root))
+      throw errors.invalidInput("目标目录不能在当前 Vault 里面，也不能包含它");
     const r = await importPackage(zipPath, targetDir, {
       signal,
       regenerateId: true,
@@ -168,7 +229,14 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
 
   function webSession({ caller, subject }: CapabilityContext): WebSessionPrincipal {
     const principal = caller.startsWith("web:") && subject ? browserTransfers?.principal(caller, subject) : null;
-    if (!principal || principal.caller !== caller || principal.subject !== subject || principal.signal.aborted || principal.expiresAt <= Date.now()) throw errors.permissionDenied("当前 Web 会话");
+    if (
+      !principal ||
+      principal.caller !== caller ||
+      principal.subject !== subject ||
+      principal.signal.aborted ||
+      principal.expiresAt <= Date.now()
+    )
+      throw errors.permissionDenied("当前 Web 会话");
     return principal;
   }
 
@@ -188,14 +256,26 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
       risk: "high",
       ...durableExternal,
       timeoutMs: 30 * 60_000,
-      input: z.strictObject({ dest: z.string().min(1).optional(), packageId: packageId.optional(), includeAttachments: z.boolean().default(true), purpose: z.enum(["backup", "share"]).default("backup") }),
-      output: z.object({ path: z.string(), size: z.number(), sha256: z.string(), files: z.number(), vaultId: z.string() }),
+      input: z.strictObject({
+        dest: z.string().min(1).optional(),
+        packageId: packageId.optional(),
+        includeAttachments: z.boolean().default(true),
+        purpose: z.enum(["backup", "share"]).default("backup"),
+      }),
+      output: z.object({
+        path: z.string(),
+        size: z.number(),
+        sha256: z.string(),
+        files: z.number(),
+        vaultId: z.string(),
+      }),
       handler: async (c, i) => {
         if (isWorkbenchCaller(c.caller) && c.caller !== "desktop") throw errors.permissionDenied("数据包导出");
         const external = c.caller !== "desktop";
         const backup = !external && i.purpose === "backup";
         let dest: string;
-        if (external && i.packageId && !i.dest) dest = path.join(packageDirectory(c.caller, c.subject, true), `${i.packageId}.zip`);
+        if (external && i.packageId && !i.dest)
+          dest = path.join(packageDirectory(c.caller, c.subject, true), `${i.packageId}.zip`);
         else if (!external && i.dest && !i.packageId) dest = i.dest;
         else throw errors.invalidInput("工作台应提供目标路径，外部入口应提供数据包 ID");
         if (!path.isAbsolute(dest) || dest.includes("\0")) throw errors.invalidInput("导出路径必须是绝对路径");
@@ -210,8 +290,19 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
       risk: "high",
       ...durableExternal,
       timeoutMs: 30 * 60_000,
-      input: z.strictObject({ zipPath: z.string().min(1).optional(), targetDir: z.string().min(1).optional(), packageId: packageId.optional(), restoreId: packageId.optional(), expectedSha256: sha256.optional() }),
-      output: z.object({ vaultId: z.string(), files: z.number(), targetDir: z.string(), knowledge: PackageKnowledgeRestore.optional() }),
+      input: z.strictObject({
+        zipPath: z.string().min(1).optional(),
+        targetDir: z.string().min(1).optional(),
+        packageId: packageId.optional(),
+        restoreId: packageId.optional(),
+        expectedSha256: sha256.optional(),
+      }),
+      output: z.object({
+        vaultId: z.string(),
+        files: z.number(),
+        targetDir: z.string(),
+        knowledge: PackageKnowledgeRestore.optional(),
+      }),
       handler: async (c, i) => {
         if (isWorkbenchCaller(c.caller) && c.caller !== "desktop") throw errors.permissionDenied("数据包导入");
         const external = c.caller !== "desktop";
@@ -238,7 +329,12 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
   ];
   if (browserTransfers) {
     const exportReport = z.object({ size: z.number(), sha256, files: z.number(), vaultId: z.string() });
-    const restoreReport = z.object({ vaultId: z.string(), files: z.number(), targetDir: z.string(), knowledge: PackageKnowledgeRestore.optional() });
+    const restoreReport = z.object({
+      vaultId: z.string(),
+      files: z.number(),
+      targetDir: z.string(),
+      knowledge: PackageKnowledgeRestore.optional(),
+    });
     const browserOptions = { ...browserPackage, timeoutMs: 30 * 60_000 } as const;
     const browserInput = z.strictObject({ filename: zipLeaf, includeAttachments: z.boolean().default(true) });
     const { issue } = browserTransfers;
@@ -271,7 +367,13 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
         output: exportReport.extend({ path: z.string() }),
         handler(c, { filename, includeAttachments }) {
           const { subject } = webSession(c);
-          return exportTo(c, path.join(packageDirectory("web", subject, true), filename), includeAttachments, false, true);
+          return exportTo(
+            c,
+            path.join(packageDirectory("web", subject, true), filename),
+            includeAttachments,
+            false,
+            true,
+          );
         },
       }),
       registerKernelCapability(registry, {
@@ -282,12 +384,16 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
         output: exportReport.extend({ handle: packageId }),
         async handler(c, { filename, includeAttachments }) {
           const session = webSession(c);
-          if (activeDownloads.has(session.sessionId) || activeDownloads.size >= 8) throw errors.invalidInput("数据包下载准备过多");
+          if (activeDownloads.has(session.sessionId) || activeDownloads.size >= 8)
+            throw errors.invalidInput("数据包下载准备过多");
           const initial = c.knowledge?.stamp ?? c.currentKnowledge?.()?.stamp;
           const assertKnowledge = () => {
-            if (initial !== (c.currentKnowledge?.()?.stamp ?? c.knowledge?.stamp)) throw errors.permissionDenied("导出期间知识授权发生变化");
+            if (initial !== (c.currentKnowledge?.()?.stamp ?? c.knowledge?.stamp))
+              throw errors.permissionDenied("导出期间知识授权发生变化");
           };
-          const folder = mkdtempSync(path.join(path.dirname(packageDirectory("web", session.subject, true)), ".download-"));
+          const folder = mkdtempSync(
+            path.join(path.dirname(packageDirectory("web", session.subject, true)), ".download-"),
+          );
           const archive = path.join(folder, filename);
           activeDownloads.add(session.sessionId);
           let expiry: ReturnType<typeof setTimeout> | undefined;

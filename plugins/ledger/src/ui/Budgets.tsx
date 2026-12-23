@@ -1,10 +1,26 @@
 import { ledgerDecimalToMinor, ledgerMinorToDecimal } from "@huhu/contracts";
-import { DialogPresence, type DialogPresentation, Banner, Button, CalendarDateField, Card, DataTable, Dialog, Select } from "@huhu/ui";
+import {
+  DialogPresence,
+  type DialogPresentation,
+  Banner,
+  Button,
+  CalendarDateField,
+  Card,
+  DataTable,
+  Dialog,
+  Select,
+} from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { Book } from "../shared/books.js";
-import { SaveBudgets, type Budget, type BudgetDetail, type BudgetOverview, type CopyBudgetResult } from "../shared/budgets.js";
+import {
+  SaveBudgets,
+  type Budget,
+  type BudgetDetail,
+  type BudgetOverview,
+  type CopyBudgetResult,
+} from "../shared/budgets.js";
 import type { AccountsView } from "../shared/entries.js";
 import { LedgerLayout } from "./LedgerLayout.js";
 import { FinancialNotesButton } from "./FinancialNotes.js";
@@ -19,10 +35,14 @@ const monthOptions = months.map((value, index) => (
 ));
 const monthPattern = "[0-9]{4}-(0[1-9]|1[0-2])";
 const pageSize = 10;
-const budgetKind = (type: "fixed" | "free", direction?: "income" | "expense") => (type === "free" ? "自由预算" : direction === "income" ? "固定收入预算" : "固定支出预算");
+const budgetKind = (type: "fixed" | "free", direction?: "income" | "expense") =>
+  type === "free" ? "自由预算" : direction === "income" ? "固定收入预算" : "固定支出预算";
 type Filter = { year: string; month: string; currency: string };
 type Progress = BudgetOverview["budgets"][number];
-type BudgetDialog = { kind: "detail"; budget: Progress } | { kind: "edit"; budgets: Progress[]; revision: string } | { kind: "copy"; revision: string };
+type BudgetDialog =
+  | { kind: "detail"; budget: Progress }
+  | { kind: "edit"; budgets: Progress[]; revision: string }
+  | { kind: "copy"; revision: string };
 
 export function BudgetTotals({ totals }: { totals: BudgetOverview["totals"] }) {
   return (
@@ -50,7 +70,12 @@ function BudgetProgress({ budget }: { budget: Progress }) {
   const remaining = displayMoney((difference < 0n ? -difference : difference).toString(), definition.currency);
   return (
     <div className="ledger-budget-progress">
-      <progress max={100} value={Number(ratio > 100n ? 100n : ratio)} aria-label={`${definition.name}的预算进度`} aria-valuetext={`${actual} / ${limit}，${label} ${remaining}`} />
+      <progress
+        max={100}
+        value={Number(ratio > 100n ? 100n : ratio)}
+        aria-label={`${definition.name}的预算进度`}
+        aria-valuetext={`${actual} / ${limit}，${label} ${remaining}`}
+      />
       <span>
         {actual} / {limit}
       </span>
@@ -61,13 +86,40 @@ function BudgetProgress({ budget }: { budget: Progress }) {
   );
 }
 
-export function LedgerBudgets({ book, readOnly, openResource }: { book: Book; readOnly: boolean; openResource(path: string): void }) {
+export function LedgerBudgets({
+  book,
+  readOnly,
+  openResource,
+}: {
+  book: Book;
+  readOnly: boolean;
+  openResource(path: string): void;
+}) {
   const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId: book.id });
-  if (!accounts.data) return <LedgerLayout title="预算">{accounts.error ? <Banner tone="danger">{accounts.error.message}</Banner> : <Banner tone="blue">正在读取预算设置…</Banner>}</LedgerLayout>;
+  if (!accounts.data)
+    return (
+      <LedgerLayout title="预算">
+        {accounts.error ? (
+          <Banner tone="danger">{accounts.error.message}</Banner>
+        ) : (
+          <Banner tone="blue">正在读取预算设置…</Banner>
+        )}
+      </LedgerLayout>
+    );
   return <BudgetPage book={book} readOnly={readOnly} view={accounts.data} openResource={openResource} />;
 }
 
-function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: AccountsView; readOnly: boolean; openResource(path: string): void }) {
+function BudgetPage({
+  book,
+  view,
+  readOnly,
+  openResource,
+}: {
+  book: Book;
+  view: AccountsView;
+  readOnly: boolean;
+  openResource(path: string): void;
+}) {
   const current = view.businessDate.slice(0, 7);
   const [filter, setFilter] = useState<Filter>({ year: current.slice(0, 4), month: current.slice(5), currency: "" });
   const [year, setYear] = useState(filter.year);
@@ -82,7 +134,15 @@ function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: 
   const locked = readOnly || book.status !== "active";
   const period = `${filter.year}-${filter.month || current.slice(5)}`;
   const chosen = data?.budgets.filter(({ id }) => selected.has(id)) ?? [];
-  const options = [...new Set([...currencies, book.defaultCurrency, ...view.accounts.map(({ currency }) => currency), ...(all.data?.totals.map(({ currency }) => currency) ?? []), ...[filter.currency].filter(Boolean)])];
+  const options = [
+    ...new Set([
+      ...currencies,
+      book.defaultCurrency,
+      ...view.accounts.map(({ currency }) => currency),
+      ...(all.data?.totals.map(({ currency }) => currency) ?? []),
+      ...[filter.currency].filter(Boolean),
+    ]),
+  ];
 
   function change(next: Partial<Filter>) {
     setFilter((previous) => ({ ...previous, ...next }));
@@ -188,21 +248,43 @@ function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: 
             })}
             columns={[
               { id: "name", header: "预算名称", cell: ({ definition }) => definition.name },
-              { id: "kind", header: "类型", cell: ({ definition }) => budgetKind(definition.type, definition.type === "fixed" ? definition.direction : undefined) },
+              {
+                id: "kind",
+                header: "类型",
+                cell: ({ definition }) =>
+                  budgetKind(definition.type, definition.type === "fixed" ? definition.direction : undefined),
+              },
               {
                 id: "period",
                 header: "期间",
                 cell: ({ definition }) =>
-                  definition.type === "fixed" ? definition.month : definition.from && definition.to ? `${definition.from} 至 ${definition.to}` : definition.from ? `自 ${definition.from}` : definition.to ? `至 ${definition.to}` : "不限期间",
+                  definition.type === "fixed"
+                    ? definition.month
+                    : definition.from && definition.to
+                      ? `${definition.from} 至 ${definition.to}`
+                      : definition.from
+                        ? `自 ${definition.from}`
+                        : definition.to
+                          ? `至 ${definition.to}`
+                          : "不限期间",
               },
               { id: "progress", header: "进度", cell: (budget) => <BudgetProgress budget={budget} /> },
             ]}
             rowActions={(budget) => (
               <div className="hu-toolbar">
-                <Button aria-label={`查看 ${budget.definition.name} 明细`} onClick={() => setDialog({ kind: "detail", budget })}>
+                <Button
+                  aria-label={`查看 ${budget.definition.name} 明细`}
+                  onClick={() => setDialog({ kind: "detail", budget })}
+                >
                   明细
                 </Button>
-                <FinancialNotesButton book={book} owner={{ kind: "budget", id: budget.id }} title={budget.definition.name} readOnly={readOnly} openResource={openResource} />
+                <FinancialNotesButton
+                  book={book}
+                  owner={{ kind: "budget", id: budget.id }}
+                  title={budget.definition.name}
+                  readOnly={readOnly}
+                  openResource={openResource}
+                />
               </div>
             )}
           />
@@ -211,7 +293,15 @@ function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: 
       <DialogPresence>
         {(presentation) =>
           dialog?.kind === "detail" && (
-            <BudgetDetails presentation={presentation} query={{ ...query, budgetId: dialog.budget.id }} budget={dialog.budget} view={view} readOnly={readOnly} openResource={openResource} close={() => setDialog(undefined)} />
+            <BudgetDetails
+              presentation={presentation}
+              query={{ ...query, budgetId: dialog.budget.id }}
+              budget={dialog.budget}
+              view={view}
+              readOnly={readOnly}
+              openResource={openResource}
+              close={() => setDialog(undefined)}
+            />
           )
         }
       </DialogPresence>
@@ -236,7 +326,20 @@ function BudgetPage({ book, view, readOnly, openResource }: { book: Book; view: 
           )
         }
       </DialogPresence>
-      <DialogPresence>{(presentation) => dialog?.kind === "copy" && <BudgetCopy presentation={presentation} bookId={book.id} revision={dialog.revision} period={period} locked={locked} close={() => setDialog(undefined)} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          dialog?.kind === "copy" && (
+            <BudgetCopy
+              presentation={presentation}
+              bookId={book.id}
+              revision={dialog.revision}
+              period={period}
+              locked={locked}
+              close={() => setDialog(undefined)}
+            />
+          )
+        }
+      </DialogPresence>
     </LedgerLayout>
   );
 }
@@ -294,7 +397,13 @@ function BudgetDetails({
       initialFocusRef={done}
       actions={
         <>
-          <FinancialNotesButton book={view.book} owner={{ kind: "budget", id: budget.id }} title={budget.definition.name} readOnly={readOnly} openResource={openResource} />
+          <FinancialNotesButton
+            book={view.book}
+            owner={{ kind: "budget", id: budget.id }}
+            title={budget.definition.name}
+            readOnly={readOnly}
+            openResource={openResource}
+          />
           <Button ref={done} onClick={close}>
             完成
           </Button>
@@ -305,10 +414,22 @@ function BudgetDetails({
         <BudgetProgress budget={latest} />
         {base.data && base.data.categories.length > 0 && (
           <div className="ledger-chart-grid">
-            <DistributionChart id="budget-distribution" title="预算分类分布" currency={latest.definition.currency} entries={base.data.categories} open={(category) => select(category)} />
+            <DistributionChart
+              id="budget-distribution"
+              title="预算分类分布"
+              currency={latest.definition.currency}
+              entries={base.data.categories}
+              open={(category) => select(category)}
+            />
             <section className="ledger-chart-section">
               <h4>预算分类趋势</h4>
-              <CategoryTrend id="budget-trend" currency={latest.definition.currency} categories={base.data.categories} periods={base.data.periods} open={select} />
+              <CategoryTrend
+                id="budget-trend"
+                currency={latest.definition.currency}
+                categories={base.data.categories}
+                periods={base.data.periods}
+                open={select}
+              />
             </section>
           </div>
         )}
@@ -366,7 +487,9 @@ function BudgetDetails({
           <Button disabled={shownPage <= 1} onClick={() => setPage(shownPage - 1)}>
             上一页
           </Button>
-          <span role="status">{count === undefined ? "正在读取筛选条数…" : `第 ${shownPage} / ${last} 页 · 共 ${count} 笔`}</span>
+          <span role="status">
+            {count === undefined ? "正在读取筛选条数…" : `第 ${shownPage} / ${last} 页 · 共 ${count} 笔`}
+          </span>
           <Button disabled={shownPage >= last} onClick={() => setPage(shownPage + 1)}>
             下一页
           </Button>
@@ -411,11 +534,18 @@ function BudgetEditor({
           const chosen = (name: string) => form.getAll(`${index}-${name}`);
           const currency = value("currency");
           const type = value("type");
-          const shared = { name: value("name"), currency, type, limitMinor: ledgerDecimalToMinor(value("limit"), currency) };
+          const shared = {
+            name: value("name"),
+            currency,
+            type,
+            limitMinor: ledgerDecimalToMinor(value("limit"), currency),
+          };
           const tags = chosen("tag");
           if (type === "free" && !tags.length) throw new Error("自由预算需要至少一个支出标签");
           const definition =
-            type === "fixed" ? { ...shared, month: value("month"), direction: value("direction"), categoryIds: chosen("category") } : { ...shared, from: value("from") || undefined, to: value("to") || undefined, tagIds: tags };
+            type === "fixed"
+              ? { ...shared, month: value("month"), direction: value("direction"), categoryIds: chosen("category") }
+              : { ...shared, from: value("from") || undefined, to: value("to") || undefined, tagIds: tags };
           return { id, definition };
         }),
       });
@@ -452,20 +582,41 @@ function BudgetEditor({
     >
       <form id={formId} className="hu-stack" onSubmit={submit}>
         {drafts.map(({ id, definition }, index) => (
-          <BudgetFields key={id ?? "new"} definition={definition} index={index} view={view} period={period} options={options} />
+          <BudgetFields
+            key={id ?? "new"}
+            definition={definition}
+            index={index}
+            view={view}
+            period={period}
+            options={options}
+          />
         ))}
       </form>
     </Dialog>
   );
 }
 
-function BudgetFields({ definition, index, period, options, view }: { definition: Budget["definition"] | undefined; index: number; period: string; options: string[]; view: AccountsView }) {
+function BudgetFields({
+  definition,
+  index,
+  period,
+  options,
+  view,
+}: {
+  definition: Budget["definition"] | undefined;
+  index: number;
+  period: string;
+  options: string[];
+  view: AccountsView;
+}) {
   const [type, setType] = useState(definition?.type ?? "fixed");
   const field = (name: string) => `${index}-${name}`;
   const fixed = definition?.type === "fixed" ? definition : undefined;
   const free = definition?.type === "free" ? definition : undefined;
   const dimensionFields = (kind: "category" | "tag", selected: string[]) => {
-    const items = view.dictionary.filter((entry) => entry.kind === kind && (entry.status === "active" || selected.includes(entry.id)));
+    const items = view.dictionary.filter(
+      (entry) => entry.kind === kind && (entry.status === "active" || selected.includes(entry.id)),
+    );
     return items.length ? (
       items.map(({ id, name, status }) => (
         <label key={id}>
@@ -485,7 +636,11 @@ function BudgetFields({ definition, index, period, options, view }: { definition
           <input name={field("name")} required maxLength={100} defaultValue={definition?.name} />
         </LedgerField>
         <LedgerField label="预算类型">
-          <Select name={field("type")} value={type} onChange={(event) => setType(event.currentTarget.value === "free" ? "free" : "fixed")}>
+          <Select
+            name={field("type")}
+            value={type}
+            onChange={(event) => setType(event.currentTarget.value === "free" ? "free" : "fixed")}
+          >
             <option value="fixed">固定预算</option>
             <option value="free">自由预算</option>
           </Select>
@@ -498,7 +653,12 @@ function BudgetFields({ definition, index, period, options, view }: { definition
           </Select>
         </LedgerField>
         <LedgerField label="预算额度">
-          <input name={field("limit")} inputMode="decimal" required defaultValue={definition && ledgerMinorToDecimal(definition.limitMinor, definition.currency)} />
+          <input
+            name={field("limit")}
+            inputMode="decimal"
+            required
+            defaultValue={definition && ledgerMinorToDecimal(definition.limitMinor, definition.currency)}
+          />
         </LedgerField>
       </div>
       <fieldset disabled={type !== "fixed"} hidden={type !== "fixed"}>
@@ -522,8 +682,20 @@ function BudgetFields({ definition, index, period, options, view }: { definition
       <fieldset disabled={type !== "free"} hidden={type !== "free"}>
         <legend>自由预算范围</legend>
         <div className="ledger-budget-fields-grid">
-          <CalendarDateField label="开始日期" showLabel timeZone={view.zone} name={field("from")} defaultValue={free?.from} />
-          <CalendarDateField label="结束日期" showLabel timeZone={view.zone} name={field("to")} defaultValue={free?.to} />
+          <CalendarDateField
+            label="开始日期"
+            showLabel
+            timeZone={view.zone}
+            name={field("from")}
+            defaultValue={free?.from}
+          />
+          <CalendarDateField
+            label="结束日期"
+            showLabel
+            timeZone={view.zone}
+            name={field("to")}
+            defaultValue={free?.to}
+          />
         </div>
         <fieldset className="ledger-budget-fields">
           <legend>至少选择一个支出标签</legend>
@@ -549,7 +721,14 @@ function BudgetCopyMonth({ label, name, initial }: { label: string; name: "sourc
       <legend>{label}</legend>
       <div className="ledger-budget-fields-grid">
         <LedgerField label="年份">
-          <input inputMode="numeric" required pattern="(?!0000)[0-9]{4}" maxLength={4} value={year} onChange={(event) => setYear(event.currentTarget.value)} />
+          <input
+            inputMode="numeric"
+            required
+            pattern="(?!0000)[0-9]{4}"
+            maxLength={4}
+            value={year}
+            onChange={(event) => setYear(event.currentTarget.value)}
+          />
         </LedgerField>
         <LedgerField label="月份">
           <Select required value={month} onChange={(event) => setMonth(event.currentTarget.value)}>
@@ -563,7 +742,16 @@ function BudgetCopyMonth({ label, name, initial }: { label: string; name: "sourc
   );
 }
 
-function BudgetCopy({ presentation, bookId, revision, period, locked, close }: { bookId: string; revision: string; period: string; locked: boolean; close(): void } & { presentation?: DialogPresentation }) {
+function BudgetCopy({
+  presentation,
+  bookId,
+  revision,
+  period,
+  locked,
+  close,
+}: { bookId: string; revision: string; period: string; locked: boolean; close(): void } & {
+  presentation?: DialogPresentation;
+}) {
   const formId = useId();
   const action = useLedgerAction();
   const [targets, setTargets] = useState(1);
@@ -629,7 +817,12 @@ function BudgetCopy({ presentation, bookId, revision, period, locked, close }: {
         <form id={formId} className="hu-stack" onSubmit={submit}>
           <BudgetCopyMonth name="source" label="源月份" initial={period} />
           {Array.from({ length: targets }, (_, index) => (
-            <BudgetCopyMonth key={index} name="target" label={index ? `目标月份 ${index + 1}` : "目标月份"} initial={nextMonth(period, index + 1)} />
+            <BudgetCopyMonth
+              key={index}
+              name="target"
+              label={index ? `目标月份 ${index + 1}` : "目标月份"}
+              initial={nextMonth(period, index + 1)}
+            />
           ))}
           <div>
             <Button disabled={targets >= 120} onClick={() => setTargets(targets + 1)}>

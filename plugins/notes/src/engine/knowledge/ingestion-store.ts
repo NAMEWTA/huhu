@@ -1,4 +1,13 @@
-import { KNOWLEDGE_CAPABILITY_CONTRACTS as contracts, KnowledgeEvidence, KnowledgeId, KnowledgeInstant, KnowledgeRevisionId, KnowledgeSource, NativeHistorySource, encodeKnowledgeRef } from "@huhu/contracts";
+import {
+  KNOWLEDGE_CAPABILITY_CONTRACTS as contracts,
+  KnowledgeEvidence,
+  KnowledgeId,
+  KnowledgeInstant,
+  KnowledgeRevisionId,
+  KnowledgeSource,
+  NativeHistorySource,
+  encodeKnowledgeRef,
+} from "@huhu/contracts";
 import { z } from "zod";
 import { knowledgeRecordStep, readKnowledgeRecord } from "./catalog.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
@@ -33,30 +42,53 @@ export type IngestedFragment = z.infer<typeof IngestedFragment>;
 
 export const sourceRecordPath = (id: string) => `${KNOWLEDGE_DIR}/records/sources/${KnowledgeId.parse(id)}.json`;
 export const configPath = (id: string) => `${journal}/sources/${KnowledgeId.parse(id)}.json`;
-export const configAt = (view: KnowledgeSnapshot, id: string) => readKnowledgeRecord(view, configPath(id), IngestionConfig);
-export const fragmentPrefix = (source: KnowledgeSource) => `${journal}/fragments/${source.sourceId}/${source.sourceRevision}/${source.sourceGeneration}/`;
-export const fragmentPaths = (view: KnowledgeSnapshot, source: KnowledgeSource) => view.entries(fragmentPrefix(source)).sort();
-export const fragmentAt = (view: KnowledgeSnapshot, rel: string) => readKnowledgeRecord(view, rel, IngestedFragment)?.data;
+export const configAt = (view: KnowledgeSnapshot, id: string) =>
+  readKnowledgeRecord(view, configPath(id), IngestionConfig);
+export const fragmentPrefix = (source: KnowledgeSource) =>
+  `${journal}/fragments/${source.sourceId}/${source.sourceRevision}/${source.sourceGeneration}/`;
+export const fragmentPaths = (view: KnowledgeSnapshot, source: KnowledgeSource) =>
+  view.entries(fragmentPrefix(source)).sort();
+export const fragmentAt = (view: KnowledgeSnapshot, rel: string) =>
+  readKnowledgeRecord(view, rel, IngestedFragment)?.data;
 
 export function fragmentId(sourceId: string, eventId: string) {
   return `frag-${hashKnowledgeBytes(JSON.stringify([sourceId, eventId]))}`;
 }
 
 export function suppressedFragment(view: KnowledgeSnapshot, value: IngestedFragment) {
-  return tombstones(view).some((row) => deniesFragment(row, value.sourceId, value.fragmentId, value.quoteHash) || containsFingerprint(value.text, row.content));
+  return tombstones(view).some(
+    (row) =>
+      deniesFragment(row, value.sourceId, value.fragmentId, value.quoteHash) ||
+      containsFingerprint(value.text, row.content),
+  );
 }
 
 export function retainedFragment(view: KnowledgeSnapshot, source: KnowledgeSource, id: string) {
   if (!configAt(view, source.sourceId)?.data.retain) return;
   const record = fragmentPaths(view, source).find((entry) => entry.endsWith(`-${id}.json`));
   const fragment = record && fragmentAt(view, record);
-  if (fragment && fragment.sourceGeneration === source.sourceGeneration && hashKnowledgeBytes(fragment.text) === fragment.quoteHash && !suppressedFragment(view, fragment)) return fragment;
+  if (
+    fragment &&
+    fragment.sourceGeneration === source.sourceGeneration &&
+    hashKnowledgeBytes(fragment.text) === fragment.quoteHash &&
+    !suppressedFragment(view, fragment)
+  )
+    return fragment;
 }
 
 export function publishFragment(source: KnowledgeSource, fragment: IngestedFragment, order: number) {
-  return knowledgeRecordStep(`${fragmentPrefix(source)}${String(order).padStart(16, "0")}-${fragment.fragmentId}.json`, fragment, null);
+  return knowledgeRecordStep(
+    `${fragmentPrefix(source)}${String(order).padStart(16, "0")}-${fragment.fragmentId}.json`,
+    fragment,
+    null,
+  );
 }
 
 export function fragmentRef(fragment: IngestedFragment) {
-  return encodeKnowledgeRef({ kind: "evidence", id: fragment.sourceId, revision: fragment.sourceRevision, fragmentId: fragment.fragmentId });
+  return encodeKnowledgeRef({
+    kind: "evidence",
+    id: fragment.sourceId,
+    revision: fragment.sourceRevision,
+    fragmentId: fragment.fragmentId,
+  });
 }

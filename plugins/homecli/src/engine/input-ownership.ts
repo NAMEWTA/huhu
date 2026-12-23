@@ -1,5 +1,11 @@
 type LocalOwner = "manual" | "review";
-type LocalClaim = { owner: LocalOwner; controlId?: string; previous?: LocalClaim; notifyWhenReleased?: () => void; onReviewRecovered?: () => void };
+type LocalClaim = {
+  owner: LocalOwner;
+  controlId?: string;
+  previous?: LocalClaim;
+  notifyWhenReleased?: () => void;
+  onReviewRecovered?: () => void;
+};
 
 /** The Vault has one Engine writer. Claims are synchronous so an input write and a competing claim cannot both start. */
 export class InputOwnership {
@@ -10,7 +16,12 @@ export class InputOwnership {
     private readonly hasPendingReview: (sessionId: string) => boolean,
   ) {}
 
-  take(sessionId: string, owner: LocalOwner, controlId?: string, options?: { recovering?: boolean; onReviewRecovered?: () => void }): ((onReleased?: () => void) => void) | undefined {
+  take(
+    sessionId: string,
+    owner: LocalOwner,
+    controlId?: string,
+    options?: { recovering?: boolean; onReviewRecovered?: () => void },
+  ): ((onReleased?: () => void) => void) | undefined {
     if (this.taskOwner(sessionId)) return undefined;
     const current = this.local.get(sessionId);
     if (owner === "review" && controlId !== undefined) {
@@ -30,8 +41,13 @@ export class InputOwnership {
         }
       };
     }
-    if (current || (owner === "manual" && this.hasPendingReview(sessionId) && !options?.onReviewRecovered)) return undefined;
-    const claim: LocalClaim = { owner, ...(controlId !== undefined && { controlId }), ...(options?.onReviewRecovered && { onReviewRecovered: options.onReviewRecovered }) };
+    if (current || (owner === "manual" && this.hasPendingReview(sessionId) && !options?.onReviewRecovered))
+      return undefined;
+    const claim: LocalClaim = {
+      owner,
+      ...(controlId !== undefined && { controlId }),
+      ...(options?.onReviewRecovered && { onReviewRecovered: options.onReviewRecovered }),
+    };
     this.local.set(sessionId, claim);
     return (onReleased) => {
       const active = this.local.get(sessionId);
@@ -58,7 +74,9 @@ export class InputOwnership {
   allowsWorkspaceControl(sessionId: string, controlId?: string): boolean {
     if (this.taskOwner(sessionId) || this.hasPendingReview(sessionId)) return false;
     const claim = this.local.get(sessionId);
-    return claim ? claim.owner === "manual" && controlId !== undefined && claim.controlId === controlId : controlId === undefined;
+    return claim
+      ? claim.owner === "manual" && controlId !== undefined && claim.controlId === controlId
+      : controlId === undefined;
   }
 
   hasTask(sessionId: string, dispatchId?: string): boolean {

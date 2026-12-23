@@ -60,7 +60,12 @@ async function close(engine: RunningEngine) {
 }
 
 async function call(engine: RunningEngine, capability: string, input: object) {
-  const result = await engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+  const result = await engine.dispatcher.call("desktop", {
+    capability,
+    input,
+    requestId: randomUUID(),
+    idempotencyKey: randomUUID(),
+  });
   if (!result.ok) throw Object.assign(new Error(`${capability} ${result.error.message}`), result.error);
   return result.data;
 }
@@ -74,20 +79,28 @@ const draft = (id = "first") => ({
   intent: "enabled" as const,
 });
 async function install(engine: RunningEngine, source = fixturePath) {
-  expect(await call(engine, "plugins.install", { source, grants, enable: true })).toMatchObject({ id: pluginId, runtimeState: "active" });
+  expect(await call(engine, "plugins.install", { source, grants, enable: true })).toMatchObject({
+    id: pluginId,
+    runtimeState: "active",
+  });
   await vi.waitFor(() => expect(fixture.runtime?.plans.registry.getAction(actionId)).toBeDefined());
 }
 async function admit(engine: RunningEngine) {
   const input = draft();
-  const created = PlanMutationResultSchema.parse(await call(engine, "automations.plans.createUser", { ...input, intentId: randomUUID() }));
+  const created = PlanMutationResultSchema.parse(
+    await call(engine, "automations.plans.createUser", { ...input, intentId: randomUUID() }),
+  );
   if (created.outcome !== "completed") throw new Error(JSON.stringify(created));
   const { planId, revision } = created.plan;
-  const run = PlanMutationResultSchema.parse(await call(engine, "automations.plans.runNow", { planId, expectedRevision: revision, intentId: randomUUID() }));
+  const run = PlanMutationResultSchema.parse(
+    await call(engine, "automations.plans.runNow", { planId, expectedRevision: revision, intentId: randomUUID() }),
+  );
   if (run.outcome !== "admitted") throw new Error(JSON.stringify(run));
   return { occurrence: run.occurrence, input };
 }
 const tick = () => fixture.runtime!.tick();
-const detail = async (engine: RunningEngine, occurrenceId: string) => OccurrenceDetailSchema.parse(await call(engine, "automations.plans.readOccurrence", { occurrenceId }));
+const detail = async (engine: RunningEngine, occurrenceId: string) =>
+  OccurrenceDetailSchema.parse(await call(engine, "automations.plans.readOccurrence", { occurrenceId }));
 
 test("installed action enters its bound command and read stages deny writes", async () => {
   const engine = await open();
@@ -105,7 +118,9 @@ test("installed action enters its bound command and read stages deny writes", as
   await install(engine, source);
   const before = await call(engine, "automations.plans.preview", draft());
   expect(before).toMatchObject({ safeSummary: "Fixture target is available" });
-  await expect(call(engine, "automations.plans.preview", draft("second"))).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  await expect(call(engine, "automations.plans.preview", draft("second"))).rejects.toMatchObject({
+    code: "PERMISSION_DENIED",
+  });
   expect(engine.vault.files.read("automation-fixture-preflight-sentinel.md")).toBeNull();
   const { occurrence } = await admit(engine);
   const unbound = await engine.dispatcher.call(`plugin:${pluginId}`, {
@@ -116,14 +131,23 @@ test("installed action enters its bound command and read stages deny writes", as
   });
   expect(unbound).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
   await tick();
-  expect(readFixtureReceipt(engine.vault.files, occurrence.operationRef)).toMatchObject({ state: "accepted", count: 1 });
-  expect(await detail(engine, occurrence.occurrenceId)).toMatchObject({ occurrence: { phase: "acknowledged" }, effects: [{ operationRef: occurrence.operationRef, domainRef: { kind: "note" } }] });
+  expect(readFixtureReceipt(engine.vault.files, occurrence.operationRef)).toMatchObject({
+    state: "accepted",
+    count: 1,
+  });
+  expect(await detail(engine, occurrence.occurrenceId)).toMatchObject({
+    occurrence: { phase: "acknowledged" },
+    effects: [{ operationRef: occurrence.operationRef, domainRef: { kind: "note" } }],
+  });
   const root = engine.vault.root;
   await close(engine);
   fixture.now += 6_000;
   const reopened = await open(root);
   await tick();
-  expect(readFixtureReceipt(reopened.vault.files, occurrence.operationRef)).toMatchObject({ state: "accepted", count: 1 });
+  expect(readFixtureReceipt(reopened.vault.files, occurrence.operationRef)).toMatchObject({
+    state: "accepted",
+    count: 1,
+  });
   expect((await detail(reopened, occurrence.occurrenceId)).effects).toHaveLength(1);
 });
 
@@ -144,13 +168,24 @@ test.each(["accepted", "paused"] as const)("parent %s receipt governs recovery w
   const owner = JSON.stringify([instance, `plugin:${pluginId}`, `automation:${actionId}`]);
   const filename = path.join(engine.vault.runtimeDir, "invocation-intents.ndjson");
   fixture.runtime!.plans.database.write((db) => {
-    expect(updateOccurrence(db, occurrence, { ...occurrence, phase: "dispatched", state: "running", actualAt: new Date(fixture.now).toISOString() }, fixture.now)).toBe(true);
+    expect(
+      updateOccurrence(
+        db,
+        occurrence,
+        { ...occurrence, phase: "dispatched", state: "running", actualAt: new Date(fixture.now).toISOString() },
+        fixture.now,
+      ),
+    ).toBe(true);
   });
   await close(engine);
   const ledger = new OperationReceipts(filename);
   const { entry } = ledger.claim(owner, command, key, [revision, { target, params, operationRef }]);
   if (entry.phase !== "accepted") throw new Error("fixture expected a new operation");
-  if (phase === "paused") ledger.complete(entry, "paused", { ok: false, error: { code: "PERMISSION_DENIED", message: "fixture pause", retryable: false } });
+  if (phase === "paused")
+    ledger.complete(entry, "paused", {
+      ok: false,
+      error: { code: "PERMISSION_DENIED", message: "fixture pause", retryable: false },
+    });
   const reopened = await open(root);
   await tick();
   fixture.now += 6_000;
@@ -172,7 +207,9 @@ test("revoking the registration grant invalidates the pending action before exec
   expect(fixture.runtime?.plans.registry.getAction(actionId)).toBeUndefined();
   await tick();
   expect(readFixtureReceipt(engine.vault.files, occurrence.operationRef)).toMatchObject({ count: 0 });
-  const history = PlanHistoryPageSchema.parse(await call(engine, "automations.plans.history", { planId: occurrence.plan.planId, limit: 10 }));
+  const history = PlanHistoryPageSchema.parse(
+    await call(engine, "automations.plans.history", { planId: occurrence.plan.planId, limit: 10 }),
+  );
   expect(history.occurrences).toMatchObject([{ occurrenceId: occurrence.occurrenceId, state: "cancelled" }]);
   await call(engine, "plugins.grants.update", { id: pluginId, grants });
   await vi.waitFor(() => expect(fixture.runtime?.plans.registry.getAction(actionId)).toBeDefined());

@@ -27,16 +27,48 @@ export function useMailColumn(pane: keyof typeof MAIL_PANE_WIDTHS, preferred: nu
   }, [grid, track]);
 
   const { min, max: limit } = MAIL_PANE_WIDTHS[pane];
-  const reserve = pane === "accountWidth" ? 2 * separatorWidth + MAIL_PANE_WIDTHS.contactWidth.min + minReader : separatorWidth + minReader;
+  const reserve =
+    pane === "accountWidth"
+      ? 2 * separatorWidth + MAIL_PANE_WIDTHS.contactWidth.min + minReader
+      : separatorWidth + minReader;
   const max = space ? Math.max(min, Math.min(limit, space - reserve)) : limit;
-  return { attachGrid, attachTrack, space, min, max, width: Math.max(min, Math.min(max, preview ?? preferred)), setPreview };
+  return {
+    attachGrid,
+    attachTrack,
+    space,
+    min,
+    max,
+    width: Math.max(min, Math.min(max, preview ?? preferred)),
+    setPreview,
+  };
 }
 
-export function MailPaneSeparator({ label, controls, column, onResize }: { label: string; controls: string; column: ReturnType<typeof useMailColumn>; onResize(width: number): void }) {
+export function MailPaneSeparator({
+  label,
+  controls,
+  column,
+  onResize,
+}: {
+  label: string;
+  controls: string;
+  column: ReturnType<typeof useMailColumn>;
+  onResize(width: number): void;
+}) {
   const { width, min, max, setPreview } = column;
   return (
     <div ref={column.attachTrack} className="hu-mail-pane-separator">
-      <AdjustableSeparator label={label} controls={controls} value={width} min={min} max={max} step={12} edge="start" onPreviewChange={setPreview} onChange={onResize} onReset={() => onResize(min)} />
+      <AdjustableSeparator
+        label={label}
+        controls={controls}
+        value={width}
+        min={min}
+        max={max}
+        step={12}
+        edge="start"
+        onPreviewChange={setPreview}
+        onChange={onResize}
+        onReset={() => onResize(min)}
+      />
     </div>
   );
 }

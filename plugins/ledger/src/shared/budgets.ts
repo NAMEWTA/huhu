@@ -39,13 +39,19 @@ const totals = z.strictObject({
   remainingMinor: z.string().regex(/^-?\d+$/u),
 });
 const progress = totals.extend({ count: z.int().nonnegative() });
-const period = z.strictObject({ year: HolidayYear, month: monthNumber.optional(), currency: LedgerCurrency.optional() });
+const period = z.strictObject({
+  year: HolidayYear,
+  month: monthNumber.optional(),
+  currency: LedgerCurrency.optional(),
+});
 export const BudgetQuery = BookRef.extend(period.shape);
 const budgetProgress = Budget.extend(progress.shape);
 export const BudgetOverview = z.strictObject({
   revision: z.string(),
   budgets: z.array(budgetProgress),
-  totals: z.array(totals.extend({ currency: LedgerCurrency, type: z.enum(["fixed", "free"]), direction: fixed.shape.direction })),
+  totals: z.array(
+    totals.extend({ currency: LedgerCurrency, type: z.enum(["fixed", "free"]), direction: fixed.shape.direction }),
+  ),
 });
 export const BudgetDetailQuery = BudgetQuery.extend({
   budgetId: EntryId,
@@ -59,14 +65,20 @@ export const BudgetDetailQuery = BudgetQuery.extend({
     })
     .optional(),
 });
-const budgetCategory = z.strictObject({ id: EntryId.nullable(), label: z.string(), amountMinor: totals.shape.actualMinor });
+const budgetCategory = z.strictObject({
+  id: EntryId.nullable(),
+  label: z.string(),
+  amountMinor: totals.shape.actualMinor,
+});
 export const BudgetDetail = budgetProgress.extend({
   page: z.int().positive(),
   pageSize: z.int().positive(),
   rows: z.array(RecordView),
   filteredCount: z.int().nonnegative(),
   categories: z.array(budgetCategory),
-  periods: z.array(z.strictObject({ from: LedgerBusinessDate, to: LedgerBusinessDate, categories: z.array(budgetCategory) })),
+  periods: z.array(
+    z.strictObject({ from: LedgerBusinessDate, to: LedgerBusinessDate, categories: z.array(budgetCategory) }),
+  ),
 });
 export const SaveBudgets = BookVersion.extend({
   budgets: z

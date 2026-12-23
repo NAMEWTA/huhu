@@ -54,7 +54,15 @@ import type { PlanChange } from "./plan-changes.js";
 import { ActionRegistry, type RegisteredAutomationAction } from "./action-registry.js";
 import { nextPlanSlot, previewPlanSchedule } from "./clock.js";
 import { PlanDatabase } from "./plan-database.js";
-import { automationDigest as digest, historyCursor, insertOccurrence, journalEntry, occupiedPlan, readHistoryPage, updateOccurrence } from "./plan-journal.js";
+import {
+  automationDigest as digest,
+  historyCursor,
+  insertOccurrence,
+  journalEntry,
+  occupiedPlan,
+  readHistoryPage,
+  updateOccurrence,
+} from "./plan-journal.js";
 import { declaredFields, fieldError, getField } from "./policy-fields.js";
 import {
   getBuiltinPlan,
@@ -93,11 +101,17 @@ type Detail = z.infer<typeof PlanDetailSchema>;
 type ListInput = z.infer<typeof PlanListInputSchema>;
 type BuiltinPlan = Extract<Plan, { managementKind: "builtin" }>;
 type UserPlan = Extract<Plan, { managementKind: "user" }>;
-type PlanCaller = Pick<CapabilityContext, "caller" | "subject" | "signal" | "assertCapabilityCurrent" | "delegatedBy" | "knowledge" | "currentKnowledge">;
+type PlanCaller = Pick<
+  CapabilityContext,
+  "caller" | "subject" | "signal" | "assertCapabilityCurrent" | "delegatedBy" | "knowledge" | "currentKnowledge"
+>;
 
 const denied = (error: PlanMutationError): Mutation => ({ outcome: "not-accepted", error });
 const ready = { state: "ready" } as const;
-const blocked = (reason: Extract<PlanAvailability, { state: "blocked" }>["reason"]): PlanAvailability => ({ state: "blocked", reason });
+const blocked = (reason: Extract<PlanAvailability, { state: "blocked" }>["reason"]): PlanAvailability => ({
+  state: "blocked",
+  reason,
+});
 const cursorSchema = z.tuple([z.string(), z.iso.datetime(), z.string()]);
 const summaryOf = ({ createdVia: _entry, action: _action, policy: _policy, ...summary }: Detail) => summary;
 const isExternal = (principal: PolicyPrincipal) => ["cli", "mcp", "http"].includes(principal.identity[1]);
@@ -184,12 +198,21 @@ export class PlanService {
       caller.assertCapabilityCurrent?.();
     };
     assertCurrent();
-    const identity = PlanPrincipalSchema.safeParse([this.instance, ...stablePrincipal(caller.caller as Caller, caller.subject ?? "")]);
-    if (!identity.success || (identity.data[1] !== "desktop" && !identity.data[1].startsWith("plugin:") && !caller.subject)) {
+    const identity = PlanPrincipalSchema.safeParse([
+      this.instance,
+      ...stablePrincipal(caller.caller as Caller, caller.subject ?? ""),
+    ]);
+    if (
+      !identity.success ||
+      (identity.data[1] !== "desktop" && !identity.data[1].startsWith("plugin:") && !caller.subject)
+    ) {
       throw errors.permissionDenied("计划调用主体");
     }
     const permissions = new Set<PolicyPrincipal["permissions"][number]>(["read", operation]);
-    const additional = isWorkbenchCaller(caller.caller) && !caller.delegatedBy ? (["preview", "createUser", ...PlanOperationSchema.options] as const) : (this.options.callerGrants?.(caller) ?? []);
+    const additional =
+      isWorkbenchCaller(caller.caller) && !caller.delegatedBy
+        ? (["preview", "createUser", ...PlanOperationSchema.options] as const)
+        : (this.options.callerGrants?.(caller) ?? []);
     for (const grant of additional) permissions.add(grant);
     const principal: PolicyPrincipal = {
       identity: identity.data,
@@ -198,7 +221,8 @@ export class PlanService {
       permissions: [...permissions],
       ...(caller.delegatedBy && { actingPlugin: caller.delegatedBy.pluginId }),
     };
-    if (caller.delegatedBy && caller.delegatedBy.vaultInstance !== this.instance) throw errors.permissionDenied("计划调用主体");
+    if (caller.delegatedBy && caller.delegatedBy.vaultInstance !== this.instance)
+      throw errors.permissionDenied("计划调用主体");
     return { principal, signal: caller.signal, assertCurrent };
   }
 
@@ -222,8 +246,10 @@ export class PlanService {
   }
 
   private ownerAvailability(owner: PlanOwner): PlanAvailability {
-    if (owner.vaultId !== this.vault.vaultId || (owner.scope !== "vault" && owner.machineId !== this.machine)) return blocked("foreign-owner");
-    if (owner.scope === "connection" && !this.options.activeConnections?.().includes(owner.connectionId)) return blocked("connection-unavailable");
+    if (owner.vaultId !== this.vault.vaultId || (owner.scope !== "vault" && owner.machineId !== this.machine))
+      return blocked("foreign-owner");
+    if (owner.scope === "connection" && !this.options.activeConnections?.().includes(owner.connectionId))
+      return blocked("connection-unavailable");
     return ready;
   }
 
@@ -238,42 +264,85 @@ export class PlanService {
   executionPlan(database: DatabaseSync, record: PlanRecord) {
     const action = this.actionFor(record.plan);
     const availability = this.availability(database, record, action, this.definitionFor(record.plan));
-    const configuration = action && availability.state === "ready" ? resolvePlanConfiguration(record.plan, action.definition) : null;
+    const configuration =
+      action && availability.state === "ready" ? resolvePlanConfiguration(record.plan, action.definition) : null;
     return { action, availability, configuration };
   }
 
   recoveryAction(plan: Plan, occurrence: Occurrence, owner: PlanOwner) {
-    if (this.database.readOnly || this.ownerAvailability(owner).state !== "ready" || !isDeepStrictEqual(owner, plan.owner) || planSourceAvailability(this.options.sourceReason?.(plan.source.plugin)).state !== "ready") return undefined;
+    if (
+      this.database.readOnly ||
+      this.ownerAvailability(owner).state !== "ready" ||
+      !isDeepStrictEqual(owner, plan.owner) ||
+      planSourceAvailability(this.options.sourceReason?.(plan.source.plugin)).state !== "ready"
+    )
+      return undefined;
     const action = this.actionFor(plan);
     return action?.definition.version === occurrence.actionVersion ? action : undefined;
   }
 
-  async verifyExecutionObjects(action: RegisteredAutomationAction, input: { target: AutomationObjectRef; params: PlanDefaults["params"] }, principal: PlanPrincipal): Promise<boolean> {
-    const identity: PolicyPrincipal = { identity: principal, vaultId: this.vault.vaultId, vaultReadOnly: false, permissions: ["read"] };
-    const selector = action.definition.selectors.find(({ selectorId }) => selectorId === action.definition.targetSelectorId)!;
-    return (await action.verifyObject(selector, input.target, identity)) === "allowed" && (await this.objectParametersValid(action, input.params, identity));
+  async verifyExecutionObjects(
+    action: RegisteredAutomationAction,
+    input: { target: AutomationObjectRef; params: PlanDefaults["params"] },
+    principal: PlanPrincipal,
+  ): Promise<boolean> {
+    const identity: PolicyPrincipal = {
+      identity: principal,
+      vaultId: this.vault.vaultId,
+      vaultReadOnly: false,
+      permissions: ["read"],
+    };
+    const selector = action.definition.selectors.find(
+      ({ selectorId }) => selectorId === action.definition.targetSelectorId,
+    )!;
+    return (
+      (await action.verifyObject(selector, input.target, identity)) === "allowed" &&
+      (await this.objectParametersValid(action, input.params, identity))
+    );
   }
 
-  private availability(database: DatabaseSync, record: PlanRecord, action: RegisteredAutomationAction | undefined, definition: BuiltinPlanDefinition | null): PlanAvailability {
+  private availability(
+    database: DatabaseSync,
+    record: PlanRecord,
+    action: RegisteredAutomationAction | undefined,
+    definition: BuiltinPlanDefinition | null,
+  ): PlanAvailability {
     const { plan } = record;
     if (this.database.readOnly) return blocked("read-only");
     const owner = this.ownerAvailability(plan.owner);
     if (owner.state === "blocked") return owner;
     const source = planSourceAvailability(this.options.sourceReason?.(plan.source.plugin));
     if (source.state === "blocked") return source;
-    if (!action || (action.origin === "external" && this.options.canSchedule?.(plan.actionId) && !action.commandRevision)) return blocked("plugin-disabled");
+    if (
+      !action ||
+      (action.origin === "external" && this.options.canSchedule?.(plan.actionId) && !action.commandRevision)
+    )
+      return blocked("plugin-disabled");
     if (hasRetiredSourceObject(database, plan)) return blocked("target-unavailable");
-    if (record.state === "blocked" || action.definition.version !== plan.actionSnapshot.version || (plan.managementKind === "builtin" && definition?.version !== plan.definitionVersion)) return blocked("needs-adjustment");
+    if (
+      record.state === "blocked" ||
+      action.definition.version !== plan.actionSnapshot.version ||
+      (plan.managementKind === "builtin" && definition?.version !== plan.definitionVersion)
+    )
+      return blocked("needs-adjustment");
     return this.domainAvailability(plan, action);
   }
 
   fixedTerminalPlan(planId: string): Plan | undefined {
     const plan = this.database.read((db) => getPlan(db, planId)?.plan);
-    if (plan && plan.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal && !plan.retiredAt && plan.createdBy[0] === this.instance && this.ownerAvailability(plan.owner).state === "ready") return plan;
+    if (
+      plan &&
+      plan.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal &&
+      !plan.retiredAt &&
+      plan.createdBy[0] === this.instance &&
+      this.ownerAvailability(plan.owner).state === "ready"
+    )
+      return plan;
   }
 
   private domainAvailability(plan: Plan, action: RegisteredAutomationAction | undefined): PlanAvailability {
-    if (plan.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal) return this.options.fixedTerminalAvailability?.(plan) ?? blocked("needs-adjustment");
+    if (plan.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal)
+      return this.options.fixedTerminalAvailability?.(plan) ?? blocked("needs-adjustment");
     if (action?.availability) {
       const configuration = resolvePlanConfiguration(plan, action.definition);
       if (configuration) return action.availability({ target: plan.target, params: configuration.params });
@@ -281,7 +350,12 @@ export class PlanService {
     return ready;
   }
 
-  private policyInput(database: DatabaseSync, record: PlanRecord, principal: PolicyPrincipal, action = this.actionFor(record.plan)): PlanPolicyInput {
+  private policyInput(
+    database: DatabaseSync,
+    record: PlanRecord,
+    principal: PolicyPrincipal,
+    action = this.actionFor(record.plan),
+  ): PlanPolicyInput {
     const definition = this.definitionFor(record.plan);
     let policyAction = action?.definition ?? null;
     if (policyAction && isFocusPlan(record.plan)) {
@@ -290,7 +364,13 @@ export class PlanService {
       else if (current.state === "completed") policyAction = { ...policyAction, operations: ["delete"] };
       else if (current.state === "skipped") policyAction = { ...policyAction, operations: ["update", "delete"] };
     }
-    return { plan: record.plan, action: policyAction, definition, principal, availability: this.availability(database, record, action, definition) };
+    return {
+      plan: record.plan,
+      action: policyAction,
+      definition,
+      principal,
+      availability: this.availability(database, record, action, definition),
+    };
   }
 
   private project(database: DatabaseSync, record: PlanRecord, principal: PolicyPrincipal): Detail {
@@ -309,7 +389,10 @@ export class PlanService {
       intent,
       managementKind,
       createdVia,
-      title: actionId === DOMAIN_AUTOMATION_ACTIONS.knowledge && target.kind === "knowledge-stage" ? knowledgePlanTitle(target.id, plan.actionSnapshot.title) : plan.actionSnapshot.title,
+      title:
+        actionId === DOMAIN_AUTOMATION_ACTIONS.knowledge && target.kind === "knowledge-stage"
+          ? knowledgePlanTitle(target.id, plan.actionSnapshot.title)
+          : plan.actionSnapshot.title,
       action: plan.actionSnapshot,
       availability,
       state,
@@ -323,13 +406,19 @@ export class PlanService {
   private assertObjectActive(action: RegisteredAutomationAction, access: CallerAccess): void {
     access.assertCurrent();
     action.assertCurrent();
-    if (planSourceAvailability(this.options.sourceReason?.(action.pluginId)).state === "blocked") throw errors.pluginDisabled(action.pluginId);
+    if (planSourceAvailability(this.options.sourceReason?.(action.pluginId)).state === "blocked")
+      throw errors.pluginDisabled(action.pluginId);
   }
 
   private currentSources(principal: PolicyPrincipal): CurrentPlanSources {
     const actor = principal.identity[1];
     const actingPlugin = principal.actingPlugin ?? (actor.startsWith("plugin:") ? actor.slice("plugin:".length) : null);
-    if (principal.actingPlugin && actor.startsWith("plugin:") && principal.actingPlugin !== actor.slice("plugin:".length)) throw errors.permissionDenied("计划来源");
+    if (
+      principal.actingPlugin &&
+      actor.startsWith("plugin:") &&
+      principal.actingPlugin !== actor.slice("plugin:".length)
+    )
+      throw errors.permissionDenied("计划来源");
     const actions = this.registry.listActions();
     return {
       instance: this.instance,
@@ -340,12 +429,15 @@ export class PlanService {
       actions: actions
         .filter(
           ({ pluginId, definition, origin, commandRevision }) =>
-            planSourceAvailability(this.options.sourceReason?.(pluginId)).state === "ready" && (origin === "builtin" || !this.options.canSchedule?.(definition.actionId) || commandRevision !== null),
+            planSourceAvailability(this.options.sourceReason?.(pluginId)).state === "ready" &&
+            (origin === "builtin" || !this.options.canSchedule?.(definition.actionId) || commandRevision !== null),
         )
         .map(({ definition }) => [definition.actionId, definition.version]),
       definitions: this.registry.listBuiltinVersions(),
       connections: this.options.activeConnections?.() ?? [],
-      externalDenied: actions.filter(({ definition }) => definition.externalUse === "none").map(({ definition }) => definition.actionId),
+      externalDenied: actions
+        .filter(({ definition }) => definition.externalUse === "none")
+        .map(({ definition }) => definition.actionId),
     };
   }
 
@@ -400,7 +492,10 @@ export class PlanService {
         const records = readPlanPage(database, input, key, sources);
         const plans = records.slice(0, limit).map((record) => summaryOf(this.project(database, record, principal)));
         const last = records[limit - 1]?.plan;
-        const nextCursor = records.length > limit && last ? Buffer.from(JSON.stringify([filterKey, last.createdAt, last.planId])).toString("base64url") : null;
+        const nextCursor =
+          records.length > limit && last
+            ? Buffer.from(JSON.stringify([filterKey, last.createdAt, last.planId])).toString("base64url")
+            : null;
         return { plans, nextCursor };
       }) ?? { plans: [], nextCursor: null }
     );
@@ -411,7 +506,9 @@ export class PlanService {
     return (
       this.database.read((database) => {
         const record = getPlan(database, planId);
-        return record && canReadPlan(record.plan, principal, this.actionFor(record.plan)?.definition) ? this.project(database, record, principal) : null;
+        return record && canReadPlan(record.plan, principal, this.actionFor(record.plan)?.definition)
+          ? this.project(database, record, principal)
+          : null;
       }) ?? null
     );
   }
@@ -436,7 +533,9 @@ export class PlanService {
     let cursor: { upper: number; at: string; id: string } | undefined;
     if (input.cursor) {
       try {
-        const [hash, upper, at, id] = historyCursor.parse(JSON.parse(Buffer.from(input.cursor, "base64url").toString()));
+        const [hash, upper, at, id] = historyCursor.parse(
+          JSON.parse(Buffer.from(input.cursor, "base64url").toString()),
+        );
         if (hash !== key) throw new Error("Cursor filter changed");
         cursor = { upper, at, id };
       } catch {
@@ -446,7 +545,9 @@ export class PlanService {
     return (
       this.database.read((database) => {
         const page = readHistoryPage(database, sources, input.planId, cursor, input.limit, input.actionId);
-        const nextCursor = page.next ? Buffer.from(JSON.stringify([key, page.next.upper, page.next.at, page.next.id])).toString("base64url") : null;
+        const nextCursor = page.next
+          ? Buffer.from(JSON.stringify([key, page.next.upper, page.next.at, page.next.id])).toString("base64url")
+          : null;
         return { occurrences: page.occurrences, nextCursor };
       }) ?? { occurrences: [], nextCursor: null }
     );
@@ -476,8 +577,14 @@ export class PlanService {
 
   private enqueueManual(access: CallerAccess, payload: PlanOperationInput, params?: PlanParams): Mutation {
     if (this.database.readOnly) return denied({ kind: "read-only" });
-    const receipt = this.mutationReceipt(access, "runNow", payload.intentId, params === undefined ? payload : { ...payload, params });
-    if (!this.database.read((db) => receipt.read(db) ?? getPlan(db, payload.planId))) return denied({ kind: "not-found" });
+    const receipt = this.mutationReceipt(
+      access,
+      "runNow",
+      payload.intentId,
+      params === undefined ? payload : { ...payload, params },
+    );
+    if (!this.database.read((db) => receipt.read(db) ?? getPlan(db, payload.planId)))
+      return denied({ kind: "not-found" });
     return this.database.write((db) => {
       const prior = receipt.read(db);
       if (prior) return prior;
@@ -486,7 +593,13 @@ export class PlanService {
       const checked = validatePlanOperation(this.policyInput(db, record, access.principal), "runNow", payload);
       if (!checked.ok) return denied(checked.error);
       const { action, configuration } = this.executionPlan(db, record);
-      if (!action || !configuration || !this.options.canSchedule?.(record.plan.actionId) || occupiedPlan(db, record.plan.planId)) return denied({ kind: "unavailable" });
+      if (
+        !action ||
+        !configuration ||
+        !this.options.canSchedule?.(record.plan.actionId) ||
+        occupiedPlan(db, record.plan.planId)
+      )
+        return denied({ kind: "unavailable" });
       this.assertObjectActive(action, access);
       const selected = params === undefined ? configuration : { ...configuration, params };
       const operationRef = action.operationRef?.({ target: record.plan.target, params: selected.params });
@@ -515,7 +628,14 @@ export class PlanService {
     const action = this.registry.getAction(request.actionId);
     if (!action) throw errors.invalidInput("计划动作不可用");
     this.assertObjectActive(action, access);
-    const checked = await validatePlanDraft(action.definition, access.principal, ready, "preview", request, action.verifyObject);
+    const checked = await validatePlanDraft(
+      action.definition,
+      access.principal,
+      ready,
+      "preview",
+      request,
+      action.verifyObject,
+    );
     if (!checked.ok) throw errors.invalidInput("无法预览计划", checked.error);
     const fields = action.validatePlan?.({ ...checked.value, operation: "preview" }) ?? [];
     if (fields.length) throw errors.invalidInput("无法预览计划", { kind: "field-validation", fields });
@@ -524,7 +644,8 @@ export class PlanService {
     const owner = this.userOwner(action.definition, checked.value);
     const plan = this.makeUser(access.principal, checked.value, action, owner, now);
     const ownerAvailability = this.ownerAvailability(owner);
-    if (ownerAvailability.state !== "ready" || this.database.read((database) => hasRetiredSourceObject(database, plan))) throw errors.permissionDenied("计划目标");
+    if (ownerAvailability.state !== "ready" || this.database.read((database) => hasRetiredSourceObject(database, plan)))
+      throw errors.permissionDenied("计划目标");
     const workbench = action.origin === "builtin" && isWorkbenchCaller(caller.caller) && !caller.delegatedBy;
     const knowledge = workbench ? (caller.currentKnowledge?.() ?? caller.knowledge) : undefined;
     const preflight = await action.handlers.preflight(
@@ -551,7 +672,12 @@ export class PlanService {
       missed: action.missedPolicy(checked.value),
       policy: computePolicy(plan, action.definition, null, access.principal, availability),
     });
-    if (workbench && preflight.details && (!caller.currentKnowledge || caller.currentKnowledge().stamp === knowledge?.stamp)) preview.details = preflight.details;
+    if (
+      workbench &&
+      preflight.details &&
+      (!caller.currentKnowledge || caller.currentKnowledge().stamp === knowledge?.stamp)
+    )
+      preview.details = preflight.details;
     return preview;
   }
 
@@ -567,7 +693,14 @@ export class PlanService {
     const action = this.registry.getAction(draft.actionId);
     if (!action) return denied({ kind: "unavailable" });
     this.assertObjectActive(action, access);
-    const checked = await validatePlanDraft(action.definition, access.principal, ready, "createUser", draft, action.verifyObject);
+    const checked = await validatePlanDraft(
+      action.definition,
+      access.principal,
+      ready,
+      "createUser",
+      draft,
+      action.verifyObject,
+    );
     if (!checked.ok) return denied(checked.error);
     const owner = this.userOwner(action.definition, checked.value);
     if (this.ownerAvailability(owner).state !== "ready") return denied({ kind: "unavailable" });
@@ -576,7 +709,10 @@ export class PlanService {
       const duplicate = replay.read(database);
       if (duplicate) return duplicate;
       this.assertObjectActive(action, access);
-      if (!isDeepStrictEqual(owner, this.userOwner(action.definition, checked.value)) || this.ownerAvailability(owner).state !== "ready") {
+      if (
+        !isDeepStrictEqual(owner, this.userOwner(action.definition, checked.value)) ||
+        this.ownerAvailability(owner).state !== "ready"
+      ) {
         return denied({ kind: "unavailable" });
       }
       const now = this.now();
@@ -594,8 +730,18 @@ export class PlanService {
     });
   }
 
-  async mutate(caller: PlanCaller, operation: UserOperation, raw: unknown, source?: { binding: ScopedServiceBinding; options: AutomationSourceUpdate | undefined }): Promise<Mutation> {
-    const schema = operation === "update" ? PlanUpdateInputSchema : operation === "restoreDefaults" ? PlanRestoreDefaultsInputSchema : PlanOperationInputSchema;
+  async mutate(
+    caller: PlanCaller,
+    operation: UserOperation,
+    raw: unknown,
+    source?: { binding: ScopedServiceBinding; options: AutomationSourceUpdate | undefined },
+  ): Promise<Mutation> {
+    const schema =
+      operation === "update"
+        ? PlanUpdateInputSchema
+        : operation === "restoreDefaults"
+          ? PlanRestoreDefaultsInputSchema
+          : PlanOperationInputSchema;
     const request = schema.safeParse(raw);
     if (!request.success) return denied({ kind: "invalid" });
     const access = this.access(caller, operation);
@@ -606,15 +752,29 @@ export class PlanService {
       if (plan.managementKind !== "user") throw errors.permissionDenied("来源用户计划");
       const action = this.assertSourceAction(source.binding, plan.actionId);
       if (plan.source.plugin !== action.pluginId) throw errors.permissionDenied("计划来源");
-      if (source.options?.expectedTarget && !isDeepStrictEqual(source.options.expectedTarget, plan.target)) throw errors.permissionDenied("计划目标");
+      if (source.options?.expectedTarget && !isDeepStrictEqual(source.options.expectedTarget, plan.target))
+        throw errors.permissionDenied("计划目标");
       for (const field of source.options?.confirmedFields ?? []) {
         const draft = plan.actionId === "mail.draft.send" && field === "params.confirmedRevision";
-        const calendar = plan.actionId === "ledger.recurring.generate" && plan.target.kind === "ledger-recurring" && ["trigger.startOn", "trigger.frequency", "trigger.dayOfMonth", "trigger.weekdays"].includes(field);
-        if ((!draft && !calendar) || !source.options?.expectedTarget || this.ownerAvailability(plan.owner).state !== "ready") throw errors.permissionDenied(field);
+        const calendar =
+          plan.actionId === "ledger.recurring.generate" &&
+          plan.target.kind === "ledger-recurring" &&
+          ["trigger.startOn", "trigger.frequency", "trigger.dayOfMonth", "trigger.weekdays"].includes(field);
+        if (
+          (!draft && !calendar) ||
+          !source.options?.expectedTarget ||
+          this.ownerAvailability(plan.owner).state !== "ready"
+        )
+          throw errors.permissionDenied(field);
       }
     };
     const confirmedFields = new Set(source?.options?.confirmedFields ?? []);
-    const replay = this.mutationReceipt(access, operation, payload.intentId, source ? [payload, source.binding.consumer.pluginId, source.options ?? null] : payload);
+    const replay = this.mutationReceipt(
+      access,
+      operation,
+      payload.intentId,
+      source ? [payload, source.binding.consumer.pluginId, source.options ?? null] : payload,
+    );
     const initial = this.database.read((database) => {
       const record = getPlan(database, payload.planId);
       if (source && record) checkSource(record.plan);
@@ -629,10 +789,16 @@ export class PlanService {
     const { input, action } = initial;
     const verifyObject = action?.verifyObject ?? (() => "forbidden" as const);
     const prepared =
-      operation === "update" ? await validatePlanUpdate(input, raw, verifyObject) : operation === "restoreDefaults" ? await validatePlanRestoreDefaults(input, raw, verifyObject) : validatePlanOperation(input, operation, payload);
+      operation === "update"
+        ? await validatePlanUpdate(input, raw, verifyObject)
+        : operation === "restoreDefaults"
+          ? await validatePlanRestoreDefaults(input, raw, verifyObject)
+          : validatePlanOperation(input, operation, payload);
     if (!prepared.ok) return denied(prepared.error);
     if (action && (operation === "update" || operation === "restoreDefaults" || operation === "resume")) {
-      const selector = action.definition.selectors.find(({ selectorId }) => selectorId === action.definition.targetSelectorId)!;
+      const selector = action.definition.selectors.find(
+        ({ selectorId }) => selectorId === action.definition.targetSelectorId,
+      )!;
       const verdict = await action.verifyObject(selector, input.plan.target, access.principal);
       if (verdict !== "allowed") return denied({ kind: "field-validation", fields: [fieldError("target", verdict)] });
     }
@@ -643,7 +809,12 @@ export class PlanService {
       if (action) plan.actionSnapshot = this.snapshot(action, plan);
     }
     let configuration = action ? resolvePlanConfiguration(plan, action.definition) : null;
-    if (action && configuration && (prepared.value || operation === "resume") && !(await this.objectParametersValid(action, configuration.params, access.principal))) {
+    if (
+      action &&
+      configuration &&
+      (prepared.value || operation === "resume") &&
+      !(await this.objectParametersValid(action, configuration.params, access.principal))
+    ) {
       if (operation === "resume") return denied({ kind: "unavailable" });
       configuration = null;
     }
@@ -652,20 +823,36 @@ export class PlanService {
       const duplicate = replay.read(database);
       if (duplicate) return duplicate;
       const stored = getPlan(database, payload.planId);
-      if (!stored || !canReadPlan(stored.plan, access.principal, this.actionFor(stored.plan)?.definition)) return denied({ kind: "not-found" });
-      if (stored.plan.revision !== payload.expectedRevision) return denied({ kind: "revision-conflict", currentRevision: stored.plan.revision });
+      if (!stored || !canReadPlan(stored.plan, access.principal, this.actionFor(stored.plan)?.definition))
+        return denied({ kind: "not-found" });
+      if (stored.plan.revision !== payload.expectedRevision)
+        return denied({ kind: "revision-conflict", currentRevision: stored.plan.revision });
       checkSource(stored.plan);
       const current = this.actionFor(stored.plan);
       const refreshed = this.access(caller, operation);
       if (!isDeepStrictEqual(refreshed.principal, access.principal)) return denied({ kind: "forbidden" });
       const latest = this.policyInput(database, stored, refreshed.principal, current);
-      if (operation !== "delete" && (current?.signal !== action?.signal || !isDeepStrictEqual(latest.availability, input.availability) || !isDeepStrictEqual(latest.definition, input.definition))) {
+      if (
+        operation !== "delete" &&
+        (current?.signal !== action?.signal ||
+          !isDeepStrictEqual(latest.availability, input.availability) ||
+          !isDeepStrictEqual(latest.definition, input.definition))
+      ) {
         return denied({ kind: "unavailable" });
       }
       // A source-only edit can consist entirely of fields hidden from the workbench editor.
       // validatePlanUpdate has checked the source grant, changed fields and revision above.
       const sourceEdit = operation === "update" && confirmedFields.size > 0;
-      if (!sourceEdit && !computePolicy(latest.plan, latest.action, latest.definition, latest.principal, latest.availability).allowedOperations.includes(operation)) {
+      if (
+        !sourceEdit &&
+        !computePolicy(
+          latest.plan,
+          latest.action,
+          latest.definition,
+          latest.principal,
+          latest.availability,
+        ).allowedOperations.includes(operation)
+      ) {
         return denied({ kind: "forbidden" });
       }
       if (operation !== "delete" && current) this.assertObjectActive(current, access);
@@ -686,7 +873,13 @@ export class PlanService {
         !nextPlanSlot(nextTrigger, this.timeZone(), now)
       )
         return denied({ kind: "field-validation", fields: [fieldError("trigger.at", "out-of-range")] });
-      if (sourceEdit && plan.actionId === "ledger.recurring.generate" && stored.nextAt && Date.parse(stored.nextAt) <= now.getTime() && !isDeepStrictEqual(currentTrigger, nextTrigger)) {
+      if (
+        sourceEdit &&
+        plan.actionId === "ledger.recurring.generate" &&
+        stored.nextAt &&
+        Date.parse(stored.nextAt) <= now.getTime() &&
+        !isDeepStrictEqual(currentTrigger, nextTrigger)
+      ) {
         // The scheduler must record due business dates before replacing their calendar.
         return denied({ kind: "unavailable" });
       }
@@ -697,10 +890,21 @@ export class PlanService {
         return replay.save(database, replacement);
       }
       // A disabled source cannot resolve live fields. Pausing preserves the stored user configuration.
-      if (operation === "pause" && !current && plan.managementKind === "user") configuration = { trigger: plan.trigger, params: plan.params };
-      const replacement = this.schedule({ ...plan, updatedAt: now.toISOString(), revision: randomUUID() }, configuration, now);
+      if (operation === "pause" && !current && plan.managementKind === "user")
+        configuration = { trigger: plan.trigger, params: plan.params };
+      const replacement = this.schedule(
+        { ...plan, updatedAt: now.toISOString(), revision: randomUUID() },
+        configuration,
+        now,
+      );
       // Edits to parameters do not rearm an exhausted once trigger or advance an unaffected interval.
-      if ((operation === "update" || operation === "restoreDefaults") && stored.state !== "blocked" && replacement.state === "scheduled" && current && isDeepStrictEqual(currentTrigger, nextTrigger)) {
+      if (
+        (operation === "update" || operation === "restoreDefaults") &&
+        stored.state !== "blocked" &&
+        replacement.state === "scheduled" &&
+        current &&
+        isDeepStrictEqual(currentTrigger, nextTrigger)
+      ) {
         replacement.nextAt = stored.nextAt;
         replacement.slotKey = stored.slotKey;
         replacement.scheduleZone = stored.scheduleZone;
@@ -721,12 +925,16 @@ export class PlanService {
         const prior = readIntent(database, principal, intentId);
         if (!prior) return undefined;
         const record = getPlan(database, prior.planId);
-        if (!record || !canReplayPlanMutation(this.policyInput(database, record, access.principal), operation)) return denied({ kind: "forbidden" });
+        if (!record || !canReplayPlanMutation(this.policyInput(database, record, access.principal), operation))
+          return denied({ kind: "forbidden" });
         return prior.digest === hash ? prior.result : denied({ kind: "intent-conflict" });
       },
       save: (database: DatabaseSync, record: PlanRecord): Mutation => {
         access.assertCurrent();
-        return saveIntent(database, principal, intentId, hash, { outcome: "completed", plan: summaryOf(this.project(database, record, access.principal)) });
+        return saveIntent(database, principal, intentId, hash, {
+          outcome: "completed",
+          plan: summaryOf(this.project(database, record, access.principal)),
+        });
       },
       admit: (database: DatabaseSync, occurrence: Occurrence): Mutation => {
         access.assertCurrent();
@@ -736,10 +944,18 @@ export class PlanService {
   }
 
   private userOwner(action: ActionDefinition, draft: PlanDraft): PlanOwner {
-    return PlanOwnerSchema.parse(this.options.userOwner?.(action, draft) ?? { scope: "vault", vaultId: this.vault.vaultId });
+    return PlanOwnerSchema.parse(
+      this.options.userOwner?.(action, draft) ?? { scope: "vault", vaultId: this.vault.vaultId },
+    );
   }
 
-  private makeUser(principal: PolicyPrincipal, draft: PlanDraft, action: RegisteredAutomationAction, owner: PlanOwner, now: Date): UserPlan {
+  private makeUser(
+    principal: PolicyPrincipal,
+    draft: PlanDraft,
+    action: RegisteredAutomationAction,
+    owner: PlanOwner,
+    now: Date,
+  ): UserPlan {
     const actor = principal.identity[1];
     return {
       ...draft,
@@ -748,7 +964,8 @@ export class PlanService {
       revision: randomUUID(),
       source: { plugin: action.pluginId, object: draft.target },
       owner,
-      createdVia: actor === "cli" || actor === "mcp" || actor === "http" ? actor : principal.actingPlugin ? "source" : "centre",
+      createdVia:
+        actor === "cli" || actor === "mcp" || actor === "http" ? actor : principal.actingPlugin ? "source" : "centre",
       createdBy: [...principal.identity],
       createdAt: now.toISOString(),
       updatedAt: now.toISOString(),
@@ -783,11 +1000,22 @@ export class PlanService {
     if (plan.intent === "paused") return { ...inactive, state: "paused" };
     const zone = this.timeZone();
     const slot = nextPlanSlot(configuration.trigger, zone, now);
-    const scheduleZone = configuration.trigger.kind === "calendar" || configuration.trigger.kind === "cron" ? zone : null;
-    return { ...inactive, nextAt: slot?.scheduledFor ?? null, slotKey: slot?.slotKey ?? null, scheduleZone, state: slot ? "scheduled" : "finished" };
+    const scheduleZone =
+      configuration.trigger.kind === "calendar" || configuration.trigger.kind === "cron" ? zone : null;
+    return {
+      ...inactive,
+      nextAt: slot?.scheduledFor ?? null,
+      slotKey: slot?.slotKey ?? null,
+      scheduleZone,
+      state: slot ? "scheduled" : "finished",
+    };
   }
 
-  private async objectParametersValid(action: RegisteredAutomationAction, params: PlanDefaults["params"], principal: PolicyPrincipal): Promise<boolean> {
+  private async objectParametersValid(
+    action: RegisteredAutomationAction,
+    params: PlanDefaults["params"],
+    principal: PolicyPrincipal,
+  ): Promise<boolean> {
     for (const field of declaredFields(action.definition).values()) {
       if (field.kind !== "object") continue;
       const value = getField(params, field.path.slice("params.".length));
@@ -810,11 +1038,16 @@ export class PlanService {
   private assertSourceAction(binding: ScopedServiceBinding, actionId: string) {
     binding.assertActive();
     const action = this.registry.getAction(actionId);
-    if (binding.consumer.origin !== "builtin" || action?.pluginId !== binding.consumer.pluginId) throw errors.permissionDenied(actionId);
+    if (binding.consumer.origin !== "builtin" || action?.pluginId !== binding.consumer.pluginId)
+      throw errors.permissionDenied(actionId);
     return action;
   }
 
-  private projectSource(database: DatabaseSync, record: PlanRecord, binding: ScopedServiceBinding): OwnedAutomationPlan {
+  private projectSource(
+    database: DatabaseSync,
+    record: PlanRecord,
+    binding: ScopedServiceBinding,
+  ): OwnedAutomationPlan {
     const action = this.actionFor(record.plan);
     return {
       detail: this.project(database, record, this.sourcePrincipal(binding)),
@@ -835,13 +1068,19 @@ export class PlanService {
           .all(this.instance, binding.consumer.pluginId, definitionId, scopeKey)
           .flatMap((row) => {
             const record = getPlan(database, String(row["plan_id"]));
-            return record && isDeepStrictEqual(record.plan.owner, owner) ? [this.projectSource(database, record, binding)] : [];
+            return record && isDeepStrictEqual(record.plan.owner, owner)
+              ? [this.projectSource(database, record, binding)]
+              : [];
           }),
       ) ?? []
     );
   }
 
-  private readBuiltin(binding: ScopedServiceBinding, definitionId: string, object: AutomationObjectRef): OwnedAutomationPlan | null {
+  private readBuiltin(
+    binding: ScopedServiceBinding,
+    definitionId: string,
+    object: AutomationObjectRef,
+  ): OwnedAutomationPlan | null {
     const { definition } = this.registry.builtinFor(binding, definitionId);
     return (
       this.database.read((database) => {
@@ -851,41 +1090,76 @@ export class PlanService {
     );
   }
 
-  private readSourceUser(binding: ScopedServiceBinding, actionId: string, object: AutomationObjectRef): OwnedAutomationPlan | null {
+  private readSourceUser(
+    binding: ScopedServiceBinding,
+    actionId: string,
+    object: AutomationObjectRef,
+  ): OwnedAutomationPlan | null {
     this.assertSourceAction(binding, actionId);
     return (
       this.database.read((database) => {
-        const [record] = readPlanPage(database, { actionId, sourceObject: object, managementKind: "user", limit: 1 }, undefined, this.currentSources(this.sourcePrincipal(binding)));
+        const [record] = readPlanPage(
+          database,
+          { actionId, sourceObject: object, managementKind: "user", limit: 1 },
+          undefined,
+          this.currentSources(this.sourcePrincipal(binding)),
+        );
         return record ? this.projectSource(database, record, binding) : null;
       }) ?? null
     );
   }
 
-  private configureSourceBuiltins(binding: ScopedServiceBinding, updates: readonly BuiltinPlanChange[], caller: Pick<AutomationSourceCaller, "signal" | "assertCapabilityCurrent">): void {
+  private configureSourceBuiltins(
+    binding: ScopedServiceBinding,
+    updates: readonly BuiltinPlanChange[],
+    caller: Pick<AutomationSourceCaller, "signal" | "assertCapabilityCurrent">,
+  ): void {
     this.database.write((database) => {
       const now = this.now();
       for (const { planId, revision, intent, every } of updates) {
         caller.signal.throwIfAborted();
         caller.assertCapabilityCurrent?.();
         const stored = getPlan(database, planId);
-        if (!stored || stored.plan.managementKind !== "builtin" || stored.plan.retiredAt) throw errors.notFound("内置计划");
+        if (!stored || stored.plan.managementKind !== "builtin" || stored.plan.retiredAt)
+          throw errors.notFound("内置计划");
         const { plan } = stored;
         if (plan.revision !== revision) throw errors.versionConflict(plan.revision);
         const action = this.assertSourceAction(binding, plan.actionId);
         const { definition } = this.registry.builtinFor(binding, plan.definitionId);
         if (this.ownerAvailability(plan.owner).state !== "ready") throw errors.permissionDenied("调度设备");
-        if (intent !== undefined && intent !== plan.intent && !definition.operations.includes(intent === "enabled" ? "resume" : "pause")) throw errors.permissionDenied("计划启停");
-        if (every !== undefined && (!definition.operations.includes("update") || !definition.overridable.includes("trigger.every"))) throw errors.permissionDenied("计划间隔");
-        const next = { ...plan, intent: intent ?? plan.intent, overrides: every === undefined ? plan.overrides : { ...plan.overrides, "trigger.every": every } };
+        if (
+          intent !== undefined &&
+          intent !== plan.intent &&
+          !definition.operations.includes(intent === "enabled" ? "resume" : "pause")
+        )
+          throw errors.permissionDenied("计划启停");
+        if (
+          every !== undefined &&
+          (!definition.operations.includes("update") || !definition.overridable.includes("trigger.every"))
+        )
+          throw errors.permissionDenied("计划间隔");
+        const next = {
+          ...plan,
+          intent: intent ?? plan.intent,
+          overrides: every === undefined ? plan.overrides : { ...plan.overrides, "trigger.every": every },
+        };
         const configuration = resolvePlanConfiguration(next, action.definition);
         if (!configuration) throw errors.invalidInput("计划间隔无效");
         if (isDeepStrictEqual(plan, next)) continue;
-        replacePlan(database, revision, this.schedule({ ...next, revision: randomUUID(), updatedAt: now.toISOString() }, configuration, now));
+        replacePlan(
+          database,
+          revision,
+          this.schedule({ ...next, revision: randomUUID(), updatedAt: now.toISOString() }, configuration, now),
+        );
       }
     });
   }
 
-  private sourceOccurrences(binding: ScopedServiceBinding, ids: readonly string[], filter?: OwnedOccurrenceFilter): ReturnType<AutomationPlanHost["occurrences"]> {
+  private sourceOccurrences(
+    binding: ScopedServiceBinding,
+    ids: readonly string[],
+    filter?: OwnedOccurrenceFilter,
+  ): ReturnType<AutomationPlanHost["occurrences"]> {
     for (const id of ids) this.assertSourceAction(binding, id);
     return (
       this.database.read((database) => {
@@ -923,7 +1197,16 @@ export class PlanService {
           const id = String(row["occurrence_id"]);
           const entry = journalEntry(database, id);
           const detail = readPlanOccurrence(database, id);
-          return entry && detail ? [{ ...detail, target: entry.frozen.target, params: entry.frozen.params, actionId: String(row["action_id"]) }] : [];
+          return entry && detail
+            ? [
+                {
+                  ...detail,
+                  target: entry.frozen.target,
+                  params: entry.frozen.params,
+                  actionId: String(row["action_id"]),
+                },
+              ]
+            : [];
         });
       }) ?? []
     );
@@ -945,21 +1228,32 @@ export class PlanService {
     const object = AutomationObjectRefSchema.parse(rawObject);
     const { definition, action, assertCurrent } = this.registry.builtinFor(binding, id);
     const principal = this.sourcePrincipal(binding);
-    const selector = action.definition.selectors.find(({ selectorId }) => selectorId === action.definition.targetSelectorId)!;
+    const selector = action.definition.selectors.find(
+      ({ selectorId }) => selectorId === action.definition.targetSelectorId,
+    )!;
     const verdict = await action.verifyObject(selector, object, principal);
     if (verdict !== "allowed") throw errors.permissionDenied(id);
     const { owner, scopeKey } = this.builtinOwner(definition);
     for (;;) {
       assertCurrent();
-      const stored = this.database.read((database) => getBuiltinPlan(database, definition.definitionId, scopeKey, object));
+      const stored = this.database.read((database) =>
+        getBuiltinPlan(database, definition.definitionId, scopeKey, object),
+      );
       const old = stored?.plan as BuiltinPlan | undefined;
       if (old && old.actionId !== action.definition.actionId) throw errors.permissionDenied(id);
       if (old && !isDeepStrictEqual(old.owner, owner)) {
-        if (definition.deviceOwner && old.owner.scope === "device" && old.owner.vaultId === owner.vaultId && !old.retiredAt) return { planId: old.planId, revision: old.revision };
+        if (
+          definition.deviceOwner &&
+          old.owner.scope === "device" &&
+          old.owner.vaultId === owner.vaultId &&
+          !old.retiredAt
+        )
+          return { planId: old.planId, revision: old.revision };
         throw errors.permissionDenied(id);
       }
       const sameDefinition = old?.definitionVersion === definition.version;
-      if (old && sameDefinition && !isDeepStrictEqual(old.definitionSnapshot, definition)) throw errors.invalidInput("同一版本的内置定义内容发生变化");
+      if (old && sameDefinition && !isDeepStrictEqual(old.definitionSnapshot, definition))
+        throw errors.invalidInput("同一版本的内置定义内容发生变化");
       if (old && !old.retiredAt && sameDefinition && old.actionSnapshot.version === action.definition.version) {
         return { planId: old.planId, revision: old.revision };
       }
@@ -1009,16 +1303,20 @@ export class PlanService {
     if (this.database.readOnly) throw errors.readOnlyVault();
     const object = AutomationObjectRefSchema.parse(rawObject);
     const { definition, action, assertCurrent } = this.registry.builtinFor(binding, id);
-    const selector = action.definition.selectors.find(({ selectorId }) => selectorId === action.definition.targetSelectorId)!;
+    const selector = action.definition.selectors.find(
+      ({ selectorId }) => selectorId === action.definition.targetSelectorId,
+    )!;
     if (object.kind !== selector.kind) throw errors.permissionDenied(id);
     const { owner, scopeKey } = this.builtinOwner(definition);
-    if (!this.database.read((database) => getBuiltinPlan(database, definition.definitionId, scopeKey, object))) return null;
+    if (!this.database.read((database) => getBuiltinPlan(database, definition.definitionId, scopeKey, object)))
+      return null;
     return this.database.write((database) => {
       assertCurrent();
       const stored = getBuiltinPlan(database, definition.definitionId, scopeKey, object);
       if (!stored) return null;
       const plan = stored.plan;
-      if (plan.source.plugin !== binding.consumer.pluginId || !isDeepStrictEqual(plan.owner, owner)) throw errors.permissionDenied(id);
+      if (plan.source.plugin !== binding.consumer.pluginId || !isDeepStrictEqual(plan.owner, owner))
+        throw errors.permissionDenied(id);
       if (plan.retiredAt) return { planId: plan.planId, revision: plan.revision };
       const now = this.now().toISOString();
       const retired = { ...plan, revision: randomUUID(), updatedAt: now, retiredAt: now };

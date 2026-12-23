@@ -27,13 +27,28 @@ vi.mock("../src/ui/TaskGraphView.js", async () => {
   };
 });
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 const { GraphBody, FolderViewSwitch, MAX_LANES } = await import("../src/ui/TaskFolderViews.js");
 
 type Folder = TaskFolderTree["folders"][number];
-const folder: Folder = { version: "v1", createdAt: "", updatedAt: "", colorSlot: 0, icon: null, id: "f", parentId: null, name: "网站", order: 0, openCount: 0, directOpenCount: 0, path: ["网站"] };
+const folder: Folder = {
+  version: "v1",
+  createdAt: "",
+  updatedAt: "",
+  colorSlot: 0,
+  icon: null,
+  id: "f",
+  parentId: null,
+  name: "网站",
+  order: 0,
+  openCount: 0,
+  directOpenCount: 0,
+  path: ["网站"],
+};
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 const onGraph = vi.fn();
@@ -86,22 +101,47 @@ async function mountBody(tasks: TaskDto[], lanes: number) {
   await act(async () =>
     root.render(
       <MotionProvider preference="full">
-        <FolderBody scopeKey={folder.id} open={open} done={done} toolbar={null} index={index} lanes={lanes} ctx={ctx()} folds={folds} status={status} onGraph={onGraph} />
+        <FolderBody
+          scopeKey={folder.id}
+          open={open}
+          done={done}
+          toolbar={null}
+          index={index}
+          lanes={lanes}
+          ctx={ctx()}
+          folds={folds}
+          status={status}
+          onGraph={onGraph}
+        />
       </MotionProvider>,
     ),
   );
 }
-const rowIds = () => [...host.querySelectorAll<HTMLElement>('[data-testid="task-row"]')].map((row) => row.dataset["taskId"]);
+const rowIds = () =>
+  [...host.querySelectorAll<HTMLElement>('[data-testid="task-row"]')].map((row) => row.dataset["taskId"]);
 const mk = (id: string, patch: Partial<TaskDto> = {}) => makeTask(id, { folderId: "f", ...patch });
 
 /** p 个并行的前置，每个后续都依赖全部前置：轨道道数随 p 增加（3 个要 4 道，5 个超过 5 道）。 */
 const bipartite = (size: number) => {
   const first = Array.from({ length: size }, (_, index) => mk(`p${index}`, { order: index }));
-  return [...first, ...Array.from({ length: size }, (_, index) => mk(`q${index}`, { order: 100 + index, prerequisiteIds: first.map(({ id }) => id) }))];
+  return [
+    ...first,
+    ...Array.from({ length: size }, (_, index) =>
+      mk(`q${index}`, { order: 100 + index, prerequisiteIds: first.map(({ id }) => id) }),
+    ),
+  ];
 };
 
 test("夹内未完成项沿拓扑次序：前置在前，即使手动顺序相反；已完成默认折叠", async () => {
-  await mountBody([mk("second", { order: 0, prerequisiteIds: ["first"] }), mk("first", { order: 1 }), mk("free", { order: 2 }), mk("done", { status: "completed", completedAt: "2026-12-01T00:00:00Z" })], 5);
+  await mountBody(
+    [
+      mk("second", { order: 0, prerequisiteIds: ["first"] }),
+      mk("first", { order: 1 }),
+      mk("free", { order: 2 }),
+      mk("done", { status: "completed", completedAt: "2026-12-01T00:00:00Z" }),
+    ],
+    5,
+  );
   expect(rowIds().slice(0, 3)).toEqual(["first", "second", "free"]);
   const ended = host.querySelector<HTMLElement>('[data-group="ended-f"] .tasks-groupbox')!;
   expect(ended.hidden).toBe(true);
@@ -109,7 +149,10 @@ test("夹内未完成项沿拓扑次序：前置在前，即使手动顺序相�
 });
 
 test("依赖轨道：有连线的 svg、实心与虚线圆点、圆圈落在轨道横坐标上", async () => {
-  await mountBody([mk("second", { order: 0, prerequisiteIds: ["first"], readiness: "waiting" }), mk("first", { order: 1 })], 5);
+  await mountBody(
+    [mk("second", { order: 0, prerequisiteIds: ["first"], readiness: "waiting" }), mk("first", { order: 1 })],
+    5,
+  );
   const list = host.querySelector<HTMLElement>('[data-testid="task-rail-list"]')!;
   expect(list.dataset["rail"]).toBe("lines");
   expect(list.querySelectorAll("svg.tasks-rail path")).toHaveLength(1);
@@ -117,8 +160,12 @@ test("依赖轨道：有连线的 svg、实心与虚线圆点、圆圈落在轨�
   const rows = [...list.querySelectorAll<HTMLElement>(".tasks-row.is-rail")];
   expect(rows.map((row) => row.style.getPropertyValue("--rail-x"))).toEqual(["28px", "28px"]);
   // 前置未完成的后续是虚线圈，可做的是实线圈；可做的前置那段线是「活」的。
-  expect(host.querySelector('[data-task-id="first"] .hu-completion-indicator')!.getAttribute("data-state")).toBe("available");
-  expect(host.querySelector('[data-task-id="second"] .hu-completion-indicator')!.getAttribute("data-state")).toBe("waiting");
+  expect(host.querySelector('[data-task-id="first"] .hu-completion-indicator')!.getAttribute("data-state")).toBe(
+    "available",
+  );
+  expect(host.querySelector('[data-task-id="second"] .hu-completion-indicator')!.getAttribute("data-state")).toBe(
+    "waiting",
+  );
   expect(list.querySelector("svg.tasks-rail path")!.getAttribute("class")).toBe("is-live");
   expect(host.querySelector('[data-testid="task-rail-note"]')).toBeNull();
 });
@@ -134,8 +181,13 @@ test("标签折行后的轨道使用实际行高与完成圆圈对齐", async ()
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
     return this.querySelector('[data-task-id="first"]') ? 108 : 64;
   });
-  await mountBody([mk("first", { tags: ["需翻查原始记录", "语气确认"] }), mk("second", { prerequisiteIds: ["first"] })], 5);
-  expect([...host.querySelectorAll<HTMLElement>(".tasks-row-wrap")].map((item) => item.offsetHeight)).toEqual([108, 64]);
+  await mountBody(
+    [mk("first", { tags: ["需翻查原始记录", "语气确认"] }), mk("second", { prerequisiteIds: ["first"] })],
+    5,
+  );
+  expect([...host.querySelectorAll<HTMLElement>(".tasks-row-wrap")].map((item) => item.offsetHeight)).toEqual([
+    108, 64,
+  ]);
   const rail = host.querySelector("svg.tasks-rail")!;
   expect(rail.getAttribute("height")).toBe("172");
   expect(rail.querySelector("path")?.getAttribute("d")).toMatch(/^M28 54 .* L28 140$/);
@@ -175,7 +227,9 @@ test("列表 / 关系图切换是带名称的分段控件", async () => {
   const control = host.querySelector('[data-testid="task-folder-view"]')!;
   const labels = [...control.querySelectorAll("[role='radio'], button")].map((element) => element.textContent?.trim());
   expect(labels).toEqual(expect.arrayContaining(["列表", "关系图"]));
-  const graph = [...control.querySelectorAll<HTMLElement>("[role='radio'], button")].find((element) => element.textContent?.includes("关系图"))!;
+  const graph = [...control.querySelectorAll<HTMLElement>("[role='radio'], button")].find((element) =>
+    element.textContent?.includes("关系图"),
+  )!;
   await act(async () => graph.click());
   expect(onChange).toHaveBeenCalledWith("graph");
 });
@@ -186,7 +240,20 @@ test("关系图按需加载：渲染列表时不加载；打开后先显示加�
   const index = indexDependencies([mk("a")]);
   await act(async () =>
     root.render(
-      <GraphBody folderIds={folderIds} foldersById={foldersById} onOpenFolder={vi.fn()} includeCompleted onToggleCompleted={vi.fn()} index={index} selectedId="a" surfaceActive across writable onOpen={vi.fn()} onChanged={vi.fn()} />,
+      <GraphBody
+        folderIds={folderIds}
+        foldersById={foldersById}
+        onOpenFolder={vi.fn()}
+        includeCompleted
+        onToggleCompleted={vi.fn()}
+        index={index}
+        selectedId="a"
+        surfaceActive
+        across
+        writable
+        onOpen={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     ),
   );
   expect(host.querySelector('[data-testid="task-graph-loading"]')?.textContent).toContain("正在载入关系图");
@@ -194,12 +261,26 @@ test("关系图按需加载：渲染列表时不加载；打开后先显示加�
   expect(host.querySelector('[data-testid="task-graph-loading"]')).toBeNull();
   expect(host.querySelector('[data-testid="graph-view-stub"]')).not.toBeNull();
   expect(fixture.loads).toBe(1);
-  expect(fixture.graphProps.at(-1)).toMatchObject({ folderIds, includeCompleted: true, selectedId: "a", across: true, writable: true });
+  expect(fixture.graphProps.at(-1)).toMatchObject({
+    folderIds,
+    includeCompleted: true,
+    selectedId: "a",
+    across: true,
+    writable: true,
+  });
 });
 
 test("恢复中的前置依服务端投影显示等待，轨道线不点亮", async () => {
-  await mountBody([mk("second", { prerequisiteIds: ["first"], readiness: "waiting" }), mk("first", { readiness: "broken", recoveryProblem: "恢复中" })], 5);
-  expect(host.querySelector('[data-task-id="first"] .hu-completion-indicator')?.getAttribute("data-state")).toBe("waiting");
+  await mountBody(
+    [
+      mk("second", { prerequisiteIds: ["first"], readiness: "waiting" }),
+      mk("first", { readiness: "broken", recoveryProblem: "恢复中" }),
+    ],
+    5,
+  );
+  expect(host.querySelector('[data-task-id="first"] .hu-completion-indicator')?.getAttribute("data-state")).toBe(
+    "waiting",
+  );
   expect(host.querySelector("svg.tasks-rail path")?.classList.contains("is-live")).toBe(false);
 });
 

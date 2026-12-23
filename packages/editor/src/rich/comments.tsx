@@ -3,13 +3,30 @@
 import { useLayoutEffect } from "react";
 import { CommentExternalLinkContext } from "@/comments/CommentMarkdown";
 import { CommentsPanel } from "@/comments/CommentsPanel";
-import { emitOpenThread, emitStartComment, getOpenThread, invalidateCommentNavigation, invalidateCommentScope, registerCommentSelectionSource, setCommentsReadOnly, subscribeCommentPosted, subscribeOpenThread } from "@/comments/store";
+import {
+  emitOpenThread,
+  emitStartComment,
+  getOpenThread,
+  invalidateCommentNavigation,
+  invalidateCommentScope,
+  registerCommentSelectionSource,
+  setCommentsReadOnly,
+  subscribeCommentPosted,
+  subscribeOpenThread,
+} from "@/comments/store";
 import { emitDocumentsChanged } from "@/lib/documents-events";
 import { readOnlyLeases } from "./host-lifetime";
 import { OkRoot } from "./OkRoot";
 import type { HostRoutes } from "../host/host-fetch";
 
-export { commentRoutes, toThreadMeta, type CommentRouteDeps, type CommentsPort, type HuhuComment, type PassageInput } from "../host/routes/comments";
+export {
+  commentRoutes,
+  toThreadMeta,
+  type CommentRouteDeps,
+  type CommentsPort,
+  type HuhuComment,
+  type PassageInput,
+} from "../host/routes/comments";
 
 /** 工具栏“添加批注”：触发 OK 的选区入口（选区合法性、取消、上下文冻结都在 CommentSelectionAffordance 里）。 */
 export function startComment(): void {
@@ -62,9 +79,22 @@ export interface CommentsPanelHostProps {
   readOnlyReason?: string;
 }
 
-export function CommentsPanelHost({ docName, commentScope, routes, openExternal, locale, readOnly = false, readOnlyReason }: CommentsPanelHostProps) {
+export function CommentsPanelHost({
+  docName,
+  commentScope,
+  routes,
+  openExternal,
+  locale,
+  readOnly = false,
+  readOnlyReason,
+}: CommentsPanelHostProps) {
   return (
-    <OkRoot routes={routes} {...(commentScope !== undefined ? { commentScope } : {})} {...(locale ? { locale } : {})} style={{ height: "100%" }}>
+    <OkRoot
+      routes={routes}
+      {...(commentScope !== undefined ? { commentScope } : {})}
+      {...(locale ? { locale } : {})}
+      style={{ height: "100%" }}
+    >
       <CommentsReadOnly readOnly={readOnly} />
       <div className="editor-comments-panel" data-testid="comments-panel">
         <div className="editor-comments-list">

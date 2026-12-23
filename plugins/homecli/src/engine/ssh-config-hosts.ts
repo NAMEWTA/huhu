@@ -26,7 +26,9 @@ export async function sshConfigHosts(home: string): Promise<string[]> {
       for (const line of text.split(/\r?\n/u)) {
         const match = /^\s*(host|include)(?:\s*=\s*|\s+)(.*)$/iu.exec(line);
         if (!match) continue;
-        const values = (match[2]!.match(/"[^"]*"|[^\s#"]+|#.*$/gu) ?? []).filter((value) => !value.startsWith("#")).map((value) => value.replace(/^"|"$/gu, ""));
+        const values = (match[2]!.match(/"[^"]*"|[^\s#"]+|#.*$/gu) ?? [])
+          .filter((value) => !value.startsWith("#"))
+          .map((value) => value.replace(/^"|"$/gu, ""));
         if (match[1]!.toLowerCase() === "host") {
           for (const value of values) if (/^[a-z0-9_][a-z0-9_.-]*$/iu.test(value)) hosts.add(value);
           continue;
@@ -42,7 +44,12 @@ export async function sshConfigHosts(home: string): Promise<string[]> {
         }
       }
     } catch (error) {
-      if (!(error instanceof Error) || !("code" in error) || !["ENOENT", "EACCES", "EPERM", "ENOTDIR"].includes(String(error.code))) throw error;
+      if (
+        !(error instanceof Error) ||
+        !("code" in error) ||
+        !["ENOENT", "EACCES", "EPERM", "ENOTDIR"].includes(String(error.code))
+      )
+        throw error;
     } finally {
       active.delete(file);
     }

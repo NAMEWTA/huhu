@@ -16,7 +16,9 @@ test("同一时刻按库区日界与年界显示，编辑态带年份，午夜�
   const now = Date.parse("2025-12-31T16:00:00Z");
   const instant = "2026-12-16T11:09:07Z";
   expect(formatVaultInstant(instant, taipei, { now })).toBe("12月16日 19:09");
-  expect(formatVaultInstant(new Date(instant), taipei, { now, includeYear: true, seconds: true })).toBe("2026年12月16日 19:09:07");
+  expect(formatVaultInstant(new Date(instant), taipei, { now, includeYear: true, seconds: true })).toBe(
+    "2026年12月16日 19:09:07",
+  );
   expect(formatVaultInstant(instant, newYork, { now })).toBe("2026年12月16日 06:09");
   expect(formatVaultInstant(now, taipei, { now })).toBe("1月1日 00:00");
   expect(formatVaultInstant("2026-01-01T00:00:00+08:00", newYork, { now })).toBe("12月31日 11:00");

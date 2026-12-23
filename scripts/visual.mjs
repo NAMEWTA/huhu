@@ -32,10 +32,30 @@ function build() {
 }
 
 function run(mode, name, update) {
-  const env = { ...process.env, VISUAL_A09: matrix ? "1" : "0", VISUAL_NAME: name, VISUAL_MODE: mode, VISUAL_THEMES: themes, ...(noStates ? { VISUAL_STATES: "0" } : {}) };
-  const args = ["exec", "playwright", "test", "-c", "playwright.visual.config.ts", ...(matrix ? ["a09-matrix.spec.ts", update ? "--update-snapshots=all" : "--update-snapshots=none"] : update ? ["--update-snapshots"] : [])];
+  const env = {
+    ...process.env,
+    VISUAL_A09: matrix ? "1" : "0",
+    VISUAL_NAME: name,
+    VISUAL_MODE: mode,
+    VISUAL_THEMES: themes,
+    ...(noStates ? { VISUAL_STATES: "0" } : {}),
+  };
+  const args = [
+    "exec",
+    "playwright",
+    "test",
+    "-c",
+    "playwright.visual.config.ts",
+    ...(matrix
+      ? ["a09-matrix.spec.ts", update ? "--update-snapshots=all" : "--update-snapshots=none"]
+      : update
+        ? ["--update-snapshots"]
+        : []),
+  ];
   const useXvfb = process.platform === "linux" && !process.env.DISPLAY && existsSync("/usr/bin/xvfb-run");
-  const r = useXvfb ? spawnSync("xvfb-run", ["-a", "pnpm", ...args], { stdio: "inherit", env }) : spawnSync("pnpm", args, { stdio: "inherit", env, shell: process.platform === "win32" });
+  const r = useXvfb
+    ? spawnSync("xvfb-run", ["-a", "pnpm", ...args], { stdio: "inherit", env })
+    : spawnSync("pnpm", args, { stdio: "inherit", env, shell: process.platform === "win32" });
   return r.status ?? 1;
 }
 
@@ -55,6 +75,8 @@ if (cmd === "baseline") {
 } else {
   const a = pos[0] ?? "noise";
   if (run("baseline", a, true) !== 0) process.exit(1);
-  console.log(`\n== 与刚生成的基线 ${a} 再比对一次：任何差异都是噪声，需要写入遮罩或等待条件（tests/visual/masks.ts）==`);
+  console.log(
+    `\n== 与刚生成的基线 ${a} 再比对一次：任何差异都是噪声，需要写入遮罩或等待条件（tests/visual/masks.ts）==`,
+  );
   process.exit(run("compare", a, false));
 }

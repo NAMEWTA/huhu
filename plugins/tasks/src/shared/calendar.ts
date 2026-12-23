@@ -30,7 +30,10 @@ export function shiftMonth(ym: string, delta: number): string {
 }
 
 /** 截止已经是日历日期，只有完成时刻需要投影到工作台时区。 */
-export function projectCalendar<T extends { due: string | null; completedAt: string | null }>(tasks: readonly T[], zone: string) {
+export function projectCalendar<T extends { due: string | null; completedAt: string | null }>(
+  tasks: readonly T[],
+  zone: string,
+) {
   const days = new Map<string, { task: T; due: boolean; completed: boolean }[]>();
   for (const task of tasks) {
     const completedDay = task.completedAt ? todayIn(zone, new Date(task.completedAt)) : null;

@@ -41,7 +41,10 @@ export async function screen(page: Page, filename: string) {
 export async function productScreen(page: Page, id: string, state: object) {
   if (!run) return;
   const product = await screen(page, id + ".product.png");
-  await writeFile(test.info().outputPath(id + ".json"), JSON.stringify({ product, state, host: "Electron", reference: "无独立签收原型" }, null, 2));
+  await writeFile(
+    test.info().outputPath(id + ".json"),
+    JSON.stringify({ product, state, host: "Electron", reference: "无独立签收原型" }, null, 2),
+  );
 }
 
 export async function pair(proto: Page, app: Page, id: string, state: object) {
@@ -58,5 +61,8 @@ export async function pair(proto: Page, app: Page, id: string, state: object) {
   expect(size(left.file)).toBe(size(right.file));
   const combined = test.info().outputPath(id + ".pair.png");
   execFileSync("magick", [left.file, right.file, "+append", combined]);
-  await writeFile(test.info().outputPath(id + ".json"), JSON.stringify({ left, right, state, disposition: "待逐图目审" }, null, 2));
+  await writeFile(
+    test.info().outputPath(id + ".json"),
+    JSON.stringify({ left, right, state, disposition: "待逐图目审" }, null, 2),
+  );
 }

@@ -1,9 +1,26 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "@playwright/test";
-import { PlanDetailSchema, PlanListPageSchema, PlanMutationResultSchema, publicHostOrigin, TASK_AUTOMATION_ACTIONS, type AccessKeyCreateResult } from "../../../packages/contracts/src/index.js";
+import {
+  PlanDetailSchema,
+  PlanListPageSchema,
+  PlanMutationResultSchema,
+  publicHostOrigin,
+  TASK_AUTOMATION_ACTIONS,
+  type AccessKeyCreateResult,
+} from "../../../packages/contracts/src/index.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { startLocalHost } from "../helpers/public-workbench.js";
-import { test, enable, history, operation, save, schedule, receiver, refused, type Draft } from "../helpers/mail-chain.js";
+import {
+  test,
+  enable,
+  history,
+  operation,
+  save,
+  schedule,
+  receiver,
+  refused,
+  type Draft,
+} from "../helpers/mail-chain.js";
 test.use({ trace: "off", video: "off", screenshot: "off" });
 async function publicDraftAccess(origin: string, key: AccessKeyCreateResult, draft: Draft) {
   const capability = "mail.drafts.get";
@@ -17,7 +34,12 @@ async function publicDraftAccess(origin: string, key: AccessKeyCreateResult, dra
     const requestId = randomUUID();
     const rpc = mcpRpc("tools/call", { name, arguments: input });
     const [http, mcp] = await Promise.all([
-      fetch(origin + "/api/v1/call", { method: "POST", headers, body: JSON.stringify({ requestId, capability, input }), signal: AbortSignal.timeout(10_000) }),
+      fetch(origin + "/api/v1/call", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ requestId, capability, input }),
+        signal: AbortSignal.timeout(10_000),
+      }),
       mcpRequest(endpoint, key.token, rpc, handle),
     ]);
     expect(http.status).toBe(200);
@@ -48,11 +70,16 @@ async function publicDraftAccess(origin: string, key: AccessKeyCreateResult, dra
 }
 
 test.describe("旅程 2", () => {
-  test("Mail 停用跨过指定草稿排期，公开双入口立即拒权，恢复改期只投递一次", async ({ session, account, smtp }, info) => {
+  test("Mail 停用跨过指定草稿排期，公开双入口立即拒权，恢复改期只投递一次", async ({
+    session,
+    account,
+    smtp,
+  }, info) => {
     test.setTimeout(120_000);
     const { call } = session;
     const page = await session.page();
-    for (const id of ["mail", "homecli", "mcp"]) expect(await call("plugins.setEnabled", { id, enabled: true })).toMatchObject({ id, runtimeState: "active" });
+    for (const id of ["mail", "homecli", "mcp"])
+      expect(await call("plugins.setEnabled", { id, enabled: true })).toMatchObject({ id, runtimeState: "active" });
     const { accountId } = await account("journey");
     const previous = await save(call, accountId, [refused]);
     const saved = await save(call, accountId, [receiver], previous);
@@ -61,7 +88,9 @@ test.describe("旅程 2", () => {
     const task = await call<{ id: string }>("tasks.create", { title: "邮件停用时仍须提醒", type: "human" });
     const read = async (planId: string) => PlanDetailSchema.parse(await call("automations.plans.read", { planId }));
     const unique = async (actionId: string) => {
-      const { plans, nextCursor } = PlanListPageSchema.parse(await call("automations.plans.list", { actionId, limit: 10 }));
+      const { plans, nextCursor } = PlanListPageSchema.parse(
+        await call("automations.plans.list", { actionId, limit: 10 }),
+      );
       expect(nextCursor).toBeNull();
       expect(plans, actionId).toHaveLength(1);
       const { planId, revision } = plans[0]!;
@@ -74,7 +103,10 @@ test.describe("旅程 2", () => {
       return { planId, revision };
     };
     const scan = await unique(TASK_AUTOMATION_ACTIONS.scan);
-    expect(await read(scan.planId)).toMatchObject({ managementKind: "builtin", policy: { fieldValues: { "trigger.every": { safeValue: 15, source: "default" } } } });
+    expect(await read(scan.planId)).toMatchObject({
+      managementKind: "builtin",
+      policy: { fieldValues: { "trigger.every": { safeValue: 15, source: "default" } } },
+    });
     const changed = await write("update", { ...operation(scan), patch: { "trigger.every": 30 } });
     expect(changed.planId).toBe(scan.planId);
     expect(changed.revision).not.toBe(scan.revision);
@@ -99,9 +131,19 @@ test.describe("旅程 2", () => {
     });
     const planId = await schedule(call, draft, due);
     const target = { kind: "mail-draft", id: draft.draftId };
-    const fixed = expect.arrayContaining([expect.objectContaining({ path: "params.draftId", safeValue: draft.draftId }), expect.objectContaining({ path: "params.confirmedRevision", safeValue: draft.revision })]);
+    const fixed = expect.arrayContaining([
+      expect.objectContaining({ path: "params.draftId", safeValue: draft.draftId }),
+      expect.objectContaining({ path: "params.confirmedRevision", safeValue: draft.revision }),
+    ]);
     const initial = await read(planId);
-    expect(initial).toMatchObject({ actionId: "mail.draft.send", managementKind: "user", target, nextAt: at, state: "scheduled", policy: { fixedFields: fixed } });
+    expect(initial).toMatchObject({
+      actionId: "mail.draft.send",
+      managementKind: "user",
+      target,
+      nextAt: at,
+      state: "scheduled",
+      policy: { fixedFields: fixed },
+    });
     const original = { planId, revision: initial.revision };
     const inventory = async () => ({
       scan: await unique(TASK_AUTOMATION_ACTIONS.scan),
@@ -116,10 +158,24 @@ test.describe("旅程 2", () => {
     expect(baseline.data).toBe(0);
     await enable(call, false);
     const denied = await access(false);
-    expect(await call("gateway.get")).toMatchObject({ mcp: { enabled: true }, toolAccess: { choices: { "mail.drafts.get": true } } });
-    const blocked = { ...original, target, intent: "enabled", state: "blocked", availability: { state: "blocked", reason: "plugin-disabled" }, nextAt: null, policy: { fixedFields: fixed } };
+    expect(await call("gateway.get")).toMatchObject({
+      mcp: { enabled: true },
+      toolAccess: { choices: { "mail.drafts.get": true } },
+    });
+    const blocked = {
+      ...original,
+      target,
+      intent: "enabled",
+      state: "blocked",
+      availability: { state: "blocked", reason: "plugin-disabled" },
+      nextAt: null,
+      policy: { fixedFields: fixed },
+    };
     expect(await read(planId)).toMatchObject(blocked);
-    await page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name: "自动化", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "功能图标栏" })
+      .getByRole("button", { name: "自动化", exact: true })
+      .click();
     const directory = page.getByTestId("plan-directory");
     const row = directory.locator(`[data-plan-id="${planId}"]`);
     await expect(row).toContainText("受阻");
@@ -131,9 +187,16 @@ test.describe("旅程 2", () => {
 
     // A second source's completed occurrence proves the scheduler passed the same due time.
     const reminders = () => history(call, reminder.planId);
-    await expect.poll(reminders, { timeout: 30_000 }).toMatchObject([{ plan: reminder, timing: { trigger: "scheduled", scheduledFor: at }, state: "completed" }]);
+    await expect
+      .poll(reminders, { timeout: 30_000 })
+      .toMatchObject([{ plan: reminder, timing: { trigger: "scheduled", scheduledFor: at }, state: "completed" }]);
     const [notice] = await reminders();
-    const notifications = async () => (await call<{ occurrence?: { planId: string; occurrenceId: string } }[]>("notifications.list", { module: "tasks" })).filter((item) => item.occurrence?.planId === reminder.planId);
+    const notifications = async () =>
+      (
+        await call<{ occurrence?: { planId: string; occurrenceId: string } }[]>("notifications.list", {
+          module: "tasks",
+        })
+      ).filter((item) => item.occurrence?.planId === reminder.planId);
     await expect.poll(notifications).toMatchObject([{ occurrence: { occurrenceId: notice!.occurrenceId } }]);
     expect(Date.now()).toBeGreaterThanOrEqual(due);
     const atDue = await read(planId);
@@ -167,11 +230,28 @@ test.describe("旅程 2", () => {
     await enable(call);
     await enable(call);
     const restored = await access(true);
-    await expect.poll(() => read(planId)).toMatchObject({ ...original, target, state: "finished", availability: { state: "ready" }, nextAt: null, policy: { fixedFields: fixed } });
+    await expect
+      .poll(() => read(planId))
+      .toMatchObject({
+        ...original,
+        target,
+        state: "finished",
+        availability: { state: "ready" },
+        nextAt: null,
+        policy: { fixedFields: fixed },
+      });
     await expect(detail).toContainText("已结束");
-    const resumed = { plans: await inventory(), history: await history(call, planId), outbox: await call("mail.outbox.list"), smtp: { ...smtp.counts } };
+    const resumed = {
+      plans: await inventory(),
+      history: await history(call, planId),
+      outbox: await call("mail.outbox.list"),
+      smtp: { ...smtp.counts },
+    };
     expect(resumed).toEqual({ plans, history: [], outbox: { operations: [] }, smtp: baseline });
-    expect(await read(scan.planId)).toMatchObject({ ...changed, policy: { fieldValues: { "trigger.every": { safeValue: 30, source: "override" } } } });
+    expect(await read(scan.planId)).toMatchObject({
+      ...changed,
+      policy: { fieldValues: { "trigger.every": { safeValue: 30, source: "override" } } },
+    });
 
     // Only an explicit new time may send the confirmed revision. Replaying that edit
     // must point back to the same revision, even inside the original send window.
@@ -181,30 +261,55 @@ test.describe("旅程 2", () => {
     expect(next.planId).toBe(planId);
     expect(next.revision).not.toBe(original.revision);
     expect(await write("update", edit)).toEqual(next);
-    expect(await read(planId)).toMatchObject({ ...next, target, nextAt, state: "scheduled", policy: { fixedFields: fixed } });
+    expect(await read(planId)).toMatchObject({
+      ...next,
+      target,
+      nextAt,
+      state: "scheduled",
+      policy: { fixedFields: fixed },
+    });
     expect(smtp.counts.data).toBe(0);
     const sent = () => history(call, planId);
-    await expect.poll(sent, { timeout: 25_000 }).toMatchObject([{ plan: next, state: "completed", timing: { trigger: "scheduled", scheduledFor: nextAt } }]);
+    await expect
+      .poll(sent, { timeout: 25_000 })
+      .toMatchObject([{ plan: next, state: "completed", timing: { trigger: "scheduled", scheduledFor: nextAt } }]);
     const [delivery] = await sent();
     const { occurrenceId, operationRef } = delivery!;
     const verify = async () => {
       const current = await inventory();
       expect(current).toEqual({ ...plans, send: next });
-      expect(await read(scan.planId)).toMatchObject({ ...changed, policy: { fieldValues: { "trigger.every": { safeValue: 30, source: "override" } } } });
+      expect(await read(scan.planId)).toMatchObject({
+        ...changed,
+        policy: { fieldValues: { "trigger.every": { safeValue: 30, source: "override" } } },
+      });
       expect(await reminders()).toEqual([notice]);
       const notices = await notifications();
       expect(notices).toMatchObject([{ occurrence: { occurrenceId: notice!.occurrenceId } }]);
       const deliveries = await sent();
       expect(deliveries).toEqual([delivery]);
-      expect(await call("automations.plans.readOccurrence", { occurrenceId })).toMatchObject({ effects: [{ operationRef, state: "completed", domainRef: { kind: "mail-outbox", id: operationRef } }] });
-      const { operations } = await call<{ operations: { operationId: string; messageId: string; claimedAt: string }[] }>("mail.outbox.list");
+      expect(await call("automations.plans.readOccurrence", { occurrenceId })).toMatchObject({
+        effects: [{ operationRef, state: "completed", domainRef: { kind: "mail-outbox", id: operationRef } }],
+      });
+      const { operations } = await call<{
+        operations: { operationId: string; messageId: string; claimedAt: string }[];
+      }>("mail.outbox.list");
       expect(operations).toMatchObject([{ ...draft, operationId: operationRef, state: "accepted" }]);
       expect(smtp.counts.data).toBe(1);
-      expect(smtp.messages.map(({ sender, recipients }) => ({ sender, recipients }))).toEqual([{ sender: "journey@example.invalid", recipients: [receiver] }]);
+      expect(smtp.messages.map(({ sender, recipients }) => ({ sender, recipients }))).toEqual([
+        { sender: "journey@example.invalid", recipients: [receiver] },
+      ]);
       const { messageId, claimedAt } = operations[0]!;
       expect(Date.parse(claimedAt)).toBeGreaterThanOrEqual(Date.parse(nextAt));
       expect(smtp.messages[0]!.wire).toContain(`Message-ID: ${messageId}`);
-      return { current, notifications: notices.length, occurrences: deliveries.length, outbox: operations.map(({ operationId }) => operationId), messageId, claimedAt, smtp: { ...smtp.counts } };
+      return {
+        current,
+        notifications: notices.length,
+        occurrences: deliveries.length,
+        outbox: operations.map(({ operationId }) => operationId),
+        messageId,
+        claimedAt,
+        smtp: { ...smtp.counts },
+      };
     };
     const beforeRestart = await verify();
     await session.restart();

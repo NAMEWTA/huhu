@@ -33,7 +33,11 @@ export class TransferRecovery {
     try {
       mkdirSync(path.dirname(this.file), { recursive: true, mode: 0o700 });
       rmSync(this.temporary, { force: true });
-      writeFileSync(this.temporary, JSON.stringify({ vaultInstance: this.vaultInstance, ...snapshot }), { mode: 0o600, flag: "wx", flush: true });
+      writeFileSync(this.temporary, JSON.stringify({ vaultInstance: this.vaultInstance, ...snapshot }), {
+        mode: 0o600,
+        flag: "wx",
+        flush: true,
+      });
       renameSync(this.temporary, this.file);
     } catch {
       this.warn();

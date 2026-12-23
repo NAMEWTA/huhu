@@ -30,7 +30,9 @@ export interface PassageInput {
 
 export interface CommentsPort {
   list(path?: string): Promise<HuhuComment[]>;
-  create(input: PassageInput & { path: string; target: "body" | "property"; property?: string; text: string }): Promise<HuhuComment>;
+  create(
+    input: PassageInput & { path: string; target: "body" | "property"; property?: string; text: string },
+  ): Promise<HuhuComment>;
   update(id: string, text: string, expectedVersion: string): Promise<HuhuComment>;
   relocate(id: string, range: PassageInput): Promise<HuhuComment>;
   delete(id: string): Promise<void>;
@@ -114,7 +116,14 @@ const notAvailable = (what: string): never => {
 };
 
 /** AI 派发 / 队列类动作（queue / unqueue / dispatch-*）不接：登记于 comment-field-map.md。 */
-const UNSUPPORTED = new Set(["queue", "unqueue", "dispatch-prepare-batch", "dispatch-complete-batch", "dispatch-prepare", "dispatch-complete"]);
+const UNSUPPORTED = new Set([
+  "queue",
+  "unqueue",
+  "dispatch-prepare-batch",
+  "dispatch-complete-batch",
+  "dispatch-prepare",
+  "dispatch-complete",
+]);
 
 export function commentRoutes(deps: CommentRouteDeps): HostRoutes {
   const paths = new Map<string, string>();
@@ -125,7 +134,14 @@ export function commentRoutes(deps: CommentRouteDeps): HostRoutes {
   const flushSelection = async (docName: string, selection: CommentSelectionRevision): Promise<string> => {
     const verify = () => {
       const live = deps.selectionRevision?.(selection.path);
-      if (!live || live.vaultId !== selection.vaultId || live.path !== selection.path || live.epoch !== selection.epoch || live.revision !== selection.revision || deps.docNameOf(live.path) !== docName) {
+      if (
+        !live ||
+        live.vaultId !== selection.vaultId ||
+        live.path !== selection.path ||
+        live.epoch !== selection.epoch ||
+        live.revision !== selection.revision ||
+        deps.docNameOf(live.path) !== docName
+      ) {
         throw new Error("文档或选区自发起批注后已改变，请重新选择");
       }
       return live.sourceVersion;
@@ -144,7 +160,8 @@ export function commentRoutes(deps: CommentRouteDeps): HostRoutes {
     },
     "POST /api/comments": async ({ body }) => {
       const b = body as CreateBody;
-      if (!b.propertyKey && !b.quote?.trim() && (b.start === undefined || b.end === undefined)) throw new Error("正文批注需要选区");
+      if (!b.propertyKey && !b.quote?.trim() && (b.start === undefined || b.end === undefined))
+        throw new Error("正文批注需要选区");
       const path = b.selection?.path ?? deps.pathOf(b.docName);
       const sourceVersion = b.selection ? await flushSelection(b.docName, b.selection) : undefined;
       if (!b.selection) await deps.flush(b.docName);
@@ -176,7 +193,9 @@ export function commentRoutes(deps: CommentRouteDeps): HostRoutes {
           if (!path) throw new Error("缺少批注文档，请重新选择");
           const current = (await deps.port.list(path)).find((c) => c.id === b.id && c.documentPath === path);
           if (!current) throw new Error("未找到当前文档的批注，请重新选择");
-          const sourceVersion = b.selection ? await flushSelection(deps.docNameOf(current.documentPath), b.selection) : undefined;
+          const sourceVersion = b.selection
+            ? await flushSelection(deps.docNameOf(current.documentPath), b.selection)
+            : undefined;
           if (!b.selection) await deps.flush(deps.docNameOf(current.documentPath));
           return meta(
             await deps.port.relocate(b.id, {

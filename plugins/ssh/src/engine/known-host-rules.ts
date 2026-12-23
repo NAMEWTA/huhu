@@ -14,7 +14,14 @@ export function knownHostToken(host: string, port: number): string {
 
 /** Encode an already selected SSH endpoint without interpreting a host pattern or a user-supplied port. */
 export function literalKnownHostToken(host: string, port: number): string | undefined {
-  if (!Number.isInteger(port) || port < 1 || port > 65535 || host.includes("%") || (!isIP(host) && !DnsHostname.safeParse(host).success)) return;
+  if (
+    !Number.isInteger(port) ||
+    port < 1 ||
+    port > 65535 ||
+    host.includes("%") ||
+    (!isIP(host) && !DnsHostname.safeParse(host).success)
+  )
+    return;
   return knownHostToken(host.toLowerCase(), port);
 }
 

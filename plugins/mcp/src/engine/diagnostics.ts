@@ -12,8 +12,11 @@ function credentialName(name: string) {
     .toLowerCase()
     .split(/[-_.\s]+/);
   const last = words.at(-1);
-  if (last === "key") return words.length === 1 || /^(?:api|access|private|secret|auth|signing|encryption)$/.test(words.at(-2)!);
-  return /^(?:token|secret|pass|password|passwd|authorization|cookie|apikey|accesstoken|clientsecret)$/.test(last ?? "");
+  if (last === "key")
+    return words.length === 1 || /^(?:api|access|private|secret|auth|signing|encryption)$/.test(words.at(-2)!);
+  return /^(?:token|secret|pass|password|passwd|authorization|cookie|apikey|accesstoken|clientsecret)$/.test(
+    last ?? "",
+  );
 }
 
 function credentialOption(value: string): { inline: string | undefined } | undefined {
@@ -38,7 +41,8 @@ function credentialOption(value: string): { inline: string | undefined } | undef
 export function secretArgument(value: string) {
   return !!credentialOption(value);
 }
-const credentials = /authorization|bearer|basic\b|token|secret|pass(?:word|wd)?\b|api[\s_-]*key|cookie|private[\s_-]*key/i;
+const credentials =
+  /authorization|bearer|basic\b|token|secret|pass(?:word|wd)?\b|api[\s_-]*key|cookie|private[\s_-]*key/i;
 
 // Retain a bounded prefix so neither a split header nor a long line can expose
 // the tail of a secret. Only publish whole, filtered lines after decoding.
@@ -79,11 +83,18 @@ export class StderrCapture {
     for (const raw of stripVTControlCharacters(text).split(/\r?\n/)) {
       const line = raw.replaceAll(/\p{Cc}/gu, " ");
       if (/-----BEGIN .*PRIVATE KEY-----/.test(line)) privateKey = true;
-      const sensitive: boolean = privateKey || credentials.test(line) || secretArgument(line) || (continuation && /^\s/.test(line));
+      const sensitive: boolean =
+        privateKey || credentials.test(line) || secretArgument(line) || (continuation && /^\s/.test(line));
       if (/-----END .*PRIVATE KEY-----/.test(line)) privateKey = false;
       continuation = sensitive;
-      const hidden = sensitive || hideNext || secrets.some((value) => line.includes(value)) || /(?:^|\s)[\w+/=-]{32,}(?:\s|$)/.test(line);
-      hideNext = (sensitive && /(?:[:=]|--[\w-]+|bearer|basic|token|authorization|api[ _-]?key|password)\s*$/i.test(line)) || (hideNext && !line.trim());
+      const hidden =
+        sensitive ||
+        hideNext ||
+        secrets.some((value) => line.includes(value)) ||
+        /(?:^|\s)[\w+/=-]{32,}(?:\s|$)/.test(line);
+      hideNext =
+        (sensitive && /(?:[:=]|--[\w-]+|bearer|basic|token|authorization|api[ _-]?key|password)\s*$/i.test(line)) ||
+        (hideNext && !line.trim());
       const output = hidden ? masked : line;
       size += Buffer.byteLength(output) + (lines.length ? 1 : 0);
       if (size > stderrLimit) {
@@ -92,6 +103,9 @@ export class StderrCapture {
       }
       lines.push(output);
     }
-    return { stderr: lines.join("\n").trim() || (this.overflow && this.length ? masked : ""), truncated: this.overflow };
+    return {
+      stderr: lines.join("\n").trim() || (this.overflow && this.length ? masked : ""),
+      truncated: this.overflow,
+    };
   }
 }

@@ -65,7 +65,8 @@ export function resolveRange(text: string, input: RangeInput): { start: number; 
   if (!quote) throw errors.invalidInput("需要选区偏移或引用文字");
   const from = bodyStart(text);
   const literal: Span[] = [];
-  for (let i = text.indexOf(quote, from); i !== -1; i = text.indexOf(quote, i + 1)) literal.push({ start: i, end: i + quote.length });
+  for (let i = text.indexOf(quote, from); i !== -1; i = text.indexOf(quote, i + 1))
+    literal.push({ start: i, end: i + quote.length });
   const candidates = new Map(
     findAllPassages(text, quote)
       .filter((hit) => hit.start >= from)
@@ -75,7 +76,10 @@ export function resolveRange(text: string, input: RangeInput): { start: number; 
   const hits = [...candidates.values()];
   if (hits.length === 0) throw errors.invalidInput("引用的文字不在文档里（可能已修改，请重新选择）");
   if (hits.length === 1) return hits[0] as Span;
-  const best = bestByContext(text, hits, { ...(input.prefix !== undefined ? { prefix: input.prefix } : {}), ...(input.suffix !== undefined ? { suffix: input.suffix } : {}) });
+  const best = bestByContext(text, hits, {
+    ...(input.prefix !== undefined ? { prefix: input.prefix } : {}),
+    ...(input.suffix !== undefined ? { suffix: input.suffix } : {}),
+  });
   if (best.length !== 1) throw errors.invalidInput("选中的文字在文档里出现多次，无法确定位置，请多选一些上下文");
   return best[0] as Span;
 }
@@ -107,7 +111,8 @@ export class CommentsService {
   private docText(rel: string, expectedSourceVersion?: string): { text: string; version: string } {
     const f = this.d.files.read(rel);
     if (!f) throw errors.notFound(`笔记不存在：${rel}`);
-    if (expectedSourceVersion !== undefined && f.version !== expectedSourceVersion) throw errors.invalidInput("文档已改变，请重新选择");
+    if (expectedSourceVersion !== undefined && f.version !== expectedSourceVersion)
+      throw errors.invalidInput("文档已改变，请重新选择");
     return { text: f.bytes.toString("utf8").replace(/\r\n?/g, "\n"), version: f.version };
   }
 
@@ -123,14 +128,17 @@ export class CommentsService {
     );
   }
 
-  async create(input: RangeInput & { path: string; target: "body" | "property"; property?: string; text: string; author: string }): Promise<CommentDto> {
+  async create(
+    input: RangeInput & { path: string; target: "body" | "property"; property?: string; text: string; author: string },
+  ): Promise<CommentDto> {
     const text = input.text.trim();
     if (!text) throw errors.invalidInput("批注内容不能为空");
     if (input.target === "property" && !input.property?.trim()) throw errors.invalidInput("属性批注需要指定属性名");
     const doc = this.docText(input.path, input.expectedSourceVersion);
     let anchor: CommentFrontmatter["anchor"] = null;
     if (input.target === "body") {
-      if ((input.start === undefined || input.end === undefined) && !input.quote?.trim()) throw errors.invalidInput("正文批注需要选区");
+      if ((input.start === undefined || input.end === undefined) && !input.quote?.trim())
+        throw errors.invalidInput("正文批注需要选区");
       try {
         const r = resolveRange(doc.text, input);
         anchor = { ...createBodyAnchor(doc.text, r.start, r.end), sourceVersion: doc.version };
@@ -184,7 +192,12 @@ export class CommentsService {
     } catch (e) {
       throw errors.invalidInput(e instanceof Error ? e.message : "选区无效");
     }
-    const e = await this.d.repo.patch("comment", id, { anchor, state: "anchored", updatedAt: iso(this.d.now()) }, cur.version);
+    const e = await this.d.repo.patch(
+      "comment",
+      id,
+      { anchor, state: "anchored", updatedAt: iso(this.d.now()) },
+      cur.version,
+    );
     this.d.publish("entity.changed", { kind: "comment", id, op: "updated" });
     return toDto(e);
   }
@@ -196,14 +209,24 @@ export class CommentsService {
   }
 
   /** 文档保存后：对该文档的正文批注重新定位；找不到或不唯一 → orphaned，不猜位置。 */
-  async refind(rel: string, rawText: string, version: string, previous?: { text: string; version: string }): Promise<void> {
+  async refind(
+    rel: string,
+    rawText: string,
+    version: string,
+    previous?: { text: string; version: string },
+  ): Promise<void> {
     const text = rawText.replace(/\r\n?/g, "\n");
     const previousText = previous?.text.replace(/\r\n?/g, "\n");
     const id = this.d.noteId(rel);
     const bodyOffset = bodyStart(text);
     for (const c of this.list(rel)) {
       if (c.state === "orphaned" || c.target !== "body" || !c.anchor || (id !== null && c.documentId !== id)) continue;
-      const r = refind(text, c.anchor, bodyOffset, previous?.version === c.anchor.sourceVersion ? previousText : undefined);
+      const r = refind(
+        text,
+        c.anchor,
+        bodyOffset,
+        previous?.version === c.anchor.sourceVersion ? previousText : undefined,
+      );
       if (r.status === "anchored") {
         if (version === c.anchor.sourceVersion && c.state === "anchored") continue;
         const anchor = { ...createBodyAnchor(text, r.start, r.end), sourceVersion: version };

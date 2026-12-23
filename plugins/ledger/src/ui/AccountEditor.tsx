@@ -57,9 +57,19 @@ export function useAccountEditor(view: AccountsView | undefined, disabled: boole
         name: fieldValue(form, "name"),
         currency: row?.currency ?? fieldValue(form, "currency"),
         type: fieldValue(form, "type"),
-        labels: { accountTypeId: fieldValue(form, "accountTypeId") || null, bankId: fieldValue(form, "bankId") || null },
+        labels: {
+          accountTypeId: fieldValue(form, "accountTypeId") || null,
+          bankId: fieldValue(form, "bankId") || null,
+        },
       };
-      const payload = row ? { ...version, account, accountId: row.id } : { ...version, account, effectiveBusinessDate: fieldValue(form, "day"), openingMinor: ledgerDecimalToMinor(fieldValue(form, "balance"), account.currency) };
+      const payload = row
+        ? { ...version, account, accountId: row.id }
+        : {
+            ...version,
+            account,
+            effectiveBusinessDate: fieldValue(form, "day"),
+            openingMinor: ledgerDecimalToMinor(fieldValue(form, "balance"), account.currency),
+          };
       if (await action.run(row ? "ledger.accounts.update" : "ledger.accounts.create", payload)) setTarget(undefined);
     } catch (error) {
       action.setError(error instanceof Error ? error.message : "请输入有效金额");
@@ -94,21 +104,31 @@ export function useAccountEditor(view: AccountsView | undefined, disabled: boole
                 所属账本 · {book.name}
               </p>
               <LedgerField label="账户名称">
-                <input name="name" required maxLength={100} defaultValue={row?.name} placeholder="例如工资卡、微信、现金" />
+                <input
+                  name="name"
+                  required
+                  maxLength={100}
+                  defaultValue={row?.name}
+                  placeholder="例如工资卡、微信、现金"
+                />
               </LedgerField>
               <div className="ledger-account-fields">
                 <AccountTypeField type={row?.type} />
                 <LedgerField label="账户币种">
                   <Select name="currency" defaultValue={row?.currency ?? book.defaultCurrency} disabled={!!row}>
-                    {[...new Set([book.defaultCurrency, row?.currency ?? book.defaultCurrency, ...currencies])].map((value) => (
-                      <option key={value}>{value}</option>
-                    ))}
+                    {[...new Set([book.defaultCurrency, row?.currency ?? book.defaultCurrency, ...currencies])].map(
+                      (value) => (
+                        <option key={value}>{value}</option>
+                      ),
+                    )}
                   </Select>
                 </LedgerField>
               </div>
               {(["accountTypeId", "bankId"] as const).map((key) => {
                 const kind = key === "accountTypeId" ? "account-type" : "bank";
-                const choices = view.dictionary.filter((item) => item.kind === kind && (item.status === "active" || item.id === row?.labels[key]));
+                const choices = view.dictionary.filter(
+                  (item) => item.kind === kind && (item.status === "active" || item.id === row?.labels[key]),
+                );
                 if (!choices.length) return null;
                 return (
                   <LedgerField key={key} label={key === "accountTypeId" ? "自定义账户类型" : "银行"}>
@@ -128,7 +148,14 @@ export function useAccountEditor(view: AccountsView | undefined, disabled: boole
                   <LedgerField label="期初余额">
                     <input name="balance" inputMode="decimal" required defaultValue="0" />
                   </LedgerField>
-                  <CalendarDateField label="期初业务日" showLabel timeZone={view.zone} name="day" required defaultValue={view.businessDate} />
+                  <CalendarDateField
+                    label="期初业务日"
+                    showLabel
+                    timeZone={view.zone}
+                    name="day"
+                    required
+                    defaultValue={view.businessDate}
+                  />
                 </div>
               )}
             </form>

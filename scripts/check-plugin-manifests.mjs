@@ -26,9 +26,20 @@ function directCapabilities(id) {
 // Only bind symbols inside the supplied plugin sources. This resolves local constants,
 // import aliases and shadowed names without loading a tsconfig, libraries or dependencies.
 export function extractDirectCapabilities(id, sources) {
-  const options = { noLib: true, types: [], noEmit: true, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler };
+  const options = {
+    noLib: true,
+    types: [],
+    noEmit: true,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+  };
   const host = ts.createCompilerHost(options);
-  const files = new Map(Array.from(sources, ([name, text]) => [resolve(root, name), ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true)]));
+  const files = new Map(
+    Array.from(sources, ([name, text]) => [
+      resolve(root, name),
+      ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true),
+    ]),
+  );
   host.getSourceFile = (name) => files.get(resolve(root, name));
   host.fileExists = (name) => files.has(resolve(root, name));
   host.readFile = (name) => host.getSourceFile(name)?.text;
@@ -56,7 +67,8 @@ export function extractDirectCapabilities(id, sources) {
   function kernelHelper(node) {
     if (ts.isPropertyAccessExpression(node) && kernelNamespace(node.expression)) return node.name.text;
     const decl = checker.getSymbolAtLocation(node)?.declarations?.[0];
-    if (decl && ts.isImportSpecifier(decl) && decl.parent.parent.parent.moduleSpecifier.text === "@huhu/kernel") return (decl.propertyName ?? decl.name).text;
+    if (decl && ts.isImportSpecifier(decl) && decl.parent.parent.parent.moduleSpecifier.text === "@huhu/kernel")
+      return (decl.propertyName ?? decl.name).text;
   }
   function identityCall(node) {
     return ts.isCallExpression(node) && kernelHelper(ts.skipOuterExpressions(node.expression)) === "defineCapability";
@@ -71,7 +83,13 @@ export function extractDirectCapabilities(id, sources) {
     if (decl && ts.isBindingElement(decl) && ts.isArrayBindingPattern(decl.parent)) return;
     if (decl && ts.isVariableDeclaration(decl) && decl.parent.flags & ts.NodeFlags.Const) {
       const initial = value(decl.initializer, kind, seen);
-      if (kind === "definition" && initial && (ts.isObjectLiteralExpression(initial) || ts.isConditionalExpression(initial) || identityCall(initial)) && !stableDefinition(decl, initial)) return;
+      if (
+        kind === "definition" &&
+        initial &&
+        (ts.isObjectLiteralExpression(initial) || ts.isConditionalExpression(initial) || identityCall(initial)) &&
+        !stableDefinition(decl, initial)
+      )
+        return;
       return initial;
     }
     return node;
@@ -89,7 +107,14 @@ export function extractDirectCapabilities(id, sources) {
         const source = value(prop.expression);
         if (source && ts.isIdentifier(source)) {
           const param = declaration(source);
-          if (param && ts.isParameter(param) && param.type && ts.isTypeReferenceNode(param.type) && kernelHelper(param.type.typeName) === "CapabilityDescriptor") return bound;
+          if (
+            param &&
+            ts.isParameter(param) &&
+            param.type &&
+            ts.isTypeReferenceNode(param.type) &&
+            kernelHelper(param.type.typeName) === "CapabilityDescriptor"
+          )
+            return bound;
         }
         return objectName(source);
       }
@@ -120,22 +145,37 @@ export function extractDirectCapabilities(id, sources) {
   const sourceCalls = [];
   const registrations = new Set();
   function collect(node) {
-    if ((ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node)) || ts.isTypeOnlyImportOrExportDeclaration(node)) return;
+    if (
+      (ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node)) ||
+      ts.isTypeOnlyImportOrExportDeclaration(node)
+    )
+      return;
     if (ts.isIdentifier(node)) {
       if (!identifiers.has(node.text)) identifiers.set(node.text, []);
       identifiers.get(node.text).push(node);
     } else if (ts.isCallExpression(node)) {
       sourceCalls.push(node);
-    } else if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node) || ts.isObjectBindingPattern(node) || (ts.isObjectLiteralExpression(node) && ts.isAssignmentTarget(node))) {
+    } else if (
+      ts.isPropertyAccessExpression(node) ||
+      ts.isElementAccessExpression(node) ||
+      ts.isObjectBindingPattern(node) ||
+      (ts.isObjectLiteralExpression(node) && ts.isAssignmentTarget(node))
+    ) {
       methods.push(node);
     }
     ts.forEachChild(node, collect);
   }
   function references(binding) {
-    return (identifiers.get(binding.name.text) ?? []).filter((ref) => ref !== binding.name && declaration(ref) === binding);
+    return (identifiers.get(binding.name.text) ?? []).filter(
+      (ref) => ref !== binding.name && declaration(ref) === binding,
+    );
   }
   function localConst(decl) {
-    return ts.isVariableDeclaration(decl) && !!(decl.parent.flags & ts.NodeFlags.Const) && !(ts.getCombinedModifierFlags(decl) & ts.ModifierFlags.Export);
+    return (
+      ts.isVariableDeclaration(decl) &&
+      !!(decl.parent.flags & ts.NodeFlags.Const) &&
+      !(ts.getCombinedModifierFlags(decl) & ts.ModifierFlags.Export)
+    );
   }
   function outer(node) {
     while (ts.isOuterExpression(node.parent) && node.parent.expression === node) node = node.parent;
@@ -148,7 +188,8 @@ export function extractDirectCapabilities(id, sources) {
   }
   function localBinding(binding) {
     if (!ts.isIdentifier(binding.name)) return false;
-    if (ts.isBindingElement(binding)) return !binding.initializer && !binding.dotDotDotToken && localConst(binding.parent.parent);
+    if (ts.isBindingElement(binding))
+      return !binding.initializer && !binding.dotDotDotToken && localConst(binding.parent.parent);
     return localConst(binding);
   }
   function followBinding(binding) {
@@ -220,15 +261,30 @@ export function extractDirectCapabilities(id, sources) {
     function safeUse(ref) {
       const expression = outer(ref);
       const parent = expression.parent;
-      if (ts.isVariableDeclaration(parent) && parent.initializer === expression) return stableDefinition(parent, initial, seen);
-      if (ts.isCallExpression(parent) && parent.arguments[0] === expression) return registrations.has(parent) || (identityCall(parent) && safeUse(parent));
-      if (ts.isSpreadAssignment(parent)) return !ts.isAssignmentTarget(expression) && ts.isObjectLiteralExpression(initial) && initial.properties.every(isDataProperty);
-      if ((ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent)) && parent.expression === expression) {
+      if (ts.isVariableDeclaration(parent) && parent.initializer === expression)
+        return stableDefinition(parent, initial, seen);
+      if (ts.isCallExpression(parent) && parent.arguments[0] === expression)
+        return registrations.has(parent) || (identityCall(parent) && safeUse(parent));
+      if (ts.isSpreadAssignment(parent))
+        return (
+          !ts.isAssignmentTarget(expression) &&
+          ts.isObjectLiteralExpression(initial) &&
+          initial.properties.every(isDataProperty)
+        );
+      if (
+        (ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent)) &&
+        parent.expression === expression
+      ) {
         const key = ts.isPropertyAccessExpression(parent) ? parent.name.text : literal(parent.argumentExpression);
         if (!ownDataProperty(initial, key)) return false;
         const access = outer(parent);
         const use = access.parent;
-        return !ts.isAssignmentTarget(access) && !ts.isDeleteExpression(use) && !(ts.isCallExpression(use) && use.expression === access) && !ts.isTaggedTemplateExpression(use);
+        return (
+          !ts.isAssignmentTarget(access) &&
+          !ts.isDeleteExpression(use) &&
+          !(ts.isCallExpression(use) && use.expression === access) &&
+          !ts.isTaggedTemplateExpression(use)
+        );
       }
       return false;
     }
@@ -269,7 +325,13 @@ export async function readDeclarations() {
           },
         },
       ],
-      environments: { ssr: { consumer: "server", resolve: { noExternal: [/^@(?:huhu|xterm)\//], mainFields: ["module", "main"] }, optimizeDeps: { noDiscovery: true, include: [] } } },
+      environments: {
+        ssr: {
+          consumer: "server",
+          resolve: { noExternal: [/^@(?:huhu|xterm)\//], mainFields: ["module", "main"] },
+          optimizeDeps: { noDiscovery: true, include: [] },
+        },
+      },
     },
     "serve",
   );
@@ -294,12 +356,17 @@ export async function readDeclarations() {
         .filter((prefix) => hasCssClassPrefix(prefix + "probe")),
       engine: builtinEnginePlugins.map(({ meta, capabilities, homeWidget }) => ({
         id: meta.id,
-        capabilities: [...capabilities.map(({ plugin, name }) => ({ plugin, id: name })), ...directCapabilities(meta.id)],
+        capabilities: [
+          ...capabilities.map(({ plugin, name }) => ({ plugin, id: name })),
+          ...directCapabilities(meta.id),
+        ],
         homeWidgets: homeWidget ? [{ plugin: homeWidget.definition.owner, id: homeWidget.definition.id }] : [],
       })),
       ui: ui.map(({ id, contributions }) => ({
         id,
-        ...Object.fromEntries(uiFields.map((field) => [field, (contributions[field] ?? []).map(({ id, plugin }) => ({ id, plugin }))])),
+        ...Object.fromEntries(
+          uiFields.map((field) => [field, (contributions[field] ?? []).map(({ id, plugin }) => ({ id, plugin }))]),
+        ),
       })),
     };
   } finally {
@@ -371,7 +438,8 @@ export function checkPluginManifests({ manifests, packages, excluded, prefixes, 
     if (!frontend.modules.some((module) => module.id === id)) fail(`${id}.modules: missing builtin UI component ${id}`);
     if (packages[id] !== meta.packageName) fail(`${id}.packageName: expected ${meta.packageName}`);
     if (manifest.id !== id || manifest.origin !== "builtin") fail(`${id}: invalid builtin manifest identity`);
-    if (meta.hasBackgroundGuards && meta.activation !== "vault-open") fail(`${id}.activation: background guards require vault-open`);
+    if (meta.hasBackgroundGuards && meta.activation !== "vault-open")
+      fail(`${id}.activation: background guards require vault-open`);
     for (const field of ["activation", "defaultEnabled"]) {
       if (manifest[field] !== meta[field]) fail(`${id}.${field}: expected ${meta[field]}, got ${manifest[field]}`);
     }
@@ -383,8 +451,17 @@ export function checkPluginManifests({ manifests, packages, excluded, prefixes, 
         return entry.id;
       });
     compare(`${id}.capabilities`, names("capabilities", backend.capabilities), contributions.capabilities);
-    compare(`${id}.engine.homeWidgets`, names("homeWidgets", backend.homeWidgets), contributions.homeWidgets === undefined ? [] : contributions.homeWidgets);
-    for (const field of uiFields) compare(`${id}.${field}`, names(field, frontend[field]), contributions[field] === undefined ? [] : contributions[field]);
+    compare(
+      `${id}.engine.homeWidgets`,
+      names("homeWidgets", backend.homeWidgets),
+      contributions.homeWidgets === undefined ? [] : contributions.homeWidgets,
+    );
+    for (const field of uiFields)
+      compare(
+        `${id}.${field}`,
+        names(field, frontend[field]),
+        contributions[field] === undefined ? [] : contributions[field],
+      );
   }
   return status;
 }
@@ -392,5 +469,8 @@ export function checkPluginManifests({ manifests, packages, excluded, prefixes, 
 if (import.meta.main) {
   const declarations = await readDeclarations();
   process.exitCode = checkPluginManifests(declarations);
-  if (!process.exitCode) console.log(`check-plugin-manifests: ${declarations.engine.length} builtins, ${declarations.engine.flatMap(({ capabilities }) => capabilities).length} capabilities, no drift`);
+  if (!process.exitCode)
+    console.log(
+      `check-plugin-manifests: ${declarations.engine.length} builtins, ${declarations.engine.flatMap(({ capabilities }) => capabilities).length} capabilities, no drift`,
+    );
 }

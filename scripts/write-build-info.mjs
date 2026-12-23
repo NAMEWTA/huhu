@@ -16,5 +16,8 @@ if (!commit) {
 }
 const out = path.join(root, "apps/desktop/out");
 mkdirSync(out, { recursive: true });
-writeFileSync(path.join(out, "build-info.json"), `${JSON.stringify({ version, commit, builtAt: new Date().toISOString() }, null, 2)}\n`);
+writeFileSync(
+  path.join(out, "build-info.json"),
+  `${JSON.stringify({ version, commit, builtAt: new Date().toISOString() }, null, 2)}\n`,
+);
 console.log(`build-info.json：${version} ${commit.slice(0, 7)}`);

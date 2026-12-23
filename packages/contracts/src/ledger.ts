@@ -51,7 +51,9 @@ const currencyScales = Object.freeze({
 });
 type LedgerCurrencyCode = keyof typeof currencyScales;
 
-export const LedgerCurrency = z.string().refine((code): code is LedgerCurrencyCode => Object.hasOwn(currencyScales, code), "账本尚未登记此币种的精度");
+export const LedgerCurrency = z
+  .string()
+  .refine((code): code is LedgerCurrencyCode => Object.hasOwn(currencyScales, code), "账本尚未登记此币种的精度");
 export const LedgerMinorUnits = z
   .string()
   .max(64)
@@ -61,7 +63,9 @@ export const LedgerBusinessDate = z.iso.date();
 const id = z.string().min(1).max(256);
 const revision = z.string().min(1).max(256);
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
-const localTimestamp = z.templateLiteral([LedgerBusinessDate, "T", z.iso.time()]).refine((value) => !/\.\d{4}/.test(value), "来源时刻最多保留到毫秒");
+const localTimestamp = z
+  .templateLiteral([LedgerBusinessDate, "T", z.iso.time()])
+  .refine((value) => !/\.\d{4}/.test(value), "来源时刻最多保留到毫秒");
 const instant = z.iso.datetime({ offset: true });
 
 export const LedgerTimeZone = z
@@ -131,7 +135,12 @@ const recordBase = z.strictObject({
   attachmentIds: z.array(id),
   revision,
 });
-const single = recordBase.extend({ type: z.enum(["income", "expense"]), accountId: id, amountMinor: positiveMinor, currency: LedgerCurrency });
+const single = recordBase.extend({
+  type: z.enum(["income", "expense"]),
+  accountId: id,
+  amountMinor: positiveMinor,
+  currency: LedgerCurrency,
+});
 const transfer = recordBase.extend({
   type: z.literal("transfer"),
   fromAccountId: id,
@@ -141,7 +150,13 @@ const transfer = recordBase.extend({
   fromCurrency: LedgerCurrency,
   toCurrency: LedgerCurrency,
 });
-export const LedgerRecord = z.discriminatedUnion("type", [single, transfer]).refine((row) => row.type !== "transfer" || row.fromCurrency !== row.toCurrency || row.fromAmountMinor === row.toAmountMinor, "同币种转账的两端金额须一致");
+export const LedgerRecord = z
+  .discriminatedUnion("type", [single, transfer])
+  .refine(
+    (row) =>
+      row.type !== "transfer" || row.fromCurrency !== row.toCurrency || row.fromAmountMinor === row.toAmountMinor,
+    "同币种转账的两端金额须一致",
+  );
 export type LedgerRecord = z.infer<typeof LedgerRecord>;
 
 export const LedgerOffsetGroup = z.strictObject({
@@ -160,8 +175,17 @@ export const LedgerOffsetGroup = z.strictObject({
 const commitBase = z.strictObject({ bookId: id, expectedRevision: revision, intentKey: CapabilityIntentKeySchema });
 export const LedgerCreateRecord = commitBase.extend({
   record: z
-    .discriminatedUnion("type", [single.omit({ id: true, bookId: true, revision: true }), transfer.omit({ id: true, bookId: true, revision: true })])
-    .refine((row) => row.type !== "transfer" || (row.fromAccountId !== row.toAccountId && (row.fromCurrency !== row.toCurrency || row.fromAmountMinor === row.toAmountMinor)), "新转账需要不同账户，同币种两端金额须一致"),
+    .discriminatedUnion("type", [
+      single.omit({ id: true, bookId: true, revision: true }),
+      transfer.omit({ id: true, bookId: true, revision: true }),
+    ])
+    .refine(
+      (row) =>
+        row.type !== "transfer" ||
+        (row.fromAccountId !== row.toAccountId &&
+          (row.fromCurrency !== row.toCurrency || row.fromAmountMinor === row.toAmountMinor)),
+      "新转账需要不同账户，同币种两端金额须一致",
+    ),
 });
 export const LedgerConfirmImport = commitBase.extend({
   previewId: id,
@@ -203,7 +227,9 @@ export function ledgerBusinessDate(occurredAt: string, bookZone: string): string
 /** Interpret an ISO wall time encoded on the UTC calendar, in earliest-first order. */
 export function matchingClockTimes(reading: number, clock: (point: number) => string) {
   const target = new Date(reading).toISOString().slice(0, -1);
-  const offsets = new Set([reading - day, reading, reading + day].map((point) => Date.parse(`${clock(point)}Z`) - point));
+  const offsets = new Set(
+    [reading - day, reading, reading + day].map((point) => Date.parse(`${clock(point)}Z`) - point),
+  );
   return [...offsets]
     .map((offset) => reading - offset)
     .filter((point) => clock(point) === target)
@@ -219,14 +245,20 @@ export function anchoredMonthDate(origin: string, months: number, dayOfMonth?: n
   return date.toISOString().slice(0, 10);
 }
 
-export function ledgerSourceTime(local: string, sourceZone: string, bookZone: string, disambiguation?: "earlier" | "later") {
+export function ledgerSourceTime(
+  local: string,
+  sourceZone: string,
+  bookZone: string,
+  disambiguation?: "earlier" | "later",
+) {
   const wall = localTimestamp.parse(local);
   const reading = Date.parse(`${wall}Z`);
   if (!Number.isFinite(reading)) throw errors.invalidInput("无法解释来源的本地日期时间");
   const options = matchingClockTimes(reading, localClock(sourceZone));
   const [first, ...rest] = options;
   if (first === undefined) return { state: "gap" as const };
-  if (rest.length && !disambiguation) return { state: "ambiguous" as const, instants: options.map((point) => new Date(point).toISOString()) };
+  if (rest.length && !disambiguation)
+    return { state: "ambiguous" as const, instants: options.map((point) => new Date(point).toISOString()) };
   const occurredAt = new Date(disambiguation === "later" ? (rest.at(-1) ?? first) : first).toISOString();
   return { state: "ready" as const, occurredAt, businessDate: ledgerBusinessDate(occurredAt, bookZone) };
 }
@@ -252,7 +284,13 @@ export function ledgerBusinessDayRange(date: string, bookZone: string) {
   return { from: firstAtOrAfter(nominal), until: firstAtOrAfter(nominal + day) };
 }
 
-export function ledgerBalanceFromBase(book: z.infer<typeof LedgerBook>, account: z.infer<typeof LedgerAccount>, base: z.infer<typeof LedgerBalanceBase>, records: readonly LedgerRecord[], zone: string): string {
+export function ledgerBalanceFromBase(
+  book: z.infer<typeof LedgerBook>,
+  account: z.infer<typeof LedgerAccount>,
+  base: z.infer<typeof LedgerBalanceBase>,
+  records: readonly LedgerRecord[],
+  zone: string,
+): string {
   if (book.id !== account.bookId || base.bookId !== book.id || base.accountId !== account.id) {
     throw errors.invalidInput("余额基准与账本账户不匹配");
   }
@@ -263,7 +301,8 @@ export function ledgerBalanceFromBase(book: z.infer<typeof LedgerBook>, account:
     balance += sign * BigInt(value);
   };
   for (const record of records) {
-    if (record.bookId !== book.id || clock(Date.parse(record.occurredAt)).slice(0, 10) < base.effectiveBusinessDate) continue;
+    if (record.bookId !== book.id || clock(Date.parse(record.occurredAt)).slice(0, 10) < base.effectiveBusinessDate)
+      continue;
     if (record.type === "transfer") {
       if (record.fromAccountId === account.id) change(record.fromCurrency, record.fromAmountMinor, -1n);
       if (record.toAccountId === account.id) change(record.toCurrency, record.toAmountMinor, 1n);
@@ -275,12 +314,21 @@ export function ledgerBalanceFromBase(book: z.infer<typeof LedgerBook>, account:
 }
 
 export type LedgerReferenceKind = "account" | "category" | "tag" | "attachment" | "note" | "archive";
-type LedgerReferenceCheck = { state: "ready" } | { state: "unavailable"; reason: "missing" | "archived" | "wrong-book"; blocksCommit: boolean };
+type LedgerReferenceCheck =
+  | { state: "ready" }
+  | { state: "unavailable"; reason: "missing" | "archived" | "wrong-book"; blocksCommit: boolean };
 
-export function checkLedgerReference(bookId: string, kind: LedgerReferenceKind, target: { bookId?: string; status: "active" | "archived" } | null, view: "existing" | "new"): LedgerReferenceCheck {
+export function checkLedgerReference(
+  bookId: string,
+  kind: LedgerReferenceKind,
+  target: { bookId?: string; status: "active" | "archived" } | null,
+  view: "existing" | "new",
+): LedgerReferenceCheck {
   const local = kind !== "note" && kind !== "archive";
-  if (target && local && target.bookId !== bookId) return { state: "unavailable", reason: "wrong-book", blocksCommit: view === "new" };
+  if (target && local && target.bookId !== bookId)
+    return { state: "unavailable", reason: "wrong-book", blocksCommit: view === "new" };
   if (!target) return { state: "unavailable", reason: "missing", blocksCommit: view === "new" && local };
-  if (target.status === "archived" && view === "new") return { state: "unavailable", reason: "archived", blocksCommit: local };
+  if (target.status === "archived" && view === "new")
+    return { state: "unavailable", reason: "archived", blocksCommit: local };
   return { state: "ready" };
 }

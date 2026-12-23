@@ -1,7 +1,16 @@
 import { EditorView } from "@codemirror/view";
 import { Button, IconButton } from "@huhu/ui";
 import { CaseSensitive, ChevronDown, ChevronUp, WholeWord, X } from "lucide-react";
-import { useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, type Ref, type RefObject } from "react";
+import {
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type Ref,
+  type RefObject,
+} from "react";
 import { matchesKeyboardShortcut } from "@/lib/keyboard-shortcuts";
 import { isOverlayLayerOpen } from "@/lib/overlay-layers";
 import { highlight, markLayer, useMarks, useSurface } from "./editor-marks";
@@ -52,7 +61,8 @@ export function InlineFind({
   const hit = hits[current];
   useLayoutEffect(() => {
     if (!active || !hit) return;
-    if (active instanceof EditorView) active.dispatch({ effects: EditorView.scrollIntoView(hit.from, { y: "nearest" }) });
+    if (active instanceof EditorView)
+      active.dispatch({ effects: EditorView.scrollIntoView(hit.from, { y: "nearest" }) });
     else active.view.dom.querySelector(".editor-find-match-active")?.scrollIntoView?.({ block: "nearest" });
   }, [active, hit]);
   function search(text: string) {
@@ -73,7 +83,12 @@ export function InlineFind({
     if (open) return focusInput();
     if (surface) {
       const selected = surface instanceof EditorView ? surface.state.selection.main : surface.state.selection;
-      if (!selected.empty) search(surface instanceof EditorView ? surface.state.sliceDoc(selected.from, selected.to) : surface.state.doc.textBetween(selected.from, selected.to, "\n"));
+      if (!selected.empty)
+        search(
+          surface instanceof EditorView
+            ? surface.state.sliceDoc(selected.from, selected.to)
+            : surface.state.doc.textBetween(selected.from, selected.to, "\n"),
+        );
     }
     setOpen(true);
   }
@@ -94,7 +109,12 @@ export function InlineFind({
     if (!replaceRanges(active, all ? hits : [hit], replacement, separateUndo)) return;
     if (all) setIndex(0);
     else {
-      const next = findRanges(active instanceof EditorView ? active.state.doc.toString() : active.state.doc, query, sensitive, whole);
+      const next = findRanges(
+        active instanceof EditorView ? active.state.doc.toString() : active.state.doc,
+        query,
+        sensitive,
+        whole,
+      );
       setIndex(
         Math.max(
           0,
@@ -111,7 +131,8 @@ export function InlineFind({
       const next = open && matchesKeyboardShortcut(event, "find-next");
       const previous = open && matchesKeyboardShortcut(event, "find-previous");
       const dismiss = open && event.key === "Escape";
-      const enter = open && event.key === "Enter" && (event.target === find.current || event.target === replace.current);
+      const enter =
+        open && event.key === "Enter" && (event.target === find.current || event.target === replace.current);
       if (!start && !edit && !next && !previous && !dismiss && !enter) return;
       const root = scope.current;
       if (!root || root.closest("[inert],[hidden]") || !root.getClientRects().length || isOverlayLayerOpen()) return;
@@ -120,7 +141,12 @@ export function InlineFind({
       if (owner) {
         if (!(event.target instanceof Element) || event.target.closest("dialog[open]") !== owner) return;
       } else if (root.ownerDocument.querySelector("dialog[open]")) return;
-      if (event.target instanceof Element && !root.contains(event.target) && event.target.closest("input,textarea,[contenteditable=true],[role=dialog]")) return;
+      if (
+        event.target instanceof Element &&
+        !root.contains(event.target) &&
+        event.target.closest("input,textarea,[contenteditable=true],[role=dialog]")
+      )
+        return;
       event.preventDefault();
       event.stopPropagation();
       if (start || edit) show(edit);
@@ -147,7 +173,14 @@ export function InlineFind({
         if (find.current && event.target === find.current) search(find.current.value);
       }}
     >
-      <textarea ref={find} rows={1} aria-label={label} placeholder={label} value={input} onChange={(e) => (composing.current ? setInput(e.target.value) : search(e.target.value))} />
+      <textarea
+        ref={find}
+        rows={1}
+        aria-label={label}
+        placeholder={label}
+        value={input}
+        onChange={(e) => (composing.current ? setInput(e.target.value) : search(e.target.value))}
+      />
       <IconButton
         icon={CaseSensitive}
         label={chinese ? "区分大小写" : "Match case"}
@@ -169,8 +202,18 @@ export function InlineFind({
       <span role="status">
         {hit ? current + 1 : 0} / {hits.length}
       </span>
-      <IconButton icon={ChevronUp} label={chinese ? "上一处" : "Previous match"} disabled={!hit} onClick={() => move(-1)} />
-      <IconButton icon={ChevronDown} label={chinese ? "下一处" : "Next match"} disabled={!hit} onClick={() => move(1)} />
+      <IconButton
+        icon={ChevronUp}
+        label={chinese ? "上一处" : "Previous match"}
+        disabled={!hit}
+        onClick={() => move(-1)}
+      />
+      <IconButton
+        icon={ChevronDown}
+        label={chinese ? "下一处" : "Next match"}
+        disabled={!hit}
+        onClick={() => move(1)}
+      />
       <textarea
         ref={replace}
         rows={1}

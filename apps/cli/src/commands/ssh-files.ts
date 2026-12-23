@@ -12,10 +12,18 @@ const hash = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex")
 const validDigest = (value: unknown): value is string => typeof value === "string" && /^[a-f0-9]{64}$/u.test(value);
 
 type Upload = { transferId: string; offset: number; chunkBytes: number; maxBytes: number };
-type DownloadPage = { dataBase64: string; size: number; nextOffset: number; revision: string; sha256: string } & ({ eof: false } | { eof: true; fileSha256: string });
+type DownloadPage = { dataBase64: string; size: number; nextOffset: number; revision: string; sha256: string } & (
+  | { eof: false }
+  | { eof: true; fileSha256: string }
+);
 type UploadReceipt = { transferId: string; size: number; sha256: string };
 
-async function call<T>(connection: CapabilityConnection, capability: string, input: object, signal?: AbortSignal): Promise<T> {
+async function call<T>(
+  connection: CapabilityConnection,
+  capability: string,
+  input: object,
+  signal?: AbortSignal,
+): Promise<T> {
   const result = await callCapability(connection, capability, input, undefined, signal);
   if (!result.ok) {
     const { code, message, retryable, details, recovery } = result.error;
@@ -35,10 +43,21 @@ async function readAt(file: FileHandle, length: number, start: number): Promise<
   return buffer;
 }
 
-export async function uploadSshFile(connection: CapabilityConnection, options: { fileSessionId: string; localPath: string; remotePath: string; intentKey: string; expectedRevision?: string }): Promise<CapabilityResult<unknown>> {
+export async function uploadSshFile(
+  connection: CapabilityConnection,
+  options: {
+    fileSessionId: string;
+    localPath: string;
+    remotePath: string;
+    intentKey: string;
+    expectedRevision?: string;
+  },
+): Promise<CapabilityResult<unknown>> {
   const { intentKey, fileSessionId, remotePath, expectedRevision } = options;
-  if (!CapabilityIntentKeySchema.safeParse(intentKey).success) return { ok: false, error: errors.invalidInput("上传意图键不符合要求").toJSON() };
-  if (expectedRevision !== undefined && !validDigest(expectedRevision)) return { ok: false, error: errors.invalidInput("覆盖需要目标的原始修订").toJSON() };
+  if (!CapabilityIntentKeySchema.safeParse(intentKey).success)
+    return { ok: false, error: errors.invalidInput("上传意图键不符合要求").toJSON() };
+  if (expectedRevision !== undefined && !validDigest(expectedRevision))
+    return { ok: false, error: errors.invalidInput("覆盖需要目标的原始修订").toJSON() };
 
   let file: FileHandle | undefined;
   let transferId: string | undefined;
@@ -48,11 +67,13 @@ export async function uploadSshFile(connection: CapabilityConnection, options: {
     const { size } = original;
     if (!original.isFile() || size > maxFileBytes) throw errors.invalidInput("客户端源须为不超过 4 GiB 的普通文件");
     const sourceDigest = createHash("sha256");
-    for (let offset = 0; offset < size; offset += block) sourceDigest.update(await readAt(file, Math.min(block, size - offset), offset));
+    for (let offset = 0; offset < size; offset += block)
+      sourceDigest.update(await readAt(file, Math.min(block, size - offset), offset));
     const sha256 = sourceDigest.digest("hex");
     const assertSource = async () => {
       const current = await file!.stat();
-      if (current.size !== size || current.mtimeMs !== original.mtimeMs || current.ctimeMs !== original.ctimeMs) throw new HuhuError("VERSION_CONFLICT", "客户端源文件已改动，未提交目标");
+      if (current.size !== size || current.mtimeMs !== original.mtimeMs || current.ctimeMs !== original.ctimeMs)
+        throw new HuhuError("VERSION_CONFLICT", "客户端源文件已改动，未提交目标");
     };
     await assertSource();
 
@@ -80,22 +101,39 @@ export async function uploadSshFile(connection: CapabilityConnection, options: {
 
     for (let offset = upload.offset; offset < size; offset += upload.chunkBytes) {
       const bytes = await readAt(file, Math.min(upload.chunkBytes, size - offset), offset);
-      const result = await call<Upload>(connection, "ssh.transfers.upload.chunk", { transferId, offset, dataBase64: bytes.toString("base64"), sha256: hash(bytes) });
-      if (result.offset !== offset + bytes.length) throw new HuhuError("INTERNAL", "Engine 返回的上传位置与原文件不一致");
+      const result = await call<Upload>(connection, "ssh.transfers.upload.chunk", {
+        transferId,
+        offset,
+        dataBase64: bytes.toString("base64"),
+        sha256: hash(bytes),
+      });
+      if (result.offset !== offset + bytes.length)
+        throw new HuhuError("INTERNAL", "Engine 返回的上传位置与原文件不一致");
     }
     await assertSource();
-    const receipt = await call<UploadReceipt>(connection, "ssh.transfers.upload.complete", { transferId, size, sha256 });
-    if (receipt.transferId !== transferId || receipt.size !== size || receipt.sha256 !== sha256) throw new HuhuError("INTERNAL", "发布回执的文件大小或摘要不符");
+    const receipt = await call<UploadReceipt>(connection, "ssh.transfers.upload.complete", {
+      transferId,
+      size,
+      sha256,
+    });
+    if (receipt.transferId !== transferId || receipt.size !== size || receipt.sha256 !== sha256)
+      throw new HuhuError("INTERNAL", "发布回执的文件大小或摘要不符");
     return { ok: true, data: receipt };
   } catch (failure) {
-    const error = failure instanceof HuhuError ? failure.toJSON() : new HuhuError("INTERNAL", file ? "客户端上传中断，可沿用原意图键核对" : "客户端无法打开源文件").toJSON();
+    const error =
+      failure instanceof HuhuError
+        ? failure.toJSON()
+        : new HuhuError("INTERNAL", file ? "客户端上传中断，可沿用原意图键核对" : "客户端无法打开源文件").toJSON();
     return { ok: false, error: { ...error, ...(transferId && { details: { ...error.details, transferId } }) } };
   } finally {
     await file?.close().catch(() => undefined);
   }
 }
 
-export async function downloadSshFile(connection: CapabilityConnection, options: { fileSessionId: string; remotePath: string; localPath: string; overwrite?: boolean; signal: AbortSignal }): Promise<CapabilityResult<unknown>> {
+export async function downloadSshFile(
+  connection: CapabilityConnection,
+  options: { fileSessionId: string; remotePath: string; localPath: string; overwrite?: boolean; signal: AbortSignal },
+): Promise<CapabilityResult<unknown>> {
   const { signal } = options;
   const destination = path.resolve(options.localPath);
   let pending: string | undefined;
@@ -140,14 +178,18 @@ export async function downloadSshFile(connection: CapabilityConnection, options:
       offset = page.nextOffset;
       expectedRevision = page.revision;
       if (!page.eof) continue;
-      if (digest.digest("hex") !== page.fileSha256) throw new HuhuError("VERSION_CONFLICT", "远端文件整文件摘要不符，未保存下载");
+      if (digest.digest("hex") !== page.fileSha256)
+        throw new HuhuError("VERSION_CONFLICT", "远端文件整文件摘要不符，未保存下载");
       await file.sync();
       await file.close();
       file = undefined;
       signal.throwIfAborted();
       if (options.overwrite) renameSync(staged, destination);
       else linkSync(staged, destination);
-      return { ok: true, data: { path: destination, size: offset, sha256: page.fileSha256, revision: expectedRevision } };
+      return {
+        ok: true,
+        data: { path: destination, size: offset, sha256: page.fileSha256, revision: expectedRevision },
+      };
     }
   } catch (failure) {
     const error = signal.aborted

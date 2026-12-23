@@ -30,8 +30,14 @@ interface Fixture {
     due_by?: Record<string, string>;
   };
 }
-const fixtures = JSON.parse(readFileSync(new URL("fixtures/nexttodo-board.json", import.meta.url), "utf8")) as Fixture[];
-const next = (tasks: TaskGraphNode[], board: ReturnType<typeof computeTaskBoard>, folders: ReadonlyMap<string | null, number>) =>
+const fixtures = JSON.parse(
+  readFileSync(new URL("fixtures/nexttodo-board.json", import.meta.url), "utf8"),
+) as Fixture[];
+const next = (
+  tasks: TaskGraphNode[],
+  board: ReturnType<typeof computeTaskBoard>,
+  folders: ReadonlyMap<string | null, number>,
+) =>
   computeNextGroups(
     tasks.map((task) => ({ ...task, ...board.byId.get(task.id)! })),
     folders,
@@ -53,7 +59,10 @@ test.each(fixtures)("NextTodo 样例 $name", (data) => {
   const orderedKeys = data.tasks.map(({ key }) => key).sort();
   for (const task of tasks) task.order = orderedKeys.indexOf(data.tasks.find(({ id }) => id === task.id)!.key);
   const board = computeTaskBoard(tasks, now, "Asia/Taipei");
-  const ranks = new Map<string | null, number>([[null, 0], ...data.folders.map(({ id }, i): [string, number] => [id, i + 1])]);
+  const ranks = new Map<string | null, number>([
+    [null, 0],
+    ...data.folders.map(({ id }, i): [string, number] => [id, i + 1]),
+  ]);
   const expected = data.expect;
   for (const [id, status] of Object.entries(expected.status ?? {})) {
     const actual = board.byId.get(id)!;
@@ -61,9 +70,12 @@ test.each(fixtures)("NextTodo 样例 $name", (data) => {
     expect(actual.readiness).toBe(status === "done" ? "completed" : status === "ready" ? "ready" : "waiting");
     expect(actual.waitingReasons.filter((reason) => reason.startsWith("等待前置"))).toHaveLength(Number(waiting ?? 0));
   }
-  for (const [id, unlocks] of Object.entries(expected.unlocks ?? {})) expect(board.unlocks.get(id) ?? []).toEqual(unlocks);
+  for (const [id, unlocks] of Object.entries(expected.unlocks ?? {}))
+    expect(board.unlocks.get(id) ?? []).toEqual(unlocks);
   for (const [id, step] of Object.entries(expected.steps ?? {})) {
-    expect(board.byId.get(id)!.chainProgress).toEqual(step ? { depth: step[0], total: step[1], ratio: step[0] / step[1] } : null);
+    expect(board.byId.get(id)!.chainProgress).toEqual(
+      step ? { depth: step[0], total: step[1], ratio: step[0] / step[1] } : null,
+    );
   }
   for (const [folder, ids] of Object.entries(expected.order ?? {})) {
     expect(
@@ -75,7 +87,10 @@ test.each(fixtures)("NextTodo 样例 $name", (data) => {
   }
   if (expected.due_by) {
     // The upstream case has timed deadlines. Huhu keeps the date and breaks the equal day by source ID.
-    expect(board.byId.get("outline")).toMatchObject({ effectiveDue: "2026-11-20", effectiveDueSourceId: expected.due_by["outline"] });
+    expect(board.byId.get("outline")).toMatchObject({
+      effectiveDue: "2026-11-20",
+      effectiveDueSourceId: expected.due_by["outline"],
+    });
     expect(board.byId.get("draft")?.effectiveDueSourceId).toBe(expected.due_by["draft"]);
     expect(board.byId.get("late")?.effectiveDueSourceId).toBe(expected.due_by["late"]);
     expect(board.byId.get("prep")?.effectiveDueSourceId).toBe("day");
@@ -86,16 +101,35 @@ test.each(fixtures)("NextTodo 样例 $name", (data) => {
   }
 });
 
-const node = (id: string, patch: Partial<TaskGraphNode> = {}): TaskGraphNode => ({ id, title: id, folderId: null, order: 0, status: "open", due: null, prerequisiteIds: [], ...patch });
+const node = (id: string, patch: Partial<TaskGraphNode> = {}): TaskGraphNode => ({
+  id,
+  title: id,
+  folderId: null,
+  order: 0,
+  status: "open",
+  due: null,
+  prerequisiteIds: [],
+  ...patch,
+});
 
 test("有效截止相同按分类、内部顺序及稳定 ID 决胜", () => {
-  const rows = [node("a", { folderId: "later", order: 0 }), node("b", { order: 5 }), node("d", { order: 2 }), node("c", { order: 2 })];
+  const rows = [
+    node("a", { folderId: "later", order: 0 }),
+    node("b", { order: 5 }),
+    node("d", { order: 2 }),
+    node("c", { order: 2 }),
+  ];
   const ranks = new Map<string | null, number>([
     [null, 0],
     ["later", 1],
   ]);
   for (const tasks of [rows, rows.toReversed()]) {
-    expect(next(tasks, computeTaskBoard(tasks, new Date("2026-11-10T00:00:00Z"), "UTC"), ranks)).toEqual(["c", "d", "b", "a"]);
+    expect(next(tasks, computeTaskBoard(tasks, new Date("2026-11-10T00:00:00Z"), "UTC"), ranks)).toEqual([
+      "c",
+      "d",
+      "b",
+      "a",
+    ]);
   }
 });
 
@@ -112,9 +146,20 @@ test("当地午夜与 T−1/T/T+1/T+7/T+8/无截止五组，跨夹继承后再�
   const board = computeTaskBoard(tasks, new Date("2026-11-11T07:59:00Z"), "America/Los_Angeles");
   expect(board.today).toBe("2026-11-10");
   expect(next(tasks, board, new Map())).toEqual(["a", "b", "d", "e", "f", "g"]);
-  const scoped = tasks.filter(({ folderId }) => folderId === "f").map((task) => ({ ...task, ...board.byId.get(task.id)! }));
-  expect(scoped).toMatchObject([{ id: "b", effectiveDue: "2026-11-10", effectiveDueSourceId: "c", nextGroup: "today" }]);
-  expect(["a", "b", "d", "e", "f", "g"].map((id) => board.byId.get(id)?.nextGroup)).toEqual(["overdue", "today", "week", "week", "later", "none"]);
+  const scoped = tasks
+    .filter(({ folderId }) => folderId === "f")
+    .map((task) => ({ ...task, ...board.byId.get(task.id)! }));
+  expect(scoped).toMatchObject([
+    { id: "b", effectiveDue: "2026-11-10", effectiveDueSourceId: "c", nextGroup: "today" },
+  ]);
+  expect(["a", "b", "d", "e", "f", "g"].map((id) => board.byId.get(id)?.nextGroup)).toEqual([
+    "overdue",
+    "today",
+    "week",
+    "week",
+    "later",
+    "none",
+  ]);
   const midnight = computeTaskBoard(tasks, new Date("2026-11-11T08:00:00Z"), "America/Los_Angeles");
   expect(midnight.today).toBe("2026-11-11");
   expect(["b", "d", "f"].map((id) => midnight.byId.get(id)?.nextGroup)).toEqual(["overdue", "today", "week"]);
@@ -144,7 +189,10 @@ test("菱形可达后续去重，截止同日优先自身，轨道和图只隐�
   expect(scene.outside).toEqual(new Set(["x"]));
   expect(scene.edges).not.toContainEqual(["a", "d"]);
   const rail = railLayout(
-    topologicalFolderTasks(board.index, tasks.slice(0, 4)).map((task) => ({ ...task, readiness: board.byId.get(task.id)!.readiness })),
+    topologicalFolderTasks(board.index, tasks.slice(0, 4)).map((task) => ({
+      ...task,
+      readiness: board.byId.get(task.id)!.readiness,
+    })),
     board.index,
     5,
   );
@@ -160,7 +208,11 @@ test("菱形可达后续去重，截止同日优先自身，轨道和图只隐�
 
 test("环路径、悬空前置、损坏前置及其后续关闭可做准入", () => {
   const now = new Date("2026-11-10T12:00:00Z");
-  const valid = computeTaskBoard([node("a"), node("b", { prerequisiteIds: ["a"] }), node("c", { prerequisiteIds: ["b"] })], now, "UTC");
+  const valid = computeTaskBoard(
+    [node("a"), node("b", { prerequisiteIds: ["a"] }), node("c", { prerequisiteIds: ["b"] })],
+    now,
+    "UTC",
+  );
   expect(wouldCreateCycle(valid.index, "c", "a")).toEqual(["c", "a", "b", "c"]);
   expect(wouldCreateCycle(valid.index, "b", "b")).toEqual(["b", "b"]);
   expect(findCycle(valid.index)).toBeUndefined();

@@ -14,7 +14,11 @@
   },
   "overrides": [
     {
-      "files": ["packages/ui/src/styles/themes.generated.css", "packages/ui/src/styles/tokens.css", "packages/ui/src/styles/fonts.generated.css"],
+      "files": [
+        "packages/ui/src/styles/themes.generated.css",
+        "packages/ui/src/styles/tokens.css",
+        "packages/ui/src/styles/fonts.generated.css"
+      ],
       "rules": {
         "color-no-hex": null,
         "function-disallowed-list": null,
@@ -23,5 +27,9 @@
     }
   ],
   "reportDescriptionlessDisables": true,
-  "ignoreFiles": ["packages/editor/src/vendor/open-knowledge/**", "packages/editor/src/ok/ok-globals.css", "packages/editor/harness-dist/**"]
+  "ignoreFiles": [
+    "packages/editor/src/vendor/open-knowledge/**",
+    "packages/editor/src/ok/ok-globals.css",
+    "packages/editor/harness-dist/**"
+  ]
 }

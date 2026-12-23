@@ -4,7 +4,10 @@ import { afterEach, expect, test, vi } from "vitest";
 import { listenForDocumentHash, readOnlyLeases } from "../src/rich/host-lifetime";
 import { MermaidBlock } from "../src/MermaidBlock";
 
-const mermaid = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn(async (_id: string, _source: string, _container: HTMLElement) => ({ svg: "<svg></svg>" })) }));
+const mermaid = vi.hoisted(() => ({
+  initialize: vi.fn(),
+  render: vi.fn(async (_id: string, _source: string, _container: HTMLElement) => ({ svg: "<svg></svg>" })),
+}));
 vi.mock("mermaid", () => ({ default: mermaid }));
 afterEach(() => {
   cleanup();
@@ -56,7 +59,11 @@ test("Mermaid 同主题只初始化一次，图表卸载不残留渲染容器", 
     </>,
   );
   await waitFor(() => expect(container.querySelectorAll("svg")).toHaveLength(2));
-  expect(mermaid.initialize).toHaveBeenCalledExactlyOnceWith({ securityLevel: "strict", startOnLoad: false, theme: "default" });
+  expect(mermaid.initialize).toHaveBeenCalledExactlyOnceWith({
+    securityLevel: "strict",
+    startOnLoad: false,
+    theme: "default",
+  });
   expect(mermaid.render).toHaveBeenCalledTimes(2);
   for (const [, , temporary] of mermaid.render.mock.calls) expect(temporary.isConnected).toBe(false);
   unmount();

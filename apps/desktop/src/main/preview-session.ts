@@ -1,14 +1,28 @@
 /// <reference types="vite/client" />
 
-import { BrowserWindow, ipcMain, Menu, protocol, session as electronSession, type Session, type WebContents } from "electron";
+import {
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  protocol,
+  session as electronSession,
+  type Session,
+  type WebContents,
+} from "electron";
 import editorPreviewFrame from "../../../../packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/preview-frame.html?raw";
-import { EDITOR_PREVIEW_CSP, EDITOR_PREVIEW_URL } from "../../../../packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/preview-frame-policy.js";
+import {
+  EDITOR_PREVIEW_CSP,
+  EDITOR_PREVIEW_URL,
+} from "../../../../packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/preview-frame-policy.js";
 import { confirmExternalLink, externalHttpUrl } from "./external-link.js";
 import { PREVIEW_SCHEME, PreviewGrants, handlePreviewRequest, isPreviewUrl, nonceOf } from "./preview-protocol.js";
 
 /** Electron 侧的 HTML 预览接线：协议、IPC、会话级硬化（design §11.3）。纯逻辑在 preview-protocol.ts。 */
 
-export const previewSchemePrivileges = { scheme: PREVIEW_SCHEME, privileges: { standard: true, secure: true, corsEnabled: true } } as const;
+export const previewSchemePrivileges = {
+  scheme: PREVIEW_SCHEME,
+  privileges: { standard: true, secure: true, corsEnabled: true },
+} as const;
 
 export interface PreviewDeps {
   /** 当前打开的 Vault 根（没有则 null）。 */
@@ -47,7 +61,8 @@ function isEditorPreviewUrl(url: string | undefined): boolean {
 }
 
 function serveEditorPreview(method: string, parentOrigin: string): Response {
-  if (method !== "GET" && method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+  if (method !== "GET" && method !== "HEAD")
+    return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
   const originAttribute = parentOrigin.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
   const html = editorPreviewFrame.replace('data-parent-origin=""', `data-parent-origin="${originAttribute}"`);
   return new Response(method === "HEAD" ? null : html, {
@@ -59,22 +74,33 @@ function serveEditorPreview(method: string, parentOrigin: string): Response {
   });
 }
 
-export function registerPreviewHandlers(deps: PreviewDeps, ses: Session = electronSession.defaultSession): PreviewController {
+export function registerPreviewHandlers(
+  deps: PreviewDeps,
+  ses: Session = electronSession.defaultSession,
+): PreviewController {
   const grants = new PreviewGrants();
   const notifyAll = (nonce: string, count: number): void => {
-    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send("huhu:previewBlocked", { nonce, count });
+    for (const w of BrowserWindow.getAllWindows())
+      if (!w.isDestroyed()) w.webContents.send("huhu:previewBlocked", { nonce, count });
   };
   const blocked = createBlockedCounter(notifyAll);
 
-  protocol.handle(PREVIEW_SCHEME, (request) => (request.url === EDITOR_PREVIEW_URL ? serveEditorPreview(request.method, deps.frameAncestors()) : handlePreviewRequest(request, grants, deps.frameAncestors())));
+  protocol.handle(PREVIEW_SCHEME, (request) =>
+    request.url === EDITOR_PREVIEW_URL
+      ? serveEditorPreview(request.method, deps.frameAncestors())
+      : handlePreviewRequest(request, grants, deps.frameAncestors()),
+  );
 
-  ipcMain.handle("huhu:previewGrant", (event, rel: unknown): { ok: true; url: string; nonce: string } | { ok: false; reason: string } => {
-    deps.assertTrusted(event.senderFrame?.url);
-    const root = deps.vaultRoot();
-    if (!root) return { ok: false, reason: "尚未打开 Vault" };
-    if (typeof rel !== "string" || rel.length === 0 || rel.length > 1000) return { ok: false, reason: "路径无效" };
-    return grants.grant(root, rel);
-  });
+  ipcMain.handle(
+    "huhu:previewGrant",
+    (event, rel: unknown): { ok: true; url: string; nonce: string } | { ok: false; reason: string } => {
+      deps.assertTrusted(event.senderFrame?.url);
+      const root = deps.vaultRoot();
+      if (!root) return { ok: false, reason: "尚未打开 Vault" };
+      if (typeof rel !== "string" || rel.length === 0 || rel.length > 1000) return { ok: false, reason: "路径无效" };
+      return grants.grant(root, rel);
+    },
+  );
   ipcMain.handle("huhu:previewRevoke", (event, nonce: unknown): void => {
     deps.assertTrusted(event.senderFrame?.url);
     if (typeof nonce === "string") grants.revoke(nonce);
@@ -82,12 +108,21 @@ export function registerPreviewHandlers(deps: PreviewDeps, ses: Session = electr
 
   // 预览页面发出的任何非 huhu-preview: 请求都拦（img / script / font 等被 CSP 拦掉之前的第二层）
   ses.webRequest.onBeforeRequest((details, callback) => {
-    if (isEditorPreviewUrl(details.frame?.url) && !details.url.startsWith("data:") && !details.url.startsWith("blob:")) {
+    if (
+      isEditorPreviewUrl(details.frame?.url) &&
+      !details.url.startsWith("data:") &&
+      !details.url.startsWith("blob:")
+    ) {
       callback({ cancel: true });
       return;
     }
     const fromPreview = isPreviewUrl(details.frame?.url) || isPreviewUrl(details.referrer);
-    if (fromPreview && !isPreviewUrl(details.url) && !details.url.startsWith("data:") && !details.url.startsWith("blob:")) {
+    if (
+      fromPreview &&
+      !isPreviewUrl(details.url) &&
+      !details.url.startsWith("data:") &&
+      !details.url.startsWith("blob:")
+    ) {
       blocked(nonceOf(details.frame?.url ?? details.referrer));
       callback({ cancel: true });
       return;
@@ -115,7 +150,11 @@ export function registerPreviewHandlers(deps: PreviewDeps, ses: Session = electr
 }
 
 /** 窗口级硬化：iframe 自导航到外部 URL、window.open、WebRTC 探测。 */
-export function hardenWindowForPreview(wc: WebContents, blocked?: (nonce: string | null) => void, isGranted?: (nonce: string) => boolean): void {
+export function hardenWindowForPreview(
+  wc: WebContents,
+  blocked?: (nonce: string | null) => void,
+  isGranted?: (nonce: string) => boolean,
+): void {
   // Electron reports the same navigation event for an anchor and for script navigation.
   // Its native link menu supplies the hit-tested URL from an explicit user action.
   wc.on("context-menu", (_event, params) => {
@@ -127,7 +166,9 @@ export function hardenWindowForPreview(wc: WebContents, blocked?: (nonce: string
     if (!win || !frame || !nonce || !url) return;
     const isCurrent = () => !frame.isDestroyed() && frame.url === from && isGranted?.(nonce) === true;
     if (!isCurrent()) return;
-    Menu.buildFromTemplate([{ label: "在系统浏览器中打开链接", click: () => void confirmExternalLink(win, url, isCurrent) }]).popup({ window: win });
+    Menu.buildFromTemplate([
+      { label: "在系统浏览器中打开链接", click: () => void confirmExternalLink(win, url, isCurrent) },
+    ]).popup({ window: win });
   });
   // WebRTC 不得通过 STUN 泄露地址（沙箱 iframe 里的 RTCPeerConnection 不受 connect-src 约束）
   wc.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");

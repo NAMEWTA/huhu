@@ -1,6 +1,16 @@
 import { Button } from "@huhu/ui";
 import { useEngine } from "@huhu/workbench";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import type { FileEntry, FileSession } from "../shared/files.js";
 import type { TransferBatchRequest } from "../shared/transfers.js";
 
@@ -59,8 +69,16 @@ export function FileBatchProvider({ session, children }: { session: FileSession;
   }, []);
   function submit(from: DragSelection) {
     const destination = locations[opposite(from.side)];
-    if (!destination || !from.names.length || locations[from.side] !== from.directory || busy || session.state !== "ready") return;
-    const endpoint = (side: Side, path: string): TransferBatchRequest["source"] => (side === "local" ? { kind: side, path } : { kind: side, path, fileSessionId: session.fileSessionId });
+    if (
+      !destination ||
+      !from.names.length ||
+      locations[from.side] !== from.directory ||
+      busy ||
+      session.state !== "ready"
+    )
+      return;
+    const endpoint = (side: Side, path: string): TransferBatchRequest["source"] =>
+      side === "local" ? { kind: side, path } : { kind: side, path, fileSessionId: session.fileSessionId };
     setBusy(true);
     setNote("");
     setError("");
@@ -119,9 +137,17 @@ export function FileBatchProvider({ session, children }: { session: FileSession;
   }
 
   function dropSide(event: HandleEvent, from: Side) {
-    const target = event.currentTarget.ownerDocument.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-file-batch-side]");
+    const target = event.currentTarget.ownerDocument
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>("[data-file-batch-side]");
     const side = opposite(from);
-    if (target && target.parentElement === columns.current && target.dataset.fileBatchSide === side && target.dataset.fileBatchReady === "true") return side;
+    if (
+      target &&
+      target.parentElement === columns.current &&
+      target.dataset.fileBatchSide === side &&
+      target.dataset.fileBatchReady === "true"
+    )
+      return side;
   }
 
   function move(event: HandleEvent) {
@@ -164,7 +190,11 @@ export function useFileBatch(side: Side, directory: string, entries: FileEntry[]
   const blocked = disabled || !directory || !batch.locations[opposite(side)] || batch.busy;
   return {
     controls: (
-      <Button controlSize="compact" disabled={blocked || !names.length} onClick={() => batch.submit({ side, directory, names })}>
+      <Button
+        controlSize="compact"
+        disabled={blocked || !names.length}
+        onClick={() => batch.submit({ side, directory, names })}
+      >
         {side === "local" ? "上传所选项目" : "下载所选项目"}
       </Button>
     ),
@@ -172,7 +202,11 @@ export function useFileBatch(side: Side, directory: string, entries: FileEntry[]
       names,
       disabled: disabled || batch.busy,
       canDrag: !blocked,
-      toggle: (name: string) => setSelection({ directory, names: names.includes(name) ? names.filter((entry) => entry !== name) : [...names, name] }),
+      toggle: (name: string) =>
+        setSelection({
+          directory,
+          names: names.includes(name) ? names.filter((entry) => entry !== name) : [...names, name],
+        }),
       setAll: (all: string[]) => setSelection({ directory, names: all }),
       clear: () => setSelection({ directory, names: [] }),
       handle: (file: string) => ({

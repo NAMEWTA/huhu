@@ -416,7 +416,13 @@
   .shell-window-titlebar[data-platform]:not([data-window-fullscreen="true"]) {
     --shell-title-x: env(titlebar-area-x, var(--shell-title-fallback-left, 0px));
     --shell-title-y: env(titlebar-area-y, 0px);
-    --shell-title-width: env(titlebar-area-width, calc(100% + var(--shell-rail-offset, 0px) - var(--shell-title-fallback-left, 0px) - var(--shell-title-fallback-right, 0px)));
+    --shell-title-width: env(
+      titlebar-area-width,
+      calc(
+        100% + var(--shell-rail-offset, 0px) - var(--shell-title-fallback-left, 0px) -
+          var(--shell-title-fallback-right, 0px)
+      )
+    );
     --shell-title-start: max(0px, var(--shell-rail-offset, 0px) - var(--shell-title-x));
     --shell-title-height: max(var(--shell-window-height, 40px), env(titlebar-area-height, 0px));
   }
@@ -451,7 +457,11 @@
   /* Electron hit-tests native drag rectangles independently of CSS stacking.
      End each drag region before the button, even with asymmetric window controls. */
   .shell-window-titlebar-content[data-centered] > .shell-window-titlebar-start {
-    flex: 0 0 calc(50vw - var(--shell-bar-left) - var(--shell-title-start, 0px) - var(--shell-title-inset) - var(--shell-title-gap) - var(--shell-island-width) / 2);
+    flex: 0 0
+      calc(
+        50vw - var(--shell-bar-left) - var(--shell-title-start, 0px) - var(--shell-title-inset) -
+          var(--shell-title-gap) - var(--shell-island-width) / 2
+      );
   }
   .shell-window-titlebar-start > .shell-window-titlebar-controls {
     flex-shrink: 1;
@@ -2771,7 +2781,11 @@
     display: block;
     color: var(--muted);
   }
-  :is(input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])), select, textarea).hu-input {
+  :is(
+    input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])),
+    select,
+    textarea
+  ).hu-input {
     background: var(--bg);
     color: var(--text);
     font: inherit;

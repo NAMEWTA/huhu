@@ -13,10 +13,17 @@ test.use({ trace: "off", screenshot: "off", video: "off" });
 test("G8.2 同包批量授权拒绝陈旧策略，Web 缺资源和缺入口返回明确错误", async () => {
   test.skip(process.env["HUHU_GATEWAY_BOUNDARY_ACCEPTANCE"] !== "1", "通过隔离的候选安装包包装器运行");
   test.setTimeout(120_000);
-  const candidate = await openCandidateDesktop({ identityAttachment: "gateway-boundary-candidate", disableProviderDetection: true });
+  const candidate = await openCandidateDesktop({
+    identityAttachment: "gateway-boundary-candidate",
+    disableProviderDetection: true,
+  });
   const { page, vault } = candidate;
   await withFixtureCleanup(async () => {
-    const policy = () => JSON.parse(readFileSync(path.join(vault, ".huhu/gateway/tool-access.json"), "utf8")) as { revision: number; choices: Record<string, boolean> };
+    const policy = () =>
+      JSON.parse(readFileSync(path.join(vault, ".huhu/gateway/tool-access.json"), "utf8")) as {
+        revision: number;
+        choices: Record<string, boolean>;
+      };
     await page.getByRole("button", { name: "MCP 管理", exact: true }).first().click();
     await page.getByRole("tab", { name: "工具目录", exact: true }).click();
     const filter = page.getByRole("textbox", { name: "筛选能力" });
@@ -32,13 +39,19 @@ test("G8.2 同包批量授权拒绝陈旧策略，Web 缺资源和缺入口返�
     await call(page, "gateway.update", { capability: "vault.info", exposed: true });
     await bulk.getByRole("button", { name: "保存选择" }).click();
     await expect(bulk.getByRole("alert")).toContainText("策略或工具目录已变化");
-    expect(policy()).toMatchObject({ revision: before + 1, choices: { "vault.info": true, "notes.read": false, "notes.list": false } });
+    expect(policy()).toMatchObject({
+      revision: before + 1,
+      choices: { "vault.info": true, "notes.read": false, "notes.list": false },
+    });
     await bulk.getByRole("button", { name: "刷新预览" }).click();
     await expect(bulk).toContainText(`策略版本 ${before + 1}`);
     await expect(bulk.getByRole("listitem")).toHaveCount(2);
     await bulk.getByRole("button", { name: "保存选择" }).click();
     await expect(page.getByRole("status").filter({ hasText: "已保存 2 项工具选择" })).toBeVisible();
-    expect(policy()).toMatchObject({ revision: before + 2, choices: { "vault.info": true, "notes.read": true, "notes.list": true } });
+    expect(policy()).toMatchObject({
+      revision: before + 2,
+      choices: { "vault.info": true, "notes.read": true, "notes.list": true },
+    });
 
     const host = await startLocalHost(page);
     const origin = new URL(host.addresses[0]!.url).origin;

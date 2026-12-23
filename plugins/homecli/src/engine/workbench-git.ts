@@ -2,7 +2,10 @@ import { errors, HuhuError } from "@huhu/contracts";
 import { launchHash } from "./launch-binding.js";
 import { LIMITS } from "./review.js";
 
-export type WorkbenchGit = (args: string[], input?: string) => Promise<{ code: number | null | undefined; stdout: string; stderr?: string }>;
+export type WorkbenchGit = (
+  args: string[],
+  input?: string,
+) => Promise<{ code: number | null | undefined; stdout: string; stderr?: string }>;
 type ChangedFile = { state: string; path: string };
 
 // Git for Windows supplies the same shell for shell aliases and temporary hooks.
@@ -101,20 +104,42 @@ export async function workbenchGitStatus(git: WorkbenchGit, filter: (path: strin
 async function context(git: WorkbenchGit) {
   const head = await git(["rev-parse", "--verify", "--quiet", "HEAD"]);
   const branch = await git(["symbolic-ref", "--quiet", "HEAD"]);
-  if ((head.code !== 0 && head.code !== 1) || (branch.code !== 0 && branch.code !== 1)) throw errors.invalidInput("无法核对 Git 分支");
+  if ((head.code !== 0 && head.code !== 1) || (branch.code !== 0 && branch.code !== 1))
+    throw errors.invalidInput("无法核对 Git 分支");
   const commit = head.stdout.trim();
-  if ((head.code === 0 && !objectId.test(commit)) || (head.code !== 0 && commit)) throw errors.invalidInput("无法核对 Git HEAD");
+  if ((head.code === 0 && !objectId.test(commit)) || (head.code !== 0 && commit))
+    throw errors.invalidInput("无法核对 Git HEAD");
   return { head: commit, branch: branch.stdout.trim() };
 }
 
 type GitReview = { head: string; branch: string; files: ChangedFile[]; scope: readonly string[] };
 
-async function capture(git: WorkbenchGit, review: GitReview, action: "status" | "diff" | "select", focus = "", selected: string[] = []) {
-  const result = await git(["-c", "alias.huhu-reviewed-snapshot=" + snapshotScript, "huhu-reviewed-snapshot", action, review.head, focus, ...selected], fileInput(review.files.map(({ path }) => path)));
+async function capture(
+  git: WorkbenchGit,
+  review: GitReview,
+  action: "status" | "diff" | "select",
+  focus = "",
+  selected: string[] = [],
+) {
+  const result = await git(
+    [
+      "-c",
+      "alias.huhu-reviewed-snapshot=" + snapshotScript,
+      "huhu-reviewed-snapshot",
+      action,
+      review.head,
+      focus,
+      ...selected,
+    ],
+    fileInput(review.files.map(({ path }) => path)),
+  );
   const boundary = result.stdout.indexOf("\n");
   const tree = result.stdout.slice(0, boundary).trim();
   if (result.code !== 0 || boundary < 0 || !objectId.test(tree)) throw errors.invalidInput("无法核对工作区文件内容");
-  return { revision: launchHash([review.scope, review.head, review.branch, review.files, tree]), value: result.stdout.slice(boundary + 1) };
+  return {
+    revision: launchHash([review.scope, review.head, review.branch, review.files, tree]),
+    value: result.stdout.slice(boundary + 1),
+  };
 }
 
 export function workbenchGit(git: WorkbenchGit, scope: readonly string[], filter?: (path: string) => boolean) {
@@ -147,24 +172,48 @@ export function workbenchGit(git: WorkbenchGit, scope: readonly string[], filter
       if (expected.revision !== revision) throw errors.versionConflict(expected.revision);
       const tree = expected.value.trim();
       if (!objectId.test(tree)) throw errors.invalidInput("无法核对所选文件的暂存内容");
-      const untracked = checked.files.filter(({ state, path }) => state === "??" && selected.includes(path)).map(({ path }) => path);
+      const untracked = checked.files
+        .filter(({ state, path }) => state === "??" && selected.includes(path))
+        .map(({ path }) => path);
       signal?.throwIfAborted();
-      const result = await git(["-c", "alias.huhu-reviewed-commit=" + commitScript, "huhu-reviewed-commit", untracked.length ? "yes" : "no", checked.head, checked.branch, tree, message, ...selected], fileInput(untracked));
+      const result = await git(
+        [
+          "-c",
+          "alias.huhu-reviewed-commit=" + commitScript,
+          "huhu-reviewed-commit",
+          untracked.length ? "yes" : "no",
+          checked.head,
+          checked.branch,
+          tree,
+          message,
+          ...selected,
+        ],
+        fileInput(untracked),
+      );
       const receipt = result.stdout.trim();
       signal?.throwIfAborted();
       if (receipt === "conflict") throw new HuhuError("VERSION_CONFLICT", "文件已被修改");
-      if (result.code !== 0 || !objectId.test(receipt)) throw errors.invalidInput("提交失败，请核对 Git 身份、分支和文件状态");
+      if (result.code !== 0 || !objectId.test(receipt))
+        throw errors.invalidInput("提交失败，请核对 Git 身份、分支和文件状态");
       return { commit: receipt };
     },
   };
 }
 
 export async function workbenchGitSummary(git: WorkbenchGit) {
-  const [status, directories] = await Promise.all([git(["status", "--porcelain=v2", "--branch", "--untracked-files=no", "--no-renames"]), git(["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"])]);
+  const [status, directories] = await Promise.all([
+    git(["status", "--porcelain=v2", "--branch", "--untracked-files=no", "--no-renames"]),
+    git(["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"]),
+  ]);
   if (status.code !== 0) return null;
   const words = status.stdout.split(/\r?\n/u);
   const branch = words.find((line) => line.startsWith("# branch.head "))?.slice(14) ?? "";
   const counts = /^# branch\.ab \+(\d+) -(\d+)$/mu.exec(status.stdout);
   const [gitDir, common] = directories.stdout.trim().split(/\r?\n/u);
-  return { branch, ahead: Number(counts?.[1] ?? 0), behind: Number(counts?.[2] ?? 0), linked: directories.code === 0 && !!gitDir && !!common && gitDir !== common };
+  return {
+    branch,
+    ahead: Number(counts?.[1] ?? 0),
+    behind: Number(counts?.[2] ?? 0),
+    linked: directories.code === 0 && !!gitDir && !!common && gitDir !== common,
+  };
 }

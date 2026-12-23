@@ -33,7 +33,11 @@ export function ReminderToasts({
       });
       if (Date.now() - Date.parse(e.at) < 30_000) onDesktopNotification?.({ id, title, occurrence }, endpoint.vaultId);
     } else if (module === "tasks" && title.startsWith("任务提醒：")) {
-      feedback(title, "info", { duration: Number.POSITIVE_INFINITY, action: { label: "打开任务", onClick: onOpenTasks }, cancel: { label: "知道了", onClick: () => undefined } });
+      feedback(title, "info", {
+        duration: Number.POSITIVE_INFINITY,
+        action: { label: "打开任务", onClick: onOpenTasks },
+        cancel: { label: "知道了", onClick: () => undefined },
+      });
     }
   });
   return null;

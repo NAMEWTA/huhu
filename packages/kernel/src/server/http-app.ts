@@ -55,10 +55,18 @@ export interface RunningServer {
   close(): Promise<void>;
 }
 
-export type McpHttpAdmission = { ok: true; credential: TaskMcpCredential } | { ok: false; status: number; reason: string };
+export type McpHttpAdmission =
+  | { ok: true; credential: TaskMcpCredential }
+  | { ok: false; status: number; reason: string };
 
 /** Mount only on /mcp after routing. Each ingress supplies its own host and credential admission. */
-export function createMcpHttpHandler({ sessions, admit }: { sessions: McpSessions; admit(req: IncomingMessage): McpHttpAdmission }): RequestListener {
+export function createMcpHttpHandler({
+  sessions,
+  admit,
+}: {
+  sessions: McpSessions;
+  admit(req: IncomingMessage): McpHttpAdmission;
+}): RequestListener {
   return async (req, res) => {
     const refuse = (status: number, message: string) => {
       res.writeHead(status, { "cache-control": "no-store", "content-type": "application/json" });
@@ -99,12 +107,21 @@ export async function startEngineServer(d: EngineServerDeps): Promise<RunningSer
     // CORS 只对 Renderer 源开放；预检请求不带令牌，故在鉴权之前处理
     const origin = c.req.header("origin");
     if (origin === RENDERER_ORIGIN) {
-      const cors = { "access-control-allow-origin": RENDERER_ORIGIN, vary: "Origin", "access-control-expose-headers": "Retry-After" };
+      const cors = {
+        "access-control-allow-origin": RENDERER_ORIGIN,
+        vary: "Origin",
+        "access-control-expose-headers": "Retry-After",
+      };
       if (c.req.method === "OPTIONS") {
         const raw = c.env as { incoming: IncomingMessage };
         const verdict = checkIngress(raw.incoming.headers, port);
         if (!verdict.ok) return c.json(httpFailure(verdict.status, verdict.reason), verdict.status);
-        return c.body(null, 204, { ...cors, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "authorization, content-type", "access-control-max-age": "600" });
+        return c.body(null, 204, {
+          ...cors,
+          "access-control-allow-methods": "GET, POST, OPTIONS",
+          "access-control-allow-headers": "authorization, content-type",
+          "access-control-max-age": "600",
+        });
       }
       await next();
       for (const [k, v] of Object.entries(cors)) c.res.headers.set(k, v);

@@ -42,7 +42,9 @@ export function HtmlView({ path }: { path: string }) {
     shown.current = mode;
     const active = document.activeElement;
     if (active && active !== document.body && !active.closest("[inert]")) return;
-    const targets = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-testid="html-mode"] [role="tab"][aria-selected="true"]') ?? []).filter((element) => !element.closest("[inert]"));
+    const targets = Array.from(
+      root.current?.querySelectorAll<HTMLElement>('[data-testid="html-mode"] [role="tab"][aria-selected="true"]') ?? [],
+    ).filter((element) => !element.closest("[inert]"));
     targets.at(-1)?.focus({ preventScroll: true });
   }, [mode]);
   // Both views are siblings of one surface: they cross-fade, and only the active one is mounted. The document session lives here, so unsaved edits survive the switch.
@@ -50,7 +52,14 @@ export function HtmlView({ path }: { path: string }) {
     mode === "source" ? (
       <TextFileView path={path} language="text" toolbarLead={toggle} />
     ) : (
-      <HtmlPreviewPane path={path} toggle={toggle} version={snap.baseVersion} source={snap.text} unsaved={snap.hasUnsaved || snap.writeUnconfirmed} loaded={snap.loaded} />
+      <HtmlPreviewPane
+        path={path}
+        toggle={toggle}
+        version={snap.baseVersion}
+        source={snap.text}
+        unsaved={snap.hasUnsaved || snap.writeUnconfirmed}
+        loaded={snap.loaded}
+      />
     );
   return (
     <div ref={root} className="notes-viewer-switch">
@@ -59,7 +68,21 @@ export function HtmlView({ path }: { path: string }) {
   );
 }
 
-function HtmlPreviewPane({ path, toggle, version, source, unsaved, loaded }: { path: string; toggle: React.ReactNode; version: string; source: string; unsaved: boolean; loaded: boolean }) {
+function HtmlPreviewPane({
+  path,
+  toggle,
+  version,
+  source,
+  unsaved,
+  loaded,
+}: {
+  path: string;
+  toggle: React.ReactNode;
+  version: string;
+  source: string;
+  unsaved: boolean;
+  loaded: boolean;
+}) {
   const engine = useEngine();
   const api = host();
   const hasWebPreview = useHasCapability("notes.preview.grant");
@@ -81,7 +104,11 @@ function HtmlPreviewPane({ path, toggle, version, source, unsaved, loaded }: { p
     setError(null);
     const request = async () => {
       if (api?.previewGrant) return api.previewGrant(path);
-      const { url } = await engine.call<{ url: string }>("notes.preview.grant", { path, expectedVersion: version, resources: previewResources(path, source) }, { signal: controller.signal });
+      const { url } = await engine.call<{ url: string }>(
+        "notes.preview.grant",
+        { path, expectedVersion: version, resources: previewResources(path, source) },
+        { signal: controller.signal },
+      );
       const nonce = /^\/preview\/([a-f0-9]{32})\//.exec(url)?.[1];
       if (!nonce) throw new Error("预览地址无效");
       return { ok: true as const, url, nonce };
@@ -124,7 +151,13 @@ function HtmlPreviewPane({ path, toggle, version, source, unsaved, loaded }: { p
     <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }} data-testid="html-preview">
       <FileToolbar path={path}>
         {toggle}
-        <Button icon={RefreshCw} aria-label={v.htmlRefresh} title={v.htmlRefresh} data-testid="html-refresh" onClick={reload}>
+        <Button
+          icon={RefreshCw}
+          aria-label={v.htmlRefresh}
+          title={v.htmlRefresh}
+          data-testid="html-refresh"
+          onClick={reload}
+        >
           <span className="notes-file-action-label">{v.htmlRefresh}</span>
         </Button>
       </FileToolbar>

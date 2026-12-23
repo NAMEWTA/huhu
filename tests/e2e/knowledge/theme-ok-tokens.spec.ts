@@ -24,15 +24,34 @@ async function auditColors(page: Page) {
       return result;
     };
     const appTheme = getComputedStyle(document.documentElement);
-    const palette = new Set([...appTheme].filter((name) => name.startsWith("--")).map((name) => normalize(appTheme.getPropertyValue(name).trim())));
+    const palette = new Set(
+      [...appTheme]
+        .filter((name) => name.startsWith("--"))
+        .map((name) => normalize(appTheme.getPropertyValue(name).trim())),
+    );
     palette.add("transparent");
-    const properties = ["color", "background-color", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color", "outline-color", "text-decoration-color", "fill", "stroke", "caret-color"];
+    const properties = [
+      "color",
+      "background-color",
+      "border-top-color",
+      "border-right-color",
+      "border-bottom-color",
+      "border-left-color",
+      "outline-color",
+      "text-decoration-color",
+      "fill",
+      "stroke",
+      "caret-color",
+    ];
     // Tailwind opacity utilities intentionally mix a single semantic token with transparency.
     const derived = new Map([
       [normalize(`color-mix(in oklab, ${appTheme.getPropertyValue("--muted")} 5%, transparent)`), "--muted / 5%"],
       [normalize(`color-mix(in oklab, ${appTheme.getPropertyValue("--muted")} 60%, transparent)`), "--muted / 60%"],
       [normalize(`color-mix(in oklab, ${appTheme.getPropertyValue("--focus")} 50%, transparent)`), "--focus / 50%"],
-      [normalize(`color-mix(in srgb, ${appTheme.getPropertyValue("--text")} 80%, transparent)`), "--text / 80% (tree icon)"],
+      [
+        normalize(`color-mix(in srgb, ${appTheme.getPropertyValue("--text")} 80%, transparent)`),
+        "--text / 80% (tree icon)",
+      ],
     ]);
     const explained = new Set<string>();
     const residual = new Map<string, { count: number; examples: string[] }>();
@@ -47,7 +66,9 @@ async function auditColors(page: Page) {
 
     // The file tree's shadow stylesheet has a short color transition for Options.
     // Wait for the stable color before comparing it with the palette.
-    const transitions = [...descendants].flatMap((node) => node.getAnimations().filter((animation) => animation instanceof CSSTransition));
+    const transitions = [...descendants].flatMap((node) =>
+      node.getAnimations().filter((animation) => animation instanceof CSSTransition),
+    );
     await Promise.allSettled(transitions.map((animation) => animation.finished));
 
     for (const node of descendants) {
@@ -60,7 +81,12 @@ async function auditColors(page: Page) {
         if ((pseudo === "::before" || pseudo === "::after") && ["none", "normal"].includes(computed.content)) continue;
         for (const property of properties) {
           if ((property === "fill" || property === "stroke") && !(node instanceof SVGElement)) continue;
-          if (property.startsWith("border-") && pseudo !== "::placeholder" && computed.getPropertyValue(property.replace("-color", "-style")) === "none") continue;
+          if (
+            property.startsWith("border-") &&
+            pseudo !== "::placeholder" &&
+            computed.getPropertyValue(property.replace("-color", "-style")) === "none"
+          )
+            continue;
           if (property === "outline-color" && computed.outlineStyle === "none") continue;
           const value = computed.getPropertyValue(property);
           const color = normalize(value);
@@ -72,7 +98,8 @@ async function auditColors(page: Page) {
             continue;
           }
           const record = residual.get(key) ?? { count: 0, examples: [] };
-          const example = `${node.tagName.toLowerCase()}${node.id ? "#" + node.id : ""} ${node.getAttribute("class") || node.getAttribute("aria-label") || ""}${pseudo}`.trim();
+          const example =
+            `${node.tagName.toLowerCase()}${node.id ? "#" + node.id : ""} ${node.getAttribute("class") || node.getAttribute("aria-label") || ""}${pseudo}`.trim();
           record.count++;
           if (!record.examples.includes(example) && record.examples.length < 4) record.examples.push(example);
           residual.set(key, record);
@@ -89,9 +116,15 @@ test("F08：四主题的明暗色、紧凑与减少动效", async () => {
   const { app, page, vault, close } = await openApp();
   const result: Record<string, Record<string, Awaited<ReturnType<typeof auditColors>>>> = {};
   try {
-    writeFileSync(path.join(vault, "主题样本.md"), "---\nstatus: 配色样本\n---\n\n# 主题样本\n\n这是一段**文字**，带有 `代码` 和 [链接](https://example.com)。\n\n> 引用\n\n- [ ] 待办\n");
+    writeFileSync(
+      path.join(vault, "主题样本.md"),
+      "---\nstatus: 配色样本\n---\n\n# 主题样本\n\n这是一段**文字**，带有 `代码` 和 [链接](https://example.com)。\n\n> 引用\n\n- [ ] 待办\n",
+    );
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1520, 900));
-    const versions = await app.evaluate(() => ({ electron: process.versions.electron, chromium: process.versions.chrome }));
+    const versions = await app.evaluate(() => ({
+      electron: process.versions.electron,
+      chromium: process.versions.chrome,
+    }));
     console.log(JSON.stringify(versions));
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const settings = page.getByRole("button", { name: "设置", exact: true }).first();
@@ -138,17 +171,27 @@ test("F08：四主题的明暗色、紧凑与减少动效", async () => {
       }
     }
   } finally {
-    await testInfo.attach("computed-colors", { body: JSON.stringify(result, null, 2), contentType: "application/json" });
+    await testInfo.attach("computed-colors", {
+      body: JSON.stringify(result, null, 2),
+      contentType: "application/json",
+    });
     await close();
   }
   expect(Object.keys(result)).toHaveLength(8);
-  expect(Object.values(result).flatMap((screens) => Object.values(screens).flatMap(({ colors }) => colors.map(([key]) => key)))).toEqual([]);
+  expect(
+    Object.values(result).flatMap((screens) =>
+      Object.values(screens).flatMap(({ colors }) => colors.map(([key]) => key)),
+    ),
+  ).toEqual([]);
 });
 
 test("OP-D05：加载 OK 样式保持根变量，并在编辑器和浮层隔离控件重置", async () => {
   const { page, close } = await openApp({}, (vault) => {
     mkdirSync(path.join(vault, ".huhu"));
-    writeFileSync(path.join(vault, ".huhu", "settings.json"), JSON.stringify({ appearance: { theme: "notion", mode: "dark" } }));
+    writeFileSync(
+      path.join(vault, ".huhu", "settings.json"),
+      JSON.stringify({ appearance: { theme: "notion", mode: "dark" } }),
+    );
     writeFileSync(path.join(vault, "样式隔离.md"), "# 样式隔离\n\n编辑器主题对照\n");
   });
   try {
@@ -160,7 +203,19 @@ test("OP-D05：加载 OK 样式保持根变量，并在编辑器和浮层隔离�
     const rootTokens = () =>
       root.evaluate((element) => {
         const style = getComputedStyle(element);
-        const tokens = ["--bg", "--text", "--muted", "--accent", "--font-ui", "--terminal-font", "--font-mono", "--radius-lg", "--shadow-sm", "--background", "--color-primary"];
+        const tokens = [
+          "--bg",
+          "--text",
+          "--muted",
+          "--accent",
+          "--font-ui",
+          "--terminal-font",
+          "--font-mono",
+          "--radius-lg",
+          "--shadow-sm",
+          "--background",
+          "--color-primary",
+        ];
         return Object.fromEntries(tokens.map((name) => [name, style.getPropertyValue(name).trim()]));
       });
     const before = await rootTokens();
@@ -180,7 +235,9 @@ test("OP-D05：加载 OK 样式保持根变量，并在编辑器和浮层隔离�
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("/h2");
-    const portal = page.locator(".ok-root.editor-ok-portal").filter({ has: page.getByRole("listbox", { name: /斜杠命令|Slash commands/ }) });
+    const portal = page
+      .locator(".ok-root.editor-ok-portal")
+      .filter({ has: page.getByRole("listbox", { name: /斜杠命令|Slash commands/ }) });
     await expect(portal).toBeVisible();
     expect(await rootTokens()).toEqual(before);
     for (const scope of [editor, portal, page.locator("body")]) {

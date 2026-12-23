@@ -25,7 +25,13 @@ function sandbox(t) {
     const files = rows.map(({ target, method = "copy", upstream = "upstream/" + target }) => {
       const bytes = readFileSync(path.join(root, directory, target));
       const blob = createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
-      return { target, method, upstream, blob: upstream ? blob : null, sha256: createHash("sha256").update(bytes).digest("hex") };
+      return {
+        target,
+        method,
+        upstream,
+        blob: upstream ? blob : null,
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+      };
     });
     write(`docs/upstream/ok-parity/${manifest}`, JSON.stringify({ upstreamCommit: "a".repeat(40), files }));
   };
@@ -42,7 +48,10 @@ test("逐文件核对 OK 与 ORCA 来源，继续扫描专业文件引用的普�
   const editorToolbar = "packages/editor/src/rich/LocalToolbar.tsx";
   const approvedOk = `${ok}/app/src/Editor.tsx`;
   const approvedOrca = `${orca}/Painter.tsx`;
-  write("packages/editor/tsconfig.vendor.json", JSON.stringify({ compilerOptions: { paths: { "@/*": ["src/vendor/open-knowledge/app/src/*"] } } }));
+  write(
+    "packages/editor/tsconfig.vendor.json",
+    JSON.stringify({ compilerOptions: { paths: { "@/*": ["src/vendor/open-knowledge/app/src/*"] } } }),
+  );
   write(desktop, 'import "@/Editor";\n');
   write(web, `import "../../../${approvedOrca}";\n`);
   write(
@@ -55,7 +64,14 @@ test("逐文件核对 OK 与 ORCA 来源，继续扫描专业文件引用的普�
       'export const Editor = () => <button type="button">文档内选择行</button>;',
     ].join("\n"),
   );
-  write(approvedOrca, ['import "../OtherAction.js";', 'export * from "../../../ui/ViewerToolbar.js";', 'export const Page = () => <svg><path fill="#ab1234" /></svg>;'].join("\n"));
+  write(
+    approvedOrca,
+    [
+      'import "../OtherAction.js";',
+      'export * from "../../../ui/ViewerToolbar.js";',
+      'export const Page = () => <svg><path fill="#ab1234" /></svg>;',
+    ].join("\n"),
+  );
   write(localVendor, "export const Action = () => <button>新增动作</button>;");
   write(registeredLocal, "export const Action = () => <button>本地动作</button>;");
   write(changedVendor, "export const value = true;\n");
@@ -63,17 +79,39 @@ test("逐文件核对 OK 与 ORCA 来源，继续扫描专业文件引用的普�
   write(editorToolbar, 'export const Toolbar = () => <div role="toolbar"><button>业务动作</button></div>;');
   write(
     toolbar,
-    ['import { Button } from "@huhu/ui/controls";', 'export const Shared = () => <div role="toolbar"><Button>共享操作</Button></div>;', 'export const Local = () => <div role="toolbar"><button>业务动作</button></div>;'].join("\n"),
+    [
+      'import { Button } from "@huhu/ui/controls";',
+      'export const Shared = () => <div role="toolbar"><Button>共享操作</Button></div>;',
+      'export const Local = () => <div role="toolbar"><button>业务动作</button></div>;',
+    ].join("\n"),
   );
-  register("vendor-replay.json", ok, [{ target: "app/src/Editor.tsx" }, { target: "app/src/LocalPatch.tsx", method: "local", upstream: null }, { target: "app/src/Changed.tsx", method: "patch" }]);
+  register("vendor-replay.json", ok, [
+    { target: "app/src/Editor.tsx" },
+    { target: "app/src/LocalPatch.tsx", method: "local", upstream: null },
+    { target: "app/src/Changed.tsx", method: "patch" },
+  ]);
   register("orca-replay.json", orca, [{ target: "Painter.tsx", method: "patch" }]);
-  write(changedVendor, "export const value = true;\nexport const Action = () => <button>补进已登记文件的动作</button>;\n");
+  write(
+    changedVendor,
+    "export const value = true;\nexport const Action = () => <button>补进已登记文件的动作</button>;\n",
+  );
 
   const { sources } = readAuthorSources(root);
-  for (const file of [approvedOk, approvedOrca, localVendor, editorToolbar, toolbar]) assert.ok(sources.has(file), file);
+  for (const file of [approvedOk, approvedOrca, localVendor, editorToolbar, toolbar])
+    assert.ok(sources.has(file), file);
   const diagnostics = checkUiAuthors(root);
   const key = ({ file, line }) => `${file}:${line}`;
-  assert.deepEqual(diagnostics.map(key).sort(), [`${localVendor}:1`, `${registeredLocal}:1`, `${changedVendor}:2`, `${orcaNeighbor}:1`, `${toolbar}:3`, `${editorToolbar}:1`].sort());
+  assert.deepEqual(
+    diagnostics.map(key).sort(),
+    [
+      `${localVendor}:1`,
+      `${registeredLocal}:1`,
+      `${changedVendor}:2`,
+      `${orcaNeighbor}:1`,
+      `${toolbar}:3`,
+      `${editorToolbar}:1`,
+    ].sort(),
+  );
   for (const { column, boundary, alternative } of diagnostics) {
     assert.ok(Number.isInteger(column) && column > 0);
     assert.equal(boundary, "native-button");
@@ -84,7 +122,13 @@ test("逐文件核对 OK 与 ORCA 来源，继续扫描专业文件引用的普�
 test("OK 生成样式须与现有生成器一致，生成入口的本地依赖仍受检", (t) => {
   const { root, write, register } = sandbox(t);
   const imported = `${ok}/app/src/cmd-f.css`;
-  const source = ['@import "tailwindcss";', '@import "tw-animate-css";', '@import "shadcn/tailwind.css";', '@import "./cmd-f.css";', "@layer base { .editor-page { color: #445566; } }"].join("\n");
+  const source = [
+    '@import "tailwindcss";',
+    '@import "tw-animate-css";',
+    '@import "shadcn/tailwind.css";',
+    '@import "./cmd-f.css";',
+    "@layer base { .editor-page { color: #445566; } }",
+  ].join("\n");
   write(`${ok}/app/src/globals.css`, source);
   write(imported, ".local-drawing { color: #abcdef; }\n");
   register("vendor-replay.json", ok, [{ target: "app/src/globals.css" }]);
@@ -96,13 +140,20 @@ test("OK 生成样式须与现有生成器一致，生成入口的本地依赖�
   assert.equal(result.status, 0, result.stderr);
 
   const run = () => checkUiAuthors(root, [desktop]);
-  assert.deepEqual(run(), [{ file: imported, line: 1, column: 18, boundary: "literal-color", alternative: "核心组件具名变体" }]);
+  assert.deepEqual(run(), [
+    { file: imported, line: 1, column: 18, boundary: "literal-color", alternative: "核心组件具名变体" },
+  ]);
   const generated = readFileSync(path.join(root, generatedStyles), "utf8");
   const added = "\n.hu-btn { color: #102030; }\n";
   write(generatedStyles, generated + added);
   assert.ok(
     run().some(
-      ({ file, line, column, boundary, alternative }) => file === generatedStyles && line === generated.split("\n").length + 1 && column === 11 && boundary === "shared-control-override" && alternative === "@huhu/ui/controls Button",
+      ({ file, line, column, boundary, alternative }) =>
+        file === generatedStyles &&
+        line === generated.split("\n").length + 1 &&
+        column === 11 &&
+        boundary === "shared-control-override" &&
+        alternative === "@huhu/ui/controls Button",
     ),
   );
 });

@@ -1,6 +1,10 @@
 import { beforeAll, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
-import { checkPluginManifests, extractDirectCapabilities, readDeclarations } from "../../../scripts/check-plugin-manifests.mjs";
+import {
+  checkPluginManifests,
+  extractDirectCapabilities,
+  readDeclarations,
+} from "../../../scripts/check-plugin-manifests.mjs";
 
 let declarations;
 beforeAll(async () => {
@@ -28,7 +32,9 @@ test("the real desktop, engine, UI and CSS registrations agree with all ten buil
     ).toHaveLength(1);
   }
   expect(declarations.manifests.homecli.contributes.capabilities).toContain("homecli.runs.dispatch");
-  expect(declarations.manifests.versioning.contributes.capabilities).toEqual(expect.arrayContaining(["git.history", "sync.preview.file"]));
+  expect(declarations.manifests.versioning.contributes.capabilities).toEqual(
+    expect.arrayContaining(["git.history", "sync.preview.file"]),
+  );
 });
 
 test.each([
@@ -104,21 +110,30 @@ test.each([
   ["api.defineCapability(", "const register = api.defineCapability; register("],
   ["api.defineCapability(", "const { defineCapability: reg } = api; reg("],
   ["api.defineCapability(", 'const { ["defineCapability"]: reg } = api; const register = reg; register('],
-  ["api.defineCapability(", '((<typeof api.defineCapability>(api["defineCapability"]! as typeof api.defineCapability)) satisfies typeof api.defineCapability)('],
-])("rewriting %s as %s preserves all seven private registrations and detects the missing manifest entry", (before, after) => {
-  const source = dispatch.replace(before, after);
-  expect(source).not.toBe(dispatch);
-  const registrations = extractDirectCapabilities("homecli", new Map([[dispatchFile, source]]));
-  expect(registrations).toHaveLength(7);
-  expect(registrations).toContainEqual({ plugin: "homecli", id: target });
-  const snapshot = structuredClone(declarations);
-  const backend = snapshot.engine.find(({ id }) => id === "homecli");
-  backend.capabilities = [...backend.capabilities.filter(({ id }) => !registrations.some((entry) => entry.id === id)), ...registrations];
-  expect(run(snapshot)).toEqual({ status: 0, issues: [] });
-  const listing = snapshot.manifests.homecli.contributes;
-  listing.capabilities = listing.capabilities.filter((name) => name !== target);
-  expect(run(snapshot)).toEqual({ status: 1, issues: [`homecli.capabilities: missing ${target}`] });
-});
+  [
+    "api.defineCapability(",
+    '((<typeof api.defineCapability>(api["defineCapability"]! as typeof api.defineCapability)) satisfies typeof api.defineCapability)(',
+  ],
+])(
+  "rewriting %s as %s preserves all seven private registrations and detects the missing manifest entry",
+  (before, after) => {
+    const source = dispatch.replace(before, after);
+    expect(source).not.toBe(dispatch);
+    const registrations = extractDirectCapabilities("homecli", new Map([[dispatchFile, source]]));
+    expect(registrations).toHaveLength(7);
+    expect(registrations).toContainEqual({ plugin: "homecli", id: target });
+    const snapshot = structuredClone(declarations);
+    const backend = snapshot.engine.find(({ id }) => id === "homecli");
+    backend.capabilities = [
+      ...backend.capabilities.filter(({ id }) => !registrations.some((entry) => entry.id === id)),
+      ...registrations,
+    ];
+    expect(run(snapshot)).toEqual({ status: 0, issues: [] });
+    const listing = snapshot.manifests.homecli.contributes;
+    listing.capabilities = listing.capabilities.filter((name) => name !== target);
+    expect(run(snapshot)).toEqual({ status: 1, issues: [`homecli.capabilities: missing ${target}`] });
+  },
+);
 
 test("uses the local constant at the registration site", () => {
   const source = [
@@ -129,24 +144,34 @@ test("uses the local constant at the registration site", () => {
     "  api.defineCapability(def({name: operation}));",
     "}",
   ].join("\n");
-  expect(extractDirectCapabilities("tasks", new Map([["fixture.ts", source]]))).toEqual([{ plugin: "tasks", id: "tasks.receipts.consume" }]);
+  expect(extractDirectCapabilities("tasks", new Map([["fixture.ts", source]]))).toEqual([
+    { plugin: "tasks", id: "tasks.receipts.consume" },
+  ]);
 });
 
 test("follows a shared constant across a relative import and a shorthand property", () => {
   const sources = new Map([
     ["plugins/tasks/src/engine/names.ts", 'export const receipt = "tasks.receipts.consume" as const;'],
-    ["plugins/tasks/src/engine/fixture.ts", 'import {receipt as name} from "./names.js"; api.defineCapability({name});'],
+    [
+      "plugins/tasks/src/engine/fixture.ts",
+      'import {receipt as name} from "./names.js"; api.defineCapability({name});',
+    ],
   ]);
   expect(extractDirectCapabilities("tasks", sources)).toEqual([{ plugin: "tasks", id: "tasks.receipts.consume" }]);
 });
 
-test.each(["defineCapability({name: chooseName()})", "defineCapability({name: `tasks.${action}`})", "defineCapability({[key]: 'tasks.private'})", "defineCapability({name: 'tasks.private', ...unknown})", "runtimeDefinition()"])(
-  "rejects an unresolved private registration %s at its source line",
-  (argument) => {
-    const source = 'import {defineCapability} from "@huhu/kernel";\n\napi.defineCapability(' + argument + ");";
-    expect(() => extractDirectCapabilities("tasks", new Map([["plugins/tasks/src/engine/fixture.ts", source]]))).toThrow("plugins/tasks/src/engine/fixture.ts:3: cannot statically resolve api.defineCapability name");
-  },
-);
+test.each([
+  "defineCapability({name: chooseName()})",
+  "defineCapability({name: `tasks.${action}`})",
+  "defineCapability({[key]: 'tasks.private'})",
+  "defineCapability({name: 'tasks.private', ...unknown})",
+  "runtimeDefinition()",
+])("rejects an unresolved private registration %s at its source line", (argument) => {
+  const source = 'import {defineCapability} from "@huhu/kernel";\n\napi.defineCapability(' + argument + ");";
+  expect(() => extractDirectCapabilities("tasks", new Map([["plugins/tasks/src/engine/fixture.ts", source]]))).toThrow(
+    "plugins/tasks/src/engine/fixture.ts:3: cannot statically resolve api.defineCapability name",
+  );
+});
 
 const fixtureFile = "plugins/homecli/src/engine/fixture.ts";
 function extractFixture(...lines) {
@@ -207,7 +232,14 @@ test.each([
 
 const localCap = 'const cap = { ...definition, name: "homecli.original" };';
 test("keeps a proven local definition and ignores writes to a different symbol", () => {
-  expect(extractFixture(localCap, "function mutateOther(cap) { cap.name = chooseName(); }", "const alias = cap; const label = alias.name;", "api.defineCapability(alias);")).toEqual([{ plugin: "homecli", id: "homecli.original" }]);
+  expect(
+    extractFixture(
+      localCap,
+      "function mutateOther(cap) { cap.name = chooseName(); }",
+      "const alias = cap; const label = alias.name;",
+      "api.defineCapability(alias);",
+    ),
+  ).toEqual([{ plugin: "homecli", id: "homecli.original" }]);
 });
 
 test.each([
@@ -224,15 +256,31 @@ test.each([
   "const leaked = {cap};",
   "const leak = () => cap;",
 ])("rejects a mutable or escaped local definition at its registration: %s", (mutation) => {
-  expect(() => extractFixture("function registerAnother(api, definition, chooseName) {", localCap, mutation, "api.defineCapability(cap);", "}")).toThrow(`${fixtureFile}:4: cannot statically resolve api.defineCapability name`);
+  expect(() =>
+    extractFixture(
+      "function registerAnother(api, definition, chooseName) {",
+      localCap,
+      mutation,
+      "api.defineCapability(cap);",
+      "}",
+    ),
+  ).toThrow(`${fixtureFile}:4: cannot statically resolve api.defineCapability name`);
 });
 
 test("follows the identity of a definition returned by the kernel helper", () => {
-  expect(() => extractFixture('import {defineCapability as def} from "@huhu/kernel";', localCap, "const wrapped = def(cap); wrapped.name = chooseName();", "api.defineCapability(cap);")).toThrow(`${fixtureFile}:4:`);
+  expect(() =>
+    extractFixture(
+      'import {defineCapability as def} from "@huhu/kernel";',
+      localCap,
+      "const wrapped = def(cap); wrapped.name = chooseName();",
+      "api.defineCapability(cap);",
+    ),
+  ).toThrow(`${fixtureFile}:4:`);
 });
 
 const literalFactory = 'function makeCaps(): [{ name: string }] { return [{ name: "homecli.original" }]; }';
-const tupleFactory = (statement) => `function makeCaps() { const defs = [{ name: "homecli.original" }]; ${statement} return defs; }`;
+const tupleFactory = (statement) =>
+  `function makeCaps() { const defs = [{ name: "homecli.original" }]; ${statement} return defs; }`;
 const destructure = "const [cap] = makeCaps();";
 const accessor = 'const cap = { name: "homecli.original", get x() { this.name = "changed"; return 1; } };';
 
@@ -249,5 +297,7 @@ test.each([
   ["unknown computed key", localCap, "", "void cap[key];"],
   ["definition used as its own computed key", localCap, "", "void cap[cap as unknown as string];"],
 ])("rejects %s at the registration line", (_reason, setup, binding, use) => {
-  expect(() => extractFixture(setup, binding, use, "api.defineCapability(cap);")).toThrow(`${fixtureFile}:4: cannot statically resolve api.defineCapability name`);
+  expect(() => extractFixture(setup, binding, use, "api.defineCapability(cap);")).toThrow(
+    `${fixtureFile}:4: cannot statically resolve api.defineCapability name`,
+  );
 });

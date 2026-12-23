@@ -10,7 +10,9 @@ await build({
   target: "node24",
   outfile: "dist/cli.mjs",
   // 打包后的 ESM 里仍可能有依赖使用 require / __dirname
-  banner: { js: "import { createRequire as __huhuCreateRequire } from 'node:module';\nconst require = __huhuCreateRequire(import.meta.url);" },
+  banner: {
+    js: "import { createRequire as __huhuCreateRequire } from 'node:module';\nconst require = __huhuCreateRequire(import.meta.url);",
+  },
   // @parcel/watcher 是原生模块，不能打进单文件；CLI 不用文件监听，换成桩
   alias: { "@parcel/watcher": fileURLToPath(new URL("./stub-watcher.mjs", import.meta.url)) },
   // The desktop already bundles the same Engine and its native dependencies in app.asar.
@@ -18,7 +20,10 @@ await build({
     {
       name: "desktop-foreground-engine",
       setup(build) {
-        build.onResolve({ filter: /^@huhu\/engine\/serve$/ }, () => ({ path: "../app.asar/out/main/serve.js", external: true }));
+        build.onResolve({ filter: /^@huhu\/engine\/serve$/ }, () => ({
+          path: "../app.asar/out/main/serve.js",
+          external: true,
+        }));
       },
     },
   ],

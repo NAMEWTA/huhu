@@ -10,7 +10,10 @@ export const forwardContext = sourceMessage
     sourceAttachments: z.array(forwardAttachment).max(1024),
     omitted: z.array(z.int().nonnegative()).max(1024),
   })
-  .refine(({ omitted, sourceAttachments }) => new Set(omitted).size === omitted.length && omitted.every((index) => index < sourceAttachments.length));
+  .refine(
+    ({ omitted, sourceAttachments }) =>
+      new Set(omitted).size === omitted.length && omitted.every((index) => index < sourceAttachments.length),
+  );
 
 export type ForwardContext = z.infer<typeof forwardContext>;
 
@@ -23,6 +26,10 @@ export function missingForwardAttachments(forward: ForwardContext | undefined, m
   if (!forward) return [];
   const omitted = new Set(forward.omitted);
   const names = new Set(managed.map(({ name }) => name));
-  const ambiguous = new Set(forward.sourceAttachments.flatMap(({ name, available }, index) => (available && !omitted.has(index) ? [name] : [])));
-  return forward.sourceAttachments.filter(({ name, available }, index) => !available && !omitted.has(index) && (!names.has(name) || ambiguous.has(name)));
+  const ambiguous = new Set(
+    forward.sourceAttachments.flatMap(({ name, available }, index) => (available && !omitted.has(index) ? [name] : [])),
+  );
+  return forward.sourceAttachments.filter(
+    ({ name, available }, index) => !available && !omitted.has(index) && (!names.has(name) || ambiguous.has(name)),
+  );
 }

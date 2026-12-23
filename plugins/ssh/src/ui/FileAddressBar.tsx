@@ -90,7 +90,16 @@ export function FileAddressBar({
   }
 
   const crumb = ({ path: target, name }: { path: string; name: string }) => (
-    <Button variant="ghost" key={target} type="button" layout="breadcrumb" disabled={!ready} title={target} aria-current={target === path ? "location" : undefined} onClick={() => void onNavigate(target)}>
+    <Button
+      variant="ghost"
+      key={target}
+      type="button"
+      layout="breadcrumb"
+      disabled={!ready}
+      title={target}
+      aria-current={target === path ? "location" : undefined}
+      onClick={() => void onNavigate(target)}
+    >
       {name}
     </Button>
   );
@@ -102,15 +111,49 @@ export function FileAddressBar({
       </Fragment>
     ));
   const shown = folded.length
-    ? [...head.map(crumb), <FloatingMenu key="folded" label="折叠的目录" icon={MoreHorizontal} align="start" entries={folded.map(({ path: target, name }) => ({ label: name, run: () => void onNavigate(target) }))} />, ...tail.map(crumb)]
+    ? [
+        ...head.map(crumb),
+        <FloatingMenu
+          key="folded"
+          label="折叠的目录"
+          icon={MoreHorizontal}
+          align="start"
+          entries={folded.map(({ path: target, name }) => ({ label: name, run: () => void onNavigate(target) }))}
+        />,
+        ...tail.map(crumb),
+      ]
     : parts.map(crumb);
 
   return (
     <div className="ssh-address">
       <div className="ssh-address-history" role="group" aria-label="目录导航">
-        <IconButton type="button" controlSize="compact" icon={ArrowLeft} label="后退" disabled={!ready || !canBack} onClick={onBack} data-testid="files-back" />
-        <IconButton type="button" controlSize="compact" icon={ArrowRight} label="前进" disabled={!ready || !canForward} onClick={onForward} data-testid="files-forward" />
-        <IconButton type="button" controlSize="compact" icon={ArrowUp} label="上级" disabled={!ready || !canUp} onClick={onUp} data-testid="files-up" />
+        <IconButton
+          type="button"
+          controlSize="compact"
+          icon={ArrowLeft}
+          label="后退"
+          disabled={!ready || !canBack}
+          onClick={onBack}
+          data-testid="files-back"
+        />
+        <IconButton
+          type="button"
+          controlSize="compact"
+          icon={ArrowRight}
+          label="前进"
+          disabled={!ready || !canForward}
+          onClick={onForward}
+          data-testid="files-forward"
+        />
+        <IconButton
+          type="button"
+          controlSize="compact"
+          icon={ArrowUp}
+          label="上级"
+          disabled={!ready || !canUp}
+          onClick={onUp}
+          data-testid="files-up"
+        />
       </div>
       <span className="ssh-visually-hidden" data-testid="files-path">
         {path}
@@ -151,12 +194,36 @@ export function FileAddressBar({
         <>
           <nav className="ssh-crumbs" aria-label="远端路径导航">
             {separated(shown)}
-            <Button variant="ghost" type="button" layout="edit-area" aria-label="编辑路径" tabIndex={-1} disabled={!ready} onClick={startEditing} />
+            <Button
+              variant="ghost"
+              type="button"
+              layout="edit-area"
+              aria-label="编辑路径"
+              tabIndex={-1}
+              disabled={!ready}
+              onClick={startEditing}
+            />
           </nav>
-          <IconButton ref={edit} type="button" controlSize="compact" icon={Pencil} label="编辑路径" disabled={!ready} onClick={startEditing} data-testid="files-edit-path" />
+          <IconButton
+            ref={edit}
+            type="button"
+            controlSize="compact"
+            icon={Pencil}
+            label="编辑路径"
+            disabled={!ready}
+            onClick={startEditing}
+            data-testid="files-edit-path"
+          />
         </>
       )}
-      <IconButton type="button" controlSize="compact" icon={RefreshCw} label="刷新目录" disabled={refreshDisabled} onClick={onRefresh} />
+      <IconButton
+        type="button"
+        controlSize="compact"
+        icon={RefreshCw}
+        label="刷新目录"
+        disabled={refreshDisabled}
+        onClick={onRefresh}
+      />
     </div>
   );
 }

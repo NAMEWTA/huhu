@@ -61,7 +61,10 @@ export function ResourceTree(p: ResourceTreeProps) {
     }
   }, [hidden.length]);
   const rules = useMemo(() => (showHidden ? [] : hidden), [hidden, showHidden]);
-  const indexed = useMemo(() => p.indexEntries && indexedFolderCounts(p.indexEntries, rules, p.visibleFilePaths), [p.indexEntries, rules, p.visibleFilePaths]);
+  const indexed = useMemo(
+    () => p.indexEntries && indexedFolderCounts(p.indexEntries, rules, p.visibleFilePaths),
+    [p.indexEntries, rules, p.visibleFilePaths],
+  );
   const folderCount = useMemo(() => {
     const counts = folderFileCounts(indexed, loaded, rules, p.visibleFilePaths);
     return (dir: string) => {
@@ -119,7 +122,11 @@ export function ResourceTree(p: ResourceTreeProps) {
     [engine, hiddenQ],
   );
   const onHide = useCallback((path: string) => writeHidden(addHiddenRule(hiddenRef.current, path)), [writeHidden]);
-  const onOpen = useCallback((t: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }) => (t.kind === "folder" ? cb.current.onOpenFolder(t.path) : cb.current.onOpenFile(t.path, t.restricted)), []);
+  const onOpen = useCallback(
+    (t: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }) =>
+      t.kind === "folder" ? cb.current.onOpenFolder(t.path) : cb.current.onOpenFile(t.path, t.restricted),
+    [],
+  );
 
   const menuItems = useCallback((path: string, kind: "file" | "folder") => {
     const isNote = kind === "file" && /\.md$/i.test(path);
@@ -128,7 +135,11 @@ export function ResourceTree(p: ResourceTreeProps) {
       { id: "move", label: r.move, onSelect: act("move") },
       ...(isNote
         ? [
-            { id: "favorite", label: cb.current.isFavorite(path) ? r.unfavorite : r.favorite, onSelect: act("favorite") },
+            {
+              id: "favorite",
+              label: cb.current.isFavorite(path) ? r.unfavorite : r.favorite,
+              onSelect: act("favorite"),
+            },
             { id: "version", label: r.saveVersion, onSelect: act("version") },
           ]
         : []),
@@ -139,7 +150,13 @@ export function ResourceTree(p: ResourceTreeProps) {
     <div className="notes-resource-tree" data-testid="notes-resource-tree">
       {hidden.length > 0 && (
         <div className="notes-resource-actions">
-          <Button variant="ghost" controlSize="micro" data-testid="notes-hidden-manage" aria-expanded={managing} onClick={() => setManaging((v) => !v)}>
+          <Button
+            variant="ghost"
+            controlSize="micro"
+            data-testid="notes-hidden-manage"
+            aria-expanded={managing}
+            onClick={() => setManaging((v) => !v)}
+          >
             {r.manageHidden(hidden.length)}
           </Button>
           <Button

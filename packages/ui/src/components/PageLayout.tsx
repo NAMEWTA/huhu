@@ -14,7 +14,17 @@ interface PageLayoutProps {
   children?: ReactNode;
 }
 
-export function PageLayout({ title, subtitle, metadata, headerControls, actions, toolbarStart, toolbarEnd, empty, children }: PageLayoutProps) {
+export function PageLayout({
+  title,
+  subtitle,
+  metadata,
+  headerControls,
+  actions,
+  toolbarStart,
+  toolbarEnd,
+  empty,
+  children,
+}: PageLayoutProps) {
   return (
     <div className="hu-page">
       {headerControls ? (
@@ -43,7 +53,15 @@ export function PageLayout({ title, subtitle, metadata, headerControls, actions,
   );
 }
 
-export function PageSection({ title, metadata, children }: { title: string; metadata?: ReactNode; children: ReactNode }) {
+export function PageSection({
+  title,
+  metadata,
+  children,
+}: {
+  title: string;
+  metadata?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="hu-section">
       <h2>
@@ -54,7 +72,17 @@ export function PageSection({ title, metadata, children }: { title: string; meta
   );
 }
 
-export function Card({ title, metadata, actions, children }: { title: string; metadata?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+export function Card({
+  title,
+  metadata,
+  actions,
+  children,
+}: {
+  title: string;
+  metadata?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <article className="hu-card">
       <header className="hu-card-head">

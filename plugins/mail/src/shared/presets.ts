@@ -22,7 +22,12 @@ const enterprisePassword = { method: "password", label: "邮箱密码或客户�
 
 // Defaults follow Issue #8 §3.1. The paired endpoints below share the suffix
 // unless the provider uses a different submission hostname.
-function preset(label: string, credential: CredentialGuide, suffix: string, smtp: MailEndpoint = { host: `smtp.${suffix}`, port: 465, security: "tls" }) {
+function preset(
+  label: string,
+  credential: CredentialGuide,
+  suffix: string,
+  smtp: MailEndpoint = { host: `smtp.${suffix}`, port: 465, security: "tls" },
+) {
   return {
     label,
     credential,
@@ -42,18 +47,30 @@ const presets = {
   tencent_enterprise: preset("腾讯企业邮", enterprisePassword, "exmail.qq.com"),
   "163": preset("网易 163", authCode, "163.com"),
   outlook: {
-    ...preset("Outlook / Hotmail", { method: "oauth2", label: "Microsoft 授权" }, "office365.com", { host: "smtp.office365.com", port: 587, security: "starttls" }),
+    ...preset("Outlook / Hotmail", { method: "oauth2", label: "Microsoft 授权" }, "office365.com", {
+      host: "smtp.office365.com",
+      port: 587,
+      security: "starttls",
+    }),
     imap: { host: "outlook.office365.com", port: 993, security: "tls" } satisfies MailEndpoint,
   },
   sina: preset("新浪邮箱", authCode, "sina.com"),
   "139": preset("139 邮箱", clientPassword, "139.com"),
   "21cn": preset("21CN 邮箱", loginPassword, "21cn.com"),
   perfect: preset("完美邮箱", { method: "app-password", label: "邮箱专用密码" }, "88.com"),
-  icloud: preset("iCloud", { method: "app-password", label: "App 专用密码" }, "mail.me.com", { host: "smtp.mail.me.com", port: 587, security: "starttls" }),
+  icloud: preset("iCloud", { method: "app-password", label: "App 专用密码" }, "mail.me.com", {
+    host: "smtp.mail.me.com",
+    port: 587,
+    security: "starttls",
+  }),
   aol: preset("AOL", appPassword, "aol.com"),
   yandex: preset("Yandex", appPassword, "yandex.com"),
   mailru: preset("Mail.ru", appPassword, "mail.ru"),
-  custom_imap: preset("自定义 IMAP/SMTP", { method: "password", label: "邮箱密码或客户端授权码" }, "", { host: "", port: 465, security: "tls" }),
+  custom_imap: preset("自定义 IMAP/SMTP", { method: "password", label: "邮箱密码或客户端授权码" }, "", {
+    host: "",
+    port: 465,
+    security: "tls",
+  }),
 };
 
 export const mailProviderSchema = z.enum(Object.keys(presets) as [keyof typeof presets, ...(keyof typeof presets)[]]);
@@ -67,14 +84,18 @@ const outlookSettingsUrl = "https://support.microsoft.com/en-us/outlook/pop-imap
 export function mailPreset(provider: MailProvider, email = "") {
   const { label, credential, imap, smtp } = presets[provider];
   const domain = email.trim().toLowerCase().split("@").at(-1);
-  const perfectDomain = provider === "perfect" && email.includes("@") && (domain === "111.com" || domain === "email.cn") ? domain : undefined;
+  const perfectDomain =
+    provider === "perfect" && email.includes("@") && (domain === "111.com" || domain === "email.cn")
+      ? domain
+      : undefined;
   return {
     provider,
     label,
     imap: { ...imap, host: perfectDomain ? `imap.${perfectDomain}` : imap.host },
     smtp: { ...smtp, host: perfectDomain ? `smtp.${perfectDomain}` : smtp.host },
     smtpEnabled: true,
-    credentials: provider === "gmail" ? [{ ...credential }, { ...appPassword, label: "Gmail 应用密码" }] : [{ ...credential }],
+    credentials:
+      provider === "gmail" ? [{ ...credential }, { ...appPassword, label: "Gmail 应用密码" }] : [{ ...credential }],
     hint:
       provider === "gmail"
         ? "优先使用 Google 授权。账号允许时，可开启两步验证并使用应用密码。"

@@ -2,7 +2,13 @@ import type { Page, Request, Response, TestInfo } from "@playwright/test";
 import { performance } from "node:perf_hooks";
 import { setTimeout as delay } from "node:timers/promises";
 
-const watchedCapabilities = new Set(["plugins.setEnabled", "plugins.list", "home.summary", "home.notes.recent", "health.run"]);
+const watchedCapabilities = new Set([
+  "plugins.setEnabled",
+  "plugins.list",
+  "home.summary",
+  "home.notes.recent",
+  "health.run",
+]);
 const requestIdPattern = /^(?:[a-f\d]{32}|[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12})$/iu;
 const now = () => performance.timeOrigin + performance.now();
 
@@ -45,7 +51,8 @@ export function observePluginPerformance(page: Page, info: TestInfo) {
         const envelope = request.postDataJSON() as { capability?: unknown; requestId?: unknown } | null;
         if (typeof envelope?.capability !== "string" || !watchedCapabilities.has(envelope.capability)) return;
         capability = envelope.capability;
-        if (typeof envelope.requestId === "string" && requestIdPattern.test(envelope.requestId)) requestId = envelope.requestId;
+        if (typeof envelope.requestId === "string" && requestIdPattern.test(envelope.requestId))
+          requestId = envelope.requestId;
       } catch {
         return;
       }

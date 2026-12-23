@@ -28,7 +28,8 @@ import {
   type Sample,
 } from "./mixed-protocol.js";
 
-const complete = (p: ReturnType<typeof protocol>): Sample[] => schedule(p).map((a) => ({ ...a, start: a.at, end: a.at + 10, ok: true, unresolved: false }));
+const complete = (p: ReturnType<typeof protocol>): Sample[] =>
+  schedule(p).map((a) => ({ ...a, start: a.at, end: a.at + 10, ok: true, unresolved: false }));
 
 test("正式入口和离线复算均拒绝短窗、缺少预热及伪造分母", () => {
   for (const [warmup, measure] of [
@@ -38,7 +39,9 @@ test("正式入口和离线复算均拒绝短窗、缺少预热及伪造分母",
     ["120", "300"],
     ["60", "600"],
   ] as const) {
-    expect(() => protocol({ HUHU_MIXED_G: "4", HUHU_MIXED_WARMUP_SECONDS: warmup, HUHU_MIXED_MEASURE_SECONDS: measure }, false)).toThrow();
+    expect(() =>
+      protocol({ HUHU_MIXED_G: "4", HUHU_MIXED_WARMUP_SECONDS: warmup, HUHU_MIXED_MEASURE_SECONDS: measure }, false),
+    ).toThrow();
   }
   const p = protocol({ HUHU_MIXED_G: "4" }, false);
   const rows = complete(p);
@@ -55,21 +58,37 @@ test("正式入口和离线复算均拒绝短窗、缺少预热及伪造分母",
 test("MCP 空命中仍校验唯一文本块，拒绝单侧泄漏、双侧串读及不一致分数", () => {
   const data = query(1).expected;
   const block = { type: "text", text: JSON.stringify(data) };
-  const check = (content: (typeof block)[], structured = data) => verifyMcpRead({ content, structuredContent: { data: structured } }, (reply) => verifySearch(1, reply));
+  const check = (content: (typeof block)[], structured = data) =>
+    verifyMcpRead({ content, structuredContent: { data: structured } }, (reply) => verifySearch(1, reply));
   expect(check([block])).toEqual(data);
   const leaked = query(0).expected;
   leaked.hits[0]!.path = "Restricted/doc0000.md";
   const bad = { ...block, text: JSON.stringify(leaked) };
-  for (const content of [[], [bad], [block, bad], [{ ...block, type: "image" }], [{ ...block, text: "not json" }], [{ ...block, text: '{"hits":["Restricted/doc0000.md"],"hits":[],"indexing":false}' }]]) {
+  for (const content of [
+    [],
+    [bad],
+    [block, bad],
+    [{ ...block, type: "image" }],
+    [{ ...block, text: "not json" }],
+    [{ ...block, text: '{"hits":["Restricted/doc0000.md"],"hits":[],"indexing":false}' }],
+  ]) {
     expect(() => check(content)).toThrow();
   }
   expect(() => check([block], leaked)).toThrow();
   expect(() => check([bad], leaked)).toThrow();
   const hit = query(0).expected;
-  expect(verifyMcpRead({ structuredContent: { data: hit }, content: [{ ...block, text: JSON.stringify(hit) }] }, (reply) => verifySearch(0, reply))).toEqual(hit);
+  expect(
+    verifyMcpRead({ structuredContent: { data: hit }, content: [{ ...block, text: JSON.stringify(hit) }] }, (reply) =>
+      verifySearch(0, reply),
+    ),
+  ).toEqual(hit);
   const other = query(0).expected;
   other.hits[0]!.score += 1e-13; // Both are within the BM25 tolerance, but must agree exactly.
-  expect(() => verifyMcpRead({ structuredContent: { data: hit }, content: [{ ...block, text: JSON.stringify(other) }] }, (reply) => verifySearch(0, reply))).toThrow();
+  expect(() =>
+    verifyMcpRead({ structuredContent: { data: hit }, content: [{ ...block, text: JSON.stringify(other) }] }, (reply) =>
+      verifySearch(0, reply),
+    ),
+  ).toThrow();
   const entries = [{ type: "file", path: "Public/doc0000.md" }];
   const index = { content: [{ ...block, text: JSON.stringify(entries) }], structuredContent: { data: entries } };
   expect(verifyMcpRead(index)).toEqual(entries);
@@ -77,7 +96,13 @@ test("MCP 空命中仍校验唯一文本块，拒绝单侧泄漏、双侧串读�
 });
 
 test("审计核实可见窗口、磁盘逆序与旧记录边界，尾部相同不能证明整轮写入", () => {
-  const row = (i: number): AuditRow => ({ at: new Date(i).toISOString(), entry: "http", capability: "vault.search", code: "OK", ms: 1 });
+  const row = (i: number): AuditRow => ({
+    at: new Date(i).toISOString(),
+    entry: "http",
+    capability: "vault.search",
+    code: "OK",
+    ms: 1,
+  });
   const before = [row(0), row(-1)];
   const disk = Array.from({ length: 1440 }, (_, i) => row(i + 1));
   for (const n of [6, 360, 499, 500, 501, 1440]) {
@@ -99,7 +124,11 @@ test("审计核实可见窗口、磁盘逆序与旧记录边界，尾部相同�
   expect(missedFirst).toEqual(disk.slice(-500));
   const matchingTail = verifyAuditWindow(before, missedFirst.reverse(), 1440);
   expect(auditCoverage(1440, matchingTail)).toMatchObject({ visibleWindowVerified: true, wholeRunVerified: null });
-  expect(auditCoverage(1440, null)).toMatchObject({ visibleWindowVerified: false, outsideRetention: 940, wholeRunVerified: null });
+  expect(auditCoverage(1440, null)).toMatchObject({
+    visibleWindowVerified: false,
+    outsideRetention: 940,
+    wholeRunVerified: null,
+  });
   const list = [row(1), ...before];
   expect(() => verifyAuditSnapshot(list, list)).toThrow();
   expect(() => verifyAuditSnapshot(list, [...list].reverse().concat(row(2)))).toThrow();
@@ -179,7 +208,9 @@ test("每组 60 个等距查询，四分点先发查询，预热与持续段不�
       .map((a) => a.at),
   ).toEqual([625, 1250, 1875]);
   expect(actions.filter((a) => a.at === 625).map((a) => a.kind)).toEqual(["search", "edit"]);
-  expect(actions.filter((a) => a.kind === "search").every((a, i) => Math.abs(a.at - (i * 1000) / 24) <= 0.5)).toBe(true);
+  expect(actions.filter((a) => a.kind === "search").every((a, i) => Math.abs(a.at - (i * 1000) / 24) <= 0.5)).toBe(
+    true,
+  );
   expect(() => protocol({ HUHU_MIXED_G: "0" }, false)).toThrow();
   expect(() => protocol({ HUHU_MIXED_MEASURE_SECONDS: "61" }, false)).toThrow();
   expect(() => protocol({ HUHU_MIXED_G: "24", HUHU_MIXED_MEASURE_SECONDS: "3600" }, false)).toThrow();
@@ -187,7 +218,12 @@ test("每组 60 个等距查询，四分点先发查询，预热与持续段不�
 
 test("短校准无 G，缺失、未排空或预热错误不能通过", () => {
   const short = protocol({}, true);
-  expect(summarize(short, complete(short))).toMatchObject({ G: null, ratio: null, timingEligible: false, measuredGroups: 0 });
+  expect(summarize(short, complete(short))).toMatchObject({
+    G: null,
+    ratio: null,
+    timingEligible: false,
+    measuredGroups: 0,
+  });
   const p = protocol({}, false);
   const rows = complete(p);
   const first = rows[0]!;

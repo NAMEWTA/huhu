@@ -1,4 +1,12 @@
-import { defaultRangeExtractor, elementScroll, measureElement, observeElementRect, useVirtualizer, type Range, type Virtualizer } from "@tanstack/react-virtual";
+import {
+  defaultRangeExtractor,
+  elementScroll,
+  measureElement,
+  observeElementRect,
+  useVirtualizer,
+  type Range,
+  type Virtualizer,
+} from "@tanstack/react-virtual";
 import { createContext, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 export interface VirtualRowGroup {
@@ -17,7 +25,12 @@ interface RowLayout<T> {
   limit: number;
 }
 
-function groupRows<T extends { id: string }>(rows: readonly T[], size: number, limit: number, previous?: RowLayout<T>): RowLayout<T> {
+function groupRows<T extends { id: string }>(
+  rows: readonly T[],
+  size: number,
+  limit: number,
+  previous?: RowLayout<T>,
+): RowLayout<T> {
   const batches: VirtualRowGroup[] = [];
   let nextKey = previous?.nextKey ?? 0;
   let key = nextKey++;
@@ -51,10 +64,12 @@ function groupRows<T extends { id: string }>(rows: readonly T[], size: number, l
 
 /** Preserve group keys across insertion and removal so a focused control keeps its DOM node. */
 export function useStableRowGroups<T extends { id: string }>(rows: readonly T[], size: number, limit: number) {
-  if (!Number.isInteger(size) || size < 1 || !Number.isInteger(limit) || limit < size) throw new Error("Invalid row group size or limit");
+  if (!Number.isInteger(size) || size < 1 || !Number.isInteger(limit) || limit < size)
+    throw new Error("Invalid row group size or limit");
   const [previous, setLayout] = useState(() => groupRows(rows, size, limit));
   const sameSize = previous.size === size && previous.limit === limit;
-  const layout = previous.rows === rows && sameSize ? previous : groupRows(rows, size, limit, sameSize ? previous : undefined);
+  const layout =
+    previous.rows === rows && sameSize ? previous : groupRows(rows, size, limit, sameSize ? previous : undefined);
   if (layout !== previous) setLayout(layout);
   return layout.batches;
 }
@@ -90,7 +105,19 @@ function batchHeight(element: HTMLDivElement, entry: ResizeObserverEntry | undef
   return height || instance.measurementsCache[index]?.size || instance.options.estimateSize(index);
 }
 
-export function VirtualRowGroups({ batches, selectedIndex, windowed, renderBatch, scrollSelector, rowSelector, headingSelector, estimatedRowHeight, groupClassName, rowGap = 0, pinnedKeys }: Props) {
+export function VirtualRowGroups({
+  batches,
+  selectedIndex,
+  windowed,
+  renderBatch,
+  scrollSelector,
+  rowSelector,
+  headingSelector,
+  estimatedRowHeight,
+  groupClassName,
+  rowGap = 0,
+  pinnedKeys,
+}: Props) {
   const list = useRef<HTMLDivElement>(null);
   const [origin, setOrigin] = useState<{ key: number; index: number } | null>(null);
   const remember = useCallback((key: number, index: number) => {
@@ -99,7 +126,8 @@ export function VirtualRowGroups({ batches, selectedIndex, windowed, renderBatch
   const [retained, setRetained] = useState<ReadonlyMap<string, number>>(() => new Map());
   const [margin, setMargin] = useState(0);
   const [rowHeight, setRowHeight] = useState(estimatedRowHeight);
-  const selectedBatch = selectedIndex < 0 ? -1 : batches.findIndex(({ start, end }) => start <= selectedIndex && selectedIndex < end);
+  const selectedBatch =
+    selectedIndex < 0 ? -1 : batches.findIndex(({ start, end }) => start <= selectedIndex && selectedIndex < end);
   const selected = batches[selectedBatch]?.key;
   useLayoutEffect(() => {
     if (windowed && selected !== undefined) remember(selected, selectedBatch);
@@ -113,7 +141,9 @@ export function VirtualRowGroups({ batches, selectedIndex, windowed, renderBatch
     if (!windowed || !group || !scroll) return;
     const update = () => {
       if (!group.getClientRects().length) return;
-      setMargin(group.getBoundingClientRect().top - scroll.getBoundingClientRect().top - scroll.clientTop + scroll.scrollTop);
+      setMargin(
+        group.getBoundingClientRect().top - scroll.getBoundingClientRect().top - scroll.clientTop + scroll.scrollTop,
+      );
       const sample = group.querySelector<HTMLElement>(rowSelector);
       if (sample?.offsetHeight) setRowHeight(sample.offsetHeight + rowGap);
     };
@@ -155,15 +185,22 @@ export function VirtualRowGroups({ batches, selectedIndex, windowed, renderBatch
     batches.forEach(({ key }, index) => {
       if (index === returnIndex || key === selected) {
         // Native Tab must find the neighbouring row before it scrolls into view.
-        for (let next = Math.max(0, index - 1); next <= Math.min(index + 1, batches.length - 1); next++) indexes.add(next);
+        for (let next = Math.max(0, index - 1); next <= Math.min(index + 1, batches.length - 1); next++)
+          indexes.add(next);
       }
       if (keys.has(key) || pinnedKeys?.has(key)) indexes.add(index);
     });
     return indexes;
   }, [batches, origin, selected, retained, pinnedKeys]);
-  const rangeExtractor = useCallback((range: Range) => [...new Set([...defaultRangeExtractor(range), ...pinned])].sort((a, b) => a - b), [pinned]);
+  const rangeExtractor = useCallback(
+    (range: Range) => [...new Set([...defaultRangeExtractor(range), ...pinned])].sort((a, b) => a - b),
+    [pinned],
+  );
   const getItemKey = useCallback((index: number) => batches[index]!.key, [batches]);
-  const estimateSize = useCallback((index: number) => (batches[index]!.end - batches[index]!.start) * rowHeight, [batches, rowHeight]);
+  const estimateSize = useCallback(
+    (index: number) => (batches[index]!.end - batches[index]!.start) * rowHeight,
+    [batches, rowHeight],
+  );
   const virtual = useVirtualizer<HTMLElement, HTMLDivElement>({
     count: windowed ? batches.length : 0,
     enabled: windowed,
@@ -185,18 +222,28 @@ export function VirtualRowGroups({ batches, selectedIndex, windowed, renderBatch
   useLayoutEffect(() => {
     if (!windowed) return;
     virtual.measure();
-    for (const element of list.current?.querySelectorAll<HTMLDivElement>(":scope > [data-batch]") ?? []) virtual.measureElement(element);
+    for (const element of list.current?.querySelectorAll<HTMLDivElement>(":scope > [data-batch]") ?? [])
+      virtual.measureElement(element);
   }, [windowed, virtual, rowHeight]);
 
   const rememberOrigin = (target: EventTarget) => {
     if (!windowed || !(target instanceof Element)) return;
     const batch = target.closest<HTMLElement>("[data-batch]");
-    if (batch && batch.parentElement === list.current) remember(Number(batch.dataset["batch"]), Number(batch.dataset["index"]));
+    if (batch && batch.parentElement === list.current)
+      remember(Number(batch.dataset["batch"]), Number(batch.dataset["index"]));
   };
   const render = (index: number, offset?: number) => {
     const batch = batches[index]!;
     return (
-      <div key={batch.key} role="presentation" className={groupClassName} data-index={index} data-batch={batch.key} ref={windowed ? virtual.measureElement : undefined} style={offset === undefined ? undefined : { insetBlockStart: offset }}>
+      <div
+        key={batch.key}
+        role="presentation"
+        className={groupClassName}
+        data-index={index}
+        data-batch={batch.key}
+        ref={windowed ? virtual.measureElement : undefined}
+        style={offset === undefined ? undefined : { insetBlockStart: offset }}
+      >
         {renderBatch(batch)}
       </div>
     );
@@ -216,11 +263,14 @@ export function VirtualRowGroups({ batches, selectedIndex, windowed, renderBatch
           const scroll = event.currentTarget.closest(scrollSelector);
           const viewport = scroll?.getBoundingClientRect();
           const row = event.target.getBoundingClientRect();
-          if (viewport && row.height > 0 && (row.bottom <= viewport.top || row.top >= viewport.bottom)) event.target.scrollIntoView({ block: "nearest" });
+          if (viewport && row.height > 0 && (row.bottom <= viewport.top || row.top >= viewport.bottom))
+            event.target.scrollIntoView({ block: "nearest" });
         }}
         onPointerDownCapture={(event) => rememberOrigin(event.target)}
       >
-        {windowed ? virtual.getVirtualItems().map(({ index, start }) => render(index, start - margin)) : batches.map((_, index) => render(index))}
+        {windowed
+          ? virtual.getVirtualItems().map(({ index, start }) => render(index, start - margin))
+          : batches.map((_, index) => render(index))}
       </div>
     </VirtualRowGroupRetention.Provider>
   );

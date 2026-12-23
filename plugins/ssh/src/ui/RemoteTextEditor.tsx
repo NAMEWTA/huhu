@@ -5,7 +5,8 @@ import type { SshExternalEditorHost } from "../shared/external-editor.js";
 import { EDIT_MAX_BYTES, type FileDocument, type FileSession } from "../shared/files.js";
 
 const editable = (text: string) => text.replace(/\r\n|\r/g, "\n");
-const externalEditor = () => (globalThis as { huhuHost?: { sshExternalEditor?: SshExternalEditorHost } }).huhuHost?.sshExternalEditor;
+const externalEditor = () =>
+  (globalThis as { huhuHost?: { sshExternalEditor?: SshExternalEditorHost } }).huhuHost?.sshExternalEditor;
 
 export type TextDraft = { base: FileDocument; text: string };
 
@@ -37,7 +38,9 @@ export function RemoteTextEditor({
   const formId = useId();
   const [document, setDocument] = useState(restored?.base ?? initial);
   const [draft, setDraft] = useState(restored?.text ?? editable(initial.text));
-  const [remote, setRemote] = useState<FileDocument | undefined>(restored && restored.base.version !== initial.version ? initial : undefined);
+  const [remote, setRemote] = useState<FileDocument | undefined>(
+    restored && restored.base.version !== initial.version ? initial : undefined,
+  );
   const [conflict, setConflict] = useState(Boolean(remote));
   const [copyName, setCopyName] = useState<string>();
   const [finding, setFinding] = useState("");
@@ -73,7 +76,11 @@ export function RemoteTextEditor({
       }
       scope.id = copy.id;
       setHasExternalCopy(true);
-      setNote(copy.opened ? "已打开本机副本。保存外部修改后，可读取副本并回写远端。" : "本机副本已保存。系统未能打开编辑器，可手动打开该副本。");
+      setNote(
+        copy.opened
+          ? "已打开本机副本。保存外部修改后，可读取副本并回写远端。"
+          : "本机副本已保存。系统未能打开编辑器，可手动打开该副本。",
+      );
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "无法打开本机副本。");
     } finally {
@@ -160,7 +167,16 @@ export function RemoteTextEditor({
     setError("");
     setBusy(true);
     try {
-      await engine.call("ssh.sftp.write", { fileSessionId: session.fileSessionId, path: document.path.slice(0, document.path.lastIndexOf("/") + 1) + name, text: draft, overwrite: false }, { write: true });
+      await engine.call(
+        "ssh.sftp.write",
+        {
+          fileSessionId: session.fileSessionId,
+          path: document.path.slice(0, document.path.lastIndexOf("/") + 1) + name,
+          text: draft,
+          overwrite: false,
+        },
+        { write: true },
+      );
       setCopyName(undefined);
       setNote(`草稿已另存为 ${name}`);
       onSaved?.();
@@ -226,7 +242,12 @@ export function RemoteTextEditor({
             {session.name} · <code>{document.path}</code> · 权限 <code>{document.mode}</code>
           </p>
           {!ready && <p role="status">原连接已断开，草稿可复制</p>}
-          {conflict && <p>远端文件已变化。可以对照远端版本或先复制草稿。SFTP 在版本检查与重命名之间仍有竞争窗口，同时编辑时请保存副本。</p>}
+          {conflict && (
+            <p>
+              远端文件已变化。可以对照远端版本或先复制草稿。SFTP
+              在版本检查与重命名之间仍有竞争窗口，同时编辑时请保存副本。
+            </p>
+          )}
           {external && (
             <div className="ssh-workspace-controls">
               {hasExternalCopy ? (
@@ -255,7 +276,8 @@ export function RemoteTextEditor({
               onClick={() => {
                 const input = field.current;
                 if (!input) return;
-                if (draft.slice(input.selectionStart, input.selectionEnd) === finding) replace(input.selectionStart, input.selectionEnd, replacement);
+                if (draft.slice(input.selectionStart, input.selectionEnd) === finding)
+                  replace(input.selectionStart, input.selectionEnd, replacement);
                 else find();
               }}
             >
@@ -387,7 +409,13 @@ export function RemoteTextEditor({
             >
               <form className="ssh-workspace-editor" onSubmit={(event) => void saveCopy(event)}>
                 <label className="hu-field">
-                  副本名称 <input required maxLength={255} value={copyName} onChange={(event) => setCopyName(event.currentTarget.value)} />
+                  副本名称{" "}
+                  <input
+                    required
+                    maxLength={255}
+                    value={copyName}
+                    onChange={(event) => setCopyName(event.currentTarget.value)}
+                  />
                 </label>
                 <Button type="submit" variant="primary" loading={busy}>
                   保存副本

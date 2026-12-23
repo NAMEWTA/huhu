@@ -18,7 +18,16 @@ const LAYERS = "theme, tokens, base, vendor, components, shell, modules";
 
 const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "--", "*.css"], { encoding: "utf8" })
   .split("\n")
-  .filter((f) => f && !f.startsWith(".agents/") && !f.startsWith("temp/") && !f.includes("node_modules") && fs.existsSync(f) && !f.startsWith("packages/editor/src/vendor/open-knowledge/") && f !== "packages/editor/src/ok/ok-globals.css");
+  .filter(
+    (f) =>
+      f &&
+      !f.startsWith(".agents/") &&
+      !f.startsWith("temp/") &&
+      !f.includes("node_modules") &&
+      fs.existsSync(f) &&
+      !f.startsWith("packages/editor/src/vendor/open-knowledge/") &&
+      f !== "packages/editor/src/ok/ok-globals.css",
+  );
 
 const posix = (p) => p.split(path.sep).join("/");
 const errors = [];
@@ -55,7 +64,8 @@ for (const f of files) {
     if (!/^\/\*[\s\S]*?\*\//.test(text.trim())) errors.push(`${f}：文件头必须写明不分层的原因（注释）`);
     root.walkRules((rule) => {
       if (rule.parent?.type === "atrule" && /keyframes$/i.test(rule.parent.name)) return;
-      if (!subjectsThirdPartyOnly(rule.selector)) errors.push(`${f}:${rule.source.start.line} 不分层白名单里只能有第三方选择器：${rule.selector.slice(0, 80)}`);
+      if (!subjectsThirdPartyOnly(rule.selector))
+        errors.push(`${f}:${rule.source.start.line} 不分层白名单里只能有第三方选择器：${rule.selector.slice(0, 80)}`);
     });
     continue;
   }
@@ -66,7 +76,8 @@ for (const f of files) {
     if (n.type === "atrule" && n.name === "layer") {
       if (!n.nodes) {
         // 层声明语句：必须是完整层序（或单个层名）
-        if (n.params.split(",").length > 1 && n.params.replace(/\s+/g, " ").trim() !== LAYERS) errors.push(`${f}:${n.source.start.line} 层序声明与规定不一致：${n.params}`);
+        if (n.params.split(",").length > 1 && n.params.replace(/\s+/g, " ").trim() !== LAYERS)
+          errors.push(`${f}:${n.source.start.line} 层序声明与规定不一致：${n.params}`);
         sawDecl = true;
       }
       return;
@@ -75,10 +86,16 @@ for (const f of files) {
       const target = n.params.match(/^["']([^"']+)["']/)?.[1];
       const resolved = target?.startsWith(".") ? posix(path.normalize(path.join(path.dirname(f), target))) : null;
       // 不带 layer() 的导入只允许：不分层白名单文件，以及自己在文件里声明了 @layer 的文件（themes.generated.css）
-      if (!/layer\(/.test(n.params) && !(resolved && (resolved in UNLAYERED || resolved.endsWith("themes.generated.css")))) errors.push(`${f}:${n.source.start.line} @import 必须带 layer(...)：${n.params}`);
+      if (
+        !/layer\(/.test(n.params) &&
+        !(resolved && (resolved in UNLAYERED || resolved.endsWith("themes.generated.css")))
+      )
+        errors.push(`${f}:${n.source.start.line} @import 必须带 layer(...)：${n.params}`);
       return;
     }
-    errors.push(`${f}:${n.source.start.line} 规则不在 @layer 内：${(n.selector ?? "@" + n.name + " " + n.params).slice(0, 80)}`);
+    errors.push(
+      `${f}:${n.source.start.line} 规则不在 @layer 内：${(n.selector ?? "@" + n.name + " " + n.params).slice(0, 80)}`,
+    );
   });
   void sawDecl;
 }

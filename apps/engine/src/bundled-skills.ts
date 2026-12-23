@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import { type OperationLog, type OpStep, type VaultFiles } from "@huhu/vault";
 import { checkSkillPath, readSkillBundle } from "@huhu/vault/bundled-skills";
 
-export async function syncBundledSkills(files: VaultFiles, operations: OperationLog, signal?: AbortSignal): Promise<string[]> {
+export async function syncBundledSkills(
+  files: VaultFiles,
+  operations: OperationLog,
+  signal?: AbortSignal,
+): Promise<string[]> {
   const problems: string[] = [];
   if (files.readOnly) return problems;
   signal?.throwIfAborted();
@@ -16,7 +20,12 @@ export async function syncBundledSkills(files: VaultFiles, operations: Operation
           checkSkillPath(files.root, entry.path);
           const current = files.read(entry.path);
           if (current?.bytes.equals(entry.bytes)) continue;
-          steps.push({ action: "write", path: entry.path, bytes: entry.bytes, expectedVersion: current?.version ?? null });
+          steps.push({
+            action: "write",
+            path: entry.path,
+            bytes: entry.bytes,
+            expectedVersion: current?.version ?? null,
+          });
         }
         if (steps.length)
           await operations.run(`skills-${randomUUID()}`, "install-bundled-skill", steps, {

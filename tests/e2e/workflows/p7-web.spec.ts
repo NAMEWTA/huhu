@@ -13,16 +13,29 @@ import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 test.skip(process.env["HUHU_P7_CAPTURE"] !== "1", "P7 产品逐页取证");
-test.use({ trace: "off", screenshot: "off", video: "off", locale: "zh-CN", hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, colorScheme: "light" });
+test.use({
+  trace: "off",
+  screenshot: "off",
+  video: "off",
+  locale: "zh-CN",
+  hasTouch: true,
+  isMobile: true,
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 1,
+  colorScheme: "light",
+});
 
-const capture = (page: Page, id: string) => collect(page, id, id.startsWith("phone-") ? "Chromium touch emulation" : "Chromium Web");
+const capture = (page: Page, id: string) =>
+  collect(page, id, id.startsWith("phone-") ? "Chromium touch emulation" : "Chromium Web");
 
 let desktop: Awaited<ReturnType<typeof openApp>>;
 let core: Awaited<ReturnType<typeof startHcMachineCore>>;
 let link: string;
 test.beforeAll(async () => {
   test.setTimeout(90000);
-  const plugins = Object.fromEntries(["notes", "tasks", "ledger", "mail", "safe", "homecli", "ssh", "automations", "versioning"].map((id) => [id, true]));
+  const plugins = Object.fromEntries(
+    ["notes", "tasks", "ledger", "mail", "safe", "homecli", "ssh", "automations", "versioning"].map((id) => [id, true]),
+  );
   const codex = test.info().outputPath("isolated-history");
   const records = path.join(codex, "sessions", "2026", "12", "14");
   mkdirSync(records, { recursive: true });
@@ -40,9 +53,15 @@ test.beforeAll(async () => {
       const id = "019a7c31-2b9e-7c12-85fd-98abc0123500";
       const rows = [
         { type: "session_meta", payload: { id, cwd: realpathSync(vault) } },
-        { type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "北入口无障碍路线" }] } },
+        {
+          type: "response_item",
+          payload: { type: "message", role: "user", content: [{ type: "input_text", text: "北入口无障碍路线" }] },
+        },
       ];
-      writeFileSync(path.join(records, "rollout-" + id + ".jsonl"), rows.map((row) => JSON.stringify(row) + "\n").join(""));
+      writeFileSync(
+        path.join(records, "rollout-" + id + ".jsonl"),
+        rows.map((row) => JSON.stringify(row) + "\n").join(""),
+      );
     }),
   );
   await engineReady(desktop.page);
@@ -74,7 +93,8 @@ async function prepareHomecli(page: Page) {
       baseVersion: (await layout()).version,
     });
     const terminal = core.terminals.get(result.receipt.address);
-    if (!terminal || terminal.labels["huhu.session"] !== result.sessionId || !result.placement) throw new Error("未取得原会话绑定");
+    if (!terminal || terminal.labels["huhu.session"] !== result.sessionId || !result.placement)
+      throw new Error("未取得原会话绑定");
     terminal.status = { app, state };
     return { ...result, placement: result.placement };
   };
@@ -85,8 +105,20 @@ async function prepareHomecli(page: Page) {
   expect(rows).toHaveLength(2);
   expect(rows).toEqual(
     expect.arrayContaining([
-      expect.objectContaining({ spaceId: space.id, sessionId: guide.sessionId, address: guide.receipt.address, provider: "codex", activity: "running" }),
-      expect.objectContaining({ spaceId: space.id, sessionId: review.sessionId, address: review.receipt.address, provider: "pi", activity: "action" }),
+      expect.objectContaining({
+        spaceId: space.id,
+        sessionId: guide.sessionId,
+        address: guide.receipt.address,
+        provider: "codex",
+        activity: "running",
+      }),
+      expect.objectContaining({
+        spaceId: space.id,
+        sessionId: review.sessionId,
+        address: review.receipt.address,
+        provider: "pi",
+        activity: "action",
+      }),
     ]),
   );
   return { guide, review, rows, layout, read, space };
@@ -171,7 +203,9 @@ for (const { module: id, segment } of WEB_MODULE_ROUTES) {
     await nav.tap();
     await page.getByTestId("rail-module-" + id).tap();
     await expect(page.getByTestId("workbench-drawer")).toBeHidden();
-    const surface = page.getByTestId(id === "plugins" ? "plugin-center" : id === "mail" ? "mail-workspace" : id + "-module").filter({ visible: true });
+    const surface = page
+      .getByTestId(id === "plugins" ? "plugin-center" : id === "mail" ? "mail-workspace" : id + "-module")
+      .filter({ visible: true });
     await expect(surface).toBeVisible();
     expect(new URL(page.url()).pathname.split("/")[1]).toBe(segment);
     const notes = page.getByRole("dialog", { name: "笔记列表" });
@@ -240,9 +274,18 @@ for (const { module: id, segment } of WEB_MODULE_ROUTES) {
       await expect(running).toContainText("运行中");
       await expect(running).toHaveAttribute("data-session-id", guide.sessionId);
       await expect(waiting).toContainText("等待输入");
-      await expect(waiting).toHaveAttribute("data-agent-id", rows.find((row) => row.sessionId === review.sessionId)!.id);
+      await expect(waiting).toHaveAttribute(
+        "data-agent-id",
+        rows.find((row) => row.sessionId === review.sessionId)!.id,
+      );
       await expect(waiting).toBeInViewport();
-      const controls = [entry("全部会话"), entry("会话历史"), entry("需要处理"), drawer.getByTestId("homecli-space-item"), agents];
+      const controls = [
+        entry("全部会话"),
+        entry("会话历史"),
+        entry("需要处理"),
+        drawer.getByTestId("homecli-space-item"),
+        agents,
+      ];
       let previousBottom = 0;
       for (const control of controls) {
         const bounds = await control.boundingBox();
@@ -268,7 +311,11 @@ for (const { module: id, segment } of WEB_MODULE_ROUTES) {
       const pane = surface.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${review.sessionId}"]`));
       await expect(pane).toHaveAttribute("data-pane-id", review.placement.leaf);
       await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
-      const panePath = "/homecli/" + [space.id, "pane", review.placement.tab, review.placement.leaf, review.sessionId].map(encodeURIComponent).join("/");
+      const panePath =
+        "/homecli/" +
+        [space.id, "pane", review.placement.tab, review.placement.leaf, review.sessionId]
+          .map(encodeURIComponent)
+          .join("/");
       await expect.poll(() => new URL(page.url()).pathname).toBe(panePath);
       const after = await read();
       expect(after).toHaveLength(rows.length);
@@ -295,12 +342,15 @@ for (const { module: id, segment } of WEB_MODULE_ROUTES) {
       await quick.fill(title);
       await quick.press("Enter");
       await expect(quick).toHaveValue("");
-      const read = async () => (await call<TaskDto[]>(desktop.page, "tasks.list", { category: "all" })).filter((item) => item.title === title);
+      const read = async () =>
+        (await call<TaskDto[]>(desktop.page, "tasks.list", { category: "all" })).filter((item) => item.title === title);
       await expect.poll(read).toHaveLength(1);
       const [saved] = await read();
       const row = page.locator('[data-testid="task-row"][data-task-id="' + saved!.id + '"]');
       await row.getByTestId("task-open").tap();
-      await expect(page.getByTestId("task-detail-editor").getByRole("textbox", { name: "任务名称" })).toHaveValue(title);
+      await expect(page.getByTestId("task-detail-editor").getByRole("textbox", { name: "任务名称" })).toHaveValue(
+        title,
+      );
       await capture(page, "phone-task-detail");
       await page.getByRole("button", { name: "返回接下来", exact: true }).tap();
       await expect(row).toContainText(title);

@@ -21,7 +21,11 @@ const attachmentRef = z.strictObject({ digest: attachmentDigest, name: attachmen
 export const attachmentRefs = z
   .array(attachmentRef)
   .max(maxDraftAttachments)
-  .refine((refs) => refs.reduce((total, ref) => total + ref.size, 0) <= maxDraftBytes && new Set(refs.map(({ digest }) => digest)).size === refs.length);
+  .refine(
+    (refs) =>
+      refs.reduce((total, ref) => total + ref.size, 0) <= maxDraftBytes &&
+      new Set(refs.map(({ digest }) => digest)).size === refs.length,
+  );
 export const attachmentDetails = attachmentRef.extend({ state: z.enum(["ready", "missing", "corrupt", "unreadable"]) });
 type Attachment = z.infer<typeof attachmentRef>;
 type AttachmentRead = { state: "ready"; bytes: Buffer } | { state: "missing" | "corrupt" | "unreadable" };
@@ -39,38 +43,53 @@ const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest(
 const missing = (error: unknown) => (error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
 
 function tooLarge() {
-  return new HuhuError("INVALID_INPUT", "附件超过 25 MiB 上限", { details: { reason: "attachment-too-large", maxBytes: MAX_DRAFT_ATTACHMENT_BYTES } });
+  return new HuhuError("INVALID_INPUT", "附件超过 25 MiB 上限", {
+    details: { reason: "attachment-too-large", maxBytes: MAX_DRAFT_ATTACHMENT_BYTES },
+  });
 }
 
 export function assertImportActive(signal: AbortSignal): void {
-  if (signal.aborted) throw new HuhuError("INVALID_INPUT", "附件导入已取消", { details: { reason: "attachment-import-interrupted" } });
+  if (signal.aborted)
+    throw new HuhuError("INVALID_INPUT", "附件导入已取消", { details: { reason: "attachment-import-interrupted" } });
 }
 
-export async function readAttachmentSource(source: MailAttachmentSource, signal: AbortSignal): Promise<{ ref: Attachment; bytes: Buffer }> {
+export async function readAttachmentSource(
+  source: MailAttachmentSource,
+  signal: AbortSignal,
+): Promise<{ ref: Attachment; bytes: Buffer }> {
   assertImportActive(signal);
   const name = attachmentName.safeParse(source.name);
   if (source.size > MAX_DRAFT_ATTACHMENT_BYTES) throw tooLarge();
   const size = attachmentSize.safeParse(source.size);
-  if (!name.success || !size.success) throw new HuhuError("INVALID_INPUT", "附件名称或大小无效", { details: { reason: "attachment-invalid-source" } });
+  if (!name.success || !size.success)
+    throw new HuhuError("INVALID_INPUT", "附件名称或大小无效", { details: { reason: "attachment-invalid-source" } });
   const bytes = Buffer.alloc(size.data);
   let received = 0;
   try {
     for await (const chunk of source.read(signal)) {
       assertImportActive(signal);
       if (received + chunk.byteLength > MAX_DRAFT_ATTACHMENT_BYTES) throw tooLarge();
-      if (received + chunk.byteLength > bytes.length) throw new HuhuError("INVALID_INPUT", "附件大小与选取时不符", { details: { reason: "attachment-size-mismatch", expectedBytes: bytes.length } });
+      if (received + chunk.byteLength > bytes.length)
+        throw new HuhuError("INVALID_INPUT", "附件大小与选取时不符", {
+          details: { reason: "attachment-size-mismatch", expectedBytes: bytes.length },
+        });
       bytes.set(chunk, received);
       received += chunk.byteLength;
     }
   } catch (error) {
     assertImportActive(signal);
     if (error instanceof HuhuError) throw error;
-    if (missing(error)) throw new HuhuError("NOT_FOUND", "选取的附件已不存在", { details: { reason: "attachment-source-missing" } });
-    throw new HuhuError("INTERNAL", "附件读取中断", { details: { reason: "attachment-import-interrupted", receivedBytes: received } });
+    if (missing(error))
+      throw new HuhuError("NOT_FOUND", "选取的附件已不存在", { details: { reason: "attachment-source-missing" } });
+    throw new HuhuError("INTERNAL", "附件读取中断", {
+      details: { reason: "attachment-import-interrupted", receivedBytes: received },
+    });
   }
   assertImportActive(signal);
   if (received !== bytes.length) {
-    throw new HuhuError("INVALID_INPUT", "附件读取提前结束", { details: { reason: "attachment-import-interrupted", receivedBytes: received, expectedBytes: bytes.length } });
+    throw new HuhuError("INVALID_INPUT", "附件读取提前结束", {
+      details: { reason: "attachment-import-interrupted", receivedBytes: received, expectedBytes: bytes.length },
+    });
   }
   return { ref: { name: name.data, size: bytes.length, digest: sha256(bytes) }, bytes };
 }
@@ -114,7 +133,9 @@ export class DraftAttachmentObjects {
     try {
       await this.files.write(attachmentObjectPath(ref.digest), bytes);
     } catch {
-      throw new HuhuError("INTERNAL", "无法保存附件字节", { details: { reason: "attachment-write-failed", digest: ref.digest } });
+      throw new HuhuError("INTERNAL", "无法保存附件字节", {
+        details: { reason: "attachment-write-failed", digest: ref.digest },
+      });
     }
   }
 
@@ -123,7 +144,13 @@ export class DraftAttachmentObjects {
     const failed: string[] = [];
     try {
       for (const entry of readdirSync(this.files.abs(objectsDir), { withFileTypes: true })) {
-        if (!entry.isFile() || !attachmentDigest.safeParse(entry.name).success || referenced.has(entry.name) || (candidates && !candidates.has(entry.name))) continue;
+        if (
+          !entry.isFile() ||
+          !attachmentDigest.safeParse(entry.name).success ||
+          referenced.has(entry.name) ||
+          (candidates && !candidates.has(entry.name))
+        )
+          continue;
         try {
           unlinkSync(this.files.abs(attachmentObjectPath(entry.name)));
           removed.push(entry.name);
@@ -132,7 +159,8 @@ export class DraftAttachmentObjects {
         }
       }
     } catch (error) {
-      if (!missing(error)) throw new HuhuError("INTERNAL", "无法检查待回收附件", { details: { reason: "attachment-sweep-failed" } });
+      if (!missing(error))
+        throw new HuhuError("INTERNAL", "无法检查待回收附件", { details: { reason: "attachment-sweep-failed" } });
     }
     return { removed, failed };
   }

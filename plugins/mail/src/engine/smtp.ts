@@ -4,7 +4,11 @@ import { z } from "zod";
 import type { MailEndpoint } from "../shared/presets.js";
 
 const smtpCode = z.number().int().min(200).max(599);
-const recipientResult = z.strictObject({ address: z.email(), state: z.enum(["accepted", "not-delivered", "unknown"]), smtpCode: smtpCode.optional() });
+const recipientResult = z.strictObject({
+  address: z.email(),
+  state: z.enum(["accepted", "not-delivered", "unknown"]),
+  smtpCode: smtpCode.optional(),
+});
 export const smtpResultSchema = z
   .strictObject({
     stage: z.enum(["prepare", "credential", "connect", "auth", "envelope", "data"]),
@@ -17,7 +21,11 @@ export const smtpResultSchema = z
     reason: z.literal("graph-send-permission").optional(),
     recipients: z.array(recipientResult).min(1).max(3_000),
   })
-  .refine(({ stage, smtpCode, graphStatus, recipients }) => !recipients.some(({ state }) => state === "accepted") || (stage === "data" && ((smtpCode !== undefined && smtpCode < 300) || graphStatus === 202)));
+  .refine(
+    ({ stage, smtpCode, graphStatus, recipients }) =>
+      !recipients.some(({ state }) => state === "accepted") ||
+      (stage === "data" && ((smtpCode !== undefined && smtpCode < 300) || graphStatus === 202)),
+  );
 export type MailSmtpResult = z.infer<typeof smtpResultSchema>;
 
 type MessageAttachment = { filename: string; content: Buffer };
@@ -35,21 +43,45 @@ export type MailSmtpMessage = {
   date: string;
   attachments: MessageAttachment[];
 };
-export type MailSmtpTransport = (endpoint: MailEndpoint, password: string, message: MailSmtpMessage, signal: AbortSignal, auth?: "oauth2") => Promise<MailSmtpResult>;
+export type MailSmtpTransport = (
+  endpoint: MailEndpoint,
+  password: string,
+  message: MailSmtpMessage,
+  signal: AbortSignal,
+  auth?: "oauth2",
+) => Promise<MailSmtpResult>;
 
-type SmtpError = Error & { command?: string | undefined; responseCode?: number | undefined; rejectedErrors?: { recipient?: string | undefined; responseCode?: number | undefined }[] | undefined };
-type SmtpInfo = { accepted: string[]; rejected: string[]; rejectedErrors?: SmtpError["rejectedErrors"]; response: string };
+type SmtpError = Error & {
+  command?: string | undefined;
+  responseCode?: number | undefined;
+  rejectedErrors?: { recipient?: string | undefined; responseCode?: number | undefined }[] | undefined;
+};
+type SmtpInfo = {
+  accepted: string[];
+  rejected: string[];
+  rejectedErrors?: SmtpError["rejectedErrors"];
+  response: string;
+};
 
 // Assembly supplies Nodemailer 10.6.0's public smtp-connection and mail-composer exports.
 export interface NodemailerSmtpModules {
   SMTPConnection: new (options: MailEndpointOptions) => {
     on(event: "error", listener: (error: Error) => void): void;
     connect(callback: (error?: SmtpError) => void): void;
-    login(auth: { user: string; pass: string } | { user: string; method: "XOAUTH2"; oauth2: XOAuth2 }, callback: (error: SmtpError | null) => void): void;
-    send(envelope: { from: string; to: string[]; size: number }, message: Readable, callback: (error: SmtpError | null, info: SmtpInfo) => void): void;
+    login(
+      auth: { user: string; pass: string } | { user: string; method: "XOAUTH2"; oauth2: XOAuth2 },
+      callback: (error: SmtpError | null) => void,
+    ): void;
+    send(
+      envelope: { from: string; to: string[]; size: number },
+      message: Readable,
+      callback: (error: SmtpError | null, info: SmtpInfo) => void,
+    ): void;
     close(): void;
   };
-  MailComposer: new (message: Omit<MailSmtpMessage, "bcc"> & { disableFileAccess: true; disableUrlAccess: true }) => { compile(): { build(): Promise<Buffer> } };
+  MailComposer: new (message: Omit<MailSmtpMessage, "bcc"> & { disableFileAccess: true; disableUrlAccess: true }) => {
+    compile(): { build(): Promise<Buffer> };
+  };
 }
 
 type MailEndpointOptions = {
@@ -63,7 +95,11 @@ type MailEndpointOptions = {
   socketTimeout: number;
 };
 
-export function uniformOutcome(addresses: string[], stage: MailSmtpResult["stage"], state: "not-delivered" | "unknown"): MailSmtpResult {
+export function uniformOutcome(
+  addresses: string[],
+  stage: MailSmtpResult["stage"],
+  state: "not-delivered" | "unknown",
+): MailSmtpResult {
   return { stage, recipients: addresses.map((address) => ({ address, state })) };
 }
 
@@ -74,7 +110,9 @@ export function createMailSmtpTransport({ SMTPConnection, MailComposer }: Nodema
     let wire: Buffer;
     try {
       signal.throwIfAborted();
-      wire = await new MailComposer({ ...publicMessage, disableFileAccess: true, disableUrlAccess: true }).compile().build();
+      wire = await new MailComposer({ ...publicMessage, disableFileAccess: true, disableUrlAccess: true })
+        .compile()
+        .build();
       signal.throwIfAborted();
     } catch {
       return uniformOutcome(addresses, "prepare", "not-delivered");
@@ -100,11 +138,24 @@ export function createMailSmtpTransport({ SMTPConnection, MailComposer }: Nodema
     let beganData = false;
     try {
       signal.throwIfAborted();
-      await Promise.race([failed, new Promise<void>((resolve, reject) => connection.connect((error) => (error ? reject(error) : resolve())))]);
+      await Promise.race([
+        failed,
+        new Promise<void>((resolve, reject) => connection.connect((error) => (error ? reject(error) : resolve()))),
+      ]);
       signal.throwIfAborted();
       stage = "auth";
-      const login = auth === "oauth2" ? { user: message.from, method: "XOAUTH2" as const, oauth2: new XOAuth2({ user: message.from, accessToken: password }) } : { user: message.from, pass: password };
-      await Promise.race([failed, new Promise<void>((resolve, reject) => connection.login(login, (error) => (error ? reject(error) : resolve())))]);
+      const login =
+        auth === "oauth2"
+          ? {
+              user: message.from,
+              method: "XOAUTH2" as const,
+              oauth2: new XOAuth2({ user: message.from, accessToken: password }),
+            }
+          : { user: message.from, pass: password };
+      await Promise.race([
+        failed,
+        new Promise<void>((resolve, reject) => connection.login(login, (error) => (error ? reject(error) : resolve()))),
+      ]);
       signal.throwIfAborted();
       stage = "envelope";
       const stream = Readable.from(
@@ -113,12 +164,21 @@ export function createMailSmtpTransport({ SMTPConnection, MailComposer }: Nodema
           yield wire;
         })(),
       );
-      const result = await Promise.race([failed, new Promise<SmtpInfo>((resolve, reject) => connection.send({ from: message.from, to: addresses, size: wire.length }, stream, (error, info) => (error ? reject(error) : resolve(info))))]);
+      const result = await Promise.race([
+        failed,
+        new Promise<SmtpInfo>((resolve, reject) =>
+          connection.send({ from: message.from, to: addresses, size: wire.length }, stream, (error, info) =>
+            error ? reject(error) : resolve(info),
+          ),
+        ),
+      ]);
       const code = Number(result.response.match(/^2\d{2}(?=[ -]|$)/)?.[0]);
       if (!code) return uniformOutcome(addresses, "data", "unknown");
       const accepted = new Set(result.accepted);
       const rejected = new Set(result.rejected);
-      const rejectionCodes = new Map(result.rejectedErrors?.map(({ recipient, responseCode }) => [recipient, responseCode] as const));
+      const rejectionCodes = new Map(
+        result.rejectedErrors?.map(({ recipient, responseCode }) => [recipient, responseCode] as const),
+      );
       return {
         stage: "data",
         smtpCode: code,
@@ -134,8 +194,14 @@ export function createMailSmtpTransport({ SMTPConnection, MailComposer }: Nodema
       const rejected = code !== undefined && code >= 400 && code <= 599;
       // A generic connection failure after starting DATA does not establish SMTP's final reply.
       const finalRejection = rejected && problem?.command === "DATA";
-      const result = uniformOutcome(addresses, beganData || finalRejection ? "data" : stage, beganData && !finalRejection ? "unknown" : "not-delivered");
-      const rejectionCodes = new Map(problem?.rejectedErrors?.map(({ recipient, responseCode }) => [recipient, responseCode]));
+      const result = uniformOutcome(
+        addresses,
+        beganData || finalRejection ? "data" : stage,
+        beganData && !finalRejection ? "unknown" : "not-delivered",
+      );
+      const rejectionCodes = new Map(
+        problem?.rejectedErrors?.map(({ recipient, responseCode }) => [recipient, responseCode]),
+      );
       if (rejected && result.recipients.every(({ state }) => state === "not-delivered")) result.smtpCode = code;
       for (const recipient of result.recipients) {
         const refusal = rejectionCodes.get(recipient.address);

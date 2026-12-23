@@ -25,7 +25,13 @@ export function vaultWorkspaceDirectory(vault: string, requested: string): strin
     const root = realpathSync(vault);
     const directory = realpathSync(requested);
     const relative = path.relative(root, directory).split(path.sep).join("/");
-    if (isWithin(root, directory) && statSync(directory).isDirectory() && !protectedKindOf(relative) && !protectedKindOf(root.split(path.sep).join("/"))) return directory;
+    if (
+      isWithin(root, directory) &&
+      statSync(directory).isDirectory() &&
+      !protectedKindOf(relative) &&
+      !protectedKindOf(root.split(path.sep).join("/"))
+    )
+      return directory;
   } catch {
     throw errors.invalidInput("工作目录不存在或不可访问");
   }

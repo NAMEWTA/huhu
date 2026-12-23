@@ -43,7 +43,13 @@ export function SafeSettingsPage({ onNavigate }: Pick<ModuleProps, "onNavigate">
       <div data-testid="safe-settings">
         <div className="hu-callout shell-system-note">
           <Info size={17} aria-hidden />
-          <p>{st.corrupt ? damagedSafeMessage(st) : !st.initialized ? "请先在保险箱中设置主密码。" : "解锁保险箱后可以修改设置。"}</p>
+          <p>
+            {st.corrupt
+              ? damagedSafeMessage(st)
+              : !st.initialized
+                ? "请先在保险箱中设置主密码。"
+                : "解锁保险箱后可以修改设置。"}
+          </p>
           {!st.corrupt && onNavigate ? (
             <Button icon={Unlock} onClick={() => onNavigate("safe", "all")}>
               {st.initialized ? "前往解锁" : "前往设置主密码"}
@@ -52,10 +58,28 @@ export function SafeSettingsPage({ onNavigate }: Pick<ModuleProps, "onNavigate">
         </div>
       </div>
     );
-  return <LockSettings key={`${st.instanceId}:${st.generation}`} st={st} act={act} error={error} onLock={() => void lockSession(st)} />;
+  return (
+    <LockSettings
+      key={`${st.instanceId}:${st.generation}`}
+      st={st}
+      act={act}
+      error={error}
+      onLock={() => void lockSession(st)}
+    />
+  );
 }
 
-function LockSettings({ st, act, error, onLock }: { st: SafeStatus; act<T>(c: string, i: Record<string, unknown>): Promise<T | null>; error: string | null; onLock(): void }) {
+function LockSettings({
+  st,
+  act,
+  error,
+  onLock,
+}: {
+  st: SafeStatus;
+  act<T>(c: string, i: Record<string, unknown>): Promise<T | null>;
+  error: string | null;
+  onLock(): void;
+}) {
   const id = useId();
   const [oldPw, setOldPw] = useState("");
   const [newPw, setNewPw] = useState("");
@@ -70,7 +94,11 @@ function LockSettings({ st, act, error, onLock }: { st: SafeStatus; act<T>(c: st
     <div className="hu-settings-stack" data-testid="safe-settings">
       <SettingsGroup title="锁定策略">
         <SettingsRow title="自动锁定" description="在此保险箱页面没有交互达到指定时间后锁定。">
-          <Select aria-label="自动锁定" value={String(st.autoLockMinutes)} onChange={(e) => void act("safe.settings.update", { autoLockMinutes: Number(e.target.value) })}>
+          <Select
+            aria-label="自动锁定"
+            value={String(st.autoLockMinutes)}
+            onChange={(e) => void act("safe.settings.update", { autoLockMinutes: Number(e.target.value) })}
+          >
             {[1, 5, 15, 30].map((m) => (
               <option key={m} value={m}>
                 {m} 分钟
@@ -79,11 +107,17 @@ function LockSettings({ st, act, error, onLock }: { st: SafeStatus; act<T>(c: st
           </Select>
         </SettingsRow>
         <SettingsRow title="离开页面时锁定" description="离开保险箱后，临时解锁状态立即销毁。">
-          <ChoiceSwitch checked={st.lockOnLeave} onChange={(v) => void act("safe.settings.update", { lockOnLeave: v })} label="离开页面时锁定" />
+          <ChoiceSwitch
+            checked={st.lockOnLeave}
+            onChange={(v) => void act("safe.settings.update", { lockOnLeave: v })}
+            label="离开页面时锁定"
+          />
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup title="修改主密码">
-        <p id={id + "-hint"}>新主密码至少 10 个字符，需同时包含大写字母、小写字母和数字。忘记主密码无法恢复已保存的秘密。</p>
+        <p id={id + "-hint"}>
+          新主密码至少 10 个字符，需同时包含大写字母、小写字母和数字。忘记主密码无法恢复已保存的秘密。
+        </p>
         <form
           className="hu-form-body"
           onChange={() => setNote(null)}
@@ -105,9 +139,22 @@ function LockSettings({ st, act, error, onLock }: { st: SafeStatus; act<T>(c: st
           }}
         >
           <Field label="当前主密码" htmlFor={id}>
-            <input id={id} type="password" name="current-password" autoComplete="current-password" required readOnly={saving} value={oldPw} onChange={(e) => setOldPw(e.target.value)} />
+            <input
+              id={id}
+              type="password"
+              name="current-password"
+              autoComplete="current-password"
+              required
+              readOnly={saving}
+              value={oldPw}
+              onChange={(e) => setOldPw(e.target.value)}
+            />
           </Field>
-          <Field label="新主密码" htmlFor={id + "-new"} error={weak ? "新主密码强度不足，请检查长度、大小写字母和数字。" : undefined}>
+          <Field
+            label="新主密码"
+            htmlFor={id + "-new"}
+            error={weak ? "新主密码强度不足，请检查长度、大小写字母和数字。" : undefined}
+          >
             <input
               id={id + "-new"}
               type="password"
@@ -121,7 +168,11 @@ function LockSettings({ st, act, error, onLock }: { st: SafeStatus; act<T>(c: st
               onChange={(e) => setNewPw(e.target.value)}
             />
           </Field>
-          <Field label="确认新主密码" htmlFor={id + "-confirm"} error={mismatch ? "两次输入的新主密码不一致" : undefined}>
+          <Field
+            label="确认新主密码"
+            htmlFor={id + "-confirm"}
+            error={mismatch ? "两次输入的新主密码不一致" : undefined}
+          >
             <input
               id={id + "-confirm"}
               type="password"

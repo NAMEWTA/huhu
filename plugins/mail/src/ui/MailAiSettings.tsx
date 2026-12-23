@@ -11,8 +11,18 @@ const keyStates: Record<Settings["keyState"], string> = {
   "needs-reconfiguration": "此 Vault 需要重新配置 Key",
   corrupt: "本机凭据无法读取",
 };
-type Draft = Pick<Settings, "revision" | "enabled" | "endpoint" | "model"> & { keyMode: "keep" | "replace" | "clear"; keyValue: string };
-const edit = ({ revision, enabled, endpoint, model }: Draft | Settings): Draft => ({ revision, enabled, endpoint, model, keyMode: "keep", keyValue: "" });
+type Draft = Pick<Settings, "revision" | "enabled" | "endpoint" | "model"> & {
+  keyMode: "keep" | "replace" | "clear";
+  keyValue: string;
+};
+const edit = ({ revision, enabled, endpoint, model }: Draft | Settings): Draft => ({
+  revision,
+  enabled,
+  endpoint,
+  model,
+  keyMode: "keep",
+  keyValue: "",
+});
 
 export function MailAiSettings({ readOnly, desktop }: { readOnly: boolean; desktop: boolean }) {
   const engine = useEngine();
@@ -28,7 +38,8 @@ export function MailAiSettings({ readOnly, desktop }: { readOnly: boolean; deskt
   const canEdit = desktop && !readOnly && saved?.available === true;
   useEffect(() => () => active.current?.abort(), [engine]);
   useEngineEvents((event) => {
-    if (event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "mail-ai-settings") void settings.refetch();
+    if (event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "mail-ai-settings")
+      void settings.refetch();
   });
 
   function update(values: Partial<Draft>) {
@@ -55,7 +66,10 @@ export function MailAiSettings({ readOnly, desktop }: { readOnly: boolean; deskt
         await engine.call("mail.ai.verifyConnection", input, { write: true, signal: controller.signal });
         if (!controller.signal.aborted) setFeedback("连接测试通过。");
       } else {
-        const result = await engine.call<Settings>("mail.ai.saveSettings", input, { write: true, signal: controller.signal });
+        const result = await engine.call<Settings>("mail.ai.saveSettings", input, {
+          write: true,
+          signal: controller.signal,
+        });
         if (controller.signal.aborted) return;
         await settings.refetch();
         setDraft(undefined);
@@ -103,18 +117,40 @@ export function MailAiSettings({ readOnly, desktop }: { readOnly: boolean; deskt
           }}
         >
           <label>
-            <input type="checkbox" checked={form.enabled} disabled={!!busy} onChange={(event) => update({ enabled: event.currentTarget.checked })} /> 启用邮件 AI
+            <input
+              type="checkbox"
+              checked={form.enabled}
+              disabled={!!busy}
+              onChange={(event) => update({ enabled: event.currentTarget.checked })}
+            />{" "}
+            启用邮件 AI
           </label>
           <p className="hu-mail-help" id={addressHelp}>
             远端服务使用 HTTPS 和 Key。回环 HTTP 仅使用无 Key 连接。测试连接只发送合成消息。
           </p>
           <label>
             目标服务地址
-            <input className="hu-input" type="url" required maxLength={2000} aria-describedby={addressHelp} disabled={!!busy} value={form.endpoint} onChange={(event) => update({ endpoint: event.currentTarget.value })} />
+            <input
+              className="hu-input"
+              type="url"
+              required
+              maxLength={2000}
+              aria-describedby={addressHelp}
+              disabled={!!busy}
+              value={form.endpoint}
+              onChange={(event) => update({ endpoint: event.currentTarget.value })}
+            />
           </label>
           <label>
             模型
-            <input className="hu-input" required maxLength={256} disabled={!!busy} value={form.model} onChange={(event) => update({ model: event.currentTarget.value })} />
+            <input
+              className="hu-input"
+              required
+              maxLength={256}
+              disabled={!!busy}
+              value={form.model}
+              onChange={(event) => update({ model: event.currentTarget.value })}
+            />
           </label>
           <label>
             Key 操作
@@ -134,7 +170,16 @@ export function MailAiSettings({ readOnly, desktop }: { readOnly: boolean; deskt
           {form.keyMode === "replace" && (
             <label>
               新 API Key
-              <input className="hu-input" type="password" autoComplete="new-password" required maxLength={4096} disabled={!!busy} value={form.keyValue} onChange={(event) => update({ keyValue: event.currentTarget.value })} />
+              <input
+                className="hu-input"
+                type="password"
+                autoComplete="new-password"
+                required
+                maxLength={4096}
+                disabled={!!busy}
+                value={form.keyValue}
+                onChange={(event) => update({ keyValue: event.currentTarget.value })}
+              />
             </label>
           )}
           <div className="hu-mail-row">
@@ -158,7 +203,13 @@ export function MailAiSettings({ readOnly, desktop }: { readOnly: boolean; deskt
           </div>
         </form>
       )}
-      <p role="status">{changedElsewhere ? "已保存设置发生变化。请载入最新设置后编辑。" : settings.isError ? "无法读取邮件 AI 设置。" : feedback}</p>
+      <p role="status">
+        {changedElsewhere
+          ? "已保存设置发生变化。请载入最新设置后编辑。"
+          : settings.isError
+            ? "无法读取邮件 AI 设置。"
+            : feedback}
+      </p>
     </Disclosure>
   );
 }

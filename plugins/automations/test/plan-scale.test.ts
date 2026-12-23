@@ -6,7 +6,17 @@ import type { Occurrence, PlanRef } from "@huhu/contracts";
 import { AUTOMATION_DATABASE_PATH } from "@huhu/vault";
 import { expect, test } from "vitest";
 import { directory, open } from "./plan-runtime-fixture.js";
-import { dueTime, occurrenceId, pendingIndex, pendingPlan, planId, seed, seedHistory, seedPlans, type Runtime } from "./plan-scale-seed.js";
+import {
+  dueTime,
+  occurrenceId,
+  pendingIndex,
+  pendingPlan,
+  planId,
+  seed,
+  seedHistory,
+  seedPlans,
+  type Runtime,
+} from "./plan-scale-seed.js";
 import { profile } from "./plan-scale-profile.js";
 
 const full = process.env["HUHU_PLAN_SCALE"] === "full";
@@ -23,7 +33,10 @@ async function list(env: Runtime, filters: object = {}): Promise<Page> {
 }
 
 async function history(env: Runtime, plan: string | undefined, cursor?: string): Promise<Page> {
-  const result = (await env.call("history", { limit, ...(plan && { planId: plan }), ...(cursor && { cursor }) })) as { occurrences: Occurrence[]; nextCursor: string | null };
+  const result = (await env.call("history", { limit, ...(plan && { planId: plan }), ...(cursor && { cursor }) })) as {
+    occurrences: Occurrence[];
+    nextCursor: string | null;
+  };
   return { ids: result.occurrences.map((row) => row.occurrenceId), nextCursor: result.nextCursor };
 }
 
@@ -40,10 +53,17 @@ test(
     let env = await open(root);
     const file = path.join(root, AUTOMATION_DATABASE_PATH);
     const plans = await seedPlans(env, count);
-    const sqlite = env.runtime.plans.database.read((db) => db.prepare("SELECT sqlite_source_id() AS source").get()!["source"]);
-    if (full && !cli) throw new Error("Set HUHU_SQLITE_SCAN_CLI to a matching SQLite shell built with ENABLE_STMT_SCANSTATUS");
+    const sqlite = env.runtime.plans.database.read(
+      (db) => db.prepare("SELECT sqlite_source_id() AS source").get()!["source"],
+    );
+    if (full && !cli)
+      throw new Error("Set HUHU_SQLITE_SCAN_CLI to a matching SQLite shell built with ENABLE_STMT_SCANSTATUS");
     if (cli) {
-      const build = execFileSync(cli, [":memory:", "SELECT sqlite_source_id(), sqlite_compileoption_used('ENABLE_STMT_SCANSTATUS');"], { encoding: "utf8" }).trim();
+      const build = execFileSync(
+        cli,
+        [":memory:", "SELECT sqlite_source_id(), sqlite_compileoption_used('ENABLE_STMT_SCANSTATUS');"],
+        { encoding: "utf8" },
+      ).trim();
       expect(build).toBe(sqlite + "|1");
     }
     const emptyHistory = await profile(env, file, cli, () => list(env));
@@ -70,7 +90,8 @@ test(
       },
       {
         name: "combined-filter",
-        fetch: (runtime) => list(runtime, { sourcePlugin: "fixture", state: "paused", managementKind: "user", query: "record" }),
+        fetch: (runtime) =>
+          list(runtime, { sourcePlugin: "fixture", state: "paused", managementKind: "user", query: "record" }),
         expected: plans
           .filter((plan) => plan.source.plugin === "fixture" && plan.intent === "paused")
           .reverse()
@@ -89,7 +110,8 @@ test(
         const ids = expected.slice(offset, offset + limit);
         expect(page.ids).toEqual(ids);
         const index = offset / limit;
-        if (index === 0 || index === 1 || index === deep) scenarios.push({ name: scope + "-" + index, fetch, expected: ids });
+        if (index === 0 || index === 1 || index === deep)
+          scenarios.push({ name: scope + "-" + index, fetch, expected: ids });
         expect(Boolean(page.nextCursor)).toBe(offset + limit < expected.length);
         cursor = page.nextCursor ?? undefined;
       }
@@ -144,8 +166,14 @@ test(
       expect(counters()).toEqual({ plans: count, occurrences: total + 1, pending: 0 });
       const delivered = env.callbacks.execute.mock.calls.map(([, { occurrence }]) => occurrence);
       expect(delivered.map((o) => o.plan.planId).sort()).toEqual([planId(0), planId(pendingPlan)]);
-      expect(delivered.find((o) => o.plan.planId === planId(pendingPlan))?.occurrenceId).toBe(occurrenceId(pendingIndex(count)));
-      for (const row of delivered) expect(await env.detail(row.occurrenceId)).toMatchObject({ occurrence: { state: "completed" }, effects: [{ operationRef: row.operationRef }] });
+      expect(delivered.find((o) => o.plan.planId === planId(pendingPlan))?.occurrenceId).toBe(
+        occurrenceId(pendingIndex(count)),
+      );
+      for (const row of delivered)
+        expect(await env.detail(row.occurrenceId)).toMatchObject({
+          occurrence: { state: "completed" },
+          effects: [{ operationRef: row.operationRef }],
+        });
       await env.tick();
       expect(env.callbacks.execute).toHaveBeenCalledTimes(2);
     };
@@ -199,7 +227,12 @@ test(
       repeats,
       conditions:
         "Single dispatcher request. SQLite page cache released before cold reads, immediate repeat warm. OS cache retained. Recovery starts from an identical fsynced snapshot. Copy and sync are timed separately. Warm recovery primes directory and history before the tick.",
-      correctness: { globalIdsChecked: oracle.global.length, singlePlanIdsChecked: oracle.single.length, recoveredEffects: 2, repeatTickAdditionalEffects: 0 },
+      correctness: {
+        globalIdsChecked: oracle.global.length,
+        singlePlanIdsChecked: oracle.single.length,
+        recoveredEffects: 2,
+        repeatTickAdditionalEffects: 0,
+      },
       metrics: Object.fromEntries([...metrics].map(([key, samples]) => [key, summary(samples)])),
       diagnostics,
     };

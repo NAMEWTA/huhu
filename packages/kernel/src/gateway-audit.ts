@@ -64,7 +64,11 @@ export class GatewayAudit {
         // Keep the last complete window if writing its replacement is interrupted.
         const stage = this.file + "." + randomUUID() + ".tmp";
         try {
-          writeFileSync(stage, this.records.map((x) => JSON.stringify(x)).join("\n") + "\n", { flag: "wx", mode: 0o600, flush: true });
+          writeFileSync(stage, this.records.map((x) => JSON.stringify(x)).join("\n") + "\n", {
+            flag: "wx",
+            mode: 0o600,
+            flush: true,
+          });
           renameSync(stage, this.file);
           this.rows = this.records.length;
         } finally {

@@ -1,4 +1,8 @@
-import { builtinDependencyOrder, builtinPluginMeta as meta, type BuiltinPluginMeta } from "@huhu/contracts/builtin-plugin-meta";
+import {
+  builtinDependencyOrder,
+  builtinPluginMeta as meta,
+  type BuiltinPluginMeta,
+} from "@huhu/contracts/builtin-plugin-meta";
 import type { PluginStatus } from "@huhu/contracts";
 import * as notes from "@huhu/plugin-notes/ui";
 import * as tasks from "@huhu/plugin-tasks/ui";
@@ -10,7 +14,15 @@ import * as automations from "@huhu/plugin-automations/ui";
 import * as ssh from "@huhu/plugin-ssh/ui";
 import * as versioning from "@huhu/plugin-versioning/ui";
 import * as mcp from "@huhu/plugin-mcp/ui";
-import { ContributionRegistry, useCapability, useEngineEvents, useHasCapability, type EngineClient, type ModuleProps, type createUiStore } from "@huhu/workbench";
+import {
+  ContributionRegistry,
+  useCapability,
+  useEngineEvents,
+  useHasCapability,
+  type EngineClient,
+  type ModuleProps,
+  type createUiStore,
+} from "@huhu/workbench";
 import { Button, EmptyState } from "@huhu/ui";
 import { createElement, type ComponentType, type ReactNode } from "react";
 
@@ -30,7 +42,12 @@ export interface BuiltinUiModuleEntry {
   connect?(defer: (release: Release) => void): void;
 }
 
-export function builtinUiModule<T>(meta: BuiltinPluginMeta, initial: T, load: () => Promise<T>, select: (source: T) => Contributions): BuiltinUiModuleEntry {
+export function builtinUiModule<T>(
+  meta: BuiltinPluginMeta,
+  initial: T,
+  load: () => Promise<T>,
+  select: (source: T) => Contributions,
+): BuiltinUiModuleEntry {
   const { id, packageName, keepAlive } = meta;
   const contributions = select(initial);
   const title = contributions.modules?.find((module) => module.id === id)?.title ?? id;
@@ -43,12 +60,17 @@ export function builtinUiModule<T>(meta: BuiltinPluginMeta, initial: T, load: ()
     async loadComponent() {
       const source = await load();
       // Command factories (notably the ledger quick entry) share state with their component.
-      const entry = (source === initial ? contributions : select(source)).modules?.find((module) => module.id === id && module.plugin === id);
+      const entry = (source === initial ? contributions : select(source)).modules?.find(
+        (module) => module.id === id && module.plugin === id,
+      );
       if (!entry?.component) throw new Error(`Builtin module '${id}' missing in ${packageName}/ui`);
       return { default: entry.component };
     },
     renderLoadError(_error, retry) {
-      return createElement(EmptyState, { title: `${title}加载失败`, action: createElement(Button, { onClick: retry }, "重试") });
+      return createElement(EmptyState, {
+        title: `${title}加载失败`,
+        action: createElement(Button, { onClick: retry }, "重试"),
+      });
     },
   };
 }
@@ -134,7 +156,8 @@ export class BuiltinUiRegistry extends ContributionRegistry {
       }
     }
     for (const entry of order) {
-      if (!next.has(entry.id) || this.active.has(entry.id) || entry.dependsOn?.some((id) => !this.active.has(id))) continue;
+      if (!next.has(entry.id) || this.active.has(entry.id) || entry.dependsOn?.some((id) => !this.active.has(id)))
+        continue;
       try {
         this.start(entry);
       } catch (error) {
@@ -191,19 +214,30 @@ export class BuiltinUiRegistry extends ContributionRegistry {
 function useMailUnread() {
   const plugins = useCapability<PluginStatus[]>("plugins.list");
   const permitted = useHasCapability("mail.accounts.list");
-  const enabled = permitted && plugins.data?.some((plugin) => plugin.id === "mail" && plugin.runtimeState === "active") === true;
-  const accounts = useCapability<{ accounts: { mailbox?: { unread: number } | null }[] }>("mail.accounts.list", { includeMailboxSummary: true }, { enabled });
+  const enabled =
+    permitted && plugins.data?.some((plugin) => plugin.id === "mail" && plugin.runtimeState === "active") === true;
+  const accounts = useCapability<{ accounts: { mailbox?: { unread: number } | null }[] }>(
+    "mail.accounts.list",
+    { includeMailboxSummary: true },
+    { enabled },
+  );
   useEngineEvents((event) => {
     if (!enabled || event.type !== "entity.changed" || !("kind" in event.payload)) return;
     const { kind } = event.payload;
-    if (kind === "mail-message" || kind === "mail-mailbox" || kind === "mail-account" || kind === "mail-cache") void accounts.refetch({ cancelRefetch: false });
+    if (kind === "mail-message" || kind === "mail-mailbox" || kind === "mail-account" || kind === "mail-cache")
+      void accounts.refetch({ cancelRefetch: false });
   });
   const rows = accounts.data?.accounts;
   if (!enabled || accounts.isError || !rows?.every((row) => row.mailbox)) return null;
   return rows.reduce((total, row) => total + (row.mailbox?.unread ?? 0), 0);
 }
 
-export function builtinUiModules(registry: ContributionRegistry, ui: ReturnType<typeof createUiStore>, engine: EngineClient | null, current: () => boolean): BuiltinUiModuleEntry[] {
+export function builtinUiModules(
+  registry: ContributionRegistry,
+  ui: ReturnType<typeof createUiStore>,
+  engine: EngineClient | null,
+  current: () => boolean,
+): BuiltinUiModuleEntry[] {
   const visible = (id: string) => current() && registry.hasVisiblePlugin(id);
   const open = (id: string) => (onOpen: () => void) => {
     void ui.getState().openModule(id, { onOpen, isCurrent: () => visible(id) });
@@ -228,7 +262,10 @@ export function builtinUiModules(registry: ContributionRegistry, ui: ReturnType<
       ({ createLedgerContributions }) => {
         const contributions = createLedgerContributions(() => ui.getState().setSection("ledger", "records"));
         // Wait for the leave guard before setting the quick-entry flag.
-        return { ...contributions, commands: contributions.commands.map((command) => ({ ...command, run: () => open("ledger")(command.run) })) };
+        return {
+          ...contributions,
+          commands: contributions.commands.map((command) => ({ ...command, run: () => open("ledger")(command.run) })),
+        };
       },
     ),
     builtinUiModule(
@@ -237,7 +274,10 @@ export function builtinUiModules(registry: ContributionRegistry, ui: ReturnType<
       () => import("@huhu/plugin-mail/ui"),
       ({ createMailContributions }) => {
         const contributions = createMailContributions(() => ui.getState().openModule("mail"));
-        return { ...contributions, modules: contributions.modules.map((module) => ({ ...module, badge: useMailUnread })) };
+        return {
+          ...contributions,
+          modules: contributions.modules.map((module) => ({ ...module, badge: useMailUnread })),
+        };
       },
     ),
     builtinUiModule(

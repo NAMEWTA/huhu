@@ -3,7 +3,13 @@ import { DialogPresence, Button, Dialog, Segmented, controlMotion } from "@huhu/
 import { Activity, Cpu, HardDrive, MemoryStick } from "lucide-react";
 import { useWorkbenchTimeZone, host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useState } from "react";
-import { SESSION_INTERVALS, SessionInterval, type MonitorHost, type MonitorSession, type MonitorSessionChange } from "../shared/monitoring.js";
+import {
+  SESSION_INTERVALS,
+  SessionInterval,
+  type MonitorHost,
+  type MonitorSession,
+  type MonitorSessionChange,
+} from "../shared/monitoring.js";
 import type { z } from "zod";
 import type { SshToolWindowHost } from "../shared/tool-window.js";
 import { FloatingMenu, type MenuEntry } from "./FloatingMenu.js";
@@ -43,8 +49,17 @@ export function useMonitorPoll(enabled: boolean, refresh: () => Promise<unknown>
   }, [enabled, refresh]);
 }
 
-const size = (value: number) => (value >= 1024 ** 3 ? `${(value / 1024 ** 3).toFixed(1)} GiB` : `${(value / 1024 ** 2).toFixed(1)} MiB`);
-export function MonitorMetrics({ host, details = true, status = true }: { host: MonitorHost; details?: boolean; status?: boolean }) {
+const size = (value: number) =>
+  value >= 1024 ** 3 ? `${(value / 1024 ** 3).toFixed(1)} GiB` : `${(value / 1024 ** 2).toFixed(1)} MiB`;
+export function MonitorMetrics({
+  host,
+  details = true,
+  status = true,
+}: {
+  host: MonitorHost;
+  details?: boolean;
+  status?: boolean;
+}) {
   const { zone } = useWorkbenchTimeZone();
   const time = (at: number) => formatVaultInstant(at, zone, { seconds: true });
   const sample = host.latest?.sample;
@@ -73,13 +88,23 @@ export function MonitorMetrics({ host, details = true, status = true }: { host: 
           <dt>CPU</dt>
           <dd>{sample.cpu === undefined ? unknown : `${sample.cpu.toFixed(1)}%`}</dd>
           <dt>内存</dt>
-          <dd>{sample.memory ? `${size(sample.memory.total - sample.memory.available)} / ${size(sample.memory.total)}` : unknown}</dd>
+          <dd>
+            {sample.memory
+              ? `${size(sample.memory.total - sample.memory.available)} / ${size(sample.memory.total)}`
+              : unknown}
+          </dd>
           {details && (
             <>
               <dt>磁盘</dt>
-              <dd>{sample.disk ? `${sample.disk.mount} · ${size(sample.disk.available)} 可用 / ${size(sample.disk.total)}` : unknown}</dd>
+              <dd>
+                {sample.disk
+                  ? `${sample.disk.mount} · ${size(sample.disk.available)} 可用 / ${size(sample.disk.total)}`
+                  : unknown}
+              </dd>
               <dt>网络</dt>
-              <dd>{sample.network ? `接收 ${rate(sample.network.received)} · 发送 ${rate(sample.network.sent)}` : unknown}</dd>
+              <dd>
+                {sample.network ? `接收 ${rate(sample.network.received)} · 发送 ${rate(sample.network.sent)}` : unknown}
+              </dd>
               <dt>负载</dt>
               <dd>{sample.load ?? (host.platform === "windows" ? "本采样器未提供" : unknown)}</dd>
               <dt>运行时长</dt>
@@ -93,7 +118,10 @@ export function MonitorMetrics({ host, details = true, status = true }: { host: 
           <h4>CPU 核心与网络接口</h4>
           <dl className="ssh-key-details">
             <dt>每核 CPU</dt>
-            <dd>{sample.cores?.map(({ index, percent }) => `CPU ${index} · ${percent.toFixed(1)}%`).join(" / ") || unknown}</dd>
+            <dd>
+              {sample.cores?.map(({ index, percent }) => `CPU ${index} · ${percent.toFixed(1)}%`).join(" / ") ||
+                unknown}
+            </dd>
             <dt>网卡吞吐</dt>
             <dd>
               {sample.interfaces?.length ? (
@@ -150,7 +178,12 @@ export function MonitorMetrics({ host, details = true, status = true }: { host: 
   );
 }
 
-const rate = (value: number) => (value < 1024 ? `${Math.round(value)} 字节/秒` : value < 1024 ** 2 ? `${(value / 1024).toFixed(1)} KiB/秒` : `${size(value)}/秒`);
+const rate = (value: number) =>
+  value < 1024
+    ? `${Math.round(value)} 字节/秒`
+    : value < 1024 ** 2
+      ? `${(value / 1024).toFixed(1)} KiB/秒`
+      : `${size(value)}/秒`;
 function uptime(seconds: number) {
   const minutes = Math.floor(seconds / 60);
   if (!minutes) return `${Math.floor(seconds)} 秒`;
@@ -162,8 +195,13 @@ function uptime(seconds: number) {
 const SERIES_POINTS = 12;
 
 /** 取最近若干个有样本的历史点，换算成 0–100 的柱高；全为空时没有曲线。 */
-function series(host: MonitorHost, pick: (sample: NonNullable<NonNullable<MonitorHost["latest"]>["sample"]>) => number | undefined): number[] {
-  const values = host.history.flatMap(({ sample }) => (sample ? [pick(sample)] : [])).filter((value): value is number => value !== undefined);
+function series(
+  host: MonitorHost,
+  pick: (sample: NonNullable<NonNullable<MonitorHost["latest"]>["sample"]>) => number | undefined,
+): number[] {
+  const values = host.history
+    .flatMap(({ sample }) => (sample ? [pick(sample)] : []))
+    .filter((value): value is number => value !== undefined);
   const recent = values.slice(-SERIES_POINTS);
   const top = Math.max(...recent, 1);
   return recent.map((value) => Math.max(2, Math.round((value / top) * 100)));
@@ -173,18 +211,31 @@ function series(host: MonitorHost, pick: (sample: NonNullable<NonNullable<Monito
 function MonitorCards({ host }: { host: MonitorHost }) {
   const sample = host.latest?.sample;
   const cards = [
-    { name: "CPU", icon: Cpu, value: sample?.cpu === undefined ? "—" : `${sample.cpu.toFixed(1)}%`, points: series(host, (value) => value.cpu) },
+    {
+      name: "CPU",
+      icon: Cpu,
+      value: sample?.cpu === undefined ? "—" : `${sample.cpu.toFixed(1)}%`,
+      points: series(host, (value) => value.cpu),
+    },
     {
       name: "内存",
       icon: MemoryStick,
-      value: sample?.memory ? `${size(sample.memory.total - sample.memory.available)} / ${size(sample.memory.total)}` : "—",
-      points: series(host, (value) => (value.memory ? ((value.memory.total - value.memory.available) / value.memory.total) * 100 : undefined)),
+      value: sample?.memory
+        ? `${size(sample.memory.total - sample.memory.available)} / ${size(sample.memory.total)}`
+        : "—",
+      points: series(host, (value) =>
+        value.memory ? ((value.memory.total - value.memory.available) / value.memory.total) * 100 : undefined,
+      ),
     },
     {
       name: "磁盘",
       icon: HardDrive,
-      value: sample?.disk ? `${Math.round(((sample.disk.total - sample.disk.available) / sample.disk.total) * 100)}%` : "—",
-      points: series(host, (value) => (value.disk ? ((value.disk.total - value.disk.available) / value.disk.total) * 100 : undefined)),
+      value: sample?.disk
+        ? `${Math.round(((sample.disk.total - sample.disk.available) / sample.disk.total) * 100)}%`
+        : "—",
+      points: series(host, (value) =>
+        value.disk ? ((value.disk.total - value.disk.available) / value.disk.total) * 100 : undefined,
+      ),
     },
     {
       name: "网络",
@@ -213,7 +264,15 @@ function MonitorCards({ host }: { host: MonitorHost }) {
 }
 
 /** 运行布局里的监控侧栏可左右停靠并关闭；连接抽屉的监控页签是固定页签，不提供这两项。 */
-type SidebarProps = { hostId: string; shellId: string; name: string; shown: boolean; dock?: "left" | "right"; onDock?(value: "left" | "right"): void; onClose?(): void };
+type SidebarProps = {
+  hostId: string;
+  shellId: string;
+  name: string;
+  shown: boolean;
+  dock?: "left" | "right";
+  onDock?(value: "left" | "right"): void;
+  onClose?(): void;
+};
 
 export function MonitorSidebar(props: SidebarProps) {
   if (desktopHost()) return <ActiveMonitorSidebar {...props} />;
@@ -236,29 +295,42 @@ function ActiveMonitorSidebar({ hostId, shellId, name, shown, dock, onDock, onCl
   const [sudo, setSudo] = useState(false);
   const [detail, setDetail] = useState(false);
   const toolHost = (globalThis as { huhuHost?: SshToolWindowHost }).huhuHost;
-  const reading = useCapability<MonitorSession>("ssh.monitor.session.get", { id: session?.id ?? "" }, { enabled: Boolean(session && active) });
+  const reading = useCapability<MonitorSession>(
+    "ssh.monitor.session.get",
+    { id: session?.id ?? "" },
+    { enabled: Boolean(session && active) },
+  );
   useMonitorPoll(Boolean(session && active), reading.refetch);
   useEffect(() => {
     let cancelled = false;
     let id: string | undefined;
-    const close = (value: string) => void engine.call("ssh.monitor.session.change", { id: value, action: "close" }, { write: true }).catch(() => undefined);
-    void engine.call<MonitorSession>("ssh.monitor.session.open", { hostId, shellId, interval: 2, sudo }, { write: true }).then(
-      (result) => {
-        id = result.id;
-        if (cancelled) close(id);
-        else setSession(result);
-      },
-      (cause: unknown) => {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : "无法打开分栏监控");
-      },
-    );
+    const close = (value: string) =>
+      void engine
+        .call("ssh.monitor.session.change", { id: value, action: "close" }, { write: true })
+        .catch(() => undefined);
+    void engine
+      .call<MonitorSession>("ssh.monitor.session.open", { hostId, shellId, interval: 2, sudo }, { write: true })
+      .then(
+        (result) => {
+          id = result.id;
+          if (cancelled) close(id);
+          else setSession(result);
+        },
+        (cause: unknown) => {
+          if (!cancelled) setError(cause instanceof Error ? cause.message : "无法打开分栏监控");
+        },
+      );
     return () => {
       cancelled = true;
       if (id) close(id);
     };
   }, [engine, hostId, shellId, sudo]);
   const current = reading.data ?? session;
-  async function change(action: Omit<z.infer<typeof MonitorSessionChange>, "id"> | { action: "interval"; interval: z.infer<typeof SessionInterval> }) {
+  async function change(
+    action:
+      | Omit<z.infer<typeof MonitorSessionChange>, "id">
+      | { action: "interval"; interval: z.infer<typeof SessionInterval> },
+  ) {
     if (!session || busy) return;
     setBusy(true);
     setError("");
@@ -273,9 +345,19 @@ function ActiveMonitorSidebar({ hostId, shellId, name, shown, dock, onDock, onCl
   }
   const disconnected = current?.host.state === "disconnected";
   const entries: MenuEntry[] = [
-    ...(onDock ? ([{ label: "停靠在左侧", checked: dock === "left", run: () => onDock("left") }, { label: "停靠在右侧", checked: dock === "right", run: () => onDock("right") }, "separator"] as MenuEntry[]) : []),
-    current?.host.state === "paused" ? { label: "继续", disabled: busy, run: () => void change({ action: "continue" }) } : { label: "暂停", disabled: busy || !current || disconnected, run: () => void change({ action: "pause" }) },
-    ...(current && ["denied", "unsupported", "failed"].includes(current.host.state) ? [{ label: "重试", disabled: busy, run: () => void change({ action: "retry" }) }] : []),
+    ...(onDock
+      ? ([
+          { label: "停靠在左侧", checked: dock === "left", run: () => onDock("left") },
+          { label: "停靠在右侧", checked: dock === "right", run: () => onDock("right") },
+          "separator",
+        ] as MenuEntry[])
+      : []),
+    current?.host.state === "paused"
+      ? { label: "继续", disabled: busy, run: () => void change({ action: "continue" }) }
+      : { label: "暂停", disabled: busy || !current || disconnected, run: () => void change({ action: "pause" }) },
+    ...(current && ["denied", "unsupported", "failed"].includes(current.host.state)
+      ? [{ label: "重试", disabled: busy, run: () => void change({ action: "retry" }) }]
+      : []),
     {
       label: "监控 sudo",
       checked: sudo,
@@ -293,9 +375,11 @@ function ActiveMonitorSidebar({ hostId, shellId, name, shown, dock, onDock, onCl
           {
             label: "在新窗口打开服务器工具",
             run: () =>
-              void toolHost.openSshToolWindow?.({ vaultId: engine.vaultId, hostId, shellId, name }).catch((cause: unknown) => {
-                setError(cause instanceof Error ? cause.message : "无法打开服务器工具窗口");
-              }),
+              void toolHost
+                .openSshToolWindow?.({ vaultId: engine.vaultId, hostId, shellId, name })
+                .catch((cause: unknown) => {
+                  setError(cause instanceof Error ? cause.message : "无法打开服务器工具窗口");
+                }),
           },
         ]
       : []),
@@ -341,7 +425,19 @@ function ActiveMonitorSidebar({ hostId, shellId, name, shown, dock, onDock, onCl
           )
         }
       </DialogPresence>
-      <DialogPresence>{(presentation) => tools && <MonitorTools presentation={presentation} hostId={hostId} shellId={shellId} name={name} onClose={() => showTools(false)} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          tools && (
+            <MonitorTools
+              presentation={presentation}
+              hostId={hostId}
+              shellId={shellId}
+              name={name}
+              onClose={() => showTools(false)}
+            />
+          )
+        }
+      </DialogPresence>
     </aside>
   );
 }

@@ -72,7 +72,10 @@
 }
 
 /* Keep a front toast at its visible position while it fades in or out. */
-[data-sonner-toast].huhu-toast[data-front="true"][data-expanded="false"]:is([data-mounted="false"], [data-removed="true"]) {
+[data-sonner-toast].huhu-toast[data-front="true"][data-expanded="false"]:is(
+    [data-mounted="false"],
+    [data-removed="true"]
+  ) {
   --y: translateY(calc(-100% * var(--lift) * var(--motion-distance)));
 }
 

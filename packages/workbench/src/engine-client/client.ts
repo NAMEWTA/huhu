@@ -77,9 +77,15 @@ export class EngineClient {
     return this.endpoint.vaultId;
   }
 
-  private async request<T>(url: string | URL, init: RequestInit, signal: AbortSignal | undefined, consume: (res: Response) => Promise<T>): Promise<T> {
+  private async request<T>(
+    url: string | URL,
+    init: RequestInit,
+    signal: AbortSignal | undefined,
+    consume: (res: Response) => Promise<T>,
+  ): Promise<T> {
     const lifetime = browserSessionLifetime(this.endpoint);
-    if (lifetime?.signal.aborted) throw new CapabilityError("UNAUTHENTICATED", "浏览器会话已失效", { outcome: "rejected" });
+    if (lifetime?.signal.aborted)
+      throw new CapabilityError("UNAUTHENTICATED", "浏览器会话已失效", { outcome: "rejected" });
     // Disconnect this response before freezing the session. Aborting its own
     // fetch would also discard a 401 body that proves the write was rejected.
     const relay = new AbortController();
@@ -105,26 +111,51 @@ export class EngineClient {
     } catch {
       /* A proxy or an interrupted stream may not return JSON. */
     }
-    const error = json && typeof json === "object" && "ok" in json && json.ok === false && "error" in json ? json.error : null;
+    const error =
+      json && typeof json === "object" && "ok" in json && json.ok === false && "error" in json ? json.error : null;
     const structured =
-      error && typeof error === "object" && "code" in error && typeof error.code === "string" && "message" in error && typeof error.message === "string"
-        ? (error as { code: string; message: string; details?: Record<string, unknown>; retryable?: boolean; retryAfterMs?: number })
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      typeof error.code === "string" &&
+      "message" in error &&
+      typeof error.message === "string"
+        ? (error as {
+            code: string;
+            message: string;
+            details?: Record<string, unknown>;
+            retryable?: boolean;
+            retryAfterMs?: number;
+          })
         : undefined;
     if (res.status === 401) {
       const details = structured?.details;
       const outcome = details?.["outcome"] === "rejected" ? "rejected" : "unknown";
-      throw new CapabilityError("UNAUTHENTICATED", this.endpoint.host.kind === "desktop" ? "引擎令牌失效" : "浏览器会话已失效", write ? { ...details, outcome } : details);
+      throw new CapabilityError(
+        "UNAUTHENTICATED",
+        this.endpoint.host.kind === "desktop" ? "引擎令牌失效" : "浏览器会话已失效",
+        write ? { ...details, outcome } : details,
+      );
     }
     if (res.ok && !structured && json !== undefined) return json;
     const limited = res.status === 429;
     const header = res.headers.get("retry-after")?.trim();
-    const fromHeader = header ? (/^\d+$/.test(header) ? Number(header) * 1000 : Math.max(0, Date.parse(header) - Date.now())) : undefined;
+    const fromHeader = header
+      ? /^\d+$/.test(header)
+        ? Number(header) * 1000
+        : Math.max(0, Date.parse(header) - Date.now())
+      : undefined;
     const delay = structured?.retryAfterMs ?? structured?.details?.["retryAfterMs"] ?? fromHeader;
     const retryAfterMs = typeof delay === "number" && Number.isFinite(delay) && delay >= 0 ? delay : undefined;
     const rejected = [400, 403, 404, 405, 413, 415, 429].includes(res.status);
-    const details = structured ? structured.details : write ? { outcome: rejected ? "rejected" : "unknown" } : undefined;
+    const details = structured
+      ? structured.details
+      : write
+        ? { outcome: rejected ? "rejected" : "unknown" }
+        : undefined;
     throw new CapabilityError(
-      structured?.code ?? (res.status === 403 ? "PERMISSION_DENIED" : rejected && !limited ? "INVALID_INPUT" : "INTERNAL"),
+      structured?.code ??
+        (res.status === 403 ? "PERMISSION_DENIED" : rejected && !limited ? "INVALID_INPUT" : "INTERNAL"),
       structured?.message ?? (limited ? "并发调用过多" : `引擎返回了无法解析的响应（HTTP ${res.status}）`),
       retryAfterMs === undefined ? details : { ...details, retryAfterMs },
       structured?.retryable ?? limited,
@@ -135,8 +166,23 @@ export class EngineClient {
   async capabilities(signal: AbortSignal): Promise<{ name: string }[]> {
     const headers = new Headers();
     if (this.endpoint.host.kind === "desktop") headers.set("authorization", `Bearer ${this.endpoint.host.token}`);
-    const result = await this.request(`${this.endpoint.baseUrl}/api/v1/capabilities?view=names`, { headers }, signal, (res) => this.decode(res));
-    if (!Array.isArray(result) || !result.every((entry): entry is { name: string } => typeof entry === "object" && entry !== null && "name" in entry && typeof entry.name === "string" && entry.name.length > 0)) {
+    const result = await this.request(
+      `${this.endpoint.baseUrl}/api/v1/capabilities?view=names`,
+      { headers },
+      signal,
+      (res) => this.decode(res),
+    );
+    if (
+      !Array.isArray(result) ||
+      !result.every(
+        (entry): entry is { name: string } =>
+          typeof entry === "object" &&
+          entry !== null &&
+          "name" in entry &&
+          typeof entry.name === "string" &&
+          entry.name.length > 0,
+      )
+    ) {
       throw new CapabilityError("INTERNAL", "引擎返回了无效的能力目录");
     }
     return result.map(({ name }) => ({ name }));
@@ -195,7 +241,12 @@ export class EngineClient {
 
   private async result<T>(res: Response, write = false): Promise<T> {
     const json = (await this.decode(res, write)) as CapabilityResult<T> | null;
-    if (json?.ok !== true || !("data" in json)) throw new CapabilityError("INTERNAL", `引擎返回了无法解析的响应（HTTP ${res.status}）`, write ? { outcome: "unknown" } : undefined);
+    if (json?.ok !== true || !("data" in json))
+      throw new CapabilityError(
+        "INTERNAL",
+        `引擎返回了无法解析的响应（HTTP ${res.status}）`,
+        write ? { outcome: "unknown" } : undefined,
+      );
     return json.data;
   }
 }
@@ -238,7 +289,10 @@ export class EventStream {
     const url = new URL(this.endpoint.baseUrl.replace(/^http/, "ws") + "/ws/events");
     if (this.lastSeq !== null) url.searchParams.set("lastSeq", String(this.lastSeq));
     if (this.epoch !== null) url.searchParams.set("epoch", this.epoch);
-    const ws = new WS(url.toString(), this.endpoint.host.kind === "desktop" ? [`bearer.${this.endpoint.host.token}`] : undefined);
+    const ws = new WS(
+      url.toString(),
+      this.endpoint.host.kind === "desktop" ? [`bearer.${this.endpoint.host.token}`] : undefined,
+    );
     this.ws = ws;
     ws.onopen = () => {
       this.attempt = 0;

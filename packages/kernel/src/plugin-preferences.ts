@@ -59,7 +59,11 @@ export class PluginPreferences {
         else next.set(id, { enabled });
       }
       const revision = status.revision + 1;
-      const document = PluginPreferencesFileSchema.safeParse({ formatVersion: 1, revision, overrides: Object.fromEntries(next) });
+      const document = PluginPreferencesFileSchema.safeParse({
+        formatVersion: 1,
+        revision,
+        overrides: Object.fromEntries(next),
+      });
       if (!document.success) throw errors.invalidInput("插件偏好格式无效", document.error.issues);
 
       await this.write(Buffer.from(JSON.stringify(document.data, null, 2) + "\n"), version);
@@ -86,7 +90,9 @@ export class PluginPreferences {
     if (!saved) return emptyPreferences("unrecognized", undefined);
 
     try {
-      const { revision, overrides } = PluginPreferencesFileSchema.parse(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(saved.bytes)));
+      const { revision, overrides } = PluginPreferencesFileSchema.parse(
+        JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(saved.bytes)),
+      );
       return { status: { state: "ready", revision }, overrides, version: saved.version };
     } catch {
       return emptyPreferences("unrecognized", saved.version);
@@ -104,7 +110,10 @@ export class PluginPreferences {
       });
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
-      if ((expectedVersion === null && code === "NAME_CONFLICT") || (expectedVersion !== null && (code === "NOT_FOUND" || code === "ENOENT"))) {
+      if (
+        (expectedVersion === null && code === "NAME_CONFLICT") ||
+        (expectedVersion !== null && (code === "NOT_FOUND" || code === "ENOENT"))
+      ) {
         throw errors.versionConflict(this.read().version ?? "");
       }
       throw error;

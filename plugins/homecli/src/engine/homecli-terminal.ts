@@ -7,7 +7,10 @@ export interface HomecliTerminalService {
   launch(input: z.input<typeof ShellLaunchInput>, signal?: AbortSignal): Promise<{ id: string }>;
 }
 
-export function createHomecliTerminal(sessions: SessionsService, hooks: { assertWritable(): void; onLaunch(): void }): HomecliTerminalService {
+export function createHomecliTerminal(
+  sessions: SessionsService,
+  hooks: { assertWritable(): void; onLaunch(): void },
+): HomecliTerminalService {
   return {
     async launch(input, signal) {
       hooks.assertWritable();

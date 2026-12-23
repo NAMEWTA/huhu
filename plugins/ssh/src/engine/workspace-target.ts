@@ -10,6 +10,17 @@ export function connectionIdentity(chain: readonly { id: string; revision: strin
 
 export function workspaceTarget(route: readonly ManagedHost[]): string {
   return createHash("sha256")
-    .update(JSON.stringify(route.map((host) => [host.id, host.host.toLowerCase(), host.port, host.user, directJumpIds(host), ...(host.viaShell && directJumpIds(host).length ? ["via-shell"] : [])])))
+    .update(
+      JSON.stringify(
+        route.map((host) => [
+          host.id,
+          host.host.toLowerCase(),
+          host.port,
+          host.user,
+          directJumpIds(host),
+          ...(host.viaShell && directJumpIds(host).length ? ["via-shell"] : []),
+        ]),
+      ),
+    )
     .digest("hex");
 }

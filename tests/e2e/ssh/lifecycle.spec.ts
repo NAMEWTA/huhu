@@ -31,12 +31,23 @@ async function bindLoopback(port = 0) {
 }
 
 async function trust(page: Page, hostId: string, remember = false) {
-  const status = () => desktopCall<ConnectionStatus[]>(page, "ssh.connections.status").then((entries) => entries.find((entry) => entry.hostId === hostId));
+  const status = () =>
+    desktopCall<ConnectionStatus[]>(page, "ssh.connections.status").then((entries) =>
+      entries.find((entry) => entry.hostId === hostId),
+    );
   await desktopCall(page, "ssh.connect", { hostId, background: true });
   await expect.poll(async () => (await status())?.state).toBe("waiting");
   const pending = await status();
   if (pending?.state !== "waiting") throw new Error("Missing SSH host-key prompt");
-  expect(await desktopCall(page, "ssh.hostKey.decide", { attemptId: pending.attemptId, hop: pending.prompt.hop, promptId: pending.prompt.promptId, accept: true, remember })).toEqual({ applied: true });
+  expect(
+    await desktopCall(page, "ssh.hostKey.decide", {
+      attemptId: pending.attemptId,
+      hop: pending.prompt.hop,
+      promptId: pending.prompt.promptId,
+      accept: true,
+      remember,
+    }),
+  ).toEqual({ applied: true });
   return status;
 }
 
@@ -74,21 +85,43 @@ test("H12.1 Engine 异常退出释放转发并留下唯一传输终态，原工�
       });
       const status = await trust(page, hostId, true);
       await expect.poll(async () => (await status())?.state).toBe("connected");
-      const started = await call<WorkspaceRun>("ssh.workspace.runs.start", { name: "异常退出原工作区", layout: { kind: "one" }, panes: [{ hostId }] });
-      const workspace = () => call<WorkspaceRun[]>("ssh.workspace.runs.list").then((runs) => runs.find(({ id }) => id === started.id));
+      const started = await call<WorkspaceRun>("ssh.workspace.runs.start", {
+        name: "异常退出原工作区",
+        layout: { kind: "one" },
+        panes: [{ hostId }],
+      });
+      const workspace = () =>
+        call<WorkspaceRun[]>("ssh.workspace.runs.list").then((runs) => runs.find(({ id }) => id === started.id));
       await expect.poll(async () => (await workspace())?.panes[0]?.phase).toBe("ready");
       const shellId = (await workspace())?.panes[0]?.sessionId;
       expect(shellId).toBeTruthy();
       const { fileSessionId } = await call<FileSession>("ssh.fileSessions.open", { hostId, shellId });
       const listenPort = await bindLoopback();
-      const rule = await call<ForwardRule>("ssh.forwarding.rules.save", { name: "异常退出转发", hostId, mode: "socks5", listenPort, resume: false });
+      const rule = await call<ForwardRule>("ssh.forwarding.rules.save", {
+        name: "异常退出转发",
+        hostId,
+        mode: "socks5",
+        listenPort,
+        resume: false,
+      });
       await call("ssh.forwarding.runs.start", { id: rule.id, expectedRevision: rule.revision });
-      await expect.poll(async () => (await call<ForwardRun[]>("ssh.forwarding.runs.list")).find(({ ruleId }) => ruleId === rule.id)?.state).toBe("running");
+      await expect
+        .poll(
+          async () =>
+            (await call<ForwardRun[]>("ssh.forwarding.runs.list")).find(({ ruleId }) => ruleId === rule.id)?.state,
+        )
+        .toBe("running");
       await expect(bindLoopback(listenPort)).rejects.toMatchObject({ code: "EADDRINUSE" });
       const source = path.join(vault, "crash-source.bin");
       await writeFile(source, Buffer.alloc(96 * 1024, 23));
-      const { transferId } = await call<TransferJob>("ssh.transfers.start", { source: { kind: "local", path: source }, target: { kind: "remote", path: target, fileSessionId } });
-      const job = () => call<TransferQueue>("ssh.transfers.list").then(({ jobs }) => jobs.filter((item) => item.transferId === transferId));
+      const { transferId } = await call<TransferJob>("ssh.transfers.start", {
+        source: { kind: "local", path: source },
+        target: { kind: "remote", path: target, fileSessionId },
+      });
+      const job = () =>
+        call<TransferQueue>("ssh.transfers.list").then(({ jobs }) =>
+          jobs.filter((item) => item.transferId === transferId),
+        );
       await expect.poll(() => writes).toBeGreaterThan(0);
       expect(await job()).toMatchObject([{ state: "running" }]);
       const writesBeforeCrash = writes;
@@ -113,7 +146,9 @@ test("H12.1 Engine 异常退出释放转发并留下唯一传输终态，原工�
       expect(await call("ssh.forwarding.runs.list")).toEqual([]);
       expect(await workspace()).toMatchObject({ panes: [{ phase: "reconnect" }] });
       expect((await workspace())?.panes[0]?.sessionId).toBeUndefined();
-      expect(await job()).toEqual([expect.objectContaining({ transferId, state: "failed", message: expect.stringContaining("引擎异常退出") })]);
+      expect(await job()).toEqual([
+        expect.objectContaining({ transferId, state: "failed", message: expect.stringContaining("引擎异常退出") }),
+      ]);
       await expect(call("ssh.transfers.retry", { transferId })).rejects.toThrow("重新发起并核对目标");
 
       await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
@@ -138,7 +173,13 @@ test("H12.1 旧主机保留原件且不会显示在 SSH 工作台", async () => 
   const hostId = "legacy-candidate-host";
   const oldName = "仅存在于旧 SSH 数据";
   const oldFile = path.join(".huhu", "ssh", "hosts", `${hostId}.json`);
-  const original = JSON.stringify({ id: hostId, name: oldName, host: "legacy.invalid", user: "fixture", auth: { kind: "password", secretRef: "safe://synthetic-legacy" } });
+  const original = JSON.stringify({
+    id: hostId,
+    name: oldName,
+    host: "legacy.invalid",
+    user: "fixture",
+    auth: { kind: "password", secretRef: "safe://synthetic-legacy" },
+  });
   const { page, vault, close } = await openApp(
     {},
     withPluginChoices({ ssh: true }, (root) => {
@@ -195,13 +236,28 @@ test("H12.1 新格式备份恢复主机和跳板路由，用独立口令一次�
       expect(exported.sha256).toMatch(/^[0-9a-f]{64}$/);
       const imported = await call<{ vaultId: string }>("vault.importPackage", { zipPath, targetDir });
       expect(imported.vaultId).not.toBe(exported.vaultId);
-      expect(await page.evaluate((location) => window.huhuHost.vault.open(location), targetDir)).toMatchObject({ ok: true });
-      await expect.poll(() => page.evaluate(async () => (await window.huhuHost.engine()).vaultId)).toBe(imported.vaultId);
-      const hosts = await call<Array<{ id: string; revision: string; name: string; jumpHostIds: string[]; authState: { password: string } }>>("ssh.hosts.list");
+      expect(await page.evaluate((location) => window.huhuHost.vault.open(location), targetDir)).toMatchObject({
+        ok: true,
+      });
+      await expect
+        .poll(() => page.evaluate(async () => (await window.huhuHost.engine()).vaultId))
+        .toBe(imported.vaultId);
+      const hosts =
+        await call<
+          Array<{ id: string; revision: string; name: string; jumpHostIds: string[]; authState: { password: string } }>
+        >("ssh.hosts.list");
       const restoredJump = hosts.find(({ id }) => id === jumpId);
       const restoredTarget = hosts.find(({ id }) => id === hostId);
-      expect(restoredJump).toMatchObject({ name: "可恢复跳板", jumpHostIds: [], authState: { password: "temporarily-unavailable" } });
-      expect(restoredTarget).toMatchObject({ name: "可恢复目标", jumpHostIds: [jumpId], authState: { password: "temporarily-unavailable" } });
+      expect(restoredJump).toMatchObject({
+        name: "可恢复跳板",
+        jumpHostIds: [],
+        authState: { password: "temporarily-unavailable" },
+      });
+      expect(restoredTarget).toMatchObject({
+        name: "可恢复目标",
+        jumpHostIds: [jumpId],
+        authState: { password: "temporarily-unavailable" },
+      });
       expect(JSON.stringify(hosts)).not.toContain(password);
       await call("ssh.hosts.unlock", { vaultPassphrase: "ssh-fixture-wrap" });
       const status = await trust(page, hostId);
@@ -213,7 +269,12 @@ test("H12.1 新格式备份恢复主机和跳板路由，用独立口令一次�
         .toBe(target.fingerprint);
       const pending = await status();
       if (pending?.state !== "waiting") throw new Error("Missing restored target prompt");
-      await call("ssh.hostKey.decide", { attemptId: pending.attemptId, hop: pending.prompt.hop, promptId: pending.prompt.promptId, accept: true });
+      await call("ssh.hostKey.decide", {
+        attemptId: pending.attemptId,
+        hop: pending.prompt.hop,
+        promptId: pending.prompt.promptId,
+        accept: true,
+      });
       await expect.poll(async () => (await status())?.state).toBe("connected");
       expect(jump.conns).toHaveLength(1);
       expect(target.conns).toHaveLength(1);
@@ -270,12 +331,33 @@ for (const mode of ["停用插件", "切换 Vault"] as const) {
       await expect.poll(async () => (await activeStatus())?.state).toBe("connected");
       const shell = await desktopCall<{ id: string }>(page, "ssh.shells.open", { hostId: liveId });
       const files = await desktopCall<FileSession>(page, "ssh.fileSessions.open", { hostId: liveId });
-      const monitor = await desktopCall<MonitorSession>(page, "ssh.monitor.session.open", { hostId: liveId, shellId: shell.id, interval: 1 });
-      await expect.poll(async () => (await desktopCall<MonitorSession>(page, "ssh.monitor.session.get", { id: monitor.id })).host.state).toBe("running");
+      const monitor = await desktopCall<MonitorSession>(page, "ssh.monitor.session.open", {
+        hostId: liveId,
+        shellId: shell.id,
+        interval: 1,
+      });
+      await expect
+        .poll(
+          async () =>
+            (await desktopCall<MonitorSession>(page, "ssh.monitor.session.get", { id: monitor.id })).host.state,
+        )
+        .toBe("running");
       const listenPort = await bindLoopback();
-      const rule = await desktopCall<ForwardRule>(page, "ssh.forwarding.rules.save", { name: "生命周期转发", hostId: liveId, mode: "socks5", listenPort, resume: false });
+      const rule = await desktopCall<ForwardRule>(page, "ssh.forwarding.rules.save", {
+        name: "生命周期转发",
+        hostId: liveId,
+        mode: "socks5",
+        listenPort,
+        resume: false,
+      });
       await desktopCall(page, "ssh.forwarding.runs.start", { id: rule.id, expectedRevision: rule.revision });
-      await expect.poll(async () => (await desktopCall<ForwardRun[]>(page, "ssh.forwarding.runs.list")).find(({ ruleId }) => ruleId === rule.id)?.state).toBe("running");
+      await expect
+        .poll(
+          async () =>
+            (await desktopCall<ForwardRun[]>(page, "ssh.forwarding.runs.list")).find(({ ruleId }) => ruleId === rule.id)
+              ?.state,
+        )
+        .toBe("running");
       await expect(bindLoopback(listenPort)).rejects.toMatchObject({ code: "EADDRINUSE" });
 
       const source = path.join(vault, "lifecycle-source.bin");
@@ -285,7 +367,11 @@ for (const mode of ["停用插件", "切换 Vault"] as const) {
         target: { kind: "remote", path: finalPath, fileSessionId: files.fileSessionId },
       });
       await expect.poll(() => staged).toBe(true);
-      expect((await desktopCall<TransferQueue>(page, "ssh.transfers.list")).jobs.find(({ transferId }) => transferId === running.transferId)?.state).toBe("running");
+      expect(
+        (await desktopCall<TransferQueue>(page, "ssh.transfers.list")).jobs.find(
+          ({ transferId }) => transferId === running.transferId,
+        )?.state,
+      ).toBe("running");
       const waitingStatus = await trust(page, waiting.hostId);
       await expect.poll(async () => (await waitingStatus())?.state).toBe("auth-waiting");
       const old = await waitingStatus();
@@ -294,7 +380,10 @@ for (const mode of ["停用插件", "切换 Vault"] as const) {
       const note = await desktopCall<{ id: string }>(page, "notes.create", { name: "接续笔记" });
       expect(note.id).toBeTruthy();
       if (mode === "停用插件") {
-        expect(await desktopCall(page, "plugins.setEnabled", { id: "ssh", enabled: false })).toMatchObject({ desiredEnabled: false, runtimeState: "inactive" });
+        expect(await desktopCall(page, "plugins.setEnabled", { id: "ssh", enabled: false })).toMatchObject({
+          desiredEnabled: false,
+          runtimeState: "inactive",
+        });
         await expect(desktopCall(page, "ssh.connections.status")).rejects.toThrow();
         await expect(desktopCall(page, "notes.list")).resolves.toBeDefined();
         await desktopCall(page, "plugins.setEnabled", { id: "ssh", enabled: true });

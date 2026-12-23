@@ -3,17 +3,41 @@ import { readParagraphs, serializeParagraphSlice } from "../src/reading/paragrap
 import { stripFrontmatter } from "../src/vendor/open-knowledge/core/src/extensions/frontmatter";
 import { mdManager } from "../src/vendor/open-knowledge/server-bridge/md-manager";
 
-const paragraphs = (lines: readonly string[]) => lines.map((text) => ({ type: "paragraph", content: text ? [{ type: "text", text }] : [] }));
+const paragraphs = (lines: readonly string[]) =>
+  lines.map((text) => ({ type: "paragraph", content: text ? [{ type: "text", text }] : [] }));
 
 test("ordinary paragraphs agree with OK for the 1200 combinations from the startup prototype", () => {
-  const fragments = ["中文", "English", "Ελληνικά", "العربية", "שָׁלוֹם", "हिन्दी", "5", "１２３", "é", "e\u0301", "ไทย", "日本語", "ß", "안녕", "中文，标点。", "「原文」", "问？", "两  空格", "混合3ABC", "เอกสาร"];
+  const fragments = [
+    "中文",
+    "English",
+    "Ελληνικά",
+    "العربية",
+    "שָׁלוֹם",
+    "हिन्दी",
+    "5",
+    "１２３",
+    "é",
+    "e\u0301",
+    "ไทย",
+    "日本語",
+    "ß",
+    "안녕",
+    "中文，标点。",
+    "「原文」",
+    "问？",
+    "两  空格",
+    "混合3ABC",
+    "เอกสาร",
+  ];
   for (const first of fragments) {
     for (const last of fragments) {
       for (const separator of [" ", "，", "\n\n"]) {
         const source = first + separator + last;
         const projected = readParagraphs(source);
         expect(projected, source).not.toBeNull();
-        expect(paragraphs(projected ?? []), source).toEqual(mdManager.parseWithFallback(stripFrontmatter(source).body).content);
+        expect(paragraphs(projected ?? []), source).toEqual(
+          mdManager.parseWithFallback(stripFrontmatter(source).body).content,
+        );
       }
     }
   }
@@ -57,7 +81,9 @@ test("selected unmarked paragraphs serialize to the same text/plain as OK", () =
       for (let start = 0; start <= first.length; start++) {
         for (let end = last ? 0 : start + 1; end <= (last || first).length; end++) {
           const lines = last ? [first.slice(start), last.slice(0, end)] : [first.slice(start, end)];
-          expect(serializeParagraphSlice(lines), JSON.stringify(lines)).toBe(mdManager.serialize({ type: "doc", content: paragraphs(lines) }));
+          expect(serializeParagraphSlice(lines), JSON.stringify(lines)).toBe(
+            mdManager.serialize({ type: "doc", content: paragraphs(lines) }),
+          );
         }
       }
     }

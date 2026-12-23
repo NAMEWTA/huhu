@@ -41,7 +41,11 @@ const transferId = "fixture-transfer";
 const bytes = Buffer.from("远程 CLI 文件");
 const digest = createHash("sha256").update(bytes).digest("hex");
 
-function cli(cwd: string, args: string[], credentials: { accessKey?: string; cliToken?: string; caFile?: string } = {}) {
+function cli(
+  cwd: string,
+  args: string[],
+  credentials: { accessKey?: string; cliToken?: string; caFile?: string } = {},
+) {
   const env = { ...process.env };
   delete env["HUHU_ACCESS_KEY"];
   delete env["HUHU_CLI_TOKEN"];
@@ -93,7 +97,13 @@ async function fixture() {
     vaultId: vault.id,
     vaultInstance,
     authenticateKey: (bearer) => keys.authenticateKey(bearer),
-    policy: { ttlMs: 20_000, maxSessionsPerKey: 2, maxSessions: 4, failuresPerAddress: { attempts: 3, windowMs: 2_000 }, failuresGlobal: { attempts: 6, windowMs: 1_000 } },
+    policy: {
+      ttlMs: 20_000,
+      maxSessionsPerKey: 2,
+      maxSessions: 4,
+      failuresPerAddress: { attempts: 3, windowMs: 2_000 },
+      failuresGlobal: { attempts: 6, windowMs: 1_000 },
+    },
   });
   sessionStore = sessions;
   const registry = new CapabilityRegistry();
@@ -112,14 +122,33 @@ async function fixture() {
       handler: (_context, input) => ({ value: input.value, count: ++writes }),
     }),
   );
-  registry.register(defineCapability({ name: hiddenCapability, plugin: "fixture", scope: "read", input: z.object({}), output: z.string(), exposable: true, defaultExposed: false, handler: () => "unexposed" }));
+  registry.register(
+    defineCapability({
+      name: hiddenCapability,
+      plugin: "fixture",
+      scope: "read",
+      input: z.object({}),
+      output: z.string(),
+      exposable: true,
+      defaultExposed: false,
+      handler: () => "unexposed",
+    }),
+  );
   const transfers: { name: string; input: unknown }[] = [];
   const upload = { transferId, maxBytes: 1024, chunkBytes: 128 };
   const replies = {
     "ssh.transfers.upload.start": { ...upload, offset: 0 },
     "ssh.transfers.upload.chunk": { ...upload, offset: bytes.length },
     "ssh.transfers.upload.complete": { transferId, size: bytes.length, sha256: digest },
-    "ssh.sftp.download": { dataBase64: bytes.toString("base64"), size: bytes.length, nextOffset: bytes.length, revision: digest, sha256: digest, eof: true, fileSha256: digest },
+    "ssh.sftp.download": {
+      dataBase64: bytes.toString("base64"),
+      size: bytes.length,
+      nextOffset: bytes.length,
+      revision: digest,
+      sha256: digest,
+      eof: true,
+      fileSha256: digest,
+    },
     "ssh.transfers.upload.cancel": { cancelled: true },
   };
   for (const [name, reply] of Object.entries(replies)) {
@@ -144,7 +173,10 @@ async function fixture() {
     registry,
     audit: new GatewayAudit(),
     idempotency: new IdempotencyStore(),
-    operations: { ledger: new OperationReceipts(path.join(vault.runtimeDir, "fixture-operations.ndjson")), vaultInstance },
+    operations: {
+      ledger: new OperationReceipts(path.join(vault.runtimeDir, "fixture-operations.ndjson")),
+      vaultInstance,
+    },
     isPluginEnabled: () => true,
     toolAccess: () => ({ state: "ready", revision: 0, choices }),
     grantedPermissions: () => [],
@@ -170,7 +202,10 @@ async function fixture() {
       handlers: {
         capabilities(req, res, ingress) {
           const bearer = bearerFrom(req.headers.authorization);
-          requests.push({ path: req.url, auth: bearer === tool ? "tool" : bearer === privateToken ? "private" : "other" });
+          requests.push({
+            path: req.url,
+            auth: bearer === tool ? "tool" : bearer === privateToken ? "private" : "other",
+          });
           if (redirect) return res.writeHead(307, { location: redirect }).end();
           capabilities(req, res, ingress);
         },
@@ -195,7 +230,10 @@ async function fixture() {
   const origin = `http://localhost:${first.port}`;
   expect((await service.configure({ ...config, port: first.port, publicOrigin: origin })).state).toBe("running");
   const run = async (args: string[], accessKey?: string) => {
-    const result = await cli(client, [...args, "--engine", origin, "--json"], { ...(accessKey !== undefined && { accessKey }), cliToken: privateToken });
+    const result = await cli(client, [...args, "--engine", origin, "--json"], {
+      ...(accessKey !== undefined && { accessKey }),
+      cliToken: privateToken,
+    });
     noCredentials(result, tool, web, privateToken);
     return result;
   };
@@ -225,7 +263,10 @@ test("公开 call、operation 和 capabilities 走真实 CLI 并保留原持久�
   const { run, tool, requests } = await fixture();
   const discovered = await run(["capabilities", "list"], tool);
   expect(discovered.code).toBe(0);
-  expect(value(discovered)).toMatchObject({ ok: true, data: expect.arrayContaining([expect.objectContaining({ name: capability, durableIntent: true })]) });
+  expect(value(discovered)).toMatchObject({
+    ok: true,
+    data: expect.arrayContaining([expect.objectContaining({ name: capability, durableIntent: true })]),
+  });
   expect(discovered.out.includes(hiddenCapability)).toBe(false);
 
   const intent = randomUUID();
@@ -241,13 +282,23 @@ test("公开 call、operation 和 capabilities 走真实 CLI 并保留原持久�
   for (const lookup of [[accepted.opId], ["--capability", capability, "--intent-key", intent]]) {
     const operation = await run(["operation", ...lookup], tool);
     expect(operation.code).toBe(0);
-    expect(value(operation)).toMatchObject({ ok: true, data: { operationId: accepted.opId, state: "completed", result: accepted } });
+    expect(value(operation)).toMatchObject({
+      ok: true,
+      data: { operationId: accepted.opId, state: "completed", result: accepted },
+    });
   }
   const hidden = await run(["call", hiddenCapability], tool);
   expect(hidden.code).toBe(1);
   expect(value(hidden)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
   expect(requests.every(({ auth }) => auth === "tool")).toBe(true);
-  expect(requests.map(({ path }) => path?.split("?", 1)[0])).toEqual(["/api/v1/capabilities", "/api/v1/call", "/api/v1/call", "/api/v1/operations", "/api/v1/operations", "/api/v1/call"]);
+  expect(requests.map(({ path }) => path?.split("?", 1)[0])).toEqual([
+    "/api/v1/capabilities",
+    "/api/v1/call",
+    "/api/v1/call",
+    "/api/v1/operations",
+    "/api/v1/operations",
+    "/api/v1/call",
+  ]);
 });
 
 test("SSH 上传、下载和取消沿同一公开入口传输分块、摘要和回执", { timeout: 25_000 }, async () => {
@@ -270,8 +321,20 @@ test("SSH 上传、下载和取消沿同一公开入口传输分块、摘要和�
   expect(cancelled.code).toBe(0);
   expect(value(cancelled)).toMatchObject({ ok: true, data: { cancelled: true } });
   expect(transfers).toMatchObject([
-    { name: "ssh.transfers.upload.start", input: { fileSessionId: session, remotePath: remote, intentKey: intent, size: bytes.length, sourceSha256: digest } },
-    { name: "ssh.transfers.upload.chunk", input: { transferId, offset: 0, dataBase64: bytes.toString("base64"), sha256: digest } },
+    {
+      name: "ssh.transfers.upload.start",
+      input: {
+        fileSessionId: session,
+        remotePath: remote,
+        intentKey: intent,
+        size: bytes.length,
+        sourceSha256: digest,
+      },
+    },
+    {
+      name: "ssh.transfers.upload.chunk",
+      input: { transferId, offset: 0, dataBase64: bytes.toString("base64"), sha256: digest },
+    },
     { name: "ssh.transfers.upload.complete", input: { transferId, size: bytes.length, sha256: digest } },
     { name: "ssh.sftp.download", input: { fileSessionId: session, remotePath: remote, offset: 0 } },
     { name: "ssh.transfers.upload.cancel", input: { transferId } },
@@ -292,7 +355,11 @@ test("公开入口缺 Key 不联网，拒绝错误用途或失效 Key 后不尝�
     expect(value(result)).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED", message: "未授权" } });
   }
   expect(requests.map(({ auth }) => auth)).toEqual(["other", "other"]);
-  const login = await fetch(`${origin}/api/v1/session`, { method: "POST", headers: { origin, authorization: `Bearer ${web}` }, signal: AbortSignal.timeout(3_000) });
+  const login = await fetch(`${origin}/api/v1/session`, {
+    method: "POST",
+    headers: { origin, authorization: `Bearer ${web}` },
+    signal: AbortSignal.timeout(3_000),
+  });
   expect(login.status).toBe(204);
   expect(login.headers.has("set-cookie")).toBe(true);
 });
@@ -304,9 +371,19 @@ test("重定向后的另一个受控 origin 没有收到请求，原回环隧道
   const target = createServer((req, res) => {
     hits++;
     tunnelAuthorized = bearerFrom(req.headers.authorization) === privateToken;
-    res
-      .writeHead(tunnelAuthorized ? 200 : 401, { "content-type": "application/json" })
-      .end(tunnelAuthorized ? "[]" : JSON.stringify({ ok: false, error: { code: "PERMISSION_DENIED", message: "未授权", retryable: false, details: { outcome: "rejected" } } }));
+    res.writeHead(tunnelAuthorized ? 200 : 401, { "content-type": "application/json" }).end(
+      tunnelAuthorized
+        ? "[]"
+        : JSON.stringify({
+            ok: false,
+            error: {
+              code: "PERMISSION_DENIED",
+              message: "未授权",
+              retryable: false,
+              details: { outcome: "rejected" },
+            },
+          }),
+    );
   });
   const { port } = await listenHttp(target, "127.0.0.1", 0);
   onTestFinished(() => closeHttp(target));
@@ -341,21 +418,40 @@ test("HTTPS 即使使用 127.0.0.1 也按公开 origin 读取 Tool Key", { timeo
   let publicOrigin: string | undefined;
   const handler = publicRoutes(() => {
     const host = hostStatus();
-    return host.state === "running" && publicOrigin ? { ...host, publicOrigin } : { requested: null, state: "starting" };
+    return host.state === "running" && publicOrigin
+      ? { ...host, publicOrigin }
+      : { requested: null, state: "starting" };
   });
-  const target = createTlsServer({ cert: readFileSync(cert), key: readFileSync(path.join(tlsFixtures, "loopback-key.pem")) }, handler);
+  const target = createTlsServer(
+    { cert: readFileSync(cert), key: readFileSync(path.join(tlsFixtures, "loopback-key.pem")) },
+    handler,
+  );
   const { port } = await listenHttp(target, "127.0.0.1", 0);
   publicOrigin = `https://127.0.0.1:${port}`;
   onTestFinished(() => closeHttp(target));
-  const result = await cli(client, ["capabilities", "list", "--engine", publicOrigin, "--json"], { accessKey: tool, cliToken: privateToken, caFile: cert });
+  const result = await cli(client, ["capabilities", "list", "--engine", publicOrigin, "--json"], {
+    accessKey: tool,
+    cliToken: privateToken,
+    caFile: cert,
+  });
   noCredentials(result, tool, privateToken);
   expect(result.code).toBe(0);
-  expect(value(result)).toMatchObject({ ok: true, data: expect.arrayContaining([expect.objectContaining({ name: capability })]) });
+  expect(value(result)).toMatchObject({
+    ok: true,
+    data: expect.arrayContaining([expect.objectContaining({ name: capability })]),
+  });
 });
 
 test("六个实际命令的帮助显示两种凭据，Commander 拒绝同时选择 Vault 和公开 origin", { timeout: 25_000 }, async () => {
   const { client, origin, tool, requests } = await fixture();
-  for (const command of [["call"], ["operation"], ["capabilities", "list"], ["ssh", "upload"], ["ssh", "download"], ["ssh", "cancel-upload"]]) {
+  for (const command of [
+    ["call"],
+    ["operation"],
+    ["capabilities", "list"],
+    ["ssh", "upload"],
+    ["ssh", "download"],
+    ["ssh", "cancel-upload"],
+  ]) {
     const help = await cli(client, [...command, "--help"]);
     expect(help.code).toBe(0);
     for (const option of ["--engine <origin>", "HUHU_ACCESS_KEY", "HUHU_CLI_TOKEN"]) expect(help.out).toContain(option);

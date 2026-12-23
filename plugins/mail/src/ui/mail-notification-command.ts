@@ -3,9 +3,13 @@ type MailScope = Pick<MailNotificationRequest, "vaultId" | "endpoint">;
 let mounted: { scope: MailScope; open: (id: string) => void } | undefined;
 let pending: MailNotificationRequest | undefined;
 
-const matches = (left: MailScope, right: MailScope) => left.vaultId === right.vaultId && left.endpoint === right.endpoint;
+const matches = (left: MailScope, right: MailScope) =>
+  left.vaultId === right.vaultId && left.endpoint === right.endpoint;
 
-export async function requestMailNotification(target: MailNotificationRequest, openMail: () => boolean | void | Promise<boolean | void>) {
+export async function requestMailNotification(
+  target: MailNotificationRequest,
+  openMail: () => boolean | void | Promise<boolean | void>,
+) {
   if (!/^ntf-mail-[0-9a-f]{64}$/.test(target.id)) return false;
   pending = target;
   try {

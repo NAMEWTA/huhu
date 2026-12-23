@@ -44,7 +44,12 @@ function hasValidLayout(board: DashboardBoard): boolean {
   if (instances.size !== board.instances.length || instances.size !== board.layout.length) return false;
 
   for (const [index, item] of board.layout.entries()) {
-    if (!instances.delete(item.instanceId) || item.x + item.w > DASHBOARD_COLUMNS || !Number.isSafeInteger(item.y + item.h)) return false;
+    if (
+      !instances.delete(item.instanceId) ||
+      item.x + item.w > DASHBOARD_COLUMNS ||
+      !Number.isSafeInteger(item.y + item.h)
+    )
+      return false;
     for (let previous = 0; previous < index; previous++) {
       if (placementsOverlap(item, board.layout[previous]!)) return false;
     }
@@ -61,7 +66,12 @@ interface DashboardSnapshot {
 function readDashboardSnapshot(vault: Vault): DashboardSnapshot {
   const fallback = (source: Exclude<DashboardView["source"], "stored">) => ({
     fileVersion: null,
-    view: { vaultId: vault.id, board: defaultDashboardBoard(), writable: source === "default" && !vault.readOnly, source },
+    view: {
+      vaultId: vault.id,
+      board: defaultDashboardBoard(),
+      writable: source === "default" && !vault.readOnly,
+      source,
+    },
   });
   let bytes: Buffer;
   try {
@@ -85,7 +95,11 @@ function readDashboardSnapshot(vault: Vault): DashboardSnapshot {
   const original = { bytes, value };
   const result = DashboardBoardSchema.safeParse(value);
   if (!result.success || !hasValidLayout(result.data)) return { ...fallback("invalid"), original };
-  return { original, fileVersion: versionOf(bytes), view: { vaultId: vault.id, board: result.data, writable: !vault.readOnly, source: "stored" } };
+  return {
+    original,
+    fileVersion: versionOf(bytes),
+    view: { vaultId: vault.id, board: result.data, writable: !vault.readOnly, source: "stored" },
+  };
 }
 
 export function readDashboard(vault: Vault): DashboardView {
@@ -103,7 +117,11 @@ function queueDashboardWrite<T>(vault: Vault, commit: () => Promise<T>): Promise
   return next;
 }
 
-async function writeDashboard(vault: Vault, board: DashboardBoard, expectedVersion: string | null): Promise<DashboardView> {
+async function writeDashboard(
+  vault: Vault,
+  board: DashboardBoard,
+  expectedVersion: string | null,
+): Promise<DashboardView> {
   await vault.files.write(DASHBOARD_PATH, Buffer.from(JSON.stringify(board, null, 2) + "\n"), { expectedVersion });
   return { vaultId: vault.id, board, source: "stored", writable: true };
 }
@@ -116,13 +134,24 @@ interface DashboardWidgetRule {
 }
 
 /** 由 Engine 为每个 Vault 登记一次，使用内置 Widget 的服务端规则。 */
-export function defineDashboardUpdate(vault: Vault, widgets: ReadonlyMap<string, DashboardWidgetRule>, now: () => Date, changed?: () => void) {
+export function defineDashboardUpdate(
+  vault: Vault,
+  widgets: ReadonlyMap<string, DashboardWidgetRule>,
+  now: () => Date,
+  changed?: () => void,
+) {
   async function commit(input: DashboardUpdate): Promise<DashboardView> {
     vault.assertWritable();
     const { view: current, fileVersion } = readDashboardSnapshot(vault);
     if (!current.writable) throw errors.invalidInput("无法覆盖目前的看板文件", [{ reason: current.source }]);
     if (input.baseRevision !== current.board.revision) throw errors.versionConflict(current.board.revision);
-    const board: DashboardBoard = { ...current.board, revision: randomUUID(), updatedAt: now().toISOString(), instances: input.instances, layout: input.layout };
+    const board: DashboardBoard = {
+      ...current.board,
+      revision: randomUUID(),
+      updatedAt: now().toISOString(),
+      instances: input.instances,
+      layout: input.layout,
+    };
     if (!hasValidLayout(board)) throw errors.invalidInput("看板实例与几何不匹配、重叠或越界");
 
     const previous = new Map(current.board.instances.map((instance) => [instance.instanceId, instance]));
@@ -142,7 +171,8 @@ export function defineDashboardUpdate(vault: Vault, widgets: ReadonlyMap<string,
       counts.set(instance.widgetType, count);
       if (rule.maxInstances !== null && count > rule.maxInstances) throw errors.invalidInput("Widget 实例数量超过限制");
       const { w, h } = placements.get(instance.instanceId)!;
-      if (w < rule.minSize.w || w > rule.maxSize.w || h < rule.minSize.h || h > rule.maxSize.h) throw errors.invalidInput("Widget 尺寸超过限制");
+      if (w < rule.minSize.w || w > rule.maxSize.w || h < rule.minSize.h || h > rule.maxSize.h)
+        throw errors.invalidInput("Widget 尺寸超过限制");
       const config = rule.configSchema.safeParse(instance.config);
       if (!config.success) {
         if (unchanged) return instance;
@@ -182,13 +212,16 @@ function digest(bytes: Buffer | string): string {
 
 function readRecoveryTarget(vault: Vault) {
   const { view, original } = readDashboardSnapshot(vault);
-  if (!original && view.source !== "default") throw errors.invalidInput("无法确认可恢复的当前格式看板", [{ reason: view.source }]);
+  if (!original && view.source !== "default")
+    throw errors.invalidInput("无法确认可恢复的当前格式看板", [{ reason: view.source }]);
   // Refuse links and special files, including dangling links read as ENOENT.
   const entry = lstatSync(vault.files.abs(DASHBOARD_PATH), { throwIfNoEntry: false });
   if (original ? !entry?.isFile() || !isUtf8(original.bytes) : entry !== undefined) {
     throw errors.invalidInput("看板原件无法安全恢复", [{ reason: "unsafe-target" }]);
   }
-  const revision = original ? (DashboardBoardSchema.shape.revision.safeParse(original.value.revision).data ?? null) : view.board.revision;
+  const revision = original
+    ? (DashboardBoardSchema.shape.revision.safeParse(original.value.revision).data ?? null)
+    : view.board.revision;
   return { source: view.source, original, revision, fileDigest: original ? digest(original.bytes) : null };
 }
 
@@ -199,17 +232,25 @@ async function preserveDashboard(vault: Vault, original: Buffer, fileDigest: str
     if (entry === undefined) await vault.files.write(rel, original, { expectedVersion: null });
     if (lstatSync(vault.files.abs(rel)).isFile() && vault.files.read(rel)?.bytes.equals(original)) return rel;
   } catch (error) {
-    throw new HuhuError("INTERNAL", "无法保全损坏的看板原件", { details: { reason: "preservation-failed", code: (error as NodeJS.ErrnoException).code } });
+    throw new HuhuError("INTERNAL", "无法保全损坏的看板原件", {
+      details: { reason: "preservation-failed", code: (error as NodeJS.ErrnoException).code },
+    });
   }
   throw new HuhuError("INTERNAL", "无法保全损坏的看板原件", { details: { reason: "preservation-failed" } });
 }
 
-export function defineDashboardRecovery(vault: Vault, widgets: ReadonlyMap<string, DashboardWidgetSizeRule>, now: () => Date, changed?: () => void) {
+export function defineDashboardRecovery(
+  vault: Vault,
+  widgets: ReadonlyMap<string, DashboardWidgetSizeRule>,
+  now: () => Date,
+  changed?: () => void,
+) {
   const capability = { plugin: "kernel", exposable: true, defaultExposed: false } as const;
 
   function plan(intent: DashboardRecoveryIntent, target: ReturnType<typeof readRecoveryTarget>) {
     if (intent.action === "restore") {
-      if (!hasValidLayout(intent.backup)) throw errors.invalidInput("备份的看板布局无效", [{ reason: "invalid-backup-layout" }]);
+      if (!hasValidLayout(intent.backup))
+        throw errors.invalidInput("备份的看板布局无效", [{ reason: "invalid-backup-layout" }]);
       return { board: intent.backup, changes: [] };
     }
     if (!target.original) throw errors.invalidInput("没有可修复的看板");
@@ -235,7 +276,12 @@ export function defineDashboardRecovery(vault: Vault, widgets: ReadonlyMap<strin
         const intent = parsed.data;
         const target = readRecoveryTarget(vault);
         const candidate = plan(intent, target);
-        const confirmation = { vaultId: vault.id, revision: target.revision, fileDigest: target.fileDigest, candidateDigest: candidateDigest(intent, candidate) };
+        const confirmation = {
+          vaultId: vault.id,
+          revision: target.revision,
+          fileDigest: target.fileDigest,
+          candidateDigest: candidateDigest(intent, candidate),
+        };
         return { ...candidate, confirmation, writable: !vault.readOnly };
       },
     }),
@@ -244,23 +290,37 @@ export function defineDashboardRecovery(vault: Vault, widgets: ReadonlyMap<strin
       name: "home.dashboard.recovery.commit",
       scope: "write",
       ...durableExternal,
-      input: z.strictObject({ intent: DashboardRecoveryIntentSchema, confirmation: DashboardRecoveryConfirmationSchema }),
+      input: z.strictObject({
+        intent: DashboardRecoveryIntentSchema,
+        confirmation: DashboardRecoveryConfirmationSchema,
+      }),
       output: z.union([DashboardRecoveryResultSchema, DashboardReceipt.extend({ preserved: z.boolean() })]),
-      handler: (context, { intent, confirmation }: { intent: DashboardRecoveryIntent; confirmation: DashboardRecoveryConfirmation }) =>
+      handler: (
+        context,
+        { intent, confirmation }: { intent: DashboardRecoveryIntent; confirmation: DashboardRecoveryConfirmation },
+      ) =>
         queueDashboardWrite(vault, async () => {
           context.signal.throwIfAborted();
           vault.assertWritable();
-          if (confirmation.vaultId !== vault.id) throw errors.invalidInput("恢复预览属于另一个 Vault", [{ reason: "wrong-vault" }]);
+          if (confirmation.vaultId !== vault.id)
+            throw errors.invalidInput("恢复预览属于另一个 Vault", [{ reason: "wrong-vault" }]);
           const target = readRecoveryTarget(vault);
-          if (confirmation.revision !== target.revision || confirmation.fileDigest !== target.fileDigest) throw errors.versionConflict(target.revision ?? target.fileDigest ?? "0");
+          if (confirmation.revision !== target.revision || confirmation.fileDigest !== target.fileDigest)
+            throw errors.versionConflict(target.revision ?? target.fileDigest ?? "0");
           const candidate = plan(intent, target);
-          if (confirmation.candidateDigest !== candidateDigest(intent, candidate)) throw errors.invalidInput("恢复内容已改变，请重新预览", [{ reason: "changed-candidate" }]);
+          if (confirmation.candidateDigest !== candidateDigest(intent, candidate))
+            throw errors.invalidInput("恢复内容已改变，请重新预览", [{ reason: "changed-candidate" }]);
 
           const board = { ...candidate.board, revision: randomUUID(), updatedAt: now().toISOString() };
-          const preservedPath = target.original && target.fileDigest && (target.source === "invalid" || intent.action === "repair") ? await preserveDashboard(vault, target.original.bytes, target.fileDigest) : null;
+          const preservedPath =
+            target.original && target.fileDigest && (target.source === "invalid" || intent.action === "repair")
+              ? await preserveDashboard(vault, target.original.bytes, target.fileDigest)
+              : null;
           const view = await writeDashboard(vault, board, target.original ? versionOf(target.original.bytes) : null);
           changed?.();
-          return isWorkbenchCaller(context.caller) ? { view, preservedPath } : { ...dashboardReceipt(view), preserved: preservedPath !== null };
+          return isWorkbenchCaller(context.caller)
+            ? { view, preservedPath }
+            : { ...dashboardReceipt(view), preserved: preservedPath !== null };
         }),
     }),
   };

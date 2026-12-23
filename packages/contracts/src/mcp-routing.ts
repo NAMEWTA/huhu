@@ -6,12 +6,22 @@ const identity = z.string().min(1);
 const revision = z.int().nonnegative();
 const environmentName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/);
 const headerName = z.string().regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/);
-const nonSecretHeader = headerName.refine((header) => !/authorization|cookie|token|secret|api[-_]?key/i.test(header), "敏感 header 只能使用认证引用");
+const nonSecretHeader = headerName.refine(
+  (header) => !/authorization|cookie|token|secret|api[-_]?key/i.test(header),
+  "敏感 header 只能使用认证引用",
+);
 
 // The URL is the stable target. Sensitive query material belongs to the credential owner.
 const targetUrl = z.url().refine((value) => {
   const url = URL.parse(value);
-  return url !== null && ["https:", "http:"].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash;
+  return (
+    url !== null &&
+    ["https:", "http:"].includes(url.protocol) &&
+    !url.username &&
+    !url.password &&
+    !url.search &&
+    !url.hash
+  );
 }, "目标必须是没有用户信息、query 或 fragment 的 HTTP(S) URL");
 
 const noAuthentication = z.strictObject({ kind: z.literal("none") });
@@ -34,10 +44,16 @@ export const McpSourceConfigSchema = z.discriminatedUnion("transport", [
     args: z.array(z.string()),
     cwd: identity.optional(),
     environment: z.record(environmentName, environmentName),
-    credentialEnvironment: z.strictObject({ reference: z.uuid().optional(), names: z.array(environmentName).min(1) }).optional(),
+    credentialEnvironment: z
+      .strictObject({ reference: z.uuid().optional(), names: z.array(environmentName).min(1) })
+      .optional(),
   }),
   z.strictObject({ transport: z.literal("streamable-http"), ...remoteConfig, authentication: McpAuthenticationSchema }),
-  z.strictObject({ transport: z.literal("sse"), ...remoteConfig, authentication: z.discriminatedUnion("kind", [noAuthentication, ...staticAuthentication]) }),
+  z.strictObject({
+    transport: z.literal("sse"),
+    ...remoteConfig,
+    authentication: z.discriminatedUnion("kind", [noAuthentication, ...staticAuthentication]),
+  }),
 ]);
 
 export const McpSourceSchema = z.strictObject({
@@ -86,7 +102,11 @@ export type TaskMcpTool = z.infer<typeof TaskMcpToolSchema>;
 export const TaskMcpToolsSchema = z
   .array(TaskMcpToolSchema)
   .max(64)
-  .refine((tools) => new Set(tools.map(({ sourceId, upstreamIdentity }) => JSON.stringify([sourceId, upstreamIdentity]))).size === tools.length);
+  .refine(
+    (tools) =>
+      new Set(tools.map(({ sourceId, upstreamIdentity }) => JSON.stringify([sourceId, upstreamIdentity]))).size ===
+      tools.length,
+  );
 export const TaskMcpAuthorizationSchema = z.strictObject({
   revision: z.uuidv4(),
   tools: TaskMcpToolsSchema.refine((tools) => tools.length > 0),
@@ -184,8 +204,26 @@ export const MCP_PROTOCOL = {
   primaryVersion: "2025-11-25",
   downstream: { transport: "streamable-http", path: "/mcp" },
   upstream: ["stdio", "streamable-http", "sse"],
-  methods: ["tools/list", "tools/call", "resources/list", "resources/templates/list", "resources/read", "prompts/list", "prompts/get"],
-  unsupported: ["resources/subscribe", "roots", "sampling", "elicitation", "tasks", "mcp-apps", "code-mode", "tool-search", "2026-only"],
+  methods: [
+    "tools/list",
+    "tools/call",
+    "resources/list",
+    "resources/templates/list",
+    "resources/read",
+    "prompts/list",
+    "prompts/get",
+  ],
+  unsupported: [
+    "resources/subscribe",
+    "roots",
+    "sampling",
+    "elicitation",
+    "tasks",
+    "mcp-apps",
+    "code-mode",
+    "tool-search",
+    "2026-only",
+  ],
 } as const;
 
 type ManagementAccess = readonly [scope: CapabilityScope, risk: CapabilityRisk, defaultExposed: false];

@@ -24,10 +24,22 @@ const fixtures = vi.hoisted(() => ({
   invalidateQueries: vi.fn(async (): Promise<void> => undefined),
 }));
 vi.mock("../../workbench/src/engine-client/react.js", () => ({
-  useEngine: () => ({ vaultId: "fixture", endpoint: { baseUrl: "http://localhost", host: { kind: "desktop" as const, token: "fixture" }, vaultId: "fixture" }, call: fixtures.call }),
-  useCapability: (name: string) => ({ data: fixtures.data.get(name), isSuccess: fixtures.data.has(name), refetch: async () => undefined }),
+  useEngine: () => ({
+    vaultId: "fixture",
+    endpoint: { baseUrl: "http://localhost", host: { kind: "desktop" as const, token: "fixture" }, vaultId: "fixture" },
+    call: fixtures.call,
+  }),
+  useCapability: (name: string) => ({
+    data: fixtures.data.get(name),
+    isSuccess: fixtures.data.has(name),
+    refetch: async () => undefined,
+  }),
   useHasCapability: (name: string) => ["gateway.policy.update", "host.configure"].includes(name),
-  useDiscoveredCapabilities: () => ({ data: [{ name: "ssh.quickConnections.start" }], isPending: false, isError: false }),
+  useDiscoveredCapabilities: () => ({
+    data: [{ name: "ssh.quickConnections.start" }],
+    isPending: false,
+    isError: false,
+  }),
   useEngineEvents: () => undefined,
   useQueryClient: () => ({ invalidateQueries: fixtures.invalidateQueries }),
 }));
@@ -35,7 +47,10 @@ vi.mock("../../workbench/src/engine-client/react.js", () => ({
 const mcpRegistry = new ContributionRegistry();
 mcpRegistry.register({ grantPanels: [{ id: "ssh.hosts", plugin: "kernel", component: SshHostGrants }] });
 mcpRegistry.setEnabledPlugins([]);
-const selectMcpTab = (label: string) => click([...container.querySelectorAll<HTMLElement>('[role="tab"]')].find((item) => item.textContent?.trim() === label)!);
+const selectMcpTab = (label: string) =>
+  click(
+    [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find((item) => item.textContent?.trim() === label)!,
+  );
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let width: number;
@@ -59,7 +74,8 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 0, width, 520));
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
-      if (this.classList.contains("hu-slide-drawer")) expect(document.querySelector("dialog.hu-slide-drawer[open]")).toBeNull();
+      if (this.classList.contains("hu-slide-drawer"))
+        expect(document.querySelector("dialog.hu-slide-drawer[open]")).toBeNull();
       this.setAttribute("open", "");
     },
     close(this: HTMLDialogElement) {
@@ -77,8 +93,12 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const mount = (node: ReactNode, mode: "reduced" | "full" = "reduced") => act(() => root.render(<MotionProvider preference={mode}>{node}</MotionProvider>));
-const button = (label: string, within: ParentNode = container) => [...within.querySelectorAll("button")].find((item) => item.textContent?.trim() === label || item.getAttribute("aria-label") === label)!;
+const mount = (node: ReactNode, mode: "reduced" | "full" = "reduced") =>
+  act(() => root.render(<MotionProvider preference={mode}>{node}</MotionProvider>));
+const button = (label: string, within: ParentNode = container) =>
+  [...within.querySelectorAll("button")].find(
+    (item) => item.textContent?.trim() === label || item.getAttribute("aria-label") === label,
+  )!;
 const click = (target: HTMLElement) =>
   act(() => {
     target.focus();
@@ -98,7 +118,9 @@ const pointer = (element: Element, type: string, x: number, y = 0) =>
   });
 
 test("SSH、通知灵动岛与工作台导航互斥，Esc 归还焦点且旧弹层无挂载", async () => {
-  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(max-width: 820px)" && width <= 820 }));
+  vi.stubGlobal("matchMedia", (query: string) =>
+    Object.assign(new EventTarget(), { matches: query === "(max-width: 820px)" && width <= 820 }),
+  );
   function Shell() {
     const [nav, setNav] = useState(false);
     return (
@@ -138,7 +160,13 @@ test("SSH、通知灵动岛与工作台导航互斥，Esc 归还焦点且旧弹�
   expect(fixtures.call).not.toHaveBeenCalled();
 });
 
-const notification = (id: string, read: boolean) => ({ id, read, title: id, module: "home", at: "2026-12-02T00:00:00Z" });
+const notification = (id: string, read: boolean) => ({
+  id,
+  read,
+  title: id,
+  module: "home",
+  at: "2026-12-02T00:00:00Z",
+});
 const readFirst = notification("已读甲", true);
 const readSecond = notification("已读乙", true);
 const unreadFirst = notification("未读甲", false);
@@ -149,8 +177,16 @@ const clearRead = () => button("清除已读", dialog());
 
 test("顶部未读数保留精确名称，展开不写入，按原端点打开提醒", async () => {
   const onOpenNotification = vi.fn();
-  const first = { ...unreadFirst, body: "不应出现在顶栏的正文", module: "automations", occurrence: { planId: "p", occurrenceId: "a" } };
-  fixtures.data.set("notifications.list", [first, ...Array.from({ length: 99 }, (_, i) => notification(String(i), false))]);
+  const first = {
+    ...unreadFirst,
+    body: "不应出现在顶栏的正文",
+    module: "automations",
+    occurrence: { planId: "p", occurrenceId: "a" },
+  };
+  fixtures.data.set("notifications.list", [
+    first,
+    ...Array.from({ length: 99 }, (_, i) => notification(String(i), false)),
+  ]);
   await mount(<NotificationBell onOpenNotification={onOpenNotification} />);
   const bell = container.querySelector<HTMLButtonElement>('[data-testid="bell"]')!;
   expect(bell.textContent).toBe("99+");
@@ -205,7 +241,11 @@ test("通知行打开后读回已读状态，继续复用原按钮", async () =>
   const [notice] = noticeButtons();
   expect(notice?.getAttribute("aria-description")).toBe("未读");
   await click(notice!);
-  expect(fixtures.call).toHaveBeenCalledExactlyOnceWith("notifications.markRead", { ids: [unreadFirst.id] }, { write: true });
+  expect(fixtures.call).toHaveBeenCalledExactlyOnceWith(
+    "notifications.markRead",
+    { ids: [unreadFirst.id] },
+    { write: true },
+  );
   expect(fixtures.invalidateQueries).toHaveBeenCalledOnce();
   fixtures.data.set("notifications.list", [{ ...unreadFirst, read: true }]);
   await render();
@@ -236,7 +276,12 @@ test.each([true, false])("清已读逐行收缩并保留未读 DOM，回执前�
     const render = () => mount(<NotificationBell />, "full");
     await render();
     await openNotifications();
-    const [firstRead, firstUnread, secondRead, secondUnread] = noticeButtons() as [HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement];
+    const [firstRead, firstUnread, secondRead, secondUnread] = noticeButtons() as [
+      HTMLButtonElement,
+      HTMLButtonElement,
+      HTMLButtonElement,
+      HTMLButtonElement,
+    ];
     const firstRow = firstRead.closest(".hu-collapsible-row")!;
     const secondRow = secondRead.closest(".hu-collapsible-row")!;
     await act(async () => {
@@ -334,7 +379,12 @@ test("清除失败保留已读和未读节点并显示错误，零变化回执�
 
 test("Host 设置显示只读原因，可写时沿用本机 CLI 保存的 HTTP 根地址", async () => {
   const config = { enabled: false, bind: "127.0.0.1", port: 0, publicOrigin: "http://localhost:8765" };
-  fixtures.data.set("host.status", { listener: { state: "stopped", reason: "disabled", requested: config }, engineMode: "resident", mcpEnabled: false, localMcpUrl: null });
+  fixtures.data.set("host.status", {
+    listener: { state: "stopped", reason: "disabled", requested: config },
+    engineMode: "resident",
+    mcpEnabled: false,
+    localMcpUrl: null,
+  });
   fixtures.data.set("access.keys.list", []);
   fixtures.data.set("vault.info", { readOnly: true });
   await mount(<HostAccessPage />);
@@ -391,8 +441,21 @@ test("设置仅保留已访问页的 DOM，减少动效时可即时返回未保�
 });
 
 test("插件中心状态可用方向键筛选，发现详情返回原卡片并在减少动效下直接落位", async () => {
-  const one = { id: "one", title: "甲", description: "甲说明", version: "1", origin: "builtin", runtimeState: "active", desiredEnabled: true, dependsOn: [], permissions: [] };
-  fixtures.data.set("plugins.list", [one, { ...one, id: "two", title: "乙", runtimeState: "inactive", desiredEnabled: false }]);
+  const one = {
+    id: "one",
+    title: "甲",
+    description: "甲说明",
+    version: "1",
+    origin: "builtin",
+    runtimeState: "active",
+    desiredEnabled: true,
+    dependsOn: [],
+    permissions: [],
+  };
+  fixtures.data.set("plugins.list", [
+    one,
+    { ...one, id: "two", title: "乙", runtimeState: "inactive", desiredEnabled: false },
+  ]);
   const example = { id: one.id, manifest: one, publisher: "Huhu", tags: [], installed: true, source: "sample" };
   const neighbour = { ...example, id: "two", manifest: { ...one, id: "two", title: "乙" } };
   fixtures.data.set("plugins.examples", [example, neighbour]);
@@ -435,7 +498,17 @@ test("插件中心状态可用方向键筛选，发现详情返回原卡片并�
 });
 
 test("卸载扩展写入期间冻结操作，失败后显示错误并允许重试", async () => {
-  const extension = { id: "one", title: "扩展甲", description: "", version: "1", origin: "external", runtimeState: "active", desiredEnabled: true, dependsOn: [], permissions: [] };
+  const extension = {
+    id: "one",
+    title: "扩展甲",
+    description: "",
+    version: "1",
+    origin: "external",
+    runtimeState: "active",
+    desiredEnabled: true,
+    dependsOn: [],
+    permissions: [],
+  };
   fixtures.data.set("plugins.list", [extension]);
   let reject!: (reason: unknown) => void;
   fixtures.call.mockReturnValueOnce(new Promise<unknown>((_resolve, fail) => (reject = fail)));
@@ -456,7 +529,11 @@ test("卸载扩展写入期间冻结操作，失败后显示错误并允许重�
     action.click();
     action.click();
   });
-  expect(fixtures.call).toHaveBeenCalledExactlyOnceWith("plugins.uninstall", { id: "one", eraseData: false }, { write: true });
+  expect(fixtures.call).toHaveBeenCalledExactlyOnceWith(
+    "plugins.uninstall",
+    { id: "one", eraseData: false },
+    { write: true },
+  );
   expect(erase().disabled).toBe(true);
   expect(cancel().disabled).toBe(true);
   expect(action.disabled).toBe(true);
@@ -474,7 +551,9 @@ test("卸载扩展写入期间冻结操作，失败后显示错误并允许重�
 test("从插件返回仍挂载的能力目录时恢复筛选与焦点，后续渲染不抢焦点", async () => {
   fixtures.data.set("gateway.get", { mcp: { enabled: false } });
   fixtures.data.set("vault.info", { readOnly: false });
-  fixtures.data.set("capabilities.list", [{ name: "tasks.list", plugin: "tasks", availability: "active", exposable: true }]);
+  fixtures.data.set("capabilities.list", [
+    { name: "tasks.list", plugin: "tasks", availability: "active", exposable: true },
+  ]);
   const panes = [
     { key: "mcp", node: <McpSection registry={mcpRegistry} onNavigate={noop} /> },
     { key: "plugins", node: <button>返回能力目录</button> },
@@ -498,7 +577,14 @@ test("网关主分类与 MCP 标签分别切换，策略筛选 Esc 丢弃选择�
   fixtures.data.set("gateway.get", gateway);
   fixtures.data.set("vault.info", { readOnly: false });
   const ui = createUiStore();
-  const render = (section: string) => mount(section === "mcp" ? <McpSection registry={mcpRegistry} onNavigate={noop} /> : <GatewayModule section={section} onSection={noop} ui={ui} />);
+  const render = (section: string) =>
+    mount(
+      section === "mcp" ? (
+        <McpSection registry={mcpRegistry} onNavigate={noop} />
+      ) : (
+        <GatewayModule section={section} onSection={noop} ui={ui} />
+      ),
+    );
   await render("mcp");
   expect(container.querySelector('[data-testid="gateway-module"]')).toBeNull();
   expect(container.textContent).toContain("允许外部工具访问的 SSH 主机");
@@ -530,7 +616,12 @@ test("网关主分类与 MCP 标签分别切换，策略筛选 Esc 丢弃选择�
 });
 
 test("网关授权行通过行尾入口确认撤销，失败和取消保留授权，成功才隐藏", async () => {
-  const policy = { state: "ready" as const, revision: 1, choices: {}, resources: { "ssh.management": [{ subject: "cli" as const, expiresOn: null }] } };
+  const policy = {
+    state: "ready" as const,
+    revision: 1,
+    choices: {},
+    resources: { "ssh.management": [{ subject: "cli" as const, expiresOn: null }] },
+  };
   await mount(<SshHostGrants policy={policy} writable desktop tokens={[]} />);
   const removal = async () => {
     await click(button("CLI（本机）的操作"));
@@ -546,13 +637,20 @@ test("网关授权行通过行尾入口确认撤销，失败和取消保留授�
   expect(dialog().textContent).toContain("拒绝写入");
   expect(button("CLI（本机）的操作")).toBeDefined();
   await click(button("确认撤销", dialog()));
-  expect(fixtures.call.mock.calls.map(([cap]) => cap)).toEqual(["gateway.policy.preview", "gateway.policy.preview", "gateway.policy.update"]);
+  expect(fixtures.call.mock.calls.map(([cap]) => cap)).toEqual([
+    "gateway.policy.preview",
+    "gateway.policy.preview",
+    "gateway.policy.update",
+  ]);
   expect(button("CLI（本机）的操作")).toBeUndefined();
 });
 
 test("设置普通动效使用两层 200ms 交叉渐变，减少动效立即回到一层", async () => {
   fixtures.data.set("settings.get", {});
-  const animations = vi.fn((_frames: Keyframe[], _options: KeyframeAnimationOptions) => ({ finished: new Promise(() => {}), cancel() {} }));
+  const animations = vi.fn((_frames: Keyframe[], _options: KeyframeAnimationOptions) => ({
+    finished: new Promise(() => {}),
+    cancel() {},
+  }));
   Object.defineProperty(Element.prototype, "animate", { configurable: true, value: animations });
   try {
     const pages = [
@@ -637,7 +735,10 @@ test("J16 取消中止请求，迟到的结果不覆盖重试，未连接、已�
 test("J16 导出受限不打开保存窗口，取消选择后仍可重试", async () => {
   const saveTextFile = vi.fn(async () => false);
   vi.stubGlobal("huhuHost", { saveTextFile });
-  fixtures.call.mockResolvedValueOnce({ overall: "ok", checks: [] }).mockRejectedValueOnce(new Error("导出受限")).mockResolvedValueOnce({ checks: [] });
+  fixtures.call
+    .mockResolvedValueOnce({ overall: "ok", checks: [] })
+    .mockRejectedValueOnce(new Error("导出受限"))
+    .mockResolvedValueOnce({ checks: [] });
   await mount(<HealthModule section="all" ui={createUiStore()} onSection={noop} />);
   await act(async () => button("运行诊断").click());
   const save = button("导出诊断");
@@ -686,9 +787,21 @@ test("J16 全文重建以实际完成回执为准，迟到的取消失败不能�
 test("健康中心恢复动作失败时保留检查结果，重试成功后才重新诊断", async () => {
   const health = {
     overall: "error",
-    checks: [{ id: "herdr", title: "Herdr Core", status: "error", detail: "暂时无法连接", action: { label: "重启 Core", target: "homecli", capability: "homecli.runtime.coreRestart" } }],
+    checks: [
+      {
+        id: "herdr",
+        title: "Herdr Core",
+        status: "error",
+        detail: "暂时无法连接",
+        action: { label: "重启 Core", target: "homecli", capability: "homecli.runtime.coreRestart" },
+      },
+    ],
   };
-  fixtures.call.mockResolvedValueOnce(health).mockRejectedValueOnce(new Error("重启请求被拒绝")).mockResolvedValueOnce({}).mockResolvedValueOnce({ overall: "ok", checks: [] });
+  fixtures.call
+    .mockResolvedValueOnce(health)
+    .mockRejectedValueOnce(new Error("重启请求被拒绝"))
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce({ overall: "ok", checks: [] });
   await mount(<HealthModule section="all" ui={createUiStore()} onSection={noop} />);
   await act(async () => button("运行诊断").click());
   const issue = container.querySelector('[data-testid="health-check"][data-status="error"]');
@@ -698,11 +811,19 @@ test("健康中心恢复动作失败时保留检查结果，重试成功后才�
   await act(async () => button("确认重启（会中断运行中的终端）").click());
   expect(container.querySelector('[role="alert"]')?.textContent).toContain("重启请求被拒绝");
   expect(container.querySelector('[data-testid="health-check"][data-status="error"]')).toBe(issue);
-  expect(fixtures.call.mock.calls.map(([capability]) => capability)).toEqual(["health.run", "homecli.runtime.coreRestart"]);
+  expect(fixtures.call.mock.calls.map(([capability]) => capability)).toEqual([
+    "health.run",
+    "homecli.runtime.coreRestart",
+  ]);
   await act(async () => button("重试恢复").click());
   expect(container.querySelector('[role="alert"]')).toBeNull();
   expect(container.querySelector('[data-testid="health-overall"]')?.textContent).toBe("资料库状态良好");
-  expect(fixtures.call.mock.calls.map(([capability]) => capability)).toEqual(["health.run", "homecli.runtime.coreRestart", "homecli.runtime.coreRestart", "health.run"]);
+  expect(fixtures.call.mock.calls.map(([capability]) => capability)).toEqual([
+    "health.run",
+    "homecli.runtime.coreRestart",
+    "homecli.runtime.coreRestart",
+    "health.run",
+  ]);
 });
 
 test("取消 MCP 服务编辑时保留离场表单，重新打开使用新草稿", async () => {
@@ -713,7 +834,10 @@ test("取消 MCP 服务编辑时保留离场表单，重新打开使用新草稿
   Object.defineProperty(Element.prototype, "animate", {
     configurable: true,
     value(this: Element, _frames: Keyframe[], options: KeyframeAnimationOptions) {
-      const finished = this instanceof HTMLDialogElement && options.duration === 140 ? new Promise<void>((resolve) => endings.push(resolve)) : Promise.resolve();
+      const finished =
+        this instanceof HTMLDialogElement && options.duration === 140
+          ? new Promise<void>((resolve) => endings.push(resolve))
+          : Promise.resolve();
       return { finished, cancel() {} };
     },
   });

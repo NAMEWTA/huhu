@@ -1,6 +1,14 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": ["vendor/**", "packages/editor/src/vendor/**", ".agents/**", "examples/**", "packages/editor/build/**", "packages/editor/harness/**", "playwright.vendor.config.ts"],
+  "ignore": [
+    "vendor/**",
+    "packages/editor/src/vendor/**",
+    ".agents/**",
+    "examples/**",
+    "packages/editor/build/**",
+    "packages/editor/harness/**",
+    "playwright.vendor.config.ts"
+  ],
   "ignoreExportsUsedInFile": true,
   "workspaces": {
     ".": {
@@ -41,7 +49,12 @@
       "ignoreBinaries": ["icacls.exe"]
     },
     "plugins/homecli": {
-      "entry": ["src/engine/codex-dispatch-helper.cjs", "src/engine/claude-dispatch-helper.cjs", "src/engine/pi-dispatch-helper.cjs", "src/engine/agy-dispatch-helper.cjs"],
+      "entry": [
+        "src/engine/codex-dispatch-helper.cjs",
+        "src/engine/claude-dispatch-helper.cjs",
+        "src/engine/pi-dispatch-helper.cjs",
+        "src/engine/agy-dispatch-helper.cjs"
+      ],
       "ignoreBinaries": ["taskkill.exe"]
     },
     "plugins/ssh": {

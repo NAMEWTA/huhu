@@ -35,10 +35,23 @@ test("H07：首次与后续富文本单字替换只改变目标字节，关闭�
   const { app, page, vault, close } = await openApp();
   const name = "局部编辑.md";
   const file = path.join(vault, name);
-  const git = (...args: string[]) => execFileSync("git", ["-c", "core.quotePath=false", ...args], { cwd: vault, encoding: "utf8" });
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-c", "core.quotePath=false", ...args], { cwd: vault, encoding: "utf8" });
   const commit = () => {
     git("add", "--", name);
-    git("-c", "user.name=Huhu E2E", "-c", "user.email=e2e@example.invalid", "-c", "commit.gpgSign=false", "commit", "--quiet", "--no-verify", "-m", "Record note bytes");
+    git(
+      "-c",
+      "user.name=Huhu E2E",
+      "-c",
+      "user.email=e2e@example.invalid",
+      "-c",
+      "commit.gpgSign=false",
+      "commit",
+      "--quiet",
+      "--no-verify",
+      "-m",
+      "Record note bytes",
+    );
   };
   try {
     // 同一 Playwright worker 的 Electron userData 会保留工具栏缩放用例设定。

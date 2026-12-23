@@ -16,7 +16,21 @@ function ranges(subnets: string[]) {
 const loopback = ranges(["127.0.0.0/8", "::1/128"]);
 const privateNetwork = ranges(["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7"]);
 const mapped = ranges(["::ffff:0:0/96"]);
-const forbidden = ranges(["0.0.0.0/8", "169.254.0.0/16", "192.0.0.0/24", "198.18.0.0/15", "224.0.0.0/3", "::/96", "64:ff9b::/96", "64:ff9b:1::/48", "fe80::/10", "fec0::/10", "ff00::/8", "2002::/16", "2001::/32"]);
+const forbidden = ranges([
+  "0.0.0.0/8",
+  "169.254.0.0/16",
+  "192.0.0.0/24",
+  "198.18.0.0/15",
+  "224.0.0.0/3",
+  "::/96",
+  "64:ff9b::/96",
+  "64:ff9b:1::/48",
+  "fe80::/10",
+  "fec0::/10",
+  "ff00::/8",
+  "2002::/16",
+  "2001::/32",
+]);
 const host = (url: URL) => url.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
 
 function zone(ip: string) {
@@ -33,16 +47,25 @@ type Purpose = "streamable-http" | "sse" | "oauth";
 const denied = () => errors.permissionDenied("MCP 网络目标超出来源许可范围");
 
 export function assertTarget(source: URL, target: URL, purpose: Purpose, endpoint?: string | null) {
-  if (target.username || target.password || target.hash || !["http:", "https:"].includes(target.protocol)) throw denied();
+  if (target.username || target.password || target.hash || !["http:", "https:"].includes(target.protocol))
+    throw denied();
   const expected = zone(host(source));
   if (expected === "blocked" || zone(host(target)) !== expected) throw denied();
   // Only public OAuth discovery can name a separate HTTPS issuer. MCP and SSE
   // (including the server-supplied POST endpoint) stay on the configured origin.
-  if (target.origin !== source.origin && !(purpose === "oauth" && expected === "public" && target.protocol === "https:")) throw denied();
+  if (
+    target.origin !== source.origin &&
+    !(purpose === "oauth" && expected === "public" && target.protocol === "https:")
+  )
+    throw denied();
   if (purpose === "oauth" && target.protocol !== "https:" && expected !== "loopback") throw denied();
   if (endpoint) {
     const own = new URL(endpoint);
-    if (target.port === own.port && (target.origin === own.origin || expected === "loopback") && target.pathname.replace(/\/+$/, "") === own.pathname.replace(/\/+$/, "")) {
+    if (
+      target.port === own.port &&
+      (target.origin === own.origin || expected === "loopback") &&
+      target.pathname.replace(/\/+$/, "") === own.pathname.replace(/\/+$/, "")
+    ) {
       throw errors.invalidInput("MCP 来源不能指回当前 Engine 入口");
     }
   }
@@ -52,9 +75,18 @@ export function assertTarget(source: URL, target: URL, purpose: Purpose, endpoin
 // verification on the logical name. A second OS lookup could change the zone.
 async function issue(url: URL, request: Request, recheck: () => void): Promise<Response> {
   const name = host(url);
-  const addresses = isIP(name) ? [{ address: name, family: isIP(name) }] : await lookup(name, { all: true, order: "ipv4first" });
+  const addresses = isIP(name)
+    ? [{ address: name, family: isIP(name) }]
+    : await lookup(name, { all: true, order: "ipv4first" });
   const pinned = addresses[0];
-  if (!pinned || addresses.some(({ address, family }) => zone(address) !== zone(name) || (!isIP(name) && family === 6 && mapped.check(address, "ipv6")))) throw denied();
+  if (
+    !pinned ||
+    addresses.some(
+      ({ address, family }) =>
+        zone(address) !== zone(name) || (!isIP(name) && family === 6 && mapped.check(address, "ipv6")),
+    )
+  )
+    throw denied();
   const body = request.body ? Buffer.from(await request.arrayBuffer()) : undefined;
   request.signal.throwIfAborted();
   recheck();
@@ -79,10 +111,13 @@ async function issue(url: URL, request: Request, recheck: () => void): Promise<R
         try {
           const status = incoming.statusCode ?? 502;
           const headers = new Headers();
-          for (let i = 0; i < incoming.rawHeaders.length; i += 2) headers.append(incoming.rawHeaders[i]!, incoming.rawHeaders[i + 1]!);
+          for (let i = 0; i < incoming.rawHeaders.length; i += 2)
+            headers.append(incoming.rawHeaders[i]!, incoming.rawHeaders[i + 1]!);
           const empty = request.method === "HEAD" || [204, 205, 304].includes(status);
           if (empty) incoming.resume();
-          resolve(new Response(empty ? null : (Readable.toWeb(incoming) as ReadableStream<Uint8Array>), { status, headers }));
+          resolve(
+            new Response(empty ? null : (Readable.toWeb(incoming) as ReadableStream<Uint8Array>), { status, headers }),
+          );
         } catch {
           incoming.destroy();
           reject(errors.invalidInput("MCP 来源返回无效的 HTTP 响应"));
@@ -98,7 +133,13 @@ async function issue(url: URL, request: Request, recheck: () => void): Promise<R
   });
 }
 
-export async function sourceFetch(source: URL, purpose: Purpose, input: string | URL | Request, init?: RequestInit, endpoint?: EngineEndpoint) {
+export async function sourceFetch(
+  source: URL,
+  purpose: Purpose,
+  input: string | URL | Request,
+  init?: RequestInit,
+  endpoint?: EngineEndpoint,
+) {
   const request = new Request(input, init);
   let target = new URL(request.url);
   for (let hop = 0; ; hop++) {

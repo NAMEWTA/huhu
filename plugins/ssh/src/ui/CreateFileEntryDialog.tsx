@@ -10,14 +10,22 @@ export function CreateFileEntryDialog({
   kind,
   onClose,
   onSaved,
-}: { session: FileSession; directory: string; kind: "file" | "link"; onClose: () => void; onSaved: () => void } & { presentation?: DialogPresentation }) {
+}: { session: FileSession; directory: string; kind: "file" | "link"; onClose: () => void; onSaved: () => void } & {
+  presentation?: DialogPresentation;
+}) {
   const engine = useEngine();
   const id = useId();
   const [name, setName] = useState("");
   const [target, setTarget] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const canSave = session.state === "ready" && !!name && name !== "." && name !== ".." && !name.includes("/") && (kind === "file" || !!target);
+  const canSave =
+    session.state === "ready" &&
+    !!name &&
+    name !== "." &&
+    name !== ".." &&
+    !name.includes("/") &&
+    (kind === "file" || !!target);
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!canSave || busy) return;

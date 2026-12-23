@@ -21,7 +21,16 @@ export interface ComboboxProps {
 }
 
 /** 可输入、可搜索的选择框（design-system.md Select / Combobox）：↑↓ 移动、Enter 选中、Esc 关闭、没有结果时显示文案。ARIA combobox + listbox 模式。 */
-export function Combobox({ label, value, onChange, options, placeholder, allowCustom = false, emptyText = "没有匹配项", testId }: ComboboxProps) {
+export function Combobox({
+  label,
+  value,
+  onChange,
+  options,
+  placeholder,
+  allowCustom = false,
+  emptyText = "没有匹配项",
+  testId,
+}: ComboboxProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState<string | null>(null); // null：显示当前值；非 null：用户正在输入
@@ -32,7 +41,9 @@ export function Combobox({ label, value, onChange, options, placeholder, allowCu
   const shown = query ?? options.find((o) => o.value === value)?.label ?? value;
   const matches = useMemo(() => {
     const q = (query ?? "").trim().toLowerCase();
-    return q === "" ? options : options.filter((o) => (o.label ?? o.value).toLowerCase().includes(q) || o.value.toLowerCase().includes(q));
+    return q === ""
+      ? options
+      : options.filter((o) => (o.label ?? o.value).toLowerCase().includes(q) || o.value.toLowerCase().includes(q));
   }, [options, query]);
   useEffect(() => setActive(0), [query, open]);
   useEffect(() => {
@@ -79,7 +90,8 @@ export function Combobox({ label, value, onChange, options, placeholder, allowCu
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault();
             if (!open) return setOpen(true);
-            if (matches.length) setActive((a) => (a + (e.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length);
+            if (matches.length)
+              setActive((a) => (a + (e.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length);
           } else if (e.key === "Enter") {
             if (open && matches[active]) {
               e.preventDefault();

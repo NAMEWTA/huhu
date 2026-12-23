@@ -64,7 +64,11 @@ const FocusStateWithRevision = FocusStateSchema.extend({
 const HabitsStateWithRevision = HabitsStateSchema.extend({ revision: z.string().optional() });
 const FocusSnapshot = FocusViewSchema.extend({ revision: z.string().optional() });
 const HabitsSnapshot = HabitsViewSchema.extend({ revision: z.string().optional(), dateKey: z.string().optional() });
-const HabitsReceipt = z.object({ revision: z.string(), dateKey: z.string(), habits: z.array(z.object({ id: z.string(), done: z.boolean() })) });
+const HabitsReceipt = z.object({
+  revision: z.string(),
+  dateKey: z.string(),
+  habits: z.array(z.object({ id: z.string(), done: z.boolean() })),
+});
 const HabitsInput = z.strictObject({
   action: z.enum(["add", "rename", "remove", "toggle"]),
   id: z.string().optional(),
@@ -102,16 +106,22 @@ export class HomeStore {
 
   private loadFocus(): z.infer<typeof FocusStateWithRevision> {
     const stored = this.read("focus.json", (value) => FocusStateWithRevision.parse(value));
-    const state = stored.running && stored.deadline?.state !== "enabled" ? { ...stored, running: false, startedAt: null } : stored;
+    const state =
+      stored.running && stored.deadline?.state !== "enabled" ? { ...stored, running: false, startedAt: null } : stored;
     return state.dateKey === this.today() ? state : { ...state, dateKey: this.today(), completedToday: 0 };
   }
 
   private remaining(state: z.infer<typeof FocusStateWithRevision>): number {
-    return state.running && state.deadline ? Math.max(0, Math.ceil((Date.parse(state.deadline.scheduledFor) - this.d.now().getTime()) / 1_000)) : state.remainingSec;
+    return state.running && state.deadline
+      ? Math.max(0, Math.ceil((Date.parse(state.deadline.scheduledFor) - this.d.now().getTime()) / 1_000))
+      : state.remainingSec;
   }
 
   private view(state: z.infer<typeof FocusStateWithRevision>): FocusView {
-    const plan = state.deadline && state.deadline.state !== "deleted" ? { planId: state.deadline.planId, revision: state.deadline.revision } : undefined;
+    const plan =
+      state.deadline && state.deadline.state !== "deleted"
+        ? { planId: state.deadline.planId, revision: state.deadline.revision }
+        : undefined;
     return {
       remainingSec: this.remaining(state),
       running: state.running,
@@ -137,7 +147,8 @@ export class HomeStore {
 
   focusAction(action: "start" | "pause" | "reset" | "sync", expectedRevision?: string): FocusView {
     let state = this.loadFocus();
-    if (expectedRevision !== undefined && expectedRevision !== revisionOf(state)) throw errors.versionConflict(revisionOf(state));
+    if (expectedRevision !== undefined && expectedRevision !== revisionOf(state))
+      throw errors.versionConflict(revisionOf(state));
     const now = this.d.now();
     const stamp = now.toISOString();
     if (action === "start" && !state.running) {
@@ -163,7 +174,8 @@ export class HomeStore {
       };
     } else if (action === "reset") {
       state = { ...state, running: false, startedAt: null, remainingSec: FOCUS_SECONDS };
-      if (state.deadline) state.deadline = { ...state.deadline, state: "deleted", revision: randomUUID(), updatedAt: stamp };
+      if (state.deadline)
+        state.deadline = { ...state.deadline, state: "deleted", revision: randomUUID(), updatedAt: stamp };
     } else return this.view(state);
     this.saveFocus(state);
     return this.view(state);
@@ -178,7 +190,14 @@ export class HomeStore {
       skip: (plan) => {
         const state = this.loadFocus();
         const deadline = state.deadline;
-        if (deadline?.state !== "enabled" || deadline.planId !== plan.planId || deadline.revision !== plan.revision || deadline.scheduledFor !== plan.scheduledFor || this.remaining(state) > 0) return;
+        if (
+          deadline?.state !== "enabled" ||
+          deadline.planId !== plan.planId ||
+          deadline.revision !== plan.revision ||
+          deadline.scheduledFor !== plan.scheduledFor ||
+          this.remaining(state) > 0
+        )
+          return;
         this.saveFocus({
           ...state,
           deadline: { ...deadline, state: "skipped", revision: randomUUID(), updatedAt: this.d.now().toISOString() },
@@ -204,24 +223,43 @@ export class HomeStore {
       const scheduledFor = new Date(write.trigger.scheduledFor).toISOString();
       const remainingSec = Math.max(0, Math.ceil((Date.parse(scheduledFor) - Date.parse(stamp)) / 1_000));
       if (remainingSec <= 0) throw errors.invalidInput("专注截止时间需要晚于当前时间");
-      const deadline = { ...plan, revision: randomUUID(), updatedAt: stamp, scheduledFor, state: plan.state === "skipped" ? ("enabled" as const) : plan.state };
+      const deadline = {
+        ...plan,
+        revision: randomUUID(),
+        updatedAt: stamp,
+        scheduledFor,
+        state: plan.state === "skipped" ? ("enabled" as const) : plan.state,
+      };
       const running = deadline.state === "enabled";
       this.saveFocus({ ...state, deadline, running, remainingSec, startedAt: running ? stamp : null });
       return deadline;
     }
     if (write.change === "delete") {
       const deadline = { ...plan, revision: randomUUID(), updatedAt: stamp, state: "deleted" as const };
-      this.saveFocus({ ...state, deadline, running: false, startedAt: null, remainingSec: this.remaining(state) || FOCUS_SECONDS });
+      this.saveFocus({
+        ...state,
+        deadline,
+        running: false,
+        startedAt: null,
+        remainingSec: this.remaining(state) || FOCUS_SECONDS,
+      });
       return deadline;
     }
     throw errors.invalidInput("当前专注截止计划无法执行此操作");
   }
 
-  private settleDeadline(expected: Pick<FocusDeadline, "planId" | "revision" | "scheduledFor">, occurrenceId: string): boolean {
+  private settleDeadline(
+    expected: Pick<FocusDeadline, "planId" | "revision" | "scheduledFor">,
+    occurrenceId: string,
+  ): boolean {
     const state = this.loadFocus();
-    const matches = (plan: FocusDeadline | undefined) => plan?.planId === expected.planId && plan.revision === expected.revision && plan.scheduledFor === expected.scheduledFor;
+    const matches = (plan: FocusDeadline | undefined) =>
+      plan?.planId === expected.planId &&
+      plan.revision === expected.revision &&
+      plan.scheduledFor === expected.scheduledFor;
     if (matches(state.settledDeadline?.plan) && state.settledDeadline?.occurrenceId === occurrenceId) return true;
-    if (!state.deadline || !matches(state.deadline) || state.deadline.state !== "enabled" || this.remaining(state) > 0) return false;
+    if (!state.deadline || !matches(state.deadline) || state.deadline.state !== "enabled" || this.remaining(state) > 0)
+      return false;
     const deadline = { ...state.deadline, updatedAt: this.d.now().toISOString(), state: "completed" as const };
     this.saveFocus({
       ...state,
@@ -258,12 +296,17 @@ export class HomeStore {
 
   habitsAction(a: z.infer<typeof HabitsActionSchema>, expected?: { dateKey: string; revision: string }): HabitsView {
     const s = this.loadHabits();
-    if (expected && (expected.dateKey !== s.dateKey || expected.revision !== revisionOf(s))) throw errors.versionConflict(revisionOf(s));
+    if (expected && (expected.dateKey !== s.dateKey || expected.revision !== revisionOf(s)))
+      throw errors.versionConflict(revisionOf(s));
     const title = "title" in a ? a.title.trim() : "";
-    if ((a.action === "add" || a.action === "rename") && (!title || title.length > MAX_TITLE)) throw errors.invalidInput(`习惯名称需要 1–${MAX_TITLE} 个字`);
+    if ((a.action === "add" || a.action === "rename") && (!title || title.length > MAX_TITLE))
+      throw errors.invalidInput(`习惯名称需要 1–${MAX_TITLE} 个字`);
     if (a.action === "add") {
       if (s.habits.length >= MAX_HABITS) throw errors.invalidInput(`最多 ${MAX_HABITS} 个习惯`);
-      s.habits.push({ id: `habit-${this.d.now().getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title });
+      s.habits.push({
+        id: `habit-${this.d.now().getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+        title,
+      });
     } else {
       const h = s.habits.find((x) => x.id === a.id);
       if (!h) throw errors.notFound("习惯不存在");
@@ -279,10 +322,21 @@ export class HomeStore {
 }
 
 /** 首页业务状态与布局由各自的能力维护。 */
-export function registerHomeCapabilities(registry: CapabilityRegistry, store: HomeStore, vault: Vault, pluginWidgets: readonly HomeWidgetDefinition[], changed: () => void): () => void {
+export function registerHomeCapabilities(
+  registry: CapabilityRegistry,
+  store: HomeStore,
+  vault: Vault,
+  pluginWidgets: readonly HomeWidgetDefinition[],
+  changed: () => void,
+): () => void {
   const publicTool = { plugin: "kernel", exposable: true, defaultExposed: false } as const;
   const none = z.object({});
-  const widgets = new Map([...Object.values(kernelHomeWidgets), ...pluginWidgets].map((widget) => [homeWidgetType(widget.owner, widget.id), { ...widget, configSchema: homeWidgetConfigSchema(widget) }] as const));
+  const widgets = new Map(
+    [...Object.values(kernelHomeWidgets), ...pluginWidgets].map(
+      (widget) =>
+        [homeWidgetType(widget.owner, widget.id), { ...widget, configSchema: homeWidgetConfigSchema(widget) }] as const,
+    ),
+  );
   const now = () => new Date();
   const recovery = defineDashboardRecovery(vault, widgets, now, changed);
   const offs = [
@@ -334,7 +388,14 @@ export function registerHomeCapabilities(registry: CapabilityRegistry, store: Ho
         return { dateKey, revision, habits: habits.map(({ id, done }) => ({ id, done })) };
       },
     }),
-    registerKernelCapability(registry, { name: "home.dashboard.get", ...publicTool, scope: "read", input: none, output: DashboardViewSchema, handler: () => readDashboard(vault) }),
+    registerKernelCapability(registry, {
+      name: "home.dashboard.get",
+      ...publicTool,
+      scope: "read",
+      input: none,
+      output: DashboardViewSchema,
+      handler: () => readDashboard(vault),
+    }),
     registerKernelCapability(registry, defineDashboardUpdate(vault, widgets, now, changed)),
     registerKernelCapability(registry, recovery.preview),
     registerKernelCapability(registry, { ...recovery.commit, risk: "high" }),
@@ -346,7 +407,8 @@ export function registerHomeCapabilities(registry: CapabilityRegistry, store: Ho
       output: DashboardBoardSchema,
       handler: () => {
         const snapshot = readDashboard(vault);
-        if (snapshot.source !== "stored") throw errors.invalidInput("当前没有可备份的已保存看板", [{ reason: snapshot.source }]);
+        if (snapshot.source !== "stored")
+          throw errors.invalidInput("当前没有可备份的已保存看板", [{ reason: snapshot.source }]);
         return snapshot.board;
       },
     }),

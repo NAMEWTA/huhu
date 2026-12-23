@@ -3,7 +3,12 @@ import { z } from "zod";
 const id = z.string().min(1).max(256);
 const revision = z.string().regex(/^[a-f0-9]{64}$/u);
 export const NativeHistoryProvider = z.enum(["codex", "claude", "pi"]);
-export const NativeHistoryTarget = z.strictObject({ machineId: id, spaceId: id, spaceRevision: z.int().positive(), provider: NativeHistoryProvider });
+export const NativeHistoryTarget = z.strictObject({
+  machineId: id,
+  spaceId: id,
+  spaceRevision: z.int().positive(),
+  provider: NativeHistoryProvider,
+});
 export const NativeHistorySource = NativeHistoryTarget.extend({
   vaultId: id,
   coreId: id.nullable(),
@@ -12,8 +17,16 @@ export const NativeHistorySource = NativeHistoryTarget.extend({
   sourceId: revision,
   sourceRevision: revision,
 });
-export const NativeHistoryRow = NativeHistorySource.extend({ title: z.string(), updatedAt: z.string(), cwd: z.string() });
-export const NativeHistoryWindowInput = z.strictObject({ source: NativeHistorySource, cursor: z.string().max(180).optional(), limit: z.int().min(1).max(40).optional() });
+export const NativeHistoryRow = NativeHistorySource.extend({
+  title: z.string(),
+  updatedAt: z.string(),
+  cwd: z.string(),
+});
+export const NativeHistoryWindowInput = z.strictObject({
+  source: NativeHistorySource,
+  cursor: z.string().max(180).optional(),
+  limit: z.int().min(1).max(40).optional(),
+});
 export const NativeHistoryFragment = z.strictObject({
   eventId: revision,
   byteOffset: z.int().nonnegative(),
@@ -28,7 +41,15 @@ export const NativeHistoryWindow = z.strictObject({
   state: z.enum(["exact", "partial", "missing", "changed"]),
   fragments: z.array(NativeHistoryFragment),
   cursor: z.string().nullable(),
-  omissions: z.array(z.enum(["incomplete-line", "oversized-line", "unreadable-line", "tool-result-too-large", "tool-result-unsupported"])),
+  omissions: z.array(
+    z.enum([
+      "incomplete-line",
+      "oversized-line",
+      "unreadable-line",
+      "tool-result-too-large",
+      "tool-result-unsupported",
+    ]),
+  ),
 });
 
 export const NATIVE_HISTORY_SERVICE = "homecliNativeHistory";
@@ -40,5 +61,9 @@ export type NativeHistoryWindowInput = z.infer<typeof NativeHistoryWindowInput>;
 export type NativeHistoryWindow = z.infer<typeof NativeHistoryWindow>;
 /** Notes owns the current grant. The provider rechecks it after I/O before disclosing fragments. */
 export interface NativeHistoryReader {
-  read(input: NativeHistoryWindowInput, authorize: (source: NativeHistorySource) => boolean | Promise<boolean>, signal?: AbortSignal): Promise<NativeHistoryWindow>;
+  read(
+    input: NativeHistoryWindowInput,
+    authorize: (source: NativeHistorySource) => boolean | Promise<boolean>,
+    signal?: AbortSignal,
+  ): Promise<NativeHistoryWindow>;
 }

@@ -1,4 +1,10 @@
-import { NativeHistoryRow, NativeHistorySource, NativeHistoryTarget, NativeHistoryWindow, NativeHistoryWindowInput } from "@huhu/contracts";
+import {
+  NativeHistoryRow,
+  NativeHistorySource,
+  NativeHistoryTarget,
+  NativeHistoryWindow,
+  NativeHistoryWindowInput,
+} from "@huhu/contracts";
 import { z } from "zod";
 import { agentIds } from "./catalog.js";
 
@@ -8,7 +14,10 @@ const checkoutRoot = z.string().min(1).max(4096).optional();
 export const WorkbenchHistoryTarget = NativeHistoryTarget.extend({ provider, checkoutRoot });
 export const WorkbenchHistorySource = NativeHistorySource.extend({ provider, checkoutRoot });
 export const WorkbenchHistoryRow = NativeHistoryRow.extend({ provider, checkoutRoot, partial: z.boolean().optional() });
-export const WorkbenchHistoryWindowInput = NativeHistoryWindowInput.extend({ source: WorkbenchHistorySource, tail: z.boolean().optional() });
+export const WorkbenchHistoryWindowInput = NativeHistoryWindowInput.extend({
+  source: WorkbenchHistorySource,
+  tail: z.boolean().optional(),
+});
 export const WorkbenchHistoryWindow = NativeHistoryWindow.extend({ source: WorkbenchHistorySource });
 
 export type WorkbenchHistoryTarget = z.infer<typeof WorkbenchHistoryTarget>;

@@ -40,7 +40,13 @@ export function MachineOfflineNotice({
   return (
     <div className="homecli-relay-notice">
       <Unplug aria-hidden size={16} />
-      <span role="status">{machine ? (hasLayout ? "显示上次布局，终端状态待核对。" : "目标机未连接，终端状态待核对。") : "目标机器待绑定。"}</span>
+      <span role="status">
+        {machine
+          ? hasLayout
+            ? "显示上次布局，终端状态待核对。"
+            : "目标机未连接，终端状态待核对。"
+          : "目标机器待绑定。"}
+      </span>
       {needsUpdate && checkUpdate
         ? checkUpdate
         : needsLogin || !machine
@@ -50,7 +56,11 @@ export function MachineOfflineNotice({
               </Button>
             )
           : onConnect && (
-              <Button variant="secondary" disabled={busy || machine.state === "connecting"} onClick={() => void connect()}>
+              <Button
+                variant="secondary"
+                disabled={busy || machine.state === "connecting"}
+                onClick={() => void connect()}
+              >
                 {busy || machine.state === "connecting" ? "连接中…" : "重新连接"}
               </Button>
             )}

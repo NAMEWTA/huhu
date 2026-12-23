@@ -21,7 +21,14 @@ export function taskFields(draft: EditorDraft, folders: TaskFolderTree["folders"
     推理强度: draft.effort ?? "",
     快速模式: draft.fast ? "开启" : "关闭",
     工作区权限: draft.profile === "workspace-write" ? "允许写入" : draft.profile === "read-only" ? "只读" : "",
-    会话目标: target?.mode === "existing" ? "现有会话 · " + target.sessionId : target?.mode === "resume" ? "原生历史 · " + target.nativeSessionId : target ? "新建会话" : "",
+    会话目标:
+      target?.mode === "existing"
+        ? "现有会话 · " + target.sessionId
+        : target?.mode === "resume"
+          ? "原生历史 · " + target.nativeSessionId
+          : target
+            ? "新建会话"
+            : "",
     历史记录: history?.historyId ?? "",
     历史修订: history?.historyRevision ?? "",
     历史设备: history?.machineId ?? "",
@@ -32,9 +39,17 @@ export function taskFields(draft: EditorDraft, folders: TaskFolderTree["folders"
   } satisfies Record<string, string>;
 }
 
-export function conflictFields(local: EditorDraft, latest: EditorDraft, folders: TaskFolderTree["folders"]): ConflictField[] {
+export function conflictFields(
+  local: EditorDraft,
+  latest: EditorDraft,
+  folders: TaskFolderTree["folders"],
+): ConflictField[] {
   const before: Record<string, string> = taskFields(latest, folders);
-  return Object.entries(taskFields(local, folders)).map(([label, value]) => ({ label, local: value, latest: before[label] ?? "" }));
+  return Object.entries(taskFields(local, folders)).map(([label, value]) => ({
+    label,
+    local: value,
+    latest: before[label] ?? "",
+  }));
 }
 
 export function rescueText(draft: EditorDraft, folders: TaskFolderTree["folders"]) {

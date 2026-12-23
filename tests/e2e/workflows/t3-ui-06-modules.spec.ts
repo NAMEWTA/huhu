@@ -20,14 +20,24 @@ test("T3 Tasks 和 Mail 的列表操作、空态与窄屏回焦", async () => {
       uid: 1,
       uidValidity: 42,
       subject,
-      source: ["From: Sender <sender@example.test>", "To: modules@example.test", `Subject: =?UTF-8?B?${Buffer.from(subject).toString("base64")}?=`, `Date: ${new Date().toUTCString()}`, "", "Isolated T3 test message.", ""].join("\r\n"),
+      source: [
+        "From: Sender <sender@example.test>",
+        "To: modules@example.test",
+        `Subject: =?UTF-8?B?${Buffer.from(subject).toString("base64")}?=`,
+        `Date: ${new Date().toUTCString()}`,
+        "",
+        "Isolated T3 test message.",
+        "",
+      ].join("\r\n"),
     },
   });
   try {
     const { page, close } = await openApp({}, withPluginChoices({ mail: true, versioning: true }));
     try {
       await engineReady(page);
-      const task = await call<{ id: string }>(page, "tasks.create", { title: "窄屏仍应正确打开和回焦的长任务标题".repeat(3) });
+      const task = await call<{ id: string }>(page, "tasks.create", {
+        title: "窄屏仍应正确打开和回焦的长任务标题".repeat(3),
+      });
 
       await openModule(page, "任务");
       await page.setViewportSize(narrow);
@@ -48,7 +58,11 @@ test("T3 Tasks 和 Mail 的列表操作、空态与窄屏回焦", async () => {
         document.addEventListener("click", record, { capture: true, once: true });
         return () => {
           document.removeEventListener("click", record, true);
-          return { hit: click?.target instanceof Node && button.contains(click.target), trusted: click?.isTrusted, prevented: click?.defaultPrevented };
+          return {
+            hit: click?.target instanceof Node && button.contains(click.target),
+            trusted: click?.isTrusted,
+            prevented: click?.defaultPrevented,
+          };
         };
       });
       try {
@@ -68,7 +82,9 @@ test("T3 Tasks 和 Mail 的列表操作、空态与窄屏回焦", async () => {
       await expect(status).toHaveAccessibleName(/^撤销完成 /u);
       expect((await call<{ status: string }>(page, "tasks.read", { id: task.id })).status).toBe("open");
       await page.clock.fastForward(5000);
-      await expect.poll(async () => (await call<{ status: string }>(page, "tasks.read", { id: task.id })).status).toBe("completed");
+      await expect
+        .poll(async () => (await call<{ status: string }>(page, "tasks.read", { id: task.id })).status)
+        .toBe("completed");
 
       await page.setViewportSize(narrow);
       await openModule(page, "邮件");
@@ -78,21 +94,46 @@ test("T3 Tasks 和 Mail 的列表操作、空态与窄屏回焦", async () => {
       await openModule(page, "任务");
       const endpoint = { host: "127.0.0.1", port: imap.port, security: "none" };
       const { setupId } = await call<{ setupId: string }>(page, "mail.accounts.testConnection", {
-        settings: { provider: "custom_imap", email: "modules@example.test", label: "模块接入邮箱", auth: "password", imap: endpoint, smtpEnabled: false, smtp: endpoint },
+        settings: {
+          provider: "custom_imap",
+          email: "modules@example.test",
+          label: "模块接入邮箱",
+          auth: "password",
+          imap: endpoint,
+          smtpEnabled: false,
+          smtp: endpoint,
+        },
         password: "synthetic-loopback-password",
       });
-      const { accountId } = await call<{ accountId: string }>(page, "mail.accounts.save", { setupId, folders: ["INBOX"] });
-      const { accounts } = await call<{ accounts: { accountId: string; plan: PlanRef }[] }>(page, "mail.sync.settings", {});
+      const { accountId } = await call<{ accountId: string }>(page, "mail.accounts.save", {
+        setupId,
+        folders: ["INBOX"],
+      });
+      const { accounts } = await call<{ accounts: { accountId: string; plan: PlanRef }[] }>(
+        page,
+        "mail.sync.settings",
+        {},
+      );
       const sync = accounts.find((account) => account.accountId === accountId);
       expect(sync).toBeDefined();
-      await call(page, "automations.plans.pause", { planId: sync!.plan.planId, expectedRevision: sync!.plan.revision, intentId: randomUUID() });
+      await call(page, "automations.plans.pause", {
+        planId: sync!.plan.planId,
+        expectedRevision: sync!.plan.revision,
+        intentId: randomUUID(),
+      });
       await call(page, "mail.sync.refresh", { accountId, folder: "INBOX", requestId: randomUUID() });
       await page.reload();
       await engineReady(page);
       await openModule(page, "邮件");
-      await page.getByRole("complementary", { name: "邮箱账号" }).getByRole("button", { name: "模块接入邮箱", exact: true }).click();
+      await page
+        .getByRole("complementary", { name: "邮箱账号" })
+        .getByRole("button", { name: "模块接入邮箱", exact: true })
+        .click();
       await page.setViewportSize(narrow);
-      const conversation = page.getByRole("complementary", { name: "联系人对话" }).getByRole("button").filter({ hasText: subject });
+      const conversation = page
+        .getByRole("complementary", { name: "联系人对话" })
+        .getByRole("button")
+        .filter({ hasText: subject });
       await conversation.click();
       await page.getByRole("button", { name: subject, exact: true }).click();
       await page.getByRole("button", { name: "引用回复", exact: true }).click();
@@ -127,7 +168,11 @@ test("T3 历史差异、保险箱锁定与复制反馈", async () => {
     await engineReady(page);
     const note = await call<{ path: string }>(page, "notes.create", { name: "保留所选历史" });
     const { version } = await call<{ version: string }>(page, "notes.read", { path: note.path });
-    const first = await call<{ version: string }>(page, "notes.save", { path: note.path, text: "第一版\n", expectedVersion: version });
+    const first = await call<{ version: string }>(page, "notes.save", {
+      path: note.path,
+      text: "第一版\n",
+      expectedVersion: version,
+    });
     await call(page, "history.checkpoint", { path: note.path, title: "第一版检查点" });
     const latest = "第一版\n第二版新增内容\n";
     await call(page, "notes.save", { path: note.path, text: latest, expectedVersion: first.version });
@@ -180,7 +225,9 @@ test("T3 历史差异、保险箱锁定与复制反馈", async () => {
         };
       });
       await copy.click();
-      await expect(page.getByRole("status").filter({ hasText: "剪贴板访问被拒绝。可选择「显示密码」后手动复制。" })).toBeVisible();
+      await expect(
+        page.getByRole("status").filter({ hasText: "剪贴板访问被拒绝。可选择「显示密码」后手动复制。" }),
+      ).toBeVisible();
       await copy.click();
       await expect(page.getByText("已复制密码。", { exact: true })).toBeVisible();
       expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(password);
@@ -237,7 +284,10 @@ test("T3 插件中心、网关及健康中心的入口和状态", async () => {
     const copy = page.getByRole("button", { name: "复制客户端配置" });
     await expect(copy).toBeDisabled();
     await page.getByRole("switch", { name: "启用 MCP 服务" }).click();
-    await page.getByRole("dialog", { name: "启动 MCP 服务？" }).getByRole("button", { name: "启动服务", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "启动 MCP 服务？" })
+      .getByRole("button", { name: "启动服务", exact: true })
+      .click();
     await expect(copy).toBeEnabled();
     await app.evaluate(({ clipboard }) => {
       const writeText = clipboard.writeText;

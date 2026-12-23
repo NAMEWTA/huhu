@@ -42,20 +42,31 @@ export function SessionBrowser({
   const [expanded, setExpanded] = useState(false);
   const attention = status === "action";
   const filtered = !!(machine || attention);
-  const caption = [attention && "待处理", machines.find(({ id }) => id === machine)?.name].filter(Boolean).join(" · ") || "筛选";
+  const caption =
+    [attention && "待处理", machines.find(({ id }) => id === machine)?.name].filter(Boolean).join(" · ") || "筛选";
   const pending = page?.kind === "pending";
   const browsing = pending || page?.kind === "all";
   const title = pending ? "需要处理" : "全部会话";
   const inboxMachine = page?.kind === "inbox" ? machines.find(({ id }) => id === page.machine.id) : undefined;
   const inboxState = inboxMachine?.state ?? "disconnected";
-  const inboxGroups = page?.kind === "inbox" ? directories.filter(({ machineId }) => (machineId ?? "local") === page.machine.id).map((directory) => ({ directory, rows: agents.filter(({ spaceId }) => spaceId === directory.id) })) : [];
+  const inboxGroups =
+    page?.kind === "inbox"
+      ? directories
+          .filter(({ machineId }) => (machineId ?? "local") === page.machine.id)
+          .map((directory) => ({ directory, rows: agents.filter(({ spaceId }) => spaceId === directory.id) }))
+      : [];
   const inboxCount = inboxGroups.reduce((count, { rows }) => count + rows.length, 0);
   useEffect(() => {
     if (page && focusHeading) heading.current?.focus({ preventScroll: true });
   }, [focusHeading, page]);
   const ownerNames = new Map(spaces.map(({ id, name }) => [id, name]));
   const grouped = (machine: string) =>
-    sessionGroups(agents, ownerNames, { query, machine, attention: pending || attention, grouping: grouping === "space" ? "space" : "priority" }, (provider) => agentById(provider)?.displayName ?? provider);
+    sessionGroups(
+      agents,
+      ownerNames,
+      { query, machine, attention: pending || attention, grouping: grouping === "space" ? "space" : "priority" },
+      (provider) => agentById(provider)?.displayName ?? provider,
+    );
   const groups: ReturnType<typeof sessionGroups> = !browsing
     ? []
     : grouping === "machine"
@@ -63,7 +74,16 @@ export function SessionBrowser({
           .filter(({ id }) => !machine || id === machine)
           .flatMap(({ id, name }) => {
             const items = grouped(id);
-            return items.length ? [{ key: id, title: name, count: items.reduce((sum, item) => sum + item.count, 0), branches: items.flatMap((item) => item.branches) }] : [];
+            return items.length
+              ? [
+                  {
+                    key: id,
+                    title: name,
+                    count: items.reduce((sum, item) => sum + item.count, 0),
+                    branches: items.flatMap((item) => item.branches),
+                  },
+                ]
+              : [];
           })
       : grouped(machine);
   const total = groups.reduce((count, group) => count + group.count, 0);
@@ -88,7 +108,15 @@ export function SessionBrowser({
               <div className="homecli-session-toolbar">
                 <label className="homecli-session-search">
                   <Search aria-hidden size={16} />
-                  <EntryInput ref={search} type="search" name="search" aria-label="搜索会话名称、目录或终端地址" placeholder="搜索会话" value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
+                  <EntryInput
+                    ref={search}
+                    type="search"
+                    name="search"
+                    aria-label="搜索会话名称、目录或终端地址"
+                    placeholder="搜索会话"
+                    value={query}
+                    onChange={(event) => setQuery(event.currentTarget.value)}
+                  />
                 </label>
                 <div className="homecli-session-controls">
                   <Button
@@ -106,9 +134,27 @@ export function SessionBrowser({
                   </Button>
                   <fieldset className="homecli-session-grouping">
                     <legend className="homecli-session-sr-only">会话分组方式</legend>
-                    <RadioChoice name={`${id}-group`} value="priority" label="优先级" selected={grouping} onSelect={setGrouping} />
-                    <RadioChoice name={`${id}-group`} value="machine" label="机器" selected={grouping} onSelect={setGrouping} />
-                    <RadioChoice name={`${id}-group`} value="space" label="Space" selected={grouping} onSelect={setGrouping} />
+                    <RadioChoice
+                      name={`${id}-group`}
+                      value="priority"
+                      label="优先级"
+                      selected={grouping}
+                      onSelect={setGrouping}
+                    />
+                    <RadioChoice
+                      name={`${id}-group`}
+                      value="machine"
+                      label="机器"
+                      selected={grouping}
+                      onSelect={setGrouping}
+                    />
+                    <RadioChoice
+                      name={`${id}-group`}
+                      value="space"
+                      label="Space"
+                      selected={grouping}
+                      onSelect={setGrouping}
+                    />
                   </fieldset>
                 </div>
               </div>
@@ -116,14 +162,33 @@ export function SessionBrowser({
                 {!pending && (
                   <fieldset>
                     <legend>状态</legend>
-                    <RadioChoice name={`${id}-status`} label="全部" value="all" selected={status} onSelect={setStatus} />
-                    <RadioChoice name={`${id}-status`} label="待处理" value="action" selected={status} onSelect={setStatus} />
+                    <RadioChoice
+                      name={`${id}-status`}
+                      label="全部"
+                      value="all"
+                      selected={status}
+                      onSelect={setStatus}
+                    />
+                    <RadioChoice
+                      name={`${id}-status`}
+                      label="待处理"
+                      value="action"
+                      selected={status}
+                      onSelect={setStatus}
+                    />
                   </fieldset>
                 )}
                 <fieldset>
                   <legend>机器</legend>
                   {[{ id: "", name: "全部" }, ...machines].map((item) => (
-                    <RadioChoice key={item.id} name={`${id}-machine`} label={item.name} value={item.id} selected={machine} onSelect={setMachine} />
+                    <RadioChoice
+                      key={item.id}
+                      name={`${id}-machine`}
+                      label={item.name}
+                      value={item.id}
+                      selected={machine}
+                      onSelect={setMachine}
+                    />
                   ))}
                 </fieldset>
                 <Button
@@ -150,7 +215,15 @@ export function SessionBrowser({
                   </h3>
                   <ul className="homecli-tools-tree">
                     {branches.map((node) => (
-                      <AgentRow key={node.agent.id} node={node} selected={null} spaces={spaces} onOpen={onOpen} address showScope={grouping === "priority"} />
+                      <AgentRow
+                        key={node.agent.id}
+                        node={node}
+                        selected={null}
+                        spaces={spaces}
+                        onOpen={onOpen}
+                        address
+                        showScope={grouping === "priority"}
+                      />
                     ))}
                   </ul>
                 </section>
@@ -186,7 +259,11 @@ export function SessionBrowser({
                 {page.machine.id === "local" ? <Monitor aria-hidden size={14} /> : <Server aria-hidden size={14} />}
                 {page.machine.name} <span aria-hidden>/</span> 外部发现
               </p>
-              <span className="homecli-machine-summary-state homecli-machine-connection" role="status" data-state={inboxState}>
+              <span
+                className="homecli-machine-summary-state homecli-machine-connection"
+                role="status"
+                data-state={inboxState}
+              >
                 <span className="homecli-machine-dot" aria-hidden />
                 <span>{machineStateLabel[inboxState] ?? "未连接"}</span>
               </span>
@@ -204,17 +281,30 @@ export function SessionBrowser({
                 </h3>
                 <ul className="homecli-tools-tree">
                   {agentBranches(rows, false).map((node) => (
-                    <AgentRow key={node.agent.id} node={node} selected={null} spaces={[]} onOpen={onOpen} address showScope={false} showProgram />
+                    <AgentRow
+                      key={node.agent.id}
+                      node={node}
+                      selected={null}
+                      spaces={[]}
+                      onOpen={onOpen}
+                      address
+                      showScope={false}
+                      showProgram
+                    />
                   ))}
                 </ul>
               </section>
             ))}
-            {!inboxGroups.length && <EmptyState icon={Inbox} title="未归类已清空" hint="新的外部终端会在核对归属后出现。" />}
+            {!inboxGroups.length && (
+              <EmptyState icon={Inbox} title="未归类已清空" hint="新的外部终端会在核对归属后出现。" />
+            )}
             <footer className="homecli-inbox-summary">
               <Cable aria-hidden size={14} />
               <span>机器 · {page.machine.name}</span>
               <span aria-hidden>／</span>
-              <span>{inboxState === "connected" ? `${inboxCount} 个活跃会话` : `${inboxCount} 个上次可见 · 待核对`}</span>
+              <span>
+                {inboxState === "connected" ? `${inboxCount} 个活跃会话` : `${inboxCount} 个上次可见 · 待核对`}
+              </span>
               <span>当前资料库</span>
             </footer>
           </div>

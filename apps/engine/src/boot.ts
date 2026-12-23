@@ -32,7 +32,18 @@ import {
   type PublicHostStartMode,
 } from "@huhu/kernel";
 import type { PrivateMailAttachmentRequest, SelectDraftAttachmentResult } from "@huhu/plugin-mail/desktop-attachments";
-import { directoryInstance, endpointRootBinding, loadDeviceDispatchBudget, readEngineEndpoint, type SystemTrashPort, Vault, type VaultIndex, type DeviceDispatchBudget, type EngineEndpointRecord, type EngineMode } from "@huhu/vault";
+import {
+  directoryInstance,
+  endpointRootBinding,
+  loadDeviceDispatchBudget,
+  readEngineEndpoint,
+  type SystemTrashPort,
+  Vault,
+  type VaultIndex,
+  type DeviceDispatchBudget,
+  type EngineEndpointRecord,
+  type EngineMode,
+} from "@huhu/vault";
 import * as mail from "@huhu/plugin-mail/engine";
 import * as notes from "@huhu/plugin-notes/engine";
 import * as ssh from "@huhu/plugin-ssh/engine";
@@ -85,7 +96,10 @@ export interface RunningEngine {
   /** 仅供 Engine 进程内受信模块和验证入口使用。 */
   moduleCredentialHost?: ModuleCredentialHost;
   publicHost: ReturnType<typeof createEnginePublicHost>["host"];
-  addMailDraftAttachment(request: PrivateMailAttachmentRequest, signal: AbortSignal): Promise<SelectDraftAttachmentResult>;
+  addMailDraftAttachment(
+    request: PrivateMailAttachmentRequest,
+    signal: AbortSignal,
+  ): Promise<SelectDraftAttachmentResult>;
   /** 按顺序关闭：拒绝新写 → 通知客户端 → 停服务 → 释放锁 → 删除端点描述。 */
   shutdown(): Promise<void>;
 }
@@ -144,15 +158,25 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
   }
 }
 
-async function startEngine(opts: BootOptions, defer: (fn: Cleanup) => void, onStop: (fn: () => void) => void, shutdown: () => Promise<void>): Promise<RunningEngine> {
+async function startEngine(
+  opts: BootOptions,
+  defer: (fn: Cleanup) => void,
+  onStop: (fn: () => void) => void,
+  shutdown: () => Promise<void>,
+): Promise<RunningEngine> {
   const registry = new CapabilityRegistry();
   for (const entry of builtinEnginePlugins) registry.declareDescriptors(entry.meta.id, entry.capabilities);
 
-  const vault = await Vault.open(opts.vaultPath, { ...(opts.create !== undefined ? { create: opts.create } : {}), ...(opts.readOnly !== undefined ? { readOnly: opts.readOnly } : {}) });
+  const vault = await Vault.open(opts.vaultPath, {
+    ...(opts.create !== undefined ? { create: opts.create } : {}),
+    ...(opts.readOnly !== undefined ? { readOnly: opts.readOnly } : {}),
+  });
   defer(() => vault.close());
   opts.signal?.throwIfAborted();
   const credentialRoot = opts.moduleCredentialRoot ?? opts.desktopUserData;
-  const moduleCredentialHost = credentialRoot ? createModuleCredentialHost(vault, credentialRoot, opts.moduleCredentialProtection) : undefined;
+  const moduleCredentialHost = credentialRoot
+    ? createModuleCredentialHost(vault, credentialRoot, opts.moduleCredentialProtection)
+    : undefined;
   const runtime = vault.runtimeDir;
   let activeOperations = 0;
   let lastOperationEnd = 0;
@@ -175,8 +199,22 @@ async function startEngine(opts: BootOptions, defer: (fn: Cleanup) => void, onSt
   let server: RunningServer;
   const gatewayTokens = new GatewayTokens(path.join(vault.stateDir, "gateways.json"), tokens);
   const mcpListener = new LocalMcpListener(vault, gatewayTokens);
-  const dispatchBudget: DeviceDispatchBudget | undefined = !vault.readOnly && process.getuid ? loadDeviceDispatchBudget(vault.root) : undefined;
-  const { index, events, operations, repo, watcher, cordisRoot, facade, getService, dispatcherRef, syncSkills, settleSkills, skillProblems } = await startVaultRuntime(vault, registry, taskMcp, opts, defer, onStop);
+  const dispatchBudget: DeviceDispatchBudget | undefined =
+    !vault.readOnly && process.getuid ? loadDeviceDispatchBudget(vault.root) : undefined;
+  const {
+    index,
+    events,
+    operations,
+    repo,
+    watcher,
+    cordisRoot,
+    facade,
+    getService,
+    dispatcherRef,
+    syncSkills,
+    settleSkills,
+    skillProblems,
+  } = await startVaultRuntime(vault, registry, taskMcp, opts, defer, onStop);
   const knowledgeWriter = new notes.KnowledgeWriter(vault.files, operations);
   registerPackageHooks(
     registry,
@@ -222,13 +260,15 @@ async function startEngine(opts: BootOptions, defer: (fn: Cleanup) => void, onSt
   const notifications = new NotificationStore(
     path.join(vault.stateDir, "notifications.ndjson"),
     () => new Date(),
-    ({ id, title, module, occurrence }) => events.publish("notification.created", { id, title, module, ...(occurrence && { occurrence }) }),
+    ({ id, title, module, occurrence }) =>
+      events.publish("notification.created", { id, title, module, ...(occurrence && { occurrence }) }),
   );
   const home = new HomeStore({
     dir: path.join(vault.stateDir, "home"),
     now: () => new Date(),
     zone: settingsZone,
-    deadlineAvailable: () => !vault.readOnly && plugins.isEnabled("automations") && getService<boolean>("focusDeadlines") === true,
+    deadlineAvailable: () =>
+      !vault.readOnly && plugins.isEnabled("automations") && getService<boolean>("focusDeadlines") === true,
     focusChanged: () => events.publish("entity.changed", { kind: "home-focus", id: "focus", op: "updated" }),
   });
   context = {
@@ -273,7 +313,11 @@ async function startEngine(opts: BootOptions, defer: (fn: Cleanup) => void, onSt
   registerHomeSummary(registry, vault, index, plugins, dispatcherRef);
   const eventLog = registerBootHealth(context, repo, index, watcher, skillProblems);
   registerNotificationAndSettings(registry, notifications, settingsFile, (zoneChanged) => {
-    events.publish("entity.changed", { kind: "settings", id: zoneChanged ? "date-time-zone" : "settings", op: "updated" });
+    events.publish("entity.changed", {
+      kind: "settings",
+      id: zoneChanged ? "date-time-zone" : "settings",
+      op: "updated",
+    });
   });
   registerHomeWidgets(registry, home, vault, events);
   gateway = registerGateway(context, events, preferences);
@@ -310,7 +354,8 @@ async function startEngine(opts: BootOptions, defer: (fn: Cleanup) => void, onSt
     activateOnDemand: (id) => plugins.activateOnDemand(id),
     toolAccess: () => exposure.snapshot(),
     sshManagementHostIds: () => ssh.savedSshHostIds(vault.files),
-    grantedPermissions: (id) => (plugins.originOf(id) === "external" ? external.grantsOf(id) : plugins.permissionsOf(id)),
+    grantedPermissions: (id) =>
+      plugins.originOf(id) === "external" ? external.grantsOf(id) : plugins.permissionsOf(id),
     pluginOrigin: (id) => plugins.originOf(id),
   });
   dispatcherRef.current = real;
@@ -350,7 +395,8 @@ async function startEngine(opts: BootOptions, defer: (fn: Cleanup) => void, onSt
     const temp = `${descriptorPath}.${randomUUID()}.tmp`;
     defer(settleSkills);
     try {
-      if (lifecycle) defer(await startLocalControl(descriptor, rendererToken, lifecycle.requestStop, syncSkills, publicAccess));
+      if (lifecycle)
+        defer(await startLocalControl(descriptor, rendererToken, lifecycle.requestStop, syncSkills, publicAccess));
       opts.signal?.throwIfAborted();
       await publicAccess.host.start(opts.publicHost?.mode ?? "optional", opts.publicHost?.overrides);
       opts.signal?.throwIfAborted();
@@ -380,8 +426,13 @@ async function startEngine(opts: BootOptions, defer: (fn: Cleanup) => void, onSt
     lastLongOperationActivity: () => (activeOperations > 0 ? Date.now() : lastOperationEnd),
     ...(moduleCredentialHost ? { moduleCredentialHost } : {}),
     addMailDraftAttachment: (request, signal) => {
-      if (request.vaultId !== vault.id || vault.readOnly) return Promise.resolve({ status: "failed", reason: "unavailable" });
-      return addDesktopMailAttachment(getService<mail.MailDraftAttachments>(mail.MAIL_DRAFT_ATTACHMENTS_SERVICE), request, AbortSignal.any([signal, attachmentLifetime.signal]));
+      if (request.vaultId !== vault.id || vault.readOnly)
+        return Promise.resolve({ status: "failed", reason: "unavailable" });
+      return addDesktopMailAttachment(
+        getService<mail.MailDraftAttachments>(mail.MAIL_DRAFT_ATTACHMENTS_SERVICE),
+        request,
+        AbortSignal.any([signal, attachmentLifetime.signal]),
+      );
     },
     shutdown,
   };

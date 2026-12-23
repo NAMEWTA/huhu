@@ -26,20 +26,33 @@ export function scorePath(path: string, query: string): number | null {
 }
 
 /** 来自 vault.indexEntries：文件 + 文件夹。只有 Vault 内的路径可选；`.huhu/` 等内部目录不出现（档案记录与附件除外）。 */
-export function buildCandidates(tree: readonly { path: string; type: "file" | "dir"; mtimeMs?: number }[]): ResourceCandidate[] {
+export function buildCandidates(
+  tree: readonly { path: string; type: "file" | "dir"; mtimeMs?: number }[],
+): ResourceCandidate[] {
   const out: ResourceCandidate[] = [];
   for (const e of tree) {
     if (e.path === ".huhu" || (e.path.startsWith(".huhu/") && (archiveSegments(e.path)?.length ?? 0) < 2)) continue; // 内部目录不是用户资料（档案记录及其附件可引用）
-    out.push({ kind: e.type === "dir" ? "folder" : "file", path: e.path, label: basename(e.path), ...(e.mtimeMs !== undefined ? { mtimeMs: e.mtimeMs } : {}) });
+    out.push({
+      kind: e.type === "dir" ? "folder" : "file",
+      path: e.path,
+      label: basename(e.path),
+      ...(e.mtimeMs !== undefined ? { mtimeMs: e.mtimeMs } : {}),
+    });
   }
   return out.sort((a, b) => a.path.localeCompare(b.path) || a.kind.localeCompare(b.kind));
 }
 
-export function searchCandidates(candidates: readonly ResourceCandidate[], query: string, limit = 50): ResourceCandidate[] {
+export function searchCandidates(
+  candidates: readonly ResourceCandidate[],
+  query: string,
+  limit = 50,
+): ResourceCandidate[] {
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (terms.length === 0) {
     // 空输入：最近修改的 20 项
-    return [...candidates].sort((a, b) => (b.mtimeMs ?? 0) - (a.mtimeMs ?? 0) || a.path.localeCompare(b.path)).slice(0, Math.min(20, limit));
+    return [...candidates]
+      .sort((a, b) => (b.mtimeMs ?? 0) - (a.mtimeMs ?? 0) || a.path.localeCompare(b.path))
+      .slice(0, Math.min(20, limit));
   }
   return candidates
     .map((c) => {

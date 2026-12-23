@@ -29,7 +29,9 @@ test("editor Escape uses the nearest dialog's cancel policy before changing bloc
   });
   try {
     editor.commands.setTextSelection(2);
-    editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", keyCode: 27, bubbles: true, cancelable: true }));
+    editor.view.dom.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", keyCode: 27, bubbles: true, cancelable: true }),
+    );
     expect(events).toEqual([dialog]);
     expect(dialog.open).toBe(true);
     expect(editor.state.selection).not.toBeInstanceOf(NodeSelection);

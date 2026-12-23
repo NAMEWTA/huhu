@@ -58,7 +58,21 @@ export function notifyExplorerChanged(): void {
   emitDocumentsChanged(["files"]);
 }
 
-export function OkExplorer({ newNotePrefix, treeCommand, deps, visibleFilePaths, folderCount, onOpen, onDelete, onHide, locale = "en", refreshToken = 0, mode = "light", activePath = null, menuItems }: OkExplorerProps) {
+export function OkExplorer({
+  newNotePrefix,
+  treeCommand,
+  deps,
+  visibleFilePaths,
+  folderCount,
+  onOpen,
+  onDelete,
+  onHide,
+  locale = "en",
+  refreshToken = 0,
+  mode = "light",
+  activePath = null,
+  menuItems,
+}: OkExplorerProps) {
   const [ready, setReady] = useState(() => i18n.locale === locale);
   const known = useMemo(() => new Set<string>(), [deps]);
   const restricted = useMemo(() => new Set<string>(), [deps]);
@@ -116,11 +130,16 @@ export function OkExplorer({ newNotePrefix, treeCommand, deps, visibleFilePaths,
       activeTarget: !activePath
         ? null
         : /\.(md|mdx)$/i.test(activePath)
-          ? { kind: "doc", target: activePath.replace(/\.(md|mdx)$/i, ""), docName: activePath.replace(/\.(md|mdx)$/i, "") }
+          ? {
+              kind: "doc",
+              target: activePath.replace(/\.(md|mdx)$/i, ""),
+              docName: activePath.replace(/\.(md|mdx)$/i, ""),
+            }
           : { kind: "asset", target: activePath, assetPath: activePath, mediaKind: null },
       openTarget: (t: { kind: string; docName?: string; folderPath?: string; assetPath?: string }) => {
         // 'large-file'：OK 对超过 512 KiB 的文档不进编辑器；Huhu 由查看器分派（viewers/dispatch.ts）决定上限，源码优先打开大笔记（P-S3-01）
-        if (t.kind === "doc" || t.kind === "folder-index" || t.kind === "large-file") openFile("file", resolveDocPath(t.docName ?? "", known));
+        if (t.kind === "doc" || t.kind === "folder-index" || t.kind === "large-file")
+          openFile("file", resolveDocPath(t.docName ?? "", known));
         else if (t.kind === "folder") onOpen({ kind: "folder", path: t.folderPath ?? "" });
         else if (t.kind === "asset") openFile("asset", t.assetPath ?? "");
       },
@@ -139,8 +158,19 @@ export function OkExplorer({ newNotePrefix, treeCommand, deps, visibleFilePaths,
                   <PageListProvider>
                     <ExternalHandoffGateProvider>
                       <SidebarProvider style={{ minHeight: 0, height: "100%", flex: 1 }}>
-                        <div className="ok-root ok-explorer-root" lang={locale} data-testid="ok-explorer" style={{ display: "flex", flexDirection: "column", height: "100%", width: "100%" }}>
-                          <FileTree newNotePrefix={newNotePrefix} treeCommand={treeCommand} visibleFilePaths={visibleFilePaths} requestSystemDelete={onDelete} folderCount={folderCount} />
+                        <div
+                          className="ok-root ok-explorer-root"
+                          lang={locale}
+                          data-testid="ok-explorer"
+                          style={{ display: "flex", flexDirection: "column", height: "100%", width: "100%" }}
+                        >
+                          <FileTree
+                            newNotePrefix={newNotePrefix}
+                            treeCommand={treeCommand}
+                            visibleFilePaths={visibleFilePaths}
+                            requestSystemDelete={onDelete}
+                            folderCount={folderCount}
+                          />
                         </div>
                       </SidebarProvider>
                     </ExternalHandoffGateProvider>

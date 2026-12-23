@@ -11,7 +11,8 @@ interface LocalHostServices {
 }
 
 async function readInput(req: IncomingMessage): Promise<unknown> {
-  if (req.headers["content-type"]?.split(";")[0]?.trim() !== "application/json") throw errors.invalidInput("本机管理请求需要 JSON");
+  if (req.headers["content-type"]?.split(";")[0]?.trim() !== "application/json")
+    throw errors.invalidInput("本机管理请求需要 JSON");
   const chunks: Buffer[] = [];
   let length = 0;
   for await (const chunk of req) {
@@ -51,7 +52,13 @@ async function manageHost(req: IncomingMessage, { host, keys }: LocalHostService
   return undefined;
 }
 
-export async function startLocalControl(endpoint: EngineEndpointRecord, rendererToken: string, stop: () => void, syncSkills: () => Promise<void>, management?: LocalHostServices): Promise<() => Promise<void>> {
+export async function startLocalControl(
+  endpoint: EngineEndpointRecord,
+  rendererToken: string,
+  stop: () => void,
+  syncSkills: () => Promise<void>,
+  management?: LocalHostServices,
+): Promise<() => Promise<void>> {
   const socket = engineControlSocket(endpoint.rootBinding, true);
   // The Vault writer lock is already held. Remove a leftover socket from a dead writer.
   rmSync(socket, { force: true });
@@ -61,7 +68,9 @@ export async function startLocalControl(endpoint: EngineEndpointRecord, renderer
   const server = createServer(async (req, res) => {
     res.setHeader("cache-control", "no-store");
     const fail = (status: number, error: HuhuError) => {
-      res.writeHead(status, { "content-type": "application/json", connection: "close" }).end(JSON.stringify({ ok: false, error: error.toJSON() }));
+      res
+        .writeHead(status, { "content-type": "application/json", connection: "close" })
+        .end(JSON.stringify({ ok: false, error: error.toJSON() }));
     };
     const supplied = Buffer.from(req.headers.authorization ?? "");
     if (authorized.length !== supplied.length || !timingSafeEqual(authorized, supplied)) {
@@ -83,9 +92,15 @@ export async function startLocalControl(endpoint: EngineEndpointRecord, renderer
       try {
         const result = await manageHost(req, management);
         if (result === undefined) fail(404, errors.notFound("本机管理入口"));
-        else res.writeHead(200, { "content-type": "application/json", connection: "close" }).end(JSON.stringify({ status, result }));
+        else
+          res
+            .writeHead(200, { "content-type": "application/json", connection: "close" })
+            .end(JSON.stringify({ status, result }));
       } catch (error) {
-        const failure = error instanceof HuhuError ? error : new HuhuError("INTERNAL", "本机管理请求失败", { retryable: false, details: { outcome: "unknown" } });
+        const failure =
+          error instanceof HuhuError
+            ? error
+            : new HuhuError("INTERNAL", "本机管理请求失败", { retryable: false, details: { outcome: "unknown" } });
         fail(failure.code === "INVALID_INPUT" ? 400 : 409, failure);
       }
       return;

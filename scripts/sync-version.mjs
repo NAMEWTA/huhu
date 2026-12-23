@@ -15,9 +15,19 @@ if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)) {
   process.exit(1);
 }
 
-const files = execFileSync("git", ["ls-files", "--", "**/package.json", "package.json"], { cwd: root, encoding: "utf8" })
+const files = execFileSync("git", ["ls-files", "--", "**/package.json", "package.json"], {
+  cwd: root,
+  encoding: "utf8",
+})
   .split("\n")
-  .filter((f) => f && !f.includes("node_modules") && !f.startsWith("vendor/") && !f.startsWith("temp/") && !f.startsWith(".agents/"));
+  .filter(
+    (f) =>
+      f &&
+      !f.includes("node_modules") &&
+      !f.startsWith("vendor/") &&
+      !f.startsWith("temp/") &&
+      !f.startsWith(".agents/"),
+  );
 const drift = [];
 for (const rel of files) {
   const abs = path.join(root, rel);
@@ -28,7 +38,9 @@ for (const rel of files) {
   if (!check) writeFileSync(abs, text.replace(/("version"\s*:\s*")[^"]*(")/, `$1${version}$2`));
 }
 // 内置插件清单的 version 与应用版本一致
-for (const rel of execFileSync("git", ["ls-files", "--", "plugins/*/huhu-plugin.json"], { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean)) {
+for (const rel of execFileSync("git", ["ls-files", "--", "plugins/*/huhu-plugin.json"], { cwd: root, encoding: "utf8" })
+  .split("\n")
+  .filter(Boolean)) {
   const abs = path.join(root, rel);
   const text = readFileSync(abs, "utf8");
   const m = JSON.parse(text);
@@ -46,7 +58,9 @@ if (cliNext !== cliText) {
 }
 
 if (check && drift.length > 0) {
-  console.error(`版本号与根 package.json（${version}）不一致，请运行 node scripts/sync-version.mjs：\n  ${drift.join("\n  ")}`);
+  console.error(
+    `版本号与根 package.json（${version}）不一致，请运行 node scripts/sync-version.mjs：\n  ${drift.join("\n  ")}`,
+  );
   process.exit(1);
 }
 console.log(drift.length === 0 ? `版本号一致：${version}` : `已同步到 ${version}：${drift.length} 处`);

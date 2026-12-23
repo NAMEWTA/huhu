@@ -13,7 +13,13 @@ import type { SshManager } from "./manager.js";
 import { ReadOutputFields } from "./public-jobs.js";
 import { assertSshManagement, externalSshOwner, readBoundRoute } from "./public-resources.js";
 
-const capability = { plugin: "ssh", desktopOnly: true, exposable: true, defaultExposed: false, resourceGuarded: "ssh.hosts" } as const;
+const capability = {
+  plugin: "ssh",
+  desktopOnly: true,
+  exposable: true,
+  defaultExposed: false,
+  resourceGuarded: "ssh.hosts",
+} as const;
 const target = z.strictObject({ id: z.uuidv4() });
 const state = z.strictObject({ status: ConnectionStatus, shellId: z.string().optional() }).nullable();
 const applied = z.strictObject({ applied: z.boolean() });
@@ -144,7 +150,10 @@ export function registerQuickConnections(api: HuhuApi, manager: SshManager) {
       const shellId = manager.quickStatus(session.managerId)?.shellId;
       if (!shellId) throw new HuhuError("SSH_DISCONNECTED", "当前临时终端尚未就绪");
       const output = new ExecOutput();
-      const attachment = manager.attachShell(shellId, { onData: (bytes) => output.append(bytes), onEnd: () => output.finish() });
+      const attachment = manager.attachShell(shellId, {
+        onData: (bytes) => output.append(bytes),
+        onEnd: () => output.finish(),
+      });
       if (!attachment) throw new HuhuError("SSH_DISCONNECTED", "当前临时终端已关闭");
       session.stream = { output, detach: attachment.detach };
     }
@@ -155,10 +164,15 @@ export function registerQuickConnections(api: HuhuApi, manager: SshManager) {
     bindCapability(descriptors.quickConnectionStart, (context, input) => {
       const { id, endpoint, password, authKind, jumpHostIds, routeDisabled, jumpRouteRevision } = input;
       const address = parseQuickEndpoint(endpoint);
-      if (!address || (address.host.includes(":") && isIP(address.host) !== 6)) throw errors.invalidInput("请输入 user@host[:port] 格式的 SSH 目标");
+      if (!address || (address.host.includes(":") && isIP(address.host) !== 6))
+        throw errors.invalidInput("请输入 user@host[:port] 格式的 SSH 目标");
       if (authKind === "agent" && password) throw errors.invalidInput("密码仅适用于密码认证");
       context.signal.throwIfAborted();
-      const options = { authKind, ...(jumpHostIds && { jumpHostIds }), ...(routeDisabled !== undefined && { routeDisabled }) };
+      const options = {
+        authKind,
+        ...(jumpHostIds && { jumpHostIds }),
+        ...(routeDisabled !== undefined && { routeDisabled }),
+      };
       if (context.caller === "desktop") return manager.startQuick(id, address, password, options);
       assertSshManagement(context);
       const owner = key(context, id);
@@ -166,7 +180,8 @@ export function registerQuickConnections(api: HuhuApi, manager: SshManager) {
       const jump = jumpHostIds?.[0];
       if (jump && !jumpRouteRevision) throw errors.invalidInput("临时路由需要跳板的原修订");
       const checkRoute = () => {
-        if (jump && jumpRouteRevision) readBoundRoute(api.vault.files, context, { hostId: jump, routeRevision: jumpRouteRevision });
+        if (jump && jumpRouteRevision)
+          readBoundRoute(api.vault.files, context, { hostId: jump, routeRevision: jumpRouteRevision });
       };
       checkRoute();
       const digest = createHmac("sha256", seal).update(JSON.stringify(input)).digest("hex");
@@ -178,7 +193,8 @@ export function registerQuickConnections(api: HuhuApi, manager: SshManager) {
       const now = Date.now();
       for (const [id, expires] of retired) if (expires <= now) retired.delete(id);
       if (retired.has(owner)) throw errors.notFound("该临时连接已结束");
-      if (sessions.size >= 16 || sessions.size + retired.size >= 256) throw errors.invalidInput("当前临时连接数量已达上限");
+      if (sessions.size >= 16 || sessions.size + retired.size >= 256)
+        throw errors.invalidInput("当前临时连接数量已达上限");
       const managerId = randomUUID();
       const { hostId } = manager.startQuick(managerId, address, password, options);
       const session: Session = {
@@ -203,7 +219,11 @@ export function registerQuickConnections(api: HuhuApi, manager: SshManager) {
       return { hostId };
     }),
   );
-  api.defineCapability(bindCapability(descriptors.quickConnectionStatus, (context, { id }) => manager.quickStatus(context.caller === "desktop" ? id : require(context, id).managerId)));
+  api.defineCapability(
+    bindCapability(descriptors.quickConnectionStatus, (context, { id }) =>
+      manager.quickStatus(context.caller === "desktop" ? id : require(context, id).managerId),
+    ),
+  );
   api.defineCapability(
     bindCapability(descriptors.quickConnectionClose, (context, { id }) => {
       if (context.caller === "desktop") return { closed: manager.closeQuick(id) };
@@ -216,14 +236,21 @@ export function registerQuickConnections(api: HuhuApi, manager: SshManager) {
     bindCapability(descriptors.quickConnectionTrust, (context, { id, hop, promptId, fingerprint, accept }) => {
       const session = require(context, id);
       const status = manager.quickStatus(session.managerId)?.status;
-      if (status?.state !== "waiting" || status.prompt.promptId !== promptId || status.prompt.hop !== hop || status.prompt.fingerprint !== fingerprint) return { applied: false };
+      if (
+        status?.state !== "waiting" ||
+        status.prompt.promptId !== promptId ||
+        status.prompt.hop !== hop ||
+        status.prompt.fingerprint !== fingerprint
+      )
+        return { applied: false };
       return { applied: manager.decide(status.attemptId, hop, accept, promptId, false) };
     }),
   );
   api.defineCapability(
     bindCapability(descriptors.quickConnectionAnswer, (context, { id, hop, promptId, answers, cancel }) => {
       const status = manager.quickStatus(require(context, id).managerId)?.status;
-      if (status?.state !== "auth-waiting" || status.authPrompt.promptId !== promptId || status.authPrompt.hop !== hop) return { applied: false };
+      if (status?.state !== "auth-waiting" || status.authPrompt.promptId !== promptId || status.authPrompt.hop !== hop)
+        return { applied: false };
       return { applied: manager.decideAuthentication(status.attemptId, hop, promptId, answers, cancel) };
     }),
   );
@@ -254,7 +281,13 @@ export function registerQuickConnections(api: HuhuApi, manager: SshManager) {
     }),
   );
   api.events.subscribe((event) => {
-    if (event.type !== "entity.changed" || !("kind" in event.payload) || typeof event.payload.kind !== "string" || !["tool-access", "ssh-host", "ssh-outbound-proxy"].includes(event.payload.kind)) return;
+    if (
+      event.type !== "entity.changed" ||
+      !("kind" in event.payload) ||
+      typeof event.payload.kind !== "string" ||
+      !["tool-access", "ssh-host", "ssh-outbound-proxy"].includes(event.payload.kind)
+    )
+      return;
     for (const [owner, session] of sessions) {
       if (!session.authorized()) close(owner, session);
     }

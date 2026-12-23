@@ -28,7 +28,10 @@ export const AUTOMATION_OCCURRENCE_NAVIGATION = "huhu:automation-occurrence-navi
 export function readAutomationOccurrenceLink(vaultId: string): PlanOccurrenceLink | null {
   const params = new URLSearchParams(window.location.search);
   if (params.get("occurrence-vault") !== vaultId) return null;
-  const link = PlanOccurrenceLinkSchema.safeParse({ planId: params.get("occurrence-plan"), occurrenceId: params.get("occurrence-id") });
+  const link = PlanOccurrenceLinkSchema.safeParse({
+    planId: params.get("occurrence-plan"),
+    occurrenceId: params.get("occurrence-id"),
+  });
   return link.success ? link.data : null;
 }
 

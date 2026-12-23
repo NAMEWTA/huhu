@@ -35,7 +35,11 @@ test("Q3 真实 HTTP 读取标题，超过字节限制或截止时间即回退",
       });
     const success = await request("/html");
     expect(success.ok).toBe(true);
-    if (success.ok) expect(extractHtmlMetadata(new TextDecoder().decode(success.body))).toMatchObject({ title: "预览标题", description: "页面摘要" });
+    if (success.ok)
+      expect(extractHtmlMetadata(new TextDecoder().decode(success.body))).toMatchObject({
+        title: "预览标题",
+        description: "页面摘要",
+      });
     await expect(request("/large")).resolves.toEqual({ ok: false, reason: "oversized" });
     await expect(request("/slow", 100)).resolves.toEqual({ ok: false, reason: "timeout" });
   } finally {

@@ -44,12 +44,16 @@ function disposition(input: string): string {
     .trim();
   const filename = !leaf || leaf === "." || leaf === ".." ? "download" : leaf;
   const ascii = filename.replace(/[^a-zA-Z0-9._ -]/g, "_");
-  const utf8 = encodeURIComponent(filename).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+  const utf8 = encodeURIComponent(filename).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
   return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`;
 }
 
 function downloadContentType(value: string | undefined): string {
-  if (!value || !/^[\w!#$&^.+-]+\/[\w!#$&^.+-]+$/u.test(value) || /(?:html|xml|javascript|ecmascript)/i.test(value)) return octetStream;
+  if (!value || !/^[\w!#$&^.+-]+\/[\w!#$&^.+-]+$/u.test(value) || /(?:html|xml|javascript|ecmascript)/i.test(value))
+    return octetStream;
   return value;
 }
 
@@ -75,13 +79,21 @@ async function sendDownload(res: ServerResponse, download: AuthorizedDownload, s
   res.end(pending);
 }
 
-async function receiveUpload(req: IncomingMessage, upload: AuthorizedUpload, stagingRoot: string, signal: AbortSignal, beginCommit: () => void): Promise<unknown> {
+async function receiveUpload(
+  req: IncomingMessage,
+  upload: AuthorizedUpload,
+  stagingRoot: string,
+  signal: AbortSignal,
+  beginCommit: () => void,
+): Promise<unknown> {
   const header = req.headers["content-length"];
   const declared = header === undefined ? undefined : Number(header);
   const maxBytes = upload.expectedSize ?? upload.maxBytes;
   if (declared !== undefined) {
-    if (!Number.isSafeInteger(declared) || declared < 0 || declared > maxBytes) throw new TransferError(413, "上传超过授权大小");
-    if (upload.expectedSize !== undefined && declared !== upload.expectedSize) throw new TransferError(400, "上传大小与登记时不符");
+    if (!Number.isSafeInteger(declared) || declared < 0 || declared > maxBytes)
+      throw new TransferError(413, "上传超过授权大小");
+    if (upload.expectedSize !== undefined && declared !== upload.expectedSize)
+      throw new TransferError(400, "上传大小与登记时不符");
   }
   signal.throwIfAborted();
   const directory = await mkdtemp(path.join(stagingRoot, "transfer-"));
@@ -99,7 +111,8 @@ async function receiveUpload(req: IncomingMessage, upload: AuthorizedUpload, sta
         await file.writeFile(chunk);
       }
       signal.throwIfAborted();
-      if (!req.complete || (upload.expectedSize ?? declared ?? size) !== size) throw new TransferError(400, "上传内容未完整收到");
+      if (!req.complete || (upload.expectedSize ?? declared ?? size) !== size)
+        throw new TransferError(400, "上传内容未完整收到");
       await file.sync();
     } finally {
       await file.close();
@@ -139,7 +152,8 @@ export function createTransferHttpHandler({ handles, webSessions, stagingRoot }:
       return reply(res, 405, httpFailure(405, "方法不受支持"));
     }
     const upload = req.method === "PUT";
-    if (upload && req.headers["content-type"] !== octetStream) return reply(res, 415, httpFailure(415, "需要二进制上传内容"));
+    if (upload && req.headers["content-type"] !== octetStream)
+      return reply(res, 415, httpFailure(415, "需要二进制上传内容"));
     const claim = handles.claim(handle, upload ? "upload" : "download", session);
     if (!claim) return reply(res, 404, httpFailure(404, "传输句柄不可用"));
 
@@ -168,8 +182,18 @@ export function createTransferHttpHandler({ handles, webSessions, stagingRoot }:
       if (res.destroyed) return;
       if (res.headersSent) return void res.destroy();
       const failure = signal.aborted ? new TransferError(403, "传输授权已结束") : transferFailure(error);
-      const uncertain = committing && (signal.aborted || failure.status >= 500 || (error instanceof HuhuError && error.details?.["outcome"] === "unknown"));
-      reply(res, failure.status, upload ? uploadFailure(failure.status, failure.message, handle, uncertain ? "unknown" : "rejected") : httpFailure(failure.status, failure.message));
+      const uncertain =
+        committing &&
+        (signal.aborted ||
+          failure.status >= 500 ||
+          (error instanceof HuhuError && error.details?.["outcome"] === "unknown"));
+      reply(
+        res,
+        failure.status,
+        upload
+          ? uploadFailure(failure.status, failure.message, handle, uncertain ? "unknown" : "rejected")
+          : httpFailure(failure.status, failure.message),
+      );
     } finally {
       claim.retire();
       signal.removeEventListener("abort", cancelStream);

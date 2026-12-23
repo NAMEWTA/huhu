@@ -1,5 +1,13 @@
 import { createRequestId, host, terminalToken, useEngine } from "@huhu/workbench";
-import { Badge, Button, MobileTerminalControls, TerminalView, type TerminalConnectionState, type TerminalControl, type TerminalInput } from "@huhu/ui";
+import {
+  Badge,
+  Button,
+  MobileTerminalControls,
+  TerminalView,
+  type TerminalConnectionState,
+  type TerminalControl,
+  type TerminalInput,
+} from "@huhu/ui";
 import type { EngineEndpoint } from "@huhu/workbench";
 import { ArrowLeft, Folder } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -24,20 +32,32 @@ export type LiveTerminalSelection = {
 };
 
 /** Only the desktop may resolve an external process. The preview never selects a Space or edits its layout. */
-export function AgentPreviewTerminal({ agent, coreId, acknowledge, onClose }: { agent: WorkbenchAgent; coreId: string; acknowledge(id: string, completedAt: number): void; onClose(): void }) {
+export function AgentPreviewTerminal({
+  agent,
+  coreId,
+  acknowledge,
+  onClose,
+}: {
+  agent: WorkbenchAgent;
+  coreId: string;
+  acknowledge(id: string, completedAt: number): void;
+  onClose(): void;
+}) {
   const engine = useEngine();
   const [request, retry] = useState(() => createRequestId());
   const [result, setResult] = useState<{ sessionId?: string; error?: string }>({});
   useEffect(() => {
     const controller = new AbortController();
-    void engine.call<{ sessionId: string }>("homecli.sessions.attach", { agentId: agent.id }, { signal: controller.signal }).then(
-      (value) => {
-        if (!controller.signal.aborted) setResult(value);
-      },
-      (error: unknown) => {
-        if (!controller.signal.aborted) setResult({ error: error instanceof Error ? error.message : String(error) });
-      },
-    );
+    void engine
+      .call<{ sessionId: string }>("homecli.sessions.attach", { agentId: agent.id }, { signal: controller.signal })
+      .then(
+        (value) => {
+          if (!controller.signal.aborted) setResult(value);
+        },
+        (error: unknown) => {
+          if (!controller.signal.aborted) setResult({ error: error instanceof Error ? error.message : String(error) });
+        },
+      );
     return () => controller.abort();
   }, [engine, agent.id, request]);
   return (
@@ -45,7 +65,14 @@ export function AgentPreviewTerminal({ agent, coreId, acknowledge, onClose }: { 
       <div className="homecli-agent-preview" data-agent-id={agent.id}>
         <LiveWorkspaceTerminal
           key={request}
-          selection={{ agent, owner: { id: agent.spaceId ?? agent.id, name: agent.title, root: agent.cwd ?? null }, request, coreId, connection: request, ...result }}
+          selection={{
+            agent,
+            owner: { id: agent.spaceId ?? agent.id, name: agent.title, root: agent.cwd ?? null },
+            request,
+            coreId,
+            connection: request,
+            ...result,
+          }}
           visible
           endpoint={engine.endpoint}
           ended={false}
@@ -108,7 +135,17 @@ export function LiveWorkspaceTerminal({
   const finished = ended || state === "ended";
   const disconnected = !finished && !invalid && (offline || state === "lost" || !!error);
   useViewedResult(sessionId, visible && state === "open" && !finished && !disconnected && !invalid);
-  const label = invalid ? "原进程已失效" : finished ? "进程已退出" : disconnected ? "待核对" : state !== "open" ? "正在附着" : control?.canInput ? "已附着 · 可交互输入" : "已附着";
+  const label = invalid
+    ? "原进程已失效"
+    : finished
+      ? "进程已退出"
+      : disconnected
+        ? "待核对"
+        : state !== "open"
+          ? "正在附着"
+          : control?.canInput
+            ? "已附着 · 可交互输入"
+            : "已附着";
   return (
     <>
       <header className="homecli-live-heading">
@@ -123,7 +160,17 @@ export function LiveWorkspaceTerminal({
         )}
         <div className="homecli-live-actions">
           <span role="status">
-            <Badge tone={state === "open" && !finished && !disconnected && !invalid ? "success" : disconnected ? "warning" : "neutral"}>{label}</Badge>
+            <Badge
+              tone={
+                state === "open" && !finished && !disconnected && !invalid
+                  ? "success"
+                  : disconnected
+                    ? "warning"
+                    : "neutral"
+              }
+            >
+              {label}
+            </Badge>
           </span>
           {onBack && (
             <Button icon={ArrowLeft} onClick={onBack}>
@@ -149,19 +196,40 @@ export function LiveWorkspaceTerminal({
         <header className="homecli-live-terminal-heading">
           <AgentIcon id={agent.provider} name={agent.title} size={14} />
           <strong>{agent.title}</strong>
-          <SessionMarker activity={finished || invalid ? "ended" : disconnected ? "unknown" : (activity ?? agentActivity(agent))} text />
+          <SessionMarker
+            activity={finished || invalid ? "ended" : disconnected ? "unknown" : (activity ?? agentActivity(agent))}
+            text
+          />
           <span className="homecli-live-address">{currentAddress ?? agent.address}</span>
           {agent.external && <Badge>外部 · 只读观察</Badge>}
         </header>
         {finished || (disconnected && (!offline || !sessionId)) || invalid ? (
           <div className="homecli-live-notice hu-callout">
-            <span>{invalid ? "原进程已失效。请从会话列表打开新的进程。" : finished ? `终端已结束，可关闭${selection.derivedId ? "或保存此目录为 Space" : ""}。` : (error ?? `与 ${agent.machine ?? "本机"} 的连接已中断。`)}</span>
+            <span>
+              {invalid
+                ? "原进程已失效。请从会话列表打开新的进程。"
+                : finished
+                  ? `终端已结束，可关闭${selection.derivedId ? "或保存此目录为 Space" : ""}。`
+                  : (error ?? `与 ${agent.machine ?? "本机"} 的连接已中断。`)}
+            </span>
             {disconnected && !offline && <Button onClick={onReconnect}>重新附着</Button>}
           </div>
         ) : null}
-        {sessionId && input && control?.canInput && state === "open" && visible && !finished && !disconnected && !invalid && (
-          <MobileTerminalControls key={sessionId} input={input} target={terminalLabel} host={new URL(endpoint.baseUrl, window.location.href).host} />
-        )}
+        {sessionId &&
+          input &&
+          control?.canInput &&
+          state === "open" &&
+          visible &&
+          !finished &&
+          !disconnected &&
+          !invalid && (
+            <MobileTerminalControls
+              key={sessionId}
+              input={input}
+              target={terminalLabel}
+              host={new URL(endpoint.baseUrl, window.location.href).host}
+            />
+          )}
         {sessionId && !invalid && (
           <TerminalView
             observe={!!agent.external || !!agent.controlled}

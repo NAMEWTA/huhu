@@ -14,7 +14,14 @@ export function isKnowledgeWikiPath(relative: string): boolean {
   return relative
     .slice(KNOWLEDGE_ROOTS.wiki.length + 1)
     .split("/")
-    .every((part) => !!part && !part.startsWith(".") && part.toLowerCase() !== "node_modules" && !part.includes("\\") && !part.includes("\0"));
+    .every(
+      (part) =>
+        !!part &&
+        !part.startsWith(".") &&
+        part.toLowerCase() !== "node_modules" &&
+        !part.includes("\\") &&
+        !part.includes("\0"),
+    );
 }
 
 const identityPattern = "[a-z]+-[a-z0-9]{5,64}";
@@ -30,7 +37,9 @@ export const KnowledgeVaultPath = z
   .max(4096)
   .refine(
     // eslint-disable-next-line no-control-regex -- Vault-relative paths cannot contain C0 control characters.
-    (value) => !/[\\:\u0000-\u001f]/u.test(value) && value.split("/").every((part) => part !== "" && part !== "." && part !== ".."),
+    (value) =>
+      !/[\\:\u0000-\u001f]/u.test(value) &&
+      value.split("/").every((part) => part !== "" && part !== "." && part !== ".."),
     "Expected a Vault-relative path",
   );
 
@@ -44,13 +53,17 @@ export const KnowledgeRefParts = z.strictObject({
 export type KnowledgeRefParts = z.infer<typeof KnowledgeRefParts>;
 
 // A ref pins one opaque revision. The fragment is a stable ID, never a line number or a path.
-const refPattern = new RegExp(`^huhu://knowledge/(${KnowledgeRefKind.options.join("|")})/(${identityPattern})\\?revision=(${revisionPattern})(?:#fragment=(${identityPattern}))?$`);
+const refPattern = new RegExp(
+  `^huhu://knowledge/(${KnowledgeRefKind.options.join("|")})/(${identityPattern})\\?revision=(${revisionPattern})(?:#fragment=(${identityPattern}))?$`,
+);
 export const KnowledgeRef = z.string().regex(refPattern).brand<"KnowledgeRef">();
 export type KnowledgeRef = z.infer<typeof KnowledgeRef>;
 
 export function encodeKnowledgeRef(parts: KnowledgeRefParts): KnowledgeRef {
   const { kind, id, revision, fragmentId } = KnowledgeRefParts.parse(parts);
-  return KnowledgeRef.parse(`huhu://knowledge/${kind}/${id}?revision=${revision}${fragmentId ? `#fragment=${fragmentId}` : ""}`);
+  return KnowledgeRef.parse(
+    `huhu://knowledge/${kind}/${id}?revision=${revision}${fragmentId ? `#fragment=${fragmentId}` : ""}`,
+  );
 }
 
 export function decodeKnowledgeRef(ref: string): KnowledgeRefParts {
@@ -69,11 +82,33 @@ export type KnowledgeScope = z.infer<typeof KnowledgeScope>;
 
 export const KnowledgePurpose = z.enum(["recall", "evidence", "extract", "wiki", "model", "export", "skill-derive"]);
 export const KnowledgeSourcePermissions = z.partialRecord(KnowledgePurpose, z.boolean());
-export const KnowledgeFormat = z.enum(["markdown", "text", "pdf", "docx", "xlsx", "pptx", "image", "mail", "session", "other"]);
-export const KNOWLEDGE_INITIAL_TEXT_FORMATS = ["markdown", "text"] as const satisfies readonly z.infer<typeof KnowledgeFormat>[];
-export const KnowledgeSourceCoverageState = z.enum(["raw-only", "text-ready", "partially-parsed", "extracted", "failed", "unsupported"]);
+export const KnowledgeFormat = z.enum([
+  "markdown",
+  "text",
+  "pdf",
+  "docx",
+  "xlsx",
+  "pptx",
+  "image",
+  "mail",
+  "session",
+  "other",
+]);
+export const KNOWLEDGE_INITIAL_TEXT_FORMATS = ["markdown", "text"] as const satisfies readonly z.infer<
+  typeof KnowledgeFormat
+>[];
+export const KnowledgeSourceCoverageState = z.enum([
+  "raw-only",
+  "text-ready",
+  "partially-parsed",
+  "extracted",
+  "failed",
+  "unsupported",
+]);
 
-const range = z.strictObject({ start: KnowledgeSequence, end: KnowledgeSequence }).refine(({ start, end }) => end > start, "Expected a nonempty half-open range");
+const range = z
+  .strictObject({ start: KnowledgeSequence, end: KnowledgeSequence })
+  .refine(({ start, end }) => end > start, "Expected a nonempty half-open range");
 export const KnowledgeAnchor = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("bytes"), range }),
   z.strictObject({ kind: z.literal("page"), page: z.int().positive(), range: range.optional() }),
@@ -166,7 +201,10 @@ export const KnowledgeTime = z
     supersededAt: KnowledgeInstant.nullable().optional(),
     observedAt: KnowledgeInstant.optional(),
   })
-  .refine(({ validFrom, validTo }) => validFrom === null || validTo === null || Date.parse(validFrom) < Date.parse(validTo), "validTo must be after validFrom");
+  .refine(
+    ({ validFrom, validTo }) => validFrom === null || validTo === null || Date.parse(validFrom) < Date.parse(validTo),
+    "validTo must be after validFrom",
+  );
 export const KnowledgeClaim = z.strictObject({
   claimId: KnowledgeId,
   revision: KnowledgeRevisionId,
@@ -209,7 +247,17 @@ export const KnowledgePublication = z.strictObject({
 });
 export type KnowledgePublication = z.infer<typeof KnowledgePublication>;
 
-export const KnowledgeReason = z.enum(["SOURCE_CHANGED", "SOURCE_PENDING_RECONCILIATION", "REVISION_UNAVAILABLE", "SNAPSHOT_INVALIDATED", "INDEX_NOT_READY", "MODEL_UNAVAILABLE", "MATERIAL_BUDGET", "WIKI_STALE", "COVERAGE_INCOMPLETE"]);
+export const KnowledgeReason = z.enum([
+  "SOURCE_CHANGED",
+  "SOURCE_PENDING_RECONCILIATION",
+  "REVISION_UNAVAILABLE",
+  "SNAPSHOT_INVALIDATED",
+  "INDEX_NOT_READY",
+  "MODEL_UNAVAILABLE",
+  "MATERIAL_BUDGET",
+  "WIKI_STALE",
+  "COVERAGE_INCOMPLETE",
+]);
 export type KnowledgeReason = z.infer<typeof KnowledgeReason>;
 export const KnowledgeError = HuhuErrorSchema.extend({
   details: z.looseObject({ reason: KnowledgeReason }),

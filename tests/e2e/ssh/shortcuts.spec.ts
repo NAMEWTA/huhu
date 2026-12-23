@@ -54,7 +54,13 @@ async function trustHost(page: Page, hostId: string) {
     })
     .toBe(true);
   if (!prompt) throw new Error("回环夹具没有待答主机指纹");
-  await call(page, "ssh.hostKey.decide", { attemptId: prompt.attemptId, promptId: prompt.promptId, hop: prompt.hop, accept: true, remember: true });
+  await call(page, "ssh.hostKey.decide", {
+    attemptId: prompt.attemptId,
+    promptId: prompt.promptId,
+    hop: prompt.hop,
+    accept: true,
+    remember: true,
+  });
 }
 
 test("快捷文本排序持久化，预览仅向显式选定的可输入分栏交付", async () => {
@@ -88,7 +94,11 @@ test("快捷文本排序持久化，预览仅向显式选定的可输入分栏�
     const a = await saveHost(page, "左侧夹具", left.port, password);
     const b = await saveHost(page, "右侧夹具", right.port, password);
     const c = await saveHost(page, "未选夹具", third.port, password);
-    const started = await desktopCall<WorkspaceRun>(page, "ssh.workspace.runs.start", { name: "快捷文本验收", layout: { kind: "three" }, panes: [a, b, c].map(({ hostId }) => ({ hostId })) });
+    const started = await desktopCall<WorkspaceRun>(page, "ssh.workspace.runs.start", {
+      name: "快捷文本验收",
+      layout: { kind: "three" },
+      panes: [a, b, c].map(({ hostId }) => ({ hostId })),
+    });
     await trustHost(page, a.hostId);
     await trustHost(page, b.hostId);
     await trustHost(page, c.hostId);
@@ -200,7 +210,8 @@ for (const entry of ["桌面", "独立 Web"] as const) {
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
       const hosts = [];
       const names = ["键入甲", "键入乙", "键入丙"];
-      for (let index = 0; index < names.length; index++) hosts.push(await saveHost(page, names[index]!, servers[index]!.port, password));
+      for (let index = 0; index < names.length; index++)
+        hosts.push(await saveHost(page, names[index]!, servers[index]!.port, password));
       let view = page;
       if (entry === "独立 Web") {
         const link = await localWebLink(page);
@@ -209,7 +220,11 @@ for (const entry of ["桌面", "独立 Web"] as const) {
         await view.goto(link);
         await expect(view.getByTestId("home-dashboard")).toBeVisible();
       }
-      await call<WorkspaceRun>(view, "ssh.workspace.runs.start", { name: "持续键入验收", layout: { kind: "three" }, panes: hosts.map(({ hostId }) => ({ hostId })) });
+      await call<WorkspaceRun>(view, "ssh.workspace.runs.start", {
+        name: "持续键入验收",
+        layout: { kind: "three" },
+        panes: hosts.map(({ hostId }) => ({ hostId })),
+      });
       for (const { hostId } of hosts) await trustHost(view, hostId);
       async function openRun(target: Page) {
         await openSsh(target);
@@ -247,7 +262,10 @@ for (const entry of ["桌面", "独立 Web"] as const) {
       await expect.poll(() => input.slice()).toEqual(["ab\u007f\rc", "ab\u007f\r", ""]);
       await shortcutPanel(run);
       await start.click();
-      await run.getByRole("article", { name: "键入乙", exact: true }).getByRole("button", { name: "锁定输入", exact: true }).click();
+      await run
+        .getByRole("article", { name: "键入乙", exact: true })
+        .getByRole("button", { name: "锁定输入", exact: true })
+        .click();
       await expect(stop).toHaveCount(0);
       await shortcutPanel(run);
       await expect(checkbox("键入乙")).toBeDisabled();
@@ -279,7 +297,9 @@ test("独立 Web 工作台可管理 Vault 快捷文本，桌面读取同一版�
     expect(await read()).toEqual({ revision: null, shortcuts: [] });
     await addShortcut(panel, "浏览器无副作用夹具", "Unicode 🙂\n\t第二行");
     const saved = await read();
-    expect(saved.shortcuts).toMatchObject([{ name: "浏览器无副作用夹具", group: "样例组", text: "Unicode 🙂\n\t第二行" }]);
+    expect(saved.shortcuts).toMatchObject([
+      { name: "浏览器无副作用夹具", group: "样例组", text: "Unicode 🙂\n\t第二行" },
+    ]);
 
     await panel.getByRole("button", { name: "编辑 浏览器无副作用夹具", exact: true }).click();
     const edit = panel.getByRole("form", { name: "编辑快捷文本", exact: true });

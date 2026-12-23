@@ -5,11 +5,18 @@ import { act, type ReactNode } from "react";
 import { expect, test, vi } from "vitest";
 import { TerminalView, type TerminalViewProps } from "../src/components/TerminalView.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
-const xterm = vi.hoisted(() => ({ input: undefined as ((value: string) => void) | undefined, write: vi.fn(), focus: vi.fn(), dispose: vi.fn() }));
+const xterm = vi.hoisted(() => ({
+  input: undefined as ((value: string) => void) | undefined,
+  write: vi.fn(),
+  focus: vi.fn(),
+  dispose: vi.fn(),
+}));
 vi.mock("@xterm/xterm", () => ({
   Terminal: class {
     cols = 80;
@@ -75,13 +82,28 @@ function terminalFixture() {
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
   vi.stubGlobal("matchMedia", () => ({ addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  Object.defineProperty(document, "fonts", { configurable: true, value: { ready: Promise.resolve(), addEventListener() {}, removeEventListener() {} } });
+  Object.defineProperty(document, "fonts", {
+    configurable: true,
+    value: { ready: Promise.resolve(), addEventListener() {}, removeEventListener() {} },
+  });
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(620);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(240);
   const el = document.createElement("div");
   document.body.append(el);
   const root = createRoot(el);
-  const render = (props: Partial<TerminalViewProps> = {}) => act(() => root.render(<TerminalView baseUrl="http://127.0.0.1" token={undefined} sessionId="terminal-fixture" ariaLabel="Terminal fixture" scrollbackSearch {...props} />));
+  const render = (props: Partial<TerminalViewProps> = {}) =>
+    act(() =>
+      root.render(
+        <TerminalView
+          baseUrl="http://127.0.0.1"
+          token={undefined}
+          sessionId="terminal-fixture"
+          ariaLabel="Terminal fixture"
+          scrollbackSearch
+          {...props}
+        />,
+      ),
+    );
   const fit = () => act(() => frames.splice(0).forEach((frame) => frame(0)));
   const close = async () => {
     await act(() => root.unmount());
@@ -99,53 +121,58 @@ function terminalFixture() {
 test.each([
   { name: "SSH", acknowledgeOutput: true },
   { name: "HomeCLI", acknowledgeOutput: false },
-])("$name retains a hidden terminal without accepting input or reconnecting its socket", async ({ acknowledgeOutput }) => {
-  const { el, sockets, render, fit, close } = terminalFixture();
-  try {
-    await render({ acknowledgeOutput });
-    await fit();
-    const socket = sockets[0]!;
-    expect(sockets).toHaveLength(1);
-    await render({ acknowledgeOutput, visible: false });
-    xterm.input?.("hidden");
-    expect(socket.send).not.toHaveBeenCalled();
-    const bytes = Uint8Array.of(1, 2, 3);
-    await act(() => {
-      socket.onmessage?.({ data: JSON.stringify({ type: "output-window", generation: 4, position: 7 }) });
-      socket.onmessage?.({ data: bytes.buffer });
-    });
-    expect(socket.send).not.toHaveBeenCalled();
-    for (const [, done] of xterm.write.mock.calls) done?.();
-    expect(xterm.write.mock.calls.at(-1)?.[0]).toEqual(bytes);
-    expect(socket.send.mock.calls.map(([frame]) => JSON.parse(frame))).toEqual(
-      acknowledgeOutput
-        ? [
-            { type: "output-ack", generation: 4, position: 7 },
-            { type: "output-ack", generation: 4, position: 10 },
-          ]
-        : [],
-    );
-    await render({ acknowledgeOutput });
-    xterm.input?.("shown");
-    expect(socket.send).toHaveBeenLastCalledWith(new TextEncoder().encode("shown"));
-    expect(sockets).toHaveLength(1);
-    expect(xterm.focus).not.toHaveBeenCalled();
+])(
+  "$name retains a hidden terminal without accepting input or reconnecting its socket",
+  async ({ acknowledgeOutput }) => {
+    const { el, sockets, render, fit, close } = terminalFixture();
+    try {
+      await render({ acknowledgeOutput });
+      await fit();
+      const socket = sockets[0]!;
+      expect(sockets).toHaveLength(1);
+      await render({ acknowledgeOutput, visible: false });
+      xterm.input?.("hidden");
+      expect(socket.send).not.toHaveBeenCalled();
+      const bytes = Uint8Array.of(1, 2, 3);
+      await act(() => {
+        socket.onmessage?.({ data: JSON.stringify({ type: "output-window", generation: 4, position: 7 }) });
+        socket.onmessage?.({ data: bytes.buffer });
+      });
+      expect(socket.send).not.toHaveBeenCalled();
+      for (const [, done] of xterm.write.mock.calls) done?.();
+      expect(xterm.write.mock.calls.at(-1)?.[0]).toEqual(bytes);
+      expect(socket.send.mock.calls.map(([frame]) => JSON.parse(frame))).toEqual(
+        acknowledgeOutput
+          ? [
+              { type: "output-ack", generation: 4, position: 7 },
+              { type: "output-ack", generation: 4, position: 10 },
+            ]
+          : [],
+      );
+      await render({ acknowledgeOutput });
+      xterm.input?.("shown");
+      expect(socket.send).toHaveBeenLastCalledWith(new TextEncoder().encode("shown"));
+      expect(sockets).toHaveLength(1);
+      expect(xterm.focus).not.toHaveBeenCalled();
 
-    const button = el.querySelector<HTMLButtonElement>('button[aria-label="查找终端回滚"]')!;
-    const output = el.querySelector('[role="application"]')!;
-    expect(button.querySelector("svg")).not.toBeNull();
-    expect(button.closest(".hu-terminal-search")?.nextElementSibling).toBe(output);
-    await act(() => button.click());
-    const input = el.querySelector<HTMLInputElement>('input[aria-label="查找终端回滚"]')!;
-    expect(document.activeElement).toBe(input);
-    await act(() => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
-    expect(el.querySelector('[role="search"]')).toBeNull();
-    expect(xterm.focus).toHaveBeenCalledOnce();
-    expect(sockets).toHaveLength(1);
-  } finally {
-    await close();
-  }
-});
+      const button = el.querySelector<HTMLButtonElement>('button[aria-label="查找终端回滚"]')!;
+      const output = el.querySelector('[role="application"]')!;
+      expect(button.querySelector("svg")).not.toBeNull();
+      expect(button.closest(".hu-terminal-search")?.nextElementSibling).toBe(output);
+      await act(() => button.click());
+      const input = el.querySelector<HTMLInputElement>('input[aria-label="查找终端回滚"]')!;
+      expect(document.activeElement).toBe(input);
+      await act(() =>
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })),
+      );
+      expect(el.querySelector('[role="search"]')).toBeNull();
+      expect(xterm.focus).toHaveBeenCalledOnce();
+      expect(sockets).toHaveLength(1);
+    } finally {
+      await close();
+    }
+  },
+);
 
 test("pausing keeps the renderer and its output, then resumes only through a fresh control frame", async () => {
   const { el, sockets, render, fit, close } = terminalFixture();

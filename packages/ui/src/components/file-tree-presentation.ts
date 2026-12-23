@@ -2,7 +2,9 @@ import type { CSSProperties } from "react";
 import { FILE_ICON_EXTENSIONS, fileIconSprite } from "./FileIcon.js";
 
 const sprite = fileIconSprite();
-const extensions = Object.fromEntries(Object.entries(FILE_ICON_EXTENSIONS).map(([extension, kind]) => [extension, sprite.icon(kind)]));
+const extensions = Object.fromEntries(
+  Object.entries(FILE_ICON_EXTENSIONS).map(([extension, kind]) => [extension, sprite.icon(kind)]),
+);
 
 export function fileTreeIcons(extraSymbols = "") {
   return {

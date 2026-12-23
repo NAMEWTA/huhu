@@ -37,7 +37,11 @@ export const sshDeviceProxyDescriptors = {
     scope: "admin",
     risk: "high",
     idempotency: "handler",
-    input: target.extend({ routeRevision: z.string(), expectedRevision: revision.nullable(), command: CommandTemplate }),
+    input: target.extend({
+      routeRevision: z.string(),
+      expectedRevision: revision.nullable(),
+      command: CommandTemplate,
+    }),
     output: state,
   }),
   deviceProxyRevoke: defineCapabilityDescriptor({
@@ -64,7 +68,9 @@ export function registerDeviceProxies(api: HuhuApi, proxies: DeviceProxies | und
       supported: Boolean(proxies) && process.platform === "linux" && !api.vault.files.readOnly,
       routeRevision: view.routeRevision,
       firstHop: { name, host, port, user },
-      approval: saved ? { revision: saved.revision, command: saved.command, current: saved.route === connectionIdentity(chain) } : null,
+      approval: saved
+        ? { revision: saved.revision, command: saved.command, current: saved.route === connectionIdentity(chain) }
+        : null,
     };
   }
 
@@ -78,7 +84,8 @@ export function registerDeviceProxies(api: HuhuApi, proxies: DeviceProxies | und
     bindCapability(sshDeviceProxyDescriptors.deviceProxyApprove, ({ caller, signal }, input) => {
       assertDesktop(caller);
       const { hostId, expectedRevision, routeRevision, command } = input;
-      if (!proxies || process.platform !== "linux") throw errors.invalidInput("本机 SSH ProxyCommand 仅在受支持的 Linux 桌面可用");
+      if (!proxies || process.platform !== "linux")
+        throw errors.invalidInput("本机 SSH ProxyCommand 仅在受支持的 Linux 桌面可用");
       api.vault.files.assertWritable();
       signal.throwIfAborted();
       const { chain, view } = readResourceRoute(api.vault.files, hostId);

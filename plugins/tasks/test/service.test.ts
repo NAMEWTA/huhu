@@ -1,5 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { newId, TaskBatchReorderInput, TaskDtoSchema, type TaskOrigin, type TaskWritable } from "@huhu/contracts";
@@ -13,7 +22,10 @@ const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
-function setup(nowIso = "2026-11-10T12:00:00Z", { trash, ...over }: { hasDispatchOccupancy?: () => boolean; trash?: (absolute: string) => Promise<boolean> } = {}) {
+function setup(
+  nowIso = "2026-11-10T12:00:00Z",
+  { trash, ...over }: { hasDispatchOccupancy?: () => boolean; trash?: (absolute: string) => Promise<boolean> } = {},
+) {
   const d = mkdtempSync(path.join(tmpdir(), "huhu-t-"));
   dirs.push(d);
   const root = path.join(d, "v");
@@ -33,24 +45,44 @@ function setup(nowIso = "2026-11-10T12:00:00Z", { trash, ...over }: { hasDispatc
     publish: (t, p) => events.push([t, p]),
     zone: () => "UTC",
     now: () => now,
-    pathKind: (rel) => (rel.includes("..") ? null : existsSync(path.join(root, rel)) ? (rel.endsWith(".md") ? "file" : "folder") : null),
+    pathKind: (rel) =>
+      rel.includes("..") ? null : existsSync(path.join(root, rel)) ? (rel.endsWith(".md") ? "file" : "folder") : null,
     ...over,
   };
   return { svc: new TasksService(deps), deps, repo, root, events, setNow: (iso: string) => (now = new Date(iso)) };
 }
 const desktop: TaskOrigin = { kind: "desktop" };
 const agentExec = { spaceId: "space-1", provider: "codex", model: null, effort: null, fast: false };
-const w = (over: Partial<TaskWritable> = {}): TaskWritable => ({ title: "A", type: "human", body: "", tags: [], due: null, folderId: null, prerequisiteIds: [], execution: null, ...over });
+const w = (over: Partial<TaskWritable> = {}): TaskWritable => ({
+  title: "A",
+  type: "human",
+  body: "",
+  tags: [],
+  due: null,
+  folderId: null,
+  prerequisiteIds: [],
+  execution: null,
+  ...over,
+});
 
 describe("TasksService（schema 3）", () => {
   test("列表与详情共享正文规则，外部编辑后仍按当前版本解析", async () => {
     const { svc, root } = setup();
     const task = await svc.create(w({ body: "第一行\n```md\n</task>\n```\n[[引用.md]]" }), desktop);
-    await svc.addComment(task.id, { id: "human-comment", at: "2026-11-10T12:01:00Z", source: "human", body: "保留评论" });
+    await svc.addComment(task.id, {
+      id: "human-comment",
+      at: "2026-11-10T12:01:00Z",
+      source: "human",
+      body: "保留评论",
+    });
     const file = path.join(root, task.path);
     const before = readFileSync(file, "utf8");
     expect(svc.list()).toEqual([svc.read(task.id)]);
-    expect(svc.list()[0]).toMatchObject({ comments: [{ id: "human-comment", body: "保留评论" }], problems: [], references: [{ path: "引用.md" }] });
+    expect(svc.list()[0]).toMatchObject({
+      comments: [{ id: "human-comment", body: "保留评论" }],
+      problems: [],
+      references: [{ path: "引用.md" }],
+    });
 
     const edited = before.replace("第一行", "外部编辑").replace(/\n/g, "\r\n");
     writeFileSync(file, edited);
@@ -104,9 +136,13 @@ describe("TasksService（schema 3）", () => {
     const { svc, root } = setup();
     const task = await svc.create(w({ availableAt: "2099-01-01T00:00:00Z" }), desktop);
     const original = readFileSync(path.join(root, task.path), "utf8");
-    const validate = (text: string) => taskSyncValidation(root).validate([{ path: task.path, read: async () => Buffer.from(text) }]);
+    const validate = (text: string) =>
+      taskSyncValidation(root).validate([{ path: task.path, read: async () => Buffer.from(text) }]);
     expect(await validate(original)).toBeUndefined();
-    expect(await validate(patchFrontmatter(original, { startAt: null }))).toMatchObject({ paths: [task.path], reason: expect.stringContaining("已移除") });
+    expect(await validate(patchFrontmatter(original, { startAt: null }))).toMatchObject({
+      paths: [task.path],
+      reason: expect.stringContaining("已移除"),
+    });
   });
 
   test("schema 3 拒绝已退役的 reminders，保留用户原文件", async () => {
@@ -116,7 +152,9 @@ describe("TasksService（schema 3）", () => {
     const retired = Buffer.from(patchFrontmatter(readFileSync(file, "utf8"), { reminders: [] }));
     writeFileSync(file, retired);
     expect(svc.list()).toEqual([]);
-    expect(repo.problemList()).toMatchObject([{ path: task.path, code: "INVALID_SCHEMA", message: expect.stringContaining("reminders") }]);
+    expect(repo.problemList()).toMatchObject([
+      { path: task.path, code: "INVALID_SCHEMA", message: expect.stringContaining("reminders") },
+    ]);
     expect(readFileSync(file)).toEqual(retired);
   });
 
@@ -133,17 +171,51 @@ describe("TasksService（schema 3）", () => {
 
   test("规则模板重交同一发生只创建一项任务并发布一次创建事件", async () => {
     const { svc, events } = setup();
-    const template = { taskId: newId("task"), ruleId: "rule-1", occurrenceId: "occ-1", title: "规则待办", body: "正文", execution: null };
+    const template = {
+      taskId: newId("task"),
+      ruleId: "rule-1",
+      occurrenceId: "occ-1",
+      title: "规则待办",
+      body: "正文",
+      execution: null,
+    };
     const [first, retry] = await Promise.all([svc.createFromRule(template), svc.createFromRule(template)]);
     expect(retry).toEqual(first);
-    expect(first).toMatchObject({ id: template.taskId, type: "human", status: "open", origin: { kind: "automation", ruleId: "rule-1", activationId: "occ-1" } });
+    expect(first).toMatchObject({
+      id: template.taskId,
+      type: "human",
+      status: "open",
+      origin: { kind: "automation", ruleId: "rule-1", activationId: "occ-1" },
+    });
     expect(svc.list()).toHaveLength(1);
-    expect(events.filter(([type]) => type === "entity.changed")).toEqual([["entity.changed", { kind: "task", id: first.id, op: "created" }]]);
+    expect(events.filter(([type]) => type === "entity.changed")).toEqual([
+      ["entity.changed", { kind: "task", id: first.id, op: "created" }],
+    ]);
   });
   test("A01/ACC-TK-01 创建 agent 任务：status=open，frontmatter 与 <task> 区段符合模型，不启动任何进程", async () => {
     const { svc, root, events } = setup();
-    const t = await svc.create(w({ title: "整理研究摘要", type: "agent", body: "需求正文，参考 [[Research/]]", due: "2026-11-11", tags: ["#周报", "周报", " 接口 "], execution: agentExec }), desktop);
-    expect(t).toMatchObject({ type: "agent", status: "open", completedAt: null, inputRevision: 1, due: "2026-11-11", tags: ["周报", "接口"], origin: { kind: "desktop" }, body: "需求正文，参考 [[Research/]]", execution: agentExec });
+    const t = await svc.create(
+      w({
+        title: "整理研究摘要",
+        type: "agent",
+        body: "需求正文，参考 [[Research/]]",
+        due: "2026-11-11",
+        tags: ["#周报", "周报", " 接口 "],
+        execution: agentExec,
+      }),
+      desktop,
+    );
+    expect(t).toMatchObject({
+      type: "agent",
+      status: "open",
+      completedAt: null,
+      inputRevision: 1,
+      due: "2026-11-11",
+      tags: ["周报", "接口"],
+      origin: { kind: "desktop" },
+      body: "需求正文，参考 [[Research/]]",
+      execution: agentExec,
+    });
     const text = readFileSync(path.join(root, t.path), "utf8");
     expect(text).toContain("schema: 3");
     expect(text).toContain("status: open");
@@ -177,7 +249,10 @@ describe("TasksService（schema 3）", () => {
   test("完成并发重交只写一次，过期重开拒绝，重开清空完成时刻", async () => {
     const { svc, events, setNow } = setup();
     const task = await svc.create(w({ title: "人工" }), desktop);
-    const [done, concurrent] = await Promise.all([svc.setStatus(task.id, "completed", task.version), svc.setStatus(task.id, "completed", task.version)]);
+    const [done, concurrent] = await Promise.all([
+      svc.setStatus(task.id, "completed", task.version),
+      svc.setStatus(task.id, "completed", task.version),
+    ]);
     expect(done).toMatchObject({ status: "completed", completedAt: "2026-11-10T12:00:00Z", inputRevision: 1 });
     expect(concurrent).toEqual(done);
     setNow("2026-11-10T12:00:20Z");
@@ -197,14 +272,27 @@ describe("TasksService（schema 3）", () => {
     const a = await svc.create(w({ type: "agent", body: "x", execution: agentExec }), desktop);
     const done = await svc.setStatus(a.id, "completed", a.version);
     const reopened = await svc.setStatus(a.id, "open", done.version);
-    expect(reopened).toMatchObject({ status: "open", completedAt: null, inputRevision: occupied ? 1 : 2, inputHash: a.inputHash });
+    expect(reopened).toMatchObject({
+      status: "open",
+      completedAt: null,
+      inputRevision: occupied ? 1 : 2,
+      inputHash: a.inputHash,
+    });
     expect(await svc.setStatus(a.id, "open", done.version)).toEqual(reopened);
   });
 
   test("A06/B09 只替换 <task> 区段：评论与区段外内容保持；编辑时评论到达，保存不丢评论", async () => {
     const { svc, root } = setup();
     const t = await svc.create(w({ title: "A", body: "旧要求" }), desktop);
-    const withComment = (await svc.addComment(t.id, { id: "c1", at: "2026-11-10T12:01:00Z", source: "human", author: "我", body: "一条评论" })).comment;
+    const withComment = (
+      await svc.addComment(t.id, {
+        id: "c1",
+        at: "2026-11-10T12:01:00Z",
+        source: "human",
+        author: "我",
+        body: "一条评论",
+      })
+    ).comment;
     expect(withComment.id).toBe("c1");
     // 用户在表单里基于旧快照编辑（t.version 已过期），但 <task> 与 execution 没有被别人改过 → 补丁照常生效
     const saved = await svc.update(t.id, t.version, { body: "新要求 [[设计/接口.md]]" }, t.inputHash);
@@ -217,7 +305,12 @@ describe("TasksService（schema 3）", () => {
     await expect(svc.update(t2.id, t2.version, { title: "B2" })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     // 区段外与未知键逐字节保持
     const f = path.join(root, saved.path);
-    writeFileSync(f, readFileSync(f, "utf8").replace("\n<task>", "\n区段外的话\n\n<task>").replace("title:", "customKey: 保留我\ntitle:"));
+    writeFileSync(
+      f,
+      readFileSync(f, "utf8")
+        .replace("\n<task>", "\n区段外的话\n\n<task>")
+        .replace("title:", "customKey: 保留我\ntitle:"),
+    );
     const after = svc.read(saved.id);
     const changed = await svc.update(after.id, after.version, { body: "再改一次" });
     const text = readFileSync(path.join(root, changed.path), "utf8");
@@ -242,13 +335,25 @@ describe("TasksService（schema 3）", () => {
     const { svc, root } = setup();
     mkdirSync(path.join(root, "设计"), { recursive: true });
     writeFileSync(path.join(root, "设计/接口.md"), "x");
-    const t = await svc.create(w({ type: "agent", body: "参考 [[设计/接口.md]]、[[设计/]]、[[缺失.md]]，代码里的 `[[忽略.md]]`", execution: agentExec }), desktop);
+    const t = await svc.create(
+      w({
+        type: "agent",
+        body: "参考 [[设计/接口.md]]、[[设计/]]、[[缺失.md]]，代码里的 `[[忽略.md]]`",
+        execution: agentExec,
+      }),
+      desktop,
+    );
     expect(t.references.map((r) => [r.path, r.kind, r.exists])).toEqual([
       ["设计/接口.md", "file", true],
       ["设计/", "folder", true],
       ["缺失.md", "file", false],
     ]);
-    const c = await svc.addComment(t.id, { id: "c1", at: "2026-11-10T12:00:00Z", source: "human", body: "还有 [[../越界.md]]" });
+    const c = await svc.addComment(t.id, {
+      id: "c1",
+      at: "2026-11-10T12:00:00Z",
+      source: "human",
+      body: "还有 [[../越界.md]]",
+    });
     expect(c.added).toBe(true);
     const after = svc.read(t.id);
     expect(after.dispatchBlockers.some((b) => b.includes("引用越界"))).toBe(true);
@@ -267,8 +372,20 @@ describe("TasksService（schema 3）", () => {
   test("评论：按 id 去重；评论与标签不改变 inputRevision / inputHash", async () => {
     const { svc } = setup();
     const t = await svc.create(w({ type: "agent", body: "x", execution: agentExec }), desktop);
-    const r1 = await svc.addComment(t.id, { id: "run-1-q-q1", at: "2026-11-10T12:00:00Z", source: "agent", run: "run-1", ask: "q1", body: "以哪套为准？" });
-    const r2 = await svc.addComment(t.id, { id: "run-1-q-q1", at: "2026-11-10T12:00:05Z", source: "agent", body: "重复写入" });
+    const r1 = await svc.addComment(t.id, {
+      id: "run-1-q-q1",
+      at: "2026-11-10T12:00:00Z",
+      source: "agent",
+      run: "run-1",
+      ask: "q1",
+      body: "以哪套为准？",
+    });
+    const r2 = await svc.addComment(t.id, {
+      id: "run-1-q-q1",
+      at: "2026-11-10T12:00:05Z",
+      source: "agent",
+      body: "重复写入",
+    });
     expect([r1.added, r2.added]).toEqual([true, false]);
     const tagged = await svc.update(t.id, svc.read(t.id).version, { tags: ["新"] });
     expect(tagged.inputRevision).toBe(1);
@@ -280,7 +397,8 @@ describe("TasksService（schema 3）", () => {
   test("分类与搜索；排序：未完成、已完成，再按截止日", async () => {
     const { svc } = setup();
     const { folder } = await svc.folders.create({ parentId: null, name: "HUHU" });
-    const mk = (title: string, due: string | null, folderId: string | null = null) => svc.create(w({ title, due, folderId }), desktop);
+    const mk = (title: string, due: string | null, folderId: string | null = null) =>
+      svc.create(w({ title, due, folderId }), desktop);
     await mk("今天的", "2026-11-10");
     await mk("后天的", "2026-11-12", folder.id);
     await mk("下月的", "2026-12-20");
@@ -311,7 +429,17 @@ describe("TasksService（schema 3）", () => {
         { id: otherSite.id, path: ["家庭", "网站"], openCount: 0 },
       ],
     });
-    const first = await svc.create(w({ title: "改版", type: "agent", execution: agentExec, body: "预览稿", tags: ["交付", "本周"], folderId: site.id }), desktop);
+    const first = await svc.create(
+      w({
+        title: "改版",
+        type: "agent",
+        execution: agentExec,
+        body: "预览稿",
+        tags: ["交付", "本周"],
+        folderId: site.id,
+      }),
+      desktop,
+    );
     const second = await svc.create(w({ title: "备份", tags: ["交付"], folderId: otherSite.id }), desktop);
     const unsorted = await svc.create(w({ title: "根待办" }), desktop);
     await svc.addComment(first.id, { id: "original", at: "2026-11-10T12:01:00Z", source: "human", body: "保留评论" });
@@ -336,20 +464,41 @@ describe("TasksService（schema 3）", () => {
       ],
     });
     await svc.folders.update({ id: site.id, expectedVersion: site.version, patch: { name: "网站改版", icon: "code" } });
-    const { folder: renamed } = await svc.folders.update({ id: work.id, expectedVersion: work.version, patch: { name: "设计" } });
+    const { folder: renamed } = await svc.folders.update({
+      id: work.id,
+      expectedVersion: work.version,
+      patch: { name: "设计" },
+    });
     await svc.folders.move({ id: work.id, expectedVersion: renamed.version, parentId: home.id });
     expect(svc.read(first.id)).toMatchObject({ folderPath: ["家庭", "设计", "网站改版"] });
     expect(svc.list({ query: "家庭 改版 预览" }).map(({ id }) => id)).toEqual([first.id]);
-    expect(svc.folderTree().folders.find(({ id }) => id === home.id)).toMatchObject({ openCount: 2, directOpenCount: 0 });
+    expect(svc.folderTree().folders.find(({ id }) => id === home.id)).toMatchObject({
+      openCount: 2,
+      directOpenCount: 0,
+    });
 
     const current = svc.read(first.id);
     const moved = await svc.update(first.id, current.version, { folderId: home.id, order: 1 });
-    expect(moved).toMatchObject({ id: first.id, path: first.path, inputRevision: first.inputRevision, inputHash: first.inputHash, folderPath: ["家庭"], order: 1, comments: [{ id: "original" }] });
+    expect(moved).toMatchObject({
+      id: first.id,
+      path: first.path,
+      inputRevision: first.inputRevision,
+      inputHash: first.inputHash,
+      folderPath: ["家庭"],
+      order: 1,
+      comments: [{ id: "original" }],
+    });
     expect(readFileSync(path.join(root, first.path), "utf8")).toContain(`folderId: ${home.id}`);
-    expect(svc.folderTree().folders.find(({ id }) => id === home.id)).toMatchObject({ openCount: 2, directOpenCount: 1 });
+    expect(svc.folderTree().folders.find(({ id }) => id === home.id)).toMatchObject({
+      openCount: 2,
+      directOpenCount: 1,
+    });
     const closed = await svc.setStatus(first.id, "completed", moved.version);
     expect(closed.folderId).toBe(home.id);
-    expect(svc.folderTree().folders.find(({ id }) => id === home.id)).toMatchObject({ openCount: 1, directOpenCount: 0 });
+    expect(svc.folderTree().folders.find(({ id }) => id === home.id)).toMatchObject({
+      openCount: 1,
+      directOpenCount: 0,
+    });
   });
 
   test("排序锚点与显式顺序保持同级顺序，任务同值按 ID 排序", async () => {
@@ -370,17 +519,31 @@ describe("TasksService（schema 3）", () => {
   test("连续九次创建分配 0–8，重新打开、改名及移动保持各自色号", async () => {
     const { svc, deps, root, events } = setup();
     const created = [];
-    for (let slot = 0; slot < 9; slot++) created.push((await svc.folders.create({ name: `分类 ${slot}`, parentId: null })).folder);
+    for (let slot = 0; slot < 9; slot++)
+      created.push((await svc.folders.create({ name: `分类 ${slot}`, parentId: null })).folder);
     expect(created.map(({ colorSlot }) => colorSlot)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
 
     const reopened = new TasksService(deps);
     const first = created[0]!;
     const ninth = created[8]!;
-    expect(reopened.folderTree().folders.map(({ colorSlot }) => colorSlot)).toEqual(created.map(({ colorSlot }) => colorSlot));
-    const renamed = await reopened.folders.update({ id: ninth.id, expectedVersion: ninth.version, patch: { name: "改名" } });
-    const moved = await reopened.folders.move({ id: ninth.id, parentId: first.id, expectedVersion: renamed.folder.version });
+    expect(reopened.folderTree().folders.map(({ colorSlot }) => colorSlot)).toEqual(
+      created.map(({ colorSlot }) => colorSlot),
+    );
+    const renamed = await reopened.folders.update({
+      id: ninth.id,
+      expectedVersion: ninth.version,
+      patch: { name: "改名" },
+    });
+    const moved = await reopened.folders.move({
+      id: ninth.id,
+      parentId: first.id,
+      expectedVersion: renamed.folder.version,
+    });
     expect(moved.folder.colorSlot).toBe(8);
-    expect(svc.folderTree().folders.find(({ id }) => id === ninth.id)).toMatchObject({ path: [first.name, "改名"], colorSlot: 8 });
+    expect(svc.folderTree().folders.find(({ id }) => id === ninth.id)).toMatchObject({
+      path: [first.name, "改名"],
+      colorSlot: 8,
+    });
     expect(JSON.parse(readFileSync(path.join(root, TASK_FOLDERS_PATH), "utf8"))).toMatchObject({ nextColorSlot: 9 });
     expect(events.at(-1)).toEqual(["entity.changed", { kind: "task-folder", id: ninth.id, op: "updated" }]);
   });
@@ -404,7 +567,11 @@ describe("TasksService（schema 3）", () => {
     expect(accepted).toMatchObject({ status: "fulfilled", value: { folder: { colorSlot: 1 } } });
     expect(stale).toMatchObject({ status: "rejected", reason: { code: "VERSION_CONFLICT" } });
     expect(svc.folders.snapshot().nextColorSlot).toBe(2);
-    const retry = await svc.folders.create({ name: "稍后重试", parentId: null, expectedTreeVersion: svc.folderTree().treeVersion });
+    const retry = await svc.folders.create({
+      name: "稍后重试",
+      parentId: null,
+      expectedTreeVersion: svc.folderTree().treeVersion,
+    });
     expect(retry.folder.colorSlot).toBe(2);
     expect(svc.folders.snapshot().nextColorSlot).toBe(3);
   });
@@ -413,23 +580,49 @@ describe("TasksService（schema 3）", () => {
     const { svc, deps, root } = setup();
     const task = await svc.create(w(), desktop);
     const taskPath = path.join(root, task.path);
-    const oldFolder = { id: "old-work", name: "旧分类", parentId: null, order: 0, color: "blue", icon: null, version: "v1", createdAt: task.createdAt, updatedAt: task.updatedAt };
+    const oldFolder = {
+      id: "old-work",
+      name: "旧分类",
+      parentId: null,
+      order: 0,
+      color: "blue",
+      icon: null,
+      version: "v1",
+      createdAt: task.createdAt,
+      updatedAt: task.updatedAt,
+    };
     const oldIndex = ".huhu/tasks/folders.json";
     const indexBytes = Buffer.from(JSON.stringify({ schema: 1, folders: [oldFolder] }) + "\n");
     await deps.files.write(oldIndex, indexBytes, { expectedVersion: null });
-    const taskBytes = Buffer.from(readFileSync(taskPath, "utf8").replace("folderId: null", `folderId: ${oldFolder.id}`));
+    const taskBytes = Buffer.from(
+      readFileSync(taskPath, "utf8").replace("folderId: null", `folderId: ${oldFolder.id}`),
+    );
     writeFileSync(taskPath, taskBytes);
 
-    expect(svc.folderTree()).toEqual({ treeVersion: null, root: { id: null, openCount: 1, directOpenCount: 0 }, folders: [] });
-    expect(svc.list({ folderId: null, includeDescendants: true })).toMatchObject([{ id: task.id, folderId: oldFolder.id }]);
+    expect(svc.folderTree()).toEqual({
+      treeVersion: null,
+      root: { id: null, openCount: 1, directOpenCount: 0 },
+      folders: [],
+    });
+    expect(svc.list({ folderId: null, includeDescendants: true })).toMatchObject([
+      { id: task.id, folderId: oldFolder.id },
+    ]);
     const orphan = svc.read(task.id);
-    expect(orphan).toMatchObject({ folderId: oldFolder.id, folderPath: [], folderProblem: expect.stringContaining(oldFolder.id) });
+    expect(orphan).toMatchObject({
+      folderId: oldFolder.id,
+      folderPath: [],
+      folderProblem: expect.stringContaining(oldFolder.id),
+    });
     const { folder } = await svc.folders.create({ name: oldFolder.name, parentId: null });
     expect(folder.colorSlot).toBe(0);
     expect(folder.id).not.toBe(oldFolder.id);
     expect(readFileSync(taskPath)).toEqual(taskBytes);
     expect(svc.list({ folderId: folder.id, includeDescendants: true })).toEqual([]);
-    expect(await svc.update(task.id, orphan.version, { folderId: folder.id })).toMatchObject({ folderId: folder.id, folderPath: [oldFolder.name], folderProblem: null });
+    expect(await svc.update(task.id, orphan.version, { folderId: folder.id })).toMatchObject({
+      folderId: folder.id,
+      folderPath: [oldFolder.name],
+      folderProblem: null,
+    });
     expect(readFileSync(path.join(root, oldIndex))).toEqual(indexBytes);
   });
 
@@ -442,10 +635,21 @@ describe("TasksService（schema 3）", () => {
     const refreshed = svc.folderTree();
     expect(refreshed.treeVersion).not.toBe(treeVersion);
     expect(refreshed.folders).toMatchObject([{ path: ["外部改名"], colorSlot: 0 }]);
-    for (const contents of ["{broken", JSON.stringify({ ...changed, nextColorSlot: 0 }), JSON.stringify({ ...changed, folders: [...changed.folders, { ...folder, id: "second", name: "另一分类" }] })]) {
+    for (const contents of [
+      "{broken",
+      JSON.stringify({ ...changed, nextColorSlot: 0 }),
+      JSON.stringify({ ...changed, folders: [...changed.folders, { ...folder, id: "second", name: "另一分类" }] }),
+    ]) {
       writeFileSync(file, contents);
-      expect(() => svc.folderTree()).toThrow(expect.objectContaining({ code: "WRITE_PARTIAL", details: { path: TASK_FOLDERS_PATH, reason: expect.any(String) } }));
-      await expect(svc.folders.create({ name: "拒绝覆盖", parentId: null })).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
+      expect(() => svc.folderTree()).toThrow(
+        expect.objectContaining({
+          code: "WRITE_PARTIAL",
+          details: { path: TASK_FOLDERS_PATH, reason: expect.any(String) },
+        }),
+      );
+      await expect(svc.folders.create({ name: "拒绝覆盖", parentId: null })).rejects.toMatchObject({
+        code: "WRITE_PARTIAL",
+      });
       expect(readFileSync(file, "utf8")).toBe(contents);
     }
   });
@@ -460,9 +664,15 @@ describe("TasksService（schema 3）", () => {
       { beforeId: a.id, afterId: b.id },
       { beforeId: b.id, afterId: a.id },
     ];
-    const writes = await Promise.allSettled(pair.map((edge, index) => (index ? second : svc).editDependency({ ...edge, expectedGraphVersion: graphVersion }, "add")));
+    const writes = await Promise.allSettled(
+      pair.map((edge, index) =>
+        (index ? second : svc).editDependency({ ...edge, expectedGraphVersion: graphVersion }, "add"),
+      ),
+    );
     expect(writes.filter((write) => write.status === "fulfilled")).toHaveLength(1);
-    expect(writes.filter((write) => write.status === "rejected")).toEqual([expect.objectContaining({ reason: expect.objectContaining({ code: "VERSION_CONFLICT" }) })]);
+    expect(writes.filter((write) => write.status === "rejected")).toEqual([
+      expect.objectContaining({ reason: expect.objectContaining({ code: "VERSION_CONFLICT" }) }),
+    ]);
     const current = second.dependencyGraph();
     expect(current.graphVersion).not.toBe(graphVersion);
     expect(current.edges).toHaveLength(1);
@@ -472,32 +682,59 @@ describe("TasksService（schema 3）", () => {
     const target = path.join(root, dependent.path);
     const bytes = readFileSync(target);
     const eventCount = events.length;
-    expect(await svc.editDependency({ beforeId, afterId, expectedGraphVersion: current.graphVersion }, "add")).toEqual({ graphVersion: current.graphVersion, changed: false });
-    expect(await svc.editDependency({ beforeId: afterId, afterId: beforeId, expectedGraphVersion: current.graphVersion }, "remove")).toEqual({ graphVersion: current.graphVersion, changed: false });
+    expect(await svc.editDependency({ beforeId, afterId, expectedGraphVersion: current.graphVersion }, "add")).toEqual({
+      graphVersion: current.graphVersion,
+      changed: false,
+    });
+    expect(
+      await svc.editDependency(
+        { beforeId: afterId, afterId: beforeId, expectedGraphVersion: current.graphVersion },
+        "remove",
+      ),
+    ).toEqual({ graphVersion: current.graphVersion, changed: false });
     expect(readFileSync(target)).toEqual(bytes);
     expect(events).toHaveLength(eventCount);
-    await expect(svc.editDependency({ beforeId: afterId, afterId: beforeId, expectedGraphVersion: current.graphVersion }, "add")).rejects.toMatchObject({ details: { cycle: [afterId, beforeId, afterId] } });
-    const removed = await svc.editDependency({ beforeId, afterId, expectedGraphVersion: current.graphVersion }, "remove");
+    await expect(
+      svc.editDependency({ beforeId: afterId, afterId: beforeId, expectedGraphVersion: current.graphVersion }, "add"),
+    ).rejects.toMatchObject({ details: { cycle: [afterId, beforeId, afterId] } });
+    const removed = await svc.editDependency(
+      { beforeId, afterId, expectedGraphVersion: current.graphVersion },
+      "remove",
+    );
     expect(removed).toMatchObject({ changed: true });
     expect(removed.graphVersion).not.toBe(current.graphVersion);
     expect(svc.dependencyGraph()).toEqual({ graphVersion: removed.graphVersion, edges: [] });
-    expect(svc.read(afterId)).toMatchObject({ readiness: "ready", prerequisiteIds: [], inputRevision: dependent.inputRevision, inputHash: dependent.inputHash });
+    expect(svc.read(afterId)).toMatchObject({
+      readiness: "ready",
+      prerequisiteIds: [],
+      inputRevision: dependent.inputRevision,
+      inputHash: dependent.inputHash,
+    });
   });
 
   test("未显式调整顺序时改分类和截止日保留原排序，重读后仍按依赖解锁", async () => {
     const { svc, deps, root } = setup();
     const { folder } = await svc.folders.create({ parentId: null, name: "交付" });
     const before = await svc.create(w({ title: "准备" }), desktop);
-    const task = await svc.create(w({ title: "交付", order: 41, prerequisiteIds: [before.id], availableAt: "2099-01-01T00:00:00Z" }), desktop);
+    const task = await svc.create(
+      w({ title: "交付", order: 41, prerequisiteIds: [before.id], availableAt: "2099-01-01T00:00:00Z" }),
+      desktop,
+    );
     const edited = await svc.update(task.id, task.version, { folderId: folder.id, due: "2026-11-10" });
     expect(edited).toMatchObject({ order: 41, readiness: "waiting" });
     expect(readFileSync(path.join(root, task.path), "utf8")).not.toContain("startAt");
     const done = await svc.setStatus(before.id, "completed", before.version);
     const reopened = new TasksService(deps);
-    expect(reopened.list({ category: "next", folderId: folder.id })).toMatchObject([{ id: task.id, order: 41, readiness: "ready" }]);
+    expect(reopened.list({ category: "next", folderId: folder.id })).toMatchObject([
+      { id: task.id, order: 41, readiness: "ready" },
+    ]);
     await reopened.setStatus(before.id, "open", done.version);
     expect(reopened.list({ category: "next", folderId: folder.id })).toEqual([]);
-    expect(reopened.read(task.id)).toMatchObject({ order: 41, readiness: "waiting", waitingReasons: [expect.stringContaining(before.id)] });
+    expect(reopened.read(task.id)).toMatchObject({
+      order: 41,
+      readiness: "waiting",
+      waitingReasons: [expect.stringContaining(before.id)],
+    });
   });
 
   test("跨夹前置完成立即解锁，重开恢复等待且不改变已完成后续", async () => {
@@ -507,36 +744,69 @@ describe("TasksService（schema 3）", () => {
     const a = await svc.create(w({ title: "A", folderId: first.id, body: "普通 [[关联]]" }), desktop);
     const b = await svc.create(w({ title: "B", folderId: second.id, prerequisiteIds: [a.id, a.id] }), desktop);
     const c = await svc.create(w({ title: "C", due: "2026-11-10", prerequisiteIds: [b.id] }), desktop);
-    const d = await svc.create(w({ title: "D", prerequisiteIds: [b.id], availableAt: "2026-11-11T00:00:00Z" }), desktop);
-    expect(svc.list({ category: "next", folderId: first.id })).toMatchObject([{ id: a.id, effectiveDue: "2026-11-10", effectiveDueSourceId: c.id, unlocksCount: 1, nextGroup: "today", prerequisiteIds: [] }]);
+    const d = await svc.create(
+      w({ title: "D", prerequisiteIds: [b.id], availableAt: "2026-11-11T00:00:00Z" }),
+      desktop,
+    );
+    expect(svc.list({ category: "next", folderId: first.id })).toMatchObject([
+      {
+        id: a.id,
+        effectiveDue: "2026-11-10",
+        effectiveDueSourceId: c.id,
+        unlocksCount: 1,
+        nextGroup: "today",
+        prerequisiteIds: [],
+      },
+    ]);
     expect(svc.list({ category: "today" }).map(({ id }) => id)).toEqual([c.id]);
     expect(b.prerequisiteIds).toEqual([a.id]);
     await expect(svc.setStatus(b.id, "completed", "stale")).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-    await expect(svc.setStatus(b.id, "completed", b.version)).rejects.toMatchObject({ details: { reason: "early_completion_required", reasons: [expect.stringContaining(a.id)] } });
+    await expect(svc.setStatus(b.id, "completed", b.version)).rejects.toMatchObject({
+      details: { reason: "early_completion_required", reasons: [expect.stringContaining(a.id)] },
+    });
     const done = await svc.setStatus(b.id, "completed", b.version, true);
     expect(await svc.setStatus(b.id, "completed", b.version)).toEqual(done);
     expect(svc.read(a.id)).toMatchObject({ status: "open", effectiveDue: null });
     expect(svc.read(c.id).readiness).toBe("ready");
     const closed = await svc.setStatus(c.id, "completed", c.version);
-    expect(svc.read(d.id)).toMatchObject({ readiness: "ready", nextGroup: "none", availableAt: "2026-11-11T00:00:00.000Z" });
+    expect(svc.read(d.id)).toMatchObject({
+      readiness: "ready",
+      nextGroup: "none",
+      availableAt: "2026-11-11T00:00:00.000Z",
+    });
     await svc.setStatus(b.id, "open", done.version);
     expect(svc.read(d.id).readiness).toBe("waiting");
     expect(svc.read(c.id)).toMatchObject({ status: "completed", completedAt: closed.completedAt });
-    expect(svc.read(b.id)).toMatchObject({ inputRevision: b.inputRevision, inputHash: b.inputHash, waitingReasons: [expect.stringContaining(a.id)] });
+    expect(svc.read(b.id)).toMatchObject({
+      inputRevision: b.inputRevision,
+      inputHash: b.inputHash,
+      waitingReasons: [expect.stringContaining(a.id)],
+    });
   });
 
   test("三节点环、自环和无法读取的前置返回原因", async () => {
     const { svc, deps, root } = setup();
     const a = await svc.create(w({ title: "A" }), desktop);
     const b = await svc.create(w({ title: "B", prerequisiteIds: [a.id] }), desktop);
-    const c = await svc.create(w({ title: "C", type: "agent", body: "执行", execution: agentExec, prerequisiteIds: [b.id] }), desktop);
-    const edit = (beforeId: string, afterId: string) => svc.editDependency({ beforeId, afterId, expectedGraphVersion: svc.dependencyGraph().graphVersion }, "add");
-    await expect(edit(c.id, a.id)).rejects.toMatchObject({ code: "INVALID_INPUT", details: { cycle: [c.id, a.id, b.id, c.id] } });
+    const c = await svc.create(
+      w({ title: "C", type: "agent", body: "执行", execution: agentExec, prerequisiteIds: [b.id] }),
+      desktop,
+    );
+    const edit = (beforeId: string, afterId: string) =>
+      svc.editDependency({ beforeId, afterId, expectedGraphVersion: svc.dependencyGraph().graphVersion }, "add");
+    await expect(edit(c.id, a.id)).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+      details: { cycle: [c.id, a.id, b.id, c.id] },
+    });
     await expect(edit(a.id, a.id)).rejects.toMatchObject({ details: { cycle: [a.id, a.id] } });
-    await expect(svc.create(w({ prerequisiteIds: ["别的 Vault"] }), desktop)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(svc.create(w({ prerequisiteIds: ["别的 Vault"] }), desktop)).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
     const files = new VaultFiles(root, undefined, true);
     const readonly = new TasksService({ ...deps, files });
-    await expect(readonly.editDependency({ beforeId: a.id, afterId: c.id, expectedGraphVersion: c.graphVersion }, "add")).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+    await expect(
+      readonly.editDependency({ beforeId: a.id, afterId: c.id, expectedGraphVersion: c.graphVersion }, "add"),
+    ).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
     const file = path.join(root, b.path);
     writeFileSync(file, readFileSync(file, "utf8").replace("<task>", "<broken>"));
     expect(agentDispatchBlocker(svc.read(c.id))).toContain(b.id);
@@ -551,11 +821,32 @@ describe("TasksService（schema 3）", () => {
     const { folder: nextFolder } = await svc.folders.create({ parentId: null, name: "后面的同级分类" });
     const { folder: inner } = await svc.folders.create({ parentId: folder.id, name: "交付" });
     const outside = await svc.create(w({ title: "外部前置" }), desktop);
-    const first = await svc.create(w({ title: "准备", order: 7, body: "原稿", folderId: folder.id, prerequisiteIds: [outside.id] }), desktop);
-    const second = await svc.create(w({ title: "执行", order: 8, folderId: inner.id, type: "agent", body: "执行正文", tags: ["试运行"], due: "2026-11-10", execution: agentExec, prerequisiteIds: [first.id] }), desktop);
+    const first = await svc.create(
+      w({ title: "准备", order: 7, body: "原稿", folderId: folder.id, prerequisiteIds: [outside.id] }),
+      desktop,
+    );
+    const second = await svc.create(
+      w({
+        title: "执行",
+        order: 8,
+        folderId: inner.id,
+        type: "agent",
+        body: "执行正文",
+        tags: ["试运行"],
+        due: "2026-11-10",
+        execution: agentExec,
+        prerequisiteIds: [first.id],
+      }),
+      desktop,
+    );
     const following = await svc.create(w({ title: "外部后续", prerequisiteIds: [second.id] }), desktop);
     await svc.setStatus(first.id, "completed", first.version, true);
-    await svc.authorizeMcp(second.id, second.version, [{ sourceId: "builtin", upstreamIdentity: "tasks.read", sourceRevision: null }], new AbortController().signal);
+    await svc.authorizeMcp(
+      second.id,
+      second.version,
+      [{ sourceId: "builtin", upstreamIdentity: "tasks.read", sourceRevision: null }],
+      new AbortController().signal,
+    );
     await svc.addComment(second.id, { id: "c1", at: "2026-11-10T12:00:00Z", body: "仅在原件", source: "human" });
     const marker = path.join(root, ".huhu", "tasks", "bindings-note");
     mkdirSync(path.dirname(marker), { recursive: true });
@@ -563,7 +854,11 @@ describe("TasksService（schema 3）", () => {
     const firstCopy = await svc.batch.copy({ folderId: folder.id }, desktop, () => {});
     const laterCopy = await svc.batch.copy({ folderId: folder.id }, desktop, () => {});
     expect(firstCopy).toMatchObject({ name: "流程 副本", folderCount: 2, taskCount: 2 });
-    expect(svc.folders.snapshot().byId.get(firstCopy.folderId)).toMatchObject({ name: "流程 副本", colorSlot: 3, icon: "code" });
+    expect(svc.folders.snapshot().byId.get(firstCopy.folderId)).toMatchObject({
+      name: "流程 副本",
+      colorSlot: 3,
+      icon: "code",
+    });
     expect(svc.folders.snapshot().byId.get(laterCopy.folderId)?.name).toBe("流程 副本 2");
     expect(
       svc.folders
@@ -574,7 +869,16 @@ describe("TasksService（schema 3）", () => {
     expect(svc.folders.snapshot().byId.get(nextFolder.id)?.version).not.toBe(nextFolder.version);
     const copied = svc.list({ folderId: firstCopy.folderId, includeDescendants: true });
     const [a, b] = copied;
-    expect(a).toMatchObject({ title: "准备", body: "原稿", order: 7, status: "open", completedAt: null, inputRevision: 1, prerequisiteIds: [], comments: [] });
+    expect(a).toMatchObject({
+      title: "准备",
+      body: "原稿",
+      order: 7,
+      status: "open",
+      completedAt: null,
+      inputRevision: 1,
+      prerequisiteIds: [],
+      comments: [],
+    });
     expect(a?.id).not.toBe(first.id);
     expect(b).toMatchObject({
       title: "执行",
@@ -612,20 +916,33 @@ describe("TasksService（schema 3）", () => {
     const b = await svc.create(w({ title: "B" }), desktop);
     const selected = (...ids: string[]) => ids.map((id) => ({ id, expectedVersion: svc.read(id).version }));
     const before = svc.dependencyGraph();
-    await expect(svc.batch.chain({ tasks: selected(a.id, b.id, c.id), expectedGraphVersion: before.graphVersion })).rejects.toMatchObject({ details: { cycle: expect.arrayContaining([a.id, b.id, c.id]) } });
-    await expect(svc.batch.setStatus({ tasks: selected(a.id, b.id), status: "completed" })).rejects.toMatchObject({ details: { waiting: [{ id: a.id, reasons: expect.any(Array) }] } });
+    await expect(
+      svc.batch.chain({ tasks: selected(a.id, b.id, c.id), expectedGraphVersion: before.graphVersion }),
+    ).rejects.toMatchObject({ details: { cycle: expect.arrayContaining([a.id, b.id, c.id]) } });
+    await expect(svc.batch.setStatus({ tasks: selected(a.id, b.id), status: "completed" })).rejects.toMatchObject({
+      details: { waiting: [{ id: a.id, reasons: expect.any(Array) }] },
+    });
     expect(svc.dependencyGraph()).toEqual(before);
     expect(svc.read(b.id).version).toBe(b.version);
     expect(repo.operations.list("tasks-mutation-")).toEqual([]);
-    await expect(svc.batch.chain({ tasks: selected(c.id, b.id, a.id) })).resolves.toMatchObject({ changedIds: [b.id, a.id] });
+    await expect(svc.batch.chain({ tasks: selected(c.id, b.id, a.id) })).resolves.toMatchObject({
+      changedIds: [b.id, a.id],
+    });
     const confirmedEarlyTasks = [a, b].map(({ id }) => ({ id, reasons: svc.read(id).waitingReasons }));
     const status = await svc.batch.setStatus({ tasks: selected(a.id, b.id), status: "completed", confirmedEarlyTasks });
     expect(status.changedIds).toEqual([a.id, b.id]);
     expect(svc.read(c.id).status).toBe("open");
     const { folder } = await svc.folders.create({ parentId: null, name: "整理" });
     await svc.batch.move({ tasks: selected(a.id, b.id), folderId: folder.id });
-    expect(svc.read(a.id)).toMatchObject({ path: a.path, inputRevision: a.inputRevision, status: "completed", folderId: folder.id });
-    await expect(svc.batch.move({ tasks: [{ id: a.id, expectedVersion: "stale" }], folderId: null })).rejects.toMatchObject({ details: { taskId: a.id } });
+    expect(svc.read(a.id)).toMatchObject({
+      path: a.path,
+      inputRevision: a.inputRevision,
+      status: "completed",
+      folderId: folder.id,
+    });
+    await expect(
+      svc.batch.move({ tasks: [{ id: a.id, expectedVersion: "stale" }], folderId: null }),
+    ).rejects.toMatchObject({ details: { taskId: a.id } });
   });
 
   test("批量确认期间外部前置重开，只接受已披露的等待身份并拒绝全组", async () => {
@@ -640,7 +957,9 @@ describe("TasksService（schema 3）", () => {
     expect(svc.dependencyGraph().graphVersion).toBe(b.graphVersion);
     const tasks = [a, b].map(({ id, version }) => ({ id, expectedVersion: version }));
     const input = { tasks, status: "completed" as const, expectedGraphVersion: b.graphVersion };
-    await expect(svc.batch.setStatus({ ...input, confirmedEarlyTasks: [{ id: a.id, reasons: a.waitingReasons }] })).rejects.toMatchObject({
+    await expect(
+      svc.batch.setStatus({ ...input, confirmedEarlyTasks: [{ id: a.id, reasons: a.waitingReasons }] }),
+    ).rejects.toMatchObject({
       details: {
         reason: "early_completion_required",
         waiting: [
@@ -652,7 +971,12 @@ describe("TasksService（schema 3）", () => {
     expect(svc.read(a.id)).toMatchObject({ status: "open", version: a.version });
     expect(svc.read(b.id)).toMatchObject({ status: "open", version: b.version });
     expect(repo.operations.list("tasks-mutation-")).toEqual([]);
-    await expect(svc.batch.setStatus({ ...input, confirmedEarlyTasks: [a, b].map(({ id }) => ({ id, reasons: svc.read(id).waitingReasons })) })).resolves.toMatchObject({ changedIds: [a.id, b.id] });
+    await expect(
+      svc.batch.setStatus({
+        ...input,
+        confirmedEarlyTasks: [a, b].map(({ id }) => ({ id, reasons: svc.read(id).waitingReasons })),
+      }),
+    ).resolves.toMatchObject({ changedIds: [a.id, b.id] });
   });
 
   test("同一任务新增前置等待原因时整组拒绝，重新披露后原因顺序不影响确认", async () => {
@@ -662,20 +986,35 @@ describe("TasksService（schema 3）", () => {
     const pending = await svc.create(w({ title: "待确认" }), desktop);
     const scheduled = await svc.create(w({ title: "审核", prerequisiteIds: [before.id, pending.id] }), desktop);
     const other = await svc.create(w({ title: "另一项" }), desktop);
-    const input = { tasks: [scheduled, other].map(({ id, version }) => ({ id, expectedVersion: version })), status: "completed" as const };
+    const input = {
+      tasks: [scheduled, other].map(({ id, version }) => ({ id, expectedVersion: version })),
+      status: "completed" as const,
+    };
     expect(scheduled.waitingReasons).toEqual([expect.stringContaining(pending.id)]);
     await svc.setStatus(before.id, "open", done.version);
     const current = svc.read(scheduled.id);
     expect(current.version).toBe(scheduled.version);
     expect(current.waitingReasons).toHaveLength(2);
-    expect(current.waitingReasons).toEqual(expect.arrayContaining([expect.stringContaining(before.id), ...scheduled.waitingReasons]));
-    await expect(svc.batch.setStatus({ ...input, confirmedEarlyTasks: [{ id: scheduled.id, reasons: scheduled.waitingReasons }] })).rejects.toMatchObject({
-      details: { reason: "early_completion_required", waiting: [{ id: scheduled.id, reasons: current.waitingReasons }] },
+    expect(current.waitingReasons).toEqual(
+      expect.arrayContaining([expect.stringContaining(before.id), ...scheduled.waitingReasons]),
+    );
+    await expect(
+      svc.batch.setStatus({ ...input, confirmedEarlyTasks: [{ id: scheduled.id, reasons: scheduled.waitingReasons }] }),
+    ).rejects.toMatchObject({
+      details: {
+        reason: "early_completion_required",
+        waiting: [{ id: scheduled.id, reasons: current.waitingReasons }],
+      },
     });
     expect(svc.read(scheduled.id).status).toBe("open");
     expect(svc.read(other.id).status).toBe("open");
     expect(repo.operations.list("tasks-mutation-")).toEqual([]);
-    await expect(svc.batch.setStatus({ ...input, confirmedEarlyTasks: [{ id: scheduled.id, reasons: current.waitingReasons.toReversed() }] })).resolves.toMatchObject({ changedIds: [scheduled.id, other.id] });
+    await expect(
+      svc.batch.setStatus({
+        ...input,
+        confirmedEarlyTasks: [{ id: scheduled.id, reasons: current.waitingReasons.toReversed() }],
+      }),
+    ).resolves.toMatchObject({ changedIds: [scheduled.id, other.id] });
   });
 
   test("分类删除恢复遇树版本变化，任务清边后留下重新预览的原因与原恢复记录", async () => {
@@ -694,14 +1033,30 @@ describe("TasksService（schema 3）", () => {
     const refusal = first.items[0]!.result;
     if (refusal.status !== "confirm-permanent") throw new Error("预期拒收");
     await svc.folders.create({ parentId: null, name: "其他分类" });
-    const last = await svc.removal.resume({ operationId: first.operationId, confirmations: [{ id: task.id, confirmation: { token: refusal.token, revision: refusal.revision } }] }, options);
-    expect(last).toMatchObject({ state: "partial", foldersRemoved: [], folderConflictReason: expect.stringContaining("分类未移除"), items: [{ result: { status: "removed" } }] });
+    const last = await svc.removal.resume(
+      {
+        operationId: first.operationId,
+        confirmations: [{ id: task.id, confirmation: { token: refusal.token, revision: refusal.revision } }],
+      },
+      options,
+    );
+    expect(last).toMatchObject({
+      state: "partial",
+      foldersRemoved: [],
+      folderConflictReason: expect.stringContaining("分类未移除"),
+      items: [{ result: { status: "removed" } }],
+    });
     expect(svc.read(after.id)).toMatchObject({ prerequisiteIds: [], readiness: "ready" });
     const restarted = new TasksService(deps);
     expect(restarted.removal.list(options.owner)).toContainEqual(last);
     expect(restarted.folders.snapshot().byId.has(folder.id)).toBe(true);
-    await expect(restarted.removal.folder(remove(restarted.removal.preview(folder.id)), options)).resolves.toMatchObject({ state: "complete", foldersRemoved: [folder.id] });
-    expect(restarted.removal.list(options.owner).find(({ operationId }) => operationId === first.operationId)?.folderConflictReason).toBeUndefined();
+    await expect(
+      restarted.removal.folder(remove(restarted.removal.preview(folder.id)), options),
+    ).resolves.toMatchObject({ state: "complete", foldersRemoved: [folder.id] });
+    expect(
+      restarted.removal.list(options.owner).find(({ operationId }) => operationId === first.operationId)
+        ?.folderConflictReason,
+    ).toBeUndefined();
   });
 
   test("夹内排序在稀疏分支也校验邻项版本，密集分支在提交前保持旧投影且只通知一次", async () => {
@@ -713,7 +1068,9 @@ describe("TasksService（schema 3）", () => {
     const ids = () => svc.list({ folderId: folder.id }).map(({ id }) => id);
     const selection = (...items: (typeof a)[]) => items.map(({ id, version }) => ({ id, expectedVersion: version }));
     const updated = await svc.update(b.id, b.version, { order: 11, body: "外部修改决定位置的邻项" });
-    await expect(svc.batch.reorder({ folderId: folder.id, tasks: selection(a, c, b), movedId: c.id })).rejects.toMatchObject({ code: "VERSION_CONFLICT", details: { taskId: b.id } });
+    await expect(
+      svc.batch.reorder({ folderId: folder.id, tasks: selection(a, c, b), movedId: c.id }),
+    ).rejects.toMatchObject({ code: "VERSION_CONFLICT", details: { taskId: b.id } });
     expect(repo.operations.list("tasks-mutation-")).toEqual([]);
     const old = [a.id, b.id, c.id];
     const desired = [a.id, c.id, b.id];
@@ -731,11 +1088,15 @@ describe("TasksService（schema 3）", () => {
         },
       }),
     );
-    await expect(svc.batch.reorder({ folderId: folder.id, tasks: selection(a, c, updated), movedId: c.id })).resolves.toMatchObject({ changedIds: desired });
+    await expect(
+      svc.batch.reorder({ folderId: folder.id, tasks: selection(a, c, updated), movedId: c.id }),
+    ).resolves.toMatchObject({ changedIds: desired });
     expect(ids()).toEqual(desired);
     expect(writes).toHaveBeenCalledExactlyOnceWith([a.path, c.path, b.path]);
     expect(events.map(([, event]) => event)).toEqual(desired.map((id) => ({ kind: "task", id, op: "updated" })));
-    expect(repo.operations.list("tasks-mutation-")).toMatchObject([{ kind: "tasks-batch-reorder", state: "committed" }]);
+    expect(repo.operations.list("tasks-mutation-")).toMatchObject([
+      { kind: "tasks-batch-reorder", state: "committed" },
+    ]);
   });
 
   test("跨分类重排拒绝且原件字节不变，单项批更新只写所选任务", async () => {
@@ -751,11 +1112,15 @@ describe("TasksService（schema 3）", () => {
       return { id: task.id, file, bytes: readFileSync(file) };
     });
 
-    await expect(svc.batch.reorder({ folderId: a.id, tasks: inputs, movedId: t2.id })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(svc.batch.reorder({ folderId: a.id, tasks: inputs, movedId: t2.id })).rejects.toMatchObject({
+      code: "VERSION_CONFLICT",
+    });
     for (const { file, bytes } of originals) expect(readFileSync(file)).toEqual(bytes);
     expect(repo.operations.list("tasks-mutation-")).toEqual([]);
 
-    await expect(svc.batch.setStatus({ tasks: inputs.filter(({ id }) => id === t2.id), status: "completed" })).resolves.toMatchObject({ changedIds: [t2.id] });
+    await expect(
+      svc.batch.setStatus({ tasks: inputs.filter(({ id }) => id === t2.id), status: "completed" }),
+    ).resolves.toMatchObject({ changedIds: [t2.id] });
     expect(svc.read(t2.id)).toMatchObject({ status: "completed", folderId: child.id });
     for (const { file, bytes } of originals.filter(({ id }) => id !== t2.id)) expect(readFileSync(file)).toEqual(bytes);
   });
@@ -774,7 +1139,9 @@ describe("TasksService（schema 3）", () => {
       }),
     );
     const tasks = [b, a, c].map(({ id, version }) => ({ id, expectedVersion: version }));
-    await expect(svc.batch.reorder({ folderId: null, tasks, movedId: a.id })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(svc.batch.reorder({ folderId: null, tasks, movedId: a.id })).rejects.toMatchObject({
+      code: "VERSION_CONFLICT",
+    });
     expect(svc.read(a.id)).toMatchObject({ order: 5, version: a.version });
     expect(svc.read(b.id)).toMatchObject({ order: 12 });
     expect(repo.operations.list("tasks-mutation-")).toMatchObject([{ state: "rolled_back" }]);
@@ -799,7 +1166,10 @@ describe("TasksService（schema 3）", () => {
       }),
     );
     const tasks = [a, c, b].map(({ id, version }) => ({ id, expectedVersion: version }));
-    await expect(svc.batch.reorder({ folderId: null, tasks, movedId: c.id })).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { state: "needs_attention" } });
+    await expect(svc.batch.reorder({ folderId: null, tasks, movedId: c.id })).rejects.toMatchObject({
+      code: "WRITE_PARTIAL",
+      details: { state: "needs_attention" },
+    });
     const restarted = new TasksService(deps);
     const rows = () => restarted.list({ folderId: null });
     expect(rows().map(({ id, order }) => [id, order])).toEqual([
@@ -807,7 +1177,10 @@ describe("TasksService（schema 3）", () => {
       [b.id, 11],
       [c.id, 30],
     ]);
-    expect(rows().at(-1)).toMatchObject({ title: "丙的外部编辑", recoveryProblem: expect.stringContaining("列表沿用原位置") });
+    expect(rows().at(-1)).toMatchObject({
+      title: "丙的外部编辑",
+      recoveryProblem: expect.stringContaining("列表沿用原位置"),
+    });
     expect(restarted.read(c.id)).toMatchObject({ order: 2048, title: "丙的外部编辑" });
     const [operation] = repo.operations.list("tasks-mutation-");
     expect(operation).toMatchObject({ state: "needs_attention", attention: [c.path] });
@@ -821,7 +1194,10 @@ describe("TasksService（schema 3）", () => {
   });
 
   test("手工排序契约接受超过一千项的完整读集且仍校验任务唯一", () => {
-    const tasks = Array.from({ length: 1001 }, (_, index) => ({ id: `task-${index}`, expectedVersion: `version-${index}` }));
+    const tasks = Array.from({ length: 1001 }, (_, index) => ({
+      id: `task-${index}`,
+      expectedVersion: `version-${index}`,
+    }));
     const input = { folderId: null, tasks, movedId: tasks.at(-1)!.id };
     expect(TaskBatchReorderInput.parse(input)).toEqual(input);
     expect(TaskBatchReorderInput.safeParse({ ...input, tasks: [...tasks, tasks[0]] }).success).toBe(false);
@@ -861,7 +1237,12 @@ describe("TasksService（schema 3）", () => {
     expect(preview).toMatchObject({ folderCount: 1, taskCount: 2, crossingEdgeCount: 2 });
     const options = { owner: "desktop" };
     const partial = await svc.removal.folder(
-      { folderId: folder.id, expectedTreeVersion: preview.treeVersion, expectedGraphVersion: preview.graphVersion, tasks: preview.tasks.map(({ id, expectedVersion }) => ({ id, expectedVersion })) },
+      {
+        folderId: folder.id,
+        expectedTreeVersion: preview.treeVersion,
+        expectedGraphVersion: preview.graphVersion,
+        tasks: preview.tasks.map(({ id, expectedVersion }) => ({ id, expectedVersion })),
+      },
       options,
     );
     const confirmation = partial.items.find(({ id }) => id === keep.id)!.result;
@@ -871,9 +1252,19 @@ describe("TasksService（schema 3）", () => {
     expect(svc.read(keep.id)).toMatchObject({ folderId: folder.id, id: keep.id, version: keep.version });
     expect(svc.read(outside.id).prerequisiteIds).toEqual([keep.id]);
     const restarted = new TasksService(deps);
-    const finished = await restarted.removal.resume({ operationId: partial.operationId, confirmations: [{ id: keep.id, confirmation: { token: confirmation.token, revision: confirmation.revision } }] }, options);
+    const finished = await restarted.removal.resume(
+      {
+        operationId: partial.operationId,
+        confirmations: [{ id: keep.id, confirmation: { token: confirmation.token, revision: confirmation.revision } }],
+      },
+      options,
+    );
     expect(finished).toMatchObject({ state: "complete", foldersRemoved: [folder.id] });
-    expect(svc.read(outside.id)).toMatchObject({ readiness: "ready", prerequisiteIds: [], inputRevision: outside.inputRevision });
+    expect(svc.read(outside.id)).toMatchObject({
+      readiness: "ready",
+      prerequisiteIds: [],
+      inputRevision: outside.inputRevision,
+    });
     expect(calls.length).toBe(2);
     expect(await svc.removal.resume({ operationId: partial.operationId }, options)).toEqual(finished);
     expect(calls.length).toBe(2);
@@ -890,7 +1281,15 @@ describe("TasksService（schema 3）", () => {
     const task = await svc.create(w({ folderId: child.id }), desktop);
     const preview = svc.removal.preview(parent.id);
     const options = { owner: "desktop" };
-    const partial = await svc.removal.folder({ folderId: parent.id, expectedTreeVersion: preview.treeVersion, expectedGraphVersion: preview.graphVersion, tasks: [{ id: task.id, expectedVersion: task.version }] }, options);
+    const partial = await svc.removal.folder(
+      {
+        folderId: parent.id,
+        expectedTreeVersion: preview.treeVersion,
+        expectedGraphVersion: preview.graphVersion,
+        tasks: [{ id: task.id, expectedVersion: task.version }],
+      },
+      options,
+    );
     const confirmation = partial.items[0]!.result;
     if (confirmation.status !== "confirm-permanent") throw new Error("需要确认");
     const move = { id: child.id, expectedVersion: child.version, expectedTreeVersion: treeVersion, parentId: null };
@@ -901,8 +1300,18 @@ describe("TasksService（schema 3）", () => {
         return remove(file, options);
       });
     } else await svc.folders.move(move);
-    const resumed = await svc.removal.resume({ operationId: partial.operationId, confirmations: [{ id: task.id, confirmation: { token: confirmation.token, revision: confirmation.revision } }] }, options);
-    expect(resumed).toMatchObject({ state: "partial", foldersRemoved: [], items: [{ id: task.id, result: { status: "conflict", reason: expect.stringContaining("重新预览") } }] });
+    const resumed = await svc.removal.resume(
+      {
+        operationId: partial.operationId,
+        confirmations: [{ id: task.id, confirmation: { token: confirmation.token, revision: confirmation.revision } }],
+      },
+      options,
+    );
+    expect(resumed).toMatchObject({
+      state: "partial",
+      foldersRemoved: [],
+      items: [{ id: task.id, result: { status: "conflict", reason: expect.stringContaining("重新预览") } }],
+    });
     expect(svc.read(task.id)).toMatchObject({ version: task.version, folderId: child.id });
     expect(trash).toHaveBeenCalledTimes(1);
   });
@@ -926,13 +1335,20 @@ describe("TasksService（schema 3）", () => {
     const b = await svc.create(w({ title: "B", folderId: folder.id, prerequisiteIds: [a.id] }), desktop);
     const preview = svc.removal.preview(folder.id);
     const options = { owner: "desktop" };
-    const selection = { expectedGraphVersion: preview.graphVersion, tasks: [a, b].map(({ id, version }) => ({ id, expectedVersion: version })) };
-    const remove = () => (kind === "folder" ? svc.removal.folder({ ...selection, folderId: folder.id, expectedTreeVersion: preview.treeVersion }, options) : svc.removal.batch(selection, options));
+    const selection = {
+      expectedGraphVersion: preview.graphVersion,
+      tasks: [a, b].map(({ id, version }) => ({ id, expectedVersion: version })),
+    };
+    const remove = () =>
+      kind === "folder"
+        ? svc.removal.folder({ ...selection, folderId: folder.id, expectedTreeVersion: preview.treeVersion }, options)
+        : svc.removal.batch(selection, options);
     let partial;
     if (scenario === "清边后记录写入中断") {
       const write = deps.files.write.bind(deps.files);
       const fault = vi.spyOn(deps.files, "write").mockImplementation((file, bytes, options) => {
-        if (file.startsWith(".huhu/tasks/deletions/") && Buffer.from(bytes).includes('"cleanupVersion"')) throw new Error("清边记录写入中断");
+        if (file.startsWith(".huhu/tasks/deletions/") && Buffer.from(bytes).includes('"cleanupVersion"'))
+          throw new Error("清边记录写入中断");
         return write(file, bytes, options);
       });
       try {
@@ -944,33 +1360,59 @@ describe("TasksService（schema 3）", () => {
       expect(partial?.state).toBe("needs_attention");
     } else partial = await remove();
     if (!partial) throw new Error("需要删除记录");
-    expect(partial.items.find(({ id }) => id === a.id)?.result).toMatchObject({ status: "removed", disposition: "trash" });
+    expect(partial.items.find(({ id }) => id === a.id)?.result).toMatchObject({
+      status: "removed",
+      disposition: "trash",
+    });
     const old = partial.items.find(({ id }) => id === b.id)!.result;
     if (old.status !== "confirm-permanent") throw new Error("需要确认");
     expect(svc.read(b.id).prerequisiteIds).toEqual([]);
     expect(svc.read(b.id).version).not.toBe(b.version);
     const { operationId } = partial;
     const resume = (service: TasksService, confirmation: { token: string; revision: string }) =>
-      service.removal.resume({ operationId, confirmations: [{ id: b.id, confirmation: { token: confirmation.token, revision: confirmation.revision } }] }, options);
+      service.removal.resume(
+        {
+          operationId,
+          confirmations: [{ id: b.id, confirmation: { token: confirmation.token, revision: confirmation.revision } }],
+        },
+        options,
+      );
     const fresh = (await resume(new TasksService(deps), old)).items.find(({ id }) => id === b.id)!.result;
     expect(fresh).toMatchObject({ status: "confirm-permanent" });
     if (fresh.status !== "confirm-permanent") throw new Error("需要清边后的确认");
     expect(fresh.revision).not.toBe(old.revision);
     expect(fresh.token).not.toBe(old.token);
     if (scenario === "外部编辑") {
-      await svc.addComment(b.id, { id: "external-edit", at: "2026-11-10T12:00:00Z", body: "清边后编辑", source: "human" });
+      await svc.addComment(b.id, {
+        id: "external-edit",
+        at: "2026-11-10T12:00:00Z",
+        body: "清边后编辑",
+        source: "human",
+      });
       const version = svc.read(b.id).version;
-      expect((await resume(svc, fresh)).items.find(({ id }) => id === b.id)?.result).toMatchObject({ status: "conflict" });
+      expect((await resume(svc, fresh)).items.find(({ id }) => id === b.id)?.result).toMatchObject({
+        status: "conflict",
+      });
       expect(svc.read(b.id).version).toBe(version);
     } else {
-      const restarted = new TasksService({ ...deps, deletion: new SystemDeletion(deps.files, ({ path: relative }) => trash(deps.files.abs(relative))) });
+      const restarted = new TasksService({
+        ...deps,
+        deletion: new SystemDeletion(deps.files, ({ path: relative }) => trash(deps.files.abs(relative))),
+      });
       // Restart discards process-local tokens, so the same operation must request a fresh one.
       const renewed = (await resume(restarted, fresh)).items.find(({ id }) => id === b.id)!.result;
       if (renewed.status !== "confirm-permanent") throw new Error("重启后需要重新确认");
       expect(renewed.revision).toBe(fresh.revision);
       const finished = await resume(restarted, renewed);
-      expect(finished).toMatchObject({ operationId, state: "complete", foldersRemoved: kind === "folder" ? [folder.id] : [] });
-      expect(finished.items.find(({ id }) => id === b.id)?.result).toMatchObject({ status: "removed", disposition: "deleted" });
+      expect(finished).toMatchObject({
+        operationId,
+        state: "complete",
+        foldersRemoved: kind === "folder" ? [folder.id] : [],
+      });
+      expect(finished.items.find(({ id }) => id === b.id)?.result).toMatchObject({
+        status: "removed",
+        disposition: "deleted",
+      });
     }
   });
 
@@ -985,7 +1427,16 @@ describe("TasksService（schema 3）", () => {
     });
     const removed = await svc.create(w({ title: "已移走" }), desktop);
     const conflict = await svc.create(w({ title: "另有修改" }), desktop);
-    const agent = await svc.create(w({ title: "后续", body: "执行", type: "agent", execution: agentExec, prerequisiteIds: [removed.id, conflict.id] }), desktop);
+    const agent = await svc.create(
+      w({
+        title: "后续",
+        body: "执行",
+        type: "agent",
+        execution: agentExec,
+        prerequisiteIds: [removed.id, conflict.id],
+      }),
+      desktop,
+    );
     const options = { owner: "desktop" };
     const outcome = await svc.removal.batch(
       {
@@ -996,13 +1447,30 @@ describe("TasksService（schema 3）", () => {
       },
       options,
     );
-    expect(outcome).toMatchObject({ state: "needs_attention", items: [{ result: { status: "uncertain" } }, { result: { status: "conflict" } }] });
+    expect(outcome).toMatchObject({
+      state: "needs_attention",
+      items: [{ result: { status: "uncertain" } }, { result: { status: "conflict" } }],
+    });
     const restarted = new TasksService(deps);
-    expect(restarted.read(agent.id)).toMatchObject({ readiness: "broken", recoveryProblem: expect.any(String), prerequisiteIds: [removed.id, conflict.id].sort() });
+    expect(restarted.read(agent.id)).toMatchObject({
+      readiness: "broken",
+      recoveryProblem: expect.any(String),
+      prerequisiteIds: [removed.id, conflict.id].sort(),
+    });
     expect(agentDispatchBlocker(restarted.read(agent.id))).toContain("恢复");
-    const verified = await restarted.removal.resume({ operationId: outcome.operationId, verifiedRemovedIds: [removed.id] }, options);
-    expect(verified).toMatchObject({ state: "partial", items: [{ result: { status: "removed", disposition: "verified" } }, { result: { status: "conflict" } }] });
-    expect(restarted.read(agent.id)).toMatchObject({ readiness: "waiting", prerequisiteIds: [conflict.id], inputRevision: agent.inputRevision });
+    const verified = await restarted.removal.resume(
+      { operationId: outcome.operationId, verifiedRemovedIds: [removed.id] },
+      options,
+    );
+    expect(verified).toMatchObject({
+      state: "partial",
+      items: [{ result: { status: "removed", disposition: "verified" } }, { result: { status: "conflict" } }],
+    });
+    expect(restarted.read(agent.id)).toMatchObject({
+      readiness: "waiting",
+      prerequisiteIds: [conflict.id],
+      inputRevision: agent.inputRevision,
+    });
     expect(restarted.read(agent.id).recoveryProblem).toBeUndefined();
     expect(requests).toHaveLength(1);
   });
@@ -1018,9 +1486,19 @@ describe("TasksService（schema 3）", () => {
     const edited = await svc.create(w({ title: "后续", folderId: folder.id, prerequisiteIds: [before.id] }), desktop);
     const unrelated = await svc.create(w({ title: "可删除", folderId: folder.id }), desktop);
     const preview = svc.removal.preview(folder.id);
-    const input = { folderId: folder.id, expectedTreeVersion: preview.treeVersion, expectedGraphVersion: preview.graphVersion, tasks: preview.tasks.map(({ id, expectedVersion }) => ({ id, expectedVersion })) };
+    const input = {
+      folderId: folder.id,
+      expectedTreeVersion: preview.treeVersion,
+      expectedGraphVersion: preview.graphVersion,
+      tasks: preview.tasks.map(({ id, expectedVersion }) => ({ id, expectedVersion })),
+    };
     const options = { owner: "desktop" };
-    await svc.addComment(edited.id, { id: "new-comment", at: "2026-11-10T12:00:00Z", body: "确认之后编辑", source: "human" });
+    await svc.addComment(edited.id, {
+      id: "new-comment",
+      at: "2026-11-10T12:00:00Z",
+      body: "确认之后编辑",
+      source: "human",
+    });
     const current = svc.read(edited.id);
     expect(current.version).not.toBe(edited.version);
     const result = await svc.removal.folder(input, options);
@@ -1038,8 +1516,26 @@ describe("TasksService（schema 3）", () => {
 
     const next = svc.removal.preview(folder.id);
     const added = await svc.create(w({ title: "预览后加入", folderId: folder.id }), desktop);
-    await expect(svc.removal.folder({ ...input, expectedGraphVersion: next.graphVersion, tasks: next.tasks.map(({ id, expectedVersion }) => ({ id, expectedVersion })) }, options)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-    await expect(svc.removal.folder({ ...input, expectedGraphVersion: svc.dependencyGraph().graphVersion, tasks: next.tasks.map(({ id, expectedVersion }) => ({ id, expectedVersion })) }, options)).rejects.toMatchObject({
+    await expect(
+      svc.removal.folder(
+        {
+          ...input,
+          expectedGraphVersion: next.graphVersion,
+          tasks: next.tasks.map(({ id, expectedVersion }) => ({ id, expectedVersion })),
+        },
+        options,
+      ),
+    ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(
+      svc.removal.folder(
+        {
+          ...input,
+          expectedGraphVersion: svc.dependencyGraph().graphVersion,
+          tasks: next.tasks.map(({ id, expectedVersion }) => ({ id, expectedVersion })),
+        },
+        options,
+      ),
+    ).rejects.toMatchObject({
       code: "VERSION_CONFLICT",
     });
     expect(svc.folders.snapshot().byId.has(folder.id)).toBe(true);
@@ -1065,16 +1561,25 @@ describe("TasksService（schema 3）", () => {
     const result = await svc.removal.batch({ tasks: [{ id: before.id, expectedVersion: before.version }] }, options);
     if (afterRemoval) {
       expect(trash).toHaveBeenCalledTimes(1);
-      expect(result).toMatchObject({ state: "needs_attention", recoveryProblem: expect.stringContaining(after.id), items: [{ id: before.id, result: { status: "removed" } }] });
+      expect(result).toMatchObject({
+        state: "needs_attention",
+        recoveryProblem: expect.stringContaining(after.id),
+        items: [{ id: before.id, result: { status: "removed" } }],
+      });
       const restarted = new TasksService(deps);
       expect(restarted.removal.list(options.owner)).toEqual([result]);
       expect(restarted.read(after.id).recoveryProblem).toBeDefined();
       writeFileSync(file, original);
-      await expect(restarted.removal.resume({ operationId: result.operationId }, options)).resolves.toMatchObject({ state: "complete" });
+      await expect(restarted.removal.resume({ operationId: result.operationId }, options)).resolves.toMatchObject({
+        state: "complete",
+      });
       expect(restarted.read(after.id).prerequisiteIds).toEqual([]);
       expect(trash).toHaveBeenCalledTimes(1);
     } else {
-      expect(result).toMatchObject({ state: "partial", items: [{ id: before.id, result: { status: "conflict", reason: expect.stringContaining(after.id) } }] });
+      expect(result).toMatchObject({
+        state: "partial",
+        items: [{ id: before.id, result: { status: "conflict", reason: expect.stringContaining(after.id) } }],
+      });
       expect(trash).not.toHaveBeenCalled();
       expect(svc.read(before.id).version).toBe(before.version);
       expect(svc.read(after.id)).toMatchObject({ readOnly: true, prerequisiteIds: [before.id] });
@@ -1085,16 +1590,29 @@ describe("TasksService（schema 3）", () => {
     const { svc } = setup();
     const before = await svc.create(w({ title: "前置" }), desktop);
     const after = await svc.create(w({ title: "后续", prerequisiteIds: [before.id] }), desktop);
-    await expect(svc.delete(before.id, { owner: "desktop", expectedVersion: before.version })).resolves.toMatchObject({ status: "removed" });
-    expect(svc.read(after.id)).toMatchObject({ readiness: "ready", prerequisiteIds: [], inputRevision: after.inputRevision, inputHash: after.inputHash });
+    await expect(svc.delete(before.id, { owner: "desktop", expectedVersion: before.version })).resolves.toMatchObject({
+      status: "removed",
+    });
+    expect(svc.read(after.id)).toMatchObject({
+      readiness: "ready",
+      prerequisiteIds: [],
+      inputRevision: after.inputRevision,
+      inputHash: after.inputHash,
+    });
   });
 
   test("批量写部分发布且回滚需核实时，选中任务恢复冻结并关闭准入", async () => {
     const { svc, deps, repo, root } = setup();
     const a = await svc.create(w({ title: "写入中", type: "agent", body: "执行", execution: agentExec }), desktop);
     const b = await svc.create(w({ title: "尚未写入", type: "agent", body: "执行", execution: agentExec }), desktop);
-    const dependent = await svc.create(w({ title: "依赖半批写入", type: "agent", body: "执行", execution: agentExec, prerequisiteIds: [a.id] }), desktop);
-    const extra = await svc.create(w({ title: "不受影响", type: "agent", body: "执行", execution: agentExec }), desktop);
+    const dependent = await svc.create(
+      w({ title: "依赖半批写入", type: "agent", body: "执行", execution: agentExec, prerequisiteIds: [a.id] }),
+      desktop,
+    );
+    const extra = await svc.create(
+      w({ title: "不受影响", type: "agent", body: "执行", execution: agentExec }),
+      desktop,
+    );
     const custom = path.join(root, path.dirname(a.path), "custom.md");
     renameSync(path.join(root, a.path), custom);
     const run = repo.operations.run.bind(repo.operations);
@@ -1119,7 +1637,11 @@ describe("TasksService（schema 3）", () => {
         }),
       ).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { state: "needs_attention" } });
       const restarted = new TasksService(deps);
-      expect(restarted.read(a.id)).toMatchObject({ title: "外部改动优先保留", status: "completed", recoveryProblem: expect.any(String) });
+      expect(restarted.read(a.id)).toMatchObject({
+        title: "外部改动优先保留",
+        status: "completed",
+        recoveryProblem: expect.any(String),
+      });
       expect(agentDispatchBlocker(restarted.read(b.id))).toContain("恢复");
       expect(restarted.read(dependent.id).readiness).toBe("broken");
       expect(agentDispatchBlocker(restarted.read(dependent.id))).toBeDefined();
@@ -1143,7 +1665,10 @@ describe("TasksService（schema 3）", () => {
       () => new Date(),
       () => undefined,
     );
-    const results = await Promise.allSettled([svc.folders.move({ id: a.id, expectedVersion: a.version, parentId: b.id }), another.move({ id: b.id, expectedVersion: b.version, parentId: a.id })]);
+    const results = await Promise.allSettled([
+      svc.folders.move({ id: a.id, expectedVersion: a.version, parentId: b.id }),
+      another.move({ id: b.id, expectedVersion: b.version, parentId: a.id }),
+    ]);
     expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
     const tree = another.snapshot();
     expect(tree.ordered).toHaveLength(2);
@@ -1159,19 +1684,29 @@ describe("TasksService（schema 3）", () => {
     }
     const { folder: work } = await svc.folders.create({ parentId: null, name: "工作" });
     const { folder: site } = await svc.folders.create({ parentId: work.id, name: "网站" });
-    await expect(svc.folders.create({ parentId: null, name: " 工作 " })).rejects.toMatchObject({ code: "NAME_CONFLICT" });
+    await expect(svc.folders.create({ parentId: null, name: " 工作 " })).rejects.toMatchObject({
+      code: "NAME_CONFLICT",
+    });
     for (const parentId of [work.id, site.id, "missing"]) {
-      await expect(svc.folders.move({ id: work.id, expectedVersion: work.version, parentId })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+      await expect(svc.folders.move({ id: work.id, expectedVersion: work.version, parentId })).rejects.toMatchObject({
+        code: "INVALID_INPUT",
+      });
     }
-    await expect(svc.folders.create({ parentId: null, name: "未知图标", icon: "invalid" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(svc.folders.create({ parentId: null, name: "未知图标", icon: "invalid" })).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
     const readonly = new TaskFolders(
       new VaultFiles(root, undefined, true),
       () => new Date(),
       () => undefined,
     );
     await expect(readonly.create({ parentId: null, name: "只读" })).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
-    await expect(readonly.update({ id: work.id, expectedVersion: work.version, patch: { name: "只读" } })).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
-    await expect(readonly.move({ id: site.id, expectedVersion: site.version, parentId: null })).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+    await expect(
+      readonly.update({ id: work.id, expectedVersion: work.version, patch: { name: "只读" } }),
+    ).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+    await expect(readonly.move({ id: site.id, expectedVersion: site.version, parentId: null })).rejects.toMatchObject({
+      code: "READ_ONLY_VAULT",
+    });
   });
 
   test("悬空分类保留任务与问题原因，含旧字段的文件按 schema 问题保留", async () => {
@@ -1181,8 +1716,14 @@ describe("TasksService（schema 3）", () => {
     const text = readFileSync(file, "utf8");
     const dangling = text.replace("folderId: null", "folderId: missing");
     writeFileSync(file, dangling);
-    expect(svc.read(task.id)).toMatchObject({ folderId: "missing", folderPath: [], folderProblem: expect.stringContaining("missing") });
-    expect(svc.list({ folderId: null, includeDescendants: true })).toMatchObject([{ id: task.id, folderId: "missing" }]);
+    expect(svc.read(task.id)).toMatchObject({
+      folderId: "missing",
+      folderPath: [],
+      folderProblem: expect.stringContaining("missing"),
+    });
+    expect(svc.list({ folderId: null, includeDescendants: true })).toMatchObject([
+      { id: task.id, folderId: "missing" },
+    ]);
     await expect(svc.create(w({ folderId: "missing" }), desktop)).rejects.toMatchObject({ code: "INVALID_INPUT" });
     const oldField = text.replace("folderId: null", "project: 工作");
     writeFileSync(file, oldField);
@@ -1195,7 +1736,12 @@ describe("TasksService（schema 3）", () => {
     const { svc, root } = setup();
     const t = await svc.create(w(), desktop);
     const f = path.join(root, t.path);
-    writeFileSync(f, readFileSync(f, "utf8").replace("status: open", "status: completed").replace("completedAt: null", "completedAt: 2026-11-10T07:15:31Z"));
+    writeFileSync(
+      f,
+      readFileSync(f, "utf8")
+        .replace("status: open", "status: completed")
+        .replace("completedAt: null", "completedAt: 2026-11-10T07:15:31Z"),
+    );
     expect(svc.list({ status: ["completed"] }).map((x) => x.id)).toEqual([t.id]);
   });
 
@@ -1203,10 +1749,20 @@ describe("TasksService（schema 3）", () => {
     const { svc, repo, root } = setup();
     const task = await svc.create(w(), desktop);
     const file = path.join(root, task.path);
-    const legacy = Buffer.from(readFileSync(file, "utf8").replace("schema: 3", `schema: ${schema}`).replace("status: open", "status: not_started"));
+    const legacy = Buffer.from(
+      readFileSync(file, "utf8")
+        .replace("schema: 3", `schema: ${schema}`)
+        .replace("status: open", "status: not_started"),
+    );
     writeFileSync(file, legacy);
     expect(svc.list()).toEqual([]);
-    expect(repo.problemList()).toEqual([expect.objectContaining({ path: task.path, code: "INVALID_SCHEMA", message: expect.stringContaining("schema 3") })]);
+    expect(repo.problemList()).toEqual([
+      expect.objectContaining({
+        path: task.path,
+        code: "INVALID_SCHEMA",
+        message: expect.stringContaining("schema 3"),
+      }),
+    ]);
     expect(readFileSync(file)).toEqual(legacy);
   });
 
@@ -1217,9 +1773,20 @@ describe("TasksService（schema 3）", () => {
     const { svc, repo, root } = setup();
     const task = await svc.create(w(), desktop);
     const file = path.join(root, task.path);
-    writeFileSync(file, readFileSync(file, "utf8").replace("status: open", `status: ${status}`).replace("completedAt: null", `completedAt: ${completedAt}`));
+    writeFileSync(
+      file,
+      readFileSync(file, "utf8")
+        .replace("status: open", `status: ${status}`)
+        .replace("completedAt: null", `completedAt: ${completedAt}`),
+    );
     expect(svc.list()).toEqual([]);
-    expect(repo.problemList()).toEqual([expect.objectContaining({ path: task.path, code: "INVALID_SCHEMA", message: expect.stringContaining("完成时间") })]);
+    expect(repo.problemList()).toEqual([
+      expect.objectContaining({
+        path: task.path,
+        code: "INVALID_SCHEMA",
+        message: expect.stringContaining("完成时间"),
+      }),
+    ]);
   });
 
   test("复制：新 id、未完成、inputRevision=1；删除进回收站并保留 task-run", async () => {
@@ -1234,7 +1801,10 @@ describe("TasksService（schema 3）", () => {
       path.join(root, ".huhu/automations/task-runs/r--run-aaa111.md"),
       `---\nhuhu: {kind: task-run, id: run-aaa111, schema: 1}\ntaskId: ${t.id}\nruleId: rule-1\nprocessingKey: k\nattempt: 1\nstate: succeeded\nprovider: codex\nspaceId: space-1\ncwd: /x\nmachineId: m\n---\n`,
     );
-    await expect(svc.delete(t.id, { owner: "fixture" })).resolves.toMatchObject({ status: "removed", disposition: "trash" });
+    await expect(svc.delete(t.id, { owner: "fixture" })).resolves.toMatchObject({
+      status: "removed",
+      disposition: "trash",
+    });
     expect(() => svc.read(t.id)).toThrow();
     expect(readdirSync(path.join(root, ".huhu/automations/task-runs"))).toHaveLength(1);
     expect(readdirSync(path.dirname(root))).toContain("os-trash.md");

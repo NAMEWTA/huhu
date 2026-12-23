@@ -1,5 +1,27 @@
-import { DOMAIN_AUTOMATION_ACTIONS, type ActionDescriptor, type PluginStatus, type PlanListPageSchema, type PlanMutationResultSchema, type PlanOperation } from "@huhu/contracts";
-import { ActionMenu, AnchoredPopover, Badge, Button, DataTable, Dialog, Field, IconButton, SlideDrawer, SearchBox, Select, controlMotion, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
+import {
+  DOMAIN_AUTOMATION_ACTIONS,
+  type ActionDescriptor,
+  type PluginStatus,
+  type PlanListPageSchema,
+  type PlanMutationResultSchema,
+  type PlanOperation,
+} from "@huhu/contracts";
+import {
+  ActionMenu,
+  AnchoredPopover,
+  Badge,
+  Button,
+  DataTable,
+  Dialog,
+  Field,
+  IconButton,
+  SlideDrawer,
+  SearchBox,
+  Select,
+  controlMotion,
+  useRetainedValue,
+  useWorkbenchFeedback,
+} from "@huhu/ui";
 import {
   AutomationPlanFields,
   useAutomationPlanTargetName,
@@ -39,9 +61,24 @@ type OperationRequest = { id: string; revision: string; operation: Operation };
 type Row = Page["plans"][number];
 const empty: Filters = { managementKind: "", actionId: "", sourcePlugin: "", state: "", query: "" };
 const stateLabel = { scheduled: "已安排", paused: "已暂停", blocked: "受阻", finished: "已结束", retired: "已移除" };
-const operationSuccess = { pause: "计划已暂停", resume: "计划已启用", delete: "计划已删除", restoreDefaults: "已恢复计划默认值", runNow: "已受理运行请求" };
-const operationLabel = { pause: "暂停", resume: "恢复", delete: "删除计划", restoreDefaults: "还原默认值", runNow: "立即运行" };
-const navigation = new WeakMap<ReturnType<typeof useEngine>, { filter: Filters; cursors: string[]; order: string; scroll: number; tableScroll: number; planId: string }>();
+const operationSuccess = {
+  pause: "计划已暂停",
+  resume: "计划已启用",
+  delete: "计划已删除",
+  restoreDefaults: "已恢复计划默认值",
+  runNow: "已受理运行请求",
+};
+const operationLabel = {
+  pause: "暂停",
+  resume: "恢复",
+  delete: "删除计划",
+  restoreDefaults: "还原默认值",
+  runNow: "立即运行",
+};
+const navigation = new WeakMap<
+  ReturnType<typeof useEngine>,
+  { filter: Filters; cursors: string[]; order: string; scroll: number; tableScroll: number; planId: string }
+>();
 
 export function sortPlanPage(rows: Row[], order: string) {
   if (order === "default") return rows;
@@ -120,9 +157,21 @@ export function PlanDirectory({
     return name !== plugin ? name : (plugins.data?.find((item) => item.id === plugin)?.title ?? "来源模块");
   }
   const catalog = useCapability<{ actions: ActionDescriptor[] }>("automations.plans.actions", {}, { enabled: active });
-  const list = useCapability<Page>("automations.plans.list", { limit: 20, ...Object.fromEntries(Object.entries(filter).filter(([, v]) => v)), ...(cursors.length > 0 && { cursor: cursors.at(-1) }) }, { enabled: active });
+  const list = useCapability<Page>(
+    "automations.plans.list",
+    {
+      limit: 20,
+      ...Object.fromEntries(Object.entries(filter).filter(([, v]) => v)),
+      ...(cursors.length > 0 && { cursor: cursors.at(-1) }),
+    },
+    { enabled: active },
+  );
   const rows = sortPlanPage(list.error ? [] : (list.data?.plans ?? []), order);
-  const detail = useCapability<AutomationPlanDetail | null>("automations.plans.read", { planId: id }, { enabled: active && !!id });
+  const detail = useCapability<AutomationPlanDetail | null>(
+    "automations.plans.read",
+    { planId: id },
+    { enabled: active && !!id },
+  );
   const targetName = useAutomationPlanTargetName(active ? detail.data : null);
   const actions = catalog.data?.actions ?? [];
   const writable = !vault.error && vault.data?.readOnly === false;
@@ -130,7 +179,8 @@ export function PlanDirectory({
   const modules = useModuleIcons();
   const [sourceError, setSourceError] = useState("");
   const settingsPages = useSettingsPages();
-  const hasSource = (plugin: string) => !!modules[plugin] || (plugin === "versioning" && settingsPages.some((p) => p.id === plugin));
+  const hasSource = (plugin: string) =>
+    !!modules[plugin] || (plugin === "versioning" && settingsPages.some((p) => p.id === plugin));
   useLayoutEffect(() => {
     const saved = navigation.get(engine);
     if (!active || !saved || !panel.current || list.isPending) return;
@@ -138,7 +188,9 @@ export function PlanDirectory({
     panel.current.scrollTop = saved.scroll;
     const table = panel.current.querySelector<HTMLElement>(".hu-data-table-scroll");
     if (table) table.scrollTop = saved.tableScroll;
-    const row = [...panel.current.querySelectorAll<HTMLElement>("tr[data-plan-id]")].find((element) => element.dataset.planId === saved.planId);
+    const row = [...panel.current.querySelectorAll<HTMLElement>("tr[data-plan-id]")].find(
+      (element) => element.dataset.planId === saved.planId,
+    );
     invoker.current = row ?? fallback.current;
     if (!id) invoker.current?.focus({ preventScroll: true });
   }, [active, engine, list.isPending, id]);
@@ -166,7 +218,8 @@ export function PlanDirectory({
   };
   const selectPlan = async (value: string) => {
     if (beforeLeave && !(await beforeLeave())) return false;
-    if (document.activeElement instanceof HTMLElement && panel.current?.contains(document.activeElement)) invoker.current = document.activeElement;
+    if (document.activeElement instanceof HTMLElement && panel.current?.contains(document.activeElement))
+      invoker.current = document.activeElement;
     select(value);
     return true;
   };
@@ -220,8 +273,22 @@ export function PlanDirectory({
         )}
       </header>
       <div className="automations-plan-filters" data-control-toolbar>
-        <SearchBox inputRef={fallback} label="搜索计划" placeholder="搜索计划" maxLength={256} value={filter.query} onChange={(query) => void change({ query })} />
-        <IconButton ref={setFilterAnchor} icon={ListFilter} label="筛选计划" aria-haspopup="dialog" aria-expanded={filterOpen === "open"} onClick={() => setFilterOpen("open")} />
+        <SearchBox
+          inputRef={fallback}
+          label="搜索计划"
+          placeholder="搜索计划"
+          maxLength={256}
+          value={filter.query}
+          onChange={(query) => void change({ query })}
+        />
+        <IconButton
+          ref={setFilterAnchor}
+          icon={ListFilter}
+          label="筛选计划"
+          aria-haspopup="dialog"
+          aria-expanded={filterOpen === "open"}
+          onClick={() => setFilterOpen("open")}
+        />
         <Select aria-label="本页计划排序" value={order} onChange={(event) => setOrder(event.currentTarget.value)}>
           <option value="default">默认排序</option>
           <option value="title">本页按名称</option>
@@ -305,7 +372,14 @@ export function PlanDirectory({
                   const title = rowTarget && rowTarget !== p.title ? `${p.title} · ${rowTarget}` : p.title;
                   return (
                     <>
-                      <Button variant="ghost" layout="item" data-testid="rule-row" aria-haspopup="dialog" aria-label={`打开计划 ${title}`} onClick={() => void selectPlan(p.planId)}>
+                      <Button
+                        variant="ghost"
+                        layout="item"
+                        data-testid="rule-row"
+                        aria-haspopup="dialog"
+                        aria-label={`打开计划 ${title}`}
+                        onClick={() => void selectPlan(p.planId)}
+                      >
                         {title}
                       </Button>
                       <small className="automations-directory-source">
@@ -340,14 +414,25 @@ export function PlanDirectory({
                 cell: (p) => (
                   <>
                     <span className={controlMotion.fadeIn} key={p.state + String(paused)}>
-                      <Badge tone={p.state === "scheduled" && !paused ? "success" : p.state === "blocked" ? "warning" : "neutral"}>{paused && p.state === "scheduled" ? "全局暂停" : stateLabel[p.state]}</Badge>
+                      <Badge
+                        tone={
+                          p.state === "scheduled" && !paused ? "success" : p.state === "blocked" ? "warning" : "neutral"
+                        }
+                      >
+                        {paused && p.state === "scheduled" ? "全局暂停" : stateLabel[p.state]}
+                      </Badge>
                     </span>
                     <span>
                       {" "}
                       ·{" "}
                       {p.lastOccurrence ? (
                         isConsolidation(p) && active ? (
-                          <KnowledgeReceipt compact planId={p.planId} occurrenceId={p.lastOccurrence.occurrenceId} state={p.lastOccurrence.state} />
+                          <KnowledgeReceipt
+                            compact
+                            planId={p.planId}
+                            occurrenceId={p.lastOccurrence.occurrenceId}
+                            state={p.lastOccurrence.state}
+                          />
                         ) : (
                           occurrenceStateLabel[p.lastOccurrence.state]
                         )
@@ -429,7 +514,12 @@ export function PlanDirectory({
               <Button ref={recordBack} variant="ghost" onClick={() => setRecord(null)}>
                 返回计划详情
               </Button>
-              <OccurrenceDetail key={showingRecord.id} id={showingRecord.id} expectedPlanId={showingRecord.planId} onNavigate={onNavigate} />
+              <OccurrenceDetail
+                key={showingRecord.id}
+                id={showingRecord.id}
+                expectedPlanId={showingRecord.planId}
+                onNavigate={onNavigate}
+              />
             </section>
           )}
           {shownId && !showingRecord && (
@@ -463,7 +553,11 @@ export function PlanDirectory({
                   history={async () => {
                     if (!beforeLeave || (await beforeLeave())) onOpenRuns(shownId);
                   }}
-                  source={!detail.error && onNavigate && hasSource(detail.data.source.plugin) ? () => openSource(detail.data!) : undefined}
+                  source={
+                    !detail.error && onNavigate && hasSource(detail.data.source.plugin)
+                      ? () => openSource(detail.data!)
+                      : undefined
+                  }
                 />
               ) : (
                 !detail.error && <p role="status">{detail.isPending ? "正在读取计划…" : "原计划已移除或不可访问。"}</p>
@@ -529,7 +623,13 @@ function PlanFilterDialog({
         ["user", "用户创建"],
       ],
     },
-    { key: "sourcePlugin", label: "来源", entries: [...new Set([...actions.map(({ pluginId }) => pluginId), ...sources, initial.sourcePlugin].filter(Boolean))].map((id) => [id, planSourceName(id)]) },
+    {
+      key: "sourcePlugin",
+      label: "来源",
+      entries: [
+        ...new Set([...actions.map(({ pluginId }) => pluginId), ...sources, initial.sourcePlugin].filter(Boolean)),
+      ].map((id) => [id, planSourceName(id)]),
+    },
     { key: "actionId", label: "动作", entries: actions.map(({ actionId, title }) => [actionId, title]) },
     { key: "state", label: "状态", entries: Object.entries(stateLabel) },
   ] as const;
@@ -538,7 +638,17 @@ function PlanFilterDialog({
     if (open && (await apply(filters))) close();
   };
   return (
-    <AnchoredPopover anchor={anchor} open={open} onOpenChange={(next) => !next && close()} onClosed={closed} align="end" autoFocus role="dialog" aria-label="筛选计划" variant="panel">
+    <AnchoredPopover
+      anchor={anchor}
+      open={open}
+      onOpenChange={(next) => !next && close()}
+      onClosed={closed}
+      align="end"
+      autoFocus
+      role="dialog"
+      aria-label="筛选计划"
+      variant="panel"
+    >
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -548,7 +658,11 @@ function PlanFilterDialog({
         <div className="hu-form-body">
           {fields.map(({ key, label, entries }) => (
             <Field key={key} label={label} htmlFor={labelId + key}>
-              <Select id={labelId + key} value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.currentTarget.value })}>
+              <Select
+                id={labelId + key}
+                value={draft[key]}
+                onChange={(event) => setDraft({ ...draft, [key]: event.currentTarget.value })}
+              >
                 <option value="">全部</option>
                 {entries.map(([id, name]) => (
                   <option value={id} key={id}>
@@ -572,16 +686,42 @@ function PlanFilterDialog({
   );
 }
 
-function PlanRowActions({ row, writable, openPlan, openHistory, operate }: { row: Row; writable: boolean; openPlan(): void; openHistory(): void; operate(request: OperationRequest): void }) {
+function PlanRowActions({
+  row,
+  writable,
+  openPlan,
+  openHistory,
+  operate,
+}: {
+  row: Row;
+  writable: boolean;
+  openPlan(): void;
+  openHistory(): void;
+  operate(request: OperationRequest): void;
+}) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
-  const query = useCapability<AutomationPlanDetail | null>("automations.plans.read", { planId: row.planId }, { enabled: open && writable });
+  const query = useCapability<AutomationPlanDetail | null>(
+    "automations.plans.read",
+    { planId: row.planId },
+    { enabled: open && writable },
+  );
   const label = `更多操作 ${row.title}`;
   const plan = query.data;
-  const operations = writable && !query.error && plan?.planId === row.planId && plan.revision === row.revision ? plan.policy.allowedOperations.filter((op) => op !== "update") : [];
+  const operations =
+    writable && !query.error && plan?.planId === row.planId && plan.revision === row.revision
+      ? plan.policy.allowedOperations.filter((op) => op !== "update")
+      : [];
   return (
     <>
-      <IconButton ref={setAnchor} icon={MoreHorizontal} label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((current) => !current)} />
+      <IconButton
+        ref={setAnchor}
+        icon={MoreHorizontal}
+        label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      />
       <ActionMenu
         open={open}
         anchor={anchor}
@@ -591,7 +731,11 @@ function PlanRowActions({ row, writable, openPlan, openHistory, operate }: { row
         items={[
           { id: "open", label: "打开计划", run: openPlan },
           { id: "history", label: "查看触发记录", run: openHistory },
-          ...operations.map((operation) => ({ id: operation, label: operationLabel[operation], run: () => operate({ id: row.planId, revision: row.revision, operation }) })),
+          ...operations.map((operation) => ({
+            id: operation,
+            label: operationLabel[operation],
+            run: () => operate({ id: row.planId, revision: row.revision, operation }),
+          })),
         ]}
       />
     </>
@@ -650,7 +794,13 @@ function Inspector({
   }, [plan.planId, active, returning]);
   useEffect(() => {
     if (!request) return;
-    if (writable && request.revision === plan.revision && plan.policy.allowedOperations.includes(request.operation) && !write.original) setConfirm(request);
+    if (
+      writable &&
+      request.revision === plan.revision &&
+      plan.policy.allowedOperations.includes(request.operation) &&
+      !write.original
+    )
+      setConfirm(request);
     else feedback("计划已变化，请重新核对后操作", "error");
     handled();
   }, [request, plan.revision, plan.policy.allowedOperations, writable, write.original, feedback, handled]);
@@ -661,7 +811,10 @@ function Inspector({
   }
 
   async function submit(input: OperationRequest) {
-    const result = await write.submit("automations.plans." + input.operation, { planId: input.id, expectedRevision: input.revision });
+    const result = await write.submit("automations.plans." + input.operation, {
+      planId: input.id,
+      expectedRevision: input.revision,
+    });
     if (!result) return;
     if (result.outcome === "not-accepted") {
       feedback("计划操作未完成", "error");
@@ -669,7 +822,11 @@ function Inspector({
     }
     if (result.outcome === "admitted") {
       const { occurrence } = result;
-      if (input.operation !== "runNow" || occurrence.plan.planId !== input.id || occurrence.plan.revision !== input.revision) {
+      if (
+        input.operation !== "runNow" ||
+        occurrence.plan.planId !== input.id ||
+        occurrence.plan.revision !== input.revision
+      ) {
         feedback("受理记录与当前计划不符，请核对触发记录", "error");
         return;
       }
@@ -713,12 +870,20 @@ function Inspector({
             },
             { write: true, idempotencyKey: intentId },
           );
-          if (inverse.outcome === "completed" && inverse.plan.planId === receipt.planId && inverse.plan.intent === (next === "pause" ? "paused" : "enabled")) feedback("已撤销，" + operationSuccess[next]);
+          if (
+            inverse.outcome === "completed" &&
+            inverse.plan.planId === receipt.planId &&
+            inverse.plan.intent === (next === "pause" ? "paused" : "enabled")
+          )
+            feedback("已撤销，" + operationSuccess[next]);
           else feedback("撤销未完成，请重新查看计划", "error");
         } catch {
           feedback("无法确认撤销结果，请重新查看计划", "error");
         } finally {
-          await cache.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === engine.vaultId && String(queryKey[1]).startsWith("automations.plans.") });
+          await cache.invalidateQueries({
+            predicate: ({ queryKey }) =>
+              queryKey[0] === engine.vaultId && String(queryKey[1]).startsWith("automations.plans."),
+          });
         }
       }
     } else {
@@ -728,26 +893,47 @@ function Inspector({
   }
 
   const operation = displayed?.operation;
-  const changed = !!confirm && !write.original && (confirm.revision !== plan.revision || !plan.policy.allowedOperations.includes(confirm.operation));
+  const changed =
+    !!confirm &&
+    !write.original &&
+    (confirm.revision !== plan.revision || !plan.policy.allowedOperations.includes(confirm.operation));
   const consolidation = isConsolidation(plan);
   const { zone } = useWorkbenchTimeZone();
-  const unavailable = plan.state === "retired" || (plan.availability.state === "blocked" && ["target-unavailable", "plugin-disabled"].includes(plan.availability.reason));
+  const unavailable =
+    plan.state === "retired" ||
+    (plan.availability.state === "blocked" &&
+      ["target-unavailable", "plugin-disabled"].includes(plan.availability.reason));
   const nextTime = nextTriggerText(plan, zone);
-  const reason = plan.availability.state === "blocked" ? (plan.availability.reason === "needs-adjustment" ? "请调整计划" : blockedLabel[plan.availability.reason]) : null;
+  const reason =
+    plan.availability.state === "blocked"
+      ? plan.availability.reason === "needs-adjustment"
+        ? "请调整计划"
+        : blockedLabel[plan.availability.reason]
+      : null;
   const schedule = plan.nextAt && plan.scheduleSummary === `一次性 · ${nextTime}` ? "一次性" : plan.scheduleSummary;
-  const operations = plan.policy.allowedOperations.filter((op) => op !== "update").sort((a, b) => Number(a === "delete") - Number(b === "delete"));
+  const operations = plan.policy.allowedOperations
+    .filter((op) => op !== "update")
+    .sort((a, b) => Number(a === "delete") - Number(b === "delete"));
   return (
     <>
       <header className="automations-inspector-heading">
         <h2 ref={heading} tabIndex={-1} data-detail-focus>
           {plan.title}
         </h2>
-        <Badge tone={plan.state === "scheduled" && !paused ? "success" : plan.state === "blocked" ? "warning" : "neutral"}>{stateLabel[plan.state]}</Badge>
+        <Badge
+          tone={plan.state === "scheduled" && !paused ? "success" : plan.state === "blocked" ? "warning" : "neutral"}
+        >
+          {stateLabel[plan.state]}
+        </Badge>
       </header>
       {reason && (
         <p className="automations-plan-blocked" role="status">
           <AlertCircle size={16} aria-hidden />
-          {plan.target.kind === "knowledge-stage" && plan.availability.state === "blocked" && plan.availability.reason === "credentials-unavailable" ? "请检查知识模型设置和凭据" : reason}
+          {plan.target.kind === "knowledge-stage" &&
+          plan.availability.state === "blocked" &&
+          plan.availability.reason === "credentials-unavailable"
+            ? "请检查知识模型设置和凭据"
+            : reason}
         </p>
       )}
       {paused && <p role="status">全局暂停中，单条计划的启用设置保留。</p>}
@@ -765,7 +951,15 @@ function Inspector({
           {schedule}
         </dd>
         <dt>{paused && plan.nextAt ? "原排期" : consolidation ? "下次检查" : "下次触发"}</dt>
-        <dd>{plan.nextAt && plan.state === "scheduled" ? <time dateTime={plan.nextAt}>{nextTime}</time> : reason ? "暂不触发" : nextTime}</dd>
+        <dd>
+          {plan.nextAt && plan.state === "scheduled" ? (
+            <time dateTime={plan.nextAt}>{nextTime}</time>
+          ) : reason ? (
+            "暂不触发"
+          ) : (
+            nextTime
+          )}
+        </dd>
         <dt>来源</dt>
         <dd>
           {source && !unavailable ? (
@@ -787,15 +981,34 @@ function Inspector({
         <dt>管理方式</dt>
         <dd>{plan.managementKind === "builtin" ? "内置计划，由来源模块管理，不能删除" : "用户计划"}</dd>
       </dl>
-      {consolidation && <p className="automations-plan-rule">{plan.state === "paused" && "整理计划已暂停。"}自动检查需同时满足 24 小时和 5 条独立会话。手动整理可跳过这两个门槛。</p>}
+      {consolidation && (
+        <p className="automations-plan-rule">
+          {plan.state === "paused" && "整理计划已暂停。"}自动检查需同时满足 24 小时和 5
+          条独立会话。手动整理可跳过这两个门槛。
+        </p>
+      )}
       <section className="automations-latest" aria-label="触发记录">
-        {admitted && admitted !== plan.lastOccurrence?.occurrenceId && <Button onClick={() => openRecord(admitted)}>已受理手动请求，查看本次记录</Button>}
+        {admitted && admitted !== plan.lastOccurrence?.occurrenceId && (
+          <Button onClick={() => openRecord(admitted)}>已受理手动请求，查看本次记录</Button>
+        )}
         {plan.lastOccurrence ? (
           <>
-            <Button ref={latest} variant="ghost" layout="item" onClick={() => openRecord(plan.lastOccurrence!.occurrenceId)}>
-              最近触发 · {occurrenceStateLabel[plan.lastOccurrence.state]} · <time dateTime={plan.lastOccurrence.at}>{formatVaultInstant(plan.lastOccurrence.at, zone)}</time>
+            <Button
+              ref={latest}
+              variant="ghost"
+              layout="item"
+              onClick={() => openRecord(plan.lastOccurrence!.occurrenceId)}
+            >
+              最近触发 · {occurrenceStateLabel[plan.lastOccurrence.state]} ·{" "}
+              <time dateTime={plan.lastOccurrence.at}>{formatVaultInstant(plan.lastOccurrence.at, zone)}</time>
             </Button>
-            {active && consolidation && <KnowledgeReceipt planId={plan.planId} occurrenceId={plan.lastOccurrence.occurrenceId} state={plan.lastOccurrence.state} />}
+            {active && consolidation && (
+              <KnowledgeReceipt
+                planId={plan.planId}
+                occurrenceId={plan.lastOccurrence.occurrenceId}
+                state={plan.lastOccurrence.state}
+              />
+            )}
           </>
         ) : (
           !admitted && <span>尚未触发</span>
@@ -815,11 +1028,21 @@ function Inspector({
           onSaved={() => feedback("计划已更新")}
         />
       </section>
-      {plan.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal && writable && !unavailable && engine.endpoint.host.kind === "desktop" && <TerminalPlanApproval planId={plan.planId} revision={plan.revision} />}
+      {plan.actionId === DOMAIN_AUTOMATION_ACTIONS.terminal &&
+        writable &&
+        !unavailable &&
+        engine.endpoint.host.kind === "desktop" && (
+          <TerminalPlanApproval planId={plan.planId} revision={plan.revision} />
+        )}
       {writable && operations.length > 0 && (
         <div className="automations-plan-actions" data-control-toolbar>
           {operations.map((op) => (
-            <Button key={op} variant={op === "delete" ? "danger" : "secondary"} disabled={write.busy || !!write.original} onClick={() => void confirmOperation(op)}>
+            <Button
+              key={op}
+              variant={op === "delete" ? "danger" : "secondary"}
+              disabled={write.busy || !!write.original}
+              onClick={() => void confirmOperation(op)}
+            >
               {operationLabel[op]}
             </Button>
           ))}
@@ -830,7 +1053,12 @@ function Inspector({
           onClick={() => {
             const op = write.original?.capability.split(".").at(-1);
             const original = write.original?.input;
-            if (op && Object.hasOwn(operationLabel, op) && original?.["planId"] === plan.planId && typeof original["expectedRevision"] === "string") {
+            if (
+              op &&
+              Object.hasOwn(operationLabel, op) &&
+              original?.["planId"] === plan.planId &&
+              typeof original["expectedRevision"] === "string"
+            ) {
               setConfirm({ id: plan.planId, revision: original["expectedRevision"], operation: op as Operation });
             }
           }}
@@ -874,7 +1102,9 @@ function Inspector({
             {targetName && targetName !== plan.title && ` · ${targetName}`}
           </p>
           {operation === "resume" && paused && <p>全局暂停仍生效。恢复全局自动运行后才会按排期触发。</p>}
-          {operation === "runNow" && <p>立即运行将产生真实效果。{consolidation && "本次手动整理不改变启用设置或下次检查时间。"}</p>}
+          {operation === "runNow" && (
+            <p>立即运行将产生真实效果。{consolidation && "本次手动整理不改变启用设置或下次检查时间。"}</p>
+          )}
           {operation === "delete" && <p>只删除此计划，保留来源和已有触发记录。</p>}
           {changed && <p role="alert">计划或可用操作已变化，请关闭后重新确认。</p>}
           {write.message && <p role="alert">{write.message}</p>}

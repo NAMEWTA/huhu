@@ -42,8 +42,25 @@ export function financialHealth(input: {
   budgetActual: bigint;
   budgetLimit: bigint;
 }): Pick<Charts, "health" | "periodHealth"> {
-  const { income, expense, months, liquid, assets, liabilities, investment, monthlyPayment, passiveIncome, insurance, budgetActual, budgetLimit } = input;
-  const metric = (label: string, rule: string, value: number | null): Metric => ({ label, rule, score: income > 0n ? value : null });
+  const {
+    income,
+    expense,
+    months,
+    liquid,
+    assets,
+    liabilities,
+    investment,
+    monthlyPayment,
+    passiveIncome,
+    insurance,
+    budgetActual,
+    budgetLimit,
+  } = input;
+  const metric = (label: string, rule: string, value: number | null): Metric => ({
+    label,
+    rule,
+    score: income > 0n ? value : null,
+  });
   const debt = metric(
     "偿债压力",
     "月供 ÷ 期间月均收入，比例越低分数越高",

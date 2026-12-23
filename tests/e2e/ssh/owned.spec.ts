@@ -43,7 +43,27 @@ const forward = "ssh.forwarding.runs.start";
 const forwards = "ssh.forwarding.runs.list";
 const stopForward = "ssh.forwarding.runs.stop";
 const lastActions = [directory, prepareDirectory, commitDirectory, archiveSupport, archiveRun, importConfirm];
-const actions = [connect, get, trust, open, list, read, write, filesOpen, upload, download, queue, startCopy, forward, forwards, stopForward, properties, importPreview, hostGet, ...lastActions];
+const actions = [
+  connect,
+  get,
+  trust,
+  open,
+  list,
+  read,
+  write,
+  filesOpen,
+  upload,
+  download,
+  queue,
+  startCopy,
+  forward,
+  forwards,
+  stopForward,
+  properties,
+  importPreview,
+  hostGet,
+  ...lastActions,
+];
 
 function accepted<T>(reply: CapabilityResult<unknown>): T {
   if (!reply.ok) throw new Error(reply.error.code);
@@ -55,7 +75,8 @@ for (const entry of ["CLI", "HTTP MCP"]) {
     const password = randomUUID();
     const input: string[] = [];
     let closed = 0;
-    const archiveRoot = process.platform === "linux" ? await mkdtemp(path.join(tmpdir(), "huhu-owned-archive-e2e-")) : undefined;
+    const archiveRoot =
+      process.platform === "linux" ? await mkdtemp(path.join(tmpdir(), "huhu-owned-archive-e2e-")) : undefined;
     const fixtures = archiveRoot && ownedArchiveFixture(archiveRoot);
     const server = await startFakeSsh({
       password,
@@ -66,7 +87,8 @@ for (const entry of ["CLI", "HTTP MCP"]) {
         if (fixtures && fixtures.onInteractiveExec?.(command, channel, session)) return true;
         const marker = command.match(/;([a-f0-9]{48});B/)?.[1];
         if (!marker) return false;
-        const prompt = (cwd: string) => channel.write(`\x1b]633;Huhu;${marker};P;${Buffer.from(cwd + "\n").toString("base64")}\x07`);
+        const prompt = (cwd: string) =>
+          channel.write(`\x1b]633;Huhu;${marker};P;${Buffer.from(cwd + "\n").toString("base64")}\x07`);
         channel.once("close", () => closed++);
         channel.on("data", (data: Buffer) => {
           input.push(data.toString());
@@ -98,23 +120,48 @@ for (const entry of ["CLI", "HTTP MCP"]) {
         });
       const { hostId } = await saveHost("外部终端回环夹具", server.port);
       const { hostId: targetHostId } = await saveHost("外部传输目标夹具", target.port);
-      const { routeRevision } = await desktopCall<{ routeRevision: string }>(page, "ssh.resources.host.get", { hostId });
+      const { routeRevision } = await desktopCall<{ routeRevision: string }>(page, "ssh.resources.host.get", {
+        hostId,
+      });
       const binding = { hostId, routeRevision };
       await desktopCall(page, "gateway.mcp.update", { enabled: true });
-      const { token } = await desktopCall<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "外部终端验收" });
-      const endpoint = await page.evaluate(async () => (await (window as unknown as { huhuHost: { engine(): Promise<{ baseUrl: string }> } }).huhuHost.engine()).baseUrl + "/mcp");
+      const { token } = await desktopCall<{ token: string }>(page, "access.keys.create", {
+        purpose: "tool",
+        name: "外部终端验收",
+      });
+      const endpoint = await page.evaluate(
+        async () =>
+          (await (window as unknown as { huhuHost: { engine(): Promise<{ baseUrl: string }> } }).huhuHost.engine())
+            .baseUrl + "/mcp",
+      );
       expect(new URL(endpoint).hostname).toBe("127.0.0.1");
       const mcp =
         (session: string) =>
         async (capability: string, input: unknown = {}): Promise<CapabilityResult<unknown>> => {
-          const response = await mcpRequest(endpoint, token, mcpRpc("tools/call", { name: capability.replaceAll(".", "_"), arguments: input }), session);
+          const response = await mcpRequest(
+            endpoint,
+            token,
+            mcpRpc("tools/call", { name: capability.replaceAll(".", "_"), arguments: input }),
+            session,
+          );
           expect(response.status).toBe(200);
           const { result } = await response.json();
-          return result.isError ? { ok: false, error: JSON.parse(result.content[0].text) } : { ok: true, data: result.structuredContent.data };
+          return result.isError
+            ? { ok: false, error: JSON.parse(result.content[0].text) }
+            : { ok: true, data: result.structuredContent.data };
         };
       const cli = async (capability: string, input: unknown = {}): Promise<CapabilityResult<unknown>> => {
         const script = path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
-        const { stdout } = await run(process.execPath, [script, "call", capability, "--vault", vault, "--json", "--input-json", JSON.stringify(input)]).catch((error: { stdout?: string }) => {
+        const { stdout } = await run(process.execPath, [
+          script,
+          "call",
+          capability,
+          "--vault",
+          vault,
+          "--json",
+          "--input-json",
+          JSON.stringify(input),
+        ]).catch((error: { stdout?: string }) => {
           if (!error.stdout) throw error;
           return { stdout: error.stdout };
         });
@@ -125,18 +172,32 @@ for (const entry of ["CLI", "HTTP MCP"]) {
       const policy = async (hosts: string[], exposed?: boolean) => {
         const resources = { "ssh.hosts": hosts };
         const changes = exposed === undefined ? [] : actions.map((capability) => ({ capability, exposed }));
-        const { revision, catalogRevision } = await desktopCall<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", { resources, changes });
-        await desktopCall(page, "gateway.policy.update", { resources, changes, expectedRevision: revision, catalogRevision });
+        const { revision, catalogRevision } = await desktopCall<{ revision: number; catalogRevision: string }>(
+          page,
+          "gateway.policy.preview",
+          { resources, changes },
+        );
+        await desktopCall(page, "gateway.policy.update", {
+          resources,
+          changes,
+          expectedRevision: revision,
+          catalogRevision,
+        });
       };
       const connectIntent = { ...binding, intentKey: randomUUID() };
       const hosts = [hostId, targetHostId];
       await policy(hosts);
-      expect(await invoke(connect, connectIntent)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
-      for (const action of lastActions) expect(await invoke(action)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
+      expect(await invoke(connect, connectIntent)).toMatchObject({
+        ok: false,
+        error: { code: "CAPABILITY_NOT_EXPOSED" },
+      });
+      for (const action of lastActions)
+        expect(await invoke(action)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
       await policy(hosts, true);
       const dial = async (intent: typeof connectIntent) => {
         const { attemptId } = accepted<{ attemptId: string }>(await invoke(connect, intent));
-        const status = async () => accepted<z.infer<typeof PublicProbeStatus>>(await invoke(get, { hostId: intent.hostId, attemptId }));
+        const status = async () =>
+          accepted<z.infer<typeof PublicProbeStatus>>(await invoke(get, { hostId: intent.hostId, attemptId }));
         await expect.poll(async () => (await status()).state).toBe("waiting");
         const pending = await status();
         if (pending.state !== "waiting") throw new Error("未找到回环夹具主机指纹");
@@ -170,17 +231,25 @@ for (const entry of ["CLI", "HTTP MCP"]) {
 
       const { shellId } = accepted<{ shellId: string }>(await invoke(open, { ...openIntent, intentKey: randomUUID() }));
       const fresh = { shellId };
-      const { fileSessionId } = accepted<{ fileSessionId: string }>(await invoke(filesOpen, { ...binding, attemptId, shellId, intentKey: randomUUID() }));
+      const { fileSessionId } = accepted<{ fileSessionId: string }>(
+        await invoke(filesOpen, { ...binding, attemptId, shellId, intentKey: randomUUID() }),
+      );
       const file = { fileSessionId };
-      const shellDirectory = async () => accepted<{ state: string; revision: number; cwd?: string }>(await invoke(directory, file));
+      const shellDirectory = async () =>
+        accepted<{ state: string; revision: number; cwd?: string }>(await invoke(directory, file));
       await expect.poll(shellDirectory).toMatchObject({ state: "ready", cwd: "/home/test" });
       expect(await peer(directory, file)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
       const { revision } = await shellDirectory();
-      const { follow } = accepted<{ follow: string }>(await invoke(prepareDirectory, { ...file, revision, path: "/home/test/selected" }));
+      const { follow } = accepted<{ follow: string }>(
+        await invoke(prepareDirectory, { ...file, revision, path: "/home/test/selected" }),
+      );
       const followIntent = { ...file, follow, intentKey: randomUUID() };
       expect(await invoke(commitDirectory, followIntent)).toEqual({ ok: true, data: { applied: true } });
       expect(await invoke(commitDirectory, followIntent)).toEqual({ ok: true, data: { applied: true } });
-      expect(await invoke(commitDirectory, { ...followIntent, intentKey: randomUUID() })).toEqual({ ok: true, data: { applied: false } });
+      expect(await invoke(commitDirectory, { ...followIntent, intentKey: randomUUID() })).toEqual({
+        ok: true,
+        data: { applied: false },
+      });
       await expect.poll(shellDirectory).toMatchObject({ state: "ready", cwd: "/home/test/selected" });
       const send = { ...fresh, intentKey: randomUUID(), dataBase64: Buffer.from("fixture-only").toString("base64") };
       expect(await invoke(write, send)).toEqual({ ok: true, data: { bytes: 12 } });
@@ -190,38 +259,87 @@ for (const entry of ["CLI", "HTTP MCP"]) {
       if (archiveRoot) {
         const name = "owned.txt";
         await writeFile(path.join(archiveRoot, name), "owned archive fixture");
-        expect(accepted(await invoke(archiveSupport, file))).toMatchObject({ formats: expect.arrayContaining(["tar.gz"]) });
+        expect(accepted(await invoke(archiveSupport, file))).toMatchObject({
+          formats: expect.arrayContaining(["tar.gz"]),
+        });
         expect(await peer(archiveSupport, file)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
-        const version = async (name: string) => accepted<{ revision: string }>(await invoke(properties, { ...file, path: path.join(archiveRoot, name) })).revision;
+        const version = async (name: string) =>
+          accepted<{ revision: string }>(await invoke(properties, { ...file, path: path.join(archiveRoot, name) }))
+            .revision;
         const remote = { kind: "remote", ...file, path: archiveRoot };
-        const pack = { directory: remote, operation: "compress", name, output: "owned.tgz", sourceRevision: await version(name), maxBytes: 64 * 1024, intentKey: randomUUID() };
+        const pack = {
+          directory: remote,
+          operation: "compress",
+          name,
+          output: "owned.tgz",
+          sourceRevision: await version(name),
+          maxBytes: 64 * 1024,
+          intentKey: randomUUID(),
+        };
         const archived = await invoke(archiveRun, pack);
         expect(archived).toMatchObject({ ok: true, data: { entries: [{ name }] } });
         expect(await invoke(archiveRun, pack)).toEqual(archived);
-        const unpack = { directory: remote, operation: "extract", name: "owned.tgz", output: "unpacked", sourceRevision: await version("owned.tgz"), maxBytes: 64 * 1024, intentKey: randomUUID() };
+        const unpack = {
+          directory: remote,
+          operation: "extract",
+          name: "owned.tgz",
+          output: "unpacked",
+          sourceRevision: await version("owned.tgz"),
+          maxBytes: 64 * 1024,
+          intentKey: randomUUID(),
+        };
         expect(await invoke(archiveRun, unpack)).toMatchObject({ ok: true });
         expect(await readFile(path.join(archiveRoot, "unpacked", name), "utf8")).toBe("owned archive fixture");
       }
-      const source = { format: "openssh", filename: "config", contentBase64: Buffer.from("Host imported-fixture\n HostName 127.0.0.2\n User fixture\n").toString("base64") };
+      const source = {
+        format: "openssh",
+        filename: "config",
+        contentBase64: Buffer.from("Host imported-fixture\n HostName 127.0.0.2\n User fixture\n").toString("base64"),
+      };
       const { token: previewToken } = accepted<{ token: string }>(await invoke(importPreview, source));
       const confirm = { source, token: previewToken, selected: [{ index: 1 }], intentKey: randomUUID() };
       expect(await peer(importConfirm, confirm)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
       const published = await invoke(importConfirm, confirm);
       const { imported } = accepted<{ imported: [{ hostId: string }] }>(published);
       expect(await invoke(importConfirm, confirm)).toEqual(published);
-      expect(await invoke(hostGet, { hostId: imported[0].hostId })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+      expect(await invoke(hostGet, { hostId: imported[0].hostId })).toMatchObject({
+        ok: false,
+        error: { code: "PERMISSION_DENIED" },
+      });
       const remotePath = "/home/test/owned.bin";
       const remote = { fileSessionId, remotePath };
       const bytes = { ...remote, transferId: randomUUID(), intentKey: randomUUID(), dataBase64: "AP8=" };
       for (const action of [upload, download]) {
-        expect(await invoke(action, { ...remote, localPath: "/fixture/local-only" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+        expect(await invoke(action, { ...remote, localPath: "/fixture/local-only" })).toMatchObject({
+          ok: false,
+          error: { code: "INVALID_INPUT" },
+        });
       }
-      expect(await peer(download, { ...remote, transferId: randomUUID() })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+      expect(await peer(download, { ...remote, transferId: randomUUID() })).toMatchObject({
+        ok: false,
+        error: { code: "NOT_FOUND" },
+      });
       expect(await invoke(upload, bytes)).toEqual({ ok: true, data: { size: 2 } });
-      expect(await invoke(download, { ...remote, transferId: randomUUID() })).toMatchObject({ ok: true, data: { dataBase64: "AP8=", eof: true } });
-      const targetRoute = await desktopCall<{ routeRevision: string }>(page, "ssh.resources.host.get", { hostId: targetHostId });
-      const targetAttempt = await dial({ hostId: targetHostId, routeRevision: targetRoute.routeRevision, intentKey: randomUUID() });
-      const { fileSessionId: targetFileId } = accepted<{ fileSessionId: string }>(await invoke(filesOpen, { routeRevision: targetRoute.routeRevision, hostId: targetHostId, attemptId: targetAttempt, intentKey: randomUUID() }));
+      expect(await invoke(download, { ...remote, transferId: randomUUID() })).toMatchObject({
+        ok: true,
+        data: { dataBase64: "AP8=", eof: true },
+      });
+      const targetRoute = await desktopCall<{ routeRevision: string }>(page, "ssh.resources.host.get", {
+        hostId: targetHostId,
+      });
+      const targetAttempt = await dial({
+        hostId: targetHostId,
+        routeRevision: targetRoute.routeRevision,
+        intentKey: randomUUID(),
+      });
+      const { fileSessionId: targetFileId } = accepted<{ fileSessionId: string }>(
+        await invoke(filesOpen, {
+          routeRevision: targetRoute.routeRevision,
+          hostId: targetHostId,
+          attemptId: targetAttempt,
+          intentKey: randomUUID(),
+        }),
+      );
       const request = {
         source: { kind: "remote", fileSessionId, path: remotePath },
         target: { kind: "remote", fileSessionId: targetFileId, path: remotePath },
@@ -230,7 +348,9 @@ for (const entry of ["CLI", "HTTP MCP"]) {
       const copied = accepted<{ transferId: string }>(await invoke(startCopy, request));
       expect(await invoke(startCopy, request)).toMatchObject({ ok: true, data: { transferId: copied.transferId } });
       expect(accepted(await peer(queue))).toMatchObject({ jobs: [] });
-      await expect.poll(async () => accepted(await invoke(queue))).toMatchObject({ jobs: [{ transferId: copied.transferId, state: "completed" }] });
+      await expect
+        .poll(async () => accepted(await invoke(queue)))
+        .toMatchObject({ jobs: [{ transferId: copied.transferId, state: "completed" }] });
       expect(target.fs.files.get(remotePath)).toEqual(Buffer.from([0, 255]));
       const rule = await desktopCall<{ id: string; revision: string }>(page, "ssh.forwarding.rules.save", {
         name: "外部回环转发",
@@ -240,7 +360,13 @@ for (const entry of ["CLI", "HTTP MCP"]) {
         resume: false,
         target: { host: "127.0.0.1", port: target.port },
       });
-      const requested = { ...binding, attemptId, id: rule.id, expectedRevision: rule.revision, intentKey: randomUUID() };
+      const requested = {
+        ...binding,
+        attemptId,
+        id: rule.id,
+        expectedRevision: rule.revision,
+        intentKey: randomUUID(),
+      };
       const forwarded = accepted<{ id: string; listener: unknown }>(await invoke(forward, requested));
       expect(forwarded.listener).toMatchObject({ device: "local", host: "127.0.0.1", port: expect.any(Number) });
       const reserve = createServer();
@@ -260,10 +386,23 @@ for (const entry of ["CLI", "HTTP MCP"]) {
           resume: false,
           ...(mode === "remote" && { target: { host: "127.0.0.1", port: target.port } }),
         });
-        const run = accepted<{ id: string; listener: unknown }>(await invoke(forward, { ...requested, id: more.id, expectedRevision: more.revision, intentKey: randomUUID() }));
+        const run = accepted<{ id: string; listener: unknown }>(
+          await invoke(forward, {
+            ...requested,
+            id: more.id,
+            expectedRevision: more.revision,
+            intentKey: randomUUID(),
+          }),
+        );
         allForwards.push(run.id);
         if (mode === "remote") {
-          expect(run.listener).toEqual({ device: "remote", requestedHost: "127.0.0.1", requestedPort: remotePort, port: remotePort, binding: "server-policy-unknown" });
+          expect(run.listener).toEqual({
+            device: "remote",
+            requestedHost: "127.0.0.1",
+            requestedPort: remotePort,
+            port: remotePort,
+            binding: "server-policy-unknown",
+          });
           const socket = createConnection(remotePort, "127.0.0.1");
           try {
             const [greeting] = await once(socket, "data", { signal: AbortSignal.timeout(3000) });
@@ -276,7 +415,14 @@ for (const entry of ["CLI", "HTTP MCP"]) {
         }
       }
       expect(accepted(await peer(forwards))).toEqual([]);
-      expect(await peer(stopForward, { id: rule.id, expectedRevision: rule.revision, runId: forwarded.id, intentKey: randomUUID() })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+      expect(
+        await peer(stopForward, {
+          id: rule.id,
+          expectedRevision: rule.revision,
+          runId: forwarded.id,
+          intentKey: randomUUID(),
+        }),
+      ).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
       await policy([targetHostId]);
       await expect.poll(() => closed).toBe(2);
       const denied = { ok: false, error: { code: "PERMISSION_DENIED" } };
@@ -288,7 +434,13 @@ for (const entry of ["CLI", "HTTP MCP"]) {
       if (archiveRoot) expect(await invoke(archiveSupport, file)).toMatchObject(denied);
       expect(accepted(await invoke(queue))).toMatchObject({ jobs: [] });
       expect(accepted(await invoke(forwards))).toEqual([]);
-      await expect.poll(() => desktopCall(page, forwards)).toEqual(expect.arrayContaining(allForwards.map((id) => expect.objectContaining({ id, state: "stopped", source: "external" }))));
+      await expect
+        .poll(() => desktopCall(page, forwards))
+        .toEqual(
+          expect.arrayContaining(
+            allForwards.map((id) => expect.objectContaining({ id, state: "stopped", source: "external" })),
+          ),
+        );
       await policy(hosts, false);
       expect(await invoke(open, openIntent)).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
     } finally {

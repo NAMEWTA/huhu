@@ -29,9 +29,21 @@ function check(css, filename = "ok.css", sources) {
   }
 }
 
-for (const selector of [":where(:root)", ".ok-root + .host", ":is(html, .ok-root)", ".host:not(.ok-root)", ".host:has(.ok-root)", ".host, .ok-root", ".ok-root .leaf + .host, .ok-root ~ .host", ".host"]) {
+for (const selector of [
+  ":where(:root)",
+  ".ok-root + .host",
+  ":is(html, .ok-root)",
+  ".host:not(.ok-root)",
+  ".host:has(.ok-root)",
+  ".host, .ok-root",
+  ".ok-root .leaf + .host, .ok-root ~ .host",
+  ".host",
+]) {
   test(`rejects an OK selector outside its root: ${selector}`, () => {
-    const { status, output } = check(`@layer vendor.ok-utilities { ${selector} { --sample: red } }`, "unrelated-name.css");
+    const { status, output } = check(
+      `@layer vendor.ok-utilities { ${selector} { --sample: red } }`,
+      "unrelated-name.css",
+    );
     assert.equal(status, 1, output);
     assert.match(output, /C .*1/);
   });
@@ -43,13 +55,23 @@ test("checks OK fallback property declarations even without a scope marker", () 
 });
 
 test("rejects nested selectors that can leave the root", () => {
-  const { status, output } = check("@layer vendor.ok-utilities { .ok-root { @media (hover: hover) { & + .host { color: red } } } }");
+  const { status, output } = check(
+    "@layer vendor.ok-utilities { .ok-root { @media (hover: hover) { & + .host { color: red } } } }",
+  );
   assert.equal(status, 1, output);
 });
 
-for (const declaration of ["color: red", "--custom: red", "--tw-unregistered: 0", "--tw-translate-x: 1px", "--tw-translate-x: 0 !important"]) {
+for (const declaration of [
+  "color: red",
+  "--custom: red",
+  "--tw-unregistered: 0",
+  "--tw-translate-x: 1px",
+  "--tw-translate-x: 0 !important",
+]) {
   test(`rejects a backdrop declaration outside the defaults: ${declaration}`, () => {
-    const { status, output } = check(`@layer properties.huhu-ok { .ok-root *, ::backdrop { --tw-translate-x: 0; ${declaration} } }`);
+    const { status, output } = check(
+      `@layer properties.huhu-ok { .ok-root *, ::backdrop { --tw-translate-x: 0; ${declaration} } }`,
+    );
     assert.equal(status, 1, output);
   });
 }
@@ -66,7 +88,9 @@ test("allows known backdrop defaults and selectors that stay within the root", (
 });
 
 test("rejects scoped A/B intersections", () => {
-  const { status, output } = check("@layer vendor.ok-rules { .ok-root .hu-page-head, .ok-root .ok-editor-error { color: inherit } }");
+  const { status, output } = check(
+    "@layer vendor.ok-rules { .ok-root .hu-page-head, .ok-root .ok-editor-error { color: inherit } }",
+  );
   assert.equal(status, 1, output);
   assert.match(output, /待决 A.*hu-page-head/);
   assert.match(output, /待决 B.*ok-editor-error/);
@@ -108,7 +132,8 @@ test("checks UI layers, all host CSS rules and class tokens in TSX and HTML", ()
         @layer tokens { .token-only { color: inherit } }
         @layer vendor { @layer components { .vendor-only { color: inherit } } }
       `,
-      "packages/view.tsx": 'const view = <div className={clsx("token-only vendor-only", enabled && "gap-1.5")}><custom-element class="jsx-only" /></div>;',
+      "packages/view.tsx":
+        'const view = <div className={clsx("token-only vendor-only", enabled && "gap-1.5")}><custom-element class="jsx-only" /></div>;',
       "packages/view.html": '<div title="ignored class=attribute-text" class=html-only></div>',
     },
   );
@@ -118,17 +143,26 @@ test("checks UI layers, all host CSS rules and class tokens in TSX and HTML", ()
 });
 
 test("emits a backdrop selector that also matches a dialog which is itself an OK root", async () => {
-  const result = await postcss([okScopePlugin()]).process("@layer properties { .other, ::backdrop { --tw-translate-x: 0 } }", { from: "ok-globals.css" });
+  const result = await postcss([okScopePlugin()]).process(
+    "@layer properties { .other, ::backdrop { --tw-translate-x: 0 } }",
+    { from: "ok-globals.css" },
+  );
   assert.match(result.css, /, :where\(\.ok-root, \.ok-root \*\)::backdrop/);
 });
 
 test("ignores host CSS even in a chunk named rich", () => {
-  const { status, output } = check("@layer modules { :root { --host: red } .hu-page-head { color: red } }", "rich-decoy.css");
+  const { status, output } = check(
+    "@layer modules { :root { --host: red } .hu-page-head { color: red } }",
+    "rich-decoy.css",
+  );
   assert.equal(status, 0, output);
 });
 
 test("keeps OK base and component rules within vendor sublayers", async () => {
-  const result = await postcss([okScopePlugin()]).process("@layer base { input { color: inherit } } @layer components { .widget { color: inherit } }", { from: "ok-globals.css" });
+  const result = await postcss([okScopePlugin()]).process(
+    "@layer base { input { color: inherit } } @layer components { .widget { color: inherit } }",
+    { from: "ok-globals.css" },
+  );
   assert.deepEqual(
     result.root.nodes.map((node) => node.params),
     ["vendor.ok-base", "vendor.ok-components", "vendor.ok-rules"],

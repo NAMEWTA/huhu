@@ -7,7 +7,14 @@ export const mailTool = { plugin: "mail", exposable: true, defaultExposed: false
 export const mailRequestId = z.uuidv4().optional();
 
 export function requireMailCaller(caller: string, name: string, desktopOnly = false) {
-  if (caller === "cli" || caller === "mcp" || caller === "http" || caller === "desktop" || (!desktopOnly && isWorkbenchCaller(caller))) return;
+  if (
+    caller === "cli" ||
+    caller === "mcp" ||
+    caller === "http" ||
+    caller === "desktop" ||
+    (!desktopOnly && isWorkbenchCaller(caller))
+  )
+    return;
   throw errors.permissionDenied(name);
 }
 

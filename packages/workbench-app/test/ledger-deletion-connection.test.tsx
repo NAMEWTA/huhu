@@ -8,7 +8,19 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 vi.mock("@huhu/plugin-notes/ui", () => ({
   DocumentSessionConnection: () => null,
-  createNotesContributions: () => ({ modules: [{ id: "notes", plugin: "notes", title: "知识库", group: "primary", order: 5, icon: null, component: () => <p data-testid="fixture-notes">知识库内容</p> }] }),
+  createNotesContributions: () => ({
+    modules: [
+      {
+        id: "notes",
+        plugin: "notes",
+        title: "知识库",
+        group: "primary",
+        order: 5,
+        icon: null,
+        component: () => <p data-testid="fixture-notes">知识库内容</p>,
+      },
+    ],
+  }),
 }));
 
 const confirm = "ledger.records.confirmBatch";
@@ -16,8 +28,21 @@ const preview = "ledger.records.previewBatch";
 const list = "ledger.records.list";
 const required = [list, preview, confirm];
 const book = { id: "b", name: "日用", revision: "r", status: "active", defaultCurrency: "CNY" };
-const account = { id: "cash", name: "现金", status: "active", currency: "CNY", type: "cash", labels: { accountTypeId: null, bankId: null }, balanceMinor: "2000" };
-const row = { title: "午餐", businessDate: "2026-12-02", attachments: [], record: { id: "r", revision: "v1", type: "expense", accountId: "cash", currency: "CNY", amountMinor: "100" } };
+const account = {
+  id: "cash",
+  name: "现金",
+  status: "active",
+  currency: "CNY",
+  type: "cash",
+  labels: { accountTypeId: null, bankId: null },
+  balanceMinor: "2000",
+};
+const row = {
+  title: "午餐",
+  businessDate: "2026-12-02",
+  attachments: [],
+  record: { id: "r", revision: "v1", type: "expense", accountId: "cash", currency: "CNY", amountMinor: "100" },
+};
 const ok = (data: unknown) => Response.json({ ok: true, data });
 type Call = { capability: string; intentKey?: string; idempotencyKey?: string; signal: AbortSignal | null | undefined };
 type Reply = { state: string; result?: unknown };
@@ -28,7 +53,9 @@ const endpoints = new Map<string, Endpoint>();
 function client(subject?: string) {
   const id = ++seq;
   const base = { baseUrl: "http://localhost:" + (4100 + id), vaultId };
-  const endpoint: EngineEndpoint = subject ? { ...base, host: { kind: "browser", sessionId: "session-" + id, draftScopeId: subject, generation: String(id) } } : { ...base, host: { kind: "desktop", token: "fixture-" + id } };
+  const endpoint: EngineEndpoint = subject
+    ? { ...base, host: { kind: "browser", sessionId: "session-" + id, draftScopeId: subject, generation: String(id) } }
+    : { ...base, host: { kind: "desktop", token: "fixture-" + id } };
   return {
     endpoint,
     calls: [] as Call[],
@@ -109,7 +136,8 @@ let root: ReturnType<typeof createRoot>;
 let narrow: EventTarget & { matches: boolean };
 const element = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const label = (text: string) => document.querySelector<HTMLElement>(`button[aria-label="${text}"]`);
-const reviews = () => [...document.querySelectorAll("button")].filter((item) => item.textContent === "重新核对删除结果");
+const reviews = () =>
+  [...document.querySelectorAll("button")].filter((item) => item.textContent === "重新核对删除结果");
 const advance = (ms = 20) =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
@@ -138,7 +166,14 @@ async function show(c: Endpoint | null) {
   const browser = c?.endpoint.host.kind === "browser";
   if (browser) history.replaceState(null, "", "/");
   await act(async () => {
-    root.render(<WorkbenchApp key={c?.endpoint.host.kind === "browser" ? c.endpoint.host.sessionId : "desktop"} endpoint={c?.endpoint ?? null} state={c ? "ready" : "crashed"} browser={browser} />);
+    root.render(
+      <WorkbenchApp
+        key={c?.endpoint.host.kind === "browser" ? c.endpoint.host.sessionId : "desktop"}
+        endpoint={c?.endpoint ?? null}
+        state={c ? "ready" : "crashed"}
+        browser={browser}
+      />,
+    );
   });
   await settle();
 }
@@ -176,7 +211,11 @@ async function remove(c: Endpoint, page = "home") {
   await click(element("ledger-nav-records"));
   await advance(300);
   await click(label("午餐的更多操作"));
-  await click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent?.trim() === "删除流水"));
+  await click(
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (item) => item.textContent?.trim() === "删除流水",
+    ),
+  );
   await advance(5000);
   const writes = c.calls.filter((call) => call.capability === confirm);
   expect(writes).toHaveLength(1);
@@ -218,7 +257,11 @@ beforeEach(() => {
     },
   );
   narrow = Object.assign(new EventTarget(), { matches: false });
-  vi.stubGlobal("matchMedia", (query: string) => (query === "(max-width: 820px)" ? narrow : Object.assign(new EventTarget(), { matches: query === "(prefers-reduced-motion: reduce)" })));
+  vi.stubGlobal("matchMedia", (query: string) =>
+    query === "(max-width: 820px)"
+      ? narrow
+      : Object.assign(new EventTarget(), { matches: query === "(prefers-reduced-motion: reduce)" }),
+  );
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1080);
   Socket.opened = [];
   root = createRoot(document.body.appendChild(document.createElement("div")));
@@ -234,40 +277,43 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-test.each(["home", "notes"])("桌面 %s 无侧栏、无账本时，重启空档保持退出保护，同库新客户端获准后自动查原键", async (page) => {
-  const a = client();
-  await show(a);
-  const key = await remove(a, page);
-  const original = business(a);
-  const old = hold<Reply>();
-  a.receipt = () => old.promise;
-  await click(reviews()[0]);
-  const pending = a.reads.at(-1)!;
-  await show(null);
-  expect(pending.signal?.aborted).toBe(true);
-  await exits(false);
-  const next = client();
-  const permission = hold<void>();
-  next.holdPlugins = permission.promise;
-  await show(next);
-  await exits(false);
-  expect(next.reads).toHaveLength(0);
-  await act(async () => permission.release());
-  await settle();
-  hidden(page);
-  expect(reviews()).toHaveLength(1);
-  expect(next.reads).toHaveLength(1);
-  await act(async () => old.release({ state: "completed" }));
-  await exits(false);
-  expect(reviews()).toHaveLength(1);
-  next.receipt = async () => ({ state: "completed" });
-  await click(reviews()[0]);
-  await exits(true);
-  checkKey(next, key);
-  expect(business(next)).toEqual([]);
-  expect(business(a)).toEqual(original);
-  expect(count(a, confirm)).toBe(1);
-});
+test.each(["home", "notes"])(
+  "桌面 %s 无侧栏、无账本时，重启空档保持退出保护，同库新客户端获准后自动查原键",
+  async (page) => {
+    const a = client();
+    await show(a);
+    const key = await remove(a, page);
+    const original = business(a);
+    const old = hold<Reply>();
+    a.receipt = () => old.promise;
+    await click(reviews()[0]);
+    const pending = a.reads.at(-1)!;
+    await show(null);
+    expect(pending.signal?.aborted).toBe(true);
+    await exits(false);
+    const next = client();
+    const permission = hold<void>();
+    next.holdPlugins = permission.promise;
+    await show(next);
+    await exits(false);
+    expect(next.reads).toHaveLength(0);
+    await act(async () => permission.release());
+    await settle();
+    hidden(page);
+    expect(reviews()).toHaveLength(1);
+    expect(next.reads).toHaveLength(1);
+    await act(async () => old.release({ state: "completed" }));
+    await exits(false);
+    expect(reviews()).toHaveLength(1);
+    next.receipt = async () => ({ state: "completed" });
+    await click(reviews()[0]);
+    await exits(true);
+    checkKey(next, key);
+    expect(business(next)).toEqual([]);
+    expect(business(a)).toEqual(original);
+    expect(count(a, confirm)).toBe(1);
+  },
+);
 
 test("新工作台先绑定，旧实例晚卸载、晚回调不能释放新客户端的未决保护", async () => {
   const a = client();
@@ -303,65 +349,68 @@ test("新工作台先绑定，旧实例晚卸载、晚回调不能释放新客�
   await exits(true);
 });
 
-test.each([false, true])("窄屏 Web A1 → B → A2，B 加载期间退出自由，A 返回时只查 A 键，B 独立操作 %s", async (independent) => {
-  const a = client("A");
-  await show(a);
-  const key = await remove(a);
-  const initial = business(a);
-  const old = hold<Reply>();
-  a.receipt = () => old.promise;
-  await click(reviews()[0]);
-  const previous = a.reads.at(-1)!;
-  await act(async () => {
-    browserSessionLifetime(a.endpoint)!.abort();
-  });
-  expect(previous.signal?.aborted).toBe(true);
-  const b = client("B");
-  const permission = hold<void>();
-  b.holdPlugins = permission.promise;
-  await show(b);
-  await exits(true);
-  await act(async () => permission.release());
-  await settle();
-  hidden();
-  await exits(true);
-  expect(reviews()).toHaveLength(0);
-  expect(b.reads).toHaveLength(0);
-  expect(business(b)).toEqual([]);
-  if (independent) {
-    await resize(false);
-    b.lose = false;
-    expect(await remove(b)).not.toBe(key);
+test.each([false, true])(
+  "窄屏 Web A1 → B → A2，B 加载期间退出自由，A 返回时只查 A 键，B 独立操作 %s",
+  async (independent) => {
+    const a = client("A");
+    await show(a);
+    const key = await remove(a);
+    const initial = business(a);
+    const old = hold<Reply>();
+    a.receipt = () => old.promise;
+    await click(reviews()[0]);
+    const previous = a.reads.at(-1)!;
+    await act(async () => {
+      browserSessionLifetime(a.endpoint)!.abort();
+    });
+    expect(previous.signal?.aborted).toBe(true);
+    const b = client("B");
+    const permission = hold<void>();
+    b.holdPlugins = permission.promise;
+    await show(b);
     await exits(true);
-    expect(count(b, confirm)).toBe(1);
-  }
-  await act(async () => {
-    browserSessionLifetime(b.endpoint)!.abort();
-  });
-  const next = client("A");
-  const permissionA = hold<void>();
-  next.holdPlugins = permissionA.promise;
-  await show(next);
-  await exits(false);
-  expect(next.reads).toHaveLength(0);
-  await act(async () => {
-    permissionA.release();
-    old.release({ state: "completed" });
-  });
-  await settle();
-  hidden();
-  expect(reviews()).toHaveLength(1);
-  expect(next.reads).toHaveLength(1);
-  await exits(false);
-  next.receipt = async () => ({ state: "completed" });
-  await click(reviews()[0]);
-  await exits(true);
-  expect(b.reads).toHaveLength(0);
-  checkKey(next, key);
-  expect(business(next)).toEqual([]);
-  expect(business(a)).toEqual(initial);
-  expect(count(a, confirm)).toBe(1);
-});
+    await act(async () => permission.release());
+    await settle();
+    hidden();
+    await exits(true);
+    expect(reviews()).toHaveLength(0);
+    expect(b.reads).toHaveLength(0);
+    expect(business(b)).toEqual([]);
+    if (independent) {
+      await resize(false);
+      b.lose = false;
+      expect(await remove(b)).not.toBe(key);
+      await exits(true);
+      expect(count(b, confirm)).toBe(1);
+    }
+    await act(async () => {
+      browserSessionLifetime(b.endpoint)!.abort();
+    });
+    const next = client("A");
+    const permissionA = hold<void>();
+    next.holdPlugins = permissionA.promise;
+    await show(next);
+    await exits(false);
+    expect(next.reads).toHaveLength(0);
+    await act(async () => {
+      permissionA.release();
+      old.release({ state: "completed" });
+    });
+    await settle();
+    hidden();
+    expect(reviews()).toHaveLength(1);
+    expect(next.reads).toHaveLength(1);
+    await exits(false);
+    next.receipt = async () => ({ state: "completed" });
+    await click(reviews()[0]);
+    await exits(true);
+    expect(b.reads).toHaveLength(0);
+    checkKey(next, key);
+    expect(business(next)).toEqual([]);
+    expect(business(a)).toEqual(initial);
+    expect(count(a, confirm)).toBe(1);
+  },
+);
 
 function authority(c: Endpoint) {
   return ["plugins.list", "vault.info", "catalog"].map((name) => count(c, name));
@@ -471,27 +520,30 @@ test("Web 重同步清空并重读相同的 vault.info，耗尽的自动核对�
   expect(count(a, confirm)).toBe(1);
 });
 
-test.each(["disabled", "readOnly", "vault", ...required])("新核权拒绝 %s，旧成功缓存不放行，也不循环查证", async (reason) => {
-  const a = client();
-  await show(a);
-  const key = await remove(a);
-  const initial = business(a);
-  const calls = authority(a);
-  if (reason === "disabled") a.enabled = false;
-  else if (reason === "readOnly") a.readOnly = true;
-  else if (reason === "vault") a.vault = "other";
-  else a.capabilities = a.capabilities.filter((name) => name !== reason);
-  await click(reviews()[0]);
-  await exits(false);
-  await click(reviews()[0]);
-  await advance(30000);
-  expect(authority(a)).toEqual(calls.map((n) => n + 1));
-  expect(a.reads).toHaveLength(1);
-  checkKey(a, key);
-  expect(business(a)).toEqual(initial);
-  expect(count(a, confirm)).toBe(1);
-  expect(document.body.textContent).toMatch(/账本插件未启用|不可写|原资料库已切换|删除权限不可用/);
-});
+test.each(["disabled", "readOnly", "vault", ...required])(
+  "新核权拒绝 %s，旧成功缓存不放行，也不循环查证",
+  async (reason) => {
+    const a = client();
+    await show(a);
+    const key = await remove(a);
+    const initial = business(a);
+    const calls = authority(a);
+    if (reason === "disabled") a.enabled = false;
+    else if (reason === "readOnly") a.readOnly = true;
+    else if (reason === "vault") a.vault = "other";
+    else a.capabilities = a.capabilities.filter((name) => name !== reason);
+    await click(reviews()[0]);
+    await exits(false);
+    await click(reviews()[0]);
+    await advance(30000);
+    expect(authority(a)).toEqual(calls.map((n) => n + 1));
+    expect(a.reads).toHaveLength(1);
+    checkKey(a, key);
+    expect(business(a)).toEqual(initial);
+    expect(count(a, confirm)).toBe(1);
+    expect(document.body.textContent).toMatch(/账本插件未启用|不可写|原资料库已切换|删除权限不可用/);
+  },
+);
 
 test("核权超时或原键在途时停用插件，旧请求立即中止，过期回执不能清掉目标", async () => {
   const a = client();

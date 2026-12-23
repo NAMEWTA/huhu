@@ -54,7 +54,8 @@ export const t = {
       indexing: "正在重建",
       reindex: "从原始文件重建索引",
       cancel: "取消重建",
-      indexNote: "索引只是加速搜索的副本，随时可以从 Markdown 原文件重建。重建过程中可以取消，取消后继续使用原来的索引，原文件不受影响。",
+      indexNote:
+        "索引只是加速搜索的副本，随时可以从 Markdown 原文件重建。重建过程中可以取消，取消后继续使用原来的索引，原文件不受影响。",
       cannotCancel: "第一次建立索引不能取消（没有旧索引可以继续使用），完成后即可搜索",
       reindexDone: "索引已重建",
       reindexCancelled: "已取消重建，原来的索引继续使用",
@@ -68,16 +69,33 @@ export const t = {
       resultSize: "大小",
       files: (n: number) => `${n} 个文件`,
       importTitle: "导入数据包",
-      importNote: "导入到一个空目录，成为一个新的 Vault；先完整校验再写入，任何问题都不会留下半成品。导入后请用这个目录作为 Vault 打开。",
+      importNote:
+        "导入到一个空目录，成为一个新的 Vault；先完整校验再写入，任何问题都不会留下半成品。导入后请用这个目录作为 Vault 打开。",
       zipPath: "数据包文件",
       targetDir: "目标目录（必须为空）",
       import: "导入",
       imported: (dir: string, n: number) => `已导入 ${n} 个文件到 ${dir}`,
       backupTitle: "完整备份",
-      backupNote: "想要连同历史记录、Git 仓库和应用状态一起备份，直接复制整个 Vault 文件夹即可（关闭 HUHU 后复制最稳妥）。",
+      backupNote:
+        "想要连同历史记录、Git 仓库和应用状态一起备份，直接复制整个 Vault 文件夹即可（关闭 HUHU 后复制最稳妥）。",
     },
-    shortcuts: { title: "快捷键", keys: "按键", action: "操作", scope: "范围", note: "这里只列出已经可用的快捷键，之后新增的会自动出现在这个列表里。" },
-    about: { title: "关于与来源", app: "应用", platform: "系统", coreUnavailable: "未启动或不可用", notices: "开源声明", showNotices: "展开查看全部开源声明", noNotices: "没有找到开源声明文件", hostOnly: "版本信息只在桌面应用里可用" },
+    shortcuts: {
+      title: "快捷键",
+      keys: "按键",
+      action: "操作",
+      scope: "范围",
+      note: "这里只列出已经可用的快捷键，之后新增的会自动出现在这个列表里。",
+    },
+    about: {
+      title: "关于与来源",
+      app: "应用",
+      platform: "系统",
+      coreUnavailable: "未启动或不可用",
+      notices: "开源声明",
+      showNotices: "展开查看全部开源声明",
+      noNotices: "没有找到开源声明文件",
+      hostOnly: "版本信息只在桌面应用里可用",
+    },
     dateTime: "日期与时间",
     zone: "时区",
     todayIn: (d: string) => `现在这个时区的日期：${d}`,
@@ -86,7 +104,13 @@ export const t = {
   plugins: {
     states: { active: "运行中", inactive: "未运行", failed: "启动失败" },
   },
-  notifications: { title: "通知", empty: "没有通知", markAll: "全部标为已读", clearRead: "清除已读", unread: (n: number) => `${n} 条未读` },
+  notifications: {
+    title: "通知",
+    empty: "没有通知",
+    markAll: "全部标为已读",
+    clearRead: "清除已读",
+    unread: (n: number) => `${n} 条未读`,
+  },
 } as const;
 
 export const tHome = {
@@ -96,13 +120,28 @@ export const tHome = {
   notes: "笔记",
   recent: "最近笔记",
   noRecent: "还没有笔记",
-  focus: { title: "专注计时", start: "开始", pause: "暂停", reset: "重置", completedToday: (n: number) => `今日完成 ${n} 次` },
-  habits: { title: "习惯", empty: "还没有习惯，在下面添加一个", newLabel: "新习惯", add: "添加", remove: (t: string) => `删除习惯：${t}` },
+  focus: {
+    title: "专注计时",
+    start: "开始",
+    pause: "暂停",
+    reset: "重置",
+    completedToday: (n: number) => `今日完成 ${n} 次`,
+  },
+  habits: {
+    title: "习惯",
+    empty: "还没有习惯，在下面添加一个",
+    newLabel: "新习惯",
+    add: "添加",
+    remove: (t: string) => `删除习惯：${t}`,
+  },
   customize: {
     open: "自定义",
     title: "自定义工作台",
     description: "调整首页可见的组件。布局设置随资料库保存。",
-    cards: { focus: "专注计时", habits: "习惯", tasks: "我的任务", recent: "最近笔记", activity: "最近活动" } as Record<string, string>,
+    cards: { focus: "专注计时", habits: "习惯", tasks: "我的任务", recent: "最近笔记", activity: "最近活动" } as Record<
+      string,
+      string
+    >,
   },
   eyebrow: "YOUR VAULT, CONNECTED",
   headline: { overview: "从这里继续今天的工作", today: "专注于今天", activity: "资料库动态" },
@@ -123,7 +162,13 @@ export const tHome = {
     viewAll: "查看所有任务",
   },
   recentCard: { title: "继续上次的思考", all: "全部笔记" },
-  activityCard: { title: "最近活动", all: "查看全部", empty: "还没有活动记录", allModules: "全部来源", module: "按来源筛选" },
+  activityCard: {
+    title: "最近活动",
+    all: "查看全部",
+    empty: "还没有活动记录",
+    allModules: "全部来源",
+    module: "按来源筛选",
+  },
   focusCard: {
     title: "一段专注时间",
     times: (n: number) => `${n} 次`,
@@ -132,8 +177,16 @@ export const tHome = {
     reset: "重置专注计时",
     habits: "保持小小的好习惯",
   },
-  agentCard: { title: "打开成熟 Agent CLI", body: ["使用 Claude Code、Codex 或 Gemini CLI，", "在 Vault 目录中工作。"], action: "管理 CLI 会话" },
-  health: { title: "健康中心", run: "重新检查", overall: { ok: "Vault状态良好", warning: "有需要留意的项目", error: "有需要处理的问题" } },
+  agentCard: {
+    title: "打开成熟 Agent CLI",
+    body: ["使用 Claude Code、Codex 或 Gemini CLI，", "在 Vault 目录中工作。"],
+    action: "管理 CLI 会话",
+  },
+  health: {
+    title: "健康中心",
+    run: "重新检查",
+    overall: { ok: "Vault状态良好", warning: "有需要留意的项目", error: "有需要处理的问题" },
+  },
 } as const;
 
 export const tGateway = {
@@ -169,6 +222,10 @@ export const tCli = {
   devOnly: "开发运行时没有打包好的命令行启动脚本；请使用安装版 HUHU。",
   hostOnly: "命令行安装只在桌面应用里可用",
   quick: "常用命令",
-  cheat: ["huhu --help", "huhu call vault.info --vault <Vault 路径>", "huhu call tasks.list --vault <Vault 路径> --json"],
+  cheat: [
+    "huhu --help",
+    "huhu call vault.info --vault <Vault 路径>",
+    "huhu call tasks.list --vault <Vault 路径> --json",
+  ],
   done: "已完成",
 } as const;

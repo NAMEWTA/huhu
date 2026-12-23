@@ -40,7 +40,9 @@ export const TaskReplyView = TaskReplyLookup.extend({
   status: z.enum(["pending", "sending", "unknown", "accepted", "expired", "not_sent", "unsupported"]),
   followUpRunId: Id.optional(),
 });
-export const TaskSupplementLookup = Question.pick({ taskId: true, runId: true, sessionId: true }).extend({ supplementId: Id });
+export const TaskSupplementLookup = Question.pick({ taskId: true, runId: true, sessionId: true }).extend({
+  supplementId: Id,
+});
 export const TaskSupplementInput = TaskSupplementLookup.extend({
   text: z.string().min(1).max(20_000).regex(/\S/).optional(),
   messageIds: z.array(Id).max(32).default([]),
@@ -71,7 +73,13 @@ function view({ input, acceptedAt, status }: Entry): View {
 }
 
 function sameQuestion(a: Lookup, b: Lookup): boolean {
-  return a.taskId === b.taskId && a.runId === b.runId && a.sessionId === b.sessionId && a.requestId === b.requestId && a.requestVersion === b.requestVersion;
+  return (
+    a.taskId === b.taskId &&
+    a.runId === b.runId &&
+    a.sessionId === b.sessionId &&
+    a.requestId === b.requestId &&
+    a.requestVersion === b.requestVersion
+  );
 }
 
 /** 先受理原回答，再投影评论并继续原生请求。发送边界一旦划过，仅对账。 */
@@ -86,11 +94,15 @@ export class TaskNativeReplies {
     private readonly executor?: TaskDispatchExecutor,
     private readonly onReplyChanged?: (runId: string) => void,
   ) {
-    this.index = new TaskJournalIndex(files, DIRECTORY, /^[a-f0-9]{64}\.json$/, (file) => this.groups(this.read(file).entries));
+    this.index = new TaskJournalIndex(files, DIRECTORY, /^[a-f0-9]{64}\.json$/, (file) =>
+      this.groups(this.read(file).entries),
+    );
   }
 
   private groups(entries: Entry[]): string[] {
-    return entries.some(({ status }) => status === "pending" || status === "sending" || status === "unknown") ? ["pending"] : [];
+    return entries.some(({ status }) => status === "pending" || status === "sending" || status === "unknown")
+      ? ["pending"]
+      : [];
   }
 
   watch(onChange: () => void): void {
@@ -115,7 +127,13 @@ export class TaskNativeReplies {
     try {
       const { entries } = Ledger.parse(JSON.parse(saved.bytes.toString("utf8")));
       for (const { input, execution } of entries) {
-        if (this.file(input.taskId) !== file || input.taskId !== execution.taskId || input.runId !== execution.runId || input.sessionId !== execution.sessionBinding.sessionId || !execution.sessionBinding.nativeSessionId) {
+        if (
+          this.file(input.taskId) !== file ||
+          input.taskId !== execution.taskId ||
+          input.runId !== execution.runId ||
+          input.sessionId !== execution.sessionBinding.sessionId ||
+          !execution.sessionBinding.nativeSessionId
+        ) {
           throw new Error("Reply identity mismatch");
         }
       }
@@ -126,7 +144,9 @@ export class TaskNativeReplies {
   }
 
   private async write(file: string, entries: Entry[], version: string | null) {
-    const saved = await this.files.write(file, Buffer.from(JSON.stringify({ format: 1, entries }) + "\n"), { expectedVersion: version });
+    const saved = await this.files.write(file, Buffer.from(JSON.stringify({ format: 1, entries }) + "\n"), {
+      expectedVersion: version,
+    });
     this.index.replace(file, this.groups(entries));
     return saved;
   }
@@ -134,7 +154,11 @@ export class TaskNativeReplies {
   readReply(input: Lookup, bound: (execution: ExecutionBinding) => boolean, readerOwner?: string): View {
     this.tasks.read(input.taskId);
     const entry = this.read(this.file(input.taskId)).entries.find(
-      ({ input: prior, execution, actor }) => prior.replyId === input.replyId && sameQuestion(prior, input) && bound(execution) && (!readerOwner || !actor || actor.owner === readerOwner),
+      ({ input: prior, execution, actor }) =>
+        prior.replyId === input.replyId &&
+        sameQuestion(prior, input) &&
+        bound(execution) &&
+        (!readerOwner || !actor || actor.owner === readerOwner),
     );
     if (!entry) throw errors.notFound("没有这条任务回答记录");
     return view(entry);
@@ -146,7 +170,14 @@ export class TaskNativeReplies {
       .map(view);
   }
 
-  async accept(input: Input, actor: ResponseActor, bound: (execution: ExecutionBinding) => boolean, availability: (execution: ExecutionBinding) => ReplyAvailability, signal: AbortSignal, authorize: () => void): Promise<View> {
+  async accept(
+    input: Input,
+    actor: ResponseActor,
+    bound: (execution: ExecutionBinding) => boolean,
+    availability: (execution: ExecutionBinding) => ReplyAvailability,
+    signal: AbortSignal,
+    authorize: () => void,
+  ): Promise<View> {
     return this.tasks.withTaskWrite(input.taskId, async () => {
       signal.throwIfAborted();
       authorize();
@@ -162,16 +193,30 @@ export class TaskNativeReplies {
       }
       this.files.assertWritable();
       const question = this.inbox.question(task.id, input.runId, input.requestId, bound);
-      if (task.status === "completed" || !question || question.view.status !== "awaiting" || question.view.requestVersion !== input.requestVersion || question.view.sessionId !== input.sessionId) {
+      if (
+        task.status === "completed" ||
+        !question ||
+        question.view.status !== "awaiting" ||
+        question.view.requestVersion !== input.requestVersion ||
+        question.view.sessionId !== input.sessionId
+      ) {
         throw new HuhuError("VERSION_CONFLICT", "任务问题已变化，请重新读取");
       }
-      if (entries.some((entry) => sameQuestion(entry.input, input))) throw new HuhuError("VERSION_CONFLICT", "该任务问题已有一条回答");
+      if (entries.some((entry) => sameQuestion(entry.input, input)))
+        throw new HuhuError("VERSION_CONFLICT", "该任务问题已有一条回答");
       const { execution, payload } = question.receipt;
       if (payload.mode !== "native_deferred") throw errors.invalidInput("普通问题需要通过后续轮次回答");
       if (input.messageIds?.length) throw errors.invalidInput("原生问题只接收原问题的选项");
       if (availability(execution) !== "open") throw new HuhuError("VERSION_CONFLICT", "原任务运行正在停止或已经结束");
       if (!payload.options.includes(input.answer)) throw errors.invalidInput("回答必须匹配原问题的选项");
-      const entry: Entry = { input, execution, actor, nativeRequestId: payload.nativeRequestId, acceptedAt: this.now().toISOString(), status: "pending" };
+      const entry: Entry = {
+        input,
+        execution,
+        actor,
+        nativeRequestId: payload.nativeRequestId,
+        acceptedAt: this.now().toISOString(),
+        status: "pending",
+      };
       await this.write(file, [...entries, entry], version);
       return this.readReply(input, bound);
     });
@@ -189,7 +234,11 @@ export class TaskNativeReplies {
       try {
         for (const entry of this.read(file).entries) {
           if (signal.aborted) return;
-          if (bound(entry.execution) && (entry.status === "pending" || entry.status === "sending" || entry.status === "unknown")) await this.advance(file, entry, bound, availability, takeSlot, signal);
+          if (
+            bound(entry.execution) &&
+            (entry.status === "pending" || entry.status === "sending" || entry.status === "unknown")
+          )
+            await this.advance(file, entry, bound, availability, takeSlot, signal);
         }
       } catch (error) {
         if (!signal.aborted) onError?.(error);
@@ -242,7 +291,9 @@ export class TaskNativeReplies {
     let outcome: AgentReplyResult["status"] = "unknown";
     try {
       const send = pending ? this.executor?.answer : this.executor?.inspectAnswer;
-      if (send) outcome = (await send({ execution, requestId, requestVersion, nativeRequestId, replyId, answer }, signal)).status;
+      if (send)
+        outcome = (await send({ execution, requestId, requestVersion, nativeRequestId, replyId, answer }, signal))
+          .status;
     } catch {
       // A lost response never permits another write to the original native request.
     }
@@ -250,7 +301,11 @@ export class TaskNativeReplies {
     await this.change(file, current, signal, () => (outcome === "stale" ? "expired" : outcome));
   }
 
-  private pendingStatus(entry: Entry, bound: (execution: ExecutionBinding) => boolean, availability: (execution: ExecutionBinding) => ReplyAvailability): "pending" | "expired" | "ready" {
+  private pendingStatus(
+    entry: Entry,
+    bound: (execution: ExecutionBinding) => boolean,
+    availability: (execution: ExecutionBinding) => ReplyAvailability,
+  ): "pending" | "expired" | "ready" {
     const {
       input: { taskId, runId, requestId, requestVersion },
       execution,
@@ -277,7 +332,12 @@ export class TaskNativeReplies {
     return "ready";
   }
 
-  private change(file: string, entry: Entry, signal: AbortSignal, decide: () => Entry["status"]): Promise<Entry["status"] | undefined> {
+  private change(
+    file: string,
+    entry: Entry,
+    signal: AbortSignal,
+    decide: () => Entry["status"],
+  ): Promise<Entry["status"] | undefined> {
     return this.tasks.withTaskWrite(entry.input.taskId, async () => {
       if (signal.aborted) return;
       const { entries, version } = this.read(file);

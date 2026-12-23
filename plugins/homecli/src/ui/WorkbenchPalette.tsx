@@ -16,7 +16,14 @@ function recent() {
   }
 }
 
-export function WorkbenchPalette({ presentation, mode, actions, onClose }: { mode: "commands" | "search"; actions: WorkbenchCommand[]; onClose(): void } & { presentation?: DialogPresentation }) {
+export function WorkbenchPalette({
+  presentation,
+  mode,
+  actions,
+  onClose,
+}: { mode: "commands" | "search"; actions: WorkbenchCommand[]; onClose(): void } & {
+  presentation?: DialogPresentation;
+}) {
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const [recents] = useState(recent);
@@ -24,7 +31,12 @@ export function WorkbenchPalette({ presentation, mode, actions, onClose }: { mod
   const results = (
     needle
       ? actions.filter(({ label, detail }) => `${label} ${detail ?? ""}`.toLocaleLowerCase().includes(needle))
-      : [...actions.filter(({ id }) => recents.includes(id)).sort((a, b) => recents.indexOf(a.id) - recents.indexOf(b.id)), ...actions.filter(({ id }) => !recents.includes(id))]
+      : [
+          ...actions
+            .filter(({ id }) => recents.includes(id))
+            .sort((a, b) => recents.indexOf(a.id) - recents.indexOf(b.id)),
+          ...actions.filter(({ id }) => !recents.includes(id)),
+        ]
   ).slice(0, 100);
   const active = Math.min(index, results.length - 1);
   function choose(command: WorkbenchCommand) {
@@ -37,10 +49,16 @@ export function WorkbenchPalette({ presentation, mode, actions, onClose }: { mod
     command.run();
   }
   useEffect(() => {
-    if (active >= 0) document.querySelector('[data-agent-command-active="true"]')?.scrollIntoView?.({ block: "nearest" });
+    if (active >= 0)
+      document.querySelector('[data-agent-command-active="true"]')?.scrollIntoView?.({ block: "nearest" });
   }, [active]);
   return (
-    <Dialog {...(presentation ?? { open: true })} title={mode === "commands" ? "工作台命令" : "转到工作区或 Agent"} onClose={onClose} dismissOnBackdrop>
+    <Dialog
+      {...(presentation ?? { open: true })}
+      title={mode === "commands" ? "工作台命令" : "转到工作区或 Agent"}
+      onClose={onClose}
+      dismissOnBackdrop
+    >
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -58,7 +76,12 @@ export function WorkbenchPalette({ presentation, mode, actions, onClose }: { mod
             setIndex(0);
           }}
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing || !results.length || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+            if (
+              event.nativeEvent.isComposing ||
+              !results.length ||
+              (event.key !== "ArrowDown" && event.key !== "ArrowUp")
+            )
+              return;
             event.preventDefault();
             setIndex((active + (event.key === "ArrowDown" ? 1 : -1) + results.length) % results.length);
           }}
@@ -68,7 +91,14 @@ export function WorkbenchPalette({ presentation, mode, actions, onClose }: { mod
         <ul className="homecli-tools-command-list">
           {results.map((action, index) => (
             <li key={action.id}>
-              <Button variant="ghost" type="button" layout="item" active={index === active} data-agent-command-active={index === active} onClick={() => choose(action)}>
+              <Button
+                variant="ghost"
+                type="button"
+                layout="item"
+                active={index === active}
+                data-agent-command-active={index === active}
+                onClick={() => choose(action)}
+              >
                 <span className="homecli-command-space-label">
                   {action.colorSlot !== undefined && <SpaceMark slot={action.colorSlot} />}
                   {action.label}
@@ -121,7 +151,12 @@ export function WorkbenchAuxiliary({
     const element = panel.current;
     element?.focus();
     return () => {
-      if (active instanceof HTMLElement && active.isConnected && (document.activeElement === document.body || element?.contains(document.activeElement))) active.focus();
+      if (
+        active instanceof HTMLElement &&
+        active.isConnected &&
+        (document.activeElement === document.body || element?.contains(document.activeElement))
+      )
+        active.focus();
     };
   }, [title]);
   return (
@@ -132,7 +167,12 @@ export function WorkbenchAuxiliary({
       className={`homecli-workbench-auxiliary ${hidden ? "" : controlMotion.fadeIn}`.trimEnd()}
       aria-label={regionLabel}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && !document.querySelector("dialog[open]")) {
+        if (
+          event.key === "Escape" &&
+          !event.defaultPrevented &&
+          !event.nativeEvent.isComposing &&
+          !document.querySelector("dialog[open]")
+        ) {
           event.stopPropagation();
           onEscape();
         }
@@ -159,10 +199,31 @@ export function WorkbenchAuxiliary({
   );
 }
 
-export function WorkbenchToolGroup({ icon: Icon, label, count, expanded, onToggle, children }: { icon: LucideIcon; label: string; count?: number | undefined; expanded: boolean; onToggle?: (() => void) | undefined; children?: ReactNode }) {
+export function WorkbenchToolGroup({
+  icon: Icon,
+  label,
+  count,
+  expanded,
+  onToggle,
+  children,
+}: {
+  icon: LucideIcon;
+  label: string;
+  count?: number | undefined;
+  expanded: boolean;
+  onToggle?: (() => void) | undefined;
+  children?: ReactNode;
+}) {
   return (
     <section className="homecli-tool-group">
-      <Button variant="ghost" type="button" layout="disclosure" aria-expanded={expanded} disabled={!onToggle} onClick={onToggle}>
+      <Button
+        variant="ghost"
+        type="button"
+        layout="disclosure"
+        aria-expanded={expanded}
+        disabled={!onToggle}
+        onClick={onToggle}
+      >
         <span className="homecli-tool-group-head">
           <Icon size={14} aria-hidden />
           <strong>{label}</strong>

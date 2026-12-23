@@ -3,10 +3,18 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CrossfadeSwitch, MasterDetailPane, MOTION_TOKENS, MotionProvider, type MasterDetailLayout } from "../src/index.js";
+import {
+  CrossfadeSwitch,
+  MasterDetailPane,
+  MOTION_TOKENS,
+  MotionProvider,
+  type MasterDetailLayout,
+} from "../src/index.js";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
 
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -39,7 +47,17 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", FakeResizeObserver);
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const width = this.classList.contains("hu-master-detail") ? paneWidth : 0;
-    return { width, height: 600, top: 0, left: 0, right: width, bottom: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    return {
+      width,
+      height: 600,
+      top: 0,
+      left: 0,
+      right: width,
+      bottom: 600,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect;
   });
   animations = installFakeAnimate();
   paneWidth = 1000;
@@ -57,7 +75,17 @@ afterEach(async () => {
 
 const rows = ["a", "b", "c"];
 
-function Harness({ initial = null, onLayout, reduced = false, onBackSpy }: { initial?: string | null; onLayout?: (layout: MasterDetailLayout) => void; reduced?: boolean; onBackSpy?: () => void }) {
+function Harness({
+  initial = null,
+  onLayout,
+  reduced = false,
+  onBackSpy,
+}: {
+  initial?: string | null;
+  onLayout?: (layout: MasterDetailLayout) => void;
+  reduced?: boolean;
+  onBackSpy?: () => void;
+}) {
   const [selected, setSelected] = useState<string | null>(initial);
   const [items, setItems] = useState(rows);
   return (
@@ -71,7 +99,9 @@ function Harness({ initial = null, onLayout, reduced = false, onBackSpy }: { ini
           onBackSpy?.();
           setSelected(null);
         }}
-        resolveReturnFocus={() => host.querySelector<HTMLElement>("[data-row]") ?? host.querySelector<HTMLElement>("[data-new]")}
+        resolveReturnFocus={() =>
+          host.querySelector<HTMLElement>("[data-row]") ?? host.querySelector<HTMLElement>("[data-new]")
+        }
         master={
           <div data-testid="list" style={{ overflow: "auto" }}>
             <button type="button" data-new>
@@ -126,7 +156,19 @@ test("wide: master and detail sit side by side with no back button and nothing i
 });
 
 test("the resize track sits between the panes only in split layout", async () => {
-  await act(() => root.render(<MasterDetailPane breakpoint={820} open master="列表" separator={<div data-track="" />} detail="详情" backLabel="列表" onBack={vi.fn()} />));
+  await act(() =>
+    root.render(
+      <MasterDetailPane
+        breakpoint={820}
+        open
+        master="列表"
+        separator={<div data-track="" />}
+        detail="详情"
+        backLabel="列表"
+        onBack={vi.fn()}
+      />,
+    ),
+  );
   const master = masterEl();
   const detail = detailEl();
   expect(master.nextElementSibling?.hasAttribute("data-track")).toBe(true);
@@ -311,7 +353,14 @@ test("mounting already narrow and open paints the detail without a push", async 
   await act(() =>
     root.render(
       <MotionProvider preference="full">
-        <MasterDetailPane breakpoint={820} open backLabel="列表" onBack={() => undefined} master={<p>列表</p>} detail={<p>详情</p>} />
+        <MasterDetailPane
+          breakpoint={820}
+          open
+          backLabel="列表"
+          onBack={() => undefined}
+          master={<p>列表</p>}
+          detail={<p>详情</p>}
+        />
       </MotionProvider>,
     ),
   );
@@ -374,7 +423,13 @@ test("Esc inside the detail goes back, except from a dialog or while composing",
   resize(700);
   click(row("b"));
   const input = host.querySelector<HTMLInputElement>("input[aria-label=note]")!;
-  const esc = (target: Element, init: KeyboardEventInit = {}) => act(() => void target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, ...init })));
+  const esc = (target: Element, init: KeyboardEventInit = {}) =>
+    act(
+      () =>
+        void target.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, ...init }),
+        ),
+    );
   esc(input, { isComposing: true });
   expect(onBack).not.toHaveBeenCalled();
   const dialog = document.createElement("dialog");
@@ -444,7 +499,12 @@ test("document Esc goes back when there is no CrossfadeSwitch parent", async () 
 test("Esc does nothing in the split layout", async () => {
   const onBack = vi.fn();
   await act(() => root.render(<Harness initial="a" onBackSpy={onBack} />));
-  act(() => void host.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  act(
+    () =>
+      void host
+        .querySelector("input")!
+        .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })),
+  );
   expect(onBack).not.toHaveBeenCalled();
 });
 

@@ -43,17 +43,30 @@ function SplitEditor({ node, first, change }: { node: SplitTree; first: number; 
       <div className="ssh-workspace-controls">
         <label>
           从分栏 {first} 开始的方向
-          <Select value={node.axis} onChange={(event) => change({ ...node, axis: event.target.value === "row" ? "row" : "column" })}>
+          <Select
+            value={node.axis}
+            onChange={(event) => change({ ...node, axis: event.target.value === "row" ? "row" : "column" })}
+          >
             <option value="row">左右</option>
             <option value="column">上下</option>
           </Select>
         </label>
         <label>
           首区比例（%）
-          <input type="number" min={10} max={90} value={node.firstPercent} onChange={(event) => change({ ...node, firstPercent: event.target.valueAsNumber || 10 })} />
+          <input
+            type="number"
+            min={10}
+            max={90}
+            value={node.firstPercent}
+            onChange={(event) => change({ ...node, firstPercent: event.target.valueAsNumber || 10 })}
+          />
         </label>
-        {left.kind === "split" && <Button onClick={() => change({ ...left, second: { ...node, first: left.second } })}>将前段拆为两组</Button>}
-        {right.kind === "split" && <Button onClick={() => change({ ...right, first: { ...node, second: right.first } })}>将后段拆为两组</Button>}
+        {left.kind === "split" && (
+          <Button onClick={() => change({ ...left, second: { ...node, first: left.second } })}>将前段拆为两组</Button>
+        )}
+        {right.kind === "split" && (
+          <Button onClick={() => change({ ...right, first: { ...node, second: right.first } })}>将后段拆为两组</Button>
+        )}
       </div>
       <ul>
         <SplitEditor node={left} first={first} change={(value) => change({ ...node, first: value })} />
@@ -63,7 +76,15 @@ function SplitEditor({ node, first, change }: { node: SplitTree; first: number; 
   );
 }
 
-function Preview({ panes, layout, name }: { panes: WorkspacePane[]; layout: Layout; name: (hostId: string) => string }) {
+function Preview({
+  panes,
+  layout,
+  name,
+}: {
+  panes: WorkspacePane[];
+  layout: Layout;
+  name: (hostId: string) => string;
+}) {
   return (
     <section aria-label="布局预览">
       <WorkspaceLayout
@@ -143,12 +164,18 @@ export function WorkspaceLibrary({
         return matchesHostSearch(host, terms);
       })
     : [];
-  const canAdd = !!draft && matchingHosts.some(({ hostId }) => hostId === hostToAdd) && draft.panes.length < MAX_WORKSPACE_PANES && !draft.panes.some(({ hostId }) => hostId === hostToAdd);
+  const canAdd =
+    !!draft &&
+    matchingHosts.some(({ hostId }) => hostId === hostToAdd) &&
+    draft.panes.length < MAX_WORKSPACE_PANES &&
+    !draft.panes.some(({ hostId }) => hostId === hostToAdd);
   const name = (hostId: string) => hosts.find((host) => host.hostId === hostId)?.name ?? `已移除的主机（${hostId}）`;
 
   useEngineEvents((event) => {
     if (event.type === "ssh.hostKeyPrompt" || event.type === "ssh.connectionChanged") {
-      void qc.invalidateQueries({ predicate: (query) => query.queryKey[0] === engine.vaultId && query.queryKey[1] === "ssh.workspace.runs.list" });
+      void qc.invalidateQueries({
+        predicate: (query) => query.queryKey[0] === engine.vaultId && query.queryKey[1] === "ssh.workspace.runs.list",
+      });
     }
   });
 
@@ -157,8 +184,19 @@ export function WorkspaceLibrary({
     chooseHost("");
     setHostSearch("");
     setHostGroup("all");
-    const panes = previous?.panes.map(({ hostId, loginCommand }) => ({ hostId, ...(loginCommand === undefined ? {} : { loginCommand }) })) ?? [];
-    setDraft({ temporary, ...(previous ? { previous } : {}), name: previous?.name ?? "", panes, layout: previous?.layout ?? { kind: "two" }, rebindHostIds: [] });
+    const panes =
+      previous?.panes.map(({ hostId, loginCommand }) => ({
+        hostId,
+        ...(loginCommand === undefined ? {} : { loginCommand }),
+      })) ?? [];
+    setDraft({
+      temporary,
+      ...(previous ? { previous } : {}),
+      name: previous?.name ?? "",
+      panes,
+      layout: previous?.layout ?? { kind: "two" },
+      rebindHostIds: [],
+    });
   }
 
   function changePanes(panes: WorkspacePane[], tree?: SplitTree) {
@@ -168,7 +206,10 @@ export function WorkspaceLibrary({
 
   async function save() {
     if (!draft || busy) return;
-    const panes = draft.panes.map(({ hostId, loginCommand }) => ({ hostId, ...(loginCommand?.trim() ? { loginCommand: loginCommand.trim() } : {}) }));
+    const panes = draft.panes.map(({ hostId, loginCommand }) => ({
+      hostId,
+      ...(loginCommand?.trim() ? { loginCommand: loginCommand.trim() } : {}),
+    }));
     const problem = layoutProblem(panes, draft.layout);
     if (problem) return setError(problem);
     if (draft.temporary) {
@@ -200,7 +241,9 @@ export function WorkspaceLibrary({
     }
   }
 
-  async function start(input: { name: string; panes: WorkspacePane[]; layout: Layout } | { templateId: string; expectedRevision: string }) {
+  async function start(
+    input: { name: string; panes: WorkspacePane[]; layout: Layout } | { templateId: string; expectedRevision: string },
+  ) {
     if (busy) return;
     setBusy(true);
     setError(undefined);
@@ -223,7 +266,11 @@ export function WorkspaceLibrary({
     setError(undefined);
     try {
       if (capability === "saveTemplate") {
-        const saved = await engine.call<WorkspaceTemplate>("ssh.workspace.runs.saveTemplate", { id, name: templateName }, { write: true });
+        const saved = await engine.call<WorkspaceTemplate>(
+          "ssh.workspace.runs.saveTemplate",
+          { id, name: templateName },
+          { write: true },
+        );
         await templates.refetch();
         setTemplateName(undefined);
         selectRun("");
@@ -245,7 +292,11 @@ export function WorkspaceLibrary({
   async function trust(prompt: NonNullable<WorkspaceRunPane["prompt"]>, accept: boolean) {
     setError(undefined);
     try {
-      const decision = await engine.call<{ applied: boolean }>("ssh.hostKey.decide", { attemptId: prompt.attemptId, hop: prompt.hop, promptId: prompt.promptId, accept }, { write: true });
+      const decision = await engine.call<{ applied: boolean }>(
+        "ssh.hostKey.decide",
+        { attemptId: prompt.attemptId, hop: prompt.hop, promptId: prompt.promptId, accept },
+        { write: true },
+      );
       if (!decision.applied) setError("此主机密钥确认已结束");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -259,7 +310,11 @@ export function WorkspaceLibrary({
     setBusy(true);
     setError(undefined);
     try {
-      await engine.call("ssh.workspace.templates.delete", { id: deleting.id, expectedRevision: deleting.revision }, { write: true });
+      await engine.call(
+        "ssh.workspace.templates.delete",
+        { id: deleting.id, expectedRevision: deleting.revision },
+        { write: true },
+      );
       await templates.refetch();
       select("");
       setDeleting(undefined);
@@ -336,7 +391,9 @@ export function WorkspaceLibrary({
           }
         />
         <div className="hu-scroll ssh-pad">
-          {(templates.error || directory.error || runs.error) && <p role="alert">{(templates.error ?? directory.error ?? runs.error)?.message}</p>}
+          {(templates.error || directory.error || runs.error) && (
+            <p role="alert">{(templates.error ?? directory.error ?? runs.error)?.message}</p>
+          )}
           {error && !draft && !deleting && templateName === undefined && <p role="alert">{error}</p>}
           {!current && !run && templates.data?.length === 0 && <p className="muted">暂无工作区模板</p>}
           {run && (
@@ -384,14 +441,19 @@ export function WorkspaceLibrary({
                   onTrust={trust}
                   onOpenFiles={onFiles}
                   onCloseRun={() => runAction("close", item.id)}
-                  onMove={(moving) => setMovingRuns((ids) => (moving ? [...ids, item.id] : ids.filter((id) => id !== item.id)))}
+                  onMove={(moving) =>
+                    setMovingRuns((ids) => (moving ? [...ids, item.id] : ids.filter((id) => id !== item.id)))
+                  }
                 />
               </div>
             ))}
           {current && (
             <>
               <div className="ssh-workspace-controls">
-                <Button loading={busy} onClick={() => void start({ templateId: current.id, expectedRevision: current.revision })}>
+                <Button
+                  loading={busy}
+                  onClick={() => void start({ templateId: current.id, expectedRevision: current.revision })}
+                >
                   启动模板
                 </Button>
                 <Button onClick={() => edit(current)}>编辑模板</Button>
@@ -448,7 +510,13 @@ export function WorkspaceLibrary({
                 }}
               >
                 <label>
-                  {draft.temporary ? "工作区名称" : "模板名称"} <input value={draft.name} required maxLength={100} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+                  {draft.temporary ? "工作区名称" : "模板名称"}{" "}
+                  <input
+                    value={draft.name}
+                    required
+                    maxLength={100}
+                    onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                  />
                 </label>
                 <div className="ssh-workspace-controls">
                   <SearchBox
@@ -482,7 +550,11 @@ export function WorkspaceLibrary({
                     <Select value={canAdd ? hostToAdd : ""} onChange={(event) => chooseHost(event.target.value)}>
                       <option value="">选择主机</option>
                       {matchingHosts.map(({ hostId, name: title, host, user, port }) => (
-                        <option key={hostId} value={hostId} disabled={draft.panes.some((pane) => pane.hostId === hostId)}>
+                        <option
+                          key={hostId}
+                          value={hostId}
+                          disabled={draft.panes.some((pane) => pane.hostId === hostId)}
+                        >
                           {title}（{user}@{host}:{port}）
                         </option>
                       ))}
@@ -491,7 +563,10 @@ export function WorkspaceLibrary({
                   <Button
                     disabled={!canAdd}
                     onClick={() => {
-                      const tree = draft.layout.kind === "custom" && draft.panes.length > 0 ? appendPane(draft.layout.tree) : undefined;
+                      const tree =
+                        draft.layout.kind === "custom" && draft.panes.length > 0
+                          ? appendPane(draft.layout.tree)
+                          : undefined;
                       changePanes([...draft.panes, { hostId: hostToAdd }], tree);
                       chooseHost("");
                     }}
@@ -524,7 +599,8 @@ export function WorkspaceLibrary({
                             type="button"
                             aria-label={`移除 ${name(pane.hostId)}`}
                             onClick={() => {
-                              const tree = draft.layout.kind === "custom" ? removePaneAt(draft.layout.tree, index) : undefined;
+                              const tree =
+                                draft.layout.kind === "custom" ? removePaneAt(draft.layout.tree, index) : undefined;
                               changePanes(
                                 draft.panes.filter((_, i) => i !== index),
                                 tree,
@@ -536,18 +612,36 @@ export function WorkspaceLibrary({
                         </div>
                         <label>
                           登录命令（可选）
-                          <input maxLength={2048} value={pane.loginCommand ?? ""} onChange={(event) => changePanes(draft.panes.map((row, i) => (i === index ? { ...row, loginCommand: event.target.value } : row)))} />
+                          <input
+                            maxLength={2048}
+                            value={pane.loginCommand ?? ""}
+                            onChange={(event) =>
+                              changePanes(
+                                draft.panes.map((row, i) =>
+                                  i === index ? { ...row, loginCommand: event.target.value } : row,
+                                ),
+                              )
+                            }
+                          />
                         </label>
-                        {draft.previous?.panes.some(({ hostId }) => hostId === pane.hostId) && hosts.some(({ hostId }) => hostId === pane.hostId) && (
-                          <label className="ssh-workspace-rebind">
-                            <input
-                              type="checkbox"
-                              checked={draft.rebindHostIds.includes(pane.hostId)}
-                              onChange={(event) => setDraft({ ...draft, rebindHostIds: event.target.checked ? [...draft.rebindHostIds, pane.hostId] : draft.rebindHostIds.filter((id) => id !== pane.hostId) })}
-                            />
-                            重新绑定当前连接目标
-                          </label>
-                        )}
+                        {draft.previous?.panes.some(({ hostId }) => hostId === pane.hostId) &&
+                          hosts.some(({ hostId }) => hostId === pane.hostId) && (
+                            <label className="ssh-workspace-rebind">
+                              <input
+                                type="checkbox"
+                                checked={draft.rebindHostIds.includes(pane.hostId)}
+                                onChange={(event) =>
+                                  setDraft({
+                                    ...draft,
+                                    rebindHostIds: event.target.checked
+                                      ? [...draft.rebindHostIds, pane.hostId]
+                                      : draft.rebindHostIds.filter((id) => id !== pane.hostId),
+                                  })
+                                }
+                              />
+                              重新绑定当前连接目标
+                            </label>
+                          )}
                       </>
                     );
                   }}
@@ -559,7 +653,10 @@ export function WorkspaceLibrary({
                     value={draft.layout.kind}
                     onChange={(event) => {
                       const kind = event.target.value as Layout["kind"];
-                      setDraft({ ...draft, layout: kind === "custom" ? { kind, tree: splitTree(draft.panes.length) } : { kind } });
+                      setDraft({
+                        ...draft,
+                        layout: kind === "custom" ? { kind, tree: splitTree(draft.panes.length) } : { kind },
+                      });
                     }}
                   >
                     {Object.entries(LAYOUT_LABELS).map(([value, title]) => (
@@ -571,7 +668,11 @@ export function WorkspaceLibrary({
                 </div>
                 {draft.layout.kind === "custom" && draft.panes.length > 0 && (
                   <ul className="ssh-workspace-splits">
-                    <SplitEditor node={draft.layout.tree} first={1} change={(tree) => setDraft({ ...draft, layout: { kind: "custom", tree } })} />
+                    <SplitEditor
+                      node={draft.layout.tree}
+                      first={1}
+                      change={(tree) => setDraft({ ...draft, layout: { kind: "custom", tree } })}
+                    />
                   </ul>
                 )}
                 <Preview {...draft} name={name} />
@@ -639,7 +740,13 @@ export function WorkspaceLibrary({
                 }}
               >
                 <label>
-                  模板名称 <input value={templateName} required maxLength={100} onChange={(event) => setTemplateName(event.target.value)} />
+                  模板名称{" "}
+                  <input
+                    value={templateName}
+                    required
+                    maxLength={100}
+                    onChange={(event) => setTemplateName(event.target.value)}
+                  />
                 </label>
               </form>
             </Dialog>

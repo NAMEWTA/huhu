@@ -11,11 +11,16 @@ export function installAppMenu(trustedUrl: (url: string | undefined) => boolean,
     const context = win ? (contexts.get(win) ?? empty) : empty;
     const frame = win?.webContents.mainFrame;
     const send = (action: AppMenuAction) => {
-      if (win && !win.isDestroyed() && win.webContents.mainFrame === frame && trustedUrl(frame?.url)) win.webContents.send("huhu:app-menu-action", action);
+      if (win && !win.isDestroyed() && win.webContents.mainFrame === frame && trustedUrl(frame?.url))
+        win.webContents.send("huhu:app-menu-action", action);
     };
     const about = () => {
       const commit = buildInfo().commit;
-      const info = { title: "关于 HUHU", message: `HUHU ${app.getVersion()}`, detail: commit ? `构建 ${commit}` : "HUHU 工作台" };
+      const info = {
+        title: "关于 HUHU",
+        message: `HUHU ${app.getVersion()}`,
+        detail: commit ? `构建 ${commit}` : "HUHU 工作台",
+      };
       if (win && !win.isDestroyed()) void dialog.showMessageBox(win, info);
       else void dialog.showMessageBox(info);
     };
@@ -26,14 +31,28 @@ export function installAppMenu(trustedUrl: (url: string | undefined) => boolean,
         label: "HUHU",
         submenu: [
           { label: "关于 HUHU", click: about },
-          ...(mac ? ([{ type: "separator" }, { role: "services" }, { type: "separator" }, { role: "hide" }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }] as const) : []),
+          ...(mac
+            ? ([
+                { type: "separator" },
+                { role: "services" },
+                { type: "separator" },
+                { role: "hide" },
+                { role: "hideOthers" },
+                { role: "unhide" },
+                { type: "separator" },
+              ] as const)
+            : []),
           { label: "退出 HUHU", role: "quit" },
         ],
       },
       {
         label: "文件",
         submenu: [
-          { label: workspace ? "切换 Vault" : "打开 Vault", enabled: Boolean(win), click: () => send({ kind: "vault" }) },
+          {
+            label: workspace ? "切换 Vault" : "打开 Vault",
+            enabled: Boolean(win),
+            click: () => send({ kind: "vault" }),
+          },
           {
             id: "huhu-document-save",
             label: "保存当前文档",
@@ -121,18 +140,29 @@ export function installAppMenu(trustedUrl: (url: string | undefined) => boolean,
     if (!win) return;
     if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return;
     const { width, height } = win.getContentBounds();
-    popup(win, { x: Math.max(0, Math.min(width - 1, Math.round(x))), y: Math.max(0, Math.min(height - 1, Math.round(y))) });
+    popup(win, {
+      x: Math.max(0, Math.min(width - 1, Math.round(x))),
+      y: Math.max(0, Math.min(height - 1, Math.round(y))),
+    });
   });
   ipcMain.handle("huhu:app-menu-context", (event, workspace: unknown, documentVisible: unknown, writable: unknown) => {
     const win = menuWindow(event);
     if (!win) return;
-    contexts.set(win, { ...(contexts.get(win) ?? empty), workspace: workspace === true, documentVisible: documentVisible === true, writable: writable === true });
+    contexts.set(win, {
+      ...(contexts.get(win) ?? empty),
+      workspace: workspace === true,
+      documentVisible: documentVisible === true,
+      writable: writable === true,
+    });
     if (win.isFocused()) refresh(win);
   });
   ipcMain.handle("huhu:app-menu-document", (event, document: unknown) => {
     const win = menuWindow(event);
     if (!win) return;
-    contexts.set(win, { ...(contexts.get(win) ?? empty), document: typeof document === "string" && /^[0-9a-f-]{32,36}$/i.test(document) ? document : null });
+    contexts.set(win, {
+      ...(contexts.get(win) ?? empty),
+      document: typeof document === "string" && /^[0-9a-f-]{32,36}$/i.test(document) ? document : null,
+    });
     if (win.isFocused()) refresh(win);
   });
   if (mac) refresh(null);
@@ -152,7 +182,8 @@ export function installAppMenu(trustedUrl: (url: string | undefined) => boolean,
     let altOnly = false;
     win.webContents.on("before-input-event", (event, input) => {
       if (input.type === "keyDown") {
-        altOnly = input.key === "Alt" && !input.control && !input.meta && !input.shift && (!input.isAutoRepeat || altOnly);
+        altOnly =
+          input.key === "Alt" && !input.control && !input.meta && !input.shift && (!input.isAutoRepeat || altOnly);
         if (input.key === "F10" && !input.alt && !input.control && !input.meta && !input.shift) {
           event.preventDefault();
           if (!input.isAutoRepeat) popup(win, { x: 8, y: 38 });

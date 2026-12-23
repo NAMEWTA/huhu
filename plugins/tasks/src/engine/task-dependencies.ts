@@ -1,6 +1,13 @@
 import { realpathSync } from "node:fs";
 import { errors, HuhuError, TaskPrerequisiteIdsSchema, type TaskDependencyEditSchema } from "@huhu/contracts";
-import { idFromFilename, parseTaskBody, versionOf, type Entity, type SemanticRepository, type TaskRegions } from "@huhu/vault";
+import {
+  idFromFilename,
+  parseTaskBody,
+  versionOf,
+  type Entity,
+  type SemanticRepository,
+  type TaskRegions,
+} from "@huhu/vault";
 import type { z } from "zod";
 import { wouldCreateCycle, type TaskGraphNode } from "../shared/dependency-index.js";
 import { computeTaskBoard } from "../shared/task-board.js";
@@ -72,10 +79,14 @@ export class TaskDependencies {
       .map(({ path }) => idFromFilename(path))
       .filter((id): id is string => id !== null)
       .sort();
-    const structure = nodes.map((entry) => [entry.id, entry.prerequisiteIds, entry.folderId, entry.problem ?? null]).sort(([a], [b]) => String(a).localeCompare(String(b)));
+    const structure = nodes
+      .map((entry) => [entry.id, entry.prerequisiteIds, entry.folderId, entry.problem ?? null])
+      .sort(([a], [b]) => String(a).localeCompare(String(b)));
     const graphVersion = versionOf(Buffer.from(JSON.stringify([structure, unavailable])));
     const recovery = this.recovery.frozen();
-    const projected = nodes.map((entry) => (recovery.all || recovery.ids.has(entry.id) ? { ...entry, problem: TASK_RECOVERY_PROBLEM } : entry));
+    const projected = nodes.map((entry) =>
+      recovery.all || recovery.ids.has(entry.id) ? { ...entry, problem: TASK_RECOVERY_PROBLEM } : entry,
+    );
     return { entities, graphVersion, recovery, board: computeTaskBoard(projected, now, this.zone()) };
   }
 
@@ -87,7 +98,8 @@ export class TaskDependencies {
   assertPrerequisite(snapshot: DependencySnapshot, id: string): void {
     const entry = snapshot.board.index.byId.get(id);
     if (!entry) throw errors.invalidInput(`前置任务不存在或无法读取（${id}）`, { taskId: id });
-    if (snapshot.board.byId.get(id)?.dependencyProblems.length) throw errors.invalidInput(`前置任务有依赖或文件问题（${id}）`, { taskId: id });
+    if (snapshot.board.byId.get(id)?.dependencyProblems.length)
+      throw errors.invalidInput(`前置任务有依赖或文件问题（${id}）`, { taskId: id });
   }
 
   assertEdge(snapshot: DependencySnapshot, beforeId: string, afterId: string): void {
@@ -95,7 +107,8 @@ export class TaskDependencies {
     if (cycle) throw new HuhuError("INVALID_INPUT", `任务依赖不能成环（${cycle.join(" → ")}）`, { details: { cycle } });
     this.assertPrerequisite(snapshot, beforeId);
     const after = snapshot.board.index.byId.get(afterId);
-    if (!after || after.problem) throw errors.invalidInput(`后续任务不存在或文件无效（${afterId}）`, { taskId: afterId });
+    if (!after || after.problem)
+      throw errors.invalidInput(`后续任务不存在或文件无效（${afterId}）`, { taskId: afterId });
   }
 }
 

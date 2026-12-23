@@ -8,8 +8,18 @@ import { MailAiAssistant } from "./MailAiAssistant.js";
 import { mailSize } from "./MailPresentation.js";
 import { prepareMailHtml } from "./mail-html.js";
 
-export type MessageSummary = { accountId: string; folder: string; localMessageId: string; subject: string; transport?: "imap" | "gmail" | "graph"; readState?: "unread" | "local" | "synced" | undefined };
-export type RelatedDraft = { kind: "reply"; seed: ReplySeed; suggestion?: string } | { kind: "forward"; seed: ForwardSeed } | { kind: "new-topic"; seed: NewTopicSeed };
+export type MessageSummary = {
+  accountId: string;
+  folder: string;
+  localMessageId: string;
+  subject: string;
+  transport?: "imap" | "gmail" | "graph";
+  readState?: "unread" | "local" | "synced" | undefined;
+};
+export type RelatedDraft =
+  | { kind: "reply"; seed: ReplySeed; suggestion?: string }
+  | { kind: "forward"; seed: ForwardSeed }
+  | { kind: "new-topic"; seed: NewTopicSeed };
 const composeActions = [
   { id: "reply", title: "引用回复" },
   { id: "reply-all", title: "回复全部" },
@@ -23,7 +33,13 @@ type BodyReply = PendingBody | { state: "ready"; body: Body; sourceDigest: strin
 type RemoteImages = { images: { url: string; mediaType: string; base64: string }[]; failed: number };
 export type ReaderCommand = { action: "reply" | "read" | "unread"; trigger: HTMLButtonElement };
 type ReadState = "unread" | "local" | "synced" | "needs-refresh";
-const readLabels = { unknown: "已读状态尚未核实", unread: "未读", local: "本机已读 · 待同步", synced: "已读 · 服务器已确认", "needs-refresh": "邮件定位已变化" };
+const readLabels = {
+  unknown: "已读状态尚未核实",
+  unread: "未读",
+  local: "本机已读 · 待同步",
+  synced: "已读 · 服务器已确认",
+  "needs-refresh": "邮件定位已变化",
+};
 
 function PlainBody({ text }: { text: string }) {
   const lines = text.split(/\r?\n/);
@@ -105,7 +121,13 @@ export function MailReader({
   const contentId = useId();
 
   useEngineEvents((event) => {
-    if (event.type === "entity.changed" && "kind" in event.payload && "id" in event.payload && event.payload.id === accountId && (event.payload.kind === "mail-message" || event.payload.kind === "mail-mailbox"))
+    if (
+      event.type === "entity.changed" &&
+      "kind" in event.payload &&
+      "id" in event.payload &&
+      event.payload.id === accountId &&
+      (event.payload.kind === "mail-message" || event.payload.kind === "mail-mailbox")
+    )
       setAttempt((value) => value + 1);
   });
 
@@ -143,7 +165,8 @@ export function MailReader({
         }
       },
       (error: unknown) => {
-        if (!controller.signal.aborted) setBodyError(error instanceof CapabilityError ? error.message : "无法读取邮件正文。");
+        if (!controller.signal.aborted)
+          setBodyError(error instanceof CapabilityError ? error.message : "无法读取邮件正文。");
       },
     );
     return () => controller.abort();
@@ -176,7 +199,11 @@ export function MailReader({
       setMarking(true);
       setMarkError(false);
       try {
-        const response = await engine.call<{ state: ReadState; remoteSynced: boolean }>(unread ? "mail.messages.markUnread" : "mail.messages.markRead", identity, { write: true, signal: controller.signal });
+        const response = await engine.call<{ state: ReadState; remoteSynced: boolean }>(
+          unread ? "mail.messages.markUnread" : "mail.messages.markRead",
+          identity,
+          { write: true, signal: controller.signal },
+        );
         if (!controller.signal.aborted) {
           setLocalUnread(response.state === "unread" && !response.remoteSynced);
           setReadResult(response.state);
@@ -198,7 +225,15 @@ export function MailReader({
 
   useEffect(() => {
     const element = readingArea.current;
-    if (!body || !element || readOnly || marked.current || message.readState === "synced" || message.readState === "local") return;
+    if (
+      !body ||
+      !element ||
+      readOnly ||
+      marked.current ||
+      message.readState === "synced" ||
+      message.readState === "local"
+    )
+      return;
     let visible = false;
     const tryMark = () => {
       if (!visible || document.visibilityState !== "visible" || marked.current) return;
@@ -235,7 +270,10 @@ export function MailReader({
     setDownloading(true);
     setDownloadFailed(false);
     try {
-      const result = await engine.call<{ state: "ready" | "needs-refresh" }>("mail.messages.downloadSource", identity, { write: true, signal: controller.signal });
+      const result = await engine.call<{ state: "ready" | "needs-refresh" }>("mail.messages.downloadSource", identity, {
+        write: true,
+        signal: controller.signal,
+      });
       controller.signal.throwIfAborted();
       if (result.state === "needs-refresh") setStale(true);
       else setAttempt((value) => value + 1);
@@ -255,11 +293,18 @@ export function MailReader({
     setSourceError(false);
     setLoadingSource(true);
     try {
-      const response = await engine.call<PendingBody | { state: "ready"; source: string } | { state: "needs-refresh" }>("mail.messages.loadSource", identity, { signal: controller.signal });
+      const response = await engine.call<PendingBody | { state: "ready"; source: string } | { state: "needs-refresh" }>(
+        "mail.messages.loadSource",
+        identity,
+        { signal: controller.signal },
+      );
       if (controller.signal.aborted) return;
       if (response.state === "needs-refresh") setStale(true);
       else if (response.state === "download-required") setAttempt((value) => value + 1);
-      else setSource(new TextDecoder().decode(Uint8Array.from(atob(response.source), (character) => character.charCodeAt(0))));
+      else
+        setSource(
+          new TextDecoder().decode(Uint8Array.from(atob(response.source), (character) => character.charCodeAt(0))),
+        );
     } catch {
       if (!controller.signal.aborted) setSourceError(true);
     } finally {
@@ -298,8 +343,12 @@ export function MailReader({
     },
     [copyLink],
   );
-  const displayedImages = !stale && readResult !== "needs-refresh" && images?.digest === currentDigest ? images : undefined;
-  const prepared = useMemo(() => (body?.untrustedHtml ? prepareMailHtml(body.untrustedHtml, link, displayedImages?.sources) : null), [body?.untrustedHtml, displayedImages, link]);
+  const displayedImages =
+    !stale && readResult !== "needs-refresh" && images?.digest === currentDigest ? images : undefined;
+  const prepared = useMemo(
+    () => (body?.untrustedHtml ? prepareMailHtml(body.untrustedHtml, link, displayedImages?.sources) : null),
+    [body?.untrustedHtml, displayedImages, link],
+  );
   const state = readResult ?? message.readState;
   const changed = stale || state === "needs-refresh";
   const currentText = body?.text ?? prepared?.text ?? "";
@@ -312,9 +361,19 @@ export function MailReader({
     setLoadingImages(true);
     setImageFeedback("");
     try {
-      const result = await engine.call<RemoteImages>("mail.messages.loadRemoteImages", { ...identity, sourceDigest: currentDigest, view }, { write: true, signal: controller.signal });
+      const result = await engine.call<RemoteImages>(
+        "mail.messages.loadRemoteImages",
+        { ...identity, sourceDigest: currentDigest, view },
+        { write: true, signal: controller.signal },
+      );
       controller.signal.throwIfAborted();
-      setImages({ digest: currentDigest, sources: new Map(result.images.map(({ url, mediaType, base64 }) => [url, `data:${mediaType};base64,${base64}`])), failed: result.failed });
+      setImages({
+        digest: currentDigest,
+        sources: new Map(
+          result.images.map(({ url, mediaType, base64 }) => [url, `data:${mediaType};base64,${base64}`]),
+        ),
+        failed: result.failed,
+      });
     } catch {
       if (!controller.signal.aborted) setImageFeedback("无法加载外部图片，请重试。");
     } finally {
@@ -342,11 +401,21 @@ export function MailReader({
           return;
         }
         draft = { kind: action, seed };
-      } else if (action === "new-topic") draft = { kind: action, seed: await engine.call<NewTopicSeed>("mail.messages.prepareNewTopic", identity, { signal }) };
-      else draft = { kind: "reply", seed: await engine.call<ReplySeed>("mail.messages.prepareReply", { ...identity, mode: action }, { signal }), ...(suggestion && { suggestion }) };
+      } else if (action === "new-topic")
+        draft = {
+          kind: action,
+          seed: await engine.call<NewTopicSeed>("mail.messages.prepareNewTopic", identity, { signal }),
+        };
+      else
+        draft = {
+          kind: "reply",
+          seed: await engine.call<ReplySeed>("mail.messages.prepareReply", { ...identity, mode: action }, { signal }),
+          ...(suggestion && { suggestion }),
+        };
       if (!signal.aborted) onCompose(draft, currentText, trigger);
     } catch (err) {
-      if (!signal.aborted) setComposeError(err instanceof CapabilityError ? err.message : "无法从当前邮件准备草稿，请重试。");
+      if (!signal.aborted)
+        setComposeError(err instanceof CapabilityError ? err.message : "无法从当前邮件准备草稿，请重试。");
     } finally {
       if (composeRequest.current === controller) composeRequest.current = null;
       if (!signal.aborted) setPreparing(null);
@@ -379,7 +448,12 @@ export function MailReader({
       className="hu-mail-reader"
       aria-label="邮件阅读"
       onContextMenu={(event) => {
-        if (!canCompose || preparing || (event.target instanceof Element && event.target.closest("a,button,input,dialog"))) return;
+        if (
+          !canCompose ||
+          preparing ||
+          (event.target instanceof Element && event.target.closest("a,button,input,dialog"))
+        )
+          return;
         event.preventDefault();
         setComposeMenu(true);
       }}
@@ -435,13 +509,22 @@ export function MailReader({
         <Banner
           tone={downloadFailed ? "danger" : "blue"}
           action={
-            <Button type="button" disabled={readOnly || downloading} loading={downloading} onClick={() => void downloadSource()}>
+            <Button
+              type="button"
+              disabled={readOnly || downloading}
+              loading={downloading}
+              onClick={() => void downloadSource()}
+            >
               {downloadFailed ? "重试下载正文" : "按需下载正文"}
             </Button>
           }
         >
           邮件大小 {mailSize(pendingBytes)}，当前仅缓存摘要。
-          {readOnly ? "请在可写资料库中下载。" : downloadFailed ? "下载失败，摘要已保留。请检查网络和邮箱授权后重试。" : "下载完整原文需要联网，离线时可稍后重试。"}
+          {readOnly
+            ? "请在可写资料库中下载。"
+            : downloadFailed
+              ? "下载失败，摘要已保留。请检查网络和邮箱授权后重试。"
+              : "下载完整原文需要联网，离线时可稍后重试。"}
         </Banner>
       )}
       {!body && !pendingBytes && !bodyError && !changed && <p>正在读取邮件正文…</p>}
@@ -457,7 +540,15 @@ export function MailReader({
         >
           {showSource ? "收起原文" : "查看原文"}
         </Button>
-        {currentText ? <CopyFeedbackButton label="复制邮件内容" text="复制邮件内容" value={currentText} writeText={host()?.copyText} successMessage="已复制邮件内容。" /> : null}
+        {currentText ? (
+          <CopyFeedbackButton
+            label="复制邮件内容"
+            text="复制邮件内容"
+            value={currentText}
+            writeText={host()?.copyText}
+            successMessage="已复制邮件内容。"
+          />
+        ) : null}
         {prepared && (
           <Button aria-pressed={plain} onClick={() => setPlain(!plain)}>
             {plain ? "HTML 显示" : "纯文本显示"}
@@ -481,16 +572,29 @@ export function MailReader({
                   {displayedImages ? "重试本封外部图片" : "加载本封外部图片"}
                 </Button>
               )}
-              {imageFeedback || displayedImages?.failed ? <p role="status">{imageFeedback || "部分外部图片无法加载。"}</p> : null}
+              {imageFeedback || displayedImages?.failed ? (
+                <p role="status">{imageFeedback || "部分外部图片无法加载。"}</p>
+              ) : null}
             </div>
           )}
           <div id={contentId} ref={readingArea} className="hu-mail-body-viewport" data-expanded={expanded}>
             <div ref={bodyContent} className="hu-mail-body-content" aria-label="正文" role="region">
-              {prepared && !plain ? prepared.content : currentText ? <PlainBody text={currentText} /> : <p>没有可显示的正文。</p>}
+              {prepared && !plain ? (
+                prepared.content
+              ) : currentText ? (
+                <PlainBody text={currentText} />
+              ) : (
+                <p>没有可显示的正文。</p>
+              )}
             </div>
           </div>
           {overflowing && (
-            <Button variant="ghost" aria-controls={contentId} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            <Button
+              variant="ghost"
+              aria-controls={contentId}
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
               {expanded ? "收起正文" : "展开全文"}
             </Button>
           )}
@@ -510,11 +614,24 @@ export function MailReader({
       {canCompose && (
         <div className="hu-mail-row hu-mail-reader-actions" ref={composeButtons}>
           {composeActions.map(({ id, title }) => (
-            <Button key={id} type="button" data-mail-compose-action={id} loading={preparing === id} disabled={preparing !== null} onClick={(event) => void startCompose(id, event.currentTarget)}>
+            <Button
+              key={id}
+              type="button"
+              data-mail-compose-action={id}
+              loading={preparing === id}
+              disabled={preparing !== null}
+              onClick={(event) => void startCompose(id, event.currentTarget)}
+            >
               {title}
             </Button>
           ))}
-          {body && currentText.trim() && <MailAiAssistant key={`${engine.endpoint.baseUrl}:${body.sourceDigest}`} body={currentText} onAdopt={(text, trigger) => void startCompose("reply", trigger, text)} />}
+          {body && currentText.trim() && (
+            <MailAiAssistant
+              key={`${engine.endpoint.baseUrl}:${body.sourceDigest}`}
+              body={currentText}
+              onAdopt={(text, trigger) => void startCompose("reply", trigger, text)}
+            />
+          )}
         </div>
       )}
       <DialogPresence>
@@ -531,7 +648,17 @@ export function MailReader({
             >
               <div className="hu-mail-row">
                 {composeActions.map(({ id, title }) => (
-                  <Button key={id} type="button" onClick={() => void startCompose(id, composeButtons.current?.querySelector<HTMLElement>(`[data-mail-compose-action="${id}"]`) ?? null)}>
+                  <Button
+                    key={id}
+                    type="button"
+                    onClick={() =>
+                      void startCompose(
+                        id,
+                        composeButtons.current?.querySelector<HTMLElement>(`[data-mail-compose-action="${id}"]`) ??
+                          null,
+                      )
+                    }
+                  >
                     {title}
                   </Button>
                 ))}

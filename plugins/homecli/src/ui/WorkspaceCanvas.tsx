@@ -1,6 +1,20 @@
 import { useEngine, terminalToken, type EngineEndpoint } from "@huhu/workbench";
 import { Button, EmptyState, IconButton, ResizeHandle, type TerminalControl, type TerminalViewProps } from "@huhu/ui";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Folder, GitBranch, Maximize2, Minimize2, Pencil, Plus, Rows2, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Columns2,
+  Folder,
+  GitBranch,
+  Maximize2,
+  Minimize2,
+  Pencil,
+  Plus,
+  Rows2,
+  X,
+} from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { leaves, type Pane, type PaneDrop, type PaneLeaf, type SplitDirection } from "../shared/workspace-layout.js";
 import { AgentIcon } from "./AgentIcon.js";
@@ -28,7 +42,13 @@ export interface WorkspaceSession {
   dispatchOwned?: boolean | undefined;
   exitCode?: number | null;
   error?: string;
-  waiting?: { active: boolean; n?: number; kind: string | null; msg: string | null; taskRun?: { taskId: string; runId: string } };
+  waiting?: {
+    active: boolean;
+    n?: number;
+    kind: string | null;
+    msg: string | null;
+    taskRun?: { taskId: string; runId: string };
+  };
 }
 
 function ExitOutput({ id }: { id: string }) {
@@ -42,7 +62,10 @@ function ExitOutput({ id }: { id: string }) {
     }
     setPending(true);
     try {
-      const result = await engine.call<{ text: string; complete: boolean }>("homecli.sessions.output", { id, lines: 40 });
+      const result = await engine.call<{ text: string; complete: boolean }>("homecli.sessions.output", {
+        id,
+        lines: 40,
+      });
       setMessage(result.text?.trim().slice(-8192) || "终端没有留下输出。请在同一台机器的终端中检查启动命令。");
     } catch {
       setMessage("无法读取原终端，可能已回收或连接已改变。");
@@ -76,7 +99,16 @@ const minPane = { width: 230, height: 215 };
 type Size = { width: number; height: number };
 type Bounds = Size & { left: number; top: number };
 type Cell = { pane: PaneLeaf; bounds: Bounds };
-type Divider = { id: string; vertical: boolean; bounds: Bounds; span: number; ratio: number; savedRatio: number; min: number; max: number };
+type Divider = {
+  id: string;
+  vertical: boolean;
+  bounds: Bounds;
+  span: number;
+  ratio: number;
+  savedRatio: number;
+  min: number;
+  max: number;
+};
 type Preview = { id: string; ratio: number };
 function minimumSpan(a: number, b: number, gap: number) {
   // Reserve travel even when one subtree reaches the 85% limit.
@@ -87,11 +119,19 @@ function minimum(pane: Pane, gap: number): Size {
   if (pane.kind === "leaf") return gap > fineGap ? { width: 232, height: 284 } : minPane;
   const a = minimum(pane.first, gap);
   const b = minimum(pane.second, gap);
-  if (pane.axis === "columns") return { width: minimumSpan(a.width, b.width, gap), height: Math.max(a.height, b.height) };
+  if (pane.axis === "columns")
+    return { width: minimumSpan(a.width, b.width, gap), height: Math.max(a.height, b.height) };
   return { width: Math.max(a.width, b.width), height: minimumSpan(a.height, b.height, gap) };
 }
 
-function positions(pane: Pane, bounds: Bounds, cells: Cell[], dividers: Divider[], preview: Preview | null, gap: number) {
+function positions(
+  pane: Pane,
+  bounds: Bounds,
+  cells: Cell[],
+  dividers: Divider[],
+  preview: Preview | null,
+  gap: number,
+) {
   if (pane.kind === "leaf") {
     cells.push({ pane, bounds });
     return;
@@ -104,10 +144,14 @@ function positions(pane: Pane, bounds: Bounds, cells: Cell[], dividers: Divider[
   const min = Math.max(0.15, (vertical ? a.width : a.height) / span);
   const max = Math.min(0.85, 1 - (vertical ? b.width : b.height) / span);
   const first = Math.round(clamp(preview?.id === pane.id ? preview.ratio : pane.ratio, min, max) * span);
-  const edge = vertical ? { left: left + first, top, width: gap, height } : { left, top: top + first, width, height: gap };
+  const edge = vertical
+    ? { left: left + first, top, width: gap, height }
+    : { left, top: top + first, width, height: gap };
   dividers.push({ id: pane.id, vertical, bounds: edge, span, ratio: first / span, savedRatio: pane.ratio, min, max });
   const firstBounds = vertical ? { left, top, width: first, height } : { left, top, width, height: first };
-  const secondBounds = vertical ? { left: edge.left + gap, top, width: span - first, height } : { left, top: edge.top + gap, width, height: span - first };
+  const secondBounds = vertical
+    ? { left: edge.left + gap, top, width: span - first, height }
+    : { left, top: edge.top + gap, width, height: span - first };
   positions(pane.first, firstBounds, cells, dividers, preview, gap);
   positions(pane.second, secondBounds, cells, dividers, preview, gap);
 }
@@ -130,7 +174,10 @@ function revealTerminalPane(canvas: HTMLElement, pane: HTMLElement, mode: "focus
   const right = left + canvas.clientWidth;
   const bounds = pane.getBoundingClientRect();
   // 高于画布的分栏无法整栏露出。键盘切入时优先保留实际输入行，避免对齐底边把光标卷出视口。
-  const cursorRow = mode === "focus" && bounds.height > canvas.clientHeight && pane.querySelector(".xterm-helper-textarea:focus") ? pane.querySelector(".xterm-rows .xterm-cursor")?.parentElement : null;
+  const cursorRow =
+    mode === "focus" && bounds.height > canvas.clientHeight && pane.querySelector(".xterm-helper-textarea:focus")
+      ? pane.querySelector(".xterm-rows .xterm-cursor")?.parentElement
+      : null;
   const target = cursorRow?.clientHeight ? cursorRow : pane;
   const vertical = target === pane ? bounds : target.getBoundingClientRect();
   if (mode === "placement") {
@@ -139,9 +186,11 @@ function revealTerminalPane(canvas: HTMLElement, pane: HTMLElement, mode: "focus
     if (!body || !body.height || !body.width) return;
     const end = body.top + Math.min(body.height, canvas.clientHeight) / 2;
     if (end > bottom) canvas.scrollTop += Math.ceil(end - bottom);
-    else if (body.top < top) canvas.scrollTop -= Math.ceil(top - (bounds.height <= canvas.clientHeight ? bounds.top : body.top));
+    else if (body.top < top)
+      canvas.scrollTop -= Math.ceil(top - (bounds.height <= canvas.clientHeight ? bounds.top : body.top));
   } else if (vertical.bottom > bottom) canvas.scrollTop += Math.ceil(vertical.bottom - bottom);
-  else if (vertical.top < top && vertical.height <= canvas.clientHeight) canvas.scrollTop -= Math.ceil(top - vertical.top);
+  else if (vertical.top < top && vertical.height <= canvas.clientHeight)
+    canvas.scrollTop -= Math.ceil(top - vertical.top);
   if (mode === "placement" && bounds.width > canvas.clientWidth) canvas.scrollLeft += Math.round(bounds.left - left);
   else if (bounds.right > right) canvas.scrollLeft += Math.ceil(bounds.right - right);
   else if (bounds.left < left && bounds.width <= canvas.clientWidth) canvas.scrollLeft -= Math.ceil(left - bounds.left);
@@ -153,7 +202,8 @@ function revealTerminalPane(canvas: HTMLElement, pane: HTMLElement, mode: "focus
     const mainTop = main.getBoundingClientRect().top + main.clientTop;
     const mainBottom = mainTop + main.clientHeight;
     if (paneBounds.bottom > mainBottom) main.scrollTop += Math.ceil(paneBounds.bottom - mainBottom);
-    else if (paneBounds.top < mainTop && paneBounds.height <= main.clientHeight) main.scrollTop -= Math.ceil(mainTop - paneBounds.top);
+    else if (paneBounds.top < mainTop && paneBounds.height <= main.clientHeight)
+      main.scrollTop -= Math.ceil(mainTop - paneBounds.top);
   }
 }
 
@@ -164,7 +214,13 @@ export function dropDirection(bounds: DOMRect, clientX: number, clientY: number)
   return Math.abs(x) >= Math.abs(y) ? (x < 0 ? "left" : "right") : y < 0 ? "up" : "down";
 }
 
-const dropLabels: Record<PaneDrop, string> = { left: "放到左侧", right: "放到右侧", up: "放到上方", down: "放到下方", center: "交换分栏" };
+const dropLabels: Record<PaneDrop, string> = {
+  left: "放到左侧",
+  right: "放到右侧",
+  up: "放到上方",
+  down: "放到下方",
+  center: "交换分栏",
+};
 
 function neighbor(cells: Cell[], active: string, direction: SplitDirection) {
   const source = cells.find(({ pane }) => pane.id === active);
@@ -269,13 +325,21 @@ export function WorkspaceCanvas({
   const moving = useRef<{ leaf: PaneLeaf; pointer: number; x: number; y: number; active: boolean } | null>(null);
   const latestCancel = useRef(onMoveCancel);
   latestCancel.current = onMoveCancel;
-  const drag = useRef<{ divider: Divider; start: number; pointer: number; ratio: number; element: HTMLElement; commit: CanvasProps["onResize"] } | null>(null);
+  const drag = useRef<{
+    divider: Divider;
+    start: number;
+    pointer: number;
+    ratio: number;
+    element: HTMLElement;
+    commit: CanvasProps["onResize"];
+  } | null>(null);
   useLayoutEffect(() => {
     const element = host.current;
     const ruler = track.current;
     if (!element || !ruler) return;
     // 输入设备变化时画布大小可能不变。轨道和画布共用一次测量，所有层级按同一尺寸排版。
-    const measure = () => setMeasurement({ width: element.clientWidth, height: element.clientHeight, gap: ruler.offsetWidth || fineGap });
+    const measure = () =>
+      setMeasurement({ width: element.clientWidth, height: element.clientHeight, gap: ruler.offsetWidth || fineGap });
     const resize = new ResizeObserver(measure);
     resize.observe(element);
     resize.observe(ruler);
@@ -322,7 +386,10 @@ export function WorkspaceCanvas({
   const activeCell = cells.find(({ pane }) => pane.id === active);
   const area = activeCell?.bounds;
   const measured = !!measurement && available.width > 0 && available.height > 0;
-  const placedSession = visible && measured && !zoom && pane.kind === "split" ? sessions.find(({ id, state }) => id === activeCell?.pane.sessionId && state === "running")?.id : undefined;
+  const placedSession =
+    visible && measured && !zoom && pane.kind === "split"
+      ? sessions.find(({ id, state }) => id === activeCell?.pane.sessionId && state === "running")?.id
+      : undefined;
   useLayoutEffect(() => {
     const canvas = host.current;
     if (!canvas || !visible || !measured) return;
@@ -334,7 +401,8 @@ export function WorkspaceCanvas({
     const canvas = host.current;
     if (!canvas || !placedSession || focusedTerminalPane(canvas)) return;
     const leaf = canvas.querySelector<HTMLElement>('[data-active="true"][data-pane-id]:not([hidden])');
-    if (leaf && leaf.dataset.paneId === active && leaf.dataset.sessionId === placedSession) revealTerminalPane(canvas, leaf, "placement");
+    if (leaf && leaf.dataset.paneId === active && leaf.dataset.sessionId === placedSession)
+      revealTerminalPane(canvas, leaf, "placement");
   }, [active, placedSession, available.gap]);
   const paneCount = cells.length;
   for (const leaf of [...(retained ? [retained] : []), ...(cached ?? [])]) {
@@ -347,7 +415,12 @@ export function WorkspaceCanvas({
     const tab = item?.closest('[data-testid="homecli-workspace-tabstrip"]') ? item.dataset.stripTab : undefined;
     const pane = element?.closest<HTMLElement>("[data-pane-id]:not([hidden])");
     const destination =
-      pane && event.currentTarget.contains(pane) && pane.dataset.paneId !== moving.current?.leaf.id ? { id: pane.dataset.paneId!, direction: dropDirection(pane.getBoundingClientRect(), event.clientX, event.clientY) } : null;
+      pane && event.currentTarget.contains(pane) && pane.dataset.paneId !== moving.current?.leaf.id
+        ? {
+            id: pane.dataset.paneId!,
+            direction: dropDirection(pane.getBoundingClientRect(), event.clientX, event.clientY),
+          }
+        : null;
     return { tab, destination, strip: element?.closest('[data-testid="homecli-workspace-tabstrip"]') };
   }
 
@@ -378,12 +451,23 @@ export function WorkspaceCanvas({
     const hidden = index >= paneCount || Boolean(zoom && zoom !== leaf.id);
     const isSource = retained?.id === leaf.id;
     const compact = paneCount === 1 && !!renderFrame && !hidden;
-    const closeLabel = (session?.controlled || session?.dispatchOwned || session?.waiting?.taskRun ? "停止任务运行并关闭" : "终止并关闭") + name;
+    const closeLabel =
+      (session?.controlled || session?.dispatchOwned || session?.waiting?.taskRun
+        ? "停止任务运行并关闭"
+        : "终止并关闭") + name;
     const header = (
       <header
         className={compact ? "homecli-inline-actions" : "homecli-workspace-pane-header homecli-panel-heading"}
         onPointerDown={(event) => {
-          if (compact || !editable || !event.isPrimary || event.button !== 0 || !host.current || (event.target as HTMLElement).closest("button")) return;
+          if (
+            compact ||
+            !editable ||
+            !event.isPrimary ||
+            event.button !== 0 ||
+            !host.current ||
+            (event.target as HTMLElement).closest("button")
+          )
+            return;
           moving.current = { leaf, pointer: event.pointerId, x: event.clientX, y: event.clientY, active: false };
           host.current.setPointerCapture(event.pointerId);
         }}
@@ -422,9 +506,24 @@ export function WorkspaceCanvas({
             />
           </>
         ) : (
-          <IconButton icon={Plus} label="在此处新建" controlSize="micro" disabled={!editable || !launchable} data-testid="workspace-pane-launch" onClick={(event) => onRequest(event.currentTarget, leaf.id)} />
+          <IconButton
+            icon={Plus}
+            label="在此处新建"
+            controlSize="micro"
+            disabled={!editable || !launchable}
+            data-testid="workspace-pane-launch"
+            onClick={(event) => onRequest(event.currentTarget, leaf.id)}
+          />
         )}
-        {paneCount > 1 ? <IconButton icon={zoom ? Minimize2 : Maximize2} label={zoom ? "还原分栏" : "放大分栏"} aria-pressed={Boolean(zoom)} controlSize="micro" onClick={() => onZoom(leaf.id)} /> : null}
+        {paneCount > 1 ? (
+          <IconButton
+            icon={zoom ? Minimize2 : Maximize2}
+            label={zoom ? "还原分栏" : "放大分栏"}
+            aria-pressed={Boolean(zoom)}
+            controlSize="micro"
+            onClick={() => onZoom(leaf.id)}
+          />
+        ) : null}
         {leaf.sessionId || retained ? (
           <WorkbenchMenu label="分栏更多操作" testId="workspace-pane-menu">
             {(close) => (
@@ -454,7 +553,9 @@ export function WorkspaceCanvas({
                       disabled={!editable || isSource || (!retained && !launchable)}
                       onClick={() => {
                         // The launch menu is tethered to a persistent pane control.
-                        const pane = host.current?.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(leaf.id)}"]`);
+                        const pane = host.current?.querySelector<HTMLElement>(
+                          `[data-pane-id="${CSS.escape(leaf.id)}"]`,
+                        );
                         const anchor = pane?.querySelector<HTMLButtonElement>('[data-testid="workspace-split-right"]');
                         close(() => {
                           if (anchor) onRequest(anchor, leaf.id, id);
@@ -576,7 +677,15 @@ export function WorkspaceCanvas({
           </WorkbenchMenu>
         ) : null}
         {!compact && (
-          <IconButton icon={X} label={closeLabel} controlSize="micro" data-testid="workspace-pane-close" disabled={!editable} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => onClose(leaf.id, event.currentTarget)} />
+          <IconButton
+            icon={X}
+            label={closeLabel}
+            controlSize="micro"
+            data-testid="workspace-pane-close"
+            disabled={!editable}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => onClose(leaf.id, event.currentTarget)}
+          />
         )}
       </header>
     );
@@ -599,7 +708,13 @@ export function WorkspaceCanvas({
         onFocusCapture={(event) => {
           if (session?.state === "running" && host.current && event.target.closest(".homecli-workspace-pane-body")) {
             revealTerminalPane(host.current, event.currentTarget);
-          } else if (event.target === event.currentTarget && host.current && !hidden && active === leaf.id && placedSession) {
+          } else if (
+            event.target === event.currentTarget &&
+            host.current &&
+            !hidden &&
+            active === leaf.id &&
+            placedSession
+          ) {
             // 父级可能在布局完成后才从旧栏移交焦点，此时输入框还未挂载。
             revealTerminalPane(host.current, event.currentTarget, "placement");
           }
@@ -639,8 +754,18 @@ export function WorkspaceCanvas({
           ) : leaf.sessionId ? (
             <div className="homecli-session-ended">
               <EmptyState
-                title={session?.state === "exited" ? t.exitedTitle(session.exitCode ?? null) : (session?.error ?? "原会话当前不可用")}
-                hint={session?.exitCode === 126 ? "启动程序或依赖未能执行。请检查智能体设置中的程序路径、执行权限和启动脚本。" : session?.exitCode === 127 ? "找不到启动程序。请检查目标机器的安装位置和 PATH。" : undefined}
+                title={
+                  session?.state === "exited"
+                    ? t.exitedTitle(session.exitCode ?? null)
+                    : (session?.error ?? "原会话当前不可用")
+                }
+                hint={
+                  session?.exitCode === 126
+                    ? "启动程序或依赖未能执行。请检查智能体设置中的程序路径、执行权限和启动脚本。"
+                    : session?.exitCode === 127
+                      ? "找不到启动程序。请检查目标机器的安装位置和 PATH。"
+                      : undefined
+                }
                 action={
                   editable &&
                   launchable &&
@@ -651,7 +776,9 @@ export function WorkspaceCanvas({
                   )
                 }
               />
-              {!remote && session?.state === "exited" && session.terminalId && !!session.exitCode && <ExitOutput key={session.id} id={session.id} />}
+              {!remote && session?.state === "exited" && session.terminalId && !!session.exitCode && (
+                <ExitOutput key={session.id} id={session.id} />
+              )}
             </div>
           ) : null}
         </div>
@@ -673,7 +800,9 @@ export function WorkspaceCanvas({
         }
         const { tab, destination } = pointerLocation(event);
         if (tab) onHoverTab?.(tab);
-        setDrop((previous) => (previous?.id === destination?.id && previous?.direction === destination?.direction ? previous : destination));
+        setDrop((previous) =>
+          previous?.id === destination?.id && previous?.direction === destination?.direction ? previous : destination,
+        );
       }}
       onPointerUp={(event) => {
         const gesture = moving.current;
@@ -681,7 +810,8 @@ export function WorkspaceCanvas({
         const { destination, strip } = pointerLocation(event);
         moving.current = null;
         setDrop(null);
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+        if (event.currentTarget.hasPointerCapture(event.pointerId))
+          event.currentTarget.releasePointerCapture(event.pointerId);
         if (!gesture.active) return;
         if (strip && onDetach) onDetach(gesture.leaf);
         else if (destination) onMoveDrop(destination.id, destination.direction);
@@ -690,14 +820,24 @@ export function WorkspaceCanvas({
       onPointerCancel={cancelMove}
       onLostPointerCapture={cancelMove}
       onKeyDownCapture={(event) => {
-        if (!active || !event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+        if (
+          !active ||
+          !event.altKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.nativeEvent.isComposing ||
+          event.nativeEvent.keyCode === 229
+        )
+          return;
         if (event.key.toLowerCase() === "z" && !event.shiftKey) {
           event.preventDefault();
           event.stopPropagation();
           onZoom(active);
           return;
         }
-        const direction = ({ ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" } as const)[event.key as "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown"];
+        const direction = ({ ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" } as const)[
+          event.key as "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown"
+        ];
         if (!direction) return;
         event.preventDefault();
         event.stopPropagation();
@@ -736,13 +876,23 @@ export function WorkspaceCanvas({
               const start = divider.vertical ? event.clientX : event.clientY;
               event.currentTarget.focus({ preventScroll: true });
               event.currentTarget.setPointerCapture(event.pointerId);
-              drag.current = { divider, start, pointer: event.pointerId, ratio: divider.ratio, element: event.currentTarget, commit: onResize };
+              drag.current = {
+                divider,
+                start,
+                pointer: event.pointerId,
+                ratio: divider.ratio,
+                element: event.currentTarget,
+                commit: onResize,
+              };
             }}
             onPointerMove={(event) => {
               const current = drag.current;
               if (!current || current.divider.id !== divider.id || current.pointer !== event.pointerId) return;
               const position = current.divider.vertical ? event.clientX : event.clientY;
-              current.ratio = resizeRatio(current.divider, current.divider.ratio + (position - current.start) / current.divider.span);
+              current.ratio = resizeRatio(
+                current.divider,
+                current.divider.ratio + (position - current.start) / current.divider.span,
+              );
               setPreview({ id: divider.id, ratio: current.ratio });
             }}
             onPointerUp={(event) => {
@@ -766,7 +916,12 @@ export function WorkspaceCanvas({
               if (![decrease, increase, "Home", "End"].includes(event.key)) return;
               event.preventDefault();
               const step = event.shiftKey ? 0.1 : 0.05;
-              const desired = event.key === "Home" ? divider.min : event.key === "End" ? divider.max : divider.ratio + (event.key === increase ? step : -step);
+              const desired =
+                event.key === "Home"
+                  ? divider.min
+                  : event.key === "End"
+                    ? divider.max
+                    : divider.ratio + (event.key === increase ? step : -step);
               const ratio = resizeRatio(divider, desired);
               if (ratio !== divider.ratio) onResize(divider.id, ratio);
             }}

@@ -11,7 +11,23 @@ import {
   type WorkbenchAccessKey,
 } from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { Disclosure, Badge, Button, ChoiceSwitch, CopyFeedbackButton, CrossfadeSwitch, DataTable, Dialog, Field, SearchBox, Select, SettingsGroup, SettingsRow, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
+import {
+  Disclosure,
+  Badge,
+  Button,
+  ChoiceSwitch,
+  CopyFeedbackButton,
+  CrossfadeSwitch,
+  DataTable,
+  Dialog,
+  Field,
+  SearchBox,
+  Select,
+  SettingsGroup,
+  SettingsRow,
+  useRetainedValue,
+  useWorkbenchFeedback,
+} from "@huhu/ui";
 import { Plus } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { host } from "./host.js";
@@ -21,7 +37,15 @@ import { useWorkbenchTimeZone } from "./WorkbenchTimeZone.js";
 const automatic = { enabled: false, bind: "127.0.0.1", port: 0 };
 const keyLabel = (purpose: AccessKeyPurpose) => (purpose === "web" ? "网页访问密钥" : "外部工具访问密钥");
 
-function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessStatus; canConfigure: boolean; refresh(): void }) {
+function HostConnectionForm({
+  info,
+  canConfigure,
+  refresh,
+}: {
+  info: HostAccessStatus;
+  canConfigure: boolean;
+  refresh(): void;
+}) {
   const engine = useEngine();
   const feedback = useWorkbenchFeedback();
   const { listener, engineMode, mcpEnabled, localMcpUrl } = info;
@@ -44,7 +68,11 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
   const configuring = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const changed = enabled !== initial.enabled || bind !== initial.bind || port !== String(initial.port) || origin !== configuredOrigin;
+  const changed =
+    enabled !== initial.enabled ||
+    bind !== initial.bind ||
+    port !== String(initial.port) ||
+    origin !== configuredOrigin;
   function discard() {
     setEnabled(initial.enabled);
     setBind(initial.bind);
@@ -54,8 +82,17 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
     setError("");
   }
   const active = listener.state === "running" ? listener : undefined;
-  const publicAddress = publicHostOrigin(listener, engine.endpoint.host.kind === "browser" ? engine.endpoint.baseUrl : undefined);
-  const statusLabel = { stopped: "已停止", running: "运行中", error: "启动失败", starting: "正在启动", closing: "正在停止" }[listener.state];
+  const publicAddress = publicHostOrigin(
+    listener,
+    engine.endpoint.host.kind === "browser" ? engine.endpoint.baseUrl : undefined,
+  );
+  const statusLabel = {
+    stopped: "已停止",
+    running: "运行中",
+    error: "启动失败",
+    starting: "正在启动",
+    closing: "正在停止",
+  }[listener.state];
 
   async function apply(config: PublicHostConfig) {
     if (configuring.current) return;
@@ -90,7 +127,12 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
     if (!/^\d+$/.test(port) || Number(port) > 65535) return setError("端口应为 0 到 65535 的整数。0 代表自动选择。");
     if (isBlockedHttpPort(Number(port))) return setError("浏览器限制了此端口。请选择可用的 HTTP 端口。");
     const url = origin.trim();
-    const config = PublicHostConfigSchema.safeParse({ enabled, bind: bind.trim(), port: Number(port), ...(url && { publicOrigin: url }) });
+    const config = PublicHostConfigSchema.safeParse({
+      enabled,
+      bind: bind.trim(),
+      port: Number(port),
+      ...(url && { publicOrigin: url }),
+    });
     if (!config.success) {
       if (config.error.issues.some((issue) => issue.path[0] === "publicOrigin")) {
         if (advanced) originField.current?.focus();
@@ -106,7 +148,12 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
   }
   return (
     <>
-      <SettingsGroup title="监听与连接" actions={<Badge tone={active ? "success" : listener.state === "error" ? "danger" : "neutral"}>{statusLabel}</Badge>}>
+      <SettingsGroup
+        title="监听与连接"
+        actions={
+          <Badge tone={active ? "success" : listener.state === "error" ? "danger" : "neutral"}>{statusLabel}</Badge>
+        }
+      >
         <form
           noValidate
           onSubmit={(e) => {
@@ -115,9 +162,17 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
           }}
         >
           <SettingsRow title="网页与远程访问" description="允许通过局域网或已配置的 HTTPS 域名访问当前资料库。">
-            <ChoiceSwitch label="允许浏览器访问" checked={enabled} disabled={!canConfigure || busy} onChange={setEnabled} />
+            <ChoiceSwitch
+              label="允许浏览器访问"
+              checked={enabled}
+              disabled={!canConfigure || busy}
+              onChange={setEnabled}
+            />
           </SettingsRow>
-          <SettingsRow title="服务运行方式" description={engineMode === "resident" ? "桌面退出后服务继续运行。" : "桌面退出时对外服务一并停止。"}>
+          <SettingsRow
+            title="服务运行方式"
+            description={engineMode === "resident" ? "桌面退出后服务继续运行。" : "桌面退出时对外服务一并停止。"}
+          >
             <Badge>{engineMode === "resident" ? "常驻" : "临时"}</Badge>
           </SettingsRow>
           <CrossfadeSwitch
@@ -131,7 +186,16 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
                         <>
                           <div className="shell-host-access-fields" data-testid="host-network-fields">
                             <Field label="监听地址" htmlFor="host-bind">
-                              <input id="host-bind" className="hu-input" list="host-listeners" autoCapitalize="none" spellCheck={false} disabled={!canConfigure || busy} value={bind} onChange={(e) => setBind(e.target.value)} />
+                              <input
+                                id="host-bind"
+                                className="hu-input"
+                                list="host-listeners"
+                                autoCapitalize="none"
+                                spellCheck={false}
+                                disabled={!canConfigure || busy}
+                                value={bind}
+                                onChange={(e) => setBind(e.target.value)}
+                              />
                               <datalist id="host-listeners">
                                 {["127.0.0.1", "0.0.0.0", "::1", "::"].map((ip) => (
                                   <option key={ip} value={ip} />
@@ -139,7 +203,17 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
                               </datalist>
                             </Field>
                             <Field label="端口" htmlFor="host-port">
-                              <input id="host-port" className="hu-input" type="number" inputMode="numeric" min={0} max={65535} disabled={!canConfigure || busy} value={port} onChange={(e) => setPort(e.target.value)} />
+                              <input
+                                id="host-port"
+                                className="hu-input"
+                                type="number"
+                                inputMode="numeric"
+                                min={0}
+                                max={65535}
+                                disabled={!canConfigure || busy}
+                                value={port}
+                                onChange={(e) => setPort(e.target.value)}
+                              />
                             </Field>
                           </div>
                           <Disclosure label="高级选项" open={advanced} onOpenChange={setAdvanced}>
@@ -187,8 +261,21 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
             <CopyFeedbackButton label="复制访问地址" value={url} />
           </SettingsRow>
         ))}
-        <SettingsRow title="外部 MCP 地址" description={mcpEnabled && publicAddress ? <code>{publicAddress}/mcp</code> : mcpEnabled ? "开启网页访问后显示地址。" : "MCP 未启用。"}>
-          {mcpEnabled && publicAddress ? <CopyFeedbackButton label="复制外部 MCP 地址" value={`${publicAddress}/mcp`} /> : null}
+        <SettingsRow
+          title="外部 MCP 地址"
+          description={
+            mcpEnabled && publicAddress ? (
+              <code>{publicAddress}/mcp</code>
+            ) : mcpEnabled ? (
+              "开启网页访问后显示地址。"
+            ) : (
+              "MCP 未启用。"
+            )
+          }
+        >
+          {mcpEnabled && publicAddress ? (
+            <CopyFeedbackButton label="复制外部 MCP 地址" value={`${publicAddress}/mcp`} />
+          ) : null}
         </SettingsRow>
         <SettingsRow
           title="本机 MCP 地址"
@@ -245,8 +332,19 @@ function AccessKeys({ listener, readOnly }: { listener: PublicHostStatus; readOn
   const revokePreview = useRetainedValue(revoking);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const rows = (keys.data ?? []).filter((k) => (!filter || k.purpose === filter) && (k.name + " " + k.id).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
-  const link = created?.purpose === "web" ? webKeyLink(listener, created.token, engine.endpoint.host.kind === "browser" ? engine.endpoint.baseUrl : undefined) : undefined;
+  const rows = (keys.data ?? []).filter(
+    (k) =>
+      (!filter || k.purpose === filter) &&
+      (k.name + " " + k.id).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
+  );
+  const link =
+    created?.purpose === "web"
+      ? webKeyLink(
+          listener,
+          created.token,
+          engine.endpoint.host.kind === "browser" ? engine.endpoint.baseUrl : undefined,
+        )
+      : undefined;
   async function change(action: () => Promise<void>) {
     if (changing.current) return;
     changing.current = true;
@@ -317,7 +415,12 @@ function AccessKeys({ listener, readOnly }: { listener: PublicHostStatus; readOn
                 cell: (key) => (
                   <div>
                     <strong>{key.name}</strong>
-                    <Button variant="ghost" controlSize="compact" aria-label={`核对指纹 · ${key.name}`} onClick={() => setInspecting(key)}>
+                    <Button
+                      variant="ghost"
+                      controlSize="compact"
+                      aria-label={`核对指纹 · ${key.name}`}
+                      onClick={() => setInspecting(key)}
+                    >
                       核对指纹
                     </Button>
                   </div>
@@ -325,7 +428,11 @@ function AccessKeys({ listener, readOnly }: { listener: PublicHostStatus; readOn
               },
               { id: "purpose", header: "用途", cell: (key) => <Badge>{keyLabel(key.purpose)}</Badge> },
               { id: "sessions", header: "浏览器会话", cell: (key) => (key.purpose === "web" ? key.sessions : "—") },
-              { id: "created", header: "创建时间", cell: (key) => formatVaultInstant(key.createdAt, zone, { includeYear: true }) },
+              {
+                id: "created",
+                header: "创建时间",
+                cell: (key) => formatVaultInstant(key.createdAt, zone, { includeYear: true }),
+              },
               {
                 id: "revoke",
                 header: "操作",
@@ -388,17 +495,31 @@ function AccessKeys({ listener, readOnly }: { listener: PublicHostStatus; readOn
             e.preventDefault();
             if (!name.trim()) return;
             void change(async () => {
-              const key = await engine.call<AccessKeyCreateResult>("access.keys.create", { name: name.trim(), purpose });
+              const key = await engine.call<AccessKeyCreateResult>("access.keys.create", {
+                name: name.trim(),
+                purpose,
+              });
               setCreating(false);
               setCreated(key);
             });
           }}
         >
           <Field label="名称" htmlFor="create-key-name">
-            <input id="create-key-name" className="hu-input" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+            <input
+              id="create-key-name"
+              className="hu-input"
+              required
+              maxLength={60}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
           </Field>
           <Field label="用途" htmlFor="create-key-purpose">
-            <Select id="create-key-purpose" value={purpose} onChange={(e) => setPurpose(e.target.value === "tool" ? "tool" : "web")}>
+            <Select
+              id="create-key-purpose"
+              value={purpose}
+              onChange={(e) => setPurpose(e.target.value === "tool" ? "tool" : "web")}
+            >
               <option value="web">{keyLabel("web")} · 浏览器工作台</option>
               <option value="tool">{keyLabel("tool")} · API 与 MCP</option>
             </Select>
@@ -478,7 +599,13 @@ function AccessKeys({ listener, readOnly }: { listener: PublicHostStatus; readOn
           </>
         }
       >
-        {revokePreview && <p>{revokePreview.purpose === "web" ? `此密钥的 ${revokePreview.sessions} 个浏览器会话将结束。` : "使用此密钥的 API 与 MCP 客户端将失去访问权限。"}</p>}
+        {revokePreview && (
+          <p>
+            {revokePreview.purpose === "web"
+              ? `此密钥的 ${revokePreview.sessions} 个浏览器会话将结束。`
+              : "使用此密钥的 API 与 MCP 客户端将失去访问权限。"}
+          </p>
+        )}
         {error && <p role="alert">{error}</p>}
       </Dialog>
     </>
@@ -509,7 +636,12 @@ export function HostAccessPage() {
   return (
     <div className="shell-host-access-settings">
       {readOnly && <p role="status">当前资料库为只读，无法修改监听设置或访问密钥。</p>}
-      <HostConnectionForm key={JSON.stringify(status.data.listener.requested)} info={status.data} canConfigure={canConfigure && canWrite} refresh={() => void status.refetch()} />
+      <HostConnectionForm
+        key={JSON.stringify(status.data.listener.requested)}
+        info={status.data}
+        canConfigure={canConfigure && canWrite}
+        refresh={() => void status.refetch()}
+      />
       <AccessKeys listener={status.data.listener} readOnly={!canWrite} />
     </div>
   );

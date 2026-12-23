@@ -1,8 +1,22 @@
 import { describe, expect, test } from "vitest";
-import { composeMoves, createFilesDeps, folderFileCounts, indexedFolderCounts, LIST_MAX_PAGES, type EngineLike, type FilesDepsOptions, type ListedDirState } from "../src/ui/explorer/filesDeps.js";
+import {
+  composeMoves,
+  createFilesDeps,
+  folderFileCounts,
+  indexedFolderCounts,
+  LIST_MAX_PAGES,
+  type EngineLike,
+  type FilesDepsOptions,
+  type ListedDirState,
+} from "../src/ui/explorer/filesDeps.js";
 import { addHiddenRule, isHiddenPath, removeHiddenRule } from "../src/ui/explorer/hiddenPaths.js";
 
-function fakeEngine(handlers: Record<string, (input: { path: string; targetDir: string; newName: string; folder: string; name: string }) => unknown>) {
+function fakeEngine(
+  handlers: Record<
+    string,
+    (input: { path: string; targetDir: string; newName: string; folder: string; name: string }) => unknown
+  >,
+) {
   const calls: { cap: string; input: unknown }[] = [];
   const engine: EngineLike = {
     async call<T>(cap: string, input?: unknown) {
@@ -94,11 +108,16 @@ describe("A07：重命名 / 移动走同一业务能力", () => {
   });
   test("复制调用 notes.duplicate 并回报路径", async () => {
     const { engine, calls } = fakeEngine({ "notes.duplicate": () => ({ path: "x · 副本.md" }) });
-    expect((await createFilesDeps(opts(engine)).duplicate({ kind: "file", path: "x.md" })).paths).toEqual(["x · 副本.md"]);
+    expect((await createFilesDeps(opts(engine)).duplicate({ kind: "file", path: "x.md" })).paths).toEqual([
+      "x · 副本.md",
+    ]);
     expect(calls.map((c) => c.cap)).toEqual(["notes.duplicate"]);
   });
   test("创建页面只接受 Markdown；文件夹走 folders.create", async () => {
-    const { engine, calls } = fakeEngine({ "notes.create": (i) => ({ path: `${i.folder ? `${i.folder}/` : ""}${i.name}.md` }), "folders.create": () => ({ ok: true }) });
+    const { engine, calls } = fakeEngine({
+      "notes.create": (i) => ({ path: `${i.folder ? `${i.folder}/` : ""}${i.name}.md` }),
+      "folders.create": () => ({ ok: true }),
+    });
     const deps = createFilesDeps(opts(engine));
     expect(await deps.createPage({ path: "n/new.md", template: "meeting" })).toEqual({ path: "n/new.md" });
     expect(calls[0]?.input).toMatchObject({ name: "new", folder: "n", template: "meeting" });
@@ -128,7 +147,9 @@ describe("A04 / A09：分页与计数输入", () => {
         return { entries: [{ name: `f${page}.md`, path: `f${page}.md`, kind: "file" }], nextCursor: `c${page}` };
       },
     });
-    const deps = createFilesDeps(opts(engine, { onListed: (dir, s) => void listed.push({ dir, truncated: s.truncated }) }));
+    const deps = createFilesDeps(
+      opts(engine, { onListed: (dir, s) => void listed.push({ dir, truncated: s.truncated }) }),
+    );
     const r = await deps.list("");
     expect(calls).toHaveLength(LIST_MAX_PAGES);
     expect(r.truncated).toBe(true);
@@ -187,9 +208,19 @@ test("A08：编辑在结算前暂停，路径重新定位后恢复", async () =>
 
 test("第一页全部为系统目录时，显示已隐藏项目仍只计入后续普通目录", async () => {
   let page = 0;
-  const { engine } = fakeEngine({ "vault.list": () => (++page === 1 ? { entries: [{ name: ".custom", path: "外层/.custom", kind: "dir" }], nextCursor: "next" } : { entries: [{ name: "Archives", path: "外层/Archives", kind: "dir" }] }) });
+  const { engine } = fakeEngine({
+    "vault.list": () =>
+      ++page === 1
+        ? { entries: [{ name: ".custom", path: "外层/.custom", kind: "dir" }], nextCursor: "next" }
+        : { entries: [{ name: "Archives", path: "外层/Archives", kind: "dir" }] },
+  });
   const counted: string[] = [];
-  const deps = createFilesDeps(opts(engine, { getShowHidden: () => true, onListed: (_, state) => counted.push(...state.entries.map((item) => item.path)) }));
+  const deps = createFilesDeps(
+    opts(engine, {
+      getShowHidden: () => true,
+      onListed: (_, state) => counted.push(...state.entries.map((item) => item.path)),
+    }),
+  );
   expect((await deps.list("外层")).entries.map((item) => item.path)).toEqual(["外层/Archives"]);
   expect(counted).toEqual(["外层/Archives"]);
 });
@@ -212,7 +243,10 @@ test("标签只筛选文件，目录保持原样，隐藏规则和截断下限�
     ["A/B", 1],
     ["C", 0],
   ]);
-  const listing = { entries: [entries[1], ...entries.slice(3, 6)].map(({ path, type }) => ({ path, kind: type })), truncated: true };
+  const listing = {
+    entries: [entries[1], ...entries.slice(3, 6)].map(({ path, type }) => ({ path, kind: type })),
+    truncated: true,
+  };
   const loaded = new Map([["A", listing]]);
   expect(folderFileCounts(indexed, loaded, hidden, matching)("A")).toBe("2+");
   expect(folderFileCounts(indexedFolderCounts(entries, [], matching), loaded, [], matching)("A")).toBe("3+");

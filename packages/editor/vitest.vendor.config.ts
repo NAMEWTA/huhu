@@ -8,8 +8,12 @@ import { defineConfig } from "vitest/config";
 import { okAliases } from "./build/aliases.mjs";
 
 const aliases = okAliases(import.meta.dirname);
-const macroShim = fileURLToPath(new URL("./src/vendor/open-knowledge/app/tests/lingui-macro-shim.tsx", import.meta.url));
-const exclude = Object.keys(JSON.parse(readFileSync(new URL("./test/vendor-not-applicable.json", import.meta.url), "utf8")));
+const macroShim = fileURLToPath(
+  new URL("./src/vendor/open-knowledge/app/tests/lingui-macro-shim.tsx", import.meta.url),
+);
+const exclude = Object.keys(
+  JSON.parse(readFileSync(new URL("./test/vendor-not-applicable.json", import.meta.url), "utf8")),
+);
 
 export default defineConfig({
   test: {
@@ -22,7 +26,10 @@ export default defineConfig({
         test: {
           name: "ok-node",
           exclude: [...exclude, "**/*.dom.test.ts"],
-          include: ["src/vendor/open-knowledge/core/src/**/*.test.ts", "src/vendor/open-knowledge/app/src/comments/**/*.test.ts"],
+          include: [
+            "src/vendor/open-knowledge/core/src/**/*.test.ts",
+            "src/vendor/open-knowledge/app/src/comments/**/*.test.ts",
+          ],
           environment: "node",
           setupFiles: ["./test/vendor-setup.ts"],
           testTimeout: 30_000,
@@ -32,12 +39,20 @@ export default defineConfig({
         // 上游 app 行为测试沿用 OK 的英语宏替身与 jsdom 初始化。
         plugins: [react()],
         resolve: {
-          alias: [{ find: "@lingui/react/macro", replacement: macroShim }, { find: "@lingui/core/macro", replacement: macroShim }, ...aliases],
+          alias: [
+            { find: "@lingui/react/macro", replacement: macroShim },
+            { find: "@lingui/core/macro", replacement: macroShim },
+            ...aliases,
+          ],
         },
         test: {
           name: "ok-app",
           exclude,
-          include: ["src/vendor/open-knowledge/app/src/{editor,components}/**/*.test.{ts,tsx}", "src/vendor/open-knowledge/app/src/comments/**/*.dom.test.{ts,tsx}", "src/vendor/open-knowledge/app/src/{lib,hooks}/**/*.test.{ts,tsx}"],
+          include: [
+            "src/vendor/open-knowledge/app/src/{editor,components}/**/*.test.{ts,tsx}",
+            "src/vendor/open-knowledge/app/src/comments/**/*.dom.test.{ts,tsx}",
+            "src/vendor/open-knowledge/app/src/{lib,hooks}/**/*.test.{ts,tsx}",
+          ],
           environment: "jsdom",
           environmentOptions: { jsdom: { url: "http://localhost:5173", pretendToBeVisual: true } },
           setupFiles: ["./test/vendor-setup.ts", "./test/vendor-jsdom-setup.ts"],

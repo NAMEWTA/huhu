@@ -8,7 +8,11 @@ import { attachmentPath, type BookState, type LedgerStore } from "./store.js";
 
 const digest = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 
-export function uploadAttachment(state: BookState, steps: OpStep[], input: z.infer<typeof UploadAttachment>): Attachment {
+export function uploadAttachment(
+  state: BookState,
+  steps: OpStep[],
+  input: z.infer<typeof UploadAttachment>,
+): Attachment {
   const record = findRecord(state, input.recordId, input.recordRevision);
   const bytes = Buffer.from(input.base64, "base64");
   if (!bytes.length || bytes.length > maxAttachmentBytes || bytes.toString("base64") !== input.base64) {
@@ -29,10 +33,16 @@ export function uploadAttachment(state: BookState, steps: OpStep[], input: z.inf
   return attachment;
 }
 
-export function readAttachment(store: LedgerStore, state: BookState, attachmentId: string): z.infer<typeof AttachmentRead> {
+export function readAttachment(
+  store: LedgerStore,
+  state: BookState,
+  attachmentId: string,
+): z.infer<typeof AttachmentRead> {
   const attachment = state.attachments.find((entry) => entry.id === attachmentId);
-  if (!attachment || !state.records.some((record) => record.attachmentIds.includes(attachmentId))) throw errors.notFound("找不到账本凭证");
+  if (!attachment || !state.records.some((record) => record.attachmentIds.includes(attachmentId)))
+    throw errors.notFound("找不到账本凭证");
   const data = store.files.read(attachmentPath(state.book.id, attachment.id));
-  if (!data || data.bytes.length !== attachment.size || digest(data.bytes) !== attachment.sha256) return { status: "missing", attachment };
+  if (!data || data.bytes.length !== attachment.size || digest(data.bytes) !== attachment.sha256)
+    return { status: "missing", attachment };
   return { status: "available", attachment, base64: data.bytes.toString("base64") };
 }

@@ -2,9 +2,22 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { getRequestListener } from "@hono/node-server";
-import { errors, MCP_ENTRY_KINDS, mcpSessionSubject, type Caller, type McpEntryKind, type McpSessionIdentity, type McpSessionPrincipal } from "@huhu/contracts";
+import {
+  errors,
+  MCP_ENTRY_KINDS,
+  mcpSessionSubject,
+  type Caller,
+  type McpEntryKind,
+  type McpSessionIdentity,
+  type McpSessionPrincipal,
+} from "@huhu/contracts";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { CancelledNotificationSchema, isInitializeRequest, isJSONRPCRequest, type RequestId } from "@modelcontextprotocol/sdk/types.js";
+import {
+  CancelledNotificationSchema,
+  isInitializeRequest,
+  isJSONRPCRequest,
+  type RequestId,
+} from "@modelcontextprotocol/sdk/types.js";
 import { createMcpServer, mcpRouteError, resolveMcpToolName } from "../mcp.js";
 import { discoverCapabilities, httpFailure, unknownTool } from "./capability-http.js";
 import type { EngineServerDeps } from "./http-app.js";
@@ -13,7 +26,10 @@ import type { RecoveryRecord } from "./mcp-recovery.js";
 import type { McpRecovery, McpSessionResources } from "./mcp-registries.js";
 import type { TaskMcpCredential as Credential } from "./task-mcp.js";
 
-export type McpSessionDeps = Pick<EngineServerDeps, "dispatcher" | "registry" | "events" | "mcpHttp" | "mcpSignal" | "externalMcpTools">;
+export type McpSessionDeps = Pick<
+  EngineServerDeps,
+  "dispatcher" | "registry" | "events" | "mcpHttp" | "mcpSignal" | "externalMcpTools"
+>;
 
 type Session = McpSessionPrincipal & {
   credential: Credential;
@@ -66,7 +82,8 @@ export class McpSessions {
   }
 
   private current(session: Session): boolean {
-    if (session.expires() || !this.enabled() || (session.credential.task && !session.credential.task.active())) session.close();
+    if (session.expires() || !this.enabled() || (session.credential.task && !session.credential.task.active()))
+      session.close();
     return !session.signal.aborted;
   }
 
@@ -96,7 +113,12 @@ export class McpSessions {
     const { caller } = identity;
     const subject = mcpSessionSubject(identity);
     const lifetime = new AbortController();
-    const signal = AbortSignal.any([lifetime.signal, credential.signal, this.shutdown.signal, ...(service ? [service] : [])]);
+    const signal = AbortSignal.any([
+      lifetime.signal,
+      credential.signal,
+      this.shutdown.signal,
+      ...(service ? [service] : []),
+    ]);
     const deadline = Date.now() + maxAgeMs;
     let expires = deadline;
     let timer: NodeJS.Timeout | undefined;
@@ -151,23 +173,44 @@ export class McpSessions {
         ...(task && { taskTools: task.tools, taskActive: () => this.current(session) }),
       };
     };
-    const allowsBuiltin = (capability: string) => !task || task.tools.some((tool) => tool.sourceId === "builtin" && tool.upstreamIdentity === capability);
+    const allowsBuiltin = (capability: string) =>
+      !task || task.tools.some((tool) => tool.sourceId === "builtin" && tool.upstreamIdentity === capability);
     const call = async (capability: string, input: unknown, intentKey?: string) => {
       if (!this.current(session) || (task && (!task.submitted() || !allowsBuiltin(capability)))) return closed();
       // Independent transport attempts share a persistent intent only when the tool caller supplies one.
-      const result = await dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID(), ...(intentKey !== undefined && { intentKey }) }, requestSignal.getStore(), externalPrincipal());
+      const result = await dispatcher.call(
+        caller,
+        {
+          capability,
+          input,
+          requestId: randomUUID(),
+          idempotencyKey: randomUUID(),
+          ...(intentKey !== undefined && { intentKey }),
+        },
+        requestSignal.getStore(),
+        externalPrincipal(),
+      );
       return this.current(session) ? result : closed();
     };
     const mcp = createMcpServer(
       {
-        list: () => (this.current(session) ? discoverCapabilities(dispatcher, caller).filter(({ name }) => allowsBuiltin(name)) : []),
+        list: () =>
+          this.current(session)
+            ? discoverCapabilities(dispatcher, caller).filter(({ name }) => allowsBuiltin(name))
+            : [],
         ...(task && { toolsOnly: true }),
         callTool: async (name, input, intentKey) => {
           const capability = this.resolveTool(name);
-          return !this.current(session) ? closed() : capability ? call(capability, input, intentKey) : unknownTool(name);
+          return !this.current(session)
+            ? closed()
+            : capability
+              ? call(capability, input, intentKey)
+              : unknownTool(name);
         },
         call,
-        ...(!task && { operation: (lookup) => (this.current(session) ? dispatcher.readOperation(caller, session, lookup) : closed()) }),
+        ...(!task && {
+          operation: (lookup) => (this.current(session) ? dispatcher.readOperation(caller, session, lookup) : closed()),
+        }),
         ...(this.deps.externalMcpTools && {
           external: {
             list: async (kind: McpEntryKind) => {
@@ -184,8 +227,10 @@ export class McpSessions {
               }
               return upstream?.call(externalPrincipal(), name, input);
             },
-            read: async (uri: string) => (this.current(session) ? this.deps.externalMcpTools?.()?.read(externalPrincipal(), uri) : undefined),
-            get: async (name: string, args: Record<string, string>) => (this.current(session) ? this.deps.externalMcpTools?.()?.get(externalPrincipal(), name, args) : undefined),
+            read: async (uri: string) =>
+              this.current(session) ? this.deps.externalMcpTools?.()?.read(externalPrincipal(), uri) : undefined,
+            get: async (name: string, args: Record<string, string>) =>
+              this.current(session) ? this.deps.externalMcpTools?.()?.get(externalPrincipal(), name, args) : undefined,
             ownsName: (name: string) => this.deps.externalMcpTools?.()?.ownsName(name) ?? false,
           },
         }),
@@ -206,12 +251,19 @@ export class McpSessions {
         const notify = (kinds: readonly McpEntryKind[]) => {
           if (!this.current(session)) return;
           if (kinds.includes("tool")) void mcp.sendToolListChanged().catch(() => undefined);
-          if (kinds.includes("resource") || kinds.includes("resource-template")) void mcp.sendResourceListChanged().catch(() => undefined);
+          if (kinds.includes("resource") || kinds.includes("resource-template"))
+            void mcp.sendResourceListChanged().catch(() => undefined);
           if (kinds.includes("prompt")) void mcp.sendPromptListChanged().catch(() => undefined);
         };
         const detachTools = this.deps.externalMcpTools?.()?.subscribe(notify);
         const detachEvents = this.deps.events.subscribe((event) => {
-          if (event.type === "plugin.stateChanged" || (event.type === "entity.changed" && "kind" in event.payload && (event.payload.kind === "tool-access" || event.payload.kind === "plugins"))) notify(MCP_ENTRY_KINDS);
+          if (
+            event.type === "plugin.stateChanged" ||
+            (event.type === "entity.changed" &&
+              "kind" in event.payload &&
+              (event.payload.kind === "tool-access" || event.payload.kind === "plugins"))
+          )
+            notify(MCP_ENTRY_KINDS);
         });
         signal.addEventListener(
           "abort",
@@ -268,7 +320,8 @@ export class McpSessions {
         return send(400, "请求不是合法 JSON", -32700);
       }
     }
-    if (credential.caller !== "http" || credential.signal.aborted || service?.aborted || !this.enabled()) return send(401, "MCP 会话已关闭");
+    if (credential.caller !== "http" || credential.signal.aborted || service?.aborted || !this.enabled())
+      return send(401, "MCP 会话已关闭");
     const initializing = !session;
     let recovery: McpRecovery | undefined;
     let previous: RecoveryRecord | undefined;
@@ -296,7 +349,14 @@ export class McpSessions {
         return slot.reason === "quota" ? send(429, "MCP 会话数量已达上限") : send(403, "MCP 会话无法恢复");
       }
       try {
-        session = this.create({ credential, identity, service, recovery, recovered: previous !== undefined, release: slot.release });
+        session = this.create({
+          credential,
+          identity,
+          service,
+          recovery,
+          recovered: previous !== undefined,
+          release: slot.release,
+        });
       } catch (error) {
         this.bySubject.get(subject)?.close();
         slot.release();
@@ -319,14 +379,18 @@ export class McpSessions {
         result.headers.set("cache-control", req.method === "GET" ? "no-store, no-transform" : "no-store");
         if (initializing && recovery && result.ok) {
           const reply = (await result.json()) as { result?: { _meta?: Record<string, unknown> } };
-          if (!this.current(admitted)) return Response.json(closed(), { status: 401, headers: { "cache-control": "no-store" } });
+          if (!this.current(admitted))
+            return Response.json(closed(), { status: 401, headers: { "cache-control": "no-store" } });
           if (reply.result) {
             try {
               const proof = recovery.store.issue(recovery.binding, admitted.identity.clientSessionId, previous);
               reply.result._meta = { ...reply.result._meta, [recoveryMeta]: proof };
             } catch {
               admitted.close();
-              return Response.json(httpFailure(503, "MCP 会话恢复状态无法保存"), { status: 503, headers: { "cache-control": "no-store" } });
+              return Response.json(httpFailure(503, "MCP 会话恢复状态无法保存"), {
+                status: 503,
+                headers: { "cache-control": "no-store" },
+              });
             }
           }
           result.headers.delete("content-length");

@@ -14,7 +14,10 @@ afterEach(async () => {
   for (const close of cleanup.splice(0).reverse()) await close();
 });
 const fixture = (name: string) => readFileSync(new URL(`../../../tests/fixtures/ledger/${name}`, import.meta.url));
-const confirm = (preview: ImportPreview, ids = preview.rows.filter(({ state }) => state === "ready").map(({ rowId }) => rowId)) => ({
+const confirm = (
+  preview: ImportPreview,
+  ids = preview.rows.filter(({ state }) => state === "ready").map(({ rowId }) => rowId),
+) => ({
   bookId: preview.bookId,
   previewId: preview.previewId,
   expectedRevision: preview.expectedRevision,
@@ -84,7 +87,9 @@ test("UTF-8 Alipay, GBK JD and WeChat XLSX preserve physical rows, business date
   await f.engine.call("ledger.imports.confirm", confirm(wechat));
   const result = await f.engine.call<RecordsPage>("ledger.records.list", { bookId: f.book.id });
   expect(result.total).toBe(5);
-  expect(result.totals).toMatchObject([{ currency: "CNY", incomeMinor: "7001", expenseMinor: "8250", transferOutMinor: "1805" }]);
+  expect(result.totals).toMatchObject([
+    { currency: "CNY", incomeMinor: "7001", expenseMinor: "8250", transferOutMinor: "1805" },
+  ]);
 });
 
 test("cancel and stale mappings leave data unchanged; explicit repeated purchases commit once and remain replayable after reopen", async () => {
@@ -93,7 +98,9 @@ test("cancel and stale mappings leave data unchanged; explicit repeated purchase
   expect(first.counts).toMatchObject({ pending: 3, invalid: 1 });
   expect(first.proposedAccounts).toEqual(["待匹配账户"]);
   await f.engine.call("ledger.imports.cancel", { bookId: f.book.id, previewId: first.previewId });
-  expect(await f.engine.call("ledger.imports.cancel", { bookId: f.book.id, previewId: first.previewId })).toEqual({ cancelled: true });
+  expect(await f.engine.call("ledger.imports.cancel", { bookId: f.book.id, previewId: first.previewId })).toEqual({
+    cancelled: true,
+  });
   expect(
     await f.engine.invoke("ledger.imports.resolve", {
       bookId: f.book.id,
@@ -115,7 +122,10 @@ test("cancel and stale mappings leave data unchanged; explicit repeated purchase
     ],
   });
   expect(mapping.rules).toHaveLength(1);
-  expect(await f.engine.invoke("ledger.imports.confirm", confirm(old, [old.rows[0]!.rowId]))).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  expect(await f.engine.invoke("ledger.imports.confirm", confirm(old, [old.rows[0]!.rowId]))).toMatchObject({
+    ok: false,
+    error: { code: "VERSION_CONFLICT" },
+  });
   const review = await f.prepare("csv", "generic.csv");
   expect(review.counts).toMatchObject({ ready: 1, duplicate: 1, pending: 1, invalid: 1 });
   const resolved = await f.engine.call<ImportPreview>("ledger.imports.resolve", {
@@ -129,14 +139,19 @@ test("cancel and stale mappings leave data unchanged; explicit repeated purchase
     resolved,
     resolved.rows.slice(0, 2).map(({ rowId }) => rowId),
   );
-  const concurrent = await Promise.all([f.engine.call<ImportResult>("ledger.imports.confirm", input), f.engine.call<ImportResult>("ledger.imports.confirm", input)]);
+  const concurrent = await Promise.all([
+    f.engine.call<ImportResult>("ledger.imports.confirm", input),
+    f.engine.call<ImportResult>("ledger.imports.confirm", input),
+  ]);
   expect(concurrent[0]).toEqual(concurrent[1]);
   expect(concurrent[0]).toMatchObject({ imported: 2 });
   await f.engine.close();
   const reopened = await ledgerEngine(f.directory);
   cleanup.push(reopened.close);
   expect(await reopened.call<ImportResult>("ledger.imports.confirm", input)).toEqual(concurrent[0]);
-  expect(await reopened.call("ledger.imports.status", { bookId: f.book.id, previewId: input.previewId })).toEqual(concurrent[0]);
+  expect(await reopened.call("ledger.imports.status", { bookId: f.book.id, previewId: input.previewId })).toEqual(
+    concurrent[0],
+  );
   const preview = await reopened.call<ImportPreview>("ledger.imports.preview", {
     bookId: f.book.id,
     source: "csv",
@@ -146,9 +161,17 @@ test("cancel and stale mappings leave data unchanged; explicit repeated purchase
   });
   expect(preview.counts.imported).toBe(2);
   const filters = { query: "文具", minMinor: "425", maxMinor: "425", currency: "CNY" };
-  const exportResult = await reopened.call<{ csv: string; count: number }>("ledger.exports.csv", { bookId: f.book.id, filters });
+  const exportResult = await reopened.call<{ csv: string; count: number }>("ledger.exports.csv", {
+    bookId: f.book.id,
+    filters,
+  });
   const pageOne = await reopened.call<RecordsPage>("ledger.records.list", { bookId: f.book.id, filters, pageSize: 1 });
-  const pageTwo = await reopened.call<RecordsPage>("ledger.records.list", { bookId: f.book.id, filters, pageSize: 1, page: 2 });
+  const pageTwo = await reopened.call<RecordsPage>("ledger.records.list", {
+    bookId: f.book.id,
+    filters,
+    pageSize: 1,
+    page: 2,
+  });
   expect(exportResult.count).toBe(2);
   expect(
     csvParseRows(exportResult.csv.slice(1))
@@ -166,7 +189,16 @@ test("custom CSV column and type mappings keep exact minor units; oversized expa
     sourceTimeZone: "UTC",
     fileName: "mapped.csv",
     base64: file.toString("base64"),
-    columns: { headerLine: 1, date: 4, amount: 3, type: 6, account: 5, title: 2, memo: 1, typeValues: { expense: "OUT", income: "IN", transfer: "MOVE" } },
+    columns: {
+      headerLine: 1,
+      date: 4,
+      amount: 3,
+      type: 6,
+      account: 5,
+      title: 2,
+      memo: 1,
+      typeValues: { expense: "OUT", income: "IN", transfer: "MOVE" },
+    },
   });
   expect(preview.rows[0]).toMatchObject({ title: "=1+1", state: "ready", amount: "0.01" });
   await f.engine.call("ledger.imports.confirm", confirm(preview));
@@ -184,9 +216,20 @@ test("保存映射原子更新同一预览，保留人工跳过、手工账户�
   const bank = accounts.find(({ name }) => name === "银行")!.id;
   const wallet = accounts.find(({ name }) => name === "微信")!.id;
   const base64 = Buffer.from(
-    ["日期,事项,金额,类型,账户,交易单号", "2026-11-01 01:30:00,人工核对,4.25,支出,原账户,gen-a", "2026-11-01 02:30:00,人工跳过,5.25,支出,原账户,gen-skip", "2026-11-01 03:30:00,保存映射,6.25,支出,原账户,gen-b"].join("\n"),
+    [
+      "日期,事项,金额,类型,账户,交易单号",
+      "2026-11-01 01:30:00,人工核对,4.25,支出,原账户,gen-a",
+      "2026-11-01 02:30:00,人工跳过,5.25,支出,原账户,gen-skip",
+      "2026-11-01 03:30:00,保存映射,6.25,支出,原账户,gen-b",
+    ].join("\n"),
   ).toString("base64");
-  const before = await f.engine.call<ImportPreview>("ledger.imports.preview", { bookId: f.book.id, source: "csv", sourceTimeZone: "America/New_York", fileName: "dst.csv", base64 });
+  const before = await f.engine.call<ImportPreview>("ledger.imports.preview", {
+    bookId: f.book.id,
+    source: "csv",
+    sourceTimeZone: "America/New_York",
+    fileName: "dst.csv",
+    base64,
+  });
   const [a, skip, b] = before.rows;
   expect(a?.state).toBe("pending");
   const resolved = await f.engine.call<ImportPreview>("ledger.imports.resolve", {
@@ -197,10 +240,22 @@ test("保存映射原子更新同一预览，保留人工跳过、手工账户�
       { rowId: skip!.rowId, skip: true },
     ],
   });
-  const input = { bookId: f.book.id, expectedRevision: resolved.expectedRevision, resolution: { previewId: resolved.previewId, rows: [{ rowId: b!.rowId, accountId: bank }] } };
-  expect(await f.engine.invoke("ledger.mappings.save", { ...input, rules: [{ source: "csv", kind: "account", original: "原账户", targetId: randomUUID() }] })).toMatchObject({ ok: false });
+  const input = {
+    bookId: f.book.id,
+    expectedRevision: resolved.expectedRevision,
+    resolution: { previewId: resolved.previewId, rows: [{ rowId: b!.rowId, accountId: bank }] },
+  };
+  expect(
+    await f.engine.invoke("ledger.mappings.save", {
+      ...input,
+      rules: [{ source: "csv", kind: "account", original: "原账户", targetId: randomUUID() }],
+    }),
+  ).toMatchObject({ ok: false });
   expect((await f.view()).book.revision).toBe(resolved.expectedRevision);
-  const { preview: saved } = await f.engine.call<{ preview: ImportPreview }>("ledger.mappings.save", { ...input, rules: [{ source: "csv", kind: "account", original: "原账户", targetId: bank }] });
+  const { preview: saved } = await f.engine.call<{ preview: ImportPreview }>("ledger.mappings.save", {
+    ...input,
+    rules: [{ source: "csv", kind: "account", original: "原账户", targetId: bank }],
+  });
   expect(saved.previewId).not.toBe(resolved.previewId);
   expect(saved.rows).toMatchObject([
     { rowId: a!.rowId, accountId: wallet, state: "ready" },

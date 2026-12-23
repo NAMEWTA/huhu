@@ -1,5 +1,15 @@
 import type { CallToolResult, GetPromptResult, ReadResourceResult } from "@modelcontextprotocol/sdk/types.js";
-import { HuhuError, type CapabilityResult, type McpEntryKind, type McpExternalRoute, type McpPublishPolicy, type McpRoute, type McpRoutingReason, type McpSessionPrincipal, type McpSourceCatalog } from "@huhu/contracts";
+import {
+  HuhuError,
+  type CapabilityResult,
+  type McpEntryKind,
+  type McpExternalRoute,
+  type McpPublishPolicy,
+  type McpRoute,
+  type McpRoutingReason,
+  type McpSessionPrincipal,
+  type McpSourceCatalog,
+} from "@huhu/contracts";
 import { mcpRouteError } from "@huhu/kernel";
 
 export interface McpRoutingSnapshot {
@@ -20,7 +30,9 @@ export type McpRouteRequest = {
 };
 
 export type McpUpstreamResult = CallToolResult | ReadResourceResult | GetPromptResult;
-export type McpRoutedResult = { readonly origin: "builtin"; readonly result: CapabilityResult<unknown> } | { readonly origin: "external"; readonly result: McpUpstreamResult };
+export type McpRoutedResult =
+  | { readonly origin: "builtin"; readonly result: CapabilityResult<unknown> }
+  | { readonly origin: "external"; readonly result: McpUpstreamResult };
 
 /**
  * Pass the current immutable Engine projection on every read. Authorization covers the
@@ -32,8 +44,15 @@ export interface McpRoutingBackend {
   readSnapshot(): McpRoutingSnapshot;
   onAccessChange?(listener: () => void): () => void;
   authorize(route: McpRoute, principal: McpSessionPrincipal): boolean;
-  invokeBuiltin(route: Extract<McpRoute, { origin: "builtin" }>, input: unknown, principal: McpSessionPrincipal): Promise<CapabilityResult<unknown>>;
-  prepareExternal(route: McpExternalRoute, signal: AbortSignal): Promise<(input: unknown) => Promise<McpUpstreamResult>>;
+  invokeBuiltin(
+    route: Extract<McpRoute, { origin: "builtin" }>,
+    input: unknown,
+    principal: McpSessionPrincipal,
+  ): Promise<CapabilityResult<unknown>>;
+  prepareExternal(
+    route: McpExternalRoute,
+    signal: AbortSignal,
+  ): Promise<(input: unknown) => Promise<McpUpstreamResult>>;
 }
 
 // A task lease can end independently of its session. Bind the check to one
@@ -53,14 +72,22 @@ export function watchDelegation(principal: McpSessionPrincipal, controller: Abor
 
 function checkSession(snapshot: McpRoutingSnapshot, principal: McpSessionPrincipal): void {
   const { identity } = principal;
-  if (principal.signal.aborted) throw mcpRouteError(principal.taskTools ? "permission-denied" : "cancelled-before-send");
+  if (principal.signal.aborted)
+    throw mcpRouteError(principal.taskTools ? "permission-denied" : "cancelled-before-send");
   if (!snapshot.available) throw mcpRouteError("service-unavailable");
-  if (snapshot.vaultInstance !== identity.vaultInstance || snapshot.serviceGeneration !== identity.serviceGeneration) throw mcpRouteError("stale-session");
+  if (snapshot.vaultInstance !== identity.vaultInstance || snapshot.serviceGeneration !== identity.serviceGeneration)
+    throw mcpRouteError("stale-session");
 }
 
 function sourceStatus(route: McpExternalRoute, snapshot: McpRoutingSnapshot): McpRoutingReason | undefined {
   const source = snapshot.sources.get(route.sourceId);
-  if (!source || source.configRevision !== route.configRevision || source.authenticationRevision !== route.authenticationRevision || source.catalogRevision !== route.catalogRevision) return "stale-route";
+  if (
+    !source ||
+    source.configRevision !== route.configRevision ||
+    source.authenticationRevision !== route.authenticationRevision ||
+    source.catalogRevision !== route.catalogRevision
+  )
+    return "stale-route";
   switch (source.state) {
     case "ready":
       return source.complete ? undefined : "stale-route";
@@ -79,7 +106,13 @@ function sourceStatus(route: McpExternalRoute, snapshot: McpRoutingSnapshot): Mc
   }
 }
 
-function confirmRoute(route: McpRoute, snapshot: McpRoutingSnapshot, principal: McpSessionPrincipal, backend: McpRoutingBackend, calling: boolean): void {
+function confirmRoute(
+  route: McpRoute,
+  snapshot: McpRoutingSnapshot,
+  principal: McpSessionPrincipal,
+  backend: McpRoutingBackend,
+  calling: boolean,
+): void {
   if (principal.taskActive && !principal.taskActive()) throw mcpRouteError("permission-denied");
   if (
     principal.taskTools &&
@@ -87,12 +120,19 @@ function confirmRoute(route: McpRoute, snapshot: McpRoutingSnapshot, principal: 
       !principal.taskTools.some((tool) =>
         route.origin === "builtin"
           ? tool.sourceId === "builtin" && tool.upstreamIdentity === route.capability
-          : tool.sourceId === route.sourceId && tool.upstreamIdentity === route.upstreamIdentity && tool.sourceRevision === route.configRevision,
+          : tool.sourceId === route.sourceId &&
+            tool.upstreamIdentity === route.upstreamIdentity &&
+            tool.sourceRevision === route.configRevision,
       ))
   )
     throw mcpRouteError("permission-denied");
   if (route.origin === "external") {
-    if (!snapshot.policy.selected.some(({ sourceId, kind, upstreamIdentity }) => sourceId === route.sourceId && kind === route.kind && upstreamIdentity === route.upstreamIdentity)) {
+    if (
+      !snapshot.policy.selected.some(
+        ({ sourceId, kind, upstreamIdentity }) =>
+          sourceId === route.sourceId && kind === route.kind && upstreamIdentity === route.upstreamIdentity,
+      )
+    ) {
       throw mcpRouteError("not-exposed");
     }
     if (!backend.authorize(route, principal)) throw mcpRouteError("permission-denied");
@@ -140,7 +180,10 @@ export function createMcpRouting(backend: McpRoutingBackend) {
       const route = resolve(principal, request);
       let sent = false;
       const revoked = new AbortController();
-      const signal = backend.onAccessChange || principal.taskActive ? AbortSignal.any([principal.signal, revoked.signal]) : principal.signal;
+      const signal =
+        backend.onAccessChange || principal.taskActive
+          ? AbortSignal.any([principal.signal, revoked.signal])
+          : principal.signal;
       const verify = () => {
         revoked.signal.throwIfAborted();
         const current = resolve(principal, request);
@@ -168,13 +211,32 @@ export function createMcpRouting(backend: McpRoutingBackend) {
         rejectCancelled = reject;
       });
       const abort = () => {
-        const reason = principal.taskTools ? "permission-denied" : sent ? "upstream-result-unknown" : "cancelled-before-send";
-        rejectCancelled(revoked.signal.reason ?? mcpRouteError(reason, sent && route.origin === "external" ? { sourceId: route.sourceId, ...(request.correlationId && { correlationId: request.correlationId }) } : undefined));
+        const reason = principal.taskTools
+          ? "permission-denied"
+          : sent
+            ? "upstream-result-unknown"
+            : "cancelled-before-send";
+        rejectCancelled(
+          revoked.signal.reason ??
+            mcpRouteError(
+              reason,
+              sent && route.origin === "external"
+                ? { sourceId: route.sourceId, ...(request.correlationId && { correlationId: request.correlationId }) }
+                : undefined,
+            ),
+        );
       };
       signal.addEventListener("abort", abort, { once: true });
       try {
         if (route.origin === "builtin") {
-          const result = await Promise.race([backend.invokeBuiltin(route, request.input, signal === principal.signal ? principal : { ...principal, signal }), cancelled]);
+          const result = await Promise.race([
+            backend.invokeBuiltin(
+              route,
+              request.input,
+              signal === principal.signal ? principal : { ...principal, signal },
+            ),
+            cancelled,
+          ]);
           verify();
           return { origin: "builtin", result };
         }

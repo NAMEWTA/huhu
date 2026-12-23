@@ -2,18 +2,39 @@ import { type DialogPresentation, Button, Dialog, Select } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { AccountsView, RecordFilters } from "../shared/entries.js";
-import type { CandidateGroups, MergeInput, MergePreview, OffsetGroupView, OffsetInput, OffsetPreview, ReconciliationRow } from "../shared/reconciliation.js";
+import type {
+  CandidateGroups,
+  MergeInput,
+  MergePreview,
+  OffsetGroupView,
+  OffsetInput,
+  OffsetPreview,
+  ReconciliationRow,
+} from "../shared/reconciliation.js";
 import { recordKinds } from "./RecordEditor.js";
 import { displayMoney, fieldValue, LedgerField, useLedgerAction } from "./primitives.js";
 
-export type ReconciliationTarget = { mode: "merge" } | { mode: "offset"; recordId?: string } | { mode: "undo"; recordId: string };
-type Review = { mode: "merge"; input: MergeInput; preview: MergePreview } | { mode: "offset"; input: OffsetInput; preview: OffsetPreview };
+export type ReconciliationTarget =
+  | { mode: "merge" }
+  | { mode: "offset"; recordId?: string }
+  | { mode: "undo"; recordId: string };
+type Review =
+  | { mode: "merge"; input: MergeInput; preview: MergePreview }
+  | { mode: "offset"; input: OffsetInput; preview: OffsetPreview };
 
 function memberRefs(rows: ReconciliationRow[]) {
   return rows.map(({ record }) => ({ recordId: record.id, recordRevision: record.revision }));
 }
 
-export function ReconciliationDialog({ presentation, target, view, filters, onClose }: { target: ReconciliationTarget; view: AccountsView; filters: RecordFilters; onClose(): void } & { presentation?: DialogPresentation }) {
+export function ReconciliationDialog({
+  presentation,
+  target,
+  view,
+  filters,
+  onClose,
+}: { target: ReconciliationTarget; view: AccountsView; filters: RecordFilters; onClose(): void } & {
+  presentation?: DialogPresentation;
+}) {
   const { book } = view;
   const action = useLedgerAction();
   const [candidates, setCandidates] = useState<CandidateGroups>();
@@ -43,10 +64,28 @@ export function ReconciliationDialog({ presentation, target, view, filters, onCl
     const sameAccount = Boolean(form.get("sameAccount"));
     const request =
       target.mode === "merge"
-        ? { filters, bookId: book.id, memoSimilarity, sameAccount, samePayee: Boolean(form.get("samePayee")), precision: fieldValue(form, "precision") }
-        : target.mode === "offset" && { filters, bookId: book.id, memoSimilarity, sameAccount, windowDays: Number(form.get("windowDays")), ...(target.recordId && { recordId: target.recordId }) };
+        ? {
+            filters,
+            bookId: book.id,
+            memoSimilarity,
+            sameAccount,
+            samePayee: Boolean(form.get("samePayee")),
+            precision: fieldValue(form, "precision"),
+          }
+        : target.mode === "offset" && {
+            filters,
+            bookId: book.id,
+            memoSimilarity,
+            sameAccount,
+            windowDays: Number(form.get("windowDays")),
+            ...(target.recordId && { recordId: target.recordId }),
+          };
     if (!request) return;
-    const now = await action.run<CandidateGroups>(target.mode === "merge" ? "ledger.reconciliation.duplicates" : "ledger.reconciliation.offsetCandidates", request, false);
+    const now = await action.run<CandidateGroups>(
+      target.mode === "merge" ? "ledger.reconciliation.duplicates" : "ledger.reconciliation.offsetCandidates",
+      request,
+      false,
+    );
     if (now) setCandidates(now);
   }
 
@@ -86,7 +125,13 @@ export function ReconciliationDialog({ presentation, target, view, filters, onCl
         selected.filter(({ record }) => !excluded.includes(record.id)),
       );
     if (review.mode === "offset") {
-      if (await action.run("ledger.reconciliation.confirmOffset", { ...review.input, previewId: review.preview.previewId })) onClose();
+      if (
+        await action.run("ledger.reconciliation.confirmOffset", {
+          ...review.input,
+          previewId: review.preview.previewId,
+        })
+      )
+        onClose();
       return;
     }
     const source = fieldValue(form, "account");
@@ -135,8 +180,26 @@ export function ReconciliationDialog({ presentation, target, view, filters, onCl
           <Button ref={cancel} disabled={action.working} onClick={onClose}>
             取消
           </Button>
-          <Button form={formId} type="submit" variant={confirmed ? "danger" : "primary"} disabled={action.working || (target.mode === "undo" && !undo) || blockedMerge || (!!selected && !review && selected.length - excluded.length < 2)}>
-            {target.mode === "undo" ? "确认撤销" : review ? (review.mode === "merge" ? "确认合并" : "确认平账") : selected ? "预览确认" : "查找候选"}
+          <Button
+            form={formId}
+            type="submit"
+            variant={confirmed ? "danger" : "primary"}
+            disabled={
+              action.working ||
+              (target.mode === "undo" && !undo) ||
+              blockedMerge ||
+              (!!selected && !review && selected.length - excluded.length < 2)
+            }
+          >
+            {target.mode === "undo"
+              ? "确认撤销"
+              : review
+                ? review.mode === "merge"
+                  ? "确认合并"
+                  : "确认平账"
+                : selected
+                  ? "预览确认"
+                  : "查找候选"}
           </Button>
         </>
       }
@@ -164,7 +227,17 @@ export function ReconciliationDialog({ presentation, target, view, filters, onCl
                 <li key={row.record.id}>
                   {!review && target.mode === "merge" ? (
                     <label>
-                      <input type="checkbox" checked={!excluded.includes(row.record.id)} onChange={(event) => setExcluded(event.currentTarget.checked ? excluded.filter((id) => id !== row.record.id) : [...excluded, row.record.id])} />{" "}
+                      <input
+                        type="checkbox"
+                        checked={!excluded.includes(row.record.id)}
+                        onChange={(event) =>
+                          setExcluded(
+                            event.currentTarget.checked
+                              ? excluded.filter((id) => id !== row.record.id)
+                              : [...excluded, row.record.id],
+                          )
+                        }
+                      />{" "}
                       {describe(row)}
                     </label>
                   ) : (
@@ -186,11 +259,14 @@ export function ReconciliationDialog({ presentation, target, view, filters, onCl
                 </Select>
               </LedgerField>
             )}
-            {review?.mode === "offset" && <p>平账金额 {displayMoney(review.preview.amountMinor, review.preview.currency)}。整组从收支统计排除。</p>}
+            {review?.mode === "offset" && (
+              <p>平账金额 {displayMoney(review.preview.amountMinor, review.preview.currency)}。整组从收支统计排除。</p>
+            )}
             {review?.mode === "merge" && (
               <>
                 <p>
-                  合并迁移 {review.preview.references.attachments} 份凭证、{review.preview.references.notes} 个笔记关联和 {review.preview.references.occurrences} 个期次关联。
+                  合并迁移 {review.preview.references.attachments} 份凭证、{review.preview.references.notes}{" "}
+                  个笔记关联和 {review.preview.references.occurrences} 个期次关联。
                 </p>
                 {blockedMerge && <p role="alert">选中流水关联了不同计划期次，请保留独立流水。</p>}
                 {review.preview.accounts.length > 1 && (

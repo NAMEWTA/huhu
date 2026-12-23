@@ -1,8 +1,25 @@
 import path from "node:path";
 import { HuhuError, KINDS, TASK_SCHEMA_VERSION, errors, isWorkbenchCaller } from "@huhu/contracts";
-import { machineId, normalizeRelPath, protectedKindOf, parseFrontmatter, parseTaskBody, patchFrontmatter, replaceBody, replaceTaskSection, splitDocument } from "@huhu/vault";
+import {
+  machineId,
+  normalizeRelPath,
+  protectedKindOf,
+  parseFrontmatter,
+  parseTaskBody,
+  patchFrontmatter,
+  replaceBody,
+  replaceTaskSection,
+  splitDocument,
+} from "@huhu/vault";
 import type { Context } from "@huhu/cordis";
-import { bindCapability, ExposureStore, OperationReceipts, toolSelection, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
+import {
+  bindCapability,
+  ExposureStore,
+  OperationReceipts,
+  toolSelection,
+  type CapabilityContext,
+  type HuhuApi,
+} from "@huhu/kernel";
 import { AutoSync } from "./auto-sync.js";
 import { versioningTools as caps } from "./descriptors.js";
 import { FileHistory } from "./history.js";
@@ -48,10 +65,12 @@ export function guardRestoredContent(relInput: string, restored: string, current
   }
   if (dir === KINDS.task.dir.toLowerCase()) {
     const old = parseFrontmatter(restored).data;
-    if ((old["huhu"] as { schema?: number } | undefined)?.schema !== TASK_SCHEMA_VERSION) throw errors.invalidInput(`任务历史版本需要 schema ${TASK_SCHEMA_VERSION} 才能恢复`);
+    if ((old["huhu"] as { schema?: number } | undefined)?.schema !== TASK_SCHEMA_VERSION)
+      throw errors.invalidInput(`任务历史版本需要 schema ${TASK_SCHEMA_VERSION} 才能恢复`);
     if (Object.hasOwn(old, "startAt")) throw errors.invalidInput("无法恢复含已移除时间字段的任务文件");
     if (Object.hasOwn(old, "project")) throw errors.invalidInput("无法恢复含旧分类字段的任务文件");
-    if (!current) return Object.hasOwn(old, "prerequisiteIds") ? patchFrontmatter(restored, { prerequisiteIds: [] }) : restored;
+    if (!current)
+      return Object.hasOwn(old, "prerequisiteIds") ? patchFrontmatter(restored, { prerequisiteIds: [] }) : restored;
     const cur = parseFrontmatter(current).data;
     const withMeta = patchFrontmatter(restored, {
       status: cur["status"],
@@ -73,7 +92,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
   const external = (context: CapabilityContext) => !isWorkbenchCaller(context.caller);
   const check = (context: CapabilityContext, id: string) => {
     context.signal.throwIfAborted();
-    if (["cli", "mcp", "http"].includes(context.caller) && toolSelection(exposure.snapshot(), id) !== true) throw errors.capabilityNotExposed(id);
+    if (["cli", "mcp", "http"].includes(context.caller) && toolSelection(exposure.snapshot(), id) !== true)
+      throw errors.capabilityNotExposed(id);
   };
   const required = <T>(context: CapabilityContext, value: T | undefined, field: string): T | undefined => {
     if (external(context) && value === undefined) throw errors.invalidInput(`需要提供 ${field}`);
@@ -83,10 +103,16 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     const rel = normalizeRelPath(value);
     return external(context) || protectedKindOf(rel) === "agents" ? assertToolPath(files.root, rel) : rel;
   };
-  const pending = new PendingHistory(files, api.vault.stateDir, history, opts.debounceMs ?? DEBOUNCE_MS, (id, title) => {
-    // oxlint-disable-next-line huhu-scheduling/no-direct-notification-fallback -- 将历史收尾错误交给宿主报告。
-    opts.notifyHistoryFailure?.(id, title);
-  });
+  const pending = new PendingHistory(
+    files,
+    api.vault.stateDir,
+    history,
+    opts.debounceMs ?? DEBOUNCE_MS,
+    (id, title) => {
+      // oxlint-disable-next-line huhu-scheduling/no-direct-notification-fallback -- 将历史收尾错误交给宿主报告。
+      opts.notifyHistoryFailure?.(id, title);
+    },
+  );
   api.provide("versioningHistory", {
     saved: (rel: string, bytes: Uint8Array) => pending.observe(rel, "edit", bytes),
     async purge(selection: Parameters<FileHistory["purge"]>[0]) {
@@ -125,7 +151,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
   );
   api.defineCapability(
     bindCapability(caps.historyCheckpoint, async (c, i) => {
-      if (external(c) && [...i.title].some((character) => character < " " || character === "\u007f" || character === "|")) throw errors.invalidInput("检查点标题必须是单行文本");
+      if (
+        external(c) &&
+        [...i.title].some((character) => character < " " || character === "\u007f" || character === "|")
+      )
+        throw errors.invalidInput("检查点标题必须是单行文本");
       const rel = historyPath(c, i.path);
       const expectedVersion = required(c, i.expectedVersion, "expectedVersion");
       check(c, caps.historyCheckpoint.name);
@@ -147,9 +177,15 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
         },
         afterWrite: async () => {
           // 任务文件：恢复后的输入不应触发自动化重复处理（restore 之后读取新的 inputHash）
-          const id = normalizeRelPath(rel).split("/")[0]?.toLowerCase() === "tasks" ? /--(task-[0-9a-z]+)\.md$/.exec(path.basename(rel))?.[1] : undefined;
+          const id =
+            normalizeRelPath(rel).split("/")[0]?.toLowerCase() === "tasks"
+              ? /--(task-[0-9a-z]+)\.md$/.exec(path.basename(rel))?.[1]
+              : undefined;
           if (!id) return;
-          const hold = opts.holdRestoredInput ?? api.service<{ holdRestoredInput(taskId: string, inputHash: string): void }>("automations")?.holdRestoredInput;
+          const hold =
+            opts.holdRestoredInput ??
+            api.service<{ holdRestoredInput(taskId: string, inputHash: string): void }>("automations")
+              ?.holdRestoredInput;
           const q = api.service<{ snapshot(taskId: string): { inputHash: string } }>("taskQuery");
           if (hold && q) hold(id, q.snapshot(id).inputHash);
         },
@@ -168,7 +204,13 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       return sync.exclusive(async () => {
         const repository = await git.baseline();
         const status = await git.status(true);
-        return { isRepo: true, installed: true, ...status, repository, files: status.files.filter(({ path, from }) => allowToolPath(path) && (!from || allowToolPath(from))) };
+        return {
+          isRepo: true,
+          installed: true,
+          ...status,
+          repository,
+          files: status.files.filter(({ path, from }) => allowToolPath(path) && (!from || allowToolPath(from))),
+        };
       });
     }),
   );
@@ -196,12 +238,23 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
         if (!rel) throw errors.invalidInput("Git 工具差异读取需要指定单个文件");
         rel = assertToolPath(files.root, rel);
       }
-      const diff = await git.diff({ ...(rel ? { path: rel } : {}), ...(i.staged ? { staged: true } : {}), ...(i.commit ? { commit: i.commit } : {}), tool: external(c) });
+      const diff = await git.diff({
+        ...(rel ? { path: rel } : {}),
+        ...(i.staged ? { staged: true } : {}),
+        ...(i.commit ? { commit: i.commit } : {}),
+        tool: external(c),
+      });
       check(c, caps.gitDiff.name);
       return { diff };
     }),
   );
-  const editIndex = (c: CapabilityContext, id: string, paths: string[], expected: RepositoryBaseline | undefined, edit: (paths: string[]) => Promise<void>) =>
+  const editIndex = (
+    c: CapabilityContext,
+    id: string,
+    paths: string[],
+    expected: RepositoryBaseline | undefined,
+    edit: (paths: string[]) => Promise<void>,
+  ) =>
     sync.exclusive(async () => {
       files.assertWritable();
       if (external(c)) {
@@ -213,8 +266,16 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       await edit(paths);
       return { ok: true as const };
     });
-  api.defineCapability(bindCapability(caps.gitStage, (c, i) => editIndex(c, caps.gitStage.name, i.paths, i.expected, (paths) => git.stage(paths))));
-  api.defineCapability(bindCapability(caps.gitUnstage, (c, i) => editIndex(c, caps.gitUnstage.name, i.paths, i.expected, (paths) => git.unstage(paths))));
+  api.defineCapability(
+    bindCapability(caps.gitStage, (c, i) =>
+      editIndex(c, caps.gitStage.name, i.paths, i.expected, (paths) => git.stage(paths)),
+    ),
+  );
+  api.defineCapability(
+    bindCapability(caps.gitUnstage, (c, i) =>
+      editIndex(c, caps.gitUnstage.name, i.paths, i.expected, (paths) => git.unstage(paths)),
+    ),
+  );
   api.defineCapability(
     bindCapability(caps.gitCommit, (c, i) =>
       sync.exclusive(async () => {
@@ -243,7 +304,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       },
       // 带 frontmatter 的文件，解决后必须仍能解析（语义文件的 kind 校验由各插件在读取时再次把关）
       validateResolved: (_p, text) => {
-        if (text.startsWith("---") && parseFrontmatter(text).errors.length) throw errors.invalidInput("文件元数据无法解析");
+        if (text.startsWith("---") && parseFrontmatter(text).errors.length)
+          throw errors.invalidInput("文件元数据无法解析");
       },
     },
     opts.credentialHost && new GitRemoteCredentials(opts.credentialHost),
@@ -270,7 +332,13 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
   publishStatus = () => {
     const st = sync.status();
     const paused = auto.state().pausedReason;
-    api.events.publish("sync.statusChanged", { status: st.name, ahead: 0, behind: 0, conflicts: st.name === "conflict" ? st.detail.split("、").filter(Boolean).length : 0, ...(paused ? { pausedReason: paused } : {}) });
+    api.events.publish("sync.statusChanged", {
+      status: st.name,
+      ahead: 0,
+      behind: 0,
+      conflicts: st.name === "conflict" ? st.detail.split("、").filter(Boolean).length : 0,
+      ...(paused ? { pausedReason: paused } : {}),
+    });
   };
   ctx.effect(() => async () => {
     sync.dispose();
@@ -282,7 +350,13 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
   });
   api.defineCapability(
     bindCapability(caps.syncGet, async (c) => {
-      return external(c) ? sync.toolConfig() : { ...sync.config(), revision: sync.toolConfig().revision, ...(plans.available() && { periodics: plans.plans() }) };
+      return external(c)
+        ? sync.toolConfig()
+        : {
+            ...sync.config(),
+            revision: sync.toolConfig().revision,
+            ...(plans.available() && { periodics: plans.plans() }),
+          };
     }),
   );
   api.defineCapability(
@@ -292,7 +366,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       return summary;
     }),
   );
-  const authReceipts = new OperationReceipts(path.join(api.vault.stateDir, "runtime", machineId(), "versioning-auth-intents.ndjson"));
+  const authReceipts = new OperationReceipts(
+    path.join(api.vault.stateDir, "runtime", machineId(), "versioning-auth-intents.ndjson"),
+  );
   const configuringAuth = new Map<string, Promise<GitAuthSummary>>();
   api.defineCapability(
     bindCapability(caps.syncAuthConfigure, async (c, { operationId, ...input }) => {
@@ -301,7 +377,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
           input,
           c.signal,
           (target, result) => {
-            auto.credentialsChanged(input.expectedRevision, { source: "versioning", target, revision: result.revision }, input.credential.action === "replace" && result.state === "configured");
+            auto.credentialsChanged(
+              input.expectedRevision,
+              { source: "versioning", target, revision: result.revision },
+              input.credential.action === "replace" && result.state === "configured",
+            );
           },
           () => check(c, caps.syncAuthConfigure.name),
         );
@@ -314,10 +394,14 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       const claim = authReceipts.claim(owner, caps.syncAuthConfigure.name, key, { ...input, remote: target });
       if (claim.mismatch) throw errors.idempotencyMismatch();
       if (!claim.fresh) {
-        if (claim.entry.phase === "completed" && claim.entry.result.ok) return caps.syncAuthConfigure.output.parse(claim.entry.result.data);
+        if (claim.entry.phase === "completed" && claim.entry.result.ok)
+          return caps.syncAuthConfigure.output.parse(claim.entry.result.data);
         const running = configuringAuth.get(claim.entry.operationId);
         if (running) return running;
-        throw new HuhuError("INTERNAL", "认证配置结果未知，请读取当前目标的认证状态", { retryable: false, details: { outcome: "unknown", operationId: key } });
+        throw new HuhuError("INTERNAL", "认证配置结果未知，请读取当前目标的认证状态", {
+          retryable: false,
+          details: { outcome: "unknown", operationId: key },
+        });
       }
       if (claim.entry.phase !== "accepted") throw new Error("Invalid Git authentication operation");
       const accepted = claim.entry;
@@ -336,9 +420,14 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
   api.defineCapability(
     bindCapability(caps.syncUpdate, async (c, { expectedRevision, expectedPlans, ...patch }) => {
       const previous = sync.config();
-      const touched = { mode: patch.mode !== undefined && patch.mode !== previous.mode, pull: patch.pullIntervalSec !== undefined, sync: patch.pushIntervalSec !== undefined };
+      const touched = {
+        mode: patch.mode !== undefined && patch.mode !== previous.mode,
+        pull: patch.pullIntervalSec !== undefined,
+        sync: patch.pushIntervalSec !== undefined,
+      };
       const revisions = plans.revisions();
-      if (expectedPlans && (expectedPlans.pull !== revisions.pull || expectedPlans.sync !== revisions.sync)) throw errors.versionConflict(sync.toolConfig().revision);
+      if (expectedPlans && (expectedPlans.pull !== revisions.pull || expectedPlans.sync !== revisions.sync))
+        throw errors.versionConflict(sync.toolConfig().revision);
       const configure = touched.mode || touched.pull || touched.sync;
       if (configure && !plans.available()) throw errors.pluginDisabled("automations");
       const next = await sync.updateConfig(
@@ -363,11 +452,17 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       }
     }),
   );
-  api.defineCapability(bindCapability(caps.syncPreviewFile, ({ signal }, input) => sync.previewFile(input.comparison, input.direction, input.path, signal)));
+  api.defineCapability(
+    bindCapability(caps.syncPreviewFile, ({ signal }, input) =>
+      sync.previewFile(input.comparison, input.direction, input.path, signal),
+    ),
+  );
   api.defineCapability(
     bindCapability(caps.syncRun, async (c, i) => {
       try {
-        const r = await sync.run(i.mode, c.signal, required(c, i.expected, "expected"), () => check(c, caps.syncRun.name));
+        const r = await sync.run(i.mode, c.signal, required(c, i.expected, "expected"), () =>
+          check(c, caps.syncRun.name),
+        );
         auto.restart(); // 手动同步成功：清除暂停与退避
         return r;
       } catch (e) {
@@ -378,7 +473,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       }
     }),
   );
-  api.defineCapability(bindCapability(caps.conflictsList, async (c) => ({ conflict: external(c) ? sync.conflictSummary() : await sync.conflicts() })));
+  api.defineCapability(
+    bindCapability(caps.conflictsList, async (c) => ({
+      conflict: external(c) ? sync.conflictSummary() : await sync.conflicts(),
+    })),
+  );
   api.defineCapability(
     bindCapability(caps.conflictsRead, async (c, i) => {
       const conflict = await sync.conflictFile(i.path, required(c, i.expected, "expected"));
@@ -405,7 +504,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
   );
   api.defineCapability(
     bindCapability(caps.conflictsCancel, async (c, i) => {
-      const r = await sync.cancelConflicts(required(c, i.expected, "expected"), () => check(c, caps.conflictsCancel.name));
+      const r = await sync.cancelConflicts(required(c, i.expected, "expected"), () =>
+        check(c, caps.conflictsCancel.name),
+      );
       auto.configChanged();
       publishStatus();
       return r;
@@ -416,9 +517,15 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       const pausedReason = auto.state().pausedReason;
       if (!external(c)) return { ...(await sync.visibleStatus()), pausedReason, authPause: auto.authPause() };
       const { name } = sync.status();
-      const detail = { idle: "", conflict: "存在待解决的同步冲突", offline: "无法连接 Git 远端", "auth-failed": "Git 远端认证失败", "not-configured": "尚未配置 Git 远端", "read-only": "Vault 以只读方式打开", unknown: "上一次同步未完成" }[
-        name
-      ];
+      const detail = {
+        idle: "",
+        conflict: "存在待解决的同步冲突",
+        offline: "无法连接 Git 远端",
+        "auth-failed": "Git 远端认证失败",
+        "not-configured": "尚未配置 Git 远端",
+        "read-only": "Vault 以只读方式打开",
+        unknown: "上一次同步未完成",
+      }[name];
       return { name, detail, pausedReason, authPause: auto.authPause() };
     }),
   );

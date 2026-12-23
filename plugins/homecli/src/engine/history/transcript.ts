@@ -20,7 +20,8 @@ const MAX_MESSAGES = 200;
 const MAX_TEXT = 8000;
 
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
-const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+const obj = (v: unknown): Record<string, unknown> | null =>
+  v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 
 function blocksText(content: unknown, types: string[]): string {
   if (typeof content === "string") return content;
@@ -37,7 +38,12 @@ function blocksText(content: unknown, types: string[]): string {
 /** 环境注入、命令包装不是对话内容。 */
 function meaningful(t: string): boolean {
   const s = t.trim();
-  return s !== "" && !/^<(command-|local-command|system-reminder|environment_context|user_instructions)/.test(s) && !s.startsWith("# AGENTS.md") && !s.startsWith("Caveat:");
+  return (
+    s !== "" &&
+    !/^<(command-|local-command|system-reminder|environment_context|user_instructions)/.test(s) &&
+    !s.startsWith("# AGENTS.md") &&
+    !s.startsWith("Caveat:")
+  );
 }
 
 function readTail(file: string | number): { text: string; cut: boolean } {
@@ -101,22 +107,36 @@ export function readTranscript(provider: HistoryEntry["provider"], file: string 
   const messages: TranscriptMessage[] = [];
   for (const row of visible.entries) {
     const message = historyMessage(provider, row);
-    if (message) messages.push({ ...message, text: message.text.length > MAX_TEXT ? `${message.text.slice(0, MAX_TEXT)}…` : message.text });
+    if (message)
+      messages.push({
+        ...message,
+        text: message.text.length > MAX_TEXT ? `${message.text.slice(0, MAX_TEXT)}…` : message.text,
+      });
   }
   const truncated = cut || visible.incomplete || messages.length > MAX_MESSAGES;
   return { messages: messages.slice(-MAX_MESSAGES), truncated };
 }
 
-export function historyMessage(provider: HistoryEntry["provider"], r: Record<string, unknown>): TranscriptMessage | undefined {
+export function historyMessage(
+  provider: HistoryEntry["provider"],
+  r: Record<string, unknown>,
+): TranscriptMessage | undefined {
   let role: "user" | "assistant" | null = null;
   let body = "";
   if (provider === "claude") {
-    if ((r["type"] !== "user" && r["type"] !== "assistant") || r["isMeta"] === true || r["isSidechain"] === true) return undefined;
+    if ((r["type"] !== "user" && r["type"] !== "assistant") || r["isMeta"] === true || r["isSidechain"] === true)
+      return undefined;
     role = r["type"];
     body = blocksText(obj(r["message"])?.["content"], ["text"]);
   } else if (provider === "codex") {
     const p = obj(r["payload"]);
-    if (r["type"] !== "response_item" || !p || p["type"] !== "message" || (p["role"] !== "user" && p["role"] !== "assistant")) return undefined;
+    if (
+      r["type"] !== "response_item" ||
+      !p ||
+      p["type"] !== "message" ||
+      (p["role"] !== "user" && p["role"] !== "assistant")
+    )
+      return undefined;
     role = p["role"];
     body = blocksText(p["content"], ["input_text", "output_text", "text"]);
   } else if (provider === "agy") {
@@ -125,7 +145,8 @@ export function historyMessage(provider: HistoryEntry["provider"], r: Record<str
     body = blocksText(r["content"], ["text"]);
   } else {
     const message = obj(r["message"]);
-    if (r["type"] !== "message" || (message?.["role"] !== "user" && message?.["role"] !== "assistant")) return undefined;
+    if (r["type"] !== "message" || (message?.["role"] !== "user" && message?.["role"] !== "assistant"))
+      return undefined;
     role = message["role"];
     body = blocksText(message["content"], ["text"]);
   }
@@ -137,15 +158,29 @@ type EvidenceMessage = TranscriptMessage | { role: "tool"; text: string; at: str
 const recallEcho = /^\s*(?:\[CONTEXT (?:COMPACTION|SUMMARY)\]|<!--\s*knowledge:)/iu;
 const outputTextTypes = ["text", "input_text", "output_text"];
 
-export function historyEvidenceMessage(provider: HistoryEntry["provider"], record: Record<string, unknown>): EvidenceMessage | undefined {
+export function historyEvidenceMessage(
+  provider: HistoryEntry["provider"],
+  record: Record<string, unknown>,
+): EvidenceMessage | undefined {
   const message = obj(record["message"]);
   const payload = obj(record["payload"]);
   const type = record["type"];
 
   let outputs: unknown[] = [];
-  if (provider === "codex" && type === "response_item" && payload && ["function_call_output", "custom_tool_call_output", "mcp_tool_call_output"].includes(String(payload["type"]))) {
+  if (
+    provider === "codex" &&
+    type === "response_item" &&
+    payload &&
+    ["function_call_output", "custom_tool_call_output", "mcp_tool_call_output"].includes(String(payload["type"]))
+  ) {
     outputs = [payload["output"] ?? obj(payload["result"])?.["content"]];
-  } else if (provider === "claude" && type === "user" && record["isMeta"] !== true && record["isSidechain"] !== true && Array.isArray(message?.["content"])) {
+  } else if (
+    provider === "claude" &&
+    type === "user" &&
+    record["isMeta"] !== true &&
+    record["isSidechain"] !== true &&
+    Array.isArray(message?.["content"])
+  ) {
     outputs = message["content"].flatMap((item: unknown) => {
       const block = obj(item);
       return block?.["type"] === "tool_result" ? [block["content"]] : [];
@@ -163,7 +198,8 @@ export function historyEvidenceMessage(provider: HistoryEntry["provider"], recor
     if (Array.isArray(output)) {
       return output.flatMap((item: unknown) => {
         const block = obj(item);
-        if (block && outputTextTypes.includes(String(block["type"])) && typeof block["text"] === "string") return [block["text"]];
+        if (block && outputTextTypes.includes(String(block["type"])) && typeof block["text"] === "string")
+          return [block["text"]];
         unsupported = true;
         return [];
       });

@@ -11,7 +11,9 @@ const ROOT = resolve(import.meta.dirname, "..");
 const OK = process.env.OK_SRC ?? join(ROOT, "temp/sources/open-knowledge");
 const pjPath = join(ROOT, "packages/editor/package.json");
 const pj = JSON.parse(readFileSync(pjPath, "utf8"));
-const base = JSON.parse(execFileSync("git", ["show", "9b57d8f:packages/editor/package.json"], { cwd: ROOT }).toString());
+const base = JSON.parse(
+  execFileSync("git", ["show", "9b57d8f:packages/editor/package.json"], { cwd: ROOT }).toString(),
+);
 const lock = readFileSync(join(OK, "pnpm-lock.yaml"), "utf8");
 
 function importerVersions(importer) {

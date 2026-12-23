@@ -24,7 +24,12 @@ interface WebAddress {
   interfaceName: string | null;
 }
 
-type ListenerError = "port-in-use" | "address-unavailable" | "permission-denied" | "browser-blocked-port" | "bind-failed";
+type ListenerError =
+  | "port-in-use"
+  | "address-unavailable"
+  | "permission-denied"
+  | "browser-blocked-port"
+  | "bind-failed";
 
 export type WebListenerStatus<C extends ListenerConfig = WebListenerConfig> =
   | { state: "stopped" }
@@ -39,7 +44,11 @@ interface Binding<C extends ListenerConfig> {
   closeStreams?: () => void;
 }
 
-async function bind(handler: RequestListener, port: number, host: string): Promise<{ server: Server; address: AddressInfo }> {
+async function bind(
+  handler: RequestListener,
+  port: number,
+  host: string,
+): Promise<{ server: Server; address: AddressInfo }> {
   const server = createServer(handler);
   const address = await listenHttp(server, host, port);
   return { server, address };
@@ -75,19 +84,31 @@ export class WebListener<C extends ListenerConfig = WebListenerConfig> {
 
   status(): WebListenerStatus<C> {
     const active = this.binding;
-    if (!active) return this.failure ? { state: "error", config: { ...this.failure.config }, reason: this.failure.reason } : { state: "stopped" };
+    if (!active)
+      return this.failure
+        ? { state: "error", config: { ...this.failure.config }, reason: this.failure.reason }
+        : { state: "stopped" };
     const { port, family, address } = active.address;
     if (active.config.mode === "explicit" && address !== "::" && address !== "0.0.0.0") {
       const host = family === "IPv6" ? `[${address}]` : address;
-      const entry = Object.entries(this.interfaces()).find(([, addresses]) => addresses?.some((item) => !item.internal && item.address === address));
-      return { state: "running", config: { ...active.config }, generation: active.generation, port, addresses: [{ url: `http://${host}:${port}`, interfaceName: entry?.[0] ?? null }] };
+      const entry = Object.entries(this.interfaces()).find(([, addresses]) =>
+        addresses?.some((item) => !item.internal && item.address === address),
+      );
+      return {
+        state: "running",
+        config: { ...active.config },
+        generation: active.generation,
+        port,
+        addresses: [{ url: `http://${host}:${port}`, interfaceName: entry?.[0] ?? null }],
+      };
     }
     const addresses: WebAddress[] = [{ url: `http://127.0.0.1:${port}`, interfaceName: null }];
     if (active.config.mode !== "local") {
       if (family === "IPv6") addresses.push({ url: `http://[::1]:${port}`, interfaceName: null });
       for (const [interfaceName, entries] of Object.entries(this.interfaces())) {
         for (const ip of entries ?? []) {
-          if (ip.internal || (ip.family === "IPv6" && (family !== "IPv6" || ip.scopeid || ip.address.includes("%")))) continue;
+          if (ip.internal || (ip.family === "IPv6" && (family !== "IPv6" || ip.scopeid || ip.address.includes("%"))))
+            continue;
           const host = ip.family === "IPv6" ? `[${ip.address}]` : ip.address;
           addresses.push({ url: `http://${host}:${port}`, interfaceName });
         }
@@ -101,10 +122,16 @@ export class WebListener<C extends ListenerConfig = WebListenerConfig> {
     if (options.mode === "explicit") {
       if (isIP(options.bind) === 0) throw errors.invalidInput("Web 监听 IP 地址无效");
     } else if (options.mode !== "local" && options.mode !== "lan") throw errors.invalidInput("Web 监听范围无效");
-    if (!Number.isInteger(options.port) || options.port < 0 || options.port > 65535) throw errors.invalidInput("Web 服务端口无效");
+    if (!Number.isInteger(options.port) || options.port < 0 || options.port > 65535)
+      throw errors.invalidInput("Web 服务端口无效");
     return this.enqueue(async () => {
       const active = this.binding;
-      if (active?.config.mode === options.mode && active.config.port === options.port && (options.mode !== "explicit" || (active.config.mode === "explicit" && active.config.bind === options.bind))) return this.status();
+      if (
+        active?.config.mode === options.mode &&
+        active.config.port === options.port &&
+        (options.mode !== "explicit" || (active.config.mode === "explicit" && active.config.bind === options.bind))
+      )
+        return this.status();
       await this.stopBinding();
       try {
         const bound = await this.bindMode(options);

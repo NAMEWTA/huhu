@@ -38,7 +38,9 @@ function similarity(a: string, b: string, minimum: number): boolean {
 }
 
 export function monetaryShape(row: LedgerRecord) {
-  return row.type === "transfer" ? [row.type, row.fromCurrency, row.fromAmountMinor, row.toCurrency, row.toAmountMinor] : [row.type, row.currency, row.amountMinor];
+  return row.type === "transfer"
+    ? [row.type, row.fromCurrency, row.fromAmountMinor, row.toCurrency, row.toAmountMinor]
+    : [row.type, row.currency, row.amountMinor];
 }
 
 export function duplicateCandidates(state: BookState, options: z.infer<typeof DuplicateSearch>): CandidateGroups {
@@ -47,11 +49,29 @@ export function duplicateCandidates(state: BookState, options: z.infer<typeof Du
   for (const row of filteredRecords(state, options.filters)) {
     if (occupied.has(row.id)) continue;
     const time = Date.parse(row.occurredAt);
-    const timestamp = options.precision === "minute" ? Math.floor(time / 60_000) : options.precision === "second" ? Math.floor(time / 1000) : options.precision === "day" ? ledgerBusinessDate(row.occurredAt, state.zone) : null;
-    const account = !options.sameAccount ? null : row.type === "transfer" ? [row.fromAccountId, row.toAccountId] : row.accountId;
-    const key = canonicalJson([timestamp, monetaryShape(row), account, options.samePayee ? normalize(row.payee) : null]);
+    const timestamp =
+      options.precision === "minute"
+        ? Math.floor(time / 60_000)
+        : options.precision === "second"
+          ? Math.floor(time / 1000)
+          : options.precision === "day"
+            ? ledgerBusinessDate(row.occurredAt, state.zone)
+            : null;
+    const account = !options.sameAccount
+      ? null
+      : row.type === "transfer"
+        ? [row.fromAccountId, row.toAccountId]
+        : row.accountId;
+    const key = canonicalJson([
+      timestamp,
+      monetaryShape(row),
+      account,
+      options.samePayee ? normalize(row.payee) : null,
+    ]);
     const groups = buckets.get(key) ?? [];
-    const group = groups.find(([first]) => first && similarity(normalize(first.memo), normalize(row.memo), options.memoSimilarity));
+    const group = groups.find(
+      ([first]) => first && similarity(normalize(first.memo), normalize(row.memo), options.memoSimilarity),
+    );
     if (group) group.push(row);
     else groups.push([row]);
     buckets.set(key, groups);
@@ -90,9 +110,12 @@ function exactSplits(pool: Single[], target: bigint, limit: number): Single[][] 
 
 export function offsetCandidates(state: BookState, input: z.infer<typeof OffsetSearch>): CandidateGroups {
   const occupied = pegged(state);
-  const opposite = filteredRecords(state, input.recordId ? {} : input.filters).filter((row): row is Single => single(row) && !occupied.has(row.id));
+  const opposite = filteredRecords(state, input.recordId ? {} : input.filters).filter(
+    (row): row is Single => single(row) && !occupied.has(row.id),
+  );
   const anchor = input.recordId ? findRecord(state, input.recordId) : undefined;
-  if (anchor && (!single(anchor) || occupied.has(anchor.id))) throw errors.invalidInput("请选择一笔尚未平账的收入或支出");
+  if (anchor && (!single(anchor) || occupied.has(anchor.id)))
+    throw errors.invalidInput("请选择一笔尚未平账的收入或支出");
   const anchors = anchor && single(anchor) ? [anchor] : opposite.slice(0, maxAnchorRows);
   const results: LedgerRecord[][] = [];
   const known = new Set<string>();

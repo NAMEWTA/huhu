@@ -29,15 +29,29 @@ export default {
           ExportAllDeclaration: (node) => imported(node.source),
           MemberExpression(node) {
             const env = node.object;
-            if (env.type === "MemberExpression" && env.object.name === "process" && key(env) === "env" && retiredEnvironment.has(key(node))) report(node);
+            if (
+              env.type === "MemberExpression" &&
+              env.object.name === "process" &&
+              key(env) === "env" &&
+              retiredEnvironment.has(key(node))
+            )
+              report(node);
           },
           CallExpression(node) {
             if (node.callee.name === "require") imported(node.arguments[0]);
-            if (node.callee.type !== "MemberExpression" || key(node.callee) !== "call" || literal(node.arguments[0]) !== "terminal.run") return;
+            if (
+              node.callee.type !== "MemberExpression" ||
+              key(node.callee) !== "call" ||
+              literal(node.arguments[0]) !== "terminal.run"
+            )
+              return;
             const options = node.arguments[1];
             if (options?.type !== "ObjectExpression") return;
-            const argv = options.properties.find((p) => p.type === "Property" && (p.key.name ?? literal(p.key)) === "argv")?.value;
-            if (argv?.type === "ArrayExpression" && localHelper.test(literal(argv.elements[0]) ?? "")) report(argv.elements[0]);
+            const argv = options.properties.find(
+              (p) => p.type === "Property" && (p.key.name ?? literal(p.key)) === "argv",
+            )?.value;
+            if (argv?.type === "ArrayExpression" && localHelper.test(literal(argv.elements[0]) ?? ""))
+              report(argv.elements[0]);
           },
         };
       },

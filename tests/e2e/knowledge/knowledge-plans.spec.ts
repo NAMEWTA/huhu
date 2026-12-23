@@ -1,7 +1,11 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { expect, test } from "@playwright/test";
-import { OccurrenceDetailSchema, PlanMutationResultSchema, type PlanRef } from "../../../packages/contracts/src/index.js";
+import {
+  OccurrenceDetailSchema,
+  PlanMutationResultSchema,
+  type PlanRef,
+} from "../../../packages/contracts/src/index.js";
 import { openApp } from "../helpers/launch.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 
@@ -23,7 +27,10 @@ test("M07a 暂停的知识整理从知识库运行一次，在中心保留内置
   if (!address || typeof address === "string") throw new Error("测试模型端点无法启动");
   const desktop = await openApp();
   const { page } = desktop;
-  const read = () => call<{ plan: (PlanRef & { title: string; intent: string }) | null }>(page, "knowledge.jobs.plan", { stage: "consolidate" });
+  const read = () =>
+    call<{ plan: (PlanRef & { title: string; intent: string }) | null }>(page, "knowledge.jobs.plan", {
+      stage: "consolidate",
+    });
   try {
     await engineReady(page);
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
@@ -50,18 +57,28 @@ test("M07a 暂停的知识整理从知识库运行一次，在中心保留内置
     const userPlan = created.plan;
     await page.getByRole("button", { name: "立即整理" }).click();
     await expect(page.getByRole("status").filter({ hasText: "已安排一次知识整理。" })).toHaveCount(1);
-    const jobs = await call<{ jobs: { occurrenceId: string }[] }>(page, "knowledge.jobs.list", { stage: "consolidate" });
+    const jobs = await call<{ jobs: { occurrenceId: string }[] }>(page, "knowledge.jobs.list", {
+      stage: "consolidate",
+    });
     expect(jobs.jobs).toHaveLength(1);
     const occurrenceId = jobs.jobs[0]!.occurrenceId;
-    const { occurrence } = OccurrenceDetailSchema.parse(await call(page, "automations.plans.readOccurrence", { occurrenceId }));
-    expect(occurrence).toMatchObject({ occurrenceId, timing: { trigger: "manual" }, plan: { planId: plan.planId, revision: plan.revision } });
+    const { occurrence } = OccurrenceDetailSchema.parse(
+      await call(page, "automations.plans.readOccurrence", { occurrenceId }),
+    );
+    expect(occurrence).toMatchObject({
+      occurrenceId,
+      timing: { trigger: "manual" },
+      plan: { planId: plan.planId, revision: plan.revision },
+    });
     expect(requests).toBe(0);
     await page.getByRole("button", { name: "整理：计划已暂停" }).click();
     const directory = page.getByTestId("plan-directory");
     await expect(directory).toBeVisible();
     const row = directory.locator(`tr[data-plan-id="${plan.planId}"]`);
     await expect(row).toHaveAttribute("data-selected", "true");
-    await expect(directory.getByTestId("rule-detail").getByRole("heading", { name: plan.title, exact: true })).toBeVisible();
+    await expect(
+      directory.getByTestId("rule-detail").getByRole("heading", { name: plan.title, exact: true }),
+    ).toBeVisible();
     await directory.getByRole("button", { name: "关闭详情" }).click();
     await expect(directory.getByTestId("rule-detail")).toBeHidden();
     const menu = `更多操作 ${plan.title}`;
@@ -75,8 +92,13 @@ test("M07a 暂停的知识整理从知识库运行一次，在中心保留内置
     await expect(userRow).toContainText("用户计划");
     await userRow.getByRole("button", { name: /^更多操作 / }).click();
     await page.getByRole("menu").getByRole("menuitem", { name: "删除计划", exact: true }).click();
-    await page.getByRole("dialog", { name: "删除计划" }).getByRole("button", { name: "确认删除计划", exact: true }).click();
-    await expect.poll(() => call(page, "automations.plans.read", { planId: userPlan.planId })).toMatchObject({ planId: userPlan.planId, state: "retired", nextAt: null });
+    await page
+      .getByRole("dialog", { name: "删除计划" })
+      .getByRole("button", { name: "确认删除计划", exact: true })
+      .click();
+    await expect
+      .poll(() => call(page, "automations.plans.read", { planId: userPlan.planId }))
+      .toMatchObject({ planId: userPlan.planId, state: "retired", nextAt: null });
     expect((await read()).plan).toMatchObject({ planId: plan.planId, intent: "paused" });
   } finally {
     await desktop.close();

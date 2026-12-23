@@ -14,7 +14,8 @@ test.use({ trace: "off", screenshot: "off", video: "off" });
 
 function command(bin: string, args: string[], env: NodeJS.ProcessEnv, timeout = 30_000) {
   const result = spawnSync(bin, args, { env, encoding: "utf8", timeout, killSignal: "SIGKILL" });
-  if (result.status !== 0) throw new Error(`${path.basename(bin)} ${args[0]} failed (${result.status ?? result.signal ?? "spawn"})`);
+  if (result.status !== 0)
+    throw new Error(`${path.basename(bin)} ${args[0]} failed (${result.status ?? result.signal ?? "spawn"})`);
   return result.stdout.trim();
 }
 
@@ -31,7 +32,10 @@ async function stop(child: ChildProcess | undefined) {
 }
 
 test("发行包 Nginx HTTPS 根路径、WSS 和授权流式下载", async () => {
-  test.skip(process.platform !== "linux" || process.arch !== "x64" || process.env.HUHU_SERVER_REVERSE_PROXY !== "1", "Linux amd64 独立反代验收");
+  test.skip(
+    process.platform !== "linux" || process.arch !== "x64" || process.env.HUHU_SERVER_REVERSE_PROXY !== "1",
+    "Linux amd64 独立反代验收",
+  );
   test.setTimeout(240_000);
   const root = path.resolve(import.meta.dirname, "../../..");
   const version = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version;
@@ -44,7 +48,11 @@ test("发行包 Nginx HTTPS 根路径、WSS 和授权流式下载", async () => 
   const bin = path.join(scratch, name, "bin/huhu");
   const cli = (...args: string[]) => command(bin, args, env);
   const proxy = "hh-proxy-" + randomUUID();
-  const dockerEnv = { ...env, PATH: process.env.PATH, DOCKER_HOST: process.env.DOCKER_HOST ?? "unix:///var/run/docker.sock" };
+  const dockerEnv = {
+    ...env,
+    PATH: process.env.PATH,
+    DOCKER_HOST: process.env.DOCKER_HOST ?? "unix:///var/run/docker.sock",
+  };
   const reserved = createServer();
   let engine: ChildProcess | undefined;
   let context: BrowserContext | undefined;
@@ -58,7 +66,11 @@ test("发行包 Nginx HTTPS 根路径、WSS 和授权流式下载", async () => 
     cli("host", "init-credentials");
     const { port } = await listenHttp(reserved, "127.0.0.1", 0);
     const origin = `https://127.0.0.1:${port}`;
-    engine = spawn(bin, ["serve", "--vault", vault, "--listen", "127.0.0.1:0", "--public-origin", origin], { env, cwd: scratch, stdio: ["ignore", "pipe", "ignore"] });
+    engine = spawn(bin, ["serve", "--vault", vault, "--listen", "127.0.0.1:0", "--public-origin", origin], {
+      env,
+      cwd: scratch,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
     const lines = createInterface({ input: engine.stdout! });
     const readyMessage = new Promise<string>((resolve, reject) => {
       lines.on("line", (line) => {
@@ -70,7 +82,9 @@ test("发行包 Nginx HTTPS 根路径、WSS 和授权流式下载", async () => 
     const deadline = setTimeout(() => engine?.kill("SIGKILL"), 40_000);
     let ready;
     try {
-      ready = z.object({ pid: z.number(), vaultId: z.string(), addresses: z.array(z.string()) }).parse(JSON.parse(await readyMessage));
+      ready = z
+        .object({ pid: z.number(), vaultId: z.string(), addresses: z.array(z.string()) })
+        .parse(JSON.parse(await readyMessage));
     } finally {
       clearTimeout(deadline);
       lines.close();
@@ -78,9 +92,30 @@ test("发行包 Nginx HTTPS 根路径、WSS 和授权流式下载", async () => 
     expect(ready.pid).toBe(engine.pid);
     expect(ready.addresses).toContain(origin);
     const status = PublicHostStatusSchema.parse(JSON.parse(cli("host", "status", "--vault", vault, "--json")));
-    if (status.state !== "running" || status.publicOrigin !== origin || status.bind !== "127.0.0.1") throw new Error("服务包的公开地址与测试监听配置不符");
+    if (status.state !== "running" || status.publicOrigin !== origin || status.bind !== "127.0.0.1")
+      throw new Error("服务包的公开地址与测试监听配置不符");
 
-    command("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", path.join(share, "key.pem"), "-out", path.join(share, "cert.pem")], env);
+    command(
+      "openssl",
+      [
+        "req",
+        "-x509",
+        "-newkey",
+        "rsa:2048",
+        "-nodes",
+        "-days",
+        "1",
+        "-subj",
+        "/CN=127.0.0.1",
+        "-addext",
+        "subjectAltName=IP:127.0.0.1",
+        "-keyout",
+        path.join(share, "key.pem"),
+        "-out",
+        path.join(share, "cert.pem"),
+      ],
+      env,
+    );
     const cert = new X509Certificate(readFileSync(path.join(share, "cert.pem")));
     const pin = createHash("sha256")
       .update(cert.publicKey.export({ format: "der", type: "spki" }))
@@ -94,7 +129,16 @@ test("发行包 Nginx HTTPS 根路径、WSS 和授权流式下载", async () => 
       .replace("server_name workbench.example.org;", "server_name 127.0.0.1;")
       .replace("127.0.0.1:8080", `127.0.0.1:${status.port}`)
       .replace("location / {", 'location = /log-control { return 200 "ok"; }\n    location / {');
-    for (const setting of ["access_log off;", "proxy_buffering off;", "proxy_request_buffering off;", "proxy_cache off;", "proxy_read_timeout 1h;", "proxy_send_timeout 1h;", "client_max_body_size 1g;"]) expect(site).toContain(setting);
+    for (const setting of [
+      "access_log off;",
+      "proxy_buffering off;",
+      "proxy_request_buffering off;",
+      "proxy_cache off;",
+      "proxy_read_timeout 1h;",
+      "proxy_send_timeout 1h;",
+      "client_max_body_size 1g;",
+    ])
+      expect(site).toContain(setting);
     writeFileSync(
       path.join(share, "nginx.conf"),
       `pid /tmp/nginx.pid;
@@ -141,7 +185,9 @@ http {
       100_000,
     );
     command("docker", ["start", containerId], dockerEnv);
-    context = await chromium.launchPersistentContext(path.join(scratch, "browser"), { args: ["--no-proxy-server", "--ignore-certificate-errors-spki-list=" + pin] });
+    context = await chromium.launchPersistentContext(path.join(scratch, "browser"), {
+      args: ["--no-proxy-server", "--ignore-certificate-errors-spki-list=" + pin],
+    });
     const page = await context.newPage();
     await expect
       .poll(
@@ -162,7 +208,9 @@ http {
     expect(rootPage?.status()).toBe(200);
     expect(await rootPage!.headerValue("cache-control")).toBe("no-store");
     const rootHtml = await rootPage!.text();
-    const key = JSON.parse(cli("access", "create", "--purpose", "web", "--name", "proxy-fixture", "--vault", vault, "--json"));
+    const key = JSON.parse(
+      cli("access", "create", "--purpose", "web", "--name", "proxy-fixture", "--vault", vault, "--json"),
+    );
     expect(new URL(key.url).origin).toBe(origin);
     // Bootstrap the product's fragment login without passing a credential-bearing URL to browser navigation logs.
     await page.addInitScript(
@@ -197,7 +245,10 @@ http {
       ),
     ).toBe(true);
 
-    const grant = await call<{ handle: string; size: number; sha256: string }>(page, "vault.browserPackage.download", { filename: "proxy.zip", includeAttachments: true });
+    const grant = await call<{ handle: string; size: number; sha256: string }>(page, "vault.browserPackage.download", {
+      filename: "proxy.zip",
+      includeAttachments: true,
+    });
     expect(grant.size).toBeGreaterThan(128 * 1024);
     const file = await page.evaluate(async ({ handle, size }) => {
       if (size <= 0 || size > 8 * 1024 * 1024) throw new Error("意外的数据包大小");
@@ -212,7 +263,9 @@ http {
         payload.set(chunk.value, received);
         received += chunk.value.length;
       }
-      const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", payload)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", payload)), (byte) =>
+        byte.toString(16).padStart(2, "0"),
+      ).join("");
       return {
         status: res.status,
         type: res.headers.get("content-type"),
@@ -224,7 +277,16 @@ http {
         replay: (await fetch(url)).status,
       };
     }, grant);
-    expect(file).toMatchObject({ status: 200, type: "application/zip", cache: "no-store", disposition: expect.stringContaining("proxy.zip"), length: grant.size, received: grant.size, digest: grant.sha256, replay: 404 });
+    expect(file).toMatchObject({
+      status: 200,
+      type: "application/zip",
+      cache: "no-store",
+      disposition: expect.stringContaining("proxy.zip"),
+      length: grant.size,
+      received: grant.size,
+      digest: grant.sha256,
+      replay: 404,
+    });
     await context.close();
     context = undefined;
     command("docker", ["stop", containerId], dockerEnv);

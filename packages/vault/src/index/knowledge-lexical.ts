@@ -60,7 +60,10 @@ type KnowledgeLane = "exact" | "fts";
 type FusedKnowledgeMatch = { key: string; lanes: KnowledgeLane[] };
 
 /** Each lane assigns one rank per revision, and each root occupies one result slot. */
-export function fuseKnowledgeRanks(lanes: Record<KnowledgeLane, readonly string[]>, root: (key: string) => string): FusedKnowledgeMatch[] {
+export function fuseKnowledgeRanks(
+  lanes: Record<KnowledgeLane, readonly string[]>,
+  root: (key: string) => string,
+): FusedKnowledgeMatch[] {
   const candidates = new Map<string, FusedKnowledgeMatch & { score: number }>();
   const weights = { exact: 2, fts: 1 };
   for (const lane of ["exact", "fts"] as const) {

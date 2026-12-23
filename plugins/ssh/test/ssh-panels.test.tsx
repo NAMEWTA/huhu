@@ -10,7 +10,9 @@ import { SshSharedTools } from "../src/ui/SshSharedTools.js";
 import { TransferCenter } from "../src/ui/TransferCenter.js";
 
 // Reuse the desktop renderer for the component test.
-const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
@@ -23,7 +25,13 @@ vi.mock("@huhu/workbench", () => ({
   useEngine: () => engine,
   useEngineEvents: () => undefined,
   useQueryClient: () => queries,
-  useCapability: (name: string) => ({ data: data.get(name), isPending: !data.has(name), isError: false, error: null, refetch: async () => ({}) }),
+  useCapability: (name: string) => ({
+    data: data.get(name),
+    isPending: !data.has(name),
+    isError: false,
+    error: null,
+    refetch: async () => ({}),
+  }),
   host: () => ({ copyText: async () => undefined }),
   CapabilityError: class CapabilityError extends Error {},
 }));
@@ -86,8 +94,24 @@ async function menuLabels(surface: Element) {
   return result;
 }
 const local = { kind: "local", path: "/tmp/a.bin" };
-const remote = { kind: "remote", path: "/home/test/a.bin", fileSessionId: "file-session", session: { name: "主机", user: "u", host: "h", port: 22 } };
-const job = (transferId: string, state: string, extra: Record<string, unknown> = {}) => ({ transferId, batchId: undefined, state, source: local, target: remote, directory: false, bytes: 5, total: 10, bytesPerSecond: 3, ...extra });
+const remote = {
+  kind: "remote",
+  path: "/home/test/a.bin",
+  fileSessionId: "file-session",
+  session: { name: "主机", user: "u", host: "h", port: 22 },
+};
+const job = (transferId: string, state: string, extra: Record<string, unknown> = {}) => ({
+  transferId,
+  batchId: undefined,
+  state,
+  source: local,
+  target: remote,
+  directory: false,
+  bytes: 5,
+  total: 10,
+  bytesPerSecond: 3,
+  ...extra,
+});
 
 test("传输中心：状态筛选胶囊只显示对应任务，行末只有一个主操作，其余动作在溢出菜单", async () => {
   data.set("ssh.transfers.list", {
@@ -95,15 +119,36 @@ test("传输中心：状态筛选胶囊只显示对应任务，行末只有一�
     liveLimit: 8,
     parallel: 2,
     batches: [],
-    jobs: [job("running", "running"), job("paused", "paused"), job("waiting", "waiting"), job("failed", "failed", { message: "远端连接中断", errorCode: "IO" }), job("uncertain", "uncertain"), job("done", "completed", { bytes: 10 })],
+    jobs: [
+      job("running", "running"),
+      job("paused", "paused"),
+      job("waiting", "waiting"),
+      job("failed", "failed", { message: "远端连接中断", errorCode: "IO" }),
+      job("uncertain", "uncertain"),
+      job("done", "completed", { bytes: 10 }),
+    ],
   });
   await render(<TransferCenter onOrigin={() => {}} />);
   const center = container.querySelector("[data-testid='ssh-transfer-center']")!;
   expect(center.querySelector("details")).toBeNull();
-  expect(names(center.querySelectorAll("[role='tablist'][aria-label='传输状态'] [role='tab']")).map((text) => text?.trim())).toEqual(["全部", "进行中", "已完成", "失败"]);
+  expect(
+    names(center.querySelectorAll("[role='tablist'][aria-label='传输状态'] [role='tab']")).map((text) => text?.trim()),
+  ).toEqual(["全部", "进行中", "已完成", "失败"]);
   const row = (id: string) => center.querySelector(`[data-testid='ssh-transfer-row'][data-transfer-id='${id}']`)!;
-  const mainActions = Object.fromEntries(["running", "paused", "waiting", "failed", "uncertain", "done"].map((id) => [id, [...row(id).querySelectorAll(":scope > button:not([aria-haspopup])")].map((button) => button.textContent)]));
-  expect(mainActions).toEqual({ running: ["暂停"], paused: ["继续"], waiting: ["处理冲突"], failed: ["重试原任务"], uncertain: ["重查提交结果"], done: [] });
+  const mainActions = Object.fromEntries(
+    ["running", "paused", "waiting", "failed", "uncertain", "done"].map((id) => [
+      id,
+      [...row(id).querySelectorAll(":scope > button:not([aria-haspopup])")].map((button) => button.textContent),
+    ]),
+  );
+  expect(mainActions).toEqual({
+    running: ["暂停"],
+    paused: ["继续"],
+    waiting: ["处理冲突"],
+    failed: ["重试原任务"],
+    uncertain: ["重查提交结果"],
+    done: [],
+  });
   expect(await menuLabels(row("running"))).toEqual(["传输详情", "返回原文件会话", "取消传输"]);
   expect(await menuLabels(row("done"))).toEqual(["传输详情", "返回原文件会话"]);
 
@@ -115,9 +160,17 @@ test("传输中心：状态筛选胶囊只显示对应任务，行末只有一�
   expect(call).toHaveBeenCalledWith("ssh.transfers.retry", { transferId: "failed" }, { write: true });
 
   await click([...center.querySelectorAll("[role='tab']")].find((tab) => tab.textContent?.trim() === "失败"));
-  expect([...center.querySelectorAll("[data-testid='ssh-transfer-row']")].map((node) => node.getAttribute("data-transfer-id"))).toEqual(["failed"]);
+  expect(
+    [...center.querySelectorAll("[data-testid='ssh-transfer-row']")].map((node) =>
+      node.getAttribute("data-transfer-id"),
+    ),
+  ).toEqual(["failed"]);
   await click([...center.querySelectorAll("[role='tab']")].find((tab) => tab.textContent?.trim() === "已完成"));
-  expect([...center.querySelectorAll("[data-testid='ssh-transfer-row']")].map((node) => node.getAttribute("data-transfer-id"))).toEqual(["done"]);
+  expect(
+    [...center.querySelectorAll("[data-testid='ssh-transfer-row']")].map((node) =>
+      node.getAttribute("data-transfer-id"),
+    ),
+  ).toEqual(["done"]);
 });
 
 test("传输分类共用拖动进度，失败批次只链接到当前明细", async () => {
@@ -125,7 +178,11 @@ test("传输分类共用拖动进度，失败批次只链接到当前明细", as
     canQueue: true,
     liveLimit: 8,
     parallel: 2,
-    jobs: [job("failed", "failed", { batchId: "mixed", source: { ...local, path: "/tmp/失败项" } }), job("done", "completed", { batchId: "mixed" }), job("other", "completed", { batchId: "other" })],
+    jobs: [
+      job("failed", "failed", { batchId: "mixed", source: { ...local, path: "/tmp/失败项" } }),
+      job("done", "completed", { batchId: "mixed" }),
+      job("other", "completed", { batchId: "other" }),
+    ],
     batches: [
       { batchId: "mixed", state: "partial", source: local, target: remote, children: ["failed", "done"] },
       { batchId: "other", state: "completed", source: local, target: remote, children: ["other"] },
@@ -142,7 +199,11 @@ test("传输分类共用拖动进度，失败批次只链接到当前明细", as
   await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
   await click(bar.querySelector('[data-value="failed"]'));
   const panel = container.querySelector('[role="tabpanel"]:not([inert])')!;
-  expect([...panel.querySelectorAll<HTMLElement>('[data-testid="ssh-transfer-batch"]')].map((batch) => batch.dataset.batchId)).toEqual(["mixed"]);
+  expect(
+    [...panel.querySelectorAll<HTMLElement>('[data-testid="ssh-transfer-batch"]')].map(
+      (batch) => batch.dataset.batchId,
+    ),
+  ).toEqual(["mixed"]);
   const children = panel.querySelectorAll<HTMLButtonElement>(".ssh-transfer-batch li button");
   expect(children).toHaveLength(1);
   expect(children[0]!.textContent).toContain("失败项");
@@ -152,13 +213,25 @@ test("传输分类共用拖动进度，失败批次只链接到当前明细", as
 });
 
 const host = { id: "host", name: "回环", host: "127.0.0.1", port: 22, user: "fixture" };
-const rule = { id: "rule", name: "预览", hostId: "host", mode: "local", relay: "ssh", listenPort: 43190, target: { host: "127.0.0.1", port: 5173 }, revision: 3, resume: true, boundTarget: true };
+const rule = {
+  id: "rule",
+  name: "预览",
+  hostId: "host",
+  mode: "local",
+  relay: "ssh",
+  listenPort: 43190,
+  target: { host: "127.0.0.1", port: 5173 },
+  revision: 3,
+  resume: true,
+  boundTarget: true,
+};
 
 test("新建转发：遮罩和 Esc 保留草稿，保存成功后清空", async () => {
   data.set("ssh.forwarding.rules.list", []);
   data.set("ssh.forwarding.runs.list", []);
   await render(<ForwardingPanel hosts={[host] as never} onReview={() => {}} />);
-  const button = (label: string) => [...container.querySelectorAll("button")].find((node) => node.textContent?.trim() === label)!;
+  const button = (label: string) =>
+    [...container.querySelectorAll("button")].find((node) => node.textContent?.trim() === label)!;
   const dialog = () => container.querySelector<HTMLDialogElement>("dialog[open]")!;
   const input = (name: string) => dialog().querySelector<HTMLInputElement>(`[name="${name}"]`)!;
   const open = () => click(button("新建规则"));
@@ -174,7 +247,11 @@ test("新建转发：遮罩和 Esc 保留草稿，保存成功后清空", async 
   expect(call).not.toHaveBeenCalled();
   await open();
   await click(button("保存规则"));
-  expect(call).toHaveBeenCalledWith("ssh.forwarding.rules.save", expect.objectContaining({ name: "开发转发", target: { host: "127.0.0.1", port: 8088 } }), { write: true });
+  expect(call).toHaveBeenCalledWith(
+    "ssh.forwarding.rules.save",
+    expect.objectContaining({ name: "开发转发", target: { host: "127.0.0.1", port: 8088 } }),
+    { write: true },
+  );
   await open();
   expect(input("name").value).toBe("");
 });
@@ -197,7 +274,19 @@ test("端口转发：每条规则一个启停开关，自动端口、计划、�
 
 test("端口转发：监听中的规则开关为开，切换即停止；等待核对指纹时菜单给出核对入口；端口被占用时可改用自动端口", async () => {
   data.set("ssh.forwarding.rules.list", [rule]);
-  data.set("ssh.forwarding.runs.list", [{ id: "run", ruleId: "rule", revision: 3, state: "waiting", accepted: 0, active: 0, uploaded: 0, downloaded: 0, prompt: { promptId: "prompt" } }]);
+  data.set("ssh.forwarding.runs.list", [
+    {
+      id: "run",
+      ruleId: "rule",
+      revision: 3,
+      state: "waiting",
+      accepted: 0,
+      active: 0,
+      uploaded: 0,
+      downloaded: 0,
+      prompt: { promptId: "prompt" },
+    },
+  ]);
   await render(<ForwardingPanel hosts={[host] as never} onReview={() => {}} />);
   let row = container.querySelector("[data-testid='ssh-forward-rule']")!;
   expect(row.querySelector("[role='switch']")?.getAttribute("aria-checked")).toBe("true");
@@ -206,7 +295,19 @@ test("端口转发：监听中的规则开关为开，切换即停止；等待�
   await click(row.querySelector("[role='switch']"));
   expect(call).toHaveBeenCalledWith("ssh.forwarding.runs.stop", { id: "rule", expectedRevision: 3 }, { write: true });
 
-  data.set("ssh.forwarding.runs.list", [{ id: "run", ruleId: "rule", revision: 3, state: "failed", message: "端口 43190 已被占用", accepted: 0, active: 0, uploaded: 0, downloaded: 0 }]);
+  data.set("ssh.forwarding.runs.list", [
+    {
+      id: "run",
+      ruleId: "rule",
+      revision: 3,
+      state: "failed",
+      message: "端口 43190 已被占用",
+      accepted: 0,
+      active: 0,
+      uploaded: 0,
+      downloaded: 0,
+    },
+  ]);
   await render(<ForwardingPanel hosts={[host] as never} onReview={() => {}} />);
   row = container.querySelector("[data-testid='ssh-forward-rule']")!;
   expect(row.querySelector("[role='switch']")?.getAttribute("aria-checked")).toBe("false");
@@ -215,7 +316,10 @@ test("端口转发：监听中的规则开关为开，切换即停止；等待�
 
 test("配置管理权包含截止日，失效时间按资料库时区跨年显示", async () => {
   const grant = { subject: "cli", expiresOn: "2026-12-31" };
-  data.set("gateway.get", { mcp: { enabled: false }, toolAccess: { state: "ready", revision: 7, resources: { "ssh.management": [grant] } } });
+  data.set("gateway.get", {
+    mcp: { enabled: false },
+    toolAccess: { state: "ready", revision: 7, resources: { "ssh.management": [grant] } },
+  });
   await render(<Authorizations hosts={[]} />);
   expect(container.textContent).toContain("2027年1月1日 08:00");
   expect(container.textContent).not.toMatch(/UTC|AM|PM/);
@@ -223,9 +327,23 @@ test("配置管理权包含截止日，失效时间按资料库时区跨年显�
 });
 
 test("SSH 共享工具：能力目录、客户端配置、网关活动分段切换，配置示例不含令牌", async () => {
-  data.set("gateway.get", { mcp: { enabled: true, url: "http://127.0.0.1:1/mcp" }, toolAccess: { state: "ready", revision: 7 } });
-  data.set("capabilities.list", [{ name: "ssh.hosts.list", plugin: "ssh", title: "主机列表", availability: "active", exposable: true, exposed: true }]);
-  data.set("gateway.audit.list", [{ at: "2026-12-01T00:00:00.000Z", entry: "mcp", capability: "ssh.hosts.list", code: "ok" }]);
+  data.set("gateway.get", {
+    mcp: { enabled: true, url: "http://127.0.0.1:1/mcp" },
+    toolAccess: { state: "ready", revision: 7 },
+  });
+  data.set("capabilities.list", [
+    {
+      name: "ssh.hosts.list",
+      plugin: "ssh",
+      title: "主机列表",
+      availability: "active",
+      exposable: true,
+      exposed: true,
+    },
+  ]);
+  data.set("gateway.audit.list", [
+    { at: "2026-12-01T00:00:00.000Z", entry: "mcp", capability: "ssh.hosts.list", code: "ok" },
+  ]);
   await render(<SshSharedTools />);
   const section = container.querySelector("[data-testid='ssh-shared-tools']")!;
   expect(section.querySelector("details")).toBeNull();
@@ -269,18 +387,42 @@ test("资源监控：分段周期、指标卡与详细采样弹层；暂停、�
   };
   call.mockImplementation(async (capability: string) => (capability === "ssh.monitor.session.open" ? session : {}));
   data.set("ssh.monitor.session.get", session);
-  await render(<MonitorSidebar hostId="host" shellId="shell" name="终端" shown dock="right" onDock={() => {}} onClose={() => {}} />);
+  await render(
+    <MonitorSidebar
+      hostId="host"
+      shellId="shell"
+      name="终端"
+      shown
+      dock="right"
+      onDock={() => {}}
+      onClose={() => {}}
+    />,
+  );
   const side = container.querySelector("[data-testid='ssh-monitor-sidebar']")!;
   expect(side.querySelector("details")).toBeNull();
   const periods = [...side.querySelectorAll("[role='tablist'][aria-label='采样周期'] [role='tab']")];
   expect(names(periods).map((text) => text?.trim())).toEqual(["1 秒", "2 秒", "5 秒"]);
   expect(periods[1]?.getAttribute("aria-selected")).toBe("true");
   expect(side.querySelector("[role='status']")?.textContent).toBe("正在采样 · Linux");
-  expect(names(side.querySelectorAll("article[aria-label] > strong"))).toEqual(["18.5%", "6.0 GiB / 32.0 GiB", "63%", "↓2.0 KiB/秒 ↑512 字节/秒"]);
-  expect([...side.querySelectorAll("article[aria-label]")].map((card) => card.getAttribute("aria-label"))).toEqual(["CPU", "内存", "磁盘", "网络"]);
+  expect(names(side.querySelectorAll("article[aria-label] > strong"))).toEqual([
+    "18.5%",
+    "6.0 GiB / 32.0 GiB",
+    "63%",
+    "↓2.0 KiB/秒 ↑512 字节/秒",
+  ]);
+  expect([...side.querySelectorAll("article[aria-label]")].map((card) => card.getAttribute("aria-label"))).toEqual([
+    "CPU",
+    "内存",
+    "磁盘",
+    "网络",
+  ]);
   expect(await menuLabels(side)).toEqual(["停靠在左侧", "停靠在右侧", "暂停", "监控 sudo", "服务器工具", "关闭监控"]);
   await click(periods[2]);
-  expect(call).toHaveBeenCalledWith("ssh.monitor.session.change", { action: "interval", interval: 5, id: "monitor" }, { write: true });
+  expect(call).toHaveBeenCalledWith(
+    "ssh.monitor.session.change",
+    { action: "interval", interval: 5, id: "monitor" },
+    { write: true },
+  );
   await click([...side.querySelectorAll("button")].find((button) => button.textContent === "详细采样"));
   const detail = side.querySelector("dialog")!;
   expect(detail.textContent).toContain("CPU 核心与网络接口");
@@ -290,7 +432,11 @@ test("资源监控：分段周期、指标卡与详细采样弹层；暂停、�
 });
 
 test("资源监控：连接抽屉里的监控页签是固定页签，菜单没有停靠与关闭监控", async () => {
-  const session = { id: "monitor", interval: 2, host: { state: "running", platform: "linux", interval: 2, subscribers: 1, latest: undefined, history: [] } };
+  const session = {
+    id: "monitor",
+    interval: 2,
+    host: { state: "running", platform: "linux", interval: 2, subscribers: 1, latest: undefined, history: [] },
+  };
   call.mockImplementation(async (capability: string) => (capability === "ssh.monitor.session.open" ? session : {}));
   data.set("ssh.monitor.session.get", session);
   await render(<MonitorSidebar hostId="host" shellId="shell" name="终端" shown />);

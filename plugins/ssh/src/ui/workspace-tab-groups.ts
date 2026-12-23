@@ -11,8 +11,15 @@ function normalizedHost(host: string) {
     .toLowerCase();
 }
 
-export function groupWorkspaceTabs(panes: readonly WorkspaceRunPane[], connections: readonly ConnectionStatus[]): TabGroup[] {
-  const routes = new Map(connections.filter(({ state, source }) => state === "connected" && source !== "external").map(({ hostId, route }) => [hostId, route]));
+export function groupWorkspaceTabs(
+  panes: readonly WorkspaceRunPane[],
+  connections: readonly ConnectionStatus[],
+): TabGroup[] {
+  const routes = new Map(
+    connections
+      .filter(({ state, source }) => state === "connected" && source !== "external")
+      .map(({ hostId, route }) => [hostId, route]),
+  );
   const groups = new Map<string, TabGroup>();
   for (const pane of panes) {
     const route = pane.phase === "ready" && pane.sessionId ? routes.get(pane.hostId) : undefined;
