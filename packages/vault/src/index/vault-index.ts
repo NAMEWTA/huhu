@@ -1,8 +1,19 @@
 import { createHash } from "node:crypto";
-import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readSync, type BigIntStats } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  realpathSync,
+  readSync,
+  type BigIntStats,
+} from "node:fs";
 import path from "node:path";
 import { errors, HuhuError, KINDS } from "@huhu/contracts";
 import { parseFrontmatter } from "../semantic/frontmatter.js";
+import { normalizeRelPath } from "../paths.js";
 import { isIgnored, takeSnapshot } from "../watch/snapshot.js";
 import { folderNoteDir, folderNoteLinkTargets } from "../markdown/folder-note.js";
 import { parseWikiLinks, type WikiLink } from "./links.js";
@@ -26,13 +37,23 @@ export interface SearchAccess {
 const regular = (info: BigIntStats) => info.isFile() && info.nlink === 1n;
 const sourceDigest = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 
+// 沿用库路径守卫的规范化和真实路径规则。即使链接仍在库内，也不能换到另一个逻辑目录。
+function sameDirectory(root: string, dir: string) {
+  const actual = realpathSync.native(path.join(root, dir));
+  return path.relative(path.join(realpathSync.native(root), dir), actual) === "";
+}
+
 /** 只接受同一文件完整读出的原字节。内容增长超限时仅允许当前路径的元数据行。 */
-function readIndexBytes(abs: string, expected: BigIntStats) {
+function readIndexBytes(root: string, rel: string, expected: BigIntStats) {
+  const dir = path.posix.dirname(rel);
+  if (normalizeRelPath(rel) !== rel || !sameDirectory(root, dir)) return;
+  const abs = path.join(root, rel);
   const fd = openSync(abs, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
     const stat = fstatSync(fd, { bigint: true });
     const key = searchFileKey(expected);
-    if (!regular(stat) || searchFileKey(stat) !== key || stat.size > MAX_INDEX_BYTES) return;
+    if (!regular(stat) || searchFileKey(stat) !== key || stat.size > MAX_INDEX_BYTES || !sameDirectory(root, dir))
+      return;
     const bytes = Buffer.allocUnsafe(Number(stat.size) + 1);
     let length = 0;
     while (length < bytes.length) {
@@ -42,7 +63,13 @@ function readIndexBytes(abs: string, expected: BigIntStats) {
     }
     const after = fstatSync(fd, { bigint: true });
     const current = lstatSync(abs, { bigint: true });
-    if (!regular(after) || !regular(current) || searchFileKey(after) !== searchFileKey(current)) return;
+    if (
+      !sameDirectory(root, dir) ||
+      !regular(after) ||
+      !regular(current) ||
+      searchFileKey(after) !== searchFileKey(current)
+    )
+      return;
     if (current.size > MAX_INDEX_BYTES) return { kind: "oversize" as const, fileKey: searchFileKey(current) };
     if (length !== Number(stat.size) || searchFileKey(current) !== key) return;
     const data = bytes.subarray(0, length);
@@ -323,7 +350,7 @@ export class VaultIndex {
       source =
         stat.size > MAX_INDEX_BYTES
           ? { kind: "oversize", fileKey: searchFileKey(stat) }
-          : readIndexBytes(path.join(this.root, rel), stat);
+          : readIndexBytes(this.root, rel, stat);
     } catch {
       return false;
     }
@@ -417,9 +444,10 @@ export class VaultIndex {
   /** undefined 表示路径不存在，null 表示无法核实。lstat 排除文件符号链接。 */
   private statPath(rel: string): BigIntStats | null | undefined {
     try {
+      if (normalizeRelPath(rel) !== rel || !sameDirectory(this.root, path.posix.dirname(rel))) return null;
       return lstatSync(path.join(this.root, rel), { bigint: true, throwIfNoEntry: false });
-    } catch {
-      return null;
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code === "ENOENT" ? undefined : null;
     }
   }
 
@@ -533,7 +561,7 @@ export class VaultIndex {
         this.removePath(p, removed);
         continue;
       }
-      const missing = this.firstMissingPrefix(p, directoryNames);
+      const missing = stat === null ? null : this.firstMissingPrefix(p, directoryNames);
       if (missing && this.tree.get(missing)?.type === "dir") removedDirs.add(missing);
       if (missing === undefined && stat?.isFile()) {
         if (!this.updatePath(p, stat)) {
@@ -569,7 +597,7 @@ export class VaultIndex {
       let names = directoryNames.get(dir);
       if (names === undefined) {
         try {
-          names = new Set(readdirSync(path.join(this.root, dir)));
+          names = sameDirectory(this.root, dir) ? new Set(readdirSync(path.join(this.root, dir))) : null;
         } catch {
           names = null;
         }
@@ -615,7 +643,7 @@ export class VaultIndex {
       stat.ctimeNs % 1000000n !== 0n;
     if (!dynamic && strong && searchFileKey(stat) === source.fileKey) return true;
     try {
-      const current = readIndexBytes(path.join(this.root, relative), stat);
+      const current = readIndexBytes(this.root, relative, stat);
       return current?.kind === "text" && current.sha256 === source.sha256;
     } catch {
       return false;

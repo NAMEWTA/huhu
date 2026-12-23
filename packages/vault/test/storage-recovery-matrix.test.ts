@@ -832,3 +832,43 @@ test("重开首建前刷新存活文件，先清未对账旧行再保留后续�
     await index.close();
   }
 });
+
+test.each(["build", "watch", "refresh"])("S4 %s 快照后祖先目录改为库外链接，禁止读取或保存库外正文", async (mode) => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-parent-swap-"));
+  const root = path.join(dir.path, "vault");
+  const parent = path.join(root, "group");
+  const saved = path.join(dir.path, "original");
+  const outside = path.join(dir.path, "outside");
+  const rel = "group/nested/same.md";
+  const abs = path.join(root, rel);
+  for (const base of [parent, outside]) mkdirSync(path.join(base, "nested"), { recursive: true });
+  writeFileSync(abs, "insideword");
+  writeFileSync(path.join(outside, "nested", "same.md"), "# outsidetitle\noutsideword");
+  const index = new VaultIndex(root, new VaultFiles(root));
+  try {
+    const building = index.build();
+    if (mode !== "build") {
+      expect(await building).toBe(true);
+      expect(persisted(root)).toEqual([rel]);
+    }
+    renameSync(parent, saved);
+    symlinkSync(outside, parent, process.platform === "win32" ? "junction" : "dir");
+    vi.mocked(openSync).mockClear();
+    if (mode === "build") expect(await building).toBe(true);
+    else if (mode === "watch") index.applyChanges([{ change: "modified", path: rel }]);
+    else expect(index.refreshPaths([rel])).toEqual(new Set([rel]));
+    expect(vi.mocked(openSync).mock.calls.filter(([file]) => file === abs)).toEqual([]);
+    expect(index.query("outsideword").hits).toEqual([]);
+    expect(index.query("outsidetitle").hits).toEqual([]);
+    expect(index.query("insideword").hits).toEqual([]);
+    expect(index.counts().notes).toBe(0);
+    expect(persisted(root)).toEqual([]);
+    rmSync(parent);
+    renameSync(saved, parent);
+    expect(await index.reindex()).toBe(true);
+    expect(index.query("insideword").hits).toHaveLength(1);
+    expect(persisted(root)).toEqual([rel]);
+  } finally {
+    await index.close();
+  }
+});
