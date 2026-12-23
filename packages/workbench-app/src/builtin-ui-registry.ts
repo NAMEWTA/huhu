@@ -49,7 +49,13 @@ export function builtinUiModule<T>(
   select: (source: T) => Contributions,
 ): BuiltinUiModuleEntry {
   const { id, packageName, keepAlive } = meta;
-  const contributions = select(initial);
+  const selected = select(initial);
+  const contributions = {
+    ...selected,
+    ...(selected.modules && {
+      modules: selected.modules.map((module) => (module.id === id ? { ...module, keepAlive } : module)),
+    }),
+  };
   const title = contributions.modules?.find((module) => module.id === id)?.title ?? id;
   return {
     id,

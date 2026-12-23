@@ -2,7 +2,7 @@
 import { appearanceController, MOTION_TOKENS } from "@huhu/ui";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
-import { act, useState, type ReactNode } from "react";
+import { act, useLayoutEffect, useEffect, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   AppShell,
@@ -10,6 +10,7 @@ import {
   createUiStore,
   EngineProvider,
   registerModuleLeaveGuard,
+  registerDirtyDoc,
   type AppShellProps,
   type ModuleContribution,
   type ModuleProps,
@@ -465,6 +466,154 @@ test("切换 Vault 或引擎离开就绪状态立即释放已保留的任务", a
   expect(tasksInput()).toBeNull();
 });
 
+test("四槽按最近使用淘汰，避开受保护槽和独立终端，未访问标签不占槽", async () => {
+  const saved = vi.fn(() => true);
+  function Pinned({ registerProtection }: ModuleProps) {
+    useLayoutEffect(() => registerProtection?.({ isProtected: () => true, save: saved }), [registerProtection]);
+    return <input aria-label="受保护" />;
+  }
+  registry.register({
+    modules: [
+      { ...module("pinned", "草稿", 6), component: Pinned },
+      module("ssh", "SSH", 7),
+      module("homecli", "HomeCLI", 8),
+    ],
+  });
+  await mount();
+  for (const label of ["草稿", "任务", "知识库", "SSH", "HomeCLI", "首页"]) await click(rail(label));
+  const retained = host.querySelector('[aria-label="受保护"]');
+  const terminals = [...host.querySelectorAll('[data-pane="ssh"],[data-pane="homecli"]')];
+  expect(terminals).toHaveLength(2);
+  await click(rail("邮件"));
+  expect(panes()).toEqual({
+    pinned: "hidden",
+    home: "hidden",
+    notes: "hidden",
+    mail: "active",
+    ssh: "hidden",
+    homecli: "hidden",
+  });
+  expect(surface().querySelectorAll('[aria-hidden="true"][inert][data-layer="hidden"]')).toHaveLength(5);
+  expect(ui.getState().openTabs).toContain("tasks");
+  await click(tab("任务"));
+  expect(panes().notes).toBeUndefined();
+  expect(panes().tasks).toBe("active");
+  expect(Object.keys(panes())).toHaveLength(6);
+  expect(retained?.isConnected).toBe(true);
+  expect(terminals.every((el) => el.isConnected)).toBe(true);
+  expect(saved).not.toHaveBeenCalled();
+});
+
+test("四槽全受保护先走守卫，取消和 Esc 还焦；保存失败不丢页，成功只释放所选槽", async () => {
+  const save = vi.fn(() => false);
+  const discard = vi.fn(() => true);
+  function Protected({ registerProtection }: ModuleProps) {
+    useLayoutEffect(() => registerProtection?.({ isProtected: () => true, save, discard }), [registerProtection]);
+    return <input aria-label="未保存" />;
+  }
+  registry.register({
+    modules: ["mcp", "乙", "丙", "丁"].map((id, i) => ({
+      ...module(id, id, i + 10),
+      keepAlive: "lru",
+      component: Protected,
+    })),
+  });
+  await mount();
+  for (const name of ["mcp", "乙", "丙", "丁"]) await click(rail(name));
+  const trigger = rail("任务");
+  const prompt = () => host.querySelector<HTMLDialogElement>('[data-testid="keepalive-settle"]');
+  const button = (label: string) => [...prompt()!.querySelectorAll("button")].find((b) => b.textContent === label)!;
+  const release = registerModuleLeaveGuard(ui, "丁", () => false);
+  await click(trigger);
+  expect(prompt()).toBeNull();
+  release();
+  for (const mode of ["取消", "Esc", "保存"]) {
+    await act(async () => trigger.focus());
+    await click(trigger);
+    await settle();
+    expect(prompt()?.open).toBe(true);
+    expect(document.activeElement).toBe(button("取消"));
+    expect(panes()).toEqual({ mcp: "hidden", 乙: "hidden", 丙: "hidden", 丁: "active" });
+    expect(ui.getState().openTabs).not.toContain("tasks");
+    if (mode === "取消") await click(button("取消"));
+    if (mode === "Esc")
+      await act(async () => {
+        prompt()!.dispatchEvent(new Event("cancel", { cancelable: true }));
+      });
+    if (mode === "保存") {
+      await click(button("保存并释放乙"));
+      expect(prompt()?.querySelector('[role="alert"]')).toBeTruthy();
+      expect(Object.keys(panes())).toHaveLength(4);
+      save.mockReturnValue(true);
+      await click(button("保存并释放乙"));
+    }
+    await settle();
+    expect(prompt()).toBeNull();
+    if (mode !== "保存") {
+      expect(ui.getState().activeModule).toBe("丁");
+      expect(document.activeElement).toBe(trigger);
+    }
+  }
+  expect(panes()).toEqual({ mcp: "hidden", 丙: "hidden", 丁: "hidden", tasks: "active" });
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(discard).not.toHaveBeenCalled();
+  await click(rail("乙"));
+  await click(trigger);
+  await settle();
+  await click(button("放弃更改并释放mcp"));
+  await settle();
+  expect(discard).toHaveBeenCalledTimes(1);
+  expect(panes()).toEqual({ 乙: "hidden", 丙: "hidden", 丁: "hidden", tasks: "active" });
+});
+
+test("第五页会等待编辑器交付，跳过尚有草稿的知识库，不自动保存或丢弃", async () => {
+  ui = createUiStore({ activeModule: "notes", openTabs: ["notes"] });
+  await mount();
+  const save = vi.fn(async () => true);
+  const unregister = registerDirtyDoc({
+    label: "笔记.md",
+    drain: async () => {},
+    isDirty: () => true,
+    save,
+    keepDraft: async () => {},
+  });
+  try {
+    for (const label of ["邮件", "首页", "设置", "任务"]) await click(rail(label));
+    expect(panes()).toEqual({ notes: "hidden", home: "hidden", settings: "hidden", tasks: "active" });
+    expect(save).not.toHaveBeenCalled();
+  } finally {
+    unregister();
+  }
+});
+
+test("隐藏的 MCP 页释放轮询，重新进入恢复，未订阅的面板开关不重绘模块", async () => {
+  const render = vi.fn(),
+    poll = vi.fn();
+  function Poll() {
+    render();
+    useEffect(() => {
+      poll(true);
+      return () => {
+        poll(false);
+      };
+    }, []);
+    return null;
+  }
+  registry.register({ modules: [{ ...module("mcp", "轮询", 7), keepAlive: "lru", component: Poll }] });
+  await mount();
+  await click(rail("轮询"));
+  const count = render.mock.calls.length;
+  await act(async () => {
+    ui.getState().setDetailOpen(true);
+    ui.getState().setSection("unrelated", "b");
+  });
+  expect(render).toHaveBeenCalledTimes(count);
+  await click(rail("首页"));
+  expect(poll.mock.calls).toEqual([[true], [false]]);
+  await click(rail("轮询"));
+  expect(poll.mock.calls).toEqual([[true], [false], [true]]);
+});
+
 test("侧栏拖动预览与保存分开，捕获中断或进入窄屏不保存", async () => {
   const media = Object.assign(new EventTarget(), { matches: false });
   vi.stubGlobal("matchMedia", (query: string) =>
@@ -543,11 +692,11 @@ test("功能栏、键盘和命令切换时原地显示目标，重选仍切换�
     rail("首页").focus();
     rail("首页").click();
   });
-  expect(panes()).toEqual({ home: "active" });
+  expect(panes()).toEqual({ home: "active", mail: "hidden" });
   const opened = vi.fn();
   await act(async () => void ui.getState().openModule("tasks", { onOpen: opened }));
   expect(opened).toHaveBeenCalledTimes(1);
-  expect(panes()).toEqual({ home: "hidden", tasks: "active" });
+  expect(panes()).toEqual({ home: "hidden", tasks: "active", mail: "hidden" });
   expect(animations.filter(({ target }) => target.hasAttribute("data-pane"))).toHaveLength(0);
 });
 
@@ -579,7 +728,7 @@ test("退出守卫拒绝时不发生任何转场；Notes 在首页与设置后�
   animations.length = 0;
   await click(rail("邮件"));
   expect(ui.getState().activeModule).toBe("home");
-  expect(panes()).toEqual({ notes: "hidden", home: "active" });
+  expect(panes()).toEqual({ notes: "hidden", home: "active", settings: "hidden" });
   expect(animations).toHaveLength(0);
 });
 

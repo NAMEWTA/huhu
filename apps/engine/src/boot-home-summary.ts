@@ -78,6 +78,7 @@ export function registerHomeSummary(
       });
     },
   });
+  const availability = z.enum(["ok", "disabled", "denied", "unavailable"]);
   registry.register(
     defineCapability({
       name: "home.summary",
@@ -93,32 +94,61 @@ export function registerHomeSummary(
         notes: z.number(),
         plansEnabled: z.number(),
         recentNotes: z.array(RecentNote),
+        status: z.object({
+          tasksOpen: availability,
+          tasksToday: availability,
+          notes: availability,
+          plansEnabled: availability,
+          recentNotes: availability,
+        }),
         enabled: z.object({ tasks: z.boolean(), notes: z.boolean(), automations: z.boolean(), homecli: z.boolean() }),
       }),
       handler: async (hc) => {
-        const ask = async <T>(cap: string, input: unknown, fallback: T): Promise<T> => {
-          if (!plugins.isEnabled(cap.split(".")[0]!)) return fallback; // 对应插件停用：该卡片为空，不报错
+        const ask = async <T>(
+          cap: string,
+          input: unknown,
+        ): Promise<{ status: z.infer<typeof availability>; data?: T }> => {
+          if (!plugins.isEnabled(cap.split(".")[0]!)) return { status: "disabled" } as const;
           const r = await callHomeDependency(hc, cap, input);
-          return r?.ok ? (r.data as T) : fallback;
+          if (r?.ok) return { status: "ok", data: r.data as T } as const;
+          if (r && ["PERMISSION_DENIED", "CAPABILITY_NOT_EXPOSED"].includes(r.error.code))
+            return { status: "denied" } as const;
+          return { status: "unavailable" } as const;
         };
-        const open = await ask<{ id: string }[]>("tasks.list", { status: ["open"] }, []);
-        const today = await ask<{ id: string }[]>("tasks.list", { category: "today", status: ["open"] }, []);
-        const notesList = await ask<{ path: string; title: string }[]>("notes.list", { filter: "all" }, []);
-        const plans = await ask("automations.plans.summary", {}, { enabled: 0 });
+        const [open, today, list, plans] = await Promise.all([
+          ask<{ id: string }[]>("tasks.list", { status: ["open"] }),
+          ask<{ id: string }[]>("tasks.list", { category: "today", status: ["open"] }),
+          ask<{ path: string; title: string }[]>("notes.list", { filter: "all" }),
+          ask<{ enabled: number }>("automations.plans.summary", {}),
+        ]);
+        let snippets: z.infer<typeof availability> = list.status;
+        const recent = await recentNotes(list.data ?? [], async (relative) => {
+          const note = await ask<{ text: string }>("notes.read", { path: relative });
+          if (!note.data && snippets !== "denied") snippets = note.status;
+          return note.data?.text ?? "";
+        });
+        hc.assertCapabilityCurrent?.();
+        const tasks = plugins.isEnabled("tasks");
+        const notes = plugins.isEnabled("notes");
+        const automations = plugins.isEnabled("automations");
         return {
           vault: { id: vault.id, name: vault.info.name },
-          tasksToday: today.length,
-          tasksOpen: open.length,
-          notes: notesList.length,
-          plansEnabled: plans.enabled,
-          recentNotes: await recentNotes(
-            notesList,
-            async (relative) => (await ask("notes.read", { path: relative }, { text: "" })).text,
-          ),
+          tasksToday: today.data && tasks ? today.data.length : 0,
+          tasksOpen: open.data && tasks ? open.data.length : 0,
+          notes: list.data && notes ? list.data.length : 0,
+          plansEnabled: plans.data && automations ? plans.data.enabled : 0,
+          recentNotes: notes ? recent : [],
+          status: {
+            tasksOpen: tasks ? open.status : "disabled",
+            tasksToday: tasks ? today.status : "disabled",
+            notes: notes ? list.status : "disabled",
+            plansEnabled: automations ? plans.status : "disabled",
+            recentNotes: notes ? snippets : "disabled",
+          },
           enabled: {
-            tasks: plugins.isEnabled("tasks"),
-            notes: plugins.isEnabled("notes"),
-            automations: plugins.isEnabled("automations"),
+            tasks: tasks && open.status === "ok",
+            notes: notes && list.status === "ok",
+            automations: automations && plans.status === "ok",
             homecli: plugins.isEnabled("homecli"),
           },
         };

@@ -50,6 +50,24 @@ function readTabLayout(): TabLayout {
   }
 }
 
+export interface PageChange {
+  target: string | null;
+  tabs: readonly string[];
+  trigger: HTMLElement | null;
+  current(): boolean;
+  commit(): boolean;
+}
+type Admission = (change: PageChange) => boolean | Promise<boolean>;
+const admissions = new WeakMap<StoreApi<UiState>, Admission>();
+
+/** All navigation paths, including Back and closing the active tab, pass here after the leave guard. */
+export function registerPageAdmission(ui: StoreApi<UiState>, admit: Admission) {
+  admissions.set(ui, admit);
+  return () => {
+    if (admissions.get(ui) === admit) admissions.delete(ui);
+  };
+}
+
 const leaveGuards = new WeakMap<StoreApi<UiState>, Map<string, ExitParticipant>>();
 
 export function registerModuleLeaveGuard(store: StoreApi<UiState>, module: string, guard: ExitParticipant): () => void {
@@ -69,11 +87,30 @@ export function createUiStore(
   initial: Partial<UiPersisted> = {},
   onPersist?: (s: UiPersisted) => void,
 ): StoreApi<UiState> {
-  const leave = (from: string | null, action: () => void, isCurrent?: () => boolean) => {
-    const proceed = (allowed: boolean) => {
-      if (!allowed || store.getState().activeModule !== from || isCurrent?.() === false) return false;
+  const leave = (
+    from: string | null,
+    action: () => void,
+    isCurrent?: () => boolean,
+    destination?: { target: string | null; tabs: readonly string[] },
+  ) => {
+    const admit = admissions.get(store);
+    const original = store.getState().openTabs;
+    const trigger = globalThis.document?.activeElement;
+    const current = () =>
+      admissions.get(store) === admit &&
+      store.getState().activeModule === from &&
+      store.getState().openTabs === original &&
+      isCurrent?.() !== false;
+    const commit = () => {
+      if (!current()) return false;
       action();
       return true;
+    };
+    const proceed = (allowed: boolean) => {
+      if (!allowed || !current()) return false;
+      return admit && destination
+        ? admit({ ...destination, current, commit, trigger: trigger instanceof HTMLElement ? trigger : null })
+        : commit();
     };
     const result = from ? leaveGuards.get(store)?.get(from)?.(localExitRequest("navigation")) : undefined;
     return result instanceof Promise ? result.then(proceed, () => false) : proceed(result !== false);
@@ -114,6 +151,7 @@ export function createUiStore(
           request?.onOpen?.();
         },
         request?.isCurrent,
+        { target: id, tabs: s.openTabs.includes(id) ? s.openTabs : [...s.openTabs, id] },
       );
     },
     closeTabs: (ids) => {
@@ -127,7 +165,10 @@ export function createUiStore(
         const active = closesActive ? (tabs.at(-1) ?? null) : current.activeModule;
         set({ openTabs: tabs, activeModule: active, detailOpen: closesActive ? false : current.detailOpen });
       };
-      if (closesActive) return leave(activeModule, close);
+      if (closesActive) {
+        const tabs = openTabs.filter((id) => !requested.has(id));
+        return leave(activeModule, close, undefined, { target: tabs.at(-1) ?? null, tabs });
+      }
       close();
       return true;
     },
@@ -154,8 +195,11 @@ export function createUiStore(
 /** 打开设置并定位到某一页（不走 openModule 的“再次点击折叠侧栏”逻辑）。页不存在时由外壳回退到第一项。 */
 export function openSettings(ui: StoreApi<UiState>, page?: string): void {
   const s = ui.getState();
-  if (page) s.setSection("settings", page);
-  if (s.activeModule !== "settings") s.openModule("settings");
+  const select = () => {
+    if (page) s.setSection("settings", page);
+  };
+  if (s.activeModule === "settings") select();
+  else void s.openModule("settings", { onOpen: select });
 }
 
 function clampWidth(w: number): number {

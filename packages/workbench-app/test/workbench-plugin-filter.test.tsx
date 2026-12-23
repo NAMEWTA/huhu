@@ -140,6 +140,7 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
     await advance();
   });
   expect(pluginRequests).toHaveLength(1);
+  expect(calls.filter((name) => name === "settings.get")).toHaveLength(1);
   expectPending();
   expect(calls).not.toContain("ssh.hosts.list");
 
@@ -373,14 +374,24 @@ async function failedQuickDraft() {
     const requests = recovery();
     if (panel) {
       expect((get("task-quick-title") as HTMLInputElement).value).toBe("待补写的最新版");
-      expect(requests.filter(({ capability }) => capability === "tasks.drafts.read")).toEqual([
+      // The shared settings cache lets Tasks mount while the retry is pending. It must use the
+      // buffered value then, and read the committed value when the tab is actually reopened.
+      expect(requests.filter(({ capability }) => capability === "tasks.drafts.read")).toEqual([]);
+      await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="关闭任务标签"]')!.click());
+      await tick();
+      expect(get("task-quick-title")).toBeNull();
+      await act(async () => get("rail-module-tasks")!.click());
+      await tick();
+      await tick();
+      expect((get("task-quick-title") as HTMLInputElement).value).toBe("待补写的最新版");
+      expect(recovery().filter(({ capability }) => capability === "tasks.drafts.read")).toEqual([
         { origin: a2.baseUrl, capability: "tasks.drafts.read", input: { resource } },
       ]);
     } else {
       expectHome();
       expect(requests.filter(({ capability }) => capability === "tasks.drafts.read")).toEqual([]);
     }
-    expect(requests.filter(({ capability }) => capability === "tasks.drafts.write")).toEqual(
+    expect(recovery().filter(({ capability }) => capability === "tasks.drafts.write")).toEqual(
       Array(count).fill(expected),
     );
     expect(
@@ -418,7 +429,14 @@ test("同一路径掉线卸载任务面板后仍拦截切库和关窗，旧连�
   expect(close).not.toHaveBeenCalled();
   expect(onVaultChange).not.toHaveBeenCalled();
   state.reject = false;
+  const receipt = gate();
+  state.write = receipt.promise;
   await show(a2);
+  expect((get("task-quick-title") as HTMLInputElement).value).toBe("待补写的最新版");
+  expect(await switchAllowed()).toBe(false);
+  expect(await closeAllowed()).toBe(false);
+  receipt.release();
+  await tick();
   await confirmed(1, true);
 });
 

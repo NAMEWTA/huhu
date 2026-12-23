@@ -1,0 +1,124 @@
+import { resolve } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { createServer } from "vite";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { engineReady } from "../knowledge/session-slow-bridge.js";
+
+const panels = ".shell-page-surface > [data-pane]";
+const rail = (page: Page, id: string) => page.getByTestId("rail-module-" + id);
+
+test("A13 桌面工作台第五页淘汰最久未用页，原标签仍能重新打开", async () => {
+  const desktop = await openApp({}, withPluginChoices({ notes: true, tasks: true, automations: true }));
+  try {
+    const { page } = desktop;
+    await engineReady(page);
+    await expect(page.getByTestId("home-dashboard")).toBeVisible();
+    for (const id of ["tasks", "notes", "plugins", "home", "settings"]) {
+      await rail(page, id).click();
+      await expect(page.locator(panels + '[data-pane="' + id + '"]')).toHaveAttribute("data-layer", "active");
+    }
+    await expect(page.locator(panels)).toHaveCount(4);
+    await expect(page.locator(panels + '[data-pane="tasks"]')).toHaveCount(0);
+    const hidden = page.locator(panels + '[data-pane="notes"]');
+    await expect(hidden).toHaveAttribute("inert", "");
+    await expect(hidden).toHaveAttribute("aria-hidden", "true");
+    await expect(hidden).toHaveCSS("content-visibility", "hidden");
+    await page.getByTestId("workbench-tabs").getByRole("tab", { name: /任务/ }).click();
+    await expect(page.locator(panels + '[data-pane="tasks"]')).toBeVisible();
+    await expect(page.locator(panels)).toHaveCount(4);
+  } finally {
+    await desktop.close();
+  }
+});
+
+// Load the production shell with four independent draft owners. No test controls or private
+// renderer hooks are exposed in the delivered workbench.
+const fixture = `
+import React,{useLayoutEffect,useState} from "react";
+import {createRoot} from "react-dom/client";
+import {AppShell,ContributionRegistry,createUiStore} from "@huhu/workbench";
+import "@huhu/ui/styles.css";
+import "@huhu/workbench/shell.css";
+const registry=new ContributionRegistry();
+const ui=createUiStore({activeModule:"home",openTabs:["home"]});
+const modules=["home","one","two","three","fifth","ssh","homecli"].map((id,order)=>({
+ id,order,plugin:"kernel",group:"primary",title:id,icon:<span>{order}</span>,
+ component:function Draft({registerProtection}){
+   const [value,setValue]=useState("");
+   useLayoutEffect(()=>registerProtection({
+     isProtected:()=>value.length>0,
+     save:()=>{sessionStorage.setItem(id,value);setValue("");return true},
+     discard:()=>{setValue("");return true},
+   }),[registerProtection,value]);
+   return <input aria-label={id+" 草稿"} value={value} onChange={e=>setValue(e.target.value)}/>;
+ },
+}));
+registry.register({modules});
+createRoot(document.getElementById("root")).render(<AppShell ui={ui} registry={registry} vaultName="演示库" engineState="ready"/>);
+`;
+
+test("A13 四槽受保护时取消与 Esc 精准还焦，保存释放一槽且 SSH 与 HomeCLI 保留", async ({ page }) => {
+  const root = resolve(import.meta.dirname, "../../../apps/web");
+  const entry = resolve(root, "a13-fixture.tsx").replaceAll("\\", "/");
+  const server = await createServer({
+    configFile: false,
+    root,
+    server: { host: "127.0.0.1", port: 0, hmr: false, open: false },
+    optimizeDeps: { include: ["react", "react/jsx-runtime", "react-dom", "react-dom/client"] },
+    plugins: [
+      {
+        name: "a13-protected-pages",
+        resolveId(id) {
+          if (id === "/a13-fixture.tsx") return entry;
+        },
+        load(id) {
+          if (id === entry) return fixture;
+        },
+        configureServer(vite) {
+          vite.middlewares.use("/a13-test", (_req, res) => {
+            res.setHeader("content-type", "text/html; charset=utf-8");
+            res.end(
+              '<!doctype html><html lang="zh"><body><div id="root"></div><script type="module" src="/a13-fixture.tsx"></script></body></html>',
+            );
+          });
+        },
+      },
+    ],
+  });
+  try {
+    await server.listen();
+    await page.goto(new URL("/a13-test", server.resolvedUrls!.local[0]!).href);
+    const nonTerminal = page.locator(panels + ':not([data-pane="ssh"],[data-pane="homecli"])');
+    for (const id of ["home", "ssh", "one", "homecli", "two", "three"]) {
+      if (id !== "home") await rail(page, id).click();
+      await page.getByLabel(id + " 草稿", { exact: true }).fill("draft-" + id);
+    }
+    await expect(nonTerminal).toHaveCount(4);
+    const trigger = rail(page, "fifth");
+    const prompt = page.getByRole("dialog", { name: "4 个页面都有未完成的工作" });
+    for (const mode of ["cancel", "escape", "save"]) {
+      await trigger.click();
+      const cancel = prompt.getByRole("button", { name: "取消" });
+      await expect(cancel).toBeFocused();
+      await expect(prompt.getByRole("button", { name: /保存并释放/ })).toHaveCount(4);
+      await expect(nonTerminal).toHaveCount(4);
+      await expect(page.getByLabel("fifth 草稿")).toHaveCount(0);
+      if (mode === "cancel") await cancel.click();
+      if (mode === "escape") await page.keyboard.press("Escape");
+      if (mode === "save") await prompt.getByRole("button", { name: "保存并释放one" }).click();
+      await expect(prompt).toHaveCount(0);
+      if (mode !== "save") {
+        await expect(trigger).toBeFocused();
+        await expect(page.getByLabel("three 草稿")).toBeVisible();
+      }
+    }
+    await expect(page.getByLabel("fifth 草稿")).toBeVisible();
+    await expect(nonTerminal).toHaveCount(4);
+    await expect(page.getByLabel("one 草稿")).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.getItem("one"))).toBe("draft-one");
+    for (const id of ["home", "two", "three", "ssh", "homecli"])
+      await expect(page.getByLabel(id + " 草稿", { exact: true })).toHaveValue("draft-" + id);
+  } finally {
+    await server.close();
+  }
+});

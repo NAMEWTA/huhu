@@ -940,6 +940,22 @@ describe("查询失效", () => {
     expect(qc.getQueryState(queryKey("vault-a", "home.summary"))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(queryKey("vault-a", "health.run"))?.isInvalidated).toBe(true);
   });
+  test("通知与笔记事件不会连带刷新无关的首页数据", async () => {
+    const qc = new QueryClient();
+    const keys = ["home.summary", "home.notes.recent", "home.habits.get", "home.focus.get", "home.dashboard.get"].map(
+      (name) => queryKey("v", name),
+    );
+    for (const key of keys) qc.setQueryData(key, {});
+    const stale = () => keys.map((key) => qc.getQueryState(key)?.isInvalidated);
+    await invalidateForEvent(qc, "v", {
+      type: "notification.created",
+      payload: { id: "n", title: "notice", module: "notes" },
+    });
+    expect(stale()).toEqual([false, false, false, false, false]);
+    await invalidateForEvent(qc, "v", { type: "entity.changed", payload: { kind: "note", id: "new", op: "created" } });
+    expect(stale()).toEqual([true, true, false, false, false]);
+    qc.clear();
+  });
 });
 
 describe("插件启停", () => {

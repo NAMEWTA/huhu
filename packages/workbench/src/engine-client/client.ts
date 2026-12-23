@@ -40,7 +40,14 @@ export function randomUuidV4(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+export interface EventCursor {
+  epoch: string;
+  seq: number;
+}
+type ObserveCursor = (mark: EventCursor | undefined) => void;
+
 export interface CallOptions {
+  observeCursor?: ObserveCursor;
   write?: boolean;
   signal?: AbortSignal;
   /** 失败后核实或重交同一次操作时复用原键。 */
@@ -82,6 +89,7 @@ export class EngineClient {
     init: RequestInit,
     signal: AbortSignal | undefined,
     consume: (res: Response) => Promise<T>,
+    observeCursor?: ObserveCursor,
   ): Promise<T> {
     const lifetime = browserSessionLifetime(this.endpoint);
     if (lifetime?.signal.aborted)
@@ -94,6 +102,15 @@ export class EngineClient {
     try {
       const combined = lifetime ? (signal ? AbortSignal.any([signal, relay.signal]) : relay.signal) : signal;
       const response = await this.fetchImpl(url, { ...init, ...(combined && { signal: combined }) });
+      if (observeCursor) {
+        const epoch = response.headers.get("x-huhu-event-epoch");
+        const seq = response.headers.get("x-huhu-event-seq");
+        observeCursor(
+          epoch && seq && /^\d+$/.test(seq) && Number.isSafeInteger(Number(seq))
+            ? { epoch, seq: Number(seq) }
+            : undefined,
+        );
+      }
       if (response.status === 401 && lifetime) {
         lifetime.signal.removeEventListener("abort", revoke);
         lifetime.abort();
@@ -163,7 +180,7 @@ export class EngineClient {
     );
   }
 
-  async capabilities(signal: AbortSignal): Promise<{ name: string }[]> {
+  async capabilities(signal: AbortSignal, observeCursor?: ObserveCursor): Promise<{ name: string }[]> {
     const headers = new Headers();
     if (this.endpoint.host.kind === "desktop") headers.set("authorization", `Bearer ${this.endpoint.host.token}`);
     const result = await this.request(
@@ -171,6 +188,7 @@ export class EngineClient {
       { headers },
       signal,
       (res) => this.decode(res),
+      observeCursor,
     );
     if (
       !Array.isArray(result) ||
@@ -211,6 +229,7 @@ export class EngineClient {
       },
       opts.signal,
       (res) => this.result<T>(res, opts.write),
+      opts.observeCursor,
     );
   }
 
@@ -257,7 +276,7 @@ export interface EventStreamOptions {
   onEvent: EngineEventHandler;
   /** 需要全量刷新（Engine 重启或补发缓冲溢出）。 */
   onResync(): void;
-  onState?(s: "connected" | "reconnecting"): void;
+  onState?(s: "connected" | "reconnecting", hello?: EventCursor): void;
   /** 注入以便测试。 */
   WebSocketImpl?: typeof WebSocket;
   backoffMs?: (attempt: number) => number;
@@ -273,6 +292,29 @@ export class EventStream {
   private attempt = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private closed = false;
+  private lastFrame = 0;
+  private connected = false;
+
+  get healthy(): boolean {
+    return this.connected && Date.now() - this.lastFrame < 35_000;
+  }
+
+  checkHeartbeat(): void {
+    if (this.ws && Date.now() - this.lastFrame >= 35_000) {
+      const stale = this.ws;
+      this.ws = null;
+      stale.close();
+      this.reconnect();
+    }
+  }
+
+  private reconnect() {
+    this.connected = false;
+    if (this.closed) return;
+    this.o.onState?.("reconnecting");
+    if (!this.closed)
+      this.timer = setTimeout(() => this.connect(), (this.o.backoffMs ?? defaultBackoff)(this.attempt++));
+  }
 
   constructor(
     private readonly endpoint: EngineEndpoint,
@@ -294,36 +336,47 @@ export class EventStream {
       this.endpoint.host.kind === "desktop" ? [`bearer.${this.endpoint.host.token}`] : undefined,
     );
     this.ws = ws;
+    this.lastFrame = Date.now();
     ws.onopen = () => {
+      if (this.closed || this.ws !== ws) return;
       this.attempt = 0;
       // A resumed connection may have no missed events and receive no frame.
-      if (this.lastSeq !== null) this.o.onState?.("connected");
+      if (this.lastSeq !== null) {
+        this.connected = true;
+        this.lastFrame = Date.now();
+        this.o.onState?.("connected");
+      }
     };
     ws.onmessage = (m) => {
+      if (this.closed || this.ws !== ws) return;
       const msg = JSON.parse(String(m.data)) as { type: string; seq: number; epoch?: string; vaultId?: string };
+      const expired = this.connected && !this.healthy;
+      this.lastFrame = Date.now();
+      const changed = this.epoch !== null && msg.epoch !== undefined && msg.epoch !== this.epoch;
       if (msg.epoch) this.epoch = msg.epoch;
       if (msg.type === "hello") {
         this.lastSeq = msg.seq;
-        // The server has registered this subscriber before sending its initial sequence.
-        this.o.onState?.("connected");
-      } else if (msg.type === "resync") {
-        this.lastSeq = msg.seq;
-        this.o.onResync();
-      } else {
-        this.lastSeq = msg.seq;
-        if (msg.vaultId === this.endpoint.vaultId) this.o.onEvent(msg as unknown as HuhuEvent & { seq: number });
+        this.connected = true;
+        this.o.onState?.("connected", msg.epoch ? { epoch: msg.epoch, seq: msg.seq } : undefined);
+        return;
       }
+      const heartbeat = msg.type === "heartbeat";
+      const gap = this.lastSeq !== null && msg.seq !== this.lastSeq + (heartbeat ? 0 : 1);
+      this.lastSeq = msg.seq;
+      if (msg.type === "resync" || changed || gap || expired) this.o.onResync();
+      if (!heartbeat && msg.type !== "resync" && msg.vaultId === this.endpoint.vaultId)
+        this.o.onEvent(msg as unknown as HuhuEvent & { seq: number });
     };
     ws.onclose = () => {
-      if (this.closed) return;
-      this.o.onState?.("reconnecting");
-      if (this.closed) return;
-      this.timer = setTimeout(() => this.connect(), (this.o.backoffMs ?? defaultBackoff)(this.attempt++));
+      if (this.ws !== ws) return;
+      this.ws = null;
+      this.reconnect();
     };
   }
 
   close(): void {
     this.closed = true;
+    this.connected = false;
     if (this.timer) clearTimeout(this.timer);
     this.ws?.close();
   }

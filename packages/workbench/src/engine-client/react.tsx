@@ -7,11 +7,22 @@ import {
   type UseMutationOptions,
 } from "@tanstack/react-query";
 import type { HuhuEvent } from "@huhu/contracts";
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
-import { EngineClient, EventStream, type EngineEndpoint } from "./client.js";
-import { invalidateForEvent, invalidateVaultQueries, queryKey } from "./query.js";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { browserSessionLifetime, EngineClient, EventStream, type EngineEndpoint } from "./client.js";
+import { invalidateForEvent, invalidateVaultQueries, observeRead, reconcileSnapshots, queryKey } from "./query.js";
 
 const Ctx = createContext<EngineClient | null>(null);
+/** Keep invalidations on parked panels, but postpone fetching until they become visible. */
+export const ModuleReadsActive = createContext(true);
 const EventsCtx = createContext<{ subscribe(fn: (e: HuhuEvent) => void): () => void } | null>(null);
 
 /** 订阅 Engine 事件（例如主机密钥提示）。组件卸载时自动取消。 */
@@ -33,15 +44,35 @@ export function useEngine(): EngineClient {
   return c;
 }
 
-export interface EngineProviderProps {
-  endpoint: EngineEndpoint;
+export type EngineProviderProps = (
+  | { endpoint: EngineEndpoint; client?: never }
+  | { client: EngineClient; endpoint?: never }
+) & {
   children: ReactNode;
   onConnection?(s: "connected" | "reconnecting"): void;
-}
+  commitBoundary?(update: () => void): void;
+};
 
 /** 提供 Engine 客户端与 React Query；事件到达时让相关查询失效。 */
-export function EngineProvider({ endpoint, children, onConnection }: EngineProviderProps) {
-  const client = useMemo(() => new EngineClient(endpoint), [endpoint]);
+export function EngineProvider(props: EngineProviderProps) {
+  const { endpoint, client: supplied, ...rest } = props;
+  const client = useMemo(() => supplied ?? new EngineClient(endpoint!), [supplied, endpoint]);
+  return <EngineSession key={client.connectionGeneration} client={client} {...rest} />;
+}
+
+const commitImmediately = (update: () => void) => update();
+function EngineSession({
+  client,
+  children,
+  onConnection,
+  commitBoundary = commitImmediately,
+}: EngineProviderProps & { client: EngineClient }) {
+  const endpoint = client.endpoint;
+  const lifetime = browserSessionLifetime(endpoint)?.signal;
+  const notify = useRef(onConnection);
+  useLayoutEffect(() => {
+    notify.current = onConnection;
+  }, [onConnection]);
   const listeners = useMemo(() => new Set<(e: HuhuEvent) => void>(), []);
   const bus = useMemo(
     () => ({
@@ -55,62 +86,138 @@ export function EngineProvider({ endpoint, children, onConnection }: EngineProvi
     [listeners],
   );
   const qc = useMemo(
-    () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5_000 } } }),
-    [endpoint.vaultId],
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            retry: false,
+            staleTime: 5_000,
+            // Focus, wake and online are reconciled below against stream health, even inside staleTime.
+            refetchOnWindowFocus: false,
+            refetchOnReconnect: false,
+          },
+        },
+      }),
+    [],
+  );
+  const subscribe = useMemo(
+    () => (changed: () => void) => {
+      const revoke = () =>
+        commitBoundary(() => {
+          qc.clear();
+          changed();
+        });
+      lifetime?.addEventListener("abort", revoke);
+      return () => lifetime?.removeEventListener("abort", revoke);
+    },
+    [qc, lifetime, commitBoundary],
+  );
+  const revoked = useSyncExternalStore(
+    subscribe,
+    () => !!lifetime?.aborted,
+    () => false,
   );
   useEffect(() => {
-    // 引擎重启后端点（令牌/端口）变化：新事件流没有旧序号，无法补发，必须让全部缓存失效
-    void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === endpoint.vaultId });
-  }, [endpoint, qc]);
-  useEffect(() => {
+    if (revoked) return;
     const { vaultId } = endpoint;
-    let refreshes: AbortController | undefined = new AbortController();
+    let refreshes = new AbortController();
+    let first = true;
+    const publish = (event: HuhuEvent) => {
+      for (const listener of [...listeners]) listener(event);
+    };
+    const refresh = () => {
+      if (!lifetime?.aborted) void invalidateVaultQueries(qc, vaultId, refreshes.signal);
+    };
+    const purge = (safeOnly: boolean) => {
+      for (const query of qc.getQueryCache().findAll({ queryKey: [vaultId] })) {
+        const name = String(query.queryKey[1]);
+        if (
+          name.startsWith("safe.") ||
+          (!safeOnly && /^(?:notes|vault|archives|knowledge|memory|wiki|home|comments|ledger\.references)\./.test(name))
+        ) {
+          if (query.getObserversCount()) query.reset();
+          else qc.getQueryCache().remove(query);
+        }
+      }
+    };
+    const resync = () => {
+      if (lifetime?.aborted) return;
+      refreshes.abort();
+      refreshes = new AbortController();
+      commitBoundary(() => {
+        purge(false);
+        publish({
+          id: "knowledge-resync",
+          vaultId,
+          at: new Date().toISOString(),
+          type: "knowledge.policyChanged",
+          payload: {},
+        });
+      });
+      refresh();
+    };
+    const recover = () => (endpoint.host.kind === "browser" ? resync() : refresh());
     const stream = new EventStream(endpoint, {
       onEvent: (e) => {
-        if (!refreshes) return;
+        if (lifetime?.aborted) return;
         if (e.type === "engine.closing") {
           refreshes.abort();
           void qc.cancelQueries({ queryKey: [vaultId] });
         }
-        void invalidateForEvent(qc, vaultId, e, refreshes.signal);
-        for (const l of listeners) l(e);
-      },
-      onResync: () => {
-        if (endpoint.host.kind === "browser") {
-          qc.removeQueries({
-            predicate: ({ queryKey: [id, capability] }) =>
-              id === vaultId &&
-              typeof capability === "string" &&
-              /^(?:notes|vault|archives|knowledge|memory|wiki)\./.test(capability),
-          });
-          const event = {
-            id: "knowledge-resync",
-            vaultId,
-            at: new Date().toISOString(),
-            type: "knowledge.policyChanged",
-            payload: {},
-          } as const;
-          for (const l of listeners) l(event);
+        if (e.type === "knowledge.policyChanged") {
+          resync();
+          return;
         }
-        if (refreshes) void invalidateVaultQueries(qc, vaultId, refreshes.signal);
+        if (e.type === "safe.locked") {
+          commitBoundary(() => {
+            purge(true);
+            publish(e);
+          });
+          void invalidateForEvent(qc, vaultId, e, refreshes.signal);
+          return;
+        }
+        void invalidateForEvent(qc, vaultId, e, refreshes.signal);
+        publish(e);
       },
-      onState: (state) => {
-        if (!refreshes) return;
+      onResync: resync,
+      onState: (state, hello) => {
+        if (lifetime?.aborted) return;
         if (state === "connected") {
           if (refreshes.signal.aborted) refreshes = new AbortController();
-          // Reads started before subscription or during a disconnect may have missed a change.
-          void invalidateVaultQueries(qc, vaultId, refreshes.signal);
+          if (first && hello) reconcileSnapshots(qc, vaultId, hello, refreshes.signal, resync);
+          else recover();
         }
-        onConnection?.(state);
+        first = false;
+        notify.current?.(state);
       },
     });
-    stream.start();
-    return () => {
-      refreshes?.abort();
-      refreshes = undefined;
-      stream.close();
+    const wake = () => {
+      stream.checkHeartbeat();
+      if (!stream.healthy) recover();
     };
-  }, [endpoint, qc, onConnection, listeners]);
+    const visible = () => {
+      if (document.visibilityState === "visible") wake();
+    };
+    const online = () => {
+      stream.checkHeartbeat();
+      recover();
+    };
+    stream.start();
+    const heartbeat = setInterval(() => stream.checkHeartbeat(), 15_000);
+    window.addEventListener("focus", wake);
+    window.addEventListener("online", online);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      clearInterval(heartbeat);
+      window.removeEventListener("focus", wake);
+      window.removeEventListener("online", online);
+      document.removeEventListener("visibilitychange", visible);
+      refreshes.abort();
+      stream.close();
+      qc.clear();
+    };
+  }, [endpoint, qc, lifetime, revoked, listeners, commitBoundary]);
+  if (revoked) return null;
   return (
     <Ctx.Provider value={client}>
       <EventsCtx.Provider value={bus}>
@@ -122,10 +229,12 @@ export function EngineProvider({ endpoint, children, onConnection }: EngineProvi
 
 export function useCapability<T>(capability: string, input: unknown = {}, options: { enabled?: boolean } = {}) {
   const client = useEngine();
+  const active = useContext(ModuleReadsActive);
   return useQuery({
     queryKey: queryKey(client.vaultId, capability, input),
-    queryFn: ({ signal }) => client.call<T>(capability, input, { signal }),
-    ...options,
+    queryFn: ({ signal, client: qc, queryKey: key }) =>
+      observeRead(qc, key, (observeCursor) => client.call<T>(capability, input, { signal, observeCursor })),
+    enabled: active && options.enabled !== false,
   });
 }
 
@@ -133,7 +242,8 @@ export function useDiscoveredCapabilities() {
   const engine = useEngine();
   return useQuery({
     queryKey: queryKey(engine.vaultId, "capabilities.discovered", { connection: engine.connectionGeneration }),
-    queryFn: ({ signal }) => engine.capabilities(signal),
+    queryFn: ({ signal, client, queryKey: key }) =>
+      observeRead(client, key, (observeCursor) => engine.capabilities(signal, observeCursor)),
   });
 }
 

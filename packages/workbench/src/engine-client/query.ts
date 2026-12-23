@@ -1,4 +1,5 @@
-import type { Query, QueryClient, QueryFilters } from "@tanstack/react-query";
+import type { EventCursor } from "./client.js";
+import type { Query, QueryClient, QueryFilters, QueryKey } from "@tanstack/react-query";
 import {
   ARCHIVE_ROOT,
   KINDS,
@@ -125,6 +126,60 @@ function refreshQueries(qc: QueryClient, filters: QueryFilters, scopes: readonly
 
 export function invalidateVaultQueries(qc: QueryClient, vaultId: string, signal: AbortSignal): Promise<void> {
   return waitForRefresh(refreshQueries(qc, { queryKey: [vaultId] }, [signal]), signal);
+}
+
+// Bind the observation to this cache entry and this fetch, never just to the capability name.
+// A late HTTP header can arrive after hello. Compare it then, without blocking any other query.
+type Observation = { cursor?: EventCursor; pending: boolean; compare?: () => void };
+const observations = new WeakMap<Query, Observation>();
+
+export async function observeRead<T>(
+  qc: QueryClient,
+  key: QueryKey,
+  read: (observe: (cursor: EventCursor | undefined) => void) => Promise<T>,
+): Promise<T> {
+  const query = qc.getQueryCache().find({ queryKey: key, exact: true });
+  const observation: Observation = { pending: true };
+  if (query) observations.set(query, observation);
+  const finish = (cursor?: EventCursor) => {
+    if (!observation.pending) return;
+    if (cursor) observation.cursor = cursor;
+    observation.pending = false;
+    observation.compare?.();
+    delete observation.compare;
+  };
+  try {
+    return await read(finish);
+  } finally {
+    finish();
+  }
+}
+
+export function reconcileSnapshots(
+  qc: QueryClient,
+  vaultId: string,
+  hello: EventCursor,
+  signal: AbortSignal,
+  reset: () => void,
+) {
+  const stale = new Set<Query>();
+  let resetNeeded = false;
+  for (const query of qc.getQueryCache().findAll({ queryKey: [vaultId] })) {
+    if (query.state.fetchStatus === "idle" && query.state.status === "pending") continue;
+    const observed = observations.get(query);
+    if (observed?.pending) {
+      observed.compare = () => {
+        if (signal.aborted || observations.get(query) !== observed || qc.getQueryCache().get(query.queryHash) !== query)
+          return;
+        if (observed.cursor && observed.cursor.epoch !== hello.epoch) reset();
+        else if (observed.cursor?.seq !== hello.seq)
+          void refreshQueries(qc, { predicate: (candidate) => candidate === query }, [signal]);
+      };
+    } else if (observed?.cursor && observed.cursor.epoch !== hello.epoch) resetNeeded = true;
+    else if (observed?.cursor?.seq !== hello.seq) stale.add(query);
+  }
+  if (resetNeeded) reset();
+  else if (stale.size) void refreshQueries(qc, { predicate: (query) => stale.has(query) }, [signal]);
 }
 
 function patchIndexSnapshot(qc: QueryClient, vaultId: string, delta: NoteIndexDelta): boolean {
@@ -284,20 +339,27 @@ export function invalidateForEvent(
       return capability !== "automations.plans.actions";
     },
   });
-  const summaries = ["home.", "health."];
+  // A notification, SSH configuration or mail preference cannot change the dashboard layout,
+  // the focus timer or the habit list. Only re-read aggregates that consume the changed source.
+  const summaries = ["health.events", "health.run"];
+  if (
+    prefixes.some((prefix) => ["tasks.", "notes.", "archives.", "automations.", "automations.plans."].includes(prefix))
+  )
+    summaries.push("home.summary");
+  if (prefixes.includes("notes.")) summaries.push("home.notes.recent");
   if (
     e.type === "plugin.stateChanged" ||
     (e.type === "entity.changed" && (entityKind === "tool-access" || entityKind === "plugins"))
   ) {
     const permissions = qc.invalidateQueries(matches(prefixes));
-    const derived = refreshQueries(qc, matches(summaries), [signal]);
+    const derived = refreshQueries(qc, matches(["home.", "health."]), [signal]);
     return waitForRefresh(
       Promise.all([permissions, derived]).then(() => {}),
       signal,
     );
   }
   return waitForRefresh(
-    refreshQueries(qc, matches(planEvent ? prefixes : [...prefixes, ...summaries]), [signal]),
+    refreshQueries(qc, matches(planEvent ? [...prefixes, "home.summary"] : [...prefixes, ...summaries]), [signal]),
     signal,
   );
 }

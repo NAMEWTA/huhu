@@ -57,17 +57,23 @@ const readRecents = (): string[] => {
   }
 };
 
+const noSubscription = () => () => {};
+const closedRegistry = () => null;
+
 /**
  * 顶栏展开搜索：点放大镜或按 `Mod+K` 在原位向左展开；↑↓ 选择，Enter 执行，Esc 收回放大镜。
  * 展开状态仍由 UI store 的 `paletteOpen` 持有，其他入口（功能标签「+」、应用菜单）照旧调用 `setPaletteOpen(true)`。
  */
 export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPaletteProps) {
-  const { modules, commands, pluginsPending } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
+  const open = useStore(ui, (state) => state.paletteOpen);
+  const snapshot = useSyncExternalStore<ReturnType<ContributionRegistry["getSnapshot"]> | null>(
+    open ? registry.subscribe : noSubscription,
+    open ? registry.getSnapshot : closedRegistry,
+  );
+  const { modules, commands, pluginsPending } = snapshot ?? { modules: [], commands: [], pluginsPending: true };
   const actions = useQuickActions();
   const newNote = actions.find((action) => action.id === "notes.new");
-  const s = useStore(ui);
-  const open = s.paletteOpen;
-  const setOpen = s.setPaletteOpen;
+  const setOpen = ui.getState().setPaletteOpen;
   const feedback = useWorkbenchFeedback();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
@@ -268,60 +274,64 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
   }, [q, open, client, onOpenResult, ui]);
 
   const base = useMemo<PaletteItem[]>(
-    () => [
-      ...modules.map((m): PaletteItem => ({
-        id: `mod:${m.id}`,
-        group: "module",
-        title: m.title,
-        icon: m.icon ?? <LayoutGrid />,
-        run: () => {
-          void s.openModule(m.id, { onOpen: () => focusOpenedModule(ui, m.id) });
-        },
-      })),
-      ...commands.flatMap((command): PaletteItem[] => {
-        const item = {
-          id: "cmd:" + command.id,
-          group: "command" as const,
-          title: command.title,
-          icon: <Command />,
-          run: command.run,
-        };
-        if (!isQuickCommand(command)) return [item];
-        const action = actions.find(({ id }) => id === command.id);
-        if (!action) return [];
-        const trigger = () => buttonRef.current ?? undefined;
-        if (action.id !== "notes.new") return [{ ...item, run: () => action.open(trigger()) }];
-        return [
-          { ...item, run: () => action.open(trigger(), { ui, template: "blank" }) },
-          {
-            ...item,
-            id: "cmd:notes.quick-note",
-            title: "速记收集",
-            hint: displayKeys("Mod+Shift+N", browserPlatform()),
-            run: () => action.open(trigger(), { ui, template: "quick-note" }),
-          },
-        ];
-      }),
-      ...pluginCommands
-        .filter((c) => registry.hasVisiblePlugin(c.pluginId))
-        .map((c): PaletteItem => ({
-          id: `ext:${c.pluginId}:${c.id}`,
-          group: "command",
-          title: c.title,
-          icon: <Command />,
-          hint: `扩展 · ${c.pluginId}`,
-          isCurrent: () => currentClient.current === client && registry.hasVisiblePlugin(c.pluginId),
-          run: () => {
-            if (client)
-              void runExternalCommand(client, c).catch((cause: unknown) =>
-                feedback(cause instanceof Error ? cause.message : "命令执行失败", "error"),
-              );
-          },
-        })),
-    ],
-    [modules, commands, actions, pluginCommands, client, registry, s, ui, feedback],
+    () =>
+      !open
+        ? []
+        : [
+            ...modules.map((m): PaletteItem => ({
+              id: `mod:${m.id}`,
+              group: "module",
+              title: m.title,
+              icon: m.icon ?? <LayoutGrid />,
+              run: () => {
+                void ui.getState().openModule(m.id, { onOpen: () => focusOpenedModule(ui, m.id) });
+              },
+            })),
+            ...commands.flatMap((command): PaletteItem[] => {
+              const item = {
+                id: "cmd:" + command.id,
+                group: "command" as const,
+                title: command.title,
+                icon: <Command />,
+                run: command.run,
+              };
+              if (!isQuickCommand(command)) return [item];
+              const action = actions.find(({ id }) => id === command.id);
+              if (!action) return [];
+              const trigger = () => buttonRef.current ?? undefined;
+              if (action.id !== "notes.new") return [{ ...item, run: () => action.open(trigger()) }];
+              return [
+                { ...item, run: () => action.open(trigger(), { ui, template: "blank" }) },
+                {
+                  ...item,
+                  id: "cmd:notes.quick-note",
+                  title: "速记收集",
+                  hint: displayKeys("Mod+Shift+N", browserPlatform()),
+                  run: () => action.open(trigger(), { ui, template: "quick-note" }),
+                },
+              ];
+            }),
+            ...pluginCommands
+              .filter((c) => registry.hasVisiblePlugin(c.pluginId))
+              .map((c): PaletteItem => ({
+                id: `ext:${c.pluginId}:${c.id}`,
+                group: "command",
+                title: c.title,
+                icon: <Command />,
+                hint: `扩展 · ${c.pluginId}`,
+                isCurrent: () => currentClient.current === client && registry.hasVisiblePlugin(c.pluginId),
+                run: () => {
+                  if (client)
+                    void runExternalCommand(client, c).catch((cause: unknown) =>
+                      feedback(cause instanceof Error ? cause.message : "命令执行失败", "error"),
+                    );
+                },
+              })),
+          ],
+    [modules, commands, actions, pluginCommands, client, registry, open, ui, feedback],
   );
   const items = useMemo(() => {
+    if (!open) return [];
     const items = [...rankItems(base, q, recents), ...results];
     const query = q.trim();
     if (query && query.length <= 8000 && client && modules.some(({ id }) => id === "notes")) {
@@ -345,7 +355,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
       });
     }
     return items;
-  }, [base, q, recents, results, client, modules, registry, ui]);
+  }, [open, base, q, recents, results, client, modules, registry, ui]);
   // 键盘移动选中项时让它进入滚动区可视范围（输入框一直持有焦点，列表不会自己滚动）；鼠标悬停不触发
   const keyboardMove = useRef(false);
   useEffect(() => {
