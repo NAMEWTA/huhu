@@ -20,6 +20,8 @@ const harness = vi.hoisted(() => ({
   deleteImpl: undefined as undefined | (() => Promise<unknown>),
   revealImpl: undefined as undefined | ((signal: AbortSignal) => Promise<{ password: string }>),
   lockImpl: undefined as undefined | (() => Promise<unknown>),
+  readStatus: undefined as undefined | (() => Promise<unknown>),
+  statusError: false,
   status: undefined as unknown,
   connected: true,
   authorize: vi.fn(async () => ({ accounts: [{ accountId: A1 }, { accountId: A2 }] })),
@@ -54,7 +56,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
           if (!harness.lockImpl) throw new Error("未模拟保险箱锁定回执");
           return harness.lockImpl();
         case "safe.status":
-          return harness.status;
+          return harness.readStatus ? harness.readStatus() : harness.status;
         case "safe.unlock":
         case "safe.changePassword":
           return harness.authenticate();
@@ -135,6 +137,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
           ? [{ at: "2026-12-16T16:09:17Z", action: "reveal-account", subject: "桌面", result: "denied" }]
           : harness.status,
       refetch: harness.statusRefetch,
+      error: harness.statusError ? new Error("状态读取失败") : null,
       dataUpdatedAt: Date.now(),
     }),
     useQueryClient: () => queries,
@@ -217,6 +220,9 @@ beforeEach(() => {
   harness.deleteImpl = undefined;
   harness.revealImpl = undefined;
   harness.lockImpl = undefined;
+  harness.readStatus = undefined;
+  harness.statusError = false;
+  harness.statusRefetch.mockClear();
   harness.invalidate.mockClear();
   harness.authenticate.mockClear();
   harness.status = undefined;
@@ -925,6 +931,7 @@ test("解锁等待和失败都保留输入，认证完成才清空，锁定时�
 });
 
 test("手动锁定先卸载明文并中断迟到请求，拒收后不能借旧缓存重进", async () => {
+  const { CapabilityError } = await import("@huhu/workbench");
   harness.status = unlockedStatus;
   await renderSafe();
   await openFirstDetail();
@@ -944,7 +951,7 @@ test("手动锁定先卸载明文并中断迟到请求，拒收后不能借旧�
       !document.body.textContent?.includes(SECRET) &&
       !document.querySelector('[data-testid="safe-unlocked"]') &&
       !!signal?.aborted;
-    throw new Error("暂时无法锁定");
+    throw new CapabilityError("PERMISSION_DENIED", "暂时无法锁定", { outcome: "rejected" });
   };
   await click(button("手动锁定"));
   expect(purged).toBe(true);
@@ -1371,4 +1378,193 @@ test("已锁定时全局命令在写入前卸载解锁框，事件后的输入�
   await renderSafe();
   expect(field()?.value).toBe("after-command");
   expect(button("解锁保险箱")?.disabled).toBe(false);
+});
+
+const runGlobalLock = () =>
+  act(async () => {
+    contributions.commands.find(({ id }) => id === "safe.lock")!.run();
+  });
+const passwordFields = () => [...host.querySelectorAll<HTMLInputElement>('input[type="password"]')];
+const confirmation = () => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+const lockWrites = () => harness.calls.filter(({ capability }) => capability === "safe.lock");
+const submitAuth = () =>
+  act(() => {
+    host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+async function fillSetup() {
+  for (const input of passwordFields()) await typeFixture(input, SECRET);
+  await click(confirmation());
+  expect(button("创建保险箱")?.disabled).toBe(false);
+}
+const manualLockEvent = (generation: number) =>
+  act(() =>
+    harness.listener?.({
+      type: "safe.locked",
+      vaultId: "vault-safe",
+      payload: { ...SESSION, generation, reason: "manual" },
+    }),
+  );
+
+test.each([true, false])("全局锁定先销毁表单才读状态，读失败恢复空表单且不写（已初始化 %s）", async (initialized) => {
+  const current = { ...unlockedStatus, initialized, locked: true, generation: 80 };
+  harness.status = current;
+  await renderSafe();
+  if (initialized) await typeFixture(passwordFields()[0]!, SECRET);
+  else await fillSetup();
+  const feedback = vi.spyOn(ui, "showWorkbenchFeedback");
+  const gate = deferred<void>();
+  let cleared = false;
+  harness.readStatus = async () => {
+    cleared = !host.querySelector("form");
+    await gate.promise;
+    throw new Error("连接中断");
+  };
+  await runGlobalLock();
+  expect(cleared).toBe(true);
+  expect(passwordFields()).toHaveLength(0);
+  expect(host.textContent).toContain("正在锁定保险箱");
+  await act(() => gate.resolve());
+  expect(feedback).toHaveBeenCalledWith("无法确认保险箱状态，请重试。", "error");
+  expect(passwordFields().map((input) => input.value)).toEqual(initialized ? [""] : ["", ""]);
+  if (!initialized) expect(confirmation().checked).toBe(false);
+  expect(button(initialized ? "解锁保险箱" : "创建保险箱")?.disabled).toBe(true);
+  expect(harness.calls.map(({ capability }) => capability)).toEqual(["safe.status"]);
+});
+
+test.each(["断开", "切实例", "读到新实例"])("锁定前读迟到不能写入或清除新实例初设（%s）", async (scenario) => {
+  const current = { ...unlockedStatus, initialized: false, locked: true, generation: 81 };
+  const next = { ...current, instanceId: A2, generation: 0 };
+  harness.status = current;
+  await renderSafe();
+  await fillSetup();
+  const gate = deferred<typeof current>();
+  harness.readStatus = () => gate.promise;
+  await runGlobalLock();
+  expect(passwordFields()).toHaveLength(0);
+  if (scenario === "断开") harness.connected = false;
+  else {
+    harness.status = next;
+    await renderSafe();
+    await fillSetup();
+  }
+  await act(() => gate.resolve(scenario === "读到新实例" ? next : current));
+  expect(harness.calls.map(({ capability }) => capability)).toEqual(["safe.status"]);
+  if (scenario !== "断开") {
+    expect(passwordFields().map((field) => field.value)).toEqual([SECRET, SECRET]);
+    expect(confirmation().checked).toBe(true);
+  }
+});
+
+test("初设锁定前清空双框和确认，先到事件保护提交，重复回补保留新稿，换实例重置", async () => {
+  const initial = { ...unlockedStatus, initialized: false, locked: true, generation: 82 };
+  harness.status = initial;
+  await renderSafe();
+  await fillSetup();
+  let cleared = false;
+  harness.lockImpl = async () => {
+    cleared = !host.querySelector("form");
+    return { locked: true, generation: 83 };
+  };
+  await runGlobalLock();
+  expect(cleared).toBe(true);
+  expect(lockWrites()).toEqual([{ capability: "safe.lock", input: { session: { ...SESSION, generation: 82 } } }]);
+  harness.status = { ...initial, generation: 83 };
+  await renderSafe();
+  expect(passwordFields().map((input) => input.value)).toEqual(["", ""]);
+  expect(confirmation().checked).toBe(false);
+  await fillSetup();
+  await manualLockEvent(84);
+  expect(passwordFields().map((input) => input.value)).toEqual(["", ""]);
+  expect(confirmation().checked).toBe(false);
+  for (const input of passwordFields()) await typeFixture(input, SECRET);
+  await click(confirmation());
+  expect(button("创建保险箱")?.disabled).toBe(true);
+  await submitAuth();
+  await manualLockEvent(84);
+  await manualLockEvent(83);
+  harness.status = { ...initial, generation: 84 };
+  await renderSafe();
+  expect(button("创建保险箱")?.disabled).toBe(false);
+  expect(passwordFields().map((input) => input.value)).toEqual([SECRET, SECRET]);
+  harness.status = { ...initial, instanceId: A2, generation: 84 };
+  await renderSafe();
+  expect(passwordFields().map((input) => input.value)).toEqual(["", ""]);
+  expect(confirmation().checked).toBe(false);
+  expect(harness.calls.some(({ capability }) => capability === "safe.setup")).toBe(false);
+});
+
+test("先到锁定事件允许输入但阻止旧代提交，回补只恢复手动提交", async () => {
+  harness.status = { ...unlockedStatus, generation: 90 };
+  await renderSafe();
+  await manualLockEvent(91);
+  await typeFixture(passwordFields()[0]!, SECRET);
+  expect(button("解锁保险箱")?.disabled).toBe(true);
+  await submitAuth();
+  expect(harness.authenticate).not.toHaveBeenCalled();
+  harness.status = { ...unlockedStatus, locked: true, generation: 91 };
+  await renderSafe();
+  expect(passwordFields()[0]?.value).toBe(SECRET);
+  expect(button("解锁保险箱")?.disabled).toBe(false);
+  expect(harness.authenticate).not.toHaveBeenCalled();
+  await submitAuth();
+  expect(harness.calls.at(-1)).toEqual({
+    capability: "safe.unlock",
+    input: { password: SECRET, session: { ...SESSION, generation: 91 } },
+  });
+});
+
+test.each(["成功", "回执丢失", "结果未知"])("锁写%s且回读失败时只重读，不重发或还原旧值", async (outcome) => {
+  const { CapabilityError } = await import("@huhu/workbench");
+  const generation = 100 + ["成功", "回执丢失", "结果未知"].indexOf(outcome) * 2;
+  harness.status = { ...unlockedStatus, generation, locked: true };
+  await renderSafe();
+  await typeFixture(passwordFields()[0]!, SECRET);
+  harness.lockImpl = async () => {
+    if (outcome === "回执丢失") throw new TypeError("连接中断");
+    if (outcome === "结果未知") throw new CapabilityError("INTERNAL", "未确认", { outcome: "unknown" });
+    return { locked: true, generation: generation + 1 };
+  };
+  await runGlobalLock();
+  harness.statusError = true;
+  await renderSafe();
+  expect(lockWrites()).toHaveLength(1);
+  expect(passwordFields()).toHaveLength(0);
+  expect(button("重试锁定")).toBeUndefined();
+  expect(button("重新读取状态")).toBeDefined();
+  await click(button("重新读取状态"));
+  expect(harness.statusRefetch).toHaveBeenCalledTimes(1);
+  await runGlobalLock();
+  expect(lockWrites()).toHaveLength(1);
+  harness.statusError = false;
+  harness.status = { ...unlockedStatus, locked: true, generation: generation + 1 };
+  await renderSafe();
+  expect(passwordFields()[0]?.value).toBe("");
+  expect(button("解锁保险箱")?.disabled).toBe(true);
+  expect(lockWrites()).toHaveLength(1);
+});
+
+test("锁写结果未知且界面仍在恢复时，全局命令不能借新回读代次再写", async () => {
+  const cached = { ...unlockedStatus, generation: 110 };
+  harness.status = cached;
+  await renderSafe();
+  harness.lockImpl = async () => {
+    throw new TypeError("回执丢失");
+  };
+  await click(button("手动锁定"));
+  expect(button("重新读取状态")).toBeDefined();
+  const latest = { ...cached, generation: 111, locked: true };
+  harness.readStatus = async () => latest;
+  await runGlobalLock();
+  expect(lockWrites()).toHaveLength(1);
+  expect(harness.invalidate).toHaveBeenCalledTimes(2);
+  harness.status = latest;
+  await renderSafe();
+  expect(passwordFields()[0]?.value).toBe("");
+  expect(button("重新读取状态")).toBeUndefined();
+  await typeFixture(passwordFields()[0]!, SECRET);
+  harness.lockImpl = async () => ({ locked: true, generation: 112 });
+  await runGlobalLock();
+  expect(lockWrites()).toHaveLength(2);
+  expect(lockWrites().at(-1)?.input).toEqual({ session: { ...SESSION, generation: 111 } });
+  expect(passwordFields()).toHaveLength(0);
 });

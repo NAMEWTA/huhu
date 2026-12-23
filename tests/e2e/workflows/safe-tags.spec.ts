@@ -796,6 +796,108 @@ test("J14 初设、错误解锁与访问记录只使用隔离的演示库", asyn
   }
 });
 
+async function lockFromPalette(page: Page) {
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByTestId("command-palette");
+  await palette.getByRole("combobox").fill("立即锁定保险箱");
+  await page
+    .getByRole("listbox", { name: "搜索结果" })
+    .getByRole("option")
+    .filter({ hasText: "立即锁定保险箱" })
+    .click();
+}
+
+test("A05 全局锁定先清空初设与解锁表单，状态回补失败只重读", async () => {
+  test.setTimeout(90_000);
+  const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
+  const setupRead = Promise.withResolvers<void>();
+  const unlockRead = Promise.withResolvers<void>();
+  try {
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await page.getByRole("button", { name: "保险箱", exact: true }).first().click();
+    const setupView = page.getByTestId("safe-setup");
+    const first = setupView.getByLabel("主密码", { exact: true });
+    const confirm = setupView.getByLabel("确认主密码");
+    const understood = setupView.getByLabel("我已了解");
+    const create = setupView.getByRole("button", { name: "创建保险箱" });
+    const fill = async () => {
+      await first.fill(master);
+      await confirm.fill(master);
+      await understood.check();
+    };
+    await fill();
+    await expect(create).toBeEnabled();
+    const call = await desktopCall(page);
+    const initial = await call<{ instanceId: string; generation: number }>("safe.status");
+    const writes: string[] = [];
+    let phase: "setup" | "backfill" | "normal" | "unlock" = "setup";
+    let waiting = false;
+    await page.route("**/api/v1/call", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const { capability } = route.request().postDataJSON();
+      if (["safe.lock", "safe.setup", "safe.unlock"].includes(capability)) writes.push(capability);
+      if (capability === "safe.lock" && phase === "setup") phase = "backfill";
+      if (capability === "safe.status") {
+        if (phase === "backfill") return route.abort("failed");
+        if (phase === "setup") {
+          waiting = true;
+          await setupRead.promise;
+        } else if (phase === "unlock") {
+          waiting = true;
+          await unlockRead.promise;
+          return route.abort("failed");
+        }
+      }
+      await route.continue();
+    });
+    await lockFromPalette(page);
+    await expect.poll(() => waiting).toBe(true);
+    await expect(setupView).toHaveCount(0);
+    expect(writes).toEqual([]);
+    setupRead.resolve();
+    await expect(page.getByRole("alert").filter({ hasText: "读取保险箱状态失败" })).toBeVisible();
+    await expect(first).toHaveValue("");
+    await expect(confirm).toHaveValue("");
+    await expect(understood).not.toBeChecked();
+    expect(await call("safe.status")).toMatchObject({
+      instanceId: initial.instanceId,
+      generation: initial.generation + 1,
+      initialized: false,
+      locked: true,
+    });
+    await fill();
+    await expect(create).toBeDisabled();
+    await confirm.press("Enter");
+    phase = "normal";
+    await page.getByRole("button", { name: "重新读取状态", exact: true }).click();
+    await expect(create).toBeEnabled();
+    await expect(confirm).toHaveValue(master);
+    expect(writes).toEqual(["safe.lock"]);
+    await create.click();
+    await expect(page.getByTestId("safe-new")).toBeEnabled({ timeout: 15_000 });
+    await page.getByRole("button", { name: "手动锁定" }).click();
+    const locked = page.getByTestId("safe-locked");
+    const password = locked.getByLabel("主密码", { exact: true });
+    await password.fill(master);
+    await expect(locked.getByRole("button", { name: "解锁保险箱" })).toBeEnabled();
+    waiting = false;
+    phase = "unlock";
+    await lockFromPalette(page);
+    await expect.poll(() => waiting).toBe(true);
+    await expect(locked).toHaveCount(0);
+    unlockRead.resolve();
+    await expect(password).toHaveValue("");
+    await expect(locked.getByRole("button", { name: "解锁保险箱" })).toBeDisabled();
+    expect(writes).toEqual(["safe.lock", "safe.setup", "safe.lock"]);
+    phase = "normal";
+    await unlock(page);
+  } finally {
+    setupRead.resolve();
+    unlockRead.resolve();
+    await close();
+  }
+});
+
 test("保险箱改密校验与回读，在工作台使用全局命令锁定", async () => {
   test.setTimeout(90_000);
   const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
@@ -825,17 +927,7 @@ test("保险箱改密校验与回读，在工作台使用全局命令锁定", as
     await tabs.getByRole("tab", { name: "工作台", exact: true }).click();
     await expect(settings).toHaveCount(0);
     expect(await call("safe.status")).toMatchObject({ locked: false });
-    const lockFromPalette = async () => {
-      await page.keyboard.press("ControlOrMeta+k");
-      const palette = page.getByTestId("command-palette");
-      await palette.getByRole("combobox").fill("立即锁定保险箱");
-      await page
-        .getByRole("listbox", { name: "搜索结果" })
-        .getByRole("option")
-        .filter({ hasText: "立即锁定保险箱" })
-        .click();
-    };
-    await lockFromPalette();
+    await lockFromPalette(page);
     await expect.poll(() => call("safe.status")).toMatchObject({ locked: true });
     await page.getByRole("button", { name: "保险箱", exact: true }).first().click();
     const unlockInput = page.getByTestId("safe-locked").getByLabel("主密码", { exact: true });
@@ -843,7 +935,7 @@ test("保险箱改密校验与回读，在工作台使用全局命令锁定", as
     await unlockInput.fill(next);
     const unlockButton = page.getByRole("button", { name: "解锁保险箱" });
     await expect(unlockButton).toBeEnabled();
-    await lockFromPalette();
+    await lockFromPalette(page);
     await expect
       .poll(() => call("safe.status"))
       .toMatchObject({ locked: true, instanceId, generation: generation + 1 });
