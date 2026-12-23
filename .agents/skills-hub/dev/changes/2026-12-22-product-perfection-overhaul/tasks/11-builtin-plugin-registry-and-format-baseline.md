@@ -15,10 +15,12 @@
 - 120 列格式重排作为独立纯格式提交落盘后，立即生成口径 S 的新 LF 行数基线快照供 Wave 3–4 拆解与 `23` 门禁消费。
 
 ## 验收
-- [ ] `packages/contracts/src/builtin-plugin-meta.ts` 零 React/Node 导入；代表插件及 10 个内置插件统一经 `builtin-engine-registry.ts` 与 `builtin-ui-registry.ts` 注册，并发首载、失败重试、停用晚到丢弃与注销回收单测全绿。
-- [ ] 运行 `node scripts/check-plugin-manifests.mjs` 全绿，并附负向夹具测试证明清单漏写或漂移立即失败；`versioning` 清单已补齐 `git.history` 与 `sync.preview.file`，`mcp` 与 `mail-`/`mcp-` 前缀已自动同步。
-- [ ] `apps/engine/src/boot.ts` 已按职责清晰拆解且低于拟议维护阈值，原有引擎启动单测全绿；外部插件权限表与独立进程隔离零变更。
-- [ ] 独立 120 列纯格式提交通过 `pnpm format:check` 并产出全仓重算后的精确 LF 基线快照。
+- [x] `packages/contracts/src/builtin-plugin-meta.ts` 零 React/Node 导入；代表插件及 10 个内置插件统一经 `builtin-engine-registry.ts` 与 `builtin-ui-registry.ts` 注册，并发首载、失败重试、停用晚到丢弃与注销回收单测全绿。
+- [x] 运行 `node scripts/check-plugin-manifests.mjs` 全绿，并附负向夹具测试证明清单漏写或漂移立即失败；`versioning` 清单已补齐 `git.history` 与 `sync.preview.file`，`mcp` 与 `mail-`/`mcp-` 前缀已自动同步。
+- [x] `apps/engine/src/boot.ts` 已按职责清晰拆解且低于拟议维护阈值，原有引擎启动单测全绿；外部插件权限表与独立进程隔离零变更。
+- [x] 独立 120 列纯格式提交通过 `pnpm format:check` 并产出全仓重算后的精确 LF 基线快照。
+
+> 交付证据见 [evidences/11-builtin-plugin-registry-and-format-baseline.md](../evidences/11-builtin-plugin-registry-and-format-baseline.md)。
 
 ## 验证入口
 - 实施者逐文件运行新增注册/生命周期单测与 `node scripts/check-plugin-manifests.mjs`。

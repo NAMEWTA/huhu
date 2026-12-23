@@ -2,16 +2,16 @@
 
 ## 当前接续点
 
-**状态为正式执行中（Wave 1 已全部完成并通过组级门禁，进入 Wave 2 · A11）。** 2026-12-22 20:01 UTC+8 已收到用户完整 Goal 授权（确认采用 A `32a9bf4d` 与 B2 `60eba7ee` 两个原型覆盖体验，放行两份计划及全部 39 张票、全分支合回 `main`、补丁升版 `v0.0.24` 正式发版、联合复盘/知识/归档回推与资源回收；冲突一律以 A 为准）。当前进度：**A 10/24（A01–A10 全部完成并通过 Wave 1 门禁；Wave 2 首票 A11 启动中）、B 0/15**。
+**状态为正式执行中（Wave 2 · A11 已完成并通过格式/静态/构建/E2E 门禁，并行推进 A12 + A13）。** 2026-12-22 20:01 UTC+8 已收到用户完整 Goal 授权（确认采用 A `32a9bf4d` 与 B2 `60eba7ee` 两个原型覆盖体验，放行两份计划及全部 39 张票、全分支合回 `main`、补丁升版 `v0.0.24` 正式发版、联合复盘/知识/归档回推与资源回收；冲突一律以 A 为准）。当前进度：**A 11/24（A01–A11 全部完成；Wave 2 并行派发 A12 + A13）、B 0/15**。
 
 - **已核事实与启动基线**。启动时工作区 4 份编排与全 GPT 团队配置差异已提交至 `main`（`f5f3dffdc50ebf0f5f20c0ab55171cbfc08716b5`，产品源码与 `v0.0.23` / `81ed9dc1d` 零差异）。双原型指纹校验通过（A `32a9bf4d`、B2 `60eba7ee`）。已建立 Herdr Core 共享主题 `.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/`，目标补丁版本基线确认 `0.0.23` → `v0.0.24`（远端无 `v0.0.24` 标签或草稿）。
-- **上一项证据**。A10 经只读顾问 `t1gt/report01.md` 与独立终审 `t1gs/report09.md` `APPROVE`，零冲突双亲合入整合线 `93f1da5fa`；Lead 串行通过 Wave 1 全组门禁（`pnpm typecheck` 27 包 0 错误、`pnpm build` + `check:ok-css` A0/B0/C0、`check-lint-rules` 91/91、`check-css-classes`、`check-css-duplicates`、`pnpm knip`、固定 64 MiB ZIP 流式导入 OS maxRSS 增量 `-35.0%` 及隔离桌面 Wave 1 E2E），并修复门禁捕获的 4 项问题（`6bbeae09f`），报告见 [A10 报告](../2026-12-22-product-perfection-overhaul/evidences/10-engine-vault-and-transport-hardening.md)。**唯一本机宿主缺口**：本机 Windows 凭据管理器已达系统配额上限（470 条，含 436 条历史 `HUHU.Workbench.ModuleCredentials.v1` 条目），导致 `mail.spec.ts` 中 10 条桌面存凭据用例报错误码 `8`（遵循 `AGENTS.md` 不删用户全局数据，留待干净 Windows CI 与用户确认后核验）。
-- **已解除依赖与下一步**。在 `wt-slot-1`（`t1gn`）派发 `A11` 逻辑部分（分层内置插件登记契约、单插件生命周期闭环、`scripts/check-plugin-manifests.mjs` 及 `apps/engine/src/boot.ts` 拆解）；`A11` 独立审查并双亲合入整合分支后，由 Lead 串行执行独立 `120` 列纯格式重排提交并保存口径 S 新 LF 基线，随后并行放行 `A12`、`A13`、`A14`。
+- **上一项证据**。A11 经只读顾问 `t1gv/report01.md` 与独立终审 `t1gm/report17.md` `APPROVE`，零冲突双亲合入整合线 `48f5a830c`；随后由 Lead 串行执行独立 120 列纯格式提交 `66549c7b0`（1,891 文件）与 1 处类型测试注释对齐 `2da8afae3`，产出口径 S 精确 LF 基线（1,273 文件 / 311,356 LF / `boot.ts` 439 LF / `>950 LF` 47 文件），并通过全仓 `format:check`、`check-plugin-manifests`（10 builtins / 659 caps / 0 drift）、`check-css-classes`、`pnpm typecheck`（27 包 0 错误）、`pnpm knip`、`pnpm build` + `check:ok-css`（A0/B0/C0）及 3 项隔离桌面 E2E（7/7 通过），报告见 [A11 报告](../2026-12-22-product-perfection-overhaul/evidences/11-builtin-plugin-registry-and-format-baseline.md)。**唯一已知本机宿主缺口**：本机 Windows 凭据管理器配额上限（470 条）阻塞 `mail.spec.ts` 10 条桌面存凭据用例（留待干净 Windows CI 核验）。
+- **已解除依赖与下一步**。基于 120 列整合基线并行派发无写交集的 `A12`（`wt-slot-1`，受限检索可见语料 BM25 等价索引、读模型与安全边界缓存 + 5×7 存储故障矩阵）与 `A13`（`wt-slot-2`，WS 订阅先行去重、`home.summary` 并行化、细粒度订阅与 4 槽安全保活 LRU）；两票独立审查并双亲合入后，立即推进 `A14`（单构建图双薄入口、10 插件懒分包、ASAR/CSP 核验）并执行 Wave 2 门禁与 E1/E2 双侧复测。
 - **本批分支与工作树台账**（硬上限 4 worktree / 7 存活会话，所有分支最终逐级双亲合回 `main`）：
 
 | 分支 | 直接父分支 | 基线 SHA | 工作树槽位 | 状态 / 最终 SHA / 合并 SHA |
 | --- | --- | --- | --- | --- |
-| `feat/workbench-delivery-integration` | `main` | `f5f3dffdc50ebf0f5f20c0ab55171cbfc08716b5` | `temp/skills-hub/worktree/wt-integration` | 活跃（整合线） |
+| `feat/workbench-delivery-integration` | `main` | `f5f3dffdc50ebf0f5f20c0ab55171cbfc08716b5` | `temp/skills-hub/worktree/wt-integration` | 活跃（整合线，含 120 列纯格式提交 `66549c7b0`） |
 | `feat/a02-desktop-minify` | `feat/workbench-delivery-integration` | `05cd30b9ebdb4fd11aa644b546be158f81107c6f` | `temp/skills-hub/worktree/wt-slot-2`（已复用） | 已合入整合线 · 终提交 `30b6605f8e32e21945a81fddf59cc79556b1cfe7` · 合并 `4c4800fe99c692d84eb3a25a090021156e1dc6cb` |
 | `feat/a03-shared-ui-primitives` | `feat/workbench-delivery-integration` | `05cd30b9ebdb4fd11aa644b546be158f81107c6f` | `temp/skills-hub/worktree/wt-slot-1`（已复用） | 已合入整合线 · 终提交 `49ddd7f7f3af22f555f505014f20da2c78e89ad8` · 合并 `0169d534dabb672d5949a4e146a07b5797c412f2` |
 | `feat/a04-mail-richtext` | `feat/workbench-delivery-integration` | `4c4800fe99c692d84eb3a25a090021156e1dc6cb` | `temp/skills-hub/worktree/wt-slot-2`（已复用） | 已合入整合线 · 终提交 `db49a893fa582a051fdae28d416afa2f0f7ef360` · 合并 `2c4dc2cedd47b2c9cb6d9ca82797b68fe67fd74e` |
@@ -20,8 +20,10 @@
 | `feat/a07-tasks-conflict-drafts` | `feat/workbench-delivery-integration` | `de53933bdad7d6d2394f44dac42ee35c5ba1a96a` | `temp/skills-hub/worktree/wt-slot-1`（已复用） | 已合入整合线 · 终提交 `72f390f90c3a1347f1be2d8adcc8219ee18a8320` · 合并 `3c7e6e2ea7ac5c87c78fac087924073331384324` |
 | `feat/a08-ledger-undo-derived-index` | `feat/workbench-delivery-integration` | `14b4effb6eb8172990b0b0a5b056f762b8e8caa7` | `temp/skills-hub/worktree/wt-slot-2`（已复用） | 已合入整合线 · 终提交 `764c47ca002508e2fb77cd7f4718bbe8fe0e6fd0` · 合并 `57606868070778fb367bc4966820d7dfdff296f6` |
 | `feat/a09-mcp-stderr-policy-reauth` | `feat/workbench-delivery-integration` | `045345f799c83da3c02671b7eaccbef58eac4e27` | `temp/skills-hub/worktree/wt-slot-1`（已复用） | 已合入整合线 · 终提交 `5c19896133c8aa3d34354a56b18e75524aaf9f0f` · 合并 `9edc7f0db19388e0c207ae8baf46c55a360d65d6` |
-| `feat/a10-engine-vault-hardening` | `feat/workbench-delivery-integration` | `83c8832e432aff0ca6c101c7c446ea95808c3f34` | `temp/skills-hub/worktree/wt-slot-2`（待复用） | 已合入整合线 · 终提交 `2ec11a8ec503e1f73f8552a8fa30cd2806476585` · 合并 `93f1da5fa9f119e61cad325baa9b2ee67411c31a` |
-| `feat/a11-builtin-registry-and-boot-split` | `feat/workbench-delivery-integration` | 待记录 | `temp/skills-hub/worktree/wt-slot-1` | 派发中（A11 逻辑部分） |
+| `feat/a10-engine-vault-hardening` | `feat/workbench-delivery-integration` | `83c8832e432aff0ca6c101c7c446ea95808c3f34` | `temp/skills-hub/worktree/wt-slot-2`（已复用） | 已合入整合线 · 终提交 `2ec11a8ec503e1f73f8552a8fa30cd2806476585` · 合并 `93f1da5fa9f119e61cad325baa9b2ee67411c31a` |
+| `feat/a11-builtin-registry-and-boot-split` | `feat/workbench-delivery-integration` | `8087068201d5e5eab9fe4d6e467f7732ccc20293` | `temp/skills-hub/worktree/wt-slot-1`（已复用） | 已合入整合线 · 终提交 `064676183e4079acd23d28c24144c683cad50163` · 合并 `48f5a830c75279547f6d5261c0cb5d25e14bb65d` |
+| `feat/a12-restricted-search-and-read-models` | `feat/workbench-delivery-integration` | 待记录 | `temp/skills-hub/worktree/wt-slot-1` | 即将派发（Wave 2 并行） |
+| `feat/a13-ws-subscribe-first-and-keepalive` | `feat/workbench-delivery-integration` | 待记录 | `temp/skills-hub/worktree/wt-slot-2` | 即将派发（Wave 2 并行） |
 
 | 成员 | 权威记录 | 进入实施前的核对 |
 | --- | --- | --- |
