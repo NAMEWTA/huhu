@@ -46,3 +46,9 @@ S5 提交 a26caaf8a6b257b514b742a3bbd517b1f0281915。t1hp/report06 确认原因�
 t1gw/report06 的 580de533b、a26caaf8a、531d26c63b48ca8096bf6e5ee3c20b880aa52694 按组交回。9 个文件按各目标最后一次去重为 158 过、2 超时、201 未选中。A12-r6/25-final.log 为 service.test.ts 121/121。22-cli-integration、23-http-integration 均在 5000 ms 超时，随后 afterEach 遇 EPERM，退出后已按原路径核对并清理两份测试库。Lead 以原提交原入口，pnpm exec vitest run apps/cli/test/cli.test.ts -t "便捷命令：tasks" 和 plugins/tasks/test/persistence-http.test.ts -t "依赖能力并发防环" 逐个附加 --testTimeout=30000 做诊断。a12-cli-diag 和 a12-http-diag 各 1 过，17 和 70 未选中，分别耗时 9.608 秒和 8.002 秒。未修改默认时限，仍须验证正常门禁。
 
 t1hp/report07 对最后一组要求返修。删除后原路径重现可能改写待核实的新文件，证明已消费后依赖恢复、字段校验失败的同 ID 带边文件、分类内同 ID 新成员也待核实。按失败升级规则已交 t1ht/task01，只读诊断后暂停。用户调整交付为先合入已完成分支，A12 分支另行保全，详见总编排 handoff.md。
+
+### 第七轮回执与静态诊断
+
+2026-12-23。原目录恢复修正 `7004475a1321d7a0e2d7995918c49f365c9dc916` 已提交至原分支。[t1gw/report07](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/t1gw/report07.md) 的五个定向文件按各文件最后一次计，92 通过、0 失败、4 平台跳过、32 未选中。待 S4 独立复审，未合入。
+
+[t1ht/report01](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/t1ht/report01.md) 对 `531d26c63` 的四条删除与恢复反例作静态核对，尚未实跑。优先复现同 ID 文件回到原路径后仍进写集，保存其原始字节并核对原删除回执。其余反例、S1 和 S5 见[总交接](../../2026-12-22-workbench-delivery-program/handoff.md)。保留首败，暂停期间未继续修正。

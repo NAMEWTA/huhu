@@ -1,6 +1,6 @@
 # A13 · 首连补偿与保活结算
 
-分支定向实跑与复审已通过，尚待同波合入和组合终验。Windows，整合基线 `a4a190e3ea43e696263e3464df6e663187f1db19`，`feat/a13-ws-subscribe-first-and-keepalive`，`wt-slot-2`。明细在主检出[协作记录](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/topic.md)，随 main 汇合。
+分支定向实跑与复审已通过，试合并时 A05 快返两次失败，未合入。Windows，整合基线 `a4a190e3ea43e696263e3464df6e663187f1db19`，`feat/a13-ws-subscribe-first-and-keepalive`，`wt-slot-2`。明细在主检出[协作记录](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/topic.md)，随 main 汇合。
 
 - 第一轮 `105869133`：实施 `t1gx/report01.md`，独立审查 `t1gz/report01.md` 要求修正 17 项。
 - 第二轮 `1ab421c1d9ec03f1ce7db59dbc18aae116aeda23`：`t1gx/report02.md` 逐文件记录 `pnpm exec vitest run <文件>`、场景与首败修复。30 文件 445 通过，3 失败，48 名称筛选跳过。`HUHU_P06=1` 下 `packages/kernel/test/workbench-event-delivery.test.ts` 三例均在出站 ID 断言失败，须保留内部 ID 检查并按主体局部水印复验。Lead 核对提交、40 文件分支差异、与 A12 无同名文件，`git diff --check` 无输出。
@@ -37,3 +37,11 @@ Windows a13-r7-terminals，wt-slot-2 干净提交 c698df8ca646542d6def1300505802
 Windows 原机 c698df8ca，Lead 按 pnpm --config.verify-deps-before-run=false exec vitest run 每次一个文件串行复验。packages/workbench/test/engine-watermark.test.tsx 18/18、packages/kernel/test/ws-snapshot.test.ts 17/17、packages/workbench/test/keepalive-security.test.tsx 7/7、apps/engine/test/home-summary.test.ts 6/6。合计 48 过，0 失败、0 跳过。见 a13-final-watermark、a13-final-ws、a13-final-security、a13-final-summary。核对同水印首连不重读、HTTP 后 WS 前写入补齐、撤权换代、Home 与 Notes 保活下双向新增编辑及完成任务。前述 huhu-e2e-history-hsoxGh 经创建时间和路径核实，四个空目录及其空父目录已逐个移除并回读不存在。
 
 Lead 补跑真实四槽受保护与双终端组合。a13-four-live-01，1 过，0 失败、0 跳过。原件含 source，connected.spec.ts 的 SHA-256 为 c3824b418e3644478c64b26e244afc4d5dbe664dc1596ef436125c0af7b1b33b。以本分支 keepalive-terminals.spec.ts 为基础，使用独立测试资料库，在检出内 temp/lead-four 放入 source 的内容后执行 playwright test --config temp/lead-four/playwright.config.ts --workers=1。非提交诊断脚本，未改产品。真实工作台和两条真实连接，暂扣测试资料库的设置和笔记写请求，首页输入习惯，打开任务、设置和笔记。1 篇未保存文档按正式策略同时保护笔记与任务槽，不声称是 4 篇独立文档。第五页插件中心触发提示，按钮取消和 Esc 均还焦，原页输入仍在。保存首页并释放后第五页进入，另外三槽仍在。放行原请求后核对习惯与正文文件和设置回读，设置与正文各仅一次提交。全程原进程、连接、终端节点和回显检查通过。待 A24 同候选重跑。
+
+### 试合并与暂停
+
+2026-12-23，Windows 独立桌面。Lead 在干净的 wt-slot-2 分离检出 `6d068a5d125496d9f825d94c701a92403e228724`，以 `git merge --no-ff --no-commit --no-overwrite-ignore feat/a13-ws-subscribe-first-and-keepalive` 试合 `c698df8ca646542d6def1300505802f6c1b8316b`。自动合并无冲突，暂存树 `a2adcbfe61fc4aaa46e58c6939159dea5bcc264d`。下列日志在主检出 `temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/`。
+
+- `merge-a13-safe`、`merge-a13-sessions` 单测分别 92/92、7/7。`merge-a13-build` 构建成功，CSS A/B/C 均 0。`merge-a13-four` 复跑四槽与双终端 1/1。
+- `merge-a13-check` 1 过 1 败，`merge-a13-recheck` 对首败再跑 0 过 1 败。独立桌面单 worker 执行 `playwright test tests/e2e/workflows/safe-tags.spec.ts -g "A05 手动锁回执丢失后才收到锁事件|保险箱改密校验与回读"`，复跑只取前一个名称。A05 手动锁回执丢失后才收到锁事件，快返再次发令只核对，追平后可另行锁定。在 `safe.status` 仍不可用时放行锁事件，第 1071 行等待锁页出现空的主密码输入框，5 秒后仍显示“无法读取保险箱状态”和“重新读取”。此处没有证明重发、泄漏或具体根因。
+- 恢复时先看两份 trace 和 error-context，核实 `packages/workbench/src/shell/keep-alive.tsx` 187–189、227 与 `AppShell.tsx` 552–560 的卸载重挂，再查 `plugins/safe/src/ui/useSafeStatus.ts` 374 附近接收锁事件时先前状态是否仍存在。保留未知回执按原意图核实和即时清敏。用户要求先暂停，Lead 已撤回本次试合并并恢复原分支，未改产品。再次试合后须兼过 A05 锁定、状态恢复与 A13 的槽位、撤权和真实终端场景。

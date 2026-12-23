@@ -1,12 +1,12 @@
 # 工作台整批交付 Goal
 
-**提示词已就绪，待放行。实施 0/39。** 本轮仅更新文档，不启动派发、实施、合并、提交、推送、升版、发布或归档。只有用户后续发送下方 Goal 或明确要求执行它，才按实际授权启动。执行进度以 [program.md](program.md) 顶部为准。
+**2026-12-23 · 用户因额度暂停。** A02–A11 和整合修复已合回 `main`。A12、A13 分支单独保存，尚未通过整合门禁。先读[暂停交接与恢复顺序](handoff.md)和 [program.md](program.md) 顶部。两份计划和 39 票已经放行，等用户要求继续后再恢复开发。
 
 [批次接续点与 39 张原票](program.md) · [通过条件](spec.md) · [全 GPT 团队](../../context/team/huhu-development-gpt.md) · [正式发布手册](../../../ops/projects/huhu/github/runbook.md)
 
-[A 产品重构](../2026-12-22-product-perfection-overhaul/README.md) 的 8+1 方向已选定。[B 版本历史与知识库](../2026-12-22-git-graph-and-vault-files/README.md) 的 B1 交互方式已获认可。发送前可核对 [A 原型](../2026-12-22-product-perfection-overhaul/prototype/index.html)、[B2 原型](../2026-12-22-git-graph-and-vault-files/prototype/index.html)、[新版时间图](../2026-12-22-git-graph-and-vault-files/prototype/index.html#time)和[四时段对照](../2026-12-22-git-graph-and-vault-files/source/time-arc-B2.png)。完整指纹以 program.md 为准。
+[A 产品重构](../2026-12-22-product-perfection-overhaul/README.md) 的 8+1 方向已选定。[B 版本历史与知识库](../2026-12-22-git-graph-and-vault-files/README.md) 已确认采用 B2。可核对 [A 原型](../2026-12-22-product-perfection-overhaul/prototype/index.html)、[B2 原型](../2026-12-22-git-graph-and-vault-files/prototype/index.html)、[新版时间图](../2026-12-22-git-graph-and-vault-files/prototype/index.html#time)和[四时段对照](../2026-12-22-git-graph-and-vault-files/source/time-arc-B2.png)。完整指纹以 program.md 为准。
 
-## 可复制的 Goal
+## 原始 Goal（已放行，当前暂停）
 
 准备好放行**实施、合回 main、推送、正式发布及归档**时，整段发送下方文本。恢复同一次执行时沿用已给授权和已有产物。
 

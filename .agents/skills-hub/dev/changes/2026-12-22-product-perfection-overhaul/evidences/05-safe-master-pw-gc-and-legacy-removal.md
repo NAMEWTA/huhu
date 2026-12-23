@@ -56,3 +56,7 @@ Lead 以同版本同筛选在 Windows 独立桌面运行 safe-tags.spec.ts（w1-
 t1hr/report01 多因复核。t1hk/report04 提交 48f850cd4f3fc6a310887d6c7e26dd1f1d72d4e6，父 5a7ee7071。改动限于 useSafeStatus、personal-workspace 单测与 safe-tags E2E。A05-r5/01-unknown-event-red.log 实测 87 过、5 失败，未知回执后的锁事件加重复操作会多发一次。修复后同一个文件 pnpm exec vitest run plugins/safe/test/personal-workspace.test.tsx，02-unknown-event-green.log 92/92，0 跳过。覆盖快返、留页、核实失败、切换实例、已锁初设。t1hd/report13 双轴 APPROVE。
 
 Lead 在同一提交上执行 pnpm --config.verify-deps-before-run=false build，桌面样式 A/B/C 均 0。独立桌面单 worker 运行 playwright test tests/e2e/workflows/safe-tags.spec.ts -g "A05 |保险箱离场|保险箱改密校验|J14 初设" --workers=1，13 通过、0 失败、0 跳过。首写已到引擎，暂扣锁事件并让渲染端丢回执，快返时重复锁定只清敏并核实，未用旧代再写。状态追平后可再次锁定。原件 w1-safe-r5-build、w1-safe-r5-e2e。此组回归在此提交关闭，未代表跨平台或最终候选结果。
+
+### 组合验证仍有缺口
+
+2026-12-23。`48f850cd4` 的 13/13 结论保留。另将 A13 `c698df8ca` 试合到整合线 `6d068a5d1` 后，上述丢回执再收到锁事件的快返场景连续两次未能回到锁页。试合并已撤回，详见 [A13 组合记录](13-ws-subscribe-first-and-safe-keepalive.md#试合并与暂停)。重做 A13 整合时一起复核。
