@@ -19,6 +19,10 @@
 
 ## 决定与交接
 
+- 14:20 Windows。A13 t1gx 已回执、审查、实跑交回并回收，保留干净 wt-slot-2 在 c698df8ca 等待同批合入。两条真实活跃连接跨第五页仍可交互。A12 t1gw/task06 仍在收口，t1hp/report05 与 report06 分别指出远端原回答和提前完成的核实缺口，排 task07–09。A05 未知写加锁事件五项已复现，t1hk/task04 修复。旧侧 a12-old-cal1 五阶段合计 592/592，后续同探针对照，尚无提速结论。正式版仍 v0.0.23，发布仅只读核实，主记录在 .agents/skills-hub/ops/runs/2026-12-23-huhu-workbench-release。
+
+- 14:08 Windows。整合树 `5a7ee7071`。A05 t1hk/task04 持整合线产品和暂存区，交回后接图谱宿主 task05。w1-graph-r2 为 4/5，诊断 diag4 确认工作区提交按钮左侧命中调宽手柄，另有首次图谱自行退回。自动化 U07 3/3。A12 t1gw/task06 的 580de533b 与 a26caaf8a 按小提交逐一审，后续 task07 原目录恢复、task08 原远端确认。A13 t1gx/task06 的 eed244da0 已补验 ACC-WB-06，task07 补活动终端。旧侧 E2 将用同探针重采与 A12 对应项。接续看整合线 program.md、同名报告、最新 manifest 和共享槽。未升版未推送。
+
 - 13:50 Windows。整合线变动与旧侧复核资料已存 `52c33ed7d`。旧侧 E3 实跑双端各 20 轮、每端六态。旧 Web Notes 的 D7 已逐字节核对窗后解析的 Worker，但未取网络体，保留失败。总索引在 baselines/calibrated/catalog-old-1348。A05 第四轮 `3c2a178c8` 87 单测与 12 条 E2E 通过，t1hd/report09 与 t1hr/report01 的组合新风险交 t1hk/task04，先由该执行者完成 t1hk/task03 的 W1 图谱和自动化首败核对。整合线暂存区仅 t1hk 操作。A12 第五轮 `f8ded41af` 收到两组复审。t1hr/task02 核对恢复时正文暂不可读，t1gw/task06 处理任务。A13 `0e0c38558` 由 t1hd/task10 复审，Lead 独立桌面复验。接续查整合线 program.md、原票、各报告与共享槽，仍未升级版本或公开。
 
 - 13:24 Windows。A05 整合三修 ac3a40bbc 有 77 项单测与 10 条实跑，按 t1hd/report07 及 t1hn/report02 继续两条时序，整合线产品与暂存区仅 t1hk/task02 写入。A12 的 b393e917b 两组审查后 t1gw/task05 处理根身份和取消告警，t1hn/task03 诊断任务侧。A13 的 dc39c7592 交 t1hd/task08 独立审查。新一轮旧侧双端六态已实跑，E3 交互按每平台四批各五轮串行采集。t1hp/task02 核实 D5 专用 Worker 负时长边界。协作状态、原件及未验项以对应报告和整合线 program.md 为准。

@@ -1,0 +1,5 @@
+# t1gw · A12 S1 远端原回执
+
+Windows gpt-6.3-astra Standard xhigh 原槽原分支，先 git status --short --branch、核身份、主检出 topic/manifest、根 AGENTS、dev-build、dev-debug、dev-tdd、原 A12 K12。仅处理 ../t1hp/report05 指出的 S1 远端已回答错误过期。先判别基线，证明反例再修，保留首败。保持原来答复意图，sending/unknown 不再写入，按原机原执行及原问题回答的真实确认回读，不能把未知猜成成功、过期或换键重发。参考 native-answer.ts 与本地 Codex 已有同类核实，不增新协议或旧格式支持。覆盖原轮运行、finalDelivered、无确认或错确认、失联、不同身份，保留正常本地和远端发送临界准入。只用合成夹具，不实际派发、连接外机或读取真实会话。保留不同执行、撤权和只读边界；不能把已交给远端的请求当作可撤回。两次修复同一故障不成则停该项交 Lead。
+
+独占范围仅 plugins/homecli/src/engine/remote-task-dispatch.ts 和直接相关内部核实逻辑、plugins/homecli/test/remote-task-dispatch.test.ts 与直接相关测试。必要时只补 plugins/tasks/test 的回执贯通场景，若需超界先交 Lead。禁止派发、切分支、合并、推送或修改其他检出。按 task03 复测资源并设 TEMP/TMP、共享 with-verify-slot.mjs 每次单文件 pnpm exec vitest run。禁 E2E、截图、构建、全仓检查、性能采样。主检出 temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/A12-r8 存原件。核对暂存和 git diff --check 后提交。仅写 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1gw/report08.md，列 SHA、首败、证据、命令、各轮结果、未验风险，回告路径后停。

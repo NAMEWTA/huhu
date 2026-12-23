@@ -1,0 +1,5 @@
+# t1gw · A12 S5 提前完成提交失败后的原键核实
+
+Windows gpt-6.3-astra Standard xhigh 原分支，先 git status --short --branch、身份、topic/manifest、根 AGENTS、dev-build、dev-debug、dev-tdd、前端 zh-modern-web-guidance search/retrieve。按 A07、12 与 ../t1hp/report06 静态结论，先用插件停用明确拒绝、发送前断线、真实在途三组实际反例核对。保留首败。明确未受理时提示并在确认回读后恢复可交互，失联保持原披露与原键，支持从同页和重挂后核实、恢复及正常离场，不因单次 NOT_FOUND 或计时结束宣告成功、自动重发、改意图、覆盖未保存内容或代确认新原因。保持正常完成、撤销、重开、原原因变更重新确认与回执在途转完成。复用现有结果核对与离场机制。若缺少权威状态，保留不确定性并给人正常可达的恢复入口。两次修复同一故障不成停该项交 Lead。
+
+独占 plugins/tasks/src/ui/useTaskStatusChanges.ts 和直接关联 TasksModule、HomeWidget 及本地状态、plugins/tasks/test 的直接单测及 tests/e2e/workflows/tasks-layout.spec.ts 所需场景。严禁修改 TaskEditor、其它任务、内核和授权契约。必要超界先报告。禁止派发、切分支、合并、推送或修改其他检出。按 task03 复测资源并设 TEMP/TMP、共享 with-verify-slot.mjs 每次单文件 pnpm exec vitest run。禁止 E2E、截图、构建、全仓检查、性能采样。主检出 temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/A12-r9 存原件。核对暂存和 git diff --check 后提交。唯一回执 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1gw/report09.md，列 SHA、首败、证据、命令、各轮结果、未验风险，回告路径后停。
