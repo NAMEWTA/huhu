@@ -50,11 +50,26 @@ const groupOf = (kind: string): { label: string; rank: number } => {
 };
 
 const RECENTS_KEY = "huhu.palette.recents";
-const readRecents = (): string[] => {
+function normalizeRecents(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  const valid = new Set<string>();
+  for (const id of value) {
+    if (typeof id !== "string" || /[\\/\x00-\x1f\x7f]/.test(id)) continue;
+    const parts = id.split(":");
+    if (
+      parts.length !== (parts[0] === "ext" ? 3 : 2) ||
+      !["mod", "cmd", "ext"].includes(parts[0]!) ||
+      parts.some((part) => !part.trim())
+    )
+      continue;
+    valid.add(id);
+    if (valid.size === 8) break;
+  }
+  return [...valid];
+}
+const readRecents = () => {
   try {
-    return (JSON.parse(localStorage.getItem(RECENTS_KEY) ?? "[]") as string[]).filter(
-      (id) => id.startsWith("mod:") || id.startsWith("cmd:"),
-    );
+    return normalizeRecents(JSON.parse(localStorage.getItem(RECENTS_KEY) ?? "[]"));
   } catch {
     return [];
   }
@@ -219,11 +234,17 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
   }, [open]);
 
   // 展开时读取声明，并随当前 Vault 的贡献刷新。
-  const [pluginCommands, setPluginCommands] = useState<ExternalCommandRef[]>([]);
+  const [pluginList, setPluginList] = useState<{
+    owner: EngineClient;
+    snapshot: typeof snapshot;
+    items: ExternalCommandRef[];
+  }>();
+  const pluginCommands =
+    pluginList?.owner === client && pluginList?.snapshot === snapshot ? (pluginList?.items ?? []) : [];
   // 换了客户端（切 Vault / 端点）就立刻放掉旧端点的命令，新清单回来之前不显示也不执行它们
   useLayoutEffect(() => {
-    setPluginCommands([]);
-  }, [client, pluginsPending]);
+    setPluginList(undefined);
+  }, [client, snapshot]);
   useLayoutEffect(() => {
     setResults([]);
   }, [client]);
@@ -232,12 +253,12 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
     let alive = true;
     client
       .call<ExternalCommandRef[]>("plugins.commands.list", {})
-      .then((r) => alive && setPluginCommands(r))
-      .catch(() => alive && setPluginCommands([]));
+      .then((items) => alive && setPluginList({ owner: client, snapshot, items }))
+      .catch(() => alive && setPluginList(undefined));
     return () => {
       alive = false;
     };
-  }, [open, client, commands, pluginsPending]);
+  }, [open, client, snapshot, pluginsPending]);
 
   // Invalidate the previous generation before painting, including empty queries and replacement clients.
   useLayoutEffect(() => {
@@ -334,7 +355,10 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
                 title: c.title,
                 icon: <Command />,
                 hint: `扩展 · ${c.pluginId}`,
-                isCurrent: () => currentClient.current === client && registry.hasVisiblePlugin(c.pluginId),
+                isCurrent: () =>
+                  currentClient.current === client &&
+                  registry.getSnapshot() === snapshot &&
+                  registry.hasVisiblePlugin(c.pluginId),
                 run: () => {
                   if (client)
                     void runExternalCommand(client, c).catch((cause: unknown) =>
@@ -343,11 +367,19 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
                 },
               })),
           ],
-    [modules, commands, actions, pluginCommands, client, registry, open, ui, feedback],
+    [modules, commands, actions, pluginCommands, client, registry, open, ui, feedback, snapshot, returnFocus],
   );
   const items = useMemo(() => {
     if (!open) return [];
-    const items = [...rankItems(base, q, recents), ...results];
+    const visible = new Set(base.map((item) => item.id));
+    const items = [
+      ...rankItems(
+        base,
+        q,
+        recents.filter((id) => visible.has(id)),
+      ),
+      ...results,
+    ];
     const query = q.trim();
     if (query && query.length <= 8000 && client && modules.some(({ id }) => id === "notes")) {
       items.push({
@@ -381,8 +413,8 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
   }, [sel, listId]);
   const run = (it: PaletteItem) => {
     if (it.isCurrent?.() === false) return;
-    if (it.group !== "result") {
-      const next = [it.id, ...recents.filter((r) => r !== it.id)].slice(0, 8);
+    if (it.group !== "result" && normalizeRecents([it.id]).length) {
+      const next = normalizeRecents([it.id, ...recents]);
       setRecents(next);
       try {
         localStorage.setItem(RECENTS_KEY, JSON.stringify(next));
@@ -391,6 +423,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
       }
     }
     pendingAction.current = () => {
+      if (it.group !== "result" && it.isCurrent?.() === false) return;
       it.run();
       // 命令没有把焦点交给别处时，回到放大镜而不是落在 body。
       requestAnimationFrame(() => {

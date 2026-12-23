@@ -47,7 +47,7 @@ const policy = vi.fn();
 function Read({ client }: { client: EngineClient }) {
   expect(useEngine()).toBe(client);
   cache = useQueryClient();
-  const a = useCapability<number>("tasks.list");
+  const a = useCapability<number>("tasks.list", { category: "completed" });
   const b = useCapability<number>("settings.get");
   useCapability<number>("settings.get");
   useEngineEvents((event) => {
@@ -112,6 +112,138 @@ async function emit(socket: Socket, type: string) {
     await tick();
   });
 }
+test.each(["same", "midnight", "late", "wake", "server"])(
+  "日期投影 %s 按业务日补读，无关已覆盖键不重读",
+  async (mode) => {
+    vi.setSystemTime(new Date("2026-12-23T23:59:59Z"));
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const client = new EngineClient(endpoint, async (_url, init) => {
+      const { capability, input } = JSON.parse(String(init?.body));
+      const name = capability + (input?.category ?? "");
+      calls.push(name);
+      const today = new Date().getUTCDate() === 23;
+      const data =
+        capability === "settings.get"
+          ? { dateTime: { zone: "UTC" } }
+          : capability === "home.habits.get"
+            ? { done: today }
+            : capability === "home.focus.get"
+              ? { completedToday: today ? 2 : 0 }
+              : capability === "home.summary"
+                ? { tasksToday: today ? 1 : 2 }
+                : today
+                  ? "A"
+                  : "B";
+      if (mode === "late" && today && capability !== "settings.get") await gate;
+      return new Response(JSON.stringify({ ok: true, data }), {
+        headers: { "x-huhu-event-epoch": epoch, "x-huhu-event-seq": String(seq) },
+      });
+    });
+    function Reads() {
+      useCapability("settings.get");
+      useCapability("tasks.list", { category: "completed" });
+      const a = useCapability<{ done: boolean }>("home.habits.get").data;
+      const b = useCapability<{ completedToday: number }>("home.focus.get").data;
+      const c = useCapability<{ tasksToday: number }>("home.summary").data;
+      const d = useCapability<string>("tasks.list").data;
+      const e = useCapability<string>("tasks.list", { category: "today" }).data;
+      return <output>{[a?.done, b?.completedToday, c?.tasksToday, d, e].join("/")}</output>;
+    }
+    await act(async () =>
+      root.render(
+        <EngineProvider client={client}>
+          <Reads />
+        </EngineProvider>,
+      ),
+    );
+    await act(tick);
+    const socket = Socket.all[0]!;
+    if (mode === "midnight" || mode === "late") vi.setSystemTime(new Date("2026-12-24T00:00:01Z"));
+    await emit(socket, "hello");
+    await act(async () => {
+      release();
+      await tick();
+    });
+    if (mode === "wake") {
+      vi.setSystemTime(new Date("2026-12-24T00:00:01Z"));
+      await act(async () => {
+        window.dispatchEvent(new Event("focus"));
+        document.dispatchEvent(new Event("visibilitychange"));
+        await tick();
+      });
+    }
+    if (mode === "server")
+      for (let n = 0; n < 2; n++)
+        await act(async () => {
+          socket.onmessage?.({
+            data: JSON.stringify({ type: "heartbeat", seq, epoch, serverNowMs: Date.now() + 10000 }),
+          });
+          await tick();
+        });
+    expect(element.textContent).toBe(mode === "same" || mode === "server" ? "true/2/1/A/A" : "false/0/2/B/B");
+    for (const name of ["settings.get", "tasks.listcompleted"]) expect(calls.filter((c) => c === name)).toHaveLength(1);
+    for (const name of ["home.habits.get", "home.focus.get", "home.summary", "tasks.list", "tasks.listtoday"])
+      expect(
+        calls.filter((c) => c === name),
+        name,
+      ).toHaveLength(mode === "wake" || mode === "server" ? 3 : 2);
+  },
+);
+
+test("无效时区显式唤醒补读、心跳不轮询，时区切换恢复后不重复刷新", async () => {
+  let zone = "invalid";
+  const client = new EngineClient(endpoint, async (_url, init) => {
+    const { capability } = JSON.parse(String(init?.body));
+    calls.push(capability);
+    const data = capability === "settings.get" ? { dateTime: { zone } } : zone;
+    return new Response(JSON.stringify({ ok: true, data }), {
+      headers: { "x-huhu-event-epoch": epoch, "x-huhu-event-seq": String(seq) },
+    });
+  });
+  function Reads() {
+    useCapability("settings.get");
+    useCapability("notes.list");
+    const task = useCapability<string>("tasks.read", { id: "1" });
+    return <output>{task.data}</output>;
+  }
+  await act(async () =>
+    root.render(
+      <EngineProvider client={client}>
+        <Reads />
+      </EngineProvider>,
+    ),
+  );
+  await act(tick);
+  const socket = Socket.all[0]!;
+  const frame = async (type: string, payload = {}) =>
+    act(async () => {
+      socket.onmessage?.({
+        data: JSON.stringify({ type, payload, vaultId: "v", epoch, seq, serverNowMs: Date.now() }),
+      });
+      await tick();
+    });
+  await frame("hello");
+  calls = [];
+  await frame("heartbeat");
+  await frame("heartbeat");
+  expect(calls).toEqual([]);
+  await act(async () => {
+    window.dispatchEvent(new Event("pageshow"));
+    await tick();
+  });
+  expect(calls).toEqual(["tasks.read"]);
+  calls = [];
+  seq++;
+  zone = "Asia/Taipei";
+  await frame("entity.changed", { kind: "settings", id: "date-time-zone" });
+  await frame("heartbeat");
+  expect(calls.sort()).toEqual(["notes.list", "settings.get", "tasks.read"]);
+  expect(element.textContent).toBe(zone);
+});
+
 test("同水印首连及健康焦点不重读，一个客户端共享外观缓存", async () => {
   const socket = await start();
   await emit(socket, "hello");
@@ -250,6 +382,7 @@ test.each(["unchanged", "pending", "clean", "dirty"])("首连门控真实 Docume
     await act(tick);
     expect(element.textContent).toBe("content" + seq);
     expect(calls.filter((name) => name === "notes.read")).toHaveLength(mode === "unchanged" ? 1 : 2);
+    expect(calls.filter((name) => name === "home.summary")).toHaveLength(2);
     if (mode === "dirty")
       expect(doc.getSnapshot()).toMatchObject({ text: "local draft", hasUnsaved: true, state: "conflict" });
     else expect(doc.getSnapshot().text).toBe("content" + seq);

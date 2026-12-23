@@ -9,12 +9,76 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { WebSocket } from "ws";
 import { EventBus } from "../src/context.js";
 import { CapabilityRegistry } from "../src/capabilities/define.js";
-import type { Dispatcher } from "../src/dispatcher.js";
+import { Dispatcher, GatewayAudit, IdempotencyStore, OperationReceipts, defineCapability } from "../src/index.js";
+import { z } from "zod";
 import { startEngineServer } from "../src/server/http-app.js";
 import { RENDERER_ORIGIN } from "../src/server/ingress.js";
 import { TokenTable } from "../src/server/tokens.js";
 import { attachPublicWorkbenchStreams, createPublicCapabilityHttpHandler } from "../src/server/public-workbench.js";
 import type { WebSessionPrincipal } from "../src/server/web-sessions.js";
+
+test.each([false, true])("精简发现随已授权的看板更新报告持久意图 %s 并按原意图回读", async (durable) => {
+  const dir = mkdtempSync(join(tmpdir(), "huhu-intent-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const registry = new CapabilityRegistry();
+  const handler = vi.fn(() => ({ revision: "1" }));
+  const capability = "home.dashboard.update";
+  registry.register(
+    defineCapability({
+      name: capability,
+      plugin: "kernel",
+      scope: "write",
+      exposable: true,
+      defaultExposed: false,
+      idempotency: "durable",
+      input: z.object({ baseRevision: z.string() }),
+      output: z.object({ revision: z.string() }),
+      handler,
+    }),
+  );
+  const dispatcher = new Dispatcher({
+    registry,
+    isPluginEnabled: () => true,
+    toolAccess: () => ({ state: "ready", revision: 0, choices: {} }),
+    grantedPermissions: () => [],
+    pluginOrigin: () => "builtin",
+    audit: new GatewayAudit(join(dir, "audit.ndjson")),
+    idempotency: new IdempotencyStore(join(dir, "idem.ndjson")),
+    ...(durable && {
+      operations: { vaultInstance: "v", ledger: new OperationReceipts(join(dir, "operations.ndjson")) },
+    }),
+  });
+  const tokens = new TokenTable(),
+    token = tokens.issue("desktop");
+  const server = await startEngineServer({ tokens, registry, dispatcher, events: new EventBus(() => "v") });
+  onTestFinished(() => server.close());
+  const get = (path: string, body?: unknown) =>
+    fetch("http://127.0.0.1:" + server.port + "/api/v1/" + path, {
+      headers: { authorization: "Bearer " + token, origin: RENDERER_ORIGIN, "content-type": "application/json" },
+      ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
+    });
+  const names = await get("capabilities?view=names");
+  expect(names.headers.get("access-control-expose-headers")).toContain("x-huhu-dashboard-intent");
+  expect(names.headers.get("x-huhu-dashboard-intent")).toBe(durable ? "1" : "0");
+  expect(await names.json()).toEqual([{ name: capability }]);
+  if (!durable) return;
+  const key = "dashboard-test-intent";
+  const lookup = async () => await (await get("operations?capability=" + capability + "&intentKey=" + key)).json();
+  expect(await lookup()).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+  const post = async (baseRevision: string) =>
+    await (
+      await get("call", { capability, requestId: "r", input: { baseRevision }, idempotencyKey: key, intentKey: key })
+    ).json();
+  const result = await post("0");
+  expect(result).toMatchObject({ ok: true, data: { revision: "1" } });
+  expect(await post("0")).toEqual(result);
+  expect(await lookup()).toMatchObject({
+    ok: true,
+    data: { state: "completed", result, operationId: expect.any(String) },
+  });
+  expect(await post("1")).toMatchObject({ ok: false });
+  expect(handler).toHaveBeenCalledTimes(1);
+});
 
 async function setup(
   project = (_caller: string, event: unknown, subject: string) => (subject === "other" ? null : event),
@@ -66,6 +130,26 @@ async function frame(ws: WebSocket) {
   const [data] = await once(ws, "message");
   return JSON.parse(String(data)) as { id: string; epoch: string; seq: number; type: string };
 }
+test.each([true, false])("实际日志过期，仅同代正常缺口允许复核恢复，闲置后撤权 %s", async (revoked) => {
+  const { connect, sockets, events, token, write } = await setup();
+  const first = await connect();
+  const closed = once(sockets[0]!, "close");
+  sockets[0]!.close();
+  await closed;
+  await new Promise((resolve) => setTimeout(resolve, 1150));
+  if (revoked) events.publish("knowledge.policyChanged", {});
+  const next = await connect(token, "?epoch=" + first.epoch + "&lastSeq=0");
+  if (revoked) {
+    expect(next.epoch).not.toBe(first.epoch);
+    expect(next).toEqual({ type: "resync", epoch: next.epoch, seq: 0 });
+  } else {
+    expect(next).toEqual({ type: "resync", epoch: first.epoch, seq: 1, reason: "history-gap" });
+    const visible = frame(sockets[1]!);
+    write();
+    expect(await visible).toMatchObject({ seq: 2, id: first.epoch + "-2" });
+  }
+});
+
 test("局部 ID 和水印同步，隐藏事件无空洞，重放保持原出站 ID", async () => {
   let hidden = false;
   const { tokens, read, connect, write, sockets } = await setup((_caller, event, subject) =>

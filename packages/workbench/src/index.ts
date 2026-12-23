@@ -36,7 +36,8 @@ export {
   browserDraftStorage,
   switchBrowserDraftScope,
   browserDraftEntries,
-  clearBrowserDrafts,
+  sealBrowserDrafts,
+  preparePreviousDraftClear,
   hasPreviousBrowserDrafts,
 } from "./state/browser-drafts.js";
 export * from "./state/exit-participants.js";

@@ -17,8 +17,17 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { browserSessionLifetime, EngineClient, EventStream, type EngineEndpoint } from "./client.js";
-import { invalidateForEvent, invalidateVaultQueries, observeRead, reconcileSnapshots, queryKey } from "./query.js";
+import { dashboardSession } from "../home/dashboard-session.js";
+import { type EventCursor, browserSessionLifetime, EngineClient, EventStream, type EngineEndpoint } from "./client.js";
+import {
+  businessDay,
+  refreshDay,
+  invalidateForEvent,
+  invalidateVaultQueries,
+  observeRead,
+  reconcileSnapshots,
+  queryKey,
+} from "./query.js";
 
 const Ctx = createContext<EngineClient | null>(null);
 /** Keep invalidations on parked panels, but postpone fetching until they become visible. */
@@ -69,6 +78,20 @@ function EngineSession({
 }: EngineProviderProps & { client: EngineClient }) {
   const endpoint = client.endpoint;
   const lifetime = browserSessionLifetime(endpoint)?.signal;
+  const dashboard = dashboardSession(client);
+  useLayoutEffect(() => {
+    const protect = (event: BeforeUnloadEvent) => {
+      if (!dashboard.pending()) return;
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    if (endpoint.host.kind === "browser") window.addEventListener("beforeunload", protect);
+    return () => {
+      window.removeEventListener("beforeunload", protect);
+      dashboard.boundary();
+      client.resetDiscovery();
+    };
+  }, [dashboard, client, endpoint]);
   const notify = useRef(onConnection);
   useLayoutEffect(() => {
     notify.current = onConnection;
@@ -104,13 +127,15 @@ function EngineSession({
     () => (changed: () => void) => {
       const revoke = () =>
         commitBoundary(() => {
+          dashboard.boundary();
+          client.resetDiscovery();
           qc.clear();
           changed();
         });
       lifetime?.addEventListener("abort", revoke);
       return () => lifetime?.removeEventListener("abort", revoke);
     },
-    [qc, lifetime, commitBoundary],
+    [qc, lifetime, commitBoundary, dashboard, client],
   );
   const revoked = useSyncExternalStore(
     subscribe,
@@ -144,11 +169,13 @@ function EngineSession({
         }
       }
     };
-    const resync = () => {
+    const resync = (gap?: EventCursor) => {
       if (lifetime?.aborted) return;
       refreshes.abort();
       refreshes = new AbortController();
       commitBoundary(() => {
+        client.resetDiscovery();
+        dashboard.boundary(gap);
         purge(false);
         publish({
           id: "knowledge-resync",
@@ -159,6 +186,7 @@ function EngineSession({
         });
       });
       refresh();
+      void dashboard.resume(client, qc);
     };
     // A network interruption is not a revocation. Drop restricted query data on Web,
     // but keep the mounted dashboard and its original pending write key.
@@ -166,7 +194,29 @@ function EngineSession({
       if (endpoint.host.kind === "browser") commitBoundary(() => purge(false, true));
       refresh();
     };
+    let today: string | undefined,
+      serverDay: string | undefined,
+      hiddenDay = false,
+      needsBaseline = false;
+    let waking = false;
+    function checkDay(serverTime?: number) {
+      if (lifetime?.aborted || refreshes.signal.aborted) return;
+      const local = businessDay(qc, vaultId);
+      const remote = serverTime === undefined ? undefined : businessDay(qc, vaultId, serverTime);
+      const changed = local !== today || needsBaseline || !!(remote && remote !== (serverDay ?? local));
+      today = local;
+      if (remote) serverDay = remote;
+      needsBaseline = !local;
+      if (document.visibilityState === "hidden") {
+        hiddenDay ||= changed;
+        return;
+      }
+      if ((local && (changed || hiddenDay)) || (!local && serverTime === undefined))
+        void refreshDay(qc, vaultId, refreshes.signal);
+      hiddenDay = false;
+    }
     const stream = new EventStream(endpoint, {
+      onHeartbeat: checkDay,
       onEvent: (e) => {
         if (lifetime?.aborted) return;
         if (e.type === "engine.closing") {
@@ -185,7 +235,23 @@ function EngineSession({
           void invalidateForEvent(qc, vaultId, e, refreshes.signal);
           return;
         }
-        void invalidateForEvent(qc, vaultId, e, refreshes.signal);
+        const scope = refreshes.signal;
+        const refreshed = invalidateForEvent(qc, vaultId, e, scope);
+        if (
+          e.type === "entity.changed" &&
+          "kind" in e.payload &&
+          e.payload.kind === "settings" &&
+          "id" in e.payload &&
+          e.payload.id === "date-time-zone"
+        ) {
+          today = serverDay = undefined;
+          needsBaseline = true;
+          void refreshed.then(() => {
+            if (scope.aborted) return;
+            today = businessDay(qc, vaultId);
+            needsBaseline = !today;
+          });
+        }
         publish(e);
       },
       onResync: resync,
@@ -193,6 +259,9 @@ function EngineSession({
         if (lifetime?.aborted) return;
         if (state === "connected") {
           if (refreshes.signal.aborted) refreshes = new AbortController();
+          today = businessDay(qc, vaultId);
+          needsBaseline = !today;
+          serverDay = undefined;
           if (first && hello) {
             const scope = refreshes.signal;
             reconcileSnapshots(qc, vaultId, hello, scope, resync);
@@ -206,6 +275,13 @@ function EngineSession({
     const wake = () => {
       stream.checkHeartbeat();
       if (!stream.healthy) recover();
+      else if (!waking) {
+        waking = true;
+        queueMicrotask(() => {
+          waking = false;
+          if (stream.healthy) checkDay();
+        });
+      }
     };
     const visible = () => {
       if (document.visibilityState === "visible") wake();
@@ -216,19 +292,34 @@ function EngineSession({
     };
     stream.start();
     const heartbeat = setInterval(() => stream.checkHeartbeat(), 15_000);
+    window.addEventListener("pageshow", wake);
     window.addEventListener("focus", wake);
     window.addEventListener("online", online);
     document.addEventListener("visibilitychange", visible);
     return () => {
       clearInterval(heartbeat);
+      window.removeEventListener("pageshow", wake);
       window.removeEventListener("focus", wake);
       window.removeEventListener("online", online);
       document.removeEventListener("visibilitychange", visible);
       refreshes.abort();
       stream.close();
-      qc.clear();
+      if (endpoint.host.kind === "browser") qc.clear();
+      else {
+        // A detached desktop observer can still inspect its last committed
+        // board. No other session uses this QueryClient or any pending read.
+        void qc.cancelQueries();
+        qc.removeQueries({
+          predicate: (query) => {
+            if (query.queryKey[0] !== vaultId || query.queryKey[1] !== "home.dashboard.get") return true;
+            const view = query.state.data as { vaultId?: string; source?: string } | undefined;
+            return view?.vaultId !== vaultId || view.source !== "stored";
+          },
+        });
+        qc.getMutationCache().clear();
+      }
     };
-  }, [client, endpoint, qc, lifetime, revoked, listeners, commitBoundary]);
+  }, [client, endpoint, qc, lifetime, revoked, listeners, commitBoundary, dashboard]);
   if (revoked) return null;
   return (
     <Ctx.Provider value={client}>

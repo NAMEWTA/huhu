@@ -110,7 +110,7 @@ export async function startEngineServer(d: EngineServerDeps): Promise<RunningSer
       const cors = {
         "access-control-allow-origin": RENDERER_ORIGIN,
         vary: "Origin",
-        "access-control-expose-headers": "Retry-After, x-huhu-event-epoch, x-huhu-event-seq",
+        "access-control-expose-headers": "Retry-After, x-huhu-event-epoch, x-huhu-event-seq, x-huhu-dashboard-intent",
       };
       if (c.req.method === "OPTIONS") {
         const raw = c.env as { incoming: IncomingMessage };

@@ -117,6 +117,9 @@ export function useDocumentSession(
             drain: () => s.drainEditors(),
             isDirty: () => s.getSnapshot().hasUnsaved,
             save: () => s.flush({ untilClean: true }),
+            revision: () => s.getSnapshot().dirtyRevision,
+            holdAutosave: () => s.holdAutosave(),
+            saveRevision: (permit) => s.saveRevision(permit),
             keepDraft: () => s.keepDraft(),
             ...(browserDraft && { checkpoint: () => s.checkpointForBrowser(), subscribe: s.subscribe }),
           });

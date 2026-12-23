@@ -6,7 +6,7 @@ import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { ModuleContribution, ModuleProps, ModuleProtection } from "../contributions.js";
 import { ModuleReadsActive, useEngineEvents } from "../engine-client/react.js";
-import { collectDirtyDocs, type DirtyDoc } from "../state/flushers.js";
+import { settlementDocs, currentDirtyDocs, isRegistered, type DirtyDoc } from "../state/flushers.js";
 import { registerModuleLeaveGuard, registerPageAdmission, type PageChange, type UiState } from "../state/ui-store.js";
 
 const LIMIT = 4;
@@ -22,7 +22,7 @@ interface Settlement {
   returnFocus(): HTMLElement | null;
   verify(id: string): Promise<boolean>;
   current(): boolean;
-  finish(id?: string): void;
+  finish(id?: string): boolean;
 }
 
 function policy(module: ModuleContribution) {
@@ -65,14 +65,20 @@ function SettlementDialog({ request }: { request: Settlement }) {
       onClose={() => setOpen(false)}
       onClosed={() => {
         const id = released.current;
-        if (!id || !request.current()) return request.finish();
+        if (!id || !request.current()) {
+          request.finish();
+          return;
+        }
         // The exit animation is also an asynchronous boundary.
         void request
           .verify(id)
           .catch(() => false)
           .then((clear) => {
-            if (!request.current()) return request.finish();
-            if (clear) return request.finish(id);
+            if (!request.current()) {
+              request.finish();
+              return;
+            }
+            if (clear && request.finish(id)) return;
             released.current = undefined;
             setError("页面又有未完成的工作，请重新确认。");
             setOpen(true);
@@ -239,18 +245,35 @@ export function useKeepAlive(ui: StoreApi<UiState>, modules: readonly ModuleCont
       };
       if (next.length <= LIMIT) return enter();
       const candidates = next.slice(0, -1);
-      function choose(docs: DirtyDoc[]) {
+      function choose(docs: Awaited<ReturnType<typeof settlementDocs>>) {
         if (!live || pending.current || !change.current()) return false;
         const readRecords = (id: string) => Array.from(protections.get(id) ?? []).filter((item) => item.isProtected());
         const editor = (id: string) => id === "notes" || id === "tasks";
+        if (
+          candidates.some(editor) &&
+          (docs.some(({ doc, revision }) => !isRegistered(doc) || doc.revision() !== revision) ||
+            currentDirtyDocs().some((doc) => !docs.some((entry) => entry.doc === doc)))
+        )
+          return false;
         const free = candidates.find((id) => !readRecords(id).length && !(editor(id) && docs.length));
         if (free) return enter(free);
         return new Promise<boolean>((resolve) => {
           const current = (): boolean => live && pending.current === settlement && change.current();
           const completed = new Map<ModuleProtection, unknown>();
+          const savedDocs = new Map<DirtyDoc, { revision: number; local: boolean }>();
+          let authorized: (() => boolean) | undefined;
+          const unsettled = (doc: DirtyDoc) => {
+            const saved = savedDocs.get(doc);
+            return !saved?.local || saved.revision !== doc.revision();
+          };
+          const clear = (id: string) =>
+            current() &&
+            !!authorized?.() &&
+            !readRecords(id).length &&
+            (!editor(id) || !currentDirtyDocs().some(unsettled));
           const inspect = async (id: string) => {
             if (!current()) return false;
-            if (editor(id)) docs = await collectDirtyDocs();
+            if (editor(id)) docs = await settlementDocs();
             if (!current()) return false;
             settlement.choices = candidates.map(makeChoice);
             return true;
@@ -258,30 +281,46 @@ export function useKeepAlive(ui: StoreApi<UiState>, modules: readonly ModuleCont
           function makeChoice(id: string): Choice {
             const records = readRecords(id);
             const versions = new Map(records.map((record) => [record, record.version?.()]));
-            const dirty = editor(id) ? docs : [];
+            const dirty = editor(id) ? docs.filter(({ doc }) => unsettled(doc)) : [];
+            const revisions = new Map((editor(id) ? docs : []).map(({ doc, revision }) => [doc, revision]));
             const choice: Choice = { id, title: available.get(id)!.title, documents: !!dirty.length };
             const same = () =>
               current() &&
               readRecords(id).every((record) => versions.has(record) && versions.get(record) === record.version?.()) &&
-              (!editor(id) || docs.every((doc) => dirty.includes(doc)));
+              (!editor(id) ||
+                ([...revisions].every(([doc, rev]) => isRegistered(doc) && doc.revision() === rev) &&
+                  currentDirtyDocs().every((doc) => revisions.has(doc))));
             async function run(action: "save" | "discard") {
-              if (!(await inspect(id)) || !same()) return false;
-              for (const record of records) {
-                if (!same()) return false;
-                if (!protections.get(id)?.has(record) || !record.isProtected()) continue;
-                if (completed.has(record) && completed.get(record) === record.version?.()) return false;
-                const ok = await record[action]!();
-                if (!current()) return false;
-                if (ok) completed.set(record, versions.get(record));
-                if (!(await inspect(id)) || !same() || !ok) return false;
+              authorized = undefined;
+              const releases = dirty.map(({ doc }) => doc.holdAutosave?.());
+              try {
+                if (!(await inspect(id)) || !same()) return false;
+                for (const record of records) {
+                  if (!same()) return false;
+                  if (!protections.get(id)?.has(record) || !record.isProtected()) continue;
+                  if (completed.has(record) && completed.get(record) === record.version?.()) return false;
+                  const ok = await record[action]!();
+                  if (!current()) return false;
+                  if (ok) completed.set(record, versions.get(record));
+                  if (!(await inspect(id)) || !same() || !ok) return false;
+                }
+                for (const { doc, revision } of dirty) {
+                  if (!same()) return false;
+                  if (!doc.isDirty()) continue;
+                  if (savedDocs.get(doc)?.revision === revision) return false;
+                  const result = await doc.saveRevision({ revision, current: same });
+                  if (!current()) return false;
+                  if (result) savedDocs.set(doc, { revision, local: result === "draft" });
+                  if (!(await inspect(id)) || !same() || !result || (result !== "draft" && doc.isDirty())) return false;
+                }
+                authorized = same;
+                return clear(id);
+              } catch {
+                if (current()) await inspect(id).catch(() => false);
+                return false;
+              } finally {
+                for (const release of releases) release?.();
               }
-              for (const doc of dirty) {
-                if (!same()) return false;
-                if (!docs.includes(doc) || !doc.isDirty()) continue;
-                const saved = await doc.save();
-                if (!current() || !(await inspect(id)) || !same() || !saved || doc.isDirty()) return false;
-              }
-              return current();
             }
             if (records.every((item) => item.save)) choice.save = () => run("save");
             if (!dirty.length && records.length && records.every((item) => item.discard))
@@ -294,13 +333,15 @@ export function useKeepAlive(ui: StoreApi<UiState>, modules: readonly ModuleCont
             current,
             async verify(id) {
               if (!(await inspect(id)) || !current()) return false;
-              return !readRecords(id).length && !(editor(id) && docs.length);
+              return clear(id);
             },
             finish(id) {
-              if (pending.current !== settlement) return;
+              if (pending.current !== settlement) return true;
+              if (id !== undefined && !clear(id)) return false;
               pending.current = undefined;
               setRequest(undefined);
               resolve(id !== undefined && enter(id));
+              return true;
             },
           };
           pending.current = settlement;
@@ -308,7 +349,7 @@ export function useKeepAlive(ui: StoreApi<UiState>, modules: readonly ModuleCont
         });
       }
       return candidates.some((id) => id === "notes" || id === "tasks")
-        ? collectDirtyDocs().then(choose, () => {
+        ? settlementDocs().then(choose, () => {
             if (live && change.current()) feedback("未能确认文档保存状态，已保留当前页面。", "error");
             return false;
           })

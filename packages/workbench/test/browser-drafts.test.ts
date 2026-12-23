@@ -2,12 +2,40 @@
 import { afterEach, expect, test, vi } from "vitest";
 import {
   browserDraftEntries,
+  sealBrowserDrafts,
   browserDraftStorage,
-  clearBrowserDrafts,
+  preparePreviousDraftClear,
   hasPreviousBrowserDrafts,
   switchBrowserDraftScope,
 } from "../src/state/browser-drafts.js";
 import { installBrowserDraftGuard, registerDirtyDoc } from "../src/state/flushers.js";
+
+test("封存只清除原有不可变版本，跨页同值后写、新键及已变化的原件不受影响", () => {
+  const owner = browser("one", "scope");
+  switchBrowserDraftScope(owner);
+  for (const key of ["one", "two", "three"]) browserDraftStorage(owner, key)!.write(key);
+  const sealed = sealBrowserDrafts(owner);
+  const key = Object.keys(localStorage).find((k) => localStorage.getItem(k) === "two")!;
+  switchBrowserDraftScope(null);
+  localStorage.setItem(key, "changed");
+  const another = key.replace("two:", "one:").replace(/:[^:]+$/, ":0123456789abcdef0123456789abcdef");
+  localStorage.setItem(another, "one");
+  localStorage.setItem(another.replace("one:", "four:"), "four");
+  sealed.clearUnchanged();
+  sealed.clearUnchanged();
+  expect(Object.values(localStorage).sort()).toEqual(["changed", "four", "one"]);
+  expect(sealed.entries.map((e) => e.value).sort()).toEqual(["one", "three", "two"]);
+});
+test("重登即使复用逻辑空间，旧退出封存失去删除权限", () => {
+  const first = browser("one", "scope");
+  switchBrowserDraftScope(first);
+  browserDraftStorage(first, "a")!.write("first");
+  const sealed = sealBrowserDrafts(first);
+  const next = browser("two", "scope");
+  switchBrowserDraftScope(next);
+  expect(() => sealed.clearUnchanged()).toThrow();
+  expect(browserDraftStorage(next, "a")!.read()).toBe("first");
+});
 
 afterEach(() => {
   switchBrowserDraftScope(null);
@@ -54,7 +82,7 @@ test("其他 Vault 或 Key 不能读取原草稿，注销时清除仅作用于�
   switchBrowserDraftScope(other);
   browserDraftStorage(other, "a.md")!.write("other draft");
   switchBrowserDraftScope(null);
-  clearBrowserDrafts();
+  preparePreviousDraftClear()();
   expect(hasPreviousBrowserDrafts()).toBe(false);
   switchBrowserDraftScope(first);
   expect(browserDraftStorage(first, "a.md")!.read()).toBe("private draft");
@@ -77,9 +105,28 @@ test("换 Key 时只有本次确认可清除上一份本地草稿，损坏的 ta
   expect(browserDraftStorage(first, "secret.md")!.read()).toBeNull();
   switchBrowserDraftScope(null);
   sessionStorage.setItem("huhu:previous-draft-scope", "huhu:web-draft:");
-  clearBrowserDrafts();
+  preparePreviousDraftClear()();
   switchBrowserDraftScope(other);
   expect(browserDraftStorage(other, "work.md")!.read()).toBe("second");
+});
+
+test("上一会话清除只认打开确认框时的物理版本，不清同范围后写或下一次登录", () => {
+  const owner = browser("one", "scope");
+  switchBrowserDraftScope(owner);
+  browserDraftStorage(owner, "a")!.write("value");
+  switchBrowserDraftScope(null);
+  const discard = preparePreviousDraftClear();
+  const key = localStorage.key(0)!;
+  const later = key.slice(0, key.lastIndexOf(":") + 1) + "b".repeat(32);
+  localStorage.setItem(later, "value");
+  discard();
+  expect(localStorage.getItem(key)).toBeNull();
+  expect(localStorage.getItem(later)).toBe("value");
+  const stale = preparePreviousDraftClear();
+  switchBrowserDraftScope(browser("two", "scope"));
+  switchBrowserDraftScope(null);
+  stale();
+  expect(localStorage.getItem(later)).toBe("value");
 });
 
 test("本地离场先结算桥缓冲，有脏输入才提示，文件保存后移除守卫", () => {
@@ -90,6 +137,8 @@ test("本地离场先结算桥缓冲，有脏输入才提示，文件保存后�
     dirty = true;
   });
   const unregister = registerDirtyDoc({
+    revision: () => 1,
+    saveRevision: async () => false,
     label: "a.md",
     drain: async () => undefined,
     isDirty: () => dirty,

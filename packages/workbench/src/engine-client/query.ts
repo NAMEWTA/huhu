@@ -1,7 +1,9 @@
+import { isValidVaultTimeZone } from "@huhu/contracts/vault-time";
 import type { EventCursor } from "./client.js";
 import type { Query, QueryClient, QueryFilters, QueryKey } from "@tanstack/react-query";
 import {
   ARCHIVE_ROOT,
+  todayInZone,
   KINDS,
   NoteIndexDeltaSchema,
   type HuhuEvent,
@@ -134,12 +136,13 @@ export function invalidateVaultQueries(qc: QueryClient, vaultId: string, signal:
 type Observation = { cursor?: EventCursor; pending: boolean; compare?: () => void };
 const observations = new WeakMap<Query, Observation>();
 
-export async function observeRead<T>(
+export function observeRead<T>(
   qc: QueryClient,
   key: QueryKey,
   read: (observe: (cursor: EventCursor | undefined) => void) => Promise<T>,
 ): Promise<T> {
   const query = qc.getQueryCache().find({ queryKey: key, exact: true });
+  const startDay = query && dependsOnDay(key) ? businessDay(qc, String(key[0])) : undefined;
   const observation: Observation = { pending: true };
   if (query) observations.set(query, observation);
   const finish = (cursor?: EventCursor) => {
@@ -149,11 +152,51 @@ export async function observeRead<T>(
     observation.compare?.();
     delete observation.compare;
   };
-  try {
-    return await read(finish);
-  } finally {
+  const settled = () => {
     finish();
+    if (
+      query &&
+      startDay &&
+      startDay !== businessDay(qc, String(key[0])) &&
+      observations.get(query) === observation &&
+      qc.getQueryCache().get(query.queryHash) === query
+    )
+      void refreshQueries(qc, { predicate: (q) => q === query }, [undefined]);
+  };
+  // Observe without interposing another Promise between a decoded read and
+  // React Query's retryer. A later write may already be cancelling older reads.
+  const result = read(finish);
+  void result.then(settled, settled);
+  return result;
+}
+
+// The same event cursor says nothing about a calendar rollover. Open tasks
+// carry a date-dependent nextGroup even when a filter didn't mention today.
+function dependsOnDay([, name, input]: QueryKey) {
+  if (name === "tasks.list") {
+    const filter = input as { category?: string; status?: string[] } | undefined;
+    if (filter?.category === "today") return true;
+    if (filter?.category === "completed") return false;
+    return !(
+      Array.isArray(filter?.status) &&
+      filter.status.length > 0 &&
+      filter.status.every((s) => s === "completed")
+    );
   }
+  return name === "tasks.read" || name === "home.habits.get" || name === "home.focus.get" || name === "home.summary";
+}
+export function businessDay(qc: QueryClient, vault: string, ms = Date.now()) {
+  const state = qc.getQueryState<{ dateTime?: { zone?: string } }>(queryKey(vault, "settings.get"));
+  const zone = state?.data?.dateTime?.zone;
+  if (state?.status !== "success" || state.isInvalidated || state.fetchStatus !== "idle" || !isValidVaultTimeZone(zone))
+    return;
+  return zone + "/" + todayInZone(new Date(ms), zone);
+}
+export function refreshDay(qc: QueryClient, vault: string, signal: AbortSignal) {
+  return waitForRefresh(
+    refreshQueries(qc, { queryKey: [vault], predicate: (q) => dependsOnDay(q.queryKey) }, [signal]),
+    signal,
+  );
 }
 
 // Only skip a read when both the producing writes and the receiving invalidations are known.
@@ -163,10 +206,7 @@ const eventBacked = new Set([
   "tasks.list",
   "notes.list",
   "notes.read",
-  "home.summary",
   "home.notes.recent",
-  "home.habits.get",
-  "home.focus.get",
   "home.dashboard.get",
   "plugins.list",
   "capabilities.discovered",
@@ -183,7 +223,7 @@ export function reconcileSnapshots(
   for (const query of qc.getQueryCache().findAll({ queryKey: [vaultId] })) {
     if (query.state.fetchStatus === "idle" && query.state.status === "pending") continue;
     const observed = observations.get(query);
-    const covered = eventBacked.has(String(query.queryKey[1]));
+    const covered = eventBacked.has(String(query.queryKey[1])) && !dependsOnDay(query.queryKey);
     if (observed?.pending) {
       observed.compare = () => {
         if (signal.aborted || observations.get(query) !== observed || qc.getQueryCache().get(query.queryHash) !== query)

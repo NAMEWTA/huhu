@@ -117,6 +117,8 @@ test("有未保存内容时先等选择，保留草稿再切换", async () => {
   const keepDraft = vi.fn(async () => undefined);
   const save = vi.fn(async () => true);
   const unregister = registerDirtyDoc({
+    revision: () => 1,
+    saveRevision: async () => false,
     label: "第一份文档",
     isDirty: () => true,
     drain: async () => undefined,
@@ -161,6 +163,8 @@ test("保留 A 草稿切到 B 后，B 的返回请求不会排空 A 的断开会
   const drain = vi.fn(async () => undefined);
   const flush = vi.fn(async () => "draft" as const);
   const unregister = registerDirtyDoc({
+    revision: () => 1,
+    saveRevision: async () => false,
     label: "A 的草稿",
     isDirty: () => true,
     drain,
@@ -216,6 +220,8 @@ test("旧资料库在途的检查结束时，不会读取下一库的脏稿", as
     release = resolve;
   });
   const unregisterA = registerDirtyDoc({
+    revision: () => 1,
+    saveRevision: async () => false,
     label: "A 的草稿",
     drain: () => hold,
     isDirty: () => true,
@@ -226,6 +232,8 @@ test("旧资料库在途的检查结束时，不会读取下一库的脏稿", as
   const assertion = expect(stale).rejects.toHaveProperty("name", "AbortError");
   const leaveB = bindVaultExitScope("desktop:B");
   const unregisterB = registerDirtyDoc({
+    revision: () => 1,
+    saveRevision: async () => false,
     label: "B 的草稿",
     drain: async () => undefined,
     isDirty: () => true,

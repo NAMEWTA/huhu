@@ -72,7 +72,8 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
     }
     ws.send(frame.text);
   };
-  const resync = (journal: EventReplay) => eventFrame({ type: "resync", seq: journal.lastSeq, epoch: journal.epoch });
+  const resync = (journal: EventReplay, gap = false) =>
+    eventFrame({ type: "resync", seq: journal.lastSeq, epoch: journal.epoch, ...(gap && { reason: "history-gap" }) });
   const project = (principal: WorkbenchStreamPrincipal, event: HuhuEvent): HuhuEvent | null | undefined => {
     if (principal.signal.aborted) return null;
     try {
@@ -104,11 +105,14 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
     const reset =
       event.type === "knowledge.policyChanged" ||
       (event.type === "plugin.stateChanged" && (event.payload as { id?: string }).id === "notes");
+    // Idle journals retain no history, but must still invalidate the authorization epoch.
+    if (reset) for (const scope of scoped.values()) if (!active.has(scope)) resetScope(scope);
     for (const scope of active) {
       if (scope.principal.signal.aborted) {
         const replacement = Array.from(scope.clients, (ws) => eventClients.get(ws)).find((p) => p && !p.signal.aborted);
         if (!replacement) {
-          scope.replay.expire();
+          if (reset) resetScope(scope);
+          else scope.replay.expire();
           active.delete(scope);
           continue;
         }
@@ -171,7 +175,7 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
     for (const scope of active) {
       if (!scope.clients.size) continue;
       const { epoch, lastSeq: seq } = scope.replay;
-      const frame = eventFrame({ type: "heartbeat", epoch, seq });
+      const frame = eventFrame({ type: "heartbeat", epoch, seq, serverNowMs: Date.now() });
       for (const ws of scope.clients) if (!eventClients.get(ws)?.signal.aborted) send(ws, frame);
     }
   }, 15_000).unref();
@@ -271,9 +275,19 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
       if (last === null) {
         send(ws, eventFrame({ type: "hello", seq: journal.lastSeq, epoch: journal.epoch }));
       } else {
-        const result =
-          epoch !== null && epoch !== journal.epoch ? { resync: true as const } : journal.since(Number(last));
-        if (result.resync) return send(ws, resync(journal));
+        const cursor = Number(last);
+        if (
+          !/^(0|[1-9]\d*)$/.test(last) ||
+          !Number.isSafeInteger(cursor) ||
+          (epoch !== null && epoch !== journal.epoch)
+        )
+          return send(ws, resync(journal));
+        const result = journal.since(cursor);
+        if (result.resync)
+          return send(
+            ws,
+            resync(journal, !!options.filterEvent && epoch === journal.epoch && cursor < journal.lastSeq),
+          );
         const frames: EventFrame[] = [];
         let bytes = 0;
         for (const { seq, event, frame } of result.events) {

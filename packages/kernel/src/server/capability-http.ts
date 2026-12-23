@@ -172,8 +172,12 @@ export function registerCapabilityHttp(
     c.header("cache-control", "no-store");
     const { caller, signal } = c.get("principal");
     if (signal?.aborted) return c.json(revokedSession, 401);
-    if (isWorkbenchCaller(caller) && c.req.query("view") === "names")
-      return c.json(dispatcher.discover(caller).map(({ name }) => ({ name })));
+    if (isWorkbenchCaller(caller) && c.req.query("view") === "names") {
+      const visible = dispatcher.discover(caller);
+      const update = visible.find((def) => def.name === "home.dashboard.update");
+      c.header("x-huhu-dashboard-intent", update && dispatcher.supportsDurableIntent(update) ? "1" : "0");
+      return c.json(visible.map(({ name }) => ({ name })));
+    }
     return c.json(discoverCapabilities(dispatcher, caller));
   });
   app.get("/api/v1/operations", (c) => {

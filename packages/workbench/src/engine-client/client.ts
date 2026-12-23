@@ -6,6 +6,19 @@ export function terminalToken(endpoint: EngineEndpoint): string | undefined {
   return endpoint.host.kind === "desktop" ? endpoint.host.token : undefined;
 }
 
+type VerifySession = () => Promise<"same" | "changed" | "offline">;
+const verifiers = new WeakMap<EngineEndpoint, VerifySession>();
+export function bindBrowserVerifier(endpoint: EngineEndpoint, verify: VerifySession) {
+  verifiers.set(endpoint, verify);
+  return () => {
+    if (verifiers.get(endpoint) === verify) verifiers.delete(endpoint);
+  };
+}
+export async function verifySession(endpoint: EngineEndpoint) {
+  if (endpoint.host.kind === "desktop") return "same";
+  return (await verifiers.get(endpoint)?.()) ?? "offline";
+}
+
 const browserSessionControllers = new WeakMap<EngineEndpoint, AbortController>();
 
 export function browserSessionLifetime(endpoint: EngineEndpoint): AbortController | undefined {
@@ -191,14 +204,25 @@ export class EngineClient {
     );
   }
 
+  private discovery = 0;
+  private dashboardIntent: boolean | undefined;
+  dashboardIntentSupported() {
+    return this.dashboardIntent;
+  }
+  resetDiscovery() {
+    this.discovery++;
+    this.dashboardIntent = undefined;
+  }
+
   async capabilities(signal: AbortSignal, observeCursor?: ObserveCursor): Promise<{ name: string }[]> {
     const headers = new Headers();
     if (this.endpoint.host.kind === "desktop") headers.set("authorization", `Bearer ${this.endpoint.host.token}`);
-    const result = await this.request(
+    const generation = ++this.discovery;
+    const { result, intent } = await this.request(
       `${this.endpoint.baseUrl}/api/v1/capabilities?view=names`,
-      { headers },
+      { headers, cache: "no-store" },
       signal,
-      (res) => this.decode(res),
+      async (res) => ({ result: await this.decode(res), intent: res.headers.get("x-huhu-dashboard-intent") }),
       observeCursor,
     );
     if (
@@ -213,6 +237,12 @@ export class EngineClient {
       )
     ) {
       throw new CapabilityError("INTERNAL", "引擎返回了无效的能力目录");
+    }
+    if (!signal.aborted && !browserSessionLifetime(this.endpoint)?.signal.aborted && generation === this.discovery) {
+      this.dashboardIntent =
+        result.some(({ name }) => name === "home.dashboard.update") && (intent === "1" || intent === "0")
+          ? intent === "1"
+          : undefined;
     }
     return result.map(({ name }) => ({ name }));
   }
@@ -286,7 +316,8 @@ export type EngineEventHandler = (e: HuhuEvent & { seq: number }) => void;
 export interface EventStreamOptions {
   onEvent: EngineEventHandler;
   /** 需要全量刷新（Engine 重启或补发缓冲溢出）。 */
-  onResync(): void;
+  onResync(gap?: EventCursor): void;
+  onHeartbeat?(serverNowMs: number): void;
   onState?(s: "connected" | "reconnecting", hello?: EventCursor): void;
   /** 注入以便测试。 */
   WebSocketImpl?: typeof WebSocket;
@@ -360,13 +391,23 @@ export class EventStream {
     };
     ws.onmessage = (m) => {
       if (this.closed || this.ws !== ws) return;
-      const msg = JSON.parse(String(m.data)) as { type: string; seq: number; epoch?: string; vaultId?: string };
+      const msg = JSON.parse(String(m.data)) as {
+        type: string;
+        seq: number;
+        epoch?: string;
+        vaultId?: string;
+        reason?: string;
+        serverNowMs?: number;
+      };
+      const previousEpoch = this.epoch;
+      const previousSeq = this.lastSeq;
       const expired = this.connected && !this.healthy;
       this.lastFrame = Date.now();
       const changed = this.epoch !== null && msg.epoch !== undefined && msg.epoch !== this.epoch;
       if (msg.epoch) this.epoch = msg.epoch;
       if (msg.type === "hello") {
         this.lastSeq = msg.seq;
+        if (changed) this.o.onResync();
         this.connected = true;
         this.o.onState?.("connected", msg.epoch ? { epoch: msg.epoch, seq: msg.seq } : undefined);
         return;
@@ -374,7 +415,31 @@ export class EventStream {
       const heartbeat = msg.type === "heartbeat";
       const gap = this.lastSeq !== null && msg.seq !== this.lastSeq + (heartbeat ? 0 : 1);
       this.lastSeq = msg.seq;
-      if (msg.type === "resync" || changed || gap || expired) this.o.onResync();
+      if (
+        msg.type === "resync" &&
+        msg.reason === "history-gap" &&
+        (!msg.vaultId || msg.vaultId === this.endpoint.vaultId) &&
+        typeof msg.epoch === "string" &&
+        msg.epoch &&
+        msg.epoch === previousEpoch &&
+        previousSeq !== null &&
+        Number.isSafeInteger(previousSeq) &&
+        previousSeq >= 0 &&
+        Number.isSafeInteger(msg.seq) &&
+        msg.seq > previousSeq
+      )
+        this.o.onResync({ epoch: msg.epoch, seq: msg.seq });
+      else if (msg.type === "resync" || changed || gap || expired) this.o.onResync();
+      else if (
+        heartbeat &&
+        this.connected &&
+        previousEpoch &&
+        msg.epoch === previousEpoch &&
+        typeof msg.serverNowMs === "number" &&
+        Number.isSafeInteger(msg.serverNowMs) &&
+        Math.abs(msg.serverNowMs) <= 8.64e15
+      )
+        this.o.onHeartbeat?.(msg.serverNowMs);
       if (!heartbeat && msg.type !== "resync" && msg.vaultId === this.endpoint.vaultId)
         this.o.onEvent(msg as unknown as HuhuEvent & { seq: number });
     };

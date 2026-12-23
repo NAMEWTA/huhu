@@ -58,47 +58,32 @@ type HomeProps = { ui: StoreApi<UiState>; registry: ContributionRegistry } & Pic
 
 export function HomeModule(props: HomeProps) {
   const { vaultId } = useEngine();
-  return <HomeVisit key={vaultId} {...props} />;
+  return <HomeDashboard key={vaultId} {...props} />;
 }
 
-function HomeVisit(props: HomeProps) {
+const HomeDashboard = memo(function HomeDashboard({ ui, registry, registerProtection }: HomeProps) {
   const active = useCrossfadePaneActive();
-  const [visit, setVisit] = useState({ active, generation: 0, editingSession: false });
-  const markEditingSession = useCallback(
-    () => setVisit((current) => (current.editingSession ? current : { ...current, editingSession: true })),
-    [],
-  );
-  if (active !== visit.active) {
-    // Keep the approved outgoing view for the fade. Visits that used the editor reopen with fresh controls.
-    setVisit(
-      active && visit.editingSession
-        ? { active, generation: visit.generation + 1, editingSession: false }
-        : { ...visit, active },
-    );
-  }
-  return <HomeDashboard key={visit.generation} {...props} onEditingSession={markEditingSession} />;
-}
-
-const HomeDashboard = memo(function HomeDashboard({
-  ui,
-  registry,
-  onEditingSession,
-  registerProtection,
-}: HomeProps & { onEditingSession(): void }) {
   const {
     homeWidgets: contributed,
     modules,
     pluginsPending,
   } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
-  const dashboard = useDashboard(ui, onEditingSession, registerProtection);
+  const available = useDiscoveredCapabilities();
+  const engine = useEngine();
+  const { vaultId } = engine;
+  const dashboard = useDashboard(ui, registerProtection, () => {
+    if (!available.isSuccess || !available.data.some(({ name }) => name === "home.dashboard.update")) return;
+    const supported = engine.dashboardIntentSupported();
+    return supported === undefined ? undefined : supported ? "durable" : "ordinary";
+  });
   const editing = Boolean(dashboard.draft);
   const customize = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(editing);
   useLayoutEffect(() => {
-    if (wasEditing.current && !editing && !document.querySelector("dialog[open]"))
+    if (active && wasEditing.current && !editing && !document.querySelector("dialog[open]"))
       customize.current?.focus({ preventScroll: true });
     wasEditing.current = editing;
-  }, [editing]);
+  }, [active, editing]);
   const [taskCounts, setTaskCounts] = useState(new Map<symbol, number>());
   const reportCount = useCallback((count: number) => {
     const card = Symbol();
@@ -110,8 +95,7 @@ const HomeDashboard = memo(function HomeDashboard({
         return next;
       });
   }, []);
-  const available = useDiscoveredCapabilities();
-  const { vaultId } = useEngine();
+
   const welcomeKey = `huhu.home.welcome:${vaultId}`;
   const [welcome, setWelcome] = useState(() => {
     try {
@@ -241,7 +225,9 @@ const HomeDashboard = memo(function HomeDashboard({
               <Button
                 ref={customize}
                 icon={LayoutGrid}
-                disabled={!dashboard.snapshot.data?.writable || !available.isSuccess || pluginsPending}
+                disabled={
+                  dashboard.locked || !dashboard.snapshot.data?.writable || !available.isSuccess || pluginsPending
+                }
                 data-testid="home-customize"
                 onClick={dashboard.start}
               >
@@ -285,7 +271,6 @@ const HomeDashboard = memo(function HomeDashboard({
           ) : null}
           <Dashboard
             state={dashboard}
-            onEditingSession={onEditingSession}
             definitions={definitions}
             definitionsReady={available.isSuccess && !pluginsPending}
             allowed={allowed}
@@ -342,7 +327,7 @@ export function MetricsCard({
     const status = data.enabled[target] ? data.status[field] : "disabled";
     if (status !== "ok")
       return (
-        <div data-testid={testId}>
+        <div data-testid={testId + "-status"} data-status={status}>
           {label} · {status === "denied" ? "无读取权限" : status === "disabled" ? "已停用" : "暂不可用"}
           {status === "unavailable" && <Button onClick={() => void summary.refetch()}>重试</Button>}
         </div>

@@ -1,5 +1,5 @@
 import { Button, Dialog, Field, SecretVisibilityButton, useRetainedValue } from "@huhu/ui";
-import { BrandMark, clearBrowserDrafts, hasPreviousBrowserDrafts } from "@huhu/workbench";
+import { BrandMark, preparePreviousDraftClear, hasPreviousBrowserDrafts } from "@huhu/workbench";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export function WebLogin({
@@ -18,7 +18,8 @@ export function WebLogin({
   const input = useRef<HTMLInputElement>(null);
   const [key, setKey] = useState("");
   const [visible, setVisible] = useState(false);
-  const [clearOpen, setClearOpen] = useState(false);
+  const [discard, setDiscard] = useState<() => void>();
+  const [clearFailed, setClearFailed] = useState(false);
   const [now, setNow] = useState(Date.now);
   const remaining = Math.max(0, Math.ceil((retryAt - now) / 1000));
   useLayoutEffect(() => {
@@ -90,23 +91,40 @@ export function WebLogin({
           </Button>
         </form>
         {hasPreviousBrowserDrafts() && (
-          <Button type="button" variant="ghost" onClick={() => setClearOpen(true)}>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              try {
+                const action = preparePreviousDraftClear();
+                setDiscard(() => action);
+                setClearFailed(false);
+              } catch {
+                setClearFailed(true);
+              }
+            }}
+          >
             清除上一会话的本机草稿
           </Button>
         )}
+        {clearFailed && <p role="alert">无法清除草稿，请检查本机存储后重试。</p>}
       </section>
       <Dialog
-        open={clearOpen}
+        open={!!discard}
         title="清除上一会话的本机草稿？"
-        onClose={() => setClearOpen(false)}
+        onClose={() => setDiscard(undefined)}
         actions={
           <>
-            <Button onClick={() => setClearOpen(false)}>取消</Button>
+            <Button onClick={() => setDiscard(undefined)}>取消</Button>
             <Button
               variant="danger"
               onClick={() => {
-                clearBrowserDrafts();
-                setClearOpen(false);
+                try {
+                  discard?.();
+                } catch {
+                  setClearFailed(true);
+                }
+                setDiscard(undefined);
               }}
             >
               清除草稿

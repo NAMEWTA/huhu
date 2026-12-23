@@ -688,11 +688,59 @@ test.each(["palette", "drawer"])("从 %s 触发四槽结算 Esc 回到常驻控�
   expect(document.activeElement).toBe(trigger);
 });
 
+test("确认前或退场中同一任务又有输入，已暂存版本不能代替新确认", async () => {
+  ui = createUiStore({ activeModule: "notes", openTabs: ["notes"] });
+  function Guard({ registerProtection }: ModuleProps) {
+    useLayoutEffect(() => registerProtection?.({ isProtected: () => true }), [registerProtection]);
+    return null;
+  }
+  registry.register({ modules: ["first", "second"].map((id, i) => ({ ...module(id, id, i + 10), component: Guard })) });
+  await mount();
+  let revision = 1;
+  const writes: number[] = [];
+  const off = registerDirtyDoc({
+    label: "新任务",
+    drain: async () => {},
+    isDirty: () => true,
+    revision: () => revision,
+    save: async () => false,
+    keepDraft: async () => {},
+    async saveRevision(permit) {
+      writes.push(permit.revision);
+      return "draft" as const;
+    },
+  });
+  try {
+    for (const id of ["任务", "first", "second", "首页"]) await click(rail(id));
+    await settle();
+    const commit = () =>
+      click([...host.querySelectorAll("button")].find((item) => item.textContent === "保存所有未保存文档并释放任务")!);
+    revision++;
+    await commit();
+    expect(writes).toEqual([]);
+    await commit();
+    expect(writes).toEqual([2]);
+    expect(ui.getState().activeModule).toBe("second");
+    revision++;
+    await settle();
+    expect(ui.getState().activeModule).toBe("second");
+    expect(host.querySelector('[data-testid="keepalive-settle"] [role="alert"]')).toBeTruthy();
+    await commit();
+    await settle();
+    expect(writes).toEqual([2, 3]);
+    expect(ui.getState().activeModule).toBe("home");
+  } finally {
+    off();
+  }
+});
+
 test("第五页会等待编辑器交付，跳过尚有草稿的知识库，不自动保存或丢弃", async () => {
   ui = createUiStore({ activeModule: "notes", openTabs: ["notes"] });
   await mount();
   const save = vi.fn(async () => true);
   const unregister = registerDirtyDoc({
+    revision: () => 1,
+    saveRevision: save,
     label: "笔记.md",
     drain: async () => {},
     isDirty: () => true,

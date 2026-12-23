@@ -2,6 +2,10 @@
 import { defaultDashboardBoard, SettingsSchema } from "@huhu/contracts";
 import {
   AppShell,
+  HomeModule,
+  bindBrowserVerifier,
+  useQueryClient,
+  queryKey,
   EngineClient,
   EngineProvider,
   SettingsModule,
@@ -11,32 +15,55 @@ import {
   type ModuleProps,
   type ModuleContribution,
 } from "@huhu/workbench";
+import { TaskEditor } from "../../../plugins/tasks/src/ui/TaskEditor.js";
+import { makeTask, deferred } from "../../../plugins/tasks/test/ui-task-fixture.js";
+import { settlementDocs } from "../../workbench/src/state/flushers.js";
+import { switchBrowserDraftScope, browserDraftStorage } from "../../workbench/src/state/browser-drafts.js";
 import { useDashboard } from "../../workbench/src/home/useDashboard.js";
 import { registerDirtyDoc, useSettingsData } from "@huhu/workbench";
 import { HabitsCard } from "../../workbench/src/home/HabitsCard.js";
 import { MetricsCard } from "../../workbench/src/home/HomeModule.js";
 import { SafeSettingsPage } from "../../../plugins/safe/src/ui/SafeSettingsPage.js";
+import { DocumentSession } from "../../../plugins/notes/src/ui/documents/DocumentSession.js";
 import { useDailyClock } from "../../../plugins/notes/src/ui/NotesModule.js";
 import { act, useLayoutEffect } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+vi.mock("../../../plugins/tasks/src/ui/compact.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../plugins/tasks/src/ui/compact.js")>()),
+  TaskMarkdownInput: () => null,
+}));
+
 let ui: ReturnType<typeof createUiStore>, root: ReturnType<typeof createRoot>, host: HTMLDivElement;
 let registry: ContributionRegistry, client: EngineClient;
 let socket: Socket, seq: number;
 let respond: (name: string) => unknown;
 let writes: string[];
+let verify: () => Promise<"same" | "changed" | "offline">;
+let receipt: unknown;
+let intentKeys: (string | undefined)[];
+let durable: boolean;
+let unbind: () => void;
+let inputs: unknown[];
 class Socket {
   onmessage?: (m: { data: string }) => void;
   onclose?: () => void;
   onopen?: () => void;
-  constructor() {
+  constructor(readonly url: string) {
     socket = this;
   }
-  send(type: string) {
+  send(type: string, reason?: string) {
     this.onmessage?.({
-      data: JSON.stringify({ type, seq: type === "hello" ? seq : ++seq, epoch: "a", vaultId: "v", payload: {} }),
+      data: JSON.stringify({
+        type,
+        reason,
+        seq: type === "hello" ? seq : ++seq,
+        epoch: "a",
+        vaultId: "v",
+        payload: {},
+      }),
     });
   }
   close() {
@@ -147,6 +174,11 @@ beforeEach(() => {
   registry = new ContributionRegistry();
   ui = createUiStore({ activeModule: "home", openTabs: ["home"] });
   writes = [];
+  inputs = [];
+  intentKeys = [];
+  durable = false;
+  verify = async () => "same";
+  receipt = undefined;
   seq = 0;
   respond = () => undefined;
   client = new EngineClient(
@@ -156,8 +188,25 @@ beforeEach(() => {
       host: { kind: "browser", sessionId: "s", draftScopeId: "s", generation: "1" },
     },
     async (_url, init) => {
-      const { capability, idempotencyKey } = JSON.parse(String(init?.body));
-      if (idempotencyKey) writes.push(idempotencyKey);
+      const url = new URL(String(_url));
+      if (url.pathname.endsWith("/capabilities"))
+        return new Response(JSON.stringify(["home.dashboard.get", "home.dashboard.update"].map((name) => ({ name }))), {
+          headers: {
+            "x-huhu-event-epoch": "a",
+            "x-huhu-event-seq": String(seq),
+            "x-huhu-dashboard-intent": durable ? "1" : "0",
+          },
+        });
+      if (url.pathname.endsWith("/operations")) {
+        expect(url.searchParams.get("intentKey")).toBe(intentKeys[0]);
+        return new Response(JSON.stringify(receipt));
+      }
+      const { capability, input, idempotencyKey, intentKey } = JSON.parse(String(init?.body));
+      if (idempotencyKey) {
+        inputs.push(input);
+        writes.push(idempotencyKey);
+        intentKeys.push(intentKey);
+      }
       const data =
         (await respond(capability)) ??
         (capability === "settings.get"
@@ -174,9 +223,12 @@ beforeEach(() => {
       });
     },
   );
+  unbind = bindBrowserVerifier(client.endpoint, () => verify());
 });
 afterEach(() => {
   act(() => root.unmount());
+  unbind();
+  switchBrowserDraftScope(null);
   host.remove();
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -278,7 +330,15 @@ test("习惯输入、设置写入和编辑器真实登记共同占满四槽，�
     dirty = false;
     return true;
   });
-  const doc = { label: "note.md", drain: async () => {}, save: saved, isDirty: () => dirty, keepDraft: async () => {} };
+  const doc = {
+    revision: () => 1,
+    saveRevision: saved,
+    label: "note.md",
+    drain: async () => {},
+    save: saved,
+    isDirty: () => dirty,
+    keepDraft: async () => {},
+  };
   const off = registerDirtyDoc(doc);
   let release: (() => void) | undefined;
   try {
@@ -288,7 +348,7 @@ test("习惯输入、设置写入和编辑器真实登记共同占满四槽，�
     await click(button("保存所有未保存文档并释放notes"));
     expect(saved).toHaveBeenCalledTimes(1);
     const save = vi.fn(async () => true);
-    release = registerDirtyDoc({ ...doc, label: "new.md", isDirty: () => true, save });
+    release = registerDirtyDoc({ ...doc, label: "new.md", isDirty: () => true, saveRevision: save, save });
     await act(async () => docDone());
     await tick();
     expect(ui.getState().activeModule).toBe("tasks");
@@ -302,6 +362,148 @@ test("习惯输入、设置写入和编辑器真实登记共同占满四槽，�
     off();
     await act(async () => settingsDone());
     await tick();
+  }
+});
+
+test.each(["A", "B"])("确认 A1、B1 后 %s 原地变化，不追写后到正文，重新确认后才提交", async (changed) => {
+  await mount(Guard);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const sent: string[] = [];
+  const sessions = await Promise.all(
+    ["A", "B"].map(async (name) => {
+      const doc = new DocumentSession({
+        engine: {
+          async call<T>(cap: string, input: unknown) {
+            if (cap === "notes.read") return { path: name, text: "base", version: "v1" } as T;
+            if (cap !== "notes.save") throw Error(cap);
+            const { text, expectedVersion } = input as { text: string; expectedVersion: string };
+            sent.push(text + "/" + expectedVersion);
+            await gate;
+            return { version: "v2" } as T;
+          },
+        },
+        id: { path: name, vaultId: "v", epoch: 1 },
+        autosave: () => false,
+        pollMs: 0,
+        browserDraft: { read: () => null, write: () => "d", discard: () => {} },
+      });
+      await doc.load();
+      doc.setText(name + "1");
+      const off = registerDirtyDoc({
+        label: name,
+        drain: () => doc.drainEditors(),
+        isDirty: () => doc.getSnapshot().hasUnsaved,
+        revision: () => doc.getSnapshot().dirtyRevision,
+        saveRevision: (p) => doc.saveRevision(p),
+        save: () => doc.flush({ untilClean: true }),
+        keepDraft: async () => {},
+      });
+      return { doc, off };
+    }),
+  );
+  try {
+    for (const id of ["one", "notes", "tasks", "next"]) await visit(id);
+    const commit = () => click(button("保存所有未保存文档并释放notes"));
+    await commit();
+    expect(sent).toEqual(["A1/v1"]);
+    sessions[changed === "A" ? 0 : 1]!.doc.setText(changed + "2");
+    await act(async () => release());
+    await tick();
+    expect(sent).toEqual(["A1/v1"]);
+    expect(ui.getState().activeModule).toBe("tasks");
+    await commit();
+    await tick();
+    await tick();
+    expect(sent).toEqual(changed === "A" ? ["A1/v1", "A2/v2", "B1/v1"] : ["A1/v1", "B2/v1"]);
+    expect(ui.getState().activeModule).toBe("next");
+  } finally {
+    release();
+    for (const { doc, off } of sessions) {
+      off();
+      doc.releaseResources();
+    }
+  }
+});
+
+test.each(["new", "detail"])("真实任务编辑器结算隔离后写并只暂存新任务 %s", async (kind) => {
+  const task = kind === "detail" ? makeTask("task-1") : null;
+  const answer = deferred<unknown>();
+  const onCreate = vi.fn();
+  const saved = vi.fn();
+  switchBrowserDraftScope(client.endpoint);
+  respond = (name) =>
+    name === "tasks.update"
+      ? writes.length === 1
+        ? answer.promise
+        : { ...task, version: "v3", title: "later" }
+      : undefined;
+  await act(async () =>
+    root.render(
+      <EngineProvider client={client}>
+        <TaskEditor
+          open
+          task={task}
+          draftScope="fixture"
+          folders={[]}
+          onCreate={onCreate}
+          onClose={() => {}}
+          onSaved={saved}
+          detail={{
+            locked: false,
+            lockReason: null,
+            completion: null,
+            reminders: null,
+            dependencies: null,
+            status: null,
+            actions: null,
+          }}
+        />
+      </EngineProvider>,
+    ),
+  );
+  await tick();
+  const field = document.querySelector<HTMLInputElement>('input[aria-required="true"]')!;
+  await type(field, "first");
+  const first = (await settlementDocs())[0]!;
+  const { doc, revision } = first;
+  expect(doc).toBeDefined();
+  const permit = { revision, current: () => true };
+  if (!task) {
+    await act(async () => {
+      expect(await doc.saveRevision(permit)).toBe("draft");
+    });
+    expect(JSON.parse(browserDraftStorage(client.endpoint, "tasks-new/fixture")!.read()!).draft.title).toBe("first");
+    await type(field, "later");
+    expect(await doc.saveRevision(permit)).toBe(false);
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(writes).toEqual([]);
+  } else {
+    let running!: ReturnType<typeof doc.saveRevision>;
+    await act(async () => {
+      running = doc.saveRevision(permit);
+    });
+    expect(inputs).toEqual([expect.objectContaining({ patch: { title: "first" }, expectedVersion: "v1" })]);
+    await type(field, "later");
+    await act(async () => {
+      answer.resolve({ ...task, version: "v2", title: "first" });
+      expect(await running).toBe(false);
+    });
+    expect(saved).toHaveBeenCalledTimes(1);
+    expect(field.value).toBe("later");
+    expect(writes).toHaveLength(1);
+  }
+  const latest = (await settlementDocs())[0]!;
+  expect(latest.doc).toBe(doc);
+  expect(latest.revision).toBeGreaterThan(revision);
+  if (task) {
+    await act(async () => {
+      expect(await doc.saveRevision({ revision: latest.revision, current: () => true })).toBe(true);
+    });
+    expect(inputs[1]).toMatchObject({ patch: { title: "later" }, expectedVersion: "v2" });
+    expect(doc.isDirty()).toBe(false);
   }
 });
 
@@ -333,11 +535,168 @@ test("等待结算期间撤权，旧保存返回后不执行后续操作或导�
   expect(document.querySelector('[data-testid="keepalive-settle"]')).toBeNull();
 });
 
+test("完整首页结束布局编辑后，习惯原输入跨页并经第五页取消、重试只沿用原键", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900);
+  const board = defaultDashboardBoard();
+  board.instances = [{ instanceId: "habit", widgetType: "widget:kernel:habits", config: {}, hidden: false }];
+  board.layout = [{ instanceId: "habit", x: 0, y: 0, w: 3, h: 2 }];
+  registry.setEnabledPlugins([]);
+  respond = (name) => {
+    if (name === "home.dashboard.get") return { vaultId: "v", writable: true, board, source: "stored" };
+    if (name === "home.habits.update" && writes.length === 1) throw new Error("offline");
+  };
+  await mount((props) => <HomeModule ui={ui} registry={registry} {...props} />);
+  await tick();
+  await click(host.querySelector<HTMLButtonElement>('[data-testid="home-customize"]')!);
+  await click(button("取消编辑"));
+  const field = host.querySelector<HTMLInputElement>('[data-testid="card-habits"] input')!;
+  await type(field, "散步");
+  await act(async () => {
+    field.form!.requestSubmit();
+  });
+  await tick();
+  expect(writes).toHaveLength(1);
+  await visit("one");
+  await visit("home");
+  expect(host.querySelector('[data-testid="card-habits"] input')).toBe(field);
+  expect(field.value).toBe("散步");
+  for (const id of ["one", "two", "three", "next"]) await visit(id);
+  await click(button("取消"));
+  await tick();
+  await visit("home");
+  expect(field.value).toBe("散步");
+  await visit("next");
+  await click(button("保存并释放home"));
+  await tick();
+  await tick();
+  expect(ui.getState().activeModule).toBe("next");
+  expect(writes).toEqual([writes[0], writes[0]]);
+});
+
+test.each(["draft", "lost", "pending", "revoked", "changed", "offline", "again", "otherVault", "readOnly", "conflict"])(
+  "真实历史缺口隔离看板及操作号 %s",
+  async (mode) => {
+    const board = defaultDashboardBoard();
+    const view = { vaultId: "v", writable: true, board, source: "stored" };
+    let controller!: ReturnType<typeof useDashboard>;
+    let complete!: (result: unknown) => void;
+    const pending = new Promise((resolve) => {
+      complete = resolve;
+    });
+    durable = true;
+    let cache!: ReturnType<typeof useQueryClient>;
+    const restricted = queryKey("v", "notes.read", { path: "old" });
+    function Dashboard({ registerProtection }: ModuleProps) {
+      cache = useQueryClient();
+      controller = useDashboard(ui, registerProtection, () => "durable");
+      return (
+        <output>
+          {controller.draft?.requestId}
+          {controller.draft && createPortal(<span data-private-layout />, document.body)}
+        </output>
+      );
+    }
+    respond = (name) => {
+      if (name === "home.dashboard.get") return view;
+      if (name === "home.dashboard.update") {
+        if (mode === "pending") return pending;
+        throw new Error("lost");
+      }
+    };
+    await mount(Dashboard);
+    await act(async () => controller.start());
+    await act(async () => controller.update({ ...board, layout: board.layout.slice(1) }));
+    const key = controller.draft!.requestId;
+    if (mode === "lost" || mode === "pending")
+      await act(async () => {
+        void controller.save();
+      });
+    const privateNode = document.querySelector("[data-private-layout]")!;
+    cache.setQueryData(restricted, "受限正文");
+    let allow!: (value: "same" | "changed" | "offline") => void;
+    verify = () =>
+      new Promise((resolve) => {
+        allow = resolve;
+      });
+    const old = host.querySelector("output")!;
+    await act(async () => {
+      socket.close();
+      await vi.advanceTimersByTimeAsync(1200);
+      socket.onopen?.();
+      socket.send("resync", "history-gap");
+    });
+    expect(new URL(socket.url).searchParams.get("lastSeq")).toBe("0");
+    expect(new URL(socket.url).searchParams.get("epoch")).toBe("a");
+    expect(old.isConnected).toBe(false);
+    expect(privateNode.isConnected).toBe(false);
+    expect(cache.getQueryData(restricted)).toBeUndefined();
+    expect(host.textContent).not.toContain(key);
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
+    if (mode === "again") {
+      const stale = allow;
+      await act(async () => socket.send("resync", "history-gap"));
+      await act(async () => stale("same"));
+      expect(host.textContent).not.toContain(key);
+    }
+    if (mode === "otherVault") view.vaultId = "other";
+    if (mode === "readOnly") view.writable = false;
+    if (mode === "conflict") view.board = { ...board, revision: "new" };
+    if (mode === "revoked") await act(async () => socket.send("knowledge.policyChanged"));
+    await act(async () => {
+      complete(view);
+      allow(mode === "changed" ? "changed" : mode === "offline" ? "offline" : "same");
+    });
+    await tick();
+    if (mode === "offline") {
+      expect(controller.draft).toBeUndefined();
+      expect(controller.locked).toBe(true);
+      verify = async () => "same";
+      await act(async () => {
+        await controller.checkLatest();
+      });
+      await tick();
+    }
+    if (mode === "revoked" || mode === "changed" || mode === "otherVault" || mode === "readOnly") {
+      expect(controller.draft).toBeUndefined();
+      return;
+    }
+    expect(controller.draft?.requestId).toBe(key);
+    expect(controller.dirty).toBe(true);
+    if (mode === "conflict") expect(controller.notice?.action).toBe("compare");
+    if (mode !== "lost" && mode !== "pending") {
+      expect(writes).toHaveLength(0);
+      return;
+    }
+    expect(controller.notice?.action).toBe("verify");
+    expect(intentKeys).toEqual([key]);
+    receipt = { ok: true, data: { capability: "home.dashboard.update", state: "accepted", operationId: "op" } };
+    await act(async () => {
+      await controller.checkLatest();
+      await controller.save();
+    });
+    expect(writes).toEqual([key]);
+    receipt = {
+      ok: true,
+      data: {
+        capability: "home.dashboard.update",
+        state: "completed",
+        operationId: "op",
+        result: { ok: true, data: view },
+      },
+    };
+    await act(async () => {
+      await controller.checkLatest();
+    });
+    expect(controller.draft).toBeUndefined();
+    expect(writes).toEqual([key]);
+  },
+);
+
 test("真实看板在 Web online 和断线恢复保留草稿，未知结果核对后沿用原提交键", async () => {
   const board = defaultDashboardBoard();
   let controller!: ReturnType<typeof useDashboard>;
   function Dashboard({ registerProtection }: ModuleProps) {
-    controller = useDashboard(ui, undefined, registerProtection);
+    controller = useDashboard(ui, registerProtection);
     return <output>{controller.draft?.requestId}</output>;
   }
   respond = (name) => {
@@ -407,17 +766,49 @@ test.each(["ok", "denied", "unavailable", "disabled"])("真实概览指标区分
     name === "home.summary"
       ? {
           enabled: { tasks: status !== "disabled", notes: true, automations: true },
-          status: { tasksOpen: status, notes: "ok", plansEnabled: "ok" },
+          status: {
+            tasksOpen: status,
+            tasksToday: status === "ok" ? "unavailable" : "ok",
+            notes: "ok",
+            plansEnabled: "ok",
+          },
           tasksOpen: 0,
           notes: 3,
           plansEnabled: 4,
         }
       : undefined;
-  await mount(() => <MetricsCard title="测试" tasksOpen={undefined} onNavigate={() => {}} />);
+  const navigate = vi.fn();
+  await mount(() => <MetricsCard title="测试" tasksOpen={undefined} onNavigate={navigate} />);
   const value = (id: string) => host.querySelector('[data-testid="card-' + id + '"]')!.textContent;
-  expect(value("open")).toContain(
+  const action = host.querySelector('[data-testid="card-open"]');
+  const state = host.querySelector('[data-testid="card-open-status"]');
+  if (status === "ok") {
+    expect(action?.tagName).toBe("BUTTON");
+    expect(state).toBeNull();
+  } else {
+    expect(action).toBeNull();
+    expect(state?.getAttribute("data-status")).toBe(status);
+    expect(state?.textContent).not.toMatch(/\d/);
+    expect(!!state?.querySelector("button")).toBe(status === "unavailable");
+  }
+  expect(value(status === "ok" ? "open" : "open-status")).toContain(
     status === "ok" ? "0" : status === "denied" ? "无读取权限" : status === "unavailable" ? "暂不可用" : "已停用",
   );
   expect(value("notes")).toContain("3");
   expect(value("plans")).toContain("4");
+  expect(navigate).not.toHaveBeenCalled();
+  if (status !== "ok") {
+    status = "ok";
+    if (state?.querySelector("button")) await click(state.querySelector("button")!);
+    else
+      await act(async () => {
+        window.dispatchEvent(new Event("online"));
+      });
+    await tick();
+    expect(host.querySelector('[data-testid="card-open-status"]')).toBeNull();
+  }
+  const restored = host.querySelector<HTMLButtonElement>('[data-testid="card-open"]')!;
+  expect(restored.disabled).toBe(false);
+  await click(restored);
+  expect(navigate.mock.calls).toEqual([["tasks"]]);
 });
