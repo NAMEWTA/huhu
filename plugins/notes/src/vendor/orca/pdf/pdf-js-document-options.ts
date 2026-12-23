@@ -4,10 +4,7 @@ import type { PDFDataRangeTransport } from "pdfjs-dist";
 /** One readChunk-sized range per request instead of pdf.js's 64 KiB default. */
 export const PDF_RANGE_CHUNK_SIZE = 256 * 1024;
 
-export function buildPdfJsDocumentOptions(
-  source: { data: Uint8Array } | { range: PDFDataRangeTransport },
-  baseUrl: string,
-) {
+export function buildPdfJsDocumentOptions(source: { data: Uint8Array } | { range: PDFDataRangeTransport }, baseUrl: string) {
   return {
     ...source,
     ...("range" in source ? { rangeChunkSize: PDF_RANGE_CHUNK_SIZE } : {}),

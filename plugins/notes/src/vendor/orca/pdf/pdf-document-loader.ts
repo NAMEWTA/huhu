@@ -13,13 +13,7 @@ export type PdfDocumentLoader = {
   dispose: () => void;
 };
 
-export function createPdfDocumentLoader({
-  display,
-  onError,
-}: {
-  display: (doc: pdfjsLib.PDFDocumentProxy) => () => void;
-  onError: (message: string | null) => void;
-}): PdfDocumentLoader {
+export function createPdfDocumentLoader({ display, onError }: { display: (doc: pdfjsLib.PDFDocumentProxy) => () => void; onError: (message: string | null) => void }): PdfDocumentLoader {
   const tasks = new Set<PdfLoadingTask>();
   let pending: PdfLoadingTask | null = null;
   let displayed: { task: PdfLoadingTask; detach: () => void } | null = null;
@@ -31,11 +25,7 @@ export function createPdfDocumentLoader({
     }
   };
   const fail = (error: unknown): void => {
-    onError(
-      error instanceof Error && error.name === "PasswordException"
-        ? "这个 PDF 受密码保护，无法预览"
-        : pdfLoadFailedMessage(),
-    );
+    onError(error instanceof Error && error.name === "PasswordException" ? "这个 PDF 受密码保护，无法预览" : pdfLoadFailedMessage());
   };
 
   return {
