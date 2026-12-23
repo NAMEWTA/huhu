@@ -362,7 +362,17 @@ export class TasksService {
   }
 
   read(id: string): TaskDto {
-    const graph = this.dependencies.snapshot();
+    return this.readFrom(id, this.dependencies.snapshot());
+  }
+
+  /** 执行和授权不等待监听合批，实体与前置状态必须来自同一份核盘结果。 */
+  readCurrent(id: string): TaskDto {
+    const graph = this.dependencies.snapshotForWrite();
+    if (graph.problems.some((p) => problemReferencesTask(p, id))) throw errors.notFound(`task ${id} 无法核实`);
+    return this.readFrom(id, graph);
+  }
+
+  private readFrom(id: string, graph: DependencySnapshot): TaskDto {
     const entity = graph.entities.find((task) => task.id === id);
     if (!entity) throw errors.notFound(`task ${id} 不存在`);
     return this.project(entity, undefined, graph);

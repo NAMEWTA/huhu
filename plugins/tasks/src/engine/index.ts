@@ -869,7 +869,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     if (!preview) {
       // Automatic read-only probes lack a task ID. Only inspect the saved owner of this unique binding.
       taskId ||= localSpaces().taskDirectoryOwner(id) ?? "";
-      if (!taskId || svc.read(taskId).execution?.spaceId !== id)
+      if (!taskId || svc.readCurrent(taskId).execution?.spaceId !== id)
         throw new HuhuError("SPACE_INVALID", "原任务临时目录已被解除");
     }
     return localSpaces().withTaskDirectory(id, taskId, preview, run);
@@ -1200,7 +1200,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     bindCapability(taskToolDescriptors.dispatch, async (c, i) => {
       if (!isTaskToolCaller(c.caller) || (!isWorkbenchCaller(c.caller) && i.allowEarly === true))
         throw errors.permissionDenied("任务派遣或提前派遣");
-      if (c.caller !== "desktop" && temporary(svc.read(i.taskId).execution?.spaceId))
+      if (c.caller !== "desktop" && temporary(svc.readCurrent(i.taskId).execution?.spaceId))
         throw errors.permissionDenied("任务临时目录仅在原机器的桌面可派遣");
       const receipt = await dispatch.accept(
         i,
@@ -1224,7 +1224,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   api.defineCapability(
     bindCapability(taskToolDescriptors.dispatchDirectory, ({ caller }, input) => {
       if (caller !== "desktop") throw errors.permissionDenied("请在本机桌面选择任务目录");
-      const task = input.taskId ? svc.read(input.taskId) : undefined;
+      const task = input.taskId ? svc.readCurrent(input.taskId) : undefined;
       const spaces = localSpaces();
       if ("root" in input) return spaces.previewTaskDirectory(input.root, task?.id ?? null);
       const space = spaces.taskDirectory(input.spaceId, task?.id ?? "", true);
@@ -1237,7 +1237,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
       taskToolDescriptors.dispatchTargets,
       async ({ caller, signal }, { spaceId, profile, taskId, model, effort, fast }) => {
         if (!isTaskToolCaller(caller)) throw errors.permissionDenied("查看任务的会话目标");
-        const task = taskId && isWorkbenchCaller(caller) ? svc.read(taskId) : undefined;
+        const task = taskId && isWorkbenchCaller(caller) ? svc.readCurrent(taskId) : undefined;
         const input = {
           vaultId: api.vault.vaultId,
           machineId: machineId(),
@@ -1320,7 +1320,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   api.defineCapability(
     bindCapability(taskToolDescriptors.dispatchRetry, async ({ caller, signal }, input) => {
       if (!isWorkbenchCaller(caller)) throw errors.permissionDenied("重试原任务输入需要工作台");
-      if (caller !== "desktop" && temporary(svc.read(input.taskId).execution?.spaceId))
+      if (caller !== "desktop" && temporary(svc.readCurrent(input.taskId).execution?.spaceId))
         throw errors.permissionDenied("任务临时目录仅在原机器的桌面可重试");
       const receipt = await dispatch.retry(input, signal);
       void dispatch.check();

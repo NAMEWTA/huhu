@@ -28,7 +28,16 @@ import {
   type TaskFolderWriteResult,
 } from "@huhu/contracts";
 import { executionReceiptIdentity } from "@huhu/contracts/execution-receipt/engine";
-import { importPackage, machineId, patchFrontmatter, VaultFiles, versionOf } from "@huhu/vault";
+import {
+  OperationLog,
+  SemanticRepository,
+  SystemDeletion,
+  importPackage,
+  machineId,
+  patchFrontmatter,
+  VaultFiles,
+  versionOf,
+} from "@huhu/vault";
 import { HerdrClient } from "../../../packages/herdr-client/src/index.js";
 import { afterEach, expect, test, vi } from "vitest";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
@@ -42,7 +51,8 @@ import type { TaskRuleDispatch } from "../src/engine/index.js";
 import { TaskReceiptInbox } from "../src/engine/receipt-inbox.js";
 import { externalEntries, externalToolEntry } from "./external-tool-entry.js";
 import { TasksService } from "../src/engine/service.js";
-import { dispatchSnapshotText } from "../src/engine/dispatch-store.js";
+import { TaskNativeReplies } from "../src/engine/native-replies.js";
+import { DispatchStore, dispatchSnapshotText } from "../src/engine/dispatch-store.js";
 import { githubAuthor, githubCommentEvent, githubIssue, githubIssueEvent, githubRepository } from "./github-fixture.js";
 import { seedAttentionQuestion } from "./attention-fixture.js";
 
@@ -4769,5 +4779,104 @@ test("依赖能力写前授权后邻项反向修改，HTTP 不提交环", async 
     expect(current.edges).toEqual([[b.id, a.id]]);
   } finally {
     spy.mockRestore();
+  }
+});
+
+test("S1 监听未投递且无排序事务时撤权和完成立即阻止旧凭据与最终发送", async () => {
+  const credentials = new TaskMcpCredentials();
+  const sent = vi.fn();
+  let token: string | undefined;
+  let check!: () => string | undefined;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const fake = executor();
+  vi.mocked(fake.dispatch).mockImplementation(async ({ snapshot, dispatchId, runId, attempt }) => {
+    const authorization = snapshot.mcpAuthorization!;
+    const key = { taskId: snapshot.taskId, dispatchId, runId, attempt };
+    check = () => dispatch.finalAdmission(key);
+    token = credentials.issue({
+      tools: authorization.tools,
+      current: () => dispatch.currentMcpAuthorization(key, authorization),
+      live: () => true,
+      submitted: () => true,
+    });
+    await gate;
+    const detail = check();
+    if (detail) return { state: "blocked", detail };
+    sent();
+    return "accepted";
+  });
+  const dir = mkdtempSync(path.join(tmpdir(), "huhu-tasks-admission-"));
+  dirs.push(dir);
+  const root = path.join(dir, "v");
+  mkdirSync(path.join(root, ".huhu"), { recursive: true });
+  const files = new VaultFiles(root);
+  const repo = new SemanticRepository(files, new OperationLog(files, path.join(dir, "ops")), undefined, true);
+  repo.onWritten = (paths) => repo.invalidatePaths(paths);
+  const now = () => new Date();
+  const publish = () => {};
+  const svc = new TasksService({
+    repo,
+    files,
+    now,
+    zone: () => "UTC",
+    publish,
+    pathKind: () => null,
+    deletion: new SystemDeletion(files, async () => false),
+  });
+  const device = machineId();
+  const store = new DispatchStore(files, randomUUID(), device);
+  const inbox = new TaskReceiptInbox(files, now, publish);
+  const replies = new TaskNativeReplies(files, svc, inbox, now, fake, publish);
+  const dispatch = new TaskDispatch(svc, store, inbox, replies, now, device, fake);
+  const tools = [{ sourceId: "builtin", upstreamIdentity: "tasks.list", sourceRevision: null }];
+  try {
+    const task = await svc.create(
+      TaskWritableSchema.parse({
+        title: "即时核盘",
+        type: "agent",
+        body: "模拟执行",
+        execution: { spaceId: "space-1", provider: "codex" },
+      }),
+      { kind: "desktop" },
+    );
+    const granted = await svc.authorizeMcp(task.id, task.version, tools, new AbortController().signal);
+    expect(granted.mcpAuthorization?.tools).toEqual(tools);
+    const receipt = await dispatch.accept(intent(granted), { kind: "desktop" });
+    void dispatch.check();
+    await vi.waitFor(() => expect(token).toBeTypeOf("string"));
+    expect(credentials.principal(token)?.task?.tools).toEqual(tools);
+    expect(check()).toBeUndefined();
+    const file = files.abs(task.path);
+    svc.list();
+    const read = vi.spyOn(files, "read");
+    expect(svc.list()).toHaveLength(1);
+    expect(read.mock.calls.some(([p]) => p === task.path)).toBe(false);
+    read.mockRestore();
+    const copy = path.join(path.dirname(file), "conflict.md");
+    writeFileSync(copy, readFileSync(file));
+    expect(check()).toContain("任务已删除或无法读取");
+    rmSync(copy);
+    expect(check()).toBeUndefined();
+    expect(credentials.principal(token)?.task?.tools).toEqual(tools);
+    const revoked = patchFrontmatter(readFileSync(file, "utf8"), { mcpAuthorization: null });
+    writeFileSync(file, revoked);
+    expect.soft(credentials.principal(token)).toBeUndefined();
+    writeFileSync(file, patchFrontmatter(revoked, { status: "completed", completedAt: new Date().toISOString() }));
+    expect(check()).toContain("任务已完成");
+    release();
+    await vi.waitFor(() =>
+      expect(dispatch.read({ taskId: task.id, dispatchId: receipt.dispatchId })).toMatchObject({
+        state: "blocked",
+        detail: expect.stringContaining("任务已完成"),
+      }),
+    );
+    expect(sent).not.toHaveBeenCalled();
+  } finally {
+    release();
+    credentials.close();
+    await dispatch.close();
   }
 });
