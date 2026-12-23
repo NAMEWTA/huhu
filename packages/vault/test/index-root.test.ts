@@ -21,11 +21,25 @@ import parcelWatcher from "@parcel/watcher";
 import { afterEach, expect, test, vi } from "vitest";
 import { Vault, VaultIndex, VaultWatcher } from "../src/index.js";
 
+const coarse = vi.hoisted(() => new Set<string>());
 vi.mock("node:fs", async (original) => {
   const fs = await original<typeof import("node:fs")>();
   return {
     ...fs,
     openSync: vi.fn(fs.openSync),
+    // 仅为同一实例模拟粗时间。路径和打开的句柄必须一致。
+    lstatSync: (...args: Parameters<typeof fs.lstatSync>) => {
+      const st = fs.lstatSync(...args);
+      if (st && "mtimeNs" in st && coarse.has(st.dev + ":" + st.ino))
+        Object.assign(st, { mtimeNs: 10n, ctimeNs: 10n, mtimeMs: 0n });
+      return st;
+    },
+    fstatSync: (...args: Parameters<typeof fs.fstatSync>) => {
+      const st = fs.fstatSync(...args);
+      if ("mtimeNs" in st && coarse.has(st.dev + ":" + st.ino))
+        Object.assign(st, { mtimeNs: 10n, ctimeNs: 10n, mtimeMs: 0n });
+      return st;
+    },
     mkdirSync: vi.fn(fs.mkdirSync),
     writeFileSync: vi.fn(fs.writeFileSync),
     renameSync: vi.fn(fs.renameSync),
@@ -37,6 +51,7 @@ vi.mock("node:fs", async (original) => {
   };
 });
 afterEach(() => {
+  coarse.clear();
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -383,4 +398,270 @@ test("S4 只读从开库、监听与索引恢复到关闭均不创建或改写�
   }
   expect(readdirSync(cache)).toEqual(["search.sqlite"]);
   expect(readFileSync(file, "utf8")).toBe("untouched");
+});
+
+test("S4 原目录回归后一次正文忙，静默轮询补齐后才恢复可见", async () => {
+  using temp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-reconcile-"));
+  const { root, vault, a, replace, restore, untouched } = await fixture(temp.path);
+  const index = new VaultIndex(root, vault.files);
+  const changes = vi.fn(),
+    dirs = vi.fn();
+  const watcher = new VaultWatcher({
+    root,
+    readOnlyRoot: vault.files.readOnlyRoot,
+    receipts: vault.files.receipts,
+    forcePolling: true,
+    pollMs: 100_000,
+    onChanges(batch) {
+      changes(batch);
+      index.applyChanges(batch);
+    },
+    onDirChanges: dirs,
+  });
+  const poll = async () => {
+    watcher.poll();
+    // The single-file rebuild settles through microtasks before the next turn.
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  };
+  let recovering = false;
+  const results: boolean[] = [];
+  try {
+    await watcher.start(async (snapshot) => {
+      if (recovering) {
+        expect(snapshot.get(rel)?.hash).toEqual(expect.any(String));
+        if (!results.length)
+          vi.mocked(openSync).mockImplementationOnce(() => {
+            throw Object.assign(new Error("body busy"), { code: "EBUSY" });
+          });
+      }
+      const result = await index.build(undefined, snapshot);
+      if (recovering) results.push(result);
+      return result;
+    });
+    visible(index);
+    replace();
+    await poll();
+    hidden(index);
+    restore();
+    recovering = true;
+    vi.clearAllMocks();
+    await poll();
+    expect(openSync).toHaveBeenCalledOnce();
+    expect(vi.mocked(openSync).mock.calls[0]?.[0]).toBe(path.join(realpathSync(a), rel));
+    expect(index.searchIncomplete).toBe(true);
+    expect(index.query("alphaword").hits).toEqual([]);
+    expect.soft(results).toEqual([false]);
+    expect.soft(index.rootUnavailable).toBe(true);
+    await poll();
+    expect.soft(results).toEqual([false, true]);
+    expect(index.query("alphaword").hits).toMatchObject([{ path: rel, title: "alphatitle" }]);
+    visible(index);
+    expect(index.counts()).toEqual({ files: 1, notes: 1 });
+    await poll();
+    expect(openSync).toHaveBeenCalledTimes(2);
+    for (const [, flags] of vi.mocked(openSync).mock.calls) {
+      expect(typeof flags).toBe("number");
+      expect(
+        Number(flags) &
+          (constants.O_WRONLY | constants.O_RDWR | constants.O_CREAT | constants.O_TRUNC | constants.O_APPEND),
+      ).toBe(0);
+    }
+    for (const fn of [changes, dirs, mkdirSync, writeFileSync, renameSync, rmSync]) expect(fn).not.toHaveBeenCalled();
+    untouched();
+  } finally {
+    await watcher.close();
+    await index.close();
+    await vault.close();
+  }
+});
+
+test.each([
+  "manual",
+  "change",
+  "delete",
+  "switch",
+  "close",
+  "missing",
+  "cancel",
+  "manual-first",
+  "switch-in-flight",
+  "close-in-flight",
+])("S4 恢复缺项只允许一次静默补建 %s", async (mode) => {
+  using temp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-reconcile-"));
+  const { root, vault, a, replace, restore } = await fixture(temp.path);
+  const file = path.join(realpathSync(a), rel);
+  const index = new VaultIndex(root, vault.files);
+  const events = vi.fn();
+  const watcher = new VaultWatcher({
+    root,
+    readOnlyRoot: vault.files.readOnlyRoot,
+    receipts: vault.files.receipts,
+    forcePolling: true,
+    pollMs: 100_000,
+    onChanges: events,
+    onDirChanges: events,
+  });
+  const poll = async () => {
+    watcher.poll();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  };
+  const disk = await vi.importActual<typeof import("node:fs")>("node:fs");
+  if (mode === "change") {
+    const st = statSync(file, { bigint: true });
+    coarse.add(st.dev + ":" + st.ino);
+  }
+  let busy = true,
+    opens = 0;
+  try {
+    await watcher.start((snapshot) => index.build(undefined, snapshot));
+    visible(index);
+    replace();
+    await poll();
+    hidden(index);
+    restore();
+    vi.mocked(openSync).mockImplementation((p, flags, permissions) => {
+      if (p === file) {
+        opens++;
+        if (mode === "cancel" && opens === 2) index.cancel();
+        if (busy) throw Object.assign(new Error("body busy"), { code: "EBUSY" });
+      }
+      return disk.openSync(p, flags, permissions);
+    });
+    await poll();
+    expect(opens).toBe(1);
+    hidden(index);
+    if (mode === "switch-in-flight" || mode === "close-in-flight") {
+      busy = false;
+      watcher.poll();
+      expect(opens).toBe(2);
+      if (mode === "close-in-flight") {
+        await index.close();
+        await watcher.close();
+        expect(index.rootUnavailable).toBe(true);
+      } else {
+        replace();
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        hidden(index);
+        restore();
+        await poll();
+        visible(index);
+      }
+      return;
+    }
+    if (mode === "manual-first") {
+      busy = false;
+      expect(await index.reindex()).toBe(true);
+      visible(index);
+      busy = true;
+      await poll();
+      hidden(index);
+      busy = false;
+      await poll();
+      visible(index);
+      return;
+    }
+    if (mode === "missing") {
+      vi.mocked(readFileSync).mockImplementationOnce(() => {
+        throw Object.assign(new Error("digest busy"), { code: "EBUSY" });
+      });
+      await poll();
+      hidden(index);
+      expect(opens).toBe(1);
+      busy = false;
+      await poll();
+      visible(index);
+      return;
+    }
+    await poll();
+    hidden(index);
+    expect(opens).toBe(2);
+    if (mode === "cancel") {
+      busy = false;
+      await poll();
+      expect(opens).toBe(3);
+      visible(index);
+      return;
+    }
+    const rev = index.treeRevision;
+    for (let i = 0; i < 3; i++) await poll();
+    busy = false;
+    await poll();
+    expect(opens).toBe(2);
+    expect(index.treeRevision).toBe(rev);
+    hidden(index);
+    if (mode === "close") {
+      await watcher.close();
+      await index.close();
+      await poll();
+      expect(await index.reindex()).toBe(false);
+      expect(opens).toBe(2);
+      return;
+    }
+    if (mode === "switch") {
+      replace();
+      await poll();
+      hidden(index);
+      expect(opens).toBe(2);
+      restore();
+    } else if (mode === "change") {
+      writeFileSync(file, content("delta"));
+    } else if (mode === "delete") {
+      renameSync(file, path.join(temp.path, rel));
+    } else {
+      expect(await index.reindex()).toBe(true);
+      visible(index);
+    }
+    await poll();
+    expect(index.rootUnavailable).toBe(false);
+    expect(index.searchIncomplete).toBe(false);
+    if (mode === "change") {
+      expect(index.query("deltaword").hits).toMatchObject([{ path: rel, title: "deltatitle" }]);
+      expect(index.tagsOf(rel)).toEqual(["deltatag"]);
+      expect(index.backlinks("deltatarget.md")).toMatchObject([{ path: rel }]);
+    } else if (mode === "delete") {
+      expect(index.counts()).toEqual({ files: 0, notes: 0 });
+      expect(index.query("alphaword").hits).toEqual([]);
+    } else visible(index);
+    const settled = opens;
+    await poll();
+    expect(opens).toBe(settled);
+  } finally {
+    vi.mocked(openSync).mockReset();
+    await watcher.close();
+    await index.close();
+    await vault.close();
+    expect(events).not.toHaveBeenCalled();
+  }
+});
+
+test("S4 稳定只读根的首建允许部分成功，按路径补刷", async () => {
+  using temp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-partial-"));
+  const { root, vault, a } = await fixture(temp.path);
+  writeFileSync(path.join(a, "other.md"), "otherword");
+  const index = new VaultIndex(root, vault.files);
+  const watcher = new VaultWatcher({
+    root,
+    readOnlyRoot: vault.files.readOnlyRoot,
+    receipts: vault.files.receipts,
+    forcePolling: true,
+    onChanges: (batch) => index.applyChanges(batch),
+  });
+  try {
+    await watcher.start((snapshot) => {
+      vi.mocked(openSync).mockImplementationOnce(() => {
+        throw new Error("EBUSY");
+      });
+      return index.build(undefined, snapshot);
+    });
+    expect(index.searchIncomplete).toBe(true);
+    expect(index.rootUnavailable).toBe(false);
+    expect(index.counts()).toEqual({ files: 2, notes: 1 });
+    expect(index.refreshPaths([rel, "other.md"])).toEqual(new Set());
+    expect(index.searchIncomplete).toBe(false);
+    expect(index.counts()).toEqual({ files: 2, notes: 2 });
+  } finally {
+    await watcher.close();
+    await index.close();
+    await vault.close();
+  }
 });

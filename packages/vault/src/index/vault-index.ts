@@ -14,7 +14,7 @@ import path from "node:path";
 import { errors, HuhuError, KINDS } from "@huhu/contracts";
 import { parseFrontmatter } from "../semantic/frontmatter.js";
 import { normalizeRelPath } from "../paths.js";
-import { isIgnored, takeSnapshot } from "../watch/snapshot.js";
+import { isIgnored, takeSnapshot, type FileInfo } from "../watch/snapshot.js";
 import { folderNoteDir, folderNoteLinkTargets } from "../markdown/folder-note.js";
 import { parseWikiLinks, type WikiLink } from "./links.js";
 import { RootChanged, type ReadOnlyRoot } from "../identity.js";
@@ -140,7 +140,10 @@ export class VaultIndex {
   private readonly root: string;
   private readonly binding: ReadOnlyRoot | undefined;
   private readonly removeRootListener: (() => void) | undefined;
-  private publishedRevision = 0;
+  private publishedRevision: number | undefined = 0;
+  // 手动重建可以先恢复查询，监听基线仍须用自己的共享快照完成对账。
+  private watchedRevision = 0;
+  private recoveryFailure: { files: Map<string, FileInfo | undefined>; retried: boolean } | undefined;
 
   constructor(root: string, files?: VaultFiles) {
     this.binding = files?.readOnlyRoot;
@@ -150,6 +153,7 @@ export class VaultIndex {
       this.corpus = new SearchCorpus(files, () => this.requested !== null);
     this.search = new SearchIndex(undefined, this.corpus);
     this.removeRootListener = this.binding?.onLost(() => {
+      this.recoveryFailure = undefined;
       this.cancel();
       this.revision++;
       this.search.invalidateVisibility(true);
@@ -223,6 +227,30 @@ export class VaultIndex {
     return this._indexing;
   }
 
+  private recoveryAttempt(snapshot: Map<string, FileInfo>, automatic: boolean) {
+    const prior = this.recoveryFailure;
+    if (!prior) return "first";
+    let changed = false;
+    const names = new Map<string, Set<string> | null>();
+    for (const [rel, before] of prior.files) {
+      const now = snapshot.get(rel);
+      if (!now) {
+        // 摘要读取失败也会使路径从快照消失。只有实际目录项缺失才按移除处理。
+        if (!this.firstMissingPrefix(rel, names)) return "wait";
+        changed = true;
+      } else if (
+        !before ||
+        now.identity !== before.identity ||
+        now.revision !== before.revision ||
+        now.size !== before.size ||
+        (now.hash !== null && before.hash !== null && now.hash !== before.hash)
+      )
+        changed = true;
+    }
+    if (changed) return "first";
+    return automatic && prior.retried ? "wait" : "retry";
+  }
+
   /** 先同步给出路径树，再后台（分批让出事件循环）建立内容索引。 */
   async build(signal?: AbortSignal, snapshot?: ReturnType<typeof takeSnapshot>): Promise<boolean> {
     if (this.closed || this._indexing || signal?.aborted) return false;
@@ -230,14 +258,35 @@ export class VaultIndex {
     const revision = binding?.revision ?? 0;
     const snap = snapshot ?? this.snapshot();
     if (!snap || (binding && (!binding.current() || binding.revision !== revision))) return false;
+    const recovering =
+      !!binding &&
+      (revision !== this.publishedRevision || (snapshot !== undefined && revision !== this.watchedRevision));
+    const attempt = recovering ? this.recoveryAttempt(snap, !!snapshot) : undefined;
+    if (attempt === "wait") return false;
+    if (recovering) this.publishedRevision = undefined;
     this.awaitingFirstBuild = !this.built;
     this.tree = this.treeFrom(snap);
     this.sortedPaths = undefined;
     this.revision++;
     const building = (this.building = this.rebuildContent([...snap.keys()], signal));
     try {
-      if (!(await building)) return false;
+      if (!(await building) || this.closed) return false;
       if (binding && (!binding.current() || binding.revision !== revision)) return false;
+      // 普通构建可部分成功。原根回归时要等脏路径补刷结束，再决定是否允许监听推进基线。
+      if (recovering && this.failedPaths.size) {
+        const files = new Map<string, FileInfo | undefined>();
+        for (const rel of this.failedPaths) {
+          const previous = attempt === "retry" && !snapshot ? this.recoveryFailure?.files.get(rel) : undefined;
+          files.set(rel, previous ?? snap.get(rel));
+        }
+        this.recoveryFailure = {
+          files,
+          retried: attempt === "retry" && (!!snapshot || !!this.recoveryFailure?.retried),
+        };
+        return false;
+      }
+      this.recoveryFailure = undefined;
+      if (snapshot) this.watchedRevision = revision;
       this.publishedRevision = revision;
       return true;
     } finally {
@@ -281,6 +330,7 @@ export class VaultIndex {
 
   async close(): Promise<void> {
     this.closed = true;
+    this.recoveryFailure = undefined;
     this.removeRootListener?.();
     this.cancel();
     try {

@@ -1,5 +1,6 @@
 import {
   mkdtempDisposableSync,
+  openSync,
   writeFileSync,
   readFileSync,
   existsSync,
@@ -11,8 +12,8 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { Vault, VaultIndex } from "@huhu/vault";
-import { expect, test } from "vitest";
+import { Vault, VaultIndex, VaultWatcher } from "@huhu/vault";
+import { expect, test, vi } from "vitest";
 import {
   CapabilityRegistry,
   createHuhuContext,
@@ -21,6 +22,11 @@ import {
   registerHealthCapabilities,
   registerVaultCapabilities,
 } from "../src/index.js";
+
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  return { ...fs, openSync: vi.fn(fs.openSync) };
+});
 
 function controls(vault: Vault, index: VaultIndex) {
   const registry = new CapabilityRegistry();
@@ -168,6 +174,74 @@ test("S4 只读同名根的索引健康状态单列告警，原实例回归重�
     await health("ok");
     expect(readdirSync(path.join(root, ".huhu"))).toEqual(["vault.json"]);
   } finally {
+    await index.close();
+    await vault.close();
+  }
+});
+
+test.each(["once", "persistent"])("S4 正文缺项时索引健康保持告警 %s", async (mode) => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-index-health-"));
+  const root = path.join(dir.path, "vault"),
+    saved = path.join(dir.path, "saved");
+  mkdirSync(root);
+  const writer = await Vault.open(root, { create: true });
+  await writer.close();
+  writeFileSync(path.join(root, "same.md"), "originalword");
+  const vault = await Vault.open(root, { readOnly: true });
+  const index = new VaultIndex(root, vault.files);
+  const { call, health } = controls(vault, index);
+  const changes = vi.fn();
+  const watcher = new VaultWatcher({
+    root,
+    readOnlyRoot: vault.files.readOnlyRoot,
+    receipts: vault.files.receipts,
+    forcePolling: true,
+    pollMs: 100_000,
+    onChanges: changes,
+  });
+  const poll = async () => {
+    watcher.poll();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  };
+  const failBody = () =>
+    vi.mocked(openSync).mockImplementationOnce(() => {
+      throw Object.assign(new Error("body busy"), { code: "EBUSY" });
+    });
+  try {
+    await watcher.start((snapshot) => index.build(undefined, snapshot));
+    await health("ok");
+    renameSync(root, saved);
+    mkdirSync(root);
+    await poll();
+    await health("warning", "原目录");
+    rmdirSync(root);
+    renameSync(saved, root);
+    failBody();
+    await poll();
+    expect(index.searchIncomplete).toBe(true);
+    expect(index.searchCacheFailure).toBeUndefined();
+    expect(index.searchCleanupPending).toBe(false);
+    await health("warning", "原目录");
+    if (mode === "persistent") {
+      failBody();
+      await poll();
+      await poll();
+      await health("warning", "原目录");
+      failBody();
+      expect(await call("vault.reindex")).toMatchObject({ completed: false });
+      await health("warning", "原目录");
+      expect(await call("vault.reindex")).toMatchObject({ completed: true });
+      await health("ok");
+    }
+    await poll();
+    expect(index.searchIncomplete).toBe(false);
+    expect(index.query("originalword").hits).toMatchObject([{ path: "same.md" }]);
+    await health("ok");
+    expect(changes).not.toHaveBeenCalled();
+    expect(readdirSync(path.join(root, ".huhu"))).toEqual(["vault.json"]);
+  } finally {
+    vi.mocked(openSync).mockReset();
+    await watcher.close();
     await index.close();
     await vault.close();
   }
