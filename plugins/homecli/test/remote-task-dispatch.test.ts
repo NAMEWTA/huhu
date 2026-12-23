@@ -28,6 +28,8 @@ test("lost native reply reconciles on the stored host once and the verified work
   await writeFile(helper, "fixture local helper bytes");
   const workers = new Map<string, { host: string; secret: string; sessionId: string; threadId: string }>();
   const submissions: { host: string; execution: ExecutionBinding; input: string }[] = [];
+  const answers: string[] = [];
+  const admit = vi.fn(() => false);
   const accepted = new Set<string>();
   const finished = new Set<string>();
   const fake = await startHcMachineCore(({ method, params }) => {
@@ -69,6 +71,10 @@ test("lost native reply reconciles on the stored host once and the verified work
     const worker = workers.get(namespace);
     if (!worker || worker.host !== host) return { error: { kind: "unavailable", message: "wrong host" } };
     if (op === "submit") {
+      if (data.data.operation?.startsWith("answer.")) {
+        answers.push(data.data.operation);
+        return { error: { kind: "unavailable", message: "fixture" } };
+      }
       submissions.push({ host, ...data.data });
       return { error: { kind: "unavailable", message: "reply lost after native control write" } };
     }
@@ -121,6 +127,7 @@ test("lost native reply reconciles on the stored host once and the verified work
       machines,
       signal,
       files,
+      finalAnswerAdmission: admit,
       finalAdmission: ({ taskId }) => (taskId === "task-revoked" ? "等待前置" : undefined),
     });
   try {
@@ -197,6 +204,22 @@ test("lost native reply reconciles on the stored host once and the verified work
       stopId: "wrong-host",
     };
     expect(await port.control(fakeStop, "stop", true, signal)).toBe("stale");
+    const reply = {
+      execution: recovered.execution!,
+      requestId: "question",
+      requestVersion: 1,
+      nativeRequestId: "original",
+      replyId: "reply",
+      answer: "a",
+    };
+    expect(await port.control(reply, "answer", true, signal)).toBe("stale");
+    expect(answers).toEqual([]);
+    expect(await port.control(reply, "answer", false, signal)).toBe("unknown");
+    expect(answers).toEqual(["answer.inspect"]);
+    expect(admit).toHaveBeenCalledExactlyOnceWith(reply);
+    admit.mockReturnValue(true);
+    expect(await port.control(reply, "answer", true, signal)).toBe("unknown");
+    expect(answers).toEqual(["answer.inspect", "answer.submit"]);
     finished.add(first.dispatchId);
     const call = vi.fn<HuhuApi["call"]>(async (_capability, input) => ({
       stage: "tasks_consumed",

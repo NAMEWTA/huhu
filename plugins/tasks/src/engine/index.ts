@@ -1295,6 +1295,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   );
   api.provide("taskMcpAuthorization", dispatch.currentMcpAuthorization.bind(dispatch));
   api.provide("taskFinalDispatchAdmission", dispatch.finalAdmission);
+  api.provide("taskFinalAnswerAdmission", dispatch.finalAnswerAdmission);
   api.defineCapability(
     bindCapability(taskToolDescriptors.mcpAuthorize, ({ caller, signal }, { id, expectedVersion, tools }) => {
       if (caller !== "desktop") throw errors.permissionDenied("仅桌面工作台可设置任务 MCP 授权");

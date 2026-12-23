@@ -8,6 +8,7 @@ import {
   type ExecutionBinding,
   type ExecutionReceipt,
   type TaskFinalDispatchAdmission,
+  type TaskFinalAnswerAdmission,
 } from "@huhu/contracts";
 import { executionReceiptIdentity, validateExecutionReceiptAck } from "@huhu/contracts/execution-receipt/engine";
 import type { HerdrCore } from "@huhu/herdr-client";
@@ -104,6 +105,7 @@ export class RemoteTaskDispatch {
       helper?: string;
       signal: AbortSignal;
       finalAdmission?: TaskFinalDispatchAdmission;
+      finalAnswerAdmission?: TaskFinalAnswerAdmission;
     },
   ) {
     this.file = `.huhu/runtime/${deps.spaces.machineId}/homecli-task-dispatches.json`;
@@ -593,6 +595,8 @@ export class RemoteTaskDispatch {
       write = intent === "send";
     }
     signal.throwIfAborted();
+    if (write && action === "answer" && (!("replyId" in input) || !this.deps.finalAnswerAdmission?.(input)))
+      return "stale" as const;
     const reply = remoteAnswer.safeParse(
       await remoteCodexCall(observed.machine, entry.worker.root, "submit", entry.worker.namespace, {
         pid: observed.thread.pid,

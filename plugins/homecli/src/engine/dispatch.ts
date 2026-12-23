@@ -1,6 +1,12 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { createHash } from "node:crypto";
-import { HuhuError, errors, type ExecutionBinding, type TaskFinalDispatchAdmission } from "@huhu/contracts";
+import {
+  HuhuError,
+  errors,
+  type ExecutionBinding,
+  type TaskFinalAnswerAdmission,
+  type TaskFinalDispatchAdmission,
+} from "@huhu/contracts";
 import { AGENT_CATALOG, type AgentId } from "../shared/catalog.js";
 import { spaceCanLaunch } from "../shared/space.js";
 import type { AgentDetector } from "./detect.js";
@@ -102,6 +108,7 @@ export class AgentDispatch {
       resumeAbandoned?(dispatchId: string): boolean;
       taskMcpAvailable?(): boolean;
       finalAdmission?: TaskFinalDispatchAdmission;
+      finalAnswerAdmission?: TaskFinalAnswerAdmission;
       signal: AbortSignal;
     },
   ) {}
@@ -385,6 +392,7 @@ export class AgentDispatch {
       () =>
         this.d.ownership.hasTask(sessionId, execution.dispatchId) &&
         this.d.ownership.availableForTask(sessionId, execution.dispatchId),
+      this.d.finalAnswerAdmission,
     );
   }
 

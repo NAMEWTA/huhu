@@ -745,6 +745,15 @@ export class TaskDispatch {
     return !!record && this.visibleDispatch(record, readerOwner);
   }
 
+  finalAnswerAdmission = (input: AgentReplyInput): boolean => {
+    if (this.abort.signal.aborted) return false;
+    return this.replies.canSubmit(
+      input,
+      (execution, owner) => this.readableExecution(execution, owner),
+      this.replyAvailability,
+    );
+  };
+
   private replyAvailability = (execution: ExecutionBinding): ReplyAvailability => {
     if (this.store.read(eventIdOf(retryDispatchId(execution.dispatchId)))) return "closed";
     const status = this.store.read(eventIdOf(execution.dispatchId))?.record.stop?.status;
