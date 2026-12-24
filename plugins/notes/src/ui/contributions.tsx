@@ -1,6 +1,11 @@
 import type { ComponentProps, ComponentType } from "react";
 import { PluginManifestSchema } from "@huhu/contracts";
-import { defineHomeWidgetContribution, type CommandContribution, type ModuleContribution } from "@huhu/workbench";
+import {
+  defineHomeWidgetContribution,
+  type HomeWidgetContribution,
+  type CommandContribution,
+  type ModuleContribution,
+} from "@huhu/workbench";
 import { NotebookPen } from "lucide-react";
 import manifest from "../../huhu-plugin.json" with { type: "json" };
 import { recentNotesHomeWidget } from "../shared/home-widget.js";
@@ -10,7 +15,7 @@ export function createNotesContributions(
   openNotes: (onOpen: () => void) => void,
   views: {
     NotesModule: ComponentType<ComponentProps<typeof import("./NotesModule.js").NotesModule>>;
-    RecentNotesHomeWidget: ComponentType<ComponentProps<typeof import("./HomeWidget.js").RecentNotesHomeWidget>>;
+    RecentNotesHomeWidget: HomeWidgetContribution["component"];
   },
 ) {
   const { NotesModule, RecentNotesHomeWidget } = views;

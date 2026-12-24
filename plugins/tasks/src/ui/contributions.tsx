@@ -1,6 +1,11 @@
 import type { ComponentProps, ComponentType } from "react";
 import { PluginManifestSchema } from "@huhu/contracts";
-import { defineHomeWidgetContribution, type CommandContribution, type ModuleContribution } from "@huhu/workbench";
+import {
+  defineHomeWidgetContribution,
+  type HomeWidgetContribution,
+  type CommandContribution,
+  type ModuleContribution,
+} from "@huhu/workbench";
 import { ListTodo } from "lucide-react";
 import manifest from "../../huhu-plugin.json" with { type: "json" };
 import { tasksHomeWidget } from "../shared/home-widget.js";
@@ -10,8 +15,8 @@ export function createTasksContributions(
   openTasks: (onOpen: () => void) => void,
   views: {
     TasksModule: ComponentType<ComponentProps<typeof import("./TasksModule.js").TasksModule>>;
-    TasksHomeWidget: ComponentType<ComponentProps<typeof import("./HomeWidget.js").TasksHomeWidget>>;
-    TasksHomeWidgetConfig: ComponentType<ComponentProps<typeof import("./HomeWidget.js").TasksHomeWidgetConfig>>;
+    TasksHomeWidget: HomeWidgetContribution["component"];
+    TasksHomeWidgetConfig: NonNullable<HomeWidgetContribution["configure"]>;
   },
 ) {
   const { TasksModule, TasksHomeWidget, TasksHomeWidgetConfig } = views;

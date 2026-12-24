@@ -1,7 +1,7 @@
-import type { ComponentProps, ComponentType } from "react";
 import { PluginManifestSchema } from "@huhu/contracts";
 import {
   defineHomeWidgetContribution,
+  type HomeWidgetContribution,
   type CommandContribution,
   type ModuleContribution,
   type SettingsPageContribution,
@@ -19,9 +19,9 @@ import { t } from "./i18n.js";
 export function createHomecliContributions(
   open: (() => boolean | void | Promise<boolean | void>) | undefined,
   views: {
-    HomecliModule: ComponentType<ComponentProps<typeof import("./HomecliModule.js").HomecliModule>>;
-    HomecliEntryHomeWidget: ComponentType<ComponentProps<typeof import("./HomeWidget.js").HomecliEntryHomeWidget>>;
-    HomecliSettingsPage: ComponentType<ComponentProps<typeof import("./HomecliSettingsPage.js").HomecliSettingsPage>>;
+    HomecliModule: ModuleContribution["component"];
+    HomecliEntryHomeWidget: HomeWidgetContribution["component"];
+    HomecliSettingsPage: SettingsPageContribution["component"];
   },
   capture: () => () => boolean,
 ) {

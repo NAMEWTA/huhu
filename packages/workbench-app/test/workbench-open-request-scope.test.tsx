@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { defaultDashboardBoard } from "@huhu/contracts";
+import { defaultDashboardBoard, type DesktopWorkbenchEndpoint } from "@huhu/contracts";
 import {
   captureOpenRequestSource,
   EngineClient,
@@ -14,7 +14,6 @@ import {
   requestOpenPath,
   requestOpenTask,
   takeOpenRequest,
-  type EngineEndpoint,
 } from "@huhu/workbench";
 import { DesktopWorkbenchApp } from "@huhu/workbench-app/desktop";
 import { act } from "react";
@@ -22,13 +21,13 @@ import { createRoot } from "react-dom/client";
 import { expect, onTestFinished, test, vi } from "vitest";
 
 test("real provider lifecycle discards only old cross-module delivery intents at confirmed boundaries", async () => {
-  const a: EngineEndpoint = {
+  const a: DesktopWorkbenchEndpoint = {
     baseUrl: "http://localhost:4701",
     vaultId: "intent-vault-a",
     host: { kind: "desktop", token: "first-fixture" },
   };
-  const renewed: EngineEndpoint = { ...a, host: { kind: "desktop", token: "second-fixture" } };
-  const b: EngineEndpoint = { ...renewed, vaultId: "intent-vault-b" };
+  const renewed: DesktopWorkbenchEndpoint = { ...a, host: { kind: "desktop", token: "second-fixture" } };
+  const b: DesktopWorkbenchEndpoint = { ...renewed, vaultId: "intent-vault-b" };
   const sockets: Socket[] = [];
   class Socket {
     onopen?: () => void;
@@ -92,7 +91,7 @@ test("real provider lifecycle discards only old cross-module delivery intents at
       socket.onmessage?.({ data: JSON.stringify(frame) });
       await advance();
     });
-  async function connect(target: EngineEndpoint, epoch: string) {
+  async function connect(target: DesktopWorkbenchEndpoint, epoch: string) {
     endpoint = target;
     await act(async () => {
       root.render(<DesktopWorkbenchApp endpoint={target} state="ready" />);
@@ -275,7 +274,7 @@ test("real provider lifecycle discards only old cross-module delivery intents at
 
     // New owner, same Vault: the previous still-installed receiver cannot
     // consume or prevent delivery to the replacement connection.
-    const replacement: EngineEndpoint = { ...b, host: { kind: "desktop", token: "replacement-fixture" } };
+    const replacement: DesktopWorkbenchEndpoint = { ...b, host: { kind: "desktop", token: "replacement-fixture" } };
     const fourth = await connect(replacement, "replacement-vault");
     expect(captureAll().every((current) => !current())).toBe(true);
     expect(captureOpenRequestSource(fourth.engine, "notes")()).toBe(true);

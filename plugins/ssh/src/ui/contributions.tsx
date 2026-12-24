@@ -1,16 +1,20 @@
-import type { ComponentProps, ComponentType } from "react";
 import { PluginManifestSchema } from "@huhu/contracts";
-import { defineHomeWidgetContribution, type ModuleContribution, type SettingsPageContribution } from "@huhu/workbench";
+import {
+  defineHomeWidgetContribution,
+  type HomeWidgetContribution,
+  type ModuleContribution,
+  type SettingsPageContribution,
+} from "@huhu/workbench";
 import { Server, Settings2 } from "lucide-react";
 import manifest from "../../huhu-plugin.json" with { type: "json" };
 import { sshHostsWidget } from "../shared/index.js";
 import { t } from "./i18n.js";
 
 export function createSshContributions(views: {
-  SshModule: ComponentType<ComponentProps<typeof import("./SshModule.js").SshModule>>;
-  SshHomeWidget: ComponentType<ComponentProps<typeof import("./HomeWidget.js").SshHomeWidget>>;
-  SshHomeWidgetConfig: ComponentType<ComponentProps<typeof import("./HomeWidget.js").SshHomeWidgetConfig>>;
-  SshSettingsPage: ComponentType<ComponentProps<typeof import("./SshSettingsPage.js").SshSettingsPage>>;
+  SshModule: ModuleContribution["component"];
+  SshHomeWidget: HomeWidgetContribution["component"];
+  SshHomeWidgetConfig: NonNullable<HomeWidgetContribution["configure"]>;
+  SshSettingsPage: SettingsPageContribution["component"];
 }) {
   const { SshModule, SshHomeWidget, SshHomeWidgetConfig, SshSettingsPage } = views;
   return {

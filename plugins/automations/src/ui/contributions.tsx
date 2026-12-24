@@ -1,15 +1,19 @@
-import type { ComponentProps, ComponentType } from "react";
 import { PluginManifestSchema } from "@huhu/contracts";
-import { defineHomeWidgetContribution, type ModuleContribution, type SettingsPageContribution } from "@huhu/workbench";
+import {
+  defineHomeWidgetContribution,
+  type HomeWidgetContribution,
+  type ModuleContribution,
+  type SettingsPageContribution,
+} from "@huhu/workbench";
 import { Workflow } from "lucide-react";
 import manifest from "../../huhu-plugin.json" with { type: "json" };
 import { automationSummaryWidget } from "../shared/home-widget.js";
 import { t } from "./i18n.js";
 
 export function createAutomationsContributions(views: {
-  AutomationsModule: ComponentType<ComponentProps<typeof import("./AutomationsModule.js").AutomationsModule>>;
-  AutomationHomeWidget: ComponentType<ComponentProps<typeof import("./AutomationHomeWidget.js").AutomationHomeWidget>>;
-  AutomaticRunSettings: ComponentType<ComponentProps<typeof import("./AutomaticRunControl.js").AutomaticRunSettings>>;
+  AutomationsModule: ModuleContribution["component"];
+  AutomationHomeWidget: HomeWidgetContribution["component"];
+  AutomaticRunSettings: SettingsPageContribution["component"];
 }) {
   const { AutomationsModule, AutomationHomeWidget, AutomaticRunSettings } = views;
   return {

@@ -1,15 +1,19 @@
-import type { ComponentProps, ComponentType } from "react";
 import { PluginManifestSchema } from "@huhu/contracts";
-import { defineHomeWidgetContribution, type ModuleContribution, type SettingsPageContribution } from "@huhu/workbench";
+import {
+  defineHomeWidgetContribution,
+  type HomeWidgetContribution,
+  type ModuleContribution,
+  type SettingsPageContribution,
+} from "@huhu/workbench";
 import { History, RefreshCw } from "lucide-react";
 import { t } from "./i18n.js";
 import manifest from "../../huhu-plugin.json" with { type: "json" };
 import { gitHomeWidget } from "../shared/index.js";
 
 export function createVersioningContributions(views: {
-  VersioningModule: ComponentType<ComponentProps<typeof import("./VersioningModule.js").VersioningModule>>;
-  VersioningHomeWidget: ComponentType<ComponentProps<typeof import("./HomeWidget.js").VersioningHomeWidget>>;
-  SyncSettingsPage: ComponentType<ComponentProps<typeof import("./sync/SyncSettingsPage.js").SyncSettingsPage>>;
+  VersioningModule: ModuleContribution["component"];
+  VersioningHomeWidget: HomeWidgetContribution["component"];
+  SyncSettingsPage: SettingsPageContribution["component"];
 }) {
   const { VersioningModule, VersioningHomeWidget, SyncSettingsPage } = views;
   return {

@@ -1,4 +1,3 @@
-import type { ComponentProps, ComponentType } from "react";
 import type { EngineClient, CommandContribution, ModuleContribution, SettingsPageContribution } from "@huhu/workbench";
 import { lockCurrentSafe } from "./useSafeStatus.js";
 import { History, KeyRound, ShieldCheck } from "lucide-react";
@@ -7,8 +6,8 @@ import { t } from "./i18n.js";
 export function createSafeContributions(
   getEngine: () => EngineClient | null,
   views: {
-    SafeModule: ComponentType<ComponentProps<typeof import("./SafeModule.js").SafeModule>>;
-    SafeSettingsPage: ComponentType<ComponentProps<typeof import("./SafeSettingsPage.js").SafeSettingsPage>>;
+    SafeModule: ModuleContribution["component"];
+    SafeSettingsPage: SettingsPageContribution["component"];
   },
 ): {
   modules: ModuleContribution[];
