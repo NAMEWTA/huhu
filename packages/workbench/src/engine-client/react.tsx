@@ -90,6 +90,7 @@ function EngineSession({
       window.removeEventListener("beforeunload", protect);
       dashboard.boundary();
       client.resetDiscovery();
+      client.observeSession();
     };
   }, [dashboard, client, endpoint]);
   const notify = useRef(onConnection);
@@ -129,6 +130,7 @@ function EngineSession({
         commitBoundary(() => {
           dashboard.boundary();
           client.resetDiscovery();
+          client.observeSession();
           qc.clear();
           changed();
         });
@@ -148,8 +150,11 @@ function EngineSession({
     let refreshes = new AbortController();
     let first = true;
     const publish = (event: HuhuEvent) => {
+      // Lifetime observers have no pane to mount; receive the same event after
+      // any synchronous purge and before component listeners.
       // A pane mounted by a listener starts with the next event.
       const current = Array.from(listeners);
+      client.observeSession(event);
       for (const listener of current) listener(event);
     };
     const refresh = () => {
@@ -178,6 +183,7 @@ function EngineSession({
       commitBoundary(() => {
         client.resetDiscovery();
         dashboard.boundary(gap);
+        client.observeSession();
         purge(false);
         publish({
           id: "knowledge-resync",
@@ -193,7 +199,10 @@ function EngineSession({
     // A network interruption is not a revocation. Drop restricted query data on Web,
     // but keep the mounted dashboard and its original pending write key.
     const recover = () => {
-      if (endpoint.host.kind === "browser") commitBoundary(() => purge(false, true));
+      commitBoundary(() => {
+        client.observeSession();
+        if (endpoint.host.kind === "browser") purge(false, true);
+      });
       refresh();
     };
     let today: string | undefined,
@@ -269,7 +278,7 @@ function EngineSession({
             reconcileSnapshots(qc, vaultId, hello, scope, resync);
             if (!scope.aborted) client.reconcileSnapshot(hello);
           } else recover();
-        }
+        } else commitBoundary(() => client.observeSession());
         first = false;
         notify.current?.(state);
       },
@@ -305,6 +314,7 @@ function EngineSession({
       window.removeEventListener("online", online);
       document.removeEventListener("visibilitychange", visible);
       refreshes.abort();
+      client.observeSession();
       stream.close();
       if (endpoint.host.kind === "browser") qc.clear();
       else {

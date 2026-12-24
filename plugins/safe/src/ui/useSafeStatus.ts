@@ -9,7 +9,7 @@ import {
   useQueryClient,
   type EngineClient,
 } from "@huhu/workbench";
-import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 export interface Session {
   instanceId: string;
@@ -46,7 +46,12 @@ type View = Session & {
   locked: boolean;
   refresh: () => Promise<void>;
   recovery: Extract<Lock, { phase: "read" }> | undefined;
+  basis: FormBasis | undefined;
 };
+// The original lock's presentation metadata only. No status, secret or write authority.
+type FormBasis = Session & { initialized: boolean };
+type EventForm = { basis: Session; session: Session; initialized: boolean };
+type FormView = { request: Extract<Lock, { phase: "read" }>; refresh: View["refresh"] };
 type Lookup = {
   phase: "lookup";
   command: Command;
@@ -56,6 +61,12 @@ type Lookup = {
 
 function sameSession(a: Session, b: Session) {
   return a.instanceId === b.instanceId && a.generation === b.generation;
+}
+
+function confirmedBasis(status: SafeStatus | undefined, session: Session | undefined = status): FormBasis | undefined {
+  if (!status || !session || status.corrupt || typeof status.initialized !== "boolean" || !sameSession(status, session))
+    return;
+  return { instanceId: status.instanceId, generation: status.generation, initialized: status.initialized };
 }
 
 function covers(lock: Lock, session: Session) {
@@ -83,14 +94,89 @@ function createLockState() {
   const listeners = new Set<() => void>();
   const views = new Map<View, Promise<void>>();
   const recovering = new Set<View["refresh"]>();
+  const formViews = new Map<FormView, Promise<void>>();
   const events = new Map<string, Session>();
   const notify = () => {
     for (const update of listeners) update();
   };
   let current: Lock | Lookup | undefined;
+  let formBasis: FormBasis | undefined;
+  let eventForm: EventForm | undefined;
+  let connection: number | undefined;
+  let detach: (() => void) | undefined;
+  const clearFormEvidence = () => {
+    formBasis = undefined;
+    if (!eventForm) return;
+    eventForm = undefined;
+    notify();
+  };
+  const recordEvent = (session: Session) => {
+    const last = events.get(session.instanceId);
+    if (last && invalidates(session, last)) return false;
+    events.set(session.instanceId, session);
+    notify();
+    return true;
+  };
   return {
     views,
     recovering,
+    formViews,
+    bind(engine: EngineClient) {
+      const generation = engine.connectionGeneration;
+      if (connection !== undefined && generation <= connection) return generation === connection;
+      detach?.();
+      connection = generation;
+      clearFormEvidence();
+      // The client owns this observer independently of any mounted Safe pane.
+      // A later client with the same endpoint cannot reuse the earlier evidence.
+      detach = engine.onSessionObservation((event) => {
+        if (connection !== generation) return;
+        if (!event) return clearFormEvidence();
+        if (event.vaultId !== engine.vaultId) return;
+        if (
+          event.type === "engine.closing" ||
+          event.type === "knowledge.policyChanged" ||
+          event.type === "safe.unlocked"
+        )
+          return clearFormEvidence();
+        if (event.type === "plugin.stateChanged") {
+          const plugin = EVENT_PAYLOADS["plugin.stateChanged"].safeParse(event.payload);
+          if (plugin.success && plugin.data.id === "safe") clearFormEvidence();
+        }
+        if (
+          event.type !== "safe.locked" ||
+          !formBasis ||
+          !current ||
+          current.phase === "lookup" ||
+          current.phase === "rejected" ||
+          !covers(current, formBasis)
+        )
+          return;
+        const lock = EVENT_PAYLOADS["safe.locked"].safeParse(event.payload);
+        if (!lock.success || !invalidates(formBasis, lock.data)) return;
+        const next = { instanceId: lock.data.instanceId, generation: lock.data.generation };
+        if (lock.data.reason === "corrupt") clearFormEvidence();
+        const last = events.get(next.instanceId);
+        if (last && invalidates(next, last)) return;
+        if (formBasis && next.generation > formBasis.generation) {
+          const { initialized, ...basis } = formBasis;
+          eventForm = { basis, session: next, initialized };
+        }
+        // The late event can arrive after the original pane has unmounted.
+        // The mounted listener still handles unrelated lock/lookup events.
+        if (recordEvent(next) && current?.phase === "pending") current.observe(next);
+      });
+      return true;
+    },
+    beginForm(engine: EngineClient, session: Session, basis: FormBasis | undefined) {
+      if (connection !== engine.connectionGeneration) return;
+      clearFormEvidence();
+      if (basis && sameSession(basis, session)) formBasis = basis;
+    },
+    eventForm: (engine: EngineClient) => (connection === engine.connectionGeneration ? eventForm : undefined),
+    discardForm(engine: EngineClient) {
+      if (connection === engine.connectionGeneration) clearFormEvidence();
+    },
     snapshot: () => current,
     subscribe(update: () => void) {
       listeners.add(update);
@@ -98,22 +184,22 @@ function createLockState() {
     },
     publish(lock: Lock | Lookup | undefined) {
       current = lock;
+      if (
+        formBasis &&
+        (!lock || lock.phase === "lookup" || lock.phase === "rejected" || !sameSession(lock.session, formBasis))
+      )
+        clearFormEvidence();
       notify();
     },
     // Keep validated lock events independent of the pane lifetime and any local write.
     lastEvent: (instanceId: string) => events.get(instanceId),
-    recordEvent(session: Session) {
-      const last = events.get(session.instanceId);
-      if (last && invalidates(session, last)) return false;
-      events.set(session.instanceId, session);
-      notify();
-      return true;
-    },
+    recordEvent,
     acknowledge(status: SafeStatus) {
       const last = events.get(status.instanceId);
       if (!last || status.generation < last.generation || (status.generation === last.generation && !status.locked))
         return;
       events.delete(status.instanceId);
+      if (eventForm?.session.instanceId === status.instanceId) clearFormEvidence();
       notify();
     },
     reconcile(request: Lock, latest: SafeStatus) {
@@ -147,10 +233,17 @@ const readFailed = "无法确认保险箱状态，请重试。";
 async function requestLock(
   engine: EngineClient,
   { instanceId, generation, locked }: Session & { locked?: boolean },
-  options: { leave?: boolean; refresh?: () => Promise<void>; command?: Command; readFirst?: boolean },
+  options: {
+    leave?: boolean;
+    refresh?: () => Promise<void>;
+    command?: Command;
+    readFirst?: boolean;
+    basis?: FormBasis;
+  },
 ) {
   const { leave = false, refresh, command, readFirst } = options;
   const state = lockState(engine);
+  if (!state.bind(engine)) return;
   const session = { instanceId, generation };
   const cleared = [...state.views].filter(([view]) => invalidates(view, session)).map(([, cleared]) => cleared);
   const prior = state.snapshot();
@@ -184,6 +277,9 @@ async function requestLock(
       else newest = Math.max(newest, next.generation);
     },
   };
+  // Capture the original confirmed form kind once. A boundary can erase it,
+  // never rearm it from a cached status while this operation remains pending.
+  state.beginForm(engine, session, options.basis);
   // Commit removal of every sensitive view before even the global command's status read.
   state.publish(lock);
   await Promise.all(cleared);
@@ -289,7 +385,8 @@ async function lockFromHome(command: Command, prior: Lock | undefined) {
     return;
   }
   if (prior?.phase === "read" && covers(prior, latest)) return state.publish(prior);
-  await requestLock(command.engine, latest, { command, ...(refresh && { refresh }) });
+  const basis = confirmedBasis(latest);
+  await requestLock(command.engine, latest, { command, ...(refresh && { refresh }), ...(basis && { basis }) });
 }
 
 export async function lockCurrentSafe(getEngine: () => EngineClient | null) {
@@ -297,9 +394,23 @@ export async function lockCurrentSafe(getEngine: () => EngineClient | null) {
   if (!engine) return;
   try {
     const state = lockState(engine);
+    if (!state.bind(engine)) return;
     const command = { engine, isCurrent: () => getEngine() === engine };
     const pending = state.snapshot();
     if (pending?.phase === "read" && pending.form === "clearing") return;
+    // A hint is explicitly read-only. It never enters state.views or requestLock.
+    const forms = [...state.formViews].filter(([form]) => form.request === pending);
+    const form = forms[0]?.[0];
+    if (form && pending?.phase === "read") {
+      await verifyOnly(
+        state,
+        pending,
+        form.refresh,
+        forms.map(([, done]) => done),
+        command,
+      );
+      return;
+    }
     const views = [...state.views.keys()];
     const view = views.find((candidate) => !candidate.locked) ?? views[0];
     // A hidden form may still be reconciling a write. A fresh direct read could authorize a second lock.
@@ -311,9 +422,14 @@ export async function lockCurrentSafe(getEngine: () => EngineClient | null) {
         await recover();
         return;
       }
-      if (pending?.phase === "read" && pending.awaitGeneration === undefined) {
+      if (pending?.phase === "read") {
+        // Reconcile the existing write, even if a late event proved a newer
+        // generation. A hidden/invalidated hint cannot authorize a second lock.
         const latest = await engine.call<SafeStatus>("safe.status", {});
-        if (command.isCurrent()) state.reconcile(pending, latest);
+        if (command.isCurrent() && state.snapshot() === pending) {
+          if (pending.awaitGeneration !== undefined && !covers(pending, latest)) state.publish(undefined);
+          else state.reconcile(pending, latest);
+        }
         return;
       }
       return await lockFromHome(command, pending);
@@ -323,19 +439,34 @@ export async function lockCurrentSafe(getEngine: () => EngineClient | null) {
     if (prior && !covers(prior, view)) {
       if (pending !== prior) return;
       const cleared = [...state.views].filter(([candidate]) => candidate.recovery === prior).map(([, done]) => done);
-      const clearing = { ...prior, form: "clearing" as const };
-      state.publish(clearing);
-      try {
-        await Promise.all(cleared);
-        if (state.snapshot() === clearing && command.isCurrent()) await view.refresh();
-      } finally {
-        if (state.snapshot() === clearing) state.publish(prior);
-      }
+      await verifyOnly(state, prior, view.refresh, cleared, command);
       return;
     }
-    await requestLock(engine, view, { command, readFirst: view.locked, refresh: view.refresh });
+    await requestLock(engine, view, {
+      command,
+      readFirst: view.locked,
+      refresh: view.refresh,
+      ...(view.basis && { basis: view.basis }),
+    });
   } catch {
     if (getEngine() === engine) showWorkbenchFeedback(readFailed, "error");
+  }
+}
+
+async function verifyOnly(
+  state: ReturnType<typeof createLockState>,
+  prior: Extract<Lock, { phase: "read" }>,
+  refresh: View["refresh"],
+  cleared: readonly Promise<void>[],
+  command: Command,
+) {
+  const clearing = { ...prior, form: "clearing" as const };
+  state.publish(clearing);
+  try {
+    await Promise.all(cleared);
+    if (state.snapshot() === clearing && command.isCurrent()) await refresh();
+  } finally {
+    if (state.snapshot() === clearing) state.publish(prior);
   }
 }
 
@@ -344,6 +475,9 @@ export function useSafeStatus() {
   const qc = useQueryClient();
   const status = useCapability<SafeStatus>("safe.status", {});
   const state = lockState(engine);
+  useLayoutEffect(() => {
+    state.bind(engine);
+  }, [state, engine]);
   const pending = useSyncExternalStore(state.subscribe, state.snapshot);
   const refresh = useCallback(
     async (refetch?: () => Promise<unknown>) => {
@@ -360,11 +494,20 @@ export function useSafeStatus() {
     },
     [engine, qc, state],
   );
+  const st = status.data;
+  const basisRef = useRef<FormBasis | undefined>(undefined);
+  useLayoutEffect(() => {
+    basisRef.current = status.error ? undefined : confirmedBasis(st);
+    if (st?.corrupt || status.error instanceof CapabilityError) state.discardForm(engine);
+  }, [st, status.error, state, engine]);
   const lockSession = useCallback(
-    (session: Session, leave = false) => requestLock(engine, session, { leave, refresh }),
+    (session: Session, leave = false) => {
+      const basis = basisRef.current;
+      return requestLock(engine, session, { leave, refresh, ...(basis && { basis }) });
+    },
     [engine, refresh],
   );
-  const st = status.data;
+  const evidence = useSyncExternalStore(state.subscribe, () => state.eventForm(engine));
   const lastEvent = useSyncExternalStore(state.subscribe, () => st && state.lastEvent(st.instanceId));
   const [ended, updateLastLock] = useState<Session | null>(null);
   function setLastLock(session: Session) {
@@ -390,7 +533,17 @@ export function useSafeStatus() {
     if (st && pending?.phase === "read" && !covers(pending, st) && state.snapshot() === pending)
       state.publish(undefined);
   }, [state, pending, session, st, refresh, lastEvent]);
-  const recovery = pending?.phase === "read" && st && covers(pending, st) ? pending : undefined;
+  const formHint =
+    !st &&
+    !(status.error instanceof CapabilityError) &&
+    pending?.phase === "read" &&
+    evidence &&
+    covers(pending, evidence.basis) &&
+    !covers(pending, evidence.session)
+      ? evidence
+      : undefined;
+  const basis = st ?? formHint?.basis;
+  const recovery = pending?.phase === "read" && basis && covers(pending, basis) ? pending : undefined;
   const formReady =
     pending?.phase === "read" && pending.form === "ready" && st?.locked && st.generation === pending.session.generation;
   const lock =
@@ -399,12 +552,15 @@ export function useSafeStatus() {
     (session && pending && covers(pending, session) && !formReady)
       ? pending
       : undefined;
-  const visible = !!st && !st.corrupt && !lock;
-  const unlocked = visible && st.initialized && !locked;
-  const awaitingStatus = !!observed && !!st && (!st.locked || st.generation < observed.generation);
+  const visible = (st ? !st.corrupt : !!formHint) && !lock;
+  const unlocked = !!st && visible && st.initialized && !locked;
+  const awaitingStatus = !!formHint || (!!observed && !!st && (!st.locked || st.generation < observed.generation));
   // Session loss can surface before the new generation arrives. Reserve its form key only, never a write token.
   const unlockGeneration =
-    observed && st && !st.locked ? Math.max(observed.generation, st.generation + 1) : session?.generation;
+    observed && st && !st.locked
+      ? Math.max(observed.generation, st.generation + 1)
+      : (session?.generation ?? formHint?.session.generation);
+  const basisInitialized = status.error ? undefined : confirmedBasis(st, session)?.initialized;
   useLayoutEffect(() => {
     if (lock?.phase === "read") {
       state.recovering.add(refresh);
@@ -412,8 +568,34 @@ export function useSafeStatus() {
         state.recovering.delete(refresh);
       };
     }
-    if (!visible || !session) return;
-    const view = { instanceId: session.instanceId, generation: session.generation, locked, refresh, recovery };
+    if (!visible) return;
+    if (formHint && recovery) {
+      const form = { request: recovery, refresh };
+      let cleared: () => void;
+      state.formViews.set(
+        form,
+        new Promise<void>((resolve) => {
+          cleared = resolve;
+        }),
+      );
+      return () => {
+        cleared();
+        state.formViews.delete(form);
+      };
+    }
+    // Only a real status can register a view from which a lock may be sent.
+    if (!session) return;
+    const view = {
+      instanceId: session.instanceId,
+      generation: session.generation,
+      locked,
+      refresh,
+      recovery,
+      basis:
+        typeof basisInitialized === "boolean"
+          ? { instanceId: session.instanceId, generation: session.generation, initialized: basisInitialized }
+          : undefined,
+    };
     let cleared: () => void;
     state.views.set(
       view,
@@ -425,7 +607,18 @@ export function useSafeStatus() {
       cleared();
       state.views.delete(view);
     };
-  }, [state, visible, locked, session?.instanceId, session?.generation, refresh, lock?.phase, recovery]);
+  }, [
+    state,
+    visible,
+    locked,
+    session?.instanceId,
+    session?.generation,
+    refresh,
+    lock?.phase,
+    recovery,
+    formHint,
+    basisInitialized,
+  ]);
   useEffect(() => {
     if (!unlocked) return;
     const id = setInterval(() => void refresh(), 5000);
@@ -439,6 +632,7 @@ export function useSafeStatus() {
     locked,
     unlockGeneration,
     awaitingStatus,
+    formHint,
     setLastLock,
     lock,
     lockSession,

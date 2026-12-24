@@ -89,6 +89,17 @@ export class EngineClient {
   readonly connectionGeneration = ++nextConnectionGeneration;
   // Imperative readers (notably open document sessions) are not QueryCache entries.
   private readonly snapshots = new Set<ObserveCursor>();
+  // Imperative work may outlive a pane, but not the provider's event continuity.
+  private readonly sessionObservers = new Set<(event?: HuhuEvent) => void>();
+  onSessionObservation(observe: (event?: HuhuEvent) => void) {
+    this.sessionObservers.add(observe);
+    return () => {
+      this.sessionObservers.delete(observe);
+    };
+  }
+  observeSession(event?: HuhuEvent) {
+    for (const observe of Array.from(this.sessionObservers)) observe(event);
+  }
   onSnapshot(check: ObserveCursor) {
     this.snapshots.add(check);
     return () => {
