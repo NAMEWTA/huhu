@@ -25,6 +25,8 @@ import { registerDirtyDoc, useSettingsData } from "@huhu/workbench";
 import { HabitsCard, useHabitWork } from "../../workbench/src/home/HabitsCard.js";
 import { MetricsCard } from "../../workbench/src/home/HomeModule.js";
 import { SafeSettingsPage } from "../../../plugins/safe/src/ui/SafeSettingsPage.js";
+import { SafeModule } from "../../../plugins/safe/src/ui/SafeModule.js";
+import { lockCurrentSafe } from "../../../plugins/safe/src/ui/useSafeStatus.js";
 import { DocumentSession } from "../../../plugins/notes/src/ui/documents/DocumentSession.js";
 import { useDailyClock } from "../../../plugins/notes/src/ui/NotesModule.js";
 import { act, useLayoutEffect } from "react";
@@ -60,7 +62,7 @@ class Socket {
   constructor(readonly url: string) {
     Socket.current = this;
   }
-  send(type: string, reason?: string) {
+  send(type: string, reason?: string, payload: unknown = {}) {
     this.onmessage?.({
       data: JSON.stringify({
         type,
@@ -68,7 +70,7 @@ class Socket {
         seq: type === "hello" ? seq : ++seq,
         epoch: "a",
         vaultId: "v",
-        payload: {},
+        payload,
       }),
     });
   }
@@ -302,6 +304,152 @@ test.each(["section", "module", "lock"])("真实密码设置 %s 同步销毁表�
   await tick();
   await tick();
   expect(fields().map((field) => field.value)).toEqual(["", "", ""]);
+});
+
+test("A05 + A13 回执丢失后真实锁事件、离页重挂与未知状态核对不再发令", async () => {
+  const instanceId = "11111111-1111-4111-8111-111111111111";
+  const session = { instanceId, generation: 1 };
+  const next = { instanceId, generation: 2 };
+  const initial = {
+    ...session,
+    initialized: true,
+    locked: false,
+    corrupt: false,
+    cooldownSeconds: 0,
+    autoLockMinutes: 0,
+    lockOnLeave: false,
+  };
+  const latest = { ...initial, ...next, locked: true };
+  const gate = deferred<typeof latest>();
+  let phase: "initial" | "offline" | "verify" | "normal" = "initial";
+  let failedReads = 0;
+  let verifiedReads = 0;
+  let catalogReads = 0;
+  let cache!: ReturnType<typeof useQueryClient>;
+  const secret = "A05-隔离夹具目录";
+  const key = queryKey("v", "safe.entries.summaryList", { session });
+  const stamp = "2026-12-23T00:00:00.000Z";
+  respond = (name) => {
+    if (name === "safe.status") {
+      if (phase === "offline") {
+        failedReads++;
+        throw new TypeError("状态读取失败");
+      }
+      if (phase === "verify") {
+        verifiedReads++;
+        return gate.promise;
+      }
+      return phase === "initial" ? initial : latest;
+    }
+    if (name === "safe.lock") {
+      phase = "offline";
+      // The engine applied the first lock; only its response was lost.
+      throw new TypeError("锁定回执丢失");
+    }
+    if (name === "safe.entries.summaryList") {
+      catalogReads++;
+      return {
+        revision: 1,
+        entries: [
+          {
+            entryId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1",
+            revision: 1,
+            name: secret,
+            url: "https://example.test",
+            tagIds: [],
+            createdAt: stamp,
+            updatedAt: stamp,
+            accounts: [
+              {
+                accountId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+                account: "fixture-account",
+                phone: "",
+                email: "",
+                note: "",
+                hasPassword: true,
+                createdAt: stamp,
+                updatedAt: stamp,
+              },
+            ],
+          },
+        ],
+      };
+    }
+    if (name === "safe.tags.list") return { revision: 1, tags: [] };
+    return undefined;
+  };
+  registry.register({ modules: [moduleOf("safe", SafeModule)] });
+  function Home() {
+    cache = useQueryClient();
+    return null;
+  }
+  const password = () => host.querySelector<HTMLInputElement>('[data-testid="safe-locked"] input[type="password"]');
+  const submit = () => host.querySelector<HTMLButtonElement>('[data-testid="safe-locked"] button[type="submit"]');
+  const command = () =>
+    act(async () => {
+      void lockCurrentSafe(() => client);
+    });
+  const settle = async () => {
+    await tick();
+    await tick();
+  };
+  await mount(Home);
+  await visit("safe");
+  await settle();
+  const row = host.querySelector('[data-testid="safe-item"]')!;
+  expect(row?.textContent).toContain(secret);
+  expect(catalogReads).toBe(1);
+  cache.setQueryData(key, secret);
+
+  await command();
+  await settle();
+  expect(inputs).toEqual([{ session }]);
+  expect(row.isConnected).toBe(false);
+  expect(host.textContent).not.toContain(secret);
+  expect(failedReads).toBeGreaterThan(0);
+  expect(password()).toBeNull();
+
+  // Same original WS connection: the real validated lock event arrives while all status reads fail.
+  await act(() => Socket.current.send("safe.locked", undefined, { ...next, reason: "manual" }));
+  await settle();
+  expect(cache.getQueryData(key)).toBeUndefined();
+  expect(host.textContent).not.toContain(secret);
+  expect(password(), host.textContent ?? "").not.toBeNull();
+  expect(password()!.value).toBe("");
+  const old = password()!;
+  await visit("home");
+  expect(old.isConnected).toBe(false);
+  expect(host.querySelector('[data-testid="safe-module"]')).toBeNull();
+  expect(cache.getQueryData(queryKey("v", "safe.status"))).toBeUndefined();
+  const before = failedReads;
+  await visit("safe");
+  await settle();
+  expect(failedReads).toBeGreaterThan(before);
+  expect(password(), host.textContent ?? "").not.toBeNull();
+  expect(password()!.value).toBe("");
+  await type(password()!, "fixture-only");
+  expect(submit()?.disabled).toBe(true);
+  await act(() => {
+    password()!.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  expect(inputs).toEqual([{ session }]);
+  expect(catalogReads).toBe(1);
+
+  phase = "verify";
+  await command();
+  await settle();
+  expect(verifiedReads).toBe(1);
+  expect(password()).toBeNull();
+  expect(inputs).toEqual([{ session }]);
+  phase = "normal";
+  await act(() => gate.resolve(latest));
+  await settle();
+  expect(password()?.value).toBe("");
+  await type(password()!, "fixture-only");
+  expect(submit()?.disabled).toBe(false);
+  expect(inputs).toEqual([{ session }]);
+  expect(catalogReads).toBe(1);
+  expect(host.textContent).not.toContain(secret);
 });
 
 function HabitsPage({ registerProtection }: ModuleProps) {
