@@ -27,6 +27,7 @@ import { HabitsCard, useHabitWork } from "../../workbench/src/home/HabitsCard.js
 import { MetricsCard } from "../../workbench/src/home/HomeModule.js";
 import { SafeSettingsPage } from "../../../plugins/safe/src/ui/SafeSettingsPage.js";
 import { SafeModule } from "../../../plugins/safe/src/ui/SafeModule.js";
+import { HomecliModule } from "../../../plugins/homecli/src/ui/HomecliModule.js";
 import { lockCurrentSafe } from "../../../plugins/safe/src/ui/useSafeStatus.js";
 import { DocumentSession } from "../../../plugins/notes/src/ui/documents/DocumentSession.js";
 import { useDailyClock } from "../../../plugins/notes/src/ui/NotesModule.js";
@@ -537,6 +538,198 @@ test.each([
   "closing",
   "abort",
 ])("A05 + A13 回执丢失后真实锁事件、离页重挂与未知状态核对不再发令 (%s)", checkLostLockEvent);
+
+test.each([
+  ["browser", "epoch"],
+  ["browser", "policy"],
+  ["desktop", "epoch"],
+  ["desktop", "policy"],
+] as const)("U01 + A13 同 client 的真实 WS 来源边界取消旧图谱，普通重连不关闭（%s/%s）", async (endpointKind, mode) => {
+  const local = "homecli.workspaces.local";
+  const project = {
+    id: "local",
+    name: "隔离仓库",
+    root: "/fixture/project",
+    machineId: "local",
+    createdAt: "2026-12-01T00:00:00.000Z",
+    revision: 1,
+    colorSlot: 0,
+    hidden: false,
+  };
+  const oldCommit = "1".repeat(40);
+  const lateCommit = "2".repeat(40);
+  const freshCommit = "3".repeat(40);
+  const commit = (id: string, subject: string) => ({
+    id,
+    parents: [],
+    author: "Fixture",
+    at: "2026-12-01T00:00:00.000Z",
+    subject,
+  });
+  const history = (id: string, subject: string) => ({
+    kind: "history",
+    head: id,
+    branch: "refs/heads/main",
+    commits: [commit(id, subject)],
+    refs: [],
+    more: false,
+  });
+  respond = (name) => {
+    if (name === `${local}.list`) return [project];
+    if (name === "homecli.layout.local.get")
+      return { spaceId: project.id, version: 1, writable: false, layout: { tabs: [] } };
+    if (name === "homecli.machines.list")
+      return {
+        ownership: "owned",
+        engineHost: "fixture",
+        local: { os: "linux", arch: "x64", keepsRunningAfterLogout: true },
+        core: { id: "same-fixture-core", host: "fixture", version: "1.0.0" },
+        machines: [],
+        recent: [],
+      };
+    if (name === "homecli.runtime.coreStatus") return { state: "connected", version: "1.0.0" };
+    if (name === "homecli.runtime.status")
+      return {
+        host: "fixture",
+        phase: "ready",
+        executable: { path: "/fixture/core", version: "1.0.0", source: "existing", manager: null },
+        daemon: { version: "1.0.0", generation: 1 },
+        ownership: "owned",
+      };
+    if (name === `${local}.gitSummary`) return { branch: "main", ahead: 0, behind: 0, linked: false };
+    if (name === `${local}.changes`)
+      return { revision: "status", branch: "main", files: [{ path: "draft.md", state: "M" }] };
+    if (name === `${local}.diff`)
+      return "diff --git a/draft.md b/draft.md\n--- a/draft.md\n+++ b/draft.md\n@@ -1 +1 @@\n-before\n+after\n";
+    if (name === "homecli.sessions.list" || name === "homecli.sessions.agents") return [];
+    return undefined;
+  };
+  const reads: { input: unknown; signal: AbortSignal; resolve(data: unknown): void }[] = [];
+  // Real EngineClient transport and EventStream/EngineProvider, with ordinary
+  // controlled HTTP responses and WS frames. A late transport result can
+  // still arrive after abort; it must never remount the old graph.
+  const normalFetch = fixtureFetch;
+  const endpoint =
+    endpointKind === "browser"
+      ? client.endpoint
+      : {
+          baseUrl: client.endpoint.baseUrl,
+          vaultId: client.endpoint.vaultId,
+          host: { kind: "desktop" as const, token: "fixture" },
+        };
+  client = new EngineClient(endpoint, async (url, init) => {
+    const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+    if (body?.capability !== `${local}.gitHistory`) return normalFetch(url, init);
+    expect(body.idempotencyKey).toBeUndefined();
+    expect(body.input).toMatchObject({ spaceId: project.id, spaceRevision: project.revision });
+    const headers = { "x-huhu-event-epoch": proofEpoch, "x-huhu-event-seq": String(seq) };
+    const response = (data: unknown) => new Response(JSON.stringify({ ok: true, data }), { headers });
+    if (body.input.request.kind === "history") {
+      const signal = init?.signal;
+      if (!signal) throw new Error("缺少图谱取消信号");
+      return new Promise<Response>((resolve) =>
+        reads.push({ input: body.input, signal, resolve: (data) => resolve(response(data)) }),
+      );
+    }
+    expect(body.input.request.kind).toBe("commit");
+    return response({
+      kind: "commit",
+      commit: commit(body.input.request.id, "提交详情"),
+      changes: [],
+      restricted: false,
+      truncated: false,
+    });
+  });
+  const originalClient = client;
+  const generation = client.connectionGeneration;
+  registry.register({ modules: [moduleOf("homecli", HomecliModule)] });
+  const graph = () => host.querySelector<HTMLElement>('[data-testid="commit-graph"]');
+  const changes = () => host.querySelector<HTMLElement>('aside[aria-label="工作区变更"]');
+  const search = () => graph()?.querySelector<HTMLInputElement>('input[type="search"]');
+  const open = async () => {
+    await click(button("打开图谱"));
+    await tick();
+    expect(graph()?.textContent).toContain("正在读取提交");
+  };
+  const expectRow = (id: string) => expect(graph()?.querySelector(`tr[data-commit="${id}"]`) ?? null).not.toBeNull();
+  await mount();
+  await visit("homecli");
+  await tick();
+  await click(button("Ctrl+Shift+P 命令"));
+  const commands = document.querySelector<HTMLDialogElement>("dialog[open]")!;
+  await click([...commands.querySelectorAll("button")].find((item) => item.textContent?.trim() === "工作区变更")!);
+  await tick();
+  expect(changes()).not.toBeNull();
+  // The unrelated workspace-change selection must survive a graph-only boundary.
+  await click(changes()!.querySelector<HTMLButtonElement>('[aria-label="切换为路径列表"]')!);
+  const draft = () => changes()?.querySelector<HTMLButtonElement>(".hu-file-path-row");
+  await click(draft()!);
+  await tick();
+  expect(draft()?.getAttribute("aria-pressed")).toBe("true");
+
+  await open();
+  expect(reads).toHaveLength(1);
+  const scope = reads[0]!.input;
+  await act(async () => reads[0]!.resolve(history(oldCommit, "旧图谱普通内容")));
+  await tick();
+  expectRow(oldCommit);
+  await type(search()!, "旧浏览筛选");
+  expect(search()?.value).toBe("旧浏览筛选");
+  // A refresh leaves the next ordinary history request in flight.
+  await click(graph()!.querySelector<HTMLButtonElement>('[aria-label="刷新提交"]')!);
+  await tick();
+  expect(reads).toHaveLength(2);
+  expect(reads[1]!.input).toEqual(scope);
+  expect(reads[1]!.signal.aborted).toBe(false);
+
+  // Resume the same WS epoch with no missing frame. This is not a source
+  // boundary and must not close the graph or discard its selection.
+  const socket = Socket.current;
+  await act(async () => {
+    socket.close();
+    await vi.advanceTimersByTimeAsync(1200);
+    Socket.current.onopen?.();
+  });
+  await tick();
+  expect(Socket.current).not.toBe(socket);
+  expect(new URL(Socket.current.url).searchParams.get("epoch")).toBe("a");
+  expect(graph()).not.toBeNull();
+  expect(search()?.value).toBe("旧浏览筛选");
+  expect(reads).toHaveLength(2);
+  expect(reads[1]!.signal.aborted).toBe(false);
+
+  if (mode === "epoch") {
+    // A genuine changed hello epoch in EventStream, not a new EngineClient.
+    proofEpoch = Socket.current.epoch = "b";
+    await act(() => Socket.current.send("hello"));
+  } else await act(() => Socket.current.send("knowledge.policyChanged"));
+  await tick();
+  expect(client).toBe(originalClient);
+  expect(client.connectionGeneration).toBe(generation);
+  expect(graph(), host.textContent ?? "").toBeNull();
+  expect(reads[1]!.signal.aborted).toBe(true);
+  expect(changes()?.hidden).toBe(false);
+  expect(draft()?.getAttribute("aria-pressed")).toBe("true");
+  expect(reads).toHaveLength(2);
+
+  await act(async () => reads[1]!.resolve(history(lateCommit, "迟到的旧图谱普通内容")));
+  await tick();
+  expect(graph()).toBeNull();
+  expect(host.textContent).not.toContain("迟到的旧图谱普通内容");
+  expect(reads).toHaveLength(2);
+  // The user's next explicit action starts afresh in the same authorized
+  // directory. It must not reuse the previous graph's remembered filter.
+  await open();
+  expect(reads).toHaveLength(3);
+  expect(reads[2]!.input).toEqual(scope);
+  expect(search()?.value).toBe("");
+  await act(async () => reads[2]!.resolve(history(freshCommit, "当前范围图谱")));
+  await tick();
+  expectRow(freshCommit);
+  expect(graph()?.querySelector(`tr[data-commit="${lateCommit}"]`)).toBeNull();
+  expect(graph()?.querySelector(`tr[data-commit="${oldCommit}"]`)).toBeNull();
+  expect(writes).toEqual([]);
+});
 
 function HabitsPage({ registerProtection }: ModuleProps) {
   const habits = useHabitWork(registerProtection);
