@@ -152,6 +152,7 @@ async function setup(entry: Entry, persistSearch = false, readOnly = false) {
     events: log,
     fileProblems: () => [{ path: secretMarker, kind: "note", code: "BAD", message: secretMarker }],
     watcherMode: () => "native",
+    watcherCatchupPending: () => false,
     extra: probe,
   });
   registerSystemCapabilities(registry, plugins, preferences, exposure, () => vault.files.assertWritable(), {

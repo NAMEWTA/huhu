@@ -475,6 +475,235 @@ test("S4 原目录回归后一次正文忙，静默轮询补齐后才恢复可�
   }
 });
 
+test.each(["old", "new", "old-enoent"])("S4 首次恢复摘要缺项不能发布不完整内容 %s", async (mode) => {
+  using temp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-s4-digest-"));
+  // Ordinary same physical directory returning; test-only files, no credentials.
+  const { root, vault, a, replace, restore, untouched } = await fixture(temp.path, true);
+  const index = new VaultIndex(root, vault.files);
+  const changes = vi.fn(), dirs = vi.fn();
+  const watcher = new VaultWatcher({
+    root, readOnlyRoot: vault.files.readOnlyRoot, receipts: vault.files.receipts,
+    forcePolling: true, pollMs: 100_000, onChanges: changes, onDirChanges: dirs,
+  });
+  const disk = await vi.importActual<typeof import("node:fs")>("node:fs");
+  const poll = async () => {
+    watcher.poll();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  };
+  const results: boolean[] = [];
+  let restoring = false, busy = true;
+  const injected = vi.fn();
+  try {
+    await watcher.start(async (snapshot) => {
+      const result = await index.build(undefined, snapshot);
+      if (restoring) results.push(result);
+      return result;
+    });
+    visible(index);
+    replace();
+    await poll();
+    hidden(index);
+    restore();
+    const name = mode === "new" ? "new.md" : rel;
+    const file = path.join(realpathSync(a), name);
+    if (mode === "new") disk.writeFileSync(file, content("new"));
+    const original = disk.readFileSync(file);
+    const identity = disk.statSync(file, { bigint: true });
+    restoring = true;
+    vi.clearAllMocks();
+    vi.mocked(readFileSync).mockImplementation((...args) => {
+      if (busy && args[0] === file) {
+        injected();
+        throw Object.assign(new Error("ordinary digest unavailable"), {
+          code: mode === "old-enoent" ? "ENOENT" : "EBUSY",
+        });
+      }
+      return disk.readFileSync(...args);
+    });
+    const previousRevision = index.treeRevision;
+    for (let i = 0; i < 2; i++) {
+      await poll();
+      expect(injected).toHaveBeenCalledTimes(i + 1);
+      expect(disk.existsSync(file)).toBe(true);
+      expect(index.rootUnavailable).toBe(true);
+      hidden(index);
+      expect(index.query("newword").hits).toEqual([]);
+      expect(index.treeRevision).toBe(previousRevision);
+      expect(results).not.toContain(true);
+    }
+    busy = false;
+    await poll();
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(index.rootUnavailable).toBe(false);
+    expect(index.searchIncomplete).toBe(false);
+    expect(index.query("alphaword").hits).toMatchObject([{ path: rel, title: "alphatitle" }]);
+    if (mode === "new") expect(index.query("newword").hits).toMatchObject([{ path: "new.md", title: "newtitle" }]);
+    expect(index.counts()).toEqual({ files: mode === "new" ? 2 : 1, notes: mode === "new" ? 2 : 1 });
+    expect(disk.readFileSync(file)).toEqual(original);
+    expect(disk.statSync(file, { bigint: true })).toMatchObject({ dev: identity.dev, ino: identity.ino });
+    expect(changes).not.toHaveBeenCalled();
+    expect(dirs).not.toHaveBeenCalled();
+    untouched();
+  } finally {
+    vi.mocked(readFileSync).mockReset();
+    await watcher.close();
+    await index.close();
+    await vault.close();
+  }
+});
+
+test("S4 首次恢复时已确认移除的普通文件不算摘要缺项", async () => {
+  using temp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-s4-gone-"));
+  const { root, vault, a, replace, restore } = await fixture(temp.path, true);
+  const index = new VaultIndex(root, vault.files);
+  const changes = vi.fn(), dirs = vi.fn();
+  const watcher = new VaultWatcher({
+    root, readOnlyRoot: vault.files.readOnlyRoot, receipts: vault.files.receipts,
+    forcePolling: true, pollMs: 100_000, onChanges: changes, onDirChanges: dirs,
+  });
+  const disk = await vi.importActual<typeof import("node:fs")>("node:fs");
+  const poll = async () => {
+    watcher.poll();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  };
+  try {
+    await watcher.start((snapshot) => index.build(undefined, snapshot));
+    visible(index);
+    replace();
+    await poll();
+    hidden(index);
+    restore();
+    const file = path.join(realpathSync(a), rel);
+    const saved = path.join(temp.path, "removed.md");
+    const original = disk.readFileSync(file);
+    const removed = vi.fn(() => disk.renameSync(file, saved));
+    vi.mocked(readFileSync).mockImplementation((...args) => {
+      if (args[0] === file && !removed.mock.calls.length) {
+        removed();
+        throw Object.assign(new Error("ordinary file removed"), { code: "ENOENT" });
+      }
+      return disk.readFileSync(...args);
+    });
+    await poll();
+    expect(removed).toHaveBeenCalledOnce();
+    expect(index.rootUnavailable).toBe(false);
+    expect(index.searchIncomplete).toBe(false);
+    expect(index.counts()).toEqual({ files: 0, notes: 0 });
+    expect(disk.readFileSync(saved)).toEqual(original);
+    expect(existsSync(file)).toBe(false);
+    expect(changes).not.toHaveBeenCalled();
+    expect(dirs).not.toHaveBeenCalled();
+  } finally {
+    vi.mocked(readFileSync).mockReset();
+    await watcher.close();
+    await index.close();
+    await vault.close();
+  }
+});
+
+test.each(["transient", "removed"])("S4 恢复交接只上报已核实的删除 %s", async (mode) => {
+  using temp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-s4-catchup-"));
+  const { root, vault, a, replace, restore } = await fixture(temp.path, true);
+  const index = new VaultIndex(root, vault.files);
+  const changes = vi.fn(),
+    dirs = vi.fn();
+  const watcher = new VaultWatcher({
+    root,
+    readOnlyRoot: vault.files.readOnlyRoot,
+    receipts: vault.files.receipts,
+    forcePolling: true,
+    pollMs: 100_000,
+    onChanges(batch) {
+      changes(batch);
+      index.applyChanges(batch);
+    },
+    onDirChanges: dirs,
+  });
+  const disk = await vi.importActual<typeof import("node:fs")>("node:fs");
+  const poll = async () => {
+    watcher.poll();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  };
+  const results: boolean[] = [];
+  let recovering = false,
+    built = false,
+    unavailable = true,
+    publishedRevision = -1;
+  const injected = vi.fn();
+  try {
+    await watcher.start(async (snapshot) => {
+      const result = await index.build(undefined, snapshot);
+      if (recovering) {
+        results.push(result);
+        built = result;
+        publishedRevision = index.treeRevision;
+      }
+      return result;
+    });
+    visible(index);
+    replace();
+    await poll();
+    hidden(index);
+    restore();
+    const file = path.join(realpathSync(a), rel);
+    const saved = path.join(temp.path, "removed.md");
+    const original = disk.readFileSync(file);
+    const identity = disk.statSync(file, { bigint: true });
+    recovering = true;
+    vi.mocked(readFileSync).mockImplementation((...args) => {
+      // The first complete shared snapshot and index have already succeeded.
+      if (built && unavailable && args[0] === file) {
+        injected();
+        if (mode === "removed") disk.renameSync(file, saved);
+        throw Object.assign(new Error("ordinary catch-up digest unavailable"), { code: "ENOENT" });
+      }
+      return disk.readFileSync(...args);
+    });
+    await poll();
+    expect(results).toEqual([true]);
+    expect(injected).toHaveBeenCalledOnce();
+    expect(index.rootUnavailable).toBe(false);
+    if (mode === "transient") {
+      visible(index);
+      expect(index.treeRevision).toBe(publishedRevision);
+      expect(changes).not.toHaveBeenCalled();
+      await poll();
+      expect(injected).toHaveBeenCalledTimes(2);
+      expect(results).toEqual([true]);
+      visible(index);
+      expect(index.treeRevision).toBe(publishedRevision);
+      expect(changes).not.toHaveBeenCalled();
+      expect(disk.readFileSync(file)).toEqual(original);
+      expect(disk.statSync(file, { bigint: true })).toMatchObject({ dev: identity.dev, ino: identity.ino });
+      unavailable = false;
+      await poll();
+      visible(index);
+      expect(changes).not.toHaveBeenCalled();
+      expect(results).toEqual([true]);
+      // Once the hand-off has completed, ordinary polling processes a real removal.
+      disk.renameSync(file, saved);
+      await poll();
+    }
+    expect(changes.mock.calls).toEqual([[[{ path: rel, change: "deleted" }]]]);
+    expect(dirs).not.toHaveBeenCalled();
+    expect(index.rootUnavailable).toBe(false);
+    expect(index.searchIncomplete).toBe(false);
+    expect(index.counts()).toEqual({ files: 0, notes: 0 });
+    expect(index.query("alphaword").hits).toEqual([]);
+    expect(disk.existsSync(file)).toBe(false);
+    expect(disk.readFileSync(saved)).toEqual(original);
+    expect(disk.statSync(saved, { bigint: true })).toMatchObject({ dev: identity.dev, ino: identity.ino });
+    await poll();
+    expect(changes).toHaveBeenCalledOnce();
+    expect(results).toEqual([true]);
+  } finally {
+    vi.mocked(readFileSync).mockReset();
+    await watcher.close();
+    await index.close();
+    await vault.close();
+  }
+});
+
 test.each([
   "manual",
   "change",
