@@ -502,7 +502,10 @@ test.each(["network", "admitted", "unknown"])("S5 不能用缺失回执代替确
   await act(async () => flush());
   expect(current.changes.size).toBe(0);
   expect(fixture.engine.call).toHaveBeenCalledOnce();
-  expect(fixture.engine.readOperation).toHaveBeenLastCalledWith({ capability: "tasks.setStatus", intentKey: "intent-early" });
+  expect(fixture.engine.readOperation).toHaveBeenLastCalledWith({
+    capability: "tasks.setStatus",
+    intentKey: "intent-early",
+  });
 });
 
 test.each(["completed", "running"])("S5 两个页面同时离场共享原意图核对（%s）", async (state) => {

@@ -86,7 +86,10 @@ test("lost native reply reconciles on the stored host once and the verified work
           return send({
             authenticated: true,
             nonce,
-            response: JSON.stringify({ status, mac: remoteSignature(worker.secret, "answer-response", [nonce, status]) }),
+            response: JSON.stringify({
+              status,
+              mac: remoteSignature(worker.secret, "answer-response", [nonce, status]),
+            }),
           });
         }
         return { error: { kind: "unavailable", message: "fixture" } };

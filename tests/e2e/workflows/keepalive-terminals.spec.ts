@@ -54,7 +54,10 @@ async function connectLoopback(page: Page, server: Awaited<ReturnType<typeof sta
   });
   await openModule(page, "ssh");
   const sidebar = await sshSidebar(page);
-  await sidebar.getByRole("button", { name: /^A13 回环 127/ }).first().click();
+  await sidebar
+    .getByRole("button", { name: /^A13 回环 127/ })
+    .first()
+    .click();
   await page.getByTestId("ssh-module").getByRole("button", { name: "连接", exact: true }).click();
   const trust = page.getByTestId("hostkey-dialog");
   await expect(trust).toContainText(server.fingerprint);

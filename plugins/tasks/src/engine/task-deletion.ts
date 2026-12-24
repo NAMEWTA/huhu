@@ -433,8 +433,7 @@ export class TaskDeletion {
 
   private dependentConflict(record: TaskDeleteRecord, entity: Entity): string | undefined {
     if (entity.readOnly) return `后续任务 ${entity.id} 只读，无法清理依赖`;
-    if (this.selectedVersionConflict(record, entity))
-      return `后续任务 ${entity.id} 在删除预览后已变更，保留其依赖`;
+    if (this.selectedVersionConflict(record, entity)) return `后续任务 ${entity.id} 在删除预览后已变更，保留其依赖`;
   }
 
   // A duplicate drops both documents from entities. Keep the original downstream

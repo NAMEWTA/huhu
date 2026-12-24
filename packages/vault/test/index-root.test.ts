@@ -480,10 +480,16 @@ test.each(["old", "new", "old-enoent"])("S4 首次恢复摘要缺项不能发布
   // Ordinary same physical directory returning; test-only files, no credentials.
   const { root, vault, a, replace, restore, untouched } = await fixture(temp.path, true);
   const index = new VaultIndex(root, vault.files);
-  const changes = vi.fn(), dirs = vi.fn();
+  const changes = vi.fn(),
+    dirs = vi.fn();
   const watcher = new VaultWatcher({
-    root, readOnlyRoot: vault.files.readOnlyRoot, receipts: vault.files.receipts,
-    forcePolling: true, pollMs: 100_000, onChanges: changes, onDirChanges: dirs,
+    root,
+    readOnlyRoot: vault.files.readOnlyRoot,
+    receipts: vault.files.receipts,
+    forcePolling: true,
+    pollMs: 100_000,
+    onChanges: changes,
+    onDirChanges: dirs,
   });
   const disk = await vi.importActual<typeof import("node:fs")>("node:fs");
   const poll = async () => {
@@ -491,7 +497,8 @@ test.each(["old", "new", "old-enoent"])("S4 首次恢复摘要缺项不能发布
     await new Promise<void>((resolve) => setImmediate(resolve));
   };
   const results: boolean[] = [];
-  let restoring = false, busy = true;
+  let restoring = false,
+    busy = true;
   const injected = vi.fn();
   try {
     await watcher.start(async (snapshot) => {
@@ -556,10 +563,16 @@ test("S4 首次恢复时已确认移除的普通文件不算摘要缺项", async
   using temp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-s4-gone-"));
   const { root, vault, a, replace, restore } = await fixture(temp.path, true);
   const index = new VaultIndex(root, vault.files);
-  const changes = vi.fn(), dirs = vi.fn();
+  const changes = vi.fn(),
+    dirs = vi.fn();
   const watcher = new VaultWatcher({
-    root, readOnlyRoot: vault.files.readOnlyRoot, receipts: vault.files.receipts,
-    forcePolling: true, pollMs: 100_000, onChanges: changes, onDirChanges: dirs,
+    root,
+    readOnlyRoot: vault.files.readOnlyRoot,
+    receipts: vault.files.receipts,
+    forcePolling: true,
+    pollMs: 100_000,
+    onChanges: changes,
+    onDirChanges: dirs,
   });
   const disk = await vi.importActual<typeof import("node:fs")>("node:fs");
   const poll = async () => {

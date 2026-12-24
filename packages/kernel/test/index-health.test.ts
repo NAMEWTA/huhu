@@ -189,7 +189,8 @@ test("S4 只读同名根的索引健康状态单列告警，原实例回归重�
 
 test.each(["poll", "manual"])("S4 首次恢复摘要缺项时索引健康保持告警 %s", async (mode) => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-index-health-"));
-  const root = path.join(dir.path, "vault"), saved = path.join(dir.path, "saved");
+  const root = path.join(dir.path, "vault"),
+    saved = path.join(dir.path, "saved");
   mkdirSync(root);
   const writer = await Vault.open(root, { create: true });
   await writer.close();
@@ -199,8 +200,12 @@ test.each(["poll", "manual"])("S4 首次恢复摘要缺项时索引健康保持�
   const { call, health } = controls(vault, index);
   const changes = vi.fn();
   const watcher = new VaultWatcher({
-    root, readOnlyRoot: vault.files.readOnlyRoot, receipts: vault.files.receipts,
-    forcePolling: true, pollMs: 100_000, onChanges: changes,
+    root,
+    readOnlyRoot: vault.files.readOnlyRoot,
+    receipts: vault.files.receipts,
+    forcePolling: true,
+    pollMs: 100_000,
+    onChanges: changes,
   });
   const poll = async () => {
     watcher.poll();
@@ -253,7 +258,8 @@ test.each(["poll", "manual"])("S4 首次恢复摘要缺项时索引健康保持�
 
 test.each(["retry", "root-loss"])("S4 恢复交接摘要缺项只告警监听，保留已完成首建 %s", async (mode) => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-index-health-"));
-  const root = path.join(dir.path, "vault"), saved = path.join(dir.path, "saved");
+  const root = path.join(dir.path, "vault"),
+    saved = path.join(dir.path, "saved");
   mkdirSync(root);
   const writer = await Vault.open(root, { create: true });
   await writer.close();

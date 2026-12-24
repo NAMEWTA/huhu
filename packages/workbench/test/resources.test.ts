@@ -128,12 +128,16 @@ describe("A04 `@` 候选来自索引查询，不依赖树的展开状态", () =>
       ...allowed,
       ...files(`${type}/类型说明.md`, `${record}/.private/id`, `${record}/node_modules/a`, ".huhu/state.json"),
     ]);
-    expect(searchCandidates(candidates, "").map((item) => item.path).sort()).toEqual(
-      allowed.map((item) => item.path).sort(),
-    );
-    expect(searchCandidates(candidates, "校样往来 index.md").map((item) => item.path).sort()).toEqual(
-      ["Archives/校样往来/index.md", `${record}/index.md`].sort(),
-    );
+    expect(
+      searchCandidates(candidates, "")
+        .map((item) => item.path)
+        .sort(),
+    ).toEqual(allowed.map((item) => item.path).sort());
+    expect(
+      searchCandidates(candidates, "校样往来 index.md")
+        .map((item) => item.path)
+        .sort(),
+    ).toEqual(["Archives/校样往来/index.md", `${record}/index.md`].sort());
     expect(searchCandidates(candidates, "初校")).toContainEqual({ path: record, kind: "folder", label: "初校" });
   });
   test("隐藏规则不参与候选（hiddenPaths 只在树视图叠加）", () => {

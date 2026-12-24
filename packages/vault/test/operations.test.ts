@@ -1254,7 +1254,9 @@ describe("多文件操作", () => {
     test(`在第 ${crashAfter} 步后崩溃 → 重启恢复到操作前状态`, () => {
       const { root, ops } = init();
       const script = path.resolve(import.meta.dirname, "fixtures/crash-op.mjs");
-      const r = spawnSync(process.execPath, ["--import", tsxLoader, script, root, ops, String(crashAfter)], { encoding: "utf8" });
+      const r = spawnSync(process.execPath, ["--import", tsxLoader, script, root, ops, String(crashAfter)], {
+        encoding: "utf8",
+      });
       expect(r.status, r.stderr).toBe(7);
       const log = new OperationLog(new VaultFiles(root), ops);
       expect(log.load("op1")?.state).toBe("prepared");
@@ -1352,9 +1354,13 @@ describe("多文件操作", () => {
   test.each([0, 1, 2])("步骤 %i 发布后确认前进程退出，按原条目身份恢复", (crashAfter) => {
     const { root, ops } = init();
     const script = path.resolve(import.meta.dirname, "fixtures/crash-op.mjs");
-    const child = spawnSync(process.execPath, ["--import", tsxLoader, script, root, ops, String(crashAfter), "afterPublish"], {
-      encoding: "utf8",
-    });
+    const child = spawnSync(
+      process.execPath,
+      ["--import", tsxLoader, script, root, ops, String(crashAfter), "afterPublish"],
+      {
+        encoding: "utf8",
+      },
+    );
     expect(child.status, child.stderr).toBe(7);
     const reopened = new OperationLog(new VaultFiles(root), ops);
     expect(reopened.load("op1")?.steps[crashAfter]).toMatchObject({ phase: "accepted", done: false });
@@ -1370,7 +1376,9 @@ describe("多文件操作", () => {
   test.each(["same bytes", "removed"] as const)("同名替换结果被外部修改（%s）后保留现场与原条目", (change) => {
     const { root, ops } = init();
     const script = path.resolve(import.meta.dirname, "fixtures/crash-op.mjs");
-    const child = spawnSync(process.execPath, ["--import", tsxLoader, script, root, ops, "0", "afterPublish"], { encoding: "utf8" });
+    const child = spawnSync(process.execPath, ["--import", tsxLoader, script, root, ops, "0", "afterPublish"], {
+      encoding: "utf8",
+    });
     expect(child.status, child.stderr).toBe(7);
     fs.renameSync(path.join(root, "a.md"), path.join(root, "retained-by-external.md"));
     if (change === "same bytes") writeFileSync(path.join(root, "a.md"), "A-new");
@@ -1386,7 +1394,9 @@ describe("多文件操作", () => {
   test("已删除的路径被占用时保留新条目与原文件，重复启动和重交不动两者", async () => {
     const { root, ops } = init();
     const script = path.resolve(import.meta.dirname, "fixtures/crash-op.mjs");
-    const child = spawnSync(process.execPath, ["--import", tsxLoader, script, root, ops, "1", "afterPublish"], { encoding: "utf8" });
+    const child = spawnSync(process.execPath, ["--import", tsxLoader, script, root, ops, "1", "afterPublish"], {
+      encoding: "utf8",
+    });
     expect(child.status, child.stderr).toBe(7);
     writeFileSync(path.join(root, "b.md"), "replacement");
     const log = new OperationLog(new VaultFiles(root), ops);
