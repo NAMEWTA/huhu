@@ -362,7 +362,7 @@ export class TasksService {
   }
 
   read(id: string): TaskDto {
-    return this.readFrom(id, this.dependencies.snapshot());
+    return this.dependencies.readProjected(id, (entity, graph) => this.project(entity, undefined, graph));
   }
 
   /** 执行和授权不等待监听合批，实体与前置状态必须来自同一份核盘结果。 */

@@ -3287,3 +3287,25 @@ test("A12 warm detail cannot reuse recovery decisions after an ordinary corrupte
   expect(svc.read(task.id).recoveryProblem).toBeUndefined();
   expect(calls).not.toHaveBeenCalled();
 });
+
+test("A12 opaque read generation is retained only for the same watched snapshot and never across verified or degraded reads", async () => {
+  const { svc, repo, deps } = setup(undefined, { watched: true });
+  const first = await svc.create(w({ title: "原任务" }), desktop);
+  repo.invalidatePaths([first.path]);
+  const initial = repo.snapshotKindIfChanged("task");
+  expect(initial.snapshot?.entities.map(({ id }) => id)).toContain(first.id);
+  expect(repo.snapshotKindIfChanged("task", initial.generation)).toEqual({
+    generation: initial.generation,
+    snapshot: undefined,
+  });
+  const file = deps.files.abs(first.path);
+  writeFileSync(file, patchFrontmatter(readFileSync(file, "utf8"), { title: "真实外改" }));
+  expect(svc.readCurrent(first.id).title).toBe("真实外改");
+  const next = repo.snapshotKindIfChanged("task", initial.generation);
+  expect(next.generation).not.toBe(initial.generation);
+  expect(next.snapshot?.entities.find(({ id }) => id === first.id)).toBeDefined();
+  repo.onWatchDegraded();
+  const degraded = repo.snapshotKindIfChanged("task", next.generation);
+  expect(degraded.generation).not.toBe(next.generation);
+  expect(degraded.snapshot).toBeDefined();
+});

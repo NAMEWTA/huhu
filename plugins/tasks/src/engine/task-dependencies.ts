@@ -12,6 +12,7 @@ import {
 import type { z } from "zod";
 import { wouldCreateCycle, type TaskGraphNode } from "../shared/dependency-index.js";
 import { computeTaskBoard } from "../shared/task-board.js";
+import { todayIn } from "../shared/categories.js";
 import { WriteQueue } from "../shared/write-queue.js";
 import { TaskRecovery, TASK_RECOVERY_PROBLEM } from "./task-recovery.js";
 
@@ -52,6 +53,18 @@ export function problemReferencesTask(problem: Problem, id: string) {
 
 export class TaskDependencies {
   private readonly key: string;
+  /** Private detail projection only; verified and writable snapshots never use these references. */
+  private readProjection:
+    | {
+        generation: symbol;
+        today: string;
+        zone: string;
+        recoveryKey: string;
+        model: { entities: Entity[]; problems: Problem[] };
+        graph: DependencySnapshot;
+        byId: Map<string, Entity>;
+      }
+    | undefined;
 
   constructor(
     root: string,
@@ -76,7 +89,17 @@ export class TaskDependencies {
   }
 
   snapshot(now = this.clock(), parsedBodies?: Map<string, TaskRegions>, mode: "read" | "verify" = "read") {
-    const { entities, problems } = this.repo.snapshotKind("task", mode);
+    const model = this.repo.snapshotKind("task", mode);
+    return this.projectSnapshot(model, now, this.zone(), this.recovery.frozen(), parsedBodies);
+  }
+
+  private projectSnapshot(
+    { entities, problems }: { entities: Entity[]; problems: Problem[] },
+    now: Date,
+    zone: string,
+    recovery: ReturnType<TaskRecovery["frozen"]>,
+    parsedBodies?: Map<string, TaskRegions>,
+  ) {
     const nodes = entities.map((entity) => node(entity, parsedBodies));
     const unavailable = problems
       .map(({ path, code, entityId }) => [path, code, entityId ?? idFromFilename(path)])
@@ -85,11 +108,48 @@ export class TaskDependencies {
       .map((entry) => [entry.id, entry.prerequisiteIds, entry.folderId, entry.problem ?? null])
       .sort(([a], [b]) => String(a).localeCompare(String(b)));
     const graphVersion = versionOf(Buffer.from(JSON.stringify([structure, unavailable])));
-    const recovery = this.recovery.frozen();
     const projected = nodes.map((entry) =>
       recovery.all || recovery.ids.has(entry.id) ? { ...entry, problem: TASK_RECOVERY_PROBLEM } : entry,
     );
-    return { entities, problems, graphVersion, recovery, board: computeTaskBoard(projected, now, this.zone()) };
+    return { entities, problems, graphVersion, recovery, board: computeTaskBoard(projected, now, zone) };
+  }
+
+  /** Recompute the heavy immutable detail graph only when its inputs changed.
+   *  Recovery receipts and the Vault calendar day are re-read on every call, even with warm task contents. */
+  readProjected<T>(id: string, project: (entity: Entity, graph: DependencySnapshot) => T): T {
+    const previous = this.readProjection;
+    const { generation, snapshot } = this.repo.snapshotKindIfChanged("task", previous?.generation);
+    const now = this.clock();
+    const zone = this.zone();
+    const today = todayIn(zone, now);
+    // Do not memoize a recovery decision: deletion receipts can change without a task file changing.
+    const recovery = this.recovery.frozen();
+    const recoveryKey = JSON.stringify([recovery.all, [...recovery.ids].sort(), [...recovery.orderRecoveryIds].sort()]);
+    let active = previous;
+    if (
+      !active ||
+      active.generation !== generation ||
+      active.today !== today ||
+      active.zone !== zone ||
+      active.recoveryKey !== recoveryKey
+    ) {
+      const model = snapshot ?? (previous?.generation === generation ? previous.model : undefined);
+      if (!model) throw new HuhuError("INTERNAL", "无法核实当前任务读模型");
+      active = {
+        generation,
+        today,
+        zone,
+        recoveryKey,
+        model,
+        graph: this.projectSnapshot(model, now, zone, recovery),
+        byId: new Map(model.entities.map((entity) => [entity.id, entity])),
+      };
+      this.readProjection = active;
+    }
+    const entity = active.byId.get(id);
+    if (!entity) throw errors.notFound(`task ${id} 不存在`);
+    // A consumer can mutate its returned DTO without mutating this cache; the fresh recovery evidence is used for the DTO.
+    return structuredClone(project(entity, { ...active.graph, recovery }));
   }
 
   snapshotForWrite() {
