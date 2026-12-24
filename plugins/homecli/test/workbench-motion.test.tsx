@@ -35,7 +35,14 @@ const fake = vi.hoisted(() => ({
   desktop: false,
   data: new Map<string, unknown>(),
   fetching: new Set<string>(),
-  call: vi.fn(async (_capability: string, _input?: unknown): Promise<unknown> => ({})),
+  errors: new Map<string, Error>(),
+  call: vi.fn(
+    async (
+      _capability: string,
+      _input?: unknown,
+      _options?: { signal?: AbortSignal; write?: boolean },
+    ): Promise<unknown> => ({}),
+  ),
   terminalView: vi.fn<(props: TerminalViewProps) => void>(),
   qc: {
     cancelQueries: vi.fn(async () => undefined),
@@ -72,7 +79,15 @@ vi.mock("@huhu/workbench", async (original) => {
     useHasCapability: (name: string) => fake.data.get(name) !== false,
     useCapability: (name: string, input?: { spaceId?: string }) => {
       const data = fake.data.get(`${name}:${input?.spaceId}`) ?? fake.data.get(name);
-      return { data, isFetching: fake.fetching.has(name), isSuccess: data !== undefined, refetch: fake.refetch };
+      const error = fake.errors.get(name);
+      return {
+        data,
+        isFetching: fake.fetching.has(name),
+        isSuccess: data !== undefined && !error,
+        isError: !!error,
+        error,
+        refetch: fake.refetch,
+      };
     },
   };
 });
@@ -92,6 +107,7 @@ beforeEach(() => {
   fake.data.clear();
   localStorage.clear();
   fake.fetching.clear();
+  fake.errors.clear();
   fake.call.mockReset();
   fake.call.mockImplementation(async (name) =>
     name === "homecli.history.local.list"
@@ -579,6 +595,298 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   });
 });
 
+const graphCore = (id: string) => ({ id, host: "fixture", version: "1.0.0" });
+const graphMachine = { id: "host-box", name: "box", state: "connected" };
+const graphHosts = (id: string | null, machines: unknown[] = []) => ({
+  ownership: "owned",
+  engineHost: "fixture",
+  local: { os: "linux", arch: "x64", keepsRunningAfterLogout: true },
+  core: id ? graphCore(id) : null,
+  machines,
+  recent: [],
+});
+const graphCheckout = (root: string, primary = true) => ({
+  root,
+  branch: primary ? "main" : "linked",
+  head: "1".repeat(40),
+  primary,
+  availability: "available",
+});
+const graphLayout = (spaceId: string, writable: boolean, tabs: unknown[] = []) => ({
+  spaceId,
+  writable,
+  version: 1,
+  layout: { tabs },
+});
+const graphHistory = (id: string, subject: string) => ({
+  kind: "history",
+  head: id,
+  branch: "refs/heads/main",
+  commits: [{ id, parents: [], author: "Fixture", at: "2026-12-01T00:00:00.000Z", subject }],
+  refs: [],
+  more: false,
+});
+
+function pendingGraphHistory() {
+  const reads: {
+    name: string;
+    scope: unknown;
+    signal: AbortSignal;
+    resolve(value: ReturnType<typeof graphHistory>): void;
+  }[] = [];
+  fake.call.mockImplementation(async (name, input, options) => {
+    if (name === "homecli.runtime.status")
+      return {
+        host: "fixture",
+        phase: "ready",
+        executable: { path: "/fixture/core", version: "1.0.0", source: "existing", manager: null },
+        daemon: { version: "1.0.0", generation: 1 },
+        ownership: "owned",
+      };
+    if (name === "homecli.layout.terminals") return { ready: true, terminals: [] };
+    if (name.startsWith("homecli.layout.")) return [];
+    if (!name.endsWith(".gitHistory")) return {};
+    const request = (input as { request: { kind: string; id?: string } }).request;
+    // Real CommitGraph issues read-only calls with a cancellable signal. Keep
+    // the history response in flight over the ordinary query arrival.
+    expect(options?.write).not.toBe(true);
+    if (request.kind === "history") {
+      if (!options?.signal) throw new Error("图谱读取缺少取消信号");
+      const signal = options.signal;
+      return new Promise<ReturnType<typeof graphHistory>>((resolve) => {
+        reads.push({ name, scope: input, signal, resolve });
+      });
+    }
+    if (request.kind !== "commit" || !request.id) throw new Error("未模拟图谱请求");
+    return {
+      kind: "commit",
+      commit: { id: request.id, parents: [], author: "Fixture", at: "2026-12-01T00:00:00.000Z", subject: "提交详情" },
+      changes: [],
+      restricted: false,
+      truncated: false,
+    };
+  });
+  return reads;
+}
+
+const graphPane = () => outer.querySelector<HTMLElement>('[data-testid="commit-graph"]');
+const changesPane = () => outer.querySelector<HTMLElement>('aside[aria-label="工作区变更"]');
+async function openChangesGraph() {
+  // Same user entry as U01: command palette, then one graph click.
+  await click(button("Ctrl+Shift+P 命令"));
+  await click([...dialog().querySelectorAll("button")].find((item) => item.textContent?.trim() === "工作区变更")!);
+  expect(dialog()).toBeNull();
+  const trigger = button("打开图谱");
+  expect(trigger).toBeDefined();
+  await click(trigger);
+  expect(graphPane()?.textContent).toContain("正在读取提交");
+  expect(changesPane()?.hidden).toBe(true);
+}
+
+test.each([
+  "core-arrives",
+  "repo-arrives",
+  "empty-layout-arrives",
+  "known-core-changes",
+  "checkout-changes",
+  "pane-pending",
+  "local-revoked",
+] as const)("U01 首次打开图谱时，迟到来源与真实来源变更分别处理（%s）", async (mode) => {
+  const local = "homecli.workspaces.local";
+  const listing = "homecli.workspaces.local.worktree.list";
+  const layout = "homecli.layout.local.get";
+  const sessions = "homecli.sessions.list";
+  const linked = "/work/linked";
+  const original = graphCheckout(space.root);
+  const next = graphCheckout(linked, false);
+  const inventory = graphHosts(mode === "core-arrives" ? null : "fixture-core");
+  const layoutPending = mode === "empty-layout-arrives" || mode === "pane-pending";
+  fake.desktop = true;
+  fake.data.set("homecli.machines.list", inventory);
+  fake.data.set("homecli.runtime.coreStatus", {
+    state: mode === "core-arrives" ? "disconnected" : "connected",
+    version: mode === "core-arrives" ? null : "1.0.0",
+  });
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.workspaces.list", []);
+  fake.data.set(`${local}.gitSummary`, { branch: "main", ahead: 0, behind: 0, linked: false });
+  fake.data.set(`${local}.changes`, { revision: "status", branch: "main", files: [] });
+  if (layoutPending) fake.fetching.add(layout);
+  else fake.data.set(layout, graphLayout(space.id, true));
+  if (mode === "repo-arrives") fake.fetching.add(listing);
+  else fake.data.set(listing, { repository: space.root, worktrees: [original, next] });
+  rememberSpaceSelection("fixture", space.id);
+
+  const reads = pendingGraphHistory();
+  const render = () => mount(<HomecliModule section="" onSection={() => {}} />);
+  const expectScope = (index: number, checkoutRoot?: string) =>
+    expect(reads[index]).toMatchObject({
+      name: `${local}.gitHistory`,
+      scope: { spaceId: space.id, spaceRevision: space.revision, checkoutRoot, request: { kind: "history" } },
+    });
+  const oldId = "1".repeat(40);
+  const newId = "2".repeat(40);
+  await render();
+  await openChangesGraph();
+  await vi.waitFor(() => expect(reads).toHaveLength(1));
+  expectScope(0);
+
+  if (mode === "core-arrives") {
+    // The connection badge and inventory identity are separate capabilities.
+    fake.data.set("homecli.runtime.coreStatus", { state: "connected", version: "1.0.0" });
+    await render();
+    expect(graphPane()?.querySelector("header [role=status]")?.textContent).toBe("已连接");
+    expect(reads).toHaveLength(1);
+    expect(reads[0]!.signal.aborted).toBe(false);
+    fake.data.set("homecli.machines.list", graphHosts("fixture-core"));
+  } else if (mode === "repo-arrives") {
+    fake.fetching.delete(listing);
+    fake.data.set(listing, { repository: space.root, worktrees: [original, next] });
+  } else if (mode === "empty-layout-arrives") {
+    fake.fetching.delete(layout);
+    fake.data.set(layout, graphLayout(space.id, true));
+  } else if (mode === "known-core-changes") {
+    fake.data.set("homecli.machines.list", graphHosts("other-fixture-core"));
+  } else if (mode === "local-revoked") {
+    // A genuine list permission error may coexist with cached metadata.
+    fake.errors.set("homecli.workspaces.local.list", new CapabilityError("PERMISSION_DENIED", "目录访问已撤销"));
+  } else {
+    const tab = { id: "main", pane: { kind: "leaf", id: "leaf", sessionId: "shell" } };
+    const session = {
+      id: "shell",
+      spaceId: space.id,
+      name: "原终端",
+      cwd: mode === "checkout-changes" ? linked : space.root,
+      provider: "shell",
+      terminalId: "t1",
+      state: "running",
+      generation: "1",
+    };
+    fake.fetching.delete(layout);
+    fake.data.set(layout, graphLayout(space.id, true, [tab]));
+    if (mode === "pane-pending") fake.fetching.add(sessions);
+    else fake.data.set(sessions, [session]);
+  }
+  await render();
+
+  if (mode === "core-arrives" || mode === "repo-arrives") {
+    // Late metadata of this same local directory must not return the user
+    // to changes. Unknown identity changes require a fresh scoped read.
+    expect(graphPane(), outer.textContent ?? "").not.toBeNull();
+    expect(changesPane()?.hidden).toBe(true);
+    expect(reads[0]!.signal.aborted).toBe(true);
+    await vi.waitFor(() => expect(reads).toHaveLength(2));
+    expectScope(1);
+    await act(async () => reads[0]!.resolve(graphHistory(oldId, "迟到的旧图谱")));
+    expect(graphPane()?.querySelector(`tr[data-commit="${oldId}"]`)).toBeNull();
+    expect(graphPane()?.textContent).toContain("正在读取提交");
+    await act(async () => reads[1]!.resolve(graphHistory(newId, "重新核对的本地图谱")));
+    await vi.waitFor(() => expect(graphPane()?.querySelector(`tr[data-commit="${newId}"]`) ?? null).not.toBeNull());
+    expect(graphPane()?.textContent).not.toContain("迟到的旧图谱");
+  } else if (mode === "empty-layout-arrives") {
+    // An empty layout contributes no new pane or checkout identity.
+    expect(graphPane()).not.toBeNull();
+    expect(reads).toHaveLength(1);
+    expect(reads[0]!.signal.aborted).toBe(false);
+    await act(async () => reads[0]!.resolve(graphHistory(oldId, "同一目录的图谱")));
+    await vi.waitFor(() => expect(graphPane()?.querySelector(`tr[data-commit="${oldId}"]`) ?? null).not.toBeNull());
+  } else {
+    expect(graphPane()).toBeNull();
+    expect(reads[0]!.signal.aborted).toBe(true);
+    await act(async () => reads[0]!.resolve(graphHistory(oldId, "迟到的旧图谱")));
+    expect(graphPane()).toBeNull();
+    expect(outer.textContent).not.toContain("迟到的旧图谱");
+    expect(reads).toHaveLength(1);
+    if (mode === "local-revoked") {
+      const trigger = button("打开图谱");
+      // Cached metadata may leave the trigger mounted. It still cannot
+      // authorize any history read until the current scope is confirmed.
+      if (trigger) await click(trigger);
+      expect(graphPane()).toBeNull();
+      expect(reads).toHaveLength(1);
+      fake.errors.delete("homecli.workspaces.local.list");
+      await render();
+      expect(graphPane()).toBeNull();
+    }
+    if (mode === "pane-pending") {
+      expect(outer.textContent).toContain("正在核对原分栏的工作树");
+      expect(button("打开图谱")).toBeUndefined();
+      fake.fetching.delete(sessions);
+      fake.data.set(sessions, [
+        {
+          id: "shell",
+          spaceId: space.id,
+          name: "原终端",
+          cwd: space.root,
+          provider: "shell",
+          terminalId: "t1",
+          state: "running",
+          generation: "1",
+        },
+      ]);
+      await render();
+      expect(graphPane()).toBeNull();
+    }
+    // A genuinely different source, or a pane whose directory was not
+    // confirmed, may be opened only by an explicit current-source action.
+    await click(button("打开图谱"));
+    await vi.waitFor(() => expect(reads).toHaveLength(2));
+    expectScope(1, mode === "checkout-changes" ? linked : undefined);
+    await act(async () => reads[1]!.resolve(graphHistory(newId, "新来源的图谱")));
+    await vi.waitFor(() => expect(graphPane()?.querySelector(`tr[data-commit="${newId}"]`) ?? null).not.toBeNull());
+    expect(graphPane()?.textContent).not.toContain("迟到的旧图谱");
+  }
+  expect(capability(`${local}.commit`)).toHaveLength(0);
+});
+
+test("U01 目标机图谱断连后隔离迟到的读取，恢复时核对原目标且不写入", async () => {
+  const owner = { ...space, id: "remote-fixture", machineId: graphMachine.id };
+  const remote = "homecli.workspaces";
+  fake.desktop = true;
+  fake.data.set("homecli.machines.list", graphHosts("fixture-core", [graphMachine]));
+  fake.data.set("homecli.workspaces.local.list", []);
+  fake.data.set("homecli.workspaces.list", [owner]);
+  fake.data.set("homecli.layout.get", graphLayout(owner.id, false));
+  fake.data.set(`${remote}.gitSummary`, { branch: "main", ahead: 0, behind: 0, linked: false });
+  fake.data.set(`${remote}.worktrees`, { repository: owner.root, worktrees: [graphCheckout(owner.root)] });
+  fake.data.set(`${remote}.changes`, { revision: "status", branch: "main", files: [{ path: "draft.md", state: "M" }] });
+  rememberSpaceSelection("fixture", owner.id);
+  const reads = pendingGraphHistory();
+  const render = () => mount(<HomecliModule section="" onSection={() => {}} />);
+  await render();
+  await openChangesGraph();
+  expect(button("提交…")).toBeUndefined();
+  await vi.waitFor(() => expect(reads).toHaveLength(1));
+  const expectTarget = (index: number) =>
+    expect(reads[index]).toMatchObject({
+      name: `${remote}.gitHistory`,
+      scope: {
+        spaceId: owner.id,
+        spaceRevision: owner.revision,
+        checkoutRoot: undefined,
+        request: { kind: "history" },
+      },
+    });
+  expectTarget(0);
+  fake.data.set("homecli.machines.list", graphHosts("fixture-core", [{ ...graphMachine, state: "disconnected" }]));
+  await render();
+  expect(graphPane()).toBeNull();
+  expect(outer.textContent).toContain("目标机离线，无法读取提交图谱");
+  expect(reads[0]!.signal.aborted).toBe(true);
+  await act(async () => reads[0]!.resolve(graphHistory("3".repeat(40), "迟到的离线图谱")));
+  expect(outer.textContent).not.toContain("迟到的离线图谱");
+  fake.data.set("homecli.machines.list", graphHosts("fixture-core", [graphMachine]));
+  await render();
+  await vi.waitFor(() => expect(reads).toHaveLength(2));
+  expectTarget(1);
+  const id = "4".repeat(40);
+  await act(async () => reads[1]!.resolve(graphHistory(id, "原目标重新核对")));
+  await vi.waitFor(() => expect(graphPane()?.querySelector(`tr[data-commit="${id}"]`) ?? null).not.toBeNull());
+  expect(graphPane()?.textContent).not.toContain("迟到的离线图谱");
+  expect(capability("homecli.workspaces.local.gitHistory")).toHaveLength(0);
+  expect(capability(`${remote}.commit`)).toHaveLength(0);
+});
+
 test("工作空间工具可用方向键切换焦点，打开与关闭辅助栏时保留原终端", async () => {
   fake.data.set("homecli.workspaces.local.list", [space]);
   fake.data.set("homecli.layout.local.get", {
@@ -672,6 +980,170 @@ test("工作空间工具可用方向键切换焦点，打开与关闭辅助栏�
   await click(button("工作区工具"));
   expect(outer.querySelector('aside[aria-label="会话历史"]')).toBeNull();
   expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
+});
+
+test("U01 工具宽度按实际测量的轨道约束，指针切换、取消、浮层和收起均保留布局状态", async () => {
+  // jsdom has no CSS layout. Supply the measured inputs only, then exercise
+  // real HomecliModule and AdjustableSeparator DOM/keyboard/pointer state.
+  const coarse = Object.assign(new EventTarget(), { media: "(pointer: coarse)", matches: false });
+  vi.stubGlobal("matchMedia", (query: string) =>
+    query === coarse.media ? coarse : Object.assign(new EventTarget(), { media: query, matches: false }),
+  );
+  let resizeBody: (() => void) | undefined;
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      observe(element: Element) {
+        if (element.classList.contains("homecli-space-body"))
+          resizeBody = () => this.callback([], this as unknown as ResizeObserver);
+      }
+      disconnect() {}
+    },
+  );
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", {
+    spaceId: space.id,
+    writable: true,
+    version: 1,
+    layout: { tabs: [{ id: "main", pane: { kind: "leaf", id: "leaf", sessionId: "shell" } }] },
+  });
+  fake.data.set("homecli.sessions.list", [
+    {
+      id: "shell",
+      spaceId: space.id,
+      name: "原终端",
+      cwd: space.root,
+      provider: "shell",
+      terminalId: "t1",
+      state: "running",
+    },
+  ]);
+  fake.data.set("homecli.sessions.agents", [
+    {
+      id: "agent",
+      sessionId: "shell",
+      spaceId: space.id,
+      title: "原终端",
+      provider: "shell",
+      address: "t1",
+      parentId: null,
+      cwd: space.root,
+      activity: "running",
+      controlled: true,
+    },
+  ]);
+  fake.data.set("homecli.workspaces.local.changes", { revision: "status", branch: "main", files: [] });
+  fake.call.mockImplementation(async (name) => {
+    if (name === "homecli.workspaces.local.files.list") return { entries: [] };
+    if (name === "homecli.workspaces.local.gitHistory")
+      return { kind: "history", head: null, branch: null, commits: [], refs: [], more: false };
+    return {};
+  });
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  const body = outer.querySelector<HTMLElement>(".homecli-space-body")!;
+  const content = body.querySelector<HTMLElement>(".homecli-space-content")!;
+  const terminal = outer.querySelector('[data-testid="homecli-pty"]');
+  expect(terminal).not.toBeNull();
+  expect(resizeBody).toBeDefined();
+  let bodyWidth = 656;
+  Object.defineProperty(body, "clientWidth", { configurable: true, get: () => bodyWidth });
+  body.style.columnGap = "12px";
+  await act(() => resizeBody!());
+
+  const separator = () => outer.querySelector<HTMLElement>('[role="separator"][aria-label="调整工作区工具宽度"]');
+  const panel = () => outer.querySelector<HTMLElement>("aside[aria-label='工作区变更']");
+  const graph = () => outer.querySelector<HTMLElement>('[data-testid="commit-graph"]');
+  const expectWidth = (value: number, max: number) => {
+    expect(separator()?.getAttribute("data-separator")).toBe("pane");
+    expect(separator()?.getAttribute("aria-valuenow")).toBe(String(value));
+    expect(separator()?.getAttribute("aria-valuemax")).toBe(String(max));
+    expect(body.style.getPropertyValue("--inspector-width")).toBe(`${value}px`);
+  };
+  const press = (key: string) =>
+    act(() => void separator()!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+  const pointer = (type: string, clientX: number) =>
+    act(() => {
+      const event = new MouseEvent(type, { button: 0, clientX, bubbles: true, cancelable: true });
+      Object.defineProperties(event, {
+        pointerId: { value: 1 },
+        pointerType: { value: coarse.matches ? "touch" : "mouse" },
+        isPrimary: { value: true },
+      });
+      separator()!.dispatchEvent(event);
+    });
+
+  await click(button("工作区工具"));
+  await click(toolTab("变更"));
+  expectWidth(310, 324);
+  await press("End");
+  expectWidth(324, 324);
+  const trigger = button("打开图谱");
+  await act(() => trigger.focus());
+  await click(trigger);
+  await vi.waitFor(() => expect(graph()?.textContent).toContain("当前范围没有提交"));
+  const opened = graph();
+  expect(opened).not.toBeNull();
+  expect(panel()?.hidden).toBe(true);
+
+  // A pointer-class change can change the CSS track without changing the
+  // container's width. The remembered preference is not overwritten.
+  await act(() => {
+    body.style.columnGap = "44px";
+    coarse.matches = true;
+    coarse.dispatchEvent(new Event("change"));
+  });
+  expectWidth(292, 292);
+  expect(graph()).toBe(opened);
+  await act(() => {
+    body.style.columnGap = "12px";
+    coarse.matches = false;
+    coarse.dispatchEvent(new Event("change"));
+  });
+  expectWidth(324, 324);
+  expect(graph()).toBe(opened);
+
+  // A real pointer-cancel event restores the width from before the drag.
+  await pointer("pointerdown", 200);
+  await pointer("pointermove", 232);
+  expectWidth(292, 324);
+  await pointer("pointercancel", 232);
+  expectWidth(324, 324);
+  await press("Home");
+  expectWidth(310, 324);
+  await press("ArrowLeft");
+  expectWidth(324, 324);
+
+  await act(() => {
+    bodyWidth = 590;
+    resizeBody!();
+  });
+  expect(separator()).toBeNull();
+  expect(body.getAttribute("data-overlay")).toBe("true");
+  expect(outer.querySelector(".homecli-inspector")?.getAttribute("role")).toBe("dialog");
+  expect(content.hasAttribute("inert")).toBe(true);
+  expect(graph()).toBe(opened);
+  expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
+  await act(() => {
+    bodyWidth = 656;
+    resizeBody!();
+  });
+  expectWidth(324, 324);
+  expect(body.hasAttribute("data-overlay")).toBe(false);
+  expect(content.hasAttribute("inert")).toBe(false);
+  expect(graph()).toBe(opened);
+
+  await click(button("返回工作区变更"));
+  expect(graph()).toBeNull();
+  expect(panel()?.hidden).toBe(false);
+  expect(document.activeElement).toBe(trigger);
+  await click(button("工作区工具"));
+  expect(separator()).toBeNull();
+  expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
+  await click(button("工作区工具"));
+  expectWidth(324, 324);
+  expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
+  expect(capability("homecli.workspaces.local.commit")).toHaveLength(0);
 });
 
 test("手机会话抽屉聚焦当前会话，选择归焦并跨断点保留实际终端节点", async () => {
