@@ -506,7 +506,7 @@ export class TaskDeletion {
         if (!file) throw errors.versionConflict("");
         const parsed = parseFrontmatter(file.bytes.toString("utf8"));
         const header = parsed.data["huhu"] as { id?: string; kind?: string } | undefined;
-        if (parsed.errors.length || header?.id !== problem.entityId || header.kind !== "task")
+        if (parsed.errors.length || header?.id !== problem.entityId || header?.kind !== "task")
           throw errors.versionConflict("");
         return parsed.data;
       }, "无法核实任务文件，请检查后重试");

@@ -58,7 +58,7 @@ test.each(["accept", "slot", "sending", "crash", "admission", "unknown", "ok"])(
         runId = randomUUID(),
         sessionId = randomUUID(),
         requestId = "question";
-      const execution: ExecutionBinding = {
+      const execution = {
         vaultId: randomUUID(),
         taskId,
         runId,
@@ -72,8 +72,8 @@ test.each(["accept", "slot", "sending", "crash", "admission", "unknown", "ok"])(
           processGeneration: runId,
           provider: "codex",
           nativeSessionId: "fixture-thread",
-        },
-      };
+        } satisfies ExecutionBinding,
+      } satisfies ExecutionBinding;
       const bound = (e: ExecutionBinding) => e.runId === runId;
       const availability = () => "open" as const;
       await inbox.consume(
