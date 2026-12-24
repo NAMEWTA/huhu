@@ -12,6 +12,10 @@ import {
   SettingsModule,
   ContributionRegistry,
   createUiStore,
+  checkExitParticipants,
+  localExitRequest,
+  registerExitParticipant,
+  type ExitRequest,
   CommandPalette,
   type ModuleProps,
   type ModuleContribution,
@@ -1603,3 +1607,72 @@ test.each(["ok", "denied", "unavailable", "disabled"])("真实概览指标区分
   await click(restored);
   expect(navigate.mock.calls).toEqual([["tasks"]]);
 });
+
+test.each(["vault", "window"] as const)(
+  "完整首页先同意%s退出，后续参与者等待时的新布局草稿使原许可失效",
+  async (reason) => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900);
+    const board = defaultDashboardBoard();
+    board.instances = [{ instanceId: "habit", widgetType: "widget:kernel:habits", config: {}, hidden: false }];
+    board.layout = [{ instanceId: "habit", x: 0, y: 0, w: 3, h: 2 }];
+    registry.setEnabledPlugins([]);
+    let stored = board;
+    respond = (name) => {
+      if (name === "home.dashboard.update") {
+        stored = {
+          ...board,
+          revision: "saved-late-layout",
+          instances: board.instances.map((item) => ({ ...item, hidden: true })),
+        };
+      }
+      if (name === "home.dashboard.get" || name === "home.dashboard.update")
+        return { vaultId: "v", writable: true, board: stored, source: "stored" };
+    };
+    await mount((props) => <HomeModule ui={ui} registry={registry} {...props} />);
+    await tick();
+    let decide!: (allowed: boolean) => void;
+    const choice = new Promise<boolean>((resolve) => {
+      decide = resolve;
+    });
+    const later = vi.fn((request: ExitRequest) => request.waitForUser(choice));
+    const unregister = registerExitParticipant(later);
+    try {
+      const exit = () => checkExitParticipants({ ...localExitRequest("vault"), reason });
+      let pending!: Promise<boolean>;
+      await act(() => {
+        pending = exit();
+      });
+      await tick();
+      expect(later).toHaveBeenCalledOnce();
+      await click(host.querySelector<HTMLButtonElement>('[data-testid="home-customize"]')!);
+      const checkbox = () =>
+        host.querySelector<HTMLInputElement>('[data-instance-id="habit"] label input[type=checkbox]')!;
+      expect(checkbox().checked).toBe(false);
+      await click(checkbox());
+      expect(checkbox().checked).toBe(true);
+      await act(async () => {
+        decide(true);
+        expect(await pending).toBe(false);
+      });
+      expect(ui.getState().activeModule).toBe("home");
+      expect(checkbox().checked).toBe(true);
+      expect(writes).toHaveLength(0);
+      expect(later).toHaveBeenCalledOnce();
+      unregister();
+      // Only an explicit save of the newer actual layout can release this gate.
+      await click(button("保存布局"));
+      await tick();
+      expect(writes).toHaveLength(1);
+      expect(inputs[0]).toMatchObject({
+        baseRevision: board.revision,
+        instances: [{ instanceId: "habit", hidden: true }],
+      });
+      expect(host.querySelector('[data-instance-id="habit"] label input[type=checkbox]')).toBeNull();
+      await act(async () => expect(await exit()).toBe(true));
+      expect(writes).toHaveLength(1);
+    } finally {
+      decide(false);
+      unregister();
+    }
+  },
+);

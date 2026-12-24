@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useLayoutEffect, useEffect, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { AppMenuAction } from "../src/settings/host.js";
 import {
   AppShell,
   CommandPalette,
@@ -11,6 +12,7 @@ import {
   createUiStore,
   EngineProvider,
   registerModuleLeaveGuard,
+  registerExitParticipant,
   registerDirtyDoc,
   type AppShellProps,
   type ModuleContribution,
@@ -137,7 +139,9 @@ afterEach(async () => {
 const mount = ({
   vaultId,
   ...props
-}: Partial<Pick<AppShellProps, "engineState" | "onOpenTour" | "search">> & { vaultId?: string } = {}) =>
+}: Partial<Pick<AppShellProps, "engineState" | "onOpenTour" | "search" | "onVaultChange">> & {
+  vaultId?: string;
+} = {}) =>
   act(async () => {
     const shell = (
       <AppShell
@@ -1175,3 +1179,91 @@ test("手机工作台和设置共用左抽屉，选择后归焦，821px 恢复�
   expect(settingsDrawer()).toBeNull();
   expect(settingsTrigger().getAttribute("aria-expanded")).toBe("false");
 });
+
+test.each([
+  { source: "native", nextVault: "same-vault" },
+  { source: "native", nextVault: "new-vault" },
+  { source: "title", nextVault: "same-vault" },
+  { source: "title", nextVault: "new-vault" },
+] as const)(
+  "资料库 $source 原生选择器跨 $nextVault 重挂迟到，不触发当前范围离场参与者",
+  async ({ source, nextVault }) => {
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        close() {}
+      },
+    );
+    const picks: Array<(path: string | null) => void> = [];
+    const pickOpenPath = vi.fn(
+      () =>
+        new Promise<string | null>((resolve) => {
+          picks.push(resolve);
+        }),
+    );
+    const listeners = new Set<(action: AppMenuAction) => void>();
+    const open = vi.fn(async () => ({ ok: true }));
+    const close = vi.fn(async () => undefined);
+    const onVaultChange = vi.fn();
+    vi.stubGlobal("huhuHost", {
+      pickOpenPath,
+      vault: { state: async () => ({ path: "/original", readOnly: false, recent: [] }), open, close },
+      appMenu: {
+        button: false,
+        open: async () => undefined,
+        update: async () => undefined,
+        document: async () => undefined,
+        onAction(listener: (action: AppMenuAction) => void) {
+          listeners.add(listener);
+          return () => {
+            listeners.delete(listener);
+          };
+        },
+      },
+    });
+    const appearance = appearanceController();
+    const original = appearance.get();
+    let remove: (() => void) | undefined;
+    const choose = async () => {
+      if (source === "native") {
+        await act(async () => {
+          for (const listener of [...listeners]) listener({ kind: "vault" });
+        });
+      } else {
+        await click(host.querySelector('[data-testid="vault-name"]')!);
+        await click(document.querySelector('[data-testid="vault-open-other"]')!);
+        await settle();
+      }
+    };
+    try {
+      await act(() => appearance.set({ ...original, motion: "reduced" }));
+      await mount({ vaultId: "same-vault", onVaultChange });
+      const oldTrigger = host.querySelector('[data-testid="vault-name"]')!;
+      await choose();
+      expect(pickOpenPath).toHaveBeenCalledExactlyOnceWith("directory");
+      expect(picks).toHaveLength(1);
+      // The real EngineProvider renews EngineSession by connectionGeneration even
+      // if the logical Vault ID is unchanged; no synthetic permit is supplied.
+      await mount({ vaultId: nextVault, onVaultChange });
+      expect(oldTrigger.isConnected).toBe(false);
+      const guard = vi.fn(() => false);
+      remove = registerExitParticipant(guard);
+      await act(async () => picks[0]!("/old-chooser-result"));
+      expect(guard).not.toHaveBeenCalled();
+      expect(open).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+      expect(onVaultChange).not.toHaveBeenCalled();
+      expect(host.querySelector('dialog[open][data-testid="svault-switch-dialog"]')).toBeNull();
+      // The current owner can still use either entry; its real guard is consulted exactly once.
+      await choose();
+      expect(picks).toHaveLength(2);
+      await act(async () => picks[1]!("/new-chooser-result"));
+      expect(guard).toHaveBeenCalledOnce();
+      expect(open).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+    } finally {
+      remove?.();
+      await act(() => appearance.set(original));
+    }
+  },
+);
