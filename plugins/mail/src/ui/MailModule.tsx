@@ -348,6 +348,7 @@ function MailWorkspace({
       // Every exit reason must recheck the actual latest edit and guard after all
       // awaits, not only the asynchronous cross-module admission.
       if ((initialPermission !== undefined && approvedPermission !== initialPermission) || !current()) return false;
+      request.requireCurrent?.(current);
       request.onNavigationCommitted?.(current, () => {
         // The store has already checked current() immediately before commit.
         // Unknown but recoverable receipts keep their original parked editor.

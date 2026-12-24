@@ -75,7 +75,7 @@ import { VaultMenu } from "./VaultMenu.js";
 import { VaultSwitchContext, VaultSwitchDialog } from "./VaultSwitchDialog.js";
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, type UiState } from "../state/ui-store.js";
 import { collectDirtyDocs } from "../state/flushers.js";
-import { checkExitParticipants, localExitRequest } from "../state/exit-participants.js";
+import { checkExitParticipants, localExitRequest, type ExitApproval } from "../state/exit-participants.js";
 
 export const BrowserLogoutContext = createContext<(() => void) | undefined>(undefined);
 
@@ -346,7 +346,8 @@ export function AppShell({
     [s.openTabs, modules],
   );
   const [switchOpen, setSwitchOpen] = useState(false);
-  const switchChecking = useRef<AbortController | null>(null);
+  const [switchApproval, setSwitchApproval] = useState<ExitApproval | null>(null);
+  const switchChecking = useRef<{ controller: AbortController; approval: ExitApproval | null } | null>(null);
   const narrow = useNarrowNavigation();
   const railVisible = !s.focusMode && !narrow;
   const railId = useId();
@@ -387,13 +388,16 @@ export function AppShell({
   }, [narrow]);
   useRegionCycle();
   const [switchTarget, setSwitchTarget] = useState<{ path: string; name: string } | undefined>(undefined);
-  useLayoutEffect(
-    () => () => {
-      switchChecking.current?.abort();
+  useLayoutEffect(() => {
+    // A Vault change invalidates the whole old request and its dialog. The
+    // cleanup aborts the previous exact owner; a new scope cannot inherit it.
+    setSwitchApproval(null);
+    setSwitchOpen(false);
+    return () => {
+      switchChecking.current?.controller.abort();
       switchChecking.current = null;
-    },
-    [vaultId],
-  );
+    };
+  }, [vaultId]);
   const [vaultWritable, setVaultWritable] = useState(false);
   useEffect(() => {
     let mounted = true;
@@ -416,23 +420,45 @@ export function AppShell({
   const requestVaultSwitch = useCallback(
     (target?: { path: string; name: string }) => {
       if (!onVaultChange || switchOpen || switchChecking.current) return;
-      const attempt = new AbortController();
+      const attempt: { controller: AbortController; approval: ExitApproval | null } = {
+        controller: new AbortController(),
+        approval: null,
+      };
       switchChecking.current = attempt;
-      void checkExitParticipants({ ...localExitRequest("vault"), signal: attempt.signal })
+      let approval: ExitApproval | undefined;
+      let retained = false;
+      void checkExitParticipants({ ...localExitRequest("vault"), signal: attempt.controller.signal }, (accepted) => {
+        approval = accepted;
+      })
         .then((allowed) => {
-          if (!allowed || attempt.signal.aborted) return;
+          if (!allowed || switchChecking.current !== attempt || !approval?.current()) return;
+          retained = true;
+          attempt.approval = approval;
+          setSwitchApproval(approval);
           setSwitchTarget(target);
           setSwitchOpen(true);
         })
         .catch((cause: unknown) => {
-          if (!attempt.signal.aborted) feedback(cause instanceof Error ? cause.message : "无法切换资料库", "error");
+          if (!attempt.controller.signal.aborted)
+            feedback(cause instanceof Error ? cause.message : "无法切换资料库", "error");
         })
         .finally(() => {
-          if (switchChecking.current === attempt) switchChecking.current = null;
+          if (!retained && switchChecking.current === attempt) {
+            attempt.controller.abort();
+            switchChecking.current = null;
+          }
         });
     },
     [feedback, onVaultChange, switchOpen],
   );
+  const closeVaultSwitch = useCallback((approval: ExitApproval | null) => {
+    const attempt = switchChecking.current;
+    if (!attempt || attempt.approval !== approval) return;
+    attempt.controller.abort();
+    switchChecking.current = null;
+    setSwitchApproval(null);
+    setSwitchOpen(false);
+  }, []);
   useEffect(
     () =>
       host()?.appMenu?.onAction((action) => {
@@ -774,10 +800,11 @@ export function AppShell({
               {onVaultChange ? (
                 <VaultSwitchDialog
                   open={switchOpen}
+                  approval={switchApproval}
                   {...(switchTarget ? { target: switchTarget } : {})}
-                  onClose={() => setSwitchOpen(false)}
+                  onClose={() => closeVaultSwitch(switchApproval)}
                   onVaultChange={(vault) => {
-                    setSwitchOpen(false);
+                    closeVaultSwitch(switchApproval);
                     onVaultChange(vault);
                   }}
                 />
