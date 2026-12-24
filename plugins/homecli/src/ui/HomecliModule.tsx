@@ -19,8 +19,8 @@ import {
   useNarrowNavigation,
   type CommitGraphSelection,
   type StripTab,
-  type TerminalControl,
 } from "@huhu/ui";
+import { type TerminalControl } from "@huhu/ui/terminal";
 import {
   Activity,
   ArrowLeft,

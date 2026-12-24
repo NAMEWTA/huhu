@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useRef, useState, type ReactNode } from "react";
-import { CrossfadeSwitch, MotionProvider, type MotionPreference, type TerminalViewProps } from "@huhu/ui";
+import { CrossfadeSwitch, MotionProvider, type MotionPreference } from "@huhu/ui";
+import { type TerminalViewProps } from "@huhu/ui/terminal";
 import { CapabilityError, createUiStore } from "@huhu/workbench";
 import { BrowserNavigation, createBrowserNavigation } from "@huhu/workbench/web-location";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -95,8 +96,8 @@ vi.mock("@huhu/workbench", async (original) => {
     },
   };
 });
-vi.mock("@huhu/ui", async (original) => ({
-  ...(await original<typeof import("@huhu/ui")>()),
+vi.mock("@huhu/ui/terminal", async (original) => ({
+  ...(await original<typeof import("@huhu/ui/terminal")>()),
   TerminalView: (props: TerminalViewProps) => {
     fake.terminalView(props);
     return <div data-testid="homecli-pty" data-visible={props.visible} data-paused={props.paused} />;

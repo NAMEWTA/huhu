@@ -1,14 +1,5 @@
-import {
-  DialogPresence,
-  APPEARANCE_CHANGED,
-  appearanceController,
-  Button,
-  Dialog,
-  MobileTerminalControls,
-  TerminalView,
-  type TerminalInput,
-  type TerminalViewProps,
-} from "@huhu/ui";
+import { DialogPresence, APPEARANCE_CHANGED, appearanceController, Button, Dialog } from "@huhu/ui";
+import { MobileTerminalControls, TerminalView, type TerminalInput, type TerminalViewProps } from "@huhu/ui/terminal";
 import { host } from "@huhu/workbench";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { terminalLineHeights, useDevicePreferences } from "./device-preferences.js";

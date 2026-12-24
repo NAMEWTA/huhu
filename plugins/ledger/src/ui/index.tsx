@@ -19,7 +19,6 @@ import { AccountTypeField } from "./AccountEditor.js";
 import { Overview } from "./Overview.js";
 import { AccountsSection } from "./Accounts.js";
 import { LedgerBudgets } from "./Budgets.js";
-import { useRecordDeletion } from "./record-deletion.js";
 import { RecordsSection, type RecordFilterDraft } from "./Records.js";
 import { LedgerCalendar, LedgerReports } from "./Reports.js";
 import { LedgerRecurringPage } from "./Recurring.js";

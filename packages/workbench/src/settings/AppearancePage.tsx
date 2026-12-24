@@ -1,14 +1,7 @@
 import { APPEARANCE_DENSITIES, SettingsSchema } from "@huhu/contracts";
 import { Button, ContentButton } from "@huhu/ui/controls";
-import {
-  Segmented,
-  SettingsGroup,
-  SettingsRow,
-  resolveMode,
-  themeList,
-  useWorkbenchFeedback,
-  type ThemeId,
-} from "@huhu/ui";
+import { Segmented, SettingsGroup, SettingsRow, resolveMode, useWorkbenchFeedback } from "@huhu/ui";
+import { themeList, type ThemeId } from "@huhu/ui/theme-catalog";
 import { ArrowUpRight, Check, House, ListTodo, Moon, NotebookPen, Plus, RotateCcw, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ModuleProps } from "../contributions.js";

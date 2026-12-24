@@ -1,4 +1,5 @@
-import { Select, Button, SettingsGroup, SettingsRow, type TerminalViewProps } from "@huhu/ui";
+import { Select, Button, SettingsGroup, SettingsRow } from "@huhu/ui";
+import { type TerminalViewProps } from "@huhu/ui/terminal";
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
 

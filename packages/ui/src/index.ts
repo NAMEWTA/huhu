@@ -15,17 +15,6 @@ export {
 export { Button, type ButtonProps, Disclosure, type DisclosureProps, EntryForm, EntryInput } from "./controls.js";
 export * from "./theme.js";
 export { identityColor } from "./themes/identity-palette.js";
-export {
-  THEMES,
-  themeList,
-  THEME_IDS,
-  DEFAULT_THEME,
-  type ThemeId,
-  type ThemeDefinition,
-  themeToCss,
-} from "./themes/index.js";
-export * from "./components/TerminalView.js";
-export * from "./components/MobileTerminalControls.js";
 export { validTerminalPattern, type TerminalHighlightPattern } from "./components/terminal-highlight-patterns.js";
 export * from "./components/Dialog.js";
 export { ConfirmDialog, type ConfirmDialogProps } from "./components/ConfirmDialog.js";

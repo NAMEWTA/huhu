@@ -1,11 +1,5 @@
-import {
-  Button,
-  IconButton,
-  PageHead,
-  type PrepareTerminalHandoff,
-  type TerminalInput,
-  type TerminalViewProps,
-} from "@huhu/ui";
+import { Button, IconButton, PageHead } from "@huhu/ui";
+import { type PrepareTerminalHandoff, type TerminalInput, type TerminalViewProps } from "@huhu/ui/terminal";
 import { terminalToken, host, randomUuidV4, useEngine } from "@huhu/workbench";
 import { ExternalLink } from "lucide-react";
 import { useState, type ReactNode } from "react";

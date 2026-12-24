@@ -1,4 +1,5 @@
-import { Badge, Button, ChangeFileTree, Dialog, EmptyState, type TerminalControl } from "@huhu/ui";
+import { Badge, Button, ChangeFileTree, Dialog, EmptyState } from "@huhu/ui";
+import { type TerminalControl } from "@huhu/ui/terminal";
 import { useEngine } from "@huhu/workbench";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { t } from "./i18n.js";

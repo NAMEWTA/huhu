@@ -1,14 +1,11 @@
+import { Button, ContextMenu, readClipboardText, useTextCopy } from "@huhu/ui";
 import {
-  Button,
-  ContextMenu,
   MobileTerminalControls,
-  readClipboardText,
   TerminalView,
-  useTextCopy,
   type TerminalControl,
   type TerminalInput,
   type TerminalViewProps,
-} from "@huhu/ui";
+} from "@huhu/ui/terminal";
 import { host, useEngine } from "@huhu/workbench";
 import { terminalDisplay, useTerminalPreferences } from "./TerminalPreferences.js";
 import { useViewedResult } from "./AgentResults.js";
