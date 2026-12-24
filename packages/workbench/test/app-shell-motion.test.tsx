@@ -1227,7 +1227,7 @@ test.each([
     const choose = async () => {
       if (source === "native") {
         await act(async () => {
-          for (const listener of [...listeners]) listener({ kind: "vault" });
+          for (const listener of listeners) listener({ kind: "vault" });
         });
       } else {
         await click(host.querySelector('[data-testid="vault-name"]')!);
