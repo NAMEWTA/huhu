@@ -5,6 +5,7 @@ import {
   type WebLocation,
   type WebModule,
 } from "@huhu/contracts";
+import { showWorkbenchFeedback } from "@huhu/ui";
 import { createContext, useContext, useLayoutEffect, useRef } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { onOpenRequest } from "./open-request.js";
@@ -25,6 +26,8 @@ export function createBrowserNavigation(ui: StoreApi<UiState>, win: Window) {
   let committedUrl = new URL(win.location.href);
   let position = Number(win.history.state?.huhuPosition) || 0;
   let restoring = false;
+  let restoringModule: WebModule | undefined;
+  let applyingRestoredSection = false;
   let generation = 0;
   let rollback: number | undefined;
   const listeners = new Map<WebModule, (target: string | null) => void>();
@@ -55,12 +58,19 @@ export function createBrowserNavigation(ui: StoreApi<UiState>, win: Window) {
     current = next;
     retained.set(module, target);
   }
-  function apply(notify = true) {
-    if (sections.has(current.module)) {
-      const section = current.target?.split("/")[0] ?? "";
-      if (ui.getState().sections[current.module] !== section) ui.getState().setSection(current.module, section);
+  function apply(notify = true, location = current) {
+    if (sections.has(location.module)) {
+      const section = location.target?.split("/")[0] ?? "";
+      if (ui.getState().sections[location.module] !== section) {
+        applyingRestoredSection = true;
+        try {
+          ui.getState().setSection(location.module, section);
+        } finally {
+          applyingRestoredSection = false;
+        }
+      }
     }
-    if (notify) listeners.get(current.module)?.(current.target ?? null);
+    if (notify) listeners.get(location.module)?.(location.target ?? null);
   }
   return {
     start() {
@@ -84,7 +94,17 @@ export function createBrowserNavigation(ui: StoreApi<UiState>, win: Window) {
           (module !== before.activeModule ||
             (sections.has(module) && state.sections[module] !== before.sections[module]))
         ) {
-          if (restoring) return;
+          if (restoring) {
+            // A real newer module or section selection supersedes the pending
+            // Back/Forward admission. Ignore only the old route's own commit
+            // and its synchronous restoration of its recorded section.
+            if (applyingRestoredSection || (module === restoringModule && module !== before.activeModule)) return;
+            ++generation;
+            restoring = false;
+            restoringModule = undefined;
+            position = Number(win.history.state?.huhuPosition) || 0;
+            committedUrl = new URL(win.location.href);
+          }
           const section = state.sections[module];
           const last = retained.get(module);
           const incomingSource = module === "automations" && win.location.search !== committedUrl.search;
@@ -98,40 +118,81 @@ export function createBrowserNavigation(ui: StoreApi<UiState>, win: Window) {
         }
       });
       const pop = async () => {
-        const next = parseWebLocation(win.location.pathname);
+        const restored = parseWebLocation(win.location.pathname);
         const index = Number(win.history.state?.huhuPosition) || 0;
         if (rollback === index) {
           rollback = undefined;
           return;
         }
-        if (!next) return;
+        if (!restored) return;
+        const next = restored;
         const turn = ++generation;
+        const requestedUrl = new URL(win.location.href);
+        const source = ui.getState().activeModule;
+        let applying = false;
         restoring = true;
-        const allowed = await ui.getState().openModule(next.module, {
-          guardCurrent: true,
-          isCurrent: () => turn === generation,
-          onOpen: () => {
-            committedUrl = new URL(win.location.href);
-            position = index;
-            current = next;
-            retained.set(next.module, next.target);
-            restoring = true;
-            try {
-              apply();
-            } finally {
-              restoring = false;
-            }
-          },
-        });
-        if (turn === generation) restoring = false;
-        if (!allowed && turn === generation && position !== index) {
-          rollback = position;
-          win.history.go(position - index);
+        restoringModule = next.module;
+        const ownsRoute = () => turn === generation && win.location.href === requestedUrl.href;
+        function restorePrevious() {
+          if (!ownsRoute() || ui.getState().activeModule !== source) return;
+          if (position !== index) {
+            rollback = position;
+            win.history.go(position - index);
+          } else if (win.location.href !== committedUrl.href) {
+            win.history.replaceState(win.history.state, "", committedUrl);
+          }
+        }
+        function recordActualModule() {
+          if (!ownsRoute() || ui.getState().activeModule !== next.module || (source === next.module && !applying))
+            return false;
+          // The actual shell module may already have changed while a route
+          // callback failed or the original pop was superseded by a direct
+          // selection of the same module. No unconfirmed locator is committed.
+          const fallback: WebLocation = { module: next.module };
+          const url = new URL(win.location.href);
+          url.pathname = formatWebLocation(fallback);
+          for (const key of automationParams) url.searchParams.delete(key);
+          win.history.replaceState({ ...win.history.state, huhuPosition: index }, "", url);
+          current = fallback;
+          committedUrl = url;
+          position = index;
+          retained.delete(next.module);
+          return true;
+        }
+        try {
+          const allowed = await ui.getState().openModule(next.module, {
+            guardCurrent: true,
+            isCurrent: () => turn === generation,
+            onOpen: () => {
+              applying = true;
+              apply(true, next);
+              if (turn !== generation) return;
+              committedUrl = new URL(win.location.href);
+              position = index;
+              current = next;
+              retained.set(next.module, next.target);
+            },
+          });
+          if (!allowed && !recordActualModule()) restorePrevious();
+        } catch {
+          if (turn === generation) {
+            if (!recordActualModule()) restorePrevious();
+            showWorkbenchFeedback("无法恢复网页位置，已保留当前工作台。", "error");
+          }
+          // A rejected, superseded Back/Forward attempt has no authority to
+          // roll back the newer navigation or announce its obsolete result.
+        } finally {
+          if (turn === generation) {
+            restoring = false;
+            restoringModule = undefined;
+          }
         }
       };
       win.addEventListener("popstate", pop);
       return () => {
         ++generation;
+        restoring = false;
+        restoringModule = undefined;
         stopOpen();
         unsubscribe();
         win.removeEventListener("popstate", pop);
