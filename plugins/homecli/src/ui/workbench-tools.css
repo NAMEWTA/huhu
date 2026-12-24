@@ -622,6 +622,8 @@
   .homecli-space-body {
     position: relative;
     display: grid;
+    /* An inspector handle owns this gutter; it never overlays a graph row or terminal. */
+    column-gap: var(--pane-separator-size);
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     flex: 1;
@@ -1316,9 +1318,8 @@
   .homecli-inspector > .hu-adjustable-separator {
     position: absolute;
     inset-block: 0;
-    inset-inline-start: 0;
-    inline-size: 9px;
-    margin-inline: -4px;
+    inset-inline-end: 100%;
+    inline-size: var(--pane-separator-size);
     background: transparent;
   }
   .homecli-layout .hu-adjustable-separator:not(:hover, :focus-visible, [data-resizing])::before {
@@ -1375,9 +1376,6 @@
     }
     .homecli-layout > .hu-adjustable-separator {
       margin-inline: -22px;
-    }
-    .homecli-inspector > .hu-adjustable-separator {
-      margin-inline: 0;
     }
   }
 }
