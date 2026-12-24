@@ -1,4 +1,5 @@
 import { appearanceController } from "@huhu/ui";
+import { installWorkbenchUiFonts } from "@huhu/ui/noto-fonts";
 import { Button } from "@huhu/ui/controls";
 import {
   BrowserLogoutContext,
@@ -349,4 +350,4 @@ function startWorkbench() {
   createRoot(document.getElementById("root")!).render(<BrowserRoot initial={initial} />);
 }
 
-if (document.getElementById("root")) startWorkbench();
+if (document.getElementById("root")) void installWorkbenchUiFonts().then(startWorkbench);

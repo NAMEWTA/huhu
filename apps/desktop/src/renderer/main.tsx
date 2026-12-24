@@ -1,4 +1,5 @@
 import { APPEARANCE_CHANGED, appearanceController, Button, EmptyState, useWorkbenchFeedback } from "@huhu/ui";
+import { installWorkbenchUiFonts } from "@huhu/ui/noto-fonts";
 import { checkExitParticipants, runFlushers, LaunchPage, WindowTitleBar, type VaultHostState } from "@huhu/workbench";
 import type { EngineState } from "@huhu/workbench-app";
 import { DesktopWorkbenchApp } from "@huhu/workbench-app/desktop";
@@ -186,4 +187,5 @@ function DesktopRoot() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<DesktopRoot />);
+const root = createRoot(document.getElementById("root")!);
+void installWorkbenchUiFonts().then(() => root.render(<DesktopRoot />));

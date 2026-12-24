@@ -76,7 +76,7 @@
       }
     },
     "packages/ui": {
-      "entry": ["test/*.type-tests.tsx"]
+      "entry": ["test/*.type-tests.tsx", "src/fonts/noto-fallback.css"]
     }
   }
 }

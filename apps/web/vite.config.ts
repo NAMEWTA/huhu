@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import { workbenchViteOptions } from "../../scripts/workbench-vite-options.js";
+import { workbenchFontAssetInlineLimit } from "../../scripts/workbench-font-assets.js";
 import { rendererGraphOptions } from "../../scripts/renderer-graph-plugin.js";
 import { rendererFirstPaint } from "../../scripts/renderer-first-paint.js";
 
@@ -17,6 +18,7 @@ export default defineConfig({
   worker: graph.worker,
   build: {
     outDir: "out/renderer-graph",
+    assetsInlineLimit: workbenchFontAssetInlineLimit,
     emptyOutDir: true,
     minify: true,
     cssMinify: true,

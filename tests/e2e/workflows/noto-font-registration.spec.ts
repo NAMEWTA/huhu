@@ -175,7 +175,7 @@ test("A14 Noto 图与真实首屏：保留全部 face 字形，不预载，旧 A
       expect(nodeId).toBeGreaterThan(0);
       const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
       const actualNoto = fonts.filter(
-        (font) => font.isCustomFont && /^Noto Sans SC/.test(font.familyName) && font.glyphCount > 0,
+        (font) => font.isCustomFont && font.familyName.startsWith("Noto Sans SC") && font.glyphCount > 0,
       );
       expect(actualNoto, selector).not.toHaveLength(0);
       for (const resource of observed.resources) {
@@ -184,7 +184,7 @@ test("A14 Noto 图与真实首屏：保留全部 face 字形，不预载，旧 A
       expect(requests.size).toBeGreaterThan(0);
       expect(requests.size).toBeLessThan(101);
       if (label === "web-direct-notes") {
-        expect(fonts.every((font) => font.isCustomFont && /^Noto Sans SC/.test(font.familyName))).toBe(true);
+        expect(fonts.every((font) => font.isCustomFont && font.familyName.startsWith("Noto Sans SC"))).toBe(true);
         // The literal 龘 belongs to the locked subset 21; this proves rare-glyph
         // demand is not silently lost by the compact range representation.
         expect([...requests].some((url) => /noto-sans-sc-21-wght-normal-/i.test(url))).toBe(true);

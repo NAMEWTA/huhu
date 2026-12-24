@@ -3,7 +3,6 @@
    vendor-overrides.css（覆盖 sonner）是仅有的不分层文件：它覆盖运行时注入的无层样式，放进层里会失效（见 .agents/skills-hub/dev/notes/context/design-system.md）。 */
 @layer theme, tokens, base, vendor, components, shell, modules;
 
-@import "@fontsource-variable/noto-sans-sc/wght.css" layer(base);
 @import "@fontsource-variable/jetbrains-mono/wght.css" layer(base);
 @import "./themes.generated.css";
 @import "./tokens.css" layer(tokens);

@@ -127,8 +127,7 @@ export class BuiltinUiRegistry extends ContributionRegistry {
   captureIntent(id: string, current: () => boolean) {
     const revision = this.intentRevision.get(id) ?? 0;
     const allowed = current() && this.canDeliverIntent(id);
-    return () =>
-      allowed && current() && this.canDeliverIntent(id) && (this.intentRevision.get(id) ?? 0) === revision;
+    return () => allowed && current() && this.canDeliverIntent(id) && (this.intentRevision.get(id) ?? 0) === revision;
   }
 
   /** A confirmed event is a fence now, not when the asynchronous list refresh happens to settle. */

@@ -1,0 +1,3 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+/* Only the capability fallback requests this stylesheet, before rendering the workbench. */
+@import "@fontsource-variable/noto-sans-sc/wght.css" layer(base);

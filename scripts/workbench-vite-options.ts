@@ -9,6 +9,7 @@ import { okAliases } from "../packages/editor/build/aliases.mjs";
 import { offlineEmojiAssets } from "../packages/editor/build/offline-emoji.mjs";
 import okScopePlugin from "../packages/editor/build/ok-scope-plugin.mjs";
 import { createPdfjsViewerAssetsPlugin } from "./pdfjs-viewer-assets.js";
+import { workbenchNotoFonts } from "./workbench-noto-fonts.js";
 
 /** 用调用者提供的仓库根定位配置与依赖，支持 Vite 和 electron-vite 的配置打包。 */
 export function workbenchViteOptions(workspaceRoot: string): Pick<UserConfig, "css" | "plugins" | "resolve"> {
@@ -19,6 +20,7 @@ export function workbenchViteOptions(workspaceRoot: string): Pick<UserConfig, "c
     // OK 的 Tailwind 产出由 okScopePlugin 限定到 .ok-root 和 vendor.ok-* 子层。
     plugins: [
       react(),
+      workbenchNotoFonts(workspaceRoot),
       offlineEmojiAssets(),
       createPdfjsViewerAssetsPlugin(workspaceRoot),
       babel({

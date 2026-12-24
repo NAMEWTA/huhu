@@ -2,6 +2,7 @@ import { builtinPluginMeta } from "../../packages/contracts/src/builtin-plugin-m
 import { defineConfig } from "electron-vite";
 import { resolve } from "node:path";
 import { workbenchViteOptions } from "../../scripts/workbench-vite-options.js";
+import { workbenchFontAssetInlineLimit } from "../../scripts/workbench-font-assets.js";
 import { rendererGraphOptions } from "../../scripts/renderer-graph-plugin.js";
 import { rendererFirstPaint } from "../../scripts/renderer-first-paint.js";
 
@@ -97,6 +98,7 @@ export default defineConfig({
     worker: graph.worker,
     build: {
       outDir: "out/renderer-graph",
+      assetsInlineLimit: workbenchFontAssetInlineLimit,
       minify: true,
       cssMinify: true,
       // electron-vite sets renderer target to Electron's Chromium version, causing Lightning CSS to
