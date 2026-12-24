@@ -1,6 +1,6 @@
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
-import { mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdtempDisposableSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -553,6 +553,56 @@ test("required freshness remains unknown when source reconciliation fails", asyn
     expect(result.hits).toMatchObject([{ contentKind: "source", freshness: { state: "unknown" } }]);
   } finally {
     spy.mockRestore();
+    await engine.shutdown();
+  }
+}, 20_000);
+
+test("a synchronous file-event burst wakes knowledge once and reconciles every path, including a rename", async () => {
+  using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-recall-burst-"));
+  const oldPath = "Original.md";
+  const newPath = "Renamed.md";
+  const others = Array.from({ length: 32 }, (_, index) => `Source-${index}.md`);
+  for (const name of [oldPath, ...others]) writeFileSync(path.join(directory.path, name), "original");
+  seedPluginPreferences(directory.path, { automations: true });
+  const bootReconcile = vi.spyOn(KnowledgeCatalog.prototype, "reconcile");
+  const engine = await boot({ vaultPath: directory.path, create: true });
+  try {
+    await expect.poll(() => bootReconcile.mock.calls.length).toBeGreaterThan(0);
+    await Promise.allSettled(bootReconcile.mock.results.map(({ value }) => value));
+    const catalog = bootReconcile.mock.contexts[0] as KnowledgeCatalog;
+    bootReconcile.mockRestore();
+    const reconcile = vi.spyOn(catalog, "reconcile");
+    const snapshot = vi.spyOn(catalog.writer, "snapshot");
+    try {
+      renameSync(path.join(directory.path, oldPath), path.join(directory.path, newPath));
+      for (const name of others) writeFileSync(path.join(directory.path, name), `edited ${name}`);
+      // Model one real watcher delivery without depending on the OS's choice
+      // of native callback boundaries. The bytes are still ordinary real files.
+      engine.events.publish("vault.fileChanged", { path: newPath, from: oldPath, change: "renamed" });
+      for (const name of others) engine.events.publish("vault.fileChanged", { path: name, change: "modified" });
+      engine.events.publish("vault.fileChanged", { path: others[0]!, change: "modified" });
+      // Background file hints do not reopen the publication on every publish.
+      expect(snapshot.mock.calls.length).toBeLessThanOrEqual(1);
+      await expect.poll(() => reconcile.mock.calls[0]?.[0]).toEqual([oldPath, newPath, ...others]);
+      await reconcile.mock.results[0]!.value;
+      expect(readFileSync(path.join(directory.path, newPath), "utf8")).toBe("original");
+      for (const name of others) expect(readFileSync(path.join(directory.path, name), "utf8")).toBe(`edited ${name}`);
+
+      // An ordinary aggregate I/O failure must not discard the whole burst.
+      reconcile.mockClear();
+      reconcile.mockRejectedValueOnce(Object.assign(new Error("ordinary read failure"), { code: "EIO" }));
+      engine.events.publish("vault.fileChanged", { path: others[0]!, change: "modified" });
+      engine.events.publish("vault.fileChanged", { path: others[1]!, change: "modified" });
+      await expect
+        .poll(() => reconcile.mock.calls.slice(0, 3).map(([paths]) => paths))
+        .toEqual([[others[0], others[1]], [others[0]], [others[1]]]);
+      await Promise.allSettled(reconcile.mock.results.map(({ value }) => value));
+    } finally {
+      reconcile.mockRestore();
+      snapshot.mockRestore();
+    }
+  } finally {
+    bootReconcile.mockRestore();
     await engine.shutdown();
   }
 }, 20_000);

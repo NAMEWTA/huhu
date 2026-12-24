@@ -15,10 +15,12 @@ import {
 } from "@huhu/contracts";
 import { normalizeRelPath, searchFileKey, type SearchAccess } from "@huhu/vault";
 import { z } from "zod";
+import { describeSearchPath, knowledgePathKey as KEY, type SearchPathSyntaxMemo } from "./search-path-syntax.js";
 
 type ObserveBytes = (relative: string, sha256: string) => void;
 type SearchCheck = {
   relative: string;
+  syntaxMemo?: SearchPathSyntaxMemo | undefined;
   identity?: (access: SearchAccess) => void;
   observe: ObserveBytes;
   dynamic: boolean;
@@ -103,7 +105,6 @@ const DOCUMENT_SURFACES =
   /^(?:vault|notes|comments|folders|archives|history|git|sync|conflicts|knowledge|memory|wiki)\./;
 const POLICY = /^knowledge\.policy\./;
 const AT_OR_UNDER = (entry: string, base: string) => entry === base || entry.startsWith(base + "/");
-const KEY = (value: string) => value.normalize("NFC").toLowerCase();
 const denied = () => errors.notFound("资料不存在或不可访问");
 const object = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
@@ -269,10 +270,9 @@ export class KnowledgeAccessGate {
     if (reuse) this.descriptors = { stamp, value };
     const { roots, sourceDirectories, rules, exact, registered } = value;
     const folders = new Map<string, typeof rules>();
-    const matching = (candidate: string, subtree: boolean) => {
+    const matching = (candidate: string, subtree: boolean, knownParent?: string) => {
       if (subtree) return rules.filter(({ key }) => AT_OR_UNDER(candidate, key) || AT_OR_UNDER(key, candidate));
-      const slash = candidate.lastIndexOf("/");
-      const parent = slash < 0 ? "" : candidate.slice(0, slash);
+      const parent = knownParent ?? candidate.slice(0, Math.max(0, candidate.lastIndexOf("/")));
       let ancestors = folders.get(parent);
       if (!ancestors) {
         ancestors = [];
@@ -316,8 +316,13 @@ export class KnowledgeAccessGate {
       const absolute = path.join(this.root, normalized);
       if (!active) return [initial];
       try {
-        const actual = realpathSync(absolute);
-        const rel = path.relative(realpathSync(this.root), actual).split(path.sep).join("/");
+        // SearchIdentity visits every visible document before ranking and
+        // again at both delivery checks. Use the same native canonicalization
+        // as the index byte reader, independently for the file and root on
+        // each visit. Never reuse either real path or a prior authorization.
+        const canonical = identity ? realpathSync.native : realpathSync;
+        const actual = canonical(absolute);
+        const rel = path.relative(canonical(this.root), actual).split(path.sep).join("/");
         if (rel === ".." || rel.startsWith("../") || path.isAbsolute(rel)) return [];
         const info = lstatSync(actual, { bigint: true });
         if ((identity && !info.isFile()) || (info.isFile() && info.nlink > 1n)) return [];
@@ -336,9 +341,10 @@ export class KnowledgeAccessGate {
     ): boolean => {
       if (!active) return true;
       try {
-        const normalized = normalizeRelPath(relative);
-        const initial = KEY(normalized);
-        const logical = matching(initial, subtree);
+        const syntax = check?.syntaxMemo ? describeSearchPath(relative, check.syntaxMemo) : undefined;
+        const normalized = syntax?.normalized ?? normalizeRelPath(relative);
+        const initial = syntax?.initial ?? KEY(normalized);
+        const logical = matching(initial, subtree, syntax?.parent);
         // Both the logical and physical names must be permitted. A logical denial
         // is final even for a link. An allowed logical name never skips the disk check.
         if (
@@ -437,13 +443,14 @@ export class KnowledgeAccessGate {
             rule.permits?.("recall", allowScope, owner) !== false,
         ),
       allowPath,
-      searchIdentity(relative: string): SearchAccess | false {
+      searchIdentity(relative: string, syntaxMemo?: SearchPathSyntaxMemo): SearchAccess | false {
         // 摘要只在这次授权期间采集。祖先规则和递归链接的读证据不能替目标文件背书。
         let access: SearchAccess | undefined;
         let digest: string | undefined;
         let mismatch = false;
         const check: SearchCheck = {
           relative,
+          syntaxMemo,
           dynamic: false,
           identity: (value) => {
             access = value;

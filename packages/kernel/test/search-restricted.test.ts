@@ -2,6 +2,7 @@ import {
   linkSync,
   fstatSync,
   lstatSync,
+  realpathSync,
   openSync,
   utimesSync,
   mkdtempDisposableSync,
@@ -19,7 +20,13 @@ import { expect, test, vi } from "vitest";
 
 vi.mock("node:fs", async (original) => {
   const fs = await original<typeof import("node:fs")>();
-  return { ...fs, openSync: vi.fn(fs.openSync), lstatSync: vi.fn(fs.lstatSync), fstatSync: vi.fn(fs.fstatSync) };
+  return {
+    ...fs,
+    openSync: vi.fn(fs.openSync),
+    lstatSync: vi.fn(fs.lstatSync),
+    fstatSync: vi.fn(fs.fstatSync),
+    realpathSync: Object.assign(vi.fn(fs.realpathSync), { native: vi.fn(fs.realpathSync.native) }),
+  };
 });
 import { GatewayAudit } from "../src/index.js";
 import {
@@ -35,6 +42,28 @@ import {
 } from "./search-restricted-fixture.js";
 
 const workspace = () => mkdtempDisposableSync(path.join(tmpdir(), "huhu-restricted-"));
+
+// The native path primitive must still inspect the current root and the
+// admitted ordinary file on every search identity check, including warm calls.
+test("检索身份逐次通过原生实际路径查询并保留普通文件核验", async () => {
+  using dir = workspace();
+  await using f = await fixture(dir.path);
+  const target = f.docs[0]!;
+  const absolute = path.join(dir.path, target.path);
+  const guard = f.gate.guard(cli);
+  const native = vi.mocked(realpathSync.native);
+  native.mockClear();
+  vi.mocked(lstatSync).mockClear();
+  for (let n = 0; n < 2; n++) {
+    const identity = guard.searchIdentity(target.path);
+    expect(identity).toMatchObject({ realRelative: target.path, dynamic: false });
+    if (!identity) throw new Error("预期获准的普通文件");
+    expect(identity.stat.isFile()).toBe(true);
+    expect(identity.stat.nlink).toBe(1n);
+  }
+  expect(native.mock.calls.map(([file]) => file)).toEqual([absolute, dir.path, absolute, dir.path]);
+  expect(vi.mocked(lstatSync).mock.calls.filter(([, options]) => options?.bigint)).toHaveLength(2);
+});
 
 test.each(["current", "externalRestricted", "permits", "allowUnregistered"] as const)(
   "静态修订不变，%s 在评分后撤权时整页失效",
@@ -434,4 +463,41 @@ test.each(["cli", "http"] as const)("S3 %s 只关搜索工具，在途读取失�
   expect(f.audit.list().at(-1)).toMatchObject({ entry, capability: "vault.search", code: "CAPABILITY_NOT_EXPOSED" });
   f.config.exposed = true;
   verify(await f.call(entry), page);
+});
+
+test("相同可见语料按当前主体和政策描述隔离评分分区，仍逐次核验权限", async () => {
+  using dir = workspace();
+  await using f = await fixture(dir.path);
+  const state = policy(50);
+  // Both admitted subjects see precisely the same ordinary corpus in this
+  // fixture. Their private partition keys must nevertheless differ.
+  f.config.state = {
+    ...state,
+    grants: state.grants.map((grant) => ({ ...grant, scope: state.grants[0]!.scope })),
+  };
+  const query = vi.spyOn(f.index, "query");
+  const ref = expected(f.docs.slice(0, 50), wide);
+  const run = async (entry: "cli" | "http") => {
+    const guard = f.gate.guard(f.actor(entry));
+    verify(await f.call(entry, wide), ref);
+    const options = query.mock.calls.at(-1)?.[1];
+    expect(options?.allow).toBeTypeOf("function");
+    expect(options?.scopeKey).toBe(JSON.stringify([entry, guard.policyStamp]));
+    expect(options?.policyStamp).toBe(guard.stamp);
+    return { scope: options?.scopeKey, policy: options?.policyStamp };
+  };
+  try {
+    const first = await run("cli");
+    expect(await run("cli")).toEqual(first);
+    const other = await run("http");
+    expect(other.scope).not.toBe(first.scope);
+    f.config.state = { ...f.config.state, revision: 2 };
+    const next = await run("cli");
+    expect(next.scope).toBe(first.scope);
+    expect(next.policy).not.toBe(first.policy);
+    f.config.state = { ...policy(0), revision: 3 };
+    verify(await f.call("cli", wide), expected([], wide));
+  } finally {
+    query.mockRestore();
+  }
 });

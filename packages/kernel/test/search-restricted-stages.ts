@@ -56,9 +56,14 @@ let auditFile: string | undefined;
 export function observeFiles() {
   vi.doMock("node:fs", () => ({
     ...fs,
-    realpathSync(...args: Parameters<typeof fs.realpathSync>) {
-      return active ? time(active.realpath, () => fs.realpathSync(...args)) : fs.realpathSync(...args);
-    },
+    realpathSync: Object.assign(
+      (...args: Parameters<typeof fs.realpathSync>) =>
+        active ? time(active.realpath, () => fs.realpathSync(...args)) : fs.realpathSync(...args),
+      {
+        native: (...args: Parameters<typeof fs.realpathSync.native>) =>
+          active ? time(active.realpath, () => fs.realpathSync.native(...args)) : fs.realpathSync.native(...args),
+      },
+    ),
     lstatSync(...args: Parameters<typeof fs.lstatSync>) {
       return active ? time(active.lstat, () => fs.lstatSync(...args)) : fs.lstatSync(...args);
     },

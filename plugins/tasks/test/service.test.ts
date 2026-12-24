@@ -3239,3 +3239,73 @@ test.each([
   expect(retired()).toBe(template);
   expect(trash).toHaveBeenCalledOnce();
 });
+
+test("A12 detail read model reuses only a current watched generation; date, DTO copies and real changes remain independent", async () => {
+  const { svc, repo, deps, setNow } = setup("2026-11-10T12:00:00Z", { watched: true });
+  const first = await svc.create(w({ title: "前置", due: "2026-11-11", tags: ["原标签"] }), desktop);
+  const next = await svc.create(w({ title: "后续", prerequisiteIds: [first.id] }), desktop);
+  const calls = vi.spyOn(repo, "snapshotKind");
+  const one = svc.read(first.id);
+  expect(one.nextGroup).toBe("week");
+  expect(svc.read(next.id).waitingReasons).toEqual([expect.stringContaining("前置")]);
+  expect(calls).not.toHaveBeenCalled();
+  one.tags.push("不能污染其它读取");
+  one.dependentIds.length = 0;
+  expect(svc.read(first.id)).toMatchObject({ tags: ["原标签"], dependentIds: [next.id] });
+  setNow("2026-11-11T00:01:00Z");
+  expect(svc.read(first.id).nextGroup).toBe("today");
+  expect(calls).not.toHaveBeenCalled();
+  const file = deps.files.abs(first.path);
+  writeFileSync(file, patchFrontmatter(readFileSync(file, "utf8"), { title: "外部更新" }));
+  repo.invalidatePaths([first.path]);
+  expect(svc.read(next.id).waitingReasons).toEqual([expect.stringContaining("外部更新")]);
+  expect(calls).not.toHaveBeenCalled();
+  const original = readFileSync(file, "utf8");
+  writeFileSync(file, patchFrontmatter(original, { title: "核盘不等监听" }));
+  expect(svc.readCurrent(first.id).title).toBe("核盘不等监听");
+  expect(calls).toHaveBeenCalledWith("task", "verify");
+  calls.mockClear();
+  expect(svc.read(first.id).title).toBe("核盘不等监听");
+  repo.onWatchDegraded();
+  writeFileSync(file, patchFrontmatter(readFileSync(file, "utf8"), { title: "降级以后外改" }));
+  expect(svc.read(first.id).title).toBe("降级以后外改");
+  expect(calls).not.toHaveBeenCalled();
+});
+
+test("A12 warm detail cannot reuse recovery decisions after an ordinary corrupted local receipt appears or is removed", async () => {
+  const { svc, repo, deps } = setup(undefined, { watched: true });
+  const task = await svc.create(w(), desktop);
+  const calls = vi.spyOn(repo, "snapshotKind");
+  expect(svc.read(task.id).recoveryProblem).toBeUndefined();
+  const directory = deps.files.abs(".huhu/tasks/deletions");
+  mkdirSync(directory, { recursive: true });
+  const receipt = path.join(directory, randomUUID() + ".json");
+  writeFileSync(receipt, "incomplete ordinary receipt");
+  expect(svc.read(task.id).recoveryProblem).toBeTruthy();
+  expect(calls).not.toHaveBeenCalled();
+  rmSync(receipt);
+  expect(svc.read(task.id).recoveryProblem).toBeUndefined();
+  expect(calls).not.toHaveBeenCalled();
+});
+
+test("A12 opaque read generation is retained only for the same watched snapshot and never across verified or degraded reads", async () => {
+  const { svc, repo, deps } = setup(undefined, { watched: true });
+  const first = await svc.create(w({ title: "原任务" }), desktop);
+  repo.invalidatePaths([first.path]);
+  const initial = repo.snapshotKindIfChanged("task");
+  expect(initial.snapshot?.entities.map(({ id }) => id)).toContain(first.id);
+  expect(repo.snapshotKindIfChanged("task", initial.generation)).toEqual({
+    generation: initial.generation,
+    snapshot: undefined,
+  });
+  const file = deps.files.abs(first.path);
+  writeFileSync(file, patchFrontmatter(readFileSync(file, "utf8"), { title: "真实外改" }));
+  expect(svc.readCurrent(first.id).title).toBe("真实外改");
+  const next = repo.snapshotKindIfChanged("task", initial.generation);
+  expect(next.generation).not.toBe(initial.generation);
+  expect(next.snapshot?.entities.find(({ id }) => id === first.id)).toBeDefined();
+  repo.onWatchDegraded();
+  const degraded = repo.snapshotKindIfChanged("task", next.generation);
+  expect(degraded.generation).not.toBe(next.generation);
+  expect(degraded.snapshot).toBeDefined();
+});

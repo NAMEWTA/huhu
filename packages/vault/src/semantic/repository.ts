@@ -37,6 +37,7 @@ const ID_PREFIX: Record<KindName, IdPrefix> = {
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 type ReadModel = {
+  generation: symbol;
   revision: number | undefined;
   dir: string | null;
   documents: Map<string, { version: string; value: Entity | Problem }>;
@@ -175,6 +176,7 @@ export class SemanticRepository {
     }
     const entities = ok.sort((a, b) => a.path.localeCompare(b.path));
     const model = {
+      generation: Symbol(kind),
       revision,
       dir,
       documents,
@@ -200,6 +202,18 @@ export class SemanticRepository {
   snapshotKind(kind: KindName, mode: "read" | "verify") {
     const { entities, problems } = this.scanKind(kind, mode === "verify");
     return { entities: structuredClone(entities), problems: problems.map((problem) => ({ ...problem })) };
+  }
+
+  /** A caller may reuse its own private read projection only for the exact same watched model.
+   *  The token is opaque, in-memory, and never shared with a verified write snapshot. */
+  snapshotKindIfChanged(kind: KindName, previous?: symbol) {
+    const model = this.scanKind(kind);
+    const { generation, entities, problems } = model;
+    const snapshot =
+      previous === generation
+        ? undefined
+        : { entities: structuredClone(entities), problems: problems.map((problem) => ({ ...problem })) };
+    return { generation, snapshot };
   }
 
   list(kind: KindName): Entity[] {
