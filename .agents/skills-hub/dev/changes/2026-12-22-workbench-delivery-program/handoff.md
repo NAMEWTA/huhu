@@ -1,5 +1,42 @@
 # 工作台云端交接
 
+## 2026-12-24 15:43 UTC+8 · 试整合门禁、同机性能首败与并行可做切片
+
+**只进行本地开发/定向试验，原39票未全部通过；第一次正式main推送仍未发生。** `main`/`origin/main` 仍 `3e0fc410d63664f1816c470ad691428bcbeb3a23`。A12/A13 原远端引用均未动。继续使用下方本Dot一次性独占低资源预算，原产品质量、安全与验收指标不变。现只有一个检出；执行者隔离源码草稿，无共享重负载或额外 Git worktree。两次产品/复盘主线推送、复盘、临时清理和归档条件尚未开始。
+
+### 本地试整合与同一产品提交证据
+
+试整合 `qa/workbench-delivery-w12` 从整合线 `e000c985a65aa716e15a0f7e84074358197d9247` 建立，各双亲合并如下（非正式整合、未入main；以后按叶→直接父、QA→整合逐级证明终提交祖先关系）：
+
+| 试合并 | 第一父 | 第二父 |
+|---|---|---|
+| A01 `54a3ed90213eec296be8fda2656f0481c6268d6d` | `e000c985a65aa716e15a0f7e84074358197d9247` | `cca6d6622de8b5a66d3e59697a574cbac15883c3` |
+| A12 `25b78a90f22e9ad97331ddd868e555592ae44978` | `54a3ed90213eec296be8fda2656f0481c6268d6d` | `c258ce4d48329fba5a859820fcdf5ae0b1bd6cd3` |
+| A13 `2e60d9a287284911a1d8a79b2073083ad482a3bd` | `25b78a90f22e9ad97331ddd868e555592ae44978` | `25ec8e1f2614dae8003ea1c14f20cfa98a10bbd4` |
+| A13追加 `e524d4f1f97eba45158765192f891f4efac09b55` | 本地格式修复 `b0008ffead5f8dd9478004976c581423ab34cce8` | `69052b54cf0422245abba9e10ecc26725d48cc9b` |
+| U01 `84d403c9a2bbec54db7f2d659a0e8b6a3fc4fb92` | `e524d4f1f97eba45158765192f891f4efac09b55` | `231ef63aa28e7a377b6cdc3c8fbe47b79fd80131` |
+
+组合首败真实复验：A13两原生button采用既有共享控件、logout 38/38；格式仅9处本地源码，不改vendor；原整合 evidence structure 704 pairs、format、knip、vendor字节、build 全过。U01同一client真实EventStream/Provider组件新四例（浏览器/桌面endpoint×真实epoch/policy frame，合成HTTP/WS注入，不伪称OSI网络/原生E2E），正常同epoch重连仍保图谱、旧读不abort，真正来源边界必须关闭清筛选/取消旧读，工作区非图谱选择保持。tests-only `204a188d0dda2e20280dccf0daa3874e5669ef4c` 四例精确在graph未清处失败；独审产品 `ffaf7c75142f4d7bd91a3ea89cc59c4de32d33d2` 后同一组合 `keepalive-business` 66/66、`workbench-motion` 82/82、`commit-graph-selection` 6/6，总154/154。该运行30.02s，最低可用内存7.974GiB/卷16.257GiB。原远端离线占位包含在82例，图谱的特殊gap/closing与324px真实九点仍须直接实证。
+
+**同一 `ffaf7c751` 实际全原始本地门禁**：`pnpm lint` exit0/15.03s、`pnpm format:check` exit0/2285文件/3.00s、`pnpm knip` exit0/9.00s、`pnpm typecheck` 原脚本vendor types+26 workspace、并发1，exit0/678.37s（最低可用5.297GiB）、`node scripts/ok-patches.mjs --check-vendor-directories` exit0/3.04s、`pnpm build` exit0/30.03s（最低6.305GiB、卷16.274GiB），每个桌面CSS chunk A/B/C均0。build-info 版本0.0.23、commit完整ffaf7c751，git干净。Vite静导/动导重复告警保留，属于A14；不是A24全量单测/真实平台/安装器证据。
+
+### A01/A12 E2 同机真实新侧（非终版）
+
+固定同一原旧端 `81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1`、新 QA `ffaf7c751`，11个校准driver文件逐项SHA256完全一致、同机器同资源口径，旧端原始取证未覆盖。6个阶段新侧ID：`qa-index-20261224T074154259Z-05e8cea5` 51过；`qa-dispatcher-20261224T074157229Z-80ab642d` 3过/1失/251未到；`qa-package-20261224T074203467Z-59b7e74f` 准备/导入/取消各1成功（旧同步取消不适用）；`qa-reads-20261224T074212505Z-c1e2dcda` 75过；`qa-restricted-20261224T074224539Z-7eb5b37c` 11过/1失/188未到；`qa-watch-20261224T074233557Z-17bc7a82` 11过，2000真实外改全回读、无丢/重复。原报告与NDJSON保留在原性能驱动运行目录。
+
+两首败均在第3次外部调用 `audit-did-not-advance`：dispatcher 首个hot rare、restricted零可见notes denied第2次。独审核对旧 `GatewayAudit` 500物理/逻辑窗，新A10保持500逻辑、磁盘追加至625再完整原子压缩；旧探针硬要求磁盘=逻辑，仅500→501时首败。此不是当前已证明漏写/安全回归；但余档/撤权未到，禁止记通过。校准方案必须同一新版探针双端复跑，核真实每调用追加一条或仅按明确阈值完整尾窗重写、逻辑精确500、磁盘≤625、顺序/哈希及原权限/结果断言，保留旧/新首败原件。
+
+实际性能仍未达到预定 M2：`notes.read` 热p95旧5.07→新5.48ms，`tasks.read`旧477.93→新31.19ms仍>15；watch单次最长卡顿旧958.39→新1762.54ms（M2<50），新同一合成2k输入全事件1847.78ms/可搜2340.29ms，不能因回读成功计为性能通过。64MiB导入单样本旧156.81→新411.94ms，不据单样本做最终结论，需复验。已优先分派实际索引/watcher热路径定位，不降指标、不丢变更/墓碑或缩小语料。E1/E3、浏览器长文及SFTP仍缺实际宿主，A12未完成。
+
+### 仍可独立推进的候选（未验/未合）
+
+- A14 真实双薄入口/共享投影候选（原base `e524d4f1f`，tests SHA `1f011510…`，产品 `b5239d46…`，独立复审后 correction `9b2569c6…`）。独审阻断原包目录互覆盖、归档路径/类型/链接真值、旧index正式E2E/探针；修正候选隔离服务端Web输出、保原native图请求、严格tar inventory，以真实Vite emitted graph/worker/包检查复验。未实跑、不签A14。主控另独占真实10插件及system按需元数据/模块/设置/卡片/长期连接，保持命令状态及真实流源边界；实际动态源码草稿未提交/未验，不以字面import或手写graph冒充。
+- A15 `ece2a14ff` 的主题纯切片已原实跑；新增相邻同选择器重复首败定位：A15 `a862ef619` 去掉旧逗号选择器的 h2 项后把 `.shell-habit-row` 从精确2变3，原checker基线不变。可安全拼接紧邻同层同selector有序声明，无中间规则；需原门禁红绿，不能扩大基线。Mono已有精确锁定/OFL许可真实字体，相关候选仍未验，暂让位A12性能首败。
+- A16 仅独立CSS纯分解（A15原base `ece2a14ff`，tests `08320ebe…` / product `62441fcf…`，独立静态批准）：18 shell+22共享叶最大320LF，502+175有序AST、4142逻辑selector和27活重复同源等价、layer guard严守原两入口和vendor/OK；不删任何未经渲染核实的重复/死类，须承接上面的A15重复实际修复。两个既有Homecli/SSH workbench CSS漏标准层首行的header-only候选已独立生成。1920外缘滚动独立真实Playwright候选编写中；所有CSS/build/真实浏览器与分波门禁仍开，不签A16/W3。
+
+目标宿主：Dot 原生AF_UNIX权限、真实IPv6请求超时、官方浏览器CDN403均未解除，不能用静态/组件替代真实E2E。原主线CI `51491770135` 首败，不代表当前候选。真实GH CLI还不可用，普通非发行QA候选只在授权（及真实runner资源合格或用户另行授权本批临时例外）后取证；普通ci没有三桌面安装器/A01全量及真实资源门槛，须补足同SHA非发布验证。严禁发行工作流、标签、版本变更、部署。原 `reproduction/` 保留。
+
+
 ## 2026-12-24 15:16 UTC+8 · 本地可执行门禁持续推进
 
 本机仍采用下方用户一次性授权的低资源准入；所有 Git工作仅此唯一检出。原远端 main/A12/A13 refs 未推送；仅本地新分支及合并关系。**本批未全部完成，不能进入第一次主线推送。**

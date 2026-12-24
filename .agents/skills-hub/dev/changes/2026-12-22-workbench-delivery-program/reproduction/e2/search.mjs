@@ -64,23 +64,65 @@ export function checkMembership(guard,docs,expected) {
   return {visible:actual.length,excluded:docs.length-actual.length,memberHash:digest(actual)};
 }
 
-// Keep immutable disk snapshots. Comparing the tail alone would not detect
-// a dropped append after entry 500. Every call here evicts a known seed or grows the window.
+// Preserve the 500-record logical window and verify every physical write.
+// A10 changes immediate 500-row compaction to an append window of 625 rows;
+// both product revisions use the identical logical audit and privacy checks.
 export function auditWindow(audit,file,seeds) {
-  const disk=()=>readFileSync(file,'utf8').trimEnd().split('\n').filter(Boolean).map(row=>JSON.parse(row));
-  let previous=disk(), calls=0;
+  const window=500, batched=625;
+  const disk=()=>{
+    const text=readFileSync(file,'utf8');
+    requireThat(text.endsWith('\n'),'audit-incomplete-line');
+    const lines=text.slice(0,-1).split('\n');
+    requireThat(lines.length<=batched && lines.every(Boolean),'audit-physical-count-or-line');
+    return {text, rows:lines.map(line=>JSON.parse(line))};
+  };
+  const serialize=rows=>rows.map(row=>JSON.stringify(row)+'\n').join('');
+  let previousDisk=disk(), previous=previousDisk.rows, calls=0, limit, compactions=0;
   requireThat(isDeepStrictEqual(previous,seeds) && isDeepStrictEqual(audit.list(),previous),'audit-seeds');
   return (code,caller='cli',capability='vault.search')=>{
     const rows=audit.list(), persisted=disk(), last=rows.at(-1);
-    const first=Math.max(0,seeds.length+(++calls)-500);
-    requireThat(first<=seeds.length && rows.length===Math.min(500,seeds.length+calls) &&
-      isDeepStrictEqual(rows,persisted) && isDeepStrictEqual(rows.slice(0,-1),previous.slice(-499)) &&
-      isDeepStrictEqual(rows.slice(0,seeds.length-first),seeds.slice(first)) &&
+    const first=Math.max(0,seeds.length+(++calls)-window);
+    const sameLogical=isDeepStrictEqual(rows,persisted.rows.slice(-window));
+    const advances=isDeepStrictEqual(rows.slice(0,-1),previous.slice(-(window-1)));
+    const retainedSeeds=first<=seeds.length &&
+      isDeepStrictEqual(rows.slice(0,seeds.length-first),seeds.slice(first));
+    // These synthetic Dispatcher calls emit only ordinary metadata, not MCP
+    // operation details, user inputs, request bodies, results or credentials.
+    const validLast=last && isDeepStrictEqual(Object.keys(last).sort(),['at','capability','code','entry','ms']) &&
       last.entry===caller && last.capability===capability && last.code===code &&
-      Number.isFinite(last.ms) && Number.isFinite(Date.parse(last.at)),'audit-did-not-advance');
-    previous=persisted;
+      Number.isFinite(last.ms) && last.ms>=0 && typeof last.at==='string' && Number.isFinite(Date.parse(last.at));
+    if (!(rows.length===Math.min(window,seeds.length+calls) && sameLogical && advances && retainedSeeds && validLast)) {
+      detail('audit-window-mismatch',{auditCall:calls,logicalCount:rows.length,physicalCount:persisted.rows.length,
+        previousPhysicalCount:previousDisk.rows.length,sameLogical,advances,retainedSeeds,validLast:!!validLast});
+      requireThat(false,'audit-did-not-advance');
+    }
+    // Freeze the actual retention policy at its first overflow; do not accept
+    // arbitrary shrinkage, alternate policies, or extra/missing appended rows.
+    // A10 acceptance additionally requires the batched policy on its candidate.
+    const firstOverflow=limit===undefined && previousDisk.rows.length===window;
+    if (firstOverflow) {
+      requireThat(persisted.rows.length===window || persisted.rows.length===window+1,'audit-first-overflow');
+      limit=persisted.rows.length===window?window:batched;
+    }
+    const compact=previousDisk.rows.length>=(limit??window);
+    const physicalExpected=compact?rows:[...previousDisk.rows,last];
+    const expectedText=compact?serialize(rows):previousDisk.text+JSON.stringify(last)+'\n';
+    const exactPhysical=isDeepStrictEqual(persisted.rows,physicalExpected) && persisted.text===expectedText;
+    if (!exactPhysical || persisted.rows.length>(limit??window)) {
+      detail('audit-physical-mismatch',{auditCall:calls,logicalCount:rows.length,physicalCount:persisted.rows.length,
+        previousPhysicalCount:previousDisk.rows.length,expectedCount:physicalExpected.length,
+        physicalLimit:limit??window,compact,exactPhysical});
+      requireThat(false,'audit-physical-did-not-advance');
+    }
+    if (compact) compactions++;
+    const beforePhysicalSha256=hash(previousDisk.text), beforeWindowHash=digest(previous);
+    previousDisk=persisted;
+    previous=persisted.rows.slice(-window);
     return {auditCount:rows.length,code,auditCall:calls,evictedSeeds:first,remainingSeeds:seeds.length-first,
-      windowHash:digest(persisted),advanced:true};
+      windowHash:digest(previous),advanced:true,beforeWindowHash,beforePhysicalSha256,
+      physicalCount:persisted.rows.length,physicalSha256:hash(persisted.text),
+      physicalPolicy:limit===undefined?'before-first-overflow':limit===window?'compact-500':'compact-625',
+      physicalWrite:compact?'compact':'append',compactions};
   };
 }
 
