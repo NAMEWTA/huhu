@@ -1054,10 +1054,10 @@ it("keeps the original Mail draft when a later global exit participant waits and
   const unregister = registerExitParticipant(later);
   try {
     let pending!: Promise<boolean>;
-    await act(() => {
+    await act(async () => {
       pending = checkExitParticipants(localExitRequest("vault"));
+      await vi.waitFor(() => expect(later).toHaveBeenCalledOnce());
     });
-    await waitFor(() => expect(later).toHaveBeenCalledOnce());
     const first = mail.storedDraft()!;
     expect(first.subject).toBe("原离场保存的主题");
     await waitFor(() => expect(composerButton("保存草稿")?.disabled).toBe(true));
