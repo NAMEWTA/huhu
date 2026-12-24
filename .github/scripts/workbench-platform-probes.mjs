@@ -1,21 +1,28 @@
-// One explicitly authorized non-release QA ref. Never qualifies final acceptance.
+// Explicitly authorized non-release QA refs. Never qualify final acceptance.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { platformResources, reason as resourceReason, samplePlatformResources } from "./workbench-admission.mjs";
 
-const source = "619869305d915367dc2c1cf361bfcbd86b486d09";
-const qaOrigin = "a928b25fec3c32bae2b28f41d817ac585f369864";
-const qaRef = "refs/heads/qa/workbench-delivery-w12-platform-probes";
-const win = process.platform === "win32";
 const e = process.env;
+const a04Ref = "refs/heads/qa/workbench-delivery-a04-native";
+const a04Native = e.GITHUB_REF === a04Ref;
+// Replace only this sentinel with the exact validated product source SHA before
+// making the one workflow-only candidate commit. A sentinel cannot pass admission.
+const a04Source = "523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c";
+const source = a04Native ? a04Source : "619869305d915367dc2c1cf361bfcbd86b486d09";
+const qaOrigin = "a928b25fec3c32bae2b28f41d817ac585f369864";
+const qaRef = a04Native ? a04Ref : "refs/heads/qa/workbench-delivery-w12-platform-probes";
+const win = process.platform === "win32";
 const guardError = (message) => Object.assign(new Error(message), { admissionReason: message });
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", timeout: 15_000 }).trim();
 let reportDir;
 let publicDir;
 const report = {
-  purpose: "targeted native platform probes, not full verification",
+  purpose: a04Native
+    ? "targeted A04 Windows native probes, not final acceptance"
+    : "targeted native platform probes, not full verification",
   source,
   candidate: e.GITHUB_SHA,
   run: e.GITHUB_RUN_ID,
@@ -34,13 +41,17 @@ const report = {
   },
   stages: [],
 };
-const allowed = new Set([
-  ".github/workflows/ci.yml",
-  ".github/scripts/workbench-admission.mjs",
-  ".github/scripts/workbench-platform-probes.mjs",
-  ".github/scripts/workbench-owned-command.ps1",
-  ".github/scripts/workbench-owned-command.py",
-]);
+const allowed = new Set(
+  a04Native
+    ? [".github/workflows/ci.yml", ".github/scripts/workbench-platform-probes.mjs"]
+    : [
+        ".github/workflows/ci.yml",
+        ".github/scripts/workbench-admission.mjs",
+        ".github/scripts/workbench-platform-probes.mjs",
+        ".github/scripts/workbench-owned-command.ps1",
+        ".github/scripts/workbench-owned-command.py",
+      ],
+);
 const gitPaths = (...args) =>
   execFileSync("git", ["diff", "--name-only", "--no-renames", "-z", ...args], {
     encoding: "utf8",
@@ -50,6 +61,21 @@ const gitPaths = (...args) =>
     .filter(Boolean);
 
 function verifyQaChain() {
+  if (a04Native) {
+    // No self-referential hash: the only candidate commit must have exactly the
+    // pinned product source as its sole parent and change both approved paths.
+    // A later repair must use a separately pinned/authorized new candidate.
+    if (!/^[a-f0-9]{40}$/.test(source) || git("show", "-s", "--format=%P", "HEAD") !== source)
+      throw guardError("exact A04 candidate/source single-parent relation unverified");
+    const changes = gitPaths(source, "HEAD");
+    if (changes.length !== allowed.size || changes.some((name) => !allowed.has(name)))
+      throw guardError("A04 candidate diff is not the two approved workflow paths");
+    report.qaChain = [e.GITHUB_SHA];
+    report.qaOrigin = e.GITHUB_SHA;
+    report.firstParent = source;
+    report.workflowOnlyPaths = changes;
+    return;
+  }
   // First parent is a linear sequence of the original authorized QA commit and
   // repairs; even a product change later reverted is outside this scope.
   const firstParents = git("rev-list", "--first-parent", "HEAD").split("\n");
@@ -76,6 +102,7 @@ function validate() {
     e.GITHUB_ACTIONS !== "true" ||
     e.GITHUB_EVENT_NAME !== "push" ||
     e.GITHUB_REF !== qaRef ||
+    (a04Native && !win) ||
     e.GITHUB_REPOSITORY?.toLowerCase() !== "namewta/huhu" ||
     e.RUNNER_ENVIRONMENT !== "github-hosted" ||
     process.arch !== "x64" ||
@@ -99,7 +126,8 @@ function validate() {
 }
 function prepareReportDirectory(mode) {
   const root = fs.realpathSync.native(e.RUNNER_TEMP);
-  const own = path.join(root, `huhu-platform-probes-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
+  const prefix = a04Native ? "huhu-a04-native" : "huhu-platform-probes";
+  const own = path.join(root, `${prefix}-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
   const publicPath = path.join(own, "public");
   if (mode === "--preflight") {
     // Exclusive per-run/attempt creation: never inherit stale evidence or follow a link.
@@ -150,6 +178,37 @@ function admission(label) {
   if (!sample.qualified) throw guardError("real initial resource floor not established");
   return sample;
 }
+const mailNativeFile = "tests/e2e/workflows/mail.spec.ts";
+const mailNativeTitles = [
+  "邮件分栏等待写权限，离开模块等两笔保存且迟到设置读取不覆盖宽度",
+  "邮件草稿保存失败时保留工作区，重试后可切换并继续编辑原草稿",
+];
+function a04Witnesses() {
+  const lines = fs.readFileSync(mailNativeFile, "utf8").split(/\r?\n/);
+  return mailNativeTitles.map((name) => {
+    const prefix = "test(" + JSON.stringify(name) + ",";
+    const matches = lines.flatMap((line, index) => (line.trimStart().startsWith(prefix) ? [index + 1] : []));
+    if (matches.length !== 1) throw guardError("A04 exact title-to-source-location mapping is not unique");
+    return { file: "workflows/mail.spec.ts", name, line: matches[0] };
+  });
+}
+function a04MailFiles() {
+  const files = execFileSync("git", ["ls-files", "-z", "plugins/mail"], {
+    encoding: "utf8",
+    timeout: 15_000,
+  })
+    .split("\0")
+    .filter((name) => /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(name))
+    .sort();
+  if (
+    files.length !== 24 ||
+    !["ai-selection-engine", "ai-settings-engine", "tool-exposure"].every((name) =>
+      files.includes("plugins/mail/test/" + name + ".test.ts"),
+    )
+  )
+    throw guardError("A04 pinned Mail test source inventory differs from the 24 original files");
+  return files;
+}
 function makeStages() {
   const stages = [];
   function unit(name, file) {
@@ -180,6 +239,69 @@ function makeStages() {
       seconds: 25 * 60,
       args: ["exec", "playwright", "install", "chromium"],
     });
+    if (a04Native) {
+      const witnesses = a04Witnesses();
+      const files = a04MailFiles();
+      function native(name, selectors, seconds, expected) {
+        stages.push({
+          name,
+          after: ["build", "chromium"],
+          seconds,
+          args: ["e2e", ...selectors, "--workers=1", "--reporter=list,json"],
+          report: "playwright",
+          expected,
+          env: { PLAYWRIGHT_JSON_OUTPUT_FILE: path.join(reportDir, name + ".json") },
+        });
+      }
+      // Native positional locations are safer than passing Chinese titles or
+      // regex metacharacters through the fixed Windows cmd-token guard. The
+      // original JSON must independently confirm both exact titles and lines.
+      native(
+        "a04-native-witnesses",
+        witnesses.map(({ line }) => mailNativeFile + ":" + line),
+        10 * 60,
+        {
+          file: "workflows/mail.spec.ts",
+          count: 2,
+          witnesses,
+          originalCount: 24,
+          notSelectedByDesign: 22,
+        },
+      );
+      native("a04-native-mail-full", [mailNativeFile], 75 * 60, {
+        file: "workflows/mail.spec.ts",
+        count: 24,
+        witnesses,
+        originalCount: 24,
+        notSelectedByDesign: 0,
+      });
+      stages.push({
+        name: "a04-mail-project-full",
+        after: ["install"],
+        seconds: 45 * 60,
+        args: [
+          "exec",
+          "vitest",
+          "run",
+          "--project",
+          "@huhu/plugin-mail",
+          "--maxWorkers=1",
+          "--minWorkers=1",
+          "--reporter=default",
+          "--reporter=json",
+          "--outputFile.json=" + path.join(reportDir, "a04-mail-project-full.json").replaceAll("\\", "/"),
+        ],
+        report: "vitest",
+        expected: { files, notSelectedByDesign: 0 },
+      });
+      native("a04-native-session-flush-full", ["tests/e2e/knowledge/session-flush.spec.ts"], 65 * 60, {
+        file: "knowledge/session-flush.spec.ts",
+        count: 35,
+        originalCount: 35,
+        notSelectedByDesign: 0,
+      });
+      return stages;
+    }
     stages.push({
       name: "mail-native-a04",
       after: ["build", "chromium"],
@@ -251,8 +373,48 @@ function summarizeTests(stage) {
     for (const suite of value.suites ?? []) collect(suite);
   }
   if (cases.length !== result.total) throw guardError("per-test case count differs from original summary");
-  fs.writeFileSync(path.join(publicDir, stage.name + "-cases.json"), JSON.stringify({ result, cases }, null, 2) + "\n");
-  return result;
+  let coverage;
+  if (stage.expected) {
+    const expected = stage.expected;
+    const normalized = (name) => name.replaceAll("\\", "/");
+    if (expected.files) {
+      const files = [
+        ...new Set((value.testResults ?? []).map((file) => normalized(path.relative(process.cwd(), file.name)))),
+      ].sort();
+      coverage = {
+        expectedFiles: expected.files,
+        actualFiles: files,
+        actualCaseCount: result.total,
+        notSelectedByDesign: expected.notSelectedByDesign,
+        verified:
+          files.length === expected.files.length && files.every((name, index) => name === expected.files[index]),
+      };
+    } else {
+      const witnessesMatch = (expected.witnesses ?? []).every(
+        (witness) =>
+          cases.filter(
+            (item) =>
+              normalized(item.file) === witness.file && item.name === witness.name && item.line === witness.line,
+          ).length === 1,
+      );
+      coverage = {
+        expectedCount: expected.count,
+        originalCount: expected.originalCount,
+        actualCaseCount: result.total,
+        notSelectedByDesign: expected.notSelectedByDesign,
+        witnesses: expected.witnesses ?? [],
+        verified:
+          result.total === expected.count &&
+          cases.every((item) => normalized(item.file) === expected.file) &&
+          witnessesMatch,
+      };
+    }
+  }
+  fs.writeFileSync(
+    path.join(publicDir, stage.name + "-cases.json"),
+    JSON.stringify({ result, cases, ...(coverage && { coverage }) }, null, 2) + "\n",
+  );
+  return coverage ? { ...result, coverage } : result;
 }
 let hardStopped = false;
 let stopCurrent;
@@ -520,10 +682,17 @@ async function runStage(stage) {
         record.tests = summarizeTests(stage);
         if (
           record.status === "passed" &&
-          (!record.tests.passed || record.tests.failed || record.tests.skipped || record.tests.todo)
+          (!record.tests.passed ||
+            record.tests.failed ||
+            record.tests.skipped ||
+            record.tests.todo ||
+            record.tests.coverage?.verified === false)
         ) {
           record.status = "incomplete";
-          record.reason = "original test report contains skipped, failed, todo or zero passed";
+          record.reason =
+            record.tests.coverage?.verified === false
+              ? "A04 original report does not establish the exact requested case/file selection"
+              : "original test report contains skipped, failed, todo or zero passed";
         }
       } catch {
         if (record.status === "passed") record.status = "incomplete";
