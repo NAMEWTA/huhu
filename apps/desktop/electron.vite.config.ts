@@ -2,6 +2,15 @@ import { builtinPluginMeta } from "../../packages/contracts/src/builtin-plugin-m
 import { defineConfig } from "electron-vite";
 import { resolve } from "node:path";
 import { workbenchViteOptions } from "../../scripts/workbench-vite-options.js";
+import { rendererGraphOptions } from "../../scripts/renderer-graph-plugin.js";
+import { rendererFirstPaint } from "../../scripts/renderer-first-paint.js";
+
+const workspaceRoot = resolve(import.meta.dirname, "../..");
+const appRoot = resolve(workspaceRoot, "apps");
+const desktopRoot = resolve(appRoot, "desktop");
+const shared = workbenchViteOptions(workspaceRoot);
+const graph = rendererGraphOptions(workspaceRoot, "dual");
+const desktopEntry = resolve(desktopRoot, "src/renderer/desktop.html");
 
 export default defineConfig({
   main: {
@@ -52,16 +61,48 @@ export default defineConfig({
     },
   },
   renderer: {
-    ...workbenchViteOptions(resolve(import.meta.dirname, "../..")),
-    root: "src/renderer",
+    ...shared,
+    root: resolve(desktopRoot, "src/renderer"),
+    base: "/",
+    publicDir: false,
+    plugins: [
+      ...(shared.plugins ?? []),
+      rendererFirstPaint(workspaceRoot),
+      graph.plugin,
+      {
+        name: "huhu-dual-renderer-build",
+        enforce: "post",
+        config(config, { command }) {
+          if (command !== "build") return;
+          // electron-vite's pre preset selects the desktop root, ./ base and Chromium-only target.
+          // This production graph must instead be valid for both desktop and browser.
+          config.root = appRoot;
+          config.base = "/";
+          config.envPrefix = "VITE_";
+          config.envDir = appRoot;
+          const build = (config.build ??= {});
+          build.outDir = resolve(desktopRoot, "out/renderer-graph");
+          build.emptyOutDir = true;
+          build.target = "baseline-widely-available";
+          build.modulePreload = { polyfill: true };
+          const output = {
+            ...(build.rolldownOptions ?? build.rollupOptions),
+            input: { desktop: desktopEntry, web: resolve(appRoot, "web/web.html") },
+          };
+          build.rolldownOptions = output;
+          build.rollupOptions = output;
+        },
+      },
+    ],
+    worker: graph.worker,
     build: {
-      outDir: "out/renderer",
+      outDir: "out/renderer-graph",
       minify: true,
       cssMinify: true,
       // electron-vite sets renderer target to Electron's Chromium version, causing Lightning CSS to
       // fold animation-timeline into the animation shorthand, which Chromium 152 rejects.
       cssTarget: ["chrome111", "edge111", "firefox114", "safari16.4"],
-      rollupOptions: { input: "src/renderer/index.html" },
+      rollupOptions: { input: desktopEntry },
     },
   },
 });

@@ -35,9 +35,9 @@ test("Vite 和 electron-vite 从仓库根加载同一套编辑器与本地资源
     if (!web) throw new Error("Web 构建配置未加载");
     await expectSharedOptions(web.config);
     expect(web.config.root).toBe(webRoot);
-    expect(resolve(webRoot, web.config.build!.outDir!)).toBe(resolve(webRoot, "dist"));
-    const webHtml = readFileSync(resolve(webRoot, "index.html"), "utf8");
-    expect(webHtml).toContain('src="/src/main.tsx"');
+    expect(resolve(webRoot, web.config.build!.outDir!)).toBe(resolve(webRoot, "out/renderer-graph"));
+    const webHtml = readFileSync(resolve(webRoot, "web.html"), "utf8");
+    expect(webHtml).toContain('src="./src/main.tsx"');
     expect(webHtml).toContain("@layer theme, tokens, base, vendor, components, shell, modules;");
     expect(webHtml).toMatch(/\bframe-src 'self'(?:;|")/);
     expect(webHtml).toMatch(/\bconnect-src 'self'(?:;|")/);
@@ -46,7 +46,9 @@ test("Vite 和 electron-vite 从仓库根加载同一套编辑器与本地资源
     const electron = await loadElectronConfig(production, resolve(desktopRoot, "electron.vite.config.ts"), desktopRoot);
     if (!electron.config.renderer) throw new Error("桌面渲染构建配置未加载");
     await expectSharedOptions(electron.config.renderer);
-    const desktopHtml = readFileSync(resolve(desktopRoot, electron.config.renderer.root!, "index.html"), "utf8");
+    const desktopHtml = readFileSync(resolve(desktopRoot, "src/renderer/desktop.html"), "utf8");
+    expect(desktopHtml).toContain("<!-- huhu-first-paint -->");
+    expect(webHtml).toContain("<!-- huhu-first-paint -->");
     expect(desktopHtml).toMatch(/\bframe-src huhu-preview:(?:;|")/);
   } finally {
     vi.unstubAllEnvs();

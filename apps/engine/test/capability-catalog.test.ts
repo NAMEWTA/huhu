@@ -1,3 +1,4 @@
+import { fixtureEntry, writeWebFixture } from "../../../packages/kernel/test/fixtures/web-assets.js";
 import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -284,7 +285,7 @@ test("Web 名称目录沿用会话权限，Web Key 撤销后拒绝原 cookie", a
   try {
     mkdirSync(vaultPath);
     mkdirSync(webAssetsDir);
-    writeFileSync(path.join(webAssetsDir, "index.html"), "<!doctype html><title>工作台</title>");
+    writeWebFixture(webAssetsDir, fixtureEntry("工作台"));
     engine = await boot({ vaultPath, webAssetsDir, create: true });
     const started = await call(engine, "host.configure", { enabled: true, bind: "127.0.0.1", port: 0 });
     if (!started.ok) throw new Error(started.error.message);

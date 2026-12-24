@@ -49,9 +49,13 @@ function copyAssets(root: string, outputDir: string): void {
   }
 }
 
-export function createPdfjsViewerAssetsPlugin(workspaceRoot: string): Plugin {
+export function pdfjsViewerAssetRoot(workspaceRoot: string): string {
   const require = createRequire(resolve(workspaceRoot, "plugins/notes/package.json"));
-  const root = dirname(require.resolve("pdfjs-dist/package.json"));
+  return dirname(require.resolve("pdfjs-dist/package.json"));
+}
+
+export function createPdfjsViewerAssetsPlugin(workspaceRoot: string): Plugin {
+  const root = pdfjsViewerAssetRoot(workspaceRoot);
   return {
     name: "pdfjs-viewer-assets",
     configureServer(server) {

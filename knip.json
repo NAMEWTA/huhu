@@ -14,6 +14,7 @@
     ".": {
       "entry": [
         "scripts/*.mjs",
+        "scripts/renderer-projection.d.mts",
         "skills/*/assets/**/*.mjs",
         "tests/fixtures/*.cjs",
         "tests/fixtures/automation-action/extension/main.mjs",

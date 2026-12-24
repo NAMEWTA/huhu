@@ -20,7 +20,7 @@ const { installWindowChrome, nativeTitleOptions } = await import("../src/main/wi
 
 const light = THEMES[DEFAULT_THEME].modes.light.core;
 const dark = THEMES[DEFAULT_THEME].modes.dark.core;
-const rendererAddress = "http://127.0.0.1:5173/index.html";
+const rendererAddress = "http://127.0.0.1:5173/desktop.html";
 const colorsOf = ({ sidebar, text, bg }: typeof light) => ({ background: sidebar, foreground: text, canvas: bg });
 
 function fakeWindow() {

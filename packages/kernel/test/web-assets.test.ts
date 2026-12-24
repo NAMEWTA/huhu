@@ -2,16 +2,16 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { webAssets } from "../src/server/web-assets.js";
+import { fixtureEntry, writeWebFixture, writeWebManifest } from "./fixtures/web-assets.js";
+import { webAssets, webEntryAssetsAvailable } from "../src/server/web-assets.js";
 import { WebListener } from "../src/server/web-listener.js";
 
 test("构建资源使用正确 MIME，业务深链返回入口，缺失资源保留失败状态", async () => {
   const fixture = mkdtempSync(path.join(tmpdir(), "huhu-web-assets-"));
   const root = path.join(fixture, "renderer");
   mkdirSync(path.join(root, "assets"), { recursive: true });
-  const index = '<!doctype html><script type="module" src="/assets/main.js"></script>';
-  writeFileSync(path.join(root, "index.html"), index);
-  writeFileSync(path.join(root, "assets/main.js"), "export const loaded = true;");
+  const index = fixtureEntry();
+  writeWebFixture(root, index);
   writeFileSync(path.join(root, "assets/main.css"), "body { margin: 0; }");
   for (const language of ["en", "zh"]) {
     const directory = path.join(root, "api", "local-emoji", language);
@@ -21,13 +21,25 @@ test("构建资源使用正确 MIME，业务深链返回入口，缺失资源保
   }
   for (const file of ["rich-CU6Ce9FY.js", "index-BG3rBmJF.css"])
     writeFileSync(path.join(root, "assets", file), "/* hashed build asset */");
+  const listed = [
+    "web.html",
+    "appearance-init.js",
+    "assets/main.js",
+    "assets/main.css",
+    "assets/rich-CU6Ce9FY.js",
+    "assets/index-BG3rBmJF.css",
+    ...["en", "zh"].flatMap((lang) => ["data", "messages"].map((name) => `api/local-emoji/${lang}/${name}.json`)),
+  ];
+  writeWebManifest(root, listed);
+  writeFileSync(path.join(root, "assets/unlisted.js"), "export {};");
+  expect(webEntryAssetsAvailable(root)).toBe(true);
   const web = new WebListener(webAssets(root));
 
   try {
     const active = await web.start({ mode: "local", port: 0 });
     if (active.state !== "running") throw new Error("Web listener did not start");
     const base = `http://127.0.0.1:${active.port}`;
-    for (const route of ["/", "/notes/中文.md", "/tasks/task-abc"]) {
+    for (const route of ["/", "/web.html", "/notes/中文.md", "/tasks/task-abc"]) {
       const response = await fetch(base + route);
       expect(response.status).toBe(200);
       expect(response.headers.get("content-type")).toMatch(/^text\/html\b/);
@@ -66,6 +78,10 @@ test("构建资源使用正确 MIME，业务深链返回入口，缺失资源保
     }
     for (const route of [
       "/assets/missing.js",
+      "/assets/unlisted.js",
+      "/index.html",
+      "/desktop.html",
+      "/renderer-assets.json",
       "/assets/missing.css",
       "/api/local-emoji/zh/missing.json",
       "/api/v1/bootstrap",
@@ -76,7 +92,11 @@ test("构建资源使用正确 MIME，业务深链返回入口，缺失资源保
     ]) {
       expect((await fetch(base + route)).status).toBe(404);
     }
-    rmSync(path.join(root, "index.html"));
+    for (const method of ["GET", "HEAD"])
+      expect((await fetch(base + "/assets/unlisted.js", { method })).status).toBe(404);
+    rmSync(path.join(root, "assets/rich-CU6Ce9FY.js"));
+    expect((await fetch(base + "/assets/rich-CU6Ce9FY.js")).status).toBe(404);
+    rmSync(path.join(root, "web.html"));
     expect((await fetch(`${base}/notes/中文.md`)).status).toBe(503);
   } finally {
     await web.stop();

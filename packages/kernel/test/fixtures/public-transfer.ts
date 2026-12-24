@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { fixtureEntry, writeWebFixture } from "./web-assets.js";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { endpointRootBinding, Vault } from "@huhu/vault";
@@ -18,7 +19,7 @@ export async function publicTransferFixture(ttlMs?: number) {
   const stagingRoot = path.join(root, "staging");
   const vaultRoot = path.join(root, "vault");
   for (const directory of [assetRoot, stagingRoot, vaultRoot]) mkdirSync(directory);
-  writeFileSync(path.join(assetRoot, "index.html"), "<!doctype html><title>Transfer fixture</title>");
+  writeWebFixture(assetRoot, fixtureEntry("Transfer fixture"));
   const vault = await Vault.open(vaultRoot, { create: true });
   const vaultInstance = JSON.stringify([vault.id, endpointRootBinding(vault.root)]);
   const handles = new TransferHandles(vaultInstance, ttlMs);

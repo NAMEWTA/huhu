@@ -1,3 +1,4 @@
+import { fixtureEntry, writeWebFixture } from "./fixtures/web-assets.js";
 import { randomUUID } from "node:crypto";
 import {
   existsSync,
@@ -183,7 +184,7 @@ async function setup(entry: Entry, persistSearch = false, readOnly = false) {
   const dispatch = dispatcher();
   const assets = path.join(workspace.path, "assets");
   mkdirSync(assets);
-  writeFileSync(path.join(assets, "index.html"), "test fixture");
+  writeWebFixture(assets, fixtureEntry("test fixture"));
   const host = new PublicHostConfigService(vault, {
     assetRoot: assets,
     handler: (_request, response) => response.end(),

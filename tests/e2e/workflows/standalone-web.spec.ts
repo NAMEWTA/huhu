@@ -61,12 +61,19 @@ test("独立资源与桌面共用工作台", async () => {
         ? path.join(process.resourcesPath, "web")
         : path.resolve(app.getAppPath(), "../web/dist");
       return {
-        web: fs.readFileSync(path.join(web, "index.html"), "utf8"),
-        desktop: fs.readFileSync(path.join(app.getAppPath(), "out", "renderer", "index.html"), "utf8"),
+        web: fs.readFileSync(path.join(web, "web.html"), "utf8"),
+        desktop: fs.readFileSync(path.join(app.getAppPath(), "out", "renderer", "desktop.html"), "utf8"),
       };
     });
     expect(entries.web).not.toBe(entries.desktop);
-    const entry = entries.web.match(/<script\b[^>]*\bsrc="([^"]+)"/u)?.[1];
+    expect(entries.web).toContain("frame-src 'self'");
+    expect(entries.desktop).toContain("frame-src huhu-preview:");
+    expect(entries.web).toMatch(/<script\b[^>]*\bsrc="\/appearance-init\.js"/u);
+    const firstPaint = await fetch(new URL("/appearance-init.js", origin), { signal: AbortSignal.timeout(10_000) });
+    expect(firstPaint.status).toBe(200);
+    expect(firstPaint.headers.get("content-type")).toMatch(/javascript/u);
+    expect((await firstPaint.arrayBuffer()).byteLength).toBeGreaterThan(0);
+    const entry = entries.web.match(/<script\b(?=[^>]*\btype="module")[^>]*\bsrc="([^"]+)"/u)?.[1];
     expect(entry).toMatch(/^\/assets\/.+\.js$/u);
     for (const route of ["/", link.pathname]) {
       const response = await fetch(new URL(route, origin), { signal: AbortSignal.timeout(10_000) });

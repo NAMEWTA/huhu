@@ -49,6 +49,7 @@ import { EngineSupervisor } from "./engine-supervisor.js";
 import { acknowledgeExitSaveFeedback, readExitSaveFeedback, showExitSaveFeedback } from "./exit-feedback.js";
 import { registerMailAttachmentPicker } from "./mail-attachment-picker.js";
 import { handleVaultMediaRequest } from "./preview-protocol.js";
+import { desktopAssetStore } from "./renderer-assets.js";
 import {
   hardenWindowForPreview,
   previewSchemePrivileges,
@@ -268,7 +269,8 @@ function requestWindowExit(win: BrowserWindow) {
 }
 
 function rendererAddress(): string {
-  return process.env["ELECTRON_RENDERER_URL"] ?? `${APP_ORIGIN}/index.html`;
+  const devOrigin = process.env["ELECTRON_RENDERER_URL"];
+  return devOrigin ? new URL("/desktop.html", devOrigin).href : `${APP_ORIGIN}/desktop.html`;
 }
 
 async function recoverUnresponsiveWindow(win: BrowserWindow): Promise<boolean> {
@@ -440,25 +442,32 @@ if (!gotLock) {
     // macOS 开发模式没有 .app 包，Dock 图标需要手动设置；打包后由 icns 提供
     if (process.platform === "darwin" && !app.isPackaged) app.dock?.setIcon(iconPath);
     const root = path.join(import.meta.dirname, "../renderer");
+    const assets = desktopAssetStore(
+      root,
+      app.isPackaged ? path.join(process.resourcesPath, "web") : undefined,
+      async (file) => {
+        const response = await net.fetch(pathToFileURL(file).href);
+        if (!response.ok) throw new Error("Renderer file unavailable");
+        return new Uint8Array(await response.arrayBuffer());
+      },
+    );
     protocol.handle("huhu-app", async (request) => {
       const url = new URL(request.url);
-      const rel = path.normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, "");
-      const file = path.join(root, rel || "index.html");
-      if (!file.startsWith(root)) return new Response("forbidden", { status: 403 });
-      // 渲染器资源里没有的子资源请求（笔记里的 <img src="docs/attachments/a.png">）→ 当作 Vault 相对路径读取（路径守卫同 HTML 预览）
-      if (!existsSync(file)) {
-        const media = await handleVaultMediaRequest(
-          {
-            url: request.url,
-            method: request.method,
-            accept: request.headers.get("accept"),
-            range: request.headers.get("range"),
-          },
-          current?.path ?? null,
-        );
-        if (media) return media;
-      }
-      return net.fetch(pathToFileURL(file).toString());
+      if (url.protocol !== "huhu-app:" || url.host !== "workbench") return new Response("not found", { status: 404 });
+      const asset = await assets(url.pathname, request.method);
+      if (asset) return asset;
+      // A genuinely unregistered relative media request may refer to the current Vault.
+      // An already-declared asset that is missing never enters this fallback.
+      const media = await handleVaultMediaRequest(
+        {
+          url: request.url,
+          method: request.method,
+          accept: request.headers.get("accept"),
+          range: request.headers.get("range"),
+        },
+        current?.path ?? null,
+      );
+      return media ?? new Response("not found", { status: 404 });
     });
     const broadcast = (state: string) => {
       for (const w of BrowserWindow.getAllWindows()) w.webContents.send("huhu:engineState", state);

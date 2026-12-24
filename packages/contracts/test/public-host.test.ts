@@ -184,6 +184,10 @@ describe("WEB_MODULE_ROUTES", () => {
       "host",
       "access",
       "index.html",
+      "desktop.html",
+      "web.html",
+      "appearance-init.js",
+      "renderer-assets.json",
       "assets",
       "cmaps",
       "standard_fonts",
@@ -213,6 +217,11 @@ describe("WEB_MODULE_ROUTES", () => {
   test("keeps unknown, malformed and protocol paths outside workbench navigation", () => {
     for (const path of [
       "/unknown",
+      "/index.html",
+      "/desktop.html",
+      "/web.html",
+      "/appearance-init.js",
+      "/renderer-assets.json",
       "/api/v1/session",
       "/mcp",
       "/mail/oauth/callback",

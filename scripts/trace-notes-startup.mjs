@@ -1,4 +1,5 @@
 // Diagnostic only. Copy the built app so production startup and the timing benchmark remain untouched.
+import { createHash } from "node:crypto";
 import { _electron as electron } from "@playwright/test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,10 +20,13 @@ try {
   cpSync(output, path.join(root, "out"), { recursive: true });
   symlinkSync(path.resolve(desktop, "node_modules"), path.join(root, "node_modules"), "junction");
   symlinkSync(path.resolve(desktop, "resources"), path.join(root, "resources"), "junction");
-  const html = path.join(root, "out/renderer/index.html");
-  writeFileSync(html, readFileSync(html, "utf8").replace("</head>", '<script src="./cold-trace.js"></script></head>'));
+  const html = path.join(root, "out/renderer/desktop.html");
   writeFileSync(
-    path.join(root, "out/renderer/cold-trace.js"),
+    html,
+    readFileSync(html, "utf8").replace("</head>", '<script src="/assets/cold-trace.js"></script></head>'),
+  );
+  writeFileSync(
+    path.join(root, "out/renderer/assets/cold-trace.js"),
     `
     performance.mark("trace-head");
     const markHome = new MutationObserver(() => {
@@ -33,6 +37,18 @@ try {
     markHome.observe(document.documentElement, { childList: true, subtree: true });
   `,
   );
+  const manifestPath = path.join(root, "out/renderer/renderer-assets.json");
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  for (const file of ["desktop.html", "assets/cold-trace.js"]) {
+    const bytes = readFileSync(path.join(root, "out/renderer", file));
+    manifest.files[file] = {
+      size: bytes.length,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+      shared: false,
+      required: true,
+    };
+  }
+  writeFileSync(manifestPath, JSON.stringify(manifest));
   const metadata = JSON.parse(readFileSync(path.resolve(desktop, "package.json"), "utf8"));
   writeFileSync(path.join(root, "package.json"), JSON.stringify({ ...metadata, main: "./trace-main.mjs" }));
   writeFileSync(

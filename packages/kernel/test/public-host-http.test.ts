@@ -1,3 +1,4 @@
+import { fixtureEntry, writeWebFixture, writeWebManifest } from "./fixtures/web-assets.js";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { type IncomingMessage, type RequestOptions, type ServerResponse } from "node:http";
@@ -37,7 +38,7 @@ import { httpResponse } from "./fixtures/http-response.js";
 import { initializeMcp, mcpRequest, mcpRpc, openMcpSession } from "./fixtures/mcp-http.js";
 
 const proxy = "https://workbench.example";
-const index = '<!doctype html><script type="module" src="/assets/main.js"></script>';
+const index = fixtureEntry();
 const sessionPath = "/api/v1/session";
 const bootstrapPath = "/api/v1/bootstrap";
 const json = /^application\/json\b/;
@@ -58,14 +59,19 @@ async function fixture(
   const assetRoot = path.join(root, "web");
   mkdirSync(vaultRoot);
   mkdirSync(path.join(assetRoot, "assets"), { recursive: true });
-  writeFileSync(path.join(assetRoot, "index.html"), index);
-  writeFileSync(path.join(assetRoot, "assets/main.js"), "export const loaded = true;");
+  writeWebFixture(assetRoot, index);
   for (const lang of ["en", "zh"]) {
     mkdirSync(path.join(assetRoot, "api/local-emoji", lang), { recursive: true });
     for (const name of ["data", "messages"])
       writeFileSync(path.join(assetRoot, "api/local-emoji", lang, `${name}.json`), JSON.stringify({ lang, name }));
   }
 
+  writeWebManifest(assetRoot, [
+    "web.html",
+    "appearance-init.js",
+    "assets/main.js",
+    ...["en", "zh"].flatMap((lang) => ["data", "messages"].map((name) => `api/local-emoji/${lang}/${name}.json`)),
+  ]);
   const vault = await Vault.open(vaultRoot, { create: true });
   const rootIdentity = directoryInstance(vault.root);
   const vaultInstance = rootIdentity ? JSON.stringify([vault.id, ...rootIdentity]) : vault.id;

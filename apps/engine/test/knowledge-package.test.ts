@@ -1,3 +1,4 @@
+import { fixtureEntry, writeWebFixture } from "../../../packages/kernel/test/fixtures/web-assets.js";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,7 +49,7 @@ test(
     const webAssetsDir = path.join(fixture.path, "web");
     mkdirSync(vaultPath);
     mkdirSync(webAssetsDir);
-    writeFileSync(path.join(webAssetsDir, "index.html"), "Huhu");
+    writeWebFixture(webAssetsDir, fixtureEntry("Huhu"));
     for (const source of [granted, other]) writeFileSync(path.join(vaultPath, source.path), source.text);
     const engine = await boot({ vaultPath, webAssetsDir, create: true });
     try {

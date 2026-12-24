@@ -1,5 +1,28 @@
 # 工作台云端交接
 
+## 2026-12-24 16:39 UTC+8 · A12 再优化、真实资源准入、A14 双宿主构建切片
+
+**仍为开发接续点，不是终验。** `main` 与 `origin/main` 仍为 `3e0fc410d63664f1816c470ad691428bcbeb3a23`；远端原 A12 `7004475a1`、A13 `c698df8ca` 未被覆盖。正式两次 main 推送、复盘、清理、审核均未开始。仅临时普通 QA 分支 `qa/workbench-delivery-w12-admission` 推送两个已真实回读的只读资源探针快照；未触发发布、未升版/标签/部署。原 39 票未全通过，以下历史成果仅按实测范围继承。
+
+### 最新 A12/E2（同原基线、同机，不降低门禁）
+
+- 原叶 `78dff74667103cf10e7674f36e5d625e7220d602` 连续五个双亲修复，保留原 `7004475a1` 历史：任务详情 read DTO 严格按实际模型身份，原写入/新鲜读取不缓存；检索原生真实身份核验、请求 partition scope/当前 policy、单请求纯语法去重，无授权或文件内容缓存；Notes 同一 watcher 控制批合并重复工作，不合并外部文件事件或省略授权。
+- 试整合 `685cc2254b0962c97857c5f3f0c174ba29fda74e`（保留 15:43 最新主线交接，实际原整条 E2 四重采样）：75 读、255 dispatcher、200 restricted、11 watch 全业务断言通过；2000 外改均真实全回读，无重复/丢失。旧 `tasks.read` p95 477.93ms → 原首败 31.19ms → 2.51ms（目标≤15，当前此项达）；notes 5.61ms。watch 最大 805.04ms，仍远高于 <50ms。受限检索 0/1/10/50/100% 各 p95 53.8–82.54 / 64–113.58 / 126.67–171.44 / 484.4–580.01 / 831.94–1006.49ms，仍劣于原同机旧侧且未达≤25，不能签收 M2。实际原新版 625 物理审计批压缩与 500 逻辑保留逐项核验，未降审计或权限。诊断专用带观测 build 非验收证据：watch 同步 classify 620.33ms（自身26.39）、index.applyChanges 299.88ms、events.publish 317.47ms；真实2000次回放事件及2004次knowledge.snapshot，不能删真实 replay/auth。索引需另证安全持久分段，不能以 fast-return 掩盖不达门。
+- A12 事件权限首败 tests-only `60089fd74`（32次 empty full snapshot、publication/pending实时读取32保持）；实现 `c2a118c174735237ec5e846cac308bfbac4d8cdb` 只对精确 owner/session缺省且每事件确认无发布代次、无 pending/roots/grants/保护规则的实时状态早返，已发布/损坏/缺凭据/撤回/普通外部真实文件权限完整保留。`knowledge-authorization`、recall、publication、gate 30/30，restricted/supplement/syntax 25/25，kernel+notes typecheck exit0。事件权限分支已双亲合回原A12 `89c1078ecdd26f0e6a6192f793779e1827fd7d8b`，再入本地 QA `05816d8fcbcba7012a918e154e2ce7210ab07424`。最新事件优化还未同E2重测，不可把上述685的性能当新结果。
+- 原 `knowledge-jobs` 2失败在新旧两端同 `NODE_USE_ENV_PROXY=1` 策略真实拒绝，保持原 transport，不用改变代理策略假验。AF_UNIX 真listen EPERM、IPv6真实bind后fetch超时、Chromium下载403依旧，Windows A04 0/10 原生凭据、原四槽/双SSH及安全快返、E1/E3须合格宿主。
+
+### 实际 CI 与用户授权的隔离 Mac
+
+两个普通非发布只读准入运行：[51543396899](https://github.com/NAMEWTA/huhu/actions/runs/51543396899) `cb885b07ce786a125286e9e6d7441433206e92c1` 与 [51545288532](https://github.com/NAMEWTA/huhu/actions/runs/51545288532) `bc47e3e75e3151c6202b4e8a6302146973438254`。三平台资源检查均失败，verify/test-vendor均明确 skipped（无重构建、无发行）；官方 REST 实际日志非估算。第二次修复 Windows 原 `Get-Volume -FilePath` 对 JSON array 类型转换失败，保留精确实际卷路径与顺序核验，Linux 仍拒将可见 cgroup 当完整祖先。第二次实测：Windows 15.995GiB 物理/13.381GiB可用，NTFS 两相关卷 219.712 / 76.628GiB free，0.123% / 70.002% 使用，盘过、20GiB内存不过；Linux 15.614GiB物理/host可用14.276，85.436GiB free、41.145%/6.119% inode，两个可见 memory.max/high 无限但完整 namespace PID1 EACCES，effective未知、不准入；Mac hosted 7GiB物理、free+spec 0.315GiB、44.231GiB free 但86.157%使用（超85%）。本批 Dot 低资源例外和用户指定 Mac 例外不自动扩展给普通 CI；仍待合法宿主资源证实或用户明确例外。修复叶 `14d49d310826c5b7aa34155bc1f629c53dc06791` → admission `bc47e3e75e3151c6202b4e8a6302146973438254` 双亲、再入 QA `46a3daa5291fa6ff50f1932ac253a57ca23ceef4`。远端仅此准入分支，正式两次 main 推送皆未发生。
+
+用户另明确允许其 Mac 指定目录内隔离非发行原生验证/编译（与更早拒绝不同），只在独立项目子目录与专属 HOME/cache/store/TMPDIR/工具/产物内操作。真实 Mac ARM64 16GiB 物理，官方 portable Node24.24.0、pnpm12.10.1，固定685完整 Git history/锁 e1102d...，原 `pnpm install --frozen-lockfile` 27 workspaces 正常供应链及实际生命周期，exit0 6.076s；原 `pnpm build` 完整 CLI/Web/Electron main+preload+renderer/check:ok-css，exit0 12.117s，CSS A/B/C=0，build-info 真正685/0.0.23，Git clean。资源单槽、两次≥70%压力可用及保守reclaim≥5GiB、swapout不增；build运行最低67%、最低5.466GiB、128.210GiB盘、swap增量0。随后官方 Electron 非发行下载预检67–69%未达70，exit70，无子进程，安全暂停该宿主。真正桌面生命周期固定 /tmp/huhu-engine-uid、HC helper /tmp/hc-d-*、长路径fallback，某些 packaged credential 测试真实 HOME/Keychain；这些系统目录不在用户给定边界，不启动、不改路径/模拟规避，须合格隔离宿主。Mac已结束所有任务、完整证据/构建保留；不能把这次早期同SHA编译当 A24最终、E1/U01/A13/DMG/Keychain 真机验收。
+
+### A14 宿主投影可实现切片（整体仍未验收）
+
+- 首败 `257f36312fc1780d56ce0ecf49f19130fbe2239b` 使用真实 Hono route 和普通合成文件：旧首页返回不登记 index，未登记 desktop JS 和旧 index 均200。复验原清单隔离正确。正式宿主 12 文件 130/131，唯一旧 IPv6 实际 host bind 后fetch timeout；不将失败改 skip。
+- 真实 `pnpm build` 首次因 Vite/Rolldown 三个真实 NUL 虚拟运行时被 cwd 错标记为 desktop 来源而明确拒绝。仅允许精确三个生成 runtime ID；原独审再次指出缺失、库外、任意虚拟、嵌NUL、跨平台大小写边界，新增真实常规文件和负例首败6过1失 `missing.ts` 被认作来源，最终 canonical realpath+regular root内路径、unknown fail-closed、casefold只比较宿主前缀。独立静态复审 APPROVE。真实正式架构夹具7/7（实际 ASAR 和真实 tar 夹具、负向、共享所有权、无旧文件），`pnpm build` 原生生产投影、`pnpm --filter @huhu/web run build` 独立 Web exit0，全部CSS A/B/C=0。六直接包严格typecheck 150.05s exit0，首次入口索引类型错误已实修；完整 lint、2302文件format、knip exit0，真实 .d.mts sidecar 登记精确入口、未新增 ignore。产品 `6862db9c36ec3b47a1ed6536e101dce9b5e8191d` 提交后原 `pnpm build` 再实跑 21.124s exit0，build-info 完整同 SHA、0.0.23，树干净；原来双宿主投影实际逐SHA文件653/654，共651份/36.826MB合法共享，打包桌面投影仅2个专属文件+manifest。独立Web物理632文件、无任何 desktop/unknown来源；仍未实际制作三个安装器或Linux服务端最终archive。
+- 结构性 required 入口 JS gzip约1.412/1.415MB、CSS557/559KB，**超过 A14 目标600/120KB**，实际浏览器四条路径尚未验。这是 A14 host graph 子切片，后续 10插件+系统页懒分包与真实路径预算、E1冷启动/native CSP、A15 Mono/A16 CSS仍必须完成；不可将架构夹具算真机包验收。
+
 ## 2026-12-24 15:43 UTC+8 · 试整合门禁、同机性能首败与并行可做切片
 
 **只进行本地开发/定向试验，原39票未全部通过；第一次正式main推送仍未发生。** `main`/`origin/main` 仍 `3e0fc410d63664f1816c470ad691428bcbeb3a23`。A12/A13 原远端引用均未动。继续使用下方本Dot一次性独占低资源预算，原产品质量、安全与验收指标不变。现只有一个检出；执行者隔离源码草稿，无共享重负载或额外 Git worktree。两次产品/复盘主线推送、复盘、临时清理和归档条件尚未开始。

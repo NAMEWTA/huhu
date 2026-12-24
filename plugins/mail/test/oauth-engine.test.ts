@@ -1,3 +1,4 @@
+import { fixtureEntry, writeWebFixture } from "../../../packages/kernel/test/fixtures/web-assets.js";
 import { expectRichMessage, richBody } from "./fixtures/rich-message.js";
 import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -517,7 +518,7 @@ const exerciseOAuthEngine = async (
   mkdirSync(vaultPath);
   mkdirSync(desktopUserData);
   mkdirSync(webAssetsDir);
-  writeFileSync(path.join(webAssetsDir, "index.html"), "<!doctype html><title>OAuth loopback fixture</title>");
+  writeWebFixture(webAssetsDir, fixtureEntry("OAuth loopback fixture"));
   let engine: RunningEngine | undefined;
   let now = Date.now();
   let exchangeCount = 0;

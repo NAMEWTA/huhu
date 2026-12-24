@@ -1,5 +1,6 @@
+import { fixtureEntry, writeWebFixture } from "../../../packages/kernel/test/fixtures/web-assets.js";
 import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
-import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult, DashboardView } from "@huhu/contracts";
@@ -36,7 +37,7 @@ test("桌面启用分享后，独立浏览器会话可访问同一 Vault 并按 
   const vaultPath = path.join(fixture, "vault");
   mkdirSync(webAssetsDir);
   mkdirSync(vaultPath);
-  writeFileSync(path.join(webAssetsDir, "index.html"), "<!doctype html><title>已打包工作台</title>");
+  writeWebFixture(webAssetsDir, fixtureEntry("已打包工作台"));
   const e = await boot({ vaultPath, webAssetsDir, create: true });
   const control = `http://127.0.0.1:${e.port}`;
   const call = (
