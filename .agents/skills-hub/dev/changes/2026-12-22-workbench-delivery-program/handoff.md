@@ -2,6 +2,8 @@
 
 2026-12-24 09:54 UTC+8，Windows。**当前仅做云端交接，待用户恢复开发。** 收到 [README 中的提示词](README.md) 后，从 `NAMEWTA/huhu` 最新主线核对 [program.md](program.md)、[spec.md](spec.md) 和原票。两份计划、39 票及 A `32a9bf4d`、B2 `60eba7ee` 已确认，冲突按 A。历史回执里的工具、角色、盘符和槽位仅用于追溯。无需访问原电脑或私人会话。
 
+**最新范围**。完成开发、验收、主线推送、CI 核对和交接后停止。不升版、不打标签、不发布 Release、不归档，保留三份 Change 原目录。
+
 ## 从云端恢复
 
 在有仓库读取权限的检出根执行。先保留已有改动。浅克隆需先用 `git fetch --unshallow origin` 补全历史。下面的显式 refspec 也适用于只检出默认分支的环境。若远端已推进，按新记录核对，不强推、不重置。
@@ -21,7 +23,7 @@ git rev-list --parents -n 1 ae7394dfe
 
 1. 三次祖先检查应各返回 0。若远端分支消失或不符，先查是否已合回主线或有新交接。需要创建本地分支时，在新检出中按需逐条执行下面命令。已有同名分支就先比较历史，避免覆盖。整合线旧头是 `ae7394dfe^2`，已在主线历史中，无需单独的远端引用。已有新整合线时使用新头。
 2. A12、A13 起点早于主线交接。始终保留最新主线作为文档入口。用原分支和原检查点先复现，按需引入主线已有修正。尤其注意合入主线前后的 ORCA PDF 来源字节校验。每次记录新的父子 SHA，独立复审并通过组合验收后双亲合入整合线，再将新增提交双亲合回 `main`。保留旧合并证据。
-3. 在目标主机重新核对根 AGENTS.md、进程、内存、磁盘和并发额度。Node 按 `.node-version`，pnpm 按 `package.json` 的 `packageManager`。在实际验证的检出内按 [CI](../../../../../.github/workflows/ci.yml) 安装依赖，执行 `pnpm install --frozen-lockfile`。构建、验证串行。需要桌面环境时按宿主隔离要求运行。推送、读取 CI 及发行前分别核对权限。
+3. 在目标主机重新核对根 AGENTS.md、进程、内存、磁盘和并发额度。Node 按 `.node-version`，pnpm 按 `package.json` 的 `packageManager`。在实际验证的检出内按 [CI](../../../../../.github/workflows/ci.yml) 安装依赖，执行 `pnpm install --frozen-lockfile`。构建、验证串行。需要桌面环境时按宿主隔离要求运行。推送和读取 CI 前核对权限。
 
 ```sh
 git branch --track feat/a12-restricted-search-and-read-models origin/feat/a12-restricted-search-and-read-models
@@ -42,7 +44,7 @@ git branch feat/workbench-delivery-integration ae7394dfe7c4cb29b522cbe0c2bb17a52
 
 - `main` 合并提交 `ae7394dfe7c4cb29b522cbe0c2bb17a5258c9c42`。第一父 `c2de4bee75eafd69dde3a56063a4e873c59c74a1` 含原有协作和暂停回执，第二父 `6d068a5d125496d9f825d94c701a92403e228724` 是 `feat/workbench-delivery-integration` 的本阶段提交。无冲突，树 `ac5d7d037530dc33cc85a2cf456666bb17bc6358`。用 `git diff --exit-code 48f850cd4 ae7394dfe -- . ':(exclude).agents'` 确认产品与最近整合验证相同。本交接只改开发记录。
 - [分支台账](program.md#本批分支与工作树台账)保留 10 条子分支和整合线逐级双亲合并的完整 SHA。已合分支随主线保存，未合的两条另推同名远端分支。推送前远端主线 `a00bde66f9691d69227522265ed4734abd863f3b`。恢复时核对下方提交是否仍可从远端到达，不能把已合的整合线旧提交当成后续新提交的合入证据。
-- 本次无产品版本变更、发行标签、草稿或归档。预检时最新正式版 `v0.0.23` 指向 `81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1`。A24 再读远端正式版、标签和草稿，只升一次补丁。见[发布记录](../../../ops/runs/2026-12-23-huhu-workbench-release/run.md)及[暂停步骤](../../../ops/runs/2026-12-23-huhu-workbench-release/steps/002-pause.md)。检查点的常规 CI 不算候选终验。
+- 本次无产品版本变更、发行标签、草稿或归档。预检时最新正式版 `v0.0.23` 指向 `81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1`。原发布计划已取消。历史预检见[发布记录](../../../ops/runs/2026-12-23-huhu-workbench-release/run.md)及[暂停步骤](../../../ops/runs/2026-12-23-huhu-workbench-release/steps/002-pause.md)。检查点的常规 CI 不算候选终验。
 
 ## 39 票与下一步
 
@@ -52,7 +54,7 @@ git branch feat/workbench-delivery-integration ae7394dfe7c4cb29b522cbe0c2bb17a52
 | A02–A11 共 10 票 | 各票勾选项已完成，均已入主线。含来源文件恢复、档案引用、MCP 停用与 A05 修正 | [逐票证据](../2026-12-22-product-perfection-overhaul/evidences/)。W1 以下缺口仍开，尚未全量验收 |
 | [A12](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md) | 0/4。`feat/a12-restricted-search-and-read-models`，`7004475a1321d7a0e2d7995918c49f365c9dc916` | 先处理下述 S6/S7，复核 S1、S4、S5 及原票全部门禁 |
 | [A13](../2026-12-22-product-perfection-overhaul/evidences/13-ws-subscribe-first-and-safe-keepalive.md#试合并与暂停) | 分支 3/3，组合失败后重开第二项。`feat/a13-ws-subscribe-first-and-keepalive`，`c698df8ca646542d6def1300505802f6c1b8316b` | 修复并复验 A05 快返，重新做独立复审和组合验收 |
-| A14–A22 共 9 票、B01–B15 共 15 票、A23–A24 共 2 票 | 26 票均未启动 | 按原分波顺序推进。全量套件、真实界面、同口径性能、跨 Change、发行及归档均待做 |
+| A14–A22 共 9 票、B01–B15 共 15 票、A23–A24 共 2 票 | 26 票均未启动 | 按原分波顺序推进。全量套件、真实界面、同口径性能、跨 Change 和主线交付均待做 |
 
 ### 先查 A12
 
