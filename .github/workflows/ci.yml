@@ -29,8 +29,43 @@ jobs:
           HUHU_ADMISSION_RUNNER_LABEL: ${{ matrix.os }}
         run: node .github/scripts/workbench-admission.mjs
 
+  platform-probes:
+    name: Scoped native platform probes (not final acceptance) / ${{ matrix.os }}
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-w12-platform-probes'
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        os: [windows-2022, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'windows-2022' && 330 || 180 }}
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Serial resource-guarded platform probes
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: platform-probes-${{ github.sha }}-${{ matrix.os }}
+          path: test-results/platform-probes/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-w12-admission'
+    if: github.event_name != 'push' || (github.ref != 'refs/heads/qa/workbench-delivery-w12-admission' && github.ref != 'refs/heads/qa/workbench-delivery-w12-platform-probes')
     strategy:
       fail-fast: false
       matrix:
@@ -181,7 +216,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-w12-admission'
+    if: github.event_name != 'push' || (github.ref != 'refs/heads/qa/workbench-delivery-w12-admission' && github.ref != 'refs/heads/qa/workbench-delivery-w12-platform-probes')
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
