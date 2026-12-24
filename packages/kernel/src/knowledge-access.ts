@@ -316,8 +316,13 @@ export class KnowledgeAccessGate {
       const absolute = path.join(this.root, normalized);
       if (!active) return [initial];
       try {
-        const actual = realpathSync(absolute);
-        const rel = path.relative(realpathSync(this.root), actual).split(path.sep).join("/");
+        // SearchIdentity visits every visible document before ranking and
+        // again at both delivery checks. Use the same native canonicalization
+        // as the index byte reader, independently for the file and root on
+        // each visit. Never reuse either real path or a prior authorization.
+        const canonical = identity ? realpathSync.native : realpathSync;
+        const actual = canonical(absolute);
+        const rel = path.relative(canonical(this.root), actual).split(path.sep).join("/");
         if (rel === ".." || rel.startsWith("../") || path.isAbsolute(rel)) return [];
         const info = lstatSync(actual, { bigint: true });
         if ((identity && !info.isFile()) || (info.isFile() && info.nlink > 1n)) return [];
