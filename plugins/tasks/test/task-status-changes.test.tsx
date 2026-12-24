@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import type { TaskDto } from "@huhu/contracts";
 import { act, type ReactNode } from "react";
+import { CapabilityError } from "@huhu/workbench";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { useTaskStatusChanges } from "../src/ui/useTaskStatusChanges.js";
 import { deferred } from "./ui-task-fixture.js";
@@ -23,7 +24,15 @@ vi.mock("@huhu/ui", async (load) => ({
 }));
 vi.mock("@huhu/workbench", () => ({
   createRequestId: () => "intent-early",
-  CapabilityError: class extends Error {},
+  CapabilityError: class extends Error {
+    constructor(
+      readonly code: string,
+      message: string,
+      readonly details?: Record<string, unknown>,
+    ) {
+      super(message);
+    }
+  },
   queryKey: (...args: unknown[]) => args,
   useEngine: () => fixture.engine,
   useQueryClient: () => fixture.cache,
@@ -441,6 +450,113 @@ test("S5 离场提交保留弹窗原 ID，撤销不写入", async () => {
     expect.objectContaining({ confirmEarlyCompletion: ["同名 (a)"] }),
     { write: true, intentKey: "intent-early" },
   );
+});
+
+test("S5 提前完成在认领前被明确拒绝，回读后可离场和重新确认", async () => {
+  const waiting = { ...task, waitingReasons: ["原始 (a)"] };
+  fixture.engine.call.mockRejectedValueOnce(new CapabilityError("PLUGIN_DISABLED", "插件未启用", { plugin: "tasks" }));
+  fixture.cache.invalidateQueries.mockRejectedValueOnce(new Error("任务插件暂不可用"));
+  await act(async () => current.changeStatus(waiting, "completed"));
+  await act(async () => current.confirmEarlyCompletion());
+  expect(current.changes.get(task.id)).toMatchObject({ failed: true, readFailed: true });
+  expect(fixture.engine.readOperation).not.toHaveBeenCalled();
+  fixture.cache.getQueryData.mockReturnValue([waiting]);
+  const flush = fixture.registerFlusher.mock.calls.at(-1)![0];
+  await act(async () => flush());
+  expect(current.changes.size).toBe(0);
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  expect(fixture.engine.readOperation).not.toHaveBeenCalled();
+  await act(async () => current.changeStatus(waiting, "completed"));
+  expect(current.earlyCompletion).toEqual(waiting);
+});
+
+test.each(["network", "admitted", "unknown"])("S5 不能用缺失回执代替确定拒绝（%s）", async (mode) => {
+  const waiting = { ...task, waitingReasons: ["原始 (a)"] };
+  const failure =
+    mode === "network"
+      ? new Error("发送前连接中断")
+      : new CapabilityError("PLUGIN_DISABLED", "未获确定结果", {
+          plugin: "tasks",
+          ...(mode === "admitted" ? { operationId: "original" } : { outcome: "unknown" }),
+        });
+  fixture.engine.call.mockRejectedValueOnce(failure);
+  fixture.engine.readOperation.mockRejectedValue(new CapabilityError("NOT_FOUND", "调用操作"));
+  await act(async () => current.changeStatus(waiting, "completed"));
+  await act(async () => current.confirmEarlyCompletion());
+  expect(current.changes.get(task.id)?.readFailed).toBe(true);
+  const flush = fixture.registerFlusher.mock.calls.at(-1)![0];
+  await act(async () => expect(flush()).rejects.toThrow());
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  expect(fixture.engine.readOperation.mock.calls).toEqual(
+    Array(2).fill([{ capability: "tasks.setStatus", intentKey: "intent-early" }]),
+  );
+  await act(async () => current.changeStatus(waiting, "completed"));
+  expect(current.earlyCompletion).toBeNull();
+  const receipt = {
+    capability: "tasks.setStatus",
+    operationId: "original",
+    state: "completed",
+    result: { ok: true, data: { id: task.id, status: "completed" } },
+  };
+  fixture.engine.readOperation.mockResolvedValueOnce(receipt);
+  await act(async () => flush());
+  expect(current.changes.size).toBe(0);
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  expect(fixture.engine.readOperation).toHaveBeenLastCalledWith({ capability: "tasks.setStatus", intentKey: "intent-early" });
+});
+
+test.each(["completed", "running"])("S5 两个页面同时离场共享原意图核对（%s）", async (state) => {
+  const waiting = { ...task, waitingReasons: ["原始 (a)"] };
+  const receipt = {
+    capability: "tasks.setStatus",
+    operationId: "original",
+    state: "completed",
+    result: { ok: true, data: { id: task.id, status: "completed" } },
+  };
+  const gate = deferred<typeof receipt>();
+  fixture.engine.call.mockRejectedValueOnce(new Error("断线"));
+  fixture.engine.readOperation.mockResolvedValueOnce({ ...receipt, state: "running" });
+  const other = createRoot(document.createElement("div"));
+  try {
+    await act(async () => other.render(<Probe />));
+    const [flushFirst, flushSecond] = fixture.registerFlusher.mock.calls.slice(-2).map(([flush]) => flush);
+    await act(async () => current.changeStatus(waiting, "completed"));
+    await act(async () => current.confirmEarlyCompletion());
+    expect(current.changes.get(task.id)?.readFailed).toBe(true);
+    fixture.engine.readOperation.mockReturnValueOnce(gate.promise);
+    let leaving!: Promise<PromiseSettledResult<void>[]>;
+    await act(async () => {
+      leaving = Promise.allSettled([flushFirst!(), flushSecond!()]);
+    });
+    expect(fixture.engine.readOperation).toHaveBeenCalledTimes(2);
+    expect(fixture.engine.call).toHaveBeenCalledOnce();
+    await act(async () => current.changeStatus(waiting, "completed"));
+    expect(current.earlyCompletion).toBeNull();
+    await act(async () => {
+      gate.resolve({ ...receipt, state });
+      const expected = state === "completed" ? "fulfilled" : "rejected";
+      expect((await leaving).map(({ status }) => status)).toEqual([expected, expected]);
+    });
+    expect(fixture.engine.readOperation.mock.calls).toEqual(
+      Array(2).fill([{ capability: "tasks.setStatus", intentKey: "intent-early" }]),
+    );
+    if (state === "running") {
+      expect(current.changes.get(task.id)?.readFailed).toBe(true);
+      fixture.engine.readOperation.mockResolvedValueOnce(receipt);
+      await act(async () => {
+        await Promise.all([flushFirst!(), flushSecond!()]);
+      });
+      expect(fixture.engine.readOperation).toHaveBeenCalledTimes(3);
+    }
+    expect(current.changes.has(task.id)).toBe(false);
+    expect(fixture.cache.invalidateQueries).toHaveBeenCalledOnce();
+    expect(fixture.engine.call).toHaveBeenCalledOnce();
+    // Once the receipt is settled, a new interaction must no longer be locked.
+    await act(async () => current.changeStatus(waiting, "completed"));
+    expect(current.earlyCompletion).toEqual(waiting);
+  } finally {
+    await act(async () => other.unmount());
+  }
 });
 
 test("S5 提前完成响应丢失，只重查原意图，未核实不另发", async () => {
