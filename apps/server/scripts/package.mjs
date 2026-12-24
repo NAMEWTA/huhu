@@ -35,7 +35,7 @@ mkdirSync(output, { recursive: true });
 const archiveDir = mkdtempSync(path.join(output, ".package-"));
 try {
   run("pnpm", ["--filter", "@huhu/web", "run", "build"]);
-  run("pnpm", ["--filter", "@huhu/cli", "exec", "tsx", "scripts/bundle-skills.ts"]);
+  run("pnpm", ["--filter", "@huhu/cli", "exec", "node", "--import", "tsx", "scripts/bundle-skills.ts"]);
   // pnpm deploy produces a portable production dependency tree with no workspace links.
   run("pnpm", ["--filter", "@huhu/server", "deploy", "--prod", target]);
   await build({

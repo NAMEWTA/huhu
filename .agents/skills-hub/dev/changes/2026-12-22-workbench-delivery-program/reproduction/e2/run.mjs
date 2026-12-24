@@ -11,7 +11,7 @@ import { distribution } from './observations.mjs';
 const here = fs.realpathSync(import.meta.dirname);
 const phases = ['dispatcher', 'index', 'reads', 'restricted', 'watch', 'package', 'editor', 'sftp'];
 const { values: args } = parseArgs({ options: Object.fromEntries(
-  ['root', 'phase', 'label', 'power', 'idle', 'timeout-sec', 'browser'].map(k => [k, { type: 'string' }])
+  ['root', 'phase', 'label', 'power', 'idle', 'timeout-sec', 'browser', 'resource-budget'].map(k => [k, { type: 'string' }])
 ) });
 const wanted = args.phase === 'all' ? phases : args.phase?.split(',');
 const seconds = Number(args['timeout-sec'] ?? 1800);
@@ -35,27 +35,98 @@ const run = path.join(here, id);
 const summaryFile = path.join(run, 'report.json');
 const journal = path.join(run, 'events.ndjson');
 const GiB = 1024 ** 3;
-const roots = [...new Set([root, here, os.tmpdir(), process.env.LOCALAPPDATA, process.env.SystemDrive && process.env.SystemDrive + '\\']
-  .filter(x => x && fs.existsSync(x)).map(x => process.platform === 'win32' ? path.parse(fs.realpathSync(x)).root : x))];
-function resources() {
-  return { at: new Date().toISOString(), available: os.freemem(), load: os.loadavg(),
-    volumes: roots.map(base => {
-      const s = fs.statfsSync(base);
-      return { volume: path.parse(base).root.replace(/[\\/:]/g,'') || 'system', free: s.bavail * s.bsize, usedRatio: 1 - s.bfree / s.blocks,
-        inodeRatio: process.platform === 'win32' || !s.files ? null : 1 - s.ffree / s.files };
-    }) };
+// Preserve original formal resource defaults. An explicit per-run reduced
+// budget is a documented diagnostic context, not a change to product gates.
+const inputBudget = args['resource-budget'];
+const amounts = inputBudget === undefined ? [20,6,41,40] : inputBudget.split(',').map(Number);
+const [ramStartGiB,ramStopGiB,diskStartGiB,diskStopGiB] = amounts;
+if (amounts.length !== 4 || !amounts.every(n=>Number.isFinite(n) && n>0) ||
+    ramStopGiB<2 || ramStartGiB<ramStopGiB+1 ||
+    diskStopGiB<3 || diskStartGiB<diskStopGiB+1)
+  throw new Error('Invalid per-run resource budget; specify startRAM,stopRAM,startDisk,stopDisk GiB');
+const resourceBudget = {kind:inputBudget===undefined?'original':'explicit-per-run',
+  ramStartGiB,ramStopGiB,diskStartGiB,diskStopGiB,diskUsedMax:0.85,inodeUsedMax:0.9};
+const cacheRoots = ['XDG_CACHE_HOME','PNPM_HOME','PLAYWRIGHT_BROWSERS_PATH','ELECTRON_CACHE',
+  'ELECTRON_BUILDER_CACHE','COREPACK_HOME','npm_config_cache'];
+const sourceRoots = [['checkout',root],['driver',here],['temp',os.tmpdir()],
+  ['localAppData',process.env.LOCALAPPDATA],['system',process.env.SystemDrive && process.env.SystemDrive+'\\'],
+  ...cacheRoots.map(k=>[k,process.env[k]])];
+const roots = new Map();
+for(const [role,source] of sourceRoots){
+  if(!source || !fs.existsSync(source))continue;
+  const actual=fs.realpathSync(source);
+  const base=process.platform==='win32'?path.parse(actual).root:actual;
+  const key=process.platform==='win32'?base.toLowerCase():String(fs.statSync(base,{bigint:true}).dev);
+  if(roots.has(key)) roots.get(key).roles.push(role);
+  else roots.set(key,{base,roles:[role]});
 }
-const unsafe = (r, start) => r.available < (start ? 20 : 6) * GiB ||
-  r.volumes.some(v => !Number.isFinite(v.usedRatio) || v.free < (start ? 41 : 40) * GiB || v.usedRatio > 0.85 || v.inodeRatio > 0.9);
+function linuxCgroupPaths(){
+  if(process.platform!=='linux')return {status:'not-linux',paths:[]};
+  try{
+    const own=fs.readFileSync('/proc/self/cgroup','utf8').split('\n').find(line=>line.startsWith('0::'))?.slice(3);
+    const rows=fs.readFileSync('/proc/self/mountinfo','utf8').split('\n').map(line=>line.split(' - '));
+    const unescape=value=>value.replace(/\\(\d{3})/g,(_,octal)=>String.fromCharCode(parseInt(octal,8)));
+    for(const [info,tail] of rows){
+      if(!own || !tail?.startsWith('cgroup2 '))continue;
+      const fields=info.split(' ');
+      const root=unescape(fields[3]), mount=unescape(fields[4]);
+      const relative=path.posix.relative(root,own);
+      if(relative==='..' || relative.startsWith('../'))continue;
+      let current=path.join(mount,relative);
+      const paths=[];
+      for(;;){paths.push(current);if(current===mount)break;
+        const parent=path.dirname(current);if(parent===current)throw new Error('boundary');current=parent;}
+      return {status:'visible-v2',paths};
+    }
+  }catch{ /* Retain the absence of verified parent cgroup data. */ }
+  return {status:'not-visible',paths:[]};
+}
+const cgroups=linuxCgroupPaths();
+function resources() {
+  let available=os.freemem(), memorySource='os.freemem';
+  if(process.platform==='linux'){
+    try {
+      const kb=Number(fs.readFileSync('/proc/meminfo','utf8').match(/^MemAvailable:\s+(\d+) kB$/m)?.[1]);
+      if(Number.isFinite(kb)){available=kb*1024;memorySource='MemAvailable';}
+    }catch{ /* fallback is reported rather than implied equivalent */ }
+  }
+  let cgroupStatus=cgroups.status;
+  const limitSamples=[];
+  for(const [depth,group] of cgroups.paths.entries()){
+    try {
+      const read=name=>fs.readFileSync(path.join(group,name),'utf8').trim();
+      const current=Number(read('memory.current'));
+      if(!Number.isFinite(current) || current<0)throw new Error('invalid memory current');
+      for(const name of ['memory.high','memory.max']){
+        const raw=read(name);if(raw==='max')continue;
+        const limit=Number(raw);
+        if(!Number.isFinite(limit) || limit<0)throw new Error('invalid limit');
+        limitSamples.push({depth,name,remaining:Math.max(0,limit-current)});
+      }
+    }catch{cgroupStatus='partially-visible';}
+  }
+  const effectiveAvailable=Math.min(available,...limitSamples.map(s=>s.remaining));
+  return {at:new Date().toISOString(),available:effectiveAvailable,hostAvailable:available,memorySource,
+    cgroupStatus,limitSamples,load:os.loadavg(),
+    volumes:[...roots.values()].map(({base,roles})=>{
+      const s=fs.statfsSync(base);
+      return {volume:process.platform==='win32'?path.parse(base).root.replace(/[\\/:]/g,''):roles[0],
+        roles,free:s.bavail*s.bsize,usedRatio:1-s.bfree/s.blocks,
+        inodeRatio:process.platform==='win32' || !s.files ? null : 1-s.ffree/s.files};
+    })};
+}
+const unsafe = (r,start)=>r.available<(start?ramStartGiB:ramStopGiB)*GiB ||
+  r.volumes.some(v=>!Number.isFinite(v.usedRatio) || v.free<(start?diskStartGiB:diskStopGiB)*GiB ||
+    v.usedRatio>resourceBudget.diskUsedMax || v.inodeRatio>resourceBudget.inodeUsedMax);
 const cpu = os.cpus();
 const observed = resources();
-if (unsafe(observed, true)) throw new Error('Resource floor or 1 GiB working reserve not met');
+if (unsafe(observed, true)) throw new Error('Resource floor or 1 GiB working reserve not met: '+JSON.stringify({resourceBudget,observed}));
 const driverDigest=()=>Object.fromEntries(fs.readdirSync(here).filter(n=>n.endsWith('.mjs')).sort()
   .map(n=>[n,digest(path.join(here,n))]));
 const report = {
   schema: 2, experiment: 'A01-E2-calibrated', id, checkoutHash:createHash('sha256').update(root).digest('hex'), sha, baseline, supervisorPid:process.pid,
   sameProductAsBaseline: !git('diff', '--name-only', baseline, 'HEAD', ...product),
-  driver: driverDigest(),
+  driver: driverDigest(), resourceBudget,
   lockfile: digest(path.join(root, 'pnpm-lock.yaml')), phases: wanted, timeoutSecondsPerWorker: seconds,
   host: { platform: os.platform(), release: os.release(), arch: os.arch(), node: process.version,
     sqlite: process.versions.sqlite, cpu: cpu[0].model, threads: cpu.length, total: os.totalmem(),
