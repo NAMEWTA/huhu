@@ -1,5 +1,15 @@
 # 工作台云端交接
 
+## 2026-12-24 18:15 UTC+8 · 独立开发保全、两宿主证据与已知回执/导航首败
+
+**仍未终验，不推 main、不发布。** `main` 与远端主线仍为 `3e0fc410d63664f1816c470ad691428bcbeb3a23`。用户要求完成阶段及时 commit/push；实际非强推并回读的开发检查点：A12 `a7d226c35068e6f9f65b9b18ac5ce2432f98cd53`、A13 `c2e4a1e453fd137892f2e167160de5557a5b322e`、A14 `57dd8ef3ffd29563630a21188aab2163c24ac8d6`、A15 `998c51c56c18e4960feaee4a94ce745e60cafa1c`、整合 `a5722115ee762b86797d0c7b06899a30f1b43e44`、试验 QA 旧 `7eb0d39973a33c21c51992a94bc55fb08242ca95`。这些均保持原完整 Git 父链；末端 `[skip ci]` 是无文件变更保全，不是 CI 通过。最终两次 main 必须以实际合格的普通非发行工作流回读验收，不带该标记，若推送不触发需按 A23 设计正规非发行 dispatch。以下记录覆盖旧“原分支未推进”的陈述。
+
+- 用户明确允许本批 Linux/Windows 普通非发行 CI 临时资源准入。精准源产品 `619869305d915367dc2c1cf361bfcbd86b486d09` 的受控 CI 检查 `da500145eeb7c05d8906be599d4edb7462b99efd` [51554529426](https://github.com/NAMEWTA/huhu/actions/runs/51554529426) attempt 1 Windows GitHub 内部错误、Linux 被取消，不算验收；同一 run 合法失败复试 attempt 2 整体失败。Linux 遵照实际准入、真实 AF_UNIX S1、IPv6 24、public-host 17、knowledge-jobs 3，45/45 无跳过，受控子进程均退出 0。Windows 准入、install/build、Chromium，package 58、operations 98、S1 pipe 1 均通过；原 `mail.spec.ts` 真 22/24，失败 1451（离开时两笔分栏设置写与迟到读取）与 1674（草稿失败保留、重试离开并返回编辑），仍红。只适用于该源候选，不代表最终 A24，Linux 真正非发行 server 包与另一个 A14 源产物也不能混 SHA 作最终证明。Mac 用户限定目录内宿主压力不足，且现有真实 IPC/Keychain 目录边界不获授权；原生安装器三平台仍未验。
+- A13 新独立 QA 叶 `fix/a13-navigation-settlement-exception`。旧产品 tests-only `d89711c75` 额外 4/4 失败、3 个未捕获拒绝；页内真实 section 新旧导航竞态 `8bc15a609` 首败 1/1。产品 `d5a482744eba9a9b4831c9d4a56fd7a1d309bbff` 让四槽结算原承诺拒绝同一实际错误、已改变工作台槽位不误回滚、历史 Back 前后与更新的真实模块/section 保留；严格 TS 首败四个闭包 nullable 错误，不放宽类型，复验完整类型、定向 lint、原三个正式文件 66/66，无未捕获异常。双亲 `1fe4e9612fc877a682a97d0c2cc29681260f1a21` = 旧 QA 7eb0d3997 + d5a482744。详见 [A13 原票证据](../2026-12-22-product-perfection-overhaul/evidences/13-ws-subscribe-first-and-safe-keepalive.md)，不是 A13 总票通过，也未在 main。待 A04 真实验证后再作组合和同源真实宿主。
+- A04 专有 `fix/a04-mail-lifecycle-guards` 当前 `29c9892498176474e1a00fffa1cb0e8c003a437c`，未合。真实原分栏观察器共享单 query 请求而非伪造两次读，V3 leave 14 个 pane、15 个 store 回归及严格 TS 通过。附件 tests-only `393037ccf` 真 7/16 首败、修复 `b52eb91ac` 同原请求句柄 POST 前登记、撤权立即失效、匹配迟到回执/未知不可重复发送、存储失败零 POST 且只取消未使用申请。附件 16/16、原 Web logout 38/38、严格 Mail 类型通过。V4 增补 8 新例首跑，其中未知结果保留回执再停靠为真实失败，6 例 jsdom Range 缺 `getClientRects`、1 例 discard fixture 超时，不把工具不支持当产品断言；必须修几何/时序 fixture 复现真实红，再独审实际产品。窗口退出不能推断 sessionStorage 跨标签持久，真实 IME 与原两条 Windows 流程仍未复验。
+- A14 分支最新保全已记录 source 所属 CSS/真实 Noto fallback 及 Linux 非发行服务端包，真实图 Desktop raw CSS 227553、Web 228998、standalone 228983，低于原 695099/556729 但**未达 120KB**；JS 约 497/496KB gzip（同口径），四条真实首用和激活失败重试尚未执行。优先保留 A14 自己的完整所有权和原型证据，合并时不得丢本主交接。
+- A12 原 E2 安全扫描及 watcher 性能红依旧：不得用异步 watcher 作为同步权限/文件身份证明，不得代次缓存未授权路径、更改原阈值/fixture 或暴露部分索引。下一步有限固定 SQL statement 复用、精确原功能复验、合格宿主同原 E2。没有全量同 SHA 合格证据前，A01–A24、B01–B15 仍非整批签收。
+
 ## 2026-12-24 16:39 UTC+8 · A12 再优化、真实资源准入、A14 双宿主构建切片
 
 **仍为开发接续点，不是终验。** `main` 与 `origin/main` 仍为 `3e0fc410d63664f1816c470ad691428bcbeb3a23`；远端原 A12 `7004475a1`、A13 `c698df8ca` 未被覆盖。正式两次 main 推送、复盘、清理、审核均未开始。仅临时普通 QA 分支 `qa/workbench-delivery-w12-admission` 推送两个已真实回读的只读资源探针快照；未触发发布、未升版/标签/部署。原 39 票未全通过，以下历史成果仅按实测范围继承。
