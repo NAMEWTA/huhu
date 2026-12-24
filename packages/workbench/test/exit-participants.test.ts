@@ -1,5 +1,10 @@
 import { expect, test, vi } from "vitest";
-import { checkExitParticipants, registerExitParticipant, type ExitRequest } from "../src/state/exit-participants.js";
+import {
+  checkExitParticipants,
+  registerExitParticipant,
+  type ExitApproval,
+  type ExitRequest,
+} from "../src/state/exit-participants.js";
 import { registerFlusher, runFlushers } from "../src/state/flushers.js";
 
 test("退出结算失败时保留已写入的文档和草稿计数", async () => {
@@ -92,5 +97,128 @@ test("等待中登记的新参与者也可要求留在当前窗口", async () =>
   } finally {
     unregister();
     unregisterAdded();
+  }
+});
+
+test("全局离场在后续真实参与者等待后复核先前批准，不重复执行保存", async () => {
+  const choice = pendingChoice();
+  const reached = pendingChoice();
+  let revision = 1;
+  const first = vi.fn((exit: ExitRequest) => {
+    const saved = revision;
+    exit.requireCurrent?.(() => revision === saved);
+    return true;
+  });
+  const next = vi.fn((exit: ExitRequest) => {
+    reached.decide(true);
+    return exit.waitForUser(choice.promise);
+  });
+  const unregisterFirst = registerExitParticipant(first);
+  const unregisterNext = registerExitParticipant(next);
+  const approval = vi.fn();
+  try {
+    const pending = checkExitParticipants(request(), approval);
+    await reached.promise;
+    revision++;
+    choice.decide(true);
+    await expect(pending).resolves.toBe(false);
+    expect(first).toHaveBeenCalledOnce();
+    expect(next).toHaveBeenCalledOnce();
+    expect(approval).not.toHaveBeenCalled();
+  } finally {
+    unregisterFirst();
+    unregisterNext();
+  }
+});
+
+test("原全局许可只读且在真实flusher等待期间变更后不能交给宿主", async () => {
+  const choice = pendingChoice();
+  const reached = pendingChoice();
+  let ready = true;
+  const saved = vi.fn((exit: ExitRequest) => {
+    exit.requireCurrent?.(() => ready);
+    return true;
+  });
+  const unregister = registerExitParticipant(saved);
+  const removeFlusher = registerFlusher(async () => {
+    reached.decide(true);
+    await choice.promise;
+    return "file";
+  });
+  let permit: ExitApproval | undefined;
+  try {
+    await expect(
+      checkExitParticipants(request(), (approved) => {
+        permit = approved;
+      }),
+    ).resolves.toBe(true);
+    expect(permit?.current()).toBe(true);
+    const flushing = runFlushers();
+    await reached.promise;
+    ready = false;
+    choice.decide(true);
+    expect(await flushing).toEqual({ files: 1, drafts: 0 });
+    expect(permit?.current()).toBe(false);
+    ready = true;
+    // Even without a new registration, a previously observed invalid approval
+    // never becomes a fresh authorization by itself.
+    expect(permit?.current()).toBe(false);
+    expect(saved).toHaveBeenCalledOnce();
+  } finally {
+    removeFlusher();
+    unregister();
+  }
+});
+
+test("离场中重新登记同回调不会重放，批准后新参与者或取消均使许可失效", async () => {
+  const wait = pendingChoice();
+  const reached = pendingChoice();
+  const first = vi.fn(() => true);
+  const old = registerExitParticipant(first);
+  const other = registerExitParticipant(async (exit) => {
+    reached.decide(true);
+    return exit.waitForUser(wait.promise);
+  });
+  let replaced: (() => void) | undefined;
+  try {
+    const pending = checkExitParticipants(request());
+    await reached.promise;
+    old();
+    replaced = registerExitParticipant(first);
+    wait.decide(true);
+    await expect(pending).resolves.toBe(false);
+    expect(first).toHaveBeenCalledOnce();
+  } finally {
+    replaced?.();
+    old();
+    other();
+  }
+  const controller = new AbortController();
+  let permit: ExitApproval | undefined;
+  const initial = vi.fn(() => true);
+  const release = registerExitParticipant(initial);
+  try {
+    await expect(
+      checkExitParticipants(request(controller.signal), (approved) => {
+        permit = approved;
+      }),
+    ).resolves.toBe(true);
+    expect(permit?.current()).toBe(true);
+    const added = vi.fn(() => false);
+    const remove = registerExitParticipant(added);
+    try {
+      expect(permit?.current()).toBe(false);
+      expect(added).not.toHaveBeenCalled();
+    } finally {
+      remove();
+    }
+    // Once rejected, this attempt is never revived just because a new
+    // participant disappears; the user can request a fresh check.
+    expect(permit?.current()).toBe(false);
+    controller.abort();
+    expect(permit?.current()).toBe(false);
+    expect(initial).toHaveBeenCalledOnce();
+  } finally {
+    release();
   }
 });
