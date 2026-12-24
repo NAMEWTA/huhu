@@ -39,6 +39,7 @@ interface Change {
   toast?: string | number;
   early?: { reasons: string[]; intentKey: string; pending?: boolean; operationId?: string };
   write?: Promise<boolean>;
+  reading?: Promise<boolean>;
   failed?: boolean;
   readFailed?: boolean;
 }
@@ -129,11 +130,15 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
   );
 
   const reconcile = useCallback(
-    async function read(change: Change): Promise<boolean> {
-      if (changes.get(change.task.id) !== change) return true;
-      change.readFailed = false;
-      // Serialize our rereads so two status receipts never cancel each other's query.
+    function read(change: Change): Promise<boolean> {
+      const current = () => changes.get(change.task.id) === change;
+      if (!current()) return Promise.resolve(true);
+      if (change.reading) return change.reading;
+      // Keep readFailed latched during recovery: every flusher then joins the
+      // same reread instead of reusing the original unsuccessful write promise.
+      // Serialize different task rereads so they never cancel each other's query.
       const refreshed = store.pendingRead.then(async () => {
+        if (!current()) return;
         const early = change.early;
         if (early?.pending) {
           const receipt = await engine.readOperation<{
@@ -142,6 +147,7 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
             state: string;
             result?: { ok: boolean; data?: Pick<TaskDto, "id" | "status">; error?: { message: string } };
           }>({ capability: "tasks.setStatus", intentKey: early.intentKey });
+          if (!current()) return;
           if (
             receipt.capability !== "tasks.setStatus" ||
             !receipt.operationId ||
@@ -162,23 +168,34 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
             throw new Error("提前完成结果尚未确认，请稍后重新核对原操作。");
           early.pending = false;
         }
+        if (!current()) return;
         await query.invalidateQueries({ queryKey: key, exact: true, refetchType: "all" }, { throwOnError: true });
         if (query.getQueryState(key)?.fetchStatus === "paused") throw new Error(t.statusReadPaused);
       });
       store.pendingRead = refreshed.catch(() => undefined);
-      try {
-        await refreshed;
-      } catch (error) {
-        change.readFailed = true;
-        report(`${t.loadFailed} ${error instanceof Error ? error.message : String(error)}`, () => {
-          if (change.readFailed) void read(change);
+      const reading: Promise<boolean> = refreshed
+        .then(
+          () => {
+            if (!current()) return true;
+            changes.delete(change.task.id);
+            publish();
+            return true;
+          },
+          (error: unknown) => {
+            if (!current()) return true;
+            change.readFailed = true;
+            report(`${t.loadFailed} ${error instanceof Error ? error.message : String(error)}`, () => {
+              if (current() && change.readFailed) void read(change);
+            });
+            publish();
+            return false;
+          },
+        )
+        .finally(() => {
+          if (change.reading === reading) delete change.reading;
         });
-        publish();
-        return false;
-      }
-      changes.delete(change.task.id);
-      publish();
-      return true;
+      change.reading = reading;
+      return reading;
     },
     [changes, engine, key, publish, query, rejectedVersions, report, store],
   );
@@ -204,8 +221,17 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
             { write: true, ...(change.early && { intentKey: change.early.intentKey }) },
           );
         } catch (error) {
+          // The dispatcher rejects a disabled tasks plugin before claiming an
+          // intent. Errors from admitted operations carry their operationId.
+          const disabledBeforeAdmission =
+            error instanceof CapabilityError &&
+            error.code === "PLUGIN_DISABLED" &&
+            error.details?.["plugin"] === "tasks" &&
+            error.details?.["operationId"] === undefined &&
+            error.details?.["outcome"] !== "unknown";
           if (
             change.early &&
+            !disabledBeforeAdmission &&
             !rejectedWrite(error) &&
             !(error instanceof CapabilityError && error.details?.["outcome"] === "rejected")
           ) {
@@ -235,9 +261,11 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
   );
 
   const flush = useCallback(async () => {
-    const completed = await Promise.all([...changes.values()].map(commit));
+    const completed = await Promise.all(
+      [...changes.values()].map((change) => (change.readFailed ? reconcile(change) : commit(change))),
+    );
     if (completed.includes(false)) throw new Error(t.statusFailed);
-  }, [changes, commit]);
+  }, [changes, commit, reconcile]);
 
   useLayoutEffect(() => {
     pane.active = active;
