@@ -240,8 +240,26 @@ export function useKeepAlive(ui: StoreApi<UiState>, modules: readonly ModuleCont
       const next = order(change.target, change.tabs);
       const enter = (release?: string) => {
         if (!live || !change.current()) return false;
-        mounted.current = next.filter((id) => id !== release);
-        return change.commit();
+        const previous = mounted.current;
+        const starting = ui.getState();
+        const reserved = next.filter((id) => id !== release);
+        mounted.current = reserved;
+        let committed = false;
+        try {
+          committed = change.commit();
+          return committed;
+        } finally {
+          // A refused or throwing commit before the store changed must not
+          // silently reserve/evict a slot. If the store already departed (for
+          // example onOpen throws), keep its actual slot ordering instead.
+          if (
+            !committed &&
+            mounted.current === reserved &&
+            ui.getState().activeModule === starting.activeModule &&
+            ui.getState().openTabs === starting.openTabs
+          )
+            mounted.current = previous;
+        }
       };
       if (next.length <= LIMIT) return enter();
       const candidates = next.slice(0, -1);
@@ -257,7 +275,7 @@ export function useKeepAlive(ui: StoreApi<UiState>, modules: readonly ModuleCont
           return false;
         const free = candidates.find((id) => !readRecords(id).length && !(editor(id) && docs.length));
         if (free) return enter(free);
-        return new Promise<boolean>((resolve) => {
+        return new Promise<boolean>((resolve, reject) => {
           const current = (): boolean => live && pending.current === settlement && change.current();
           const completed = new Map<ModuleProtection, unknown>();
           const savedDocs = new Map<DirtyDoc, { revision: number; local: boolean }>();
@@ -340,7 +358,13 @@ export function useKeepAlive(ui: StoreApi<UiState>, modules: readonly ModuleCont
               if (id !== undefined && !clear(id)) return false;
               pending.current = undefined;
               setRequest(undefined);
-              resolve(id !== undefined && enter(id));
+              try {
+                resolve(id !== undefined && enter(id));
+              } catch (cause) {
+                // The original caller must receive the actual navigation
+                // failure, even after the async settlement dialog has closed.
+                reject(cause);
+              }
               return true;
             },
           };
