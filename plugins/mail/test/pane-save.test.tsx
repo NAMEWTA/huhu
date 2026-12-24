@@ -73,8 +73,33 @@ const account: MailAccount = {
 
 let root: ReturnType<typeof createRoot>;
 let container: HTMLDivElement;
+let restoreRangeGeometry: () => void = () => undefined;
 
 beforeEach(() => {
+  // JSDOM does not implement Range geometry; ProseMirror's native paste and
+  // selection scrolling still ask it for a rect. Only supply layout geometry,
+  // not editor transactions, content, event handling or save outcomes.
+  const range = window.Range.prototype;
+  const names = ["getClientRects", "getBoundingClientRect"] as const;
+  const originals = names.map((name) => Object.getOwnPropertyDescriptor(range, name));
+  Object.defineProperty(range, "getClientRects", {
+    configurable: true,
+    value: () => {
+      const rect = new DOMRect(0, 0, 0, 0);
+      return Object.assign([rect], { item: (index: number) => (index === 0 ? rect : null) });
+    },
+  });
+  Object.defineProperty(range, "getBoundingClientRect", {
+    configurable: true,
+    value: () => new DOMRect(0, 0, 0, 0),
+  });
+  restoreRangeGeometry = () => {
+    names.forEach((name, index) => {
+      const original = originals[index];
+      if (original) Object.defineProperty(range, name, original);
+      else Reflect.deleteProperty(range, name);
+    });
+  };
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(
     "ResizeObserver",
@@ -95,9 +120,13 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
+  try {
+    await act(() => root.unmount());
+  } finally {
+    container.remove();
+    restoreRangeGeometry();
+    vi.unstubAllGlobals();
+  }
 });
 
 async function waitFor(assert: () => void) {
@@ -776,10 +805,15 @@ it.each(["window", "vault", "same-module", "navigation"] as const)(
         // The original request is already serialized, but the actual editor is
         // still editable until React commits the busy state. This is a normal
         // input delivery window, not an update injected into a disabled editor.
-        pasteMailText("后到的正文");
-        setMailInput("subject", "后到的主题");
-        requested.resolve();
-        await receipt.promise;
+        try {
+          pasteMailText("后到的正文");
+          setMailInput("subject", "后到的主题");
+          requested.resolve();
+          await receipt.promise;
+        } catch (error) {
+          requested.reject(error);
+          throw error;
+        }
       },
     });
     await act(() => composerButton("写信").click());
@@ -834,9 +868,14 @@ it("does not submit the earlier saved revision when a later real editor input ar
     ],
     beforeDraftReceipt: async (attempt) => {
       if (attempt !== 1) return;
-      pasteMailText("较新的正文编辑");
-      requested.resolve();
-      await receipt.promise;
+      try {
+        pasteMailText("较新的正文编辑");
+        requested.resolve();
+        await receipt.promise;
+      } catch (error) {
+        requested.reject(error);
+        throw error;
+      }
     },
   });
   await act(() => composerButton("写信").click());
@@ -953,9 +992,14 @@ it("retains later input after a confirmed discard of the original earlier draft"
   const receipt = Promise.withResolvers<void>();
   const mail = await mount({
     beforeDiscardReceipt: async () => {
-      pasteMailText("原稿删除过程中后到的正文");
-      requested.resolve();
-      await receipt.promise;
+      try {
+        pasteMailText("原稿删除过程中后到的正文");
+        requested.resolve();
+        await receipt.promise;
+      } catch (error) {
+        requested.reject(error);
+        throw error;
+      }
     },
   });
   await act(() => composerButton("写信").click());
@@ -966,8 +1010,20 @@ it("retains later input after a confirmed discard of the original earlier draft"
   const first = mail.storedDraft()!;
   await waitFor(() => expect(composerButton("丢弃")?.disabled).toBe(false));
   await act(() => composerButton("丢弃").click());
-  await waitFor(() => expect(composerButton("丢弃草稿")).toBeDefined());
-  await act(() => composerButton("丢弃草稿").click());
+  const confirmation = () =>
+    [...container.querySelectorAll<HTMLDialogElement>("dialog[open]")].find((entry) =>
+      entry.textContent?.includes("丢弃草稿？"),
+    );
+  const discardButton = () =>
+    [...(confirmation()?.querySelectorAll("button") ?? [])].find((entry) => entry.textContent?.trim() === "丢弃草稿");
+  await waitFor(() => {
+    expect(confirmation()).toBeDefined();
+    expect(discardButton()?.disabled).toBe(false);
+  });
+  await act(() => discardButton()!.click());
+  // A missing modal transition/dispatch is a bounded fixture failure, not a
+  // product red nor an indefinitely pending receipt.
+  await waitFor(() => expect(mail.discards).toHaveLength(1));
   await requested.promise;
   await act(() => receipt.resolve());
   await waitFor(() => expect(container.textContent).toContain("原稿已丢弃"));
