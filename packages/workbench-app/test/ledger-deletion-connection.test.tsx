@@ -233,6 +233,17 @@ async function remove(c: Endpoint, page = "home") {
   }
   await click(element("rail-module-" + page));
   await advance(300);
+  // A13 deliberately retains an inactive ledger in its four-slot LRU.
+  // This A08 journey requires the page genuinely unmounted while its pending
+  // deletion receipt remains protected independently, so use the real close-tab action.
+  const close = label("关闭账本标签");
+  expect(close).not.toBeNull();
+  // Closing a retained inactive tab is synchronous: do not move the original
+  // manual-vs-1s retry timing by adding another fake-clock interval.
+  await act(async () => {
+    close!.click();
+    await vi.dynamicImportSettled();
+  });
   if (page === "notes") await click(label("专注模式"));
   else await resize(true);
   hidden(page);
