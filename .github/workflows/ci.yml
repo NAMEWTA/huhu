@@ -10,7 +10,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  resource-admission-only:
+    name: Resource admission only (not verification) / ${{ matrix.os }}
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-w12-admission'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Use only the runner's already-installed Node. No setup action or dependencies.
+      - name: Read real runner resource floors (admission only, not acceptance)
+        env:
+          HUHU_ADMISSION_RUNNER_LABEL: ${{ matrix.os }}
+        run: node .github/scripts/workbench-admission.mjs
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-w12-admission'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +181,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-w12-admission'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
