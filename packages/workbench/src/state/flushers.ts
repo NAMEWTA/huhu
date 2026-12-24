@@ -2,7 +2,8 @@ import { draftStorageErrors, type RecordDraft } from "./browser-drafts.js";
 /** 退出前需要落盘的东西（编辑器里防抖中的内容等）：模块注册，Main 请求时统一执行。 */
 type Flusher = () => Promise<"file" | "draft" | void>;
 type Scope = string | undefined;
-let activeScope: { key: Scope } | undefined;
+// Even an unbound scope has its own identity: a bind/release round cannot revive a prior permit.
+let activeScope: { key: Scope } = { key: undefined };
 const flushers = new Map<Flusher, Scope>();
 
 /** A renderer can retain disconnected document sessions for a Vault that was switched away. */
@@ -10,17 +11,23 @@ export function bindVaultExitScope(key: string): () => void {
   const scope = { key };
   activeScope = scope;
   return () => {
-    if (activeScope === scope) activeScope = undefined;
+    if (activeScope === scope) activeScope = { key: undefined };
   };
 }
 
+/** Pure check of the precise renderer exit scope, including a rebind with the same key. */
+export function currentVaultExitScope(): () => boolean {
+  const scope = activeScope;
+  return () => activeScope === scope;
+}
+
 function activeEntries<T>(registrations: ReadonlyMap<T, Scope>): T[] {
-  const key = activeScope?.key;
+  const key = activeScope.key;
   return [...registrations].filter(([, owner]) => owner === key).map(([entry]) => entry);
 }
 
 export function registerFlusher(fn: Flusher): () => void {
-  flushers.set(fn, activeScope?.key);
+  flushers.set(fn, activeScope.key);
   return () => flushers.delete(fn);
 }
 
@@ -63,7 +70,7 @@ function notifyDirtyDocs(): void {
 }
 
 export function registerDirtyDoc(doc: DirtyDoc): () => void {
-  dirtyDocs.set(doc, activeScope?.key);
+  dirtyDocs.set(doc, activeScope.key);
   const off = doc.subscribe?.(notifyDirtyDocs);
   notifyDirtyDocs();
   return () => {
@@ -135,7 +142,7 @@ export async function collectDirtyDocs(): Promise<DirtyDoc[]> {
 }
 
 export function isRegistered(doc: DirtyDoc) {
-  return dirtyDocs.has(doc) && dirtyDocs.get(doc) === activeScope?.key;
+  return dirtyDocs.has(doc) && dirtyDocs.get(doc) === activeScope.key;
 }
 export function currentDirtyDocs() {
   return activeEntries(dirtyDocs).filter((doc) => doc.isDirty());

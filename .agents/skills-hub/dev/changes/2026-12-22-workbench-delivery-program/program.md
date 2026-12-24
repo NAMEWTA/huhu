@@ -77,6 +77,11 @@
 | `feat/a12-restricted-search-and-read-models` | `feat/workbench-delivery-integration` | `a4a190e3ea43e696263e3464df6e663187f1db19` | `temp/skills-hub/worktree/wt-slot-1` | 暂停 `7004475a1321d7a0e2d7995918c49f365c9dc916`，删除恢复等问题待修，未合入 |
 | `feat/a13-ws-subscribe-first-and-keepalive` | `feat/workbench-delivery-integration` | `a4a190e3ea43e696263e3464df6e663187f1db19` | `temp/skills-hub/worktree/wt-slot-2` | 暂停 `c698df8ca646542d6def1300505802f6c1b8316b`，组合复验失败，试合并已撤回 |
 
+
+| `qa/workbench-delivery-w12` | `feat/workbench-delivery-integration`（组合取证，不推进正式父线） | `7eb0d39973a33c21c51992a94bc55fb08242ca95` | Dot 单槽共享检出，顺序切换 | 最新叶双亲 `1fe4e9612fc877a682a97d0c2cc29681260f1a21`；未合正式父线/主线 |
+| `fix/a13-navigation-settlement-exception` | `qa/workbench-delivery-w12` | `7eb0d39973a33c21c51992a94bc55fb08242ca95` | 同单槽顺序使用，交回时干净 | 终提交 `d5a482744eba9a9b4831c9d4a56fd7a1d309bbff`，双亲合并 `1fe4e9612fc877a682a97d0c2cc29681260f1a21`，66/66 定向通过 |
+| `fix/a04-mail-lifecycle-guards` | `qa/workbench-delivery-w12` | 原 QA `b15b52830`（后吸收 7eb0d3997） | 同单槽顺序使用 | 当前 `29c9892498176474e1a00fffa1cb0e8c003a437c`；8 新例待真实 fixture 复现及 V4，未合 |
+
 | 成员 | 权威记录 | 进入实施前的核对 |
 | --- | --- | --- |
 | A 产品重构 · 24 票 | [入口](../2026-12-22-product-perfection-overhaul/README.md) · [决定](../2026-12-22-product-perfection-overhaul/decisions.md) · [规格](../2026-12-22-product-perfection-overhaul/spec.md) · [计划](../2026-12-22-product-perfection-overhaul/plan.md) · [原型](../2026-12-22-product-perfection-overhaul/prototype/index.html) | SHA-256 `32a9bf4df833071f688711a08a8be862de0bc1465cc7a1dffd575562f0be9edd`，8 文件，原有方向 Q1–8 含 Q3-Mono，以 A 为准 |

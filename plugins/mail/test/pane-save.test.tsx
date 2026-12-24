@@ -8,10 +8,12 @@ import {
   localExitRequest,
   ModuleReadsActive,
   queryKey,
+  registerExitParticipant,
   registerModuleLeaveGuard,
   registerPageAdmission,
   useCapability,
   useQueryClient,
+  type ExitRequest,
   type ModuleContribution,
   type ModuleProtection,
 } from "@huhu/workbench";
@@ -1036,4 +1038,49 @@ it("retains later input after a confirmed discard of the original earlier draft"
   expect(composerButton("保存草稿")?.disabled).toBe(true);
   expect(composerButton("发送邮件")?.disabled).toBe(true);
   await act(async () => expect(await checkExitParticipants(localExitRequest("vault"))).toBe(false));
+});
+
+it("keeps the original Mail draft when a later global exit participant waits and new input arrives", async () => {
+  dialogFixture();
+  const mail = await mount();
+  await act(() => composerButton("写信").click());
+  await waitFor(() => expect(container.querySelector('input[name="subject"]')).not.toBeNull());
+  await act(() => setMailInput("subject", "原离场保存的主题"));
+  let decide!: (allowed: boolean) => void;
+  const choice = new Promise<boolean>((resolve) => {
+    decide = resolve;
+  });
+  const later = vi.fn((request: ExitRequest) => request.waitForUser(choice));
+  const unregister = registerExitParticipant(later);
+  try {
+    let pending!: Promise<boolean>;
+    await act(async () => {
+      pending = checkExitParticipants(localExitRequest("vault"));
+      await vi.waitFor(() => expect(later).toHaveBeenCalledOnce());
+    });
+    const first = mail.storedDraft()!;
+    expect(first.subject).toBe("原离场保存的主题");
+    await waitFor(() => expect(composerButton("保存草稿")?.disabled).toBe(true));
+    await act(() => setMailInput("subject", "另一参与者等待期间的新编辑"));
+    await act(async () => {
+      decide(true);
+      expect(await pending).toBe(false);
+    });
+    expect(later).toHaveBeenCalledOnce();
+    expect(mail.draftWrites).toHaveLength(1);
+    expect(container.querySelector<HTMLInputElement>('input[name="subject"]')?.value).toBe(
+      "另一参与者等待期间的新编辑",
+    );
+    expect(mail.storedDraft()).toMatchObject({ draftId: first.draftId, subject: "原离场保存的主题" });
+    unregister();
+    await act(async () => expect(await checkExitParticipants(localExitRequest("vault"))).toBe(true));
+    expect(mail.draftWrites[1]).toMatchObject({
+      draftId: first.draftId,
+      expectedRevision: first.revision,
+      draft: { subject: "另一参与者等待期间的新编辑" },
+    });
+  } finally {
+    decide(false);
+    unregister();
+  }
 });
