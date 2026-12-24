@@ -74,7 +74,7 @@ import { focusOpenedModule } from "./destination-focus.js";
 import { VaultMenu } from "./VaultMenu.js";
 import { VaultSwitchContext, VaultSwitchDialog } from "./VaultSwitchDialog.js";
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, type UiState } from "../state/ui-store.js";
-import { collectDirtyDocs } from "../state/flushers.js";
+import { collectDirtyDocs, currentVaultExitScope } from "../state/flushers.js";
 import { checkExitParticipants, localExitRequest, type ExitApproval } from "../state/exit-participants.js";
 
 export const BrowserLogoutContext = createContext<(() => void) | undefined>(undefined);
@@ -332,7 +332,8 @@ export function AppShell({
       }),
     ),
   );
-  const vaultId = useOptionalEngine()?.vaultId;
+  const engine = useOptionalEngine();
+  const vaultId = engine?.vaultId;
   const moduleTabId = useId();
   const tabLayout = useMemo(() => ({ layout: s.tabLayout, setLayout: s.setTabLayout }), [s.tabLayout, s.setTabLayout]);
   const moduleTabs = useMemo(
@@ -345,6 +346,8 @@ export function AppShell({
       }),
     [s.openTabs, modules],
   );
+  const switchOwner = useMemo(() => ({ engine }), [engine]);
+  const liveSwitchOwner = useRef<{ owner: typeof switchOwner; scopeCurrent: () => boolean } | null>(null);
   const [switchOpen, setSwitchOpen] = useState(false);
   const [switchApproval, setSwitchApproval] = useState<ExitApproval | null>(null);
   const switchChecking = useRef<{ controller: AbortController; approval: ExitApproval | null } | null>(null);
@@ -389,15 +392,23 @@ export function AppShell({
   useRegionCycle();
   const [switchTarget, setSwitchTarget] = useState<{ path: string; name: string } | undefined>(undefined);
   useLayoutEffect(() => {
-    // A Vault change invalidates the whole old request and its dialog. The
-    // cleanup aborts the previous exact owner; a new scope cannot inherit it.
+    // Capture the real scope after the ancestor insertion effect. A picker
+    // may still be pending before any switchChecking entry has been created.
+    const registration = { owner: switchOwner, scopeCurrent: currentVaultExitScope() };
+    liveSwitchOwner.current = registration;
     setSwitchApproval(null);
     setSwitchOpen(false);
     return () => {
+      if (liveSwitchOwner.current !== registration) return;
+      liveSwitchOwner.current = null;
       switchChecking.current?.controller.abort();
       switchChecking.current = null;
     };
-  }, [vaultId]);
+  }, [switchOwner]);
+  const switchOwnerCurrent = useCallback(() => {
+    const registration = liveSwitchOwner.current;
+    return registration?.owner === switchOwner && registration.scopeCurrent();
+  }, [switchOwner]);
   const [vaultWritable, setVaultWritable] = useState(false);
   useEffect(() => {
     let mounted = true;
@@ -419,7 +430,7 @@ export function AppShell({
   }, [engineState, notesActive, vaultWritable]);
   const requestVaultSwitch = useCallback(
     (target?: { path: string; name: string }) => {
-      if (!onVaultChange || switchOpen || switchChecking.current) return;
+      if (!switchOwnerCurrent() || !onVaultChange || switchOpen || switchChecking.current) return;
       const attempt: { controller: AbortController; approval: ExitApproval | null } = {
         controller: new AbortController(),
         approval: null,
@@ -431,7 +442,7 @@ export function AppShell({
         approval = accepted;
       })
         .then((allowed) => {
-          if (!allowed || switchChecking.current !== attempt || !approval?.current()) return;
+          if (!allowed || !switchOwnerCurrent() || switchChecking.current !== attempt || !approval?.current()) return;
           retained = true;
           attempt.approval = approval;
           setSwitchApproval(approval);
@@ -449,7 +460,7 @@ export function AppShell({
           }
         });
     },
-    [feedback, onVaultChange, switchOpen],
+    [feedback, onVaultChange, switchOpen, switchOwnerCurrent],
   );
   const closeVaultSwitch = useCallback((approval: ExitApproval | null) => {
     const attempt = switchChecking.current;
@@ -463,17 +474,21 @@ export function AppShell({
     () =>
       host()?.appMenu?.onAction((action) => {
         if (action.kind === "vault") {
+          if (!switchOwnerCurrent()) return;
           void host()
             ?.pickOpenPath("directory")
             .then((path) => {
               if (path) requestVaultSwitch({ path, name: path.split(/[\\/]/).filter(Boolean).at(-1) ?? path });
+            })
+            .catch((cause: unknown) => {
+              if (switchOwnerCurrent()) feedback(cause instanceof Error ? cause.message : "无法选择目录", "error");
             });
         } else if (engineState === "ready") {
           if (action.kind === "palette") ui.getState().setPaletteOpen(true);
           if (action.kind === "focus") ui.getState().setFocusMode(!ui.getState().focusMode);
         }
       }),
-    [engineState, requestVaultSwitch, ui],
+    [engineState, feedback, requestVaultSwitch, switchOwnerCurrent, ui],
   );
   const moduleIcons = useMemo(() => registry.pluginIcons(), [modules, registry]);
   const active = modules.find((m) => m.id === s.activeModule) ?? null;
