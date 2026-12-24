@@ -10,6 +10,14 @@ import {
   type ModuleContribution,
 } from "../src/index.js";
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 describe("openSettings", () => {
   test("打开设置并定位到某一页；已在设置时不切换侧栏折叠", () => {
     const s = createUiStore({ activeModule: "home", openTabs: ["home"] });
@@ -99,10 +107,10 @@ describe("ui-store", () => {
   test("notifies only the guard of a committed departure, never a rejected or stale request", async () => {
     const ui = createUiStore({ activeModule: "mail", openTabs: ["mail"] });
     const callbacks: number[] = [];
-    const decisions: Array<ReturnType<typeof Promise.withResolvers<boolean>>> = [];
+    const decisions: Array<ReturnType<typeof deferred<boolean>>> = [];
     registerModuleLeaveGuard(ui, "mail", (request) => {
       const n = decisions.length;
-      const decision = Promise.withResolvers<boolean>();
+      const decision = deferred<boolean>();
       decisions.push(decision);
       request.onNavigationCommitted?.(
         () => true,
@@ -151,8 +159,8 @@ describe("ui-store", () => {
         request.onNavigationCommitted?.(() => valid, committed);
         return true;
       });
-      const admitted = Promise.withResolvers<void>();
-      const release = Promise.withResolvers<void>();
+      const admitted = deferred<void>();
+      const release = deferred<void>();
       let current: boolean | undefined;
       let mounted = ["mail"];
       const removeAdmission = registerPageAdmission(ui, async (change) => {
