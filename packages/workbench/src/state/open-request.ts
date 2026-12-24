@@ -53,10 +53,9 @@ export function bindOpenRequestSource(owner: object, allowed: (destination: stri
 export function discardPendingOpenRequests(owner: object, destination?: string) {
   const scope = requestScope;
   if (!scope || scope.owner !== owner) return;
-  // A full policy/source fence remounts the receiver tree. A target-only
-  // plugin event fences its queued intents; it may keep a same-source view.
+  // Policy/resync invalidates accepted work, not the same provider's
+  // mounted receivers. Only bind/release changes their owner epoch.
   if (destination === undefined) {
-    ++receiverEpoch;
     ++scope.fullRevision;
   } else {
     scope.revisions.set(destination, (scope.revisions.get(destination) ?? 0) + 1);

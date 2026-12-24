@@ -149,10 +149,7 @@ function PluginFilter({
   const qc = useQueryClient();
   // Scope exists for the mounted provider lifetime, before child layout/passive effects.
   useInsertionEffect(() => {
-    const release = bindOpenRequestSource(
-      engine,
-      (target) => registry.hasVisiblePlugin(target) && !registry.isIntentBlocked(target),
-    );
+    const release = bindOpenRequestSource(engine, (target) => registry.canDeliverIntent(target));
     return () => {
       discardPendingAutomationSource(engine);
       release();
@@ -178,7 +175,8 @@ function PluginFilter({
       }
     } else if (event.type === "knowledge.policyChanged" || event.type === "engine.closing") {
       stopIntentRead();
-      registry.discardPendingIntents();
+      if (event.type === "engine.closing") registry.closeIntentSource();
+      else registry.discardPendingIntents();
       discardPendingOpenRequests(engine);
       discardPendingAutomationSource(engine);
     }

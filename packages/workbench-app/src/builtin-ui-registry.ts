@@ -98,6 +98,7 @@ export class BuiltinUiRegistry extends ContributionRegistry {
   private intentRevision = new Map<string, number>();
   private intentBlocks = new Set<string>();
   private intentFence = 0;
+  private intentClosed = false;
   private selection: { ids: Set<string>; reasons: ReadonlyMap<string, string> | undefined } | undefined;
 
   private affectedIntents(id: string) {
@@ -119,15 +120,15 @@ export class BuiltinUiRegistry extends ContributionRegistry {
     return [...this.intentBlocks].some((blocked) => this.affectedIntents(blocked).has(id));
   }
 
+  canDeliverIntent(id: string) {
+    return !this.intentClosed && this.hasVisiblePlugin(id) && !this.isIntentBlocked(id);
+  }
+
   captureIntent(id: string, current: () => boolean) {
     const revision = this.intentRevision.get(id) ?? 0;
-    const allowed = current() && this.hasVisiblePlugin(id) && !this.isIntentBlocked(id);
+    const allowed = current() && this.canDeliverIntent(id);
     return () =>
-      allowed &&
-      current() &&
-      this.hasVisiblePlugin(id) &&
-      !this.isIntentBlocked(id) &&
-      (this.intentRevision.get(id) ?? 0) === revision;
+      allowed && current() && this.canDeliverIntent(id) && (this.intentRevision.get(id) ?? 0) === revision;
   }
 
   /** A confirmed event is a fence now, not when the asynchronous list refresh happens to settle. */
@@ -162,6 +163,12 @@ export class BuiltinUiRegistry extends ContributionRegistry {
   discardPendingIntents() {
     ++this.intentFence;
     for (const id of this.entries.keys()) this.discardIntent(id);
+  }
+
+  /** Engine closing ends delivery to this registry; a replacement client gets its own registry. */
+  closeIntentSource() {
+    this.intentClosed = true;
+    this.discardPendingIntents();
   }
 
   registerBuiltin(entry: BuiltinUiModuleEntry) {
