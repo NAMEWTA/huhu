@@ -63,12 +63,17 @@ export class TaskDeletion {
 
   preview(
     folderId: string,
-    tree = this.service.folders.snapshot(),
-    graph = this.service.dependencies.snapshot(),
+    suppliedTree?: ReturnType<TasksService["folders"]["snapshot"]>,
+    suppliedGraph?: DependencySnapshot,
   ): z.infer<typeof TaskFolderDeletePreviewResult> {
+    const { tree, graph } = this.previewEvidence(() => ({
+      tree: suppliedTree ?? this.service.folders.snapshot(),
+      graph: suppliedGraph ?? this.service.dependencies.snapshotForWrite(),
+    }));
     tree.assertFolder(folderId);
     const folderIds = tree.ordered.filter(({ id }) => tree.includes(folderId, id, true)).map(({ id }) => id);
     const folders = new Set(folderIds);
+    this.previewEvidence(() => this.assertFolderDeclarations(folders, graph));
     const tasks = graph.entities
       .filter(({ id }) => folders.has(graph.board.index.byId.get(id)?.folderId ?? ""))
       .map(({ id, version, path, data }) => ({ id, expectedVersion: version, path, title: String(data["title"]) }));
@@ -84,6 +89,20 @@ export class TaskDeletion {
       treeVersion: tree.treeVersion,
       graphVersion: graph.graphVersion,
     };
+  }
+
+  private readEvidence<T>(read: () => T, message: string): T {
+    try {
+      return read();
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") throw error;
+      if (isHuhuError(error)) throw new HuhuError(error.code, message, { retryable: error.retryable });
+      throw new HuhuError("WRITE_PARTIAL", message);
+    }
+  }
+
+  private previewEvidence<T>(read: () => T): T {
+    return this.readEvidence(read, "无法核实分类删除范围，请检查任务文件后重新预览");
   }
 
   private run<T>(work: () => Promise<T>) {
@@ -263,6 +282,10 @@ export class TaskDeletion {
     verified: Resume["verifiedRemovedIds"] = [],
   ) {
     const { record } = saved;
+    // A completed receipt is historical evidence, not authorization to edit later changes.
+    const wasOpen =
+      deletionNeedsAttention(record) ||
+      record.items.some((item) => item.phase === "pending" || item.result?.status === "confirm-permanent");
     options.beforeCommit?.();
     const persist = async () => {
       saved.version = await this.journal.save(record, saved.version);
@@ -273,6 +296,27 @@ export class TaskDeletion {
       [...tokens.keys()].some((id) => !record.items.some((item) => item.id === id))
     )
       throw errors.invalidInput("删除确认的任务身份不符");
+    if (!wasOpen) {
+      if (verified.length) throw errors.invalidInput("只能核实确实已移除的待核实任务");
+      const prefix = `${TASK_MUTATION_PREFIX}${record.id}`;
+      const edges = this.d.repo.operations.load(prefix + "-edges");
+      const folders = record.folderId ? this.d.repo.operations.load(prefix + "-folders") : null;
+      // A terminal receipt is a readback. Only release a proof already durably
+      // acknowledged by this receipt; never scan for new work or reopen its scope.
+      if (record.cleaningIds?.length === 0 && edges?.state === "committed" && edges.retainCommitProof)
+        this.d.repo.operations.releaseCommitProof(prefix + "-edges");
+      if (record.foldersRemoved.length && folders?.state === "committed" && folders.retainCommitProof)
+        this.d.repo.operations.releaseCommitProof(prefix + "-folders");
+      // An unacknowledged committed folder proof can only be adopted as metadata.
+      if (!record.foldersRemoved.length && folders?.state === "committed" && folders.retainCommitProof) {
+        delete record.folderConflictReason;
+        record.foldersRemoved = record.folderIds;
+        await persist();
+        this.d.repo.operations.releaseCommitProof(prefix + "-folders");
+        for (const id of record.folderIds) this.d.publish("entity.changed", { kind: "task-folder", id, op: "deleted" });
+      }
+      return this.result(record);
+    }
     const pending = async (error: unknown) => {
       if (
         !isHuhuError(error) ||
@@ -311,7 +355,7 @@ export class TaskDeletion {
     }
     await persist();
     try {
-      await this.cleanup(record, persist, options);
+      await this.cleanup(record, persist, options, wasOpen);
       if (record.recoveryProblem) {
         delete record.recoveryProblem;
         await persist();
@@ -345,13 +389,14 @@ export class TaskDeletion {
 
   private confirmAbsent(item: TaskDeleteItem, snapshot: ReturnType<TaskDeletion["inspectTasks"]>) {
     if (!this.taskPresent(item, snapshot)) return true;
-    item.phase = "attempting";
+    // The original removal already finished. A returning entry is never a retry target.
+    item.phase = "resolved";
     item.result = { status: "uncertain", path: item.path, reason: "移除后任务重现或无法核实，请核对任务文件" };
     return false;
   }
 
   private retryable(item: TaskDeleteItem) {
-    if (!this.sameEntry(item)) return false;
+    if (item.phase === "resolved" || !this.sameEntry(item)) return false;
     try {
       const live = this.uniqueTask(item.id);
       return live?.path === item.path && live.version === expectedVersion(item) && !live.readOnly;
@@ -368,10 +413,14 @@ export class TaskDeletion {
     }
   }
 
+  private selectedVersionConflict(record: TaskDeleteRecord, entity: Entity): boolean {
+    const selected = record.items.find(({ id }) => id === entity.id);
+    return !!selected && (selected.result?.status === "conflict" || entity.version !== expectedVersion(selected));
+  }
+
   private dependentConflict(record: TaskDeleteRecord, entity: Entity): string | undefined {
     if (entity.readOnly) return `后续任务 ${entity.id} 只读，无法清理依赖`;
-    const selected = record.kind === "folder" ? record.items.find(({ id }) => id === entity.id) : undefined;
-    if (selected && entity.version !== expectedVersion(selected))
+    if (this.selectedVersionConflict(record, entity))
       return `后续任务 ${entity.id} 在删除预览后已变更，保留其依赖`;
   }
 
@@ -407,35 +456,72 @@ export class TaskDeletion {
     versions?: Map<string, string>,
   ) {
     const known = new Map<string, Entity>();
+    const selectedIds = new Map(record.items.map((item) => [item.id, item]));
+    const selectedPaths = new Map(record.items.map((item) => [item.path, item]));
+    const absent = new Set<string>();
     for (const item of items)
       for (const { id, path } of item.dependents) {
-        const entity = known.get(id) ?? this.uniqueTask(id, snapshot);
-        if (!entity) {
-          const selected = record.items.find((other) => other.id === id && other.path === path);
-          if (selected?.result?.status === "removed" && !this.taskPresent(selected, snapshot)) continue;
+        const selected = selectedIds.get(id);
+        if (selected !== selectedPaths.get(path))
+          throw new HuhuError("WRITE_PARTIAL", `所选后续任务 ${id} 的原身份与路径不符`);
+        if (selected) {
+          if (absent.has(id)) continue;
+          if (selected.result?.status === "removed" && !this.taskPresent(selected, snapshot)) {
+            absent.add(id);
+            continue;
+          }
+          const outcome = selected.result?.status;
+          if (selected.phase === "attempting" || outcome === "removed" || outcome === "uncertain")
+            throw new HuhuError("WRITE_PARTIAL", `所选后续任务 ${id} 待核实，保留原文件`);
         }
+        const entity = known.get(id) ?? this.uniqueTask(id, snapshot);
         if (!entity || entity.path !== path || (versions?.has(path) && versions.get(path) !== entity.version))
           throw new HuhuError("WRITE_PARTIAL", `后续任务 ${id} 身份、位置或版本无法核实，请核对原文件`);
         known.set(id, entity);
       }
-    // A collision may predate even the first snapshot. Inspect both declarations
-    // for incoming edges without selecting either document as a patch target.
-    const ids = new Set(items.map((item) => item.id));
+    this.assertDiagnosticEdges(record, new Set(items.map((item) => item.id)), snapshot);
+    return [...known.values()];
+  }
+
+  // The semantic read model omits duplicate and schema-invalid declarations.
+  // Read identified files only as evidence; they are never mutation targets.
+  private *diagnosticDeclarations(snapshot: ReturnType<TaskDeletion["inspectTasks"]>) {
     for (const problem of snapshot.problems) {
-      if (!ids.size || problem.code !== "ID_CONFLICT") continue;
-      const file = this.d.files.read(problem.path);
-      if (!file) throw errors.versionConflict("");
-      const parsed = parseFrontmatter(file.bytes.toString("utf8"));
-      const header = parsed.data["huhu"] as { id?: string; kind?: string } | undefined;
-      if (parsed.errors.length || header?.id !== problem.entityId || header.kind !== "task")
-        throw errors.versionConflict("");
-      const before = parsed.data["prerequisiteIds"];
-      if (Array.isArray(before) && before.some((id) => ids.has(id))) {
-        if (!record.relatedIds.includes(problem.entityId)) record.relatedIds.push(problem.entityId);
-        throw new HuhuError("WRITE_PARTIAL", `后续任务 ${problem.entityId} 存在同 ID 副本，请核对原文件`);
+      if ((problem.code !== "ID_CONFLICT" && problem.code !== "INVALID_SCHEMA") || !problem.entityId) continue;
+      const data = this.readEvidence(() => {
+        const file = this.d.files.read(problem.path);
+        if (!file) throw errors.versionConflict("");
+        const parsed = parseFrontmatter(file.bytes.toString("utf8"));
+        const header = parsed.data["huhu"] as { id?: string; kind?: string } | undefined;
+        if (parsed.errors.length || header?.id !== problem.entityId || header.kind !== "task")
+          throw errors.versionConflict("");
+        return parsed.data;
+      }, "无法核实任务文件，请检查后重试");
+      yield { id: problem.entityId, data };
+    }
+  }
+
+  private assertDiagnosticEdges(
+    record: TaskDeleteRecord,
+    ids: ReadonlySet<string>,
+    snapshot: ReturnType<TaskDeletion["inspectTasks"]>,
+  ) {
+    if (!ids.size) return;
+    for (const { id, data } of this.diagnosticDeclarations(snapshot)) {
+      const before = data["prerequisiteIds"];
+      if (Array.isArray(before) && before.some((key: unknown) => typeof key === "string" && ids.has(key))) {
+        if (!record.relatedIds.includes(id)) record.relatedIds.push(id);
+        throw new HuhuError("WRITE_PARTIAL", "后续任务文件无法唯一核实，请核对原文件");
       }
     }
-    return [...known.values()];
+  }
+
+  private assertFolderDeclarations(folders: ReadonlySet<string>, snapshot: ReturnType<TaskDeletion["inspectTasks"]>) {
+    for (const { data } of this.diagnosticDeclarations(snapshot)) {
+      const folder = data["folderId"];
+      if (typeof folder === "string" && folders.has(folder))
+        throw new HuhuError("WRITE_PARTIAL", "分类内存在无法核实的任务文件，保留原分类");
+    }
   }
 
   private assertFolderScope(record: TaskDeleteRecord, task: Entity) {
@@ -465,6 +551,7 @@ export class TaskDeletion {
       if (!current || current.readOnly || current.version !== expectedVersion(item) || current.path !== item.path)
         throw new HuhuError("VERSION_CONFLICT", "任务已变更、移位、只读或无法读取，请重新预览并确认");
       this.assertFolderScope(record, current);
+      if (record.folderId) this.assertFolderDeclarations(new Set(record.folderIds), snapshot);
       if (this.rememberDependents(record, [item], snapshot) && publishing) throw errors.versionConflict("");
       for (const entity of this.verifyDependents(record, [item], snapshot)) {
         const before = entity.data["prerequisiteIds"];
@@ -483,6 +570,7 @@ export class TaskDeletion {
       )
         token = undefined;
     } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") throw error;
       item.phase = "resolved";
       item.result = {
         status: "conflict",
@@ -512,8 +600,11 @@ export class TaskDeletion {
         result.status === "removed" && this.taskPresent(item)
           ? { status: "uncertain", path: item.path, reason: "系统回执与当前任务条目不一致" }
           : result;
-      item.phase = item.result.status === "uncertain" ? "attempting" : "resolved";
+      item.phase = item.result.status === "uncertain" && result.status !== "removed" ? "attempting" : "resolved";
     } catch (error) {
+      // The durable attempting record permits explicit recovery if cancellation
+      // interrupts a request after its intent has been recorded.
+      if (error instanceof Error && error.name === "AbortError") throw error;
       const unchanged = this.sameEntry(item);
       if (!unchanged && (!isHuhuError(error) || error.code !== "VERSION_CONFLICT" || !this.uniqueTask(item.id))) {
         item.result = { status: "uncertain", path: item.path, reason: "系统删除结果待核实" };
@@ -548,6 +639,7 @@ export class TaskDeletion {
     persist: () => Promise<void>,
     options: DeletionOptions,
     committedOnly = false,
+    recheckSettled = false,
   ) {
     const editId = `${TASK_MUTATION_PREFIX}${record.id}-edges`;
     const removed = record.items.filter(({ result, cleaned }) => result?.status === "removed" && !cleaned);
@@ -577,6 +669,9 @@ export class TaskDeletion {
         const before = entity.data["prerequisiteIds"];
         if (!Array.isArray(before)) return [];
         const prerequisiteIds = before.filter((id) => !ids.has(id));
+        // A selected task that changed may prove a residual edge exists, but
+        // its new version must not become the authority for an edge patch.
+        if (this.selectedVersionConflict(record, entity)) return [];
         return before.length !== prerequisiteIds.length ? [{ entity, prerequisiteIds }] : [];
       });
       const updatedAt = taskStamp(this.d.now());
@@ -587,7 +682,7 @@ export class TaskDeletion {
       });
       for (const item of confirmed) {
         const path = retiredTemplatePath(item.id);
-        if (item.retireTemplate && !this.d.files.exists(path))
+        if (!item.reconcilingEdges && item.retireTemplate && !this.d.files.exists(path))
           steps.push({
             action: "write",
             path,
@@ -647,7 +742,9 @@ export class TaskDeletion {
     const live = this.inspectTasks();
     confirmed = confirmed.filter((item) => this.confirmAbsent(item, live));
     this.rememberDependents(record, confirmed, live);
+    const newlyRemoved = confirmed.filter((item) => !item.reconcilingEdges);
     let residual = false;
+    let laterChange = false;
     let conflict: unknown;
     try {
       const targets = this.verifyDependents(record, confirmed, live);
@@ -656,7 +753,14 @@ export class TaskDeletion {
         const before = data["prerequisiteIds"];
         return Array.isArray(before) && before.some((id) => ids.has(id));
       });
-      if (!residual) for (const item of confirmed) item.cleaned = true;
+      // Include residuals that arrived while this newer transaction was publishing.
+      if (recheckSettled) laterChange = this.reconcileSettledEdges(record, live);
+      if (!residual) {
+        for (const item of confirmed) {
+          item.cleaned = true;
+          delete item.reconcilingEdges;
+        }
+      }
     } catch (error) {
       conflict = error;
     }
@@ -664,20 +768,58 @@ export class TaskDeletion {
     else delete record.cleaningIds;
     await persist();
     if (proof) this.d.repo.operations.releaseCommitProof(editId);
+    // Independently verified ordinary dependents may have been committed while
+    // a conflicted selected task prevents the removal receipt from settling.
+    if (updates.length) this.d.repo.onWritten?.(updates.map(({ path }) => path));
+    for (const { entityId } of updates)
+      if (entityId) this.d.publish("entity.changed", { kind: "task", id: entityId, op: "updated" });
     if (conflict) throw conflict;
     if (residual) {
       if (committedOnly) return;
       throw new HuhuError("WRITE_PARTIAL", "提交后后续任务仍含依赖，请按原操作核对");
     }
-    this.d.repo.onWritten?.([...confirmed.map(({ path }) => path), ...updates.map(({ path }) => path)]);
-    for (const { id } of confirmed) this.d.publish("entity.changed", { kind: "task", id, op: "deleted" });
-    for (const { entityId } of updates)
-      if (entityId) this.d.publish("entity.changed", { kind: "task", id: entityId, op: "updated" });
+    this.d.repo.onWritten?.(confirmed.map(({ path }) => path));
+    for (const { id } of newlyRemoved) this.d.publish("entity.changed", { kind: "task", id, op: "deleted" });
+    if (laterChange) throw new HuhuError("WRITE_PARTIAL", "已核实的依赖又有变化，请按原删除记录继续核实");
   }
 
-  private async cleanup(record: TaskDeleteRecord, persist: () => Promise<void>, options: DeletionOptions) {
-    await this.cleanupEdges(record, persist, options);
+  private reconcileSettledEdges(record: TaskDeleteRecord, snapshot: ReturnType<TaskDeletion["inspectTasks"]>) {
+    const settled = record.items.filter((item) => item.cleaned && item.result?.status === "removed");
+    if (!settled.length) return false;
+    const absent = settled.filter((item) => this.confirmAbsent(item, snapshot));
+    const ids = new Set(absent.map((item) => item.id));
+    this.assertDiagnosticEdges(record, ids, snapshot);
+    const residual = new Set<string>();
+    for (const { data } of snapshot.entities) {
+      const before = data["prerequisiteIds"];
+      if (!Array.isArray(before)) continue;
+      for (const id of before) if (typeof id === "string" && ids.has(id)) residual.add(id);
+    }
+    for (const item of absent) {
+      if (!residual.has(item.id)) continue;
+      // Persist the exact renewed obligation before touching any dependent.
+      item.cleaned = false;
+      item.reconcilingEdges = true;
+    }
+    return residual.size > 0 || absent.length !== settled.length;
+  }
+
+  private async cleanup(
+    record: TaskDeleteRecord,
+    persist: () => Promise<void>,
+    options: DeletionOptions,
+    wasOpen: boolean,
+  ) {
     const treeId = `${TASK_MUTATION_PREFIX}${record.id}-folders`;
+    const folderCommitted =
+      record.folderId !== null &&
+      (record.foldersRemoved.length > 0 || this.d.repo.operations.load(treeId)?.state === "committed");
+    const recheckSettled = wasOpen && !folderCommitted;
+    if (recheckSettled && record.items.some((item) => item.cleaned && item.result?.status === "removed")) {
+      this.recoverStep(`${TASK_MUTATION_PREFIX}${record.id}-edges`);
+      if (this.reconcileSettledEdges(record, this.inspectTasks())) await persist();
+    }
+    await this.cleanupEdges(record, persist, options, false, recheckSettled);
     if (!record.folderId) return;
     if (record.foldersRemoved.length) {
       if (this.d.repo.operations.load(treeId)?.retainCommitProof) this.d.repo.operations.releaseCommitProof(treeId);
@@ -700,8 +842,8 @@ export class TaskDeletion {
       const verifyRemoved = () => {
         const graph = this.service.dependencies.snapshotForWrite();
         // 冲突文件不会进入 entities。必须同时核对原路径、声明的 ID 和文件诊断。
-        if (record.items.filter((item) => !this.confirmAbsent(item, graph)).length)
-          throw new HuhuError("WRITE_PARTIAL", "分类内已移除的任务重现，请先核实原删除记录");
+        if (this.reconcileSettledEdges(record, graph))
+          throw new HuhuError("WRITE_PARTIAL", "分类内已移除的任务或依赖重现，请先核实原删除记录");
         return graph;
       };
       const plan = this.preview(record.folderId, tree, verifyRemoved());
@@ -724,6 +866,7 @@ export class TaskDeletion {
           beforePublish: assertEmpty,
           beforeFinalize: () => {
             const live = verifyRemoved();
+            this.assertFolderDeclarations(removedIds, live);
             if (live.entities.some((e) => removedIds.has(live.board.index.byId.get(e.id)?.folderId ?? "")))
               throw errors.versionConflict(live.graphVersion);
           },

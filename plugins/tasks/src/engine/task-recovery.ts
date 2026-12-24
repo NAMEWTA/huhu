@@ -21,6 +21,7 @@ const item = z.strictObject({
   cleanupVersion: z.string().optional(),
   confirmationNeedsRefresh: z.literal(true).optional(),
   cleaned: z.boolean(),
+  reconcilingEdges: z.literal(true).optional(),
   result: TaskDeletionOutcome.optional(),
 });
 const Record = z.strictObject({
