@@ -1461,6 +1461,8 @@ test("邮件分栏等待写权限，离开模块等两笔保存且迟到设置�
       await createDesktopFixtureAccount(call, "pane-delayed", "分栏延迟测试邮箱", imap.port);
       const oldSettings = await call("settings.get");
       let reads = 0;
+      let settledReads = 0;
+      let firstWriteCommitted = false;
       const writes: Array<{ accountWidth?: number; contactWidth?: number }> = [];
       await page.route("**/api/v1/call", async (route) => {
         const { capability, input } = route.request().postDataJSON() as {
@@ -1472,12 +1474,19 @@ test("邮件分栏等待写权限，离开模块等两笔保存且迟到设置�
           reads++;
           await releaseRead.promise;
           // The renderer may have canceled this request after receiving a successful write.
-          return route.fulfill({ status: 200, json: { ok: true, data: oldSettings } }).catch(() => undefined);
+          try {
+            await route.fulfill({ status: 200, json: { ok: true, data: oldSettings } }).catch(() => undefined);
+          } finally {
+            settledReads++;
+          }
+          return;
         }
         if (capability === "settings.update" && input.patch?.mail) {
           writes.push(input.patch.mail);
           if (writes.length === 1) {
             const response = await route.fetch();
+            expect(await response.json()).toMatchObject({ ok: true });
+            firstWriteCommitted = true;
             await releaseWrite.promise;
             return route.fulfill({ response });
           }
@@ -1494,7 +1503,10 @@ test("邮件分栏等待写权限，离开模块等两笔保存且迟到设置�
       await page.getByRole("button", { name: "分栏延迟测试邮箱", exact: true }).click();
       const account = page.getByRole("separator", { name: "调整账号栏宽度" });
       const contact = page.getByRole("separator", { name: "调整联系人栏宽度" });
-      await expect.poll(() => reads).toBeGreaterThanOrEqual(2);
+      // The root appearance and Mail share settings.get's in-flight QueryClient read.
+      // The original race needs an actual pre-write request, not two physical requests.
+      await expect.poll(() => reads).toBeGreaterThan(0);
+      expect(settledReads).toBe(0);
       await expect(page.getByRole("button", { name: "写信" })).toBeDisabled();
       await account.press("End");
       await contact.press("End");
@@ -1504,19 +1516,24 @@ test("邮件分栏等待写权限，离开模块等两笔保存且迟到设置�
 
       releaseAccess.resolve();
       await expect.poll(() => writes).toEqual([{ accountWidth: 440 }]);
+      await expect.poll(() => firstWriteCommitted).toBe(true);
+      expect(await call("settings.get")).toMatchObject({ mail: { accountWidth: 440 } });
       await tasks.click();
       await expect(account).toBeVisible();
       await expect(page.getByTestId("tasks-module")).toHaveCount(0);
       releaseWrite.resolve();
       await expect(page.getByTestId("tasks-module")).toBeVisible();
       expect(writes).toEqual([{ accountWidth: 440 }, { contactWidth: 360 }]);
+      expect(await call("settings.get")).toMatchObject({ mail: { accountWidth: 440, contactWidth: 360 } });
 
       releaseRead.resolve();
       await page.unrouteAll({ behavior: "wait" });
+      expect(settledReads).toBe(reads);
       await mail.click();
       await page.getByRole("button", { name: "分栏延迟测试邮箱", exact: true }).click();
       await expect(account).toHaveAttribute("aria-valuenow", "440");
       await expect(contact).toHaveAttribute("aria-valuenow", "360");
+      expect(await call("settings.get")).toMatchObject({ mail: { accountWidth: 440, contactWidth: 360 } });
     } finally {
       releaseAccess.resolve();
       releaseRead.resolve();

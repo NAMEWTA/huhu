@@ -10,7 +10,7 @@ import {
 import { useSyncExternalStore, useCallback, useEffect, useRef, useState, useLayoutEffect } from "react";
 import type { ModuleProps } from "../contributions.js";
 import type { StoreApi } from "zustand/vanilla";
-import { CapabilityError, createRequestId } from "../engine-client/client.js";
+import { browserSessionLifetime, CapabilityError, createRequestId } from "../engine-client/client.js";
 import { queryKey } from "../engine-client/query.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { host } from "../settings/host.js";
@@ -102,11 +102,30 @@ export function useDashboard(
 
   const leave = useCallback(
     (request: ExitRequest): boolean | Promise<boolean> => {
-      const { draft: current, checking, write, phase } = live();
+      const { draft: current, checking, write, phase, generation: owner } = live();
+      const approve = (allowed: boolean) => {
+        if (!allowed) return false;
+        // An approved clean/saved layout can become dirty while another exit
+        // participant waits. Only recheck this exact live session, never re-run
+        // its save, cancel, confirmation or receipt lookup.
+        if (!request.requireCurrent) return true;
+        const lifetime = browserSessionLifetime(engine.endpoint)?.signal;
+        const eligible = () =>
+          !request.signal.aborted &&
+          mounted.current &&
+          live().generation === owner &&
+          !lifetime?.aborted &&
+          !pending.current &&
+          !inFlight.current &&
+          !session.pending();
+        if (!eligible()) return false;
+        request.requireCurrent(eligible);
+        return true;
+      };
       if (pending.current || checking || request.signal.aborted) return false;
-      if (inFlight.current) return request.waitForUser(inFlight.current);
+      if (inFlight.current) return request.waitForUser(inFlight.current).then(approve);
       if (write && phase !== "retry") return false;
-      if (!current || matchLayout(current.base, current.board)) return true;
+      if (!current || matchLayout(current.base, current.board)) return approve(true);
       const decision = new Promise<boolean>((resolve) => {
         const abort = () => choice.finish(false);
         const choice: LeaveChoice = {
@@ -124,9 +143,9 @@ export function useDashboard(
         setLeaving(choice);
         request.signal.addEventListener("abort", abort, { once: true });
       });
-      return request.waitForUser(decision);
+      return request.waitForUser(decision).then(approve);
     },
-    [live],
+    [engine, live, session],
   );
 
   useEffect(() => {

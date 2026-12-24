@@ -8,6 +8,13 @@ import { VaultMenu } from "../src/shell/VaultMenu.js";
 import { VaultSwitchDialog } from "../src/shell/VaultSwitchDialog.js";
 import type { VaultHostState } from "../src/settings/host.js";
 import {
+  checkExitParticipants,
+  localExitRequest,
+  registerExitParticipant,
+  type ExitApproval,
+  type ExitRequest,
+} from "../src/state/exit-participants.js";
+import {
   bindVaultExitScope,
   collectDirtyDocs,
   registerDirtyDoc,
@@ -49,6 +56,7 @@ beforeEach(() => {
   });
   fixture.backup = false;
   fixture.open.mockReset().mockResolvedValue({ ok: true });
+  fixture.close.mockReset().mockResolvedValue(undefined);
   fixture.state.mockReset().mockResolvedValue(nextVault);
   fixture.call.mockReset().mockResolvedValue({ path: "/backup.zip", sha256: "abc" });
   host = document.body.appendChild(document.createElement("div"));
@@ -62,14 +70,27 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const mount = (onVaultChange: (vault: VaultHostState) => void, target = destination) =>
-  act(async () =>
+const mount = async (onVaultChange: (vault: VaultHostState) => void, target = destination) => {
+  let approval: ExitApproval | null = null;
+  expect(
+    await checkExitParticipants(localExitRequest("vault"), (accepted) => {
+      approval = accepted;
+    }),
+  ).toBe(true);
+  return act(async () =>
     root.render(
       <MotionProvider preference="reduced">
-        <VaultSwitchDialog open target={target} onClose={() => undefined} onVaultChange={onVaultChange} />
+        <VaultSwitchDialog
+          open
+          approval={approval}
+          target={target}
+          onClose={() => undefined}
+          onVaultChange={onVaultChange}
+        />
       </MotionProvider>,
     ),
   );
+};
 const button = (id: string) => host.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!;
 
 test("资料库菜单按组保留最近项和路径，选择只在浮层退出后结算一次", async () => {
@@ -155,6 +176,85 @@ test("开启备份要求时把干净切换留在确认框，导出且确认后�
   await act(() => host.querySelector<HTMLInputElement>('[data-testid="svault-backup-confirm"]')!.click());
   await act(async () => button("svault-switch-confirm").click());
   expect(opened).toHaveBeenCalledExactlyOnceWith(nextVault);
+});
+
+test("真实资料库切换在备份确认等待期间原离场许可失效时不调用宿主", async () => {
+  fixture.backup = true;
+  const opened = vi.fn();
+  let revision = 1;
+  const prepare = vi.fn((request: ExitRequest) => {
+    const approved = revision;
+    request.requireCurrent?.(() => revision === approved);
+    return true;
+  });
+  const unregister = registerExitParticipant(prepare);
+  try {
+    await mount(opened);
+    const input = host.querySelector<HTMLInputElement>('[data-testid="svault-backup-path"]')!;
+    await act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "/backup.zip");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => button("svault-backup-export").click());
+    await act(() => host.querySelector<HTMLInputElement>('[data-testid="svault-backup-confirm"]')!.click());
+    revision++;
+    await act(async () => button("svault-switch-confirm").click());
+    expect(fixture.open).not.toHaveBeenCalled();
+    expect(fixture.close).not.toHaveBeenCalled();
+    expect(opened).not.toHaveBeenCalled();
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(host.textContent).toContain("离场许可已失效");
+  } finally {
+    unregister();
+  }
+});
+
+test("实际文档保存等待中原离场许可改变，结算返回后不允许切换宿主", async () => {
+  let revision = 1;
+  let dirty = true;
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const save = vi.fn(async () => {
+    await hold;
+    dirty = false;
+    return true;
+  });
+  const removeDoc = registerDirtyDoc({
+    revision: () => 1,
+    saveRevision: async () => false,
+    label: "正在保存的文档",
+    isDirty: () => dirty,
+    drain: async () => undefined,
+    keepDraft: async () => undefined,
+    save,
+  });
+  const prepare = vi.fn((request: ExitRequest) => {
+    const approved = revision;
+    request.requireCurrent?.(() => revision === approved);
+    return true;
+  });
+  const unregister = registerExitParticipant(prepare);
+  try {
+    const opened = vi.fn();
+    await mount(opened);
+    await act(() => button("svault-switch-save").click());
+    await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+    revision++;
+    await act(() => release());
+    await vi.waitFor(() => expect(host.textContent).toContain("离场许可已失效"));
+    expect(fixture.open).not.toHaveBeenCalled();
+    expect(fixture.close).not.toHaveBeenCalled();
+    expect(opened).not.toHaveBeenCalled();
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledOnce();
+    expect(dirty).toBe(false);
+  } finally {
+    release();
+    unregister();
+    removeDoc();
+  }
 });
 
 test("保留 A 草稿切到 B 后，B 的返回请求不会排空 A 的断开会话", async () => {
