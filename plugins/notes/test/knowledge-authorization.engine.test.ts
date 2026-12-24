@@ -4,7 +4,7 @@ import { durableWait } from "./fixtures/durable-wait.js";
 import { rmSync } from "node:fs";
 import { KnowledgeAccessGate } from "@huhu/kernel";
 import type { KnowledgeCapabilityOutput } from "@huhu/contracts";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { knowledgeFixture } from "./fixtures/knowledge.js";
@@ -13,6 +13,7 @@ import { knowledgeSyncPolicy } from "../src/engine/wiki/sync-policy.js";
 import { safeEvidenceText } from "../src/engine/knowledge/evidence-filter.js";
 import { knowledgeAccessState, knowledgeAccessResourceStep } from "../src/engine/knowledge/access.js";
 import { hashKnowledgeBytes } from "../src/engine/knowledge/normalize-source.js";
+import { PUBLICATION_PATH } from "../src/engine/knowledge/publication.js";
 
 test(
   "Engine protects a published source across Notes stop and damaged policy state",
@@ -318,3 +319,101 @@ test(
   },
   durableWait(20_000),
 );
+
+test("owner file-event bursts keep live empty-publication checks and follow the first real publication, pending work and withdrawal", async () => {
+  const f = knowledgeFixture();
+  const writer = f.catalog.writer;
+  const owner = { caller: "desktop", subject: "desktop" };
+  const reader = { caller: "web:fixture", subject: "web:fixture" };
+  const event = (path: string) => ({ path, change: "modified" });
+  const file = "Docs/Owner.md";
+  const ordinary = "Docs/Ordinary.md";
+  const original = "owner original bytes";
+  const edited = "owner reviewed bytes";
+  f.put(file, original);
+  f.put(ordinary, "ordinary text");
+  const gate = new KnowledgeAccessGate(
+    f.root,
+    () => knowledgeAccessState(f.files, writer, true),
+    () => [],
+  );
+  try {
+    const full = vi.spyOn(writer, "snapshot");
+    const reads = vi.spyOn(f.files, "read");
+    const pending = vi.spyOn(writer, "pendingPaths");
+    try {
+      for (let index = 0; index < 32; index++)
+        expect(gate.allowsEvent(owner, "vault.fileChanged", event(file))).toBe(true);
+      // An empty publication needs its live absence, pending intents and
+      // protected-root checks, but never needs a full snapshot for owner hints.
+      expect(reads.mock.calls.filter(([path]) => path === PUBLICATION_PATH)).toHaveLength(32);
+      expect(pending).toHaveBeenCalledTimes(32);
+      expect(full).not.toHaveBeenCalled();
+      expect(gate.allowsEvent(reader, "vault.fileChanged", event(ordinary))).toBe(true);
+      // Non-owner ordinary note content must still undergo the original live read.
+      expect(reads.mock.calls.some((args) => args[0] === ordinary && (args as unknown[])[1] === "sha256")).toBe(true);
+    } finally {
+      full.mockRestore();
+      reads.mockRestore();
+      pending.mockRestore();
+    }
+
+    const scope = { projectId: "fixture", scopeId: "scope-example1" };
+    const resource = {
+      id: "note-example1",
+      path: file,
+      scope,
+      revision: "r1",
+      state: "admitted" as const,
+      purposes: ["recall" as const],
+      contentHash: hashKnowledgeBytes(edited),
+    };
+    const initial = writer.snapshot();
+    let checkedPending = false;
+    await writer.commit(
+      {
+        expectedCommitSeq: initial.commitSeq,
+        intentKey: "first-owner-publication",
+        fingerprint: hashKnowledgeBytes(edited),
+        writes: [
+          { action: "write", path: file, bytes: Buffer.from(edited), expectedVersion: f.files.currentVersion(file) },
+          knowledgeAccessResourceStep(resource, initial),
+        ],
+      },
+      {
+        afterPrepare: () => {
+          checkedPending = true;
+          expect(gate.allowsEvent(owner, "vault.fileChanged", event(file))).toBe(false);
+        },
+      },
+    );
+    expect(checkedPending).toBe(true);
+    expect(f.files.read(file)?.bytes.toString()).toBe(edited);
+    expect(gate.allowsEvent(owner, "vault.fileChanged", event(file))).toBe(true);
+    expect(gate.allowsEvent(reader, "vault.fileChanged", event(file))).toBe(false);
+    expect(gate.allowsEvent(reader, "vault.fileChanged", event(ordinary))).toBe(true);
+
+    // Ordinary unavailable/corrupt publication with existing commit receipts
+    // must never be treated as a new ungoverned Vault.
+    const saved = f.files.read(PUBLICATION_PATH)!.bytes;
+    rmSync(f.files.abs(PUBLICATION_PATH));
+    expect(gate.allowsEvent(owner, "vault.fileChanged", event(file))).toBe(false);
+    f.put(PUBLICATION_PATH, "{");
+    expect(gate.allowsEvent(owner, "vault.fileChanged", event(file))).toBe(false);
+    f.put(PUBLICATION_PATH, saved);
+    expect(gate.allowsEvent(owner, "vault.fileChanged", event(file))).toBe(true);
+
+    const before = writer.snapshot();
+    await writer.commit({
+      expectedCommitSeq: before.commitSeq,
+      intentKey: "owner-withdrawal",
+      fingerprint: hashKnowledgeBytes("withdrawn"),
+      writes: [knowledgeAccessResourceStep({ ...resource, revision: "r2", state: "withdrawn" }, before)],
+    });
+    expect(gate.allowsEvent(owner, "vault.fileChanged", event(file))).toBe(false);
+    expect(gate.allowsEvent(reader, "vault.fileChanged", event(file))).toBe(false);
+    expect(gate.allowsEvent(owner, "vault.fileChanged", event(ordinary))).toBe(true);
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
