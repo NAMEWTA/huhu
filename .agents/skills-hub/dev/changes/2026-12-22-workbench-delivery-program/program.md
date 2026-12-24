@@ -82,6 +82,11 @@
 | `fix/a13-navigation-settlement-exception` | `qa/workbench-delivery-w12` | `7eb0d39973a33c21c51992a94bc55fb08242ca95` | 同单槽顺序使用，交回时干净 | 终提交 `d5a482744eba9a9b4831c9d4a56fd7a1d309bbff`，双亲合并 `1fe4e9612fc877a682a97d0c2cc29681260f1a21`，66/66 定向通过 |
 | `fix/a04-mail-lifecycle-guards` | `qa/workbench-delivery-w12` | 原 QA `b15b52830`（后吸收 7eb0d3997） | 同单槽顺序使用 | 当前 `29c9892498176474e1a00fffa1cb0e8c003a437c`；8 新例待真实 fixture 复现及 V4，未合 |
 
+
+| `fix/a04-global-exit-current` | `fix/a04-mail-lifecycle-guards` | `775f1f0bf9b5cc8754b9483ebe514ba39bcfac9e` | 单槽开发，独立积分树收回 | 叶终 `b86983cd3a4995afb356e19c84ccde1690c8c8b9`（双亲吸收 d51487d6+d6b8142e），直接父双亲 `684dd41d947ceefb0c5e5488801960f2898c2878`，A04远端保全 `c5a28890949248b1041a5c0bfd44ad3568b2f12f` |
+| `fix/a12-rank-statement-reuse` | `feat/a12-restricted-search-and-read-models` | `a7d226c35068e6f9f65b9b18ac5ce2432f98cd53` | 单槽顺序切换 | 叶终 `bb2b6f0864135a52aea1b7f03c184283ace0787c`，双亲 `7e0c74259ab947be26c8f9ec0767d68527358727`，原远端 `c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96`（E2未过） |
+| `qa/workbench-delivery-w12` 当前产品 | `feat/workbench-delivery-integration`（组合取证） | 旧 QA `d6b8142e0d0f8b7f9609aa29f25235ac99886705` | `temp/skills-hub/worktree/a04-final-integration` 独立实际组合 | 双亲 `523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c`=d6b8142e+c5a28890；同树237/237+build/strict/quality，native待验，未合正式父/main |
+
 | 成员 | 权威记录 | 进入实施前的核对 |
 | --- | --- | --- |
 | A 产品重构 · 24 票 | [入口](../2026-12-22-product-perfection-overhaul/README.md) · [决定](../2026-12-22-product-perfection-overhaul/decisions.md) · [规格](../2026-12-22-product-perfection-overhaul/spec.md) · [计划](../2026-12-22-product-perfection-overhaul/plan.md) · [原型](../2026-12-22-product-perfection-overhaul/prototype/index.html) | SHA-256 `32a9bf4df833071f688711a08a8be862de0bc1465cc7a1dffd575562f0be9edd`，8 文件，原有方向 Q1–8 含 Q3-Mono，以 A 为准 |
