@@ -17,6 +17,7 @@ import {
   host,
   useEngine,
   useHasCapability,
+  type ExitParticipant,
   type ModuleProps,
 } from "@huhu/workbench";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -132,7 +133,7 @@ export function MailComposer({
   readOnly: boolean;
   previousDelivery: boolean;
   onNavigate?: ModuleProps["onNavigate"];
-  registerLeaveGuard: NonNullable<ModuleProps["registerLeaveGuard"]>;
+  registerLeaveGuard(guard: ExitParticipant, settled: () => boolean): () => void;
   onChanged(message: string): void;
   onSenderChange(accountId: string | null): void;
   onClose(): void;
@@ -571,7 +572,16 @@ export function MailComposer({
       if (!dirtyRef.current) return true;
       return run("save");
     };
-    return registerLeaveGuard(check);
+    // Commit may follow the asynchronous page-admission dialog. Check current draft
+    // identity/dirty and write state again, not a captured save result from before it.
+    return registerLeaveGuard(
+      check,
+      () =>
+        !dirtyRef.current &&
+        !busyRef.current &&
+        !(uploadKey && pendingUpload(uploadKey)) &&
+        !(revisionRef.current && submissionPending(engine.vaultId, draftId, revisionRef.current)),
+    );
   });
 
   function close() {

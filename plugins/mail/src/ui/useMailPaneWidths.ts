@@ -71,6 +71,7 @@ export function useMailPaneWidths(
     }
   }
 
+  const settled = useCallback(() => pending.current.size === 0 && unsaved.current.size === 0, []);
   const drain = useCallback(async () => {
     // A second resize can arrive while the leave check is waiting for the first write.
     while (pending.current.size > 0) await Promise.all(pending.current);
@@ -84,5 +85,6 @@ export function useMailPaneWidths(
     failed,
     retry,
     drain,
+    settled,
   };
 }

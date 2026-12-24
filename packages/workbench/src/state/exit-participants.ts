@@ -1,6 +1,11 @@
 export interface ExitRequest {
   signal: AbortSignal;
   reason?: "window" | "navigation" | "vault";
+  /**
+   * Present only for a module departure. Recheck the guard's approval before admission
+   * and commit; notify once only after that departure actually succeeds.
+   */
+  onNavigationCommitted?(current: () => boolean, notify: () => void): void;
   /** 在等待用户处理已显示的提示时，通知宿主延长检查。 */
   waitForUser<T>(decision: Promise<T>): Promise<T>;
 }
