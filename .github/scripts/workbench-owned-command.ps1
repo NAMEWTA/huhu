@@ -2,7 +2,7 @@
 # No breakaway, elevation, credential access, other process termination or desktop switching.
 $ErrorActionPreference = 'Stop'
 try {
-if ($env:GITHUB_EVENT_NAME -ne 'push' -or $env:GITHUB_REF -ne 'refs/heads/qa/workbench-delivery-w12-platform-probes' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or !$env:HUHU_QA_FIXED_COMMAND -or !$env:HUHU_QA_STOP_FILE) { throw 'unexpected hosted guard context' }
+if ($env:GITHUB_EVENT_NAME -ne 'push' -or ($env:GITHUB_REF -cne 'refs/heads/qa/workbench-delivery-w12-platform-probes' -and $env:GITHUB_REF -cne 'refs/heads/qa/workbench-delivery-a04-native-v2') -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or !$env:HUHU_QA_FIXED_COMMAND -or !$env:HUHU_QA_STOP_FILE) { throw 'unexpected hosted guard context' }
 Add-Type -TypeDefinition @'
 using System;
 using System.IO;
