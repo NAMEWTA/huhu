@@ -75,7 +75,7 @@ import {
 } from "react";
 
 import { BuiltinUiRegistry, builtinUiModules } from "./builtin-ui-registry.js";
-import { deferredUi } from "./deferred-ui.js";
+import { deferredUi } from "@huhu/ui/deferred";
 import { flushSync } from "react-dom";
 
 const HealthModule = deferredUi("健康中心", () =>

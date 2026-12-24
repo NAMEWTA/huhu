@@ -17,9 +17,9 @@ import {
   TabStrip,
   stripTabId,
   useNarrowNavigation,
-  type CommitGraphSelection,
   type StripTab,
 } from "@huhu/ui";
+import { type CommitGraphSelection } from "@huhu/ui/git-history";
 import { type TerminalControl } from "@huhu/ui/terminal";
 import {
   Activity,

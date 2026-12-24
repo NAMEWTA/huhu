@@ -1,5 +1,5 @@
 import { SshStartup } from "@huhu/plugin-ssh/ui-runtime";
-import { deferredUi } from "./deferred-ui.js";
+import { deferredUi } from "@huhu/ui/deferred";
 import { WorkbenchApp, type DesktopViews, type WorkbenchAppProps } from "./workbench.js";
 
 const desktopViews: DesktopViews = {

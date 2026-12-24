@@ -49,7 +49,7 @@ test("the seven-layer terminal entry, not root styles, owns the xterm vendor and
   expect(vendorLayers).toEqual([]);
   const globalRules = reachableStyles(path.join(css, "index.css"));
   expect(
-    globalRules.filter((rule) => /\.(?:xterm(?:[- .:#\[]|$)|hu-terminal(?:[- .:#\[]|$))/.test(rule.selector)),
+    globalRules.filter((rule) => /\.(?:xterm(?:[- .:#[]|$)|hu-terminal(?:[- .:#[]|$))/.test(rule.selector)),
   ).toEqual([]);
   const entry = rules(owner);
   const layers = entry.nodes.filter((node): node is AtRule => node.type === "atrule" && node.name === "layer");

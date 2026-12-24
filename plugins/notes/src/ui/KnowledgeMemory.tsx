@@ -25,10 +25,10 @@ import {
   MasterDetailPane,
   SearchBox,
   Select,
-  buildDiffRows,
   type DataTableColumn,
   type MasterDetailLayout,
 } from "@huhu/ui";
+import { buildDiffRows } from "@huhu/ui/diff-model";
 import {
   useWorkbenchTimeZone,
   CapabilityError,

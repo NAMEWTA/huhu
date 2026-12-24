@@ -1,3 +1,4 @@
+import "../styles/git-history-entry.css";
 import { useState } from "react";
 import type { HistoryFileContent } from "@huhu/contracts/git-history";
 import { ReviewDiff } from "./ReviewDiff.js";

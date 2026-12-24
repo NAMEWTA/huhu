@@ -24,7 +24,7 @@ import {
   type createUiStore,
 } from "@huhu/workbench";
 import { Button, EmptyState } from "@huhu/ui";
-import { deferredUi } from "./deferred-ui.js";
+import { deferredUi } from "@huhu/ui/deferred";
 import { createElement, type ComponentType, type ReactNode } from "react";
 
 type Contributions = Parameters<ContributionRegistry["register"]>[0];

@@ -12,17 +12,16 @@ import {
   Dialog,
   EmptyState,
   FileIcon,
-  FileTree,
   MasterDetailPane,
-  ReviewDiff,
-  ReviewPatch,
   Segmented,
-  buildDiffRows,
   useCrossfadePaneActive,
   useNarrowNavigation,
   useWorkbenchFeedback,
-  type CommitGraphSelection,
 } from "@huhu/ui";
+import { FileTree } from "@huhu/ui/file-tree";
+import { ReviewDiff, ReviewPatch } from "@huhu/ui/review";
+import { buildDiffRows } from "@huhu/ui/diff-model";
+import { type CommitGraphSelection } from "@huhu/ui/git-history";
 import { Cloud, FileText, GitBranch, History, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import {
   CapabilityError,

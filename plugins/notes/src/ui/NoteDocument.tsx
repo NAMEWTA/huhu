@@ -1,16 +1,7 @@
 import type { EditorViewMode, RichEditorPort } from "@huhu/editor/rich";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import {
-  Banner,
-  Button,
-  controlMotion,
-  Dialog,
-  IconButton,
-  ReviewDiff,
-  Segmented,
-  Select,
-  useRetainedValue,
-} from "@huhu/ui";
+import { Banner, Button, controlMotion, Dialog, IconButton, Segmented, Select, useRetainedValue } from "@huhu/ui";
+import { NoteReviewDiff } from "./documents/NoteReviewDiff.js";
 import { useWorkbenchTimeZone, createRequestId, host, useCapability } from "@huhu/workbench";
 import {
   ChevronRight,
@@ -497,7 +488,7 @@ export function NoteDocument(props: NoteDocumentProps) {
         actions={<Button onClick={() => setDiffOf(null)}>关闭</Button>}
       >
         {presentedDiff !== null && (
-          <ReviewDiff
+          <NoteReviewDiff
             before={presentedDiff}
             after={session?.currentText() ?? ""}
             path={path}

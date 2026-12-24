@@ -7,11 +7,7 @@
 @import "./themes.generated.css";
 @import "./tokens.css" layer(tokens);
 @import "./base.css" layer(base);
-@import "@xterm/xterm/css/xterm.css" layer(vendor);
-@import "./components/review.css" layer(components);
 @import "./components/change-etc.css" layer(components);
-@import "./components/file-tree.css" layer(components);
-@import "./components/commit-graph.css" layer(components);
 @import "./components/global.css" layer(components);
 @import "./components/vault-resource-etc.css" layer(components);
 @import "./components/tw.css" layer(components);
@@ -42,7 +38,6 @@
 @import "./components/metric-button.css" layer(components);
 @import "./components/record-card.css" layer(components);
 @import "./components/edge-light.css" layer(components);
-@import "./components/status-tree.css" layer(components);
 @import "./components/compact-tabs.css" layer(components);
 @import "./components/completion-feedback.css" layer(components);
 @import "./components/quick-entry-form.css" layer(components);

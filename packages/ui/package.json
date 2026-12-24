@@ -9,7 +9,13 @@
     "./terminal": "./src/terminal.ts",
     "./theme-catalog": "./src/themes/index.ts",
     "./styles.css": "./src/styles/index.css",
-    "./noto-fonts": "./src/fonts/workbench-fonts.ts"
+    "./noto-fonts": "./src/fonts/workbench-fonts.ts",
+    "./review": "./src/components/ReviewDiff.tsx",
+    "./diff-model": "./src/components/review-diff-model.ts",
+    "./git-history": "./src/git-history.ts",
+    "./file-tree": "./src/file-tree.ts",
+    "./status-tree": "./src/components/StatusTree.tsx",
+    "./deferred": "./src/components/deferred-ui.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

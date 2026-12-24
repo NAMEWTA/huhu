@@ -1,4 +1,4 @@
-import { Button, EmptyState } from "@huhu/ui";
+import { Button, EmptyState } from "./ui.js";
 import { useLayoutEffect, useState, type ComponentType } from "react";
 
 /** Cache immutable renderer code, never a mounted tree, endpoint, or business response. */
