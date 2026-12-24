@@ -2,7 +2,7 @@
 import { act, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { deferredUi } from "../src/deferred-ui.js";
+import { deferredUi } from "@huhu/ui/deferred";
 
 function rootFixture() {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

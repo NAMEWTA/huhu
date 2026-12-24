@@ -1,0 +1,131 @@
+import { chromium, expect, test } from "@playwright/test";
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import postcss from "postcss";
+import { formatWebLocation } from "../../../packages/contracts/src/public-host.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { call, engineReady } from "../knowledge/session-slow-bridge.js";
+
+const artifact = process.env["HUHU_U0_DESKTOP_APP"];
+test.skip(process.platform !== "linux" || !artifact, "需要同产品Linux桌面与Web真实构建");
+
+test("A14 专属CSS不进入root，Notes查看差异才实际加载且失败不丢编辑", async ({ browserName }, info) => {
+  void browserName;
+  test.setTimeout(180_000);
+  const reviewPaths = new Set<string>();
+  const groups = {
+    xterm: ".xterm",
+    terminal: ".hu-terminal-wrap",
+    review: ".hu-review-diff",
+    graph: ".hu-commit-graph-page",
+    tree: ".hu-file-tree > file-tree-container",
+    status: ".hu-status-tree",
+  };
+  for (const root of [
+    path.join(artifact!, "out/renderer"),
+    path.resolve(artifact!, "../web/dist"),
+    path.resolve(artifact!, "../web/out/standalone"),
+  ]) {
+    const manifest = JSON.parse(readFileSync(path.join(root, "renderer-assets.json"), "utf8")) as {
+      host: string;
+      files: Record<string, { required: boolean; size: number }>;
+    };
+    const found = new Map<string, Set<string>>();
+    for (const [name, metadata] of Object.entries(manifest.files)) {
+      if (!name.endsWith(".css")) continue;
+      postcss.parse(readFileSync(path.join(root, name), "utf8")).walkRules((rule) => {
+        for (const [group, selector] of Object.entries(groups)) {
+          const normalized = (value: string) => value.replace(/\s+/g, " ").replace(/\s*([>+~,])\s*/g, "$1");
+          if (normalized(rule.selector) !== normalized(selector)) continue;
+          expect(metadata.required, `${root} ${group} ${name}`).toBe(false);
+          let names = found.get(group);
+          if (!names) found.set(group, (names = new Set()));
+          names.add(name);
+          if (group === "review" && manifest.host === "web") reviewPaths.add("/" + name);
+        }
+      });
+    }
+    for (const group of Object.keys(groups)) expect(found.get(group)?.size, `${root} ${group}`).toBe(1);
+    await info.attach(`owned-css-${path.basename(root)}`, {
+      body: JSON.stringify(Object.fromEntries([...found].map(([group, names]) => [group, [...names]]))),
+      contentType: "application/json",
+    });
+  }
+
+  const note = "差异按需.md";
+  const desktop = await openApp(
+    {},
+    withPluginChoices({ notes: true }, (folder) => writeFileSync(path.join(folder, note), "# 原内容\n")),
+    artifact!,
+  );
+  const browser = await chromium.launch();
+  try {
+    await engineReady(desktop.page);
+    await call(desktop.page, "settings.update", { patch: { editor: { autosave: false } } });
+    const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "真实差异按需");
+    const page = await browser.newPage({ viewport: { width: 1280, height: 850 } });
+    const requested: string[] = [];
+    page.on("request", (request) => {
+      const pathname = new URL(request.url()).pathname;
+      if (reviewPaths.has(pathname)) requested.push(pathname);
+    });
+    await connectWebWorkbench(page, access.link);
+    await page.goto(new URL(formatWebLocation({ module: "notes", target: note }), access.origin).href);
+    const editor = page.getByTestId("markdown-editor").locator(".ProseMirror");
+    await expect(editor).toContainText("原内容");
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.insertText("我的一行");
+    await expect(editor).toContainText("我的一行");
+    const savedEditor = await editor.elementHandle();
+    const file = path.join(desktop.vault, note);
+    expect(readFileSync(file, "utf8")).not.toContain("我的一行");
+    writeFileSync(file, "# 外部一行\n");
+    await expect(page.getByTestId("note-view-diff")).toBeVisible({ timeout: 10_000 });
+    expect(requested).toEqual([]);
+
+    let failed = false;
+    await page.route(
+      (url) => reviewPaths.has(url.pathname),
+      async (route) => {
+        if (!failed) {
+          failed = true;
+          await route.abort();
+        } else await route.continue();
+      },
+    );
+    await page.getByTestId("note-view-diff").click();
+    const dialog = page.getByTestId("note-diff-dialog");
+    await expect(dialog.getByText("文档差异加载失败", { exact: true })).toBeVisible();
+    expect(failed).toBe(true);
+    expect(await editor.evaluate((node, previous) => node === previous, savedEditor)).toBe(true);
+    await expect(editor).toContainText("我的一行");
+    await dialog.getByRole("button", { name: "重试", exact: true }).click();
+    await expect(dialog).toContainText("外部一行");
+    await expect(dialog).toContainText("我的一行");
+    await expect(dialog.locator(".hu-review-diff")).toHaveCSS("border-top-style", "solid");
+    await expect(dialog.locator(".hu-review-diff")).toHaveCSS("border-top-width", "1px");
+    expect(requested).toHaveLength(2);
+    await dialog.getByRole("button", { name: "关闭", exact: true }).last().click();
+    await expect(dialog).toBeHidden();
+    expect(await editor.evaluate((node, previous) => node === previous, savedEditor)).toBe(true);
+    await expect(editor).toContainText("我的一行");
+    await page.getByTestId("note-view-diff").click();
+    await expect(dialog).toContainText("外部一行");
+    expect(requested).toHaveLength(2);
+    await dialog.getByRole("button", { name: "关闭", exact: true }).last().click();
+    await page.getByTestId("note-keep-mine").click();
+    await expect(page.getByTestId("note-keep-mine")).toHaveCount(0);
+    await page.getByTestId("note-save").click();
+    await expect.poll(() => readFileSync(file, "utf8")).toContain("我的一行");
+    expect(readFileSync(file, "utf8")).not.toContain("外部一行");
+    await info.attach("review-actual-loads", { body: JSON.stringify({ requested }), contentType: "application/json" });
+  } finally {
+    try {
+      await browser.close();
+    } finally {
+      await desktop.close();
+    }
+  }
+});

@@ -1228,6 +1228,9 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
       const pane = await launchShellPane(page);
       const terminal = pane.getByTestId("terminal-view");
       await expect(terminal.getByTestId("terminal-observer")).toHaveCount(0);
+      await expect(terminal).toHaveCSS("position", "relative");
+      await expect(terminal.locator(".xterm")).toHaveCSS("position", "relative");
+      await expect(terminal.locator(".xterm-viewport")).toHaveCSS("overflow-y", "scroll");
       const session = (await pane.getAttribute("data-session-id"))!;
       const grid = () => sizes.get(session)?.grid;
       const screenRows = terminal.locator(".xterm-rows > div");
