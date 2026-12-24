@@ -45,17 +45,17 @@ async function checkWebBuild(page: Page, origin: string, appRoot: string, build:
   expect(lines.filter((line) => line.startsWith("build-info.json："))).toEqual([
     `build-info.json：${build.version} ${build.commit.slice(0, 7)}`,
   ]);
-  const index = readFileSync(path.join(web, "index.html"));
+  const index = readFileSync(path.join(web, "web.html"));
   const response = await page.request.get(origin);
   expect(response.ok()).toBe(true);
   expect(digest(await response.body())).toBe(digest(index));
-  const entries = [...index.toString().matchAll(/(?:src|href)="(\/assets\/index-[^"/]+\.(?:js|css))"/g)].map(
+  const entries = [...index.toString().matchAll(/(?:src|href)="(\/assets\/[^"/]+\.(?:js|css))"/g)].map(
     (match) => match[1]!,
   );
   for (const ext of [".js", ".css"]) expect(entries.some((entry) => entry.endsWith(ext))).toBe(true);
   const hashes: Record<string, string> = {};
   for (const entry of entries) {
-    expect(lines.some((line) => line.startsWith(`dist${entry} `))).toBe(true);
+    expect(lines.some((line) => line.includes(`assets/${entry.split("/").at(-1)} `))).toBe(true);
     const bytes = readFileSync(path.join(web, entry));
     const served = await page.request.get(new URL(entry, origin).href);
     expect(served.ok()).toBe(true);

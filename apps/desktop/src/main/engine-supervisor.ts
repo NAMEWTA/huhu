@@ -229,7 +229,10 @@ export class EngineSupervisor {
         ...(app.isPackaged && { HUHU_BUNDLED_SKILLS_DIR: path.join(process.resourcesPath, "skills") }),
         HUHU_WEB_ASSETS_DIR: app.isPackaged
           ? path.join(process.resourcesPath, "web")
-          : path.resolve(app.getAppPath(), "../web/dist"),
+          : path.resolve(
+              app.getAppPath(),
+              process.env["ELECTRON_RENDERER_URL"] ? "../web/out/standalone" : "../web/dist",
+            ),
         HUHU_DESKTOP_USER_DATA: app.getPath("userData"),
         HUHU_NODE_BIN:
           process.execPath /* 主程序可执行文件：Engine 里启动监督进程要用它（utilityProcess 的 execPath 在 macOS 可能是 Helper） */,

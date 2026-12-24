@@ -1,0 +1,280 @@
+import assert from "node:assert/strict";
+import {
+  chmodSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+  existsSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { projectRendererAssets, rendererGraphModuleSource } from "./renderer-projection.mjs";
+import { verifyDesktopAsar, verifyServerDirectory, verifyServerArchive } from "./check-asar-contents.mjs";
+import { RENDERER_MANIFEST, loadRendererManifest } from "../packages/contracts/src/renderer-assets.ts";
+
+const entry = (kind) =>
+  `<!doctype html><script src="/appearance-init.js"></script><script type="module" src="/assets/${kind}.js"></script><link rel="modulepreload" href="/assets/shared.js"><link rel="stylesheet" href="/assets/core.css">`;
+const node = (modules = [], imports = [], dynamicImports = [], assets = []) => ({
+  modules,
+  imports,
+  dynamicImports,
+  assets,
+});
+function fixture(t) {
+  const root = mkdtempSync(path.join(tmpdir(), "huhu-renderer-project-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const graphRoot = path.join(root, "graph");
+  const desktop = path.join(root, "renderer");
+  const web = path.join(root, "web");
+  const packedDesktop = path.join(root, "packed");
+  const write = (dir, file, body) => {
+    const absolute = path.join(dir, file);
+    mkdirSync(path.dirname(absolute), { recursive: true });
+    writeFileSync(absolute, body);
+  };
+  const files = {
+    "desktop/src/renderer/desktop.html": entry("desktop"),
+    "web/web.html": entry("web"),
+    "appearance-init.js": "/* first frame */",
+    "assets/desktop.js": "import './shared.js';",
+    "assets/web.js": "import './shared.js';",
+    "assets/shared.js": "export const ready = true;",
+    "assets/lazy.js": "export const opened = true;",
+    "assets/worker.js": "self.onmessage = () => {};",
+    "assets/core.css": "body { margin: 0; }",
+    "assets/font.woff2": "fixture font",
+    "assets/desktop-icon.svg": "<svg/>",
+    "cmaps/fixture.bcmap": "fixture cmap",
+    "assets/unused.js": "export {};",
+  };
+  for (const [name, body] of Object.entries(files)) write(graphRoot, name, body);
+  const graph = {
+    "assets/desktop.js": node(
+      ["apps/desktop/src/renderer/main.tsx"],
+      ["assets/shared.js"],
+      [],
+      ["assets/desktop-icon.svg"],
+    ),
+    "assets/web.js": node(["apps/web/src/main.tsx"], ["assets/shared.js"], ["assets/lazy.js"]),
+    "assets/shared.js": node(["packages/ui/src/index.ts"], [], [], ["assets/core.css", "assets/font.woff2"]),
+    "assets/lazy.js": node(["plugins/notes/src/ui/index.tsx"], [], [], ["assets/worker.js"]),
+    "assets/worker.js": node(["packages/ui/src/worker.ts"]),
+    "assets/unused.js": node(),
+  };
+  const options = {
+    graphRoot,
+    graph,
+    entries: { desktop: "desktop/src/renderer/desktop.html", web: "web/web.html" },
+    desktop,
+    web,
+    packedDesktop,
+    runtimeAssets: ["cmaps/fixture.bcmap"],
+  };
+  return { ...options, root, write, options };
+}
+
+test("one emitted-graph fixture yields complete independent hosts, unique packaged bytes and no stale assets", (t) => {
+  const f = fixture(t);
+  f.write(f.web, "assets/old.js", "obsolete");
+  projectRendererAssets(f.options);
+  const d = loadRendererManifest(f.desktop, "desktop");
+  const w = loadRendererManifest(f.web, "web");
+  for (const manifest of [d, w]) {
+    assert.ok(manifest.files["appearance-init.js"].required);
+    assert.ok(manifest.files["assets/shared.js"].shared);
+    assert.ok(manifest.files["assets/core.css"].required);
+    assert.ok(manifest.files["assets/font.woff2"]);
+    assert.ok(manifest.files["cmaps/fixture.bcmap"]);
+    assert.equal(manifest.files["assets/unused.js"], undefined);
+  }
+  assert.ok(w.files["assets/lazy.js"]);
+  assert.equal(w.files["assets/lazy.js"].required, false);
+  assert.ok(w.files["assets/worker.js"]);
+  assert.equal(w.files["desktop.html"], undefined);
+  assert.equal(w.files["assets/desktop.js"], undefined);
+  assert.equal(w.files["assets/desktop-icon.svg"], undefined);
+  assert.equal(d.files["web.html"], undefined);
+  assert.equal(d.files["assets/lazy.js"], undefined);
+  assert.equal(existsSync(path.join(f.web, "assets/old.js")), false);
+  assert.equal(existsSync(path.join(f.packedDesktop, "assets/shared.js")), false);
+  assert.equal(existsSync(path.join(f.packedDesktop, "appearance-init.js")), false);
+  assert.equal(existsSync(path.join(f.packedDesktop, "assets/desktop.js")), true);
+  assert.deepEqual(
+    readFileSync(path.join(f.desktop, "assets/shared.js")),
+    readFileSync(path.join(f.web, "assets/shared.js")),
+  );
+  assert.deepEqual(
+    readFileSync(path.join(f.desktop, RENDERER_MANIFEST)),
+    readFileSync(path.join(f.packedDesktop, RENDERER_MANIFEST)),
+  );
+});
+
+test("actual Vite and Rolldown runtime module IDs are not filesystem sources, and foreign or unknown modules fail closed", (t) => {
+  const f = fixture(t);
+  for (const id of ["\0rolldown/runtime.js", "\0vite/modulepreload-polyfill.js", "\0vite/preload-helper.js"]) {
+    assert.equal(rendererGraphModuleSource(f.root, id), `virtual:${id.slice(1)}`);
+    f.graph["assets/shared.js"].modules.push(rendererGraphModuleSource(f.root, id));
+  }
+  projectRendererAssets(f.options);
+  const before = readFileSync(path.join(f.web, RENDERER_MANIFEST));
+  const foreign = path.join(f.root, "apps", "desktop", "src", "bridge.ts");
+  f.write(f.root, "apps/desktop/src/bridge.ts", "export {}; ");
+  f.graph["assets/shared.js"].modules.push(rendererGraphModuleSource(f.root, foreign));
+  assert.throws(() => projectRendererAssets(f.options), /web graph contains desktop source/);
+  f.graph["assets/shared.js"].modules.pop();
+  // Do not allow an arbitrary plugin's virtual module merely because it has a NUL marker.
+  f.graph["assets/shared.js"].modules.push(rendererGraphModuleSource(f.root, `\0${foreign}`));
+  assert.throws(() => projectRendererAssets(f.options), /unverified.*module/);
+  assert.deepEqual(readFileSync(path.join(f.web, RENDERER_MANIFEST)), before);
+});
+
+test("graph provenance rejects missing, outside, directory and embedded-NUL sources and folds host boundary comparison", (t) => {
+  const f = fixture(t);
+  const workspace = path.join(f.root, "workspace");
+  f.write(workspace, "Apps/Desktop/src/bridge.ts", "export const privilegedFixture = true;");
+  f.write(f.root, "outside.ts", "export {}; ");
+  for (const source of [
+    path.join(workspace, "missing.ts"),
+    path.join(f.root, "outside.ts"),
+    path.join(workspace, "Apps"),
+    path.join(workspace, "Apps", "bad\0id.ts"),
+  ])
+    assert.match(rendererGraphModuleSource(workspace, source), /^unverified-module:/);
+  const desktop = rendererGraphModuleSource(workspace, path.join(workspace, "Apps/Desktop/src/bridge.ts"));
+  assert.equal(desktop.toLowerCase(), "apps/desktop/src/bridge.ts");
+  f.graph["assets/shared.js"].modules.push(desktop);
+  assert.throws(() => projectRendererAssets(f.options), /web graph contains desktop source/);
+  f.graph["assets/shared.js"].modules.pop();
+  f.graph["assets/shared.js"].modules.push("virtual:unknown-runtime.js");
+  assert.throws(() => projectRendererAssets(f.options), /unverified.*module/);
+});
+
+test("standalone Linux web projection is complete without a desktop input", (t) => {
+  const f = fixture(t);
+  projectRendererAssets({
+    graphRoot: f.graphRoot,
+    graph: f.graph,
+    entries: { web: "web/web.html" },
+    web: f.web,
+    runtimeAssets: f.runtimeAssets,
+  });
+  const w = loadRendererManifest(f.web, "web");
+  assert.equal(w.files["assets/shared.js"].shared, false);
+  assert.ok(w.files["assets/worker.js"]);
+  assert.equal(existsSync(f.desktop), false);
+  assert.equal(existsSync(f.packedDesktop), false);
+});
+
+test("a missing declared dependency leaves previously published output intact", (t) => {
+  const f = fixture(t);
+  projectRendererAssets(f.options);
+  const before = readFileSync(path.join(f.web, RENDERER_MANIFEST));
+  rmSync(path.join(f.graphRoot, "assets/worker.js"));
+  assert.throws(() => projectRendererAssets(f.options), /worker\.js/);
+  assert.deepEqual(readFileSync(path.join(f.web, RENDERER_MANIFEST)), before);
+  assert.ok(existsSync(path.join(f.web, "assets/worker.js")));
+});
+
+test("real ASAR and resources conform to projected byte ownership", async (t) => {
+  const f = fixture(t);
+  projectRendererAssets(f.options);
+  const desktopRequire = createRequire(new URL("../apps/desktop/package.json", import.meta.url));
+  const builderRequire = createRequire(desktopRequire.resolve("electron-builder"));
+  const libraryRequire = createRequire(builderRequire.resolve("app-builder-lib"));
+  const { createPackage } = libraryRequire("@electron/asar");
+  const app = path.join(f.root, "app");
+  const resources = path.join(f.root, "resources");
+  const archive = path.join(resources, "app.asar");
+  const { cpSync } = await import("node:fs");
+  mkdirSync(resources);
+  cpSync(f.web, path.join(resources, "web"), { recursive: true });
+  cpSync(f.packedDesktop, path.join(app, "out/renderer"), { recursive: true });
+  f.write(app, "package.json", JSON.stringify({ name: "@huhu/desktop", version: "0.0.23" }));
+  f.write(app, "out/build-info.json", JSON.stringify({ version: "0.0.23", commit: "abc" }));
+  for (const file of ["out/main/index.js", "out/main/engine.js", "out/main/serve.js", "out/preload/index.cjs"])
+    f.write(app, file, "/* fixture */");
+  await createPackage(app, archive);
+  assert.equal(verifyDesktopAsar(archive).version, "0.0.23");
+  f.write(app, "out/renderer/assets/shared.js", "duplicated");
+  const duplicate = path.join(resources, "duplicate.asar");
+  await createPackage(app, duplicate);
+  assert.throws(() => verifyDesktopAsar(duplicate), /shared\.js|重复/);
+});
+
+test("Linux package web directory matches manifest and has required runtime entries", async (t) => {
+  const f = fixture(t);
+  projectRendererAssets({
+    graphRoot: f.graphRoot,
+    graph: f.graph,
+    entries: { web: "web/web.html" },
+    web: f.web,
+    runtimeAssets: f.runtimeAssets,
+  });
+  const server = path.join(f.root, "HUHU-0.0.23-server-linux-amd64");
+  mkdirSync(server);
+  const { cpSync } = createRequire(import.meta.url)("node:fs");
+  cpSync(f.web, path.join(server, "web"), { recursive: true });
+  for (const file of [
+    "bin/node",
+    "bin/huhu",
+    "lib/cli.mjs",
+    "lib/engine.mjs",
+    "skills/catalog.json",
+    "lib/codex-dispatch-helper.cjs",
+    "lib/claude-dispatch-helper.cjs",
+    "lib/pi-dispatch-helper.cjs",
+    "lib/agy-dispatch-helper.cjs",
+  ])
+    f.write(server, file, "fixture");
+  chmodSync(path.join(server, "bin/node"), 0o755);
+  chmodSync(path.join(server, "bin/huhu"), 0o755);
+  assert.doesNotThrow(() => verifyServerDirectory(server));
+  if (process.platform === "linux") {
+    const archive = (label) => {
+      const result = path.join(f.root, `${label}.tar.gz`);
+      execFileSync("tar", ["--sort=name", "--numeric-owner", "-czf", result, "-C", f.root, path.basename(server)]);
+      return result;
+    };
+    // Real portable pnpm link layout, ordinary dependency and synthetic files only.
+    f.write(server, "node_modules/.pnpm/fixture@1.0.0/node_modules/fixture/index.js", "export {};");
+    symlinkSync(".pnpm/fixture@1.0.0/node_modules/fixture", path.join(server, "node_modules/fixture"));
+    assert.equal((await verifyServerArchive(archive("valid"))).root, path.basename(server));
+    rmSync(path.join(server, "lib/engine.mjs"));
+    mkdirSync(path.join(server, "lib/engine.mjs"));
+    await assert.rejects(verifyServerArchive(archive("wrong-runtime-type")), /Missing server runtime/);
+    rmSync(path.join(server, "lib/engine.mjs"), { recursive: true });
+    f.write(server, "lib/engine.mjs", "fixture");
+    f.write(server, "node_modules/.pnpm/electron@44.9.1/README.md", "unexpected desktop package");
+    await assert.rejects(verifyServerArchive(archive("desktop-dependency")), /Desktop dependency/);
+    rmSync(path.join(server, "node_modules/.pnpm/electron@44.9.1"), { recursive: true });
+    symlinkSync(".pnpm/fixture@2.0.0/node_modules/fixture", path.join(server, "node_modules/missing-fixture"));
+    await assert.rejects(verifyServerArchive(archive("missing-dependency-link")), /Missing archive link destination/);
+    rmSync(path.join(server, "node_modules/missing-fixture"));
+    const loose = path.join(f.root, "ordinary-build-output.txt");
+    writeFileSync(loose, "ordinary build scratch file");
+    symlinkSync(loose, path.join(server, "node_modules/unportable-local-link"));
+    await assert.rejects(verifyServerArchive(archive("unportable-dependency-link")), /Invalid archive link target/);
+    rmSync(path.join(server, "node_modules/unportable-local-link"));
+    // Duplicate entry from an ordinary erroneous packaging invocation is rejected before reading bytes.
+    const duplicated = path.join(f.root, "duplicate.tar.gz");
+    execFileSync("tar", [
+      "--sort=name",
+      "--numeric-owner",
+      "-czf",
+      duplicated,
+      "-C",
+      f.root,
+      path.basename(server),
+      `${path.basename(server)}/bin/huhu`,
+    ]);
+    await assert.rejects(verifyServerArchive(duplicated), /Duplicate archive path/);
+  }
+  rmSync(path.join(server, "web", "appearance-init.js"));
+  assert.throws(() => verifyServerDirectory(server), /appearance-init\.js/);
+});

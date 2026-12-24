@@ -101,12 +101,17 @@ test("Engine 只把通过路径和修订校验的文件交给系统回收站", a
   }
 });
 
-test.each([false, true])("Engine 启动时配置 Web 入口且不注入向量资源路径（isPackaged=%s）", (packaged) => {
+test.each([
+  { packaged: false, dev: false },
+  { packaged: false, dev: true },
+  { packaged: true, dev: false },
+])("Engine 启动时配置准确的 Web 投影且不注入向量资源路径（%o）", ({ packaged, dev }) => {
   const fixture = mkdtempSync(path.join(tmpdir(), "huhu-packaged-resource-"));
   const previous = Object.getOwnPropertyDescriptor(process, "resourcesPath");
   Object.defineProperty(process, "resourcesPath", { value: fixture, configurable: true });
   try {
     app.isPackaged = packaged;
+    vi.stubEnv("ELECTRON_RENDERER_URL", dev ? "http://127.0.0.1:5173" : undefined);
     vi.stubEnv("HUHU_KNOWLEDGE_VECTOR_RESOURCES", undefined);
     vi.stubEnv("HUHU_HOMECLI_HC_BIN", "fixture-herdr");
     fork.mockReturnValueOnce(new Child());
@@ -114,7 +119,7 @@ test.each([false, true])("Engine 启动时配置 Web 入口且不注入向量资
     const env = fork.mock.calls[0]?.[2].env;
     expect(env).not.toHaveProperty("HUHU_KNOWLEDGE_VECTOR_RESOURCES");
     expect(env.HUHU_WEB_ASSETS_DIR).toBe(
-      packaged ? path.join(fixture, "web") : path.resolve("fixture-app", "../web/dist"),
+      packaged ? path.join(fixture, "web") : path.resolve("fixture-app", dev ? "../web/out/standalone" : "../web/dist"),
     );
     if (packaged) expect(env.HUHU_BUNDLED_SKILLS_DIR).toBe(path.join(fixture, "skills"));
   } finally {

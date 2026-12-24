@@ -473,7 +473,7 @@ test("分类轨道与关系图共用依赖", async () => {
     for (const assets of graphAssets) expect(assets.length).toBeGreaterThan(0);
     const readAssets = () => app.evaluate(({ net }) => (net as typeof net & GraphAssetProbe).readGraphAssets());
     const beforeGraph = await readAssets();
-    expect(beforeGraph.loaded).toContain("/index.html");
+    expect(beforeGraph.loaded).toContain("/desktop.html");
     for (const { path } of graphAssets.flat()) expect(beforeGraph.requested).not.toContain(path);
     expect(await readWorkers()).toEqual([]);
     expect(workers).toEqual([]);

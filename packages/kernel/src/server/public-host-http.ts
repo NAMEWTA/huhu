@@ -1,5 +1,6 @@
 import { httpFailure } from "./capability-http.js";
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
+import type { RendererManifest } from "@huhu/contracts/renderer-assets";
 import { MCP_HTTP_PATH } from "@huhu/contracts";
 import { createMcpHttpHandler, type McpSessions } from "./http-app.js";
 import { bearerFrom } from "./ingress.js";
@@ -15,6 +16,7 @@ type PublicRouteHandler = (req: IncomingMessage, res: ServerResponse, ingress: P
 
 export interface PublicHostHttpOptions {
   assetRoot?: string;
+  assetManifest?(): RendererManifest | undefined;
   hostStatus(): PublicHostStatus;
   enginePhase(): EnginePhase;
   /** Select the handler that belongs to the active public listener. */
@@ -74,7 +76,7 @@ export function createPublicMcpHttpHandler(
 
 /** The public Node listener routes protocols before serving files or the workbench shell. */
 export function createPublicHostHttpHandler(options: PublicHostHttpOptions): RequestListener {
-  const assets = options.assetRoot && webAssets(options.assetRoot);
+  const assets = options.assetRoot && webAssets(options.assetRoot, options.assetManifest);
   return (req, res) => {
     const pathname = req.url?.split("?", 1)[0];
     if (!pathname?.startsWith("/") || pathname.startsWith("//")) return send(res, 404, "路径不存在");

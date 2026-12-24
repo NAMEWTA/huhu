@@ -74,7 +74,7 @@ afterEach(() => {
 
 const copy = (value: string, clearAfterMs = 30_000) =>
   mocks.handlers.get("huhu:copyText")!(
-    { senderFrame: { url: "huhu-app://workbench/index.html" } },
+    { senderFrame: { url: "huhu-app://workbench/desktop.html" } },
     value,
     clearAfterMs,
   )!;
