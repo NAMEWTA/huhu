@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
       - name: Real resource admission before tool setup
         run: node .github/scripts/workbench-platform-probes.mjs --preflight
       - uses: pnpm/action-setup@v4
@@ -60,7 +60,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: platform-probes-${{ github.sha }}-${{ matrix.os }}
-          path: test-results/platform-probes/public
+          path: ${{ runner.temp }}/huhu-platform-probes-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
           if-no-files-found: ignore
 

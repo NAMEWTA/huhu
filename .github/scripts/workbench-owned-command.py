@@ -1,5 +1,6 @@
 """Dedicated subreaper for the exact Linux hosted QA run; no elevation or global kill."""
 import ctypes
+import json
 import os
 import signal
 import subprocess
@@ -13,7 +14,28 @@ def main():
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
+    receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
     own = os.getpid()
+    reaped = 0
+    child = None
+
+    def finish(outcome, code, drained):
+        # No raw subprocess output, argv, data, cgroup paths, credentials or PIDs.
+        value = {
+            "protocol": 1,
+            "outcome": outcome,
+            "exitCode": code,
+            "rootExitCode": child.returncode if child is not None else None,
+            "reaped": reaped,
+            "drained": drained,
+        }
+        temporary = receipt.with_suffix(".tmp")
+        handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(handle, "w") as stream:
+            json.dump(value, stream)
+            stream.write("\n")
+        os.replace(temporary, receipt)
+        raise SystemExit(code)
     stopping = False
 
     def stopped(_signum, _frame):
@@ -23,17 +45,19 @@ def main():
     signal.signal(signal.SIGTERM, stopped)
     signal.signal(signal.SIGINT, stopped)
     libc = ctypes.CDLL(None, use_errno=True)
-    parent = os.getppid()
+    parent = int(os.environ["HUHU_QA_SUPERVISOR_PARENT_PID"])
+    if os.getppid() != parent:
+        finish("interrupted-before-launch", 124, True)
     # Normal unprivileged parent/child lifecycle operations. If unavailable, do not run.
     if libc.prctl(36, 1, 0, 0, 0) or libc.prctl(1, signal.SIGTERM, 0, 0, 0):
-        print("could not establish owned Linux process supervision", file=sys.stderr); raise SystemExit(125)
+        finish("setup-failed", 125, True)
     if os.getppid() != parent or stopping or stop.exists():
-        raise SystemExit(124)
+        finish("interrupted-before-launch", 124, True)
     membership = Path("/proc/self/cgroup").read_text()
     # Verify child-list and kernel-stable process handles before starting a command.
     Path(f"/proc/self/task/{own}/children").read_text()
     if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
-        print("owned pidfd process supervision unavailable", file=sys.stderr); raise SystemExit(125)
+        finish("setup-failed", 125, True)
     fd = os.pidfd_open(own)
     os.close(fd)
 
@@ -71,22 +95,30 @@ def main():
         return found
 
     def reap():
+        nonlocal reaped
+        # The subreaper owns orphaned children and must reap those already
+        # exited before deciding that the root left a *live* descendant.
+        # Only after Popen has collected the actual root to preserve its exit.
+        if child.poll() is None:
+            return False
         while True:
             try:
                 pid, _ = os.waitpid(-1, os.WNOHANG)
             except ChildProcessError:
-                return
+                # ECHILD is stronger than an empty /proc snapshot: no actual
+                # direct child remains, and this process is the subreaper.
+                return True
             if not pid:
-                return
+                return False
+            reaped += 1
 
     def drain():
         deadline = time.monotonic() + 5
         hard = time.monotonic() + 1
         while time.monotonic() < deadline:
-            if child.poll() is not None:
-                reap()
+            empty = reap()
             found = descendants()
-            if not found:
+            if empty and not found:
                 return True
             for pid, expected in reversed(list(found.items())):
                 # A numeric PID can be reused between ancestry observation and a
@@ -111,33 +143,41 @@ def main():
     try:
         while child.poll() is None:
             if stopping or stop.exists():
-                reason = "resource guard stopped the owned process tree"
+                reason = "stop-requested"
                 break
             for pid in descendants():
                 try:
                     if Path(f"/proc/{pid}/cgroup").read_text() != membership:
-                        reason = "owned descendant changed cgroup; resources unverified"
+                        reason = "cgroup-changed"
                         break
                 except FileNotFoundError:
                     pass
             if reason:
                 break
             time.sleep(.20)
-        if reason is None and descendants():
-            reason = "stage root left owned descendants"
         if reason is None:
-            raise SystemExit(child.returncode if child.returncode >= 0 else 128 - child.returncode)
-        print(reason, file=sys.stderr, flush=True)
+            empty = reap()
+            if stopping or stop.exists():
+                reason = "stop-requested"
+            elif not empty or descendants():
+                reason = "live-descendant"
+        if reason is None:
+            # Reap completed children, then establish zero actual owned
+            # descendants. A forced kill is never normalized to child success.
+            if not reap() or descendants():
+                reason = "late-descendant"
+            else:
+                finish("child-exit", child.returncode if child.returncode >= 0 else 128 - child.returncode, True)
         if not drain():
-            print("owned descendants could not be confirmed drained", file=sys.stderr, flush=True)
-            raise SystemExit(125)
-        raise SystemExit(124)
+            finish("drain-unconfirmed", 125, False)
+        finish(reason, 124, True)
     finally:
-        if child.poll() is None or descendants():
+        # If a status write or another operation threw, ensure the private
+        # process tree is still drained before propagating failure.
+        if not reap() or descendants():
             if not drain():
-                print("owned descendants could not be confirmed drained", file=sys.stderr, flush=True)
-                raise SystemExit(125)
-            raise SystemExit(124)
+                finish("drain-unconfirmed", 125, False)
+            finish("late-descendant", 124, True)
 
 
 if __name__ == "__main__":

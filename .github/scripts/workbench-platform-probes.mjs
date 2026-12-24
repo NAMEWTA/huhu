@@ -6,17 +6,20 @@ import { execFileSync, spawn } from "node:child_process";
 import { platformResources, reason as resourceReason, samplePlatformResources } from "./workbench-admission.mjs";
 
 const source = "619869305d915367dc2c1cf361bfcbd86b486d09";
+const qaOrigin = "a928b25fec3c32bae2b28f41d817ac585f369864";
 const qaRef = "refs/heads/qa/workbench-delivery-w12-platform-probes";
 const win = process.platform === "win32";
 const e = process.env;
 const guardError = (message) => Object.assign(new Error(message), { admissionReason: message });
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", timeout: 15_000 }).trim();
-const reportDir = path.resolve("test-results/platform-probes");
-const publicDir = path.join(reportDir, "public");
+let reportDir;
+let publicDir;
 const report = {
   purpose: "targeted native platform probes, not full verification",
   source,
   candidate: e.GITHUB_SHA,
+  run: e.GITHUB_RUN_ID,
+  attempt: e.GITHUB_RUN_ATTEMPT,
   label: e.HUHU_ADMISSION_RUNNER_LABEL,
   os: os.release(),
   thresholds: {
@@ -38,6 +41,34 @@ const allowed = new Set([
   ".github/scripts/workbench-owned-command.ps1",
   ".github/scripts/workbench-owned-command.py",
 ]);
+const gitPaths = (...args) =>
+  execFileSync("git", ["diff", "--name-only", "--no-renames", "-z", ...args], {
+    encoding: "utf8",
+    timeout: 15_000,
+  }).split("\0").filter(Boolean);
+
+function verifyQaChain() {
+  // First parent is a linear sequence of the original authorized QA commit and
+  // repairs; even a product change later reverted is outside this scope.
+  const firstParents = git("rev-list", "--first-parent", "HEAD").split("\n");
+  const boundary = firstParents.indexOf(source);
+  if (boundary < 1 || firstParents[boundary - 1] !== qaOrigin)
+    throw guardError("exact authorized QA origin/source ancestry unverified");
+  const chain = firstParents.slice(0, boundary);
+  for (const [index, commit] of chain.entries()) {
+    const parents = git("show", "-s", "--format=%P", commit);
+    const parent = firstParents[index + 1];
+    if (parents !== parent) throw guardError("QA history must be a single-parent chain");
+    const changes = gitPaths(parent, commit);
+    if (!changes.length || changes.some((name) => !allowed.has(name)))
+      throw guardError("QA history contains a non-approved path");
+  }
+  const cumulative = gitPaths(source, "HEAD");
+  if (cumulative.length !== allowed.size || cumulative.some((name) => !allowed.has(name)))
+    throw guardError("QA cumulative diff is not the five approved paths");
+  report.qaChain = [...chain].reverse();
+}
+
 function validate() {
   if (
     e.GITHUB_ACTIONS !== "true" ||
@@ -55,14 +86,45 @@ function validate() {
     !/^[a-f0-9]{40}$/.test(e.GITHUB_SHA ?? "") ||
     fs.realpathSync.native(e.GITHUB_WORKSPACE) !== fs.realpathSync.native(process.cwd()) ||
     git("rev-parse", "HEAD") !== e.GITHUB_SHA ||
-    git("rev-parse", "HEAD^") !== source ||
-    git("diff", "--name-only", source, "HEAD")
-      .split("\n")
-      .some((p) => !allowed.has(p.trim())) ||
+    !/^\d+$/.test(e.GITHUB_RUN_ID ?? "") ||
+    !/^\d+$/.test(e.GITHUB_RUN_ATTEMPT ?? "") ||
+    !path.isAbsolute(e.RUNNER_TEMP ?? "") ||
     git("status", "--porcelain", "--untracked-files=no")
   )
     throw guardError("unverified exact QA context, checkout or product source");
+  verifyQaChain();
   report.runner = { imageOS: e.ImageOS, imageVersion: e.ImageVersion, node: process.version };
+}
+function prepareReportDirectory(mode) {
+  const root = fs.realpathSync.native(e.RUNNER_TEMP);
+  const own = path.join(root, `huhu-platform-probes-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
+  const publicPath = path.join(own, "public");
+  if (mode === "--preflight") {
+    // Exclusive per-run/attempt creation: never inherit stale evidence or follow a link.
+    fs.mkdirSync(own, { mode: 0o700 });
+    fs.mkdirSync(publicPath, { mode: 0o700 });
+  }
+  for (const dir of [own, publicPath]) {
+    if (!fs.lstatSync(dir).isDirectory() || fs.realpathSync.native(dir) !== dir)
+      throw guardError("owned probe output is not a canonical directory");
+  }
+  if (mode === "--run") {
+    if (fs.readdirSync(own).some((entry) => entry !== "public"))
+      throw guardError("unexpected previous raw probe files in this run");
+    const prior = path.join(publicPath, "summary.json");
+    if (!fs.lstatSync(prior).isFile()) throw guardError("initial admission record missing");
+    const verified = JSON.parse(fs.readFileSync(prior, "utf8"));
+    if (
+      verified.source !== source || verified.candidate !== e.GITHUB_SHA ||
+      verified.run !== e.GITHUB_RUN_ID || verified.attempt !== e.GITHUB_RUN_ATTEMPT ||
+      verified.status !== "initial admission passed; not verification"
+    ) throw guardError("initial admission record belongs to another run");
+  }
+  reportDir = own;
+  publicDir = publicPath;
+  // Resolve the concrete private output and artifact directories on every admission/sample.
+  e.HUHU_QA_REPORT_DIR = own;
+  e.HUHU_QA_PUBLIC_DIR = publicPath;
 }
 function persist() {
   fs.writeFileSync(path.join(publicDir, "summary.json"), JSON.stringify(report, null, 2) + "\n");
@@ -83,51 +145,54 @@ function admission(label) {
   if (!sample.qualified) throw guardError("real initial resource floor not established");
   return sample;
 }
-const stages = [];
-function unit(name, file) {
-  stages.push({
-    name,
-    after: ["install"],
-    seconds: 20 * 60,
-    args: [
-      "exec",
-      "vitest",
-      "run",
-      file,
-      "--maxWorkers=1",
-      "--minWorkers=1",
-      "--reporter=default",
-      "--reporter=json",
-      "--outputFile.json=test-results/platform-probes/" + name + ".json",
-    ],
-    report: "vitest",
-  });
-}
-stages.push({ name: "install", seconds: 40 * 60, args: ["install", "--frozen-lockfile"] });
-if (win) {
-  stages.push({ name: "build", after: ["install"], seconds: 45 * 60, args: ["build"] });
-  stages.push({
-    name: "chromium",
-    after: ["install"],
-    seconds: 25 * 60,
-    args: ["exec", "playwright", "install", "chromium"],
-  });
-  stages.push({
-    name: "mail-native-a04",
-    after: ["build", "chromium"],
-    seconds: 75 * 60,
-    args: ["e2e", "tests/e2e/workflows/mail.spec.ts", "--workers=1", "--reporter=list,json"],
-    report: "playwright",
-    env: { PLAYWRIGHT_JSON_OUTPUT_FILE: path.join(reportDir, "mail-native-a04.json") },
-  });
-  unit("windows-package", "packages/vault/test/package.test.ts");
-  unit("windows-operations", "packages/vault/test/operations.test.ts");
-  unit("windows-s1-pipe", "plugins/homecli/test/remote-task-dispatch.test.ts");
-} else {
-  unit("linux-s1-af-unix", "plugins/homecli/test/remote-task-dispatch.test.ts");
-  unit("linux-server-ipv6", "packages/kernel/test/server.test.ts");
-  unit("linux-public-host-ipv6", "packages/kernel/test/public-host-config.test.ts");
-  unit("linux-knowledge-jobs", "plugins/notes/test/knowledge-jobs.engine.test.ts");
+function makeStages() {
+  const stages = [];
+  function unit(name, file) {
+    stages.push({
+      name,
+      after: ["install"],
+      seconds: 20 * 60,
+      args: [
+        "exec",
+        "vitest",
+        "run",
+        file,
+        "--maxWorkers=1",
+        "--minWorkers=1",
+        "--reporter=default",
+        "--reporter=json",
+        "--outputFile.json=" + path.join(reportDir, name + ".json").replaceAll("\\", "/"),
+      ],
+      report: "vitest",
+    });
+  }
+  stages.push({ name: "install", seconds: 40 * 60, args: ["install", "--frozen-lockfile"] });
+  if (win) {
+    stages.push({ name: "build", after: ["install"], seconds: 45 * 60, args: ["build"] });
+    stages.push({
+      name: "chromium",
+      after: ["install"],
+      seconds: 25 * 60,
+      args: ["exec", "playwright", "install", "chromium"],
+    });
+    stages.push({
+      name: "mail-native-a04",
+      after: ["build", "chromium"],
+      seconds: 75 * 60,
+      args: ["e2e", "tests/e2e/workflows/mail.spec.ts", "--workers=1", "--reporter=list,json"],
+      report: "playwright",
+      env: { PLAYWRIGHT_JSON_OUTPUT_FILE: path.join(reportDir, "mail-native-a04.json") },
+    });
+    unit("windows-package", "packages/vault/test/package.test.ts");
+    unit("windows-operations", "packages/vault/test/operations.test.ts");
+    unit("windows-s1-pipe", "plugins/homecli/test/remote-task-dispatch.test.ts");
+  } else {
+    unit("linux-s1-af-unix", "plugins/homecli/test/remote-task-dispatch.test.ts");
+    unit("linux-server-ipv6", "packages/kernel/test/server.test.ts");
+    unit("linux-public-host-ipv6", "packages/kernel/test/public-host-config.test.ts");
+    unit("linux-knowledge-jobs", "plugins/notes/test/knowledge-jobs.engine.test.ts");
+  }
+  return stages;
 }
 function summarizeTests(stage) {
   if (!stage.report) return undefined;
@@ -207,6 +272,25 @@ function sameOomCounters(before, now) {
   const keys = Object.keys(before);
   return keys.length === Object.keys(now).length && keys.every((key) => now[key] === before[key]);
 }
+const linuxOutcomes = new Set([
+  "child-exit", "stop-requested", "cgroup-changed", "live-descendant", "drain-unconfirmed",
+  "interrupted-before-launch", "setup-failed", "supervision-error", "late-descendant",
+]);
+function linuxReceipt(file, exitResult) {
+  const value = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (
+    value.protocol !== 1 || !linuxOutcomes.has(value.outcome) ||
+    value.exitCode !== exitResult?.code || !Number.isSafeInteger(value.reaped) || value.reaped < 0 ||
+    (value.rootExitCode !== null && !Number.isSafeInteger(value.rootExitCode)) ||
+    typeof value.drained !== "boolean" ||
+    (value.outcome === "child-exit" &&
+      (!value.drained || value.rootExitCode === null ||
+        value.exitCode !== (value.rootExitCode < 0 ? 128 - value.rootExitCode : value.rootExitCode))) ||
+    (value.outcome !== "child-exit" && value.exitCode !== 124 && value.exitCode !== 125)
+  ) throw guardError("owned Linux supervision receipt unverifiable");
+  return { outcome: value.outcome, rootExitCode: value.rootExitCode, exitCode: value.exitCode,
+    reaped: value.reaped, drained: value.drained };
+}
 async function runStage(stage) {
   const record = {
     name: stage.name,
@@ -237,32 +321,57 @@ async function runStage(stage) {
   const log = path.join(reportDir, stage.name + ".log");
   const samples = path.join(publicDir, stage.name + "-resources.jsonl");
   const stopFile = path.join(reportDir, stage.name + ".stop");
+  const supervisorFile = path.join(reportDir, stage.name + "-supervisor.json");
   const recordSample = (value, kind) =>
     fs.appendFileSync(samples, JSON.stringify({ at: new Date().toISOString(), kind, ...value }) + "\n");
+  const terminateWindowsWrapper = () => {
+    try {
+      if (!child.kill("SIGKILL")) throw guardError("private wrapper termination unavailable");
+    } catch (error) {
+      record.cleanup = "private Windows Job wrapper did not confirm termination; hosted teardown required";
+      record.status = "failed";
+      record.reason = hardStopReason;
+      report.status = "incomplete: resource stop cleanup unconfirmed";
+      console.error("Windows wrapper stop unavailable", resourceReason(error));
+      try { persist(); } catch { console.error("resource stop evidence unavailable"); }
+      process.exit(1);
+    }
+  };
   const kill = (reason) => {
     if (hardStopReason) return;
     hardStopReason = reason;
     hardStopped = true;
-    recordSample({ reason }, "hard-stop");
-    console.error(stage.name, reason);
-    if (!child?.pid) return;
-    fs.writeFileSync(stopFile, reason);
-    // A Windows wrapper owns a private KillOnJobClose job. Linux watches the
-    // stop file and drains stable pidfd identities; never signal a reused PGID.
-    killTimer = setTimeout(() => {
-      if (exited) return;
-      if (win) child.kill("SIGKILL");
-      else {
-        record.status = "failed";
-        record.reason = hardStopReason;
-        record.cleanup = "owned wrapper did not confirm drain; hosted job teardown required";
-        report.status = "incomplete: resource stop cleanup unconfirmed";
-        persist();
-        // Parent death requests the wrapper's own subreaper cleanup. End the
-        // isolated hosted job rather than run another stage or signal unknown PIDs.
-        process.exit(1);
+    // Stop is independent of the evidence filesystem: write the control
+    // request or use the wrapper's own native lifecycle, before logging anything.
+    if (child?.pid && !exited) {
+      try {
+        fs.writeFileSync(stopFile, reason, { flag: "wx" });
+      } catch (error) {
+        console.error("owned stop file unavailable", resourceReason(error));
+        // Windows retains the private Job handle until this wrapper terminates.
+        // Linux parent death signals its subreaper; never kill a numeric reused PID.
+        if (win) terminateWindowsWrapper();
+        else {
+          console.error("requesting Linux subreaper cleanup by parent death");
+          process.exit(1);
+        }
       }
-    }, 7000);
+      killTimer = setTimeout(() => {
+        if (exited) return;
+        if (win) terminateWindowsWrapper();
+        else {
+          record.status = "failed";
+          record.reason = hardStopReason;
+          record.cleanup = "owned wrapper did not confirm drain; hosted job teardown required";
+          report.status = "incomplete: resource stop cleanup unconfirmed";
+          try { persist(); } catch { console.error("resource stop evidence unavailable"); }
+          process.exit(1);
+        }
+      }, 7000);
+    }
+    try { recordSample({ reason }, "hard-stop"); }
+    catch (error) { console.error("resource stop evidence unavailable", resourceReason(error)); }
+    console.error(stage.name, reason);
   };
   try {
     if (!stage.args.every(nativeToken)) throw guardError("unexpected stage argument");
@@ -280,6 +389,10 @@ async function runStage(stage) {
         : [path.resolve(".github/scripts/workbench-owned-command.py"), ...stage.args];
       if (win) commandEnv.HUHU_QA_FIXED_COMMAND = "pnpm " + stage.args.join(" ");
       commandEnv.HUHU_QA_STOP_FILE = stopFile;
+      if (!win) {
+        commandEnv.HUHU_QA_SUPERVISOR_FILE = supervisorFile;
+        commandEnv.HUHU_QA_SUPERVISOR_PARENT_PID = String(process.pid);
+      }
       child = spawn(win ? "pwsh" : "python3", args, {
         env: commandEnv,
         cwd: process.cwd(),
@@ -337,6 +450,19 @@ async function runStage(stage) {
     // 124/125 are the wrappers' owned-tree stop/supervision results, and
     // signal-shaped exits also cannot prove a normal completed stage. Do not
     // start another independent slot even if later resource samples look good.
+    if (!win && !error) {
+      try {
+        record.supervisor = linuxReceipt(supervisorFile, exitResult);
+        console.log(stage.name, "owned Linux supervision", JSON.stringify(record.supervisor));
+        if (record.supervisor.outcome !== "child-exit") {
+          hardStopped = true;
+          hardStopReason ??= "Linux supervisor: " + record.supervisor.outcome;
+        }
+      } catch (error) {
+        hardStopped = true;
+        hardStopReason ??= "owned Linux supervision receipt missing or invalid";
+      }
+    }
     if (
       error ||
       exitResult?.signal ||
@@ -384,7 +510,11 @@ async function runStage(stage) {
       kill(record.reason);
       const limit = Date.now() + 9000;
       while (!exited && Date.now() < limit) await sleep(100);
-      if (!exited) record.cleanup = "owned wrapper did not confirm exit";
+      if (!exited) {
+        record.cleanup = "owned wrapper did not confirm exit";
+        try { persist(); } catch { console.error("resource stop evidence unavailable"); }
+        process.exit(1);
+      }
     }
   } finally {
     clearTimeout(timer);
@@ -397,7 +527,9 @@ async function runStage(stage) {
 
 try {
   validate();
-  fs.mkdirSync(publicDir, { recursive: true });
+  const mode = process.argv[2];
+  if (mode !== "--preflight" && mode !== "--run") throw guardError("unknown platform probe mode");
+  prepareReportDirectory(mode);
   if (process.argv[2] === "--preflight") {
     const initial = admission("runner");
     const at = performance.now();
@@ -422,7 +554,7 @@ try {
     const store = pnpmQuery("store", "path");
     if (!path.isAbsolute(store) || /[\r\n]/.test(store)) throw guardError("pnpm actual store path unverified");
     e.HUHU_QA_PNPM_STORE_PATH = store;
-    for (const stage of stages) await runStage(stage);
+    for (const stage of makeStages()) await runStage(stage);
     report.status = report.stages.every((s) => s.status === "passed")
       ? "scoped commands and original per-test reports passed; not final acceptance"
       : "incomplete";
@@ -434,5 +566,11 @@ try {
   process.exitCode = 1;
   console.error(report.reason);
 } finally {
-  if (fs.existsSync(publicDir)) persist();
+  if (publicDir) {
+    try { persist(); }
+    catch (error) {
+      console.error("probe summary unavailable", resourceReason(error));
+      process.exitCode = 1;
+    }
+  }
 }

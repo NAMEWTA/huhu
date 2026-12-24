@@ -405,6 +405,8 @@ function resourcePaths() {
   }
   if (e.PNPM_HOME) add("pnpm-home-store", e.PNPM_HOME, "store");
   if (e.HUHU_QA_PNPM_STORE_PATH) actual.push(["pnpm-actual-store", e.HUHU_QA_PNPM_STORE_PATH]);
+  if (e.HUHU_QA_REPORT_DIR) actual.push(["probe-report-root", e.HUHU_QA_REPORT_DIR]);
+  if (e.HUHU_QA_PUBLIC_DIR) actual.push(["probe-public-artifact", e.HUHU_QA_PUBLIC_DIR]);
   return actual;
 }
 
