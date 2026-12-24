@@ -91,15 +91,23 @@ function linuxMemory() {
   const host = field("MemAvailable");
   let available = host;
   const samples = [];
+  let namespace = { verified: false, status: "unverified" };
   try {
-    // This workflow is a hosted VM job, not a container job. An observed
-    // private namespace or container marker cannot prove the runner's parents.
-    if (
-      exists("/.dockerenv") ||
-      exists("/run/.containerenv") ||
-      fs.readlinkSync("/proc/self/ns/cgroup") !== fs.readlinkSync("/proc/1/ns/cgroup")
-    )
-      throw admissionError("cgroup namespace ancestry cannot be verified");
+    // Never infer namespace ancestry from a readable mount or host MemAvailable.
+    // An inability to compare PID 1 is not a reason to seek elevated access.
+    if (exists("/.dockerenv") || exists("/run/.containerenv")) {
+      namespace = { verified: false, status: "container marker observed" };
+    } else if (fs.readlinkSync("/proc/self/ns/cgroup") !== fs.readlinkSync("/proc/1/ns/cgroup")) {
+      namespace = { verified: false, status: "different cgroup namespaces" };
+    } else {
+      namespace = { verified: true, status: "matching PID 1 cgroup namespace" };
+    }
+  } catch (error) {
+    namespace = { verified: false, status: "namespace comparison unavailable", reason: reason(error) };
+  }
+  try {
+    // Even without a namespace proof, collect independently readable current
+    // membership and visible quotas strictly as diagnostic upper bounds.
     const memberships = read("/proc/self/cgroup")
       .split("\n")
       .map((line) => {
@@ -155,12 +163,27 @@ function linuxMemory() {
           );
       }
     }
+    if (!namespace.verified)
+      return {
+        total,
+        available: null,
+        detail: {
+          source: "Linux MemAvailable; complete cgroup ancestry unverified",
+          hostAvailableGiB: gib(host),
+          visibleAvailableUpperBoundGiB: gib(available),
+          namespace,
+          cgroupScope: "unverified beyond visible hierarchy",
+          cgroupReason: namespace.reason ?? namespace.status,
+          cgroups: samples,
+        },
+      };
     return {
       total,
       available,
       detail: {
         source: "Linux MemAvailable, finite visible cgroup ancestors",
         hostAvailableGiB: gib(host),
+        namespace,
         cgroupScope: samples.length
           ? "verified process membership through mounted hierarchy root"
           : "no memory-controller membership reported",
@@ -174,6 +197,8 @@ function linuxMemory() {
       detail: {
         source: "Linux MemAvailable; effective cgroup quota unverified",
         hostAvailableGiB: gib(host),
+        visibleAvailableUpperBoundGiB: gib(available),
+        namespace,
         cgroupScope: "unverified",
         cgroupReason: reason(error),
         cgroups: samples,
@@ -354,14 +379,22 @@ function volumes() {
   try {
     windowsVolumes = win
       ? windows(
-          "$paths=@(ConvertFrom-Json -InputObject $env:HUHU_ADMISSION_PATHS); " +
-            "$rows=@(foreach($p in $paths){$v=@(Get-Volume -FilePath $p);if($v.Count -ne 1){throw 'ambiguous volume'};" +
-            "[pscustomobject]@{id=[string]$v[0].UniqueId;filesystem=[string]$v[0].FileSystem;" +
+          // A JSON object property preserves the array across Windows
+          // PowerShell 5.1 and newer PowerShell enumeration semantics.
+          "$request=ConvertFrom-Json -InputObject $env:HUHU_ADMISSION_PATHS; " +
+            "$rows=@(foreach($p in $request.paths){if($p -isnot [string] -or !$p){throw 'invalid resource path'};" +
+            "$v=@(Get-Volume -FilePath $p);if($v.Count -ne 1){throw 'ambiguous volume'};" +
+            "[pscustomobject]@{path=$p;id=[string]$v[0].UniqueId;filesystem=[string]$v[0].FileSystem;" +
             "size=[string]$v[0].Size;remaining=[string]$v[0].SizeRemaining}});ConvertTo-Json -InputObject $rows -Compress",
-          { HUHU_ADMISSION_PATHS: JSON.stringify(unique) },
+          { HUHU_ADMISSION_PATHS: JSON.stringify({ paths: unique }) },
         )
       : [];
-    if (win && (!Array.isArray(windowsVolumes) || windowsVolumes.length !== unique.length))
+    if (
+      win &&
+      (!Array.isArray(windowsVolumes) ||
+        windowsVolumes.length !== unique.length ||
+        windowsVolumes.some((volume, index) => volume.path !== unique[index]))
+    )
       throw admissionError("unverified Windows volume mapping");
   } catch (error) {
     return {
