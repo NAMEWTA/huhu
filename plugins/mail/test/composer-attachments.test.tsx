@@ -311,7 +311,8 @@ test.each(["rejected", "unknown", "invalid", "other-receipt", "success"])(
         // mail content must not be displayed to show a late upload error.
         expect(host.textContent).toBe("");
         expect(JSON.parse(sessionStorage.getItem(storageKey)!)).toEqual({
-          handle: "original-upload", expectedRevision: "r1",
+          handle: "original-upload",
+          expectedRevision: "r1",
         });
         // A fresh authenticated endpoint for the same draft scope can return
         // before the original 401 body's evidence becomes available.
@@ -433,7 +434,12 @@ test("正常离开写信页时已发POST的中断仍保留原句柄，重开不�
       transport?.addEventListener("abort", () => reject(new DOMException("navigation", "AbortError")), { once: true });
     });
   });
-  vi.stubGlobal("WebSocket", class { close() {} });
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
   vi.stubGlobal("fetch", (url: URL, init: RequestInit) =>
     String(url).endsWith("/api/v1/call") ? Promise.resolve(Response.json({ ok: true, data: null })) : sent(url, init),
   );
@@ -442,27 +448,40 @@ test("正常离开写信页时已发POST的中断仍保留原句柄，重开不�
     definition: { settings: { smtpEnabled: true, email: "owner@example.test", label: "owner" } },
     authState: { "account-password": "configured" },
   };
-  const mount = (key: string) => act(() => root.render(
-    <EngineProvider endpoint={harness.endpoint} key={key}>
-      <MotionProvider preference="full">
-        <MailComposer
-          draft={{ ...draft, accountId: "a", to: ["first@example.test"] } as never}
-          inline accounts={[account] as never} initialAccountId="a" readOnly={false} previousDelivery={false}
-          registerLeaveGuard={() => () => undefined} onChanged={() => undefined} onSenderChange={() => undefined}
-          onClose={() => undefined} onSent={() => undefined}
-        />
-      </MotionProvider>
-    </EngineProvider>,
-  ));
+  const mount = (key: string) =>
+    act(() =>
+      root.render(
+        <EngineProvider endpoint={harness.endpoint} key={key}>
+          <MotionProvider preference="full">
+            <MailComposer
+              draft={{ ...draft, accountId: "a", to: ["first@example.test"] } as never}
+              inline
+              accounts={[account] as never}
+              initialAccountId="a"
+              readOnly={false}
+              previousDelivery={false}
+              registerLeaveGuard={() => () => undefined}
+              onChanged={() => undefined}
+              onSenderChange={() => undefined}
+              onClose={() => undefined}
+              onSent={() => undefined}
+            />
+          </MotionProvider>
+        </EngineProvider>,
+      ),
+    );
   await mount("first");
   await settle();
   const file = host.querySelector<HTMLInputElement>("input[type=file]")!;
   Object.defineProperty(file, "files", { value: [new File(["abc"], "new.pdf")] });
-  await act(async () => { file.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => {
+    file.dispatchEvent(new Event("change", { bubbles: true }));
+  });
   await settle();
   expect(sent).toHaveBeenCalledOnce();
   expect(JSON.parse(sessionStorage.getItem(storageKey)!)).toEqual({
-    handle: "original-upload", expectedRevision: "r1",
+    handle: "original-upload",
+    expectedRevision: "r1",
   });
   await act(() => root.render(null));
   await settle();
@@ -493,7 +512,12 @@ test("同一草稿上传恢复记录不能写入时，不传送原件且只清�
     return originalSetItem.call(this, key, value);
   });
   const post = vi.fn();
-  vi.stubGlobal("WebSocket", class { close() {} });
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
   vi.stubGlobal("fetch", (url: URL, init: RequestInit) => {
     if (String(url).endsWith("/api/v1/call")) return Promise.resolve(Response.json({ ok: true, data: null }));
     post(url, init);
@@ -523,12 +547,17 @@ test("同一草稿上传恢复记录不能写入时，不传送原件且只清�
   await settle();
   const file = host.querySelector<HTMLInputElement>("input[type=file]")!;
   Object.defineProperty(file, "files", { value: [new File(["abc"], "new.pdf")] });
-  await act(async () => { file.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => {
+    file.dispatchEvent(new Event("change", { bubbles: true }));
+  });
   await settle();
   expect(post).not.toHaveBeenCalled();
   expect(harness.calls.filter(({ capability }) => capability === "mail.drafts.beginAttachmentUpload")).toHaveLength(1);
-  expect(harness.calls.filter(({ capability }) => capability === "mail.drafts.cancelAttachmentUpload").map(({ input }) => input))
-    .toEqual([{ handle: "original-upload" }]);
+  expect(
+    harness.calls
+      .filter(({ capability }) => capability === "mail.drafts.cancelAttachmentUpload")
+      .map(({ input }) => input),
+  ).toEqual([{ handle: "original-upload" }]);
   expect(sessionStorage.getItem(storageKey)).toBeNull();
   expect(host.textContent).toContain("无法保留附件上传状态");
   expect(host.textContent).toContain("报价.pdf");
