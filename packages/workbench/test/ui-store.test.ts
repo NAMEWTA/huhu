@@ -6,6 +6,7 @@ import {
   createUiStore,
   openSettings,
   registerModuleLeaveGuard,
+  registerPageAdmission,
   type ModuleContribution,
 } from "../src/index.js";
 
@@ -95,6 +96,107 @@ describe("ui-store", () => {
     expect(store.getState().closeTabs(["c"])).toBe(true);
     expect(store.getState()).toMatchObject({ activeModule: null, openTabs: [] });
   });
+  test("notifies only the guard of a committed departure, never a rejected or stale request", async () => {
+    const ui = createUiStore({ activeModule: "mail", openTabs: ["mail"] });
+    const callbacks: number[] = [];
+    const decisions: Array<ReturnType<typeof Promise.withResolvers<boolean>>> = [];
+    registerModuleLeaveGuard(ui, "mail", (request) => {
+      const n = decisions.length;
+      const decision = Promise.withResolvers<boolean>();
+      decisions.push(decision);
+      request.onNavigationCommitted?.(
+        () => true,
+        () => callbacks.push(n),
+      );
+      return decision.promise;
+    });
+    const rejected = ui.getState().openModule("tasks");
+    decisions[0]!.resolve(false);
+    expect(await rejected).toBe(false);
+
+    const deny = registerPageAdmission(ui, () => false);
+    const refusedAdmission = ui.getState().openModule("tasks");
+    decisions[1]!.resolve(true);
+    expect(await refusedAdmission).toBe(false);
+    deny();
+
+    const same = ui.getState().openModule("mail", { guardCurrent: true });
+    decisions[2]!.resolve(true);
+    expect(await same).toBe(true);
+
+    let current = true;
+    const stale = ui.getState().openModule("tasks", { isCurrent: () => current });
+    current = false;
+    decisions[3]!.resolve(true);
+    expect(await stale).toBe(false);
+    expect(callbacks).toEqual([]);
+
+    const first = ui.getState().openModule("tasks");
+    const second = ui.getState().openModule("notes");
+    decisions[4]!.resolve(true);
+    expect(await first).toBe(true);
+    decisions[5]!.resolve(true);
+    expect(await second).toBe(false);
+    expect(callbacks).toEqual([4]);
+    expect(ui.getState().activeModule).toBe("tasks");
+  });
+
+  test.each(["approval-changed", "guard-replaced"] as const)(
+    "rechecks the current guard before admission and commit: %s",
+    async (kind) => {
+      const ui = createUiStore({ activeModule: "mail", openTabs: ["mail"] });
+      const committed = vi.fn();
+      let valid = true;
+      const unregister = registerModuleLeaveGuard(ui, "mail", async (request) => {
+        request.onNavigationCommitted?.(() => valid, committed);
+        return true;
+      });
+      const admitted = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      let current: boolean | undefined;
+      let mounted = ["mail"];
+      const removeAdmission = registerPageAdmission(ui, async (change) => {
+        admitted.resolve();
+        await release.promise;
+        current = change.current();
+        if (current) mounted = [...mounted, "tasks"];
+        return change.commit();
+      });
+      const open = ui.getState().openModule("tasks");
+      await admitted.promise;
+      if (kind === "approval-changed") valid = false;
+      else {
+        unregister();
+        registerModuleLeaveGuard(ui, "mail", () => true);
+      }
+      release.resolve();
+      expect(await open).toBe(false);
+      expect(current).toBe(false);
+      expect(mounted).toEqual(["mail"]);
+      expect(ui.getState()).toMatchObject({ activeModule: "mail", openTabs: ["mail"] });
+      expect(committed).not.toHaveBeenCalled();
+      removeAdmission();
+    },
+  );
+
+  test("does not notify a departure whose onOpen throws after the route action", async () => {
+    const ui = createUiStore({ activeModule: "mail", openTabs: ["mail"] });
+    const committed = vi.fn();
+    registerModuleLeaveGuard(ui, "mail", async (request) => {
+      request.onNavigationCommitted?.(() => true, committed);
+      return true;
+    });
+    await expect(
+      ui.getState().openModule("tasks", {
+        onOpen: () => {
+          throw new Error("synthetic onOpen failure");
+        },
+      }),
+    ).rejects.toThrow("synthetic onOpen failure");
+    expect(ui.getState().activeModule).toBe("tasks");
+    expect(committed).not.toHaveBeenCalled();
+  });
+
   test("标签排列在新 store 中读取浏览器保存的偏好", () => {
     const values = new Map<string, string>();
     vi.stubGlobal("window", {
