@@ -969,6 +969,7 @@ it("allows a durable unknown submission to park and recover the original revisio
   try {
     expect(mail.submits).toEqual([{ draftId: first.draftId, expectedRevision: first.revision }]);
     expect(submissionPending(endpoint.vaultId, first.draftId, first.revision)).toBe(true);
+    await waitFor(() => expect(composerButton("回查投递状态")?.disabled).toBe(false));
     await act(async () => expect(await mail.ui.getState().openModule("tasks")).toBe(true));
     await mail.render(false);
     await act(async () => expect(await mail.ui.getState().openModule("mail")).toBe(true));
