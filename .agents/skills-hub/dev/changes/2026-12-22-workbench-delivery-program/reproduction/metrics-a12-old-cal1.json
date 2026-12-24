@@ -1,0 +1,1585 @@
+{
+  "reports": [
+    {
+      "id": "a12-old-cal1-20261223T060903221Z-c1ef08af",
+      "sha": "b2897753db77f132313ee6fcda4ee62625c5f18c",
+      "report": "8df74cb990ca6ca45c7cb4bf3477e5d77c8ae1843e164b0095d4d19ddab63b4e",
+      "journal": "e0ed5e256e8c40038c5ada0e50822b89eeca4e73c1683c51fff96ce056d16801",
+      "state": "complete",
+      "environment": {
+        "platform": "win32",
+        "release": "10.0.26300",
+        "arch": "x64",
+        "node": "v24.21.0",
+        "sqlite": "3.53.4",
+        "cpu": "12th Gen Intel(R) Core(TM) i7-12700",
+        "threads": 20,
+        "total": 68391653376,
+        "powerReported": "ac",
+        "idleReported": "shared"
+      },
+      "phases": [
+        "dispatcher",
+        "index",
+        "reads",
+        "restricted",
+        "watch"
+      ],
+      "clock": "ms, monotonic. Success-only nearest rank ceil(n*p)-1. No OS cache eviction. Sequential fresh workers.",
+      "memory": "bytes, process.memoryUsage.rss and process.resourceUsage.maxRSS * 1024; per Node worker, excludes browser descendants and supervisor",
+      "driver": {
+        "browser.mjs": "3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0",
+        "editor.mjs": "4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9",
+        "engine.mjs": "91d58579294f1c096caec71520b943d14cae6a1fddcc08e8bdc067fe81d87a6b",
+        "external.mjs": "a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416",
+        "observations.mjs": "a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe",
+        "packages.mjs": "627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9",
+        "restricted.mjs": "e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008",
+        "run.mjs": "51fdffb00db68e578933cf97c47d87ac73344c396a5a36ab43fb6db3d70228d2",
+        "search.mjs": "d9cf9e584951fc3cb7ea4213d0e5e333ad9b4219fb1092aa3bfbf70cb671bb67",
+        "sftp-entry.mjs": "e5ffaeb24511f7b64b322fd5c49b8407da8f26b7152dcd15e4cf5507fa669f77",
+        "worker.mjs": "55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70"
+      },
+      "lockfile": "57108dbe532c90ba87807d0845784cbbc108a3d6fa166c34c292c714c003ea8e",
+      "errors": [],
+      "stages": {
+        "dispatcher": {
+          "totals": {
+            "ok": 255,
+            "failed": 0,
+            "timeout": 0,
+            "skipped": 0
+          },
+          "workerPeakBytes": 364548096,
+          "workerLastRssBytes": 355852288,
+          "inputSha": "5cfab6acf86339601bb829725237559c589942e3faad3ae5a3c83afb3e8b7e54",
+          "metrics": {
+            "dispatcher.fixture": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 10476.880299999999,
+              "p95": 10476.880299999999,
+              "max": 10476.880299999999,
+              "rssAfterMax": 201236480
+            },
+            "dispatch.0.firstAfterPolicy.rare": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 60.42950000000019,
+              "p95": 60.42950000000019,
+              "max": 60.42950000000019,
+              "rssAfterMax": 205168640
+            },
+            "dispatch.0.warmup.rare": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 67.67729999999938,
+              "p95": 67.67729999999938,
+              "max": 67.67729999999938,
+              "rssAfterMax": 205766656
+            },
+            "dispatch.0.hot.rare": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 57.973799999999756,
+              "p95": 74.92740000000049,
+              "max": 74.92740000000049,
+              "rssAfterMax": 209952768
+            },
+            "dispatch.0.warmup.wide": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 55.09890000000087,
+              "p95": 55.09890000000087,
+              "max": 55.09890000000087,
+              "rssAfterMax": 210685952
+            },
+            "dispatch.0.hot.wide": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 34.77679999999964,
+              "p95": 59.11669999999867,
+              "max": 59.11669999999867,
+              "rssAfterMax": 214495232
+            },
+            "dispatch.0.warmup.miss": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 37.34069999999883,
+              "p95": 37.34069999999883,
+              "max": 37.34069999999883,
+              "rssAfterMax": 215252992
+            },
+            "dispatch.0.hot.miss": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 57.54610000000139,
+              "p95": 66.26830000000155,
+              "max": 66.26830000000155,
+              "rssAfterMax": 218918912
+            },
+            "dispatch.0.warmup.prefix": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 42.95019999999931,
+              "p95": 42.95019999999931,
+              "max": 42.95019999999931,
+              "rssAfterMax": 219639808
+            },
+            "dispatch.0.hot.prefix": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 36.39609999999993,
+              "p95": 64.83860000000095,
+              "max": 64.83860000000095,
+              "rssAfterMax": 223956992
+            },
+            "dispatch.0.warmup.multi": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 31.186900000000605,
+              "p95": 31.186900000000605,
+              "max": 31.186900000000605,
+              "rssAfterMax": 224698368
+            },
+            "dispatch.0.hot.multi": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 36.43109999999979,
+              "p95": 62.66200000000026,
+              "max": 62.66200000000026,
+              "rssAfterMax": 228372480
+            },
+            "dispatch.0.warmup.boundary": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 42.7447000000011,
+              "p95": 42.7447000000011,
+              "max": 42.7447000000011,
+              "rssAfterMax": 229146624
+            },
+            "dispatch.0.hot.boundary": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 36.39689999999973,
+              "p95": 41.26039999999921,
+              "max": 41.26039999999921,
+              "rssAfterMax": 232767488
+            },
+            "dispatch.0.warmup.wide1": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 33.86909999999989,
+              "p95": 33.86909999999989,
+              "max": 33.86909999999989,
+              "rssAfterMax": 233492480
+            },
+            "dispatch.0.hot.wide1": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 34.79780000000028,
+              "p95": 38.4979000000003,
+              "max": 38.4979000000003,
+              "rssAfterMax": 234213376
+            },
+            "dispatch.0.warmup.wide200": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 28.206500000000233,
+              "p95": 28.206500000000233,
+              "max": 28.206500000000233,
+              "rssAfterMax": 233984000
+            },
+            "dispatch.0.hot.wide200": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 30.68449999999939,
+              "p95": 50.48329999999987,
+              "max": 50.48329999999987,
+              "rssAfterMax": 234287104
+            },
+            "control.members.0": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 10.629300000000512,
+              "p95": 10.629300000000512,
+              "max": 10.629300000000512,
+              "rssAfterMax": 234295296
+            },
+            "dispatch.1.firstAfterPolicy.rare": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 70.80249999999978,
+              "p95": 70.80249999999978,
+              "max": 70.80249999999978,
+              "rssAfterMax": 233140224
+            },
+            "dispatch.1.warmup.rare": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 86.28109999999833,
+              "p95": 86.28109999999833,
+              "max": 86.28109999999833,
+              "rssAfterMax": 233168896
+            },
+            "dispatch.1.hot.rare": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 72.95459999999912,
+              "p95": 88.40899999999965,
+              "max": 88.40899999999965,
+              "rssAfterMax": 234270720
+            },
+            "dispatch.1.warmup.wide": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 58.37590000000091,
+              "p95": 58.37590000000091,
+              "max": 58.37590000000091,
+              "rssAfterMax": 234287104
+            },
+            "dispatch.1.hot.wide": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 89.08350000000064,
+              "p95": 115.31269999999859,
+              "max": 115.31269999999859,
+              "rssAfterMax": 235175936
+            },
+            "dispatch.1.warmup.miss": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 95.8060000000005,
+              "p95": 95.8060000000005,
+              "max": 95.8060000000005,
+              "rssAfterMax": 235175936
+            },
+            "dispatch.1.hot.miss": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 69.97529999999824,
+              "p95": 89.88619999999719,
+              "max": 89.88619999999719,
+              "rssAfterMax": 235175936
+            },
+            "dispatch.1.warmup.prefix": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 64.09649999999965,
+              "p95": 64.09649999999965,
+              "max": 64.09649999999965,
+              "rssAfterMax": 233218048
+            },
+            "dispatch.1.hot.prefix": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 53.21359999999913,
+              "p95": 62.84899999999834,
+              "max": 62.84899999999834,
+              "rssAfterMax": 233590784
+            },
+            "dispatch.1.warmup.multi": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 62.0031999999992,
+              "p95": 62.0031999999992,
+              "max": 62.0031999999992,
+              "rssAfterMax": 233615360
+            },
+            "dispatch.1.hot.multi": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 60.591199999998935,
+              "p95": 83.26550000000134,
+              "max": 83.26550000000134,
+              "rssAfterMax": 234065920
+            },
+            "dispatch.1.warmup.boundary": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 49.40940000000046,
+              "p95": 49.40940000000046,
+              "max": 49.40940000000046,
+              "rssAfterMax": 234569728
+            },
+            "dispatch.1.hot.boundary": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 67.30159999999887,
+              "p95": 81.06230000000141,
+              "max": 81.06230000000141,
+              "rssAfterMax": 238305280
+            },
+            "dispatch.1.warmup.wide1": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 53.97600000000239,
+              "p95": 53.97600000000239,
+              "max": 53.97600000000239,
+              "rssAfterMax": 239026176
+            },
+            "dispatch.1.hot.wide1": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 56.429800000001705,
+              "p95": 76.90820000000167,
+              "max": 76.90820000000167,
+              "rssAfterMax": 242864128
+            },
+            "dispatch.1.warmup.wide200": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 95.77189999999973,
+              "p95": 95.77189999999973,
+              "max": 95.77189999999973,
+              "rssAfterMax": 244506624
+            },
+            "dispatch.1.hot.wide200": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 109.02890000000116,
+              "p95": 114.1974999999984,
+              "max": 114.1974999999984,
+              "rssAfterMax": 248221696
+            },
+            "control.members.1": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 45.51889999999912,
+              "p95": 45.51889999999912,
+              "max": 45.51889999999912,
+              "rssAfterMax": 248225792
+            },
+            "dispatch.10.firstAfterPolicy.rare": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 261.1849000000002,
+              "p95": 261.1849000000002,
+              "max": 261.1849000000002,
+              "rssAfterMax": 249290752
+            },
+            "dispatch.10.warmup.rare": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 262.066899999998,
+              "p95": 262.066899999998,
+              "max": 262.066899999998,
+              "rssAfterMax": 250454016
+            },
+            "dispatch.10.hot.rare": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 357.2011999999995,
+              "p95": 414.3024000000005,
+              "max": 414.3024000000005,
+              "rssAfterMax": 321527808
+            },
+            "dispatch.10.warmup.wide": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 396.8025000000016,
+              "p95": 396.8025000000016,
+              "max": 396.8025000000016,
+              "rssAfterMax": 322248704
+            },
+            "dispatch.10.hot.wide": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 316.46679999999833,
+              "p95": 384.0460000000021,
+              "max": 384.0460000000021,
+              "rssAfterMax": 326012928
+            },
+            "dispatch.10.warmup.miss": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 240.27010000000155,
+              "p95": 240.27010000000155,
+              "max": 240.27010000000155,
+              "rssAfterMax": 326840320
+            },
+            "dispatch.10.hot.miss": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 272.8159000000014,
+              "p95": 306.7051999999967,
+              "max": 306.7051999999967,
+              "rssAfterMax": 330481664
+            },
+            "dispatch.10.warmup.prefix": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 255.1215000000011,
+              "p95": 255.1215000000011,
+              "max": 255.1215000000011,
+              "rssAfterMax": 331243520
+            },
+            "dispatch.10.hot.prefix": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 463.3715000000011,
+              "p95": 586.4969999999994,
+              "max": 586.4969999999994,
+              "rssAfterMax": 335032320
+            },
+            "dispatch.10.warmup.multi": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 312.7482000000018,
+              "p95": 312.7482000000018,
+              "max": 312.7482000000018,
+              "rssAfterMax": 335716352
+            },
+            "dispatch.10.hot.multi": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 375.7554999999993,
+              "p95": 412.2016000000003,
+              "max": 412.2016000000003,
+              "rssAfterMax": 339382272
+            },
+            "dispatch.10.warmup.boundary": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 203.8231999999989,
+              "p95": 203.8231999999989,
+              "max": 203.8231999999989,
+              "rssAfterMax": 339488768
+            },
+            "dispatch.10.hot.boundary": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 264.8826999999983,
+              "p95": 301.9346000000005,
+              "max": 301.9346000000005,
+              "rssAfterMax": 339529728
+            },
+            "dispatch.10.warmup.wide1": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 276.8225999999995,
+              "p95": 276.8225999999995,
+              "max": 276.8225999999995,
+              "rssAfterMax": 339603456
+            },
+            "dispatch.10.hot.wide1": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 290.91839999999866,
+              "p95": 341.01760000000286,
+              "max": 341.01760000000286,
+              "rssAfterMax": 339607552
+            },
+            "dispatch.10.warmup.wide200": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 414.2742999999973,
+              "p95": 414.2742999999973,
+              "max": 414.2742999999973,
+              "rssAfterMax": 339525632
+            },
+            "dispatch.10.hot.wide200": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 466.1247999999978,
+              "p95": 493.7384999999995,
+              "max": 493.7384999999995,
+              "rssAfterMax": 339697664
+            },
+            "control.members.10": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 222.61669999999867,
+              "p95": 222.61669999999867,
+              "max": 222.61669999999867,
+              "rssAfterMax": 339697664
+            },
+            "dispatch.50.firstAfterPolicy.rare": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1149.464700000004,
+              "p95": 1149.464700000004,
+              "max": 1149.464700000004,
+              "rssAfterMax": 342392832
+            },
+            "dispatch.50.warmup.rare": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1139.3381000000008,
+              "p95": 1139.3381000000008,
+              "max": 1139.3381000000008,
+              "rssAfterMax": 339828736
+            },
+            "dispatch.50.hot.rare": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1202.8273999999947,
+              "p95": 1254.4420000000027,
+              "max": 1254.4420000000027,
+              "rssAfterMax": 343244800
+            },
+            "dispatch.50.warmup.wide": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1393.547000000006,
+              "p95": 1393.547000000006,
+              "max": 1393.547000000006,
+              "rssAfterMax": 342470656
+            },
+            "dispatch.50.hot.wide": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1220.8358999999982,
+              "p95": 1496.3629,
+              "max": 1496.3629,
+              "rssAfterMax": 342831104
+            },
+            "dispatch.50.warmup.miss": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1044.5466000000015,
+              "p95": 1044.5466000000015,
+              "max": 1044.5466000000015,
+              "rssAfterMax": 342831104
+            },
+            "dispatch.50.hot.miss": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1192.6491999999998,
+              "p95": 1527.5504999999976,
+              "max": 1527.5504999999976,
+              "rssAfterMax": 342872064
+            },
+            "dispatch.50.warmup.prefix": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1146.468799999995,
+              "p95": 1146.468799999995,
+              "max": 1146.468799999995,
+              "rssAfterMax": 342872064
+            },
+            "dispatch.50.hot.prefix": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1264.7909,
+              "p95": 1366.0072,
+              "max": 1366.0072,
+              "rssAfterMax": 342990848
+            },
+            "dispatch.50.warmup.multi": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1226.9686000000074,
+              "p95": 1226.9686000000074,
+              "max": 1226.9686000000074,
+              "rssAfterMax": 343015424
+            },
+            "dispatch.50.hot.multi": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1261.8117999999959,
+              "p95": 1345.5293999999994,
+              "max": 1345.5293999999994,
+              "rssAfterMax": 343019520
+            },
+            "dispatch.50.warmup.boundary": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1231.2921999999962,
+              "p95": 1231.2921999999962,
+              "max": 1231.2921999999962,
+              "rssAfterMax": 343019520
+            },
+            "dispatch.50.hot.boundary": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1250.1585999999952,
+              "p95": 1476.2406999999948,
+              "max": 1476.2406999999948,
+              "rssAfterMax": 343019520
+            },
+            "dispatch.50.warmup.wide1": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1201.6595000000088,
+              "p95": 1201.6595000000088,
+              "max": 1201.6595000000088,
+              "rssAfterMax": 342872064
+            },
+            "dispatch.50.hot.wide1": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1345.2301000000007,
+              "p95": 1503.4307999999874,
+              "max": 1503.4307999999874,
+              "rssAfterMax": 342908928
+            },
+            "dispatch.50.warmup.wide200": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1414.0097999999998,
+              "p95": 1414.0097999999998,
+              "max": 1414.0097999999998,
+              "rssAfterMax": 342917120
+            },
+            "dispatch.50.hot.wide200": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1189.9526000000042,
+              "p95": 1242.254099999991,
+              "max": 1242.254099999991,
+              "rssAfterMax": 343023616
+            },
+            "control.members.50": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1151.4975999999879,
+              "p95": 1151.4975999999879,
+              "max": 1151.4975999999879,
+              "rssAfterMax": 344186880
+            },
+            "dispatch.100.firstAfterPolicy.rare": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2377.3715000000084,
+              "p95": 2377.3715000000084,
+              "max": 2377.3715000000084,
+              "rssAfterMax": 346755072
+            },
+            "dispatch.100.warmup.rare": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2171.228900000002,
+              "p95": 2171.228900000002,
+              "max": 2171.228900000002,
+              "rssAfterMax": 347553792
+            },
+            "dispatch.100.hot.rare": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2184.1206999999995,
+              "p95": 2631.1891000000032,
+              "max": 2631.1891000000032,
+              "rssAfterMax": 347713536
+            },
+            "dispatch.100.warmup.wide": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2686,
+              "p95": 2686,
+              "max": 2686,
+              "rssAfterMax": 347742208
+            },
+            "dispatch.100.hot.wide": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2375.241799999989,
+              "p95": 2776.3851999999897,
+              "max": 2776.3851999999897,
+              "rssAfterMax": 347742208
+            },
+            "dispatch.100.warmup.miss": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2725.4696000000113,
+              "p95": 2725.4696000000113,
+              "max": 2725.4696000000113,
+              "rssAfterMax": 346177536
+            },
+            "dispatch.100.hot.miss": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2335.885399999999,
+              "p95": 2632.186799999996,
+              "max": 2632.186799999996,
+              "rssAfterMax": 350273536
+            },
+            "dispatch.100.warmup.prefix": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2379.7837,
+              "p95": 2379.7837,
+              "max": 2379.7837,
+              "rssAfterMax": 351117312
+            },
+            "dispatch.100.hot.prefix": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2274.5821999999753,
+              "p95": 2380.999700000015,
+              "max": 2380.999700000015,
+              "rssAfterMax": 354406400
+            },
+            "dispatch.100.warmup.multi": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2291.2905999999784,
+              "p95": 2291.2905999999784,
+              "max": 2291.2905999999784,
+              "rssAfterMax": 353390592
+            },
+            "dispatch.100.hot.multi": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2327.5360999999975,
+              "p95": 2540.1835000000137,
+              "max": 2540.1835000000137,
+              "rssAfterMax": 353636352
+            },
+            "dispatch.100.warmup.boundary": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2429.0562999999966,
+              "p95": 2429.0562999999966,
+              "max": 2429.0562999999966,
+              "rssAfterMax": 353636352
+            },
+            "dispatch.100.hot.boundary": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2410.703600000008,
+              "p95": 2547.922500000015,
+              "max": 2547.922500000015,
+              "rssAfterMax": 353701888
+            },
+            "dispatch.100.warmup.wide1": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2919.2543000000005,
+              "p95": 2919.2543000000005,
+              "max": 2919.2543000000005,
+              "rssAfterMax": 353701888
+            },
+            "dispatch.100.hot.wide1": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2787.6054000000004,
+              "p95": 2969.0983000000124,
+              "max": 2969.0983000000124,
+              "rssAfterMax": 353771520
+            },
+            "dispatch.100.warmup.wide200": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 3343.6674999999814,
+              "p95": 3343.6674999999814,
+              "max": 3343.6674999999814,
+              "rssAfterMax": 353820672
+            },
+            "dispatch.100.hot.wide200": {
+              "success": 5,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 3124.823299999989,
+              "p95": 3565.766800000012,
+              "max": 3565.766800000012,
+              "rssAfterMax": 353857536
+            },
+            "control.members.100": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2856.553199999995,
+              "p95": 2856.553199999995,
+              "max": 2856.553199999995,
+              "rssAfterMax": 354549760
+            },
+            "control.revoked": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 32.91109999999753,
+              "p95": 32.91109999999753,
+              "max": 32.91109999999753,
+              "rssAfterMax": 354549760
+            },
+            "control.http.wide": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1142.1914000000106,
+              "p95": 1142.1914000000106,
+              "max": 1142.1914000000106,
+              "rssAfterMax": 355471360
+            },
+            "control.http.rare": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1060.473399999988,
+              "p95": 1060.473399999988,
+              "max": 1060.473399999988,
+              "rssAfterMax": 355561472
+            },
+            "control.notExposed": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1.7992000000085682,
+              "p95": 1.7992000000085682,
+              "max": 1.7992000000085682,
+              "rssAfterMax": 355766272
+            }
+          }
+        },
+        "index": {
+          "totals": {
+            "ok": 51,
+            "failed": 0,
+            "timeout": 0,
+            "skipped": 0
+          },
+          "workerPeakBytes": 235716608,
+          "workerLastRssBytes": 228245504,
+          "inputSha": "5f0bc16b7787993796e7003f88c198d7b4ef1ca6f6da5c8bdf61db4f2f999c5d",
+          "metrics": {
+            "index.build": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 561.6474000000001,
+              "p95": 561.6474000000001,
+              "max": 561.6474000000001,
+              "rssAfterMax": 197931008
+            },
+            "index.original10.0": {
+              "success": 10,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 25.52020000000016,
+              "p95": 43.923699999999826,
+              "max": 43.923699999999826,
+              "rssAfterMax": 196784128
+            },
+            "index.original10.1": {
+              "success": 10,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 26.254199999999855,
+              "p95": 49.51459999999997,
+              "max": 49.51459999999997,
+              "rssAfterMax": 205049856
+            },
+            "index.original10.10": {
+              "success": 10,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 31.05619999999999,
+              "p95": 50.933700000000044,
+              "max": 50.933700000000044,
+              "rssAfterMax": 212873216
+            },
+            "index.original10.50": {
+              "success": 10,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 60.783500000000004,
+              "p95": 94.12609999999995,
+              "max": 94.12609999999995,
+              "rssAfterMax": 222904320
+            },
+            "index.original10.100": {
+              "success": 10,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 141.53859999999986,
+              "p95": 177.15429999999924,
+              "max": 177.15429999999924,
+              "rssAfterMax": 233443328
+            }
+          }
+        },
+        "reads": {
+          "totals": {
+            "ok": 75,
+            "failed": 0,
+            "timeout": 0,
+            "skipped": 0
+          },
+          "workerPeakBytes": 602492928,
+          "workerLastRssBytes": 600829952,
+          "inputSha": "8602c572af419e78ff45ae78749097ada209231f17e32f24616ff81518231a17",
+          "metrics": {
+            "setup.seed": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 10559.4237,
+              "p95": 10559.4237,
+              "max": 10559.4237,
+              "rssAfterMax": 428904448
+            },
+            "setup.boot": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 6216.943599999999,
+              "p95": 6216.943599999999,
+              "max": 6216.943599999999,
+              "rssAfterMax": 440094720
+            },
+            "setup.waitIndex": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2100.382600000001,
+              "p95": 2100.382600000001,
+              "max": 2100.382600000001,
+              "rssAfterMax": 446087168
+            },
+            "preflight.notes.list": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 79.23180000000139,
+              "p95": 79.23180000000139,
+              "max": 79.23180000000139,
+              "rssAfterMax": 453369856
+            },
+            "preflight.tasks.list": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1514.9075000000012,
+              "p95": 1514.9075000000012,
+              "max": 1514.9075000000012,
+              "rssAfterMax": 464240640
+            },
+            "preflight.notes.read": {
+              "success": 2,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 15.213099999997212,
+              "p95": 19.971699999998236,
+              "max": 19.971699999998236,
+              "rssAfterMax": 463855616
+            },
+            "preflight.tasks.read": {
+              "success": 2,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1539.3017,
+              "p95": 1737.806700000001,
+              "max": 1737.806700000001,
+              "rssAfterMax": 453701632
+            },
+            "hot.notes.read": {
+              "success": 30,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 17.74250000000029,
+              "p95": 20.949800000002142,
+              "max": 21.4429999999993,
+              "rssAfterMax": 454356992
+            },
+            "hot.tasks.read": {
+              "success": 30,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1260.3025000000052,
+              "p95": 1612.976300000002,
+              "max": 1693.1154999999999,
+              "rssAfterMax": 546971648
+            },
+            "hot.tasks.list": {
+              "success": 3,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1167.3073999999906,
+              "p95": 1812.2363000000041,
+              "max": 1812.2363000000041,
+              "rssAfterMax": 590098432
+            },
+            "hot.notes.list": {
+              "success": 3,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 43.56269999999495,
+              "p95": 45.04429999999411,
+              "max": 45.04429999999411,
+              "rssAfterMax": 601903104
+            }
+          }
+        },
+        "restricted": {
+          "totals": {
+            "ok": 200,
+            "failed": 0,
+            "timeout": 0,
+            "skipped": 0
+          },
+          "workerPeakBytes": 595333120,
+          "workerLastRssBytes": 522805248,
+          "inputSha": "7e08f2f3d14a6d534e9c8aca7d84dc39b1462ff188314eaa154f666772a42e44",
+          "metrics": {
+            "setup.seed": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 10565.535500000002,
+              "p95": 10565.535500000002,
+              "max": 10565.535500000002,
+              "rssAfterMax": 431804416
+            },
+            "setup.boot": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 5620.607199999999,
+              "p95": 5620.607199999999,
+              "max": 5620.607199999999,
+              "rssAfterMax": 445140992
+            },
+            "setup.waitIndex": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2291.6414000000004,
+              "p95": 2291.6414000000004,
+              "max": 2291.6414000000004,
+              "rssAfterMax": 450109440
+            },
+            "preflight.notes.list": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 74.91589999999997,
+              "p95": 74.91589999999997,
+              "max": 74.91589999999997,
+              "rssAfterMax": 457605120
+            },
+            "preflight.tasks.list": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1360.0622999999978,
+              "p95": 1360.0622999999978,
+              "max": 1360.0622999999978,
+              "rssAfterMax": 477413376
+            },
+            "preflight.notes.read": {
+              "success": 2,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 20.350500000000466,
+              "p95": 21.91240000000107,
+              "max": 21.91240000000107,
+              "rssAfterMax": 464859136
+            },
+            "preflight.tasks.read": {
+              "success": 2,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 982.0420000000013,
+              "p95": 1169.5380000000005,
+              "max": 1169.5380000000005,
+              "rssAfterMax": 454062080
+            },
+            "access.0.deniedBoundary": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1.547500000000582,
+              "p95": 1.547500000000582,
+              "max": 1.547500000000582,
+              "rssAfterMax": 448057344
+            },
+            "access.0.notes.denied": {
+              "success": 30,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1.887800000000425,
+              "p95": 2.6463999999978114,
+              "max": 2.76669999999649,
+              "rssAfterMax": 449404928
+            },
+            "tool.tasks.read": {
+              "success": 30,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1071.149599999997,
+              "p95": 1292.5187000000005,
+              "max": 1337.9222999999984,
+              "rssAfterMax": 523997184
+            },
+            "access.1.boundary": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 7.66530000000057,
+              "p95": 7.66530000000057,
+              "max": 7.66530000000057,
+              "rssAfterMax": 451436544
+            },
+            "access.1.deniedBoundary": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1.6080999999976484,
+              "p95": 1.6080999999976484,
+              "max": 1.6080999999976484,
+              "rssAfterMax": 451448832
+            },
+            "access.1.notes.read": {
+              "success": 30,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 10.5625,
+              "p95": 12.347399999998743,
+              "max": 13.76140000000305,
+              "rssAfterMax": 451452928
+            },
+            "access.10.boundary": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 11.351000000002387,
+              "p95": 11.351000000002387,
+              "max": 11.351000000002387,
+              "rssAfterMax": 451637248
+            },
+            "access.10.deniedBoundary": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1.789600000003702,
+              "p95": 1.789600000003702,
+              "max": 1.789600000003702,
+              "rssAfterMax": 451641344
+            },
+            "access.10.notes.read": {
+              "success": 30,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 6.9967000000033295,
+              "p95": 10.18409999999858,
+              "max": 11.069600000002538,
+              "rssAfterMax": 452739072
+            },
+            "access.50.boundary": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 5.812799999999697,
+              "p95": 5.812799999999697,
+              "max": 5.812799999999697,
+              "rssAfterMax": 485691392
+            },
+            "access.50.deniedBoundary": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1.473600000004808,
+              "p95": 1.473600000004808,
+              "max": 1.473600000004808,
+              "rssAfterMax": 485904384
+            },
+            "access.50.notes.read": {
+              "success": 30,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 6.963799999997718,
+              "p95": 10.091300000000047,
+              "max": 10.409700000003795,
+              "rssAfterMax": 497127424
+            },
+            "access.100.boundary": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 7.10910000000149,
+              "p95": 7.10910000000149,
+              "max": 7.10910000000149,
+              "rssAfterMax": 525082624
+            },
+            "access.100.notes.read": {
+              "success": 30,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 7.60280000000057,
+              "p95": 12.451900000000023,
+              "max": 13.225800000000163,
+              "rssAfterMax": 525758464
+            },
+            "access.revoked": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1.4879999999975553,
+              "p95": 1.4879999999975553,
+              "max": 1.4879999999975553,
+              "rssAfterMax": 523259904
+            },
+            "tool.closed.notes.read": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1.6049999999959255,
+              "p95": 1.6049999999959255,
+              "max": 1.6049999999959255,
+              "rssAfterMax": 524701696
+            },
+            "tool.closed.tasks.read": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1.0426000000006752,
+              "p95": 1.0426000000006752,
+              "max": 1.0426000000006752,
+              "rssAfterMax": 524709888
+            }
+          }
+        },
+        "watch": {
+          "totals": {
+            "ok": 11,
+            "failed": 0,
+            "timeout": 0,
+            "skipped": 0
+          },
+          "workerPeakBytes": 597716992,
+          "workerLastRssBytes": 455815168,
+          "inputSha": "adaabb216a9d8d17a962b483994b0e4a51c3d2885e384c1435105ecef331acd1",
+          "metrics": {
+            "setup.seed": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 7983.3091,
+              "p95": 7983.3091,
+              "max": 7983.3091,
+              "rssAfterMax": 433864704
+            },
+            "setup.boot": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 5483.0993,
+              "p95": 5483.0993,
+              "max": 5483.0993,
+              "rssAfterMax": 445632512
+            },
+            "setup.waitIndex": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 2292.0566,
+              "p95": 2292.0566,
+              "max": 2292.0566,
+              "rssAfterMax": 448765952
+            },
+            "preflight.notes.list": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 101.8739999999998,
+              "p95": 101.8739999999998,
+              "max": 101.8739999999998,
+              "rssAfterMax": 457236480
+            },
+            "preflight.tasks.list": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1395.0949,
+              "p95": 1395.0949,
+              "max": 1395.0949,
+              "rssAfterMax": 467070976
+            },
+            "preflight.notes.read": {
+              "success": 2,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 17.053099999997357,
+              "p95": 17.152399999999034,
+              "max": 17.152399999999034,
+              "rssAfterMax": 461959168
+            },
+            "preflight.tasks.read": {
+              "success": 2,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 1220.9053999999996,
+              "p95": 1451.7831000000006,
+              "max": 1451.7831000000006,
+              "rssAfterMax": 456921088
+            },
+            "watch.untilAllEvents": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 4906.068500000001,
+              "p95": 4906.068500000001,
+              "max": 4906.068500000001,
+              "rssAfterMax": 460185600
+            },
+            "watch.searchable": {
+              "success": 1,
+              "failed": 0,
+              "timeout": 0,
+              "skipped": 0,
+              "p50": 5795.541100000002,
+              "p95": 5795.541100000002,
+              "max": 5795.541100000002,
+              "rssAfterMax": 460259328
+            }
+          },
+          "watch": {
+            "seen": 2000,
+            "missingCount": 0,
+            "duplicates": 0,
+            "allEventsMs": 4906.068500000001,
+            "intervalMs": {
+              "n": 28,
+              "min": 21.443999999999505,
+              "p50": 31.58009999999922,
+              "p95": 1218.667800000003,
+              "max": 3663.3966999999975
+            },
+            "lagMs": {
+              "n": 28,
+              "min": 1.4439999999995052,
+              "p50": 11.58009999999922,
+              "p95": 1198.667800000003,
+              "max": 3643.3966999999975
+            }
+          }
+        }
+      }
+    }
+  ],
+  "mismatches": []
+}

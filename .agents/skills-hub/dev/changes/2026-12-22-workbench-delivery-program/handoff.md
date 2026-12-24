@@ -1,7 +1,43 @@
-# 工作台交付暂停交接
+# 工作台云端交接
 
-2026-12-23 14:42 UTC+8，Windows。**用户因额度要求先合回已完成分支、保存全部应交付改动并推送，暂停开发。** 未收到继续指令前不派发或发布。恢复时先读主检出的 [program.md](program.md)、[验收规格](spec.md) 和原票。原 [Goal](README.md) 的两份计划及 39 票已放行，采用 A `32a9bf4d` 与 B2 `60eba7ee`，冲突按 A。保留用户文件和已有能力，遵守零兼容、复用优先及根 AGENTS.md。
+2026-12-24 09:54 UTC+8，Windows。**当前仅做云端交接，待用户恢复开发。** 收到 [README 中的提示词](README.md) 后，从 `NAMEWTA/huhu` 最新主线核对 [program.md](program.md)、[spec.md](spec.md) 和原票。两份计划、39 票及 A `32a9bf4d`、B2 `60eba7ee` 已确认，冲突按 A。历史回执里的工具、角色、盘符和槽位仅用于追溯。无需访问原电脑或私人会话。
 
+## 从云端恢复
+
+在有仓库读取权限的检出根执行。先保留已有改动。浅克隆需先用 `git fetch --unshallow origin` 补全历史。下面的显式 refspec 也适用于只检出默认分支的环境。若远端已推进，按新记录核对，不强推、不重置。
+
+```sh
+git status --short --branch
+git worktree list --porcelain
+git remote
+git rev-parse --is-shallow-repository
+git ls-remote --heads origin
+git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main refs/heads/feat/a12-restricted-search-and-read-models:refs/remotes/origin/feat/a12-restricted-search-and-read-models refs/heads/feat/a13-ws-subscribe-first-and-keepalive:refs/remotes/origin/feat/a13-ws-subscribe-first-and-keepalive
+git merge-base --is-ancestor ae7394dfe origin/main
+git merge-base --is-ancestor 7004475a1 origin/feat/a12-restricted-search-and-read-models
+git merge-base --is-ancestor c698df8ca origin/feat/a13-ws-subscribe-first-and-keepalive
+git rev-list --parents -n 1 ae7394dfe
+```
+
+1. 三次祖先检查应各返回 0。若远端分支消失或不符，先查是否已合回主线或有新交接。需要创建本地分支时，在新检出中按需逐条执行下面命令。已有同名分支就先比较历史，避免覆盖。整合线旧头是 `ae7394dfe^2`，已在主线历史中，无需单独的远端引用。已有新整合线时使用新头。
+2. A12、A13 起点早于主线交接。始终保留最新主线作为文档入口。用原分支和原检查点先复现，按需引入主线已有修正。尤其注意合入主线前后的 ORCA PDF 来源字节校验。每次记录新的父子 SHA，独立复审并通过组合验收后双亲合入整合线，再将新增提交双亲合回 `main`。保留旧合并证据。
+3. 在目标主机重新核对根 AGENTS.md、进程、内存、磁盘和并发额度。Node 按 `.node-version`，pnpm 按 `package.json` 的 `packageManager`。在实际验证的检出内按 [CI](../../../../../.github/workflows/ci.yml) 安装依赖，执行 `pnpm install --frozen-lockfile`。构建、验证串行。需要桌面环境时按宿主隔离要求运行。推送、读取 CI 及发行前分别核对权限。
+
+```sh
+git branch --track feat/a12-restricted-search-and-read-models origin/feat/a12-restricted-search-and-read-models
+git branch --track feat/a13-ws-subscribe-first-and-keepalive origin/feat/a13-ws-subscribe-first-and-keepalive
+git branch feat/workbench-delivery-integration ae7394dfe7c4cb29b522cbe0c2bb17a5258c9c42^2
+```
+
+## 远端检查点与 CI
+
+2026-12-24 回读。下列三次检查针对 12 月 23 日的提交。恢复时再查最新运行。先读各失败步骤日志，分别复现，不把未运行的后续步骤计为通过。
+
+| 提交 | GitHub Actions | 失败步骤 |
+| --- | --- | --- |
+| 主线 `2a7cf2a86` | [51268729731](https://github.com/NAMEWTA/huhu/actions/runs/51268729731) | Ubuntu、macOS、Windows 的 `pnpm lint` 均失败。`test-vendor` 通过 |
+| A12 `7004475a1` | [51268721648](https://github.com/NAMEWTA/huhu/actions/runs/51268721648) | 三平台 lint 失败，另有 `node scripts/ok-patches.mjs --check-vendor-directories` 失败 |
+| A13 `c698df8ca` | [51268720217](https://github.com/NAMEWTA/huhu/actions/runs/51268720217) | 同样四个步骤失败，具体根因待比对 |
 ## 本次保存了什么
 
 - `main` 合并提交 `ae7394dfe7c4cb29b522cbe0c2bb17a5258c9c42`。第一父 `c2de4bee75eafd69dde3a56063a4e873c59c74a1` 含原有协作和暂停回执，第二父 `6d068a5d125496d9f825d94c701a92403e228724` 是 `feat/workbench-delivery-integration` 的本阶段提交。无冲突，树 `ac5d7d037530dc33cc85a2cf456666bb17bc6358`。用 `git diff --exit-code 48f850cd4 ae7394dfe -- . ':(exclude).agents'` 确认产品与最近整合验证相同。本交接只改开发记录。
@@ -14,8 +50,8 @@
 | --- | --- | --- |
 | [A01](../2026-12-22-product-perfection-overhaul/evidences/01-perf-baselines-e1-e3.md) | 2/4。校准旧侧 `a12-old-cal1` 后任务单读 30/30，旧探针 0/30 不可比 | 补齐 E1/E2，包括 Web Notes worker 响应字节和长文打开超时。主检出已变更，旧侧必须用原提交、原构建与同一探针。未得出提速结论 |
 | A02–A11 共 10 票 | 各票勾选项已完成，均已入主线。含来源文件恢复、档案引用、MCP 停用与 A05 修正 | [逐票证据](../2026-12-22-product-perfection-overhaul/evidences/)。W1 以下缺口仍开，尚未全量验收 |
-| [A12](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md) | 0/4。`feat/a12-restricted-search-and-read-models` 位于 `wt-slot-1`，`7004475a1321d7a0e2d7995918c49f365c9dc916` | 先处理下述 S6/S7，复核 S1、S4、S5 及原票全部门禁 |
-| [A13](../2026-12-22-product-perfection-overhaul/evidences/13-ws-subscribe-first-and-safe-keepalive.md#试合并与暂停) | 分支 3/3，组合失败后重开第二项。`feat/a13-ws-subscribe-first-and-keepalive` 位于 `wt-slot-2`，`c698df8ca646542d6def1300505802f6c1b8316b` | 修复并复验 A05 快返，重新做独立复审和组合验收 |
+| [A12](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md) | 0/4。`feat/a12-restricted-search-and-read-models`，`7004475a1321d7a0e2d7995918c49f365c9dc916` | 先处理下述 S6/S7，复核 S1、S4、S5 及原票全部门禁 |
+| [A13](../2026-12-22-product-perfection-overhaul/evidences/13-ws-subscribe-first-and-safe-keepalive.md#试合并与暂停) | 分支 3/3，组合失败后重开第二项。`feat/a13-ws-subscribe-first-and-keepalive`，`c698df8ca646542d6def1300505802f6c1b8316b` | 修复并复验 A05 快返，重新做独立复审和组合验收 |
 | A14–A22 共 9 票、B01–B15 共 15 票、A23–A24 共 2 票 | 26 票均未启动 | 按原分波顺序推进。全量套件、真实界面、同口径性能、跨 Change、发行及归档均待做 |
 
 ### 先查 A12
@@ -25,24 +61,15 @@
 
 ### A13 与 W1
 
-- [A05](../2026-12-22-product-perfection-overhaul/evidences/05-safe-master-pw-gc-and-legacy-removal.md) 在 `48f850cd4` 上单测 92/92、构建 CSS A/B/C 均 0、独立桌面 E2E 13/13。A13 分支定向单测 48/48。两者试合后，真实四槽与双终端仍过，`safe-tags.spec.ts:1010` 快返锁事件连续两次未恢复锁页。试合并已撤回。先读 `merge-a13-check` 和 `merge-a13-recheck` 的 trace，再查重挂与锁状态的关系。重建后复跑两组，不降低断言。
+- [A05](../2026-12-22-product-perfection-overhaul/evidences/05-safe-master-pw-gc-and-legacy-removal.md) 在 `48f850cd4` 上单测 92/92、构建 CSS A/B/C 均 0、独立桌面 E2E 13/13。A13 分支定向单测 48/48。两者试合后，真实四槽与双终端仍过，`safe-tags.spec.ts:1010` 快返锁事件连续两次未恢复锁页。试合并已撤回。云端按 [A13 证据](../2026-12-22-product-perfection-overhaul/evidences/13-ws-subscribe-first-and-safe-keepalive.md#试合并与暂停) 重跑并重新采集 trace，核对重挂与锁状态的关系。重建后复跑两组，不降低断言。
 - [U01](../../../tools/herdr-core/2026-12-22-workbench-delivery-program/t1hk/report05.md) 工作区图 4/5。324px 宽度下行左侧 3/9 点命中分隔条，首次打开返回工作区的原因待查。[邮件](../2026-12-22-product-perfection-overhaul/evidences/04-mail-richtext-oversized-and-outbox-recovery.md) Windows 0/10，隔离标记新建失败 code 8，需干净 Windows 环境复验，勿动用户凭据。Linux 主机 ubuntu26 不可达，待恢复或由 CI 取证。
 
-## 恢复检查
+## 资料与本机清理
 
-在主检出先执行下列只读核对和远端刷新。若有人继续推进过分支，以当前提交和回执为准。
+- [复现材料](reproduction/README.md)包括 A01 校准探针、A12 旧侧统计、U01 和 A13 的诊断源码。测试日志、运行原件、真实资料、凭据、依赖、构建与个人会话索引未上传。原始日志路径只用于本机追溯。换机后须用同一环境和探针重采两侧，不能跨主机直接比较耗时。
+- 历史试合并和分支顺序见[分支台账](program.md#本批分支与工作树台账)。按每行合并 SHA 执行 `git rev-list --parents -n 1 <合并SHA>`，检查第二父与登记终提交相同，再分别核对终提交是否为 `main` 及刷新后的 `origin/main` 的祖先。已合分支无需在新机器逐一建分支。
+- 本机原 `temp/skills-hub/worktree/` 下三个槽位为历史检出，没有新改动，分支提交均可从远端恢复。回收临时检出后从上面的远端引用接续，不复用旧构建。本批本机工作会话已退出，未向云端预留资源。此前审批未准删除的合成测试目录 `baselines/calibrated/e13/scratch/case-9GCjOA` 约 271 KB，保留在原机。旧邮件任务的 stash 另行保留，不属于本批。
 
-```powershell
-git status --short --branch
-git worktree list --porcelain
-hc ls --all
-git fetch --no-tags origin
-git ls-remote --heads origin
-git merge-base --is-ancestor ae7394dfe origin/main
-git merge-base --is-ancestor 7004475a1 origin/feat/a12-restricted-search-and-read-models
-git merge-base --is-ancestor c698df8ca origin/feat/a13-ws-subscribe-first-and-keepalive
-```
+## 建议使用的技能
 
-- 主检出本批临时目录 `temp/skills-hub/dev/2026-12-22-workbench-delivery-program/` 中有 `branch-proof.py`，在仓库根以 Python 运行并传入本目录 `program.md` 路径，逐项核对直接父首亲链、第二父及两端祖先。此时预期 11 已合、2 pending。最终全合后再用 `--final`。本机原始会话路径索引留在 `lead-history.local.md`，未推送私人路径或对话。原始验证日志位于同级 `2026-12-22-product-perfection-overhaul/`，含 `a13-four-live-01/source`。自动审批拒绝递归删除合成测试目录 `baselines/calibrated/e13/scratch/case-9GCjOA`，保留约 271 KB。
-- 本批本机 worker 与 Core 终端已回收。[团队表](../../context/team/huhu-development-gpt.md)和[主题](../../../tools/herdr-core/2026-12-22-workbench-delivery-program/topic.md)仍有效。恢复前重新核对进程、卷、内存和验证锁。主检出加 `temp/skills-hub/worktree/` 下 `wt-integration`、`wt-slot-1`、`wt-slot-2` 已占满 4 个槽。后者依次约 1.49、1.04、1.14 GiB 逻辑文件量，跳过重解析点。保留 A12、A13 和直接父，不能再开第 5 个检出。主检出原构建是旧版，槽 2 的产物来自撤回的组合，先核对依赖并重建再测。
-- 继续用 Herdr Core 全 GPT 团队，唯一 Lead，worker 不派发，验证全机串行。独立复审通过后分别双亲合入 `feat/workbench-delivery-integration`，再将新增提交双亲合回 `main`。保留本次记录，避免用旧检出的文档覆盖新证据。按新分支头重新生成合并证明。
+按 `dev-workflow`、`dev-program` 核对原票及依赖。处理现有失败时先用 `dev-debug`，再按 `dev-build` 实施。用 `dev-review` 做独立审查，`dev-worktree` 核对合并关系，`dev-verify` 验收。仓库入口在 `.agents/skills/<名称>/SKILL.md`。
