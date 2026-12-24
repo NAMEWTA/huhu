@@ -277,6 +277,8 @@ test("L3 独立 Web 导入四种账单、保留真实重复消费并导出筛选
     const selectBill = async (source: string, fileName: string) => {
       await ledger.getByRole("button", { name: "导入账单", exact: true }).click();
       const wizard = page.getByRole("dialog", { name: "导入账单" });
+      await expect(wizard.locator(".hu-step-flow")).toHaveCSS("display", "grid");
+      await expect(wizard.locator(".hu-step-flow-steps")).toHaveCSS("display", "flex");
       const [chooser] = await Promise.all([
         page.waitForEvent("filechooser"),
         wizard.getByRole("button", { name: "选择文件", exact: true }).press("Enter"),

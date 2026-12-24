@@ -62,6 +62,7 @@ async function openRecords(page: Page) {
 async function assertNarrowTable(region: Locator, stateHeader: string, actionWidth: number) {
   const table = region.getByRole("table");
   const first = table.getByRole("columnheader").first();
+  await expect(table).toHaveCSS("border-collapse", "separate");
   await expect(first).toHaveCSS("height", "40px");
   await expect(table.getByRole("columnheader", { name: stateHeader, exact: true })).toHaveAttribute("scope", "col");
   const edge = table.getByRole("columnheader", { name: "操作", exact: true });
