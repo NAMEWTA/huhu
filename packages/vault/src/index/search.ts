@@ -1,4 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
 import type { SearchCorpus } from "./search-corpus.js";
 
 const CJK = /[㐀-鿿豈-﫿]/;
@@ -89,6 +89,9 @@ export class SearchIndex {
   }
 
   private partition?: { key: string; ids: number[]; db: DatabaseSync };
+  // SQL shape only: at most two statements per live FTS connection.
+  // The statement never carries a reusable principal, authorization or result.
+  private readonly ranking = new WeakMap<DatabaseSync, [all?: StatementSync, kind?: StatementSync]>();
   private insert = this.db.prepare(insertDoc);
   private remove = this.db.prepare("DELETE FROM docs WHERE rowid = ?");
 
@@ -99,7 +102,10 @@ export class SearchIndex {
 
   invalidateVisibility(invalidateGeneration = false) {
     if (invalidateGeneration) delete this.token;
-    this.partition?.db.close();
+    if (this.partition) {
+      this.ranking.delete(this.partition.db);
+      this.partition.db.close();
+    }
     delete this.partition;
   }
 
@@ -165,6 +171,7 @@ export class SearchIndex {
     delete this.token;
     this.reserved.clear();
     this.invalidateVisibility();
+    this.ranking.delete(this.db);
     if (this.db.isOpen) this.db.close();
     this.ids.clear();
   }
@@ -224,6 +231,18 @@ export class SearchIndex {
     }
   }
 
+  private rankStatement(db: DatabaseSync, kind: boolean): StatementSync {
+    let statements = this.ranking.get(db);
+    if (!statements) {
+      statements = [];
+      this.ranking.set(db, statements);
+    }
+    const slot = kind ? 1 : 0;
+    return (statements[slot] ??= db.prepare(
+      `SELECT path, kind, title, entity_id, -bm25(docs, 0, 0, 0, 0, 3.0, 1.0, 2.0, 1.0) AS score FROM docs WHERE docs MATCH ?${kind ? " AND kind = ?" : ""} ORDER BY score DESC, rowid LIMIT ?`,
+    ));
+  }
+
   query(term: string, opts: SearchOptions = {}): SearchHit[] {
     const db = opts.allow ? this.visible(opts.allow, JSON.stringify([opts.scopeKey, opts.policyStamp])) : this.db;
     if (!db) return [];
@@ -235,11 +254,11 @@ export class SearchIndex {
       ? terms.flatMap((first, i) => terms.slice(i + 1).map((second) => `(${first} AND ${second})`)).join(" OR ")
       : terms.join(" AND ");
     if (!match) return [];
-    const rows = db
-      .prepare(
-        `SELECT path, kind, title, entity_id, -bm25(docs, 0, 0, 0, 0, 3.0, 1.0, 2.0, 1.0) AS score FROM docs WHERE docs MATCH ?${opts.kind ? " AND kind = ?" : ""} ORDER BY score DESC, rowid LIMIT ?`,
-      )
-      .all(match, ...(opts.kind ? [opts.kind] : []), opts.limit ?? 50) as {
+    const rows = this.rankStatement(db, !!opts.kind).all(
+      match,
+      ...(opts.kind ? [opts.kind] : []),
+      opts.limit ?? 50,
+    ) as {
       path: string;
       kind: string;
       title: string;
