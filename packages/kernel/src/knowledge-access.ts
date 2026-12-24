@@ -219,7 +219,10 @@ export class KnowledgeAccessGate {
   private descriptors?: { stamp: string; value: ReturnType<typeof describePaths> };
 
   guard(actor: KnowledgeActor, executing = false) {
-    const state = this.state();
+    return this.guardState(actor, this.state(), executing);
+  }
+
+  private guardState(actor: KnowledgeActor, state: KnowledgeAccessState, executing = false) {
     const owner = actor.caller === "desktop" && actor.subject === "desktop";
     const active = state.active || (!owner && !!state.allowUnregistered);
     const selected = owner ? [] : this.externalScopes();
@@ -642,7 +645,32 @@ export class KnowledgeAccessGate {
 
   allowsEvent(actor: KnowledgeActor, type: string, payload: unknown): boolean {
     if (!/^(?:vault\.|entity\.changed$)/.test(type)) return true;
-    const guard = this.guard(actor);
+    const state = this.state();
+    // An exact owner is inactive precisely when the freshly loaded state is
+    // inactive. Its eventual decision is already true in this case: there is
+    // no grant lookup, path check or binding stamp to perform. Never cache this
+    // decision; a new publication, pending write or unavailable state takes the
+    // normal guard path on the next event, also for an idle replay journal.
+    if (
+      actor.caller === "desktop" &&
+      actor.subject === "desktop" &&
+      actor.session === undefined &&
+      state.active === false &&
+      state.available === true &&
+      state.revision === undefined &&
+      state.policyEpoch === undefined &&
+      state.deletionEpoch === undefined &&
+      state.sourceDirectories === undefined &&
+      state.scopedSources === undefined &&
+      Array.isArray(state.roots) &&
+      state.roots.length === 0 &&
+      Array.isArray(state.paths) &&
+      state.paths.length === 0 &&
+      Array.isArray(state.grants) &&
+      state.grants.length === 0
+    )
+      return true;
+    const guard = this.guardState(actor, state);
     if (!guard.active) return true;
     const data = object(payload) ?? {};
     return (

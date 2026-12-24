@@ -27,7 +27,7 @@ import { allowOrdinaryFile, documentPolicy, unregisteredCopy } from "./document-
 import { residentTargets } from "./lexical.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { containsFingerprint, knowledgeIsolated, RESTORE_ISOLATION, tombstones } from "./tombstones.js";
-import { KNOWLEDGE_DIR, KnowledgeWriter, type KnowledgeSnapshot } from "./publication.js";
+import { KNOWLEDGE_DIR, KnowledgeWriter, publicationPending, type KnowledgeSnapshot } from "./publication.js";
 import {
   initialKnowledgePolicy,
   knowledgePolicyPath,
@@ -88,21 +88,25 @@ export function knowledgeAccessState(
   writer: KnowledgeWriter,
   notesEnabled: boolean,
 ): KnowledgeAccessState {
-  const view = writer.snapshot();
+  const authority = writer.authoritySnapshot();
   const pending: KnowledgePathRule[] = writer
     .pendingPaths()
     .map((path) => ({ path, scope: {}, purposes: [], state: "pending" }));
-  if (!view.publication) {
+  if (authority.kind === "unpublished") {
     if (files.exists(`${KNOWLEDGE_DIR}/commits`)) throw errors.notFound("知识发布凭据不可用");
+    let empty: KnowledgeSnapshot | undefined;
     return {
       active: pending.length > 0 || files.exists(KNOWLEDGE_BASE),
       available: true,
       roots: [],
       paths: pending,
       grants: [],
-      allowUnregistered: (path, linked, observe) => allowOrdinaryFile(view, path, [], false, linked, observe),
+      allowUnregistered: (path, linked, observe) =>
+        allowOrdinaryFile((empty ??= authority.emptyView()), path, [], false, linked, observe),
     };
   }
+  const view = authority.view;
+  if (!view.publication) throw publicationPending();
   const forgotten = tombstones(view);
   const isolated = knowledgeIsolated(view);
   const roots = Object.values(readKnowledgeRecord(view, ROOTS_PATH, Roots)?.data ?? {});
