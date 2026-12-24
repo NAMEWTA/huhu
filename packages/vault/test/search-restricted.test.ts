@@ -1,4 +1,5 @@
-import { expect, test } from "vitest";
+import { DatabaseSync } from "node:sqlite";
+import { expect, test, vi } from "vitest";
 import { SearchIndex, type SearchDoc, type SearchHit } from "../src/index.js";
 
 // 固定等长文档，插入次序与路径排序不同。每个查询词在正文恰好出现一次，
@@ -152,5 +153,92 @@ test.each([0, 1, 10, 50, 100])("异长文档可见 %i%% 与纯净 FTS5 逐项相
   } finally {
     index.close();
     visible.close();
+  }
+});
+
+test("只复用实际FTS连接的两种排序语句，所有查询重新检查整个集合且缩权重建语句", () => {
+  const index = new SearchIndex();
+  const partial = docs.slice(0, 10);
+  const reduced = partial.slice(1);
+  const pure = (items: SearchDoc[]) => {
+    const reference = new SearchIndex();
+    try {
+      for (const item of items) reference.upsert(item);
+      return {
+        all: reference.query("common", { limit: 5 }),
+        notes: reference.query("project", { kind: "note", limit: 3 }),
+        tasks: reference.query("知识库", { kind: "task", limit: 2 }),
+        missing: reference.query("absent"),
+      };
+    } finally {
+      reference.close();
+    }
+  };
+  const fullExpected = pure(docs);
+  const partialExpected = pure(partial);
+  const reducedExpected = pure(reduced);
+  const changed = { ...reduced[0]!, title: "新的标题", body: "changed 唯一新内容" };
+  const changedExpected = pure([changed, ...reduced.slice(1)]);
+  const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+  const rankingCount = () => prepare.mock.calls.filter(([sql]) => sql.includes("bm25(docs")).length;
+  const allPaths = docs.map(({ path }) => path);
+  let allowed = new Set(partial.map(({ path }) => path));
+  const visits: string[] = [];
+  const allow = (path: string) => {
+    visits.push(path);
+    return allowed.has(path);
+  };
+  const run = (term: string, expected: SearchHit[], options = {}, restricted = true) => {
+    visits.length = 0;
+    expect(
+      index.query(term, { ...(restricted && { allow, scopeKey: "reader", policyStamp: "one" }), ...options }),
+    ).toStrictEqual(expected);
+    expect(visits).toStrictEqual(restricted ? allPaths : []);
+  };
+  try {
+    for (const doc of docs) index.upsert(doc);
+    for (let i = 0; i < 2; i++) {
+      run("common", fullExpected.all, { limit: 5 }, false);
+      run("project", fullExpected.notes, { kind: "note", limit: 3 }, false);
+      run("知识库", fullExpected.tasks, { kind: "task", limit: 2 }, false);
+      run("absent", fullExpected.missing, {}, false);
+    }
+    expect(rankingCount()).toBe(2);
+    for (let i = 0; i < 2; i++) {
+      run("common", partialExpected.all, { limit: 5 });
+      run("project", partialExpected.notes, { kind: "note", limit: 3 });
+      run("知识库", partialExpected.tasks, { kind: "task", limit: 2 });
+      run("absent", partialExpected.missing);
+    }
+    expect(rankingCount()).toBe(4);
+
+    // The current visible set changes while the context and query remain the same.
+    allowed = new Set(reduced.map(({ path }) => path));
+    run("common", reducedExpected.all, { limit: 5 });
+    run("project", reducedExpected.notes, { kind: "note", limit: 3 });
+    expect(rankingCount()).toBe(6);
+
+    // A real write invalidates the previous partition. The main connection's
+    // statements still execute against its current table; the new partition
+    // compiles only its own statement shapes.
+    index.upsert(changed);
+    // Re-insertion retains rowid for same-score order, but Map iteration moves
+    // the changed path to the end. Every current row must still be checked.
+    const position = allPaths.indexOf(changed.path);
+    allPaths.splice(position, 1);
+    allPaths.push(changed.path);
+    run("common", changedExpected.all, { limit: 5 });
+    run("project", changedExpected.notes, { kind: "note", limit: 3 });
+    expect(rankingCount()).toBe(8);
+
+    allowed.clear();
+    run("common", []);
+    expect(rankingCount()).toBe(8);
+    allowed = new Set(allPaths);
+    run("absent", []);
+    expect(rankingCount()).toBe(8);
+  } finally {
+    index.close();
+    prepare.mockRestore();
   }
 });
