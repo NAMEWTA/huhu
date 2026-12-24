@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { attachmentRefs } from "./draft-attachments.js";
+import { attachmentRefs } from "../shared/draft-attachment-schema.js";
 import { forwardContext } from "../shared/forward-context.js";
 import { replyContext } from "../shared/reply-context.js";
 

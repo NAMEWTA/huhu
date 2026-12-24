@@ -8,13 +8,12 @@ import type { openMailAccounts } from "./accounts.js";
 import {
   assertAttachmentCapacity,
   assertImportActive,
-  attachmentDetails,
-  attachmentDigest,
   attachmentObjectPath,
   DraftAttachmentObjects,
   readAttachmentSource,
   type MailAttachmentSource,
 } from "./draft-attachments.js";
+import { attachmentDigest, draftMetadata, draftAttachmentState } from "../shared/draft-attachment-schema.js";
 import { draftContent, storedDraftContent, uuid, type DraftContent, type StoredDraftContent } from "./draft-content.js";
 import { missingForwardAttachments, sameForwardSource, type ForwardContext } from "../shared/forward-context.js";
 import { requireCachedMessage } from "./message-cache.js";
@@ -40,12 +39,11 @@ import {
 
 import { mailUnknown, type MailIntents } from "./tool-intents.js";
 
-const draftKey = z.strictObject({ draftId: uuid });
+const draftKey = draftMetadata.pick({ draftId: true });
 const recipientFields = ["to", "cc", "bcc"] as const;
-const draftMetadata = draftKey.extend({ revision: uuid, updatedAt: z.iso.datetime() });
 const draftDetails = draftMetadata
   .extend(draftContent.shape)
-  .extend({ attachments: z.array(attachmentDetails).optional() });
+  .extend(draftAttachmentState.pick({ attachments: true }).shape);
 export const draftSummary = draftMetadata.extend(draftContent.pick({ accountId: true, subject: true }).shape);
 const saveInput = draftKey.extend({ expectedRevision: uuid.nullable(), draft: draftContent });
 const discardInput = draftKey.extend({ expectedRevision: uuid });
