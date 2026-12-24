@@ -4,6 +4,7 @@ import {
   AppShell,
   HomeModule,
   bindBrowserVerifier,
+  browserSessionLifetime,
   useQueryClient,
   queryKey,
   EngineClient,
@@ -41,6 +42,7 @@ vi.mock("../../../plugins/tasks/src/ui/compact.js", async (importOriginal) => ({
 
 let ui: ReturnType<typeof createUiStore>, root: ReturnType<typeof createRoot>, host: HTMLDivElement;
 let registry: ContributionRegistry, client: EngineClient;
+let fixtureFetch: typeof fetch;
 let seq: number;
 let respond: (name: string) => unknown;
 let writes: string[];
@@ -56,6 +58,7 @@ let unbind: () => void;
 let inputs: unknown[];
 class Socket {
   static current: Socket;
+  epoch = "a";
   onmessage?: (m: { data: string }) => void;
   onclose?: () => void;
   onopen?: () => void;
@@ -68,7 +71,7 @@ class Socket {
         type,
         reason,
         seq: type === "hello" ? seq : ++seq,
-        epoch: "a",
+        epoch: this.epoch,
         vaultId: "v",
         payload,
       }),
@@ -139,6 +142,9 @@ async function mount(home: ModuleContribution["component"] = Plain) {
       { ...moduleOf("general", Plain), component: General },
     ],
   });
+  await renderShell();
+}
+async function renderShell() {
   await act(async () =>
     root.render(
       <EngineProvider client={client} commitBoundary={flushSync}>
@@ -193,52 +199,53 @@ beforeEach(() => {
   proofSeq = undefined;
   seq = 0;
   respond = () => undefined;
+  fixtureFetch = async (_url, init) => {
+    const url = new URL(String(_url));
+    if (url.pathname.endsWith("/capabilities")) {
+      proofReads.push("catalog:" + seq);
+      return new Response(JSON.stringify(["home.dashboard.get", "home.dashboard.update"].map((name) => ({ name }))), {
+        headers: {
+          "x-huhu-event-epoch": "a",
+          "x-huhu-event-seq": String(seq),
+          "x-huhu-dashboard-intent": durable ? "1" : "0",
+        },
+      });
+    }
+    if (url.pathname.endsWith("/operations")) {
+      lookups.push(Object.fromEntries(url.searchParams));
+      if (intentKeys[0]) expect(url.searchParams.get("intentKey")).toBe(intentKeys[0]);
+      else expect(url.searchParams.has("operationId")).toBe(true);
+      return new Response(JSON.stringify(receipt));
+    }
+    const { capability, input, idempotencyKey, intentKey } = JSON.parse(String(init?.body));
+    if (idempotencyKey) {
+      inputs.push(input);
+      writes.push(idempotencyKey);
+      intentKeys.push(intentKey);
+    }
+    if (capability === "home.dashboard.get") proofReads.push("board:" + seq);
+    const data =
+      (await respond(capability)) ??
+      (capability === "settings.get"
+        ? SettingsSchema.parse({})
+        : capability === "safe.status"
+          ? { initialized: true, instanceId: "id", generation: 1, locked: false, autoLockMinutes: 5 }
+          : capability === "home.habits.get"
+            ? { habits: [] }
+            : capability === "vault.search"
+              ? { hits: [{ title: "受限标题", path: "private.md", kind: "note" }] }
+              : []);
+    return new Response(JSON.stringify({ ok: true, data }), {
+      headers: { "x-huhu-event-epoch": proofEpoch, "x-huhu-event-seq": proofSeq ?? String(seq) },
+    });
+  };
   client = new EngineClient(
     {
       baseUrl: "http://app.test",
       vaultId: "v",
       host: { kind: "browser", sessionId: "s", draftScopeId: "s", generation: "1" },
     },
-    async (_url, init) => {
-      const url = new URL(String(_url));
-      if (url.pathname.endsWith("/capabilities")) {
-        proofReads.push("catalog:" + seq);
-        return new Response(JSON.stringify(["home.dashboard.get", "home.dashboard.update"].map((name) => ({ name }))), {
-          headers: {
-            "x-huhu-event-epoch": "a",
-            "x-huhu-event-seq": String(seq),
-            "x-huhu-dashboard-intent": durable ? "1" : "0",
-          },
-        });
-      }
-      if (url.pathname.endsWith("/operations")) {
-        lookups.push(Object.fromEntries(url.searchParams));
-        if (intentKeys[0]) expect(url.searchParams.get("intentKey")).toBe(intentKeys[0]);
-        else expect(url.searchParams.has("operationId")).toBe(true);
-        return new Response(JSON.stringify(receipt));
-      }
-      const { capability, input, idempotencyKey, intentKey } = JSON.parse(String(init?.body));
-      if (idempotencyKey) {
-        inputs.push(input);
-        writes.push(idempotencyKey);
-        intentKeys.push(intentKey);
-      }
-      if (capability === "home.dashboard.get") proofReads.push("board:" + seq);
-      const data =
-        (await respond(capability)) ??
-        (capability === "settings.get"
-          ? SettingsSchema.parse({})
-          : capability === "safe.status"
-            ? { initialized: true, instanceId: "id", generation: 1, locked: false, autoLockMinutes: 5 }
-            : capability === "home.habits.get"
-              ? { habits: [] }
-              : capability === "vault.search"
-                ? { hits: [{ title: "受限标题", path: "private.md", kind: "note" }] }
-                : []);
-      return new Response(JSON.stringify({ ok: true, data }), {
-        headers: { "x-huhu-event-epoch": proofEpoch, "x-huhu-event-seq": proofSeq ?? String(seq) },
-      });
-    },
+    fixtureFetch,
   );
   unbind = bindBrowserVerifier(client.endpoint, () => verify());
 });
@@ -306,7 +313,7 @@ test.each(["section", "module", "lock"])("真实密码设置 %s 同步销毁表�
   expect(fields().map((field) => field.value)).toEqual(["", "", ""]);
 });
 
-test("A05 + A13 回执丢失后真实锁事件、离页重挂与未知状态核对不再发令", async () => {
+async function checkLostLockEvent(mode: string) {
   const instanceId = "11111111-1111-4111-8111-111111111111";
   const session = { instanceId, generation: 1 };
   const next = { instanceId, generation: 2 };
@@ -409,10 +416,18 @@ test("A05 + A13 回执丢失后真实锁事件、离页重挂与未知状态核�
   expect(failedReads).toBeGreaterThan(0);
   expect(password()).toBeNull();
 
-  // Same original WS connection: the real validated lock event arrives while all status reads fail.
+  // Same original WS connection: the valid lock event may arrive after the original pane unmounted.
+  if (mode === "late-lock") {
+    await visit("home");
+    expect(host.querySelector('[data-testid="safe-module"]')).toBeNull();
+  }
   await act(() => Socket.current.send("safe.locked", undefined, { ...next, reason: "manual" }));
   await settle();
   expect(cache.getQueryData(key)).toBeUndefined();
+  if (mode === "late-lock") {
+    await visit("safe");
+    await settle();
+  }
   expect(host.textContent).not.toContain(secret);
   expect(password(), host.textContent ?? "").not.toBeNull();
   expect(password()!.value).toBe("");
@@ -430,11 +445,70 @@ test("A05 + A13 回执丢失后真实锁事件、离页重挂与未知状态核�
   await type(password()!, "fixture-only");
   expect(submit()?.disabled).toBe(true);
   await act(() => {
-    password()!.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    password()!
+      .closest("form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });
   expect(inputs).toEqual([{ session }]);
   expect(catalogReads).toBe(1);
 
+  if (mode !== "verify" && mode !== "late-lock") {
+    const draft = password()!;
+    if (mode === "revoke") await act(() => Socket.current.send("knowledge.policyChanged"));
+    if (mode === "inactive") {
+      await visit("home");
+      expect(host.querySelector('[data-testid="safe-module"]')).toBeNull();
+      await act(() => Socket.current.send("plugin.stateChanged", undefined, { id: "safe", state: "disabled" }));
+      await act(() => Socket.current.send("plugin.stateChanged", undefined, { id: "safe", state: "active" }));
+      await visit("safe");
+    }
+    if (mode === "disconnect") {
+      await act(() => Socket.current.close());
+      expect(draft.isConnected).toBe(false);
+      expect(password()).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1200);
+        Socket.current.onopen?.();
+      });
+    }
+    if (mode === "epoch") {
+      proofEpoch = Socket.current.epoch = "b";
+      await act(() => Socket.current.send("hello"));
+    }
+    if (mode === "unlocked") {
+      await visit("home");
+      expect(host.querySelector('[data-testid="safe-module"]')).toBeNull();
+      await act(() => Socket.current.send("safe.unlocked"));
+      await visit("safe");
+    }
+    if (mode === "replacement") {
+      const original = client;
+      client = new EngineClient(original.endpoint, fixtureFetch);
+      expect(client.connectionGeneration).not.toBe(original.connectionGeneration);
+      await renderShell();
+      expect(password()).toBeNull();
+      await visit("home");
+      await visit("safe");
+    }
+    if (mode === "closing") await act(() => Socket.current.send("engine.closing"));
+    if (mode === "abort") await act(() => browserSessionLifetime(client.endpoint)!.abort());
+    await settle();
+    expect(draft.isConnected).toBe(false);
+    expect(password()).toBeNull();
+    expect(cache.getQueryData(key)).toBeUndefined();
+    expect(host.textContent).not.toContain(secret);
+    expect(inputs).toEqual([{ session }]);
+    expect(catalogReads).toBe(1);
+    if (mode === "abort") return;
+    // The same original lock remains unresolved, and cannot be re-issued even on a new client.
+    const beforeVerify = failedReads;
+    await command();
+    await settle();
+    expect(failedReads).toBeGreaterThan(beforeVerify);
+    expect(inputs).toEqual([{ session }]);
+    expect(password()).toBeNull();
+    return;
+  }
   phase = "verify";
   await command();
   await settle();
@@ -450,7 +524,19 @@ test("A05 + A13 回执丢失后真实锁事件、离页重挂与未知状态核�
   expect(inputs).toEqual([{ session }]);
   expect(catalogReads).toBe(1);
   expect(host.textContent).not.toContain(secret);
-});
+}
+test.each([
+  "verify",
+  "late-lock",
+  "revoke",
+  "inactive",
+  "disconnect",
+  "epoch",
+  "unlocked",
+  "replacement",
+  "closing",
+  "abort",
+])("A05 + A13 回执丢失后真实锁事件、离页重挂与未知状态核对不再发令 (%s)", checkLostLockEvent);
 
 function HabitsPage({ registerProtection }: ModuleProps) {
   const habits = useHabitWork(registerProtection);
