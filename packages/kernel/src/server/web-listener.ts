@@ -87,7 +87,13 @@ export class WebListener<C extends ListenerConfig = WebListenerConfig> {
   // 一次同步状态投影只枚举一次，下一个事件循环即可看到断网或网卡变更。
   private displayInterfaces() {
     if (!this.network) {
-      this.network = this.interfaces();
+      // Interface names and additional LAN addresses are optional display metadata.
+      // A failed enumeration neither invalidates the bound address nor changes listener ownership.
+      try {
+        this.network = this.interfaces();
+      } catch {
+        this.network = {};
+      }
       queueMicrotask(() => {
         delete this.network;
       });
