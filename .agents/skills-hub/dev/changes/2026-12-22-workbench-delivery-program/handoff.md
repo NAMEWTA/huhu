@@ -1,5 +1,47 @@
 # 工作台云端交接
 
+## 2026-12-24 17:49 UTC+8 · 用户明确边开发边推送：六个真实开发检查点
+
+以下仅开发接续保全，不是正式 A24 两次 main 推送，也不签任何未验票。用户明确要求每完成实质阶段 commit/push。以下六条均已真实GitHub快进/新建、每个远端 ref 回读与 Git 对象一致；`main` 仍 `3e0fc410d63664f1816c470ad691428bcbeb3a23`，不升版/标签/发布/部署/归档。新 marker 都是原父完全相同的 tree，不撤销/重写任何原开发提交。原普通CI的三平台未全部满足资源门禁，按 [GitHub 官方跳过规则](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/skip-workflow-runs) 暂存零文件 checkpoint `[skip ci]` 避免不合格自动重跑，绝不是验收通过。正式 A23 必须保留实际普通非发布 main 触发（必要时增加 `ci` 的 `workflow_dispatch` 而非发行工作流，确保合格资源与确切SHA），两个正式 main head 不带 skip 标记且必须真实回读主线CI。
+
+| 远端真实分支 | 原终点/直接父 | 原 tree | 实际回读 checkpoint |
+| --- | --- | --- | --- |
+| `feat/a12-restricted-search-and-read-models` | `89c1078ecdd26f0e6a6192f793779e1827fd7d8b` | `f622d09caccdcff45dad3bd4a682fe46e868b8f1` | [`a7d226c35068e6f9f65b9b18ac5ce2432f98cd53`](https://github.com/NAMEWTA/huhu/commit/a7d226c35068e6f9f65b9b18ac5ce2432f98cd53) |
+| `feat/a13-ws-subscribe-first-and-keepalive` | `69052b54cf0422245abba9e10ecc26725d48cc9b` | `53f3642cdacdd42e405c2b15c909f2dcf0d69913` | [`c2e4a1e453fd137892f2e167160de5557a5b322e`](https://github.com/NAMEWTA/huhu/commit/c2e4a1e453fd137892f2e167160de5557a5b322e) |
+| `feat/a14-builtin-ui-lazy-boundaries` | `2f2ec31b2c90b0aa04369967636e5d366e5d7eb9` | `fd7a9afc572a45f03e87741b95e499f5686d037a` | [`7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c`](https://github.com/NAMEWTA/huhu/commit/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `feat/a15-theme-scale-foundation` | `ece2a14ff05bf8905341b74a9a8dee31ed9cda29` | `546bc1cd6b5cd302dd605999687a50297e8abe9a` | [`998c51c56c18e4960feaee4a94ce745e60cafa1c`](https://github.com/NAMEWTA/huhu/commit/998c51c56c18e4960feaee4a94ce745e60cafa1c) |
+| `feat/workbench-delivery-integration` | `370b74abb13496d584ef74185e9ae34ff833ab19` | `ab5d150c34385d4040c83b829d677f9d309ad748` | [`a5722115ee762b86797d0c7b06899a30f1b43e44`](https://github.com/NAMEWTA/huhu/commit/a5722115ee762b86797d0c7b06899a30f1b43e44) |
+| `qa/workbench-delivery-w12` | `09f9e7aa2afe1ec411921e98769e25fe2527b525` | `b11b192bd062f95bda5fb22952830937960d1537` | [`b15b52830b3c2990c585015d5b5b41ccdeb279a0`](https://github.com/NAMEWTA/huhu/commit/b15b52830b3c2990c585015d5b5b41ccdeb279a0) |
+
+本地 QA 双亲回收再次证明：`c202e7aec33f93131f78002a746ce3be5409b91d` 逐个与A12 checkpoint `a7d226c35068e6f9f65b9b18ac5ce2432f98cd53` → `6b1a2af30de8e9795149a57f75134a7ab9ea2942`、再与A13 checkpoint `c2e4a1e453fd137892f2e167160de5557a5b322e` → `09f9e7aa2afe1ec411921e98769e25fe2527b525`，每次实际第一/第二父及不变 tree 核对成立；最终`b15b52830b3c2990c585015d5b5b41ccdeb279a0`零文件父为后者。原admission及受控平台probe远端不重复推。
+
+所有当时20条非main本地ref的实际 terminal SHA 表如下；逐个 `git merge-base --is-ancestor` 相对于实际回读远端checkpoint证实。未新建无意义重复叶ref；父ref中保全叶原SHA，不代替最后 main/origin/main 逐个包含证明。
+
+| 本地终分支 | 精确终提交 | 至少一个已回读远端包含它 |
+| --- | --- | --- |
+| `feat/a12-restricted-search-and-read-models` | `a7d226c35068e6f9f65b9b18ac5ce2432f98cd53` | [`feat/a12-restricted-search-and-read-models`](https://github.com/NAMEWTA/huhu/tree/a7d226c35068e6f9f65b9b18ac5ce2432f98cd53) |
+| `feat/a13-ws-subscribe-first-and-keepalive` | `c2e4a1e453fd137892f2e167160de5557a5b322e` | [`feat/a13-ws-subscribe-first-and-keepalive`](https://github.com/NAMEWTA/huhu/tree/c2e4a1e453fd137892f2e167160de5557a5b322e) |
+| `feat/a14-builtin-ui-lazy-boundaries` | `7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c` | [`feat/a14-builtin-ui-lazy-boundaries`](https://github.com/NAMEWTA/huhu/tree/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `feat/a14-renderer-graph-projection` | `47b64390d7c5b4aaad3afaf8fec616e3dfa71112` | [`feat/a14-builtin-ui-lazy-boundaries`](https://github.com/NAMEWTA/huhu/tree/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `feat/a15-theme-scale-foundation` | `998c51c56c18e4960feaee4a94ce745e60cafa1c` | [`feat/a15-theme-scale-foundation`](https://github.com/NAMEWTA/huhu/tree/998c51c56c18e4960feaee4a94ce745e60cafa1c) |
+| `feat/workbench-delivery-integration` | `a5722115ee762b86797d0c7b06899a30f1b43e44` | [`feat/workbench-delivery-integration`](https://github.com/NAMEWTA/huhu/tree/a5722115ee762b86797d0c7b06899a30f1b43e44) |
+| `fix/a01-build-node-loader` | `6a1da0f20e475923d6009b8cdd14f0eea5719766` | [`feat/a14-builtin-ui-lazy-boundaries`](https://github.com/NAMEWTA/huhu/tree/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `fix/a01-worker-and-editor-evidence` | `cca6d6622de8b5a66d3e59697a574cbac15883c3` | [`feat/a14-builtin-ui-lazy-boundaries`](https://github.com/NAMEWTA/huhu/tree/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `fix/a03-homecli-inspector-gutter` | `231ef63aa28e7a377b6cdc3c8fbe47b79fd80131` | [`feat/a14-builtin-ui-lazy-boundaries`](https://github.com/NAMEWTA/huhu/tree/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `fix/a12-detail-read-model-performance` | `d43f34970a919e8783d44838496359041d2c4551` | [`feat/a12-restricted-search-and-read-models`](https://github.com/NAMEWTA/huhu/tree/a7d226c35068e6f9f65b9b18ac5ce2432f98cd53) |
+| `fix/a12-native-search-identity-performance` | `eb633fcb7d9b016c10299bcc2af61bb170e3b838` | [`feat/a12-restricted-search-and-read-models`](https://github.com/NAMEWTA/huhu/tree/a7d226c35068e6f9f65b9b18ac5ce2432f98cd53) |
+| `fix/a12-search-partition-scope` | `95ac5873e6c822a204fd2247f8701d99244f8622` | [`feat/a12-restricted-search-and-read-models`](https://github.com/NAMEWTA/huhu/tree/a7d226c35068e6f9f65b9b18ac5ce2432f98cd53) |
+| `fix/a12-search-request-syntax` | `4215f2d7d6ce38fbb9fae4d7148be4093b21e60e` | [`feat/a12-restricted-search-and-read-models`](https://github.com/NAMEWTA/huhu/tree/a7d226c35068e6f9f65b9b18ac5ce2432f98cd53) |
+| `fix/a12-watch-event-authority` | `c2a118c174735237ec5e846cac308bfbac4d8cdb` | [`feat/a12-restricted-search-and-read-models`](https://github.com/NAMEWTA/huhu/tree/a7d226c35068e6f9f65b9b18ac5ce2432f98cd53) |
+| `fix/a12-watch-knowledge-burst-coalescing` | `da0f25eb98fd2a9283998623d91dafe93bb02c51` | [`feat/a12-restricted-search-and-read-models`](https://github.com/NAMEWTA/huhu/tree/a7d226c35068e6f9f65b9b18ac5ce2432f98cd53) |
+| `fix/qa-admission-native-read` | `14d49d310826c5b7aa34155bc1f629c53dc06791` | [`feat/a14-builtin-ui-lazy-boundaries`](https://github.com/NAMEWTA/huhu/tree/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `fix/workbench-ci-first-failures` | `5a8ae831066968d70c06845b26f47ea731f22d57` | [`feat/a14-builtin-ui-lazy-boundaries`](https://github.com/NAMEWTA/huhu/tree/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `qa/workbench-delivery-w12` | `b15b52830b3c2990c585015d5b5b41ccdeb279a0` | [`qa/workbench-delivery-w12`](https://github.com/NAMEWTA/huhu/tree/b15b52830b3c2990c585015d5b5b41ccdeb279a0) |
+| `qa/workbench-delivery-w12-admission` | `bc47e3e75e3151c6202b4e8a6302146973438254` | [`feat/a14-builtin-ui-lazy-boundaries`](https://github.com/NAMEWTA/huhu/tree/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `qa/workbench-delivery-w12-platform-probes` | `da500145eeb7c05d8906be599d4edb7462b99efd` | [`qa/workbench-delivery-w12`](https://github.com/NAMEWTA/huhu/tree/b15b52830b3c2990c585015d5b5b41ccdeb279a0) |
+
+A14 2f2ec31b2c90b0aa04369967636e5d366e5d7eb9 真实第一批功能专属CSS：`4e19704c7019c60049bcc28659d1fe3188df4684` tests-only旧 global xterm/Review归属真实两项红，另两个新子路径不存在；产品实体122/122，full lint/format/knip，Vite双宿主24s与独立 Web 实际 build/CSS A/B/C=0；实际3套图postcss逐声明验证6个代表selector唯一非required。当前结构 required CSS desktop227553/Web228998/standalone228983 bytes，JS gzip（原Python相同level9）desktop497169/Web496384；已实质减少root依赖，仍不达120KB、真激活与四路实际冷启未验。后续 Notes Retry、真实PTY、Widgets、A15/A16适配和A04前序实际两失败优先；不把静态selector图或CI旧产品当真机整验。
+
 ## 2026-12-24 17:41 UTC+8 · 真实 Linux/Windows scoped CI 结果与同产品 Linux 服务包
 
 **仍非批次终验。** 截至本节真实远端 main `3e0fc410d63664f1816c470ad691428bcbeb3a23`、原 A12 `7004475a...` / A13 `c698df8c...` 均原样；无 main 推送、升版、标签/发行、部署或归档。原 QA `4935381...` 已在其直接父线以 `c202e7aec33f93131f78002a746ce3be5409b91d` 保留双亲 `4935381f7104a77d441c9a156b74a4b62b5b6578` 和 `da500145eeb7c05d8906be599d4edb7462b99efd`，真实集合含后者且与产品619的非5个CI路径逐字节无差异。QA修复空检出已实际回收，当前唯一检出A14 `bb32d50a...`，原正式主线不动；CI试合不是最终主线祖先证明。
