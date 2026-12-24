@@ -2,12 +2,13 @@
 import { defaultDashboardBoard } from "@huhu/contracts";
 import { browserSessionLifetime, checkExitParticipants, localExitRequest, type EngineEndpoint } from "@huhu/workbench";
 import { WorkbenchApp } from "@huhu/workbench-app";
+import { DesktopWorkbenchApp } from "@huhu/workbench-app/desktop";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-vi.mock("@huhu/plugin-notes/ui", () => ({
-  DocumentSessionConnection: () => null,
+vi.mock("@huhu/plugin-notes/ui-runtime", () => ({ DocumentSessionConnection: () => null }));
+vi.mock("@huhu/plugin-notes/ui-meta", () => ({
   createNotesContributions: () => ({
     modules: [
       {
@@ -141,6 +142,9 @@ const reviews = () =>
 const advance = (ms = 20) =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
+    // Code promises are not advanced by the synthetic clock. Keep every
+    // original clock interval and wait for the actually requested module.
+    await vi.dynamicImportSettled();
   });
 async function settle() {
   await advance();
@@ -164,14 +168,15 @@ async function resize(value: boolean) {
 async function show(c: Endpoint | null) {
   if (c) endpoints.set(c.endpoint.baseUrl, c);
   const browser = c?.endpoint.host.kind === "browser";
+  const App = browser ? WorkbenchApp : DesktopWorkbenchApp;
   if (browser) history.replaceState(null, "", "/");
   await act(async () => {
     root.render(
-      <WorkbenchApp
+      <App
         key={c?.endpoint.host.kind === "browser" ? c.endpoint.host.sessionId : "desktop"}
         endpoint={c?.endpoint ?? null}
         state={c ? "ready" : "crashed"}
-        browser={browser}
+        {...(browser ? { browser: true } : {})}
       />,
     );
   });
@@ -269,6 +274,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => {
     root.unmount();
+    await vi.dynamicImportSettled();
   });
   document.body.replaceChildren();
   endpoints.clear();

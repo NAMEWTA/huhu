@@ -211,9 +211,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const [searchRequest, setSearchRequest] = useState<{ vaultId: string; query: string; sequence: number }>();
   useEffect(() => {
     if (!active) return;
-    const source = takeAutomationSource(vaultId, "notes");
+    const source = takeAutomationSource(engine, "notes");
     if (source) setKnowledgeView(source.source.object.kind === "wiki" ? "wiki" : "memory");
-  }, [active, vaultId]);
+  }, [active, engine]);
   useEngineEvents((event) => {
     if (event.type === "knowledge.policyChanged") {
       setSearchRequest(undefined);

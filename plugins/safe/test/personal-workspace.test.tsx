@@ -184,10 +184,13 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
   };
 });
 
-const { createSafeContributions } = await import("../src/ui/index.js");
-const contributions = createSafeContributions(() => (harness.connected ? harness.client : null));
+const { createSafeContributions } = await import("../src/ui/contributions.js");
 const { SafeModule } = await import("../src/ui/SafeModule.js");
 const { SafeSettingsPage } = await import("../src/ui/SafeSettingsPage.js");
+const contributions = createSafeContributions(() => (harness.connected ? harness.client : null), {
+  SafeModule,
+  SafeSettingsPage,
+});
 const { PersonalWorkspace } = await import("../src/ui/PersonalWorkspace.js");
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(

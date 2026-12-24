@@ -359,7 +359,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   }, [auth]);
   useEffect(() => {
     if (!active) return;
-    const source = takeAutomationSource(engine.vaultId, "ssh");
+    const source = takeAutomationSource(engine, "ssh");
     if (source?.source.object.kind === "ssh-monitor-panel") {
       setMonitorPanelId(source.source.object.id);
       setSettings("tools");
@@ -371,7 +371,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       setLastSetting("tools");
       setTool("forwarding");
     }
-  }, [active, desktop, engine.vaultId]);
+  }, [active, desktop, engine]);
   useEffect(() => {
     const statuses = connections.data?.filter(ownedStatus);
     if (!statuses?.length) return;

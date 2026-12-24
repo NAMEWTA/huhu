@@ -1,24 +1,24 @@
 import { BrowserNavigation, createBrowserNavigation } from "@huhu/workbench/web-location";
 import "@huhu/ui/styles.css";
 import "@huhu/workbench/shell.css";
-import { hasPluginContributions, parseWebLocation, type PluginStatus } from "@huhu/contracts";
+import { EVENT_PAYLOADS, hasPluginContributions, parseWebLocation, type PluginStatus } from "@huhu/contracts";
 import { appearanceController, EmptyState, WorkbenchToaster } from "@huhu/ui";
-import { PlanScheduleControls, describePlanTrigger } from "@huhu/plugin-automations/ui";
-import { LedgerDeletionConnection, notifyLedgerConnection } from "@huhu/plugin-ledger/ui";
-import { requestMailNotification } from "@huhu/plugin-mail/ui";
-import { DocumentSessionConnection } from "@huhu/plugin-notes/ui";
+import { describePlanTrigger } from "@huhu/plugin-automations/ui-runtime";
+import { LedgerDeletionConnection, notifyLedgerConnection } from "@huhu/plugin-ledger/ui-runtime";
+import { requestMailNotification } from "@huhu/plugin-mail/ui-runtime";
+import { DocumentSessionConnection } from "@huhu/plugin-notes/ui-runtime";
 import { readSshFileWindow, readSshTerminalWindow, readSshToolWindow } from "@huhu/plugin-ssh/shared";
-import { SshFileWindow, SshStartup, SshTerminalWindow, SshToolWindow, SshWorkspaceWindow } from "@huhu/plugin-ssh/ui";
-import { bindTaskQuickDraftVault, TaskQuickDraftConnection, TaskRunDetails, taskRunLabel } from "@huhu/plugin-tasks/ui";
+import { bindTaskQuickDraftVault, TaskQuickDraftConnection, taskRunLabel } from "@huhu/plugin-tasks/ui-runtime";
 import {
   AppShell,
+  bindOpenRequestSource,
+  captureOpenRequestSource,
+  discardPendingOpenRequests,
+  discardPendingAutomationSource,
   bindVaultExitScope,
-  type ContributionRegistry,
-  SshHostGrants,
   EngineProvider,
   focusOpenedModule,
   FocusPauseOnClose,
-  HealthModule,
   host,
   HomeModule,
   CommandPalette,
@@ -30,19 +30,17 @@ import {
   readAutomationOccurrenceLink,
   QuickActionsProvider,
   EngineClient,
-  GatewayModule,
   NotificationBell,
   type OpenNotification,
   ReminderToasts,
   ShellStatusBar,
   ThemeToggle,
-  PluginCenterModule,
-  SettingsModule,
   systemSettingsPages,
   TaskAutomationViewsContext,
   queryKey,
   useCapability,
   useEngine,
+  useEngineEvents,
   useQueryClient,
   WorkbenchTourDialog,
   createUiStore,
@@ -72,13 +70,67 @@ import {
   useRef,
   useState,
   type RefObject,
+  type ComponentType,
+  type ComponentProps,
 } from "react";
 
 import { BuiltinUiRegistry, builtinUiModules } from "./builtin-ui-registry.js";
+import { deferredUi } from "./deferred-ui.js";
 import { flushSync } from "react-dom";
 
+const HealthModule = deferredUi("健康中心", () =>
+  import("@huhu/workbench/health-module").then(({ HealthModule }) => HealthModule),
+).component;
+const GatewayModule = deferredUi("能力网关", () =>
+  import("@huhu/workbench/gateway-module").then(({ GatewayModule }) => GatewayModule),
+).component;
+const PluginCenterModule = deferredUi("插件中心", () =>
+  import("@huhu/workbench/plugin-center-module").then(({ PluginCenterModule }) => PluginCenterModule),
+).component;
+const SettingsModule = deferredUi("设置", () =>
+  import("@huhu/workbench/settings-module").then(({ SettingsModule }) => SettingsModule),
+).component;
+const SshHostGrants = deferredUi("SSH 主机授权", () =>
+  import("@huhu/workbench/ssh-host-grants").then(({ SshHostGrants }) => SshHostGrants),
+).component;
+const systemPages = systemSettingsPages({
+  AppearancePage: deferredUi("外观", () =>
+    import("@huhu/workbench/settings-appearance").then(({ AppearancePage }) => AppearancePage),
+  ).component,
+  VaultPage: deferredUi("当前资料库", () => import("@huhu/workbench/settings-vault").then(({ VaultPage }) => VaultPage))
+    .component,
+  EditorPage: deferredUi("编辑器", () => import("@huhu/workbench/settings-editor").then(({ EditorPage }) => EditorPage))
+    .component,
+  DateTimePage: deferredUi("日期与时间", () =>
+    import("@huhu/workbench/settings-date-time").then(({ DateTimePage }) => DateTimePage),
+  ).component,
+  ShortcutsPage: deferredUi("快捷键", () =>
+    import("@huhu/workbench/settings-shortcuts").then(({ ShortcutsPage }) => ShortcutsPage),
+  ).component,
+  HostAccessPage: deferredUi("网页与远程访问", () =>
+    import("@huhu/workbench/settings-host-access").then(({ HostAccessPage }) => HostAccessPage),
+  ).component,
+  StoragePage: deferredUi("数据与存储", () =>
+    import("@huhu/workbench/settings-storage").then(({ StoragePage }) => StoragePage),
+  ).component,
+  AboutPage: deferredUi("关于", () => import("@huhu/workbench/settings-about").then(({ AboutPage }) => AboutPage))
+    .component,
+});
+
 export type EngineState = "starting" | "ready" | "stopped" | "crashed";
-const taskAutomationViews = { PlanScheduleControls, TaskRunDetails, taskRunLabel, describePlanTrigger };
+const taskAutomationViews = {
+  PlanScheduleControls: deferredUi("计划调度", () =>
+    import("@huhu/plugin-automations/ui-schedule").then(({ PlanScheduleControls }) => PlanScheduleControls),
+  ).component,
+  TaskRunDetails: deferredUi("任务运行详情", () =>
+    import("@huhu/plugin-tasks/ui-dispatch").then(({ TaskRunDetails }) => TaskRunDetails),
+  ).component,
+  taskRunLabel,
+  describePlanTrigger,
+};
+const SshFileWindow = deferredUi("SSH 文件", () =>
+  import("@huhu/plugin-ssh/ui-file-window").then(({ SshFileWindow }) => SshFileWindow),
+).component;
 
 /** 按插件启用状态过滤 rail / 标签 / 命令（启停无需刷新页面）。 */
 function PluginFilter({
@@ -88,18 +140,85 @@ function PluginFilter({
   onVaultName,
 }: {
   ready: boolean;
-  registry: ContributionRegistry;
+  registry: BuiltinUiRegistry;
   resetList: RefObject<(() => void) | null>;
   onVaultName(name: string): void;
 }) {
-  const { vaultId, endpoint } = useEngine();
+  const engine = useEngine();
+  const { vaultId, endpoint } = engine;
   const qc = useQueryClient();
+  // Scope exists for the mounted provider lifetime, before child layout/passive effects.
+  useInsertionEffect(() => {
+    const release = bindOpenRequestSource(
+      engine,
+      (target) => registry.hasVisiblePlugin(target) && !registry.isIntentBlocked(target),
+    );
+    return () => {
+      discardPendingAutomationSource(engine);
+      release();
+    };
+  }, [engine, registry]);
+  const intentRead = useRef<{ fence: number; controller: AbortController } | null>(null);
+  const stopIntentRead = useCallback(() => {
+    intentRead.current?.controller.abort();
+    intentRead.current = null;
+  }, []);
+  useLayoutEffect(() => stopIntentRead, [engine, registry, stopIntentRead]);
+  useEngineEvents((event) => {
+    if (event.vaultId !== vaultId) return;
+    if (event.type === "plugin.stateChanged") {
+      const change = EVENT_PAYLOADS["plugin.stateChanged"].safeParse(event.payload);
+      if (change.success) {
+        stopIntentRead();
+        const affected = registry.observePluginIntentState(change.data.id, change.data.state);
+        for (const target of affected) {
+          discardPendingOpenRequests(engine, target);
+          discardPendingAutomationSource(engine, target);
+        }
+      }
+    } else if (event.type === "knowledge.policyChanged" || event.type === "engine.closing") {
+      stopIntentRead();
+      registry.discardPendingIntents();
+      discardPendingOpenRequests(engine);
+      discardPendingAutomationSource(engine);
+    }
+  });
   const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info");
   useLayoutEffect(() => onVaultName(vault.data?.name ?? "HUHU"), [onVaultName, vault.data?.name]);
   const plugins = useCapability<PluginStatus[]>("plugins.list");
+  // The normal list drives visible contributions; it may still be the read
+  // that began before a disable event. If it reports a blocked plugin active,
+  // independently read after observing that response before releasing the fence.
+  useLayoutEffect(() => {
+    if (
+      !plugins.isSuccess ||
+      !plugins.data.some((plugin) => plugin.runtimeState === "active" && registry.isIntentBlocked(plugin.id))
+    )
+      return;
+    const fence = registry.intentListFence();
+    if (intentRead.current?.fence === fence) return;
+    stopIntentRead();
+    const controller = new AbortController();
+    const observation = { fence, controller };
+    intentRead.current = observation;
+    void engine
+      .call<PluginStatus[]>("plugins.list", {}, { signal: controller.signal })
+      .then((fresh) => {
+        if (controller.signal.aborted || intentRead.current !== observation) return;
+        registry.confirmFreshIntentList(
+          fence,
+          new Set(fresh.filter((plugin) => plugin.runtimeState === "active").map(({ id }) => id)),
+        );
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (intentRead.current === observation) intentRead.current = null;
+      });
+  }, [engine, plugins.data, plugins.dataUpdatedAt, plugins.isSuccess, registry, stopIntentRead]);
   const [listGeneration, setListGeneration] = useState(0);
   useLayoutEffect(() => {
     resetList.current = () => {
+      stopIntentRead();
       registry.setEnabledPlugins("pending");
       // Cancel a pre-disconnect request so its response cannot republish the previous list.
       void qc.resetQueries({ queryKey: queryKey(vaultId, "plugins.list"), exact: true });
@@ -110,7 +229,7 @@ function PluginFilter({
       resetList.current = null;
       registry.setEnabledPlugins("pending");
     };
-  }, [qc, registry, resetList, vaultId]);
+  }, [qc, registry, resetList, stopIntentRead, vaultId]);
   useLayoutEffect(() => {
     registry.setEnabledPlugins(
       plugins.data?.filter(hasPluginContributions).map(({ id }) => id) ?? "pending",
@@ -139,15 +258,19 @@ function WorkbenchCommandPalette({ registry, ui }: Pick<CommandPaletteProps, "re
 
   const onOpenResult = useCallback(
     ({ kind, id, path }: PaletteSearchHit, returnFocus: () => HTMLElement | null) => {
-      const open = (module: string, onOpen: () => void) =>
-        ui.getState().openModule(module, {
+      const open = (module: "notes" | "tasks", onOpen: () => void) => {
+        const source = captureOpenRequestSource(client, module);
+        return ui.getState().openModule(module, {
           returnFocus,
           onOpen: () => {
+            if (!source()) return;
             onOpen();
             focusOpenedModule(ui, module);
           },
-          isCurrent: () => current.current === client && registry.getSnapshot().modules.some(({ id }) => id === module),
+          isCurrent: () =>
+            source() && current.current === client && registry.getSnapshot().modules.some(({ id }) => id === module),
         });
+      };
       if (kind === "task") {
         if (id) void open("tasks", () => requestOpenTask(id));
       } else {
@@ -160,16 +283,25 @@ function WorkbenchCommandPalette({ registry, ui }: Pick<CommandPaletteProps, "re
   return <CommandPalette registry={registry} ui={ui} client={client} onOpenResult={onOpenResult} />;
 }
 
-interface AppProps {
+export interface DesktopViews {
+  Startup: ComponentType;
+  TerminalWindow: ComponentType<ComponentProps<typeof import("@huhu/plugin-ssh/ui-desktop-windows").SshTerminalWindow>>;
+  ToolWindow: ComponentType<ComponentProps<typeof import("@huhu/plugin-ssh/ui-desktop-windows").SshToolWindow>>;
+  WorkspaceWindow: ComponentType<
+    ComponentProps<typeof import("@huhu/plugin-ssh/ui-desktop-windows").SshWorkspaceWindow>
+  >;
+}
+export interface WorkbenchAppProps {
   endpoint: EngineEndpoint | null;
   state: EngineState;
   onVaultChange?(vault: VaultHostState): void;
   onRestartEngine?(): void;
   onConnection?(state: "connected" | "reconnecting"): void;
   browser?: boolean;
+  desktopViews?: DesktopViews;
 }
 
-export function WorkbenchApp(props: AppProps) {
+export function WorkbenchApp(props: WorkbenchAppProps) {
   const endpoint = props.endpoint;
   const currentScope = useRef<{ key: string; desktopVaultId: string | undefined }>(undefined);
   const exitScope = endpoint
@@ -200,10 +332,10 @@ export function WorkbenchApp(props: AppProps) {
   );
 }
 
-function WorkbenchView(props: AppProps) {
+function WorkbenchView(props: WorkbenchAppProps) {
   const files = readSshFileWindow(location.hash);
-  const tools = props.browser ? undefined : readSshToolWindow(location.hash);
-  const terminal = props.browser ? undefined : readSshTerminalWindow(location.hash);
+  const tools = props.desktopViews && !props.browser ? readSshToolWindow(location.hash) : undefined;
+  const terminal = props.desktopViews && !props.browser ? readSshTerminalWindow(location.hash) : undefined;
   const target = files ?? tools ?? terminal;
   if (!target) return <WorkbenchShell {...props} />;
   const { endpoint, state, onConnection } = props;
@@ -223,11 +355,13 @@ function WorkbenchView(props: AppProps) {
       {"fileSessionId" in target ? (
         <SshFileWindow id={target.fileSessionId} />
       ) : "runId" in target ? (
-        <SshWorkspaceWindow target={target} />
+        props.desktopViews && <props.desktopViews.WorkspaceWindow target={target} />
       ) : "handoffId" in target ? (
-        <SshTerminalWindow target={target} />
+        props.desktopViews && <props.desktopViews.TerminalWindow target={target} />
       ) : (
-        <SshToolWindow hostId={target.hostId} shellId={target.shellId} name={target.name} />
+        props.desktopViews && (
+          <props.desktopViews.ToolWindow hostId={target.hostId} shellId={target.shellId} name={target.name} />
+        )
       )}
     </EngineProvider>
   );
@@ -248,15 +382,24 @@ function VaultAppearance() {
   return null;
 }
 
-function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onConnection, browser = false }: AppProps) {
+function WorkbenchShell({
+  endpoint,
+  state,
+  onVaultChange,
+  onRestartEngine,
+  onConnection,
+  browser = false,
+  desktopViews,
+}: WorkbenchAppProps) {
   const [vaultName, setVaultName] = useState("HUHU");
   const currentEndpoint = useRef(endpoint);
+  const registryRef = useRef<BuiltinUiRegistry | null>(null);
   const notificationRequest = useRef(0);
   const resetPluginList = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     currentEndpoint.current = endpoint;
   }, [endpoint]);
-  const handleConnection = useCallback<NonNullable<AppProps["onConnection"]>>(
+  const handleConnection = useCallback<NonNullable<WorkbenchAppProps["onConnection"]>>(
     (status) => {
       if (currentEndpoint.current !== endpoint) return;
       notifyLedgerConnection(endpoint, status);
@@ -273,23 +416,29 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
   useLayoutEffect(() => navigation?.start(), [navigation]);
   const openNotification = useCallback<OpenNotification>(
     ({ id, module, occurrence }, source) => {
+      const sourceRegistry = registryRef.current;
+      if (!sourceRegistry || currentEndpoint.current !== source) return;
+      const valid = sourceRegistry.captureIntent(
+        occurrence ? "automations" : (module ?? "home"),
+        () => currentEndpoint.current === source && registryRef.current === sourceRegistry,
+      );
       const open = () => {
         const state = ui.getState();
         const destination = module || "home";
-        return state.activeModule === destination || state.openModule(destination);
+        return (
+          state.activeModule === destination ||
+          state.openModule(destination, module === "mail" ? { isCurrent: valid } : undefined)
+        );
       };
       if (occurrence) {
         const request = ++notificationRequest.current;
         void ui.getState().openModule("automations", {
           guardCurrent: true,
-          isCurrent: () =>
-            request === notificationRequest.current &&
-            currentEndpoint.current?.vaultId === source.vaultId &&
-            currentEndpoint.current.baseUrl === source.baseUrl,
+          isCurrent: () => request === notificationRequest.current && valid(),
           onOpen: () => writeAutomationOccurrenceLink(source.vaultId, occurrence),
         });
       } else if (module === "mail")
-        void requestMailNotification({ id, vaultId: source.vaultId, endpoint: source.baseUrl }, open);
+        void requestMailNotification({ id, vaultId: source.vaultId, endpoint: source.baseUrl }, open, valid);
       else open();
     },
     [ui],
@@ -302,7 +451,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
       r.registerBuiltin(entry);
     // Gateway authorization stays inspectable and revocable while SSH is disabled.
     r.register({ grantPanels: [{ id: "ssh.hosts", plugin: "kernel", component: SshHostGrants }] });
-    r.register({ settingsPages: systemSettingsPages() });
+    r.register({ settingsPages: systemPages });
     r.register({
       modules: [
         {
@@ -394,6 +543,12 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
     });
     return r;
   }, [client, endpoint, openNotification, ui]);
+  useLayoutEffect(() => {
+    registryRef.current = registry;
+    return () => {
+      if (registryRef.current === registry) registryRef.current = null;
+    };
+  }, [registry]);
 
   useEffect(() => {
     if (endpoint && readAutomationOccurrenceLink(endpoint.vaultId) && ui.getState().activeModule !== "automations") {
@@ -447,7 +602,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
       {endpoint ? <VaultAppearance /> : null}
       {endpoint ? <LedgerDeletionConnection /> : null}
       {endpoint ? <DocumentSessionConnection /> : null}
-      {endpoint && !browser && host() ? <SshStartup /> : null}
+      {endpoint && !browser && host() && desktopViews ? <desktopViews.Startup /> : null}
       {shell}
       {endpoint ? (
         <PluginFilter

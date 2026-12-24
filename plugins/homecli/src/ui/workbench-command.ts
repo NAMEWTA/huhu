@@ -1,15 +1,20 @@
 export type WorkbenchCommandRequest = "files" | "changes" | "history" | "search" | "commands";
 
 let current: ((command: WorkbenchCommandRequest) => void) | undefined;
-let pending: WorkbenchCommandRequest | undefined;
+let pending: { command: WorkbenchCommandRequest; isCurrent: () => boolean } | undefined;
 
 export async function requestWorkbenchCommand(
   command: WorkbenchCommandRequest,
-  open?: () => boolean | void | Promise<boolean | void>,
+  open: (() => boolean | void | Promise<boolean | void>) | undefined,
+  isCurrent: () => boolean,
 ) {
-  if (deliver(command)) return;
-  if (!open || (await open()) === false) return;
-  if (!deliver(command)) pending = command;
+  if (!isCurrent() || deliver(command)) return;
+  if (!open || (await open()) === false || !isCurrent()) return;
+  if (!deliver(command)) pending = { command, isCurrent };
+}
+
+export function discardInvalidWorkbenchCommand() {
+  if (pending && !pending.isCurrent()) pending = undefined;
 }
 
 function deliver(command: WorkbenchCommandRequest) {
@@ -20,11 +25,9 @@ function deliver(command: WorkbenchCommandRequest) {
 
 export function onWorkbenchCommand(listener: (command: WorkbenchCommandRequest) => void) {
   current = listener;
-  if (pending) {
-    const command = pending;
-    pending = undefined;
-    listener(command);
-  }
+  const request = pending;
+  pending = undefined;
+  if (request?.isCurrent()) listener(request.command);
   return () => {
     if (current === listener) current = undefined;
   };

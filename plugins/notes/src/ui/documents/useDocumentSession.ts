@@ -7,6 +7,7 @@ import {
   useEngine,
   useQueryClient,
 } from "@huhu/workbench";
+import { releaseDocumentProviders } from "@huhu/editor/document-provider-lifetime";
 import { browserNoteDraft } from "./browser-note-draft.js";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { archiveNoteRoute } from "../archives/route.js";
@@ -52,7 +53,8 @@ export function DocumentSessionConnection() {
     );
     return () => {
       disconnect();
-      void import("@huhu/editor/rich").then(({ releaseDocumentProviders }) => {
+      // Preserve the deferred rebind check without importing an unmounted editor.
+      queueMicrotask(() => {
         if (!documentSessions.isBound(vaultId, connectionGeneration))
           releaseDocumentProviders(documentProviderScope(engine));
       });

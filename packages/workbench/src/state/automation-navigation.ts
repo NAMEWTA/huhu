@@ -1,5 +1,6 @@
 import { PlanOccurrenceLinkSchema, type PlanOccurrenceLink, type PlanSource } from "@huhu/contracts";
-import { randomUuidV4 } from "../engine-client/client.js";
+import { randomUuidV4, type EngineClient } from "../engine-client/client.js";
+import { captureTransientIntentSource } from "./open-request.js";
 export type { PlanOccurrenceLink } from "@huhu/contracts";
 
 export function createPlanIntentId(): string {
@@ -50,15 +51,36 @@ export function writeAutomationOccurrenceLink(vaultId: string, link: PlanOccurre
   window.dispatchEvent(new Event(AUTOMATION_OCCURRENCE_NAVIGATION));
 }
 
-let pendingSource: { vaultId: string; plan: { planId: string; source: PlanSource } } | undefined;
+type TransientAutomationSource = { planId: string; source: PlanSource };
+let pendingSource:
+  | {
+      owner: EngineClient;
+      plan: TransientAutomationSource;
+      intent: ReturnType<typeof captureTransientIntentSource>;
+    }
+  | undefined;
 
-export function requestAutomationSource(vaultId: string, plan: { planId: string; source: PlanSource }): void {
-  pendingSource = { vaultId, plan };
+export function requestAutomationSource(owner: EngineClient, plan: TransientAutomationSource): void {
+  const intent = captureTransientIntentSource(owner, plan.source.plugin);
+  if (intent.canDeliver()) pendingSource = { owner, plan, intent };
 }
 
-export function takeAutomationSource(vaultId: string, plugin: string) {
-  if (pendingSource?.vaultId !== vaultId || pendingSource.plan.source.plugin !== plugin) return undefined;
-  const { plan } = pendingSource;
+// This is not a URL link or a plan record. Discard only the instantaneous
+// delivery to another renderer if its original source is definitively gone.
+export function discardPendingAutomationSource(owner: EngineClient, plugin?: string) {
+  if (pendingSource?.owner !== owner || (plugin !== undefined && pendingSource.plan.source.plugin !== plugin)) return;
   pendingSource = undefined;
-  return plan;
+}
+
+export function takeAutomationSource(owner: EngineClient, plugin: string) {
+  const pending = pendingSource;
+  if (!pending) return undefined;
+  if (!pending.intent.sameSource()) {
+    pendingSource = undefined;
+    return undefined;
+  }
+  if (pending.owner !== owner || pending.plan.source.plugin !== plugin || !pending.intent.canDeliver())
+    return undefined;
+  pendingSource = undefined;
+  return pending.plan;
 }

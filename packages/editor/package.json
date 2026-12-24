@@ -13,6 +13,7 @@
       "types": "./src/rich/rich.d.ts",
       "default": "./src/rich/index.ts"
     },
+    "./document-provider-lifetime": "./src/host/document-provider-lifetime.ts",
     "./editor-find-shortcut": {
       "types": "./src/host/editor-find-shortcut.d.ts",
       "default": "./src/host/editor-find-shortcut.ts"

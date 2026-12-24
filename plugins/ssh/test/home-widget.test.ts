@@ -11,8 +11,12 @@ import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import manifestJson from "../huhu-plugin.json" with { type: "json" };
 import { sshHostsWidget, sshHostsWidgetConfigSchema } from "../src/shared/index.js";
-import { SshHomeWidget } from "../src/ui/HomeWidget.js";
-import { contributions } from "../src/ui/index.js";
+import { SshHomeWidget, SshHomeWidgetConfig } from "../src/ui/HomeWidget.js";
+import { SshModule } from "../src/ui/SshModule.js";
+import { SshSettingsPage } from "../src/ui/SshSettingsPage.js";
+import { createSshContributions } from "../src/ui/contributions.js";
+
+const contributions = createSshContributions({ SshModule, SshHomeWidget, SshHomeWidgetConfig, SshSettingsPage });
 
 const manifest = PluginManifestSchema.parse(manifestJson);
 const authorized = new Set(["ssh.hosts.list"]);

@@ -7,7 +7,20 @@
     ".": "./src/index.ts",
     "./web-location": "./src/state/web-location.ts",
     "./resources": "./src/resources/index.ts",
-    "./shell.css": "./src/shell/shell.css"
+    "./shell.css": "./src/shell/shell.css",
+    "./settings-module": "./src/settings/SettingsModule.tsx",
+    "./settings-editor": "./src/settings/EditorPage.tsx",
+    "./settings-date-time": "./src/settings/DateTimePage.tsx",
+    "./settings-appearance": "./src/settings/AppearancePage.tsx",
+    "./settings-vault": "./src/settings/VaultPage.tsx",
+    "./settings-shortcuts": "./src/settings/ShortcutsPage.tsx",
+    "./settings-host-access": "./src/settings/HostAccessPage.tsx",
+    "./settings-storage": "./src/settings/StoragePage.tsx",
+    "./settings-about": "./src/settings/AboutPage.tsx",
+    "./health-module": "./src/health/HealthModule.tsx",
+    "./gateway-module": "./src/gateway/GatewayModule.tsx",
+    "./plugin-center-module": "./src/plugins/PluginCenterModule.tsx",
+    "./ssh-host-grants": "./src/gateway/SshHostGrants.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

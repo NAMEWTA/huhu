@@ -126,6 +126,8 @@ vi.mock("@huhu/workbench", async () => ({
       : undefined,
   CapabilityError: MockCapabilityError,
   onOpenTaskRequest: (await import("../../../packages/workbench/src/state/open-request.js")).onOpenTaskRequest,
+  captureOpenRequestSource: (await import("../../../packages/workbench/src/state/open-request.js"))
+    .captureOpenRequestSource,
   requestOpenPath: fixture.openPath,
   queryKey: (...args: unknown[]) => args,
   createRequestId: () => "intent-" + ++fixture.request,
@@ -1750,9 +1752,11 @@ test("未安装 CLI 时，切到 Agent 仍显示执行目标，选目录后说�
 });
 
 test("tasks.new 经导航确认后打开详细新建，首次加载期间重复请求只开一次", async () => {
-  const { createTasksContributions } = await import("../src/ui/index.js");
+  const { createTasksContributions } = await import("../src/ui/contributions.js");
+  const { TasksModule } = await import("../src/ui/TasksModule.js");
+  const { TasksHomeWidget, TasksHomeWidgetConfig } = await import("../src/ui/HomeWidget.js");
   const navigate = vi.fn<(onOpen: () => void) => void>();
-  const tasks = createTasksContributions(navigate);
+  const tasks = createTasksContributions(navigate, { TasksModule, TasksHomeWidget, TasksHomeWidgetConfig });
   const View = tasks.modules[0]!.component;
   const command = tasks.commands[0]!;
   expect(command).toMatchObject({ id: "tasks.new", title: "新建任务", plugin: "tasks" });

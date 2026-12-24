@@ -2,7 +2,8 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { DocumentProvider } from "../src/host/document-context";
-import { OkRoot, releaseDocumentProviders } from "../src/rich/OkRoot";
+import { OkRoot } from "../src/rich/OkRoot";
+import { releaseDocumentProviders } from "../src/host/document-provider-lifetime";
 import { RichMarkdownEditor } from "../src/rich/RichMarkdownEditor";
 import { BareImg } from "../src/vendor/open-knowledge/app/src/editor/components/Image";
 import "./vendor-jsdom-setup";

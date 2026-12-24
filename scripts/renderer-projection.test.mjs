@@ -155,6 +155,19 @@ test("graph provenance rejects missing, outside, directory and embedded-NUL sour
   assert.throws(() => projectRendererAssets(f.options), /unverified.*module/);
 });
 
+test("desktop-only adapter entries remain disallowed if a shared module imports them transitively", (t) => {
+  const f = fixture(t);
+  for (const name of [
+    "packages/workbench-app/src/desktop-workbench.tsx",
+    "plugins/ssh/src/ui/desktop-windows-entry.ts",
+  ]) {
+    f.write(f.root, name, "export {}; ");
+    f.graph["assets/shared.js"].modules.push(rendererGraphModuleSource(f.root, path.join(f.root, name)));
+    assert.throws(() => projectRendererAssets(f.options), /web graph contains desktop source/);
+    f.graph["assets/shared.js"].modules.pop();
+  }
+});
+
 test("standalone Linux web projection is complete without a desktop input", (t) => {
   const f = fixture(t);
   projectRendererAssets({

@@ -4,16 +4,16 @@ import {
   type BuiltinPluginMeta,
 } from "@huhu/contracts/builtin-plugin-meta";
 import type { PluginStatus } from "@huhu/contracts";
-import * as notes from "@huhu/plugin-notes/ui";
-import * as tasks from "@huhu/plugin-tasks/ui";
-import * as ledger from "@huhu/plugin-ledger/ui";
-import * as mail from "@huhu/plugin-mail/ui";
-import * as safe from "@huhu/plugin-safe/ui";
-import * as homecli from "@huhu/plugin-homecli/ui";
-import * as automations from "@huhu/plugin-automations/ui";
-import * as ssh from "@huhu/plugin-ssh/ui";
-import * as versioning from "@huhu/plugin-versioning/ui";
-import * as mcp from "@huhu/plugin-mcp/ui";
+import * as notes from "@huhu/plugin-notes/ui-meta";
+import * as tasks from "@huhu/plugin-tasks/ui-meta";
+import * as ledger from "@huhu/plugin-ledger/ui-meta";
+import * as mail from "@huhu/plugin-mail/ui-meta";
+import * as safe from "@huhu/plugin-safe/ui-meta";
+import * as homecli from "@huhu/plugin-homecli/ui-meta";
+import * as automations from "@huhu/plugin-automations/ui-meta";
+import * as ssh from "@huhu/plugin-ssh/ui-meta";
+import * as versioning from "@huhu/plugin-versioning/ui-meta";
+import * as mcp from "@huhu/plugin-mcp/ui-meta";
 import {
   ContributionRegistry,
   useCapability,
@@ -24,6 +24,7 @@ import {
   type createUiStore,
 } from "@huhu/workbench";
 import { Button, EmptyState } from "@huhu/ui";
+import { deferredUi } from "./deferred-ui.js";
 import { createElement, type ComponentType, type ReactNode } from "react";
 
 type Contributions = Parameters<ContributionRegistry["register"]>[0];
@@ -40,6 +41,8 @@ export interface BuiltinUiModuleEntry {
   renderLoadError(error: unknown, retry: () => void): ReactNode;
   /** Connections live for the enabled interval, independently of page loads. */
   connect?(defer: (release: Release) => void): void;
+  /** Drop only unmounted, already queued user intents at a confirmed source boundary. */
+  discardPending?(): void;
 }
 
 export function builtinUiModule<T>(
@@ -91,7 +94,75 @@ interface ActiveModule {
 export class BuiltinUiRegistry extends ContributionRegistry {
   private entries = new Map<string, { entry: BuiltinUiModuleEntry; unregister: Release }>();
   private active = new Map<string, ActiveModule>();
+  private confirmed = new Set<string>();
+  private intentRevision = new Map<string, number>();
+  private intentBlocks = new Set<string>();
+  private intentFence = 0;
   private selection: { ids: Set<string>; reasons: ReadonlyMap<string, string> | undefined } | undefined;
+
+  private affectedIntents(id: string) {
+    const affected = new Set([id]);
+    let changed: boolean;
+    do {
+      changed = false;
+      for (const { entry } of this.entries.values()) {
+        if (!affected.has(entry.id) && entry.dependsOn?.some((dependency) => affected.has(dependency))) {
+          affected.add(entry.id);
+          changed = true;
+        }
+      }
+    } while (changed);
+    return affected;
+  }
+
+  isIntentBlocked(id: string) {
+    return [...this.intentBlocks].some((blocked) => this.affectedIntents(blocked).has(id));
+  }
+
+  captureIntent(id: string, current: () => boolean) {
+    const revision = this.intentRevision.get(id) ?? 0;
+    const allowed = current() && this.hasVisiblePlugin(id) && !this.isIntentBlocked(id);
+    return () =>
+      allowed &&
+      current() &&
+      this.hasVisiblePlugin(id) &&
+      !this.isIntentBlocked(id) &&
+      (this.intentRevision.get(id) ?? 0) === revision;
+  }
+
+  /** A confirmed event is a fence now, not when the asynchronous list refresh happens to settle. */
+  observePluginIntentState(id: string, state: "active" | "disabled" | "failed") {
+    if (!this.entries.has(id)) return [];
+    ++this.intentFence;
+    if (state === "active") {
+      this.intentBlocks.delete(id);
+      return [];
+    }
+    this.intentBlocks.add(id);
+    const affected = [...this.affectedIntents(id)];
+    for (const target of affected) this.discardIntent(target);
+    return affected;
+  }
+
+  intentListFence() {
+    return this.intentFence;
+  }
+
+  /** Only an independently initiated, still-current authoritative read can release event blocks. */
+  confirmFreshIntentList(fence: number, active: ReadonlySet<string>) {
+    if (this.intentFence !== fence) return;
+    for (const id of active) this.intentBlocks.delete(id);
+  }
+
+  private discardIntent(id: string) {
+    this.intentRevision.set(id, (this.intentRevision.get(id) ?? 0) + 1);
+    this.entries.get(id)?.entry.discardPending?.();
+  }
+
+  discardPendingIntents() {
+    ++this.intentFence;
+    for (const id of this.entries.keys()) this.discardIntent(id);
+  }
 
   registerBuiltin(entry: BuiltinUiModuleEntry) {
     const { id } = entry;
@@ -139,6 +210,7 @@ export class BuiltinUiRegistry extends ContributionRegistry {
           id,
         );
     } finally {
+      if (this.confirmed.delete(id)) this.discardIntent(id);
       this.entries.delete(id);
       unregister();
     }
@@ -172,6 +244,10 @@ export class BuiltinUiRegistry extends ContributionRegistry {
     }
     // Revoke stale contributions, including blocked dependents, even after a connection failure.
     for (const id of this.entries.keys()) if (!this.active.has(id)) next.delete(id);
+    if (this.selection) {
+      for (const id of this.confirmed) if (!next.has(id)) this.discardIntent(id);
+      this.confirmed = new Set(next);
+    }
     super.setEnabledPlugins(this.selection ? next : "pending", this.selection?.reasons);
     if (failures.length) throw new AggregateError(failures, "内置插件连接状态更新失败");
   }
@@ -239,88 +315,161 @@ function useMailUnread() {
 }
 
 export function builtinUiModules(
-  registry: ContributionRegistry,
+  registry: BuiltinUiRegistry,
   ui: ReturnType<typeof createUiStore>,
   engine: EngineClient | null,
   current: () => boolean,
 ): BuiltinUiModuleEntry[] {
   const visible = (id: string) => current() && registry.hasVisiblePlugin(id);
+  const capture = (id: string) => registry.captureIntent(id, current);
   const open = (id: string) => (onOpen: () => void) => {
-    void ui.getState().openModule(id, { onOpen, isCurrent: () => visible(id) });
+    void ui.getState().openModule(id, { onOpen, isCurrent: capture(id) });
   };
+  const openForCommand = (id: string) => {
+    const valid = capture(id);
+    if (!valid()) return false;
+    const state = ui.getState();
+    // While the active renderer is still importing, there is no listener yet.
+    // Do not turn a command into a click on the already-selected rail icon.
+    return state.activeModule === id || state.openModule(id, { isCurrent: valid });
+  };
+  // The shell needs metadata synchronously, including disabled icons. Immutable code is
+  // imported only for a requested primary page, visible widget, or settings view.
+  const main = {
+    notes: deferredUi("知识库", () => import("@huhu/plugin-notes/ui").then(({ NotesModule }) => NotesModule)),
+    tasks: deferredUi("任务", () => import("@huhu/plugin-tasks/ui").then(({ TasksModule }) => TasksModule)),
+    ledger: deferredUi("账本", () => import("@huhu/plugin-ledger/ui").then(({ LedgerModule }) => LedgerModule)),
+    mail: deferredUi("邮件", () => import("@huhu/plugin-mail/ui").then(({ MailModule }) => MailModule)),
+    safe: deferredUi("保险箱", () => import("@huhu/plugin-safe/ui").then(({ SafeModule }) => SafeModule)),
+    homecli: deferredUi("智能体", () => import("@huhu/plugin-homecli/ui").then(({ HomecliModule }) => HomecliModule)),
+    automations: deferredUi("自动化", () =>
+      import("@huhu/plugin-automations/ui").then(({ AutomationsModule }) => AutomationsModule),
+    ),
+    ssh: deferredUi("远程连接", () => import("@huhu/plugin-ssh/ui").then(({ SshModule }) => SshModule)),
+    versioning: deferredUi("版本", () =>
+      import("@huhu/plugin-versioning/ui").then(({ VersioningModule }) => VersioningModule),
+    ),
+    mcp: deferredUi("MCP 管理", () => import("@huhu/plugin-mcp/ui").then(({ McpModule }) => McpModule)),
+  };
+  const register = <T extends Contributions & { discardPending?(): void }>(
+    id: keyof typeof main,
+    contributions: T,
+  ) => ({
+    ...builtinUiModule(
+      meta[id],
+      contributions,
+      async () => {
+        await main[id].preload();
+        return contributions;
+      },
+      (source) => source,
+    ),
+    ...(contributions.discardPending && { discardPending: contributions.discardPending }),
+  });
+  const ledgerContributions = ledger.createLedgerContributions(
+    () => ui.getState().setSection("ledger", "records"),
+    main.ledger.component,
+  );
+  const mailContributions = mail.createMailContributions(
+    () => openForCommand("mail"),
+    { MailModule: main.mail.component },
+    () => capture("mail"),
+  );
   return [
-    builtinUiModule(
-      meta.notes,
-      notes,
-      () => import("@huhu/plugin-notes/ui"),
-      ({ createNotesContributions }) => createNotesContributions(open("notes")),
+    register(
+      "notes",
+      notes.createNotesContributions(open("notes"), {
+        NotesModule: main.notes.component,
+        RecentNotesHomeWidget: deferredUi("最近笔记", () =>
+          import("@huhu/plugin-notes/ui-widget").then(({ RecentNotesHomeWidget }) => RecentNotesHomeWidget),
+        ).component,
+      }),
     ),
-    builtinUiModule(
-      meta.tasks,
-      tasks,
-      () => import("@huhu/plugin-tasks/ui"),
-      ({ createTasksContributions }) => createTasksContributions(open("tasks")),
+    register(
+      "tasks",
+      tasks.createTasksContributions(open("tasks"), {
+        TasksModule: main.tasks.component,
+        TasksHomeWidget: deferredUi("任务卡片", () =>
+          import("@huhu/plugin-tasks/ui-widget").then(({ TasksHomeWidget }) => TasksHomeWidget),
+        ).component,
+        TasksHomeWidgetConfig: deferredUi("任务卡片设置", () =>
+          import("@huhu/plugin-tasks/ui-widget").then(({ TasksHomeWidgetConfig }) => TasksHomeWidgetConfig),
+        ).component,
+      }),
     ),
-    builtinUiModule(
-      meta.ledger,
-      ledger,
-      () => import("@huhu/plugin-ledger/ui"),
-      ({ createLedgerContributions }) => {
-        const contributions = createLedgerContributions(() => ui.getState().setSection("ledger", "records"));
-        // Wait for the leave guard before setting the quick-entry flag.
-        return {
-          ...contributions,
-          commands: contributions.commands.map((command) => ({ ...command, run: () => open("ledger")(command.run) })),
-        };
-      },
+    // Wait for leave guard before setting the shared quick-entry flag.
+    register("ledger", {
+      ...ledgerContributions,
+      commands: ledgerContributions.commands.map((command) => ({ ...command, run: () => open("ledger")(command.run) })),
+    }),
+    register("mail", {
+      ...mailContributions,
+      modules: mailContributions.modules.map((module) => ({ ...module, badge: useMailUnread })),
+    }),
+    register(
+      "safe",
+      safe.createSafeContributions(() => (visible("safe") ? engine : null), {
+        SafeModule: main.safe.component,
+        SafeSettingsPage: deferredUi("保险箱设置", () =>
+          import("@huhu/plugin-safe/ui-settings").then(({ SafeSettingsPage }) => SafeSettingsPage),
+        ).component,
+      }),
     ),
-    builtinUiModule(
-      meta.mail,
-      mail,
-      () => import("@huhu/plugin-mail/ui"),
-      ({ createMailContributions }) => {
-        const contributions = createMailContributions(() => ui.getState().openModule("mail"));
-        return {
-          ...contributions,
-          modules: contributions.modules.map((module) => ({ ...module, badge: useMailUnread })),
-        };
-      },
+    register(
+      "homecli",
+      homecli.createHomecliContributions(
+        () => openForCommand("homecli"),
+        {
+          HomecliModule: main.homecli.component,
+          HomecliSettingsPage: deferredUi("智能体设置", () =>
+            import("@huhu/plugin-homecli/ui-settings").then(({ HomecliSettingsPage }) => HomecliSettingsPage),
+          ).component,
+          HomecliEntryHomeWidget: deferredUi("智能体卡片", () =>
+            import("@huhu/plugin-homecli/ui-widget").then(({ HomecliEntryHomeWidget }) => HomecliEntryHomeWidget),
+          ).component,
+        },
+        () => capture("homecli"),
+      ),
     ),
-    builtinUiModule(
-      meta.safe,
-      safe,
-      () => import("@huhu/plugin-safe/ui"),
-      ({ createSafeContributions }) => createSafeContributions(() => (visible("safe") ? engine : null)),
+    register(
+      "automations",
+      automations.createAutomationsContributions({
+        AutomationsModule: main.automations.component,
+        AutomationHomeWidget: deferredUi("自动化卡片", () =>
+          import("@huhu/plugin-automations/ui-widget").then(({ AutomationHomeWidget }) => AutomationHomeWidget),
+        ).component,
+        AutomaticRunSettings: deferredUi("自动化设置", () =>
+          import("@huhu/plugin-automations/ui-settings").then(({ AutomaticRunSettings }) => AutomaticRunSettings),
+        ).component,
+      }),
     ),
-    builtinUiModule(
-      meta.homecli,
-      homecli,
-      () => import("@huhu/plugin-homecli/ui"),
-      ({ createHomecliContributions }) => createHomecliContributions(() => ui.getState().openModule("homecli")),
+    register(
+      "ssh",
+      ssh.createSshContributions({
+        SshModule: main.ssh.component,
+        SshHomeWidget: deferredUi("SSH 主机卡片", () =>
+          import("@huhu/plugin-ssh/ui-widget").then(({ SshHomeWidget }) => SshHomeWidget),
+        ).component,
+        SshHomeWidgetConfig: deferredUi("SSH 卡片设置", () =>
+          import("@huhu/plugin-ssh/ui-widget").then(({ SshHomeWidgetConfig }) => SshHomeWidgetConfig),
+        ).component,
+        SshSettingsPage: deferredUi("SSH 设置", () =>
+          import("@huhu/plugin-ssh/ui-settings").then(({ SshSettingsPage }) => SshSettingsPage),
+        ).component,
+      }),
     ),
-    builtinUiModule(
-      meta.automations,
-      automations,
-      () => import("@huhu/plugin-automations/ui"),
-      ({ contributions }) => contributions,
+    register(
+      "versioning",
+      versioning.createVersioningContributions({
+        VersioningModule: main.versioning.component,
+        VersioningHomeWidget: deferredUi("版本卡片", () =>
+          import("@huhu/plugin-versioning/ui-widget").then(({ VersioningHomeWidget }) => VersioningHomeWidget),
+        ).component,
+        SyncSettingsPage: deferredUi("版本与同步设置", () =>
+          import("@huhu/plugin-versioning/ui-settings").then(({ SyncSettingsPage }) => SyncSettingsPage),
+        ).component,
+      }),
     ),
-    builtinUiModule(
-      meta.ssh,
-      ssh,
-      () => import("@huhu/plugin-ssh/ui"),
-      ({ contributions }) => contributions,
-    ),
-    builtinUiModule(
-      meta.versioning,
-      versioning,
-      () => import("@huhu/plugin-versioning/ui"),
-      ({ contributions }) => contributions,
-    ),
-    builtinUiModule(
-      meta.mcp,
-      mcp,
-      () => import("@huhu/plugin-mcp/ui"),
-      ({ createMcpContributions }) => createMcpContributions(registry),
-    ),
+    register("mcp", mcp.createMcpContributions(registry, main.mcp.component)),
   ];
 }

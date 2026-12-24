@@ -1,41 +1,21 @@
 import {
-  SettingsGroup,
-  SettingsRow,
   Button,
   Combobox,
-  ChoiceSwitch,
   CrossfadeSwitch,
   useCrossfadePaneActive,
   PageHead,
-  Select,
   appearanceController,
   useWorkbenchFeedback,
 } from "@huhu/ui";
 import "./settings.css";
-import { RangeField } from "./RangeField.js";
-import { SettingsSchema, type AppearanceDensity, type Settings } from "@huhu/contracts";
-import { NotebookPen } from "lucide-react";
-import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type AppearanceDensity, type Settings } from "@huhu/contracts";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSettingsPages, type ModuleProps } from "../contributions.js";
 import type { EngineClient } from "../engine-client/client.js";
 import { useCapability, useEngine, useQueryClient, useEngineEvents } from "../engine-client/react.js";
 import { invalidateForEvent, queryKey } from "../engine-client/query.js";
 import { t } from "../i18n/zh-CN.js";
-import { workbenchTimeZoneOptions } from "./WorkbenchTimeZone.js";
-
-export interface SettingsData {
-  s: Settings;
-  update(patch: Record<string, unknown>): Promise<boolean>;
-  updateAppearance(patch: Partial<Settings["appearance"]>): Promise<boolean>;
-  previewAppearance(key: AppearanceRange, value: number): void;
-  cancelAppearancePreview(key: AppearanceRange): void;
-  densitySave: DensitySave | null;
-}
-type AppearanceRange = "fontSize" | "navWidth";
-type DensitySave =
-  | { phase: "pending"; value: AppearanceDensity }
-  | { phase: "saved" }
-  | { phase: "error"; message: string };
+import { SettingsDataContext, type AppearanceRange, type DensitySave } from "./settings-data.js";
 
 interface SettingsWrites {
   pending: number;
@@ -54,14 +34,6 @@ function writesFor(engine: EngineClient) {
     settingsWrites.set(engine, writes);
   }
   return writes;
-}
-
-const SettingsDataContext = createContext<SettingsData | null>(null);
-/** 系统设置页读取当前设置与保存函数（插件设置页各自管理自己的存储，不使用它）。 */
-export function useSettingsData(): SettingsData {
-  const v = useContext(SettingsDataContext);
-  if (!v) throw new Error("useSettingsData 只能在设置模块内使用");
-  return v;
 }
 
 /** 设置（原型 Preferences）：页面由外壳左侧导航选择（系统页 + 插件页，见注册表）；修改立即生效，随当前 Vault 独立保存。 */
@@ -263,161 +235,6 @@ export function SettingsModule({ section, onSection, onNavigate, registerProtect
           </SettingsDataContext.Provider>
         </div>
       </div>
-    </div>
-  );
-}
-
-export function EditorPage() {
-  const { s, update } = useSettingsData();
-  const e = s.editor;
-  const set = (patch: Record<string, unknown>) => update({ editor: patch });
-  const feedback = useWorkbenchFeedback();
-  const [resetting, setResetting] = useState(false);
-  async function reset() {
-    setResetting(true);
-    try {
-      if (await set(SettingsSchema.shape.editor.parse(undefined))) {
-        feedback("已恢复默认编辑器设置", "success", { action: { label: "撤销", onClick: () => void set(e) } });
-      }
-    } finally {
-      setResetting(false);
-    }
-  }
-  return (
-    <div data-testid="settings-editor">
-      <SettingsGroup title="阅读与编辑">
-        <SettingsRow title={<label htmlFor="knowledge-editor-language">知识库编辑器语言</label>}>
-          <Select
-            id="knowledge-editor-language"
-            value={e.knowledgeLocale}
-            onChange={(ev) => void set({ knowledgeLocale: ev.target.value })}
-          >
-            <option value="zh-Hans" lang="zh-Hans">
-              简体中文
-            </option>
-            <option value="en" lang="en">
-              English
-            </option>
-          </Select>
-        </SettingsRow>
-        <SettingsRow title={t.settings.editorFontSize} description="同步到 Markdown 编辑与阅读区域。">
-          <RangeField
-            label={t.settings.editorFontSize}
-            value={e.fontSize}
-            min={14}
-            max={20}
-            onCommit={(n) => set({ fontSize: n })}
-          />
-        </SettingsRow>
-        <SettingsRow title={t.settings.editorLineHeight} description="调整阅读节奏。">
-          <Select
-            aria-label={t.settings.editorLineHeight}
-            value={String(e.lineHeight)}
-            onChange={(ev) => void set({ lineHeight: Number(ev.target.value) })}
-          >
-            {[1.5, 1.65, 1.8, 2].map((v) => (
-              <option key={v} value={String(v)}>
-                {v.toFixed(v === 1.65 ? 2 : 1)}
-              </option>
-            ))}
-          </Select>
-        </SettingsRow>
-        <SettingsRow title={t.settings.editorWidth} description="阅读区域的最大宽度。">
-          <Select
-            aria-label={t.settings.editorWidth}
-            value={e.readableWidth}
-            onChange={(ev) => void set({ readableWidth: ev.target.value })}
-          >
-            <option value="680">680</option>
-            <option value="760">760</option>
-            <option value="880">880</option>
-            <option value="full">{t.settings.widthFull}</option>
-          </Select>
-        </SettingsRow>
-        <SettingsRow title={t.settings.autosave} description={t.settings.autosaveNote}>
-          <ChoiceSwitch checked={e.autosave} onChange={(v) => set({ autosave: v })} label={t.settings.autosave} />
-        </SettingsRow>
-        <SettingsRow title={t.settings.lineNumbers} description="只影响 Markdown 源码视图。">
-          <ChoiceSwitch
-            checked={e.lineNumbers}
-            onChange={(v) => set({ lineNumbers: v })}
-            label={t.settings.lineNumbers}
-          />
-        </SettingsRow>
-        <SettingsRow title={t.settings.spellcheck} description="使用浏览器当前语言的拼写检查。">
-          <ChoiceSwitch checked={e.spellcheck} onChange={(v) => set({ spellcheck: v })} label={t.settings.spellcheck} />
-        </SettingsRow>
-        {typeof window !== "undefined" && "huhuHost" in window ? (
-          <SettingsRow title={t.settings.linkPreviews} description={t.settings.linkPreviewsNote}>
-            <ChoiceSwitch
-              checked={e.linkPreviews}
-              onChange={(v) => set({ linkPreviews: v })}
-              label={t.settings.linkPreviews}
-            />
-          </SettingsRow>
-        ) : null}
-        <div className="row">
-          <Button icon={NotebookPen} variant="ghost" loading={resetting} onClick={() => void reset()}>
-            {t.settings.resetEditor}
-          </Button>
-        </div>
-      </SettingsGroup>
-    </div>
-  );
-}
-
-export function DateTimePage() {
-  const { s, update } = useSettingsData();
-  const zoneId = useId();
-  const [pending, setPending] = useState(false);
-  const list = workbenchTimeZoneOptions(s.dateTime.zone);
-  const changeZone = async (zone: string | null) => {
-    setPending(true);
-    try {
-      await update({ dateTime: { zone } });
-    } finally {
-      setPending(false);
-    }
-  };
-  const today = (z: string) => {
-    try {
-      return new Intl.DateTimeFormat("zh-CN", { timeZone: z, dateStyle: "full", timeStyle: "medium" }).format(
-        new Date(),
-      );
-    } catch {
-      return "";
-    }
-  };
-  return (
-    <div className="hu-settings-stack" data-testid="settings-datetime">
-      <SettingsGroup title="工作台全局时区">
-        <SettingsRow title={<label htmlFor={zoneId}>{t.settings.zone}</label>}>
-          <div className="row">
-            <Select
-              id={zoneId}
-              data-testid="settings-zone"
-              value={s.dateTime.zone}
-              disabled={pending}
-              onChange={(event) => void changeZone(event.currentTarget.value)}
-            >
-              {list.map((zone) => (
-                <option key={zone} value={zone}>
-                  {zone}
-                </option>
-              ))}
-            </Select>
-            <Button variant="ghost" disabled={pending} onClick={() => void changeZone(null)}>
-              {t.settings.resetZone}
-            </Button>
-          </div>
-        </SettingsRow>
-        <div className="shell-date-format-samples">
-          <div>
-            <span>此刻</span>
-            <code data-testid="settings-zone-now">{t.settings.todayIn(today(s.dateTime.zone))}</code>
-          </div>
-        </div>
-      </SettingsGroup>
     </div>
   );
 }

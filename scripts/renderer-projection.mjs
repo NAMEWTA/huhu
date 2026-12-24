@@ -31,6 +31,12 @@ const runtimeVirtualIds = new Set([
 ]);
 
 const runtimeVirtualSources = new Set([...runtimeVirtualIds].map((id) => `virtual:${id.slice(1)}`));
+// These adapters are native window entry points, even though their packages also
+// export genuinely shared, embedded Web views. Never classify all SSH UI as native.
+const desktopOnlySources = new Set([
+  "packages/workbench-app/src/desktop-workbench.tsx",
+  "plugins/ssh/src/ui/desktop-windows-entry.ts",
+]);
 const normalizedSource = (name) =>
   name &&
   !name.includes("\0") &&
@@ -103,7 +109,12 @@ function projection({ graphRoot, graph, entries, runtimeAssets }, host) {
       if (node.modules.some((module) => !runtimeVirtualSources.has(module) && !normalizedSource(module)))
         throw new Error(`${host} graph contains unverified source module: ${file}`);
       const opposite = host === "desktop" ? "web" : "desktop";
-      if (node.modules.some((module) => module.toLowerCase().startsWith(`apps/${opposite}/`)))
+      if (
+        node.modules.some((module) => {
+          const source = module.toLowerCase();
+          return source.startsWith(`apps/${opposite}/`) || (host === "web" && desktopOnlySources.has(source));
+        })
+      )
         throw new Error(`${host} graph contains ${opposite} source: ${file}`);
       for (const next of [...node.imports, ...node.assets]) collect(next, required);
       for (const next of node.dynamicImports) collect(next, false);

@@ -4,10 +4,10 @@ import { checkExitParticipants, localExitRequest, type EngineEndpoint } from "@h
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { WorkbenchApp } from "@huhu/workbench-app";
+import { DesktopWorkbenchApp } from "@huhu/workbench-app/desktop";
 
-vi.mock("@huhu/plugin-notes/ui", () => ({
-  DocumentSessionConnection: () => null,
+vi.mock("@huhu/plugin-notes/ui-runtime", () => ({ DocumentSessionConnection: () => null }));
+vi.mock("@huhu/plugin-notes/ui-meta", () => ({
   createNotesContributions: () => ({}),
 }));
 
@@ -35,9 +35,15 @@ function mountWorkbench() {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  const advance = (ms = 20) => vi.advanceTimersByTimeAsync(ms);
+  const advance = async (ms = 20) => {
+    await vi.advanceTimersByTimeAsync(ms);
+    await vi.dynamicImportSettled();
+  };
   onTestFinished(async () => {
-    await act(() => root.unmount());
+    await act(async () => {
+      root.unmount();
+      await vi.dynamicImportSettled();
+    });
     container.remove();
     width.mockRestore();
     vi.useRealTimers();
@@ -114,7 +120,7 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
   });
   const show = (target: EngineEndpoint) =>
     act(async () => {
-      root.render(<WorkbenchApp endpoint={target} state="ready" />);
+      root.render(<DesktopWorkbenchApp endpoint={target} state="ready" />);
     });
   const rail = (label: string) => container.querySelector(`[data-shell-rail-item][aria-label="${label}"]`);
   const createTrigger = () => container.querySelector('[data-testid="global-create"]');
@@ -128,11 +134,15 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
     expect(widget()).toBeNull();
     expect(pinnedCard()?.textContent).toContain("正在读取卡片目录…");
   };
-  const respond = (index: number, data: unknown) =>
-    act(async () => {
+  const respond = async (index: number, data: unknown) => {
+    await act(async () => {
       pluginRequests[index]!.respond(data);
       await advance();
     });
+    // The confirmed plugin list can mount a lazy widget in the commit above.
+    // Resolve that real import before checking its original capability calls.
+    await act(() => advance(0));
+  };
 
   await show(endpoint);
   await act(async () => {
@@ -314,7 +324,7 @@ async function failedQuickDraft() {
     if (vaultId) path = "/vaults/" + vaultId;
     await act(async () =>
       root.render(
-        <WorkbenchApp
+        <DesktopWorkbenchApp
           key={path}
           endpoint={endpoint}
           state={endpoint ? "ready" : "crashed"}

@@ -15,7 +15,15 @@ import {
   type RichEditorPort,
 } from "@huhu/editor/rich";
 import { useTextCopy } from "@huhu/ui";
-import { host, useCapability, useEngine, useEngineEvents, requestOpenPath, useReferenceIndex } from "@huhu/workbench";
+import {
+  host,
+  useCapability,
+  useEngine,
+  useEngineEvents,
+  requestOpenPath,
+  captureOpenRequestSource,
+  useReferenceIndex,
+} from "@huhu/workbench";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { extensionOf, hasProtectedSegment, MAX_ATTACH_BYTES } from "../../shared/attachments.js";
 import { attachFile } from "../attach.js";
@@ -73,6 +81,13 @@ function assertReferencePath(path: string): void {
  */
 export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
   const engine = useEngine();
+  const requestLive = useRef(false);
+  useLayoutEffect(() => {
+    requestLive.current = true;
+    return () => {
+      requestLive.current = false;
+    };
+  }, [engine]);
   const locale = useKnowledgeLocale();
   const requestLinkPreview = host()?.externalLinkPreview;
   const config =
@@ -290,6 +305,7 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
         onOpen.current(have.has(direct) ? direct : have.has(folder) ? folder : direct);
       },
       openTarget: (t: { kind: string; docName?: string; folderPath?: string; assetPath?: string }) => {
+        if (!requestLive.current || !captureOpenRequestSource(engine, "notes")()) return;
         if ((t.kind === "doc" || t.kind === "folder-index" || t.kind === "large-file") && t.docName) {
           const path = notes.current.find((entry) => docNameOf(entry.path) === t.docName)?.path;
           onOpen.current(path ?? `${t.docName}.md`);

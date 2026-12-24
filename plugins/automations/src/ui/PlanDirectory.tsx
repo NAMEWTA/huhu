@@ -30,6 +30,7 @@ import {
   readAutomationPlanLink,
   requestAutomationSource,
   requestOpenAgentSession,
+  captureOpenRequestSource,
   requestOpenTask,
   useCapability,
   useEngine,
@@ -240,8 +241,11 @@ export function PlanDirectory({
         planId: plan.planId,
       });
     if (plugin === "homecli" && object.kind === "homecli-observation" && !object.id.startsWith("[")) {
+      const current = captureOpenRequestSource(engine, "homecli");
+      if (!current()) return;
       try {
         const sessions = await engine.call<{ id: string; spaceId: string }[]>("homecli.sessions.list", {});
+        if (!current()) return;
         const session = sessions.find((s) => s.id === object.id);
         if (!session) {
           setSourceError("原会话已不可用。");
@@ -257,7 +261,7 @@ export function PlanDirectory({
     }
     remember();
     if (plugin === "tasks" && object.kind === "task") requestOpenTask(object.id);
-    else requestAutomationSource(engine.vaultId, plan);
+    else requestAutomationSource(engine, plan);
     if (plugin === "versioning") onNavigate?.("settings", "versioning");
     else if (plugin === "ledger") onNavigate?.("ledger", "recurring");
     else onNavigate?.(plugin === "kernel" ? "home" : plugin);

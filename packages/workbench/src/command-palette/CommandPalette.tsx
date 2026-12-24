@@ -23,7 +23,7 @@ import { LatestOnly, rankItems, type PaletteItem } from "./palette-model.js";
 import { browserPlatform, displayKeys } from "../shortcuts.js";
 import { isQuickCommand, useQuickActions } from "../shell/QuickActions.js";
 import { focusOpenedModule } from "../shell/destination-focus.js";
-import { requestKnowledgeSearch } from "../state/open-request.js";
+import { captureOpenRequestSource, requestKnowledgeSearch } from "../state/open-request.js";
 
 export type PaletteSearchHit = { path: string; kind: string; title: string; id?: string; archive?: boolean };
 
@@ -396,15 +396,19 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
         title: "在知识库检索",
         icon: <Search />,
         run: () => {
+          const source = captureOpenRequestSource(client, "notes");
           void ui.getState().openModule("notes", {
             returnFocus,
             onOpen: () => {
+              if (!source()) return;
               requestKnowledgeSearch(client.vaultId, query);
               focusOpenedModule(ui, "notes");
             },
             guardCurrent: true,
             isCurrent: () =>
-              currentClient.current === client && registry.getSnapshot().modules.some(({ id }) => id === "notes"),
+              source() &&
+              currentClient.current === client &&
+              registry.getSnapshot().modules.some(({ id }) => id === "notes"),
           });
         },
       });

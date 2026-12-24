@@ -14,7 +14,7 @@ import { useEffect, useState } from "react";
 import type { ModuleProps } from "../contributions.js";
 import { t } from "../i18n/zh-CN.js";
 import { RangeField } from "./RangeField.js";
-import { useSettingsData } from "./SettingsModule.js";
+import { useSettingsData } from "./settings-data.js";
 import "./appearance.css";
 
 const prefersDark = (): boolean =>

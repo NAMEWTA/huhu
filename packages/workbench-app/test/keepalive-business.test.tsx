@@ -9,7 +9,6 @@ import {
   queryKey,
   EngineClient,
   EngineProvider,
-  SettingsModule,
   ContributionRegistry,
   createUiStore,
   CommandPalette,
@@ -23,6 +22,7 @@ import { switchBrowserDraftScope, browserDraftStorage } from "../../workbench/sr
 import { CapabilityError } from "../../workbench/src/engine-client/client.js";
 import { useDashboard } from "../../workbench/src/home/useDashboard.js";
 import { registerDirtyDoc, useSettingsData } from "@huhu/workbench";
+import { SettingsModule } from "@huhu/workbench/settings-module";
 import { HabitsCard, useHabitWork } from "../../workbench/src/home/HabitsCard.js";
 import { MetricsCard } from "../../workbench/src/home/HomeModule.js";
 import { SafeSettingsPage } from "../../../plugins/safe/src/ui/SafeSettingsPage.js";
