@@ -1,4 +1,5 @@
 import { appearanceController } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
 import {
   BrowserLogoutContext,
   browserSessionLifetime,
@@ -304,8 +305,12 @@ export function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | nu
           <p role="status">{busy ? "正在确认退出…" : message}</p>
           {!busy && (
             <>
-              <button onClick={() => void send(isolated, true)}>重试</button>
-              <button onClick={() => finish(isolated, "已保留未处理的草稿。")}>保留草稿并结束</button>
+              <Button type="button" variant="primary" onClick={() => void send(isolated, true)}>
+                重试
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => finish(isolated, "已保留未处理的草稿。")}>
+                保留草稿并结束
+              </Button>
             </>
           )}
         </section>
