@@ -21,7 +21,6 @@ type GitScope = { spaceId: string; spaceRevision: number; checkoutRoot?: string 
 type Confirmation = { scope: GitScope; root: string; status: Status; paths: string[] };
 export type WorkspaceChangeBrowsing = {
   selected?: string | undefined;
-  graph?: CommitGraphSelection | undefined;
   message?: string | undefined;
   confirm?: Confirmation | undefined;
   receipt?: string | undefined;

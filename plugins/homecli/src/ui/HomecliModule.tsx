@@ -17,6 +17,7 @@ import {
   TabStrip,
   stripTabId,
   useNarrowNavigation,
+  type CommitGraphSelection,
   type StripTab,
   type TerminalControl,
 } from "@huhu/ui";
@@ -51,6 +52,7 @@ import {
   requestOpenTask,
   useCapability,
   useEngine,
+  useEngineEvents,
   useModuleIcons,
   useQueryClient,
   type ExitRequest,
@@ -364,6 +366,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const [presetStatus, setPresetStatus] = useState<string>();
   const workspaceFileBrowsing = useRef(new Map<string, WorkspaceFileBrowsing>());
   const [workspaceChangeBrowsing, setWorkspaceChangeBrowsing] = useState<Record<string, WorkspaceChangeBrowsing>>({});
+  // Graph browsing is disposable read state, not a workspace change draft.
+  const [graphBrowsing, setGraphBrowsing] = useState<{
+    revision: number;
+    selections: Record<string, CommitGraphSelection>;
+  }>({ revision: 0, selections: {} });
   const auxiliaryScroll = useRef(new Map<string, number>());
   const [fileLink, setFileLink] = useState<{ path: string; line?: number; request: string; scope: string }>();
   useEffect(() => {
@@ -824,7 +831,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     checkoutListing.data?.repository,
     graphScope?.review,
   ]);
-  const graphSelection = workspaceChangeBrowsing[graphMemoryKey]?.graph;
+  const graphSelection = graphBrowsing.selections[graphMemoryKey];
   const overlay = bodyWidth > 0 && bodyWidth < 600;
   const maxInspector = Math.min(560, Math.max(220, bodyWidth - inspectorGutter - 320));
   const inspector = overlay ? Math.min(bodyWidth, inspectorWidth) : Math.min(maxInspector, inspectorWidth);
@@ -860,6 +867,15 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     graphReturn.current = graphScope;
     setGraphScope(undefined);
   }
+  useEngineEvents((event) => {
+    if (event.vaultId !== engine.vaultId) return;
+    // EngineProvider emits this same event for a real stream epoch change,
+    // history gap or policy change. Ordinary reconnect alone emits none.
+    if (event.type !== "knowledge.policyChanged" && event.type !== "engine.closing") return;
+    graphReturn.current = undefined;
+    setGraphScope(undefined);
+    setGraphBrowsing((previous) => ({ revision: previous.revision + 1, selections: {} }));
+  });
   const currentToolKey = useRef(toolKey);
   const [toolCounts, setToolCounts] = useState<
     Partial<Record<CountedTool, { scope: string; count: number | undefined }>>
@@ -3961,10 +3977,14 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                           checkoutRoot={checkoutRoot}
                           selection={graphSelection}
                           onSelectionChange={(graph) =>
-                            setWorkspaceChangeBrowsing((previous) => ({
-                              ...previous,
-                              [graphMemoryKey]: { ...previous[graphMemoryKey], graph },
-                            }))
+                            setGraphBrowsing((previous) =>
+                              previous.revision === graphBrowsing.revision
+                                ? {
+                                    revision: previous.revision,
+                                    selections: { ...previous.selections, [graphMemoryKey]: graph },
+                                  }
+                                : previous,
+                            )
                           }
                           onClose={closeGraph}
                         />
