@@ -464,3 +464,40 @@ test.each(["cli", "http"] as const)("S3 %s 只关搜索工具，在途读取失�
   f.config.exposed = true;
   verify(await f.call(entry), page);
 });
+
+test("相同可见语料按当前主体和政策描述隔离评分分区，仍逐次核验权限", async () => {
+  using dir = workspace();
+  await using f = await fixture(dir.path);
+  const state = policy(50);
+  // Both admitted subjects see precisely the same ordinary corpus in this
+  // fixture. Their private partition keys must nevertheless differ.
+  f.config.state = {
+    ...state,
+    grants: state.grants.map((grant) => ({ ...grant, scope: state.grants[0]!.scope })),
+  };
+  const query = vi.spyOn(f.index, "query");
+  const ref = expected(f.docs.slice(0, 50), wide);
+  const run = async (entry: "cli" | "http") => {
+    const guard = f.gate.guard(f.actor(entry));
+    verify(await f.call(entry, wide), ref);
+    const options = query.mock.calls.at(-1)?.[1];
+    expect(options?.allow).toBeTypeOf("function");
+    expect(options?.scopeKey).toBe(JSON.stringify([entry, guard.policyStamp]));
+    expect(options?.policyStamp).toBe(guard.stamp);
+    return { scope: options?.scopeKey, policy: options?.policyStamp };
+  };
+  try {
+    const first = await run("cli");
+    expect(await run("cli")).toEqual(first);
+    const other = await run("http");
+    expect(other.scope).not.toBe(first.scope);
+    f.config.state = { ...f.config.state, revision: 2 };
+    const next = await run("cli");
+    expect(next.scope).toBe(first.scope);
+    expect(next.policy).not.toBe(first.policy);
+    f.config.state = { ...policy(0), revision: 3 };
+    verify(await f.call("cli", wide), expected([], wide));
+  } finally {
+    query.mockRestore();
+  }
+});
