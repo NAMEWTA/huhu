@@ -8,6 +8,7 @@ import {
   type HomeWidgetSource,
   type HomeWidgetType,
 } from "@huhu/contracts";
+import type { ModuleKeepAlivePolicy } from "@huhu/contracts/builtin-plugin-meta";
 import type { LucideIcon } from "lucide-react";
 import { createContext, useContext, type ComponentType, type ReactNode } from "react";
 import type { ExitParticipant } from "./state/exit-participants.js";
@@ -17,7 +18,17 @@ export type RailGroup = "primary" | "execution" | "system";
 /** rail 分组的显示顺序（不是字母序）：主功能 → 执行 → 系统。 */
 const GROUP_RANK: Record<RailGroup, number> = { primary: 0, execution: 1, system: 2 };
 
+export interface ModuleProtection {
+  isProtected(): boolean;
+  /** Changes when the protected input is replaced while a settlement is awaiting a receipt. */
+  version?(): unknown;
+  /** Resolve only after the save/discard has succeeded. Omit unsupported actions (e.g. a pending write). */
+  save?(): boolean | Promise<boolean>;
+  discard?(): boolean | Promise<boolean>;
+}
+
 export interface ModuleProps {
+  registerProtection?(protection: ModuleProtection): () => void;
   /** 当前分区 id（模块没有 sections 时为空串）。 */
   section: string;
   /** 保留挂载的模块可以在隐藏时交付当前工作。 */
@@ -30,6 +41,7 @@ export interface ModuleProps {
 }
 
 export interface ModuleContribution {
+  keepAlive?: ModuleKeepAlivePolicy;
   id: string;
   plugin: string;
   title: string;
@@ -97,6 +109,7 @@ export function defineHomeWidgetContribution(
  * 插件页随插件启停出现 / 消失；导航分“系统”“插件”两组，每项显示图标与标题。
  */
 export interface SettingsPageContribution {
+  sensitive?: boolean;
   /** 全局唯一，如 "appearance"、"homecli"。 */
   id: string;
   /** 贡献者插件 id；系统页为 "kernel"。 */

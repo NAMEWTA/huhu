@@ -1,16 +1,17 @@
 import { appearanceController } from "@huhu/ui";
 import {
   BrowserLogoutContext,
-  browserDraftEntries,
   browserSessionLifetime,
   checkpointBrowserDrafts,
-  clearBrowserDrafts,
+  sealBrowserDrafts,
+  bindBrowserVerifier,
   installBrowserDraftGuard,
   switchBrowserDraftScope,
 } from "@huhu/workbench";
 import { WorkbenchApp } from "@huhu/workbench-app";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
 import { PreviousDrafts, WebLogin, WebLogout, type LogoutDraftPolicy } from "./session-screen.js";
 import {
   browserEndpoint,
@@ -23,7 +24,37 @@ import {
 import { trackWebViewport } from "./viewport.js";
 import "./session-screen.css";
 
-function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) {
+type Logout = {
+  owner: BrowserEndpoint;
+  policy: LogoutDraftPolicy;
+  sealed?: ReturnType<typeof sealBrowserDrafts>;
+  failedCapture?: boolean;
+  confirmed: boolean;
+  sending: boolean;
+};
+function sameSession(a: BrowserEndpoint, b: BrowserEndpoint) {
+  return (
+    a.baseUrl === b.baseUrl &&
+    a.vaultId === b.vaultId &&
+    a.vaultInstance === b.vaultInstance &&
+    a.host.generation === b.host.generation &&
+    a.host.sessionId === b.host.sessionId &&
+    a.host.draftScopeId === b.host.draftScopeId
+  );
+}
+function download(entries: ReturnType<typeof sealBrowserDrafts>["entries"]) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(entries, null, 2)], { type: "application/json" }));
+  try {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "huhu-drafts.json";
+    link.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+export function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) {
   useEffect(() => trackWebViewport(document.getElementById("root")!), []);
   const [loading, setLoading] = useState(true);
   const [endpoint, setEndpoint] = useState<BrowserEndpoint | null>(null);
@@ -31,21 +62,82 @@ function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) 
   const [message, setMessage] = useState("");
   const [retryAt, setRetryAt] = useState(0);
   const [keyRejected, setKeyRejected] = useState(0);
-  const [logoutCount, setLogoutCount] = useState<number | null>(null);
+  const [logoutCount, setLogoutCount] = useState<number | "unknown" | null>(null);
   const [discardPrevious, setDiscardPrevious] = useState<(() => void) | undefined>();
   const active = useRef<BrowserEndpoint | null>(null);
   const pending = useRef<AbortController | null>(null);
-  const exiting = useRef<{ endpoint: BrowserEndpoint; policy: LogoutDraftPolicy } | null>(null);
 
-  const authenticated = useCallback((current: BrowserEndpoint | null) => {
-    active.current = current;
-    const discard = switchBrowserDraftScope(current);
-    setDiscardPrevious(() => discard);
-    setEndpoint(current);
-    setLoading(false);
-    setMessage("");
-    setRetryAt(0);
+  const intent = useRef<Logout | null>(null);
+  const queuedKey = useRef<string | null>(null);
+  const detach = useRef<(() => void) | undefined>(undefined);
+  const isolate = useCallback((owner: BrowserEndpoint, reason: string) => {
+    if (active.current !== owner) return;
+    active.current = null;
+    detach.current?.();
+    detach.current = undefined;
+    const op = intent.current;
+    const exiting = op?.owner === owner;
+    let saved = true;
+    try {
+      const capture = sealBrowserDrafts(owner, checkpointBrowserDrafts);
+      if (exiting && op.policy !== "keep") op.sealed = capture;
+    } catch {
+      saved = false;
+      if (exiting) op.failedCapture = true;
+    }
+    switchBrowserDraftScope(null);
+    flushSync(() => {
+      setDiscardPrevious(undefined);
+      setEndpoint(null);
+      setLogoutCount(null);
+      setMessage(saved ? reason : "未能确认最后输入已保留，请检查本机存储。");
+      browserSessionLifetime(owner)?.abort();
+    });
   }, []);
+  const verifyOwner = useCallback(
+    async (owner: BrowserEndpoint) => {
+      if (active.current !== owner) return "changed" as const;
+      try {
+        const current = await browserEndpoint();
+        if (active.current !== owner) return "changed" as const;
+        if (current && sameSession(current, owner)) return "same" as const;
+        isolate(owner, "浏览器会话已失效，请使用原网页访问密钥重新登录。");
+        return "changed" as const;
+      } catch {
+        return "offline" as const;
+      }
+    },
+    [isolate],
+  );
+  const authenticated = useCallback(
+    (current: BrowserEndpoint | null) => {
+      if (intent.current) return;
+      active.current = current;
+      const discard = switchBrowserDraftScope(current);
+      if (current) {
+        // Register before child lifetime listeners can tear down the editor bridge.
+        const signal = browserSessionLifetime(current)!.signal;
+        const ended = () => isolate(current, "浏览器会话已失效，请使用原网页访问密钥重新登录。");
+        signal.addEventListener("abort", ended, { once: true });
+        const unbind = bindBrowserVerifier(current, () => verifyOwner(current));
+        detach.current = () => {
+          signal.removeEventListener("abort", ended);
+          unbind();
+        };
+        if (signal.aborted) {
+          setLoading(false);
+          ended();
+          return;
+        }
+      }
+      setDiscardPrevious(() => discard);
+      setEndpoint(current);
+      setLoading(false);
+      setMessage("");
+      setRetryAt(0);
+    },
+    [isolate, verifyOwner],
+  );
   const loginFailed = useCallback((error: unknown) => {
     setLoading(false);
     setMessage(error instanceof WebLoginError ? error.message : "无法连接工作台，请检查网络后重试。");
@@ -54,23 +146,12 @@ function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) 
     );
     if (error instanceof WebLoginError && error.clearKey) setKeyRejected((value) => value + 1);
   }, []);
-  const freeze = useCallback((current: BrowserEndpoint, reason: string) => {
-    if (current !== active.current) return;
-    active.current = null;
-    browserSessionLifetime(current)?.abort();
-    try {
-      checkpointBrowserDrafts();
-    } finally {
-      switchBrowserDraftScope(null);
-      setDiscardPrevious(undefined);
-      setEndpoint(null);
-      setLogoutCount(null);
-      setMessage(reason);
-    }
-  }, []);
-
   const login = useCallback(
     async (key: string) => {
+      if (intent.current) {
+        queuedKey.current = key;
+        return;
+      }
       pending.current?.abort();
       const controller = new AbortController();
       pending.current = controller;
@@ -105,36 +186,26 @@ function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) 
       const key = takeWebKey();
       if (key === null) return;
       current = false;
-      if (active.current) freeze(active.current, "");
+      if (active.current) isolate(active.current, "");
       void login(key);
     };
     window.addEventListener("hashchange", switchKey);
     return () => {
       current = false;
       pending.current?.abort();
+      detach.current?.();
+      detach.current = undefined;
+      if (active.current) switchBrowserDraftScope(null);
+      active.current = null;
+      intent.current = null;
+      queuedKey.current = null;
       window.removeEventListener("hashchange", switchKey);
     };
-  }, [initial, authenticated, freeze, login, loginFailed]);
+  }, [initial, authenticated, isolate, login, loginFailed]);
 
   const verify = useCallback(() => {
-    const previous = active.current;
-    if (!previous || exiting.current?.endpoint === previous) return;
-    void browserEndpoint().then(
-      (current) => {
-        if (
-          exiting.current?.endpoint !== previous &&
-          (!current ||
-            current.host.generation !== previous.host.generation ||
-            current.host.sessionId !== previous.host.sessionId ||
-            current.vaultInstance !== previous.vaultInstance)
-        )
-          freeze(previous, "浏览器会话已失效。未保存的草稿保留在此浏览器，请使用原网页访问密钥重新登录。");
-      },
-      () => {
-        /* Keep this editor mounted while the network is unavailable. */
-      },
-    );
-  }, [freeze]);
+    if (active.current) void verifyOwner(active.current);
+  }, [verifyOwner]);
   const reconnect = useCallback(
     (state: "connected" | "reconnecting") => {
       if (state === "reconnecting") verify();
@@ -144,64 +215,102 @@ function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) 
   useEffect(() => {
     if (!endpoint) return;
     const cleanup = installBrowserDraftGuard();
-    const lifetime = browserSessionLifetime(endpoint)!;
-    const ended = () => {
-      if (exiting.current?.endpoint !== endpoint) freeze(endpoint, "浏览器会话已失效，请使用原网页访问密钥重新登录。");
-    };
     const visible = () => {
       if (document.visibilityState === "visible") verify();
     };
-    lifetime.signal.addEventListener("abort", ended);
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("pageshow", verify);
     return () => {
       cleanup();
-      lifetime.signal.removeEventListener("abort", ended);
       document.removeEventListener("visibilitychange", visible);
       window.removeEventListener("pageshow", verify);
     };
-  }, [endpoint, freeze, verify]);
+  }, [endpoint, verify]);
 
   function openLogout() {
-    if (!endpoint) return;
-    checkpointBrowserDrafts();
-    setMessage("");
-    setLogoutCount(browserDraftEntries(endpoint).length);
-  }
-  async function logout(policy: LogoutDraftPolicy) {
-    if (!endpoint || busy) return;
-    setBusy(true);
+    if (!endpoint || endpoint !== active.current || intent.current) return;
     try {
-      checkpointBrowserDrafts();
-      if (policy === "export") {
-        const entries = browserDraftEntries(endpoint);
-        const url = URL.createObjectURL(new Blob([JSON.stringify(entries, null, 2)], { type: "application/json" }));
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "huhu-drafts.json";
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
-      await logoutBrowserSession(AbortSignal.timeout(10_000));
-      if (policy === "clear") clearBrowserDrafts(endpoint);
-      if (active.current !== endpoint) return;
-      exiting.current = { endpoint, policy };
-      setLogoutCount(null);
+      setLogoutCount(sealBrowserDrafts(endpoint, checkpointBrowserDrafts).entries.length);
+      setMessage("");
     } catch {
-      setMessage("未能确认退出，请检查网络后重试。");
-    } finally {
-      setBusy(false);
+      setLogoutCount("unknown");
+      setMessage("无法读取草稿，请检查本机存储。");
     }
   }
-
-  function finishLogout() {
-    const result = exiting.current;
-    exiting.current = null;
-    if (!result || result.endpoint !== active.current) return;
-    freeze(result.endpoint, "");
-    if (result.policy === "clear") clearBrowserDrafts();
+  function finish(op: Logout, notice = "") {
+    if (intent.current !== op) return;
+    intent.current = null;
+    setBusy(false);
+    setMessage(notice);
+    const key = queuedKey.current;
+    queuedKey.current = null;
+    if (key !== null) void login(key);
   }
-
+  async function send(op: Logout, retry = false) {
+    if (intent.current !== op || op.sending) return;
+    op.sending = true;
+    setBusy(true);
+    setMessage("");
+    try {
+      if (!op.confirmed) {
+        if (retry) {
+          const session = await browserEndpoint();
+          if (intent.current !== op) return;
+          if (session && !sameSession(session, op.owner)) {
+            finish(op, "登录身份已变更，已保留此前草稿。");
+            return;
+          }
+        }
+        await logoutBrowserSession(AbortSignal.timeout(10_000));
+        if (intent.current !== op) return;
+        op.confirmed = true;
+        isolate(op.owner, "");
+      }
+      if (op.failedCapture) {
+        finish(op, "已退出，无法确认最后输入已保留。未执行清除或导出。");
+        return;
+      }
+      if (op.policy === "export") download(op.sealed!.entries);
+      if (op.policy === "clear") op.sealed!.clearUnchanged();
+      finish(op);
+    } catch {
+      if (intent.current !== op) return;
+      op.sending = false;
+      if (active.current === op.owner) {
+        finish(op, "未能确认退出，请检查网络后重试。");
+      } else {
+        setBusy(false);
+        setMessage(op.confirmed ? "已退出，本机草稿处理失败。" : "未能确认退出，草稿仍保留在此浏览器。");
+      }
+    }
+  }
+  function logout(policy: LogoutDraftPolicy) {
+    if (!endpoint || endpoint !== active.current || intent.current || busy) return;
+    const op: Logout = { owner: endpoint, policy, confirmed: false, sending: false };
+    intent.current = op;
+    try {
+      sealBrowserDrafts(endpoint, checkpointBrowserDrafts);
+    } catch {
+      finish(op, "无法保留当前草稿，请检查本机存储后重试。");
+      return;
+    }
+    void send(op);
+  }
+  const isolated = !endpoint && intent.current;
+  if (isolated)
+    return (
+      <main className="shell-web-access">
+        <section className="shell-web-access-card">
+          <p role="status">{busy ? "正在确认退出…" : message}</p>
+          {!busy && (
+            <>
+              <button onClick={() => void send(isolated, true)}>重试</button>
+              <button onClick={() => finish(isolated, "已保留未处理的草稿。")}>保留草稿并结束</button>
+            </>
+          )}
+        </section>
+      </main>
+    );
   if (loading)
     return (
       <div className="shell-workbench-loading" role="status">
@@ -222,14 +331,7 @@ function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) 
           setDiscardPrevious(undefined);
         }}
       />
-      <WebLogout
-        count={logoutCount}
-        busy={busy}
-        error={message}
-        close={() => setLogoutCount(null)}
-        onClosed={finishLogout}
-        logout={logout}
-      />
+      <WebLogout count={logoutCount} busy={busy} error={message} close={() => setLogoutCount(null)} logout={logout} />
     </BrowserLogoutContext.Provider>
   );
 }
@@ -242,4 +344,4 @@ function startWorkbench() {
   createRoot(document.getElementById("root")!).render(<BrowserRoot initial={initial} />);
 }
 
-startWorkbench();
+if (document.getElementById("root")) startWorkbench();

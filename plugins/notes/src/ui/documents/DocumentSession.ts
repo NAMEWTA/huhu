@@ -1,5 +1,5 @@
 import type { DocumentKind, SaveState, SetTextOrigin } from "@huhu/contracts";
-import { createRequestId } from "@huhu/workbench";
+import { createRequestId, type EventCursor, type SavePermit, type RecordDraft } from "@huhu/workbench";
 import { diff3Merge } from "node-diff3";
 
 /**
@@ -11,8 +11,14 @@ import { diff3Merge } from "node-diff3";
 export const AUTOSAVE_MS = 800;
 const MAX_PENDING_SAVE_NOTICES = 1000;
 
+type SnapshotCheck = (cursor?: EventCursor) => void;
 export interface SessionEngine {
-  call<T>(capability: string, input: unknown, opts?: { write?: boolean; signal?: AbortSignal }): Promise<T>;
+  onSnapshot?(check: SnapshotCheck): () => void;
+  call<T>(
+    capability: string,
+    input: unknown,
+    opts?: { write?: boolean; signal?: AbortSignal; observeCursor?: SnapshotCheck },
+  ): Promise<T>;
 }
 
 export interface SessionDraft {
@@ -25,7 +31,7 @@ export interface SessionDraft {
 }
 
 export interface BrowserNoteDraft {
-  read(): (SessionDraft & { version: string }) | null;
+  read(record?: RecordDraft): (SessionDraft & { version: string }) | null;
   write(content: SessionDraft): string;
   discard(version: string): void;
 }
@@ -213,6 +219,29 @@ export class DocumentSession {
   }>();
   private snap: SessionSnapshot;
 
+  private unwatch?: (() => void) | undefined;
+  private readMark: { cursor?: EventCursor; pending: boolean; hello?: EventCursor } | undefined;
+  private watchSnapshot() {
+    this.readMark = undefined;
+    this.unwatch = this.engine.onSnapshot?.((hello) => {
+      const mark = this.readMark;
+      if (!mark) return;
+      if (hello && mark.pending) {
+        mark.hello = hello;
+        return;
+      }
+      if (hello && hello.epoch === mark.cursor?.epoch && hello.seq === mark.cursor?.seq) return;
+      this.recheckSnapshot();
+    });
+  }
+  private recheckSnapshot() {
+    const connection = this.connection;
+    const check = () => {
+      if (connection === this.connection) this.notifyExternalChange();
+    };
+    if (this.reconnecting) void this.reconnecting.then(check, check);
+    else check();
+  }
   constructor(opts: SessionOptions) {
     this.id = opts.id;
     this.kind = documentKindOf(opts.id.path);
@@ -223,12 +252,14 @@ export class DocumentSession {
     this.onSaved = opts.onSaved;
     this.browserDraft = opts.browserDraft;
     this.snap = this.build();
+    this.watchSnapshot();
   }
 
   /** Stop the outgoing generation while retaining the last confirmed file and the edit buffer. */
   disconnect(): void {
     const previous = this.connection;
     if (!previous || this.disposed) return;
+    this.unwatch?.();
     const draining = this.drainEditors().catch(() => undefined);
     this.disconnectDrain = this.disconnectDrain
       ? Promise.all([this.disconnectDrain, draining]).then(() => undefined)
@@ -257,6 +288,7 @@ export class DocumentSession {
     this.connection = connection;
     const autosave = this.autosave();
     this.engine = binding.engine;
+    this.watchSnapshot();
     this.onSaved = binding.onSaved;
     this.autosave = () => binding.autosave?.() ?? autosave;
     const pending = this.verifyReconnection(connection);
@@ -331,7 +363,29 @@ export class DocumentSession {
 
   private request<T>(capability: string, input: unknown, opts?: { write?: boolean }): Promise<T> {
     if (!this.connection) return Promise.reject(new Error("引擎尚未连接"));
-    return this.engine.call<T>(capability, input, { ...opts, signal: this.connection.signal });
+    const signal = this.connection.signal;
+    if (capability !== "notes.read" || !this.engine.onSnapshot)
+      return this.engine.call<T>(capability, input, { ...opts, signal });
+    const mark: NonNullable<typeof this.readMark> = { pending: true };
+    this.readMark = mark;
+    return this.engine
+      .call<T>(capability, input, {
+        ...opts,
+        signal,
+        observeCursor: (cursor) => {
+          if (cursor) mark.cursor = cursor;
+        },
+      })
+      .finally(() => {
+        mark.pending = false;
+        if (
+          !signal.aborted &&
+          this.readMark === mark &&
+          mark.hello &&
+          (mark.hello.epoch !== mark.cursor?.epoch || mark.hello.seq !== mark.cursor?.seq)
+        )
+          this.recheckSnapshot();
+      });
   }
 
   // ---- 订阅 ----
@@ -388,38 +442,48 @@ export class DocumentSession {
     };
   }
 
-  private storeBrowserCheckpoint(): void {
-    if (!this.browserDraft || !this.browserAccessCurrent || !this.loaded || this.disposed) return;
+  private storeBrowserCheckpoint(verify = false, record?: RecordDraft): boolean {
+    if (!this.browserDraft) return true;
+    const pending = !!this.activeFileWrite || this.hasUnsavedText();
+    if (!this.browserAccessCurrent || !this.loaded || this.disposed) return !pending;
     const saved = this.browserCheckpoint;
     try {
-      if (!this.activeFileWrite && !this.hasUnsavedText()) {
+      if (!pending) {
         if (saved) this.browserDraft.discard(saved.version);
         this.browserCheckpoint = undefined;
-        return;
+        return true;
       }
       const content = this.currentDraft();
-      const before = saved?.content;
-      if (
-        before &&
-        before.text === content.text &&
-        before.baseVersion === content.baseVersion &&
-        before.outcome === content.outcome &&
-        before.matchesSubmitted === content.matchesSubmitted
-      )
-        return;
+      const matches = (value: SessionDraft) =>
+        value.text === content.text &&
+        value.baseVersion === content.baseVersion &&
+        value.outcome === content.outcome &&
+        value.matchesSubmitted === content.matchesSubmitted;
+      if (saved && matches(saved.content)) {
+        if (!verify) return true;
+        // A newer tab may have retired the physical revision we remember.
+        const stored = this.browserDraft.read(record);
+        if (stored) return stored.version === saved.version && matches(stored);
+      }
       const version = this.browserDraft.write(content);
+      if (verify) {
+        const stored = this.browserDraft.read(record);
+        if (!stored || stored.version !== version || !matches(stored)) return false;
+      }
       this.browserCheckpoint = { content, version };
       this.draftVersionForBuffer = version;
+      return true;
     } catch {
       this.flushError ??= "浏览器无法保留草稿，请保存后再离开。";
+      return false;
     }
   }
 
-  checkpointForBrowser(): void {
-    if (!this.browserDraft || this.disposed) return;
+  checkpointForBrowser(record?: RecordDraft): boolean {
+    if (!this.browserDraft) return true;
     // The rich editor delivers its current bridge buffer synchronously when flush starts.
-    void this.drainEditors().catch(() => undefined);
-    this.storeBrowserCheckpoint();
+    if (!this.disposed) void this.drainEditors().catch(() => undefined);
+    return this.storeBrowserCheckpoint(true, record);
   }
 
   /** 当前缓冲（不经订阅快照，供按键路径读取）。 */
@@ -597,14 +661,28 @@ export class DocumentSession {
     this.timer = null;
     this.autosaveAfterComposition = false;
   }
+  private held = 0;
+  private autosaveGeneration = 0;
+  holdAutosave() {
+    this.held++;
+    this.autosaveGeneration++;
+    this.clearAutosave();
+    let live = true;
+    return () => {
+      if (!live) return;
+      live = false;
+      if (--this.held === 0 && !this.disposed && this.state === "dirty" && !this.lateWriteConflict) this.armAutosave();
+    };
+  }
   private armAutosave(): void {
     this.clearAutosave();
-    if (!this.connection || this.reconnecting || !this.autosave()) return;
+    if (this.held || !this.connection || this.reconnecting || !this.autosave()) return;
+    const scheduled = this.autosaveGeneration;
     const generation = this.baselineGeneration;
     this.timer = setTimeout(() => {
       this.timer = null;
       void this.serializeWrite(async () => {
-        if (!this.isBaselineCurrent(generation)) return false;
+        if (scheduled !== this.autosaveGeneration || this.held || !this.isBaselineCurrent(generation)) return false;
         // 会话已经同步收到预编辑文本。轮到自动写盘时再检查输入法，显式保存仍按原协议结算。
         if (this.isEditorComposing()) {
           this.autosaveAfterComposition = true;
@@ -702,12 +780,11 @@ export class DocumentSession {
     }
   }
 
-  private async doSave({
-    baselineGeneration,
-    text: body,
-    revision: rev,
-    equivalentMarkdown,
-  }: SaveSnapshot): Promise<boolean> {
+  private async doSave(
+    { baselineGeneration, text: body, revision: rev, equivalentMarkdown }: SaveSnapshot,
+    permitted?: () => boolean,
+  ): Promise<boolean> {
+    if (permitted && !permitted()) return false;
     if (!this.isBaselineCurrent(baselineGeneration) || this.lateWriteConflict) return false;
     if (this.savedText !== null && body === this.savedText) {
       if (this.state === "dirty" && this.text === this.savedText) {
@@ -735,6 +812,11 @@ export class DocumentSession {
     try {
       this.beginFileWrite(write);
       if (!this.isBaselineCurrent(baselineGeneration)) return false;
+      // beginFileWrite notifies subscribers synchronously; they may deliver a later edit.
+      if (permitted && !permitted()) {
+        if (this.state === "saving") this.state = this.hasUnsavedText() ? "dirty" : "saved";
+        return false;
+      }
       outcome = "unknown";
       write.submitted = true;
       const r = await this.request<{ version: string }>(
@@ -900,6 +982,35 @@ export class DocumentSession {
     void pending.then(clear, clear);
     start();
     return pending;
+  }
+
+  /** The fifth-page confirmation permits exactly one revision, including while queued. */
+  async saveRevision(permit: SavePermit): Promise<boolean> {
+    const expected = permit.revision,
+      generation = this.baselineGeneration;
+    const valid = () =>
+      this.isBaselineCurrent(generation) &&
+      !this.reconnecting &&
+      !this.lateWriteConflict &&
+      !this.interruptedWrite &&
+      !this.activeFileWrite?.unconfirmed &&
+      this.state !== "conflict" &&
+      !this.isEditorComposing() &&
+      this.revision === expected &&
+      permit.current();
+    if (!valid()) return false;
+    try {
+      await this.drainForWrite(generation);
+    } catch {
+      return false;
+    }
+    if (!valid()) return false;
+    const snapshot = this.captureSave();
+    const saved = await this.queueSave(snapshot, async () => {
+      if (!valid()) return false;
+      return !this.hasUnsavedText() || this.doSave(snapshot, valid);
+    });
+    return saved && valid() && !this.hasUnsavedText();
   }
 
   /** 明确保存先锁定正文，轮到写入时再取上一笔回执的版本。 */
@@ -1209,6 +1320,7 @@ export class DocumentSession {
     this.draftVersionForBuffer = undefined;
     this.draft = null;
     this.text = "";
+    this.revision++;
     this.savedText = null;
     this.version = "";
     this.savedVersion = "";
@@ -1502,6 +1614,7 @@ export class DocumentSession {
     if (this.poll) clearInterval(this.poll);
     this.poll = null;
     this.disposed = true;
+    this.unwatch?.();
     const connection = this.connection;
     this.connection = null;
     this.reconnecting = null;

@@ -13,19 +13,15 @@ const fixture = vi.hoisted(() => ({
   setQueryData: vi.fn(),
 }));
 vi.mock("../src/engine-client/react.js", () => ({
-  useEngine: () => ({
-    call: fixture.call,
-    vaultId: "vault-1",
-    endpoint: { baseUrl: "http://dashboard.test", vaultId: "vault-1", host: { kind: "desktop", token: "token" } },
-  }),
-  useQueryClient: () => ({ cancelQueries: async () => undefined, setQueryData: fixture.setQueryData }),
+  useEngine: () => engine,
+  useQueryClient: () => qc,
   useCapability: (name: string) => ({
     data: name === "home.dashboard.get" ? fixture.view : name === "plugins.list" ? [] : undefined,
     isSuccess: true,
     isError: false,
     refetch: vi.fn(),
   }),
-  useDiscoveredCapabilities: () => ({ data: [], isSuccess: true, refetch: vi.fn() }),
+  useDiscoveredCapabilities: () => ({ data: [{ name: "home.dashboard.update" }], isSuccess: true, refetch: vi.fn() }),
 }));
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
@@ -43,8 +39,9 @@ let root: ReturnType<typeof createRoot>;
 let api!: ReturnType<typeof useDashboard>;
 const ui = createUiStore({ activeModule: "home", openTabs: ["home"] });
 
+let mode: (() => "durable" | "ordinary" | undefined) | undefined;
 function Probe() {
-  api = useDashboard(ui);
+  api = useDashboard(ui, undefined, mode);
   return null;
 }
 
@@ -64,7 +61,19 @@ const reorder = (board: DashboardBoard, next: string[]): DashboardBoard => ({
 const moved = ["default-metrics", "default-notes", "default-tasks", "default-focus"];
 const movedAgain = ["default-focus", "default-metrics", "default-notes", "default-tasks"];
 
+const mockEngine = () => ({
+  call: fixture.call,
+  capabilities: async () => [{ name: "home.dashboard.update" }],
+  dashboardIntentSupported: () => mode?.() === "durable",
+  readOperation: vi.fn(),
+  vaultId: "vault-1",
+  endpoint: { baseUrl: "http://dashboard.test", vaultId: "vault-1", host: { kind: "desktop", token: "token" } },
+});
+let engine: ReturnType<typeof mockEngine>;
+const qc = { cancelQueries: async () => undefined, setQueryData: fixture.setQueryData };
 beforeEach(async () => {
+  mode = undefined;
+  engine = mockEngine();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   fixture.call.mockReset();
   fixture.setQueryData.mockReset();
@@ -159,6 +168,131 @@ test("无法确认保存结果时不会再次提交，必须先核对已提交�
   await act(async () => void (await api.save()));
   expect(fixture.call).toHaveBeenCalledTimes(1);
   expect(ids(api.draft!.board)).toEqual(moved);
+});
+
+test("发现标志缺失禁写，未受理的意图必须原键显式重试，不能降级重交", async () => {
+  let available: "durable" | "ordinary" | undefined;
+  mode = () => available;
+  await act(async () => root.render(<Probe />));
+  await act(async () => api.start());
+  await act(async () => api.update(reorder(original, moved)));
+  const id = api.draft!.requestId;
+  await act(async () => {
+    expect(await api.save()).toBe(false);
+  });
+  expect(fixture.call).not.toHaveBeenCalled();
+  available = "durable";
+  fixture.call.mockRejectedValueOnce(new Error("lost"));
+  await act(async () => {
+    await api.save();
+  });
+  engine.readOperation.mockRejectedValueOnce(new CapabilityError("NOT_FOUND", "无记录"));
+  fixture.call.mockResolvedValueOnce(view(original));
+  await act(async () => {
+    await api.checkLatest();
+  });
+  expect(engine.readOperation).toHaveBeenCalledWith({ capability: "home.dashboard.update", intentKey: id });
+  expect(api.retry).toBe(true);
+  await act(async () => api.update(reorder(original, movedAgain)));
+  expect(api.draft!.requestId).toBe(id);
+  available = "ordinary";
+  await act(async () => {
+    expect(await api.save()).toBe(false);
+  });
+  expect(fixture.call).toHaveBeenCalledTimes(2);
+  available = "durable";
+  fixture.call.mockResolvedValueOnce(view({ ...api.draft!.board, revision: "new" }));
+  await act(async () => {
+    expect(await api.save()).toBe(true);
+  });
+  expect(fixture.call.mock.calls[0]?.[2]).toEqual({ write: true, idempotencyKey: id, intentKey: id });
+  expect(fixture.call.mock.calls[2]).toEqual(fixture.call.mock.calls[0]);
+});
+
+test("原操作号与回执必须相符，已完成也只回填最新布局", async () => {
+  mode = () => "durable";
+  await act(async () => root.render(<Probe />));
+  await act(async () => api.start());
+  await act(async () => api.update(reorder(original, moved)));
+  const key = api.draft!.requestId;
+  fixture.call.mockRejectedValueOnce(
+    new CapabilityError("VERSION_CONFLICT", "unknown", { outcome: "unknown", operationId: "original" }),
+  );
+  await act(async () => {
+    await api.save();
+  });
+  const reply = {
+    state: "completed",
+    operationId: "original",
+    capability: "home.dashboard.update",
+    result: { ok: true, data: view({ ...api.draft!.board, revision: "saved" }) },
+  };
+  engine.readOperation.mockRejectedValueOnce(new CapabilityError("NOT_FOUND", "无记录"));
+  for (const invalid of [
+    undefined,
+    { operationId: "other" },
+    { capability: "tasks.update" },
+    { state: "paused" },
+    { state: "invalid-output" },
+    { state: "unknown" },
+    { result: { ok: true, data: { ...view(original), vaultId: "other" } } },
+  ]) {
+    if (invalid) engine.readOperation.mockResolvedValueOnce({ ...reply, ...invalid });
+    await act(async () => {
+      await api.checkLatest();
+      expect(await api.save()).toBe(false);
+    });
+    expect(api.notice?.action).toBe("verify");
+    expect(api.draft!.requestId).toBe(key);
+    expect(fixture.call).toHaveBeenCalledTimes(1);
+  }
+  engine.readOperation.mockResolvedValueOnce(reply);
+  const newer = view({ ...original, revision: "newer" });
+  fixture.call.mockResolvedValueOnce(newer);
+  await act(async () => {
+    await api.checkLatest();
+  });
+  expect(api.draft).toBeUndefined();
+  expect(fixture.setQueryData).toHaveBeenCalledWith(expect.anything(), newer);
+  expect(fixture.call).toHaveBeenCalledTimes(2);
+});
+
+test.each([true, false])("布局恢复写入单独核实，不会重放备份或转成布局保存 %s", async (hasId) => {
+  fixture.call.mockResolvedValueOnce({ confirmation: { vaultId: "vault-1" }, writable: true });
+  await act(async () => {
+    await api.previewRecovery({ action: "repair" });
+  });
+  fixture.call.mockRejectedValueOnce(
+    new CapabilityError("INTERNAL", "lost", { outcome: "unknown", ...(hasId && { operationId: "restore" }) }),
+  );
+  await act(async () => {
+    api.confirmRecovery();
+  });
+  expect(fixture.call.mock.calls[1]?.[0]).toBe("home.dashboard.recovery.commit");
+  expect(fixture.call.mock.calls[1]?.[2]).toEqual({ write: true, idempotencyKey: expect.any(String) });
+  expect(api.notice?.action).toBe("verify");
+  await act(async () => {
+    expect(await api.save()).toBe(false);
+  });
+  if (hasId)
+    engine.readOperation.mockResolvedValueOnce({
+      operationId: "restore",
+      state: "completed",
+      capability: "home.dashboard.recovery.commit",
+      result: { ok: true, data: { view: view(original), preservedPath: null } },
+    });
+  fixture.call.mockResolvedValueOnce(view(original));
+  await act(async () => {
+    await api.checkLatest();
+  });
+  if (hasId) expect(engine.readOperation).toHaveBeenCalledWith({ operationId: "restore" });
+  else expect(engine.readOperation).not.toHaveBeenCalled();
+  expect(api.locked).toBe(false);
+  expect(fixture.call.mock.calls.map(([name]) => name)).toEqual([
+    "home.dashboard.recovery.preview",
+    "home.dashboard.recovery.commit",
+    "home.dashboard.get",
+  ]);
 });
 
 test("保留的看板忽略隐藏时的零宽度，恢复测量，并结束已离开的干净编辑会话", async () => {

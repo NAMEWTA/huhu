@@ -7,11 +7,31 @@ import {
   type UseMutationOptions,
 } from "@tanstack/react-query";
 import type { HuhuEvent } from "@huhu/contracts";
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
-import { EngineClient, EventStream, type EngineEndpoint } from "./client.js";
-import { invalidateForEvent, invalidateVaultQueries, queryKey } from "./query.js";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { dashboardSession } from "../home/dashboard-session.js";
+import { type EventCursor, browserSessionLifetime, EngineClient, EventStream, type EngineEndpoint } from "./client.js";
+import {
+  businessDay,
+  refreshDay,
+  invalidateForEvent,
+  invalidateVaultQueries,
+  observeRead,
+  reconcileSnapshots,
+  queryKey,
+} from "./query.js";
 
 const Ctx = createContext<EngineClient | null>(null);
+/** Keep invalidations on parked panels, but postpone fetching until they become visible. */
+export const ModuleReadsActive = createContext(true);
 const EventsCtx = createContext<{ subscribe(fn: (e: HuhuEvent) => void): () => void } | null>(null);
 
 /** 订阅 Engine 事件（例如主机密钥提示）。组件卸载时自动取消。 */
@@ -33,15 +53,50 @@ export function useEngine(): EngineClient {
   return c;
 }
 
-export interface EngineProviderProps {
-  endpoint: EngineEndpoint;
+export type EngineProviderProps = (
+  | { endpoint: EngineEndpoint; client?: never }
+  | { client: EngineClient; endpoint?: never }
+) & {
   children: ReactNode;
   onConnection?(s: "connected" | "reconnecting"): void;
-}
+  commitBoundary?(update: () => void): void;
+};
 
 /** 提供 Engine 客户端与 React Query；事件到达时让相关查询失效。 */
-export function EngineProvider({ endpoint, children, onConnection }: EngineProviderProps) {
-  const client = useMemo(() => new EngineClient(endpoint), [endpoint]);
+export function EngineProvider(props: EngineProviderProps) {
+  const { endpoint, client: supplied, ...rest } = props;
+  const client = useMemo(() => supplied ?? new EngineClient(endpoint!), [supplied, endpoint]);
+  return <EngineSession key={client.connectionGeneration} client={client} {...rest} />;
+}
+
+const commitImmediately = (update: () => void) => update();
+function EngineSession({
+  client,
+  children,
+  onConnection,
+  commitBoundary = commitImmediately,
+}: EngineProviderProps & { client: EngineClient }) {
+  const endpoint = client.endpoint;
+  const lifetime = browserSessionLifetime(endpoint)?.signal;
+  const dashboard = dashboardSession(client);
+  useLayoutEffect(() => {
+    const protect = (event: BeforeUnloadEvent) => {
+      if (!dashboard.pending()) return;
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    if (endpoint.host.kind === "browser") window.addEventListener("beforeunload", protect);
+    return () => {
+      window.removeEventListener("beforeunload", protect);
+      dashboard.boundary();
+      client.resetDiscovery();
+      client.observeSession();
+    };
+  }, [dashboard, client, endpoint]);
+  const notify = useRef(onConnection);
+  useLayoutEffect(() => {
+    notify.current = onConnection;
+  }, [onConnection]);
   const listeners = useMemo(() => new Set<(e: HuhuEvent) => void>(), []);
   const bus = useMemo(
     () => ({
@@ -55,62 +110,229 @@ export function EngineProvider({ endpoint, children, onConnection }: EngineProvi
     [listeners],
   );
   const qc = useMemo(
-    () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5_000 } } }),
-    [endpoint.vaultId],
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            retry: false,
+            staleTime: 5_000,
+            // Focus, wake and online are reconciled below against stream health, even inside staleTime.
+            refetchOnWindowFocus: false,
+            refetchOnReconnect: false,
+          },
+        },
+      }),
+    [],
+  );
+  const subscribe = useMemo(
+    () => (changed: () => void) => {
+      const revoke = () =>
+        commitBoundary(() => {
+          dashboard.boundary();
+          client.resetDiscovery();
+          client.observeSession();
+          qc.clear();
+          changed();
+        });
+      lifetime?.addEventListener("abort", revoke);
+      return () => lifetime?.removeEventListener("abort", revoke);
+    },
+    [qc, lifetime, commitBoundary, dashboard, client],
+  );
+  const revoked = useSyncExternalStore(
+    subscribe,
+    () => !!lifetime?.aborted,
+    () => false,
   );
   useEffect(() => {
-    // 引擎重启后端点（令牌/端口）变化：新事件流没有旧序号，无法补发，必须让全部缓存失效
-    void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === endpoint.vaultId });
-  }, [endpoint, qc]);
-  useEffect(() => {
+    if (revoked) return;
     const { vaultId } = endpoint;
-    let refreshes: AbortController | undefined = new AbortController();
+    let refreshes = new AbortController();
+    let first = true;
+    const publish = (event: HuhuEvent) => {
+      // Lifetime observers have no pane to mount; receive the same event after
+      // any synchronous purge and before component listeners.
+      // A pane mounted by a listener starts with the next event.
+      const current = Array.from(listeners);
+      client.observeSession(event);
+      for (const listener of current) listener(event);
+    };
+    const refresh = () => {
+      if (lifetime?.aborted) return;
+      client.reconcileSnapshot();
+      void invalidateVaultQueries(qc, vaultId, refreshes.signal);
+    };
+    const purge = (safeOnly: boolean, recovering = false) => {
+      for (const query of qc.getQueryCache().findAll({ queryKey: [vaultId] })) {
+        const name = String(query.queryKey[1]);
+        if (recovering && ["home.dashboard.get", "home.habits.get", "home.focus.get", "vault.info"].includes(name))
+          continue;
+        if (
+          name.startsWith("safe.") ||
+          (!safeOnly && /^(?:notes|vault|archives|knowledge|memory|wiki|home|comments|ledger\.references)\./.test(name))
+        ) {
+          if (query.getObserversCount()) query.reset();
+          else qc.getQueryCache().remove(query);
+        }
+      }
+    };
+    const resync = (gap?: EventCursor) => {
+      if (lifetime?.aborted) return;
+      refreshes.abort();
+      refreshes = new AbortController();
+      commitBoundary(() => {
+        client.resetDiscovery();
+        dashboard.boundary(gap);
+        client.observeSession();
+        purge(false);
+        publish({
+          id: "knowledge-resync",
+          vaultId,
+          at: new Date().toISOString(),
+          type: "knowledge.policyChanged",
+          payload: {},
+        });
+      });
+      refresh();
+      void dashboard.resume(client, qc);
+    };
+    // A network interruption is not a revocation. Drop restricted query data on Web,
+    // but keep the mounted dashboard and its original pending write key.
+    const recover = () => {
+      commitBoundary(() => {
+        client.observeSession();
+        if (endpoint.host.kind === "browser") purge(false, true);
+      });
+      refresh();
+    };
+    let today: string | undefined,
+      serverDay: string | undefined,
+      hiddenDay = false,
+      needsBaseline = false;
+    let waking = false;
+    function checkDay(serverTime?: number) {
+      if (lifetime?.aborted || refreshes.signal.aborted) return;
+      const local = businessDay(qc, vaultId);
+      const remote = serverTime === undefined ? undefined : businessDay(qc, vaultId, serverTime);
+      const changed = local !== today || needsBaseline || !!(remote && remote !== (serverDay ?? local));
+      today = local;
+      if (remote) serverDay = remote;
+      needsBaseline = !local;
+      if (document.visibilityState === "hidden") {
+        hiddenDay ||= changed;
+        return;
+      }
+      if ((local && (changed || hiddenDay)) || (!local && serverTime === undefined))
+        void refreshDay(qc, vaultId, refreshes.signal);
+      hiddenDay = false;
+    }
     const stream = new EventStream(endpoint, {
+      onHeartbeat: checkDay,
       onEvent: (e) => {
-        if (!refreshes) return;
+        if (lifetime?.aborted) return;
         if (e.type === "engine.closing") {
           refreshes.abort();
           void qc.cancelQueries({ queryKey: [vaultId] });
         }
-        void invalidateForEvent(qc, vaultId, e, refreshes.signal);
-        for (const l of listeners) l(e);
-      },
-      onResync: () => {
-        if (endpoint.host.kind === "browser") {
-          qc.removeQueries({
-            predicate: ({ queryKey: [id, capability] }) =>
-              id === vaultId &&
-              typeof capability === "string" &&
-              /^(?:notes|vault|archives|knowledge|memory|wiki)\./.test(capability),
-          });
-          const event = {
-            id: "knowledge-resync",
-            vaultId,
-            at: new Date().toISOString(),
-            type: "knowledge.policyChanged",
-            payload: {},
-          } as const;
-          for (const l of listeners) l(event);
+        if (e.type === "knowledge.policyChanged") {
+          resync();
+          return;
         }
-        if (refreshes) void invalidateVaultQueries(qc, vaultId, refreshes.signal);
+        if (e.type === "safe.locked") {
+          commitBoundary(() => {
+            purge(true);
+            publish(e);
+          });
+          void invalidateForEvent(qc, vaultId, e, refreshes.signal);
+          return;
+        }
+        const scope = refreshes.signal;
+        const refreshed = invalidateForEvent(qc, vaultId, e, scope);
+        if (
+          e.type === "entity.changed" &&
+          "kind" in e.payload &&
+          e.payload.kind === "settings" &&
+          "id" in e.payload &&
+          e.payload.id === "date-time-zone"
+        ) {
+          today = serverDay = undefined;
+          needsBaseline = true;
+          void refreshed.then(() => {
+            if (scope.aborted) return;
+            today = businessDay(qc, vaultId);
+            needsBaseline = !today;
+          });
+        }
+        publish(e);
       },
-      onState: (state) => {
-        if (!refreshes) return;
+      onResync: resync,
+      onState: (state, hello) => {
+        if (lifetime?.aborted) return;
         if (state === "connected") {
           if (refreshes.signal.aborted) refreshes = new AbortController();
-          // Reads started before subscription or during a disconnect may have missed a change.
-          void invalidateVaultQueries(qc, vaultId, refreshes.signal);
-        }
-        onConnection?.(state);
+          today = businessDay(qc, vaultId);
+          needsBaseline = !today;
+          serverDay = undefined;
+          if (first && hello) {
+            const scope = refreshes.signal;
+            reconcileSnapshots(qc, vaultId, hello, scope, resync);
+            if (!scope.aborted) client.reconcileSnapshot(hello);
+          } else recover();
+        } else commitBoundary(() => client.observeSession());
+        first = false;
+        notify.current?.(state);
       },
     });
-    stream.start();
-    return () => {
-      refreshes?.abort();
-      refreshes = undefined;
-      stream.close();
+    const wake = () => {
+      stream.checkHeartbeat();
+      if (!stream.healthy) recover();
+      else if (!waking) {
+        waking = true;
+        queueMicrotask(() => {
+          waking = false;
+          if (stream.healthy) checkDay();
+        });
+      }
     };
-  }, [endpoint, qc, onConnection, listeners]);
+    const visible = () => {
+      if (document.visibilityState === "visible") wake();
+    };
+    const online = () => {
+      stream.checkHeartbeat();
+      recover();
+    };
+    stream.start();
+    const heartbeat = setInterval(() => stream.checkHeartbeat(), 15_000);
+    window.addEventListener("pageshow", wake);
+    window.addEventListener("focus", wake);
+    window.addEventListener("online", online);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      clearInterval(heartbeat);
+      window.removeEventListener("pageshow", wake);
+      window.removeEventListener("focus", wake);
+      window.removeEventListener("online", online);
+      document.removeEventListener("visibilitychange", visible);
+      refreshes.abort();
+      client.observeSession();
+      stream.close();
+      if (endpoint.host.kind === "browser") qc.clear();
+      else {
+        // A detached desktop observer can still inspect its last committed
+        // board. No other session uses this QueryClient or any pending read.
+        void qc.cancelQueries();
+        qc.removeQueries({
+          predicate: (query) => {
+            if (query.queryKey[0] !== vaultId || query.queryKey[1] !== "home.dashboard.get") return true;
+            const view = query.state.data as { vaultId?: string; source?: string } | undefined;
+            return view?.vaultId !== vaultId || view.source !== "stored";
+          },
+        });
+        qc.getMutationCache().clear();
+      }
+    };
+  }, [client, endpoint, qc, lifetime, revoked, listeners, commitBoundary, dashboard]);
+  if (revoked) return null;
   return (
     <Ctx.Provider value={client}>
       <EventsCtx.Provider value={bus}>
@@ -122,10 +344,12 @@ export function EngineProvider({ endpoint, children, onConnection }: EngineProvi
 
 export function useCapability<T>(capability: string, input: unknown = {}, options: { enabled?: boolean } = {}) {
   const client = useEngine();
+  const active = useContext(ModuleReadsActive);
   return useQuery({
     queryKey: queryKey(client.vaultId, capability, input),
-    queryFn: ({ signal }) => client.call<T>(capability, input, { signal }),
-    ...options,
+    queryFn: ({ signal, client: qc, queryKey: key }) =>
+      observeRead(qc, key, (observeCursor) => client.call<T>(capability, input, { signal, observeCursor })),
+    enabled: active && options.enabled !== false,
   });
 }
 
@@ -133,7 +357,8 @@ export function useDiscoveredCapabilities() {
   const engine = useEngine();
   return useQuery({
     queryKey: queryKey(engine.vaultId, "capabilities.discovered", { connection: engine.connectionGeneration }),
-    queryFn: ({ signal }) => engine.capabilities(signal),
+    queryFn: ({ signal, client, queryKey: key }) =>
+      observeRead(client, key, (observeCursor) => engine.capabilities(signal, observeCursor)),
   });
 }
 

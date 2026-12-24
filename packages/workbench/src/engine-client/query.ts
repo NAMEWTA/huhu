@@ -1,6 +1,9 @@
-import type { Query, QueryClient, QueryFilters } from "@tanstack/react-query";
+import { isValidVaultTimeZone } from "@huhu/contracts/vault-time";
+import type { EventCursor } from "./client.js";
+import type { Query, QueryClient, QueryFilters, QueryKey } from "@tanstack/react-query";
 import {
   ARCHIVE_ROOT,
+  todayInZone,
   KINDS,
   NoteIndexDeltaSchema,
   type HuhuEvent,
@@ -38,8 +41,9 @@ const ENTITY_CAPS: Record<string, string[]> = {
   "ssh-outbound-proxy": ["ssh.outboundProxies.", "ssh.hosts.list"],
   "ssh-shortcuts": ["ssh.shortcuts."],
   "home-dashboard": ["home.dashboard.get"],
+  "home-habits": ["home.habits.get"],
   "home-focus": ["home.focus.get", "automations.plans."],
-  "tool-access": ["gateway.get", "capabilities.list", "mcp.catalog."],
+  "tool-access": ["gateway.get", "capabilities.", "mcp.catalog."],
   "mcp-source": ["mcp.sources.", "mcp.catalog.", "mcp.diagnostics."],
   ledger: ["ledger."],
   gateway: ["gateway.get", "host.status", "access.keys.list"],
@@ -127,6 +131,114 @@ export function invalidateVaultQueries(qc: QueryClient, vaultId: string, signal:
   return waitForRefresh(refreshQueries(qc, { queryKey: [vaultId] }, [signal]), signal);
 }
 
+// Bind the observation to this cache entry and this fetch, never just to the capability name.
+// A late HTTP header can arrive after hello. Compare it then, without blocking any other query.
+type Observation = { cursor?: EventCursor; pending: boolean; compare?: () => void };
+const observations = new WeakMap<Query, Observation>();
+
+export function observeRead<T>(
+  qc: QueryClient,
+  key: QueryKey,
+  read: (observe: (cursor: EventCursor | undefined) => void) => Promise<T>,
+): Promise<T> {
+  const query = qc.getQueryCache().find({ queryKey: key, exact: true });
+  const startDay = query && dependsOnDay(key) ? businessDay(qc, String(key[0])) : undefined;
+  const observation: Observation = { pending: true };
+  if (query) observations.set(query, observation);
+  const finish = (cursor?: EventCursor) => {
+    if (!observation.pending) return;
+    if (cursor) observation.cursor = cursor;
+    observation.pending = false;
+    observation.compare?.();
+    delete observation.compare;
+  };
+  const settled = () => {
+    finish();
+    if (
+      query &&
+      startDay &&
+      startDay !== businessDay(qc, String(key[0])) &&
+      observations.get(query) === observation &&
+      qc.getQueryCache().get(query.queryHash) === query
+    )
+      void refreshQueries(qc, { predicate: (q) => q === query }, [undefined]);
+  };
+  // Observe without interposing another Promise between a decoded read and
+  // React Query's retryer. A later write may already be cancelling older reads.
+  const result = read(finish);
+  void result.then(settled, settled);
+  return result;
+}
+
+// The same event cursor says nothing about a calendar rollover. Open tasks
+// carry a date-dependent nextGroup even when a filter didn't mention today.
+function dependsOnDay([, name, input]: QueryKey) {
+  if (name === "tasks.list") {
+    const filter = input as { category?: string; status?: string[] } | undefined;
+    if (filter?.category === "today") return true;
+    if (filter?.category === "completed") return false;
+    return !(
+      Array.isArray(filter?.status) &&
+      filter.status.length > 0 &&
+      filter.status.every((s) => s === "completed")
+    );
+  }
+  return name === "tasks.read" || name === "home.habits.get" || name === "home.focus.get" || name === "home.summary";
+}
+export function businessDay(qc: QueryClient, vault: string, ms = Date.now()) {
+  const state = qc.getQueryState<{ dateTime?: { zone?: string } }>(queryKey(vault, "settings.get"));
+  const zone = state?.data?.dateTime?.zone;
+  if (state?.status !== "success" || state.isInvalidated || state.fetchStatus !== "idle" || !isValidVaultTimeZone(zone))
+    return;
+  return zone + "/" + todayInZone(new Date(ms), zone);
+}
+export function refreshDay(qc: QueryClient, vault: string, signal: AbortSignal) {
+  return waitForRefresh(
+    refreshQueries(qc, { queryKey: [vault], predicate: (q) => dependsOnDay(q.queryKey) }, [signal]),
+    signal,
+  );
+}
+
+// Only skip a read when both the producing writes and the receiving invalidations are known.
+// Unknown plugin reads (and e.g. storage, time-dependent reports and drafts) keep their own fallback.
+const eventBacked = new Set([
+  "settings.get",
+  "tasks.list",
+  "notes.list",
+  "notes.read",
+  "home.notes.recent",
+  "home.dashboard.get",
+  "plugins.list",
+  "capabilities.discovered",
+]);
+export function reconcileSnapshots(
+  qc: QueryClient,
+  vaultId: string,
+  hello: EventCursor,
+  signal: AbortSignal,
+  reset: () => void,
+) {
+  const stale = new Set<Query>();
+  let resetNeeded = false;
+  for (const query of qc.getQueryCache().findAll({ queryKey: [vaultId] })) {
+    if (query.state.fetchStatus === "idle" && query.state.status === "pending") continue;
+    const observed = observations.get(query);
+    const covered = eventBacked.has(String(query.queryKey[1])) && !dependsOnDay(query.queryKey);
+    if (observed?.pending) {
+      observed.compare = () => {
+        if (signal.aborted || observations.get(query) !== observed || qc.getQueryCache().get(query.queryHash) !== query)
+          return;
+        if (observed.cursor && observed.cursor.epoch !== hello.epoch) reset();
+        else if (!covered || observed.cursor?.seq !== hello.seq)
+          void refreshQueries(qc, { predicate: (candidate) => candidate === query }, [signal]);
+      };
+    } else if (observed?.cursor && observed.cursor.epoch !== hello.epoch) resetNeeded = true;
+    else if (!covered || observed?.cursor?.seq !== hello.seq) stale.add(query);
+  }
+  if (resetNeeded) reset();
+  else if (stale.size) void refreshQueries(qc, { predicate: (query) => stale.has(query) }, [signal]);
+}
+
 function patchIndexSnapshot(qc: QueryClient, vaultId: string, delta: NoteIndexDelta): boolean {
   const key = queryKey(vaultId, "vault.indexSnapshot");
   const state = qc.getQueryState<VaultIndexSnapshot>(key);
@@ -205,7 +317,10 @@ export function invalidateForEvent(
   }
   if (signal?.aborted) return Promise.resolve();
   if (e.type === "safe.locked" || e.type === "safe.unlocked") {
-    return waitForRefresh(qc.invalidateQueries({ queryKey: queryKey(vaultId, "safe.status"), exact: true }), signal);
+    return waitForRefresh(
+      refreshQueries(qc, { queryKey: queryKey(vaultId, "safe.status"), exact: true }, [signal]),
+      signal,
+    );
   }
   const prefixes: string[] = [];
   const p = e.payload as Record<string, unknown>;
@@ -230,7 +345,7 @@ export function invalidateForEvent(
     };
     // A pre-change response must not replace results derived from the current zone.
     const refresh = qc.cancelQueries(filters).then(() => {
-      if (!signal?.aborted) return qc.invalidateQueries(filters);
+      if (!signal?.aborted) return refreshQueries(qc, filters, [signal]);
     });
     return waitForRefresh(refresh, signal);
   }
@@ -284,20 +399,26 @@ export function invalidateForEvent(
       return capability !== "automations.plans.actions";
     },
   });
-  const summaries = ["home.", "health."];
+  // A notification, SSH configuration or mail preference cannot change the dashboard layout,
+  // the focus timer or the habit list. Only re-read aggregates that consume the changed source.
+  const summaries = ["health.events", "health.run"];
+  if (
+    prefixes.some((prefix) => ["tasks.", "notes.", "archives.", "automations.", "automations.plans."].includes(prefix))
+  )
+    summaries.push("home.summary");
+  if (prefixes.includes("notes.")) summaries.push("home.notes.recent");
   if (
     e.type === "plugin.stateChanged" ||
     (e.type === "entity.changed" && (entityKind === "tool-access" || entityKind === "plugins"))
   ) {
-    const permissions = qc.invalidateQueries(matches(prefixes));
-    const derived = refreshQueries(qc, matches(summaries), [signal]);
-    return waitForRefresh(
-      Promise.all([permissions, derived]).then(() => {}),
-      signal,
-    );
+    // Cancel a background permission read immediately. An initial read without a previous value
+    // must finish with a trailing read, even when TanStack shares its pending promise.
+    const permissions = matches(prefixes);
+    void qc.cancelQueries({ predicate: (q) => q.state.data !== undefined && permissions.predicate!(q) });
+    return waitForRefresh(refreshQueries(qc, matches([...prefixes, "home.", "health."]), [signal]), signal);
   }
   return waitForRefresh(
-    refreshQueries(qc, matches(planEvent ? prefixes : [...prefixes, ...summaries]), [signal]),
+    refreshQueries(qc, matches(planEvent ? [...prefixes, "home.summary"] : [...prefixes, ...summaries]), [signal]),
     signal,
   );
 }

@@ -40,7 +40,7 @@ type EventJournal = {
   replay: EventReplay;
   dispose?(): void;
 };
-const journalKey = ({ caller, signal }: WorkbenchStreamPrincipal) => (caller === "desktop" ? caller : signal);
+const journalKey = ({ caller, subject, signal }: WorkbenchStreamPrincipal) => (caller === "desktop" ? subject : signal);
 
 /**
  * /ws/events returns raw workbench events to desktop or invited Web sessions.
@@ -72,14 +72,21 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
     }
     ws.send(frame.text);
   };
-  const resync = (journal: EventReplay) => eventFrame({ type: "resync", seq: journal.lastSeq, epoch: journal.epoch });
-  const project = (principal: WorkbenchStreamPrincipal, event: HuhuEvent): HuhuEvent | null => {
+  const resync = (journal: EventReplay, gap = false) =>
+    eventFrame({ type: "resync", seq: journal.lastSeq, epoch: journal.epoch, ...(gap && { reason: "history-gap" }) });
+  const project = (principal: WorkbenchStreamPrincipal, event: HuhuEvent): HuhuEvent | null | undefined => {
     if (principal.signal.aborted) return null;
     try {
       return options.filterEvent ? options.filterEvent(principal.caller, event, principal) : event;
     } catch {
-      return null;
+      // A failed projection cannot certify that the event was invisible.
+      return undefined;
     }
+  };
+  const resetScope = (scope: EventJournal) => {
+    scope.replay = new EventReplay();
+    const frame = resync(scope.replay);
+    for (const ws of scope.clients) if (!eventClients.get(ws)?.signal.aborted) send(ws, frame);
   };
   const canAttachTerminal = (id: string, principal: WorkbenchStreamPrincipal) => {
     try {
@@ -98,20 +105,80 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
     const reset =
       event.type === "knowledge.policyChanged" ||
       (event.type === "plugin.stateChanged" && (event.payload as { id?: string }).id === "notes");
+    // Idle journals retain no history, but must still invalidate the authorization epoch.
+    if (reset) for (const scope of scoped.values()) if (!active.has(scope)) resetScope(scope);
     for (const scope of active) {
       if (scope.principal.signal.aborted) {
         const replacement = Array.from(scope.clients, (ws) => eventClients.get(ws)).find((p) => p && !p.signal.aborted);
-        if (!replacement) continue;
+        if (!replacement) {
+          if (reset) resetScope(scope);
+          else scope.replay.expire();
+          active.delete(scope);
+          continue;
+        }
         scope.principal = replacement;
       }
       const filtered = project(scope.principal, event);
-      if (!filtered && !reset) continue;
-      if (reset) scope.replay = new EventReplay();
+      if (reset || filtered === undefined) {
+        resetScope(scope);
+        continue;
+      }
+      if (!filtered) continue;
       const journal = scope.replay;
-      const frame = reset ? resync(journal) : (journal.push(filtered!).frame ?? resync(journal));
+      const frame = journal.push(filtered).frame ?? resync(journal);
       for (const ws of scope.clients) if (!eventClients.get(ws)?.signal.aborted) send(ws, frame);
     }
   });
+
+  // HTTP 与 WS 共用同一份经过主体过滤的日志。读开始前订阅，避免把读取期间的变更算进快照。
+  function activate(principal: WorkbenchStreamPrincipal) {
+    const key = journalKey(principal);
+    let current = scoped.get(key);
+    if (!current) {
+      const created: EventJournal = { principal, replay: new EventReplay(), clients: new Set() };
+      scoped.set(key, created);
+      if (typeof key !== "string") {
+        const forget = () => {
+          clearTimeout(created.expiry);
+          active.delete(created);
+          created.replay.releaseFrames();
+          scoped.delete(key);
+        };
+        key.addEventListener("abort", forget, { once: true });
+        created.dispose = () => key.removeEventListener("abort", forget);
+      }
+      current = created;
+    }
+    const scope = current;
+    clearTimeout(scope.expiry);
+
+    scope.principal = principal;
+    active.add(scope);
+    return scope;
+  }
+  function releaseWhenIdle(scope: EventJournal, delay: number) {
+    if (closed || scope.clients.size || !active.has(scope)) return;
+    scope.expiry = setTimeout(() => {
+      active.delete(scope);
+      scope.replay.expire();
+    }, delay).unref();
+  }
+  function watermark(principal: WorkbenchStreamPrincipal) {
+    if (closed || !options.filterEvent || principal.signal.aborted || !isWorkbenchCaller(principal.caller)) return;
+    const scope = activate(principal);
+    releaseWhenIdle(scope, 30_000);
+    return { epoch: scope.replay.epoch, seq: scope.replay.lastSeq };
+  }
+
+  // Application frames (unlike WS ping/pong) let a suspended renderer detect a stale connection.
+  const heartbeat = setInterval(() => {
+    for (const scope of active) {
+      if (!scope.clients.size) continue;
+      const { epoch, lastSeq: seq } = scope.replay;
+      const frame = eventFrame({ type: "heartbeat", epoch, seq, serverNowMs: Date.now() });
+      for (const ws of scope.clients) if (!eventClients.get(ws)?.signal.aborted) send(ws, frame);
+    }
+  }, 15_000).unref();
 
   const upgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     const reject = (status: number) => socket.end(`HTTP/1.1 ${status} Rejected\r\nConnection: close\r\n\r\n`);
@@ -185,36 +252,12 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
       eventClients.set(ws, principal);
       let journal = replay;
       if (options.filterEvent) {
-        const key = journalKey(principal);
-        let current = scoped.get(key);
-        if (!current) {
-          const created: EventJournal = { principal, replay: new EventReplay(), clients: new Set() };
-          scoped.set(key, created);
-          if (key !== "desktop") {
-            const forget = () => {
-              clearTimeout(created.expiry);
-              active.delete(created);
-              created.replay.releaseFrames();
-              scoped.delete(key);
-            };
-            signal.addEventListener("abort", forget, { once: true });
-            created.dispose = () => signal.removeEventListener("abort", forget);
-          }
-          current = created;
-        }
-        const scope = current;
-        clearTimeout(scope.expiry);
+        const scope = activate(principal);
         scope.clients.add(ws);
-        scope.principal = principal;
-        active.add(scope);
         journal = scope.replay;
         ws.once("close", () => {
           scope.clients.delete(ws);
-          if (closed || scope.clients.size || !active.has(scope)) return;
-          scope.expiry = setTimeout(() => {
-            active.delete(scope);
-            scope.replay.expire();
-          }, REPLAY_GRACE_MS).unref();
+          releaseWhenIdle(scope, REPLAY_GRACE_MS);
         });
       } else {
         clearTimeout(idle);
@@ -232,15 +275,29 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
       if (last === null) {
         send(ws, eventFrame({ type: "hello", seq: journal.lastSeq, epoch: journal.epoch }));
       } else {
-        const result =
-          epoch !== null && epoch !== journal.epoch ? { resync: true as const } : journal.since(Number(last));
-        if (result.resync) return send(ws, resync(journal));
+        const cursor = Number(last);
+        if (
+          !/^(0|[1-9]\d*)$/.test(last) ||
+          !Number.isSafeInteger(cursor) ||
+          (epoch !== null && epoch !== journal.epoch)
+        )
+          return send(ws, resync(journal));
+        const result = journal.since(cursor);
+        if (result.resync)
+          return send(
+            ws,
+            resync(journal, !!options.filterEvent && epoch === journal.epoch && cursor < journal.lastSeq),
+          );
         const frames: EventFrame[] = [];
         let bytes = 0;
         for (const { seq, event, frame } of result.events) {
           const visible = project(principal, event);
+          if (visible === undefined) {
+            const scope = scoped.get(journalKey(principal));
+            if (scope) return resetScope(scope);
+          }
           if (!visible) return send(ws, resync(journal));
-          const authorized = visible === event ? frame : eventFrame({ seq, ...visible });
+          const authorized = visible === event ? frame : journal.frame(seq, visible);
           bytes += authorized.bytes;
           if (bytes > EVENT_SOCKET_BYTES) return send(ws, resync(journal));
           frames.push(authorized);
@@ -253,11 +310,13 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
 
   return {
     replay,
+    watermark,
     activeConnections: () => wss.clients.size,
     close: () => {
       server.off("upgrade", upgrade);
       unsubscribe();
       closed = true;
+      clearInterval(heartbeat);
       clearTimeout(idle);
       replay.releaseFrames();
       active.clear();

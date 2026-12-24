@@ -1,5 +1,6 @@
 import {
   browserSessionLifetime,
+  type RecordDraft,
   queryKey,
   registerDirtyDoc,
   registerFlusher,
@@ -117,8 +118,14 @@ export function useDocumentSession(
             drain: () => s.drainEditors(),
             isDirty: () => s.getSnapshot().hasUnsaved,
             save: () => s.flush({ untilClean: true }),
+            revision: () => s.getSnapshot().dirtyRevision,
+            holdAutosave: () => s.holdAutosave(),
+            saveRevision: (permit) => s.saveRevision(permit),
             keepDraft: () => s.keepDraft(),
-            ...(browserDraft && { checkpoint: () => s.checkpointForBrowser(), subscribe: s.subscribe }),
+            ...(browserDraft && {
+              checkpoint: (record?: RecordDraft) => s.checkpointForBrowser(record),
+              subscribe: s.subscribe,
+            }),
           });
           return () => (offFlush(), offDirty());
         },

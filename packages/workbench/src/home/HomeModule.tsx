@@ -31,7 +31,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { StoreApi } from "zustand/vanilla";
-import type { ContributionRegistry, HomeWidgetContribution } from "../contributions.js";
+import type { ContributionRegistry, HomeWidgetContribution, ModuleProps } from "../contributions.js";
 import { useCapability, useDiscoveredCapabilities, useEngine } from "../engine-client/react.js";
 import { tHome } from "../i18n/zh-CN.js";
 import { workbenchSourceName } from "../notifications/NotificationList.js";
@@ -39,7 +39,7 @@ import { useWorkbenchTimeZone } from "../settings/WorkbenchTimeZone.js";
 import { BrandMark } from "../shell/BrandMark.js";
 import type { UiState } from "../state/ui-store.js";
 import { FocusCard } from "./FocusCard.js";
-import { HabitsCard } from "./HabitsCard.js";
+import { HabitsCard, useHabitWork } from "./HabitsCard.js";
 import { Dashboard } from "./Dashboard.js";
 import { WidgetReadStatus } from "./WidgetReadStatus.js";
 import { useDashboard } from "./useDashboard.js";
@@ -54,50 +54,42 @@ export const HomeTaskCardContext = createContext<{
 } | null>(null);
 
 type Navigate = (id: string) => void;
-type HomeProps = { ui: StoreApi<UiState>; registry: ContributionRegistry };
+type HomeProps = { ui: StoreApi<UiState>; registry: ContributionRegistry } & Pick<ModuleProps, "registerProtection">;
 
 export function HomeModule(props: HomeProps) {
   const { vaultId } = useEngine();
-  return <HomeVisit key={vaultId} {...props} />;
+  return <HomeDashboard key={vaultId} {...props} />;
 }
 
-function HomeVisit(props: HomeProps) {
+const HomeDashboard = memo(function HomeDashboard({ ui, registry, registerProtection }: HomeProps) {
   const active = useCrossfadePaneActive();
-  const [visit, setVisit] = useState({ active, generation: 0, editingSession: false });
-  const markEditingSession = useCallback(
-    () => setVisit((current) => (current.editingSession ? current : { ...current, editingSession: true })),
-    [],
-  );
-  if (active !== visit.active) {
-    // Keep the approved outgoing view for the fade. Visits that used the editor reopen with fresh controls.
-    setVisit(
-      active && visit.editingSession
-        ? { active, generation: visit.generation + 1, editingSession: false }
-        : { ...visit, active },
-    );
-  }
-  return <HomeDashboard key={visit.generation} {...props} onEditingSession={markEditingSession} />;
-}
-
-const HomeDashboard = memo(function HomeDashboard({
-  ui,
-  registry,
-  onEditingSession,
-}: HomeProps & { onEditingSession(): void }) {
   const {
     homeWidgets: contributed,
     modules,
     pluginsPending,
   } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
-  const dashboard = useDashboard(ui, onEditingSession);
+  const available = useDiscoveredCapabilities();
+  const engine = useEngine();
+  const { vaultId } = engine;
+  const habits = useHabitWork(registerProtection);
+  const dashboard = useDashboard(
+    ui,
+    registerProtection,
+    () => {
+      if (!available.isSuccess || !available.data.some(({ name }) => name === "home.dashboard.update")) return;
+      const supported = engine.dashboardIntentSupported();
+      return supported === undefined ? undefined : supported ? "durable" : "ordinary";
+    },
+    habits.canCommit,
+  );
   const editing = Boolean(dashboard.draft);
   const customize = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(editing);
   useLayoutEffect(() => {
-    if (wasEditing.current && !editing && !document.querySelector("dialog[open]"))
+    if (active && wasEditing.current && !editing && !document.querySelector("dialog[open]"))
       customize.current?.focus({ preventScroll: true });
     wasEditing.current = editing;
-  }, [editing]);
+  }, [active, editing]);
   const [taskCounts, setTaskCounts] = useState(new Map<symbol, number>());
   const reportCount = useCallback((count: number) => {
     const card = Symbol();
@@ -109,8 +101,7 @@ const HomeDashboard = memo(function HomeDashboard({
         return next;
       });
   }, []);
-  const available = useDiscoveredCapabilities();
-  const { vaultId } = useEngine();
+
   const welcomeKey = `huhu.home.welcome:${vaultId}`;
   const [welcome, setWelcome] = useState(() => {
     try {
@@ -195,7 +186,7 @@ const HomeDashboard = memo(function HomeDashboard({
       case "widget:kernel:habits":
         return (
           <section className="hu-panel-frame">
-            <HabitsCard />
+            <HabitsCard work={habits.forInstance(instance.instanceId)} />
           </section>
         );
       case "widget:kernel:activity":
@@ -240,7 +231,9 @@ const HomeDashboard = memo(function HomeDashboard({
               <Button
                 ref={customize}
                 icon={LayoutGrid}
-                disabled={!dashboard.snapshot.data?.writable || !available.isSuccess || pluginsPending}
+                disabled={
+                  dashboard.locked || !dashboard.snapshot.data?.writable || !available.isSuccess || pluginsPending
+                }
                 data-testid="home-customize"
                 onClick={dashboard.start}
               >
@@ -284,7 +277,6 @@ const HomeDashboard = memo(function HomeDashboard({
           ) : null}
           <Dashboard
             state={dashboard}
-            onEditingSession={onEditingSession}
             definitions={definitions}
             definitionsReady={available.isSuccess && !pluginsPending}
             allowed={allowed}
@@ -304,13 +296,14 @@ const HomeDashboard = memo(function HomeDashboard({
 });
 
 interface Summary {
+  status: Record<"tasksOpen" | "notes" | "plansEnabled", "ok" | "unavailable" | "disabled" | "denied">;
   tasksOpen: number;
   notes: number;
   plansEnabled: number;
   enabled: { tasks: boolean; notes: boolean; automations: boolean };
 }
 
-function MetricsCard({
+export function MetricsCard({
   title,
   onNavigate,
   tasksOpen,
@@ -329,34 +322,39 @@ function MetricsCard({
         retry={() => void summary.refetch()}
       />
     );
-  if (!data.enabled.tasks && !data.enabled.notes && !data.enabled.automations)
-    return <div className="hu-card hu-mini-empty">暂无可用的概览指标。</div>;
   const metric = (
     testId: string,
     icon: LucideIcon,
     [label, unit]: readonly [string, string],
     value: number,
-    target: string,
-  ) => (
-    <MetricButton
-      tone={target === "notes" ? "violet" : target === "automations" ? "info" : "accent"}
-      icon={icon}
-      label={label}
-      unit={unit}
-      value={value}
-      data-testid={testId}
-      onClick={() => onNavigate(target)}
-    />
-  );
+    target: keyof Summary["enabled"],
+    field: keyof Summary["status"],
+  ) => {
+    const status = data.enabled[target] ? data.status[field] : "disabled";
+    if (status !== "ok")
+      return (
+        <div data-testid={testId + "-status"} data-status={status}>
+          {label} · {status === "denied" ? "无读取权限" : status === "disabled" ? "已停用" : "暂不可用"}
+          {status === "unavailable" && <Button onClick={() => void summary.refetch()}>重试</Button>}
+        </div>
+      );
+    return (
+      <MetricButton
+        tone={target === "notes" ? "violet" : target === "automations" ? "info" : "accent"}
+        icon={icon}
+        label={label}
+        unit={unit}
+        value={value}
+        data-testid={testId}
+        onClick={() => onNavigate(target)}
+      />
+    );
+  };
   return (
     <div className="hu-dashboard-metrics" role="group" aria-label={title || kernelHomeWidgets.metrics.title}>
-      {data.enabled.tasks
-        ? metric("card-open", ListTodo, tHome.metrics.tasks, tasksOpen ?? data.tasksOpen, "tasks")
-        : null}
-      {data.enabled.notes ? metric("card-notes", NotebookPen, tHome.metrics.notes, data.notes, "notes") : null}
-      {data.enabled.automations
-        ? metric("card-plans", Workflow, tHome.metrics.plans, data.plansEnabled, "automations")
-        : null}
+      {metric("card-open", ListTodo, tHome.metrics.tasks, tasksOpen ?? data.tasksOpen, "tasks", "tasksOpen")}
+      {metric("card-notes", NotebookPen, tHome.metrics.notes, data.notes, "notes", "notes")}
+      {metric("card-plans", Workflow, tHome.metrics.plans, data.plansEnabled, "automations", "plansEnabled")}
     </div>
   );
 }

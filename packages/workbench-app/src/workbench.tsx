@@ -75,6 +75,7 @@ import {
 } from "react";
 
 import { BuiltinUiRegistry, builtinUiModules } from "./builtin-ui-registry.js";
+import { flushSync } from "react-dom";
 
 export type EngineState = "starting" | "ready" | "stopped" | "crashed";
 const taskAutomationViews = { PlanScheduleControls, TaskRunDetails, taskRunLabel, describePlanTrigger };
@@ -137,9 +138,10 @@ function WorkbenchCommandPalette({ registry, ui }: Pick<CommandPaletteProps, "re
   }, [client]);
 
   const onOpenResult = useCallback(
-    ({ kind, id, path }: PaletteSearchHit) => {
+    ({ kind, id, path }: PaletteSearchHit, returnFocus: () => HTMLElement | null) => {
       const open = (module: string, onOpen: () => void) =>
         ui.getState().openModule(module, {
+          returnFocus,
           onOpen: () => {
             onOpen();
             focusOpenedModule(ui, module);
@@ -217,7 +219,7 @@ function WorkbenchView(props: AppProps) {
     );
   }
   return (
-    <EngineProvider endpoint={endpoint} {...(onConnection ? { onConnection } : {})}>
+    <EngineProvider endpoint={endpoint} commitBoundary={flushSync} {...(onConnection ? { onConnection } : {})}>
       {"fileSessionId" in target ? (
         <SshFileWindow id={target.fileSessionId} />
       ) : "runId" in target ? (
@@ -229,6 +231,21 @@ function WorkbenchView(props: AppProps) {
       )}
     </EngineProvider>
   );
+}
+
+function VaultAppearance() {
+  const { endpoint } = useEngine();
+  const { data } = useCapability<{ appearance: Record<string, unknown> }>("settings.get");
+  const appearance = appearanceController();
+  const initial = useRef(appearance.get());
+  useLayoutEffect(() => appearance.bindVault(endpoint), [appearance, endpoint]);
+  useLayoutEffect(() => {
+    if (data?.appearance && appearance.get() === initial.current) {
+      appearance.setForVault(endpoint, data.appearance);
+      initial.current = appearance.get();
+    }
+  }, [appearance, endpoint, data]);
+  return null;
 }
 
 function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onConnection, browser = false }: AppProps) {
@@ -295,7 +312,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
           group: "primary",
           order: 0,
           icon: <House size={18} aria-hidden />,
-          component: () => <HomeModule ui={ui} registry={r} />,
+          component: (props) => <HomeModule ui={ui} registry={r} {...props} />,
         },
       ],
     });
@@ -391,26 +408,6 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
     });
   }, [browser, endpoint, openNotification]);
 
-  // 引擎就绪后应用该 Vault 保存的外观设置
-  useLayoutEffect(() => {
-    if (!client) return;
-    const appearanceRead = new AbortController();
-    const appearance = appearanceController();
-    const initialAppearance = appearance.get();
-    const releaseVaultAppearance = appearance.bindVault(client.endpoint);
-    void client
-      .call<{ appearance: Record<string, unknown> }>("settings.get", {}, { signal: appearanceRead.signal })
-      .then((settings) => {
-        if (!appearanceRead.signal.aborted && appearance.get() === initialAppearance)
-          appearance.setForVault(client.endpoint, settings.appearance);
-      })
-      .catch(() => undefined);
-    return () => {
-      appearanceRead.abort();
-      releaseVaultAppearance();
-    };
-  }, [client]);
-
   const shellState: EngineState = endpoint ? state : state === "ready" ? "starting" : state;
   const [tourOpen, setTourOpen] = useState(false);
   const shell = (
@@ -447,6 +444,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
   );
   const withFilter = (
     <>
+      {endpoint ? <VaultAppearance /> : null}
       {endpoint ? <LedgerDeletionConnection /> : null}
       {endpoint ? <DocumentSessionConnection /> : null}
       {endpoint && !browser && host() ? <SshStartup /> : null}
@@ -475,7 +473,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
     </>
   );
   return client ? (
-    <EngineProvider key={client.connectionGeneration} endpoint={client.endpoint} onConnection={handleConnection}>
+    <EngineProvider client={client} onConnection={handleConnection} commitBoundary={flushSync}>
       <BrowserNavigation.Provider value={navigation}>
         <TaskAutomationViewsContext.Provider value={taskAutomationViews}>
           <QuickActionsProvider registry={registry} ready={shellState === "ready"}>

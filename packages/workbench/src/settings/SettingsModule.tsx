@@ -5,6 +5,7 @@ import {
   Combobox,
   ChoiceSwitch,
   CrossfadeSwitch,
+  useCrossfadePaneActive,
   PageHead,
   Select,
   appearanceController,
@@ -17,7 +18,7 @@ import { NotebookPen } from "lucide-react";
 import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSettingsPages, type ModuleProps } from "../contributions.js";
 import type { EngineClient } from "../engine-client/client.js";
-import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
+import { useCapability, useEngine, useQueryClient, useEngineEvents } from "../engine-client/react.js";
 import { invalidateForEvent, queryKey } from "../engine-client/query.js";
 import { t } from "../i18n/zh-CN.js";
 import { workbenchTimeZoneOptions } from "./WorkbenchTimeZone.js";
@@ -37,6 +38,7 @@ type DensitySave =
   | { phase: "error"; message: string };
 
 interface SettingsWrites {
+  pending: number;
   latest: number;
   tail: Promise<void>;
   saved: Settings | null;
@@ -48,7 +50,7 @@ const settingsWrites = new WeakMap<EngineClient, SettingsWrites>();
 function writesFor(engine: EngineClient) {
   let writes = settingsWrites.get(engine);
   if (!writes) {
-    writes = { latest: 0, tail: Promise.resolve(), saved: null, densityResult: null, preview: {} };
+    writes = { pending: 0, latest: 0, tail: Promise.resolve(), saved: null, densityResult: null, preview: {} };
     settingsWrites.set(engine, writes);
   }
   return writes;
@@ -63,9 +65,23 @@ export function useSettingsData(): SettingsData {
 }
 
 /** 设置（原型 Preferences）：页面由外壳左侧导航选择（系统页 + 插件页，见注册表）；修改立即生效，随当前 Vault 独立保存。 */
-export function SettingsModule({ section, onSection, onNavigate }: ModuleProps) {
+export function SettingsModule({ section, onSection, onNavigate, registerProtection }: ModuleProps) {
+  const active = useCrossfadePaneActive();
   const pages = useSettingsPages();
   const page = pages.find((p) => p.id === section);
+  const sensitive = page?.id === "safe" || page?.sensitive === true;
+  const [locked, setLocked] = useState(false);
+  useEngineEvents((event) => {
+    if (event.type === "safe.locked") setLocked(true);
+    if (event.type === "safe.unlocked") setLocked(false);
+  });
+  useLayoutEffect(() => {
+    if (!active || !sensitive) setLocked(false);
+  }, [active, sensitive]);
+  const wasSensitive = useRef(sensitive);
+  useLayoutEffect(() => {
+    wasSensitive.current = sensitive;
+  }, [sensitive]);
   const content = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (content.current) content.current.scrollTop = 0;
@@ -79,6 +95,17 @@ export function SettingsModule({ section, onSection, onNavigate }: ModuleProps) 
   const [densitySave, setDensitySave] = useState<DensitySave | null>(null);
   const feedback = useWorkbenchFeedback("settings");
   const writes = writesFor(engine);
+  useLayoutEffect(
+    () => registerProtection?.({ isProtected: () => writes.pending > 0 || Object.keys(writes.preview).length > 0 }),
+    [registerProtection, writes],
+  );
+  useLayoutEffect(() => {
+    if (!active || !sensitive) return;
+    return () =>
+      qc.removeQueries({
+        predicate: (q) => q.queryKey[0] === engine.vaultId && String(q.queryKey[1]).startsWith("safe."),
+      });
+  }, [active, sensitive, engine, qc, page?.id]);
   const view = useMemo(() => ({ active: false }), [engine]);
   useLayoutEffect(() => {
     view.active = true;
@@ -122,6 +149,7 @@ export function SettingsModule({ section, onSection, onNavigate }: ModuleProps) 
     setError(null);
     if (density !== undefined) setDensitySave({ phase: "pending", value: density });
     const request = ++writes.latest;
+    writes.pending++;
     let refresh = Promise.resolve();
     // 串行提交，确保 Vault 文件按选择顺序保存。
     const submitted = writes.tail.then(async () => {
@@ -168,7 +196,11 @@ export function SettingsModule({ section, onSection, onNavigate }: ModuleProps) 
       }
       return errorMessage === null;
     });
-    writes.tail = submitted.then(() => undefined);
+    writes.tail = submitted
+      .then(() => undefined)
+      .finally(() => {
+        writes.pending--;
+      });
     return submitted.then(async (saved) => {
       await refresh;
       return saved;
@@ -205,6 +237,11 @@ export function SettingsModule({ section, onSection, onNavigate }: ModuleProps) 
           className="hu-scroll hu-page-gutter shell-settings-content"
         >
           {!page && <p role="status">当前设置页不可用，请选择其他设置。</p>}
+          {active && sensitive && locked && (
+            <div role="status">
+              保险箱已锁定。{onNavigate && <Button onClick={() => onNavigate("safe", "all")}>前往解锁</Button>}
+            </div>
+          )}
           {error ? (
             <div role="alert" className="hu-field-error">
               {error}
@@ -214,10 +251,13 @@ export function SettingsModule({ section, onSection, onNavigate }: ModuleProps) 
             value={{ s, update, updateAppearance, previewAppearance, cancelAppearancePreview, densitySave }}
           >
             <CrossfadeSwitch
+              mode={sensitive || wasSensitive.current ? "instant" : "peer"}
               activeKey={page?.id ?? null}
               paneClassName="hu-stack"
               panes={pages
-                .filter(({ id }) => visited.has(id))
+                .filter(({ id, sensitive }) =>
+                  id === "safe" || sensitive ? active && !locked && id === page?.id : visited.has(id),
+                )
                 .map(({ id, component: Page }) => ({ key: id, node: <Page {...(onNavigate && { onNavigate })} /> }))}
             />
           </SettingsDataContext.Provider>

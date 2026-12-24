@@ -33,10 +33,12 @@ export * from "./settings/host.js";
 export * from "./plugins/run-command.js";
 export * from "./state/flushers.js";
 export {
+  type RecordDraft,
   browserDraftStorage,
   switchBrowserDraftScope,
   browserDraftEntries,
-  clearBrowserDrafts,
+  sealBrowserDrafts,
+  preparePreviousDraftClear,
   hasPreviousBrowserDrafts,
 } from "./state/browser-drafts.js";
 export * from "./state/exit-participants.js";
