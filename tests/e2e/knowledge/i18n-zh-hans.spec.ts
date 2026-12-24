@@ -351,7 +351,9 @@ test("H03：设置即时切换编辑器语言并保留未保存草稿", async ()
     const originalEditor = await prose.elementHandle();
     await page.getByTestId("note-toolbar").getByRole("button", { name: "文档详情" }).click();
     await page.getByTestId("note-inspector").getByRole("tab", { name: "批注" }).click();
-    await expect(page.getByTestId("comments-panel")).toBeVisible();
+    const comments = page.getByTestId("comments-panel");
+    const empty = "还没有评论。在文档中选中文本即可添加。";
+    await expect(comments.getByText(empty, { exact: true })).toBeVisible();
     await navigate("设置");
     await language.selectOption("en");
     await expect(notifications).toHaveCount(1);
@@ -359,7 +361,7 @@ test("H03：设置即时切换编辑器语言并保留未保存草稿", async ()
     await expect(prose.locator("[data-jsx-gear]")).toHaveAttribute("aria-label", "Embed properties");
     expect(JSON.parse(readFileSync(path.join(vault, ".huhu/settings.json"), "utf8")).editor.knowledgeLocale).toBe("en");
     await expect(page.locator('.notes-resource-tree [aria-label="File options"]')).toHaveCount(1);
-    await expect(page.getByTestId("comments-panel")).toContainText("Add comment");
+    await expect(comments).toContainText("No comments yet. Select text in the document to add one.");
     await navigate("知识库");
     expect(await prose.evaluate((node, prior) => node === prior, originalEditor)).toBe(true);
     await expect(prose).toContainText("未保存的草稿");
@@ -370,6 +372,7 @@ test("H03：设置即时切换编辑器语言并保留未保存草稿", async ()
     await expect(prose.getByText("嵌入 URL", { exact: true })).toHaveCount(1);
     await expect(prose.locator("[data-jsx-gear]")).toHaveAttribute("aria-label", "嵌入属性");
     await navigate("知识库");
+    await expect(comments.getByText(empty, { exact: true })).toBeVisible();
     expect(untranslatedLabels({ editor: await latinLabels(prose) })).toEqual([]);
     await expect(prose).toContainText("未保存的草稿");
   } finally {

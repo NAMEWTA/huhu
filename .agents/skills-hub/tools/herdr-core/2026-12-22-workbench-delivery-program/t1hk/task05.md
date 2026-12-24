@@ -1,0 +1,8 @@
+# t1hk · W1 真实 HomeCLI 宿主图谱入口与左缘
+
+Windows gpt-6.3-astra Standard xhigh，原整合线。先 git status --short --branch、身份、topic/manifest、根 AGENTS、dev-build、dev-debug、dev-tdd、zh-modern-web-guidance search/retrieve。先读自己的 report03、../t1hd/report11 及 A03、A20 和 B01 相关原边界，不提前实施改版。这里只修工作区宿主的两项实测缺陷，保留相邻能力。触及实质性授权或跨设备边界不清先停该项交 Lead。两次修复不成同样停该项。禁止另派、操作其他检出、切分支、合并或推送。
+
+1. Lead 实跑 w1-graph-r2 的 hc10 与 U01 同步共 4 过。U01 工作区左缘 3/9 被挡。w1-graph-hit-diag4 在 324px、提交按钮 x1116 宽314、分隔条 x1112 宽9，x1118 上中下三点全部 elementFromPoint 返回 separator。查 report11。保持非浮层 560 分栏、559 堆叠、可用的内容宽、终端边缘及滚动条可点击、鼠标拖动有效范围、粗指针抓取、取消、重置和键盘。不能收窄命中区、平移去挡邻控件、移动采样点或改共享图行，补可检验的两侧边界。
+2. 初始页第一次打开图谱常自行退回工作区变更。w1-graph-hit-diag 与 diag2 五秒内详情未出现。diag3 加诊断，30s 窗中图谱先显示正在读取提交，继而消失，error-context 显示工作区变更。diag4 只为取证，在首次回退后再点原按钮才到遮挡，勿将二次点击用作解决办法。核对 HomecliModule.tsx 772 行起 graphScope、directoryKey、toolKey、Core 信息晚到等实际切换触发者。保证同一来源合法首次打开不中断。从未知到确认不得沿用未经核实数据，真正换设备、目录、checkout、世代或断连撤权须同步隔离，保留远端只读边界。先以定向单测核实，修可复现问题，无法确定交证据。不要仅改 E2E 等待。
+
+独占整合树暂存区、plugins/homecli/src/ui/{HomecliModule.tsx,workbench-tools.css}、直接单测、tests/e2e/agents/u01-commit-graph.spec.ts 必要补测，Lead 只编辑未暂存 .agents。不得写共享组件、其它产品或降低断言、增加超时。按 task02 复测资源、TEMP/TMP、共享 with-verify-slot.mjs 单文件 pnpm exec vitest run。主检出 temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/W1-graph-r3 保留原件。禁止 E2E、截图、构建与全仓验证。逐项核对暂存与 diff --check 后提交。唯一回执 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1hk/report05.md，列首败、假设与结论、SHA、实际命令和结果、未验风险和 Lead 复验清单，回告绝对路径后停。

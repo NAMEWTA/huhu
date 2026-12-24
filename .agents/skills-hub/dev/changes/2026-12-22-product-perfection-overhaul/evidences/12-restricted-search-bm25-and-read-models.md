@@ -1,0 +1,54 @@
+# A12 · 受限检索、读模型与恢复验证
+
+状态：返修中，未验收。Windows，整合基线 `a4a190e3ea43e696263e3464df6e663187f1db19`，`feat/a12-restricted-search-and-read-models`，`wt-slot-1`。运行细节见主检出[协作记录](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/topic.md)，随 main 汇合。以下为执行者结果和静态复审，不代替整合复验。
+
+- 第一轮 `c2bd9a9a1`：实施 `t1gw/report01.md`，独立审查 `t1gy/report01.md` 要求修正九项。
+- 第二轮 `da184713ca6325f52ef6516c17bd8b3bb3e24ecc`：`t1gw/report02.md` 逐文件记录 `pnpm exec vitest run <文件>`、筛选、首次失败与复跑。24 文件 536 通过，0 失败，5 平台跳过，64 未选中。五类存储七种故障与邮件补证见该回执 M4。Lead 核对两段提交、35 文件分支差异与写入范围，`git diff --check` 无输出。`t1gy/report02.md` 静态复审仅关闭 M2/M3/M4/N1/N2。
+- 返修依据：`t1h0/report01.md` 只读诊断，非故障实跑。依赖直写发布前仍可命中旧图，同 ID 多副本可能被误判已删，未知墓碑的全清失败可被重连掩盖，手动清理失败仍先改变内存，BM25 查询时身份未绑定入库字节。须在新提交上逐项回归并独立复审；不以单测计数冲抵反例。
+- 待 Lead：核实四组验收项、整合与可见语料逐项等价、清理失败和重试真实工作台、同口径 L3 E2 双侧采样（含成功、失败、超时、p95、RSS）及 Wave 2 门禁。未合入，未作提速结论。
+
+- 第三轮 `edd5c0005a8d228d578a8f0e3ef6fc1511e58ad6`，父 `da184713c`。本轮 20 个文件，累计 42 个，差异空白检查通过。t1gw/report03 记录 14 个定向文件末次 473 通过、0 失败、2 平台跳过、62 未选中。主检出本次 Change 临时目录 `A12-r3/` 中 `37-recovery.log` 及 `40-notes.log` 已抽查。未运行全量套件，t1hd/task01 独立复审中。
+- t1hd/report01 确认原五个反例已修，另列八项尚待复现的路径。抽查 service.ts 的任务读取取默认图，health.ts 未读取已建索引持久化故障。任务凭据与发送、命名步骤和工具在途撤权、采集目录边界、完成确认、混合删除、分类及健康提示交 t1gw/task04 先补最小反例。不同于已关闭的原始路径。暂缓合并。
+### Windows 第四轮复核
+
+t1gw/report04 从 `edd5c0005` 至 `b393e917b6042b9c7dab9ca34b4ded5ef2734da5`，中点 `44a8670fb`，两段各 8 文件。A12-r4 的定向实跑包含故障矩阵 35/35、kernel-exposure 107/107、任务 service 101/101。vault-index 为 29 过 1 跳过，persistence-http 按筛选 1 过 69 跳过。首败、各轮改动与其余文件见分项回执和同名日志。
+- t1hd/report06 覆盖 S2/3/4/8，t1hn/report01 确认两条相邻路径。只读库打开后根目录身份变化，重建取消时已更新文件未落盘却不再提示。交 t1gw/task05 用合成资料核实并返修。
+- t1hp/report01 覆盖 S1/5/6/7，原反例已有修正，另见原生问题回答重放、单项提前完成的确认内容、同 ID 冲突后清边、分类回滚后的恢复入口。静态推演先交 t1hn/task03 核实。未宣告整票通过，待合入、E2 和实体故障验证。
+### Windows 第五轮 S8
+
+- t1hn/report01 核实原有文件在取消期间变更时，重建事务能回滚，已发布内存的词项却未必与磁盘一致。主检出 A 临时目录 A12-r5 中，01-S8-red 原矩阵单项失败 1、其余 34 跳过，02-health-red 为 4 过 4 失败。04-S8 健康用例 9/9，05-matrix 为 36/36。提交 `926c6af11`，四文件，t1hp/report03 独立静态复审通过。监听事件为注入，未覆盖所有原生时序。后续 S4 同改索引和健康状态，须在最终版本验证。
+- 另一组 t1hn/report03 已核实四项任务场景。S1 新的连续旧读窗口影响原生问题回答，S5、S6 和 S7 有既有路径，S7 的定稿复查新引入一种可触发回滚的时序。已准备 t1gw/task06，待 S4 交回。
+### S4 主机复验与证据
+
+- t1gw/report05，`926c6af11` 后先在 `b939e3cec` 补齐模拟夹具，再以 `f8ded41af28a91cd97f42f462066c60e561d04e4` 保存只读库打开时的目录身份，贯穿加载、监听和发布。实施者末轮 9 个单测文件 136 过、0 失败、4 平台跳过、231 筛选未选中。原始指令和日志见 A12-r5。
+- 03-root-red 为 1 过、13 失败。08-watcher 为 14 过、2 失败、3 跳过。首次失败在 watcher.test.ts:393 的初始 oldword 读，未到补扫。夹具旧版只对路径模拟粗粒度时钟，句柄读仍有真实时间。统一同一文件身份的修订模拟后 15-watcher 为 17 过、3 跳过。原有两种轮询和后续正文更新断言保留。
+- t1hp/report04 静态复核已关闭错误目录和 S8 原反例。另见原目录返回后，快照读成功、正文临时打不开时可能漏项，监听基线却已前进，交 t1hr/task02。等待实证，暂不合并。
+t1hp/report04 REQUEST_CHANGES，t1hr/report02 独立确认静态路径。原只读目录 A 的入口临时指向 B 再恢复时，若目录快照成功但正文开读一次失败，恢复可接受缺项的索引和新基线，后续文件未变时不能自行补齐，health 的 index 子项仍能正常。无证据表明 B 被索引或只读库落盘。已准备 t1gw/task07 故障注入与有限重试，待同一写者完成 task06。任务侧原生回答子提交 580de533b845ed617d5fc6dfd81cefa8fffcabf8 已交 t1hp/task05 固定范围独立复审。
+
+t1hp/report05 对 580de533b 的发送前检查确认已能阻止已完成任务发送。远端原回答仍有基线缺口，helper 在问题关闭后即使已有签名确认也可能返回 stale，原回答被误报 expired。静态复审 REQUEST_CHANGES，未实测，待按原机原轮原问题原意图核实，禁止重发。
+
+### 复核存储矩阵与后续补验范围
+
+核对四份 storage-recovery-matrix.test.ts 的参数和 t1gy/report01、report02 的 M4。五类均有原库可写、只读、介质故障或普通目录、占用、空间不足、中断和重开七个参数。以下为测试及前轮证据位置，后续修改仍需按整合候选重跑。注入 I/O 故障、锁竞争、取消、半行或模拟抛错不能等同 Windows 真句柄、物理磁盘写满、杀进程或断电。
+
+| 范围 | 同名矩阵与旁证 | 核对目标 |
+| --- | --- | --- |
+| 自动化 | plugins/automations/test，另查 plan-journal-recovery | 唯一原库、单行失败不吞同批、挂起与未决重启不重执 |
+| 账本 | apps/engine/test，另查 plugins/ledger/test/import-engine | 源 JSON 落定后投影失败，附件、贷款、转账、去重和跨日回读 |
+| 全文和语义 | packages/vault/test，另查 watcher 和 index-root | 外改、同时间等长、墓碑、撤权、原库恢复和同 ID 隔离 |
+| 持久回执 | packages/kernel/test，另查真实 Dispatcher | claim 前拒写、受理后断线、同库双标识回执、跨实例隔离、执行一次 |
+| 邮件 | apps/engine/test，另查 plugins/mail/test 的 outbox-engine、sync-engine | 清缓存保草稿、未知发送不重发、重抓与水位 |
+
+S5 提交 a26caaf8a6b257b514b742a3bbd517b1f0281915。t1hp/report06 确认原因与 ID 绑定和旧布尔拒绝，另见明确拒绝与发送前断线都可能卡住同一客户端后续动作和离场。已列入 t1gw/task09 待复现。S1、S5 均保留独立复审拒绝，未结。
+
+### 第六轮收尾与暂停边界
+
+t1gw/report06 的 580de533b、a26caaf8a、531d26c63b48ca8096bf6e5ee3c20b880aa52694 按组交回。9 个文件按各目标最后一次去重为 158 过、2 超时、201 未选中。A12-r6/25-final.log 为 service.test.ts 121/121。22-cli-integration、23-http-integration 均在 5000 ms 超时，随后 afterEach 遇 EPERM，退出后已按原路径核对并清理两份测试库。Lead 以原提交原入口，pnpm exec vitest run apps/cli/test/cli.test.ts -t "便捷命令：tasks" 和 plugins/tasks/test/persistence-http.test.ts -t "依赖能力并发防环" 逐个附加 --testTimeout=30000 做诊断。a12-cli-diag 和 a12-http-diag 各 1 过，17 和 70 未选中，分别耗时 9.608 秒和 8.002 秒。未修改默认时限，仍须验证正常门禁。
+
+t1hp/report07 对最后一组要求返修。删除后原路径重现可能改写待核实的新文件，证明已消费后依赖恢复、字段校验失败的同 ID 带边文件、分类内同 ID 新成员也待核实。按失败升级规则已交 t1ht/task01，只读诊断后暂停。用户调整交付为先合入已完成分支，A12 分支另行保全，详见总编排 handoff.md。
+
+### 第七轮回执与静态诊断
+
+2026-12-23。原目录恢复修正 `7004475a1321d7a0e2d7995918c49f365c9dc916` 已提交至原分支。[t1gw/report07](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/t1gw/report07.md) 的五个定向文件按各文件最后一次计，92 通过、0 失败、4 平台跳过、32 未选中。待 S4 独立复审，未合入。
+
+[t1ht/report01](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/t1ht/report01.md) 对 `531d26c63` 的四条删除与恢复反例作静态核对，尚未实跑。优先复现同 ID 文件回到原路径后仍进写集，保存其原始字节并核对原删除回执。其余反例、S1 和 S5 见[总交接](../../2026-12-22-workbench-delivery-program/handoff.md)。保留首败，暂停期间未继续修正。

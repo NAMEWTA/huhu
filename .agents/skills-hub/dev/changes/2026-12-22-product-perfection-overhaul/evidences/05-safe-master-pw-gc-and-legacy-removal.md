@@ -29,6 +29,34 @@
      - `tests/e2e/shell.spec.ts`：`保险箱：多账号创建、编辑、显隐与锁定清除`
      - `tests/e2e/workflows/safe-tags.spec.ts`：全部 10 条用例（含改密校验与全局命令锁定、离场当帧清敏与策略变更快返恢复、复制连续防误清等）
 
-## 结论
+## 原实施分支结论
 
 A05 全部交付与三轮独立审查闭环（终审 `APPROVE`，K03 零削弱），已双亲合入 `feat/workbench-delivery-integration`（`1a4595a7e`），**验收通过**。
+
+## 整合复核未通过
+
+Windows 整合线 `4dbcffb49`。详见主检出协作目录 t1h1/report03 和 t1gy/report05。首跑 personal-workspace.test.tsx 因 react-aria 缺件未收集。临时隔离日期控件复现原问题，45 过、2 失败，修复后 47 过，未保留隔离。原同实例再锁反例已关闭。命令前置读取失败和初设双框仍可能保留旧输入，交 t1h1/task04 补测修正。实跑前已从同一补丁包仅补回 5,145 个缺失文件，7,258 个文件与主检出逐字节一致。须在无隔离的最终版本复验单测及 safe-tags.spec.ts。
+### 2026-12-23 Windows 整合复验
+
+Lead 在 `feat/workbench-delivery-integration` 的 `a9b99ddd4336aa48c5e1a9257b77fdc0a808abcb` 上执行。仅本批文档另有变更。主检出 A 临时目录 `w1-repair-build-01` 对应 `pnpm --config.verify-deps-before-run=false build`，退出 0，含桌面打包前构建与样式核对，A/B/C 均 0。随后 `w1-f123-e2e-01` 通过共享验证槽、独立桌面运行 Playwright，单 worker 共 11 过，0 失败，0 跳过。筛选、命令和原始结果见总编排临时目录同名 JSON、本次 out.log 和 monitor.log。仅覆盖下列本票相关场景。
+- `tests/e2e/workflows/safe-tags.spec.ts` 5/5。初设、错误解锁、再次锁定、改密回读、读失败清敏与只读恢复、两种离场回执通过。t1h1/report04 定向原依赖单测首轮 47 过 10 失败，修正后 57 过，新增反例再现 1 失败，末轮 58 过 0 失败。
+- t1hd/report02 复核原两项遗漏关闭，另列三项时序风险。离场策略改变期间手动锁定可能被忽略，迟到确认可能覆盖新解锁的提示，未知写结果后同代恢复可能卡住。尚未运行新顺序，不扩大前述结论。交 t1hh/task01 只读诊断，A05 保留未验。
+
+### 2026-12-23 手动锁定第三轮
+
+- 依据 t1hh/report01 诊断，t1hk 在整合树交回 `ac3a40bbceaf9460ef6bcb64ecdb75700b3c4f12`。Windows，主检出 A 临时目录 A05-r3 的 01–06 日志中，personal-workspace.test.tsx 分别通过/失败 63/1、65/5、70/4、76/0、74/3、77/0。05 的新反例为换代、换实例及快返缓存，末轮为提交前的实施者单测。
+- Lead 对该提交运行 `pnpm --config.verify-deps-before-run=false build`，退出 0，样式 A/B/C 为 0。Windows 独立桌面 `playwright test tests/e2e/workflows/safe-tags.spec.ts -g "A05 |保险箱离场|保险箱改密校验|J14 初设" --workers=1`。10 通过、0 失败、0 跳过。包括离场后两种手动意图、迟到回执、写前与写后断流，日志在 w1-safe-r3-build 和 w1-safe-r3-e2e。
+- t1hd/report07 的独立静态复核确认原三项对应修正。新增前读期间重进吞命令与无待决请求的锁事件跨卸载丢代次两项，交 t1hn/task02 诊断。未证明明文泄露，仍待新反例、修正及复审。此轮不代表整票通过。
+### 2026-12-23 手动锁定第四轮
+
+t1hn/report02 核实前读期间重进与他端事件两个场景。t1hk/report02，`3c2a178c8ac55a0e7ced74eb0b75f715f180ec4d`，仅三文件。Windows A05-r4 原始记录 01-home-red 为 79 过 5 失败，02-home-event 为 84 过 3 失败，03-event 为 87 过，保留原 77 项。Lead 在该提交另跑 `pnpm --config.verify-deps-before-run=false exec vitest run plugins/safe/test/personal-workspace.test.tsx`，87 过、0 失败、0 跳过，随后 `pnpm --config.verify-deps-before-run=false build` 含样式 A/B/C 均 0。日志见 w1-safe-r4-unit、w1-safe-r4-build。独立复审交 t1hd/task09。
+Lead 以同版本同筛选在 Windows 独立桌面运行 safe-tags.spec.ts（w1-safe-r4-e2e，1 worker），12/12 通过，0 失败 0 跳过。新增 867、908 复验前读期间返回的首帧、原会话一笔写、另一客户端锁定后读失败、无旧代个人页与标签读取、回补后新稿可提交。t1hd/report09 静态复核原场景关闭，另见未确认写之后才收到锁事件，离开重进再操作可能第二次写。未发现自动重放，交 t1hr/task01 核对。暂不放行 A05。
+### 第五轮 · Windows 锁事件先到
+
+t1hr/report01 多因复核。t1hk/report04 提交 48f850cd4f3fc6a310887d6c7e26dd1f1d72d4e6，父 5a7ee7071。改动限于 useSafeStatus、personal-workspace 单测与 safe-tags E2E。A05-r5/01-unknown-event-red.log 实测 87 过、5 失败，未知回执后的锁事件加重复操作会多发一次。修复后同一个文件 pnpm exec vitest run plugins/safe/test/personal-workspace.test.tsx，02-unknown-event-green.log 92/92，0 跳过。覆盖快返、留页、核实失败、切换实例、已锁初设。t1hd/report13 双轴 APPROVE。
+
+Lead 在同一提交上执行 pnpm --config.verify-deps-before-run=false build，桌面样式 A/B/C 均 0。独立桌面单 worker 运行 playwright test tests/e2e/workflows/safe-tags.spec.ts -g "A05 |保险箱离场|保险箱改密校验|J14 初设" --workers=1，13 通过、0 失败、0 跳过。首写已到引擎，暂扣锁事件并让渲染端丢回执，快返时重复锁定只清敏并核实，未用旧代再写。状态追平后可再次锁定。原件 w1-safe-r5-build、w1-safe-r5-e2e。此组回归在此提交关闭，未代表跨平台或最终候选结果。
+
+### 组合验证仍有缺口
+
+2026-12-23。`48f850cd4` 的 13/13 结论保留。另将 A13 `c698df8ca` 试合到整合线 `6d068a5d1` 后，上述丢回执再收到锁事件的快返场景连续两次未能回到锁页。试合并已撤回，详见 [A13 组合记录](13-ws-subscribe-first-and-safe-keepalive.md#试合并与暂停)。重做 A13 整合时一起复核。

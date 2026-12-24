@@ -53,13 +53,24 @@ const ACTION_TEXT: Record<string, string> = {
 /** 保险箱条目、账号和访问记录。锁定策略与主密码在设置页。 */
 export function SafeModule(props: ModuleProps) {
   const engine = useEngine();
-  return <SafeWorkspace key={`${engine.vaultId}:${engine.endpoint.baseUrl}`} {...props} />;
+  return <SafeWorkspace key={engine.connectionGeneration} {...props} />;
 }
 
 function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps) {
   const engine = useEngine();
   const active = useCrossfadePaneActive();
-  const { status, refresh, locked, unlocked, setLastLock, lock, lockError, lockSession } = useSafeStatus();
+  const {
+    status,
+    refresh,
+    reread,
+    locked,
+    unlocked,
+    unlockGeneration,
+    awaitingStatus,
+    setLastLock,
+    lock,
+    lockSession,
+  } = useSafeStatus();
   const [error, setError] = useState<string | null>(null);
   const leaveSession = unlocked && status.data?.lockOnLeave ? status.data : null;
 
@@ -109,6 +120,7 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
     );
   const st = status.data;
   const session = { instanceId: st.instanceId, generation: st.generation };
+  const formKey = `${st.instanceId}:${unlockGeneration}`;
   const personal = unlocked && section !== "audit";
   const actions = (
     <>
@@ -135,26 +147,38 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
       <div className="hu-view-content safe-content">
         {!personal && <PageHead title="保险箱" actions={actions} />}
         <div className={personal ? "safe-workspace" : "hu-scroll hu-page-gutter"}>
+          {(lock?.phase === "read" || (awaitingStatus && !lock)) && (
+            <div role={status.error ? "alert" : "status"}>
+              {status.error ? "读取保险箱状态失败。" : (lock?.message ?? "正在核对保险箱状态…")}
+              <Button onClick={() => void reread()}>重新读取状态</Button>
+            </div>
+          )}
           {st.corrupt ? (
             <div role="alert" className="hu-callout danger">
               <p>{damagedSafeMessage(st)}</p>
             </div>
-          ) : !st.initialized ? (
-            <Setup onSetup={(password) => act("safe.setup", { password, session })} error={error} />
           ) : lock ? (
-            lockError ? (
+            lock.phase === "read" ? null : lock.phase === "rejected" ? (
               <>
-                <p role="alert">{lockError}</p>
+                <p role="alert">{lock.message}</p>
                 <Button onClick={() => void lockSession(lock.session, lock.leave)}>重试锁定</Button>
               </>
             ) : (
               <p role="status">正在锁定保险箱…</p>
             )
+          ) : !st.initialized ? (
+            <Setup
+              key={formKey}
+              awaitingStatus={awaitingStatus}
+              onSetup={(password) => act("safe.setup", { password, session })}
+              error={error}
+            />
           ) : section === "audit" ? (
             <Audit />
           ) : locked ? (
             <UnlockScreen
-              key={st.instanceId}
+              key={formKey}
+              awaitingStatus={awaitingStatus}
               onUnlock={(password) => act<{ ok: true }>("safe.unlock", { password, session })}
               error={error}
               cooldown={st.cooldownSeconds}
@@ -187,7 +211,15 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
   );
 }
 
-function Setup({ onSetup, error }: { onSetup(p: string): Promise<unknown>; error: string | null }) {
+function Setup({
+  onSetup,
+  error,
+  awaitingStatus,
+}: {
+  onSetup(p: string): Promise<unknown>;
+  error: string | null;
+  awaitingStatus: boolean;
+}) {
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [ok, setOk] = useState(false);
@@ -198,7 +230,7 @@ function Setup({ onSetup, error }: { onSetup(p: string): Promise<unknown>; error
   const short = [...pw].length < 10;
   const invalid = short && seen.first;
   const mismatch = seen.second && pw !== pw2;
-  const valid = !short && pw === pw2 && ok;
+  const valid = !awaitingStatus && !short && pw === pw2 && ok;
   return (
     <div className={`safe-auth ${controlMotion.fadeIn}`} data-testid="safe-setup">
       <div className="safe-lock-icon">
@@ -310,12 +342,14 @@ function AccountExample() {
 
 function UnlockScreen({
   onUnlock,
+  awaitingStatus,
   error,
   cooldown,
   statusTime,
   refreshStatus,
 }: {
   onUnlock(p: string): Promise<{ ok: true } | null>;
+  awaitingStatus: boolean;
   error: string | null;
   cooldown: number;
   statusTime: number;
@@ -327,6 +361,7 @@ function UnlockScreen({
   const [seconds, setSeconds] = useState(cooldown);
   const pending = useRef(false);
   const input = useRef<HTMLInputElement>(null);
+  const canSubmit = !awaitingStatus && !!pw && seconds === 0;
   useControlErrorMotion(input, unlocking ? null : error);
   useEffect(() => {
     if (!cooldown) {
@@ -358,7 +393,7 @@ function UnlockScreen({
         className="safe-auth-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (pending.current || !pw || seconds > 0) return;
+          if (pending.current || !canSubmit) return;
           pending.current = true;
           setUnlocking(true);
           void onUnlock(pw)
@@ -391,7 +426,7 @@ function UnlockScreen({
             {t.cooldown}（{seconds} 秒）
           </p>
         ) : null}
-        <Button type="submit" variant="primary" icon={UnlockIcon} disabled={!pw || seconds > 0} loading={unlocking}>
+        <Button type="submit" variant="primary" icon={UnlockIcon} disabled={!canSubmit} loading={unlocking}>
           {t.unlock}
         </Button>
       </form>

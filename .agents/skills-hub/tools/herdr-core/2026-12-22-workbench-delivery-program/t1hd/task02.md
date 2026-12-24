@@ -1,0 +1,3 @@
+# t1hd · W1 A05 手动锁定第二轮独立复审
+
+上一单已收。Windows 原 gpt-6.3-astra Standard high，31 GiB 可用，C/D 42/247 GiB，不占验证槽。核身份、topic、manifest、根 AGENTS、git status、dev-review、前端先按 zh-modern-web-guidance search / retrieve。不得派发、运行测试、修改代码文档或 Git。仅审查 D:/Document/code/huhu/temp/skills-hub/worktree/wt-integration 固定 7c5ec87fc..a9b99ddd4336aa48c5e1a9257b77fdc0a808abcb，按 A05 原票、../t1h1/task04.md 及 ../t1gy/report05.md F1；核对全部四文件、可达调用与断言。重点是全局调用时已锁页和未初设页的即时清敏、读取失败、事件先到提交、迟到旧回执、回读失败只读恢复、真实跨代与重复事件、认证失败保留输入及离场策略。区分已证实、尚可达反例与待实跑。按规格与规范两轴给放行结论。原子交 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1hd/report02.md，终端回告绝对路径。

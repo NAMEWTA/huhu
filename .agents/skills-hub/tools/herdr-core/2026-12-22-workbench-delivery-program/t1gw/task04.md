@@ -1,0 +1,7 @@
+# t1gw · A12 第三轮复审新增风险返修
+
+Windows 本机原 Codex gpt-6.3-astra Standard xhigh，现有会话与 wt-slot-1 独占写入，32 GiB RAM，C/D 42/247 GiB，NTFS 无 inode。先核身份、topic、manifest、根 AGENTS、git status、原票 12、dev-build、dev-debug、dev-tdd。D:/Document/code/huhu/temp/skills-hub/worktree/wt-slot-1 仍在 feat/a12-restricted-search-and-read-models，从 edd5c0005a8d228d578a8f0e3ef6fc1511e58ad6 接续。不得派发、切分支、合并、推送、改其他工作树。原五项固定反例复审已关闭。本单处理 ../t1hd/report01.md 新增 S1–S8。逐项先核实真实可达性和影响，用公共入口最小反例先红再修；不能复现给可复查反证，不机械接受。若发现同一既有故障已两次修复无效，暂停该项并报告 Lead，继续其他独立项。
+
+关键结果为任务 MCP 与最终发送按权威当前状态，命名步骤重放不能交旧排名，工具关闭时未交付读取立即拒绝，祖先目录边界在持久化前有效，完成确认及无操作不信旧图，混合回收与分类晚到按原身份保护，已建索引降级不能误报健康。严守 K01/K09/K10/K12，保留普通热读、真实路径、用户文件、原回执与副作用次数。禁加兼容或放宽权限，不能删除测试、改超时或扩大外发。
+
+沿 task03 范围增加 packages/kernel/src/dispatcher.ts、capabilities/health.ts、plugins/tasks/src/engine/dispatch.ts、task-batch.ts、task-recovery.ts、index.ts、apps/engine/test/external-plugins.test.ts 及直接对应定向单测；不得改 A13 的 kernel/server、workbench、UI、P06、WS、E2E 或业务文档。需要其他范围先回告。按变更族分小提交，每次先核暂存清单和 git diff --check，不要改既有历史。每次只跑一个定向单测文件，严格执行 task03 同一验证锁和资源复查。E2E、构建、重负载、全仓检查及性能禁跑。独立保留日志在主检出 temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/A12-r4/。交回 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1gw/report04.md，列实际差异、首败、命令、修复依据、各轮提交和未验、剩余边界及交 Lead 复验项，终端回告绝对路径。

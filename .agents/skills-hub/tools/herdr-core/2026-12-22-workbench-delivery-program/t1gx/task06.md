@@ -1,0 +1,5 @@
+# t1gx · A13 首页长流程实际点击失败
+
+Windows 原本机 gpt-6.3-astra Standard xhigh，先 git status --short --branch、身份、topic/manifest、根 AGENTS、dev-build、dev-debug、zh-modern-web-guidance search/retrieve。wt-slot-2 的 0e0c38558637539727ebe4f70f45d737e9fdc91f，范围仅 tests/e2e/shell.spec.ts 的 ACC-WB-06 从 2703 行起的单一场景与必要局部 helper。禁止再派发、运行任何验证、服务、截图、E2E 或构建，以及修改其它文件、切分支、合并或推送。产品如有回归须交 Lead，不得以改测试掩盖。
+
+Lead 已按本版 10/10 退出测试通过，t1hd/report10 静态通过。a13-r5-dashboard 的 9 项 Windows 隔离桌面 8 过，1 失败。读主检出 temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/a13-r5-dashboard/out.log 及对应 error-context.md。填写习惯后正常鼠标点击添加被右下角 info 消息拦截 30 秒。核对实际发出者、关闭入口、原有持久化及工作台行为，若是原流程中存在允许用户正常关闭或悬停暂停的通知，则在确认该消息后经实际入口处理，保留原有点击、勾选与回读，保留后续布局和插件断言，核对后续步骤是否仍与现有界面一致。不可强制点击、压制通知、盲关其他消息、改宽度避让、去除断言、改成按 Enter、延时、抬超时或跳过。若没有合理用户路径或不能判断则不要提交盲修，交回证据。不可对任意弹窗自动关闭。核实暂存清单与 git diff --check 后仅提交本单。仅写 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1gx/report06.md，简述依据、SHA、建议 Lead 复验方法和未验边界，回告路径后停。

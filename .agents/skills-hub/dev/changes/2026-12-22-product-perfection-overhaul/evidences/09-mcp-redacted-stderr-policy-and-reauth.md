@@ -34,3 +34,11 @@
 - **待 Lead 后续验收与统筹（未运行，不宣称已过）**：
   - Wave 1 组级门禁串行执行 6 份 MCP 相关 Playwright E2E spec（重点含 `mcp-aggregation.spec.ts` 的 UX14 SSH 停用撤销回读、P3 181 条虚拟目录滚动/键盘、A09 三页签/脱敏复制/配置变更重授回读，以及 `gateway-availability.spec.ts`、`gateway-package-boundaries.spec.ts`、`acceptance.spec.ts`、`u02-shell.spec.ts`、`ux-matrix.spec.ts`）。
   - `README.md:54` 与 `docs/mcp.md:4,116` 旧英文标签更新纳入 A24 文档同步。
+
+## 整合树停用来源复核
+
+`57dc4d911` 先撤销已停用来源，再等许可写入。启用保留精确授权检查。Windows 的 mcp-sources.test.ts 55/55，t1h1/report03 留存首败，t1gy/report05 静态复审通过。真实发布、重授与回收待整合树验证。
+### 2026-12-23 Windows 整合复验
+
+Lead 在 `feat/workbench-delivery-integration` 的 `a9b99ddd4336aa48c5e1a9257b77fdc0a808abcb` 上执行。仅本批文档另有变更。主检出 A 临时目录 `w1-repair-build-01` 对应 `pnpm --config.verify-deps-before-run=false build`，退出 0，含桌面打包前构建与样式核对，A/B/C 均 0。随后 `w1-f123-e2e-01` 通过共享验证槽、独立桌面运行 Playwright，单 worker 共 11 过，0 失败，0 跳过。筛选、命令和原始结果见总编排临时目录同名 JSON、本次 out.log 和 monitor.log。仅覆盖下列本票相关场景。
+- `tests/e2e/workflows/mcp-aggregation.spec.ts` 4/4。关闭发布和短检回收、停插件与切库无旧连接，P2 聚合和即时撤权，P3 来源页与真实资源，A09 三页签键盘导航、脱敏与配置变更重授。未替代真实外部 OAuth 环境。

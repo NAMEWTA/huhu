@@ -1,0 +1,3 @@
+# t1gy · W1 F1 / F2 修复独立 Diff 复审
+
+上轮已收。复用 high Codex gpt-6.3-astra Standard，Windows 可用物理内存 32 GiB、C/D 42/247 GiB，无验证名额。核对身份、topic、manifest、git status、根 AGENTS、dev-review，前端先 zh-modern-web-guidance search + retrieve。只读审查 `D:/Document/code/huhu/temp/skills-hub/worktree/wt-integration` 固定 `cfcd785d1..4dbcffb49` 两项提交，不含未提交内容。`../t1h1/task03.md` 前两项、你 `report03.md` F1/F2 及 A05、09 契约为依据。仅复核 Safe、MCP 及对应测试，不看未交回的 F3。验证锁定请求/事件与状态代次（含锁定切换、重复事件和失败路径）、启停在途、许可写失败、新旧授予，是否解决反例且保留功能。不得派发、测试、提交、改产品或任何文档。独立只写 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1gy/report05.md，分别给出结论、可达证据与待 Lead 实跑项，终端回告绝对路径。

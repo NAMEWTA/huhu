@@ -2251,6 +2251,73 @@ test.each(["tools", "content"] as const)(
   },
 );
 
+test.each(["success", "disable", "enable"])(
+  "disable revokes a sent stdio call before approval I/O and enable publishes only after approval (%s)",
+  async (failure) => {
+    const { f, source, send, settled, listeners, calls, release } = await heldSource("content");
+    const connection = f.runtime["connections"].get(source.sourceId)!;
+    const view = () => f.call("mcp.sources.get", { sourceId: source.sourceId });
+    const original = f.vault.files.write.bind(f.vault.files);
+    const toggle = async (previous: Source, enabled: boolean) => {
+      let resume!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        resume = resolve;
+      });
+      let waiting = false;
+      const write = vi.spyOn(f.vault.files, "write").mockImplementation(async (file, bytes, opts) => {
+        if (file === ".huhu/runtime/test/mcp-approvals.json") {
+          waiting = true;
+          await gate;
+          if (failure === (enabled ? "enable" : "disable")) throw errors.invalidInput("模拟许可写入失败");
+        }
+        return original(file, bytes, opts);
+      });
+      const revision = f.runtime.catalogRevision;
+      const change = f.call<Source>("mcp.sources.setEnabled", { ...sourceRef(previous), enabled });
+      try {
+        await expect.poll(() => waiting).toBe(true);
+        expect(await view()).toMatchObject({ source: { enabled, revision: previous.revision + 1 }, approved: false });
+        if (enabled) {
+          expect(f.runtime.catalogRevision).toBe(revision);
+          await expect(send("other")).rejects.toMatchObject({ details: { reason: "approval-required" } });
+        } else {
+          expect(connection.lifetime.aborted).toBe(true);
+          const denied = { code: "CAPABILITY_NOT_EXPOSED", details: { reason: "source-disabled" } };
+          await expect(settled).resolves.toMatchObject(denied);
+          await expect(send("other")).rejects.toMatchObject(denied);
+          expect(listeners()).toBe(0);
+        }
+        expect(calls()).toEqual(["echo"]);
+      } finally {
+        resume();
+        await change.finally(() => write.mockRestore());
+      }
+      return change;
+    };
+    try {
+      const disabled = await toggle(source, false);
+      expect(await view()).toMatchObject({ state: "disabled", approved: failure !== "disable" });
+      release();
+      const enabled =
+        failure === "disable"
+          ? await f.call<Source>("mcp.sources.setEnabled", { ...sourceRef(disabled), enabled: true })
+          : await toggle(disabled, true);
+      if (failure !== "success") {
+        expect(await view()).toMatchObject({ state: "approval-required", approved: false });
+        await expect(send("other")).rejects.toMatchObject({ details: { reason: "approval-required" } });
+        expect(calls()).toEqual(["echo"]);
+        await approve(f, enabled);
+      }
+      expect(await view()).toMatchObject({ approved: true });
+      expect(await send("other")).toMatchObject({ structuredContent: { value: "test" } });
+      expect(calls()).toEqual(["echo", "other"]);
+      expect(listeners()).toBe(0);
+    } finally {
+      release();
+    }
+  },
+);
+
 test("session abort after sending preserves the audit request ID without replay", async () => {
   const { f, source, lifetime, settled, listeners, calls, release } = await heldSource("content");
   lifetime.abort();

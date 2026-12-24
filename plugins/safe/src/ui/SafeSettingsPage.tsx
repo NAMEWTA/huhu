@@ -13,7 +13,7 @@ export function SafeSettingsPage({ onNavigate }: Pick<ModuleProps, "onNavigate">
 
 function SafeSettingsSession({ onNavigate }: Pick<ModuleProps, "onNavigate">) {
   const engine = useEngine();
-  const { status, refresh, locked, lock, lockError, lockSession } = useSafeStatus();
+  const { status, refresh, reread, locked, lock, lockSession } = useSafeStatus();
   const [error, setError] = useState<string | null>(null);
   async function act<T>(capability: string, input: Record<string, unknown>): Promise<T | null> {
     if (!status.data) return null;
@@ -33,9 +33,14 @@ function SafeSettingsSession({ onNavigate }: Pick<ModuleProps, "onNavigate">) {
   if (lock)
     return (
       <div data-testid="safe-settings">
-        {lockError ? (
+        {lock.phase === "read" ? (
+          <div role={status.error ? "alert" : "status"}>
+            {status.error ? "读取保险箱状态失败。" : lock.message}
+            <Button onClick={() => void reread()}>重新读取状态</Button>
+          </div>
+        ) : lock.phase === "rejected" ? (
           <>
-            <p role="alert">{lockError}</p>
+            <p role="alert">{lock.message}</p>
             <Button onClick={() => void lockSession(lock.session, lock.leave)}>重试锁定</Button>
           </>
         ) : (

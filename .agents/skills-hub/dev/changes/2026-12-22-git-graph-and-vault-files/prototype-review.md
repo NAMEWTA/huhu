@@ -4,7 +4,8 @@
 
 - 2026-12-22，B2 共 14 份资源存放在 [prototype/](prototype/)，SHA-256 为 `60eba7ee23bf905c95878a49f0a54a5000430a8b75bd9c0b4905ae5a4767ab30`。在根目录执行 `node .agents/skills/dev-prototype/scripts/fingerprint.mjs .agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/prototype --expect 60eba7ee23bf905c95878a49f0a54a5000430a8b75bd9c0b4905ae5a4767ab30`。交接须带整个目录。
 - [index.html](prototype/index.html)、[app.js](prototype/app.js) 负责外壳、演练选项和焦点，[studio.css](prototype/studio.css) 与 [theme.css](prototype/theme.css) 控制布局和 A 原型的主题变量。图标来自本库 Lucide React [选用节点](prototype/icons.js)。[匹配器](prototype/ignore.js) 为带本地封装的 ignore 7.0.14。标志和海岸样图从本库 `feature_2026-12-02-workbench-interaction-motion/prototype/assets` 复用为 [标志](prototype/huhu-mark-128.png)和[海岸](prototype/jungle-coast.jpg)。无用户照片或真实仓库数据。
-- **确认范围**。用户在阅读 B1 后明确认可交互方式，单独指出日期选择的图过于粗糙，指定 [sunrise-time-picker](../../../../skills/dev-ui-motion/assets/components/date-time/sunrise-time-picker/guide.md)。保留这次认可，B2 的时间图、读数反馈与快捷区细节另待查看。没有据此推定 A 整套原型、产品写入或实施已放行。
+- **本批放行**　2026-12-23 接续时，用户确认采用上述 B2 版本覆盖的体验，含时间图、读数与快捷区。B 的实施与验收依照总编排，冲突按 A 处理。
+- **B1 走查时的确认范围**。用户在阅读 B1 后明确认可交互方式，单独指出日期选择的图过于粗糙，指定 [sunrise-time-picker](../../../../skills/dev-ui-motion/assets/components/date-time/sunrise-time-picker/guide.md)。保留这次认可，B2 的时间图、读数反馈与快捷区细节另待查看。没有据此推定 A 整套原型、产品写入或实施已放行。
 - **B1 原件**。[旧版完整快照](source/prototype-B1.zip)只供追溯。解到空目录后对根目录运行同一指纹脚本，12 份资源的预期值为 `83d229a0e95f99b98f63eb4efd11921cab0d163d48a6440b973ce8d2dfb06606`，本次已实际解压复验。压缩文件本身 SHA-256 为 `1f34cc854859c5c057ecda39b5fcc3f67f4f40670baadf66567397b5e4174155`。
 
 ## B2 修订走查

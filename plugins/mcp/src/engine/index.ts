@@ -469,9 +469,12 @@ export function createMcpSourcePlugin(
           await store.change(context, (data) => {
             data.sources = data.sources.map((source) => (source.sourceId === input.sourceId ? next : source));
           });
-          await store.advanceApproval(context, previous, next).catch(() => undefined);
+          // Revoke immediately on disable. On enable, refresh the catalog only after checking the exact grant.
+          const advance = () => store.advanceApproval(context, previous, next).catch(() => undefined);
+          if (next.enabled) await advance();
           runtime.invalidate(input.sourceId);
           oauth.cancelSource(input.sourceId);
+          if (!next.enabled) await advance();
           emit(input.sourceId);
           return next;
         }),

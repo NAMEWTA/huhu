@@ -1,0 +1,5 @@
+# A01 E1 资产诊断 · 只读顾问
+
+t1hm Windows gpt-6.3-astra Standard max。先核 git status --short --branch、身份、topic、manifest、根 AGENTS、dev-debug、dev-benchmark。前端先按 zh-modern-web-guidance search/retrieve。禁止派发、产品及脚本修改、Git 修改、运行任何验证、安装、启动浏览器或构建。唯一交回 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1hm/report01.md。
+
+核对整合树 A01/A14 原票及 ../t1hc/report01、../t1hd/report04，主检出 D:/Document/code/huhu/temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/baselines/calibrated/ 下 e13/assets.mjs 和 e13-assets-d4/assets.mjs 的差异、各自 results/diagnostic/ 目录 04-53、04-54 与 04-58、04-59 开头时间的四份 assets 样本。其它样本在跑，不读。第一版 Desktop huhu-app 没有对应资源 timing，所有 CDP 响应体与构建相符；Web notes 有 1 条 unscoped Script 及 1 条未匹配 Resource Timing。Lead 在 d4 用限于桌面全缺失的严格 CDP 响应体逐字节比对并明确 RT 空值，两条桌面均过。Web 采用同源、本页 Worker、唯一网络请求和 RT 配对等，结果仍失败。观察显示同 frame、空 loader、唯一 Worker 和 RT 200、decoded 179、构建 179，疑似 awareness-heartbeat.worker 入口。请据源码、现有原件、构建和测量边界复核两个宿主，指出最可能未通过的具体判据、怎样在不捏造流量、不弱化覆盖、不清缓存重试挑样本的前提下最小化补测，怎样记录 Worker 本体与依赖。不要读取用户数据、打印路径/口令/正文。区分已证实、推断和要做的最小判别。仅写回执，回告绝对路径后停止。

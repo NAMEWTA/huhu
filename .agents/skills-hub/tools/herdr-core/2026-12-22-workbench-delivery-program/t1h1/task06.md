@@ -1,0 +1,5 @@
+# A01 E2 旁路 RSS 采样 · t1h1
+
+复用 gpt-6.3-astra Standard xhigh。task05 三文件和归存已核对，Lead 负责诊断实跑。先核 git status --short --branch、身份、topic、manifest、根 AGENTS 与 dev-benchmark。唯一写入范围为主检出 D:/Document/code/huhu/temp/skills-hub/dev/2026-12-22-workbench-delivery-program 下新增的 e2-rss-fast.py 和回执 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1h1/report06.md。不动 e2-rss.py、lead-run.py、任何产品/探针/旧原件或 Git。严禁运行程序、测试、验证、派发或联网。此次只静态核对，交回后由 Lead 选择启用。
+
+A01 导入旁路的原扫描太慢，约 169 ms 的实际导入只有 1 次完整扫描，见 ../t1hd/report03、同目录 rss-old04-window.txt 与主检出 temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/old04-ops/process-tree.ndjson 的 2123–2127 行。需要低扰动短窗 Windows 进程树采样。优先复用现有监控器、仓库代码或本机 psutil，按需最小适配系统原生计数器。保持 record(proc,logs) 调用、process-tree.ndjson 每行原格式及 worker PID + 创建时间筛窗，约 10–15 ms 周期，尽量减少单轮开销，记录实际间隔和扫描时长。只允许本次 Lead 私有独立桌面进程后代的 PID、PPID、创建时间、数值型工作集及私有字节，不读进程命令、内容、文件、标题。严禁提权和干预进程。避免父进程 PID 复用、漏采冒充零、异常丢失、未关句柄和重复计算进程。工作集共享页仍注明可能重复。提供单独离线复算入口或者复用原 summarize，给出检测缺样、失败阈值、Lead 单次包阶段命令及验证限制。若无需新代码告知现成方案。保持脚本小而可查。

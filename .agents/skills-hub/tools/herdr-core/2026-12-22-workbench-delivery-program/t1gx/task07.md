@@ -1,0 +1,5 @@
+# t1gx · A13 真实活跃终端越过四个保活槽
+
+原 Windows gpt-6.3-astra Standard xhigh，沿用 wt-slot-2 和分支，先 git status --short --branch、核身份、topic/manifest、根 AGENTS、dev-build、dev-verify、zh-modern-web-guidance search/retrieve。依据 A13 原票第二项。现有 keepalive-lru-settle.spec.ts 的四槽结算为 AppShell 夹具，真实桌面现有第五页仅验证非终端。需要另有实际连接证据，避免干扰现有断言。先核对有没有同样跨模块的既有测试，有完整覆盖则只回告运行清单。
+
+仅可写 tests/e2e/workflows/keepalive-terminals.spec.ts 和本任务回执。复用本仓 tests/e2e 的 helpers、homecli-terminal-canvas.spec.ts、ssh/lifecycle.spec.ts 与 keepalive-lru-settle.spec.ts 等现有模式，沿真实桌面工作台启用 SSH 与 HomeCLI，走本机临时 shell 及 startFakeSsh 回环的实际建立连接路径。切换到四个非终端页面，再开第五个，回原终端。至少测原终端实例、活动状态与真实原会话 ID，非终端槽满员、第五页操作后仍保持原连接，可交互。仅临时测试库和本机回环，不碰真实账号、凭据、终端或外部主机，完整 finally 回收。不模拟终端组件或能力，不改产品和原测试，不豁免失败。优先小而可读。禁止执行任何验证、派发、服务、截图、E2E、构建或改其他检出、切分支、合并、推送。核对暂存与 git diff --check 后提交。仅写 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1gx/report07.md，列 SHA 与场景名、复用依据、未验边界，回告绝对路径后停。

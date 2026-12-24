@@ -37,3 +37,7 @@
   - `plugins/ledger/test/derived-index.test.ts`：**8/8 通过**（确认 Q8-A 派生索引与 7 种存储故障通过）。
 - **待 Lead 在 Wave 1 组级门禁串行执行（未运行，不宣称已过）**：
   - `tests/e2e/workflows/ledger-ux10.spec.ts`（切知识库第 4 秒撤销、首页到期只删原流水、版本冲突保留新版本、取消切库续计并撤销、关窗立即删除），及真实桌面重启/Web 换键核验。
+
+### 整合实跑复核
+
+Lead 复核首轮 Windows 的 `wave1-e2e/a08-ledger.out.log`，`tests/e2e/workflows/ledger-ux10.spec.ts` 单 worker 7 过、0 失败、0 跳过。逐条覆盖即时筛选和独立 Web 下钻、第 4 秒跨页撤销、首页到期仅删原流水、外改冲突保留新版本、取消切库后继续倒计时并撤销、关窗删除、时区改变重算。原件未把重启及 Web 换键列为这七条的独立动作，不能据此推断通过。此为既有分波结果，终版仍需再验。

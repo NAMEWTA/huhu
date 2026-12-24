@@ -1,0 +1,3 @@
+# t1hd · A12 第三轮独立 Diff 审查
+
+Windows 本机 gpt-6.3-astra Standard high，32 GiB 可用、C/D 42/247 GiB，已预留本会话，无验证名额。核身份、topic、manifest、根 AGENTS、git status 和 dev-review。禁止派发、运行测试、改产品或 Git、写入其他文件。固定 D:/Document/code/huhu/temp/skills-hub/worktree/wt-slot-1，基线 a4a190e3e，增量 da184713c..edd5c0005a8d228d578a8f0e3ef6fc1511e58ad6。按 2026-12-22-product-perfection-overhaul/tasks/12、对应 spec 与 ../t1gw/task03.md、../t1gy/report02.md、../t1h0/report01.md 核实前两轮未过项和手动清理回归、第三轮新增风险。先读实际实现、调用方、测试再对照 ../t1gw/report03.md。区分真实可达反例、已关闭、仅理论、待实跑证据，含撤权及排名读前后身份、任务写入及删除、持久恢复、清理和版本一致性。按规格及项目规范分两轴给是否可合，说明具体文件位置、严重程度、条件与修复建议。前端如涉及先按 zh-modern-web-guidance 执行 search/retrieve。仅原子写 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1hd/report01.md，终端回告绝对路径。

@@ -1,0 +1,5 @@
+# A01 E2 editor · 独立复验
+
+t1hd 复用 GPT gpt-6.3-astra Standard high，上一单已收。先 git status --short --branch，核对身份、topic、manifest 和根 AGENTS。只读 dev-review、dev-benchmark、客户端 zh-modern-web-guidance search/retrieve。禁止改产品、脚本、文档或 Git，禁止运行验证、浏览器、性能、服务、构建和派发。唯一交回 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1hd/report05.md。
+
+请复核 A01 原票和主检出 D:/Document/code/huhu/temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/baselines/calibrated/e2-old07-driver 相对 e2-old06-driver 的三份改动、同级 e2/old07-editor-20261223T044847147Z-600cf95b/{report.json,events.ndjson}。结合 ../t1hf/report01.md、../t1h1/report05.md 和实际调用方，确认原窗失败、请求与保存到达层、未确认只读核实、20 键资格、诊断扰动、是否有探针漏洞。证据区分发生时间、IPC 收到时间，不打印正文、私有内容或凭据。指出怎样保留 89s 和保存原预算、在不阻断补刷不注入数据不自动重试写的前提下公平记录大库既有失败和热操作。若更合适接受旧版失败并对正式候选同样验，不要为了全绿扩大时限。无需写代码。写明未运行，回告绝对路径后停止。

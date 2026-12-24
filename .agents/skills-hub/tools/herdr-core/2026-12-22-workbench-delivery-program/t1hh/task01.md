@@ -1,0 +1,5 @@
+# W1 A05 第三轮前只读故障顾问 · t1hh
+
+在 Windows 主检出按根 AGENTS、topic.md、manifest.tsv 核对 git status --short --branch 和身份。gpt-6.3-astra Standard max，仅只读顾问，禁止派发、改产品、测试、脚本、Git 状态或清单，禁止跑验证、启动服务、联网访问凭据或截屏。唯一可写 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1hh/report01.md。遵循 dev-debug、dev-guardrails，涉及客户端先按 zh-modern-web-guidance search/retrieve。
+
+以 D:/Document/code/huhu/temp/skills-hub/worktree/wt-integration @ a9b99ddd4336aa48c5e1a9257b77fdc0a808abcb 为准，查 A05 票、规格、../t1h1/report03.md、../t1gy/report05.md、../t1h1/report04.md、../t1hd/report02.md。前两次为 4dbcffb49 清已锁解锁框和 a9b99ddd4 清初设及前读失败处理，58 单测过，Lead 现已在 w1-f123-e2e-01 实跑 Safe 5/5 也过，独立复审另有三种时序尚未实跑。请按真实调用方、权限、回执、实例及代次、远端与本地顺序，逐条确认或证伪三个反例。指出最可能根因、证据、最小改动范围、可判别单测和 E2E，特别是未知写入只按原身份核实，不可重发。保持首次锁定、重复锁定、无手动操作的同代跳过、密码变更和快速离场等现有能力。写简明可复核回执，标明未实测，交回后停止。

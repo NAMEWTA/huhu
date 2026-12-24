@@ -31,6 +31,21 @@
      - `tests/e2e/workflows/u04-notes.spec.ts`（U04）、`tests/e2e/workflows/viewers.spec.ts`（F01/F02/F04/F10）、`tests/e2e/workflows/archives-tabs.spec.ts`（E04/E05）、`tests/e2e/knowledge/editor-s3-parity.spec.ts`（B07）、`tests/e2e/knowledge/session-flush.spec.ts`（C06）
      - 共享编辑器样式变更发版前须经 Lead `pnpm build` + `pnpm check:ok-css` 校验。
 
-## 结论
+## 2026-12-23 补验
+
+Windows 独立桌面，整合树 `a4a190e3e`，单 worker。`tests/e2e/knowledge/i18n-zh-hans.spec.ts -g 'H03：'` 首跑 2 过、1 失败：切换英文后批注面板实际显示无批注时的选文提示，而测试仍找 `Add comment`。核对 `CommentsPanel.tsx` 和中英文 `messages.po` 后，`e4ea3132a` 改验中文空态 → 英文空态 → 中文空态，保留编辑器实例、语言落盘、未保存文本和源文件检查。`-g 'H03：设置即时切换'` 复验 1/1 通过。另 `workflows/u02-shell.spec.ts -g 'U02 工作台侧栏'` 首跑 1/1 通过。见主检出 `temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/w1-alignment-{01,02}/out.log`。档案引用跨票修正仍需排除类型模板，见 `t1gy/report03.md` F3。
+
+## 原实施分支结论
 
 A06 全部交付与两轮独立审查闭环（复审 `APPROVE`，上游 `open-knowledge` 零修改），已双亲合入 `feat/workbench-delivery-integration`（`c4f3040f7`），**验收通过**。
+
+## 整合树档案引用复核
+
+`7c5ec87fc` 限定可引用对象为记录目录及其内部内容。Windows resources.test.ts 隔离两个未用日期控件时，先复现模板误入（3 过、1 失败），后 4 过。隔离已经撤回。详见 t1h1/report03，待独立复审、原环境复测、重建后 E05 实测。
+- t1gy/report06 静态通过。另列同名嵌套附件、延迟候选与 Wiki 建议路径的验证边界，未作运行结论。
+
+- Lead 确认 `6bbeae09f`、`7c5ec87fc` 的共享候选、单测和 E05 修正归 A06/A10 跨票整合，整合索引单写入，未与实施分支并写。Windows 12:18 实跑 `pnpm --config.verify-deps-before-run=false exec vitest run packages/workbench/test/resources.test.ts` 4/4，失败、跳过均为 0，未隔离 UI 依赖。整合树 `7c5ec87fc`，仅另有 A05 四文件在修及未提交文档，见主检出 A 临时目录 `w1-f3-resources/out.log`。实际界面 E05 仍须重建后复验。
+### 2026-12-23 Windows 整合复验
+
+Lead 在 `feat/workbench-delivery-integration` 的 `a9b99ddd4336aa48c5e1a9257b77fdc0a808abcb` 上执行。仅本批文档另有变更。主检出 A 临时目录 `w1-repair-build-01` 对应 `pnpm --config.verify-deps-before-run=false build`，退出 0，含桌面打包前构建与样式核对，A/B/C 均 0。随后 `w1-f123-e2e-01` 通过共享验证槽、独立桌面运行 Playwright，单 worker 共 11 过，0 失败，0 跳过。筛选、命令和原始结果见总编排临时目录同名 JSON、本次 out.log 和 monitor.log。仅覆盖下列本票相关场景。
+- `tests/e2e/workflows/archives-tabs.spec.ts` 2/2。E05 核对档案附件与引用，U04 核对冲突不写、修正后改名保留记录、子目录与 Markdown 标签。仅覆盖此次候选筛选和档案关联回归。

@@ -1,0 +1,7 @@
+# t1gx · A13 第四轮返修
+
+继续 gpt-6.3-astra Standard xhigh，工作树 D:/Document/code/huhu/temp/skills-hub/worktree/wt-slot-2，唯一写入者，保留 feat/a13-ws-subscribe-first-and-keepalive，从 e230068aa658e0bbcab96e542def284c4819ec54 追加提交。先核对 git status --short --branch、topic.md、manifest.tsv、本会话身份。根 AGENTS、A13 原票、task03 全部约束、dev-build、dev-debug、dev-tdd 以及客户端先 zh-modern-web-guidance search/retrieve。已由顾问升级复核。完整阅读 ../t1gy/report07.md 与 ../t1hg/report01.md 并用源码核实。
+
+范围仅限 task03 已授权的 A13 文件与本轮顾问 B5、M1、M2 指向的 Web 草稿、笔记草稿桥接、首页 DashboardSession、首页实例、HabitsCard、必要同目录模块、对应单测与 tests/e2e/workflows/keepalive-lru-settle.spec.ts，允许加本票独立 Web 双页 spec，禁止改引擎契约、其他基础设施、A12 任一文件、其余测试和票据文档。不得删减已有验证。B5 真实两页共用存储和相同登录，A 的草稿不可因 B 后写导出空集或错删另一页。M2 区分同代未读取到、真实撤权或身份变化，前者保留未结写原稿及操作号和保护，未知写只按原键回查。M1 预览和取消不能清掉习惯输入与原添加键，失败重试覆盖幂等回读、离开保护和不同身份隔离，沿用现有存储与结算机制。按顾问建议写能区分修复前后的测试及 E2E，先复现再改。不能确认的边界如实标记。不能静态或运行排除的反例说明具体原因。
+
+RAM 32 GiB，C/D 42/247 GiB，NTFS inode 无指标。按 topic 和 task03 复查、重定向 TEMP/TMP，必须经共享 with-verify-slot.mjs 逐一执行 pnpm exec vitest run 单文件，锁冲突等待。禁止启动 E2E、构建、截图、全仓检查、性能和再派发，不切分支、不合并推送。格式、暂存、diff --check 核对后提交。测试原件放主检出 temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/A13-r4，唯一回执 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1gx/report04.md，原子写回提交、文件、复现首败、复验命令与各结果、Lead E2E 清单、限制与遗留，交回后停止。

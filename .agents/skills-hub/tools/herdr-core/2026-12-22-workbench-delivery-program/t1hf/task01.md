@@ -1,0 +1,5 @@
+# t1hf · A01 E2 长文两次未达，故障升级只读顾问
+
+Windows gpt-6.3-astra Standard max，RAM 32 GiB，C/D 42/247 GiB，仅本会话，无验证名额。核对身份、topic、manifest、git status、根 AGENTS、dev-benchmark/dev-debug 与前端 zh-modern-web-guidance search/retrieve。限制在 D:/Document/code/huhu 主检出 a00bde66f（产品等于 v0.0.23）。严禁派发、实跑、改产品、工具、脚本、样本、测试、Git、日志或配置。唯一写入 D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1hf/report01.md，原子交回，终端报告绝对路径。
+
+按 A 2026-12-22-product-perfection-overhaul 原票 01 与 spec 第三节、breakthrough 69–82、t1h1/report02、t1gy/report04、t1h3/report02 与实测原件排查。主检出 temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/baselines/calibrated/e2，固定 L3 10k 笔记/2k 任务同一 50,000B 长文，Windows 独立桌面无头 Web，Node 24.21。首轮 old03 树定位假设，workbench 42.54s，editor.open 169.58s 超时；第二轮 old04-editor-* 更换为应用真实路由直达，session/route/workbench 已确认，locate 89.01s 超时，notes.read 仅在超时前 4.7s 发出。两次均未到达按键和保存。新旧探针及各 events.ndjson/report.json 在上述目录及同级 old01-03-driver/。只读核实是入口、路由/定位、旧产品请求排队、事件循环、超时归因还是组合因素。分析如何可比地取得旧侧真实长文键入与回读，保留原失败和同规模窗口证据，核查下游标记、键入与保存是否可达，给最有依据的根因、具体代码位置和下一步最小可判别的方案及止损条件。不能仅延时、减库、模拟成功、泄漏本机数据或更改产品。

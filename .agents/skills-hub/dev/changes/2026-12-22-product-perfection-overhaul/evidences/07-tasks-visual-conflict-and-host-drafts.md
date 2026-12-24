@@ -31,6 +31,13 @@
      - `tests/e2e/workflows/tasks-conflict-drafts.spec.ts`（新增 3 条：桌面新建留稿确认单次建单与 Enter 防误提、并发逐字段可视化冲突对比/复制/取消/重提、Web 断线留稿切身份不可见与原键回查）
      - `tests/e2e/workflows/alignment-workbench.spec.ts`（组合 02）、`tests/e2e/workflows/h5-navigation.spec.ts`（T2 / U16）、`tests/e2e/workflows/tasks-layout.spec.ts`（U05）
 
-## 结论
+## 2026-12-23 补验
+
+Windows 独立桌面，`a4a190e3e`，单 worker。原始制品在主检出 `temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/w1-alignment-{01,02}/`，首跑全部 11 项 9 过 2 失败，复跑只选两项失败场景 2/2 通过。知识库和壳层部分见 [A06](06-notes-inline-find-plaintext-and-editor-fixes.md)。本票覆盖：
+
+- `tests/e2e/workflows/alignment-workbench.spec.ts -g '组合 02'` 两项均过（窄屏跨端、断线回放及撤权拒写；自定义档案与原件读回）。`tasks-layout.spec.ts -g 'U05 中文长标题|U05 详细新建|T2 详情正文'` 3/3 通过，含失焦保存。
+- `h5-navigation.spec.ts -g 'U16 网页任务|T2 会话失效'` U16 通过，T2 120 秒超时，失败快照已回到任务列表。既有任务关闭详情即受控保存，不能靠等待“继续编辑”制造未提交状态。`e4ea3132a` 改为核对编辑中且正文仍聚焦时由外部注销会话。T2 复跑通过，另一 Key 不见原稿、原 Key 未确认前是初始正文，显式恢复后屏幕正文更新，桌面读取仍是原版本和原正文。无产品改动，A13 合入后需核对会话处理变化。
+
+## 原实施分支结论
 
 A07 全部交付、顾问升级与四轮独立审查闭环（终审 `APPROVE`），已双亲合入 `feat/workbench-delivery-integration`（`3c7e6e2ea`），**验收通过**。

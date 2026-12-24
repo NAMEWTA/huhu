@@ -1,0 +1,7 @@
+# t1hc · A01 E1/E3 实跑诊断和只读审查后的校准
+
+Windows，Codex gpt-6.3-astra Standard xhigh，主检出 D:/Document/code/huhu（main @ a00bde66f 产品等于 81ed9dc1d，协作文档有其他改动，勿动）。核对身份、git status、../topic.md、../manifest.tsv、根 AGENTS、dev-benchmark、涉及前端先 zh-modern-web-guidance search/retrieve。RAM 可用 32 GiB，C/D 42/247 GiB，已预留本会话，无验证名额，不得派发。禁止运行浏览器、性能、单测、安装、开发服务器、构建、改任何产品、跟踪文件或已有记录，不切分支或提交。
+
+按 `../t1h3/task01.md` 和 `../t1h3/report01.md` 原范围，只在主检出 `temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/baselines/calibrated/e13/` 修改九个 .mjs 探针脚本（Lead 已将本轮原驱动留证在同级 e13-d1-driver/）。不碰 e2、results、scratch、他人文件、产品或配置。完整读 `../t1gz/report05.md`，复核 A01 tasks/01、breakthrough 69–82、spec 第三节、14 原票。旧侧 L1 Desktop diagnostic / cold / all 第一次实跑在 `results/diagnostic/2026-12-23T03-47-51-872Z-cold-desktop-787a8788-a723-4277-901c-902bfeef911a/result.json`：首启成功但 cleanup unexpected / cleanupErrors=[]，后一条 not-started。实际 Electron 已退出，留下 scratch 由 Lead 核实回收，勿接触。查 Playwright 真实实现，尤其 close 后 app.process() 可用性，先留可核实进程句柄、界定错误、清理/终止仅本次进程和隔离临时目录，不放宽失败判定。E2 发现老侧 L3 大库编辑器经树定位超时，注意 E1 真实入口正确（不要改变到达契约）。
+
+修正 review05 各项实质误判：六起止点独立/上界、输入末尾精确匹配、登录前后资产资源/trace 桶、INP 被删失轮次与分母、交互真实命中、六态证据和请求完成、超时/清理/覆盖不足、100Hz 仅为设备观测、root 身份等；无法证明的测量不补造，明确未验。保留每次原始样本，避免记录密钥/URL 参数，禁止改宿主显示与设置。保持 CLI 可复测。Lead 执行本地独占复验。仅额外交 `D:/Document/code/huhu/.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/t1hc/report01.md` 原子回执，列修正、根因依据、尚未实跑与限制、命令建议，终端回告绝对路径。
