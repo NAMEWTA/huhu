@@ -8,7 +8,7 @@ import {
   type WebSessionPrincipal,
 } from "@huhu/kernel";
 import { z } from "zod";
-import { attachmentName, attachmentSize } from "./draft-attachments.js";
+import { attachmentName, attachmentSize } from "../shared/draft-attachment-schema.js";
 import { uuid } from "./draft-content.js";
 import type { MailDrafts } from "./drafts.js";
 

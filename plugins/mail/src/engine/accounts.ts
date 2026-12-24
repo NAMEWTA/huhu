@@ -8,12 +8,11 @@ import {
   isInbox,
   isSelectable,
   mailAccountDefinitionSchema,
-  mailFolderSchema,
   parseAccountSettings,
   type MailAccountDefinition,
   type MailAccountSettings,
-  type MailFolder,
 } from "./account-definition.js";
+import { mailFolderSchema, type MailFolder } from "../shared/mail-folder-visibility.js";
 import { AccountRemovals } from "./account-removals.js";
 import { MailAccountError, type MailDiscoveryRequest, type MailFolderDiscovery } from "./discovery.js";
 import { GmailHistoryError, readGmailHistory, type GmailHistoryInput } from "./gmail-history.js";

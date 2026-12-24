@@ -10,7 +10,8 @@ import {
 import { Button, Disclosure } from "@huhu/ui/controls";
 import { CapabilityError, host, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
-import type { MailAccountSettings, MailFolder } from "../engine/account-definition.js";
+import type { MailAccountSettings } from "../engine/account-definition.js";
+import type { MailFolder } from "../shared/mail-folder-visibility.js";
 import { mailPreset, mailProviderSchema, type MailEndpoint, type MailProvider } from "../shared/presets.js";
 import type { MailAccount } from "./mail-types.js";
 import { MailOAuthControls } from "./MailOAuthControls.js";

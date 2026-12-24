@@ -1,6 +1,6 @@
 import { isIP } from "node:net";
 import { z } from "zod";
-import { isSelectable } from "../shared/mail-folder-visibility.js";
+import { isSelectable, mailFolderSchema } from "../shared/mail-folder-visibility.js";
 import { mailPreset, mailProviderSchema } from "../shared/presets.js";
 export { isSelectable } from "../shared/mail-folder-visibility.js";
 
@@ -31,15 +31,6 @@ export const accountSettingsSchema = z
   .refine(({ smtpEnabled, smtp }) => !smtpEnabled || smtp.host !== "", { path: ["smtp", "host"] });
 
 export type MailAccountSettings = z.input<typeof accountSettingsSchema>;
-
-export const mailFolderSchema = z.strictObject({
-  path: z.string().min(1),
-  name: z.string(),
-  delimiter: z.string().nullable(),
-  specialUse: z.string().nullable(),
-  flags: z.array(z.string()),
-});
-export type MailFolder = z.infer<typeof mailFolderSchema>;
 
 export const isInbox = (path: string) => path.toUpperCase() === "INBOX";
 
