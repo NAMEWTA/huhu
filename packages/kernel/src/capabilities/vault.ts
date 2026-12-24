@@ -399,6 +399,10 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
           limit: i.limit,
           ...(i.kind ? { kind: i.kind } : {}),
           ...(guard && {
+            // Isolate the reusable scoring corpus by principal and policy
+            // description. Neither digest substitutes for the live allow check.
+            scopeKey: JSON.stringify([c.caller, guard.policyStamp]),
+            policyStamp: guard.stamp,
             allow: (path: string) => {
               const identity = check(guard, path);
               identities.set(path, identity);
