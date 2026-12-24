@@ -193,3 +193,40 @@ it("a late rejection of Back cannot roll back a newer genuinely admitted module"
     stop();
   }
 });
+
+it("a real section selection supersedes a waiting Back before its delayed admission commits", async () => {
+  window.history.replaceState({ huhuPosition: 2 }, "", "/settings/appearance");
+  const ui = createUiStore({ activeModule: "settings" });
+  const navigation = createBrowserNavigation(ui, window);
+  const stop = navigation.start();
+  let finish!: () => void;
+  let committed: boolean | undefined;
+  const off = registerPageAdmission(
+    ui,
+    (change) =>
+      new Promise<boolean>((resolve) => {
+        finish = () => {
+          committed = change.commit();
+          resolve(committed);
+        };
+      }),
+  );
+  const go = vi.spyOn(window.history, "go").mockImplementation(() => {});
+  try {
+    window.history.replaceState({ huhuPosition: 1 }, "", "/home");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(finish).toBeTypeOf("function");
+    ui.getState().setSection("settings", "shortcuts");
+    expect(ui.getState().activeModule).toBe("settings");
+    expect(window.location.pathname).toBe("/settings/shortcuts");
+    finish();
+    await vi.waitFor(() => expect(committed).toBe(false));
+    expect(ui.getState().activeModule).toBe("settings");
+    expect(ui.getState().sections.settings).toBe("shortcuts");
+    expect(window.location.pathname).toBe("/settings/shortcuts");
+    expect(go).not.toHaveBeenCalled();
+  } finally {
+    off();
+    stop();
+  }
+});
