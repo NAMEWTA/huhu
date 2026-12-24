@@ -106,16 +106,25 @@ async function mountLogout(withEditor = true) {
   const host = document.body.appendChild(document.createElement("div"));
   host.id = "root";
   const root = createRoot(host);
-  onTestFinished(() => {
-    currentNote = undefined;
-    act(() => root.unmount());
-    host.remove();
-    localStorage.clear();
-    sessionStorage.clear();
-    delete (Element.prototype as { animate?: unknown }).animate;
-    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
+  const exported = vi.fn((_object: Blob | MediaSource) => "blob:test");
+  const revoked = vi.fn();
+  onTestFinished(async () => {
+    try {
+      currentNote = undefined;
+      act(() => root.unmount());
+      // The real download intentionally revokes its URL later. Keep the jsdom
+      // fixture installed until that actual cleanup occurs, even after unmount.
+      await vi.waitFor(() => expect(revoked).toHaveBeenCalledTimes(exported.mock.calls.length), { timeout: 2_000 });
+      for (const result of exported.mock.results) expect(revoked).toHaveBeenCalledWith(result.value);
+    } finally {
+      host.remove();
+      localStorage.clear();
+      sessionStorage.clear();
+      delete (Element.prototype as { animate?: unknown }).animate;
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
   });
   let release!: (r: Response) => void;
   const response = new Promise<Response>((r) => {
@@ -147,9 +156,8 @@ async function mountLogout(withEditor = true) {
     return new Response(null, { status: 401 });
   });
   const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-  const exported = vi.fn((_object: Blob | MediaSource) => "blob:test");
   const TestURL = class extends URL {};
-  Object.assign(TestURL, { createObjectURL: exported, revokeObjectURL: vi.fn() });
+  Object.assign(TestURL, { createObjectURL: exported, revokeObjectURL: revoked });
   vi.stubGlobal("URL", TestURL);
   last = "first";
   await act(async () => root.render(<BrowserRoot initial={Promise.resolve(endpoint)} />));
