@@ -148,7 +148,9 @@ function EngineSession({
     let refreshes = new AbortController();
     let first = true;
     const publish = (event: HuhuEvent) => {
-      for (const listener of [...listeners]) listener(event);
+      // A pane mounted by a listener starts with the next event.
+      const current = Array.from(listeners);
+      for (const listener of current) listener(event);
     };
     const refresh = () => {
       if (lifetime?.aborted) return;

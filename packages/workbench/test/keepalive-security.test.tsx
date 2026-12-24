@@ -29,12 +29,12 @@ let endpoint: EngineEndpoint;
 let note: string;
 let tasks: number;
 let locked: boolean;
-let socket: Socket;
 let seq: number;
 class Socket {
+  static current: Socket;
   onmessage?: (message: { data: string }) => void;
   constructor() {
-    socket = this;
+    Socket.current = this;
     seq = 0;
   }
   close() {}
@@ -84,7 +84,7 @@ const render = async () => {
   );
   await act(tick);
   await act(async () => {
-    socket.emit("hello");
+    Socket.current.emit("hello");
     await tick();
   });
 };
@@ -128,14 +128,14 @@ beforeEach(async () => {
     const watermark = seq;
     if (capability === "notes.create" || capability === "notes.save") {
       note = capability === "notes.create" ? "新增正文" : "编辑正文";
-      socket.emit("vault.fileChanged", {
+      Socket.current.emit("vault.fileChanged", {
         path: "Notes/demo.md",
         change: capability === "notes.create" ? "created" : "modified",
       });
     }
     if (capability === "tasks.complete") {
       tasks--;
-      socket.emit("task.statusChanged", { taskId: "test", from: "open", to: "done" });
+      Socket.current.emit("task.statusChanged", { taskId: "test", from: "open", to: "done" });
     }
     const data =
       capability === "safe.status" ? (locked ? "已锁定" : "保险箱明文") : capability === "tasks.list" ? tasks : note;
@@ -184,7 +184,7 @@ test("Safe 离页直接卸载，锁定同时销毁旧视图与缓存", async () 
   const key = queryKey("demo", "safe.entries.list");
   cache.setQueryData(key, "保险箱明文");
   locked = true;
-  act(() => socket.emit("safe.locked"));
+  act(() => Socket.current.emit("safe.locked"));
   expect(old.isConnected).toBe(false);
   expect(host.textContent).not.toContain("保险箱明文");
   expect(cache.getQueryData(key)).toBeUndefined();
@@ -209,7 +209,7 @@ test.each(["resync", "knowledge.policyChanged", "logout", "identity", "vault"])(
         host: { kind: "browser", sessionId: "two", draftScopeId: "two", generation: "2" },
       };
       await render();
-    } else act(() => socket.emit(kind));
+    } else act(() => Socket.current.emit(kind));
     expect(previous.isConnected).toBe(false);
     expect(host.textContent).not.toContain("受限正文");
     expect(oldCache.getQueryData(queryKey("demo", "notes.read"))).toBeUndefined();

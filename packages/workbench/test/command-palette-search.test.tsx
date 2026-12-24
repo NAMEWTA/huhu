@@ -252,7 +252,22 @@ test("扩展命令重挂后按当前可见清单排序，坏记录和路径不�
   );
   const client = { vaultId: "a", call } as unknown as EngineClient;
   const recent = "huhu.palette.recents";
-  localStorage.setItem(recent, JSON.stringify([null, "res:secret.md", "mod:mail", "mod:mail", "cmd:../x", "ext::bad"]));
+  localStorage.setItem(
+    recent,
+    JSON.stringify([
+      null,
+      "res:secret.md",
+      "mod:mail",
+      "mod:mail",
+      "cmd:../x",
+      "cmd:a\\b",
+      "cmd:a\0b",
+      "cmd:a\u001fb",
+      "cmd:a\u007fb",
+      "ext::bad",
+      "cmd:归档",
+    ]),
+  );
   registry.setEnabledPlugins(["sample"]);
   await mount(client);
   await modK();
@@ -260,7 +275,7 @@ test("扩展命令重挂后按当前可见清单排序，坏记录和路径不�
   const rows = Array.from(host.querySelectorAll<HTMLButtonElement>('[data-testid="palette-item"]'));
   await act(async () => rows.find((el) => el.querySelector("strong")?.textContent === "样例命令")!.click());
   expect(call.mock.calls.filter(([name]) => name === "plugins.commands.run")).toHaveLength(1);
-  expect(JSON.parse(localStorage.getItem(recent)!)).toEqual(["ext:sample:clip", "mod:mail"]);
+  expect(JSON.parse(localStorage.getItem(recent)!)).toEqual(["ext:sample:clip", "mod:mail", "cmd:归档"]);
   await act(async () => root.render(null));
   await mount(client);
   await modK();

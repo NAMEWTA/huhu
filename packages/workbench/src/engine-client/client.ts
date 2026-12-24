@@ -96,7 +96,9 @@ export class EngineClient {
     };
   }
   reconcileSnapshot(hello?: EventCursor) {
-    for (const check of [...this.snapshots]) check(hello);
+    // Subscription changes during a check apply to the next watermark.
+    const current = Array.from(this.snapshots);
+    for (const check of current) check(hello);
   }
 
   constructor(

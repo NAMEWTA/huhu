@@ -50,11 +50,18 @@ const groupOf = (kind: string): { label: string; rank: number } => {
 };
 
 const RECENTS_KEY = "huhu.palette.recents";
+function invalidRecentId(id: string) {
+  for (const ch of id) {
+    const code = ch.charCodeAt(0);
+    if (code < 0x20 || code === 0x7f || ch === "/" || ch === "\\") return true;
+  }
+  return false;
+}
 function normalizeRecents(value: unknown) {
   if (!Array.isArray(value)) return [];
   const valid = new Set<string>();
   for (const id of value) {
-    if (typeof id !== "string" || /[\\/\x00-\x1f\x7f]/.test(id)) continue;
+    if (typeof id !== "string" || invalidRecentId(id)) continue;
     const parts = id.split(":");
     if (
       parts.length !== (parts[0] === "ext" ? 3 : 2) ||

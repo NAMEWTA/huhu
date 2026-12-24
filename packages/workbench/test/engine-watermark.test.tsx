@@ -244,6 +244,17 @@ test("无效时区显式唤醒补读、心跳不轮询，时区切换恢复后�
   expect(element.textContent).toBe(zone);
 });
 
+test("核对水印期间新登记的读取者从下一次通知开始", () => {
+  const client = new EngineClient(endpoint);
+  const late = vi.fn();
+  client.onSnapshot(() => client.onSnapshot(late));
+  client.reconcileSnapshot({ epoch: "a", seq: 4 });
+  expect(late).not.toHaveBeenCalled();
+  const next = { epoch: "a", seq: 5 };
+  client.reconcileSnapshot(next);
+  expect(late.mock.calls).toEqual([[next]]);
+});
+
 test("同水印首连及健康焦点不重读，一个客户端共享外观缓存", async () => {
   const socket = await start();
   await emit(socket, "hello");

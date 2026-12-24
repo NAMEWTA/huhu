@@ -39,7 +39,7 @@ vi.mock("../../../plugins/tasks/src/ui/compact.js", async (importOriginal) => ({
 
 let ui: ReturnType<typeof createUiStore>, root: ReturnType<typeof createRoot>, host: HTMLDivElement;
 let registry: ContributionRegistry, client: EngineClient;
-let socket: Socket, seq: number;
+let seq: number;
 let respond: (name: string) => unknown;
 let writes: string[];
 let verify: () => Promise<"same" | "changed" | "offline">;
@@ -53,11 +53,12 @@ let durable: boolean;
 let unbind: () => void;
 let inputs: unknown[];
 class Socket {
+  static current: Socket;
   onmessage?: (m: { data: string }) => void;
   onclose?: () => void;
   onopen?: () => void;
   constructor(readonly url: string) {
-    socket = this;
+    Socket.current = this;
   }
   send(type: string, reason?: string) {
     this.onmessage?.({
@@ -150,7 +151,7 @@ async function mount(home: ModuleContribution["component"] = Plain) {
     ),
   );
   await tick();
-  await act(async () => socket.send("hello"));
+  await act(async () => Socket.current.send("hello"));
   await tick();
 }
 beforeEach(() => {
@@ -287,7 +288,7 @@ test.each(["section", "module", "lock"])("真实密码设置 %s 同步销毁表�
   await act(async () => {
     if (mode === "section") ui.getState().setSection("settings", "general");
     else if (mode === "module") void ui.getState().openModule("home");
-    else socket.send("safe.locked");
+    else Socket.current.send("safe.locked");
   });
   expect(old.every((field) => !field.isConnected)).toBe(true);
   expect(portal.isConnected).toBe(false);
@@ -296,7 +297,7 @@ test.each(["section", "module", "lock"])("真实密码设置 %s 同步销毁表�
   await act(async () => {
     if (mode === "section") ui.getState().setSection("settings", "safe");
     else if (mode === "module") void ui.getState().openModule("settings");
-    else socket.send("safe.unlocked");
+    else Socket.current.send("safe.unlocked");
   });
   await tick();
   await tick();
@@ -546,7 +547,7 @@ test("等待结算期间撤权，旧保存返回后不执行后续操作或导�
   await mount(Draft);
   for (const id of ["one", "two", "three", "next"]) await visit(id);
   await click(button("保存并释放home"));
-  await act(async () => socket.send("knowledge.policyChanged"));
+  await act(async () => Socket.current.send("knowledge.policyChanged"));
   await act(async () => finish(true));
   await tick();
   expect(second).not.toHaveBeenCalled();
@@ -682,7 +683,7 @@ test.each(["newer", "revoked", "block"])("习惯添加悬而未决时不允许�
     expect(habitField().value).toBe("散步");
   }
   if (mode === "revoked") {
-    await act(async () => socket.send("knowledge.policyChanged"));
+    await act(async () => Socket.current.send("knowledge.policyChanged"));
     await tick();
     expect(habitField().value).toBe("");
   }
@@ -723,7 +724,7 @@ test.each(["toggle", "delete", "revoke"])("习惯勾选或撤销窗口期间仍�
   const row = host.querySelector<HTMLElement>('[data-testid="habit-row"]')!;
   await click(row.querySelector<HTMLElement>(mode === "toggle" ? "input" : "button")!);
   if (mode === "revoke") {
-    await act(async () => socket.send("knowledge.policyChanged"));
+    await act(async () => Socket.current.send("knowledge.policyChanged"));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5100);
     });
@@ -838,13 +839,13 @@ test.each([
     });
   const old = host.querySelector("output")!;
   await act(async () => {
-    socket.close();
+    Socket.current.close();
     await vi.advanceTimersByTimeAsync(1200);
-    socket.onopen?.();
-    socket.send("resync", "history-gap");
+    Socket.current.onopen?.();
+    Socket.current.send("resync", "history-gap");
   });
-  expect(new URL(socket.url).searchParams.get("lastSeq")).toBe("0");
-  expect(new URL(socket.url).searchParams.get("epoch")).toBe("a");
+  expect(new URL(Socket.current.url).searchParams.get("lastSeq")).toBe("0");
+  expect(new URL(Socket.current.url).searchParams.get("epoch")).toBe("a");
   expect(old.isConnected).toBe(false);
   expect(privateNode.isConnected).toBe(false);
   expect(cache.getQueryData(restricted)).toBeUndefined();
@@ -852,7 +853,7 @@ test.each([
   expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
   if (mode === "again") {
     const stale = allow;
-    await act(async () => socket.send("resync", "history-gap"));
+    await act(async () => Socket.current.send("resync", "history-gap"));
     await act(async () => stale("same"));
     expect(host.textContent).not.toContain(key);
   }
@@ -866,7 +867,7 @@ test.each([
   if (mode === "otherVault") view.vaultId = "other";
   if (mode === "readOnly") view.writable = false;
   if (mode === "conflict") view.board = { ...board, revision: "new" };
-  if (mode === "revoked") await act(async () => socket.send("knowledge.policyChanged"));
+  if (mode === "revoked") await act(async () => Socket.current.send("knowledge.policyChanged"));
   await act(async () => {
     complete(view);
     allow(mode === "changed" ? "changed" : mode === "offline" ? "offline" : "same");
@@ -886,7 +887,7 @@ test.each([
     expect(host.textContent).not.toContain(key);
     expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
     expect(writes).toHaveLength(mode === "accepted" ? 1 : 0);
-    if (mode === "fallbackPolicy") await act(async () => socket.send("knowledge.policyChanged"));
+    if (mode === "fallbackPolicy") await act(async () => Socket.current.send("knowledge.policyChanged"));
     proofSeq = undefined;
     view.source = "stored";
     view.writable = true;
@@ -1015,10 +1016,10 @@ test.each(["draft", "operation"])("完整首页未读到原件时拒绝离开，
     return "same";
   };
   await act(async () => {
-    socket.close();
+    Socket.current.close();
     await vi.advanceTimersByTimeAsync(1200);
-    socket.onopen?.();
-    socket.send("resync", "history-gap");
+    Socket.current.onopen?.();
+    Socket.current.send("resync", "history-gap");
   });
   await tick();
   expect(checkbox()).toBeNull();
@@ -1080,9 +1081,9 @@ test("真实看板在 Web online 和断线恢复保留草稿，未知结果核�
   });
   expect(controller.notice?.action).toBe("verify");
   await act(async () => {
-    socket.close();
+    Socket.current.close();
     await vi.advanceTimersByTimeAsync(1000);
-    socket.onopen?.();
+    Socket.current.onopen?.();
   });
   await tick();
   expect(controller.notice?.action).toBe("verify");
@@ -1115,7 +1116,7 @@ test.each(["open", "closing", "closed"])("搜索 %s 期间撤权，输入、受�
         await vi.advanceTimersByTimeAsync(1000);
       });
   }
-  await act(async () => socket.send("resync"));
+  await act(async () => Socket.current.send("resync"));
   expect(input.isConnected).toBe(false);
   expect(document.body.textContent).not.toContain("受限标题");
   expect(JSON.stringify(localStorage)).not.toContain("private.md");
