@@ -790,27 +790,46 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     toolSpace?.revision,
     checkoutRoot ?? toolSpace?.root,
   ];
-  const directoryKey = JSON.stringify([...directoryScope, hosts.data?.core?.id]);
+  const graphCoreId = hosts.data?.core?.id;
+  const directoryKey = JSON.stringify([...directoryScope, graphCoreId]);
   // 本机记录来自目录。Core 信息晚到时重新核对来源，仍从同一目录恢复浏览位置。
   const localHistoryKey = JSON.stringify(directoryScope);
-  const [graphScope, setGraphScope] = useState<{ key: string; review: boolean; trigger: HTMLButtonElement }>();
+  // Distinguish the user's open intent from a read's fully identified source.
+  // Only an unknown local Core becoming known can preserve that intent.
+  const graphIntentKey = JSON.stringify([localHistoryKey, toolSpace?.root, toolKey]);
+  const [graphScope, setGraphScope] = useState<{
+    intentKey: string;
+    coreId: string | undefined;
+    review: boolean;
+    trigger: HTMLButtonElement;
+  }>();
   const graphReturn = useRef<typeof graphScope>(undefined);
-  const graphKey = JSON.stringify([directoryKey, toolKey]);
+  const graphKey = JSON.stringify([graphIntentKey, graphCoreId]);
+  const adoptingLocalCore =
+    !remote && !!graphScope && graphScope.coreId === undefined && graphCoreId !== undefined && hosts.isSuccess;
   const graphShown =
     !!graphScope &&
-    graphScope.key === graphKey &&
+    graphScope.intentKey === graphIntentKey &&
+    (graphScope.coreId === graphCoreId || adoptingLocalCore) &&
     !(remote ? remoteSpaces.isError : spaces.isError) &&
     !sessionPage &&
     (graphScope.review ? showReview : aux === "changes") &&
     !checkoutUnavailable &&
     spaceCanLaunch(toolSpace);
-  const graphMemoryKey = JSON.stringify([directoryKey, checkoutListing.data?.repository, graphScope?.review]);
+  // A newly known source gets its own graph and selection; no unknown-source
+  // result is transferred. The keyed graph aborts its old reads on unmount.
+  const graphMemoryKey = JSON.stringify([
+    directoryKey,
+    toolSpace?.root,
+    checkoutListing.data?.repository,
+    graphScope?.review,
+  ]);
   const graphSelection = workspaceChangeBrowsing[graphMemoryKey]?.graph;
   const overlay = bodyWidth > 0 && bodyWidth < 600;
   const maxInspector = Math.min(560, Math.max(220, bodyWidth - inspectorGutter - 320));
   const inspector = overlay ? Math.min(bodyWidth, inspectorWidth) : Math.min(maxInspector, inspectorWidth);
   function openGraph(trigger: HTMLButtonElement, review: boolean) {
-    setGraphScope({ key: graphKey, review, trigger });
+    setGraphScope({ intentKey: graphIntentKey, coreId: graphCoreId, review, trigger });
   }
   const graphConnected = remote ? remoteOnline : !core.isError && core.data?.state === "connected";
   const graphMachineState = graphConnected
@@ -820,13 +839,23 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       : "disconnected";
   useLayoutEffect(() => {
     if (graphScope && !graphShown) setGraphScope(undefined);
+    else if (graphScope && adoptingLocalCore)
+      // Latch the first identified Core; subsequent replacement/loss is not
+      // an unknown-to-known transition and cannot carry this intent forward.
+      setGraphScope((current) => (current === graphScope ? { ...current, coreId: graphCoreId } : current));
     // Return focus as soon as the inspector is unhidden. A later frame could dismiss a newly opened pane menu.
     const pending = graphReturn.current;
     graphReturn.current = undefined;
-    if (!graphScope && workspaceActive && pending?.key === graphKey && pending.trigger.isConnected) {
+    if (
+      !graphScope &&
+      workspaceActive &&
+      pending?.intentKey === graphIntentKey &&
+      pending.coreId === graphCoreId &&
+      pending.trigger.isConnected
+    ) {
       pending.trigger.focus({ preventScroll: true });
     }
-  }, [graphScope, graphShown, graphKey, workspaceActive]);
+  }, [graphScope, graphShown, graphIntentKey, graphCoreId, adoptingLocalCore, workspaceActive]);
   function closeGraph() {
     graphReturn.current = graphScope;
     setGraphScope(undefined);
