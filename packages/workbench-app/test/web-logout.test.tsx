@@ -94,10 +94,10 @@ async function mountLogout(withEditor = true) {
     },
   );
   Object.assign(HTMLDialogElement.prototype, {
-    showModal() {
+    showModal(this: HTMLDialogElement) {
       this.setAttribute("open", "");
     },
-    close() {
+    close(this: HTMLDialogElement) {
       this.removeAttribute("open");
     },
   });

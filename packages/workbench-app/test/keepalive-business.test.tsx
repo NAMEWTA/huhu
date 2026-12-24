@@ -176,10 +176,10 @@ beforeEach(() => {
   );
   vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: false }));
   Object.assign(HTMLDialogElement.prototype, {
-    showModal() {
+    showModal(this: HTMLDialogElement) {
       this.setAttribute("open", "");
     },
-    close() {
+    close(this: HTMLDialogElement) {
       this.removeAttribute("open");
     },
   });
