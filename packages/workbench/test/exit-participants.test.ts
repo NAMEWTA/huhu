@@ -5,7 +5,7 @@ import {
   type ExitApproval,
   type ExitRequest,
 } from "../src/state/exit-participants.js";
-import { registerFlusher, runFlushers } from "../src/state/flushers.js";
+import { bindVaultExitScope, registerFlusher, runFlushers } from "../src/state/flushers.js";
 
 test("退出结算失败时保留已写入的文档和草稿计数", async () => {
   const failure = new Error("fixture save failed");
@@ -221,4 +221,74 @@ test("离场中重新登记同回调不会重放，批准后新参与者或取�
   } finally {
     release();
   }
+});
+
+test("同名 Vault 重绑定发生在后续参与者等待时，旧离场不继续触发当前范围参与者", async () => {
+  const releaseScope = bindVaultExitScope("desktop:fixture");
+  const reached = pendingChoice();
+  const waiting = pendingChoice();
+  const first = vi.fn(() => true);
+  const second = vi.fn((exit: ExitRequest) => {
+    reached.decide(true);
+    return exit.waitForUser(waiting.promise);
+  });
+  const third = vi.fn(() => true);
+  const releases = [registerExitParticipant(first), registerExitParticipant(second), registerExitParticipant(third)];
+  let releaseNewScope: (() => void) | undefined;
+  try {
+    const receiveApproval = vi.fn();
+    const pending = checkExitParticipants(request(), receiveApproval);
+    await reached.promise;
+    releaseNewScope = bindVaultExitScope("desktop:fixture");
+    releaseScope(); // retired scope cleanup must not unbind the replacement
+    waiting.decide(true);
+    await expect(pending).resolves.toBe(false);
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).toHaveBeenCalledOnce();
+    expect(third).not.toHaveBeenCalled();
+    expect(receiveApproval).not.toHaveBeenCalled();
+  } finally {
+    for (const release of releases) release();
+    releaseNewScope?.();
+    releaseScope();
+  }
+});
+
+test("原离场许可仅跟随精确 scope 对象，同名重绑定后必须新检查", async () => {
+  const release = bindVaultExitScope("desktop:fixture");
+  let releaseNew: (() => void) | undefined;
+  let permit: ExitApproval | undefined;
+  const receive = (approval: ExitApproval) => {
+    permit = approval;
+  };
+  try {
+    await expect(checkExitParticipants(request(), receive)).resolves.toBe(true);
+    const original = permit;
+    expect(original?.current()).toBe(true);
+    expect(original?.current()).toBe(true); // unchanged active scope remains eligible
+    releaseNew = bindVaultExitScope("desktop:fixture");
+    release();
+    expect(original?.current()).toBe(false);
+    await expect(checkExitParticipants(request(), receive)).resolves.toBe(true);
+    expect(permit?.current()).toBe(true);
+    expect(original?.current()).toBe(false);
+    releaseNew();
+    expect(permit?.current()).toBe(false);
+  } finally {
+    releaseNew?.();
+    release();
+  }
+});
+
+test("无 Vault 时的旧许可不会在一次绑定又释放后复活", async () => {
+  let permit: ExitApproval | undefined;
+  await expect(
+    checkExitParticipants(request(), (approval) => {
+      permit = approval;
+    }),
+  ).resolves.toBe(true);
+  expect(permit?.current()).toBe(true);
+  const release = bindVaultExitScope("desktop:temporary");
+  release();
+  expect(permit?.current()).toBe(false);
 });
