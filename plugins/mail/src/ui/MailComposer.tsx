@@ -18,6 +18,7 @@ import {
   useEngine,
   useHasCapability,
   type ExitParticipant,
+  type ExitRequest,
   type ModuleProps,
 } from "@huhu/workbench";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -48,6 +49,7 @@ import {
   outcomeUncertain,
   recoverSubmission,
   submissionPending,
+  submissionPersisted,
   type RecoveredSubmission,
 } from "./outbox-recovery.js";
 import { MailDraftPlans } from "./MailDraftPlans.js";
@@ -177,6 +179,13 @@ function sameContent(saved: Draft, outgoing: DraftContent) {
   return JSON.stringify({ accountId, to, cc, bcc, subject, body, reply, forward }) === JSON.stringify(outgoing);
 }
 
+export interface MailComposerLeave {
+  check: ExitParticipant;
+  canLeave(reason?: ExitRequest["reason"]): boolean;
+  canClear(): boolean;
+  version(): number;
+}
+
 export function MailComposer({
   presentation,
   draft,
@@ -186,6 +195,7 @@ export function MailComposer({
   initialAccountId,
   readOnly,
   previousDelivery,
+  priorDeliveryPending = false,
   onNavigate,
   registerLeaveGuard,
   onChanged,
@@ -201,8 +211,9 @@ export function MailComposer({
   initialAccountId: string | null;
   readOnly: boolean;
   previousDelivery: boolean;
+  priorDeliveryPending?: boolean;
   onNavigate?: ModuleProps["onNavigate"];
-  registerLeaveGuard(guard: ExitParticipant, settled: () => boolean): () => void;
+  registerLeaveGuard(guard: MailComposerLeave): () => void;
   onChanged(message: string): void;
   onSenderChange(accountId: string | null): void;
   onClose(): void;
@@ -222,6 +233,7 @@ export function MailComposer({
   const attachmentInput = useRef<HTMLInputElement>(null);
   const restoreAttachmentFocus = useRef(false);
   const [confirmSend, setConfirmSend] = useState(false);
+  const confirmedSendGeneration = useRef<number | null>(null);
   const cancelSend = useRef<HTMLButtonElement>(null);
   const keepEditing = useRef<HTMLButtonElement>(null);
   /** 刚被服务端确认移除的附件：行高收起之后才真正离开列表，不弹确认（07 只管不可恢复的删除，未发送草稿的附件随时可重新添加）。 */
@@ -255,8 +267,16 @@ export function MailComposer({
   const [subject, setSubject] = useState(initial?.subject ?? "");
   const [dirty, setDirty] = useState(!!seed);
   const dirtyRef = useRef(!!seed);
-  const originalBody = useRef(initial?.body ?? emptyBody);
-  const body = useRef(originalBody.current);
+  const editGeneration = useRef(0);
+  const retiredRef = useRef(false);
+  const [retiredDraft, setRetiredDraft] = useState(false);
+  // Controlled inputs update these fields in their actual event handlers. A guard
+  // awaiting React's next render must never save an older render closure as a newer edit.
+  const editedFields = useRef({ accountId, addresses, subject, forward });
+  // React Activity can release Tiptap's effect-owned instance while retaining
+  // this component. The current accepted editor snapshot is authoritative on
+  // reactivation, not the initially opened revision.
+  const body = useRef(initial?.body ?? emptyBody);
   const [editorError, setEditorError] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState("");
@@ -287,6 +307,7 @@ export function MailComposer({
     if (field instanceof HTMLInputElement) field.focus();
   }, [fieldError, busy]);
   const setEdited = () => {
+    editGeneration.current++;
     dirtyRef.current = true;
     setDirty(true);
     setError(null);
@@ -295,7 +316,7 @@ export function MailComposer({
   const editor = useEditor({
     immediatelyRender: false,
     extensions,
-    content: originalBody.current as JSONContent,
+    content: body.current as JSONContent,
     editable: !readOnly,
     enableContentCheck: true,
     onContentError: ({ editor: currentEditor }) => {
@@ -339,15 +360,21 @@ export function MailComposer({
   const picker = (host() as { mailDraftAttachments?: DesktopDraftAttachmentHost } | undefined)?.mailDraftAttachments;
   const canUpload = useHasCapability("mail.drafts.beginAttachmentUpload");
   const browserUpload = engine.endpoint.host.kind === "browser" && canUpload;
-  const attachmentEnabled = !readOnly && (!!picker || browserUpload);
+  const attachmentEnabled = !readOnly && !retiredDraft && (!!picker || browserUpload);
   function acceptDraftState(saved: DraftAttachmentState) {
     revisionRef.current = saved.revision;
     setRevision(saved.revision);
     setAttachments(saved.attachments ?? []);
   }
 
+  function composingInput() {
+    return !!editor && !editor.isDestroyed && editor.view.composing;
+  }
+
   async function persist(signal?: AbortSignal) {
     if (!dirtyRef.current && revisionRef.current) return revisionRef.current;
+    const generation = editGeneration.current;
+    const { accountId, addresses, subject, forward } = editedFields.current;
     const seen = new Set<string>();
     const destination = (key: keyof typeof addresses) =>
       addresses[key]
@@ -387,13 +414,16 @@ export function MailComposer({
       const current = await engine
         .call<{ draft: Draft | null }>("mail.drafts.get", { draftId }, signal ? { signal } : undefined)
         .catch(() => null);
-      if (!current?.draft || !sameContent(current.draft, outgoing)) throw error;
+      if (!current?.draft || current.draft.draftId !== draftId || !sameContent(current.draft, outgoing)) throw error;
       saved = current.draft;
     }
     signal?.throwIfAborted();
+    if (saved.draftId !== draftId || !saved.revision) throw new Error("未收到原草稿保存回执。");
     acceptDraftState(saved);
-    dirtyRef.current = false;
-    setDirty(false);
+    if (editGeneration.current === generation) {
+      dirtyRef.current = false;
+      setDirty(false);
+    }
     return saved.revision;
   }
 
@@ -402,7 +432,9 @@ export function MailComposer({
       blocksUpload(uploadKey) ||
       browserSessionLifetime(engine.endpoint)?.signal.aborted ||
       !attachmentEnabled ||
+      retiredRef.current ||
       busyRef.current ||
+      composingInput() ||
       (!picker && !file)
     )
       return;
@@ -423,6 +455,10 @@ export function MailComposer({
       const expectedRevision = await persist(signal);
       signal.throwIfAborted();
       onChanged("");
+      if (dirtyRef.current || composingInput()) {
+        setError("保存期间有新编辑，请先保存最新草稿再添加附件。");
+        return;
+      }
       setBusy("attach");
       signal.addEventListener("abort", cancel, { once: true });
       const result = picker
@@ -538,7 +574,7 @@ export function MailComposer({
   }
 
   async function removeAttachment(digest: string) {
-    if (readOnly || busyRef.current || !revisionRef.current) return;
+    if (readOnly || retiredRef.current || busyRef.current || !revisionRef.current) return;
     busyRef.current = true;
     setBusy("remove");
     setError(null);
@@ -569,7 +605,7 @@ export function MailComposer({
     if (signal.aborted) return;
     if (result.state !== "unknown") markSubmission(engine.vaultId, draftId, revision, false);
     setRecovery(result);
-    if (result.state === "committed") onSent(result.operationId);
+    if (result.state === "committed" && !dirtyRef.current && !composingInput()) onSent(result.operationId);
     else onChanged("");
   }
 
@@ -603,14 +639,26 @@ export function MailComposer({
 
   async function run(action: "save" | "send" | "discard", close = false) {
     const signal = submission.current?.signal;
+    if (retiredRef.current) {
+      // Only another explicit discard of the retained late input may close the
+      // editor. The original server draft is retired: never retry its ID.
+      if (action === "discard" && !busyRef.current && !composingInput()) {
+        onClose();
+        return true;
+      }
+      return false;
+    }
     if (
       !signal ||
       signal.aborted ||
       busyRef.current ||
       readOnly ||
-      recovery ||
+      composingInput() ||
+      (revisionRef.current && submissionPending(engine.vaultId, draftId, revisionRef.current)) ||
       browserSessionLifetime(engine.endpoint)?.signal.aborted ||
-      (action === "send" && blocksUpload(uploadKey))
+      (action === "send" && (blocksUpload(uploadKey) || previousDelivery || priorDeliveryPending)) ||
+      (action === "discard" && blocksUpload(uploadKey)) ||
+      (recovery && (recovery.state === "unknown" || action !== "save"))
     )
       return false;
     busyRef.current = true;
@@ -618,17 +666,47 @@ export function MailComposer({
     setError(null);
     try {
       if (action === "discard") {
-        if (revisionRef.current)
-          await engine.call("mail.drafts.discard", { draftId, expectedRevision: revisionRef.current }, { write: true });
+        const generation = editGeneration.current;
+        if (revisionRef.current) {
+          const receipt = await engine.call<{ draftId: string; discarded: boolean }>(
+            "mail.drafts.discard",
+            { draftId, expectedRevision: revisionRef.current },
+            { write: true, signal },
+          );
+          if (receipt.draftId !== draftId || !receipt.discarded) throw new Error("未收到原草稿丢弃回执。");
+        }
+        if (signal.aborted) return false;
         onChanged("草稿已丢弃");
+        if (editGeneration.current !== generation || composingInput()) {
+          // The user's confirmed discard concerns the earlier snapshot. Keep
+          // newer input visible, without retrying the now retired server ID.
+          retiredRef.current = true;
+          setRetiredDraft(true);
+          return false;
+        }
         onClose();
         return true;
       }
       const expectedRevision = await persist(signal);
       if (signal.aborted) return false;
+      if (dirtyRef.current || composingInput()) {
+        // The receipt is real, but only for the earlier snapshot. Keep the latest
+        // edit and original draft ID/revision for an explicit next save.
+        onChanged("");
+        setError("保存期间有新编辑，请再次保存最新草稿。");
+        return false;
+      }
       if (action === "send") {
         if (blocksUpload(uploadKey) || browserSessionLifetime(engine.endpoint)?.signal.aborted) return false;
         markSubmission(engine.vaultId, draftId, expectedRevision, true);
+        if (!submissionPersisted(engine.vaultId, draftId, expectedRevision)) {
+          // Do not dispatch a request whose original identity cannot survive
+          // loss of the current renderer. No server operation was sent.
+          markSubmission(engine.vaultId, draftId, expectedRevision, false);
+          setError("无法保留原投递标识，本次邮件未提交。");
+          onChanged("");
+          return false;
+        }
         let receipt: { operationId: string };
         try {
           receipt = await engine.call<{ operationId: string }>(
@@ -649,6 +727,13 @@ export function MailComposer({
           return false;
         }
         markSubmission(engine.vaultId, draftId, expectedRevision, false);
+        if (dirtyRef.current || composingInput()) {
+          // The original submission already has its receipt. Never replay it or
+          // close over the newer edit; retain the original delivery identity.
+          setRecovery({ state: "committed", revision: expectedRevision, operationId: receipt.operationId });
+          onChanged("");
+          return false;
+        }
         onSent(receipt.operationId);
       } else {
         onChanged("草稿已保存");
@@ -668,37 +753,59 @@ export function MailComposer({
     }
   }
 
-  useEffect(() => {
-    const check = async () => {
-      if (busy === "attach") {
-        selection.current?.abort();
-        return true;
-      }
+  function unknownReceipt() {
+    const revision = revisionRef.current;
+    return {
+      upload: blocksUpload(uploadKey),
+      receivingUpload: pendingUpload(uploadKey)?.receiving === true,
+      submission: revision ? submissionPending(engine.vaultId, draftId, revision) : false,
+    };
+  }
+
+  function canLeave(reason?: ExitRequest["reason"]) {
+    if (dirtyRef.current || retiredRef.current || busyRef.current || composingInput()) return false;
+    const unknown = unknownReceipt();
+    if (unknown.receivingUpload) return false;
+    if (!unknown.upload && !unknown.submission) return true;
+    // A durable draft and its original operation marker are recoverable after
+    // Activity parking/eviction. A window exit cannot rely on memory-only receipts.
+    const revision = revisionRef.current;
+    if (!revision) return false;
+    if (reason === "window") {
+      if (unknown.submission && !submissionPersisted(engine.vaultId, draftId, revision)) return false;
+      // Browser attachment journals are deliberately scoped to the same tab.
+      // They cannot promise recovery across a closed window or new process.
+      if (unknown.upload) return false;
+    }
+    return true;
+  }
+
+  useLayoutEffect(() => {
+    const check: ExitParticipant = async (request) => {
+      if (request.signal.aborted || composingInput()) return false;
+      if (busy === "attach") selection.current?.abort();
       if (busyRef.current) return false;
-      if (!dirtyRef.current) return true;
+      if (!dirtyRef.current) return canLeave(request.reason);
       return run("save");
     };
-    // Commit may follow the asynchronous page-admission dialog. Check current draft
-    // identity/dirty and write state again, not a captured save result from before it.
-    return registerLeaveGuard(
+    return registerLeaveGuard({
       check,
-      () =>
-        !dirtyRef.current &&
-        !busyRef.current &&
-        !(uploadKey && pendingUpload(uploadKey)) &&
-        !(revisionRef.current && submissionPending(engine.vaultId, draftId, revisionRef.current)),
-    );
+      canLeave,
+      canClear: () => {
+        const unknown = unknownReceipt();
+        return canLeave() && !unknown.upload && !unknown.submission;
+      },
+      version: () => editGeneration.current,
+    });
   });
 
   function close() {
-    if (busy === "attach") {
-      selection.current?.abort();
-      onClose();
-      return;
-    }
-    if (busyRef.current) return;
-    if (dirtyRef.current && !readOnly) void run("save", true);
-    else onClose();
+    if (busy === "attach") selection.current?.abort();
+    if (busyRef.current || composingInput()) return;
+    if (dirtyRef.current) {
+      if (!readOnly) void run("save", true);
+      else setError("当前 Vault 为只读，尚未保存的编辑仍保留。");
+    } else if (canLeave()) onClose();
   }
 
   const sender = accounts.find((account) => account.accountId === accountId);
@@ -724,6 +831,8 @@ export function MailComposer({
   const blocked =
     !!unverified ||
     !!recovery ||
+    retiredDraft ||
+    priorDeliveryPending ||
     editorError ||
     !canSend ||
     previousDelivery ||
@@ -734,9 +843,12 @@ export function MailComposer({
     if (
       blocked ||
       blocksUpload(uploadKey) ||
+      retiredRef.current ||
       busyRef.current ||
       readOnly ||
-      browserSessionLifetime(engine.endpoint)?.signal.aborted
+      composingInput() ||
+      browserSessionLifetime(engine.endpoint)?.signal.aborted ||
+      (revisionRef.current && submissionPending(engine.vaultId, draftId, revisionRef.current))
     )
       return;
     const invalidAddress = addressFields.find(({ key }) =>
@@ -754,19 +866,25 @@ export function MailComposer({
       setFieldError(problem);
       return;
     }
+    confirmedSendGeneration.current = editGeneration.current;
     setConfirmSend(true);
   }
 
   function requestClose() {
     if (busy === "attach") close();
-    else if (!busyRef.current && dirtyRef.current && !readOnly) setDiscard("close");
-    else if (!busyRef.current) onClose();
+    else if (busyRef.current || composingInput()) return;
+    else if (dirtyRef.current) {
+      if (!readOnly && recovery?.state !== "unknown") setDiscard("close");
+      else setError("尚未保存的编辑仍保留，请先恢复写入或原投递状态。");
+    } else if (canLeave()) onClose();
   }
 
   function omitSourceAttachment(index: number) {
     if (!forward || readOnly || busyRef.current) return;
     restoreAttachmentFocus.current = true;
-    setForward({ ...forward, omitted: [...forward.omitted, index] });
+    const next = { ...forward, omitted: [...forward.omitted, index] };
+    editedFields.current.forward = next;
+    setForward(next);
     setEdited();
   }
 
@@ -799,7 +917,9 @@ export function MailComposer({
             spellCheck={false}
             value={addresses[key]}
             onChange={(e) => {
-              setAddresses({ ...addresses, [key]: e.target.value });
+              const next = { ...editedFields.current.addresses, [key]: e.target.value };
+              editedFields.current.addresses = next;
+              setAddresses(next);
               setEdited();
             }}
           />
@@ -874,10 +994,21 @@ export function MailComposer({
             <span role="status">发信结果待核实，草稿已保留。请联网回查，避免重复发送。</span>
           </Banner>
         )}
+        {recovery?.state === "committed" && (
+          <Banner
+            action={
+              <Button type="button" disabled={dirty || !!busy} onClick={() => onSent(recovery.operationId)}>
+                查看投递记录
+              </Button>
+            }
+          >
+            原邮件已提交；后续编辑没有随该次投递发送，请先保存草稿的新内容。
+          </Banner>
+        )}
         {recovery && "failed" in recovery && (
           <Banner
             action={
-              <Button type="button" disabled={!!busy} onClick={() => onSent(recovery.operationId)}>
+              <Button type="button" disabled={dirty || !!busy} onClick={() => onSent(recovery.operationId)}>
                 {recovery.retryable && !readOnly ? "前往发件箱重试未投递地址" : "查看投递记录"}
               </Button>
             }
@@ -887,6 +1018,10 @@ export function MailComposer({
             </span>
           </Banner>
         )}
+        {retiredDraft && (
+          <Banner tone="danger">原稿已丢弃；后到编辑仍保留，请复制需要的内容并另建草稿，勿再次保存原稿。</Banner>
+        )}
+        {priorDeliveryPending && <Banner>正在核对原草稿的投递记录，请稍候。</Banner>}
         {!recovery && previousDelivery && (
           <Banner>这份草稿已有投递记录。请在发件箱核对或重试明确未投递的收件人。</Banner>
         )}
@@ -972,6 +1107,7 @@ export function MailComposer({
                       disabled={!!reply}
                       value={accountId}
                       onChange={(e) => {
+                        editedFields.current.accountId = e.target.value;
                         setAccountId(e.target.value);
                         onSenderChange(e.target.value || null);
                         setEdited();
@@ -1026,6 +1162,7 @@ export function MailComposer({
                       value={subject}
                       maxLength={8192}
                       onChange={(e) => {
+                        editedFields.current.subject = e.target.value;
                         setSubject(e.target.value);
                         setEdited();
                       }}
@@ -1156,7 +1293,13 @@ export function MailComposer({
         {missingSource.length > 0 && <Banner>请补选同名文件，或选择不转发未下载的附件。</Banner>}
         <footer className="hu-mail-row hu-mail-compose-actions">
           <Button
-            disabled={readOnly || busy !== null || (!dirty && revision !== null)}
+            disabled={
+              readOnly ||
+              retiredDraft ||
+              busy !== null ||
+              recovery?.state === "unknown" ||
+              (!dirty && revision !== null)
+            }
             loading={busy === "save"}
             onClick={() => void run("save")}
           >
@@ -1164,7 +1307,7 @@ export function MailComposer({
           </Button>
           <Button
             variant="danger"
-            disabled={readOnly || !!recovery || busy !== null}
+            disabled={readOnly || !!recovery || !!unverified || busy !== null}
             onClick={() => setDiscard("discard")}
           >
             丢弃
@@ -1183,7 +1326,9 @@ export function MailComposer({
         key={draftId}
         draftId={draftId}
         revision={dirty ? null : revision}
-        writable={!readOnly && !busy && !recovery && !previousDelivery && !unverified}
+        writable={
+          !readOnly && !busy && !recovery && !retiredDraft && !priorDeliveryPending && !previousDelivery && !unverified
+        }
         onNavigate={onNavigate}
       />
     </>
@@ -1230,6 +1375,10 @@ export function MailComposer({
                     onClick={() => {
                       if (blocked || busyRef.current || readOnly) return;
                       setConfirmSend(false);
+                      if (confirmedSendGeneration.current !== editGeneration.current || composingInput()) {
+                        setError("确认发送后又有新编辑，请核对后重新确认。");
+                        return;
+                      }
                       void run("send");
                     }}
                   >
@@ -1282,6 +1431,7 @@ export function MailComposer({
                   </Button>
                   {discard === "close" && (
                     <Button
+                      disabled={retiredDraft || recovery?.state === "unknown"}
                       onClick={() => {
                         confirmedAction.current = "save";
                         setDiscard(null);

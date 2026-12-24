@@ -29,6 +29,7 @@ import {
   host,
   onOpenMailDeliveryRequest,
   registerExitParticipant,
+  localExitRequest,
   registerFlusher,
   takeAutomationSource,
   useCapability,
@@ -73,7 +74,7 @@ import { MailAiApprovals } from "./MailAiApprovals.js";
 import { MailAiSettings } from "./MailAiSettings.js";
 import { submissionPending } from "./outbox-recovery.js";
 import { MailDraftPlans } from "./MailDraftPlans.js";
-import { MailComposer } from "./MailComposer.js";
+import { MailComposer, type MailComposerLeave } from "./MailComposer.js";
 import { MailAvatar, MailTime } from "./MailPresentation.js";
 import { MailReader, type ReaderCommand, type RelatedDraft } from "./MailReader.js";
 import { deliveryLabels, MailOutbox, RecipientDeliveryList } from "./MailOutbox.js";
@@ -184,18 +185,27 @@ function relatedDraft(draft: RelatedDraft, original: string): DraftContent {
   return { ...empty, ...seed, body: { type: "doc", content: [...writing, ...quoted] } };
 }
 
-export function MailModule({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "registerLeaveGuard" | "onNavigate">) {
+export function MailModule({
+  registerLeaveGuard,
+  registerProtection,
+  onNavigate,
+}: Pick<ModuleProps, "registerLeaveGuard" | "registerProtection" | "onNavigate">) {
   const engine = useEngine();
   return (
     <MailWorkspace
       key={engine.vaultId}
       {...(registerLeaveGuard && { registerLeaveGuard })}
+      {...(registerProtection && { registerProtection })}
       {...(onNavigate && { onNavigate })}
     />
   );
 }
 
-function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "registerLeaveGuard" | "onNavigate">) {
+function MailWorkspace({
+  registerLeaveGuard,
+  registerProtection,
+  onNavigate,
+}: Pick<ModuleProps, "registerLeaveGuard" | "registerProtection" | "onNavigate">) {
   const engine = useEngine();
   const query = useQueryClient();
   const access = useCapability<{ readOnly: boolean }>("vault.info");
@@ -255,6 +265,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
     retry: retryPaneSaves,
     drain: drainPaneSaves,
     settled: paneSavesSettled,
+    version: paneVersion,
   } = useMailPaneWidths(settings.data, access);
   const accountColumn = useMailColumn("accountWidth", accountWidth);
   const accountPaneId = useId();
@@ -267,7 +278,9 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
     null,
   );
   const composerRef = useRef<typeof composer>(null);
+  const composerVersion = useRef(0);
   const setComposer = useCallback((next: typeof composer) => {
+    if (composerRef.current !== next) composerVersion.current++;
     composerRef.current = next;
     setComposerState(next);
   }, []);
@@ -285,21 +298,18 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   const composerSender = useRef<string | null>(null);
   const feedback = useWorkbenchFeedback("mail");
   // The workbench stores one navigation guard per module, so Mail checks both kinds of saves here.
-  const composerGuard = useRef<{
-    owner: NonNullable<typeof composer>;
-    check: ExitParticipant;
-    settled(): boolean;
-  } | null>(null);
-  const registerComposerGuard = useCallback(
-    (owner: NonNullable<typeof composer>, check: ExitParticipant, settled: () => boolean) => {
-      const guard = { owner, check, settled };
-      composerGuard.current = guard;
-      return () => {
-        if (composerGuard.current === guard) composerGuard.current = null;
-      };
-    },
-    [],
+  const composerGuard = useRef<(MailComposerLeave & { owner: NonNullable<typeof composer>; live: boolean }) | null>(
+    null,
   );
+  const registerComposerGuard = useCallback((owner: NonNullable<typeof composer>, leave: MailComposerLeave) => {
+    const guard = { ...leave, owner, live: true };
+    composerGuard.current = guard;
+    return () => {
+      // Activity hides effects, not the underlying editor state. Keep the exact
+      // owner's live refs available to the outer retained ModuleProtection.
+      if (composerGuard.current === guard) guard.live = false;
+    };
+  }, []);
   const leaveEpoch = useRef(0);
   useLayoutEffect(
     () =>
@@ -316,40 +326,72 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
       const initialPermission = permission();
       if (request.signal.aborted || !(await drainPaneSaves()) || request.signal.aborted) return false;
       const guardedComposer = composerRef.current;
-      const guard = composerGuard.current;
+      const guard = guardedComposer ? composerGuard.current : null;
       // A replacement can be queued before its effects register. Do not use the
       // preceding editor's result to approve or consume this one.
-      if (guardedComposer && guard?.owner !== guardedComposer) return false;
+      if (guardedComposer && (guard?.owner !== guardedComposer || !guard.live)) return false;
       if ((await guard?.check(request)) === false || request.signal.aborted) return false;
       if (!(await drainPaneSaves()) || request.signal.aborted) return false;
-      if (request.onNavigationCommitted) {
-        const approvedPermission = permission();
-        const current = () =>
+      const approvedPermission = permission();
+      const current = () => {
+        const latest = composerGuard.current;
+        return (
           !request.signal.aborted &&
           epoch === leaveEpoch.current &&
           permission() === approvedPermission &&
           !browserSessionLifetime(engine.endpoint)?.signal.aborted &&
           paneSavesSettled() &&
           composerRef.current === guardedComposer &&
-          (!guardedComposer || (composerGuard.current?.owner === guardedComposer && composerGuard.current.settled()));
-        // Permission can initially be pending while a width is saved. That successful
-        // confirmation is not a revocation; a known status changing is.
-        if ((initialPermission !== undefined && approvedPermission !== initialPermission) || !current()) return false;
-        request.onNavigationCommitted(current, () => {
-          // Activity disconnects effects on parking. The store already checked the
-          // live approval immediately before committing the departure. Never clear a
-          // replacement or an edit that might have arrived from onOpen itself.
-          if (!guardedComposer || composerRef.current !== guardedComposer || !guard?.settled()) return;
-          composing.current = false;
-          composerSender.current = null;
-          setComposer(null);
-        });
-      }
+          (!guardedComposer || (latest?.owner === guardedComposer && latest.live && latest.canLeave(request.reason)))
+        );
+      };
+      // Every exit reason must recheck the actual latest edit and guard after all
+      // awaits, not only the asynchronous cross-module admission.
+      if ((initialPermission !== undefined && approvedPermission !== initialPermission) || !current()) return false;
+      request.onNavigationCommitted?.(current, () => {
+        // The store has already checked current() immediately before commit.
+        // Unknown but recoverable receipts keep their original parked editor.
+        const latest = composerGuard.current;
+        if (
+          !guardedComposer ||
+          composerRef.current !== guardedComposer ||
+          latest?.owner !== guardedComposer ||
+          !latest.canClear()
+        )
+          return;
+        composing.current = false;
+        composerSender.current = null;
+        setComposer(null);
+      });
       return true;
     },
     [drainPaneSaves, engine, paneSavesSettled, query, setComposer],
   );
   useLayoutEffect(() => registerLeaveGuard?.(checkLeave), [registerLeaveGuard, checkLeave]);
+  const protection = useMemo(
+    () => ({
+      isProtected: () => {
+        const owner = composerRef.current;
+        const guard = composerGuard.current;
+        return !paneSavesSettled() || (!!owner && (guard?.owner !== owner || !guard.canLeave("navigation")));
+      },
+      version: () => {
+        const owner = composerRef.current;
+        const guard = composerGuard.current;
+        return JSON.stringify([
+          composerVersion.current,
+          owner && guard?.owner === owner ? guard.version() : null,
+          paneVersion(),
+        ]);
+      },
+      // Never create a second background writer using a disconnected Activity
+      // editor. If it was parked by an exceptional action, the user can return to
+      // the same retained page to save; normal live settlement uses the real guard.
+      save: () => checkLeave(localExitRequest("vault")),
+    }),
+    [checkLeave, paneSavesSettled, paneVersion],
+  );
+  useLayoutEffect(() => registerProtection?.(protection), [registerProtection, protection]);
   useLayoutEffect(() => {
     const offExit = registerExitParticipant(checkLeave);
     const offFlush = registerFlusher(async () => {
@@ -985,10 +1027,11 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
         accounts={rows}
         initialAccountId={account?.definition.settings.smtpEnabled ? account.accountId : null}
         readOnly={readOnly}
+        priorDeliveryPending={!!composer.draft && (!deliveries.isSuccess || deliveries.fetchStatus !== "idle")}
         previousDelivery={
           !!composer.draft && !!deliveries.data?.operations.some((record) => record.draftId === composer.draft?.draftId)
         }
-        registerLeaveGuard={(check, settled) => registerComposerGuard(composer, check, settled)}
+        registerLeaveGuard={(leave) => registerComposerGuard(composer, leave)}
         onChanged={changed}
         onSenderChange={(sender) => {
           composerSender.current = sender;

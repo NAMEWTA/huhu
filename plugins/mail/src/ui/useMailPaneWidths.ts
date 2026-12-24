@@ -15,6 +15,7 @@ export function useMailPaneWidths(
   const [localWidths, setLocalWidths] = useState<Partial<MailPaneWidths>>({});
   const [failed, setFailed] = useState(false);
   const pending = useRef(new Set<Promise<void>>());
+  const editGeneration = useRef(0);
   const unsaved = useRef(new Map<Pane, PaneSave>());
   const hasFailure = useCallback(() => [...unsaved.current.values()].some((save) => save.failed), []);
   const { mutateAsync } = useCapabilityMutation<Settings, { pane: Pane; width: number }>(
@@ -61,6 +62,7 @@ export function useMailPaneWidths(
   }
 
   function resize(pane: Pane, width: number) {
+    editGeneration.current++;
     setLocalWidths((current) => ({ ...current, [pane]: width }));
     if (access.data?.readOnly !== true) savePane(pane, width);
   }
@@ -72,6 +74,7 @@ export function useMailPaneWidths(
   }
 
   const settled = useCallback(() => pending.current.size === 0 && unsaved.current.size === 0, []);
+  const version = useCallback(() => editGeneration.current, []);
   const drain = useCallback(async () => {
     // A second resize can arrive while the leave check is waiting for the first write.
     while (pending.current.size > 0) await Promise.all(pending.current);
@@ -86,5 +89,6 @@ export function useMailPaneWidths(
     retry,
     drain,
     settled,
+    version,
   };
 }
