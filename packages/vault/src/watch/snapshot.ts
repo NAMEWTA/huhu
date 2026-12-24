@@ -53,7 +53,28 @@ function contentHash(abs: string, size: number, check?: () => void) {
   return hash.digest("hex");
 }
 
-export function infoOf(abs: string, withHash: HashMode, check?: () => void): FileInfo | null {
+/** An enumerated entry could not be accounted for during root recovery. */
+export class SnapshotIncomplete extends Error {
+  constructor() {
+    super("无法完整核实恢复后的目录快照");
+  }
+}
+
+function isMissing(error: unknown): boolean {
+  return ["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException | undefined)?.code ?? "");
+}
+
+// A failed digest is not proof of deletion. Check the ordinary directory
+// entry itself before classifying a not-found error as actual absence.
+function confirmedMissing(abs: string): boolean {
+  try {
+    return lstatSync(abs, { throwIfNoEntry: false }) === undefined;
+  } catch (error) {
+    return isMissing(error);
+  }
+}
+
+export function infoOf(abs: string, withHash: HashMode, check?: () => void, requireComplete = false): FileInfo | null {
   check?.();
   try {
     const st = lstatSync(abs, { bigint: true });
@@ -66,6 +87,7 @@ export function infoOf(abs: string, withHash: HashMode, check?: () => void): Fil
     return { identity, revision: st.mtimeNs + ":" + st.ctimeNs, size, mtimeMs: Number(st.mtimeMs), hash };
   } catch (error) {
     if (error instanceof RootChanged) throw error;
+    if (requireComplete && !(isMissing(error) && confirmedMissing(abs))) throw new SnapshotIncomplete();
     return null;
   } finally {
     check?.();
@@ -78,6 +100,7 @@ export function takeSnapshot(
   withHash: HashMode = "fallback",
   signal?: AbortSignal,
   check?: () => void,
+  requireComplete = false,
 ): Map<string, FileInfo> {
   const out = new Map<string, FileInfo>();
   const walk = (dir: string, rel: string) => {
@@ -89,7 +112,8 @@ export function takeSnapshot(
     } catch (error) {
       check?.();
       // A child directory may be moved or removed after its parent was listed.
-      if (rel && ["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) return;
+      if (rel && isMissing(error) && (!requireComplete || confirmedMissing(dir))) return;
+      if (requireComplete) throw new SnapshotIncomplete();
       throw error;
     }
     for (const ent of entries) {
@@ -99,7 +123,7 @@ export function takeSnapshot(
       if (ent.isDirectory()) {
         if (!isIgnored(childRel) || moduleAncestor(childRel)) walk(path.join(dir, ent.name), childRel);
       } else if (ent.isFile() && !isIgnored(childRel)) {
-        const info = infoOf(path.join(dir, ent.name), withHash, check);
+        const info = infoOf(path.join(dir, ent.name), withHash, check, requireComplete);
         if (info) out.set(childRel, info);
       }
     }

@@ -18,6 +18,7 @@ export interface HealthDeps {
   };
   vault: { readOnly: boolean; id: string };
   watcherMode(): "native" | "polling";
+  watcherCatchupPending(): boolean;
   /** 事件日志（健康中心的“事件日志”与首页“最近活动”共用）。 */
   events?: import("../event-log.js").EventLog;
   /** 其他模块贡献的检查（例如 Herdr Core、保险箱）。 */
@@ -122,14 +123,16 @@ export async function runHealth(
             : `已索引 ${d.index.counts()["files"] ?? 0} 个文件`,
   });
   checks.push(
-    d.watcherMode() === "native"
-      ? { id: "watcher", title: "文件监听", status: "ok", detail: "使用系统原生监听" }
-      : {
-          id: "watcher",
-          title: "文件监听",
-          status: "warning",
-          detail: "原生监听不可用，已回退为每 30 秒轮询（外部修改可能延迟出现）",
-        },
+    d.watcherCatchupPending()
+      ? { id: "watcher", title: "文件监听", status: "warning", detail: "资料库已恢复，正在核实恢复后的文件变化" }
+      : d.watcherMode() === "native"
+        ? { id: "watcher", title: "文件监听", status: "ok", detail: "使用系统原生监听" }
+        : {
+            id: "watcher",
+            title: "文件监听",
+            status: "warning",
+            detail: "原生监听不可用，已回退为每 30 秒轮询（外部修改可能延迟出现）",
+          },
   );
   if (d.vault.readOnly)
     checks.push({

@@ -14,7 +14,7 @@ import path from "node:path";
 import { errors, HuhuError, KINDS } from "@huhu/contracts";
 import { parseFrontmatter } from "../semantic/frontmatter.js";
 import { normalizeRelPath } from "../paths.js";
-import { isIgnored, takeSnapshot, type FileInfo } from "../watch/snapshot.js";
+import { isIgnored, SnapshotIncomplete, takeSnapshot, type FileInfo } from "../watch/snapshot.js";
 import { folderNoteDir, folderNoteLinkTargets } from "../markdown/folder-note.js";
 import { parseWikiLinks, type WikiLink } from "./links.js";
 import { RootChanged, type ReadOnlyRoot } from "../identity.js";
@@ -165,13 +165,19 @@ export class VaultIndex {
     return !!this.binding && (!this.binding.current() || this.binding.revision !== this.publishedRevision);
   }
 
-  private snapshot() {
+  private snapshot(recovering = false) {
     const binding = this.binding;
     const revision = binding?.revision;
     try {
-      return takeSnapshot(this.root, false, undefined, binding ? () => binding.assertCurrent(revision) : undefined);
+      return takeSnapshot(
+        this.root,
+        recovering ? "verify" : false,
+        undefined,
+        binding ? () => binding.assertCurrent(revision) : undefined,
+        recovering,
+      );
     } catch (error) {
-      if (error instanceof RootChanged) return;
+      if (error instanceof RootChanged || (recovering && error instanceof SnapshotIncomplete)) return;
       throw error;
     }
   }
@@ -256,11 +262,11 @@ export class VaultIndex {
     if (this.closed || this._indexing || signal?.aborted) return false;
     const binding = this.binding;
     const revision = binding?.revision ?? 0;
-    const snap = snapshot ?? this.snapshot();
-    if (!snap || (binding && (!binding.current() || binding.revision !== revision))) return false;
     const recovering =
       !!binding &&
       (revision !== this.publishedRevision || (snapshot !== undefined && revision !== this.watchedRevision));
+    const snap = snapshot ?? this.snapshot(recovering);
+    if (!snap || (binding && (!binding.current() || binding.revision !== revision))) return false;
     const attempt = recovering ? this.recoveryAttempt(snap, !!snapshot) : undefined;
     if (attempt === "wait") return false;
     if (recovering) this.publishedRevision = undefined;

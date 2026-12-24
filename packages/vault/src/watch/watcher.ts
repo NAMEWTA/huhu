@@ -4,7 +4,7 @@ import watcher from "@parcel/watcher";
 import { RootChanged, type ReadOnlyRoot } from "../identity.js";
 import type { ReceiptLog } from "../receipts.js";
 import { versionOf } from "../write.js";
-import { infoOf, isIgnored, moduleAncestor, takeSnapshot, type FileInfo } from "./snapshot.js";
+import { infoOf, isIgnored, moduleAncestor, SnapshotIncomplete, takeSnapshot, type FileInfo } from "./snapshot.js";
 
 export interface FileChange {
   path: string;
@@ -58,8 +58,14 @@ export class VaultWatcher {
   private baseline = 0;
   private initialize: Initialize | undefined;
   private restoring: Promise<void> | undefined;
+  private catchupPending = false;
   private removeRootListener: (() => void) | undefined;
   private readonly checkRoot: (() => void) | undefined;
+
+  /** The shared recovery baseline is complete; changes after it still need verification. */
+  get recoveryCatchupPending(): boolean {
+    return this.catchupPending;
+  }
 
   constructor(private readonly o: WatcherOptions) {
     const binding = o.readOnlyRoot;
@@ -68,6 +74,7 @@ export class VaultWatcher {
   }
 
   private discardEvents() {
+    this.catchupPending = false;
     this.pending.clear();
     this.nativeCreates.clear();
     this.startupDeletes.clear();
@@ -220,7 +227,7 @@ export class VaultWatcher {
     try {
       this.compareSnapshot();
     } catch (error) {
-      if (!(error instanceof RootChanged)) throw error;
+      if (!(error instanceof RootChanged) && !(this.catchupPending && error instanceof SnapshotIncomplete)) throw error;
     }
   }
 
@@ -228,22 +235,26 @@ export class VaultWatcher {
   private async restore(binding: ReadOnlyRoot) {
     const revision = binding.revision;
     try {
-      const snapshot = takeSnapshot(this.root, "verify", undefined, () => binding.assertCurrent(revision));
+      // On first return, a partial read set is not a baseline. A failed
+      // ordinary entry can be retried on the next poll without publishing it.
+      const snapshot = takeSnapshot(this.root, "verify", undefined, () => binding.assertCurrent(revision), true);
       if (this.initialize && !(await this.initialize(snapshot))) return;
       if (this.closed) return;
       binding.assertCurrent(revision);
       this.snapshot = snapshot;
       this.baseline = revision;
+      this.catchupPending = true;
       this.compareSnapshot();
     } catch {
-      // 目录可能在采集中再次丢失，保留隔离状态，在下一次轮询重试。
+      // 首建失败时保留隔离状态；首建成功但后置核对失败时，保留已发布的完整基线。
+      // 下一次轮询继续完整核对后置变化，不重复建立内容，也不把读失败当作删除。
     }
   }
 
   private compareSnapshot() {
     // A poll or re-subscription crosses an event gap. Even identical timestamps
     // cannot prove equality. A missing prior digest forces a refresh once.
-    const next = takeSnapshot(this.root, "verify", undefined, this.checkRoot);
+    const next = takeSnapshot(this.root, "verify", undefined, this.checkRoot, this.catchupPending);
     const paths = new Set([...this.snapshot.keys(), ...next.keys()]);
     for (const p of paths) {
       const a = this.snapshot.get(p);
@@ -252,6 +263,7 @@ export class VaultWatcher {
         this.pending.add(p);
     }
     this.flush(true, next);
+    this.catchupPending = false;
   }
 
   private schedule(): void {
@@ -263,6 +275,7 @@ export class VaultWatcher {
   }
 
   private flush(immediate = false, polled?: ReadonlyMap<string, FileInfo>): void {
+    if (this.catchupPending && !polled) return;
     if ((this.pending.size === 0 && this.heldCreated.length === 0) || this.closed) return;
     try {
       this.checkRoot?.();
