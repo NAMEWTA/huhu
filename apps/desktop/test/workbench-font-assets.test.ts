@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { workbenchFontAssetInlineLimit } from "./workbench-font-assets.js";
+import { workbenchFontAssetInlineLimit } from "../../../scripts/workbench-font-assets.js";
 
 test("only the two packaged Fontsource WOFF2 families override Vite's default inlining", () => {
   for (const prefix of ["/workspace/node_modules/", "C:\\workspace\\node_modules\\"]) {
