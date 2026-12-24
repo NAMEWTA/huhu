@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import {
   bindOpenRequestSource,
+  captureOpenRequestSource,
   discardPendingOpenRequests,
   onOpenAgentSessionRequest,
   onOpenMailDeliveryRequest,
@@ -37,7 +38,7 @@ function expectNoDelivery(r: ReturnType<typeof receivers>) {
   for (const receive of [r.note, r.task, r.mail, r.agent]) expect(receive).not.toHaveBeenCalled();
 }
 
-test("a new source and full policy epoch queue past still-installed old receiver effects", () => {
+test("a new source queues past stale receivers; a same-source policy change fences old intents, not the mounted receiver", () => {
   const firstOwner = owner();
   const secondOwner = owner();
   const stopFirst = bindOpenRequestSource(firstOwner, () => true);
@@ -60,30 +61,29 @@ test("a new source and full policy epoch queue past still-installed old receiver
         spaceId: "fixture-space",
         sessionId: "fixture-session",
       });
+      const oldIntents = (["notes", "tasks", "mail", "homecli"] as const).map((target) =>
+        captureOpenRequestSource(secondOwner, target),
+      );
+      expect(oldIntents.every((current) => current())).toBe(true);
       discardPendingOpenRequests(secondOwner);
+      expect(oldIntents.every((current) => !current())).toBe(true);
       for (const receive of [second.note, second.task, second.mail, second.agent]) receive.mockClear();
       queue("current-vault");
       expectNoDelivery(first);
-      expectNoDelivery(second);
-      expect(takeOpenRequest()).toEqual({ kind: "path", path: "ordinary.md", folder: false });
-      const third = receivers();
-      try {
-        expect(third.task).toHaveBeenCalledExactlyOnceWith("fixture-task", undefined);
-        expect(third.mail).toHaveBeenCalledExactlyOnceWith({
-          vaultId: "current-vault",
-          operationId: "fixture-delivery",
-        });
-        expect(third.agent).toHaveBeenCalledExactlyOnceWith({
-          vaultId: "current-vault",
-          spaceId: "fixture-space",
-          sessionId: "fixture-session",
-        });
-        requestOpenPath("new-approved.md");
-        expect(third.note).toHaveBeenCalledOnce();
-        expect(third.note.mock.results[0]?.value).toEqual({ kind: "path", path: "new-approved.md", folder: false });
-      } finally {
-        third.stop();
-      }
+      expect(second.note).toHaveBeenCalledExactlyOnceWith({ kind: "path", path: "ordinary.md", folder: false });
+      expect(second.note.mock.results[0]?.value).toEqual({ kind: "path", path: "ordinary.md", folder: false });
+      expect(second.task).toHaveBeenCalledExactlyOnceWith("fixture-task", undefined);
+      expect(second.mail).toHaveBeenCalledExactlyOnceWith({
+        vaultId: "current-vault",
+        operationId: "fixture-delivery",
+      });
+      expect(second.agent).toHaveBeenCalledExactlyOnceWith({
+        vaultId: "current-vault",
+        spaceId: "fixture-space",
+        sessionId: "fixture-session",
+      });
+      expect(takeOpenRequest()).toBeNull();
+      expect(oldIntents.every((current) => !current())).toBe(true);
     } finally {
       second.stop();
     }

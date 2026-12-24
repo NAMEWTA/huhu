@@ -5,6 +5,7 @@ import {
   EngineClient,
   onOpenAgentSessionRequest,
   onOpenMailDeliveryRequest,
+  onOpenRequest,
   onOpenTaskRequest,
   requestOpenAgentSession,
   requestAutomationSource,
@@ -190,4 +191,98 @@ test("real provider lifecycle discards only old cross-module delivery intents at
   requestAutomationSource(third.engine, plan);
   take(b.vaultId, true);
   expect(takeAutomationSource(third.engine, "notes")).toEqual(plan);
+
+  // These receivers stay installed like the shell's kept-alive panes. No
+  // unmount or re-subscribe is used to make the following assertions pass.
+  const mountedNote = vi.fn(() => takeOpenRequest());
+  const mountedTask = vi.fn();
+  const mountedMail = vi.fn();
+  const mountedAgent = vi.fn();
+  const mounted = [mountedNote, mountedTask, mountedMail, mountedAgent];
+  const releases = [
+    onOpenRequest(mountedNote),
+    onOpenTaskRequest(mountedTask),
+    onOpenMailDeliveryRequest(mountedMail),
+    onOpenAgentSessionRequest(mountedAgent),
+  ];
+  const captureAll = () =>
+    (["notes", "tasks", "mail", "homecli"] as const).map((target) => captureOpenRequestSource(third.engine, target));
+  const expectNoMountedDelivery = () => {
+    for (const receive of mounted) expect(receive).not.toHaveBeenCalled();
+  };
+  const expectFreshDelivery = () => {
+    queue(b.vaultId);
+    expect(mountedNote).toHaveBeenCalledExactlyOnceWith({ kind: "path", path: "same-name.md", folder: false });
+    expect(mountedNote.mock.results[0]?.value).toEqual({ kind: "path", path: "same-name.md", folder: false });
+    expect(mountedTask).toHaveBeenCalledExactlyOnceWith("fixture-task", undefined);
+    expect(mountedMail).toHaveBeenCalledExactlyOnceWith({ vaultId: b.vaultId, operationId: "fixture-delivery" });
+    expect(mountedAgent).toHaveBeenCalledExactlyOnceWith({
+      vaultId: b.vaultId,
+      spaceId: "fixture-space",
+      sessionId: "fixture-session",
+    });
+    expect(takeOpenRequest()).toBeNull();
+    for (const receive of mounted) receive.mockClear();
+  };
+  try {
+    expectFreshDelivery();
+    const beforePolicy = captureAll();
+    await frame(third.socket, {
+      id: "same-source-policy",
+      type: "knowledge.policyChanged",
+      seq: 1,
+      epoch: "new-vault",
+      vaultId: b.vaultId,
+      payload: {},
+      at: new Date().toISOString(),
+    });
+    expect(beforePolicy.every((current) => !current())).toBe(true);
+    expect(captureAll().every((current) => current())).toBe(true);
+    expectNoMountedDelivery();
+    expectFreshDelivery();
+
+    const beforeGap = captureAll();
+    await frame(third.socket, {
+      type: "resync",
+      reason: "history-gap",
+      seq: 3,
+      epoch: "new-vault",
+      vaultId: b.vaultId,
+    });
+    expect(beforeGap.every((current) => !current())).toBe(true);
+    expect(captureAll().every((current) => current())).toBe(true);
+    expectNoMountedDelivery();
+    expectFreshDelivery();
+
+    const beforeClosing = captureAll();
+    requestAutomationSource(third.engine, plan);
+    await frame(third.socket, {
+      id: "source-closing",
+      type: "engine.closing",
+      seq: 4,
+      epoch: "new-vault",
+      vaultId: b.vaultId,
+      payload: {},
+      at: new Date().toISOString(),
+    });
+    expect(beforeClosing.every((current) => !current())).toBe(true);
+    expect(captureAll().every((current) => !current())).toBe(true);
+    queue(b.vaultId);
+    requestAutomationSource(third.engine, plan);
+    expectNoMountedDelivery();
+    expect(takeOpenRequest()).toBeNull();
+    expect(takeAutomationSource(third.engine, "notes")).toBeUndefined();
+
+    // New owner, same Vault: the previous still-installed receiver cannot
+    // consume or prevent delivery to the replacement connection.
+    const replacement: EngineEndpoint = { ...b, host: { kind: "desktop", token: "replacement-fixture" } };
+    const fourth = await connect(replacement, "replacement-vault");
+    expect(captureAll().every((current) => !current())).toBe(true);
+    expect(captureOpenRequestSource(fourth.engine, "notes")()).toBe(true);
+    queue(b.vaultId);
+    expectNoMountedDelivery();
+    take(b.vaultId, true);
+  } finally {
+    for (const release of releases) release();
+  }
 });
