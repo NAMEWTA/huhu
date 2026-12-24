@@ -42,6 +42,7 @@ export function systemDeletionOptions(
   return {
     expectedVersion: input.expectedVersion,
     confirmation: input.confirmation,
+    signal: context.signal,
     owner: JSON.stringify([capability, context.caller, context.subject ?? null, context.delegatedBy ?? null]),
     beforeCommit() {
       context.signal.throwIfAborted();

@@ -1440,7 +1440,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     }),
   );
   api.defineCapability(
-    bindCapability(taskToolDescriptors.foldersDeletePreview, (_c, { folderId }) => svc.removal.preview(folderId)),
+    bindCapability(taskToolDescriptors.foldersDeletePreview, (c, { folderId }) =>
+      svc.removal.preview(folderId, undefined, undefined, c.signal),
+    ),
   );
   api.defineCapability(
     bindCapability(taskToolDescriptors.foldersDelete, (c, input) => svc.removal.folder(input, deletionOptions(c))),
