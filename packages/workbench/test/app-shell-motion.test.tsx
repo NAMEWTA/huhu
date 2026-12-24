@@ -1175,3 +1175,67 @@ test("手机工作台和设置共用左抽屉，选择后归焦，821px 恢复�
   expect(settingsDrawer()).toBeNull();
   expect(settingsTrigger().getAttribute("aria-expanded")).toBe("false");
 });
+
+test("实际四槽结算后目标回调抛错，原导航拒绝同一错误且其余槽及后续导航可用", async () => {
+  const save = vi.fn(() => true);
+  function Protected({ registerProtection }: ModuleProps) {
+    useLayoutEffect(() => {
+      let dirty = true;
+      return registerProtection?.({
+        isProtected: () => dirty,
+        save: () => {
+          const ok = save();
+          if (ok) dirty = false;
+          return ok;
+        },
+      });
+    }, [registerProtection]);
+    return <input aria-label="受保护编辑" />;
+  }
+  registry.register({
+    modules: ["mcp", "乙", "丙", "丁"].map((id, i) => ({
+      ...module(id, id, i + 10),
+      keepAlive: "lru",
+      component: Protected,
+    })),
+  });
+  await mount();
+  for (const name of ["mcp", "乙", "丙", "丁"]) await click(rail(name));
+  await settle();
+  expect(panes()).toEqual({ mcp: "hidden", 乙: "hidden", 丙: "hidden", 丁: "active" });
+  const original = host.querySelector<HTMLInputElement>('[data-pane="丁"] input')!;
+  original.value = "保留的未结算输入";
+  const cause = new Error("目标导航回调失败");
+  const onOpen = vi.fn(() => {
+    throw cause;
+  });
+  const outcome = vi.fn();
+  await act(async () => {
+    original.focus();
+    void Promise.resolve(ui.getState().openModule("tasks", { onOpen, returnFocus: rail("任务") })).then(
+      (result) => outcome("resolved", result),
+      (error: unknown) => outcome("rejected", error),
+    );
+  });
+  await settle();
+  const prompt = () => host.querySelector<HTMLDialogElement>('[data-testid="keepalive-settle"]');
+  expect(prompt()?.open).toBe(true);
+  expect(onOpen).not.toHaveBeenCalled();
+  await click([...prompt()!.querySelectorAll("button")].find((b) => b.textContent === "保存并释放乙")!);
+  await settle();
+  expect(outcome).toHaveBeenCalledExactlyOnceWith("rejected", cause);
+  expect(onOpen).toHaveBeenCalledOnce();
+  expect(save).toHaveBeenCalledOnce();
+  expect(prompt()).toBeNull();
+  expect(ui.getState().activeModule).toBe("tasks");
+  expect(panes()).toEqual({ mcp: "hidden", 丙: "hidden", 丁: "hidden", tasks: "active" });
+  expect(original.isConnected).toBe(true);
+  expect(original.value).toBe("保留的未结算输入");
+
+  await click(rail("丁"));
+  await settle();
+  expect(ui.getState().activeModule).toBe("丁");
+  expect(host.querySelector('[data-pane="丁"] input')).toBe(original);
+  expect(prompt()).toBeNull();
+  expect(save).toHaveBeenCalledOnce();
+});

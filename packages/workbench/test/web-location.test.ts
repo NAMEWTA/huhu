@@ -2,7 +2,7 @@
 import { WEB_MODULE_ROUTES, formatWebLocation } from "@huhu/contracts";
 import { afterEach, expect, it, vi } from "vitest";
 import { onOpenRequest, requestOpenPath, takeOpenRequest } from "../src/state/open-request.js";
-import { createUiStore, registerModuleLeaveGuard } from "../src/state/ui-store.js";
+import { createUiStore, registerModuleLeaveGuard, registerPageAdmission } from "../src/state/ui-store.js";
 import { createBrowserNavigation } from "../src/state/web-location.js";
 
 afterEach(() => vi.restoreAllMocks());
@@ -95,4 +95,101 @@ it("restores a real Back and Forward across a Chinese note and a HomeCLI workspa
   offWorkspace();
   offNotes();
   stop();
+});
+
+it("failed deep-link restoration after real module departure leaves the actual module URL and future navigation usable", async () => {
+  window.history.replaceState({}, "", "/home");
+  const ui = createUiStore({ activeModule: "home" });
+  const navigation = createBrowserNavigation(ui, window);
+  const stop = navigation.start();
+  await ui.getState().openModule("notes");
+  navigation.push("notes", "故障目标.md");
+  const notesUrl = window.location.pathname;
+  const notesPosition = window.history.state.huhuPosition;
+  await ui.getState().openModule("tasks");
+  const cause = new Error("目标恢复失败");
+  const restore = vi.fn(() => {
+    throw cause;
+  });
+  const off = navigation.listen("notes", restore);
+  const go = vi.spyOn(window.history, "go");
+  try {
+    window.history.replaceState({ huhuPosition: notesPosition }, "", notesUrl);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await vi.waitFor(() => expect(window.location.pathname).toBe("/notes"));
+    expect(ui.getState().activeModule).toBe("notes");
+    expect(restore).toHaveBeenCalledExactlyOnceWith("故障目标.md");
+    expect(go).not.toHaveBeenCalled();
+
+    off();
+    await ui.getState().openModule("tasks");
+    expect(window.location.pathname).toBe("/tasks");
+    await ui.getState().openModule("notes");
+    navigation.push("notes", "后续真实目标.md");
+    expect(window.location.pathname).toBe(formatWebLocation({ module: "notes", target: "后续真实目标.md" }));
+  } finally {
+    off();
+    stop();
+  }
+});
+
+it("a rejected admission before actual module departure restores the previous history entry and permits the next navigation", async () => {
+  window.history.replaceState({ huhuPosition: 2 }, "", "/tasks/T2");
+  const ui = createUiStore({ activeModule: "tasks" });
+  const navigation = createBrowserNavigation(ui, window);
+  const stop = navigation.start();
+  const cause = new Error("结算失败");
+  const off = registerPageAdmission(ui, () => Promise.reject(cause));
+  const go = vi.spyOn(window.history, "go").mockImplementation(() => {});
+  try {
+    window.history.replaceState({ huhuPosition: 1 }, "", "/home");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await vi.waitFor(() => expect(go).toHaveBeenCalledExactlyOnceWith(1));
+    expect(ui.getState().activeModule).toBe("tasks");
+
+    window.history.replaceState({ huhuPosition: 2 }, "", "/tasks/T2");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    off();
+    await ui.getState().openModule("notes");
+    expect(window.location.pathname).toBe("/notes");
+  } finally {
+    off();
+    stop();
+  }
+});
+
+it("a late rejection of Back cannot roll back a newer genuinely admitted module", async () => {
+  window.history.replaceState({ huhuPosition: 2 }, "", "/tasks/T2");
+  const ui = createUiStore({ activeModule: "tasks" });
+  const navigation = createBrowserNavigation(ui, window);
+  const stop = navigation.start();
+  let reject!: (cause: Error) => void;
+  const previous = new Promise<boolean>((_, fail) => {
+    reject = fail;
+  });
+  const admit = vi.fn((change: Parameters<Parameters<typeof registerPageAdmission>[1]>[0]) =>
+    change.target === "home" ? previous : change.commit(),
+  );
+  const off = registerPageAdmission(ui, admit);
+  const go = vi.spyOn(window.history, "go").mockImplementation(() => {});
+  try {
+    window.history.replaceState({ huhuPosition: 1 }, "", "/home");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(admit).toHaveBeenCalledOnce();
+    expect(ui.getState().activeModule).toBe("tasks");
+
+    expect(await ui.getState().openModule("settings")).toBe(true);
+    expect(ui.getState().activeModule).toBe("settings");
+    expect(window.location.pathname).toBe("/settings");
+    reject(new Error("旧结算失败"));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(window.location.pathname).toBe("/settings");
+    expect(go).not.toHaveBeenCalled();
+    await ui.getState().openModule("notes");
+    expect(window.location.pathname).toBe("/notes");
+  } finally {
+    off();
+    stop();
+  }
 });
