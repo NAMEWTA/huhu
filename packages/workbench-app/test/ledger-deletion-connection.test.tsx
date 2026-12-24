@@ -85,6 +85,9 @@ class Socket {
   send(type: string, payload = {}) {
     this.onmessage?.({ data: JSON.stringify({ type, vaultId, epoch: "epoch", seq: 1, payload }) });
   }
+  heartbeat() {
+    this.onmessage?.({ data: JSON.stringify({ type: "heartbeat", epoch: "epoch", seq: 1, serverNowMs: Date.now() }) });
+  }
 }
 
 async function fetchResponse(url: string, options?: RequestInit) {
@@ -495,11 +498,20 @@ test("30 秒持续未决只追加 1、2、4 秒三次核权和查回，普通刷
   expect(Socket.opened).toHaveLength(sockets);
   const main = Socket.opened[0]!;
   await act(async () => main.send("hello"));
-  await advance(30000);
+  // This case stipulates an ordinary healthy connection for 30s + 30s.
+  // A13's real server sends application heartbeats every 15s. Reproduce the
+  // same frames and clock total; the separate disconnect cases are unchanged.
+  const advanceConnected = async () => {
+    for (let i = 0; i < 2; i++) {
+      await advance(15_000);
+      await act(async () => main.heartbeat());
+    }
+  };
+  await advanceConnected();
   expect(a.reads).toHaveLength(4);
   await exits(false);
   expect(a.reads).toHaveLength(6);
-  await advance(30000);
+  await advanceConnected();
   expect(a.reads).toHaveLength(6);
   expect(reviews()[0]?.disabled).toBe(false);
   a.receipt = async () => ({ state: "completed" });
