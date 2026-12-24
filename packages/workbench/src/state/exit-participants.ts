@@ -1,3 +1,5 @@
+import { currentVaultExitScope } from "./flushers.js";
+
 export interface ExitRequest {
   signal: AbortSignal;
   reason?: "window" | "navigation" | "vault";
@@ -39,11 +41,13 @@ export async function checkExitParticipants(
   request: ExitRequest,
   onApproval?: (approval: ExitApproval) => void,
 ): Promise<boolean> {
+  const scopeCurrent = currentVaultExitScope();
   const approved = new Map<ExitParticipant, { registration: symbol; checks: Array<() => boolean> }>();
   // Live iteration still includes participants registered during an earlier wait.
   // A re-registration of the same callback is a new owner, not permission to replay an old save.
   for (const [participant, registration] of participants) {
     request.signal.throwIfAborted();
+    if (!scopeCurrent()) return false;
     const previous = approved.get(participant);
     if (previous) {
       if (previous.registration !== registration) return false;
@@ -65,6 +69,7 @@ export async function checkExitParticipants(
     approved.set(participant, { registration, checks });
   }
   request.signal.throwIfAborted();
+  if (!scopeCurrent()) return false;
 
   let invalidated = false;
   const approval: ExitApproval = {
@@ -73,6 +78,7 @@ export async function checkExitParticipants(
       try {
         const valid =
           !request.signal.aborted &&
+          scopeCurrent() &&
           [...participants].every(
             ([participant, registration]) => approved.get(participant)?.registration === registration,
           ) &&
