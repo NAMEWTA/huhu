@@ -75,6 +75,34 @@ function totals(rows) {
     ownership,ownershipComplete:!unknown,
   };
 }
+// Read only retained bytes of the exact observed page request after sealing the
+// measurement window. No second network request, interception or source fallback.
+async function sealedWorkerResponse(cdp,requestId,expected) {
+  const audit={status:"unavailable",attempts:[],rawBytes:null,sha256:null};
+  for(const method of ["Network.getResponseBody","Network.streamResourceContent"]){
+    const attempt={method,status:"unavailable"};
+    audit.attempts.push(attempt);
+    try {
+      const r=await bounded(cdp.send(method,{requestId}),2500,"sealed-worker-response");
+      const streamed=method==="Network.streamResourceContent";
+      const value=streamed?r.bufferedData:r.body;
+      if(typeof value!=="string" || !value.length){attempt.status="empty";continue;}
+      const body=Buffer.from(value,(streamed || r.base64Encoded)?"base64":"utf8");
+      audit.rawBytes=body.length;
+      audit.sha256=hash(body);
+      audit.status=body.equals(expected)?"matched":"mismatch";
+      attempt.status=audit.status==="matched"?"matched":body.length===expected.length?"content-mismatch":"size-mismatch";
+      break;
+    }catch(error){
+      const message=String(error?.message ?? "");
+      attempt.status=message.includes("sealed-worker-response-timeout")?"timeout":
+        /no (resource|data)|evicted|not found for resource/i.test(message)?"not-retained":
+        /method not found|wasn't found|not supported/i.test(message)?"method-unavailable":"protocol-error";
+    }
+  }
+  return audit;
+}
+
 export async function assets(ctx) {
   const {page,row,scenario,host} = ctx;
   const dir = host==="web" ? ctx.web : path.join(ctx.desktop,"out/renderer");
@@ -140,7 +168,10 @@ export async function assets(ctx) {
         const unavailable=paired && call.method==="Network.getResponseBody" && error?.code===-32000 &&
           /No resource with given identifier found|No data found for resource|Request content was evicted/i.test(error.message);
         detail.protocolErrors.push({paired,method:call?.method,code:error?.code,bodyUnavailable:!!unavailable});
-        if(unavailable)detail.bodyUnavailable++;
+        if(unavailable){
+          detail.bodyUnavailable++;
+          data.bodyUnavailable=(data.bodyUnavailable ?? 0)+1;
+        }
       }
       else call.accept(result);
       return;
@@ -214,7 +245,12 @@ export async function assets(ctx) {
     return seen.get(request);
   };
   page.on("request",r=>{const e=pw(r); if(e){if(e.started)e.duplicate=true;e.started=true}});
-  page.on("response",r=>{const e=pw(r.request()); if(e){e.status=r.status();e.fromSW=r.fromServiceWorker()}});
+  page.on("response",response=>{
+    const e=pw(response.request()); if(!e)return;
+    if(e.status!==undefined)e.duplicate=true;
+    e.status=response.status();
+    e.fromSW=response.fromServiceWorker();
+  });
   page.on("requestfinished",r=>{const e=pw(r); if(e){if(e.finished)e.duplicate=true;e.finished=true;e.successor=!!r.redirectedTo();e.finishedBeforeWindowSeal=!sealed}});
   page.on("requestfailed",r=>{const e=pw(r); if(e)e.failed=true});
   if(host==="web")await childCDP.send("Target.setAutoAttach",{autoAttach:true,waitForDebuggerOnStart:false,flatten:false,filter:[{type:"worker",exclude:false},{exclude:true}]});
@@ -341,7 +377,8 @@ export async function assets(ctx) {
       const raw=timing.entries.filter(e=>e.url===q.url);
       const times=raw.map(({url,mime,...r})=>r);
       const byUrl=[...requests.values()].filter(v=>v.url===q.url);
-      const clients=[...seen.values()].filter(e=>e.url===q.url).map(({url,...x})=>x);
+      const sameRequests=[...seen].filter(([,e])=>e.url===q.url);
+      const clients=sameRequests.map(([, {url,...x}])=>x);
       const children=[...targets.values()].filter(v=>v.url===q.url || v.id===requestId || v.responseURL===q.url);
       const child=children.length===1 && children[0];
       const facts={web:host==="web",js:kind==="js",file:!!key,uniqueWorker:associated.length===1,uniqueTiming:!!only,
@@ -379,6 +416,7 @@ export async function assets(ctx) {
       const sourceChannel=()=>!detail.errors || (detail.errors===1 && detail.bodyUnavailable===1);
       observation.sourceChannel=sourceChannel();
       observation.pending=pending.size;
+      let browserBodyMatch=false;
       if (exact && observation.sameFrame && observation.noLoader && observation.liveAtEnd && raw.length===1 &&
           children.length===1 && child.id===requestId && child.url===q.url && !child.failed && !child.redirected &&
           !child.closed && child.enabled && !child.cached && !requestRedirects.has(requestId) &&
@@ -388,19 +426,43 @@ export async function assets(ctx) {
           !observed.successor && only.encoded>0 && Number.isFinite(only.responseEnd) &&
           only.responseEnd>0 && only.responseEnd<=timing.end && only.delivery==="" && !timing.overflow &&
           observation.workerTimingEntries===0 && bytes && observation.bodyMatch===null){
-        observation.post=await sourceAfterWindow(child,bytes,q.url);
-        if(observation.post.gzipBytes && sourceChannel() && !pending.size && !closed.has(associated[0]) && !child.closed){
+        const request=sameRequests[0][0], url=new URL(q.url);
+        const localWorker=host==="web" && scenario==="notes" && request.method()==="GET" &&
+          url.protocol==="http:" && url.hostname==="127.0.0.1" && !!url.port && url.origin===ctx.origin &&
+          !url.username && !url.password && !url.search && !url.hash && ext(key)==="js";
+        const response=localWorker
+          ? await bounded(request.response(),2500,"original-worker-response").catch(()=>null) : null;
+        const finishMs=(child.end-navigationUs)/1000;
+        const scopedFinish=Number.isFinite(child.end) && child.end>=q.t && finishMs<=trace.all.endMs;
+        const identifiesResponse=response && response.request()===request && response.url()===q.url &&
+          !response.fromServiceWorker() && response.status()===200 && !request.failure() &&
+          !request.redirectedFrom() && !request.redirectedTo() && !requestRedirects.has(requestId);
+        const childConsistent=(child.status===undefined || child.status===200) &&
+          (child.responseURL===undefined || child.responseURL===q.url) &&
+          (child.startURL===undefined || child.startURL===q.url) &&
+          (!detail.errors || child.bodyUnavailable===1);
+        if(scopedFinish && identifiesResponse && childConsistent){
+          const audit=await sealedWorkerResponse(cdp,requestId,bytes);
+          observation.browserBody={...audit,finishMs,finishedInEntry:finishMs<=trace.entry.endMs};
+          browserBodyMatch=audit.status==="matched" && sourceChannel() && !pending.size &&
+            !closed.has(associated[0]) && !child.closed;
+        }
+        if(!browserBodyMatch && observation.browserBody?.status!=="mismatch")
+          observation.post=await sourceAfterWindow(child,bytes,q.url);
+        if(observation.post?.gzipBytes && sourceChannel() && !pending.size && !closed.has(associated[0]) && !child.closed){
           observation.stage=startMs<trace.entry.endMs?"entry":startMs<trace.action.endMs?"action":"tail";
           observation.loadConfirmed=true;
         }
       }
 
-      if (sufficient) {
+      if (sufficient || browserBodyMatch) {
         matched.add(only);
         assets.requests.push({kind,id:observation.key,group:owner(key),stage:startMs<trace.entry.endMs?"entry":
-          startMs<trace.action.endMs?"action":"tail",startMs,statusCode:child.status,failed:false,
+          startMs<trace.action.endMs?"action":"tail",startMs,statusCode:child.status ?? observed.status,failed:false,
           durationMs:(child.end-q.t)/1000,endMs:(child.end-navigationUs)/1000,clock:"CDP parent to child",timing:times[0],
-          cdpEncodedBytes:child.encoded,proof:"worker-body-equals-build",rawBytes:bytes.length,sha256:hash(bytes),
+          cdpEncodedBytes:child.encoded ?? null,
+          proof:browserBodyMatch?"worker-original-page-body-equals-build":"worker-body-equals-build",
+          rawBytes:bytes.length,sha256:hash(bytes),
           gzipBytes:gzipSync(bytes,{level:9}).length});
         coverage.workerBootstraps++;
         continue;
@@ -456,7 +518,8 @@ export async function assets(ctx) {
     assets.requests.every(r=>r.proof==="body-equals-build" && r.id && r.durationMs>=0 &&
         Number.isFinite(r.cdpEncodedBytes) && Number.isFinite(r.endMs));
   coverage.resourceTimingComplete=coverage.missingTiming===0 && coverage.unmatchedTiming===0;
-  coverage.complete=!coverage.overflow && !coverage.unmatchedTiming && (!coverage.missingTiming || coverage.cdpOnly) && !coverage.unscoped &&
+  // A length match is not an exact byte proof.
+  coverage.complete=!coverage.weakBodies && !coverage.overflow && !coverage.unmatchedTiming && (!coverage.missingTiming || coverage.cdpOnly) && !coverage.unscoped &&
     !coverage.redirects && !coverage.unknownFonts && valid.length===assets.requests.length;
   for (const stage of ["entry","action","tail"]) assets[stage]=totals(valid.filter(r=>r.stage===stage));
   assets.throughAction=totals(valid.filter(r=>r.stage!=="tail"));
