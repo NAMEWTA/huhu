@@ -15,6 +15,7 @@ import path from "node:path";
 import { newId, TaskBatchReorderInput, TaskDtoSchema, type TaskOrigin, type TaskWritable } from "@huhu/contracts";
 import { OperationLog, patchFrontmatter, SemanticRepository, SystemDeletion, VaultFiles } from "@huhu/vault";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { systemDeletionOptions } from "@huhu/kernel";
 import { TASK_FOLDERS_PATH, TaskFolders } from "../src/engine/folders.js";
 import { agentDispatchBlocker, TasksService, type TasksDeps } from "../src/engine/service.js";
 import { taskSyncValidation } from "../src/engine/task-sync-validation.js";
@@ -2807,6 +2808,123 @@ test.each(["attempt", "cleanup"])("S6 诊断文件普通 I/O 失败只保存通�
   expect(JSON.stringify(outcome)).not.toContain("task-title.md");
   expect(readFileSync(original)).toEqual(bytes);
   expect(readFileSync(duplicate)).toEqual(bytes);
+});
+
+// Use the same context-to-deletion options adapter as the task capabilities.
+const deletionContext = (signal: AbortSignal) =>
+  systemDeletionOptions({ signal, caller: "desktop", requestId: randomUUID() }, "tasks.delete", {});
+
+test.each([
+  ["pending", "ordinary-error"],
+  ["pending", "abort-error"],
+  ["attempting", "ordinary-error"],
+  ["attempting", "abort-error"],
+  ["unknown-system-result", "ordinary-error"],
+  ["unknown-system-result", "abort-error"],
+  ["known-system-result", "ordinary-error"],
+  ["known-system-result", "abort-error"],
+] as const)("S6 原信号取消后保留同一删除意图和系统回执 %s %s", async (stage, kind) => {
+  const controller = new AbortController();
+  // Dispatcher timeouts use an actual ordinary Error reason, not Error.name.
+  const reason = kind === "ordinary-error" ? new Error("synthetic timeout") : new DOMException("synthetic", "AbortError");
+  const trash = vi.fn(async (file: string) => {
+    renameSync(file, file + ".away");
+    if (stage === "unknown-system-result" || stage === "known-system-result") controller.abort(reason);
+    if (stage === "unknown-system-result") throw reason;
+    return true;
+  });
+  const { svc, deps, root } = setup(undefined, { watched: true, trash });
+  const task = await svc.create(w({ title: "原操作任务" }), desktop);
+  const file = deps.files.abs(task.path);
+  const original = readFileSync(file);
+  const options = deletionContext(controller.signal);
+  const write = deps.files.write.bind(deps.files);
+  const writeSpy = vi.spyOn(deps.files, "write").mockImplementation(async (relative, bytes, opts) => {
+    const saved = await write(relative, bytes, opts);
+    if (!controller.signal.aborted && (stage === "pending" || stage === "attempting") &&
+        relative.includes("/deletions/") && JSON.parse(Buffer.from(bytes).toString()).items[0]?.phase === stage) {
+      controller.abort(reason);
+    }
+    return saved;
+  });
+  try {
+    await expect(svc.removal.batch({ tasks: [{ id: task.id, expectedVersion: task.version }] }, options)).rejects.toBe(reason);
+  } finally {
+    writeSpy.mockRestore();
+  }
+  const receipts = svc.removal.list(options.owner);
+  expect(receipts).toHaveLength(1);
+  const receipt = receipts[0]!;
+  const recordPath = deps.files.abs(".huhu/tasks/deletions/" + receipt.operationId + ".json");
+  const originalRecord = JSON.parse(readFileSync(recordPath, "utf8"));
+  expect(originalRecord.id).toBe(receipt.operationId);
+  expect(originalRecord.items).toHaveLength(1);
+  expect(originalRecord.items[0]).toMatchObject({ id: task.id, expectedVersion: task.version, path: task.path });
+  const moved = stage === "unknown-system-result" || stage === "known-system-result";
+  expect(trash).toHaveBeenCalledTimes(moved ? 1 : 0);
+  expect(readFileSync(moved ? file + ".away" : file)).toEqual(original);
+  if (stage === "pending") {
+    expect(originalRecord.items[0]).toMatchObject({ phase: "pending", cleaned: false });
+    expect(receipt).toMatchObject({ state: "partial", items: [{ id: task.id, result: { status: "pending" } }] });
+  } else if (stage === "known-system-result") {
+    expect(originalRecord.items[0]).toMatchObject({ phase: "resolved", cleaned: false, result: { status: "removed", disposition: "trash" } });
+    expect(receipt.state).toBe("needs_attention");
+  } else {
+    expect(originalRecord.items[0]).toMatchObject({ phase: "attempting", cleaned: false });
+    expect(receipt).toMatchObject({ state: "needs_attention", items: [{ id: task.id, result: { status: "uncertain" } }] });
+  }
+
+  // Re-open the same physical fixture and operation log, under the same
+  // subject/capability but a fresh command signal. Never start a new deletion.
+  const files = new VaultFiles(root);
+  const operations = new OperationLog(files, path.join(path.dirname(root), "ops"));
+  const restarted = new TasksService({
+    ...deps, files, repo: new SemanticRepository(files, operations),
+    deletion: new SystemDeletion(files, ({ path: relative }) => trash(files.abs(relative))),
+  });
+  const resumeOptions = deletionContext(new AbortController().signal);
+  expect(resumeOptions.owner).toBe(options.owner);
+  if (stage === "unknown-system-result") {
+    expect(await restarted.removal.resume({ operationId: receipt.operationId }, resumeOptions)).toMatchObject({
+      operationId: receipt.operationId, state: "needs_attention",
+    });
+    expect(trash).toHaveBeenCalledOnce();
+  }
+  const done = await restarted.removal.resume({
+    operationId: receipt.operationId,
+    ...(stage === "unknown-system-result" && { verifiedRemovedIds: [task.id] }),
+  }, resumeOptions);
+  expect(done).toMatchObject({
+    operationId: receipt.operationId, state: "complete",
+    items: [{ id: task.id, result: { status: "removed", disposition: stage === "unknown-system-result" ? "verified" : "trash" } }],
+  });
+  expect(restarted.removal.list(options.owner)).toHaveLength(1);
+  expect(trash).toHaveBeenCalledOnce();
+  expect(readFileSync(file + ".away")).toEqual(original);
+  expect(existsSync(file)).toBe(false);
+});
+
+test("分类预览的错误名称本身不是取消依据，已取消则保留信号的真实原因", async () => {
+  const { svc, repo } = setup();
+  const { folder } = await svc.folders.create({ parentId: null, name: "合成分类" });
+  const active = new AbortController();
+  const unrelated = new Error("ordinary fixture");
+  unrelated.name = "AbortError";
+  const probe = vi.spyOn(repo, "snapshotKind").mockImplementationOnce(() => { throw unrelated; });
+  try {
+    expect(() => svc.removal.preview(folder.id, undefined, undefined, active.signal)).toThrow("无法核实分类删除范围");
+  } finally {
+    probe.mockRestore();
+  }
+  const cancelled = new AbortController();
+  const reason = new Error("synthetic ordinary cancellation");
+  cancelled.abort(reason);
+  try {
+    svc.removal.preview(folder.id, undefined, undefined, cancelled.signal);
+    throw new Error("expected cancellation");
+  } catch (error) {
+    expect(error).toBe(reason);
+  }
 });
 
 test.each(["future", "invalid", "broken", "other"])("核实删除时区分同 ID 证据与无关冲突 %s", async (mode) => {
