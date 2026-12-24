@@ -1,5 +1,20 @@
 # 工作台云端交接
 
+## 2026-12-24 15:16 UTC+8 · 本地可执行门禁持续推进
+
+本机仍采用下方用户一次性授权的低资源准入；所有 Git工作仅此唯一检出。原远端 main/A12/A13 refs 未推送；仅本地新分支及合并关系。**本批未全部完成，不能进入第一次主线推送。**
+
+| 当前本地分支/终点 | 本轮证据与剩余项 |
+| --- | --- |
+| 整合线 base `235a294ad` | 共享 CI 修正 `5a8ae8310` 已双亲合回 `81c5c1bfe` (parents原main/首败修正)，完整lint/52单测，未合main |
+| A01 `cca6d6622` | [原报告](../2026-12-22-product-perfection-overhaul/evidences/01-perf-baselines-e1-e3.md)。旧端固定实跑594成功、同步取消1不适用，原报告/NDJSON可重审，最终同一驱动双侧仍未全验；其实际 build 子修正 `6a1da0f20` 双亲合入 `cca6d6622` (parents `7ca7276ae` / `6a1da0f20`)。首败原pnpm build tsx CLI 非必要 IPC EPERM；独审后复用 repo 已用的 Node --import tsx 同脚本，原完整CLI/Web/Electron/CSS A/B/C全0，30.03s，最低可用内存6.307GiB/盘16.287GiB；技能原verify过。build-info SHA 6a1da0f20，版本0.0.23未变。不是原生运行/三安装器证据 |
+| A12 `c258ce4d4` | [原报告](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md)。141/150任务服务红绿及新取消回执、25状态、7native-replies、CLI/HTTP原5秒各过，S4独立8红后四文件179过；矩阵/受限六文件120过；K10/K12十九文件最终374过+15 Windows平台skip（原ops十一wrapper EPERM已换既有真实子进程loader并95过3skip，不降低真实崩溃验证）；C12实际host配置1红→2/2全过。两IPv6实际回环用例仍失败，最小::1真实bind成功但fetch超时；S1真实AF_UNIX listen EPERM（未入业务断言），须合格CI/宿主。vault/kernel/engine最新类型均过，tasks先前类型过。原叶未合入 |
+| A13 `25ec8e1f2` | [原报告](../2026-12-22-product-perfection-overhaul/evidences/13-ws-subscribe-first-and-safe-keepalive.md)。保留原39dc祖先，`49eb603a6` 双亲同步主线 A05（parents39dc9531c/3e0fc410d，A05/正式docs与主线字节一致）。完整组合首败精准复现；`56fa793a6` 十生命周期原测试全部红；`291b8c5b8` 独审修复，十场景全绿+关联五文件181/181，`25ec8e1f2` 原dialog this类型修复，三直接包typecheck全绿，web-logout38/38。仍待真实原生四槽/SSH以及原safe-tags快返E2E，未合入 |
+| A03/U01 `7c480494e` | 同本机普通目录测试：真实首次图谱在Core迟到时错误闭合，原　`edde9e761` red；轨道组件red=divider，`7c480494e`后真实组件状态回归1/1过，12/44轨道、取消/键盘/浮层/终端节点仍保留；原324px九点需真正E2E，首次图源与真正stream epoch边界仍待 |
+| A15 独立候选 `ece2a14ff` | 仅原A03直接依赖的主题/字号纯切片，在前序宿主阻塞时独立推进，无A12/13代码冲突，未正式合入。真实生成器、14红后71绿、appearance-density12/12、UI typecheck过；真实双宿8主题、Mono/A14分包、A17相关布局与分波未验 |
+
+目标宿主缺口：官方Playwright Chromium CDN反复403，系统wrapper指向不存在binary；合成AF_UNIX真listen EPERM，IPv6真bind但fetch超时，不藉IPv4/静态mock代验。CI [51491770135](https://github.com/NAMEWTA/huhu/actions/runs/51491770135) 是原主线lint首败，非当前候选结果。三标准runner确曾实际调度但无实际资源余量记录；本机一次性例外不自动扩展给CI。如后续正式候选通过本机可运行部分，使用非发行合格CI条件逐平台取证，保留实际资源不足/未验；主线第一次推送仍须整批A24和全部Branch条件满足，不触发release/preview/标签/部署。
+
 ## 2026-12-24 14:39 UTC+8 · Dot 云端继续（用户授权本批临时资源预算）
 
 暂停后原本地工作区因 Dot 挂载切换不可见。确认新检出为完整历史、最新远端主线 `3e0fc410d63664f1816c470ad691428bcbeb3a23`，两条未合原分支 `7004475a1`、`c698df8ca`；全程不重置、不覆盖原用户文件。旧本地对象不可达，已从原分支及保留差异重建。原产品、验收、两次主线推送及不发布/部署/归档的契约不变。本轮未推任何远端。
