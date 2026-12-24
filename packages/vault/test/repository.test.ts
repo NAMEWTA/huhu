@@ -1,7 +1,16 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   OperationLog,
   SemanticRepository,
@@ -296,4 +305,118 @@ describe("SemanticRepository", () => {
       });
     });
   });
+});
+
+test("监听读模型复用解析，按 kind 隔离外部改写、增删、冲突、改名及诊断", async () => {
+  const { files, repo: raw } = setup();
+  const repo = new SemanticRepository(files, raw.operations, undefined, true);
+  expect(repo.list("task")).toEqual([]);
+  const task = await repo.create("task", taskData("original"));
+  const entity = repo.read("task", task.id);
+  const spy = vi.spyOn(files, "read");
+  entity.data.title = "mutated";
+  repo.invalidatePaths(["random.md"]);
+  expect(repo.list("task")[0]?.data.title).toBe("original");
+  expect(spy).not.toHaveBeenCalled();
+  const edited = await repo.patch("task", task.id, { title: "renamed" }, task.version);
+  expect(repo.read("task", task.id).path).toBe(edited.path);
+  const other = repo.dirOf("task") + "/another.md";
+  const content = readFileSync(files.abs(edited.path), "utf8");
+  writeFileSync(files.abs(other), content);
+  repo.invalidatePaths([other]);
+  expect(repo.list("task")).toEqual([]);
+  expect(repo.problemList().map((p) => p.code)).toEqual(["ID_CONFLICT", "ID_CONFLICT"]);
+  for (const [bad, code] of [
+    ["a: [", "BAD_YAML"],
+    ["title: other", "MISSING_ID"],
+    ["huhu: {kind: task, id: task-example, schema: 1}", "INVALID_SCHEMA"],
+  ] as const) {
+    writeFileSync(files.abs(other), "---\n" + bad + "\n---\n");
+    repo.invalidatePaths([other]);
+    expect(repo.problemList()).toMatchObject([{ path: other, code }]);
+    expect(repo.read("task", task.id).version).toBe(edited.version);
+  }
+  rmSync(files.abs(other));
+  renameSync(files.abs(edited.path), files.abs(other));
+  repo.invalidatePaths([repo.dirOf("task")]);
+  expect(repo.problemList()).toEqual([]);
+  const moved = repo.read("task", task.id);
+  expect(moved.path).toBe(other);
+  writeFileSync(files.abs(other), Buffer.concat([Buffer.from(content), Buffer.from([0xc3, 0x28])]));
+  expect(() => repo.preparePatch(moved, {})).toThrow(expect.objectContaining({ code: "VERSION_CONFLICT" }));
+  repo.invalidatePaths([other]);
+  expect(() => repo.preparePatch(repo.read("task", task.id), {})).toThrow(/UTF-8/);
+  writeFileSync(files.abs(other), content.replace(/schema: \d+/, "schema: 999"));
+  repo.invalidatePaths([other]);
+  const future = repo.read("task", task.id);
+  expect(future.readOnly).toBe(true);
+  await expect(repo.patch("task", task.id, {}, future.version)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  writeFileSync(files.abs(other), content);
+  repo.invalidatePaths([other]);
+  await repo.delete("task", task.id, edited.version);
+  expect(repo.list("task")).toEqual([]);
+});
+
+test.each(["create", "patch"])("监听直写 %s 每次发布钩子核盘，失败也失效，热读不扫描", async (kind) => {
+  const { files, repo: raw } = setup();
+  const repo = new SemanticRepository(files, raw.operations, undefined, true);
+  const a = await repo.create("task", taskData("neighbor"));
+  const b = await repo.create("task", taskData("target"));
+  const file = files.abs(a.path);
+  const original = readFileSync(file, "utf8");
+  repo.list("task");
+  const read = vi.spyOn(files, "read");
+  repo.read("task", a.id);
+  expect(read).not.toHaveBeenCalled();
+  const write = files.write.bind(files);
+  vi.spyOn(files, "write").mockImplementation((p, bytes, opts) => {
+    opts?.beforeCommit?.();
+    return write(p, bytes, opts);
+  });
+  const hook = vi.fn(() => {
+    const n = hook.mock.calls.length;
+    expect(repo.read("task", a.id).data.title).toBe(n === 1 ? "neighbor" : "first");
+    writeFileSync(file, original.replace("neighbor", n === 1 ? "first" : "last"));
+    expect(repo.list("task").find((e) => e.id === a.id)?.data.title).toBe(n === 1 ? "first" : "last");
+    if (n === 2) throw new Error("stop publish");
+  });
+  const notice = vi.fn();
+  repo.onWritten = notice;
+  await expect(
+    kind === "create"
+      ? repo.create("task", taskData("new"), "", undefined, hook)
+      : repo.patch("task", b.id, { status: "open" }, b.version, undefined, hook),
+  ).rejects.toThrow("stop publish");
+  expect(hook).toHaveBeenCalledTimes(2);
+  expect(notice).not.toHaveBeenCalled();
+  expect(repo.read("task", a.id).data.title).toBe("last");
+  expect(repo.read("task", b.id)).toEqual(b);
+  read.mockClear();
+  repo.list("task");
+  expect(read).not.toHaveBeenCalled();
+});
+test("声明 ID 与冲突文件名无关，诊断不能被调用方改写", async () => {
+  const { files, repo: raw } = setup();
+  const repo = new SemanticRepository(files, raw.operations, undefined, true);
+  const a = await repo.create("task", taskData("original"));
+  const first = repo.dirOf("task") + "/one.md";
+  const second = repo.dirOf("task") + "/two.md";
+  renameSync(files.abs(a.path), files.abs(first));
+  const source = readFileSync(files.abs(first), "utf8");
+  writeFileSync(files.abs(second), source);
+  expect(repo.list("task")).toEqual([]);
+  expect(() => repo.read("task", a.id)).toThrow(expect.objectContaining({ code: "NOT_FOUND" }));
+  const problems = repo.problemList();
+  expect(problems).toMatchObject([first, second].map((path) => ({ path, entityId: a.id, code: "ID_CONFLICT" })));
+  problems[0]!.path = "other";
+  expect(repo.problemList()[0]?.path).toBe(first);
+  writeFileSync(files.abs(second), source.replace("status: open", "status: invalid"));
+  repo.invalidatePaths([second]);
+  expect(repo.read("task", a.id).path).toBe(first);
+  expect(repo.problemList()).toMatchObject([{ entityId: a.id, code: "INVALID_SCHEMA" }]);
+  rmSync(files.abs(first));
+  rmSync(files.abs(second));
+  repo.invalidatePaths([first, second]);
+  expect(repo.list("task")).toEqual([]);
+  expect(repo.problemList()).toEqual([]);
 });

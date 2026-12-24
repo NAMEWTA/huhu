@@ -809,7 +809,10 @@ test("AW4 home aggregates visible plans and projects just the earliest ready row
   });
   addOccurrence(env.plans, firstDue, "acknowledged", "completed");
   const expected = (await env.list({ actionId: other.actionId })).plans[0];
-  const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+  // 同一查询可命中预编译缓存。检查实际向连接请求的 SQL，另验底层语句身份。
+  const connection = env.plans.database.read((db) => db)!;
+  expect(connection.prepare("SELECT 1")).toBe(connection.prepare("SELECT 1"));
+  const prepare = vi.spyOn(connection, "prepare");
   try {
     expect(await summary()).toEqual({ enabled: 1000, blocked: 0, next: expected });
     expect(prepare.mock.calls.map(([sql]) => sql).filter((sql) => /FROM occurrences/i.test(sql))).toEqual([

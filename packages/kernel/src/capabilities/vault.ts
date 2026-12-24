@@ -23,6 +23,7 @@ import {
   protectedKindOf,
   readAsset,
   resolveReadableAsset,
+  searchFileKey,
   VaultIndex,
   type Vault,
 } from "@huhu/vault";
@@ -384,10 +385,32 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       exposable: true,
       defaultExposed: false,
       handler: (c, i) => {
+        // 证明只随本次调用保留。排名取决于整组可见文件，包括非命中与被截断的行。
+        const generation = index.searchGeneration;
+        const guard = c.knowledge?.filterSearch ? c.knowledge : undefined;
+        const identities = new Map<string, string | false>();
+        const check = (current: NonNullable<typeof guard>, path: string) => {
+          const access = current.searchIdentity(path);
+          if (index.searchGeneration !== generation || (access && !index.matchesSearchSource(path, access)))
+            throw errors.notFound("资料不存在或不可访问");
+          return access === false ? false : access.realRelative + "\0" + searchFileKey(access.stat);
+        };
         const r = index.query(i.query, {
           limit: i.limit,
           ...(i.kind ? { kind: i.kind } : {}),
-          ...(c.knowledge?.filterSearch && { allow: c.knowledge.allowPath }),
+          ...(guard && {
+            allow: (path: string) => {
+              const identity = check(guard, path);
+              identities.set(path, identity);
+              return identity !== false;
+            },
+          }),
+        });
+        c.bindSearchVisibility?.((current) => {
+          if (index.searchGeneration !== generation || !!guard !== (current.active && current.filterSearch))
+            return false;
+          for (const [path, identity] of identities) if (check(current, path) !== identity) return false;
+          return index.searchGeneration === generation;
         });
         return { ...r, hits: r.hits.map((h) => ({ ...h, archive: Boolean(archiveSegments(h.path)) })) }; // 档案是普通笔记，另加标记供命令面板分组
       },
@@ -473,9 +496,10 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       defaultExposed: false,
       handler: ({ caller }, input) => {
         checkIndexGeneration(caller, input.indexGeneration);
-        const cleared = index.clearSearch();
-        if (cleared) indexGeneration = randomUUID();
-        return { cleared };
+        vault.assertWritable();
+        if (!index.clearSearch()) return { cleared: false };
+        indexGeneration = randomUUID();
+        return { cleared: true };
       },
     }),
     registerKernelCapability(registry, {

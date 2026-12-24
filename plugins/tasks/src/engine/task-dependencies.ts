@@ -5,6 +5,7 @@ import {
   parseTaskBody,
   versionOf,
   type Entity,
+  type Problem,
   type SemanticRepository,
   type TaskRegions,
 } from "@huhu/vault";
@@ -45,6 +46,10 @@ function node(entity: Entity, parsedBodies: Map<string, TaskRegions> | undefined
 }
 export type DependencyEdit = z.infer<typeof TaskDependencyEditSchema>;
 
+export function problemReferencesTask(problem: Problem, id: string) {
+  return problem.kind === "task" && (problem.entityId === id || idFromFilename(problem.path) === id);
+}
+
 export class TaskDependencies {
   private readonly key: string;
 
@@ -70,14 +75,11 @@ export class TaskDependencies {
     return this.recovery.displayEntities(graph?.entities ?? this.repo.list("task"), graph?.recovery);
   }
 
-  snapshot(now = this.clock(), parsedBodies?: Map<string, TaskRegions>) {
-    const entities = this.repo.list("task");
+  snapshot(now = this.clock(), parsedBodies?: Map<string, TaskRegions>, mode: "read" | "verify" = "read") {
+    const { entities, problems } = this.repo.snapshotKind("task", mode);
     const nodes = entities.map((entity) => node(entity, parsedBodies));
-    const unavailable = this.repo
-      .problemList()
-      .filter(({ kind }) => kind === "task")
-      .map(({ path }) => idFromFilename(path))
-      .filter((id): id is string => id !== null)
+    const unavailable = problems
+      .map(({ path, code, entityId }) => [path, code, entityId ?? idFromFilename(path)])
       .sort();
     const structure = nodes
       .map((entry) => [entry.id, entry.prerequisiteIds, entry.folderId, entry.problem ?? null])
@@ -87,11 +89,18 @@ export class TaskDependencies {
     const projected = nodes.map((entry) =>
       recovery.all || recovery.ids.has(entry.id) ? { ...entry, problem: TASK_RECOVERY_PROBLEM } : entry,
     );
-    return { entities, graphVersion, recovery, board: computeTaskBoard(projected, now, this.zone()) };
+    return { entities, problems, graphVersion, recovery, board: computeTaskBoard(projected, now, this.zone()) };
+  }
+
+  snapshotForWrite() {
+    return this.snapshot(this.clock(), undefined, "verify");
   }
 
   assertVersion(expected: string): void {
-    const { graphVersion } = this.snapshot();
+    this.assertSnapshotVersion(this.snapshotForWrite(), expected);
+  }
+
+  assertSnapshotVersion({ graphVersion }: DependencySnapshot, expected: string): void {
     if (graphVersion !== expected) throw errors.versionConflict(graphVersion);
   }
 

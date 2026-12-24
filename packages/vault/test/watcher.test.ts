@@ -7,6 +7,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,16 +17,22 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { ReceiptLog, SystemDeletion, VaultFiles, VaultWatcher, VaultIndex, type FileChange } from "../src/index.js";
 
 const coarse = vi.hoisted(() => new Set<string>());
+const coarseHandles = vi.hoisted(() => new Set<string>());
 
 vi.mock("node:fs", async (original) => {
   const fs = await original<typeof import("node:fs")>();
+  const times = { mtimeNs: 10n, ctimeNs: 10n, mtimeMs: 0n };
   return {
     ...fs,
+    fstatSync: (...args: Parameters<typeof fs.fstatSync>) => {
+      const st = fs.fstatSync(...args);
+      if ("mtimeNs" in st && coarseHandles.has(st.dev + ":" + st.ino)) Object.assign(st, times);
+      return st;
+    },
     readFileSync: vi.fn(fs.readFileSync),
     lstatSync: (...args: Parameters<typeof fs.lstatSync>) => {
       const st = fs.lstatSync(...args);
-      if (st && coarse.has(String(args[0])) && "mtimeNs" in st)
-        Object.assign(st, { mtimeNs: 10n, ctimeNs: 10n, mtimeMs: 0n });
+      if (st && coarse.has(String(args[0])) && "mtimeNs" in st) Object.assign(st, times);
       return st;
     },
   };
@@ -375,6 +382,10 @@ test.each([true, false])("无事件且所有修订字段不变时补扫可更新
   dirs.push(root);
   const file = path.join(root, "a.md");
   writeFileSync(file, "oldword");
+  // 粗粒度文件系统对同一文件的路径和句柄返回相同修订，替换掉的实例不继承此模拟。
+  const { dev, ino } = statSync(file, { bigint: true });
+  const identity = dev + ":" + ino;
+  coarseHandles.add(identity);
   coarse.add(file);
   const native = vi.spyOn(parcelWatcher, "subscribe").mockResolvedValue({ unsubscribe: async () => {} });
   const ix = new VaultIndex(root);
@@ -400,7 +411,29 @@ test.each([true, false])("无事件且所有修订字段不变时补扫可更新
   } finally {
     native.mockRestore();
     coarse.delete(file);
+    coarseHandles.delete(identity);
     await w.close();
+    await ix.close();
+  }
+});
+
+test("只有路径修订被改动时必须拒绝与句柄不符的内容，恢复后一致才可索引", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "huhu-revision-"));
+  dirs.push(root);
+  const file = path.join(root, "a.md");
+  writeFileSync(file, "differentword");
+  const ix = new VaultIndex(root);
+  coarse.add(file);
+  try {
+    expect(await ix.build()).toBe(true);
+    expect(ix.searchIncomplete).toBe(true);
+    expect(ix.query("differentword").hits).toEqual([]);
+    coarse.delete(file);
+    expect(await ix.reindex()).toBe(true);
+    expect(ix.searchIncomplete).toBe(false);
+    expect(ix.query("differentword").hits).toMatchObject([{ path: "a.md" }]);
+  } finally {
+    coarse.delete(file);
     await ix.close();
   }
 });

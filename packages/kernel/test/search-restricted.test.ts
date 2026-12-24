@@ -1,7 +1,26 @@
-import { linkSync, mkdtempDisposableSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  linkSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  utimesSync,
+  mkdtempDisposableSync,
+  readFileSync,
+  renameSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { expect, test } from "vitest";
+import { DatabaseSync } from "node:sqlite";
+import { VaultIndex } from "@huhu/vault";
+import { expect, test, vi } from "vitest";
+
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  return { ...fs, openSync: vi.fn(fs.openSync), lstatSync: vi.fn(fs.lstatSync), fstatSync: vi.fn(fs.fstatSync) };
+});
 import { GatewayAudit } from "../src/index.js";
 import {
   cli,
@@ -16,6 +35,67 @@ import {
 } from "./search-restricted-fixture.js";
 
 const workspace = () => mkdtempDisposableSync(path.join(tmpdir(), "huhu-restricted-"));
+
+test.each(["current", "externalRestricted", "permits", "allowUnregistered"] as const)(
+  "静态修订不变，%s 在评分后撤权时整页失效",
+  async (callback) => {
+    using dir = workspace();
+    await using f = await fixture(dir.path);
+    for (const [position, term] of [
+      [21, rare],
+      [21, wide],
+      [0, wide],
+    ] as const) {
+      const target = f.docs[position]!;
+      const state = policy(50);
+      let permitted = true;
+      const check = () => {
+        queueMicrotask(() => {
+          permitted = false;
+        });
+        return permitted;
+      };
+      if (callback === "allowUnregistered") state.allowUnregistered = (path) => path !== target.path || check();
+      else {
+        const rule = verifiedRule(f.vault, target.path);
+        if (callback === "externalRestricted") rule.externalRestricted = () => !check();
+        else rule[callback] = check;
+        state.paths = [...state.paths, rule];
+      }
+      f.config.state = state;
+      const result = await f.call("cli", term);
+      expect(permitted).toBe(false);
+      expect(result).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+      expect(JSON.stringify(result)).not.toContain(target.path);
+      verify(
+        await f.call("cli", term),
+        expected(
+          f.docs.slice(0, 50).filter((doc) => doc !== target),
+          term,
+        ),
+      );
+    }
+  },
+);
+
+test("非命中行在评分后被同内容原子替换，授权不变也拒绝交付旧页", async () => {
+  using dir = workspace();
+  await using f = await fixture(dir.path);
+  const target = f.docs[21]!;
+  const replacement = path.join(dir.path, "replacement");
+  writeFileSync(replacement, target.body);
+  let scheduled = false;
+  f.config.state.allowUnregistered = (relative) => {
+    if (relative === target.path && !scheduled) {
+      scheduled = true;
+      queueMicrotask(() => renameSync(replacement, path.join(dir.path, relative)));
+    }
+    return true;
+  };
+  expect(await f.call("cli", rare)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+  expect(scheduled).toBe(true);
+  verify(await f.call("cli", rare), expected(f.docs.slice(0, 50), rare));
+});
 
 test("显式开放、守卫分支、两主体各自的可见语料与合法空集", async () => {
   using dir = workspace();
@@ -135,14 +215,223 @@ test("同一次外部检索的 499、500、501 条审计，保留最近窗口、
     const window = records.slice(-500);
     expect(f.audit.list()).toStrictEqual(window);
     expect(new GatewayAudit(f.file).list()).toStrictEqual(window);
+    // 持久化文件按批压缩，窗口溢出时仍须只追加本次审计，不能每次重写。
     const raw = readFileSync(f.file, "utf8");
     expect(
       raw
         .split("\n")
         .filter(Boolean)
         .map((line) => JSON.parse(line)),
-    ).toStrictEqual(window);
+    ).toStrictEqual(records);
     expect(raw).not.toContain(rare);
     expect(raw).not.toContain(f.docs[0]!.path);
   }
+  while (records.length < 626) {
+    const row = { ...records.at(-1)!, ms: records.length };
+    f.audit.add(row);
+    records.push(row);
+  }
+  const compacted = records.slice(-500);
+  expect(f.audit.list()).toStrictEqual(compacted);
+  expect(new GatewayAudit(f.file).list()).toStrictEqual(compacted);
+  expect(readFileSync(f.file, "utf8")).toBe(compacted.map((row) => JSON.stringify(row) + "\n").join(""));
+});
+
+test.each([
+  [0, rare, 50, "current"],
+  [21, rare, 50, "replace"],
+  [21, wide, 50, "static"],
+  [0, wide, 100, "title"],
+  [21, wide, 100, "kind"],
+  [0, rare, 50, "masked"],
+  [0, rare, 50, "callback"],
+] as const)("入库源不匹配时在评分前拒绝 %i %s %i %s", async (position, term, percent, mode) => {
+  using dir = workspace();
+  await using f = await fixture(dir.path);
+  const target = f.docs[position]!;
+  const file = path.join(dir.path, target.path);
+  const time = new Date("2026-01-01T00:00:00Z");
+  utimesSync(file, time, time);
+  if (mode === "kind") writeFileSync(file, "---\nhuhu: {kind: task, id: task-example}\n---\n" + target.body);
+  f.index.refreshPaths([target.path]);
+  const prior = lstatSync(file, { bigint: true });
+  const state = policy(percent);
+  const rule = verifiedRule(f.vault, target.path);
+  if (mode === "current" || mode === "masked") {
+    f.config.state = { ...state, paths: [...state.paths, { ...rule, current: () => false }] };
+    verify(
+      await f.call("cli", term),
+      expected(
+        f.docs.slice(0, percent).filter((doc) => doc !== target),
+        term,
+      ),
+    );
+  } else {
+    f.config.state = state;
+    expect((await f.call("cli", term)).ok).toBe(true);
+  }
+  const content =
+    mode === "title"
+      ? "---\ntitle: public\ntags: [visible]\n---\ncommon"
+      : target.body.replace(target.marker, "x".repeat(target.marker.length));
+  const change = () => {
+    if (mode === "replace") {
+      writeFileSync(file + ".new", content);
+      renameSync(file + ".new", file);
+    } else writeFileSync(file, content);
+    utimesSync(file, time, time);
+  };
+  let changed = false;
+  if (mode === "callback") {
+    state.allowUnregistered = (relative) => {
+      if (relative === target.path && !changed) {
+        changed = true;
+        change();
+      }
+      return true;
+    };
+  } else change();
+  if (mode === "current" || mode === "masked" || mode === "replace") {
+    state.paths = [...state.paths, verifiedRule(f.vault, target.path)];
+  }
+  f.config.state = state;
+  const disk = await vi.importActual<typeof import("node:fs")>("node:fs");
+  if (mode === "masked") {
+    let descriptor: number | undefined;
+    vi.mocked(openSync).mockImplementation((p, ...args) => {
+      const fd = disk.openSync(p, ...args);
+      if (p === file) descriptor = fd;
+      return fd;
+    });
+    vi.mocked(lstatSync).mockImplementation((p, ...args) =>
+      p === file && args[0]?.bigint ? prior : disk.lstatSync(p, ...args),
+    );
+    vi.mocked(fstatSync).mockImplementation((fd, ...args) =>
+      fd === descriptor && args[0]?.bigint ? prior : disk.fstatSync(fd, ...args),
+    );
+  }
+  const run = () =>
+    mode === "kind"
+      ? f.guarded.call(
+          "cli",
+          { capability: "vault.search", input: { query: term, limit: 5, kind: "note" }, requestId: "kind" },
+          undefined,
+          cli.subject,
+        )
+      : f.call("cli", term);
+  const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+  try {
+    const result = await run();
+    expect(result).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    expect(JSON.stringify(result)).not.toContain(target.title);
+    expect(JSON.stringify(result)).not.toContain(target.path);
+    expect(prepare.mock.calls.filter(([sql]) => /bm25\(/i.test(sql))).toEqual([]);
+  } finally {
+    prepare.mockRestore();
+    vi.mocked(lstatSync).mockReset();
+    vi.mocked(fstatSync).mockReset();
+    vi.mocked(openSync).mockReset();
+  }
+  if (mode === "callback") expect(changed).toBe(true);
+  expect(f.index.refreshPaths([target.path])).toEqual(new Set());
+  const fresh = new VaultIndex(dir.path);
+  try {
+    fresh.refreshPaths(f.docs.slice(0, percent).map((d) => d.path));
+    const expectedPage = fresh.query(term, { limit: 5, ...(mode === "kind" && { kind: "note" }) });
+    const answer = await run();
+    if (!answer.ok) throw new Error(JSON.stringify(answer.error));
+    expect(answer.data).toStrictEqual({
+      ...expectedPage,
+      hits: expectedPage.hits.map((hit) => ({ ...hit, archive: false })),
+    });
+  } finally {
+    await fresh.close();
+  }
+});
+
+test("入库源静态热查询不复读正文，弱身份仅核本路径，授权回调摘要不跨文档", async () => {
+  using dir = workspace();
+  await using f = await fixture(dir.path);
+  const doc = f.docs[0]!;
+  const file = path.join(dir.path, doc.path);
+  const disk = await vi.importActual<typeof import("node:fs")>("node:fs");
+  verify(await f.call("cli", rare), expected(f.docs.slice(0, 50), rare));
+  vi.mocked(openSync).mockClear();
+  verify(await f.call("cli", rare), expected(f.docs.slice(0, 50), rare));
+  expect(vi.mocked(openSync).mock.calls.filter(([p]) => String(p).endsWith(".md"))).toEqual([]);
+  const weak = Object.assign(disk.lstatSync(file, { bigint: true }), { ino: 0n });
+  vi.mocked(lstatSync).mockImplementation((p, ...args) =>
+    p === file && args[0]?.bigint ? weak : disk.lstatSync(p, ...args),
+  );
+  try {
+    const result = await f.call("cli", rare);
+    expect(result).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    expect(
+      vi
+        .mocked(openSync)
+        .mock.calls.filter(([p]) => String(p).endsWith(".md"))
+        .map(([p]) => p),
+    ).toEqual([file]);
+  } finally {
+    vi.mocked(lstatSync).mockReset();
+  }
+  f.config.state.allowUnregistered = (relative, _linked, observe) => {
+    const live = f.vault.files.read(relative, "sha256")!;
+    observe?.(relative, live.sha256);
+    observe?.("other.md", "different");
+    return true;
+  };
+  vi.mocked(openSync).mockClear();
+  verify(await f.call("cli", rare), expected(f.docs.slice(0, 50), rare));
+  expect(vi.mocked(openSync).mock.calls.filter(([p]) => String(p).endsWith(".md"))).toEqual([]);
+  f.config.state.allowUnregistered = (relative, _linked, observe) => {
+    if (relative === doc.path) {
+      observe?.(relative, "a");
+      observe?.(relative, "b");
+    }
+    return true;
+  };
+  expect(await f.call("cli", rare)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+});
+
+test("入库源不可见项变化不影响当前主体，移走和同域链接不能授权旧行", async () => {
+  using dir = workspace();
+  await using f = await fixture(dir.path);
+  const a = f.docs[0]!;
+  const file = path.join(dir.path, a.path);
+  writeFileSync(file, "not allowed");
+  verify(await f.call("http", wide), expected(f.docs.slice(50), wide));
+  expect(await f.call("cli", rare)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+  unlinkSync(file);
+  verify(await f.call("cli", rare), expected(f.docs.slice(1, 50), rare));
+  if (process.platform !== "win32") {
+    symlinkSync(path.join(dir.path, f.docs[2]!.path), file);
+    expect(await f.call("cli", rare)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    f.index.refreshPaths([a.path]);
+    verify(await f.call("cli", rare), expected(f.docs.slice(1, 50), rare));
+  }
+});
+
+test.each(["cli", "http"] as const)("S3 %s 只关搜索工具，在途读取失效且审计拒绝，重新开放后恢复", async (entry) => {
+  using dir = workspace();
+  await using f = await fixture(dir.path);
+  const page = expected(entry === "cli" ? f.docs.slice(0, 50) : f.docs.slice(50), wide);
+  verify(await f.call(entry), page);
+  let queued = false;
+  f.config.state.allowUnregistered = () => {
+    if (!queued) {
+      queued = true;
+      queueMicrotask(() => {
+        f.config.exposed = false;
+      });
+    }
+    return true;
+  };
+  const answer = await f.call(entry);
+  expect(queued).toBe(true);
+  expect(answer).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
+  expect(answer).not.toHaveProperty("data");
+  expect(f.audit.list().at(-1)).toMatchObject({ entry, capability: "vault.search", code: "CAPABILITY_NOT_EXPOSED" });
+  f.config.exposed = true;
+  verify(await f.call(entry), page);
 });

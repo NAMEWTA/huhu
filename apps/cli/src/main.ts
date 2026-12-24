@@ -20,6 +20,7 @@ import {
   CapabilityOperationLookupSchema,
   errors,
   TaskCategorySchema,
+  TaskEarlyCompletionDisclosure,
   type CapabilityResult,
 } from "@huhu/contracts";
 import { existsSync } from "node:fs";
@@ -382,10 +383,28 @@ export async function run(
     tasks
       .command("status <id> <status>")
       .description("将任务设为 open 或 completed")
-      .option("--confirm-early-completion", "确认提前完成等待中的任务")
+      .option(
+        "--confirm-early-completion <json>",
+        "用户已确认的完整 waitingReasons JSON 数组（含 ID），变化后须重新确认",
+      )
       .option("--expected-version <version>", "原任务版本，默认为当前版本")
       .option("--intent-key <key>", "与 --expected-version 同用，重试时沿用原值"),
     async (conn, o, [id, status], intentKey) => {
+      let confirmEarlyCompletion: string[] | undefined;
+      if (o["confirmEarlyCompletion"] !== undefined) {
+        try {
+          confirmEarlyCompletion = TaskEarlyCompletionDisclosure.shape.reasons.parse(
+            JSON.parse(String(o["confirmEarlyCompletion"])),
+          );
+        } catch {
+          return {
+            ok: false,
+            error: errors
+              .invalidInput("--confirm-early-completion 需传入已确认的非空 waitingReasons JSON 数组")
+              .toJSON(),
+          };
+        }
+      }
       let expectedVersion = o["expectedVersion"];
       if (intentKey && !expectedVersion)
         return { ok: false, error: errors.invalidInput("--intent-key 需与 --expected-version 一起使用").toJSON() };
@@ -397,7 +416,7 @@ export async function run(
       return callCapability(
         conn,
         "tasks.setStatus",
-        { id, status, expectedVersion, ...(o["confirmEarlyCompletion"] === true && { confirmEarlyCompletion: true }) },
+        { id, status, expectedVersion, ...(confirmEarlyCompletion && { confirmEarlyCompletion }) },
         intentKey,
       );
     },

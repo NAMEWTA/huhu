@@ -11,6 +11,7 @@ import { expect, test, vi } from "vitest";
 import { runArtifact } from "../src/engine/codex-dispatch.js";
 import type { DispatchInput } from "../src/engine/dispatch-store.js";
 import { HcMachines } from "../src/engine/hc-machines.js";
+import { answerFingerprint } from "../src/engine/native-answer.js";
 import { RemoteTaskDispatch } from "../src/engine/remote-task-dispatch.js";
 import { remoteSignature } from "../src/engine/remote-native-transport.js";
 import { SpaceStore } from "../src/engine/spaces.js";
@@ -28,6 +29,12 @@ test("lost native reply reconciles on the stored host once and the verified work
   await writeFile(helper, "fixture local helper bytes");
   const workers = new Map<string, { host: string; secret: string; sessionId: string; threadId: string }>();
   const submissions: { host: string; execution: ExecutionBinding; input: string }[] = [];
+  const answers: string[] = [];
+  let originalAnswer: { namespace: string; fingerprint: string } | undefined;
+  const answerProofReads: { host: string; namespace: string; names: string[] }[] = [];
+  let questionClosed = false;
+  let ack: "missing" | "wrong-fingerprint" | "invalid-signature" | "accepted" = "missing";
+  const admit = vi.fn(() => false);
   const accepted = new Set<string>();
   const finished = new Set<string>();
   const fake = await startHcMachineCore(({ method, params }) => {
@@ -69,13 +76,35 @@ test("lost native reply reconciles on the stored host once and the verified work
     const worker = workers.get(namespace);
     if (!worker || worker.host !== host) return { error: { kind: "unavailable", message: "wrong host" } };
     if (op === "submit") {
+      if (data.data.operation?.startsWith("answer.")) {
+        answers.push(data.data.operation);
+        if (data.data.operation === "answer.submit")
+          originalAnswer = { namespace, fingerprint: answerFingerprint(data.data) };
+        if (questionClosed && data.data.operation === "answer.inspect") {
+          const nonce = hex("f");
+          const status = "stale";
+          return send({
+            authenticated: true,
+            nonce,
+            response: JSON.stringify({ status, mac: remoteSignature(worker.secret, "answer-response", [nonce, status]) }),
+          });
+        }
+        return { error: { kind: "unavailable", message: "fixture" } };
+      }
       submissions.push({ host, ...data.data });
       return { error: { kind: "unavailable", message: "reply lost after native control write" } };
     }
+    const names = (data.names ?? []) as string[];
+    if (names.some((name) => name.startsWith("answer-ack-"))) answerProofReads.push({ host, namespace, names });
     const rows: { name: string; envelope: { mac: string; data: unknown } }[] = [];
     const put = (name: string, data: unknown) =>
       rows.push({ name, envelope: { data, mac: remoteSignature(worker.secret, name, data) } });
     put("thread", { attempt: namespace, threadId: worker.threadId, address: "t3", pid: 4303, protocol: 2 });
+    if (originalAnswer?.namespace === namespace && ack !== "missing") {
+      const name = "answer-ack-" + originalAnswer.fingerprint;
+      put(name, { fingerprint: ack === "wrong-fingerprint" ? hex("e") : originalAnswer.fingerprint });
+      if (ack === "invalid-signature") rows.at(-1)!.envelope.mac = hex("0");
+    }
     for (const { execution, input } of submissions.filter(({ host: machine }) => machine === host)) {
       const dispatchId = execution.dispatchId;
       if (!accepted.has(dispatchId)) continue;
@@ -121,6 +150,7 @@ test("lost native reply reconciles on the stored host once and the verified work
       machines,
       signal,
       files,
+      finalAnswerAdmission: admit,
       finalAdmission: ({ taskId }) => (taskId === "task-revoked" ? "等待前置" : undefined),
     });
   try {
@@ -197,6 +227,39 @@ test("lost native reply reconciles on the stored host once and the verified work
       stopId: "wrong-host",
     };
     expect(await port.control(fakeStop, "stop", true, signal)).toBe("stale");
+    const reply = {
+      execution: recovered.execution!,
+      requestId: "question",
+      requestVersion: 1,
+      nativeRequestId: "original",
+      replyId: "reply",
+      answer: "a",
+    };
+    expect(await port.control(reply, "answer", true, signal)).toBe("stale");
+    expect(answers).toEqual([]);
+    expect(await port.control(reply, "answer", false, signal)).toBe("unknown");
+    expect(answers).toEqual(["answer.inspect"]);
+    expect(admit).toHaveBeenCalledExactlyOnceWith(reply);
+    admit.mockReturnValue(true);
+    expect(await port.control(reply, "answer", true, signal)).toBe("unknown");
+    expect(answers).toEqual(["answer.inspect", "answer.submit"]);
+    questionClosed = true;
+    // Native closure is not an acknowledgement. Only a matching signed
+    // artifact from the original remote namespace proves consumption.
+    expect(await open().control(reply, "answer", false, signal)).toBe("unknown");
+    ack = "wrong-fingerprint";
+    expect(await open().control(reply, "answer", false, signal)).toBe("unknown");
+    ack = "invalid-signature";
+    expect(await open().control(reply, "answer", false, signal)).toBe("unknown");
+    ack = "accepted";
+    const originalScope = originalAnswer!;
+    originalAnswer = { ...originalScope, namespace: "other-namespace" };
+    expect(await open().control(reply, "answer", false, signal)).toBe("unknown");
+    originalAnswer = originalScope;
+    const beforeProof = answers.length;
+    expect(await open().control(reply, "answer", false, signal)).toBe("accepted");
+    expect(answers).toHaveLength(beforeProof);
+    expect(answers.filter((op) => op === "answer.submit")).toHaveLength(1);
     finished.add(first.dispatchId);
     const call = vi.fn<HuhuApi["call"]>(async (_capability, input) => ({
       stage: "tasks_consumed",
@@ -205,6 +268,30 @@ test("lost native reply reconciles on the stored host once and the verified work
     await port.drain({ call } as unknown as HuhuApi, signal);
     expect(call).toHaveBeenCalledTimes(1);
     expect(call.mock.calls[0]?.[1]).toMatchObject({ kind: "result", execution: recovered.execution });
+    const terminal = vi.spyOn(machines, "terminal").mockRejectedValue(new Error("original terminal closed"));
+    try {
+      const readOnly = open(new VaultFiles(root, undefined, true));
+      expect(await readOnly.control(reply, "answer", false, signal)).toBe("accepted");
+      expect(answerProofReads.at(-1)).toEqual({
+        host: "host-box",
+        namespace: originalScope.namespace,
+        names: ["answer-ack-" + originalScope.fingerprint],
+      });
+      expect(await readOnly.control({ ...reply, answer: "b" }, "answer", false, signal)).toBe("unknown");
+      expect(await readOnly.control({ ...reply, requestVersion: 2 }, "answer", false, signal)).toBe("unknown");
+      for (const binding of [{ machineId: "host-lab" }, { coreId: "other-core" }]) {
+        const foreign = {
+          ...reply,
+          execution: { ...reply.execution, sessionBinding: { ...reply.execution.sessionBinding, ...binding } },
+        };
+        expect(await readOnly.control(foreign, "answer", false, signal)).toBe("stale");
+      }
+      expect(await readOnly.control(reply, "answer", true, signal)).toBe("stale");
+      expect(terminal).not.toHaveBeenCalled();
+      expect(answers).toHaveLength(beforeProof);
+    } finally {
+      terminal.mockRestore();
+    }
     const reusable = (await open().targets({ ...base, spaceId: box.id }, signal)).find(
       ({ mode }) => mode === "existing",
     );

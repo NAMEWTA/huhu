@@ -8,6 +8,7 @@ import {
   type ExecutionBinding,
   type ExecutionReceipt,
   type TaskFinalDispatchAdmission,
+  type TaskFinalAnswerAdmission,
 } from "@huhu/contracts";
 import { executionReceiptIdentity, validateExecutionReceiptAck } from "@huhu/contracts/execution-receipt/engine";
 import type { HerdrCore } from "@huhu/herdr-client";
@@ -25,7 +26,7 @@ import {
 } from "./dispatch-store.js";
 import type { HcMachines } from "./hc-machines.js";
 import { launchHash } from "./launch-binding.js";
-import { NativeAnswerStatus, type NativeAnswer } from "./native-answer.js";
+import { answerFingerprint, NativeAnswerStatus, type NativeAnswer } from "./native-answer.js";
 import { NativeStopStatus, stopFingerprint, type NativeStop } from "./native-stop.js";
 import { remoteCodexCall, remoteCodexProfile, validRemoteSignature } from "./remote-native-transport.js";
 import type { SpaceStore } from "./spaces.js";
@@ -71,6 +72,7 @@ const saved = z.array(entrySchema);
 const artifacts = z.array(z.object({ name: z.string(), envelope: z.object({ data: z.unknown(), mac: z.unknown() }) }));
 const remoteAnswer = z.object({ authenticated: z.literal(true), nonce: z.string(), response: z.string().nullable() });
 const codedReply = z.object({ status: z.unknown(), mac: z.string() });
+const answerAck = z.strictObject({ fingerprint: z.string().regex(/^[a-f0-9]{64}$/u) });
 const report = z.object({
   source: z.object({ kind: z.string(), threadId: z.string(), turnId: z.string() }),
   receipt: ExecutionReceiptSchema,
@@ -104,6 +106,7 @@ export class RemoteTaskDispatch {
       helper?: string;
       signal: AbortSignal;
       finalAdmission?: TaskFinalDispatchAdmission;
+      finalAnswerAdmission?: TaskFinalAnswerAdmission;
     },
   ) {
     this.file = `.huhu/runtime/${deps.spaces.machineId}/homecli-task-dispatches.json`;
@@ -566,6 +569,22 @@ export class RemoteTaskDispatch {
       : this.info(entry, entry && !entry.sending ? "not_sent" : "unknown", "remote_receipt_pending");
   }
 
+  // The helper keeps signed evidence after the native question/turn closes.
+  // Resolve the original worker, not the current terminal on a reused address.
+  private async answerAccepted(entry: Entry, input: NativeAnswer, signal: AbortSignal): Promise<boolean> {
+    const fingerprint = answerFingerprint({ ...input, execution: inner(input.execution) });
+    const name = "answer-ack-" + fingerprint;
+    try {
+      const machine = await this.connect(entry.worker.host, signal);
+      const evidence = await this.proof(entry.worker, machine, [name]);
+      signal.throwIfAborted();
+      const ack = answerAck.safeParse(evidence.get(name));
+      return ack.success && ack.data.fingerprint === fingerprint;
+    } catch {
+      return false;
+    }
+  }
+
   async control(input: NativeAnswer | NativeStop, action: "answer" | "stop", send: boolean, request: AbortSignal) {
     const signal = AbortSignal.any([request, this.deps.signal]);
     signal.throwIfAborted();
@@ -574,10 +593,13 @@ export class RemoteTaskDispatch {
       !entry ||
       !entry.execution ||
       !same(entry.execution, input.execution) ||
-      entry.finalDelivered ||
-      (send && this.deps.files.readOnly)
+      (send && (entry.finalDelivered || this.deps.files.readOnly))
     )
       return "stale" as const;
+    const answerLookup = !send && action === "answer" && "replyId" in input ? input : undefined;
+    if (answerLookup && (await this.answerAccepted(entry, answerLookup, signal))) return "accepted" as const;
+    signal.throwIfAborted();
+    if (entry.finalDelivered) return answerLookup ? ("unknown" as const) : ("stale" as const);
     const observed = await this.observed(entry, signal).catch(() => undefined);
     if (!observed) return "unknown" as const;
     let write = send;
@@ -593,6 +615,8 @@ export class RemoteTaskDispatch {
       write = intent === "send";
     }
     signal.throwIfAborted();
+    if (write && action === "answer" && (!("replyId" in input) || !this.deps.finalAnswerAdmission?.(input)))
+      return "stale" as const;
     const reply = remoteAnswer.safeParse(
       await remoteCodexCall(observed.machine, entry.worker.root, "submit", entry.worker.namespace, {
         pid: observed.thread.pid,
@@ -611,7 +635,15 @@ export class RemoteTaskDispatch {
       )
     )
       return "unknown" as const;
-    return (action === "answer" ? NativeAnswerStatus : NativeStopStatus).parse(response.data.status);
+    const status = (action === "answer" ? NativeAnswerStatus : NativeStopStatus).parse(response.data.status);
+    if (answerLookup && status === "stale") {
+      // The close notification may precede the consumption proof. A closed
+      // question alone cannot determine the result of a previously sent answer.
+      if (await this.answerAccepted(entry, answerLookup, signal)) return "accepted" as const;
+      signal.throwIfAborted();
+      return "unknown" as const;
+    }
+    return status;
   }
 
   async drain(api: HuhuApi, signal: AbortSignal) {

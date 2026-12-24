@@ -23,7 +23,7 @@ import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { errors, HuhuError } from "@huhu/contracts";
 import { guardSynchronousCommit, queueCommit } from "./commit-queue.js";
-import { filesystemIdentity } from "./identity.js";
+import { filesystemIdentity, type ReadOnlyRoot } from "./identity.js";
 import { CREATION_STAGE_PREFIX, normalizeRelPath, resolveInVault, resolveReadableAsset } from "./paths.js";
 import { publishByMove, renameNoReplace } from "./rename.js";
 import { readAsset } from "./read-asset.js";
@@ -107,6 +107,7 @@ export class VaultFiles {
     readonly root: string,
     readonly receipts: ReceiptLog = new ReceiptLog(),
     readonly readOnly = false,
+    readonly readOnlyRoot?: ReadOnlyRoot,
   ) {}
 
   private loss?: { cause: unknown };
@@ -150,7 +151,8 @@ export class VaultFiles {
   }
 
   abs(rel: string): string {
-    return resolveInVault(this.root, rel);
+    this.readOnlyRoot?.assertCurrent();
+    return resolveInVault(this.readOnlyRoot?.physical ?? this.root, rel);
   }
 
   exists(rel: string): boolean {
@@ -162,7 +164,9 @@ export class VaultFiles {
   read(rel: string, result?: "sha256"): { bytes: Buffer; version: string; sha256?: string } | null {
     const p = this.abs(rel);
     if (!existsSync(p) || !statSync(p).isFile()) return null;
+    this.readOnlyRoot?.assertCurrent();
     const bytes = readFileSync(p);
+    this.readOnlyRoot?.assertCurrent();
     const sha256 = sha256Of(bytes);
     const version = versionFromDigest(sha256);
     return result === "sha256" ? { bytes, version, sha256 } : { bytes, version };

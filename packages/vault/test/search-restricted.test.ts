@@ -108,3 +108,49 @@ test("全库前五均隐藏，更新隐藏词频不改可见分数，改名、�
     index.close();
   }
 });
+
+test.each([0, 1, 10, 50, 100])("异长文档可见 %i%% 与纯净 FTS5 逐项相等，缩权后旧分区清空", (percent) => {
+  const index = new SearchIndex();
+  const visible = new SearchIndex();
+  const paths = new Set<string>();
+  const allow = (path: string) => paths.has(path);
+  try {
+    for (const [i, row] of docs.entries()) {
+      const item = {
+        ...row,
+        body: row.body + " " + Array.from({ length: i % 7 }, (_, j) => "term" + j).join(" "),
+        title: i % 5 === 0 ? "common project" : row.title,
+        tags: i % 4 === 0 ? "common" : row.tags,
+      };
+      index.upsert(item);
+      if ((i * 37) % 100 < percent) {
+        paths.add(item.path);
+        visible.upsert(item);
+      }
+    }
+    const context = { allow, scopeKey: "reader", policyStamp: "p1" };
+    for (const term of ["common", "term3", "知识 proj", "marker00", "project common"]) {
+      for (const limit of [1, 8, 101]) {
+        for (const options of [{ limit }, { limit, kind: "task" }]) {
+          const expected = visible.query(term, options);
+          expect(index.query(term, { ...options, ...context })).toStrictEqual(expected);
+          expect(index.query(term, { ...options, allow })).toStrictEqual(expected);
+          expect(index.query(term, { ...options, allow })).toStrictEqual(expected);
+        }
+      }
+    }
+    index.query("common", context);
+    paths.clear();
+    expect(index.query("common", context)).toEqual([]);
+    expect(index.query("common", { ...context, allow: (p) => p === docs[42]!.path })).toMatchObject([
+      { path: docs[42]!.path },
+    ]);
+    index.invalidateVisibility();
+    expect(index.query("common", { ...context, policyStamp: "p2" })).toEqual([]);
+    index.clear();
+    expect(index.query("common", { allow: () => true })).toEqual([]);
+  } finally {
+    index.close();
+    visible.close();
+  }
+});

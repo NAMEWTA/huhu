@@ -25,6 +25,7 @@ import {
 import { z } from "zod";
 import {
   bindCapability,
+  describeSchema,
   defineCapabilityDescriptor,
   type CapabilityContext,
   type CapabilityDefinition,
@@ -163,6 +164,7 @@ export function registerSystemCapabilities(
       risk,
       title,
       individualExposure ?? false,
+      // 预览、提交入口和落盘前均核对当前元数据，展示缓存不能证明授权目录未变。
       toJsonSchema(cap.input),
       toJsonSchema(cap.output, "output"),
     ]);
@@ -287,7 +289,8 @@ export function registerSystemCapabilities(
       defaultExposed: false,
       input: z.strictObject({}),
       output: z.array(PluginStatusSchema),
-      handler: ({ caller }) => plugins.list().map((plugin) => publicPluginStatus(caller, plugin)),
+      handler: ({ caller }) =>
+        preferences.forDisplay(() => plugins.list().map((plugin) => publicPluginStatus(caller, plugin))),
     }),
     registerKernelCapability(registry, {
       name: "plugins.preferences.status",
@@ -585,8 +588,8 @@ export function registerSystemCapabilities(
             exposable: definition?.exposable ?? false,
             selected,
             exposed: availability === "active" && definition?.exposable === true && selected === true,
-            input: definition ? toJsonSchema(definition.input) : null,
-            output: definition ? toJsonSchema(definition.output, "output") : null,
+            input: definition ? describeSchema(definition.input) : null,
+            output: definition ? describeSchema(definition.output, "output") : null,
           });
         }
         return entries;
@@ -597,7 +600,16 @@ export function registerSystemCapabilities(
 }
 
 import { PlanOccurrenceLinkSchema, SettingsSchema, mergeSettings, type Settings } from "@huhu/contracts";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import type { Notification, NotificationStore } from "../notifications.js";
 
@@ -641,10 +653,12 @@ function publicSettings(settings: Settings) {
   return { ...settings, shortcuts: {}, revision: settingsRevision(settings) };
 }
 
-function readSettingsState(settingsFile: string) {
+let lastSettings: { file: string; source: string; stamp?: string; settings: Settings } | undefined;
+
+function readSettingsState(settingsFile: string, source?: string) {
   let raw: unknown;
   try {
-    raw = existsSync(settingsFile) ? JSON.parse(readFileSync(settingsFile, "utf8")) : {};
+    raw = JSON.parse(source ?? readFileSync(settingsFile, "utf8"));
   } catch {
     raw = {};
   }
@@ -655,8 +669,27 @@ function readSettingsState(settingsFile: string) {
 }
 
 /** 读取 settings.json；缺失或损坏时按默认值（原文件保留）。 */
-export function readSettingsFile(settingsFile: string): Settings {
-  return readSettingsState(settingsFile).settings;
+export function readSettingsFile(settingsFile: string, displayOnly = false): Settings {
+  // 调度也读取时区，先比较实际内容，更新操作另走 readSettingsState 实时核对。
+  let source: string;
+  let stamp: string | undefined;
+  try {
+    if (displayOnly) {
+      const entry = statSync(settingsFile, { bigint: true });
+      stamp = [entry.dev, entry.ino, entry.size, entry.mtimeNs, entry.ctimeNs].join("/");
+      if (lastSettings?.file === settingsFile && lastSettings.stamp === stamp)
+        return structuredClone(lastSettings.settings);
+    }
+    source = readFileSync(settingsFile, "utf8");
+  } catch {
+    lastSettings = undefined;
+    return SettingsSchema.parse({});
+  }
+  if (lastSettings?.file !== settingsFile || lastSettings.source !== source) {
+    lastSettings = { file: settingsFile, source, settings: readSettingsState(settingsFile, source).settings };
+  }
+  if (stamp) lastSettings.stamp = stamp;
+  return structuredClone(lastSettings.settings);
 }
 
 export function readSettingsZoneChangedAt(settingsFile: string): string | undefined {
@@ -690,7 +723,6 @@ export function registerNotificationAndSettings(
   onSettingsChanged?: (zoneChanged: boolean) => void,
 ): () => void {
   const publicTool = { plugin: "kernel", exposable: true, defaultExposed: false } as const;
-  const read = (): Settings => readSettingsFile(settingsFile);
   function checkNotificationIds(ids: string[], readOnly = false): void {
     const visible = new Set(
       store
@@ -765,7 +797,10 @@ export function registerNotificationAndSettings(
       scope: "read",
       input: z.object({}),
       output: SettingsView,
-      handler: ({ caller }) => (isWorkbenchCaller(caller) ? read() : publicSettings(read())),
+      handler: ({ caller }) =>
+        isWorkbenchCaller(caller)
+          ? readSettingsFile(settingsFile, true)
+          : publicSettings(readSettingsFile(settingsFile)),
     }),
     registerKernelCapability(registry, {
       name: "settings.update",
@@ -792,6 +827,7 @@ export function registerNotificationAndSettings(
         const zoneChanged = current.dateTime.zone !== next.dateTime.zone;
         const nextBoundary = zoneChanged ? new Date().toISOString() : zoneChangedAt;
         writeStateJson(settingsFile, { ...next, zoneChangedAt: nextBoundary });
+        lastSettings = undefined;
         if (!isDeepStrictEqual(current, next)) onSettingsChanged?.(zoneChanged);
         return workbench ? next : publicSettings(next);
       },

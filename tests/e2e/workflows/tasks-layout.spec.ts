@@ -50,6 +50,44 @@ test("完成前置立即进入接下来，重开前置恢复等待", async () =>
   }
 });
 
+test("S5 提前完成弹窗打开后前置重开，旧确认不写入，再确认只完成一次", async () => {
+  const { page, close } = await openApp();
+  try {
+    await engineReady(page);
+    const a = await call<TaskDto>(page, "tasks.create", { title: "等校对" });
+    const c = await call<TaskDto>(page, "tasks.create", { title: "等签字" });
+    const done = await call<TaskDto>(page, "tasks.setStatus", {
+      id: c.id,
+      expectedVersion: c.version,
+      status: "completed",
+    });
+    const b = await call<TaskDto>(page, "tasks.create", { title: "发布", prerequisiteIds: [a.id, c.id] });
+    const read = () => call<TaskDto>(page, "tasks.read", { id: b.id });
+    await openTasks(page);
+    await page.locator('[data-folder-id="@root"]').getByTestId("task-folder-link").click();
+    await activeList(page).locator(`[data-task-id="${b.id}"]`).getByTestId("task-open").click();
+    const status = page.getByTestId("task-detail").getByTestId("task-status");
+    const early = page.getByRole("dialog", { name: "提前完成任务" });
+    const confirm = early.getByRole("button", { name: "确认提前完成" });
+    await status.click();
+    await expect(early.getByRole("button", { name: "取消" })).toBeFocused();
+    await expect(early).toContainText(a.title);
+    await call(page, "tasks.setStatus", { id: c.id, expectedVersion: done.version, status: "open" });
+    await expect(early).not.toContainText(c.title);
+    await confirm.click();
+    await expect(page.getByText(/任务状态保存失败.*等待原因/).first()).toBeVisible();
+    expect(await read()).toMatchObject({ version: b.version, status: "open" });
+    await status.click();
+    await expect(early).toContainText(a.title);
+    await expect(early).toContainText(c.title);
+    await confirm.press("Enter");
+    await expect.poll(read).toMatchObject({ status: "completed" });
+    expect((await read()).comments.filter((item) => item.event === "close")).toHaveLength(1);
+  } finally {
+    await close();
+  }
+});
+
 test("接下来、快速收集与完成历史", async () => {
   const { app, page, close } = await openApp();
   try {

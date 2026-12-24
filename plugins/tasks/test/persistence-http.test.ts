@@ -28,7 +28,16 @@ import {
   type TaskFolderWriteResult,
 } from "@huhu/contracts";
 import { executionReceiptIdentity } from "@huhu/contracts/execution-receipt/engine";
-import { importPackage, machineId, patchFrontmatter, VaultFiles, versionOf } from "@huhu/vault";
+import {
+  OperationLog,
+  SemanticRepository,
+  SystemDeletion,
+  importPackage,
+  machineId,
+  patchFrontmatter,
+  VaultFiles,
+  versionOf,
+} from "@huhu/vault";
 import { HerdrClient } from "../../../packages/herdr-client/src/index.js";
 import { afterEach, expect, test, vi } from "vitest";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
@@ -38,11 +47,12 @@ import type { HomecliOptions } from "../../homecli/src/engine/index.js";
 import { SessionsService } from "../../homecli/src/engine/sessions.js";
 import { TaskDispatch, type TaskDispatchExecutor } from "../src/engine/dispatch.js";
 import type { DispatchReceipt, DispatchRecord, RuleSource } from "../src/engine/dispatch-store.js";
-import type { TaskRuleDispatch } from "../src/engine/index.js";
+import { taskToolDescriptors, type TaskRuleDispatch } from "../src/engine/index.js";
 import { TaskReceiptInbox } from "../src/engine/receipt-inbox.js";
 import { externalEntries, externalToolEntry } from "./external-tool-entry.js";
 import { TasksService } from "../src/engine/service.js";
-import { dispatchSnapshotText } from "../src/engine/dispatch-store.js";
+import { TaskNativeReplies } from "../src/engine/native-replies.js";
+import { DispatchStore, dispatchSnapshotText } from "../src/engine/dispatch-store.js";
 import { githubAuthor, githubCommentEvent, githubIssue, githubIssueEvent, githubRepository } from "./github-fixture.js";
 import { seedAttentionQuestion } from "./attention-fixture.js";
 
@@ -423,6 +433,18 @@ test("HTTP MCP 普通待办和依赖管理沿原意图重试，拒绝伪造来�
   expect(readdirSync(path.join(root, ".huhu/tasks/items"))).toHaveLength(2);
 });
 
+test("S5 单项能力只接受原始原因数组，保留可选输入和持久意图", () => {
+  const descriptor = taskToolDescriptors.setStatus;
+  expect(descriptor).toMatchObject({ name: "tasks.setStatus", idempotency: "durable", defaultExposed: false });
+  const plain = { id: "id", expectedVersion: "v", status: "completed" };
+  expect(descriptor.input.parse(plain)).toEqual(plain);
+  for (const confirmEarlyCompletion of [false, true, [], [""], [false], "是"]) {
+    expect(descriptor.input.safeParse({ ...plain, confirmEarlyCompletion }).success).toBe(false);
+  }
+  const early = { ...plain, confirmEarlyCompletion: ["等待前置「同名」（A）", "等待前置「同名」（B）"] };
+  expect(descriptor.input.parse(early)).toEqual(early);
+});
+
 test("依赖能力并发防环、只读、图版本与提前完成确认从 HTTP 入口生效", async () => {
   const root = tempVault();
   let engine = await start(root, true);
@@ -464,10 +486,28 @@ test("依赖能力并发防环、只读、图版本与提前完成确认从 HTTP
     ok: false,
     error: { details: { reason: "early_completion_required" } },
   });
-  expect(await call(engine, "tasks.setStatus", { ...status, confirmEarlyCompletion: true })).toMatchObject({
-    ok: true,
-    data: { readiness: "completed", inputRevision: 1 },
-  });
+  for (const confirmEarlyCompletion of [true, false, [], ["别的等待项"]]) {
+    expect(await call(engine, "tasks.setStatus", { ...status, confirmEarlyCompletion })).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT" },
+    });
+  }
+  const intentKey = randomUUID();
+  const submit = () =>
+    call<TaskDto>(
+      engine,
+      "tasks.setStatus",
+      { ...status, confirmEarlyCompletion: waiting.waitingReasons },
+      engine.rendererToken,
+      randomUUID(),
+      intentKey,
+    );
+  const completed = await submit();
+  expect(completed).toMatchObject({ ok: true, data: { readiness: "completed", inputRevision: 1 } });
+  expect((await submit()).data).toEqual(completed.data);
+  expect(
+    (await call<TaskDto>(engine, "tasks.read", { id: afterId })).data.comments.filter((c) => c.event === "close"),
+  ).toHaveLength(1);
   expect(await call(engine, "tasks.read", { id: beforeId })).toMatchObject({ ok: true, data: { status: "open" } });
   await stop(engine);
   engine = await start(root, false, true);
@@ -586,6 +626,24 @@ test("HTTP 批量重排支持完整读集和一次发布，拒绝过期邻项及
     first.id,
   ]);
   expect(await call(engine, "tasks.batch.reorder", input)).toMatchObject({
+    ok: false,
+    error: { code: "VERSION_CONFLICT" },
+  });
+  const { folder: target } = (
+    await call<TaskFolderWriteResult>(engine, "tasks.folders.create", { parentId: null, name: "目标" })
+  ).data;
+  const ordered = (await call<TaskDto[]>(engine, "tasks.list", { folderId: folder.id })).data;
+  const move = { folderId: target.id, tasks: ordered.map(({ id, version }) => ({ id, expectedVersion: version })) };
+  expect(await call(engine, "tasks.batch.move", move)).toMatchObject({
+    ok: true,
+    data: { changedIds: [second.id, first.id] },
+  });
+  expect((await call<TaskDto[]>(engine, "tasks.list", { folderId: target.id })).data.map(({ id }) => id)).toEqual([
+    second.id,
+    first.id,
+  ]);
+  expect((await call<TaskDto[]>(engine, "tasks.list", { folderId: folder.id })).data).toEqual([]);
+  expect(await call(engine, "tasks.batch.move", move)).toMatchObject({
     ok: false,
     error: { code: "VERSION_CONFLICT" },
   });
@@ -1321,21 +1379,28 @@ async function holdOrderWrite(engine: RunningEngine) {
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const withCommit = VaultFiles.prototype.withCommit;
-  const held = vi.spyOn(VaultFiles.prototype, "withCommit").mockImplementation(function (
+  const withOperation = VaultFiles.prototype.withOperation;
+  const held = vi.spyOn(VaultFiles.prototype, "withOperation").mockImplementation(function (
     this: VaultFiles,
+    opId,
+    file,
     paths,
     work,
   ) {
-    if (!paths.includes(b.path)) return withCommit.call(this, paths, work);
-    return withCommit.call(this, paths, (write) =>
-      work(async (...args) => {
-        const saved = await write(...args);
-        entered = true;
-        await gate;
-        return saved;
-      }),
-    );
+    if (!paths.includes(b.path)) return withOperation.call(this, opId, file, paths, work);
+    return withOperation.call(this, opId, file, paths, {
+      ...work,
+      run: (scope) =>
+        work.run({
+          ...scope,
+          write: async (...args) => {
+            const saved = await scope.write(...args);
+            entered = true;
+            await gate;
+            return saved;
+          },
+        }),
+    });
   });
   const pending = call(engine, "tasks.batch.reorder", {
     folderId: folder.id,
@@ -4705,4 +4770,143 @@ test("TW5 邮件结果关联冷恢复沿用 Mail Outbox 原草稿版与回执", 
   ).toMatchObject({ ok: true, data: operation });
   expect(outboxSubmit.mock.calls.map(([input]) => input)).toEqual([draft, draft]);
   expect(fake.dispatch).toHaveBeenCalledTimes(1);
+});
+
+test("依赖能力写前授权后邻项反向修改，HTTP 不提交环", async () => {
+  const engine = await start(tempVault(), true);
+  const a = (await call<TaskDto>(engine, "tasks.create", { title: "A" })).data;
+  const b = (await call<TaskDto>(engine, "tasks.create", { title: "B" })).data;
+  const file = path.join(engine.vault.root, a.path);
+  const target = path.join(engine.vault.root, b.path);
+  const bytes = readFileSync(target);
+  const graph = () => call<{ graphVersion: string; edges: [string, string][] }>(engine, "tasks.dependencies.graph", {});
+  const before = (await graph()).data;
+  const edited = patchFrontmatter(readFileSync(file, "utf8"), { prerequisiteIds: [b.id] });
+  const edit = TasksService.prototype.editDependency;
+  const spy = vi.spyOn(TasksService.prototype, "editDependency").mockImplementationOnce(function (
+    this: TasksService,
+    input,
+    action,
+    authorize,
+  ) {
+    return edit.call(this, input, action, () => {
+      authorize?.();
+      writeFileSync(file, edited);
+    });
+  });
+  try {
+    expect(
+      await call(engine, "tasks.dependencies.add", {
+        beforeId: a.id,
+        afterId: b.id,
+        expectedGraphVersion: before.graphVersion,
+      }),
+    ).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    expect(readFileSync(target)).toEqual(bytes);
+    expect(readFileSync(file, "utf8")).toBe(edited);
+    const current = (await graph()).data;
+    expect(current.graphVersion).not.toBe(before.graphVersion);
+    expect(current.edges).toEqual([[b.id, a.id]]);
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test("S1 监听未投递且无排序事务时撤权和完成立即阻止旧凭据与最终发送", async () => {
+  const credentials = new TaskMcpCredentials();
+  const sent = vi.fn();
+  let token: string | undefined;
+  let check!: () => string | undefined;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const fake = executor();
+  vi.mocked(fake.dispatch).mockImplementation(async ({ snapshot, dispatchId, runId, attempt }) => {
+    const authorization = snapshot.mcpAuthorization!;
+    const key = { taskId: snapshot.taskId, dispatchId, runId, attempt };
+    check = () => dispatch.finalAdmission(key);
+    token = credentials.issue({
+      tools: authorization.tools,
+      current: () => dispatch.currentMcpAuthorization(key, authorization),
+      live: () => true,
+      submitted: () => true,
+    });
+    await gate;
+    const detail = check();
+    if (detail) return { state: "blocked", detail };
+    sent();
+    return "accepted";
+  });
+  const dir = mkdtempSync(path.join(tmpdir(), "huhu-tasks-admission-"));
+  dirs.push(dir);
+  const root = path.join(dir, "v");
+  mkdirSync(path.join(root, ".huhu"), { recursive: true });
+  const files = new VaultFiles(root);
+  const repo = new SemanticRepository(files, new OperationLog(files, path.join(dir, "ops")), undefined, true);
+  repo.onWritten = (paths) => repo.invalidatePaths(paths);
+  const now = () => new Date();
+  const publish = () => {};
+  const svc = new TasksService({
+    repo,
+    files,
+    now,
+    zone: () => "UTC",
+    publish,
+    pathKind: () => null,
+    deletion: new SystemDeletion(files, async () => false),
+  });
+  const device = machineId();
+  const store = new DispatchStore(files, randomUUID(), device);
+  const inbox = new TaskReceiptInbox(files, now, publish);
+  const replies = new TaskNativeReplies(files, svc, inbox, now, fake, publish);
+  const dispatch = new TaskDispatch(svc, store, inbox, replies, now, device, fake);
+  const tools = [{ sourceId: "builtin", upstreamIdentity: "tasks.list", sourceRevision: null }];
+  try {
+    const task = await svc.create(
+      TaskWritableSchema.parse({
+        title: "即时核盘",
+        type: "agent",
+        body: "模拟执行",
+        execution: { spaceId: "space-1", provider: "codex" },
+      }),
+      { kind: "desktop" },
+    );
+    const granted = await svc.authorizeMcp(task.id, task.version, tools, new AbortController().signal);
+    expect(granted.mcpAuthorization?.tools).toEqual(tools);
+    const receipt = await dispatch.accept(intent(granted), { kind: "desktop" });
+    void dispatch.check();
+    await vi.waitFor(() => expect(token).toBeTypeOf("string"));
+    expect(credentials.principal(token)?.task?.tools).toEqual(tools);
+    expect(check()).toBeUndefined();
+    const file = files.abs(task.path);
+    svc.list();
+    const read = vi.spyOn(files, "read");
+    expect(svc.list()).toHaveLength(1);
+    expect(read.mock.calls.some(([p]) => p === task.path)).toBe(false);
+    read.mockRestore();
+    const copy = path.join(path.dirname(file), "conflict.md");
+    writeFileSync(copy, readFileSync(file));
+    expect(check()).toContain("任务已删除或无法读取");
+    rmSync(copy);
+    expect(check()).toBeUndefined();
+    expect(credentials.principal(token)?.task?.tools).toEqual(tools);
+    const revoked = patchFrontmatter(readFileSync(file, "utf8"), { mcpAuthorization: null });
+    writeFileSync(file, revoked);
+    expect.soft(credentials.principal(token)).toBeUndefined();
+    writeFileSync(file, patchFrontmatter(revoked, { status: "completed", completedAt: new Date().toISOString() }));
+    expect(check()).toContain("任务已完成");
+    release();
+    await vi.waitFor(() =>
+      expect(dispatch.read({ taskId: task.id, dispatchId: receipt.dispatchId })).toMatchObject({
+        state: "blocked",
+        detail: expect.stringContaining("任务已完成"),
+      }),
+    );
+    expect(sent).not.toHaveBeenCalled();
+  } finally {
+    release();
+    credentials.close();
+    await dispatch.close();
+  }
 });
