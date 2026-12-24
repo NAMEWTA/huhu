@@ -739,7 +739,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const sidebarId = useId();
   const inspectorId = useId();
   const body = useRef<HTMLDivElement>(null);
-  const [bodyWidth, setBodyWidth] = useState(0);
+  const [bodySize, setBodySize] = useState({ width: 0, gutter: 0 });
+  const { width: bodyWidth, gutter: inspectorGutter } = bodySize;
   const [sidebarWidth, setSidebarWidth] = useState(232);
   const [inspectorWidth, setInspectorWidth] = useState(310);
   const toolsKey = JSON.stringify(["homecli.tools", engine.vaultId, toolSpace?.machineId, toolSpace?.id]);
@@ -763,11 +764,22 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   }, [aux, toolsKey, restoredTools, toolSpace, inspectorWidth]);
   useLayoutEffect(() => {
     const element = body.current!;
-    const measure = () => setBodyWidth(element.clientWidth);
+    const measure = () => {
+      const width = element.clientWidth;
+      const gutter = Number.parseFloat(getComputedStyle(element).columnGap) || 0;
+      setBodySize((previous) =>
+        previous.width === width && previous.gutter === gutter ? previous : { width, gutter },
+      );
+    };
     const observer = new ResizeObserver(measure);
+    const pointer = element.ownerDocument.defaultView?.matchMedia?.("(pointer: coarse)");
     observer.observe(element);
+    pointer?.addEventListener?.("change", measure);
     measure();
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      pointer?.removeEventListener?.("change", measure);
+    };
   }, []);
   const directoryScope = [
     engine.vaultId,
@@ -795,7 +807,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const graphMemoryKey = JSON.stringify([directoryKey, checkoutListing.data?.repository, graphScope?.review]);
   const graphSelection = workspaceChangeBrowsing[graphMemoryKey]?.graph;
   const overlay = bodyWidth > 0 && bodyWidth < 600;
-  const maxInspector = Math.min(560, Math.max(220, bodyWidth - 320));
+  const maxInspector = Math.min(560, Math.max(220, bodyWidth - inspectorGutter - 320));
   const inspector = overlay ? Math.min(bodyWidth, inspectorWidth) : Math.min(maxInspector, inspectorWidth);
   function openGraph(trigger: HTMLButtonElement, review: boolean) {
     setGraphScope({ key: graphKey, review, trigger });
@@ -3776,7 +3788,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 >
                   {!overlay && (
                     <AdjustableSeparator
-                      variant="divider"
+                      variant="pane"
                       label="调整工作区工具宽度"
                       controls={inspectorId}
                       value={inspector}
