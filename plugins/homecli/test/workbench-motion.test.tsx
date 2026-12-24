@@ -33,6 +33,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 
 const fake = vi.hoisted(() => ({
   desktop: false,
+  connectionGeneration: 1,
   data: new Map<string, unknown>(),
   fetching: new Set<string>(),
   errors: new Map<string, Error>(),
@@ -57,6 +58,9 @@ vi.mock("@huhu/workbench", async (original) => {
   const actual = await original<typeof import("@huhu/workbench")>();
   const engine = {
     vaultId: "fixture",
+    get connectionGeneration() {
+      return fake.connectionGeneration;
+    },
     endpoint: {
       baseUrl: "http://127.0.0.1",
       vaultId: "fixture",
@@ -104,6 +108,7 @@ let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   localStorage.clear();
   fake.desktop = false;
+  fake.connectionGeneration = 1;
   fake.data.clear();
   localStorage.clear();
   fake.fetching.clear();
@@ -688,6 +693,7 @@ test.each([
   "repo-arrives",
   "empty-layout-arrives",
   "known-core-changes",
+  "connection-replaced",
   "checkout-changes",
   "pane-pending",
   "local-revoked",
@@ -747,6 +753,10 @@ test.each([
     fake.data.set(layout, graphLayout(space.id, true));
   } else if (mode === "known-core-changes") {
     fake.data.set("homecli.machines.list", graphHosts("other-fixture-core"));
+  } else if (mode === "connection-replaced") {
+    // The engine connection generation is part of the directory identity,
+    // even if the workspace and current Core id do not change.
+    ++fake.connectionGeneration;
   } else if (mode === "local-revoked") {
     // A genuine list permission error may coexist with cached metadata.
     fake.errors.set("homecli.workspaces.local.list", new CapabilityError("PERMISSION_DENIED", "目录访问已撤销"));
@@ -783,6 +793,23 @@ test.each([
     await act(async () => reads[1]!.resolve(graphHistory(newId, "重新核对的本地图谱")));
     await vi.waitFor(() => expect(graphPane()?.querySelector(`tr[data-commit="${newId}"]`) ?? null).not.toBeNull());
     expect(graphPane()?.textContent).not.toContain("迟到的旧图谱");
+    if (mode === "core-arrives") {
+      // The adoption must be one-way. This now-known Core is latched to
+      // the open intent; a later replacement cannot inherit the wildcard.
+      fake.data.set("homecli.machines.list", graphHosts("other-fixture-core"));
+      await render();
+      expect(graphPane()).toBeNull();
+      expect(changesPane()?.hidden).toBe(false);
+      expect(reads[1]!.signal.aborted).toBe(true);
+      expect(outer.textContent).not.toContain("重新核对的本地图谱");
+      expect(reads).toHaveLength(2);
+      fake.data.set("homecli.machines.list", graphHosts(null));
+      await render();
+      fake.data.set("homecli.machines.list", graphHosts("fixture-core"));
+      await render();
+      expect(graphPane()).toBeNull();
+      expect(reads).toHaveLength(2);
+    }
   } else if (mode === "empty-layout-arrives") {
     // An empty layout contributes no new pane or checkout identity.
     expect(graphPane()).not.toBeNull();
