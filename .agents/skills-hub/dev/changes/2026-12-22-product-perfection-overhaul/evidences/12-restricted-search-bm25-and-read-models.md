@@ -52,3 +52,7 @@ t1hp/report07 对最后一组要求返修。删除后原路径重现可能改写
 2026-12-23。原目录恢复修正 `7004475a1321d7a0e2d7995918c49f365c9dc916` 已提交至原分支。[t1gw/report07](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/t1gw/report07.md) 的五个定向文件按各文件最后一次计，92 通过、0 失败、4 平台跳过、32 未选中。待 S4 独立复审，未合入。
 
 [t1ht/report01](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/t1ht/report01.md) 对 `531d26c63` 的四条删除与恢复反例作静态核对，尚未实跑。优先复现同 ID 文件回到原路径后仍进写集，保存其原始字节并核对原删除回执。其余反例、S1 和 S5 见[总交接](../../2026-12-22-workbench-delivery-program/handoff.md)。保留首败，暂停期间未继续修正。
+
+### 2026-12-24 Dot 重接（实际 Linux 定向复验）
+
+原远端 `7004475a1` 固定恢复；首个本地历史对象不可见，重新生成差异、保留原分支。ORCA main 已有 `cfcd785d1` 迁入叶 `4fad65b01`，不代替最终双亲合并。独立审查指出终止回执、所选任务变更后的写边以及普通 I/O 异常公开文案问题。tests-only `fceac7761` 实跑原场景 17失败、5过、119未选；修复 `51aa45b97` 同文件正式 `pnpm exec vitest run plugins/tasks/test/service.test.ts --maxWorkers=1 --minWorkers=1` 141过，0失败/跳过。原 scoped proof/operation key 约束仍在。tests-only `ab22a4bf4`，`task-status-changes.test.tsx` 6失败19过；实现 `edda71ceb` 后正式整文件25过。原 native fixture `remote-task-dispatch.test.ts` 红绿两版均默认5s超时，不能记 S1 通过。CLI 原 `-t '便捷命令：tasks'` 与 HTTP 原 `-t '依赖能力并发防环'` 各1过（未选17与70），真正用例816ms/615ms；没有延长 testTimeout。取消语义在实际 Dispatcher 的普通 Error reason 仍待独立补证。A12未验收、不勾原4项、不合入。低资源执行范围与日志关联见 [总交接](../../2026-12-22-workbench-delivery-program/handoff.md)。

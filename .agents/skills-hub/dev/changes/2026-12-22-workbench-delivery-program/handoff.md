@@ -1,5 +1,17 @@
 # 工作台云端交接
 
+## 2026-12-24 14:39 UTC+8 · Dot 云端继续（用户授权本批临时资源预算）
+
+暂停后原本地工作区因 Dot 挂载切换不可见。确认新检出为完整历史、最新远端主线 `3e0fc410d63664f1816c470ad691428bcbeb3a23`，两条未合原分支 `7004475a1`、`c698df8ca`；全程不重置、不覆盖原用户文件。旧本地对象不可达，已从原分支及保留差异重建。原产品、验收、两次主线推送及不发布/部署/归档的契约不变。本轮未推任何远端。
+
+用户本轮明确允许临时调整 HUHU 构建资源限制。**仅适用本批 Dot Linux 主机开发，不改根默认规则，也不放宽产品测试、性能口径、平台或正式验收。** 本机实测物理 9.73 GiB、可用约 9 GiB；共享 ext4 19.52 GiB、检出前约 18 GiB 可用；home/tmp 单独 tmpfs 各约4.9 GiB，不用于重缓存。完全单 worktree、Lead 独占单负载槽，验证串行，worker 只在隔离松散副本写候选。实际工作盘统一 repo、pnpm store、Electron、Playwright、工具 cache、TMPDIR、构建输出；hardlink，frozen lock、供应链策略及 normal install scripts 均保留。Node 24.24.0 / pnpm 12.10.1，NODE_OPTIONS=--max-old-space-size=4096，child-concurrency=1，network-concurrency=4；定向单测单 worker，Playwright 单 worker。每次启动内存≥6 GiB、盘≥6 GiB（首次锁定安装≥8 GiB），运行每3s监测，连续两次可用内存<2 GiB或实际盘<3 GiB/利用率>85%/inode>90%即停本任务进程组；单命令30分钟保护，保留首败。实际 cgroup v2 路径未挂载可读，不冒称无限，OOM/进程异常退出记录为失败。不可验证平台交由实际合格非发布 CI；需要额外资源时重新核预算而不是降验收。迁出本 Dot 或本批结束即恢复根默认20/12 GiB、40 GiB保护值。
+
+原 `pnpm install --frozen-lockfile` 全 27 workspace、政策核对 1695 entries、1477 packages，exit 0（150.08s；最低可用内存8.585 GiB、盘16.458 GiB）。短暂 npm tunnel 错误由官方下载重试恢复，无禁用供给链校验。实际完整资源记录留于本批专属运行原件，临时材料完结后清理。安装/验证适用当前主线及两个未合分支（lockfile、package manifests 完全一致）；旧 A01 性能基线的锁文件不同，须按原基线重装并使用同一驱动口径。
+
+首败修正 `5a8ae831066968d70c06845b26f47ea731f22d57`，基线 `3e0fc410d`，独立静态审查无阻断。完整 `pnpm lint` exit 0（15.02s），22 改动文件 format 检查 exit 0；正式单测 mail/draft-attachments 8、mail/accounts 22、desktop/workbench-lingui-filter 2、contracts/knowledge 17、ledger/backup-engine 3，合计52/52。双亲合入整合线 `81c5c1bfef5be5ee6581e85ce1654afe722f0ad8`，第一父原main，第二父首败修正；不代表 main 或 origin/main 已纳入。
+
+A12 继续原分支：ORCA 主线原修正 `cfcd785d1` 的精确 cherry-pick `4fad65b01`。S6/S7 tests-only `fceac77618f4aa43625c187bf94e929791773bca` 17 fail / 5 pass / 119未选；`51aa45b97` 修复后整份 task service.test 141/141 通过。S1/S5 tests-only `ab22a4bf4`：S5 6 fail / 19 pass；实现 `edda71ceb` 后 task-status-changes 25/25 pass。S1 remote-task-dispatch 原/新两版同默认5秒均超时，未证实行为，继续定位。CLI `便捷命令：tasks` 1通过 /17未选（测试体816ms），HTTP `依赖能力并发防环` 1通过 /70未选（615ms），仍用默认5秒，不用30秒诊断替代。独立复审要求明确 Dispatcher 中普通 Error cancellation reason，不从 I/O 文案判断。A12 总票仍未验收、未合入。W1/A01、A13 及后续门禁均未完成。各正式同名报告后续补齐。
+
 2026-12-24 09:54 UTC+8，Windows。**当前仅做云端交接，待用户恢复开发。** 收到 [README 中的提示词](README.md) 后，从 `NAMEWTA/huhu` 最新主线核对 [program.md](program.md)、[spec.md](spec.md) 和原票。两份计划、39 票及 A `32a9bf4d`、B2 `60eba7ee` 已确认，冲突按 A。历史回执里的工具、角色、盘符和槽位仅用于追溯。无需访问原电脑或私人会话。
 
 **最新范围**。先把全部开发分支合回 `main`，验收后推送并核对 CI。再按[收尾步骤](program.md#4-复盘与长期改进)复盘、提升知识、补齐正式证据并清理临时材料。把收尾改动和删除项提交，第二次推送 `main` 并核对远端和 CI。三份 Change 留在原目录待用户审核。不升版、不打标签、不发布 Release、不归档。
