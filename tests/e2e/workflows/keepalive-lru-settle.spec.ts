@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { createServer } from "vite";
+import { workbenchNotoFonts } from "../../../scripts/workbench-noto-fonts.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -111,6 +112,7 @@ import React,{useLayoutEffect,useState,useRef} from "react";
 import {createRoot} from "react-dom/client";
 import {AppShell,ContributionRegistry,createUiStore} from "@huhu/workbench";
 import "@huhu/ui/styles.css";
+import {installWorkbenchUiFonts} from "@huhu/ui/noto-fonts";
 import "@huhu/workbench/shell.css";
 const registry=new ContributionRegistry();
 const audit={live:0,peak:0,log:[],terminals:{}};
@@ -147,7 +149,7 @@ const modules=["home","one","two","three","fifth","ssh","homecli"].map((id,order
  },
 }));
 registry.register({modules});
-createRoot(document.getElementById("root")).render(<AppShell ui={ui} registry={registry} vaultName="演示库" engineState="ready"/>);
+void installWorkbenchUiFonts().then(()=>createRoot(document.getElementById("root")).render(<AppShell ui={ui} registry={registry} vaultName="演示库" engineState="ready"/>));
 `;
 
 test("A13 四槽受保护时取消与 Esc 精准还焦，保存释放一槽且 SSH 与 HomeCLI 保留", async ({ page }) => {
@@ -164,6 +166,7 @@ test("A13 四槽受保护时取消与 Esc 精准还焦，保存释放一槽且 S
       include: ["react", "react/jsx-runtime", "react-dom", "react-dom/client"],
     },
     plugins: [
+      workbenchNotoFonts(resolve(root, "../..")),
       {
         name: "a13-protected-pages",
         resolveId(id) {

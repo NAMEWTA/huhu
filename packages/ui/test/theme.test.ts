@@ -106,8 +106,13 @@ describe("生成与漂移（DS-04）", () => {
     expect(tokens).toContain('--font-ui: "Noto Sans SC Variable", sans-serif;');
     expect(tokens).toContain("--terminal-font:");
     expect(themesCss()).not.toMatch(/--(?:font-(?:ui|mono|label|display)|terminal-font):/);
-    expect(readFileSync(path.join(styles, "index.css"), "utf8")).toContain(
+    // Keep the exact packaged font; register its compact manifest before first
+    // render, with the same stylesheet reserved for the capability fallback.
+    expect(readFileSync(path.join(styles, "index.css"), "utf8")).not.toContain(
       "@fontsource-variable/noto-sans-sc/wght.css",
+    );
+    expect(readFileSync(path.resolve(styles, "../fonts/noto-fallback.css"), "utf8")).toContain(
+      '@import "@fontsource-variable/noto-sans-sc/wght.css" layer(base)',
     );
   });
   test("每套主题的每种模式都有 §4 列出的公开 token", () => {
