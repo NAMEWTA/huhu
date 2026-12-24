@@ -4,7 +4,8 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { MotionProvider, SwipeCategoryBar, type SwipeCategory } from "../src/index.js";
+import { MotionProvider } from "../src/index.js";
+import { SwipeCategoryBar, type SwipeCategory } from "../src/swipe-categories.js";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
