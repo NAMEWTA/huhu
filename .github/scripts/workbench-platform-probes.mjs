@@ -45,7 +45,9 @@ const gitPaths = (...args) =>
   execFileSync("git", ["diff", "--name-only", "--no-renames", "-z", ...args], {
     encoding: "utf8",
     timeout: 15_000,
-  }).split("\0").filter(Boolean);
+  })
+    .split("\0")
+    .filter(Boolean);
 
 function verifyQaChain() {
   // First parent is a linear sequence of the original authorized QA commit and
@@ -115,10 +117,13 @@ function prepareReportDirectory(mode) {
     if (!fs.lstatSync(prior).isFile()) throw guardError("initial admission record missing");
     const verified = JSON.parse(fs.readFileSync(prior, "utf8"));
     if (
-      verified.source !== source || verified.candidate !== e.GITHUB_SHA ||
-      verified.run !== e.GITHUB_RUN_ID || verified.attempt !== e.GITHUB_RUN_ATTEMPT ||
+      verified.source !== source ||
+      verified.candidate !== e.GITHUB_SHA ||
+      verified.run !== e.GITHUB_RUN_ID ||
+      verified.attempt !== e.GITHUB_RUN_ATTEMPT ||
       verified.status !== "initial admission passed; not verification"
-    ) throw guardError("initial admission record belongs to another run");
+    )
+      throw guardError("initial admission record belongs to another run");
   }
   reportDir = own;
   publicDir = publicPath;
@@ -259,7 +264,7 @@ for (const signal of ["SIGINT", "SIGTERM"])
     stopCurrent?.("runner interrupted");
   });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const nativeToken = (token) => /^[A-Za-z0-9_.\/:,@=+-]+$/.test(token);
+const nativeToken = (token) => /^[A-Za-z0-9_./:,@=+-]+$/.test(token);
 function pnpmQuery(...args) {
   if (!args.every(nativeToken)) throw guardError("unexpected command token");
   return execFileSync(win ? e.ComSpec : "pnpm", win ? ["/d", "/s", "/c", "pnpm " + args.join(" ")] : args, {
@@ -273,23 +278,40 @@ function sameOomCounters(before, now) {
   return keys.length === Object.keys(now).length && keys.every((key) => now[key] === before[key]);
 }
 const linuxOutcomes = new Set([
-  "child-exit", "stop-requested", "cgroup-changed", "live-descendant", "drain-unconfirmed",
-  "interrupted-before-launch", "setup-failed", "supervision-error", "late-descendant",
+  "child-exit",
+  "stop-requested",
+  "cgroup-changed",
+  "live-descendant",
+  "drain-unconfirmed",
+  "interrupted-before-launch",
+  "setup-failed",
+  "supervision-error",
+  "late-descendant",
 ]);
 function linuxReceipt(file, exitResult) {
   const value = JSON.parse(fs.readFileSync(file, "utf8"));
   if (
-    value.protocol !== 1 || !linuxOutcomes.has(value.outcome) ||
-    value.exitCode !== exitResult?.code || !Number.isSafeInteger(value.reaped) || value.reaped < 0 ||
+    value.protocol !== 1 ||
+    !linuxOutcomes.has(value.outcome) ||
+    value.exitCode !== exitResult?.code ||
+    !Number.isSafeInteger(value.reaped) ||
+    value.reaped < 0 ||
     (value.rootExitCode !== null && !Number.isSafeInteger(value.rootExitCode)) ||
     typeof value.drained !== "boolean" ||
     (value.outcome === "child-exit" &&
-      (!value.drained || value.rootExitCode === null ||
+      (!value.drained ||
+        value.rootExitCode === null ||
         value.exitCode !== (value.rootExitCode < 0 ? 128 - value.rootExitCode : value.rootExitCode))) ||
     (value.outcome !== "child-exit" && value.exitCode !== 124 && value.exitCode !== 125)
-  ) throw guardError("owned Linux supervision receipt unverifiable");
-  return { outcome: value.outcome, rootExitCode: value.rootExitCode, exitCode: value.exitCode,
-    reaped: value.reaped, drained: value.drained };
+  )
+    throw guardError("owned Linux supervision receipt unverifiable");
+  return {
+    outcome: value.outcome,
+    rootExitCode: value.rootExitCode,
+    exitCode: value.exitCode,
+    reaped: value.reaped,
+    drained: value.drained,
+  };
 }
 async function runStage(stage) {
   const record = {
@@ -333,7 +355,11 @@ async function runStage(stage) {
       record.reason = hardStopReason;
       report.status = "incomplete: resource stop cleanup unconfirmed";
       console.error("Windows wrapper stop unavailable", resourceReason(error));
-      try { persist(); } catch { console.error("resource stop evidence unavailable"); }
+      try {
+        persist();
+      } catch {
+        console.error("resource stop evidence unavailable");
+      }
       process.exit(1);
     }
   };
@@ -364,13 +390,20 @@ async function runStage(stage) {
           record.reason = hardStopReason;
           record.cleanup = "owned wrapper did not confirm drain; hosted job teardown required";
           report.status = "incomplete: resource stop cleanup unconfirmed";
-          try { persist(); } catch { console.error("resource stop evidence unavailable"); }
+          try {
+            persist();
+          } catch {
+            console.error("resource stop evidence unavailable");
+          }
           process.exit(1);
         }
       }, 7000);
     }
-    try { recordSample({ reason }, "hard-stop"); }
-    catch (error) { console.error("resource stop evidence unavailable", resourceReason(error)); }
+    try {
+      recordSample({ reason }, "hard-stop");
+    } catch (error) {
+      console.error("resource stop evidence unavailable", resourceReason(error));
+    }
     console.error(stage.name, reason);
   };
   try {
@@ -458,7 +491,7 @@ async function runStage(stage) {
           hardStopped = true;
           hardStopReason ??= "Linux supervisor: " + record.supervisor.outcome;
         }
-      } catch (error) {
+      } catch {
         hardStopped = true;
         hardStopReason ??= "owned Linux supervision receipt missing or invalid";
       }
@@ -492,7 +525,7 @@ async function runStage(stage) {
           record.status = "incomplete";
           record.reason = "original test report contains skipped, failed, todo or zero passed";
         }
-      } catch (failure) {
+      } catch {
         if (record.status === "passed") record.status = "incomplete";
         record.testReportReason = "original structured report absent, incomplete or unreadable";
       }
@@ -512,7 +545,11 @@ async function runStage(stage) {
       while (!exited && Date.now() < limit) await sleep(100);
       if (!exited) {
         record.cleanup = "owned wrapper did not confirm exit";
-        try { persist(); } catch { console.error("resource stop evidence unavailable"); }
+        try {
+          persist();
+        } catch {
+          console.error("resource stop evidence unavailable");
+        }
         process.exit(1);
       }
     }
@@ -567,8 +604,9 @@ try {
   console.error(report.reason);
 } finally {
   if (publicDir) {
-    try { persist(); }
-    catch (error) {
+    try {
+      persist();
+    } catch (error) {
       console.error("probe summary unavailable", resourceReason(error));
       process.exitCode = 1;
     }
