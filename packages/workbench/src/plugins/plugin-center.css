@@ -69,7 +69,7 @@
   }
 
   .shell-plugin-center-summary h2 {
-    font-size: var(--fs-section);
+    font-size: var(--fs-heading);
   }
 
   .shell-plugin-center-summary .shell-plugin-hero-icon {

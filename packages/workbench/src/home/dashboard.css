@@ -22,7 +22,7 @@
   }
 
   .shell-home-welcome h2 {
-    font-size: var(--fs-section);
+    font-size: var(--fs-heading);
     margin: 0;
   }
 
@@ -345,7 +345,7 @@
   }
   .shell-home-layout .hu-page-head h1 {
     margin: 0;
-    font-size: calc(var(--font-size) * 24 / 14);
+    font-size: var(--fs-page);
     font-weight: 600;
     line-height: 1.4;
     letter-spacing: -0.35px;

@@ -1,5 +1,5 @@
 import type { ThemeDefinition } from "./schema.js";
-import { darkElevation, darkStates, darkSurface, lightElevation, lightStates, lightSurface } from "./surfaces.js";
+import { darkElevation, darkStateColors, darkStatus, lightElevation, lightStateColors, lightStatus } from "./surfaces.js";
 
 const tags: ThemeDefinition["modes"]["light"]["core"]["tags"] = [
   "#f5a623",
@@ -22,22 +22,24 @@ export const vercel: ThemeDefinition = {
     titleTracking: "0",
     bodyLeading: 1.5,
     strongWeight: 600,
-    labelTransform: "none",
-    labelTracking: "0",
+    labelTracking: "0.01em",
   },
   shape: {
     control: "6px",
     card: "9px",
-    popover: "13px",
+    popover: "8px",
     badge: "5px",
     buttonPrimary: "6px",
-    pressTransform: "none",
-    focusHalo: "none",
   },
   modes: {
     light: {
       core: {
-        ...lightSurface,
+        ...lightStatus,
+        lineStrong: "#c7c7c7",
+        faint: "#616161",
+        mutedBg: "#f2f2f2",
+        elevated: "#ffffff",
+        panel: "#ffffff",
         bg: "#ffffff",
         sidebar: "#fafafa",
         railBase: "#f7f7f7",
@@ -48,7 +50,7 @@ export const vercel: ThemeDefinition = {
         accent: "#151515",
         accentStrong: "#171717",
         focus: "#151515",
-        link: "#151515",
+        link: "#0055cc",
         tags,
       },
       elevation: lightElevation,
@@ -56,7 +58,10 @@ export const vercel: ThemeDefinition = {
       launchBackdrop:
         "radial-gradient(60% 50% at 20% 10%, rgba(0, 124, 240, 0.18), transparent), radial-gradient(50% 50% at 80% 20%, rgba(121, 40, 202, 0.16), transparent), radial-gradient(60% 50% at 50% 100%, rgba(255, 77, 77, 0.14), transparent), #fafafa",
       overrides: {
-        ...lightStates,
+        ...lightStateColors,
+        hover: "#eeeeee",
+        pressed: "#dedede",
+        hairline: "#e8e8e8",
         "accent-soft": "#f1f1ee",
         selection: "#e9e9e5",
         "accent-hover": "#363636",
@@ -65,7 +70,10 @@ export const vercel: ThemeDefinition = {
     },
     dark: {
       core: {
-        ...darkSurface,
+        ...darkStatus,
+        lineStrong: "#454545",
+        faint: "#b7b7b7",
+        mutedBg: "#181818",
         bg: "#090909",
         sidebar: "#0f0f0f",
         railBase: "#161616",
@@ -76,10 +84,10 @@ export const vercel: ThemeDefinition = {
         accent: "#ededed",
         accentStrong: "#ededed",
         focus: "#ededed",
-        panel: "#121212",
-        elevated: "#202020",
+        panel: "#111111",
+        elevated: "#1e1e1e",
         accentFg: "#090909",
-        link: "#ededed",
+        link: "#68b5ff",
         tags,
       },
       elevation: darkElevation,
@@ -87,9 +95,12 @@ export const vercel: ThemeDefinition = {
       launchBackdrop:
         "radial-gradient(60% 50% at 20% 10%, rgba(0, 124, 240, 0.22), transparent), radial-gradient(50% 50% at 80% 20%, rgba(121, 40, 202, 0.2), transparent), radial-gradient(60% 50% at 50% 100%, rgba(255, 77, 77, 0.16), transparent), #0a0a0a",
       overrides: {
-        ...darkStates,
-        "accent-soft": "#30312f",
-        selection: "#41433e",
+        ...darkStateColors,
+        hover: "#181818",
+        pressed: "#262626",
+        hairline: "#242424",
+        "accent-soft": "#303030",
+        selection: "#3c3c3c",
         "accent-hover": "#d7d7d7",
         "accent-pressed": "#bebebe",
       },

@@ -35,7 +35,7 @@
   }
 
   .notes-image-pane .hu-collapsible-header-body h2 {
-    font-size: var(--fs-page-title);
+    font-size: var(--fs-heading);
     line-height: 1.55;
   }
 
@@ -150,7 +150,7 @@
   .notes-image-catalog-heading h2 {
     flex: 1;
     margin: 0;
-    font-size: var(--fs-section);
+    font-size: var(--fs-heading);
   }
   .notes-image-catalog-heading h2,
   .notes-file-modified {

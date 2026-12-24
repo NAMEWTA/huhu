@@ -91,16 +91,12 @@
     background: color-mix(in oklab, var(--danger) 90%, var(--text));
   }
 }
-:is(.hu-btn, .hu-icon-btn):where(:not(.hu-btn-primary, .hu-btn-danger, [data-icon-variant="primary"])):is(
+:is(.hu-btn, .hu-icon-btn):where(:not(.hu-btn-primary, .hu-btn-danger, [data-icon-variant="primary"], :disabled, [aria-disabled="true"])):is(
     [aria-pressed="true"],
     [aria-expanded="true"]
   ) {
   background: var(--selection);
   color: var(--accent-text);
-}
-:is(.hu-btn, .hu-icon-btn):is(:disabled, [aria-disabled="true"]) {
-  opacity: 0.48;
-  cursor: not-allowed;
 }
 :is(
   .hu-btn[data-button-layout="disclosure"],
@@ -142,6 +138,13 @@
   position: absolute;
   inset: -1px;
   content: "";
+}
+@supports (corner-shape: squircle) {
+  @media (forced-colors: none) {
+    :root[data-theme="apple"] :is(.hu-btn:not(.hu-btn-primary), .hu-icon-btn) {
+      corner-shape: squircle;
+    }
+  }
 }
 @media (forced-colors: active) {
   :is(.hu-btn, .hu-icon-btn) {
@@ -279,8 +282,8 @@
     [aria-current="location"],
     [aria-pressed="true"],
     [aria-expanded="true"]
-  ),
-:is(.hu-btn, .hu-icon-btn)[data-highlighted] {
+  ):where(:not(:disabled, [aria-disabled="true"])),
+:is(.hu-btn, .hu-icon-btn)[data-highlighted]:where(:not(:disabled, [aria-disabled="true"])) {
   background: var(--selection);
   color: var(--accent-text);
 }
@@ -324,7 +327,7 @@
   [data-tree-row]:hover {
     background: var(--muted-bg);
   }
-  [data-tree-row] > .hu-icon-btn[data-disclosure]:hover {
+  [data-tree-row] > .hu-icon-btn[data-disclosure]:hover:where(:not(:disabled, [aria-disabled="true"])) {
     color: var(--text);
     background: var(--muted-bg);
   }
@@ -333,7 +336,7 @@
   background: var(--accent-soft);
   box-shadow: inset 2px 0 var(--accent-strong);
 }
-[data-tree-row] > .hu-btn[data-button-layout="item"][aria-pressed="true"] {
+[data-tree-row] > .hu-btn[data-button-layout="item"][aria-pressed="true"]:where(:not(:disabled, [aria-disabled="true"])) {
   color: var(--accent-text);
   font-weight: 500;
 }
@@ -344,7 +347,7 @@
   text-decoration: underline;
 }
 @media (forced-colors: active) {
-  .hu-btn[data-button-layout]:is([aria-current="true"], [aria-current="page"], [aria-pressed="true"]) {
+  .hu-btn[data-button-layout]:is([aria-current="true"], [aria-current="page"], [aria-pressed="true"]):where(:not(:disabled, [aria-disabled="true"])) {
     border-color: Highlight;
   }
 }
@@ -355,4 +358,22 @@
 :is(.hu-btn, .hu-icon-btn)[data-control-size="large"] {
   min-inline-size: var(--control-hit-size);
   min-block-size: var(--control-hit-size);
+}
+
+/* Disabled appearance wins over the layout variants and generic native button opacity.
+   Keep selection semantics in aria attributes, never dim all pixels (including text). */
+:root :is(.hu-btn, .hu-icon-btn):is(:disabled, [aria-disabled="true"]) {
+  background: var(--muted-bg);
+  color: var(--faint);
+  border-color: var(--line);
+  box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
+}
+@media (forced-colors: active) {
+  :root :is(.hu-btn, .hu-icon-btn):is(:disabled, [aria-disabled="true"]) {
+    color: GrayText;
+    border-color: GrayText;
+    background: Canvas;
+  }
 }

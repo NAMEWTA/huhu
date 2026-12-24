@@ -518,7 +518,7 @@
     border-top: 1px solid var(--line);
   }
   .notes-inspector-detail h3 {
-    font-size: var(--fs-section);
+    font-size: var(--fs-heading);
     font-weight: 550;
     margin-bottom: 13px;
   }
@@ -685,7 +685,7 @@
     padding: var(--space-2) 10px;
   }
   .notes-explorer-head strong {
-    font-size: var(--fs-page-title);
+    font-size: var(--fs-heading);
     font-weight: 600;
     overflow-wrap: anywhere;
   }
@@ -1099,7 +1099,7 @@
   }
   .notes-archive-head h2 {
     margin: 0;
-    font-size: var(--fs-page-title);
+    font-size: var(--fs-heading);
   }
   .notes-archive-view > h3,
   .notes-record-details > h3 {
@@ -1107,7 +1107,7 @@
     align-items: center;
     justify-content: space-between;
     margin: 14px 0 0;
-    font-size: var(--fs-section);
+    font-size: var(--fs-heading);
     color: var(--muted);
   }
   .notes-archive-head {
@@ -1845,7 +1845,7 @@
 
   .notes-kn-metrics dd {
     margin: 0;
-    font-size: var(--fs-section);
+    font-size: var(--fs-label);
     font-weight: 650;
   }
 

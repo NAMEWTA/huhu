@@ -38,7 +38,7 @@ dialog.hu-modal[open] {
 }
 .hu-modal-head > div > h2,
 .hu-slide-drawer-head > div > h2 {
-  font: 600 var(--fs-page-title) / 1.54 var(--font-ui);
+  font: 600 var(--fs-heading) / 1.54 var(--font-ui);
 }
 .hu-modal-head p {
   font-size: var(--fs-meta);

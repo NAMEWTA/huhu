@@ -145,7 +145,7 @@
   }
 
   .homecli-tools-section > .homecli-tools-section-head {
-    font-size: var(--fs-section);
+    font-size: var(--fs-label);
     color: var(--muted);
     padding-block: 6px;
   }
@@ -192,7 +192,7 @@
     color: var(--accent-fg);
   }
   .homecli-brand > strong {
-    font-size: var(--fs-page-title);
+    font-size: var(--fs-heading);
   }
   .homecli-brand > strong,
   .homecli-session-title {
@@ -499,7 +499,7 @@
   }
   .homecli-live-heading h2 {
     margin: 0 0 3px;
-    font-size: var(--fs-section);
+    font-size: var(--fs-heading);
   }
   .homecli-live-location,
   .homecli-live-actions {
