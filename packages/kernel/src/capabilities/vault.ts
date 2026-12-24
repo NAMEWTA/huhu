@@ -28,6 +28,7 @@ import {
   type Vault,
 } from "@huhu/vault";
 import { z } from "zod";
+import { createSearchPathSyntaxMemo } from "../search-path-syntax.js";
 import type { CapabilityRegistry } from "./define.js";
 import { durableExternal, registerKernelCapability } from "./system.js";
 
@@ -388,9 +389,10 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
         // 证明只随本次调用保留。排名取决于整组可见文件，包括非命中与被截断的行。
         const generation = index.searchGeneration;
         const guard = c.knowledge?.filterSearch ? c.knowledge : undefined;
+        const syntaxMemo = guard ? createSearchPathSyntaxMemo() : undefined;
         const identities = new Map<string, string | false>();
         const check = (current: NonNullable<typeof guard>, path: string) => {
-          const access = current.searchIdentity(path);
+          const access = current.searchIdentity(path, syntaxMemo);
           if (index.searchGeneration !== generation || (access && !index.matchesSearchSource(path, access)))
             throw errors.notFound("资料不存在或不可访问");
           return access === false ? false : access.realRelative + "\0" + searchFileKey(access.stat);
