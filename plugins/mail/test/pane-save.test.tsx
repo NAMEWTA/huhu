@@ -10,6 +10,7 @@ import {
   queryKey,
   registerModuleLeaveGuard,
   registerPageAdmission,
+  useCapability,
   useQueryClient,
 } from "@huhu/workbench";
 import { createRequire } from "node:module";
@@ -112,11 +113,15 @@ async function mount(
     keepMailMounted?: boolean;
     activityMail?: boolean;
     failDraftSave?: () => boolean;
+    observeSettingsAtRoot?: boolean;
+    commitFirstWriteBeforeResponse?: boolean;
   } = {},
 ) {
   const ui = createUiStore({ activeModule: "mail", openTabs: ["mail"] });
   const writes: Partial<Settings["mail"]>[] = [];
   let stored = defaults;
+  let settingsReads = 0;
+  let rootSettings: Settings | undefined;
   let draft: Draft | null = null;
   let cache: ReturnType<typeof useQueryClient> | undefined;
 
@@ -136,10 +141,14 @@ async function mount(
       case "vault.info":
         return options.access ?? ok({ readOnly: false });
       case "settings.get":
-        return options.read ?? ok(stored);
+        settingsReads++;
+        return options.read && (!options.observeSettingsAtRoot || settingsReads === 1) ? options.read : ok(stored);
       case "settings.update":
         writes.push(input.patch.mail);
-        if (writes.length === 1 && options.firstWrite) return options.firstWrite;
+        if (writes.length === 1 && options.firstWrite) {
+          if (options.commitFirstWriteBeforeResponse) stored = mergeSettings(stored, input.patch);
+          return options.firstWrite;
+        }
         stored = mergeSettings(stored, input.patch);
         return ok(stored);
       case "mail.accounts.list":
@@ -156,6 +165,11 @@ async function mount(
         return ok(null);
     }
   });
+
+  function RootSettingsObserver() {
+    rootSettings = useCapability<Settings>("settings.get").data;
+    return null;
+  }
 
   function Workspace({ active }: { active: boolean }) {
     cache = useQueryClient();
@@ -188,6 +202,7 @@ async function mount(
         <EngineProvider
           endpoint={options.desktop ? { ...endpoint, host: { kind: "desktop", token: "mail-test-token" } } : endpoint}
         >
+          {options.observeSettingsAtRoot && <RootSettingsObserver />}
           <Workspace active={active} />
         </EngineProvider>,
       ),
@@ -210,7 +225,18 @@ async function mount(
       separator()!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
     });
   const width = () => separator()?.getAttribute("aria-valuenow");
-  return { ui, writes, width, resize, render, cache: () => cache!, storedDraft: () => draft };
+  return {
+    ui,
+    writes,
+    width,
+    resize,
+    render,
+    cache: () => cache!,
+    storedDraft: () => draft,
+    settingsReads: () => settingsReads,
+    stored: () => stored,
+    rootSettings: () => rootSettings,
+  };
 }
 
 it("shows a single account empty state when the Vault has no mailboxes", async () => {
@@ -576,4 +602,57 @@ it("keeps a successful width when the pre-write settings read resolves late", as
   await mail.render(false);
   await mail.render(true);
   await waitFor(() => expect(mail.width()).toBe("440"));
+});
+
+it("joins a single unfinished settings read and saves both panes before leaving", async () => {
+  const access = Promise.withResolvers<Response>();
+  const read = Promise.withResolvers<Response>();
+  const firstWrite = Promise.withResolvers<Response>();
+  const mail = await mount({
+    access: access.promise,
+    read: read.promise,
+    firstWrite: firstWrite.promise,
+    observeSettingsAtRoot: true,
+    commitFirstWriteBeforeResponse: true,
+  });
+  const contact = () => container.querySelector<HTMLElement>('[role="separator"][aria-label="调整联系人栏宽度"]')!;
+  await waitFor(() => {
+    expect(contact()).not.toBeNull();
+    const current = mail.cache().getQueryCache().find({ queryKey: settingsKey, exact: true });
+    expect(current?.getObserversCount()).toBe(2);
+    expect(current?.state.fetchStatus).toBe("fetching");
+    expect(mail.settingsReads()).toBe(1);
+  });
+  expect(mail.rootSettings()).toBeUndefined();
+  await mail.resize("End");
+  await act(() => contact().dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })));
+  expect(mail.width()).toBe("440");
+  expect(contact().getAttribute("aria-valuenow")).toBe("360");
+  expect(mail.writes).toEqual([]);
+  await act(() => access.resolve(ok({ readOnly: false })));
+  await waitFor(() => expect(mail.writes).toEqual([{ accountWidth: 440 }]));
+  expect(mail.stored().mail.accountWidth).toBe(440);
+
+  let left: boolean | undefined;
+  const navigation = Promise.resolve(mail.ui.getState().openModule("tasks")).then((result) => (left = result));
+  await act(async () => {});
+  expect(left).toBeUndefined();
+  expect(mail.ui.getState().activeModule).toBe("mail");
+  await act(async () => {
+    firstWrite.resolve(ok(mail.stored()));
+    await navigation;
+  });
+  expect(left).toBe(true);
+  expect(mail.writes).toEqual([{ accountWidth: 440 }, { contactWidth: 360 }]);
+  expect(mail.stored().mail).toMatchObject({ accountWidth: 440, contactWidth: 360 });
+
+  await act(() => read.resolve(ok(defaults)));
+  await mail.render(false);
+  expect(await mail.ui.getState().openModule("mail")).toBe(true);
+  await mail.render(true);
+  await waitFor(() => {
+    expect(mail.width()).toBe("440");
+    expect(contact().getAttribute("aria-valuenow")).toBe("360");
+    expect(mail.rootSettings()?.mail).toMatchObject({ accountWidth: 440, contactWidth: 360 });
+  });
 });
