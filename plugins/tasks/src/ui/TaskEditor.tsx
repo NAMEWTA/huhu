@@ -23,9 +23,7 @@ import {
 } from "@huhu/ui";
 import { CalendarDateField, DateTimeField } from "@huhu/ui/date-controls";
 import {
-  registerDirtyDoc,
   type SavePermit,
-  type DirtyDoc,
   CapabilityError,
   createRequestId,
   createPlanIntentId,
@@ -47,6 +45,7 @@ import {
   type TaskDetailSnapshot,
 } from "./detail-draft.js";
 import { conflictFields, rescueText } from "./task-fields.js";
+import { useTaskDirtyDocOwner, type TaskDirtyActions } from "./useTaskDirtyDocOwner.js";
 import { useTaskDetailSessionOwner } from "./useTaskDetailSessionOwner.js";
 import {
   draftSessionActive,
@@ -488,13 +487,11 @@ export function TaskEditor({
     }
     return contentRevision.current;
   };
-  const registeredDoc = useRef<DirtyDoc | null>(null);
-  const onDirty = useRef<(() => void) | undefined>(undefined);
-  const handlers: DirtyDoc = {
+  const handlers: TaskDirtyActions = {
     label: start?.title ?? (draft.title || t.editor.newTitle),
-    drain: async () => {
+    drain: async (current) => {
       await readDraft();
-      revision();
+      if (current()) revision();
     },
     revision,
     isDirty: () => (start ? !!snapshot() : dirty),
@@ -541,33 +538,30 @@ export function TaskEditor({
       if (!(await keepLocal())) throw new Error("无法暂存任务草稿");
     },
   };
+  const publishDirtyChange = useTaskDirtyDocOwner(
+    engine,
+    start ? "task/" + start.id : "new/" + (draftScope ?? ""),
+    !!start || (open && dirty),
+    handlers,
+  );
+  // Only editor content, its original version, or a pending persistence transition can change the
+  // dirty snapshot. Toolbar/layout renders must not wake every registered document in the Vault.
   useLayoutEffect(() => {
-    registeredDoc.current = handlers;
-    onDirty.current?.();
-  });
-  const registerEditor = !!start || (open && dirty);
-  useLayoutEffect(() => {
-    if (!registerEditor) return;
-    const current = () => registeredDoc.current!;
-    return registerDirtyDoc({
-      get label() {
-        return current().label;
-      },
-      subscribe(fn) {
-        onDirty.current = fn;
-        return () => {
-          onDirty.current = undefined;
-        };
-      },
-      revision: () => current().revision(),
-      drain: () => current().drain(),
-      isDirty: () => current().isDirty(),
-      save: () => current().save(),
-      saveRevision: (permit) => current().saveRevision(permit),
-      keepDraft: () => current().keepDraft(),
-      checkpoint: () => current().checkpoint!(),
-    });
-  }, [engine, registerEditor, start?.id]);
+    publishDirtyChange();
+  }, [
+    publishDirtyChange,
+    draft,
+    dirty,
+    tagInput,
+    start,
+    saving,
+    recovery,
+    conflict,
+    creating,
+    open,
+    slot.ready,
+    draftInvalid,
+  ]);
   useTaskDetailSessionOwner(engine, start?.id, {
     async flush(current) {
       if (!current() || frozen.current || inComposition() || conflict || recovery || failure || !writeAllowed.current)
