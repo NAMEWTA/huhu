@@ -302,7 +302,40 @@ test("新建主机关闭后恢复非敏感部分，密码清空且成功保存�
   await fill('[name="port"]', "2222");
   await fill('[name="tags"]', "开发");
   await fill('[type="password"]', "fixture-secret");
-  await act(() => dialog().dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -10, clientY: -10 })));
+  const backdrop = dialog();
+  expect(backdrop.getAttribute("closedby")).toBe("any");
+  // jsdom has no layout; use the same concrete dialog rect as the shared
+  // Dialog gesture tests. The actual mounted dialog still owns every event.
+  vi.spyOn(backdrop, "getBoundingClientRect").mockReturnValue(new DOMRect(20, 20, 100, 100));
+  const pointer = (type: "pointerdown" | "pointerup" | "pointercancel", x: number) =>
+    act(() => {
+      backdrop.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 1,
+          pointerType: "mouse",
+          isPrimary: true,
+          button: 0,
+          buttons: type === "pointerdown" ? 1 : 0,
+          bubbles: true,
+          clientX: x,
+          clientY: 50,
+        }),
+      );
+    });
+  await pointer("pointerdown", 10);
+  expect(dialog()).toBe(backdrop);
+  await pointer("pointerup", 50);
+  expect(dialog()).toBe(backdrop);
+  await pointer("pointerdown", 10);
+  await pointer("pointercancel", 10);
+  expect(dialog()).toBe(backdrop);
+  expect(input('[name="name"]').value).toBe("草稿主机");
+  expect(input('[type="password"]').value).toBe("fixture-secret");
+  expect(fake.call).not.toHaveBeenCalled();
+
+  await pointer("pointerdown", 10);
+  expect(dialog()).toBe(backdrop);
+  await pointer("pointerup", 10);
   expect(dialog()).toBeNull();
   await open();
   expect(input('[name="name"]').value).toBe("草稿主机");
