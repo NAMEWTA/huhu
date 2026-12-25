@@ -47,6 +47,7 @@ import { n, t } from "./i18n.js";
 import { a } from "./archives/i18n.js";
 import { NoteContextMenu, type NoteContextMenuProps } from "./NoteContextMenu.js";
 import { NotesModuleDialogs } from "./NotesModuleDialogs.js";
+import { notesDialogActions } from "./notes-dialog-actions.js";
 import { NotesModuleHeader } from "./NotesModuleHeader.js";
 import { activeTab, tabFilePath, tabKey } from "./tabs/docTabs.js";
 import {
@@ -78,10 +79,8 @@ import {
 import { ArchivesHome } from "./archives/ArchivesHome.js";
 import { ArchiveBrowser } from "./archives/ArchiveBrowser.js";
 import { ArchiveRecordView } from "./archives/ArchiveRecordView.js";
-import { validateName } from "../shared/templates.js";
 import { hasProtectedSegment } from "../shared/attachments.js";
 import { dailyNotePath } from "../shared/daily.js";
-import { noteTemplateInput } from "@huhu/contracts";
 import { useNotesAssetPresentation } from "./useNotesAssetPresentation.js";
 import { useNotesTabNavigation } from "./useNotesTabNavigation.js";
 
@@ -890,65 +889,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           if (!dailyInFlight.current) setDialog(null);
         }}
         onCreateDaily={createDaily}
-        onCreateNote={async (v) => {
-          if (!allowCreate || creatingNote.current) return;
-          creatingNote.current = true;
-          const r = await run<{ path: string }>("notes.create", {
-            name: v.name,
-            ...(v.folder ? { folder: v.folder } : {}),
-            ...noteTemplateInput(v.template),
-          });
-          creatingNote.current = false;
-          if (r && vaultRef.current === vaultId) {
-            newNote.current = r;
-            setDialog(null);
-            openNote(r.path);
-          }
-        }}
-        onCreateFolder={async (parent, name) => {
-          const invalid = validateName(name);
-          if (invalid) return setError(invalid);
-          const path = parent ? `${parent}/${name}` : name;
-          if (await run("folders.create", { path })) {
-            setDialog(null);
-            expandTo(path);
-          }
-        }}
-        onRename={(note, name) =>
-          holdOpenPaths(note.path, async () => {
-            if (!(await beforeMove(note))) return;
-            const r = await run<{ moved: Record<string, string> }>("notes.rename", {
-              path: note.path,
-              newName: name,
-            });
-            if (r) {
-              for (const [from, to] of Object.entries(r.moved)) remapSelected(from, to);
-              setDialog(null);
-            }
-          })
-        }
-        onVersion={async (note, title) => {
-          if (!(await beforeMove(note))) return; // 先把未保存的修改落盘，版本里才是眼前这份内容
-          if (await run("history.checkpoint", { path: note.path, title })) setDialog(null);
-        }}
-        onMove={(note, dir) =>
-          holdOpenPaths(note.path, async () => {
-            if (!(await beforeMove(note))) return;
-            const r = await run<{ moved: Record<string, string> }>("notes.move", {
-              path: note.path,
-              targetDir: dir,
-            });
-            if (r) {
-              for (const [from, to] of Object.entries(r.moved)) remapSelected(from, to);
-              setDialog(null);
-            }
-          })
-        }
+        {...notesDialogActions({
+          allowCreate, creatingNote, newNote, vaultRef, vaultId, run, setDialog, setError, openNote, expandTo,
+          holdOpenPaths, beforeMove, remapSelected, feedback, refresh,
+        })}
         beforeDelete={(paths) => documentSessions.flushPaths(vaultId, paths)}
-        onRemoved={(result) => {
-          feedback(result.disposition === "trash" ? `${result.path} 已移到系统回收站` : `${result.path} 已永久删除`);
-          void refresh();
-        }}
       />
       {clipboard.dialog}
     </div>
