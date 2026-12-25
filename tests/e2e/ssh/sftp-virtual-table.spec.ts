@@ -241,8 +241,54 @@ test("A20 5000项本机回环合成SFTP：首屏、真实键盘跨窗口、唯�
       const properties = page.getByRole("dialog", { name: "远端文件属性", exact: true });
       await expect(properties).toContainText(dir + "/fixture-0000.txt");
       await expect(properties.getByLabel("权限（八进制）")).toBeVisible();
+      await expect(page.locator("dialog:modal")).toHaveCount(1);
+      await expect.poll(() => properties.evaluate((el) => el.contains(el.ownerDocument.activeElement))).toBe(true);
       await properties.getByRole("button", { name: "关闭", exact: true }).click();
+      await expect(page.locator("dialog:modal")).toHaveCount(0);
+      const firstMenuButton = first.getByRole("button", { name: "操作 fixture-0000.txt", exact: true });
+      await expect(firstMenuButton).toBeFocused();
       expect(server.fs.files.size).toBe(5000);
+
+      // A second real synthetic directory has the same 5000 names in a distinct
+      // scope. Create it only after the original measurement and its validation.
+      const alternate = "/home/test/a20-alternate";
+      const alternatePath = alternate + "/fixture-0000.txt";
+      server.fs.dirs.add(alternate);
+      for (let i = 0; i < 5000; i++)
+        server.fs.files.set(alternate + "/fixture-" + String(i).padStart(4, "0") + ".txt", Buffer.alloc(2));
+      server.fs.permissions.set(alternatePath, 0o640);
+      await first.getByTestId("files-open").press("End");
+      await expect(last.getByTestId("files-open")).toBeFocused();
+      await last.getByTestId("files-open").press("Shift+F10");
+      await expect(lastMenu).toBeVisible();
+      await fileGoto(files, alternate);
+      await expect(files.getByTestId("files-path")).toHaveText(alternate);
+      await expect(lastMenu).toBeHidden();
+      await expect(scroll).toHaveJSProperty("scrollTop", 0);
+      const alternateRow = table.locator('[data-file-row-name="fixture-0000.txt"]');
+      await expect(alternateRow).toBeVisible();
+      await expect(alternateRow.getByTestId("files-open")).toBeInViewport();
+      await expect(last).toHaveCount(0);
+      await expect(alternateRow.getByRole("checkbox", { name: "选择 fixture-0000.txt" })).not.toBeChecked();
+      await alternateRow.getByRole("checkbox", { name: "选择 fixture-0000.txt" }).check();
+      await alternateRow.getByTestId("files-open").press("Shift+F10");
+      await expect(menu).toBeVisible();
+      await expect(page.getByRole("menu")).toHaveCount(1);
+      await menu.getByRole("menuitem", { name: "属性", exact: true }).click();
+      await expect(properties).toContainText(alternatePath);
+      await expect(properties.getByLabel("权限（八进制）")).toHaveValue("640");
+      await expect.poll(() => properties.evaluate((el) => el.contains(el.ownerDocument.activeElement))).toBe(true);
+      await properties.getByRole("button", { name: "关闭", exact: true }).click();
+      await expect(page.locator("dialog:modal")).toHaveCount(0);
+      await expect(alternateRow.getByRole("button", { name: "操作 fixture-0000.txt" })).toBeFocused();
+      await fileGoto(files, dir);
+      await expect(files.getByTestId("files-path")).toHaveText(dir);
+      await expect(table).toBeVisible();
+      await expect(first.getByRole("checkbox", { name: "选择 fixture-0000.txt" })).not.toBeChecked();
+      await expect.poll(() => rows.count()).toBeLessThan(80);
+      expect(server.fs.files.size).toBe(10000);
+      expect(server.fs.files.get(dir + "/fixture-0000.txt")?.length).toBe(1);
+      expect(server.fs.files.get(alternatePath)?.length).toBe(2);
     } finally {
       await page.evaluate(() => (window as unknown as { a20Restore: () => void }).a20Restore());
     }
