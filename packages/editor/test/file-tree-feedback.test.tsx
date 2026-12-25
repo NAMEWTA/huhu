@@ -254,3 +254,93 @@ test.each([
     }
   },
 );
+
+test("B10 实际宿主文件树已选图像的 Enter 再打开同一资产，长按不重复投递", async () => {
+  const photo = "B10-host-photo.svg";
+  const sibling = "B10-host-other.svg";
+  const entries = [newEntry(photo), newEntry(sibling)];
+  const openTarget = vi.fn();
+  const write = vi.fn(async () => {
+    throw new Error("ordinary keyboard fixture must not write");
+  });
+  const dispose = registerHostRoutes(
+    filesRoutes({
+      list: async () => ({ entries }),
+      listDocumentPaths: async () => entries,
+      isDisplayHidden: () => false,
+      showHidden: () => true,
+      rename: write,
+      duplicate: write,
+      createPage: write,
+      createFolder: write,
+      upload: write,
+      workspace: () => ({ root: "/vault", separator: "/" }),
+    }),
+  );
+  const stop = attachOkFetch((input, init) => hostFetch(input, init));
+  const query = new QueryClient();
+  try {
+    render(
+      <QueryClientProvider client={query}>
+        <TooltipProvider>
+          <HostConfigProvider>
+            <DocumentProvider
+              host={{
+                activeTarget: { kind: "asset", target: photo, assetPath: photo, mediaKind: null },
+                activeDocName: null,
+                openTarget,
+              }}
+            >
+              <PageListProvider>
+                <ExternalHandoffGateProvider>
+                  <SidebarProvider>
+                    <FileTree />
+                  </SidebarProvider>
+                </ExternalHandoffGateProvider>
+              </PageListProvider>
+            </DocumentProvider>
+          </HostConfigProvider>
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+    const selected = () =>
+      document
+        .querySelector(FILE_TREE_TAG_NAME)
+        ?.shadowRoot?.querySelector<HTMLElement>(
+          '[role="treeitem"][data-item-path="' + photo + '"][aria-selected="true"]',
+        );
+    await waitFor(() => expect(selected()).toBeInstanceOf(HTMLElement));
+    selected()!.focus();
+    await waitFor(() => expect((selected()!.getRootNode() as ShadowRoot).activeElement).toBe(selected()));
+    openTarget.mockClear();
+    const press = async (repeat = false) => {
+      const event = new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        repeat,
+      });
+      await act(() => {
+        selected()!.dispatchEvent(event);
+      });
+      return event.defaultPrevented;
+    };
+    expect(await press()).toBe(true);
+    expect(openTarget).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kind: "asset", target: photo, assetPath: photo }),
+      expect.anything(),
+    );
+    expect(await press(true)).toBe(true);
+    expect(openTarget).toHaveBeenCalledTimes(1);
+    expect(selected()).toBeTruthy();
+    expect((selected()!.getRootNode() as ShadowRoot).activeElement).toBe(selected());
+    expect(write).not.toHaveBeenCalled();
+  } finally {
+    cleanup();
+    query.clear();
+    stop();
+    dispose();
+    window.location.hash = "";
+  }
+});
