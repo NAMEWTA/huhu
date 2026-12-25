@@ -33,7 +33,7 @@ import {
   useQueryClient,
   type ModuleProps,
 } from "@huhu/workbench";
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { VaultCommitGraph } from "./VaultCommitGraph.js";
 import { VersioningLoading } from "./VersioningLoading.js";
 import { ConflictView } from "./conflicts/ConflictView.js";
@@ -78,74 +78,110 @@ export function VersioningModule(props: ModuleProps) {
   return <VersioningView key={JSON.stringify([engine.vaultId, engine.connectionGeneration])} {...props} />;
 }
 
-function historySectionTarget(section: string): string | null {
+function versioningSectionTarget(section: string): Partial<VersionLocation> | null {
   const parts = section.split("/");
-  if (parts[0] !== "history") return null;
-  const revision = parts[1] === "revision";
-  if (
-    (!revision && parts[1] !== "file") ||
-    (revision && !parts[2]) ||
-    !parts.slice(revision ? 3 : 2).join("/")
-  )
-    return null;
-  return section;
+  if (section === "history") return { tab: "history", history: null };
+  if (parts[0] === "history") {
+    const revision = parts[1] === "revision";
+    if ((!revision && parts[1] !== "file") || (revision && !parts[2]) || !parts.slice(revision ? 3 : 2).join("/"))
+      return null;
+    return { tab: "history", history: section };
+  }
+  if (section === "git") return { tab: "git", git: "git/worktree" };
+  if (parts[0] === "git" && ["worktree", "staged", "commits"].includes(parts[1] ?? ""))
+    return { tab: "git", git: section };
+  if (section === "sync" || section === "conflicts") return { tab: section };
+  return null;
 }
 
 function VersioningView({ onNavigate, section, onSection, active }: ModuleProps) {
   const engine = useEngine();
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
-  const [current, setLocation] = useState<VersionLocation>(() => {
+  const [initial] = useState(() => {
     const previous = lastLocation.get(engine);
-    const previousLocation: VersionLocation =
+    const saved =
       previous?.generation === engine.connectionGeneration && previous.vault === engine.vaultId
         ? previous.location
-        : { tab: "history", history: null, git: null };
-    const incoming = active === false ? null : historySectionTarget(section);
-    return incoming ? { ...previousLocation, tab: "history", history: incoming } : previousLocation;
+        : null;
+    const incoming = active === false ? null : versioningSectionTarget(section);
+    const fallback: VersionLocation = { tab: "history", history: null, git: null };
+    const location: VersionLocation = { ...(saved ?? fallback), ...(incoming ?? {}) };
+    return { location, pending: !saved && !incoming };
   });
+  const [current, setLocation] = useState(initial.location);
+  const [awaitingDefault, setAwaitingDefault] = useState(initial.pending);
+  const [defaultFallback, setDefaultFallback] = useState(false);
+  const defaultIntent = useRef(initial.pending);
+  const defaultGit = useCapability<GitStatus>("git.status", {}, { enabled: awaitingDefault && active !== false });
   const { tab, history: historyTarget, git: gitTarget } = current;
-  function select(update: Partial<VersionLocation>) {
-    const location = { ...current, ...update };
-    lastLocation.set(engine, { generation: engine.connectionGeneration, vault: engine.vaultId, location });
-    setLocation(location);
-  }
-  const [visited, setVisited] = useState<ReadonlySet<Tab>>(() => new Set([tab]));
-  if (!visited.has(tab)) setVisited(new Set([...visited, tab]));
+  const select = useCallback(
+    (update: Partial<VersionLocation>) => {
+      // An explicit user or route choice cancels the default synchronously,
+      // even while Git status is in flight.
+      defaultIntent.current = false;
+      setAwaitingDefault(false);
+      const location = { ...current, ...update };
+      lastLocation.set(engine, { generation: engine.connectionGeneration, vault: engine.vaultId, location });
+      setLocation(location);
+    },
+    [current, engine],
+  );
+  const [visited, setVisited] = useState<ReadonlySet<Tab>>(() => new Set(awaitingDefault ? [] : [tab]));
+  if (!awaitingDefault && !visited.has(tab)) setVisited(new Set([...visited, tab]));
   const selectTab = (next: Tab) => select({ tab: next });
   const location = tab === "history" ? historyTarget : tab === "git" ? (gitTarget ?? "git") : tab;
   useWebSelection("versioning", location, (id) => {
-    const page = id?.split("/")[0];
+    // Absence of a locator is not an instruction to discard the saved
+    // same-vault position or to beat the initial repository-status decision.
+    if (!id) return;
+    const page = id.split("/")[0];
     if (page === "git") {
-      const commit = id?.split("/")[2];
+      const commit = id.split("/")[2];
       const graph = current.graph;
       select({
         tab: "git",
         git: id,
-        ...(graph && id?.startsWith("git/commits")
+        ...(graph && id.startsWith("git/commits")
           ? { graph: { ...graph, commit, expanded: commit ? true : undefined, file: undefined } }
           : {}),
       });
     } else if (page === "sync" || page === "conflicts") select({ tab: page });
-    else select({ tab: "history", history: id });
+    else select({ tab: "history", history: id === "history" ? null : id });
   });
-  // An explicit Notes-to-history navigation carries a one-shot locator; it
-  // never grants access. FileHistory still resolves the current path and entry
-  // against the existing visible list and timeline before reading any body.
-  const consumedHistorySection = useRef<string | null>(null);
+  // Explicit domain navigation is a one-shot UI locator, not a permission.
+  // FileHistory retains its existing path and entry checks.
+  const consumedSection = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (!section) {
-      consumedHistorySection.current = null;
+      consumedSection.current = null;
       return;
     }
-    if (active === false || consumedHistorySection.current === section) return;
-    const target = historySectionTarget(section);
+    if (active === false || consumedSection.current === section) return;
+    const target = versioningSectionTarget(section);
     if (!target) return;
-    consumedHistorySection.current = section;
-    const location: VersionLocation = { ...current, tab: "history", history: target };
-    lastLocation.set(engine, { generation: engine.connectionGeneration, vault: engine.vaultId, location });
-    setLocation(location);
+    consumedSection.current = section;
+    select(target);
     onSection("");
-  }, [active, current, engine, onSection, section]);
+  }, [active, onSection, section, select]);
+  useLayoutEffect(() => {
+    if (
+      !defaultIntent.current ||
+      active === false ||
+      defaultGit.isError ||
+      defaultGit.isFetching ||
+      !defaultGit.isSuccess ||
+      !defaultGit.data
+    )
+      return;
+    // Do not mount any file-history body until the actual fresh-repo default
+    // is settled. An initialized project starts at the real Git graph.
+    if (defaultGit.data.installed !== false && defaultGit.data.isRepo) {
+      select({ tab: "git", git: "git/commits", gitReturn: "git/worktree" });
+    } else {
+      setDefaultFallback(true);
+      select({ tab: "history", history: null });
+    }
+  }, [active, defaultGit.data, defaultGit.isError, defaultGit.isFetching, defaultGit.isSuccess, select]);
   const syncStatus = useCapability<{ name: string; detail: string }>("sync.status", {});
   const state = syncStatus.data?.name ?? "idle";
   const writable = vault.isSuccess && vault.data?.readOnly === false && !vault.isError && state !== "read-only";
@@ -190,40 +226,68 @@ function VersioningView({ onNavigate, section, onSection, active }: ModuleProps)
           资料库以只读方式打开，可查看历史和差异，无法保存、恢复或同步。
         </p>
       ) : null}
-      <CrossfadeSwitch
-        className="version-surface"
-        activeKey={tab}
-        panes={[...visited].map((key) => ({
-          key,
-          node:
-            key === "history" ? (
-              <FileHistory
-                writable={writable}
-                pathTarget={historyTarget}
-                onTarget={(history) => select({ history })}
-                onNavigate={onNavigate}
-              />
-            ) : key === "git" ? (
-              <GitPage writable={writable} location={current} select={select} />
-            ) : (
-              <div className="version-body">
-                <main className="version-main">
-                  <div className="version-sync-main">
-                    {key === "sync" ? (
-                      <SyncPage
-                        writable={writable}
-                        onResolve={() => selectTab("conflicts")}
-                        onOpenSettings={() => onNavigate?.("settings", "versioning")}
-                      />
-                    ) : (
-                      <ConflictView onBack={() => selectTab("sync")} />
-                    )}
-                  </div>
-                </main>
-              </div>
-            ),
-        }))}
-      />
+      {tab === "history" &&
+      defaultFallback &&
+      defaultGit.isSuccess &&
+      !defaultGit.isFetching &&
+      !defaultGit.isError &&
+      defaultGit.data &&
+      !defaultGit.data.isRepo ? (
+        <div className="version-note">
+          {defaultGit.data.installed === false ? "尚未安装 Git，可查看文件历史。" : "此资料库尚未初始化 Git。"}
+          <Button variant="ghost" onClick={() => select({ tab: "git", git: "git/worktree" })}>
+            前往 Git
+          </Button>
+        </div>
+      ) : null}
+      {awaitingDefault ? (
+        defaultGit.isError ? (
+          <div role="alert" className="version-error">
+            无法读取 Git 状态。
+            <Button onClick={() => void defaultGit.refetch()}>重试读取</Button>
+            <Button variant="ghost" onClick={() => select({ tab: "history", history: null })}>
+              查看文件历史
+            </Button>
+          </div>
+        ) : (
+          <VersioningLoading label="正在读取 Git 状态" />
+        )
+      ) : (
+        <CrossfadeSwitch
+          className="version-surface"
+          activeKey={tab}
+          panes={[...visited].map((key) => ({
+            key,
+            node:
+              key === "history" ? (
+                <FileHistory
+                  writable={writable}
+                  pathTarget={historyTarget}
+                  onTarget={(history) => select({ history })}
+                  onNavigate={onNavigate}
+                />
+              ) : key === "git" ? (
+                <GitPage writable={writable} location={current} select={select} />
+              ) : (
+                <div className="version-body">
+                  <main className="version-main">
+                    <div className="version-sync-main">
+                      {key === "sync" ? (
+                        <SyncPage
+                          writable={writable}
+                          onResolve={() => selectTab("conflicts")}
+                          onOpenSettings={() => onNavigate?.("settings", "versioning")}
+                        />
+                      ) : (
+                        <ConflictView onBack={() => selectTab("sync")} />
+                      )}
+                    </div>
+                  </main>
+                </div>
+              ),
+          }))}
+        />
+      )}
     </div>
   );
 }
@@ -334,16 +398,12 @@ function FileHistory({
     !!chosen && notes.isSuccess && timeline.isSuccess && content.isSuccess && comparison.isSuccess && !failedRead;
   const exactReview = useMemo(
     () =>
-      readyForReview && diffBefore !== null && diffAfter !== null
-        ? prepareTextReview(diffBefore, diffAfter)
-        : null,
+      readyForReview && diffBefore !== null && diffAfter !== null ? prepareTextReview(diffBefore, diffAfter) : null,
     [readyForReview, diffBefore, diffAfter],
   );
   const prepared = useMemo(
     () =>
-      exactReview && ignoreWhitespace
-        ? prepareTextReview(exactReview.before, exactReview.after, true)
-        : exactReview,
+      exactReview && ignoreWhitespace ? prepareTextReview(exactReview.before, exactReview.after, true) : exactReview,
     [exactReview, ignoreWhitespace],
   );
   const stats = prepared && !("error" in prepared.result) ? prepared.result : null;
@@ -727,9 +787,15 @@ function GitPage({
   const graphOpen = location.git?.split("/")[1] === "commits";
   const pathTarget = graphOpen ? (location.gitReturn ?? "git/worktree") : location.git;
   const graphTrigger = useRef<HTMLButtonElement>(null);
+  const returnArea = useRef<GitArea | null>(null);
+  const areaTabs = useRef<Record<GitArea, HTMLButtonElement | null>>({ worktree: null, staged: null });
   const wasOpen = useRef(false);
   useLayoutEffect(() => {
-    if (wasOpen.current && !graphOpen) graphTrigger.current?.focus({ preventScroll: true });
+    if (wasOpen.current && !graphOpen) {
+      const area = returnArea.current;
+      (area ? areaTabs.current[area] : graphTrigger.current)?.focus({ preventScroll: true });
+      returnArea.current = null;
+    }
     wasOpen.current = graphOpen;
   }, [graphOpen]);
   const narrow = useNarrowNavigation();
@@ -917,6 +983,16 @@ function GitPage({
           root={vault.data?.root ?? "当前资料库"}
           source="资料库 Git"
           returnLabel="返回 Git 变更"
+          worktree={{
+            unstaged: status.isSuccess && !status.isFetching ? changes.length : null,
+            staged: status.isSuccess && !status.isFetching ? staged.length : null,
+            onOpen: () => {
+              const nextArea =
+                status.isSuccess && !status.isFetching && !changes.length && staged.length ? "staged" : "worktree";
+              returnArea.current = nextArea;
+              select({ git: "git/" + nextArea, gitReturn: "git/" + nextArea });
+            },
+          }}
           selection={location.graph}
           linkedCommit={location.git?.split("/")[2]}
           onSelectionChange={(graph) =>
@@ -965,6 +1041,9 @@ function GitPage({
                 ).map(([k, label]) => (
                   <Button
                     key={k}
+                    ref={(element) => {
+                      areaTabs.current[k] = element;
+                    }}
                     variant="ghost"
                     controlSize="compact"
                     aria-label={label}

@@ -5,11 +5,12 @@ import type { GitHistoryRequest, GitHistoryResponse } from "@huhu/contracts/git-
 import { ChangeFileTree } from "./ChangeFileTree.js";
 import { commitSelection, graphRefs, type GraphRow } from "./commit-graph-model.js";
 import { useGitHistoryPages } from "./use-git-history-pages.js";
-import { CommitGraphTable, commitTime } from "./CommitGraphTable.js";
+import { CommitGraphTable, commitTime, type CommitGraphWorktree } from "./CommitGraphTable.js";
 import { GitFileComparison } from "./GitFileComparison.js";
 import { MasterDetailPane } from "./MasterDetailPane.js";
 import { Button, IconButton, SearchBox, Select } from "./ui.js";
 
+export type { CommitGraphWorktree } from "./CommitGraphTable.js";
 export type LoadGitHistory = (request: GitHistoryRequest, signal: AbortSignal) => Promise<GitHistoryResponse>;
 
 function useGraphRead<T extends "commit" | "file">(
@@ -247,6 +248,7 @@ export interface CommitGraphProps {
   root: string;
   source: string;
   context?: { name: string; device: CommitGraphDevice };
+  worktree?: CommitGraphWorktree | undefined;
   returnLabel: string;
   load: LoadGitHistory;
   selection?: CommitGraphSelection | undefined;
@@ -269,6 +271,7 @@ function RepositoryGraph({
   root,
   source,
   context,
+  worktree,
   returnLabel,
   load,
   selection,
@@ -465,10 +468,11 @@ function RepositoryGraph({
           onBack={returnToGraph}
           master={
             <div className="hu-graph-list" ref={list} role="region" aria-label="浏览提交" tabIndex={0}>
-              {data ? (
+              {data || worktree ? (
                 <>
                   <CommitGraphTable
                     rows={rows}
+                    worktree={worktree}
                     refsByCommit={refsByCommit}
                     matches={matches}
                     selected={selected}
@@ -476,7 +480,7 @@ function RepositoryGraph({
                     columnWidth={current.width}
                     onWidthChange={(width) => change({ width })}
                   />
-                  {data.next ? (
+                  {data?.next ? (
                     <Button
                       variant="ghost"
                       disabled={result?.pending}
@@ -485,17 +489,17 @@ function RepositoryGraph({
                       {result?.pending ? "正在加载后续提交…" : "加载更多"}
                     </Button>
                   ) : null}
-                  {data.continuationError ? <p role="status">{data.continuationError}</p> : null}
+                  {data?.continuationError ? <p role="status">{data.continuationError}</p> : null}
                   {requested && rows.length > 0 && !rows.some((row) => row.commit.id === requested) ? (
                     <p role="status">
                       {result?.pending
                         ? "正在定位所选提交…"
-                        : data.next
+                        : data?.next
                           ? "所选提交尚未加载，可继续加载更多。"
                           : "所选提交不在当前图谱范围内。"}
                     </p>
                   ) : null}
-                  {!rows.length ? <p>当前范围没有提交。</p> : null}
+                  {data && !rows.length ? <p>当前范围没有提交。</p> : null}
                 </>
               ) : null}
             </div>
