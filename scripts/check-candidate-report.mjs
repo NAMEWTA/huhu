@@ -12,15 +12,21 @@ const inventory = [
   "打包后：自动化发生、运行抽屉与任务详情使用同一笔派遣",
   "打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件并恢复新格式备份",
 ];
+const dashboardInventory = [
+  "候选看板：四主题明暗、减少动效、放大与键盘移动保存",
+  "候选看板：卡片目录翻卡与单列长按排序、取消、保存失败重试和重开读回",
+  "B15 卡片设置分区与整板撤销：候选安装包",
+];
 const selections = new Map([
   ["package", inventory],
   ["ssh", [inventory[4]]],
   ["credentials", [inventory[6]]],
+  ["dashboard", dashboardInventory],
 ]);
 
 const ordinaryCounts = new Map([
   ...["tasks", "native", "standalone-web", "rule", "tools-web", "git", "gateway", "homecli"].map((mode) => [mode, 1]),
-  ...["close", "external-agent", "workspace", "dashboard"].map((mode) => [mode, 2]),
+  ...["close", "external-agent", "workspace"].map((mode) => [mode, 2]),
   ["web", 4],
   ["web-terminal", 3],
 ]);
@@ -33,9 +39,13 @@ export function verifyCandidateReport(report, mode, checkout = process.cwd()) {
   for (const name of ["unexpected", "skipped", "flaky"]) assert.equal(report.stats[name], 0, name);
   assert.ok(Array.isArray(report.errors) && report.errors.length === 0, "reporter errors");
   if (!expected) return;
-  // Bind a basename to the original config and its exact test root in this checkout.
-  const dir = path.join(checkout, "tests/e2e/packaged");
-  assert.equal(report.config.configFile, path.join(checkout, "playwright.packaged.config.ts"), "wrong packaged config");
+  // The dashboard candidate uses the ordinary Playwright config and an exact workflow.
+  // The package/SSH/credentials selections keep the existing packaged config and inventory.
+  const dashboard = mode === "dashboard";
+  const dir = path.join(checkout, dashboard ? "tests/e2e" : "tests/e2e/packaged");
+  const configFile = dashboard ? "playwright.config.ts" : "playwright.packaged.config.ts";
+  const sourceFile = dashboard ? "workflows/dashboard-appearance-package.spec.ts" : "packaged.spec.ts";
+  assert.equal(report.config.configFile, path.join(checkout, configFile), "wrong packaged config");
   assert.equal(report.config.rootDir, dir, "wrong packaged report root");
   assert.equal(report.config.projects.length, 1);
   const [project] = report.config.projects;
@@ -54,7 +64,7 @@ export function verifyCandidateReport(report, mode, checkout = process.cwd()) {
   assert.deepEqual(specs.map((s) => s.title).sort(), [...expected].sort(), "wrong packaged inventory");
   assert.equal(new Set(specs.map((s) => s.id)).size, expected.length, "duplicate packaged case IDs");
   for (const s of specs) {
-    assert.equal(s.file, "packaged.spec.ts", "wrong packaged source");
+    assert.equal(s.file, sourceFile, "wrong packaged source");
     assert.ok(typeof s.id === "string" && s.id.length > 0 && s.ok === true, "invalid packaged case identity/outcome");
     assert.equal(s.tests.length, 1);
     const [caseResult] = s.tests;

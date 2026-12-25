@@ -356,3 +356,200 @@ test("保留的看板忽略隐藏时的零宽度，恢复测量，并结束已�
     initialWidth.mockRestore();
   }
 });
+
+test("B15 卡片设置按实例分区；修改标题与尺寸、复制及移除只进入同一个看板草稿", async () => {
+  const { Dashboard } = await import("../src/home/Dashboard.js");
+  const { tasksHomeWidget } = await import("../../../plugins/tasks/src/shared/home-widget.js");
+  const { homeWidgetType, kernelHomeWidgets } = await import("@huhu/contracts");
+  const { appendPlacement } = await import("../src/home/dashboard-layout.js");
+  const { MotionProvider } = await import("@huhu/ui");
+  const task = original.instances.find((item) => item.instanceId === "default-tasks")!;
+  const duplicate = { ...task, instanceId: "same-name", title: "同名卡片", config: { filter: "today" } };
+  const startBoard: DashboardBoard = {
+    ...original,
+    instances: [
+      ...original.instances.map((item) =>
+        item.instanceId === task.instanceId ? { ...item, title: duplicate.title } : item,
+      ),
+      duplicate,
+    ],
+    layout: [...original.layout, appendPlacement(original.layout, { instanceId: duplicate.instanceId, w: 3, h: 3 })],
+  };
+  fixture.view = view(startBoard);
+  const definitions = new Map(
+    [tasksHomeWidget, ...Object.values(kernelHomeWidgets)].map((def) => [homeWidgetType(def.owner, def.id), def]),
+  );
+  let allowed = true;
+  let writable = true;
+  const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900);
+  const showModal = HTMLDialogElement.prototype.showModal;
+  const closeModal = HTMLDialogElement.prototype.close;
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
+  });
+  function Cards() {
+    api = useDashboard(ui);
+    return (
+      <MotionProvider preference="reduced">
+        <Dashboard
+          state={api}
+          definitions={definitions}
+          definitionsReady
+          allowed={(type) => allowed || type !== task.widgetType}
+          unavailableReason={() => "暂不可用"}
+          sourceName={(owner) => owner}
+          renderWidget={() => <div>合成卡片内容</div>}
+          configureWidget={(item, update, disabled) =>
+            item.widgetType === task.widgetType && allowed ? (
+              <label>
+                任务范围
+                <select
+                  value={String(item.config["filter"] ?? "all")}
+                  disabled={disabled}
+                  onChange={(event) => update({ filter: event.target.value })}
+                >
+                  <option value="all">全部</option>
+                  <option value="today">今天</option>
+                </select>
+              </label>
+            ) : null
+          }
+        />
+      </MotionProvider>
+    );
+  }
+  const draw = () => act(async () => root.render(<Cards />));
+  const button = (parent: ParentNode, name: string) =>
+    [...parent.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => b.textContent === name || b.getAttribute("aria-label") === name,
+    )!;
+  const opener = (id: string) =>
+    container.querySelector<HTMLButtonElement>(`[data-instance-id="${id}"] [data-dashboard-settings-trigger]`)!;
+  const dialog = () =>
+    container.querySelector<HTMLDialogElement>('dialog[data-testid="home-dashboard-card-settings"]')!;
+  const input = () => dialog().querySelector<HTMLInputElement>('input[aria-label="卡片标题"]')!;
+  const rename = (value: string) =>
+    act(async () => {
+      const field = input();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const click = (element: HTMLButtonElement) => act(async () => element.click());
+  const open = async (id: string) => {
+    const trigger = opener(id);
+    expect(trigger).toBeTruthy();
+    trigger.focus();
+    await click(trigger);
+    expect(dialog().open).toBe(true);
+    expect(document.activeElement).toBe(input());
+  };
+  try {
+    await draw();
+    await act(async () => api.start());
+    await open(task.instanceId);
+    const groups = [...dialog().querySelectorAll("fieldset")].map((el) => el.querySelector("legend")?.textContent);
+    expect(groups).toEqual(["标题", "插件配置", "卡片尺寸", "常用操作", "移除实例"]);
+    expect(button(dialog(), "移除卡片").closest("fieldset")?.querySelector("legend")?.textContent).toBe("移除实例");
+    expect(button(dialog(), "完成").closest(".hu-modal-footer")).not.toBeNull();
+    const initial = api.draft!.board.layout.find((p) => p.instanceId === task.instanceId)!;
+    await rename("只改第一项");
+    const configuration = dialog().querySelector<HTMLSelectElement>("select")!;
+    await act(async () => {
+      configuration.value = "today";
+      configuration.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click(button(dialog(), "增大宽度"));
+    const resized = api.draft!.board.layout.find((p) => p.instanceId === task.instanceId)!;
+    expect(resized.w).toBe(initial.w + 1);
+    expect(resized.h).toBe(initial.h);
+    expect(api.draft!.board.instances.find((p) => p.instanceId === duplicate.instanceId)).toEqual(duplicate);
+    await click(button(dialog(), "恢复推荐尺寸"));
+    expect(api.draft!.board.layout.find((p) => p.instanceId === task.instanceId)).toMatchObject(
+      tasksHomeWidget.defaultSize,
+    );
+    expect(api.draft!.board.instances.find((p) => p.instanceId === task.instanceId)).toMatchObject({
+      title: "只改第一项",
+      config: { filter: "today" },
+    });
+    await click(button(dialog(), "完成"));
+    expect(dialog().open).toBe(false);
+    expect(document.activeElement).toBe(opener(task.instanceId));
+    expect(fixture.call).not.toHaveBeenCalled();
+    await open(task.instanceId);
+    expect(input().value).toBe("只改第一项");
+    await click(button(dialog(), "复制卡片"));
+    const copied = api.draft!.board.instances.find(
+      (p) => !startBoard.instances.some((x) => x.instanceId === p.instanceId),
+    )!;
+    expect(copied).toMatchObject({ title: "只改第一项", config: { filter: "today" } });
+    expect(copied.instanceId).not.toBe(task.instanceId);
+    expect(copied.config).not.toBe(api.draft!.board.instances.find((p) => p.instanceId === task.instanceId)!.config);
+    await open(copied.instanceId);
+    await click(button(dialog(), "移除卡片"));
+    expect(api.draft!.board.instances.find((p) => p.instanceId === copied.instanceId)).toBeUndefined();
+    expect(api.draft!.board.instances.find((p) => p.instanceId === task.instanceId)).toBeTruthy();
+    expect(document.activeElement?.matches("[data-dashboard-settings-trigger]")).toBe(true);
+    await act(async () => api.cancel());
+    expect(fixture.call).not.toHaveBeenCalled();
+    await act(async () => api.start());
+    expect(api.draft!.board).toEqual(startBoard);
+
+    await open("default-metrics");
+    expect(button(dialog(), "复制卡片")).toBeUndefined();
+    await click(button(dialog(), "完成"));
+    await open(task.instanceId);
+    allowed = false;
+    await draw();
+    expect(button(dialog(), "复制卡片")).toBeUndefined();
+    expect(dialog().querySelector("select")).toBeNull();
+    allowed = true;
+    writable = false;
+    fixture.view = { ...view(startBoard), writable };
+    await draw();
+    expect(input().disabled).toBe(true);
+    expect(button(dialog(), "增大宽度").disabled).toBe(true);
+    expect(button(dialog(), "移除卡片").disabled).toBe(true);
+    expect(button(dialog(), "完成").disabled).toBe(false);
+    await click(button(dialog(), "完成"));
+    expect(dialog().open).toBe(false);
+    expect(fixture.call).not.toHaveBeenCalled();
+    writable = true;
+    fixture.view = { ...view(startBoard), writable };
+    await draw();
+    await open(task.instanceId);
+    await rename("已保存的标题");
+    await click(button(dialog(), "增大宽度"));
+    await click(button(dialog(), "完成"));
+    const saved = { ...api.draft!.board, revision: "B15" };
+    fixture.call.mockResolvedValueOnce(view(saved));
+    await act(async () => void (await api.save()));
+    expect(fixture.call).toHaveBeenCalledTimes(1);
+    expect(api.draft).toBeUndefined();
+    fixture.view = view(saved);
+    await draw();
+    await act(async () => api.start());
+    await open(task.instanceId);
+    expect(input().value).toBe("已保存的标题");
+    expect(api.draft!.board.layout.find((p) => p.instanceId === task.instanceId)?.w).toBe(initial.w + 1);
+    expect(api.draft!.board.instances.find((p) => p.instanceId === duplicate.instanceId)).toEqual(duplicate);
+    await click(button(dialog(), "完成"));
+    for (const item of [...api.draft!.board.instances]) {
+      await open(item.instanceId);
+      await click(button(dialog(), "移除卡片"));
+    }
+    expect(api.draft!.board.instances).toEqual([]);
+    expect(api.draft!.board.layout).toEqual([]);
+    expect(document.activeElement).toBe(container.querySelector("[data-testid=home-dashboard-add]"));
+    await act(async () => api.cancel());
+    expect(fixture.call).toHaveBeenCalledTimes(1);
+  } finally {
+    width.mockRestore();
+    HTMLDialogElement.prototype.showModal = showModal;
+    HTMLDialogElement.prototype.close = closeModal;
+  }
+});

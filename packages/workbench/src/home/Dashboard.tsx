@@ -17,7 +17,7 @@ import {
   useEdgeLight,
   useRetainedValue,
 } from "@huhu/ui";
-import { ChevronDown, ChevronUp, Copy, Grip, Plus, RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Copy, Grip, Minus, Plus, RotateCcw, SlidersHorizontal, Trash2 } from "lucide-react";
 import {
   Component,
   useLayoutEffect,
@@ -136,6 +136,8 @@ export function Dashboard({
   const [resetOpen, setResetOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [cardSettings, setCardSettings] = useState<string>();
+  // Native dialogs restore the invoker. Only removal or loss of write permission needs a fallback.
+  const removedSettingsFocus = useRef<string | null | undefined>(undefined);
   const backupPicker = useId();
   const layoutHelp = useId();
   const [feedback, setFeedback] = useState("");
@@ -190,6 +192,56 @@ export function Dashboard({
     settingsOpen ? layout.find((item) => item.instanceId === cardSettings) : null,
   );
   const settingsDefinition = settingsCard && definitions.get(settingsCard.widgetType);
+  const settingsLocked = locked || view?.writable !== true;
+  const settingsCanCopy = Boolean(
+    settingsCard && settingsDefinition?.maxInstances === null && allowed(settingsCard.widgetType),
+  );
+  const settingsCanEdit = settingsOpen && !settingsLocked;
+  const changeSettingsInstance = (patch: Partial<Instance>) => {
+    if (settingsCanEdit && settingsCard) changeInstance(settingsCard.instanceId, patch);
+  };
+  function resizeSettings(size: Pick<Placement, "w" | "h">) {
+    if (!settingsCanEdit || !board || !settingsCard || !settingsPlacement || !settingsDefinition) return;
+    const candidate = {
+      ...settingsPlacement,
+      ...size,
+      x: Math.min(settingsPlacement.x, DASHBOARD_COLUMNS - size.w),
+    };
+    changeLayout(resizePlacement(board.layout, candidate, settingsDefinition, narrow), settingsCard.instanceId);
+  }
+  function openCardSettings(id: string) {
+    removedSettingsFocus.current = undefined;
+    setCardSettings(id);
+  }
+  function removeSettingsInstance() {
+    if (!settingsCanEdit || !board || !settingsCard) return;
+    const id = settingsCard.instanceId;
+    const at = layout.findIndex((item) => item.instanceId === id);
+    removedSettingsFocus.current = layout[at + 1]?.instanceId ?? layout[at - 1]?.instanceId ?? null;
+    state.update({
+      ...board,
+      instances: board.instances.filter((item) => item.instanceId !== id),
+      layout: board.layout.filter((item) => item.instanceId !== id),
+    });
+    setCardSettings(undefined);
+  }
+  function resolveSettingsFocus() {
+    const root = containerRef.current;
+    const id = removedSettingsFocus.current;
+    if (!root || (id === undefined && !settingsLocked)) return null;
+    if (id) {
+      const adjacent = [...root.querySelectorAll<HTMLElement>("[data-instance-id]")].find(
+        (tile) => tile.dataset["instanceId"] === id,
+      );
+      const control = adjacent?.querySelector<HTMLElement>("[data-dashboard-settings-trigger]:not(:disabled)");
+      if (control) return control;
+    }
+    return (
+      root.querySelector<HTMLElement>('[data-testid="home-dashboard-add"]:not(:disabled)') ??
+      root.querySelector<HTMLElement>('[data-testid="home-dashboard-cancel"]:not(:disabled)')
+    );
+  }
+
   const label = (instance: Instance) =>
     instance.title || definitions.get(instance.widgetType)?.title || instance.widgetType;
   const changeLayout = (next: Placement[] | undefined, id: string) => {
@@ -335,7 +387,12 @@ export function Dashboard({
       {editing ? (
         <>
           <div className="row hu-dashboard-toolbar">
-            <Button icon={Plus} onClick={openCatalog} disabled={locked || !definitionsReady}>
+            <Button
+              icon={Plus}
+              data-testid="home-dashboard-add"
+              onClick={openCatalog}
+              disabled={locked || !definitionsReady || !view?.writable}
+            >
               添加卡片
             </Button>
             {view?.source === "stored" ? (
@@ -350,7 +407,7 @@ export function Dashboard({
               恢复默认布局
             </Button>
             <span className="hu-flex-fill" />
-            <Button onClick={state.cancel} disabled={locked && !state.retry}>
+            <Button data-testid="home-dashboard-cancel" onClick={state.cancel} disabled={locked && !state.retry}>
               取消编辑
             </Button>
             <Button
@@ -435,9 +492,10 @@ export function Dashboard({
                 <IconButton
                   controlSize="micro"
                   icon={SlidersHorizontal}
-                  disabled={locked}
+                  data-dashboard-settings-trigger=""
+                  disabled={settingsLocked}
                   label={`设置 ${name}`}
-                  onClick={() => setCardSettings(p.instanceId)}
+                  onClick={() => openCardSettings(p.instanceId)}
                 />
               </div>
             ) : null;
@@ -483,76 +541,124 @@ export function Dashboard({
       <Dialog
         open={settingsOpen}
         title={settingsCard ? `设置 ${label(settingsCard)}` : "卡片设置"}
+        description="设置仅更新看板草稿；关闭后可继续编辑，保存布局才会提交。"
+        testId="home-dashboard-card-settings"
+        layout="form"
+        resolveReturnFocus={resolveSettingsFocus}
         onClose={() => setCardSettings(undefined)}
+        actions={
+          <Button variant="primary" onClick={() => setCardSettings(undefined)}>
+            完成
+          </Button>
+        }
       >
         {settingsCard && settingsPlacement ? (
-          <>
-            <label className="hu-field">
-              <span className="hu-field-label">标题</span>
-              <input
-                aria-label="卡片标题"
-                placeholder={settingsDefinition?.title ?? "卡片标题"}
-                value={settingsCard.title ?? ""}
-                disabled={locked}
-                onChange={(event) => changeInstance(settingsCard.instanceId, { title: event.target.value })}
-              />
-            </label>
-            {configureWidget?.(settingsCard, (config) => changeInstance(settingsCard.instanceId, { config }), locked)}
-            <div className="row hu-dashboard-settings-actions">
-              {settingsDefinition && (
-                <Button
-                  icon={RotateCcw}
-                  disabled={locked}
-                  onClick={() => {
-                    const size = settingsDefinition.defaultSize;
-                    const candidate = {
-                      ...settingsPlacement,
-                      ...size,
-                      x: Math.min(settingsPlacement.x, DASHBOARD_COLUMNS - size.w),
-                    };
-                    if (board)
-                      changeLayout(
-                        resizePlacement(board.layout, candidate, settingsDefinition, narrow),
-                        settingsCard.instanceId,
+          <div className="hu-dashboard-card-settings-groups">
+            <fieldset className="hu-dashboard-card-settings-group">
+              <legend>标题</legend>
+              <label className="hu-field">
+                <span className="hu-field-label">卡片标题</span>
+                <input
+                  aria-label="卡片标题"
+                  placeholder={settingsDefinition?.title ?? "卡片标题"}
+                  value={settingsCard.title ?? ""}
+                  disabled={!settingsCanEdit}
+                  onChange={(event) => changeSettingsInstance({ title: event.target.value })}
+                />
+              </label>
+            </fieldset>
+            <fieldset className="hu-dashboard-card-settings-group">
+              <legend>插件配置</legend>
+              {allowed(settingsCard.widgetType) ? (
+                (configureWidget?.(settingsCard, (config) => changeSettingsInstance({ config }), !settingsCanEdit) ?? (
+                  <p className="hu-hint-text">此卡片没有额外的插件设置。</p>
+                ))
+              ) : (
+                <p className="hu-hint-text">{unavailableReason(settingsCard.widgetType)}</p>
+              )}
+            </fieldset>
+            <fieldset className="hu-dashboard-card-settings-group">
+              <legend>卡片尺寸</legend>
+              <div className="hu-dashboard-card-settings-body">
+                <p className="hu-hint-text">
+                  当前尺寸：
+                  <output data-testid="home-dashboard-card-size">
+                    {settingsPlacement.w} × {settingsPlacement.h}
+                  </output>
+                  {narrow ? "（窄屏仍以单列显示）" : ""}
+                </p>
+                {settingsDefinition ? (
+                  <div className="hu-dashboard-card-settings-row">
+                    <Button
+                      icon={Minus}
+                      disabled={!settingsCanEdit || settingsPlacement.w <= settingsDefinition.minSize.w}
+                      onClick={() => resizeSettings({ w: settingsPlacement.w - 1, h: settingsPlacement.h })}
+                    >
+                      缩小宽度
+                    </Button>
+                    <Button
+                      icon={Plus}
+                      disabled={
+                        !settingsCanEdit ||
+                        settingsPlacement.w >= Math.min(settingsDefinition.maxSize.w, DASHBOARD_COLUMNS)
+                      }
+                      onClick={() => resizeSettings({ w: settingsPlacement.w + 1, h: settingsPlacement.h })}
+                    >
+                      增大宽度
+                    </Button>
+                    <Button
+                      icon={RotateCcw}
+                      disabled={!settingsCanEdit}
+                      onClick={() => resizeSettings(settingsDefinition.defaultSize)}
+                    >
+                      恢复推荐尺寸
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            </fieldset>
+            <fieldset className="hu-dashboard-card-settings-group" data-testid="home-dashboard-card-common">
+              <legend>常用操作</legend>
+              {settingsCanCopy ? (
+                <div className="hu-dashboard-card-settings-row">
+                  <Button
+                    icon={Copy}
+                    disabled={!settingsCanEdit}
+                    onClick={() => {
+                      if (!settingsCanEdit || !settingsCanCopy) return;
+                      insert(
+                        {
+                          ...settingsCard,
+                          instanceId: createRequestId(),
+                          config: structuredClone(settingsCard.config),
+                        },
+                        settingsPlacement,
                       );
-                  }}
-                >
-                  恢复推荐尺寸
-                </Button>
+                      setCardSettings(undefined);
+                    }}
+                  >
+                    复制卡片
+                  </Button>
+                </div>
+              ) : (
+                <p className="hu-hint-text">此卡片当前不可复制。</p>
               )}
-              {settingsDefinition?.maxInstances === null && allowed(settingsCard.widgetType) && (
-                <Button
-                  icon={Copy}
-                  disabled={locked}
-                  onClick={() => {
-                    insert(
-                      { ...settingsCard, instanceId: createRequestId(), config: structuredClone(settingsCard.config) },
-                      settingsPlacement,
-                    );
-                    setCardSettings(undefined);
-                  }}
-                >
-                  复制卡片
-                </Button>
-              )}
-              <Button
-                icon={X}
-                variant="danger"
-                disabled={locked}
-                onClick={() => {
-                  if (board)
-                    state.update({
-                      ...board,
-                      instances: board.instances.filter((item) => item.instanceId !== settingsCard.instanceId),
-                      layout: board.layout.filter((item) => item.instanceId !== settingsCard.instanceId),
-                    });
-                  setCardSettings(undefined);
-                }}
-              >
-                移除卡片
-              </Button>
-            </div>
-          </>
+            </fieldset>
+            <fieldset
+              className="hu-dashboard-card-settings-group hu-dashboard-card-settings-danger"
+              data-testid="home-dashboard-card-danger"
+            >
+              <legend>移除实例</legend>
+              <div className="hu-dashboard-card-settings-body">
+                <p className="hu-hint-text">只移除这张卡片，不删除原来的业务对象；取消编辑可恢复整板。</p>
+                <div className="hu-dashboard-card-settings-row">
+                  <Button icon={Trash2} variant="danger" disabled={!settingsCanEdit} onClick={removeSettingsInstance}>
+                    移除卡片
+                  </Button>
+                </div>
+              </div>
+            </fieldset>
+          </div>
         ) : null}
       </Dialog>
       {board && (
