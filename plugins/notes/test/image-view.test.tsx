@@ -670,3 +670,81 @@ it("B10 even a real EngineSession remount cannot reopen a consumed file intent; 
   await waitFor(() => expect(detailPane().open).toBe(true));
   await waitFor(() => expect(readsOf()).toHaveLength(before + 1));
 });
+
+it("returns to the exact authorised tree file after its narrow/wide row remount, never a recycled or foreign row", async () => {
+  reduced = true;
+  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
+  handlers["vault.list"] = () => ok({ entries: [entry("a.png")] });
+  const owner = document.createElement("div");
+  owner.dataset.testid = "notes-module";
+  document.body.append(owner);
+  owner.append(container);
+  const elsewhere = document.createElement("div");
+  elsewhere.dataset.testid = "notes-module";
+  document.body.append(elsewhere);
+  const install = (within: HTMLElement) => {
+    const tree = document.createElement("div");
+    tree.dataset.testid = "notes-resource-tree";
+    within.prepend(tree);
+    const host = document.createElement("div");
+    tree.append(host);
+    const shadow = host.attachShadow({ mode: "open" });
+    const rowAt = (path: string) => {
+      const row = document.createElement("button");
+      row.setAttribute("role", "treeitem");
+      row.dataset.itemPath = path;
+      row.dataset.itemType = "file";
+      shadow.append(row);
+      return row;
+    };
+    return { tree, host, shadow, rowAt };
+  };
+  try {
+    const foreign = install(elsewhere);
+    const foreignRow = foreign.rowAt("shots/a.png");
+    const initial = install(owner);
+    const oldRow = initial.rowAt("shots/a.png");
+    oldRow.focus();
+    await show(
+      view("shots/a.png", vaultName, 100, {
+        vaultId: vaultName,
+        path: "shots/a.png",
+        serial: 1,
+        origin: oldRow,
+        consume: consumeOnce(),
+      }),
+    );
+    await waitFor(() => expect(detailPane().open).toBe(true));
+    initial.tree.remove();
+    const wide = install(owner);
+    wide.rowAt("other/a.png");
+    const remounted = wide.rowAt("shots/a.png");
+    await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
+    await waitFor(() => expect(detailPane().open).toBe(false));
+    expect(oldRow.isConnected).toBe(false);
+    expect(wide.shadow.activeElement).toBe(remounted);
+    expect(foreign.shadow.activeElement).not.toBe(foreignRow);
+
+    // A virtual list can reuse a still-connected button for a different path.
+    await show(
+      view("shots/a.png", vaultName, 100, {
+        vaultId: vaultName,
+        path: "shots/a.png",
+        serial: 2,
+        origin: remounted,
+        consume: consumeOnce(),
+      }),
+    );
+    await waitFor(() => expect(detailPane().open).toBe(true));
+    remounted.dataset.itemPath = "other/recycled.png";
+    const current = wide.rowAt("shots/a.png");
+    await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
+    await waitFor(() => expect(detailPane().open).toBe(false));
+    expect(remounted.isConnected).toBe(true);
+    expect(wide.shadow.activeElement).toBe(current);
+  } finally {
+    document.body.append(container);
+    owner.remove();
+    elsewhere.remove();
+  }
+});

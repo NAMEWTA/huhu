@@ -430,7 +430,11 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
     const directory = "B09-父目录";
     mkdirSync(path.join(vault, directory));
     writeFileSync(path.join(vault, directory, "子.md"), "合成子文件");
-    for (let i = 0; i < 45; i++) writeFileSync(path.join(vault, `B09-选-${String(i).padStart(2, "0")}.md`), "合成正文");
+    // A viewport-size-dependent overscan can render all 45 old fixture rows.
+    // Keep the five logical selections, but force genuinely disjoint windows.
+    const syntheticCount = 165;
+    const nameAt = (index: number) => `B09-选-${String(index).padStart(3, "0")}.md`;
+    for (let i = 0; i < syntheticCount; i++) writeFileSync(path.join(vault, nameAt(i)), "合成正文");
     await app.evaluate(({ BrowserWindow, clipboard, shell }) => {
       BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 720);
       const fixture = { writes: [] as string[], reveals: [] as string[], deny: false };
@@ -467,7 +471,7 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
     await expect(folder).toHaveAttribute("data-item-selected", "true");
     await expect(child).toHaveAttribute("data-item-selected", "true");
     const reach = async (target: Locator, delta: number) => {
-      for (let i = 0; i < 25 && !(await target.isVisible()); i++) {
+      for (let i = 0; i < 40 && !(await target.isVisible()); i++) {
         await scroll.hover();
         const before = await scroll.evaluate((el) => el.scrollTop);
         await page.mouse.wheel(0, delta);
@@ -475,22 +479,25 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
       }
       await expect(target).toBeVisible();
       await target.scrollIntoViewIfNeeded();
+      await expect(target).toBeInViewport({ ratio: 1 });
     };
-    const last = treeItem(page, "B09-选-44.md");
+    const last = treeItem(page, nameAt(syntheticCount - 1));
     await reach(last, 310);
+    await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await expect.poll(() => tree.locator('[data-item-path^="B09-选-"]').count()).toBeLessThan(syntheticCount);
     await expect(child).toHaveCount(0); // actual virtual-window loss, not loss of logical selection
     await last.click({ modifiers: ["ControlOrMeta"] });
     await expect(last).toHaveAttribute("data-item-selected", "true");
-    const middle = treeItem(page, "B09-选-20.md");
+    const middle = treeItem(page, nameAt(82));
     await reach(middle, -280);
     await middle.click({ modifiers: ["ControlOrMeta"] });
     await expect(middle).toHaveAttribute("data-item-selected", "true");
-    const first = treeItem(page, "B09-选-00.md");
+    const first = treeItem(page, nameAt(0));
     await reach(first, -280);
     await first.click({ modifiers: ["ControlOrMeta"] });
     await expect(first).toHaveAttribute("data-item-selected", "true");
     await expect(last).toHaveCount(0);
-    const selected = [directory, directory + "/子.md", "B09-选-00.md", "B09-选-20.md", "B09-选-44.md"];
+    const selected = [directory, directory + "/子.md", nameAt(0), nameAt(82), nameAt(syntheticCount - 1)];
     const relative = selected.join("\n");
     const absolute = selected.map((p) => path.join(realpathSync(vault), ...p.split("/"))).join("\n");
     await copyTreePath(page, first, "相对路径");
@@ -503,10 +510,10 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
     await page.getByRole("menuitem", { name: "在系统文件管理器中显示", exact: true }).click();
     await expect
       .poll(read)
-      .toEqual({ writes: [relative, absolute], reveals: [realpathSync(path.join(vault, "B09-选-00.md"))] });
-    const other = treeItem(page, "B09-选-01.md");
+      .toEqual({ writes: [relative, absolute], reveals: [realpathSync(path.join(vault, nameAt(0)))] });
+    const other = treeItem(page, nameAt(1));
     await copyTreePath(page, other, "相对路径");
-    const expected = [relative, absolute, "B09-选-01.md"];
+    const expected = [relative, absolute, nameAt(1)];
     await expect.poll(read).toMatchObject({ writes: expected });
     await app.evaluate(({ clipboard }) => {
       (clipboard as typeof clipboard & { b09Fixture: { deny: boolean } }).b09Fixture.deny = true;
