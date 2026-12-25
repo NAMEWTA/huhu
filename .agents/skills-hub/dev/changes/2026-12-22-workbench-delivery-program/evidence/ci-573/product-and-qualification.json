@@ -1,0 +1,57 @@
+{
+  "official": {
+    "number": 573,
+    "id": 51829909538,
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51829909538",
+    "qa": "c153ba2a76ef62711bf4873eed25b36362e9d8df",
+    "status": "success",
+    "ordinaryMainCI": false
+  },
+  "artifact": {
+    "id": 17866121192,
+    "sha256": "01a7bb975585fdb17ba1e4a96d0a4c84d0bdfbc9b99b06dde670f6f8ab362aaf",
+    "bytes": 79585,
+    "crcEntries": 19
+  },
+  "sourceOnly": true,
+  "canonicalSource": {
+    "bytes": 83451,
+    "sha256": "29bcafaee2b6f1cbca1c1da5542230b7448dcb198bb72ca1d136102e7ce7bd1d",
+    "gitBlob": "0c82622bb935a29b4d581167d57223c3eab36b1d",
+    "oldCommit": "e212521f96b4d3c8b8e545dd16c9161d5d6b115f",
+    "oldTree": "18bc5660c04d7cef2a4e72bf773869c3456c716c",
+    "oldParents": [
+      "2f1409183b45b6411e9dec84bad411a2e711f687"
+    ],
+    "newCommit": "fe0c94ccde145060d04be987678c9ab2fb8d9753",
+    "newTree": "6dcf4a629a2fec8b4f8d4d2983d5e09eb0260c4d",
+    "newParents": [
+      "b673d9139b5bfc96a630ade92e1210b2ff85e39f",
+      "e212521f96b4d3c8b8e545dd16c9161d5d6b115f"
+    ],
+    "relativeProductPaths": [
+      "packages/ui/src/styles/components/time-arc.css"
+    ]
+  },
+  "quality": {
+    "actualLockedFormat": true,
+    "actualNormalizedAST": true,
+    "actualLockedOxlint": true,
+    "actualASTNegatives": 8,
+    "fixtureASTNegatives": 5,
+    "assertionClassASTNegatives": 4,
+    "leadingAssertionASTNegatives": 3,
+    "actualParserPassed": 6,
+    "cleanupParserPassed": 8,
+    "originalNative42": 42,
+    "originalNativeDetailsExpected": 10,
+    "originalNativeDirectExpectations": 39,
+    "originalNativePollExpectations": 2,
+    "oldGateLine": 480,
+    "leadingAssertionLine": 1736,
+    "noNativeRun": true,
+    "allOwnedDrained": true
+  },
+  "noNativeOrScreens": true,
+  "completeTicket": false
+}
