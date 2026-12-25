@@ -613,18 +613,25 @@ test("B03 部分暂存和提交基线漂移：保留说明、拒绝旧集合并�
     }
     // The visible UI may reject before dispatch, or Engine native CAS rejects
     // the exact stale PIN; both must leave the original user data unchanged.
-    await expect(
-      approval
-        .getByText("分支、HEAD 或暂存内容已变化，请取消并重新核对。")
-        .or(gitPage.getByTestId("git-commit-receipt").getByText(/分支、HEAD 或暂存内容已变化/))
-        .first(),
-    ).toBeVisible();
+    const staleReview = approval.getByText("分支、HEAD 或暂存内容已变化，请取消并重新核对。");
+    const staleReceipt = gitPage.getByTestId("git-commit-receipt").getByText(/分支、HEAD 或暂存内容已变化/);
+    await expect(staleReview.or(staleReceipt).first()).toBeVisible();
     expect(git(vault, "rev-parse", "HEAD")).toBe(old);
     expect(indexDigest()).toBe(changedIndex);
     expect(git(vault, "show", ":" + partial)).toBe(changed);
     expect(readFileSync(path.join(vault, partial), "utf8")).toBe(working + "\n");
     await expect(gitPage.getByLabel("提交说明")).toHaveValue(message);
-    if (await approval.isVisible()) await approval.getByRole("button", { name: "取消" }).click();
+    // A native refusal and a stale review have different owners. A native
+    // dialog can remain geometrically visible but inert during its exit animation.
+    if (await staleReview.isVisible()) {
+      await expect(confirm).toBeDisabled();
+      await expect(cancel).toBeEnabled();
+      await cancel.click();
+    } else {
+      await expect(staleReceipt).toBeVisible();
+    }
+    const openApproval = page.locator("dialog[open]").filter({ has: page.locator("h2").filter({ hasText: /^确认提交$/ }) });
+    await expect(openApproval).toHaveCount(0);
 
     await gitPage.getByRole("button", { name: "刷新变更", exact: true }).click();
     await stageRow.locator("button[aria-pressed]").click();
