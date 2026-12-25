@@ -74,13 +74,14 @@ test("B06 只有真实工作台许可的根技能条目可在当次选区复制�
   expect(list.mock.calls).toEqual([[".agents"], [".agents/sample"]]);
   expect(treePathText(paths, "relative")).toBe(paths.join("\n"));
   // A protected marker must be the exact admitted projection, not a generic protected result.
-  for (const replacement of [
-    { ...child, agentsAccess: undefined },
+  const rejectedEntries: HostFsEntry[] = [
+    { ...entry(child.path), protected: child.protected },
     { ...child, protected: "internal" },
-    { ...child, protected: undefined },
+    { ...entry(child.path), agentsAccess: child.agentsAccess },
     { ...child, linkOutside: true },
-    { ...child, kind: "symlink" as const },
-  ]) {
+    { ...child, kind: "symlink" },
+  ];
+  for (const replacement of rejectedEntries) {
     await expect(
       checkedTreePaths(paths, {
         ...options,
