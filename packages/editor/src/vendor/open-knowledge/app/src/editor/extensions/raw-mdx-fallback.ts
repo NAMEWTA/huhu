@@ -7,7 +7,8 @@ import type { Editor } from '@tiptap/core';
 import type { EditorState } from '@tiptap/pm/state';
 import { Selection } from '@tiptap/pm/state';
 import { ReactNodeViewRenderer } from '@tiptap/react';
-import { RawMdxFallbackView } from './RawMdxFallbackCMView';
+import { RawMdxViewOwner, isRawPmSource, observesRawSelection } from './raw-mdx-view-owner';
+import { rawMdxView } from './raw-mdx-view-runtime';
 
 export function computeArrowIntoTargetAtBoundary(
   state: EditorState,
@@ -35,6 +36,9 @@ function arrowIntoRawMdxFallback(editor: Editor, dir: 'up' | 'down' | 'left' | '
 }
 
 export const RawMdxFallback = BaseRawMdxFallback.extend({
+  // The temporary native PM contentDOM must retain literal spaces, tabs and newlines.
+  whitespace: 'pre',
+
   addKeyboardShortcuts() {
     return {
       ArrowLeft: ({ editor }) => arrowIntoRawMdxFallback(editor, 'left'),
@@ -45,9 +49,19 @@ export const RawMdxFallback = BaseRawMdxFallback.extend({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(RawMdxFallbackView, {
-      stopEvent: () => true,
-      ignoreMutation: () => true,
+    const render = ReactNodeViewRenderer(RawMdxViewOwner, {
+      // Native CM forwards its own transactions; only the live PM editing surface delegates
+      // ordinary DOM edits and selections to the document's existing ProseMirror view.
+      stopEvent: ({ event }) => !isRawPmSource(event.target),
+      ignoreMutation: ({ mutation }) => mutation.type === 'selection'
+        ? !observesRawSelection(mutation.target) : !isRawPmSource(mutation.target),
     });
+    return (props) => {
+      // Actual ProseMirror node construction, before the view's first paint. Ordinary
+      // notes do not scan or request this module; a slow enhanced view cannot stall
+      // the document or the synchronous, Yjs-bound editable source for this node.
+      rawMdxView.begin();
+      return render(props);
+    };
   },
 });
