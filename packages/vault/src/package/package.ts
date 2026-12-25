@@ -14,7 +14,7 @@ import {
   writeSync,
 } from "node:fs";
 import path from "node:path";
-import { ARCHIVE_ROOT, errors, newVaultId } from "@huhu/contracts";
+import { ARCHIVE_ROOT, errors, newVaultId, type PackageByteProgress } from "@huhu/contracts";
 import { Zip, ZipDeflate } from "fflate";
 import {
   packageKey,
@@ -34,6 +34,17 @@ import { VaultFiles } from "../write.js";
 export const PACKAGE_MANIFEST = "huhu-package.json";
 export const MAX_FILE_BYTES = 200 * 1024 * 1024;
 export const MAX_TOTAL_BYTES = 4 * 1024 * 1024 * 1024;
+
+/** Observational only: optional progress consumers cannot interrupt or own
+ * publishing, cancellation, validation or cleanup of the actual package. */
+type ReportPackageProgress = (progress: PackageByteProgress) => void;
+function reportProgress(report: ReportPackageProgress | undefined, value: PackageByteProgress): void {
+  try {
+    report?.(value);
+  } catch {
+    // Keep the original transfer contract if a transient display observer fails.
+  }
+}
 
 const ManifestSchema = z.object({
   format: z.literal("huhu-package"),
@@ -123,6 +134,7 @@ export async function exportPackage(
     includeFile?: (relative: string) => boolean;
     verifyFiles?: (files: readonly PackageManifest["files"][number][]) => void;
     computedFiles?: ReadonlyMap<string, Uint8Array>;
+    onProgress?: ReportPackageProgress;
   } = {},
 ): Promise<PackageManifest> {
   const vault = VaultJsonSchema.parse(JSON.parse(readFileSync(path.join(root, HUHU_DIR, "vault.json"), "utf8")));
@@ -180,13 +192,21 @@ export async function exportPackage(
       written += chunk.length;
       for (let off = 0; off < chunk.length;) off += writeSync(fd, chunk, off); // writeSync 可能只写一部分
     });
-    const addFile = async (name: string, bytes: Uint8Array) => {
+    let processed = 0;
+    const addFile = async (name: string, bytes: Uint8Array, countInput = false) => {
       const f = new ZipDeflate(name, { level: 6 });
       zip.add(f);
       const CHUNK = 1024 * 1024;
       for (let off = 0; off < bytes.length || off === 0; off += CHUNK) {
         const end = Math.min(bytes.length, off + CHUNK);
         f.push(bytes.subarray(off, end), end >= bytes.length);
+        if (countInput && end > off) {
+          processed += end - off;
+          // These are the actual bytes handed to the compressor after the
+          // chunk was consumed. Source sizes can change before reading, so
+          // there is deliberately no estimated total or percentage.
+          reportProgress(opts.onProgress, { phase: "compress", processedBytes: processed, totalBytes: null });
+        }
         if (end >= bytes.length) break;
         await new Promise((r) => setImmediate(r)); // 大文件分块压缩，中间让出
         cancelled();
@@ -203,9 +223,10 @@ export async function exportPackage(
       total += bytes.length;
       if (total > MAX_TOTAL_BYTES) reject("解压后总大小超过 4 GiB");
       entries.push({ path: rel, sha256: createHash("sha256").update(bytes).digest("hex"), size: bytes.length });
-      await addFile(rel, bytes);
+      await addFile(rel, bytes, true);
       if (++n % 20 === 0) await new Promise((r) => setImmediate(r));
     }
+    reportProgress(opts.onProgress, { phase: "finalize" });
     opts.verifyFiles?.(entries);
     const manifest: PackageManifest = {
       format: "huhu-package",
@@ -248,6 +269,7 @@ type ImportOptions = {
   regenerateId?: boolean;
   validateStaging?: ValidatePackageStaging;
   prepareStaging?: PreparePackageStaging;
+  onProgress?: ReportPackageProgress;
 };
 type Imported = { vaultId: string; files: number; knowledge?: z.infer<typeof PackageKnowledgeRestore> };
 
@@ -312,6 +334,11 @@ function* restore(
       if (name !== PACKAGE_MANIFEST && !seen.has(packageKey(name))) reject("清单之外的文件：" + name);
     }
     if (!entries.has(HUHU_DIR + "/vault.json")) reject("缺少 .huhu/vault.json");
+    // Only a complete, validated ZIP manifest supplies the denominator.
+    // Count decoded bytes actually processed (including ignored local-state
+    // entries whose integrity still must be checked), not bytes published.
+    let processed = 0;
+    reportProgress(opts.onProgress, { phase: "unpack", processedBytes: processed, totalBytes: total });
     const parent = path.dirname(path.resolve(targetRoot));
     mkdirSync(parent, { recursive: true });
     const tmp = mkdtempSync(path.join(parent, ".huhu-import-"));
@@ -333,6 +360,8 @@ function* restore(
           digest.update(chunk);
           if (output !== undefined)
             for (let pos = 0; pos < chunk.length;) pos += writeSync(output, chunk, pos, chunk.length - pos);
+          processed += chunk.length;
+          reportProgress(opts.onProgress, { phase: "unpack", processedBytes: processed, totalBytes: total });
         });
       } finally {
         if (output !== undefined) closeSync(output);
@@ -340,6 +369,7 @@ function* restore(
       if (digest.digest("hex") !== f.sha256) reject("哈希不符：" + f.path);
     }
     stage.verify();
+    reportProgress(opts.onProgress, { phase: "finalize" });
     const vjPath = path.join(tmp, HUHU_DIR, "vault.json");
     const vj = VaultJsonSchema.parse(JSON.parse(readFileSync(vjPath, "utf8")));
     opts.signal?.throwIfAborted();

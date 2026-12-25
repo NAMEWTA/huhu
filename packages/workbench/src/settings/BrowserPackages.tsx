@@ -1,6 +1,11 @@
 import { FileInput, Button, ChoiceSwitch, Field, Select, SettingsGroup, SettingsRow } from "@huhu/ui";
 import { useEffect, useRef, useState } from "react";
-import { CapabilityError } from "../engine-client/client.js";
+import { CapabilityError, randomUuidV4, type EngineClient } from "../engine-client/client.js";
+import {
+  PackageTransferProgress,
+  usePackageTransferProgress,
+  type PackageTransferOperation,
+} from "./PackageTransferProgress.js";
 import { useCapability, useDiscoveredCapabilities, useEngine, useQueryClient } from "../engine-client/react.js";
 import { downloadBrowserTransfer } from "../engine-client/transfers.js";
 
@@ -19,10 +24,19 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
   const [archiveName, setArchiveName] = useState("");
   const [restoreName, setRestoreName] = useState("");
   const [pending, setPending] = useState<"export" | "import">();
-  const [message, setMessage] = useState<{ kind: "export" | "import"; text: string; error?: boolean }>();
+  const [message, setMessage] = useState<{
+    engine: EngineClient;
+    kind: "export" | "import";
+    text: string;
+    error?: boolean;
+  }>();
   const active = useRef<AbortController | null>(null);
+  const viewEngine = useRef(engine);
+  viewEngine.current = engine;
+  const [operation, setOperation] = useState<PackageTransferOperation>();
   const supported = (name: string) =>
     !available.isError && available.data?.some((entry) => entry.name === name) === true;
+  const progress = usePackageTransferProgress(engine, supported("vault.packageProgress"), operation);
   const archives = useCapability<Archive[]>(
     "vault.browserPackage.list",
     {},
@@ -32,20 +46,34 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
   const canExport = supported(destination === "client" ? "vault.browserPackage.download" : "vault.browserPackage.save");
   const canImport = supported(source === "client" ? "vault.browserPackage.upload" : "vault.browserPackage.restore");
 
-  useEffect(() => () => active.current?.abort(), [engine]);
+  useEffect(() => {
+    setPending(undefined);
+    setOperation(undefined);
+    setMessage(undefined);
+    return () => {
+      const previous = active.current;
+      active.current = null;
+      previous?.abort();
+    };
+  }, [engine]);
 
-  async function run(kind: "export" | "import", work: (signal: AbortSignal) => Promise<string>) {
+  async function run(kind: "export" | "import", work: (signal: AbortSignal, operationId: string) => Promise<string>) {
     if (active.current) return;
     const controller = new AbortController();
     active.current = controller;
+    const operationId = randomUuidV4();
+    setOperation({ engine, operationId, kind, signal: controller.signal });
     setPending(kind);
     setMessage(undefined);
     try {
-      setMessage({ kind, text: await work(controller.signal) });
+      const text = await work(controller.signal, operationId);
+      if (active.current === controller && viewEngine.current === engine) setMessage({ engine, kind, text });
     } catch (cause) {
+      if (active.current !== controller || viewEngine.current !== engine) return;
       const unknown = cause instanceof CapabilityError && cause.details?.["outcome"] === "unknown";
       const text = cause instanceof Error ? cause.message : "操作失败。";
       setMessage({
+        engine,
         kind,
         error: !controller.signal.aborted,
         text: controller.signal.aborted
@@ -55,24 +83,30 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
             : text,
       });
     } finally {
-      if (active.current === controller) {
+      if (active.current === controller && viewEngine.current === engine) {
         active.current = null;
+        setOperation(undefined);
         setPending(undefined);
       }
     }
   }
 
   function prepareExport() {
-    void run("export", async (signal) => {
+    void run("export", async (signal, operationId) => {
       const input = { filename: filename.trim(), includeAttachments: attachments };
       if (destination === "server") {
-        const saved = await engine.call<{ path: string }>("vault.browserPackage.save", input, { write: true, signal });
+        const saved = await engine.call<{ path: string }>("vault.browserPackage.save", input, {
+          write: true,
+          signal,
+          idempotencyKey: operationId,
+        });
         void queries.invalidateQueries({ queryKey: [engine.vaultId, "vault.browserPackage.list"] });
         return "已保存到服务器 " + saved.path;
       }
       const { handle } = await engine.call<{ handle: string }>("vault.browserPackage.download", input, {
         write: true,
         signal,
+        idempotencyKey: operationId,
       });
       signal.throwIfAborted();
       downloadBrowserTransfer(handle);
@@ -81,14 +115,14 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
   }
 
   function restore() {
-    void run("import", async (signal) => {
+    void run("import", async (signal, operationId) => {
       const name = restoreName.trim();
       let result: Restore;
       if (source === "client" && file) {
         const { handle } = await engine.call<{ handle: string }>(
           "vault.browserPackage.upload",
           { filename: file.name, bytes: file.size, restoreName: name },
-          { write: true, signal },
+          { write: true, signal, idempotencyKey: operationId },
         );
         result = await engine.uploadBrowserTransfer<Restore>(handle, file, signal);
         if (!result || typeof result.targetDir !== "string" || !Number.isSafeInteger(result.files))
@@ -97,7 +131,7 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
         result = await engine.call<Restore>(
           "vault.browserPackage.restore",
           { filename: chosenArchive.filename, version: chosenArchive.version, restoreName: name },
-          { write: true, signal },
+          { write: true, signal, idempotencyKey: operationId },
         );
       } else throw new Error("请选择 ZIP 数据包。");
       return ["已导入 " + result.files + " 个文件至服务器新 Vault " + result.targetDir, result.knowledge?.warning]
@@ -107,7 +141,7 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
   }
 
   const status = (kind: "export" | "import") =>
-    message?.kind === kind ? (
+    message?.engine === engine && message.kind === kind ? (
       <p role={message.error ? "alert" : "status"} data-testid={"package-" + kind + "-result"}>
         {message.text}
       </p>
@@ -158,11 +192,20 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
               {destination === "client" ? "下载到本机" : "保存到服务器"}
             </Button>
             {pending === "export" && (
-              <Button type="button" onClick={() => active.current?.abort()}>
+              <Button
+                type="button"
+                onClick={() => {
+                  active.current?.abort();
+                  setOperation(undefined);
+                }}
+              >
                 取消导出
               </Button>
             )}
           </div>
+          {operation?.engine === engine && operation.kind === "export" && supported("vault.packageProgress") && (
+            <PackageTransferProgress value={progress} kind="export" />
+          )}
           {status("export")}
         </form>
       </SettingsGroup>
@@ -246,11 +289,20 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
               导入到服务器新 Vault
             </Button>
             {pending === "import" && (
-              <Button type="button" onClick={() => active.current?.abort()}>
+              <Button
+                type="button"
+                onClick={() => {
+                  active.current?.abort();
+                  setOperation(undefined);
+                }}
+              >
                 取消导入
               </Button>
             )}
           </div>
+          {operation?.engine === engine && operation.kind === "import" && supported("vault.packageProgress") && (
+            <PackageTransferProgress value={progress} kind="import" waitingForUpload={source === "client"} />
+          )}
           {status("import")}
         </form>
       </SettingsGroup>

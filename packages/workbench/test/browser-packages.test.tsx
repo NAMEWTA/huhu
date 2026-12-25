@@ -10,11 +10,14 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
   "react-dom/client",
 ) as { createRoot(container: Element): { render(node: ReactNode): void; unmount(): void } };
 let client: EngineClient;
+let progressAvailable = false;
 vi.mock("../src/engine-client/react.js", () => ({
   useEngine: () => client,
   useQueryClient: () => ({}),
   useCapability: () => ({}),
-  useDiscoveredCapabilities: () => ({ data: [{ name: "vault.browserPackage.upload" }] }),
+  useDiscoveredCapabilities: () => ({
+    data: [{ name: "vault.browserPackage.upload" }, ...(progressAvailable ? [{ name: "vault.packageProgress" }] : [])],
+  }),
 }));
 test.each([
   [200, "已导入 2 个文件"],
@@ -82,6 +85,105 @@ test.each([
   } finally {
     await act(async () => root.unmount());
     host.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+test.each([false, true])("真实浏览器包上传进度与同一作者操作关联，取消=%s", async (cancelled) => {
+  progressAvailable = true;
+  const endpoint = {
+    baseUrl: "http://localhost",
+    vaultId: "progress-test",
+    host: { kind: "browser" as const, sessionId: "progress-s", draftScopeId: "progress-d", generation: "progress-g" },
+  };
+  let operationId: string | undefined;
+  let finishUpload!: (response: Response) => void;
+  let uploadSignal: AbortSignal | null | undefined;
+  const progressIds: string[] = [];
+  const request = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (String(url) === "/api/v1/transfers/once") {
+      uploadSignal = init?.signal;
+      return new Promise<Response>((resolve, reject) => {
+        finishUpload = resolve;
+        uploadSignal?.addEventListener("abort", () => reject(uploadSignal?.reason), { once: true });
+      });
+    }
+    const body = JSON.parse(String(init?.body));
+    if (body.capability === "vault.browserPackage.upload") {
+      operationId = body.idempotencyKey;
+      return Response.json({ ok: true, data: { handle: "once" } });
+    }
+    if (body.capability === "vault.packageProgress") {
+      progressIds.push(body.input.operationId);
+      return Response.json({
+        ok: true,
+        data: {
+          operationId,
+          kind: "import",
+          sequence: 1,
+          progress: { phase: "unpack", processedBytes: 3, totalBytes: 12 },
+        },
+      });
+    }
+    throw Error("Unexpected fixture call");
+  });
+  client = new EngineClient(endpoint, request);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.useFakeTimers();
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(<BrowserPackages readOnly={false} />));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(request).not.toHaveBeenCalled();
+    const file = host.querySelector<HTMLInputElement>("input[type=file]")!;
+    const name = host.querySelector<HTMLInputElement>("[data-testid=package-restore-name]")!;
+    await act(async () => {
+      Object.defineProperty(file, "files", { value: [new File(["zip"], "progress.zip")] });
+      file.dispatchEvent(new Event("change", { bubbles: true }));
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "restored");
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      name.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(operationId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(host.querySelector("[data-testid=package-progress-waiting]")).not.toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(progressIds).toEqual([operationId]);
+    const progress = host.querySelector("[data-testid=package-dot-progress]");
+    expect(progress?.getAttribute("aria-valuenow")).toBe("3");
+    expect(progress?.getAttribute("aria-valuemax")).toBe("12");
+    expect(progress?.querySelectorAll("[data-filled]")).toHaveLength(3);
+    if (cancelled) {
+      const cancel = Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find((button) =>
+        button.textContent?.includes("取消导入"),
+      )!;
+      await act(async () => cancel.click());
+      expect(uploadSignal?.aborted).toBe(true);
+      expect(host.querySelector("[data-testid=package-import-result]")?.textContent).toContain("请求已取消");
+    } else {
+      await act(async () => finishUpload(Response.json({ ok: true, data: { files: 2, targetDir: "restored" } })));
+      expect(host.querySelector("[data-testid=package-import-result]")?.textContent).toContain("已导入 2 个文件");
+    }
+    expect(host.querySelector("[data-testid=package-dot-progress]")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(progressIds).toEqual([operationId]);
+    expect(request).toHaveBeenCalledTimes(3);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    progressAvailable = false;
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   }
 });
