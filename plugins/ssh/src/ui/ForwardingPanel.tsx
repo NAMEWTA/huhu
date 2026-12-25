@@ -13,9 +13,9 @@ import {
 } from "@huhu/ui";
 import { SwipeActionRow } from "@huhu/ui/swipe-row";
 import { Plus } from "lucide-react";
-import { useForwardingTraffic, useTrafficVisible } from "./use-forwarding-traffic.js";
+import { FORWARD_RULES, FORWARD_RUNS, useForwardingTraffic, useTrafficVisible } from "./use-forwarding-traffic.js";
 import { useCapability, useEngine } from "@huhu/workbench";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import {
   FORWARD_BIND,
   ForwardMode,
@@ -29,8 +29,6 @@ import { HostKeyDialog, hostEndpoint } from "./HostKeyDialog.js";
 import type { Host } from "./host-record.js";
 import { useRemovedRows } from "./useRemovedRows.js";
 
-const RULES = "ssh.forwarding.rules.list";
-const RUNS = "ssh.forwarding.runs.list";
 const phases: Record<ForwardRun["state"], string> = {
   starting: "正在启动",
   waiting: "等待核对主机指纹",
@@ -320,8 +318,8 @@ export function ForwardingPanel({
 }) {
   const engine = useEngine();
   const visible = useTrafficVisible(shown);
-  const rules = useCapability<ForwardRule[]>(RULES, {}, { enabled: visible });
-  const runs = useCapability<ForwardRun[]>(RUNS, {}, { enabled: visible });
+  const rules = useCapability<ForwardRule[]>(FORWARD_RULES, {}, { enabled: visible });
+  const runs = useCapability<ForwardRun[]>(FORWARD_RUNS, {}, { enabled: visible });
   const [editor, setEditor] = useState<ForwardRule | "new">();
   const [draft, setDraft] = useState<ForwardDraft>();
   const cancelDelete = useRef<HTMLButtonElement>(null);
@@ -345,7 +343,7 @@ export function ForwardingPanel({
       (run) => run.ruleId === id && ["running", "starting", "waiting", "stopping", "stop-failed"].includes(run.state),
     ) ?? false;
 
-  useForwardingTraffic(visible, Boolean(watching), rules.refetch, refreshRuns);
+  useForwardingTraffic(visible, Boolean(watching), refreshRuns);
   async function change(name: string, input: object) {
     if (busy) return;
     setBusy(true);

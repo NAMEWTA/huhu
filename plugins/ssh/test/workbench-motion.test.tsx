@@ -42,6 +42,7 @@ vi.mock("@huhu/workbench", async (original) => {
     useEngine: () => engine,
     useEngineEvents: () => undefined,
     useQueryClient: () => qc,
+    refreshCapabilityRead: refetch,
     useCapability: (name: string) => ({ data: fixtures.data.get(name), refetch }),
   };
 });
