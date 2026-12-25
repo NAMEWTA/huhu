@@ -16,7 +16,9 @@ import { FileText, GitBranch, Search } from "lucide-react";
 import { createPlanIntentId, queryKey, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useApprovedGitMutation, type GitReadback } from "./approved-unstage.js";
-import { approvedCommitStatus, isStaged, isUnmerged, type CommitReview } from "./git-commit-approval.js";
+import { approvedCommitStatus, isStaged, isUnmerged, type CommitApproval, type CommitReview } from "./git-commit-approval.js";
+import { useGitCommitReviewIntent } from "./useGitCommitReviewIntent.js";
+import { GitCommitReviewForm } from "./GitCommitReviewForm.js";
 import { VaultCommitGraph } from "./VaultCommitGraph.js";
 import { VersioningLoading } from "./VersioningLoading.js";
 import { t } from "./i18n.js";
@@ -89,6 +91,7 @@ export function GitPage({
   const cancelCommit = useRef<HTMLButtonElement>(null);
   const [msg, setMsg] = useState(() => commitDrafts.get(engine)?.message ?? "");
   const updateMessage = (message: string) => {
+    reviewIntent.cancel();
     commitDrafts.set(engine, { message });
     setMsg(message);
   };
@@ -130,7 +133,7 @@ export function GitPage({
   // A previously verified staged set keeps a keyboard target during an ordinary
   // refetch, but only the current settled read can ever open the review.
   const knownApproval = status.isSuccess && !status.isError ? approvedCommitStatus(status.data) : null;
-  const currentApproval = status.isFetching ? null : knownApproval;
+  const currentApproval = status.isFetching || status.isPaused ? null : knownApproval;
   useLayoutEffect(() => {
     if (!active || receipt.phase === "idle" || receipt.target.kind !== "commit") return;
     const draft = commitDrafts.get(engine);
@@ -180,7 +183,18 @@ export function GitPage({
   }, [stagedListActive, fileTerm, receipt, qc, engine, status.data]);
   const unmerged = files.some(isUnmerged);
   const blocked = !active || !writable || unmerged || pending !== null || mutation.blocked;
-  const waitingCommitApproval = !blocked && !!msg.trim() && status.isFetching && !!knownApproval;
+  const reviewEnabled = !blocked && !confirmation && !graphOpen && area === "staged" && location.tab === "git";
+  const waitingCommitApproval = reviewEnabled && !!msg.trim() && status.isFetching && !!knownApproval;
+  function openCommitReview(approval: CommitApproval, message: string) {
+    clearError();
+    setConfirmation({ ...approval, message, intentKey: createPlanIntentId() });
+  }
+  const reviewIntent = useGitCommitReviewIntent({
+    engine, qc, enabled: reviewEnabled, fetching: status.isFetching,
+    route: JSON.stringify([location.tab, location.git, pathTarget, selected, fileQuery, fileLayout, returnedFrom, narrow]),
+    message: msg, candidate: knownApproval, isBlocked: mutation.isBlocked,
+    open: openCommitReview,
+  });
   const stale =
     confirmation &&
     (!currentApproval || currentApproval.pin !== confirmation.pin || !writable || msg !== confirmation.message);
@@ -211,6 +225,7 @@ export function GitPage({
   }
 
   function selectTarget(git: string) {
+    reviewIntent.cancel();
     setReturnedFrom(null);
     select({ git });
   }
@@ -219,6 +234,7 @@ export function GitPage({
   const indexLabel = area === "staged" ? t.git.unstage : t.git.stage;
   const countId = useId();
   async function refreshPreview() {
+    reviewIntent.cancel();
     const latest = await status.refetch();
     if (!target || latest.isError || !latest.data) return;
     // A changed baseline changes the query key; only retry the same query when it still matches.
@@ -242,6 +258,7 @@ export function GitPage({
   }
 
   async function moveIndex(chosen: GitFile[], key: string) {
+    reviewIntent.cancel();
     if (blocked || mutation.isBlocked() || !chosen.length || !unstageAvailable) return;
     const affected = new Set(chosen.map((file) => file.path));
     const paths = [
@@ -508,7 +525,7 @@ export function GitPage({
           breakpoint={narrow ? 820 : 600}
           masterWidth="250px"
           open={Boolean(selected && pathTarget !== returnedFrom && target)}
-          onBack={() => setReturnedFrom(pathTarget)}
+          onBack={() => { reviewIntent.cancel(); setReturnedFrom(pathTarget); }}
           backLabel="变更列表"
           resolveReturnFocus={(trigger) => selectedRow.current ?? trigger ?? listSearch.current}
           master={
@@ -556,12 +573,13 @@ export function GitPage({
                   disabled={vault.isPending}
                   variant="ghost"
                   controlSize="compact"
-                  onClick={() =>
+                  onClick={() => {
+                    reviewIntent.cancel();
                     select({
                       gitReturn: pathTarget ?? "git/worktree",
                       git: location.graph?.commit ? "git/commits/" + location.graph.commit : "git/commits",
-                    })
-                  }
+                    });
+                  }}
                 >
                   {t.git.log}
                 </Button>
@@ -574,7 +592,7 @@ export function GitPage({
                   aria-label="搜索变更文件"
                   placeholder="搜索文件…"
                   value={fileQuery}
-                  onChange={(e) => setFileQuery(e.target.value)}
+                  onChange={(e) => { reviewIntent.cancel(); setFileQuery(e.target.value); }}
                 />
               </div>
               <div className="version-index-actions">
@@ -592,7 +610,7 @@ export function GitPage({
                 <Segmented<"list" | "tree">
                   label="文件显示方式"
                   value={fileLayout}
-                  onChange={setFileLayout}
+                  onChange={(layout) => { reviewIntent.cancel(); setFileLayout(layout); }}
                   options={[
                     { value: "list", label: "列表" },
                     { value: "tree", label: "目录树" },
@@ -674,46 +692,21 @@ export function GitPage({
                 )}
               </div>
               {area === "staged" ? (
-                <div className="version-git-manual">
-                  {!status.data.workbenchRepository ? (
-                    <p role="status" className="muted small">
-                      暂存基线尚未核验，仍可浏览文件；请刷新后再核对提交。
-                    </p>
-                  ) : waitingCommitApproval ? (
-                    <p role="status" className="muted small">正在重新核对暂存基线；完成后可继续提交。</p>
-                  ) : null}
-                  <form
-                    className="version-sidebar-actions"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (!blocked && !mutation.isBlocked() && msg.trim() && currentApproval) {
-                        clearError();
-                        setConfirmation({ ...currentApproval, message: msg, intentKey: createPlanIntentId() });
-                      }
-                    }}
-                  >
-                    <textarea
-                      className="hu-input"
-                      rows={3}
-                      maxLength={1_000_000}
-                      disabled={!writable || mutation.blocked}
-                      aria-label={t.git.message}
-                      placeholder={t.git.message}
-                      value={msg}
-                      onChange={(e) => updateMessage(e.target.value)}
-                    />
-                    <Button
-                      ref={commitTrigger}
-                      type="submit"
-                      variant="primary"
-                      disabled={!msg.trim() || blocked || (!currentApproval && !waitingCommitApproval)}
-                      aria-disabled={waitingCommitApproval || undefined}
-                      aria-busy={waitingCommitApproval || undefined}
-                    >
-                      {t.git.commit}
-                    </Button>
-                  </form>
-                </div>
+                <GitCommitReviewForm
+                  hasBaseline={!!status.data.workbenchRepository}
+                  approval={currentApproval}
+                  waitingApproval={waitingCommitApproval}
+                  enabled={reviewEnabled}
+                  blocked={blocked}
+                  writable={writable}
+                  mutationBlocked={mutation.blocked}
+                  isBlocked={mutation.isBlocked}
+                  message={msg}
+                  intent={reviewIntent}
+                  trigger={commitTrigger}
+                  open={openCommitReview}
+                  onMessage={updateMessage}
+                />
               ) : null}
             </aside>
           }

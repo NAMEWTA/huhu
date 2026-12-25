@@ -14,7 +14,7 @@ function stagedIdentity(status: GitStatus) {
   ]);
 }
 
-type CommitApproval = { expected: WorkbenchRepositoryBaseline; paths: string[]; pin: string };
+export type CommitApproval = { expected: WorkbenchRepositoryBaseline; paths: string[]; pin: string };
 export type CommitReview = CommitApproval & { message: string; intentKey: string };
 export function approvedCommitStatus(status: GitStatus | undefined): CommitApproval | null {
   const expected = status?.workbenchRepository;
