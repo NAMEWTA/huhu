@@ -224,6 +224,7 @@
   border-radius: var(--radius-control);
   color: var(--muted);
   font: inherit;
+  line-height: 1.45;
   text-align: start;
 }
 .hu-arc-shortcuts button:last-child {
