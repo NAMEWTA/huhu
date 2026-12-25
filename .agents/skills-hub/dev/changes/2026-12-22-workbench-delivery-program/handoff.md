@@ -284,3 +284,7 @@ git branch feat/workbench-delivery-integration ae7394dfe7c4cb29b522cbe0c2bb17a52
 ### Linux #486：真实归因，不是最终性能签收
 
 [官方运行](https://github.com/NAMEWTA/huhu/actions/runs/51722914165)七个阶段均成功。[原始回执](https://github.com/NAMEWTA/huhu/blob/5b57f0294f09771cc42d89a55cb14eb1ebb153ba/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-486/486.zip)和[分项及边界](https://github.com/NAMEWTA/huhu/blob/5b57f0294f09771cc42d89a55cb14eb1ebb153ba/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-486/receipt.json)均绑定历史产品 f7d9fd95。默认配置没有启用 Versioning；2,000 次真实外改均写入、入索引、逐字节及持久库回读一致，无丢重。带插桩最大超额延迟 639.70ms（38 个采样点），不能算作 <50ms，也与未插桩的 #481 分列。45 个实际 dispatcher 调用的五档平均值分别为 53.88、62.79、179.48、700.05、1365.26ms（非 p95）。32 个独立原生模型样本不经过产品权限、排名或投递，不能用于 25ms 门槛。下一步在含对应优化的独立联合 SHA 复跑原未插桩门。
+
+### Linux #487：普通定向入口逐案复验
+
+[官方运行](https://github.com/NAMEWTA/huhu/actions/runs/51723719559)在产品 5ebc8c50 上执行59阶段，48通过、2失败、9不完整。[原始回执](https://github.com/NAMEWTA/huhu/blob/6605bea89fe9cb8077099cb308ce518dfd486424/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-487/487.zip)与[按阶段、平台及病例索引](https://github.com/NAMEWTA/huhu/blob/6605bea89fe9cb8077099cb308ce518dfd486424/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-487/receipt.json)绑定本次提交。Vitest 157/157、Node 52/52、格式与Web/桌面实际构建通过。20项原生用例实际11通过、9失败；不是未运行，也未签收全票。lint只有 ELIFECYCLE；TypeScript 首批真实 TS2307/TS5097 等出现在 editor 类型项目，截断记录不代表全部诊断。保持原门槛，诊断修复后复跑。
