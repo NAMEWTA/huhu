@@ -1,4 +1,4 @@
-import { chromium, expect, test } from "@playwright/test";
+import { chromium, expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -30,6 +30,86 @@ function prepare(vault: string) {
   git(vault, "commit", "-qm", "议程初稿");
   writeFileSync(path.join(vault, note), editedText);
   git(vault, "commit", "-qam", "修订议程");
+}
+
+const ordinaryDirtyPaths = ["一号待提交.md", "二号待提交.md"] as const;
+
+// A failed ordinary journey must stay failed. Record only bounded facts about
+// its own two fixture paths, not the backend's paths, contents, errors or alerts.
+async function observeStageFailure(page: Page, phase: "initial-working-list" | "stage-confirmation") {
+  const backend = await call<{ files?: Array<{ path: string; index: string; worktree: string }> }>(
+    page,
+    "git.status",
+    {},
+    undefined,
+    2500,
+  )
+    .then((state) => {
+      if (!Array.isArray(state?.files)) return { status: "invalid-response" };
+      const files = state.files;
+      return {
+        status: "returned",
+        count: files.length,
+        present: ordinaryDirtyPaths.map((path) => files.some((file) => file.path === path)),
+        staged: ordinaryDirtyPaths.map((path) =>
+          files.some((file) => file.path === path && file.index !== " " && file.index !== "?"),
+        ),
+        changed: ordinaryDirtyPaths.map((path) =>
+          files.some((file) => file.path === path && (file.worktree !== " " || file.index === "?")),
+        ),
+      };
+    })
+    .catch((error: unknown) => {
+      let code: unknown;
+      if (error instanceof Error) {
+        try {
+          code = JSON.parse(error.message)?.code;
+        } catch {}
+      }
+      const classification = ["PERMISSION_DENIED", "VERSION_CONFLICT", "TIMEOUT", "INTERNAL", "NOT_FOUND"].some(
+        (known) => known === code,
+      )
+        ? code
+        : "unclassified";
+      return { status: "failed", classification };
+    });
+  const dom = await page
+    .evaluate(
+      (paths) => {
+        const git = document.querySelector('[data-testid="git-page"]');
+        if (!git) return null;
+        const list = (name: string) => {
+          const rows = Array.from(git.querySelectorAll('[data-testid="' + name + '"]'));
+          const buttons = rows.flatMap((row) => Array.from(row.querySelectorAll("button[aria-pressed]")));
+          return {
+            rows: rows.length,
+            buttons: buttons.length,
+            present: paths.map((path) => rows.some((row) => row.textContent?.includes(path))),
+          };
+        };
+        const active = (label: string) =>
+          !!git.querySelector('button[aria-label="' + label + '"][aria-pressed="true"]');
+        const area = git.querySelector(".version-git-changes[hidden]")
+          ? "graph"
+          : active("工作区")
+            ? "worktree"
+            : active("暂存区")
+              ? "staged"
+              : "other";
+        return {
+          area,
+          worktree: list("git-change"),
+          staged: list("git-staged"),
+          alerts: git.querySelectorAll('[role="alert"]').length,
+        };
+      },
+      [...ordinaryDirtyPaths],
+    )
+    .catch(() => null);
+  await test.info().attach("git-stage-business-state", {
+    contentType: "application/json",
+    body: JSON.stringify({ protocol: 1, phase, backend, dom }),
+  });
 }
 
 test("桌面版本历史打开原名笔记，Git 全部暂存、取消与提交后换色保留选择", async () => {
@@ -65,7 +145,12 @@ test("桌面版本历史打开原名笔记，Git 全部暂存、取消与提交�
     await page.getByTestId("versioning-nav-git").click();
     await page.getByRole("button", { name: "返回 Git 变更", exact: true }).click();
     const files = page.getByTestId("git-change").locator("button[aria-pressed]");
-    await expect(files).toHaveCount(2);
+    try {
+      await expect(files).toHaveCount(2);
+    } catch (failure) {
+      await observeStageFailure(page, "initial-working-list").catch(() => undefined);
+      throw failure;
+    }
     const second = files.nth(1);
     await expect(second).toHaveAttribute("aria-pressed", "false");
     await second.hover();
@@ -84,12 +169,7 @@ test("桌面版本历史打开原名笔记，Git 全部暂存、取消与提交�
     try {
       await expect(page.getByText("已暂存 2 个文件", { exact: true })).toBeVisible();
     } catch (failure) {
-      const state = await call(page, "git.status", {}).catch((error: unknown) => ({ error: String(error) }));
-      const alerts = await page.getByTestId("git-page").getByRole("alert").allTextContents();
-      await test.info().attach("git-stage-business-state", {
-        contentType: "application/json",
-        body: JSON.stringify({ state, alerts }, null, 2),
-      });
+      await observeStageFailure(page, "stage-confirmation").catch(() => undefined);
       throw failure;
     }
     await page.getByRole("button", { name: "暂存区", exact: true }).click();
