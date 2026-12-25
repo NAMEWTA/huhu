@@ -742,3 +742,36 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 - `app/src/editor/components/DeferredCodePreviewEditModal.tsx` 的重试与取消使用共享 `@huhu/ui/controls` Button，保留行内错误的可访问名称、原触发器焦点、非提交语义及原生模态首次打开时的加载边界。
 - `app/src/editor/components/DeferredCodePreviewEditModal.dom.test.tsx` 独立遍历两个真实失败动作，核验不提交表单、原打开焦点，以及重试和取消各自的请求与保存次数。
+
+## A14：按实际节点挂载原生编辑器，拆分富文本与源码资源入口
+
+普通笔记不预取未使用的 Raw MDX 原生视图。遇到该节点时，文档保有可编辑的 ProseMirror 内容区，并沿用原 Yjs 历史；界面资源到达后，在不抢占输入法和焦点的前提下接入原 CodeMirror。富文本的定位、预览标签意图和图片剪贴板仍同步可用；源码编辑器继续使用原搜索、语言、原生剪贴板和定位高亮。保留键盘、重试、撤销/重做、两种语言及 FileTree 的原资产选择行为。
+
+- `app/src/components/FileTree.tsx`
+- `app/src/components/PropertyPanel.tsx`
+- `app/src/editor/TiptapEditor.tsx`
+- `app/src/editor/apply-lint-fix.ts`
+- `app/src/editor/bubble-menu/ViewInSourceBubbleButton.tsx`
+- `app/src/editor/clipboard/index.ts`
+- `app/src/editor/clipboard/rich.ts`
+- `app/src/editor/components/CodeMirrorPropInput.tsx`
+- `app/src/editor/extensions/CodeBlockView.tsx`
+- `app/src/editor/extensions/JsxComponentView.tsx`
+- `app/src/editor/extensions/JsxInlineView.tsx`
+- `app/src/editor/extensions/RawMdxFallbackCMView.tsx`
+- `app/src/editor/extensions/RawMdxFallbackFrame.tsx`
+- `app/src/editor/extensions/drag-handle.ts`
+- `app/src/editor/extensions/raw-mdx-fallback.ts`
+- `app/src/editor/extensions/raw-mdx-text-change.ts`
+- `app/src/editor/extensions/raw-mdx-view-commands.ts`
+- `app/src/editor/extensions/raw-mdx-view-owner.dom.test.tsx`
+- `app/src/editor/extensions/raw-mdx-view-owner.tsx`
+- `app/src/editor/extensions/raw-mdx-view-runtime.ts`
+- `app/src/editor/extensions/table-insert-controls.ts`
+- `app/src/editor/extensions/trailing-affordance.ts`
+- `app/src/editor/mode-switch-anchor.ts`
+- `app/src/editor/mode-switch-landing.ts`
+- `app/src/editor/preview-tab-intent.ts`
+- `app/src/editor/preview-tab-promotion.ts`
+- `app/src/locales/en/messages.po`
+- `app/src/locales/zh-Hans/messages.po`
