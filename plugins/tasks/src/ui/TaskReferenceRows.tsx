@@ -1,6 +1,13 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { Paperclip } from "lucide-react";
-import type { TaskDto } from "@huhu/contracts";
+import { NoteReferenceCreateResult, type TaskDto } from "@huhu/contracts";
+import { browserSessionLifetime, useEngine } from "@huhu/workbench";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  explicitMarkdownSpelling,
+  TaskReferenceCreate,
+  type TaskReferenceCreationPort,
+} from "./TaskReferenceCreate.js";
 import {
   compactReferenceIncludes,
   createCompactReferenceCatalog,
@@ -18,9 +25,20 @@ interface RowsProps {
   resolve(target: string): CompactReferenceResolution;
   onOpen: Open;
   onRetry?(): void;
+  creation?: TaskReferenceCreationPort;
+  createdPaths?: ReadonlySet<string>;
 }
 
-export function TaskReferenceRows({ references, status, catalog, resolve, onOpen, onRetry }: RowsProps) {
+export function TaskReferenceRows({
+  references,
+  status,
+  catalog,
+  resolve,
+  onOpen,
+  onRetry,
+  creation,
+  createdPaths,
+}: RowsProps) {
   const open = (raw: string, path: string) => {
     const current = () => compactReferenceIncludes(resolve(raw), path);
     if (current()) onOpen(path, current);
@@ -41,7 +59,7 @@ export function TaskReferenceRows({ references, status, catalog, resolve, onOpen
         {references.map((r) => {
           const found = status === "ready" ? catalog.resolve(r.path) : ({ state: status } as const);
           return (
-            <li key={r.from + ":" + r.path} title={r.path}>
+            <li key={r.from + ":" + r.path} title={r.path} tabIndex={-1}>
               {"path" in found ? (
                 <>
                   <ContentButton variant="link" onClick={() => open(r.path, found.path)}>
@@ -72,11 +90,27 @@ export function TaskReferenceRows({ references, status, catalog, resolve, onOpen
                   ) : found.state === "unresolved" ? (
                     <>
                       <small data-testid="reference-missing">当前获准列表中未找到</small>
-                      <small data-testid="reference-create-unavailable">
-                        {/\.mdx$/i.test(r.path)
-                          ? "当前新建能力仅支持 .md，不会把 .mdx 改成 .md。"
-                          : "未能证明目标真实缺失与写权限；请在知识库确认父目录后新建。"}
-                      </small>
+                      {createdPaths?.has(r.path) ? (
+                        <small role="status">
+                          笔记已创建，正在重新核对授权资源。
+                          {onRetry ? <ContentButton onClick={onRetry}>重试核对</ContentButton> : null}
+                        </small>
+                      ) : creation && r.kind === "file" && explicitMarkdownSpelling(r.path) ? (
+                        <>
+                          <small>需先核对目标真实缺失和已授权的现有父目录。</small>
+                          <TaskReferenceCreate
+                            target={r.path}
+                            creation={creation}
+                            stillMissing={() => resolve(r.path).state === "unresolved"}
+                          />
+                        </>
+                      ) : (
+                        <small data-testid="reference-create-unavailable">
+                          {/\.mdx$/i.test(r.path)
+                            ? "当前新建能力仅支持 .md，不会把 .mdx 改成 .md。"
+                            : "未能证明目标真实缺失与写权限；请在知识库确认父目录后新建。"}
+                        </small>
+                      )}
                     </>
                   ) : null}
                 </>
@@ -88,18 +122,79 @@ export function TaskReferenceRows({ references, status, catalog, resolve, onOpen
     </section>
   );
 }
-export function TaskRelatedReferences({ references, onOpen }: { references: References; onOpen: Open }) {
+export function TaskRelatedReferences({
+  references,
+  onOpen,
+  canCreate = false,
+}: {
+  references: References;
+  onOpen: Open;
+  canCreate?: boolean;
+}) {
   const { pages, status, resolve, retry, subscription } = useTaskReferences(true);
+  const catalog = useMemo(() => createCompactReferenceCatalog(pages), [pages]);
+  const engine = useEngine();
+  const generation = engine.connectionGeneration;
+  const lifetime = browserSessionLifetime(engine.endpoint)?.signal;
+  const active = canCreate && status === "ready" && !lifetime?.aborted;
+  const current = useRef({ engine, generation, active });
+  current.current = { engine, generation, active };
+  const retryRef = useRef(retry);
+  retryRef.current = retry;
+  const [createdPaths, setCreatedPaths] = useState<ReadonlySet<string>>(() => new Set());
+  useLayoutEffect(() => {
+    setCreatedPaths(new Set());
+    return () => {
+      if (current.current.engine === engine && current.current.generation === generation)
+        current.current = { engine, generation, active: false };
+    };
+  }, [engine, generation]);
+  useLayoutEffect(() => {
+    if (status !== "ready") return;
+    setCreatedPaths((previous) => {
+      const unresolved = [...previous].filter((path) => catalog.resolve(path).state === "unresolved");
+      return unresolved.length === previous.size ? previous : new Set(unresolved);
+    });
+  }, [catalog, status]);
+  const creation = useMemo<TaskReferenceCreationPort>(() => {
+    const live = () =>
+      current.current.engine === engine &&
+      current.current.generation === generation &&
+      current.current.active &&
+      !browserSessionLifetime(engine.endpoint)?.signal.aborted;
+    return {
+      current: live,
+      prepare: async (path, signal) =>
+        NoteReferenceCreateResult.parse(
+          await engine.call("notes.referenceCreate", { action: "prepare", path }, { write: true, signal }),
+        ),
+      create: async (path, confirmation, signal) =>
+        NoteReferenceCreateResult.parse(
+          await engine.call("notes.referenceCreate", { action: "create", path, confirmation }, { write: true, signal }),
+        ),
+      cancel: async (path, confirmation) =>
+        NoteReferenceCreateResult.parse(
+          await engine.call("notes.referenceCreate", { action: "cancel", path, confirmation }, { write: true }),
+        ),
+      onCreated: (path) => {
+        if (!live()) return;
+        setCreatedPaths((previous) => new Set([...previous, path]));
+        retryRef.current();
+      },
+    };
+  }, [engine, generation]);
   return (
     <>
       {subscription}
       <TaskReferenceRows
         references={references}
         status={status}
-        catalog={createCompactReferenceCatalog(pages)}
+        catalog={catalog}
         resolve={resolve}
         onOpen={onOpen}
         onRetry={retry}
+        {...(active && { creation })}
+        createdPaths={createdPaths}
       />
     </>
   );

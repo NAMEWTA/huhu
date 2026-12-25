@@ -96,6 +96,7 @@
       "notes.preview.grant",
       "notes.previewEncoding",
       "notes.read",
+      "notes.referenceCreate",
       "notes.rename",
       "notes.save",
       "notes.setFavorite",

@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import {
+  accessSync,
+  constants,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -27,8 +29,11 @@ import {
 import { z } from "zod";
 import { dailyNotePath } from "../shared/daily.js";
 import {
+  directoryIdentity,
   folderNoteDir,
+  isModuleDocument,
   normalizeRelPath,
+  protectedKindOf,
   parseFrontmatter,
   readAsset,
   resolveReadableAsset,
@@ -277,16 +282,97 @@ export class NotesService {
     return this.pendingCreations.has(rel.toLowerCase()) || this.findCaseInsensitive(rel) !== null;
   }
 
-  private async writeNewNote(rel: string, bytes: Uint8Array): Promise<void> {
+  private async writeNewNote(
+    rel: string,
+    bytes: Uint8Array,
+    beforeCommit?: () => void,
+    expectedParentIdentity?: string,
+  ): Promise<void> {
     if (this.creationPathTaken(rel)) throw errors.nameConflict("这个文件夹中已有同名文件");
     const key = rel.toLowerCase();
     this.pendingCreations.add(key);
     try {
-      await this.d.files.write(rel, bytes, { expectedVersion: null });
+      await this.d.files.write(rel, bytes, {
+        expectedVersion: null,
+        ...(beforeCommit && { beforeCommit }),
+        ...(expectedParentIdentity !== undefined && { expectedParentIdentity }),
+      });
       this.d.index.refreshPaths([rel]);
     } finally {
       this.pendingCreations.delete(key);
     }
+  }
+
+  /** Dedicated task-reference creation only. Neither the index nor a
+   * projected file list proves absence. Never infer a different extension,
+   * implicitly create a missing parent, or assign an existing entry. */
+  private referenceLocation(relative: string) {
+    try {
+      this.d.files.assertWritable();
+      const rel = normalizeRelPath(relative);
+      if (
+        rel !== relative ||
+        !rel.endsWith(".md") ||
+        protectedKindOf(rel) ||
+        isModuleDocument(rel) ||
+        rel.split("/").some((segment) => segment.startsWith(".") || segment.trim() !== segment || validateName(segment))
+      )
+        return;
+      const name = path.basename(rel, ".md");
+      if (name.trim() !== name || validateName(name)) return;
+      const folder = path.dirname(rel) === "." ? "" : path.dirname(rel);
+      assertUnlinkedPath(this.d.files, rel);
+      const parent = folder ? this.d.files.abs(folder) : this.d.files.root;
+      if (!lstatSync(parent, { throwIfNoEntry: false })?.isDirectory()) return;
+      accessSync(parent, constants.W_OK);
+      return { path: rel, folder, name, parentIdentity: directoryIdentity(parent) };
+    } catch {
+      // Missing, unsupported or unprovable parent permissions/identity must
+      // never be presented as permission to create.
+      return;
+    }
+  }
+
+  inspectReferenceCreation(relative: string) {
+    const location = this.referenceLocation(relative);
+    if (!location) return;
+    try {
+      if (
+        this.creationPathTaken(location.path) ||
+        lstatSync(this.d.files.abs(location.path), { throwIfNoEntry: false })
+      )
+        return;
+      return location;
+    } catch {
+      return;
+    }
+  }
+
+  async createReferenceNote(relative: string, parentIdentity: string, authorize: () => void) {
+    authorize();
+    const location = this.inspectReferenceCreation(relative);
+    if (!location || location.parentIdentity !== parentIdentity) return;
+    const beforeCommit = () => {
+      authorize();
+      const actual = this.referenceLocation(relative);
+      if (!actual || actual.parentIdentity !== parentIdentity) throw errors.permissionDenied("引用笔记父目录已变化");
+      // The new-note queue now owns its own pending marker. Reconfirm the
+      // *physical* absent name; do not mistake our marker for a competing file.
+      if (
+        this.findCaseInsensitive(relative) !== null ||
+        lstatSync(this.d.files.abs(relative), { throwIfNoEntry: false })
+      )
+        throw errors.nameConflict("引用目标已有同名条目");
+    };
+    beforeCommit();
+    // The ordinary note creation service still owns content, index, IDs and
+    // the actual expectedVersion:null publication. Only this route supplies a
+    // synchronous final authorization/parent identity check.
+    return this.create(
+      { name: location.name, ...(location.folder ? { folder: location.folder } : {}) },
+      beforeCommit,
+      parentIdentity,
+    );
   }
 
   private readTemplateSource(rel: string): Buffer {
@@ -329,13 +415,17 @@ export class NotesService {
     return { path: rel };
   }
 
-  async create(input: {
-    name: string;
-    folder?: string;
-    template?: NoteTemplate;
-    templatePath?: string;
-    body?: string;
-  }): Promise<{ path: string; id: string }> {
+  async create(
+    input: {
+      name: string;
+      folder?: string;
+      template?: NoteTemplate;
+      templatePath?: string;
+      body?: string;
+    },
+    beforeCommit?: () => void,
+    expectedParentIdentity?: string,
+  ): Promise<{ path: string; id: string }> {
     const nameErr = validateName(input.name.replace(/\.md$/i, ""));
     if (nameErr) throw errors.invalidInput(nameErr);
     const base = input.name.replace(/\.md$/i, "").trim();
@@ -352,7 +442,7 @@ export class NotesService {
       templatePath === undefined ? Buffer.from(renderTemplate(template, base)) : this.readTemplateSource(templatePath);
     if (input.body !== undefined && templatePath === undefined && template === "blank") bytes = Buffer.from(input.body);
     else if (input.body) bytes = Buffer.concat([bytes, Buffer.from(`\n\n${input.body}`)]);
-    await this.writeNewNote(rel, bytes);
+    await this.writeNewNote(rel, bytes, beforeCommit, expectedParentIdentity);
     return { path: rel, id: await this.ensureId(rel) };
   }
 

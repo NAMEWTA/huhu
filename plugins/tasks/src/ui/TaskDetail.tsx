@@ -333,7 +333,12 @@ export function TaskDetail({
             </ul>
           ) : null}
           {task.references.length > 0 ? (
-            <TaskRelatedReferences references={task.references} onOpen={onOpenNotes} />
+            <TaskRelatedReferences
+              key={task.id}
+              references={task.references}
+              onOpen={onOpenNotes}
+              canCreate={writable && !task.readOnly}
+            />
           ) : null}
           {task.type === "agent" ? (
             <section className="tasks-detail-section" data-testid="detail-agent">
