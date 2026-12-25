@@ -2307,7 +2307,9 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
   });
 
   const reopenSelectedAsset = useEffectEvent((path: string) => {
-    activateTreePath(path, documentsRef.current);
+    // An explicitly open asset must retain its asset viewer on reopening,
+    // including editable formats that normally use the document on first open.
+    navigateWithPulse({ kind: 'asset', assetPath: path, entries: documentsRef.current });
   });
 
   useEffect(() => {
