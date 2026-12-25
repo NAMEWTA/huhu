@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { act, useEffect, useState, type ReactNode } from "react";
+import { expect, test, vi } from "vitest";
+import type { FileEntry } from "../src/shared/files.js";
+import { FileTable } from "../src/ui/FileTable.js";
+import { fileTableWindow } from "../src/ui/file-table-window.js";
+vi.mock("@huhu/workbench", () => ({ useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei" }) }));
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+const entries: FileEntry[] = Array.from({ length: 5000 }, (_, i) => ({
+  name: "fixture-" + String(i).padStart(4, "0") + ".txt",
+  type: "file",
+  mtime: 0,
+  size: i,
+  mode: "644",
+}));
+test("5000项窗口只产生实际所需行，包括两端、不同密度与可见范围", () => {
+  const first = fileTableWindow(5000, 0, 320, 32, 40);
+  expect(first.start).toBe(0);
+  expect(first.end).toBeLessThan(40);
+  const last = fileTableWindow(5000, 160000, 320, 32, 40);
+  expect(last.end).toBe(5000);
+  expect(last.end - last.start).toBeLessThan(40);
+  expect(first.before + first.after + (first.end - first.start) * 32).toBe(5000 * 32);
+  expect(fileTableWindow(5000, 0, 320, 48, 40).end).toBeLessThanOrEqual(first.end);
+});
+test("5000个合成文件实际FileTable只挂窗口、键盘到两端、保留跨窗口勾选和单一上下文菜单", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const element = document.createElement("div");
+  document.body.appendChild(element);
+  const root = createRoot(element);
+  const action = vi.fn(),
+    opened = vi.fn(),
+    factory = vi.fn((entry: FileEntry) => [{ id: "inspect", label: "属性", run: () => action(entry.name) }]);
+  function Pane({ scope, items }: { scope: string; items: FileEntry[] }) {
+    const [names, setNames] = useState<string[]>([]);
+    useEffect(() => setNames([]), [scope]);
+    return (
+      <FileTable
+        caption="纯合成目录"
+        entries={items}
+        current={null}
+        onOpen={opened}
+        menuActions={factory}
+        menuScope={scope}
+        selection={{
+          names,
+          disabled: false,
+          toggle: (name) => setNames((old) => (old.includes(name) ? old.filter((n) => n !== name) : [...old, name])),
+          setAll: setNames,
+        }}
+      />
+    );
+  }
+  const row = (name: string) =>
+    [...element.querySelectorAll<HTMLElement>('[data-testid="files-row"]')].find((r) => r.dataset.fileRowName === name);
+  const key = (node: HTMLElement, k: string, shift = false) =>
+    act(() =>
+      node.dispatchEvent(new KeyboardEvent("keydown", { key: k, shiftKey: shift, bubbles: true, cancelable: true })),
+    );
+  try {
+    await act(() => root.render(<Pane scope="local-fixture-A" items={entries} />));
+    const viewport = element.querySelector<HTMLElement>("[data-file-virtual]")!;
+    expect(viewport).toBeTruthy();
+    Object.defineProperty(viewport, "clientHeight", { configurable: true, value: 320 });
+    await act(() => viewport.dispatchEvent(new Event("scroll")));
+    expect(element.querySelectorAll('[data-testid="files-row"]').length).toBeLessThan(60);
+    expect(element.querySelector("table")?.getAttribute("aria-rowcount")).toBe("5001");
+    expect(factory).not.toHaveBeenCalled();
+    const first = row("fixture-0000.txt")!;
+    await act(() => first.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+    const firstOpen = first.querySelector<HTMLElement>('[data-testid="files-open"]')!;
+    await act(() => firstOpen.focus());
+    await key(firstOpen, "End");
+    const last = row("fixture-4999.txt")!;
+    expect(last).toBeTruthy();
+    expect(row("fixture-0000.txt")).toBeUndefined();
+    expect(document.activeElement).toBe(last.querySelector('[data-testid="files-open"]'));
+    await act(() => last.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+    expect(element.querySelector<HTMLInputElement>('th input[type="checkbox"]')?.indeterminate).toBe(true);
+    await key(last.querySelector<HTMLElement>('[data-testid="files-open"]')!, "Home");
+    const retained = row("fixture-0000.txt")!;
+    expect(retained.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true);
+    await key(retained.querySelector<HTMLElement>('[data-testid="files-open"]')!, "End");
+    await key(row("fixture-4999.txt")!.querySelector<HTMLElement>('[data-testid="files-open"]')!, "F10", true);
+    expect(document.querySelectorAll('[role="menu"]').length).toBe(1);
+    expect(document.querySelector('[role="menu"]')?.getAttribute("aria-label")).toBe("操作 fixture-4999.txt");
+    const savedMenuItem = document.querySelector<HTMLButtonElement>('[role="menuitem"]')!;
+    // Same name in a new fixture directory is not the old action owner.
+    await act(() => root.render(<Pane scope="local-fixture-B" items={entries.map((x) => ({ ...x }))} />));
+    await act(() => savedMenuItem.click());
+    expect(action).not.toHaveBeenCalled();
+    await act(() => {
+      viewport.scrollTop = 0;
+      viewport.dispatchEvent(new Event("scroll"));
+    });
+    const again = row("fixture-0000.txt")!;
+    expect(again).toBeTruthy();
+    expect(again.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(false);
+    await act(() => again.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 })));
+    expect(document.querySelectorAll('[role="menu"]').length).toBe(1);
+    expect(document.querySelector('[role="menu"]')?.getAttribute("aria-label")).toBe("操作 fixture-0000.txt");
+    await act(() => document.querySelector<HTMLButtonElement>('[role="menuitem"]')!.click());
+    expect(action).toHaveBeenCalledExactlyOnceWith("fixture-0000.txt");
+    expect(opened).not.toHaveBeenCalled();
+  } finally {
+    await act(() => root.unmount());
+    element.remove();
+    vi.unstubAllGlobals();
+  }
+});

@@ -181,24 +181,16 @@ test("勾选文件后在列表原位出现批量栏，清除后收起；属性�
   expect(operation.getAttribute("data-row-action")).toBe("on-interaction");
   await toggleMenu(panel, "操作 notes.txt");
   const rowMenu = menuByName("操作 notes.txt");
-  expect([...rowMenu.children].map((node) => (node.tagName === "HR" ? "—" : node.textContent))).toEqual([
-    "编辑",
-    "下载",
-    "—",
-    "属性",
-    "重命名",
-    "—",
-    "删除",
-  ]);
+  expect(labels(rowMenu.querySelectorAll('[role="menuitem"]'))).toEqual(["编辑", "下载", "属性", "重命名", "删除"]);
+  expect(rowMenu.querySelectorAll(":scope > [role='group']")).toHaveLength(3);
+  expect(rowMenu.querySelectorAll(":scope > hr")).toHaveLength(2);
+  expect(rowMenu.querySelector('[data-tone="danger"]')?.textContent).toBe("删除");
   await toggleMenu(panel, "操作 notes.txt");
   await toggleMenu(panel, "操作 docs");
   const folderMenu = menuByName("操作 docs");
-  expect([...folderMenu.children].map((node) => (node.tagName === "HR" ? "—" : node.textContent))).toEqual([
-    "属性",
-    "重命名",
-    "—",
-    "删除",
-  ]);
+  expect(labels(folderMenu.querySelectorAll('[role="menuitem"]'))).toEqual(["属性", "重命名", "删除"]);
+  expect(folderMenu.querySelectorAll(":scope > [role='group']")).toHaveLength(2);
+  expect(folderMenu.querySelectorAll(":scope > hr")).toHaveLength(1);
 });
 
 test("搜索在工具栏下方展开一行：递归关闭时即时筛选当前目录，取消后恢复列表", async () => {
