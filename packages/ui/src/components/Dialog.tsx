@@ -42,7 +42,7 @@ export interface DialogProps {
   compact?: boolean;
   /** Bring the heading and body in on narrow screens while keeping standard action spacing. */
   narrowGutters?: "compact";
-  /** true 在遮罩按下时关闭。ConfirmDialog 使用 click，要求在遮罩按下并抬起。 */
+  /** 启用时仅同一指针在遮罩按下并抬起才关闭；默认表单不可点背景关闭。 */
   dismissOnBackdrop?: boolean | "click";
   /** 对话框内操作失败的提示：显示在对话框里（页面上的提示会被遮罩盖住）。 */
   error?: string | null | undefined;
@@ -128,7 +128,7 @@ export function Dialog({
   const node = useRef<HTMLDialogElement | null>(null);
   const focusedTarget = useRef<HTMLElement | null>(null);
   const backdropPointer = useRef<number | null>(null);
-  const closedBy = dismissOnBackdrop === "click" ? (open && active && !busy ? "any" : "none") : undefined;
+  const closedBy = dismissOnBackdrop ? (open && active && !busy ? "any" : "none") : undefined;
   const fallback =
     closedBy === "any" && typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElement.prototype);
   useLayoutEffect(() => {
@@ -320,7 +320,6 @@ export function Dialog({
           onKeyDown?.(event);
       }}
       onPointerDown={(event) => {
-        if (dismissOnBackdrop === true && onBackdrop(event)) request();
         if (fallback) backdropPointer.current = event.button === 0 && onBackdrop(event) ? event.pointerId : null;
       }}
       onPointerCancel={() => {

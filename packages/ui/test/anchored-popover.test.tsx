@@ -160,6 +160,62 @@ test("a closing surface is inert and reopening cancels the pending exit", async 
   expect(layer.hasAttribute("inert")).toBe(false);
 });
 
+test("an ordinary menu action runs in its original click once without waiting for its exit", async () => {
+  let finish!: () => void;
+  const exit = new Promise<void>((done) => {
+    finish = done;
+  });
+  const order: string[] = [];
+  function Example() {
+    const anchor = useRef<HTMLButtonElement>(null);
+    const target = useRef<HTMLInputElement>(null);
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button ref={anchor} onClick={() => setOpen(true)}>
+          菜单
+        </button>
+        <input ref={target} aria-label="目标" />
+        <ActionMenu
+          anchor={anchor.current}
+          open={open}
+          label="操作"
+          onOpenChange={setOpen}
+          onClosed={() => order.push("closed")}
+          items={[
+            {
+              id: "show",
+              label: "查看",
+              run: () => {
+                order.push("run");
+                target.current?.focus();
+              },
+            },
+          ]}
+        />
+      </>
+    );
+  }
+  await act(() => root.render(<Example />));
+  await act(() => host.querySelector("button")!.click());
+  const item = document.querySelector<HTMLButtonElement>('[data-menu-action="show"]')!;
+  const layer = item.closest<HTMLElement>(".hu-anchored-popover")!;
+  Object.defineProperty(layer, "getAnimations", { value: () => [{ finished: exit }] });
+  await act(() => {
+    order.push("down");
+    item.click();
+    item.click();
+    order.push("returned");
+  });
+  expect(order).toEqual(["down", "run", "returned"]);
+  expect(layer.hasAttribute("inert")).toBe(true);
+  const successor = host.querySelector("input");
+  expect(document.activeElement).toBe(successor);
+  await act(() => finish());
+  expect(order).toEqual(["down", "run", "returned", "closed"]);
+  expect(document.activeElement).toBe(successor);
+});
+
 test("an action runs once after the exit and can send focus to its successor", async () => {
   const run = vi.fn();
   const disabled = vi.fn();
