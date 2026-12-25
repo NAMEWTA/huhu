@@ -1,10 +1,10 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { HistoryRef } from "@huhu/contracts/git-history";
 import { graphPaths, laneX, type GraphRow } from "./commit-graph-model.js";
 
 const ink = (color: number) => `var(--lane-${color})`;
 
-function Lanes({ row }: { row: GraphRow }) {
+const Lanes = memo(function Lanes({ row }: { row: GraphRow }) {
   const width = laneX(Math.max(row.index, row.incoming.length - 1, row.outgoing.length - 1)) + 10;
   return (
     <svg width={width} height="100%" aria-hidden="true" data-graph-node={row.kind}>
@@ -16,7 +16,7 @@ function Lanes({ row }: { row: GraphRow }) {
       <circle cx={laneX(row.index)} cy="50%" r={4.5} strokeWidth={2.6} fill="var(--panel)" stroke={ink(row.color)} />
     </svg>
   );
-}
+});
 
 export const commitTime = (at: string) => at.slice(0, 16).replace("T", " ");
 
