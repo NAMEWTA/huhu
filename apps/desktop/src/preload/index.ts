@@ -22,7 +22,7 @@ export interface AppInfo {
 
 type EngineState = "starting" | "ready" | "stopped" | "crashed";
 
-contextBridge.exposeInMainWorld("huhuHost", {
+const huhuHost = {
   ...(process.isMainFrame && location.protocol !== "data:"
     ? {
         windowChrome: {
@@ -152,4 +152,9 @@ contextBridge.exposeInMainWorld("huhuHost", {
     ipcRenderer.on("huhu:open-automation-notification", listener);
     return () => ipcRenderer.off("huhu:open-automation-notification", listener);
   },
-});
+};
+
+// The independent data: recovery page must not have a callable desktop host
+// at all, not merely an unavailable windowChrome member. Keep the ordinary
+// document bridge unchanged; the recovery retry is a standard navigation.
+if (location.protocol !== "data:") contextBridge.exposeInMainWorld("huhuHost", huhuHost);
