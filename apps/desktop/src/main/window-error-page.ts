@@ -23,8 +23,9 @@ export function windowErrorPage(detail: string, logs: string, retry: string, col
             display: flex; align-items: center; padding-inline: 12px;
             -webkit-app-region: drag; user-select: none;
           }
-          main { margin: 2rem; overflow-wrap: anywhere; }
-          a { color: inherit; -webkit-app-region: no-drag; }
+          main { box-sizing: border-box; margin: clamp(1rem, 4vw, 2rem); max-inline-size: 40rem; overflow-wrap: anywhere; }
+          a { display: inline-flex; align-items: center; min-block-size: 44px; padding-inline: 12px; border: 1px solid currentColor; border-radius: 6px; color: inherit; -webkit-app-region: no-drag; }
+          a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
         </style>
       </head>
       <body>
@@ -32,6 +33,7 @@ export function windowErrorPage(detail: string, logs: string, retry: string, col
         <main>
           <h1>HUHU 无法加载界面</h1>
           <p>${escapeHtml(detail)}</p>
+          <p>当前工作台尚未恢复，无法确认未保存内容。重新加载将回到原目标；关闭窗口时可选择保留、重新加载或明确在未确认保存的情况下关闭。</p>
           <p>日志目录　${escapeHtml(logs)}</p>
           <a href="${escapeHtml(retry)}">重新加载工作台</a>
         </main>
