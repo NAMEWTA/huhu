@@ -319,20 +319,38 @@ describe.each(["cli", "mcp"] as const)("%s Versioning and Safe audit", (entry) =
         )
         .parse(await f.callDesktop("capabilities.list"));
       const versioning = catalog.filter((row) => row.plugin === "versioning" || row.name === "safe.audit.list");
-      // 图谱与同步预览只服务本机工作台，不进入外部授权目录。
-      expect(
-        versioning
-          .filter((row) => !row.exposable)
-          .map((row) => row.name)
-          .sort(),
-      ).toEqual([
+      // 保留原六项，并纳入新增B03本地已核对提交与K02本地显式快照合同。
+      // 精确逐名核对，不让其进入任何CLI/MCP授权发现目录。
+      const local = versioning.filter((row) => !row.exposable);
+      expect(local.map((row) => row.name).sort()).toEqual([
+        "git.commit.approved",
         "git.history",
         "git.staged.preview",
         "git.unstage.approved",
         "sync.preview.file",
         "sync.pushHead",
         "sync.pushHead.preview",
+        "sync.scope.cancel",
+        "sync.scope.prepare",
+        "sync.scope.preview",
+        "sync.scope.readback",
+        "sync.scope.receipt",
+        "sync.scope.receive.book",
+        "sync.scope.receive.cancel",
+        "sync.scope.receive.preview",
+        "sync.scope.restore.clear",
+        "sync.scope.restore.pointer",
+        "sync.scope.restore.track",
+        "sync.scope.send",
       ]);
+      const advertised = (await f.tools()).map((tool) => tool.name);
+      for (const row of local) {
+        expect(row).toMatchObject({ availability: "active", exposable: false });
+        expect(row.selected).not.toBe(true);
+        expect(f.engine().registry.getDescriptor(row.name)).toMatchObject({ exposable: false, defaultExposed: false });
+        expect(f.engine().registry.get(row.name)).toMatchObject({ exposable: false, defaultExposed: false });
+        expect(advertised, row.name).not.toContain(entry === "mcp" ? row.name.replaceAll(".", "_") : row.name);
+      }
       const reviewed = versioning.filter((row) => row.exposable);
       expect(reviewed).toHaveLength(23);
       for (const row of reviewed) {
