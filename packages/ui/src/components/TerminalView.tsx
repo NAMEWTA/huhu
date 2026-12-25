@@ -1,9 +1,10 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal, type ILinkHandler, type ITerminalOptions } from "@xterm/xterm";
 import { Search } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { APPEARANCE_CHANGED } from "../theme.js";
 import { shortcutPasteError, type ShortcutPasteError } from "./terminal-paste.js";
+import { createTerminalInputPublication } from "./terminal-input-publication.js";
 import { searchTerminal, terminalHttpUrl, terminalLinks, terminalReference } from "./terminal-content.js";
 import { beginShellPaint, resizeShellGrid } from "./terminal-shell-grid.js";
 import type { TerminalHighlightPattern } from "./terminal-highlight-patterns.js";
@@ -216,8 +217,56 @@ export function TerminalView({
   currentDisplay.current = displayOptions;
   const applyDisplay = useRef<((options: DisplayOptions | undefined) => void) | undefined>(undefined);
 
+  const publication = useRef<ReturnType<typeof createTerminalInputPublication>>(undefined);
+  if (!publication.current) publication.current = createTerminalInputPublication();
+  const input = publication.current;
+  const connection = useMemo(
+    () => ({
+      baseUrl,
+      token,
+      sessionId,
+      observe,
+      attempt,
+      hasLinkHandler,
+      scrollbackSearch,
+      handoffId,
+      attachWhenHidden,
+      acknowledgeOutput,
+      supportsHighlight,
+    }),
+    [
+      baseUrl,
+      token,
+      sessionId,
+      observe,
+      attempt,
+      hasLinkHandler,
+      scrollbackSearch,
+      handoffId,
+      attachWhenHidden,
+      acknowledgeOutput,
+      supportsHighlight,
+    ],
+  );
+  // Publish only to the receiver of this committed render. Replacing it is not a transport change.
+  useLayoutEffect(() => {
+    input.select(connection, onTerminalInput);
+    return () => input.detach(connection, onTerminalInput);
+  }, [connection, input, onTerminalInput]);
   useEffect(() => {
     if (!host.current) return;
+    const {
+      baseUrl,
+      token,
+      sessionId,
+      observe,
+      hasLinkHandler,
+      scrollbackSearch,
+      handoffId,
+      attachWhenHidden,
+      acknowledgeOutput,
+      supportsHighlight,
+    } = connection;
     const el = host.current;
     const linkHandler = {
       activate(event: MouseEvent, text: string) {
@@ -373,7 +422,7 @@ export function TerminalView({
       handoffChanged.current?.(undefined);
       if (!inputGranted) return;
       inputGranted = false;
-      onTerminalInput?.(undefined);
+      input.revoke(connection);
     };
     const prepareHandoff: PrepareTerminalHandoff = (id, members) => {
       if (!canSend() || prepared) return Promise.resolve(false);
@@ -513,9 +562,9 @@ export function TerminalView({
               } else {
                 handoffChanged.current?.(prepareHandoff);
               }
-              if (onTerminalInput && !inputGranted && canSend()) {
+              if (!inputGranted && canSend()) {
                 inputGranted = true;
-                onTerminalInput(sendInput);
+                input.grant(connection, sendInput);
               }
             } else if (msg.type === "mode" && msg.mode === "observe") {
               observing = true;
@@ -653,20 +702,7 @@ export function TerminalView({
       ws?.close(); // detach
       term.dispose();
     };
-  }, [
-    baseUrl,
-    token,
-    sessionId,
-    observe,
-    attempt,
-    onTerminalInput,
-    hasLinkHandler,
-    scrollbackSearch,
-    handoffId,
-    attachWhenHidden,
-    acknowledgeOutput,
-    supportsHighlight,
-  ]);
+  }, [connection, input]);
 
   useEffect(() => {
     if (focusRequest && visible && !paused) focusTerminal.current?.();
