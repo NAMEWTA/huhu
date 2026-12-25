@@ -1,0 +1,130 @@
+{
+  "scope": "B13 fixture source-only; no Electron, browser, screenshot or final acceptance. No inner source pass claimed.",
+  "run": "https://github.com/NAMEWTA/huhu/actions/runs/51825450228",
+  "job": 160221865051,
+  "artifact": {
+    "id": 17864685281,
+    "bytes": 27036,
+    "members": 14,
+    "sha256": "12da5fc046db5d824cee1e109c05f30bf6db4e3b6fccd061eedcfdad5d6a7e0b"
+  },
+  "officialJobTranscript": {
+    "retrieval": "gh run view --job --log; line-prefixed text; not raw stage stderr",
+    "bytes": 164670,
+    "sha256": "2da5d9393d59c7588c9dc79987704981cb08a26d775e9ebab457c5a7041bdb2a"
+  },
+  "qa": "2375fc32b7c0caf6579ddd659fa40c1d76fd106c",
+  "product": "2f1409183b45b6411e9dec84bad411a2e711f687",
+  "pairedRawSource": {
+    "old": "2f1409183b45b6411e9dec84bad411a2e711f687",
+    "oldParent": "a3a6700fa9853df2d3dddf3126a87966e8d8d1f8",
+    "new": "b3f2a2e11d9fe6cb376f2be7af022cd24e72ba16",
+    "newParent": "fa52e534f171fc2f69880c5ffa583ae9133e9d16",
+    "preservedMerge": "b673d9139b5bfc96a630ade92e1210b2ff85e39f",
+    "rawTestSHA256": "4d7e3d71a0d91ff48904f98cb716d9147ca0a5d4d81bf4a45352ce6730a2473b",
+    "onlyExistingProductDelta": "packages/ui/src/styles/components/time-arc.css"
+  },
+  "stages": [
+    {
+      "name": "create-product",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "status": "passed",
+      "observedAfter": "2f1409183b45b6411e9dec84bad411a2e711f687"
+    },
+    {
+      "name": "pnpm-version",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "status": "passed",
+      "observedAfter": "2f1409183b45b6411e9dec84bad411a2e711f687"
+    },
+    {
+      "name": "pnpm-store",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "status": "passed",
+      "observedAfter": "2f1409183b45b6411e9dec84bad411a2e711f687"
+    },
+    {
+      "name": "frozen-install",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      },
+      "status": "passed",
+      "observedAfter": "2f1409183b45b6411e9dec84bad411a2e711f687"
+    },
+    {
+      "name": "source-quality-only",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 0,
+        "drained": true
+      },
+      "status": "failed",
+      "observedAfter": "2f1409183b45b6411e9dec84bad411a2e711f687"
+    }
+  ],
+  "outerSyntheticOnly": {
+    "syntheticOnly": true,
+    "positive": 1,
+    "negative": 12,
+    "actuallyInvokedProductionProbePredicate": true,
+    "candidate": "2375fc32b7c0caf6579ddd659fa40c1d76fd106c",
+    "run": "51825450228",
+    "attempt": "1"
+  },
+  "resource": {
+    "sourceSamples": 31,
+    "first": "2026-12-25T17:57:54.772Z",
+    "last": "2026-12-25T17:58:16.899Z",
+    "lowestAvailableGiB": 13.785175323486328,
+    "allSampledVolumesQualified": true,
+    "observedOOMCountersAllZero": true
+  },
+  "innerFailureReceiptAvailable": false,
+  "unknownInnerFailure": "The outer published only root exit 1. The inner source stage may write private progress, but this workflow collects its success-only receipts after requiring exit zero. The official artifact and job transcript do not identify the failing inner command.",
+  "nativeExecuted": false,
+  "final": false
+}
