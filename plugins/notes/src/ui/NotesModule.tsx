@@ -91,6 +91,11 @@ import { KnowledgeTabs } from "./KnowledgeControls.js";
 import type { WikiPages } from "../shared/wiki.js";
 import { VaultTextIndex } from "./VaultTextIndex.js";
 import { KnowledgeJobs } from "./KnowledgeJobs.js";
+import {
+  DocumentImageIntents,
+  type DocumentImageIntent,
+  type DocumentImageSource,
+} from "./viewers/document-image-intents.js";
 
 const FileViewer = lazy(() => import("./viewers/FileViewer.js").then(({ FileViewer }) => ({ default: FileViewer })));
 const DocumentImageViewer = lazy(() =>
@@ -151,19 +156,16 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     consume(): boolean;
   } | null>(null);
   const [documentImage, setDocumentImage] = useState<{
-    vaultId: string;
-    generation: typeof engine.connectionGeneration;
-    sourceKey: string;
-    sourcePath: string;
+    intent: DocumentImageIntent;
     path: string;
     size: number;
     mtimeMs: number;
     ext: string;
-    serial: number;
     origin: HTMLElement | null;
     isCurrent(): boolean;
+    canRead(): boolean;
   } | null>(null);
-  const documentImageSerial = useRef(0);
+  const [documentImageIntents] = useState(() => new DocumentImageIntents());
   const tab = activeTab(shell.tabs);
   /** 当前标签对应的真实文件：文件标签 = 其路径；档案记录标签 = 该档案的 index.md（同一文件同一会话，E04）。 */
   const selected = tab ? tabFilePath(tab) : null;
@@ -544,54 +546,43 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       setViewerOpenIntent(null);
     }
   }, [viewerOpenIntent, vaultId, selected, restrictedFile]);
-  const documentImageContext = useRef({
-    vaultId,
-    generation: engine.connectionGeneration,
-    sourceKey: tab ? tabKey(tab) : null,
-    selected,
-    active: active && paneActive && knowledgeView === "files" && !restrictedFile,
-    canRead:
-      !permissions.error &&
-      !permissions.isPending &&
-      !!permissions.data?.some((entry) => entry.name === "vault.readBinary") &&
-      !indexEntries.error,
-    fileRefs,
-  });
-  documentImageContext.current = {
-    vaultId,
-    generation: engine.connectionGeneration,
-    sourceKey: tab ? tabKey(tab) : null,
-    selected,
-    active: active && paneActive && knowledgeView === "files" && !restrictedFile,
-    canRead:
-      !permissions.error &&
-      !permissions.isPending &&
-      !!permissions.data?.some((entry) => entry.name === "vault.readBinary") &&
-      !indexEntries.error,
-    fileRefs,
-  };
+  const documentCanRead =
+    !permissions.error &&
+    !permissions.isPending &&
+    !!permissions.data?.some((entry) => entry.name === "vault.readBinary") &&
+    !indexEntries.error;
+  const documentSourceKey = tab ? tabKey(tab) : null;
+  const documentImageSource = useMemo<DocumentImageSource>(
+    () => ({
+      vaultId,
+      generation: engine.connectionGeneration,
+      key: documentSourceKey,
+      path: selected,
+      active: active && paneActive && knowledgeView === "files" && !restrictedFile,
+      canRead: documentCanRead,
+    }),
+    [
+      vaultId,
+      engine.connectionGeneration,
+      documentSourceKey,
+      selected,
+      active,
+      paneActive,
+      knowledgeView,
+      restrictedFile,
+      documentCanRead,
+    ],
+  );
+  const documentImageContext = useRef({ source: documentImageSource, fileRefs });
+  documentImageContext.current = { source: documentImageSource, fileRefs };
   const liveDocumentImage = documentImage && documentImage.isCurrent() ? documentImage : null;
   useLayoutEffect(() => {
-    // The selected source or transport/permission changed; never let an old request revive the viewer.
+    // Cleanup of the superseded state must never consume a newer, still-pending intent.
     if (documentImage && !documentImage.isCurrent()) {
-      ++documentImageSerial.current;
-      setDocumentImage(null);
+      documentImageIntents.retire(documentImage.intent);
+      setDocumentImage((current) => (current?.intent === documentImage.intent ? null : current));
     }
-  }, [
-    documentImage,
-    vaultId,
-    engine.connectionGeneration,
-    selected,
-    active,
-    paneActive,
-    knowledgeView,
-    restrictedFile,
-    permissions.error,
-    permissions.isPending,
-    permissions.data,
-    indexEntries.error,
-    fileRefs,
-  ]);
+  }, [documentImage, documentImageIntents, documentImageSource, fileRefs]);
   const folderOptions = useMemo(() => {
     const dirs = [
       ...(folders.data ?? []),
@@ -885,23 +876,14 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const openLinked = (path: string): void => (archiveNoteRoute(path) ? openArchive(path) : openNote(path));
 
   /** Use the existing document asset open action, without remounting its editor or moving its cursor. */
-  const openDocumentResource = (sourceKey: string, sourcePath: string, target: string) => {
+  const openDocumentResource = (source: DocumentImageSource, target: string) => {
     const initial = documentImageContext.current;
-    const serial = ++documentImageSerial.current;
-    const sameDocument = () => {
-      const now = documentImageContext.current;
-      return (
-        documentImageSerial.current === serial &&
-        now.active &&
-        now.vaultId === initial.vaultId &&
-        now.generation === initial.generation &&
-        now.sourceKey === sourceKey &&
-        now.selected === sourcePath
-      );
-    };
-    if (!sameDocument()) return;
+    // The source token is captured at the real editor callback. Validate before allocating any new serial.
+    if (!documentImageIntents.matches(source, initial.source)) return;
     const record = initial.fileRefs.find((item) => item.path === target)?.file;
-    if (!record || !initial.canRead || hasProtectedSegment(target)) return openLinked(target);
+    if (!record || !initial.source.canRead || hasProtectedSegment(target)) return openLinked(target);
+    const intent = documentImageIntents.begin(source, initial.source);
+    if (!intent) return;
     const original = document.activeElement;
     const editor = notesRoot.current?.querySelector<HTMLElement>(
       '[data-testid="note-document"] [data-testid="markdown-editor"] :is(.ProseMirror,.cm-content)',
@@ -910,30 +892,41 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     const current = () => {
       const now = documentImageContext.current,
         metadata = now.fileRefs.find((item) => item.path === target)?.file;
-      return sameDocument() && now.canRead && metadata?.size === record.size && metadata?.mtimeMs === record.mtimeMs;
+      return (
+        documentImageIntents.isCurrent(intent, now.source) &&
+        metadata?.size === record.size &&
+        metadata?.mtimeMs === record.mtimeMs
+      );
     };
+    const canRead = () => current() && documentImageIntents.canRead(intent, documentImageContext.current.source);
     void import("./viewers/dispatch.js")
       .then(({ chooseViewer }) => {
-        if (!current()) return;
+        if (!canRead()) return;
         const choice = chooseViewer(target, record.size);
-        if (choice.kind !== "image") return openLinked(target);
+        if (choice.kind !== "image") {
+          if (documentImageIntents.retire(intent)) openLinked(target);
+          return;
+        }
         setDocumentImage({
-          vaultId: initial.vaultId,
-          generation: initial.generation,
-          sourceKey,
-          sourcePath,
+          intent,
           path: target,
           size: record.size,
           mtimeMs: record.mtimeMs,
           ext: choice.ext,
-          serial,
           origin,
           isCurrent: current,
+          canRead,
         });
       })
       .catch(() => {
-        if (current()) openLinked(target);
+        if (canRead() && documentImageIntents.retire(intent)) openLinked(target);
       });
+  };
+  const finishDocumentImage = (image: NonNullable<typeof documentImage>) => {
+    if (!image.isCurrent() || !documentImageIntents.finish(image.intent, documentImageContext.current.source))
+      return false;
+    setDocumentImage((current) => (current?.intent === image.intent ? null : current));
+    return true;
   };
   useWebSelection(
     "notes",
@@ -1522,7 +1515,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                         onToggleFavorite={() =>
                           void run("notes.setFavorite", { path: tab.path, favorite: !(current?.favorite === true) })
                         }
-                        onOpen={(target) => openDocumentResource(tabKey(tab), tab.path, target)}
+                        onOpen={(target) => openDocumentResource(documentImageSource, target)}
                         onRevealPath={revealFile}
                         onClose={() => closeTab(tabKey(tab))}
                         onMenu={(el, actions) => {
@@ -1606,7 +1599,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       {liveDocumentImage ? (
         <Suspense fallback={null}>
           <DocumentImageViewer
-            key={liveDocumentImage.serial}
+            key={liveDocumentImage.intent.serial}
             path={liveDocumentImage.path}
             ext={liveDocumentImage.ext}
             size={liveDocumentImage.size}
@@ -1614,17 +1607,19 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
             overlay={{
               origin: liveDocumentImage.origin,
               isCurrent: liveDocumentImage.isCurrent,
-              onDismiss: () => setDocumentImage(null),
+              canRead: liveDocumentImage.canRead,
+              onBeginClose: () =>
+                liveDocumentImage.isCurrent() &&
+                documentImageIntents.beginClose(liveDocumentImage.intent, documentImageContext.current.source),
+              onDismiss: () => {
+                finishDocumentImage(liveDocumentImage);
+              },
               onCatalog: () => {
-                if (!liveDocumentImage.isCurrent()) return;
-                setDocumentImage(null);
-                openNote(liveDocumentImage.path, false, "catalog");
+                if (finishDocumentImage(liveDocumentImage)) openNote(liveDocumentImage.path, false, "catalog");
               },
             }}
             onOpenFile={(path) => {
-              if (!liveDocumentImage.isCurrent()) return;
-              setDocumentImage(null);
-              openLinked(path);
+              if (finishDocumentImage(liveDocumentImage)) openLinked(path);
             }}
           />
         </Suspense>
