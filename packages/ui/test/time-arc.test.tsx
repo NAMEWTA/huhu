@@ -182,3 +182,72 @@ test("强制颜色使用原 range 输入，过程仅预览且原生取消不会�
   await pointer(range, "pointerup", x(1140));
   expect(changed).toHaveBeenCalledExactlyOnceWith("19:00");
 });
+
+test("同屏两份全天时刻拥有各自的值、吸附、捕获和 SVG 资源", async () => {
+  const writes = [vi.fn(), vi.fn()];
+  function Pair() {
+    const [a, setA] = useState("07:15");
+    const [b, setB] = useState("19:00");
+    return (
+      <>
+        <TimeArc
+          label="甲提醒"
+          value={a}
+          onChange={(next) => {
+            writes[0]!(next);
+            setA(next);
+          }}
+        />
+        <TimeArc
+          label="乙提醒"
+          value={b}
+          onChange={(next) => {
+            writes[1]!(next);
+            setB(next);
+          }}
+        />
+      </>
+    );
+  }
+  const { host } = await renderUi(<Pair />);
+  const [first, second] = [...host.querySelectorAll<HTMLElement>(".hu-time-arc")];
+  const control = (el: HTMLElement) => el.querySelector<HTMLInputElement>('input[type="range"]')!;
+  const [one, two] = [control(first!), control(second!)];
+  pointerFixture(one);
+  pointerFixture(two);
+  expect(one.getAttribute("aria-label")).toBe("甲提醒滑尺");
+  expect(two.getAttribute("aria-label")).toBe("乙提醒滑尺");
+  const svgIds = [...host.querySelectorAll("svg.hu-arc-horizon [id]")].map((el) => el.id);
+  expect(svgIds).toHaveLength(4);
+  expect(new Set(svgIds).size).toBe(4);
+  for (const card of [first!, second!]) {
+    const own = new Set([...card.querySelectorAll("[id]")].map((el) => el.id));
+    for (const painted of card.querySelectorAll("[fill^='url('], [stroke^='url(']")) {
+      const reference =
+        (painted.getAttribute("fill") ?? "").match(/^url\(#(.+)\)$/) ??
+        (painted.getAttribute("stroke") ?? "").match(/^url\(#(.+)\)$/);
+      expect(reference && own.has(reference[1]!)).toBe(true);
+    }
+  }
+  await act(() => first!.querySelector<HTMLButtonElement>('[role="switch"]')!.click());
+  expect(first!.dataset.snap).toBe("false");
+  expect(second!.dataset.snap).toBe("true");
+  await pointer(one, "pointerdown", x(435), 7);
+  await pointer(one, "pointermove", x(1081), 7);
+  expect(one.getAttribute("aria-valuetext")).toBe("18:01");
+  expect(two.getAttribute("aria-valuetext")).toBe("19:00");
+  expect(writes[0]).not.toHaveBeenCalled();
+  expect(writes[1]).not.toHaveBeenCalled();
+  await pointer(one, "pointercancel", x(1081), 7);
+  expect(one.getAttribute("aria-valuetext")).toBe("07:15");
+  await pointer(two, "pointerdown", x(1140), 8);
+  await pointer(two, "pointermove", x(810), 8);
+  await pointer(two, "pointerup", x(810), 8);
+  expect(writes[0]).not.toHaveBeenCalled();
+  expect(writes[1]).toHaveBeenCalledExactlyOnceWith("13:30");
+  expect(one.getAttribute("aria-valuetext")).toBe("07:15");
+  expect(two.getAttribute("aria-valuetext")).toBe("13:30");
+  await keys(one, "End");
+  expect(writes[0]).toHaveBeenCalledExactlyOnceWith("23:59");
+  expect(two.getAttribute("aria-valuetext")).toBe("13:30");
+});
