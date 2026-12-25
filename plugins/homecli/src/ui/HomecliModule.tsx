@@ -103,6 +103,7 @@ import {
 import { WorkbenchChanges, type WorkspaceChangeBrowsing } from "./WorkbenchChanges.js";
 import { useWorkspaceGraphInspection, WorkspaceGraphInspection } from "./WorkspaceGraphInspection.js";
 import { useWorkspaceTabs } from "./WorkspaceTabs.js";
+import { useWorkspaceTabMemory } from "./workspace-tab-memory.js";
 import {
   detachPane,
   locatePane,
@@ -180,7 +181,6 @@ interface LaunchIntent {
   split?: Extract<WorkspaceTarget, { kind: "leaf" }> | null;
   preferredTemplate?: string;
 }
-type ViewSelection = { tab: string; leaf: string; zoom: string | null };
 // ConPTY can leave the current prompt untouched after a resize. Let xterm wrap it before trimming cells.
 const windowsShellDisplay = { reflowCursorLine: true };
 const spaceViews = [
@@ -244,8 +244,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const tabsId = useId();
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const closeWaiting = useRef(false);
-  const focusByTab = useRef(new Map<string, ViewSelection>());
-  const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<string>>(() => new Set());
   const [requestedSession, setRequestedSession] = useState<{
     spaceId: string;
     sessionId: string;
@@ -258,7 +256,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const [targetLaunch, setTargetLaunch] = useState<{ spaceId: string; name?: string }>();
   const [targetReady, setTargetReady] = useState<string>();
   const headingLaunch = useRef<HTMLButtonElement>(null);
-  const [selections, setSelections] = useState<Record<string, ViewSelection | null>>({});
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const [moveSource, setMoveSource] = useState<{
     spaceId: string;
@@ -610,24 +607,24 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   }, [workspaceActive, remote, machine, openNewSpace]);
   const view = space && workspace.data?.spaceId === space.id ? workspace.data : undefined;
   const recovery = space ? recoveries[space.id] : null;
-  const tabKey = (id: string) => JSON.stringify([space?.machineId, space?.id, space?.revision, id]);
   const focusSpaceId = space?.id;
   const savedFocus = useMemo(
     () =>
       focusSpaceId && view ? resolveSavedFocus(view.layout, readSpaceFocus(engine.vaultId, focusSpaceId)) : undefined,
     [engine.vaultId, focusSpaceId, view],
   );
-  const inSpace = space ? (selections[space.id] ?? (savedFocus ? { ...savedFocus, zoom: null } : null)) : null;
-  const tabOrder = view?.layout.tabs ?? [];
+  const tabMemory = useWorkspaceTabMemory({
+    vaultId: engine.vaultId,
+    connectionGeneration: engine.connectionGeneration,
+    space,
+    view,
+    confirmed: !!view && workspace.isSuccess && !workspace.isFetching && !workspace.isError && !busy && !writeReceipt.current && !moveSource,
+    active: workspaceActive,
+    suspended: !!browserRestore,
+    savedFocus,
+  });
+  const { tabOrder, tab, remembered, currentLeaf, openLeaves, cached } = tabMemory;
   const visibleTabs = tabOrder;
-  const tab = browserRestore
-    ? undefined
-    : (visibleTabs.find(({ id }) => id === inSpace?.tab) ??
-      visibleTabs.find(({ pane }) => leaves(pane).some(({ sessionId }) => sessionId !== null)) ??
-      visibleTabs[0]);
-  const openLeaves = tab ? leaves(tab.pane) : [];
-  const remembered = tab?.id === inSpace?.tab ? inSpace : tab && focusByTab.current.get(tabKey(tab.id));
-  const currentLeaf = openLeaves.find(({ id }) => id === remembered?.leaf) ?? openLeaves[0];
   const currentPaneTarget: WorkspaceTarget | null =
     tab && currentLeaf
       ? { kind: "leaf", tab: tab.id, leaf: currentLeaf.id, ...(currentLeaf.sessionId && { direction: "right" }) }
@@ -865,8 +862,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const writable = Boolean(view?.writable && !busy && !workspace.isError);
   const editable = writable && !workspace.isFetching;
   const canOpenLocalLaunch = writable && boundSpace && !checkoutUnavailable;
-  if (tab && !visitedTabs.has(tab.id)) setVisitedTabs(new Set([...visitedTabs, tab.id]));
-  const cached = tabOrder.filter(({ id }) => id !== tab?.id && visitedTabs.has(id)).flatMap(({ pane }) => leaves(pane));
 
   useEffect(() => {
     const check = (request: ExitRequest) => {
@@ -888,10 +883,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       if (event.key !== "Escape" || writeReceipt.current) return;
       event.preventDefault();
       setMoveSource(null);
-      setSelections((previous) => ({
-        ...previous,
-        [moving.spaceId]: { tab: moving.tab, leaf: moving.leaf.id, zoom: null },
-      }));
+      if (space) tabMemory.rememberSelection(space, { tab: moving.tab, leaf: moving.leaf.id, zoom: null });
       setActive(moving.leaf.sessionId);
       setFocusTarget(moving.leaf.id);
     };
@@ -1161,7 +1153,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         if (result.placement) {
           const { tab, leaf } = result.placement;
           if (!desktop) setBrowserTarget(workspacePaneLocation(space.id, { tab, leaf, sessionId: result.sessionId }));
-          setSelections((previous) => ({ ...previous, [space.id]: { tab, leaf, zoom: null } }));
+          tabMemory.rememberSelection(space, { tab, leaf, zoom: null });
           setFocusTarget(leaf);
         } else setNotice(`原终端 ${result.receipt.address} 已核对。`);
       }
@@ -1358,12 +1350,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       if (!browserTarget || tabId !== tab?.id || leafId !== currentLeaf?.id || active !== sessionId)
         setBrowserTarget(workspacePaneLocation(space.id, { tab: tabId, leaf: leafId, sessionId }));
     }
-    focusByTab.current.set(tabKey(tabId), { tab: tabId, leaf: leafId, zoom: zoomId });
-    setSelections((previous) => {
-      const remembered = previous[space.id];
-      if (remembered?.tab === tabId && remembered.leaf === leafId && remembered.zoom === zoomId) return previous;
-      return { ...previous, [space.id]: { tab: tabId, leaf: leafId, zoom: zoomId } };
-    });
+    tabMemory.rememberTabFocus(space, { tab: tabId, leaf: leafId, zoom: zoomId });
     setActive(sessionId);
   }
 
@@ -1386,10 +1373,12 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       if (navigation.current === generation && onSaved) {
         const focus = onSaved(view);
         setActive(focus?.leaf.sessionId ?? null);
-        setSelections((previous) => ({
-          ...previous,
-          [view.spaceId]: focus ? { tab: focus.tab, leaf: focus.leaf.id, zoom: null } : null,
-        }));
+        const owner =
+          toolSpace?.id === view.spaceId ? toolSpace :
+          space?.id === view.spaceId ? space :
+          [...availableSpaces, ...(remoteSpaces.data ?? [])].find(({ id }) => id === view.spaceId);
+        if (owner)
+          tabMemory.rememberSelection(owner, focus ? { tab: focus.tab, leaf: focus.leaf.id, zoom: null } : null);
         setFocusTarget(focus?.leaf.id ?? null);
       }
       return true;
@@ -1725,7 +1714,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     setShowReview(false);
     setRequestedSession(null);
     dismissMenu(false);
-    const previous = focusByTab.current.get(tabKey(id));
+    const previous = tabMemory.focusFor(id);
     const leavesInTab = leaves(destination.pane);
     const target = leavesInTab.find(({ id }) => id === previous?.leaf) ?? leavesInTab[0]!;
     tabFocus(id, target.id, target.sessionId, previous?.zoom ?? null);
@@ -1748,7 +1737,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     const selected =
       entry.id === tab?.id
         ? currentLeaf
-        : (leavesInTab.find(({ id }) => id === focusByTab.current.get(tabKey(entry.id))?.leaf) ?? first);
+        : (leavesInTab.find(({ id }) => id === tabMemory.focusFor(entry.id)?.leaf) ?? first);
     const session = list.find(({ id }) => id === selected?.sessionId);
     const status = session && sessionStatus(session);
     const waiting = session?.state === "running" && session.waiting?.active;
@@ -1955,7 +1944,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           location.tab,
           location.leaf,
           sessionId,
-          focusByTab.current.get(tabKey(location.tab))?.zoom === location.leaf ? location.leaf : null,
+          tabMemory.focusFor(location.tab)?.zoom === location.leaf ? location.leaf : null,
           false,
         );
         if (!liveTerminal.retainNavigationFocus)
@@ -2352,7 +2341,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       view &&
       locatePane(view.layout, active.sessionId);
     if (placement && active) {
-      const saved = focusByTab.current.get(tabKey(placement.tab));
+      const saved = tabMemory.focusFor(placement.tab);
       tabFocus(placement.tab, placement.leaf, active.sessionId, saved?.zoom === placement.leaf ? placement.leaf : null);
       setFocusTarget(placement.leaf);
     } else if (active) chooseAgent(active, item);
