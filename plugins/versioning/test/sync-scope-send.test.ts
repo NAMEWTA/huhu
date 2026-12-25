@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import type { CapabilityContext } from "@huhu/kernel";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -59,6 +60,7 @@ function fixture() {
       return new Map(paths.map((p) => [p, Buffer.from(p === index ? "valid index projection fixture" : "detached body projection fixture")]));
     },
     mcp: async () => ({ document: { format: 1, sources: [{ namespace: "fixture", transport: "stdio" }] }, rejectedCount: 0 }),
+    settleLedgerRestore: vi.fn(async (_context: CapabilityContext, _previewId: string, _decision: "confirmed" | "abandon"): Promise<"confirmed" | "cancelled" | null> => null),
     ledgerBackup: vi.fn(async (_files: ReadonlyMap<string, Uint8Array>, _book: string, _attachments: boolean) => ({
       fileName: "fixture.zip", base64: "dGVzdA==",
     })),
@@ -197,10 +199,14 @@ test("确认Ledger新账本恢复前持久于本机同一源tip指针，重开�
   expect(await reopened.readScopeRestorePointer("other-device", permit)).toBeNull();
   const next = await reopened.previewScopeReceive(undefined, permit, owner);
   await expect(reopened.prepareScopeReceiveBook(next.id, book, undefined, permit, owner)).rejects.toThrow();
-  await expect(reopened.clearScopeRestorePointer("other-device", previewId, permit)).rejects.toThrow();
-  // The existing Ledger capability is responsible for status/cancel; this
-  // fixture exercises only the separately verified local pointer lifecycle.
-  expect(await reopened.clearScopeRestorePointer(owner, previewId, permit)).toEqual({ cleared: true });
+  const actualContext = { caller: "desktop", subject: "desktop", signal: new AbortController().signal, requestId: "fixture" };
+  await expect(reopened.clearScopeRestorePointer("other-device", previewId, "confirmed", actualContext, permit)).rejects.toThrow();
+  expect(f.sources.settleLedgerRestore).not.toHaveBeenCalled();
+  await expect(reopened.clearScopeRestorePointer(owner, previewId, "confirmed", actualContext, permit)).rejects.toThrow();
+  expect(await reopened.readScopeRestorePointer(owner, permit)).toEqual(pointer);
+  f.sources.settleLedgerRestore.mockResolvedValueOnce("cancelled");
+  expect(await reopened.clearScopeRestorePointer(owner, previewId, "abandon", actualContext, permit)).toEqual({ cleared: true, outcome: "cancelled" });
+  expect(f.sources.settleLedgerRestore).toHaveBeenLastCalledWith(actualContext, previewId, "abandon");
   expect(await reopened.readScopeRestorePointer(owner, permit)).toBeNull();
   expect(f.fingerprint()).toEqual(before);
   expect(f.git(f.peer, "rev-parse", send.ref)).toBe(receipt.candidate);

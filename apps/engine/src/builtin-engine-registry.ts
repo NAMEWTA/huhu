@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import MailComposer from "nodemailer/lib/mail-composer";
 import SMTPConnection from "nodemailer/lib/smtp-connection";
-import { PluginManifestSchema, type HomeWidgetDefinition } from "@huhu/contracts";
+import { errors, PluginManifestSchema, type HomeWidgetDefinition } from "@huhu/contracts";
 import {
   builtinPluginMeta as meta,
   type BuiltinPluginId,
@@ -96,6 +96,7 @@ export interface BuiltinEngineContext {
   readonly publicAccess: ReturnType<typeof createEnginePublicHost>;
   planRuntime: ReturnType<typeof automations.apply>["runtime"] | undefined;
   safeStatus: ReturnType<typeof safe.apply> | undefined;
+  ledgerScopeRestoreGuard?: ledger.LedgerScopeRestoreGuard;
 }
 
 export interface BuiltinEnginePluginEntry {
@@ -200,9 +201,14 @@ export const builtinEngineRegistry = {
       },
       validateStaging: ledger.validateLedgerPackage,
     },
-    create: ({ dispatcherRef, settingsZone }) => ({
+    create: (d) => ({
       manifest: PluginManifestSchema.parse(ledgerManifest),
-      apply: (ctx, api) => ledger.apply(ctx, api, () => dispatcherRef.current!, settingsZone),
+      apply: (ctx, api) => ledger.apply(ctx, api, () => d.dispatcherRef.current!, d.settingsZone, (guard) => {
+        d.ledgerScopeRestoreGuard = guard;
+        return () => {
+          if (d.ledgerScopeRestoreGuard === guard) delete d.ledgerScopeRestoreGuard;
+        };
+      }),
     }),
   },
   mail: {
@@ -473,7 +479,9 @@ export const builtinEngineRegistry = {
     meta: meta.versioning,
     capabilities: versioning.versioningCapabilityDescriptors,
     homeWidget: { order: 2, definition: gitHomeWidget },
-    create: ({ knowledgeWriter, vault, plugins, notifications, moduleCredentialHost, getService }) => ({
+    create: (d) => {
+      const { knowledgeWriter, vault, plugins, notifications, moduleCredentialHost, getService } = d;
+      return {
       manifest: PluginManifestSchema.parse(versioningManifest),
       apply: (ctx, api) =>
         void versioning.apply(ctx, api, {
@@ -524,6 +532,25 @@ export const builtinEngineRegistry = {
               signal.throwIfAborted();
               return plugins.isEnabled("ledger") ? archive : null;
             },
+            async settleLedgerRestore(context, previewId, decision) {
+              const guard = d.ledgerScopeRestoreGuard;
+              if (!guard) return null;
+              // This is a private composition closure, not an unscoped plugin service.
+              const ownerCurrent = () => {
+                context.signal.throwIfAborted();
+                context.assertCapabilityCurrent?.();
+                const capabilities = d.dispatcherRef.current?.discover("desktop");
+                if (context.caller !== "desktop" || context.delegatedBy || !plugins.isEnabled("ledger") ||
+                    d.ledgerScopeRestoreGuard !== guard ||
+                    !capabilities?.some(({ name }) => name === "ledger.backups.status") ||
+                    (decision === "abandon" && !capabilities.some(({ name }) => name === "ledger.backups.cancel")))
+                  throw errors.permissionDenied("账本原恢复回查");
+              };
+              ownerCurrent();
+              const result = await guard(context, previewId, decision, ownerCurrent);
+              ownerCurrent();
+              return result;
+            },
             async mcp(signal) {
               signal.throwIfAborted();
               if (!plugins.isEnabled("mcp")) return null;
@@ -554,7 +581,8 @@ export const builtinEngineRegistry = {
           },
           ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }),
         }),
-    }),
+      };
+    },
   },
   ssh: {
     meta: meta.ssh,

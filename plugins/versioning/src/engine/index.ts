@@ -599,10 +599,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     }),
   );
   api.defineCapability(
-    bindCapability(caps.syncScopeRestoreClear, (c, { previewId }) => {
+    bindCapability(caps.syncScopeRestoreClear, (c, { previewId, decision }) => {
       const assertCurrent = () => checkScope(c, caps.syncScopeRestoreClear.name);
       assertCurrent();
-      return sync.clearScopeRestorePointer(scopeOwner(c), previewId, assertCurrent);
+      return sync.clearScopeRestorePointer(scopeOwner(c), previewId, decision, c, assertCurrent);
     }),
   );
   api.defineCapability(

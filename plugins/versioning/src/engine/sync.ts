@@ -16,6 +16,7 @@ import {
   type HistoryFileContent,
 } from "@huhu/contracts/git-history";
 import { HuhuError, errors } from "@huhu/contracts";
+import type { CapabilityContext } from "@huhu/kernel";
 import {
   readAsset,
   resolveInVault,
@@ -1203,11 +1204,20 @@ export class VaultSync {
     });
   }
 
-  clearScopeRestorePointer(owner: string, previewId: string, check: () => void) {
+  clearScopeRestorePointer(
+    owner: string, previewId: string, decision: "confirmed" | "abandon", context: CapabilityContext, check: () => void,
+  ) {
     return this.exclusive(async () => {
       check();
-      if (!this.scopeRestoreJournal) throw errors.invalidInput("本机恢复回执不可用");
-      return this.scopeRestoreJournal.clear(owner, previewId);
+      const journal = this.scopeRestoreJournal;
+      const pointer = journal?.current(owner);
+      if (!journal || !pointer || pointer.previewId !== previewId || !this.scopeSources?.settleLedgerRestore)
+        throw errors.invalidInput("原恢复回执不可核验，保留本机指针");
+      const outcome = await this.scopeSources.settleLedgerRestore(context, previewId, decision);
+      check();
+      if (!outcome || (decision === "confirmed" && outcome !== "confirmed"))
+        throw errors.invalidInput("Ledger owner 尚无已提交或已取消原恢复的确证，保留指针");
+      return { ...journal.clear(owner, previewId), outcome };
     });
   }
 

@@ -5,7 +5,7 @@ import path from "node:path";
 import { ledgerBusinessDayRange, type LedgerRecord } from "@huhu/contracts";
 import { exportPackage, importPackage, OperationLog, readBoundedZip, writeBoundedZip } from "@huhu/vault";
 import { afterEach, expect, test, vi } from "vitest";
-import { exportScopeLedgerBackup, ledgerPackageSelection, ledgerScopeSelection, validateLedgerPackage, withLedgerSnapshot } from "../src/engine/index.js";
+import { exportScopeLedgerBackup, ledgerPackageSelection, ledgerScopeSelection, validateLedgerPackage, withLedgerSnapshot, type LedgerScopeRestoreGuard } from "../src/engine/index.js";
 import { attachmentPath, bookPath, indexSchema, stateSchema } from "../src/engine/store.js";
 import { backupModules, type BackupPreview, type ExportedBackup } from "../src/shared/backups.js";
 import type { Book, BookList } from "../src/shared/books.js";
@@ -455,4 +455,51 @@ test("显式Git账本投影剔除本机操作回执，真实收到的完整/脱�
   expect(() => exportScopeLedgerBackup(attachmentOnly, source.book.id, true)).toThrow();
   expect(source.engine.vault.files.read(".huhu/ledger/books.json")!.bytes).toEqual(originalIndex);
   expect(source.engine.vault.files.read(file)!.bytes).toEqual(originalState);
+});
+
+test("显式恢复原指针只能以Ledger owner真实历史回执清除，或在同一恢复队列明确取消未提交preview", async () => {
+  const source = await populate();
+  const archive = await source.engine.call<ExportedBackup>("ledger.backups.export", { ...source.ref, modules: allModules });
+  let guard: LedgerScopeRestoreGuard | undefined;
+  const target = await ledgerEngine(root(), false, undefined, { scopeRestoreGuard: (current) => {
+    guard = current;
+    return () => { if (guard === current) guard = undefined; };
+  } });
+  cleanup.push(target.close);
+  const context = { caller: "desktop", subject: "desktop", signal: new AbortController().signal, requestId: randomUUID() };
+  const current = () => {};
+  expect(guard).toBeDefined();
+  const cancelled = await target.call<BackupPreview>("ledger.backups.preview", { base64: archive.base64 });
+  expect(await guard!(context, cancelled.previewId, "confirmed", current)).toBeNull();
+  expect(await target.call("ledger.backups.status", { previewId: cancelled.previewId })).toBeNull();
+  // Ordinary second identity must not be able to cancel a still-owned preview.
+  await expect(guard!({ ...context, subject: "another-desktop" }, cancelled.previewId, "abandon", current)).rejects.toThrow();
+  await expect(guard!(context, cancelled.previewId, "abandon", () => { throw new Error("fixture scope revoked"); })).rejects.toThrow();
+  expect(await guard!(context, cancelled.previewId, "abandon", current)).toBe("cancelled");
+  expect(await target.invoke("ledger.backups.confirm", { previewId: cancelled.previewId, name: "不应恢复", modules: allModules }))
+    .toMatchObject({ ok: false });
+  expect(await target.call("ledger.backups.status", { previewId: cancelled.previewId })).toBeNull();
+
+  // Both actions are ordinary calls on the exact same owner's preview. Whichever
+  // enters the Ledger queue first wins; never report cancelled if a restore did commit.
+  const competing = await target.call<BackupPreview>("ledger.backups.preview", { base64: archive.base64 });
+  const confirm = target.call<Book>("ledger.backups.confirm", { previewId: competing.previewId, name: "正常竞争恢复", modules: allModules });
+  const disposition = guard!(context, competing.previewId, "abandon", current);
+  const [finalRestore, finalDisposition] = await Promise.allSettled([confirm, disposition]);
+  expect(finalDisposition.status).toBe("fulfilled");
+  if (finalDisposition.status !== "fulfilled") throw finalDisposition.reason;
+  const actual = await target.call<Book | null>("ledger.backups.status", { previewId: competing.previewId });
+  if (finalDisposition.value === "confirmed") {
+    expect(finalRestore.status).toBe("fulfilled");
+    expect(actual).not.toBeNull();
+  } else {
+    expect(finalDisposition.value).toBe("cancelled");
+    expect(finalRestore.status).toBe("rejected");
+    expect(actual).toBeNull();
+  }
+  const committed = await target.call<BackupPreview>("ledger.backups.preview", { base64: archive.base64 });
+  const restored = await target.call<Book>("ledger.backups.confirm", { previewId: committed.previewId, name: "已确认恢复", modules: allModules });
+  expect(await guard!(context, committed.previewId, "confirmed", current)).toBe("confirmed");
+  expect(await guard!(context, committed.previewId, "abandon", current)).toBe("confirmed");
+  expect(await target.call<Book>("ledger.backups.confirm", { previewId: committed.previewId, name: "已确认恢复", modules: allModules })).toEqual(restored);
 });

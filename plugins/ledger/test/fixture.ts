@@ -18,13 +18,13 @@ import { ScheduleGate } from "../../automations/src/engine/schedule-gate.js";
 import type { PlanScheduler } from "../../automations/src/engine/plan-scheduler.js";
 import automationsManifest from "../../automations/huhu-plugin.json";
 import manifest from "../huhu-plugin.json";
-import { apply, ledgerCapabilityDescriptors } from "../src/engine/index.js";
+import { apply, ledgerCapabilityDescriptors, type LedgerScopeRestoreGuard } from "../src/engine/index.js";
 
 export async function ledgerEngine(
   directory: string,
   readOnly = false,
   clock?: { now(): number },
-  options?: { notes?: boolean; zone?: () => string },
+  options?: { notes?: boolean; zone?: () => string; scopeRestoreGuard?: (guard: LedgerScopeRestoreGuard) => void | (() => void) },
 ) {
   const vault = await Vault.open(directory, { create: !readOnly, readOnly });
   const registry = new CapabilityRegistry();
@@ -72,7 +72,7 @@ export async function ledgerEngine(
   registry.declareDescriptors("ledger", ledgerCapabilityDescriptors);
   plugins.register({
     manifest: PluginManifestSchema.parse(manifest),
-    apply: (ctx, api) => apply(ctx, api, () => dispatcher, zone),
+    apply: (ctx, api) => apply(ctx, api, () => dispatcher, zone, options?.scopeRestoreGuard),
   });
   if (options?.notes) {
     await index.build();
