@@ -24,4 +24,4 @@
 
 扩充现有文件，实施者逐个文件运行 `pnpm exec vitest run packages/ui/test/date-fields.test.tsx`。在现有 spec 补用例，写好后交 Lead 串行执行 `pnpm e2e tests/e2e/workflows/tasks-motion-combo.spec.ts -g '全天拖动与夜间月亮'`。按最新整合位置调整路径并回填本票。
 
-当前仅规划。实施时在本票维护进展，取得结果后写 `evidences/13-time-arc.md`，由[计划](../plan.md)回查。
+原规划现已有 [#502 历史双入口与四态视觉核对](../evidences/13-time-arc.md)；发现强制颜色轴标签偏淡，最终同 SHA 仍待验。实施时在本票维护进展，取得结果后写 `evidences/13-time-arc.md`，由[计划](../plan.md)回查。
