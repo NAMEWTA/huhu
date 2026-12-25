@@ -1,6 +1,5 @@
 import {
   sshManagementGrantActive,
-  ToolAccessSnapshotSchema,
   type SshManagementGrant,
   type ToolAccessResources,
   type ToolAccessSnapshot,
@@ -10,10 +9,12 @@ import { Badge, Banner, Button, Dialog, Field, Select, useRetainedValue } from "
 import { CalendarDateField } from "@huhu/ui/date-controls";
 import { DataTable } from "@huhu/ui/data-table";
 import { SwipeActionRow } from "@huhu/ui/swipe-row";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CapabilityError } from "../engine-client/client.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "../settings/WorkbenchTimeZone.js";
+
+import { selectedHostGrantOperation } from "./ssh-host-grant-operation.js";
 
 import "./ssh-host-grants.css";
 
@@ -47,17 +48,25 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
   const title = useId();
   const hosts = useCapability<Host[]>("ssh.hosts.list");
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const owner = useRef(engine);
-  owner.current = engine;
+  const operation = selectedHostGrantOperation(engine);
+  const snapshot = useSyncExternalStore(operation.subscribe, operation.get, operation.get);
+  const view = useRef({ engine, policy, writable });
+  view.current = { engine, policy, writable };
+  const mounted = useRef<typeof engine | null>(null);
+  useLayoutEffect(() => {
+    mounted.current = engine;
+    return () => {
+      if (mounted.current === engine) mounted.current = null;
+    };
+  }, [engine]);
+  useLayoutEffect(() => operation.observe(policy, writable), [operation, policy, writable]);
+  useEffect(() => setDraft(null), [engine.connectionGeneration]);
   useEffect(() => {
-    setDraft(null);
-    setBusy(false);
-    setMessage("");
-    setError("");
-  }, [engine.connectionGeneration]);
+    if (snapshot.clearDraft) setDraft(null);
+  }, [snapshot.clearDraft]);
+  const result = operation.result(policy, writable);
+  const message = result?.kind === "verified" ? "已保存 SSH 主机授权。" : "";
+  const error = result?.kind === "error" ? result.text : "";
   const saved = policy?.state === "ready" ? (policy.resources?.["ssh.hosts"] ?? []) : [];
   const selected = draft?.ids ?? new Set(saved);
   const currentHosts = hosts.isSuccess ? hosts.data : [];
@@ -72,14 +81,13 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
   for (const id of saved) if (!rows.has(id)) rows.set(id, `主机不可用 · …${id.slice(-6)}`);
   const changed = selected.size !== saved.length || saved.some((id) => !selected.has(id));
   const stale = draft !== null && policy?.state === "ready" && draft.revision !== policy.revision;
-  const editingBlocked = busy || !writable || policy?.state !== "ready";
+  const editingBlocked = snapshot.busy || !writable || policy?.state !== "ready";
   const sshDisabled = hosts.error instanceof CapabilityError && hosts.error.code === "PLUGIN_DISABLED";
   const refresh = () => query.invalidateQueries({ queryKey: [engine.vaultId, "gateway.get"] });
 
   function choose(id: string, checked: boolean) {
-    if (!writable || policy?.state !== "ready") return;
-    setError("");
-    setMessage("");
+    if (editingBlocked || policy?.state !== "ready") return;
+    operation.clear();
     setDraft((previous) => {
       const ids = new Set(previous?.ids ?? saved);
       if (checked) ids.add(id);
@@ -88,80 +96,24 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
     });
   }
 
-  async function save() {
+  function save() {
     if (!draft || !changed || editingBlocked || stale) return;
-    setBusy(true);
-    setError("");
-    setMessage("");
-    let attempted = false;
-    let acknowledged = false;
-    const notVerified = "授权修改已有写入回执，当前状态尚未核实。请刷新核对后再修改。";
-    try {
-      const ids = [...draft.ids].sort();
-      const resources: ToolAccessResources = { "ssh.hosts": ids };
-      const preview = await engine.call<{ revision: number; catalogRevision: string }>("gateway.policy.preview", {
-        resources,
-        expectedRevision: draft.revision,
-      });
-      if (owner.current !== engine) return;
-      attempted = true;
-      const receipt = await engine.call<{ revision: number; changed: boolean }>(
-        "gateway.policy.update",
-        { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision },
-        { write: true },
-      );
-      if (
-        !Number.isSafeInteger(receipt.revision) ||
-        typeof receipt.changed !== "boolean" ||
-        receipt.revision !== preview.revision + (receipt.changed ? 1 : 0)
-      )
-        throw new CapabilityError("INTERNAL", "未收到有效的授权写入回执。", { outcome: "unknown" });
-      acknowledged = true;
-      if (owner.current !== engine) return;
-      setDraft(null);
-      // A query refresh is not a receipt. Read the actual current owner
-      // once, without replaying the write or reconstructing unrelated groups.
-      const result = await engine.call<{ toolAccess: unknown }>("gateway.get", {});
-      if (owner.current !== engine) return;
-      const parsed = ToolAccessSnapshotSchema.safeParse(result.toolAccess);
-      const actual = parsed.success && parsed.data.state === "ready" ? parsed.data : null;
-      const observed = actual?.resources?.["ssh.hosts"] ?? [];
-      if (
-        !actual ||
-        actual.revision !== receipt.revision ||
-        observed.length !== ids.length ||
-        observed.some((id) => !ids.includes(id))
-      ) {
-        setError(notVerified);
-      } else {
-        setMessage("已保存 SSH 主机授权。");
-      }
-    } catch (failure) {
-      if (owner.current !== engine) return;
-      if (acknowledged) {
-        // The accepted write must not be mistaken for rejection, even when a
-        // later read fails or other policy changes are observed.
-        setError(notVerified);
-      } else if (attempted && (!(failure instanceof CapabilityError) || failure.details?.["outcome"] === "unknown")) {
-        setDraft(null);
-        setError("授权修改结果未知。请刷新核对当前授权后再修改。");
-      } else {
-        setError(
-          failure instanceof CapabilityError && failure.code === "VERSION_CONFLICT"
-            ? "授权策略已变化。请核对当前授权后重新选择。"
-            : failure instanceof Error
-              ? failure.message
-              : String(failure),
+    const target = { revision: draft.revision, before: [...saved], ids: [...draft.ids].sort() };
+    void operation.save(
+      target,
+      () => {
+        const current = view.current;
+        return (
+          mounted.current === engine &&
+          current.engine === engine &&
+          current.writable &&
+          current.policy?.state === "ready" &&
+          current.policy.revision === target.revision
         );
-      }
-    } finally {
-      // Reconcile all current displays but do not convert a verified outcome
-      // into a failed write merely because a secondary cache refresh failed.
-      if (owner.current === engine) {
-        await refresh().catch(() => undefined);
-        if (owner.current === engine) setBusy(false);
-      }
-    }
+      },
+      refresh,
+      () => view.current.engine === engine,
+    );
   }
 
   return (
@@ -205,7 +157,7 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
         ))}
         {rows.size > 0 ? (
           <div className="hu-gateway-grant-actions">
-            <Button type="submit" variant="primary" disabled={!changed || stale}>
+            <Button type="submit" variant="primary" disabled={editingBlocked || !changed || stale}>
               保存主机授权
             </Button>
             {draft && (
@@ -213,7 +165,7 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
                 type="button"
                 onClick={() => {
                   setDraft(null);
-                  setError("");
+                  operation.clear();
                 }}
               >
                 放弃修改
