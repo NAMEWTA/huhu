@@ -15,7 +15,6 @@ import {
   captureOpenRequestSource,
   registerExitParticipant,
   type ExitRequest,
-  onOpenTaskRequest,
   queryKey,
   SystemDeleteDialog,
   useCapability,
@@ -65,6 +64,7 @@ import { EMPTY_TASKS, useTaskPageProjection } from "./task-page-projection.js";
 import { useTaskQuickDraft } from "./TaskQuickAdd.js";
 import { TaskReferenceScope } from "./TaskReferences.js";
 import { isOpenSelect } from "./task-keys.js";
+import { bindTaskOpenReceiver } from "./task-open-receiver.js";
 import { useTaskRowExits, type RowCompletion, type RowDeletion } from "./use-task-row-exits.js";
 import { useTaskListFocus } from "./task-list-focus-owner.js";
 import { useTaskRowActions, type RowContext, type RowData } from "./TaskRows.js";
@@ -229,14 +229,12 @@ function TasksWorkbench({
 
   useLayoutEffect(() => {
     if (!paneActive) return;
-    return onOpenTaskRequest((id, destination) =>
-      depart(() => {
-        setSelectedId(id);
-        setTaskRequest({ taskId: id, destination });
-        setNavOpen(false);
-      }),
-    );
-  }, [paneActive, depart]);
+    return bindTaskOpenReceiver(engine, depart, (id, destination) => {
+      setSelectedId(id);
+      setTaskRequest({ taskId: id, destination });
+      setNavOpen(false);
+    });
+  }, [paneActive, engine, depart]);
   useEffect(() => () => void (freshTimer.current && clearTimeout(freshTimer.current)), []);
 
   // 布局：以 Tasks 自己的容器宽度为准
