@@ -229,7 +229,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       return git.log(i.limit, "HEAD", external(c));
     }),
   );
-  api.defineCapability(bindCapability(caps.gitHistory, ({ signal }, { request }) => git.history(request, signal)));
+  api.defineCapability(bindCapability(caps.gitHistory, (context, { request }) => git.history(request, context)));
   api.defineCapability(
     bindCapability(caps.gitDiff, async (c, i) => {
       let rel = i.path;

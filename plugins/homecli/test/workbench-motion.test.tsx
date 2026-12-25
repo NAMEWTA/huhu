@@ -383,7 +383,7 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
           branch: "refs/heads/review",
           commits: [head, parent],
           refs: [],
-          more: false,
+          next: null,
         };
       if (request.kind === "commit")
         return {
@@ -639,7 +639,7 @@ const graphHistory = (id: string, subject: string) => ({
   branch: "refs/heads/main",
   commits: [{ id, parents: [], author: "Fixture", at: "2026-12-01T00:00:00.000Z", subject }],
   refs: [],
-  more: false,
+  next: null,
 });
 
 function pendingGraphHistory() {
@@ -1075,7 +1075,7 @@ test("U01 工具宽度按实际测量的轨道约束，指针切换、取消、�
   fake.call.mockImplementation(async (name) => {
     if (name === "homecli.workspaces.local.files.list") return { entries: [] };
     if (name === "homecli.workspaces.local.gitHistory")
-      return { kind: "history", head: null, branch: null, commits: [], refs: [], more: false };
+      return { kind: "history", head: null, branch: null, commits: [], refs: [], next: null };
     return {};
   });
   await mount(<HomecliModule section="" onSection={() => {}} />);

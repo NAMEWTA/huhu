@@ -49,7 +49,7 @@ const history = {
   branch: null,
   refs: [],
   commits: [head, base],
-  more: false,
+  next: null,
 } satisfies GitHistoryResponse;
 const detail = (commit: HistoryCommit) =>
   ({
@@ -266,13 +266,15 @@ test("跳到下一页父提交后返回图谱，焦点落在新加载的父节�
     parents: [(index + 1).toString(16).padStart(40, "0")],
   }));
   const load: LoadGitHistory = async (request) => {
-    if (request.kind === "history")
+    if (request.kind === "history") {
+      const offset = request.cursor ? 100 : 0;
       return {
         ...history,
         head: commits[0]!.id,
-        commits: commits.slice(0, request.limit),
-        more: request.limit < commits.length,
+        commits: commits.slice(offset, offset + request.limit),
+        next: offset + request.limit < commits.length ? "00000000-0000-4000-8000-000000000001" : null,
       };
+    }
     if (request.kind === "commit") return detail(commits.find((entry) => entry.id === request.id)!);
     return file(request, "正文");
   };
@@ -286,6 +288,57 @@ test("跳到下一页父提交后返回图谱，焦点落在新加载的父节�
   });
   expect(row(parent)).not.toBeNull();
   expect(document.activeElement).toBe(row(parent));
+});
+
+test("追加下一页期间保留已确认图谱，切换引用取消旧页且迟到响应不能覆盖新图", async () => {
+  const commits = Array.from({ length: 101 }, (_, index) => ({
+    ...head,
+    id: (index + 1).toString(16).padStart(40, "0"),
+    parents: index === 100 ? [] : [(index + 2).toString(16).padStart(40, "0")],
+    subject: "提交 " + (index + 1),
+  }));
+  let oldSignal!: AbortSignal;
+  let finish!: (value: GitHistoryResponse) => void;
+  const cursor = "00000000-0000-4000-8000-000000000001";
+  const load: LoadGitHistory = async (request, signal) => {
+    if (request.kind === "history") {
+      if (request.ref === "@head") return { ...history, head: commits[0]!.id, commits: [commits[0]!], next: null };
+      if (request.cursor) {
+        expect(request.cursor).toBe(cursor);
+        oldSignal = signal;
+        return new Promise((resolve) => {
+          finish = resolve;
+        });
+      }
+      return { ...history, head: commits[0]!.id, commits: commits.slice(0, 100), next: cursor };
+    }
+    if (request.kind === "commit") return detail(commits.find(({ id }) => id === request.id)!);
+    return file(request, "普通文件正文");
+  };
+  await show(load);
+  const firstRow = row(commits[0]!.id);
+  expect(firstRow).toBeTruthy();
+  const more = [...host.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === "加载更多")!;
+  await click(more);
+  expect(oldSignal.aborted).toBe(false);
+  expect(row(commits[0]!.id)).toBe(firstRow);
+  const ref = host.querySelector<HTMLSelectElement>("select")!;
+  await act(async () => {
+    ref.value = "@head";
+    ref.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(oldSignal.aborted).toBe(true);
+  await act(async () =>
+    finish({
+      ...history,
+      head: commits[0]!.id,
+      commits: [{ ...commits[100]!, subject: "迟到的旧页" }],
+      next: null,
+    }),
+  );
+  expect(host.textContent).not.toContain("迟到的旧页");
+  expect(host.querySelectorAll("[data-commit]")).toHaveLength(1);
+  expect(row(commits[0]!.id)).toBeTruthy();
 });
 
 test("重开图谱在异步载入后只滚动一次，焦点留在返回入口", async () => {

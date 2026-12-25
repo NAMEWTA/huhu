@@ -26,6 +26,12 @@ import { startHcTargetWorkspaces } from "./fixtures/hc-target-workspaces.js";
 const requestId = (digit: number) => `hc-terminal-${String(digit).padStart(32, "0")}`;
 const catalog = (root: string) => path.join(root, ".huhu", "homecli", "spaces");
 const scope = (space: { id: string; revision: number }) => ({ spaceId: space.id, spaceRevision: space.revision });
+const historyContext = () => ({
+  caller: "desktop",
+  subject: "fixture-desktop",
+  requestId: "fixture-history",
+  signal: new AbortController().signal,
+});
 
 class SocketView extends EventEmitter {
   readonly OPEN = 1;
@@ -135,13 +141,43 @@ test("远端普通目录保存和重新打开后可读文件和启动 Shell，�
   }
 });
 
+test("目标工作区同一选定检出的普通两页历史完整并且浏览不写仓库", async () => {
+  const { fake, workspaces, box, close } = await workspaceFixture();
+  try {
+    fake.runGit("host-box", ["commit", "--allow-empty", "-qm", "普通第二个提交"]);
+    const refs = fake.runGit("host-box", ["show-ref"]);
+    const index = fake.runGit("host-box", ["ls-files", "--stage"]);
+    const read = (request: Parameters<typeof workspaces.gitHistory>[1]) =>
+      workspaces.gitHistory(scope(box), request, historyContext());
+    const first = await read({ kind: "history", ref: "@head", limit: 1 });
+    if (first.kind !== "history") throw new Error("预期首批图谱");
+    expect(first.commits).toHaveLength(1);
+    expect(first.next).toEqual(expect.any(String));
+    if (!first.next) throw new Error("预期续页");
+    const second = await read({ kind: "history", ref: "@head", limit: 1, cursor: first.next });
+    if (second.kind !== "history") throw new Error("预期后续图谱");
+    expect(second.next).toBeNull();
+    expect(second.head).toBe(first.head);
+    expect(first.commits[0]!.parents).toEqual([second.commits[0]!.id]);
+    expect(fake.runGit("host-box", ["show-ref"])).toBe(refs);
+    expect(fake.runGit("host-box", ["ls-files", "--stage"])).toBe(index);
+    expect(fake.terminals.size).toBe(0);
+  } finally {
+    await close();
+  }
+});
+
 test("两个目标的同名检出保持独立提交历史，查询不创建终端或改写引用", async () => {
   const fixture = await workspaceFixture();
   try {
     const { box, lab, fake, workspaces } = fixture;
     const read = async (space: typeof box) => {
       const refs = fake.runGit(space.machineId, ["show-ref"]);
-      const history = await workspaces.gitHistory(scope(space), { kind: "history", ref: "*", limit: 10 });
+      const history = await workspaces.gitHistory(
+        scope(space),
+        { kind: "history", ref: "*", limit: 10 },
+        historyContext(),
+      );
       if (history.kind !== "history" || !history.head) throw new Error("夹具应有初始提交");
       expect(history.refs).toContainEqual({
         id: "refs/remotes/origin/main",
@@ -150,11 +186,15 @@ test("两个目标的同名检出保持独立提交历史，查询不创建终�
         kind: "remote",
       });
       expect(
-        await workspaces.gitHistory(scope(space), {
-          kind: "file",
-          id: history.head,
-          path: "readme.txt",
-        }),
+        await workspaces.gitHistory(
+          scope(space),
+          {
+            kind: "file",
+            id: history.head,
+            path: "readme.txt",
+          },
+          historyContext(),
+        ),
       ).toEqual({
         kind: "file",
         id: history.head,
@@ -1533,7 +1573,7 @@ test(
         code: "VERSION_CONFLICT",
       });
       await expect(
-        workspaces.gitHistory(checkout, { kind: "history", ref: "@head", limit: 10 }),
+        workspaces.gitHistory(checkout, { kind: "history", ref: "@head", limit: 10 }, historyContext()),
       ).resolves.toMatchObject({ branch: "refs/heads/feat/review" });
       const run = await workspaces.launch({
         ...scope(box),
