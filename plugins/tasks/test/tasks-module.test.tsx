@@ -2631,6 +2631,46 @@ test("切换任务先处理原正文，失败保留草稿，重试保存后才�
   expect(fixture.engine.call.mock.calls[1]?.[1].patch).toEqual({ body: "未保存正文" });
 });
 
+test("A19 与编辑内容无关的重绘不发脏信号，原任务卸载后不再保留或写入草稿", async () => {
+  const bridge = await import("@huhu/workbench");
+  const flushers = await import("../../../packages/workbench/src/state/flushers.js");
+  const watch = vi.spyOn(bridge, "registerDirtyDoc");
+  let unwatch = () => {};
+  try {
+    const original = makeTask("dirty-owner", { title: "观察编辑记录", type: "human" });
+    fixture.tasks = [original];
+    render();
+    act(() => requestOpenTask(original.id));
+    await settle();
+    expect(watch).toHaveBeenCalledTimes(1);
+    const held = watch.mock.calls[0]![0];
+    const reads = vi.spyOn(held, "isDirty");
+    unwatch = flushers.installBrowserDraftGuard(window, document);
+    expect(reads).toHaveBeenCalled();
+    reads.mockClear();
+    render(() => () => {});
+    expect(reads).not.toHaveBeenCalled();
+    typeInput(get<HTMLInputElement>("detail-title"), "当前已修改的任务标题");
+    expect(reads).toHaveBeenCalled();
+    const prompt = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(prompt);
+    expect(prompt.defaultPrevented).toBe(true);
+    expect(held.isDirty()).toBe(true);
+    const revision = held.revision();
+    expect(revision).toBeGreaterThan(0);
+    await act(async () => root.render(null));
+    expect(held.isDirty()).toBe(false);
+    expect(held.checkpoint?.()).toBe(false);
+    expect(await held.save()).toBe(false);
+    expect(await held.saveRevision({ revision, current: () => true })).toBe(false);
+    await expect(held.keepDraft()).rejects.toMatchObject({ name: "AbortError" });
+    expect(fixture.engine.call.mock.calls.filter(([name]) => name === "tasks.update")).toHaveLength(0);
+  } finally {
+    unwatch();
+    watch.mockRestore();
+  }
+});
+
 test("A19 同一任务仅有一个已提交详情会话，旧会话卸载后不能再冻结或保存", async () => {
   const detail = await import("../src/ui/detail-draft.js");
   const registration = vi.spyOn(detail, "registerTaskDetailSession");
