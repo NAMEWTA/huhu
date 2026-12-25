@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
-import type { McpCatalogView, McpSourceDeletePreview, McpSourcesView } from "@huhu/contracts";
+import type { McpCatalogView, McpSource, McpSourceDeletePreview, McpSourcesView } from "@huhu/contracts";
 import { McpSection } from "../src/ui/McpSection.js";
 import { StderrCapture } from "../src/engine/diagnostics.js";
 import { ContributionRegistry, EngineClient, EngineProvider, EventStream } from "@huhu/workbench";
@@ -477,4 +477,177 @@ test("MCP tabs separate grant subjects, virtualize 160 tools and drop stale conf
     expect(panel.textContent).toContain("当前配置指纹配置-2");
     expect(panel.textContent).toContain("来源已更新，请重新核对后确认。");
   });
+});
+
+test("source editor keeps a composing name and focus through a live source readback; cancel never writes", async () => {
+  const emitChange = sourceEvents();
+  let current: McpSource = {
+    ...source,
+    configuration: {
+      transport: "streamable-http",
+      url: "https://example.test/mcp",
+      headers: {},
+      authentication: { kind: "none" },
+    },
+  };
+  const call = vi.fn(async (name: string, input: unknown) => {
+    if (name === "mcp.sources.list") {
+      return {
+        ...list,
+        revision: current.revision,
+        rejectedCount: 0,
+        sources: [
+          {
+            ...list.sources[0],
+            source: current,
+            credential: { state: "unconfigured" },
+            execution: null,
+            exit: null,
+          },
+        ],
+      };
+    }
+    if (name === "mcp.sources.update") {
+      expect(input).toMatchObject({ sourceId: source.sourceId, expectedRevision: 10, displayName: "保存名称" });
+      current = { ...current, revision: 11, displayName: "保存名称" };
+      return { sourceId: source.sourceId };
+    }
+    if (name === "mcp.catalog.list") return emptyCatalog;
+    if (name === "gateway.get") return { mcp: { enabled: false }, toolAccess: { state: "ready", revision: 1 } };
+    if (name === "vault.info") return { readOnly: false };
+    return [];
+  });
+  const panel = await mount(call, true, new ContributionRegistry());
+  await clickButton(panel, "外部来源");
+  await waitFor(() => expect(sourceSection(panel).textContent).toContain("目标来源"));
+  await clickButton(sourceSection(panel), "目标来源");
+  const detail = panel.querySelector<HTMLElement>('[data-testid="mcp-source-detail"]')!;
+  const heading = detail.querySelector("h2")!;
+  expect(document.activeElement).toBe(heading);
+  await clickButton(detail, "编辑");
+  const editor = panel.querySelector<HTMLDialogElement>("dialog[open]")!;
+  const nameInput = editor.querySelector<HTMLInputElement>('input[name="displayName"]')!;
+  const inputValue = (value: string) =>
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(nameInput, value);
+  expect(nameInput.value).toBe("目标来源");
+  await act(async () => {
+    nameInput.focus();
+    nameInput.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, data: "临" }));
+    inputValue("未保存候选");
+    nameInput.dispatchEvent(
+      new InputEvent("input", { bubbles: true, isComposing: true, inputType: "insertCompositionText" }),
+    );
+  });
+  current = { ...current, revision: 10, displayName: "已读回名称" };
+  await act(async () => emitChange("updated"));
+  await waitFor(() => expect(heading.textContent).toBe("已读回名称"));
+  expect(panel.querySelector('[data-testid="mcp-source-detail"]')).toBe(detail);
+  expect(editor.querySelector('input[name="displayName"]')).toBe(nameInput);
+  expect(nameInput.value).toBe("未保存候选");
+  expect(document.activeElement).toBe(nameInput);
+  expect(call.mock.calls.some(([name]) => name === "mcp.sources.update")).toBe(false);
+  await act(async () => {
+    nameInput.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "未保存候选" }));
+  });
+  await clickButton(editor, "取消");
+  await waitFor(() => expect(panel.querySelector("dialog")).toBeNull());
+  expect(call.mock.calls.some(([name]) => name === "mcp.sources.update")).toBe(false);
+
+  await clickButton(detail, "编辑");
+  const reopened = panel.querySelector<HTMLDialogElement>("dialog[open]")!;
+  const savedName = reopened.querySelector<HTMLInputElement>('input[name="displayName"]')!;
+  expect(savedName).not.toBe(nameInput);
+  expect(savedName.value).toBe("已读回名称");
+  expect(reopened.querySelector<HTMLInputElement>('input[name="namespace"]')?.readOnly).toBe(true);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(savedName, "保存名称");
+    savedName.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await clickButton(reopened, "保存配置");
+  await waitFor(() => {
+    expect(panel.querySelector("dialog")).toBeNull();
+    expect(heading.textContent).toBe("保存名称");
+  });
+  expect(call.mock.calls.filter(([name]) => name === "mcp.sources.update")).toHaveLength(1);
+  expect(call).toHaveBeenCalledWith(
+    "mcp.sources.update",
+    {
+      sourceId: source.sourceId,
+      expectedRevision: 10,
+      displayName: "保存名称",
+      configuration: {
+        transport: "streamable-http",
+        url: "https://example.test/mcp",
+        headers: {},
+        authentication: { kind: "none" },
+      },
+    },
+    { write: true },
+  );
+});
+
+test("read-only source workspace keeps inspection and export visible but disables actual source mutations", async () => {
+  const local: McpSource = {
+    ...source,
+    configuration: { transport: "stdio", command: "fixture-command", args: [], environment: {} },
+  };
+  const remote: McpSource = { ...source, sourceId: "remote", namespace: "remote", displayName: "远端来源" };
+  const call = vi.fn(async (name: string) => {
+    if (name === "mcp.sources.list") {
+      return {
+        ...list,
+        readOnly: true,
+        credentialHostAvailable: false,
+        rejectedCount: 1,
+        sources: [
+          {
+            ...list.sources[0],
+            source: local,
+            approved: false,
+            state: "approval-required",
+            execution: {
+              sourceRevision: 9,
+              approved: false,
+              configurationFingerprint: "current",
+              authorizedFingerprint: "prior",
+            },
+            exit: null,
+          },
+          { ...list.sources[0], source: remote, execution: null, exit: null },
+        ],
+      };
+    }
+    return emptyCatalog;
+  });
+  const panel = await mount(call);
+  const button = (within: ParentNode, text: string) => {
+    const target = [...within.querySelectorAll<HTMLButtonElement>("button")].find(
+      (item) => item.textContent?.trim() === text,
+    );
+    expect(target, text).toBeDefined();
+    return target!;
+  };
+  await waitFor(() => expect(sourceSection(panel).textContent).toContain("资料库以只读方式打开"));
+  const section = sourceSection(panel);
+  expect(section.textContent).toContain("已隔离 1 个无效来源");
+  expect(button(section, "添加服务").disabled).toBe(true);
+  expect(button(section, "导入 JSON").disabled).toBe(true);
+  expect(button(section, "脱敏导出").disabled).toBe(false);
+  await clickButton(section, "目标来源");
+  const detail = panel.querySelector<HTMLElement>('[data-testid="mcp-source-detail"]')!;
+  for (const label of ["编辑", "删除", "检查连接", "重新连接", "刷新目录", "停用来源", "核对命令并授权"]) {
+    expect(button(detail, label).disabled, label).toBe(true);
+  }
+  expect(detail.textContent).toContain("已授权指纹prior");
+  expect(detail.textContent).not.toContain("现有许可与当前修订或配置不匹配");
+  expect(button(detail, "查看此来源的目录").disabled).toBe(false);
+
+  await clickButton(section, "远端来源");
+  expect(detail.querySelector("h2")?.textContent).toBe("远端来源");
+  expect(button(detail, "绑定认证").disabled).toBe(true);
+  expect(button(detail, "移除绑定").disabled).toBe(true);
+  expect(detail.textContent).not.toContain("private-reference");
+  expect(
+    call.mock.calls.some(([name]) => ["mcp.sources.delete", "mcp.sources.update", "mcp.credentials.put"].includes(name)),
+  ).toBe(false);
 });
