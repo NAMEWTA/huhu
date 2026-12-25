@@ -8,6 +8,12 @@ export function tokenize(text: string): string[] {
   const tokens: string[] = [];
   for (const chunk of text.toLowerCase().split(/[\s\p{P}\p{S}]+/u)) {
     if (!chunk) continue;
+    // Ordinary words are already lowercase and contain no characters needing
+    // the legacy CJK split. Emit the identical chunk without rebuilding it.
+    if (!CJK.test(chunk)) {
+      tokens.push(chunk);
+      continue;
+    }
     let run = "";
     const flush = () => {
       if (run.length === 1) tokens.push(run);
