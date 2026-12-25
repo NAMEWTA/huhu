@@ -306,90 +306,110 @@ test("同一 Engine 表单卸载重挂：只保留原已受理操作的最终读
   }
 });
 
-
-test.each([false, true] as const)("同一已受理主机授权：原查询短暂加载、迟到读回和重挂；明确撤权=%s", async (revoked) => {
-  refresh.mockReset();
-  refresh.mockResolvedValue(undefined);
-  let finishRead!: (response: Response) => void;
-  const observed: string[] = [];
-  const request = vi.fn(async (_url: RequestInfo | URL, opts?: RequestInit) => {
-    const { capability, input } = JSON.parse(String(opts?.body));
-    observed.push(capability);
-    if (capability === "gateway.policy.preview") {
-      expect(input).toEqual({ expectedRevision: 4, resources: { "ssh.hosts": ["host-fixture"] } });
-      return Response.json({ ok: true, data: { revision: 4, catalogRevision: "fixture-catalog", targets: [] } });
-    }
-    if (capability === "gateway.policy.update") {
-      expect(input).toEqual({
-        expectedRevision: 4, catalogRevision: "fixture-catalog", resources: { "ssh.hosts": ["host-fixture"] },
-      });
-      return Response.json({ ok: true, data: { revision: 5, changed: true } });
-    }
-    if (capability === "gateway.get") {
-      expect(input).toEqual({});
-      return new Promise<Response>((resolve) => { finishRead = resolve; });
-    }
-    throw Error("unexpected synthetic request");
-  });
-  engine = new EngineClient(
-    { baseUrl: "http://localhost", vaultId: "same-session-pending-fixture", host: { kind: "desktop", token: "fixture" } },
-    request,
-  );
-  const confirmed: ToolAccessSnapshot = {
-    state: "ready", revision: 5, choices: {},
-    resources: { "knowledge.scopes": ["scope-fixture"], "ssh.hosts": ["host-fixture"] },
-  };
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  const host = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(host);
-  const mount = (value: ToolAccessSnapshot, writable: boolean, loading: boolean) => {
-    // A baseline component ignores the new observation prop, making the
-    // real ordinary pending lifecycle fail without changing old assertions.
-    const observation = { authorizationPending: loading };
-    return act(async () => root.render(<SshHostGrants {...observation} policy={value} writable={writable} desktop={false} tokens={[]} />));
-  };
-  const save = () => [...host.querySelectorAll<HTMLButtonElement>("button")].find((v) => v.textContent?.trim() === "保存主机授权")!;
-  const status = () => host.querySelector('[role="status"]')?.textContent ?? "";
-  const sameCalls = ["gateway.policy.preview", "gateway.policy.update", "gateway.get"];
-  try {
-    await mount(policy, true, false);
-    await act(async () => host.querySelector<HTMLInputElement>('input[name="ssh.hosts"]')!.click());
-    await act(async () => save().click());
-    expect(observed).toEqual(sameCalls);
-    // The original policy is still ready while vault/capability readback
-    // is pending. Nothing in that observation authorizes another write.
-    await mount(confirmed, false, true);
-    expect(host.querySelector<HTMLFieldSetElement>("fieldset")?.disabled).toBe(true);
-    expect(save().disabled).toBe(true);
-    expect(status()).not.toContain("已保存 SSH 主机授权");
-    await act(async () => root.render(null));
-    await mount(confirmed, false, true);
-    expect(host.querySelector<HTMLFieldSetElement>("fieldset")?.disabled).toBe(true);
-    if (revoked) await mount(confirmed, false, false);
-    await act(async () => finishRead(Response.json({
-      ok: true, data: { toolAccess: confirmed, canManageToolPolicy: !revoked },
-    })));
-    expect(observed).toEqual(sameCalls);
-    expect(status()).not.toContain("已保存 SSH 主机授权");
-    expect(save().disabled).toBe(true);
-    // Restored actual authorization is not a replay; a definitive denial
-    // permanently invalidates the old operation's display.
-    await mount(confirmed, true, false);
-    if (revoked) {
+test.each([false, true] as const)(
+  "同一已受理主机授权：原查询短暂加载、迟到读回和重挂；明确撤权=%s",
+  async (revoked) => {
+    refresh.mockReset();
+    refresh.mockResolvedValue(undefined);
+    let finishRead!: (response: Response) => void;
+    const observed: string[] = [];
+    const request = vi.fn(async (_url: RequestInfo | URL, opts?: RequestInit) => {
+      const { capability, input } = JSON.parse(String(opts?.body));
+      observed.push(capability);
+      if (capability === "gateway.policy.preview") {
+        expect(input).toEqual({ expectedRevision: 4, resources: { "ssh.hosts": ["host-fixture"] } });
+        return Response.json({ ok: true, data: { revision: 4, catalogRevision: "fixture-catalog", targets: [] } });
+      }
+      if (capability === "gateway.policy.update") {
+        expect(input).toEqual({
+          expectedRevision: 4,
+          catalogRevision: "fixture-catalog",
+          resources: { "ssh.hosts": ["host-fixture"] },
+        });
+        return Response.json({ ok: true, data: { revision: 5, changed: true } });
+      }
+      if (capability === "gateway.get") {
+        expect(input).toEqual({});
+        return new Promise<Response>((resolve) => {
+          finishRead = resolve;
+        });
+      }
+      throw Error("unexpected synthetic request");
+    });
+    engine = new EngineClient(
+      {
+        baseUrl: "http://localhost",
+        vaultId: "same-session-pending-fixture",
+        host: { kind: "desktop", token: "fixture" },
+      },
+      request,
+    );
+    const confirmed: ToolAccessSnapshot = {
+      state: "ready",
+      revision: 5,
+      choices: {},
+      resources: { "knowledge.scopes": ["scope-fixture"], "ssh.hosts": ["host-fixture"] },
+    };
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    const mount = (value: ToolAccessSnapshot, writable: boolean, loading: boolean) => {
+      // A baseline component ignores the new observation prop, making the
+      // real ordinary pending lifecycle fail without changing old assertions.
+      const observation = { authorizationPending: loading };
+      return act(async () =>
+        root.render(<SshHostGrants {...observation} policy={value} writable={writable} desktop={false} tokens={[]} />),
+      );
+    };
+    const save = () =>
+      [...host.querySelectorAll<HTMLButtonElement>("button")].find((v) => v.textContent?.trim() === "保存主机授权")!;
+    const status = () => host.querySelector('[role="status"]')?.textContent ?? "";
+    const sameCalls = ["gateway.policy.preview", "gateway.policy.update", "gateway.get"];
+    try {
+      await mount(policy, true, false);
+      await act(async () => host.querySelector<HTMLInputElement>('input[name="ssh.hosts"]')!.click());
+      await act(async () => save().click());
+      expect(observed).toEqual(sameCalls);
+      // The original policy is still ready while vault/capability readback
+      // is pending. Nothing in that observation authorizes another write.
+      await mount(confirmed, false, true);
+      expect(host.querySelector<HTMLFieldSetElement>("fieldset")?.disabled).toBe(true);
+      expect(save().disabled).toBe(true);
       expect(status()).not.toContain("已保存 SSH 主机授权");
-      expect(refresh).not.toHaveBeenCalled();
-    } else {
-      expect(status()).toContain("已保存 SSH 主机授权");
-      expect(refresh).toHaveBeenCalledTimes(1);
+      await act(async () => root.render(null));
+      await mount(confirmed, false, true);
+      expect(host.querySelector<HTMLFieldSetElement>("fieldset")?.disabled).toBe(true);
+      if (revoked) await mount(confirmed, false, false);
+      await act(async () =>
+        finishRead(
+          Response.json({
+            ok: true,
+            data: { toolAccess: confirmed, canManageToolPolicy: !revoked },
+          }),
+        ),
+      );
+      expect(observed).toEqual(sameCalls);
+      expect(status()).not.toContain("已保存 SSH 主机授权");
+      expect(save().disabled).toBe(true);
+      // Restored actual authorization is not a replay; a definitive denial
+      // permanently invalidates the old operation's display.
+      await mount(confirmed, true, false);
+      if (revoked) {
+        expect(status()).not.toContain("已保存 SSH 主机授权");
+        expect(refresh).not.toHaveBeenCalled();
+      } else {
+        expect(status()).toContain("已保存 SSH 主机授权");
+        expect(refresh).toHaveBeenCalledTimes(1);
+      }
+      await mount(confirmed, false, false);
+      expect(status()).not.toContain("已保存 SSH 主机授权");
+      await mount(confirmed, true, false);
+      expect(status()).not.toContain("已保存 SSH 主机授权");
+      expect(observed).toEqual(sameCalls);
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+      vi.unstubAllGlobals();
     }
-    await mount(confirmed, false, false);
-    expect(status()).not.toContain("已保存 SSH 主机授权");
-    await mount(confirmed, true, false);
-    expect(status()).not.toContain("已保存 SSH 主机授权");
-    expect(observed).toEqual(sameCalls);
-  } finally {
-    await act(async () => root.unmount());
-    host.remove();
-    vi.unstubAllGlobals();
-  }
-});
+  },
+);

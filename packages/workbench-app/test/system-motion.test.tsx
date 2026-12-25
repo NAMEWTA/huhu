@@ -628,7 +628,11 @@ test("网关主分类与 MCP 标签分别切换，策略筛选 Esc 丢弃选择�
 });
 
 test("MCP原策略仍ready而库读取未返回时，观察到加载并保持禁止写；明确只读不是加载", async () => {
-  const gateway = { canManageToolPolicy: true, toolAccess: { state: "ready", revision: 1, choices: {} }, mcp: { enabled: false } };
+  const gateway = {
+    canManageToolPolicy: true,
+    toolAccess: { state: "ready", revision: 1, choices: {} },
+    mcp: { enabled: false },
+  };
   const observer = vi.fn((_props: { writable: boolean; authorizationPending?: boolean }) => null);
   const registry = new ContributionRegistry();
   registry.register({ grantPanels: [{ id: "pending-observation", plugin: "kernel", component: observer }] });

@@ -81,7 +81,8 @@ class SelectedHostGrantOperation {
       (policy.revision === target.revision + 1 && !matching(ids, target.ids)) ||
       (result?.kind === "verified" &&
         (policy.revision > result.revision || (policy.revision === result.revision && !matching(ids, target.ids))))
-    ) this.invalidate();
+    )
+      this.invalidate();
   }
 
   result(policy: ToolAccessSnapshot | undefined, writable: boolean): Result | undefined {

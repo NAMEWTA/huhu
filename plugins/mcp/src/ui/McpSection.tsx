@@ -109,7 +109,9 @@ export function McpSection({
   // Policy changes may reset vault.info before gateway.get has refreshed.
   // Distinguish incomplete observations from definitive denial; neither is writable.
   const authorizationPending =
-    !gw.isError && !vault.isError && !discovered.isError &&
+    !gw.isError &&
+    !vault.isError &&
+    !discovered.isError &&
     (gw.data === undefined || gw.data.canManageToolPolicy === true) &&
     (vault.data === undefined || vault.data.readOnly === false) &&
     (discovered.data === undefined || canUpdatePolicy) &&
