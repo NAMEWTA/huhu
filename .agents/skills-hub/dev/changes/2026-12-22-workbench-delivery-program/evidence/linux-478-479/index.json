@@ -1,0 +1,107 @@
+[
+  {
+    "number": 478,
+    "run": 51716219977,
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51716219977",
+    "officialConclusion": "failure",
+    "qa": "2e75db3a564880f91cbaab7bd0357a8efe07463a",
+    "source": "49546ae8b10ca59adc036430969816720fa42e2f",
+    "artifactId": 17822350814,
+    "bytes": 134727,
+    "sha256": "71c45c744366c58d79fd73527dc7c890ed8f49c370233dc9a680567876fd9b88",
+    "observed": [
+      {
+        "scenario": "no-vault",
+        "cssRaw": 166523,
+        "injectedStyleTextBytes": 14916,
+        "cssIncludingInjected": 181439,
+        "jsGzip9": 362860
+      },
+      {
+        "scenario": "restored-home",
+        "cssRaw": 236007,
+        "injectedStyleTextBytes": 14916,
+        "cssIncludingInjected": 250923,
+        "jsGzip9": 415946
+      },
+      {
+        "scenario": "login",
+        "cssRaw": 167968,
+        "injectedStyleTextBytes": 14916,
+        "cssIncludingInjected": 182884,
+        "jsGzip9": 361990
+      },
+      {
+        "scenario": "direct-notes",
+        "cssRaw": 588159,
+        "injectedStyleTextBytes": 16245,
+        "cssIncludingInjected": 604404,
+        "jsGzip9": 2188901
+      },
+      {
+        "scenario": "notes-to-home",
+        "cssRaw": 622220,
+        "injectedStyleTextBytes": 16245,
+        "cssIncludingInjected": 638465,
+        "jsGzip9": 2235132
+      }
+    ],
+    "graphs": [
+      {
+        "kind": "desktop",
+        "css": 166523,
+        "js": 362860,
+        "within": false
+      },
+      {
+        "kind": "dual-web",
+        "css": 167968,
+        "js": 361990,
+        "within": false
+      },
+      {
+        "kind": "standalone-web",
+        "css": 167953,
+        "js": 353036,
+        "within": false
+      }
+    ],
+    "returnIncrement": {
+      "consistent": true,
+      "addedAssets": 11,
+      "cssRaw": 34061,
+      "jsGzip9": 46231,
+      "positiveInlineDelta": 0,
+      "within": true
+    }
+  },
+  {
+    "number": 479,
+    "run": 51717695773,
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51717695773",
+    "officialConclusion": "failure",
+    "qa": "2f5bd9930ad4e0991b3de63c51df1887f2909cae",
+    "source": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+    "artifactId": 17821782139,
+    "bytes": 50221,
+    "sha256": "c241b5169d20ac4b7f2fd36241a5545c79d94e72bbf23ff1df6b3e4968b38383",
+    "instruments": [
+      {
+        "driver": "f7ca63fd7fcd8fcba3fb8c2f4ab2da3f77df1551",
+        "build": "15f7139b4bbf41988bac56e1f652b1810c4c6ae33f2d49b2eb0ca6cd8bcaea38",
+        "metric": null,
+        "reason": "incomplete-loaded-assets",
+        "unmatched": 1,
+        "knownActualSave": true
+      },
+      {
+        "driver": "e2b67e11a11b1a745145b4e68b2e136a295342cf",
+        "build": "15f7139b4bbf41988bac56e1f652b1810c4c6ae33f2d49b2eb0ca6cd8bcaea38",
+        "metric": null,
+        "reason": "incomplete-loaded-assets",
+        "unmatched": 1,
+        "knownActualSave": true
+      }
+    ]
+  }
+]

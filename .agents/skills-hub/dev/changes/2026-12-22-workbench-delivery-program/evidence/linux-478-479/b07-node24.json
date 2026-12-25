@@ -1,0 +1,26 @@
+{
+  "before": "0183498c62ef941c47607651d22d451a6353c489",
+  "source": "79751a586ea699744f68358c9733aca6c7df71b6",
+  "node": "24.18.1",
+  "ignore": "7.0.14",
+  "scope": "pure display matcher only, no UI or disk changes",
+  "old": [
+    false,
+    false,
+    false,
+    true
+  ],
+  "b": [
+    true,
+    true,
+    true,
+    true
+  ],
+  "hidden": 5000,
+  "total": 10000,
+  "mark": {
+    "hidden": true,
+    "line": 11,
+    "pattern": "/area-10/*.tmp"
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "sourceQA": "a4fe5ee0449e451a8b9ccedb37614cd86032be16",
+  "run": 51715831891,
+  "archiveArtifact": 17821585379,
+  "archiveDigest": "662feca7edb8bb4acc41f6f75e03f7089c70610ac4cecf6897e4e8be5cb121ff",
+  "originalOfficialConclusion": "failure",
+  "originalGate": false,
+  "actualPassed": 7,
+  "zeroUnhandled": true,
+  "notesTitleSourceSha256": "eab2c12b03b237b15514538a9267a1636764a40db87628e410e4dca6ef3fb085",
+  "exactFullNames": [
+    {
+      "name": "Notes 只在当前文档历史分区打开时读取版本元数据，查看不提交编辑且显式转交选中版本",
+      "officialFullNameSHA256": "06c9601c3672a52cefe5be5dd4652d3fea111dfcdbdb88684f482be8479b9ca8",
+      "nameDigestVerified": true
+    },
+    {
+      "name": "切换当前文件、关闭详情或停放 Notes 后不保留其他文件的版本元数据",
+      "officialFullNameSHA256": "7cd204d5cbffde43e27abaeea07524ecbbbcd87b2e5da598ec0638ea051d7227",
+      "nameDigestVerified": true
+    },
+    {
+      "name": "无法读取与确实无保存版本不混同；读错显示重试而不是过期列表",
+      "officialFullNameSHA256": "b2f85085d0d5d732b17b62ffc972483273adc1cfaa112a3367213115f73be6b8",
+      "nameDigestVerified": true
+    },
+    {
+      "name": "版本历史状态 '版本历史插件已停用。' 时不列出或读取保存版本",
+      "officialFullNameSHA256": "a6107fa6f1669ce5840bf36b4d242c1dd6d3a392ba3c4d35dce1e50d4e9b8d26",
+      "nameDigestVerified": true
+    },
+    {
+      "name": "版本历史状态 '版本历史插件不可用。' 时不列出或读取保存版本",
+      "officialFullNameSHA256": "b9b66244bbb27261cd4083f4d6eaf395ae00d374356551c01cc2711debb4ffe6",
+      "nameDigestVerified": true
+    },
+    {
+      "name": "版本历史状态 '正在读取版本历史状态…' 时不列出或读取保存版本",
+      "officialFullNameSHA256": "87d8ca4b42b6a33b4ed7e3c4164d92f5eb4e9447d50746708b2a258f7f461723",
+      "nameDigestVerified": true
+    },
+    {
+      "name": "版本历史状态 '无法确认版本历史是否可用。' 时不列出或读取保存版本",
+      "officialFullNameSHA256": "bf6ba4063aa1f6f6e999009ca7a50b9ae9020b60dae9e54f0118bc70f9fc8380",
+      "nameDigestVerified": true
+    }
+  ],
+  "patchSHA256": "40bc94fc513f164a2969de32f1ecce8b1afea03318e7adffea90b3c5e3c9edfa",
+  "newReporterSHA256": "4d820eb8a38fbeddea17db8c91c21b680e44cdddee93d3cc11872b6e3ba7f1ff",
+  "scope": "Exact historical title re-identification only; no new product run and no historical gate overwritten"
+}
