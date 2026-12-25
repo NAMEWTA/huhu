@@ -97,6 +97,34 @@ export async function startVaultRuntime(
     await syncSkills(opts.signal);
   }
   refreshVisibility();
+  const retryReads = new Map<string, number>();
+  let retryTimer: NodeJS.Timeout | undefined;
+  let stopping = false;
+  const scheduleRead = () => {
+    if (stopping || retryTimer || !retryReads.size) return;
+    const [rel, attempt] = retryReads.entries().next().value!;
+    retryTimer = setTimeout(
+      () => {
+        retryTimer = undefined;
+        retryReads.delete(rel);
+        let complete = false;
+        try {
+          complete = index.retryObservedRead(rel);
+        } catch {
+          // A failed stat/read or private preparation is not a successful repair.
+        }
+        if (!complete && attempt === 0 && !stopping) retryReads.set(rel, 1);
+        scheduleRead();
+      },
+      attempt === 0 ? 250 : 1500,
+    );
+    retryTimer.unref();
+  };
+  onStop(() => {
+    stopping = true;
+    retryReads.clear();
+    if (retryTimer) clearTimeout(retryTimer);
+  });
   const watcher = new VaultWatcher({
     root: vault.root,
     readOnlyRoot: vault.files.readOnlyRoot,
@@ -104,8 +132,12 @@ export async function startVaultRuntime(
     onChanges: (changes) => {
       repo.invalidatePaths(changes.flatMap((change) => (change.from ? [change.from, change.path] : [change.path])));
       index.applyChanges(changes);
-      for (const c of changes)
+      for (const c of changes) {
+        if (!stopping && retryReads.size < 32 && !retryReads.has(c.path) && index.hasFailedWatchRead(c.path))
+          retryReads.set(c.path, 0);
         events.publish("vault.fileChanged", { path: c.path, change: c.change, ...(c.from ? { from: c.from } : {}) });
+      }
+      scheduleRead();
     },
     onDirChanges: (paths) => {
       repo.invalidatePaths(paths);
