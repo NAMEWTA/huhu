@@ -5,6 +5,11 @@ import selectorParser from "postcss-selector-parser";
 const TARGET = /ok-globals\.css$/;
 const SOURCE_PANEL =
   /(?:^|[\\/])packages[\\/]editor[\\/]src[\\/]vendor[\\/]open-knowledge[\\/]app[\\/]src[\\/]cmd-f\.css$/;
+// These two application-owned sheets are reached only through their existing
+// visible, deferred UI components. Keep the same host scope/font conversion as
+// their original generated-global rules, including if loaded in isolation.
+const DEFERRED_OWNER =
+  /(?:^|[\\/])packages[\\/]editor[\\/]src[\\/]vendor[\\/]open-knowledge[\\/]app[\\/]src[\\/](?:components[\\/]ok-blob\.css|editor[\\/]components[\\/]code-input-overlays\.css)$/;
 const OK_TARGET = selectorParser().astSync(":where(.ok-root, .ok-root *)").first.first;
 const LEGACY_PSEUDO_ELEMENT = /^:(before|after|first-line|first-letter)$/i;
 
@@ -42,7 +47,20 @@ export default function okScopePlugin() {
     postcssPlugin: "huhu-ok-scope",
     Once(root, { AtRule }) {
       const file = root.source?.input?.file ?? "";
-      if (!TARGET.test(file) && !SOURCE_PANEL.test(file)) return;
+      const deferredOwner = DEFERRED_OWNER.test(file);
+      if (!TARGET.test(file) && !SOURCE_PANEL.test(file) && !deferredOwner) return;
+      if (deferredOwner) {
+        // Identical to the hosted generator's original font mapping. Only the
+        // two exact original declarations are rewritten in these owner sheets.
+        root.walkDecls("font-family", (decl) => {
+          if (decl.value === "var(--font-geist-sans, ui-sans-serif, system-ui, sans-serif)") decl.value = "var(--font-ui)";
+          if (decl.value === "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace") decl.value = "var(--font-code)";
+        });
+        root.prepend(new AtRule({
+          name: "layer",
+          params: "vendor.ok-theme, vendor.ok-base, vendor.ok-components, vendor.ok-utilities, vendor.ok-rules",
+        }));
+      }
       root.walkRules((rule) => {
         if (rule.parent?.type === "atrule" && rule.parent.name.endsWith("keyframes")) return;
         // Keep the existing descendant-only universal defaults and resets.

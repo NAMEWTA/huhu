@@ -850,3 +850,12 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/components/hosted-property-row-demand.dom.test.tsx`
 - `app/src/components/property-rows-contract.ts`
 - `app/src/components/property-value-model.ts`
+
+
+## 工作台 A14：已按真实交互加载的编辑器样式所有权
+- `app/src/globals.css`：完整迁出两个独立样式段；保留协作光标、agent flash、working avatar、文档与源模式规则及原 Tailwind 扫描边界。
+- `app/src/components/ok-blob.css`：原 mascot 选择器、全部动画和 reduced-motion 回退原序迁移。
+- `app/src/components/OkBlob.tsx`：仅在真实品牌组件入口导入原样式；现有连接配置动态入口为其唯一生产上游。
+- `app/src/editor/components/code-input-overlays.css`：保留原 CodeMirror 属性输入/编辑源码对话框完整规则，不迁走通用编辑器、源模式或正文样式。
+- `app/src/editor/components/CodeMirrorPropInput.tsx`：在实际属性面板使用此控制时同步携带样式；原属性/焦点/输入逻辑不变。
+- `app/src/editor/components/CodePreviewEditModal.tsx`：实际编辑源码模态已按意图动态加载，样式随同一模块到达，取消/提交/失败恢复不变。
