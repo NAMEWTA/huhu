@@ -1566,14 +1566,62 @@ test("B12 贴边提醒无横滚且可保存：原生窄屏空态、读盘失败�
       }
       return route.continue();
     });
-    await app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows()[0]!;
-      win.setMinimumSize(320, 568);
-      win.setContentSize(390, 568);
+    const nativeWindow = await app.browserWindow(page);
+    const nativeViewport = (width: number) =>
+      expect
+        .poll(async () => ({
+          native: await nativeWindow.evaluate((win) => win.getContentSize()),
+          renderer: await page.evaluate(() => ({
+            width: innerWidth,
+            height: innerHeight,
+            narrow: matchMedia("(max-width: 820px)").matches,
+          })),
+        }))
+        .toEqual({ native: [width, 568], renderer: { width, height: 568, narrow: true } });
+    await test.step("B12-native-01-window-390", async () => {
+      await nativeWindow.evaluate((win) => {
+        win.setMinimumSize(320, 568);
+        win.setContentSize(390, 568);
+      });
+      await nativeViewport(390);
     });
-    await openModuleFromDrawer(page, "任务");
-    await page.getByRole("button", { name: "打开任务 " + task.title, exact: true }).click();
+    // The Electron resize command returns before matchMedia's subscription
+    // necessarily commits AppShell's actual navigation mode. A one-shot
+    // rail.isVisible() can choose a disappearing wide rail (#487).
+    // Prove the intended narrow UI is ready, then use its normal controls.
+    const navButton = page.getByTestId("workbench-nav-button");
+    const drawer = page.getByTestId("workbench-drawer");
+    const overlayNav = drawer.getByRole("navigation", { name: "工作台导航", exact: true });
+    const taskNav = overlayNav.getByRole("button", { name: "任务", exact: true });
+    await test.step("B12-native-02-narrow-trigger", async () => {
+      await expect(page.getByRole("navigation", { name: "功能图标栏", exact: true })).toHaveCount(0);
+      await expect(navButton).toHaveAttribute("aria-haspopup", "dialog");
+      await expect(navButton).toHaveAttribute("aria-expanded", "false");
+      await expect(navButton).toBeVisible();
+      await expect(navButton).toBeEnabled();
+      await expect(navButton).toBeInViewport({ ratio: 1 });
+      await navButton.click();
+    });
+    await test.step("B12-native-03-narrow-drawer", async () => {
+      await expect(navButton).toHaveAttribute("aria-expanded", "true");
+      await expect(drawer).toBeVisible();
+      await expect(page.locator('dialog:modal[data-testid="workbench-drawer"]')).toHaveCount(1);
+      await expect(overlayNav).toBeVisible();
+      await expect(taskNav).toHaveCount(1);
+      await expect(taskNav).toHaveAttribute("data-module-id", "tasks");
+      await expect(taskNav).toBeVisible();
+      await expect(taskNav).toBeEnabled();
+      await taskNav.click();
+    });
+    await test.step("B12-native-04-task-ready", async () => {
+      await expect(page.locator('dialog[open][data-testid="workbench-drawer"]')).toHaveCount(0);
+      await expect(navButton).toHaveAttribute("aria-expanded", "false");
+      await expect(page.getByTestId("tasks-module")).toBeVisible();
+      await page.getByRole("button", { name: "打开任务 " + task.title, exact: true }).click();
+    });
     const detail = page.getByTestId("task-detail");
+    await expect(detail).toBeVisible();
+    await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
     const trigger = detail.getByTestId("task-reminders");
     await trigger.scrollIntoViewIfNeeded();
     await trigger.click();
@@ -1731,7 +1779,10 @@ test("B12 贴边提醒无横滚且可保存：原生窄屏空态、读盘失败�
       .toBe(true);
     expect(writes).toEqual(["automations.plans.pause", "automations.plans.resume", "automations.plans.delete"]);
 
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(320, 568));
+    await test.step("B12-native-05-window-320", async () => {
+      await nativeWindow.evaluate((win) => win.setContentSize(320, 568));
+      await nativeViewport(320);
+    });
     await noHorizontal();
     const add = panel.getByRole("button", { name: "添加提醒", exact: true });
     await add.scrollIntoViewIfNeeded();
