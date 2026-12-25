@@ -77,6 +77,7 @@ test("A01 SSH 主机目录在桌面和 Web 按账号标签筛选，网格保留�
       expectedRevision: null,
     });
     const link = await localWebLink(page);
+    if (!browserBinary) throw new Error("未找到原 Chromium 测试夹具可执行文件");
     browser = await chromium.launch({ executablePath: browserBinary });
     const web = await browser.newPage({ viewport: { width: 900, height: 820 } });
     await web.goto(link);
