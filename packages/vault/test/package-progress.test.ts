@@ -68,7 +68,12 @@ test("真实压缩逐块计量无伪造分母，清单精确还原已验证内�
   expect(unpack.every((value) => value.totalBytes === expected)).toBe(true);
   expect(unpack.length).toBeGreaterThan(2);
   expect(decoded.at(-1)).toEqual({ phase: "finalize" });
-  expect(readFileSync(path.join(target, "payload.bin"))).toEqual(f.contents);
+  const actualContents = readFileSync(path.join(target, "payload.bin"));
+  expect(actualContents.equals(f.contents)).toBe(true);
+  const oneByteDifferent = Buffer.from(actualContents);
+  oneByteDifferent.writeUInt8(oneByteDifferent.at(-1)! ^ 1, oneByteDifferent.length - 1);
+  expect(oneByteDifferent.length).toBe(f.contents.length);
+  expect(oneByteDifferent.equals(f.contents)).toBe(false);
   expect(existsSync(path.join(target, AUTOMATION_DATABASE_PATH))).toBe(false);
 });
 
@@ -125,6 +130,6 @@ test("真实旧包的本机计划条目只计入解压并核对字节，不还�
     totalBytes: total,
   });
   expect(decoded.at(-1)).toEqual({ phase: "finalize" });
-  expect(readFileSync(path.join(restored, "payload.bin"))).toEqual(f.contents);
+  expect(readFileSync(path.join(restored, "payload.bin")).equals(f.contents)).toBe(true);
   expect(existsSync(path.join(restored, AUTOMATION_DATABASE_PATH))).toBe(false);
 });
