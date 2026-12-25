@@ -1,0 +1,89 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .shell-about-hero {
+    padding: 35px;
+    display: flex;
+    align-items: center;
+    gap: 25px;
+    margin-bottom: 22px;
+    background: var(--sidebar);
+  }
+  .shell-about-mark {
+    width: 76px;
+    height: 76px;
+    flex: none;
+  }
+  .shell-about-hero p {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 7px 0 14px;
+  }
+  .shell-source-link-list {
+    display: flex;
+    flex-direction: column;
+  }
+  .shell-source-link-list a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .shell-source-link-list a > span {
+    flex: 1;
+  }
+  .shell-source-link-list a:hover {
+    color: var(--text);
+  }
+  .shell-source-link-list a:last-child {
+    border-bottom: 0;
+  }
+  @media (max-width: 760px) {
+    .shell-about-hero {
+      padding: 24px;
+      gap: 18px;
+    }
+  }
+  @media (max-width: 760px) {
+    .shell-about-mark {
+      width: 58px;
+      height: 58px;
+    }
+  }
+  @media (max-width: 760px) {
+    .shell-source-link-list a {
+      font-size: 12px;
+    }
+  }
+  @media (max-width: 520px) {
+    .shell-about-hero {
+      align-items: flex-start;
+    }
+  }
+  @media (max-width: 520px) {
+    .shell-about-hero > .shell-about-mark {
+      display: none;
+    }
+  }
+  @media (max-width: 520px) {
+    .shell-about-hero .row {
+      flex-wrap: wrap;
+    }
+  }
+  .shell-source-full-url {
+    display: block;
+    font-size: var(--fs-meta);
+    font-weight: 400;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+    margin-top: 4px;
+  }
+  .shell-source-full-url + svg {
+    flex-shrink: 0;
+  }
+}

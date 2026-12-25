@@ -1,3 +1,317 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .shell-storage-ownership {
+    display: flex;
+    gap: 19px;
+    align-items: center;
+    padding: 24px;
+    margin-bottom: 14px;
+  }
+  .shell-storage-symbol {
+    width: 62px;
+    height: 66px;
+    display: grid;
+    place-items: center;
+    background: var(--accent-soft);
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    color: var(--accent-text);
+    flex-shrink: 0;
+  }
+  .shell-storage-ownership h2 {
+    font-size: 17px;
+  }
+  .shell-storage-ownership p {
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--muted);
+    margin: 5px 0 0;
+  }
+  .shell-storage-metrics {
+    display: flex;
+    gap: 28px;
+    margin-left: 12px;
+    white-space: nowrap;
+  }
+  .shell-storage-metrics > div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .shell-storage-metrics strong {
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: -0.6px;
+  }
+  .shell-storage-metrics span {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .hu-storage-local-tabs {
+    display: flex;
+    justify-content: flex-start;
+    margin: 8px 0 18px;
+  }
+  .hu-storage-browser {
+    padding: 0;
+    overflow: hidden;
+  }
+  .hu-storage-browser > header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .hu-storage-browser > header select {
+    max-width: 235px;
+  }
+  .shell-storage-file-panes {
+    display: grid;
+    grid-template-columns: minmax(240px, 34%) minmax(0, 1fr);
+    height: 490px;
+  }
+  .shell-storage-file-list {
+    overflow: auto;
+    padding: 8px;
+    border-right: 1px solid var(--line);
+  }
+  .shell-storage-file-list > button > span {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .shell-storage-file-list > button strong {
+    font-family: var(--font-ui);
+    font-size: 12px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .shell-storage-file-list > button small {
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--faint);
+  }
+  .shell-storage-file-list > button > svg {
+    flex-shrink: 0;
+  }
+  .shell-storage-file-preview {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--panel);
+  }
+  .shell-storage-preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--line);
+    min-height: 47px;
+  }
+  .shell-storage-preview-head > code {
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--muted);
+  }
+  .shell-storage-file-preview > pre {
+    padding: 18px;
+    margin: 0;
+    flex: 1;
+    overflow: auto;
+    font-family: var(--font-ui);
+    font-size: 12px;
+    line-height: 1.85;
+    tab-size: 2;
+    white-space: pre;
+    color: var(--text);
+  }
+  .shell-storage-file-preview > footer {
+    padding: 9px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .shell-storage-browser-foot {
+    padding: 11px 15px;
+    border-top: 1px solid var(--line);
+    background: var(--sidebar);
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+  .shell-storage-two-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  .shell-storage-two-cards .shell-card-head {
+    padding: 0 0 12px;
+  }
+  .shell-storage-two-cards h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .shell-storage-two-cards p {
+    line-height: 1.9;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .shell-storage-steps {
+    padding-left: 22px;
+    line-height: 1.8;
+    margin: 18px 0;
+  }
+  .shell-storage-steps > li {
+    padding: 0 0 12px 5px;
+  }
+  .shell-storage-steps strong {
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .shell-storage-steps p {
+    margin: 4px 0 0;
+  }
+  .shell-storage-export-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin: 24px 0;
+  }
+  .shell-storage-export-grid > div {
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 18px;
+    background: var(--sidebar);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .shell-storage-export-grid strong {
+    font-size: 12px;
+  }
+  .shell-storage-export-grid p {
+    font-size: 12px;
+    line-height: 1.9;
+    margin: 0;
+    color: var(--muted);
+  }
+  .shell-storage-rules {
+    margin: 20px 0;
+  }
+  .shell-storage-rules td {
+    line-height: 1.8;
+    font-size: 12px;
+    vertical-align: top;
+  }
+  .shell-storage-rules td:first-child {
+    min-width: 84px;
+  }
+  .shell-storage-rules td:last-child {
+    max-width: 280px;
+    overflow-wrap: anywhere;
+  }
+  .shell-storage-rules code {
+    font-size: 12px;
+  }
+  @media (max-width: 1100px) {
+    .shell-storage-ownership {
+      flex-wrap: wrap;
+    }
+  }
+  @media (max-width: 1100px) {
+    .shell-storage-metrics {
+      margin-left: 82px;
+    }
+  }
+  @media (max-width: 1100px) {
+    .shell-storage-two-cards {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 1100px) {
+    .shell-storage-export-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 1100px) {
+    .shell-storage-file-panes {
+      grid-template-columns: minmax(200px, 36%) minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 740px) {
+    .hu-storage-browser > header {
+      flex-wrap: wrap;
+    }
+  }
+  @media (max-width: 740px) {
+    .shell-storage-file-panes {
+      display: flex;
+      flex-direction: column;
+      height: 650px;
+    }
+  }
+  @media (max-width: 740px) {
+    .shell-storage-file-list {
+      height: 220px;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+  }
+  @media (max-width: 740px) {
+    .shell-storage-file-preview {
+      min-height: 0;
+      flex: 1;
+    }
+  }
+  @media (max-width: 740px) {
+    .shell-storage-rules {
+      display: block;
+      overflow: auto;
+    }
+  }
+  @media (max-width: 740px) {
+    .shell-storage-metrics {
+      margin-left: 0;
+    }
+  }
+  @media (max-width: 740px) {
+    .hu-storage-local-tabs {
+      overflow: auto;
+    }
+  }
+  .shell-storage-ownership {
+    padding: 24px;
+    gap: 20px;
+  }
+  .shell-storage-ownership p {
+    font-size: var(--fs-meta);
+    line-height: 1.65;
+  }
+  .shell-storage-file-list > button strong {
+    font-size: 12px;
+  }
+  .shell-storage-file-list > button small {
+    font-size: 12px;
+  }
+}
+
 @layer shell {
   .shell-storage-view .shell-storage-metrics strong {
     font-variant-numeric: tabular-nums;

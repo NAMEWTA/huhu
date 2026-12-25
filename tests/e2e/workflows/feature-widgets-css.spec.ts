@@ -31,6 +31,7 @@ test("A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真
       ".hu-schedule-summary",
       ".hu-month-calendar th",
       ".hu-calendar-scroll",
+      ...systemStyles.map(({ marker }) => marker),
     ],
     [".hu-date-box:has(:focus-visible)", ".hu-date-popup[role=dialog]", ".hu-view-content", ".hu-select"],
     info,
@@ -86,6 +87,13 @@ async function verifyCssOwners(markers: string[], shared: string[], info: TestIn
   }
   return ownership;
 }
+
+const systemStyles = [
+  { marker: ".shell-storage-symbol", source: "packages/workbench/src/settings/StoragePage.tsx" },
+  { marker: ".shell-source-link-list", source: "packages/workbench/src/settings/AboutPage.tsx" },
+  { marker: ".shell-capability-tester", source: "packages/workbench/src/gateway/GatewayModule.tsx" },
+  { marker: ".shell-plugin-mini-icon", source: "packages/workbench/src/plugins/PluginCenterModule.tsx" },
+] as const;
 
 type RendererChunk = { modules: string[]; imports: string[]; dynamicImports: string[]; assets: string[] };
 type RendererGraph = Record<string, RendererChunk>;
@@ -143,6 +151,15 @@ async function verifyCalendarGraphBoundary(ownership: CssOwnership, info: TestIn
       collect(entry);
       return seen;
     }
+    const boot = staticClosure(owner("packages/workbench-app/src/workbench.tsx"));
+    const systemEdges = [...new Set([...boot].flatMap((name) => graph[name]?.dynamicImports ?? []))];
+    const systemRoutes = systemStyles.map(({ source, marker }) => {
+      const module = owner(source);
+      expect(boot.has(module), kind + " skipped system page in static boot path: " + source).toBe(false);
+      const entries = systemEdges.filter((candidate) => staticClosure(candidate).has(module));
+      expect(entries.length, kind + " shell has a real dynamic edge to " + source).toBeGreaterThan(0);
+      return { module, marker, entries };
+    });
     const normalNotes = staticClosure(explorer);
     expect(normalNotes.has(calendar), kind + " ordinary Notes must not prepay the daily calendar").toBe(false);
     const deferredEdges = [...new Set([...normalNotes].flatMap((name) => graph[name]?.dynamicImports ?? []))];
@@ -199,6 +216,23 @@ async function verifyCalendarGraphBoundary(ownership: CssOwnership, info: TestIn
         for (const file of formCss)
           expect(dailyAssets.has(file), host + " daily entry must not prepay date form CSS " + file).toBe(false);
       }
+      const systemPages = systemRoutes.map(({ marker, module, entries }) => {
+        const css = cssFile(marker);
+        for (const file of [css, module, ...entries])
+          expect(manifest.files[file]?.required, host + " " + file).toBe(false);
+        for (const entry of entries)
+          expect(staticClosure(entry, true).has(css), host + " page must load " + marker).toBe(true);
+        for (const other of systemRoutes) {
+          if (other.marker === marker) continue;
+          for (const entry of other.entries) {
+            expect(
+              staticClosure(entry, true).has(css),
+              host + " unrelated system page " + other.marker + " loads " + marker,
+            ).toBe(false);
+          }
+        }
+        return { marker, module, entries, css };
+      });
       await info.attach("calendar-graph-" + host, {
         contentType: "application/json",
         body: JSON.stringify({
@@ -211,6 +245,7 @@ async function verifyCalendarGraphBoundary(ownership: CssOwnership, info: TestIn
           formCss,
           monthCss,
           geometryCss,
+          systemPages,
           ordinaryNotesAlsoUsesDateForms: formCss.some((file) => normalAssets.has(file)),
         }),
       });

@@ -1,3 +1,4 @@
+import "./gateway.css";
 import type { HostAccessStatus } from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Disclosure, Badge, Banner, Button, CrossfadeSwitch, Dialog, EmptyState, Field, PageHead } from "@huhu/ui";
