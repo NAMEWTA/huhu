@@ -95,24 +95,37 @@ const status = { loading: false, error: null, retry: () => undefined };
 const folderIds = new Set([folder.id]);
 const foldersById = new Map([[folder.id, folder]]);
 
-async function mountBody(tasks: TaskDto[], lanes: number) {
+async function mountBody(
+  tasks: TaskDto[],
+  lanes: number,
+  options: { scrollport?: boolean; context?: RowContext } = {},
+) {
   const index = indexDependencies(tasks);
   const { open, done } = folderTasksInScope(index, folderIds);
+  const body = (
+    <FolderBody
+      scopeKey={folder.id}
+      open={open}
+      done={done}
+      toolbar={null}
+      index={index}
+      lanes={lanes}
+      ctx={options.context ?? ctx()}
+      folds={folds}
+      status={status}
+      onGraph={onGraph}
+    />
+  );
   await act(async () =>
     root.render(
       <MotionProvider preference="full">
-        <FolderBody
-          scopeKey={folder.id}
-          open={open}
-          done={done}
-          toolbar={null}
-          index={index}
-          lanes={lanes}
-          ctx={ctx()}
-          folds={folds}
-          status={status}
-          onGraph={onGraph}
-        />
+        {options.scrollport ? (
+          <div className="tasks-scroll" data-testid="task-list">
+            {body}
+          </div>
+        ) : (
+          body
+        )}
       </MotionProvider>,
     ),
   );
@@ -181,6 +194,11 @@ test("标签折行后的轨道使用实际行高与完成圆圈对齐", async ()
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
     return this.querySelector('[data-task-id="first"]') ? 108 : 64;
   });
+  // jsdom does not lay out boxes. The shared native batch measurement sees
+  // the same actual row height as the original direct offsetHeight probe.
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    return new DOMRect(0, 0, 400, this.offsetHeight);
+  });
   await mountBody(
     [mk("first", { tags: ["需翻查原始记录", "语气确认"] }), mk("second", { prerequisiteIds: ["first"] })],
     5,
@@ -191,6 +209,179 @@ test("标签折行后的轨道使用实际行高与完成圆圈对齐", async ()
   const rail = host.querySelector("svg.tasks-rail")!;
   expect(rail.getAttribute("height")).toBe("172");
   expect(rail.querySelector("path")?.getAttribute("d")).toMatch(/^M28 54 .* L28 140$/);
+});
+
+/** jsdom has no native layout: supply real measurement API values, not a mock
+ * virtualizer or a manufactured row list. The native Electron journey covers
+ * actual viewport/keyboard/ARIA and circle geometry separately. */
+function measureRailRows(defaultHeight = 64) {
+  const heights = new Map<string, number>();
+  const observations = new Set<string>();
+  const measured = new Set<string>();
+  const liveObservers = new Set<RailResizeObserver>();
+  const idOf = (element: Element) => element.querySelector<HTMLElement>('[data-testid="task-row"]')?.dataset["taskId"];
+  class RailResizeObserver {
+    readonly targets = new Set<Element>();
+    constructor(private readonly callback: ResizeObserverCallback) {
+      liveObservers.add(this);
+    }
+    observe(element: Element) {
+      liveObservers.add(this);
+      this.targets.add(element);
+      const id = idOf(element);
+      if (id && (element.classList.contains("tasks-row-wrap") || element.hasAttribute("data-batch")))
+        observations.add(id);
+    }
+    unobserve(element: Element) {
+      this.targets.delete(element);
+    }
+    disconnect() {
+      this.targets.clear();
+      liveObservers.delete(this);
+    }
+    deliver(element: Element, height: number) {
+      if (!this.targets.has(element)) return;
+      const size = { blockSize: height, inlineSize: 400 };
+      this.callback(
+        [{ target: element, borderBoxSize: [size], contentBoxSize: [size] } as ResizeObserverEntry],
+        this as unknown as ResizeObserver,
+      );
+    }
+  }
+  vi.stubGlobal("ResizeObserver", RailResizeObserver);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    if (this.classList.contains("tasks-scroll")) return 640;
+    if (this.classList.contains("tasks-row-wrap") || this.hasAttribute("data-batch")) {
+      const id = idOf(this);
+      if (id) {
+        measured.add(id);
+        return heights.get(id) ?? defaultHeight;
+      }
+    }
+    return 0;
+  });
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains("tasks-scroll") ? 640 : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    return new DOMRect(0, 0, 400, this.offsetHeight);
+  });
+  return {
+    heights,
+    measured,
+    observations,
+    resize(element: Element, height: number) {
+      for (const observer of [...liveObservers]) observer.deliver(element, height);
+    },
+  };
+}
+
+test("A19 千条有依赖的分类列表窗口化，合并跨屏轨道、折行测量与实际集合位置", async () => {
+  const probe = measureRailRows();
+  const tasks = Array.from({ length: 1000 }, (_, order) =>
+    mk(`rail-${String(order).padStart(4, "0")}`, {
+      order,
+      ...(order ? { prerequisiteIds: ["rail-0000"], readiness: "waiting" } : {}),
+    }),
+  );
+  probe.heights.set("rail-0500", 108);
+  const context = ctx();
+  await mountBody(tasks, 5, { scrollport: true, context });
+  const scroll = host.querySelector<HTMLElement>('[data-testid="task-list"]')!;
+  const rail = host.querySelector<HTMLElement>('[data-testid="task-rail-list"]')!;
+  const item = (position: number) => rail.querySelector<HTMLElement>(`[role="listitem"][aria-posinset="${position}"]`);
+  expect(rail.dataset["rail"]).toBe("lines");
+  expect(rowIds().length).toBeLessThan(40);
+  expect(probe.measured.size).toBeLessThan(40);
+  expect(probe.observations.size).toBeLessThan(40);
+  expect(rail.querySelectorAll("svg.tasks-rail path").length).toBeLessThan(100);
+  expect(item(1)?.getAttribute("aria-setsize")).toBe("1000");
+  expect(item(1000)).not.toBeNull();
+  expect(item(501)).toBeNull();
+
+  await act(async () => {
+    scroll.scrollTop = 500 * 64;
+    scroll.dispatchEvent(new Event("scroll"));
+  });
+  const tall = item(501)!;
+  expect(tall?.querySelector('[data-task-id="rail-0500"]')).toBeTruthy();
+  expect(tall.getAttribute("aria-setsize")).toBe("1000");
+  expect(rowIds().length).toBeLessThan(40);
+  expect(probe.measured.size).toBeLessThan(90);
+  expect(rail.querySelectorAll("svg.tasks-rail path").length).toBeLessThan(100);
+  const group = tall.closest<HTMLElement>("[data-batch]")!;
+  const row = tall.querySelector<HTMLElement>(".tasks-row")!;
+  const endpointMatches = (height: number) => {
+    const top = Number.parseFloat(group.style.insetBlockStart);
+    const x = Number.parseFloat(row.style.getPropertyValue("--rail-x"));
+    return [...rail.querySelectorAll<SVGPathElement>("svg.tasks-rail path.is-live")].some((path) =>
+      path.getAttribute("d")?.endsWith(`L${x} ${top + height / 2}`),
+    );
+  };
+  expect(endpointMatches(108)).toBe(true);
+  // The same mounted row changes height without a new logical collection.
+  probe.heights.set("rail-0500", 132);
+  await act(async () => probe.resize(group, 132));
+  expect(endpointMatches(132)).toBe(true);
+
+  const button = tall.querySelector<HTMLButtonElement>('[data-testid="task-open"]')!;
+  await act(async () => button.focus());
+  await act(async () => {
+    scroll.scrollTop = 0;
+    scroll.dispatchEvent(new Event("scroll"));
+  });
+  expect(document.activeElement).toBe(button);
+  expect(item(501)?.querySelector('[data-testid="task-open"]')).toBe(button);
+  expect(item(500)).not.toBeNull();
+  expect(item(502)).not.toBeNull();
+  expect(item(751)).toBeNull();
+  // Prefix insert must keep the focused logical control and the row position
+  // accurate, rather than remounting based on the visual index.
+  await mountBody([mk("new-prefix", { order: -1 }), ...tasks], 5, { scrollport: true, context });
+  expect(document.activeElement).toBe(button);
+  expect(item(502)?.querySelector('[data-testid="task-open"]')).toBe(button);
+  expect(item(502)?.getAttribute("aria-setsize")).toBe("1001");
+});
+
+test("A19 分类批量选择同一长列表窗口，离屏选中和原键盘焦点保留", async () => {
+  measureRailRows(58);
+  const tasks = Array.from({ length: 600 }, (_, order) => mk(`pick-${String(order).padStart(3, "0")}`, { order }));
+  const selected = new Set<string>();
+  const eligible = new Set(tasks.map((task) => task.id));
+  const toggle = vi.fn((task: TaskDto) => (selected.has(task.id) ? selected.delete(task.id) : selected.add(task.id)));
+  const selection = () => ({ ...ctx(), selection: { selected: new Set(selected), eligible, toggle } });
+  await mountBody(tasks, 5, { scrollport: true, context: selection() });
+  const scroll = host.querySelector<HTMLElement>('[data-testid="task-list"]')!;
+  const item = (position: number) =>
+    scroll.querySelector<HTMLElement>(`[role="listitem"][aria-posinset="${position}"]`);
+  expect(scroll.querySelector("svg.tasks-rail")).toBeNull();
+  expect(rowIds().length).toBeLessThan(40);
+  expect(item(1)?.getAttribute("aria-setsize")).toBe("600");
+  expect(item(301)).toBeNull();
+  await act(async () => {
+    scroll.scrollTop = 300 * 58;
+    scroll.dispatchEvent(new Event("scroll"));
+  });
+  const checkbox = item(301)?.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  expect(checkbox?.getAttribute("aria-label")).toBe("选择 pick-300");
+  await act(async () => {
+    checkbox.focus();
+    checkbox.click();
+  });
+  expect(toggle).toHaveBeenCalledExactlyOnceWith(tasks[300]);
+  await mountBody(tasks, 5, { scrollport: true, context: selection() });
+  expect(item(301)?.querySelector('input[type="checkbox"]')).toBe(checkbox);
+  expect(checkbox.checked).toBe(true);
+  await act(async () => {
+    scroll.scrollTop = 0;
+    scroll.dispatchEvent(new Event("scroll"));
+  });
+  expect(document.activeElement).toBe(checkbox);
+  expect(item(301)?.querySelector('input[type="checkbox"]')).toBe(checkbox);
+  expect(item(300)).not.toBeNull();
+  expect(item(302)).not.toBeNull();
+  expect(item(451)).toBeNull();
+  expect(rowIds().length).toBeLessThan(40);
 });
 
 test("桌面超过 5 道：不画连线，列表前给「前往关系图查看」入口", async () => {
