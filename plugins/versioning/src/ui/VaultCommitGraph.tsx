@@ -1,4 +1,9 @@
-import { CommitGraph, type CommitGraphSelection, type LoadGitHistory } from "@huhu/ui/git-history";
+import {
+  CommitGraph,
+  type CommitGraphSelection,
+  type CommitGraphWorktree,
+  type LoadGitHistory,
+} from "@huhu/ui/git-history";
 import { useEngine } from "@huhu/workbench";
 import { useCallback } from "react";
 
@@ -7,6 +12,7 @@ interface Props {
   source: string;
   returnLabel: string;
   selection: CommitGraphSelection | undefined;
+  worktree?: CommitGraphWorktree | undefined;
   linkedCommit?: string | undefined;
   onSelectionChange(selection: CommitGraphSelection): void;
   onClose(): void;

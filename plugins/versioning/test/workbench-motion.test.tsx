@@ -67,6 +67,7 @@ beforeEach(() => {
   failedReads.clear();
   observedReviewLines.mockReset();
   data.set("vault.info", { readOnly: false });
+  data.set("git.status", { isRepo: false, installed: true, branch: null, files: [] });
   connection.engine = { vaultId: "fixture", connectionGeneration: 1, call };
   call.mockReset();
   call.mockResolvedValue({ ok: true });
@@ -97,11 +98,11 @@ const click = (id: string) =>
   act(() => {
     container.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!.click();
   });
-const mount = () =>
+const mount = (section = "") =>
   act(() =>
     root.render(
       <MotionProvider preference="reduced">
-        <VersioningModule section="" onSection={() => {}} />
+        <VersioningModule section={section} onSection={() => {}} />
       </MotionProvider>,
     ),
   );
@@ -267,7 +268,7 @@ test("Git 提交列出筛选外的暂存文件，取消保留草稿，分支变�
   const files = ["one.md", "two.md"].map((path) => ({ path, index: "A", worktree: " " }));
   const status = { isRepo: true, branch: "main", files };
   data.set("git.status", status);
-  await mount();
+  await mount("history");
   await click("versioning-nav-git");
   await clickButton(button("暂存区"));
   await fill(container.querySelector<HTMLInputElement>('[aria-label="搜索变更文件"]')!, "one");
@@ -317,7 +318,7 @@ test("Git 图谱切提交中止旧路径的请求，迟到的旧内容不能替�
     }
     return request.id === newer.id ? delayed : version(older.id, "根文件正文");
   });
-  await mount();
+  await mount("history");
   await click("versioning-nav-git");
   await clickButton(button("提交历史"));
   const graph = container.querySelector('[data-testid="commit-graph"]')!;
@@ -349,7 +350,7 @@ test("只读资料库仍能浏览 Git 和同步图谱，不开放快照、索引
     segments: [{ kind: "conflict", index: 0, base: "基线", ours: "本地", theirs: "远端" }],
   });
   call.mockResolvedValue({ kind: "history", commits: [], refs: [], branch: "main", head: null, next: null });
-  await mount();
+  await mount("history");
   expect(button("保存当前版本").disabled).toBe(true);
   await click("versioning-nav-git");
   expect(button("全部暂存").disabled).toBe(true);
@@ -390,7 +391,7 @@ test("Git 全部暂存作用于搜索前的工作区，取消暂存覆盖重命�
     { path: "alpha.md", index: " ", worktree: "M" },
     { path: "beta.md", index: "?", worktree: "?" },
   ]);
-  await mount();
+  await mount("history");
   await click("versioning-nav-git");
   const change = (path: string) =>
     container.querySelector<HTMLButtonElement>(`[data-testid="git-change"] button[title="${path}"]`)!;

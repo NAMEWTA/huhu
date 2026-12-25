@@ -1,4 +1,4 @@
-import { memo, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { HistoryRef } from "@huhu/contracts/git-history";
 import { graphPaths, laneX, type GraphRow } from "./commit-graph-model.js";
 
@@ -20,8 +20,57 @@ const Lanes = memo(function Lanes({ row }: { row: GraphRow }) {
 
 export const commitTime = (at: string) => at.slice(0, 16).replace("T", " ");
 
+/** An actual owner-supplied Git status, not a synthetic commit or grant. */
+export type CommitGraphWorktree = {
+  unstaged: number | null;
+  staged: number | null;
+  onOpen(): void;
+};
+
+function moveGraphRowFocus(event: KeyboardEvent<HTMLButtonElement>) {
+  if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const tr = event.currentTarget.closest("tr");
+  const next =
+    event.key === "ArrowDown" ? tr?.nextElementSibling : event.key === "ArrowUp" ? tr?.previousElementSibling : null;
+  if (!next) return;
+  event.preventDefault();
+  next.querySelector("button")?.focus();
+}
+
+function WorktreeRow({ worktree }: { worktree: CommitGraphWorktree }) {
+  const counts =
+    worktree.unstaged === null || worktree.staged === null
+      ? "正在读取工作区状态…"
+      : "未暂存 " + worktree.unstaged + " · 暂存 " + worktree.staged;
+  return (
+    <tr data-testid="commit-graph-worktree-row">
+      <td>
+        <span className="hu-graph-ref" data-kind="worktree">
+          工作区
+        </span>
+      </td>
+      <td className="hu-graph-lanes">
+        <span className="hu-graph-worktree-marker" aria-hidden />
+      </td>
+      <td>
+        <button
+          type="button"
+          aria-label={"打开工作区变更 " + counts}
+          onKeyDown={moveGraphRowFocus}
+          onClick={worktree.onOpen}
+        >
+          <span>工作区（未提交）</span>
+        </button>
+      </td>
+      <td>{counts}</td>
+      <td>—</td>
+    </tr>
+  );
+}
+
 interface TableProps {
   rows: readonly GraphRow[];
+  worktree?: CommitGraphWorktree | undefined;
   refsByCommit: ReadonlyMap<string, readonly HistoryRef[]>;
   matches: ReadonlySet<string>;
   selected: string | undefined;
@@ -32,6 +81,7 @@ interface TableProps {
 
 export function CommitGraphTable({
   rows,
+  worktree,
   refsByCommit,
   matches,
   selected,
@@ -114,6 +164,7 @@ export function CommitGraphTable({
         </tr>
       </thead>
       <tbody>
+        {worktree ? <WorktreeRow worktree={worktree} /> : null}
         {rows.map((row) => {
           const { id, subject, author, at, parents } = row.commit;
           const description = `${heading}-meta-${id}`;
@@ -142,26 +193,7 @@ export function CommitGraphTable({
                   title={[title, id, author, commitTime(at), ...badges.map((item) => item.name)].join(" · ")}
                   aria-pressed={id === selected}
                   aria-describedby={`${description} ${description}-time ${description}-refs`}
-                  onKeyDown={(event) => {
-                    if (
-                      event.nativeEvent.isComposing ||
-                      event.altKey ||
-                      event.ctrlKey ||
-                      event.metaKey ||
-                      event.shiftKey
-                    )
-                      return;
-                    const tr = event.currentTarget.closest("tr");
-                    const next =
-                      event.key === "ArrowDown"
-                        ? tr?.nextElementSibling
-                        : event.key === "ArrowUp"
-                          ? tr?.previousElementSibling
-                          : null;
-                    if (!next) return;
-                    event.preventDefault();
-                    next.querySelector("button")?.focus();
-                  }}
+                  onKeyDown={moveGraphRowFocus}
                   onClick={() => select(id)}
                 >
                   <span>{title}</span>

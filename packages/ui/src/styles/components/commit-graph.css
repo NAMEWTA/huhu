@@ -268,6 +268,17 @@
   color: var(--info-text);
   background: var(--info-bg);
 }
+.hu-graph-worktree-marker {
+  inline-size: 10px;
+  block-size: 10px;
+  border: 1px dashed var(--muted);
+  border-radius: 50%;
+  margin-inline-start: 5px;
+}
+.hu-graph-ref[data-kind="worktree"] {
+  color: var(--muted);
+  background: var(--muted-bg);
+}
 .hu-graph-ref[data-kind="head"] {
   color: var(--success-text);
   background: var(--success-bg);
