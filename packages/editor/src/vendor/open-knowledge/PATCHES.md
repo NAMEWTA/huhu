@@ -268,7 +268,7 @@
 ### Task05 本地编辑器右键与模板导入
 
 - `app/src/editor/plugins/asset-context-menu.ts`：识别 File 组件的本地文件目标（包括 .txt）及已带扩展名的双链。通过临时地址显示本地图片时，菜单使用已解析的资料库路径。
-- `app/src/components/FileTargetMenuItems.tsx`：宿主可把模板导入显示为仅保留原文件的单项操作。
+- `app/src/components/FileTargetMenuItems.tsx`：宿主可把模板导入显示为仅保留原文件的单项操作。 B09 允许无可信本地根的宿主省略完整路径项，原通用菜单保留。
 - `app/src/components/FileTargetMenuItems.dom.test.tsx`：迁入菜单行为测试。
 - `app/src/components/PropertyDisclosure.dom.test.tsx`：迁入属性折叠测试。
 
@@ -695,7 +695,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 - `app/src/components/FileTree.tsx` 和 `app/src/components/use-file-tree-listing.ts` 接收一次性收起和定位请求。B08 移除 HUHU 文件视图的全部展开命令与后续列举自动展开状态；保留共用树原有 imperative API、按需读取、并发限制与收起后取消过期队列。
 - `app/src/components/use-selection-mirror.ts` 在首次导航和显式定位时按需展开祖先，定位等虚拟行就绪后移入键盘焦点。`FileTree.tsx` 在列表刷新、单击、键盘或子树收起时保留手动折叠结果。
-- `app/src/components/FileTree.tsx` 使用本次选择事件中的路径和同名文件的精确点击路径。虚拟行尚未重绘时，点目录不再重开上一份文档或误关窄屏抽屉。
+- `app/src/components/FileTree.tsx` 使用本次选择事件中的路径和同名文件的精确点击路径；B09 HUHU 宿主复制以本次菜单逻辑选区的默认树序快照为准，复验可见/受限状态，不折叠父子。虚拟行尚未重绘时，点目录不再重开上一份文档或误关窄屏抽屉。
 - `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。
 - `app/src/components/PropertyWidgets.tsx` 日期选择器从当月开始，支持手动输入、相对日期及返回原值。打开面板不写入。
 - `app/src/comments/CommentSelectionAffordance.tsx` 将输入层挂到编辑器主题容器。线程仅支持正文选区和具体属性，移除无选区的整篇入口。

@@ -929,8 +929,10 @@ if (!gotLock) {
       ".wav",
       ".zip",
     ]);
-    ipcMain.handle("huhu:openVaultFile", async (event, rel: unknown, reveal?: unknown) => {
+    ipcMain.handle("huhu:openVaultFile", async (event, rel: unknown, reveal?: unknown, vaultId?: unknown) => {
       assertTrusted(event.senderFrame?.url);
+      if (vaultId !== undefined && (typeof vaultId !== "string" || supervisor?.activeVaultId !== vaultId))
+        return "denied";
       if (!current || typeof rel !== "string" || rel.length === 0 || rel.length > 1000) return "denied";
       const root = realpathSync(current.path);
       let abs: string;
@@ -967,12 +969,16 @@ if (!gotLock) {
       clipboardQueue = result.catch(() => undefined);
       return result;
     };
-    ipcMain.handle("huhu:copyText", (event, value: unknown, clearAfterMs: unknown) => {
+    ipcMain.handle("huhu:copyText", (event, value: unknown, clearAfterMs: unknown, vaultId?: unknown) => {
       assertTrusted(event.senderFrame?.url);
       if (typeof value !== "string" || value.length > 100_000) return;
       const ms = typeof clearAfterMs === "number" && clearAfterMs > 0 ? Math.min(clearAfterMs, 600_000) : 0;
       // Serialize writes and expiry checks so an old read cannot clear a newer copy.
       return queueClipboard(async () => {
+        // A path-copy queued in a previous Vault must not succeed in the new one.
+        // Existing non-Vault text/secret copy callers retain their semantics.
+        if (vaultId !== undefined && (typeof vaultId !== "string" || supervisor?.activeVaultId !== vaultId))
+          throw new Error("原 Vault 已关闭或已切换。");
         await clipboard.writeText(value);
         if (clipboardTimer) clearTimeout(clipboardTimer);
         clipboardTimer = null;

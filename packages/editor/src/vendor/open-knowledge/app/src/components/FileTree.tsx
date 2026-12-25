@@ -23,6 +23,7 @@ import {
   type ContextMenuItem,
   type ContextMenuOpenContext,
   FILE_TREE_TAG_NAME,
+  prepareFileTreeInput,
   type FileTreeDropResult,
   type FileTreeRenameEvent,
   type FileTree as PierreFileTreeModel,
@@ -485,6 +486,26 @@ function ignoreComposingKeys(event: ReactKeyboardEvent) {
   if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) event.stopPropagation();
 }
 
+/** Host-only path operations. A real host supplies the permitted copy/reveal
+ * authority; the generic independent editor keeps its existing behavior. */
+export interface HostTreePathActions {
+  copyFull: boolean;
+  copy(paths: readonly string[], kind: 'full' | 'relative'): Promise<void>;
+  reveal?: ((path: string) => Promise<void>) | undefined;
+  revealLabel: string;
+}
+
+function captureTreePathSelection(model: PierreFileTreeModel, anchor: string, restriction: (path: string) => string | null): string[] {
+  const selected = model.getSelectedPaths();
+  const requested = [...new Set(selected.includes(anchor) ? selected : [anchor])];
+  if (!requested.every(path => model.getItem(path)?.getPath() === path && !restriction(path) && !hasOkPathSegment(path))) return [];
+  // Use the locked Pierre model's public default sort, only on this exact
+  // logical selection (including virtual rows). Never walk the DOM or expand.
+  const membership = new Set(requested);
+  const ordered = prepareFileTreeInput(requested).paths.filter(path => membership.has(path));
+  return ordered.length === requested.length ? ordered : [];
+}
+
 interface FileTreeMenuProps {
   item: ContextMenuItem;
   context: ContextMenuOpenContext;
@@ -512,6 +533,7 @@ interface FileTreeMenuProps {
   isAsset: boolean;
   documents: readonly FileEntry[];
   restriction: (path: string) => string | null;
+  hostPathActions?: HostTreePathActions | undefined;
 }
 
 function FileTreeMenu({
@@ -533,6 +555,7 @@ function FileTreeMenu({
   isAsset,
   documents,
   restriction,
+  hostPathActions,
 }: FileTreeMenuProps) {
   const { t } = useLingui();
   const target = treeItemToTarget(item, documents);
@@ -555,6 +578,15 @@ function FileTreeMenu({
   const deleteRestriction = restricted ?? deleteTargets.map((target) => restriction(pathForTreeTarget(target))).find(Boolean);
   const deleteLabel = plural(deleteTargets.length, { one: 'Delete', other: 'Delete # items' });
   const relativePath = relativePathForTreeItem(item);
+  // A menu belongs to one opening, not the latest subsequent React selection.
+  const [pathSnapshot] = useState(() => hostPathActions ? captureTreePathSelection(model, item.path, restriction) : []);
+  const checkedSnapshot = () => pathSnapshot.every(path => model.getItem(path)?.getPath() === path && !restriction(path) && !hasOkPathSegment(path))
+    ? pathSnapshot.map(path => path.endsWith('/') ? treeDirectoryPathToFolderPath(path) : path) : [];
+  const copyHostPaths = (kind: 'full' | 'relative') => {
+    const paths = checkedSnapshot();
+    close();
+    void hostPathActions?.copy(paths, kind);
+  };
   let handoffInput: HandoffDispatchInput | null = null;
   if (isFolder) {
     handoffInput = buildFolderHandoffInput({ folderRelativePath: relativePath, workspace });
@@ -667,7 +699,7 @@ function FileTreeMenu({
           busy={anyActionBusy}
           deleteLabel={deleteLabel}
           primitives={DROPDOWN_FILE_TARGET_MENU_PRIMITIVES}
-          workspaceReady={workspace != null}
+          workspaceReady={hostPathActions ? hostPathActions.copyFull : workspace != null}
           folderCreate={
             isFolder && !isOkRow && folderPath != null
               ? {
@@ -693,7 +725,16 @@ function FileTreeMenu({
               : undefined
           }
           reveal={
-            bridge
+            hostPathActions
+              ? (hostPathActions.reveal ? {
+                  label: hostPathActions.revealLabel,
+                  disabled: isOkRow,
+                  onSelect: () => {
+                    close();
+                    void hostPathActions.reveal?.(restriction(item.path) || hasOkPathSegment(item.path) || !model.getItem(item.path) ? '' : relativePath);
+                  },
+                } : undefined)
+              : bridge
               ? {
                   label: revealLabel,
                   ariaLabel: revealAriaLabel ?? undefined,
@@ -732,7 +773,7 @@ function FileTreeMenu({
                 }
               : undefined
           }
-          onCopyFullPath={() => {
+          onCopyFullPath={hostPathActions ? (hostPathActions.copyFull ? () => copyHostPaths('full') : undefined) : () => {
             if (!workspace) return;
             close();
             const full = joinWorkspacePath(
@@ -742,7 +783,7 @@ function FileTreeMenu({
             );
             void copyToClipboard(full, 'full');
           }}
-          onCopyRelativePath={() => {
+          onCopyRelativePath={hostPathActions ? () => copyHostPaths('relative') : () => {
             close();
             void copyToClipboard(relativePath, 'relative');
           }}
@@ -814,9 +855,10 @@ export interface FileTreeHandle {
   subscribe(listener: () => void): () => void;
 }
 
-export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete, folderCount, visibleFilePaths }: {
+export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete, folderCount, visibleFilePaths, hostPathActions }: {
   newNotePrefix?: (() => string) | undefined;
   treeCommand?: { kind: 'collapse' | 'locate' } | undefined;
+  hostPathActions?: HostTreePathActions | undefined;
   ref?: Ref<FileTreeHandle | null>;
   requestSystemDelete?: (paths: string[]) => void;
   folderCount?: FolderCount;
@@ -3209,6 +3251,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
           onMouseLeave={cancelCurrentHoverPrewarm}
           renderContextMenu={(item, context) => (
             <FileTreeMenu
+              key={item.path}
               item={item}
               context={context}
               anyActionBusy={anyActionBusy}
@@ -3229,6 +3272,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
               isAsset={assetTreePaths.has(item.path)}
               documents={documents}
               restriction={restrictionForPath}
+              hostPathActions={hostPathActions}
             />
           )}
         />

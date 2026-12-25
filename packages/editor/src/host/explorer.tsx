@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ExternalHandoffGateProvider } from "@/components/handoff/ExternalHandoffGate";
-import { FileTree } from "@/components/FileTree";
+import { FileTree, type HostTreePathActions } from "@/components/FileTree";
 import { PageListProvider } from "@/components/PageListContext";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -25,6 +25,7 @@ import { filesRoutes, type FilesRouteDeps } from "./routes/files";
 export type { FilesRouteDeps } from "./routes/files";
 
 export interface OkExplorerProps {
+  hostPathActions?: HostTreePathActions | undefined;
   newNotePrefix?: (() => string) | undefined;
   treeCommand?: { kind: "collapse" | "locate" } | undefined;
   deps: FilesRouteDeps;
@@ -72,6 +73,7 @@ export function OkExplorer({
   mode = "light",
   activePath = null,
   menuItems,
+  hostPathActions,
 }: OkExplorerProps) {
   const [ready, setReady] = useState(() => i18n.locale === locale);
   const known = useMemo(() => new Set<string>(), [deps]);
@@ -170,6 +172,7 @@ export function OkExplorer({
                             visibleFilePaths={visibleFilePaths}
                             requestSystemDelete={onDelete}
                             folderCount={folderCount}
+                            hostPathActions={hostPathActions}
                           />
                         </div>
                       </SidebarProvider>

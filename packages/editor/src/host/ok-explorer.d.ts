@@ -2,6 +2,13 @@
 // 实现（explorer.tsx）依赖 Vite 的 `@/` 别名与 Lingui 宏，只能被 vendor tsconfig 检查；消费者（plugins/notes）靠这份声明获得类型。
 import type { ComponentType } from "react";
 
+export interface HostTreePathActions {
+  copyFull: boolean;
+  copy(paths: readonly string[], kind: "full" | "relative"): Promise<void>;
+  reveal?: ((path: string) => Promise<void>) | undefined;
+  revealLabel: string;
+}
+
 export interface HostFsEntry {
   name: string;
   path: string;
@@ -38,6 +45,7 @@ export interface FilesRouteDeps {
 }
 
 export interface OkExplorerProps {
+  hostPathActions?: HostTreePathActions | undefined;
   newNotePrefix?: (() => string) | undefined;
   treeCommand?: { kind: "collapse" | "locate" } | undefined;
   deps: FilesRouteDeps;
