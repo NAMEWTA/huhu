@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
-import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { openOwnedApp as openApp, withPluginChoices } from "../helpers/launch.js";
 import { desktopCall, fileGoto, sshTool } from "./workbench.js";
 
 test("A20 5000项本机回环合成SFTP：首屏、真实键盘跨窗口、唯一菜单和原选区", async () => {
