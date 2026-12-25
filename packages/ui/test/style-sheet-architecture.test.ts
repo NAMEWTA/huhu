@@ -1,0 +1,75 @@
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import postcss from "postcss";
+import { expect, test } from "vitest";
+
+const root = path.resolve(import.meta.dirname, "../../..");
+const ui = "packages/ui/src/styles/";
+const shell = "packages/workbench/src/shell/";
+const order = "@layer theme, tokens, base, vendor, components, shell, modules;";
+const read = (file: string) => readFileSync(path.resolve(root, file), "utf8");
+function children(file: string) {
+  const targets: string[] = [];
+  postcss.parse(read(file)).walkAtRules("import", (rule) => {
+    const target = /^"(\.[^"]+)"/.exec(rule.params)?.[1];
+    if (target) targets.push(path.join(path.dirname(file), target));
+  });
+  return targets;
+}
+test("the public shell entry preserves its order but owns no view rules", () => {
+  const entry = shell + "shell.css";
+  const parsed = postcss.parse(read(entry));
+  const selectors: string[] = [];
+  parsed.walkRules((rule) => {
+    selectors.push(rule.selector);
+  });
+  expect(selectors).toEqual([]);
+  const styles = children(entry);
+  expect(new Set(styles).size).toBe(styles.length);
+  for (const [file, selectors] of [
+    ["window-title-bar.css", [".shell-window-titlebar", ".shell-brand-mark"]],
+    ["module-rail.css", [".rail", ".shell-rail-mark"]],
+    ["navigation-drawer.css", ['.hu-slide-drawer[data-variant="navigation"]']],
+  ] as const) {
+    expect(styles).toContain(shell + file);
+    const seen: string[] = [];
+    postcss.parse(read(shell + file)).walkRules((rule) => {
+      seen.push(...rule.selectors);
+    });
+    for (const selector of selectors) expect(seen, file).toContain(selector);
+  }
+  for (const file of styles) {
+    const source = read(file);
+    expect(source.split("\n")[0], file).toBe(order);
+    expect(source.trimEnd().split("\n").length, file).toBeLessThan(400);
+  }
+});
+test("shared UI imports concrete style owners, never the seven former catch-all files", () => {
+  const dir = ui + "components/";
+  expect(readdirSync(path.join(root, dir)).filter((name) => name.endsWith("-etc.css"))).toEqual([]);
+  const shared = children(ui + "index.css");
+  for (const [name, marker] of [
+    ["field-layout", ".hu-field"],
+    ["panel-card", ".hu-panel-frame"],
+    ["resource-list-layout", ".hu-resource-head"],
+    ["combobox-popup", ".hu-combobox-list"],
+    ["native-select", ".hu-select"],
+  ] as const) {
+    const file = dir + name + ".css";
+    expect(existsSync(path.join(root, file)), file).toBe(true);
+    expect(shared).toContain(file);
+    const contents = read(file);
+    expect(contents.split("\n")[0]).toBe(order);
+    expect(contents.split("\n").length).toBeLessThan(400);
+    const ast = postcss.parse(contents);
+    const layers: string[] = [];
+    ast.walkRules((rule) => {
+      if (rule.selectors.includes(marker) && rule.parent?.type === "atrule") layers.push(rule.parent.params);
+    });
+    expect(layers, file).toContain("components");
+  }
+  for (const file of ["plugins/homecli/src/ui/workbench-tools.css", "plugins/ssh/src/ui/workbench.css"]) {
+    expect(read(file).split("\n")[0], file).toBe(order);
+    expect(shared).not.toContain(file);
+  }
+});
