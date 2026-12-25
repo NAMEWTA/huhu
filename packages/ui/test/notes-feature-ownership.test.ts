@@ -86,3 +86,15 @@ test("the ordinary file never ships the panel body styles, but each real first-u
   expect(file).toContain(".notes-restore-notice");
   expect(file).toContain(".notes-knowledge-model-form");
 });
+
+test("the Wiki keeps one bounded article owner without pulling its rich editor into ordinary Notes", () => {
+  const source = readFileSync(path.join(root, "ui/KnowledgeWiki.tsx"), "utf8");
+  expect(source.split("\n").length - 1).toBeLessThanOrEqual(950);
+  const view = readFileSync(path.join(root, "ui/WikiArticleView.tsx"), "utf8");
+  expect(view.split("\n").length - 1).toBeLessThanOrEqual(450);
+  const wiki = staticRuntimeEdges("ui/KnowledgeWiki.tsx");
+  expect(wiki.local).toContain("ui/WikiArticleView.tsx");
+  expect(wiki.local).toContain("ui/wiki-presentation.ts");
+  expect(wiki.external).not.toContain("@huhu/editor/rich");
+  expect(staticRuntimeEdges("ui/NotesModule.tsx").local).not.toContain("ui/WikiArticleView.tsx");
+});
