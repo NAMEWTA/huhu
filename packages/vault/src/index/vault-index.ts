@@ -12,6 +12,7 @@ import {
   type TreeEntry,
 } from "./index-projection.js";
 import { IndexWatchPreparation } from "./index-watch-preparation.js";
+import type { WatchPreparationRenewal } from "../watch/preparation-fence.js";
 import { recoveryAttempt, recoveryFailureFrom, repairObservedRead, type RecoveryFailure } from "./index-read-recovery.js";
 import { cleanupError, IndexPublication } from "./index-publication.js";
 
@@ -315,49 +316,62 @@ export class VaultIndex {
     changes: Changes,
     eventCurrent: () => boolean,
     beforeApply: () => void,
+    renewCurrent?: WatchPreparationRenewal,
   ): Promise<void> | undefined {
     if (this.watchPreparation || !eventCurrent() || !this.publication.freshCreationBatch(changes)) return;
-    const owner = this.search;
-    const generation = this.searchGeneration;
-    const revision = this.projection.revision;
-    const requested = this.publication.requested;
-    const epoch = this.watchEpoch;
-    const current = () =>
-      !this.closed &&
-      !this._indexing &&
-      owner === this.search &&
-      generation === this.searchGeneration &&
-      revision === this.projection.revision &&
-      requested === this.publication.requested &&
-      epoch === this.watchEpoch &&
-      eventCurrent();
     const fallback = () => {
       if (this.closed || this.rootUnavailable) return;
       beforeApply();
       this.applyChanges(changes);
     };
-    const task: Promise<void> = this.preparation.stageFreshCreation(changes, owner, current, () => this.publication.withdrawn)
-      .then((rows) => (rows && current()
+    const attempt = async (eventFence: () => boolean, renewable: boolean): Promise<void> => {
+      const owner = this.search;
+      const generation = this.searchGeneration;
+      const revision = this.projection.revision;
+      const requested = this.publication.requested;
+      const epoch = this.watchEpoch;
+      const current = () =>
+        !this.closed &&
+        !this._indexing &&
+        owner === this.search &&
+        generation === this.searchGeneration &&
+        revision === this.projection.revision &&
+        requested === this.publication.requested &&
+        epoch === this.watchEpoch &&
+        eventFence();
+      const prepared = await this.preparation
+        .stageFreshCreation(changes, owner, current, () => this.publication.withdrawn)
+        .then((rows) => (rows && current()
           ? this.preparation.stageCreationProjection(rows, current, () => !this.searchIncomplete && !this.publication.withdrawn.size)
           : undefined))
-      .catch(() => undefined)
-      .then((prepared) => {
-        if (!prepared || !current() || !this.publication.freshCreationBatch(changes)) return fallback();
-        if (!this.preparation.confirmPreparedCreationRows(prepared.rows)) return fallback();
-        if (!current() || !this.publication.freshCreationBatch(changes)) return fallback();
-        beforeApply();
-        if (!current() || !this.publication.freshCreationBatch(changes)) {
-          this.applyChanges(changes);
-          return;
+        .catch(() => undefined);
+      if (!prepared || !current() || !this.publication.freshCreationBatch(changes)) {
+        // A distinct later native event may cancel an otherwise healthy
+        // private observation. The watcher keeps ownership of this same
+        // earlier batch. Renew at most once and read/parse/confirm afresh;
+        // root loss, shutdown, withdrawal, mixed or repeated changes keep
+        // the original fallback. No successful receipt has been issued.
+        if (renewable && !eventFence() && renewCurrent && this.publication.freshCreationBatch(changes)) {
+          const next = renewCurrent();
+          if (next?.()) return attempt(next, false);
         }
-        // No await follows final verification. Original generation invalidation,
-        // separate durable corpus transaction and single FTS publication remain.
-        this.invalidateVisibility();
-        this.publication.syncProjections([], changes, prepared);
-      })
-      .finally(() => {
-        if (this.watchPreparation === task) this.watchPreparation = undefined;
-      });
+        return fallback();
+      }
+      if (!this.preparation.confirmPreparedCreationRows(prepared.rows)) return fallback();
+      if (!current() || !this.publication.freshCreationBatch(changes)) return fallback();
+      beforeApply();
+      if (!current() || !this.publication.freshCreationBatch(changes)) {
+        this.applyChanges(changes);
+        return;
+      }
+      // No await follows final verification. Original generation invalidation,
+      // separate durable corpus transaction and single FTS publication remain.
+      this.invalidateVisibility();
+      this.publication.syncProjections([], changes, prepared);
+    };
+    const task = attempt(eventCurrent, true).finally(() => {
+      if (this.watchPreparation === task) this.watchPreparation = undefined;
+    });
     this.watchPreparation = task;
     return task;
   }
