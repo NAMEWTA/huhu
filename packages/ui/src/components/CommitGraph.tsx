@@ -3,7 +3,7 @@ import { ArrowLeft, Folder, GitBranch, ListFilter, RotateCw, type LucideIcon } f
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { GitHistoryRequest, GitHistoryResponse } from "@huhu/contracts/git-history";
 import { ChangeFileTree } from "./ChangeFileTree.js";
-import { commitSelection, graphRefs, graphRows } from "./commit-graph-model.js";
+import { commitSelection, graphRefs, graphRows, type GraphRow } from "./commit-graph-model.js";
 import { CommitGraphTable, commitTime } from "./CommitGraphTable.js";
 import { GitFileComparison } from "./GitFileComparison.js";
 import { MasterDetailPane } from "./MasterDetailPane.js";
@@ -20,6 +20,7 @@ function useGraphRead<T extends GitHistoryRequest["kind"]>(
     request: typeof request;
     load: LoadGitHistory;
     data?: Data;
+    rows?: readonly GraphRow[];
     error?: string;
   }>();
   useEffect(() => {
@@ -38,7 +39,25 @@ function useGraphRead<T extends GitHistoryRequest["kind"]>(
             (data.id !== target.id || data.path !== target.path || data.parent !== (target.parent ?? null)))
         )
           throw new Error("提交图谱返回了不匹配的版本。");
-        if (!controller.signal.aborted) setResult({ request, load, data: data as Data });
+        if (!controller.signal.aborted) {
+          setResult((previous) => {
+            if (controller.signal.aborted) return previous;
+            const rows =
+              data.kind === "history" && target.kind === "history"
+                ? graphRows(
+                    data.commits,
+                    data.refs,
+                    data.head,
+                    previous?.load === load &&
+                      previous.request?.kind === "history" &&
+                      previous.request.ref === target.ref
+                      ? previous.rows
+                      : undefined,
+                  )
+                : undefined;
+            return { request, load, data: data as Data, ...(rows && { rows }) };
+          });
+        }
       } catch (error) {
         if (!controller.signal.aborted)
           setResult({ request, load, error: error instanceof Error ? error.message : String(error) });
@@ -50,6 +69,8 @@ function useGraphRead<T extends GitHistoryRequest["kind"]>(
   // Loader identity also changes on reconnect or a switch between same-named checkouts.
   return result && result.request === request && result.load === load ? result : undefined;
 }
+
+const emptyGraphRows: readonly GraphRow[] = [];
 
 type CommitData = Extract<GitHistoryResponse, { kind: "commit" }>;
 
@@ -312,7 +333,7 @@ function RepositoryGraph({
     }
     return lookup;
   }, [refs]);
-  const rows = useMemo(() => graphRows(data?.commits ?? [], refs, data?.head ?? null), [data, refs]);
+  const rows = result?.rows ?? emptyGraphRows;
   const selected = data && commitSelection(data.commits, data.head, requested);
   const query = current.query.trim().toLowerCase();
   const matches = useMemo(() => {
