@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { VaultSync, classify } from "../src/engine/sync.js";
+import { deferred } from "./deferred.js";
 
 const book = "11111111-1111-4111-8111-111111111111";
 const attachment = "22222222-2222-4222-8222-222222222222";
@@ -165,8 +166,8 @@ test("实际推送地址不符、取消在途owner清单均不能改变任何真
   const wrong = await f.sync.previewScope(defaultScope);
   expect(wrong.destination).toEqual({ remote: f.remote, branch: "main", status: "mismatch" });
   expect(JSON.stringify(wrong)).not.toContain(f.other);
-  const entered = Promise.withResolvers<void>();
-  const answer = Promise.withResolvers<{
+  const entered = deferred<void>();
+  const answer = deferred<{
     paths: string[];
     projectedPaths: string[];
     attachmentPaths: string[];

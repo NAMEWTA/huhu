@@ -11,6 +11,7 @@ import { VersioningModule } from "../src/ui/VersioningModule.js";
 import { GitAuthPanel } from "../src/ui/sync/GitAuthPanel.js";
 import { SyncSettingsPage } from "../src/ui/sync/SyncSettingsPage.js";
 import { ConflictView } from "../src/ui/conflicts/ConflictView.js";
+import { deferred } from "./deferred.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
   "react-dom/client",
@@ -933,7 +934,7 @@ test.each(["direct", "recovered"] as const)("取消暂存 %s 只在原回执与�
     }
     expect(receiptNotice()).toContain("刷新状态失败");
     expect(exits()).toHaveLength(0);
-    const refresh = Promise.withResolvers<void>();
+    const refresh = deferred<void>();
     refetchGitStatus.mockImplementationOnce(async () => {
       stagedReadback(false);
       await refresh.promise;
@@ -972,7 +973,7 @@ test("刷新仍有原暂存行或离开后迟到回执，均不产生旧行幽�
     await clickButton(button("全部取消暂存"));
     expect(container.querySelectorAll('[data-testid="git-staged"]')).toHaveLength(1);
     expect(exits()).toHaveLength(0);
-    const finish = Promise.withResolvers<unknown>();
+    const finish = deferred<unknown>();
     call.mockReturnValueOnce(finish.promise);
     await clickButton(button("全部取消暂存"));
     await click("versioning-nav-history");

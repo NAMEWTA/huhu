@@ -7,6 +7,7 @@ import { MotionProvider } from "@huhu/ui";
 import { BrowserNavigation } from "@huhu/workbench/web-location";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { VersioningModule } from "../src/ui/VersioningModule.js";
+import { deferred } from "./deferred.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
   "react-dom/client",
@@ -275,7 +276,7 @@ test.each(["history", "git"])("Git 状态迟到时不覆盖用户明确选择的
   expect(el("file-history")).toBeNull();
   expect(el("commit-graph")).toBeNull();
   await click(nav(tab));
-  const delayed = Promise.withResolvers<typeof clean>();
+  const delayed = deferred<typeof clean>();
   const arrive = delayed.promise.then((value) => {
     pending.delete("first:git.status");
     set("git.status", value);
@@ -291,7 +292,7 @@ test.each(["history", "git"])("Git 状态迟到时不覆盖用户明确选择的
 });
 
 test("切换资料库后旧库 Git 状态晚到不会替换新库的真实首开位置", async () => {
-  const old = Promise.withResolvers<typeof clean>();
+  const old = deferred<typeof clean>();
   pending.add("first:git.status");
   await render();
   connection.engine = { ...connection.engine, vaultId: "second", connectionGeneration: 2 };

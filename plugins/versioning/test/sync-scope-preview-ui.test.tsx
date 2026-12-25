@@ -5,6 +5,7 @@ import { MotionProvider } from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SyncPage } from "../src/ui/sync/SyncPage.js";
+import { deferred } from "./deferred.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
   "react-dom/client",
@@ -134,7 +135,7 @@ test("取消或改变范围会撤回在途只读请求；旧读取晚到不恢�
   await mount();
   await click("sync-scope-open");
   await toggle(1);
-  const first = Promise.withResolvers<unknown>();
+  const first = deferred<unknown>();
   fixture.call.mockReturnValueOnce(first.promise);
   await click("sync-scope-inspect");
   const firstSignal = fixture.call.mock.calls.filter(([name]) => name === "sync.scope.preview")[0]?.[2]?.signal;
@@ -143,7 +144,7 @@ test("取消或改变范围会撤回在途只读请求；旧读取晚到不恢�
   expect(firstSignal?.aborted).toBe(true);
   await act(async () => first.resolve(response({ ...selection, includeLedgerAttachments: true })));
   expect(get("sync-scope-result")).toBeNull();
-  const second = Promise.withResolvers<unknown>();
+  const second = deferred<unknown>();
   fixture.call.mockReturnValueOnce(second.promise);
   await click("sync-scope-inspect");
   const secondSignal = fixture.call.mock.calls.filter(([name]) => name === "sync.scope.preview")[1]?.[2]?.signal;
@@ -269,7 +270,7 @@ test("用户改变范围使迟到远端核对确认失效，销毁原确认且�
   const draft = response({ ...selection, includeLedgerRecords: true });
   fixture.call.mockResolvedValueOnce(draft);
   await click("sync-scope-inspect");
-  const delayed = Promise.withResolvers<unknown>();
+  const delayed = deferred<unknown>();
   fixture.call.mockReturnValueOnce(delayed.promise);
   await click("sync-scope-prepare");
   const prepared = fixture.call.mock.calls.find(([name]) => name === "sync.scope.prepare");
