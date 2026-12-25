@@ -1,13 +1,6 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSshDocumentVisible } from "./use-ssh-document-visible.js";
 import type { DirectoryFollowState } from "../shared/files.js";
-
-const subscribe = (notify: () => void) => {
-  document.addEventListener("visibilitychange", notify);
-  return () => document.removeEventListener("visibilitychange", notify);
-};
-const noSubscription = () => () => {};
-const visible = () => !document.hidden;
-const serverVisible = () => false;
 
 /** One serial observation chain per visible, connected file/terminal visit. */
 export function useDirectoryFollowObservation(
@@ -15,8 +8,7 @@ export function useDirectoryFollowObservation(
   enabled: boolean,
   read: (signal: AbortSignal) => Promise<DirectoryFollowState>,
 ) {
-  const documentVisible = useSyncExternalStore(enabled ? subscribe : noSubscription, visible, serverVisible);
-  const active = enabled && documentVisible;
+  const active = useSshDocumentVisible(enabled);
   const owner = useMemo(() => ({ scope, read, active }), [scope, read, active]);
   const [observed, setObserved] = useState<{ owner: typeof owner; state: DirectoryFollowState }>();
   useEffect(() => {

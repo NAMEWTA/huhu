@@ -44,6 +44,7 @@ import { MAX_WORKSPACE_PANES } from "../shared/workspace.js";
 import { AttachedFiles } from "./FileWorkspace.js";
 import { connectionPanelLayout, defaultConnectionPanelWidth } from "./device-preferences.js";
 import { hostEndpoint } from "./HostKeyDialog.js";
+import { SshTrafficSurface } from "./use-forwarding-traffic.js";
 import { MonitorSidebar } from "./MonitorSidebar.js";
 import { TransferCenter } from "./TransferCenter.js";
 import { ActionMenu, ConnectionDot } from "./HostSidebar.js";
@@ -537,7 +538,11 @@ export function ConnectionWorkspace({
           },
           {
             key: "tunnels",
-            node: <div className="ssh-panel-scroll">{tunnels}</div>,
+            node: (
+              <SshTrafficSurface.Provider value={active && panelOpen && panelTab === "tunnels"}>
+                <div className="ssh-panel-scroll">{tunnels}</div>
+              </SshTrafficSurface.Provider>
+            ),
           },
           ...(panelOpen && panelTab === "monitor"
             ? [
@@ -737,7 +742,7 @@ export function ConnectionWorkspace({
           <Button onClick={() => openingShell.abort()}>取消打开终端</Button>
         </div>
       )}
-      {connected && mode === "overview" && overview}
+      {connected && mode === "overview" && <SshTrafficSurface.Provider value={active}>{overview}</SshTrafficSurface.Provider>}
       <div className="ssh-session-body" hidden={connected && mode === "overview"}>
         <div
           className="ssh-terminal-grid"

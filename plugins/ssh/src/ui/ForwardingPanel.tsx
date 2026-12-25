@@ -13,7 +13,8 @@ import {
 } from "@huhu/ui";
 import { SwipeActionRow } from "@huhu/ui/swipe-row";
 import { Plus } from "lucide-react";
-import { useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
+import { useForwardingTraffic, useTrafficVisible } from "./use-forwarding-traffic.js";
+import { useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   FORWARD_BIND,
@@ -307,17 +308,20 @@ function RuleEditor({
 export function ForwardingPanel({
   hosts,
   hostId,
+  shown = true,
   onReview,
   onPlan,
 }: {
   hosts: Host[];
   hostId?: string | undefined;
+  shown?: boolean;
   onReview(prompt: HostKeyPrompt): void;
   onPlan?: ((planId: string) => void) | undefined;
 }) {
   const engine = useEngine();
-  const rules = useCapability<ForwardRule[]>(RULES, {});
-  const runs = useCapability<ForwardRun[]>(RUNS, {});
+  const visible = useTrafficVisible(shown);
+  const rules = useCapability<ForwardRule[]>(RULES, {}, { enabled: visible });
+  const runs = useCapability<ForwardRun[]>(RUNS, {}, { enabled: visible });
   const [editor, setEditor] = useState<ForwardRule | "new">();
   const [draft, setDraft] = useState<ForwardDraft>();
   const cancelDelete = useRef<HTMLButtonElement>(null);
@@ -341,16 +345,7 @@ export function ForwardingPanel({
       (run) => run.ruleId === id && ["running", "starting", "waiting", "stopping", "stop-failed"].includes(run.state),
     ) ?? false;
 
-  useEngineEvents((event) => {
-    if (event.type !== "entity.changed" || !("kind" in event.payload)) return;
-    if (event.payload.kind === "ssh-forward") void rules.refetch();
-    if (event.payload.kind === "ssh-forward" || event.payload.kind === "ssh-forward-run") void refreshRuns();
-  });
-  useEffect(() => {
-    if (!watching) return;
-    const timer = setInterval(() => void refreshRuns(), 1000);
-    return () => clearInterval(timer);
-  }, [watching, refreshRuns]);
+  useForwardingTraffic(visible, Boolean(watching), rules.refetch, refreshRuns);
   async function change(name: string, input: object) {
     if (busy) return;
     setBusy(true);
