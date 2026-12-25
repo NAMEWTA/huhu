@@ -3,6 +3,7 @@
 import selectorParser from "postcss-selector-parser";
 
 const TARGET = /ok-globals\.css$/;
+const SOURCE_PANEL = /(?:^|[\\/])packages[\\/]editor[\\/]src[\\/]vendor[\\/]open-knowledge[\\/]app[\\/]src[\\/]cmd-f\.css$/;
 const OK_TARGET = selectorParser().astSync(":where(.ok-root, .ok-root *)").first.first;
 const LEGACY_PSEUDO_ELEMENT = /^:(before|after|first-line|first-letter)$/i;
 
@@ -39,7 +40,8 @@ export default function okScopePlugin() {
   return {
     postcssPlugin: "huhu-ok-scope",
     Once(root, { AtRule }) {
-      if (!TARGET.test(root.source?.input?.file ?? "")) return;
+      const file = root.source?.input?.file ?? "";
+      if (!TARGET.test(file) && !SOURCE_PANEL.test(file)) return;
       root.walkRules((rule) => {
         if (rule.parent?.type === "atrule" && rule.parent.name.endsWith("keyframes")) return;
         // Keep the existing descendant-only universal defaults and resets.
