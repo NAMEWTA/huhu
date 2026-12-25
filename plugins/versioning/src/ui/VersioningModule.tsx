@@ -25,6 +25,7 @@ import { type CommitGraphSelection } from "@huhu/ui/git-history";
 import { Cloud, FileText, GitBranch, History, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import {
   CapabilityError,
+  createPlanIntentId,
   host,
   queryKey,
   requestOpenPath,
@@ -34,7 +35,7 @@ import {
   type ModuleProps,
 } from "@huhu/workbench";
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useApprovedUnstage } from "./approved-unstage.js";
+import { useApprovedGitMutation, type GitReadback } from "./approved-unstage.js";
 import { VaultCommitGraph } from "./VaultCommitGraph.js";
 import { VersioningLoading } from "./VersioningLoading.js";
 import { ConflictView } from "./conflicts/ConflictView.js";
@@ -788,6 +789,37 @@ function stagedIdentity(status: GitStatus) {
   ]);
 }
 
+type CommitApproval = { expected: WorkbenchRepositoryBaseline; paths: string[]; pin: string };
+type CommitReview = CommitApproval & { message: string; intentKey: string };
+const commitDrafts = new WeakMap<ReturnType<typeof useEngine>, { message: string; intentKey?: string }>();
+function approvedCommitStatus(status: GitStatus | undefined): CommitApproval | null {
+  const expected = status?.workbenchRepository;
+  if (
+    !status?.isRepo ||
+    !expected?.index ||
+    !expected.head ||
+    !status.branch ||
+    expected.symbolicRef !== "refs/heads/" + status.branch ||
+    !/^[0-9a-f]{64}$/u.test(expected.id) ||
+    !/^[0-9a-f]{64}$/u.test(expected.index) ||
+    !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(expected.head) ||
+    status.files.some(
+      ({ index, worktree }) =>
+        index === "U" || worktree === "U" || (index === worktree && (index === "A" || index === "D")),
+    )
+  )
+    return null;
+  const files = status.files.filter(isStaged).map((file) => ({ ...file }));
+  if (files.some((file) => file.index === "R" && !file.from)) return null;
+  // Native --no-renames staged names include both sides of a rename.
+  // Search/layout never changes this complete approved collection.
+  const paths = [
+    ...new Set(files.flatMap((file) => (file.index === "R" && file.from ? [file.from, file.path] : [file.path]))),
+  ].sort();
+  if (!paths.length || paths.length > 10000) return null;
+  return { expected: { ...expected }, paths, pin: stagedIdentity(status) };
+}
+
 function GitPage({
   writable,
   viewActive,
@@ -817,11 +849,14 @@ function GitPage({
   const narrow = useNarrowNavigation();
   const status = useCapability<GitStatus>("git.status", {});
   const vault = useCapability<{ root: string }>("vault.location", {});
-  const [confirmation, setConfirmation] = useState<{ message: string; status: GitStatus } | null>(null);
-  const [checking, setChecking] = useState(false);
+  const [confirmation, setConfirmation] = useState<CommitReview | null>(null);
   const commitTrigger = useRef<HTMLButtonElement>(null);
   const cancelCommit = useRef<HTMLButtonElement>(null);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState(() => commitDrafts.get(engine)?.message ?? "");
+  const updateMessage = (message: string) => {
+    commitDrafts.set(engine, { message });
+    setMsg(message);
+  };
   const [returnedFrom, setReturnedFrom] = useState<string | null>(null);
   const [, group, ...identity] = pathTarget?.split("/") ?? [];
   const area: GitArea = group === "staged" ? group : "worktree";
@@ -854,8 +889,24 @@ function GitPage({
   const stagedPreviewMatches =
     !verifiedStaged || JSON.stringify(diff.data?.workbenchRepository) === JSON.stringify(verifiedStaged);
   const active = useCrossfadePaneActive() && viewActive;
-  const unstage = useApprovedUnstage(engine, active, refreshGit);
-  const receipt = unstage.value;
+  const mutation = useApprovedGitMutation(engine, active, refreshGit);
+  const receipt = mutation.value;
+  const checking = receipt.phase === "sending" && receipt.target.kind === "commit";
+  const currentApproval =
+    status.isSuccess && !status.isError && !status.isFetching ? approvedCommitStatus(status.data) : null;
+  useLayoutEffect(() => {
+    if (!active || receipt.phase === "idle" || receipt.target.kind !== "commit") return;
+    const draft = commitDrafts.get(engine);
+    if (
+      receipt.phase === "completed" &&
+      !receipt.needsRefresh &&
+      receipt.postMatched &&
+      draft?.intentKey === receipt.target.intentKey
+    ) {
+      commitDrafts.set(engine, { message: "" });
+      setMsg("");
+    }
+  }, [active, engine, receipt]);
   const stagedListActive =
     active &&
     !graphOpen &&
@@ -874,6 +925,7 @@ function GitPage({
         !stagedListActive ||
         current.listFilter !== fileTerm ||
         receipt.phase === "idle" ||
+        receipt.target.kind !== "unstage" ||
         current.intentKey !== receipt.target.intentKey ||
         receipt.phase === "failed" ||
         receipt.phase === "not-accepted"
@@ -889,36 +941,20 @@ function GitPage({
       return { ...current, confirmed: true, rows: gone };
     });
   }, [stagedListActive, fileTerm, receipt, qc, engine, status.data]);
-  const blocked = !active || !writable || pending !== null || checking || unstage.blocked;
+  const blocked = !active || !writable || pending !== null || mutation.blocked;
   const stale =
     confirmation &&
-    (!status.data?.workbenchRepository ||
-      !confirmation.status.workbenchRepository ||
-      stagedIdentity(status.data) !== stagedIdentity(confirmation.status));
+    (!currentApproval || currentApproval.pin !== confirmation.pin || !writable || msg !== confirmation.message);
 
-  async function commit() {
-    if (blocked || unstage.isBlocked() || !confirmation || stale) return;
-    setChecking(true);
-    try {
-      const latest = await status.refetch();
-      if (
-        unstage.isBlocked() ||
-        latest.isError ||
-        !latest.data?.workbenchRepository ||
-        stagedIdentity(latest.data) !== stagedIdentity(confirmation.status)
-      )
-        return;
-      const result = await act(
-        "git.commit",
-        { message: confirmation.message },
-        { success: "已创建提交", refresh: refreshGit },
-      );
-      if (result) {
-        setMsg("");
-        setConfirmation(null);
-      }
-    } finally {
-      setChecking(false);
+  function commit() {
+    if (blocked || mutation.isBlocked() || !confirmation || stale) return;
+    const { message, paths, expected, intentKey } = confirmation;
+    // No optimistic write or second status refresh: native admission compares
+    // the exact PIN and full path collection while holding its real locks.
+    const submitted = mutation.submit({ message, paths, expected }, paths.length, "commit", intentKey);
+    if (submitted) {
+      commitDrafts.set(engine, { message, intentKey: submitted });
+      setConfirmation(null);
     }
   }
 
@@ -937,15 +973,23 @@ function GitPage({
     if (!verifiedStaged || JSON.stringify(latest.data.workbenchRepository) === JSON.stringify(verifiedStaged))
       await diff.refetch();
   }
-  async function refreshGit() {
-    await status.refetch({ cancelRefetch: true, throwOnError: true });
+  async function refreshGit(): Promise<GitReadback | null> {
+    const result = await status.refetch({ cancelRefetch: true, throwOnError: true });
+    if (result?.isError) throw new Error("Git 状态未核验");
     void qc.invalidateQueries({
       predicate: ({ queryKey: [vaultId, capability] }) => vaultId === engine.vaultId && capability === "git.diff",
     });
+    const latest = qc.getQueryData<GitStatus>(queryKey(engine.vaultId, "git.status"));
+    return latest?.isRepo && latest.workbenchRepository
+      ? {
+          baseline: latest.workbenchRepository,
+          staged: latest.files.filter(isStaged).length,
+        }
+      : null;
   }
 
   async function moveIndex(chosen: GitFile[], key: string) {
-    if (blocked || unstage.isBlocked() || !chosen.length || !unstageAvailable) return;
+    if (blocked || mutation.isBlocked() || !chosen.length || !unstageAvailable) return;
     const affected = new Set(chosen.map((file) => file.path));
     const paths = [
       ...new Set(
@@ -957,7 +1001,7 @@ function GitPage({
     if (area === "staged") {
       if (!verifiedStaged) return;
       clearError();
-      const intentKey = unstage.submit({ paths: [...paths].sort(), expected: verifiedStaged }, chosen.length, key);
+      const intentKey = mutation.submit({ paths: [...paths].sort(), expected: verifiedStaged }, chosen.length, key);
       if (intentKey && stagedListActive) {
         setTransition({
           area,
@@ -998,7 +1042,7 @@ function GitPage({
       <Button
         controlSize="compact"
         disabled={blocked || !unstageAvailable}
-        loading={pending === key || (unstage.value.phase === "sending" && unstage.value.key === key)}
+        loading={pending === key || (mutation.value.phase === "sending" && mutation.value.key === key)}
         onClick={() => void moveIndex([file], key)}
       >
         {indexLabel}
@@ -1012,6 +1056,7 @@ function GitPage({
     !!transition &&
     transition.listFilter === fileTerm &&
     receipt.phase !== "idle" &&
+    receipt.target.kind === "unstage" &&
     transition.intentKey === receipt.target.intentKey &&
     receipt.phase !== "failed" &&
     receipt.phase !== "not-accepted";
@@ -1023,32 +1068,53 @@ function GitPage({
     }
   }
 
-  const value = unstage.value;
+  const value = mutation.value;
+  const committing = value.phase !== "idle" && value.target.kind === "commit";
+  const operationLabel = committing ? "提交" : "取消暂存";
+  const testPrefix = committing ? "git-commit" : "git-unstage";
   const receiptNotice =
     active && value.phase !== "idle" ? (
-      <section role="status" className="version-note version-unstage-receipt" data-testid="git-unstage-receipt">
-        {value.phase === "sending"
-          ? "正在取消暂存…"
-          : value.phase === "review" || value.phase === "checking"
-            ? value.reason === "accepted"
-              ? "原取消暂存已受理，回执未完成；请回查原操作。"
-              : value.reason === "unavailable"
-                ? "暂时无法读取原取消暂存回执，不能确定是否执行；请回查原操作。"
-                : "取消暂存回执尚未核验，请回查原操作。"
-            : value.phase === "completed"
-              ? "已取消暂存 " + value.target.count + " 个文件"
-              : value.phase === "not-accepted"
-                ? "原取消暂存未受理，刷新状态后可重新确认。"
-                : "原取消暂存已失败，刷新状态后请重新确认。"}
+      <section role="status" className="version-note version-unstage-receipt" data-testid={testPrefix + "-receipt"}>
+        {value.phase === "sending" ? (
+          "正在" + operationLabel + "…"
+        ) : value.phase === "review" || value.phase === "checking" ? (
+          value.reason === "accepted" ? (
+            "原" + operationLabel + "已受理，回执未完成；请回查原操作。"
+          ) : value.reason === "unavailable" ? (
+            "暂时无法读取原" + operationLabel + "回执，不能确定是否执行；请回查原操作。"
+          ) : (
+            operationLabel + "回执尚未核验，请回查原操作。"
+          )
+        ) : value.phase === "completed" ? (
+          committing ? (
+            <>
+              <span>已创建提交</span>
+              <code>{value.target.commitId}</code>
+              {!value.needsRefresh && value.postMatched === false
+                ? "当前 Git 状态已变化，原提交说明仍保留，请重新核对。"
+                : null}
+            </>
+          ) : (
+            "已取消暂存 " + value.target.count + " 个文件"
+          )
+        ) : value.phase === "not-accepted" ? (
+          "原" + operationLabel + "未受理，刷新状态后可重新确认。"
+        ) : committing && value.target.failureCode === "INVALID_INPUT" ? (
+          "当前仓库未通过原生提交条件（如签名、钩子或特殊 Git 配置）；未创建提交，说明保留。"
+        ) : committing && value.target.failureCode === "VERSION_CONFLICT" ? (
+          "分支、HEAD 或暂存内容已变化，原提交未创建；说明保留，请重新核对。"
+        ) : (
+          "原" + operationLabel + "已失败，刷新状态后请重新确认。"
+        )}
         {value.phase === "review" || value.phase === "checking" ? (
           <Button
             controlSize="compact"
             disabled={value.phase === "checking"}
             loading={value.phase === "checking"}
-            data-testid="git-unstage-recheck"
-            onClick={() => void unstage.check()}
+            data-testid={testPrefix + "-recheck"}
+            onClick={() => void mutation.check()}
           >
-            回查原取消暂存
+            {"回查原" + operationLabel}
           </Button>
         ) : "needsRefresh" in value && value.needsRefresh ? (
           <>
@@ -1057,8 +1123,8 @@ function GitPage({
               controlSize="compact"
               disabled={value.refreshing}
               loading={value.refreshing}
-              data-testid="git-unstage-refresh"
-              onClick={() => void unstage.refresh()}
+              data-testid={testPrefix + "-refresh"}
+              onClick={() => void mutation.refresh()}
             >
               重新读取状态
             </Button>
@@ -1120,7 +1186,7 @@ function GitPage({
                 disabled={blocked}
                 loading={pending === "git.init"}
                 onClick={() => {
-                  if (!unstage.isBlocked())
+                  if (!mutation.isBlocked())
                     void act("git.init", {}, { success: "已初始化 Git 仓库", refresh: refreshGit });
                 }}
               >
@@ -1184,7 +1250,7 @@ function GitPage({
                 <Button
                   variant="ghost"
                   controlSize="compact"
-                  disabled={pending !== null || checking}
+                  disabled={pending !== null || mutation.blocked}
                   loading={status.isFetching}
                   onClick={() => void refreshPreview()}
                 >
@@ -1247,7 +1313,8 @@ function GitPage({
                   controlSize="compact"
                   disabled={areaFiles.length === 0 || blocked || !unstageAvailable}
                   loading={
-                    pending === "all-index" || (unstage.value.phase === "sending" && unstage.value.key === "all-index")
+                    pending === "all-index" ||
+                    (mutation.value.phase === "sending" && mutation.value.key === "all-index")
                   }
                   onClick={() => void moveIndex(areaFiles, "all-index")}
                 >
@@ -1348,24 +1415,24 @@ function GitPage({
                     className="version-sidebar-actions"
                     onSubmit={(e) => {
                       e.preventDefault();
-                      if (!blocked && msg.trim() && staged.length && status.data?.workbenchRepository) {
+                      if (!blocked && !mutation.isBlocked() && msg.trim() && currentApproval) {
                         clearError();
-                        setConfirmation({ message: msg.trim(), status: status.data });
+                        setConfirmation({ ...currentApproval, message: msg, intentKey: createPlanIntentId() });
                       }
                     }}
                   >
                     <EntryInput
-                      disabled={!writable}
+                      disabled={!writable || mutation.blocked}
                       aria-label={t.git.message}
                       placeholder={t.git.message}
                       value={msg}
-                      onChange={(e) => setMsg(e.target.value)}
+                      onChange={(e) => updateMessage(e.target.value)}
                     />
                     <Button
                       ref={commitTrigger}
                       type="submit"
                       variant="primary"
-                      disabled={!msg.trim() || staged.length === 0 || blocked || !status.data.workbenchRepository}
+                      disabled={!msg.trim() || blocked || !currentApproval}
                     >
                       {t.git.commit}
                     </Button>
@@ -1441,11 +1508,32 @@ function GitPage({
         {confirmation ? (
           <div className="version-confirm-target">
             <p>
-              {confirmation.status.branch ?? "分离 HEAD"} · {confirmation.message}
+              {confirmation.expected.symbolicRef} · {confirmation.message}
             </p>
-            <ul>
-              {confirmation.status.files.filter(isStaged).map((file) => (
-                <li key={file.path}>{file.from ? `${file.from} → ${file.path}` : file.path}</li>
+            <dl data-testid="git-commit-pin">
+              <dt>仓库标识</dt>
+              <dd>
+                <code>{confirmation.expected.id}</code>
+              </dd>
+              <dt>已核对分支</dt>
+              <dd>{confirmation.expected.symbolicRef}</dd>
+              <dt>HEAD</dt>
+              <dd>
+                <code>{confirmation.expected.head}</code>
+              </dd>
+              <dt>暂存版本</dt>
+              <dd>
+                <code>{confirmation.expected.index}</code>
+              </dd>
+              <dt>本次提交意图</dt>
+              <dd>
+                <code>{confirmation.intentKey}</code>
+              </dd>
+            </dl>
+            <p>核对的实际暂存路径 {confirmation.paths.length} 项</p>
+            <ul data-testid="git-commit-paths">
+              {confirmation.paths.map((file) => (
+                <li key={file}>{file}</li>
               ))}
             </ul>
           </div>
