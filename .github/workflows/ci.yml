@@ -10,7 +10,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  a12-storage-native-r6:
+    name: A12 scoped storage native R6 / ${{ matrix.os }}
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a12-storage-native-r6-20261225'
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        os: [ubuntu-22.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ${{ matrix.os }}
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Real resource admission before setup
+        run: node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Serial owned original storage cases; no release
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a12-storage-native-r6-${{ github.sha }}-${{ matrix.os }}
+          path: ${{ runner.temp }}/huhu-a12-storage-native-r6-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-storage-native-r6-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +198,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-storage-native-r6-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
