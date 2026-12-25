@@ -281,7 +281,7 @@ test("真实SyncPage收到资料仅用户显式读取，严格展示便携声明
   expect(get("sync-scope-native-preview").textContent).toContain("7 条流水");
   expect(fixture.call.mock.calls).toContainEqual(["ledger.backups.preview", { base64: "dGVzdA==" }, { signal: expect.any(AbortSignal) }]);
   expect(fixture.call.mock.calls.some(([name]) => name === "ledger.backups.confirm")).toBe(false);
-  fixture.call.mockResolvedValueOnce(pointer).mockResolvedValueOnce(nativeBook).mockResolvedValueOnce({ cleared: true });
+  fixture.call.mockResolvedValueOnce(pointer).mockResolvedValueOnce(nativeBook).mockResolvedValueOnce({ cleared: true, outcome: "confirmed" });
   await click("sync-scope-restore-confirm");
   expect(fixture.call.mock.calls).toContainEqual(["sync.scope.restore.track",
     { id: receiveId, bookId: sourceBook, previewId: ledgerPreviewId }, { write: true, idempotencyKey: ledgerPreviewId }]);
@@ -289,7 +289,7 @@ test("真实SyncPage收到资料仅用户显式读取，严格展示便携声明
     ["ledger.backups.confirm", { previewId: ledgerPreviewId, name: nativeName, modules: native.modules, decisions: {} },
       { write: true, idempotencyKey: ledgerPreviewId }],
   ]);
-  expect(fixture.call.mock.calls).toContainEqual(["sync.scope.restore.clear", { previewId: ledgerPreviewId }, { write: true, idempotencyKey: ledgerPreviewId }]);
+  expect(fixture.call.mock.calls).toContainEqual(["sync.scope.restore.clear", { previewId: ledgerPreviewId, decision: "confirmed" }, { write: true, idempotencyKey: ledgerPreviewId }]);
   expect(get("sync-scope-restore-done").textContent).toContain(nativeName);
   expect(get("sync-scope-restore-done").textContent).toContain("已有账本保留");
   expect(fixture.call.mock.calls.some(([name]) => name.startsWith("mcp.") || name === "sync.scope.send")).toBe(false);
@@ -307,7 +307,7 @@ test("账本原恢复回执丢失后关闭重开，只回查 Ledger 原previewId
   await openReceive();
   expect(get("sync-scope-restore-original").textContent).toContain(ledgerPreviewId);
   expect(get("sync-scope-native-preview")).toBeNull();
-  fixture.call.mockResolvedValueOnce(nativeBook).mockResolvedValueOnce({ cleared: true });
+  fixture.call.mockResolvedValueOnce(nativeBook).mockResolvedValueOnce({ cleared: true, outcome: "confirmed" });
   await click("sync-scope-restore-status");
   expect(fixture.call.mock.calls).toContainEqual(["ledger.backups.status", { previewId: ledgerPreviewId }, { signal: expect.any(AbortSignal) }]);
   expect(fixture.call.mock.calls.filter(([name]) => name === "ledger.backups.confirm")).toHaveLength(1);
