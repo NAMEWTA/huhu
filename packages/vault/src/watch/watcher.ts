@@ -37,6 +37,13 @@ export interface WatcherOptions {
 }
 
 type Initialize = (snapshot: Map<string, FileInfo>) => Promise<boolean>;
+type FreshObservations = { rows: ReadonlyMap<string, FileInfo>; startedAt: number };
+const FRESH_OBSERVATION_MIN = 128;
+const FRESH_OBSERVATION_MAX = 4096;
+const FRESH_OBSERVATION_CHUNK = 64;
+const FRESH_OBSERVATION_BUDGET_MS = 8;
+const FRESH_OBSERVATION_FILE_BYTES = 64 * 1024;
+const FRESH_OBSERVATION_TOTAL_BYTES = 16 * 1024 * 1024;
 
 /** 监听 Vault：250ms 批处理，过滤自写回声，配对重命名；原生监听失败时回退 30 秒轮询。 */
 export class VaultWatcher {
@@ -57,6 +64,7 @@ export class VaultWatcher {
   private closingWork: Promise<void> | undefined;
   private preparingStopped = false;
   private eventRevision = 0;
+  private flushedEventRevision = 0;
   private applying: Promise<void> | undefined;
   private applyFailure: { error: unknown } | undefined;
   private flushAfter = false;
@@ -309,7 +317,7 @@ export class VaultWatcher {
     }
     try {
       this.checkRoot?.();
-      const result = this.flushChanges(immediate, polled);
+      const result = this.prepareFreshObservations(immediate, polled) ?? this.flushChanges(immediate, polled);
       if (result) {
         const settleFailure = (error: unknown) => {
           this.applyFailure = { error };
@@ -351,13 +359,122 @@ export class VaultWatcher {
     }
   }
 
-  private flushChanges(immediate: boolean, polled?: ReadonlyMap<string, FileInfo>) {
+  /** Private cooperative capture for a disjoint, newly created native text
+   * batch. This first watcher observation is NOT a final index byte/identity
+   * proof: the original held-create publication, prepareChanges and its
+   * final physical recheck still run. No snapshot, receipt or notification is
+   * committed during a yield. Any intervening watcher or receipt mutation
+   * discards this capture and uses the old exact pending path. */
+  private prepareFreshObservations(
+    immediate: boolean,
+    polled?: ReadonlyMap<string, FileInfo>,
+  ): Promise<void> | undefined {
+    if (
+      immediate ||
+      polled ||
+      !this.o.prepareChanges ||
+      this.starting ||
+      this.checkRoot ||
+      this.mode !== "native" ||
+      !this.subscription ||
+      this.refreshingSubscription ||
+      this.preparingStopped ||
+      this.closing ||
+      this.closed ||
+      this.heldCreated.length ||
+      this.recentlyDeleted.length ||
+      this.pending.size < FRESH_OBSERVATION_MIN ||
+      this.pending.size > FRESH_OBSERVATION_MAX ||
+      // A second native event for any path, or an intervening non-native
+      // revision, must retain the original coalesced lane.
+      this.eventRevision - this.flushedEventRevision !== this.pending.size
+    )
+      return;
+    const paths = [...this.pending];
+    if (
+      paths.some(
+        (relative) =>
+          !this.nativeCreates.has(relative) ||
+          this.snapshot.has(relative) ||
+          this.confirmedRemoved.has(relative) ||
+          this.o.receipts.hasAnyObservationReceipt(relative) ||
+          ![".md", ".txt"].includes(path.extname(relative).toLowerCase()),
+      )
+    )
+      return;
+    const revision = this.eventRevision;
+    const flushedRevision = this.flushedEventRevision;
+    const receipts = this.o.receipts.observationRevision;
+    const snapshot = this.snapshot;
+    const pending = this.pending;
+    const nativeCreates = this.nativeCreates;
+    const subscription = this.subscription;
+    const startedAt = Date.now();
+    const current = () =>
+      this.eventRevision === revision &&
+      this.flushedEventRevision === flushedRevision &&
+      this.o.receipts.observationRevision === receipts &&
+      this.snapshot === snapshot &&
+      this.pending === pending &&
+      this.pending.size === paths.length &&
+      this.nativeCreates === nativeCreates &&
+      this.subscription === subscription &&
+      this.mode === "native" &&
+      !this.refreshingSubscription &&
+      !this.starting &&
+      !this.preparingStopped &&
+      !this.closing &&
+      !this.closed &&
+      !this.heldCreated.length &&
+      !this.recentlyDeleted.length;
+    const fallback = () => {
+      // Do not consume pending events during close; closeOnce still owns its
+      // original optional final flush. A mode change requires the real poll.
+      if (this.closed || this.closing) return;
+      if (this.mode !== "native") {
+        this.pollAfter = true;
+        return;
+      }
+      return this.flushChanges(immediate, polled);
+    };
+    const run = async (): Promise<void> => {
+      // Give flush() the owned applying promise before any observations.
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      let started = performance.now();
+      let count = 0;
+      let bytes = 0;
+      const rows = new Map<string, FileInfo>();
+      for (const relative of paths) {
+        if (!current()) return fallback();
+        // EXACT original current lstat plus ordinary file SHA, once on this
+        // observation. An absent, large or unfamiliar entry takes the old lane.
+        const info = infoOf(path.join(this.root, relative), true, this.checkRoot);
+        if (!info || info.size > FRESH_OBSERVATION_FILE_BYTES) return fallback();
+        bytes += info.size;
+        if (bytes > FRESH_OBSERVATION_TOTAL_BYTES) return fallback();
+        rows.set(relative, info);
+        if (++count >= FRESH_OBSERVATION_CHUNK || performance.now() - started >= FRESH_OBSERVATION_BUDGET_MS) {
+          await new Promise<void>((resolve) => setImmediate(resolve));
+          count = 0;
+          started = performance.now();
+        }
+      }
+      if (!current() || rows.size !== paths.length) return fallback();
+      // No yield between the exact fence and the original hold/snapshot
+      // commit. This cannot advance any file's publication or index receipt.
+      return this.flushChanges(immediate, polled, { rows, startedAt });
+    };
+    return run();
+  }
+
+  private flushChanges(immediate: boolean, polled?: ReadonlyMap<string, FileInfo>, captured?: FreshObservations) {
     const paths = new Set(this.pending);
+    this.flushedEventRevision = this.eventRevision;
     this.pending.clear();
     const nativeCreates = this.nativeCreates;
     this.nativeCreates = new Set();
     const refreshRoots = new Set<string>();
-    const now = Date.now();
+    const now = captured?.startedAt ?? Date.now();
     const created: { path: string; info: FileInfo }[] = [];
     const deleted: { path: string; info: FileInfo }[] = [];
     const changes: FileChange[] = [];
@@ -370,7 +487,9 @@ export class VaultWatcher {
       const restoredAfterRemoval = this.confirmedRemoved.delete(p);
       // The poll already enumerated exact directory names. Looking up an absent
       // old spelling again can resolve to its renamed file on case-insensitive volumes.
-      const after = polled ? (polled.get(p) ?? null) : infoOf(absolute, true, this.checkRoot);
+      const after = polled
+        ? (polled.get(p) ?? null)
+        : (captured?.rows.get(p) ?? infoOf(absolute, true, this.checkRoot));
       if (!after && !before) {
         // 不是已跟踪的文件：目录被创建 / 删除 / 改名，或已不存在的未跟踪项（保守地都通知，只会多刷新一次列表）
         try {
