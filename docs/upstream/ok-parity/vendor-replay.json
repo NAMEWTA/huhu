@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "f194249d6d49c3aea6aa3380fed7b2fd07de4067b9570fadc8d87f9e5cf436d5",
+      "sha256": "50314ed5f1f106a8846c239fc7813957be658a8d84005cf1dfb51c0601382702",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -611,7 +611,7 @@
       "target": "app/src/components/FileTree.tsx",
       "upstream": "packages/app/src/components/FileTree.tsx",
       "blob": "49eda5b8d8f398d63804162d3eaf850080b797b2",
-      "sha256": "da3818d8ea4ac1c800dd8ca6af6ba911dc63583b9697e79178c3a1c70d0cce26",
+      "sha256": "0fb7058c65233507aa2dde24e1c0ea2cab287ed3caba5eb9b57c1b34ecabb873",
       "method": "patch",
       "description": "PATCHES.md:63 - P-S5-01 `app/src/components/FileTree.tsx`：“隐藏”不再写 `.okignore`，改为调用宿主注册的 `hiddenPaths` 偏好（`app/src/lib/host-hidden.ts`，新增）；未注册时入口禁用，不静默写 `.okignore`。非 Markdown 文件同样可隐藏。"
     },
@@ -1179,8 +1179,9 @@
       "target": "app/src/components/file-tree-refresh.dom.test.tsx",
       "upstream": "packages/app/src/components/file-tree-refresh.dom.test.tsx",
       "blob": "3b750c20fa93bfdd9c4aeb3fffb9a1a6b1e20e6e",
-      "sha256": "09b061ddc0a49cd309271dfa5b15a7089f81808ff96da3a5a9ce539f8d9b4af7",
-      "method": "copy"
+      "sha256": "5671aae685f48b5d5e0555e132d17d69325d38420b5a741b93de8f8d351a2901",
+      "method": "patch",
+      "description": "PATCHES.md:629 - `app/src/components/file-tree-refresh.dom.test.tsx`：基于固定上游 `44a2e0a`，增加 B10 选中附件的回车重开与输入隔离用例。覆盖真实有焦点树行、重复按键不重复打开、修饰键、输入法、多选及非该行输入。"
     },
     {
       "target": "app/src/components/file-tree-rename-chip.dom.test.tsx",
