@@ -462,11 +462,19 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
   );
   const runningPushHeads = new Map<string, Promise<PushHeadResult>>();
   const pushHeadOwner = (c: CapabilityContext) => JSON.stringify([c.caller, c.subject ?? c.caller]);
+  const checkPushHead = (c: CapabilityContext, id: string) => {
+    check(c, id);
+    c.assertCapabilityCurrent?.();
+  };
   api.defineCapability(
     bindCapability(caps.syncPushHeadPreview, async (c) => {
       if (external(c)) throw errors.capabilityNotExposed(caps.syncPushHeadPreview.name);
+      const assertCurrent = () => checkPushHead(c, caps.syncPushHeadPreview.name);
+      assertCurrent();
       try {
-        return await sync.previewPushHead(c.signal, () => check(c, caps.syncPushHeadPreview.name), pushHeadOwner(c));
+        const result = await sync.previewPushHead(c.signal, assertCurrent, pushHeadOwner(c));
+        assertCurrent();
+        return result;
       } catch (e) {
         auto.noteManualFailure(e);
         throw e;
@@ -479,7 +487,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       files.assertWritable();
       const owner = pushHeadOwner(c);
       const capability = caps.syncPushHead.name;
-      const assertCurrent = () => check(c, capability);
+      const assertCurrent = () => checkPushHead(c, capability);
       assertCurrent();
       // A newly fetched preview for exactly the same approved snapshots still refers to the same intent.
       // It must never turn an accepted-but-unknown operation into a new send.
@@ -495,7 +503,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
           throw new HuhuError(code, message, options);
         }
         const running = runningPushHeads.get(claim.entry.operationId);
-        if (running) return running;
+        if (running) {
+          const result = await running;
+          assertCurrent();
+          return result;
+        }
         if (claim.entry.phase !== "accepted") throw errors.invalidInput("当前推送意图不能再次执行");
         const accepted = claim.entry;
         const checking = sync.inspectPushHead(approval, c.signal, assertCurrent).then((result) => {
@@ -504,7 +516,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
         });
         runningPushHeads.set(accepted.operationId, checking);
         try {
-          return await checking;
+          const result = await checking;
+          assertCurrent();
+          return result;
         } finally {
           runningPushHeads.delete(accepted.operationId);
           publishStatus();
@@ -530,10 +544,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       );
       runningPushHeads.set(accepted.operationId, running);
       try {
-        return await running;
-      } catch (e) {
-        auto.noteManualFailure(e);
-        throw e;
+        const result = await running;
+        assertCurrent();
+        return result;
       } finally {
         runningPushHeads.delete(accepted.operationId);
         publishStatus();
