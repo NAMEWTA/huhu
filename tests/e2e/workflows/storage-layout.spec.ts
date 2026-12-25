@@ -16,27 +16,31 @@ const document = "# 布局回读\n\n仅使用隔离测试资料库。\n";
 async function measure(root: Locator) {
   return root.evaluate((owner) => {
     if (!(owner instanceof HTMLElement)) return null;
-    const region = owner.closest<HTMLElement>(".shell-settings-content");
+    const allocationBox = owner.closest<HTMLElement>(".shell-settings-content");
+    const region = owner.closest<HTMLElement>('[data-settings-page] > [role="region"][tabindex="0"]');
+    const module = owner.closest<HTMLElement>('[data-testid="settings-module"]');
     const stage = owner.querySelector<HTMLElement>(":scope > .hu-crossfade:not([data-transition])");
     const pane = stage?.querySelector<HTMLElement>(":scope > [data-layer=active]");
     const content = pane?.firstElementChild;
-    if (!region || !stage || !pane || !(content instanceof HTMLElement)) return null;
+    if (!allocationBox || !region || !module || !stage || !pane || !(content instanceof HTMLElement)) return null;
     const box = (node: HTMLElement) => {
       const { x, y, width, height } = node.getBoundingClientRect();
       return { x, y, width, height };
     };
-    const style = getComputedStyle(region);
+    const style = getComputedStyle(allocationBox);
     return {
       part: pane.dataset.pane,
       viewport: innerWidth,
-      allocation: region.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+      allocation: allocationBox.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+      scroll: box(region),
+      workspace: box(module),
       owner: box(owner),
       stage: box(stage),
       pane: box(pane),
       content: box(content),
       rootRem: parseFloat(getComputedStyle(owner.ownerDocument.documentElement).fontSize),
       overflow: pane.scrollWidth - pane.clientWidth,
-      outerScroll: style.overflowY,
+      outerScroll: getComputedStyle(region).overflowY,
       cards: [...content.querySelectorAll<HTMLElement>(":scope > section")].map(box),
     };
   });
@@ -75,6 +79,9 @@ test("四个存储分区重排与回读：测量过渡后的真实包含块、�
           expect(Math.abs(box.width - value.allocation), key + " real content width").toBeLessThanOrEqual(2);
         expect(value.overflow, key + " horizontal spill").toBeLessThanOrEqual(2);
         expect(["auto", "scroll", "overlay"]).toContain(value.outerScroll);
+        expect(Math.abs(value.scroll.x - value.workspace.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(value.scroll.width - value.workspace.width)).toBeLessThanOrEqual(1);
+        expect(value.scroll.width + 1).toBeGreaterThanOrEqual(value.allocation);
         if (key === "files") {
           await root.getByTestId("storage-file").filter({ hasText: file }).click();
           await expect(root.getByTestId("storage-preview")).toContainText("仅使用隔离测试资料库");
