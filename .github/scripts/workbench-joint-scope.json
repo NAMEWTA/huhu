@@ -1,0 +1,406 @@
+{
+  "status": "BOUND-REVIEWED",
+  "productSource": "9c69be8358b7a5a00ee3960ab72c1ec51baeb291",
+  "productTree": "350ca0ce4bf4d090fa0f41274b97ab8f8c726d17",
+  "productParents": [
+    "283c06799ffc9cffadde9432ee83a47298d922d2",
+    "af7f041ddef80904a3b5d783ba60dce3b9886a3c"
+  ],
+  "sourceTips": [
+    "80c12efa428c2071eeac3251451f0975f97d4f99",
+    "22effed11e4c45681920c2623a2434d29886b2d0",
+    "59770168e871a4d0b2ffc32371aee664e2a5fc93",
+    "fea6fdb58849d524b6bd31a8683d548552987cc4",
+    "3da18c0af2ad2213de4a7b7c7d12872c885616aa",
+    "7ea8d639f024b8ac2bee7c3bb7dc46bb88207eac",
+    "6212accac047b94b97221285759f0c495e80fdd0",
+    "b790b2f81246d1601bbc89ca7f7dc0f9e717d59d",
+    "f5a16ebd2d4ec2adfe2d1b19fb7eaaa563e49979",
+    "51b087dc3a127f38fd7d024095584b3cecb791b0",
+    "f408436248a2a06e5a6f124af4bb8e7e545061ba",
+    "6bd33cb4a0df811d7c8a4f1cdf9d0aa787e87a4a",
+    "5da47343608ccba15eaaa6106fd970d52f3c8e9c",
+    "f7ed0eb1583f55e57e0a08c6da4825eef32c27d6",
+    "959b42d68862e02ec2b3e28aa34b5282a1331125",
+    "691f2767a076fed6d8e4add86ac93ca90ef68753",
+    "e75a318f0ba9ee8cc71441d28d615fdc81ea2c6d",
+    "f542d45abaeb841534f616477c29c57863d7afee",
+    "500a17a88b40227c894b69363b58041c4365e60a",
+    "7a2b767d7119a66306372100c14388a1a261f04c",
+    "7284db6c08ec0749913eb593866a6e375a9c66a2",
+    "6b2f68f20b80755389242ac9fdc096d8d0e5303d",
+    "75ae32d64b9b39b9d538a7074e8f4fd2cd2e0f70",
+    "d8f315a62d4c554173df8721a95f448f3f5fdbc7",
+    "9482cb2009bc83090b52035ec4801847c66eed67",
+    "1db08ade06bb19e61459abe7044f4abf21f6f192",
+    "4d5d6496fd095e26d6582ae4c8734291a454b261",
+    "291a35ba320d3fd175e82cc7a03e87e05c80db24",
+    "e1276a9960c55cb0a2b052ca0ff77fcefbaa6484",
+    "7ef0907f15a07c8174f6197a18d290400fd451f4",
+    "2672fc7c097b240031103b6647aeb37cf5b48aad",
+    "482d294c559abac364b8a6398883b223d47e2ef3",
+    "1ab66141dc05136aed6960e6caea5959dd70915c",
+    "07abef11627571325301fd075c380dd4dff42a6e",
+    "52fcb1b1c96320f443584f8ce81b183b7c55becf",
+    "083fecf26c6e67d7e5a150427e6ecb80783ca685",
+    "5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8",
+    "88cdafbc33cdba11a7365ca6f802da943fa7c0a9",
+    "02a2e622658fd3fae286bce06396b32ef5d487ff",
+    "54613ae042b63d9e172ce70cee24ba14f30e9ea5",
+    "87b907344dfe141dc0f0cd0c2938f9f993660f95",
+    "1ffccc01d952df6f1192a0919d5d8559724b63db",
+    "4142d5a7be1f9903659aed27d2fb0e524e56114c",
+    "ae91e8658bd6006e13c4a7896f5806bf09d2eecb",
+    "fb98c8ea447ace192d149dcb36cdd4dec219f43b",
+    "6a947120a50491d79a5a276b983d11c1f9c7b137",
+    "46af1e295e8ead9216fdd0a5a598a40570a287dc",
+    "91b11d171982e1570ad201b3be27d695799a8722",
+    "8c46801dcb911e0789d4ba606a1b9e0324d1b9c4",
+    "e481647a8f565b766352d1d343da875d184f7529",
+    "b24244c15e5153a94f911e259b32e824f9b8bb8d",
+    "bbeb2503e9518b8af9a802615205847a57236e10",
+    "bdfdb80ea7ebd0a0f24de58f7f7d710b81c3bd41",
+    "7643fa1f798a98a3ad1fa4400d2a6e045ce1c7fc",
+    "6bac09efb1435cda9561785c1658e2d5a5750675",
+    "e4af7be0585c9a089521b8027ed5dfe9d8b50fd1",
+    "4047ce92236342bfbc19f3101b27ba8003f75f36",
+    "8bbb5a64055766a05cd7049f2ffa01e14a123615",
+    "9fa4742ec575cd402b33d3fd9d757c7ffcda9f0f",
+    "19775566b20c8b0e809700f080a0d8229008c617",
+    "8834c1d0fd1da4d1f11a5f117e4488754c0be3c9",
+    "35eea4d2b635eba3da75de41a3fb8417e1c322c3",
+    "577a4984b5dba22e32532f4991d47d070241023a",
+    "1f1a89d32bc0da27a6342902ae0bbbd3660d4abf",
+    "e6071e62277c85964da73d81d5767da556a8611f",
+    "fca0ffce625ad3bec538d36032d28712297093ef",
+    "acc72de8ccc443931aa1a06ae77a15b9e6601b3b",
+    "766f894be0ebf5bd7c86a11246e82352a75fff8b",
+    "a6f1484a6fb5ea850b91ec30a093c6c9b4ade207",
+    "7133dcc60a2a7ccfcd2b3783d8534c028f1b908d",
+    "663dd60ebe4660d0e5dafc6dce65b61f31ec4164",
+    "da8c3e1acc6a8850a876bced30fa9c34b3590cd1",
+    "748c2ee070772dfbbb2baaf988c17ceaeaa7685b",
+    "990c0f0cb89839b7a973fcf4d12e986e147baf71",
+    "e3416ef69ece0656e0fdb2ada428cde29c941388",
+    "0066a37918dd4f9676ff344dd332ac20d330cd85",
+    "7c874826e507ee49628a5a239e5ae20d769cffc5",
+    "7fc92de19f78c44bf53712070fff325f0ac5b0c4",
+    "2a3ee8f3cc4239c410e9091141a72f282442727d",
+    "2bcd22076ee33d54cee14291054a3a33a0223391",
+    "0a581a8a1133c4bc3154a593f28fb6f229a586bc",
+    "83a45ee4bca4728b70222a02d61973b840e85e13",
+    "e9e69dc0716eb63793782460cd9e2be6294e344e",
+    "6adab7ab78ef91f369e5f40dc16827b5c7ab9260",
+    "7e2ff120f6ec2f127617720b55bce3046fe0d32a",
+    "94c7b5686fdbc0962d7b900e12304d8b639119b4",
+    "7a7c1cabecbde2df54a8b69dba617a53a2977191",
+    "72ccabbd4cd1a43fa21bbde9edcf2b64df7a4b1c",
+    "9ab5616e5a2001213cabb3a8c3541e3fde2ffda9",
+    "9ad4da2593e57d4aa6a8e8061e26e83b8cef9107",
+    "89e192b687b8fad19beabdc28203d51d9b64f162",
+    "68c355ef7194e2f11767cea25769a296fd5883ec",
+    "771b782839eafc5a49a34d4544d472d10c7676c2",
+    "69c3e5601692b1de09ec43f77e2698a5903cf814",
+    "611b32c5b0bef5431f46ec51aad2f62181526eb4",
+    "1b5a62a9a9c8930af2f6daf254bb28126d6af099",
+    "d483fb56bbb222c41ff81c53ad725fa85ab7fcec",
+    "61f0b69e77eb060572a9832a333b5db085d3309a",
+    "382154e469ffc02044ca679fe1b99217cf73e4f2",
+    "42204aac7d507271634e5afbab463e39d0c38137",
+    "af7f041ddef80904a3b5d783ba60dce3b9886a3c",
+    "0e57f2b361827d654e7b099c69208419f1adf8dd",
+    "33673776e10c18cbd10fcfdbd482e4ce26b15b9f",
+    "06fda5839766c4c1bfe352a96833dacaece83ef0",
+    "c8891b3ee394af8dbccffb3693c734002f772f33",
+    "15e3b351cf1d136bcf373c16b4b9917935ad6b09",
+    "75d191f00d556c8e0919cded7396d66afe48be66",
+    "a79b9c9e00fde49167e7dc6f446e7ece1bcc34c5",
+    "c8c7a58b59995e49fa96bb84e139ed59a28b03ca",
+    "ebb23c97215f2a43fd350b228371b689928d6aa3",
+    "42f7b6225625752c7853a9ba9125d9179a2264bf",
+    "e642b7d0a0fbca02d5baabc804e2c037900e95df",
+    "e0090a3fcde881b5df16f3d15b6eb738dfb1d626",
+    "38d011930c189eac3072a4a047f237cf11cf0442",
+    "a94a918ea8a6886e7d368a1b8e724ef0c832b406",
+    "c69350d721c0acb1474a2e7f97f35672a0c29b6d",
+    "f20f821883e0c5e40619c0756c8b88b92bb24436",
+    "d535b2242f9b041f344f5e858e38dc5094fa6eb1"
+  ],
+  "expectedCounts": {
+    "vitestIntended": 28,
+    "node": 0,
+    "browser": 2
+  },
+  "qualification": "A19 Linux headed Electron tasks only: 450-date completed history, 1000-task rail, exact supporting ordinary owner cases and one current desktop build. No complete A19 ticket, ordinary joint quality, Web, Windows/macOS or release claim.",
+  "cohorts": [
+    {
+      "key": "virtual-row-groups",
+      "file": "packages/ui/test/virtual-row-groups.test.tsx",
+      "titles": [
+        "非窗口列表无滚动宿主也以同一真实批次测量绘制轨道，保留字符串组身份"
+      ],
+      "mode": "full",
+      "count": 1,
+      "hash": "66e1a82a161b3ace586f176a758b19084f99881a4fd3233e8cb558199e14b397",
+      "origin": "Exact current A19 task-owner registrations; selected outside rows explicitly reported, no unrelated rerun."
+    },
+    {
+      "key": "task-folder-views",
+      "file": "plugins/tasks/test/task-folder-views.test.tsx",
+      "titles": [
+        "夹内未完成项沿拓扑次序：前置在前，即使手动顺序相反；已完成默认折叠",
+        "依赖轨道：有连线的 svg、实心与虚线圆点、圆圈落在轨道横坐标上",
+        "没有依赖时只留一道空的轨道边距，不画线也不提示",
+        "标签折行后的轨道使用实际行高与完成圆圈对齐",
+        "A19 千条有依赖的分类列表窗口化，合并跨屏轨道、折行测量与实际集合位置",
+        "A19 分类批量选择同一长列表窗口，离屏选中和原键盘焦点保留",
+        "桌面超过 5 道：不画连线，列表前给「前往关系图查看」入口",
+        "窄屏上限是 3 道：同一份数据桌面能画，窄屏降级",
+        "列表 / 关系图切换是带名称的分段控件",
+        "关系图按需加载：渲染列表时不加载；打开后先显示加载态再出现关系图并带上同一份数据",
+        "恢复中的前置依服务端投影显示等待，轨道线不点亮",
+        "组件异常可重挂图，资源载入失败提供工作台重新加载"
+      ],
+      "mode": "full",
+      "count": 12,
+      "hash": "3ffd7d9630acba8d5100721f93980fefffd41ab78169e82ca4a876f0fba219a7",
+      "origin": "Exact current A19 task-owner registrations; selected outside rows explicitly reported, no unrelated rerun."
+    },
+    {
+      "key": "task-lists",
+      "file": "plugins/tasks/test/task-lists.test.ts",
+      "titles": [
+        "接下来只列可做的未完成项，按已逾期、今天、7 天内、以后、无截止时间分五组且不出现空组",
+        "按工作台今天重新分组，不沿用服务端上一次推导的 nextGroup",
+        "筛选按分类（含子树）、类型、标签组合，没有命中时得到空列表",
+        "已完成按工作台时区的完成日分组，日期与组内都是新到旧",
+        "文件夹树父优先、同级按顺序键排列",
+        "分类列表保留已完成倒序和同时间 ID 顺序，空分类没有任务",
+        "父优先的深层分类可直接聚合到祖先，保留任务的直属分类"
+      ],
+      "mode": "full",
+      "count": 7,
+      "hash": "52c11cd0b4cfeeae81f4d637fb1f0892df413d6c6615246f8acf2dcf21c797a7",
+      "origin": "Exact current A19 task-owner registrations; selected outside rows explicitly reported, no unrelated rerun."
+    },
+    {
+      "key": "tasks-module-window",
+      "file": "plugins/tasks/test/tasks-module.test.tsx",
+      "titles": [
+        "Agent 详情、列表和运行面板只订阅同一批输入摘要，外部命中按实际版本加入",
+        "A19 search 长列表有界装配，保留集合位置与离屏原焦点",
+        "A19 completed 长列表有界装配，保留集合位置与离屏原焦点",
+        "A19 数百个完成日期仅装配可见日，跨日期保留折叠、逻辑多选和原焦点",
+        "A19 小日期与同日长组混合仍由外层日期和内层任务各自限制装配"
+      ],
+      "mode": "selected",
+      "count": 5,
+      "hash": "cc8657d57aa6b35cf90999fd8ed18295eb0e5499971bb9f6d6ff86bade3000f3",
+      "origin": "Exact current A19 task-owner registrations; selected outside rows explicitly reported, no unrelated rerun."
+    },
+    {
+      "key": "dispatch-summary",
+      "file": "plugins/tasks/test/dispatch-panel.test.tsx",
+      "titles": [
+        "派遣面板消费上层的同修订摘要；健康事件流不轮询，只有忙且断流的原任务才校准"
+      ],
+      "mode": "selected",
+      "count": 1,
+      "hash": "0e0a89611bdae061497b279d47b827ca610808c949a5cb1336df22d8bfb075e0",
+      "origin": "Exact current A19 task-owner registrations; selected outside rows explicitly reported, no unrelated rerun."
+    },
+    {
+      "key": "task-graph-memo",
+      "file": "plugins/tasks/test/task-graph-view.test.tsx",
+      "titles": [
+        "节点：文件夹内未完成项加紧邻的跨夹节点（标注分类路径），传递冗余边不进排版",
+        "图投影复用无变化的节点、边和数组，真实点击仍使用当前回调与可选范围"
+      ],
+      "mode": "selected",
+      "count": 2,
+      "hash": "768ab13763f373ea2c103da5d8d7dbbd464c6b8120beb9c67a9b72406c4d5d63",
+      "origin": "Exact current A19 task-owner registrations; selected outside rows explicitly reported, no unrelated rerun."
+    }
+  ],
+  "nodeCohorts": [],
+  "witnesses": [
+    {
+      "key": "completed-many-dates",
+      "file": "workflows/tasks-completed-many-dates.spec.ts",
+      "hash": "d25f02f4a73f0124639b11f622ebb0c0bf1b86fef726171a7eca45de727f737d",
+      "titles": [
+        "A19 完成页450个日期三种密度：真实滚动、组折叠、邻接键盘导航、详情原焦点与逻辑多选"
+      ],
+      "line": 53,
+      "host": "desktop-linux-x64-headed-Xvfb",
+      "origin": "Original native source and disposable service-backed seed, no replay.",
+      "nativeContract": {
+        "dates": 450,
+        "tasks": 675,
+        "densities": [
+          "compact",
+          "default",
+          "touch"
+        ],
+        "groupsLimitExclusive": 36,
+        "rowsLimitExclusive": 72
+      }
+    },
+    {
+      "key": "rail-window",
+      "file": "workflows/tasks-rail-window.spec.ts",
+      "hash": "24eaacaf416e26179f47d72a4ad04b7ad775b65b2b7b164c066593f814018eb0",
+      "titles": [
+        "A19 原生依赖轨道千条窗口、折行实际圆心、读屏和批选"
+      ],
+      "line": 93,
+      "host": "desktop-linux-x64-headed-Xvfb",
+      "origin": "Original native source and disposable service-backed seed, no replay.",
+      "nativeContract": {
+        "tasks": 1000,
+        "dependencies": 999,
+        "middleTags": 14,
+        "rowsLimitExclusive": 40,
+        "pathsLimitExclusive": 100,
+        "syntheticScreenshot": "a19-middle-real-rail"
+      }
+    }
+  ],
+  "setup": {
+    "runner": "ubuntu-22.04",
+    "resourceFloor": "reuse #477 authorized temporary guard 10GiB/40GiB initial, 3GiB two consecutive, 10GiB volume stop; same OOM and own-lifecycle invariants",
+    "commands": [
+      [
+        "pnpm",
+        "install",
+        "--frozen-lockfile"
+      ],
+      [
+        "pnpm",
+        "build"
+      ]
+    ],
+    "dependencyPlan": "One isolated frozen install, exact original unit owner scopes serially, current full desktop product build (not installer/release), native two original headed Electron journeys in separate D-Bus/Xvfb processes. R6 ordinary quality/Web build separately bound to this SHA. No unrelated Chromium download: native Electron is pinned installed dependency."
+  },
+  "branch": "qa/workbench-delivery-a19-native-linux-20261225",
+  "version": "0.0.23",
+  "ticketLabels": {
+    "product-build": [
+      "A19"
+    ],
+    "unit-virtual-row-groups": [
+      "A19"
+    ],
+    "unit-task-folder-views": [
+      "A19"
+    ],
+    "unit-task-lists": [
+      "A19"
+    ],
+    "unit-tasks-module-window": [
+      "A19"
+    ],
+    "unit-dispatch-summary": [
+      "A19"
+    ],
+    "unit-task-graph-memo": [
+      "A19"
+    ],
+    "browser-completed-many-dates": [
+      "A19"
+    ],
+    "browser-rail-window": [
+      "A19"
+    ]
+  },
+  "a19InventoryReviewed": true,
+  "sourceInputs": [
+    {
+      "file": "package.json",
+      "hash": "bf55afef4da358b7f20762d0dfee9031f39361bf8c5b88022a94b38c15e881db"
+    },
+    {
+      "file": "pnpm-lock.yaml",
+      "hash": "3fbd204f915191cbdf2ed06b8d973df70b3e3316ff6c241021f1c75264a6553c"
+    },
+    {
+      "file": "playwright.config.ts",
+      "hash": "ea646f6451889c82e2f3719d723d652191c0768e1e1a7b4cda158da77012ec62"
+    },
+    {
+      "file": "tests/perf/scale-vault.ts",
+      "hash": "35a7dceb01a904435106e70103209a5a36368d097287d82828b76021aa9bc4e9"
+    },
+    {
+      "file": "tests/e2e/helpers/launch.ts",
+      "hash": "7198c39b437352026af1363a54e1db3040cd7096bfdc45d213305af349339aaf"
+    },
+    {
+      "file": "tests/e2e/helpers/core-cleanup.ts",
+      "hash": "e721bf963bcc6f9a57eb6b13b4264c597a582fe458585359fddf162984ba8a60"
+    },
+    {
+      "file": "tests/e2e/helpers/ux-motion-journeys.ts",
+      "hash": "2e9fd788c0a5c25ff8fdb1d44c64203b04896ed19089894d30ce719c6101cf64"
+    },
+    {
+      "file": "tests/e2e/knowledge/session-slow-bridge.ts",
+      "hash": "6fdba8865d72dc83721167315c2129b30fe9cbf16398f154e1d3a9c1e04df18d"
+    },
+    {
+      "file": "apps/engine/test/fixtures/plugin-preferences.ts",
+      "hash": "7648ab1ce7167b23c58e44d8848293fafcd5d9b50c64cccaba248ea6be34b7ad"
+    },
+    {
+      "file": "plugins/tasks/src/engine/service.ts",
+      "hash": "0bd782544141af5f5e9415fafbd5f18353913b68bb2e1edc4766bc122edceb1c"
+    },
+    {
+      "file": "packages/contracts/src/dto/task.ts",
+      "hash": "a8c8e200283506335e30fbe3a216d65fb73c08b694f142317d59cc1529c51967"
+    },
+    {
+      "file": "packages/ui/src/components/VirtualRowGroups.tsx",
+      "hash": "79c83efbd1f37c7066e3fd701174deea024b3d4162e5d4cb386e561aea565104"
+    },
+    {
+      "file": "plugins/tasks/src/ui/TaskFolderViews.tsx",
+      "hash": "a0b6c98ab24e26e3ce8247712eb98a0bb7f1c7d797e105f868e9dee8864487d2"
+    },
+    {
+      "file": "plugins/tasks/src/ui/TaskPages.tsx",
+      "hash": "6301c648747c4c371841c091411b1d9f2863fc48d0fdd0fa4ed795fa35ad8a4f"
+    },
+    {
+      "file": "plugins/tasks/src/ui/TaskGraphView.tsx",
+      "hash": "0ccc22576286102747795ef77fbc89c1f9db4833d4909934eefbb1dc8e9d84cb"
+    },
+    {
+      "file": "plugins/tasks/src/ui/TaskDispatchPanel.tsx",
+      "hash": "5cf96c44b36b4f1e9b23a6a37c2630b8b3f9e3601e06212b35a55ccab05d429d"
+    },
+    {
+      "file": "plugins/tasks/src/ui/TasksModule.tsx",
+      "hash": "7d6e5101d5f370045ffd79d3a1c0db03c936982aaca975baf53464a69a40aff1"
+    },
+    {
+      "file": "apps/desktop/package.json",
+      "hash": "3a3c2ab641fb208592f1638bdfcd51f563749d12813c98295d6e440393375705"
+    },
+    {
+      "file": "scripts/write-build-info.mjs",
+      "hash": "a3eeecd3fef17c5bb2b0b1424c11b9c1bc5ee43ca67a43c4522b988e60fa3b39"
+    }
+  ],
+  "priorReceipts": {
+    "jointQuality": "separate R6, no repeat here",
+    "earlierTaskGraphCloud": "32/32 old new SHA only; re-run selected 2 here",
+    "earlierSummaryCloud": "133/133 older source only; exact summary 2 re-run here",
+    "earlierRetainedWindowCloud": "2/2 older source only; exact search/completed + new dates here",
+    "notClaimed": "unselected tests and hosts remain separate, no earlier evidence promoted"
+  },
+  "nativeRuntime": {
+    "electron": "44.9.1",
+    "playwright": "1.65.0"
+  }
+}
