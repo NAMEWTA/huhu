@@ -114,3 +114,44 @@ test("5000个合成文件实际FileTable只挂窗口、键盘到两端、保留�
     vi.unstubAllGlobals();
   }
 });
+
+test("同一窗口重新布局不重建无变化的实际行，更新当前操作仍命中新所有者", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const element = document.createElement("div");
+  document.body.append(element);
+  const root = createRoot(element);
+  const noop = () => {};
+  const handle = vi.fn((_name: string) => ({ onPointerDown: noop, onPointerMove: noop, onPointerUp: noop }));
+  const selection = { names: [], disabled: false, toggle: noop, setAll: noop, handle };
+  const opened = vi.fn(),
+    replacement = vi.fn();
+  const menuActions = () => [];
+  const view = (caption: string, open: (entry: FileEntry) => void) => (
+    <FileTable
+      caption={caption}
+      entries={entries}
+      onOpen={open}
+      menuActions={menuActions}
+      selection={selection}
+      menuScope="stable"
+    />
+  );
+  try {
+    await act(() => root.render(view("原目录", opened)));
+    const button = element.querySelector<HTMLButtonElement>('[data-testid="files-open"]');
+    expect(button).toBeTruthy();
+    const initial = handle.mock.calls.length;
+    expect(initial).toBeGreaterThan(0);
+    await act(() => root.render(view("同一目录的说明", opened)));
+    expect(handle).toHaveBeenCalledTimes(initial);
+    expect(element.querySelector('[data-testid="files-open"]')).toBe(button);
+    await act(() => root.render(view("新操作生效", replacement)));
+    await act(() => button!.click());
+    expect(opened).not.toHaveBeenCalled();
+    expect(replacement).toHaveBeenCalledExactlyOnceWith(entries[0]);
+  } finally {
+    await act(() => root.unmount());
+    element.remove();
+    vi.unstubAllGlobals();
+  }
+});
