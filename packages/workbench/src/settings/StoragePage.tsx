@@ -33,8 +33,14 @@ import {
   ChevronRight,
 } from "lucide-react";
 import type { Settings } from "@huhu/contracts";
-import { useMemo, useRef, useState } from "react";
-import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useCapability, useDiscoveredCapabilities, useEngine, useQueryClient } from "../engine-client/react.js";
+import { CapabilityError, randomUuidV4 } from "../engine-client/client.js";
+import {
+  PackageTransferProgress,
+  usePackageTransferProgress,
+  type PackageTransferOperation,
+} from "./PackageTransferProgress.js";
 import { useWorkbenchTimeZone } from "./WorkbenchTimeZone.js";
 import { t } from "../i18n/zh-CN.js";
 import { BrowserPackages } from "./BrowserPackages.js";
@@ -95,6 +101,15 @@ export function StoragePage() {
   const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const qc = useQueryClient();
+  const discovered = useDiscoveredCapabilities();
+  const progressSupported =
+    !discovered.isError && discovered.data?.some((entry) => entry.name === "vault.packageProgress") === true;
+  const [packageOperation, setPackageOperation] = useState<PackageTransferOperation>();
+  const pkgProgress = usePackageTransferProgress(engine, progressSupported, packageOperation);
+  const packageRun = useRef<{ operation: PackageTransferOperation; controller: AbortController } | null>(null);
+  const mounted = useRef(true);
+  const viewEngine = useRef(engine);
+  viewEngine.current = engine;
   const info = useCapability<Info & { name: string }>("vault.info", {});
   const settings = useCapability<Settings>("settings.get", {});
   const pending = useCapability<
@@ -108,6 +123,23 @@ export function StoragePage() {
   const [cancelling, setCancelling] = useState(false);
   const cancelClear = useRef<HTMLButtonElement>(null);
   const exporting = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    exporting.current = false;
+    setPackageOperation(undefined);
+    setExported(null);
+    setImported(null);
+    setMsg((previous) =>
+      previous?.testid === "storage-export-msg" || previous?.testid === "storage-import-msg" ? null : previous,
+    );
+    setBusy((previous) => (previous === "export" || previous === "import" ? null : previous));
+    return () => {
+      // Do not claim an abandoned durable package operation has been reversed.
+      // Leaving this view merely detaches its display from the original caller.
+      mounted.current = false;
+      packageRun.current = null;
+    };
+  }, [engine]);
   const [confirmClear, setConfirmClear] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string; testid: string } | null>(null);
   const [exported, setExported] = useState<Exported | null>(null);
@@ -180,45 +212,100 @@ export function StoragePage() {
       if (run === reindexRun.current) setCancelling(false);
     }
   }
+  function beginPackage(kind: "export" | "import") {
+    const controller = new AbortController();
+    const operation: PackageTransferOperation = {
+      engine,
+      operationId: randomUuidV4(),
+      kind,
+      signal: controller.signal,
+    };
+    const run = { operation, controller };
+    packageRun.current = run;
+    setPackageOperation(operation);
+    return run;
+  }
+  const currentPackage = (run: NonNullable<typeof packageRun.current>) =>
+    mounted.current && viewEngine.current === engine && packageRun.current === run;
+  function finishPackage(run: NonNullable<typeof packageRun.current>) {
+    if (!currentPackage(run)) return;
+    packageRun.current = null;
+    setPackageOperation(undefined);
+    setBusy(null);
+  }
+  function cancelPackage() {
+    const run = packageRun.current;
+    if (!run) return;
+    run.controller.abort();
+    setPackageOperation(undefined);
+  }
+  function packageFailure(e: unknown, run: NonNullable<typeof packageRun.current>, testid: string) {
+    if (!currentPackage(run)) return;
+    const unknown = e instanceof CapabilityError && e.details?.["outcome"] === "unknown";
+    const message = e instanceof Error ? e.message : String(e);
+    setMsg({
+      kind: "error",
+      testid,
+      text: run.controller.signal.aborted
+        ? "请求已取消。已发表的包或已完成的恢复可能仍存在，请核对原目标后再试。"
+        : unknown
+          ? message + " 操作结果未知，请核对原目标后再试。"
+          : message,
+    });
+  }
   async function doExport() {
-    if (busy || exporting.current || !h?.pickSavePath) return;
+    if (busy || exporting.current || packageRun.current || !h?.pickSavePath) return;
     exporting.current = true;
     setBusy("export");
     setMsg(null);
     setExported(null);
+    let run: NonNullable<typeof packageRun.current> | undefined;
     try {
       const dest = await h.pickSavePath(`HUHU-${new Date().toISOString().slice(0, 10)}.zip`);
-      if (!dest) return;
-      setExported(
-        await engine.call<Exported>(
-          "vault.exportPackage",
-          { dest, includeAttachments: attachments, purpose },
-          { write: true },
-        ),
+      if (!dest || !mounted.current || viewEngine.current !== engine) return;
+      run = beginPackage("export");
+      const result = await engine.call<Exported>(
+        "vault.exportPackage",
+        { dest, includeAttachments: attachments, purpose },
+        {
+          write: true,
+          signal: run.controller.signal,
+          idempotencyKey: run.operation.operationId,
+        },
       );
+      if (currentPackage(run)) setExported(result);
     } catch (e) {
-      fail(e, "storage-export-msg");
+      if (run) packageFailure(e, run, "storage-export-msg");
+      else if (mounted.current && viewEngine.current === engine) fail(e, "storage-export-msg");
     } finally {
-      exporting.current = false;
-      setBusy(null);
+      if (mounted.current && viewEngine.current === engine) {
+        exporting.current = false;
+        if (run) finishPackage(run);
+        else setBusy(null);
+      }
     }
   }
   async function doImport() {
+    if (busy || packageRun.current) return;
     setBusy("import");
     setMsg(null);
     setImported(null);
+    const run = beginPackage("import");
     try {
-      setImported(
-        await engine.call<Imported>(
-          "vault.importPackage",
-          { zipPath: zipPath.trim(), targetDir: targetDir.trim() },
-          { write: true },
-        ),
+      const result = await engine.call<Imported>(
+        "vault.importPackage",
+        { zipPath: zipPath.trim(), targetDir: targetDir.trim() },
+        {
+          write: true,
+          signal: run.controller.signal,
+          idempotencyKey: run.operation.operationId,
+        },
       );
+      if (currentPackage(run)) setImported(result);
     } catch (e) {
-      fail(e, "storage-import-msg");
+      packageFailure(e, run, "storage-import-msg");
     } finally {
-      setBusy(null);
+      finishPackage(run);
     }
   }
   const h = host();
@@ -479,6 +566,14 @@ export function StoragePage() {
                           导出数据包
                         </Button>
                         {!h?.pickSavePath && <p className="hu-hint-text">当前宿主不支持选择导出位置。</p>}
+                        {packageOperation?.engine === engine && packageOperation.kind === "export" && (
+                          <>
+                            {progressSupported && <PackageTransferProgress value={pkgProgress} kind="export" />}
+                            <Button variant="ghost" onClick={cancelPackage}>
+                              取消等待导出
+                            </Button>
+                          </>
+                        )}
                         {exported ? (
                           <div role="status" className="shell-date-format-samples" data-testid="storage-export-result">
                             <div>
@@ -552,6 +647,14 @@ export function StoragePage() {
                             </Button>
                           </div>
                         </Field>
+                        {packageOperation?.engine === engine && packageOperation.kind === "import" && (
+                          <>
+                            {progressSupported && <PackageTransferProgress value={pkgProgress} kind="import" />}
+                            <Button variant="ghost" onClick={cancelPackage}>
+                              取消等待导入
+                            </Button>
+                          </>
+                        )}
                         {imported ? (
                           <div role="status" data-testid="storage-import-result" className="hu-hint-text">
                             <p>{c.imported(imported.targetDir, imported.files)}</p>
