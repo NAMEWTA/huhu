@@ -53,6 +53,13 @@ import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/sett
 import { startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
 import { stopCandidateCore, withFixtureCleanup } from "../helpers/candidate-desktop.js";
 import { candidateHostHc, expectNoVectorResources } from "../helpers/candidate-package.js";
+import {
+  allocateOwnedServerFixture,
+  ownedServerEnvironment,
+  ownedServerMode,
+  stopOwnedServerCore,
+  verifiedOwnedServerHc,
+} from "../helpers/owned-server-fixture.js";
 import { call as webCall } from "../knowledge/session-slow-bridge.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
@@ -116,13 +123,22 @@ async function call(base: string, headers: Record<string, string>, capability: s
 test("干净服务包首登与重启", async () => {
   test.skip(process.platform !== "linux" || process.arch !== "x64", "本发行物面向 Linux amd64");
   test.setTimeout(150_000);
-  const scratch = mkdtempSync(path.join(tmpdir(), "hh-pkg-"));
+  const strictOwned = ownedServerMode();
+  const ownedHc = strictOwned ? await verifiedOwnedServerHc() : null;
+  const owned = strictOwned ? allocateOwnedServerFixture("first") : null;
+  const scratch = owned?.scratch ?? mkdtempSync(path.join(tmpdir(), "hh-pkg-"));
   const archive = process.env.HUHU_SERVER_ARCHIVE ?? path.join(root, "apps/server/dist", packageName + ".tar.gz");
   const prefix = path.join(scratch, packageName);
   const executable = path.join(prefix, "bin/huhu");
   const vault = path.join(scratch, "vault");
   const state = path.join(scratch, "state");
-  const env = { PATH: "/usr/bin:/bin", HOME: path.join(scratch, "home"), LANG: "C.UTF-8", HUHU_STATE_DIR: state };
+  const env = {
+    PATH: "/usr/bin:/bin",
+    HOME: path.join(scratch, "home"),
+    LANG: "C.UTF-8",
+    HUHU_STATE_DIR: state,
+    ...(owned && ownedHc ? ownedServerEnvironment(owned, ownedHc) : {}),
+  };
   function cli(...args: string[]) {
     return spawnSync(executable, args, { env, cwd: env.HOME, encoding: "utf8", timeout: 20_000 });
   }
@@ -243,8 +259,16 @@ test("干净服务包首登与重启", async () => {
     try {
       await browser?.close();
     } finally {
-      await host?.stop();
-      rmSync(scratch, { recursive: true, force: true });
+      if (owned && ownedHc) {
+        try {
+          await host?.stop();
+        } finally {
+          await stopOwnedServerCore(owned, ownedHc, env);
+        }
+      } else {
+        await host?.stop();
+        rmSync(scratch, { recursive: true, force: true });
+      }
     }
   }
 });
@@ -450,10 +474,12 @@ test("旅程 3 发行服务同一 Web Key 派遣重启对账与公开 MCP 授权
   test.skip(!binary && !process.env.HUHU_SERVER_ARCHIVE, "受控派遣需要 HUHU_CODEX_DISPATCH_BIN 和宿主 HC");
   if (!binary) throw new Error("指定发行包验收需要 HUHU_CODEX_DISPATCH_BIN");
   const provider = realpathSync(binary);
-  const hc = await candidateHostHc();
+  const strictOwned = ownedServerMode();
+  const hc = strictOwned ? await verifiedOwnedServerHc() : await candidateHostHc();
   if (!hc) throw new Error("请将 HUHU_HOMECLI_HC_BIN 指向宿主 HC");
   const archive = process.env.HUHU_SERVER_ARCHIVE ?? path.join(root, "apps/server/dist", packageName + ".tar.gz");
-  const scratch = mkdtempSync("/tmp/hh-j3-");
+  const owned = strictOwned ? allocateOwnedServerFixture("journey3") : null;
+  const scratch = owned?.scratch ?? mkdtempSync("/tmp/hh-j3-");
   const vault = path.join(scratch, "vault");
   const executable = path.join(scratch, packageName, "bin/huhu");
   // No inherited desktop, HC endpoint, interactive provider profile or credentials.
@@ -470,6 +496,7 @@ test("旅程 3 发行服务同一 Web Key 派遣重启对账与公开 MCP 授权
     HUHU_CODEX_DISPATCH_HOME: path.join(scratch, "provider"),
     HUHU_CODEX_DISPATCH_BIN: provider,
     HUHU_HOMECLI_HC_BIN: hc,
+    ...(owned ? ownedServerEnvironment(owned, hc) : {}),
   };
   const release = Promise.withResolvers<void>();
   const marker = "旅程三原运行已完成";
@@ -477,7 +504,7 @@ test("旅程 3 发行服务同一 Web Key 派遣重启对账与公开 MCP 授权
   let host: Awaited<ReturnType<typeof start>> | undefined;
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
   await withFixtureCleanup(async () => {
-    for (const dir of [vault, env.HOME, env.XDG_RUNTIME_DIR, env.CODEX_HOME, env.HUHU_CODEX_DISPATCH_HOME])
+    for (const dir of [vault, env.HOME, ...(owned ? [] : [env.XDG_RUNTIME_DIR]), env.CODEX_HOME, env.HUHU_CODEX_DISPATCH_HOME])
       mkdirSync(dir, { mode: 0o700 });
     expect(spawnSync("tar", ["-xzf", archive, "-C", scratch]).status).toBe(0);
     expect(spawnSync(executable, ["host", "init-credentials"], { env, cwd: env.HOME, timeout: 20_000 }).status).toBe(0);
@@ -617,8 +644,8 @@ test("旅程 3 发行服务同一 Web Key 派遣重启对账与公开 MCP 授权
     ["放行合成响应", () => release.resolve()],
     ["关闭浏览器", () => browser?.close()],
     ["停止发行服务", () => host?.stop()],
-    ["停止隔离 Core", () => stopCandidateCore(env, hc)],
+    ["停止隔离 Core", () => owned ? stopOwnedServerCore(owned, hc, env) : stopCandidateCore(env, hc)],
     ["关闭回环模型", () => responses?.close()],
-    ["清理发行包夹具", () => rmSync(scratch, { recursive: true, force: true })],
+    ["清理发行包夹具", () => { if (!owned) rmSync(scratch, { recursive: true, force: true }); }],
   ]);
 });
