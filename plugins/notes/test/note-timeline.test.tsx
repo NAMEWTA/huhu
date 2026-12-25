@@ -44,18 +44,35 @@ function mount() {
   );
 }
 beforeEach(async () => {
+  HTMLDialogElement.prototype.showModal ??= function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close ??= function () {
+    this.open = false;
+  };
   read.mockReset();
   close.mockReset();
   calls = [];
   const engine: SessionEngine = {
-    async call<T>(name: string) {
+    async call<T>(name: string, input: unknown) {
       calls.push(name);
-      if (name !== "notes.read") throw Error("比较不得保存或写草稿");
-      return { path, version: "v1", text: "磁盘正文" } as T;
+      if (name === "notes.read") {
+        expect(input).toEqual({ path });
+        return { path, version: "v1", text: "磁盘正文" } as T;
+      }
+      if (name === "notes.draft.get") {
+        expect(input).toEqual({ path, withVersion: true });
+        return null as T;
+      }
+      throw Error("比较不得保存或写草稿");
     },
   };
   session = new DocumentSession({ id: { vaultId: "v1", path, epoch: 1 }, engine, autosave: () => false, pollMs: 0 });
-  await session.load();
+  expect(await session.load()).toBe(true);
+  expect(calls).toEqual(["notes.read", "notes.draft.get"]);
+  // Only the real initial document load may read. The comparison itself must
+  // neither call the session engine nor write/save/discard the current draft.
+  calls.length = 0;
 });
 afterEach(() => {
   cleanup();
@@ -85,7 +102,7 @@ test("原位快照读取真实会话中已接受但未落盘的事务，后续�
   fireEvent.click(screen.getByRole("button", { name: "刷新文稿快照" }));
   await waitFor(() => expect(diff.textContent).toContain("下一次已接受的事务"));
   expect(read).toHaveBeenCalledTimes(1);
-  expect(calls).toEqual(["notes.read"]);
+  expect(calls).toEqual([]);
   expect(screen.getByRole("textbox", { name: "原编辑器" })).toBe(editor);
   expect([editor.selectionStart, editor.selectionEnd]).toEqual([1, 3]);
 });
@@ -99,7 +116,7 @@ test("原位选中的版本读取被卸载时取消，迟到的正文不替换�
   expect(signal.aborted).toBe(true);
   await act(async () => history.resolve({ kind: "document-saved", id: selection.id, text: "旧正文" }));
   expect(screen.queryByText(/旧正文/)).toBeNull();
-  expect(calls).toEqual(["notes.read"]);
+  expect(calls).toEqual([]);
 });
 test("接入当前会话或正在输入法组合的资格失效时不显示旧快照，不试图保存", async () => {
   let composing = false;
@@ -132,5 +149,5 @@ test("接入当前会话或正在输入法组合的资格失效时不显示旧�
   expect(await session.captureComparison()).not.toBeNull();
   session.disconnect();
   expect(session.getComparisonSnapshot()).toBeNull();
-  expect(calls).toEqual(["notes.read"]);
+  expect(calls).toEqual([]);
 });
