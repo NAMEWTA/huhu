@@ -721,8 +721,12 @@ function TasksWorkbench({
   const selectedIds = new Set(picked.map(({ id }) => id));
   const eligibleIds = new Set(visible.map(({ id }) => id));
   // A folded group or refreshed classification can make a previously checked task ineligible.
-  if (selectable && selectedIds.size !== picks.size) setPicks(selectedIds);
-  if (picks !== null && !writable) setPicks(null);
+  // Render with current eligibility immediately. Only prune the exact selection
+  // that produced this committed view; never overwrite a newer click.
+  const pruned = !writable ? null : selectable && selectedIds.size !== picks.size ? selectedIds : picks;
+  useLayoutEffect(() => {
+    if (picks !== pruned) setPicks((current) => (current === picks ? pruned : current));
+  }, [picks, pruned]);
   const selection = selectable
     ? {
         selected: selectedIds,
@@ -898,19 +902,43 @@ function TasksWorkbench({
     selection: selection && { ...selection, toggle: rowActions.onPick },
   };
 
-  function openDetailed() {
-    if (!writable || detailedOpen.current || quick.isSending()) return;
+  const {
+    draft: quickTitle,
+    folderId: quickFolder,
+    due: quickDue,
+    source: quickSource,
+    isSending,
+    clearSubmittedText,
+  } = quick;
+  const openDetailed = useCallback(() => {
+    if (!writable || detailedOpen.current || isSending()) return;
     detailedOpen.current = true;
-    openEditor({
+    const session = ++editorSession.current;
+    setEditor({
+      open: true,
+      session,
       scope: draftScope,
-      initial: { title: quick.draft, folderId: quick.folderId, ...(quick.due && { due: quick.due }) },
-      source: quick.source,
-      clearQuickDraft: quick.clearSubmittedText,
+      initial: { title: quickTitle, folderId: quickFolder, ...(quickDue && { due: quickDue }) },
+      source: quickSource,
+      clearQuickDraft: clearSubmittedText,
     });
-  }
+  }, [writable, isSending, draftScope, quickTitle, quickFolder, quickDue, quickSource, clearSubmittedText]);
+  const committedCreate = useRef(openDetailed);
   useLayoutEffect(() => {
-    if (paneActive && !quick.loading && (vault.data || vault.error)) return onCreateReady?.(openDetailed);
-  });
+    committedCreate.current = openDetailed;
+  }, [openDetailed]);
+  const createReady = paneActive && !quick.loading && Boolean(vault.data || vault.error);
+  useLayoutEffect(() => {
+    if (!createReady || !onCreateReady) return;
+    let live = true;
+    const unregister = onCreateReady(() => {
+      if (live) committedCreate.current();
+    });
+    return () => {
+      live = false;
+      unregister();
+    };
+  }, [createReady, onCreateReady]);
 
   const createAction = (
     <Button
@@ -935,10 +963,6 @@ function TasksWorkbench({
       onDetailed={openDetailed}
     />
   );
-  function openEditor(input: EditorInput) {
-    const session = ++editorSession.current;
-    setEditor({ ...input, open: true, session });
-  }
   const activeFilters = [
     ...filter.folders.map((id) => ({
       id: `folder:${id}`,

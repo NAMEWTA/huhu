@@ -3,7 +3,7 @@ import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
 import { AnchoredPopover, Button, IconButton, QuickEntryForm, Select } from "@huhu/ui";
 import { createRequestId, randomUuidV4, useEngine } from "@huhu/workbench";
 import { ArrowUp, Folder, Plus } from "lucide-react";
-import { useId, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent } from "react";
 import { z } from "zod";
 import {
   CreateIntent,
@@ -79,15 +79,35 @@ export function useTaskQuickDraft(
     refresh();
   }, [ready, scope, initial]);
   const draft = drafts.current.get(scope) ?? EMPTY_DRAFT;
-  function update(change: (current: QuickDraft) => QuickDraft) {
-    const current = drafts.current.get(scope) ?? EMPTY_DRAFT;
-    const next = change(current);
-    if (next === current) return Promise.resolve(true);
-    drafts.current.set(scope, next);
-    refresh();
-    const { text, revision, target, attempt } = next;
-    return persist(text || attempt || target !== undefined ? { text, revision, target, attempt } : null, revision);
-  }
+  const update = useCallback(
+    (change: (current: QuickDraft) => QuickDraft) => {
+      const current = drafts.current.get(scope) ?? EMPTY_DRAFT;
+      const next = change(current);
+      if (next === current) return Promise.resolve(true);
+      drafts.current.set(scope, next);
+      refresh();
+      const { text, revision, target, attempt } = next;
+      return persist(text || attempt || target !== undefined ? { text, revision, target, attempt } : null, revision);
+    },
+    [persist, scope],
+  );
+  const isSending = useCallback(
+    () => !ready || !!drafts.current.get(scope)?.sending || !!drafts.current.get(scope)?.attempt,
+    [ready, scope],
+  );
+  const source = useMemo(
+    () => (draft.text ? { resource, revision: draft.revision } : undefined),
+    [draft.text, draft.revision, resource],
+  );
+  const clearSubmittedText = useCallback(
+    (source: QuickSource | undefined) =>
+      update((current) =>
+        source?.resource === resource && current.revision === source.revision && !current.attempt
+          ? { ...current, text: "", revision: randomUuidV4(), error: "" }
+          : current,
+      ),
+    [resource, update],
+  );
   const folderId = draft.attempt ? draft.attempt.folderId : draft.target === undefined ? defaultTarget : draft.target;
   return {
     draft: draft.text,
@@ -97,7 +117,7 @@ export function useTaskQuickDraft(
     loading: !ready || !drafts.current.has(scope),
     retryRead: error && !ready ? retry : undefined,
     checking: !!draft.attempt,
-    isSending: () => !ready || !!drafts.current.get(scope)?.sending || !!drafts.current.get(scope)?.attempt,
+    isSending,
     error:
       error ||
       (failed && "快速任务草稿尚未保存。连接恢复后会自动重试，请先保留当前页面。") ||
@@ -106,13 +126,8 @@ export function useTaskQuickDraft(
     onDraft: (text: string) => update((current) => ({ ...current, text, revision: randomUuidV4(), error: "" })),
     onTarget: (target: string | null) =>
       update((current) => ({ ...current, target, revision: randomUuidV4(), error: "" })),
-    source: draft.text ? { resource, revision: draft.revision } : undefined,
-    clearSubmittedText: (source: QuickSource | undefined) =>
-      update((current) =>
-        source?.resource === resource && current.revision === source.revision && !current.attempt
-          ? { ...current, text: "", revision: randomUuidV4(), error: "" }
-          : current,
-      ),
+    source,
+    clearSubmittedText,
     async onSubmit() {
       if (!ready || readOnly || drafts.current.get(scope)?.sending || (!draft.attempt && titleProblem(draft.text)))
         return;

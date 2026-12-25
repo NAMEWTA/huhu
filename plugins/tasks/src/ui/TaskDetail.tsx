@@ -381,7 +381,7 @@ export function TaskDetail({
               />
             </>
           )}
-          <section className="hu-tw-detail-section" data-testid="detail-activity">
+          <section className="tasks-detail-subsection" data-testid="detail-activity">
             <h3>{t.detail.activity}</h3>
             <dl className="tasks-detail-facts">
               <div>
@@ -426,7 +426,7 @@ function Timeline({
 }) {
   if (task.comments.length === 0) return null;
   return (
-    <section className="hu-tw-detail-section tw-timeline" data-testid="task-timeline" aria-label={t.detail.timeline}>
+    <section className="tasks-detail-subsection tw-timeline" data-testid="task-timeline" aria-label={t.detail.timeline}>
       <h3>{t.detail.timeline}</h3>
       {task.comments.map((c) => (
         <article
@@ -522,7 +522,7 @@ function CommentComposer({
           void submit(false);
         }
       }}
-      className="hu-tw-detail-section tw-composer"
+      className="tasks-detail-subsection tw-composer"
       data-testid="comment-composer"
     >
       <h3>{t.detail.addComment}</h3>

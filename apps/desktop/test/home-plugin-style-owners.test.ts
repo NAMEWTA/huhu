@@ -22,12 +22,16 @@ test("real Home widget renderers own their private rules and do not acquire eith
     [
       "tasks",
       [".tasks-home-widget", ".tasks-home-widget-row", ".tasks-home-widget-task > strong"],
-      ".hu-tw-detail-section",
+      ".tasks-detail-subsection",
     ],
   ] as const) {
     const read = (file: string) => readFileSync(path.join(root, "plugins", plugin, "src/ui", file), "utf8");
     const full = selectors(read(plugin + ".css"));
     expect(full.has(page)).toBe(true);
+    if (plugin === "tasks") {
+      expect(full.has(".hu-tw-detail-section")).toBe(false);
+      expect(full.has(".tasks-detail-subsection h3")).toBe(true);
+    }
     for (const marker of widget) expect(full.has(marker), plugin + " still ships an unrelated surface").toBe(false);
     expect(read("index.tsx")).toContain('import "./' + plugin + '.css"');
     expect(read("widget-entry.ts")).not.toContain(plugin + ".css");

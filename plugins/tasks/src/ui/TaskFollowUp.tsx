@@ -42,7 +42,7 @@ export function TaskFollowUp({ task, onNavigate }: Props) {
   const settings = useWorkbenchTimeZone();
   const writable = !task.readOnly && task.status !== "completed";
   return (
-    <section className="hu-tw-detail-section" aria-label="一次性跟进">
+    <section className="tasks-detail-subsection" aria-label="一次性跟进">
       <h3>一次性跟进</h3>
       {!canRead && <p role="status">当前无法读取跟进计划。</p>}
       {plans.error && (
