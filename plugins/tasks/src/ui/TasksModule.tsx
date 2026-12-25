@@ -1,4 +1,3 @@
-import { useWebSelection } from "@huhu/workbench/web-location";
 import { type TaskDto, type TaskFolderTree } from "@huhu/contracts";
 import {
   Banner,
@@ -11,8 +10,6 @@ import {
 import { MasterDetailPane } from "@huhu/ui/master-detail";
 import { flushTaskDetail, checkTaskDetailLeave, leaveTaskDetail } from "./detail-draft.js";
 import {
-  requestOpenPath,
-  captureOpenRequestSource,
   registerExitParticipant,
   type ExitRequest,
   queryKey,
@@ -23,7 +20,6 @@ import {
   useWorkbenchTimeZone,
   WorkbenchTimeZoneStatus,
   type ModuleProps,
-  type TaskDestination,
 } from "@huhu/workbench";
 import {
   useCallback,
@@ -55,7 +51,7 @@ import { EMPTY_TASKS, useTaskPageProjection } from "./task-page-projection.js";
 import { useTaskQuickDraft } from "./TaskQuickAdd.js";
 import { TaskReferenceScope } from "./TaskReferences.js";
 import { isOpenSelect } from "./task-keys.js";
-import { bindTaskOpenReceiver } from "./task-open-receiver.js";
+import { useMissingTaskNotice, useSelectedTaskRecord, useTaskRouteOrigin, useTaskRouteReceivers } from "./task-route-selection.js";
 import { useTaskRowExits, type RowCompletion, type RowDeletion } from "./use-task-row-exits.js";
 import { useTaskListFocus } from "./task-list-focus-owner.js";
 import { useTaskRowActions, type RowContext, type RowData } from "./TaskRows.js";
@@ -144,32 +140,9 @@ function TasksWorkbench({
   const [picks, setPicks] = useState<ReadonlySet<string> | null>(null);
   const [calendarDay, setCalendarDay] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [taskRequest, setTaskRequest] = useState<{ taskId: string; destination: TaskDestination | undefined } | null>(
-    null,
-  );
-  // A note return is a one-shot locator, not a retained editor, task DTO or read capability.
-  const noteReturn = useRef<{ id: string; current(): boolean } | null>(null);
-  const activeTaskOrigin = useRef<string | null>(null);
-  useLayoutEffect(() => {
-    activeTaskOrigin.current = paneActive ? selectedId : null;
-    return () => {
-      activeTaskOrigin.current = null;
-    };
-  }, [paneActive, selectedId]);
-  useLayoutEffect(() => {
-    if (!paneActive) {
-      setSelectedId(null);
-      setTaskRequest(null);
-      return;
-    }
-    const origin = noteReturn.current;
-    noteReturn.current = null;
-    if (origin?.current()) {
-      setSelectedId(origin.id);
-      setTaskRequest({ taskId: origin.id, destination: undefined });
-    }
-  }, [paneActive]);
+  const [failure, setFailure] = useState<string | null>(null);
+  const route = useTaskRouteOrigin(paneActive, engine, depart, onNavigate, setFailure);
+  const { selectedId, setSelectedId, taskRequest, setTaskRequest } = route;
   const [filter, setFilter] = useStoredFilter(engine.vaultId);
   const [collapsedFolders, setCollapsedFolders] = useStoredCollapsed(engine.vaultId);
   const [sidebarHidden, setSidebarHidden] = useStoredSidebarHidden();
@@ -180,7 +153,6 @@ function TasksWorkbench({
   const [deleting, setDeleting] = useState<(RowDeletion & { accepted?: boolean }) | null>(null);
   const [removed, setRemoved] = useState<(RowDeletion & { settled?: boolean }) | null>(null);
   const [completions, setCompletions] = useState<ReadonlyMap<string, RowCompletion>>(() => new Map());
-  const [failure, setFailure] = useState<string | null>(null);
   const [reminderFailure, setReminderFailure] = useState<{ id: string; message: string } | null>(null);
   const {
     changes,
@@ -200,16 +172,7 @@ function TasksWorkbench({
       });
     else applyStatus(saved, next, offerUndo);
   }
-  useWebSelection(
-    "tasks",
-    selectedId,
-    (id) => {
-      setSelectedId(id);
-      setTaskRequest(id ? { taskId: id, destination: undefined } : null);
-      setNavOpen(false);
-    },
-    paneActive,
-  );
+  useTaskRouteReceivers(route, engine, paneActive, depart, setNavOpen);
   const lastSeenSelection = useRef<string | null>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const { activePage, focusTitle, rowPosition, remember, rememberNew, resolveFocus, closeDetailWithFocus, resolveReturnFocus, folderReturnFocus } =
@@ -218,31 +181,11 @@ function TasksWorkbench({
   const detailId = useId();
   const freshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useLayoutEffect(() => {
-    if (!paneActive) return;
-    return bindTaskOpenReceiver(engine, depart, (id, destination) => {
-      setSelectedId(id);
-      setTaskRequest({ taskId: id, destination });
-      setNavOpen(false);
-    });
-  }, [paneActive, engine, depart]);
   useEffect(() => () => void (freshTimer.current && clearTimeout(freshTimer.current)), []);
 
   const { dimensions, choose, observeTrack } = useTaskWorkspaceMeasure(workspace, activePage);
-  const listedTask = tasks.find((task) => task.id === selectedId);
-  // An indexed hit can precede the list refresh. Resolve that identity without waiting on the list cache.
-  const requestedId = selectedId === taskRequest?.taskId && !listedTask ? selectedId : null;
-  const requested = useCapability<TaskDto>("tasks.read", { id: requestedId }, { enabled: requestedId !== null });
-  const [dirtyTask, retainDraft] = useState<{ vault: string; task: TaskDto } | null>(null);
-  const retainEditingTask = useCallback(
-    (task: TaskDto | null) => retainDraft(task ? { vault: engine.vaultId, task } : null),
-    [engine.vaultId],
-  );
-  const editingTask = dirtyTask?.vault === engine.vaultId && dirtyTask.task.id === selectedId ? dirtyTask.task : null;
-  const selected =
-    listedTask ??
-    (requestedId && !requested.error ? requested.data : undefined) ??
-    (editingTask ? { ...editingTask, readOnly: true } : null);
+  const selectedRecord = useSelectedTaskRecord(engine, tasks, route);
+  const { selected, requested, requestedId, editingTask, retainEditingTask } = selectedRecord;
   const { tier, columns, narrow, showSidebar, style } = taskWorkspaceFrame(dimensions, {
     sidebarHidden,
     navOpen,
@@ -333,24 +276,7 @@ function TasksWorkbench({
     await Promise.all([refetch(), folderQuery.refetch(), deletionQuery.refetch()]);
   };
 
-  // 选中项被其他入口删除：关闭详情并说明原因
-  useEffect(() => {
-    if (requestedId !== null && !selected) {
-      if (requested.error) {
-        setSelectedId(null);
-        setTaskRequest(null);
-        setFailure(requested.error.message);
-      }
-      return;
-    }
-    if (!data || error) return;
-    if (selectedId && !selected && lastSeenSelection.current === selectedId) {
-      setSelectedId(null);
-      setTaskRequest(null);
-      setFailure("这项待办已被删除或已无法读取，详情已关闭。");
-    }
-    lastSeenSelection.current = selected?.id ?? null;
-  }, [data, error, requested.error, requestedId, selected, selectedId]);
+  useMissingTaskNotice(list, route, selectedRecord, lastSeenSelection, setFailure);
 
   const status: ListStatus = {
     loading: isLoading,
@@ -924,27 +850,7 @@ function TasksWorkbench({
                   onChanged={() => void refresh()}
                   onOpenFolder={openFolder}
                   onOpenRelated={openById}
-                  onOpenNotes={(path, stillCurrent) => {
-                    const id = selected.id;
-                    const source = captureOpenRequestSource(engine, "notes");
-                    const returnSource = captureOpenRequestSource(engine, "tasks");
-                    const isCurrent = () =>
-                      activeTaskOrigin.current === id && source() && (!stillCurrent || stillCurrent());
-                    depart(() => {
-                      if (activeTaskOrigin.current !== id || !source()) return;
-                      if (stillCurrent && !stillCurrent()) {
-                        setFailure("资源已变化，请重新核对后打开。");
-                        return;
-                      }
-                      onNavigate?.("notes", undefined, {
-                        isCurrent,
-                        beforeEnter: () => {
-                          requestOpenPath(path, true);
-                          noteReturn.current = { id, current: returnSource };
-                        },
-                      });
-                    });
-                  }}
+                  onOpenNotes={(path, stillCurrent) => route.openNote(selected.id, path, stillCurrent)}
                   onOpenAgent={() => depart(() => onNavigate?.("homecli"))}
                   onNavigate={onNavigate && ((moduleId, section) => depart(() => onNavigate(moduleId, section)))}
                   folders={folders}
