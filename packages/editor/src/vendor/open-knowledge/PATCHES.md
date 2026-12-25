@@ -724,3 +724,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 ## B10：重新打开时保留活动附件视图
 
 - `app/src/components/FileTree.tsx`：用户在文件树中重开已选中的活动附件时，保持附件查看器；即使该格式首次打开默认用文档编辑器，也不改写本次明确的附件目标。原有键盘条件与首次打开的文件分类均不变。
+
+## A14：描述符占位的指针与键盘激活
+
+- `app/src/editor/components/DescriptorPlaceholder.tsx`、`app/src/editor/extensions/JsxComponentView.tsx`：单击标签或图标、按回车或空格时均将真实占位元素交给源码编辑入口；不依赖事件对象在回调之后仍有效，保持节点拖动以及既有属性面板操作。

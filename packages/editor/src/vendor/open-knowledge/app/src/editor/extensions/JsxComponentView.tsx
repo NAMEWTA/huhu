@@ -931,10 +931,10 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
           <DescriptorPlaceholder
             label={sourcePlaceholder.label}
             Icon={sourcePlaceholder.Icon}
-            onClick={(event) => {
-                editTrigger.current = event.currentTarget;
-                setEditModalOpen(true);
-              }}
+            onClick={(openingElement) => {
+              editTrigger.current = openingElement;
+              setEditModalOpen(true);
+            }}
             selected={isInnermostSelected}
           />
         ) : (
