@@ -2,6 +2,8 @@
 
 [中途提交/双父保全清单](evidence/branch-preservation-register/README.md) 是回收分支前的可复核基线，不是可删除名单。
 
+新收据 [Linux #471、472、473、475](evidence/linux-471-475/README.md)：A15 旧版 0/24 实际目标字形，新版 24/24；B13 晨间 07:15 已更正但 1/6 图且两项真实旅程仍失败；#472 未起任何 job。分开看每个产品 SHA，不能替代 A24。
+
 Linux [#467–470 原始回执和各自边界](evidence/linux-467-470/README.md)：A12 有界重试已复核；A22 逐条清点不完整；B13 真实捕获与 DST 未过且早晨读数与原型不同；A14 结构 CSS 仍超标、真实入口尚无合格收据。没有最终 A24、主线或发行签收。
 
 Windows #456 和 Linux #463–465 的[正式原件与范围](evidence/windows-456-linux-463-465/README.md)：Windows 五套定向全过；A05 旧首败行未证；A15 禁用色即时恢复；A22 首次包装测试未开始。这些不是主线或发行验收。

@@ -1,0 +1,127 @@
+[
+  {
+    "number": 471,
+    "run": 51712690477,
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51712690477",
+    "ciSha": "07a63ddb1bed293db8e593d9a63c3128259ea9c1",
+    "conclusion": "failure",
+    "jobs": [
+      {
+        "conclusion": "failure",
+        "id": 159860339839,
+        "name": "Scoped A15 original controls, units, real hosts and synchronous disabled palette (not final accep...",
+        "status": "completed"
+      },
+      {
+        "conclusion": "skipped",
+        "id": 159860341278,
+        "name": "test-vendor",
+        "status": "completed"
+      },
+      {
+        "conclusion": "skipped",
+        "id": 159860405256,
+        "name": "verify",
+        "status": "completed"
+      }
+    ],
+    "artifacts": [
+      {
+        "digest": "sha256:c8680641b10033c4453754f9ef24007ffd6218eefeb5a0356ed12bf065bdd491",
+        "id": 17819662087,
+        "name": "a15-mono-pair-07a63ddb1bed293db8e593d9a63c3128259ea9c1-ubuntu-22.04",
+        "size_in_bytes": 34644
+      }
+    ],
+    "productTested": "f37df94efadb6704eeeb29db055f42db9f60b3e2"
+  },
+  {
+    "number": 472,
+    "run": 51713305465,
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51713305465",
+    "ciSha": "b96b6f26e78c8aacef1bae83aaeca7a961aa2beb",
+    "conclusion": "failure",
+    "jobs": [],
+    "artifacts": [],
+    "productTested": null,
+    "diagnostic": "workflow parse error at line 14, column 31; no job or artifact"
+  },
+  {
+    "number": 473,
+    "run": 51713427666,
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51713427666",
+    "ciSha": "d9ce97de07db02504edd497270f2beab4a1d7fdf",
+    "conclusion": "failure",
+    "jobs": [
+      {
+        "conclusion": "failure",
+        "id": 159862753800,
+        "name": "Scoped B13 time arc units, real native and Web journeys (not final acceptance)",
+        "status": "completed"
+      },
+      {
+        "conclusion": "skipped",
+        "id": 159862755869,
+        "name": "verify",
+        "status": "completed"
+      },
+      {
+        "conclusion": "skipped",
+        "id": 159862755945,
+        "name": "Resource admission only (not verification) / ${{ matrix.os }}",
+        "status": "completed"
+      },
+      {
+        "conclusion": "skipped",
+        "id": 159862756221,
+        "name": "test-vendor",
+        "status": "completed"
+      }
+    ],
+    "artifacts": [
+      {
+        "digest": "sha256:65b290ff78c73012b45115807d2e7a075719e052d6a21ad5b57a5373f94b55be",
+        "id": 17820870350,
+        "name": "b13-native-d9ce97de07db02504edd497270f2beab4a1d7fdf-ubuntu-22.04",
+        "size_in_bytes": 140472
+      }
+    ],
+    "productTested": "fbb9e8e2c6f2cb20a6793ff31a13a98f1038eeee"
+  },
+  {
+    "number": 475,
+    "run": 51714235919,
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51714235919",
+    "ciSha": "369f6562c63ab73e7d49aae0915be6092782880b",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "conclusion": "success",
+        "id": 159865320590,
+        "name": "A15 new exact source: real fonts, SSH, controls, units, real hosts and palette",
+        "status": "completed"
+      },
+      {
+        "conclusion": "skipped",
+        "id": 159865322524,
+        "name": "test-vendor",
+        "status": "completed"
+      },
+      {
+        "conclusion": "skipped",
+        "id": 159865322553,
+        "name": "verify",
+        "status": "completed"
+      }
+    ],
+    "artifacts": [
+      {
+        "digest": "sha256:122529445567831f5a8f5ee9b78141766a1e733eabe9706aa40129ba9e7aa785",
+        "id": 17820781122,
+        "name": "a15-mono-new-369f6562c63ab73e7d49aae0915be6092782880b-ubuntu-22.04",
+        "size_in_bytes": 70393
+      }
+    ],
+    "productTested": "5a0b0553174256b9e4ad5cc14651055f167f0091"
+  }
+]
