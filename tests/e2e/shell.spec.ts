@@ -238,7 +238,35 @@ test("MO06 启动页导览：打开、翻页、方向键、圆点、跳过与完
     const trigger = page.getByTestId("vault-tour");
     await trigger.click();
     await expect(tourDialog(page)).toBeVisible();
-    await expect(page.getByTestId("tour-pager")).toBeFocused();
+    const pager = page.getByTestId("tour-pager");
+    await expect(pager).toBeFocused();
+    await pager.press("Home"); // A real keyboard interaction, still on the first page.
+    const focusRing = () =>
+      pager.evaluate((node) => {
+        const style = getComputedStyle(node);
+        const probe = document.createElement("span");
+        probe.style.cssText =
+          "position:absolute;visibility:hidden;pointer-events:none;forced-color-adjust:none;outline-color:" +
+          (matchMedia("(forced-colors: active)").matches ? "Highlight" : "var(--focus)");
+        node.parentElement!.append(probe);
+        const expected = getComputedStyle(probe).outlineColor;
+        probe.remove();
+        return {
+          keyboard: node.matches(":focus-visible"),
+          style: style.outlineStyle,
+          width: style.outlineWidth,
+          offset: style.outlineOffset,
+          color: style.outlineColor === expected,
+        };
+      });
+    const ring = { keyboard: true, style: "solid", width: "2px", offset: "2px", color: true };
+    await expect.poll(focusRing).toEqual(ring);
+    try {
+      await page.emulateMedia({ forcedColors: "active" });
+      await expect.poll(focusRing).toEqual(ring);
+    } finally {
+      await page.emulateMedia({ forcedColors: "none" });
+    }
     await expect(tourDots(page)).toHaveCount(3);
     await expect(tourDots(page).nth(0)).toHaveAttribute("aria-current", "step");
 

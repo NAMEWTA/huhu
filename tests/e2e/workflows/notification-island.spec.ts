@@ -208,6 +208,27 @@ test("顶部通知灵动岛在桌面和触屏居中，开合不写，操作后�
         } else await trigger.press("Enter");
         await expect(panel).toHaveAttribute("data-side", "top");
         await expect(panel.getByTestId("notice-item")).toHaveCount(3);
+        for (const name of ["全部标为已读", "清除已读"]) {
+          const action = panel.getByRole("button", { name, exact: true });
+          await expect(action).toHaveAttribute("data-button-layout", "footer-action");
+          const icon = action.locator(".hu-control-icon");
+          if (touch) await expect(icon).toHaveCSS("display", "none");
+          else await expect(icon).toBeVisible();
+        }
+        await expect(panel.getByTestId("notice-open-health")).toHaveAttribute("data-button-layout", "footer-link");
+        const noticeStates = await panel.getByTestId("notice-item").evaluateAll((rows) =>
+          rows.map((row) => ({
+            variant: row.getAttribute("data-content-variant"),
+            state: row.getAttribute("data-content-read"),
+            read: row.getAttribute("data-read"),
+          })),
+        );
+        expect(noticeStates).toHaveLength(3);
+        expect(
+          noticeStates.every(
+            ({ variant, state, read }) => variant === "navigation" && state === (read === "true" ? "read" : "unread"),
+          ),
+        ).toBe(true);
         await centered(panel);
         await panel.evaluate((node) =>
           Promise.allSettled(node.getAnimations({ subtree: true }).map((a) => a.finished)),

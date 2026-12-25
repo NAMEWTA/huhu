@@ -388,3 +388,44 @@ test("反馈宿主订阅已应用外观，主题改变时保留同一个宿主",
     await act(() => appearance.set(original));
   }
 });
+
+test("footer actions keep their busy indicator and read navigation preserves the real accessible action", async () => {
+  const click = vi.fn();
+  await act(() =>
+    root.render(
+      <>
+        <Button variant="ghost" layout="footer-action" loading onClick={click}>
+          清除已读
+        </Button>
+        <Button variant="ghost" layout="footer-link" onClick={click}>
+          通知中心
+        </Button>
+        <ContentButton variant="navigation" readState="unread" aria-description="未读" onClick={click}>
+          新通知
+        </ContentButton>
+        <ContentButton variant="navigation" readState="read" aria-description="已读" onClick={click}>
+          已读通知
+        </ContentButton>
+        <ContentButton variant="navigation">普通导航</ContentButton>
+      </>,
+    ),
+  );
+  const [busy, link, unread, read, navigation] = [...host.querySelectorAll("button")];
+  expect(busy!.dataset.buttonLayout).toBe("footer-action");
+  expect(busy!.getAttribute("aria-busy")).toBe("true");
+  expect(busy!.disabled).toBe(true);
+  expect(busy!.querySelector(".hu-control-icon.hu-spin")).not.toBeNull();
+  expect(busy!.textContent).toBe("清除已读");
+  busy!.click();
+  expect(click).not.toHaveBeenCalled();
+  expect(link!.dataset.buttonLayout).toBe("footer-link");
+  expect(unread!.dataset.contentRead).toBe("unread");
+  expect(unread!.getAttribute("aria-description")).toBe("未读");
+  expect(read!.dataset.contentRead).toBe("read");
+  expect(read!.getAttribute("aria-description")).toBe("已读");
+  expect(navigation!.hasAttribute("data-content-read")).toBe(false);
+  unread!.focus();
+  expect(document.activeElement).toBe(unread);
+  unread!.click();
+  expect(click).toHaveBeenCalledOnce();
+});
