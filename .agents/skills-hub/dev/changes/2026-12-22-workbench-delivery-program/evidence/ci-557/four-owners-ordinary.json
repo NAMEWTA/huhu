@@ -1,0 +1,562 @@
+{
+  "scope": "Development ordinary comparison only. No native, performance, final A24 or release claim.",
+  "runNumber": 557,
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51817434152",
+  "jobId": 160196298447,
+  "conclusion": "failure",
+  "QA": "03691318925d490d56265275a70305ef6f1d056e",
+  "oldSource": "ada2f957157ec2b453057ffb3d6004abd622fb54",
+  "newSource": "213b9a3c57c477e684f42ebe28b16316f5480b45",
+  "oldTree": "8e8a7ce36dffd90a5287b2fc8db44d7a9966b043",
+  "newTree": "2d314b3dd5e4d90b93a2bfe91b4ecec0ddf89b75",
+  "origin": "c63e6204d6f1df169d263eb97dc3bd438d88f520",
+  "archive": {
+    "id": 17861360969,
+    "bytes": 221039,
+    "checkedCRCEntries": 140,
+    "SHA256": "9b94f752d6e61638005bc22c085b6cc4282f55a127eae920668bc6d265338b61"
+  },
+  "reporterControls": {
+    "ok": true,
+    "count": 70,
+    "passed": 70,
+    "failed": 0,
+    "skipped": 0,
+    "scope": "synthetic QA reporter controls; never product evidence"
+  },
+  "totalProductCases": {
+    "old": {
+      "total": 298,
+      "passed": 295,
+      "failed": 3,
+      "skippedOrOther": 0
+    },
+    "new": {
+      "total": 298,
+      "passed": 298,
+      "failed": 0,
+      "skippedOrOther": 0
+    }
+  },
+  "completeDisjointPartitions": {
+    "history": {
+      "old": {
+        "total": 12,
+        "passed": 12,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "new": {
+        "total": 12,
+        "passed": 12,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    "knowledge": {
+      "old": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "new": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    "ledger": {
+      "old": {
+        "total": 117,
+        "passed": 116,
+        "failed": 1,
+        "skippedOrOther": 0
+      },
+      "new": {
+        "total": 117,
+        "passed": 117,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    "safe": {
+      "old": {
+        "total": 96,
+        "passed": 94,
+        "failed": 2,
+        "skippedOrOther": 0
+      },
+      "new": {
+        "total": 96,
+        "passed": 96,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    "shared": {
+      "old": {
+        "total": 68,
+        "passed": 68,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "new": {
+        "total": 68,
+        "passed": 68,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    }
+  },
+  "oldFailures": "one Ledger closed-filter lazy-enumeration characterization and two Safe structural ownership assertions; these exact original failures were required rather than counted as passing original tests.",
+  "quality": [
+    {
+      "name": "format",
+      "package": null,
+      "status": "failed"
+    },
+    {
+      "name": "lint",
+      "package": null,
+      "status": "passed"
+    },
+    {
+      "name": "vendor-types",
+      "package": null,
+      "status": "passed"
+    },
+    {
+      "name": "types-packages-contracts",
+      "package": "@huhu/contracts",
+      "status": "passed"
+    },
+    {
+      "name": "types-plugins-versioning",
+      "package": "@huhu/plugin-versioning",
+      "status": "passed"
+    },
+    {
+      "name": "types-packages-ui",
+      "package": "@huhu/ui",
+      "status": "passed"
+    },
+    {
+      "name": "types-plugins-notes",
+      "package": "@huhu/plugin-notes",
+      "status": "passed"
+    },
+    {
+      "name": "types-plugins-ledger",
+      "package": "@huhu/plugin-ledger",
+      "status": "passed"
+    },
+    {
+      "name": "types-plugins-safe",
+      "package": "@huhu/plugin-safe",
+      "status": "passed"
+    },
+    {
+      "name": "types-packages-workbench-app",
+      "package": "@huhu/workbench-app",
+      "status": "passed"
+    }
+  ],
+  "format": "original 16-path locked format check exit 1; the retained diagnostic lists no path. Do not infer that all sixteen failed or name a particular file.",
+  "differentFromRootTypecheck": "Seven declared package commands and vendor declarations pass, including the later workbench-app registry correction. This is not the full repo 49-project root pass.",
+  "stages": [
+    {
+      "name": "check-reporter",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "check-controller",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "check-controls",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "controls",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "create-product",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "vitest-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "vendor-types",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "switch-old",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "old-history-pager",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "old-history-engine",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "old-document-commits",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "old-commit-graph",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "old-knowledge-jobs",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "old-knowledge-catalog",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "old-ledger-motion",
+      "status": "specified-old-red-confirmed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      }
+    },
+    {
+      "name": "old-ledger-deletion",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "old-ledger-connection",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "old-financial-notes",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "old-financial-note-boundary",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "old-safe-personal",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "old-safe-structure",
+      "status": "specified-old-red-confirmed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      }
+    },
+    {
+      "name": "old-keepalive-business",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "switch-new",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-history-pager",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-history-engine",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-document-commits",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-commit-graph",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-knowledge-jobs",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-knowledge-catalog",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-ledger-motion",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-ledger-deletion",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-ledger-connection",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-financial-notes",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-financial-note-boundary",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-safe-personal",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-safe-structure",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-keepalive-business",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "format",
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      }
+    },
+    {
+      "name": "lint",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "types-packages-contracts",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "types-plugins-versioning",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "types-packages-ui",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "types-plugins-notes",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "types-plugins-ledger",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "types-plugins-safe",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "types-packages-workbench-app",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    }
+  ]
+}
