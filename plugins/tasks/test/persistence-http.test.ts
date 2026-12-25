@@ -4910,3 +4910,106 @@ test("S1 监听未投递且无排序事务时撤权和完成立即阻止旧凭�
     await dispatch.close();
   }
 });
+
+test("工作台任务选择真实分页、轻量投影及当前资料库与搜索游标的变更界限", { timeout: 30_000 }, async () => {
+  const root = tempVault();
+  let engine = await start(root, true);
+  type Page = {
+    choices: { id: string; title: string; status: "open" | "completed"; readOnly: boolean }[];
+    nextCursor: string | null;
+  };
+  const picker = (
+    input: { query: string; limit: number; cursor?: string; reminderOnly?: boolean },
+    token = engine.rendererToken,
+  ) => call<Page>(engine, "tasks.picker", input, token);
+  expect(await picker({ query: "", limit: 2 })).toEqual({ ok: true, data: { choices: [], nextCursor: null } });
+  expect(await picker({ query: "", limit: 51 })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(await picker({ query: "", limit: 2 }, engine.cliToken)).toMatchObject({
+    ok: false,
+    error: { code: "CAPABILITY_NOT_EXPOSED" },
+  });
+  const create = async (title: string) => {
+    const result = await call<TaskDto>(engine, "tasks.create", { title, body: "synthetic body not returned" });
+    expect(result.ok).toBe(true);
+    return result.data;
+  };
+  const one = await create("甲 同名"),
+    two = await create("甲 同名"),
+    three = await create("乙 目标");
+  const completed = await create("甲 已完成");
+  expect(
+    await call(engine, "tasks.setStatus", {
+      id: completed.id,
+      status: "completed",
+      expectedVersion: completed.version,
+    }),
+  ).toMatchObject({ ok: true });
+  const visible = await call<TaskDto[]>(engine, "tasks.list", {});
+  expect(visible.ok).toBe(true);
+  const list = vi.spyOn(TasksService.prototype, "list");
+  const project = vi.spyOn(TasksService.prototype, "project");
+  let first;
+  try {
+    first = await picker({ query: "甲", limit: 1, reminderOnly: true });
+    expect(list).not.toHaveBeenCalled();
+    expect(project).not.toHaveBeenCalled();
+  } finally {
+    list.mockRestore();
+    project.mockRestore();
+  }
+  expect(first.ok).toBe(true);
+  expect(first.data.choices).toHaveLength(1);
+  const ids = [one.id, two.id].sort();
+  expect(first.data.choices).toEqual([{ id: ids[0], title: "甲 同名", status: "open", readOnly: false }]);
+  expect(first.data.nextCursor).toEqual(expect.any(String));
+  const cursor = first.data.nextCursor!;
+  const tail = await picker({ query: "甲", limit: 1, reminderOnly: true, cursor });
+  expect(tail).toEqual({
+    ok: true,
+    data: { choices: [{ id: ids[1], title: "甲 同名", status: "open", readOnly: false }], nextCursor: null },
+  });
+  const single = await picker({ query: "乙 目标", limit: 2 });
+  expect(single).toEqual({
+    ok: true,
+    data: { choices: [{ id: three.id, title: three.title, status: "open", readOnly: false }], nextCursor: null },
+  });
+  expect(await picker({ query: "不存在", limit: 2 })).toEqual({ ok: true, data: { choices: [], nextCursor: null } });
+  expect(await picker({ query: "乙", limit: 1, reminderOnly: true, cursor })).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_INPUT" },
+  });
+  expect(await picker({ query: "甲", limit: 2, reminderOnly: true, cursor })).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_INPUT" },
+  });
+  const all = await picker({ query: "", limit: 50 });
+  expect(new Set(all.data.choices.map((row) => row.id))).toEqual(new Set(visible.data.map((row) => row.id)));
+  expect(all.data.choices.every((row) => Object.keys(row).sort().join(",") === "id,readOnly,status,title")).toBe(true);
+  const renamed = await call(engine, "tasks.update", {
+    id: one.id,
+    expectedVersion: one.version,
+    patch: { title: "丙 新标题" },
+  });
+  expect(renamed.ok).toBe(true);
+  expect(await picker({ query: "甲", limit: 1, reminderOnly: true, cursor })).toMatchObject({
+    ok: false,
+    error: { code: "VERSION_CONFLICT", details: { reason: "task-picker-changed" } },
+  });
+  expect(await picker({ query: "丙", limit: 25 })).toMatchObject({
+    ok: true,
+    data: { choices: [{ id: one.id, title: "丙 新标题" }] },
+  });
+  await stop(engine);
+  engine = await start(root, false, true);
+  expect(await picker({ query: "", limit: 50, reminderOnly: true })).toEqual({
+    ok: true,
+    data: { choices: [], nextCursor: null },
+  });
+  expect((await picker({ query: "", limit: 50 })).data.choices.every((row) => row.readOnly)).toBe(true);
+  await stop(engine);
+  engine = await start(tempVault(), true);
+  expect(await picker({ query: "甲", limit: 1, reminderOnly: true, cursor })).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_INPUT" },
+  });
+});
