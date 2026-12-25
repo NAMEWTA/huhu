@@ -281,8 +281,7 @@ export function linearMyersHunks(a: readonly string[], b: readonly string[]): Li
         if (A.value(a0) !== B.value(b0)) break;
         emit(a0++, b0++);
       }
-      const ae = a1,
-        be = b1;
+      const ae = a1;
       while (a0 < a1 && b0 < b1) {
         spend(budget);
         if (A.value(a1 - 1) !== B.value(b1 - 1)) break;
