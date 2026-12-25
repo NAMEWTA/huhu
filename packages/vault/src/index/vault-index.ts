@@ -70,15 +70,14 @@ function readIndexBytes(root: string, rel: string, expected: BigIntStats, bindin
     }
     const after = fstatSync(fd, { bigint: true });
     const current = lstatSync(abs, { bigint: true });
-    if (
-      !sameDirectory(root, dir, binding) ||
-      !regular(after) ||
-      !regular(current) ||
-      searchFileKey(after) !== searchFileKey(current)
-    )
-      return;
-    if (current.size > MAX_INDEX_BYTES) return { kind: "oversize" as const, fileKey: searchFileKey(current) };
-    if (length !== Number(stat.size) || searchFileKey(current) !== key) return;
+    if (!sameDirectory(root, dir, binding) || !regular(after) || !regular(current)) return;
+    // Both metadata objects were just independently read. Reuse only the
+    // serialization of this very same current observation, not the observation.
+    const afterKey = searchFileKey(after);
+    const currentKey = searchFileKey(current);
+    if (afterKey !== currentKey) return;
+    if (current.size > MAX_INDEX_BYTES) return { kind: "oversize" as const, fileKey: currentKey };
+    if (length !== Number(stat.size) || currentKey !== key) return;
     const data = bytes.subarray(0, length);
     return { kind: "text" as const, fileKey: key, sha256: sourceDigest(data), bytes: data };
   } finally {
@@ -662,9 +661,8 @@ export class VaultIndex {
       this.tree.set(rel, { path: rel, type: "file", size, mtimeMs });
       this.revision++;
     }
-    const parts = rel.split("/");
-    for (let i = 1; i < parts.length; i++) {
-      const dir = parts.slice(0, i).join("/");
+    for (let i = rel.indexOf("/"); i !== -1; i = rel.indexOf("/", i + 1)) {
+      const dir = rel.slice(0, i);
       if (!this.tree.has(dir)) {
         this.tree.set(dir, { path: dir, type: "dir", size: 0, mtimeMs: 0 });
         this.sortedPaths = undefined;
