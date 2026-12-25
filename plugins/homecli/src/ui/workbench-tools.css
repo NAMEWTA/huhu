@@ -1,5 +1,7 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
+@import "./workspace-navigation-shell.css";
+@import "./workspace-navigation-tree.css";
 @import "./workspace-navigation.css";
 @import "./workspace-tools-machines.css";
 @import "./session-history.css";

@@ -1,5 +1,6 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
+@import "./workbench-sidebar.css";
 @import "./workbench-directory.css";
 @import "./connection-panes.css";
 @import "./settings-monitor.css";
