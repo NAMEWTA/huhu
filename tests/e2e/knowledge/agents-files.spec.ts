@@ -138,3 +138,50 @@ test("B06 受控非文本：真实PNG/JPEG栅格解码，HTML与普通未知文�
     await close();
   }
 });
+
+test("B2 自建个人技能真实目录、保存重开；同目录后来新增内容只读且随包技能不变", async () => {
+  const { page, vault, close } = await openApp();
+  const folder = ".agents/skills/自建";
+  const relative = folder + "/SKILL.md";
+  const extra = folder + "/user-added.md";
+  const bundled = path.join(vault, ".agents/skills/huhu-guide/SKILL.md");
+  try {
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
+    const installed = readFileSync(bundled);
+    await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+    await treeSettled(page);
+    const tree = page.getByTestId("notes-resource-tree");
+    const row = (name: string) => tree.locator(`[data-item-path="${name}"]`);
+    await row(".agents/").click();
+    await row(".agents/skills/").click();
+    await expect(tree.getByTestId("agents-create-text")).toHaveCount(0);
+    await tree.getByTestId("agents-create-skill").click();
+    const dialog = page.getByRole("dialog", { name: "新建个人技能" });
+    await expect(dialog.getByRole("textbox", { name: "目录名" })).toHaveValue("自建");
+    await dialog.getByRole("button", { name: "创建", exact: true }).click();
+    const viewer = page.getByTestId("agents-text-view");
+    await expect(viewer.getByText("本机创建 · 可编辑", { exact: true })).toBeVisible();
+    const editor = viewer.locator(".cm-content[contenteditable=true]");
+    await expect(editor).toBeVisible();
+    await editor.click();
+    await page.keyboard.insertText("真实自建技能正文");
+    await editor.press("ControlOrMeta+s");
+    await expect.poll(() => readFileSync(path.join(vault, relative), "utf8")).toBe("真实自建技能正文");
+    await expect(viewer.getByTestId("save-state")).toHaveText("已保存");
+    await expect(row(folder + "/")).toBeVisible();
+    writeFileSync(path.join(vault, extra), "用户后来普通新增");
+    await tree.getByRole("button", { name: "刷新文件目录" }).click();
+    await row(folder + "/").click();
+    await row(extra).click();
+    await expect(viewer.locator("pre")).toHaveText("用户后来普通新增");
+    await expect(viewer.getByRole("status")).toContainText("只读");
+    await expect(viewer.locator(".cm-content")).toHaveCount(0);
+    await row(relative).click();
+    await expect(viewer.getByText("本机创建 · 可编辑", { exact: true })).toBeVisible();
+    await expect(editor).toHaveText("真实自建技能正文");
+    expect(readFileSync(bundled).equals(installed)).toBe(true);
+    expect(readFileSync(path.join(vault, extra), "utf8")).toBe("用户后来普通新增");
+  } finally {
+    await close();
+  }
+});
