@@ -146,7 +146,7 @@ test("SSH、通知灵动岛与工作台导航互斥，Esc 归还焦点且旧弹�
   expect(container.querySelector('[data-testid="workbench-drawer"]')).toBeNull();
   expect(container.querySelector(".ssh-sidebar-backdrop")).toBeNull();
   const bell = container.querySelector<HTMLButtonElement>('[data-testid="bell"]')!;
-  await click(bell);
+  await openNotifications(bell);
   expect(dialog().dataset["testid"]).toBe("notification-panel");
   expect(dialog().dataset["side"]).toBe("top");
   expect(bell.getAttribute("aria-label")).toBe("通知，0 条未读");
@@ -172,7 +172,13 @@ const readSecond = notification("已读乙", true);
 const unreadFirst = notification("未读甲", false);
 const unreadSecond = notification("未读乙", false);
 const noticeButtons = () => [...dialog().querySelectorAll<HTMLButtonElement>('[data-testid="notice-item"]')];
-const openNotifications = () => click(container.querySelector<HTMLButtonElement>('[data-testid="bell"]')!);
+const openNotifications = async (trigger = container.querySelector<HTMLButtonElement>('[data-testid="bell"]')!) => {
+  await act(async () => {
+    trigger.focus();
+    trigger.click();
+    await vi.dynamicImportSettled();
+  });
+};
 const clearRead = () => button("清除已读", dialog());
 
 test("顶部未读数保留精确名称，展开不写入，按原端点打开提醒", async () => {
@@ -191,7 +197,7 @@ test("顶部未读数保留精确名称，展开不写入，按原端点打开�
   const bell = container.querySelector<HTMLButtonElement>('[data-testid="bell"]')!;
   expect(bell.textContent).toBe("99+");
   expect(bell.getAttribute("aria-label")).toBe("通知，100 条未读");
-  await click(bell);
+  await openNotifications(bell);
   expect(fixtures.call).not.toHaveBeenCalled();
   expect(noticeButtons()[0]?.querySelector("strong")?.title).toBe(first.title);
   await click(noticeButtons()[0]!);

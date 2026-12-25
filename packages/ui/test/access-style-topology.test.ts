@@ -61,7 +61,22 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
     ["ui", owners.ui + "index.css"],
     ["workbench", owners.workbench + "shell.css"],
   ] as const) {
-    expect(parts.filter((p) => p.owner === owner).flatMap((p) => importList(p.file))).toEqual(importList(original));
+    const globallyInstalled = parts.filter((p) => p.owner === owner).flatMap((p) => importList(p.file));
+    const canonical = importList(original);
+    if (owner === "ui") {
+      expect(globallyInstalled).toEqual(canonical);
+    } else {
+      // Public shell.css still exposes every stylesheet. The two notification row styles form one
+      // actual feature, in the same order, and no other file may disappear from the real host.
+      const dir = "packages/workbench/src/notifications/";
+      const notification = [dir + "notice-preview.css", dir + "notification-list.css"];
+      const actualOwner = [...read(dir + "NotificationList.tsx").matchAll(/^import "\.\/([^"]+\.css)";/gm)].map(
+        (match) => dir + match[1],
+      );
+      expect(actualOwner).toEqual(notification);
+      expect(canonical.filter((f) => notification.includes(f))).toEqual(notification);
+      expect(globallyInstalled).toEqual(canonical.filter((f) => !notification.includes(f)));
+    }
   }
   const api = JSON.parse(read("packages/workbench-app/package.json")).exports;
   for (const [pkg, name] of [

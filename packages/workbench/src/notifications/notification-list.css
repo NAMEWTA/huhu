@@ -119,19 +119,4 @@
       display: none;
     }
   }
-  @media (prefers-reduced-motion: no-preference) {
-    html:not([data-motion="reduced"]) [data-notification-trigger] > span {
-      animation: shell-state-settle var(--motion-enter) var(--ease-spring-settle);
-    }
-  }
-  @keyframes shell-state-settle {
-    from {
-      opacity: 0.5;
-      transform: scale(0.8);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
 }

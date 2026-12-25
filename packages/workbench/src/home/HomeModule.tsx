@@ -26,7 +26,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { ContributionRegistry, HomeWidgetContribution, ModuleProps } from "../contributions.js";
 import { useCapability, useDiscoveredCapabilities, useEngine } from "../engine-client/react.js";
 import { tHome } from "../i18n/zh-CN.js";
-import { workbenchSourceName } from "../notifications/NotificationList.js";
+import { workbenchSourceName } from "../notifications/notice-source.js";
 import { useWorkbenchTimeZone } from "../settings/WorkbenchTimeZone.js";
 import { BrandMark } from "../shell/BrandMark.js";
 import type { UiState } from "../state/ui-store.js";
