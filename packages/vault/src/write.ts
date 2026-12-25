@@ -44,6 +44,8 @@ export interface WriteOptions {
   expectedVersion?: string | null;
   /** Check a live authorization or equivalent invariant at publication. */
   beforeCommit?: () => void;
+  /** Internal transaction creation: use the existing native no-replace move or fail closed. */
+  exclusiveCreateMove?: true;
 }
 
 /** File birth time also guards against reuse of a previously released inode. */
@@ -403,7 +405,7 @@ export class VaultFiles {
   private *stageWrite(
     rel: string,
     bytes: Buffer,
-    { expectedVersion, beforeCommit }: WriteOptions,
+    { expectedVersion, beforeCommit, exclusiveCreateMove }: WriteOptions,
     check: () => void,
     transaction?: TransactionWrite,
   ): Generator<Promise<unknown>, { version: string }, unknown> {
@@ -511,7 +513,8 @@ export class VaultFiles {
         try {
           check();
           if (create) {
-            if (!publishByMove(stage, target, rel)) {
+            if (exclusiveCreateMove) renameNoReplace(stage, target, rel);
+            else if (!publishByMove(stage, target, rel)) {
               validate();
               try {
                 linkSync(stage, target);

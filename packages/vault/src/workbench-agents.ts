@@ -46,6 +46,27 @@ export function workbenchAgentsEntry(root: string, relative: string): VaultListE
   };
 }
 
+/** Only an explicit local owner creation can acquire writable provenance.
+ * All of the installer's reserved skills subtree stays outside this route. */
+export function assertWorkbenchAgentsOwnedName(relative: string): void {
+  const normalized = normalizeRelPath(relative);
+  const [, partition] = normalized.split("/");
+  if (
+    normalized !== relative ||
+    !inWorkbenchAgents(normalized) ||
+    partition?.normalize("NFKC").toLowerCase() === "skills" ||
+    !texts.has(path.extname(normalized).toLowerCase())
+  )
+    throw errors.permissionDenied("仅可创建个人技能文本");
+}
+
+export function assertWorkbenchAgentsCreatePath(root: string, relative: string) {
+  assertWorkbenchAgentsOwnedName(relative);
+  const parent = checkedWorkbenchAgents(root, path.posix.dirname(relative));
+  if (!parent.info.isDirectory()) throw errors.invalidInput("技能文本的父目录不存在");
+  return { parent: parent.absolute, absolute: path.join(parent.absolute, path.posix.basename(relative)) };
+}
+
 export function workbenchAgentsTextPath(root: string, relative: string): string {
   const { absolute, info } = checkedWorkbenchAgents(root, relative);
   if (!info.isFile() || !texts.has(path.extname(relative).toLowerCase()))

@@ -54,8 +54,8 @@ export const WorkbenchAgentsText = z.strictObject({
   path: z.string(),
   text: z.string(),
   version: z.string(),
-  origin: z.enum(["bundled", "unmanaged", "unknown"]),
-  readOnly: z.literal(true),
+  origin: z.enum(["bundled", "unmanaged", "unknown", "created-local"]),
+  readOnly: z.boolean(),
 });
 export type WorkbenchAgentsText = z.infer<typeof WorkbenchAgentsText>;
 
