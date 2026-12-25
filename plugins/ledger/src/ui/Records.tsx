@@ -1,7 +1,6 @@
 import { LedgerCurrency, ledgerDecimalToMinor, type LedgerRecord } from "@huhu/contracts";
 import {
   DialogPresence,
-  type DialogPresentation,
   Banner,
   useRetainedValue,
   useWorkbenchFeedback,
@@ -18,7 +17,7 @@ import { DataTable } from "@huhu/ui/data-table";
 import { Button } from "@huhu/ui/controls";
 import { host, useCapability, useEngine } from "@huhu/workbench";
 import { CircleAlert, ListFilter, Plus, RotateCcw, X } from "lucide-react";
-import { Fragment, memo, useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { memo, useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import type { Book } from "../shared/books.js";
 import {
@@ -35,6 +34,8 @@ import { useRecordDeletion } from "./record-deletion.js";
 import { LedgerLayout, LedgerNavigationContext } from "./LedgerLayout.js";
 import { LedgerMonth, RecordAmount, ledgerDatePresets, ledgerMonthRange } from "./presentation.js";
 import { FinancialNotes } from "./FinancialNotes.js";
+import { RecordAdvancedFields } from "./RecordAdvancedFields.js";
+import { LinkedRecord } from "./LinkedRecord.js";
 import { RecordActions } from "./RecordActions.js";
 import { useFinancialRecordRoute } from "./financial-record-route.js";
 import { ImportWizard } from "./ImportWizard.js";
@@ -43,7 +44,6 @@ import { RecordFilterPicker } from "./RecordFilterPicker.js";
 import { AttachmentsDialog, RecordEditor, recordKinds } from "./RecordEditor.js";
 import {
   bookVersion,
-  currencies,
   displayMoney,
   downloadFile,
   fieldValue,
@@ -343,14 +343,6 @@ const RecordsList = memo(function RecordsList({
         {accountError ? <Banner tone="danger">{accountError}</Banner> : <Banner tone="blue">正在读取资金账户…</Banner>}
       </LedgerLayout>
     );
-  const currencyOptions = [
-    ...new Set([...currencies, book.defaultCurrency, ...view.accounts.map(({ currency }) => currency)]),
-  ];
-  const optionAccounts = view.accounts.map(({ id, name }) => (
-    <option key={id} value={id}>
-      {name}
-    </option>
-  ));
   const dictionaryOptions = (kind: "category" | "tag", activeOnly = false) =>
     view.dictionary
       .filter((entry) => entry.kind === kind && (!activeOnly || entry.status === "active"))
@@ -401,91 +393,16 @@ const RecordsList = memo(function RecordsList({
     (picked.accountIds?.length ?? 0) +
     (picked.types?.length ?? 0);
   const advancedFields = (
-    <div className="ledger-advanced-fields">
-      <LedgerField label="转入账户">
-        <Select
-          name="toAccountId"
-          value={formValues["toAccountId"] ?? ""}
-          onChange={(event) => changeField("toAccountId", event.currentTarget.value)}
-        >
-          <option value="">全部</option>
-          {optionAccounts}
-        </Select>
-      </LedgerField>
-      <LedgerField label="币种">
-        <Select
-          name="currency"
-          value={formValues["currency"] ?? ""}
-          onChange={(event) => changeField("currency", event.currentTarget.value)}
-        >
-          <option value="">全部</option>
-          {currencyOptions.map((value) => (
-            <option key={value}>{value}</option>
-          ))}
-        </Select>
-      </LedgerField>
-      <LedgerField label="分类">
-        <Select
-          name="categoryId"
-          value={formValues["categoryId"] ?? ""}
-          onChange={(event) => changeField("categoryId", event.currentTarget.value)}
-        >
-          <option value="">全部</option>
-          {dictionaryOptions("category")}
-        </Select>
-      </LedgerField>
-      <LedgerField label="标签">
-        <Select
-          name="tagId"
-          value={formValues["tagId"] ?? ""}
-          onChange={(event) => changeField("tagId", event.currentTarget.value)}
-        >
-          <option value="">全部</option>
-          {dictionaryOptions("tag")}
-        </Select>
-      </LedgerField>
-      <label className="ledger-option">
-        <input
-          type="checkbox"
-          checked={offset === true}
-          disabled={!includeOffset}
-          onChange={(event) => setOffset(event.currentTarget.checked ? true : undefined)}
-        />
-        只看已平账流水
-      </label>
-      <LedgerField label="最小金额">
-        <input
-          name="min"
-          inputMode="decimal"
-          value={formValues["min"] ?? ""}
-          onChange={(event) => changeField("min", event.currentTarget.value)}
-        />
-      </LedgerField>
-      <LedgerField label="最大金额">
-        <input
-          name="max"
-          inputMode="decimal"
-          value={formValues["max"] ?? ""}
-          onChange={(event) => changeField("max", event.currentTarget.value)}
-        />
-      </LedgerField>
-      <LedgerField label="交易对方">
-        <input
-          name="payee"
-          maxLength={500}
-          value={formValues["payee"] ?? ""}
-          onChange={(event) => changeField("payee", event.currentTarget.value)}
-        />
-      </LedgerField>
-      <LedgerField label="备注包含">
-        <input
-          name="memo"
-          maxLength={500}
-          value={formValues["memo"] ?? ""}
-          onChange={(event) => changeField("memo", event.currentTarget.value)}
-        />
-      </LedgerField>
-    </div>
+    <RecordAdvancedFields
+      book={book}
+      view={view}
+      formValues={formValues}
+      changeField={changeField}
+      dictionaryOptions={dictionaryOptions}
+      includeOffset={includeOffset}
+      offset={offset}
+      setOffset={setOffset}
+    />
   );
   function clearFilters() {
     setPicked({});
@@ -983,74 +900,3 @@ const RecordsList = memo(function RecordsList({
     </LedgerLayout>
   );
 });
-
-function LinkedRecord({
-  presentation,
-  book,
-  view,
-  recordId,
-  close,
-}: { book: Book; view: AccountsView; recordId: string; close(): void } & { presentation?: DialogPresentation }) {
-  const result = useCapability<RecordView>("ledger.records.get", { bookId: book.id, recordId });
-  const record = result.data?.record;
-  const account = (id: string) => view.accounts.find((row) => row.id === id)?.name ?? "原账户已缺失";
-  return (
-    <Dialog
-      {...(presentation ?? { open: true })}
-      title="查看流水"
-      error={result.error?.message}
-      onClose={close}
-      actions={<Button onClick={close}>返回流水</Button>}
-    >
-      {result.isPending && <p role="status">正在读取流水…</p>}
-      {result.data && (
-        <div className="hu-stack">
-          <h3>{result.data.title}</h3>
-          <p>
-            <time dateTime={result.data.businessDate}>{result.data.businessDate}</time> ·{" "}
-            <RecordAmount record={result.data.record} />
-          </p>
-          {record && (
-            <dl className="ledger-book-details">
-              <dt>账本</dt>
-              <dd>{book.name}</dd>
-              <dt>{recordKinds[record.type]}</dt>
-              <dd>
-                {record.type === "transfer"
-                  ? account(record.fromAccountId) + " → " + account(record.toAccountId)
-                  : account(record.accountId)}
-              </dd>
-              {record.categoryId && (
-                <>
-                  <dt>分类</dt>
-                  <dd>{view.dictionary.find((item) => item.id === record.categoryId)?.name ?? "原分类已缺失"}</dd>
-                </>
-              )}
-              {record.payee && (
-                <>
-                  <dt>交易对方</dt>
-                  <dd>{record.payee}</dd>
-                </>
-              )}
-              {record.memo && (
-                <>
-                  <dt>备注</dt>
-                  <dd>{record.memo}</dd>
-                </>
-              )}
-              {result.data.attachments.map((item) => (
-                <Fragment key={item.id}>
-                  <dt>凭证</dt>
-                  <dd>
-                    {item.fileName}
-                    {item.missing && "（缺失）"}
-                  </dd>
-                </Fragment>
-              ))}
-            </dl>
-          )}
-        </div>
-      )}
-    </Dialog>
-  );
-}
