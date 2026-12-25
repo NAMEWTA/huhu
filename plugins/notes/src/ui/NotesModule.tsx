@@ -30,7 +30,7 @@ import {
   useQueryClient,
   type ModuleProps,
 } from "@huhu/workbench";
-import { FileText, Folder, PanelRight, Plus } from "lucide-react";
+import { FileText, Folder, Plus } from "lucide-react";
 import {
   lazy,
   Suspense,
@@ -68,9 +68,13 @@ import {
   useNotesExplorerSearch,
 } from "./NotesModuleExplorer.js";
 import { docNameOf } from "./comments/commentAdapter.js";
-import type { InspectorTab } from "./NoteInspector.js";
-import { inspectorViewAssets } from "./knowledge-view-assets.js";
 import { useNotesSecondaryViews } from "./useNotesSecondaryViews.js";
+import {
+  renderNotesInspector,
+  useNotesInspector,
+  useNotesInspectorComments,
+  useNotesInspectorHeadings,
+} from "./NotesModuleInspector.js";
 import { ArchivesHome } from "./archives/ArchivesHome.js";
 import { ArchiveBrowser } from "./archives/ArchiveBrowser.js";
 import { ArchiveRecordView } from "./archives/ArchiveRecordView.js";
@@ -236,22 +240,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     );
     parkedDocument.current = { session, locale, checkpoint };
   }, [active, locale, selected, vaultId]);
-  const [inspector, commitInspector] = useState(false);
-  const [visitedInspector, setVisitedInspector] = useState(false);
-  const setInspector = (open: boolean, onReady?: () => void) => {
-    inspectorIntent.run(open ? inspectorViewAssets : null, () => {
-      if (open) setVisitedInspector(true);
-      commitInspector(open);
-      onReady?.();
-    });
-  };
-  const inspectorId = useId();
-  const inspectorTrigger = useRef<HTMLElement | null>(null);
-  const closeInspector = () => {
-    setInspector(false);
-    inspectorTrigger.current?.focus();
-  };
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("outline");
+  const inspectorOwner = useNotesInspector(inspectorIntent);
+  const { inspector, setInspector, inspectorTab, setInspectorTab, inspectorId, toggleInspector, attachmentInspector } =
+    inspectorOwner;
   const [docText, setDocText] = useState("");
   const settings = useCapability<Settings>("settings.get", {});
   const calendarClock = useDailyClock(section === "daily");
@@ -312,45 +303,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     return flushed;
   };
 
-  /** 工具栏“添加批注”：触发 OK 的选区入口（选区 / 取消 / 上下文冻结都在编辑器里；引用文字在已保存文本上由引擎解析）。 */
-  const addComment = () => {
-    setInspector(true);
-    setInspectorTab("comments");
-    void import("@huhu/editor/rich").then((m) => m.startComment());
-  };
-  // 发布或从正文打开批注时，显示详情栏的批注页。
-  useEffect(() => {
-    let off: (() => void) | null = null;
-    let live = true;
-    void import("@huhu/editor/rich").then((m) => {
-      if (!live) return;
-      const showComments = () => {
-        setInspector(true);
-        setInspectorTab("comments");
-      };
-      const stopPosted = m.onCommentPosted(showComments);
-      const stopOpened = m.onCommentThreadOpened(showComments);
-      off = () => {
-        stopPosted();
-        stopOpened();
-      };
-    });
-    return () => {
-      live = false;
-      off?.();
-    };
-  }, []);
-  const commentsVisible = inspector && inspectorTab === "comments";
-  useEffect(() => {
-    if (commentsVisible) return;
-    let live = true;
-    void import("@huhu/editor/rich").then((m) => {
-      if (live) m.dismissOpenCommentThread();
-    });
-    return () => {
-      live = false;
-    };
-  }, [commentsVisible]);
+  const addComment = useNotesInspectorComments(inspectorOwner);
   const flushForComments = (): Promise<boolean> => (flushRef.current ? flushRef.current() : Promise.resolve(true));
   const [hasSourceSelection, setHasSourceSelection] = useState(false);
   useEffect(() => {
@@ -367,10 +320,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     (tab.view === "viewer" || (hasProtectedSegment(tab.path) && !isKnowledgeWikiPath(tab.path)));
   const inspectorActive = active && paneActive && knowledgeView === "files" && tab?.kind === "file" && !restrictedFile;
   const outlineVisible = inspector && inspectorActive && inspectorTab === "outline";
-  const headings = useMemo(
-    () => (outlineVisible ? (editorPort?.getOutline(docText) ?? []) : []),
-    [docText, editorPort, outlineVisible],
-  );
+  const headings = useNotesInspectorHeadings(editorPort, docText, outlineVisible);
   const selectedFile =
     tab?.kind === "file" && !restrictedFile ? (fileRefs.find((f) => f.path === tab.path) ?? null) : null;
   const documentCanRead =
@@ -633,67 +583,12 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const toggleInspector = (trigger: HTMLButtonElement) => {
-    inspectorTrigger.current = trigger;
-    if (inspector || inspectorIntent.pending()) {
-      closeInspector();
-      return;
-    }
-    setInspector(true, () => {
-      requestAnimationFrame(() =>
-        document
-          .getElementById(inspectorId)
-          ?.querySelector<HTMLButtonElement>('[data-testid="note-inspector-close"]')
-          ?.focus(),
-      );
-    });
-  };
-  const attachmentInspector = (
-    <Button
-      icon={PanelRight}
-      title={n.inspector}
-      aria-label={n.inspector}
-      aria-expanded={inspector}
-      aria-controls={inspector ? inspectorId : undefined}
-      onClick={(event) => {
-        if (!inspector) setInspectorTab("sources");
-        toggleInspector(event.currentTarget);
-      }}
-    >
-      <span className="notes-file-action-label">{n.inspector}</span>
-    </Button>
-  );
-  const NoteInspector = inspectorViewAssets.peek()?.NoteInspector;
   const availableViews = secondaryViews.availableViews();
   const secondaryStatus = secondaryViews.renderStatus(onNavigate);
-  const detail =
-    NoteInspector && visitedInspector && selected && tab?.kind === "file" && !restrictedFile ? (
-      <NoteInspector
-        id={inspectorId}
-        path={selected}
-        open={inspector}
-        active={inspectorActive}
-        headings={headings}
-        tab={inspectorTab}
-        onTab={setInspectorTab}
-        notePaths={(every.data ?? []).map((x) => x.path)}
-        flush={flushForComments}
-        historyGeneration={historyGeneration}
-        getHistoryFocus={() => (inspectorActive ? (editorPort?.comparisonFocusTarget?.() ?? null) : null)}
-        getHistoryBuffer={() => documentSessions.get(vaultId, selected)}
-        readOnly={vault.data?.readOnly !== false}
-        onClose={closeInspector}
-        onOpen={openLinked}
-        onJump={(line) => editorPort?.gotoLine(line)}
-        onOpenHistory={(entryId) =>
-          onNavigate?.(
-            "versioning",
-            entryId ? ["history", "revision", entryId, selected].join("/") : "history/file/" + selected,
-          )
-        }
-        {...(onNavigate ? { onNavigate } : {})}
-      />
-    ) : null;
+  const detail = renderNotesInspector(inspectorOwner, {
+    selected, tab, restrictedFile, inspectorActive, headings, every, flushForComments, historyGeneration,
+    editorPort, vaultId, vault, openLinked, onNavigate,
+  });
   const explorer = renderNotesExplorer(explorerFilters, explorerLists, explorerSearch, navigation, {
     dispatch,
     beforeMutate: (paths) => documentSessions.flushPaths(vaultId, paths),
