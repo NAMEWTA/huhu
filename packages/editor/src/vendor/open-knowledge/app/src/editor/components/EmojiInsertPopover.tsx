@@ -1,7 +1,7 @@
 import { useLingui } from '@lingui/react/macro';
 import type { Editor } from '@tiptap/react';
-import { type RefObject, useEffect, useState } from 'react';
-import { FrimousseEmojiPicker } from '@/components/emoji-picker';
+import { type RefObject, useEffect, useLayoutEffect, useState } from 'react';
+import { DeferredEmojiPicker } from '@/components/emoji-picker-demand';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import {
   EMOJI_PICKER_OPEN_EVENT,
@@ -50,8 +50,16 @@ export function EmojiInsertPopover({ scope }: { scope?: RefObject<HTMLElement | 
   }, [scope]);
 
   const openEditor = state?.editor ?? null;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!openEditor) return;
+    if (
+      openEditor.isDestroyed ||
+      !openEditor.isEditable ||
+      (scope && !scope.current?.contains(openEditor.view.dom))
+    ) {
+      setState((current) => (current?.editor === openEditor ? null : current));
+      return;
+    }
     function reposition(): void {
       const editor = openEditor as Editor;
       const coords = caretCoords(editor);
@@ -60,15 +68,20 @@ export function EmojiInsertPopover({ scope }: { scope?: RefObject<HTMLElement | 
         return coords ? { ...current, ...coords } : null;
       });
     }
+    function destroyed(): void {
+      setState((current) => (current?.editor === openEditor ? null : current));
+    }
+    openEditor.on('destroy', destroyed);
     document.addEventListener('scroll', reposition, { capture: true, passive: true });
     window.addEventListener('resize', reposition);
     return () => {
+      openEditor.off('destroy', destroyed);
       document.removeEventListener('scroll', reposition, { capture: true });
       window.removeEventListener('resize', reposition);
     };
-  }, [openEditor]);
+  }, [openEditor, scope]);
 
-  if (!state) return null;
+  if (!state || state.editor.isDestroyed || !state.editor.isEditable) return null;
 
   function close(refocus: boolean): void {
     if (!state) return;
@@ -101,12 +114,15 @@ export function EmojiInsertPopover({ scope }: { scope?: RefObject<HTMLElement | 
         onEscapeKeyDown={() => close(true)}
         onInteractOutside={() => close(false)}
       >
-        <FrimousseEmojiPicker
+        <DeferredEmojiPicker
           onSelect={(emoji) => {
             const editor = state.editor;
             setState(null);
+            if (editor.isDestroyed || !editor.isEditable) return;
+            if (scope && !scope.current?.contains(editor.view.dom)) return;
             insertEmojiAtCaret(editor, emoji);
           }}
+          onCancel={() => close(true)}
         />
       </PopoverContent>
     </Popover>
