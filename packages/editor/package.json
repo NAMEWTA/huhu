@@ -26,7 +26,7 @@
     }
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.vendor.json && node build/check-host-types.mjs",
+    "typecheck": "node --test build/typecheck-projects.test.mjs && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.vendor.json && node build/check-host-types.mjs",
     "build:harness": "vite build -c vite.harness.config.ts",
     "test:vendor": "vitest run -c vitest.vendor.config.ts"
   },
