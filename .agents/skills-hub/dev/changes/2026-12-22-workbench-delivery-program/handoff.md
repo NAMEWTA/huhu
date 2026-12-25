@@ -566,3 +566,7 @@ A22 MCP 原读取重挂：已在独立开发整合 0727ca77 保全旧32/34、新
 - [A12 #572](evidence/ci-572/product-and-qualification.json)：测试先行旧负例在原第53/53/98行实际失败，新源码9个完整普通文件共43/43、零跳过/未处理异常。两文件联合格式检查非零，未运行后续类型与10k/2k性能。旧结果不替代新计时。
 - [B13 #573](evidence/ci-573/product-and-qualification.json)：原锁格式、TS 5.9.3语法树等价、lint及6＋8个解析控制完成。真实源文件83,451字节固化为同一 Git blob，旧 e212521f 与新 fe0c94cc 仅相差原 time-arc 样式。原生、截图、全票仍未签。
 - [HomeCLI/Vault #574](evidence/ci-574/product-and-qualification.json)：旧84注册只选择1个原失败入口，83个未选择；选中任务前实际发出一次自动准备写入，之后零写。新 HomeCLI 83/84、Vault 6/6，两个类型 owner 与 lint 通过，格式未过。已按测试先行另存8db432f7，保留原84项并加3项；不能将其算入本轮通过数。
+
+## 2026-12-26 · A23 原严格根编译首次零诊断，完整命令推进到第四补充项目
+
+[#575 原始分界](evidence/ci-575/strict-root-and-stock-typecheck.json)：59cc836d 在同锁 TS 5.9.3、4 GiB、无新增编译参数下 33.14 秒退出 0，原七条诊断归零。真正执行整仓 pnpm typecheck 后，三条匿名 vendor 命令已结束；21 个补充项目中的根、Automations engine/UI 已结束，第四个 HomeCLI engine 退出 2，518 条诊断全部在四个独立 CJS helper（Pi 147、Codex 135、AGY 119、Claude 117），无堆耗尽证据，后续项目及最终工作区整体未运行。三个独立运行组的 8＋1＋1 个真实用例全部 passed、零跳过和未处理错误；其中 editor-lint 组即使进程返回 0，原专用结构报告仍判 incomplete，不将其改记为组资格通过。开发线/同 SHA 全票与发行未动。
