@@ -47,7 +47,7 @@ function useImageSource(
       .then((r) => {
         if (!alive || (isCurrent && !isCurrent())) return;
         const src = `data:${IMAGE_MIME[ext] ?? "application/octet-stream"};base64,${r.base64}`;
-        rememberImage(engine.vaultId, path, size, mtimeMs, src);
+        rememberImage(engine, path, size, mtimeMs, src);
         setState({ key, src });
       })
       .catch((e: unknown) => {
@@ -64,7 +64,7 @@ function useImageSource(
       ? current.src
       : undefined
     : attempt === 0 && !isCurrent
-      ? recallImage(engine.vaultId, path, size, mtimeMs)
+      ? recallImage(engine, path, size, mtimeMs)
       : undefined;
   return { src, error: current && "error" in current ? current.error : undefined };
 }
