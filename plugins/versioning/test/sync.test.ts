@@ -349,6 +349,79 @@ test("拉取不改变任务图的提交，允许保留本地未提交的任务�
   expect(readFileSync(path.join(b.root, "Notes/remote.md"), "utf8")).toBe("远端笔记");
 });
 
+test("另一设备合法更新任务图时，保留本机未提交任务正文并拒绝覆盖，用户结算后可重新拉取", async () => {
+  const { a, b, remote } = await twoVaults(true);
+  const first = ".huhu/tasks/items/A.md";
+  const second = ".huhu/tasks/items/B.md";
+  const initialFirst = taskMarkdown("task-a");
+  const initialSecond = taskMarkdown("task-b");
+  put(a.root, first, initialFirst);
+  put(a.root, second, initialSecond);
+  await a.sync.run("sync");
+  await b.sync.run("pull");
+  const remoteText = initialFirst.replace("正文", "另一设备任务正文");
+  put(a.root, first, remoteText);
+  await a.sync.run("sync");
+  const remoteHead = git(remote, "rev-parse", "main").trim();
+  const unsaved = initialSecond.replace("正文", "本机未提交任务正文");
+  put(b.root, second, unsaved);
+  const head = git(b.root, "rev-parse", "HEAD").trim();
+  const staged = git(b.root, "ls-files", "--stage");
+  const refs = git(remote, "show-ref");
+
+  await expect(b.sync.run("pull")).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    message: expect.stringContaining("本地任务图有尚未提交的改动"),
+  });
+  expect(git(b.root, "rev-parse", "HEAD").trim()).toBe(head);
+  expect(git(b.root, "ls-files", "--stage")).toBe(staged);
+  expect(readFileSync(path.join(b.root, first), "utf8")).toBe(initialFirst);
+  expect(readFileSync(path.join(b.root, second), "utf8")).toBe(unsaved);
+  expect(existsSync(path.join(b.root, ".git", "MERGE_HEAD"))).toBe(false);
+  expect(await b.sync.conflicts()).toBeNull();
+  expect(git(remote, "show-ref")).toBe(refs);
+
+  // The synthetic user explicitly settles the local edit before retrying.
+  put(b.root, second, initialSecond);
+  await expect(b.sync.run("pull")).resolves.toMatchObject({ pulled: true, pushed: false, committed: false });
+  expect(git(b.root, "rev-parse", "HEAD").trim()).toBe(remoteHead);
+  expect(readFileSync(path.join(b.root, first), "utf8")).toBe(remoteText);
+  expect(readFileSync(path.join(b.root, second), "utf8")).toBe(initialSecond);
+  expect(git(remote, "show-ref")).toBe(refs);
+});
+
+test("真实普通快进因本地未提交正文被拒绝，保留旧HEAD和暂存内容，结算后再拉取原目标", async () => {
+  const { a, b, remote } = await twoVaults();
+  const file = "ordinary-merge.md";
+  put(a.root, file, "已确认共同正文\n");
+  await a.sync.run("sync");
+  await b.sync.run("pull");
+  put(a.root, file, "远端新正文\n");
+  await a.sync.run("sync");
+  const remoteHead = git(remote, "rev-parse", "main").trim();
+  const refs = git(remote, "show-ref");
+  put(b.root, file, "本机尚未提交的编辑\n");
+  put(b.root, "ordinary-untracked.md", "本机未跟踪文件\n");
+  const head = git(b.root, "rev-parse", "HEAD").trim();
+  const staged = git(b.root, "ls-files", "--stage");
+
+  await expect(b.sync.run("pull")).rejects.toMatchObject({ code: "INTERNAL", retryable: false });
+  expect(git(b.root, "rev-parse", "HEAD").trim()).toBe(head);
+  expect(git(b.root, "ls-files", "--stage")).toBe(staged);
+  expect(readFileSync(path.join(b.root, file), "utf8")).toBe("本机尚未提交的编辑\n");
+  expect(readFileSync(path.join(b.root, "ordinary-untracked.md"), "utf8")).toBe("本机未跟踪文件\n");
+  expect(existsSync(path.join(b.root, ".git", "MERGE_HEAD"))).toBe(false);
+  expect(await b.sync.conflicts()).toBeNull();
+  expect(git(remote, "show-ref")).toBe(refs);
+
+  put(b.root, file, "已确认共同正文\n");
+  await expect(b.sync.run("pull")).resolves.toMatchObject({ pulled: true, pushed: false, committed: false });
+  expect(git(b.root, "rev-parse", "HEAD").trim()).toBe(remoteHead);
+  expect(readFileSync(path.join(b.root, file), "utf8")).toBe("远端新正文\n");
+  expect(readFileSync(path.join(b.root, "ordinary-untracked.md"), "utf8")).toBe("本机未跟踪文件\n");
+  expect(git(remote, "show-ref")).toBe(refs);
+});
+
 describe("纳入范围（ACC-VS-06）", () => {
   test("同步只携带主机配置和密文，不携带本地目录中的任意文件", async () => {
     const { a, b } = await twoVaults();
