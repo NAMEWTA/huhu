@@ -177,3 +177,49 @@ test('a rejected chunk can really retry; cancel, focus change, identity change a
   });
   expect(screen.queryByText('apply untouched')).toBeNull();
 });
+
+test.each(['retry', 'cancel'] as const)(
+  'the failed preview exposes the %s command through the shared button and restores opening focus',
+  async (action) => {
+    const first = deferred<typeof Probe>();
+    const load = vi.fn().mockImplementationOnce(() => first.promise).mockResolvedValueOnce(Probe);
+    const View = createDeferredCodePreviewEditModal(load);
+    const props = fields('owned');
+    const submit = vi.fn();
+    const tree = (open: boolean) => (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        <button type="button">edit preview</button>
+        <View {...props} open={open} />
+      </form>
+    );
+    const result = render(tree(false));
+    const trigger = screen.getByRole('button', { name: 'edit preview' });
+    trigger.focus();
+    result.rerender(tree(true));
+    await act(async () => first.reject(new Error('unavailable')));
+    const command = screen.getByRole('button', { name: labels[action] });
+    expect(screen.getByRole('alert').contains(command)).toBe(true);
+    expect(command.classList.contains('hu-btn')).toBe(true);
+    expect(command.getAttribute('type')).toBe('button');
+    command.focus();
+    fireEvent.click(command);
+    await act(async () => {});
+    expect(document.activeElement).toBe(trigger);
+    expect(submit).not.toHaveBeenCalled();
+    expect(props.onSave).not.toHaveBeenCalled();
+    if (action === 'retry') {
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('button', { name: 'apply owned' })).toBeTruthy();
+      expect(props.onOpenChange).not.toHaveBeenCalled();
+    } else {
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(props.onOpenChange.mock.calls).toEqual([[false]]);
+      expect(screen.queryByRole('button', { name: 'apply owned' })).toBeNull();
+    }
+  },
+);
