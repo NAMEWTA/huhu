@@ -176,6 +176,23 @@
     text-decoration: underline;
   }
 }
+/* Read/unread navigation is visually distinct from the ordinary compact navigation row. */
+.hu-control-content[data-content-variant="navigation"][data-content-read] {
+  padding: 11px 12px;
+  gap: var(--space-3);
+  border-radius: 15px;
+  color: var(--muted);
+}
+.hu-control-content[data-content-variant="navigation"][data-content-read="unread"] {
+  color: var(--text);
+}
+.hu-control-content[data-content-variant="navigation"][data-content-read]:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--hover);
+  outline-offset: -2px;
+}
+.hu-control-content[data-content-variant="navigation"][data-content-read]:active:not(:disabled) {
+  background: var(--pressed);
+}
 .hu-control-content:disabled {
   cursor: default;
   opacity: 0.6;

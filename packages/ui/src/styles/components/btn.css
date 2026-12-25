@@ -362,6 +362,28 @@
   min-block-size: var(--control-hit-size);
 }
 
+/* Compact footer actions let labels survive narrow viewports while retaining busy feedback. */
+.hu-btn:is([data-button-layout="footer-action"], [data-button-layout="footer-link"]) {
+  padding-inline: var(--space-2);
+  gap: 5px;
+}
+.hu-btn[data-button-layout="footer-action"] {
+  color: var(--text);
+}
+.hu-btn[data-button-layout="footer-link"] {
+  color: var(--accent-text);
+  font-weight: var(--strong-weight);
+}
+@media (max-width: 400px) {
+  .hu-btn:is([data-button-layout="footer-action"], [data-button-layout="footer-link"]) {
+    padding-inline: 5px;
+  }
+  .hu-btn:is([data-button-layout="footer-action"], [data-button-layout="footer-link"]):not([aria-busy="true"])
+    > .hu-control-icon {
+    display: none;
+  }
+}
+
 /* Disabled appearance wins over the layout variants and generic native button opacity.
    Keep selection semantics in aria attributes, never dim all pixels (including text). */
 :root :is(.hu-btn, .hu-icon-btn):is(:disabled, [aria-disabled="true"]) {

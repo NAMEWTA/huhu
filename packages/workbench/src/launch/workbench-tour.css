@@ -16,10 +16,6 @@
   .shell-tour-pager::-webkit-scrollbar {
     display: none;
   }
-  .shell-tour-pager:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
   .shell-tour-page {
     flex: 0 0 100%;
     min-width: 0;

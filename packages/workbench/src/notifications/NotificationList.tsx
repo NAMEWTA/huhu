@@ -62,6 +62,7 @@ export function NotificationList({
       <div className="shell-notice-row">
         <ContentButton
           variant="navigation"
+          readState={island ? (notice.read ? "read" : "unread") : undefined}
           data-read={notice.read}
           data-testid="notice-item"
           aria-description={notice.read ? "已读" : "未读"}

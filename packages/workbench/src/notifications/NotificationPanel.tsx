@@ -117,6 +117,7 @@ export function NotificationPanel({
         <div className="shell-notice-actions">
           <Button
             variant="ghost"
+            layout="footer-action"
             icon={CheckCheck}
             disabled={!unread || list.isError || clearing}
             onClick={() => markRead("all")}
@@ -125,6 +126,7 @@ export function NotificationPanel({
           </Button>
           <Button
             variant="ghost"
+            layout="footer-action"
             icon={Trash2}
             disabled={!hasRead || list.isError}
             loading={clearing || leaving.length > 0}
@@ -133,18 +135,21 @@ export function NotificationPanel({
             {t.notifications.clearRead}
           </Button>
           {onOpenCenter && (
-            <Button
-              variant="ghost"
-              data-testid="notice-open-health"
-              data-notice-center=""
-              aria-label="通知中心，打开健康中心通知"
-              onClick={() => {
-                setOpen(false);
-                onOpenCenter();
-              }}
-            >
-              通知中心 <ChevronRight size={14} aria-hidden />
-            </Button>
+            <div className="shell-notice-center-slot">
+              <Button
+                variant="ghost"
+                layout="footer-link"
+                data-testid="notice-open-health"
+                data-notice-center=""
+                aria-label="通知中心，打开健康中心通知"
+                onClick={() => {
+                  setOpen(false);
+                  onOpenCenter();
+                }}
+              >
+                通知中心 <ChevronRight size={14} aria-hidden />
+              </Button>
+            </div>
           )}
         </div>
       }
