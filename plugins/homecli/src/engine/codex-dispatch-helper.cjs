@@ -1041,6 +1041,7 @@ function historyInvocation(command, argv, env, platform = process.platform) {
 
 /** @param {string | undefined} file */
 async function openHistory(file) {
+  if (file === undefined) throw new Error("native history launch unavailable");
   /** @type {import("./codex-history-types.cjs").HistoryLaunchConfig} */
   const config = JSON.parse(readFileSync(file, "utf8"));
   const directory = path.dirname(file);
@@ -1087,22 +1088,23 @@ async function openHistory(file) {
   delete env.ELECTRON_RUN_AS_NODE;
   // Reject invalid TUI arguments before sending any fork request.
   historyInvocation(config.command, config.argv, env);
-  /**
-   * @param {string[]} args
-   * @param {["pipe", "pipe", "ignore"] | "inherit"} stdio
-   */
-  const spawnCodex = (args, stdio) => {
+  /** @param {string[]} args */
+  const historyLaunch = (args) => {
     const launch = historyInvocation(config.command, args, env);
-    return spawn(launch.command, launch.argv, {
-      cwd: config.cwd,
-      env: launch.env,
-      windowsHide: true,
-      windowsVerbatimArguments: launch.windowsVerbatimArguments,
-      stdio,
-    });
+    return {
+      command: launch.command,
+      argv: launch.argv,
+      options: {
+        cwd: config.cwd,
+        env: launch.env,
+        windowsHide: true,
+        windowsVerbatimArguments: launch.windowsVerbatimArguments,
+      },
+    };
   };
   writeFileSync(path.join(directory, "helper-started"), "", { flag: "wx", mode: 0o600, flush: true });
-  const app = spawnCodex(["app-server", "--listen", "stdio://"], ["pipe", "pipe", "ignore"]);
+  const appLaunch = historyLaunch(["app-server", "--listen", "stdio://"]);
+  const app = spawn(appLaunch.command, appLaunch.argv, { ...appLaunch.options, stdio: ["pipe", "pipe", "ignore"] });
   const output = createInterface({ input: app.stdout });
   /** @type {Map<number, import("./codex-history-types.cjs").PendingHistoryRequest>} */
   const pending = new Map();
@@ -1132,11 +1134,13 @@ async function openHistory(file) {
     } catch {
       return;
     }
-    if (!response || typeof response !== "object") return;
-    const request = pending.get(response.id);
-    if (!request || response.method) return;
-    pending.delete(response.id);
-    if (response.error || !response.result) request.reject(new Error("Codex rejected the history request"));
+    if (!response || typeof response !== "object" || !("id" in response) || typeof response.id !== "number") return;
+    const responseId = response.id;
+    const request = pending.get(responseId);
+    if (!request || ("method" in response && response.method)) return;
+    pending.delete(responseId);
+    if (("error" in response && response.error) || !("result" in response) || !response.result)
+      request.reject(new Error("Codex rejected the history request"));
     else request.resolve(response.result);
   });
   /** @param {unknown} message */
@@ -1153,6 +1157,12 @@ async function openHistory(file) {
       pending.set(id, { resolve, reject });
       send({ id, method, params });
     });
+  /** @param {unknown} result */
+  const historyThread = (result) => {
+    if (!result || typeof result !== "object" || !("thread" in result)) return undefined;
+    const thread = result.thread;
+    return thread && typeof thread === "object" ? thread : undefined;
+  };
   const timeout = setTimeout(() => stop(new Error("Codex did not confirm the history request")), 15_000);
   let id = config.nativeId;
   let rollout = config.file;
@@ -1162,29 +1172,42 @@ async function openHistory(file) {
       capabilities: { experimentalApi: true },
     });
     send({ method: "initialized", params: {} });
-    const { thread: source } = await request("thread/read", { threadId: config.nativeId, includeTurns: false });
+    const source = historyThread(await request("thread/read", { threadId: config.nativeId, includeTurns: false }));
     if (
-      source?.id?.toLowerCase() !== config.nativeId.toLowerCase() ||
+      !source ||
+      !("id" in source) ||
+      typeof source.id !== "string" ||
+      source.id.toLowerCase() !== config.nativeId.toLowerCase() ||
+      !("path" in source) ||
       !sameFile(source.path, config.file) ||
+      !("cwd" in source) ||
       !sameFile(source.cwd, config.cwd)
     )
       throw new Error("Codex resolved a different history source");
     sourceUnchanged();
     if (config.mode === "fork") {
-      const { thread } = await request("thread/fork", {
+      const thread = historyThread(await request("thread/fork", {
         threadId: config.nativeId,
         path: config.file,
         cwd: config.cwd,
         ephemeral: false,
         excludeTurns: true,
         deferGoalContinuation: true,
-      });
+      }));
       if (
-        !uuid.test(thread?.id) ||
+        !thread ||
+        !("id" in thread) ||
+        typeof thread.id !== "string" ||
+        !uuid.test(thread.id) ||
         thread.id.toLowerCase() === config.nativeId.toLowerCase() ||
-        thread.forkedFromId?.toLowerCase() !== config.nativeId.toLowerCase() ||
+        !("forkedFromId" in thread) ||
+        typeof thread.forkedFromId !== "string" ||
+        thread.forkedFromId.toLowerCase() !== config.nativeId.toLowerCase() ||
+        !("cwd" in thread) ||
         !sameFile(thread.cwd, config.cwd) ||
-        !path.isAbsolute(thread.path ?? "")
+        !("path" in thread) ||
+        typeof thread.path !== "string" ||
+        !path.isAbsolute(thread.path)
       )
         throw new Error("Codex did not confirm an independent fork");
       const child = realpathSync(thread.path);
@@ -1227,11 +1250,14 @@ async function openHistory(file) {
   writeFileSync(receipt + ".tmp", JSON.stringify({ data, mac }), { flag: "wx", mode: 0o600, flush: true });
   renameSync(receipt + ".tmp", receipt);
   if (!commandUnchanged()) throw new Error("Codex entry point changed before interactive launch");
-  const terminal = spawnCodex(["resume", id, ...config.argv.slice(2)], "inherit");
-  process.exitCode = await new Promise((resolve, reject) => {
+  const terminalLaunch = historyLaunch(["resume", id, ...config.argv.slice(2)]);
+  const terminal = spawn(terminalLaunch.command, terminalLaunch.argv, { ...terminalLaunch.options, stdio: "inherit" });
+  /** @type {Promise<number>} */
+  const terminalExit = new Promise((resolve, reject) => {
     terminal.once("error", reject);
     terminal.once("exit", (code) => resolve(code ?? 1));
   });
+  process.exitCode = await terminalExit;
 }
 
 module.exports = { createNativeAnswerOutputReader, historyInvocation };
