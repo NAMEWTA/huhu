@@ -998,6 +998,32 @@ test("宽屏关闭时在移除详情前归还原行焦点", async () => {
   expect(document.activeElement).toBe(row);
 });
 
+test("wide detail focus return cannot reclaim the old row when a newer detail is open", async () => {
+  fixture.tasks = [makeTask("return-old"), makeTask("return-new")];
+  render();
+  const origin = row("return-old").querySelector<HTMLButtonElement>('[data-testid="task-open"]')!;
+  origin.focus();
+  await click(origin);
+  await settle();
+  const frames: FrameRequestCallback[] = [];
+  const schedule = vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((frame) => frames.push(frame));
+  const scroll = vi.fn();
+  Object.defineProperty(origin, "scrollIntoView", { configurable: true, value: scroll });
+  try {
+    act(() => get("detail-close").click());
+    expect(frames.length).toBeGreaterThan(0);
+    act(() => requestOpenTask("return-new"));
+    const target = get<HTMLInputElement>("detail-title");
+    target.focus();
+    act(() => frames.splice(0).forEach((frame) => frame(0)));
+    expect(get("task-detail").dataset["detailTaskId"]).toBe("return-new");
+    expect(document.activeElement).toBe(target);
+    expect(scroll).not.toHaveBeenCalled();
+  } finally {
+    schedule.mockRestore();
+  }
+});
+
 test("窄容器进入详情后返回，焦点回到列表里的任务标题", async () => {
   fixture.width = 600;
   fixture.tasks = [makeTask("a", { title: "甲" }), makeTask("b", { title: "乙" })];
