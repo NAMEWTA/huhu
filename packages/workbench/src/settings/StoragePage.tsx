@@ -65,6 +65,7 @@ interface ManagedFile {
   size: number;
   mtimeMs: number;
 }
+type PackageRun = { operation: PackageTransferOperation; controller: AbortController };
 type StorageTab = "files" | "index" | "export" | "rules";
 const DOMAIN_NAMES: Record<string, string> = {
   notes: "笔记",
@@ -106,7 +107,7 @@ export function StoragePage() {
     !discovered.isError && discovered.data?.some((entry) => entry.name === "vault.packageProgress") === true;
   const [packageOperation, setPackageOperation] = useState<PackageTransferOperation>();
   const pkgProgress = usePackageTransferProgress(engine, progressSupported, packageOperation);
-  const packageRun = useRef<{ operation: PackageTransferOperation; controller: AbortController } | null>(null);
+  const packageRun = useRef<PackageRun | null>(null);
   const mounted = useRef(true);
   const viewEngine = useRef(engine);
   viewEngine.current = engine;
@@ -225,9 +226,9 @@ export function StoragePage() {
     setPackageOperation(operation);
     return run;
   }
-  const currentPackage = (run: NonNullable<typeof packageRun.current>) =>
+  const currentPackage = (run: PackageRun) =>
     mounted.current && viewEngine.current === engine && packageRun.current === run;
-  function finishPackage(run: NonNullable<typeof packageRun.current>) {
+  function finishPackage(run: PackageRun) {
     if (!currentPackage(run)) return;
     packageRun.current = null;
     setPackageOperation(undefined);
@@ -239,7 +240,7 @@ export function StoragePage() {
     run.controller.abort();
     setPackageOperation(undefined);
   }
-  function packageFailure(e: unknown, run: NonNullable<typeof packageRun.current>, testid: string) {
+  function packageFailure(e: unknown, run: PackageRun, testid: string) {
     if (!currentPackage(run)) return;
     const unknown = e instanceof CapabilityError && e.details?.["outcome"] === "unknown";
     const message = e instanceof Error ? e.message : String(e);
@@ -259,7 +260,7 @@ export function StoragePage() {
     setBusy("export");
     setMsg(null);
     setExported(null);
-    let run: NonNullable<typeof packageRun.current> | undefined;
+    let run: PackageRun | undefined;
     try {
       const dest = await h.pickSavePath(`HUHU-${new Date().toISOString().slice(0, 10)}.zip`);
       if (!dest || !mounted.current || viewEngine.current !== engine) return;
