@@ -1,14 +1,15 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { build } from "vite";
+import { build, normalizePath } from "vite";
 
 const consumer = "plugins/notes/src/ui/explorer/ResourceTree.tsx";
 
 // Use the renderer's Vite linker on the actual consuming component, package exports maps,
 // and the complete chains of public re-exports. Unrelated implementation imports stay external;
 // no export is stubbed and no renderer, browser, vault, or output directory is created.
-export async function linkResourceTree(root) {
+export async function linkResourceTree(checkout) {
+  const root = realpathSync.native(checkout);
   const input = path.join(root, consumer);
   const owners = new Map(
     ["ui", "workbench"].map((name) => {
@@ -42,7 +43,12 @@ export async function linkResourceTree(root) {
     envFile: false,
     publicDir: false,
     logLevel: "silent",
-    resolve: { alias: [...owners].map(([name, replacement]) => ({ find: new RegExp("^" + name + "$"), replacement })) },
+    resolve: {
+      alias: [...owners].map(([name, replacement]) => ({
+        find: new RegExp("^" + name + "$"),
+        replacement: normalizePath(replacement),
+      })),
+    },
     build: {
       lib: { entry: input, formats: ["es"], fileName: "notes-tree-link" },
       write: false,
@@ -52,7 +58,7 @@ export async function linkResourceTree(root) {
         treeshake: false,
         external(id, importer, resolved) {
           if (!importer || resolved || path.isAbsolute(id)) return false;
-          if (importer === input) return !owners.has(id);
+          if (normalize(importer) === consumer) return !owners.has(id);
           if (!id.startsWith(".")) return true;
           return !reexports(importer).has(id);
         },
@@ -63,7 +69,11 @@ export async function linkResourceTree(root) {
   const chunks = outputs.flatMap((output) => output.output).filter((item) => item.type === "chunk");
   return {
     entry: chunks.some(
-      (chunk) => chunk.isEntry && chunk.facadeModuleId === input && chunk.exports.includes("ResourceTree"),
+      (chunk) =>
+        chunk.isEntry &&
+        chunk.facadeModuleId !== null &&
+        normalize(chunk.facadeModuleId) === consumer &&
+        chunk.exports.includes("ResourceTree"),
     ),
     modules: [...new Set(chunks.flatMap((chunk) => Object.keys(chunk.modules).map(normalize)))].sort(),
   };
