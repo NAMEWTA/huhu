@@ -10,7 +10,76 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  a14-quality:
+    name: A14 R29 real precommit supplier and stock static graph qualification (not immutable/native acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a14-r29-precommit-stock-20261226'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 300
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Real resource admission before tool setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --strict --check <<'HUHU_A14_BOUND_SCRIPTS'
+          beb41de050b07961633277f4fff7577158b9f8b8358ac85f8b096cb9632a9864  .github/scripts/workbench-a14-assets-summary.mjs
+          530e7b3963041b0f3fd279363d62688146c19bdd6dfb5cb57701b075ec2b5f87  .github/scripts/workbench-admission.mjs
+          be45091ef4df538c003074d50ddbe2958571786917c04de4c1b750375d006127  .github/scripts/workbench-owned-command.py
+          2b5bba45293ffdc52d5e64288d7aa6bd3e4ce45bac28626db977004132392dee  .github/scripts/workbench-platform-probes.mjs
+          HUHU_A14_BOUND_SCRIPTS
+          node .github/scripts/workbench-platform-probes.mjs --preflight
+          node --check .github/scripts/workbench-a14-assets-summary.mjs
+          node --check .github/scripts/workbench-platform-probes.mjs
+          node --check .github/scripts/workbench-admission.mjs
+          python3 - <<'HUHU_OWNER_COMMAND_CONTROLS'
+          import json, os, runpy
+          from pathlib import Path
+          qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
+          own = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True) / ("h13-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"])
+          m = runpy.run_path(str(qa / ".github/scripts/workbench-owned-command.py"), run_name="owner_contract")
+          expected = m["expected_commands"](qa, own)
+          allowed = m["command_allowed"]
+          positives = [{"stage": name, "accepted": allowed(args, qa, own)} for name, args in expected.items()]
+          negatives = []
+          for name, args in expected.items():
+              for kind, trial in [("extra-arg", args + ["--passWithNoTests"]), ("missing-last", args[:-1]), ("wrong-first", ["unauthorized"] + args[1:])]:
+                  negatives.append({"stage": name, "kind": kind, "rejected": not allowed(trial, qa, own)})
+          for mode in ["--budgets", "--native", "--lint-set"]:
+              trial = ["exec", "node", str(qa / ".github/scripts/workbench-a14-assets-summary.mjs"), mode]
+              negatives.append({"stage": "unrequested-mode", "kind": mode, "rejected": not allowed(trial, qa, own)})
+          for trial in [["typecheck"], ["format:check"], ["exec", "playwright", "install", "chromium"], ["e2e", "tests/e2e/workflows/editor-deferred-owner-styles.spec.ts"]]:
+              negatives.append({"stage": "separate-root-quality", "kind": trial[0], "rejected": not allowed(trial, qa, own)})
+          assert len(positives) == 11 and len(negatives) == 40
+          assert all(x["accepted"] for x in positives) and all(x["rejected"] for x in negatives)
+          dest = own / "public" / "owner-command-controls.json"
+          with dest.open("x") as f:
+              json.dump({"scope": "pure exact command controls only; no child launched", "positives": positives, "negatives": negatives}, f)
+              f.write("\n")
+          HUHU_OWNER_COMMAND_CONTROLS
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Serial canonical shadow, exact old/new owner proofs and actual stock static builds
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a14-r29-precommit-stock-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/h13-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: error
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a14-r29-precommit-stock-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +230,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a14-r29-precommit-stock-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
