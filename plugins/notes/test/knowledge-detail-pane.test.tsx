@@ -13,7 +13,8 @@ import { KnowledgeCore, KnowledgeSearch } from "../src/ui/KnowledgeSearch.js";
 import { KnowledgeWiki } from "../src/ui/KnowledgeWiki.js";
 import { KnowledgeAgent } from "../src/ui/KnowledgeAgent.js";
 import { SourceMemories } from "../src/ui/SourceMemories.js";
-import { KnowledgeMemoryPanel, usePendingMemories } from "../src/ui/KnowledgeMemory.js";
+import { KnowledgeMemoryPanel } from "../src/ui/KnowledgeMemory.js";
+import { usePendingMemories } from "../src/ui/pending-memories.js";
 import { KnowledgeSkillsPanel } from "../src/ui/KnowledgeSkills.js";
 
 // The skill draft preview pulls in the whole rich editor; only the panes around it matter here.

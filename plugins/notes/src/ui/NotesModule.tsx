@@ -73,7 +73,9 @@ import { useKnowledgeLocale } from "./useKnowledgeLocale.js";
 import { NoteDocument, preloadEditorSurface } from "./NoteDocument.js";
 import { NoteExplorer, type FileTreeCommand, type NoteRef, type Section } from "./NoteExplorer.js";
 import { docNameOf } from "./comments/commentAdapter.js";
-import { NoteInspector, type InspectorTab } from "./NoteInspector.js";
+import type { InspectorTab } from "./NoteInspector.js";
+import { inspectorViewAssets, memoryViewAssets, wikiViewAssets } from "./knowledge-view-assets.js";
+import { useNotesFeatureIntent } from "./useNotesFeatureIntent.js";
 import { ArchivesHome } from "./archives/ArchivesViews.js";
 import { ArchiveBrowser } from "./archives/ArchiveBrowser.js";
 import { ArchiveRecordView } from "./archives/ArchiveRecordView.js";
@@ -84,9 +86,9 @@ import { hasProtectedSegment } from "../shared/attachments.js";
 import { unsupportedEncoding } from "../shared/text-encoding.js";
 import { dailyNoteDate, dailyNotePath } from "../shared/daily.js";
 import { noteTemplateInput, todayInZone } from "@huhu/contracts";
-import { KnowledgeMemoryPanel, RememberMemory, usePendingMemories, type RememberDraft } from "./KnowledgeMemory.js";
-import { KnowledgeWiki } from "./KnowledgeWiki.js";
-import { KnowledgeRestoreNotice } from "./KnowledgeLifecycle.js";
+import type { RememberDraft } from "./KnowledgeMemory.js";
+import { usePendingMemories } from "./pending-memories.js";
+import { KnowledgeRestoreNotice } from "./KnowledgeRestoreNotice.js";
 import { KnowledgeTabs } from "./KnowledgeControls.js";
 import type { WikiPages } from "../shared/wiki.js";
 import { VaultTextIndex } from "./VaultTextIndex.js";
@@ -177,7 +179,22 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const documentTabId = useId();
   const notesRoot = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const [knowledgeView, setKnowledgeView] = useState<"files" | "wiki" | "memory">("files");
+  const [knowledgeView, commitKnowledgeView] = useState<"files" | "wiki" | "memory">("files");
+  const featureScope = JSON.stringify([vaultId, engine.connectionGeneration, active, paneActive]);
+  const routeIntent = useNotesFeatureIntent(featureScope, setError);
+  const documentFeatureScope = JSON.stringify([featureScope, selected, knowledgeView]);
+  const inspectorIntent = useNotesFeatureIntent(featureScope, setError);
+  const rememberIntent = useNotesFeatureIntent(documentFeatureScope, setError);
+  const setKnowledgeView = useCallback(
+    (view: typeof knowledgeView) => {
+      // A user requesting the file view while a cold wiki/memory view loads wins.
+      inspectorIntent.cancel();
+      routeIntent.run(view === "files" ? null : view === "wiki" ? wikiViewAssets : memoryViewAssets, () =>
+        commitKnowledgeView(view),
+      );
+    },
+    [inspectorIntent, routeIntent],
+  );
   const [viewsOpen, setViewsOpen] = useState(false);
   const [viewsAnchor, setViewsAnchor] = useState<HTMLButtonElement | null>(null);
   const [visitedViews, setVisitedViews] = useState<ReadonlySet<typeof knowledgeView>>(() => new Set(["files"]));
@@ -201,7 +218,10 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           ["entity", "topic", "relation", "metric", "open-question"].includes(page.category) &&
           (page.freshness.state !== "current" || page.gapCount > 0 || page.conflictCount > 0),
       ).length ?? 0);
-  const [rememberDraft, setRememberDraft] = useState<RememberDraft | null>(null);
+  const [rememberDraft, commitRememberDraft] = useState<RememberDraft | null>(null);
+  const setRememberDraft = (draft: RememberDraft | null) => {
+    rememberIntent.run(draft ? memoryViewAssets : null, () => commitRememberDraft(draft));
+  };
   const [rememberPending, setRememberPending] = useState(false);
   const [rememberError, setRememberError] = useState("");
   const [memoryPanelVersion, resetMemoryPanel] = useReducer((value: number) => value + 1, 0);
@@ -292,7 +312,13 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     );
     parkedDocument.current = { session, locale, checkpoint };
   }, [active, locale, selected, vaultId]);
-  const [inspector, setInspector] = useState(false);
+  const [inspector, commitInspector] = useState(false);
+  const setInspector = (open: boolean, onReady?: () => void) => {
+    inspectorIntent.run(open ? inspectorViewAssets : null, () => {
+      commitInspector(open);
+      onReady?.();
+    });
+  };
   const [visitedInspector, setVisitedInspector] = useState(false);
   if (inspector && !visitedInspector) setVisitedInspector(true);
   const inspectorId = useId();
@@ -884,17 +910,18 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const archivesActive = shell.sidebar.context === "archives";
   const toggleInspector = (trigger: HTMLButtonElement) => {
     inspectorTrigger.current = trigger;
-    if (inspector) {
+    if (inspector || inspectorIntent.pending()) {
       closeInspector();
       return;
     }
-    setInspector(true);
-    requestAnimationFrame(() =>
-      document
-        .getElementById(inspectorId)
-        ?.querySelector<HTMLButtonElement>('[data-testid="note-inspector-close"]')
-        ?.focus(),
-    );
+    setInspector(true, () => {
+      requestAnimationFrame(() =>
+        document
+          .getElementById(inspectorId)
+          ?.querySelector<HTMLButtonElement>('[data-testid="note-inspector-close"]')
+          ?.focus(),
+      );
+    });
   };
   const attachmentInspector = (
     <Button
@@ -911,8 +938,13 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       <span className="notes-file-action-label">{n.inspector}</span>
     </Button>
   );
+  const NoteInspector = inspectorViewAssets.peek()?.NoteInspector;
+  const KnowledgeWiki = wikiViewAssets.peek()?.KnowledgeWiki;
+  const memoryViews = memoryViewAssets.peek();
+  const KnowledgeMemoryPanel = memoryViews?.KnowledgeMemoryPanel;
+  const RememberMemory = memoryViews?.RememberMemory;
   const detail =
-    visitedInspector && selected && tab?.kind === "file" && !restrictedFile ? (
+    NoteInspector && visitedInspector && selected && tab?.kind === "file" && !restrictedFile ? (
       <NoteInspector
         id={inspectorId}
         path={selected}
@@ -1393,7 +1425,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                 </div>
               ),
             },
-            ...(visitedViews.has("wiki")
+            ...(KnowledgeWiki && visitedViews.has("wiki")
               ? [
                   {
                     key: "wiki",
@@ -1412,7 +1444,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                   },
                 ]
               : []),
-            ...(visitedViews.has("memory")
+            ...(KnowledgeMemoryPanel && visitedViews.has("memory")
               ? [
                   {
                     key: "memory",
@@ -1437,7 +1469,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           ]}
         />
       </div>
-      {rememberDraft && (
+      {RememberMemory && rememberDraft && (
         <RememberMemory
           draft={rememberDraft}
           close={() => setRememberDraft(null)}
