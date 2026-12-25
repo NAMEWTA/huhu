@@ -73,3 +73,45 @@ test("shared UI imports concrete style owners, never the seven former catch-all 
     expect(shared).not.toContain(file);
   }
 });
+
+test("terminal workbench styles are owned by ordered feature sheets, not one oversized plugin entry", () => {
+  for (const [entry, expected] of [
+    [
+      "plugins/homecli/src/ui/workbench-tools.css",
+      [
+        ["workspace-navigation.css", ".homecli-space-frame"],
+        ["workspace-tools-machines.css", ".homecli-tool-group-head"],
+        ["session-history.css", ".homecli-history-transcript"],
+        ["workspace-status.css", ".homecli-relay-notice"],
+      ],
+    ],
+    [
+      "plugins/ssh/src/ui/workbench.css",
+      [
+        ["workbench-directory.css", ".ssh-host-picker"],
+        ["connection-panes.css", ".ssh-connection-workspace"],
+        ["settings-monitor.css", ".ssh-monitor-card"],
+      ],
+    ],
+  ] as const) {
+    const prefix = path.dirname(entry);
+    expect(read(entry).split("\n")[0]).toBe(order);
+    const ast = postcss.parse(read(entry));
+    const entryRules: string[] = [];
+    ast.walkRules((rule) => {
+      entryRules.push(rule.selector);
+    });
+    expect(entryRules).toEqual([]);
+    expect(children(entry)).toEqual(expected.map(([file]) => path.join(prefix, file)));
+    for (const [file, marker] of expected) {
+      const css = read(path.join(prefix, file));
+      expect(css.split("\n")[0]).toBe(order);
+      expect(css.trimEnd().split("\n").length).toBeLessThan(950);
+      const matching: string[] = [];
+      postcss.parse(css).walkRules((rule) => {
+        if (rule.selectors.includes(marker) && rule.parent?.type === "atrule") matching.push(rule.parent.params);
+      });
+      expect(matching, file).toContain("modules");
+    }
+  }
+});
