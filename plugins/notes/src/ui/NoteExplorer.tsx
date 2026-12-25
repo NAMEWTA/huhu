@@ -62,6 +62,7 @@ export interface ExplorerProps {
   fileCommand: FileTreeCommand | undefined;
   onFileCommand(command: FileTreeCommand): void;
   onOpen(path: string, restricted?: boolean): void;
+  onOpenAgentsFile?(path: string): void;
   /** 点击文件夹名称（没有 index.md 的文件夹）：宿主可据此打开文件夹视图（例如档案首页）。 */
   onFolderClick?(path: string): void;
   /** 点击顶部“档案”分区：打开 / 聚焦档案首页标签（S6）。 */
@@ -247,6 +248,7 @@ export function NoteExplorer(p: ExplorerProps) {
               selected={p.fileCommand?.kind === "locate" ? p.fileCommand.path : p.selected}
               selectedFolder={p.fileCommand?.kind === "locate" ? null : p.selectedFolder}
               onOpenFile={p.onOpen}
+              {...(p.onOpenAgentsFile && { onOpenAgentsFile: p.onOpenAgentsFile })}
               onOpenFolder={(path) => p.onFolderClick?.(path)}
               beforeMutate={p.beforeMutate}
               holdOpenPaths={p.holdOpenPaths}

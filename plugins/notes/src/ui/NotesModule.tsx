@@ -103,6 +103,9 @@ const FileViewer = lazy(() => import("./viewers/FileViewer.js").then(({ FileView
 const DocumentImageViewer = lazy(() =>
   import("./viewers/ImageAndUnknown.js").then(({ ImageView }) => ({ default: ImageView })),
 );
+const AgentsTextViewer = lazy(() =>
+  import("./viewers/AgentsTextViewer.js").then((m) => ({ default: m.AgentsTextViewer })),
+);
 const UnindexedFileViewer = lazy(() =>
   import("./viewers/FileViewer.js").then(({ UnindexedFileViewer }) => ({ default: UnindexedFileViewer })),
 );
@@ -827,7 +830,12 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     else if (/\.[A-Za-z0-9]+$/.test(target) && target.includes("/")) openLinked(target); // 刚创建、列表还没刷新的文件
   };
   /** 文件树 / 标签条的打开：永远是文件标签（Markdown 视图）；档案的 index.md 在这里也是 Markdown（E04）。 */
-  const openNote = (path: string, restricted = false, presentation: "detail" | "catalog" = "detail") => {
+  const openNote = (
+    path: string,
+    restricted = false,
+    presentation: "detail" | "catalog" = "detail",
+    agentsTree = false,
+  ) => {
     // An explicit file open supersedes the previous folder cursor, including
     // reopening the same document/tab.
     setFolderSelection(null);
@@ -852,7 +860,10 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         },
       });
     } else setViewerOpenIntent(null);
-    dispatch({ type: "open", tab: fileTab(vaultRef.current, path, restricted ? "viewer" : "rich") });
+    dispatch({
+      type: "open",
+      tab: fileTab(vaultRef.current, path, agentsTree ? "agents" : restricted ? "viewer" : "rich"),
+    });
     if (!archiveSegments(path) && !isKnowledgeWikiPath(path)) expandTo(path.split("/").slice(0, -1).join("/"));
   };
   const [folderSelection, setFolderSelection] = useState<{
@@ -1192,6 +1203,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       fileCommand={treeRequest?.command}
       onFileCommand={runFileCommand}
       onOpen={openNote}
+      onOpenAgentsFile={(path) => openNote(path, true, "detail", true)}
       onFolderClick={(folder) => {
         setTreeRequest(undefined);
         setFolderSelection({ folder, tab, vaultId, generation: engine.connectionGeneration });
@@ -1499,6 +1511,10 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                         }
                       />
                     )
+                  ) : tab?.kind === "file" && tab.view === "agents" ? (
+                    <Suspense fallback={<p role="status">{t.loading}</p>}>
+                      <AgentsTextViewer key={`${vaultId}\u0000${tab.path}`} path={tab.path} />
+                    </Suspense>
                   ) : selectedFile?.file ? (
                     <>
                       {archiveReturn}

@@ -42,6 +42,7 @@ export interface ResourceTreeProps {
   selected: string | null;
   selectedFolder?: string | null | undefined;
   onOpenFile(path: string, restricted?: boolean): void;
+  onOpenAgentsFile?(path: string): void;
   onOpenFolder(path: string): void;
   /** A08：移动 / 重命名 / 复制 / 删除之前，先把打开着的相关文档落盘；false = 失败，操作取消。 */
   beforeMutate(paths: string[]): Promise<boolean>;
@@ -116,6 +117,9 @@ export function ResourceTree(p: ResourceTreeProps) {
   const [managing, setManaging] = useState(false);
   const [token, setToken] = useState(0);
   const [loaded, setLoaded] = useState(() => new Map<string, ListedDirState>());
+  const loadedRef = useRef(loaded);
+  loadedRef.current = loaded;
+  const openSequence = useRef(0);
   useEffect(() => {
     if (!ruleLines.length) {
       setManaging(false);
@@ -333,9 +337,44 @@ export function ResourceTree(p: ResourceTreeProps) {
     [writeHidden, feedback],
   );
   const onOpen = useCallback(
-    (t: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }) =>
-      t.kind === "folder" ? cb.current.onOpenFolder(t.path) : cb.current.onOpenFile(t.path, t.restricted),
-    [],
+    (t: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }) => {
+      const serial = ++openSequence.current;
+      if (t.kind === "folder") return cb.current.onOpenFolder(t.path);
+      const parent = t.path.includes("/") ? t.path.slice(0, t.path.lastIndexOf("/")) : "";
+      const listed = loadedRef.current.get(parent)?.entries.find((entry) => entry.path === t.path);
+      if (!t.restricted || listed?.agentsAccess !== "text" || !cb.current.onOpenAgentsFile)
+        return cb.current.onOpenFile(t.path, t.restricted);
+      // Only a currently authorized text row opened by this real tree gets
+      // the special viewer. Never infer a readable file from a path string.
+      const lifetime = pathLifetime.current;
+      const epoch = pathEpoch.current;
+      const current = () =>
+        !!lifetime &&
+        pathLifetime.current === lifetime &&
+        pathEpoch.current === epoch &&
+        openSequence.current === serial &&
+        readableRef.current;
+      void deps
+        .list(parent)
+        .then(({ entries }) => {
+          if (!current()) return;
+          const entry = entries.find((entry) => entry.path === t.path);
+          if (
+            entry?.agentsAccess === "text" &&
+            entry.protected === "agents" &&
+            !entry.linkOutside &&
+            !entry.linkCycle &&
+            (showRef.current || !hiddenRef.current(entry.path, entry.kind)) &&
+            (!cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(entry.path))
+          ) {
+            cb.current.onOpenAgentsFile?.(entry.path);
+          } else feedback("当前技能文件不可用，请刷新目录。", "error");
+        })
+        .catch(() => {
+          if (current()) feedback("当前技能文件不可用，请刷新目录。", "error");
+        });
+    },
+    [deps, feedback],
   );
 
   const menuItems = useCallback((path: string, kind: "file" | "folder") => {
@@ -363,6 +402,13 @@ export function ResourceTree(p: ResourceTreeProps) {
           无法读取显示规则。<Button onClick={() => void hiddenQ.refetch()}>重试</Button>
         </div>
       ) : null}
+      {loaded.get("")?.entries.some((entry) => entry.path === ".agents" && entry.agentsAccess === "directory") && (
+        <div className="notes-resource-actions">
+          <Button variant="ghost" controlSize="micro" onClick={() => setToken((value) => value + 1)}>
+            {locale === "en" ? "Refresh files" : "刷新文件目录"}
+          </Button>
+        </div>
+      )}
       {ruleLines.length > 0 && (
         <div className="notes-resource-actions">
           <Button
