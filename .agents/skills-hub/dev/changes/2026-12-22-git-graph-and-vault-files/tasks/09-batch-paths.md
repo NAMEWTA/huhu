@@ -22,4 +22,4 @@
 
 扩充现有文件，实施者逐个文件运行 `pnpm exec vitest run packages/editor/test/file-tree-feedback.test.tsx`。在现有 spec 补用例，写好后交 Lead 串行执行 `pnpm e2e tests/e2e/knowledge/explorer-keyboard.spec.ts -g '五项路径复制和锚点定位'`。按最新整合位置调整路径并回填本票。
 
-当前仅规划。实施时在本票维护进展，取得结果后写 `evidences/09-batch-paths.md`，由[计划](../plan.md)回查。
+**进展（未签收）**：[#499 固定回执](https://github.com/NAMEWTA/huhu/blob/19cb997275fc0eb1f007ba75570ac1c47f7fe2dc/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-498-499/499-receipt.json)（990c0f0）的独立 Web 相对路径入口通过；[#541 固定回执](https://github.com/NAMEWTA/huhu/blob/f432d39ad61474d6fc6393271d18c43ad8ea8257/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-541/official-result.json) 真实 Electron 中段修改键选取曾红，[#544 固定回执](https://github.com/NAMEWTA/huhu/blob/74ecc96fb53326f855f788594536876f2a55e901/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json)（2e132a5）原真实跨视口五项路径复制/锚点定位题 1/1、独立稳定命中同样 1/1，后者单列，不能证明旧偶发永久消失。尚缺最终同 SHA 的独立 Web、触控、禁止越权/失效换库及原删改和 TabStrip 边界完整回执。 [本票证据](../evidences/09-batch-paths.md)由[计划](../plan.md)回查。

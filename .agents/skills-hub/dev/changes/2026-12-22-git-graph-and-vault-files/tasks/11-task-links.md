@@ -22,4 +22,4 @@
 
 拟新增单测，实施者逐个文件运行 `pnpm exec vitest run plugins/tasks/test/task-links.test.tsx`。在现有 spec 补用例，写好后交 Lead 串行执行 `pnpm e2e tests/e2e/workflows/task-journey.spec.ts -g '已有笔记在正文和相关资源一致'`。按最新整合位置调整路径并回填本票。
 
-当前仅规划。实施时在本票维护进展，取得结果后写 `evidences/11-task-links.md`，由[计划](../plan.md)回查。
+**进展（未签收）**：[#544 固定回执](https://github.com/NAMEWTA/huhu/blob/74ecc96fb53326f855f788594536876f2a55e901/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json)（2e132a5）真实 Linux B11 原已有笔记正文/相关资源一致且回原任务、另原真缺失明确 md 引用经确认新建与取消无写的两条真实旅程均过。重名、MDX/无扩展/目录首页/改名、加载中与撤权不创建和重复创建去重等原矩阵及独立宿主还待最终同 SHA 实证。 [本票证据](../evidences/11-task-links.md)由[计划](../plan.md)回查。

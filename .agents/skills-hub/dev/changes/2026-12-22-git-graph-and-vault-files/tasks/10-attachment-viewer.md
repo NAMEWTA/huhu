@@ -22,4 +22,4 @@
 
 扩充现有文件，实施者逐个文件运行 `pnpm exec vitest run plugins/notes/test/image-view.test.tsx`。拟新增 spec，写好后交 Lead 串行执行 `pnpm e2e tests/e2e/knowledge/attachment-viewer.spec.ts -g '照片信息侧栏与脚本定位'`。按最新整合位置调整路径并回填本票。
 
-当前仅规划。实施时在本票维护进展，取得结果后写 `evidences/10-attachment-viewer.md`，由[计划](../plan.md)回查。
+**进展（未签收）**：[#487 固定回执](https://github.com/NAMEWTA/huhu/blob/6605bea89fe9cb8077099cb308ce518dfd486424/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-487/receipt.json)（5ebc8c5）原图片树/目录/超限等两条真实入口通过；[#544 固定回执](https://github.com/NAMEWTA/huhu/blob/74ecc96fb53326f855f788594536876f2a55e901/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json)（2e132a5）真实 Electron 与同一 Linux 独立 Web 的照片侧栏/脚本只定位及在途换图返回原编辑位置两条原旅程均过。尚缺最终同 SHA 全部查看器（PDF/HTML/文本编码）、其他打开来源/超限失败、换库、窄屏信息操作与完整资源清理回执。 [本票证据](../evidences/10-attachment-viewer.md)由[计划](../plan.md)回查。
