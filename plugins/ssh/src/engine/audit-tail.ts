@@ -1,4 +1,4 @@
-import { open } from "node:fs/promises";
+import { open, type FileHandle } from "node:fs/promises";
 
 const blockBytes = 64 * 1024;
 
@@ -36,46 +36,69 @@ export async function readAuditTail<T>(
     if (error.code === "ENOENT") return null;
     throw error;
   });
-  if (!handle) return [];
-  try {
+  if (!handle) {
     signal?.throwIfAborted();
-    const { size } = await handle.stat();
-    const rows: T[] = [];
-    const tail: Buffer[] = [];
-    function consume(head: Buffer) {
-      const line = tail.length ? Buffer.concat([head, ...tail.reverse()]) : head;
-      tail.length = 0;
-      if (line.length) {
-        const row = parseRecord<T>(line);
-        if (matches(row)) rows.push(row);
-      }
-    }
-    for (let end = size; end > 0;) {
-      signal?.throwIfAborted();
-      const start = Math.max(0, end - blockBytes);
-      const chunk = Buffer.allocUnsafe(end - start);
-      let filled = 0;
-      while (filled < chunk.length) {
-        const { bytesRead } = await handle.read(chunk, filled, chunk.length - filled, start + filled);
-        signal?.throwIfAborted();
-        // A shrink while this handle is in use is not a complete older snapshot.
-        if (bytesRead === 0) throw new Error("SSH 审计日志在读取期间改变，请重试");
-        filled += bytesRead;
-      }
-      let right = chunk.length;
-      for (let offset = chunk.length - 1; offset >= 0; offset--) {
-        if (chunk[offset] !== 0x0a) continue;
-        consume(chunk.subarray(offset + 1, right));
-        if (rows.length === limit) return rows;
-        right = offset;
-      }
-      if (right) tail.push(chunk.subarray(0, right));
-      end = start;
-    }
-    signal?.throwIfAborted();
-    if (tail.length) consume(Buffer.alloc(0));
-    return rows;
-  } finally {
-    await handle.close();
+    return [];
   }
+  let rows: T[];
+  try {
+    rows = await readSnapshot(handle, limit, matches, signal);
+  } catch (reading) {
+    try {
+      await handle.close();
+    } catch (closing) {
+      throw new AggregateError([reading, closing], "SSH 审计读取与文件关闭均失败");
+    }
+    throw reading;
+  }
+  await handle.close();
+  // Closing a handle is asynchronous too. Do not publish a successful
+  // snapshot after cancellation during that final boundary.
+  signal?.throwIfAborted();
+  return rows;
+}
+
+async function readSnapshot<T>(
+  handle: FileHandle,
+  limit: number,
+  matches: (record: T) => boolean,
+  signal?: AbortSignal,
+): Promise<T[]> {
+  signal?.throwIfAborted();
+  const { size } = await handle.stat();
+  const rows: T[] = [];
+  const tail: Buffer[] = [];
+  function consume(head: Buffer) {
+    const line = tail.length ? Buffer.concat([head, ...tail.reverse()]) : head;
+    tail.length = 0;
+    if (line.length) {
+      const row = parseRecord<T>(line);
+      if (matches(row)) rows.push(row);
+    }
+  }
+  for (let end = size; end > 0;) {
+    signal?.throwIfAborted();
+    const start = Math.max(0, end - blockBytes);
+    const chunk = Buffer.allocUnsafe(end - start);
+    let filled = 0;
+    while (filled < chunk.length) {
+      const { bytesRead } = await handle.read(chunk, filled, chunk.length - filled, start + filled);
+      signal?.throwIfAborted();
+      // A shrink while this handle is in use is not a complete older snapshot.
+      if (bytesRead === 0) throw new Error("SSH 审计日志在读取期间改变，请重试");
+      filled += bytesRead;
+    }
+    let right = chunk.length;
+    for (let offset = chunk.length - 1; offset >= 0; offset--) {
+      if (chunk[offset] !== 0x0a) continue;
+      consume(chunk.subarray(offset + 1, right));
+      if (rows.length === limit) return rows;
+      right = offset;
+    }
+    if (right) tail.push(chunk.subarray(0, right));
+    end = start;
+  }
+  signal?.throwIfAborted();
+  if (tail.length) consume(Buffer.alloc(0));
+  return rows;
 }
