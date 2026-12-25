@@ -5,7 +5,7 @@ import { useRef, type ReactNode } from "react";
 import { a } from "./i18n.js";
 import { folderName } from "./route.js";
 import { ArchiveNavigationContext, type ArchiveNavigation } from "./typeChange.js";
-import { ArchiveTypeView } from "./ArchivesViews.js";
+import { ArchiveTypeView } from "./ArchiveTypeCollection.js";
 
 /** Below this width of the notes document area (48rem) a record is pushed over its list instead of sitting beside it. */
 export const ARCHIVE_BREAKPOINT = 768;

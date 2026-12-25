@@ -76,7 +76,7 @@ import { docNameOf } from "./comments/commentAdapter.js";
 import type { InspectorTab } from "./NoteInspector.js";
 import { inspectorViewAssets, memoryViewAssets, wikiViewAssets } from "./knowledge-view-assets.js";
 import { useNotesFeatureIntent } from "./useNotesFeatureIntent.js";
-import { ArchivesHome } from "./archives/ArchivesViews.js";
+import { ArchivesHome } from "./archives/ArchivesHome.js";
 import { ArchiveBrowser } from "./archives/ArchiveBrowser.js";
 import { ArchiveRecordView } from "./archives/ArchiveRecordView.js";
 import { ArchivesSidebar } from "./archives/ArchivesSidebar.js";
