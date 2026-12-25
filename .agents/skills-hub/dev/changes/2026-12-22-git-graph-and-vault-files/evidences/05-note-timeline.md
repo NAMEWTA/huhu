@@ -28,3 +28,13 @@
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：plugins/notes/test/note-saved-timeline.test.tsx；plugins/versioning/test/workbench-motion.test.tsx；普通versioning-ux11:204。
 - 原后续缺口（历史记录，不替代已知新事实）：A19/B05/A22衔接后补真实当前文稿+版本返回；不把旧两版快照冒为新原位。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 后续实际宿主回执（#532；此前历史缺口已部分实证）
+
+[正式 Linux #532](https://github.com/NAMEWTA/huhu/actions/runs/51768171724)，QA edc6ac64cfa127c2f46584e98cde5aa5c832cdb6，真产品 c0b86639ea701726839359caa319d809b90824a1、tree 8a67a5ccb5b0466c3b9c5e02a001938b849657c2，原 artifact 260012B/63项 SHA256 ea13d9152efda1a40b21c34b87ef9e2bad5dfc33bf878e543baf367013aab6d8，CRC全过。
+
+- B05 四个完整单测文件 **150/150**：document-session 138，note-saved-timeline 7，note-timeline 3，document-commits 2，均 exactInventory、零未处理异常/未选额外项目。
+- 原 Linux x64 headed Electron/Xvfb 三模式 **3/3**（实时预览、源码、阅读），均 exactInventory/1次/零跳过/原owned child-exit；原真实 Git 仓库含改名前后和旁文件，当前仅原文稿的时间线，编辑模式有真实未保存字符及实际原选区、撤销、位置/焦点回归，无写入计划；原 HEAD/索引/磁盘与零 notes.save/history.restore/history.checkpoint 断言保留。阅读模式为已保存文稿对照，不冒称可编辑。三旅程有 HUHU 检查点的可见见证，实际比较对象为历史 Git commit，不冒称已直接点击比较 HUHU 检查点。
+- #532 两条 A19 旅程不归 B05，三模式不等价全部 A19/B05 或 A24。此前#477 U14无历史文件保存两版、无Git仓库的全局历史原生见证只属于旧 fe4fa6 原宿；它不是当前文档详情里面直接比较 HUHU 检查点。#529监管124仍原失败历史，而非当前#532失败。
+
+5f7fe0d97466f20773c8e49b82be9fc486aaecc2 含 c0b86639 祖先，不是同SHA复验。尚未完成的有价值独立真实入口：无Git的 Vault 中先建立 HUHU 命名检查点、保存新磁盘版本、关闭autosave后真实修改当前草稿，在原浏览器文档详情直接比较 HUHU 检查点，返回原焦点/滚动/选区/撤销且零写入；另切换文件/停放/撤权或晚到读的原生负向见证、恢复走A22已授权原语及忘记墓碑。现已有真实单测和旧全局轨迹，不将它们重复计作新原位GUI；后续按 D/P/U 原矩阵在最终同SHA两宿主证。源码计划和待取证仍不签整票。
