@@ -24,6 +24,7 @@ import { t } from "./i18n.js";
 import { saveDevicePreferences, useDevicePreferences } from "./device-preferences.js";
 import { shownFileEntries } from "./file-preferences.js";
 import { recordDirectoryMove, type DirectoryHistory, type DirectoryMove } from "./file-history.js";
+import { useDirectoryFollowObservation } from "./use-directory-follow-observation.js";
 import { FilePanelView } from "./FilePanelView.js";
 import { FilePanelDialogs } from "./FilePanelDialogs.js";
 import { bridge, followStatus, join, type HostBridge, type Pending } from "./file-panel-contract.js";
@@ -129,11 +130,9 @@ export function FilesPanel({
   const [matches, setMatches] = useState<FileSearch>();
   const [located, setLocated] = useState<string>();
   const [sftpUnavailable, setSftpUnavailable] = useState(false);
-  const [observed, setObserved] = useState<{ shellId: string | undefined; state: DirectoryFollowState }>();
   const [followNotice, setFollowNotice] = useState("");
   const lastShellCwd = useRef<string>(undefined);
   const followedShell = useRef<string>(undefined);
-  const mayFollowFile = useRef(false);
   const request = useRef<AbortController>(null);
   const initialDirectory = useRef(preferences.initialRemoteDirectory);
   const connected = session.state === "ready";
@@ -157,7 +156,8 @@ export function FilesPanel({
   const busy = ordinaryBusy || removalBusy;
   const paneActive = useCrossfadePaneActive();
   const dialogActive = useContainingDialogActive();
-  const canPreview = ready && previewActive && paneActive && dialogActive;
+  const panelVisible = previewActive && paneActive && dialogActive;
+  const canPreview = ready && panelVisible;
   const previewKey = JSON.stringify([directoryKey, cwd, canPreview]);
   const previewOwner = useMemo(() => ({ directoryOwner, key: previewKey }), [directoryOwner, previewKey]);
   const previewSerial = useRef(0);
@@ -171,18 +171,35 @@ export function FilesPanel({
   useEffect(() => {
     onSftpReady?.(ready && entries !== null);
   }, [onSftpReady, ready, entries]);
-  const { shellId } = session;
+  const { shellId, fileSessionId } = session;
   const activeShellId = useRef(shellId);
   activeShellId.current = shellId;
-  // 附属文件会话可以改绑观察的 Shell：只采用当前 Shell 的目录状态，改绑后重新开始跟随。
-  const shellDirectory = observed && observed.shellId === shellId ? observed.state : undefined;
   const canFollow = followDirectory && !!shellId && !!(globalThis as { huhuHost?: HostBridge }).huhuHost;
+  const followScope = useMemo(() => ({ directoryOwner, shellId }), [directoryOwner, shellId]);
+  const readDirectory = useCallback(
+    (signal: AbortSignal) => engine.call<DirectoryFollowState>("ssh.fileSessions.directory", { fileSessionId }, { signal }),
+    [engine, fileSessionId],
+  );
+  const follow = useDirectoryFollowObservation(
+    followScope,
+    ready && panelVisible && canFollow && (preferences.followShellDirectory || preferences.followFileDirectory),
+    readDirectory,
+  );
+  const shellDirectory = follow.state;
+  // The reverse direction has its own visit. Turning it off and on must not
+  // return a lease from a previously accepted file-to-shell preparation while
+  // shell-to-file observation continues uninterrupted.
+  const reverseOwner = useMemo(
+    () => (follow.active && preferences.followFileDirectory ? { observation: follow.owner } : null),
+    [follow.active, follow.owner, preferences.followFileDirectory],
+  );
+  const mayFollowFile = useRef<typeof reverseOwner>(null);
   useLayoutEffect(() => {
-    mayFollowFile.current = canFollow && ready && preferences.followFileDirectory;
+    mayFollowFile.current = reverseOwner;
     return () => {
-      mayFollowFile.current = false;
+      mayFollowFile.current = null;
     };
-  }, [canFollow, ready, preferences.followFileDirectory]);
+  }, [reverseOwner]);
   const shown = useMemo(
     () => shownFileEntries(entries ?? [], filter, { showDotFiles: preferences.showDotFiles }),
     [entries, filter, preferences.showDotFiles],
@@ -232,7 +249,6 @@ export function FilesPanel({
       },
     } satisfies FileBatchSelection);
   const pickedNames = fileSelection.names;
-  const { fileSessionId } = session;
 
   const call = useCallback(
     <T,>(cap: string, input: Record<string, unknown>) =>
@@ -250,6 +266,7 @@ export function FilesPanel({
       try {
         const opts = { write: true, signal: active.signal };
         const expectedShellId = activeShellId.current;
+        const expectedFollowOwner = mayFollowFile.current;
         const prepared =
           reverse?.state === "ready"
             ? await engine.call<PreparedFileDirectory>(
@@ -267,7 +284,12 @@ export function FilesPanel({
         if (active.signal.aborted) return undefined;
         let followResult: "applied" | "skipped" | "unknown" = prepared && !prepared.skipped ? "applied" : "skipped";
         if (reverse) {
-          if (prepared?.follow && mayFollowFile.current && activeShellId.current === expectedShellId) {
+          if (
+            prepared?.follow &&
+            expectedFollowOwner &&
+            mayFollowFile.current === expectedFollowOwner &&
+            activeShellId.current === expectedShellId
+          ) {
             try {
               const result = await engine.call<{ applied: boolean }>(
                 "ssh.fileSessions.commitDirectory",
@@ -322,44 +344,11 @@ export function FilesPanel({
   }, [load, focus]);
 
   useEffect(() => {
-    if (!canFollow || !ready || (!preferences.followShellDirectory && !preferences.followFileDirectory)) return;
-    const active = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    async function readDirectory() {
-      try {
-        const next = await engine.call<DirectoryFollowState>(
-          "ssh.fileSessions.directory",
-          { fileSessionId },
-          { signal: active.signal },
-        );
-        if (!active.signal.aborted) setObserved({ shellId, state: next });
-      } catch {
-        if (!active.signal.aborted) setObserved(undefined);
-      } finally {
-        if (!active.signal.aborted) timer = setTimeout(() => void readDirectory(), 500);
-      }
-    }
-    void readDirectory();
-    return () => {
-      active.abort();
-      clearTimeout(timer);
-    };
-  }, [
-    canFollow,
-    ready,
-    preferences.followShellDirectory,
-    preferences.followFileDirectory,
-    fileSessionId,
-    shellId,
-    engine,
-  ]);
-
-  useEffect(() => {
     if (followedShell.current !== shellId) {
       followedShell.current = shellId;
       lastShellCwd.current = undefined;
     }
-    if (!canFollow || !ready || !preferences.followShellDirectory) {
+    if (!follow.active || !preferences.followShellDirectory) {
       lastShellCwd.current = undefined;
       return;
     }
@@ -381,8 +370,7 @@ export function FilesPanel({
     lastShellCwd.current = dir;
     if (dir !== cwd) void load(dir);
   }, [
-    canFollow,
-    ready,
+    follow.active,
     shellId,
     preferences.followShellDirectory,
     shellDirectory,
@@ -399,7 +387,7 @@ export function FilesPanel({
   ]);
 
   const reverseNavigation = () =>
-    canFollow && preferences.followFileDirectory
+    follow.active && preferences.followFileDirectory
       ? (shellDirectory ?? { state: "unsupported" as const, revision: 0 })
       : undefined;
 

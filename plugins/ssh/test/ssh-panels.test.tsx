@@ -25,6 +25,7 @@ vi.mock("@huhu/workbench", () => ({
   useEngine: () => engine,
   useEngineEvents: () => undefined,
   useQueryClient: () => queries,
+  refreshCapabilityRead: async () => undefined,
   useCapability: (name: string) => ({
     data: data.get(name),
     isPending: !data.has(name),
@@ -449,4 +450,95 @@ test("资源监控：连接抽屉里的监控页签是固定页签，菜单没�
   await render(<MonitorSidebar hostId="host" shellId="shell" name="终端" shown />);
   const side = container.querySelector("[data-testid='ssh-monitor-sidebar']")!;
   expect(await menuLabels(side)).toEqual(["暂停", "监控 sudo", "服务器工具"]);
+});
+
+test("转发流量沿用共享1024字节单位，本机与外部运行都保留可访问的原始字节", async () => {
+  data.set("ssh.forwarding.rules.list", [rule]);
+  data.set("ssh.forwarding.runs.list", [
+    {
+      id: "local-run", ruleId: rule.id, revision: rule.revision, state: "running",
+      listener: { device: "local", host: "127.0.0.1", port: rule.listenPort },
+      active: 1, accepted: 1, uploaded: 1536, downloaded: 2 * 1024 ** 2,
+    },
+    {
+      id: "external-run", ruleId: rule.id, revision: rule.revision, source: "external", state: "interrupted",
+      active: 0, accepted: 2, uploaded: 1024 ** 3, downloaded: 7,
+    },
+  ]);
+  await render(<ForwardingPanel hosts={[host] as never} onReview={() => {}} />);
+  const local = container.querySelector("[data-testid='ssh-forward-rule']")!;
+  const external = container.querySelector(".ssh-transfer-list > li")!;
+  expect(local.querySelector("[role='status']")?.textContent).toBe("监听中");
+  expect(external.querySelector("[role='status']")?.textContent).toBe("连接中断，待恢复");
+  expect(local.textContent).toContain("1.5 KB");
+  expect(local.textContent).toContain("2.0 MB");
+  expect(external.textContent).toContain("1.0 GB");
+  const check = (owner: Element, direction: "uploaded" | "downloaded", summary: string, exact: string) => {
+    const count = owner.querySelector(`[data-testid='ssh-forward-${direction}']`)!;
+    expect(count.getAttribute("title")).toBe(exact);
+    if (summary === exact) {
+      expect(count.textContent).toBe(exact);
+      expect(count.querySelector("[aria-hidden='true']")).toBeNull();
+      expect(count.querySelector(".ssh-visually-hidden")).toBeNull();
+    } else {
+      expect(count.querySelector("[aria-hidden='true']")?.textContent).toBe(summary);
+      expect(count.querySelector(".ssh-visually-hidden")?.textContent).toBe(exact);
+    }
+  };
+  check(local, "uploaded", "1.5 KB", "1536 B");
+  check(local, "downloaded", "2.0 MB", "2097152 B");
+  check(external, "uploaded", "1.0 GB", "1073741824 B");
+  check(external, "downloaded", "7 B", "7 B");
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("转发小字节保持原完整业务文字，停止与未知字节不虚报零或成功", async () => {
+  data.set("ssh.forwarding.rules.list", [rule]);
+  const running = {
+    id: "run", ruleId: rule.id, revision: rule.revision, state: "running",
+    listener: { device: "local", host: "127.0.0.1", port: rule.listenPort },
+    active: 1, accepted: 1, uploaded: 17, downloaded: 17,
+  };
+  const show = () => render(<ForwardingPanel hosts={[host] as never} onReview={() => {}} />);
+  const row = () => container.querySelector("[data-testid='ssh-forward-rule']")!;
+  data.set("ssh.forwarding.runs.list", [running]);
+  await show();
+  const node = row();
+  // The original A10 native four-mode exact sub-KB assertion remains true.
+  expect(node.textContent).toContain("活动 1 · 累计 1 · 上传 17 B · 下载 17 B");
+  data.set("ssh.forwarding.runs.list", [{ ...running, active: 0, uploaded: 0, downloaded: 1023 }]);
+  await show();
+  expect(row()).toBe(node);
+  expect(node.textContent).toContain("活动 0 · 累计 1 · 上传 0 B · 下载 1023 B");
+  data.set("ssh.forwarding.runs.list", [{
+    ...running, state: "stopped", listener: undefined, active: 0, uploaded: 1024, downloaded: Number.NaN,
+  }]);
+  await show();
+  expect(node.querySelector("[role='status']")?.textContent).toBe("已停止");
+  expect(node.textContent).toContain("1.0 KB");
+  const unknown = node.querySelector("[data-testid='ssh-forward-downloaded']")!;
+  expect(unknown.getAttribute("title")).toBe("字节未知");
+  expect(unknown.querySelector("[aria-hidden='true']")?.textContent).toBe("—");
+  expect(unknown.querySelector(".ssh-visually-hidden")?.textContent).toBe("字节未知");
+  expect(unknown.textContent).not.toContain("0 B");
+  data.set("ssh.forwarding.runs.list", [{
+    ...running, state: "stopped", listener: undefined, accepted: 1, active: undefined, uploaded: undefined, downloaded: -1,
+  }]);
+  await show();
+  expect(node.querySelector("[data-testid='ssh-forward-uploaded']")?.getAttribute("title")).toBe("字节未知");
+  expect(node.querySelector("[data-testid='ssh-forward-downloaded']")?.getAttribute("title")).toBe("字节未知");
+  expect(node.textContent).toContain("活动 未知 · 累计 1");
+  data.set("ssh.forwarding.runs.list", [{ ...running, accepted: Number.MAX_SAFE_INTEGER + 1 }]);
+  await show();
+  expect(node.textContent).toContain("累计 未知");
+  expect(node.textContent).toContain("连接计数未知");
+  expect(node.textContent).not.toContain("已有连接到达目的地");
+  data.set("ssh.forwarding.runs.list", [{
+    ...running, state: "failed", listener: undefined, active: 0, accepted: 0, uploaded: 0, downloaded: 0,
+  }]);
+  await show();
+  expect(node.querySelector("[role='status']")?.textContent).toBe("启动失败");
+  expect(node.querySelector("[data-testid='ssh-forward-uploaded']")).toBeNull();
+  expect(node.querySelector("[data-testid='ssh-forward-downloaded']")).toBeNull();
+  expect(call).not.toHaveBeenCalled();
 });

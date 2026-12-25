@@ -42,6 +42,7 @@ vi.mock("@huhu/workbench", async (original) => {
     useEngine: () => engine,
     useEngineEvents: () => undefined,
     useQueryClient: () => qc,
+    refreshCapabilityRead: refetch,
     useCapability: (name: string) => ({ data: fixtures.data.get(name), refetch }),
   };
 });
@@ -807,4 +808,134 @@ test("主机目录命令保留分组待补齐请求，重试前后焦点回到�
   await click(commands);
   expect(button("导入主机")).toBeDefined();
   expect(button("补齐导入分组")).toBeUndefined();
+});
+
+test("A23 SSH 已打开页签跨普通设置显示与回读保持原节点、选中与焦点", async () => {
+  fixtures.data.set("ssh.hosts.list", hosts);
+  fixtures.data.set("ssh.workspace.runs.list", []);
+  fixtures.data.set("ssh.shells.list", [{ id: "existing-shell", name: "已有终端", state: "running", hostId: "a" }]);
+  const status = { state: "connected", hostId: "a", connectionId: "existing-connection", route: [hosts[0]] };
+  fixtures.data.set("ssh.connections.status", [status]);
+  await render(<SshModule />);
+  const link = container.querySelector<HTMLButtonElement>('nav[aria-label="已连接"] [data-session-id="existing-shell"]')!;
+  expect(link).not.toBeNull();
+  await click(link);
+  const tab = container.querySelector<HTMLButtonElement>('[data-testid="ssh-session-tab"]')!;
+  const terminal = container.querySelector('[data-testid="ssh-pty"]');
+  expect(tab).not.toBeNull();
+  expect(terminal).not.toBeNull();
+  expect(tab.getAttribute("aria-selected")).toBe("true");
+  expect(tab.getAttribute("data-strip-tab")).toBe("a");
+  tab.focus();
+  fixtures.data.set("ssh.connections.status", [{ ...status }]);
+  await render(<SshModule />);
+  expect(container.querySelector('[data-testid="ssh-session-tab"]')).toBe(tab);
+  expect(document.activeElement).toBe(tab);
+  expect(container.querySelector('[data-testid="ssh-pty"]')).toBe(terminal);
+
+  await click(button("设置"));
+  const setting = container.querySelector<HTMLElement>('[aria-label="SSH 设置"]')!;
+  expect(setting.hidden).toBe(false);
+  expect(container.querySelector('[data-testid="ssh-session-tab"]')).toBe(tab);
+  expect(tab.getAttribute("aria-selected")).toBe("false");
+  expect(terminal?.isConnected).toBe(true);
+  await click(button("会话日志", setting));
+  expect(setting.dataset["section"]).toBe("logs");
+  await click(button("返回会话", setting));
+  expect(setting.hidden).toBe(true);
+  expect(container.querySelector('[data-testid="ssh-session-tab"]')).toBe(tab);
+  expect(tab.getAttribute("aria-selected")).toBe("true");
+  expect(container.querySelector('[data-testid="ssh-pty"]')).toBe(terminal);
+  expect(
+    fixtures.call.mock.calls.filter(([name]) =>
+      ["ssh.connect", "ssh.disconnect", "ssh.shells.open", "ssh.shells.close"].includes(name),
+    ),
+  ).toEqual([]);
+});
+
+test("A23 SSH 远程命令对话框保留同一请求、取消状态与已打开终端，实际退出后可再次打开", async () => {
+  fixtures.data.set("ssh.hosts.list", hosts);
+  fixtures.data.set("ssh.workspace.runs.list", []);
+  fixtures.data.set("ssh.shells.list", [{ id: "existing-shell", name: "已有终端", state: "running", hostId: "a" }]);
+  fixtures.data.set("ssh.connections.status", [
+    { state: "connected", hostId: "a", connectionId: "existing-connection", route: [hosts[0]] },
+  ]);
+  let finishExec!: (value: unknown) => void;
+  const pending = new Promise<unknown>((resolve) => {
+    finishExec = resolve;
+  });
+  await fixtures.call.withImplementation(
+    async (name) => {
+      if (name === "ssh.exec.run") return pending;
+      if (name === "ssh.exec.cancel") return { requested: true };
+      return { ok: true };
+    },
+    async () => {
+      await render(<SshModule />);
+      const link = container.querySelector<HTMLButtonElement>('nav[aria-label="已连接"] [data-session-id="existing-shell"]')!;
+      expect(link).not.toBeNull();
+      await click(link);
+      const tab = container.querySelector('[data-testid="ssh-session-tab"]');
+      const terminal = container.querySelector('[data-testid="ssh-pty"]');
+      expect(tab).not.toBeNull();
+      expect(terminal).not.toBeNull();
+      const openExec = async () => {
+        await click(button("会话操作"));
+        await click(button("执行远程命令…", document));
+        const dialog = container.querySelector<HTMLDialogElement>("dialog[open]")!;
+        expect(dialog).not.toBeNull();
+        expect(dialog.textContent).toContain("执行远程命令");
+        return dialog;
+      };
+      const dialog = await openExec();
+      const field = dialog.querySelector<HTMLInputElement>('input[aria-label="命令"]')!;
+      expect(field.value).toBe("");
+      await act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "echo fixture");
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await click(button("运行", dialog));
+      const requested = fixtures.call.mock.calls.find(([name]) => name === "ssh.exec.run");
+      expect(requested?.[1]).toMatchObject({ hostId: "a", command: "echo fixture", timeoutSec: 60 });
+      const execId = (requested?.[1] as { execId: string }).execId;
+      expect(typeof execId).toBe("string");
+      expect(button("运行", dialog).disabled).toBe(true);
+      await click(button("关闭", dialog));
+      expect(dialog.open).toBe(true);
+      expect(container.querySelector('[data-testid="ssh-session-tab"]')).toBe(tab);
+      expect(container.querySelector('[data-testid="ssh-pty"]')).toBe(terminal);
+      await click(button("取消远程命令", dialog));
+      expect(fixtures.call.mock.calls.filter(([name]) => name === "ssh.exec.cancel")).toHaveLength(1);
+      expect(fixtures.call).toHaveBeenCalledWith("ssh.exec.cancel", { execId }, { write: true });
+      expect(button("正在等待退出", dialog).disabled).toBe(true);
+      await act(async () => {
+        finishExec({
+          execId,
+          state: "unknown",
+          reason: "cancel-unconfirmed",
+          exitCode: null,
+          exitSignal: null,
+          stopRequested: "cancel",
+          ms: 1,
+          stdout: { fromCursor: 3, nextCursor: 9, endCursor: 9, skippedBytes: 3, truncated: true, text: "fixture-output" },
+          stderr: { fromCursor: 0, nextCursor: 1, endCursor: 1, skippedBytes: 0, truncated: false, text: "fixture-error" },
+        });
+      });
+      expect(dialog.textContent).toContain("已请求取消，远端退出状态未知");
+      expect(dialog.textContent).toContain("标准输出已截断，跳过 3 字节。");
+      expect(dialog.querySelector('[data-testid="exec-output"]')?.textContent).toBe("fixture-output");
+      expect(dialog.querySelector('[data-testid="exec-stderr"]')?.textContent).toBe("fixture-error");
+      await click(button("关闭", dialog));
+      await vi.waitFor(() => expect(dialog.open).toBe(false));
+      const reopened = await openExec();
+      expect(reopened.querySelector<HTMLInputElement>('input[aria-label="命令"]')?.value).toBe("");
+      expect(reopened.querySelector('[data-testid="exec-output"]')).toBeNull();
+      expect(container.querySelector('[data-testid="ssh-session-tab"]')).toBe(tab);
+      expect(container.querySelector('[data-testid="ssh-pty"]')).toBe(terminal);
+      expect(fixtures.call.mock.calls.filter(([name]) => name === "ssh.exec.run")).toHaveLength(1);
+      expect(fixtures.call.mock.calls.filter(([name]) =>
+        ["ssh.connect", "ssh.disconnect", "ssh.shells.open", "ssh.shells.close"].includes(name),
+      )).toEqual([]);
+    },
+  );
 });
