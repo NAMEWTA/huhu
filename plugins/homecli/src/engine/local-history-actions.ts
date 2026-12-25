@@ -6,15 +6,13 @@ import { filesystemIdentity } from "@huhu/vault";
 import type { z } from "zod";
 import { agentById } from "../shared/catalog.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
-import { entryOf } from "../shared/settings.js";
-import type { HistoryLaunchInput, HistoryReference, HistoryScope } from "./capabilities.js";
+import type { HistoryLaunchInput, HistoryReference } from "./capabilities.js";
 import type { CodexDispatch } from "./codex-dispatch.js";
 import type { DetectInfo } from "./detect.js";
 import type { ResumeTarget } from "./dispatch.js";
 import type { AgentDispatchStore } from "./dispatch-store.js";
 import {
   HistoryProjection,
-  historyProfileKey,
   isUuidHistoryId,
   isValidNativeId,
   isWithin,
@@ -26,7 +24,7 @@ import {
 } from "./history/scanner.js";
 import { resolveAgentLaunch, type HistoryLaunch } from "./launch.js";
 import { launchHash } from "./launch-binding.js";
-import { verifyLocalCheckout } from "./project-worktrees.js";
+import { createLocalHistoryReadScope } from "./local-history-read-scope.js";
 import type { SessionCapabilityAccess } from "./session-capabilities.js";
 import type { LaunchInput, SessionRecord, SessionsService } from "./sessions.js";
 import type { AgentSettingsStore } from "./settings.js";
@@ -74,49 +72,11 @@ export function createLocalHistoryActions({
 }) {
   const resuming = new Map<string, { requestId: string; count: number }>();
   const historyProjection = new HistoryProjection(signal);
-  const historyRoots = (i: z.infer<typeof HistoryScope>) => {
-    const sp = spaceOf(i.spaceId);
-    return i.allSpaces
-      ? [
-          ...new Set(
-            spaces
-              .list()
-              .filter(spaceCanLaunch)
-              .map((space) => space.root),
-          ),
-        ].sort()
-      : [sp.root];
-  };
-  async function historyReadRoots(
-    i: z.infer<typeof HistoryScope>,
-    caller: CapabilityContext["caller"],
-    signal: AbortSignal,
-  ) {
-    if (!i.checkoutRoot) return historyRoots(i);
-    if (caller !== "desktop" || i.allSpaces) throw errors.permissionDenied("请在本机桌面选择一个工作树读取历史");
-    const space = spaceOf(i.spaceId);
-    const selected = await verifyLocalCheckout(space.root, i.checkoutRoot, signal);
-    spaces.validateForLaunch(i.spaceId, space.revision);
-    return [selected.root];
-  }
-  function historyScanEnvironment() {
-    const settings = settingsStore.get();
-    const env = { ...(opts.history?.env ?? process.env) };
-    for (const provider of ["claude", "codex", "agy"] as const) {
-      const key = historyProfileKey(provider);
-      const configured = entryOf(settings, provider).env?.[key];
-      if (configured !== undefined) env[key] = configured;
-    }
-    for (const key of ["PI_CODING_AGENT_DIR", "PI_CODING_AGENT_SESSION_DIR"]) {
-      const configured = entryOf(settings, "pi").env?.[key];
-      if (configured !== undefined) env[key] = configured;
-    }
-    return env;
-  }
-  const historyScope = (roots: string[], env = historyScanEnvironment()) => ({
-    roots,
-    ...(opts.history?.home ? { home: opts.history.home } : {}),
-    env,
+  const { historyReadRoots, historyScanEnvironment, historyScope } = createLocalHistoryReadScope({
+    opts,
+    spaceOf,
+    spaces,
+    settingsStore,
   });
   const nativeKey = (e: Pick<HistoryEntry, "provider" | "nativeSessionId">) => `${e.provider}:${e.nativeSessionId}`;
   const liveHistoryKey = (provider: SessionRecord["provider"], id: string) =>
