@@ -111,7 +111,7 @@ export function ImageCatalog({
           );
           const src = `data:${IMAGE_MIME[ext] ?? "application/octet-stream"};base64,${base64}`;
           if (!alive) return;
-          rememberImage(engine.vaultId, entry.path, entry.size, entry.mtimeMs, src);
+          rememberImage(engine, entry.path, entry.size, entry.mtimeMs, src);
           thumbnail = { src };
         } catch {
           if (!alive) return;
