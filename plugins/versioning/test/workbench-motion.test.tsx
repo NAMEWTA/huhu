@@ -147,6 +147,41 @@ test("文件历史把含井号的确切路径交给 Notes 并在返回时保留�
   expect(call).not.toHaveBeenCalled();
 });
 
+test("从 Notes 导航到当前文件的确切保存版本，旧路径记录仍保留当前文件选择", async () => {
+  const path = "会议/记录 #1.md";
+  const unrelated = "其它.md";
+  const at = "2026-12-09T12:00:00Z";
+  data.set("notes.list", [
+    { path: unrelated, title: "其它" },
+    { path, title: "记录 #1" },
+  ]);
+  data.set("history.timeline:" + unrelated, [
+    { id: "unrelated", path: unrelated, title: "其它版本", at, source: "checkpoint" },
+  ]);
+  data.set("history.timeline:" + path, [
+    { id: "latest", path, title: "最新", at, source: "checkpoint" },
+    { id: "old", path: "会议/改名前.md", title: "旧版", at, source: "checkpoint" },
+  ]);
+  const onSection = vi.fn();
+  const section = ["history", "revision", "old", path].join("/");
+  await render(<VersioningModule section={section} onSection={onSection} active />);
+  const rows = () => [...container.querySelectorAll<HTMLButtonElement>('[data-testid="history-entry"]')];
+  const row = (title: string) => rows().find((item) => item.textContent?.startsWith(title))!;
+  expect(row("旧版")?.getAttribute("aria-current")).toBe("true");
+  expect(row("其它版本")).toBeUndefined();
+  expect(onSection).toHaveBeenCalledExactlyOnceWith("");
+  await render(<VersioningModule section="" onSection={onSection} active />);
+  await clickButton(row("最新"));
+  await clickButton(row("旧版"));
+  expect(row("旧版")?.getAttribute("aria-current")).toBe("true");
+  expect(row("其它版本")).toBeUndefined();
+  await render(<VersioningModule section={"history/file/" + unrelated} onSection={onSection} active />);
+  expect(row("其它版本")?.getAttribute("aria-current")).toBe("true");
+  expect(row("旧版")).toBeUndefined();
+  expect(onSection).toHaveBeenCalledTimes(2);
+  expect(call).not.toHaveBeenCalled();
+});
+
 test("桌面取消恢复后把焦点还给所选历史修订", async () => {
   const path = "记录.md";
   data.set("notes.list", [{ path, title: "记录" }]);

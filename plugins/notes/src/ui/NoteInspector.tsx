@@ -4,15 +4,17 @@ import { requestOpenTask, useCapability } from "@huhu/workbench";
 import { ArrowUpRight, FileText, ListChecks, X } from "lucide-react";
 import { CommentsHost } from "./comments/CommentsHost.js";
 import { KnowledgeSources } from "./KnowledgeSources.js";
+import { NoteSavedTimeline } from "./NoteSavedTimeline.js";
 import { n } from "./i18n.js";
 
-export type InspectorTab = "outline" | "links" | "comments" | "sources";
+export type InspectorTab = "outline" | "links" | "comments" | "sources" | "history";
 
 /** 文档详情抽屉（原型 knowledge-inspector）：大纲 / 关联（反向链接）/ 历史（由版本历史模块提供）。 */
 export function NoteInspector({
   id,
   path,
   open,
+  active = true,
   headings,
   tab,
   onTab,
@@ -28,6 +30,8 @@ export function NoteInspector({
   id: string;
   path: string;
   open: boolean;
+  /** The drawer can remain mounted in a parked Notes module. */
+  active?: boolean;
   headings: readonly OutlineHeading[];
   tab: InspectorTab;
   onTab(t: InspectorTab): void;
@@ -39,13 +43,13 @@ export function NoteInspector({
   onClose(): void;
   onOpen(path: string): void;
   onJump(line: number): void;
-  onOpenHistory(): void;
+  onOpenHistory(entryId?: string): void;
   /** 跳到其他模块（关联任务 / 档案）。 */
   onNavigate?(module: string): void;
 }) {
   const setTab = onTab;
   const backlinks = useCapability<{ path: string; title: string }[]>("notes.backlinks", { path });
-  const labels = { ...n.props.tabs, sources: "来源" };
+  const labels = { ...n.props.tabs, sources: "来源", history: "历史" };
   const title = labels[tab];
   // Only the active section is listed: the one that just left stays as an inert picture for 200ms, and nothing else is mounted.
   const panel = (
@@ -77,6 +81,8 @@ export function NoteInspector({
           {(backlinks.data ?? []).length === 0 ? <p className="small muted">{n.noBacklinks}</p> : null}
           <RelatedSections path={path} onNavigate={onNavigate} />
         </section>
+      ) : tab === "history" ? (
+        <NoteSavedTimeline open={open && active} path={path} onOpenHistory={onNavigate ? onOpenHistory : undefined} />
       ) : tab === "sources" ? (
         <KnowledgeSources key={path} path={path} writable={!readOnly} />
       ) : (
@@ -105,7 +111,7 @@ export function NoteInspector({
       <header>
         <h3>{n.props.title}</h3>
         {onNavigate && (
-          <Button variant="ghost" onClick={onOpenHistory}>
+          <Button variant="ghost" onClick={() => onOpenHistory()}>
             版本历史
           </Button>
         )}
