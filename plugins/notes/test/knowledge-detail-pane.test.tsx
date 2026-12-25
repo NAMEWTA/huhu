@@ -756,3 +756,84 @@ test("记住独立表单只保存一次，收到真实记忆引用才通知列�
     calls.some((c) => ["knowledge.sources.list", "knowledge.read", "knowledge.search"].includes(c.capability)),
   ).toBe(false);
 });
+
+const typeFilter = (input: HTMLInputElement, value: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+const tickFilter = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+
+test("记忆快速筛选只发最后一个已停顿词，等待时旧行与旧游标均不可操作", async () => {
+  handlers["knowledge.search"] = ({ query }) =>
+    ok({
+      ...pageInfo,
+      hits: [memory(REF, query === "*" ? "偏好深色主题" : String(query))],
+      ...(query === "*" && { nextCursor: "old-cursor" }),
+    });
+  await mountMemory();
+  expect(named("下一页")).toBeTruthy();
+  const input = container.querySelector<HTMLInputElement>('input[type="search"]')!;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await typeFilter(input, "新");
+    await tickFilter(0);
+    expect(rowOf("偏好深色主题")).toBeUndefined();
+    expect(named("下一页")).toBeUndefined();
+    await typeFilter(input, "新目");
+    await tickFilter(25);
+    await typeFilter(input, "新目标");
+    await tickFilter(0);
+    expect(input.value).toBe("新目标");
+    expect(searchInputs().filter((v) => v.query !== "*")).toEqual([]);
+    await tickFilter(400);
+    expect(searchInputs().filter((v) => v.query !== "*")).toEqual([{ view: "memory", limit: 20, query: "新目标" }]);
+  } finally {
+    vi.useRealTimers();
+  }
+  await waitFor(() => expect(rowOf("新目标")).toBeTruthy());
+  expect(named("下一页")).toBeUndefined();
+});
+
+test("离开未停顿的记忆输入不会后台搜索，审核与普通列表分别恢复自己的筛选", async () => {
+  handlers["knowledge.sources.list"] = () => ok({ sources: [] });
+  handlers["knowledge.search"] = ({ reviewOnly, query }) =>
+    ok({
+      ...pageInfo,
+      hits: [
+        reviewOnly
+          ? { ...memory(OTHER, String(query)), trust: { status: "candidate", epistemic: "inferred" } }
+          : memory(REF, query === "*" ? "现行记忆" : String(query)),
+      ],
+    });
+  await act(async () => root.render(wrap(<Memory review />, true)));
+  await waitFor(() => expect(rowOf("现行记忆")).toBeTruthy());
+  const field = () => container.querySelector<HTMLInputElement>('input[type="search"]')!;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await typeFilter(field(), "只查列表");
+    await tickFilter(0);
+    await click(tab("审核队列"));
+    await tickFilter(0);
+    expect(field().value).toBe("");
+    await typeFilter(field(), "只查审核");
+    await tickFilter(400);
+    expect(searchInputs().filter((v) => v.query === "只查列表")).toEqual([]);
+    expect(searchInputs().filter((v) => v.query === "只查审核")).toEqual([
+      { view: "memory", limit: 20, reviewOnly: true, query: "只查审核" },
+    ]);
+    await click(tab("记忆"));
+    await tickFilter(0);
+    expect(field().value).toBe("只查列表");
+    expect(searchInputs().filter((v) => v.query === "只查列表")).toEqual([]);
+    await tickFilter(400);
+    expect(searchInputs().filter((v) => v.query === "只查列表")).toEqual([
+      { view: "memory", limit: 20, query: "只查列表" },
+    ]);
+  } finally {
+    vi.useRealTimers();
+  }
+});

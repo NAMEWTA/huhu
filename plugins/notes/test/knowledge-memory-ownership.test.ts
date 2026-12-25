@@ -24,9 +24,9 @@ test("memory list, manual capture, individual review, batch review and evidence 
   expect(panelImports).toEqual(
     expect.arrayContaining(["./KnowledgeMemoryDetails.js", "./KnowledgeMemoryTableReview.js", "@huhu/ui/data-table"]),
   );
-  expect(entry.statements.filter(ts.isFunctionDeclaration).map((s) => s.name?.text)).not.toEqual(
-    expect.arrayContaining(["MemoryDetails", "BatchReview"]),
-  );
+  const declarations = entry.statements.filter(ts.isFunctionDeclaration).map((s) => s.name?.text);
+  expect(declarations).not.toContain("MemoryDetails");
+  expect(declarations).not.toContain("BatchReview");
   expect(
     entry.statements.some(
       (s) =>
