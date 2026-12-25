@@ -157,6 +157,11 @@
 .hu-arc-sun {
   transform-origin: 0 0;
 }
+.hu-arc-moon {
+  fill: var(--arc-light);
+  stroke: var(--arc-gold);
+  stroke-width: 0.8;
+}
 .hu-arc-dial input[type="range"] {
   position: absolute;
   inset: 0 7.14%;

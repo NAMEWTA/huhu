@@ -297,16 +297,33 @@ test("A20 数值排序的首个窗口不预读非可见文件名，全选保持�
   const setAll = vi.fn();
   const noop = () => {};
   let offscreenNameReads = 0;
-  const items = entries.map((entry, index): FileEntry => {
-    const type = index === 0 ? "link" : index === 1 ? "other" : index === 2 ? "dir" : "file";
-    if (index !== 2500) return { ...entry, type };
-    return { ...entry, type, get name() { offscreenNameReads++; return entry.name; } };
-  }).reverse();
-  const expected = entries.slice(2).reverse().map((entry) => entry.name);
+  const items = entries
+    .map((entry, index): FileEntry => {
+      const type = index === 0 ? "link" : index === 1 ? "other" : index === 2 ? "dir" : "file";
+      if (index !== 2500) return { ...entry, type };
+      return {
+        ...entry,
+        type,
+        get name() {
+          offscreenNameReads++;
+          return entry.name;
+        },
+      };
+    })
+    .reverse();
+  const expected = entries
+    .slice(2)
+    .reverse()
+    .map((entry) => entry.name);
   const view = (rows: FileEntry[], names: string[] = []) => (
-    <FileTable caption="纯合成选择目录" entries={rows} onOpen={noop}
-      menuActions={() => []} menuScope="initial"
-      selection={{ names, disabled: false, toggle: noop, setAll }} />
+    <FileTable
+      caption="纯合成选择目录"
+      entries={rows}
+      onOpen={noop}
+      menuActions={() => []}
+      menuScope="initial"
+      selection={{ names, disabled: false, toggle: noop, setAll }}
+    />
   );
   const check = () => element.querySelector<HTMLInputElement>('th input[type="checkbox"]')!;
   try {

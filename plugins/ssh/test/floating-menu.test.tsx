@@ -118,7 +118,13 @@ test("普通操作在原生激活回合派发一次，不等待退出动画，�
   container.after(next);
   try {
     const { trigger, items } = await renderMenu([
-      { label: "查看", run: () => { order.push("run"); next.focus(); } },
+      {
+        label: "查看",
+        run: () => {
+          order.push("run");
+          next.focus();
+        },
+      },
     ]);
     await act(async () => trigger.click());
     const entry = items()[0]!;
@@ -146,7 +152,10 @@ test("勾选项忽略合成、229 与长按重复，正常 Space 保留当前菜
   await act(async () => trigger.click());
   const item = items()[0]!;
   for (const extra of [{ isComposing: true }, { keyCode: 229 }, { repeat: true }]) {
-    await act(() => void item.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true, ...extra })));
+    await act(
+      () =>
+        void item.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true, ...extra })),
+    );
   }
   expect(toggle).not.toHaveBeenCalled();
   await act(() => void key(item, " "));

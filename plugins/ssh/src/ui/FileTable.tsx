@@ -134,7 +134,7 @@ export function FileTable({
   const sort = override ?? { key: fileSort === "modified" ? "mtime" : fileSort, desc: fileSort !== "name" };
   const selected = useMemo(() => new Set(selection?.names), [selection?.names]);
   const canSelect = !!selection;
-  const mark = useMemo(() => canSelect ? selectionMark(entries, selected) : "empty", [entries, selected, canSelect]);
+  const mark = useMemo(() => (canSelect ? selectionMark(entries, selected) : "empty"), [entries, selected, canSelect]);
   const { key: sortKey, desc: descending } = sort;
   const sorted = useMemo(
     () =>
@@ -170,7 +170,8 @@ export function FileTable({
     if (state.disabled || state.menuScope !== target.scope || !target.anchor.isConnected) return false;
     const index = state.indexOfName(target.entry.name);
     return (
-      index !== undefined && state.sorted[index] === target.entry &&
+      index !== undefined &&
+      state.sorted[index] === target.entry &&
       target.anchor.closest<HTMLElement>("[data-file-row-name]")?.dataset.fileRowName === target.entry.name
     );
   };
@@ -228,7 +229,11 @@ export function FileTable({
     const target = event.target as HTMLElement;
     if (target.closest("thead,[role=menu]")) return;
     const forMenu = event.key === "ContextMenu" || (event.shiftKey && event.key === "F10");
-    if (!forMenu && (!virtual.enabled || !["ArrowDown", "ArrowUp", "Home", "End", "PageDown", "PageUp"].includes(event.key))) return;
+    if (
+      !forMenu &&
+      (!virtual.enabled || !["ArrowDown", "ArrowUp", "Home", "End", "PageDown", "PageUp"].includes(event.key))
+    )
+      return;
     const row = target.closest<HTMLElement>("[data-file-row-name]");
     const name = row?.dataset.fileRowName;
     const index = name === undefined ? -1 : (indexOfName(name) ?? -1);
@@ -337,7 +342,11 @@ export function FileTable({
                       if (element) element.indeterminate = mark === "mixed";
                     }}
                     disabled={selection.disabled || mark === "empty"}
-                    onChange={(event) => selection.setAll(event.target.checked ? entries.filter(isSelectable).map((entry) => entry.name) : [])}
+                    onChange={(event) =>
+                      selection.setAll(
+                        event.target.checked ? entries.filter(isSelectable).map((entry) => entry.name) : [],
+                      )
+                    }
                   />
                 </th>
               )}

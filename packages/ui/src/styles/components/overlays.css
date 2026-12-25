@@ -527,7 +527,7 @@ dialog.hu-modal[data-closing] {
 :is(.hu-action-menu, .hu-action-menu-group) > [data-tone="danger"]:not(:disabled):is(:hover, :focus-visible) {
   background: var(--danger-bg);
 }
-.hu-action-menu [role^="menuitem"] > span {
+.hu-action-menu [role^="menuitem"] > .hu-action-menu-label {
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }

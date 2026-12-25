@@ -61,7 +61,11 @@ export function ActionMenu({
     if (open && pending.current) onOpenChange(false);
   }, [open, onOpenChange]);
 
-  const alignChecks = items.some(item => "items" in item ? item.items.some(action => action.checked !== undefined) : !("kind" in item) && item.checked !== undefined);
+  const alignChecks = items.some((item) =>
+    "items" in item
+      ? item.items.some((action) => action.checked !== undefined)
+      : !("kind" in item) && item.checked !== undefined,
+  );
 
   function renderItem(item: MenuAction, position: string) {
     const { id, label, icon: Icon, tone, disabled, description, testId } = item;
@@ -79,11 +83,15 @@ export function ActionMenu({
         aria-describedby={descriptionId}
         disabled={disabled}
         tabIndex={-1}
-        onPointerMove={event => {
-          if (event.pointerType === "mouse" && !disabled && event.currentTarget !== event.currentTarget.ownerDocument.activeElement)
+        onPointerMove={(event) => {
+          if (
+            event.pointerType === "mouse" &&
+            !disabled &&
+            event.currentTarget !== event.currentTarget.ownerDocument.activeElement
+          )
             event.currentTarget.focus({ preventScroll: true });
         }}
-        onKeyDown={event => {
+        onKeyDown={(event) => {
           if (event.key !== " " || item.checked === undefined) return;
           if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
           // Prevent a second synthetic click on keyup. Space toggles in place; Enter/click chooses and closes.
@@ -101,7 +109,11 @@ export function ActionMenu({
           if (!handoff) item.run();
         }}
       >
-        {alignChecks ? <span className="hu-action-menu-mark" aria-hidden="true">{item.checked === true ? "✓" : item.checked === "mixed" ? "–" : ""}</span> : null}
+        {alignChecks ? (
+          <span className="hu-action-menu-mark" aria-hidden="true">
+            {item.checked === true ? "✓" : item.checked === "mixed" ? "–" : ""}
+          </span>
+        ) : null}
         {Icon ? <Icon className="hu-control-icon" aria-hidden /> : null}
         <span className="hu-action-menu-label">{label}</span>
         {descriptionId ? (
@@ -132,8 +144,14 @@ export function ActionMenu({
       }}
     >
       {items.map((item, index) => {
-        if ("kind" in item) return item.kind === "separator"
-          ? <hr key={item.id} role="separator" /> : <p key={item.id} className="hu-action-menu-heading">{item.label}</p>;
+        if ("kind" in item)
+          return item.kind === "separator" ? (
+            <hr key={item.id} role="separator" />
+          ) : (
+            <p key={item.id} className="hu-action-menu-heading">
+              {item.label}
+            </p>
+          );
         if (!("items" in item)) return renderItem(item, String(index));
         const headingId = `${menuId}-heading-${index}`;
         return (
