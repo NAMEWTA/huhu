@@ -341,14 +341,14 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     parkedDocument.current = { session, locale, checkpoint };
   }, [active, locale, selected, vaultId]);
   const [inspector, commitInspector] = useState(false);
+  const [visitedInspector, setVisitedInspector] = useState(false);
   const setInspector = (open: boolean, onReady?: () => void) => {
     inspectorIntent.run(open ? inspectorViewAssets : null, () => {
+      if (open) setVisitedInspector(true);
       commitInspector(open);
       onReady?.();
     });
   };
-  const [visitedInspector, setVisitedInspector] = useState(false);
-  if (inspector && !visitedInspector) setVisitedInspector(true);
   const inspectorId = useId();
   const inspectorTrigger = useRef<HTMLElement | null>(null);
   const closeInspector = () => {
@@ -395,10 +395,6 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const registerFlush = useCallback((flush: (() => Promise<boolean>) | null) => {
     flushRef.current = flush;
   }, []);
-  const headings = useMemo(
-    () => (visitedInspector && inspectorTab === "outline" ? (editorPort?.getOutline(docText) ?? []) : []),
-    [docText, editorPort, visitedInspector, inspectorTab],
-  );
   const filter = section === "tags" ? { tag } : section;
   const list = useCapability<NoteRef[]>("notes.list", { filter });
   const every = useCapability<NoteRef[]>("notes.list", { filter: "all" });
@@ -561,6 +557,12 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const restrictedFile =
     tab?.kind === "file" &&
     (tab.view === "viewer" || (hasProtectedSegment(tab.path) && !isKnowledgeWikiPath(tab.path)));
+  const inspectorActive = active && paneActive && knowledgeView === "files" && tab?.kind === "file" && !restrictedFile;
+  const outlineVisible = inspector && inspectorActive && inspectorTab === "outline";
+  const headings = useMemo(
+    () => (outlineVisible ? (editorPort?.getOutline(docText) ?? []) : []),
+    [docText, editorPort, outlineVisible],
+  );
   const selectedFile =
     tab?.kind === "file" && !restrictedFile ? (fileRefs.find((f) => f.path === tab.path) ?? null) : null;
   useLayoutEffect(() => {
@@ -1109,7 +1111,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         id={inspectorId}
         path={selected}
         open={inspector}
-        active={active && paneActive}
+        active={inspectorActive}
         headings={headings}
         tab={inspectorTab}
         onTab={setInspectorTab}
