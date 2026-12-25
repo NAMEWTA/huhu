@@ -1,0 +1,183 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer modules {
+  .notes-document-area > .hu-empty-state {
+    margin-block: auto;
+  }
+  .notes-document-area {
+    background: var(--bg);
+  }
+  .notes-document-toolbar > .row {
+    gap: 8px;
+    overflow: hidden;
+  }
+  .notes-document-toolbar > .row > svg {
+    color: var(--faint);
+  }
+  .notes-breadcrumb,
+  .notes-filename {
+    font-size: var(--fs-list);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .notes-breadcrumb {
+    color: var(--faint);
+    max-width: 100px;
+    flex-shrink: 0;
+  }
+  .notes-filename {
+    color: var(--muted);
+  }
+  .notes-toolbar-divider {
+    display: block;
+    width: 1px;
+    height: 14px;
+    background: var(--line);
+    margin: 0 5px;
+  }
+  .notes-save-detail {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  .notes-editor-layout {
+    display: flex;
+    position: relative;
+    overflow: clip;
+    flex: 1;
+    min-height: 0;
+  }
+  .notes-editor-body {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+  }
+  .notes-editor-surface {
+    flex: 1;
+    min-inline-size: 0;
+    min-block-size: 0;
+    block-size: 100%;
+    background: var(--bg);
+  }
+  /* 编辑正文（ProseMirror / CodeMirror 的可编辑区）不画宿主焦点环，焦点由左上角标记指示；须在 modules 层才压过全局焦点环。 */
+  .notes-editor-surface [contenteditable="true"]:focus {
+    outline: none;
+  }
+  .notes-editor-body:has(.notes-editor-surface [contenteditable="true"]:focus-visible)::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: 2rem;
+    border-block-start: 2px solid var(--focus);
+    pointer-events: none;
+  }
+  .notes-reading-pane {
+    flex: 1;
+    min-width: 0;
+    overflow: auto;
+    padding: 35px clamp(25px, 6vw, 76px) 48px;
+    background: var(--bg);
+  }
+  .notes-reading-pane .markdown {
+    max-width: 780px;
+    margin: auto;
+    font-size: var(--fs-editor);
+    line-height: var(--editor-line);
+  }
+  .notes-reading-pane .markdown h1 {
+    font-size: 29px;
+    line-height: 1.45;
+    letter-spacing: -0.5px;
+    font-weight: 660;
+    margin-top: 0;
+    margin-bottom: 22px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid var(--line);
+  }
+  .notes-reading-pane .markdown h2 {
+    font-size: 19px;
+    font-weight: 600;
+    margin-top: 32px;
+    margin-bottom: 15px;
+    letter-spacing: -0.2px;
+  }
+  .notes-reading-pane .markdown h3 {
+    font-size: 16px;
+    margin-top: 24px;
+  }
+  .notes-reading-pane .markdown p {
+    line-height: var(--editor-line);
+    margin-bottom: 17px;
+  }
+  .notes-reading-pane .markdown > blockquote {
+    padding: 12px 18px;
+    margin: 18px 0 26px;
+    background: var(--muted-bg);
+    border-left: 3px solid var(--line);
+    border-radius: 0 6px 6px 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .notes-reading-pane .markdown > blockquote p {
+    margin: 0;
+    line-height: 1.85;
+  }
+  .notes-reading-pane .markdown li {
+    margin: 7px 0;
+    line-height: 1.85;
+  }
+  .notes-source-pane {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    background: var(--bg);
+  }
+  .notes-editor-body.is-split > .notes-source-pane {
+    flex: 1 1 50%;
+    border-right: 1px solid var(--line);
+  }
+  .notes-editor-body.is-split > .notes-reading-pane {
+    flex: 1 1 50%;
+    padding: 22px 26px 35px;
+  }
+  .notes-editor-body.is-split .markdown {
+    font-size: 13px;
+  }
+  .notes-editor-body.is-split .markdown h1 {
+    font-size: 22px;
+  }
+  .notes-editor-body.is-split .markdown h2 {
+    font-size: 16px;
+  }
+  .notes-document-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 28px;
+    font-variant-numeric: tabular-nums;
+    line-height: 18px;
+    flex-shrink: 0;
+    padding: 0 15px;
+    border-top: 1px solid var(--line);
+    font-size: var(--fs-list);
+    color: var(--faint);
+    gap: 10px;
+  }
+  .notes-document-status .row {
+    gap: 8px;
+  }
+  .notes-save-dot {
+    height: 4px;
+    width: 4px;
+    background: var(--success);
+    border-radius: 50%;
+  }
+}
