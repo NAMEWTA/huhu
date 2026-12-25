@@ -7,6 +7,7 @@ import { formatWebLocation } from "../../../packages/contracts/src/public-host.j
 import { seedCommitGraph } from "../../../packages/ui/test/commit-graph-fixture.js";
 import { openOwnedApp as openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { observeVersionAction } from "../helpers/versioning-before-action.js";
 import { treeItem, treeSettled } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -433,6 +434,7 @@ test("独立手机 Web 全宽读提交差异，返回、浏览器后退和宽窄
 });
 
 test("U14 无历史文件保存两版，切换比较、取消恢复后打开当前正文", async () => {
+  const journeyStarted = performance.now();
   const file = "会议/" + "跨部门审批议程".repeat(8) + " #2.md";
   const { page, vault, close } = await openApp(
     {},
@@ -449,7 +451,9 @@ test("U14 无历史文件保存两版，切换比较、取消恢复后打开当�
     await expect(page.getByTestId("git-not-repo")).toBeVisible();
     await page.getByTestId("versioning-nav-history").click();
     await page.getByTestId("history-file").fill("#2");
-    await page.getByRole("option", { name: file, exact: true }).click();
+    await observeVersionAction(page, journeyStarted, { kind: "history", path: file }, () =>
+      page.getByRole("option", { name: file, exact: true }).click(),
+    );
     await expect(page.getByText("这个文件还没有历史版本")).toBeVisible();
     const name = page.getByLabel("版本名称", { exact: true });
     const save = page.getByRole("button", { name: "保存当前版本" });
@@ -492,6 +496,7 @@ test("U14 无历史文件保存两版，切换比较、取消恢复后打开当�
 });
 
 test("B03 部分暂存和提交基线漂移：保留说明、拒绝旧集合并仅提交重新确认的内容", async () => {
+  const journeyStarted = performance.now();
   test.setTimeout(90_000);
   const partial = "部分暂存.md";
   const second = "完整暂存.md";
@@ -548,7 +553,9 @@ test("B03 部分暂存和提交基线漂移：保留说明、拒绝旧集合并�
     writeFileSync(path.join(vault, partial), staged + "\n");
     git(vault, "add", "--", partial);
     writeFileSync(path.join(vault, partial), working + "\n");
-    await gitPage.getByRole("button", { name: "刷新变更", exact: true }).click();
+    await observeVersionAction(page, journeyStarted, { kind: "refresh" }, () =>
+      gitPage.getByRole("button", { name: "刷新变更", exact: true }).click(),
+    );
     await expect(stageRow).toBeVisible();
     await expect(gitPage.getByTestId("git-staged")).toHaveCount(2);
     await stageRow.locator("button[aria-pressed]").click();
