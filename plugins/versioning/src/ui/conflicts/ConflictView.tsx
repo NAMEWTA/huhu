@@ -1,6 +1,7 @@
-import { Disclosure, Badge, Banner, Button, Dialog, EmptyState } from "@huhu/ui";
+import { Disclosure, Badge, Banner, Button, Dialog, EmptyState, useCrossfadePaneActive } from "@huhu/ui";
+import { ReviewDiff } from "@huhu/ui/review";
 import { ContentButton } from "@huhu/ui/controls";
-import { useCapability } from "@huhu/workbench";
+import { useCapability, useEngine } from "@huhu/workbench";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { t } from "../i18n.js";
 import { useCall } from "../useCall.js";
@@ -26,8 +27,14 @@ type FileView =
 
 const CONTEXT = 3;
 
-export function ConflictView({ onBack }: { onBack: () => void }) {
+export function ConflictView(props: { onBack: () => void }) {
+  const engine = useEngine();
+  return <ConflictSessionView key={JSON.stringify([engine.vaultId, engine.connectionGeneration])} {...props} />;
+}
+
+function ConflictSessionView({ onBack }: { onBack: () => void }) {
   const call = useCall();
+  const activePane = useCrossfadePaneActive();
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const blocked = vault.isError || vault.data?.readOnly !== false;
   const fileProgressId = useId();
@@ -56,9 +63,16 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
   const conflict = list.data?.conflict ?? null;
   const conflictId = conflict?.id;
   const activeConflictId = useRef(conflictId);
+  const files = conflict?.files ?? [];
+  const current = files.find((f) => f.path === sel) ?? files[0];
+  const activeFile = useRef(current?.path);
   useLayoutEffect(() => {
     activeConflictId.current = conflictId;
-  }, [conflictId]);
+    activeFile.current = current?.path;
+    return () => {
+      activeFile.current = undefined;
+    };
+  }, [conflictId, current?.path]);
   const msg = message && (!conflictId || message.sessionId === conflictId) ? message : null;
   const [trackedConflict, setTrackedConflict] = useState(conflictId);
   if (conflictId !== trackedConflict) {
@@ -106,8 +120,8 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
       </div>
     );
   }
-  const files = conflict.files;
-  const current = files.find((f) => f.path === sel) ?? files[0];
+  const freshView = activePane && list.isSuccess && !list.isError && !list.isFetching;
+  const canBatch = freshView && vault.isSuccess && !vault.isFetching && !blocked && !busy && msg?.tone !== "stale";
   const total = files.reduce((n, f) => n + (f.kind === "blocks" ? f.blocks : 1), 0);
   const resolvedCount = (f: (typeof files)[number]) =>
     f.kind === "blocks"
@@ -215,6 +229,27 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
           path={current.path}
           choices={blocks[current.path] ?? []}
           pick={whole[current.path]}
+          expectedBlocks={current.kind === "blocks" ? current.blocks : 0}
+          allowReview={freshView}
+          allowBatch={canBatch && current.kind === "blocks"}
+          onBatch={(indexes, pick) => {
+            const stillCurrent = () => activeConflictId.current === conflict.id && activeFile.current === current.path;
+            if (
+              !canBatch ||
+              current.kind !== "blocks" ||
+              !stillCurrent() ||
+              !indexes.length ||
+              indexes.some((i) => !Number.isSafeInteger(i) || i < 0 || i >= current.blocks)
+            )
+              return;
+            setBlocks((b) => {
+              if (!stillCurrent()) return b;
+              const next = [...(b[current.path] ?? [])];
+              // A later individual/manual choice always wins over this batch draft.
+              for (const i of indexes) if (next[i] === undefined) next[i] = pick;
+              return { ...b, [current.path]: next };
+            });
+          }}
           onChoice={(i, c) =>
             setBlocks((b) => {
               const next = [...(b[current.path] ?? [])];
@@ -280,16 +315,25 @@ function FileBody({
   path,
   choices,
   pick,
+  expectedBlocks,
+  allowReview,
+  allowBatch,
+  onBatch,
   onChoice,
   onPick,
 }: {
   path: string;
   choices: (Choice | undefined)[];
   pick: WholePick | undefined;
+  expectedBlocks: number;
+  allowReview: boolean;
+  allowBatch: boolean;
+  onBatch: (indexes: number[], pick: "ours" | "theirs") => void;
   onChoice: (i: number, c: Choice) => void;
   onPick: (p: WholePick) => void;
 }) {
   const view = useCapability<FileView>("conflicts.read", { path });
+  const [reviewIndex, setReviewIndex] = useState<number | null>(null);
   if (view.isError)
     return (
       <div role="alert" className="version-status-danger">
@@ -349,14 +393,56 @@ function FileBody({
       </div>
     );
   }
-  const nBlocks = v.segments.filter((s) => s.kind === "conflict").length;
+  const textBlocks = v.segments.filter((s) => s.kind === "conflict");
+  const nBlocks = textBlocks.length;
+  // The ordinary read must match the listed file and all its actual block
+  // identities before we can prepare a batch of local draft choices.
+  const exact =
+    view.isSuccess &&
+    !view.isError &&
+    !view.isFetching &&
+    v.path === path &&
+    nBlocks === expectedBlocks &&
+    textBlocks.every((s, i) => s.index === i);
+  const pending = exact ? textBlocks.filter((s) => choices[s.index] === undefined).map((s) => s.index) : [];
   return (
     <div data-testid="conflict-blocks">
+      <div className="hu-row" role="group" aria-label="当前文件批量选择">
+        <span>
+          {exact
+            ? `未决定 ${pending.length} 个文字块；已选择、手工编辑和其它文件不会改变。`
+            : "冲突内容尚未重新确认，暂不能批量选择。"}
+        </span>
+        <Button
+          disabled={!allowBatch || !pending.length}
+          data-testid="conflict-batch-ours"
+          onClick={() => onBatch(pending, "ours")}
+        >
+          未决定块采用本地
+        </Button>
+        <Button
+          disabled={!allowBatch || !pending.length}
+          data-testid="conflict-batch-theirs"
+          onClick={() => onBatch(pending, "theirs")}
+        >
+          未决定块采用远端
+        </Button>
+      </div>
       {v.segments.map((s, i) =>
         s.kind === "common" ? (
           <Common key={i} text={s.text} first={i === 0} last={i === v.segments.length - 1} />
         ) : (
-          <Block key={i} seg={s} n={nBlocks} choice={choices[s.index]} onChoice={(c) => onChoice(s.index, c)} />
+          <Block
+            key={i}
+            seg={s}
+            n={nBlocks}
+            path={path}
+            choice={choices[s.index]}
+            onChoice={(c) => onChoice(s.index, c)}
+            allowReview={allowReview && exact}
+            reviewOpen={reviewIndex === s.index}
+            onReviewOpenChange={(open) => setReviewIndex(open ? s.index : null)}
+          />
         ),
       )}
     </div>
@@ -384,13 +470,21 @@ function Common({ text, first, last }: { text: string; first: boolean; last: boo
 function Block({
   seg,
   n,
+  path,
   choice,
   onChoice,
+  allowReview,
+  reviewOpen,
+  onReviewOpenChange,
 }: {
   seg: Extract<Seg, { kind: "conflict" }>;
   n: number;
+  path: string;
   choice: Choice | undefined;
   onChoice: (c: Choice) => void;
+  allowReview: boolean;
+  reviewOpen: boolean;
+  onReviewOpenChange: (open: boolean) => void;
 }) {
   const kind = choice === undefined ? null : typeof choice === "string" ? choice : "custom";
   const [draft, setDraft] = useState(typeof choice === "object" ? choice.custom : seg.ours);
@@ -422,6 +516,21 @@ function Block({
           </pre>
         </div>
       </div>
+      {allowReview ? (
+        <Disclosure
+          label="比较本地与远端的行和词"
+          open={reviewOpen}
+          onOpenChange={onReviewOpenChange}
+          data-testid="conflict-word-diff"
+        >
+          {reviewOpen ? (
+            <>
+              <p>本地 → 远端 · 块内行号 · 仅查看，不改变已选结果。</p>
+              <ReviewDiff path={path} before={seg.ours} after={seg.theirs} allowFileExport={false} />
+            </>
+          ) : null}
+        </Disclosure>
+      ) : null}
       <div role="radiogroup" aria-label={label} className="hu-row">
         {(
           [
