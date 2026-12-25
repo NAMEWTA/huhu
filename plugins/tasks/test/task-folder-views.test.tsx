@@ -271,7 +271,7 @@ function measureRailRows(defaultHeight = 64) {
     measured,
     observations,
     resize(element: Element, height: number) {
-      for (const observer of [...liveObservers]) observer.deliver(element, height);
+      liveObservers.forEach((observer) => observer.deliver(element, height));
     },
   };
 }
@@ -362,8 +362,10 @@ test("A19 分类批量选择同一长列表窗口，离屏选中和原键盘焦�
     scroll.scrollTop = 300 * 58;
     scroll.dispatchEvent(new Event("scroll"));
   });
-  const checkbox = item(301)?.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-  expect(checkbox?.getAttribute("aria-label")).toBe("选择 pick-300");
+  const checkbox = item(301)?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+  expect(checkbox).toBeInstanceOf(HTMLInputElement);
+  if (!checkbox) throw new Error("第 301 行未挂载真实选择框");
+  expect(checkbox.getAttribute("aria-label")).toBe("选择 pick-300");
   await act(async () => {
     checkbox.focus();
     checkbox.click();
