@@ -3,6 +3,7 @@ import type { HtmlTagDescriptor, Plugin, Rolldown } from "vite";
 const sources = [
   "packages/ui/src/styles/style-parts/workbench-access-layout.css",
   "packages/ui/src/styles/style-parts/workbench-control-surfaces.css",
+  "packages/ui/src/styles/style-parts/workbench-control-interactions.css",
   "packages/ui/src/styles/style-parts/workbench-overlays.css",
   "packages/ui/src/styles/style-parts/workbench-feedback.css",
   "packages/workbench/src/shell/style-parts/workbench-chrome.css",

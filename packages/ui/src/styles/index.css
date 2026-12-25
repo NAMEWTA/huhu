@@ -35,6 +35,8 @@
 @import "./components/symbol-tones.css";
 @import "./components/resource-pane-breakpoints.css";
 @import "./components/core.css" layer(components);
+@import "./components/workspace-page-content.css" layer(components);
+@import "./components/core-interactions.css" layer(components);
 @import "./components/settings.css" layer(components);
 @import "./components/view-frame.css";
 @import "./components/capabilities-filter.css";
