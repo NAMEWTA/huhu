@@ -28,7 +28,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { resolveLinkTargetIntent } from '@/components/link-target-intent';
 import { usePageList } from '@/components/PageListContext';
-import { LINT_NAV_EVENT, type LintNavDetail } from '@/components/ProblemsPanel';
+import { LINT_NAV_EVENT, type LintNavDetail } from '@/editor/navigation-event-contract';
 import { isKnownPageDocName } from '@/components/page-membership';
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';

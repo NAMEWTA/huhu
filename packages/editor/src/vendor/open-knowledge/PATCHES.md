@@ -262,7 +262,7 @@
 - `app/src/components/emoji-picker.tsx`：按编辑器语言加载离线表情名称和分类，中文数据保留英文搜索别名。依赖是现有 Frimousse 0.3.0，数据钉在其上游开发包版本 emojibase-data 16.0.2。
 - Frimousse 直接取同源 JSON，桌面与浏览器验证入口由 `packages/editor/build/offline-emoji.mjs` 提供固定离线数据，中文继续保留英文搜索别名。
 - `app/src/editor/components/image-target-existence.ts` 将桌面笔记索引之外的图片交给已有 Vault 媒体协议判定，避免将存在的相对路径图片标记为丢失。
-- `app/src/editor/components/EmojiInsertPopover.tsx`：允许按编辑区限制事件归属，Radix 关闭时沿用选中或取消分支各自的焦点行为。
+- `app/src/editor/components/EmojiInsertPopover.tsx`：允许按编辑区限制事件归属，Radix 关闭时沿用选中或取消分支各自的焦点行为；真实打开表情弹层时才请求共享选择器实现，文档销毁或归属变更立即撤销，迟到模块不得选中或抢回焦点。
 - `app/src/editor/components/EmojiInsertPopover.dom.test.tsx`：原样迁入上游组件测试。
 
 ### Task05 本地编辑器右键与模板导入
@@ -320,7 +320,7 @@
 - P-F09-04 `app/src/editor/extensions/mark-identity.ts`：旧标记 ID 表为空且仅插入无标记文本时保留插件状态，沿用原有注册与注销回调。
 - P-F09-05 `app/src/editor/extensions/code-block-lowlight-plugin.ts`：在普通段落插字且选区未涉及高亮块时映射已有装饰，保留可能改变高亮的事务的完整检查。
 - P-F09-06 `app/src/editor/extensions/heading-anchors.ts`：将标题装饰存入插件状态，普通顶层段落插字只映射位置，可能改变标题或结构时重新分配 slug。
-- P-F09-07 `app/src/editor/TiptapEditor.tsx`：本地扩展 Tiptap Placeholder，只有严格处于非空顶层文本块内部的单光标能直接返回空装饰。其他情况调用上游插件。
+- P-F09-07 `app/src/editor/TiptapEditor.tsx`：本地扩展 Tiptap Placeholder，只有严格处于非空顶层文本块内部的单光标能直接返回空装饰。其他情况调用上游插件。 大纲导航同步事件来自纯协议，不静态载入大纲面板。
 - P-F09-08 `app/src/editor/caret-label-layer.ts`：首次注册协作光标标签前跳过编辑 DOM 的扫描，标签层仍在原时机创建和放置。
 - P-F09-09 `app/src/editor/extensions/paragraph-fast-path.test.ts`：新增装饰和 ID 等价性测试，覆盖输入守卫、占位提示及协作标签回退。
 
@@ -340,13 +340,13 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/components/ActivityModeContent.tsx`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/components/GraphPanel.tsx`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/components/GraphView.tsx`：通过 OK 的局部请求入口访问宿主路由。
-- `app/src/components/LinksPanel.tsx`：通过 OK 的局部请求入口访问宿主路由。
-- `app/src/components/OutlinePanel.tsx`：通过 OK 的局部请求入口访问宿主路由。
+- `app/src/components/LinksPanel.tsx`：通过 OK 的局部请求入口访问宿主路由；链接定位只读取纯检查导航协议，不依赖问题面板实现。
+- `app/src/components/OutlinePanel.tsx`：通过 OK 的局部请求入口访问宿主路由，保留原事件命名导出，实际面板与事件协议分开。
 - `app/src/components/PageListContext.tsx`：通过 OK 的局部请求入口访问宿主路由。页面列表快照在首次读取时分别生成 Wiki 全路径与文件名索引，供 React 与编辑器使用。
 - `app/src/components/TimelinePanel.tsx`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/components/file-tree-listing-transport.ts`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/components/handoff/useInstalledAgents.ts`：通过 OK 的局部请求入口访问宿主路由。
-- `app/src/editor/SourceEditor.tsx`：源码与富文本使用相同的文档撤销管理器。
+- `app/src/editor/SourceEditor.tsx`：源码与富文本使用相同的文档撤销管理器。 完整源码编辑器的真实资源入口独立引入查找面板样式，保留原搜索、焦点与撤销生命周期；大纲/检查定位同步协议不装入两个面板。
 - `app/src/editor/image-upload/index.ts`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/editor/image-upload/upload-file.ts`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/editor/link-preview/external-link-preview.ts`：通过 OK 的局部请求入口访问宿主路由。
@@ -801,6 +801,61 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/plugins/wiki-link-completion-demand.dom.test.ts`
 - `app/src/editor/plugins/wiki-link-source.ts`
 
+## 工作台 A14：完整源码模式的专属查找样式
+
+- `app/src/cmd-f.css`：只由实际 SourceEditor 模块引入，保留原选择器与 vendor.ok-rules 层。三处原 @apply 按实际生成的原声明改为直接引用共享主题变量，不新增局部默认值；共享全局样式由原生成器不再提前导入本表，不改变首次可编辑、搜索、取消或真实激活行为。
+
+## 工作台 A14：表情选择器只随显式打开装入
+
+富文本斜杠菜单和页面属性图标共用同一份按需选择器资源。同步打开事件、插入位置、离线数据及两种语种保持原样；关闭、文档销毁、失败后的重试及选择仍由各真实弹层所有者处理。
+
+- `app/src/components/PageHeaderWidgets.tsx`
+- `app/src/components/emoji-picker-demand.tsx`
+- `app/src/components/emoji-picker-demand-lifecycle.dom.test.tsx`
+- `app/src/components/emoji-picker-owner-demand.dom.test.tsx`
+- `app/src/components/emoji-picker-page-owner-pending.dom.test.tsx`
+
+## R26 — 显式外部代理配置对话框的需求所有权
+
+- `app/src/components/settings/agent-connection-dialog-model.ts`：原连接视图构造、行配对和精确保存 intent 的纯模型移出 UI；保留原文件已有导出，原模型逻辑不变。
+- `app/src/components/settings/AgentConnectionDialogs.tsx`：原配置与移除对话框、保存校验、共享安装冲突和焦点行为保留，只改纯模型 import/export。
+- `app/src/components/handoff/ExternalHandoffGate.tsx`：初始文件树不静态载入配置 UI；只有真实用户 handoff 读取且确认未连接的 setup 状态才触发模块。加载中可取消，失败显式重试，过期请求不能重开，已知未连接不因加载失败/延迟变成 readiness bypass；复用原 OK 作用域 portal 和现有双语标签。
+- `app/src/components/handoff/ExternalHandoffGate.owner.dom.test.tsx`：宿主域实际 import AST、真实 registry 连接快照、实际配置对话框和可控资源等待/失败、取消、替代、卸载、焦点和真实原保存/派遣边界。
+
 ## 工作台 A23：性能夹具的类型不变量
 
 - `core/src/markdown/fixtures/perf/generate.ts`：明确权重候选末项与随机词索引的存在性不变量；保留固定种子、权重分布、随机调用次数、原循环次数与合法输入输出。
+
+## 工作台 A14：大纲和检查定位的即时协议与可选面板分离
+
+- `app/src/editor/navigation-event-contract.ts`：原五个常量、两种事件detail的逐字静态定义移入无运行时依赖的共同协议。保持编辑器事务即时注册、事件名及回调身份。
+- `app/src/editor/source-editor-navigation.ts`：原跳转存储仅引用协议类型，保留同一TTL、Yjs锚和模式清理。
+- `app/src/components/OutlinePanel.tsx`、`app/src/components/ProblemsPanel.tsx`：原面板保持实际请求、布局、操作及原导出；现从协议导入并原名重导出。
+- `app/src/components/LinksPanel.tsx`、`app/src/editor/SourceEditor.tsx`、`app/src/editor/TiptapEditor.tsx`、`app/src/editor/extensions/markdown-lint-decorations.ts`：应用原真实发送/监听端直接读取协议，同一真实定位动作、滚动和选择，不将检查或大纲能力推迟、不更改其他编辑资源。
+
+## 工作台 A14：宿主文档属性行的实际需求所有权
+
+原同步上游入口仍直接渲染原行，Y.Text 绑定、序列、诊断、字段名称/值、排序、评论、读写权限及受管属性不变。宿主普通空正文不提前取属性行资源；已存在的属性和用户添加动作立即请求同一实际视图，失败重试/待装入取消与焦点回还是显式状态，非空文档首次可编辑/可读须等真实属性行可用。
+
+- `app/src/components/DeferredPropertyPanel.tsx`
+- `app/src/components/FrontmatterRow.tsx`
+- `app/src/components/PropertyAddFooter.tsx`
+- `app/src/components/PropertyPanel.tsx`
+- `app/src/components/PropertyPanelController.tsx`
+- `app/src/components/PropertyPanelRows.tsx`
+- `app/src/components/PropertyWidgets.tsx`
+- `app/src/components/ReadonlyPropertyPanel.tsx`
+- `app/src/components/ReadonlyPropertyPanelController.tsx`
+- `app/src/components/ReadonlyPropertyRows.tsx`
+- `app/src/components/hosted-property-row-demand.dom.test.tsx`
+- `app/src/components/property-rows-contract.ts`
+- `app/src/components/property-value-model.ts`
+
+
+## 工作台 A14：已按真实交互加载的编辑器样式所有权
+- `app/src/globals.css`：完整迁出两个独立样式段；保留协作光标、agent flash、working avatar、文档与源模式规则及原 Tailwind 扫描边界。
+- `app/src/components/ok-blob.css`：原 mascot 选择器、全部动画和 reduced-motion 回退原序迁移。
+- `app/src/components/OkBlob.tsx`：仅在真实品牌组件入口导入原样式；现有连接配置动态入口为其唯一生产上游。
+- `app/src/editor/components/code-input-overlays.css`：保留原 CodeMirror 属性输入/编辑源码对话框完整规则，不迁走通用编辑器、源模式或正文样式。
+- `app/src/editor/components/CodeMirrorPropInput.tsx`：在实际属性面板使用此控制时同步携带样式；原属性/焦点/输入逻辑不变。
+- `app/src/editor/components/CodePreviewEditModal.tsx`：实际编辑源码模态已按意图动态加载，样式随同一模块到达，取消/提交/失败恢复不变。

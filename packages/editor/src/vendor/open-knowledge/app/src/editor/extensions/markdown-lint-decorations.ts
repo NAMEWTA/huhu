@@ -13,7 +13,7 @@ import { type Editor, Extension } from '@tiptap/core';
 import type { Node as PmNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
-import { LINT_NAV_EVENT, type LintNavDetail } from '@/components/ProblemsPanel';
+import { LINT_NAV_EVENT, type LintNavDetail } from '@/editor/navigation-event-contract';
 import { buttonVariants } from '@/components/ui/button';
 import { collectFixes, LINT_SOURCE_FIXED_EVENT } from '@/editor/apply-lint-fix';
 import {

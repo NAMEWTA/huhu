@@ -4,7 +4,7 @@ import { ALLOWED_IMAGE_MIME_TYPES } from '@inkeep/open-knowledge-core/constants/
 import { useLingui } from '@lingui/react/macro';
 import { ImagePlus, Smile, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { FrimousseEmojiPicker } from '@/components/emoji-picker';
+import { DeferredEmojiPicker } from '@/components/emoji-picker-demand';
 import type { CommonWidgetProps } from '@/components/PropertyWidgets';
 import { resolvePageCover, resolvePageIcon } from '@/components/page-header-utils';
 import { Button } from '@/components/ui/button';
@@ -78,13 +78,16 @@ export function PageIconWidget({ keyName, value, onCommit }: CommonWidgetProps<s
           </button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="end" aria-label={t`Emoji picker`}>
-          <FrimousseEmojiPicker
-            onSelect={(emoji) => {
-              setDraft(emoji);
-              onCommit(emoji);
-              setPickerOpen(false);
-            }}
-          />
+          {pickerOpen ? (
+            <DeferredEmojiPicker
+              onSelect={(emoji) => {
+                setDraft(emoji);
+                onCommit(emoji);
+                setPickerOpen(false);
+              }}
+              onCancel={() => setPickerOpen(false)}
+            />
+          ) : null}
         </PopoverContent>
       </Popover>
     </div>

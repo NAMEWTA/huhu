@@ -169,3 +169,14 @@ test("keeps OK base and component rules within vendor sublayers", async () => {
   );
   assert.match(result.css, /input:where\(\.ok-root, \.ok-root \*\)/);
 });
+
+test("scopes the exact vendor SourceEditor find-panel sheet without scoping a decoy", async () => {
+  const input = ".source-editor .cm-editor .cm-panel.cm-search { display: flex; }";
+  const source = await postcss([okScopePlugin()]).process(input, {
+    from: "packages/editor/src/vendor/open-knowledge/app/src/cmd-f.css",
+  });
+  assert.equal(source.root.nodes[0].params, "vendor.ok-rules");
+  assert.match(source.css, /\.cm-panel\.cm-search:where\(\.ok-root, \.ok-root \*\)/);
+  const decoy = await postcss([okScopePlugin()]).process(input, { from: "packages/editor/src/other/cmd-f.css" });
+  assert.equal(decoy.css, input);
+});
