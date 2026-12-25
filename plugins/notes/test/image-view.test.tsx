@@ -9,6 +9,7 @@ import { act, type ReactNode, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ImageView } from "../src/ui/viewers/ImageAndUnknown.js";
 import { recallImage } from "../src/ui/viewers/image-handoff.js";
+import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 
 // Use the repository's desktop renderer without adding a second renderer dependency to Notes.
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
@@ -759,3 +760,149 @@ it("returns to the exact authorised tree file after its narrow/wide row remount,
     elsewhere.remove();
   }
 });
+
+function inlineDocumentOwner() {
+  const module = document.createElement("div");
+  module.dataset.testid = "notes-module";
+  const note = document.createElement("section");
+  note.dataset.testid = "note-document";
+  const markdown = document.createElement("div");
+  markdown.dataset.testid = "markdown-editor";
+  const scroll = document.createElement("div");
+  scroll.dataset.testid = "editor-scroll-container";
+  const editor = document.createElement("div");
+  editor.className = "ProseMirror";
+  editor.contentEditable = "true";
+  editor.tabIndex = 0;
+  const originalImage = document.createElement("img");
+  originalImage.alt = "Original document image";
+  editor.append(originalImage);
+  scroll.append(editor);
+  markdown.append(scroll);
+  note.append(markdown);
+  module.append(note);
+  document.body.append(module);
+  editor.focus();
+  scroll.scrollTop = 1439;
+  scroll.scrollLeft = 23;
+  return { module, note, markdown, scroll, editor, originalImage };
+}
+
+it("B10 inline document Escape restores the current original scroll during native focus return, not the opening position", async () => {
+  const fixture = inlineDocumentOwner();
+  const { scroll, editor, originalImage } = fixture;
+  const animations = installFakeAnimate();
+  const dismiss = vi.fn(() => [scroll.scrollLeft, scroll.scrollTop]);
+  const originalClose = HTMLDialogElement.prototype.close;
+  const close = vi.spyOn(HTMLDialogElement.prototype, "close").mockImplementation(function (this: HTMLDialogElement) {
+    originalClose.call(this);
+    // jsdom has no layout/native focus-scroll algorithm. Model only the observed
+    // native focus return's change at this exact closing boundary (not a paint).
+    editor.focus();
+    scroll.scrollTop = 62;
+    scroll.scrollLeft = 0;
+  });
+  handlers["vault.readBinary"] = () => ok({ base64: "IMAGE" });
+  const overlay = {
+    origin: editor,
+    isCurrent: () => true,
+    canRead: () => true,
+    onBeginClose: () => true,
+    onDismiss: dismiss,
+    onCatalog: vi.fn(),
+  };
+  try {
+    await show(view("shots/a.png", vaultName, 100, undefined, overlay));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("IMAGE")));
+    await act(async () => animations.forEach((animation) => animation.finish()));
+    expect(scroll.scrollTop).toBe(1439);
+    await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
+    expect(detailPane().open).toBe(true);
+    expect(detailPane().hasAttribute("data-closing")).toBe(true);
+    expect(close).not.toHaveBeenCalled();
+    // A legitimate later scroll while the exit is playing must supersede the
+    // opening snapshot. Do not touch the editor's selection or replace any DOM.
+    scroll.scrollTop = 1201;
+    scroll.scrollLeft = 31;
+    await act(async () => animations.forEach((animation) => animation.finish()));
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(editor);
+    expect(editor.contains(originalImage)).toBe(true);
+    expect(originalImage.isConnected).toBe(true);
+    expect(scroll.scrollTop).toBe(1201);
+    expect(scroll.scrollLeft).toBe(31);
+    expect(dismiss).toHaveReturnedWith([31, 1201]);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    scroll.scrollTop = 711;
+    await flush();
+    expect(scroll.scrollTop).toBe(711);
+  } finally {
+    removeFakeAnimate();
+    fixture.module.remove();
+  }
+});
+
+it.each(["catalog", "owner-replaced", "intent-retired"] as const)(
+  "B10 inline document native close does not replay a scroll into %s",
+  async (branch) => {
+    const fixture = inlineDocumentOwner();
+    const { scroll, editor, markdown, originalImage } = fixture;
+    const originalClose = HTMLDialogElement.prototype.close;
+    const foreign = document.createElement("button");
+    document.body.append(foreign);
+    const replacement = document.createElement("div");
+    replacement.dataset.testid = "editor-scroll-container";
+    let live = true;
+    const dismiss = vi.fn();
+    const catalog = vi.fn();
+    let observed = scroll;
+    const close = vi.spyOn(HTMLDialogElement.prototype, "close").mockImplementation(function (this: HTMLDialogElement) {
+      originalClose.call(this);
+      observed.scrollTop = 62;
+      if (branch === "intent-retired") {
+        live = false;
+        foreign.focus();
+      } else editor.focus();
+    });
+    handlers["vault.readBinary"] = () => ok({ base64: "IMAGE" });
+    const overlay = {
+      origin: editor,
+      isCurrent: () => live,
+      canRead: () => live,
+      onBeginClose: () => true,
+      onDismiss: dismiss,
+      onCatalog: catalog,
+    };
+    try {
+      await show(view("shots/a.png", vaultName, 100, undefined, overlay));
+      await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("IMAGE")));
+      if (branch === "owner-replaced") {
+        markdown.append(replacement);
+        replacement.append(editor);
+        scroll.remove();
+        replacement.scrollTop = 515;
+        observed = replacement;
+      }
+      if (branch === "catalog") await act(() => button("返回图片目录").click());
+      else await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(observed.scrollTop).toBe(62);
+      expect(editor.contains(originalImage)).toBe(true);
+      if (branch === "intent-retired") {
+        expect(document.activeElement).toBe(foreign);
+        expect(dismiss).not.toHaveBeenCalled();
+        expect(catalog).not.toHaveBeenCalled();
+      } else if (branch === "catalog") {
+        expect(catalog).toHaveBeenCalledTimes(1);
+        expect(dismiss).not.toHaveBeenCalled();
+      } else {
+        expect(scroll.scrollTop).toBe(1439);
+        expect(dismiss).toHaveBeenCalledTimes(1);
+        expect(catalog).not.toHaveBeenCalled();
+      }
+    } finally {
+      foreign.remove();
+      fixture.module.remove();
+    }
+  },
+);
