@@ -466,11 +466,14 @@ export async function assets(ctx) {
           hasChildEnd:Number.isFinite(child.end),hasPageEnd:Number.isFinite(q.end),boundedClock:finish?.source??null};
         // If explicit clocks disagree, exact retained bytes remain diagnostic only.
         // No replay or source substitution may turn that into an eligible sample.
-        if(!finish && identifiesResponse && childConsistent){
+        // The original child completion clock remains the eligibility gate.
+        // Independent clocks and original bytes only calibrate a missing clock here.
+        const originalFinish = finish?.source==="child-loading-finished";
+        if(!originalFinish && identifiesResponse && childConsistent){
           const diagnostic=await retainedOriginalBody(request,response,bytes,p=>bounded(p,2500,"clock-diagnostic-worker-body"));
           observation.responseGates.diagnosticResponseStatus=diagnostic.status;
         }
-        if(finish && identifiesResponse && childConsistent){
+        if(originalFinish && identifiesResponse && childConsistent){
           const audit=await sealedWorkerResponse(cdp,requestId,bytes);
           if(audit.status==="unavailable"){
             // Playwright's retained Response is tied to its original browser session;
