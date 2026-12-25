@@ -10,7 +10,56 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  b13-ordinary:
+    name: B13 same product original date-fields and time-arc only
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-b13-ordinary-reporter-r1-20261226'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact ordinary QA sources and real initial resource admission
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c <<'B13_HASHES'
+          ae89b77ee874fea789b9c3241ef6c433723cbeceb3742bbe928ec9f1f0f25410  .github/scripts/cleanup-readback-fragment.mjs
+          930a2461a770750db40dfbf61c5f4f46bc3cc4338132984ecae1474e5fe27b2b  .github/scripts/native-shortcut-readback-fragment.mjs
+          1ae433907c21844481d122f456e02935e3ab9a122e8cb46e6397f4785f8929e9  .github/scripts/owned-layout-journey.mjs
+          e7f5aa760e5e089fd79883a411a27e630146e9facc7b6e8e73c2d824785d4592  .github/scripts/workbench-admission.mjs
+          a40e29ae0aeb9499974a58642f73490401a69ddf5ba09088e8f786cc24f9bf8a  .github/scripts/workbench-b13-report.mjs
+          50d45b7f887eef2de751eeb9db2db1495f35e157aedc27b0f7dea3593680c1a7  .github/scripts/workbench-b13-reporter-lifecycle-controls.mjs
+          ca39d38b3379e75ada10dba03a2faf512d0f508561b3e2dbee9847b4c841afd1  .github/scripts/workbench-owned-command.py
+          7895d4639c459218fbb66ebbdd6b32cbf9b8c7f7013cbb045e1c396f74d55dbf  .github/scripts/workbench-platform-probes.mjs
+          B13_HASHES
+          node --check .github/scripts/workbench-platform-probes.mjs
+          node --check .github/scripts/workbench-b13-report.mjs
+          node --check .github/scripts/workbench-b13-reporter-lifecycle-controls.mjs
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-owned-command.py").read_text())'
+          node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Exact reporter lifecycle then complete original 24 and 4 unit tests
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: b13-ordinary-reporter-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/b1-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-b13-ordinary-reporter-r1-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +210,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-b13-ordinary-reporter-r1-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
