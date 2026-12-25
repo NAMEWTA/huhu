@@ -2,9 +2,11 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
+import { SettingsSchema } from "@huhu/contracts";
 import { expect, test, vi } from "vitest";
 import { EngineClient } from "../src/engine-client/client.js";
 import { StoragePage } from "../src/settings/StoragePage.js";
+import { SettingsDataContext } from "../src/settings/settings-data.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
   "react-dom/client",
@@ -77,7 +79,27 @@ test.each([false, true])("桌面真实存储页导出用同一操作读字节、
   const button = (label: string) =>
     Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find((item) => item.textContent?.trim() === label)!;
   try {
-    await act(async () => root.render(<StoragePage />));
+    // This package-only fixture mounts the same explicit settings context as
+    // SettingsModule. No prompt/settings write is part of either original case.
+    const unexpectedSettingsWrite = async () => {
+      throw new Error("package fixture must not submit settings");
+    };
+    await act(async () =>
+      root.render(
+        <SettingsDataContext.Provider
+          value={{
+            s: SettingsSchema.parse({}),
+            update: unexpectedSettingsWrite,
+            updateAppearance: unexpectedSettingsWrite,
+            previewAppearance: () => undefined,
+            cancelAppearancePreview: () => undefined,
+            densitySave: null,
+          }}
+        >
+          <StoragePage />
+        </SettingsDataContext.Provider>,
+      ),
+    );
     await act(async () => button("导出与迁移").click());
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(request).not.toHaveBeenCalled();

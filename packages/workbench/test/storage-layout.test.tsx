@@ -1,0 +1,284 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { SettingsSchema, mergeSettings, type Settings } from "@huhu/contracts";
+import { MotionProvider, appearanceController } from "@huhu/ui";
+import { QueryClient, QueryClientProvider, defaultScheduler, notifyManager } from "@tanstack/react-query";
+import { act, type ReactNode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { SettingsPagesContext, type ModuleProtection, type SettingsPageContribution } from "../src/contributions.js";
+import { queryKey } from "../src/engine-client/query.js";
+import { SettingsModule } from "../src/settings/SettingsModule.js";
+import { StoragePage } from "../src/settings/StoragePage.js";
+import { DateTimePage } from "../src/settings/DateTimePage.js";
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as { createRoot(container: Element): { render(node: ReactNode): void; unmount(): void } };
+
+const fixture = vi.hoisted(() => ({
+  engine: {
+    vaultId: "a",
+    endpoint: { baseUrl: "http://storage.test", vaultId: "a", host: { kind: "desktop" as const, token: "fixture" } },
+    call: vi.fn<(capability: string, input: { patch?: unknown }) => Promise<unknown>>(),
+  },
+  persisted: new Map<string, Settings>(),
+  write: vi.fn<(vaultId: string, patch: unknown) => Promise<Settings>>(),
+  read: vi.fn<(vaultId: string, name: string) => Promise<unknown>>(),
+  action: vi.fn<(name: string, input: unknown) => Promise<unknown>>(),
+}));
+
+vi.mock("../src/engine-client/react.js", async (importOriginal) => {
+  const { useQuery, useQueryClient } = await import("@tanstack/react-query");
+  return {
+    ...(await importOriginal<typeof import("../src/engine-client/react.js")>()),
+    useEngine: () => fixture.engine,
+    useCapability: (name: string, input: unknown = {}) => {
+      const vaultId = fixture.engine.vaultId;
+      return useQuery({ queryKey: queryKey(vaultId, name, input), queryFn: () => fixture.read(vaultId, name) });
+    },
+    useDiscoveredCapabilities: () => ({ data: [] }),
+    useQueryClient,
+  };
+});
+
+const defaults = mergeSettings(SettingsSchema.parse({}), { dateTime: { zone: "UTC" } });
+const pages: SettingsPageContribution[] = [
+  { id: "data", plugin: "kernel", title: "数据与存储", icon: null, order: 60, component: StoragePage },
+  { id: "datetime", plugin: "kernel", title: "日期与时间", icon: null, order: 30, component: DateTimePage },
+];
+const promptPatch = { storage: { promptBackupBeforeClose: true } };
+const zonePatch = { dateTime: { zone: "Asia/Shanghai" } };
+let container: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+let queries: QueryClient;
+let releaseAppearance: (() => void) | undefined;
+let protection: ModuleProtection | undefined;
+
+function switchEngine(vaultId: string) {
+  const endpoint = { ...fixture.engine.endpoint, vaultId };
+  fixture.engine = {
+    vaultId,
+    endpoint,
+    call: vi.fn((capability: string, input: { patch?: unknown }) =>
+      capability === "settings.update" ? fixture.write(vaultId, input.patch) : fixture.action(capability, input),
+    ),
+  };
+  releaseAppearance?.();
+  releaseAppearance = appearanceController().bindVault(endpoint);
+}
+function persist(vaultId: string, patch: unknown) {
+  const result = mergeSettings(fixture.persisted.get(vaultId)!, patch);
+  fixture.persisted.set(vaultId, result);
+  return result;
+}
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((done, failed) => {
+    resolve = done;
+    reject = failed;
+  });
+  return { promise, resolve, reject };
+}
+function register(value: ModuleProtection) {
+  protection = value;
+  return () => {
+    if (protection === value) protection = undefined;
+  };
+}
+const mount = (section = "data") =>
+  act(() =>
+    root.render(
+      <QueryClientProvider client={queries}>
+        <SettingsPagesContext.Provider value={pages}>
+          <MotionProvider preference="reduced">
+            <SettingsModule section={section} onSection={() => undefined} registerProtection={register} />
+          </MotionProvider>
+        </SettingsPagesContext.Provider>
+      </QueryClientProvider>,
+    ),
+  );
+const click = (button: HTMLButtonElement) => act(async () => button.click());
+const storageTab = (name: string) =>
+  [...container.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="数据与存储分区"] [role="tab"]')].find(
+    (item) => item.textContent?.trim() === name,
+  )!;
+const prompt = () => container.querySelector<HTMLButtonElement>('[role="switch"][aria-label="关闭前提示导出数据包"]')!;
+const checked = () => prompt().getAttribute("aria-checked") === "true";
+const message = (id: string) => container.querySelector(`[data-testid="${id}"]`)?.textContent;
+const actionButton = (id: string) => container.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!;
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 800, 600));
+  notifyManager.setScheduler(queueMicrotask);
+  fixture.persisted.clear();
+  fixture.persisted.set("a", defaults);
+  fixture.persisted.set("b", defaults);
+  fixture.write.mockReset().mockImplementation(async (id, patch) => persist(id, patch));
+  fixture.action.mockReset().mockRejectedValue(new Error("未登记的普通合成调用"));
+  fixture.read.mockReset().mockImplementation(async (id, name) => {
+    if (name === "settings.get") return fixture.persisted.get(id)!;
+    if (name === "vault.info") return { name: "合成资料库", counts: { files: 2, notes: 1 }, indexing: false, readOnly: false };
+    if (name === "vault.pendingOperations") return [];
+    if (name === "vault.managedFiles") return { files: [], truncated: false };
+    throw new Error("未登记的普通合成读取");
+  });
+  switchEngine("a");
+  queries = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  appearanceController().set(defaults.appearance);
+  container = document.body.appendChild(document.createElement("div"));
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  await act(() => root.unmount());
+  releaseAppearance?.();
+  releaseAppearance = undefined;
+  queries.clear();
+  protection = undefined;
+  notifyManager.setScheduler(defaultScheduler);
+  container.remove();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+async function openPrompt() {
+  await mount();
+  await act(async () => {});
+  await click(storageTab("导出与迁移"));
+  expect(prompt()).not.toBeNull();
+}
+
+test("B14 备份提示与日期设置走同一保护队列，回读成功后重开仍保留已保存值", async () => {
+  const first = deferred<Settings>();
+  const second = deferred<Settings>();
+  fixture.write.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+  await openPrompt();
+  expect(checked()).toBe(false);
+  await click(prompt());
+  expect(fixture.write.mock.calls).toEqual([["a", promptPatch]]);
+  expect(protection?.isProtected()).toBe(true);
+  expect(prompt().disabled).toBe(true);
+  expect(checked()).toBe(false);
+  expect(container.textContent).toContain("正在保存备份提示设置");
+  await click(prompt());
+  expect(fixture.write).toHaveBeenCalledTimes(1);
+
+  await mount("datetime");
+  const zone = container.querySelector<HTMLSelectElement>('[data-testid="settings-zone"]')!;
+  await act(async () => {
+    zone.value = "Asia/Shanghai";
+    zone.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(fixture.write.mock.calls).toEqual([["a", promptPatch]]);
+  expect(protection?.isProtected()).toBe(true);
+  await act(async () => first.resolve(persist("a", promptPatch)));
+  expect(fixture.write.mock.calls).toEqual([["a", promptPatch], ["a", zonePatch]]);
+  expect(protection?.isProtected()).toBe(true);
+  await act(async () => second.resolve(persist("a", zonePatch)));
+  expect(protection?.isProtected()).toBe(false);
+  expect(fixture.persisted.get("a")?.storage.promptBackupBeforeClose).toBe(true);
+  expect(fixture.persisted.get("a")?.dateTime.zone).toBe("Asia/Shanghai");
+
+  // Unmount the settings UI and remove its prior read cache; the reopened
+  // component must obtain the durable setting from the ordinary query.
+  await act(() => root.unmount());
+  queries.clear();
+  const oldReads = fixture.read.mock.calls.length;
+  root = createRoot(container);
+  await openPrompt();
+  expect(fixture.read.mock.calls.slice(oldReads)).toContainEqual(["a", "settings.get"]);
+  expect(checked()).toBe(true);
+  expect(prompt().disabled).toBe(false);
+});
+
+test("B14 备份提示保存失败保留原读值和可重试状态，下一次真实回执才更新开关", async () => {
+  fixture.write.mockRejectedValueOnce(new Error("合成设置暂不可保存"));
+  await openPrompt();
+  await click(prompt());
+  expect(container.textContent).toContain("合成设置暂不可保存");
+  expect(checked()).toBe(false);
+  expect(prompt().disabled).toBe(false);
+  expect(protection?.isProtected()).toBe(false);
+  expect(fixture.persisted.get("a")?.storage.promptBackupBeforeClose).toBe(false);
+  await click(prompt());
+  expect(fixture.write.mock.calls).toEqual([["a", promptPatch], ["a", promptPatch]]);
+  expect(container.textContent).not.toContain("合成设置暂不可保存");
+  expect(checked()).toBe(true);
+  expect(fixture.persisted.get("a")?.storage.promptBackupBeforeClose).toBe(true);
+});
+
+test("B14 前一 Vault 的迟到失败不改变新 Vault 的提示开关、保护和当前写入", async () => {
+  const old = deferred<Settings>();
+  const next = deferred<Settings>();
+  fixture.write.mockReturnValueOnce(old.promise).mockReturnValueOnce(next.promise);
+  await openPrompt();
+  await click(prompt());
+  expect(protection?.isProtected()).toBe(true);
+  switchEngine("b");
+  await mount();
+  // A fresh scope must not inherit the old owner of an in-flight save.
+  if (!prompt()) await click(storageTab("导出与迁移"));
+  expect(checked()).toBe(false);
+  expect(prompt().disabled).toBe(false);
+  await click(prompt());
+  expect(fixture.write.mock.calls).toEqual([["a", promptPatch], ["b", promptPatch]]);
+  await act(async () => old.reject(new Error("旧资料库保存失败")));
+  expect(container.textContent).not.toContain("旧资料库保存失败");
+  expect(protection?.isProtected()).toBe(true);
+  expect(prompt().disabled).toBe(true);
+  expect(checked()).toBe(false);
+  await act(async () => next.resolve(persist("b", promptPatch)));
+  expect(protection?.isProtected()).toBe(false);
+  expect(checked()).toBe(true);
+  expect(fixture.persisted.get("a")?.storage.promptBackupBeforeClose).toBe(false);
+  expect(fixture.persisted.get("b")?.storage.promptBackupBeforeClose).toBe(true);
+});
+
+test("B14 索引取消、失败和重试仅按实际回执显示状态，取消后还可重建", async () => {
+  const running = deferred<{ completed: boolean }>();
+  const cancelled = deferred<{ cancelled: boolean }>();
+  let rebuilds = 0;
+  fixture.action.mockImplementation(async (name) => {
+    if (name === "vault.reindexCancel") return cancelled.promise;
+    if (name === "vault.reindex") {
+      if (++rebuilds === 1) return running.promise;
+      if (rebuilds === 2) throw new Error("合成索引暂不可重建");
+      return { completed: true };
+    }
+    throw new Error("未登记的普通合成调用");
+  });
+  await mount();
+  await click(storageTab("索引与恢复"));
+  const rebuild = () => actionButton("storage-reindex");
+  await click(rebuild());
+  expect(rebuild().disabled).toBe(true);
+  await click(actionButton("storage-reindex-cancel"));
+  expect(fixture.action.mock.calls.map(([name]) => name)).toEqual(["vault.reindex", "vault.reindexCancel"]);
+  await act(async () => cancelled.resolve({ cancelled: true }));
+  expect(message("storage-reindex-msg")).toBeUndefined();
+  await act(async () => running.resolve({ completed: false }));
+  expect(message("storage-reindex-msg")).toContain("已取消重建，原来的索引继续使用");
+  expect(rebuild().disabled).toBe(false);
+  await click(rebuild());
+  expect(message("storage-reindex-msg")).toContain("合成索引暂不可重建");
+  await click(rebuild());
+  expect(message("storage-reindex-msg")).toBe("索引已重建");
+  expect(fixture.action.mock.calls.map(([name]) => name)).toEqual([
+    "vault.reindex",
+    "vault.reindexCancel",
+    "vault.reindex",
+    "vault.reindex",
+  ]);
+});
