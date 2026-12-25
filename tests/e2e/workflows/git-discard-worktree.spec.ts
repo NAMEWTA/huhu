@@ -3,7 +3,7 @@ import { mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 
 /** Real ordinary user workflow on a disposable repository; no external remote,
@@ -40,7 +40,7 @@ test("B03/A22 普通工作区只放弃已核对未暂存内容，取消与晚到
     staged = "已暂存内容保留\n",
     working = "未暂存内容待确认\n",
     late = "确认期间新保存，不弃用\n";
-  const { page, vault, close } = await openApp(
+  const { page, vault, close } = await openOwnedApp(
     env,
     withPluginChoices({ versioning: true }, (root) => {
       writeFileSync(path.join(root, ".gitignore"), ".huhu/\n");

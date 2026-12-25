@@ -1,7 +1,7 @@
 import { chromium, expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { treeItem } from "../helpers/tree.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
@@ -260,26 +260,131 @@ async function documentViewer(page: Page, host: AttachmentHost) {
   }
   const savedDom = await rich.elementHandle();
   const savedImage = await image.boundingBox();
+  const imageDom = await savedDom?.$('[data-testid="image-slot"] img').catch(() => null);
+  type Phase =
+    | "before-right-click"
+    | "after-right-click"
+    | "viewer-requested"
+    | "viewer-visible"
+    | "escape-sent"
+    | "viewer-closed";
+  // Inspect only the existing synthetic document and scroll owners; no DOM
+  // text, classes, URLs, user paths, screenshots or protocol/event logs.
+  const readPosition = () =>
+    imageDom
+      ? imageDom
+          .evaluate((img) => {
+            const bounded = (n: number) => (Number.isFinite(n) && Math.abs(n) <= 1_000_000 ? n : null);
+            const rect = img.getBoundingClientRect();
+            const doc = img.ownerDocument;
+            const editor = img.closest(".ProseMirror");
+            let active = doc.activeElement;
+            while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+            const focus = !active
+              ? "none"
+              : active === editor
+                ? "rich"
+                : editor?.contains(active)
+                  ? "inside-rich"
+                  : active.closest('[role="menu"]')
+                    ? "menu"
+                    : active.closest('[data-testid="notes-image-viewer"]')
+                      ? "viewer"
+                      : "other";
+            const scrollOwners = [];
+            let node: Element | null = img.parentElement;
+            for (let depth = 0; node && depth < 24; depth++) {
+              if (node.scrollHeight > node.clientHeight + 1 || node.scrollTop !== 0 || node === doc.scrollingElement) {
+                const owner =
+                  node === doc.scrollingElement
+                    ? "root"
+                    : node === doc.body
+                      ? "body"
+                      : node.matches(".ProseMirror")
+                        ? "rich"
+                        : node.matches("[data-ok-editor]")
+                          ? "editor-scope"
+                          : node.matches('[data-testid="markdown-editor"]')
+                            ? "markdown"
+                            : node.matches('[data-testid="note-document"]')
+                              ? "document-area"
+                              : "other";
+                scrollOwners.push({
+                  depth,
+                  owner,
+                  top: bounded(node.scrollTop),
+                  y: bounded(node.getBoundingClientRect().y),
+                  height: bounded(node.clientHeight),
+                  scrollHeight: bounded(node.scrollHeight),
+                });
+              }
+              const root = node.getRootNode();
+              node = node.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+            }
+            return {
+              connected: img.isConnected,
+              imageY: bounded(rect.y),
+              imageWidth: bounded(rect.width),
+              imageHeight: bounded(rect.height),
+              focus,
+              scrollOwners,
+            };
+          })
+          .catch(() => null)
+      : Promise.resolve(null);
+  type Position = Awaited<ReturnType<typeof readPosition>>;
+  const positions: { phase: Phase; state: Position }[] = [];
+  const sample = async (phase: Phase) => positions.push({ phase, state: await readPosition() });
   const tabs = page.getByTestId("document-tabs");
   const count = await tabs.getByRole("tab").count();
-  await image.click({ button: "right" });
-  await page
-    .getByRole("menu", { name: "资源操作：" + photo })
-    .getByRole("menuitem", { name: "打开", exact: true })
-    .click();
+  await sample("before-right-click");
   const dialog = page.getByTestId("notes-image-viewer");
-  await expect(dialog).toBeVisible();
-  await expect
-    .poll(() => dialog.getByTestId("file-image").evaluate((el: HTMLImageElement) => el.naturalWidth))
-    .toBe(1200);
-  await expect(tabs.getByRole("tab")).toHaveCount(count);
-  await expect(tabs.getByRole("tab", { name: "B10-原文", exact: true })).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("Escape");
-  await expect(dialog).not.toBeVisible();
-  expect(await savedDom!.evaluate((el) => el.isConnected)).toBe(true);
-  const reopened = await image.boundingBox();
-  expect(Math.abs(reopened!.y - savedImage!.y)).toBeLessThanOrEqual(2);
-  await expect(rich).toBeFocused();
+  let reopened: Awaited<ReturnType<typeof image.boundingBox>> = null;
+  let originalConnected: boolean | null = null;
+  try {
+    await image.click({ button: "right" });
+    await sample("after-right-click");
+    await page
+      .getByRole("menu", { name: "资源操作：" + photo })
+      .getByRole("menuitem", { name: "打开", exact: true })
+      .click();
+    await sample("viewer-requested");
+    await expect(dialog).toBeVisible();
+    await expect
+      .poll(() => dialog.getByTestId("file-image").evaluate((el: HTMLImageElement) => el.naturalWidth))
+      .toBe(1200);
+    await sample("viewer-visible");
+    await expect(tabs.getByRole("tab")).toHaveCount(count);
+    await expect(tabs.getByRole("tab", { name: "B10-原文", exact: true })).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Escape");
+    await sample("escape-sent");
+    await expect(dialog).not.toBeVisible();
+    originalConnected = await savedDom!.evaluate((el) => el.isConnected);
+    expect(originalConnected).toBe(true);
+    reopened = await image.boundingBox();
+    await sample("viewer-closed");
+    expect(Math.abs(reopened!.y - savedImage!.y)).toBeLessThanOrEqual(2);
+    await expect(rich).toBeFocused();
+  } catch (failure) {
+    const positionY = (n: number | undefined) =>
+      n !== undefined && Number.isFinite(n) && Math.abs(n) <= 1_000_000 ? n : null;
+    await test
+      .info()
+      .attach("B10-inline-image-scroll-return", {
+        contentType: "application/json",
+        body: JSON.stringify({
+          host,
+          savedY: positionY(savedImage?.y),
+          reopenedY: positionY(reopened?.y),
+          originalConnected,
+          positions,
+        }),
+      })
+      .catch(() => {});
+    throw failure;
+  } finally {
+    await imageDom?.dispose().catch(() => {});
+  }
   // The same actual link opens again, without changing document/scroll/draft or adding a tab.
   await image.click({ button: "right" });
   await page
@@ -296,7 +401,7 @@ async function documentViewer(page: Page, host: AttachmentHost) {
 }
 test("B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用合成静态文件", async () => {
   test.setTimeout(150_000);
-  const desktop = await openApp({}, withPluginChoices({ notes: true }, prepare));
+  const desktop = await openOwnedApp({}, withPluginChoices({ notes: true }, prepare));
   try {
     const resize = async (width: number, height: number) => {
       await desktop.app.evaluate(
@@ -515,7 +620,7 @@ async function delayedNativeDocumentViewer(page: Page, host: AttachmentHost) {
 
 test("B10 原文图片在途读取后关闭并换图：真实桌面与独立 Web 保持原编辑位置", async () => {
   test.setTimeout(150_000);
-  const desktop = await openApp({}, withPluginChoices({ notes: true }, prepare));
+  const desktop = await openOwnedApp({}, withPluginChoices({ notes: true }, prepare));
   try {
     await enter(desktop.page);
     await delayedNativeDocumentViewer(desktop.page, "desktop");
