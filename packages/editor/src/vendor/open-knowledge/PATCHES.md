@@ -825,3 +825,21 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 ## 工作台 A23：性能夹具的类型不变量
 
 - `core/src/markdown/fixtures/perf/generate.ts`：明确权重候选末项与随机词索引的存在性不变量；保留固定种子、权重分布、随机调用次数、原循环次数与合法输入输出。
+
+## 工作台 A14：宿主文档属性行的实际需求所有权
+
+原同步上游入口仍直接渲染原行，Y.Text 绑定、序列、诊断、字段名称/值、排序、评论、读写权限及受管属性不变。宿主普通空正文不提前取属性行资源；已存在的属性和用户添加动作立即请求同一实际视图，失败重试/待装入取消与焦点回还是显式状态，非空文档首次可编辑/可读须等真实属性行可用。
+
+- `app/src/components/DeferredPropertyPanel.tsx`
+- `app/src/components/FrontmatterRow.tsx`
+- `app/src/components/PropertyAddFooter.tsx`
+- `app/src/components/PropertyPanel.tsx`
+- `app/src/components/PropertyPanelController.tsx`
+- `app/src/components/PropertyPanelRows.tsx`
+- `app/src/components/PropertyWidgets.tsx`
+- `app/src/components/ReadonlyPropertyPanel.tsx`
+- `app/src/components/ReadonlyPropertyPanelController.tsx`
+- `app/src/components/ReadonlyPropertyRows.tsx`
+- `app/src/components/hosted-property-row-demand.dom.test.tsx`
+- `app/src/components/property-rows-contract.ts`
+- `app/src/components/property-value-model.ts`
