@@ -18,8 +18,9 @@ import {
   OUTLINE_NAV_BREADCRUMB,
   OUTLINE_NAV_EVENT,
   type OutlineNavDetail,
-} from '@/components/OutlinePanel';
-import { LINT_NAV_EVENT, type LintNavDetail } from '@/components/ProblemsPanel';
+  LINT_NAV_EVENT,
+  type LintNavDetail,
+} from '@/editor/navigation-event-contract';
 import {
   createNestedCMExtensions,
   darkTheme,

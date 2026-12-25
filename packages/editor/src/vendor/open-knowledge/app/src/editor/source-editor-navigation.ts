@@ -1,6 +1,5 @@
 import * as Y from 'yjs';
-import type { OutlineNavDetail } from '@/components/OutlinePanel';
-import type { LintNavDetail } from '@/components/ProblemsPanel';
+import type { OutlineNavDetail, LintNavDetail } from '@/editor/navigation-event-contract';
 import type { RawMdxNavDetail } from '@/editor/extensions/raw-mdx-nav-event';
 import type { EditorModeValue } from '@/editor/use-editor-mode';
 import type { BlockAnchor } from './mode-switch-position-resolver';

@@ -320,7 +320,7 @@
 - P-F09-04 `app/src/editor/extensions/mark-identity.ts`：旧标记 ID 表为空且仅插入无标记文本时保留插件状态，沿用原有注册与注销回调。
 - P-F09-05 `app/src/editor/extensions/code-block-lowlight-plugin.ts`：在普通段落插字且选区未涉及高亮块时映射已有装饰，保留可能改变高亮的事务的完整检查。
 - P-F09-06 `app/src/editor/extensions/heading-anchors.ts`：将标题装饰存入插件状态，普通顶层段落插字只映射位置，可能改变标题或结构时重新分配 slug。
-- P-F09-07 `app/src/editor/TiptapEditor.tsx`：本地扩展 Tiptap Placeholder，只有严格处于非空顶层文本块内部的单光标能直接返回空装饰。其他情况调用上游插件。
+- P-F09-07 `app/src/editor/TiptapEditor.tsx`：本地扩展 Tiptap Placeholder，只有严格处于非空顶层文本块内部的单光标能直接返回空装饰。其他情况调用上游插件。 大纲导航同步事件来自纯协议，不静态载入大纲面板。
 - P-F09-08 `app/src/editor/caret-label-layer.ts`：首次注册协作光标标签前跳过编辑 DOM 的扫描，标签层仍在原时机创建和放置。
 - P-F09-09 `app/src/editor/extensions/paragraph-fast-path.test.ts`：新增装饰和 ID 等价性测试，覆盖输入守卫、占位提示及协作标签回退。
 
@@ -340,13 +340,13 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/components/ActivityModeContent.tsx`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/components/GraphPanel.tsx`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/components/GraphView.tsx`：通过 OK 的局部请求入口访问宿主路由。
-- `app/src/components/LinksPanel.tsx`：通过 OK 的局部请求入口访问宿主路由。
-- `app/src/components/OutlinePanel.tsx`：通过 OK 的局部请求入口访问宿主路由。
+- `app/src/components/LinksPanel.tsx`：通过 OK 的局部请求入口访问宿主路由；链接定位只读取纯检查导航协议，不依赖问题面板实现。
+- `app/src/components/OutlinePanel.tsx`：通过 OK 的局部请求入口访问宿主路由，保留原事件命名导出，实际面板与事件协议分开。
 - `app/src/components/PageListContext.tsx`：通过 OK 的局部请求入口访问宿主路由。页面列表快照在首次读取时分别生成 Wiki 全路径与文件名索引，供 React 与编辑器使用。
 - `app/src/components/TimelinePanel.tsx`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/components/file-tree-listing-transport.ts`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/components/handoff/useInstalledAgents.ts`：通过 OK 的局部请求入口访问宿主路由。
-- `app/src/editor/SourceEditor.tsx`：源码与富文本使用相同的文档撤销管理器。 完整源码编辑器的真实资源入口独立引入查找面板样式，保留原搜索、焦点与撤销生命周期。
+- `app/src/editor/SourceEditor.tsx`：源码与富文本使用相同的文档撤销管理器。 完整源码编辑器的真实资源入口独立引入查找面板样式，保留原搜索、焦点与撤销生命周期；大纲/检查定位同步协议不装入两个面板。
 - `app/src/editor/image-upload/index.ts`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/editor/image-upload/upload-file.ts`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/editor/link-preview/external-link-preview.ts`：通过 OK 的局部请求入口访问宿主路由。
@@ -825,3 +825,10 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 ## 工作台 A23：性能夹具的类型不变量
 
 - `core/src/markdown/fixtures/perf/generate.ts`：明确权重候选末项与随机词索引的存在性不变量；保留固定种子、权重分布、随机调用次数、原循环次数与合法输入输出。
+
+## 工作台 A14：大纲和检查定位的即时协议与可选面板分离
+
+- `app/src/editor/navigation-event-contract.ts`：原五个常量、两种事件detail的逐字静态定义移入无运行时依赖的共同协议。保持编辑器事务即时注册、事件名及回调身份。
+- `app/src/editor/source-editor-navigation.ts`：原跳转存储仅引用协议类型，保留同一TTL、Yjs锚和模式清理。
+- `app/src/components/OutlinePanel.tsx`、`app/src/components/ProblemsPanel.tsx`：原面板保持实际请求、布局、操作及原导出；现从协议导入并原名重导出。
+- `app/src/components/LinksPanel.tsx`、`app/src/editor/SourceEditor.tsx`、`app/src/editor/TiptapEditor.tsx`、`app/src/editor/extensions/markdown-lint-decorations.ts`：应用原真实发送/监听端直接读取协议，同一真实定位动作、滚动和选择，不将检查或大纲能力推迟、不更改其他编辑资源。

@@ -23,6 +23,13 @@ import {
   PanelTitle,
 } from '@/components/ui/panel';
 import { useDocumentContext } from '@/editor/DocumentContext';
+import {
+  OUTLINE_NAV_EVENT,
+  OUTLINE_NAV_BREADCRUMB,
+  OUTLINE_NAV_DISPATCH_BREADCRUMB,
+  OUTLINE_NAV_SETTLED_BREADCRUMB,
+  type OutlineNavDetail,
+} from '@/editor/navigation-event-contract';
 import { HttpResponseParseError } from '@/editor/http-client';
 import { rememberPendingSourceNavigation } from '@/editor/source-editor-navigation';
 import { useActiveHeading } from '@/hooks/useActiveHeading';
@@ -70,21 +77,13 @@ const ITEM_H = 32;
 const LEVEL_W = 12;
 const MARKER_SIZE = 6;
 
-export interface OutlineNavDetail {
-  docName: string;
-  index: number;
-  slug: string;
-  mode: 'wysiwyg' | 'source';
-  onNavigated?: (target: HTMLElement) => void;
-}
-
-export const OUTLINE_NAV_EVENT = 'open-knowledge:outline-nav';
-
-export const OUTLINE_NAV_BREADCRUMB = 'ok-outline-nav';
-
-export const OUTLINE_NAV_DISPATCH_BREADCRUMB = 'ok-outline-nav-dispatch';
-
-export const OUTLINE_NAV_SETTLED_BREADCRUMB = 'ok-outline-nav-settled';
+export {
+  OUTLINE_NAV_EVENT,
+  OUTLINE_NAV_BREADCRUMB,
+  OUTLINE_NAV_DISPATCH_BREADCRUMB,
+  OUTLINE_NAV_SETTLED_BREADCRUMB,
+  type OutlineNavDetail,
+};
 
 export function OutlinePanel(props: {
   docName: string;
