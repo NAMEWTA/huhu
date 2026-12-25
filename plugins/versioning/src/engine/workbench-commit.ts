@@ -58,7 +58,7 @@ function paths(stdout: string): string[] {
 /** Narrow first supported native-CAS commit: a conventional files-ref checkout,
  * no active hooks or special commit/index/config contexts. Existing ordinary Git
  * commit is not replaced for those contexts. */
-async function ordinaryConfig(git: GitRunner, gitDir: string, signal?: AbortSignal) {
+async function ordinaryConfig(git: GitRunner, gitDir: string, approved: readonly string[], signal?: AbortSignal) {
   if (
     process.env.GIT_CONFIG ||
     process.env.GIT_CONFIG_PARAMETERS ||
@@ -89,10 +89,10 @@ async function ordinaryConfig(git: GitRunner, gitDir: string, signal?: AbortSign
     .map((name) => name.toLowerCase());
   // Only admit the normal configuration whose effective commit settings can be
   // mirrored by Git itself. Reject includes, custom hooks, alternate refs,
-  // external filters, promisor/submodule configuration and special layouts.
+  // effective external filters, promisor/submodule configuration and special layouts.
   if (
     names.some((name) =>
-      /^(?:include(?:if)?\.|filter\.|submodule\.|extensions\.(?:worktreeconfig|refstorage|partialclone)|core\.(?:worktree|hookspath|alternaterefscommand)|commit\.template|remote\..*\.promisor$)/u.test(
+      /^(?:include(?:if)?\.|submodule\.|extensions\.(?:worktreeconfig|refstorage|partialclone)|core\.(?:worktree|hookspath|alternaterefscommand)|commit\.template|remote\..*\.promisor$)/u.test(
         name,
       ),
     )
@@ -113,9 +113,44 @@ async function ordinaryConfig(git: GitRunner, gitDir: string, signal?: AbortSign
     throw supported();
   if ((await git.run(["for-each-ref", "--format=%(refname)", "refs/replace"], gitSignal(signal))).stdout.trim())
     throw supported();
+  await assertNoAppliedFilters(git, approved, [], names, signal);
   const digest = await workbenchIndexDigest(config, signal);
   if (!digest || regularIdentity(config) !== configId) throw supported();
   return { config, configId, digest };
+}
+
+/** A host may define drivers that none of the approved paths uses. Ask Git's
+ * read-only attribute resolver about the exact paths in both views; never
+ * execute a driver. Textual absence markers can also be literal driver names,
+ * so a definition under either marker is conservatively unsupported. */
+async function assertNoAppliedFilters(
+  git: GitRunner,
+  approved: readonly string[],
+  args: string[],
+  names: readonly string[],
+  signal?: AbortSignal,
+) {
+  if (names.some((name) => /^filter\.(?:unspecified|unset)\./iu.test(name))) throw supported();
+  const input = Buffer.from(approved.join("\0") + "\0", "utf8");
+  for (const cached of [false, true]) {
+    const result = await git.run([...args, "check-attr", ...(cached ? ["--cached"] : []), "-z", "--stdin", "filter"], {
+      input,
+      ...gitSignal(signal),
+    });
+    const values = result.stdout.split("\0");
+    if (
+      result.stderr ||
+      values.pop() !== "" ||
+      values.length !== approved.length * 3 ||
+      approved.some(
+        (name, i) =>
+          values[i * 3] !== name ||
+          values[i * 3 + 1] !== "filter" ||
+          !["unspecified", "unset"].includes(values[i * 3 + 2]!),
+      )
+    )
+      throw supported();
+  }
 }
 
 const commitSettings = "^(author\\.|committer\\.|user\\.|commit\\.|i18n\\.|core\\.comment(char|string)$)";
@@ -448,7 +483,7 @@ export async function commitWorkbenchIndex(
   const packDirectory = path.join(original, "pack");
   const packDirectoryId = folderIdentity(packDirectory);
   if (!objectsId || !packDirectoryId) throw supported();
-  const admitted = await ordinaryConfig(git, layout.gitdirPath, signal);
+  const admitted = await ordinaryConfig(git, layout.gitdirPath, approved, signal);
   const commitArgs = ["-c", "user.name=" + identity.name, "-c", "user.email=" + identity.email];
   const settings = await effectiveCommitSettings(git, commitArgs, signal);
   const format = line((await git.run(["rev-parse", "--show-object-format"], gitSignal(signal))).stdout);
@@ -476,7 +511,7 @@ export async function commitWorkbenchIndex(
         regularIdentity(lockPath) !== lockId
       )
         throw changed();
-      const current = await ordinaryConfig(git, layout.gitdirPath, signal);
+      const current = await ordinaryConfig(git, layout.gitdirPath, approved, signal);
       if (
         current.configId !== admitted.configId ||
         current.digest !== admitted.digest ||
@@ -535,6 +570,10 @@ export async function commitWorkbenchIndex(
       !equalPaths(await verifiedPaths(privateGit, expected.head, signal), approved)
     )
       throw changed();
+    const privateNames = (
+      await privateGit.run([...args, "config", "--includes", "--name-only", "--null", "--list"], gitSignal(signal))
+    ).stdout.split("\0");
+    await assertNoAppliedFilters(privateGit, approved, args, privateNames, signal);
     const tree = line((await privateGit.run([...args, "write-tree"], gitSignal(signal))).stdout);
     if (!hex.test(tree)) throw changed();
     await privateGit.run([...args, "commit", "--quiet", "-F", "-"], { input: message, ...gitSignal(signal) });

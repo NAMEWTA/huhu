@@ -7,14 +7,20 @@ import {
   type EngineClient,
 } from "@huhu/workbench";
 import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
-import type { WorkbenchRepositoryBaseline } from "../engine/workbench-baseline.js";
+import type { WorkbenchRepositoryBaseline } from "../shared/workbench-baseline.js";
+import { WorkbenchDiscardReceipt, type WorkbenchDiscardReview } from "../shared/workbench-discard.js";
 
-type Kind = "unstage" | "commit";
-const capabilities = { unstage: "git.unstage.approved", commit: "git.commit.approved" } as const;
+type Kind = "unstage" | "commit" | "discard";
+const capabilities = {
+  unstage: "git.unstage.approved",
+  commit: "git.commit.approved",
+  discard: "git.discard.approved",
+} as const;
 type Approval =
   | { paths: string[]; expected: WorkbenchRepositoryBaseline }
-  | { paths: string[]; expected: WorkbenchRepositoryBaseline; message: string };
-export type GitReadback = { baseline: WorkbenchRepositoryBaseline; staged: number };
+  | { paths: string[]; expected: WorkbenchRepositoryBaseline; message: string }
+  | WorkbenchDiscardReview;
+export type GitReadback = { baseline: WorkbenchRepositoryBaseline; staged: number; unstaged?: readonly string[] };
 type Target = {
   kind: Kind;
   intentKey: string;
@@ -22,6 +28,8 @@ type Target = {
   operationId?: string;
   expected?: WorkbenchRepositoryBaseline;
   commitId?: string;
+  discardPath?: string;
+  discardSha256?: string;
   failureCode?: string;
 };
 type ReviewReason = "unknown" | "accepted" | "unavailable";
@@ -44,6 +52,15 @@ const validOperationId = (id: unknown): id is string =>
   typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
 function confirmed(target: Target, value: unknown): Target | null {
   if (!value || typeof value !== "object") return null;
+  if (target.kind === "discard") {
+    const result = WorkbenchDiscardReceipt.safeParse(value);
+    return result.success &&
+      result.data.path === target.discardPath &&
+      result.data.index === target.expected?.index &&
+      result.data.restoredSha256 === target.discardSha256
+      ? target
+      : null;
+  }
   if (target.kind === "unstage")
     return "ok" in value &&
       value.ok === true &&
@@ -171,13 +188,18 @@ class ApprovedGitMutationSession {
   }
   submit(owner: object, approval: Approval, count: number, key: string, reviewedIntent?: string): string | null {
     if (this.owner !== owner || !this.alive() || blocked(this.get())) return null;
-    const kind = "message" in approval ? "commit" : "unstage";
-    if (kind === "commit" && !reviewedIntent) return null;
+    const kind = "restoredSha256" in approval ? "discard" : "message" in approval ? "commit" : "unstage";
+    if (kind !== "unstage" && !reviewedIntent) return null;
     const target: Target = {
       kind,
       intentKey: reviewedIntent ?? createPlanIntentId(),
       count,
-      ...(kind === "commit" && { expected: { ...approval.expected } }),
+      ...("message" in approval && { expected: { ...approval.expected } }),
+      ...("restoredSha256" in approval && {
+        expected: { ...approval.repository },
+        discardPath: approval.path,
+        discardSha256: approval.restoredSha256,
+      }),
     };
     this.set({ phase: "sending", target, key });
     void this.execute(target, approval);
@@ -299,6 +321,18 @@ class ApprovedGitMutationSession {
               latest.baseline.symbolicRef === expected.symbolicRef &&
               latest.baseline.index === expected.index &&
               latest.staged === 0;
+          }
+        } else if (snapshot.phase === "completed" && snapshot.target.kind === "discard") {
+          if (!latest || !latest.unstaged) success = false;
+          else if (success) {
+            const expected = snapshot.target.expected;
+            postMatched =
+              !!expected &&
+              latest.baseline.id === expected.id &&
+              latest.baseline.head === expected.head &&
+              latest.baseline.symbolicRef === expected.symbolicRef &&
+              latest.baseline.index === expected.index &&
+              !latest.unstaged.includes(snapshot.target.discardPath ?? "");
           }
         }
       }

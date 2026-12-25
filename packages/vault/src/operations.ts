@@ -15,6 +15,7 @@ import {
   rmSync,
   statSync,
   writeFileSync,
+  type BigIntStats,
 } from "node:fs";
 import path from "node:path";
 import { errors, HuhuError } from "@huhu/contracts";
@@ -56,12 +57,16 @@ interface RetainedEntry {
   originalIdentity: string;
 }
 
+/** A temporary two-name creation publication proved by its exact, live
+ * operation hook. It expires when that hook returns and never grants writes. */
+export type CreationPeerProof = (relative: string, info: BigIntStats, version: string) => boolean;
+
 interface OperationHooks {
   beforeCommit?: () => void;
   afterPrepare?: () => void;
   beforePublish?: (index: number) => void;
-  beforeFinalize?: () => void;
-  afterPublish?: (index: number) => void;
+  beforeFinalize?: (creationPeer: CreationPeerProof) => void;
+  afterPublish?: (index: number, creationPeer: CreationPeerProof) => void;
   afterStep?: (index: number) => void;
   retainCommitProof?: true;
 }
@@ -459,6 +464,66 @@ export class OperationLog {
     });
   }
 
+  private publicationHook(j: Journal, callback?: (creationPeer: CreationPeerProof) => void): void {
+    if (!callback) return j.hook();
+    let active = true;
+    try {
+      j.hook(() => callback((relative, info, version) => active && this.proveCreationPeer(j, relative, info, version)));
+    } finally {
+      active = false;
+    }
+  }
+
+  private proveCreationPeer(j: Journal, relative: string, info: BigIntStats, version: string): boolean {
+    j.check();
+    try {
+      const step = j.record.steps[0],
+        identity = publicationIdentity(info);
+      if (
+        j.record.state !== "prepared" ||
+        j.record.steps.length !== 1 ||
+        !step ||
+        !created(step) ||
+        step.path !== relative ||
+        step.afterVersion !== version ||
+        !["accepted", "confirmed"].includes(step.phase ?? "") ||
+        step.retained ||
+        !step.creationStage ||
+        !step.stageParentIdentity ||
+        !identity ||
+        step.creationStageIdentity !== identity ||
+        !info.isFile() ||
+        info.nlink !== 2n
+      )
+        return false;
+      const target = this.entryPath(relative),
+        stage = this.entryPath(step.creationStage);
+      const parent = path.dirname(target);
+      if (
+        target === stage ||
+        path.dirname(stage) !== parent ||
+        !path.basename(stage).startsWith(CREATION_STAGE_PREFIX) ||
+        realpathSync.native(parent) !== parent ||
+        directoryIdentity(parent) !== step.stageParentIdentity
+      )
+        return false;
+      // Reuse the journal's established identity/link rule in both directions.
+      const targetInfo = this.verifyNewIdentity(step, target, stage);
+      const stageInfo = this.verifyNewIdentity(step, stage, target);
+      return (
+        targetInfo.nlink === 2n &&
+        stageInfo.nlink === 2n &&
+        publicationIdentity(targetInfo) === identity &&
+        publicationIdentity(stageInfo) === identity &&
+        directoryIdentity(parent) === step.stageParentIdentity
+      );
+    } catch {
+      return false;
+    } finally {
+      j.check();
+    }
+  }
+
   private async apply(j: Journal, steps: OpStep[], hooks: OperationHooks): Promise<OpRecord> {
     const { opId } = j.record;
     j.hook(hooks.beforeCommit);
@@ -528,11 +593,11 @@ export class OperationLog {
             this.changeExisting(j, j.record.steps[i]!, target);
           }
         } else this.rename(j, i, s.from);
-        j.hook(hooks.afterPublish && (() => hooks.afterPublish?.(i)));
+        this.publicationHook(j, hooks.afterPublish && ((proof) => hooks.afterPublish?.(i, proof)));
         j.step(i, { done: true, ...(j.record.steps[i]!.phase === "accepted" && { phase: "confirmed" }) });
         j.hook(hooks.afterStep && (() => hooks.afterStep?.(i)));
       }
-      j.hook(hooks.beforeFinalize);
+      this.publicationHook(j, hooks.beforeFinalize);
       j.save((next) => {
         next.state = "committed";
       });
@@ -713,7 +778,7 @@ export class OperationLog {
     );
   }
 
-  private verifyNew(step: StepRecord, file: string, peer?: string, allowEmpty = false) {
+  private verifyNewIdentity(step: StepRecord, file: string, peer?: string) {
     const info = lstatSync(file, { bigint: true });
     requireEvidence(step.creationStageIdentity, "有暂存条目但未登记句柄身份");
     requireEvidence(info.isFile() && matchesNewIdentity(step, publicationIdentity(info)), "暂存文件类型或身份不符");
@@ -722,6 +787,11 @@ export class OperationLog {
         (info.nlink === 2n && peer && peer !== file && entryIdentity(peer) === step.creationStageIdentity),
       "暂存文件存在意外硬链接",
     );
+    return info;
+  }
+
+  private verifyNew(step: StepRecord, file: string, peer?: string, allowEmpty = false) {
+    const info = this.verifyNewIdentity(step, file, peer);
     requireEvidence(
       (allowEmpty && info.size === 0n) || versionOf(readFileSync(file)) === step.afterVersion,
       "暂存内容不符",

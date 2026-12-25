@@ -39,8 +39,19 @@ test("the real desktop, engine, UI and CSS registrations agree with all ten buil
   }
   expect(declarations.manifests.homecli.contributes.capabilities).toContain("homecli.runs.dispatch");
   expect(declarations.manifests.versioning.contributes.capabilities).toEqual(
-    expect.arrayContaining(["git.history", "sync.preview.file"]),
+    expect.arrayContaining([
+      "git.history",
+      "sync.preview.file",
+      "git.commit.approved",
+      "git.discard.approved",
+      "git.discard.preview",
+    ]),
   );
+  for (const id of ["git.commit.approved", "git.discard.approved", "git.discard.preview"])
+    expect(
+      capabilities.filter((entry) => entry.id === id),
+      id,
+    ).toHaveLength(1);
 });
 
 test.each([

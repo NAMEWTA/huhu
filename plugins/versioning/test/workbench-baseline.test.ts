@@ -414,6 +414,70 @@ test("批准提交拒绝重暂存、同HEAD换分支、不同选对集合及撤�
   expect(readdirSync(path.join(f.root, ".git", "objects", "pack"))).toEqual([]);
   expect(readdirSync(path.join(f.root, ".git")).filter((name) => name.startsWith("huhu-commit-"))).toEqual([]);
 }, 60_000);
+test("未关联选定文件的宿主过滤器定义不阻碍普通已批准提交", async () => {
+  const f = approvedCommitFixture();
+  // The isolated config contains a definition, not any executable filter.
+  f.git("config", "--global", "filter.fixture-unused.required", "false");
+  const picked = ["笔记.md", "保留.md"];
+  for (const file of picked) {
+    expect(f.git("check-attr", "filter", "--", file)).toMatch(/: filter: unspecified$/u);
+    expect(f.git("check-attr", "--cached", "filter", "--", file)).toMatch(/: filter: unspecified$/u);
+  }
+  const repo = new VaultGit(f.root);
+  const before = await repo.workbenchBaseline();
+  const index = f.index();
+  const check = vi.fn();
+  const result = await repo.commitApproved("普通原确认", picked, before, check);
+  expect(result.id).not.toBe(before.head);
+  expect(check).toHaveBeenCalledTimes(2);
+  expect(f.git("rev-parse", "HEAD")).toBe(result.id);
+  expect(f.git("log", "-1", "--format=%s")).toBe("普通原确认");
+  expect(f.git("show", "HEAD:笔记.md")).toBe("staged one");
+  expect(f.git("show", "HEAD:保留.md")).toBe("staged two");
+  expect(f.index()).toEqual(index);
+  expect(readFileSync(f.file, "utf8")).toBe("working one\n");
+  expect(readFileSync(f.other, "utf8")).toBe("working two\n");
+  expect(f.git("config", "--global", "--bool", "--get", "filter.fixture-unused.required")).toBe("false");
+}, 60_000);
+
+test.each(["worktree", "index"] as const)(
+  "普通选定文件已关联 %s 过滤器时仍保留全部工作状态",
+  async (source) => {
+    const f = approvedCommitFixture();
+    f.git("config", "--global", "filter.fixture-used.required", "false");
+    const attributes = path.join(f.root, ".gitattributes");
+    writeFileSync(attributes, "笔记.md filter=fixture-used\n");
+    const picked = ["笔记.md", "保留.md"];
+    if (source === "index") {
+      f.git("add", "--", ".gitattributes");
+      picked.push(".gitattributes");
+      // Working-tree attributes no longer name a filter; the staged version does.
+      writeFileSync(attributes, "笔记.md -filter\n");
+    }
+    expect(f.git("check-attr", "filter", "--", "笔记.md")).toMatch(
+      source === "worktree" ? /: filter: fixture-used$/u : /: filter: unset$/u,
+    );
+    expect(f.git("check-attr", "--cached", "filter", "--", "笔记.md")).toMatch(
+      source === "worktree" ? /: filter: unspecified$/u : /: filter: fixture-used$/u,
+    );
+    const repo = new VaultGit(f.root);
+    const before = await repo.workbenchBaseline();
+    const index = f.index();
+    const attributeBytes = readFileSync(attributes);
+    const check = vi.fn();
+    await expect(repo.commitApproved("普通原确认", picked, before, check)).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
+    expect(check).not.toHaveBeenCalled();
+    expect(await repo.workbenchBaseline()).toEqual(before);
+    expect(f.index()).toEqual(index);
+    expect(readFileSync(attributes)).toEqual(attributeBytes);
+    expect(readFileSync(f.file, "utf8")).toBe("working one\n");
+    expect(readFileSync(f.other, "utf8")).toBe("working two\n");
+  },
+  60_000,
+);
+
 test("普通已配置hooks路径或签名需求不被批准提交悄然绕过", async () => {
   const f = approvedCommitFixture();
   const repo = new VaultGit(f.root);
