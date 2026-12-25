@@ -25,6 +25,7 @@ import { type CommitGraphSelection } from "@huhu/ui/git-history";
 import { Cloud, FileText, GitBranch, History, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import {
   CapabilityError,
+  createPlanIntentId,
   host,
   queryKey,
   requestOpenPath,
@@ -294,6 +295,29 @@ function VersioningView({ onNavigate, section, onSection, active }: ModuleProps)
   );
 }
 
+// Retain the original durable operation while this Engine session knows the approval.
+const approvedUnstageIntents = new WeakMap<ReturnType<typeof useEngine>, Map<string, string>>();
+function unstageIntent(engine: ReturnType<typeof useEngine>, approval: unknown) {
+  let intents = approvedUnstageIntents.get(engine);
+  if (!intents) approvedUnstageIntents.set(engine, (intents = new Map()));
+  const identity = JSON.stringify(approval);
+  const intentKey = intents.get(identity) ?? createPlanIntentId();
+  intents.set(identity, intentKey);
+  return {
+    intentKey,
+    forget: () => {
+      if (intents.get(identity) === intentKey) intents.delete(identity);
+    },
+  };
+}
+function unstageUnknown(error: unknown) {
+  return (
+    !(error instanceof CapabilityError) ||
+    error.details?.outcome === "unknown" ||
+    ["INTERNAL", "ENGINE_CLOSING", "TIMEOUT", "WRITE_PARTIAL", "UNAUTHENTICATED"].includes(error.code)
+  );
+}
+
 function useAct() {
   const engine = useEngine();
   const qc = useQueryClient();
@@ -305,7 +329,14 @@ function useAct() {
   const act = async <T,>(
     cap: string,
     input: unknown,
-    options?: { key?: string; success?: string; refresh?: () => Promise<unknown> },
+    options?: {
+      key?: string;
+      success?: string;
+      refresh?: () => Promise<unknown>;
+      intentKey?: string;
+      onAccepted?: () => void;
+      onFailure?: (error: unknown) => void;
+    },
   ): Promise<T | null> => {
     if (inFlight.current) return null;
     const key = options?.key ?? cap;
@@ -313,15 +344,23 @@ function useAct() {
     setPending(key);
     setError(null);
     try {
-      const r = await engine.call<T>(cap, input, { write: true });
+      const r = await engine.call<T>(cap, input, {
+        write: true,
+        ...(options?.intentKey && { intentKey: options.intentKey }),
+      });
+      options?.onAccepted?.();
       await (options?.refresh ?? refresh)();
       if (cap === "history.checkpoint" && r === null) setError("未能保存当前版本，请重新读取文件后再试。");
       else if (options?.success) feedback(options.success);
       return r;
     } catch (e) {
-      if (e instanceof CapabilityError && e.code === "VERSION_CONFLICT") {
-        setError(t.conflict);
-        await refresh();
+      options?.onFailure?.(e);
+      if (cap === "git.unstage.approved" && unstageUnknown(e)) {
+        setError("取消暂存的回执尚未核验，请刷新并回查原操作。");
+        await (options?.refresh ?? refresh)().catch(() => {});
+      } else if (e instanceof CapabilityError && e.code === "VERSION_CONFLICT") {
+        setError(cap === "git.unstage.approved" ? e.message : t.conflict);
+        await (options?.refresh ?? refresh)();
       } else setError(e instanceof Error ? e.message : String(e));
       return null;
     } finally {
@@ -877,7 +916,8 @@ function GitPage({
     select({ git });
   }
 
-  const indexAction = area === "staged" ? "git.unstage" : "git.stage";
+  const indexAction = area === "staged" ? "git.unstage.approved" : "git.stage";
+  const unstageAvailable = area !== "staged" || !!verifiedStaged?.index;
   const indexLabel = area === "staged" ? t.git.unstage : t.git.stage;
   const countId = useId();
   async function refreshPreview() {
@@ -895,7 +935,7 @@ function GitPage({
   }
 
   async function moveIndex(chosen: GitFile[], key: string) {
-    if (blocked || !chosen.length) return;
+    if (blocked || !chosen.length || !unstageAvailable) return;
     const affected = new Set(chosen.map((file) => file.path));
     const paths = [
       ...new Set(
@@ -909,11 +949,20 @@ function GitPage({
       confirmed: false,
       rows: shown.flatMap((file, index) => (affected.has(file.path) ? [{ file, index }] : [])),
     });
-    const receipt = await act(
-      indexAction,
-      { paths },
-      { key, success: `已${indexLabel} ${chosen.length} 个文件`, refresh: refreshGit },
-    );
+    const input = verifiedStaged ? { paths: [...paths].sort(), expected: verifiedStaged } : { paths };
+    const intent = verifiedStaged ? unstageIntent(engine, input) : null;
+    const receipt = await act(indexAction, input, {
+      key,
+      success: `已${indexLabel} ${chosen.length} 个文件`,
+      refresh: refreshGit,
+      ...(intent && {
+        intentKey: intent.intentKey,
+        onAccepted: intent.forget,
+        onFailure: (error: unknown) => {
+          if (!unstageUnknown(error)) intent.forget();
+        },
+      }),
+    });
     const currentFiles = qc.getQueryData<GitStatus>(queryKey(engine.vaultId, "git.status"))?.files;
     const remaining = new Set(currentFiles?.filter(area === "staged" ? isStaged : hasChanges).map((file) => file.path));
     setTransition((current) =>
@@ -928,7 +977,7 @@ function GitPage({
     return (
       <Button
         controlSize="compact"
-        disabled={blocked}
+        disabled={blocked || !unstageAvailable}
         loading={pending === key}
         onClick={() => void moveIndex([file], key)}
       >
@@ -1109,7 +1158,7 @@ function GitPage({
               <div className="version-index-actions">
                 <Button
                   controlSize="compact"
-                  disabled={areaFiles.length === 0 || blocked}
+                  disabled={areaFiles.length === 0 || blocked || !unstageAvailable}
                   loading={pending === "all-index"}
                   onClick={() => void moveIndex(areaFiles, "all-index")}
                 >

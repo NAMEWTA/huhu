@@ -29,6 +29,7 @@ import {
   workbenchBaselineChanged,
   type WorkbenchRepositoryBaseline,
 } from "./workbench-baseline.js";
+import { unstageWorkbenchIndex } from "./workbench-index.js";
 
 export interface GitFileStatus {
   path: string;
@@ -335,6 +336,10 @@ export class VaultGit {
         },
       },
     );
+  }
+
+  unstageApproved(paths: string[], expected: WorkbenchRepositoryBaseline, check: () => void, signal?: AbortSignal) {
+    return unstageWorkbenchIndex(this.root, this.git, paths, expected, check, signal);
   }
 
   async unstage(paths: string[]): Promise<void> {

@@ -28,6 +28,7 @@
       "git.staged.preview",
       "git.status",
       "git.unstage",
+      "git.unstage.approved",
       "history.checkpoint",
       "history.read",
       "history.restore",

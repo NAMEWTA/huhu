@@ -297,9 +297,25 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     ),
   );
   api.defineCapability(
-    bindCapability(caps.gitUnstage, (c, i) =>
-      editIndex(c, caps.gitUnstage.name, i.paths, i.expected, (paths) => git.unstage(paths)),
-    ),
+    bindCapability(caps.gitUnstage, (c, i) => {
+      if (!external(c)) throw errors.invalidInput("请通过已核对的暂存区取消暂存。");
+      return editIndex(c, caps.gitUnstage.name, i.paths, i.expected, (paths) => git.unstage(paths));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.gitUnstageApproved, (c, { paths, expected }) => {
+      if (external(c)) throw errors.capabilityNotExposed(caps.gitUnstageApproved.name);
+      if (!c.intentKey) throw errors.invalidInput("取消暂存需要原操作意图。");
+      return sync.exclusive(async () => {
+        const assertCurrent = () => {
+          files.assertWritable();
+          check(c, caps.gitUnstageApproved.name);
+          c.assertCapabilityCurrent?.();
+        };
+        assertCurrent();
+        return git.unstageApproved(paths, expected, assertCurrent, c.signal);
+      });
+    }),
   );
   api.defineCapability(
     bindCapability(caps.gitCommit, (c, i) =>
