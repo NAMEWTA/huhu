@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { WEB_MODULE_ROUTES, formatWebLocation } from "@huhu/contracts";
+import { ARCHIVE_ROOT, WEB_MODULE_ROUTES, formatWebLocation } from "@huhu/contracts";
 import { afterEach, expect, it, vi } from "vitest";
 import { onOpenRequest, requestOpenPath, takeOpenRequest } from "../src/state/open-request.js";
 import { createUiStore, registerModuleLeaveGuard, registerPageAdmission } from "../src/state/ui-store.js";
@@ -56,6 +56,40 @@ it("restores the requested review after the parked Notes view consumes it before
     consume();
   }
 });
+
+it.each([
+  [ARCHIVE_ROOT + "/采购档案/工作室报销档案/", ARCHIVE_ROOT + "/采购档案/工作室报销档案/index.md"],
+  [ARCHIVE_ROOT + "/采购档案/", "earlier.md"],
+  ["archives/采购档案/工作室报销档案/", "earlier.md"],
+])(
+  "keeps a Ledger archive record request across parked Notes activation without inventing other folder files: %s",
+  async (path, target) => {
+    window.history.replaceState({}, "", "/notes/earlier.md");
+    const ui = createUiStore({ activeModule: "notes" });
+    const navigation = createBrowserNavigation(ui, window);
+    const consumed = vi.fn(() => takeOpenRequest());
+    const consume = onOpenRequest(consumed);
+    const stop = navigation.start();
+    try {
+      await ui.getState().openModule("ledger");
+      const ledger = window.location.pathname;
+      // Ledger's available archive reference is the actual managed folder DTO, not its index file.
+      requestOpenPath(path, true);
+      expect(consumed).toHaveReturnedWith({ kind: "path", folder: true, path: path.slice(0, -1) });
+      expect(takeOpenRequest()).toBeNull();
+      expect(window.location.pathname).toBe(ledger);
+      await ui.getState().openModule("notes");
+      const restore = vi.fn();
+      const off = navigation.listen("notes", restore);
+      expect(restore).toHaveBeenCalledWith(target);
+      expect(window.location.pathname).toBe(formatWebLocation({ module: "notes", target }));
+      off();
+    } finally {
+      stop();
+      consume();
+    }
+  },
+);
 
 it("retains the task when its editor declines Back", async () => {
   window.history.replaceState({ huhuPosition: 2 }, "", "/tasks/T2");
