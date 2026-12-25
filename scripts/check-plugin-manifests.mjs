@@ -304,8 +304,10 @@ export function extractDirectCapabilities(id, sources) {
 
 // Use Vite's in-memory module runner to read the real TS/TSX exports. No server,
 // optimizer, on-disk bundle, vault, plugin activation or renderer is needed.
-export async function readDeclarations() {
+export async function readDeclarations(observeStage = () => {}) {
+  observeStage("vite-import");
   const { createRunnableDevEnvironment, resolveConfig } = await import("vite");
+  observeStage("vite-config");
   const config = await resolveConfig(
     {
       root,
@@ -335,19 +337,28 @@ export async function readDeclarations() {
     },
     "serve",
   );
+  observeStage("environment-create");
   const environment = createRunnableDevEnvironment("ssr", config, { hot: false });
+  let declarationsComplete = false;
   try {
+    observeStage("environment-init");
     await environment.init();
     const load = (file) => environment.runner.import(resolve(root, file));
+    observeStage("engine-registry");
     const { builtinEnginePlugins } = await load("apps/engine/src/builtin-engine-registry.ts");
+    observeStage("ui-registry");
     const { builtinUiModules, BuiltinUiRegistry } = await load("packages/workbench-app/src/builtin-ui-registry.ts");
+    observeStage("workbench-store");
     const { createUiStore } = await load("packages/workbench/src/index.ts");
+    observeStage("desktop-config");
     const { default: desktop } = await load("apps/desktop/electron.vite.config.ts");
+    observeStage("ui-construct");
     const ui = builtinUiModules(new BuiltinUiRegistry(), createUiStore(), null, () => false);
+    observeStage("manifest-inventory");
     const directories = readdirSync(resolve(root, "plugins"), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map(({ name }) => name);
-    return {
+    const declarations = {
       manifests: Object.fromEntries(directories.map((id) => [id, readJson(`plugins/${id}/huhu-plugin.json`)])),
       packages: Object.fromEntries(directories.map((id) => [id, readJson(`plugins/${id}/package.json`).name])),
       excluded: desktop.main.build.externalizeDeps.exclude.filter((name) => name.startsWith("@huhu/plugin-")),
@@ -369,7 +380,11 @@ export async function readDeclarations() {
         ),
       })),
     };
+    declarationsComplete = true;
+    return declarations;
   } finally {
+    // Preserve the last actual failed setup stage when the body did not complete.
+    if (declarationsComplete) observeStage("environment-close");
     await environment.close();
   }
 }
