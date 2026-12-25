@@ -85,7 +85,9 @@ function createNativeAnswerOutputReader() {
   };
 }
 
+/** @param {string | undefined} file */
 function main(file) {
+  if (file === undefined) throw new Error("Invalid control");
   const config = JSON.parse(readFileSync(file, "utf8"));
   const directory = path.dirname(file);
   const address = process.env.HC_TERMINAL_ID;
@@ -153,7 +155,10 @@ function main(file) {
         realpathSync(workspace.root) === workspace.root &&
         stat.isDirectory() &&
         JSON.stringify([identity, String(stat.birthtimeNs)]) === workspace.rootIdentity &&
-        workspace.files.every(({ path, stamp: expected }) => stamp(path) === expected)
+        workspace.files.every(
+          /** @param {{ path: string; stamp: string }} fileEntry */
+          ({ path, stamp: expected }) => stamp(path) === expected,
+        )
       );
     } catch {
       return false;
@@ -307,7 +312,9 @@ function main(file) {
       stdio: ["pipe", "pipe", "ignore"],
     },
   );
+  /** @type {Map<number, import("./codex-dispatch-types.cjs").ReplyCallback>} */
   const pending = new Map();
+  /** @type {Set<import("node:net").Socket>} */
   const sockets = new Set();
   /** @type {import("node:net").Server | undefined} */
   let server;
@@ -339,6 +346,7 @@ function main(file) {
   let currentQuestion;
   /** @type {Map<string, { source: import("./codex-dispatch-types.cjs").FinalSource; text: string } | null>} */
   const finals = new Map();
+  /** @type {Map<string, import("./codex-dispatch-types.cjs").Completion>} */
   const completed = new Map();
   /** @type {Set<string>} */
   const emitted = new Set();
@@ -349,6 +357,11 @@ function main(file) {
   let serial = 0;
   /** @param {unknown} message */
   const send = (message) => app.stdin.write(JSON.stringify(message) + "\n");
+  /**
+   * @param {string} method
+   * @param {unknown} params
+   * @param {import("./codex-dispatch-types.cjs").ReplyCallback} accept
+   */
   const request = (method, params, accept) => {
     const rpcId = ++serial;
     pending.set(rpcId, accept);
@@ -588,9 +601,14 @@ function main(file) {
     }
   }
 
+  /**
+   * @param {string} method
+   * @param {import("./codex-dispatch-types.cjs").NativeNotice | null | undefined} params
+   */
   function nativeNotice(method, params) {
-    if (!submitted || params?.threadId !== threadId) return;
+    if (!submitted || !params || params.threadId !== threadId) return;
     if (method === "serverRequest/resolved") {
+      if (typeof params.requestId !== "number" && typeof params.requestId !== "string") return;
       questions.delete(params.requestId);
       const answer = submittedAnswers.get(params.requestId);
       if (!answer) return;
@@ -619,7 +637,7 @@ function main(file) {
     ) {
       const { id: completedId, status, error, items } = params.turn;
       if (
-        !["completed", "failed", "interrupted"].includes(status) ||
+        (status !== "completed" && status !== "failed" && status !== "interrupted") ||
         completed.has(completedId) ||
         completed.size >= 32
       )
@@ -739,7 +757,7 @@ function main(file) {
       taskMcp &&
       observedTurns.size === 0 &&
       Object.entries(taskMcp.key).some(([key, value]) =>
-        key === "machineId" ? binding.machineId !== value : execution[key] !== value,
+        key === "machineId" ? binding.machineId !== value : Reflect.get(execution, key) !== value,
       )
     )
       return;
@@ -932,8 +950,9 @@ function main(file) {
         ...(config.fast ? { serviceTier: "priority" } : {}),
         ...(config.effort ? { config: { model_reasoning_effort: config.effort } } : {}),
       };
+      /** @param {import("./codex-dispatch-types.cjs").RpcReply | null | undefined} started */
       const ready = (started) => {
-        if (!validId(started?.thread?.id)) return stop("thread startup is unconfirmed");
+        if (!started?.thread || !validId(started.thread.id)) return stop("thread startup is unconfirmed");
         if (workspace) {
           const sandbox = started.sandbox;
           if (
@@ -960,8 +979,10 @@ function main(file) {
           { ...settings, ephemeral: true, ...(nativeChoiceBridge && { experimentalRawEvents: true }) },
           ready,
         );
+      /** @param {import("./codex-dispatch-types.cjs").ThreadView | null | undefined} thread */
       const sameSource = (thread) =>
-        thread?.id === resume.threadId &&
+        thread != null &&
+        thread.id === resume.threadId &&
         typeof thread.path === "string" &&
         realpathSync(thread.path) === resume.file &&
         typeof thread.cwd === "string" &&
@@ -989,7 +1010,8 @@ function main(file) {
               return stop("the selected thread has an active writer");
             }
             if (
-              !sameSource(restored?.thread) ||
+              !restored?.thread ||
+              !sameSource(restored.thread) ||
               restored.thread.status?.type !== "idle" ||
               restored.approvalPolicy !== settings.approvalPolicy ||
               restored.sandbox?.type !== "readOnly" ||
