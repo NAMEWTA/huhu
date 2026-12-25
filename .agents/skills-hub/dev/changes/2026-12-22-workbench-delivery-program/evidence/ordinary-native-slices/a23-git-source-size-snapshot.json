@@ -1,0 +1,237 @@
+{
+  "product": "a4cb4bdcb7f621413acd83cb72ce25f4609ae0a7",
+  "tree": "fcdb39aff72d7a865759d593eab52d8d585c0fd5",
+  "scope": "Tracked apps|packages|plugins/<workspace>/src/** TS/TSX/CSS; skip exact vendor segments, ok-globals.css, themes.generated.css. Count LF bytes. Fixed first 120-column baseline, no candidate rebaseline.",
+  "original": {
+    "sha": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+    "files": 1237,
+    "lf": 246531,
+    "cssFiles": 78,
+    "cssLF": 23799,
+    "over950": 28,
+    "tsOver500": 51,
+    "tsxOver450": 59,
+    "cssOver400": 17
+  },
+  "first120": {
+    "sha": "66549c7b007c241462b3145a461a84605f4911d0",
+    "files": 1273,
+    "lf": 311356,
+    "cssFiles": 79,
+    "cssLF": 24142,
+    "over950": 47,
+    "tsOver500": 79,
+    "tsxOver450": 82,
+    "cssOver400": 17
+  },
+  "observed": {
+    "files": 1571,
+    "lf": 341525,
+    "cssFiles": 174,
+    "cssLF": 24748,
+    "over950": 39,
+    "tsOver500": 93,
+    "tsxOver450": 93,
+    "cssOver400": 17
+  },
+  "over950Paths": [
+    {
+      "path": "plugins/homecli/src/ui/HomecliModule.tsx",
+      "lf": 4320,
+      "inOriginal28": true
+    },
+    {
+      "path": "plugins/ssh/src/engine/manager.ts",
+      "lf": 2342,
+      "inOriginal28": true
+    },
+    {
+      "path": "plugins/notes/src/ui/NotesModule.tsx",
+      "lf": 1897,
+      "inOriginal28": true
+    },
+    {
+      "path": "plugins/mail/src/engine/message-cache.ts",
+      "lf": 1856,
+      "inOriginal28": true
+    },
+    {
+      "path": "plugins/notes/src/ui/documents/DocumentSession.ts",
+      "lf": 1761,
+      "inOriginal28": true
+    },
+    {
+      "path": "plugins/tasks/src/engine/index.ts",
+      "lf": 1721,
+      "inOriginal28": true
+    },
+    {
+      "path": "plugins/tasks/src/ui/TasksModule.tsx",
+      "lf": 1708,
+      "inOriginal28": true
+    },
+    {
+      "path": "plugins/ssh/src/engine/index.ts",
+      "lf": 1702,
+      "inOriginal28": true
+    },
+    {
+      "path": "plugins/ssh/src/ui/SshModule.tsx",
+      "lf": 1654,
+      "inOriginal28": true
+    },
+    {
+      "path": "plugins/homecli/src/engine/index.ts",
+      "lf": 1646,
+      "inOriginal28": true
+    },
+    {
+      "path": "plugins/versioning/src/engine/sync.ts",
+      "lf": 1570,
+      "inOriginal28": true
+    },
+    {
+      "path": "plugins/notes/src/ui/notes.css",
+      "lf": 1561,
+      "inOriginal28": true
+    },
+    {
+      "path": "plugins/notes/src/engine/knowledge/recall.ts",
+      "lf": 1484,
+      "inOriginal28": true
+    },
+    {
+      "path": "plugins/ssh/src/engine/capabilities.ts",
+      "lf": 1471,
+      "inOriginal28": true
+    },
+    {
+      "path": "plugins/mail/src/ui/MailComposer.tsx",
+      "lf": 1462,
+      "inOriginal28": false
+    },
+    {
+      "path": "plugins/tasks/src/ui/TaskEditor.tsx",
+      "lf": 1452,
+      "inOriginal28": true
+    },
+    {
+      "path": "plugins/tasks/src/ui/tasks.css",
+      "lf": 1311,
+      "inOriginal28": true
+    },
+    {
+      "path": "packages/vault/src/operations.ts",
+      "lf": 1305,
+      "inOriginal28": false
+    },
+    {
+      "path": "packages/vault/src/index/vault-index.ts",
+      "lf": 1269,
+      "inOriginal28": false
+    },
+    {
+      "path": "plugins/ledger/src/engine/index.ts",
+      "lf": 1247,
+      "inOriginal28": false
+    },
+    {
+      "path": "plugins/notes/src/ui/KnowledgeWiki.tsx",
+      "lf": 1203,
+      "inOriginal28": false
+    },
+    {
+      "path": "plugins/safe/src/ui/PersonalWorkspace.tsx",
+      "lf": 1184,
+      "inOriginal28": true
+    },
+    {
+      "path": "apps/desktop/src/main/index.ts",
+      "lf": 1178,
+      "inOriginal28": false
+    },
+    {
+      "path": "plugins/ssh/src/ui/HostEditorDialog.tsx",
+      "lf": 1149,
+      "inOriginal28": false
+    },
+    {
+      "path": "packages/workbench/src/plugins/PluginCenterModule.tsx",
+      "lf": 1127,
+      "inOriginal28": false
+    },
+    {
+      "path": "packages/kernel/src/plugins/external.ts",
+      "lf": 1115,
+      "inOriginal28": false
+    },
+    {
+      "path": "plugins/notes/src/engine/index.ts",
+      "lf": 1109,
+      "inOriginal28": false
+    },
+    {
+      "path": "plugins/ledger/src/ui/Records.tsx",
+      "lf": 1089,
+      "inOriginal28": false
+    },
+    {
+      "path": "plugins/homecli/src/engine/target-workspaces.ts",
+      "lf": 1064,
+      "inOriginal28": false
+    },
+    {
+      "path": "plugins/mcp/src/ui/McpSourcesPanel.tsx",
+      "lf": 1064,
+      "inOriginal28": false
+    },
+    {
+      "path": "packages/kernel/src/dispatcher.ts",
+      "lf": 1052,
+      "inOriginal28": false
+    },
+    {
+      "path": "plugins/mcp/src/engine/runtime.ts",
+      "lf": 1039,
+      "inOriginal28": false
+    },
+    {
+      "path": "plugins/tasks/src/ui/TaskDispatchPanel.tsx",
+      "lf": 1039,
+      "inOriginal28": false
+    },
+    {
+      "path": "plugins/homecli/src/engine/codex-dispatch.ts",
+      "lf": 1032,
+      "inOriginal28": false
+    },
+    {
+      "path": "plugins/mail/src/ui/mail.css",
+      "lf": 998,
+      "inOriginal28": true
+    },
+    {
+      "path": "packages/workbench/src/shell/AppShell.tsx",
+      "lf": 982,
+      "inOriginal28": false
+    },
+    {
+      "path": "plugins/homecli/src/engine/hc-machines.ts",
+      "lf": 976,
+      "inOriginal28": false
+    },
+    {
+      "path": "plugins/notes/src/engine/knowledge/jobs.ts",
+      "lf": 966,
+      "inOriginal28": false
+    },
+    {
+      "path": "plugins/notes/src/ui/archives/ArchivesViews.tsx",
+      "lf": 963,
+      "inOriginal28": false
+    }
+  ],
+  "remainingOriginal28AtOriginalPath": 18,
+  "newGateActuallyRun": false,
+  "signed": false
+}
