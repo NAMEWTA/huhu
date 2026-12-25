@@ -21,6 +21,7 @@ const call = vi.fn(
     _input?: Record<string, unknown>,
     _options?: { write?: boolean; signal?: AbortSignal },
   ) => {
+    if (capability === "ssh.fileSessions.bookmarks.get") return { paths: [] as string[] };
     if (capability === "ssh.fileSessions.directory") return { state: "unsupported", revision: 0 };
     if (capability === "ssh.sftp.list") {
       return {
@@ -481,4 +482,208 @@ test("A20 宿主收起且保留文件组件时，中止旧读；恢复原面板�
   expect(visible.querySelector("dialog[open]")).toBeNull();
   expect(visible.textContent).not.toContain("旧面板返回");
   expect(call.mock.calls.filter(([capability]) => capability === "ssh.sftp.read")).toHaveLength(1);
+});
+
+function bookmarkMenuEntries() {
+  return [...(menuByName("书签")?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
+}
+function bookmarkDriver(
+  extra?: (
+    name: string,
+    input: Record<string, unknown>,
+    options?: { write?: boolean; signal?: AbortSignal },
+  ) => Promise<unknown> | undefined,
+) {
+  const previous = call.getMockImplementation()!;
+  const records = new Map<string, string[]>();
+  const base = session.fileSessionId;
+  const hosts = new Map([[base, session.hostId]]);
+  call.mockImplementation(async (name, input = {}, options) => {
+    const custom = extra?.(name, input, options);
+    if (custom) return (await custom) as Awaited<ReturnType<typeof previous>>;
+    const host = hosts.get(String(input.fileSessionId)) ?? String(input.fileSessionId);
+    if (name === "ssh.fileSessions.bookmarks.get") return { paths: records.get(host) ?? [] };
+    if (name === "ssh.fileSessions.bookmarks.set") {
+      const before = records.get(host) ?? [],
+        p = String(input.path);
+      const paths = input.present ? (before.includes(p) ? before : [...before, p]) : before.filter((x) => x !== p);
+      records.set(host, paths);
+      return { paths };
+    }
+    return previous(name, input, options);
+  });
+  onTestFinished(() => {
+    call.mockImplementation(previous);
+  });
+  return { records, hosts };
+}
+
+test("目录书签通过当前文件会话读写，重新挂载后仍可导航；不向客户端提交主机或本机路径", async () => {
+  const { records, hosts } = bookmarkDriver();
+  records.set(session.hostId, ["/already-here"]);
+  let pane = await render();
+  await toggleMenu(pane, "书签");
+  expect(bookmarkMenuEntries().map(itemLabel)).toContain("/already-here");
+  const add = bookmarkMenuEntries().find((n) => itemLabel(n) === "添加当前目录书签")!;
+  await act(async () => add.click());
+  expect(call).toHaveBeenCalledWith(
+    "ssh.fileSessions.bookmarks.set",
+    { fileSessionId: session.fileSessionId, path: "/home/test", present: true },
+    { write: true, signal: expect.any(AbortSignal) },
+  );
+  expect(records.get(session.hostId)).toEqual(["/already-here", "/home/test"]);
+  const otherSession = "new-file-same-host";
+  hosts.set(otherSession, session.hostId);
+  pane = await render({ session: { ...session, fileSessionId: otherSession } });
+  await toggleMenu(pane, "书签");
+  expect(bookmarkMenuEntries().map(itemLabel)).toContain("删除当前目录书签");
+  await act(async () =>
+    bookmarkMenuEntries()
+      .find((n) => itemLabel(n) === "/already-here")!
+      .click(),
+  );
+  expect(
+    call.mock.calls.some(
+      ([name, input]) =>
+        name === "ssh.sftp.list" && input?.fileSessionId === otherSession && input.path === "/already-here",
+    ),
+  ).toBe(true);
+});
+test("相同显示名换主机：旧书签读取的迟到答复不覆盖新会话", async () => {
+  let finish!: (v: { paths: string[] }) => void;
+  const wait = new Promise<{ paths: string[] }>((r) => {
+    finish = r;
+  });
+  const { records, hosts } = bookmarkDriver((name, input) =>
+    name === "ssh.fileSessions.bookmarks.get" && input.fileSessionId === session.fileSessionId ? wait : undefined,
+  );
+  const other = { ...session, fileSessionId: "right-files", hostId: "right", connectionId: "right-generation" };
+  hosts.set(other.fileSessionId, other.hostId);
+  records.set(other.hostId, ["/right-only"]);
+  await render();
+  const original = call.mock.calls.find(
+    ([name, input]) => name === "ssh.fileSessions.bookmarks.get" && input?.fileSessionId === session.fileSessionId,
+  );
+  expect(original?.[2]?.signal?.aborted).toBe(false);
+  const panel = await render({ session: other });
+  expect(original?.[2]?.signal?.aborted).toBe(true);
+  await act(async () => finish({ paths: ["/late-left"] }));
+  await toggleMenu(panel, "书签");
+  expect(bookmarkMenuEntries().map(itemLabel)).toContain("/right-only");
+  expect(bookmarkMenuEntries().map(itemLabel)).not.toContain("/late-left");
+});
+test("未确认的设备书签写入可以重新读取，失败不能伪装成已保存", async () => {
+  let fail = true;
+  const { records } = bookmarkDriver((name) =>
+    name === "ssh.fileSessions.bookmarks.set" && fail ? Promise.reject(new Error("write unavailable")) : undefined,
+  );
+  const pane = await render();
+  await toggleMenu(pane, "书签");
+  await act(async () =>
+    bookmarkMenuEntries()
+      .find((n) => itemLabel(n) === "添加当前目录书签")!
+      .click(),
+  );
+  expect(pane.textContent).toContain("未能确认书签是否已保存");
+  await toggleMenu(pane, "书签");
+  await act(async () =>
+    bookmarkMenuEntries()
+      .find((n) => itemLabel(n) === "重新读取该主机的书签")!
+      .click(),
+  );
+  expect(pane.textContent).not.toContain("未能确认书签是否已保存");
+  fail = false;
+  await toggleMenu(pane, "书签");
+  expect(bookmarkMenuEntries().map(itemLabel)).not.toContain("删除当前目录书签");
+  await act(async () =>
+    bookmarkMenuEntries()
+      .find((n) => itemLabel(n) === "添加当前目录书签")!
+      .click(),
+  );
+  expect(records.get(session.hostId)).toEqual(["/home/test"]);
+});
+test("停放或外部文件会话不读取本机书签，恢复当前工作台才读取", async () => {
+  bookmarkDriver();
+  const pane = await render({ previewActive: false });
+  expect(pane.querySelector<HTMLButtonElement>('button[aria-label="书签"]')!.disabled).toBe(true);
+  expect(call.mock.calls.filter(([name]) => name === "ssh.fileSessions.bookmarks.get")).toHaveLength(0);
+  await render({ session: { ...session, source: "external" } });
+  expect(call.mock.calls.filter(([name]) => name === "ssh.fileSessions.bookmarks.get")).toHaveLength(0);
+  await render();
+  expect(call.mock.calls.filter(([name]) => name === "ssh.fileSessions.bookmarks.get")).toHaveLength(1);
+});
+
+test("换主机时未完成的旧写入不改新菜单，也不把旧路径写给新主机", async () => {
+  let finish!: (v: { paths: string[] }) => void;
+  const wait = new Promise<{ paths: string[] }>((r) => {
+    finish = r;
+  });
+  const { records, hosts } = bookmarkDriver((name, input) =>
+    name === "ssh.fileSessions.bookmarks.set" && input.fileSessionId === session.fileSessionId ? wait : undefined,
+  );
+  const other = { ...session, fileSessionId: "new-writing-owner", hostId: "right", connectionId: "new-generation" };
+  hosts.set(other.fileSessionId, other.hostId);
+  records.set(other.hostId, ["/right-write-owner"]);
+  let panel = await render();
+  await toggleMenu(panel, "书签");
+  await act(async () =>
+    bookmarkMenuEntries()
+      .find((n) => itemLabel(n) === "添加当前目录书签")!
+      .click(),
+  );
+  const original = call.mock.calls.find(([name]) => name === "ssh.fileSessions.bookmarks.set");
+  expect(original?.[2]?.signal?.aborted).toBe(false);
+  panel = await render({ session: other });
+  expect(original?.[2]?.signal?.aborted).toBe(true);
+  await act(async () => finish({ paths: ["/old-writer"] }));
+  await toggleMenu(panel, "书签");
+  expect(bookmarkMenuEntries().map(itemLabel)).toContain("/right-write-owner");
+  expect(bookmarkMenuEntries().map(itemLabel)).not.toContain("/old-writer");
+  expect(call.mock.calls.filter(([n]) => n === "ssh.fileSessions.bookmarks.set")).toHaveLength(1);
+});
+
+test("并排的同主机菜单于两笔写入重叠时，在第一笔迟到答复后仍重新读取真正的合并目录", async () => {
+  let release!: (v: { paths: string[] }) => void;
+  const late = new Promise<{ paths: string[] }>((r) => {
+    release = r;
+  });
+  const disks: string[] = [];
+  const a = { ...session, fileSessionId: "side-a", connectionId: "a" },
+    b = { ...session, fileSessionId: "side-b", connectionId: "b" };
+  bookmarkDriver((name, input) => {
+    const sid = String(input.fileSessionId);
+    if (name === "ssh.sftp.list")
+      return Promise.resolve({ path: sid === "side-a" ? "/first-folder" : "/second-folder", entries: [] });
+    if (name === "ssh.fileSessions.bookmarks.get") return Promise.resolve({ paths: [...disks] });
+    if (name === "ssh.fileSessions.bookmarks.set") {
+      disks.push(String(input.path));
+      return sid === "side-a" ? late : Promise.resolve({ paths: [...disks] });
+    }
+  });
+  await act(async () => {
+    root.render(
+      <>
+        <FilesPanel session={a} compact />
+        <FilesPanel session={b} compact />
+      </>,
+    );
+    await new Promise((r) => setTimeout(r, 0));
+  });
+  const [left, right] = [...container.querySelectorAll<HTMLElement>('[data-testid="files-panel"]')];
+  await toggleMenu(left!, "书签");
+  await act(async () =>
+    bookmarkMenuEntries()
+      .find((n) => itemLabel(n) === "添加当前目录书签")!
+      .click(),
+  );
+  await toggleMenu(right!, "书签");
+  await act(async () =>
+    bookmarkMenuEntries()
+      .find((n) => itemLabel(n) === "添加当前目录书签")!
+      .click(),
+  );
+  expect(disks).toEqual(["/first-folder", "/second-folder"]);
+  await act(async () => release({ paths: ["/first-folder"] }));
+  await toggleMenu(left!, "书签");
+  expect(bookmarkMenuEntries().map(itemLabel)).toEqual(["删除当前目录书签", "/first-folder", "/second-folder"]);
 });
