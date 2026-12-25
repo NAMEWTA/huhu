@@ -92,7 +92,6 @@ import {
   detachPane,
   locatePane,
   paneCheckout,
-  paneToolKey,
   resolveSavedFocus,
   type PaneContext,
 } from "./pane-tools.js";
@@ -135,6 +134,7 @@ import { LiveWorkspaceTerminal, type LiveTerminalSelection } from "./LiveWorkspa
 import { HomecliNavigationContent } from "./HomecliNavigationContent.js";
 import { useWorkspaceHistoryAccess } from "./workspace-history-access.js";
 import { WorkspaceInspectorFrame } from "./WorkspaceInspectorFrame.js";
+import { workspaceToolContext } from "./workspace-tool-context.js";
 import { useScopedToolCounts, useWorkspaceInspectorLayout, type AuxiliaryView } from "./workspace-inspector-layout.js";
 import type { SpaceActions } from "./SpaceActionsMenu.js";
 import {
@@ -643,81 +643,20 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   useEffect(() => {
     if (aux && toolSpace?.id && canCheckWorktrees) void refreshCheckouts({ cancelRefetch: false });
   }, [aux, toolSpace?.id, toolSpace?.revision, canCheckWorktrees, refreshCheckouts]);
-  const detached =
-    !remote &&
-    active &&
-    placementIntent?.id === active &&
-    placementIntent.navigation === navigation.current &&
-    placementIntent.spaceId === space?.id &&
-    view &&
-    !locatePane(view.layout, active)
-      ? active
-      : null;
-  const localId = detached ?? currentLeaf?.sessionId;
-  const localSession = space && sessions.data?.find(({ id, spaceId }) => id === localId && spaceId === space.id);
-  const paneContext: PaneContext | undefined = liveTerminal
-    ? {
-        leaf: liveTerminal.agent.id,
-        sessionId: liveTerminal.agent.sessionId ?? liveTerminal.agent.id,
-        cwd: liveTerminal.agent.cwd,
-      }
-    : remote
-      ? focusedTargetPane?.spaceId === remote.id
-        ? focusedTargetPane.pane
-        : undefined
-      : detached || currentLeaf
-        ? {
-            leaf: detached ? `session:${detached}` : currentLeaf!.id,
-            sessionId: localId ?? null,
-            cwd: localSession?.cwd,
-            generation: localSession?.generation,
-          }
-        : undefined;
-  const observedDirectory = paneContext?.cwd;
-  const explicitCheckout =
-    checkoutSelection?.spaceId === toolSpace?.id && checkoutSelection?.spaceRevision === toolSpace?.revision
-      ? checkoutSelection?.worktree
-      : undefined;
-  const projectTrees = checkoutListing.data?.worktrees;
-  const checkout = paneCheckout(toolSpace?.root ?? "", observedDirectory, projectTrees, explicitCheckout);
-  const { tree: currentCheckout, checkoutRoot } = checkout;
-  const checkoutPending =
-    !explicitCheckout &&
-    ((checkout.unavailable && checkoutListing.isFetching) ||
-      Boolean(
-        paneContext?.sessionId &&
-        !observedDirectory &&
-        (remote ? remoteOnline : !sessions.isSuccess && !sessions.isError),
-      ) ||
-      Boolean(
-        remote &&
-        !paneContext &&
-        targetView.data?.layout.tabs.some(({ pane }) => leaves(pane).some(({ sessionId }) => sessionId)),
-      ));
-  const checkoutUnavailable =
-    checkout.unavailable ||
-    checkoutPending ||
-    Boolean(checkoutRoot && checkoutListing.isError) ||
-    Boolean(paneContext?.sessionId && !observedDirectory && !explicitCheckout);
-  const toolKey = toolSpace ? paneToolKey(engine.vaultId, toolSpace, paneContext, checkoutRoot) : "";
+  const {
+    detached, paneContext, observedDirectory, explicitCheckout, projectTrees, checkout, currentCheckout, checkoutRoot,
+    checkoutPending, checkoutUnavailable, toolKey, directoryKey, localHistoryKey, graphCoreId, checkoutLanding,
+  } = workspaceToolContext({
+    vaultId: engine.vaultId, connectionGeneration: engine.connectionGeneration,
+    active, placementIntent, navigation: navigation.current, space, view, currentLeaf, sessions,
+    liveTerminal, remote, focusedTargetPane, toolSpace, checkoutSelection, checkoutListing,
+    targetView, remoteOnline, graphCoreId: hosts.data?.core?.id,
+  });
   const historyMemory = useRef(new Map<string, HistoryMemory>());
   const sidebarId = useId();
   const inspectorId = useId();
   const { body, sidebarWidth, setSidebarWidth, inspector, maxInspector, overlay, setInspectorWidth } =
     useWorkspaceInspectorLayout(engine.vaultId, toolSpace, aux, setAux, setShowReview);
-  const directoryScope = [
-    engine.vaultId,
-    engine.connectionGeneration,
-    remote ? "target" : "local",
-    toolSpace?.machineId,
-    toolSpace?.id,
-    toolSpace?.revision,
-    checkoutRoot ?? toolSpace?.root,
-  ];
-  const graphCoreId = hosts.data?.core?.id;
-  const directoryKey = JSON.stringify([...directoryScope, graphCoreId]);
-  // 本机记录来自目录。Core 信息晚到时重新核对来源，仍从同一目录恢复浏览位置。
-  const localHistoryKey = JSON.stringify(directoryScope);
   const graph = useWorkspaceGraphInspection({
     vaultId: engine.vaultId,
     toolSpace,
@@ -738,10 +677,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const graphShown = graph.shown;
   const { currentToolKey, countFiles, countChanges, countReviewComments, countFor } = useScopedToolCounts(toolKey);
   const selectedLink = fileLink?.scope === toolKey ? fileLink : undefined;
-  const checkoutLanding =
-    explicitCheckout && explicitCheckout.root !== worktreeForDirectory(projectTrees ?? [], observedDirectory)?.root
-      ? currentCheckout
-      : undefined;
   const moving = moveSource?.spaceId === space?.id ? moveSource : null;
   const zoom = openLeaves.find(({ id }) => id === remembered?.zoom)?.id ?? null;
   const directoryFocus = useRef(new Map<string, string>());
