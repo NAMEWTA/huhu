@@ -1,5 +1,11 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 @layer modules {
+  .ssh-remote-preview-text {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
   .ssh-file-window {
     height: 100%;
     display: flex;

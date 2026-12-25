@@ -8,6 +8,8 @@ import {
   EmptyState,
   type MenuCommandItem,
   type MenuAction,
+  useContainingDialogActive,
+  useCrossfadePaneActive,
 } from "@huhu/ui";
 import { Archive, Bookmark, FolderPlus, Search, Trash2, Upload, X } from "lucide-react";
 import { CapabilityError, useEngine } from "@huhu/workbench";
@@ -23,6 +25,7 @@ import type {
 } from "../shared/files.js";
 import type { TransferRequest } from "../shared/transfers.js";
 import { FileTable } from "./FileTable.js";
+import { RemoteFilePreviewDrawer } from "./RemoteFilePreviewDrawer.js";
 import { RemoteTextEditor, type TextDraft } from "./RemoteTextEditor.js";
 import { RemoteCopyDialog } from "./RemoteCopyDialog.js";
 import { FilePropertiesDialog } from "./FilePropertiesDialog.js";
@@ -75,6 +78,7 @@ export function FilesPanel({
   compact = false,
   fit = false,
   onSftpReady,
+  previewActive = true,
 }: {
   session: FileSession;
   /** 把当前文件会话打开为独立文件视图；独立文件视图自身不提供。 */
@@ -86,18 +90,36 @@ export function FilesPanel({
   /** 并排双栏：文件表按列宽自适应，不出现横向滚动。 */
   fit?: boolean;
   onSftpReady?: ((ready: boolean) => void) | undefined;
+  /** The retained file panel can live in a DOM-mounted dock or in a native drawer. */
+  previewActive?: boolean;
 }) {
   const engine = useEngine();
   const desktop = Boolean(bridge().pickOpenPath);
   const downloads = browserDownloads(engine);
   const currentDownloads = useSyncExternalStore(downloads.subscribe, downloads.snapshot);
   const preferences = useDevicePreferences();
-  const [cwd, setCwd] = useState("");
-  const [entries, setEntries] = useState<FileEntry[] | null>(null);
+  const directoryKey = JSON.stringify([
+    engine.connectionGeneration,
+    engine.vaultId,
+    session.connectionId,
+    session.fileSessionId,
+    session.hostId,
+    session.host,
+    session.port,
+    session.user,
+    session.state,
+  ]);
+  const directoryOwner = useMemo(() => ({ engine, key: directoryKey }), [engine, directoryKey]);
+  const [publishedDirectory, setDirectory] = useState<{
+    owner: typeof directoryOwner;
+    directory: FileDirectory;
+  } | null>(null);
+  const directory = publishedDirectory?.owner === directoryOwner ? publishedDirectory.directory : null;
+  const cwd = directory?.path ?? "";
+  const entries = directory?.entries ?? null;
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
-  const [preview, setPreview] = useState<{ name: string; text: string } | null>(null);
   const [document, setDocument] = useState<FileDocument>();
   const [drafts, setDrafts] = useState<ReadonlyMap<string, TextDraft>>(() => new Map());
   const [copyEntry, setCopyEntry] = useState<{ name: string; path: string }>();
@@ -136,6 +158,19 @@ export function FilesPanel({
   const initialDirectory = useRef(preferences.initialRemoteDirectory);
   const connected = session.state === "ready";
   const ready = connected && !sftpUnavailable;
+  const paneActive = useCrossfadePaneActive();
+  const dialogActive = useContainingDialogActive();
+  const canPreview = ready && previewActive && paneActive && dialogActive;
+  const previewKey = JSON.stringify([directoryKey, cwd, canPreview]);
+  const previewOwner = useMemo(() => ({ directoryOwner, key: previewKey }), [directoryOwner, previewKey]);
+  const previewSerial = useRef(0);
+  const [requestedPreview, setPreview] = useState<{
+    owner: typeof previewOwner;
+    serial: number;
+    name: string;
+    path: string;
+  } | null>(null);
+  const preview = canPreview && requestedPreview?.owner === previewOwner ? requestedPreview : null;
   useEffect(() => {
     onSftpReady?.(ready && entries !== null);
   }, [onSftpReady, ready, entries]);
@@ -231,8 +266,7 @@ export function FilesPanel({
         }
         if (active.signal.aborted) return undefined;
         setSftpUnavailable(false);
-        setCwd(r.path);
-        setEntries(r.entries);
+        setDirectory({ owner: directoryOwner, directory: r });
         if (reverse) {
           setFollowNotice(
             {
@@ -253,9 +287,9 @@ export function FilesPanel({
         if (request.current === active) request.current = null;
       }
     },
-    [engine, fileSessionId, connected],
+    [engine, fileSessionId, connected, directoryOwner],
   );
-  useLayoutEffect(() => () => request.current?.abort(), [fileSessionId]);
+  useLayoutEffect(() => () => request.current?.abort(), [directoryOwner]);
   useEffect(() => {
     void load(initialDirectory.current);
     return () => request.current?.abort();
@@ -438,16 +472,12 @@ export function FilesPanel({
     }
   }
 
-  const openEntry = async (e: FileEntry) => {
+  const openEntry = (e: FileEntry) => {
+    if (!ready || !entries?.includes(e)) return;
     if (e.type === "dir") return void navigate(join(cwd, e.name));
     setError(null);
-    setPreview(null);
-    try {
-      const r = await call<{ text: string }>("ssh.sftp.read", { path: join(cwd, e.name) });
-      setPreview({ name: e.name, text: r.text });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
+    if (canPreview)
+      setPreview({ owner: previewOwner, serial: ++previewSerial.current, name: e.name, path: join(cwd, e.name) });
   };
   async function editEntry(e: FileEntry) {
     setError(null);
@@ -1020,17 +1050,22 @@ export function FilesPanel({
             menuScope={JSON.stringify([fileSessionId, cwd])}
           />
         )}
-        {preview ? (
-          <>
-            <h3>
-              {t.files.preview}：{preview.name}
-            </h3>
-            <pre data-testid="files-preview" style={{ maxHeight: "30vh", overflow: "auto" }}>
-              {preview.text}
-            </pre>
-          </>
-        ) : null}
       </div>
+      <DialogPresence key={previewKey}>
+        {(presentation) =>
+          preview && (
+            <RemoteFilePreviewDrawer
+              key={preview.serial}
+              engine={engine}
+              fileSessionId={fileSessionId}
+              path={preview.path}
+              name={preview.name}
+              presentation={presentation}
+              onClose={() => setPreview(null)}
+            />
+          )
+        }
+      </DialogPresence>
       <DialogPresence>
         {(presentation) =>
           propertyPath && (

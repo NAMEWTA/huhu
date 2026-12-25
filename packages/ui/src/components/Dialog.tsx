@@ -11,6 +11,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { observeDrawerBounds } from "./drawer-bounds.js";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { Disclosure } from "./Disclosure.js";
 import { canRestoreOverlayFocus, NativeDialogActive } from "./host-ui.js";
@@ -37,7 +38,7 @@ export interface DialogProps {
    * native close and its synchronous focus handoff. No deferred scroll writes. */
   returnFocusScroll?: { owner: HTMLElement; target: HTMLElement; isCurrent(): boolean } | undefined;
   testId?: string;
-  layout?: "small-form" | "form" | "large-form" | "steps" | "confirmation";
+  layout?: "small-form" | "form" | "large-form" | "steps" | "confirmation" | "detail-drawer";
   /** Preferred width only. Keep the layout's height, scrolling and viewport limits. */
   formWidth?: "narrow" | "standard" | "wide";
   wide?: boolean;
@@ -122,6 +123,11 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [present, setPresent] = useState(false);
+  const drawerVisible = layout === "detail-drawer" && ((open && active) || present);
+  const edgeTransform = layout === "detail-drawer" ? "translateX(20px)" : "translateY(10px)";
+  useLayoutEffect(() => {
+    if (drawerVisible && ref.current) return observeDrawerBounds(ref.current);
+  }, [drawerVisible]);
   const latest = useRef({ onClosed, busy, reduced, returnFocusRef, resolveReturnFocus, returnFocusScroll });
   useLayoutEffect(() => {
     latest.current = { onClosed, busy, reduced, returnFocusRef, resolveReturnFocus, returnFocusScroll };
@@ -198,7 +204,7 @@ export function Dialog({
       setPresent(true);
       play(
         [
-          bodyStart ?? { opacity: latest.current.reduced ? 0 : 0.25, transform: "translateY(10px)" },
+          bodyStart ?? { opacity: latest.current.reduced ? 0 : 0.25, transform: edgeTransform },
           { opacity: 1, transform: "none" },
         ],
         [backdropStart ?? { opacity: 0 }, { opacity: 1 }],
@@ -260,7 +266,7 @@ export function Dialog({
     // 退出动画期间内容不再接收键盘与指针：Esc 取消之后的 Enter 不能再提交表单或危险操作。
     d.setAttribute("inert", "");
     const exit = play(
-      [bodyStart ?? { opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(10px)" }],
+      [bodyStart ?? { opacity: 1, transform: "none" }, { opacity: 0, transform: edgeTransform }],
       [backdropStart ?? { opacity: 1 }, { opacity: 0 }],
       {
         duration: MOTION_TOKENS.exit,
@@ -270,7 +276,7 @@ export function Dialog({
     );
     if (exit.length > 0) void Promise.allSettled(exit.map((animation) => animation.finished)).then(finish);
     else finish();
-  }, [open, active]);
+  }, [open, active, edgeTransform]);
 
   // Read the committed element on every render so a step can reuse the same ref with a new target.
   useLayoutEffect(() => {

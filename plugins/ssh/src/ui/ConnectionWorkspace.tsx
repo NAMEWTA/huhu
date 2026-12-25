@@ -525,6 +525,7 @@ export function ConnectionWorkspace({
                     onOpen={onFiles}
                     onSession={setFiles}
                     onSftpReady={setSftpReady}
+                    previewActive={active && panelOpen && panelTab === "files"}
                     followDirectory
                     compact
                   />

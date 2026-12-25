@@ -34,6 +34,7 @@ export {
   invokerOverlayContainer,
   overlayContainer,
   requestDialogClose,
+  useContainingDialogActive,
 } from "./components/host-ui.js";
 export * from "./components/controls.js";
 export * from "./components/feedback.js";
