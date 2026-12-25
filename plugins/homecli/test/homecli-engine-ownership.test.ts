@@ -38,8 +38,15 @@ test("HomeCLI 实际注册、历史和固定记录、普通会话查询在停用
     historyFile,
     [
       { type: "session", version: 3, id: "ordinary-pi-session", cwd: vaultRoot },
-      { type: "message", id: "prompt", parentId: null, message: { role: "user", content: [{ type: "text", text: prompt }] } },
-    ].map((row) => JSON.stringify(row)).join("\n") + "\n",
+      {
+        type: "message",
+        id: "prompt",
+        parentId: null,
+        message: { role: "user", content: [{ type: "text", text: prompt }] },
+      },
+    ]
+      .map((row) => JSON.stringify(row))
+      .join("\n") + "\n",
   );
   const borrowed = await startHcMachineCore();
   let vault: Vault | undefined;
@@ -101,7 +108,12 @@ test("HomeCLI 实际注册、历史和固定记录、普通会话查询在停用
       if (!result.ok) throw new Error(JSON.stringify(result.error));
       return result.data;
     };
-    const active = () => registry.list().filter(({ plugin }) => plugin === "homecli").map(({ name }) => name).sort();
+    const active = () =>
+      registry
+        .list()
+        .filter(({ plugin }) => plugin === "homecli")
+        .map(({ name }) => name)
+        .sort();
     const declared = agentToolDescriptors.map(({ name }) => name);
     const dispatchNames = [
       "homecli.workspaces.targets",
@@ -136,11 +148,18 @@ test("HomeCLI 实际注册、历史和固定记录、普通会话查询在停用
     expect(firstHistory.entries).toHaveLength(1);
     const row = firstHistory.entries[0]!;
     expect(row).toMatchObject({ title: prompt, provider: "pi", pinned: false });
-    const reference = { ...scope, nativeSessionId: row.nativeSessionId, historyId: row.historyId, historyRevision: row.revision };
+    const reference = {
+      ...scope,
+      nativeSessionId: row.nativeSessionId,
+      historyId: row.historyId,
+      historyRevision: row.revision,
+    };
     const read = async () =>
       mainAgentDescriptors.historyRead.output.parse(await request(mainAgentDescriptors.historyRead.name, reference));
     expect((await read()).messages).toContainEqual({ role: "user", text: prompt, at: null });
-    expect(await request(mainAgentDescriptors.historyPin.name, { ...reference, pinned: true })).toEqual({ pinned: true });
+    expect(await request(mainAgentDescriptors.historyPin.name, { ...reference, pinned: true })).toEqual({
+      pinned: true,
+    });
     expect((await historyList()).entries[0]).toMatchObject({ historyId: row.historyId, pinned: true });
     expect(await request(mainAgentDescriptors.sessionsList.name, { spaceId: space!.id })).toEqual([]);
     expect(await request(mainAgentDescriptors.reviewDiff.name, { spaceId: space!.id })).toMatchObject({
@@ -170,7 +189,10 @@ test("HomeCLI 实际注册、历史和固定记录、普通会话查询在停用
     expect((await historyList()).entries[0]).toMatchObject({ historyId: row.historyId, pinned: true });
     expect((await read()).messages).toContainEqual({ role: "user", text: prompt, at: null });
     expect(await request(mainAgentDescriptors.sessionsList.name, { spaceId: space!.id })).toEqual([]);
-    expect(await request(mainAgentDescriptors.reviewDiff.name, { spaceId: space!.id })).toMatchObject({ isRepo: false, files: [] });
+    expect(await request(mainAgentDescriptors.reviewDiff.name, { spaceId: space!.id })).toMatchObject({
+      isRepo: false,
+      files: [],
+    });
     await manager.disable("homecli");
     expect(active()).toEqual([]);
     expect(stop).toHaveBeenCalledTimes(2);
