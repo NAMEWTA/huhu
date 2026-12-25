@@ -2965,7 +2965,7 @@ test("B11 已有笔记在正文和相关资源一致，返回仍保留同一任�
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 40000 });
     const call = await caller(page);
     const title = "B11 合成任务";
-    const body = "已有 [[B11项目/深层/会议 纪要]] 和 [[同名]]。";
+    const body = "已有 [[B11项目/深层/会议 纪要]] 和 [[同名]]，未判定 [[B11项目/深层/未来.mdx]]。";
     const task = await call<TaskDto>("tasks.create", { title, body });
     const detail = await openTask(page, title);
     const selected = detail.getByTestId("detail-references");
@@ -2973,6 +2973,15 @@ test("B11 已有笔记在正文和相关资源一致，返回仍保留同一任�
     await expect(related).toBeEnabled();
     await expect(selected).toContainText(exact);
     await expect(selected).toContainText("多个符合的资源，请选择");
+    await expect(selected).toContainText("当前新建能力仅支持 .md，不会把 .mdx 改成 .md。");
+    const missingChip = detail.getByRole("button", { name: "Wiki link: B11项目/深层/未来.mdx", exact: true });
+    await expect(missingChip).toHaveAttribute("data-resolution-state", "unresolved");
+    await missingChip.hover();
+    await expect(page.locator('[data-slot="host-wiki-reference-state"]')).toContainText(
+      "未证明真实缺失和写权限，此链接不能创建",
+    );
+    await expect(page.locator('[data-slot="wiki-link-prop-panel-create"]')).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await expect(selected.getByRole("button", { name: "B11甲/同名.md", exact: true })).toBeVisible();
     await expect(selected.getByRole("button", { name: "B11乙/同名.md", exact: true })).toBeVisible();
     const chip = detail.getByRole("button", { name: "Wiki link: B11项目/深层/会议 纪要", exact: true });

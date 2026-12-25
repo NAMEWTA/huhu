@@ -41,6 +41,7 @@ test("真实相关资源行不信旧 exists 布尔：已授权真目标可打开
     { path: "项目/深层/会议 纪要", exists: false, from: "task", kind: "file" as const },
     { path: "同名", exists: true, from: "task", kind: "file" as const },
     { path: "未找到", exists: false, from: "task", kind: "file" as const },
+    { path: "尚未建立.mdx", exists: false, from: "task", kind: "file" as const },
   ];
   const opened = vi.fn();
   let current = catalog;
@@ -71,6 +72,8 @@ test("真实相关资源行不信旧 exists 布尔：已授权真目标可打开
     current = createCompactReferenceCatalog([{ path: "乙/同名.md" }]);
     expect(opened.mock.calls[1]?.[1]()).toBe(false);
     expect(element.textContent).toContain("当前获准列表中未找到");
+    expect(element.textContent).toContain("未能证明目标真实缺失与写权限；请在知识库确认父目录后新建。");
+    expect(element.textContent).toContain("当前新建能力仅支持 .md，不会把 .mdx 改成 .md。");
     expect([...element.querySelectorAll("button")].some((b) => b.textContent?.includes("创建"))).toBe(false);
     render("unavailable");
     expect(element.textContent).toContain("无法核对资源，请重试");
