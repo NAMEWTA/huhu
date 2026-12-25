@@ -289,7 +289,7 @@ test("候选看板：卡片目录翻卡与单列长按排序、取消、保存�
     const scrolled = () =>
       handle("default-focus").evaluate((element) => {
         let total = 0;
-        for (let node: HTMLElement | null = element; node; node = node.parentElement) total += node.scrollTop;
+        for (let node: Element | null = element; node; node = node.parentElement) total += node.scrollTop;
         return {
           total,
           scrollable:

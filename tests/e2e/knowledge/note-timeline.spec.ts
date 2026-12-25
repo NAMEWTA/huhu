@@ -61,6 +61,7 @@ for (const mode of ["实时预览", "源码", "阅读"] as const) {
       await toolbar.getByRole("tab", { name: mode, exact: true }).click();
       const details = toolbar.getByRole("button", { name: "文档详情", exact: true });
       await details.evaluate((el) => {
+        if (!(el instanceof HTMLElement)) throw new Error("实际文档详情按钮身份无效");
         if (el.getAttribute("aria-expanded") === "false") el.click();
       });
       const inspector = page.getByTestId("note-inspector");

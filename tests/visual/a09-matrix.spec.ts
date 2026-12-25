@@ -277,7 +277,10 @@ async function capture(
                     animations: "disabled",
                   });
                 } finally {
-                  await style.evaluate((node) => node.remove());
+                  await style.evaluate((node) => {
+                    if (!(node instanceof HTMLStyleElement)) throw new Error("实际样式夹具元素身份无效");
+                    node.remove();
+                  });
                 }
               }
             }
