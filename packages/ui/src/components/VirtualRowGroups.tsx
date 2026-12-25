@@ -7,10 +7,19 @@ import {
   type Range,
   type Virtualizer,
 } from "@tanstack/react-virtual";
-import { createContext, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 
-export interface VirtualRowGroup {
-  key: number;
+export interface VirtualRowGroup<K extends string | number = number> {
+  key: K;
   start: number;
   end: number;
 }
@@ -74,19 +83,36 @@ export function useStableRowGroups<T extends { id: string }>(rows: readonly T[],
   return layout.batches;
 }
 
-interface Props {
+export interface VirtualRowGroupGeometry {
+  totalHeight: number;
+  mountedIndexes: readonly number[];
+  /** All sizes use the same measurements as the mounted row batches. */
+  batch(index: number): { top: number; bottom: number; size: number } | undefined;
+}
+
+interface Props<K extends string | number> {
   scrollSelector: string;
   rowSelector: string;
   headingSelector?: string;
   rowGap?: number;
   estimatedRowHeight: number;
   groupClassName: string;
-  pinnedKeys?: ReadonlySet<number>;
+  pinnedKeys?: ReadonlySet<K>;
+  estimateBatchHeight?(batch: VirtualRowGroup<K>, sampledRowHeight: number): number;
+  containerRole?: "list" | "group" | "presentation";
+  containerClassName?: string;
+  groupStyle?: CSSProperties;
+  /** Re-read a nested list origin when its enclosing positioned group moves. */
+  layoutAnchor?: number | undefined;
+  /** An outer group can retain focus originating inside a nested row window. */
+  nestedFocus?: boolean;
+  /** Optional overlays share actual/estimated batch geometry, even in small lists. */
+  renderOverlay?(geometry: VirtualRowGroupGeometry): ReactNode;
 
-  batches: readonly VirtualRowGroup[];
+  batches: readonly VirtualRowGroup<K>[];
   selectedIndex: number;
   windowed: boolean;
-  renderBatch(batch: VirtualRowGroup): ReactNode;
+  renderBatch(batch: VirtualRowGroup<K>, offset?: number): ReactNode;
 }
 
 type BatchVirtualizer = Virtualizer<HTMLElement, HTMLDivElement>;
@@ -105,7 +131,7 @@ function batchHeight(element: HTMLDivElement, entry: ResizeObserverEntry | undef
   return height || instance.measurementsCache[index]?.size || instance.options.estimateSize(index);
 }
 
-export function VirtualRowGroups({
+export function VirtualRowGroups<K extends string | number>({
   batches,
   selectedIndex,
   windowed,
@@ -117,10 +143,18 @@ export function VirtualRowGroups({
   groupClassName,
   rowGap = 0,
   pinnedKeys,
-}: Props) {
+  estimateBatchHeight,
+  containerRole = "list",
+  containerClassName,
+  groupStyle,
+  layoutAnchor,
+  nestedFocus = false,
+  renderOverlay,
+}: Props<K>) {
+  const measuring = windowed || renderOverlay !== undefined;
   const list = useRef<HTMLDivElement>(null);
-  const [origin, setOrigin] = useState<{ key: number; index: number } | null>(null);
-  const remember = useCallback((key: number, index: number) => {
+  const [origin, setOrigin] = useState<{ key: K; index: number } | null>(null);
+  const remember = useCallback((key: K, index: number) => {
     setOrigin((current) => (current?.key === key && current.index === index ? current : { key, index }));
   }, []);
   const [retained, setRetained] = useState<ReadonlyMap<string, number>>(() => new Map());
@@ -165,7 +199,7 @@ export function VirtualRowGroups({
       order.disconnect();
       observer.disconnect();
     };
-  }, [windowed, batches, scrollSelector, rowSelector, headingSelector, rowGap]);
+  }, [windowed, batches, scrollSelector, rowSelector, headingSelector, rowGap, layoutAnchor]);
 
   const retain = useCallback((id: string, key: number | null) => {
     setRetained((previous) => {
@@ -188,7 +222,7 @@ export function VirtualRowGroups({
         for (let next = Math.max(0, index - 1); next <= Math.min(index + 1, batches.length - 1); next++)
           indexes.add(next);
       }
-      if (keys.has(key) || pinnedKeys?.has(key)) indexes.add(index);
+      if ((typeof key === "number" && keys.has(key)) || pinnedKeys?.has(key)) indexes.add(index);
     });
     return indexes;
   }, [batches, origin, selected, retained, pinnedKeys]);
@@ -198,13 +232,17 @@ export function VirtualRowGroups({
   );
   const getItemKey = useCallback((index: number) => batches[index]!.key, [batches]);
   const estimateSize = useCallback(
-    (index: number) => (batches[index]!.end - batches[index]!.start) * rowHeight,
-    [batches, rowHeight],
+    (index: number) => {
+      const batch = batches[index]!;
+      return estimateBatchHeight?.(batch, rowHeight) ?? (batch.end - batch.start) * rowHeight;
+    },
+    [batches, rowHeight, estimateBatchHeight],
   );
   const virtual = useVirtualizer<HTMLElement, HTMLDivElement>({
-    count: windowed ? batches.length : 0,
-    enabled: windowed,
-    getScrollElement: () => list.current?.closest<HTMLElement>(scrollSelector) ?? null,
+    count: measuring ? batches.length : 0,
+    enabled: measuring,
+    getScrollElement: () =>
+      list.current?.closest<HTMLElement>(scrollSelector) ?? (!windowed && measuring ? list.current : null),
     initialRect: { width: 0, height: 800 },
     getItemKey,
     estimateSize,
@@ -214,24 +252,69 @@ export function VirtualRowGroups({
     // This virtualizer owns measurement corrections only. Mounting a second
     // group must never reset the scroll position shared with the first group.
     scrollToFn(offset, options, instance) {
-      if (options.adjustments !== undefined) elementScroll(offset, options, instance);
+      if (windowed && options.adjustments !== undefined) elementScroll(offset, options, instance);
     },
-    scrollMargin: margin,
+    scrollMargin: windowed ? margin : 0,
     overscan: 1,
   });
+  // A nested list owns corrections inside its visible date. The enclosing
+  // date window adjusts only a completely preceding measured group.
   useLayoutEffect(() => {
-    if (!windowed) return;
+    if (!nestedFocus) return;
+    const previous = virtual.shouldAdjustScrollPositionOnItemSizeChange;
+    virtual.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) =>
+      item.end <= (instance.scrollOffset ?? 0);
+    return () => {
+      virtual.shouldAdjustScrollPositionOnItemSizeChange = previous;
+    };
+  }, [virtual, nestedFocus]);
+  useLayoutEffect(() => {
+    if (!measuring) return;
     virtual.measure();
     for (const element of list.current?.querySelectorAll<HTMLDivElement>(":scope > [data-batch]") ?? [])
       virtual.measureElement(element);
-  }, [windowed, virtual, rowHeight]);
+  }, [measuring, virtual, rowHeight]);
 
-  const rememberOrigin = (target: EventTarget) => {
-    if (!windowed || !(target instanceof Element)) return;
-    const batch = target.closest<HTMLElement>("[data-batch]");
-    if (batch && batch.parentElement === list.current)
-      remember(Number(batch.dataset["batch"]), Number(batch.dataset["index"]));
-  };
+  // Re-estimating a changed day (e.g. a fold) must not discard measured
+  // heights for every other date. Mounted batches use their actual new size.
+  const previousEstimates = useRef(new Map<K, number>());
+  useLayoutEffect(() => {
+    if (!measuring || !estimateBatchHeight) {
+      previousEstimates.current.clear();
+      return;
+    }
+    const next = new Map<K, number>();
+    batches.forEach(({ key }, index) => {
+      const size = estimateSize(index);
+      next.set(key, size);
+      const previous = previousEstimates.current.get(key);
+      if (previous === undefined || previous === size) return;
+      const mounted = virtual.elementsCache.get(key);
+      // A mounted date reports its actual new height through the shared
+      // ResizeObserver. Only an absent date needs an immediate estimate.
+      if (!mounted?.isConnected) virtual.resizeItem(index, size);
+    });
+    previousEstimates.current = next;
+  }, [measuring, batches, estimateBatchHeight, estimateSize, virtual]);
+
+  const rememberOrigin = useCallback(
+    (target: EventTarget | null) => {
+      if (!windowed || !(target instanceof Element)) return;
+      let batch = target.closest<HTMLElement>("[data-batch]");
+      if (nestedFocus)
+        while (batch && batch.parentElement !== list.current)
+          batch = batch.parentElement?.closest<HTMLElement>("[data-batch]") ?? null;
+      if (batch?.parentElement === list.current) {
+        const index = Number(batch.dataset["index"]);
+        const key = batches[index]?.key;
+        if (key !== undefined) remember(key, index);
+      }
+    },
+    [windowed, nestedFocus, batches, remember],
+  );
+  useLayoutEffect(() => {
+    if (nestedFocus) rememberOrigin(document.activeElement);
+  }, [nestedFocus, rememberOrigin]);
   const render = (index: number, offset?: number) => {
     const batch = batches[index]!;
     return (
@@ -241,20 +324,35 @@ export function VirtualRowGroups({
         className={groupClassName}
         data-index={index}
         data-batch={batch.key}
-        ref={windowed ? virtual.measureElement : undefined}
-        style={offset === undefined ? undefined : { insetBlockStart: offset }}
+        ref={measuring ? virtual.measureElement : undefined}
+        style={offset === undefined ? groupStyle : { ...groupStyle, insetBlockStart: offset }}
       >
-        {renderBatch(batch)}
+        {renderBatch(batch, offset)}
       </div>
     );
   };
+  const items = windowed ? virtual.getVirtualItems() : undefined;
+  const totalHeight = measuring ? virtual.getTotalSize() : 0;
+  const geometry: VirtualRowGroupGeometry | undefined = renderOverlay
+    ? {
+        totalHeight,
+        mountedIndexes: items ? items.map(({ index }) => index) : batches.map((_, index) => index),
+        batch(index) {
+          const item = virtual.measurementsCache[index];
+          const offset = windowed ? margin : 0;
+          return item && { top: item.start - offset, bottom: item.end - offset, size: item.size };
+        },
+      }
+    : undefined;
   return (
     <VirtualRowGroupRetention.Provider value={windowed ? retain : null}>
       <div
         ref={list}
-        role="list"
-        className={windowed ? "hu-virtual-row-groups" : undefined}
-        style={windowed ? { height: virtual.getTotalSize() } : undefined}
+        role={containerRole}
+        className={
+          windowed ? ["hu-virtual-row-groups", containerClassName].filter(Boolean).join(" ") : containerClassName
+        }
+        style={windowed ? { height: totalHeight } : renderOverlay ? { position: "relative" } : undefined}
         onFocusCapture={(event) => {
           rememberOrigin(event.target);
           // Focus restoration can request preventScroll for an original row
@@ -268,8 +366,9 @@ export function VirtualRowGroups({
         }}
         onPointerDownCapture={(event) => rememberOrigin(event.target)}
       >
-        {windowed
-          ? virtual.getVirtualItems().map(({ index, start }) => render(index, start - margin))
+        {geometry && renderOverlay?.(geometry)}
+        {items
+          ? items.map(({ index, start }) => render(index, start - margin))
           : batches.map((_, index) => render(index))}
       </div>
     </VirtualRowGroupRetention.Provider>
