@@ -43,6 +43,7 @@ import {
 } from "./detail-draft.js";
 import { conflictFields, rescueText } from "./task-fields.js";
 import { useTaskDirtyDocOwner, type TaskDirtyActions } from "./useTaskDirtyDocOwner.js";
+import { type TaskEditorWritePort, useTaskEditorWritePort } from "./useTaskEditorWritePort.js";
 import { useTaskDetailSessionOwner } from "./useTaskDetailSessionOwner.js";
 import {
   draftSessionActive,
@@ -144,9 +145,13 @@ export function TaskEditor({
   const base = useRef(start);
   const composing = useRef(false);
   const afterComposition = useRef(false);
-  const selection = useRef(false);
+  const selection = useRef<TaskEditorWritePort | null>(null);
+  const [selectionTicket, setSelectionTicket] = useState(0);
+  function selectSave(selected: boolean) {
+    selection.current = selected ? writer : null;
+    if (selected) setSelectionTicket((prior) => prior + 1);
+  }
   const savingTask = useRef<Promise<boolean> | null>(null);
-  const latest = useRef<() => Promise<boolean>>(async () => false);
   const queued = useRef(false);
   const [dirty, setDirty] = useState(!!pending);
   useLayoutEffect(() => {
@@ -168,7 +173,7 @@ export function TaskEditor({
   function setDraft(update: (d: EditorDraft) => EditorDraft, immediate = true) {
     replaceDraft(update(currentDraft.current));
     setDirty(true);
-    if (start && immediate) selection.current = true;
+    if (start && immediate) selectSave(true);
   }
   const [planning, setPlanning] = useState(Boolean(initial?.prerequisiteId || initial?.reminderAt));
   const [reminderUnresolved, setReminderUnresolved] = useState(false);
@@ -378,14 +383,17 @@ export function TaskEditor({
     }
     void save();
   }
-  useLayoutEffect(() => {
-    latest.current = writeOnce;
-    if (selection.current) {
-      selection.current = false;
-      if (!conflict && !recovery && !operation.current && !savingRef.current) void save();
-      else if (savingRef.current) queued.current = true;
-    }
+  const documentIdentity = start ? "task/" + start.id : "new/" + (draftScope ?? "");
+  const writer = useTaskEditorWritePort(engine, documentIdentity, writeOnce);
+  const commitSelection = useEffectEvent(() => {
+    if (selection.current !== writer) return;
+    selection.current = null;
+    if (!conflict && !recovery && !operation.current && !savingRef.current) void save();
+    else if (savingRef.current) queued.current = true;
   });
+  useLayoutEffect(() => {
+    commitSelection();
+  }, [selectionTicket, writer]);
   // Keep the registration stable across renders, but sample the live bridge and pending tag.
   const revision = () => {
     const body = editorValue();
@@ -419,7 +427,7 @@ export function TaskEditor({
       queued.current = false;
       savingRef.current = true;
       setSaving(true);
-      const writing = writeOnce(permit);
+      const writing = writer.request(permit);
       savingTask.current = writing;
       try {
         return (await writing) && valid() && !snapshot();
@@ -446,12 +454,7 @@ export function TaskEditor({
       if (!(await keepLocal())) throw new Error("无法暂存任务草稿");
     },
   };
-  const publishDirtyChange = useTaskDirtyDocOwner(
-    engine,
-    start ? "task/" + start.id : "new/" + (draftScope ?? ""),
-    !!start || (open && dirty),
-    handlers,
-  );
+  const publishDirtyChange = useTaskDirtyDocOwner(engine, documentIdentity, !!start || (open && dirty), handlers);
   // Only editor content, its original version, or a pending persistence transition can change the
   // dirty snapshot. Toolbar/layout renders must not wake every registered document in the Vault.
   useLayoutEffect(() => {
@@ -585,7 +588,7 @@ export function TaskEditor({
       try {
         do {
           queued.current = false;
-          if (!(await latest.current())) return false;
+          if (!(await writer.request())) return false;
         } while (start && queued.current && !frozen.current);
         return !frozen.current;
       } finally {
@@ -633,8 +636,10 @@ export function TaskEditor({
     }
   }
 
-  async function writeOnce(permit?: SavePermit): Promise<boolean> {
-    const allowed = () => !permit || (permit.current() && permit.revision === revision() && !!start);
+  async function writeOnce(scopeCurrent: () => boolean, permit?: SavePermit): Promise<boolean> {
+    const closed = () => !scopeCurrent() || frozen.current;
+    const allowed = () =>
+      scopeCurrent() && (!permit || (permit.current() && permit.revision === revision() && !!start));
     if (!allowed()) return false;
     invalidAgent.current = null;
     if (
@@ -643,7 +648,7 @@ export function TaskEditor({
       recovery ||
       !open ||
       !writeAllowed.current ||
-      frozen.current ||
+      closed() ||
       !draftSessionActive(engine) ||
       conflict ||
       inComposition()
@@ -653,7 +658,7 @@ export function TaskEditor({
     try {
       const original = base.current;
       if (!original && creating) {
-        const active = () => !frozen.current && draftSessionActive(engine) && writeAllowed.current;
+        const active = () => !closed() && draftSessionActive(engine) && writeAllowed.current;
         const result = creating.taskId
           ? await readReminderTask(creating.taskId)
           : await taskReceipt(engine, "tasks.create", creating);
@@ -674,12 +679,13 @@ export function TaskEditor({
             await recoverTaskReminder(engine, result, current.reminderAt, intent.reminderIntentId, active);
           }
           if (!active() || !(await persist(null))) return false;
-          if (!frozen.current) onSaved(result, source.current);
+          if (!closed()) onSaved(result, source.current);
           return true;
         }
         if (result === null) {
           setCreating(null);
           await keepNew(liveDraft(), null);
+          if (!active()) return false;
           setFailure("原创建操作已失败，请检查草稿后重新提交。");
           return false;
         }
@@ -688,7 +694,7 @@ export function TaskEditor({
       if (original && operation.current) {
         const previous = operation.current;
         const fresh = await taskReceipt(engine, "tasks.update", previous, original.id);
-        if (!allowed() || frozen.current || !draftSessionActive(engine) || !writeAllowed.current) return false;
+        if (!allowed() || closed() || !draftSessionActive(engine) || !writeAllowed.current) return false;
         if (fresh) {
           const sent = { ...original, ...previous.patch };
           const remaining = detailPatch(sent, liveDraft());
@@ -701,14 +707,14 @@ export function TaskEditor({
           }
           rebase(fresh, merged.draft);
           await keepLocal();
-          if (frozen.current) return false;
+          if (closed()) return false;
           onSaved(fresh);
           if (permit) return !Object.keys(remaining).length;
           queued.current = !!Object.keys(remaining).length;
           return true;
         }
         const remote = await engine.call<TaskDto>("tasks.read", { id: original.id });
-        if (frozen.current || !draftSessionActive(engine)) return false;
+        if (closed() || !draftSessionActive(engine)) return false;
         retryIntent.current = fresh === undefined ? previous : null;
         operation.current = null;
         setConflict(remote);
@@ -722,7 +728,7 @@ export function TaskEditor({
         return false;
       }
       const current = includeTag(await readDraft());
-      if (!allowed() || frozen.current || !writeAllowed.current) return false;
+      if (!allowed() || closed() || !writeAllowed.current) return false;
       if (inComposition()) {
         afterComposition.current = true;
         return false;
@@ -765,15 +771,9 @@ export function TaskEditor({
           throw new Error("任务正在运行，暂时无法更换执行目标。");
         const intentKey = retryIntent.current?.intentKey ?? createRequestId();
         operation.current = { capability: "tasks.update", intentKey, patch };
-        if (
-          !(await keepLocal()) ||
-          frozen.current ||
-          !writeAllowed.current ||
-          !draftSessionActive(engine) ||
-          !allowed()
-        ) {
+        if (!(await keepLocal()) || closed() || !writeAllowed.current || !draftSessionActive(engine) || !allowed()) {
           operation.current = null;
-          if (permit && !frozen.current) await keepLocal();
+          if (permit && !closed()) await keepLocal();
           return false;
         }
         retryIntent.current = null;
@@ -785,11 +785,15 @@ export function TaskEditor({
             { write: true, intentKey },
           );
         } catch (error) {
+          // Leave the durable in-flight intent for the next owner to inspect. A
+          // detached or revoked writer must not fetch the old record or adopt it.
+          if (closed() || !writeAllowed.current || !draftSessionActive(engine)) return false;
           if (error instanceof CapabilityError && error.code === "VERSION_CONFLICT" && rejectedWrite(error)) {
             operation.current = null;
-            if (!frozen.current) await keepLocal();
+            await keepLocal();
+            if (!allowed() || closed() || !writeAllowed.current || !draftSessionActive(engine)) return false;
             const fresh = await engine.call<TaskDto>("tasks.read", { id: original.id });
-            if (frozen.current) return false;
+            if (!allowed() || closed() || !writeAllowed.current || !draftSessionActive(engine)) return false;
             const merged = mergeDetail(original, liveDraft(), fresh);
             if (merged.conflicts.length || fresh.version === original.version) {
               setConflict(fresh);
@@ -808,11 +812,11 @@ export function TaskEditor({
               patch,
               operationId: error.details["operationId"],
             };
-          if (!frozen.current) await keepLocal();
+          if (!closed()) await keepLocal();
           throw error;
         }
         operation.current = null;
-        if (frozen.current) return false;
+        if (closed()) return false;
         const value = liveDraft();
         const next = draftFromTask(saved);
         for (const key of Object.keys(next) as (keyof TaskDraft)[]) {
@@ -820,7 +824,7 @@ export function TaskEditor({
         }
         rebase(saved, next);
         await keepLocal();
-        if (frozen.current) return false;
+        if (closed()) return false;
         onSaved(saved);
         return true;
       }
@@ -848,7 +852,7 @@ export function TaskEditor({
         intentKey: createRequestId(),
         ...(reminderAt && { reminderIntentId: createPlanIntentId() }),
       };
-      if (!(await keepNew(current, intent)) || frozen.current || !writeAllowed.current || !draftSessionActive(engine))
+      if (!(await keepNew(current, intent)) || closed() || !writeAllowed.current || !draftSessionActive(engine))
         return false;
       let saved: TaskDto;
       try {
@@ -859,18 +863,18 @@ export function TaskEditor({
         );
       } catch (cause) {
         const next = pendingCreate(intent, cause);
-        if (!frozen.current) {
+        if (!closed()) {
           setCreating(next);
           await keepNew(current, next);
         }
         throw cause;
       }
-      if (frozen.current || !draftSessionActive(engine)) return false;
+      if (closed() || !draftSessionActive(engine)) return false;
       await persist(null);
-      if (!frozen.current) onSaved(saved, source.current);
+      if (!closed()) onSaved(saved, source.current);
       return true;
     } catch (e) {
-      setFailure(e instanceof Error ? e.message : String(e));
+      if (!closed()) setFailure(e instanceof Error ? e.message : String(e));
       return false;
     }
   }
@@ -1148,7 +1152,7 @@ export function TaskEditor({
       setComparison(null);
       setReviewLater(false);
       setFailure(null);
-      selection.current = submit;
+      selectSave(submit);
       void keepRestored(comparison.latest, comparison.draft);
     };
     async function keepRestored(latest: TaskDto, value: EditorDraft) {
@@ -1173,7 +1177,7 @@ export function TaskEditor({
       setTagInput("");
       setConflict(null);
       setFailure(null);
-      selection.current = true;
+      selectSave(true);
     };
     const blur = (event: React.FocusEvent<HTMLElement>) => {
       const next = event.relatedTarget;
