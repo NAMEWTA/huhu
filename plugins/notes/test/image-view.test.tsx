@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { EngineProvider, browserSessionLifetime, requestOpenPath, takeOpenRequest } from "@huhu/workbench";
+import {
+  EngineProvider,
+  browserSessionLifetime,
+  requestOpenPath,
+  takeOpenRequest,
+  useEngine,
+  type EngineClient,
+} from "@huhu/workbench";
 import { MotionProvider } from "@huhu/ui";
 import { announceImageArrival, awaitImageArrival, imageArrivalKey } from "@huhu/ui/image-transition";
 import { createRequire } from "node:module";
@@ -112,9 +119,11 @@ let vaultSerial = 0;
 let vaultName = "notes-image-0";
 type FixtureEndpoint = NonNullable<ComponentProps<typeof EngineProvider>["endpoint"]>;
 const endpoints = new Map<string, FixtureEndpoint>();
+let observedImageClient: EngineClient | undefined;
 beforeEach(() => {
   vaultName = "notes-image-" + ++vaultSerial;
   endpoints.clear();
+  observedImageClient = undefined;
 });
 function fixtureEndpoint(vault: string): FixtureEndpoint {
   const stable = endpoints.get(vault);
@@ -132,6 +141,15 @@ function fixtureEndpoint(vault: string): FixtureEndpoint {
   endpoints.set(vault, endpoint);
   return endpoint;
 }
+function ObserveImageClient() {
+  observedImageClient = useEngine();
+  return null;
+}
+function currentImageClient(): EngineClient {
+  if (!observedImageClient) throw new Error("图片查看器的真实 EngineClient 尚未渲染");
+  return observedImageClient;
+}
+
 function consumeOnce() {
   let used = false;
   return () => {
@@ -151,6 +169,7 @@ function view(
   return (
     <EngineProvider endpoint={fixtureEndpoint(vault)}>
       <MotionProvider preference={reduced ? "reduced" : "full"}>
+        <ObserveImageClient />
         <ImageView
           key={vault + path}
           path={path}
@@ -1122,3 +1141,92 @@ it.each(["listing", "thumbnail"] as const)(
     }
   },
 );
+
+// The EngineProvider really replaces its keyed EngineSession here. Retain the
+// Vault, path and observed file metadata so only the live client identity changes.
+it("B10 a new EngineSession never presents an earlier decoded image with identical metadata before its own read", async () => {
+  const pending = Promise.withResolvers<Response>();
+  handlers["vault.readBinary"] = () => (readsOf().length === 1 ? ok({ base64: "OLDD" }) : pending.promise);
+  const path = "shots/a.png";
+  const first = { vaultId: vaultName, path, serial: 1, origin: null, consume: consumeOnce() };
+  try {
+    await show(view(path, vaultName, 100, first));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("OLDD")));
+    const previous = currentImageClient();
+    endpoints.delete(vaultName);
+    await show(view(path, vaultName, 100, { ...first, serial: 2, consume: consumeOnce() }));
+    expect(currentImageClient()).not.toBe(previous);
+    await waitFor(() => expect(readsOf()).toEqual([path, path]));
+    expect(detailPane().open).toBe(true);
+    expect(cover()).toBeNull();
+    expect(container.innerHTML).not.toContain("OLDD");
+    await act(() => pending.resolve(ok({ base64: "NEWW" })));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("NEWW")));
+    expect(readsOf()).toEqual([path, path]);
+  } finally {
+    pending.resolve(ok({ base64: "NEWW" }));
+  }
+});
+
+it("B10 same-connection catalog cover remains immediately reusable while the physical detail read is pending", async () => {
+  const pending = Promise.withResolvers<Response>();
+  const path = "shots/a.png";
+  let aReads = 0;
+  handlers["vault.readBinary"] = (input) => {
+    if (input.path !== path) return ok({ base64: "BBBB" });
+    aReads++;
+    return aReads === 1 ? ok({ base64: "FIRST" }) : aReads === 2 ? ok({ base64: "THMB" }) : pending.promise;
+  };
+  handlers["vault.list"] = () => ok({ entries: [entry("a.png")] });
+  try {
+    await show(view(path));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("FIRST")));
+    const client = currentImageClient();
+    await act(() => button("返回图片目录").click());
+    await waitFor(() => expect(tile("a.png").querySelector("img")?.getAttribute("src")).toBe(png("THMB")));
+    await show(view("shots/b.png"));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("BBBB")));
+    await show(view(path));
+    expect(currentImageClient()).toBe(client);
+    await waitFor(() => expect(aReads).toBe(3));
+    expect(cover()?.getAttribute("src")).toBe(png("THMB"));
+    await act(() => pending.resolve(ok({ base64: "FRESH" })));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("FRESH")));
+    expect(aReads).toBe(3);
+  } finally {
+    pending.resolve(ok({ base64: "FRESH" }));
+  }
+});
+
+it("B10 a late read from the old client never becomes the replacement connection cover", async () => {
+  const outgoing = Promise.withResolvers<Response>();
+  const replacement = Promise.withResolvers<Response>();
+  let oldSignal: AbortSignal | null | undefined;
+  handlers["vault.readBinary"] = (_input, signal) => {
+    if (readsOf().length === 1) {
+      oldSignal = signal;
+      return outgoing.promise;
+    }
+    return replacement.promise;
+  };
+  try {
+    await show(view());
+    const previous = currentImageClient();
+    await waitFor(() => expect(oldSignal?.aborted).toBe(false));
+    endpoints.delete(vaultName);
+    await show(view());
+    expect(currentImageClient()).not.toBe(previous);
+    await waitFor(() => expect(readsOf()).toEqual(["shots/a.png", "shots/a.png"]));
+    expect(oldSignal?.aborted).toBe(true);
+    await act(() => outgoing.resolve(ok({ base64: "LATE" })));
+    await flush();
+    expect(cover()).toBeNull();
+    await act(() => replacement.resolve(ok({ base64: "NEWW" })));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("NEWW")));
+    expect(readsOf()).toHaveLength(2);
+    expect(container.innerHTML).not.toContain("LATE");
+  } finally {
+    outgoing.resolve(ok({ base64: "LATE" }));
+    replacement.resolve(ok({ base64: "NEWW" }));
+  }
+});
