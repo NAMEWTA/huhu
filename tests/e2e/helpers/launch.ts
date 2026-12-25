@@ -1,5 +1,5 @@
 import { _electron as electron, type ElectronApplication, type Page } from "@playwright/test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
@@ -7,6 +7,7 @@ import { HerdrCore } from "../../../packages/herdr-client/src/herdr-core.js";
 import { machineId } from "../../../packages/vault/src/vault.js";
 import { stopScopedCore, stopVaultProcesses } from "./core-cleanup.js";
 import { assertOwnedRuntimeDrained, finishOwnedFixtureCore, OwnedDesktopProcesses } from "./owned-desktop-close.js";
+import { assertNoUnverifiedCoreDirectory, createOwnedRestartLifecycle, waitForOwnedChildExit } from "./owned-restartable-fixture.js";
 
 /** Bind each case's explicit choices to its own unopened Vault. */
 export function withPluginChoices(
@@ -62,10 +63,10 @@ let historyRoot: string | undefined;
  * ~/.codex, ~/.claude and ~/.pi history, which makes history and dashboard timing depend on the host.
  * They override the inherited environment (a runner started from Codex exports CODEX_HOME); a test override still wins.
  */
-function isolatedHistory(): Record<string, string> {
-  historyRoot ??= mkdtempSync(path.join(tmpdir(), "huhu-e2e-history-"));
+function isolatedHistory(privateRoot?: string): Record<string, string> {
+  const history = privateRoot ?? (historyRoot ??= mkdtempSync(path.join(tmpdir(), "huhu-e2e-history-")));
   const dir = (name: string) => {
-    const target = path.join(historyRoot!, name);
+    const target = path.join(history, name);
     mkdirSync(target, { recursive: true });
     return target;
   };
@@ -101,39 +102,113 @@ export function electronEnvironment(env: NodeJS.ProcessEnv): Record<string, stri
   return Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined));
 }
 
+type DesktopSession = { app: ElectronApplication; page: Page; vault: string; close(): Promise<void> };
+type PrivateDirectory = { path: string; device: bigint; inode: bigint };
+type LaunchTarget = {
+  strict: boolean;
+  restartable: boolean;
+  privateProfile: boolean;
+  canonical: string;
+  vault: string;
+  runtime: string | undefined;
+  profile: string | undefined;
+  history: string | undefined;
+  directories: PrivateDirectory[];
+};
+
+function ownedDirectory(directory: string): PrivateDirectory {
+  const info = lstatSync(directory, { bigint: true });
+  if (!info.isDirectory() || info.isSymbolicLink() || info.ino <= 0n || info.dev < 0n || realpathSync.native(directory) !== directory)
+    throw new Error("本次夹具私有目录未核验");
+  return { path: directory, device: info.dev, inode: info.ino };
+}
+
+function verifyPrivateTarget(target: LaunchTarget): void {
+  if (!target.restartable) return;
+  for (const before of target.directories) {
+    const current = ownedDirectory(before.path);
+    if (current.device !== before.device || current.inode !== before.inode)
+      throw new Error("本次夹具私有目录身份已变化");
+  }
+}
+
+function fixtureTarget(ownedLinuxClose: boolean, restartable = false): LaunchTarget {
+  // The existing opt-in Linux contract and the old ordinary profile contract
+  // are unchanged. The additional restartable opt-in owns a private profile on
+  // every host, including when two fixture applications coexist.
+  const strict = ownedLinuxClose && process.platform === "linux";
+  const privateProfile = strict || restartable;
+  const base = mkdtempSync(path.join(tmpdir(), strict ? "b" : "huhu-e2e-"));
+  const canonical = privateProfile ? realpathSync.native(base) : base;
+  const vault = privateProfile ? path.join(canonical, "vault") : base;
+  const runtime = strict ? path.join(canonical, "r") : undefined;
+  const profile = privateProfile ? path.join(canonical, "profile") : undefined;
+  const history = restartable ? path.join(canonical, "history") : undefined;
+  if (privateProfile) mkdirSync(vault, { mode: 0o700 });
+  if (runtime) {
+    mkdirSync(runtime, { mode: 0o700 });
+    if (Buffer.byteLength(runtime) + 45 > 103) throw new Error("本次夹具私有运行路径过长");
+  }
+  // Do not modify the prior strict fixture setup on behalf of another caller.
+  // Only the new opt-in tracks all directory identities across real restarts.
+  if (restartable) {
+    mkdirSync(profile!, { mode: 0o700 });
+    mkdirSync(history!, { mode: 0o700 });
+  }
+  const directories = restartable
+    ? [canonical, vault, profile!, history!, ...(runtime ? [runtime] : [])].map(ownedDirectory)
+    : [];
+  return { strict, restartable, privateProfile, canonical, vault, runtime, profile, history, directories };
+}
+
+async function finishRestartableNonLinux(
+  target: LaunchTarget,
+  application: ElectronApplication | undefined,
+) {
+  if (process.platform === "linux" || !target.restartable || !application)
+    throw new Error("本次夹具非 Linux 关闭身份未核验");
+  await waitForOwnedChildExit(application.process());
+  verifyPrivateTarget(target);
+  // Mail does not enable HomeCLI. On these hosts there is no proof of a
+  // surviving Core descendants identity, so never infer a pipe or stop it.
+  // Host-level actual descendant drainage remains independently mandatory.
+  assertNoUnverifiedCoreDirectory(target.vault, machineId());
+}
+
 /** 以临时 Vault 启动桌面应用；返回应用、首个窗口与清理函数。 */
 export async function openApp(
   extraEnv: NodeJS.ProcessEnv = {},
   prepareVault?: (vault: string) => void,
   applicationRoot = root,
   ownedLinuxClose = false,
-): Promise<{ app: ElectronApplication; page: Page; vault: string; close(): Promise<void> }> {
-  // Only an explicitly opted-in Linux case uses the strict fixture-owned
-  // lifecycle. Other established launch paths retain their own existing contract.
-  const strict = ownedLinuxClose && process.platform === "linux";
-  // A strict fixture must leave room for its Unix Core holder suffix.
-  // mkdtemp still adds six random bytes, inside the caller's owned scratch.
-  const base = mkdtempSync(path.join(tmpdir(), strict ? "b" : "huhu-e2e-"));
-  const canonical = strict ? realpathSync.native(base) : base;
-  const vault = strict ? path.join(canonical, "vault") : base;
-  const runtime = strict ? path.join(canonical, "r") : undefined;
-  if (runtime) {
-    mkdirSync(vault, { mode: 0o700 });
-    mkdirSync(runtime, { mode: 0o700 });
-    if (Buffer.byteLength(runtime) + 45 > 103) throw new Error("本次夹具私有运行路径过长");
-  }
+): Promise<DesktopSession> {
+  return launchFixtureSession(fixtureTarget(ownedLinuxClose), extraEnv, prepareVault, applicationRoot, true);
+}
+
+async function launchFixtureSession(
+  target: LaunchTarget,
+  extraEnv: NodeJS.ProcessEnv,
+  prepareVault: ((vault: string) => void) | undefined,
+  applicationRoot: string,
+  disposeOnClose: boolean,
+): Promise<DesktopSession> {
+  const { strict, privateProfile, canonical, vault, runtime, profile, history } = target;
+  verifyPrivateTarget(target);
   let owned: OwnedDesktopProcesses | undefined;
   let env: NodeJS.ProcessEnv | undefined;
   let app: ElectronApplication | undefined;
   let page: Page;
   try {
     prepareVault?.(vault);
-    if (!strict) clearProfileZoom();
+    verifyPrivateTarget(target);
+    if (!privateProfile) clearProfileZoom();
     env = {
-      ...testEnv(),
+      ...(history ? process.env : testEnv()),
       HUHU_VAULT: vault,
       ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}),
       ...extraEnv,
+      ...(history && { ...isolatedHistory(history), HUHU_HOMECLI_ISOLATED_CORE: "1" }),
+      ...(privateProfile && { HUHU_VAULT: vault }),
       ...(runtime && { XDG_RUNTIME_DIR: runtime, HUHU_VAULT: vault }),
     };
     const displayArgs = extraEnv.XDG_RUNTIME_DIR === undefined && !runtime ? [] : isolatedRuntimeDisplayArgs(env);
@@ -141,7 +216,7 @@ export async function openApp(
       args: [
         applicationRoot,
         "--no-sandbox",
-        strict ? "--user-data-dir=" + path.join(canonical, "profile") : USER_DATA_ARG,
+        profile ? "--user-data-dir=" + profile : USER_DATA_ARG,
         ...displayArgs,
       ],
       env: electronEnvironment(env),
@@ -162,17 +237,22 @@ export async function openApp(
         await finishOwnedFixtureCore(vault, runtime, owned);
         await owned.waitForExit();
         assertOwnedRuntimeDrained(runtime);
-        rmTree(canonical);
+        if (disposeOnClose) rmTree(canonical);
       } catch (cleanup) {
         throw new AggregateError([error, cleanup], "桌面启动失败且本次夹具清理未完成");
       } finally {
         owned.dispose();
       }
+    } else if (target.restartable) {
+      if (!app) throw error;
+      await finishRestartableNonLinux(target, app).catch((cleanup) => {
+        throw new AggregateError([error, cleanup], "桌面启动失败且本次夹具清理未完成");
+      });
     } else {
       await stopVaultCore(vault, env).catch((cleanup) => {
         throw new AggregateError([error, cleanup], "桌面启动失败且 Vault 清理未完成");
       });
-      rmTree(vault);
+      if (disposeOnClose) rmTree(vault);
     }
     throw error;
   }
@@ -182,6 +262,7 @@ export async function openApp(
     page,
     vault,
     close: async () => {
+      verifyPrivateTarget(target);
       // Quit flushes through the Engine HTTP API. A route left by the test would hold those calls
       // while Playwright closes the context, and the desktop correctly keeps the window open.
       await Promise.all(
@@ -218,16 +299,66 @@ export async function openApp(
           owned.dispose();
         }
         if (failures.length) throw new AggregateError(failures, "本次夹具自然关闭未完整核验");
-        rmTree(canonical);
+        if (target.restartable) await waitForOwnedChildExit(application.process());
+        if (disposeOnClose) rmTree(canonical);
+      } else if (target.restartable) {
+        const failures: unknown[] = [];
+        try {
+          await application.close();
+        } catch (error) {
+          failures.push(error);
+        }
+        try {
+          await finishRestartableNonLinux(target, application);
+        } catch (error) {
+          failures.push(error);
+        }
+        if (failures.length) throw new AggregateError(failures, "本次夹具实际关闭未完整核验");
       } else {
         try {
           await application.close();
         } finally {
+          verifyPrivateTarget(target);
           await stopVaultCore(vault, env);
-          rmTree(vault);
+          if (disposeOnClose) rmTree(vault);
         }
       }
     },
+  };
+}
+
+/** A single private fixture may park/reopen its own app, never a caller-supplied
+ * Vault, profile, runtime or PID. Failure retains that fixture and its evidence. */
+export async function openRestartableOwnedApp(
+  extraEnv: NodeJS.ProcessEnv = {},
+  prepareVault?: (vault: string) => void,
+  applicationRoot = root,
+) {
+  const target = fixtureTarget(true, true);
+  const ownEnv = { ...extraEnv };
+  const initial = await launchFixtureSession(target, ownEnv, prepareVault, applicationRoot, false);
+  const lifetime = createOwnedRestartLifecycle(
+    initial,
+    () => launchFixtureSession(target, ownEnv, undefined, applicationRoot, false),
+    (session) => session.close(),
+    () => {
+      verifyPrivateTarget(target);
+      // Unlike the historical generic Windows temporary cleanup, this
+      // affirmative owner must not report success when its own root remains.
+      rmSync(target.canonical, { recursive: true, maxRetries: 10, retryDelay: 300 });
+      if (existsSync(target.canonical)) throw new Error("本次夹具私有根未全部清理");
+    },
+  );
+  return {
+    app: initial.app,
+    page: initial.page,
+    vault: initial.vault,
+    park: lifetime.park,
+    async reopen() {
+      const session = await lifetime.reopen();
+      return { app: session.app, page: session.page };
+    },
+    close: lifetime.close,
   };
 }
 

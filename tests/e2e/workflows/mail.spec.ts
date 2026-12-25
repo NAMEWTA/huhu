@@ -5,7 +5,7 @@ import {
   type AccessKeyCreateResult,
   type PublicHostStatus,
 } from "../../../packages/contracts/src/public-host.js";
-import { _electron as electron, chromium, expect, test, type Browser, type Page } from "@playwright/test";
+import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -28,7 +28,7 @@ import { operationIdFor, OutboxStorage } from "../../../plugins/mail/src/engine/
 import { createMailArchive } from "../../../plugins/mail/src/engine/subset-archive.js";
 import { graphFixture, graphScopes } from "../../../plugins/mail/test/fixtures/graph.js";
 import { openImapFixture, type FixtureImapMessage } from "../../../plugins/mail/test/fixtures/imap.js";
-import { openApp, root as desktopRoot, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
+import { openRestartableOwnedApp as openApp, root as desktopRoot, withPluginChoices } from "../helpers/launch.js";
 
 async function desktopMailCalls(page: Page) {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -1423,7 +1423,7 @@ test("邮件两处分栏随 Vault 重开恢复，窄窗收缩不覆盖保存值"
       await expect(account).toBeHidden();
       await expect(contact).toBeHidden();
       expect(await call("settings.get")).toMatchObject(saved);
-      await first.app.close();
+      await first.park();
 
       const second = await openApp({}, withPluginChoices({ mail: true }));
       try {
@@ -1435,19 +1435,11 @@ test("邮件两处分栏随 Vault 重开恢复，窄窗收缩不覆盖保存值"
         await second.close();
       }
 
-      const reopened = await electron.launch({
-        args: [desktopRoot, "--no-sandbox", USER_DATA_ARG],
-        env: { ...process.env, HUHU_VAULT: first.vault },
-      });
-      try {
-        const page = await reopened.firstWindow();
-        await desktopMailCalls(page);
-        const restored = await showMail(page);
-        await expect(restored.account).toHaveAttribute("aria-valuenow", "440");
-        await expect(restored.contact).toHaveAttribute("aria-valuenow", "360");
-      } finally {
-        await reopened.close();
-      }
+      const reopened = await first.reopen();
+      await desktopMailCalls(reopened.page);
+      const restored = await showMail(reopened.page);
+      await expect(restored.account).toHaveAttribute("aria-valuenow", "440");
+      await expect(restored.contact).toHaveAttribute("aria-valuenow", "360");
     } finally {
       await first.close();
     }
