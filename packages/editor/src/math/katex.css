@@ -1,0 +1,2 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+@import "katex/dist/katex.min.css" layer(vendor);
