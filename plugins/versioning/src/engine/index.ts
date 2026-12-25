@@ -36,7 +36,8 @@ import { ScopeRestorePointerJournal } from "./sync-scope-restore-journal.js";
 
 export { versioningCapabilityDescriptors } from "./descriptors.js";
 export { FileHistory } from "./history.js";
-import { gitInstalled } from "./git.js";
+import { GitRunner, gitInstalled } from "./git.js";
+import { discardWorkbenchFile, previewWorkbenchDiscard } from "./workbench-discard.js";
 export { GitRunner } from "./git.js";
 export { VaultGit } from "./repo.js";
 const DEBOUNCE_MS = 2000;
@@ -274,6 +275,46 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
         const result = await git.stagedPreview(path, expected, c.signal);
         assertCurrent();
         return result;
+      });
+    }),
+  );
+  // Workbench-only single path discard. The read does not confer write
+  // authority; the approved mutation repeats the live permission and byte pin.
+  const discardGit = new GitRunner({ workTree: files.root });
+  api.defineCapability(
+    bindCapability(caps.gitDiscardPreview, (c, { path, expected }) => {
+      if (external(c)) throw errors.capabilityNotExposed(caps.gitDiscardPreview.name);
+      return sync.exclusive(async () => {
+        const assertCurrent = () => {
+          check(c, caps.gitDiscardPreview.name);
+          c.assertCapabilityCurrent?.();
+        };
+        assertCurrent();
+        return previewWorkbenchDiscard(files, discardGit, path, expected, assertCurrent, c.signal);
+      });
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.gitDiscardApproved, (c, approval) => {
+      if (external(c)) throw errors.capabilityNotExposed(caps.gitDiscardApproved.name);
+      if (!c.intentKey || !c.parentOperationId) throw errors.invalidInput("放弃未暂存更改需要原明确确认和操作回执。");
+      const operationId = "git-discard-" + c.parentOperationId;
+      return sync.exclusive(async () => {
+        const assertCurrent = () => {
+          files.assertWritable();
+          check(c, caps.gitDiscardApproved.name);
+          c.assertCapabilityCurrent?.();
+        };
+        assertCurrent();
+        return discardWorkbenchFile(
+          files,
+          api.vault.repo.operations,
+          discardGit,
+          approval,
+          operationId,
+          assertCurrent,
+          c.signal,
+        );
       });
     }),
   );

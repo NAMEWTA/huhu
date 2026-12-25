@@ -1,5 +1,18 @@
 import { spawn } from "node:child_process";
-import { constants, existsSync, lstatSync, renameSync, rmdirSync, unlinkSync, type BigIntStats } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  closeSync,
+  constants,
+  existsSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readSync,
+  renameSync,
+  rmdirSync,
+  unlinkSync,
+  type BigIntStats,
+} from "node:fs";
 import { copyFile, lstat, mkdir, mkdtemp, open, type FileHandle } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -154,12 +167,18 @@ async function withHeadVerification<T>(
 async function rejectUnsupportedIndex(git: GitRunner, gitdir: string, signal?: AbortSignal) {
   const operations = ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer"];
   if (operations.some((entry) => existsSync(path.join(gitdir, entry))))
-    throw errors.invalidInput("当前 Git 正在合并或延续其他操作，请先完成该操作再取消暂存。");
+    throw errors.invalidInput("当前 Git 正在合并或延续其他操作，请先完成该操作再变更当前工作区或暂存区。");
   for (const key of ["core.splitIndex", "core.sparseCheckout", "index.sparse"]) {
     const result = await git.run(["config", "--bool", "--get", key], { ...gitSignal(signal), okCodes: [1] });
     if (result.code === 0 && result.stdout.trim() !== "false")
-      throw errors.invalidInput("当前 Git 使用尚未核验的拆分或稀疏索引，不能安全取消暂存。");
+      throw errors.invalidInput("当前 Git 使用尚未核验的拆分或稀疏索引，不能安全变更当前工作区或暂存区。");
   }
+}
+
+/** Read-only admission for preview; the publication fence repeats it. */
+export async function assertOrdinaryWorkbenchIndex(root: string, git: GitRunner, signal?: AbortSignal): Promise<void> {
+  const layout = await workbenchIndexLayout(root, git, signal);
+  await rejectUnsupportedIndex(git, layout.gitdirPath, signal);
 }
 
 function pathsIn(stdout: string): string[] {
@@ -437,4 +456,149 @@ export async function unstageWorkbenchIndex(
     );
   if (!outcome.done) throw outcome.error;
   return outcome.value;
+}
+
+/** The discard writer must NOT publish index.lock. This separate read-only
+ * fence reuses the original native prepared HEAD verify and observes the same
+ * index bytes before/after all ordinary working-file publications. */
+export async function withPinnedWorkbenchIndex<T>(
+  root: string,
+  git: GitRunner,
+  expected: WorkbenchRepositoryBaseline,
+  check: () => void,
+  use: (assertPinned: () => void) => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  if (!expected.index) throw errors.invalidInput("当前 Git 暂存区无法核对。");
+  check();
+  signal?.throwIfAborted();
+  const layout = await workbenchIndexLayout(root, git, signal);
+  if (layout.id !== expected.id) throw changed();
+  await rejectUnsupportedIndex(git, layout.gitdirPath, signal);
+  const lockPath = layout.indexPath + ".lock";
+  const lock = await open(lockPath, "wx", 0o600).catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") throw changed();
+    throw error;
+  });
+  let lockId: string | null = null;
+  let directory: string | undefined;
+  let dirId: string | null = null;
+  let hooksId: string | null = null;
+  let result: T | undefined;
+  let outcome: { ok: true; value: T } | { ok: false; error: unknown };
+  try {
+    lockId = filesystemIdentity(await lock.stat({ bigint: true }));
+    if (!lockId || nativeLockIdentity(lockPath) !== lockId) throw changed();
+    directory = await mkdtemp(path.join(path.dirname(layout.indexPath), "huhu-discard-"));
+    dirId = directoryIdentity(directory);
+    if (!dirId) throw changed();
+    const emptyHooks = path.join(directory, "empty-hooks");
+    await mkdir(emptyHooks, { mode: 0o700 });
+    hooksId = directoryIdentity(emptyHooks);
+    if (!hooksId) throw changed();
+    const format = (await git.run(["rev-parse", "--show-object-format"], gitSignal(signal))).stdout.trim();
+    if (format !== "sha1" && format !== "sha256") throw changed();
+    const oid = expected.head ?? "0".repeat(format === "sha1" ? 40 : 64);
+    result = await withHeadVerification(root, oid, emptyHooks, signal, async (assertHeld) => {
+      if (!sameWorkbenchBaseline(await observeWorkbenchRepository(root, git, signal), expected)) throw changed();
+      await rejectUnsupportedIndex(git, layout.gitdirPath, signal);
+      const refs = [
+        path.join(layout.gitdirPath, "HEAD.lock"),
+        ...(expected.symbolicRef ? [path.join(layout.commonPath, expected.symbolicRef + ".lock")] : []),
+      ].map((file) => ({ file, id: nativeLockIdentity(file) }));
+      if (refs.some((item) => !item.id)) throw changed();
+      const assertPinned = () => {
+        check();
+        signal?.throwIfAborted();
+        assertHeld();
+        if (
+          nativeLockIdentity(lockPath) !== lockId ||
+          refs.some((item) => nativeLockIdentity(item.file) !== item.id) ||
+          directoryIdentity(directory!) !== dirId ||
+          directoryIdentity(emptyHooks) !== hooksId ||
+          readPinnedIndex(layout.indexPath) !== expected.index
+        )
+          throw changed();
+      };
+      assertPinned();
+      const value = await use(assertPinned);
+      assertPinned();
+      if (!sameWorkbenchBaseline(await observeWorkbenchRepository(root, git, signal), expected)) throw changed();
+      return value;
+    });
+    outcome = { ok: true, value: result };
+  } catch (error) {
+    outcome = { ok: false, error };
+  }
+  let clean = true;
+  try {
+    await lock.close();
+  } catch {
+    clean = false;
+  }
+  try {
+    if (!lockId || nativeLockIdentity(lockPath) !== lockId) clean = false;
+    else unlinkSync(lockPath);
+  } catch {
+    clean = false;
+  }
+  try {
+    if (directory) {
+      const target = path.join(directory, "empty-hooks");
+      if (!dirId || directoryIdentity(directory) !== dirId) throw changed();
+      if (existsSync(target)) {
+        if (!hooksId || directoryIdentity(target) !== hooksId) throw changed();
+        rmdirSync(target);
+      }
+      rmdirSync(directory);
+    }
+  } catch {
+    clean = false;
+  }
+  if (!clean)
+    throw new HuhuError("WRITE_PARTIAL", "无法核验原 Git 工作区操作的锁释放，请回查原操作。", {
+      retryable: false,
+      details: { outcome: "unknown" },
+    });
+  if (!outcome.ok) throw outcome.error;
+  return outcome.value;
+}
+
+// Bounded full digest, not mtime or pathname. Synchronous so the original
+// OperationLog's final publication hook can recheck without an async gap.
+function readPinnedIndex(absolute: string): string {
+  const state = (s: BigIntStats) =>
+    [s.dev, s.ino, s.size, s.mode, s.nlink, s.birthtimeNs, s.mtimeNs, s.ctimeNs].join("\0");
+  const regular = (s: BigIntStats) =>
+    s.isFile() && s.nlink === 1n && !!filesystemIdentity(s) && s.size <= MAX_INDEX_BYTES;
+  const before = lstatSync(absolute, { bigint: true });
+  if (!regular(before)) throw changed();
+  const fd = openSync(absolute, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    const opened = fstatSync(fd, { bigint: true });
+    if (!regular(opened) || state(before) !== state(opened)) throw changed();
+    const hash = createHash("sha256");
+    const buffer = Buffer.alloc(65536);
+    let seen = 0n;
+    for (;;) {
+      const n = readSync(fd, buffer, 0, buffer.length, null);
+      if (!n) break;
+      seen += BigInt(n);
+      if (seen > opened.size) throw changed();
+      hash.update(buffer.subarray(0, n));
+    }
+    const after = fstatSync(fd, { bigint: true }),
+      current = lstatSync(absolute, { bigint: true });
+    if (
+      seen !== opened.size ||
+      !regular(after) ||
+      !regular(current) ||
+      state(after) !== state(opened) ||
+      state(current) !== state(opened)
+    )
+      throw changed();
+    return hash.digest("hex");
+  } finally {
+    closeSync(fd);
+  }
 }

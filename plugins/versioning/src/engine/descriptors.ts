@@ -17,6 +17,7 @@ import {
 } from "./sync.js";
 import { PlanDetailSchema } from "@huhu/contracts";
 import { WorkbenchRepositoryBaseline } from "./workbench-baseline.js";
+import { WorkbenchDiscardReview, WorkbenchDiscardReceipt } from "../shared/workbench-discard.js";
 import { SyncScopePreviewSchema, SyncScopeSelection } from "../shared/sync-scope.js";
 import { ScopeSendConfirmation, ScopeSendReceipt } from "../shared/sync-scope-confirmation.js";
 import { ScopeReceivePreview, ScopeReceiveBookId, ScopeReceivedLedgerArchive } from "../shared/sync-scope-receive.js";
@@ -169,6 +170,29 @@ export const versioningTools = {
     risk: "high",
     input: z.strictObject({ path: gitHistoryPath, expected: WorkbenchRepositoryBaseline }),
     output: z.strictObject({ diff: z.string(), workbenchRepository: WorkbenchRepositoryBaseline }),
+  }),
+  gitDiscardPreview: descriptor({
+    ...common,
+    exposable: false,
+    name: "git.discard.preview",
+    title: "核对未暂存更改",
+    description: "只读核对当前普通工作文件与真实 index 版本；不删除、不写入、不授予后续权限。",
+    risk: "normal",
+    scope: "read",
+    input: z.strictObject({ path: gitHistoryPath, expected: WorkbenchRepositoryBaseline }),
+    output: WorkbenchDiscardReview,
+  }),
+  gitDiscardApproved: descriptor({
+    ...common,
+    exposable: false,
+    name: "git.discard.approved",
+    title: "放弃已核对的未暂存更改",
+    description: "显式确认后仅把所选普通文件恢复到已核对的 index 版本；不取消暂存、不清理未跟踪、不改其他文件。",
+    risk: "high",
+    scope: "write",
+    idempotency: "durable",
+    input: WorkbenchDiscardReview,
+    output: WorkbenchDiscardReceipt,
   }),
   gitStage: descriptor({
     name: "git.stage",

@@ -41,7 +41,8 @@ import { VersioningLoading } from "./VersioningLoading.js";
 import { ConflictView } from "./conflicts/ConflictView.js";
 import { t } from "./i18n.js";
 import { SyncPage } from "./sync/SyncPage.js";
-import type { WorkbenchRepositoryBaseline } from "../engine/workbench-baseline.js";
+import type { WorkbenchRepositoryBaseline } from "../shared/workbench-baseline.js";
+import { useGitDiscardAction } from "./useGitDiscardAction.js";
 
 interface Entry {
   id: string;
@@ -964,6 +965,19 @@ function GitPage({
     confirmation &&
     (!currentApproval || currentApproval.pin !== confirmation.pin || !writable || msg !== confirmation.message);
 
+  const discard = useGitDiscardAction({
+    engine,
+    target: area === "worktree" ? target : null,
+    discardBaseline: status.data?.workbenchRepository,
+    active: active && !graphOpen && area === "worktree",
+    writable,
+    statusReady: status.isSuccess && !status.isError && !status.isFetching,
+    blocked: blocked || !!confirmation || graphOpen,
+    isBlocked: mutation.isBlocked,
+    submit: (approval, intentKey) => mutation.submit(approval, 1, "discard:" + approval.path, intentKey),
+    resolveReturnFocus: () => selectedRow.current ?? listSearch.current ?? areaTabs.current.worktree,
+  });
+
   function commit() {
     if (blocked || mutation.isBlocked() || !confirmation || stale) return;
     const { message, paths, expected, intentKey } = confirmation;
@@ -1002,6 +1016,7 @@ function GitPage({
       ? {
           baseline: latest.workbenchRepository,
           staged: latest.files.filter(isStaged).length,
+          unstaged: latest.files.filter(hasChanges).map((file) => file.path),
         }
       : null;
   }
@@ -1088,8 +1103,9 @@ function GitPage({
 
   const value = mutation.value;
   const committing = value.phase !== "idle" && value.target.kind === "commit";
-  const operationLabel = committing ? "提交" : "取消暂存";
-  const testPrefix = committing ? "git-commit" : "git-unstage";
+  const discarding = value.phase !== "idle" && value.target.kind === "discard";
+  const operationLabel = committing ? "提交" : discarding ? "放弃未暂存更改" : "取消暂存";
+  const testPrefix = committing ? "git-commit" : discarding ? "git-discard" : "git-unstage";
   const receiptNotice =
     active && value.phase !== "idle" ? (
       <section role="status" className="version-note version-unstage-receipt" data-testid={testPrefix + "-receipt"}>
@@ -1112,6 +1128,14 @@ function GitPage({
                 ? "当前 Git 状态已变化，原提交说明仍保留，请重新核对。"
                 : null}
             </>
+          ) : discarding ? (
+            <>
+              <span>已放弃未暂存更改</span>
+              <span>{value.target.discardPath}</span>
+              {!value.needsRefresh && value.postMatched === false
+                ? "当前工作文件或 Git 状态已变化，请重新核对。"
+                : null}
+            </>
           ) : (
             "已取消暂存 " + value.target.count + " 个文件"
           )
@@ -1121,6 +1145,8 @@ function GitPage({
           "当前仓库未通过原生提交条件（如签名、钩子或特殊 Git 配置）；未创建提交，说明保留。"
         ) : committing && value.target.failureCode === "VERSION_CONFLICT" ? (
           "分支、HEAD 或暂存内容已变化，原提交未创建；说明保留，请重新核对。"
+        ) : discarding && value.target.failureCode === "VERSION_CONFLICT" ? (
+          "工作文件或暂存基线已变化，原确认未执行；请重新核对。"
         ) : (
           "原" + operationLabel + "已失败，刷新状态后请重新确认。"
         )}
@@ -1475,7 +1501,9 @@ function GitPage({
                   <strong title={target?.path}>{target?.path ?? "—"}</strong>
                 </div>
                 {target && fileLayout === "tree" && narrow ? rowAction(target) : null}
+                {discard.trigger}
               </div>
+              {discard.notice}
               <div className="version-diff version-diff-surface">
                 {area === "staged" && !verifiedStaged ? (
                   <p role="status" className="muted small">
@@ -1510,6 +1538,7 @@ function GitPage({
           }
         />
       </div>
+      {discard.dialog}
       <Dialog
         open={confirmation !== null}
         title="确认提交"

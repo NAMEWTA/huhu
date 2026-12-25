@@ -4,21 +4,10 @@ import { lstat, open } from "node:fs/promises";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
 import { directoryInstance, filesystemIdentity } from "@huhu/vault";
-import { z } from "zod";
+import type { WorkbenchRepositoryBaseline } from "../shared/workbench-baseline.js";
 import { gitSignal, type GitRunner } from "./git.js";
 
-/** Current ordinary workbench checkout, not an external tool permission receipt. */
-const digest = z.string().regex(/^[a-f0-9]{64}$/u);
-export const WorkbenchRepositoryBaseline = z.strictObject({
-  id: digest,
-  head: z
-    .string()
-    .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u)
-    .nullable(),
-  symbolicRef: z.string().nullable(),
-  index: digest.nullable(),
-});
-export type WorkbenchRepositoryBaseline = z.infer<typeof WorkbenchRepositoryBaseline>;
+export { WorkbenchRepositoryBaseline } from "../shared/workbench-baseline.js";
 
 // Large/unsupported indexes may still be listed, but cannot yield a verified comparison token.
 const MAX_INDEX_BYTES = 64n * 1024n * 1024n;
