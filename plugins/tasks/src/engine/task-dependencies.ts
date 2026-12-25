@@ -118,7 +118,7 @@ export class TaskDependencies {
    *  Recovery receipts and the Vault calendar day are re-read on every call, even with warm task contents. */
   readProjected<T>(id: string, project: (entity: Entity, graph: DependencySnapshot) => T): T {
     const previous = this.readProjection;
-    const { generation, snapshot } = this.repo.snapshotKindIfChanged("task", previous?.generation);
+    const { generation, snapshot } = this.repo.snapshotKindIfChanged("task", previous?.generation, id);
     const now = this.clock();
     const zone = this.zone();
     const today = todayIn(zone, now);
