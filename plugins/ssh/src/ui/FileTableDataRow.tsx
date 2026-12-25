@@ -1,11 +1,12 @@
 import { GripVertical, MoreVertical } from "lucide-react";
-import { memo } from "react";
+import { memo, type RefCallback } from "react";
 import { Button, FileIcon, IconButton } from "@huhu/ui";
 import type { FileEntry } from "../shared/files.js";
 import type { FileBatchSelection } from "./FileBatch.js";
 type RowProps = {
   entry: FileEntry;
   rowIndex: number | undefined;
+  measureRef: RefCallback<HTMLTableRowElement> | undefined;
   selected: boolean;
   current: boolean;
   disabled: boolean | undefined;
@@ -28,6 +29,7 @@ const fmtSize = (n: number) =>
 export const FileTableDataRow = memo(function FileTableDataRow({
   entry,
   rowIndex,
+  measureRef,
   selected,
   current,
   disabled,
@@ -46,6 +48,7 @@ export const FileTableDataRow = memo(function FileTableDataRow({
   const selectable = entry.type === "file" || entry.type === "dir";
   return (
     <tr
+      ref={measureRef}
       data-row-actions=""
       data-testid="files-row"
       data-file-row-name={entry.name}
