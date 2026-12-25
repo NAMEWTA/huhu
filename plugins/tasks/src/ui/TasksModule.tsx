@@ -68,6 +68,7 @@ import { EMPTY_TASKS, useTaskPageProjection } from "./task-page-projection.js";
 import { TaskQuickAdd, useTaskQuickDraft } from "./TaskQuickAdd.js";
 import { TaskReferenceScope } from "./TaskReferences.js";
 import { isOpenSelect } from "./task-keys.js";
+import { useTaskListFocus } from "./task-list-focus-owner.js";
 import { useTaskRowActions, type RowContext, type RowData } from "./TaskRows.js";
 import { AutomationsLink, ROOT_KEY, TasksNav, type PageKey } from "./TasksNav.js";
 import { useTaskBatchSelection, useTaskOrganization } from "./task-organization-owner.js";
@@ -88,16 +89,6 @@ type EditorInput = {
 type EditorState = EditorInput & { open: boolean; session: number };
 type RowDeletion = { task: TaskDto; view: string; next: string[]; previous: string[]; sourceIndex: number };
 type RowCompletion = Omit<RowDeletion, "sourceIndex"> & { settled: boolean };
-
-const TASK_TRIGGER = '[data-testid="task-open"], [data-testid="graph-node"]';
-
-function canFocusTrigger(element: HTMLElement, returning: boolean) {
-  // In stack mode the master only becomes interactive at the end of the shared return transition.
-  const hidden = element.closest("[hidden], [inert]");
-  return !element.matches(":disabled") && (!hidden || (returning && hidden.classList.contains("tasks-master")));
-}
-
-const taskOf = (element: HTMLElement) => element.closest<HTMLElement>("[data-task-id]")?.dataset["taskId"];
 
 /**
  * 「今天」只按工作台全局时区计算，从不退回浏览器时区。首次读取未完成或失败时只显示读取状态与重试；
@@ -244,9 +235,9 @@ function TasksWorkbench({
     paneActive,
   );
   const lastSeenSelection = useRef<string | null>(null);
-  const detailNeighbors = useRef<string[]>([]);
-  const detailTrigger = useRef<HTMLElement | null>(null);
   const workspace = useRef<HTMLDivElement>(null);
+  const { activePage, pageHeading, focusTitle, rowPosition, remember, rememberNew, resolveFocus, resolveDetailFocus } =
+    useTaskListFocus(workspace);
   const navId = useId();
   const detailId = useId();
   const freshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -424,7 +415,6 @@ function TasksWorkbench({
         ? t.folderRoot
         : (folders.find(({ id }) => id === folderId)?.name ?? t.folderMissing)
       : t.categories[page];
-  const activePage = useCallback(() => workspace.current?.querySelector('.tasks-views > [data-layer="active"]'), []);
   const observeTrack = useCallback(
     (track: HTMLDivElement | null) => {
       if (!track) return;
@@ -447,59 +437,14 @@ function TasksWorkbench({
     },
     [activePage],
   );
-  const pageHeading = useCallback(
-    () => activePage()?.querySelector<HTMLElement>('[data-testid="task-page-title"]'),
-    [activePage],
-  );
-  const focusTitle = () => requestAnimationFrame(() => pageHeading()?.focus({ preventScroll: true }));
   const closeNav = () => setNavOpen(false);
-  const triggers = useCallback(
-    (returning = false) =>
-      [...(activePage()?.querySelectorAll<HTMLElement>(TASK_TRIGGER) ?? [])].filter((element) =>
-        canFocusTrigger(element, returning),
-      ),
-    [activePage],
-  );
-  function rowPosition(id: string) {
-    const ids = triggers().flatMap((element) => taskOf(element) ?? []);
-    const at = ids.indexOf(id);
-    return at < 0 ? { next: [], previous: [] } : { next: ids.slice(at + 1), previous: ids.slice(0, at).reverse() };
-  }
-  function neighbors(id: string) {
-    const origin = document.activeElement;
-    detailTrigger.current =
-      origin instanceof HTMLElement && origin.matches(TASK_TRIGGER) && taskOf(origin) === id ? origin : null;
-    if (page === "next" && !searching) {
-      const index = visibleNextTasks.findIndex((task) => task.id === id);
-      if (index < 0) return [id];
-      return [...visibleNextTasks.slice(index), ...visibleNextTasks.slice(0, index).reverse()].map((task) => task.id);
-    }
-    const { next, previous } = rowPosition(id);
-    return [id, ...next, ...previous];
-  }
-
   function collapseCompletion(task: TaskDto) {
     if (searching || (page !== "next" && (page !== "folder" || folderView !== "list")) || deletion?.task.id === task.id)
       return;
-    if (!triggers().some((trigger) => taskOf(trigger) === task.id)) return;
     const position = rowPosition(task.id);
+    if (!position) return;
     setCompletions((current) => new Map(current).set(task.id, { task, view: rowView, settled: false, ...position }));
   }
-
-  const resolveFocus = useCallback(
-    (ids: readonly string[], returning = false) => {
-      const origin = detailTrigger.current;
-      if (origin && taskOf(origin) === ids[0] && activePage()?.contains(origin) && canFocusTrigger(origin, returning))
-        return origin;
-      const candidates = triggers(returning);
-      for (const id of ids) {
-        const match = candidates.find((element) => taskOf(element) === id);
-        if (match) return match;
-      }
-      return candidates[0] ?? pageHeading();
-    },
-    [activePage, triggers, pageHeading],
-  );
 
   function go(next: Exclude<PageKey, "folder">) {
     depart(() => {
@@ -528,14 +473,14 @@ function TasksWorkbench({
   }
   const open = (task: TaskDto) => {
     depart(() => {
-      detailNeighbors.current = neighbors(task.id);
+      remember(task.id, page === "next" && !searching ? visibleNextTasks : undefined);
       setTaskRequest(null);
       setSelectedId((current) => (current === task.id ? null : task.id));
     });
   };
   const openById = (id: string) => {
     depart(() => {
-      detailNeighbors.current = neighbors(id);
+      remember(id, page === "next" && !searching ? visibleNextTasks : undefined);
       setTaskRequest(null);
       setSelectedId(id);
     });
@@ -544,7 +489,7 @@ function TasksWorkbench({
     depart(() => {
       // Move focus before removing the focused pane. The list is already interactive
       // in split mode and the browser need not lay out a half-removed separator.
-      const origin = tier === "wide" ? resolveFocus(detailNeighbors.current) : null;
+      const origin = tier === "wide" ? resolveDetailFocus() : null;
       origin?.focus({ preventScroll: true });
       setSelectedId(null);
       setTaskRequest(null);
@@ -552,7 +497,7 @@ function TasksWorkbench({
         requestAnimationFrame(() => {
           if (workspace.current?.dataset["detail"] === "open") return;
           const target =
-            origin?.isConnected && origin === document.activeElement ? origin : resolveFocus(detailNeighbors.current);
+            origin?.isConnected && origin === document.activeElement ? origin : resolveDetailFocus();
           if (target && target !== document.activeElement) target.focus({ preventScroll: true });
           if (target?.matches('[data-testid="task-open"]'))
             target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
@@ -560,7 +505,7 @@ function TasksWorkbench({
       }
     });
   }
-  const resolveReturnFocus = () => resolveFocus(detailNeighbors.current, true);
+  const resolveReturnFocus = () => resolveDetailFocus(true);
 
   const day = calendarDay ?? today;
   const due = page === "calendar" ? day : undefined;
@@ -698,7 +643,7 @@ function TasksWorkbench({
         setDeleting({
           task,
           view: rowView,
-          ...rowPosition(task.id),
+          ...(rowPosition(task.id) ?? { next: [], previous: [] }),
           sourceIndex: Math.max(
             0,
             tasks.findIndex(({ id }) => id === task.id),
@@ -1318,8 +1263,7 @@ function TasksWorkbench({
             editor.clearQuickDraft(source);
             setEditor({ ...editor, open: false });
             depart(() => {
-              detailNeighbors.current = [saved.id];
-              detailTrigger.current = null;
+              rememberNew(saved.id);
               if (page === "completed" && !searching) setPage("next");
               if (saved.due) setCalendarDay(saved.due);
               setSelectedId(saved.id);
