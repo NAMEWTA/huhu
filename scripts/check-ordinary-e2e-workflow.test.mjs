@@ -30,8 +30,30 @@ function verifyContract(source) {
   once(verify, "runs-on: " + expr("matrix.os"));
   once(verify, "HUHU_E2E_PLATFORM: " + expr("matrix.os"));
   once(verify, "HUHU_E2E_SHARD: " + expr("matrix.shard"));
-  once(verify, "name: e2e-proof-" + expr("github.sha") + "-" + expr("matrix.os") + "-" + expr("matrix.shard") + "-a" + expr("github.run_attempt") + "\n");
-  once(verify, "name: journeys-" + expr("github.sha") + "-" + expr("matrix.os") + "-shard-" + expr("matrix.shard") + "-a" + expr("github.run_attempt") + "\n");
+  once(
+    verify,
+    "name: e2e-proof-" +
+      expr("github.sha") +
+      "-" +
+      expr("matrix.os") +
+      "-" +
+      expr("matrix.shard") +
+      "-a" +
+      expr("github.run_attempt") +
+      "\n",
+  );
+  once(
+    verify,
+    "name: journeys-" +
+      expr("github.sha") +
+      "-" +
+      expr("matrix.os") +
+      "-shard-" +
+      expr("matrix.shard") +
+      "-a" +
+      expr("github.run_attempt") +
+      "\n",
+  );
   once(aggregate, "needs: verify\n    if: always() && !cancelled()");
   once(aggregate, "pattern: e2e-proof-" + expr("github.sha") + "-*-a" + expr("github.run_attempt") + "\n");
   once(aggregate, "merge-multiple: false");
@@ -83,11 +105,27 @@ for (const [name, before, after] of [
   ["unidentified matrix host", "HUHU_E2E_PLATFORM: " + expr("matrix.os"), "HUHU_E2E_PLATFORM: unknown"],
   ["unidentified matrix shard", "HUHU_E2E_SHARD: " + expr("matrix.shard"), "HUHU_E2E_SHARD: 1"],
   ["stale proof attempt", attempt, ""],
-  ["cross-attempt download", "pattern: e2e-proof-" + expr("github.sha") + "-*" + attempt, "pattern: e2e-proof-" + expr("github.sha") + "-*"],
-  ["hidden failed verify", "HUHU_ORDINARY_VERIFY_RESULT: " + expr("needs.verify.result"), "HUHU_ORDINARY_VERIFY_RESULT: success"],
-  ["missing whole inventory", "Discover the original unsharded native journey identities", "Discover an arbitrary journey subset"],
+  [
+    "cross-attempt download",
+    "pattern: e2e-proof-" + expr("github.sha") + "-*" + attempt,
+    "pattern: e2e-proof-" + expr("github.sha") + "-*",
+  ],
+  [
+    "hidden failed verify",
+    "HUHU_ORDINARY_VERIFY_RESULT: " + expr("needs.verify.result"),
+    "HUHU_ORDINARY_VERIFY_RESULT: success",
+  ],
+  [
+    "missing whole inventory",
+    "Discover the original unsharded native journey identities",
+    "Discover an arbitrary journey subset",
+  ],
   ["parallel worker", "pnpm e2e --workers=1", "pnpm e2e --workers=2"],
-  ["lost server archive", "runner.os == 'Linux' && steps.e2e-plan.outputs.server_archive == 'true'", "runner.os == 'Linux' && matrix.shard == 1"],
+  [
+    "lost server archive",
+    "runner.os == 'Linux' && steps.e2e-plan.outputs.server_archive == 'true'",
+    "runner.os == 'Linux' && matrix.shard == 1",
+  ],
   ["omitted native host", "os: [windows-2022, macos-26, ubuntu-22.04]", "os: [windows-2022, ubuntu-22.04]"],
 ]) {
   test("ordinary workflow rejects " + name, () => {
