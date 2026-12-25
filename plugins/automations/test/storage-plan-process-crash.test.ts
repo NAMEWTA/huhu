@@ -1,6 +1,6 @@
 import { forceOwnedCrash } from "../../../tests/fixtures/owned-crash.js";
 import { existsSync, readFileSync } from "node:fs";
-import { AutomationPlanSummarySchema } from "@huhu/contracts";
+import { PlanDetailSchema } from "@huhu/contracts";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -114,7 +114,7 @@ test("原计划库未落盘的合法非hot journal 可读，下一笔实际暂�
     // If SQLite retains it, it must still be the same non-hot bytes; actual
     // user writes (not a hand-written unlink) own the subsequent cleanup.
     if (existsSync(file + "-journal")) expect(readFileSync(file + "-journal")).toEqual(journal);
-    const current = AutomationPlanSummarySchema.parse(await reopened.call("read", { planId }));
+    const current = PlanDetailSchema.parse(await reopened.call("read", { planId }));
     expect(await reopened.call("pause", request(current))).toMatchObject({
       outcome: "completed",
       plan: { planId, intent: "paused", state: "paused" },
