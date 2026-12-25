@@ -1,0 +1,65 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import ts from "typescript";
+import { expect, test } from "vitest";
+const root = path.resolve(import.meta.dirname, "../../../plugins/notes/src");
+function staticRuntimeEdges(start: string) {
+  const local = new Set<string>();
+  const external = new Set<string>();
+  function visit(file: string) {
+    if (local.has(file)) return;
+    local.add(file);
+    const ast = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+    for (const n of ast.statements) {
+      if (!ts.isImportDeclaration(n) && !ts.isExportDeclaration(n)) continue;
+      if (!n.moduleSpecifier || !ts.isStringLiteral(n.moduleSpecifier)) continue;
+      if (ts.isImportDeclaration(n)) {
+        if (n.importClause?.isTypeOnly) continue;
+        const bindings = n.importClause?.namedBindings;
+        if (
+          !n.importClause?.name &&
+          bindings &&
+          ts.isNamedImports(bindings) &&
+          bindings.elements.length &&
+          bindings.elements.every((e) => e.isTypeOnly)
+        )
+          continue;
+      } else if (
+        n.isTypeOnly ||
+        (n.exportClause &&
+          ts.isNamedExports(n.exportClause) &&
+          n.exportClause.elements.length &&
+          n.exportClause.elements.every((e) => e.isTypeOnly))
+      )
+        continue;
+      const spec = n.moduleSpecifier.text;
+      if (!spec.startsWith(".")) {
+        external.add(spec);
+        continue;
+      }
+      const base = path.resolve(path.dirname(file), spec.replace(/\.js$/, ""));
+      const next = [base + ".ts", base + ".tsx", path.join(base, "index.ts"), path.join(base, "index.tsx")].find(
+        existsSync,
+      );
+      if (next && (next === root || next.startsWith(root + path.sep))) visit(next);
+    }
+  }
+  visit(path.join(root, start));
+  return { local: [...local].map((f) => path.relative(root, f).replaceAll("\\", "/")), external: [...external] };
+}
+test("direct ordinary Notes owns its actual editor and governance; it does not statically execute the wiki, memory, or inspector", () => {
+  const core = staticRuntimeEdges("ui/NotesModule.tsx");
+  expect(core.local).toContain("ui/NoteDocument.tsx");
+  expect(
+    core.local.filter((x) => ["ui/KnowledgeWiki.tsx", "ui/KnowledgeMemory.tsx", "ui/NoteInspector.tsx"].includes(x)),
+  ).toEqual([]);
+  expect(core.local).toContain("ui/KnowledgeRestoreNotice.tsx");
+  expect(core.local).toContain("ui/pending-memories.ts");
+  expect(core.external).not.toContain("@huhu/ui/date-controls");
+  expect(core.external).not.toContain("@huhu/ui/data-table");
+  expect(staticRuntimeEdges("ui/KnowledgeMemory.tsx").external).toEqual(
+    expect.arrayContaining(["@huhu/ui/date-controls", "@huhu/ui/data-table", "@huhu/ui/master-detail"]),
+  );
+  expect(staticRuntimeEdges("ui/KnowledgeWiki.tsx").external).toContain("@huhu/ui/data-table");
+  expect(staticRuntimeEdges("ui/NoteInspector.tsx").local).toContain("ui/KnowledgeSources.tsx");
+});
