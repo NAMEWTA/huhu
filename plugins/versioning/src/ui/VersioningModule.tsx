@@ -780,6 +780,8 @@ type IndexTransition = {
 };
 const isStaged = (file: GitFile) => file.index !== " " && file.index !== "?";
 const hasChanges = (file: GitFile) => file.worktree !== " " || file.index === "?";
+const unmergedStatuses = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
+const isUnmerged = (file: GitFile) => unmergedStatuses.has(file.index + file.worktree);
 
 function stagedIdentity(status: GitStatus) {
   return JSON.stringify([
@@ -803,10 +805,7 @@ function approvedCommitStatus(status: GitStatus | undefined): CommitApproval | n
     !/^[0-9a-f]{64}$/u.test(expected.id) ||
     !/^[0-9a-f]{64}$/u.test(expected.index) ||
     !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(expected.head) ||
-    status.files.some(
-      ({ index, worktree }) =>
-        index === "U" || worktree === "U" || (index === worktree && (index === "A" || index === "D")),
-    )
+    status.files.some(isUnmerged)
   )
     return null;
   const files = status.files.filter(isStaged).map((file) => ({ ...file }));
@@ -941,7 +940,8 @@ function GitPage({
       return { ...current, confirmed: true, rows: gone };
     });
   }, [stagedListActive, fileTerm, receipt, qc, engine, status.data]);
-  const blocked = !active || !writable || pending !== null || mutation.blocked;
+  const unmerged = files.some(isUnmerged);
+  const blocked = !active || !writable || unmerged || pending !== null || mutation.blocked;
   const stale =
     confirmation &&
     (!currentApproval || currentApproval.pin !== confirmation.pin || !writable || msg !== confirmation.message);
@@ -1230,6 +1230,11 @@ function GitPage({
         />
       ) : null}
       <div className="version-git-changes" hidden={graphOpen}>
+        {unmerged ? (
+          <p role="status" className="version-note">
+            暂存区存在未解决的 Git 冲突；仍可浏览变更，请先完成冲突解决再暂存或提交。
+          </p>
+        ) : null}
         {error && !confirmation ? (
           <p role="alert" className="version-error">
             {error}
@@ -1421,7 +1426,10 @@ function GitPage({
                       }
                     }}
                   >
-                    <EntryInput
+                    <textarea
+                      className="hu-input"
+                      rows={3}
+                      maxLength={1_000_000}
                       disabled={!writable || mutation.blocked}
                       aria-label={t.git.message}
                       placeholder={t.git.message}
@@ -1507,8 +1515,9 @@ function GitPage({
       >
         {confirmation ? (
           <div className="version-confirm-target">
-            <p>
-              {confirmation.expected.symbolicRef} · {confirmation.message}
+            <p>{confirmation.expected.symbolicRef}</p>
+            <p data-testid="git-commit-message-review" className="version-commit-message-review">
+              {confirmation.message}
             </p>
             <dl data-testid="git-commit-pin">
               <dt>仓库标识</dt>

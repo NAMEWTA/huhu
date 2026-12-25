@@ -236,6 +236,10 @@
     flex: 0 0 auto;
     overflow-wrap: anywhere;
   }
+  .version-commit-message-review {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
   .version-confirm-target {
     overflow-wrap: anywhere;
     max-block-size: 45vh;
