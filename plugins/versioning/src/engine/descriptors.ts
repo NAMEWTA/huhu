@@ -18,6 +18,7 @@ import {
 import { PlanDetailSchema } from "@huhu/contracts";
 import { WorkbenchRepositoryBaseline } from "./workbench-baseline.js";
 import { SyncScopePreviewSchema, SyncScopeSelection } from "../shared/sync-scope.js";
+import { ScopeSendConfirmation, ScopeSendReceipt } from "../shared/sync-scope-confirmation.js";
 
 const Entry = z.object({
   id: z.string(),
@@ -296,6 +297,32 @@ export const versioningTools = {
     timeoutMs: 120_000,
     input: SyncScopeSelection,
     output: SyncScopePreviewSchema,
+  }),
+  syncScopePrepare: descriptor({
+    ...common, exposable: false, desktopOnly: true, name: "sync.scope.prepare",
+    title: "核对显式资料远端快照", description: "只读取专用资料ref旧OID，生成单次确认；不发送资料。",
+    risk: "high", scope: "execute", timeoutMs: 120_000, input: SyncScopePreviewSchema, output: ScopeSendConfirmation,
+  }),
+  syncScopeCancel: descriptor({
+    ...common, exposable: false, desktopOnly: true, name: "sync.scope.cancel",
+    title: "取消显式资料发送确认", description: "销毁本次未使用的确认，不改变原同步范围或远端。",
+    risk: "normal", scope: "read", input: z.strictObject({ id: z.uuidv4() }), output: z.strictObject({ cancelled: z.literal(true) }),
+  }),
+  syncScopeSend: descriptor({
+    ...common, exposable: false, desktopOnly: true, name: "sync.scope.send",
+    title: "发送本次明确确认的资料快照", description: "仅向明确的专用资料ref发送已选择owner投影；不会推普通分支。",
+    risk: "high", scope: "execute", idempotency: "handler", timeoutMs: 10 * 60_000,
+    input: z.strictObject({ id: z.uuidv4() }), output: ScopeSendReceipt,
+  }),
+  syncScopeReceipt: descriptor({
+    ...common, exposable: false, desktopOnly: true, name: "sync.scope.receipt",
+    title: "读取本机显式同步回执", description: "只读取本机持久回执，不读取远端或再次发送。",
+    risk: "normal", scope: "read", input: z.strictObject({}), output: ScopeSendReceipt.nullable(),
+  }),
+  syncScopeReadback: descriptor({
+    ...common, exposable: false, desktopOnly: true, name: "sync.scope.readback",
+    title: "回查原显式资料同步", description: "只核对原候选OID与当前专用ref，不再次发送。",
+    risk: "high", scope: "execute", timeoutMs: 120_000, input: z.strictObject({}), output: ScopeSendReceipt.nullable(),
   }),
   syncPreviewFile: descriptor({
     ...common,
