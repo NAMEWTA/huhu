@@ -667,6 +667,14 @@ engineTest(
         });
       }
       // The loopback server has a fixed ENVELOPE. Supply just these two envelopes at the IMAP boundary.
+      // Both oversized rows have no ENVELOPE date. The adapter only reads
+      // the subject and carries the envelope object through unchanged. The
+      // cache's publicMailEnvelope reads date while processing these rows in
+      // descending UID order. Advance the clock exactly at the older row.
+      const undatedOlderRow = vi.fn(() => {
+        vi.setSystemTime(Date.now() + 1);
+        return undefined;
+      });
       const fetchAll = ImapFlow.prototype.fetchAll;
       const fetchHeaders = vi.spyOn(ImapFlow.prototype, "fetchAll").mockImplementation(async function (
         this: ImapFlow,
@@ -675,14 +683,20 @@ engineTest(
         const rows = await fetchAll.apply(this, args);
         for (const row of rows) {
           const envelope = envelopes.get(row.uid);
-          if (envelope) row.envelope = { ...row.envelope, ...envelope };
+          if (envelope) {
+            row.envelope = { ...row.envelope, ...envelope };
+            if (row.uid === 44) Object.defineProperty(row.envelope, "date", { get: undatedOlderRow });
+          }
         }
         return rows;
       });
+      vi.useFakeTimers({ toFake: ["Date"] });
       try {
         await refresh(b);
+        expect(undatedOlderRow).toHaveBeenCalledTimes(1);
       } finally {
         fetchHeaders.mockRestore();
+        vi.useRealTimers();
       }
       async function verifyIndependent(pending: boolean) {
         for (const view of [{}, { accountId: b }]) {
@@ -693,6 +707,13 @@ engineTest(
             conversationId: found.conversations[0]!.conversationId,
           });
           expect(messages).toMatchObject([45, 44].map((uid) => ({ source: "imap", accountId: b, uid })));
+          const dates = messages.map(({ date }) => date);
+          if (pending) {
+            expect(dates[0]).toEqual(expect.any(String));
+            expect(dates[0]).toBe(dates[1]);
+          } else {
+            expect(dates).toEqual([19, 18].map((day) => new Date(Date.UTC(2026, 10, day)).toISOString()));
+          }
           for (const message of messages) {
             assert(message.source === "imap");
             expect(message.pendingBytes).toBe(pending ? 2 * 1024 * 1024 + 1 : undefined);
