@@ -135,20 +135,25 @@ export function TaskRelatedReferences({
   const catalog = useMemo(() => createCompactReferenceCatalog(pages), [pages]);
   const engine = useEngine();
   const generation = engine.connectionGeneration;
+  const vaultId = engine.vaultId;
   const lifetime = browserSessionLifetime(engine.endpoint)?.signal;
   const active = canCreate && status === "ready" && !lifetime?.aborted;
   const current = useRef({ engine, generation, active });
   current.current = { engine, generation, active };
+  const focusOwner = useRef<{ engine: typeof engine; generation: number; vaultId: string } | null>(null);
   const retryRef = useRef(retry);
   retryRef.current = retry;
   const [createdPaths, setCreatedPaths] = useState<ReadonlySet<string>>(() => new Set());
   useLayoutEffect(() => {
+    const owner = { engine, generation, vaultId };
+    focusOwner.current = owner;
     setCreatedPaths(new Set());
     return () => {
+      if (focusOwner.current === owner) focusOwner.current = null;
       if (current.current.engine === engine && current.current.generation === generation)
         current.current = { engine, generation, active: false };
     };
-  }, [engine, generation]);
+  }, [engine, generation, vaultId]);
   useLayoutEffect(() => {
     if (status !== "ready") return;
     setCreatedPaths((previous) => {
@@ -157,13 +162,18 @@ export function TaskRelatedReferences({
     });
   }, [catalog, status]);
   const creation = useMemo<TaskReferenceCreationPort>(() => {
-    const live = () =>
+    const ownsFocus = () =>
       current.current.engine === engine &&
       current.current.generation === generation &&
-      current.current.active &&
+      focusOwner.current?.engine === engine &&
+      focusOwner.current.generation === generation &&
+      focusOwner.current.vaultId === vaultId &&
+      engine.vaultId === vaultId &&
       !browserSessionLifetime(engine.endpoint)?.signal.aborted;
+    const live = () => ownsFocus() && current.current.active;
     return {
       current: live,
+      focusCurrent: ownsFocus,
       prepare: async (path, signal) =>
         NoteReferenceCreateResult.parse(
           await engine.call("notes.referenceCreate", { action: "prepare", path }, { write: true, signal }),
@@ -182,7 +192,7 @@ export function TaskRelatedReferences({
         retryRef.current();
       },
     };
-  }, [engine, generation]);
+  }, [engine, generation, vaultId]);
   return (
     <>
       {subscription}
