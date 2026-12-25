@@ -5,15 +5,20 @@ import { Vault } from "@huhu/vault";
 import { connect, effect, key, request } from "./receipt-crash-fixture.ts";
 
 const [root, phase] = process.argv.slice(2);
-if (!root || (phase !== "accepted" && phase !== "completed")) throw new Error("invalid synthetic receipt crash arguments");
+if (!root || (phase !== "accepted" && phase !== "completed"))
+  throw new Error("invalid synthetic receipt crash arguments");
 assertSyntheticCrashRoot(root);
 const vault = await Vault.open(root);
 /** @param {"accepted" | "completed"} state */
 const mark = (state) => {
   const receipt = dispatcher.readOperation("cli", "cli", key);
   if (
-    !receipt.ok || !receipt.opId || typeof receipt.data !== "object" || receipt.data === null ||
-    !("state" in receipt.data) || receipt.data.state !== state
+    !receipt.ok ||
+    !receipt.opId ||
+    typeof receipt.data !== "object" ||
+    receipt.data === null ||
+    !("state" in receipt.data) ||
+    receipt.data.state !== state
   )
     throw new Error("did not reach the real receipt phase");
   holdCrashBoundary(root, JSON.stringify({ state, operationId: receipt.opId }));

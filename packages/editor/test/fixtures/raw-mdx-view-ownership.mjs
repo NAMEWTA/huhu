@@ -89,7 +89,8 @@ export async function observeRawMdxOwners(build, root) {
       .includes(path.normalize(targetFile));
   const target = chunks.filter(hasTarget);
   const [targetChunk] = target;
-  if (target.length !== 1 || targetChunk === undefined) throw Error("real raw editing view must be emitted exactly once");
+  if (target.length !== 1 || targetChunk === undefined)
+    throw Error("real raw editing view must be emitted exactly once");
   /**
    * @param {ReturnType<typeof emittedOwnershipChunks>[number]} s
    * @param {boolean} dynamic

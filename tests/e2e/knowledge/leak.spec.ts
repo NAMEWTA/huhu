@@ -40,10 +40,11 @@ test(`H06 / F10：逐轮打开、切换并关闭笔记和预览（${rounds} 轮�
 
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Performance.enable");
-    const probes = () => page.evaluate(() => {
-      if (typeof window.readLeakProbes !== "function") throw new Error("泄漏探针未安装");
-      return window.readLeakProbes();
-    });
+    const probes = () =>
+      page.evaluate(() => {
+        if (typeof window.readLeakProbes !== "function") throw new Error("泄漏探针未安装");
+        return window.readLeakProbes();
+      });
     const metrics = async () => {
       const { metrics } = await cdp.send("Performance.getMetrics");
       const value = (name: string) => {

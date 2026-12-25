@@ -2,7 +2,12 @@
 import { VaultFiles, OperationLog } from "../../src/index.ts";
 
 const [root, opsDir, crashAfter, timing = "afterStep"] = process.argv.slice(2);
-if (root === undefined || opsDir === undefined || crashAfter === undefined || (timing !== "afterStep" && timing !== "afterPublish"))
+if (
+  root === undefined ||
+  opsDir === undefined ||
+  crashAfter === undefined ||
+  (timing !== "afterStep" && timing !== "afterPublish")
+)
   throw new Error("invalid synthetic operation crash arguments");
 const files = new VaultFiles(root);
 const log = new OperationLog(files, opsDir);

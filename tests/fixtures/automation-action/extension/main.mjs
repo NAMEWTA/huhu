@@ -26,8 +26,13 @@ const noteName = (ref) => `automation-fixture-${createHash("sha256").update(ref)
 /** @param {unknown} target */
 const allowed = (target) => {
   if (target === undefined || target === null) throw new Error("missing fixture target");
-  return typeof target === "object" && "kind" in target && "id" in target &&
-    target.kind === "fixture-object" && (target.id === "first" || target.id === "second");
+  return (
+    typeof target === "object" &&
+    "kind" in target &&
+    "id" in target &&
+    target.kind === "fixture-object" &&
+    (target.id === "first" || target.id === "second")
+  );
 };
 
 /**
@@ -74,16 +79,20 @@ export function activate(api) {
       if (receipt === null) throw new Error("missing fixture receipt");
       if (
         typeof receipt !== "object" ||
-        !("format" in receipt) || receipt.format !== 1 ||
-        !("operationRef" in receipt) || receipt.operationRef !== operationRef ||
-        !("acceptedCount" in receipt) || receipt.acceptedCount !== 1 ||
+        !("format" in receipt) ||
+        receipt.format !== 1 ||
+        !("operationRef" in receipt) ||
+        receipt.operationRef !== operationRef ||
+        !("acceptedCount" in receipt) ||
+        receipt.acceptedCount !== 1 ||
         !allowed("target" in receipt ? receipt.target : undefined)
       ) {
         return { kind: "unknown", reason: "receipt does not match the fixture operation" };
       }
       return { kind: "accepted", effect: effect(operationRef, path) };
     } catch (error) {
-      if (typeof error === "object" && error !== null && "code" in error && error.code === "NOT_FOUND") return { kind: "confirmed-not-accepted", reason: "fixture receipt is absent" };
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "NOT_FOUND")
+        return { kind: "confirmed-not-accepted", reason: "fixture receipt is absent" };
       return { kind: "unknown", reason: "fixture receipt could not be read" };
     }
   });

@@ -407,10 +407,11 @@ test("分类轨道与关系图共用依赖", async () => {
     });
     // The Electron window already exists. Reload to install the probe before any renderer code executes.
     await page.reload();
-    const readWorkers = () => page.evaluate(() => {
-      if (!window.tasksGraphWorkers) throw new Error("任务图谱 Worker 探针未安装");
-      return window.tasksGraphWorkers;
-    });
+    const readWorkers = () =>
+      page.evaluate(() => {
+        if (!window.tasksGraphWorkers) throw new Error("任务图谱 Worker 探针未安装");
+        return window.tasksGraphWorkers;
+      });
     await engineReady(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
     const site = (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId: null, name: "网站改版" }))

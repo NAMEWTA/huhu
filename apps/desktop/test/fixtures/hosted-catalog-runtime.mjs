@@ -124,11 +124,12 @@ export async function compareHostedCatalogRuntime({
         return set;
       }
       /** @param {Iterable<string>} set */
-      const bytes = (set) => [...set].reduce((v, id) => {
-        const chunk = by.get(id);
-        if (!chunk) throw Error("missing emitted import");
-        return v + gzipSync(chunk.code, { level: 9 }).byteLength;
-      }, 0);
+      const bytes = (set) =>
+        [...set].reduce((v, id) => {
+          const chunk = by.get(id);
+          if (!chunk) throw Error("missing emitted import");
+          return v + gzipSync(chunk.code, { level: 9 }).byteLength;
+        }, 0);
       const scenarios = Object.fromEntries(
         ["normal", "cold-zh-en", "cold-en-zh"].map((profile) => [
           profile,

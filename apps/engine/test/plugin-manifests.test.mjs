@@ -20,9 +20,11 @@ let declarations;
 beforeAll(async () => {
   let stage = "start";
   try {
-    declarations = checkedFixture(await readDeclarations((next) => {
-      stage = next;
-    }));
+    declarations = checkedFixture(
+      await readDeclarations((next) => {
+        stage = next;
+      }),
+    );
   } catch (error) {
     const code =
       error !== null && (typeof error === "object" || typeof error === "function") && "code" in error
@@ -38,15 +40,16 @@ beforeAll(async () => {
       "ENOENT",
       "ERR_UNKNOWN_FILE_EXTENSION",
     ]);
-    const kind = typeof code === "string" && nativeCode.has(code)
-      ? code
-      : /Cannot find module|Failed to load url|Failed to resolve import/i.test(message)
-        ? "MODULE_RESOLUTION"
-        : error instanceof SyntaxError
-          ? "SYNTAX"
-          : /timed out|TimeoutError/i.test(message)
-            ? "TIMEOUT"
-            : "OTHER";
+    const kind =
+      typeof code === "string" && nativeCode.has(code)
+        ? code
+        : /Cannot find module|Failed to load url|Failed to resolve import/i.test(message)
+          ? "MODULE_RESOLUTION"
+          : error instanceof SyntaxError
+            ? "SYNTAX"
+            : /timed out|TimeoutError/i.test(message)
+              ? "TIMEOUT"
+              : "OTHER";
     // Emit only fixed classifications, never raw file paths or module error content.
     throw Error("A22_MANIFEST_SETUP_DIAGNOSTIC " + stage + " " + kind);
   }

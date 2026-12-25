@@ -16,9 +16,14 @@ import { manifestNativeDictionary } from "./manifest-native-dictionary.mjs";
  */
 /** @param {typeof ts} compiler @returns {compiler is typeof ts & CompilerSyntax} */
 function hasCompilerSyntax(compiler) {
-  return "skipOuterExpressions" in compiler && typeof compiler.skipOuterExpressions === "function" &&
-    "isOuterExpression" in compiler && typeof compiler.isOuterExpression === "function" &&
-    "isAssignmentTarget" in compiler && typeof compiler.isAssignmentTarget === "function";
+  return (
+    "skipOuterExpressions" in compiler &&
+    typeof compiler.skipOuterExpressions === "function" &&
+    "isOuterExpression" in compiler &&
+    typeof compiler.isOuterExpression === "function" &&
+    "isAssignmentTarget" in compiler &&
+    typeof compiler.isAssignmentTarget === "function"
+  );
 }
 
 /** @param {typeof ts} compiler @returns {CompilerSyntax} */
@@ -59,8 +64,11 @@ function isRawManifest(value) {
     if (value[key] !== undefined && !stringList(value[key])) return false;
   const contributions = value.contributes;
   if (contributions === undefined) return true;
-  return isRecord(contributions) && [...uiFields, "capabilities"].every(
-    (field) => contributions[field] === undefined || stringList(contributions[field]),
+  return (
+    isRecord(contributions) &&
+    [...uiFields, "capabilities"].every(
+      (field) => contributions[field] === undefined || stringList(contributions[field]),
+    )
   );
 }
 
@@ -149,20 +157,30 @@ export function extractDirectCapabilities(id, sources) {
     const source = syntax.skipOuterExpressions(node);
     if (!ts.isIdentifier(source)) return false;
     const decl = checker.getSymbolAtLocation(source)?.declarations?.[0];
-    return !!decl && ts.isNamespaceImport(decl) && ts.isStringLiteralLike(decl.parent.parent.moduleSpecifier) &&
-      decl.parent.parent.moduleSpecifier.text === "@huhu/kernel";
+    return (
+      !!decl &&
+      ts.isNamespaceImport(decl) &&
+      ts.isStringLiteralLike(decl.parent.parent.moduleSpecifier) &&
+      decl.parent.parent.moduleSpecifier.text === "@huhu/kernel"
+    );
   }
   /** @param {ts.Node} node @returns {string | undefined} */
   function kernelHelper(node) {
     if (ts.isPropertyAccessExpression(node) && kernelNamespace(node.expression)) return node.name.text;
     const decl = checker.getSymbolAtLocation(node)?.declarations?.[0];
-    if (decl && ts.isImportSpecifier(decl) && ts.isStringLiteralLike(decl.parent.parent.parent.moduleSpecifier) &&
-      decl.parent.parent.parent.moduleSpecifier.text === "@huhu/kernel")
+    if (
+      decl &&
+      ts.isImportSpecifier(decl) &&
+      ts.isStringLiteralLike(decl.parent.parent.parent.moduleSpecifier) &&
+      decl.parent.parent.parent.moduleSpecifier.text === "@huhu/kernel"
+    )
       return (decl.propertyName ?? decl.name).text;
   }
   /** @param {ts.Node} node */
   function identityCall(node) {
-    return ts.isCallExpression(node) && kernelHelper(syntax.skipOuterExpressions(node.expression)) === "defineCapability";
+    return (
+      ts.isCallExpression(node) && kernelHelper(syntax.skipOuterExpressions(node.expression)) === "defineCapability"
+    );
   }
   /** @param {ts.Node | undefined} node @param {string} [kind] @param {Set<ts.Node>} [seen] @returns {ts.Node | undefined} */
   function value(node, kind = "definition", seen = new Set()) {
@@ -215,7 +233,13 @@ export function extractDirectCapabilities(id, sources) {
       const key = propertyName(prop.name);
       if (key === undefined) return;
       if (key === "name")
-        return literal(ts.isShorthandPropertyAssignment(prop) ? prop.name : ts.isPropertyAssignment(prop) ? prop.initializer : undefined);
+        return literal(
+          ts.isShorthandPropertyAssignment(prop)
+            ? prop.name
+            : ts.isPropertyAssignment(prop)
+              ? prop.initializer
+              : undefined,
+        );
     }
   }
   /** @param {ts.Declaration | undefined} decl @returns {ts.TypeNode | undefined} */
@@ -301,7 +325,8 @@ export function extractDirectCapabilities(id, sources) {
   }
   /** @param {ts.Node} binding @returns {binding is LocalBinding} */
   function localBinding(binding) {
-    if (!(ts.isVariableDeclaration(binding) || ts.isBindingElement(binding)) || !ts.isIdentifier(binding.name)) return false;
+    if (!(ts.isVariableDeclaration(binding) || ts.isBindingElement(binding)) || !ts.isIdentifier(binding.name))
+      return false;
     if (ts.isBindingElement(binding))
       return !binding.initializer && !binding.dotDotDotToken && localConst(binding.parent.parent);
     return localConst(binding);
@@ -325,8 +350,14 @@ export function extractDirectCapabilities(id, sources) {
   function propertyName(name) {
     if (!name) return;
     if (ts.isComputedPropertyName(name)) return literal(name.expression);
-    if (ts.isIdentifier(name) || ts.isPrivateIdentifier(name) || ts.isStringLiteralLike(name) ||
-      ts.isNumericLiteral(name) || ts.isBigIntLiteral(name)) return name.text;
+    if (
+      ts.isIdentifier(name) ||
+      ts.isPrivateIdentifier(name) ||
+      ts.isStringLiteralLike(name) ||
+      ts.isNumericLiteral(name) ||
+      ts.isBigIntLiteral(name)
+    )
+      return name.text;
   }
   /** @param {ts.Node | undefined} node @param {Set<ts.Node>} [seen] @returns {boolean} */
   function apiReceiver(node, seen = new Set()) {
@@ -352,13 +383,19 @@ export function extractDirectCapabilities(id, sources) {
     const binding = ts.isObjectBindingPattern(node);
     const owner = node.parent;
     const source = binding
-      ? ts.isVariableDeclaration(owner) || ts.isParameter(owner) || ts.isBindingElement(owner) ? owner.initializer : undefined
-      : ts.isBinaryExpression(owner) ? owner.right : undefined;
+      ? ts.isVariableDeclaration(owner) || ts.isParameter(owner) || ts.isBindingElement(owner)
+        ? owner.initializer
+        : undefined
+      : ts.isBinaryExpression(owner)
+        ? owner.right
+        : undefined;
     if (source && kernelNamespace(source)) return;
     for (const element of binding ? node.elements : node.properties) {
       const key = ts.isBindingElement(element)
-        ? element.propertyName ?? element.name
-        : ts.isSpreadAssignment(element) ? undefined : element.name;
+        ? (element.propertyName ?? element.name)
+        : ts.isSpreadAssignment(element)
+          ? undefined
+          : element.name;
       if (!key) continue;
       const name = propertyName(key);
       if (name === undefined && apiReceiver(source)) fail(element);
@@ -523,8 +560,11 @@ export async function readDeclarations(observeStage = () => {}) {
         /** @param {UiField} field */
         const owned = (field) => (contributions[field] ?? []).map(({ id, plugin }) => ({ id, plugin }));
         return {
-          id, commands: owned("commands"), modules: owned("modules"),
-          settingsPages: owned("settingsPages"), homeWidgets: owned("homeWidgets"),
+          id,
+          commands: owned("commands"),
+          modules: owned("modules"),
+          settingsPages: owned("settingsPages"),
+          homeWidgets: owned("homeWidgets"),
         };
       }),
     };
@@ -549,7 +589,10 @@ export function checkPluginManifests({ manifests, packages, excluded, prefixes, 
   function compare(label, expected, actual) {
     if (!Array.isArray(actual)) return fail(`${label}: expected an array`);
     /** @type {readonly (readonly [string, readonly unknown[]])[]} */
-    const sides = [["source", expected], ["declared", actual]];
+    const sides = [
+      ["source", expected],
+      ["declared", actual],
+    ];
     for (const [side, values] of sides) {
       const seen = new Set();
       for (const value of values) {

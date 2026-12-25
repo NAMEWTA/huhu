@@ -21,10 +21,17 @@ export async function linkResourceTree(checkout) {
       /** @type {unknown} */
       const pkg = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8"));
       if (
-        typeof pkg !== "object" || pkg === null || !("name" in pkg) || typeof pkg.name !== "string" ||
-        !("exports" in pkg) || typeof pkg.exports !== "object" || pkg.exports === null ||
-        !("." in pkg.exports) || typeof pkg.exports["."] !== "string"
-      ) throw new Error("Missing actual public package entry: " + name);
+        typeof pkg !== "object" ||
+        pkg === null ||
+        !("name" in pkg) ||
+        typeof pkg.name !== "string" ||
+        !("exports" in pkg) ||
+        typeof pkg.exports !== "object" ||
+        pkg.exports === null ||
+        !("." in pkg.exports) ||
+        typeof pkg.exports["."] !== "string"
+      )
+        throw new Error("Missing actual public package entry: " + name);
       return /** @type {[string, string]} */ ([pkg.name, path.join(dir, pkg.exports["."])]);
     }),
   );
