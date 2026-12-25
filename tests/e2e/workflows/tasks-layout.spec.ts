@@ -1,12 +1,19 @@
 import { checkDisclosure } from "../helpers/disclosure-target.js";
 import { randomUUID } from "node:crypto";
-import { fillDate } from "../helpers/date-fields.js";
+import { calendarTrigger, fillDate } from "../helpers/date-fields.js";
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { TaskDto, TaskFolderTree, TaskFolderWriteResult } from "../../../packages/contracts/src/index.js";
+import type {
+  OwnedAutomationPlan,
+  PlanRef,
+  TaskDto,
+  TaskFolderTree,
+  TaskFolderWriteResult,
+} from "../../../packages/contracts/src/index.js";
+import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { openApp, root, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -1516,6 +1523,228 @@ test("T2 详情正文失焦自动保存，改期进入中心后保持已保存�
     );
     expect(await read()).toMatchObject({ revision: changed.revision, nextAt: changed.nextAt });
     expect(await readBody()).toMatchObject({ version: saved.version, body: updated });
+  } finally {
+    await close();
+  }
+});
+
+test("B12 贴边提醒无横滚且可保存：原生窄屏空态、读盘失败、长列表、嵌套日期回焦", async ({
+  browserName: _browserName,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  const { app, page, close } = await openApp();
+  try {
+    await engineReady(page);
+    await call(page, "settings.update", {
+      patch: { dateTime: { zone: "Asia/Taipei" }, appearance: { motion: "reduced" } },
+    });
+    const task = await call<TaskDto>(page, "tasks.create", { title: "B12 独立长列表夹具" });
+    let failRead = true;
+    let failedReads = 0;
+    const writes: string[] = [];
+    await page.route("**/api/v1/call", async (route) => {
+      const request = route.request().postDataJSON();
+      if (request?.capability === "automations.plans.list" && request.input?.reminderTaskId === task.id && failRead) {
+        failedReads++;
+        return route.fulfill({
+          json: {
+            ok: false,
+            error: { code: "INTERNAL", message: "提醒列表测试读取故障" },
+          },
+        });
+      }
+      if (
+        [
+          "automations.plans.createUser",
+          "automations.plans.update",
+          "automations.plans.pause",
+          "automations.plans.resume",
+          "automations.plans.delete",
+        ].includes(request?.capability)
+      ) {
+        writes.push(request.capability);
+      }
+      return route.continue();
+    });
+    await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0]!;
+      win.setMinimumSize(320, 568);
+      win.setContentSize(390, 568);
+    });
+    await openModuleFromDrawer(page, "任务");
+    await page.getByRole("button", { name: "打开任务 " + task.title, exact: true }).click();
+    const detail = page.getByTestId("task-detail");
+    const trigger = detail.getByTestId("task-reminders");
+    await trigger.scrollIntoViewIfNeeded();
+    await trigger.click();
+    const surface = page.getByRole("dialog", { name: "提醒计划", exact: true });
+    const panel = page.getByTestId("detail-reminders");
+    const scroll = panel.locator(".tasks-reminder-body");
+    // Prove actual geometry before asserting a class or data attribute: the old surface
+    // is 18rem wide while its fixed-width child is 360px, including the empty state.
+    const noHorizontal = () =>
+      expect
+        .poll(() =>
+          surface.evaluate((surface) => {
+            const panel = surface.querySelector<HTMLElement>('[data-testid="detail-reminders"]')!;
+            const rect = surface.getBoundingClientRect();
+            const child = panel.getBoundingClientRect();
+            const viewport = window.visualViewport;
+            const right = viewport ? viewport.offsetLeft + viewport.width : innerWidth;
+            const top = viewport?.offsetTop ?? 0;
+            const bottom = viewport ? top + viewport.height : innerHeight;
+            const left = viewport?.offsetLeft ?? 0;
+            return {
+              surfaceFits:
+                rect.left >= left - 1 && rect.right <= right + 1 && rect.top >= top - 1 && rect.bottom <= bottom + 1,
+              panelFits:
+                child.left >= rect.left - 1 &&
+                child.right <= rect.right + 1 &&
+                surface.scrollWidth <= surface.clientWidth + 1,
+              innerFits: panel.scrollWidth <= panel.clientWidth + 1,
+            };
+          }),
+        )
+        .toEqual({ surfaceFits: true, panelFits: true, innerFits: true });
+    await expect(surface).toBeVisible();
+    await noHorizontal();
+    await expect(panel.getByRole("alert")).toContainText("提醒列表测试读取故障");
+    expect(failedReads).toBeGreaterThan(0);
+    failRead = false;
+    await panel.getByRole("button", { name: "重新读取", exact: true }).click();
+    await expect(panel).toContainText("还没有提醒计划");
+    await noHorizontal();
+    await expect(panel.getByRole("button", { name: "添加提醒", exact: true })).toBeInViewport({ ratio: 1 });
+    await testInfo.attach("B12-empty-right-narrow", {
+      body: await surface.screenshot({ animations: "disabled", scale: "css" }),
+      contentType: "image/png",
+    });
+    expect(writes).toHaveLength(0);
+
+    await panel.getByRole("button", { name: "添加提醒", exact: true }).click();
+    const field = panel.locator(".tasks-reminder-form > .hu-date-control");
+    await fillDate(field, "2099-04-25T19:03");
+    await noHorizontal();
+    const dateButton = calendarTrigger(field);
+    await dateButton.click();
+    const date = page.getByRole("dialog", { name: "选择提醒时间", exact: true });
+    await expect(date).toBeVisible();
+    await expect(surface).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(date).toBeHidden();
+    await expect(surface).toBeVisible();
+    await expect(dateButton).toBeFocused();
+    const save = panel.getByRole("button", { name: "保存提醒", exact: true });
+    await save.scrollIntoViewIfNeeded();
+    await expect(save).toBeInViewport({ ratio: 1 });
+    await testInfo.attach("B12-form-narrow", {
+      body: await surface.screenshot({ animations: "disabled", scale: "css" }),
+      contentType: "image/png",
+    });
+    await save.click();
+    await expect(panel.locator("[data-plan-id]")).toHaveCount(1);
+    const list = async () =>
+      (
+        await call<{ plans: PlanRef[] }>(page, "automations.plans.list", {
+          limit: 100,
+          reminderTaskId: task.id,
+        })
+      ).plans;
+    const first = (await list())[0]!;
+    const read = (planId: string) => call<OwnedAutomationPlan["detail"]>(page, "automations.plans.read", { planId });
+    expect(await read(first.planId)).toMatchObject({
+      policy: {
+        fieldValues: {
+          "trigger.at": { safeValue: "2099-04-25T11:03:00.000Z" },
+        },
+      },
+    });
+    expect(writes).toEqual(["automations.plans.createUser"]);
+    await page.keyboard.press("Escape");
+    await expect(surface).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    // Seed only the test Vault through its original business API; there is no DOM data injection.
+    for (let day = 1; day <= 20; day++) {
+      await call(page, "automations.plans.createUser", {
+        actionId: "tasks.todo.remind",
+        target: { kind: "task", id: task.id },
+        trigger: { kind: "once", at: `2099-04-${String(day).padStart(2, "0")}T01:30:00.000Z` },
+        params: {},
+        intent: "enabled",
+        intentId: randomUUID(),
+      });
+    }
+    expect(await list()).toHaveLength(21);
+    writes.length = 0;
+    await trigger.click();
+    const rows = panel.locator("[data-plan-id]");
+    await expect(rows).toHaveCount(21);
+    await noHorizontal();
+    await expect(scroll).toBeVisible();
+    expect(await scroll.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+    // The fixed reminder header must stay in view while the sole body scrolls.
+    const header = panel.locator("header");
+    const headerBefore = await header.boundingBox();
+    await scroll.hover();
+    await page.mouse.wheel(0, 10000);
+    await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    const last = rows.last();
+    const id = (await last.getAttribute("data-plan-id"))!;
+    const del = last.getByRole("button", { name: "删除提醒", exact: true });
+    await del.scrollIntoViewIfNeeded();
+    await expect(del).toBeInViewport({ ratio: 1 });
+    await expect(header).toBeInViewport({ ratio: 1 });
+    const headerAfter = await header.boundingBox();
+    expect(Math.abs(headerAfter!.y - headerBefore!.y)).toBeLessThanOrEqual(1);
+    await noHorizontal();
+    await testInfo.attach("B12-long-list-bottom", {
+      body: await surface.screenshot({ animations: "disabled", scale: "css" }),
+      contentType: "image/png",
+    });
+
+    // Return from confirmation to exactly the original button and scroll, with no mutation.
+    const offset = await scroll.evaluate((el) => el.scrollTop);
+    await del.click();
+    await panel.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(del).toBeFocused();
+    await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBe(offset);
+    expect(writes).toHaveLength(0);
+    const planSwitch = last.getByRole("switch", { name: /^启用提醒/ });
+    await planSwitch.click();
+    await expect.poll(async () => (await read(id)).intent).toBe("paused");
+    await expect(planSwitch).toBeFocused();
+    await planSwitch.click();
+    await expect.poll(async () => (await read(id)).intent).toBe("enabled");
+    await expect(planSwitch).toBeFocused();
+    await del.click();
+    await panel.getByRole("button", { name: "确认删除", exact: true }).click();
+    await expect(rows).toHaveCount(20);
+    expect((await list()).map(({ planId }) => planId)).not.toContain(id);
+    await expect
+      .poll(() =>
+        panel.evaluate((root) => {
+          const active = root.ownerDocument.activeElement;
+          return root.contains(active) && active?.getAttribute("aria-label") === "删除提醒";
+        }),
+      )
+      .toBe(true);
+    expect(writes).toEqual(["automations.plans.pause", "automations.plans.resume", "automations.plans.delete"]);
+
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(320, 568));
+    await noHorizontal();
+    const add = panel.getByRole("button", { name: "添加提醒", exact: true });
+    await add.scrollIntoViewIfNeeded();
+    await expect(add).toBeInViewport({ ratio: 1 });
+    await panel.getByRole("button", { name: "关闭提醒", exact: true }).click();
+    await expect(surface).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await expect(rows).toHaveCount(20);
+    await noHorizontal();
+    await page.keyboard.press("Escape");
+    await expect(surface).toBeHidden();
+    await expect(trigger).toBeFocused();
   } finally {
     await close();
   }

@@ -11,6 +11,7 @@ import { deferred, makeTask } from "./ui-task-fixture.js";
 
 const fixture = vi.hoisted(() => ({
   plans: new Map<string, PlanSummary>(),
+  planListState: "ready" as "ready" | "loading" | "failed",
   capabilities: [] as { name: string }[],
   call: vi.fn(),
   engine: null as { vaultId: string; call: (capability: string, input: unknown) => Promise<unknown> } | null,
@@ -52,7 +53,12 @@ vi.mock("@huhu/workbench", async (original) => ({
                 allowedOperations: ["update", "delete"],
               },
             }
-          : { plans: [...fixture.plans.values()], nextCursor: null },
+          : fixture.planListState === "ready"
+            ? { plans: [...fixture.plans.values()], nextCursor: null }
+            : undefined,
+    ...(capability === "automations.plans.list" && fixture.planListState === "failed"
+      ? { error: new Error("提醒列表读取故障") }
+      : {}),
     refetch: fixture.refetch,
   }),
   useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei" }),
@@ -152,6 +158,7 @@ beforeEach(() => {
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   fixture.plans.clear();
+  fixture.planListState = "ready";
   fixture.capabilities = ["automations.plans.list", "automations.plans.createUser", "automations.plans.update"].map(
     (name) => ({ name }),
   );
@@ -527,4 +534,72 @@ test("跟进面板在只读时仅允许返回原计划，改期与取消使用�
     { planId: original.planId, expectedRevision: "rev-1" },
     { write: true },
   ]);
+});
+
+test("提醒真实浮层以同一正文区展示加载、失败重试和空态，保留外层头部", async () => {
+  fixture.planListState = "loading";
+  await render();
+  const surface = panel().closest<HTMLElement>(".hu-anchored-surface")!;
+  expect(surface.hasAttribute("data-task-reminder-surface")).toBe(true);
+  const body = panel().querySelector<HTMLElement>(".tasks-reminder-body")!;
+  expect(body).toBeTruthy();
+  expect(body.contains(panel().querySelector("header"))).toBe(false);
+  expect(body.querySelector('[role="status"]')?.textContent).toContain("正在读取提醒");
+  expect(button("添加提醒", body)).toBeUndefined();
+  fixture.planListState = "failed";
+  await render();
+  expect(body.querySelector('[role="alert"]')?.textContent).toContain("提醒列表读取故障");
+  await click(button("重新读取", body));
+  expect(fixture.refetch).toHaveBeenCalledOnce();
+  fixture.planListState = "ready";
+  await render();
+  expect(body.textContent).toContain("还没有提醒计划");
+  expect(button("添加提醒", body)).toBeDefined();
+  expect(fixture.call).not.toHaveBeenCalled();
+});
+
+test("提醒删除取消回原删除键、成功回相邻可用键，正文滚动保持而计划操作仅执行一次", async () => {
+  fixture.capabilities.push({ name: "automations.plans.delete" });
+  for (const id of ["before", "middle", "after"]) fixture.plans.set(id, planFor(id, "2099-04-13T01:30:00Z"));
+  fixture.call.mockImplementation(async (name, input) => {
+    expect(name).toBe("automations.plans.delete");
+    expect(input).toMatchObject({ planId: "middle", expectedRevision: "rev-1" });
+    fixture.plans.delete("middle");
+    return { outcome: "completed", plan: planFor("middle", "2099-04-13T01:30:00Z") };
+  });
+  await render();
+  const scroll = panel().querySelector<HTMLElement>(".tasks-reminder-body")!;
+  scroll.scrollTop = 86;
+  const remove = (id: string) => row(id).querySelector<HTMLButtonElement>('[aria-label="删除提醒"]')!;
+  await click(remove("middle"));
+  expect(document.activeElement).toBe(button("取消", panel()));
+  await click(button("取消", panel()));
+  expect(document.activeElement).toBe(remove("middle"));
+  expect(scroll.scrollTop).toBe(86);
+  expect(fixture.call).not.toHaveBeenCalled();
+  await click(remove("middle"));
+  await click(button("确认删除", panel()));
+  expect(row("middle")).toBeNull();
+  expect(document.activeElement).toBe(remove("after"));
+  expect(fixture.call).toHaveBeenCalledOnce();
+});
+
+test("断续显示的已知长排期可查看完整文字，关闭提醒恢复原触发者", async () => {
+  const summary = "不可见详细排期的长中文提醒：" + "观测窗口及长名称".repeat(20);
+  fixture.capabilities = [{ name: "automations.plans.list" }];
+  fixture.plans.set("masked", {
+    ...planFor("masked", "2099-04-13T01:30:00Z"),
+    scheduleSummary: summary,
+    nextAt: null,
+  });
+  await render(false);
+  const text = row("masked").querySelector("time")!;
+  expect(text.textContent).toBe(summary);
+  expect(text.title).toBe(summary);
+  const close = panel().querySelector<HTMLButtonElement>('[aria-label="关闭提醒"]')!;
+  await act(() => close.focus());
+  await click(close);
+  expect(trigger().getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(trigger());
+  expect(fixture.call).not.toHaveBeenCalled();
 });
