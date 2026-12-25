@@ -55,11 +55,14 @@ export function useFileTableWindow(count: number, compact: boolean, scope: strin
   const committedScope = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
     if (committedScope.current === scope) return;
+    const initialCommit = committedScope.current === undefined;
     committedScope.current = scope;
     // A new committed directory starts at its own first row. Re-reading or sorting the same directory stays put.
     const host = owner();
     if (host) host.scrollTop = 0;
-    if (enabled) measure();
+    // The initial observer effect below measures the same committed geometry.
+    // Later directory replacements still need the immediate reset measurement.
+    if (enabled && !initialCommit) measure();
   }, [scope, enabled, measure]);
   const window = useMemo(
     () =>

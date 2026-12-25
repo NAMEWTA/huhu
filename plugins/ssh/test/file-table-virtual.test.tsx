@@ -155,3 +155,49 @@ test("同一窗口重新布局不重建无变化的实际行，更新当前操�
     vi.unstubAllGlobals();
   }
 });
+
+test("A20 首次已提交窗口只读取一次真实表头和行尺寸，目录换代仍从第一行装配", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const element = document.createElement("div");
+  document.body.append(element);
+  const root = createRoot(element);
+  const noop = () => {};
+  const selection = { names: [], disabled: false, toggle: noop, setAll: noop };
+  const open = vi.fn();
+  const menuActions = () => [];
+  const view = (scope: string, items = entries) => (
+    <FileTable caption="纯合成目录" entries={items} onOpen={open} menuActions={menuActions}
+      selection={selection} menuScope={scope} />
+  );
+  const read = HTMLElement.prototype.getBoundingClientRect;
+  let headerReads = 0, rowReads = 0;
+  const geometry = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (this.matches(".ssh-file-table thead")) headerReads++;
+    if (this.matches('.ssh-file-table [data-testid="files-row"]')) rowReads++;
+    return read.call(this);
+  });
+  try {
+    await act(() => root.render(view("synthetic-directory-a")));
+    expect(headerReads).toBe(1);
+    expect(rowReads).toBe(1);
+    const viewport = element.querySelector<HTMLElement>("[data-file-virtual]")!;
+    Object.defineProperty(viewport, "clientHeight", { configurable: true, value: 320 });
+    await act(() => {
+      viewport.scrollTop = 80000;
+      viewport.dispatchEvent(new Event("scroll"));
+    });
+    expect(viewport.scrollTop).toBe(80000);
+    expect(element.querySelector('[data-file-row-name="fixture-0000.txt"]')).toBeNull();
+    await act(() => root.render(view("synthetic-directory-a", [...entries])));
+    expect(viewport.scrollTop).toBe(80000);
+    await act(() => root.render(view("synthetic-directory-b", entries.map((entry) => ({ ...entry })))));
+    expect(viewport.scrollTop).toBe(0);
+    expect(element.querySelector('[data-file-row-name="fixture-0000.txt"]')).toBeTruthy();
+    expect(element.querySelectorAll('[data-testid="files-row"]').length).toBeLessThan(60);
+  } finally {
+    await act(() => root.unmount());
+    geometry.mockRestore();
+    element.remove();
+    vi.unstubAllGlobals();
+  }
+});
