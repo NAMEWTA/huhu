@@ -47,6 +47,7 @@ test("一个缓存所有者注册一次；同目录一个等待者取消不终�
   const tasks: Promise<unknown>[] = [];
   const dispose: (() => unknown | Promise<unknown>)[] = [];
   let drain: (() => Promise<void>) | undefined;
+  const failures: unknown[] = [];
   try {
     for (const p of Object.values(paths)) mkdirSync(p);
     const fixture = await openImapFixture({
@@ -190,21 +191,34 @@ test("一个缓存所有者注册一次；同目录一个等待者取消不终�
     expect(cache.versions(accountId, ["INBOX"])[0]?.[1]).not.toBe(reloadedVersion);
     expect(subscriptions).toHaveBeenCalledTimes(1);
     expect(delegates.size).toBe(Object.keys(messageCacheDescriptors).length);
-  } finally {
-    holding = false;
-    sourceGate.resolve();
-    waiter.abort();
-    lifetime.abort();
+  } catch (error) {
+    failures.push(error);
+  }
+
+  // Release the waiter and the owner's lifetime in the same turn. Teardown must
+  // run even after an assertion fails and must not hide that original cause.
+  holding = false;
+  sourceGate.resolve();
+  waiter.abort();
+  lifetime.abort();
+  try {
+    await Promise.allSettled(tasks);
+    await drain?.();
+  } catch (error) {
+    failures.push(error);
+  }
+  for (const close of dispose.reverse()) {
     try {
-      await Promise.allSettled(tasks);
-      await drain?.();
-    } finally {
-      const cleanupErrors: unknown[] = [];
-      for (const close of dispose.reverse()) {
-        try { await close(); } catch (error) { cleanupErrors.push(error); }
-      }
-      rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
-      if (cleanupErrors.length) throw new AggregateError(cleanupErrors, "mail cache test resources did not close");
+      await close();
+    } catch (error) {
+      failures.push(error);
     }
   }
+  try {
+    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
+  } catch (error) {
+    failures.push(error);
+  }
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1) throw new AggregateError(failures, "mail cache owner test and resource cleanup failed");
 });
