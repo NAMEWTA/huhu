@@ -2,7 +2,7 @@ import "./sync-page.css";
 import { Badge, Banner, Button, Card, Segmented, useCrossfadePaneActive } from "@huhu/ui";
 import { ChangeFileTree } from "@huhu/ui/file-tree";
 import { GitFileComparison, type CommitGraphSelection } from "@huhu/ui/git-history";
-import type { GitHistoryResponse } from "@huhu/contracts/git-history";
+import type { GitFileVersionsResponse } from "@huhu/contracts/git-history";
 import { useCapability, useEngine } from "@huhu/workbench";
 import { GitBranch } from "lucide-react";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -346,7 +346,7 @@ function SyncComparisonView({
     group === "skip" ? skipped : group === "conflict" ? [] : preview[group].map((path) => ({ id: path, path }));
   const selected = entries.find(({ id }) => id === selectedPath) ?? entries[0];
   const skipReason = group === "skip" && skipped.find(({ id }) => id === selected?.id)?.detail;
-  const read = useCapability<Extract<GitHistoryResponse, { kind: "file" }>>(
+  const read = useCapability<GitFileVersionsResponse>(
     "sync.preview.file",
     { comparison: preview.comparison, direction: group, path: selected?.path },
     { enabled: !!selected && (group === "push" || group === "pull") },

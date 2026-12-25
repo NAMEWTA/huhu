@@ -25,10 +25,14 @@ const content = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("text"), text: z.string() }),
   z.object({ kind: z.enum(["absent", "binary", "truncated", "unavailable", "restricted"]) }),
 ]);
+/** Sync preview also compares two versions, but it has no single selected commit/parent. */
+export const gitFileVersionsResponse = z.object({ kind: z.literal("file"), before: content, after: content });
+export type GitFileVersionsResponse = z.infer<typeof gitFileVersionsResponse>;
+
 export const gitHistoryRequest = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("history"), ref: z.string().max(1024), limit: z.int().min(1).max(1000) }),
-  z.object({ kind: z.literal("commit"), id: oid }),
-  z.object({ kind: z.literal("file"), id: oid, path: gitHistoryPath, oldPath: gitHistoryPath.nullable() }),
+  z.strictObject({ kind: z.literal("commit"), id: oid, parent: oid.optional() }),
+  z.strictObject({ kind: z.literal("file"), id: oid, path: gitHistoryPath, parent: oid.optional() }),
 ]);
 export const gitHistoryResponse = z.discriminatedUnion("kind", [
   z.object({
@@ -42,12 +46,19 @@ export const gitHistoryResponse = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("commit"),
     commit,
+    parent: oid.nullable(),
     changes: z.array(change),
     truncated: z.boolean(),
     restricted: z.boolean(),
     comparisonError: z.string().optional(),
   }),
-  z.object({ kind: z.literal("file"), before: content, after: content }),
+  gitFileVersionsResponse.extend({
+    id: oid,
+    parent: oid.nullable(),
+    path: gitHistoryPath,
+    oldPath: gitHistoryPath.nullable(),
+    comparisonError: z.string().optional(),
+  }),
 ]);
 export type GitHistoryRequest = z.infer<typeof gitHistoryRequest>;
 export type GitHistoryResponse = z.infer<typeof gitHistoryResponse>;
@@ -102,7 +113,7 @@ export function historyCounts(text: string) {
 }
 
 // --raw 和 --numstat 共用一次树比较。按完整路径关联，改名两端都获准才展示或计数。
-function historyChanges(output: string, canRead: (path: string) => boolean) {
+function historyChanges(output: string, canRead: (path: string) => boolean, selectedPath?: string) {
   const fields = output.split("\0");
   const visible = new Map<string, Pick<z.infer<typeof change>, "path" | "oldPath" | "status">>();
   const changes: z.infer<typeof change>[] = [];
@@ -114,6 +125,7 @@ function historyChanges(output: string, canRead: (path: string) => boolean) {
     const oldPath = status === "R" || status === "C" ? fields[index++] : null;
     const path = fields[index++];
     if (!path || oldPath === undefined) throw new Error("Git 返回的变更路径不完整。");
+    if (selectedPath !== undefined && selectedPath !== path) continue;
     if (
       !gitHistoryPath.safeParse(path).success ||
       !canRead(path) ||
@@ -210,40 +222,85 @@ export async function readGitHistory(
     .split("\n")
     .filter((line) => line.startsWith("parent "))
     .map((line) => oid.parse(line.slice(7)));
-  const parent = selected.parents[0];
+  // Use only an actual direct parent. An omitted parent retains the first-parent default;
+  // a root has no parent and Git's --root compares it against the actual empty tree.
+  if (request.parent !== undefined && !selected.parents.includes(request.parent))
+    throw new Error("所选比较基线不是该提交的直接父提交。");
+  const parent = request.parent ?? selected.parents[0];
+  const comparisonError = "比较所需的父提交或文件对象不可用。";
+  const comparison = await run([
+    "diff-tree",
+    "--no-commit-id",
+    "--root",
+    "-r",
+    "-M",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--no-color",
+    "--raw",
+    "--numstat",
+    "-z",
+    ...(parent ? [parent] : []),
+    selected.id,
+    "--",
+  ]);
 
   if (request.kind === "commit") {
-    const comparison = await run([
-      "diff-tree",
-      "--no-commit-id",
-      "--root",
-      "-r",
-      "-M",
-      "--no-ext-diff",
-      "--no-textconv",
-      "--no-color",
-      "--raw",
-      "--numstat",
-      "-z",
-      ...(parent ? [parent] : []),
-      selected.id,
-      "--",
-    ]);
     if (comparison.code !== 0)
       return {
         kind: "commit",
         commit: selected,
+        parent: parent ?? null,
         changes: [],
         truncated: false,
         restricted: false,
-        comparisonError: "比较所需的父提交或文件对象不可用。",
+        comparisonError,
       };
-    return { kind: "commit", commit: selected, ...historyChanges(comparison.stdout, canRead) };
+    return { kind: "commit", commit: selected, parent: parent ?? null, ...historyChanges(comparison.stdout, canRead) };
   }
 
-  const before = await readHistoryBlob(run, parent, request.oldPath ?? request.path, canRead);
-  const after = await readHistoryBlob(run, selected.id, request.path, canRead);
-  return { kind: "file", before, after };
+  const file = { kind: "file" as const, id: selected.id, parent: parent ?? null, path: request.path };
+  const restricted = { kind: "restricted" as const };
+  const unavailable = { kind: "unavailable" as const };
+  if (!canRead(request.path)) return { ...file, oldPath: null, before: restricted, after: restricted };
+  if (comparison.code !== 0) {
+    // Only an actual shallow boundary has the existing current-version viewing
+    // affordance. Ordinary comparison I/O failure is not proof of such a boundary.
+    let after: HistoryFileContent = unavailable;
+    if (parent) {
+      const shallow = await run(["rev-parse", "--is-shallow-repository"]);
+      if (shallow.code === 0 && shallow.stdout.trim() === "true") {
+        const visible = await run(["rev-list", "--parents", "--max-count=1", selected.id]);
+        const [id, ...visibleParents] = visible.stdout.trim().split(" ");
+        if (visible.code === 0 && id === selected.id && !visibleParents.includes(parent))
+          after = await readHistoryBlob(run, selected.id, request.path, canRead);
+      }
+    }
+    if (!canRead(request.path) || after.kind === "restricted")
+      return { ...file, oldPath: null, before: restricted, after: restricted };
+    return { ...file, oldPath: null, before: unavailable, after, comparisonError };
+  }
+
+  // Select from the actual comparison, rather than accepting a client-supplied
+  // oldPath. Both ends of a rename must be authorized before either is returned.
+  const found = historyChanges(comparison.stdout, canRead, request.path);
+  if (found.restricted) return { ...file, oldPath: null, before: restricted, after: restricted };
+  const change = found.changes[0];
+  if (!change)
+    return {
+      ...file,
+      oldPath: null,
+      before: unavailable,
+      after: unavailable,
+      comparisonError: "当前比较中没有该文件的变更。",
+    };
+  const permitted = () => canRead(change.path) && (change.oldPath === null || canRead(change.oldPath));
+  if (!permitted()) return { ...file, oldPath: null, before: restricted, after: restricted };
+  const before = await readHistoryBlob(run, parent, change.oldPath ?? change.path, canRead);
+  const after = await readHistoryBlob(run, selected.id, change.path, canRead);
+  if (!permitted() || before.kind === "restricted" || after.kind === "restricted")
+    return { ...file, oldPath: null, before: restricted, after: restricted };
+  return { ...file, oldPath: change.oldPath, before, after };
 }
 
 export async function readHistoryBlob(

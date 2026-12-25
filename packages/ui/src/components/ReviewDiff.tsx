@@ -1,6 +1,13 @@
 import { createTwoFilesPatch, diffWordsWithSpace } from "diff";
 import "../styles/review-entry.css";
-import { buildDiffRows, buildPatchRows, type DiffResult, type SplitRow, type UnifiedRow } from "./review-diff-model.js";
+import {
+  buildPatchRows,
+  prepareTextReview,
+  type DiffResult,
+  type PreparedTextReview,
+  type SplitRow,
+  type UnifiedRow,
+} from "./review-diff-model.js";
 import { ArrowDown, ArrowUp, Download, GitCompareArrows } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileIcon } from "./FileIcon.js";
@@ -49,14 +56,38 @@ export type ReviewDiffProps = {
   mode?: "split" | "unified";
   onLineSelect?(s: { side: "old" | "new"; line: number; path: string }): void;
 } & (
-  | { gitPatch?: never; comparison?: Comparison; before?: string; after?: string }
-  | { gitPatch: string; comparison: Comparison; before?: never; after?: never }
+  | {
+      gitPatch?: never;
+      comparison?: Comparison;
+      before?: string;
+      after?: string;
+      prepared?: never;
+      onIgnoreWhitespaceChange?: never;
+    }
+  | {
+      gitPatch?: never;
+      comparison?: Comparison;
+      prepared: PreparedTextReview;
+      onIgnoreWhitespaceChange(ignore: boolean): void;
+      before?: never;
+      after?: never;
+    }
+  | {
+      gitPatch: string;
+      comparison: Comparison;
+      before?: never;
+      after?: never;
+      prepared?: never;
+      onIgnoreWhitespaceChange?: never;
+    }
 );
 
 /** 差异审查（原型 ReviewDiff）：并排 / 统一，忽略空白，折叠未更改上下文，逐处跳转，选择行号，复制 / 导出补丁。 */
 export function ReviewDiff({
-  before = "",
-  after = "",
+  before: ownBefore = "",
+  after: ownAfter = "",
+  prepared,
+  onIgnoreWhitespaceChange,
   path = "document.md",
   mode = "split",
   comparison,
@@ -64,8 +95,12 @@ export function ReviewDiff({
   onLineSelect,
   writeClipboard,
 }: ReviewDiffProps) {
+  const before = prepared?.before ?? ownBefore;
+  const after = prepared?.after ?? ownAfter;
   const [layout, setLayout] = useState<"split" | "unified">(mode);
-  const [ignoreWhitespace, setIgnore] = useState(false);
+  const [ownIgnore, setOwnIgnore] = useState(false);
+  const ignoreWhitespace = prepared?.ignoreWhitespace ?? ownIgnore;
+  const setIgnore = onIgnoreWhitespaceChange ?? setOwnIgnore;
   const [showAll, setShowAll] = useState(false);
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [selected, setSelected] = useState<{ side: "old" | "new"; line: number } | null>(null);
@@ -78,18 +113,15 @@ export function ReviewDiff({
     setCursor(-1);
   }, [before, after, path, gitPatch]);
   const result = useMemo<DiffResult | { error: string }>(() => {
-    try {
-      if (gitPatch !== undefined) return buildPatchRows(gitPatch);
-      if (before.length + after.length > 800000)
-        return { error: "文档较大，双版本合计超过 800,000 字符；请下载原文，使用本地差异工具审阅。" };
-      return buildDiffRows(before, after, ignoreWhitespace);
-    } catch (e) {
-      return {
-        error:
-          gitPatch !== undefined ? "Git 差异超出预览范围或格式不完整。" : e instanceof Error ? e.message : String(e),
-      };
+    if (gitPatch !== undefined) {
+      try {
+        return buildPatchRows(gitPatch);
+      } catch {
+        return { error: "Git 差异超出预览范围或格式不完整。" };
+      }
     }
-  }, [before, after, ignoreWhitespace, gitPatch]);
+    return prepared?.result ?? prepareTextReview(before, after, ignoreWhitespace).result;
+  }, [prepared, before, after, ignoreWhitespace, gitPatch]);
   const error = "error" in result ? result.error : null;
   const ok = "error" in result ? null : result;
   const rows: (SplitRow | UnifiedRow)[] = ok ? ok[layout] : [];

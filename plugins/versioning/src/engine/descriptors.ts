@@ -1,4 +1,9 @@
-import { gitHistoryPath, gitHistoryRequest, gitHistoryResponse } from "@huhu/contracts/git-history";
+import {
+  gitFileVersionsResponse,
+  gitHistoryPath,
+  gitHistoryRequest,
+  gitHistoryResponse,
+} from "@huhu/contracts/git-history";
 import { defineCapabilityDescriptor as descriptor, durableExternal } from "@huhu/kernel";
 import { z } from "zod";
 import { ConfigureGitAuth, GitAuthSummary } from "./remote-auth.js";
@@ -256,7 +261,7 @@ export const versioningTools = {
       direction: z.enum(["push", "pull"]),
       path: gitHistoryPath,
     }),
-    output: gitHistoryResponse,
+    output: gitFileVersionsResponse,
   }),
   syncRun: descriptor({
     name: "sync.run",
