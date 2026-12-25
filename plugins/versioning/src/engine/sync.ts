@@ -34,7 +34,8 @@ import { buildScopePreview, readScopeDestination, type SyncScopeSources } from "
 import type { SyncScopeSelection, SyncScopePreview } from "../shared/sync-scope.js";
 import { ScopeSendConfirmation, SCOPE_MANIFEST_PATH } from "../shared/sync-scope-confirmation.js";
 import type { ScopeSendJournal } from "./sync-scope-journal.js";
-import { captureScopeMaterial, readScopeTip, scopeSnapshotRef, sendScopeSnapshot, withPrivateScopeRepository } from "./sync-scope-snapshot.js";
+import { captureScopeMaterial, readScopeTip, requireScopeDraftReady, scopeSnapshotRef, sendScopeSnapshot, withPrivateScopeRepository } from "./sync-scope-snapshot.js";
+import { ScopeReceiveSession, type ScopeReceiveContext } from "./sync-scope-receive-session.js";
 import type { WorkbenchRepositoryBaseline } from "./workbench-baseline.js";
 import { SyncConflicts, type ConflictHooks, type Resolution } from "./conflicts/conflicts.js";
 import { loadSession } from "./conflicts/session.js";
@@ -266,6 +267,7 @@ export class VaultSync {
   private tail: Promise<unknown> = Promise.resolve();
   private readonly lifetime = new AbortController();
   private approvedScope: ApprovedScope | undefined;
+  private readonly scopeReceiveSession = new ScopeReceiveSession();
   private approvedPushHead: { owner: string; approval: PushHeadApproval } | undefined;
 
   constructor(
@@ -303,6 +305,7 @@ export class VaultSync {
 
   dispose(): void {
     this.approvedScope = undefined;
+    this.scopeReceiveSession.dispose();
     this.lifetime.abort();
   }
 
@@ -1161,6 +1164,7 @@ export class VaultSync {
         throw errors.invalidInput("选定的资料快照尚未核验");
       const id = randomUUID();
       const ref = scopeSnapshotRef(actual.config.branch);
+      requireScopeDraftReady(actual.draft, ref);
       const remote = actual.draft.destination.remote;
       const previous = await withPrivateScopeRepository(active, (git) =>
         readScopeTip(git, this.scopeTransport(actual.config, actual.auth, id, remote, check, check), remote, ref, active));
@@ -1263,6 +1267,54 @@ export class VaultSync {
       await current();
       return tip === receipt.candidate ? journal.finish(owner, receipt.id, "confirmed") : receipt;
     });
+  }
+
+  private async scopeReceiveContext(active: AbortSignal, check: () => void): Promise<ScopeReceiveContext> {
+    check();
+    active.throwIfAborted();
+    const stored = this.readConfig();
+    const revision = this.configRevision(stored);
+    const { config } = stored;
+    const destination = await readScopeDestination(this.git, config.remote, config.branch, active);
+    if (destination.status !== "matched") throw errors.invalidInput("请先绑定并核对当前配置的 Git 远端");
+    const remote = destination.remote;
+    const ref = scopeSnapshotRef(config.branch);
+    const auth = await this.networkAuth(stored);
+    const current = async () => {
+      check();
+      active.throwIfAborted();
+      const latest = this.readConfig();
+      if (this.configRevision(latest) !== revision) throw errors.versionConflict("显式资料读取目标已变化");
+      const actual = await readScopeDestination(this.git, config.remote, config.branch, active);
+      const nextAuth = await this.networkAuth(latest);
+      if (actual.status !== "matched" || actual.remote !== remote || scopeSnapshotRef(actual.branch) !== ref ||
+        (nextAuth?.scope.revision ?? null) !== (auth?.scope.revision ?? null))
+        throw errors.versionConflict("显式资料远端或认证已变化");
+      check();
+      active.throwIfAborted();
+    };
+    await current();
+    return { remote, ref, checkCurrent: current,
+      invoke: this.scopeTransport(config, auth, randomUUID(), remote, current, check) };
+  }
+
+  previewScopeReceive(signal: AbortSignal | undefined, check: () => void, owner: string) {
+    return this.exclusive(async () => {
+      const active = this.signal(signal);
+      return this.scopeReceiveSession.preview(await this.scopeReceiveContext(active, check), owner, active);
+    });
+  }
+
+  prepareScopeReceiveBook(id: string, bookId: string, signal: AbortSignal | undefined, check: () => void, owner: string) {
+    return this.exclusive(async () => {
+      const active = this.signal(signal);
+      const context = await this.scopeReceiveContext(active, check);
+      return this.scopeReceiveSession.book(context, owner, id, bookId, this.scopeSources, active);
+    });
+  }
+
+  cancelScopeReceive(id: string, owner: string) {
+    return this.exclusive(async () => this.scopeReceiveSession.cancel(owner, id));
   }
 
   preview(signal?: AbortSignal, expected?: SyncTarget, check?: () => void): Promise<SyncPreview> {
