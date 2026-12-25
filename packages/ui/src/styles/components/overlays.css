@@ -193,6 +193,26 @@ dialog.hu-modal[data-closing] {
   border-radius: 26px;
   -webkit-app-region: no-drag;
 }
+.hu-island-grip {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  min-height: 28px;
+  flex: 0 0 auto;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.hu-island-grip:active {
+  cursor: grabbing;
+}
+.hu-island-grip > span {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--muted);
+}
 .hu-slide-drawer[data-side="top"]::backdrop {
   background: color-mix(in srgb, var(--overlay-scrim) 55%, transparent);
 }
