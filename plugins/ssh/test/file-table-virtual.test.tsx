@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
-import { act, useEffect, useState, type ReactNode } from "react";
+import { act, Profiler, useEffect, useState, type ReactNode } from "react";
 import { expect, test, vi } from "vitest";
 import type { FileEntry } from "../src/shared/files.js";
 import { FileTable } from "../src/ui/FileTable.js";
@@ -151,6 +151,77 @@ test("同一窗口重新布局不重建无变化的实际行，更新当前操�
     expect(replacement).toHaveBeenCalledExactlyOnceWith(entries[0]);
   } finally {
     await act(() => root.unmount());
+    element.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+test("A20 同次可见文件行复用库区参考年，跨年重绘仍更新真实时间文案", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const element = document.createElement("div");
+  document.body.append(element);
+  const root = createRoot(element);
+  const nowBefore = Date.parse("2026-12-31T15:59:59Z");
+  const nowAfter = Date.parse("2026-12-31T16:00:00Z");
+  const mtime = Date.parse("2026-06-01T02:03:00Z");
+  const items = entries.map((entry) => ({ ...entry, mtime }));
+  const noop = () => {};
+  const selection = { names: [], disabled: false, toggle: noop, setAll: noop };
+  const open = vi.fn();
+  const menuActions = () => [];
+  let commits = 0;
+  const view = (caption: string) => (
+    <Profiler
+      id="a20-file-date"
+      onRender={() => {
+        commits++;
+      }}
+    >
+      <FileTable
+        caption={caption}
+        entries={items}
+        onOpen={open}
+        menuActions={menuActions}
+        selection={selection}
+        menuScope="synthetic-year-boundary"
+      />
+    </Profiler>
+  );
+  const clock = vi.spyOn(Date, "now").mockReturnValue(nowBefore);
+  const format = Intl.DateTimeFormat.prototype.formatToParts;
+  let referenceReads = 0,
+    actualDateReads = 0;
+  const parts = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts").mockImplementation(function (
+    this: Intl.DateTimeFormat,
+    value?: Date | number,
+  ) {
+    if (value === nowBefore || value === nowAfter) referenceReads++;
+    if (value instanceof Date && value.getTime() === mtime) actualDateReads++;
+    return format.call(this, value);
+  });
+  try {
+    await act(() => root.render(view("同一库区本年")));
+    const rows = element.querySelectorAll('[data-testid="files-row"]').length;
+    expect(rows).toBeGreaterThan(0);
+    expect(rows).toBeLessThan(60);
+    expect(commits).toBeGreaterThan(0);
+    expect(actualDateReads).toBe(rows * commits);
+    expect(referenceReads).toBe(commits);
+    const time = () => element.querySelector<HTMLElement>('[data-testid="files-row"] [data-file-column="mtime"]')!;
+    expect(time().getAttribute("title")).toBe("6月1日 10:03");
+    clock.mockReturnValue(nowAfter);
+    referenceReads = 0;
+    actualDateReads = 0;
+    commits = 0;
+    await act(() => root.render(view("同一库区新年")));
+    expect(time().getAttribute("title")).toBe("2026年6月1日 10:03");
+    expect(commits).toBeGreaterThan(0);
+    expect(actualDateReads).toBe(rows * commits);
+    expect(referenceReads).toBe(commits);
+  } finally {
+    await act(() => root.unmount());
+    parts.mockRestore();
+    clock.mockRestore();
     element.remove();
     vi.unstubAllGlobals();
   }
