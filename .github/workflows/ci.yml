@@ -10,7 +10,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  a22-sync-owners-34:
+    name: A22 ordinary independent Sync owner extraction (Linux; not release)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a22-sync-owners-34-20261225'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Existing real resource admission before tool setup
+        run: node .github/scripts/workbench-sync-owner-run.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Phase 1 actual pure controls then Phase 2 isolated exact-C ordinary owner qualification
+        run: node .github/scripts/workbench-sync-owner-run.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a22-sync-owner-34-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/u3-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a22-sync-owners-34-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +193,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a22-sync-owners-34-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
