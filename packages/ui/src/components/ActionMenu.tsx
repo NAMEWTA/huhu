@@ -1,9 +1,9 @@
 import type { LucideIcon } from "lucide-react";
-import { Fragment, useId, useLayoutEffect, useRef } from "react";
+import { Fragment, useContext, useId, useLayoutEffect, useRef } from "react";
 import type { AnchoredPopoverProps } from "./AnchoredPopover.js";
 import { ContextMenu } from "./ContextMenu.js";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
-import { restoreOverlayFocus } from "./host-ui.js";
+import { NativeDialogActive, restoreOverlayFocus } from "./host-ui.js";
 
 export interface MenuAction {
   id: string;
@@ -15,7 +15,7 @@ export interface MenuAction {
   disabled?: boolean;
   tone?: "danger";
   run(): void;
-  /** A command that moves focus after it commits can provide its new destination. */
+  /** A command opening a second surface can defer until this menu has exited, then resolve its actual focus. Other commands run in the original activation event. */
   resolveNextFocus?(): HTMLElement | null;
 }
 
@@ -47,8 +47,11 @@ export function ActionMenu({
   resolveReturnFocus,
   ...props
 }: ActionMenuProps) {
-  const pending = useRef<{ item: MenuAction; restoreFocus(): void } | null>(null);
+  const pending = useRef<{ kind: "dispatched" } | { kind: "handoff"; item: MenuAction; restoreFocus(): void } | null>(
+    null,
+  );
   const active = useCrossfadePaneActive();
+  const dialogActive = useContext(NativeDialogActive);
   const menuId = useId();
   useLayoutEffect(() => {
     if (open && pending.current) onOpenChange(false);
@@ -70,9 +73,14 @@ export function ActionMenu({
         disabled={disabled}
         tabIndex={-1}
         onClick={() => {
-          if (!open || disabled || pending.current) return;
-          pending.current = { item, restoreFocus: () => restoreOverlayFocus(anchor, resolveReturnFocus) };
+          if (!open || !active || !dialogActive || disabled || pending.current) return;
+          const handoff = item.resolveNextFocus;
+          // Reserve before notifying the owner: repeated activation and reentrant opens must not dispatch twice.
+          pending.current = handoff
+            ? { kind: "handoff", item, restoreFocus: () => restoreOverlayFocus(anchor, resolveReturnFocus) }
+            : { kind: "dispatched" };
           onOpenChange(false);
+          if (!handoff) item.run();
         }}
       >
         {Icon ? <Icon className="hu-control-icon" aria-hidden /> : null}
@@ -98,7 +106,7 @@ export function ActionMenu({
         const chosen = pending.current;
         pending.current = null;
         onClosed?.();
-        if (!chosen || !active) return;
+        if (chosen?.kind !== "handoff" || !active || !dialogActive) return;
         chosen.restoreFocus();
         chosen.item.run();
         if (chosen.item.resolveNextFocus) queueMicrotask(() => restoreOverlayFocus(chosen.item.resolveNextFocus?.()));
