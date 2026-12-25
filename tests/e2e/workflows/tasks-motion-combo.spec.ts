@@ -302,12 +302,55 @@ async function b13WaitIdle(card: Locator) {
     .toBe(0);
 }
 
-async function b13OpenReminders(page: Page, task: TaskDto) {
-  await openModuleFromDrawer(page, "任务");
-  await page.getByRole("button", { name: "打开任务 " + task.title, exact: true }).click();
-  await page.getByTestId("task-reminders").click();
+async function b13OpenReminders(page: Page, task: TaskDto, describeNative = false) {
+  // Native #480 stopped at navigation, before the actual selected task or reminder.
+  // Keep the exact original rail/drawer choice, but expose each genuine entrance.
+  const step = <T>(name: string, action: () => Promise<T>) =>
+    describeNative ? test.step("B13-native-detail-26-" + name, action) : action();
+  if (describeNative) {
+    const rail = page.getByRole("navigation", { name: "功能图标栏" });
+    if (await rail.isVisible()) {
+      await step("rail-button", async () => {
+        const nav = rail.getByRole("button", { name: "任务", exact: true });
+        await expect(nav).toBeVisible();
+        await expect(nav).toBeEnabled();
+        await nav.click();
+      });
+    } else {
+      await step("drawer-button", async () => {
+        const button = page.getByTestId("workbench-nav-button");
+        await expect(button).toBeVisible();
+        await expect(button).toBeEnabled();
+        await button.click();
+        const drawer = page.getByTestId("workbench-drawer");
+        const nav = drawer.getByRole("button", { name: "任务", exact: true });
+        await expect(nav).toBeVisible();
+        await expect(nav).toBeEnabled();
+        await nav.click();
+        await expect(drawer).toBeHidden();
+      });
+    }
+    await step("task-module", () => expect(page.getByTestId("tasks-module")).toBeVisible());
+  } else {
+    await openModuleFromDrawer(page, "任务");
+  }
+  const row = page.getByRole("button", { name: "打开任务 " + task.title, exact: true });
+  if (describeNative)
+    await step("task-row-visible", async () => {
+      await expect(row).toHaveCount(1);
+      await expect(row).toBeVisible();
+      await expect(row).toBeEnabled();
+    });
+  await step("task-row-click", () => row.click());
+  if (describeNative)
+    await step("task-detail", async () => {
+      const detail = page.getByTestId("task-detail");
+      await expect(detail).toBeVisible();
+      await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
+    });
+  await step("reminder-trigger", () => page.getByTestId("task-reminders").click());
   const reminders = page.getByTestId("detail-reminders");
-  await expect(reminders).toBeVisible();
+  await step("reminder-panel", () => expect(reminders).toBeVisible());
   return reminders;
 }
 
@@ -479,10 +522,18 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
             return Reflect.apply(nativeRelease, this, [pointer]);
           },
         });
+        let lastRulerMinute: number | null = null;
         const observation = (event: Event) => {
           if (events.length >= 24) return;
           const p = event as PointerEvent;
           if (p.type === "pointerdown" && id === undefined) id = p.pointerId;
+          if (p.pointerId === id && p.isTrusted && ["pointerdown", "pointermove", "pointerup"].includes(p.type)) {
+            const bounds = input.getBoundingClientRect();
+            if (bounds.width > 0)
+              lastRulerMinute = Math.round(
+                Math.min(1439, Math.max(0, ((p.clientX - bounds.left) * 1440) / bounds.width)),
+              );
+          }
           const row = {
             kind: p.type,
             trusted: p.isTrusted,
@@ -548,6 +599,14 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
               captures: id !== undefined && input.isConnected && input.hasPointerCapture(id),
               previewing: owner.hasAttribute("data-dragging"),
               ariaChanged: input.getAttribute("aria-valuetext") !== startValue,
+              // Only a bounded numeric minute from this synthetic slider is returned.
+              ariaMinute: (() => {
+                const value = input.getAttribute("aria-valuetext") ?? "";
+                if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
+                const [hour, minute] = value.split(":").map(Number);
+                return hour! * 60 + minute!;
+              })(),
+              lastRulerMinute,
               events: events.slice(),
               explicitReleases: releases.slice(),
             };
@@ -562,42 +621,69 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
           },
         };
       });
-      const sample = async (name: "before-press" | "after-press" | "after-move" | "after-capture-check") => {
+      type PointerPhase =
+        | "before-press"
+        | "after-press"
+        | "after-move"
+        | "after-capture-check"
+        | "before-day-image"
+        | "after-day-image"
+        | "after-evening-move"
+        | "after-evening-assert"
+        | "after-night-move"
+        | "after-night-assert"
+        | "after-release"
+        | "after-release-commit";
+      const sample = async (name: PointerPhase, targets: readonly [number, number] = [435, 810]) => {
         const data = await witness.evaluate(
           (w, points) => w.sample(points),
-          [
-            { x: x(435), y },
-            { x: x(810), y },
-          ],
+          targets.map((minute) => ({ x: x(minute), y })),
         );
         await testInfo.attach("B13-pointer-" + name, { body: JSON.stringify(data), contentType: "application/json" });
       };
       try {
-        await sample("before-press");
-        await nativeMouse("mousePressed", x(435));
-        await sample("after-press");
-        await expect.poll(ownsCapture).toBe(true);
-        await nativeMouse("mouseMoved", x(810));
-        await sample("after-move");
-        await expect.poll(ownsCapture).toBe(true);
+        try {
+          await sample("before-press");
+          await nativeMouse("mousePressed", x(435));
+          await sample("after-press");
+          await expect.poll(ownsCapture).toBe(true);
+          await nativeMouse("mouseMoved", x(810));
+          await sample("after-move");
+          await expect.poll(ownsCapture).toBe(true);
+        } finally {
+          await sample("after-capture-check").catch(() => undefined);
+        }
+        await test.step("B13-web-01-day-check", async () => {
+          await b13CheckArc(card, "13:30", "day");
+          await expect(card).toHaveAttribute("data-adjusting", "");
+          await expectDate(field, b13VisualDate + "T07:15");
+        });
+        await sample("before-day-image", [810, 1080]);
+        await test.step("B13-web-02-day-image", () => capture("B2-13-30-web-day-drag"));
+        await sample("after-day-image", [810, 1080]);
+        await test.step("B13-web-03-evening-move", () => nativeMouse("mouseMoved", x(1080)));
+        await sample("after-evening-move", [1080, 1140]);
+        await test.step("B13-web-04-evening-check", () => b13CheckArc(card, "18:00", "evening"));
+        await sample("after-evening-assert", [1080, 1140]);
+        await test.step("B13-web-05-night-move", () => nativeMouse("mouseMoved", x(1140)));
+        await sample("after-night-move", [1080, 1140]);
+        await test.step("B13-web-06-night-check", async () => {
+          await b13CheckArc(card, "19:00", "night");
+          await expectDate(field, b13VisualDate + "T07:15");
+          expect(await list()).toHaveLength(0);
+        });
+        await sample("after-night-assert", [1080, 1140]);
+        await test.step("B13-web-07-release", () => nativeMouse("mouseReleased", x(1140)));
+        await sample("after-release", [1080, 1140]);
+        await test.step("B13-web-08-commit", async () => {
+          await expectDate(field, b13VisualDate + "T19:00");
+          await b13WaitIdle(card);
+        });
+        await sample("after-release-commit", [1080, 1140]);
       } finally {
-        await sample("after-capture-check").catch(() => undefined);
         await witness.evaluate((w) => w.dispose()).catch(() => undefined);
         await witness.dispose().catch(() => undefined);
       }
-      await b13CheckArc(card, "13:30", "day");
-      await expect(card).toHaveAttribute("data-adjusting", "");
-      await expectDate(field, b13VisualDate + "T07:15");
-      await capture("B2-13-30-web-day-drag");
-      await nativeMouse("mouseMoved", x(1080));
-      await b13CheckArc(card, "18:00", "evening");
-      await nativeMouse("mouseMoved", x(1140));
-      await b13CheckArc(card, "19:00", "night");
-      await expectDate(field, b13VisualDate + "T07:15");
-      expect(await list()).toHaveLength(0);
-      await nativeMouse("mouseReleased", x(1140));
-      await expectDate(field, b13VisualDate + "T19:00");
-      await b13WaitIdle(card);
       await capture("B2-19-00-web-night-idle");
 
       await snap.click();
@@ -862,7 +948,10 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
       call(page, "settings.update", { patch: { dateTime: { zone: "America/New_York" } } }));
     const task = await test.step("B13-native-25-create-task", () =>
       call<TaskDto>(page, "tasks.create", { title: "B13 夏令时提醒夹具" }));
-    const reminders = await test.step("B13-native-26-open-reminders", () => b13OpenReminders(page, task));
+    const reminders = await test.step("B13-native-26-open-reminders", async () => {
+      await test.step("B13-native-detail-26-plan-closed", () => expect(dialog).toBeHidden());
+      return b13OpenReminders(page, task, true);
+    });
     await test.step("B13-native-27-add-reminder", () =>
       reminders.getByRole("button", { name: "添加提醒", exact: true }).click());
     const field = reminders.locator(".tasks-reminder-form > .hu-date-control");
