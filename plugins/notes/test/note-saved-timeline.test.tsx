@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { NoteInspector, type InspectorTab } from "../src/ui/NoteInspector.js";
 
 type Query = { data?: unknown; isSuccess?: boolean; isFetching?: boolean; isError?: boolean };
-const { query, called, retry, requestOpenTask } = vi.hoisted(() => ({
+const { query, called, retry, requestOpenTask, project } = vi.hoisted(() => ({
+  project: { vaultId: "fixture", connectionGeneration: 1, call: vi.fn() },
   query: new Map<string, Query>(),
   called: [] as { name: string; input: unknown }[],
   retry: vi.fn(),
@@ -13,6 +14,7 @@ const { query, called, retry, requestOpenTask } = vi.hoisted(() => ({
 }));
 vi.mock("@huhu/workbench", () => ({
   requestOpenTask,
+  useEngine: () => project,
   useCapability: (name: string, input?: { path?: string }) => {
     called.push({ name, input });
     return {
@@ -41,6 +43,7 @@ const old = { ...entry, id: "revision-previous", title: "以前的版本", path:
 const plugin = { id: "versioning", runtimeState: "active", desiredEnabled: true };
 const historyQueries = () => called.filter(({ name }) => name === "history.timeline");
 const onOpenHistory = vi.fn();
+const selectTab = vi.fn();
 const flush = vi.fn(async () => true);
 const navigate = vi.fn();
 const noop = () => undefined;
@@ -56,7 +59,7 @@ function view(path = first, open = true, tab: InspectorTab = "history" as Inspec
         {...{ active }}
         headings={[]}
         tab={tab}
-        onTab={noop}
+        onTab={selectTab}
         notePaths={[first, second]}
         readOnly
         flush={flush}
@@ -71,10 +74,19 @@ function view(path = first, open = true, tab: InspectorTab = "history" as Inspec
 }
 beforeEach(() => {
   query.clear();
+  project.call.mockReset().mockResolvedValue({
+    kind: "document-commits",
+    state: "not-repository",
+    head: null,
+    entries: [],
+    next: null,
+    boundary: "complete",
+  });
   called.length = 0;
   retry.mockClear();
   requestOpenTask.mockClear();
   onOpenHistory.mockClear();
+  selectTab.mockClear();
   navigate.mockClear();
   flush.mockClear();
   query.set("plugins.list", ok([plugin]));
@@ -107,8 +119,13 @@ test("Notes 只在当前文档历史分区打开时读取版本元数据，查�
   expect(historyQueries().length).toBeGreaterThan(0);
   expect(historyQueries().every(({ input }) => JSON.stringify(input) === JSON.stringify({ path: first }))).toBe(true);
   expect(timeline.textContent).toContain("HUHU 保存版本");
-  expect(timeline.textContent).toContain("项目 Git 历史请在全局版本历史中查看");
+  expect(timeline.textContent).toContain("项目 Git 提交与 HUHU 保存版本分开显示");
   expect(timeline.textContent).toContain("历史路径：目录/改名前.md");
+  expect(project.call).toHaveBeenCalledWith(
+    "git.history",
+    { request: { kind: "document-commits", path: first, limit: 25 } },
+    { signal: expect.any(AbortSignal) },
+  );
   expect(screen.getByRole("textbox", { name: "正文" })).toBe(editor);
   expect(document.activeElement).toBe(editor);
   expect([editor.selectionStart, editor.selectionEnd, editor.value]).toEqual([2, 6, "尚未保存的用户草稿"]);
@@ -116,7 +133,10 @@ test("Notes 只在当前文档历史分区打开时读取版本元数据，查�
   expect(onOpenHistory).toHaveBeenCalledExactlyOnceWith(old.id);
   fireEvent.click(within(timeline).getByRole("button", { name: "刷新保存版本" }));
   expect(retry).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByRole("button", { name: "版本历史" }));
+  fireEvent.click(screen.getByRole("button", { name: "版本历史", exact: true }));
+  expect(selectTab).toHaveBeenCalledExactlyOnceWith("history");
+  expect(onOpenHistory).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "在全局查看此文件或恢复", exact: true }));
   expect(onOpenHistory).toHaveBeenLastCalledWith();
   expect(flush).not.toHaveBeenCalled();
   expect(navigate).not.toHaveBeenCalled();

@@ -3,6 +3,10 @@ import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Button, useCrossfadePaneActive } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { History } from "lucide-react";
+import { NoteProjectTimeline } from "./NoteProjectTimeline.js";
+import { Fragment, useState } from "react";
+import type { DocumentSession } from "./documents/DocumentSession.js";
+import { NoteTimelineCompare, type NoteVersionSelection } from "./NoteTimelineCompare.js";
 
 interface Entry {
   id: string;
@@ -12,7 +16,11 @@ interface Entry {
   path: string;
 }
 
-type TimelineProps = { path: string; onOpenHistory?: ((entryId?: string) => void) | undefined };
+type TimelineProps = {
+  path: string;
+  getHistoryBuffer?: (() => DocumentSession | undefined) | undefined;
+  onOpenHistory?: ((entryId?: string) => void) | undefined;
+};
 const sourceLabels: Record<string, string> = {
   edit: "编辑",
   restore: "恢复",
@@ -27,13 +35,12 @@ export function NoteSavedTimeline({ open, ...props }: TimelineProps & { open: bo
   return open && active ? <TimelineStatus {...props} /> : null;
 }
 
-function TimelineStatus({ path, onOpenHistory }: TimelineProps) {
+function TimelineStatus({ path, onOpenHistory, getHistoryBuffer }: TimelineProps) {
   const plugins = useCapability<PluginStatus[]>("plugins.list");
   const plugin = plugins.data?.find((item) => item.id === "versioning");
   return (
     <section className="notes-inspector-detail" data-testid="note-saved-timeline">
-      <h4>HUHU 保存版本</h4>
-      <p className="small muted">此处只显示已保存版本。项目 Git 历史请在全局版本历史中查看。</p>
+      <p className="small muted">项目 Git 提交与 HUHU 保存版本分开显示。选择记录，在原文稿旁比较，不会保存当前编辑。</p>
       {plugins.isError ? (
         <>
           <p role="alert">无法确认版本历史是否可用。</p>
@@ -50,13 +57,19 @@ function TimelineStatus({ path, onOpenHistory }: TimelineProps) {
       ) : plugin.runtimeState !== "active" ? (
         <p role="status">版本历史插件暂不可用。</p>
       ) : (
-        <SavedVersions key={path} path={path} onOpenHistory={onOpenHistory} />
+        <>
+          <NoteProjectTimeline key={"project:" + path} path={path} getHistoryBuffer={getHistoryBuffer} />
+          <h4>HUHU 保存版本</h4>
+          <SavedVersions key={path} path={path} getHistoryBuffer={getHistoryBuffer} onOpenHistory={onOpenHistory} />
+        </>
       )}
     </section>
   );
 }
 
-function SavedVersions({ path, onOpenHistory }: TimelineProps) {
+function SavedVersions({ path, onOpenHistory, getHistoryBuffer }: TimelineProps) {
+  const [chosen, choose] = useState<{ version: NoteVersionSelection; session: DocumentSession } | null>(null);
+  const [notice, setNotice] = useState("");
   const timeline = useCapability<Entry[]>("history.timeline", { path });
   const settings = useCapability<Settings>("settings.get");
   const zone = settings.isError || settings.isFetching ? null : settings.data?.dateTime?.zone;
@@ -82,26 +95,57 @@ function SavedVersions({ path, onOpenHistory }: TimelineProps) {
         const title = entry.title || at;
         const source = sourceLabels[entry.source] ?? entry.source;
         return (
-          <Button
-            key={entry.id}
-            type="button"
-            variant="ghost"
-            layout="history"
-            icon={History}
-            data-testid="note-saved-version"
-            disabled={!onOpenHistory}
-            aria-label={"在全局查看保存版本 " + title + " " + source + " " + entry.id.slice(0, 8)}
-            onClick={() => onOpenHistory?.(entry.id)}
-          >
-            <strong title={title}>{title}</strong>
-            <small>
-              {entry.title ? at + " · " : ""}
-              {source}
-            </small>
-            {entry.path !== path ? <small title={entry.path}>历史路径：{entry.path}</small> : null}
-          </Button>
+          <Fragment key={entry.id}>
+            {getHistoryBuffer && (
+              <Button
+                type="button"
+                variant="ghost"
+                layout="history"
+                icon={History}
+                aria-label={"原位比较保存版本 " + title + " " + source}
+                onClick={() => {
+                  const session = getHistoryBuffer();
+                  if (!session || session.id.path !== path || !session.getComparisonSnapshot()) {
+                    setNotice("当前文稿暂不可比较，请结束输入或等待文稿就绪。");
+                    return;
+                  }
+                  setNotice("");
+                  choose({ version: { kind: "saved", id: entry.id, label: title + " · " + source }, session });
+                }}
+              >
+                {title} · 与当前文稿比较
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              layout="history"
+              icon={History}
+              data-testid="note-saved-version"
+              disabled={!onOpenHistory}
+              aria-label={"在全局查看保存版本 " + title + " " + source + " " + entry.id.slice(0, 8)}
+              onClick={() => onOpenHistory?.(entry.id)}
+            >
+              <strong title={title}>{title}</strong>
+              <small>
+                {entry.title ? at + " · " : ""}
+                {source}
+              </small>
+              {entry.path !== path ? <small title={entry.path}>历史路径：{entry.path}</small> : null}
+            </Button>
+          </Fragment>
         );
       })}
+      {notice && <p role="status">{notice}</p>}
+      {chosen && getHistoryBuffer?.() === chosen.session && entries.some((e) => e.id === chosen.version.id) && (
+        <NoteTimelineCompare
+          key={chosen.version.id}
+          path={path}
+          selection={chosen.version}
+          session={chosen.session}
+          onClose={() => choose(null)}
+        />
+      )}
     </>
   );
 }

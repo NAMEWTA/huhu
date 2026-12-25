@@ -104,6 +104,7 @@ function ReadonlyProperties({
 
 /** EditorPort + 大纲跳转 / 撤销重做。批注锚点不经由这里：富文本选区不会被换算成源码偏移（S4，D05）。 */
 export interface RichEditorPort extends EditorPort {
+  comparisonFocusTarget?(): HTMLElement | null;
   openFind?(): void;
   pickAttachment?(): void;
   getSourceSelection(): { quote: string; prefix: string; suffix: string; start?: number; end?: number } | null;
@@ -570,6 +571,13 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       get readOnly() {
         return isRead();
       },
+      comparisonFocusTarget() {
+        return mode === "read"
+          ? editorScope.current
+          : mode === "source"
+            ? (cm()?.contentDOM ?? null)
+            : (tip()?.view.dom ?? null);
+      },
       focus() {
         if (mode === "source") cm()?.focus();
         else tip()?.commands.focus();
@@ -717,6 +725,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       data-editor-link-shortcut={linkShortcut ? "" : undefined}
       ref={editorScope}
       data-mode={mode}
+      tabIndex={mode === "read" ? -1 : undefined}
       style={{
         height: "100%",
         minHeight: 0,

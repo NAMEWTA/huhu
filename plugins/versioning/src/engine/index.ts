@@ -24,6 +24,7 @@ import { AutoSync } from "./auto-sync.js";
 import { versioningTools as caps } from "./descriptors.js";
 import { FileHistory } from "./history.js";
 import type { ResolveManagedHistory } from "./managed-history.js";
+import { readSelectedNoteCheckpoint } from "./selected-note-checkpoint.js";
 import { PendingHistory } from "./pending-history.js";
 import { allowToolPath, assertToolPath, VaultGit, type RepositoryBaseline } from "./repo.js";
 import { GitRemoteCredentials, httpTarget, type GitAuthSummary, type GitCredentialHost } from "./remote-auth.js";
@@ -143,6 +144,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
   );
   api.defineCapability(
     bindCapability(caps.historyRead, async (c, i) => {
+      if (i.currentDocument) return readSelectedNoteCheckpoint(c, files.root, history, i.path, i.entryId);
       const rel = historyPath(c, i.path);
       if (!external(c)) return { text: await history.read({ id: i.entryId, path: rel }) };
       const entry = (await history.timeline(rel)).find(({ id }) => id === i.entryId);
@@ -243,7 +245,16 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       return git.log(i.limit, "HEAD", external(c));
     }),
   );
-  api.defineCapability(bindCapability(caps.gitHistory, (context, { request }) => git.history(request, context)));
+  api.defineCapability(
+    bindCapability(caps.gitHistory, (context, { request }) => {
+      if (request.kind === "document-commits" || request.kind === "document-file") {
+        if (!isWorkbenchCaller(context.caller) || context.delegatedBy)
+          throw errors.capabilityNotExposed(caps.gitHistory.name);
+        return git.documentVersion(request, context, history);
+      }
+      return git.history(request, context);
+    }),
+  );
   api.defineCapability(
     bindCapability(caps.gitDiff, async (c, i) => {
       let rel = i.path;

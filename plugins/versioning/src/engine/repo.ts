@@ -8,6 +8,10 @@ import {
   gitHistoryProjectScope,
   readGitHistory,
   type GitHistoryRequest,
+  type DocumentCommitsRequest,
+  type DocumentFileRequest,
+  type DocumentCommitsResponse,
+  type HistoryFileContent,
 } from "@huhu/contracts/git-history";
 import type { CapabilityContext } from "@huhu/kernel";
 import { errors, HuhuError } from "@huhu/contracts";
@@ -22,7 +26,9 @@ import {
   protectedKindOf,
   resolveInVault,
 } from "@huhu/vault";
-import { GitRunner, gitSignal } from "./git.js";
+import { readDocumentCommits } from "./document-commits.js";
+import type { FileHistory } from "./history.js";
+import { GitRunner, gitSignal, gitInstalled } from "./git.js";
 import {
   captureWorkbenchBaseline,
   readWorkbenchStable,
@@ -231,6 +237,89 @@ export class VaultGit {
       branch,
       files: files.filter(({ path, from }) => !isVaultLocalPath(path) && !(from && isVaultLocalPath(from))),
     };
+  }
+
+  /** The NoteInspector uses the existing project authority but never enumerates unrelated commits or changed files. */
+  async documentVersion(
+    request: DocumentCommitsRequest | DocumentFileRequest,
+    context: CapabilityContext,
+    history: FileHistory,
+  ): Promise<DocumentCommitsResponse | { kind: "document-file"; id: string; content: HistoryFileContent }> {
+    const { caller, subject, requestId, signal } = context;
+    const current = () => {
+      signal.throwIfAborted();
+      context.assertCapabilityCurrent?.();
+    };
+    const guard = () => context.currentKnowledge?.() ?? context.knowledge;
+    const canRead = (p: string) => {
+      current();
+      const now = guard();
+      return allowToolPath(p) && history.canReference(p) && (now ? now.allowPath(p, "evidence") : caller === "desktop");
+    };
+    current();
+    assertToolPath(this.root, request.path);
+    if (!canRead(request.path)) throw errors.notFound("此文档的项目历史不可读");
+    const available = await gitInstalled();
+    current();
+    if (!available || !this.isRepo()) {
+      if (request.kind === "document-file") throw errors.notFound("项目仓库不再可用");
+      return {
+        kind: "document-commits",
+        state: available ? "not-repository" : "git-unavailable",
+        head: null,
+        entries: [],
+        next: null,
+        boundary: "complete",
+      };
+    }
+    const git = (args: string[], input?: string) =>
+      this.git.run(args, {
+        signal,
+        env: gitHistoryEnvironment,
+        okCodes: [1, 128],
+        ...(input !== undefined && { input }),
+      });
+    const owner = {
+      pager: this.historyPager,
+      current: async () => {
+        current();
+        this.assertRepo();
+        const now = guard();
+        const scope = await gitHistoryProjectScope(git, [
+          "document",
+          caller,
+          subject ?? requestId,
+          this.root,
+          now?.policyStamp ?? null,
+          now?.deletionEpoch ?? null,
+        ]);
+        current();
+        return { scope, canContinue: !!subject };
+      },
+    };
+    if (request.kind === "document-commits") return readDocumentCommits(git, request, canRead, owner);
+    const listRequest: DocumentCommitsRequest = {
+      kind: "document-commits",
+      path: request.path,
+      limit: request.limit,
+      ...(request.cursor ? { cursor: request.cursor } : {}),
+    };
+    const locate = async () => {
+      const page = await readDocumentCommits(git, listRequest, canRead, owner, false);
+      const entry = page.entries.find((row) => row.id === request.id);
+      if (request.head !== page.head || !entry) throw errors.notFound("此文件的所选项目版本不再可读");
+      return entry;
+    };
+    const entry = await locate();
+    const selected = await readGitHistory(git, { kind: "file", id: entry.id, path: entry.path }, canRead, owner);
+    if (selected.kind !== "file" || selected.id !== entry.id || selected.path !== entry.path)
+      throw errors.notFound("此项目版本不再可读");
+    const final = await locate();
+    if (entry.path !== final.path || entry.oldPath !== final.oldPath) throw errors.notFound("此项目版本不再可读");
+    current();
+    if (selected.after.kind === "text" && !history.canRecord(entry.path, Buffer.from(selected.after.text)))
+      return { kind: "document-file", id: entry.id, content: { kind: "restricted" } };
+    return { kind: "document-file", id: entry.id, content: selected.after };
   }
 
   async history(request: GitHistoryRequest, context: CapabilityContext) {

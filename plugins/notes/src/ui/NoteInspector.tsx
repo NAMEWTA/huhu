@@ -13,6 +13,8 @@ import { requestOpenTask, useCapability } from "@huhu/workbench";
 import { ArrowUpRight, FileText, ListChecks, X } from "lucide-react";
 import { CommentsHost } from "./comments/CommentsHost.js";
 import { KnowledgeSources } from "./KnowledgeSources.js";
+import type { DocumentSession } from "./documents/DocumentSession.js";
+import { ComparisonFocus } from "./documents/comparison-focus.js";
 import { NoteSavedTimeline } from "./NoteSavedTimeline.js";
 import { n } from "./i18n.js";
 
@@ -34,6 +36,9 @@ export function NoteInspector({
   onOpen,
   onJump,
   onOpenHistory,
+  getHistoryBuffer,
+  getHistoryFocus,
+  historyGeneration = 0,
   onNavigate,
 }: {
   id: string;
@@ -53,6 +58,9 @@ export function NoteInspector({
   onOpen(path: string): void;
   onJump(line: number): void;
   onOpenHistory(entryId?: string): void;
+  getHistoryBuffer?: (() => DocumentSession | undefined) | undefined;
+  historyGeneration?: number;
+  getHistoryFocus?: (() => HTMLElement | null) | undefined;
   /** 跳到其他模块（关联任务 / 档案）。 */
   onNavigate?(module: string): void;
 }) {
@@ -81,7 +89,15 @@ export function NoteInspector({
           <InspectorLinks path={path} onOpen={onOpen} onNavigate={onNavigate} />
         ) : null
       ) : tab === "history" ? (
-        <NoteSavedTimeline open={open && active} path={path} onOpenHistory={onNavigate ? onOpenHistory : undefined} />
+        <ComparisonFocus.Provider value={getHistoryFocus}>
+          <NoteSavedTimeline
+            key={historyGeneration}
+            open={open && active}
+            path={path}
+            getHistoryBuffer={getHistoryBuffer}
+            onOpenHistory={onNavigate ? onOpenHistory : undefined}
+          />
+        </ComparisonFocus.Provider>
       ) : tab === "sources" ? (
         <KnowledgeSources key={path} path={path} writable={!readOnly} />
       ) : (
@@ -109,9 +125,12 @@ export function NoteInspector({
     >
       <header>
         <h3>{n.props.title}</h3>
-        {onNavigate && (
+        <Button variant="ghost" onClick={() => setTab("history")}>
+          版本历史
+        </Button>
+        {onNavigate && tab === "history" && (
           <Button variant="ghost" onClick={() => onOpenHistory()}>
-            版本历史
+            在全局查看此文件或恢复
           </Button>
         )}
         <IconButton icon={X} label="关闭文档详情" data-testid="note-inspector-close" onClick={onClose} />

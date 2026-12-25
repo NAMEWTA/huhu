@@ -251,6 +251,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     rememberIntent.run(draft ? memoryViewAssets : null, () => commitRememberDraft(draft));
   };
   const [rememberPending, setRememberPending] = useState(false);
+  const [historyGeneration, invalidateHistory] = useReducer((n: number) => n + 1, 0);
   const [rememberError, setRememberError] = useState("");
   const [memoryPanelVersion, resetMemoryPanel] = useReducer((value: number) => value + 1, 0);
   const [sourceLocation, setSourceLocation] = useState<{ path: string; quote: string }>();
@@ -264,6 +265,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   }, [active, engine]);
   useEngineEvents((event) => {
     if (event.type === "knowledge.policyChanged") {
+      invalidateHistory();
       setSearchRequest(undefined);
       setMemoryRef(undefined);
       documentSessions.revalidateBrowserAccess(vaultId);
@@ -272,6 +274,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           id === vaultId &&
           typeof name === "string" &&
           ([
+            "history.timeline",
+            "git.history",
             "knowledge.search",
             "knowledge.read",
             "knowledge.context.get",
@@ -1117,6 +1121,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         onTab={setInspectorTab}
         notePaths={(every.data ?? []).map((x) => x.path)}
         flush={flushForComments}
+        historyGeneration={historyGeneration}
+        getHistoryFocus={() => (inspectorActive ? (editorPort?.comparisonFocusTarget?.() ?? null) : null)}
+        getHistoryBuffer={() => documentSessions.get(vaultId, selected)}
         readOnly={vault.data?.readOnly !== false}
         onClose={closeInspector}
         onOpen={openLinked}

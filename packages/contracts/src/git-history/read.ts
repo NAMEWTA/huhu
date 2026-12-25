@@ -67,6 +67,43 @@ export const gitHistoryResponse = z.discriminatedUnion("kind", [
     comparisonError: z.string().optional(),
   }),
 ]);
+/** These requests are implemented only by the authenticated workbench Vault; SSH and ordinary graph callers keep their original contract. */
+const documentCommit = z.strictObject({
+  id: oid,
+  at: z.string(),
+  subject: z.string(),
+  path: gitHistoryPath,
+  oldPath: gitHistoryPath.nullable(),
+});
+export const documentCommitsRequest = z.strictObject({
+  kind: z.literal("document-commits"),
+  path: gitHistoryPath,
+  limit: z.int().min(1).max(50),
+  cursor: cursorId.optional(),
+});
+export const documentFileRequest = z.strictObject({
+  kind: z.literal("document-file"),
+  path: gitHistoryPath,
+  limit: z.int().min(1).max(50),
+  cursor: cursorId.optional(),
+  head: oid,
+  id: oid,
+});
+export const documentCommitsResponse = z.strictObject({
+  kind: z.literal("document-commits"),
+  state: z.enum(["not-repository", "git-unavailable", "unborn", "ready"]),
+  head: oid.nullable(),
+  entries: z.array(documentCommit).max(50),
+  next: cursorId.nullable(),
+  boundary: z.enum(["more", "complete", "limited"]),
+});
+export const documentFileResponse = z.strictObject({ kind: z.literal("document-file"), id: oid, content });
+export const vaultHistoryRequest = z.union([gitHistoryRequest, documentCommitsRequest, documentFileRequest]);
+export const vaultHistoryResponse = z.union([gitHistoryResponse, documentCommitsResponse, documentFileResponse]);
+export type DocumentCommit = z.infer<typeof documentCommit>;
+export type DocumentCommitsRequest = z.infer<typeof documentCommitsRequest>;
+export type DocumentFileRequest = z.infer<typeof documentFileRequest>;
+export type DocumentCommitsResponse = z.infer<typeof documentCommitsResponse>;
 export type GitHistoryRequest = z.infer<typeof gitHistoryRequest>;
 export type GitHistoryResponse = z.infer<typeof gitHistoryResponse>;
 export type HistoryCommit = z.infer<typeof commit>;
