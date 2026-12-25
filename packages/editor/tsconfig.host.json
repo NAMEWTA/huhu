@@ -5,6 +5,7 @@
     "src/host/**/*",
     "test/core-routes.test.ts",
     "test/compact-agent-highlight.test.tsx",
+    "test/compact-link-navigation.test.tsx",
     "test/page-list-indexes.test.tsx",
     "test/compact-clipboard-state.test.ts",
     "test/host-feedback.test.tsx",
