@@ -791,6 +791,10 @@ test("记忆快速筛选只发最后一个已停顿词，等待时旧行与旧�
     expect(searchInputs().filter((v) => v.query !== "*")).toEqual([]);
     await tickFilter(400);
     expect(searchInputs().filter((v) => v.query !== "*")).toEqual([{ view: "memory", limit: 20, query: "新目标" }]);
+    // The query observer schedules its settled notification on the current fake clock.
+    // Deliver it before restoring real timers, which would discard that pending callback.
+    await tickFilter(1);
+    expect(rowOf("新目标")).toBeTruthy();
   } finally {
     vi.useRealTimers();
   }
