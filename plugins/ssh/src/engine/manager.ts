@@ -1,4 +1,5 @@
-import { appendFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
+import { readAuditTail } from "./audit-tail.js";
 import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import { HuhuError, errors, newId, type EventPayload, type EventType } from "@huhu/contracts";
@@ -246,40 +247,39 @@ export class SshManager {
     }
   }
 
-  auditList(hostId?: string, limit = 200): AuditEntry[] {
-    return this.readAudit<AuditEntry>(this.d.auditDir, (entry) => !hostId || entry.hostId === hostId, limit);
+  auditList(hostId?: string, limit = 200, signal?: AbortSignal): Promise<AuditEntry[]> {
+    return readAuditTail<AuditEntry>(this.auditMonth(this.d.auditDir), limit, (entry) => !hostId || entry.hostId === hostId, signal);
   }
 
-  externalAuditList(
+  async externalAuditList(
     owner: string,
-    routes: ReadonlyMap<string, { routeRevision: string }>,
+    initialRoutes: ReadonlyMap<string, { routeRevision: string }>,
     hostId: string | undefined,
     limit: number,
-  ): AuditEntry[] {
+    currentRoutes: () => ReadonlyMap<string, { routeRevision: string }>,
+    signal: AbortSignal,
+  ): Promise<AuditEntry[]> {
     const journal = this.d.externalAudit;
     if (!journal) return [];
     const ownerId = auditOwner(journal.vaultInstance, owner);
-    return this.readAudit<ExternalAudit>(
-      journal.directory,
-      (entry) => {
-        if ((hostId !== undefined && entry.hostId !== hostId) || entry.owner !== ownerId) return false;
-        const route = routes.get(entry.hostId);
-        return route !== undefined && route.routeRevision === entry.routeRevision;
-      },
-      limit,
-    ).map(({ at, action, result, hostId }) => ({ at, action, result, hostId, detail: "" }));
+    const allowed = (entry: ExternalAudit, routes: ReadonlyMap<string, { routeRevision: string }>) => {
+      if ((hostId !== undefined && entry.hostId !== hostId) || entry.owner !== ownerId) return false;
+      const route = routes.get(entry.hostId);
+      return route !== undefined && route.routeRevision === entry.routeRevision;
+    };
+    const entries = await readAuditTail<ExternalAudit>(
+      this.auditMonth(journal.directory), limit, (entry) => allowed(entry, initialRoutes), signal,
+    );
+    // This read now yields. A route/credential authority lost during I/O must
+    // not reveal a row selected under the earlier, more permissive snapshot.
+    signal.throwIfAborted();
+    const finalRoutes = currentRoutes();
+    return entries.filter((entry) => allowed(entry, finalRoutes))
+      .map(({ at, action, result, hostId }) => ({ at, action, result, hostId, detail: "" }));
   }
 
-  private readAudit<T extends AuditEntry>(directory: string, matches: (entry: T) => boolean, limit: number): T[] {
-    const month = path.join(directory, `${this.d.now().toISOString().slice(0, 7)}.ndjson`);
-    if (!existsSync(month)) return []; // 目录在、当月文件还没有
-    return readFileSync(month, "utf8")
-      .split("\n")
-      .filter(Boolean)
-      .map((l) => JSON.parse(l) as T)
-      .filter(matches)
-      .slice(-limit)
-      .reverse();
+  private auditMonth(directory: string): string {
+    return path.join(directory, `${this.d.now().toISOString().slice(0, 7)}.ndjson`);
   }
 
   isConnected(hostId: string): boolean {

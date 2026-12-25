@@ -1234,12 +1234,25 @@ export function apply(
     }),
   );
   api.defineCapability(
-    bindCapability(sshCapabilityDescriptors.auditList, (context, { hostId, limit }) => {
-      if (isWorkbenchCaller(context.caller)) return manager.auditList(hostId, limit);
+    bindCapability(sshCapabilityDescriptors.auditList, async (context, { hostId, limit }) => {
+      const assertCurrent = () => {
+        context.signal.throwIfAborted();
+        context.assertCapabilityCurrent?.();
+      };
+      assertCurrent();
+      if (isWorkbenchCaller(context.caller)) {
+        const rows = await manager.auditList(hostId, limit, context.signal);
+        assertCurrent();
+        return rows;
+      }
       const owner = externalSshOwner(context);
-      const routes = visibleSshRoutes(api.vault.files, context);
-      if (hostId !== undefined && !routes.has(hostId)) throw errors.permissionDenied("SSH 主机授权");
-      return manager.externalAuditList(owner, routes, hostId, limit);
+      const allowedRoutes = () => {
+        assertCurrent();
+        const routes = visibleSshRoutes(api.vault.files, context);
+        if (hostId !== undefined && !routes.has(hostId)) throw errors.permissionDenied("SSH 主机授权");
+        return routes;
+      };
+      return manager.externalAuditList(owner, allowedRoutes(), hostId, limit, allowedRoutes, context.signal);
     }),
   );
   api.defineCapability(

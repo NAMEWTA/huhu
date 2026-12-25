@@ -228,7 +228,7 @@ test("草稿测试区分待核对、成功、待认证和拒绝，不写入信�
   expect(await hosts.list()).toEqual([]);
   expect(manager.connectionStatuses()).toEqual([]);
   expect(manager.listShells()).toEqual([]);
-  expect(manager.auditList()).toEqual([]);
+  expect(await manager.auditList()).toEqual([]);
   await expect.poll(() => server.closed()).toBe(4);
 });
 
