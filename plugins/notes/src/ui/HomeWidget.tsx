@@ -1,3 +1,4 @@
+import "./home-widget.css";
 import { ContentButton } from "@huhu/ui/controls";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Button, EmptyState } from "@huhu/ui";
