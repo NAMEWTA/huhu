@@ -1,0 +1,126 @@
+[
+  {
+    "runNumber": 480,
+    "runId": 51718075417,
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51718075417",
+    "artifactId": 17821922423,
+    "bytes": 220772,
+    "sha256": "83a1da572ee8bdfbf18f2f5d83f596d84b894c918fcea8683763d9d602c6c20c",
+    "qa": "b5ead98d16a348984aca5d5f1cedd6aea4035ef5",
+    "product": "029940048cdac01cc6481e63e2a9ef9da978e7d0",
+    "officialConclusion": "failure",
+    "keptSyntheticScreenshots": [
+      {
+        "file": "B2-07-15-web-morning-idle.png",
+        "bytes": 85991,
+        "width": 320,
+        "height": 276,
+        "sha256": "6a30b7834a03d38b806893fe74ed0269ccbf46471cfc07664c4f38eeae823259"
+      },
+      {
+        "file": "B2-13-30-web-day-drag.png",
+        "bytes": 88804,
+        "width": 320,
+        "height": 276,
+        "sha256": "d8b50bb4c7beda29d00aa7ffc6d49dbb4b76d214ea51b91c8dd10c3b585ab00b"
+      }
+    ],
+    "nativeFirstError": "B13-native-26-open-reminders"
+  },
+  {
+    "runNumber": 481,
+    "runId": 51719094206,
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51719094206",
+    "artifactId": 17822018043,
+    "bytes": 38553,
+    "sha256": "943a1d2f8b90d7a4401d4285c96e3e9f608582b20bbf8d809997418411deb4ce",
+    "qa": "5db9548ca4a377d83238cdb9e1d96d0004f10632",
+    "product": "f7d9fd95a88d07b29976e79dd7fbd06c1000259e",
+    "officialConclusion": "failure",
+    "wbase": {
+      "counts": {
+        "ok": 11,
+        "failed": 0,
+        "timeout": 0,
+        "skipped": 0
+      },
+      "seen": 2000,
+      "indexVerified": 2000,
+      "duplicates": 0,
+      "missing": 0,
+      "inputSha256": "bceef959af1776977b9f474502b5cd2eeee9fcde2f0361349621678a6018ba2e",
+      "seedDiskSha256": "72e68a58b99ee567d36b822939a6c1708922e6ca1705995b4a9297360560e5a9",
+      "burstDiskSha256": "1f31acfaf33fc97998b292adfe4b520d34bab238e922beb70c6dd8248602cdc1",
+      "workerPeakBytes": 623276032,
+      "writerMs": 38.939122999999995,
+      "firstEventMs": 789.7507889999997,
+      "allEventsMs": 799.4564859999991,
+      "searchableMs": 834.2565649999997,
+      "intervalMs": {
+        "n": 32,
+        "min": 19.35822399999961,
+        "p50": 20.094231999999465,
+        "p95": 25.75248399999964,
+        "max": 192.0938159999996
+      },
+      "lagMs": {
+        "n": 32,
+        "min": 0,
+        "p50": 0.09423199999946519,
+        "p95": 5.75248399999964,
+        "max": 172.0938159999996
+      },
+      "configuration": "original driver unchanged; no explicit versioning selection or instrumentation"
+    },
+    "wdiag": {
+      "counts": {
+        "ok": 11,
+        "failed": 0,
+        "timeout": 0,
+        "skipped": 0
+      },
+      "seen": 2000,
+      "indexVerified": 2000,
+      "duplicates": 0,
+      "missing": 0,
+      "inputSha256": "bceef959af1776977b9f474502b5cd2eeee9fcde2f0361349621678a6018ba2e",
+      "seedDiskSha256": "72e68a58b99ee567d36b822939a6c1708922e6ca1705995b4a9297360560e5a9",
+      "burstDiskSha256": "1f31acfaf33fc97998b292adfe4b520d34bab238e922beb70c6dd8248602cdc1",
+      "workerPeakBytes": 625561600,
+      "writerMs": 37.658856,
+      "firstEventMs": 790.5176799999999,
+      "allEventsMs": 2561.0412130000004,
+      "searchableMs": 2596.500113,
+      "intervalMs": {
+        "n": 32,
+        "min": 19.215425000000323,
+        "p50": 20.136626000000433,
+        "p95": 27.669262000000344,
+        "max": 1951.9269530000001
+      },
+      "lagMs": {
+        "n": 32,
+        "min": 0,
+        "p50": 0.13662600000043312,
+        "p95": 7.669262000000344,
+        "max": 1931.9269530000001
+      },
+      "configuration": "separately opted into versioning before timed watch; not original default configuration"
+    },
+    "durableBytesVerified": true,
+    "samePerformanceConfiguration": false
+  },
+  {
+    "runNumber": 482,
+    "runId": 51719534237,
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51719534237",
+    "artifactId": 17822763186,
+    "bytes": 6220,
+    "sha256": "4b53ec5584681d88d83f2644d277c291b057152c9391221508269757716b9f84",
+    "qa": "29c02123d3cc771a68bc584a9c791b8e5edcaff2",
+    "product": "f7d9fd95a88d07b29976e79dd7fbd06c1000259e",
+    "officialConclusion": "failure",
+    "measuredPhysicalSamples": 0,
+    "reason": "resource-safe command wrapper still expected the previous branch; stopped before product creation"
+  }
+]

@@ -4,6 +4,9 @@ Windows #456 和 Linux #463–465 的[正式原件与范围](evidence/windows-45
 
 ## 当前接续点
 
+[Linux #480–482 原件](evidence/linux-480-482/README.md)：B13 已出2/6张图，原默认2k监听最大超额172.094ms且无丢失，另一物理探针在产生任何样本前停止。不是最终验收。
+
+
 [Linux #478–479：真实入口预算与历史仪器](evidence/linux-478-479/README.md)。四种入口均实测而 CSS 未达标；两种200笔记仪器真实保存，但都无合格基线。另有两组 Mac Node 24 局部证据，非同 SHA 最终验收。
 
 
