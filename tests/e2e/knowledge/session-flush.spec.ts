@@ -170,6 +170,28 @@ async function checkManualSaveReceipt(saveWhileFirstInFlight: boolean): Promise<
 test("C06 手动保存回执在途时继续输入，下一次点击才写入新内容", () => checkManualSaveReceipt(false));
 test("C06 两次手动保存重叠时，各自只写入触发时的正文", () => checkManualSaveReceipt(true));
 
+async function evictCleanNotes(page: Page): Promise<void> {
+  await test.step("保留笔记标签，逐出四槽中干净的知识库页面", async () => {
+    const notes = page.getByTestId("notes-module");
+    const pane = page.locator('.shell-page-surface > [data-pane="notes"]');
+    const notesTab = page.getByTestId("workbench-tabs").locator('[data-strip-tab="notes"]');
+    await expect(pane).toHaveAttribute("data-layer", "active");
+    await expect(notesTab).toHaveAttribute("aria-selected", "true");
+    // 切走一次只会隐藏知识库；四个不同的内置非终端页面才会让其编辑面真正卸载。
+    for (const id of ["gateway", "plugins", "health", "settings"]) {
+      await page.getByTestId(`rail-module-${id}`).click();
+      await expect(page.locator(`.shell-page-surface > [data-pane="${id}"]`)).toHaveAttribute("data-layer", "active");
+      if (id === "gateway" || id === "health") {
+        await expect(pane).toHaveAttribute("inert", "");
+        await expect(notes).toHaveCount(1);
+      }
+    }
+    await expect(pane).toHaveCount(0);
+    await expect(notes).toHaveCount(0);
+    await expect(notesTab).toHaveAttribute("aria-selected", "false");
+  });
+}
+
 function holdParkedNoteRead(page: Page, diskText: string) {
   return page.evaluateHandle(
     ({ notePath, diskText }) => {
@@ -233,8 +255,7 @@ test("C06 停放恢复读盘在途时保留富文本组合输入，条件保存�
     await manualSave(page);
     await openNote(page);
     const { version } = await call<{ version: string }>(page, "notes.read", { path: name });
-    await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
-    await expect(page.getByTestId("notes-module")).toHaveCount(0);
+    await evictCleanNotes(page);
     await call(page, "notes.save", { path: name, text: diskText, expectedVersion: version });
     expect(readFileSync(file, "utf8")).toBe(diskText);
 
@@ -318,8 +339,7 @@ test("C06 停放恢复读盘遇到组合输入时，磁盘回退也只自动保�
     await setAutosave(page, true);
     await openNote(page);
     const { version } = await call<{ version: string }>(page, "notes.read", { path: name });
-    await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
-    await expect(page.getByTestId("notes-module")).toHaveCount(0);
+    await evictCleanNotes(page);
     holdEvents = true;
     await call(page, "notes.save", { path: name, text: diskText, expectedVersion: version });
     expect(readFileSync(file, "utf8")).toBe(diskText);
