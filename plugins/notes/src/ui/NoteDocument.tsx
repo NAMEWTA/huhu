@@ -30,6 +30,7 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -116,6 +117,8 @@ export function NoteDocument(props: NoteDocumentProps) {
   const { session, snap } = useDocumentSession(path, ed?.autosave !== false);
   const text: string | null = snap.loaded ? snap.text : null;
   const state: SaveState = snap.state === "error" ? "dirty" : snap.state;
+  const committedState = snap.preeditOnly ? "saved" : state;
+  const saveStatusId = useId();
   const draft = snap.draft;
   const flushError = snap.flushError;
   const encodingUnsupported = flushError === unsupportedEncoding;
@@ -323,7 +326,7 @@ export function NoteDocument(props: NoteDocumentProps) {
   const onChange = (next: string, equivalentMarkdown: MarkdownEquivalence) => {
     if (readOnly || !session || next === session.currentText()) return;
     editedText.current = next;
-    session.setText(next, mode === "source" ? "source" : "editor", equivalentMarkdown);
+    session.setText(next, mode === "source" ? "source" : "editor", equivalentMarkdown, editor.current ?? undefined);
     if (textTimer.current) clearTimeout(textTimer.current);
     textTimer.current = setTimeout(() => onText(next), 300);
   };
@@ -594,12 +597,24 @@ export function NoteDocument(props: NoteDocumentProps) {
           className={`notes-save-dot ${controlMotion.highlight}`}
           data-save-state={flushError || snap.writeUnconfirmed ? "conflict" : state}
         />
-        <span role="status" data-testid="save-state">
-          {snap.writeUnconfirmed
-            ? n.status.unknown
-            : flushError && state === "dirty"
-              ? n.status.error
-              : n.status[state]}
+        <span role="group" aria-label={n.status.group} data-testid="note-save-status-group">
+          {snap.preeditOnly && <span id={`${saveStatusId}-committed`}>{n.status.confirmedPrefix}</span>}
+          <span
+            role="status"
+            data-testid="save-state"
+            aria-labelledby={snap.preeditOnly ? `${saveStatusId}-committed` : undefined}
+            aria-describedby={snap.preeditOnly ? `${saveStatusId}-pending` : undefined}
+          >
+            {snap.writeUnconfirmed
+              ? n.status.unknown
+              : flushError && state === "dirty"
+                ? n.status.error
+                : n.status[committedState]}
+          </span>
+          {snap.preeditOnly && "；"}
+          <span role="status" data-testid="note-preedit-pending" id={`${saveStatusId}-pending`}>
+            {snap.preeditOnly ? n.status.preeditPending : ""}
+          </span>
         </span>
         <span>{n.words(stats.chars)}</span>
         <span>{n.lines(stats.lines)}</span>

@@ -72,6 +72,7 @@ const EMPTY: SessionSnapshot = {
   format: { bom: false, eol: "none", finalNewline: false },
   hasUnsaved: false,
   writeUnconfirmed: false,
+  preeditOnly: false,
 };
 const noopSubscribe = () => () => undefined;
 

@@ -285,6 +285,18 @@ test("C06 停放恢复读盘在途时保留富文本组合输入，条件保存�
           )
           .toContain(preedit);
         await expect(state).toHaveText("已保存");
+        await expect(state).toBeVisible();
+        await expect(state).toHaveAttribute("role", "status");
+        await expect(state).toHaveAccessibleName("上次确认正文：");
+        await expect(state).toHaveAccessibleDescription("输入法候选未提交，当前缓冲未保存");
+        const group = page.getByTestId("note-save-status-group");
+        await expect(group).toHaveRole("group");
+        await expect(group).toHaveText("上次确认正文：已保存；输入法候选未提交，当前缓冲未保存");
+        await expect(group.getByTestId("note-preedit-pending")).toBeVisible();
+        await expect(group.getByTestId("note-preedit-pending")).toHaveText("输入法候选未提交，当前缓冲未保存");
+        await expect(page.locator(".notes-save-dot")).toHaveAttribute("data-save-state", "dirty");
+        expect((await gate.evaluate((gate) => gate.snapshot())).writes).toEqual([]);
+        expect(readFileSync(file, "utf8")).toBe(diskText);
         await gate.evaluate((gate) => gate.release());
         await expect(editor).toContainText(`初始正文${preedit}`);
         await cdp.send("Input.insertText", { text: committed });
@@ -294,6 +306,7 @@ test("C06 停放恢复读盘在途时保留富文本组合输入，条件保存�
 
       await expect(editor).toContainText(`初始正文${committed}`);
       await expect(editor).not.toContainText(preedit);
+      await expect(page.getByTestId("note-preedit-pending")).toBeEmpty();
       await expect(state).toHaveText(/未保存修改|文件已被外部修改/);
       if ((await state.textContent()) === "未保存修改") await page.getByTestId("note-save").click();
       await expect(state).toHaveText("文件已被外部修改");
@@ -369,6 +382,18 @@ test("C06 停放恢复读盘遇到组合输入时，磁盘回退也只自动保�
           )
           .toContain(preedit);
         await expect(state).toHaveText("已保存");
+        await expect(state).toBeVisible();
+        await expect(state).toHaveAttribute("role", "status");
+        await expect(state).toHaveAccessibleName("上次确认正文：");
+        await expect(state).toHaveAccessibleDescription("输入法候选未提交，当前缓冲未保存");
+        const group = page.getByTestId("note-save-status-group");
+        await expect(group).toHaveRole("group");
+        await expect(group).toHaveText("上次确认正文：已保存；输入法候选未提交，当前缓冲未保存");
+        await expect(group.getByTestId("note-preedit-pending")).toBeVisible();
+        await expect(group.getByTestId("note-preedit-pending")).toHaveText("输入法候选未提交，当前缓冲未保存");
+        await expect(page.locator(".notes-save-dot")).toHaveAttribute("data-save-state", "dirty");
+        expect((await gate.evaluate((gate) => gate.snapshot())).writes).toEqual([]);
+        expect(readFileSync(file, "utf8")).toBe(diskText);
         writeFileSync(file, original);
         await gate.evaluate((gate) => gate.release());
         // 交付已过时的回执后，让 800 ms 自动保存窗口完整经过。
@@ -383,6 +408,7 @@ test("C06 停放恢复读盘遇到组合输入时，磁盘回退也只自动保�
 
       await expect(editor).toContainText(`初始正文${committed}`);
       await expect(editor).not.toContainText(preedit);
+      await expect(page.getByTestId("note-preedit-pending")).toBeEmpty();
       await expect.poll(async () => (await requests()).reads).toBeGreaterThan(1);
       await expect.poll(() => readFileSync(file, "utf8")).toBe(finalText);
       await expect(state).toHaveText("已保存");

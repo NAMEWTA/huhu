@@ -25,6 +25,7 @@ export interface RichEditorPort extends EditorPort {
   canRedo(): boolean;
   /** 组合开始至最终文本交付期间为 true。 */
   isComposing(): boolean;
+  onCompositionStarted(listener: () => void): () => void;
   onCompositionSettled(listener: () => void): () => void;
 }
 
