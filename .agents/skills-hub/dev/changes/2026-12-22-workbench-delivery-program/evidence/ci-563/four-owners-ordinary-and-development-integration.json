@@ -1,0 +1,947 @@
+{
+  "scope": "Actual scoped source confirmation, not the ordinary main workflow, same-SHA ticket signoff or A24.",
+  "run": "https://github.com/NAMEWTA/huhu/actions/runs/51823119231",
+  "artifact": {
+    "id": 17862954549,
+    "bytes": 148976,
+    "crcEntries": 99,
+    "sha256": "6656d286acab7520a8c74200fbaecdca3f266cd9a7ab77a7d8925448e5105b58"
+  },
+  "source": "9b1a4119737212362cedbeb3165f8ebc5565af3a",
+  "candidate": "23ef92c2bf352a41d293618ef0d5dbb3cbcecef1",
+  "revalidated": {
+    "overall": "official historical #557 old custody and this-run new-only four-owner exact ordinary scopes/format/quality verified; no native or final acceptance",
+    "all35Stages": [
+      {
+        "stage": "check-reporter",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "check-controller",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "check-controls",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "check-format-proof",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "controls",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "create-product",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "pnpm-version",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "pnpm-store",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "frozen-install",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "vitest-version",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "format-source-proof",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "vendor-types",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "new-history-pager",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "new-history-engine",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "new-document-commits",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "new-commit-graph",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "new-knowledge-jobs",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "new-knowledge-catalog",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "new-ledger-motion",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "new-ledger-deletion",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "new-ledger-connection",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "new-financial-notes",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "new-financial-note-boundary",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "new-safe-personal",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "new-safe-structure",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "new-keepalive-business",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "format",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "lint",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "types-packages-contracts",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "types-plugins-versioning",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "types-packages-ui",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "types-plugins-notes",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "types-plugins-ledger",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "types-plugins-safe",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      },
+      {
+        "stage": "types-packages-workbench-app",
+        "status": "passed",
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "drained": true
+      }
+    ],
+    "currentPartitions": {
+      "history": {
+        "new": {
+          "registeredExpected": 12,
+          "stages": [
+            {
+              "key": "history-pager",
+              "status": "passed",
+              "counts": {
+                "total": 2,
+                "passed": 2,
+                "failed": 0,
+                "skippedOrOther": 0
+              },
+              "exactInventory": true,
+              "zeroUnhandled": true
+            },
+            {
+              "key": "history-engine",
+              "status": "passed",
+              "counts": {
+                "total": 3,
+                "passed": 3,
+                "failed": 0,
+                "skippedOrOther": 0
+              },
+              "exactInventory": true,
+              "zeroUnhandled": true
+            },
+            {
+              "key": "document-commits",
+              "status": "passed",
+              "counts": {
+                "total": 2,
+                "passed": 2,
+                "failed": 0,
+                "skippedOrOther": 0
+              },
+              "exactInventory": true,
+              "zeroUnhandled": true
+            },
+            {
+              "key": "commit-graph",
+              "status": "passed",
+              "counts": {
+                "total": 5,
+                "passed": 5,
+                "failed": 0,
+                "skippedOrOther": 0
+              },
+              "exactInventory": true,
+              "zeroUnhandled": true
+            }
+          ]
+        }
+      },
+      "knowledge": {
+        "new": {
+          "registeredExpected": 5,
+          "stages": [
+            {
+              "key": "knowledge-jobs",
+              "status": "passed",
+              "counts": {
+                "total": 3,
+                "passed": 3,
+                "failed": 0,
+                "skippedOrOther": 0
+              },
+              "exactInventory": true,
+              "zeroUnhandled": true
+            },
+            {
+              "key": "knowledge-catalog",
+              "status": "passed",
+              "counts": {
+                "total": 2,
+                "passed": 2,
+                "failed": 0,
+                "skippedOrOther": 0
+              },
+              "exactInventory": true,
+              "zeroUnhandled": true
+            }
+          ]
+        }
+      },
+      "ledger": {
+        "new": {
+          "registeredExpected": 117,
+          "stages": [
+            {
+              "key": "ledger-motion",
+              "status": "passed",
+              "counts": {
+                "total": 26,
+                "passed": 26,
+                "failed": 0,
+                "skippedOrOther": 0
+              },
+              "exactInventory": true,
+              "zeroUnhandled": true
+            },
+            {
+              "key": "ledger-deletion",
+              "status": "passed",
+              "counts": {
+                "total": 57,
+                "passed": 57,
+                "failed": 0,
+                "skippedOrOther": 0
+              },
+              "exactInventory": true,
+              "zeroUnhandled": true
+            },
+            {
+              "key": "ledger-connection",
+              "status": "passed",
+              "counts": {
+                "total": 15,
+                "passed": 15,
+                "failed": 0,
+                "skippedOrOther": 0
+              },
+              "exactInventory": true,
+              "zeroUnhandled": true
+            },
+            {
+              "key": "financial-notes",
+              "status": "passed",
+              "counts": {
+                "total": 11,
+                "passed": 11,
+                "failed": 0,
+                "skippedOrOther": 0
+              },
+              "exactInventory": true,
+              "zeroUnhandled": true
+            },
+            {
+              "key": "financial-note-boundary",
+              "status": "passed",
+              "counts": {
+                "total": 8,
+                "passed": 8,
+                "failed": 0,
+                "skippedOrOther": 0
+              },
+              "exactInventory": true,
+              "zeroUnhandled": true
+            }
+          ]
+        }
+      },
+      "safe": {
+        "new": {
+          "registeredExpected": 96,
+          "stages": [
+            {
+              "key": "safe-personal",
+              "status": "passed",
+              "counts": {
+                "total": 94,
+                "passed": 94,
+                "failed": 0,
+                "skippedOrOther": 0
+              },
+              "exactInventory": true,
+              "zeroUnhandled": true
+            },
+            {
+              "key": "safe-structure",
+              "status": "passed",
+              "counts": {
+                "total": 2,
+                "passed": 2,
+                "failed": 0,
+                "skippedOrOther": 0
+              },
+              "exactInventory": true,
+              "zeroUnhandled": true
+            }
+          ]
+        }
+      },
+      "shared": {
+        "new": {
+          "registeredExpected": 68,
+          "stages": [
+            {
+              "key": "keepalive-business",
+              "status": "passed",
+              "counts": {
+                "total": 68,
+                "passed": 68,
+                "failed": 0,
+                "skippedOrOther": 0
+              },
+              "exactInventory": true,
+              "zeroUnhandled": true
+            }
+          ]
+        }
+      }
+    },
+    "quality": [
+      {
+        "name": "format",
+        "package": null,
+        "status": "passed"
+      },
+      {
+        "name": "lint",
+        "package": null,
+        "status": "passed"
+      },
+      {
+        "name": "vendor-types",
+        "package": null,
+        "status": "passed"
+      },
+      {
+        "name": "types-packages-contracts",
+        "package": "@huhu/contracts",
+        "status": "passed"
+      },
+      {
+        "name": "types-plugins-versioning",
+        "package": "@huhu/plugin-versioning",
+        "status": "passed"
+      },
+      {
+        "name": "types-packages-ui",
+        "package": "@huhu/ui",
+        "status": "passed"
+      },
+      {
+        "name": "types-plugins-notes",
+        "package": "@huhu/plugin-notes",
+        "status": "passed"
+      },
+      {
+        "name": "types-plugins-ledger",
+        "package": "@huhu/plugin-ledger",
+        "status": "passed"
+      },
+      {
+        "name": "types-plugins-safe",
+        "package": "@huhu/plugin-safe",
+        "status": "passed"
+      },
+      {
+        "name": "types-packages-workbench-app",
+        "package": "@huhu/workbench-app",
+        "status": "passed"
+      }
+    ],
+    "newCaseCount": 298,
+    "currentRunOldTestCases": 0,
+    "previous557Old": {
+      "registered": 298,
+      "passed": 295,
+      "expectedActualFailures": 3,
+      "withOriginalArtifactSha256": "9b94f752d6e61638005bc22c085b6cc4282f55a127eae920668bc6d265338b61"
+    },
+    "syntheticTools": {
+      "ok": true,
+      "count": 78,
+      "passed": 78,
+      "failed": 0,
+      "skipped": 0,
+      "scope": "synthetic QA reporter controls; never product evidence"
+    },
+    "formatSourceProof": {
+      "protocol": 1,
+      "source": "9b1a4119737212362cedbeb3165f8ebc5565af3a",
+      "previousSource": "213b9a3c57c477e684f42ebe28b16316f5480b45",
+      "typescript": {
+        "version": "5.9.3",
+        "packageSha256": "822ef7ca6452205657b6288b066481ecf508bfbf43455d715cf7d3ec457561e6",
+        "jsSha256": "3ae902c92cc44dace175c0e69e13a4b0899f6983c6121d76b9ab8dd5795e7675",
+        "declarationsSha256": "e134052a6b1ded61693b4037f615dc72f14e2881e79c1ddbff6c514c8a516b05"
+      },
+      "controls": [
+        {
+          "name": "object-single-trailing-comma",
+          "passed": true
+        },
+        {
+          "name": "parameter-single-trailing-comma",
+          "passed": true
+        },
+        {
+          "name": "reject-object-value-change",
+          "passed": true
+        },
+        {
+          "name": "reject-parameter-default-change",
+          "passed": true
+        },
+        {
+          "name": "reject-comment-change",
+          "passed": true
+        },
+        {
+          "name": "reject-malformed-source",
+          "passed": true
+        },
+        {
+          "name": "reject-wrong-closing-kind",
+          "passed": true
+        },
+        {
+          "name": "reject-emitted-value-change",
+          "passed": true
+        }
+      ],
+      "files": [
+        {
+          "file": "packages/contracts/test/git-history-pager.test.ts",
+          "beforeSha256": "e7afd177f3a0912ad6c74f4c48abd89a305dc0a7a1909eff30d853c8d32ebad7",
+          "afterSha256": "d535a2a287fff662d28ff299a36964374d22f4882e7f9b3ff13e08e73cdd4b07",
+          "source": {
+            "valid": true,
+            "astEqual": true,
+            "commentsEqual": true,
+            "exactComma": true,
+            "pass": true,
+            "beforeAstSha256": "e3c7fad22a588225f85844bfe7d8c2f600468fca93024d5df52f3a746aaff302",
+            "afterAstSha256": "e3c7fad22a588225f85844bfe7d8c2f600468fca93024d5df52f3a746aaff302",
+            "beforeTokenSha256": "b6921291cd48c4b76c357ced4f4734639de60df69491317b1343652fdad64448",
+            "afterTokenSha256": "fc576b5499a761e66faa7742275a1f45f2858fe89f8cb12c83214eca0f0d0a9b",
+            "beforeCommentsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "afterCommentsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+            "beforeParserDiagnostics": 0,
+            "afterParserDiagnostics": 0,
+            "beforeScannerDiagnostics": 0,
+            "afterScannerDiagnostics": 0
+          },
+          "emit": {
+            "compilerOptionsSha256": "a6f7c3885a8f44731b0e58ad3cbad6df0b74a092ceba82e8d54214d0fb87442a",
+            "baseConfigSha256": "abda1baebf18822f1dd6a383f77aca9e4dd40c03f88d0767930b0f62fb5377b1",
+            "projectConfigSha256": "2f3d07ee179d399782029221bdabd709e262fe4c9de2bf69c99f5e4e67e92275",
+            "beforeDiagnostics": 0,
+            "afterDiagnostics": 0,
+            "beforeSha256": "1bf31f60f0086b35c33145fe2cf600568ef0e704f16f19a68ab5a0a6d050873e",
+            "afterSha256": "0dce32da3adde87cb613443bf998ccac6e5452704e0dc50e55bef29faee6afc2",
+            "difference": {
+              "equal": false,
+              "beforeBytes": 1460,
+              "afterBytes": 1497,
+              "prefixBytes": 482,
+              "suffixBytes": 909,
+              "beforeDifferenceBytes": 69,
+              "afterDifferenceBytes": 106,
+              "beforeDifferenceSha256": "d93c10fa209fea371294075126d00b5101c67bdf40691f1a36cb8975469e0ec6",
+              "afterDifferenceSha256": "c538495b7dc05e60ed60a039ac9fb353e55949f84a68554959c59379cd418fdf"
+            },
+            "semantic": {
+              "pass": true,
+              "valid": true,
+              "astEqual": true,
+              "commentsEqual": true,
+              "tokenEqual": false,
+              "oneComma": true,
+              "beforeAstSha256": "51050656e1cff9171be4ce66e299927c154ce9272bf16905ede9bdca0bab102e",
+              "afterAstSha256": "51050656e1cff9171be4ce66e299927c154ce9272bf16905ede9bdca0bab102e",
+              "beforeTokenSha256": "b6921291cd48c4b76c357ced4f4734639de60df69491317b1343652fdad64448",
+              "afterTokenSha256": "fc576b5499a761e66faa7742275a1f45f2858fe89f8cb12c83214eca0f0d0a9b",
+              "beforeCommentsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+              "afterCommentsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+              "beforeParserDiagnostics": 0,
+              "afterParserDiagnostics": 0,
+              "beforeScannerDiagnostics": 0,
+              "afterScannerDiagnostics": 0
+            }
+          }
+        },
+        {
+          "file": "plugins/safe/src/ui/safe-lock-state.ts",
+          "beforeSha256": "b547d99272647602ab4a5207f03579449e76fc65fb09a5cade7608767595034b",
+          "afterSha256": "c2f7ea4b0aacad008d49cf5b1265807e382794c8e0ed981fa386049b9e252f73",
+          "source": {
+            "valid": true,
+            "astEqual": true,
+            "commentsEqual": true,
+            "exactComma": true,
+            "pass": true,
+            "beforeAstSha256": "3b00b56a0d657bbbf4b9446df530f614b90abc00546054c3aa7f2f1ccf6304cb",
+            "afterAstSha256": "3b00b56a0d657bbbf4b9446df530f614b90abc00546054c3aa7f2f1ccf6304cb",
+            "beforeTokenSha256": "5f462903fb7a654d941288359c2e875e74b5a3ce4be0219b78d2ffb351663752",
+            "afterTokenSha256": "94f980794427b437e1417832e17edf9c3f93b331fc0c7ee8545aaebcd2d58a38",
+            "beforeCommentsSha256": "a6900398d2408ba296f9202d9b2901537ef090467eff7a64f3649047441012b5",
+            "afterCommentsSha256": "a6900398d2408ba296f9202d9b2901537ef090467eff7a64f3649047441012b5",
+            "beforeParserDiagnostics": 0,
+            "afterParserDiagnostics": 0,
+            "beforeScannerDiagnostics": 0,
+            "afterScannerDiagnostics": 0
+          },
+          "emit": {
+            "compilerOptionsSha256": "c2cac3795e4c9635815c9f4ff182fb12fd4bb331ce1193e823cb606d8cfd84b2",
+            "baseConfigSha256": "abda1baebf18822f1dd6a383f77aca9e4dd40c03f88d0767930b0f62fb5377b1",
+            "projectConfigSha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+            "beforeDiagnostics": 0,
+            "afterDiagnostics": 0,
+            "beforeSha256": "593d33e9b6943d0cabd426bef2284346b7992dda375b58e6323fd07e18133a77",
+            "afterSha256": "593d33e9b6943d0cabd426bef2284346b7992dda375b58e6323fd07e18133a77",
+            "difference": {
+              "equal": true,
+              "beforeBytes": 7465,
+              "afterBytes": 7465,
+              "prefixBytes": 7465,
+              "suffixBytes": 0,
+              "beforeDifferenceBytes": 0,
+              "afterDifferenceBytes": 0,
+              "beforeDifferenceSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "afterDifferenceSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "semantic": {
+              "pass": true,
+              "valid": true,
+              "astEqual": true,
+              "commentsEqual": true,
+              "tokenEqual": true,
+              "oneComma": false,
+              "beforeAstSha256": "68845c2eb11f7950a5c010fd4ce845ce193afeee9b2405e5656a9b804157c6dd",
+              "afterAstSha256": "68845c2eb11f7950a5c010fd4ce845ce193afeee9b2405e5656a9b804157c6dd",
+              "beforeTokenSha256": "85b096aadce8519c4196b8c4f056181603ddb1ea7cb3d7cae5e60b1d81f70bdc",
+              "afterTokenSha256": "85b096aadce8519c4196b8c4f056181603ddb1ea7cb3d7cae5e60b1d81f70bdc",
+              "beforeCommentsSha256": "c08c36c374e9eddc2b2080e6df90660db8007892acd06744ee8cc39023fd11f1",
+              "afterCommentsSha256": "c08c36c374e9eddc2b2080e6df90660db8007892acd06744ee8cc39023fd11f1",
+              "beforeParserDiagnostics": 0,
+              "afterParserDiagnostics": 0,
+              "beforeScannerDiagnostics": 0,
+              "afterScannerDiagnostics": 0
+            }
+          }
+        }
+      ],
+      "qualified": true
+    }
+  },
+  "developmentIntegration": {
+    "source": "9b1a4119737212362cedbeb3165f8ebc5565af3a",
+    "official": "23ef92c2bf352a41d293618ef0d5dbb3cbcecef1",
+    "officialRun": 51823119231,
+    "officialArtifactSHA256": "6656d286acab7520a8c74200fbaecdca3f266cd9a7ab77a7d8925448e5105b58",
+    "source35of35": true,
+    "actualNew": {
+      "history": 12,
+      "knowledge": 5,
+      "ledger": 117,
+      "safe": 96,
+      "shared": 68
+    },
+    "actualOldIn563": false,
+    "oldCanonical": "ff6302781c67b54955276cde278065570067ee21",
+    "canonical": "504778c3246c5cb76d22f8754b24b39df20481fe",
+    "canonicalTree": "6ee3746154ce945e086433126a184817389365e0",
+    "orderedFourOriginalMerges": [
+      {
+        "left": "ff6302781c67b54955276cde278065570067ee21",
+        "right": "48abf3f98d3a59a2f38653d417209796c248bc9f",
+        "result": "89a663315ad21178893d5beaf51031dc74889fda",
+        "tree": "577dac9c97805a301a064713c09307e3d4993a52",
+        "paths": [
+          "packages/contracts/src/git-history/pager.ts",
+          "packages/contracts/src/git-history/read.ts",
+          "packages/contracts/test/git-history-pager.test.ts"
+        ]
+      },
+      {
+        "left": "89a663315ad21178893d5beaf51031dc74889fda",
+        "right": "4f7f8d0619ec943fb354f871070576171554b6db",
+        "result": "2f96b2f445b89a797980f0f8c1fb71bf75bd07e2",
+        "tree": "e84774d7d6962537d14bd4ef377aa602b1e788f0",
+        "paths": [
+          "plugins/notes/src/engine/knowledge/job-capabilities.ts",
+          "plugins/notes/src/engine/knowledge/jobs.ts",
+          "plugins/notes/test/knowledge-job-catalog.test.ts"
+        ]
+      },
+      {
+        "left": "2f96b2f445b89a797980f0f8c1fb71bf75bd07e2",
+        "right": "15d0b4a5c6876b68ac0272d69aa4930d880b3dc4",
+        "result": "2753779301cfc0a938d98f7be504c450c8a1a798",
+        "tree": "6c0c93f7cb88eb1129b847932b4a29caa50fea1e",
+        "paths": [
+          "plugins/ledger/src/ui/LinkedRecord.tsx",
+          "plugins/ledger/src/ui/RecordAdvancedFields.tsx",
+          "plugins/ledger/src/ui/Records.tsx",
+          "plugins/ledger/test/motion-adoption.test.tsx"
+        ]
+      },
+      {
+        "left": "2753779301cfc0a938d98f7be504c450c8a1a798",
+        "right": "d446e8d43b5919b49cfdcddcb163053c6a42accb",
+        "result": "ad27215a4d45312d8ffab12da3a2b2893fe1fff2",
+        "tree": "7ff1f48f55fe0625bb9a1e96ee0f0f223dace9bb",
+        "paths": [
+          "plugins/safe/src/ui/PersonalSecretFields.tsx",
+          "plugins/safe/src/ui/PersonalWorkspace.tsx",
+          "plugins/safe/src/ui/safe-lock-state.ts",
+          "plugins/safe/src/ui/useSafeStatus.ts",
+          "plugins/safe/test/personal-workspace.test.tsx",
+          "plugins/safe/test/ui-responsibility.test.ts"
+        ]
+      }
+    ],
+    "allNineOriginalFeatureCommitsAreAncestors": true,
+    "formatApplication": {
+      "source": "9b1a4119737212362cedbeb3165f8ebc5565af3a",
+      "parent": "ad27215a4d45312d8ffab12da3a2b2893fe1fff2",
+      "only": [
+        "packages/contracts/test/git-history-pager.test.ts",
+        "plugins/safe/src/ui/safe-lock-state.ts"
+      ],
+      "original9b1aPreservedSeparately": true
+    },
+    "exact16SourcePaths": [
+      "packages/contracts/src/git-history/pager.ts",
+      "packages/contracts/src/git-history/read.ts",
+      "packages/contracts/test/git-history-pager.test.ts",
+      "plugins/ledger/src/ui/LinkedRecord.tsx",
+      "plugins/ledger/src/ui/RecordAdvancedFields.tsx",
+      "plugins/ledger/src/ui/Records.tsx",
+      "plugins/ledger/test/motion-adoption.test.tsx",
+      "plugins/notes/src/engine/knowledge/job-capabilities.ts",
+      "plugins/notes/src/engine/knowledge/jobs.ts",
+      "plugins/notes/test/knowledge-job-catalog.test.ts",
+      "plugins/safe/src/ui/PersonalSecretFields.tsx",
+      "plugins/safe/src/ui/PersonalWorkspace.tsx",
+      "plugins/safe/src/ui/safe-lock-state.ts",
+      "plugins/safe/src/ui/useSafeStatus.ts",
+      "plugins/safe/test/personal-workspace.test.tsx",
+      "plugins/safe/test/ui-responsibility.test.ts"
+    ],
+    "nonQualified32SourcePathsKeptOut": [
+      "package.json",
+      "packages/editor/tsconfig.host.json",
+      "packages/ui/tsconfig.json",
+      "packages/vault/src/index/vault-index.ts",
+      "plugins/automations/tsconfig.engine.json",
+      "plugins/automations/tsconfig.ui.json",
+      "plugins/homecli/tsconfig.engine.json",
+      "plugins/homecli/tsconfig.ui.json",
+      "plugins/ledger/src/ui/contributions.tsx",
+      "plugins/ledger/tsconfig.engine.json",
+      "plugins/ledger/tsconfig.ui.json",
+      "plugins/mail/tsconfig.engine.json",
+      "plugins/mail/tsconfig.ui.json",
+      "plugins/mcp/src/ui/contributions.tsx",
+      "plugins/mcp/tsconfig.engine.json",
+      "plugins/mcp/tsconfig.ui.json",
+      "plugins/notes/tsconfig.engine.json",
+      "plugins/notes/tsconfig.ui.json",
+      "plugins/safe/tsconfig.engine.json",
+      "plugins/safe/tsconfig.ui.json",
+      "plugins/ssh/tsconfig.engine.json",
+      "plugins/ssh/tsconfig.ui.json",
+      "plugins/tasks/tsconfig.engine.json",
+      "plugins/tasks/tsconfig.ui.json",
+      "plugins/versioning/tsconfig.engine.json",
+      "plugins/versioning/tsconfig.ui.json",
+      "scripts/check-type-project-coverage.mjs",
+      "scripts/check-type-project-coverage.test.mjs",
+      "scripts/check-workspace-type-roots.mjs",
+      "scripts/typecheck-supplemental.mjs",
+      "scripts/typecheck-supplemental.test.mjs",
+      "tsconfig.json"
+    ],
+    "unchangedMain": "2c0bcd3f8f307e3f79388251feb5850d1fb2e32f",
+    "unchangedFourthChangeTree": "a689b7b3f0b2de23320136f6bcb9fc0f93ef9f06",
+    "userWorktreePorcelainSHA256": "467654342923ae2d1ee3986c42dffee0e0e05e2873f1e6f25d88018d6790c84f",
+    "userWorktreeDiffSHA256": "a4725dbc5228ba362c67e5863fa3d74cd262a6d81a7d5ebbb958fff0a9c5b8e4",
+    "all39OrNewWholeCIQualified": false
+  },
+  "size": {
+    "comparison": "original A11 baseline + exact remote main before work; pure checker over complete eligible Git sources, not stock main CI",
+    "checker": "d32126e1a433f9423b5c9fffbe8d2d8b192c8f13",
+    "inputSha256": "94a835460338207545731de1f0fc1c4cdb0d4ba5689f6690e172810119dc38f4",
+    "fullyReadGitBlobs": 2070,
+    "fullyReadBytes": 19703855,
+    "git563": {
+      "commit": "504778c3246c5cb76d22f8754b24b39df20481fe",
+      "hard": 33,
+      "ratchet": 78,
+      "total": 111,
+      "removed": [
+        "packages/contracts/src/git-history/read.ts",
+        "plugins/ledger/src/ui/Records.tsx",
+        "plugins/notes/src/engine/knowledge/jobs.ts",
+        "plugins/safe/src/ui/PersonalWorkspace.tsx",
+        "plugins/safe/src/ui/useSafeStatus.ts"
+      ],
+      "new": []
+    },
+    "unqualifiedThreeOwner": {
+      "commit": "41357850ef9396aa932a5b8d98736aa26f2cf4cc",
+      "hard": 26,
+      "ratchet": 78,
+      "total": 104,
+      "removed": [
+        "packages/workbench/src/shell/AppShell.tsx",
+        "plugins/mail/src/engine/message-cache.ts",
+        "plugins/notes/src/engine/knowledge/recall.ts"
+      ],
+      "new": []
+    }
+  },
+  "notSigned": [
+    "final39",
+    "A24",
+    "native all platforms",
+    "release"
+  ]
+}
