@@ -13,6 +13,7 @@ import path from "node:path";
 import { electronEnvironment, rmTree, root, stopVaultCore, testEnv } from "../helpers/launch.js";
 import { createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { observeRendererNetwork, type RendererNetwork } from "../helpers/renderer-network-ledger.js";
+import { observeAccessSkin } from "../helpers/access-skin-receipt.js";
 import { entryReceipt, installAssetTiming } from "../helpers/renderer-entry-receipt.js";
 import { call } from "../knowledge/session-slow-bridge.js";
 import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
@@ -80,6 +81,21 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
     await measure(async () => {
       const noVault = await entryReceipt(page, "desktop", "no-vault", info, desktopNetwork);
       expect(noVault.assets.some((a) => a.dashboard)).toBe(false);
+      const skin = await observeAccessSkin(page, "gate", false);
+      const observed = new Set(noVault.assets.filter((a) => a.kind === "css").map((a) => a.name));
+      for (const name of skin.files)
+        expect(observed.has(name), "visible stylesheet missing from real asset budget: " + name).toBe(true);
+    });
+    await measure(async () => {
+      const open = page.getByTestId("vault-open");
+      await expect(page.locator(".shell-window-titlebar")).toHaveCSS("position", "relative");
+      await open.focus();
+      await expect(open).toBeFocused();
+      await page.getByTestId("vault-tour").click();
+      await expect(page.getByTestId("tour-pager")).toBeVisible();
+      await page.getByTestId("tour-skip").click();
+      await expect(page.getByTestId("tour-pager")).toBeHidden();
+      await observeAccessSkin(page, "gate", true);
     });
     await app!.evaluate(({ dialog }, directory) => {
       dialog.showOpenDialog = (async () => ({
@@ -89,6 +105,9 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
     }, vault);
     await page.getByTestId("vault-open").click();
     await visibleHome(page);
+    await measure(async () => {
+      await observeAccessSkin(page, "workspace", true);
+    });
     await call(page, "tasks.create", { title: taskTitle, type: "human" });
     await app!.close();
     app = undefined;
@@ -100,6 +119,10 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
     await measure(async () => {
       const restored = await entryReceipt(page, "desktop", "restored-home", info, desktopNetwork);
       expect(restored.assets.some((a) => a.dashboard)).toBe(true);
+      const skin = await observeAccessSkin(page, "workspace", false);
+      const observed = new Set(restored.assets.filter((a) => a.kind === "css").map((a) => a.name));
+      for (const name of skin.files)
+        expect(observed.has(name), "visible stylesheet missing from real asset budget: " + name).toBe(true);
     });
     const { origin, link } = await createWebAccess(page, await startLocalHost(page), "入口样式探针");
     browser = await chromium.launch();
@@ -113,6 +136,23 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
     await measure(async () => {
       const signedOut = await entryReceipt(login, "web", "login", info, loginNetwork);
       expect(signedOut.assets.some((a) => a.dashboard)).toBe(false);
+      const skin = await observeAccessSkin(login, "gate", false);
+      const observed = new Set(signedOut.assets.filter((a) => a.kind === "css").map((a) => a.name));
+      for (const name of skin.files)
+        expect(observed.has(name), "visible stylesheet missing from real asset budget: " + name).toBe(true);
+    });
+    await measure(async () => {
+      const key = login.getByLabel("网页访问密钥", { exact: true });
+      await login.getByRole("button", { name: "显示密钥" }).click();
+      await expect(key).toHaveAttribute("type", "text");
+      await login.getByRole("button", { name: "隐藏密钥" }).click();
+      await expect(key).toHaveAttribute("type", "password");
+      // Change the key in this same already observed document. Never attach or log the synthetic key.
+      await login.evaluate((hash) => {
+        location.hash = hash;
+      }, new URL(link).hash);
+      await visibleHome(login, true);
+      await observeAccessSkin(login, "workspace", true);
     });
     await login.close();
     const direct = await browser.newPage();
@@ -136,12 +176,20 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
         notes.assets.some((a) => a.editorScope),
         "real Notes editor must keep its vendor CSS",
       ).toBe(true);
+      const skin = await observeAccessSkin(direct, "workspace", false);
+      const observed = new Set(notes.assets.filter((a) => a.kind === "css").map((a) => a.name));
+      for (const name of skin.files)
+        expect(observed.has(name), "visible stylesheet missing from real asset budget: " + name).toBe(true);
     });
     await direct.getByTestId("rail-module-home").click();
     await visibleHome(direct, true);
     await measure(async () => {
       const switched = await entryReceipt(direct, "web", "notes-to-home", info, directNetwork);
       expect(switched.assets.some((a) => a.dashboard)).toBe(true);
+      const skin = await observeAccessSkin(direct, "workspace", true);
+      const observed = new Set(switched.assets.filter((a) => a.kind === "css").map((a) => a.name));
+      for (const name of skin.files)
+        expect(observed.has(name), "visible stylesheet missing from real asset budget: " + name).toBe(true);
     });
     if (failed.length) throw failed[0];
   }, [

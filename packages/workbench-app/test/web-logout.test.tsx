@@ -52,7 +52,9 @@ function Editor({ endpoint }: { endpoint: EngineEndpoint }) {
     </>
   );
 }
-vi.mock("@huhu/workbench-app", () => ({
+// This suite isolates session/logout ownership. Real CSS loading, transfer and retry are signed separately in the host and slot tests.
+vi.mock("@huhu/workbench-app/workspace-skin", () => ({ installWorkspaceSkin: () => Promise.resolve() }));
+vi.mock("@huhu/workbench-app/workbench-surface", () => ({
   WorkbenchApp: ({
     endpoint,
     onConnection,
@@ -161,6 +163,10 @@ async function mountLogout(withEditor = true) {
   vi.stubGlobal("URL", TestURL);
   last = "first";
   await act(async () => root.render(<BrowserRoot initial={Promise.resolve(endpoint)} />));
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+  expect([...host.querySelectorAll("button")].some((button) => button.textContent === "退出")).toBe(true);
   const click = async (text: string) =>
     act(async () => [...document.querySelectorAll("button")].find((b) => b.textContent === text)!.click());
   return { endpoint, click, request, release, response, login, download, exported, animation, disconnect, wsClose };
