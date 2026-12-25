@@ -22,4 +22,4 @@
 
 扩充现有文件，实施者逐个文件运行 `pnpm exec vitest run plugins/versioning/test/workbench-motion.test.tsx`。在现有 spec 补用例，写好后交 Lead 串行执行 `pnpm e2e tests/e2e/workflows/versioning-ux11.spec.ts -g '部分暂存和提交基线漂移'`。按最新整合位置调整路径并回填本票。
 
-当前仅规划。实施时在本票维护进展，取得结果后写 `evidences/03-working-tree.md`，由[计划](../plan.md)回查。
+**进展（未签收）**：[#538 Linux 固定回执](https://github.com/NAMEWTA/huhu/blob/91c5fcebd7e50e75301176658e932a8846f02e74/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-538/a22-linux-r5-original-nine-groups.json)、[#538 Windows 固定回执](https://github.com/NAMEWTA/huhu/blob/cd8e997be895e518f457e2a2119ea8feb6a87bc6/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-538/a22-windows-r5-original-nine-groups.json)（d2587ff）的原部分暂存/重新暂存差异旅程两宿均过，但同一原基线漂移题（声明行 498）两宿仍红；[#544 固定回执](https://github.com/NAMEWTA/huhu/blob/74ecc96fb53326f855f788594536876f2a55e901/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json)（2e132a5）真实 Linux 的整组暂存、取消、提交及独立放弃未暂存旅程均过，保留已暂存内容、晚到保存及邻项。最新原基线漂移整题尚需同 SHA 重跑，且 Windows 旧提交失败、外部索引变化、确认消息及只读冲突和刷新回执的完整门仍未签。 [本票证据](../evidences/03-working-tree.md)由[计划](../plan.md)回查。

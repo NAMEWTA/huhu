@@ -22,4 +22,4 @@
 
 扩充现有文件，实施者逐个文件运行 `pnpm exec vitest run plugins/versioning/test/repo.test.ts`。在现有 spec 补用例，写好后交 Lead 串行执行 `pnpm e2e tests/e2e/workflows/versioning-ux11.spec.ts -g '提交切父与文件差异'`。按最新整合位置调整路径并回填本票。
 
-当前仅规划。实施时在本票维护进展，取得结果后写 `evidences/02-commit-diff.md`，由[计划](../plan.md)回查。
+**进展（未签收）**：[#487 固定回执](https://github.com/NAMEWTA/huhu/blob/6605bea89fe9cb8077099cb308ce518dfd486424/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-487/receipt.json)（5ebc8c5）实际 Linux 的 U14 双父切文件、根/改名/二进制与只读指纹回查以及独立 Web 窄栏差异各 1/1；[#538 Linux 固定回执](https://github.com/NAMEWTA/huhu/blob/91c5fcebd7e50e75301176658e932a8846f02e74/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-538/a22-linux-r5-original-nine-groups.json) 与 [#538 Windows 固定回执](https://github.com/NAMEWTA/huhu/blob/cd8e997be895e518f457e2a2119ea8feb6a87bc6/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-538/a22-windows-r5-original-nine-groups.json)（d2587ff）中同名两条原旅程也均实际通过。仍须在最终同 SHA 补原 HomeCLI、父缺失/浅检出、超限、快速换项及键盘焦点等完整范围，不以历史局部通过勾验本票。 [本票证据](../evidences/02-commit-diff.md)由[计划](../plan.md)回查。

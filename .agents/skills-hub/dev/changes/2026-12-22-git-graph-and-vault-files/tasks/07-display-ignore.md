@@ -22,4 +22,4 @@
 
 扩充现有文件，实施者逐个文件运行 `pnpm exec vitest run plugins/notes/test/service.test.ts`。在现有 spec 补用例，写好后交 Lead 串行执行 `pnpm e2e tests/e2e/knowledge/journey.spec.ts -g '显示规则反选与移动跟随'`。按最新整合位置调整路径并回填本票。
 
-当前仅规划。实施时在本票维护进展，取得结果后写 `evidences/07-display-ignore.md`，由[计划](../plan.md)回查。
+**进展（未签收）**：原 #483/#484 偏好 3/4 后，[#487 固定回执](https://github.com/NAMEWTA/huhu/blob/6605bea89fe9cb8077099cb308ce518dfd486424/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-487/receipt.json)（5ebc8c5）已实际 matcher 1/1、普通偏好 4/4；[真实 Git matcher 对照](https://github.com/NAMEWTA/huhu/blob/fde954395e8497d3e0afa753792d0270f2fad77c/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/linux-480-482/b07-node24-git.json) 与 [10k 纯匹配回执](https://github.com/NAMEWTA/huhu/blob/4359a48f606e8e1516b96536be65ff2f2122904b/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/linux-478-479/b07-node24.json) 另证隔离普通规则和实 Git 匹配一致、1 万路径纯匹配，非实际设置树或 200 行编译预算。尚缺现有 B07 专属设置保存/取消/暂显/清空、并发草稿及移动和真实树计数的同 SHA 用户旅程。 [本票证据](../evidences/07-display-ignore.md)由[计划](../plan.md)回查。

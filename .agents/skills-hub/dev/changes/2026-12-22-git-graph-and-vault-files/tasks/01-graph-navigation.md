@@ -22,4 +22,4 @@
 
 扩充现有文件，实施者逐个文件运行 `pnpm exec vitest run packages/ui/test/commit-graph-selection.test.tsx`。在现有 spec 补用例，写好后交 Lead 串行执行 `pnpm e2e tests/e2e/workflows/versioning-ux11.spec.ts -g '项目图首屏与跨页合并'`。按最新整合位置调整路径并回填本票。
 
-当前仅规划。实施时在本票维护进展，取得结果后写 `evidences/01-graph-navigation.md`，由[计划](../plan.md)回查。
+**进展（未签收）**：[#499 固定回执](https://github.com/NAMEWTA/huhu/blob/19cb997275fc0eb1f007ba75570ac1c47f7fe2dc/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-498-499/499-receipt.json)（990c0f0）实际 Linux 桌面工作区、同步图谱原两项窄栏键盘回返均通过，[#538 Linux 固定回执](https://github.com/NAMEWTA/huhu/blob/91c5fcebd7e50e75301176658e932a8846f02e74/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-538/a22-linux-r5-original-nine-groups.json)（d2587ff）实际分页引擎 3/3（1001/10000 条、三父边及浅检出）；[#544 固定回执](https://github.com/NAMEWTA/huhu/blob/74ecc96fb53326f855f788594536876f2a55e901/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json)（2e132a5）也有初始化库首次真实图入口与选中差异回读。仍缺最终同 SHA 的 390px 首屏、跨页浏览位置、分离 HEAD、换库及 HomeCLI 切设备完整原旅程。 [本票证据](../evidences/01-graph-navigation.md)由[计划](../plan.md)回查。

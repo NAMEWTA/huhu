@@ -22,4 +22,4 @@
 
 扩充现有文件，实施者逐个文件运行 `pnpm exec vitest run packages/workbench/test/dashboard-draft.test.tsx`。在现有 spec 补用例，写好后交 Lead 串行执行 `pnpm e2e tests/e2e/workflows/dashboard-appearance-package.spec.ts -g '卡片设置分区与整板撤销'`。按最新整合位置调整路径并回填本票。
 
-当前仅规划。实施时在本票维护进展，取得结果后写 `evidences/15-card-settings.md`，由[计划](../plan.md)回查。
+**进展（未签收）**：[#487 固定回执](https://github.com/NAMEWTA/huhu/blob/6605bea89fe9cb8077099cb308ce518dfd486424/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-487/receipt.json)（5ebc8c5）Draft 普通 10/10；[#544 固定回执](https://github.com/NAMEWTA/huhu/blob/74ecc96fb53326f855f788594536876f2a55e901/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json)（2e132a5）真实桌面与同一 Linux 独立 Web 的原卡片设置分区、实例操作、整板取消及保存回读 1/1。仍需最终同 SHA 空看板、失权、修订冲突/关窗原事务与真实安装后回读等完整矩阵，不把同一 Linux 两种渲染端当双操作系统。 [本票证据](../evidences/15-card-settings.md)由[计划](../plan.md)回查。

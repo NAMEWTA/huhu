@@ -22,4 +22,4 @@ NoteInspector 和 A19 DocumentSession 适配版本时间线，区分工作台 Gi
 
 拟新增单测，实施者逐个文件运行 `pnpm exec vitest run plugins/notes/test/note-timeline.test.tsx`。拟新增 spec，写好后交 Lead 串行执行 `pnpm e2e tests/e2e/knowledge/note-timeline.spec.ts -g '文档详情原位比较草稿与提交'`。按最新整合位置调整路径并回填本票。
 
-当前仅规划。实施时在本票维护进展，取得结果后写 `evidences/05-note-timeline.md`，由[计划](../plan.md)回查。
+**进展（未签收）**：[#532 固定回执](https://github.com/NAMEWTA/huhu/blob/d7e9cd8b38f8f6ac6f29a880222c53b53de8d418/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-532/a19-b05-real-five-journeys.json)（c0b86639）真实 Linux Electron 中当前笔记详情富文本/源码/阅读三条原旅程 3/3，检验改名历史、原稿/焦点、编辑模式草稿和撤销及不写 Git；阅读模式为已保存稿比较，实际对照对象是 Git 提交。仍缺无 Git 库在原文档详情直接比较 HUHU 检查点的真实入口、切文档/撤权/晚到读以及依 A22 恢复和遗忘墓碑的最终同 SHA 两宿回执。 [本票证据](../evidences/05-note-timeline.md)由[计划](../plan.md)回查。

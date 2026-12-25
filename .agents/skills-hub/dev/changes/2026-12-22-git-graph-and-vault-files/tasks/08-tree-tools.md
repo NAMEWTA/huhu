@@ -22,4 +22,4 @@
 
 扩充现有文件，实施者逐个文件运行 `pnpm exec vitest run plugins/notes/test/explorer-deps.test.ts`。在现有 spec 补用例，写好后交 Lead 串行执行 `pnpm e2e tests/e2e/knowledge/explorer-keyboard.spec.ts -g '标签浮层与保留的树操作'`。按最新整合位置调整路径并回填本票。
 
-当前仅规划。实施时在本票维护进展，取得结果后写 `evidences/08-tree-tools.md`，由[计划](../plan.md)回查。
+**进展（未签收）**：[#487 固定回执](https://github.com/NAMEWTA/huhu/blob/6605bea89fe9cb8077099cb308ce518dfd486424/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-487/receipt.json)（5ebc8c5）真实 Linux 桌面 B08 原标签/树入口 1/1，验证不占首屏、真实纵向滚动、键盘与触控、焦点回归、递归标签计数和只逐层读取已打开目录。仍缺最终同 SHA 的完整保留工具动作、显示规则叠加、降动效与独立宿主细项复验。 [本票证据](../evidences/08-tree-tools.md)由[计划](../plan.md)回查。
