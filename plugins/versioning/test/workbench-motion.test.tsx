@@ -38,6 +38,7 @@ const newEngine = vi.hoisted(() => (vaultId: string, connectionGeneration: numbe
   endpoint: { host: { kind: "desktop", token: "fixture" }, vaultId, baseUrl: "http://fixture" },
   onSessionObservation: () => () => {},
 }));
+const createPlanIntentId = vi.hoisted(() => vi.fn<() => string>());
 const connection = vi.hoisted(() => ({ engine: newEngine("fixture", 1) }));
 const invalidateQueries = vi.hoisted(() => vi.fn<() => Promise<void>>());
 const refetchGitStatus = vi.hoisted(() => vi.fn<() => Promise<void>>());
@@ -58,7 +59,7 @@ vi.mock("@huhu/workbench", () => ({
   CapabilityError,
   browserSessionLifetime: () => undefined,
   verifySession: async () => "same",
-  createPlanIntentId: () => "11111111-1111-4111-8111-111111111111",
+  createPlanIntentId,
   host: () => ({}),
   queryKey: (_vault: string, name: string) => [name],
   requestOpenPath,
@@ -85,6 +86,8 @@ beforeEach(() => {
   data.set("vault.info", { readOnly: false });
   data.set("git.status", { isRepo: false, installed: true, branch: null, files: [] });
   connection.engine = newEngine("fixture", 1);
+  createPlanIntentId.mockReset();
+  createPlanIntentId.mockReturnValue("11111111-1111-4111-8111-111111111111");
   readOperation.mockReset();
   readOperation.mockRejectedValue(new Error("no receipt fixture"));
   call.mockReset();
@@ -322,6 +325,169 @@ test("Git 提交列出筛选外的暂存文件，取消保留草稿，分支或�
   await mount();
   expect(button("提交").disabled).toBe(true);
   expect(container.textContent).toContain("暂存基线尚未核验");
+  expect(call).not.toHaveBeenCalled();
+});
+
+const commitApprovedFixture = () => {
+  const expected = { id: "a".repeat(64), head: "1".repeat(40), symbolicRef: "refs/heads/main", index: "2".repeat(64) };
+  const status = {
+    isRepo: true,
+    branch: "main",
+    workbenchRepository: expected,
+    files: [
+      { path: "one.md", from: "old.md", index: "R", worktree: "M" },
+      { path: "two.md", index: "A", worktree: " " },
+    ],
+  };
+  data.set("git.status", status);
+  return { expected, status };
+};
+const approvedCommitResponse = {
+  id: "3".repeat(40),
+  short: "3".repeat(7),
+  author: "Fixture",
+  at: "2026-12-25T00:00:00Z",
+  subject: "原说明",
+};
+const commitMessage = () => container.querySelector<HTMLInputElement>('[aria-label="提交说明"]')!;
+const commitNotice = () => container.querySelector('[data-testid="git-commit-receipt"]')?.textContent;
+const commitLookup = { capability: "git.commit.approved", intentKey: "11111111-1111-4111-8111-111111111111" };
+const completedCommitReceipt = () => ({
+  operationId: "22222222-2222-4222-8222-222222222222",
+  capability: commitLookup.capability,
+  state: "completed",
+  result: { ok: true, data: approvedCommitResponse, opId: "22222222-2222-4222-8222-222222222222" },
+});
+test("整组提交展示并传递已核对的原生路径、HEAD/index、原意图，成功只刷新一次真实结果", async () => {
+  const { expected, status } = commitApprovedFixture();
+  await mount("git/staged");
+  await fill(container.querySelector<HTMLInputElement>('[aria-label="搜索变更文件"]')!, "one");
+  await fill(commitMessage(), "原说明");
+  await clickButton(button("提交"));
+  const pin = dialog().querySelector('[data-testid="git-commit-pin"]');
+  expect(pin?.textContent).toContain(expected.id);
+  expect(pin?.textContent).toContain(expected.head);
+  expect(pin?.textContent).toContain(expected.index);
+  expect(pin?.textContent).toContain(expected.symbolicRef);
+  expect(pin?.textContent).toContain(commitLookup.intentKey);
+  expect([...dialog().querySelectorAll('[data-testid="git-commit-paths"] li')].map((row) => row.textContent)).toEqual([
+    "old.md",
+    "one.md",
+    "two.md",
+  ]);
+  call.mockResolvedValueOnce(approvedCommitResponse);
+  refetchGitStatus.mockImplementationOnce(async () => {
+    data.set("git.status", {
+      ...status,
+      files: [],
+      workbenchRepository: { ...expected, head: approvedCommitResponse.id },
+    });
+  });
+  await clickButton(button("确认提交", dialog()));
+  expect(call).toHaveBeenCalledExactlyOnceWith(
+    commitLookup.capability,
+    {
+      message: "原说明",
+      paths: ["old.md", "one.md", "two.md"],
+      expected,
+    },
+    { write: true, intentKey: commitLookup.intentKey },
+  );
+  expect(refetchGitStatus).toHaveBeenCalledOnce();
+  expect(readOperation).not.toHaveBeenCalled();
+  expect(commitNotice()).toContain("已创建提交");
+  expect(commitMessage().value).toBe("");
+});
+
+test("提交结果未知只读原意图，当前状态又变化时保留说明且不降级重发", async () => {
+  const { expected, status } = commitApprovedFixture();
+  call.mockRejectedValueOnce(new Error("连接中断"));
+  readOperation.mockResolvedValueOnce({ ...completedCommitReceipt(), state: "accepted", result: undefined });
+  await mount("git/staged");
+  await fill(commitMessage(), "原说明");
+  await clickButton(button("提交"));
+  await clickButton(button("确认提交", dialog()));
+  expect(commitNotice()).toContain("已受理");
+  expect(commitMessage().value).toBe("原说明");
+  expect(button("提交").disabled).toBe(true);
+  expect(button("全部取消暂存").disabled).toBe(true);
+  expect(refetchGitStatus).not.toHaveBeenCalled();
+  readOperation.mockResolvedValueOnce(completedCommitReceipt());
+  refetchGitStatus.mockImplementationOnce(async () => {
+    data.set("git.status", {
+      ...status,
+      workbenchRepository: { ...expected, head: approvedCommitResponse.id, index: "4".repeat(64) },
+    });
+  });
+  await click("git-commit-recheck");
+  expect(readOperation.mock.calls.map(([lookup]) => lookup)).toEqual([commitLookup, commitLookup]);
+  expect(commitNotice()).toContain("当前 Git 状态已变化");
+  expect(commitMessage().value).toBe("原说明");
+  expect(refetchGitStatus).toHaveBeenCalledOnce();
+  expect(call).toHaveBeenCalledTimes(1);
+  createPlanIntentId.mockReturnValueOnce("44444444-4444-4444-8444-444444444444");
+  call.mockRejectedValueOnce(new CapabilityError("INVALID_INPUT", "不支持签名或钩子"));
+  await clickButton(button("提交"));
+  await clickButton(button("确认提交", dialog()));
+  expect(call).toHaveBeenCalledTimes(2);
+  expect(call).toHaveBeenLastCalledWith(commitLookup.capability, expect.anything(), {
+    write: true,
+    intentKey: "44444444-4444-4444-8444-444444444444",
+  });
+  expect(commitNotice()).toContain("未通过原生提交条件");
+  expect(commitMessage().value).toBe("原说明");
+  expect(call.mock.calls.every(([name]) => name === commitLookup.capability)).toBe(true);
+});
+
+test("提交原回执刷新失败只重读；同Engine离开再入仍保留说明，换Engine不继承", async () => {
+  const { expected, status } = commitApprovedFixture();
+  call.mockResolvedValueOnce(approvedCommitResponse);
+  refetchGitStatus.mockRejectedValueOnce(new Error("刷新失败"));
+  await mount("git/staged");
+  await fill(commitMessage(), "原说明");
+  await clickButton(button("提交"));
+  await clickButton(button("确认提交", dialog()));
+  expect(commitNotice()).toContain("已创建提交");
+  expect(commitNotice()).toContain("刷新状态失败");
+  expect(commitMessage().value).toBe("原说明");
+  await render(null);
+  await mount("git/staged");
+  expect(commitMessage().value).toBe("原说明");
+  expect(button("提交").disabled).toBe(true);
+  refetchGitStatus.mockImplementationOnce(async () => {
+    data.set("git.status", {
+      ...status,
+      files: [],
+      workbenchRepository: { ...expected, head: approvedCommitResponse.id },
+    });
+  });
+  await click("git-commit-refresh");
+  expect(commitMessage().value).toBe("");
+  expect(call).toHaveBeenCalledTimes(1);
+  expect(refetchGitStatus).toHaveBeenCalledTimes(2);
+  commitApprovedFixture();
+  await mount("git/staged");
+  await fill(commitMessage(), "另一个未提交说明");
+  connection.engine = newEngine("different", 2);
+  await mount("git/staged");
+  expect(commitMessage().value).toBe("");
+  expect(commitNotice()).toBeUndefined();
+});
+
+test("原提交确认遇实时只读或未解决冲突不发送批准", async () => {
+  const { status } = commitApprovedFixture();
+  await mount("git/staged");
+  await fill(commitMessage(), "保留说明");
+  await clickButton(button("提交"));
+  data.set("vault.info", { readOnly: true });
+  await mount("git/staged");
+  expect(button("确认提交", dialog()).disabled).toBe(true);
+  await clickButton(button("取消", dialog()));
+  data.set("vault.info", { readOnly: false });
+  data.set("git.status", { ...status, files: [{ path: "one.md", index: "U", worktree: "U" }] });
+  await mount("git/staged");
+  expect(button("提交").disabled).toBe(true);
+  expect(commitMessage().value).toBe("保留说明");
   expect(call).not.toHaveBeenCalled();
 });
 
