@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useLayoutEffect, useEffect, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { AppMenuAction } from "../src/settings/host.js";
 import {
   AppShell,
   CommandPalette,
@@ -11,6 +12,7 @@ import {
   createUiStore,
   EngineProvider,
   registerModuleLeaveGuard,
+  registerExitParticipant,
   registerDirtyDoc,
   type AppShellProps,
   type ModuleContribution,
@@ -137,7 +139,9 @@ afterEach(async () => {
 const mount = ({
   vaultId,
   ...props
-}: Partial<Pick<AppShellProps, "engineState" | "onOpenTour" | "search">> & { vaultId?: string } = {}) =>
+}: Partial<Pick<AppShellProps, "engineState" | "onOpenTour" | "search" | "onVaultChange">> & {
+  vaultId?: string;
+} = {}) =>
   act(async () => {
     const shell = (
       <AppShell
@@ -1174,4 +1178,156 @@ test("手机工作台和设置共用左抽屉，选择后归焦，821px 恢复�
   });
   expect(settingsDrawer()).toBeNull();
   expect(settingsTrigger().getAttribute("aria-expanded")).toBe("false");
+});
+
+test.each([
+  { source: "native", nextVault: "same-vault" },
+  { source: "native", nextVault: "new-vault" },
+  { source: "title", nextVault: "same-vault" },
+  { source: "title", nextVault: "new-vault" },
+] as const)(
+  "资料库 $source 原生选择器跨 $nextVault 重挂迟到，不触发当前范围离场参与者",
+  async ({ source, nextVault }) => {
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        close() {}
+      },
+    );
+    const picks: Array<(path: string | null) => void> = [];
+    const pickOpenPath = vi.fn(
+      () =>
+        new Promise<string | null>((resolve) => {
+          picks.push(resolve);
+        }),
+    );
+    const listeners = new Set<(action: AppMenuAction) => void>();
+    const open = vi.fn(async () => ({ ok: true }));
+    const close = vi.fn(async () => undefined);
+    const onVaultChange = vi.fn();
+    vi.stubGlobal("huhuHost", {
+      pickOpenPath,
+      vault: { state: async () => ({ path: "/original", readOnly: false, recent: [] }), open, close },
+      appMenu: {
+        button: false,
+        open: async () => undefined,
+        update: async () => undefined,
+        document: async () => undefined,
+        onAction(listener: (action: AppMenuAction) => void) {
+          listeners.add(listener);
+          return () => {
+            listeners.delete(listener);
+          };
+        },
+      },
+    });
+    const appearance = appearanceController();
+    const original = appearance.get();
+    let remove: (() => void) | undefined;
+    const choose = async () => {
+      if (source === "native") {
+        await act(async () => {
+          for (const listener of listeners) listener({ kind: "vault" });
+        });
+      } else {
+        await click(host.querySelector('[data-testid="vault-name"]')!);
+        await click(document.querySelector('[data-testid="vault-open-other"]')!);
+        await settle();
+      }
+    };
+    try {
+      await act(() => appearance.set({ ...original, motion: "reduced" }));
+      await mount({ vaultId: "same-vault", onVaultChange });
+      const oldTrigger = host.querySelector('[data-testid="vault-name"]')!;
+      await choose();
+      expect(pickOpenPath).toHaveBeenCalledExactlyOnceWith("directory");
+      expect(picks).toHaveLength(1);
+      // The real EngineProvider renews EngineSession by connectionGeneration even
+      // if the logical Vault ID is unchanged; no synthetic permit is supplied.
+      await mount({ vaultId: nextVault, onVaultChange });
+      expect(oldTrigger.isConnected).toBe(false);
+      const guard = vi.fn(() => false);
+      remove = registerExitParticipant(guard);
+      await act(async () => picks[0]!("/old-chooser-result"));
+      expect(guard).not.toHaveBeenCalled();
+      expect(open).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+      expect(onVaultChange).not.toHaveBeenCalled();
+      expect(host.querySelector('dialog[open][data-testid="svault-switch-dialog"]')).toBeNull();
+      // The current owner can still use either entry; its real guard is consulted exactly once.
+      await choose();
+      expect(picks).toHaveLength(2);
+      await act(async () => picks[1]!("/new-chooser-result"));
+      expect(guard).toHaveBeenCalledOnce();
+      expect(open).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+    } finally {
+      remove?.();
+      await act(() => appearance.set(original));
+    }
+  },
+);
+
+test("实际四槽结算后目标回调抛错，原导航拒绝同一错误且其余槽及后续导航可用", async () => {
+  const save = vi.fn(() => true);
+  function Protected({ registerProtection }: ModuleProps) {
+    useLayoutEffect(() => {
+      let dirty = true;
+      return registerProtection?.({
+        isProtected: () => dirty,
+        save: () => {
+          const ok = save();
+          if (ok) dirty = false;
+          return ok;
+        },
+      });
+    }, [registerProtection]);
+    return <input aria-label="受保护编辑" />;
+  }
+  registry.register({
+    modules: ["mcp", "乙", "丙", "丁"].map((id, i) => ({
+      ...module(id, id, i + 10),
+      keepAlive: "lru",
+      component: Protected,
+    })),
+  });
+  await mount();
+  for (const name of ["mcp", "乙", "丙", "丁"]) await click(rail(name));
+  await settle();
+  expect(panes()).toEqual({ mcp: "hidden", 乙: "hidden", 丙: "hidden", 丁: "active" });
+  const original = host.querySelector<HTMLInputElement>('[data-pane="丁"] input')!;
+  original.value = "保留的未结算输入";
+  const cause = new Error("目标导航回调失败");
+  const onOpen = vi.fn(() => {
+    throw cause;
+  });
+  const outcome = vi.fn();
+  await act(async () => {
+    original.focus();
+    void Promise.resolve(ui.getState().openModule("tasks", { onOpen, returnFocus: rail("任务") })).then(
+      (result) => outcome("resolved", result),
+      (error: unknown) => outcome("rejected", error),
+    );
+  });
+  await settle();
+  const prompt = () => host.querySelector<HTMLDialogElement>('[data-testid="keepalive-settle"]');
+  expect(prompt()?.open).toBe(true);
+  expect(onOpen).not.toHaveBeenCalled();
+  await click([...prompt()!.querySelectorAll("button")].find((b) => b.textContent === "保存并释放乙")!);
+  await settle();
+  expect(outcome).toHaveBeenCalledExactlyOnceWith("rejected", cause);
+  expect(onOpen).toHaveBeenCalledOnce();
+  expect(save).toHaveBeenCalledOnce();
+  expect(prompt()).toBeNull();
+  expect(ui.getState().activeModule).toBe("tasks");
+  expect(panes()).toEqual({ mcp: "hidden", 丙: "hidden", 丁: "hidden", tasks: "active" });
+  expect(original.isConnected).toBe(true);
+  expect(original.value).toBe("保留的未结算输入");
+
+  await click(rail("丁"));
+  await settle();
+  expect(ui.getState().activeModule).toBe("丁");
+  expect(host.querySelector('[data-pane="丁"] input')).toBe(original);
+  expect(prompt()).toBeNull();
+  expect(save).toHaveBeenCalledOnce();
 });

@@ -74,8 +74,8 @@ import { focusOpenedModule } from "./destination-focus.js";
 import { VaultMenu } from "./VaultMenu.js";
 import { VaultSwitchContext, VaultSwitchDialog } from "./VaultSwitchDialog.js";
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, type UiState } from "../state/ui-store.js";
-import { collectDirtyDocs } from "../state/flushers.js";
-import { checkExitParticipants, localExitRequest } from "../state/exit-participants.js";
+import { collectDirtyDocs, currentVaultExitScope } from "../state/flushers.js";
+import { checkExitParticipants, localExitRequest, type ExitApproval } from "../state/exit-participants.js";
 
 export const BrowserLogoutContext = createContext<(() => void) | undefined>(undefined);
 
@@ -332,7 +332,8 @@ export function AppShell({
       }),
     ),
   );
-  const vaultId = useOptionalEngine()?.vaultId;
+  const engine = useOptionalEngine();
+  const vaultId = engine?.vaultId;
   const moduleTabId = useId();
   const tabLayout = useMemo(() => ({ layout: s.tabLayout, setLayout: s.setTabLayout }), [s.tabLayout, s.setTabLayout]);
   const moduleTabs = useMemo(
@@ -345,8 +346,11 @@ export function AppShell({
       }),
     [s.openTabs, modules],
   );
+  const switchOwner = useMemo(() => ({ engine }), [engine]);
+  const liveSwitchOwner = useRef<{ owner: typeof switchOwner; scopeCurrent: () => boolean } | null>(null);
   const [switchOpen, setSwitchOpen] = useState(false);
-  const switchChecking = useRef<AbortController | null>(null);
+  const [switchApproval, setSwitchApproval] = useState<ExitApproval | null>(null);
+  const switchChecking = useRef<{ controller: AbortController; approval: ExitApproval | null } | null>(null);
   const narrow = useNarrowNavigation();
   const railVisible = !s.focusMode && !narrow;
   const railId = useId();
@@ -387,13 +391,24 @@ export function AppShell({
   }, [narrow]);
   useRegionCycle();
   const [switchTarget, setSwitchTarget] = useState<{ path: string; name: string } | undefined>(undefined);
-  useLayoutEffect(
-    () => () => {
-      switchChecking.current?.abort();
+  useLayoutEffect(() => {
+    // Capture the real scope after the ancestor insertion effect. A picker
+    // may still be pending before any switchChecking entry has been created.
+    const registration = { owner: switchOwner, scopeCurrent: currentVaultExitScope() };
+    liveSwitchOwner.current = registration;
+    setSwitchApproval(null);
+    setSwitchOpen(false);
+    return () => {
+      if (liveSwitchOwner.current !== registration) return;
+      liveSwitchOwner.current = null;
+      switchChecking.current?.controller.abort();
       switchChecking.current = null;
-    },
-    [vaultId],
-  );
+    };
+  }, [switchOwner]);
+  const switchOwnerCurrent = useCallback(() => {
+    const registration = liveSwitchOwner.current;
+    return registration?.owner === switchOwner && registration.scopeCurrent();
+  }, [switchOwner]);
   const [vaultWritable, setVaultWritable] = useState(false);
   useEffect(() => {
     let mounted = true;
@@ -415,39 +430,65 @@ export function AppShell({
   }, [engineState, notesActive, vaultWritable]);
   const requestVaultSwitch = useCallback(
     (target?: { path: string; name: string }) => {
-      if (!onVaultChange || switchOpen || switchChecking.current) return;
-      const attempt = new AbortController();
+      if (!switchOwnerCurrent() || !onVaultChange || switchOpen || switchChecking.current) return;
+      const attempt: { controller: AbortController; approval: ExitApproval | null } = {
+        controller: new AbortController(),
+        approval: null,
+      };
       switchChecking.current = attempt;
-      void checkExitParticipants({ ...localExitRequest("vault"), signal: attempt.signal })
+      let approval: ExitApproval | undefined;
+      let retained = false;
+      void checkExitParticipants({ ...localExitRequest("vault"), signal: attempt.controller.signal }, (accepted) => {
+        approval = accepted;
+      })
         .then((allowed) => {
-          if (!allowed || attempt.signal.aborted) return;
+          if (!allowed || !switchOwnerCurrent() || switchChecking.current !== attempt || !approval?.current()) return;
+          retained = true;
+          attempt.approval = approval;
+          setSwitchApproval(approval);
           setSwitchTarget(target);
           setSwitchOpen(true);
         })
         .catch((cause: unknown) => {
-          if (!attempt.signal.aborted) feedback(cause instanceof Error ? cause.message : "无法切换资料库", "error");
+          if (!attempt.controller.signal.aborted)
+            feedback(cause instanceof Error ? cause.message : "无法切换资料库", "error");
         })
         .finally(() => {
-          if (switchChecking.current === attempt) switchChecking.current = null;
+          if (!retained && switchChecking.current === attempt) {
+            attempt.controller.abort();
+            switchChecking.current = null;
+          }
         });
     },
-    [feedback, onVaultChange, switchOpen],
+    [feedback, onVaultChange, switchOpen, switchOwnerCurrent],
   );
+  const closeVaultSwitch = useCallback((approval: ExitApproval | null) => {
+    const attempt = switchChecking.current;
+    if (!attempt || attempt.approval !== approval) return;
+    attempt.controller.abort();
+    switchChecking.current = null;
+    setSwitchApproval(null);
+    setSwitchOpen(false);
+  }, []);
   useEffect(
     () =>
       host()?.appMenu?.onAction((action) => {
         if (action.kind === "vault") {
+          if (!switchOwnerCurrent()) return;
           void host()
             ?.pickOpenPath("directory")
             .then((path) => {
               if (path) requestVaultSwitch({ path, name: path.split(/[\\/]/).filter(Boolean).at(-1) ?? path });
+            })
+            .catch((cause: unknown) => {
+              if (switchOwnerCurrent()) feedback(cause instanceof Error ? cause.message : "无法选择目录", "error");
             });
         } else if (engineState === "ready") {
           if (action.kind === "palette") ui.getState().setPaletteOpen(true);
           if (action.kind === "focus") ui.getState().setFocusMode(!ui.getState().focusMode);
         }
       }),
-    [engineState, requestVaultSwitch, ui],
+    [engineState, feedback, requestVaultSwitch, switchOwnerCurrent, ui],
   );
   const moduleIcons = useMemo(() => registry.pluginIcons(), [modules, registry]);
   const active = modules.find((m) => m.id === s.activeModule) ?? null;
@@ -774,10 +815,11 @@ export function AppShell({
               {onVaultChange ? (
                 <VaultSwitchDialog
                   open={switchOpen}
+                  approval={switchApproval}
                   {...(switchTarget ? { target: switchTarget } : {})}
-                  onClose={() => setSwitchOpen(false)}
+                  onClose={() => closeVaultSwitch(switchApproval)}
                   onVaultChange={(vault) => {
-                    setSwitchOpen(false);
+                    closeVaultSwitch(switchApproval);
                     onVaultChange(vault);
                   }}
                 />

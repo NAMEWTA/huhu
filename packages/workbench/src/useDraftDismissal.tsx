@@ -23,6 +23,7 @@ export function useDraftDismissal({
   close,
   registerLeaveGuard,
   enabled = true,
+  captureCleanApproval,
 }: {
   dirty: boolean;
   enabled?: boolean;
@@ -30,6 +31,8 @@ export function useDraftDismissal({
   saving?: boolean;
   close(): void;
   registerLeaveGuard: ModuleProps["registerLeaveGuard"];
+  /** Optional owner proof for a clean global-exit approval, captured without saving or prompting. */
+  captureCleanApproval?: () => (() => boolean) | null;
 }) {
   const [confirming, setConfirming] = useState(false);
   const keep = useRef<HTMLButtonElement>(null);
@@ -100,7 +103,14 @@ export function useDraftDismissal({
           continue;
         }
         if (state.locked) return false;
-        if (!state.dirty) return true;
+        if (!state.dirty) {
+          if (request.requireCurrent && captureCleanApproval) {
+            const current = captureCleanApproval();
+            if (!current) return false;
+            request.requireCurrent(current);
+          }
+          return true;
+        }
         const abort = () => finish(false);
         request.signal.addEventListener("abort", abort, { once: true });
         return request.waitForUser(confirm()).finally(() => request.signal.removeEventListener("abort", abort));
@@ -112,7 +122,7 @@ export function useDraftDismissal({
       unregisterLeave?.();
       unregisterExit();
     };
-  }, [confirm, enabled, finish, registerLeaveGuard]);
+  }, [captureCleanApproval, confirm, enabled, finish, registerLeaveGuard]);
 
   useEffect(() => {
     latest.current.mounted = true;

@@ -100,14 +100,25 @@ export function createUiStore(
     const admit = admissions.get(store);
     const original = store.getState().openTabs;
     const trigger = globalThis.document?.activeElement;
+    const guard = from ? leaveGuards.get(store)?.get(from) : undefined;
+    const approvals: Array<{ current(): boolean; notify(): void }> = [];
     const current = () =>
       admissions.get(store) === admit &&
       store.getState().activeModule === from &&
       store.getState().openTabs === original &&
-      isCurrent?.() !== false;
+      isCurrent?.() !== false &&
+      (!approvals.length ||
+        (from !== null &&
+          leaveGuards.get(store)?.get(from) === guard &&
+          approvals.every((approval) => approval.current())));
     const commit = () => {
       if (!current()) return false;
       action();
+      // Guard approval, settlement and same-module actions are not departures.
+      // Preserve action/onOpen errors: never consume a guard callback for a failed action.
+      if (from !== store.getState().activeModule) {
+        for (const approval of approvals.splice(0)) approval.notify();
+      }
       return true;
     };
     const proceed = (allowed: boolean) => {
@@ -122,7 +133,10 @@ export function createUiStore(
           })
         : commit();
     };
-    const result = from ? leaveGuards.get(store)?.get(from)?.(localExitRequest("navigation")) : undefined;
+    const request = localExitRequest("navigation");
+    if (from && destination && destination.target !== from)
+      request.onNavigationCommitted = (current, notify) => approvals.push({ current, notify });
+    const result = guard?.(request);
     return result instanceof Promise ? result.then(proceed, () => false) : proceed(result !== false);
   };
   const store: StoreApi<UiState> = createStore<UiState>((set, get) => ({

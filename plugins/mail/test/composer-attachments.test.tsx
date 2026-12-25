@@ -14,6 +14,7 @@ const harness = vi.hoisted(() => ({
   },
   schedule: false,
   reopenedRevision: undefined as string | undefined,
+  attachmentRegistration: undefined as undefined | (() => Promise<{ handle: string }>),
   status: undefined as Promise<void> | undefined,
   outcome: "unknown",
   calls: [] as { capability: string; input: unknown; options: unknown }[],
@@ -32,7 +33,8 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     },
     call: async (capability: string, input: unknown, options: unknown) => {
       harness.calls.push({ capability, input, options });
-      if (capability === "mail.drafts.beginAttachmentUpload") return { handle: "original-upload" };
+      if (capability === "mail.drafts.beginAttachmentUpload")
+        return harness.attachmentRegistration?.() ?? { handle: "original-upload" };
       if (capability === "mail.outbox.submit") {
         if (harness.outcome === "offline") throw new actual.CapabilityError("TIMEOUT", "等待响应超时");
         if (harness.outcome === "sending")
@@ -150,6 +152,7 @@ beforeEach(() => {
   harness.endpoint = { ...harness.endpoint, host: { ...harness.endpoint.host, draftScopeId: "fixture" } };
   harness.schedule = false;
   harness.reopenedRevision = undefined;
+  harness.attachmentRegistration = undefined;
   harness.status = undefined;
   harness.receipt = undefined;
   harness.release = undefined;
@@ -188,19 +191,26 @@ const draft = {
   ],
 };
 
-test.each(["rejected", "unknown", "invalid", "success"])(
+test.each(["rejected", "unknown", "invalid", "other-receipt", "success"])(
   "浏览器上传 %s 在读取撤权证据前冻结会话，保留原草稿和句柄",
   async (outcome) => {
     const scope = "scope-" + outcome;
     harness.endpoint.host.draftScopeId = scope;
     const lifetime = browserSessionLifetime(harness.endpoint)!;
     const success = outcome === "success";
-    const uncertain = outcome === "invalid" || outcome === "unknown";
+    const uncertain = outcome === "invalid" || outcome === "unknown" || outcome === "other-receipt";
+    const storageKey = "huhu.mail.attachment." + JSON.stringify(["vault-mail", scope, "d1"]);
+    const evidence = Promise.withResolvers<void>();
     let frozenDuringRead = false;
+    let storedBeforePost: string | null = null;
+    let storedBeforeEvidence: string | null = null;
     const send = vi.fn(async (_url: URL, init: RequestInit) => {
+      storedBeforePost = sessionStorage.getItem(storageKey);
       const response = new Response(null, { status: success ? 200 : 401 });
       vi.spyOn(response, "json").mockImplementation(async () => {
         frozenDuringRead = lifetime.signal.aborted && init.signal?.aborted === false;
+        storedBeforeEvidence = sessionStorage.getItem(storageKey);
+        if (!success) await evidence.promise;
         if (outcome === "invalid") throw new SyntaxError("invalid response");
         return success
           ? { ok: true, data: { status: "attached", draft: { ...draft, revision: "r2" }, deduped: false } }
@@ -210,7 +220,10 @@ test.each(["rejected", "unknown", "invalid", "success"])(
                 code: "PERMISSION_DENIED",
                 message: "会话不可用",
                 retryable: false,
-                details: { handle: "original-upload", outcome },
+                details: {
+                  handle: outcome === "other-receipt" ? "another-completed-attachment" : "original-upload",
+                  outcome: outcome === "other-receipt" ? "rejected" : outcome,
+                },
               },
             };
       });
@@ -288,17 +301,58 @@ test.each(["rejected", "unknown", "invalid", "success"])(
       file.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await settle();
-    expect(frozenDuringRead).toBe(!success);
-    expect(lifetime.signal.aborted).toBe(!success);
-    expect(host.textContent).toContain(uncertain ? "附件上传结果未知" : success ? "附件已保存" : "本次附件上传未提交");
-    expect(host.textContent).toContain("报价.pdf");
+    try {
+      expect(frozenDuringRead).toBe(!success);
+      expect(lifetime.signal.aborted).toBe(!success);
+      expect(JSON.parse(storedBeforePost!)).toEqual({ handle: "original-upload", expectedRevision: "r1" });
+      expect(JSON.parse(storedBeforeEvidence!)).toEqual({ handle: "original-upload", expectedRevision: "r1" });
+      if (success) {
+        expect(host.textContent).toContain("附件已保存");
+        expect(host.textContent).toContain("报价.pdf");
+      } else {
+        // The real provider synchronously removes the revoked session. Old
+        // mail content must not be displayed to show a late upload error.
+        expect(host.textContent).toBe("");
+        expect(JSON.parse(sessionStorage.getItem(storageKey)!)).toEqual({
+          handle: "original-upload",
+          expectedRevision: "r1",
+        });
+        // A fresh authenticated endpoint for the same draft scope can return
+        // before the original 401 body's evidence becomes available.
+        harness.endpoint = {
+          ...harness.endpoint,
+          host: { ...harness.endpoint.host, sessionId: "reauth-" + outcome },
+        };
+        await mount("reauth-before-evidence");
+        expect(browserSessionLifetime(harness.endpoint)?.signal.aborted).toBe(false);
+        expect(host.textContent).toContain("报价.pdf");
+        expect(host.textContent).toContain("附件上传结果未知");
+        for (const label of ["添加附件", "发送邮件", "已核对附件"]) {
+          expect(button(label)?.disabled, label).toBe(true);
+          await click(button(label));
+        }
+        expect(send).toHaveBeenCalledOnce();
+        expect(harness.calls.filter(({ capability }) => capability === "mail.outbox.submit")).toHaveLength(0);
+      }
+    } finally {
+      evidence.resolve();
+    }
+    await settle();
     expect(host.textContent).not.toContain("无法导入附件");
     expect(harness.calls[0]).toMatchObject({
       capability: "mail.drafts.beginAttachmentUpload",
       input: { draftId: "d1", expectedRevision: "r1", name: "new.pdf", size: 3 },
     });
-    const storageKey = "huhu.mail.attachment." + JSON.stringify(["vault-mail", scope, "d1"]);
+    if (!success && !uncertain) {
+      expect(host.textContent).toContain("本次附件上传未提交");
+      expect(host.textContent).not.toContain("附件上传结果未知");
+      expect(host.textContent).toContain("报价.pdf");
+      expect(button("发送邮件")?.disabled).toBe(false);
+      expect(button("添加附件")?.disabled).toBe(false);
+      await click(button("知道了"));
+    }
     if (uncertain) {
+      expect(button("已核对附件")?.disabled).toBe(false);
       expect(JSON.parse(sessionStorage.getItem(storageKey)!)).toEqual({
         handle: "original-upload",
         expectedRevision: "r1",
@@ -372,6 +426,256 @@ test.each(["rejected", "unknown", "invalid", "success"])(
     expect(harness.calls.some(({ capability }) => capability === "mail.drafts.cancelAttachmentUpload")).toBe(false);
   },
 );
+test("正常离开写信页时已发POST的中断仍保留原句柄，重开不能盲目重传", async () => {
+  const scope = "scope-navigation-interrupt";
+  harness.endpoint.host.draftScopeId = scope;
+  const storageKey = "huhu.mail.attachment." + JSON.stringify(["vault-mail", scope, "d1"]);
+  let transport: AbortSignal | undefined;
+  const sent = vi.fn((_url: URL, init: RequestInit) => {
+    transport = init.signal ?? undefined;
+    return new Promise<Response>((_, reject) => {
+      transport?.addEventListener("abort", () => reject(new DOMException("navigation", "AbortError")), { once: true });
+    });
+  });
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
+  vi.stubGlobal("fetch", (url: URL, init: RequestInit) =>
+    String(url).endsWith("/api/v1/call") ? Promise.resolve(Response.json({ ok: true, data: null })) : sent(url, init),
+  );
+  const account = {
+    accountId: "a",
+    definition: { settings: { smtpEnabled: true, email: "owner@example.test", label: "owner" } },
+    authState: { "account-password": "configured" },
+  };
+  const mount = (key: string) =>
+    act(() =>
+      root.render(
+        <EngineProvider endpoint={harness.endpoint} key={key}>
+          <MotionProvider preference="full">
+            <MailComposer
+              draft={{ ...draft, accountId: "a", to: ["first@example.test"] } as never}
+              inline
+              accounts={[account] as never}
+              initialAccountId="a"
+              readOnly={false}
+              previousDelivery={false}
+              registerLeaveGuard={() => () => undefined}
+              onChanged={() => undefined}
+              onSenderChange={() => undefined}
+              onClose={() => undefined}
+              onSent={() => undefined}
+            />
+          </MotionProvider>
+        </EngineProvider>,
+      ),
+    );
+  await mount("first");
+  await settle();
+  const file = host.querySelector<HTMLInputElement>("input[type=file]")!;
+  Object.defineProperty(file, "files", { value: [new File(["abc"], "new.pdf")] });
+  await act(async () => {
+    file.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await settle();
+  expect(sent).toHaveBeenCalledOnce();
+  expect(JSON.parse(sessionStorage.getItem(storageKey)!)).toEqual({
+    handle: "original-upload",
+    expectedRevision: "r1",
+  });
+  await act(() => root.render(null));
+  await settle();
+  expect(transport?.aborted).toBe(true);
+  expect(browserSessionLifetime(harness.endpoint)?.signal.aborted).toBe(false);
+  expect(harness.calls.some(({ capability }) => capability === "mail.drafts.cancelAttachmentUpload")).toBe(false);
+  await mount("returned");
+  await settle();
+  expect(host.textContent).toContain("附件上传结果未知");
+  expect(host.textContent).toContain("报价.pdf");
+  const button = (label: string) =>
+    Array.from(host.querySelectorAll("button")).find((node) => node.textContent?.trim() === label);
+  expect(button("添加附件")?.disabled).toBe(true);
+  expect(button("发送邮件")?.disabled).toBe(true);
+  expect(button("已核对附件")?.disabled).toBe(false);
+  await click(button("已核对附件"));
+  expect(sessionStorage.getItem(storageKey)).toBeNull();
+  expect(sent).toHaveBeenCalledOnce();
+});
+
+test("同一草稿上传恢复记录不能写入时，不传送原件且只清理未使用登记", async () => {
+  const scope = "scope-receipt-storage-unavailable";
+  harness.endpoint.host.draftScopeId = scope;
+  const storageKey = "huhu.mail.attachment." + JSON.stringify(["vault-mail", scope, "d1"]);
+  const originalSetItem = Storage.prototype.setItem;
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+    if (key === storageKey) throw new Error("fixture storage unavailable");
+    return originalSetItem.call(this, key, value);
+  });
+  const post = vi.fn();
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
+  vi.stubGlobal("fetch", (url: URL, init: RequestInit) => {
+    if (String(url).endsWith("/api/v1/call")) return Promise.resolve(Response.json({ ok: true, data: null }));
+    post(url, init);
+    return Promise.reject(new Error("unexpected attachment POST"));
+  });
+  await act(() =>
+    root.render(
+      <EngineProvider endpoint={harness.endpoint}>
+        <MotionProvider preference="full">
+          <MailComposer
+            draft={draft as never}
+            inline
+            accounts={[]}
+            initialAccountId={null}
+            readOnly={false}
+            previousDelivery={false}
+            registerLeaveGuard={() => () => undefined}
+            onChanged={() => undefined}
+            onSenderChange={() => undefined}
+            onClose={() => undefined}
+            onSent={() => undefined}
+          />
+        </MotionProvider>
+      </EngineProvider>,
+    ),
+  );
+  await settle();
+  const file = host.querySelector<HTMLInputElement>("input[type=file]")!;
+  Object.defineProperty(file, "files", { value: [new File(["abc"], "new.pdf")] });
+  await act(async () => {
+    file.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await settle();
+  expect(post).not.toHaveBeenCalled();
+  expect(harness.calls.filter(({ capability }) => capability === "mail.drafts.beginAttachmentUpload")).toHaveLength(1);
+  expect(
+    harness.calls
+      .filter(({ capability }) => capability === "mail.drafts.cancelAttachmentUpload")
+      .map(({ input }) => input),
+  ).toEqual([{ handle: "original-upload" }]);
+  expect(sessionStorage.getItem(storageKey)).toBeNull();
+  expect(host.textContent).toContain("无法保留附件上传状态");
+  expect(host.textContent).toContain("报价.pdf");
+  expect(browserSessionLifetime(harness.endpoint)?.signal.aborted).toBe(false);
+});
+
+test("登记待回执时点击取消上传不发送原件，取消原句柄并允许新附件", async () => {
+  const scope = "scope-preflight-user-cancel";
+  harness.endpoint.host.draftScopeId = scope;
+  const storageKey = "huhu.mail.attachment." + JSON.stringify(["vault-mail", scope, "d1"]);
+  const registered = Promise.withResolvers<void>();
+  let registrations = 0;
+  harness.attachmentRegistration = async () => {
+    if (++registrations === 1) {
+      await registered.promise;
+      return { handle: "unused-upload" };
+    }
+    return { handle: "next-upload" };
+  };
+  const nextAttachment = { digest: "c".repeat(64), name: "next.pdf", size: 3, state: "ready" };
+  let markerBeforePost: string | null = null;
+  const post = vi.fn(async (_url: URL, _init: RequestInit) => {
+    markerBeforePost = sessionStorage.getItem(storageKey);
+    return Response.json({
+      ok: true,
+      data: {
+        status: "attached",
+        draft: { ...draft, revision: "r2", attachments: [...draft.attachments, nextAttachment] },
+        deduped: false,
+      },
+    });
+  });
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
+  vi.stubGlobal("fetch", (url: URL, init: RequestInit) =>
+    String(url).endsWith("/api/v1/call") ? Promise.resolve(Response.json({ ok: true, data: null })) : post(url, init),
+  );
+  await act(() =>
+    root.render(
+      <EngineProvider endpoint={harness.endpoint}>
+        <MotionProvider preference="full">
+          <MailComposer
+            draft={draft as never}
+            inline
+            accounts={[]}
+            initialAccountId={null}
+            readOnly={false}
+            previousDelivery={false}
+            registerLeaveGuard={() => () => undefined}
+            onChanged={() => undefined}
+            onSenderChange={() => undefined}
+            onClose={() => undefined}
+            onSent={() => undefined}
+          />
+        </MotionProvider>
+      </EngineProvider>,
+    ),
+  );
+  await settle();
+  const button = (label: string) =>
+    Array.from(host.querySelectorAll("button")).find((node) => node.textContent?.trim() === label);
+  const select = (file: File) =>
+    act(async () => {
+      const input = host.querySelector<HTMLInputElement>("input[type=file]")!;
+      Object.defineProperty(input, "files", { configurable: true, value: [file] });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  try {
+    await select(new File(["abc"], "cancel-before-post.pdf"));
+    await settle();
+    expect(registrations).toBe(1);
+    expect(post).not.toHaveBeenCalled();
+    const cancel = button("取消上传");
+    expect(cancel?.disabled).toBe(false);
+    await click(cancel);
+    expect(post).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => registered.resolve());
+  }
+  await settle();
+  expect(post).not.toHaveBeenCalled();
+  expect(harness.calls.filter(({ capability }) => capability === "mail.drafts.cancelAttachmentUpload")).toMatchObject([
+    { input: { handle: "unused-upload" } },
+  ]);
+  expect(sessionStorage.getItem(storageKey)).toBeNull();
+  expect(browserSessionLifetime(harness.endpoint)?.signal.aborted).toBe(false);
+  expect(host.textContent).toContain("附件上传已取消。");
+  expect(host.textContent).not.toContain("附件上传结果未知");
+  expect(host.textContent).not.toContain("cancel-before-post.pdf");
+  expect(host.textContent).toContain("报价.pdf");
+  expect(button("添加附件")?.disabled).toBe(false);
+  expect(button("取消上传")).toBeUndefined();
+
+  const next = new File(["def"], "next.pdf");
+  await select(next);
+  await settle();
+  expect(harness.calls.filter(({ capability }) => capability === "mail.drafts.beginAttachmentUpload")).toMatchObject([
+    { input: { draftId: "d1", expectedRevision: "r1", name: "cancel-before-post.pdf", size: 3 } },
+    { input: { draftId: "d1", expectedRevision: "r1", name: "next.pdf", size: 3 } },
+  ]);
+  expect(post).toHaveBeenCalledOnce();
+  const [url, request] = post.mock.calls[0]!;
+  expect(String(url)).toBe(harness.endpoint.baseUrl + "/api/v1/mail/attachments/next-upload");
+  expect(request.body).toBe(next);
+  expect(JSON.parse(markerBeforePost!)).toEqual({ handle: "next-upload", expectedRevision: "r1" });
+  expect(sessionStorage.getItem(storageKey)).toBeNull();
+  expect(host.textContent).toContain("附件已保存。");
+  expect(host.textContent).toContain("next.pdf");
+  expect(harness.calls.filter(({ capability }) => capability === "mail.drafts.cancelAttachmentUpload")).toHaveLength(1);
+});
+
 test("移除未发送草稿的附件：不弹确认，服务端确认后只做行高收起，收起结束才离开列表", async () => {
   await act(() =>
     root.render(

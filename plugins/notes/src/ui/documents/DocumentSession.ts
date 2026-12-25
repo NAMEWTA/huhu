@@ -76,6 +76,8 @@ export interface SessionSnapshot {
   /** 正文与最近确认的磁盘内容不同，或写入结果未核实，需要保留缓冲。 */
   readonly hasUnsaved: boolean;
   readonly writeUnconfirmed: boolean;
+  /** 仅输入法候选尚未提交；正文缓冲、dirty revision 与草稿仍实时更新，不是无修改。 */
+  readonly preeditOnly: boolean;
 }
 
 export interface SessionOptions {
@@ -108,7 +110,15 @@ export type MarkdownEquivalence = (baseline: string, current: string) => boolean
 
 interface EditorComposition {
   isComposing(): boolean;
+  onCompositionStarted?(listener: Listener): () => void;
   onCompositionSettled(listener: Listener): () => void;
+}
+
+interface CompositionBaseline {
+  editor: EditorComposition;
+  generation: number;
+  diskRevision: number;
+  clean: boolean;
 }
 
 interface SaveSnapshot {
@@ -211,10 +221,13 @@ export class DocumentSession {
   private loadSeq = 0;
   private externalCheckSeq = 0;
   private deferredExternalCheck: { generation: number; loadSeq: number } | null = null;
+  private pendingExternalRead: { generation: number; loadSeq: number } | null = null;
+  private compositionBaseline: CompositionBaseline | null = null;
   private readonly listeners = new Set<Listener>();
   private readonly drainers = new Set<{
     flush: () => void | Promise<void>;
     composition: EditorComposition | undefined;
+    unsubscribeStart: (() => void) | undefined;
     unsubscribe: (() => void) | undefined;
   }>();
   private snap: SessionSnapshot;
@@ -274,6 +287,8 @@ export class DocumentSession {
     this.activeFileWrite = null;
     this.inflight = null;
     this.pendingSaveNotices.clear();
+    this.pendingExternalRead = null;
+    this.compositionBaseline = null;
     this.deferredExternalCheck = null;
     this.clearAutosave();
     previous.abort();
@@ -396,6 +411,18 @@ export class DocumentSession {
   getSnapshot = (): SessionSnapshot => this.snap;
   private emit(): void {
     this.storeBrowserCheckpoint();
+    const composition = this.compositionBaseline;
+    // 在同一次组合中也不能把已观察到的写入、冲突、错误重新解释为只剩候选字。
+    if (
+      composition &&
+      (!this.isBaselineCurrent(composition.generation) ||
+        composition.diskRevision !== this.diskRevision ||
+        this.activeFileWrite ||
+        this.lateWriteConflict ||
+        this.flushError ||
+        (this.state !== "saved" && this.state !== "dirty"))
+    )
+      composition.clean = false;
     this.snap = this.build();
     this.syncPoll();
     for (const l of this.listeners) l();
@@ -415,6 +442,10 @@ export class DocumentSession {
         this.activeFileWrite?.unconfirmed === true ||
         this.interruptedWrite !== null ||
         this.lateWriteConflict?.unconfirmed === true,
+      preeditOnly:
+        this.state === "dirty" &&
+        this.compositionBaseline?.clean === true &&
+        this.compositionBaseline.editor.isComposing(),
     };
   }
 
@@ -642,15 +673,30 @@ export class DocumentSession {
 
   // ---- 编辑 ----
   /** 把编辑器 / 源码 / 属性面板的新全文交给会话。 */
-  setText(next: string, origin: SetTextOrigin = "editor", equivalentMarkdown?: MarkdownEquivalence): void {
+  setText(
+    next: string,
+    origin: SetTextOrigin = "editor",
+    equivalentMarkdown?: MarkdownEquivalence,
+    editor?: EditorComposition,
+  ): void {
     if (this.disposed || !this.loaded || next === this.text) return;
+    const composition = this.compositionBaseline;
+    if (
+      composition &&
+      (composition.editor !== editor || !editor?.isComposing() || (origin !== "editor" && origin !== "source"))
+    )
+      composition.clean = false;
+    // 同步交付的预编辑会使干净复读的 canAdopt 失效；先留下结算后核对义务。
+    this.deferPendingExternalReadWhileComposing();
     const richOnly = this.text === this.savedText || this.equivalentMarkdown !== undefined;
     this.equivalentMarkdown = origin === "editor" && richOnly ? equivalentMarkdown : undefined;
     this.text = next;
     this.revision++;
     // 文件写入未结算时，撤销回上次确认的正文仍可排队保存。
-    if (this.lateWriteConflict) this.state = "conflict";
-    else {
+    if (this.lateWriteConflict || (this.state === "conflict" && this.isEditorComposing())) {
+      this.state = "conflict";
+      this.clearAutosave();
+    } else {
       this.state = next === this.savedText && !this.activeFileWrite ? "saved" : "dirty";
       this.armAutosave();
     }
@@ -698,12 +744,18 @@ export class DocumentSession {
     const drainer = {
       flush: fn,
       composition,
+      unsubscribeStart: composition && composition.onCompositionStarted?.(() => this.beginComposition(composition)),
       unsubscribe: composition?.onCompositionSettled(this.resumeAfterComposition),
     };
     this.drainers.add(drainer);
     return () => {
       if (!this.drainers.delete(drainer)) return;
+      drainer.unsubscribeStart?.();
       drainer.unsubscribe?.();
+      if (this.compositionBaseline?.editor === composition) {
+        this.compositionBaseline = null;
+        if (this.snap.preeditOnly) this.emit();
+      }
       this.resumeAfterComposition();
     };
   }
@@ -1268,6 +1320,41 @@ export class DocumentSession {
     return false;
   }
 
+  private beginComposition(editor: EditorComposition): void {
+    if (this.disposed || !this.loaded) return;
+    // 同一组合尚未完成而再次开始、或另一编辑器加入组合，不能证明仍只有候选字。
+    if (this.compositionBaseline) {
+      this.compositionBaseline.clean = false;
+      if (this.snap.preeditOnly) this.emit();
+    } else
+      this.compositionBaseline = {
+        editor,
+        generation: this.baselineGeneration,
+        diskRevision: this.diskRevision,
+        clean:
+          this.isBaselineCurrent(this.baselineGeneration) &&
+          this.state === "saved" &&
+          !this.hasUnsavedText() &&
+          !this.activeFileWrite &&
+          !this.lateWriteConflict &&
+          !this.flushError &&
+          ![...this.drainers].some(({ composition }) => composition !== editor && composition?.isComposing()),
+      };
+    this.deferPendingExternalReadWhileComposing();
+  }
+
+  private deferPendingExternalReadWhileComposing(): void {
+    const pending = this.pendingExternalRead;
+    if (
+      pending &&
+      this.isBaselineCurrent(pending.generation) &&
+      pending.loadSeq === this.loadSeq &&
+      !this.activeFileWrite &&
+      !this.lateWriteConflict
+    )
+      this.deferExternalCheckWhileComposing(pending.generation, pending.loadSeq);
+  }
+
   private deferExternalCheckWhileComposing(generation: number, loadSeq: number): boolean {
     if (!this.isEditorComposing()) return false;
     this.deferredExternalCheck = { generation, loadSeq };
@@ -1276,6 +1363,9 @@ export class DocumentSession {
 
   private resumeAfterComposition = (): void => {
     if (this.isEditorComposing()) return;
+    this.compositionBaseline = null;
+    // 提交时即使最终事务与最近交付的一样，也要结束候选字的显示语义。
+    if (this.snap.preeditOnly) this.emit();
     if (this.autosaveAfterComposition && this.state === "dirty") this.armAutosave();
     const deferred = this.deferredExternalCheck;
     if (!deferred) return;
@@ -1360,9 +1450,15 @@ export class DocumentSession {
       const generation = this.baselineGeneration;
       const loading = this.loadFile(undefined, canReload, "external");
       const seq = this.loadSeq;
-      void loading.catch((error: unknown) => {
-        if (this.isBaselineCurrent(generation) && this.loadSeq === seq && canReload()) this.fail(error);
-      });
+      const pending = { generation, loadSeq: seq };
+      this.pendingExternalRead = pending;
+      void loading
+        .catch((error: unknown) => {
+          if (this.isBaselineCurrent(generation) && this.loadSeq === seq && canReload()) this.fail(error);
+        })
+        .finally(() => {
+          if (this.pendingExternalRead === pending) this.pendingExternalRead = null;
+        });
     } else {
       void this.checkDirtyExternalChange();
     }
@@ -1620,9 +1716,14 @@ export class DocumentSession {
     this.reconnecting = null;
     this.disconnectDrain = null;
     connection?.abort();
+    this.pendingExternalRead = null;
+    this.compositionBaseline = null;
     this.deferredExternalCheck = null;
     this.listeners.clear();
-    for (const { unsubscribe } of this.drainers) unsubscribe?.();
+    for (const { unsubscribeStart, unsubscribe } of this.drainers) {
+      unsubscribeStart?.();
+      unsubscribe?.();
+    }
     this.drainers.clear();
   }
 }

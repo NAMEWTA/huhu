@@ -1,6 +1,13 @@
 import { APPEARANCE_CHANGED, appearanceController, Button, EmptyState, useWorkbenchFeedback } from "@huhu/ui";
 import { installWorkbenchUiFonts } from "@huhu/ui/noto-fonts";
-import { checkExitParticipants, runFlushers, LaunchPage, WindowTitleBar, type VaultHostState } from "@huhu/workbench";
+import {
+  checkExitParticipants,
+  runFlushers,
+  LaunchPage,
+  WindowTitleBar,
+  type ExitApproval,
+  type VaultHostState,
+} from "@huhu/workbench";
 import type { EngineState } from "@huhu/workbench-app";
 import { DesktopWorkbenchApp } from "@huhu/workbench-app/desktop";
 import type { DesktopWorkbenchEndpoint } from "@huhu/contracts";
@@ -94,20 +101,26 @@ function connectWindowExit(): () => void {
     active = attempt;
     const { signal } = controller;
     report("checking");
-    const leave = await checkExitParticipants({
-      signal,
-      reason: "window",
-      async waitForUser(decision) {
-        signal.throwIfAborted();
-        report("waiting");
-        try {
-          return await decision;
-        } finally {
-          if (!signal.aborted) report("checking");
-        }
+    let approval: ExitApproval | undefined;
+    const leave = await checkExitParticipants(
+      {
+        signal,
+        reason: "window",
+        async waitForUser(decision) {
+          signal.throwIfAborted();
+          report("waiting");
+          try {
+            return await decision;
+          } finally {
+            if (!signal.aborted) report("checking");
+          }
+        },
       },
-    });
-    if (!leave || signal.aborted) return "stay";
+      (accepted) => {
+        approval = accepted;
+      },
+    );
+    if (!leave || !approval?.current()) return "stay";
     const previousFocus = document.activeElement;
     const body = document.body;
     const wasInert = body.inert;
@@ -119,7 +132,10 @@ function connectWindowExit(): () => void {
     };
     report("flushing");
     const summary = await runFlushers();
-    return signal.aborted ? "stay" : summary;
+    // The renderer is inert before flushing, but a queued input or session
+    // boundary can still invalidate an earlier participant. Do not replay it or
+    // return a stale positive permission through the existing window-exit IPC.
+    return approval.current() ? summary : "stay";
   };
   const unsubscribe = window.huhuHost.onExit(prepare, release);
   return () => {

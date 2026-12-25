@@ -71,3 +71,9 @@ t1hp/report07 对最后一组要求返修。删除后原路径重现可能改写
 ## 2026-12-24 17:41 原平台验收子项复测
 
 [官方复验 attempt2](https://github.com/NAMEWTA/huhu/actions/runs/51554529426/attempts/2) 同产品619的 Linux真实 S1 AF_UNIX 1/1、server IPv6 24/24、public-host17/17、knowledge-jobs3/3，全无skip/失败，Windows真实S1 named pipe1/1、package58/58、operations98/98均0skip，严格实际资源+owned lifecycle通过。原Dot native/IPv6/环境代理缺口只在此产品/目标宿主证实，M2受限搜索/外改时延仍失败，最终同提交各门禁仍必验。[总交接](../../2026-12-22-workbench-delivery-program/handoff.md)。
+
+## 2026-12-24 18:32 UTC+8 · 原分支固定排序 SQL 复用小切片
+
+原远端开发检查点 `a7d226c35068e6f9f65b9b18ac5ce2432f98cd53`，不从主线重做。独立审查 warm FTS partition 已按精确当前可见集合复用，但每查询仍重新编译相同 SQL。叶 tests-only `71b5aaf3e` 真实 `node:sqlite` `DatabaseSync.prototype.prepare`：原 vault 普通/受限两文件19过1败（8次准备，目标2）；保全见域、非命中/limit、缩权重建及文档更新的实际BM25/排序断言。实现 `bb2b6f0864135a52aea1b7f03c184283ace0787c` 仅SQL形态，每活跃实际 FTS connection最多两种 Statement（kind/no kind），close分区解除记录，不缓存权限、文件身份、见域判断、语料行或结果。原 vault20/20，原 kernel restricted22+dispatcher35=57/57，共77/77，严格 `pnpm --filter @huhu/vault run typecheck` exit0。双亲 `7e0c74259ab947be26c8f9ec0767d68527358727` = a7d226c35 + bb2b6f086；no-file 开发保全 `c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96` 已实际非强推远端回读，该head Actions[]，未正式合入。原A12老分支没有本最新主线evidence路径，因此只推原代码和叶历史，正式证据写入此较新 QA 记录，不覆盖新交接。
+
+仅降低重复 SQL 编译，原E2实际 p95 25ms/watch 50ms 仍严重未达，必须同原driver、同原语料实际复测；旧逐prepare instrumentation不是现M2。受限所有文档的实际路径/根realpath、lstat、文件身份、即时授权及交付再次核验不许削弱。普通异步 watcher 无同步失效、overflow/restart、root mount、rename/原子corpus提交的完整证据；不以yield暴露部分索引或跨await持SQLite事务。原全票、最终验证仍未签收。

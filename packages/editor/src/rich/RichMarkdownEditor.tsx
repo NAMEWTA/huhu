@@ -120,6 +120,7 @@ export interface RichEditorPort extends EditorPort {
   canRedo(): boolean;
   /** 组合开始至最终文本交付期间为 true。 */
   isComposing(): boolean;
+  onCompositionStarted(listener: () => void): () => void;
   onCompositionSettled(listener: () => void): () => void;
 }
 
@@ -279,6 +280,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
   const mixedEnvelope = useRef<string | null>(null);
   // 会话即时接收事务。组合结束通知只控制后台读盘和保存时机。
   const composing = useRef(false);
+  const compositionStartListeners = useRef(new Set<() => void>());
   const compositionListeners = useRef(new Set<() => void>());
   const ytextRef = useRef<Y.Text | null>(null);
   const providerRef = useRef<LocalDocProvider | null>(null);
@@ -315,7 +317,10 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
     const start = (e: Event) => {
       if (!inEditor(e)) return;
       clearTimeout(settleTimer);
+      // 先交付开始组合前已提交但仍在桥内的事务，不能将普通编辑算成输入法候选。
+      if (!composing.current) emitNow();
       composing.current = true;
+      for (const listener of compositionStartListeners.current) listener();
     };
     const end = (e: Event) => {
       if (!inEditor(e)) return;
@@ -682,6 +687,10 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       canUndo: () => !isRead() && documentHistory(provider.document).canUndo(),
       canRedo: () => !isRead() && documentHistory(provider.document).canRedo(),
       isComposing: () => composing.current,
+      onCompositionStarted(listener) {
+        compositionStartListeners.current.add(listener);
+        return () => compositionStartListeners.current.delete(listener);
+      },
       onCompositionSettled(listener) {
         compositionListeners.current.add(listener);
         return () => compositionListeners.current.delete(listener);

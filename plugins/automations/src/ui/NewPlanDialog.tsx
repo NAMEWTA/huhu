@@ -26,7 +26,7 @@ import { useDraftDismissal } from "@huhu/workbench";
 import { TaskReminderFields, useReminderSchedule } from "./TaskReminderEditor.js";
 import { t } from "./i18n.js";
 import { describeCron } from "../shared/schedule-summary.js";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 
 const templates = [
   { title: "一次性任务提醒", action: TASK_AUTOMATION_ACTIONS.reminder, values: { "trigger.kind": "once" } },
@@ -56,9 +56,34 @@ export function NewPlanDialog({
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const [id, setId] = useState(actions.find((action) => action.userCreationAllowed)?.actionId ?? "");
   const [template, setTemplate] = useState<number>();
-  const [dirty, setDirty] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [draftState, setDraftState] = useState({ dirty: false, saving: false, pending: false });
+  // The owner advances this snapshot synchronously at the original form events.
+  // React renders the same snapshots; the exit check never reads a delayed render.
+  const currentDraft = useRef(draftState);
+  const markChanged = useCallback(() => {
+    if (currentDraft.current.dirty) return;
+    const next = { ...currentDraft.current, dirty: true };
+    currentDraft.current = next;
+    setDraftState(next);
+  }, []);
+  const setSaving = useCallback((saving: boolean) => {
+    if (currentDraft.current.saving === saving) return;
+    const next = { ...currentDraft.current, saving };
+    currentDraft.current = next;
+    setDraftState(next);
+  }, []);
+  const setPending = useCallback((pending: boolean) => {
+    if (currentDraft.current.pending === pending) return;
+    const next = { ...currentDraft.current, pending };
+    currentDraft.current = next;
+    setDraftState(next);
+  }, []);
+  const captureCleanApproval = useCallback(() => {
+    const approved = currentDraft.current;
+    if (approved.dirty || approved.saving || approved.pending) return null;
+    return () => currentDraft.current === approved;
+  }, []);
+  const { dirty, saving, pending } = draftState;
   const { dismiss, confirmation } = useDraftDismissal({
     dirty,
     enabled: open,
@@ -66,6 +91,7 @@ export function NewPlanDialog({
     saving,
     close,
     registerLeaveGuard,
+    captureCleanApproval,
   });
   const action = actions.find((item) => item.actionId === id && item.userCreationAllowed);
   const actionRef = useRef<HTMLSelectElement>(null);
@@ -103,7 +129,7 @@ export function NewPlanDialog({
                 setTemplatesOpen(false);
                 setId(item.action);
                 setTemplate(index);
-                setDirty(true);
+                markChanged();
               }}
             >
               {item.title}
@@ -121,7 +147,7 @@ export function NewPlanDialog({
           onChange={(e) => {
             setId(e.currentTarget.value);
             setTemplate(undefined);
-            setDirty(true);
+            markChanged();
           }}
         >
           {actions
@@ -155,7 +181,7 @@ export function NewPlanDialog({
             action={action}
             saved={saved}
             initial={template === undefined ? {} : (templates[template]?.values ?? {})}
-            changed={() => setDirty(true)}
+            changed={markChanged}
             onPending={setPending}
             onBusy={setSaving}
           />

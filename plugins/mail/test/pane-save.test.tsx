@@ -6,18 +6,27 @@ import {
   createUiStore,
   EngineProvider,
   localExitRequest,
+  ModuleReadsActive,
   queryKey,
+  registerExitParticipant,
   registerModuleLeaveGuard,
+  registerPageAdmission,
+  useCapability,
   useQueryClient,
+  type ExitRequest,
+  type ModuleContribution,
+  type ModuleProtection,
 } from "@huhu/workbench";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { URL as FileURL } from "node:url";
-import { act, type ReactNode } from "react";
+import { Activity, act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MailAccount } from "../src/engine/accounts.js";
 import type { Draft } from "../src/engine/drafts.js";
 import { MailModule } from "../src/ui/MailModule.js";
+import { markSubmission, submissionPending } from "../src/ui/outbox-recovery.js";
+import { ModulePane } from "../../../packages/workbench/src/shell/keep-alive.js";
 
 vi.mock("@huhu/ui", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@huhu/ui")>();
@@ -66,8 +75,33 @@ const account: MailAccount = {
 
 let root: ReturnType<typeof createRoot>;
 let container: HTMLDivElement;
+let restoreRangeGeometry: () => void = () => undefined;
 
 beforeEach(() => {
+  // JSDOM does not implement Range geometry; ProseMirror's native paste and
+  // selection scrolling still ask it for a rect. Only supply layout geometry,
+  // not editor transactions, content, event handling or save outcomes.
+  const range = window.Range.prototype;
+  const names = ["getClientRects", "getBoundingClientRect"] as const;
+  const originals = names.map((name) => Object.getOwnPropertyDescriptor(range, name));
+  Object.defineProperty(range, "getClientRects", {
+    configurable: true,
+    value: () => {
+      const rect = new DOMRect(0, 0, 0, 0);
+      return Object.assign([rect], { item: (index: number) => (index === 0 ? rect : null) });
+    },
+  });
+  Object.defineProperty(range, "getBoundingClientRect", {
+    configurable: true,
+    value: () => new DOMRect(0, 0, 0, 0),
+  });
+  restoreRangeGeometry = () => {
+    names.forEach((name, index) => {
+      const original = originals[index];
+      if (original) Object.defineProperty(range, name, original);
+      else Reflect.deleteProperty(range, name);
+    });
+  };
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(
     "ResizeObserver",
@@ -88,9 +122,13 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
+  try {
+    await act(() => root.unmount());
+  } finally {
+    container.remove();
+    restoreRangeGeometry();
+    vi.unstubAllGlobals();
+  }
 });
 
 async function waitFor(assert: () => void) {
@@ -108,13 +146,43 @@ async function mount(
     accounts?: MailAccount[];
     desktop?: boolean;
     keepMailMounted?: boolean;
+    activityMail?: boolean;
     failDraftSave?: () => boolean;
+    beforeDraftReceipt?: (attempt: number) => void | Promise<void>;
+    unknownSubmission?: boolean;
+    actualModulePane?: boolean;
+    observeSettingsAtRoot?: boolean;
+    commitFirstWriteBeforeResponse?: boolean;
+    beforeDiscardReceipt?: () => void | Promise<void>;
   } = {},
 ) {
   const ui = createUiStore({ activeModule: "mail", openTabs: ["mail"] });
   const writes: Partial<Settings["mail"]>[] = [];
   let stored = defaults;
+  let settingsReads = 0;
+  let rootSettings: Settings | undefined;
   let draft: Draft | null = null;
+  const draftWrites: Array<{ draftId: string; expectedRevision: string | null; draft: Draft }> = [];
+  const submits: Array<{ draftId: string; expectedRevision: string | null }> = [];
+  const discards: Array<{ draftId: string; expectedRevision: string | null }> = [];
+  const protections = new Set<ModuleProtection>();
+  const module: ModuleContribution = {
+    id: "mail",
+    plugin: "mail",
+    title: "邮件",
+    group: "primary",
+    order: 0,
+    icon: null,
+    component: MailModule,
+    keepAlive: "lru",
+  };
+  const register = (_id: string, protection: ModuleProtection) => {
+    protections.add(protection);
+    return () => {
+      protections.delete(protection);
+    };
+  };
+  const navigate = () => undefined;
   let cache: ReturnType<typeof useQueryClient> | undefined;
 
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
@@ -127,24 +195,58 @@ async function mount(
     }
     const { capability, input } = JSON.parse(String(init.body)) as {
       capability: string;
-      input: { patch: { mail: Partial<Settings["mail"]> }; draftId: string; draft: Draft };
+      input: {
+        patch: { mail: Partial<Settings["mail"]> };
+        draftId: string;
+        expectedRevision: string | null;
+        draft: Draft;
+      };
     };
     switch (capability) {
       case "vault.info":
         return options.access ?? ok({ readOnly: false });
       case "settings.get":
-        return options.read ?? ok(stored);
+        settingsReads++;
+        return options.read && (!options.observeSettingsAtRoot || settingsReads === 1) ? options.read : ok(stored);
       case "settings.update":
         writes.push(input.patch.mail);
-        if (writes.length === 1 && options.firstWrite) return options.firstWrite;
+        if (writes.length === 1 && options.firstWrite) {
+          if (options.commitFirstWriteBeforeResponse) stored = mergeSettings(stored, input.patch);
+          return options.firstWrite;
+        }
         stored = mergeSettings(stored, input.patch);
         return ok(stored);
       case "mail.accounts.list":
         return ok({ available: true, accounts: options.accounts ?? [account] });
-      case "mail.drafts.save":
+      case "mail.drafts.save": {
         if (options.failDraftSave?.()) return failedWrite();
-        draft = { ...input.draft, draftId: input.draftId, revision: "saved-draft", attachments: [] };
-        return ok(draft);
+        expect(input.expectedRevision).toBe(draft?.revision ?? null);
+        if (draft) expect(input.draftId).toBe(draft.draftId);
+        draftWrites.push({ draftId: input.draftId, expectedRevision: input.expectedRevision, draft: input.draft });
+        const saved = {
+          ...input.draft,
+          draftId: input.draftId,
+          revision: "saved-draft-" + draftWrites.length,
+          attachments: [],
+        };
+        draft = saved;
+        await options.beforeDraftReceipt?.(draftWrites.length);
+        return ok(saved);
+      }
+      case "mail.outbox.submit":
+        submits.push({ draftId: input.draftId, expectedRevision: input.expectedRevision });
+        if (options.unknownSubmission)
+          return Response.json({ ok: false, error: { code: "TIMEOUT", message: "synthetic receipt missing" } });
+        return ok({ operationId: "synthetic-delivery" });
+      case "mail.outbox.list":
+        return ok({ operations: [] });
+      case "mail.drafts.discard":
+        expect(input.expectedRevision).toBe(draft?.revision);
+        expect(input.draftId).toBe(draft?.draftId);
+        discards.push({ draftId: input.draftId, expectedRevision: input.expectedRevision });
+        draft = null;
+        await options.beforeDiscardReceipt?.();
+        return ok({ draftId: input.draftId, discarded: true });
       case "mail.drafts.get":
         return ok({ draft });
       case "mail.drafts.list":
@@ -154,9 +256,25 @@ async function mount(
     }
   });
 
+  function RootSettingsObserver() {
+    rootSettings = useCapability<Settings>("settings.get").data;
+    return null;
+  }
+
   function Workspace({ active }: { active: boolean }) {
     cache = useQueryClient();
-    const mail = <MailModule registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, "mail", guard)} />;
+    const view = <MailModule registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, "mail", guard)} />;
+    // Match the real ModulePane's LRU topology: a retained Crossfade pane suspends
+    // effects AND capability reads behind React Activity, not merely hidden CSS.
+    const mail = options.actualModulePane ? (
+      <ModulePane module={module} ui={ui} navigate={navigate} register={register} alongsideHome={false} />
+    ) : options.activityMail ? (
+      <ModuleReadsActive.Provider value={active}>
+        <Activity mode={active ? "visible" : "hidden"}>{view}</Activity>
+      </ModuleReadsActive.Provider>
+    ) : (
+      view
+    );
     return options.keepMailMounted ? (
       <CrossfadeSwitch
         activeKey={active ? "mail" : "tasks"}
@@ -176,6 +294,7 @@ async function mount(
         <EngineProvider
           endpoint={options.desktop ? { ...endpoint, host: { kind: "desktop", token: "mail-test-token" } } : endpoint}
         >
+          {options.observeSettingsAtRoot && <RootSettingsObserver />}
           <Workspace active={active} />
         </EngineProvider>,
       ),
@@ -198,7 +317,22 @@ async function mount(
       separator()!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
     });
   const width = () => separator()?.getAttribute("aria-valuenow");
-  return { ui, writes, width, resize, render, cache: () => cache! };
+  return {
+    ui,
+    writes,
+    width,
+    resize,
+    render,
+    cache: () => cache!,
+    storedDraft: () => draft,
+    settingsReads: () => settingsReads,
+    stored: () => stored,
+    rootSettings: () => rootSettings,
+    draftWrites,
+    submits,
+    discards,
+    protections,
+  };
 }
 
 it("shows a single account empty state when the Vault has no mailboxes", async () => {
@@ -281,68 +415,173 @@ it.each([true, false])("取消离开时未保存的草稿和分栏宽度都保�
   expect(mail.writes).toEqual(saved ? [{ accountWidth: 440 }] : [{ accountWidth: 440 }, { accountWidth: 440 }]);
 });
 
-it("successful module departure closes only the saved composer and lets Mail resume the draft from its library", async () => {
-  Object.assign(HTMLDialogElement.prototype, {
-    showModal(this: HTMLDialogElement) {
-      this.open = true;
-    },
-    close(this: HTMLDialogElement) {
-      this.open = false;
-    },
-  });
-  let failDraftSave = true;
-  const mail = await mount({ keepMailMounted: true, failDraftSave: () => failDraftSave });
-  const button = (text: string) =>
-    Array.from(container.querySelectorAll("button")).find((entry) => entry.textContent?.trim() === text)!;
-  const composer = () => container.querySelector<HTMLDialogElement>('[data-testid="mail-composer-dialog"]');
-  const subject = () => composer()?.querySelector<HTMLInputElement>('input[name="subject"]');
-  const editSubject = (value: string) =>
-    act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(subject(), value);
-      subject()!.dispatchEvent(new Event("input", { bubbles: true }));
+it.each([false, true])(
+  "successful module departure closes only the saved composer (Activity=%s)",
+  async (activityMail) => {
+    Object.assign(HTMLDialogElement.prototype, {
+      showModal(this: HTMLDialogElement) {
+        this.open = true;
+      },
+      close(this: HTMLDialogElement) {
+        this.open = false;
+      },
     });
-  const go = async (id: string) => {
-    let allowed: boolean | undefined;
-    await act(async () => (allowed = await mail.ui.getState().openModule(id)));
-    return allowed;
-  };
-  await act(() => button("写信").click());
-  await waitFor(() => expect(composer()?.open).toBe(true));
-  await editSubject("切换后继续编辑");
-  const schedule = button("定时发送");
-  const schedulePanel = document.getElementById(schedule.getAttribute("aria-controls")!)!;
-  expect(schedulePanel.hidden).toBe(true);
-  await act(() => schedule.click());
-  expect(schedule.getAttribute("aria-expanded")).toBe("true");
-  expect(schedulePanel.hidden).toBe(false);
-  expect(subject()?.value).toBe("切换后继续编辑");
-  expect(await go("tasks")).toBe(false);
-  expect(composer()?.open).toBe(true);
-  expect(subject()?.value).toBe("切换后继续编辑");
+    let failDraftSave = true;
+    const mail = await mount({ keepMailMounted: true, activityMail, failDraftSave: () => failDraftSave });
+    const button = (text: string) =>
+      Array.from(container.querySelectorAll("button")).find((entry) => entry.textContent?.trim() === text)!;
+    const composer = () => container.querySelector<HTMLDialogElement>('[data-testid="mail-composer-dialog"]');
+    const subject = () => composer()?.querySelector<HTMLInputElement>('input[name="subject"]');
+    const editSubject = (value: string) =>
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(subject(), value);
+        subject()!.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    const go = async (id: string) => {
+      let allowed: boolean | undefined;
+      await act(async () => (allowed = await mail.ui.getState().openModule(id)));
+      return allowed;
+    };
+    await act(() => button("写信").click());
+    await waitFor(() => expect(composer()?.open).toBe(true));
+    await editSubject("切换后继续编辑");
+    const schedule = button("定时发送");
+    const schedulePanel = document.getElementById(schedule.getAttribute("aria-controls")!)!;
+    expect(schedulePanel.hidden).toBe(true);
+    await act(() => schedule.click());
+    expect(schedule.getAttribute("aria-expanded")).toBe("true");
+    expect(schedulePanel.hidden).toBe(false);
+    expect(subject()?.value).toBe("切换后继续编辑");
+    expect(await go("tasks")).toBe(false);
+    expect(composer()?.open).toBe(true);
+    expect(subject()?.value).toBe("切换后继续编辑");
+    expect(mail.storedDraft()).toBeNull();
 
-  failDraftSave = false;
-  await act(async () =>
-    expect(await checkExitParticipants({ ...localExitRequest("vault"), reason: "window" })).toBe(true),
-  );
-  expect(composer()?.open).toBe(true);
-  expect(button("定时发送")).toBe(schedule);
-  expect(schedule.getAttribute("aria-expanded")).toBe("true");
-  await editSubject("离开时保存的主题");
-  expect(await go("tasks")).toBe(true);
-  await mail.render(false);
-  const tasksTarget = container.querySelector<HTMLButtonElement>('[data-testid="tasks-target"]')!;
-  tasksTarget.focus();
-  await act(async () => delay(0));
-  expect(document.activeElement).toBe(tasksTarget);
+    failDraftSave = false;
+    await act(async () =>
+      expect(await checkExitParticipants({ ...localExitRequest("vault"), reason: "window" })).toBe(true),
+    );
+    expect(composer()?.open).toBe(true);
+    expect(button("定时发送")).toBe(schedule);
+    expect(schedule.getAttribute("aria-expanded")).toBe("true");
+    const originalId = mail.storedDraft()?.draftId;
+    expect(originalId).toBeTruthy();
+    await editSubject("离开时保存的主题");
+    const rejectAdmission = registerPageAdmission(mail.ui, () => false);
+    expect(await go("tasks")).toBe(false);
+    rejectAdmission();
+    expect(mail.ui.getState().activeModule).toBe("mail");
+    expect(composer()?.open).toBe(true);
+    expect(subject()?.value).toBe("离开时保存的主题");
+    expect(mail.storedDraft()).toMatchObject({ draftId: originalId, subject: "离开时保存的主题" });
+    expect(await go("tasks")).toBe(true);
+    await mail.render(false);
+    const tasksTarget = container.querySelector<HTMLButtonElement>('[data-testid="tasks-target"]')!;
+    tasksTarget.focus();
+    await act(async () => delay(0));
+    expect(document.activeElement).toBe(tasksTarget);
 
-  expect(await go("mail")).toBe(true);
-  await mail.render(true);
-  expect(composer()).toBeNull();
-  await act(() => button("草稿").click());
-  await waitFor(() => expect(button("继续编辑")).toBeDefined());
-  await act(() => button("继续编辑").click());
-  await waitFor(() => expect(subject()?.value).toBe("离开时保存的主题"));
-});
+    expect(await go("mail")).toBe(true);
+    await mail.render(true);
+    expect(composer()).toBeNull();
+    await act(() => button("草稿").click());
+    await waitFor(() => expect(button("继续编辑")).toBeDefined());
+    await act(() => button("继续编辑").click());
+    await waitFor(() => expect(subject()?.value).toBe("离开时保存的主题"));
+    await editSubject("继续编辑同一原稿");
+    await act(async () => expect(await checkExitParticipants(localExitRequest("vault"))).toBe(true));
+    expect(mail.storedDraft()).toMatchObject({ draftId: originalId, subject: "继续编辑同一原稿" });
+
+    // Admission can wait after the guard has approved the saved draft. A later
+    // edit to that same editor must not be consumed by the earlier guard's result.
+    const admitted = Promise.withResolvers<void>();
+    const releaseAdmission = Promise.withResolvers<void>();
+    const release = registerPageAdmission(mail.ui, async (change) => {
+      admitted.resolve();
+      await releaseAdmission.promise;
+      return change.commit();
+    });
+    let pending!: Promise<boolean>;
+    await act(async () => {
+      pending = Promise.resolve(mail.ui.getState().openModule("tasks"));
+      await admitted.promise;
+    });
+    expect(mail.ui.getState().activeModule).toBe("mail");
+    await editSubject("准入等待期间的新编辑");
+    await act(async () => {
+      releaseAdmission.resolve();
+      expect(await pending).toBe(false);
+    });
+    release();
+    expect(mail.ui.getState()).toMatchObject({ activeModule: "mail" });
+    expect(composer()?.open).toBe(true);
+    expect(subject()?.value).toBe("准入等待期间的新编辑");
+    expect(mail.storedDraft()).toMatchObject({ draftId: originalId, subject: "继续编辑同一原稿" });
+
+    // A fresh leave guard must save the new text in the original draft before
+    // LRU is permitted to park or evict anything.
+    expect(await go("tasks")).toBe(true);
+    expect(mail.storedDraft()).toMatchObject({ draftId: originalId, subject: "准入等待期间的新编辑" });
+    await mail.render(false);
+    expect(await go("mail")).toBe(true);
+    await mail.render(true);
+    expect(composer()).toBeNull();
+    await act(() => button("草稿").click());
+    await waitFor(() => expect(button("继续编辑")).toBeDefined());
+    await act(() => button("继续编辑").click());
+    await waitFor(() => expect(subject()?.value).toBe("准入等待期间的新编辑"));
+  },
+);
+
+it.each(["new-composer", "permission-change"] as const)(
+  "rejects a pending departure when Mail approval changes: %s",
+  async (changeKind) => {
+    Object.assign(HTMLDialogElement.prototype, {
+      showModal(this: HTMLDialogElement) {
+        this.open = true;
+      },
+      close(this: HTMLDialogElement) {
+        this.open = false;
+      },
+    });
+    const mail = await mount({ keepMailMounted: true, activityMail: true });
+    const admitted = Promise.withResolvers<void>();
+    const releaseAdmission = Promise.withResolvers<void>();
+    let observedCurrent: boolean | undefined;
+    const release = registerPageAdmission(mail.ui, async (change) => {
+      admitted.resolve();
+      await releaseAdmission.promise;
+      observedCurrent = change.current();
+      return change.commit();
+    });
+    let pending!: Promise<boolean>;
+    await act(async () => {
+      pending = Promise.resolve(mail.ui.getState().openModule("tasks"));
+      await admitted.promise;
+    });
+    if (changeKind === "new-composer") {
+      const write = Array.from(container.querySelectorAll("button")).find(
+        (entry) => entry.textContent?.trim() === "写信",
+      )!;
+      await act(() => write.click());
+      await waitFor(() =>
+        expect(container.querySelector<HTMLDialogElement>('[data-testid="mail-composer-dialog"]')?.open).toBe(true),
+      );
+    } else {
+      await act(() => mail.cache().setQueryData(queryKey(endpoint.vaultId, "vault.info"), { readOnly: true }));
+    }
+    await act(async () => {
+      releaseAdmission.resolve();
+      expect(await pending).toBe(false);
+    });
+    release();
+    expect(observedCurrent).toBe(false);
+    expect(mail.ui.getState()).toMatchObject({ activeModule: "mail", openTabs: ["mail"] });
+    if (changeKind === "new-composer")
+      expect(container.querySelector<HTMLDialogElement>('[data-testid="mail-composer-dialog"]')?.open).toBe(true);
+    expect(mail.storedDraft()).toBeNull();
+  },
+);
 
 it("persists the first resize once the Vault is confirmed writable", async () => {
   const access = Promise.withResolvers<Response>();
@@ -459,4 +698,389 @@ it("keeps a successful width when the pre-write settings read resolves late", as
   await mail.render(false);
   await mail.render(true);
   await waitFor(() => expect(mail.width()).toBe("440"));
+});
+
+it("joins a single unfinished settings read and saves both panes before leaving", async () => {
+  const access = Promise.withResolvers<Response>();
+  const read = Promise.withResolvers<Response>();
+  const firstWrite = Promise.withResolvers<Response>();
+  const mail = await mount({
+    access: access.promise,
+    read: read.promise,
+    firstWrite: firstWrite.promise,
+    observeSettingsAtRoot: true,
+    commitFirstWriteBeforeResponse: true,
+  });
+  const contact = () => container.querySelector<HTMLElement>('[role="separator"][aria-label="调整联系人栏宽度"]')!;
+  await waitFor(() => {
+    expect(contact()).not.toBeNull();
+    const current = mail.cache().getQueryCache().find({ queryKey: settingsKey, exact: true });
+    expect(current?.getObserversCount()).toBe(2);
+    expect(current?.state.fetchStatus).toBe("fetching");
+    expect(mail.settingsReads()).toBe(1);
+  });
+  expect(mail.rootSettings()).toBeUndefined();
+  await mail.resize("End");
+  await act(() => contact().dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })));
+  expect(mail.width()).toBe("440");
+  expect(contact().getAttribute("aria-valuenow")).toBe("360");
+  expect(mail.writes).toEqual([]);
+  await act(() => access.resolve(ok({ readOnly: false })));
+  await waitFor(() => expect(mail.writes).toEqual([{ accountWidth: 440 }]));
+  expect(mail.stored().mail.accountWidth).toBe(440);
+
+  let left: boolean | undefined;
+  const navigation = Promise.resolve(mail.ui.getState().openModule("tasks")).then((result) => (left = result));
+  await act(async () => {});
+  expect(left).toBeUndefined();
+  expect(mail.ui.getState().activeModule).toBe("mail");
+  await act(async () => {
+    firstWrite.resolve(ok(mail.stored()));
+    await navigation;
+  });
+  expect(left).toBe(true);
+  expect(mail.writes).toEqual([{ accountWidth: 440 }, { contactWidth: 360 }]);
+  expect(mail.stored().mail).toMatchObject({ accountWidth: 440, contactWidth: 360 });
+
+  await act(() => read.resolve(ok(defaults)));
+  await mail.render(false);
+  expect(await mail.ui.getState().openModule("mail")).toBe(true);
+  await mail.render(true);
+  await waitFor(() => {
+    expect(mail.width()).toBe("440");
+    expect(contact().getAttribute("aria-valuenow")).toBe("360");
+    expect(mail.rootSettings()?.mail).toMatchObject({ accountWidth: 440, contactWidth: 360 });
+  });
+});
+
+// Use the actual ProseMirror DOM input event path. The clipboard is a synthetic
+// test event only: no platform clipboard, editor.commands or private state setter.
+function pasteMailText(value: string) {
+  const box = container.querySelector<HTMLElement>('[aria-label="正文"][contenteditable="true"]')!;
+  expect(box).not.toBeNull();
+  box.focus();
+  const event = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "clipboardData", {
+    value: {
+      getData: (format: string) => (format === "text/plain" ? value : ""),
+      files: [],
+      items: [],
+      types: ["text/plain"],
+    },
+  });
+  box.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
+  expect(box.textContent).toContain(value);
+}
+
+function composerButton(label: string) {
+  return Array.from(container.querySelectorAll("button")).find((entry) => entry.textContent?.trim() === label)!;
+}
+
+function setMailInput(name: string, text: string) {
+  const input = container.querySelector<HTMLInputElement>('input[name="' + name + '"]')!;
+  expect(input.closest("fieldset")?.disabled ?? false).toBe(false);
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function dialogFixture() {
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.open = true;
+    },
+    close(this: HTMLDialogElement) {
+      this.open = false;
+    },
+  });
+}
+
+it.each(["window", "vault", "same-module", "navigation"] as const)(
+  "does not approve %s on a save receipt for an earlier editor snapshot",
+  async (reason) => {
+    dialogFixture();
+    const requested = Promise.withResolvers<void>();
+    const receipt = Promise.withResolvers<void>();
+    const mail = await mount({
+      beforeDraftReceipt: async (attempt) => {
+        if (attempt !== 1) return;
+        // The original request is already serialized, but the actual editor is
+        // still editable until React commits the busy state. This is a normal
+        // input delivery window, not an update injected into a disabled editor.
+        try {
+          pasteMailText("后到的正文");
+          setMailInput("subject", "后到的主题");
+          requested.resolve();
+          await receipt.promise;
+        } catch (error) {
+          requested.reject(error);
+          throw error;
+        }
+      },
+    });
+    await act(() => composerButton("写信").click());
+    await waitFor(() => expect(container.querySelector('[aria-label="正文"][contenteditable="true"]')).not.toBeNull());
+    await act(() => pasteMailText("原始正文"));
+    await act(() => setMailInput("subject", "原始主题"));
+    const leave = () =>
+      reason === "navigation"
+        ? mail.ui.getState().openModule("tasks")
+        : reason === "same-module"
+          ? mail.ui.getState().openModule("mail", { guardCurrent: true })
+          : checkExitParticipants({ ...localExitRequest("vault"), reason });
+    let pending!: Promise<boolean>;
+    await act(async () => {
+      pending = Promise.resolve(leave());
+      await requested.promise;
+    });
+    expect(mail.draftWrites).toHaveLength(1);
+    expect(mail.draftWrites[0]?.draft.subject).toBe("原始主题");
+    expect(JSON.stringify(mail.draftWrites[0]?.draft.body)).toContain("原始正文");
+    expect(JSON.stringify(mail.draftWrites[0]?.draft.body)).not.toContain("后到的正文");
+    const first = mail.storedDraft()!;
+    await act(async () => {
+      receipt.resolve();
+      expect(await pending).toBe(false);
+    });
+    expect(mail.ui.getState().activeModule).toBe("mail");
+    expect(container.querySelector<HTMLInputElement>('input[name="subject"]')?.value).toBe("后到的主题");
+    expect(composerButton("保存草稿")?.disabled).toBe(false);
+    await act(async () => expect(await leave()).toBe(true));
+    expect(mail.draftWrites).toHaveLength(2);
+    expect(mail.draftWrites[1]).toMatchObject({
+      draftId: first.draftId,
+      expectedRevision: first.revision,
+      draft: { subject: "后到的主题" },
+    });
+    expect(JSON.stringify(mail.draftWrites[1]?.draft.body)).toContain("后到的正文");
+    expect(mail.storedDraft()?.draftId).toBe(first.draftId);
+  },
+);
+
+it("does not submit the earlier saved revision when a later real editor input arrives during save", async () => {
+  dialogFixture();
+  const requested = Promise.withResolvers<void>();
+  const receipt = Promise.withResolvers<void>();
+  const mail = await mount({
+    accounts: [
+      {
+        ...account,
+        definition: { ...account.definition, settings: { ...account.definition.settings, smtpEnabled: true } },
+      },
+    ],
+    beforeDraftReceipt: async (attempt) => {
+      if (attempt !== 1) return;
+      try {
+        pasteMailText("较新的正文编辑");
+        requested.resolve();
+        await receipt.promise;
+      } catch (error) {
+        requested.reject(error);
+        throw error;
+      }
+    },
+  });
+  await act(() => composerButton("写信").click());
+  await waitFor(() => expect(container.querySelector('[aria-label="正文"][contenteditable="true"]')).not.toBeNull());
+  await act(() => {
+    const sender = container.querySelector<HTMLSelectElement>('select[name="accountId"]')!;
+    sender.value = account.accountId;
+    sender.dispatchEvent(new Event("change", { bubbles: true }));
+    setMailInput("to", "recipient@example.test");
+    setMailInput("subject", "待确认发送的草稿");
+    pasteMailText("已确认的正文");
+  });
+  await act(() => composerButton("发送邮件").click());
+  await waitFor(() => expect(composerButton("确认发送")).toBeDefined());
+  await act(async () => {
+    composerButton("确认发送").click();
+    await requested.promise;
+  });
+  const first = mail.storedDraft()!;
+  await act(() => receipt.resolve());
+  await waitFor(() => expect(composerButton("保存草稿")?.disabled).toBe(false));
+  expect(mail.submits).toEqual([]);
+  expect(JSON.stringify(first.body)).not.toContain("较新的正文编辑");
+  await act(() => composerButton("保存草稿").click());
+  await waitFor(() => expect(mail.draftWrites).toHaveLength(2));
+  expect(mail.draftWrites[1]).toMatchObject({ draftId: first.draftId, expectedRevision: first.revision });
+  expect(JSON.stringify(mail.storedDraft()?.body)).toContain("较新的正文编辑");
+  expect(mail.submits).toEqual([]);
+});
+
+it("keeps an actual LRU ModulePane protection for a late edit after a throwing route action", async () => {
+  dialogFixture();
+  const mail = await mount({ keepMailMounted: true, actualModulePane: true });
+  await act(() => composerButton("写信").click());
+  await waitFor(() => expect(container.querySelector('[aria-label="正文"][contenteditable="true"]')).not.toBeNull());
+  await act(() => setMailInput("subject", "已保存原稿"));
+  await act(async () => {
+    await expect(
+      mail.ui.getState().openModule("tasks", {
+        onOpen: () => {
+          pasteMailText("提交路由时的迟到编辑");
+          throw new Error("synthetic route failure");
+        },
+      }),
+    ).rejects.toThrow("synthetic route failure");
+  });
+  const first = mail.storedDraft()!;
+  expect(mail.ui.getState().activeModule).toBe("tasks");
+  const protectedPage = () => [...mail.protections].find((record) => record.isProtected());
+  expect(protectedPage()).toBeDefined();
+  await mail.render(false);
+  expect(protectedPage()).toBeDefined();
+  // A parked, disconnected editor is not a new background writer.
+  expect(await protectedPage()?.save?.()).toBe(false);
+  await act(async () => expect(await mail.ui.getState().openModule("mail")).toBe(true));
+  await mail.render(true);
+  await waitFor(() =>
+    expect(container.querySelector('[aria-label="正文"]')?.textContent).toContain("提交路由时的迟到编辑"),
+  );
+  await act(async () => expect(await checkExitParticipants(localExitRequest("vault"))).toBe(true));
+  expect(mail.storedDraft()?.draftId).toBe(first.draftId);
+  expect(JSON.stringify(mail.storedDraft()?.body)).toContain("提交路由时的迟到编辑");
+  expect(protectedPage()).toBeUndefined();
+});
+
+it("allows a durable unknown submission to park and recover the original revision without resubmitting", async () => {
+  dialogFixture();
+  const mail = await mount({
+    accounts: [
+      {
+        ...account,
+        definition: { ...account.definition, settings: { ...account.definition.settings, smtpEnabled: true } },
+      },
+    ],
+    unknownSubmission: true,
+  });
+  await act(() => composerButton("写信").click());
+  await waitFor(() => expect(container.querySelector('input[name="subject"]')).not.toBeNull());
+  await act(() => {
+    const sender = container.querySelector<HTMLSelectElement>('select[name="accountId"]')!;
+    sender.value = account.accountId;
+    sender.dispatchEvent(new Event("change", { bubbles: true }));
+    setMailInput("to", "recipient@example.test");
+    setMailInput("subject", "原始未知投递");
+  });
+  await act(() => composerButton("发送邮件").click());
+  await waitFor(() => expect(composerButton("确认发送")).toBeDefined());
+  await act(() => composerButton("确认发送").click());
+  await waitFor(() => expect(container.textContent).toContain("发信结果待核实"));
+  const first = mail.storedDraft()!;
+  try {
+    expect(mail.submits).toEqual([{ draftId: first.draftId, expectedRevision: first.revision }]);
+    expect(submissionPending(endpoint.vaultId, first.draftId, first.revision)).toBe(true);
+    await waitFor(() => expect(composerButton("回查投递状态")?.disabled).toBe(false));
+    await act(async () => expect(await mail.ui.getState().openModule("tasks")).toBe(true));
+    await mail.render(false);
+    await act(async () => expect(await mail.ui.getState().openModule("mail")).toBe(true));
+    await mail.render(true);
+    await act(() => composerButton("草稿").click());
+    await waitFor(() => expect(composerButton("继续编辑")).toBeDefined());
+    await act(() => composerButton("继续编辑").click());
+    await waitFor(() => expect(container.textContent).toContain("发信结果待核实"));
+    expect(composerButton("发送邮件")?.disabled).toBe(true);
+    expect(mail.submits).toEqual([{ draftId: first.draftId, expectedRevision: first.revision }]);
+    expect(mail.draftWrites).toHaveLength(1);
+    expect(submissionPending(endpoint.vaultId, first.draftId, first.revision)).toBe(true);
+  } finally {
+    markSubmission(endpoint.vaultId, first.draftId, first.revision, false);
+  }
+});
+
+it("retains later input after a confirmed discard of the original earlier draft", async () => {
+  dialogFixture();
+  const requested = Promise.withResolvers<void>();
+  const receipt = Promise.withResolvers<void>();
+  const mail = await mount({
+    beforeDiscardReceipt: async () => {
+      try {
+        pasteMailText("原稿删除过程中后到的正文");
+        requested.resolve();
+        await receipt.promise;
+      } catch (error) {
+        requested.reject(error);
+        throw error;
+      }
+    },
+  });
+  await act(() => composerButton("写信").click());
+  await waitFor(() => expect(container.querySelector('[aria-label="正文"][contenteditable="true"]')).not.toBeNull());
+  await act(() => setMailInput("subject", "已经保存的原稿"));
+  await act(() => composerButton("保存草稿").click());
+  await waitFor(() => expect(mail.storedDraft()).not.toBeNull());
+  const first = mail.storedDraft()!;
+  await waitFor(() => expect(composerButton("丢弃")?.disabled).toBe(false));
+  await act(() => composerButton("丢弃").click());
+  const confirmation = () =>
+    [...container.querySelectorAll<HTMLDialogElement>("dialog[open]")].find((entry) =>
+      entry.textContent?.includes("丢弃草稿？"),
+    );
+  const discardButton = () =>
+    [...(confirmation()?.querySelectorAll("button") ?? [])].find((entry) => entry.textContent?.trim() === "丢弃草稿");
+  await waitFor(() => {
+    expect(confirmation()).toBeDefined();
+    expect(discardButton()?.disabled).toBe(false);
+  });
+  await act(() => discardButton()!.click());
+  // A missing modal transition/dispatch is a bounded fixture failure, not a
+  // product red nor an indefinitely pending receipt.
+  await waitFor(() => expect(mail.discards).toHaveLength(1));
+  await requested.promise;
+  await act(() => receipt.resolve());
+  await waitFor(() => expect(container.textContent).toContain("原稿已丢弃"));
+  expect(container.querySelector('[aria-label="正文"]')?.textContent).toContain("原稿删除过程中后到的正文");
+  expect(container.querySelector<HTMLDialogElement>('[data-testid="mail-composer-dialog"]')?.open).toBe(true);
+  expect(mail.storedDraft()).toBeNull();
+  expect(mail.discards).toEqual([{ draftId: first.draftId, expectedRevision: first.revision }]);
+  expect(mail.draftWrites).toHaveLength(1);
+  expect(composerButton("保存草稿")?.disabled).toBe(true);
+  expect(composerButton("发送邮件")?.disabled).toBe(true);
+  await act(async () => expect(await checkExitParticipants(localExitRequest("vault"))).toBe(false));
+});
+
+it("keeps the original Mail draft when a later global exit participant waits and new input arrives", async () => {
+  dialogFixture();
+  const mail = await mount();
+  await act(() => composerButton("写信").click());
+  await waitFor(() => expect(container.querySelector('input[name="subject"]')).not.toBeNull());
+  await act(() => setMailInput("subject", "原离场保存的主题"));
+  let decide!: (allowed: boolean) => void;
+  const choice = new Promise<boolean>((resolve) => {
+    decide = resolve;
+  });
+  const later = vi.fn((request: ExitRequest) => request.waitForUser(choice));
+  const unregister = registerExitParticipant(later);
+  try {
+    let pending!: Promise<boolean>;
+    await act(async () => {
+      pending = checkExitParticipants(localExitRequest("vault"));
+      await vi.waitFor(() => expect(later).toHaveBeenCalledOnce());
+    });
+    const first = mail.storedDraft()!;
+    expect(first.subject).toBe("原离场保存的主题");
+    await waitFor(() => expect(composerButton("保存草稿")?.disabled).toBe(true));
+    await act(() => setMailInput("subject", "另一参与者等待期间的新编辑"));
+    await act(async () => {
+      decide(true);
+      expect(await pending).toBe(false);
+    });
+    expect(later).toHaveBeenCalledOnce();
+    expect(mail.draftWrites).toHaveLength(1);
+    expect(container.querySelector<HTMLInputElement>('input[name="subject"]')?.value).toBe(
+      "另一参与者等待期间的新编辑",
+    );
+    expect(mail.storedDraft()).toMatchObject({ draftId: first.draftId, subject: "原离场保存的主题" });
+    unregister();
+    await act(async () => expect(await checkExitParticipants(localExitRequest("vault"))).toBe(true));
+    expect(mail.draftWrites[1]).toMatchObject({
+      draftId: first.draftId,
+      expectedRevision: first.revision,
+      draft: { subject: "另一参与者等待期间的新编辑" },
+    });
+  } finally {
+    decide(false);
+    unregister();
+  }
 });

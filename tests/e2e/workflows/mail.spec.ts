@@ -869,10 +869,14 @@ test("桌面邮箱授权经主进程浏览器入口，取消后释放原回调",
   );
   try {
     const call = await desktopMailCalls(page);
-    type HostProbe = typeof globalThis & { mailAuthorization?: string };
+    type HostProbe = typeof globalThis & { mailAuthorization?: string; mailAuthorizationCalls?: number };
     await app.evaluate(({ shell }) => {
+      const probe = globalThis as HostProbe;
+      delete probe.mailAuthorization;
+      probe.mailAuthorizationCalls = 0;
       shell.openExternal = async (url) => {
-        (globalThis as HostProbe).mailAuthorization = url;
+        probe.mailAuthorizationCalls = (probe.mailAuthorizationCalls ?? 0) + 1;
+        probe.mailAuthorization = url;
       };
     });
     expect(await app.evaluate(() => process.env["HUHU_MAIL_GOOGLE_CLIENT_SECRET"] !== undefined)).toBe(false);
@@ -882,6 +886,9 @@ test("桌面邮箱授权经主进程浏览器入口，取消后释放原回调",
       email: "fixture@example.test",
     });
     expect(setup.phase).toBe("waiting");
+    // The Engine returns the waiting session before the asynchronous Main browser handoff.
+    await expect.poll(() => app.evaluate(() => !!(globalThis as HostProbe).mailAuthorization)).toBe(true);
+    expect(await app.evaluate(() => (globalThis as HostProbe).mailAuthorizationCalls)).toBe(1);
     const address = await app.evaluate(() => (globalThis as HostProbe).mailAuthorization);
     expect(address).toBeTruthy();
     const url = new URL(address!);
@@ -901,6 +908,7 @@ test("桌面邮箱授权经主进程浏览器入口，取消后释放原回调",
         ),
       )
       .toBe(false);
+    expect(await app.evaluate(() => (globalThis as HostProbe).mailAuthorizationCalls)).toBe(1);
   } finally {
     await close();
   }
@@ -1461,6 +1469,8 @@ test("邮件分栏等待写权限，离开模块等两笔保存且迟到设置�
       await createDesktopFixtureAccount(call, "pane-delayed", "分栏延迟测试邮箱", imap.port);
       const oldSettings = await call("settings.get");
       let reads = 0;
+      let settledReads = 0;
+      let firstWriteCommitted = false;
       const writes: Array<{ accountWidth?: number; contactWidth?: number }> = [];
       await page.route("**/api/v1/call", async (route) => {
         const { capability, input } = route.request().postDataJSON() as {
@@ -1472,12 +1482,19 @@ test("邮件分栏等待写权限，离开模块等两笔保存且迟到设置�
           reads++;
           await releaseRead.promise;
           // The renderer may have canceled this request after receiving a successful write.
-          return route.fulfill({ status: 200, json: { ok: true, data: oldSettings } }).catch(() => undefined);
+          try {
+            await route.fulfill({ status: 200, json: { ok: true, data: oldSettings } }).catch(() => undefined);
+          } finally {
+            settledReads++;
+          }
+          return;
         }
         if (capability === "settings.update" && input.patch?.mail) {
           writes.push(input.patch.mail);
           if (writes.length === 1) {
             const response = await route.fetch();
+            expect(await response.json()).toMatchObject({ ok: true });
+            firstWriteCommitted = true;
             await releaseWrite.promise;
             return route.fulfill({ response });
           }
@@ -1494,7 +1511,10 @@ test("邮件分栏等待写权限，离开模块等两笔保存且迟到设置�
       await page.getByRole("button", { name: "分栏延迟测试邮箱", exact: true }).click();
       const account = page.getByRole("separator", { name: "调整账号栏宽度" });
       const contact = page.getByRole("separator", { name: "调整联系人栏宽度" });
-      await expect.poll(() => reads).toBeGreaterThanOrEqual(2);
+      // The root appearance and Mail share settings.get's in-flight QueryClient read.
+      // The original race needs an actual pre-write request, not two physical requests.
+      await expect.poll(() => reads).toBeGreaterThan(0);
+      expect(settledReads).toBe(0);
       await expect(page.getByRole("button", { name: "写信" })).toBeDisabled();
       await account.press("End");
       await contact.press("End");
@@ -1504,19 +1524,24 @@ test("邮件分栏等待写权限，离开模块等两笔保存且迟到设置�
 
       releaseAccess.resolve();
       await expect.poll(() => writes).toEqual([{ accountWidth: 440 }]);
+      await expect.poll(() => firstWriteCommitted).toBe(true);
+      expect(await call("settings.get")).toMatchObject({ mail: { accountWidth: 440 } });
       await tasks.click();
       await expect(account).toBeVisible();
       await expect(page.getByTestId("tasks-module")).toHaveCount(0);
       releaseWrite.resolve();
       await expect(page.getByTestId("tasks-module")).toBeVisible();
       expect(writes).toEqual([{ accountWidth: 440 }, { contactWidth: 360 }]);
+      expect(await call("settings.get")).toMatchObject({ mail: { accountWidth: 440, contactWidth: 360 } });
 
       releaseRead.resolve();
       await page.unrouteAll({ behavior: "wait" });
+      expect(settledReads).toBe(reads);
       await mail.click();
       await page.getByRole("button", { name: "分栏延迟测试邮箱", exact: true }).click();
       await expect(account).toHaveAttribute("aria-valuenow", "440");
       await expect(contact).toHaveAttribute("aria-valuenow", "360");
+      expect(await call("settings.get")).toMatchObject({ mail: { accountWidth: 440, contactWidth: 360 } });
     } finally {
       releaseAccess.resolve();
       releaseRead.resolve();
@@ -1834,24 +1859,168 @@ test("窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证�
     expect(stored.length).toBe(bytes.length);
     expect(createHash("sha256").update(stored).digest("hex")).toBe(digest);
 
-    const requested = Promise.withResolvers<void>();
+    const call = await desktopMailCalls(page);
+    const { drafts } = await call<{ drafts: { draftId: string; revision: string; subject: string }[] }>(
+      "mail.drafts.list",
+    );
+    const matching = drafts.filter((draft) => draft.subject === subject);
+    expect(matching).toHaveLength(1);
+    const { draftId, revision } = matching[0]!;
+    const original = {
+      draftId,
+      revision,
+      subject,
+      attachments: [{ digest, name: "web-fixture.bin", size: bytes.length, state: "ready" }],
+    };
+    expect(await call("mail.drafts.get", { draftId })).toMatchObject({ draft: original });
+
+    const cancelled = Buffer.from("synthetic cancel");
+    const cancelledDigest = createHash("sha256").update(cancelled).digest("hex");
     const release = Promise.withResolvers<void>();
+    let posts = 0;
     await web.route("**/api/v1/mail/attachments/*", async (route) => {
-      requested.resolve();
+      expect(route.request().method()).toBe("POST");
+      posts++;
       await release.promise;
       await route.abort().catch(() => undefined);
     });
-    try {
-      await composer
-        .locator('input[type="file"]')
-        .setInputFiles({ name: "cancelled.txt", mimeType: "text/plain", buffer: Buffer.from("synthetic cancel") });
-      await requested.promise;
-      await composer.getByRole("button", { name: "取消上传" }).click();
-      await expect(composer.getByText("附件上传已取消。", { exact: true })).toBeVisible();
-    } finally {
-      release.resolve();
+    const unknown = composer.getByText("附件上传结果未知。请先刷新并核对原草稿的附件状态，勿盲目重传。", {
+      exact: true,
+    });
+    const add = composer.getByRole("button", { name: "添加附件" });
+    const acknowledge = composer.getByRole("button", { name: "已核对附件" });
+    await test.step("已发出的附件 POST 中断后保留待核对状态", async () => {
+      try {
+        await composer
+          .locator('input[type="file"]')
+          .setInputFiles({ name: "cancelled.txt", mimeType: "text/plain", buffer: cancelled });
+        await expect.poll(() => posts).toBe(1);
+        await composer.getByRole("button", { name: "取消上传" }).click();
+      } finally {
+        release.resolve();
+      }
+      // The client interrupted an initiated POST; it cannot know whether the host committed.
+      await expect(composer.getByText("附件传输已中断，请核对原草稿。", { exact: true })).toBeVisible();
+      await expect(unknown).toBeVisible();
+      await expect(add).toBeDisabled();
+      await expect(composer.getByRole("button", { name: "丢弃" })).toBeDisabled();
+      await expect(acknowledge).toBeEnabled();
+      await expect(composer.getByRole("list", { name: "已有附件" })).not.toContainText("cancelled.txt");
+      expect(posts).toBe(1);
+    });
+
+    async function reopenAndRead(expected: typeof original) {
+      await composer.getByRole("button", { name: "关闭写信" }).click();
+      await expect(composer).toBeHidden();
+      await web.getByRole("button", { name: "草稿", exact: true }).click();
+      await web.getByRole("button", { name: subject, exact: true }).click();
+      const [readback] = await Promise.all([
+        web.waitForResponse((response) => {
+          const request = response.request();
+          if (request.method() !== "POST" || !request.url().endsWith("/api/v1/call")) return false;
+          const input = request.postDataJSON();
+          return input?.capability === "mail.drafts.get" && input.input?.draftId === draftId;
+        }),
+        web.getByRole("button", { name: "继续编辑", exact: true }).click(),
+      ]);
+      expect(await readback.json()).toMatchObject({ ok: true, data: { draft: expected } });
+      await expect(unknown).toBeVisible();
+      await expect(add).toBeDisabled();
+      const attachments = composer.getByRole("list", { name: "已有附件" });
+      await expect(attachments.getByRole("listitem")).toHaveCount(expected.attachments.length);
+      for (const attachment of expected.attachments) {
+        await expect(attachments).toContainText(attachment.name);
+        const preserved = readFileSync(path.join(vault, ".huhu", "mail", "attachments", attachment.digest));
+        expect(preserved.length).toBe(attachment.size);
+        expect(createHash("sha256").update(preserved).digest("hex")).toBe(attachment.digest);
+      }
+      await expect(attachments).not.toContainText("cancelled.txt");
+      expect(existsSync(path.join(vault, ".huhu", "mail", "attachments", cancelledDigest))).toBe(false);
+      await acknowledge.click();
+      await expect(unknown).toBeHidden();
+      await expect(add).toBeEnabled();
+      expect(await call("mail.drafts.get", { draftId })).toMatchObject({ draft: expected });
     }
-    await expect(composer.getByRole("list", { name: "已有附件" })).not.toContainText("cancelled.txt");
+
+    await test.step("用户重开同一草稿，核对附件后确认", async () => {
+      await reopenAndRead(original);
+      await web.unrouteAll({ behavior: "wait" });
+      expect(posts).toBe(1);
+    });
+
+    // A distinct upload: forward the POST once and withhold its real success response from the renderer.
+    const committedBytes = Buffer.from("synthetic attachment with lost response");
+    const committedRef = {
+      digest: createHash("sha256").update(committedBytes).digest("hex"),
+      name: "lost-receipt.txt",
+      size: committedBytes.length,
+      state: "ready",
+    };
+    const releaseCommitted = Promise.withResolvers<void>();
+    let committedPosts = 0;
+    let hostResponseReceived = false;
+    let hostStatus = 0;
+    let hostResult: unknown;
+    await web.route("**/api/v1/mail/attachments/*", async (route) => {
+      committedPosts++;
+      try {
+        expect(route.request().method()).toBe("POST");
+        const accepted = await route.fetch({ maxRedirects: 0 });
+        try {
+          hostStatus = accepted.status();
+          hostResult = await accepted.json();
+        } finally {
+          await accepted.dispose();
+        }
+      } finally {
+        hostResponseReceived = true;
+        await releaseCommitted.promise;
+        await route.abort().catch(() => undefined);
+      }
+    });
+    const committed = await test.step("服务端已提交但原响应仍扣留时取消上传", async () => {
+      try {
+        await composer
+          .locator('input[type="file"]')
+          .setInputFiles({ name: committedRef.name, mimeType: "text/plain", buffer: committedBytes });
+        await expect.poll(() => hostResponseReceived).toBe(true);
+        expect(committedPosts).toBe(1);
+        expect(hostStatus).toBe(200);
+        const { draft: saved } = await call<{ draft: { revision: string } | null }>("mail.drafts.get", { draftId });
+        expect(saved).not.toBeNull();
+        expect(saved!.revision).not.toBe(revision);
+        const expected = {
+          ...original,
+          revision: saved!.revision,
+          attachments: [...original.attachments, committedRef],
+        };
+        expect(saved).toMatchObject(expected);
+        expect(hostResult).toMatchObject({
+          ok: true,
+          data: {
+            status: "attached",
+            draft: { draftId, revision: saved!.revision, attachments: expected.attachments },
+            deduped: false,
+          },
+        });
+        // The host has already committed, but the browser has not received its response.
+        await composer.getByRole("button", { name: "取消上传" }).click();
+        return expected;
+      } finally {
+        releaseCommitted.resolve();
+      }
+    });
+    await test.step("用户核对已提交的附件，不自动重传", async () => {
+      await expect(composer.getByText("附件传输已中断，请核对原草稿。", { exact: true })).toBeVisible();
+      await expect(unknown).toBeVisible();
+      await expect(add).toBeDisabled();
+      await expect(composer.getByRole("button", { name: "丢弃" })).toBeDisabled();
+      await expect(acknowledge).toBeEnabled();
+      await reopenAndRead(committed);
+      await web.unrouteAll({ behavior: "wait" });
+      expect(posts).toBe(1);
+      expect(committedPosts).toBe(1);
+    });
   } finally {
     await browser?.close();
     await close();
