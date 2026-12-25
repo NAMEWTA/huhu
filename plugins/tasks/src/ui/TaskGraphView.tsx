@@ -25,29 +25,22 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
-  type Edge as FlowEdge,
   type EdgeProps,
-  type Node,
   type NodeHandle,
   type NodeProps,
   type Viewport,
 } from "@xyflow/react";
 import { Check, CheckCheck, GitBranch, X } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { wouldCreateCycle, type DependencyEdge, type DependencyIndex } from "../shared/dependency-index.js";
 import { buildGraphScene } from "../shared/task-graph.js";
 import { useDependencyEdit } from "./dependency-edit.js";
 import { layout, type Layout } from "./graph-layout.js";
 import { edgeKey, lineage, nodeSize, widest, type Size } from "./graph-scene.js";
+import { createGraphProjection, type DepEdge, type GraphActions, type TaskNode } from "./task-graph-projection.js";
 import { t } from "./i18n.js";
 import { isOpenSelect } from "./task-keys.js";
-import {
-  folderBadgeLabels,
-  TaskFolderBadge,
-  taskFolderBadgeProps,
-  type FoldersById,
-  type TaskFolderBadges,
-} from "./TaskBadges.js";
+import { folderBadgeLabels, TaskFolderBadge, type FoldersById } from "./TaskBadges.js";
 import type { TaskSelection } from "./TaskOrganization.js";
 import "./task-graph.css";
 
@@ -77,24 +70,31 @@ export interface TaskGraphViewProps {
   onChanged(): void | Promise<void>;
 }
 
-type NodeState = "ready" | "wait" | "done";
-interface NodeData extends Record<string, unknown> {
-  task: TaskDto;
-  folderBadges: TaskFolderBadges;
-  state: NodeState;
-  outside: boolean;
-  pick?: { checked: boolean; toggle(): void };
-  selected: boolean;
-  dim: boolean;
-  source: boolean;
-  meta: string;
-  label: string;
-  onClick(): void;
+const handles: NodeHandle[] = [
+  { type: "target", position: Position.Top, x: 0, y: 0 },
+  { type: "source", position: Position.Bottom, x: 0, y: 0 },
+];
+const nodeTypes = { task: memo(TaskNodeView) };
+const edgeTypes = { dep: memo(DepEdgeView) };
+
+/** Nodes outlive transient UI states; only delegate into the last committed canvas. */
+function useCommittedActions(open: GraphActions["open"], pick: GraphActions["pick"], folder: GraphActions["folder"]) {
+  const current = useRef<GraphActions | null>(null);
+  useLayoutEffect(() => {
+    current.current = { open, pick, folder };
+    return () => {
+      current.current = null;
+    };
+  }, [open, pick, folder]);
+  return useMemo<GraphActions>(
+    () => ({
+      open: (id) => current.current?.open(id),
+      pick: (id) => current.current?.pick(id),
+      folder: (id) => current.current?.folder(id),
+    }),
+    [],
+  );
 }
-type TaskNode = Node<NodeData, "task">;
-type DepEdge = FlowEdge<{ d: string }, "dep">;
-const nodeTypes = { task: TaskNodeView };
-const edgeTypes = { dep: DepEdgeView };
 
 export default function TaskGraphView(props: TaskGraphViewProps) {
   return (
@@ -149,8 +149,8 @@ function Canvas({
     [index, folderIds, includeCompleted],
   );
   const labels = useMemo(() => folderBadgeLabels(scene.tasks, foldersById), [scene, foldersById]);
-  const folderBadges = { foldersById, labels, onOpenFolder };
-  const inScene = (id: string | null): id is string => id !== null && scene.tasks.some((task) => task.id === id);
+  const sceneById = useMemo(() => new Map(scene.tasks.map((task) => [task.id, task])), [scene]);
+  const inScene = (id: string | null): id is string => id !== null && sceneById.has(id);
   // 选择节点不改变布局输入。只在场景或排布方向变化时重新排序和统计层宽。
   const topology = useMemo(() => {
     const ids = scene.tasks.map((task) => task.id).sort();
@@ -189,7 +189,10 @@ function Canvas({
     return () => controller.abort();
   }, [shape, layoutAttempt]);
 
-  const linking = connect !== null;
+  const linking = writable && connect !== null;
+  useEffect(() => {
+    if (!writable) setConnect(null);
+  }, [writable]);
 
   useLayoutEffect(() => {
     const element = wrap.current;
@@ -297,17 +300,14 @@ function Canvas({
   const title = (id: string) => index.byId.get(id)?.title ?? id;
   const hl = inScene(selectedId) ? selectedId : null;
   const chain = useMemo(() => (hl ? lineage(scene.edges, hl) : null), [scene, hl]);
-  const inChain = (id: string) => !chain || id === hl || chain.up.has(id) || chain.down.has(id);
-  const side = (members: Set<string>, id: string) => id === hl || members.has(id);
-  const lit = ([a, b]: DependencyEdge) =>
-    !!chain && ((side(chain.up, a) && side(chain.up, b)) || (side(chain.down, a) && side(chain.down, b)));
-  const source = connect?.from && inScene(connect.from) ? connect.from : null;
+  const source = linking && connect?.from && inScene(connect.from) ? connect.from : null;
 
   async function link(beforeId: string, afterId: string) {
     setNotice("");
     edits.clear();
     const [before, after] = [index.byId.get(beforeId), index.byId.get(afterId)];
     if (!before || !after) return;
+    if (!writable) return setNotice(t.graph.readOnly);
     if (beforeId === afterId) return setNotice(t.graph.selfLoop(before.title));
     if (before.readOnly || after.readOnly) return setNotice(t.graph.readOnly);
     if (index.before.get(afterId)?.includes(beforeId)) return setNotice(t.graph.exists);
@@ -348,7 +348,7 @@ function Canvas({
     closeUnlink(id);
   }
   const tap = (task: TaskDto) => {
-    if (!connect) return onOpen(task);
+    if (!linking) return onOpen(task);
     if (!source) return setConnect({ from: task.id });
     // Keep the selected prerequisite so the user can still choose a different target.
     if (source === task.id) {
@@ -363,69 +363,24 @@ function Canvas({
     setConnect(connect ? null : { from: null });
   };
 
-  // 尺寸和端点预先给出，React Flow 不必每次渲染再测量；线的路径来自 ELK，端点位置无所谓。
-  const handles: NodeHandle[] = [
-    { type: "target", position: Position.Top, x: 0, y: 0 },
-    { type: "source", position: Position.Bottom, x: 0, y: 0 },
-  ];
-  const nodes: TaskNode[] = [];
-  for (const task of scene.tasks) {
-    const at = laid?.at.get(task.id);
-    if (!at || !laid) continue;
-    const outside = scene.outside.has(task.id);
-    const state: NodeState = task.status === "completed" ? "done" : task.readiness === "ready" ? "ready" : "wait";
-    const meta = outside
-      ? "外部依赖"
-      : state === "done"
-        ? t.graph.done
-        : state === "wait"
-          ? t.graph.waiting
-          : t.graph.ready;
-    const label = connect
-      ? source
-        ? t.graph.asAfter(task.title)
-        : t.graph.asBefore(task.title)
-      : t.openTask(task.title);
-    const pick =
-      !outside && selection?.eligible.has(task.id)
-        ? { checked: selection.selected.has(task.id), toggle: () => selection.toggle(task) }
-        : undefined;
-    nodes.push({
-      id: task.id,
-      type: "task",
-      position: at,
-      ...laid.node,
-      handles,
-      data: {
-        task,
-        folderBadges,
-        state,
-        outside,
-        ...(pick && { pick }),
-        selected: task.id === hl,
-        dim: !inChain(task.id),
-        source: source === task.id,
-        meta,
-        label,
-        onClick: () => tap(task),
-      },
-    });
-  }
-  const edges: DepEdge[] = scene.edges.flatMap((edge) => {
-    const d = laid?.paths.get(edgeKey(edge));
-    if (!d) return [];
-    const on = lit(edge);
-    return [
-      {
-        id: edgeKey(edge),
-        source: edge[0],
-        target: edge[1],
-        type: "dep",
-        className: `${controlMotion.opacity} ${on ? "is-lit" : chain ? "is-dim" : ""}`.trim(),
-        data: { d },
-      },
-    ];
-  });
+  const actions = useCommittedActions(
+    (id) => {
+      const task = sceneById.get(id);
+      if (task) tap(task);
+    },
+    (id) => {
+      const task = sceneById.get(id);
+      if (task && !scene.outside.has(id) && selection?.eligible.has(id)) selection.toggle(task);
+    },
+    onOpenFolder,
+  );
+  const project = useMemo(() => createGraphProjection(handles, actions), [actions]);
+  const badges = useMemo(() => ({ foldersById, labels, onOpenFolder: actions.folder }), [foldersById, labels, actions]);
+  const { eligible, selected: checked } = selection ?? {};
+  const { nodes, edges } = useMemo(
+    () => project({ scene, layout: laid, badges, highlight: hl, chain, linking, source, eligible, selected: checked }),
+    [project, scene, laid, badges, hl, chain, linking, source, eligible, checked],
+  );
 
   const from = source ? index.byId.get(source) : undefined;
   const selected = hl ? index.byId.get(hl) : undefined;
@@ -706,7 +661,10 @@ function GraphPicker({
 }) {
   const [value, setValue] = useState("");
   const allowed = candidates.some(({ id }) => id === value);
-  if (value && !allowed) setValue("");
+  // Hide a removed choice immediately; the effect also prevents it from reappearing when the list grows again.
+  useEffect(() => {
+    if (value && !allowed) setValue("");
+  }, [value, allowed]);
   return (
     <div className="tasks-graph-add">
       <Select
@@ -780,7 +738,7 @@ function TaskNodeView({ data, width, height }: NodeProps<TaskNode>) {
           <span className="tasks-gnode-title">{data.task.title}</span>
         </ContentButton>
         <div className="tasks-gnode-meta">
-          <TaskFolderBadge compact task={data.task} {...taskFolderBadgeProps(data.task, data.folderBadges)} />
+          <TaskFolderBadge compact task={data.task} {...data.badge} />
           <span id={metaId} className="tasks-gnode-status">
             {data.meta}
           </span>

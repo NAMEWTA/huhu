@@ -3,7 +3,8 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import type { TaskDto } from "@huhu/contracts";
 import { CrossfadeSwitch, MOTION_TOKENS, MotionProvider } from "@huhu/ui";
-import { act, useMemo, useState, type ReactNode } from "react";
+import type { Edge, Node, ReactFlowProps } from "@xyflow/react";
+import { act, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { indexDependencies } from "../src/shared/dependency-index.js";
@@ -15,6 +16,7 @@ const fixture = vi.hoisted(() => ({
   viewport: vi.fn(),
   getViewport: vi.fn(),
   layoutError: null as Error | null,
+  projections: [] as { nodes: Node[]; edges: Edge[] }[],
   layouts: [] as { ids: string[]; edges: string[]; across: boolean; width: number }[],
 }));
 vi.mock("@huhu/workbench", () => ({ useEngine: () => ({ call: fixture.call }) }));
@@ -47,6 +49,12 @@ vi.mock("@xyflow/react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@xyflow/react")>();
   return {
     ...actual,
+    ReactFlow: function ObservedReactFlow(props: ReactFlowProps) {
+      useLayoutEffect(() => {
+        fixture.projections.push({ nodes: props.nodes ?? [], edges: props.edges ?? [] });
+      }, [props.nodes, props.edges]);
+      return <actual.ReactFlow {...props} />;
+    },
     useReactFlow: () => {
       const flow = actual.useReactFlow();
       return useMemo(
@@ -137,6 +145,7 @@ beforeEach(() => {
   fixture.call.mockReset();
   fixture.call.mockResolvedValue({});
   fixture.layouts.length = 0;
+  fixture.projections.length = 0;
   for (const mock of [onOpen, onChanged, parentKey]) mock.mockClear();
   host = document.body.appendChild(document.createElement("div"));
   const shell = document.createElement("section");
@@ -262,6 +271,74 @@ test("节点：文件夹内未完成项加紧邻的跨夹节点（标注分类�
   expect(fixture.layouts.at(-1)!.edges.sort()).toEqual(["a>b", "b>c", "z>a"]);
   expect(host.querySelectorAll(".react-flow__edge-path")).toHaveLength(3);
   expect(host.querySelector(".react-flow__edge-path[marker-end]")).toBeNull();
+});
+
+test("图投影复用无变化的节点、边和数组，真实点击仍使用当前回调与可选范围", async () => {
+  const eligible = new Set(["a", "b"]);
+  const selected = new Set<string>();
+  const previousToggle = vi.fn();
+  const currentToggle = vi.fn();
+  const previousFolder = vi.fn();
+  const currentFolder = vi.fn();
+  const currentOpen = vi.fn();
+  const props = await mount({
+    selectedId: "a",
+    onOpenFolder: previousFolder,
+    selection: { eligible, selected, toggle: previousToggle },
+  });
+  const before = fixture.projections.at(-1)!;
+  expect(before.nodes).toHaveLength(5);
+  expect(before.edges).toHaveLength(3);
+  const next = {
+    ...props,
+    onOpen: currentOpen,
+    onOpenFolder: currentFolder,
+    selection: { eligible, selected, toggle: currentToggle },
+  };
+  await mount(next);
+  const callbacks = fixture.projections.at(-1)!;
+  expect(callbacks.nodes).toBe(before.nodes);
+  expect(callbacks.edges).toBe(before.edges);
+  await click(node("e"));
+  await click(card("z").querySelector('[data-testid="task-path"]')!);
+  await click(card("a").querySelector("input")!);
+  expect(currentOpen).toHaveBeenCalledExactlyOnceWith(index.byId.get("e"));
+  expect(currentFolder).toHaveBeenCalledExactlyOnceWith("lib");
+  expect(currentToggle).toHaveBeenCalledExactlyOnceWith(index.byId.get("a"));
+  expect(onOpen).not.toHaveBeenCalled();
+  expect(previousFolder).not.toHaveBeenCalled();
+  expect(previousToggle).not.toHaveBeenCalled();
+
+  await mount({ ...next, selectedId: "b" });
+  const moved = fixture.projections.at(-1)!;
+  const member = (list: Node[], id: string) => list.find((n) => n.id === id)!;
+  expect(moved.edges).toBe(before.edges);
+  expect(member(moved.nodes, "a")).not.toBe(member(before.nodes, "a"));
+  expect(member(moved.nodes, "b")).not.toBe(member(before.nodes, "b"));
+  for (const id of ["c", "e", "z"]) expect(member(moved.nodes, id)).toBe(member(before.nodes, id));
+  expect(node("b").getAttribute("aria-current")).toBe("true");
+  expect(card("e").classList.contains("is-dim")).toBe(true);
+  await mount({
+    ...next,
+    selectedId: "b",
+    selection: { eligible: new Set(["b"]), selected: new Set(["b"]), toggle: currentToggle },
+  });
+  const picked = fixture.projections.at(-1)!;
+  for (const id of ["c", "e", "z"]) expect(member(picked.nodes, id)).toBe(member(moved.nodes, id));
+  expect(card("a").querySelector("input")).toBeNull();
+  expect(card("b").querySelector("input")?.checked).toBe(true);
+});
+
+test("已进入连线时撤回写权限不再使用先前的前置任务写入", async () => {
+  const opened = vi.fn();
+  const p = await mount({ onOpen: opened });
+  await click(get("graph-connect-toggle"));
+  await click(node("a"));
+  await mount({ ...p, writable: false });
+  await click(node("e"));
+  expect(fixture.call).not.toHaveBeenCalled();
+  expect(opened).toHaveBeenCalledExactlyOnceWith(index.byId.get("e"));
+  expect(get("graph-connect-banner")).toBeNull();
 });
 
 test("显示已完成开关：打开后加入已完成节点并重新排版", async () => {
