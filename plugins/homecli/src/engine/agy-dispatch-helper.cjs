@@ -40,7 +40,9 @@ function executableSha256(file) {
   }
 }
 
+/** @param {string | undefined} file */
 function main(file) {
+  if (file === undefined) throw new TypeError("Invalid launch file");
   const directory = path.dirname(file);
   const address = process.env.HC_TERMINAL_ID;
   const digest = /^[a-f0-9]{64}$/;
@@ -49,7 +51,9 @@ function main(file) {
    * @returns {value is string}
    */
   const validId = (value) => typeof value === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(value);
-  const { secret, plan, attempt, vaultId, machineId, sessionId, coreId, mac } = JSON.parse(readFileSync(file, "utf8"));
+  /** @type {import("./agy-helper-state.cjs").AgyLaunchFile} */
+  const launch = JSON.parse(readFileSync(file, "utf8"));
+  const { secret, plan, attempt, vaultId, machineId, sessionId, coreId, mac } = launch;
   if (![address, attempt, vaultId, machineId, sessionId, coreId].every(validId) || !digest.test(secret))
     throw new Error("Invalid binding");
   const owner = { address, pid: process.pid, attempt };
@@ -89,6 +93,10 @@ function main(file) {
   /** @param {string} state */
   const log = (state) => process.stdout.write("HUHU AGY: " + state + "\n");
   function unchanged() {
+    const uid = () => {
+      if (typeof process.getuid !== "function") throw new TypeError("process.getuid is not a function");
+      return process.getuid();
+    };
     /** @param {string} filePath */
     const stamp = (filePath) => {
       const s = lstatSync(filePath, { bigint: true });
@@ -103,10 +111,10 @@ function main(file) {
     return (
       control.isDirectory() &&
       realpathSync(directory) === directory &&
-      (windows || (control.uid === process.getuid() && !(control.mode & 0o077))) &&
+      (windows || (control.uid === uid() && !(control.mode & 0o077))) &&
       realpathSync(plan.home) === plan.home &&
       home.isDirectory() &&
-      (windows || (home.uid === BigInt(process.getuid()) && (home.mode & 0o077n) === 0n)) &&
+      (windows || (home.uid === BigInt(uid()) && (home.mode & 0o077n) === 0n)) &&
       hash([plan.home, String(home.dev), String(home.ino), String(home.birthtimeNs)]) === plan.homeStamp &&
       stamp(realpathSync(process.execPath)) === plan.nodeStamp &&
       stamp(plan.command) === plan.binaryStamp &&
@@ -134,6 +142,7 @@ function main(file) {
     for (const name of ["SystemRoot", "WINDIR", "COMSPEC", "PATHEXT"]) env[name] = process.env[name];
     env.APPDATA = env.LOCALAPPDATA = home;
   }
+  /** @type {string[]} */
   const args = [];
   const acp = !plan.nativeChoiceBridge;
   let command = plan.command;
@@ -179,14 +188,24 @@ function main(file) {
     shell: false,
     stdio: ["pipe", "pipe", "ignore"],
   });
+  /** @type {Set<import("node:net").Socket>} */
   const sockets = new Set();
+  /** @type {Set<string>} */
   const seenTurns = new Set();
-  let server, threadId, run, generation;
+  /** @type {import("node:net").Server | undefined} */
+  let server;
+  /** @type {string | undefined} */
+  let threadId;
+  /** @type {import("./agy-helper-state.cjs").AgyRun | undefined} */
+  let run;
+  /** @type {string | undefined} */
+  let generation;
   let ready = false,
     closing = false,
     lastStep = -1,
     turnCount = 0;
   const startup = setTimeout(() => stop("未核验受控通道，只能手动启动"), acp ? 15000 : 4000);
+  /** @param {string} reason */
   function stop(reason, refusal = "provider_acceptance_unavailable") {
     if (closing) return;
     closing = true;
@@ -236,8 +255,10 @@ function main(file) {
    * @param {string} name
    */
   const runFile = (e, name) => "run-" + hash(executionFields(e)) + "-" + name;
-  /** @param {import("./dispatch-helper-protocol.cjs").SubmitCommand} command */
-  function submit({ execution, input, resultMode }) {
+  /** @param {import("./dispatch-helper-protocol.cjs").SubmitCommand | null | undefined} command */
+  function submit(command) {
+    if (command == null) throw new TypeError("Invalid submit command");
+    const { execution, input, resultMode } = command;
     const b = execution?.sessionBinding;
     if (
       !ready ||
@@ -267,28 +288,33 @@ function main(file) {
     const clientId = sign("message", [executionFields(execution), inputSha256]);
     save(intent, { execution, inputSha256, clientId, resultMode });
     save("state", { ...owner, busy: true, generation });
-    run = { execution, inputSha256, input, clientId, resultMode, questions: new Set(), accepted: false };
+    run = { execution, inputSha256, input, clientId, resultMode, questions: new Set(), accepted: false, response: "" };
     if (acp) {
       run.response = "";
       return rpc(clientId, "session/prompt", { sessionId: threadId, prompt: [{ type: "text", text: input }] });
     }
     send({ event: "user", client_message_id: clientId, message: { content: input } });
   }
-  function accept() {
-    if (run.accepted) return;
-    const { turnId, execution, inputSha256 } = run;
+  /** @param {import("./agy-helper-state.cjs").AgyRun} active */
+  function accept(active) {
+    if (active.accepted) return;
+    const { turnId, execution, inputSha256 } = active;
     save(runFile(execution, "receipt"), { id: hash([threadId, turnId]), execution, inputSha256, nativeTurnId: turnId });
-    run.accepted = true;
+    active.accepted = true;
     log("已核验本轮受理");
   }
-  function question(payload) {
+  /**
+   * @param {import("./agy-helper-state.cjs").AgyTurnFrame} payload
+   * @param {import("./agy-helper-state.cjs").AgyRun} active
+   */
+  function question(payload, active) {
     const { request_id: id, question: text, options } = payload;
     if (
-      run.question ||
-      run.stop ||
-      run.questions.size >= 32 ||
+      active.question ||
+      active.stop ||
+      active.questions.size >= 32 ||
       !validId(id) ||
-      run.questions.has(id) ||
+      active.questions.has(id) ||
       !validText(text, 8000) ||
       !Array.isArray(options) ||
       options.length < 2 ||
@@ -297,9 +323,9 @@ function main(file) {
       new Set(options).size !== options.length
     )
       return;
-    const { turnId, execution } = run;
-    accept();
-    run.questions.add(id);
+    const { turnId, execution } = active;
+    accept(active);
+    active.questions.add(id);
     const nativeRequestId = "agy-request-" + hash([threadId, turnId, id]);
     const requestId = "agy-question-" + hash([nativeRequestId, executionFields(execution)]);
     const receiptId = "agy-" + hash(["question", requestId]);
@@ -311,12 +337,12 @@ function main(file) {
       payload: { mode: "native_deferred", nativeRequestId, requestId, requestVersion: 1, text, options },
     };
     save("report-" + receiptId, { threadId, turnId, receipt });
-    run.question = { id, options, nativeRequestId, requestId };
+    active.question = { id, options, nativeRequestId, requestId };
     log("等待回答");
   }
   /** @param {import("./dispatch-helper-protocol.cjs").AnswerCommand} command */
   function nativeAnswer({ execution, requestId, requestVersion, nativeRequestId, replyId, answer, operation }) {
-    if (closing || !sameExecution(execution) || run.stop || !run.question) return "stale";
+    if (closing || !run || !sameExecution(execution) || run.stop || !run.question) return "stale";
     const q = run.question;
     if (q.requestId !== requestId || requestVersion !== 1 || q.nativeRequestId !== nativeRequestId) return "stale";
     if (!validText(replyId, 256) || !q.options.includes(answer)) return "unsupported";
@@ -342,7 +368,7 @@ function main(file) {
   }
   /** @param {import("./dispatch-helper-protocol.cjs").StopCommand} command */
   function nativeStop({ execution, stopId, operation }) {
-    if (closing || !sameExecution(execution)) return "stale";
+    if (closing || !run || !sameExecution(execution)) return "stale";
     if (!run.accepted) return "unknown";
     if (!validText(stopId, 256)) return "unsupported";
     const fingerprint = hash([...executionFields(execution), stopId]);
@@ -383,6 +409,7 @@ function main(file) {
       }
       if (received) return socket.destroy();
       received = true;
+      /** @type {import("./agy-helper-state.cjs").AgyControlEnvelope | null | undefined} */
       let envelope;
       try {
         envelope = JSON.parse(frame);
@@ -390,13 +417,20 @@ function main(file) {
         return socket.end();
       }
       if (envelope && authentic(envelope.mac, sign("input", [nonce, envelope.data]))) {
-        const operation = envelope.data?.operation;
+        const data = envelope.data;
+        const operation = data?.operation;
         const answerOperation = operation === "answer.submit" || operation === "answer.inspect";
-        const stopOperation = operation === "stop.submit" || operation === "stop.inspect";
-        if (answerOperation || stopOperation) {
+        if (
+          data &&
+          (data.operation === "answer.submit" || data.operation === "answer.inspect" ||
+            data.operation === "stop.submit" || data.operation === "stop.inspect")
+        ) {
           let status;
           try {
-            status = answerOperation ? nativeAnswer(envelope.data) : nativeStop(envelope.data);
+            status =
+              data.operation === "answer.submit" || data.operation === "answer.inspect"
+                ? nativeAnswer(data)
+                : nativeStop(data);
           } catch {
             status = "unknown";
             if (operation === "answer.submit") stop("无法核验原生回答");
@@ -409,7 +443,7 @@ function main(file) {
           );
         }
         try {
-          submit(envelope.data);
+          submit(data);
         } catch {
           stop("本轮受理待核实");
         }
@@ -421,14 +455,22 @@ function main(file) {
   // Stock AGY only documents init/step_update/result. An independently verified
   // bridge must add correlated turns, deferred choices and a cancellable turn.
   // Never infer any of those from a prompt, an echoed user step, or EOF.
+  /** @param {import("./agy-helper-state.cjs").ConversationFields | null | undefined} data */
   function conversation(data) {
     if (!data || typeof data !== "object") return;
     if (data.conversation_id !== undefined && data.session_id !== undefined && data.conversation_id !== data.session_id)
       return;
     return data.conversation_id ?? data.session_id;
   }
+  /**
+   * @param {string} id
+   * @param {string} method
+   * @param {unknown} params
+   */
   const rpc = (id, method, params) => send({ jsonrpc: "2.0", id, method, params });
+  /** @type {import("./agy-helper-state.cjs").AcpPending} */
   let pending = "initialize";
+  /** @param {import("./agy-helper-state.cjs").AcpFrame | null | undefined} frame */
   function receiveAcp(frame) {
     if (frame?.jsonrpc !== "2.0") return stop("ACP 协议错误");
     const { id, method, params, result, error } = frame;
@@ -443,7 +485,7 @@ function main(file) {
         method !== "session/update" ||
         !run ||
         params?.sessionId !== threadId ||
-        params.update?.sessionUpdate !== "agent_message_chunk"
+        params?.update?.sessionUpdate !== "agent_message_chunk"
       )
         return;
       const chunk = params.update.content;
@@ -476,19 +518,26 @@ function main(file) {
     // Exactly one prompt in flight. Only its correlated RPC result proves the
     // turn, never an update, local write, echoed prompt or process exit.
     if (!run || id !== run.clientId) return;
-    if (error || !["end_turn", "max_tokens", "max_turn_requests", "refusal", "cancelled"].includes(result?.stopReason))
+    const stopReason = result?.stopReason;
+    if (
+      error ||
+      !result ||
+      typeof stopReason !== "string" ||
+      !["end_turn", "max_tokens", "max_turn_requests", "refusal", "cancelled"].includes(stopReason)
+    )
       return stop("ACP 回合未确认");
     if (result.sessionId !== undefined && result.sessionId !== threadId) return stop("ACP 会话不匹配");
     if (run.response.trim() === run.input.trim()) return stop("ACP 仅回显输入");
-    if (result.stopReason === "end_turn" && !validText(run.response, 64000) && run.resultMode !== "allow_no_update")
+    if (stopReason === "end_turn" && !validText(run.response, 64000) && run.resultMode !== "allow_no_update")
       return stop("ACP 未返回有效内容");
     run.turnId = id;
-    accept();
+    accept(run);
+    /** @type {import("./agy-helper-state.cjs").AgyCompletion} */
     const done = {
       threadId,
       turnId: id,
       status:
-        result.stopReason === "end_turn" ? "completed" : result.stopReason === "cancelled" ? "interrupted" : "failed",
+        stopReason === "end_turn" ? "completed" : stopReason === "cancelled" ? "interrupted" : "failed",
     };
     if (done.status === "completed") {
       if (validText(run.response, 64000)) done.message = run.response;
@@ -499,14 +548,18 @@ function main(file) {
     run = undefined;
     log("收到 ACP 本轮终态");
   }
+  /** @param {import("./agy-helper-state.cjs").AgyIncomingFrame | null | undefined} frame */
   function receive(frame) {
     if (acp) return receiveAcp(frame);
+    if (frame == null) throw new TypeError("Invalid AGY event");
     if (!threadId) {
       const init = frame.init;
       const capabilities = init?.capabilities;
+      const session = conversation(frame);
       if (
         frame.event !== "init" ||
-        !validId(conversation(frame)) ||
+        !validId(session) ||
+        !init ||
         !capabilities ||
         capabilities.correlated_turns !== true ||
         capabilities.deferred_choice !== true ||
@@ -518,7 +571,7 @@ function main(file) {
         path.relative(realpathSync(init.cwd), realpathSync(process.cwd())) !== ""
       )
         return stop("缺少受控协议，只能手动启动");
-      threadId = conversation(frame);
+      threadId = session;
       listenForControl();
       return;
     }
@@ -536,6 +589,7 @@ function main(file) {
               ? frame.step_update
               : null;
     if (
+      !p ||
       conversation(p) !== threadId ||
       !validId(p.turn_id) ||
       ((frame.conversation_id !== undefined || frame.session_id !== undefined) && conversation(frame) !== threadId) ||
@@ -543,7 +597,7 @@ function main(file) {
     )
       return;
     if (event === "step_update") {
-      if (!Number.isSafeInteger(p.step_index) || p.step_index < 0) return;
+      if (typeof p.step_index !== "number" || !Number.isSafeInteger(p.step_index) || p.step_index < 0) return;
       if (p.step_type === "user_input") {
         if (
           run.turnId ||
@@ -558,9 +612,9 @@ function main(file) {
         run.userStep = lastStep = p.step_index;
         return;
       }
-      if (p.turn_id !== run.turnId || p.step_index <= run.userStep || p.step_index < lastStep) return;
+      if (p.turn_id !== run.turnId || p.step_index <= (run.userStep ?? Number.NaN) || p.step_index < lastStep) return;
       lastStep = p.step_index;
-      if (p.step_type === "agent_response" && ["ACTIVE", "DONE"].includes(p.state) && !run.accepted) {
+      if (p.step_type === "agent_response" && (p.state === "ACTIVE" || p.state === "DONE") && !run.accepted) {
         if (run.responseStep !== p.step_index) {
           run.responseStep = p.step_index;
           run.response = "";
@@ -571,13 +625,13 @@ function main(file) {
           run.response += p.text_delta;
         }
         // A streamed echo may span many deltas. A prefix alone proves nothing.
-        if (validText(run.response, 64000) && !run.input.trim().startsWith(run.response.trim())) accept();
+        if (validText(run.response, 64000) && !run.input.trim().startsWith(run.response.trim())) accept(run);
       }
       return;
     }
     const { turnId, execution } = run;
     if (p.turn_id !== turnId) return;
-    if (event === "control_request" && p.subtype === "ask_user") return question(p);
+    if (event === "control_request" && p.subtype === "ask_user") return question(p, run);
     if (!run.accepted) return;
     if (event === "control_response") {
       const q = run.question;
@@ -594,6 +648,7 @@ function main(file) {
       return;
     }
     if (event !== "result" || p.num_turns !== turnCount + 1) return;
+    /** @type {import("./agy-helper-state.cjs").AgyCompletion} */
     const done = { threadId, turnId };
     if (p.status === "SUCCESS") {
       if (run.question) return;
@@ -619,19 +674,26 @@ function main(file) {
     const local = path.join(directory, "control.sock");
     const socketDir = !windows && Buffer.byteLength(local) > 103 ? mkdtempSync("/tmp/huhu-agy-") : undefined;
     const socket = windows ? undefined : path.join(socketDir ?? directory, "control.sock");
-    server = createServer(authorize);
+    const listener = createServer(authorize);
+    server = listener;
     if (socketDir) {
-      server.once("close", () => {
+      listener.once("close", () => {
         try {
           rmdirSync(socketDir);
         } catch (error) {
-          if (error?.code !== "ENOENT") throw error;
+          if (
+            error == null ||
+            (typeof error !== "object" && typeof error !== "function") ||
+            !("code" in error) ||
+            error.code !== "ENOENT"
+          )
+            throw error;
         }
       });
     }
-    server.once("error", () => stop("控制通道不可用"));
-    server.listen(socket ?? "\\\\.\\pipe\\huhu-agy-" + sign("socket", 1), () => {
-      if (closing) return server.close();
+    listener.once("error", () => stop("控制通道不可用"));
+    listener.listen(socket ?? "\\\\.\\pipe\\huhu-agy-" + sign("socket", 1), () => {
+      if (closing) return listener.close();
       try {
         if (socket) chmodSync(socket, 0o600);
         save("state", { ...owner, busy: false });
@@ -658,7 +720,9 @@ function main(file) {
         if (end > 1024 * 1024) return stop("协议帧过长");
         const line = buffer.slice(0, end);
         buffer = buffer.slice(end + 1);
-        receive(JSON.parse(line));
+        /** @type {import("./agy-helper-state.cjs").AgyIncomingFrame | null} */
+        const frame = JSON.parse(line);
+        receive(frame);
       }
       if (buffer.length > 1024 * 1024) stop("协议帧过长");
     } catch {
