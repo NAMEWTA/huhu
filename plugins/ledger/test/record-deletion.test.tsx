@@ -82,7 +82,17 @@ class Socket {
   static failHandshake = false;
   onclose?: () => void;
   onmessage?: (message: { data: string }) => void;
-  close = vi.fn();
+  readyState = 1;
+  peerClosures = 0;
+  close = vi.fn(() => {
+    this.readyState = 3;
+  });
+  peerClose() {
+    if (this.readyState === 3) return;
+    this.readyState = 3;
+    this.peerClosures++;
+    this.onclose?.();
+  }
   constructor() {
     Socket.latest = this;
     Socket.opened++;
@@ -391,11 +401,13 @@ test.each(["abort", "offline", "socket", "closing", "disabled", "permissions", "
   async (kind) => {
     await leaveRecords();
     const old = client;
+    const socket = Socket.latest;
+    const opened = Socket.opened;
     const key = queryKey(client.vaultId, "plugins.list");
     await act(async () => {
       if (kind === "abort") browserSessionLifetime(client.endpoint)!.abort();
       if (kind === "offline") window.dispatchEvent(new Event("offline"));
-      if (kind === "socket") Socket.latest.onclose!();
+      if (kind === "socket") socket.peerClose();
       if (kind === "closing") Socket.latest.sendEvent("engine.closing", {});
       if (kind === "disabled") {
         Socket.latest.sendEvent("plugin.stateChanged", { id: "ledger", state: "disabled" });
@@ -407,9 +419,23 @@ test.each(["abort", "offline", "socket", "closing", "disabled", "permissions", "
       if (kind === "unmount") client.queries.removeQueries({ queryKey: key });
     });
     expect(activeOwner.target()).toBeUndefined();
-    expect(Socket.latest.close).toHaveBeenCalledOnce();
+    expect(Socket.latest).toBe(socket);
+    expect(socket.readyState).toBe(3);
+    if (kind === "socket") {
+      // Receiving the native close event means the transport is already
+      // closed. The canceled owner must not close or reconnect it again.
+      expect(socket.peerClosures).toBe(1);
+      expect(socket.close).not.toHaveBeenCalled();
+    } else {
+      expect(socket.peerClosures).toBe(0);
+      expect(socket.close).toHaveBeenCalledOnce();
+    }
     expect(button("撤销")).toBeUndefined();
     expect(await checkExitParticipants(localExitRequest("vault"))).toBe(true);
+    await advance(1000);
+    expect(Socket.opened).toBe(opened);
+    expect(Socket.latest).toBe(socket);
+    expect(old.call).not.toHaveBeenCalled();
     client = connect();
     await render(true);
     await advance(6000);
