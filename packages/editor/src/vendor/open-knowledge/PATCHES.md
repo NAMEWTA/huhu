@@ -720,3 +720,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/components/DeferredCodePreviewEditModal.tsx`：保留每个文档的单一对话框，等待时支持退出与切换；已关闭、被替代或节点已更换的请求不再显示。加载失败可取消或重试。
 - `app/src/editor/components/CodePreviewEditModal.tsx`：沿用原有 CodeMirror、Radix 及草稿生命周期；由预览打开时尝试将焦点还给同一个已连接的按钮。
 - `app/src/editor/components/CodePreviewEditModal.dom.test.tsx`、`app/src/editor/components/DeferredCodePreviewEditModal.dom.test.tsx`：现有编辑器测试保留，并增加实际编辑、取消、重开、保存和焦点回返，以及延迟解析、替代、卸载与重试的回归。
+
+## B10：重新打开时保留活动附件视图
+
+- `app/src/components/FileTree.tsx`：用户在文件树中重开已选中的活动附件时，保持附件查看器；即使该格式首次打开默认用文档编辑器，也不改写本次明确的附件目标。原有键盘条件与首次打开的文件分类均不变。
