@@ -821,7 +821,10 @@ export function apply(
         lifetime.signal.throwIfAborted();
         assertOwnerCurrent();
       });
-    ctx.effect(() => registerScopeRestore(settle));
+    ctx.effect(() => {
+      const unregister = registerScopeRestore(settle);
+      return () => unregister?.();
+    });
   }
   ctx.effect(() => () => {
     lifetime.abort();
