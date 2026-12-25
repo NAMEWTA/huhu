@@ -25,11 +25,15 @@ afterEach(async () => {
 });
 
 async function start(nested = false) {
-  const vault = mkdtempSync(path.join(tmpdir(), "huhu-owned-close-"));
-  dirs.add(vault);
   const code = nested
     ? 'const cp=require("node:child_process");const child=cp.spawn(process.execPath,["-e","process.stdin.resume()"],{stdio:["pipe","ignore","ignore"]});child.on("spawn",()=>console.log("ready"));process.stdin.resume();process.stdin.once("end",()=>child.stdin.end());child.once("exit",()=>process.exit(0))'
     : 'console.log("ready");process.stdin.resume()';
+  return startCode(code);
+}
+
+async function startCode(code: string) {
+  const vault = mkdtempSync(path.join(tmpdir(), "huhu-owned-close-"));
+  dirs.add(vault);
   const child = spawn(process.execPath, ["-e", code], { stdio: ["pipe", "pipe", "ignore"], cwd: vault });
   children.add(child);
   await once(child, "spawn");
@@ -62,6 +66,10 @@ test.skipIf(process.platform !== "linux")("另一独立普通夹具不属于本�
   const a = await start(),
     b = await start();
   expect(a.registry.owns(b.child.pid!)).toBe(false);
+  // Both ordinary roots were actually launched separately by this test. A
+  // new metric for the independent root must not turn it into A's child.
+  a.registry.registerAppMetrics([b.child.pid!]);
+  expect(a.registry.owns(b.child.pid!)).toBe(false);
   a.child.stdin!.end();
   await a.registry.waitForExit(5000);
   await a.exit;
@@ -69,4 +77,25 @@ test.skipIf(process.platform !== "linux")("另一独立普通夹具不属于本�
   expect(b.child.signalCode).toBeNull();
   b.child.stdin!.end();
   await b.exit;
+});
+
+test.skipIf(process.platform !== "linux")("真实新子进程的当前已知父身份核验后才纳入指标登记", async () => {
+  const code =
+    'const cp=require("node:child_process");let child;console.log("ready");process.stdin.resume();process.stdin.once("data",()=>{child=cp.spawn(process.execPath,["-e","process.stdin.resume()"],{stdio:["pipe","ignore","ignore"]});child.once("spawn",()=>console.log(child.pid));child.once("exit",()=>process.exit(0));});process.stdin.once("end",()=>child?.stdin.end())';
+  const { child, registry, exit } = await startCode(code);
+  // Stop periodic capture so this actually exercises the new metrics admission,
+  // rather than an already registered PID from the child-list scan.
+  registry.dispose();
+  const next = once(child.stdout!, "data");
+  child.stdin!.write("start\n");
+  const [data] = await next;
+  const pid = Number(String(data).trim());
+  expect(Number.isSafeInteger(pid) && pid > 0).toBe(true);
+  expect(registry.owns(pid)).toBe(false);
+  registry.registerAppMetrics([pid]);
+  expect(registry.owns(pid)).toBe(true);
+  expect(registry.registeredCount).toBe(2);
+  child.stdin!.end();
+  await registry.waitForExit(5000);
+  await exit;
 });

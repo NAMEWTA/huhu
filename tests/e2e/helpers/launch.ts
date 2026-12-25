@@ -111,10 +111,12 @@ export async function openApp(
   // Only an explicitly opted-in Linux case uses the strict fixture-owned
   // lifecycle. Other established launch paths retain their own existing contract.
   const strict = ownedLinuxClose && process.platform === "linux";
-  const base = mkdtempSync(path.join(tmpdir(), strict ? "huhu-b11-" : "huhu-e2e-"));
+  // A strict fixture must leave room for its Unix Core holder suffix.
+  // mkdtemp still adds six random bytes, inside the caller's owned scratch.
+  const base = mkdtempSync(path.join(tmpdir(), strict ? "b" : "huhu-e2e-"));
   const canonical = strict ? realpathSync.native(base) : base;
   const vault = strict ? path.join(canonical, "vault") : base;
-  const runtime = strict ? path.join(canonical, "run") : undefined;
+  const runtime = strict ? path.join(canonical, "r") : undefined;
   if (runtime) {
     mkdirSync(vault, { mode: 0o700 });
     mkdirSync(runtime, { mode: 0o700 });
