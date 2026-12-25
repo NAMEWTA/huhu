@@ -14,6 +14,7 @@
     "test/provider-pool.test.ts",
     "test/clipboard-instrument.test.ts",
     "test/document-images.test.tsx",
+    "test/document-modal-focus.test.tsx",
     "test/clipboard-preview-runtime.test.ts",
     "test/descriptor-placeholder-activation.test.tsx",
     "test/direct-raw-mdx-inflight.test.tsx",
