@@ -1,0 +1,53 @@
+{
+  "runNumber": 531,
+  "runUrl": "https://github.com/NAMEWTA/huhu/actions/runs/51766579974",
+  "attempt": "1",
+  "product": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+  "qa": "e4b235e08a5258d25c5cb544d7f14b18d8faf6e8",
+  "officialArtifact": {
+    "id": 17841038416,
+    "sha256": "ea0c9bace549764e4901f6c2026d823b303718968bc91462041d166dffb853c1",
+    "bytes": 56993,
+    "crcCheckedMembers": 32,
+    "serviceExpiresAt": "2027-01-08T09:58:19Z"
+  },
+  "branchType": "non-release, ordinary verify and test-vendor skipped",
+  "fullSameProductAcceptance": false,
+  "actualDocument": true,
+  "originalSaveAttempts": 1,
+  "originalReply": true,
+  "diskAndApiEqual": true,
+  "originalResponse": {
+    "uniqueOriginal": true,
+    "bodyBytes": 179,
+    "bodySha256": "c6a21aece922562d3c3b25fc652be0056862cfc04c5de92cda4f45629f16cbd6",
+    "sameOriginalIdentityAndBody": true,
+    "resourceDurationMs": -15.699999999953434,
+    "eligible": false,
+    "rawMeasurementSha256": "8786b139d90c49dcdb06c98d22a83f8a35b8751ec1214f764554a5d1d19e1a02"
+  },
+  "nativeChildCustody": {
+    "schema": 1,
+    "pinnedProduct": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+    "diagnosticOnly": true,
+    "reason": "incomplete-or-unsafe-protocol",
+    "nativeChildFinishExact": false,
+    "retainedBodyExact": false,
+    "canConsiderOriginalGate": false,
+    "parsedWithoutError": true,
+    "lateFinish": false,
+    "finishBeforeSeal": 1,
+    "afterSealBodyRequested": 1,
+    "matchedReplyCount": 1,
+    "pending": 0
+  },
+  "qualification": {
+    "metric": null,
+    "childEnd": null,
+    "qualifiedWorkers": 0,
+    "reason": "incomplete-loaded-assets",
+    "originalResourceWitness": "clock witness cannot substitute for missing child-loading-finished; original metric remains gated",
+    "nativeScope": "bounded diagnostic; 1 finish/reply observed, original child end not established; absolute/public clocks do not substitute"
+  },
+  "scope": "Original 200-note v0.0.23 Web Notes only; no E2, no multi-host claim, no product changes."
+}
