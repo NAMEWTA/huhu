@@ -645,6 +645,116 @@ test("折起的动作选项收到校验错误后自动展开，聚焦并保留�
   expect(dialog.textContent).toContain("请调整补充说明");
 });
 
+test.each(["window", "vault"] as const)(
+  "新建计划的未编辑离场许可在另一实际参与者等待期间收到新输入后失效（%s）",
+  async (reason) => {
+    const { NewPlanDialog } = await import("../src/ui/NewPlanDialog.js");
+    const { checkExitParticipants, registerExitParticipant } = await import("@huhu/workbench");
+    const close = vi.fn();
+    const saved = vi.fn();
+    await act(() =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <NewPlanDialog
+            close={close}
+            saved={saved}
+            registerLeaveGuard={undefined}
+            actions={[
+              {
+                actionId: "test.exit-form",
+                pluginId: "tasks",
+                version: "1",
+                title: "离场校验",
+                description: "",
+                triggers: ["cron"],
+                fields: [
+                  {
+                    path: "trigger.kind",
+                    label: "触发方式",
+                    kind: "enum",
+                    choices: [{ value: "cron", label: "高级 Cron" }],
+                    required: true,
+                    nullable: false,
+                  },
+                  { path: "trigger.expression", label: "表达式", kind: "text", required: true, nullable: false },
+                ],
+                selectors: [{ selectorId: "vault", kind: "vault", label: "资料库" }],
+                targetSelectorId: "vault",
+                missed: { allowed: [{ kind: "skip" }], default: { kind: "skip" } },
+                externalUse: "write",
+                workbenchUse: "desktop",
+                operations: ["update"],
+                userCreationAllowed: true,
+              },
+            ]}
+          />
+        </MotionProvider>,
+      ),
+    );
+    const request = {
+      signal: new AbortController().signal,
+      reason,
+      waitForUser: <T,>(decision: Promise<T>) => decision,
+    };
+    // The form registers first. Obtain a real global approval, then exercise the
+    // same registration again while a later participant holds the exit.
+    let earlier: import("@huhu/workbench").ExitApproval | undefined;
+    expect(await checkExitParticipants(request, (permit) => (earlier = permit))).toBe(true);
+    expect(earlier?.current()).toBe(true);
+
+    let entered!: () => void;
+    const waiting = new Promise<void>((resolve) => (entered = resolve));
+    let release!: () => void;
+    const held = new Promise<boolean>((resolve) => (release = () => resolve(true)));
+    const later = vi.fn(async (request: import("@huhu/workbench").ExitRequest) => {
+      entered();
+      return request.waitForUser(held);
+    });
+    const unregister = registerExitParticipant(later);
+    try {
+      let departure!: Promise<boolean>;
+      await act(async () => {
+        departure = checkExitParticipants(request);
+        await waiting;
+      });
+      // The earlier permit is not inspected again until the temporary participant
+      // unregisters, so this second exit specifically witnesses the changed form.
+      const input = document.querySelector<HTMLInputElement>(
+        'dialog[open] [data-plan-field="trigger.expression"] input',
+      )!;
+      await act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "0 9 * * *");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      expect(input.value).toBe("0 9 * * *");
+      await act(() => release());
+      await expect(departure).resolves.toBe(false);
+      expect(later).toHaveBeenCalledTimes(1);
+      expect(close).not.toHaveBeenCalled();
+      expect(saved).not.toHaveBeenCalled();
+      expect(harness.calls.filter(({ capability }) => capability === "automations.plans.createUser")).toHaveLength(0);
+      unregister();
+      expect(earlier?.current()).toBe(false);
+
+      // The original explicit discard remains a separate user choice.
+      let fresh!: Promise<boolean>;
+      await act(async () => {
+        fresh = checkExitParticipants(request);
+      });
+      const discard = [...document.querySelectorAll("dialog[open] button")].find(
+        (button) => button.textContent?.trim() === "放弃更改",
+      );
+      expect(discard).toBeDefined();
+      await click(discard);
+      await expect(fresh).resolves.toBe(true);
+      expect(close).toHaveBeenCalledTimes(1);
+    } finally {
+      release();
+      unregister();
+    }
+  },
+);
+
 test("固定条件可展开查看执行目标与锁定原因，不披露技术编号", async () => {
   const { AutomationPlanFields } = await import("@huhu/workbench");
   const detail = {
