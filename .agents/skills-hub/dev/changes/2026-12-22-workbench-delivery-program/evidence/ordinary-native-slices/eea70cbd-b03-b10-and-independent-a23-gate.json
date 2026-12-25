@@ -1,0 +1,119 @@
+{
+  "integration": "eea70cbd64b08666c4b4e31c4b5392d4f9951d6c",
+  "integratedTree": "0992bf3782ec6e9bcc659c74952c2503f3688bef",
+  "remoteMain": "2c0bcd3f8f307e3f79388251feb5850d1fb2e32f",
+  "behind": 0,
+  "ahead": 1005,
+  "b03": {
+    "original": "a4cb4bdcb7f621413acd83cb72ce25f4609ae0a7",
+    "lineage": [
+      "b2470d8ba818f3d3dcddc6f9400db7bdbc89be63",
+      "fdaacc9b9db06fecf5c3b6661398b3f62e04ecbc",
+      "d5b0972f78c79edbbae7a1a0881b46f18524ab32"
+    ],
+    "tree": "2772ce0591920b5364ebd62d20a4cf449d88bfe2",
+    "integrated": "fbf1119cc5a7c877b3b7cea42629d7b67622c172",
+    "integrationTree": "ac0da856af65c0039aec9ea8fd86f8f1ea81b34e",
+    "before": "64fe110af3219767760dfe50d48114532934dbc4",
+    "originalNativeCaseTitles": 7,
+    "originalGitActions": 46,
+    "originalReadFileCalls": 19,
+    "originalWriteFileCalls": 25,
+    "scopedOrdinaryPassed": 67,
+    "lockedFormatter": true,
+    "scopedLint": true,
+    "nativeCurrentRuns": 0,
+    "b10Original": "802b66ec6dceb478842545366c8ae39b72a119c3",
+    "sourceArchive": "0b1026ab4cf66e98ec431b54e31f225ca43b060af7545e850313143cd04931fb"
+  },
+  "b10CapturedHost": {
+    "source": "fbf1119cc5a7c877b3b7cea42629d7b67622c172",
+    "product": "fcb6fbf1ef403d3b4d83b38f5eb3f103f13e103d",
+    "integration": "eea70cbd64b08666c4b4e31c4b5392d4f9951d6c",
+    "tree": "0992bf3782ec6e9bcc659c74952c2503f3688bef",
+    "changedProductFile": "packages/editor/src/rich/EditorAssetMenu.tsx",
+    "beforeSHA": "229f54d3ce4ab55a6a137510523ab75584807bc4a831b1dc9ebba02a0b94e530",
+    "afterSHA": "47e13a3497f5129d5c5f2034f02a675001bb03a929b577e43114767e0bc91642",
+    "originalVendorLocations": [
+      [
+        "src/rich/EditorAssetMenu.tsx",
+        "70",
+        "11",
+        "TS18047"
+      ],
+      [
+        "src/rich/EditorAssetMenu.tsx",
+        "72",
+        "11",
+        "TS18047"
+      ]
+    ],
+    "scope": {
+      "ordinaryTestsEachVariant": 81,
+      "sameNativeGeometryEvidence": false,
+      "unitGate": true,
+      "vendorTyped": true,
+      "hostTyped": true,
+      "ordinaryProjectRemainingCount": 6,
+      "ordinaryResidual": [
+        [
+          "EditorAssetMenu.tsx",
+          "7",
+          "8",
+          "TS2307"
+        ],
+        [
+          "EditorAssetMenu.tsx",
+          "8",
+          "33",
+          "TS2307"
+        ],
+        [
+          "EditorAssetMenu.tsx",
+          "9",
+          "43",
+          "TS2307"
+        ],
+        [
+          "EditorAssetMenu.tsx",
+          "10",
+          "31",
+          "TS2307"
+        ],
+        [
+          "EditorAssetMenu.tsx",
+          "150",
+          "28",
+          "TS7006"
+        ],
+        [
+          "active-editor.ts",
+          "2",
+          "31",
+          "TS2307"
+        ]
+      ]
+    },
+    "actualRawSHA256": "0636e168a8335d74db64266cae1eb004aef5c846ac4118011d648de76bc2f00a"
+  },
+  "independentA23SizeGate": {
+    "original": "a4cb4bdcb7f621413acd83cb72ce25f4609ae0a7",
+    "newLeaves": [
+      "043914f471b42caaf58f26b222a7b697304e132b",
+      "d32126e1a433f9423b5c9fffbe8d2d8b192c8f13"
+    ],
+    "tree": "cf93e311b0181f86f726132a114f749bc6470553",
+    "actualContractCases": 5,
+    "lockedFormatAfter": true,
+    "onObserved815": {
+      "actualCliExit": 1,
+      "hardOver950": 39,
+      "allPolicyViolations": 118
+    },
+    "defaultCiHooked": false,
+    "noNewExemptions": true,
+    "finalSigned": false
+  },
+  "all39SameSourceSigned": false,
+  "formalRelease": false
+}

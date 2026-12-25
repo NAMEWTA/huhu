@@ -1,5 +1,20 @@
 # 工作台云端交接
 
+## 2026-12-25 20:38 UTC+8 · 先读：三个 Change 的真实交接状态
+
+当前开发整合 [`eea70cbd`](https://github.com/NAMEWTA/huhu/commit/eea70cbd64b08666c4b4e31c4b5392d4f9951d6c)。**最终同一产品 SHA 签收 0/39，不是零项已实现。** 已核远端 main `2c0bcd3f`、公开 Latest `v0.0.23`；本批尚未推 main、删除分支或发行。以下各项来源不同，不可相加或当 A24：
+
+| 事项 | 已在真实入口证实 | 不能据此签收 |
+| --- | --- | --- |
+| A01 原基线 | [#540](https://github.com/NAMEWTA/huhu/actions/runs/51783867597) 12 阶段真执行；11 通过，原 Web Notes 一次保存，API 与磁盘一致。[三次原始时钟对照](evidence/ci-540/three-original-worker-clock-observations.json) | 原 worker 结束时间仍为空，E1 无合格原测量；20 个仪器控制不是产品结果。 |
+| A12 watcher | [#539](https://github.com/NAMEWTA/huhu/actions/runs/51783076649) 当前 63/63；2,000/2,000 完整索引回读，无漏无重。[原采样与独立诊断](evidence/ci-539/original-and-diagnostic-watcher.json) | 原最大间隔 155.920ms，扣去标称 20ms 后 135.920ms；两项都须严格 <50ms。诊断计时和受限搜索分开。 |
+| A14 / A23 / B10 | [CSS 归属与作者检查](evidence/ordinary-native-slices/64fe-physical-css-ownership-and-ui-author.json)：作者检查零问题、60/60、CSS 原 5/5；三投影同为 101,510B，仅 CSS 投影。[B03/B10 实际作用域](evidence/ordinary-native-slices/eea70cbd-b03-b10-and-independent-a23-gate.json)：B10 同一已挂载表面在两侧各 81/81，真实 vendor 与 host 项目退出 0。 | #534 原四冷入口 CSS 120,386 / 190,989 / 121,928 / 544,577B，全部超 120,000B；新的投影不等于实际冷首用。普通编辑器类型项目仍有 6 个归属诊断，B10 原桌面回归未签。 |
+| A20 | [#537 原五样本与同树配对](evidence/ci-537/original-and-same-source-window-frame-boundaries.json)：SFTP 功能与独立原生旅程通过。 | 原五轮 0/5 ≤50ms，p95 76.5ms。配对不是两套完整 revision，也不是物理显示证据。 |
+| A22 / B03 | [#538 双宿标题交叉核对](evidence/ci-538/a22-failures-two-host-custody.json)：Linux 644 过/3 失败/21 跳，Windows 483/9/2。Linux scope 2/2，Windows 0/2。B03 新确认/取消分支完整普通 67/67。 | 共享 3 个失败标题，但 Git 在不同步骤；Windows 独有 6 题。不以测试标题推导根因，不把新普通 67/67 认作双宿回签。 |
+| A23 规模 | [固定 A11 源码阈值与实际红门](evidence/ordinary-native-slices/eea70cbd-b03-b10-and-independent-a23-gate.json)：独立 checker 源叶 `d32126e1`；在 `815ce5c2` 精确比较完整 1,575 个文件，39 个 >950、另 79 项独立阈值/棘轮违例，118 项。 | 该工具尚未登记到普通 main CI。须对冻结产品、不可变 A11 和真实前一主线 SHA 复验，不按本机第一父随意重设基线。 |
+
+接下来依次实测明确修复，冻结同一产品候选完成 A24/39 票；再按 [Program](program.md) 的两次主线推送及对应普通 CI、复盘和清理、版本化主线及其 CI、正式 patch 发行与五份下载后哈希回读执行。开发或 QA 引用不是清理名单；先证保留的原提交均从最终真实远端 main 可达。下文为历次检查点，不能覆盖此处或更晚的实测。
+
 [中途提交/双父保全清单](evidence/branch-preservation-register/README.md) 是回收分支前的可复核基线，不是可删除名单。
 
 [Linux #480–482 原件](evidence/linux-480-482/README.md)：B13 已出2/6张图，原默认2k监听最大超额172.094ms且无丢失，另一物理探针在产生任何样本前停止。不是最终验收。
