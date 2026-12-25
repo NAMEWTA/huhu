@@ -115,3 +115,21 @@ test("terminal workbench styles are owned by ordered feature sheets, not one ove
     }
   }
 });
+
+test("a standalone commit graph reaches the master-detail style owner without visiting another module", () => {
+  const graph = read("packages/ui/src/components/CommitGraph.tsx");
+  const entry = read("packages/ui/src/master-detail.ts");
+  expect(graph).toContain('import { MasterDetailPane } from "../master-detail.js";');
+  expect(graph).not.toContain('from "./MasterDetailPane.js"');
+  expect(entry).toContain('import "./styles/master-detail-entry.css";');
+  expect(children(ui + "master-detail-entry.css")).toContain(ui + "components/master-detail.css");
+  const masterRules: string[] = [];
+  postcss.parse(read(ui + "components/master-detail.css")).walkRules((rule) => {
+    if (rule.selectors.includes('.hu-master-detail[data-layout="split"] > .hu-master-detail-master')) {
+      rule.walkDecls("width", (decl) => {
+        masterRules.push(decl.value);
+      });
+    }
+  });
+  expect(masterRules).toContain("var(--hu-master-width, 292px)");
+});
