@@ -1,3 +1,4 @@
+import "./knowledge-surfaces.css";
 import {
   encodeKnowledgeRef,
   KnowledgePurpose,

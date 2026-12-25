@@ -35,7 +35,7 @@ export function KnowledgeRestoreNotice({ writable }: { writable: boolean }) {
     }
   };
   return (
-    <div className="notes-kn-toolbar notes-kn-notice-bar">
+    <div className="notes-restore-notice">
       <p role="status">恢复的知识已隔离。无法证明旧备份含有后续全部删除记录。</p>
       <Button onClick={() => setConfirm(true)}>核对恢复治理</Button>
       <DialogPresence>
