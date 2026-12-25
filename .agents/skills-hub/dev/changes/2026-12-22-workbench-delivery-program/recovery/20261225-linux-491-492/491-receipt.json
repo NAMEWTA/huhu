@@ -1,0 +1,982 @@
+{
+  "official": {
+    "run": {
+      "id": 51727735844,
+      "run_number": 491,
+      "run_attempt": 1,
+      "head_sha": "169d0a501b446d5a43d68745bfa0e7a801bbafe1",
+      "head_branch": "qa/workbench-delivery-joint-ordinary-r3-20261225",
+      "status": "completed",
+      "conclusion": "failure",
+      "html_url": "https://github.com/NAMEWTA/huhu/actions/runs/51727735844"
+    },
+    "artifact": {
+      "id": 17826256906,
+      "name": "joint-ordinary-r3-169d0a501b446d5a43d68745bfa0e7a801bbafe1-ubuntu-22.04",
+      "digest": "sha256:e4fc4a25f4c0cedf8a9bb482af8084f6738f820e992bbabccb20f945a76c2fae",
+      "size_in_bytes": 160002
+    }
+  },
+  "productSource": "bdfdb80ea7ebd0a0f24de58f7f7d710b81c3bd41",
+  "productTree": "3d0f3a76f5fd7e87dd12cec6024e745ade6e2ae6",
+  "stageCounts": {
+    "passed": 22,
+    "failed": 3,
+    "incomplete": 3,
+    "not run": 4
+  },
+  "stages": [
+    {
+      "name": "create-product",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "lint",
+      "status": "failed",
+      "reason": "original bounded lint exited nonzero",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "typecheck",
+      "status": "failed",
+      "reason": "original bounded typecheck exited nonzero",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 3,
+        "drained": true
+      }
+    },
+    {
+      "name": "format",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "chromium",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "vitest-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "unit-versioning-motion",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "unit-versioning-entry",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "unit-staged-preview",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 8,
+        "drained": true
+      }
+    },
+    {
+      "name": "unit-image-view",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "unit-style-sheet-architecture",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "unit-resource-tree-feedback-link",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "unit-task-note-delivery",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "unit-task-links",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "node-css-layer-rules",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "node-editor-project-membership",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "product-build",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 6,
+        "drained": true
+      }
+    },
+    {
+      "name": "web-build",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "browser-versioning-desktop",
+      "status": "incomplete",
+      "reason": "original ordinary browser entry or zero-skip inventory not fully verified",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 9,
+        "drained": true
+      }
+    },
+    {
+      "name": "browser-workbench-graph",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 19,
+        "drained": true
+      }
+    },
+    {
+      "name": "browser-reminders-narrow",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 7,
+        "drained": true
+      }
+    },
+    {
+      "name": "browser-tree-desktop-paths",
+      "status": "incomplete",
+      "reason": "original ordinary browser entry or zero-skip inventory not fully verified",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 6,
+        "drained": true
+      }
+    },
+    {
+      "name": "browser-tree-web-paths",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 9,
+        "drained": true
+      }
+    },
+    {
+      "name": "browser-attachment-native-web",
+      "status": "incomplete",
+      "reason": "original ordinary browser entry or zero-skip inventory not fully verified",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 6,
+        "drained": true
+      }
+    },
+    {
+      "name": "browser-dashboard-native-web",
+      "status": "failed",
+      "reason": "owned stage abnormal exit or supervision loss",
+      "exit": {
+        "code": 124,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "live-descendant",
+        "rootExitCode": 1,
+        "exitCode": 124,
+        "reaped": 6,
+        "drained": true
+      }
+    },
+    {
+      "name": "browser-attachment-in-flight",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "browser-task-links-narrow",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "browser-versioning-partial-staging",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "browser-versioning-pure-push",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    }
+  ],
+  "vitest": {
+    "passed": 88
+  },
+  "nodeCounts": [
+    {
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    }
+  ],
+  "selectedBrowser": 12,
+  "browserActuallyReported": {
+    "failed": 3,
+    "passed": 4
+  },
+  "browserReports": {
+    "browser-attachment-native-web": {
+      "verdict": "incomplete",
+      "reason": "original ordinary browser entry or zero-skip inventory not fully verified",
+      "file": "knowledge/attachment-viewer.spec.ts",
+      "line": 152,
+      "host": "real Electron and independent Chromium",
+      "exactInventory": true,
+      "expectedCount": 1,
+      "expectedTitleHashes": [
+        "d7e3eaaadf8327b4a7c792adb3ef10f9b57a9355e7744136b6969e0dbcd73ae8"
+      ],
+      "observed": 1,
+      "cases": [
+        {
+          "title": "B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用合成静态文件",
+          "titleId": "d7e3eaaadf8327b4a7c792adb3ef10f9b57a9355e7744136b6969e0dbcd73ae8",
+          "tests": 1,
+          "attempts": 1,
+          "state": "failed",
+          "failure": {
+            "kind": "assertion",
+            "category": "assertion",
+            "sourceLine": 95,
+            "sourceSymbols": [
+              "expect"
+            ]
+          }
+        }
+      ]
+    },
+    "browser-reminders-narrow": {
+      "verdict": "passed",
+      "reason": null,
+      "file": "workflows/tasks-layout.spec.ts",
+      "line": 1531,
+      "host": "real Electron 390/320; retain original screenshot hashes",
+      "exactInventory": true,
+      "expectedCount": 1,
+      "expectedTitleHashes": [
+        "07dfd476c7550617634827550c52f089e5e81bf83d02458289073305c27444ed"
+      ],
+      "observed": 1,
+      "cases": [
+        {
+          "title": "B12 贴边提醒无横滚且可保存：原生窄屏空态、读盘失败、长列表、嵌套日期回焦",
+          "titleId": "07dfd476c7550617634827550c52f089e5e81bf83d02458289073305c27444ed",
+          "tests": 1,
+          "attempts": 1,
+          "state": "passed",
+          "originalScreenshots": [
+            {
+              "name": "B12-empty-right-narrow",
+              "receipt": {
+                "bytes": 7034,
+                "sha256": "eef6682422e123f09cb419d1ea13753f73469422576b551e9362e834bee19ef1",
+                "width": 360,
+                "height": 116
+              }
+            },
+            {
+              "name": "B12-form-narrow",
+              "receipt": {
+                "bytes": 12269,
+                "sha256": "58f59376e08341b285e49358ad3e702253f76d8a1a4e3ab52edaf20d27750583",
+                "width": 360,
+                "height": 199
+              }
+            },
+            {
+              "name": "B12-long-list-bottom",
+              "receipt": {
+                "bytes": 39079,
+                "sha256": "aefc9a76933fb217c83b760d877bbf7dbf7d6fa6c14e3004c10a6e14799203eb",
+                "width": 360,
+                "height": 520
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "browser-tree-desktop-paths": {
+      "verdict": "incomplete",
+      "reason": "original ordinary browser entry or zero-skip inventory not fully verified",
+      "file": "knowledge/explorer-keyboard.spec.ts",
+      "line": 426,
+      "host": "real Electron",
+      "exactInventory": true,
+      "expectedCount": 1,
+      "expectedTitleHashes": [
+        "b5e3d4c74c3ea616cb2b4de36b31e0e3b4917963a67a7824bc392eaff31c3bb0"
+      ],
+      "observed": 1,
+      "cases": [
+        {
+          "title": "B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝",
+          "titleId": "b5e3d4c74c3ea616cb2b4de36b31e0e3b4917963a67a7824bc392eaff31c3bb0",
+          "tests": 1,
+          "attempts": 1,
+          "state": "failed",
+          "failure": {
+            "kind": "assertion",
+            "category": "assertion",
+            "sourceLine": 481,
+            "sourceSymbols": [
+              "expect"
+            ]
+          }
+        }
+      ]
+    },
+    "browser-tree-web-paths": {
+      "verdict": "passed",
+      "reason": null,
+      "file": "knowledge/explorer-keyboard.spec.ts",
+      "line": 526,
+      "host": "independent Chromium Web",
+      "exactInventory": true,
+      "expectedCount": 1,
+      "expectedTitleHashes": [
+        "3154f39abc65bcef228da9b4732fc45b71944a3dace8f9da7715a7b6e57a1810"
+      ],
+      "observed": 1,
+      "cases": [
+        {
+          "title": "B09 Web 无可信宿主根仅展示与复制真实相对路径，不调用系统定位",
+          "titleId": "3154f39abc65bcef228da9b4732fc45b71944a3dace8f9da7715a7b6e57a1810",
+          "tests": 1,
+          "attempts": 1,
+          "state": "passed"
+        }
+      ]
+    },
+    "browser-versioning-desktop": {
+      "verdict": "incomplete",
+      "reason": "original ordinary browser entry or zero-skip inventory not fully verified",
+      "file": "workflows/versioning-ux11.spec.ts",
+      "line": 34,
+      "host": "real Electron",
+      "exactInventory": true,
+      "expectedCount": 1,
+      "expectedTitleHashes": [
+        "3c80b238cd28a0decb794082fb032b524b8f64ca575386ef8f7f750518d0dcd3"
+      ],
+      "observed": 1,
+      "cases": [
+        {
+          "title": "桌面版本历史打开原名笔记，Git 全部暂存、取消与提交后换色保留选择",
+          "titleId": "3c80b238cd28a0decb794082fb032b524b8f64ca575386ef8f7f750518d0dcd3",
+          "tests": 1,
+          "attempts": 1,
+          "state": "failed",
+          "failure": {
+            "kind": "assertion",
+            "category": "assertion",
+            "sourceLine": 67,
+            "sourceSymbols": [
+              "expect"
+            ]
+          }
+        }
+      ]
+    },
+    "browser-workbench-graph": {
+      "verdict": "passed",
+      "reason": null,
+      "file": "agents/u01-commit-graph.spec.ts",
+      "line": 54,
+      "host": "real Electron (two separate original cases)",
+      "exactInventory": true,
+      "expectedCount": 2,
+      "expectedTitleHashes": [
+        "db507f031a5e14ac7e63ebe0dbaeceb26f62934fa05f9e6c44a7b40a44c41885",
+        "6b01d42f89496a4220973ddabc1047b3de198fa4bb094ab4fd4f692876d28eb7"
+      ],
+      "observed": 2,
+      "cases": [
+        {
+          "title": "U01 工作区提交图谱在 560px 分栏，窄栏按键返回同一节点",
+          "titleId": "db507f031a5e14ac7e63ebe0dbaeceb26f62934fa05f9e6c44a7b40a44c41885",
+          "tests": 1,
+          "attempts": 1,
+          "state": "passed"
+        },
+        {
+          "title": "U01 同步提交图谱在 560px 分栏，窄栏按键返回同一节点",
+          "titleId": "6b01d42f89496a4220973ddabc1047b3de198fa4bb094ab4fd4f692876d28eb7",
+          "tests": 1,
+          "attempts": 1,
+          "state": "passed"
+        }
+      ]
+    }
+  },
+  "startedWithoutReporter": [
+    "browser-dashboard-native-web"
+  ],
+  "notStarted": [
+    "browser-attachment-in-flight",
+    "browser-task-links-narrow",
+    "browser-versioning-partial-staging",
+    "browser-versioning-pure-push"
+  ],
+  "sourceLint": {
+    "logBytes": 1670,
+    "observedLogSha256": "55b2e1c7d1b69d9cfc35bfdb2165312440665e4ec5a0d4a867657ac50a7af547",
+    "scanTruncated": false,
+    "limitedRows": false,
+    "omittedUniqueDiagnostics": 0,
+    "diagnostics": [
+      {
+        "kind": "lint-rule",
+        "code": "eslint(no-unused-vars)",
+        "file": "tests/e2e/workflows/tasks-layout.spec.ts",
+        "package": "huhu"
+      },
+      {
+        "kind": "lint-rule",
+        "code": "eslint(no-unused-vars)",
+        "file": "tests/e2e/workflows/tasks-layout.spec.ts",
+        "line": 16,
+        "column": 10,
+        "package": "huhu"
+      },
+      {
+        "kind": "lint-rule",
+        "code": "eslint(no-unsafe-finally)",
+        "file": "plugins/versioning/src/engine/workbench-index.ts",
+        "package": "@huhu/plugin-versioning"
+      },
+      {
+        "kind": "lint-rule",
+        "code": "eslint(no-unsafe-finally)",
+        "file": "plugins/versioning/src/engine/workbench-index.ts",
+        "line": 400,
+        "column": 75,
+        "package": "@huhu/plugin-versioning"
+      },
+      {
+        "kind": "lint-rule",
+        "code": "eslint(no-unsafe-finally)",
+        "file": "plugins/versioning/src/engine/workbench-index.ts",
+        "line": 411,
+        "column": 13,
+        "package": "@huhu/plugin-versioning"
+      },
+      {
+        "kind": "lint-rule",
+        "code": "eslint(no-unsafe-finally)",
+        "file": "plugins/versioning/src/engine/workbench-index.ts",
+        "line": 416,
+        "column": 98,
+        "package": "@huhu/plugin-versioning"
+      },
+      {
+        "kind": "lint-rule",
+        "code": "eslint(no-unsafe-finally)",
+        "file": "plugins/versioning/src/engine/workbench-index.ts",
+        "line": 425,
+        "column": 7,
+        "package": "@huhu/plugin-versioning"
+      },
+      {
+        "kind": "tool-error-code",
+        "code": "ELIFECYCLE"
+      }
+    ],
+    "lintChecks": [
+      {
+        "name": "oxlint",
+        "state": "failed",
+        "warnings": 0,
+        "errors": 5
+      }
+    ],
+    "detailedLint": [
+      {
+        "kind": "lint-annotation",
+        "checker": "oxlint",
+        "rule": "eslint(no-unused-vars)",
+        "file": "tests/e2e/workflows/tasks-layout.spec.ts",
+        "line": 16,
+        "column": 10
+      },
+      {
+        "kind": "lint-rule",
+        "checker": "oxlint",
+        "rule": "eslint(no-unused-vars)",
+        "file": "tests/e2e/workflows/tasks-layout.spec.ts",
+        "line": 16,
+        "column": 10
+      },
+      {
+        "kind": "lint-annotation",
+        "checker": "oxlint",
+        "rule": "eslint(no-unsafe-finally)",
+        "file": "plugins/versioning/src/engine/workbench-index.ts",
+        "line": 400,
+        "column": 75
+      },
+      {
+        "kind": "lint-rule",
+        "checker": "oxlint",
+        "rule": "eslint(no-unsafe-finally)",
+        "file": "plugins/versioning/src/engine/workbench-index.ts",
+        "line": 400,
+        "column": 75
+      },
+      {
+        "kind": "lint-annotation",
+        "checker": "oxlint",
+        "rule": "eslint(no-unsafe-finally)",
+        "file": "plugins/versioning/src/engine/workbench-index.ts",
+        "line": 411,
+        "column": 13
+      },
+      {
+        "kind": "lint-rule",
+        "checker": "oxlint",
+        "rule": "eslint(no-unsafe-finally)",
+        "file": "plugins/versioning/src/engine/workbench-index.ts",
+        "line": 411,
+        "column": 13
+      },
+      {
+        "kind": "lint-annotation",
+        "checker": "oxlint",
+        "rule": "eslint(no-unsafe-finally)",
+        "file": "plugins/versioning/src/engine/workbench-index.ts",
+        "line": 416,
+        "column": 98
+      },
+      {
+        "kind": "lint-rule",
+        "checker": "oxlint",
+        "rule": "eslint(no-unsafe-finally)",
+        "file": "plugins/versioning/src/engine/workbench-index.ts",
+        "line": 416,
+        "column": 98
+      },
+      {
+        "kind": "lint-annotation",
+        "checker": "oxlint",
+        "rule": "eslint(no-unsafe-finally)",
+        "file": "plugins/versioning/src/engine/workbench-index.ts",
+        "line": 425,
+        "column": 7
+      },
+      {
+        "kind": "lint-rule",
+        "checker": "oxlint",
+        "rule": "eslint(no-unsafe-finally)",
+        "file": "plugins/versioning/src/engine/workbench-index.ts",
+        "line": 425,
+        "column": 7
+      }
+    ],
+    "omittedLintRows": 0
+  },
+  "sourceTypecheck": {
+    "logBytes": 10530,
+    "observedLogSha256": "3f5f65ec6a1d327268918aa44bb648eb985a5189f885a76fb9191565f865aa7e",
+    "scanTruncated": false,
+    "limitedRows": false,
+    "omittedUniqueDiagnostics": 0,
+    "diagnostics": [
+      {
+        "kind": "typescript-error",
+        "code": "TS2379"
+      },
+      {
+        "kind": "tool-error-code",
+        "code": "ELIFECYCLE"
+      },
+      {
+        "kind": "tool-error-code",
+        "code": "ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL"
+      }
+    ],
+    "typeErrorLines": 16,
+    "detailedTypeErrors": [
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 1,
+        "code": "TS2379"
+      },
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 2,
+        "code": "TS2379"
+      },
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 3,
+        "code": "TS2379"
+      },
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 4,
+        "code": "TS2379"
+      },
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 5,
+        "code": "TS2379"
+      },
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 6,
+        "code": "TS2379"
+      },
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 7,
+        "code": "TS2379"
+      },
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 8,
+        "code": "TS2379"
+      },
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 9,
+        "code": "TS2379"
+      },
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 10,
+        "code": "TS2379"
+      },
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 11,
+        "code": "TS2379"
+      },
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 12,
+        "code": "TS2379"
+      },
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 13,
+        "code": "TS2379"
+      },
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 14,
+        "code": "TS2379"
+      },
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 15,
+        "code": "TS2379"
+      },
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 16,
+        "code": "TS2379"
+      }
+    ],
+    "omittedTypeRows": 0,
+    "allObservedTypeErrorsRetained": true
+  },
+  "scope": "Four reported passes, three reported failures, one process without reporter, four not run. No full platform passthrough; this run did not recover source files for TS2379. Format and two builds passed; not A24."
+}
