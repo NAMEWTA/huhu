@@ -1520,10 +1520,54 @@ test("任务临时目录只展示真实受控会话的唯一位置，选择后�
   await mount(<HomecliModule section="" onSection={() => {}} />);
   const directory = outer.querySelector<HTMLElement>('section[aria-label="任务临时目录"]')!;
   expect([...directory.querySelectorAll("button")].map((row) => row.textContent?.trim())).toEqual(["authorized-task"]);
+  const beforeSelection = fake.call.mock.calls.length;
   await click(directory.querySelector<HTMLButtonElement>("button")!);
   expect(directory.querySelector("button")?.getAttribute("aria-current")).toBe("page");
   expect(outer.querySelector<HTMLButtonElement>('.homecli-space-heading button[aria-label="新建会话"]')?.disabled).toBe(true);
   expect(capability("homecli.sessions.launchInWorkspace")).toHaveLength(0);
+  // Qualification-only observer. Emit names from this fixed source-derived
+  // allowlist, counts and phase only; never serialize call arguments/results.
+  const allowed = new Set([
+    "homecli.runtime.prepare",
+    "homecli.runtime.cancel",
+    "homecli.runtime.update",
+    "homecli.runtime.coreRestart",
+    "homecli.layout.local.save",
+    "homecli.layout.local.place",
+    "homecli.layout.local.close",
+    "homecli.layout.save",
+    "homecli.workspaces.local.save",
+    "homecli.workspaces.local.delete",
+    "homecli.workspaces.local.worktree.open",
+    "homecli.workspaces.worktree.open",
+    "homecli.workspaces.visibility",
+    "homecli.workspaces.save",
+    "homecli.workspaces.delete",
+    "homecli.sessions.launchInWorkspace",
+    "homecli.sessions.recover",
+    "homecli.sessions.takeover",
+    "homecli.sessions.rename",
+    "homecli.history.workspaceLaunch",
+  ]);
+  const summarizeWrites = (calls: typeof fake.call.mock.calls) => {
+    const byCapability: Record<string, number> = {};
+    let other = 0;
+    let total = 0;
+    for (const [name, , options] of calls) {
+      if (!options?.write) continue;
+      total++;
+      if (allowed.has(name)) byCapability[name] = (byCapability[name] ?? 0) + 1;
+      else other++;
+    }
+    return { total, byCapability, other };
+  };
+  console.info(
+    "[homecli-task-directory-writes] " +
+      JSON.stringify({
+        beforeSelection: summarizeWrites(fake.call.mock.calls.slice(0, beforeSelection)),
+        afterSelection: summarizeWrites(fake.call.mock.calls.slice(beforeSelection)),
+      }),
+  );
   expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);
 });
 
