@@ -1,0 +1,972 @@
+{
+  "official": {
+    "run": 51783076649,
+    "number": 539,
+    "attempt": 1,
+    "status": "completed",
+    "conclusion": "failure",
+    "headSha": "fc92b0310b18fe5ba72fd015e7040047363e8b6e",
+    "artifact": 17846803650,
+    "size": 122366,
+    "sha256": "0bfb4044841ae9d635f9f310322ce08916c8764c71cfcb7e18db03dc63206ab8",
+    "expired": false,
+    "runCreatedAt": "2026-12-25T12:11:58Z",
+    "runUpdatedAt": "2026-12-25T12:14:18Z"
+  },
+  "source": {
+    "product": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+    "tree": "81b0ef41955a2c7d5dbd54e7217fc41e2da55902",
+    "originalDriver": {
+      "source": "cfc7c7ba3ddb0343b71a38b2c654ff1874086507",
+      "files": {
+        "browser.mjs": "3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0",
+        "editor.mjs": "4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9",
+        "engine.mjs": "91d58579294f1c096caec71520b943d14cae6a1fddcc08e8bdc067fe81d87a6b",
+        "external.mjs": "a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416",
+        "observations.mjs": "a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe",
+        "packages.mjs": "627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9",
+        "restricted.mjs": "e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008",
+        "run.mjs": "74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd",
+        "search.mjs": "78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476",
+        "sftp-entry.mjs": "e5ffaeb24511f7b64b322fd5c49b8407da8f26b7152dcd15e4cf5507fa669f77",
+        "worker.mjs": "55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70"
+      },
+      "digest": "ba5c052f88a3b5b6ef2eae9caa99ebb6dd24a6f8b360117506bc56d0df22f2ac"
+    },
+    "diagnosticDriver": {
+      "source": "cfc7c7ba3ddb0343b71a38b2c654ff1874086507",
+      "files": {
+        "browser.mjs": "3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0",
+        "editor.mjs": "4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9",
+        "engine.mjs": "9898ac35404a068e437883120c70d3e01204fa6b7faed0d976d19b233cb53cd8",
+        "external.mjs": "a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416",
+        "native-receipt-probe.mjs": "fa5bc77b3840729342051d43de5bdba2b3b250804cb2d6a16552076dd0f979f3",
+        "observations.mjs": "a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe",
+        "packages.mjs": "627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9",
+        "restricted.mjs": "e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008",
+        "run.mjs": "74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd",
+        "search.mjs": "78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476",
+        "sftp-entry.mjs": "e5ffaeb24511f7b64b322fd5c49b8407da8f26b7152dcd15e4cf5507fa669f77",
+        "staged-index-probe.mjs": "04eac183191b4772292727e73d70d8ed0defb0773e1c4a81647c56f2fd0545fc",
+        "worker.mjs": "55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70"
+      },
+      "digest": "387d2f8436dcd5b023239a290c5b6aebf22b0ebf475afb48d51a77c899d1de85"
+    },
+    "lockfile": "3fbd204f915191cbdf2ed06b8d973df70b3e3316ff6c241021f1c75264a6553c",
+    "qaOnlyPaths": [
+      ".github/scripts/a12-staged-attribution/driver-manifest.json",
+      ".github/scripts/a12-staged-attribution/driver-patches.json",
+      ".github/scripts/a12-staged-attribution/materialize-staged-driver.mjs",
+      ".github/scripts/a12-staged-attribution/native-receipt-probe.mjs",
+      ".github/scripts/a12-staged-attribution/qualify-native-receipt.mjs",
+      ".github/scripts/a12-staged-attribution/qualify-staged-attribution.mjs",
+      ".github/scripts/a12-staged-attribution/staged-index-probe.mjs",
+      ".github/scripts/a12-staged-attribution/workbench-a12-watch-summary.mjs",
+      ".github/scripts/workbench-a12-unit-report.mjs",
+      ".github/scripts/workbench-a12-watch-summary.mjs",
+      ".github/scripts/workbench-admission.mjs",
+      ".github/scripts/workbench-owned-command.py",
+      ".github/scripts/workbench-platform-probes.mjs",
+      ".github/workflows/ci.yml"
+    ],
+    "actualGitSourcesVerified": true
+  },
+  "thresholds": {
+    "startMemoryGiB": 10,
+    "startVolumeGiB": 40,
+    "stopMemoryGiB": 3,
+    "consecutiveLow": 2,
+    "stopVolumeGiB": 10,
+    "maximumUsedPercent": 85,
+    "maximumInodePercent": 90,
+    "sampleIntervalMs": 4000
+  },
+  "stageStatusCounts": {
+    "passed": 22,
+    "expected-red": 2
+  },
+  "resourceSummary": {
+    "totalSamples": 62,
+    "minAvailableGiB": 13.236701965332031,
+    "minVolumeFreeGiB": 83.60658264160156,
+    "maxVolumeUsedPct": 42.405363608991266,
+    "maxInodePct": 6.741345279431217,
+    "allStagesDrained": true,
+    "allAdmissionsQualified": true,
+    "allPerStageOomCountersUnchanged": true,
+    "cgroupQualification": "full outer same-cgroup memory and OOM proof; only actual root has absent limit files"
+  },
+  "correctness": {
+    "expected": 63,
+    "passedInFullyPassingSuites": 63,
+    "exactObserved": {
+      "total": 63,
+      "passed": 63,
+      "failed": 0,
+      "skippedOrOther": 0
+    },
+    "notRunSuites": 0,
+    "expectedSuites": 13,
+    "verifiedSuites": 13,
+    "zeroSkippedOrUnhandled": true
+  },
+  "redWitness": {
+    "expectedCases": 3,
+    "qualifiedSuites": 2,
+    "directBehaviorRed": 3,
+    "missingApiOnlyRed": 0,
+    "actualProof": [
+      {
+        "caseId": "941a07556f2296ab2eddb6bfc153da7843c2129075317ebde8c8085d6d9d7f6a",
+        "classification": "direct-private-copy-in-final-window",
+        "sourceLine": 310,
+        "reasonVerified": true
+      },
+      {
+        "caseId": "0c62c1fbdc158540ee85a281b21e8841b27ce861576f5da86bcd7dff9ba46d1d",
+        "classification": "direct-private-copy-cannot-yield-to-current-write",
+        "sourceLine": 351,
+        "reasonVerified": true
+      },
+      {
+        "caseId": "546df1ce00767f8b1797401eae8fa3a3e4aaeec57e05f5999df39f2b2c8a9631",
+        "classification": "direct-identical-native-path-reformats",
+        "sourceLine": 59,
+        "reasonVerified": true
+      }
+    ],
+    "notProductPass": true
+  },
+  "original": {
+    "kind": "original",
+    "product": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+    "driverSha256": "ba5c052f88a3b5b6ef2eae9caa99ebb6dd24a6f8b360117506bc56d0df22f2ac",
+    "rawReportSha256": "c7aae336abfc75faf2c67fa332165ddd6044bc92491778ea567cea598cff8f5e",
+    "state": "complete",
+    "planned": 11,
+    "distinctStages": 9,
+    "cases": [
+      {
+        "name": "setup.seed",
+        "status": "ok",
+        "ms": 472.7447309999998,
+        "operationWallMs": 472.7447309999998,
+        "verificationMs": 236.1982709999993
+      },
+      {
+        "name": "setup.boot",
+        "status": "ok",
+        "ms": 4266.294489999999,
+        "operationWallMs": 4266.294489999999,
+        "verificationMs": 0.02754099999947357
+      },
+      {
+        "name": "setup.waitIndex",
+        "status": "ok",
+        "ms": 0.7378129999997327,
+        "operationWallMs": 0.7378129999997327,
+        "verificationMs": 0.04881100000056904
+      },
+      {
+        "name": "preflight.notes.list",
+        "status": "ok",
+        "ms": 86.9550049999998,
+        "operationWallMs": 86.9550049999998,
+        "verificationMs": 4.0585379999993165
+      },
+      {
+        "name": "preflight.tasks.list",
+        "status": "ok",
+        "ms": 715.6638410000014,
+        "operationWallMs": 715.6638410000014,
+        "verificationMs": 1.402168000000529
+      },
+      {
+        "name": "preflight.notes.read",
+        "status": "ok",
+        "ms": 8.020936999999321,
+        "operationWallMs": 8.020936999999321,
+        "verificationMs": 0.08608000000094762
+      },
+      {
+        "name": "preflight.notes.read",
+        "status": "ok",
+        "ms": 6.102950000000419,
+        "operationWallMs": 6.102950000000419,
+        "verificationMs": 0.17624799999975949
+      },
+      {
+        "name": "preflight.tasks.read",
+        "status": "ok",
+        "ms": 36.07296700000006,
+        "operationWallMs": 36.07296700000006,
+        "verificationMs": 0.06655300000056741
+      },
+      {
+        "name": "preflight.tasks.read",
+        "status": "ok",
+        "ms": 4.298092999999426,
+        "operationWallMs": 4.298092999999426,
+        "verificationMs": 0.016631000000415952
+      },
+      {
+        "name": "watch.untilAllEvents",
+        "status": "ok",
+        "ms": 2068.3478560000003,
+        "operationWallMs": 2103.7025780000004,
+        "verificationMs": 0.19063400000050024
+      },
+      {
+        "name": "watch.searchable",
+        "status": "ok",
+        "ms": 2116.798793,
+        "operationWallMs": 12.755080999999336,
+        "verificationMs": 31.74317400000109
+      }
+    ],
+    "counts": {
+      "ok": 11,
+      "failed": 0,
+      "timeout": 0,
+      "skipped": 0
+    },
+    "host": {
+      "platform": "linux",
+      "arch": "x64",
+      "node": "v24.24.0",
+      "sqlite": "3.54.1"
+    },
+    "inputSha256": "bceef959af1776977b9f474502b5cd2eeee9fcde2f0361349621678a6018ba2e",
+    "seedDiskSha256": "72e68a58b99ee567d36b822939a6c1708922e6ca1705995b4a9297360560e5a9",
+    "burstDiskSha256": "1f31acfaf33fc97998b292adfe4b520d34bab238e922beb70c6dd8248602cdc1",
+    "workerPeakBytes": 621436928,
+    "writerMs": 143.483294,
+    "seen": 2000,
+    "indexVerified": 2000,
+    "duplicates": 0,
+    "missing": 0,
+    "firstEventMs": 1355.0980250000011,
+    "allEventsMs": 2068.3478560000003,
+    "searchableMs": 2116.798793,
+    "afterLastEventMs": 48.45093699999961,
+    "intervalMs": {
+      "n": 88,
+      "min": 19.553595000001224,
+      "p50": 20.381584999999177,
+      "p95": 27.7715189999999,
+      "max": 155.9203639999996
+    },
+    "lagMs": {
+      "n": 88,
+      "min": 0,
+      "p50": 0.38158499999917694,
+      "p95": 7.771518999999898,
+      "max": 135.9203639999996
+    },
+    "absoluteIntervalUnder50Ms": false,
+    "maxLateBeyond20Under50Ms": false,
+    "configuration": "original driver unchanged; no explicit versioning selection or instrumentation",
+    "resourceProof": {
+      "innerCgroupStatus": "partially-visible",
+      "qualification": "full outer same-cgroup memory and OOM proof; only actual root has absent limit files",
+      "hierarchy": {
+        "rootDepth": 2,
+        "limits": [
+          {
+            "depth": 0,
+            "name": "memory.high",
+            "limitGiB": null
+          },
+          {
+            "depth": 0,
+            "name": "memory.max",
+            "limitGiB": null
+          },
+          {
+            "depth": 1,
+            "name": "memory.high",
+            "limitGiB": null
+          },
+          {
+            "depth": 1,
+            "name": "memory.max",
+            "limitGiB": null
+          },
+          {
+            "depth": 2,
+            "status": "visible-root-no-limit-files",
+            "absent": [
+              "memory.high",
+              "memory.max",
+              "memory.current"
+            ]
+          }
+        ]
+      },
+      "minAvailableBytes": 14673571840,
+      "minVolumeFreeBytes": 89772036096
+    },
+    "priorSameInput": true
+  },
+  "diagnostic": {
+    "kind": "staged-index-attribution",
+    "product": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+    "driverSha256": "387d2f8436dcd5b023239a290c5b6aebf22b0ebf475afb48d51a77c899d1de85",
+    "rawReportSha256": "98c3418a949340dc62101f16fa1291b165bf72a019b5dad6be42875de50d2b09",
+    "state": "complete",
+    "planned": 11,
+    "distinctStages": 9,
+    "cases": [
+      {
+        "name": "setup.seed",
+        "status": "ok",
+        "ms": 476.8136020000002,
+        "operationWallMs": 476.8136020000002,
+        "verificationMs": 236.47127100000034
+      },
+      {
+        "name": "setup.boot",
+        "status": "ok",
+        "ms": 4321.270254000001,
+        "operationWallMs": 4321.270254000001,
+        "verificationMs": 0.036538000000291504
+      },
+      {
+        "name": "setup.waitIndex",
+        "status": "ok",
+        "ms": 0.7459280000002764,
+        "operationWallMs": 0.7459280000002764,
+        "verificationMs": 0.0629270000008546
+      },
+      {
+        "name": "preflight.notes.list",
+        "status": "ok",
+        "ms": 83.58285099999921,
+        "operationWallMs": 83.58285099999921,
+        "verificationMs": 3.7140720000006695
+      },
+      {
+        "name": "preflight.tasks.list",
+        "status": "ok",
+        "ms": 716.2096230000006,
+        "operationWallMs": 716.2096230000006,
+        "verificationMs": 1.4447589999999764
+      },
+      {
+        "name": "preflight.notes.read",
+        "status": "ok",
+        "ms": 8.19079099999908,
+        "operationWallMs": 8.19079099999908,
+        "verificationMs": 0.14097200000105659
+      },
+      {
+        "name": "preflight.notes.read",
+        "status": "ok",
+        "ms": 6.187254000000394,
+        "operationWallMs": 6.187254000000394,
+        "verificationMs": 0.19745700000021316
+      },
+      {
+        "name": "preflight.tasks.read",
+        "status": "ok",
+        "ms": 36.359128000000055,
+        "operationWallMs": 36.359128000000055,
+        "verificationMs": 0.05175699999927019
+      },
+      {
+        "name": "preflight.tasks.read",
+        "status": "ok",
+        "ms": 4.121468999999706,
+        "operationWallMs": 4.121468999999706,
+        "verificationMs": 0.010999999998603016
+      },
+      {
+        "name": "watch.untilAllEvents",
+        "status": "ok",
+        "ms": 2172.877263999999,
+        "operationWallMs": 2211.7618,
+        "verificationMs": 0.16025799999988521
+      },
+      {
+        "name": "watch.searchable",
+        "status": "ok",
+        "ms": 2225.605400999999,
+        "operationWallMs": 13.508507999998983,
+        "verificationMs": 34.81322100000034
+      }
+    ],
+    "counts": {
+      "ok": 11,
+      "failed": 0,
+      "timeout": 0,
+      "skipped": 0
+    },
+    "host": {
+      "platform": "linux",
+      "arch": "x64",
+      "node": "v24.24.0",
+      "sqlite": "3.54.1"
+    },
+    "inputSha256": "bceef959af1776977b9f474502b5cd2eeee9fcde2f0361349621678a6018ba2e",
+    "seedDiskSha256": "72e68a58b99ee567d36b822939a6c1708922e6ca1705995b4a9297360560e5a9",
+    "burstDiskSha256": "1f31acfaf33fc97998b292adfe4b520d34bab238e922beb70c6dd8248602cdc1",
+    "workerPeakBytes": 610488320,
+    "writerMs": 142.242762,
+    "seen": 2000,
+    "indexVerified": 2000,
+    "duplicates": 0,
+    "missing": 0,
+    "firstEventMs": 1415.7469029999993,
+    "allEventsMs": 2172.877263999999,
+    "searchableMs": 2225.605400999999,
+    "afterLastEventMs": 52.72813700000006,
+    "intervalMs": {
+      "n": 92,
+      "min": 19.136689999999362,
+      "p50": 21.15881100000115,
+      "p95": 26.080580999998347,
+      "max": 176.58874699999978
+    },
+    "lagMs": {
+      "n": 92,
+      "min": 0,
+      "p50": 1.1588110000011511,
+      "p95": 6.080580999998347,
+      "max": 156.58874699999978
+    },
+    "absoluteIntervalUnder50Ms": false,
+    "maxLateBeyond20Under50Ms": false,
+    "configuration": "diagnostic derived copy; original timing and byte proof; default Versioning inactive by real capability",
+    "resourceProof": {
+      "innerCgroupStatus": "partially-visible",
+      "qualification": "full outer same-cgroup memory and OOM proof; only actual root has absent limit files",
+      "hierarchy": {
+        "rootDepth": 2,
+        "limits": [
+          {
+            "depth": 0,
+            "name": "memory.high",
+            "limitGiB": null
+          },
+          {
+            "depth": 0,
+            "name": "memory.max",
+            "limitGiB": null
+          },
+          {
+            "depth": 1,
+            "name": "memory.high",
+            "limitGiB": null
+          },
+          {
+            "depth": 1,
+            "name": "memory.max",
+            "limitGiB": null
+          },
+          {
+            "depth": 2,
+            "status": "visible-root-no-limit-files",
+            "absent": [
+              "memory.high",
+              "memory.max",
+              "memory.current"
+            ]
+          }
+        ]
+      },
+      "minAvailableBytes": 14716751872,
+      "minVolumeFreeBytes": 89771876352
+    },
+    "priorSameInput": true
+  },
+  "caseAccounting": {
+    "oldRedWitnessCases": 8,
+    "oldExpectedBehaviorFailures": 3,
+    "currentUnitCases": 63,
+    "currentOriginalWatchObservations": 11,
+    "currentDiagnosticWatchObservations": 11,
+    "currentCaseOccurrences": 85,
+    "allCaseOccurrencesIncludingOldControls": 93,
+    "hotColdRestrictedSearch": "not in this run; 10k seed, not 255 query workload"
+  },
+  "qualification": "original 2k strict <50ms unmet; separate paired diagnostic qualified but cannot substitute for actual original, different hosted run than #481/#519/#527; no speedup assertion. Raw report digests are official references, not a claim raw private driver report payload included.",
+  "sourcePointers": [
+    "packages/vault/src/index/vault-index.ts:620-666 at 4f312: staged promise then synchronous loop of file/root native realpath, lstat, confirmedSourceKey per row, freshCreationBatch/current gates, invalidateVisibility(), syncProjections() before any further await.",
+    "packages/vault/src/index/vault-index.ts:968-1080 at 4f312: syncProjections with prepared copy and corpus/FTS transaction; packages/vault/src/index/search.ts:271 commitCreationBatch.",
+    ".github/scripts/a12-staged-attribution/staged-index-probe.mjs:143/150-159 at fc92: finalConfirm timer wraps confirmedSourceKey only, excludes preceding file/root realpath and lstat. 2019 lstat includes extra/failed phase observations, not 2019 confirmed documents.",
+    "Diagnostic long tick [11331.239624..11508.201405] crosses finalConfirm interval [11336.9423..11436.9727] plus syncProjections [11442.1114..11499.2795] and first part of publish; early-native-only intersections correctly 0 for native/capture/early flush. Timed wrapper overlap is not causal proof or uninstrumented original attribution.",
+    "The next qualified slice should instrument all final verify + projection + publication synchronous windows with same monotonic ownership and heartbeat bounds; never move definitive identity confirmation before an await or commit visibility earlier."
+  ],
+  "diagnosticAttributionOnly": {
+    "longTick": {
+      "startMs": 1246.5485169999993,
+      "endMs": 1423.137263999999,
+      "lagMs": 156.58874699999978,
+      "intervalMs": 176.58874699999978,
+      "startClockRange": [
+        11331.239624,
+        11331.612658
+      ],
+      "endClockRange": [
+        11507.828371,
+        11508.201405
+      ]
+    },
+    "originBounds": [
+      10084.691107,
+      10085.064141
+    ],
+    "actualStageTiming": {
+      "flush": {
+        "calls": 1,
+        "returned": 1,
+        "threw": 0,
+        "inclusiveMs": 4.5937379999995755,
+        "maxMs": 4.5937379999995755
+      },
+      "prepare": {
+        "calls": 1,
+        "returned": 1,
+        "threw": 0,
+        "inclusiveMs": 3.4084129999992,
+        "maxMs": 3.4084129999992
+      },
+      "stageStart": {
+        "calls": 1,
+        "returned": 1,
+        "threw": 0,
+        "inclusiveMs": 0.17511600000034377,
+        "maxMs": 0.17511600000034377
+      },
+      "stageStat": {
+        "calls": 2000,
+        "returned": 2000,
+        "threw": 0,
+        "inclusiveMs": 99.3003250000329,
+        "maxMs": 0.1402909999997064
+      },
+      "stageIndex": {
+        "calls": 2000,
+        "returned": 2000,
+        "threw": 0,
+        "inclusiveMs": 312.63052199997765,
+        "maxMs": 0.47163699999873643
+      },
+      "stageDoc": {
+        "calls": 2000,
+        "returned": 2000,
+        "threw": 0,
+        "inclusiveMs": 22.658054999950764,
+        "maxMs": 0.19631499999923108
+      },
+      "projectionPrepare": {
+        "calls": 1,
+        "returned": 1,
+        "threw": 0,
+        "inclusiveMs": 0.5193859999999404,
+        "maxMs": 0.5193859999999404
+      },
+      "finalConfirm": {
+        "calls": 2000,
+        "returned": 2000,
+        "threw": 0,
+        "inclusiveMs": 2.335250000047381,
+        "maxMs": 0.0668439999990369
+      },
+      "applyFallback": {
+        "calls": 0,
+        "returned": 0,
+        "threw": 0,
+        "inclusiveMs": 0,
+        "maxMs": 0
+      },
+      "syncProjections": {
+        "calls": 1,
+        "returned": 1,
+        "threw": 0,
+        "inclusiveMs": 57.16806899999938,
+        "maxMs": 57.16806899999938
+      },
+      "updateTreePath": {
+        "calls": 2000,
+        "returned": 2000,
+        "threw": 0,
+        "inclusiveMs": 1.6583570000675536,
+        "maxMs": 0.09315299999980198
+      },
+      "repositoryInvalidate": {
+        "calls": 1,
+        "returned": 1,
+        "threw": 0,
+        "inclusiveMs": 0.3577160000004369,
+        "maxMs": 0.3577160000004369
+      },
+      "ftsTransaction": {
+        "calls": 1,
+        "returned": 1,
+        "threw": 0,
+        "inclusiveMs": 47.37674599999991,
+        "maxMs": 47.37674599999991
+      },
+      "ftsUpsert": {
+        "calls": 2000,
+        "returned": 2000,
+        "threw": 0,
+        "inclusiveMs": 32.630221000039455,
+        "maxMs": 4.0558750000000146
+      },
+      "ftsTerms": {
+        "calls": 2000,
+        "returned": 2000,
+        "threw": 0,
+        "inclusiveMs": 13.593893000006574,
+        "maxMs": 0.4106740000006539
+      },
+      "corpusTerms": {
+        "calls": 2000,
+        "returned": 2000,
+        "threw": 0,
+        "inclusiveMs": 11.079953000016758,
+        "maxMs": 0.35303600000042934
+      },
+      "corpusBegin": {
+        "calls": 1,
+        "returned": 1,
+        "threw": 0,
+        "inclusiveMs": 0.1751060000005964,
+        "maxMs": 0.1751060000005964
+      },
+      "corpusFinish": {
+        "calls": 1,
+        "returned": 1,
+        "threw": 0,
+        "inclusiveMs": 2.965379999999641,
+        "maxMs": 2.965379999999641
+      },
+      "ftsInsert": {
+        "calls": 32,
+        "returned": 32,
+        "threw": 0,
+        "inclusiveMs": 8.472784999996293,
+        "maxMs": 0.650180000000546
+      },
+      "ftsDelete": {
+        "calls": 0,
+        "returned": 0,
+        "threw": 0,
+        "inclusiveMs": 0,
+        "maxMs": 0
+      },
+      "ftsBegin": {
+        "calls": 1,
+        "returned": 1,
+        "threw": 0,
+        "inclusiveMs": 0.01302399999985937,
+        "maxMs": 0.01302399999985937
+      },
+      "ftsCommit": {
+        "calls": 1,
+        "returned": 1,
+        "threw": 0,
+        "inclusiveMs": 11.731649999999718,
+        "maxMs": 11.731649999999718
+      },
+      "ftsRollback": {
+        "calls": 0,
+        "returned": 0,
+        "threw": 0,
+        "inclusiveMs": 0,
+        "maxMs": 0
+      },
+      "diskGet": {
+        "calls": 2000,
+        "returned": 2000,
+        "threw": 0,
+        "inclusiveMs": 2.124182000008659,
+        "maxMs": 0.06168499999876076
+      },
+      "diskSave": {
+        "calls": 2000,
+        "returned": 2000,
+        "threw": 0,
+        "inclusiveMs": 5.139717999993081,
+        "maxMs": 0.10519600000043283
+      },
+      "diskRemove": {
+        "calls": 0,
+        "returned": 0,
+        "threw": 0,
+        "inclusiveMs": 0,
+        "maxMs": 0
+      },
+      "diskBegin": {
+        "calls": 1,
+        "returned": 1,
+        "threw": 0,
+        "inclusiveMs": 0.05676500000117812,
+        "maxMs": 0.05676500000117812
+      },
+      "diskCommit": {
+        "calls": 1,
+        "returned": 1,
+        "threw": 0,
+        "inclusiveMs": 2.8870550000010553,
+        "maxMs": 2.8870550000010553
+      },
+      "diskRollback": {
+        "calls": 0,
+        "returned": 0,
+        "threw": 0,
+        "inclusiveMs": 0,
+        "maxMs": 0
+      },
+      "publish": {
+        "calls": 2000,
+        "returned": 2000,
+        "threw": 0,
+        "inclusiveMs": 742.9712760000257,
+        "maxMs": 0.8806790000016917
+      }
+    },
+    "actualStageFs": {
+      "flush": {
+        "realpath": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        },
+        "lstat": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        },
+        "fstat": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        },
+        "open": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        },
+        "read": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        },
+        "close": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        }
+      },
+      "stage": {
+        "realpath": {
+          "calls": 16000,
+          "returned": 16000,
+          "threw": 0,
+          "inclusiveMs": 297.5206319999779,
+          "maxMs": 0.06161400000019057
+        },
+        "lstat": {
+          "calls": 4000,
+          "returned": 4000,
+          "threw": 0,
+          "inclusiveMs": 18.334924999926443,
+          "maxMs": 0.037169000001085806
+        },
+        "fstat": {
+          "calls": 4000,
+          "returned": 4000,
+          "threw": 0,
+          "inclusiveMs": 10.34319099998902,
+          "maxMs": 0.04414300000098592
+        },
+        "open": {
+          "calls": 2000,
+          "returned": 2000,
+          "threw": 0,
+          "inclusiveMs": 12.683827999995628,
+          "maxMs": 0.05003299999953015
+        },
+        "read": {
+          "calls": 4000,
+          "returned": 4000,
+          "threw": 0,
+          "inclusiveMs": 9.183500000002823,
+          "maxMs": 0.0262590000002092
+        },
+        "close": {
+          "calls": 2000,
+          "returned": 2000,
+          "threw": 0,
+          "inclusiveMs": 5.846618999968996,
+          "maxMs": 0.055073000001357286
+        }
+      },
+      "final": {
+        "realpath": {
+          "calls": 4000,
+          "returned": 4000,
+          "threw": 0,
+          "inclusiveMs": 81.77105900002425,
+          "maxMs": 0.08822400000099151
+        },
+        "lstat": {
+          "calls": 2019,
+          "returned": 2005,
+          "threw": 14,
+          "inclusiveMs": 8.457722000011927,
+          "maxMs": 0.035466000001179054
+        },
+        "fstat": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        },
+        "open": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        },
+        "read": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        },
+        "close": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        }
+      },
+      "projection": {
+        "realpath": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        },
+        "lstat": {
+          "calls": 4,
+          "returned": 4,
+          "threw": 0,
+          "inclusiveMs": 0.05290699999932258,
+          "maxMs": 0.028962999998839223
+        },
+        "fstat": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        },
+        "open": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        },
+        "read": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        },
+        "close": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        }
+      },
+      "publish": {
+        "realpath": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        },
+        "lstat": {
+          "calls": 20000,
+          "returned": 6000,
+          "threw": 14000,
+          "inclusiveMs": 168.940856000052,
+          "maxMs": 0.054581999998845276
+        },
+        "fstat": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        },
+        "open": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        },
+        "read": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        },
+        "close": {
+          "calls": 0,
+          "returned": 0,
+          "threw": 0,
+          "inclusiveMs": 0,
+          "maxMs": 0
+        }
+      }
+    },
+    "ftsPrimaryInsertShapes": [
+      {
+        "rowsPerStatement": 16,
+        "calls": 1,
+        "targetRows": 16
+      },
+      {
+        "rowsPerStatement": 64,
+        "calls": 31,
+        "targetRows": 1984
+      }
+    ],
+    "verifiedBytes": 2000,
+    "persistedMatching": 2000,
+    "eventOrderSha256": "a57af91a72ccdef895d4f4388a0a71cc8cb262606c6204a53fa31ee8e89b8ecd"
+  },
+  "officialArchiveMembers": 70,
+  "sourceNormalizedSha": "d7103c1c0fccfc1a1e78d398538fb8a76e7a1db9947a2b0499d830b2365788d6",
+  "boundary": "Detailed overlap and SQLite shape were measured in a separate instrumented run, not a causal decomposition of the original interval. No restricted-search performance corpus was executed."
+}
