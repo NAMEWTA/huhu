@@ -61,7 +61,12 @@ function projectionTrace(gate: KnowledgeAccessGate, ordinaryEvents?: string[]) {
     });
     return result;
   };
-  return { phases, restore: () => { gate.project = project; } };
+  return {
+    phases,
+    restore: () => {
+      gate.project = project;
+    },
+  };
 }
 
 test("真实受限搜索两次返回投影仅对普通POSIX命中采用独立native文件与根观察", async () => {
@@ -81,7 +86,10 @@ test("真实受限搜索两次返回投影仅对普通POSIX命中采用独立nat
       path: absolute,
       key: searchFileKey(lstatSync(absolute, { bigint: true })),
     }));
-    const pairs = paths.flatMap((absolute) => [[absolute, absolute], [root, root]]);
+    const pairs = paths.flatMap((absolute) => [
+      [absolute, absolute],
+      [root, root],
+    ]);
     const identityPaths: string[] = [];
     const prior = f.gate.guard;
     f.gate.guard = (...args) => {
@@ -168,28 +176,47 @@ test("原普通回调与实际字节核对仍按命中顺序执行，非标准�
       // Three full live identity visits, plus two original hit-only
       // projections, preserve their existing global/callback order.
       expect(events).toEqual([
-        ...identityEvents, ...identityEvents, ...deliveryEvents, ...identityEvents, ...deliveryEvents,
+        ...identityEvents,
+        ...identityEvents,
+        ...deliveryEvents,
+        ...identityEvents,
+        ...deliveryEvents,
       ]);
 
       // A normal trailing separator means the native root text is not exact.
       // Prove the original resolver executes, without inventing file mutations
       // or drawing a new authorization conclusion from prior observations.
       const rawRoot = root + path.sep;
-      const fallback = new KnowledgeAccessGate(rawRoot, () => policy(100), () => f.config.selected);
+      const fallback = new KnowledgeAccessGate(
+        rawRoot,
+        () => policy(100),
+        () => f.config.selected,
+      );
       const expectedJs = hits.flatMap((doc) => {
         const absolute = path.join(root, doc.path);
-        return [[absolute, absolute], [rawRoot, root]];
+        return [
+          [absolute, absolute],
+          [rawRoot, root],
+        ];
       });
       const fallbackTrace = projectionTrace(fallback);
       try {
         clearPhysical();
         expect(fallback.project(cli, "vault.search", undefined, current.data, true)).toEqual(current.data);
         expect(fallbackTrace.phases[0]?.js).toEqual(expectedJs);
-        expect(fallbackTrace.phases[0]?.stats.map(({ path }) => path)).toEqual(hits.map((doc) => path.join(root, doc.path)));
-      } finally { fallbackTrace.restore(); }
+        expect(fallbackTrace.phases[0]?.stats.map(({ path }) => path)).toEqual(
+          hits.map((doc) => path.join(root, doc.path)),
+        );
+      } finally {
+        fallbackTrace.restore();
+      }
 
       // The ordinary non-search path still uses the original JS resolver.
-      const generic = new KnowledgeAccessGate(root, () => policy(100), () => f.config.selected);
+      const generic = new KnowledgeAccessGate(
+        root,
+        () => policy(100),
+        () => f.config.selected,
+      );
       const doc = hits[0]!;
       const actualAbsolute = path.join(root, doc.path);
       const actual = { path: doc.path, text: doc.body };
@@ -197,10 +224,17 @@ test("原普通回调与实际字节核对仍按命中顺序执行，非标准�
       try {
         clearPhysical();
         expect(generic.project(cli, "vault.readFile", undefined, actual)).toEqual(actual);
-        expect(nonSearchTrace.phases[0]?.js).toEqual([[actualAbsolute, actualAbsolute], [root, root]]);
+        expect(nonSearchTrace.phases[0]?.js).toEqual([
+          [actualAbsolute, actualAbsolute],
+          [root, root],
+        ]);
         expect(nonSearchTrace.phases[0]?.native).toEqual([]);
-      } finally { nonSearchTrace.restore(); }
-    } finally { trace.restore(); }
+      } finally {
+        nonSearchTrace.restore();
+      }
+    } finally {
+      trace.restore();
+    }
   } finally {
     await f.index.close();
   }

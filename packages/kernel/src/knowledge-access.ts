@@ -531,7 +531,8 @@ export class KnowledgeAccessGate {
             rule.permits?.("recall", allowScope, owner) !== false,
         ),
       allowPath,
-      allowProjectedSearchHit: (relative: string, purpose: Purpose) => allowPath(relative, purpose, false, undefined, true),
+      allowProjectedSearchHit: (relative: string, purpose: Purpose) =>
+        allowPath(relative, purpose, false, undefined, true),
       searchParentDenied,
       searchIdentity(relative: string, syntaxMemo?: SearchPathSyntaxMemo): SearchAccess | false {
         // 摘要只在这次授权期间采集。祖先规则和递归链接的读证据不能替目标文件背书。
