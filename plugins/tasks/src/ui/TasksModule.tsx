@@ -33,21 +33,13 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type KeyboardEvent,
 } from "react";
 import { hasPendingQuickDraft } from "./task-drafts.js";
 import { useTaskCreateSurface } from "./useTaskCreateSurface.js";
 import { useTaskDayRefresh, useTaskToday } from "./useTaskToday.js";
-import {
-  COLUMN_WIDTHS,
-  MID_SIDEBAR,
-  observeWidth,
-  resolveColumns,
-  tierOf,
-  useColumnWidths,
-  useElementWidth,
-} from "./columns.js";
+import { COLUMN_WIDTHS } from "./columns.js";
+import { taskWorkspaceFrame, useTaskWorkspaceMeasure } from "./task-workspace-layout.js";
 import { ColumnSeparator } from "./ColumnSeparator.js";
 import { useStoredCollapsed, useStoredFilter, useStoredSidebarHidden } from "./device-prefs.js";
 import { EarlyTaskCompletionDialog } from "./EarlyTaskCompletionDialog.js";
@@ -56,7 +48,6 @@ import { folderBadgeLabels } from "./TaskBadges.js";
 import { TaskDetail } from "./TaskDetail.js";
 import { summaryKey, useTaskSummaryBatch } from "./task-summary-query.js";
 import { TaskFilterDialog } from "./TaskFilterDialog.js";
-import type { FolderMenuOrigin } from "./TaskFolderMenu.js";
 import type { FolderView } from "./TaskFolderViews.js";
 import { NavToggle, type FoldState, type ListStatus } from "./TaskPages.js";
 import { renderTaskPage } from "./TaskPageSurface.js";
@@ -221,7 +212,7 @@ function TasksWorkbench({
   );
   const lastSeenSelection = useRef<string | null>(null);
   const workspace = useRef<HTMLDivElement>(null);
-  const { activePage, pageHeading, focusTitle, rowPosition, remember, rememberNew, resolveFocus, resolveDetailFocus } =
+  const { activePage, focusTitle, rowPosition, remember, rememberNew, resolveFocus, closeDetailWithFocus, resolveReturnFocus, folderReturnFocus } =
     useTaskListFocus(workspace);
   const navId = useId();
   const detailId = useId();
@@ -237,12 +228,7 @@ function TasksWorkbench({
   }, [paneActive, engine, depart]);
   useEffect(() => () => void (freshTimer.current && clearTimeout(freshTimer.current)), []);
 
-  // 布局：以 Tasks 自己的容器宽度为准
-  const width = useElementWidth(workspace, 1280);
-  const tier = tierOf(width);
-  const { chosen, choose } = useColumnWidths();
-  // 两条分隔轨沿用相同核心尺寸。量外层实际占宽，细指针下叠在栏边的把手不占布局空间。
-  const [trackWidth, setTrackWidth] = useState(0);
+  const { dimensions, choose, observeTrack } = useTaskWorkspaceMeasure(workspace, activePage);
   const listedTask = tasks.find((task) => task.id === selectedId);
   // An indexed hit can precede the list refresh. Resolve that identity without waiting on the list cache.
   const requestedId = selectedId === taskRequest?.taskId && !listedTask ? selectedId : null;
@@ -257,11 +243,11 @@ function TasksWorkbench({
     listedTask ??
     (requestedId && !requested.error ? requested.data : undefined) ??
     (editingTask ? { ...editingTask, readOnly: true } : null);
-  const columns = resolveColumns({ width, trackWidth, sidebarHidden, hasDetail: selected !== null, chosen });
-  const detailWidth = resolveColumns({ width, trackWidth, sidebarHidden, hasDetail: true, chosen }).detail;
-  const narrow = tier === "narrow";
-  const showSidebar = narrow ? navOpen : !sidebarHidden;
-  const sidebarWidth = tier === "wide" ? columns.sidebar : MID_SIDEBAR;
+  const { tier, columns, narrow, showSidebar, style } = taskWorkspaceFrame(dimensions, {
+    sidebarHidden,
+    navOpen,
+    hasDetail: selected !== null,
+  });
 
   const searching = query.trim().length > 0;
   const folderKey = folderId ?? ROOT_KEY;
@@ -398,28 +384,6 @@ function TasksWorkbench({
         ? t.folderRoot
         : (folders.find(({ id }) => id === folderId)?.name ?? t.folderMissing)
       : t.categories[page];
-  const observeTrack = useCallback(
-    (track: HTMLDivElement | null) => {
-      if (!track) return;
-      const stop = observeWidth(track, setTrackWidth);
-      return () => {
-        stop?.();
-        // 跨过三栏断点时，正在调宽的键盘焦点随可见页面移动。
-        const doc = track.ownerDocument;
-        if (!track.contains(doc.activeElement)) return;
-        queueMicrotask(() => {
-          if (track.isConnected || doc.activeElement !== doc.body) return;
-          const detail = workspace.current?.querySelector<HTMLElement>(
-            ".tasks-detail-pane:not([inert]) [data-detail-focus]",
-          );
-          (detail ?? activePage()?.querySelector<HTMLElement>('[data-testid="task-nav-toggle"]'))?.focus({
-            preventScroll: true,
-          });
-        });
-      };
-    },
-    [activePage],
-  );
   const closeNav = () => setNavOpen(false);
   function collapseCompletion(task: TaskDto) {
     if (searching || (page !== "next" && (page !== "folder" || folderView !== "list")) || deletion?.task.id === task.id)
@@ -469,26 +433,13 @@ function TasksWorkbench({
     });
   };
   function closeDetail() {
-    depart(() => {
-      // Move focus before removing the focused pane. The list is already interactive
-      // in split mode and the browser need not lay out a half-removed separator.
-      const origin = tier === "wide" ? resolveDetailFocus() : null;
-      origin?.focus({ preventScroll: true });
-      setSelectedId(null);
-      setTaskRequest(null);
-      if (tier === "wide") {
-        requestAnimationFrame(() => {
-          if (workspace.current?.dataset["detail"] === "open") return;
-          const target =
-            origin?.isConnected && origin === document.activeElement ? origin : resolveDetailFocus();
-          if (target && target !== document.activeElement) target.focus({ preventScroll: true });
-          if (target?.matches('[data-testid="task-open"]'))
-            target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-        });
-      }
-    });
+    depart(() =>
+      closeDetailWithFocus(tier === "wide", () => {
+        setSelectedId(null);
+        setTaskRequest(null);
+      }),
+    );
   }
-  const resolveReturnFocus = () => resolveDetailFocus(true);
 
   const day = calendarDay ?? today;
   const due = page === "calendar" ? day : undefined;
@@ -677,26 +628,6 @@ function TasksWorkbench({
       focusTitle();
     });
   }
-  function folderReturnFocus(origin: FolderMenuOrigin | undefined, removed = false) {
-    if (!origin) return null;
-    const find = (id: string | null) =>
-      [...(workspace.current?.querySelectorAll<HTMLElement>("[data-folder-id]") ?? [])]
-        .find((row) => row.dataset.folderId === (id ?? ROOT_KEY))
-        ?.querySelector<HTMLElement>('[data-testid="task-folder-link"]');
-    const candidates = [
-      ...(!removed ? [origin.anchor, find(origin.folder?.id ?? null)] : []),
-      find(origin.folder?.parentId ?? null),
-      activePage()?.querySelector<HTMLElement>('[data-testid="task-nav-toggle"]'),
-      pageHeading(),
-    ];
-    return (
-      candidates.find(
-        (candidate) =>
-          candidate?.isConnected && !candidate.closest("[hidden], [inert], [aria-hidden='true'], :disabled"),
-      ) ?? null
-    );
-  }
-
   function revealFolder(parentId: string | null) {
     if (!collapsedFolders.size) return;
     const parents = new Map(folders.map(({ id, parentId: parent }) => [id, parent]));
@@ -838,11 +769,6 @@ function TasksWorkbench({
     }
   }
 
-  // The detail's presence changes flex layout. Keep its inherited width token stable when opening a row.
-  const style = {
-    "--tasks-sidebar-width": `${sidebarWidth}px`,
-    "--tasks-detail-width": `${detailWidth}px`,
-  } as CSSProperties;
   const navigation = (
     <TasksNav
       id={navId}

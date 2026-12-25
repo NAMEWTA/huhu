@@ -1,4 +1,6 @@
 import { useCallback, useRef, type RefObject } from "react";
+import type { FolderMenuOrigin } from "./TaskFolderMenu.js";
+import { ROOT_KEY } from "./TasksNav.js";
 
 const TASK_TRIGGER = '[data-testid="task-open"], [data-testid="graph-node"]';
 
@@ -80,5 +82,43 @@ export function useTaskListFocus(workspace: RefObject<HTMLDivElement | null>) {
     [activePage, triggers, pageHeading],
   );
   const resolveDetailFocus = (returning = false) => resolveFocus(priority.current, returning);
-  return { activePage, pageHeading, focusTitle, rowPosition, remember, rememberNew, resolveFocus, resolveDetailFocus };
+  function closeDetailWithFocus(wide: boolean, close: () => void) {
+    // Move focus before removing the focused pane. The list is already interactive
+    // in split mode and the browser need not lay out a half-removed separator.
+    const origin = wide ? resolveDetailFocus() : null;
+    origin?.focus({ preventScroll: true });
+    close();
+    if (wide) {
+      requestAnimationFrame(() => {
+        if (workspace.current?.dataset["detail"] === "open") return;
+        const target =
+          origin?.isConnected && origin === document.activeElement ? origin : resolveDetailFocus();
+        if (target && target !== document.activeElement) target.focus({ preventScroll: true });
+        if (target?.matches('[data-testid="task-open"]'))
+          target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      });
+    }
+  }
+
+  function folderReturnFocus(origin: FolderMenuOrigin | undefined, removed = false) {
+    if (!origin) return null;
+    const find = (id: string | null) =>
+      [...(workspace.current?.querySelectorAll<HTMLElement>("[data-folder-id]") ?? [])]
+        .find((row) => row.dataset.folderId === (id ?? ROOT_KEY))
+        ?.querySelector<HTMLElement>('[data-testid="task-folder-link"]');
+    const candidates = [
+      ...(!removed ? [origin.anchor, find(origin.folder?.id ?? null)] : []),
+      find(origin.folder?.parentId ?? null),
+      activePage()?.querySelector<HTMLElement>('[data-testid="task-nav-toggle"]'),
+      pageHeading(),
+    ];
+    return (
+      candidates.find(
+        (candidate) =>
+          candidate?.isConnected && !candidate.closest("[hidden], [inert], [aria-hidden='true'], :disabled"),
+      ) ?? null
+    );
+  }
+  const resolveReturnFocus = () => resolveDetailFocus(true);
+  return { activePage, focusTitle, rowPosition, remember, rememberNew, resolveFocus, closeDetailWithFocus, resolveReturnFocus, folderReturnFocus };
 }
