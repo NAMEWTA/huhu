@@ -5,7 +5,7 @@ import {
   type CommitGraphDevice,
   type CommitGraphSelection,
   type LoadGitHistory,
-} from "@huhu/ui/git-history";
+} from "@huhu/ui/commit-graph-view";
 import { ReviewDiff } from "@huhu/ui/review";
 import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useMemo } from "react";
