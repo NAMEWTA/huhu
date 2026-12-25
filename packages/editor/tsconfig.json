@@ -35,6 +35,13 @@
     "test/clipboard-instrument.test.ts",
     "test/upload-routes.test.ts",
     "test/frontmatter-codec.test.ts",
-    "test/markdown-parity.test.ts"
+    "test/markdown-parity.test.ts",
+    "test/clipboard-preview-runtime.test.ts",
+    "test/descriptor-placeholder-activation.test.tsx",
+    "test/direct-raw-mdx-inflight.test.tsx",
+    "test/hosted-editor-language.test.tsx",
+    "test/node-property-panel-intent.test.tsx",
+    "test/source-overlay-lifetime.test.tsx",
+    "test/source-view-admission.test.tsx"
   ]
 }
