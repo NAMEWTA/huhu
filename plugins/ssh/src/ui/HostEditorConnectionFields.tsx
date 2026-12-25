@@ -340,10 +340,10 @@ export function HostAdvancedFields({
             <Select id={id} name="outboundProxy" defaultValue={createDraft?.fields.outboundProxy ?? originalProxy}>
               <option value="inherit">沿用 Vault 默认</option>
               <option value="direct">直接连接首段</option>
-              {editing?.outboundProxy?.mode === "profile" && !proxyProfiles.some(({ id }) => id === originalProxy) ? (
+              {editing?.outboundProxy?.mode === "profile" && !proxyProfiles?.some(({ id }) => id === originalProxy) ? (
                 <option value={originalProxy}>原代理配置不可用</option>
               ) : null}
-              {proxyProfiles.map((profile) => (
+              {proxyProfiles?.map((profile) => (
                 <option key={profile.id} value={profile.id}>
                   {profile.name}
                 </option>
