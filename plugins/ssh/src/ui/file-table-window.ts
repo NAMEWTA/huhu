@@ -1,5 +1,10 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 const OVERSCAN = 6;
+// Server output and the hydration render retain the ordinary estimated range.
+// A fresh client mount can read a single real row in its layout-effect cycle.
+const noGeometrySubscription = () => () => undefined;
+const clientGeometry = () => true;
+const serverGeometry = () => false;
 export const VIRTUAL_FILE_THRESHOLD = 120;
 export function fileTableWindow(
   count: number,
@@ -37,7 +42,14 @@ export function useFileTableWindow(count: number, compact: boolean, scope: strin
   const binding = useRef<WindowBinding | undefined>(undefined);
   const committedEstimate = useRef(estimate);
   const committedScope = useRef<string | undefined>(undefined);
-  const [view, setView] = useState({ scrollTop: 0, height: 448, rowHeight: estimate, headerHeight: 40 });
+  const hasClientGeometry = useSyncExternalStore(noGeometrySubscription, clientGeometry, serverGeometry);
+  const [view, setView] = useState({
+    scrollTop: 0,
+    height: 448,
+    rowHeight: estimate,
+    headerHeight: 40,
+    measured: false,
+  });
 
   // Track the actual first mounted row, not its array index. React can keep
   // the same window start while replacing a name/row on a directory reread.
@@ -60,11 +72,14 @@ export function useFileTableWindow(count: number, compact: boolean, scope: strin
       height: host.clientHeight || 448,
       rowHeight: row > 0 ? row : committedEstimate.current,
       headerHeight: header > 0 ? header : 40,
+      measured: true,
     };
     setView((previous) =>
-      Object.keys(next).every(
-        (key) => Math.abs(next[key as keyof typeof next] - previous[key as keyof typeof next]) < 0.1,
-      )
+      previous.measured &&
+      Math.abs(next.scrollTop - previous.scrollTop) < 0.1 &&
+      Math.abs(next.height - previous.height) < 0.1 &&
+      Math.abs(next.rowHeight - previous.rowHeight) < 0.1 &&
+      Math.abs(next.headerHeight - previous.headerHeight) < 0.1
         ? previous
         : next,
     );
@@ -135,10 +150,16 @@ export function useFileTableWindow(count: number, compact: boolean, scope: strin
 
   const window = useMemo(
     () =>
-      enabled
-        ? fileTableWindow(count, view.scrollTop, view.height, view.rowHeight, view.headerHeight)
-        : { start: 0, end: count, before: 0, after: 0 },
-    [enabled, count, view],
+      !enabled
+        ? { start: 0, end: count, before: 0, after: 0 }
+        : hasClientGeometry && !view.measured
+          ? // A single genuine row and the usual virtual spacer establish real
+            // geometry without synchronously laying out an estimated batch.
+            // measure() runs in the layout effect and commits the full actual
+            // range before paint, even if no native ResizeObserver is available.
+            { start: 0, end: 1, before: 0, after: (count - 1) * estimate }
+          : fileTableWindow(count, view.scrollTop, view.height, view.rowHeight, view.headerHeight),
+    [enabled, count, view, hasClientGeometry, estimate],
   );
   const scrollTo = useCallback(
     (index: number) => {
