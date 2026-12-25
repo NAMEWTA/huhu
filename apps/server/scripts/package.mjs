@@ -20,12 +20,22 @@ if (process.platform !== "linux" || process.arch !== "x64" || Number(process.ver
   throw new Error("服务包需要 Linux amd64 和 Node 24+");
 const server = path.resolve(import.meta.dirname, "..");
 const root = path.resolve(server, "../..");
+/** @type {typeof import("../package.json")} */
 const { version, dependencies } = JSON.parse(readFileSync(path.join(server, "package.json"), "utf8"));
 const packageName = `HUHU-${version}-server-linux-amd64`;
 const output = path.join(server, "dist");
 const scratch = mkdtempSync(path.join(tmpdir(), "huhu-server-build-"));
 const target = path.join(scratch, packageName);
+/**
+ * @param {string} command
+ * @param {readonly string[]} args
+ * @param {string} [cwd]
+ */
 const run = (command, args, cwd = root) => execFileSync(command, args, { cwd, stdio: "inherit" });
+/**
+ * @param {string} source
+ * @param {string} destination
+ */
 function copy(source, destination) {
   const file = path.join(target, destination);
   mkdirSync(path.dirname(file), { recursive: true });
