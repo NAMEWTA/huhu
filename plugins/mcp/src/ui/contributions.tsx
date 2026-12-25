@@ -1,9 +1,10 @@
 import type { ContributionRegistry, ModuleContribution } from "@huhu/workbench";
 import { Network } from "lucide-react";
+import type { ComponentProps, ComponentType } from "react";
 
 export function createMcpContributions(
   registry: ContributionRegistry,
-  McpModule: typeof import("./index.js").McpModule,
+  McpModule: ComponentType<ComponentProps<typeof import("./index.js").McpModule>>,
 ): { modules: ModuleContribution[] } {
   return {
     modules: [
