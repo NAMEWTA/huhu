@@ -29,8 +29,39 @@ jobs:
           HUHU_ADMISSION_RUNNER_LABEL: ${{ matrix.os }}
         run: node .github/scripts/workbench-admission.mjs
 
+  a14-assets:
+    name: Scoped A14 three renderer projections (not final acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a14-assets-20261225'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Serial guarded renderer projections and CSS ownership
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a14-assets-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a14-assets-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-w12-admission'
+    if: github.event_name != 'push' || (github.ref != 'refs/heads/qa/workbench-delivery-w12-admission' && github.ref != 'refs/heads/qa/workbench-delivery-a14-assets-20261225')
     strategy:
       fail-fast: false
       matrix:
@@ -181,7 +212,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-w12-admission'
+    if: github.event_name != 'push' || (github.ref != 'refs/heads/qa/workbench-delivery-w12-admission' && github.ref != 'refs/heads/qa/workbench-delivery-a14-assets-20261225')
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
