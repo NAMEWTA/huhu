@@ -1,4 +1,6 @@
 import {
+  ARCHIVE_ROOT,
+  archiveSegments,
   formatWebLocation,
   parseWebLocation,
   WEB_MODULE_ROUTES,
@@ -84,8 +86,17 @@ export function createBrowserNavigation(ui: StoreApi<UiState>, win: Window) {
       // A cross-module request can be consumed by the parked Notes view before it
       // subscribes again. Restore the requested file, not the last tab from history.
       const stopOpen = onOpenRequest((request) => {
-        if (request.kind === "path" && !request.folder && ui.getState().activeModule !== "notes")
+        if (request.kind !== "path" || ui.getState().activeModule === "notes") return;
+        if (!request.folder) {
           retained.set("notes", request.path);
+          return;
+        }
+        // The Notes owner represents a managed archive record by its actual
+        // index.md tab. Ledger supplies the record's folder DTO. Preserve this
+        // exact route before parked Notes resubscribes; never invent a file for
+        // an arbitrary user folder, archive type or archive home.
+        const parts = archiveSegments(request.path);
+        if (parts?.length === 2) retained.set("notes", ARCHIVE_ROOT + "/" + parts.join("/") + "/index.md");
       });
       const unsubscribe = ui.subscribe((state, before) => {
         const module = WEB_MODULE_ROUTES.find(({ module }) => module === state.activeModule)?.module;
