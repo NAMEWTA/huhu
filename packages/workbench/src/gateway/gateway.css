@@ -30,12 +30,6 @@
     padding: 0 20px 20px;
     min-height: 300px;
   }
-  .shell-tester-grid textarea {
-    resize: vertical;
-    min-height: 182px;
-    font-size: 12px;
-    background: var(--sidebar);
-  }
   .shell-tester-output {
     border: 1px solid var(--line);
     border-radius: 8px;
