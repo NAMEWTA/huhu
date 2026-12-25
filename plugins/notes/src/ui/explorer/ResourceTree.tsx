@@ -12,7 +12,7 @@ import { useKnowledgeLocale } from "../useKnowledgeLocale.js";
 const OkExplorer = lazy(() => import("@huhu/editor/ok-explorer").then((m) => ({ default: m.OkExplorer })));
 
 export interface ResourceTreeProps {
-  treeCommand?: { kind: "collapse" | "expand" | "locate" } | undefined;
+  treeCommand?: { kind: "collapse" | "locate" } | undefined;
   visibleFilePaths: ReadonlySet<string> | null;
   indexEntries: VaultIndexSnapshot["entries"] | undefined;
   /** 当前打开的文件路径（树据此高亮）。 */

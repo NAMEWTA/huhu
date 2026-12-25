@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "581da8059ef9855369c5adeb23a0a227ea87ed6e736686b58b3f3ae8b505f2d9",
+      "sha256": "7a2db76b60e2281e38bcafaa7fa29f909e9a013d8829c9f9c4f36849b74ef7f8",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -611,7 +611,7 @@
       "target": "app/src/components/FileTree.tsx",
       "upstream": "packages/app/src/components/FileTree.tsx",
       "blob": "49eda5b8d8f398d63804162d3eaf850080b797b2",
-      "sha256": "690018df9b517cbdd0e0f9b7f2fc62af289349e14099d740d720d17a38381ce9",
+      "sha256": "fa9c2b7a4d043a2dcceadb70a727c3211460ea3119e666216e8c24a13d226203",
       "method": "patch",
       "description": "PATCHES.md:63 - P-S5-01 `app/src/components/FileTree.tsx`：“隐藏”不再写 `.okignore`，改为调用宿主注册的 `hiddenPaths` 偏好（`app/src/lib/host-hidden.ts`，新增）；未注册时入口禁用，不静默写 `.okignore`。非 Markdown 文件同样可隐藏。"
     },
