@@ -56,10 +56,6 @@ import { NotesModuleHeader } from "./NotesModuleHeader.js";
 import { activeTab, tabFilePath, tabKey } from "./tabs/docTabs.js";
 import {
   archiveRecordTab,
-  archiveSelectionOf,
-  archiveTypeTab,
-  archivesHomeTab,
-  fileTab,
   loadTabs,
   restoreShellState,
   saveTabs,
@@ -69,7 +65,7 @@ import { documentSessions } from "./documents/useDocumentSession.js";
 import type { DocumentSession } from "./documents/DocumentSession.js";
 import { useKnowledgeLocale } from "./useKnowledgeLocale.js";
 import { NoteDocument, preloadEditorSurface } from "./NoteDocument.js";
-import { NoteExplorer, type FileTreeCommand, type NoteRef, type Section } from "./NoteExplorer.js";
+import { NoteExplorer, type NoteRef, type Section } from "./NoteExplorer.js";
 import { docNameOf } from "./comments/commentAdapter.js";
 import type { InspectorTab } from "./NoteInspector.js";
 import { inspectorViewAssets, memoryViewAssets, wikiViewAssets } from "./knowledge-view-assets.js";
@@ -77,8 +73,6 @@ import { useNotesFeatureIntent } from "./useNotesFeatureIntent.js";
 import { ArchivesHome } from "./archives/ArchivesHome.js";
 import { ArchiveBrowser } from "./archives/ArchiveBrowser.js";
 import { ArchiveRecordView } from "./archives/ArchiveRecordView.js";
-import { ArchivesSidebar } from "./archives/ArchivesSidebar.js";
-import { archiveFolderRoute, archiveNoteRoute, archiveOfFile, folderName } from "./archives/route.js";
 import { validateName } from "../shared/templates.js";
 import { hasProtectedSegment } from "../shared/attachments.js";
 import { unsupportedEncoding } from "../shared/text-encoding.js";
@@ -91,6 +85,7 @@ import type { WikiPages } from "../shared/wiki.js";
 import { VaultTextIndex } from "./VaultTextIndex.js";
 import { KnowledgeJobs } from "./KnowledgeJobs.js";
 import { useNotesAssetPresentation } from "./useNotesAssetPresentation.js";
+import { useNotesTabNavigation } from "./useNotesTabNavigation.js";
 
 const FileViewer = lazy(() => import("./viewers/FileViewer.js").then(({ FileViewer }) => ({ default: FileViewer })));
 const AgentsTextViewer = lazy(() =>
@@ -148,21 +143,6 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const [browse, setBrowse] = useState(false);
   const browseTrigger = useRef<HTMLButtonElement>(null);
 
-  const activeTabRef = useRef(tab);
-  activeTabRef.current = tab;
-  const archiveTab = tab && tab.kind !== "file" ? tab : null;
-  const [directories, setDirectories] = useState<ReadonlyMap<string, { path: string; expanded: readonly string[] }>>(
-    new Map(),
-  );
-  const recordRoot =
-    archiveTab?.kind === "archive-record" ? `${ARCHIVE_ROOT}/${archiveTab.type}/${archiveTab.name}/` : "";
-  const browseState = directories.get(recordRoot);
-  const directory = browseState?.path ?? "";
-  const rememberDirectory = (record: string, path: string, expanded?: readonly string[]) => {
-    setDirectories((previous) =>
-      new Map(previous).set(record, { path, expanded: expanded ?? previous.get(record)?.expanded ?? [] }),
-    );
-  };
   const [requestedDialog, setRequestedDialog] = useState<DialogState>(null);
   const dialog = useRetainedValue(requestedDialog);
   const [dialogVersion, setDialogVersion] = useState(0);
@@ -174,9 +154,6 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     setRequestedDialog(next);
   };
   const [menu, setMenu] = useState<NoteContextMenuProps["menu"]>(null);
-  const [treeRequest, setTreeRequest] = useState<{ tab: typeof tab; command: FileTreeCommand }>();
-  // 切走后丢弃临时目标。标签对象会复用，不能在切回来时重新执行旧请求。
-  if (treeRequest && treeRequest.tab !== tab) setTreeRequest(undefined);
   const documentTabId = useId();
   const notesRoot = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -621,13 +598,13 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     setSearchRequest(undefined);
     setQuery("");
     setArchiveQuery("");
-    setDirectories(new Map());
+    resetDirectories();
     setTextQuery("");
     setTag(null);
     setSection("all");
     setDialog(null);
     setMenu(null);
-    setTreeRequest(undefined);
+    clearTreeRequest();
     setKnowledgeView("files");
     setMemoryRef(undefined);
     setWikiPage(null);
@@ -659,162 +636,63 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       for (const name of closed) if (!current.names.has(name)) dropProvider(name);
     });
   }, [shell.tabs, vaultId]);
-  const pendingArchive = useRef<{ key: string } | null>(null);
-  useEffect(
-    () => () => {
-      pendingArchive.current = null;
-    },
-    [],
-  );
-  const closeTab = (key: string) => {
-    if (pendingArchive.current?.key === key) pendingArchive.current = null;
-    dispatch({ type: "close", key });
-  };
-  const clipboard = useTextCopy(host()?.copyText);
-  const runFileCommand = (command: FileTreeCommand) => {
-    if (command.kind === "locate") {
+  const {
+    activeTabRef,
+    archiveTab,
+    recordRoot,
+    browseState,
+    directory,
+    rememberDirectory,
+    selectedFolder,
+    currentFolder,
+    fileCommand,
+    clearTreeRequest,
+    resetDirectories,
+    chooseFolder,
+    cancelPendingArchive,
+    closeTab,
+    runFileCommand,
+    revealFile,
+    remapSelected,
+    expandTo,
+    showDocuments,
+    openArchivesHome,
+    openArchiveType,
+    openArchive,
+    openTarget,
+    openNote,
+    openLinked,
+    focusTab,
+    openAsMarkdown,
+    archiveReturn,
+    archiveIndexOfTab,
+    archivesActive,
+    renderArchivesPanel,
+    restoreWebSelection,
+    openRequestedPath,
+  } = useNotesTabNavigation({
+    shell,
+    dispatch,
+    tab,
+    selected,
+    vaultId,
+    vaultRef,
+    generation: engine.connectionGeneration,
+    every,
+    narrow,
+    setBrowse,
+    setKnowledgeView,
+    setSection,
+    resetLocateSearch: (path) => {
       setSection("all");
       setQuery("");
       setTextQuery("");
-      if (tag && !every.data?.some((note) => note.path === command.path && note.tags?.includes(tag))) setTag(null);
-      dispatch({ type: "sidebar", action: { type: "choose", context: "files" } });
-      if (narrow) setBrowse(true);
-    }
-    setTreeRequest({ tab, command });
-  };
-  const revealFile = (path: string) => runFileCommand({ kind: "locate", path });
-  const remapSelected = (from: string, to: string) => {
-    dispatch({ type: "remap", from, to });
-    setDirectories((previous) => {
-      if (!previous.size) return previous;
-      const relocate = (path: string) =>
-        path === from || path.startsWith(from + "/") ? to + path.slice(from.length) : path;
-      return new Map(
-        [...previous].map(
-          ([root, branch]) =>
-            [relocate(root), { path: relocate(branch.path), expanded: branch.expanded.map(relocate) }] as const,
-        ),
-      );
-    });
-  };
-  const expandTo = (dir: string) => {
-    const parts = dir.split("/").filter(Boolean);
-    parts.forEach((_, i) =>
-      dispatch({
-        type: "sidebar",
-        action: { type: "expand", path: parts.slice(0, i + 1).join("/"), open: true, context: "files" },
-      }),
-    );
-  };
-  const revealInArchives = (key: string | null) => {
-    const type = key && archiveSegments(key)?.[0];
-    if (type)
-      dispatch({
-        type: "sidebar",
-        action: { type: "expand", path: `${ARCHIVE_ROOT}/${type}`, open: true, context: "archives" },
-      });
-  };
-  function showDocuments() {
-    setTreeRequest(undefined);
-    setBrowse(false);
-    setKnowledgeView("files");
-  }
-  /** 打开档案首页（唯一的标签，重复点击只聚焦）。 */
-  const openArchivesHome = () => {
-    showDocuments();
-    pendingArchive.current = null;
-    dispatch({ type: "open", tab: archivesHomeTab(vaultRef.current) });
-  };
-  /** 打开档案类型页（真实标签）。 */
-  const openArchiveType = (typePath: string) => {
-    showDocuments();
-    pendingArchive.current = null;
-    const t = archiveTypeTab(vaultRef.current, typePath);
-    if (!t) return openArchivesHome();
-    dispatch({ type: "open", tab: t });
-    revealInArchives(archiveSelectionOf(t));
-  };
-  /** 档案以文件夹路径标识；打开的是真实的档案记录标签（同一 index.md 与 Markdown 视图共用会话）。 */
-  const openArchive = (dir: string): void => {
-    pendingArchive.current = null;
-    const t = archiveRecordTab(vaultRef.current, dir);
-    if (!t) return openTarget(dir);
-    const show = () => {
-      showDocuments();
-      dispatch({ type: "open", tab: t });
-      revealInArchives(archiveSelectionOf(t));
-    };
-    const current = activeTabRef.current;
-    if (current?.kind !== "file" || current.path !== tabFilePath(t)) {
-      show();
-      return;
-    }
-    const request = { key: tabKey(t) };
-    pendingArchive.current = request;
-    void (async () => {
-      try {
-        await documentSessions.get(t.vaultId, current.path)?.drainEditors();
-        if (pendingArchive.current === request && activeTabRef.current === current && vaultRef.current === t.vaultId)
-          show();
-      } catch (e) {
-        if (pendingArchive.current === request) setError(e instanceof Error ? e.message : String(e));
-      } finally {
-        if (pendingArchive.current === request) pendingArchive.current = null;
-      }
-    })();
-  };
-  const openArchiveFolder = (dir: string) => {
-    const route = archiveFolderRoute(dir);
-    if (route?.kind === "archive") return openArchive(route.path);
-    if (route?.kind === "type") return openArchiveType(route.path);
-    if (route?.kind === "home") openArchivesHome();
-  };
-  /** 双链 / 出链 / 反链的目标：文件夹按文件夹打开，其余在笔记里找；档案的 index.md 打开为档案记录标签。 */
-  const openTarget = (target: string): void => {
-    if (target.endsWith("/")) {
-      const dir = target.replace(/\/+$/, "");
-      const idx = (every.data ?? []).find((x) => x.path.toLowerCase() === `${dir.toLowerCase()}/index.md`);
-      if (idx) return openLinked(idx.path);
-      return archiveFolderRoute(dir) ? openArchiveFolder(dir) : (setSection("all"), expandTo(dir));
-    }
-    const hit = (every.data ?? []).find((x) => x.path === target || x.path === `${target}.md`);
-    if (hit) openLinked(hit.path);
-    else if (/\.[A-Za-z0-9]+$/.test(target) && target.includes("/")) openLinked(target); // 刚创建、列表还没刷新的文件
-  };
-  /** 文件树 / 标签条的打开：永远是文件标签（Markdown 视图）；档案的 index.md 在这里也是 Markdown（E04）。 */
-  const openNote = (
-    path: string,
-    restricted = false,
-    presentation: "detail" | "catalog" = "detail",
-    agentsTree = false,
-  ) => {
-    // An explicit file open supersedes the previous folder cursor, including
-    // reopening the same document/tab.
-    setFolderSelection(null);
-    showDocuments();
-    pendingArchive.current = null;
-    prepareViewerOpen(path, restricted, presentation);
-    dispatch({
-      type: "open",
-      tab: fileTab(vaultRef.current, path, agentsTree ? "agents" : restricted ? "viewer" : "rich"),
-    });
-    if (!archiveSegments(path) && !isKnowledgeWikiPath(path)) expandTo(path.split("/").slice(0, -1).join("/"));
-  };
-  const [folderSelection, setFolderSelection] = useState<{
-    folder: string;
-    tab: typeof tab;
-    vaultId: string;
-    generation: number;
-  } | null>(null);
-  const selectedFolder =
-    folderSelection &&
-    folderSelection.tab === tab &&
-    folderSelection.vaultId === vaultId &&
-    folderSelection.generation === engine.connectionGeneration
-      ? folderSelection.folder
-      : null;
-  const currentFolder =
-    selectedFolder ?? (directory || (selected?.includes("/") ? selected.slice(0, selected.lastIndexOf("/")) : ""));
+      if (tag && !every.data?.some((note) => note.path === path && note.tags?.includes(tag))) setTag(null);
+    },
+    prepareViewerOpen,
+    setError,
+  });
+  const clipboard = useTextCopy(host()?.copyText);
   const allowCreate = canCreate && !vault.isError && vault.data?.readOnly === false;
   useLayoutEffect(() => {
     if (!active || !paneActive || permissions.isPending || (!vault.data && !vault.error)) return;
@@ -858,26 +736,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     }
   }
 
-  /** 链接 / 请求 / 命令面板的打开：档案的 index.md 就是档案记录标签，其余是文件标签。 */
-  const openLinked = (path: string): void => (archiveNoteRoute(path) ? openArchive(path) : openNote(path));
 
-  useWebSelection(
-    "notes",
-    browse ? null : selected,
-    (path) => {
-      if (!path) {
-        setBrowse(true);
-        return;
-      }
-      if (every.data?.some((note) => note.path === path) || fileRefs.some((file) => file.path === path))
-        openLinked(path);
-      else {
-        setBrowse(true);
-        setError("此文件不存在或当前身份无法访问。");
-      }
-    },
-    active && listsReady,
-  );
+  useWebSelection("notes", browse ? null : selected, (path) => restoreWebSelection(path, fileRefs), active && listsReady);
   const openKnowledgePath = (path: string, quote?: string) => {
     if (quote && /\.md$/i.test(path)) {
       setSourceLocation({ path, quote });
@@ -895,18 +755,6 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       setInspector(true);
     }
   };
-  const focusTab = (key: string) => {
-    showDocuments();
-    pendingArchive.current = null;
-    const next = shell.tabs.tabs.find((x) => tabKey(x) === key);
-    if (next?.kind === "archive-record" && tab?.kind === "file" && tab.path === tabFilePath(next)) {
-      openArchive(tab.path);
-      return;
-    }
-    dispatch({ type: "focus", key });
-  };
-  /** 档案记录标签 → 同一文件的 Markdown 标签。 */
-  const openAsMarkdown = (path: string) => openNote(path);
 
   const everyRef = useRef(every.data);
   everyRef.current = every.data;
@@ -927,41 +775,13 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         }
         return;
       }
-      setKnowledgeView("files");
-      if (!r.folder) return openLinked(r.path);
-      const folderNote = (everyRef.current ?? []).find(
-        (x) => x.path.toLowerCase() === `${r.path.toLowerCase()}/index.md`,
-      );
-      if (folderNote) return openLinked(folderNote.path); // 文件夹笔记：直接打开 index.md（档案则是档案记录标签）
-      if (archiveFolderRoute(r.path)) return openArchiveFolder(r.path);
-      setSection("all");
-      expandTo(r.path);
+      openRequestedPath(r.path, r.folder, everyRef.current);
     };
     take();
     return onOpenRequest(take);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const owningArchive = tab?.kind === "file" ? archiveOfFile(tab.path) : null;
-  const archiveReturn =
-    owningArchive && tab?.kind === "file" ? (
-      <div className="notes-archive-crumb-bar">
-        <Folder size={13} aria-hidden />
-        <ContentButton
-          variant="link"
-          data-testid="archive-breadcrumb"
-          onClick={() => {
-            rememberDirectory(owningArchive, tab.path.slice(0, tab.path.lastIndexOf("/")));
-            openArchive(owningArchive);
-          }}
-        >
-          {a.breadcrumbBack(folderName(owningArchive))}
-        </ContentButton>
-        <small>{tab.path.slice(owningArchive.length)}</small>
-      </div>
-    ) : null;
-  const archiveIndexOfTab = tab?.kind === "file" && archiveNoteRoute(tab.path) ? tab.path : null;
-  const archivesActive = shell.sidebar.context === "archives";
   const toggleInspector = (trigger: HTMLButtonElement) => {
     inspectorTrigger.current = trigger;
     if (inspector || inspectorIntent.pending()) {
@@ -1031,7 +851,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       onSection={(s) => {
         setSection(s);
         setTag(null);
-        setTreeRequest(undefined);
+        clearTreeRequest();
         setQuery("");
         setTextQuery("");
         setArchiveQuery("");
@@ -1069,7 +889,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           ? setArchiveQuery
           : (value) => {
               setTextQuery("");
-              setTreeRequest(undefined);
+              clearTreeRequest();
               setQuery(value);
             }
       }
@@ -1084,44 +904,19 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       }
       selected={tab?.kind === "file" ? tab.path : null}
       selectedFolder={selectedFolder}
-      fileCommand={treeRequest?.command}
+      fileCommand={fileCommand}
       onFileCommand={runFileCommand}
       onOpen={openNote}
       onOpenAgentsFile={(path) => openNote(path, true, "detail", true)}
-      onFolderClick={(folder) => {
-        setTreeRequest(undefined);
-        setFolderSelection({ folder, tab, vaultId, generation: engine.connectionGeneration });
-      }}
+      onFolderClick={chooseFolder}
       onOpenArchives={() => {
-        setTreeRequest(undefined);
+        clearTreeRequest();
         setArchiveQuery("");
         openArchivesHome();
       }}
       archivesActive={archivesActive}
       archiveSelected={!!archiveTab}
-      archivesPanel={(command) => (
-        <ArchivesSidebar
-          command={command}
-          onExpand={(paths) => dispatch({ type: "sidebar", action: { type: "expandArchives", paths } })}
-          query={archiveQuery}
-          expanded={shell.sidebar.views.archives.expanded}
-          selected={archiveSelectionOf(archiveTab)}
-          onToggle={(key) =>
-            dispatch({
-              type: "sidebar",
-              action: {
-                type: "expand",
-                path: key,
-                open: !shell.sidebar.views.archives.expanded.includes(key),
-                context: "archives",
-              },
-            })
-          }
-          onOpenHome={openArchivesHome}
-          onOpenType={openArchiveType}
-          onOpenArchive={openArchive}
-        />
-      )}
+      archivesPanel={(command) => renderArchivesPanel(command, archiveQuery)}
       canCreate={allowCreate}
       onNewNote={(folder) => createNote(folder ?? currentFolder)}
       onNewFromTemplate={() => setDialog({ kind: "new", folder: currentFolder })}
@@ -1173,7 +968,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     { id: "memory", label: "记忆", icon: Brain, count: pendingMemories, emphasis: true },
   ] as const;
   function chooseView(view: typeof knowledgeView) {
-    pendingArchive.current = null;
+    cancelPendingArchive();
     setKnowledgeView(view);
   }
   return (
