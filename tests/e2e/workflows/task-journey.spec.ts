@@ -2955,10 +2955,14 @@ test("CLI 创建到派发回执与人工完成", async ({ browserName: _browserN
 });
 
 test("B11 已有笔记在正文和相关资源一致，返回仍保留同一任务", async () => {
-  const { page, vault, close } = await openApp();
+  const { app, page, vault, close } = await openApp();
   try {
     for (const dir of ["B11项目/深层", "B11甲", "B11乙"]) await mkdir(path.join(vault, dir), { recursive: true });
     const exact = "B11项目/深层/会议 纪要.mdx";
+    const longDirectory = "B11" + "很长路径".repeat(12);
+    await mkdir(path.join(vault, longDirectory));
+    const longCandidate = longDirectory + "/同名.md";
+    await writeFile(path.join(vault, longCandidate), "B11 合成长路径候选");
     await writeFile(path.join(vault, exact), "B11 合成 MDX 正文");
     await writeFile(path.join(vault, "B11甲", "同名.md"), "B11 合成甲");
     await writeFile(path.join(vault, "B11乙", "同名.md"), "B11 合成乙");
@@ -2967,6 +2971,7 @@ test("B11 已有笔记在正文和相关资源一致，返回仍保留同一任�
     const title = "B11 合成任务";
     const body = "已有 [[B11项目/深层/会议 纪要]] 和 [[同名]]，未判定 [[B11项目/深层/未来.mdx]]。";
     const task = await call<TaskDto>("tasks.create", { title, body });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1360, 900));
     const detail = await openTask(page, title);
     const selected = detail.getByTestId("detail-references");
     const related = selected.getByRole("button", { name: "B11项目/深层/会议 纪要", exact: true });
@@ -2984,6 +2989,41 @@ test("B11 已有笔记在正文和相关资源一致，返回仍保留同一任�
     await page.keyboard.press("Escape");
     await expect(selected.getByRole("button", { name: "B11甲/同名.md", exact: true })).toBeVisible();
     await expect(selected.getByRole("button", { name: "B11乙/同名.md", exact: true })).toBeVisible();
+    const splitter = page.getByRole("separator", { name: "调整详情栏宽度", exact: true });
+    await expect(splitter).toBeVisible();
+    // Genuine keyboard width adjustment through the existing separator owner.
+    for (let i = 0; i < 20 && Number(await splitter.getAttribute("aria-valuenow")) > 320; i++) {
+      await splitter.press("ArrowRight");
+    }
+    await expect(splitter).toHaveAttribute("aria-valuenow", "320");
+    const pane = detail.locator(
+      "xpath=ancestor::*[contains(concat(' ',normalize-space(@class),' '),' tasks-detail-pane ')]",
+    );
+    await expect.poll(() => pane.evaluate((el) => Math.abs(el.getBoundingClientRect().width - 320) <= 1)).toBe(true);
+    await expect(selected.getByRole("button", { name: longCandidate, exact: true })).toBeVisible();
+    await expect
+      .poll(() =>
+        selected.evaluate((section) => {
+          const list = section.querySelector(".tasks-detail-links");
+          if (!list) return false;
+          const bounds = list.getBoundingClientRect();
+          return (
+            list.scrollWidth <= list.clientWidth + 1 &&
+            [...list.querySelectorAll("li,button,.tasks-reference-label,small")].every((el) => {
+              const node = el as HTMLElement;
+              const rect = node.getBoundingClientRect();
+              return (
+                node.scrollWidth <= node.clientWidth + 1 &&
+                rect.left >= bounds.left - 1 &&
+                rect.right <= bounds.right + 1
+              );
+            })
+          );
+        }),
+      )
+      .toBe(true);
+    await splitter.press("Home");
+
     const chip = detail.getByRole("button", { name: "Wiki link: B11项目/深层/会议 纪要", exact: true });
     await expect(chip).toHaveAttribute("data-resolution-state", "resolved");
     const ambiguousChip = detail.getByRole("button", { name: "Wiki link: 同名", exact: true });
@@ -2993,6 +3033,25 @@ test("B11 已有笔记在正文和相关资源一致，返回仍保留同一任�
     await expect(choices).toContainText("多个符合的资源，请选择");
     await expect(choices.getByRole("button", { name: "B11甲/同名.md", exact: true })).toBeVisible();
     await expect(choices.getByRole("button", { name: "B11乙/同名.md", exact: true })).toBeVisible();
+    await expect(choices.getByRole("button", { name: longCandidate, exact: true })).toBeVisible();
+    await expect
+      .poll(() =>
+        choices.evaluate((panel) => {
+          const bounds = panel.getBoundingClientRect();
+          return (
+            panel.scrollWidth <= panel.clientWidth + 1 &&
+            [...panel.querySelectorAll("button")].every((button) => {
+              const rect = button.getBoundingClientRect();
+              return (
+                button.scrollWidth <= button.clientWidth + 1 &&
+                rect.left >= bounds.left - 1 &&
+                rect.right <= bounds.right + 1
+              );
+            })
+          );
+        }),
+      )
+      .toBe(true);
     await expect(page.locator('[data-slot="wiki-link-prop-panel-create"]')).toHaveCount(0);
     await page.keyboard.press("Escape");
 
