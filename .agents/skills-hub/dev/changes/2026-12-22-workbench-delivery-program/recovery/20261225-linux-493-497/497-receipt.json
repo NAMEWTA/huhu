@@ -1,0 +1,98 @@
+{
+  "official": {
+    "run": {
+      "id": 51730110948,
+      "run_number": 497,
+      "run_attempt": 1,
+      "head_sha": "82f2f940d34079b9cdf314a80bf90fb82e586c82",
+      "head_branch": "qa/workbench-delivery-a01-e1-original-clock-r2-20261225",
+      "status": "completed",
+      "conclusion": "failure",
+      "html_url": "https://github.com/NAMEWTA/huhu/actions/runs/51730110948"
+    },
+    "artifact": {
+      "id": 17827075750,
+      "name": "a01-e1-original-clock-82f2f940d34079b9cdf314a80bf90fb82e586c82-ubuntu-22.04",
+      "digest": "sha256:7bf1663523cf10cb84b9e208d72b8caac50e9557145a03c92e4b26659235242b",
+      "size_in_bytes": 7897
+    }
+  },
+  "productSource": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+  "productTree": "00d55d803d3b2d75d10ca13655785cd0faf0c598",
+  "stageCounts": {
+    "failed": 1,
+    "not run": 10
+  },
+  "stages": [
+    {
+      "name": "materialize-clock-driver",
+      "status": "failed",
+      "reason": "owned setup command failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "create-product",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "pnpm-version",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "pnpm-store",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "frozen-install",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "instrument-renderer",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "instrument-worker",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "instrument-clock",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "legacy-build",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "chromium",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "original-clock-web-notes",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    }
+  ],
+  "overall": "incomplete strict original E1 worker measurement (diagnostic clock recorded when available)",
+  "qualifiesA24": false,
+  "originalProductDriverRan": false,
+  "performanceMeasurements": []
+}

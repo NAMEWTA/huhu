@@ -1,0 +1,972 @@
+{
+  "official": {
+    "run": {
+      "id": 51729398048,
+      "run_number": 495,
+      "run_attempt": 1,
+      "head_sha": "b5d7f9042550b4f9584dfbcf46d2dc91619bd04f",
+      "head_branch": "qa/workbench-delivery-b13-native-r6-20261225",
+      "status": "completed",
+      "conclusion": "failure",
+      "html_url": "https://github.com/NAMEWTA/huhu/actions/runs/51729398048"
+    },
+    "artifact": {
+      "id": 17826177423,
+      "name": "b13-native-b5d7f9042550b4f9584dfbcf46d2dc91619bd04f-ubuntu-22.04",
+      "digest": "sha256:73a7863e33b211d6a5dfacc6f17091485716a77471aabb0f06eb349ff7ab1780",
+      "size_in_bytes": 128550
+    }
+  },
+  "productSource": "fca0ffce625ad3bec538d36032d28712297093ef",
+  "productTree": "8418b1b57ec0aeea97e3e1fe060e13bdba2b09e1",
+  "stageCounts": {
+    "passed": 8,
+    "incomplete": 3
+  },
+  "stages": [
+    {
+      "name": "create-product",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "vitest-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "unit-date-fields",
+      "status": "incomplete",
+      "reason": "bound original structured test evidence absent or unreadable",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "unit-time-arc",
+      "status": "incomplete",
+      "reason": "bound original structured test evidence absent or unreadable",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "product-build",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 6,
+        "drained": true
+      }
+    },
+    {
+      "name": "chromium",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "browser-web-clock",
+      "status": "incomplete",
+      "reason": "original browser selection, observation or outcome not verified",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 11,
+        "drained": true
+      }
+    },
+    {
+      "name": "browser-native-dst",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 7,
+        "drained": true
+      }
+    }
+  ],
+  "overall": "incomplete",
+  "qualifiesA24": false,
+  "actualReporterResults": {
+    "browser-native-dst": {
+      "file": "workflows/tasks-motion-combo.spec.ts",
+      "line": 963,
+      "title": "B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实入口",
+      "host": "real Electron",
+      "exactInventory": true,
+      "tests": 1,
+      "attempts": 1,
+      "state": "passed",
+      "syntheticScreenshots": {
+        "expected": [],
+        "exported": [],
+        "complete": true
+      },
+      "diagnostics": {
+        "stepObservations": {
+          "available": true,
+          "observed": [
+            {
+              "title": "B13-native-01-open-app",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-02-engine-ready",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-03-workbench-zone",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-04-open-automations",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-05-plan-directory",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-06-open-create",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-07-action",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-08-input-text",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-09-trigger",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-10-frequency",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-11-start-on",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-12-fill-time",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-13-open-clock",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-14-clock-value",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-15-keyboard-end",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-16-close-return-focus",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-17-clock-reopen",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-18-exact-segments",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-19-uncommitted",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-20-preview",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-21-save",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-22-read-list",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-23-read-plan",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-24-dst-zone",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-25-create-task",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-26-open-reminders",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-27-add-reminder",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-28-gap-date",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-29-gap-open",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-30-gap-invalid",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-31-gap-save-block",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-32-overlap-date",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-33-overlap-open",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-34-overlap-block",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-35-overlap-resolve",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-36-save-reminder",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-37-read-reminder",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-38-edit-reminder",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-39-overlap-reopen",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-40-reopen-value",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-41-return-list",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-42-close-app",
+              "completed": true,
+              "error": false
+            }
+          ],
+          "firstError": null,
+          "firstUnseen": null
+        },
+        "entryDetail": {
+          "available": true,
+          "observed": [
+            {
+              "title": "B13-native-detail-26-plan-closed",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-detail-26-saved-plan-open",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-detail-26-saved-plan-dismissed",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-detail-26-rail-button",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-detail-26-task-module",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-detail-26-task-row-visible",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-detail-26-task-row-click",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-detail-26-task-detail",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-detail-26-reminder-trigger",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-native-detail-26-reminder-panel",
+              "completed": true,
+              "error": false
+            }
+          ],
+          "firstError": null,
+          "firstUnseen": null
+        },
+        "complete": true
+      },
+      "verdict": "passed",
+      "reason": null
+    },
+    "browser-web-clock": {
+      "file": "workflows/tasks-motion-combo.spec.ts",
+      "line": 365,
+      "title": "B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输入和两端保存回读",
+      "host": "headed Chromium and Electron",
+      "exactInventory": true,
+      "tests": 1,
+      "attempts": 1,
+      "state": "failed",
+      "failure": {
+        "kind": "assertion",
+        "sourceLine": 461
+      },
+      "syntheticScreenshots": {
+        "expected": [
+          "B2-07-15-web-morning-idle",
+          "B2-13-30-web-day-drag",
+          "B2-18-00-web-evening-idle",
+          "B2-19-00-web-night-idle",
+          "B13-web-native-slider-forced-colors-reduced",
+          "B13-desktop-19-03-reopen"
+        ],
+        "exported": [
+          {
+            "file": "B2-07-15-web-morning-idle.png",
+            "bytes": 85991,
+            "width": 320,
+            "height": 276,
+            "sha256": "6a30b7834a03d38b806893fe74ed0269ccbf46471cfc07664c4f38eeae823259"
+          }
+        ],
+        "complete": false
+      },
+      "diagnostics": {
+        "pointerObservations": {
+          "before-press": {
+            "hit": [
+              "slider",
+              "slider"
+            ],
+            "connected": true,
+            "enabled": true,
+            "boxStable": true,
+            "captures": false,
+            "previewing": false,
+            "ariaChanged": false,
+            "ariaMinute": 435,
+            "lastRulerMinute": null,
+            "events": [],
+            "explicitReleases": []
+          },
+          "after-press": {
+            "hit": [
+              "slider",
+              "slider"
+            ],
+            "connected": true,
+            "enabled": true,
+            "boxStable": true,
+            "captures": true,
+            "previewing": true,
+            "ariaChanged": false,
+            "ariaMinute": 435,
+            "lastRulerMinute": 435,
+            "events": [
+              {
+                "kind": "pointermove",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": false,
+                "captures": false,
+                "previewing": false,
+                "disabled": false,
+                "leftHeld": false,
+                "mouse": true,
+                "pressurePositive": false,
+                "defaultPrevented": false,
+                "bubbleObserved": true,
+                "captureAfterBubble": false
+              },
+              {
+                "kind": "pointerdown",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": true,
+                "captures": false,
+                "previewing": false,
+                "disabled": false,
+                "leftHeld": true,
+                "mouse": true,
+                "pressurePositive": true,
+                "defaultPrevented": true,
+                "bubbleObserved": true,
+                "captureAfterBubble": true
+              },
+              {
+                "kind": "gotpointercapture",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": true,
+                "captures": true,
+                "previewing": true,
+                "disabled": false,
+                "leftHeld": true,
+                "mouse": true,
+                "pressurePositive": true,
+                "defaultPrevented": false,
+                "bubbleObserved": true,
+                "captureAfterBubble": true
+              }
+            ],
+            "explicitReleases": []
+          },
+          "after-move": {
+            "hit": [
+              "slider",
+              "slider"
+            ],
+            "connected": true,
+            "enabled": true,
+            "boxStable": true,
+            "captures": true,
+            "previewing": true,
+            "ariaChanged": true,
+            "ariaMinute": 810,
+            "lastRulerMinute": 810,
+            "events": [
+              {
+                "kind": "pointermove",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": false,
+                "captures": false,
+                "previewing": false,
+                "disabled": false,
+                "leftHeld": false,
+                "mouse": true,
+                "pressurePositive": false,
+                "defaultPrevented": false,
+                "bubbleObserved": true,
+                "captureAfterBubble": false
+              },
+              {
+                "kind": "pointerdown",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": true,
+                "captures": false,
+                "previewing": false,
+                "disabled": false,
+                "leftHeld": true,
+                "mouse": true,
+                "pressurePositive": true,
+                "defaultPrevented": true,
+                "bubbleObserved": true,
+                "captureAfterBubble": true
+              },
+              {
+                "kind": "gotpointercapture",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": true,
+                "captures": true,
+                "previewing": true,
+                "disabled": false,
+                "leftHeld": true,
+                "mouse": true,
+                "pressurePositive": true,
+                "defaultPrevented": false,
+                "bubbleObserved": true,
+                "captureAfterBubble": true
+              },
+              {
+                "kind": "pointermove",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": true,
+                "captures": true,
+                "previewing": true,
+                "disabled": false,
+                "leftHeld": true,
+                "mouse": true,
+                "pressurePositive": true,
+                "defaultPrevented": false,
+                "bubbleObserved": true,
+                "captureAfterBubble": true
+              }
+            ],
+            "explicitReleases": []
+          },
+          "after-capture-check": {
+            "hit": [
+              "slider",
+              "slider"
+            ],
+            "connected": true,
+            "enabled": true,
+            "boxStable": true,
+            "captures": true,
+            "previewing": true,
+            "ariaChanged": true,
+            "ariaMinute": 810,
+            "lastRulerMinute": 810,
+            "events": [
+              {
+                "kind": "pointermove",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": false,
+                "captures": false,
+                "previewing": false,
+                "disabled": false,
+                "leftHeld": false,
+                "mouse": true,
+                "pressurePositive": false,
+                "defaultPrevented": false,
+                "bubbleObserved": true,
+                "captureAfterBubble": false
+              },
+              {
+                "kind": "pointerdown",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": true,
+                "captures": false,
+                "previewing": false,
+                "disabled": false,
+                "leftHeld": true,
+                "mouse": true,
+                "pressurePositive": true,
+                "defaultPrevented": true,
+                "bubbleObserved": true,
+                "captureAfterBubble": true
+              },
+              {
+                "kind": "gotpointercapture",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": true,
+                "captures": true,
+                "previewing": true,
+                "disabled": false,
+                "leftHeld": true,
+                "mouse": true,
+                "pressurePositive": true,
+                "defaultPrevented": false,
+                "bubbleObserved": true,
+                "captureAfterBubble": true
+              },
+              {
+                "kind": "pointermove",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": true,
+                "captures": true,
+                "previewing": true,
+                "disabled": false,
+                "leftHeld": true,
+                "mouse": true,
+                "pressurePositive": true,
+                "defaultPrevented": false,
+                "bubbleObserved": true,
+                "captureAfterBubble": true
+              }
+            ],
+            "explicitReleases": []
+          },
+          "before-day-image": {
+            "hit": [
+              "slider",
+              "slider"
+            ],
+            "connected": true,
+            "enabled": true,
+            "boxStable": true,
+            "captures": true,
+            "previewing": true,
+            "ariaChanged": true,
+            "ariaMinute": 810,
+            "lastRulerMinute": 810,
+            "events": [
+              {
+                "kind": "pointermove",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": false,
+                "captures": false,
+                "previewing": false,
+                "disabled": false,
+                "leftHeld": false,
+                "mouse": true,
+                "pressurePositive": false,
+                "defaultPrevented": false,
+                "bubbleObserved": true,
+                "captureAfterBubble": false
+              },
+              {
+                "kind": "pointerdown",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": true,
+                "captures": false,
+                "previewing": false,
+                "disabled": false,
+                "leftHeld": true,
+                "mouse": true,
+                "pressurePositive": true,
+                "defaultPrevented": true,
+                "bubbleObserved": true,
+                "captureAfterBubble": true
+              },
+              {
+                "kind": "gotpointercapture",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": true,
+                "captures": true,
+                "previewing": true,
+                "disabled": false,
+                "leftHeld": true,
+                "mouse": true,
+                "pressurePositive": true,
+                "defaultPrevented": false,
+                "bubbleObserved": true,
+                "captureAfterBubble": true
+              },
+              {
+                "kind": "pointermove",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": true,
+                "captures": true,
+                "previewing": true,
+                "disabled": false,
+                "leftHeld": true,
+                "mouse": true,
+                "pressurePositive": true,
+                "defaultPrevented": false,
+                "bubbleObserved": true,
+                "captureAfterBubble": true
+              }
+            ],
+            "explicitReleases": []
+          },
+          "after-day-image": {
+            "hit": [
+              "slider",
+              "slider"
+            ],
+            "connected": true,
+            "enabled": true,
+            "boxStable": true,
+            "captures": true,
+            "previewing": true,
+            "ariaChanged": true,
+            "ariaMinute": 810,
+            "lastRulerMinute": 810,
+            "events": [
+              {
+                "kind": "pointermove",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": false,
+                "captures": false,
+                "previewing": false,
+                "disabled": false,
+                "leftHeld": false,
+                "mouse": true,
+                "pressurePositive": false,
+                "defaultPrevented": false,
+                "bubbleObserved": true,
+                "captureAfterBubble": false
+              },
+              {
+                "kind": "pointerdown",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": true,
+                "captures": false,
+                "previewing": false,
+                "disabled": false,
+                "leftHeld": true,
+                "mouse": true,
+                "pressurePositive": true,
+                "defaultPrevented": true,
+                "bubbleObserved": true,
+                "captureAfterBubble": true
+              },
+              {
+                "kind": "gotpointercapture",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": true,
+                "captures": true,
+                "previewing": true,
+                "disabled": false,
+                "leftHeld": true,
+                "mouse": true,
+                "pressurePositive": true,
+                "defaultPrevented": false,
+                "bubbleObserved": true,
+                "captureAfterBubble": true
+              },
+              {
+                "kind": "pointermove",
+                "trusted": true,
+                "primary": true,
+                "slider": true,
+                "samePointer": true,
+                "captures": true,
+                "previewing": true,
+                "disabled": false,
+                "leftHeld": true,
+                "mouse": true,
+                "pressurePositive": true,
+                "defaultPrevented": false,
+                "bubbleObserved": true,
+                "captureAfterBubble": true
+              }
+            ],
+            "explicitReleases": []
+          },
+          "after-evening-move": null,
+          "after-evening-assert": null,
+          "after-night-move": null,
+          "after-night-assert": null,
+          "after-release": null,
+          "after-release-commit": null
+        },
+        "phaseSteps": {
+          "available": true,
+          "observed": [
+            {
+              "title": "B13-web-01-day-check",
+              "completed": true,
+              "error": false
+            },
+            {
+              "title": "B13-web-02-day-image",
+              "completed": true,
+              "error": true
+            }
+          ],
+          "firstError": "B13-web-02-day-image",
+          "firstUnseen": "B13-web-03-evening-move"
+        },
+        "complete": false
+      },
+      "verdict": "incomplete",
+      "reason": "original browser selection, observation or outcome not verified"
+    },
+    "unit-date-fields": {
+      "verdict": "incomplete",
+      "reason": "bound original structured test evidence absent or unreadable"
+    },
+    "unit-time-arc": {
+      "verdict": "incomplete",
+      "reason": "bound original structured test evidence absent or unreadable"
+    }
+  }
+}
