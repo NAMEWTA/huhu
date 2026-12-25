@@ -25,7 +25,6 @@ import { type CommitGraphSelection } from "@huhu/ui/git-history";
 import { Cloud, FileText, GitBranch, History, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import {
   CapabilityError,
-  createPlanIntentId,
   host,
   queryKey,
   requestOpenPath,
@@ -35,6 +34,7 @@ import {
   type ModuleProps,
 } from "@huhu/workbench";
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useApprovedUnstage } from "./approved-unstage.js";
 import { VaultCommitGraph } from "./VaultCommitGraph.js";
 import { VersioningLoading } from "./VersioningLoading.js";
 import { ConflictView } from "./conflicts/ConflictView.js";
@@ -270,7 +270,7 @@ function VersioningView({ onNavigate, section, onSection, active }: ModuleProps)
                   onNavigate={onNavigate}
                 />
               ) : key === "git" ? (
-                <GitPage writable={writable} location={current} select={select} />
+                <GitPage writable={writable} viewActive={active !== false} location={current} select={select} />
               ) : (
                 <div className="version-body">
                   <main className="version-main">
@@ -295,29 +295,6 @@ function VersioningView({ onNavigate, section, onSection, active }: ModuleProps)
   );
 }
 
-// Retain the original durable operation while this Engine session knows the approval.
-const approvedUnstageIntents = new WeakMap<ReturnType<typeof useEngine>, Map<string, string>>();
-function unstageIntent(engine: ReturnType<typeof useEngine>, approval: unknown) {
-  let intents = approvedUnstageIntents.get(engine);
-  if (!intents) approvedUnstageIntents.set(engine, (intents = new Map()));
-  const identity = JSON.stringify(approval);
-  const intentKey = intents.get(identity) ?? createPlanIntentId();
-  intents.set(identity, intentKey);
-  return {
-    intentKey,
-    forget: () => {
-      if (intents.get(identity) === intentKey) intents.delete(identity);
-    },
-  };
-}
-function unstageUnknown(error: unknown) {
-  return (
-    !(error instanceof CapabilityError) ||
-    error.details?.outcome === "unknown" ||
-    ["INTERNAL", "ENGINE_CLOSING", "TIMEOUT", "WRITE_PARTIAL", "UNAUTHENTICATED"].includes(error.code)
-  );
-}
-
 function useAct() {
   const engine = useEngine();
   const qc = useQueryClient();
@@ -333,9 +310,6 @@ function useAct() {
       key?: string;
       success?: string;
       refresh?: () => Promise<unknown>;
-      intentKey?: string;
-      onAccepted?: () => void;
-      onFailure?: (error: unknown) => void;
     },
   ): Promise<T | null> => {
     if (inFlight.current) return null;
@@ -344,22 +318,14 @@ function useAct() {
     setPending(key);
     setError(null);
     try {
-      const r = await engine.call<T>(cap, input, {
-        write: true,
-        ...(options?.intentKey && { intentKey: options.intentKey }),
-      });
-      options?.onAccepted?.();
+      const r = await engine.call<T>(cap, input, { write: true });
       await (options?.refresh ?? refresh)();
       if (cap === "history.checkpoint" && r === null) setError("未能保存当前版本，请重新读取文件后再试。");
       else if (options?.success) feedback(options.success);
       return r;
     } catch (e) {
-      options?.onFailure?.(e);
-      if (cap === "git.unstage.approved" && unstageUnknown(e)) {
-        setError("取消暂存的回执尚未核验，请刷新并回查原操作。");
-        await (options?.refresh ?? refresh)().catch(() => {});
-      } else if (e instanceof CapabilityError && e.code === "VERSION_CONFLICT") {
-        setError(cap === "git.unstage.approved" ? e.message : t.conflict);
+      if (e instanceof CapabilityError && e.code === "VERSION_CONFLICT") {
+        setError(t.conflict);
         await (options?.refresh ?? refresh)();
       } else setError(e instanceof Error ? e.message : String(e));
       return null;
@@ -818,10 +784,12 @@ function stagedIdentity(status: GitStatus) {
 
 function GitPage({
   writable,
+  viewActive,
   location,
   select,
 }: {
   writable: boolean;
+  viewActive: boolean;
   location: VersionLocation;
   select(update: Partial<VersionLocation>): void;
 }) {
@@ -879,7 +847,9 @@ function GitPage({
   );
   const stagedPreviewMatches =
     !verifiedStaged || JSON.stringify(diff.data?.workbenchRepository) === JSON.stringify(verifiedStaged);
-  const blocked = !writable || pending !== null || checking;
+  const active = useCrossfadePaneActive() && viewActive;
+  const unstage = useApprovedUnstage(engine, active, refreshGit);
+  const blocked = !active || !writable || pending !== null || checking || unstage.blocked;
   const stale =
     confirmation &&
     (!status.data?.workbenchRepository ||
@@ -887,11 +857,12 @@ function GitPage({
       stagedIdentity(status.data) !== stagedIdentity(confirmation.status));
 
   async function commit() {
-    if (blocked || !confirmation || stale) return;
+    if (blocked || unstage.isBlocked() || !confirmation || stale) return;
     setChecking(true);
     try {
       const latest = await status.refetch();
       if (
+        unstage.isBlocked() ||
         latest.isError ||
         !latest.data?.workbenchRepository ||
         stagedIdentity(latest.data) !== stagedIdentity(confirmation.status)
@@ -916,7 +887,6 @@ function GitPage({
     select({ git });
   }
 
-  const indexAction = area === "staged" ? "git.unstage.approved" : "git.stage";
   const unstageAvailable = area !== "staged" || !!verifiedStaged?.index;
   const indexLabel = area === "staged" ? t.git.unstage : t.git.stage;
   const countId = useId();
@@ -935,7 +905,7 @@ function GitPage({
   }
 
   async function moveIndex(chosen: GitFile[], key: string) {
-    if (blocked || !chosen.length || !unstageAvailable) return;
+    if (blocked || unstage.isBlocked() || !chosen.length || !unstageAvailable) return;
     const affected = new Set(chosen.map((file) => file.path));
     const paths = [
       ...new Set(
@@ -944,27 +914,29 @@ function GitPage({
         ),
       ),
     ];
+    if (area === "staged") {
+      if (!verifiedStaged) return;
+      clearError();
+      setTransition(null);
+      await unstage.submit({ paths: [...paths].sort(), expected: verifiedStaged }, chosen.length, key);
+      return;
+    }
     setTransition({
       area,
       confirmed: false,
       rows: shown.flatMap((file, index) => (affected.has(file.path) ? [{ file, index }] : [])),
     });
-    const input = verifiedStaged ? { paths: [...paths].sort(), expected: verifiedStaged } : { paths };
-    const intent = verifiedStaged ? unstageIntent(engine, input) : null;
-    const receipt = await act(indexAction, input, {
-      key,
-      success: `已${indexLabel} ${chosen.length} 个文件`,
-      refresh: refreshGit,
-      ...(intent && {
-        intentKey: intent.intentKey,
-        onAccepted: intent.forget,
-        onFailure: (error: unknown) => {
-          if (!unstageUnknown(error)) intent.forget();
-        },
-      }),
-    });
+    const receipt = await act(
+      "git.stage",
+      { paths },
+      {
+        key,
+        success: `已${indexLabel} ${chosen.length} 个文件`,
+        refresh: refreshGit,
+      },
+    );
     const currentFiles = qc.getQueryData<GitStatus>(queryKey(engine.vaultId, "git.status"))?.files;
-    const remaining = new Set(currentFiles?.filter(area === "staged" ? isStaged : hasChanges).map((file) => file.path));
+    const remaining = new Set(currentFiles?.filter(hasChanges).map((file) => file.path));
     setTransition((current) =>
       receipt && current && currentFiles
         ? { ...current, confirmed: true, rows: current.rows.filter(({ file }) => !remaining.has(file.path)) }
@@ -978,7 +950,7 @@ function GitPage({
       <Button
         controlSize="compact"
         disabled={blocked || !unstageAvailable}
-        loading={pending === key}
+        loading={pending === key || (unstage.value.phase === "sending" && unstage.value.key === key)}
         onClick={() => void moveIndex([file], key)}
       >
         {indexLabel}
@@ -995,24 +967,78 @@ function GitPage({
     }
   }
 
+  const value = unstage.value;
+  const receiptNotice =
+    active && value.phase !== "idle" ? (
+      <section role="status" className="version-note version-unstage-receipt" data-testid="git-unstage-receipt">
+        {value.phase === "sending"
+          ? "正在取消暂存…"
+          : value.phase === "review" || value.phase === "checking"
+            ? value.reason === "accepted"
+              ? "原取消暂存已受理，回执未完成；请回查原操作。"
+              : value.reason === "unavailable"
+                ? "暂时无法读取原取消暂存回执，不能确定是否执行；请回查原操作。"
+                : "取消暂存回执尚未核验，请回查原操作。"
+            : value.phase === "completed"
+              ? "已取消暂存 " + value.target.count + " 个文件"
+              : value.phase === "not-accepted"
+                ? "原取消暂存未受理，刷新状态后可重新确认。"
+                : "原取消暂存已失败，刷新状态后请重新确认。"}
+        {value.phase === "review" || value.phase === "checking" ? (
+          <Button
+            controlSize="compact"
+            disabled={value.phase === "checking"}
+            loading={value.phase === "checking"}
+            data-testid="git-unstage-recheck"
+            onClick={() => void unstage.check()}
+          >
+            回查原取消暂存
+          </Button>
+        ) : "needsRefresh" in value && value.needsRefresh ? (
+          <>
+            {value.refreshFailed ? "；刷新状态失败，请重新读取。" : "；正在刷新 Git 状态。"}
+            <Button
+              controlSize="compact"
+              disabled={value.refreshing}
+              loading={value.refreshing}
+              data-testid="git-unstage-refresh"
+              onClick={() => void unstage.refresh()}
+            >
+              重新读取状态
+            </Button>
+          </>
+        ) : null}
+      </section>
+    ) : null;
+
   if (status.isError)
     return (
-      <div role="alert">
-        <EmptyState
-          icon={GitBranch}
-          title="无法读取 Git 状态"
-          action={
-            <Button controlSize="compact" onClick={() => void status.refetch()}>
-              重试读取
-            </Button>
-          }
-        />
+      <div className="version-body version-git-body">
+        {receiptNotice}
+        <div role="alert">
+          <EmptyState
+            icon={GitBranch}
+            title="无法读取 Git 状态"
+            action={
+              <Button controlSize="compact" onClick={() => void status.refetch()}>
+                重试读取
+              </Button>
+            }
+          />
+        </div>
       </div>
     );
-  if (!status.data || (graphOpen && vault.isPending)) return <VersioningLoading label="正在读取 Git 状态" />;
+  if (!status.data || (graphOpen && vault.isPending))
+    return (
+      <div className="version-body version-git-body">
+        {receiptNotice}
+        <VersioningLoading label="正在读取 Git 状态" />
+      </div>
+    );
   if (status.data.installed === false) {
     return (
-      <div className="version-body" data-testid="git-missing">
+      <div className="version-body version-git-body" data-testid="git-missing">
+        {receiptNotice}
         <main className="version-main">
           <EmptyState
             icon={GitBranch}
@@ -1025,7 +1051,8 @@ function GitPage({
   }
   if (!status.data.isRepo) {
     return (
-      <div className="version-body" data-testid="git-not-repo">
+      <div className="version-body version-git-body" data-testid="git-not-repo">
+        {receiptNotice}
         <main className="version-main">
           <EmptyState
             icon={GitBranch}
@@ -1036,7 +1063,10 @@ function GitPage({
                 variant="primary"
                 disabled={blocked}
                 loading={pending === "git.init"}
-                onClick={() => void act("git.init", {}, { success: "已初始化 Git 仓库", refresh: refreshGit })}
+                onClick={() => {
+                  if (!unstage.isBlocked())
+                    void act("git.init", {}, { success: "已初始化 Git 仓库", refresh: refreshGit });
+                }}
               >
                 {t.git.init}
               </Button>
@@ -1053,6 +1083,7 @@ function GitPage({
   }
   return (
     <div className="version-body version-git-body" data-testid="git-page">
+      {receiptNotice}
       {graphOpen ? (
         <VaultCommitGraph
           root={vault.data?.root ?? "当前资料库"}
@@ -1159,7 +1190,9 @@ function GitPage({
                 <Button
                   controlSize="compact"
                   disabled={areaFiles.length === 0 || blocked || !unstageAvailable}
-                  loading={pending === "all-index"}
+                  loading={
+                    pending === "all-index" || (unstage.value.phase === "sending" && unstage.value.key === "all-index")
+                  }
                   onClick={() => void moveIndex(areaFiles, "all-index")}
                 >
                   {area === "staged" ? t.git.unstageAll : t.git.stageAll}
