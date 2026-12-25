@@ -2,12 +2,9 @@ import { LedgerCurrency, ledgerDecimalToMinor, type LedgerRecord } from "@huhu/c
 import {
   DialogPresence,
   type DialogPresentation,
-  ActionMenu,
   Banner,
-  IconButton,
   useRetainedValue,
   useWorkbenchFeedback,
-  type MenuAction,
   AnchoredPopover,
   ChoiceSwitch,
   Dialog,
@@ -20,7 +17,7 @@ import { CalendarDateRangeField, type DateRange } from "@huhu/ui/date-controls";
 import { DataTable } from "@huhu/ui/data-table";
 import { Button } from "@huhu/ui/controls";
 import { host, useCapability, useEngine } from "@huhu/workbench";
-import { CircleAlert, ListFilter, MoreHorizontal, Plus, RotateCcw, X } from "lucide-react";
+import { CircleAlert, ListFilter, Plus, RotateCcw, X } from "lucide-react";
 import { Fragment, memo, useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import type { Book } from "../shared/books.js";
@@ -38,6 +35,8 @@ import { useRecordDeletion } from "./record-deletion.js";
 import { LedgerLayout, LedgerNavigationContext } from "./LedgerLayout.js";
 import { LedgerMonth, RecordAmount, ledgerDatePresets, ledgerMonthRange } from "./presentation.js";
 import { FinancialNotes } from "./FinancialNotes.js";
+import { RecordActions } from "./RecordActions.js";
+import { useFinancialRecordRoute } from "./financial-record-route.js";
 import { ImportWizard } from "./ImportWizard.js";
 import { ReconciliationDialog, type ReconciliationTarget } from "./ReconciliationDialog.js";
 import { RecordFilterPicker } from "./RecordFilterPicker.js";
@@ -72,38 +71,6 @@ function resolveRecordAmounts(min: string, max: string, currency: RecordFilters[
 
 const pageSize = 25;
 const typeOptions = RecordKind.options.map((id) => ({ id, label: recordKinds[id] }));
-
-function RecordActions({
-  row,
-  locked,
-  edit,
-  items,
-}: {
-  row: RecordView;
-  locked: boolean;
-  edit(): void;
-  items: MenuAction[];
-}) {
-  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
-  const [open, setOpen] = useState(false);
-  const label = `${row.title}的更多操作`;
-  return (
-    <div className="ledger-record-actions">
-      <Button disabled={locked} variant="ghost" controlSize="compact" aria-label={`编辑 ${row.title}`} onClick={edit}>
-        编辑
-      </Button>
-      <IconButton
-        ref={setAnchor}
-        icon={MoreHorizontal}
-        label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      />
-      <ActionMenu anchor={anchor} align="end" label={label} open={open} onOpenChange={setOpen} items={items} />
-    </div>
-  );
-}
 
 export type RecordFilterDraft = {
   bookId: string;
@@ -229,7 +196,7 @@ const RecordsList = memo(function RecordsList({
   const updating = records.isPending && lastRows?.scope === rowScope;
   const data = records.data ?? (updating ? lastRows?.data : undefined);
   const [attachment, setAttachment] = useState<string>();
-  const [financialRecord, setFinancialRecord] = useState<RecordView>();
+  const [financialRecord, setFinancialRecord] = useFinancialRecordRoute(book, readOnly);
   const { owner: deletion, pending, reviewPhase, review } = useRecordDeletion();
   const pendingDelete = pending?.vaultId === vaultId && pending.bookId === book.id ? pending : undefined;
   const [importOpen, setImportOpen] = useState(false);
