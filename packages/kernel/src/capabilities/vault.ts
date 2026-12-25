@@ -34,6 +34,7 @@ import { createSearchPathSyntaxMemo } from "../search-path-syntax.js";
 import type { CapabilityRegistry, CapabilityContext } from "./define.js";
 import { readSkillBundle } from "@huhu/vault/bundled-skills";
 import { durableExternal, registerKernelCapability } from "./system.js";
+import { AgentsOwnedFiles } from "./agents-owned-files.js";
 
 const MAX_READ_BYTES = 10 * 1024 * 1024;
 
@@ -158,6 +159,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
     )
       throw errors.permissionDenied("工作台文件用途");
   };
+  const agentsOwned = new AgentsOwnedFiles(vault);
   const filesPathPermission = (c: CapabilityContext) => {
     const current = c.currentKnowledge?.();
     return (relative: string) => {
@@ -167,6 +169,12 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       if (agents && c.caller !== "desktop" && (c.knowledge?.active || current?.active)) return false;
       return (c.knowledge?.allowPath(relative) ?? true) && (!agents || (current?.allowPath(relative) ?? true));
     };
+  };
+  const assertAgentsOwner = (c: CapabilityContext, relative: string) => {
+    assertFilesWorkbench(c);
+    if (c.caller !== "desktop" || c.subject !== "desktop" || !filesPathPermission(c)(relative))
+      throw errors.permissionDenied("本机技能文本编辑");
+    vault.assertWritable();
   };
   let indexGeneration = randomUUID();
   let activeReindex: string | undefined;
@@ -338,8 +346,96 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
         const origin = workbenchAgentsOrigin(file.path, installedDirectories());
         assertFilesWorkbench(c);
         if (!filesPathPermission(c)(i.path)) throw errors.permissionDenied("工作台技能文件");
-        return { ...file, origin, readOnly: true as const };
+        // A readable but unknown or installed file never becomes writable.
+        // A Web reader is never the local creation owner.
+        const created =
+          c.caller === "desktop" && c.subject === "desktop" && origin === "unmanaged" && agentsOwned.isOwned(file.path);
+        return { ...file, origin: created ? ("created-local" as const) : origin, readOnly: !created || vault.readOnly };
       },
+    }),
+    registerKernelCapability(registry, {
+      name: "vault.agents.createText",
+      plugin: "kernel",
+      scope: "write",
+      exposable: false,
+      defaultExposed: false,
+      input: z.strictObject({ path: z.string().min(1).max(1000) }),
+      output: z.strictObject({ path: z.string(), version: z.string() }),
+      handler: (c, i) => {
+        const authorize = () => {
+          assertAgentsOwner(c, i.path);
+          if (workbenchAgentsOrigin(i.path, installedDirectories()) !== "unmanaged")
+            throw errors.permissionDenied("当前技能来源不可写");
+        };
+        return agentsOwned.create(i.path, authorize);
+      },
+    }),
+    registerKernelCapability(registry, {
+      name: "vault.agents.saveText",
+      plugin: "kernel",
+      scope: "write",
+      exposable: false,
+      defaultExposed: false,
+      input: z.strictObject({
+        path: z.string().min(1).max(1000),
+        text: z.string().max(4 * 1024 * 1024),
+        expectedVersion: z.string().min(1),
+        writeId: z.string().optional(),
+      }),
+      output: z.strictObject({ version: z.string() }),
+      handler: (c, i) => {
+        const authorize = () => {
+          assertAgentsOwner(c, i.path);
+          if (workbenchAgentsOrigin(i.path, installedDirectories()) !== "unmanaged")
+            throw errors.permissionDenied("当前技能来源不可写");
+        };
+        return agentsOwned.save(i.path, i.text, i.expectedVersion, authorize);
+      },
+    }),
+    registerKernelCapability(registry, {
+      name: "vault.agents.draft.get",
+      plugin: "kernel",
+      scope: "read",
+      exposable: false,
+      defaultExposed: false,
+      input: z.strictObject({ path: z.string().min(1).max(1000), withVersion: z.boolean().optional() }),
+      output: z
+        .strictObject({
+          text: z.string(),
+          baseVersion: z.string(),
+          savedAt: z.iso.datetime(),
+          outcome: z.literal("unknown").optional(),
+          version: z.string(),
+        })
+        .nullable(),
+      handler: (c, i) => agentsOwned.getDraft(i.path, () => assertAgentsOwner(c, i.path)),
+    }),
+    registerKernelCapability(registry, {
+      name: "vault.agents.draft.save",
+      plugin: "kernel",
+      scope: "write",
+      exposable: false,
+      defaultExposed: false,
+      input: z.strictObject({
+        path: z.string().min(1).max(1000),
+        text: z.string().max(4 * 1024 * 1024),
+        baseVersion: z.string(),
+        expectedDraftVersion: z.string().nullable().optional(),
+        outcome: z.literal("unknown").optional(),
+        withVersion: z.boolean().optional(),
+      }),
+      output: z.strictObject({ ok: z.literal(true), version: z.string() }),
+      handler: (c, i) => agentsOwned.saveDraft(i.path, i, () => assertAgentsOwner(c, i.path)),
+    }),
+    registerKernelCapability(registry, {
+      name: "vault.agents.draft.discard",
+      plugin: "kernel",
+      scope: "write",
+      exposable: false,
+      defaultExposed: false,
+      input: z.strictObject({ path: z.string().min(1).max(1000), expectedVersion: z.string().min(1) }),
+      output: z.strictObject({ ok: z.literal(true) }),
+      handler: (c, i) => agentsOwned.discardDraft(i.path, i.expectedVersion, () => assertAgentsOwner(c, i.path)),
     }),
     registerKernelCapability(registry, {
       name: "vault.readRange",

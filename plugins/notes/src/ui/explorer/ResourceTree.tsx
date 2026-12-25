@@ -1,5 +1,5 @@
 import { DisplayRulePreferences, noteNamePrefix, type VaultIndexSnapshot } from "@huhu/contracts";
-import { copyText, useWorkbenchFeedback } from "@huhu/ui";
+import { copyText, Dialog, useWorkbenchFeedback } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import {
   host,
@@ -377,6 +377,84 @@ export function ResourceTree(p: ResourceTreeProps) {
     [deps, feedback],
   );
 
+  // An explicit desktop-only creation in a currently listed protected-tree
+  // directory. Arbitrary existing files never gain an editing entitlement.
+  const [newSkill, setNewSkill] = useState<{ folder: string; name: string; engine: typeof engine } | null>(null);
+  const [newSkillError, setNewSkillError] = useState<string | null>(null);
+  const [creatingSkill, setCreatingSkill] = useState(false);
+  const creationBusy = useRef(false);
+  useEffect(() => {
+    setNewSkill(null);
+    setCreatingSkill(false);
+    setNewSkillError(null);
+  }, [engine]);
+  const folder = p.selectedFolder?.replace(/\/+$/, "");
+  const folderParent = folder?.includes("/") ? folder.slice(0, folder.lastIndexOf("/")) : "";
+  const knownFolder =
+    folder &&
+    loaded.get(folderParent)?.entries.some((entry) => entry.path === folder && entry.agentsAccess === "directory");
+  const personalFolder =
+    folder &&
+    (folder === ".agents" ||
+      (folder.startsWith(".agents/") && folder.split("/")[1]?.normalize("NFKC").toLowerCase() !== "skills"));
+  const offerCreate =
+    !!knownFolder &&
+    !!personalFolder &&
+    engine.endpoint.host.kind === "desktop" &&
+    writeAllowedRef.current &&
+    !!p.onOpenAgentsFile;
+  const submitSkill = async () => {
+    const draft = newSkill;
+    const life = pathLifetime.current;
+    if (!draft || draft.engine !== engine || !life || creationBusy.current || !offerCreate || folder !== draft.folder)
+      return;
+    const name = draft.name.trim();
+    if (!name || /[\\/]/.test(name)) {
+      setNewSkillError("请输入一个文件名，例如 SKILL.md");
+      return;
+    }
+    const path = `${draft.folder}/${name}`;
+    creationBusy.current = true;
+    setCreatingSkill(true);
+    setNewSkillError(null);
+    let committed = false;
+    try {
+      const created = await engine.call<{ path: string; version: string }>(
+        "vault.agents.createText",
+        { path },
+        { write: true },
+      );
+      if (pathLifetime.current !== life) return;
+      committed = created.path === path;
+      if (!committed) throw new Error("创建回执与请求不匹配");
+      setNewSkill(null);
+      setToken((token) => token + 1);
+      const listed = await deps.list(draft.folder);
+      if (pathLifetime.current !== life || created.path !== path) return;
+      const entry = listed.entries.find((entry) => entry.path === path);
+      if (
+        entry?.protected === "agents" &&
+        entry.agentsAccess === "text" &&
+        !entry.linkOutside &&
+        !entry.linkCycle &&
+        cb.current.selectedFolder?.replace(/\/+$/, "") === draft.folder &&
+        (showRef.current || !hiddenRef.current(path, "file")) &&
+        (!cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(path))
+      ) {
+        cb.current.onOpenAgentsFile?.(path);
+      }
+      feedback("本机个人技能文本已创建。", "success");
+    } catch (error) {
+      if (pathLifetime.current === life) {
+        if (committed) feedback("文件已创建；暂不能自动打开，请刷新该目录。", "error");
+        else setNewSkillError(error instanceof Error ? error.message : String(error));
+      }
+    } finally {
+      creationBusy.current = false;
+      if (pathLifetime.current === life) setCreatingSkill(false);
+    }
+  };
+
   const menuItems = useCallback((path: string, kind: "file" | "folder") => {
     const isNote = kind === "file" && /\.md$/i.test(path);
     const act = (a: "move" | "favorite" | "version") => () => cb.current.onMenuAction(a, path, kind);
@@ -409,6 +487,59 @@ export function ResourceTree(p: ResourceTreeProps) {
           </Button>
         </div>
       )}
+      {offerCreate && folder && (
+        <div className="notes-resource-actions">
+          <Button
+            variant="ghost"
+            controlSize="micro"
+            data-testid="agents-create-text"
+            onClick={() => {
+              setNewSkillError(null);
+              setNewSkill({ folder, name: "SKILL.md", engine });
+            }}
+          >
+            新建个人技能文本
+          </Button>
+        </div>
+      )}
+      <Dialog
+        open={!!newSkill && newSkill.engine === engine}
+        title="新建个人技能文本"
+        onClose={() => {
+          if (!creatingSkill) setNewSkill(null);
+        }}
+        actions={
+          <>
+            <Button disabled={creatingSkill} onClick={() => setNewSkill(null)}>
+              取消
+            </Button>
+            <Button
+              variant="primary"
+              disabled={creatingSkill || !offerCreate || newSkill?.folder !== folder}
+              onClick={() => void submitSkill()}
+            >
+              创建
+            </Button>
+          </>
+        }
+      >
+        {newSkill && (
+          <>
+            <p>仅在当前目录新建；已有文件和随包技能不会被覆盖。</p>
+            <p>{newSkill.folder}</p>
+            <label>
+              文件名
+              <input
+                aria-label="文件名"
+                value={newSkill.name}
+                disabled={creatingSkill}
+                onChange={(event) => setNewSkill({ ...newSkill, name: event.target.value })}
+              />
+            </label>
+            {newSkillError && <p role="alert">{newSkillError}</p>}
+          </>
+        )}
+      </Dialog>
       {ruleLines.length > 0 && (
         <div className="notes-resource-actions">
           <Button

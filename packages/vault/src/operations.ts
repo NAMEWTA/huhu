@@ -64,6 +64,7 @@ interface OperationHooks {
   afterPublish?: (index: number) => void;
   afterStep?: (index: number) => void;
   retainCommitProof?: true;
+  exclusiveCreateMove?: true;
 }
 
 export type OpState = "prepared" | "committed" | "rolled_back" | "needs_attention";
@@ -313,6 +314,27 @@ export class OperationLog {
     return existsSync(this.logPath(opId)) ? (JSON.parse(readFileSync(this.logPath(opId), "utf8")) as OpRecord) : null;
   }
 
+  /** A retained committed write proves this exact current file entity, not
+   * merely its path or bytes. Later ordinary in-place edits keep the identity.
+   * An optional version binds an engine-owned pointer to its committed bytes. */
+  ownsCommittedWrite(opId: string, kind: string, relative: string, version?: string): boolean {
+    const op = this.load(opId);
+    if (op?.state !== "committed" || op.opId !== opId || !op.retainCommitProof || op.kind !== kind) return false;
+    const matching = op.steps.filter((step) => step.path === relative);
+    if (matching.length !== 1) return false;
+    const step = matching[0]!;
+    if (
+      step.action !== "write" ||
+      !step.done ||
+      step.undone ||
+      (version !== undefined && step.afterVersion !== version)
+    )
+      return false;
+    const absolute = this.files.abs(relative);
+    const info = lstatSync(absolute, { bigint: true, throwIfNoEntry: false });
+    return !!info?.isFile() && info.nlink === 1n && matchesNewIdentity(step, publicationIdentity(info));
+  }
+
   private inspect<T>(op: OpRecord, run: (journal: Journal) => T): T {
     const file = this.logPath(op.opId);
     return this.files.synchronousOperation(
@@ -491,6 +513,7 @@ export class OperationLog {
               s.bytes,
               {
                 expectedVersion: rec.beforeVersion,
+                ...(created(rec) && hooks.exclusiveCreateMove && { exclusiveCreateMove: true as const }),
                 ...(hooks.beforePublish && { beforeCommit: () => hooks.beforePublish?.(i) }),
               },
               {
