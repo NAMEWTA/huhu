@@ -10,6 +10,13 @@ const photo = "B10-合成图.svg";
 const script = "B10-只定位.cmd";
 const note = "B10-原文.md";
 const zip = "B10-空归档.zip";
+const tar = "B10-空归档.tar";
+const second = "B10-另一张.svg";
+const pendingNote = "B10-在途原文.md";
+const secondGraphic =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480"><rect width="640" height="480" fill="#724650"/></svg>';
+const pendingNoteText = "# B10 在途原文\n\n![第一张](/" + photo + ")\n\n![第二张](/" + second + ")\n";
+const tarBytes = Buffer.alloc(1024);
 const noteText =
   "# B10 原文\n\n" +
   Array.from({ length: 48 }, (_, i) => "保留原文位置 " + i + "。").join("\n\n") +
@@ -25,6 +32,9 @@ function prepare(vault: string) {
   writeFileSync(path.join(vault, script), scriptText, { flag: "wx" });
   writeFileSync(path.join(vault, note), noteText, { flag: "wx" });
   writeFileSync(path.join(vault, zip), zipBytes, { flag: "wx" });
+  writeFileSync(path.join(vault, tar), tarBytes, { flag: "wx" });
+  writeFileSync(path.join(vault, second), secondGraphic, { flag: "wx" });
+  writeFileSync(path.join(vault, pendingNote), pendingNoteText, { flag: "wx" });
 }
 async function enter(page: Page) {
   await engineReady(page);
@@ -152,9 +162,10 @@ test("B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用�
       shell.showItemInFolder = (target) => {
         events.push("reveal:" + target.split(/[\\/]/).at(-1));
       };
+      let nativeAttempts = 0;
       shell.openPath = async (target) => {
         events.push("open:" + target.split(/[\\/]/).at(-1));
-        return "B10 fixture does not open external applications";
+        return ++nativeAttempts === 1 ? "B10 fixture refuses first external open" : "";
       };
     });
     await treeItem(desktop.page, script).click();
@@ -177,12 +188,29 @@ test("B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用�
     await treeItem(desktop.page, zip).click();
     const archive = desktop.page.getByTestId("file-unknown");
     await expect(archive.getByRole("button", { name: "用系统应用打开", exact: true })).toHaveCount(1);
-    await archive.getByRole("button", { name: "用系统应用打开", exact: true }).click();
+    const archiveAction = archive.getByRole("button", { name: "用系统应用打开", exact: true });
+    await archiveAction.focus();
+    await expect(archiveAction).toBeFocused();
+    await archiveAction.press("Enter");
     await expect
       .poll(() =>
         desktop.app.evaluate(() => (globalThis as typeof globalThis & { __b10HostActions: string[] }).__b10HostActions),
       )
       .toEqual(["reveal:" + script, "open:" + zip]);
+    await expect(desktop.page.getByText("无法打开", { exact: true })).toBeVisible();
+    await archiveAction.press("Enter");
+    await expect(desktop.page.getByText("已交给系统应用打开", { exact: true })).toBeVisible();
+    await treeItem(desktop.page, tar).click();
+    const tarCenter = desktop.page.getByTestId("file-unknown");
+    const tarReveal = tarCenter.getByRole("button", { name: "在系统文件管理器中显示", exact: true });
+    await expect(tarReveal).toHaveCount(1);
+    await tarReveal.focus();
+    await tarReveal.press("Enter");
+    await expect
+      .poll(() =>
+        desktop.app.evaluate(() => (globalThis as typeof globalThis & { __b10HostActions: string[] }).__b10HostActions),
+      )
+      .toEqual(["reveal:" + script, "open:" + zip, "open:" + zip, "reveal:" + tar]);
     const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "B10 静态图片夹具");
     const browser = await chromium.launch();
     try {
@@ -196,6 +224,37 @@ test("B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用�
       await expect(empty).toBeVisible();
       await expect(empty.getByRole("button", { name: "复制相对路径", exact: true })).toBeVisible();
       await expect(web.getByTestId("file-open-external")).toHaveCount(0);
+      await web.evaluate(() => {
+        const writes: string[] = [];
+        Object.assign(window, { __b10RelativeWrites: writes });
+        Object.defineProperty(navigator, "clipboard", {
+          configurable: true,
+          value: {
+            writeText: async (value: string) => {
+              writes.push(value);
+            },
+            write: async (items: ClipboardItem[]) => {
+              writes.push(await (await items[0]!.getType("text/plain")).text());
+            },
+          },
+        });
+      });
+      for (const file of [script, zip, tar]) {
+        await treeItem(web, file).click();
+        const copy = web.getByTestId("file-unknown").getByRole("button", { name: "复制相对路径", exact: true });
+        await expect(copy).toHaveCount(1);
+        await expect(web.getByTestId("file-open-external")).toHaveCount(0);
+        await copy.focus();
+        await copy.press("Enter");
+        await expect
+          .poll(() =>
+            web.evaluate(() => (window as unknown as { __b10RelativeWrites: string[] }).__b10RelativeWrites.length),
+          )
+          .toBe([script, zip, tar].indexOf(file) + 1);
+      }
+      expect(
+        await web.evaluate(() => (window as unknown as { __b10RelativeWrites: string[] }).__b10RelativeWrites),
+      ).toEqual([script, zip, tar]);
     } finally {
       await browser.close();
     }
@@ -203,6 +262,95 @@ test("B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用�
     expect(readFileSync(path.join(desktop.vault, script), "utf8")).toBe(scriptText);
     expect(readFileSync(path.join(desktop.vault, note), "utf8")).toBe(noteText);
     expect(readFileSync(path.join(desktop.vault, zip))).toEqual(zipBytes);
+    expect(readFileSync(path.join(desktop.vault, tar))).toEqual(tarBytes);
+  } finally {
+    await desktop.close();
+  }
+});
+
+async function delayedNativeDocumentViewer(page: Page) {
+  await treeItem(page, pendingNote).click();
+  const rich = page.getByTestId("note-document").getByTestId("markdown-editor").locator(".ProseMirror");
+  const imgs = rich.getByTestId("image-slot").locator("img");
+  await expect(imgs).toHaveCount(2);
+  await expect.poll(() => imgs.nth(0).evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1200);
+  await expect.poll(() => imgs.nth(1).evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(640);
+  const tabCount = await page.getByTestId("document-tabs").getByRole("tab").count();
+  let waiting = 0,
+    delivered = 0,
+    release = () => {};
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const match = "**/api/v1/call";
+  const route = async (r: import("@playwright/test").Route) => {
+    const data = r.request().postDataJSON() as { capability?: string; input?: { path?: string } } | null;
+    if (data?.capability !== "vault.readBinary" || data.input?.path !== photo) return r.continue();
+    if (waiting) return r.continue();
+    const response = await r.fetch();
+    waiting++;
+    await hold;
+    await r.fulfill({ response });
+    delivered++;
+  };
+  await page.route(match, route);
+  const openImage = async (index: number, name: string) => {
+    await imgs.nth(index).click({ button: "right" });
+    const open = page
+      .getByRole("menu", { name: "资源操作：" + name })
+      .getByRole("menuitem", { name: "打开", exact: true });
+    await open.focus();
+    await open.press("Enter");
+  };
+  const dialog = page.getByTestId("notes-image-viewer");
+  try {
+    await openImage(0, photo);
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => waiting).toBe(1);
+    await expect(dialog.getByTestId("notes-image-surface").getByRole("status")).toContainText("正在读取");
+    await page.keyboard.press("Escape");
+    await expect(dialog).not.toBeVisible();
+    await expect(rich).toBeFocused();
+    await openImage(1, second);
+    await expect(dialog).toBeVisible();
+    await expect
+      .poll(() => dialog.getByTestId("file-image").evaluate((el: HTMLImageElement) => el.naturalWidth))
+      .toBe(640);
+    release();
+    await expect.poll(() => delivered).toBe(1);
+    await expect(dialog.getByTestId("file-image")).toHaveAttribute("alt", second);
+    await expect(page.locator("dialog[open]")).toHaveCount(1);
+    await expect(page.getByTestId("document-tabs").getByRole("tab")).toHaveCount(tabCount);
+    const close = dialog.getByRole("button", { name: "关闭", exact: true });
+    await close.focus();
+    await close.press("Enter");
+    await expect(dialog).not.toBeVisible();
+    await expect(rich).toBeFocused();
+  } finally {
+    release();
+    await page.unroute(match, route);
+  }
+}
+
+test("B10 原文图片在途读取后关闭并换图：真实桌面与独立 Web 保持原编辑位置", async () => {
+  test.setTimeout(150_000);
+  const desktop = await openApp({}, withPluginChoices({ notes: true }, prepare));
+  try {
+    await enter(desktop.page);
+    await delayedNativeDocumentViewer(desktop.page);
+    const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "B10 普通在途图");
+    const browser = await chromium.launch();
+    try {
+      const web = await browser.newPage({ viewport: { width: 1280, height: 850 }, reducedMotion: "reduce" });
+      await connectWebWorkbench(web, access.link);
+      await enter(web);
+      await delayedNativeDocumentViewer(web);
+    } finally {
+      await browser.close();
+    }
+    expect(readFileSync(path.join(desktop.vault, pendingNote), "utf8")).toBe(pendingNoteText);
+    expect(readFileSync(path.join(desktop.vault, photo), "utf8")).toBe(graphic);
+    expect(readFileSync(path.join(desktop.vault, second), "utf8")).toBe(secondGraphic);
   } finally {
     await desktop.close();
   }

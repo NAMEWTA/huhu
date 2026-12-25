@@ -108,7 +108,14 @@ export function ImageView({
   mtimeMs: number;
   onOpenFile?: (path: string) => void;
   openIntent?: ImageOpenIntent | null | undefined;
-  overlay?: { origin: HTMLElement | null; isCurrent(): boolean; onDismiss(): void; onCatalog(): void };
+  overlay?: {
+    origin: HTMLElement | null;
+    isCurrent(): boolean;
+    canRead(): boolean;
+    onBeginClose(): boolean;
+    onDismiss(): void;
+    onCatalog(): void;
+  };
   active?: boolean;
 }) {
   const { reduced } = useMotionPolicy();
@@ -132,7 +139,7 @@ export function ImageView({
     mtimeMs,
     active && mode === "detail",
     attempt,
-    overlay?.isCurrent,
+    overlay?.canRead,
   );
   const identity = `${vaultId}\u0000${path}\u0000${size}\u0000${mtimeMs}`;
   const [dimensions, setDimensions] = useState<{ key: string; src: string; width: number; height: number }>();
@@ -212,6 +219,7 @@ export function ImageView({
   const showCatalog = (explicit: boolean) => {
     if (mode !== "detail") return;
     if (overlay) {
+      if (!overlay.onBeginClose()) return;
       overlayAction.current = { kind: explicit ? "catalog" : "dismiss" };
       setMode("idle");
       return;
@@ -401,11 +409,12 @@ export function ImageView({
                 dimensions={
                   dimensions?.key === identity && dimensions.src === src && !decodeFailed ? dimensions : undefined
                 }
-                allowRelated={!overlay || Boolean(src && !decodeFailed)}
+                allowRelated={!overlay || (Boolean(src && !decodeFailed) && overlay.canRead())}
                 onOpenFile={
                   onOpenFile
                     ? (target) => {
                         if (overlay) {
+                          if (!overlay.onBeginClose()) return;
                           overlayAction.current = { kind: "related", path: target };
                           setMode("idle");
                         } else {

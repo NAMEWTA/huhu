@@ -5,9 +5,10 @@ import { announceImageArrival, awaitImageArrival, imageArrivalKey } from "@huhu/
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { URL as FileURL } from "node:url";
-import { act, type ReactNode } from "react";
+import { act, type ReactNode, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ImageView } from "../src/ui/viewers/ImageAndUnknown.js";
+import { recallImage } from "../src/ui/viewers/image-handoff.js";
 
 // Use the repository's desktop renderer without adding a second renderer dependency to Notes.
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
@@ -117,6 +118,7 @@ function view(
   vault = vaultName,
   size = 100,
   request?: { vaultId: string; path: string; serial: number; origin: HTMLElement | null },
+  overlay?: ComponentProps<typeof ImageView>["overlay"],
 ) {
   return (
     <EngineProvider
@@ -140,6 +142,7 @@ function view(
           mtimeMs={7}
           onOpenFile={opened}
           openIntent={request}
+          {...(overlay ? { overlay } : {})}
         />
       </MotionProvider>
     </EngineProvider>
@@ -543,4 +546,83 @@ it("B10 a failed current read can be retried on the same modal, without retainin
   await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("BBBB")));
   expect(readsOf()).toEqual(["shots/a.png", "shots/a.png"]);
   expect(detailPane().open).toBe(true);
+});
+
+it("B10 actual native document viewer drops the previous in-flight image before its replacement renders", async () => {
+  const a = deferred<Response>(),
+    b = deferred<Response>();
+  handlers["vault.readBinary"] = (input) => (input.path === "shots/a.png" ? a.promise : b.promise);
+  let active = "a";
+  const deadClose = vi.fn(),
+    currentClose = vi.fn();
+  const overlay = (who: string, dismiss: () => void) => ({
+    origin: null,
+    isCurrent: () => active === who,
+    canRead: () => active === who,
+    onBeginClose: () => true,
+    onDismiss: dismiss,
+    onCatalog: vi.fn(),
+  });
+  await show(view("shots/a.png", vaultName, 100, undefined, overlay("a", deadClose)));
+  await waitFor(() => expect(readsOf()).toEqual(["shots/a.png"]));
+  active = "b";
+  await act(() => a.resolve(ok({ base64: "OLDD" })));
+  await flush();
+  expect(cover()).toBeNull();
+  expect(recallImage(vaultName, "shots/a.png", 100, 7)).toBeUndefined();
+  await show(view("shots/b.png", vaultName, 100, undefined, overlay("b", currentClose)));
+  await waitFor(() => expect(readsOf()).toEqual(["shots/a.png", "shots/b.png"]));
+  await act(() => b.resolve(ok({ base64: "NEWW" })));
+  await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("NEWW")));
+  expect(document.querySelectorAll("dialog[open]")).toHaveLength(1);
+  expect(deadClose).not.toHaveBeenCalled();
+  expect(currentClose).not.toHaveBeenCalled();
+});
+
+it("B10 native explicit close seals a pending read before normal dismissal and the same image may reopen fresh", async () => {
+  let live = true,
+    reading = true;
+  const pending = deferred<Response>();
+  handlers["vault.readBinary"] = () => (readsOf().length === 1 ? pending.promise : ok({ base64: "NEWW" }));
+  const source = document.createElement("button");
+  document.body.append(source);
+  source.focus();
+  const begin = vi.fn(() => {
+    if (!live || !reading) return false;
+    reading = false;
+    return true;
+  });
+  const dismiss = vi.fn(() => {
+    live = false;
+  });
+  const overlay = {
+    origin: source,
+    isCurrent: () => live,
+    canRead: () => live && reading,
+    onBeginClose: begin,
+    onDismiss: dismiss,
+    onCatalog: vi.fn(),
+  };
+  try {
+    await show(view("shots/a.png", vaultName, 100, undefined, overlay));
+    await waitFor(() => expect(readsOf()).toEqual(["shots/a.png"]));
+    await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
+    expect(begin).toHaveBeenCalledTimes(1);
+    expect(reading).toBe(false);
+    await waitFor(() => expect(dismiss).toHaveBeenCalledTimes(1));
+    expect(document.querySelectorAll("dialog[open]")).toHaveLength(0);
+    expect(document.activeElement).toBe(source);
+    await act(() => pending.resolve(ok({ base64: "LATE" })));
+    await flush();
+    expect(recallImage(vaultName, "shots/a.png", 100, 7)).toBeUndefined();
+    await show(null);
+    live = true;
+    reading = true;
+    await show(view("shots/a.png", vaultName, 100, undefined, overlay));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("NEWW")));
+    expect(readsOf()).toEqual(["shots/a.png", "shots/a.png"]);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  } finally {
+    source.remove();
+  }
 });
