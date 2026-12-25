@@ -568,6 +568,11 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
     await expectDate(nativeField, b13SaveDate + "T19:03");
     const desktopArc = await b13OpenArc(desktop, nativeField);
     await expect(desktopArc.slider).toHaveAttribute("aria-valuetext", "19:03");
+    await b13WaitIdle(desktopArc.card);
+    await testInfo.attach("B13-desktop-19-03-reopen", {
+      body: await desktopArc.card.screenshot({ animations: "allow", scale: "css" }),
+      contentType: "image/png",
+    });
     await desktopArc.calendar.getByRole("button", { name: "完成", exact: true }).click();
     await desktopReminders.getByRole("button", { name: "返回", exact: true }).click();
     expect(await read()).toMatchObject({ revision, policy: { fieldValues: { "trigger.at": { safeValue: instant } } } });
