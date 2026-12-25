@@ -7,7 +7,7 @@ import { commitSelection, graphRefs, type GraphRow } from "./commit-graph-model.
 import { useGitHistoryPages } from "./use-git-history-pages.js";
 import { CommitGraphTable, commitTime, type CommitGraphWorktree } from "./CommitGraphTable.js";
 import { GitFileComparison } from "./GitFileComparison.js";
-import { MasterDetailPane } from "./MasterDetailPane.js";
+import { MasterDetailPane } from "../master-detail.js";
 import { Button, IconButton, SearchBox, Select } from "./ui.js";
 
 export type { CommitGraphWorktree } from "./CommitGraphTable.js";
