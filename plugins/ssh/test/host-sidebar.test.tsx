@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
@@ -353,4 +354,150 @@ test("新建主机关闭后恢复非敏感部分，密码清空且成功保存�
   );
   await open();
   expect(input('[name="name"]').value).toBe("");
+});
+
+// The historical source exceeded the hard 950-LF component cap. This is
+// architecture-only red, not a claim that the original editor behavior failed.
+test("A23 SSH 主机编辑器的连接字段有独立的有界展示所有者", () => {
+  const source = readFileSync(new FileURL("../src/ui/HostEditorDialog.tsx", import.meta.url), "utf8");
+  expect(source.split("\n").length - 1).toBeLessThanOrEqual(950);
+  const owner = readFileSync(new FileURL("../src/ui/HostEditorConnectionFields.tsx", import.meta.url), "utf8");
+  expect(owner.split("\n").length - 1).toBeLessThanOrEqual(450);
+  for (const component of ["HostEndpointFields", "HostRouteFields", "HostAdvancedFields"]) {
+    expect(source.match(new RegExp(`<${component}\\b`, "g"))).toHaveLength(1);
+  }
+  expect(owner).not.toMatch(/\b(?:useState|useEffect|useLayoutEffect|useEngine|useCapability)\s*\(/);
+});
+
+test("主机连接字段在输入法、取消重开及保存错误后保持原焦点与完整普通配置", async () => {
+  fake.data.set("ssh.hosts.list", [gateway]);
+  fake.data.set("ssh.hosts.directory", {
+    version: "v1", sort: "manual", groups: [{ groupId: "lab", parentId: null, name: "合成分组" }],
+    hosts: [{ hostId: gateway.id, groupId: null, pinned: false, host: gateway.host, name: gateway.name,
+      port: gateway.port, user: gateway.user, tags: gateway.tags }],
+  });
+  fake.call.mockResolvedValue({ hostId: "saved" });
+  await act(() => root.render(<SshModule />));
+  const trigger = () => container.querySelector<HTMLButtonElement>('[aria-label="新建主机"]')!;
+  const dialog = () => container.querySelector<HTMLDialogElement>('dialog[open][data-testid="ssh-host-dialog"]')!;
+  const input = (name: string) => dialog().querySelector<HTMLInputElement>(`[name="${name}"]`)!;
+  const radio = (label: string) => [...dialog().querySelectorAll("label")]
+    .find((node) => node.textContent?.trim() === label)?.querySelector<HTMLInputElement>('input[type="radio"]')!;
+  const fieldSelect = (label: string) => {
+    const id = [...dialog().querySelectorAll("label")].find((node) => node.textContent?.trim() === label)?.htmlFor;
+    const select = [...dialog().querySelectorAll("select")].find((node) => node.id === id);
+    expect(select).toBeDefined();
+    return select!;
+  };
+  const fill = (name: string, value: string) => act(() => {
+    const field = input(name);
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const select = (field: HTMLSelectElement, value: string) => act(() => {
+    field.value = value;
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const open = async () => {
+    await act(() => { trigger().focus(); trigger().click(); });
+    expect(dialog()).not.toBeNull();
+    expect(document.activeElement).toBe(input("name"));
+  };
+  const openAdvanced = async () => {
+    const disclosure = [...dialog().querySelectorAll("button")].find((node) => node.textContent?.trim() === "高级")!;
+    expect(disclosure).toBeDefined();
+    if (disclosure.getAttribute("aria-expanded") === "false") await act(() => disclosure.click());
+    expect(disclosure.getAttribute("aria-expanded")).toBe("true");
+  };
+  const close = async () => {
+    const current = dialog();
+    await act(() => current.dispatchEvent(new Event("cancel", { cancelable: true })));
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    expect(document.activeElement).toBe(trigger());
+  };
+
+  await open();
+  const firstName = input("name");
+  await act(() => firstName.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })));
+  await fill("name", "合成主机");
+  const imeEscape = new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true });
+  await act(() => firstName.dispatchEvent(imeEscape));
+  expect(imeEscape.defaultPrevented).toBe(true);
+  expect(dialog()).not.toBeNull();
+  expect(document.activeElement).toBe(firstName);
+  await act(() => firstName.dispatchEvent(new CompositionEvent("compositionend", { data: "合成主机", bubbles: true })));
+  await fill("host", "ordinary.example.test");
+  await fill("user", "tester");
+  expect(input("port").min).toBe("1");
+  expect(input("port").max).toBe("65535");
+  await fill("port", "65536");
+  expect(input("port").validity.rangeOverflow).toBe(true);
+  await fill("port", "2207");
+  await select(fieldSelect("认证方式"), "agent");
+  await act(() => radio("经跳板").click());
+  const jump = dialog().querySelector<HTMLSelectElement>('[data-testid="ssh-jump-picker"] select')!;
+  await select(jump, gateway.id);
+  expect(dialog().querySelector('[data-testid="ssh-route-preview"]')?.textContent).toContain(gateway.name);
+  await act(() => radio("直连").click());
+  expect(radio("直连").checked).toBe(true);
+  await act(() => radio("经跳板").click());
+  expect(dialog().querySelector<HTMLSelectElement>('[data-testid="ssh-jump-picker"] select')?.value).toBe(gateway.id);
+  await openAdvanced();
+  await select(fieldSelect("分组"), "lab");
+  await fill("tags", "开发，测试，开发");
+  await fill("connectTimeoutSec", "12.5");
+  await fill("keepaliveIntervalSec", "31");
+  await fill("keepaliveCountMax", "3");
+  expect(input("port").form).toBe(input("keepaliveCountMax").form);
+  expect(fake.call).not.toHaveBeenCalled();
+  await close();
+  expect(fake.call).not.toHaveBeenCalled();
+
+  // Independently exercise the dialog's real Cancel button, not a substitute
+  // Escape event. The same non-sensitive draft must still reopen.
+  await open();
+  expect(input("name").value).toBe("合成主机");
+  const cancel = [...dialog().querySelectorAll("button")].find((node) => node.textContent?.trim() === "取消")!;
+  expect(cancel).toBeDefined();
+  await act(() => cancel.click());
+  await vi.waitFor(() => expect(dialog()).toBeNull());
+  expect(document.activeElement).toBe(trigger());
+  expect(fake.call).not.toHaveBeenCalled();
+
+  await open();
+  await openAdvanced();
+  expect(input("name").value).toBe("合成主机");
+  expect(input("host").value).toBe("ordinary.example.test");
+  expect(input("user").value).toBe("tester");
+  expect(input("port").value).toBe("2207");
+  expect(input("tags").value).toBe("开发，测试，开发");
+  expect(input("connectTimeoutSec").value).toBe("12.5");
+  expect(input("keepaliveIntervalSec").value).toBe("31");
+  expect(input("keepaliveCountMax").value).toBe("3");
+  expect(fieldSelect("认证方式").value).toBe("agent");
+  expect(fieldSelect("分组").value).toBe("lab");
+  expect(radio("经跳板").checked).toBe(true);
+  expect(dialog().querySelector<HTMLSelectElement>('[data-testid="ssh-jump-picker"] select')?.value).toBe(gateway.id);
+  const configure = { expectedRevision: null, name: "合成主机", host: "ordinary.example.test", user: "tester", port: 2207,
+    tags: ["开发", "测试"], connectTimeoutSec: 12.5, keepaliveIntervalSec: 31, keepaliveCountMax: 3,
+    jumpHostIds: [gateway.id], routeDisabled: false, authKind: "agent", credentials: [] };
+  const save = () => act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="ssh-host-save"]')!.click());
+  fake.call.mockRejectedValueOnce(new Error("ordinary fixture rejected"));
+  await save();
+  const error = dialog().querySelector<HTMLElement>('.hu-field-error[role="alert"]');
+  expect(error?.textContent).toBe("无法确认保存结果。请核对主机目录。");
+  expect(document.activeElement).toBe(error);
+  expect(input("port").value).toBe("2207");
+  expect(input("connectTimeoutSec").value).toBe("12.5");
+  expect(fake.call).toHaveBeenCalledTimes(1);
+  expect(fake.call).toHaveBeenNthCalledWith(1, "ssh.hosts.configure", configure, { write: true });
+  await save();
+  await vi.waitFor(() => expect(dialog()).toBeNull());
+  expect(fake.call).toHaveBeenCalledTimes(3);
+  expect(fake.call).toHaveBeenNthCalledWith(2, "ssh.hosts.configure", configure, { write: true });
+  expect(fake.call).toHaveBeenNthCalledWith(3, "ssh.hosts.organize", { expectedVersion: "v1",
+    operation: { type: "hosts.move", hostIds: ["saved"], groupId: "lab" } }, { write: true });
+  await open();
+  expect(input("name").value).toBe("");
+  expect(input("port").value).toBe("22");
 });

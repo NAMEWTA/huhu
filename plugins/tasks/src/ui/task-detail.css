@@ -1,0 +1,286 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer modules {
+  /* ───────── 右侧详情 ───────── */
+  .tasks-task-detail {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .tasks-detail-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 21px 16px 32px;
+  }
+  .tasks-pane[data-layout="stack"] > .tasks-detail-pane {
+    --tasks-stack-back-size: max(36px, var(--touch-min, 0px));
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .tasks-pane[data-layout="stack"] > .tasks-detail-pane > .hu-master-detail-body {
+    flex: none;
+    overflow: visible;
+  }
+  .tasks-pane[data-layout="stack"] .tasks-detail-scroll {
+    padding-block-start: 16px;
+    overflow: visible;
+  }
+  .tasks-pane[data-layout="stack"] .tasks-edit-bar {
+    padding-inline-end: calc(var(--tasks-stack-back-size) + 4px);
+  }
+  .tasks-pane[data-layout="stack"] .tasks-detail-section {
+    margin-block-start: var(--space-3);
+  }
+
+  .tasks-edit-bar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    flex-wrap: wrap;
+    background: var(--sidebar);
+    padding-block: var(--space-2);
+  }
+  .tasks-inline-editor fieldset:not(.tasks-execution-fields) {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .tasks-inline-editor .tasks-props > fieldset {
+    padding: var(--space-2) var(--space-3);
+  }
+  .tasks-relation-row,
+  .tasks-detail-relations {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    flex-wrap: wrap;
+  }
+  .tasks-relation-row {
+    padding: var(--space-2);
+  }
+  .tasks-detail-relations {
+    flex: 1;
+    justify-content: end;
+  }
+
+  .tasks-detail-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    margin-block-end: 16px;
+  }
+  .tasks-detail-head > button:first-child {
+    margin: -3px 0 0 -5px;
+  }
+  .tasks-detail-name {
+    flex: 1;
+    min-width: 0;
+  }
+  .tasks-detail-heading {
+    margin: 0;
+    font-size: var(--fs-heading);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .tasks-state {
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--success-bg);
+    color: var(--success-text);
+    font-size: var(--fs-meta);
+  }
+  .tasks-state.is-wait {
+    background: var(--muted-bg);
+    color: var(--muted);
+  }
+  .tasks-props {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--panel);
+  }
+  .tasks-prop {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    inline-size: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+    text-align: start;
+  }
+  .tasks-props > :not(:first-child) {
+    border-block-start: 1px solid var(--line);
+  }
+  .tasks-prop-value {
+    min-width: 0;
+    margin-inline-start: auto;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+    text-align: end;
+    overflow-wrap: anywhere;
+  }
+  .tasks-effective-due,
+  .tasks-reasons {
+    margin: var(--space-2) 0 0;
+    color: var(--warning-text);
+    font-size: var(--fs-meta);
+  }
+  .tasks-effective-due {
+    padding-inline: 12px;
+    color: var(--muted);
+  }
+  .tasks-detail-section {
+    margin-block-start: 18px;
+  }
+  .tasks-detail-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: 0 5px 6px;
+  }
+  .tasks-detail-section-head h3 {
+    margin: 0;
+    font-size: var(--fs-list);
+  }
+  .tasks-detail-card {
+    margin: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--panel);
+  }
+  .tasks-detail-description {
+    padding: var(--space-3);
+    min-inline-size: 0;
+  }
+  .tasks-description-loading {
+    margin: 0;
+    color: var(--muted);
+  }
+  .tasks-detail-links {
+    padding: 0;
+    list-style: none;
+  }
+  .tasks-detail-links > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    padding-inline: 4px;
+  }
+  .tasks-detail-links ul {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tasks-detail-links small,
+  .tasks-reference-label {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .tasks-reference-target {
+    display: flex;
+    align-items: start;
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    gap: var(--space-1);
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .tasks-reference-target > svg {
+    flex: none;
+  }
+  [data-slot="host-wiki-reference-state"] {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  [data-slot="host-wiki-reference-state"] button {
+    display: block;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    block-size: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+  .tasks-detail-relations > ul {
+    flex: 1;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tasks-detail-relations li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1);
+    padding: 4px 8px;
+  }
+  .tasks-detail-relations > .tasks-relation-add {
+    margin: 2px 4px;
+  }
+  .tasks-dispatch-card > dl {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+  }
+  .tasks-dispatch-card .tasks-prop {
+    padding: 0;
+    inline-size: auto;
+    flex-wrap: wrap;
+    font-size: var(--fs-meta);
+  }
+  .tasks-dispatch-card dt {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .tasks-dispatch-card dd {
+    margin: 0;
+  }
+  .tasks-dispatch-card > .tasks-dispatch-submit {
+    display: grid;
+    margin: 0 var(--space-3) var(--space-3);
+  }
+  .tasks-dispatch-card > .tasks-reasons {
+    margin: 0 12px var(--space-3);
+  }
+  .tasks-reasons {
+    padding-inline-start: var(--space-4);
+  }
+  .tasks-detail-facts {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    font-size: var(--fs-meta);
+  }
+  .tasks-detail-facts > div {
+    display: grid;
+    grid-template-columns: 70px minmax(0, 1fr);
+    gap: 9px;
+  }
+  .tasks-detail-facts dt {
+    color: var(--muted);
+  }
+  .tasks-detail-facts dd {
+    margin: 0;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+  }
+}
