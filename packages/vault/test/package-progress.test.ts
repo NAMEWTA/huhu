@@ -50,7 +50,9 @@ test("真实压缩逐块计量无伪造分母，清单精确还原已验证内�
   const encoded: PackageByteProgress[] = [];
   const result = await exportPackage(f.root, output, { onProgress: samples(encoded) });
   const expected = result.files.reduce((sum, file) => sum + file.size, 0);
-  const compress = encoded.filter((value) => value.phase === "compress");
+  const compress = encoded.filter(
+    (value): value is PackageByteProgress & { phase: "compress" } => value.phase === "compress",
+  );
   expect(compress.length).toBeGreaterThan(2);
   expect(compress.map((value) => value.totalBytes)).toEqual(compress.map(() => null));
   expect(compress.map((value) => value.processedBytes)).toEqual(

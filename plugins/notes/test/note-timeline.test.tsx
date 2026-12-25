@@ -111,7 +111,11 @@ test("原位选中的版本读取被卸载时取消，迟到的正文不替换�
   read.mockReturnValue(history.promise);
   const view = mount();
   await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
-  const signal = (read.mock.calls[0]?.[2] as { signal: AbortSignal }).signal;
+  const options: unknown = read.mock.calls[0]?.[2];
+  if (!options || typeof options !== "object" || !("signal" in options) || !(options.signal instanceof AbortSignal))
+    throw new Error("真实版本读取必须携带当前文档的取消信号");
+  const { signal } = options;
+  expect(signal.aborted).toBe(false);
   view.rerender(<p>下个文档</p>);
   expect(signal.aborted).toBe(true);
   await act(async () => history.resolve({ kind: "document-saved", id: selection.id, text: "旧正文" }));
