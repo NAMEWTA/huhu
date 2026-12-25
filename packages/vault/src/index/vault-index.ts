@@ -1035,12 +1035,15 @@ export class VaultIndex {
           }
           next = { tree, notes, failures, revision };
         }
-        this.search.commitCreationBatch(() => {
-          if (admitted) {
-            for (const row of admitted.rows) this.search.upsert(row.doc, row.source);
-          } else this.applyBatch(changes, removed);
-          return undefined;
-        });
+        this.search.commitCreationBatch(
+          () => {
+            if (admitted) {
+              for (const row of admitted.rows) this.search.upsert(row.doc, row.source);
+            } else this.applyBatch(changes, removed);
+            return undefined;
+          },
+          admitted ? changes : undefined,
+        );
         // A rejected FTS commit leaves the previous complete live maps; the
         // FTS connection's existing quarantine prevents partial search. The
         // successful case swaps only prepared fields, with no intervening await.
