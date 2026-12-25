@@ -34,21 +34,19 @@ import {
   useEngine,
   useWorkbenchTimeZone,
   WorkbenchTimeZoneStatus,
-  type ExitRequest,
 } from "@huhu/workbench";
 import { Bot, User, FolderOpen, X } from "lucide-react";
-import { type ReactNode, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { draftFromTask, draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
 import {
   taskDetailDrafts,
   type PendingAgentEdit,
   mergeDetail,
   detailPatch,
-  registerTaskDetailSession,
-  type TaskDetailSession,
   type TaskDetailSnapshot,
 } from "./detail-draft.js";
 import { conflictFields, rescueText } from "./task-fields.js";
+import { useTaskDetailSessionOwner } from "./useTaskDetailSessionOwner.js";
 import {
   draftSessionActive,
   NewTaskDraft,
@@ -528,7 +526,7 @@ export function TaskEditor({
     replaceDraft(value);
     setDirty(!!Object.keys(detailPatch(next, value)).length);
   }
-  useLayoutEffect(() => {
+  const observeRemoteVersion = useEffectEvent(() => {
     if (!task || observedVersion.current === task.version) return;
     observedVersion.current = task.version;
     if (
@@ -547,6 +545,9 @@ export function TaskEditor({
       return;
     if (!Object.keys(detailPatch(base.current, liveDraft())).length) rebase(task, draftFromTask(task));
   });
+  useLayoutEffect(() => {
+    observeRemoteVersion();
+  }, [task?.id, task?.version]);
   useLayoutEffect(() => {
     if (!slot.ready || !slot.initial || pending) return;
     if (task) {
@@ -701,46 +702,42 @@ export function TaskEditor({
       checkpoint: () => current().checkpoint!(),
     });
   }, [engine, registerEditor, start?.id]);
-  useLayoutEffect(() => {
-    if (!start) return;
-    const session: TaskDetailSession = {
-      taskId: start.id,
-      async flush() {
-        if (frozen.current || inComposition() || conflict || recovery || failure || !writeAllowed.current) return false;
-        if (savingTask.current && !(await savingTask.current)) return false;
-        if ((snapshot() || unresolved) && !(await save())) return false;
-        return (!frozen.current && !snapshot() && base.current) || false;
-      },
-      leave(request: ExitRequest) {
-        if (frozen.current || request.signal.aborted || inComposition()) return false;
-        if (conflict || comparison) return false;
-        if (!snapshot() && !unresolved && !savingRef.current) return true;
-        return session.flush().then((result) => {
-          if (request.signal.aborted || frozen.current || inComposition()) return false;
-          if (result) return true;
-          const edit = invalidAgent.current;
-          if (
-            request.reason !== "navigation" ||
-            !edit ||
-            operation.current ||
-            conflict ||
-            recovery ||
-            failure ||
-            unresolved ||
-            !writeAllowed.current
-          )
-            return false;
-          if (edit.base !== base.current || JSON.stringify(edit.draft) !== JSON.stringify(liveDraft())) return false;
-          edits.set(edit.base.id, edit);
-          return true;
-        });
-      },
-      freeze() {
-        frozen.current = true;
-        return snapshot();
-      },
-    };
-    return registerTaskDetailSession(engine, session);
+  useTaskDetailSessionOwner(engine, start?.id, {
+    async flush(current) {
+      if (!current() || frozen.current || inComposition() || conflict || recovery || failure || !writeAllowed.current)
+        return false;
+      if (savingTask.current && (!(await savingTask.current) || !current())) return false;
+      if ((snapshot() || unresolved) && (!(await save()) || !current())) return false;
+      return (current() && !frozen.current && !snapshot() && base.current) || false;
+    },
+    leave(request, current, flush) {
+      if (!current() || frozen.current || request.signal.aborted || inComposition()) return false;
+      if (conflict || comparison) return false;
+      if (!snapshot() && !unresolved && !savingRef.current) return true;
+      return flush().then((result) => {
+        if (!current() || request.signal.aborted || frozen.current || inComposition()) return false;
+        if (result) return true;
+        const edit = invalidAgent.current;
+        if (
+          request.reason !== "navigation" ||
+          !edit ||
+          operation.current ||
+          conflict ||
+          recovery ||
+          failure ||
+          unresolved ||
+          !writeAllowed.current
+        )
+          return false;
+        if (edit.base !== base.current || JSON.stringify(edit.draft) !== JSON.stringify(liveDraft())) return false;
+        edits.set(edit.base.id, edit);
+        return true;
+      });
+    },
+    freeze() {
+      frozen.current = true;
+      return snapshot();
+    },
   });
   useLayoutEffect(() => {
     frozen.current = false;
