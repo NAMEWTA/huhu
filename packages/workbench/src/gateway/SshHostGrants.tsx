@@ -1,5 +1,6 @@
 import {
   sshManagementGrantActive,
+  ToolAccessSnapshotSchema,
   type SshManagementGrant,
   type ToolAccessResources,
   type ToolAccessSnapshot,
@@ -49,6 +50,14 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const owner = useRef(engine);
+  owner.current = engine;
+  useEffect(() => {
+    setDraft(null);
+    setBusy(false);
+    setMessage("");
+    setError("");
+  }, [engine.connectionGeneration]);
   const saved = policy?.state === "ready" ? (policy.resources?.["ssh.hosts"] ?? []) : [];
   const selected = draft?.ids ?? new Set(saved);
   const currentHosts = hosts.isSuccess ? hosts.data : [];
@@ -84,31 +93,74 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
     setBusy(true);
     setError("");
     setMessage("");
+    let attempted = false;
+    let acknowledged = false;
+    const notVerified = "授权修改已有写入回执，当前状态尚未核实。请刷新核对后再修改。";
     try {
-      const resources: ToolAccessResources = { "ssh.hosts": [...draft.ids].sort() };
+      const ids = [...draft.ids].sort();
+      const resources: ToolAccessResources = { "ssh.hosts": ids };
       const preview = await engine.call<{ revision: number; catalogRevision: string }>("gateway.policy.preview", {
         resources,
         expectedRevision: draft.revision,
       });
-      await engine.call(
+      if (owner.current !== engine) return;
+      attempted = true;
+      const receipt = await engine.call<{ revision: number; changed: boolean }>(
         "gateway.policy.update",
         { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision },
         { write: true },
       );
+      if (
+        !Number.isSafeInteger(receipt.revision) ||
+        typeof receipt.changed !== "boolean" ||
+        receipt.revision !== preview.revision + (receipt.changed ? 1 : 0)
+      )
+        throw new CapabilityError("INTERNAL", "未收到有效的授权写入回执。", { outcome: "unknown" });
+      acknowledged = true;
+      if (owner.current !== engine) return;
       setDraft(null);
-      await refresh();
-      setMessage("已保存 SSH 主机授权。");
+      // A query refresh is not a receipt. Read the actual current owner
+      // once, without replaying the write or reconstructing unrelated groups.
+      const result = await engine.call<{ toolAccess: unknown }>("gateway.get", {});
+      if (owner.current !== engine) return;
+      const parsed = ToolAccessSnapshotSchema.safeParse(result.toolAccess);
+      const actual = parsed.success && parsed.data.state === "ready" ? parsed.data : null;
+      const observed = actual?.resources?.["ssh.hosts"] ?? [];
+      if (
+        !actual ||
+        actual.revision !== receipt.revision ||
+        observed.length !== ids.length ||
+        observed.some((id) => !ids.includes(id))
+      ) {
+        setError(notVerified);
+      } else {
+        setMessage("已保存 SSH 主机授权。");
+      }
     } catch (failure) {
-      setError(
-        failure instanceof CapabilityError && failure.code === "VERSION_CONFLICT"
-          ? "授权策略已变化。请核对当前授权后重新选择。"
-          : failure instanceof Error
-            ? failure.message
-            : String(failure),
-      );
-      await refresh();
+      if (owner.current !== engine) return;
+      if (acknowledged) {
+        // The accepted write must not be mistaken for rejection, even when a
+        // later read fails or other policy changes are observed.
+        setError(notVerified);
+      } else if (attempted && (!(failure instanceof CapabilityError) || failure.details?.["outcome"] === "unknown")) {
+        setDraft(null);
+        setError("授权修改结果未知。请刷新核对当前授权后再修改。");
+      } else {
+        setError(
+          failure instanceof CapabilityError && failure.code === "VERSION_CONFLICT"
+            ? "授权策略已变化。请核对当前授权后重新选择。"
+            : failure instanceof Error
+              ? failure.message
+              : String(failure),
+        );
+      }
     } finally {
-      setBusy(false);
+      // Reconcile all current displays but do not convert a verified outcome
+      // into a failed write merely because a secondary cache refresh failed.
+      if (owner.current === engine) {
+        await refresh().catch(() => undefined);
+        if (owner.current === engine) setBusy(false);
+      }
     }
   }
 
