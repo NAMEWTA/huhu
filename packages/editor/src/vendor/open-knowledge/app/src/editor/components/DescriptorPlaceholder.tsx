@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 interface DescriptorPlaceholderProps extends Omit<React.ComponentProps<'div'>, 'onClick'> {
   label: string;
   Icon: LucideIcon;
-  onClick: () => void;
+  onClick: (openingElement: HTMLDivElement) => void;
   selected?: boolean;
 }
 
@@ -26,7 +26,7 @@ export function DescriptorPlaceholder({
       contentEditable={false}
       data-descriptor-placeholder=""
       data-selected={selected ? 'true' : undefined}
-      onClick={onClick}
+      onClick={(e) => onClick(e.currentTarget)}
       onMouseDown={(e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -34,7 +34,7 @@ export function DescriptorPlaceholder({
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onClick();
+          onClick(e.currentTarget);
         }
       }}
       className={cn(
