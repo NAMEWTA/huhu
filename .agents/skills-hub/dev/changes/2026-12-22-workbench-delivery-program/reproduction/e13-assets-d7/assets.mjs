@@ -78,7 +78,24 @@ function totals(rows) {
 }
 // Read only retained bytes of the exact observed page request after sealing the
 // measurement window. No second network request, interception or source fallback.
-async function sealedWorkerResponse(cdp,requestId,expected) {
+async function originalWorkerResponse(response,expected) {
+  const attempt={method:"Playwright.Response.body",status:"unavailable"};
+  try {
+    // Response.body() reads this completed browser request. Never replay via
+    // fetch, APIRequestContext, HTTP to the service, or evaluation in a worker.
+    const bytes=await bounded(response.body(),2500,"sealed-playwright-response");
+    if(!Buffer.isBuffer(bytes) || !bytes.length){attempt.status="empty";return {status:"unavailable",attempt};}
+    const match=bytes.equals(expected);
+    attempt.status=match?"matched":bytes.length===expected.length?"content-mismatch":"size-mismatch";
+    return {status:match?"matched":"mismatch",attempt,rawBytes:bytes.length,sha256:hash(bytes)};
+  } catch(error) {
+    const message=String(error?.message??"");
+    attempt.status=message.includes("sealed-playwright-response-timeout")?"timeout":
+      /no (resource|data)|evicted|not found for resource/i.test(message)?"not-retained":"protocol-error";
+    return {status:"unavailable",attempt};
+  }
+}
+async function sealedWorkerResponse(cdp,requestId,expected,original) {
   const audit={status:"unavailable",attempts:[],rawBytes:null,sha256:null};
   for(const method of ["Network.getResponseBody","Network.streamResourceContent"]){
     const attempt={method,status:"unavailable"};
@@ -99,6 +116,15 @@ async function sealedWorkerResponse(cdp,requestId,expected) {
       attempt.status=message.includes("sealed-worker-response-timeout")?"timeout":
         /no (resource|data)|evicted|not found for resource/i.test(message)?"not-retained":
         /method not found|wasn't found|not supported/i.test(message)?"method-unavailable":"protocol-error";
+    }
+  }
+  // A mismatch is a hard negative. The independently bound original response
+  // can supply missing bytes only after both native CDP readouts were unavailable.
+  if(audit.status==="unavailable" && original){
+    const result=await originalWorkerResponse(original,expected);
+    audit.attempts.push(result.attempt);
+    if(result.status!=="unavailable"){
+      audit.status=result.status;audit.rawBytes=result.rawBytes;audit.sha256=result.sha256;
     }
   }
   return audit;
@@ -458,8 +484,19 @@ export async function assets(ctx) {
           (child.responseURL===undefined || child.responseURL===q.url) &&
           (child.startURL===undefined || child.startURL===q.url) &&
           (!detail.errors || child.bodyUnavailable===1);
+        // Retain booleans for the original three gates. Conflicting clocks or
+        // ownership still fail; diagnostic bytes alone can never qualify a row.
+        observation.originalWorker={
+          sameOriginalResponse:!!identifiesResponse,childConsistent:!!childConsistent,childFinishInWindow:!!scopedFinish,
+          childEndPresent:Number.isFinite(child.end),childAfterRequest:Number.isFinite(child.end)&&child.end>=q.t,
+          documentResponseEndMs:Number.isFinite(only.responseEnd)?only.responseEnd:null,
+          childFinishMs:Number.isFinite(finishMs)?finishMs:null,windowEndMs:trace.all.endMs};
+        if(!scopedFinish && identifiesResponse && childConsistent){
+          const diagnostic=await originalWorkerResponse(response,bytes);
+          observation.originalWorker.diagnosticResponseStatus=diagnostic.status;
+        }
         if(scopedFinish && identifiesResponse && childConsistent){
-          const audit=await sealedWorkerResponse(cdp,requestId,bytes);
+          const audit=await sealedWorkerResponse(cdp,requestId,bytes,response);
           observation.browserBody={...audit,finishMs,finishedInEntry:finishMs<=trace.entry.endMs};
           browserBodyMatch=audit.status==="matched" && sourceChannel() && !pending.size &&
             !closed.has(associated[0]) && !child.closed;
