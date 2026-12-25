@@ -8,7 +8,7 @@ import { ledgerBusinessDayRange, type LedgerRecord } from "../../../packages/con
 import { BookList, type Book } from "../../../plugins/ledger/src/shared/books.js";
 import type { AccountsView, RecordsPage } from "../../../plugins/ledger/src/shared/entries.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
-import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
+import { openOwnedApp as openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 
 const ledgerListCodes = new Set([
   "INVALID_INPUT",

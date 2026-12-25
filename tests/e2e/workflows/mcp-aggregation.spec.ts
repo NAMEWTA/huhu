@@ -16,7 +16,7 @@ import {
 } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { localUpstream } from "../../../plugins/mcp/test/fixtures/mcp-upstream.js";
 import { loopbackOAuth } from "../../../plugins/mcp/test/fixtures/mcp-oauth.js";
-import { openApp, root, rmTree, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
+import { openOwnedApp as openApp, root, rmTree, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
