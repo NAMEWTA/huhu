@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp } from "../helpers/launch.js";
 import { treeSettled } from "../helpers/tree.js";
@@ -158,6 +158,11 @@ test("B2 自建个人技能真实目录、保存重开；同目录后来新增�
     await tree.getByTestId("agents-create-skill").click();
     const dialog = page.getByRole("dialog", { name: "新建个人技能" });
     await expect(dialog.getByRole("textbox", { name: "目录名" })).toHaveValue("自建");
+    await dialog.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(existsSync(path.join(vault, folder))).toBe(false);
+    await tree.getByTestId("agents-create-skill").click();
+    await expect(dialog.getByRole("textbox", { name: "目录名" })).toHaveValue("自建");
     await dialog.getByRole("button", { name: "创建", exact: true }).click();
     const viewer = page.getByTestId("agents-text-view");
     await expect(viewer.getByText("本机创建 · 可编辑", { exact: true })).toBeVisible();
@@ -171,14 +176,20 @@ test("B2 自建个人技能真实目录、保存重开；同目录后来新增�
     await expect(row(folder + "/")).toBeVisible();
     writeFileSync(path.join(vault, extra), "用户后来普通新增");
     await tree.getByRole("button", { name: "刷新文件目录" }).click();
-    await row(folder + "/").click();
+    const createdFolder = row(folder + "/");
+    await expect(createdFolder).toHaveAttribute("aria-expanded", /^(true|false)$/);
+    if ((await createdFolder.getAttribute("aria-expanded")) === "false") await createdFolder.click();
+    await expect(createdFolder).toHaveAttribute("aria-expanded", "true");
     await row(extra).click();
     await expect(viewer.locator("pre")).toHaveText("用户后来普通新增");
     await expect(viewer.getByRole("status")).toContainText("只读");
     await expect(viewer.locator(".cm-content")).toHaveCount(0);
+    writeFileSync(path.join(vault, relative), "自建正文外部原地修改");
+    await tree.getByRole("button", { name: "刷新文件目录" }).click();
     await row(relative).click();
     await expect(viewer.getByText("本机创建 · 可编辑", { exact: true })).toBeVisible();
-    await expect(editor).toHaveText("真实自建技能正文");
+    await expect(editor).toHaveText("自建正文外部原地修改");
+    expect(readFileSync(path.join(vault, relative), "utf8")).toBe("自建正文外部原地修改");
     expect(readFileSync(bundled).equals(installed)).toBe(true);
     expect(readFileSync(path.join(vault, extra), "utf8")).toBe("用户后来普通新增");
   } finally {

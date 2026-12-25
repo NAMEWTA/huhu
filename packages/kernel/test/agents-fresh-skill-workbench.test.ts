@@ -11,6 +11,7 @@ import {
   IdempotencyStore,
   KnowledgeAccessGate,
   registerVaultCapabilities,
+  type Caller,
 } from "../src/index.js";
 
 test("B2 明确新建自建技能目录、保存重开，仅新建正文具有来源，已有目录及普通新增文件永不自动认领", async () => {
@@ -44,12 +45,12 @@ test("B2 明确新建自建技能目录、保存重开，仅新建正文具有�
         () => [],
       ),
     });
-    return (capability: string, input: unknown) =>
+    return (capability: string, input: unknown, caller: Caller = "desktop", subject = "desktop") =>
       dispatcher.call(
-        "desktop",
+        caller,
         { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() },
         undefined,
-        "desktop",
+        subject,
       );
   }
   let call = bind();
@@ -63,6 +64,11 @@ test("B2 明确新建自建技能目录、保存重开，仅新建正文具有�
     expect(await call("vault.agents.createSkill", { path: ".agents/skills/huhu-guide/SKILL.md" })).toMatchObject({
       ok: false,
     });
+    const webTarget = ".agents/skills/网页登录/SKILL.md";
+    expect(await call("vault.agents.createSkill", { path: webTarget }, "web:fixture", "fixture-key")).toMatchObject({
+      ok: false,
+    });
+    expect(existsSync(path.join(root, webTarget))).toBe(false);
     const created = await call("vault.agents.createSkill", { path: target });
     expect(created).toMatchObject({ ok: true, data: { path: target, version: expect.any(String) } });
     if (!created.ok) throw new Error("create failed");
@@ -101,6 +107,16 @@ test("B2 明确新建自建技能目录、保存重开，仅新建正文具有�
     expect(await call("vault.agents.readText", { path: other })).toMatchObject({ ok: true, data: { readOnly: true } });
     expect(existsSync(path.join(root, target))).toBe(true);
     expect(readFileSync(path.join(root, newFile), "utf8")).toBe("ordinary addition");
+    await closeBinding();
+    vault = await Vault.open(root, { readOnly: true });
+    call = bind();
+    expect(await call("vault.agents.readText", { path: target })).toMatchObject({
+      ok: true,
+      data: { readOnly: true, text: "# 二次自建技能\n" },
+    });
+    const readOnlyTarget = ".agents/skills/只读新建/SKILL.md";
+    expect(await call("vault.agents.createSkill", { path: readOnlyTarget })).toMatchObject({ ok: false });
+    expect(existsSync(path.join(root, readOnlyTarget))).toBe(false);
   } finally {
     try {
       await closeBinding();
