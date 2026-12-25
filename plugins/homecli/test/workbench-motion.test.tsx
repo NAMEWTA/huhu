@@ -4021,3 +4021,94 @@ test("目标机历史筛选单个程序时只读取选中的提供方", async ()
   expect(outer.textContent).not.toContain("已刷新");
   expect(outer.textContent).not.toContain("目标会话 claude");
 });
+
+// The tool pane derives its ordinary read owner from the committed pane and
+// checked worktree inventory. A failed refresh must not silently jump to the
+// root repository, even while a prior linked-worktree response is in flight.
+test("关联工作树读取失败保留原目录边界，核对恢复后只应显式重开原图谱", async () => {
+  const local = "homecli.workspaces.local";
+  const listing = "homecli.workspaces.local.worktree.list";
+  const linked = "/work/linked";
+  const main = graphCheckout(space.root);
+  const review = graphCheckout(linked, false);
+  const shell = {
+    id: "shell-linked",
+    spaceId: space.id,
+    name: "关联工作树终端",
+    cwd: linked + "/src",
+    provider: "shell",
+    terminalId: "terminal-linked",
+    state: "running",
+    generation: "first",
+  };
+  fake.desktop = true;
+  fake.data.set("homecli.runtime.coreStatus", { state: "connected", version: "1.0.0" });
+  fake.data.set("homecli.machines.list", graphHosts("fixture-core"));
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.workspaces.list", []);
+  fake.data.set("homecli.layout.local.get", graphLayout(space.id, true, [
+    { id: "linked-tab", pane: { kind: "leaf", id: "linked-leaf", sessionId: shell.id } },
+  ]));
+  fake.data.set("homecli.sessions.list", [shell]);
+  fake.data.set(`${local}.gitSummary`, { branch: "main", ahead: 0, behind: 0, linked: false });
+  fake.data.set(`${local}.changes`, { revision: "status", branch: "review", files: [] });
+  fake.data.set(listing, { repository: space.root, worktrees: [main, review] });
+  rememberSpaceSelection("fixture", space.id);
+  const reads = pendingGraphHistory();
+  const render = () => mount(<HomecliModule section="" onSection={() => {}} />);
+  const owner = {
+    spaceId: space.id,
+    spaceRevision: space.revision,
+    checkoutRoot: linked,
+    request: { kind: "history" },
+  };
+  await render();
+  await openChangesGraph();
+  await vi.waitFor(() => expect(reads).toHaveLength(1));
+  expect(reads[0]).toMatchObject({ name: `${local}.gitHistory`, scope: owner });
+  expect(reads[0]!.signal.aborted).toBe(false);
+
+  // A failed current inventory may retain the previous query value. It is
+  // not permission to keep reading, or to fall back to the primary checkout.
+  fake.errors.set(listing, new CapabilityError("PERMISSION_DENIED", "工作树清单当前不可用"));
+  await render();
+  expect(reads[0]!.signal.aborted).toBe(true);
+  expect(graphPane()).toBeNull();
+  expect(outer.textContent).toContain("原工作树目录不可用");
+  expect(outer.textContent).toContain(shell.cwd);
+  expect(button("打开图谱")).toBeUndefined();
+  await act(async () => reads[0]!.resolve(graphHistory("3".repeat(40), "失效工作树的迟到结果")));
+  expect(outer.textContent).not.toContain("失效工作树的迟到结果");
+  expect(reads).toHaveLength(1);
+
+  fake.errors.delete(listing);
+  fake.data.set(listing, { repository: space.root, worktrees: [main] });
+  fake.fetching.add(listing);
+  await render();
+  expect(outer.textContent).toContain("正在核对原分栏的工作树");
+  expect(graphPane()).toBeNull();
+  expect(reads).toHaveLength(1);
+
+  fake.fetching.delete(listing);
+  fake.data.set(listing, { repository: space.root, worktrees: [main, { ...review, availability: "missing" }] });
+  await render();
+  expect(outer.textContent).toContain("原工作树目录不可用");
+  expect(button("打开图谱")).toBeUndefined();
+  expect(reads).toHaveLength(1);
+
+  fake.data.set(listing, { repository: space.root, worktrees: [main, review] });
+  await render();
+  expect(graphPane()).toBeNull();
+  expect(reads).toHaveLength(1);
+  await click(button("打开图谱"));
+  await vi.waitFor(() => expect(reads).toHaveLength(2));
+  expect(reads[1]).toMatchObject({ name: `${local}.gitHistory`, scope: owner });
+  expect(reads[1]!.signal.aborted).toBe(false);
+  const id = "4".repeat(40);
+  await act(async () => reads[1]!.resolve(graphHistory(id, "重新核对同一关联工作树")));
+  await vi.waitFor(() => expect(graphPane()?.querySelector(`tr[data-commit="${id}"]`) ?? null).not.toBeNull());
+  expect(outer.textContent).not.toContain("失效工作树的迟到结果");
+  expect(capability(`${local}.commit`)).toHaveLength(0);
+  expect(capability("homecli.layout.local.save")).toHaveLength(0);
+  expect(capability("homecli.sessions.launchInWorkspace")).toHaveLength(0);
+});
