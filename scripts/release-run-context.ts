@@ -24,8 +24,11 @@ export function requireReleaseRun(
   assert.match(env.GITHUB_RUN_ATTEMPT ?? "", /^[1-9][0-9]*$/u);
   const ref = env.GITHUB_REF;
   const releaseTag = "refs/tags/v" + version;
-  assert.ok(ref === releaseTag || (job !== "release" && env.GITHUB_EVENT_NAME === "workflow_dispatch" &&
-    /^refs\/heads\/.+/u.test(ref ?? "")), "not the release version or a non-publishing branch dispatch");
+  assert.ok(
+    ref === releaseTag ||
+      (job !== "release" && env.GITHUB_EVENT_NAME === "workflow_dispatch" && /^refs\/heads\/.+/u.test(ref ?? "")),
+    "not the release version or a non-publishing branch dispatch",
+  );
   assert.ok(env.GITHUB_EVENT_NAME === "push" || env.GITHUB_EVENT_NAME === "workflow_dispatch");
   assert.equal(env.GITHUB_WORKFLOW_REF, env.GITHUB_REPOSITORY + "/.github/workflows/release.yml@" + ref);
   assert.equal(env.GITHUB_REF_NAME, ref?.replace(/^refs\/(?:heads|tags)\//u, ""));
@@ -38,8 +41,14 @@ export function requireReleaseRun(
   };
   assert.ok(Object.hasOwn(expected, target));
   assert.equal(env.HUHU_RELEASE_TARGET, target);
-  assert.ok(job === "package" ? ["linux-x64", "darwin-arm64", "win32-x64"].includes(target) :
-    target === (job === "release" ? "release-assets" : "server-linux-amd64"));
-  assert.deepEqual([host.platform, host.arch, env.RUNNER_OS, env.RUNNER_ARCH], expected[target as keyof typeof expected]);
+  assert.ok(
+    job === "package"
+      ? ["linux-x64", "darwin-arm64", "win32-x64"].includes(target)
+      : target === (job === "release" ? "release-assets" : "server-linux-amd64"),
+  );
+  assert.deepEqual(
+    [host.platform, host.arch, env.RUNNER_OS, env.RUNNER_ARCH],
+    expected[target as keyof typeof expected],
+  );
   return { commit, version, target, job, runId: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT, ref };
 }

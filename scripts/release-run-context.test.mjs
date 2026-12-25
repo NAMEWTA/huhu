@@ -7,11 +7,21 @@ const version = "0.0.24";
 const tag = "refs/tags/v" + version;
 const linux = { platform: "linux", arch: "x64" };
 const baseline = {
-  GITHUB_ACTIONS: "true", RUNNER_ENVIRONMENT: "github-hosted", GITHUB_REPOSITORY: "NAMEWTA/huhu",
-  GITHUB_JOB: "package", GITHUB_SHA: commit, GITHUB_WORKFLOW_SHA: commit, GITHUB_RUN_ID: "9876543210",
-  GITHUB_RUN_ATTEMPT: "2", GITHUB_REF: tag, GITHUB_REF_NAME: "v" + version, GITHUB_EVENT_NAME: "push",
+  GITHUB_ACTIONS: "true",
+  RUNNER_ENVIRONMENT: "github-hosted",
+  GITHUB_REPOSITORY: "NAMEWTA/huhu",
+  GITHUB_JOB: "package",
+  GITHUB_SHA: commit,
+  GITHUB_WORKFLOW_SHA: commit,
+  GITHUB_RUN_ID: "9876543210",
+  GITHUB_RUN_ATTEMPT: "2",
+  GITHUB_REF: tag,
+  GITHUB_REF_NAME: "v" + version,
+  GITHUB_EVENT_NAME: "push",
   GITHUB_WORKFLOW_REF: "NAMEWTA/huhu/.github/workflows/release.yml@" + tag,
-  RUNNER_OS: "Linux", RUNNER_ARCH: "X64", HUHU_RELEASE_TARGET: "linux-x64",
+  RUNNER_OS: "Linux",
+  RUNNER_ARCH: "X64",
+  HUHU_RELEASE_TARGET: "linux-x64",
 };
 test("actual release context admits only the matching target of each disposable hosted job", () => {
   for (const [job, target, platform, arch, os, runnerArch] of [
@@ -27,20 +37,44 @@ test("actual release context admits only the matching target of each disposable 
 });
 test("branch dispatch may test a package but not create a release", () => {
   const ref = "refs/heads/qualification";
-  const env = { ...baseline, GITHUB_REF: ref, GITHUB_REF_NAME: "qualification",
-    GITHUB_WORKFLOW_REF: "NAMEWTA/huhu/.github/workflows/release.yml@" + ref, GITHUB_EVENT_NAME: "workflow_dispatch" };
+  const env = {
+    ...baseline,
+    GITHUB_REF: ref,
+    GITHUB_REF_NAME: "qualification",
+    GITHUB_WORKFLOW_REF: "NAMEWTA/huhu/.github/workflows/release.yml@" + ref,
+    GITHUB_EVENT_NAME: "workflow_dispatch",
+  };
   assert.equal(requireReleaseRun(env, linux, commit, version, "package", "linux-x64").ref, ref);
-  assert.throws(() => requireReleaseRun({ ...env, GITHUB_JOB: "release", HUHU_RELEASE_TARGET: "release-assets" },
-    linux, commit, version, "release", "release-assets"));
+  assert.throws(() =>
+    requireReleaseRun(
+      { ...env, GITHUB_JOB: "release", HUHU_RELEASE_TARGET: "release-assets" },
+      linux,
+      commit,
+      version,
+      "release",
+      "release-assets",
+    ),
+  );
 });
 for (const [field, value] of [
-  ["RUNNER_ENVIRONMENT", "self-hosted"], ["GITHUB_ACTIONS", "false"], ["GITHUB_REPOSITORY", "other/repo"],
-  ["GITHUB_JOB", "verify"], ["GITHUB_SHA", "2".repeat(40)], ["GITHUB_WORKFLOW_SHA", "2".repeat(40)],
-  ["GITHUB_WORKFLOW_REF", "NAMEWTA/huhu/.github/workflows/ci.yml@" + tag], ["GITHUB_REF", "refs/tags/v0.0.23"],
-  ["GITHUB_REF_NAME", "v0.0.23"], ["GITHUB_RUN_ATTEMPT", "0"], ["GITHUB_RUN_ID", "unknown"],
-  ["RUNNER_ARCH", "ARM64"], ["RUNNER_OS", "Windows"], ["HUHU_RELEASE_TARGET", "server-linux-amd64"],
+  ["RUNNER_ENVIRONMENT", "self-hosted"],
+  ["GITHUB_ACTIONS", "false"],
+  ["GITHUB_REPOSITORY", "other/repo"],
+  ["GITHUB_JOB", "verify"],
+  ["GITHUB_SHA", "2".repeat(40)],
+  ["GITHUB_WORKFLOW_SHA", "2".repeat(40)],
+  ["GITHUB_WORKFLOW_REF", "NAMEWTA/huhu/.github/workflows/ci.yml@" + tag],
+  ["GITHUB_REF", "refs/tags/v0.0.23"],
+  ["GITHUB_REF_NAME", "v0.0.23"],
+  ["GITHUB_RUN_ATTEMPT", "0"],
+  ["GITHUB_RUN_ID", "unknown"],
+  ["RUNNER_ARCH", "ARM64"],
+  ["RUNNER_OS", "Windows"],
+  ["HUHU_RELEASE_TARGET", "server-linux-amd64"],
 ]) {
   test("release identity fails closed for " + field, () => {
-    assert.throws(() => requireReleaseRun({ ...baseline, [field]: value }, linux, commit, version, "package", "linux-x64"));
+    assert.throws(() =>
+      requireReleaseRun({ ...baseline, [field]: value }, linux, commit, version, "package", "linux-x64"),
+    );
   });
 }

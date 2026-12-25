@@ -31,7 +31,10 @@ const releaseWorkflow = process.env.GITHUB_WORKFLOW_REF?.startsWith(
 );
 const releaseSelection = process.env.HUHU_RELEASE_OWNED_SELECTION;
 if (releaseWorkflow || releaseSelection !== undefined) {
-  assert.ok(releaseSelection === "stock" || releaseSelection === "credentials", "release cannot fall back to legacy mode");
+  assert.ok(
+    releaseSelection === "stock" || releaseSelection === "credentials",
+    "release cannot fall back to legacy mode",
+  );
   assert.equal(process.env.HUHU_A24_OWNED_SELECTION, undefined);
   assert.equal(process.env.HUHU_A24_INSTALLED_RECEIPT, undefined);
   const commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
@@ -39,8 +42,10 @@ if (releaseWorkflow || releaseSelection !== undefined) {
   requireReleaseRun(process.env, process, commit, version, "package", target);
 }
 const strictSelection = releaseSelection ?? process.env.HUHU_A24_OWNED_SELECTION;
-assert.ok(strictSelection === undefined || strictSelection === "stock" || strictSelection === "credentials",
-  "unknown optional owned packaged selection");
+assert.ok(
+  strictSelection === undefined || strictSelection === "stock" || strictSelection === "credentials",
+  "unknown optional owned packaged selection",
+);
 const strict = strictSelection !== undefined;
 const installedFile = process.env.HUHU_A24_INSTALLED_RECEIPT;
 assert.ok(!installedFile || strict, "installed payload cannot silently use legacy wrapper");
@@ -67,28 +72,53 @@ const expectedAsar = path.resolve(
 );
 assert.equal(asar, realpathSync(expectedAsar));
 let asset;
-let installation=null;
+let installation = null;
 if (strict) {
-  const expectedAssetName="HUHU-"+receipt.version+"-"+target+(target==="darwin-arm64"?".dmg":".exe");
-  const matchedAssets=receipt.assets.filter(item=>item.name===expectedAssetName);
-  assert.equal(matchedAssets.length,1,"exact distribution asset missing");
-  asset={path:path.join(checkout,"apps","desktop","release",expectedAssetName),sha256:matchedAssets[0].sha256};
-  assert.equal(await ownedFileDigest(asset.path),asset.sha256);
-  if(installedFile) {
-    const f=path.resolve(installedFile);
-    const rel=path.relative(runnerTemp,f);
-    const fi=lstatSync(f);
-    assert.ok(rel&&rel!==".."&&!rel.startsWith(".."+path.sep)&&!path.isAbsolute(rel)&&realpathSync(f)===f&&fi.isFile()&&fi.nlink===1&&fi.size<=32768,
-      "private actual installer receipt unavailable");
-    const installed=JSON.parse(readFileSync(f,"utf8"));
-    assert.equal(installed.protocol,1);assert.equal(installed.commit,receipt.commit);assert.equal(installed.version,receipt.version);
-    assert.equal(installed.target,target);assert.deepEqual(installed.asset,asset);
-    assert.equal(installed.executable.sha256,receipt.executable.sha256);
-    assert.equal(installed.asar.sha256,receipt.asar.sha256);
-    executable=realpathSync(installed.executable.path);asar=realpathSync(installed.asar.path);
-    assert.equal(executable,installed.executable.path);assert.equal(asar,installed.asar.path);
-    assert.equal(asar,path.join(target==="darwin-arm64"?path.resolve(path.dirname(executable),"../Resources"):path.join(path.dirname(executable),"resources"),"app.asar"));
-    installation=installed.installation;
+  const expectedAssetName = "HUHU-" + receipt.version + "-" + target + (target === "darwin-arm64" ? ".dmg" : ".exe");
+  const matchedAssets = receipt.assets.filter((item) => item.name === expectedAssetName);
+  assert.equal(matchedAssets.length, 1, "exact distribution asset missing");
+  asset = {
+    path: path.join(checkout, "apps", "desktop", "release", expectedAssetName),
+    sha256: matchedAssets[0].sha256,
+  };
+  assert.equal(await ownedFileDigest(asset.path), asset.sha256);
+  if (installedFile) {
+    const f = path.resolve(installedFile);
+    const rel = path.relative(runnerTemp, f);
+    const fi = lstatSync(f);
+    assert.ok(
+      rel &&
+        rel !== ".." &&
+        !rel.startsWith(".." + path.sep) &&
+        !path.isAbsolute(rel) &&
+        realpathSync(f) === f &&
+        fi.isFile() &&
+        fi.nlink === 1 &&
+        fi.size <= 32768,
+      "private actual installer receipt unavailable",
+    );
+    const installed = JSON.parse(readFileSync(f, "utf8"));
+    assert.equal(installed.protocol, 1);
+    assert.equal(installed.commit, receipt.commit);
+    assert.equal(installed.version, receipt.version);
+    assert.equal(installed.target, target);
+    assert.deepEqual(installed.asset, asset);
+    assert.equal(installed.executable.sha256, receipt.executable.sha256);
+    assert.equal(installed.asar.sha256, receipt.asar.sha256);
+    executable = realpathSync(installed.executable.path);
+    asar = realpathSync(installed.asar.path);
+    assert.equal(executable, installed.executable.path);
+    assert.equal(asar, installed.asar.path);
+    assert.equal(
+      asar,
+      path.join(
+        target === "darwin-arm64"
+          ? path.resolve(path.dirname(executable), "../Resources")
+          : path.join(path.dirname(executable), "resources"),
+        "app.asar",
+      ),
+    );
+    installation = installed.installation;
   }
 }
 
@@ -104,10 +134,10 @@ async function assertPackageBytes() {
 }
 await assertPackageBytes();
 assert.ok(statSync(runnerTemp).isDirectory());
-const root = mkdtempSync(path.join(process.platform === "darwin" ? "/tmp" : runnerTemp, strict?"a24-":"huhu-rc-"));
-const prefix = strict?"owned-"+presentation+"-"+strictSelection:"credential";
-const report = path.resolve("test-results/"+prefix+"-journey.json");
-const output = path.resolve("test-results/"+prefix+"-artifacts");
+const root = mkdtempSync(path.join(process.platform === "darwin" ? "/tmp" : runnerTemp, strict ? "a24-" : "huhu-rc-"));
+const prefix = strict ? "owned-" + presentation + "-" + strictSelection : "credential";
+const report = path.resolve("test-results/" + prefix + "-journey.json");
+const output = path.resolve("test-results/" + prefix + "-artifacts");
 const env = {
   ...process.env,
   HUHU_PACKAGED_EXE: executable,
@@ -122,19 +152,39 @@ const env = {
 };
 delete env.HUHU_PACKAGED_CREDENTIAL_ACCEPTANCE;
 delete env.HUHU_PACKAGED_SSH_ACCEPTANCE;
-if(strict){
-  const plan={protocol:1,commit:receipt.commit,version:receipt.version,target,presentation,
-    selection:strictSelection,credentialBackend:target==="darwin-arm64"?"temporary-keychain":"credential-manager",
-    asset,executable:{path:executable,sha256:receipt.executable.sha256},asarSha256:receipt.asar.sha256,installation};
-  parseOwnedPackagedPlan(plan,{checkout,root:realpathSync(root),runnerTemp,commit:receipt.commit,
-    version:receipt.version,platform:process.platform,arch:process.arch});
-  const file=path.join(realpathSync(root),"owned-packaged-plan.json");
-  writeFileSync(file,JSON.stringify(plan)+"\n",{flag:"wx",mode:0o600});
-  Object.assign(env,{HUHU_PACKAGED_OWNED_ACCEPTANCE:"1",HUHU_PACKAGED_OWNED_ROOT:realpathSync(root),
-    HUHU_PACKAGED_OWNED_PLAN:file,HUHU_PACKAGED_OWNED_SELECTION:strictSelection});
-  if(strictSelection==="stock")delete env.HUHU_PACKAGED_RELEASE_CREDENTIAL_ACCEPTANCE;
+if (strict) {
+  const plan = {
+    protocol: 1,
+    commit: receipt.commit,
+    version: receipt.version,
+    target,
+    presentation,
+    selection: strictSelection,
+    credentialBackend: target === "darwin-arm64" ? "temporary-keychain" : "credential-manager",
+    asset,
+    executable: { path: executable, sha256: receipt.executable.sha256 },
+    asarSha256: receipt.asar.sha256,
+    installation,
+  };
+  parseOwnedPackagedPlan(plan, {
+    checkout,
+    root: realpathSync(root),
+    runnerTemp,
+    commit: receipt.commit,
+    version: receipt.version,
+    platform: process.platform,
+    arch: process.arch,
+  });
+  const file = path.join(realpathSync(root), "owned-packaged-plan.json");
+  writeFileSync(file, JSON.stringify(plan) + "\n", { flag: "wx", mode: 0o600 });
+  Object.assign(env, {
+    HUHU_PACKAGED_OWNED_ACCEPTANCE: "1",
+    HUHU_PACKAGED_OWNED_ROOT: realpathSync(root),
+    HUHU_PACKAGED_OWNED_PLAN: file,
+    HUHU_PACKAGED_OWNED_SELECTION: strictSelection,
+  });
+  if (strictSelection === "stock") delete env.HUHU_PACKAGED_RELEASE_CREDENTIAL_ACCEPTANCE;
 }
-
 
 let restoreMac = false;
 let previousDefault;
@@ -190,21 +240,25 @@ try {
       "--forbid-only",
       "--reporter=list,json",
       `--output=${output}`,
-      ...(strictSelection==="stock"?["--grep-invert","CLI 与 HTTP MCP"]:["-g","CLI 与 HTTP MCP"]),
+      ...(strictSelection === "stock" ? ["--grep-invert", "CLI 与 HTTP MCP"] : ["-g", "CLI 与 HTTP MCP"]),
     ],
     { env, stdio: "inherit" },
   );
-  const originalReport=JSON.parse(readFileSync(report,"utf8"));
-  verifyCandidateReport(originalReport, strictSelection==="stock"?"package-stock":"credentials", checkout);
-  const cases=[];
-  if(strict){
-    const walk=suite=>{for(const spec of suite.specs??[])cases.push({titleSha256:createHash("sha256").update(spec.title).digest("hex"),passed:true,retry:0});for(const child of suite.suites??[])walk(child);};
-    for(const suite of originalReport.suites)walk(suite);
+  const originalReport = JSON.parse(readFileSync(report, "utf8"));
+  verifyCandidateReport(originalReport, strictSelection === "stock" ? "package-stock" : "credentials", checkout);
+  const cases = [];
+  if (strict) {
+    const walk = (suite) => {
+      for (const spec of suite.specs ?? [])
+        cases.push({ titleSha256: createHash("sha256").update(spec.title).digest("hex"), passed: true, retry: 0 });
+      for (const child of suite.suites ?? []) walk(child);
+    };
+    for (const suite of originalReport.suites) walk(suite);
   }
   await assertPackageBytes();
-  if(strict)assert.equal(await ownedFileDigest(asset.path),asset.sha256);
+  if (strict) assert.equal(await ownedFileDigest(asset.path), asset.sha256);
   writeFileSync(
-    strict?"test-results/"+prefix+"-native.json":"test-results/release-credential-native.json",
+    strict ? "test-results/" + prefix + "-native.json" : "test-results/release-credential-native.json",
     JSON.stringify(
       {
         target,
@@ -214,8 +268,15 @@ try {
         asarSha256: receipt.asar.sha256,
         hostedRunner: true,
         backend: process.platform === "darwin" ? "temporary-keychain" : "disposable-runner-credential-manager",
-        ...(strict&&{presentation,assetSha256:asset.sha256,selection:strictSelection,cases,exactOriginalReporter:true,actualRunningIdentityVerified:true}),
-        passed: strictSelection==="stock"?6:1,
+        ...(strict && {
+          presentation,
+          assetSha256: asset.sha256,
+          selection: strictSelection,
+          cases,
+          exactOriginalReporter: true,
+          actualRunningIdentityVerified: true,
+        }),
+        passed: strictSelection === "stock" ? 6 : 1,
         skipped: 0,
       },
       null,
@@ -234,5 +295,5 @@ try {
     }
   }
   // The strict lane retains this owned root until its outer owned supervisor verifies drainage.
-  if(!strict) rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
+  if (!strict) rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
 }

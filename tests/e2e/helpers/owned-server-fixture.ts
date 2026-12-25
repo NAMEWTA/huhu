@@ -1,15 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import {
-  accessSync,
-  constants,
-  lstatSync,
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  writeFileSync,
-} from "node:fs";
+import { accessSync, constants, lstatSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { coreSockets, stopScopedCore } from "./core-cleanup.js";
@@ -47,7 +39,10 @@ function strictLane() {
     assert.equal(e.HUHU_RELEASE_OWNED_SERVER, "1");
     assert.equal(e.HUHU_A24_OWNED_SERVER, undefined);
     const commit = execFileSync("git", ["rev-parse", "HEAD"], {
-      cwd: process.cwd(), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 15_000,
+      cwd: process.cwd(),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 15_000,
     }).trim();
     const version = JSON.parse(readFileSync("package.json", "utf8")).version;
     requireReleaseRun(e, process, commit, version, "linux-server", "server-linux-amd64");

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 
 const workflow = fs.readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");
-const expr = value => "$" + "{{ " + value + " }}";
+const expr = (value) => "$" + "{{ " + value + " }}";
 function section(source, name) {
   const start = source.indexOf("\n  " + name + ":\n");
   assert.ok(start >= 0);
@@ -32,26 +32,39 @@ function verifyWorkflow(source) {
   once(pack, "HUHU_RELEASE_TARGET: " + expr("matrix.target"));
   order(pack, [
     "node scripts/check-release-run.mjs package",
-    "pnpm install --frozen-lockfile", "pnpm lint", "pnpm typecheck", "pnpm test",
-    "pnpm build", "electron-builder --publish never", "node scripts/checksums.mjs",
+    "pnpm install --frozen-lockfile",
+    "pnpm lint",
+    "pnpm typecheck",
+    "pnpm test",
+    "pnpm build",
+    "electron-builder --publish never",
+    "node scripts/checksums.mjs",
     "node scripts/verify-release-packaging.mjs",
     "python3 scripts/run-release-linux-owned.py appimage\n",
     "python3 scripts/run-release-linux-owned.py cli\n",
     "python3 scripts/run-release-linux-owned.py unpacked-stock",
     "python3 scripts/run-release-linux-owned.py appimage-credentials",
-    "HUHU_RELEASE_OWNED_SELECTION: stock", "HUHU_RELEASE_OWNED_SELECTION: credentials",
+    "HUHU_RELEASE_OWNED_SELECTION: stock",
+    "HUHU_RELEASE_OWNED_SELECTION: credentials",
     "owned-unpacked-stock-journey.json package-stock",
     "owned-appimage-credentials-journey.json credentials",
     "owned-unpacked-credentials-journey.json credentials",
     "name: HUHU-" + expr("matrix.target") + attempt,
   ]);
-  once(pack, "if: runner.os != 'Linux'\n        run: node scripts/run-release-credentials.mjs\n        env:\n          HUHU_RELEASE_OWNED_SELECTION: stock");
-  once(pack, "if: runner.os != 'Linux'\n        run: node scripts/run-release-credentials.mjs\n        env:\n          HUHU_RELEASE_OWNED_SELECTION: credentials");
+  once(
+    pack,
+    "if: runner.os != 'Linux'\n        run: node scripts/run-release-credentials.mjs\n        env:\n          HUHU_RELEASE_OWNED_SELECTION: stock",
+  );
+  once(
+    pack,
+    "if: runner.os != 'Linux'\n        run: node scripts/run-release-credentials.mjs\n        env:\n          HUHU_RELEASE_OWNED_SELECTION: credentials",
+  );
   order(server, [
     "node scripts/check-release-run.mjs linux-server server-linux-amd64",
     "pnpm --filter @huhu/server run package:linux",
     "node scripts/verify-release-packaging.mjs server-linux-amd64",
-    "sha256sum -c -", "python3 scripts/run-release-linux-owned.py server",
+    "sha256sum -c -",
+    "python3 scripts/run-release-linux-owned.py server",
     "name: HUHU-server-linux-amd64" + attempt,
   ]);
   once(publish, "needs: [package, linux-server]\n    if: startsWith(github.ref, 'refs/tags/v')");
@@ -65,7 +78,10 @@ function verifyWorkflow(source) {
     "gh release create",
     "--verify-tag --draft",
   ]);
-  assert.doesNotMatch(source, /continue-on-error|gh release edit|--draft=false|accept-linux-candidate\.sh|\bpkill\b|\bkillall\b|HUHU_QA_/u);
+  assert.doesNotMatch(
+    source,
+    /continue-on-error|gh release edit|--draft=false|accept-linux-candidate\.sh|\bpkill\b|\bkillall\b|HUHU_QA_/u,
+  );
 }
 test("the actual workflow retains three native package jobs, independent server, and draft-only exact assets", () => {
   verifyWorkflow(workflow);

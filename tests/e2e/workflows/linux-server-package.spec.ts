@@ -504,7 +504,13 @@ test("旅程 3 发行服务同一 Web Key 派遣重启对账与公开 MCP 授权
   let host: Awaited<ReturnType<typeof start>> | undefined;
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
   await withFixtureCleanup(async () => {
-    for (const dir of [vault, env.HOME, ...(owned ? [] : [env.XDG_RUNTIME_DIR]), env.CODEX_HOME, env.HUHU_CODEX_DISPATCH_HOME])
+    for (const dir of [
+      vault,
+      env.HOME,
+      ...(owned ? [] : [env.XDG_RUNTIME_DIR]),
+      env.CODEX_HOME,
+      env.HUHU_CODEX_DISPATCH_HOME,
+    ])
       mkdirSync(dir, { mode: 0o700 });
     expect(spawnSync("tar", ["-xzf", archive, "-C", scratch]).status).toBe(0);
     expect(spawnSync(executable, ["host", "init-credentials"], { env, cwd: env.HOME, timeout: 20_000 }).status).toBe(0);
@@ -644,8 +650,13 @@ test("旅程 3 发行服务同一 Web Key 派遣重启对账与公开 MCP 授权
     ["放行合成响应", () => release.resolve()],
     ["关闭浏览器", () => browser?.close()],
     ["停止发行服务", () => host?.stop()],
-    ["停止隔离 Core", () => owned ? stopOwnedServerCore(owned, hc, env) : stopCandidateCore(env, hc)],
+    ["停止隔离 Core", () => (owned ? stopOwnedServerCore(owned, hc, env) : stopCandidateCore(env, hc))],
     ["关闭回环模型", () => responses?.close()],
-    ["清理发行包夹具", () => { if (!owned) rmSync(scratch, { recursive: true, force: true }); }],
+    [
+      "清理发行包夹具",
+      () => {
+        if (!owned) rmSync(scratch, { recursive: true, force: true });
+      },
+    ],
   ]);
 });

@@ -3,7 +3,17 @@ import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { execFile, execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -24,10 +34,22 @@ import {
 } from "../helpers/candidate-package.js";
 import { candidateCoreEndpoint } from "../helpers/candidate-desktop.js";
 import { coreSockets, stopScopedCore } from "../helpers/core-cleanup.js";
-import { OwnedDesktopProcesses, finishOwnedFixtureCore, assertOwnedRuntimeDrained } from "../helpers/owned-desktop-close.js";
+import {
+  OwnedDesktopProcesses,
+  finishOwnedFixtureCore,
+  assertOwnedRuntimeDrained,
+} from "../helpers/owned-desktop-close.js";
 import { HerdrClient } from "../../../packages/herdr-client/src/client.js";
 import { setTimeout as waitOwned } from "node:timers/promises";
-import { readOwnedPackagedPlan, verifyOwnedRunningPayload, verifyOwnedVaultPath, fixtureSocketBudget, ownedPackagedCoreEndpoint, ownedPackagedCorePresent, type OwnedPackagedPlan } from "../helpers/owned-packaged-plan.js";
+import {
+  readOwnedPackagedPlan,
+  verifyOwnedRunningPayload,
+  verifyOwnedVaultPath,
+  fixtureSocketBudget,
+  ownedPackagedCoreEndpoint,
+  ownedPackagedCorePresent,
+  type OwnedPackagedPlan,
+} from "../helpers/owned-packaged-plan.js";
 import { stopVaultCore, isolatedRuntimeDisplayArgs } from "../helpers/launch.js";
 import { desktopCall, sshTool } from "../ssh/workbench.js";
 
@@ -37,7 +59,9 @@ import { desktopCall, sshTool } from "../ssh/workbench.js";
  * （Linux 解包目录：apps/desktop/release/linux-unpacked/huhu；CI 需要 xvfb-run。）
  */
 // Strict mode retains its own extraction until the independent hosted owner proves drainage.
-test.afterAll(async()=>{ if (!strictOwned) await disposeCandidate(); });
+test.afterAll(async () => {
+  if (!strictOwned) await disposeCandidate();
+});
 
 const EXE = process.env["HUHU_PACKAGED_EXE"];
 const strictOwned = process.env["HUHU_PACKAGED_OWNED_ACCEPTANCE"] === "1";
@@ -68,11 +92,14 @@ function assertReleaseCredentialEnvironment(plan?: OwnedPackagedPlan) {
   const root = realpathSync(process.env["HUHU_RELEASE_CREDENTIAL_ROOT"]!);
   expect(realpathSync(tmpdir())).toBe(root);
   expect(statSync(root).isDirectory()).toBe(true);
-  const expected = plan?.presentation === "installed" ? plan.executable.path! : path.resolve(
-    process.platform === "darwin"
-      ? "apps/desktop/release/mac-arm64/HUHU.app/Contents/MacOS/HUHU"
-      : "apps/desktop/release/win-unpacked/HUHU.exe",
-  );
+  const expected =
+    plan?.presentation === "installed"
+      ? plan.executable.path!
+      : path.resolve(
+          process.platform === "darwin"
+            ? "apps/desktop/release/mac-arm64/HUHU.app/Contents/MacOS/HUHU"
+            : "apps/desktop/release/win-unpacked/HUHU.exe",
+        );
   if (plan) {
     expect(plan.selection).toBe("credentials");
     expect(plan.credentialBackend).toBe(process.platform === "darwin" ? "temporary-keychain" : "credential-manager");
@@ -87,8 +114,8 @@ function assertOnlyTemporaryKeychain(root: string) {
   // Only the selected disposable CI Keychain configuration, never its contents.
   const selected = (operation: "default-keychain" | "list-keychains") =>
     execFileSync("/usr/bin/security", [operation, "-d", "user"], { encoding: "utf8" }).trim();
-  expect(selected("default-keychain")).toBe('"'+keychain+'"');
-  expect(selected("list-keychains")).toBe('"'+keychain+'"');
+  expect(selected("default-keychain")).toBe('"' + keychain + '"');
+  expect(selected("list-keychains")).toBe('"' + keychain + '"');
 }
 
 async function confirmReleaseCredentialApplication(app: ElectronApplication, page: Page) {
@@ -116,7 +143,11 @@ async function confirmReleaseCredentialApplication(app: ElectronApplication, pag
   });
 }
 
-async function finishOwnedDefaultPackagedCore(runtime: string, env: NodeJS.ProcessEnv, registry: OwnedDesktopProcesses) {
+async function finishOwnedDefaultPackagedCore(
+  runtime: string,
+  env: NodeJS.ProcessEnv,
+  registry: OwnedDesktopProcesses,
+) {
   const endpoint = candidateCoreEndpoint(env);
   const relative = path.relative(runtime, endpoint);
   if (!relative || relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative))
@@ -124,23 +155,40 @@ async function finishOwnedDefaultPackagedCore(runtime: string, env: NodeJS.Proce
   const limit = AbortSignal.timeout(8_000);
   const stat = lstatSync(endpoint, { throwIfNoEntry: false });
   if (stat) {
-    if (!stat.isSocket() || stat.uid !== process.getuid?.() || realpathSync.native(path.dirname(endpoint)) !== path.dirname(endpoint))
+    if (
+      !stat.isSocket() ||
+      stat.uid !== process.getuid?.() ||
+      realpathSync.native(path.dirname(endpoint)) !== path.dirname(endpoint)
+    )
       throw new Error("packaged default Core socket is not owned and canonical");
     const client = new HerdrClient({ endpoint });
     try {
       await client.connect(limit);
       registry.capture();
       const identity = await client.call<{ pid: number; holders: { pid: number }[] }>("server.status", {}, limit);
-      if (!registry.owns(identity.pid) || !Array.isArray(identity.holders) || identity.holders.some(({pid}) => !registry.owns(pid)))
+      if (
+        !registry.owns(identity.pid) ||
+        !Array.isArray(identity.holders) ||
+        identity.holders.some(({ pid }) => !registry.owns(pid))
+      )
         throw new Error("packaged default Core does not identify this launch's registered processes");
       const result = await client.call<{ stopped: boolean }>("server.stop", {}, limit);
       if (result.stopped !== true) throw new Error("packaged default Core did not acknowledge stop");
-    } finally { client.close(); }
+    } finally {
+      client.close();
+    }
   }
   // A holder without a proven server never authorizes launching or signaling a process.
   while (coreSockets(endpoint).length) await waitOwned(50, undefined, { signal: limit });
 }
-async function closeOwnedLinuxPackaged(app: ElectronApplication, vault: string, runtime: string, env: NodeJS.ProcessEnv, registry?: OwnedDesktopProcesses, enginePid?: number) {
+async function closeOwnedLinuxPackaged(
+  app: ElectronApplication,
+  vault: string,
+  runtime: string,
+  env: NodeJS.ProcessEnv,
+  registry?: OwnedDesktopProcesses,
+  enginePid?: number,
+) {
   if (!registry) {
     await app.close();
     throw new Error("packaged launch identity unavailable; hosted owner must establish drainage");
@@ -148,22 +196,39 @@ async function closeOwnedLinuxPackaged(app: ElectronApplication, vault: string, 
   const failures: unknown[] = [];
   try {
     registry.capture();
-    const pids = await app.evaluate(({app}) => app.getAppMetrics().map(({pid}) => pid));
+    const pids = await app.evaluate(({ app }) => app.getAppMetrics().map(({ pid }) => pid));
     registry.registerAppMetrics(pids);
-    if (enginePid && !registry.owns(enginePid)) throw new Error("actual fixture Engine PID is not in its registered launch chain");
-  } catch (error) { failures.push(error); }
-  try { await app.close(); } catch (error) { failures.push(error); }
-  try { await finishOwnedFixtureCore(vault, runtime, registry); } catch (error) { failures.push(error); }
-  try { await finishOwnedDefaultPackagedCore(runtime, env, registry); } catch (error) { failures.push(error); }
+    if (enginePid && !registry.owns(enginePid))
+      throw new Error("actual fixture Engine PID is not in its registered launch chain");
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    await app.close();
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    await finishOwnedFixtureCore(vault, runtime, registry);
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    await finishOwnedDefaultPackagedCore(runtime, env, registry);
+  } catch (error) {
+    failures.push(error);
+  }
   try {
     await registry.waitForExit();
     if (enginePid && registry.owns(enginePid)) throw new Error("actual fixture Engine did not stop");
     assertOwnedRuntimeDrained(runtime);
-  } catch (error) { failures.push(error); }
-  finally { registry.dispose(); }
+  } catch (error) {
+    failures.push(error);
+  } finally {
+    registry.dispose();
+  }
   if (failures.length) throw new AggregateError(failures, "strict packaged close not fully verified");
 }
-
 
 /** The strict non-Linux default endpoint was absent before launch and was
  * handed only to this fixture. This is a scoped normal shutdown, not a PID
@@ -179,16 +244,21 @@ async function closeOwnedNonLinuxDefaultCore(endpoint: string) {
   const client = new HerdrClient({ endpoint });
   try {
     await client.connect(deadline);
-    const identity = await client.call<{pid:number; holders:{pid:number}[]}>("server.status",{},deadline);
-    if (!Number.isSafeInteger(identity.pid) || identity.pid <= 0 || !Array.isArray(identity.holders) ||
-        identity.holders.some(({pid}) => !Number.isSafeInteger(pid) || pid <= 0))
+    const identity = await client.call<{ pid: number; holders: { pid: number }[] }>("server.status", {}, deadline);
+    if (
+      !Number.isSafeInteger(identity.pid) ||
+      identity.pid <= 0 ||
+      !Array.isArray(identity.holders) ||
+      identity.holders.some(({ pid }) => !Number.isSafeInteger(pid) || pid <= 0)
+    )
       throw new Error("private Core endpoint did not identify its actual server");
-    const result = await client.call<{stopped:boolean}>("server.stop",{},deadline);
+    const result = await client.call<{ stopped: boolean }>("server.stop", {}, deadline);
     if (result.stopped !== true) throw new Error("private Core did not acknowledge stop");
-  } finally { client.close(); }
-  while (await ownedPackagedCorePresent(endpoint) ||
-    (process.platform !== "win32" && coreSockets(endpoint).length))
-    await waitOwned(50,undefined,{signal:deadline});
+  } finally {
+    client.close();
+  }
+  while ((await ownedPackagedCorePresent(endpoint)) || (process.platform !== "win32" && coreSockets(endpoint).length))
+    await waitOwned(50, undefined, { signal: deadline });
 }
 
 async function start(
@@ -225,7 +295,8 @@ async function start(
   if (strictOwned) vault = realpathSync.native(vault);
   const profile = mkdtempSync(path.join(tmpdir(), strictOwned ? "p" : "huhu-pk-profile-"));
   const strictRuntime = strictLinux ? realpathSync.native(mkdtempSync(path.join(path.dirname(vault), "r"))) : undefined;
-  if (strictRuntime && !fixtureSocketBudget(strictRuntime)) throw new Error("packaged fixture runtime exceeds 103-byte Unix socket budget");
+  if (strictRuntime && !fixtureSocketBudget(strictRuntime))
+    throw new Error("packaged fixture runtime exceeds 103-byte Unix socket budget");
   const env: Record<string, string> = {
     ...candidateEnvironment(),
     HUHU_VAULT: vault,
@@ -264,7 +335,11 @@ async function start(
   ])
     mkdirSync(path.join(profile, directory), { mode: 0o700 });
   const strictCore = strictOwned
-    ? ownedPackagedCoreEndpoint(realpathSync.native(env.XDG_RUNTIME_DIR!), process.platform, randomUUID().replaceAll("-", ""))
+    ? ownedPackagedCoreEndpoint(
+        realpathSync.native(env.XDG_RUNTIME_DIR!),
+        process.platform,
+        randomUUID().replaceAll("-", ""),
+      )
     : undefined;
   if (strictCore) {
     if (await ownedPackagedCorePresent(strictCore)) throw new Error("strict packaged Core endpoint already in use");
@@ -273,7 +348,11 @@ async function start(
   const executablePath = candidateAcceptance ? (await candidatePackage()).executablePath : EXE!;
   const app = await electron.launch({
     executablePath,
-    args: ["--no-sandbox", "--user-data-dir="+path.join(profile, "desktop"), ...(strictLinux ? isolatedRuntimeDisplayArgs(env) : [])],
+    args: [
+      "--no-sandbox",
+      "--user-data-dir=" + path.join(profile, "desktop"),
+      ...(strictLinux ? isolatedRuntimeDisplayArgs(env) : []),
+    ],
     env,
   });
   let registry: OwnedDesktopProcesses | undefined;
@@ -290,11 +369,20 @@ async function start(
     if (candidateAcceptance) await confirmCandidate(app, page);
     if (releaseCredentialAcceptance) await confirmReleaseCredentialApplication(app, page);
     if (plan) {
-      const running = await app.evaluate(({app}) => ({packaged:app.isPackaged,executable:process.execPath,resources:process.resourcesPath,
-        platform:process.platform,arch:process.arch,version:app.getVersion()}));
-      await verifyOwnedRunningPayload(plan,running,realpathSync.native(executablePath));
+      const running = await app.evaluate(({ app }) => ({
+        packaged: app.isPackaged,
+        executable: process.execPath,
+        resources: process.resourcesPath,
+        platform: process.platform,
+        arch: process.arch,
+        version: app.getVersion(),
+      }));
+      await verifyOwnedRunningPayload(plan, running, realpathSync.native(executablePath));
       expect(page.url()).toMatch(/^huhu-app:\/\/workbench(?:\/|$)/u);
-      expect(await page.evaluate(()=>window.huhuHost.appInfo())).toMatchObject({commit:plan.commit.slice(0,12),version:plan.version});
+      expect(await page.evaluate(() => window.huhuHost.appInfo())).toMatchObject({
+        commit: plan.commit.slice(0, 12),
+        version: plan.version,
+      });
     }
     const resources = await app.evaluate(() => process.resourcesPath);
     expect(existsSync(path.join(resources, "herdr"))).toBe(false);
@@ -302,12 +390,14 @@ async function start(
   } catch (error) {
     if (strictOwned) {
       try {
-        if (strictRuntime) await closeOwnedLinuxPackaged(app,vault,strictRuntime,env,registry);
+        if (strictRuntime) await closeOwnedLinuxPackaged(app, vault, strictRuntime, env, registry);
         else {
           await app.close();
           if (strictCore) await closeOwnedNonLinuxDefaultCore(strictCore);
         }
-      } catch (cleanup) { throw new AggregateError([error,cleanup],"strict packaged start and close incomplete"); }
+      } catch (cleanup) {
+        throw new AggregateError([error, cleanup], "strict packaged start and close incomplete");
+      }
     }
     throw error;
   }
@@ -336,66 +426,69 @@ async function start(
     call,
     stop: async () => {
       try {
-      // 退出后 Engine 进程必须在 10 秒内消失（Herdr Core 允许保留）
-      const runtime = path.join(vault, ".huhu", "runtime");
-      let pid = 0;
-      try {
-        const d = readdirSync(runtime)[0];
-        if (d) {
-          const descriptor=path.join(runtime,d,"engine.json");
-          if (strictOwned) {
-            const info=lstatSync(descriptor);
-            if (!info.isFile()||info.nlink!==1||realpathSync.native(descriptor)!==descriptor) throw new Error("strict owned Engine descriptor differs");
+        // 退出后 Engine 进程必须在 10 秒内消失（Herdr Core 允许保留）
+        const runtime = path.join(vault, ".huhu", "runtime");
+        let pid = 0;
+        try {
+          const d = readdirSync(runtime)[0];
+          if (d) {
+            const descriptor = path.join(runtime, d, "engine.json");
+            if (strictOwned) {
+              const info = lstatSync(descriptor);
+              if (!info.isFile() || info.nlink !== 1 || realpathSync.native(descriptor) !== descriptor)
+                throw new Error("strict owned Engine descriptor differs");
+            }
+            pid = Number(readFileSync(descriptor, "utf8").match(/"pid":(\d+)/)?.[1]);
           }
-          pid = Number(readFileSync(descriptor, "utf8").match(/"pid":(\d+)/)?.[1]);
+        } catch {
+          // 没有端点描述：Engine 已自行清理
         }
-      } catch {
-        // 没有端点描述：Engine 已自行清理
-      }
-      if (strictRuntime) {
-        await closeOwnedLinuxPackaged(app,vault,strictRuntime,env,registry,pid>0?pid:undefined);
+        if (strictRuntime) {
+          await closeOwnedLinuxPackaged(app, vault, strictRuntime, env, registry, pid > 0 ? pid : undefined);
+          expect(pid, "没有找到 Engine 端点描述，无法检查退出").toBeGreaterThan(0);
+          rmSync(vault, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+          rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+          rmSync(strictRuntime, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+          return; // never enters the legacy Linux global scan
+        }
+        if (strictOwned) {
+          const appPids = await app.evaluate(({ app }) => app.getAppMetrics().map(({ pid }) => pid));
+          expect(appPids, "strict owned Engine must be observed by this actual Electron launch").toContain(pid);
+        }
+        await app.close();
         expect(pid, "没有找到 Engine 端点描述，无法检查退出").toBeGreaterThan(0);
-        rmSync(vault, {recursive:true,force:true,maxRetries:10,retryDelay:300});
-        rmSync(profile, {recursive:true,force:true,maxRetries:10,retryDelay:300});
-        rmSync(strictRuntime, {recursive:true,force:true,maxRetries:10,retryDelay:300});
-        return; // never enters the legacy Linux global scan
+        if (pid > 0) {
+          const deadline = Date.now() + 10_000;
+          const alive = () => {
+            try {
+              process.kill(pid, 0);
+              return true;
+            } catch {
+              return false;
+            }
+          };
+          while (alive() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 200));
+          expect(alive(), "Engine 进程在退出后 10 秒内仍存在").toBe(false);
+        }
+        await stopVaultCore(vault, env);
+        if (strictOwned) {
+          if (!strictCore) throw new Error("strict packaged Core endpoint was not allocated");
+          await closeOwnedNonLinuxDefaultCore(strictCore);
+          if (process.platform !== "win32") assertOwnedRuntimeDrained(realpathSync.native(env.XDG_RUNTIME_DIR!));
+        } else if (process.platform !== "win32") {
+          const installedCore = path.join(env["HOME"]!, ".local/bin/hc");
+          await stopScopedCore(existsSync(installedCore) ? installedCore : "hc", env, candidateCoreEndpoint(env));
+        }
+        // Windows 上 Herdr Core 等后台进程可能还占着 Vault 里的文件（EPERM）：重试，仍不行就留给系统清理
+        try {
+          rmSync(vault, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+          rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+        } catch (e) {
+          if (strictOwned || process.platform !== "win32") throw e;
+        }
+      } catch (error) {
+        throw error;
       }
-      if (strictOwned) {
-        const appPids = await app.evaluate(({app})=>app.getAppMetrics().map(({pid})=>pid));
-        expect(appPids,"strict owned Engine must be observed by this actual Electron launch").toContain(pid);
-      }
-      await app.close();
-      expect(pid, "没有找到 Engine 端点描述，无法检查退出").toBeGreaterThan(0);
-      if (pid > 0) {
-        const deadline = Date.now() + 10_000;
-        const alive = () => {
-          try {
-            process.kill(pid, 0);
-            return true;
-          } catch {
-            return false;
-          }
-        };
-        while (alive() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 200));
-        expect(alive(), "Engine 进程在退出后 10 秒内仍存在").toBe(false);
-      }
-      await stopVaultCore(vault, env);
-      if (strictOwned) {
-        if (!strictCore) throw new Error("strict packaged Core endpoint was not allocated");
-        await closeOwnedNonLinuxDefaultCore(strictCore);
-        if (process.platform !== "win32") assertOwnedRuntimeDrained(realpathSync.native(env.XDG_RUNTIME_DIR!));
-      } else if (process.platform !== "win32") {
-        const installedCore = path.join(env["HOME"]!, ".local/bin/hc");
-        await stopScopedCore(existsSync(installedCore) ? installedCore : "hc", env, candidateCoreEndpoint(env));
-      }
-      // Windows 上 Herdr Core 等后台进程可能还占着 Vault 里的文件（EPERM）：重试，仍不行就留给系统清理
-      try {
-        rmSync(vault, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
-        rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
-      } catch (e) {
-        if (strictOwned || process.platform !== "win32") throw e;
-      }
-      } catch (error) { throw error; }
     },
   };
 }
@@ -790,11 +883,14 @@ test("打包后：自动化发生、运行抽屉与任务详情使用同一笔�
 
 test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件并恢复新格式备份", async () => {
   test.skip(
-    process.env["HUHU_PACKAGED_CREDENTIAL_ACCEPTANCE"] !== "1" && !releaseCredentialAcceptance && !strictCredentialSelection,
+    process.env["HUHU_PACKAGED_CREDENTIAL_ACCEPTANCE"] !== "1" &&
+      !releaseCredentialAcceptance &&
+      !strictCredentialSelection,
     "需隔离的 Linux Secret Service 候选安装包或一次性托管 CI 原生凭据环境",
   );
   test.setTimeout(120_000);
-  if (releaseCredentialAcceptance) assertReleaseCredentialEnvironment(strictOwned ? (await ownedPlan()).plan : undefined);
+  if (releaseCredentialAcceptance)
+    assertReleaseCredentialEnvironment(strictOwned ? (await ownedPlan()).plan : undefined);
   const fixture = mkdtempSync(path.join(tmpdir(), "huhu-pk-credentials-"));
   const password = randomUUID();
   const imap = await openImapFixture({
