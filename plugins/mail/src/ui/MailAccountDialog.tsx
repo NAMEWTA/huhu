@@ -1,12 +1,5 @@
-import {
-  AnchoredPopover,
-  type DialogPresentation,
-  CopyFeedbackButton,
-  Dialog,
-  Field,
-  Select,
-  StepFlow,
-} from "@huhu/ui";
+import { AnchoredPopover, type DialogPresentation, CopyFeedbackButton, Dialog, Field, Select } from "@huhu/ui";
+import { StepFlow } from "@huhu/ui/step-flow";
 import { Button, Disclosure } from "@huhu/ui/controls";
 import { CapabilityError, host, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";

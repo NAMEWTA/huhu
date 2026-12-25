@@ -13,12 +13,11 @@ import {
   EmptyState,
   Field,
   IconButton,
-  MasterDetailPane,
   PageHead,
   SearchBox,
-  SwipeActionRow,
-  type MasterDetailLayout,
 } from "@huhu/ui";
+import { MasterDetailPane, type MasterDetailLayout } from "@huhu/ui/master-detail";
+import { SwipeActionRow } from "@huhu/ui/swipe-row";
 import { InitialAvatar, useInitialTransition } from "@huhu/ui/controls";
 import {
   CapabilityError,

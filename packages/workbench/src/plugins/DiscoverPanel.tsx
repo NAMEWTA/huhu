@@ -1,5 +1,6 @@
 import type { PluginStatus } from "@huhu/contracts";
-import { MasterDetailPane, Badge, Banner, Button, Card, Dialog, EmptyState, SearchBox } from "@huhu/ui";
+import { MasterDetailPane } from "@huhu/ui/master-detail";
+import { Badge, Banner, Button, Card, Dialog, EmptyState, SearchBox } from "@huhu/ui";
 import { FolderOpen, PackageOpen, ShieldCheck, FileArchive } from "lucide-react";
 import { useRef, useState } from "react";
 import { CapabilityError } from "../engine-client/client.js";

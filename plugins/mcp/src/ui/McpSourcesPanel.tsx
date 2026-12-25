@@ -14,11 +14,11 @@ import {
   CopyFeedbackButton,
   KeyValueGrid,
   CrossfadeSwitch,
-  DataTable,
   Dialog,
   Select,
   useRetainedValue,
 } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import {
   host,

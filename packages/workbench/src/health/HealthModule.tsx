@@ -3,7 +3,6 @@ import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import {
   Badge,
   CrossfadeSwitch,
-  DataTable,
   Dialog,
   EmptyState,
   IconButton,
@@ -13,6 +12,7 @@ import {
   showWorkbenchFeedback,
   useWorkbenchFeedback,
 } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import { useQuery } from "@tanstack/react-query";
 import { Download, RefreshCw, Square, Trash2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";

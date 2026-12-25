@@ -16,18 +16,16 @@ import {
   Button,
   CalendarDateField,
   ChoiceSwitch,
-  DataTable,
   Dialog,
   EmptyState,
   Field,
   FormDialog,
   IconButton,
-  MasterDetailPane,
   SearchBox,
   Select,
-  type DataTableColumn,
-  type MasterDetailLayout,
 } from "@huhu/ui";
+import { DataTable, type DataTableColumn } from "@huhu/ui/data-table";
+import { MasterDetailPane, type MasterDetailLayout } from "@huhu/ui/master-detail";
 import { buildDiffRows } from "@huhu/ui/diff-model";
 import {
   useWorkbenchTimeZone,

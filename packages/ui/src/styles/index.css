@@ -27,13 +27,9 @@
 @import "./components/overlays.css" layer(components);
 @import "./components/data.css" layer(components);
 @import "./components/tabs.css" layer(components);
-@import "./components/master-detail.css" layer(components);
-@import "./components/swipe-categories.css" layer(components);
-@import "./components/swipe-row.css" layer(components);
+@import "./components/collapsible-row.css" layer(components);
 @import "./components/feedback.css" layer(components);
 @import "./components/sortable.css" layer(components);
-@import "./components/step-flow.css" layer(components);
-@import "./components/collapsible-header.css" layer(components);
 @import "./components/floating-actions.css" layer(components);
 @import "./components/metric-button.css" layer(components);
 @import "./components/record-card.css" layer(components);

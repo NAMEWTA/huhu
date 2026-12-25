@@ -6,10 +6,10 @@ import {
   RowLinkButton,
   SelectionCheckbox,
   IconButton,
-  SwipeActionRow,
   controlMotion,
   VirtualRowGroupRetention,
 } from "@huhu/ui";
+import { SwipeActionRow } from "@huhu/ui/swipe-row";
 import { useCapability } from "@huhu/workbench";
 import { Bell, Bot, ChevronDown, ChevronRight, Clock, CornerDownRight, GitBranch } from "lucide-react";
 import {

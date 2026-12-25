@@ -1,4 +1,5 @@
-import { DialogPresence, Button, Dialog, EmptyState, SwipeActionRow } from "@huhu/ui";
+import { DialogPresence, Button, Dialog, EmptyState } from "@huhu/ui";
+import { SwipeActionRow } from "@huhu/ui/swipe-row";
 import { queryKey, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { Fingerprint } from "lucide-react";
 import { useRef, useState } from "react";

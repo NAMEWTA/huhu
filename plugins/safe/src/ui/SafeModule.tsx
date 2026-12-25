@@ -2,17 +2,8 @@ import { useControlErrorMotion } from "@huhu/ui/controls";
 import type { ModuleProps } from "@huhu/workbench";
 import { damagedSafeMessage, useSafeStatus, type Session } from "./useSafeStatus.js";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import {
-  controlMotion,
-  Badge,
-  Button,
-  DataTable,
-  Dialog,
-  EmptyState,
-  Field,
-  PageHead,
-  useCrossfadePaneActive,
-} from "@huhu/ui";
+import { controlMotion, Badge, Button, Dialog, EmptyState, Field, PageHead, useCrossfadePaneActive } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import { useWorkbenchTimeZone, CapabilityError, useCapability, useEngine } from "@huhu/workbench";
 import { History, Lock, Settings, Unlock as UnlockIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";

@@ -3,13 +3,13 @@ import {
   DialogPresence,
   type DialogPresentation,
   Select,
-  SwipeActionRow,
   Button,
   ChoiceSwitch,
   Dialog,
   EmptyState,
   Field,
 } from "@huhu/ui";
+import { SwipeActionRow } from "@huhu/ui/swipe-row";
 import { Plus } from "lucide-react";
 import { useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";

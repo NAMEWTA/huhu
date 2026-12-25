@@ -8,7 +8,8 @@ import {
   type ToolAccessSnapshot,
 } from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { DialogPresence, Select, Button, CalendarDateField, DataTable, Dialog } from "@huhu/ui";
+import { DialogPresence, Select, Button, CalendarDateField, Dialog } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import {
   useWorkbenchTimeZone,
   CapabilityError,

@@ -16,9 +16,9 @@ import {
   IconButton,
   SearchBox,
   Select,
-  SwipeActionRow,
   useRetainedValue,
 } from "@huhu/ui";
+import { SwipeActionRow } from "@huhu/ui/swipe-row";
 import { useCapability, useEngine, useQueryClient, useReferenceIndex } from "@huhu/workbench";
 import { ArrowUpRight, FileText, Folder, ChevronDown, FolderInput, Pencil, Plus, Trash2 } from "lucide-react";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";

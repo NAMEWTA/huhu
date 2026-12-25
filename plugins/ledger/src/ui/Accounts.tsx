@@ -1,5 +1,6 @@
 import { ledgerDecimalToMinor, ledgerMinorToDecimal } from "@huhu/contracts";
-import { DialogPresence, Banner, Button, CalendarDateField, DataTable, Dialog, Select } from "@huhu/ui";
+import { DialogPresence, Banner, Button, CalendarDateField, Dialog, Select } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import { useCapability } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useContext, useId, useRef, useState, type FormEvent } from "react";

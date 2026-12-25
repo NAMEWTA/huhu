@@ -4,17 +4,9 @@ import {
   PlanMutationResultSchema,
   type PlanOperationInput,
 } from "@huhu/contracts";
-import {
-  DialogPresence,
-  type DialogPresentation,
-  Badge,
-  Banner,
-  CalendarDateField,
-  DataTable,
-  Dialog,
-  Select,
-  SwipeCategoryBar,
-} from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Badge, Banner, CalendarDateField, Dialog, Select } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
+import { SwipeCategoryBar } from "@huhu/ui/swipe-categories";
 import { Button, Disclosure } from "@huhu/ui/controls";
 import { randomUuidV4, useCapability, useEngine, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";

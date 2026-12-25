@@ -1,17 +1,7 @@
 import type { HostAccessStatus } from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import {
-  Disclosure,
-  Badge,
-  Banner,
-  Button,
-  CrossfadeSwitch,
-  DataTable,
-  Dialog,
-  EmptyState,
-  Field,
-  PageHead,
-} from "@huhu/ui";
+import { Disclosure, Badge, Banner, Button, CrossfadeSwitch, Dialog, EmptyState, Field, PageHead } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import { Activity, Blocks, Command, Folder, HeartPulse, Monitor, Play, Plug, Server, Settings } from "lucide-react";
 import { useRef, useState } from "react";
 import type { StoreApi } from "zustand/vanilla";

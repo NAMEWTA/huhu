@@ -7,9 +7,9 @@ import {
   Dialog,
   SortableControls,
   SortableList,
-  SwipeActionRow,
   validTerminalPattern,
 } from "@huhu/ui";
+import { SwipeActionRow } from "@huhu/ui/swipe-row";
 import { randomUuidV4 } from "@huhu/workbench";
 import { maxHighlightRules, type DevicePreferences } from "./device-preferences.js";
 

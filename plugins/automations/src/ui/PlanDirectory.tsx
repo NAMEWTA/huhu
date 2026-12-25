@@ -11,7 +11,6 @@ import {
   AnchoredPopover,
   Badge,
   Button,
-  DataTable,
   Dialog,
   Field,
   IconButton,
@@ -22,6 +21,7 @@ import {
   useRetainedValue,
   useWorkbenchFeedback,
 } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import {
   AutomationPlanFields,
   useAutomationPlanTargetName,

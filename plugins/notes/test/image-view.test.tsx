@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { EngineProvider, requestOpenPath, takeOpenRequest } from "@huhu/workbench";
-import { MotionProvider, announceImageArrival, awaitImageArrival, imageArrivalKey } from "@huhu/ui";
+import { MotionProvider } from "@huhu/ui";
+import { announceImageArrival, awaitImageArrival, imageArrivalKey } from "@huhu/ui/image-transition";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { URL as FileURL } from "node:url";

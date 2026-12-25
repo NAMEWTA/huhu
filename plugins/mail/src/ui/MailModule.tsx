@@ -13,7 +13,6 @@ import {
   CrossfadeSwitch,
   Dialog,
   EmptyState,
-  MasterDetailPane,
   PageLayout,
   SearchBox,
   Select,
@@ -21,6 +20,7 @@ import {
   useCrossfadePaneActive,
   useWorkbenchFeedback,
 } from "@huhu/ui";
+import { MasterDetailPane } from "@huhu/ui/master-detail";
 import { Button, ContentButton } from "@huhu/ui/controls";
 import {
   useHasCapability,

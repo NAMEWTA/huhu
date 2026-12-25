@@ -4,12 +4,12 @@ import {
   Banner,
   Button,
   CrossfadeSwitch,
-  MasterDetailPane,
   MOTION_TOKENS,
   SlideDrawer,
   useCrossfadePaneActive,
   useWorkbenchFeedback,
 } from "@huhu/ui";
+import { MasterDetailPane } from "@huhu/ui/master-detail";
 import { flushTaskDetail, checkTaskDetailLeave, leaveTaskDetail } from "./detail-draft.js";
 import {
   requestOpenPath,

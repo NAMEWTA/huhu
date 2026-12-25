@@ -4,12 +4,10 @@ import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import {
   DialogPresence,
   IconButton,
-  MasterDetailPane,
   SlideDrawer,
   Badge,
   Button,
   CalendarDateRangeField,
-  DataTable,
   Dialog,
   Field,
   SearchBox,
@@ -18,6 +16,8 @@ import {
   useNarrowNavigation,
   type DateRange,
 } from "@huhu/ui";
+import { MasterDetailPane } from "@huhu/ui/master-detail";
+import { DataTable } from "@huhu/ui/data-table";
 import { Folder, List, PanelLeft, Play } from "lucide-react";
 import {
   useWorkbenchTimeZone,

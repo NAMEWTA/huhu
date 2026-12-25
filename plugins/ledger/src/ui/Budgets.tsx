@@ -6,10 +6,10 @@ import {
   Button,
   CalendarDateField,
   Card,
-  DataTable,
   Dialog,
   Select,
 } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import { useCapability } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";

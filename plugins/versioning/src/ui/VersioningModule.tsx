@@ -12,12 +12,12 @@ import {
   Dialog,
   EmptyState,
   FileIcon,
-  MasterDetailPane,
   Segmented,
   useCrossfadePaneActive,
   useNarrowNavigation,
   useWorkbenchFeedback,
 } from "@huhu/ui";
+import { MasterDetailPane } from "@huhu/ui/master-detail";
 import { FileTree } from "@huhu/ui/file-tree";
 import { ReviewDiff, ReviewPatch } from "@huhu/ui/review";
 import { buildDiffRows } from "@huhu/ui/diff-model";
