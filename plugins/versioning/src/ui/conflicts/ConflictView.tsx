@@ -70,7 +70,7 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
   }
   if (list.isError)
     return (
-      <div role="alert" className="hu-overdue" data-testid="conflict-load-error">
+      <div role="alert" className="version-status-danger" data-testid="conflict-load-error">
         {list.error instanceof Error ? list.error.message : String(list.error)}
         <Button onClick={() => void list.refetch()}>重试读取</Button>
         <Button onClick={onBack}>{t.conflicts.back}</Button>
@@ -292,7 +292,7 @@ function FileBody({
   const view = useCapability<FileView>("conflicts.read", { path });
   if (view.isError)
     return (
-      <div role="alert" className="hu-overdue">
+      <div role="alert" className="version-status-danger">
         {view.error instanceof Error ? view.error.message : String(view.error)}
       </div>
     );

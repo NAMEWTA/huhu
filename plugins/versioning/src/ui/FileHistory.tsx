@@ -330,7 +330,7 @@ export function FileHistory({
                   ]}
                 />
                 {stats ? (
-                  <span className="hu-version-v9-stats" data-testid="history-stats">
+                  <span className="version-diff-stats" data-testid="history-stats">
                     <span className="added">+{stats.added}</span> <span className="removed">−{stats.removed}</span>
                   </span>
                 ) : null}

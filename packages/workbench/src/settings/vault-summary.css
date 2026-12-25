@@ -1,6 +1,9 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
 @layer shell {
+  .shell-vault-status-danger {
+    color: var(--danger-text);
+  }
   .shell-metric-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);

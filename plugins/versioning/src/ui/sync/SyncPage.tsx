@@ -83,7 +83,7 @@ export function SyncPage({
   const status = useCapability<SyncStatus>("sync.status", {});
   if (cfg.isError)
     return (
-      <div role="alert" className="hu-overdue" data-testid="sync-load-error">
+      <div role="alert" className="version-status-danger" data-testid="sync-load-error">
         {cfg.error instanceof Error ? cfg.error.message : String(cfg.error)}
         <Button onClick={() => void cfg.refetch()}>重试读取</Button>
       </div>
@@ -383,7 +383,7 @@ function SyncActions({
         {msg ? (
           <div
             role={msg.tone === "error" ? "alert" : "status"}
-            className={msg.tone === "error" ? "hu-overdue" : undefined}
+            className={msg.tone === "error" ? "version-status-danger" : undefined}
             data-testid="sync-message"
           >
             {msg.text}

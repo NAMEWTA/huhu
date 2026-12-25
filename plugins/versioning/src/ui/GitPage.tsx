@@ -708,7 +708,7 @@ export function GitPage({
                 )}
               </div>
               {area === "staged" ? (
-                <div className="hu-version-v9-manual">
+                <div className="version-git-manual">
                   {!status.data.workbenchRepository ? (
                     <p role="status" className="muted small">
                       暂存基线尚未核验，仍可浏览文件；请刷新后再核对提交。

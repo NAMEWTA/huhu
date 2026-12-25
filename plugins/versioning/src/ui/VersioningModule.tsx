@@ -17,7 +17,7 @@ const lastLocation = new WeakMap<
   { generation: number; vault: string; location: VersionLocation }
 >();
 
-/** 版本历史（原型 version-v9）：顶部三个功能（文件历史 / Git / 同步）+ 左侧资源栏 + 主区。 */
+/** 版本历史（原型）：顶部三个功能（文件历史 / Git / 同步）+ 左侧资源栏 + 主区。 */
 export function VersioningModule(props: ModuleProps) {
   const engine = useEngine();
   return <VersioningView key={JSON.stringify([engine.vaultId, engine.connectionGeneration])} {...props} />;
@@ -131,7 +131,7 @@ function VersioningView({ onNavigate, section, onSection, active }: ModuleProps)
   const state = syncStatus.data?.name ?? "idle";
   const writable = vault.isSuccess && vault.data?.readOnly === false && !vault.isError && state !== "read-only";
   return (
-    <div className="hu-module-layout version-v9" data-testid="versioning-module">
+    <div className="hu-module-layout version-module" data-testid="versioning-module">
       <header className="version-top">
         <div className="version-title">
           <History size={18} aria-hidden />

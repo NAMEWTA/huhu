@@ -32,7 +32,7 @@ export function VaultPage() {
   const saveInFlight = useRef(false);
   if (info.isError)
     return (
-      <div role="alert" className="hu-overdue">
+      <div role="alert" className="shell-vault-status-danger">
         {info.error instanceof Error ? info.error.message : String(info.error)}
       </div>
     );
