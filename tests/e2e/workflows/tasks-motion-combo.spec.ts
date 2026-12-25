@@ -1404,7 +1404,9 @@ async function b13DisposeFailedNativeLayout(
         if (!proof.clockWasVisible) return;
         if (
           (await editorOwner.count()) !== 1 ||
-          !(await editorOwner.evaluate((element) => element.isConnected && element instanceof HTMLDialogElement && element.open)) ||
+          !(await editorOwner.evaluate(
+            (element) => element.isConnected && element instanceof HTMLDialogElement && element.open,
+          )) ||
           (await clock.count()) !== 1 ||
           !(await clock.isVisible())
         ) {
@@ -1429,7 +1431,8 @@ async function b13DisposeFailedNativeLayout(
           return;
         }
         if (!(await discardOwner.isVisible())) {
-          if ((await editor.count()) !== 1 || !(await editor.isVisible())) throw new Error("B13 original plan is not the active dialog");
+          if ((await editor.count()) !== 1 || !(await editor.isVisible()))
+            throw new Error("B13 original plan is not the active dialog");
           await editor.getByRole("button", { name: "关闭", exact: true }).click({ timeout: 5_000 });
           proof.editorDismissRequested = true;
         }
