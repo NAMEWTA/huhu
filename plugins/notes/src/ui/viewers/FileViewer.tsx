@@ -136,17 +136,22 @@ function UnindexedFileLookup({
   const current = result?.attempt === attempt ? result : undefined;
   useEffect(() => {
     let live = true;
+    const controller = new AbortController();
     const dir = path.slice(0, Math.max(path.lastIndexOf("/"), 0));
     const read = async () => {
       let cursor: string | undefined;
       do {
         // A restored root skill tab retains metadata-only behavior, but
         // must never use the generic protected-directory override.
-        const listing = await engine.call<VaultListOutput>("vault.list", {
-          dir,
-          cursor,
-          ...(path.split("/")[0] === ".agents" ? { purpose: "workbench-files" } : { includeProtected: true }),
-        });
+        const listing = await engine.call<VaultListOutput>(
+          "vault.list",
+          {
+            dir,
+            cursor,
+            ...(path.split("/")[0] === ".agents" ? { purpose: "workbench-files" } : { includeProtected: true }),
+          },
+          { signal: controller.signal },
+        );
         const entry = listing.entries.find((file) => file.path === path && file.kind !== "dir");
         if (entry) {
           if (live) {
@@ -177,6 +182,7 @@ function UnindexedFileLookup({
     });
     return () => {
       live = false;
+      controller.abort();
     };
   }, [engine, path, attempt]);
 

@@ -41,8 +41,9 @@ function useImageSource(
   useEffect(() => {
     if (!enabled || (isCurrent && !isCurrent())) return;
     let alive = true;
+    const controller = new AbortController();
     engine
-      .call<{ base64: string }>("vault.readBinary", { path })
+      .call<{ base64: string }>("vault.readBinary", { path }, { signal: controller.signal })
       .then((r) => {
         if (!alive || (isCurrent && !isCurrent())) return;
         const src = `data:${IMAGE_MIME[ext] ?? "application/octet-stream"};base64,${r.base64}`;
@@ -54,6 +55,7 @@ function useImageSource(
       });
     return () => {
       alive = false;
+      controller.abort();
     };
   }, [engine, path, ext, key, size, mtimeMs, enabled, isCurrent]);
   const current = state?.key === key ? state : null;
