@@ -43,6 +43,7 @@ const old = { ...entry, id: "revision-previous", title: "以前的版本", path:
 const plugin = { id: "versioning", runtimeState: "active", desiredEnabled: true };
 const historyQueries = () => called.filter(({ name }) => name === "history.timeline");
 const onOpenHistory = vi.fn();
+const selectTab = vi.fn();
 const flush = vi.fn(async () => true);
 const navigate = vi.fn();
 const noop = () => undefined;
@@ -58,7 +59,7 @@ function view(path = first, open = true, tab: InspectorTab = "history" as Inspec
         {...{ active }}
         headings={[]}
         tab={tab}
-        onTab={noop}
+        onTab={selectTab}
         notePaths={[first, second]}
         readOnly
         flush={flush}
@@ -73,20 +74,19 @@ function view(path = first, open = true, tab: InspectorTab = "history" as Inspec
 }
 beforeEach(() => {
   query.clear();
-  project.call
-    .mockReset()
-    .mockResolvedValue({
-      kind: "document-commits",
-      state: "not-repository",
-      head: null,
-      entries: [],
-      next: null,
-      boundary: "complete",
-    });
+  project.call.mockReset().mockResolvedValue({
+    kind: "document-commits",
+    state: "not-repository",
+    head: null,
+    entries: [],
+    next: null,
+    boundary: "complete",
+  });
   called.length = 0;
   retry.mockClear();
   requestOpenTask.mockClear();
   onOpenHistory.mockClear();
+  selectTab.mockClear();
   navigate.mockClear();
   flush.mockClear();
   query.set("plugins.list", ok([plugin]));
@@ -133,7 +133,10 @@ test("Notes 只在当前文档历史分区打开时读取版本元数据，查�
   expect(onOpenHistory).toHaveBeenCalledExactlyOnceWith(old.id);
   fireEvent.click(within(timeline).getByRole("button", { name: "刷新保存版本" }));
   expect(retry).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByRole("button", { name: "版本历史" }));
+  fireEvent.click(screen.getByRole("button", { name: "版本历史", exact: true }));
+  expect(selectTab).toHaveBeenCalledExactlyOnceWith("history");
+  expect(onOpenHistory).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "在全局查看此文件或恢复", exact: true }));
   expect(onOpenHistory).toHaveBeenLastCalledWith();
   expect(flush).not.toHaveBeenCalled();
   expect(navigate).not.toHaveBeenCalled();

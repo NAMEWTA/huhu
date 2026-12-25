@@ -1122,6 +1122,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         notePaths={(every.data ?? []).map((x) => x.path)}
         flush={flushForComments}
         historyGeneration={historyGeneration}
+        getHistoryFocus={() => (inspectorActive ? (editorPort?.comparisonFocusTarget?.() ?? null) : null)}
         getHistoryBuffer={() => documentSessions.get(vaultId, selected)}
         readOnly={vault.data?.readOnly !== false}
         onClose={closeInspector}

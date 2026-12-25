@@ -1,6 +1,7 @@
 import { Button, Dialog } from "@huhu/ui";
 import { host, useEngine } from "@huhu/workbench";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ComparisonFocus } from "./documents/comparison-focus.js";
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { DocumentSession, SessionSnapshot } from "./documents/DocumentSession.js";
 import { NoteReviewDiff } from "./documents/NoteReviewDiff.js";
 
@@ -34,6 +35,13 @@ export function NoteTimelineCompare({
   const [failed, setFailed] = useState("");
   const [retry, setRetry] = useState(0);
   const attempt = useRef(0);
+  const resolveEditorFocus = useContext(ComparisonFocus),
+    returnFocus = useRef<HTMLElement | null>(null);
+  const returnToDocument = () => {
+    returnFocus.current =
+      session.getComparisonSnapshot() && session.id.path === path ? (resolveEditorFocus?.() ?? null) : null;
+    onClose();
+  };
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const eligible = live !== null && session.id.path === path && session.id.vaultId === engine.vaultId;
@@ -124,8 +132,9 @@ export function NoteTimelineCompare({
       wide
       title="所选版本与当前文稿"
       testId="note-timeline-comparison"
-      onClose={onClose}
-      actions={<Button onClick={onClose}>返回文稿</Button>}
+      returnFocusRef={returnFocus}
+      onClose={returnToDocument}
+      actions={<Button onClick={returnToDocument}>返回文稿</Button>}
     >
       {failed ? (
         <>
