@@ -16,6 +16,7 @@ import { errors } from "@huhu/contracts";
 import { OperationLog, VaultFiles, type CreationPeerProof } from "@huhu/vault";
 import { afterEach, expect, test, vi } from "vitest";
 import { GitRunner } from "../src/engine/git.js";
+import { VaultGit } from "../src/engine/repo.js";
 import { captureWorkbenchBaseline } from "../src/engine/workbench-baseline.js";
 import { discardWorkbenchFile, previewWorkbenchDiscard } from "../src/engine/workbench-discard.js";
 
@@ -133,6 +134,33 @@ test("已暂存后再次编辑：确认弃用只恢复 index 版本、原HEAD和
   expect(f.git("status", "--porcelain", "--", f.selected)).toBe(`M  ${f.selected}`);
   expect(existsSync(f.indexPath + ".lock")).toBe(false);
   expect(f.operations.load("discard-fixture")?.state).toBe("committed");
+}, 30_000);
+
+test("普通弃用后查看工作区和暂存差异：只读预览不刷新真实 index 的任何 stat 字节", async () => {
+  const f = fixture(),
+    repository = new VaultGit(f.root),
+    expectedIndex = f.index(),
+    head = f.git("rev-parse", "HEAD");
+  const dirty = await repository.diff({ path: f.selected });
+  expect(dirty).toContain("+未暂存修改");
+  expect(f.index()).toEqual(expectedIndex);
+  const review = await f.prepare();
+  await f.perform(review);
+  expect(f.get(f.selected)).toBe("暂存版本\n");
+  expect(f.index()).toEqual(expectedIndex);
+  // A normal worktree comparison must stay read-only even though the restored
+  // file now has different stat metadata from the identical staged blob.
+  expect(await repository.diff({ path: f.selected })).toBe("");
+  expect(f.index()).toEqual(expectedIndex);
+  const staged = await repository.diff({ path: f.selected, staged: true, stablePreview: true });
+  expect(staged).toContain("+暂存版本");
+  expect(staged).toContain("-HEAD");
+  expect(f.index()).toEqual(expectedIndex);
+  expect(f.git("rev-parse", "HEAD")).toBe(head);
+  expect(f.git("show", ":" + f.selected)).toBe("暂存版本");
+  expect(f.get(f.other)).toBe("邻项未暂存修改\n");
+  expect(f.get(f.untracked)).toBe("未跟踪原字节\n");
+  expect(f.git("config", "--local", "--list")).not.toMatch(/^diff\.autorefreshindex=/im);
 }, 30_000);
 
 test("只预览后取消不写入任何工作文件、index、HEAD或操作日志", async () => {

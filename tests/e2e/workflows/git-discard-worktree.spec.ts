@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -64,8 +65,12 @@ test("B03/A22 普通工作区只放弃已核对未暂存内容，取消与晚到
   const index = () => readFileSync(path.join(vault, ".git", "index"));
   const expectedIndex = index(),
     head = git(vault, "rev-parse", "HEAD");
-  const unchanged = () => {
-    expect(index()).toEqual(expectedIndex);
+  const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+  const waypoints: { phase: string; indexBytes: number; indexSha256: string }[] = [];
+  const unchanged = (phase: "cancel" | "late-save" | "confirmed") => {
+    const observedIndex = index();
+    waypoints.push({ phase, indexBytes: observedIndex.length, indexSha256: digest(observedIndex) });
+    expect(observedIndex, phase).toEqual(expectedIndex);
     expect(git(vault, "rev-parse", "HEAD")).toBe(head);
     expect(git(vault, "show", ":" + selected)).toBe(staged.trimEnd());
     expect(readFileSync(path.join(vault, other), "utf8")).toBe("另一个未暂存修改\n");
@@ -94,21 +99,21 @@ test("B03/A22 普通工作区只放弃已核对未暂存内容，取消与晚到
     await cancel.click();
     await expect(discard).toBeFocused();
     expect(current()).toBe(working);
-    unchanged();
+    unchanged("cancel");
     await discard.click();
     await expect(confirm).toBeEnabled();
     writeFileSync(path.join(vault, selected), late);
     await confirm.click();
     await expect(gitPage.getByTestId("git-discard-receipt")).toContainText("原确认未执行");
     expect(current()).toBe(late);
-    unchanged();
+    unchanged("late-save");
     await expect(discard).toBeEnabled();
     await discard.click();
     await expect(confirm).toBeEnabled();
     await confirm.click();
     await expect(gitPage.getByTestId("git-discard-receipt")).toContainText("已放弃未暂存更改");
     await expect.poll(current).toBe(staged);
-    unchanged();
+    unchanged("confirmed");
     await expect(gitPage.getByTestId("git-change").filter({ hasText: selected })).toHaveCount(0);
     await gitPage.getByRole("button", { name: "暂存区", exact: true }).click();
     const stageRow = gitPage.getByTestId("git-staged").filter({ hasText: selected });
@@ -118,6 +123,13 @@ test("B03/A22 普通工作区只放弃已核对未暂存内容，取消与晚到
     await expect(comparison).toContainText(staged.trim());
     await expect(comparison).not.toContainText(late.trim());
   } finally {
-    await close();
+    try {
+      await test.info().attach("ordinary-discard-index-waypoints", {
+        contentType: "application/json",
+        body: Buffer.from(JSON.stringify({ version: 1, baseline: digest(expectedIndex), waypoints })),
+      });
+    } finally {
+      await close();
+    }
   }
 });
