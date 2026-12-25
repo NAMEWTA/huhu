@@ -22,7 +22,9 @@ test("B11 普通明确md引用真缺失经确认新建、取消无写，回任�
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1360, 900));
     const rail = page.getByRole("navigation", { name: "功能图标栏", exact: true });
     await rail.getByRole("button", { name: "任务", exact: true }).click();
-    const detail = page.getByTestId("task-detail").and(page.getByRole("region", { name: `任务详情 ${title}`, exact: true }));
+    const detail = page
+      .getByTestId("task-detail")
+      .and(page.getByRole("region", { name: `任务详情 ${title}`, exact: true }));
     if (!(await detail.isVisible())) await page.getByRole("button", { name: `打开任务 ${title}`, exact: true }).click();
     await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
     const related = detail.getByTestId("detail-references");

@@ -13,11 +13,20 @@ export interface TaskReferenceCreationPort {
 /** Client spelling gate only. This never grants permission or establishes
  * absence: the normal Notes owner must inspect the actual target. */
 export function explicitMarkdownSpelling(value: string) {
-  return value.endsWith(".md") && value.trim() === value && !value.startsWith("/") &&
-    !value.includes("\\") && value.split("/").every((part) => part && !part.startsWith(".") && part.trim() === part);
+  return (
+    value.endsWith(".md") &&
+    value.trim() === value &&
+    !value.startsWith("/") &&
+    !value.includes("\\") &&
+    value.split("/").every((part) => part && !part.startsWith(".") && part.trim() === part)
+  );
 }
 
-export function TaskReferenceCreate({ target, creation, stillMissing }: {
+export function TaskReferenceCreate({
+  target,
+  creation,
+  stillMissing,
+}: {
   target: string;
   creation: TaskReferenceCreationPort;
   stillMissing(): boolean;
@@ -113,13 +122,7 @@ export function TaskReferenceCreate({ target, creation, stillMissing }: {
 
   return (
     <>
-      <Button
-        ref={trigger}
-        variant="ghost"
-        controlSize="micro"
-        disabled={busy}
-        onClick={() => void prepare()}
-      >
+      <Button ref={trigger} variant="ghost" controlSize="micro" disabled={busy} onClick={() => void prepare()}>
         核对新建笔记
       </Button>
       {msg ? <small role="status">{msg}</small> : null}
@@ -128,7 +131,7 @@ export function TaskReferenceCreate({ target, creation, stillMissing }: {
         title="新建引用笔记"
         confirmLabel="确认新建"
         returnFocusRef={trigger}
-        resolveReturnFocus={() => rowAnchor.current?.isConnected && creation.current() ? rowAnchor.current : null}
+        resolveReturnFocus={() => (rowAnchor.current?.isConnected && creation.current() ? rowAnchor.current : null)}
         loading={busy}
         onCancel={cancel}
         onConfirm={() => void confirm()}

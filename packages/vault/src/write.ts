@@ -448,7 +448,10 @@ export class VaultFiles {
     if (sync) authorize();
     const previous = create ? undefined : statSync(absolute, { throwIfNoEntry: false });
     const target = previous ? replacementPath(absolute) : absolute;
-    const confirmed = expectedParentIdentity === undefined ? undefined : confirmedExistingParent(path.dirname(target), expectedParentIdentity);
+    const confirmed =
+      expectedParentIdentity === undefined
+        ? undefined
+        : confirmedExistingParent(path.dirname(target), expectedParentIdentity);
     const directory = confirmed?.directory ?? replacementPath(path.dirname(target));
     const name = transaction ? path.posix.basename(transaction.stage) : CREATION_STAGE_PREFIX + randomUUID();
     const stage = path.join(directory, name);

@@ -793,7 +793,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     }),
   );
   const referenceCreation = new NoteReferenceCreation(svc);
-  api.defineCapability(bind(noteTools.referenceCreate, (c, i) => referenceCreation.run(c, i, (id) => changed(id, "created"))));
+  api.defineCapability(
+    bind(noteTools.referenceCreate, (c, i) => referenceCreation.run(c, i, (id) => changed(id, "created"))),
+  );
   api.defineCapability(
     bind(noteTools.templatesList, (c) =>
       svc.templatePaths().filter((rel) => {

@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { errors, isWorkbenchCaller, type NoteReferenceCreateInput, type NoteReferenceCreateResult } from "@huhu/contracts";
+import {
+  errors,
+  isWorkbenchCaller,
+  type NoteReferenceCreateInput,
+  type NoteReferenceCreateResult,
+} from "@huhu/contracts";
 import type { CapabilityContext } from "@huhu/kernel";
 import path from "node:path/posix";
 import type { NotesService } from "./service.js";
@@ -22,9 +27,15 @@ export class NoteReferenceCreation {
   private authorize(c: CapabilityContext, relative: string) {
     c.signal.throwIfAborted();
     if (
-      !isWorkbenchCaller(c.caller) || !c.subject || (c.caller === "desktop" && c.subject !== "desktop") ||
-      c.delegatedBy || c.session || !c.assertCapabilityCurrent || !c.currentKnowledge
-    ) throw errors.permissionDenied("任务引用笔记新建");
+      !isWorkbenchCaller(c.caller) ||
+      !c.subject ||
+      (c.caller === "desktop" && c.subject !== "desktop") ||
+      c.delegatedBy ||
+      c.session ||
+      !c.assertCapabilityCurrent ||
+      !c.currentKnowledge
+    )
+      throw errors.permissionDenied("任务引用笔记新建");
     c.assertCapabilityCurrent();
     const live = c.currentKnowledge();
     const folder = path.dirname(relative);
@@ -33,7 +44,11 @@ export class NoteReferenceCreation {
     if ((c.knowledge && !allowed(c.knowledge)) || !allowed(live)) throw errors.permissionDenied("任务引用笔记新建");
   }
 
-  async run(c: CapabilityContext, input: NoteReferenceCreateInput, onCreated: (id: string) => void): Promise<NoteReferenceCreateResult> {
+  async run(
+    c: CapabilityContext,
+    input: NoteReferenceCreateInput,
+    onCreated: (id: string) => void,
+  ): Promise<NoteReferenceCreateResult> {
     const authorize = () => this.authorize(c, input.path);
     authorize();
     const actor = JSON.stringify([c.caller, c.subject]);
@@ -49,9 +64,17 @@ export class NoteReferenceCreation {
       authorize();
       const confirmation = randomUUID();
       this.pending.set(confirmation, {
-        actor, path: location.path, parentIdentity: location.parentIdentity, expires: now + TTL_MS,
+        actor,
+        path: location.path,
+        parentIdentity: location.parentIdentity,
+        expires: now + TTL_MS,
       });
-      return { state: "ready", path: location.path, confirmation, expiresAt: new Date(Date.now() + TTL_MS).toISOString() };
+      return {
+        state: "ready",
+        path: location.path,
+        confirmation,
+        expiresAt: new Date(Date.now() + TTL_MS).toISOString(),
+      };
     }
     const record = this.pending.get(input.confirmation);
     if (!record || record.actor !== actor || record.path !== input.path)

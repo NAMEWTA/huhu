@@ -63,15 +63,20 @@ test("明确绑定真实未变父目录可正常独占新建；不影响相邻�
     expect(readFileSync(path.join(parent, "未来.md"), "utf8")).toBe("已确认正文");
     expect(readFileSync(path.join(parent, "原笔记.md"), "utf8")).toBe("相邻原稿");
     // No accidental generic-use of this narrowly confirmed-parent flag.
-    await expect(vault.files.write("普通目录/无确认.md", Buffer.from("no"), {
-      expectedVersion: null, expectedParentIdentity: identity,
-    })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(
+      vault.files.write("普通目录/无确认.md", Buffer.from("no"), {
+        expectedVersion: null,
+        expectedParentIdentity: identity,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect(existsSync(path.join(parent, "无确认.md"))).toBe(false);
-    await expect(vault.files.write("普通目录/原笔记.md", Buffer.from("no"), {
-      expectedVersion: vault.files.currentVersion("普通目录/原笔记.md"),
-      expectedParentIdentity: identity,
-      beforeCommit: () => undefined,
-    })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(
+      vault.files.write("普通目录/原笔记.md", Buffer.from("no"), {
+        expectedVersion: vault.files.currentVersion("普通目录/原笔记.md"),
+        expectedParentIdentity: identity,
+        beforeCommit: () => undefined,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect(readFileSync(path.join(parent, "原笔记.md"), "utf8")).toBe("相邻原稿");
     // This opt-in must not change the existing generic create semantics.
     await vault.files.write("普通默认/仍可新建.md", Buffer.from("原默认行为"), { expectedVersion: null });
