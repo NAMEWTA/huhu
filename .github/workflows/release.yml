@@ -24,6 +24,7 @@ jobs:
     timeout-minutes: 120
     env:
       NODE_OPTIONS: --max-old-space-size=4096
+      HUHU_RELEASE_TARGET: ${{ matrix.target }}
       PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/packaged-journeys.json
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +33,7 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
+      - run: node scripts/check-release-run.mjs package ${{ matrix.target }}
       - run: pnpm install --frozen-lockfile
       - name: 标签与版本号一致
         if: startsWith(github.ref, 'refs/tags/v')
@@ -44,38 +46,64 @@ jobs:
         if: runner.os == 'Linux'
       - run: pnpm test
         if: runner.os == 'Linux'
+      - run: node --test --test-concurrency=1 scripts/release-run-context.test.mjs scripts/owned-packaged-plan.test.mjs scripts/finalize-release-assets.test.mjs scripts/check-release-workflow.test.mjs
+        if: runner.os == 'Linux'
       - run: pnpm notices
       - run: pnpm build
       - run: pnpm --filter @huhu/desktop exec electron-builder --publish never
       - run: node scripts/checksums.mjs apps/desktop/release ${{ matrix.target }}
-      - name: 冒烟（Linux）
+      - name: 核对实际发行 ASAR、extraResources、包文件和版本提交
+        run: node scripts/verify-release-packaging.mjs ${{ matrix.target }}
+      - name: 准备 Linux 私有浏览器、Secret Service 和固定 Codex
         if: runner.os == 'Linux'
-        run: sh scripts/smoke-linux.sh apps/desktop/release/HUHU-*-linux-x64.AppImage
-      - name: 命令行冒烟（Linux）
-        if: runner.os == 'Linux'
-        run: |
-          cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE"/apps/desktop/release/HUHU-*-linux-x64.AppImage --appimage-extract >/dev/null
-          sh "$GITHUB_WORKSPACE/scripts/smoke-cli.sh" "$RUNNER_TEMP/squashfs-root" "$(node -p "require('$GITHUB_WORKSPACE/apps/desktop/package.json').version")"
-      - name: 打包后 E2E 子集（Linux）
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends gnome-keyring dbus-x11
-          exe="$(find apps/desktop/release/linux-unpacked -maxdepth 1 -type f -iname 'huhu' | head -1)"
-          test -n "$exe"
-          HUHU_PACKAGED_EXE="$PWD/$exe" dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec xvfb-run -a pnpm e2e:packaged --reporter=list,json'
-      - name: 打包后 E2E 子集（macOS）
-        if: runner.os == 'macOS'
-        run: |
-          export TMPDIR=/tmp
-          HUHU_PACKAGED_EXE="$PWD/apps/desktop/release/mac-arm64/HUHU.app/Contents/MacOS/HUHU" pnpm e2e:packaged --reporter=list,json
-      - name: 打包后 E2E 子集（Windows）
-        if: runner.os == 'Windows'
         shell: bash
-        run: HUHU_PACKAGED_EXE="$PWD/apps/desktop/release/win-unpacked/HUHU.exe" pnpm e2e:packaged --reporter=list,json
+        run: |
+          set -euo pipefail
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/release-chromium"
+          pnpm exec playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends gnome-keyring dbus-x11
+          dir="$RUNNER_TEMP/release-codex-0.170.0"
+          mkdir -m 700 "$dir"
+          curl --disable -fsSL https://github.com/openai/codex/releases/download/rust-v0.170.0/codex-x86_64-unknown-linux-musl.tar.gz -o "$dir/codex.tar.gz"
+          codex="$dir/codex-x86_64-unknown-linux-musl"
+          python3 scripts/extract-release-tool.py codex "$dir/codex.tar.gz" "$codex"
+          echo "880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971  $codex" | sha256sum -c -
+          echo "HUHU_CODEX_DISPATCH_BIN=$codex" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" >> "$GITHUB_ENV"
+      - name: 冒烟（Linux，精确发行 AppImage 和自有进程）
+        if: runner.os == 'Linux'
+        run: python3 scripts/run-release-linux-owned.py appimage
+      - name: 命令行冒烟（Linux，真实 CLI 与原 AppImage）
+        if: runner.os == 'Linux'
+        run: python3 scripts/run-release-linux-owned.py cli
+      - name: 六项打包后 E2E（Linux，独立 D-Bus）
+        if: runner.os == 'Linux'
+        run: python3 scripts/run-release-linux-owned.py unpacked-stock
+      - name: 独立 Linux 真实 AppImage 凭据旅程
+        if: runner.os == 'Linux'
+        run: python3 scripts/run-release-linux-owned.py appimage-credentials
+      - name: 六项打包后 E2E（macOS 或 Windows，一次性托管）
+        if: runner.os != 'Linux'
+        run: node scripts/run-release-credentials.mjs
+        env:
+          HUHU_RELEASE_OWNED_SELECTION: stock
+      - name: 独立 macOS 或 Windows 原生凭据旅程（一次性托管）
+        if: runner.os != 'Linux'
+        run: node scripts/run-release-credentials.mjs
+        env:
+          HUHU_RELEASE_OWNED_SELECTION: credentials
+      - name: 严格核对真实六项常规旅程（0 skip）
+        run: node scripts/check-candidate-report.mjs test-results/owned-unpacked-stock-journey.json package-stock
+      - name: 严格核对真实 Linux 凭据旅程（0 skip）
+        if: runner.os == 'Linux'
+        run: node scripts/check-candidate-report.mjs test-results/owned-appimage-credentials-journey.json credentials
+      - name: 严格核对真实 macOS 或 Windows 凭据旅程（0 skip）
+        if: runner.os != 'Linux'
+        run: node scripts/check-candidate-report.mjs test-results/owned-unpacked-credentials-journey.json credentials
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: packaged-diagnostics-${{ github.sha }}-${{ matrix.target }}
+          name: packaged-diagnostics-${{ github.sha }}-${{ matrix.target }}-a${{ github.run_attempt }}
           path: |
             apps/desktop/out/build-info.json
             test-results
@@ -83,7 +111,7 @@ jobs:
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
-          name: HUHU-${{ matrix.target }}
+          name: HUHU-${{ matrix.target }}-a${{ github.run_attempt }}
           if-no-files-found: error
           retention-days: 30
           path: |
@@ -96,6 +124,8 @@ jobs:
   linux-server:
     runs-on: ubuntu-22.04
     timeout-minutes: 60
+    env:
+      HUHU_RELEASE_TARGET: server-linux-amd64
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -103,6 +133,7 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
+      - run: node scripts/check-release-run.mjs linux-server server-linux-amd64
       - run: pnpm install --frozen-lockfile
       - run: node scripts/sync-version.mjs --check
       - name: 核对服务发行版本和架构
@@ -112,12 +143,44 @@ jobs:
           test "v$(node -p "require('./apps/server/package.json').version")" = "$GITHUB_REF_NAME"
       - run: pnpm notices
       - run: pnpm --filter @huhu/server run package:linux
-      - run: pnpm exec playwright install --with-deps chromium
-      - name: 解包验证无桌面服务、Web 登录和公开 MCP
-        run: pnpm e2e tests/e2e/workflows/linux-server-package.spec.ts --workers=1
+      - name: 核对实际发行服务器归档和校验和
+        run: node scripts/verify-release-packaging.mjs server-linux-amd64
+      - name: 准备仅本次发行服务旅程的实际固定 HC 与 Codex
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/release-chromium"
+          pnpm exec playwright install --with-deps chromium
+          root="$RUNNER_TEMP/rs-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -m 700 "$root"
+          mkdir -m 700 "$root/hc-0.1.23" "$root/codex-0.170.0"
+          hcdir="$root/hc-0.1.23"
+          curl --disable -fsSL https://releases.herdr.dev/core/0.1.23/herdr-core-linux-x86_64.tar.gz -o "$hcdir/hc.tar.gz"
+          echo "c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d  $hcdir/hc.tar.gz" | sha256sum -c -
+          python3 scripts/extract-release-tool.py hc "$hcdir/hc.tar.gz" "$hcdir/hc"
+          echo "10efdba04b80f46be9c13a68fc28f9293084456f778f60c49f1ed0e4e6eedbee  $hcdir/hc" | sha256sum -c -
+          mkdir -m 700 "$root/version-home" "$root/version-home/r"
+          env HOME="$root/version-home" XDG_CONFIG_HOME="$root/version-home" XDG_DATA_HOME="$root/version-home" XDG_RUNTIME_DIR="$root/version-home/r" HC_SOCKET="$root/version-home/r/hc.sock" "$hcdir/hc" --version | grep -Fx 'hc 0.1.23'
+          codexdir="$root/codex-0.170.0"
+          curl --disable -fsSL https://github.com/openai/codex/releases/download/rust-v0.170.0/codex-x86_64-unknown-linux-musl.tar.gz -o "$codexdir/codex.tar.gz"
+          python3 scripts/extract-release-tool.py codex "$codexdir/codex.tar.gz" "$codexdir/codex-x86_64-unknown-linux-musl"
+          echo "880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971  $codexdir/codex-x86_64-unknown-linux-musl" | sha256sum -c -
+          echo "PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" >> "$GITHUB_ENV"
+      - name: 解包验证无桌面服务、Web 登录和公开 MCP（原两项，0 skip）
+        run: python3 scripts/run-release-linux-owned.py server
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-packaging-diagnostics-${{ github.sha }}-a${{ github.run_attempt }}
+          path: |
+            test-results/release-packaging-server-linux-amd64.json
+            test-results/release-server-journeys.json
+            test-results/release-server-native.json
+            test-results/release-owned-server.json
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
-          name: HUHU-server-linux-amd64
+          name: HUHU-server-linux-amd64-a${{ github.run_attempt }}
           if-no-files-found: error
           retention-days: 30
           path: |
@@ -131,23 +194,29 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+    env:
+      HUHU_RELEASE_TARGET: release-assets
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: node scripts/check-release-run.mjs release release-assets
       - uses: actions/download-artifact@v4
         with:
-          path: dist
-          pattern: HUHU-*
-          merge-multiple: true
-      - name: 合并校验和
+          path: download
+          pattern: HUHU-*-a${{ github.run_attempt }}
+          merge-multiple: false
+      - name: 严格合并本次尝试的五种发行文件及校验和
         run: |
+          set -euo pipefail
+          node scripts/finalize-release-assets.mjs download dist
           cd dist
-          cat SHA256SUMS-*.txt > SHA256SUMS.txt
-          rm SHA256SUMS-*.txt
-          test -s "HUHU-${GITHUB_REF_NAME#v}-server-linux-amd64.tar.gz"
           sha256sum -c SHA256SUMS.txt
       - name: 创建 Release 草稿（人工审阅后发布）
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           pre=""; case "${GITHUB_REF_NAME}" in *-*) pre="--prerelease" ;; esac # v0.0.1-rc.1 这样带后缀的标签是预发布
-          gh release create "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" --draft $pre --title "HUHU ${GITHUB_REF_NAME}" \
+          gh release create "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" --verify-tag --draft $pre --title "HUHU ${GITHUB_REF_NAME}" \
             --notes "未签名安装包。Windows SmartScreen 选择“仍要运行”；macOS 首次打开右键“打开”或执行 xattr -dr com.apple.quarantine /Applications/HUHU.app；Linux AppImage 需 chmod +x。校验：sha256sum -c SHA256SUMS.txt。"
