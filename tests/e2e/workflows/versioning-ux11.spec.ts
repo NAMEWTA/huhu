@@ -189,7 +189,53 @@ test("桌面版本历史打开原名笔记，Git 全部暂存、取消与提交�
     await expect(page.getByLabel("提交说明")).toHaveValue("验收批量提交");
     await page.getByRole("button", { name: "提交", exact: true }).click();
     await confirmation.getByRole("button", { name: "确认提交" }).click();
-    await expect(page.getByText("已创建提交", { exact: true })).toBeVisible();
+    try {
+      await expect(page.getByText("已创建提交", { exact: true })).toBeVisible();
+    } catch (cause) {
+      const receipt = page.getByTestId("git-commit-receipt");
+      const hints = await receipt
+        .evaluateAll((rows) =>
+          rows.slice(0, 2).map((row) => {
+            const message = row.textContent ?? "";
+            return {
+              visible: !!row.getClientRects().length,
+              completed: message.includes("已创建提交"),
+              review: message.includes("回查原操作"),
+              notAccepted: message.includes("原提交未受理"),
+              unsupported: message.includes("未通过原生提交条件"),
+              changed: message.includes("暂存内容已变化"),
+              other:
+                !!message &&
+                !["已创建提交", "原提交未受理", "回查原操作", "未通过原生提交条件", "暂存内容已变化"].some((mark) =>
+                  message.includes(mark),
+                ),
+            };
+          }),
+        )
+        .catch(() => []);
+      // Classify only the explicitly named synthetic repo and fixed settings.
+      // No raw Git configuration, user info, paths, messages or stderr are recorded.
+      const keys = git(vault, "config", "--includes", "--name-only", "--list").toLowerCase().split(/\r?\n/u);
+      const includes = keys.some((k) => k.startsWith("include.") || k.startsWith("includeif."));
+      const externalFilter = keys.some((k) => k.startsWith("filter."));
+      const customHooks = keys.includes("core.hookspath");
+      await test
+        .info()
+        .attach("B03-ordinary-commit-terminal", {
+          contentType: "application/json",
+          body: JSON.stringify({
+            phase: "confirm-commit",
+            hints,
+            didHeadMove: git(vault, "rev-parse", "HEAD") !== before,
+            exactSubject: git(vault, "log", "-1", "--format=%s") === "验收批量提交",
+            includes,
+            externalFilter,
+            customHooks,
+          }),
+        })
+        .catch(() => {});
+      throw cause;
+    }
     await expect.poll(() => git(vault, "log", "-1", "--format=%s")).toBe("验收批量提交");
     expect(git(vault, "show", "HEAD:一号待提交.md")).toBe("一号内容");
     expect(git(vault, "show", "HEAD:二号待提交.md")).toBe("二号内容");

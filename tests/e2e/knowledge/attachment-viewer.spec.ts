@@ -200,14 +200,64 @@ async function viewer(page: Page, resize: (w: number, h: number) => Promise<void
   await expect(dialog).not.toBeVisible();
   await expect(thumb).toBeFocused();
 }
-async function documentViewer(page: Page) {
+async function documentViewer(page: Page, host: AttachmentHost) {
   await treeItem(page, note).click();
   const doc = page.getByTestId("note-document"),
     rich = doc.getByTestId("markdown-editor").locator(".ProseMirror");
-  const image = rich.getByTestId("image-slot").locator("img");
-  await expect(image).toBeVisible();
-  await image.scrollIntoViewIfNeeded();
-  await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1200);
+  // The actual note's image comes after 48 paragraphs and loads lazily.
+  // Reach its real, already-mounted slot before requiring decoded pixels.
+  const slot = rich.getByTestId("image-slot"),
+    image = slot.locator("img");
+  try {
+    await expect(slot).toHaveCount(1);
+    await slot.scrollIntoViewIfNeeded();
+    await expect(slot).toBeInViewport();
+    await expect(image).toBeVisible();
+    await image.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => image.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight]))
+      .toEqual([1200, 900]);
+    expect((await imageIdentity(image, photo)).matches).toBe(true);
+  } catch (cause) {
+    const startup = await slot
+      .evaluateAll((nodes) =>
+        nodes.slice(0, 2).map((el) => {
+          const img = el.querySelector("img");
+          const slotRect = el.getBoundingClientRect(),
+            rect = img?.getBoundingClientRect();
+          const src = img?.getAttribute("src");
+          const kind = el.getAttribute("data-image-error-kind");
+          return {
+            slotArea: slotRect.width > 0 && slotRect.height > 0,
+            viewport: slotRect.top < innerHeight && slotRect.bottom > 0,
+            img: !!img,
+            area: !!rect && rect.width > 0 && rect.height > 0,
+            hidden: img?.hidden ?? null,
+            lazy: img?.loading === "lazy",
+            complete: img?.complete ?? null,
+            width: img?.naturalWidth ?? null,
+            height: img?.naturalHeight ?? null,
+            source: src?.startsWith("blob:")
+              ? "blob"
+              : src?.startsWith("/")
+                ? "root-relative"
+                : src
+                  ? "other"
+                  : "absent",
+            errorKind: kind === "not-found" || kind === "undisplayable" ? kind : kind ? "other" : "none",
+          };
+        }),
+      )
+      .catch(() => []);
+    await test
+      .info()
+      .attach("B10-long-note-inline-image", {
+        contentType: "application/json",
+        body: JSON.stringify({ host, startup }),
+      })
+      .catch(() => {});
+    throw cause;
+  }
   const savedDom = await rich.elementHandle();
   const savedImage = await image.boundingBox();
   const tabs = page.getByTestId("document-tabs");
@@ -262,7 +312,7 @@ test("B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用�
     await resize(1280, 850);
     await enter(desktop.page);
     await viewer(desktop.page, resize, "desktop");
-    await documentViewer(desktop.page);
+    await documentViewer(desktop.page, "desktop");
     // Keep the real renderer→preload→native host path, but never open or execute the ordinary .cmd fixture.
     await desktop.app.evaluate(({ shell }) => {
       const events: string[] = [];
@@ -326,7 +376,7 @@ test("B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用�
       await connectWebWorkbench(web, access.link);
       await enter(web);
       await viewer(web, (width, height) => web.setViewportSize({ width, height }), "web");
-      await documentViewer(web);
+      await documentViewer(web, "web");
       await treeItem(web, script).click();
       const empty = web.getByTestId("file-unknown");
       await expect(empty).toBeVisible();
