@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { openApp } from "../helpers/launch.js";
+import { openOwnedApp } from "../helpers/launch.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 
 test("A14 系统页面在实际首用时具备自己的布局，往返后仍可操作", async () => {
-  const { page, close } = await openApp();
+  const { page, close } = await openOwnedApp();
   try {
     await engineReady(page);
     await page.setViewportSize({ width: 1280, height: 850 });

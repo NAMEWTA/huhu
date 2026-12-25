@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { loadRendererManifest, rendererAssetFile } from "../../../packages/contracts/src/renderer-assets.js";
-import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
 import { startLocalHost, createWebAccess, stopLocalHost } from "../helpers/public-workbench.js";
 import { treeItem } from "../helpers/tree.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
@@ -312,7 +312,7 @@ test("A14 actual plain Notes remains editable while a cold view waits, honors th
   expect(artifact, "requires shipped renderer graph").toBeTruthy();
   const owners = graphInfo(path.resolve(artifact!, "out/renderer-graph/renderer-graph.json"));
   admit(owners, "dual");
-  const desktop = await openApp(
+  const desktop = await openOwnedApp(
     {},
     withPluginChoices({ notes: true }, (vault) => {
       writeFileSync(path.join(vault, first), "# 实时正文\n");
