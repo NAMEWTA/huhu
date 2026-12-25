@@ -36,6 +36,8 @@
       "sync.get",
       "sync.preview",
       "sync.preview.file",
+      "sync.pushHead",
+      "sync.pushHead.preview",
       "sync.run",
       "sync.status",
       "sync.update"

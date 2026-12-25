@@ -28,7 +28,7 @@ import { PendingHistory } from "./pending-history.js";
 import { allowToolPath, assertToolPath, VaultGit, type RepositoryBaseline } from "./repo.js";
 import { GitRemoteCredentials, httpTarget, type GitAuthSummary, type GitCredentialHost } from "./remote-auth.js";
 import type { SafeGitSnapshots } from "./safe-git.js";
-import { VaultSync, type KnowledgeSyncPolicy, type SyncTreeValidation } from "./sync.js";
+import { VaultSync, type KnowledgeSyncPolicy, type PushHeadResult, type SyncTreeValidation } from "./sync.js";
 import { GitSyncPlans } from "./sync-plans.js";
 
 export { versioningCapabilityDescriptors } from "./descriptors.js";
@@ -456,6 +456,89 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     bindCapability(caps.syncPreviewFile, ({ signal }, input) =>
       sync.previewFile(input.comparison, input.direction, input.path, signal),
     ),
+  );
+  const pushHeadReceipts = new OperationReceipts(
+    path.join(api.vault.stateDir, "runtime", machineId(), "versioning-push-head-intents.ndjson"),
+  );
+  const runningPushHeads = new Map<string, Promise<PushHeadResult>>();
+  const pushHeadOwner = (c: CapabilityContext) => JSON.stringify([c.caller, c.subject ?? c.caller]);
+  api.defineCapability(
+    bindCapability(caps.syncPushHeadPreview, async (c) => {
+      if (external(c)) throw errors.capabilityNotExposed(caps.syncPushHeadPreview.name);
+      try {
+        return await sync.previewPushHead(c.signal, () => check(c, caps.syncPushHeadPreview.name), pushHeadOwner(c));
+      } catch (e) {
+        auto.noteManualFailure(e);
+        throw e;
+      }
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncPushHead, async (c, { approval }) => {
+      if (external(c)) throw errors.capabilityNotExposed(caps.syncPushHead.name);
+      files.assertWritable();
+      const owner = pushHeadOwner(c);
+      const capability = caps.syncPushHead.name;
+      const assertCurrent = () => check(c, capability);
+      assertCurrent();
+      // A newly fetched preview for exactly the same approved snapshots still refers to the same intent.
+      // It must never turn an accepted-but-unknown operation into a new send.
+      const { id: _previewId, ...coordinates } = approval;
+      const intentKey = JSON.stringify(coordinates);
+      const claim = pushHeadReceipts.claim(owner, capability, intentKey, coordinates);
+      if (claim.mismatch) throw errors.idempotencyMismatch();
+      if (!claim.fresh) {
+        if (claim.entry.phase === "completed" && claim.entry.result.ok)
+          return caps.syncPushHead.output.parse(claim.entry.result.data);
+        if (claim.entry.phase === "failed" && !claim.entry.result.ok) {
+          const { code, message, ...options } = claim.entry.result.error;
+          throw new HuhuError(code, message, options);
+        }
+        const running = runningPushHeads.get(claim.entry.operationId);
+        if (running) return running;
+        if (claim.entry.phase !== "accepted") throw errors.invalidInput("当前推送意图不能再次执行");
+        const accepted = claim.entry;
+        const checking = sync.inspectPushHead(approval, c.signal, assertCurrent).then((result) => {
+          pushHeadReceipts.complete(accepted, "completed", { ok: true, data: result });
+          return result;
+        });
+        runningPushHeads.set(accepted.operationId, checking);
+        try {
+          return await checking;
+        } finally {
+          runningPushHeads.delete(accepted.operationId);
+          publishStatus();
+        }
+      }
+      if (claim.entry.phase !== "accepted") throw new Error("Invalid push-head operation");
+      const accepted = claim.entry;
+      const running = sync.pushHead(approval, c.signal, assertCurrent, owner).then(
+        (result) => {
+          pushHeadReceipts.complete(accepted, "completed", { ok: true, data: result });
+          return result;
+        },
+        (error: unknown) => {
+          if (error instanceof HuhuError && error.details?.outcome !== "unknown") {
+            auto.noteManualFailure(error);
+            const data = error.toJSON();
+            const failure = { ...data, details: { ...data.details, outcome: "not-sent" } };
+            pushHeadReceipts.complete(accepted, "failed", { ok: false, error: failure });
+            throw new HuhuError(failure.code, failure.message, failure);
+          }
+          throw error;
+        },
+      );
+      runningPushHeads.set(accepted.operationId, running);
+      try {
+        return await running;
+      } catch (e) {
+        auto.noteManualFailure(e);
+        throw e;
+      } finally {
+        runningPushHeads.delete(accepted.operationId);
+        publishStatus();
+      }
+    }),
   );
   api.defineCapability(
     bindCapability(caps.syncRun, async (c, i) => {
