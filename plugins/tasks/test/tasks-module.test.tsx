@@ -4430,3 +4430,82 @@ test("A23 分类、完成和日历页面切换不会携带旧批选，撤权只�
   expect(pickedIds()).toEqual([]);
   expect(fixture.engine.call).not.toHaveBeenCalled();
 });
+
+test("A23 取消批量确认保留真实选中，重新核对后只提交当前版本和一次移动", async () => {
+  organizeFolders([folderFixture("org-source"), folderFixture("org-target")]);
+  const first = makeTask("org-first", { folderId: "org-source", order: 0 });
+  const other = makeTask("org-other", { folderId: "org-source", order: 1 });
+  fixture.tasks = [first, other];
+  render();
+  await openFolder("org-source");
+  await click(button("批量选择"));
+  await click(row(first.id).querySelector<HTMLInputElement>('input[type="checkbox"]')!);
+  expect(pickedIds()).toEqual([first.id]);
+  const bar = () => element('[aria-label="批量操作"]');
+  await click(button("完成", bar()));
+  const cancelled = get("task-status-dialog");
+  await click(button("取消", cancelled));
+  await settle();
+  expect(get("task-status-dialog")).toBeNull();
+  expect(pickedIds()).toEqual([first.id]);
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+
+  const current = { ...first, version: "org-latest" };
+  fixture.tasks = [current, other];
+  render();
+  expect(pickedIds()).toEqual([first.id]);
+  await click(button("移动", bar()));
+  const moving = get("task-move-dialog");
+  change(moving.querySelector("select")!, "org-target");
+  fixture.engine.call.mockImplementationOnce(async () => {
+    fixture.tasks = [{ ...current, folderId: "org-target" }, other];
+    return { changedIds: [first.id] };
+  });
+  fixture.refetch.mockClear();
+  await click(button("确认", moving));
+  await settle();
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith(
+    "tasks.batch.move",
+    { tasks: [{ id: first.id, expectedVersion: current.version }], folderId: "org-target" },
+    { write: true, intentKey: "intent-1" },
+  );
+  expect(fixture.refetch).toHaveBeenCalledTimes(3);
+  expect(get("task-move-dialog")).toBeNull();
+  expect(pickedIds()).toEqual([]);
+  expect(get("task-page-title").textContent).toBe("org-source");
+  expect(row(first.id)).toBeNull();
+  expect(row(other.id)).not.toBeNull();
+});
+
+test("A23 分类菜单取消后同源回焦，另一个分类的新建表单不继承原未提交输入", async () => {
+  const first = folderFixture("org-a", { name: "甲分类", path: ["甲分类"] });
+  const second = folderFixture("org-b", { name: "乙分类", path: ["乙分类"] });
+  organizeFolders([first, second]);
+  render();
+  await openFolder(first.id);
+  const firstMenu = get("task-folder-menu-open");
+  firstMenu.focus();
+  await openMenu("新建子分类");
+  const firstForm = element<HTMLDialogElement>("dialog[open]");
+  expect(firstForm.textContent).toContain("父分类 · 甲分类");
+  typeInput(firstForm.querySelector<HTMLInputElement>('input[name="name"]')!, "不提交的子分类");
+  await click(button("取消", firstForm));
+  await settle();
+  expect(host.querySelector("dialog[open]")).toBeNull();
+  expect(document.activeElement).toBe(firstMenu);
+  expect(get("task-folder-menu-open")).toBe(firstMenu);
+
+  await openFolder(second.id);
+  const secondMenu = get("task-folder-menu-open");
+  secondMenu.focus();
+  await openMenu("新建子分类");
+  const secondForm = element<HTMLDialogElement>("dialog[open]");
+  expect(secondForm).not.toBe(firstForm);
+  expect(secondForm.textContent).toContain("父分类 · 乙分类");
+  expect(secondForm.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe("");
+  await click(button("取消", secondForm));
+  await settle();
+  expect(host.querySelector("dialog[open]")).toBeNull();
+  expect(document.activeElement).toBe(secondMenu);
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+});
