@@ -14,7 +14,7 @@ export function fileTableWindow(
   const end = Math.min(count, Math.ceil((top + viewport) / unit) + OVERSCAN);
   return { start, end, before: start * unit, after: (count - end) * unit };
 }
-export function useFileTableWindow(count: number, compact: boolean) {
+export function useFileTableWindow(count: number, compact: boolean, scope: string) {
   const enabled = count > VIRTUAL_FILE_THRESHOLD;
   const estimate = compact ? 32 : 40;
   const regionRef = useRef<HTMLDivElement>(null);
@@ -52,6 +52,15 @@ export function useFileTableWindow(count: number, compact: boolean) {
         : next,
     );
   }, [estimate]);
+  const committedScope = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (committedScope.current === scope) return;
+    committedScope.current = scope;
+    // A new committed directory starts at its own first row. Re-reading or sorting the same directory stays put.
+    const host = owner();
+    if (host) host.scrollTop = 0;
+    if (enabled) measure();
+  }, [scope, enabled, measure]);
   const window = useMemo(
     () =>
       enabled

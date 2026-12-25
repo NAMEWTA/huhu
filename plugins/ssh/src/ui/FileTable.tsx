@@ -120,7 +120,7 @@ export function FileTable({
     [entries, sortKey, descending],
   );
   const names = useMemo(() => new Map(sorted.map((entry, index) => [entry.name, index])), [sorted]);
-  const virtual = useFileTableWindow(sorted.length, compact);
+  const virtual = useFileTableWindow(sorted.length, compact, menuScope);
   const { window: visible } = virtual;
   type MenuTarget = { entry: FileEntry; scope: string; anchor: HTMLButtonElement; open: boolean };
   const [menu, setMenu] = useState<MenuTarget>();
@@ -351,7 +351,7 @@ export function FileTable({
               const selectable = entry.type === "file" || entry.type === "dir";
               return (
                 <tr
-                  key={entry.name}
+                  key={menuScope + "\0" + entry.name}
                   data-row-actions=""
                   data-testid="files-row"
                   data-file-row-name={entry.name}

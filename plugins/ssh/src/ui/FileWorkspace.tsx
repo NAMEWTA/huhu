@@ -329,6 +329,7 @@ function LocalFiles({ id }: { id: string }) {
             {where && (
               <FileTable
                 caption="本机目录项目"
+                menuScope={where.path}
                 entries={shown}
                 selection={batch.selection}
                 disabled={loading}
