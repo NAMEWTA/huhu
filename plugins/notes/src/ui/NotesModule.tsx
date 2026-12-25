@@ -917,6 +917,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         id={inspectorId}
         path={selected}
         open={inspector}
+        active={active && paneActive}
         headings={headings}
         tab={inspectorTab}
         onTab={setInspectorTab}
@@ -926,7 +927,12 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         onClose={closeInspector}
         onOpen={openLinked}
         onJump={(line) => editorPort?.gotoLine(line)}
-        onOpenHistory={() => onNavigate?.("versioning")}
+        onOpenHistory={(entryId) =>
+          onNavigate?.(
+            "versioning",
+            entryId ? ["history", "revision", entryId, selected].join("/") : "history/file/" + selected,
+          )
+        }
         {...(onNavigate ? { onNavigate } : {})}
       />
     ) : null;

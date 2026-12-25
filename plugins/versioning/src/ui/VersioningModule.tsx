@@ -78,14 +78,30 @@ export function VersioningModule(props: ModuleProps) {
   return <VersioningView key={JSON.stringify([engine.vaultId, engine.connectionGeneration])} {...props} />;
 }
 
-function VersioningView({ onNavigate }: ModuleProps) {
+function historySectionTarget(section: string): string | null {
+  const parts = section.split("/");
+  if (parts[0] !== "history") return null;
+  const revision = parts[1] === "revision";
+  if (
+    (!revision && parts[1] !== "file") ||
+    (revision && !parts[2]) ||
+    !parts.slice(revision ? 3 : 2).join("/")
+  )
+    return null;
+  return section;
+}
+
+function VersioningView({ onNavigate, section, onSection, active }: ModuleProps) {
   const engine = useEngine();
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const [current, setLocation] = useState<VersionLocation>(() => {
     const previous = lastLocation.get(engine);
-    return previous?.generation === engine.connectionGeneration && previous.vault === engine.vaultId
-      ? previous.location
-      : { tab: "history", history: null, git: null };
+    const previousLocation: VersionLocation =
+      previous?.generation === engine.connectionGeneration && previous.vault === engine.vaultId
+        ? previous.location
+        : { tab: "history", history: null, git: null };
+    const incoming = active === false ? null : historySectionTarget(section);
+    return incoming ? { ...previousLocation, tab: "history", history: incoming } : previousLocation;
   });
   const { tab, history: historyTarget, git: gitTarget } = current;
   function select(update: Partial<VersionLocation>) {
@@ -112,6 +128,24 @@ function VersioningView({ onNavigate }: ModuleProps) {
     } else if (page === "sync" || page === "conflicts") select({ tab: page });
     else select({ tab: "history", history: id });
   });
+  // An explicit Notes-to-history navigation carries a one-shot locator; it
+  // never grants access. FileHistory still resolves the current path and entry
+  // against the existing visible list and timeline before reading any body.
+  const consumedHistorySection = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!section) {
+      consumedHistorySection.current = null;
+      return;
+    }
+    if (active === false || consumedHistorySection.current === section) return;
+    const target = historySectionTarget(section);
+    if (!target) return;
+    consumedHistorySection.current = section;
+    const location: VersionLocation = { ...current, tab: "history", history: target };
+    lastLocation.set(engine, { generation: engine.connectionGeneration, vault: engine.vaultId, location });
+    setLocation(location);
+    onSection("");
+  }, [active, current, engine, onSection, section]);
   const syncStatus = useCapability<{ name: string; detail: string }>("sync.status", {});
   const state = syncStatus.data?.name ?? "idle";
   const writable = vault.isSuccess && vault.data?.readOnly === false && !vault.isError && state !== "read-only";
@@ -462,7 +496,7 @@ function FileHistory({
                   data-testid="history-entry"
                   onClick={() => {
                     clearError();
-                    onTarget(["history", "revision", e.id, e.path].join("/"));
+                    if (file) onTarget(["history", "revision", e.id, file].join("/"));
                     setReturnedFrom(null);
                     setOk(false);
                   }}
