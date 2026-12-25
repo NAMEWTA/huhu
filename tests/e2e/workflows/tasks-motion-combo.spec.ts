@@ -1118,7 +1118,7 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
 
 test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实入口", async () => {
   test.setTimeout(150_000);
-  const { page, close } = await test.step("B13-native-01-open-app", () => openApp());
+  const { app, page, close } = await test.step("B13-native-01-open-app", () => openApp());
   try {
     await test.step("B13-native-02-engine-ready", () => engineReady(page));
     await test.step("B13-native-03-workbench-zone", () =>
@@ -1166,8 +1166,15 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
     const clock = page.getByRole("dialog", { name: "选择本地时间", exact: true });
     const dial = clock.getByRole("slider", { name: "时刻滑尺", exact: true });
     await test.step("B13-native-14-clock-value", () => expect(dial).toHaveAttribute("aria-valuetext", "07:15"));
-    await test.step("B13-layout-native-shortcut-targets", () =>
-      b13ExpectReadableShortcutTargets(clock.locator(".hu-time-arc")));
+    await test.step("B13-layout-native-shortcut-targets", async () => {
+      const runtime = await app.evaluate(() => ({
+        electron: process.versions.electron ?? "",
+        chromium: process.versions.chrome ?? "",
+      }));
+      expect(runtime.electron).toMatch(/^\d{1,3}\.\d{1,4}\.\d{1,8}$/);
+      expect(runtime.chromium).toMatch(/^\d{1,3}\.\d{1,4}\.\d{1,8}\.\d{1,8}$/);
+      await b13ExpectReadableShortcutTargets(clock.locator(".hu-time-arc"), runtime);
+    });
     await test.step("B13-native-15-keyboard-end", async () => {
       await dial.press("End");
       await expectTime(time, "23:59");
@@ -1445,7 +1452,7 @@ async function b13CalibrationGeometry(card: Locator) {
 // unitless 1.45 leading. Accent and target font sizes remain independent A15
 // roles. Inspect real visible controls and their content, never the screenshot
 // or invented dimensions. This does not run while a trusted gesture is held.
-async function b13ExpectReadableShortcutTargets(card: Locator) {
+async function b13ExpectReadableShortcutTargets(card: Locator, nativeRuntime?: { electron: string; chromium: string }) {
   await expect(card.locator(".hu-arc-shortcuts > button")).toHaveCount(3);
   for (const button of await card.locator(".hu-arc-shortcuts > button").all()) {
     await expect(button).toBeVisible();
@@ -1529,5 +1536,55 @@ async function b13ExpectReadableShortcutTargets(card: Locator) {
         noContentClipping: true,
       })),
     );
+  if (nativeRuntime) {
+    const layout = await card.evaluate((root) => {
+      const box = (element: Element) => {
+        const r = element.getBoundingClientRect();
+        return [r.width, r.height];
+      };
+      const font = (element: Element) => {
+        const css = getComputedStyle(element);
+        return {
+          size: Number.parseFloat(css.fontSize),
+          leading: Number.parseFloat(css.lineHeight),
+          family: css.fontFamily.includes("Noto Sans SC Variable") ? "noto-sc" : "other",
+        };
+      };
+      const notoFaces = { unloaded: 0, loading: 0, loaded: 0, error: 0 };
+      document.fonts.forEach((face) => {
+        if (face.family.replace(/^["']|["']$/g, "") === "Noto Sans SC Variable") notoFaces[face.status]++;
+      });
+      return {
+        viewport: [innerWidth, innerHeight],
+        display: [screen.width, screen.height],
+        dpr: devicePixelRatio,
+        scale: visualViewport?.scale ?? null,
+        fontStatus: document.fonts.status,
+        notoFaces,
+        card: box(root),
+        shortcuts: Array.from(root.querySelectorAll<HTMLButtonElement>(".hu-arc-shortcuts > button"), (button) => {
+          const caption = button.querySelector<HTMLElement>(":scope > span");
+          const target = caption?.querySelector<HTMLElement>(":scope > strong");
+          if (!caption || !target) return null;
+          return {
+            button: box(button),
+            caption: { box: box(caption), ...font(caption) },
+            target: { box: box(target), ...font(target) },
+          };
+        }),
+      };
+    });
+    await test.info().attach("B13-native-shortcut-layout-readback", {
+      contentType: "application/json",
+      body: JSON.stringify({
+        protocol: 1,
+        runtime: nativeRuntime,
+        afterPhysicalAssertions: true,
+        separateRendererSample: true,
+        priorSampleLeading: observed.map((row) => row?.approvedCompactLeading ?? false),
+        layout,
+      }),
+    });
+  }
   expect(observed.map((row) => row?.approvedCompactLeading ?? false)).toEqual([true, true, true]);
 }
