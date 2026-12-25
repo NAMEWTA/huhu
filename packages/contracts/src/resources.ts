@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * S1 冻结契约（knowledge-ok-parity）：资源目录 `vault.list` / `vault.readRange`、`hiddenPaths` 偏好、
+ * S1 冻结契约（knowledge-ok-parity）：资源目录 `vault.list` / `vault.readRange`、B07 版本化文件显示规则（`displayIgnore` 与外部具体字面项）、
  * `DocTab`、`EditorPort`、`DocumentSession` 相关类型。改动必须回到 change 计划修订（见 evidence/contracts-freeze.md）。
  */
 

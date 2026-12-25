@@ -372,7 +372,7 @@ export function ResourceTree(p: ResourceTreeProps) {
             aria-expanded={managing}
             onClick={() => setManaging((v) => !v)}
           >
-            {"显示规则 " + ruleLines.length + " 条"}
+            {r.manageDisplayRules(ruleLines.length)}
           </Button>
           <Button
             variant="ghost"
@@ -388,7 +388,7 @@ export function ResourceTree(p: ResourceTreeProps) {
         </div>
       )}
       {managing && ruleLines.length > 0 && prefs ? (
-        <ul className="notes-hidden-list" data-testid="notes-hidden-list" aria-label={r.hiddenTitle}>
+        <ul className="notes-hidden-list" data-testid="notes-hidden-list" aria-label={r.displayRulesTitle}>
           {ruleLines.map(({ raw, line }) => (
             <li key={line}>
               <span title={raw}>
@@ -404,7 +404,7 @@ export function ResourceTree(p: ResourceTreeProps) {
                     feedback("已移除该行；仍受其他规则匹配的项目继续隐藏。", "success");
                 }}
               >
-                {r.restore}
+                {r.removeRule}
               </Button>
             </li>
           ))}
