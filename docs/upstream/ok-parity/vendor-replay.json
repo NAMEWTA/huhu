@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "c6892a422d6694b98d5bba717c5f8bfb200bd7941f599d2dbc5e62b93265dc44",
+      "sha256": "e090ca4d3721c4bd68b0f0c24a505647d5e465cf134a400cdea782ed6ce69c3d",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -28,8 +28,9 @@
       "target": "app/src/cmd-f.css",
       "upstream": "packages/app/src/cmd-f.css",
       "blob": "8cd8d1e942d6e39075cf5e9fc5c7a504c695c11e",
-      "sha256": "326839b0a0f3e5e391a26a8847510affc3f675fc32514f71b550f3e80b8bac3b",
-      "method": "copy"
+      "sha256": "6923053696f896d8aab43fe1d8b13b4c60d8e1dbdf5dce0872ff4695b885ffa8",
+      "method": "patch",
+      "description": "PATCHES.md:806 - `app/src/cmd-f.css`：只由实际 SourceEditor 模块引入，保留原选择器与 vendor.ok-rules 层。三处原 @apply 按实际生成的原声明改为直接引用共享主题变量，不新增局部默认值；共享全局样式由原生成器不再提前导入本表，不改变首次可编辑、搜索、取消或真实激活行为。"
     },
     {
       "target": "app/src/color-themes.generated.css",
@@ -751,8 +752,9 @@
       "target": "app/src/components/PageHeaderWidgets.tsx",
       "upstream": "packages/app/src/components/PageHeaderWidgets.tsx",
       "blob": "dae358a6915c0c3ccdcfeaf8a082c46f39603707",
-      "sha256": "96461033b462ed6e85ad372c64980b05998343cd77d352adf71d438926da1650",
-      "method": "copy"
+      "sha256": "5df2fb61345ecf5a105b3b3613a9ae53104c023a5c1cf6ad5669d1bd62df1525",
+      "method": "patch",
+      "description": "PATCHES.md:812 - `app/src/components/PageHeaderWidgets.tsx`"
     },
     {
       "target": "app/src/components/PageListContext.test.ts",
@@ -1007,6 +1009,38 @@
       "blob": "128538778df860a69cd1f366ed29fb43363df795",
       "sha256": "83d9c28f3adf86f155e42f2b6ef568979fd55da54fec58ffbb6505a8048c1f7a",
       "method": "copy"
+    },
+    {
+      "target": "app/src/components/emoji-picker-demand-lifecycle.dom.test.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "4d5de4e257d3a535d19d4ef3f0b16ecf259474dc42aec7d72650ddb900285618",
+      "method": "local",
+      "description": "PATCHES.md:814 - `app/src/components/emoji-picker-demand-lifecycle.dom.test.tsx`"
+    },
+    {
+      "target": "app/src/components/emoji-picker-demand.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "6a43c81d3d39c0cc03e795f88764a9bcd4227cecd8e040ef9f9bee5245c644a4",
+      "method": "local",
+      "description": "PATCHES.md:813 - `app/src/components/emoji-picker-demand.tsx`"
+    },
+    {
+      "target": "app/src/components/emoji-picker-owner-demand.dom.test.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "8a1493a4be3e2513f2e62321ff5f3c81ee8fd7374deba10c9ae7b5290e1f04e1",
+      "method": "local",
+      "description": "PATCHES.md:815 - `app/src/components/emoji-picker-owner-demand.dom.test.tsx`"
+    },
+    {
+      "target": "app/src/components/emoji-picker-page-owner-pending.dom.test.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "f6c5efe68c5120e3182b3461807c4f3e7d22ac7be9429394721dabbe70ed4c0d",
+      "method": "local",
+      "description": "PATCHES.md:816 - `app/src/components/emoji-picker-page-owner-pending.dom.test.tsx`"
     },
     {
       "target": "app/src/components/emoji-picker.tsx",
@@ -1367,11 +1401,20 @@
       "method": "copy"
     },
     {
+      "target": "app/src/components/handoff/ExternalHandoffGate.owner.dom.test.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "eb230d7f04c48f1fa6ead3c89116d8f0ce258e260e5cc53256674ebecbf7f164",
+      "method": "local",
+      "description": "PATCHES.md:823 - `app/src/components/handoff/ExternalHandoffGate.owner.dom.test.tsx`：宿主域实际 import AST、真实 registry 连接快照、实际配置对话框和可控资源等待/失败、取消、替代、卸载、焦点和真实原保存/派遣边界。"
+    },
+    {
       "target": "app/src/components/handoff/ExternalHandoffGate.tsx",
       "upstream": "packages/app/src/components/handoff/ExternalHandoffGate.tsx",
       "blob": "e15a2b844c28b1aa3d095d3f2bdcf126bfd7b6a9",
-      "sha256": "ae9f1ee81efa309c48e4ce0a998a810761fbc120389bd98f0fe25f356ba83c0e",
-      "method": "copy"
+      "sha256": "e1d3af2ea7ccbd471bde6035465a21e0a5f49bafc1f93523cd82ef897547e9f5",
+      "method": "patch",
+      "description": "PATCHES.md:822 - `app/src/components/handoff/ExternalHandoffGate.tsx`：初始文件树不静态载入配置 UI；只有真实用户 handoff 读取且确认未连接的 setup 状态才触发模块。加载中可取消，失败显式重试，过期请求不能重开，已知未连接不因加载失败/延迟变成 readiness bypass；复用原 OK 作用域 portal 和现有双语标签。"
     },
     {
       "target": "app/src/components/handoff/OpenInAgentContextSubmenu.tsx",
@@ -1704,8 +1747,17 @@
       "target": "app/src/components/settings/AgentConnectionDialogs.tsx",
       "upstream": "packages/app/src/components/settings/AgentConnectionDialogs.tsx",
       "blob": "fabff5579c0e1e046e42714db187d78a460d3210",
-      "sha256": "aeb150a622ec2330ac218a87e3f38d886c93aff752cea896c4f3fc51eef76c9b",
-      "method": "copy"
+      "sha256": "65ffb87076009c83bdaaca0eeeb0a24e56931cd8d059c87cc38aad091a166acd",
+      "method": "patch",
+      "description": "PATCHES.md:821 - `app/src/components/settings/AgentConnectionDialogs.tsx`：原配置与移除对话框、保存校验、共享安装冲突和焦点行为保留，只改纯模型 import/export。"
+    },
+    {
+      "target": "app/src/components/settings/agent-connection-dialog-model.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "9f8df964855972f89bde6c2122268624e4ec34fedd71af6770364f8157c2bf58",
+      "method": "local",
+      "description": "PATCHES.md:820 - `app/src/components/settings/agent-connection-dialog-model.ts`：原连接视图构造、行配对和精确保存 intent 的纯模型移出 UI；保留原文件已有导出，原模型逻辑不变。"
     },
     {
       "target": "app/src/components/settings/agent-connection-status.ts",
@@ -2221,9 +2273,9 @@
       "target": "app/src/editor/SourceEditor.tsx",
       "upstream": "packages/app/src/editor/SourceEditor.tsx",
       "blob": "215ddcd7c554201341b0ee5533bc9f81b908ecee",
-      "sha256": "5b84d0da669b1eced7bdae26ca5c256c46c53bf2a96bfd273e91648220c36b5a",
+      "sha256": "e0699e46c46c99e30ed7b6fc28148ad08176a930bfc67d8465ffc505c212597e",
       "method": "patch",
-      "description": "PATCHES.md:349 - `app/src/editor/SourceEditor.tsx`：源码与富文本使用相同的文档撤销管理器。"
+      "description": "PATCHES.md:349 - `app/src/editor/SourceEditor.tsx`：源码与富文本使用相同的文档撤销管理器。 完整源码编辑器的真实资源入口独立引入查找面板样式，保留原搜索、焦点与撤销生命周期。"
     },
     {
       "target": "app/src/editor/TiptapEditor.tsx",
@@ -3044,9 +3096,9 @@
       "target": "app/src/editor/components/EmojiInsertPopover.tsx",
       "upstream": "packages/app/src/editor/components/EmojiInsertPopover.tsx",
       "blob": "5b1dbca8b267aae19d0f92539e596b1e017eb059",
-      "sha256": "c98fb08a66d4e4f15c941a802a26cbb793d98000950ff253fbc76775254e07fe",
+      "sha256": "d5956d575f857ec124ec33b2f982c2164bf486b999ca2e61637a17d6d0e6f5d9",
       "method": "patch",
-      "description": "PATCHES.md:265 - `app/src/editor/components/EmojiInsertPopover.tsx`：允许按编辑区限制事件归属，Radix 关闭时沿用选中或取消分支各自的焦点行为。"
+      "description": "PATCHES.md:265 - `app/src/editor/components/EmojiInsertPopover.tsx`：允许按编辑区限制事件归属，Radix 关闭时沿用选中或取消分支各自的焦点行为；真实打开表情弹层时才请求共享选择器实现，文档销毁或归属变更立即撤销，迟到模块不得选中或抢回焦点。"
     },
     {
       "target": "app/src/editor/components/ExcalidrawEmbed.dom.test.tsx",
@@ -9452,7 +9504,7 @@
       "blob": "c81ad5fa41968225a86de95363e29fc08abf30b0",
       "sha256": "65e7201d87649b0ae769b62c97650488f26928a7f77f294023d78eb8f0326e45",
       "method": "patch",
-      "description": "PATCHES.md:806 - `core/src/markdown/fixtures/perf/generate.ts`：明确权重候选末项与随机词索引的存在性不变量；保留固定种子、权重分布、随机调用次数、原循环次数与合法输入输出。"
+      "description": "PATCHES.md:827 - `core/src/markdown/fixtures/perf/generate.ts`：明确权重候选末项与随机词索引的存在性不变量；保留固定种子、权重分布、随机调用次数、原循环次数与合法输入输出。"
     },
     {
       "target": "core/src/markdown/fixtures/perf/large-realistic.md",
