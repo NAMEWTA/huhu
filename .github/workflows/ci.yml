@@ -10,7 +10,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  a12-original-default-2k:
+    name: A12 exact close red/green and original default 2k, staged product
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a12-original-default-2k-r4-20261225'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Real resource admission before tool setup
+        run: |
+          echo "b0727fcc2c5120fbe65075c5e83116283fa66d98a0473bb47b41dddbe63648d6  .github/scripts/workbench-platform-probes.mjs" | sha256sum -c -
+          node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: 23 exact close witnesses, 48 bound correctness cases, then original default 2k watcher
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a12-original-default-2k-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a12-original-default-2k-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-original-default-2k-r4-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +195,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-original-default-2k-r4-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
