@@ -9,7 +9,35 @@ import {
 
 let declarations;
 beforeAll(async () => {
-  declarations = await readDeclarations();
+  let stage = "start";
+  try {
+    declarations = await readDeclarations((next) => {
+      stage = next;
+    });
+  } catch (error) {
+    const code = error?.code;
+    const message = error instanceof Error ? error.message : "";
+    const nativeCode = new Set([
+      "ERR_MODULE_NOT_FOUND",
+      "MODULE_NOT_FOUND",
+      "ERR_DLOPEN_FAILED",
+      "EACCES",
+      "EPERM",
+      "ENOENT",
+      "ERR_UNKNOWN_FILE_EXTENSION",
+    ]);
+    const kind = nativeCode.has(code)
+      ? code
+      : /Cannot find module|Failed to load url|Failed to resolve import/i.test(message)
+        ? "MODULE_RESOLUTION"
+        : error instanceof SyntaxError
+          ? "SYNTAX"
+          : /timed out|TimeoutError/i.test(message)
+            ? "TIMEOUT"
+            : "OTHER";
+    // Emit only fixed classifications, never raw file paths or module error content.
+    throw Error("A22_MANIFEST_SETUP_DIAGNOSTIC " + stage + " " + kind);
+  }
 }, 90_000);
 
 function run(snapshot) {

@@ -5,10 +5,63 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { ledgerBusinessDayRange, type LedgerRecord } from "../../../packages/contracts/src/ledger.js";
-import type { Book, BookList } from "../../../plugins/ledger/src/shared/books.js";
+import { BookList, type Book } from "../../../plugins/ledger/src/shared/books.js";
 import type { AccountsView, RecordsPage } from "../../../plugins/ledger/src/shared/entries.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
+
+const ledgerListCodes = new Set([
+  "INVALID_INPUT",
+  "NOT_FOUND",
+  "VERSION_CONFLICT",
+  "READ_ONLY_VAULT",
+  "PLUGIN_DISABLED",
+  "CAPABILITY_NOT_FOUND",
+  "CAPABILITY_NOT_EXPOSED",
+  "PERMISSION_DENIED",
+  "ENGINE_CLOSING",
+  "INTERNAL",
+]);
+
+function ledgerListDiagnostic(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  // Parse only the bridge's error envelope locally; never publish its message or details.
+  const envelope = /^page\.evaluate: Error:\s*(\{[^\n]*\})/.exec(message) ?? /^(\{[^\n]*\})$/.exec(message);
+  if (envelope) {
+    try {
+      const result = JSON.parse(envelope[1]!);
+      if (ledgerListCodes.has(result.code)) {
+        const status = result.details?.httpStatus;
+        const source = [400, 401, 403, 404, 409, 429, 500, 503].includes(status) ? "http" : "capability";
+        return source + " " + result.code;
+      }
+    } catch {
+      // A partial response cannot establish a known capability error.
+    }
+  }
+  if (
+    /page\.evaluate:.*(?:Target closed|Execution context was destroyed|Target page, context or browser has been closed)/i.test(
+      message,
+    )
+  )
+    return "renderer OTHER";
+  if (/Failed to fetch|NetworkError|fetch failed/i.test(message)) return "transport OTHER";
+  if (/SyntaxError|Unexpected token.*JSON|Unexpected end of JSON input/i.test(message)) return "response-json OTHER";
+  return "unclassified OTHER";
+}
+
+async function readBooks(page: Page): Promise<BookList> {
+  let raw: unknown;
+  try {
+    // The actual bridge requires input even for an empty schema.
+    raw = await call<unknown>(page, "ledger.books.list", {});
+  } catch (error) {
+    throw Error("A22_LEDGER_LIST_DIAGNOSTIC " + ledgerListDiagnostic(error));
+  }
+  const result = BookList.safeParse(raw);
+  if (!result.success) throw Error("A22_LEDGER_LIST_DIAGNOSTIC result-schema OTHER");
+  return result.data;
+}
 
 const scopeRef = "refs/huhu/explicit-scope-v1/" + createHash("sha256").update("main").digest("hex");
 const manifestFile = ".huhu/explicit-scope/v1/manifest.json";
@@ -123,7 +176,7 @@ test("A22 K02 原生Desktop双Vault串行：显式脱附财务资料真实Git收
       mediaType: "text/plain",
       base64: Buffer.from(attachmentMarker).toString("base64"),
     });
-    const allBooks = (await call<BookList>(first.page, "ledger.books.list")).books;
+    const allBooks = (await readBooks(first.page)).books;
     const attachmentPath = ".huhu/ledger/books/" + book.id + "/attachments/" + attachment.id;
     const settings = await call<{ exclude: string[] }>(first.page, "sync.get", {});
     await call(first.page, "sync.update", { exclude: [...settings.exclude, attachmentPath] });
@@ -201,7 +254,7 @@ test("A22 K02 原生Desktop双Vault串行：显式脱附财务资料真实Git收
     await call(second.page, "sync.update", { remote: local.remote, branch: "main", mode: "off" });
     const existing = await createBook(second.page, "B设备本机已存在账本");
     const existingBytes = readFileSync(path.join(second.vault, bookPath(existing.id)));
-    const oldBooks = (await call<BookList>(second.page, "ledger.books.list")).books.length;
+    const oldBooks = (await readBooks(second.page)).books.length;
     const targetBoard = local.fingerprint(second.vault);
 
     await enterScope(second.page);
@@ -218,14 +271,14 @@ test("A22 K02 原生Desktop双Vault串行：显式脱附财务资料真实Git收
     await expect(second.page.getByTestId("sync-scope-native-preview")).toContainText("0 份凭证");
     await second.page.getByTestId("sync-scope-restore-cancel").click();
     await expect(second.page.getByTestId("sync-scope-native-preview")).toHaveCount(0);
-    expect((await call<BookList>(second.page, "ledger.books.list")).books).toHaveLength(oldBooks);
+    expect((await readBooks(second.page)).books).toHaveLength(oldBooks);
     await chosen.getByTestId("sync-scope-receive-book").click();
     await second.page.getByTestId("sync-scope-restore-name").fill("设备A快照的新账本");
     await second.page.getByTestId("sync-scope-restore-confirm").click();
     await expect(second.page.getByTestId("sync-scope-restore-done")).toContainText("设备A快照的新账本", {
       timeout: 90_000,
     });
-    const books = (await call<BookList>(second.page, "ledger.books.list")).books;
+    const books = (await readBooks(second.page)).books;
     expect(books).toHaveLength(oldBooks + 1);
     const imported = books.find(({ name }) => name === "设备A快照的新账本")!;
     expect(imported).toBeDefined();
@@ -304,7 +357,7 @@ test("A22 K02 原生Desktop独立附件不自动关联，再明确正文和附�
     const originalBody = readFileSync(path.join(first.vault, bookPath(book.id)));
     const originalIndex = readFileSync(path.join(first.vault, ledgerIndex));
     const originalRepo = local.fingerprint(first.vault);
-    const sourceBooks = (await call<BookList>(first.page, "ledger.books.list")).books;
+    const sourceBooks = (await readBooks(first.page)).books;
     const oldMain = local.git(local.remote, "rev-parse", "refs/heads/main");
     const config = await call(first.page, "sync.get", {});
 
@@ -345,7 +398,7 @@ test("A22 K02 原生Desktop独立附件不自动关联，再明确正文和附�
     await expect(orphan).toContainText("仅独立凭证");
     await expect(orphan).toContainText("孤立凭证不能自动关联或恢复");
     await expect(orphan.getByTestId("sync-scope-receive-book")).toBeDisabled();
-    expect((await call<BookList>(first.page, "ledger.books.list")).books).toEqual(sourceBooks);
+    expect((await readBooks(first.page)).books).toEqual(sourceBooks);
     expect(readFileSync(path.join(first.vault, bookPath(book.id)))).toEqual(originalBody);
     expect(readFileSync(path.join(first.vault, ledgerIndex))).toEqual(originalIndex);
     await first.page.getByTestId("sync-scope-receive-back").click();
@@ -398,7 +451,7 @@ test("A22 K02 原生Desktop独立附件不自动关联，再明确正文和附�
     await call(second.page, "sync.update", { remote: local.remote, branch: "main", mode: "off" });
     const existing = await createBook(second.page, "目标本机的既有真实账本");
     const existingBytes = readFileSync(path.join(second.vault, bookPath(existing.id)));
-    const existingBooks = (await call<BookList>(second.page, "ledger.books.list")).books;
+    const existingBooks = (await readBooks(second.page)).books;
     const before = local.fingerprint(second.vault);
     await enterScope(second.page);
     await second.page.getByTestId("sync-scope-receive-open").click();
@@ -411,11 +464,11 @@ test("A22 K02 原生Desktop独立附件不自动关联，再明确正文和附�
     const nativePreview = second.page.getByTestId("sync-scope-native-preview");
     await expect(nativePreview).toContainText("1 条流水");
     await expect(nativePreview).toContainText("1 份凭证");
-    expect((await call<BookList>(second.page, "ledger.books.list")).books).toEqual(existingBooks);
+    expect((await readBooks(second.page)).books).toEqual(existingBooks);
     await second.page.getByTestId("sync-scope-restore-name").fill(importedName);
     await second.page.getByTestId("sync-scope-restore-confirm").click();
     await expect(second.page.getByTestId("sync-scope-restore-done")).toContainText(importedName, { timeout: 90_000 });
-    const after = (await call<BookList>(second.page, "ledger.books.list")).books;
+    const after = (await readBooks(second.page)).books;
     expect(after).toHaveLength(existingBooks.length + 1);
     const imported = after.find(({ name }) => name === importedName)!;
     expect(imported).toBeDefined();
