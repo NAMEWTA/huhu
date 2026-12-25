@@ -90,6 +90,9 @@ async function viewer(page: Page, resize: (w: number, h: number) => Promise<void
   await expect.poll(() => dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await expect(page.locator("dialog[open]")).toHaveCount(1);
   await resize(1280, 850);
+  // The wide tree is a different mounted surface from the drawer. A width
+  // read alone does not prove its actual row has been committed.
+  await expect(row).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
   await expect(row).toBeFocused();
