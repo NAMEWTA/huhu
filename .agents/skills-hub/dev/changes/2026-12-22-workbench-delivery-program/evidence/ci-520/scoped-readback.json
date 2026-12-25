@@ -1,0 +1,115 @@
+{
+  "runNumber": 520,
+  "runId": 51757715578,
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51757715578",
+  "conclusion": "failure",
+  "product": "19a9719d15156e377104ac61960f9b2780ef189e",
+  "tree": "0a5e315f97f824783d8922c8e1c9a8a46f043244",
+  "qa": "b3327c3c49df76625f38da55eccf5c089ba24f53",
+  "check": {
+    "artifactId": 17837871033,
+    "bytes": 110825,
+    "sha256": "c4255f698e970e398a8a94592e8a689ab85a469e054c0ea86cc4ce2439c90aa4",
+    "entries": 45,
+    "crcVerified": true
+  },
+  "ordinary": {
+    "actual": 178,
+    "passed": 178,
+    "failed": 0,
+    "skipped": 0,
+    "A19": 28,
+    "B05": 150,
+    "byCohort": {
+      "unit-dispatch-summary": 1,
+      "unit-git-document-history": 2,
+      "unit-notes-compare": 3,
+      "unit-notes-saved-versions": 7,
+      "unit-notes-session": 138,
+      "unit-task-folder-views": 12,
+      "unit-task-graph-memo": 2,
+      "unit-task-lists": 7,
+      "unit-tasks-module-window": 5,
+      "unit-virtual-row-groups": 1
+    }
+  },
+  "productBuild": {
+    "exit": {
+      "code": 0,
+      "signal": null
+    },
+    "drained": true,
+    "desktopBuildInfoCommit": "19a9719d15156e377104ac61960f9b2780ef189e",
+    "nativeFiles": [
+      {
+        "file": "apps/desktop/out/main/index.js",
+        "bytes": 237825,
+        "sha256": "d418df1faeaa0ee3cf648045e90e3cebac222189476d306ee451c922c850c790"
+      },
+      {
+        "file": "apps/desktop/out/main/engine.js",
+        "bytes": 5808,
+        "sha256": "a7e40d9e20ec7c205b84b63849b80936a65313ca6f46d5274b11a6316e158ad5"
+      },
+      {
+        "file": "apps/desktop/out/main/serve.js",
+        "bytes": 1301,
+        "sha256": "d8860436d315c28d62343ba5fe6aeb363736afc066fbc3de2135f0152e3171db"
+      },
+      {
+        "file": "apps/desktop/out/preload/index.cjs",
+        "bytes": 6894,
+        "sha256": "eb499212f9bb6dae5167baf86e650a47f0ed3e730e1be9200f962fe770241cbd"
+      },
+      {
+        "file": "apps/desktop/out/renderer-graph/desktop/src/renderer/desktop.html",
+        "bytes": 4863,
+        "sha256": "3ff0f57db436599717319012d03b861c47d05aa86354768c2ab19182cf9b2c99"
+      }
+    ],
+    "graphAndProjectionPassedBeforeBrowserDependencyCheck": true
+  },
+  "native": {
+    "intended": 5,
+    "observedCaseReceipts": 0,
+    "blockedInPreflight": 1,
+    "remainingHardStopped": 4,
+    "preciseStage": "verifiedNativeRuntime",
+    "error": "ENOENT",
+    "whichFileKnown": false,
+    "caseFailureEvidence": false,
+    "stages": [
+      {
+        "name": "browser-completed-many-dates",
+        "state": "blocked",
+        "reason": "ENOENT"
+      },
+      {
+        "name": "browser-rail-window",
+        "state": "not run",
+        "reason": "hard stop or interruption"
+      },
+      {
+        "name": "browser-note-rich",
+        "state": "not run",
+        "reason": "hard stop or interruption"
+      },
+      {
+        "name": "browser-note-source",
+        "state": "not run",
+        "reason": "hard stop or interruption"
+      },
+      {
+        "name": "browser-note-read",
+        "state": "not run",
+        "reason": "hard stop or interruption"
+      }
+    ]
+  },
+  "notAcceptance": [
+    "A19 or B05 actual browser journey",
+    "ordinary main CI",
+    "A24",
+    "final cohort"
+  ]
+}
