@@ -400,6 +400,7 @@ export function KnowledgeMemoryPanel({
                               {(!showForgotten || reviewing) && (
                                 <div className="notes-memory-query">
                                   <SearchBox
+                                    type="search"
                                     controlSize="compact"
                                     label={reviewing ? "搜索候选" : "搜索记忆"}
                                     placeholder={reviewing ? "搜索候选…" : "搜索记忆…"}
