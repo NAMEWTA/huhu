@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
@@ -312,4 +312,172 @@ test("未出生分支只取消批准的新文件暂存，不删工作副本或�
   expect(readFileSync(other, "utf8")).toBe("other stage\n");
   expect(await repo.workbenchBaseline()).toMatchObject({ head: null, symbolicRef: expected.symbolicRef });
   expect(readdirSync(path.join(f.root, ".git")).filter((name) => name.startsWith("huhu-unstage-"))).toEqual([]);
+}, 60_000);
+
+const approvedCommitFixture = () => {
+  const f = fixture();
+  const other = path.join(f.root, "保留.md");
+  f.write("base one\n");
+  writeFileSync(other, "base two\n");
+  f.git("add", "--", "笔记.md", "保留.md");
+  f.git("commit", "-qm", "baseline");
+  f.git("branch", "other");
+  f.write("staged one\n");
+  writeFileSync(other, "staged two\n");
+  f.git("add", "--", "笔记.md", "保留.md");
+  f.write("working one\n");
+  writeFileSync(other, "working two\n");
+  return { ...f, other };
+};
+
+test.each(["strip", "whitespace", "verbatim"] as const)(
+  "已批准双行原生提交保持正常 %s 作者/日期/消息、真实索引及部分暂存语义",
+  async (cleanup) => {
+    const f = approvedCommitFixture();
+    f.git("config", "commit.cleanup", cleanup);
+    f.git("config", "core.commentChar", ";");
+    vi.stubEnv("GIT_AUTHOR_DATE", "2026-01-02T03:04:05+00:00");
+    vi.stubEnv("GIT_COMMITTER_DATE", "2026-01-02T03:04:06+00:00");
+    const before = f.index();
+    const priorMessage = readFileSync(path.join(f.root, ".git", "COMMIT_EDITMSG"));
+    const twin = path.join(f.outer, "普通 Git 同源副本");
+    cpSync(f.root, twin, { recursive: true });
+    const message = "\n原生提交题目  \n\n; 注释行\n正文  \n\n";
+    const legacy = await new VaultGit(twin).commit(message);
+    const repo = new VaultGit(f.root);
+    const expected = await repo.workbenchBaseline();
+    const check = vi.fn(() => {
+      expect(existsSync(path.join(f.root, ".git", "index.lock"))).toBe(true);
+      expect(existsSync(path.join(f.root, ".git", "HEAD.lock"))).toBe(true);
+      expect(existsSync(path.join(f.root, ".git", "refs", "heads", "main.lock"))).toBe(true);
+      expect(() => f.git("add", "--", "保留.md")).toThrow();
+      expect(() => f.git("symbolic-ref", "HEAD", "refs/heads/other")).toThrow();
+      expect(f.index()).toEqual(before);
+      expect(f.git("rev-parse", "HEAD")).toBe(expected.head);
+    });
+    const committed = await repo.commitApproved(message, ["笔记.md", "保留.md"], expected, check);
+    expect(committed).toEqual(legacy);
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(f.git("rev-parse", "HEAD")).toBe(legacy.id);
+    expect(f.git("symbolic-ref", "HEAD")).toBe(expected.symbolicRef);
+    expect(f.git("diff", "--cached", "--name-only")).toBe("");
+    expect(f.git("show", "HEAD:笔记.md")).toBe("staged one");
+    expect(f.git("show", "HEAD:保留.md")).toBe("staged two");
+    expect(readFileSync(f.file, "utf8")).toBe("working one\n");
+    expect(readFileSync(f.other, "utf8")).toBe("working two\n");
+    expect(f.index()).toEqual(before);
+    expect(readFileSync(path.join(f.root, ".git", "COMMIT_EDITMSG"))).toEqual(priorMessage);
+    expect(f.git("reflog", "show", "-1", "--format=%gs")).toBe(f.run(twin, "reflog", "show", "-1", "--format=%gs"));
+    expect(readdirSync(path.join(f.root, ".git")).filter((name) => name.startsWith("huhu-commit-"))).toEqual([]);
+    expect(readdirSync(path.join(f.root, ".git", "objects", "pack")).filter((name) => name.endsWith(".keep"))).toEqual(
+      [],
+    );
+    expect(existsSync(path.join(f.root, ".git", "index.lock"))).toBe(false);
+    expect(existsSync(path.join(f.root, ".git", "HEAD.lock"))).toBe(false);
+  },
+  60_000,
+);
+
+test("批准提交拒绝重暂存、同HEAD换分支、不同选对集合及撤权；不提交也不损坏用户内容或说明", async () => {
+  const f = approvedCommitFixture();
+  const repo = new VaultGit(f.root);
+  const picked = ["笔记.md", "保留.md"];
+  const message = "用户原批准说明";
+  const before = await repo.workbenchBaseline();
+  const oldMessageFile = readFileSync(path.join(f.root, ".git", "COMMIT_EDITMSG"));
+  const check = vi.fn();
+  f.git("add", "--", "保留.md");
+  const afterStage = f.index();
+  await expect(repo.commitApproved(message, picked, before, check)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  expect(f.index()).toEqual(afterStage);
+  const next = await repo.workbenchBaseline();
+  f.git("switch", "other");
+  const afterSwitch = f.index();
+  await expect(repo.commitApproved(message, picked, next, check)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  const now = await repo.workbenchBaseline();
+  await expect(repo.commitApproved(message, ["笔记.md"], now, check)).rejects.toMatchObject({
+    code: "VERSION_CONFLICT",
+  });
+  expect(check).not.toHaveBeenCalled();
+  await expect(
+    repo.commitApproved(message, picked, now, () => {
+      throw errors.readOnlyVault();
+    }),
+  ).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+  expect(f.index()).toEqual(afterSwitch);
+  expect(f.git("rev-parse", "HEAD")).toBe(before.head);
+  expect(f.git("symbolic-ref", "HEAD")).toBe("refs/heads/other");
+  expect(readFileSync(f.file, "utf8")).toBe("working one\n");
+  expect(readFileSync(f.other, "utf8")).toBe("working two\n");
+  expect(readFileSync(path.join(f.root, ".git", "COMMIT_EDITMSG"))).toEqual(oldMessageFile);
+  expect(readdirSync(path.join(f.root, ".git", "objects", "pack"))).toEqual([]);
+  expect(readdirSync(path.join(f.root, ".git")).filter((name) => name.startsWith("huhu-commit-"))).toEqual([]);
+}, 60_000);
+test("普通已配置hooks路径或签名需求不被批准提交悄然绕过", async () => {
+  const f = approvedCommitFixture();
+  const repo = new VaultGit(f.root);
+  const expected = await repo.workbenchBaseline();
+  const before = f.index();
+  const picked = ["笔记.md", "保留.md"];
+  const check = vi.fn();
+  const hooks = path.join(f.outer, "configured-empty-hooks");
+  mkdirSync(hooks);
+  f.git("config", "core.hooksPath", hooks);
+  await expect(repo.commitApproved("原说明", picked, expected, check)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  f.git("config", "--unset", "core.hooksPath");
+  f.git("config", "commit.gpgSign", "true");
+  await expect(repo.commitApproved("原说明", picked, expected, check)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  expect(check).not.toHaveBeenCalled();
+  expect(f.index()).toEqual(before);
+  expect(f.git("rev-parse", "HEAD")).toBe(expected.head);
+  expect(f.git("config", "--bool", "--get", "commit.gpgSign")).toBe("true");
+}, 30_000);
+
+test("原生对象包导入后最终撤权仍不发布提交，保留正常待回收对象及全部用户状态", async () => {
+  const f = approvedCommitFixture();
+  const repo = new VaultGit(f.root);
+  const expected = await repo.workbenchBaseline();
+  const index = f.index();
+  const oldMessage = readFileSync(path.join(f.root, ".git", "COMMIT_EDITMSG"));
+  const oldConfig = f.git("config", "--local", "--list");
+  const packDir = path.join(f.root, ".git", "objects", "pack");
+  let checks = 0;
+  await expect(
+    repo.commitApproved("原批准说明", ["笔记.md", "保留.md"], expected, () => {
+      checks++;
+      expect(existsSync(path.join(f.root, ".git", "index.lock"))).toBe(true);
+      expect(existsSync(path.join(f.root, ".git", "HEAD.lock"))).toBe(true);
+      expect(existsSync(path.join(f.root, ".git", "refs", "heads", "main.lock"))).toBe(true);
+      expect(f.git("rev-parse", "HEAD")).toBe(expected.head);
+      expect(f.index()).toEqual(index);
+      expect(readFileSync(path.join(f.root, ".git", "COMMIT_EDITMSG"))).toEqual(oldMessage);
+      if (checks === 1) {
+        expect(readdirSync(packDir)).toEqual([]);
+      } else {
+        expect(readdirSync(packDir).filter((name) => name.endsWith(".pack"))).toHaveLength(1);
+        expect(readdirSync(packDir).filter((name) => name.endsWith(".keep"))).toHaveLength(1);
+        throw errors.readOnlyVault();
+      }
+    }),
+  ).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+  expect(checks).toBe(2);
+  expect(f.git("rev-parse", "HEAD")).toBe(expected.head);
+  expect(f.git("symbolic-ref", "HEAD")).toBe(expected.symbolicRef);
+  expect(f.index()).toEqual(index);
+  expect(readFileSync(f.file, "utf8")).toBe("working one\n");
+  expect(readFileSync(f.other, "utf8")).toBe("working two\n");
+  expect(readFileSync(path.join(f.root, ".git", "COMMIT_EDITMSG"))).toEqual(oldMessage);
+  expect(f.git("config", "--local", "--list")).toBe(oldConfig);
+  expect(readdirSync(packDir).filter((name) => name.endsWith(".keep"))).toEqual([]);
+  expect(readdirSync(packDir).filter((name) => name.endsWith(".pack"))).toHaveLength(1);
+  expect(
+    f
+      .git("fsck", "--unreachable", "--no-reflogs")
+      .split("\n")
+      .filter((row) => /^unreachable commit [a-f0-9]+$/u.test(row)),
+  ).toHaveLength(1);
+  expect(readdirSync(path.join(f.root, ".git")).filter((name) => name.startsWith("huhu-commit-"))).toEqual([]);
+  expect(existsSync(path.join(f.root, ".git", "index.lock"))).toBe(false);
+  expect(existsSync(path.join(f.root, ".git", "HEAD.lock"))).toBe(false);
+  expect(existsSync(path.join(f.root, ".git", "refs", "heads", "main.lock"))).toBe(false);
 }, 60_000);

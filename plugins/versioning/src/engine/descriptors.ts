@@ -203,6 +203,22 @@ export const versioningTools = {
     }),
     output: z.object({ ok: z.literal(true), index: z.string().regex(/^[a-f0-9]{64}$/u) }),
   }),
+  gitCommitApproved: descriptor({
+    ...common,
+    exposable: false,
+    name: "git.commit.approved",
+    title: "提交已经核对的暂存区",
+    description: "对当前已核对的普通本地 Git 分支、HEAD、索引与全部暂存路径执行可核验原生提交。",
+    risk: "high",
+    scope: "write",
+    idempotency: "durable",
+    input: z.strictObject({
+      message: z.string().min(1).max(1_000_000),
+      paths: z.array(z.string().min(1)).min(1).max(10000),
+      expected: WorkbenchRepositoryBaseline,
+    }),
+    output: Commit,
+  }),
   gitCommit: descriptor({
     name: "git.commit",
     title: "创建 Git 提交",

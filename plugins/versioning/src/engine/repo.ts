@@ -10,7 +10,7 @@ import {
   type GitHistoryRequest,
 } from "@huhu/contracts/git-history";
 import type { CapabilityContext } from "@huhu/kernel";
-import { errors } from "@huhu/contracts";
+import { errors, HuhuError } from "@huhu/contracts";
 import {
   AUTOMATION_DATABASE_FILES,
   CREATION_STAGE_PREFIX,
@@ -30,6 +30,7 @@ import {
   type WorkbenchRepositoryBaseline,
 } from "./workbench-baseline.js";
 import { unstageWorkbenchIndex } from "./workbench-index.js";
+import { commitWorkbenchIndex } from "./workbench-commit.js";
 
 export interface GitFileStatus {
   path: string;
@@ -353,6 +354,27 @@ export class VaultGit {
     await this.git.run(
       hasHead ? ["reset", "--quiet", "HEAD", "--", ...ps] : ["rm", "--cached", "--quiet", "-r", "--", ...ps],
     );
+  }
+
+  async commitApproved(
+    message: string,
+    paths: string[],
+    expected: WorkbenchRepositoryBaseline,
+    check: () => void,
+    signal?: AbortSignal,
+  ): Promise<GitCommit> {
+    this.assertRepo();
+    const id = await commitWorkbenchIndex(this.root, this.git, this.identity, message, paths, expected, check, signal);
+    try {
+      const committed = (await this.log(1, id))[0];
+      if (!committed || committed.id !== id) throw workbenchBaselineChanged();
+      return committed;
+    } catch {
+      throw new HuhuError("WRITE_PARTIAL", "提交已发布，但回执未核验，请回查原操作。", {
+        retryable: false,
+        details: { outcome: "unknown" },
+      });
+    }
   }
 
   async commit(message: string): Promise<GitCommit> {

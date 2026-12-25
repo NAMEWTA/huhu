@@ -318,6 +318,21 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     }),
   );
   api.defineCapability(
+    bindCapability(caps.gitCommitApproved, (c, { message, paths, expected }) => {
+      if (external(c)) throw errors.capabilityNotExposed(caps.gitCommitApproved.name);
+      if (!c.intentKey) throw errors.invalidInput("提交需要原操作意图。");
+      return sync.exclusive(async () => {
+        const assertCurrent = () => {
+          files.assertWritable();
+          check(c, caps.gitCommitApproved.name);
+          c.assertCapabilityCurrent?.();
+        };
+        assertCurrent();
+        return git.commitApproved(message, paths, expected, assertCurrent, c.signal);
+      });
+    }),
+  );
+  api.defineCapability(
     bindCapability(caps.gitCommit, (c, i) =>
       sync.exclusive(async () => {
         files.assertWritable();
