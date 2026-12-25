@@ -249,7 +249,10 @@ function measureRailRows(defaultHeight = 64) {
         contentBoxSize: [size],
         contentRect: new DOMRect(0, 0, size.inlineSize, size.blockSize),
         devicePixelContentBoxSize: [
-          { inlineSize: Math.round(size.inlineSize * deviceScale), blockSize: Math.round(size.blockSize * deviceScale) },
+          {
+            inlineSize: Math.round(size.inlineSize * deviceScale),
+            blockSize: Math.round(size.blockSize * deviceScale),
+          },
         ],
       };
       this.callback([entry], this);
