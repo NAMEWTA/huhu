@@ -1,3 +1,4 @@
+import { OuterScrollRegion } from "../shell/OuterScrollRegion.js";
 import { Button } from "@huhu/ui/controls";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import {
@@ -362,7 +363,7 @@ export function HealthModule({
 
   return (
     <div className="hu-module-layout shell-health-workspace" data-testid="health-module">
-      <div className="hu-view-content" data-overview={overview || undefined}>
+      <div className="hu-view-content shell-outer-scroll-frame" data-overview={overview || undefined}>
         <PageHead
           title={TITLE[section] ?? TITLE["all"]!}
           actions={
@@ -392,12 +393,7 @@ export function HealthModule({
             )
           }
         />
-        <div
-          className="hu-scroll hu-page-gutter"
-          tabIndex={0}
-          role="region"
-          aria-label={`${TITLE[section] ?? "健康中心"}内容`}
-        >
+        <OuterScrollRegion label={`${TITLE[section] ?? "健康中心"}内容`}>
           <CrossfadeSwitch
             activeKey={section}
             paneClassName="hu-stack"
@@ -618,7 +614,7 @@ export function HealthModule({
               },
             ]}
           />
-        </div>
+        </OuterScrollRegion>
       </div>
     </div>
   );
