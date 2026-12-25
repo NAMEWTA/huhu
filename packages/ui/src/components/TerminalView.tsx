@@ -1,3 +1,4 @@
+import { PRE_ATTACH_REJECTED_CODE, PRE_ATTACH_REJECTED_REASON } from "@huhu/contracts/terminal-transport";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal, type ILinkHandler, type ITerminalOptions } from "@xterm/xterm";
 import { Search } from "lucide-react";
@@ -154,6 +155,7 @@ export function TerminalView({
 }: TerminalViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<TerminalConnectionState>("connecting");
+  const [inputRejected, setInputRejected] = useState(false);
   const [attempt, setAttempt] = useState(0); // 控制者离开后重新连接以接管输入
   const [demoted, setDemoted] = useState(false); // 另一个视图正在输入：本视图被服务端降级为观察者
   const [searching, setSearching] = useState(false);
@@ -498,6 +500,7 @@ export function TerminalView({
       ws = socket;
       socket.binaryType = "arraybuffer";
       setDemoted(false);
+      setInputRejected(false);
       setState("connecting");
       socket.onopen = () => {
         if (isCurrent()) {
@@ -589,13 +592,16 @@ export function TerminalView({
           }
         } else writeOutput(new Uint8Array(m.data as ArrayBuffer));
       };
-      socket.onclose = () => {
+      socket.onclose = (event) => {
         if (!isCurrent()) return;
         paint?.finish();
         paint = undefined;
         revokeInput();
         setControl();
         if (!ended && !disposed) {
+          setInputRejected(
+            !acknowledgeOutput && event.code === PRE_ATTACH_REJECTED_CODE && event.reason === PRE_ATTACH_REJECTED_REASON,
+          );
           setState("lost");
           exit.current?.("lost");
         }
@@ -803,7 +809,13 @@ export function TerminalView({
       ) : state === "ended" ? (
         <div className="hu-terminal-overlay">程序已结束</div>
       ) : state === "lost" ? (
-        <div className="hu-terminal-overlay">连接已断开</div>
+        inputRejected ? (
+          <div className="hu-terminal-overlay" role="status">
+            终端尚未附着，本次连接中待发送的输入未提交。重新附着后请手动输入。
+          </div>
+        ) : (
+          <div className="hu-terminal-overlay">连接已断开</div>
+        )
       ) : null}
     </div>
   );
