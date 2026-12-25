@@ -1,0 +1,181 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, expect, test, vi } from "vitest";
+import { VaultSync } from "../src/engine/sync.js";
+import { ScopeSendJournal } from "../src/engine/sync-scope-journal.js";
+import { DEFAULT_SYNC_SCOPE, MCP_PORTABLE_SYNC_PATH } from "../src/shared/sync-scope.js";
+import { SCOPE_MANIFEST_PATH } from "../src/shared/sync-scope-confirmation.js";
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  vi.unstubAllEnvs();
+});
+vi.setConfig({ testTimeout: 60_000 });
+const book = "11111111-1111-4111-8111-111111111111";
+const index = ".huhu/ledger/books.json";
+const body = ".huhu/ledger/books/" + book + "/state.json";
+const owner = "desktop-fixture";
+const selection = { ...DEFAULT_SYNC_SCOPE, includeLedgerRecords: true, includeMcpPortable: true };
+const permit = () => {};
+function fixture() {
+  const outer = mkdtempSync(path.join(tmpdir(), "huhu-scope-engine-"));
+  dirs.push(outer);
+  const root = path.join(outer, "vault");
+  const peer = path.join(outer, "peer.git");
+  mkdirSync(root); mkdirSync(peer);
+  const empty = path.join(outer, "empty-config");
+  writeFileSync(empty, "");
+  vi.stubEnv("GIT_CONFIG_GLOBAL", empty);
+  vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+  vi.stubEnv("GIT_CONFIG_COUNT", "0");
+  vi.stubEnv("GIT_CONFIG_PARAMETERS", undefined);
+  vi.stubEnv("GIT_ALLOW_PROTOCOL", "file");
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, ...args], {
+    encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_ALLOW_PROTOCOL: "file", GIT_AUTHOR_NAME: "Fixture",
+      GIT_AUTHOR_EMAIL: "fixture@example.invalid", GIT_COMMITTER_NAME: "Fixture", GIT_COMMITTER_EMAIL: "fixture@example.invalid" },
+  }).trimEnd();
+  const put = (file: string, text: string) => {
+    const p = path.join(root, file); mkdirSync(path.dirname(p), { recursive: true }); writeFileSync(p, text);
+  };
+  git(peer, "init", "--quiet", "--bare", "--template=");
+  git(root, "init", "--quiet", "--initial-branch=main", "--template=");
+  put("ordinary.md", "original ordinary");git(root,"add","ordinary.md");git(root,"-c","commit.gpgSign=false","commit","-qm","base");
+  git(root, "remote", "add", "origin", peer);
+  git(root, "push", "--quiet", "origin", "HEAD:refs/heads/main");
+  put(index, "local ledger index draft");
+  put(body, "raw original local ledger fixture");
+  put(".huhu/mcp/sources.json", "local-only source config marker");
+  let captured = 0;
+  const sources = {
+    ledger: async () => ({ revision: "a".repeat(64), paths: [index, body], attachmentPaths: [], projectedPaths: [body] }),
+    captureLedger: async (_full: boolean, expected: string, paths: readonly string[]) => {
+      captured++;
+      if (expected !== "a".repeat(64)) return null;
+      return new Map(paths.map((p) => [p, Buffer.from(p === index ? "valid index projection fixture" : "detached body projection fixture")]));
+    },
+    mcp: async () => ({ document: { format: 1, sources: [{ namespace: "fixture", transport: "stdio" }] }, rejectedCount: 0 }),
+    ledgerBackup: vi.fn(async (_files: ReadonlyMap<string, Uint8Array>, _book: string, _attachments: boolean) => ({
+      fileName: "fixture.zip", base64: "dGVzdA==",
+    })),
+  };
+  const journalPath = path.join(outer, "runtime", "scope-receipts.ndjson");
+  const open = () => new VaultSync(root, undefined, {}, undefined, false, undefined, undefined, undefined, undefined, sources, new ScopeSendJournal(journalPath));
+  const sync = open(); sync.update({ remote: peer, branch: "main", mode: "off" });
+  const fingerprint = () => [git(root, "rev-parse", "HEAD"), ...[".git/index", ".git/config", ".huhu/sync/config.json", "ordinary.md", index, body, ".huhu/mcp/sources.json"]
+    .map((file) => readFileSync(path.join(root, file)).toString("base64"))];
+  return { root, peer, git, put, sync, open, sources, fingerprint, captured: () => captured, main: git(peer, "rev-parse", "refs/heads/main") };
+}
+
+test("实际VaultSync正常入口：预览/核对远端均不发送或读取可发送字节，确认后仅写专用ref和本机最小回执", async () => {
+  const f = fixture(), before = f.fingerprint();
+  const draft = await f.sync.previewScope(selection);
+  const confirmation = await f.sync.prepareScopeSend(draft, undefined, permit, owner);
+  expect(confirmation.remote).toBe(f.peer);
+  expect(confirmation.ref).toMatch(/^refs\/huhu\/explicit-scope-v1\/[a-f0-9]{64}$/u);
+  expect(confirmation.previous).toBeNull();
+  expect(confirmation.planned.map(({ path }) => path)).toEqual([index, body, MCP_PORTABLE_SYNC_PATH]);
+  expect(confirmation.manifestPath).toBe(SCOPE_MANIFEST_PATH);
+  expect(f.captured()).toBe(0);
+  expect(f.git(f.peer, "for-each-ref", "--format=%(refname)", "refs/huhu")).toBe("");
+  expect(f.sync.scopeReceipt(owner)).toBeNull();
+  expect(f.fingerprint()).toEqual(before);
+
+  const receipt = await f.sync.sendApprovedScope(confirmation.id, undefined, permit, owner);
+  expect(receipt).toMatchObject({ id: confirmation.id, ref: confirmation.ref, phase: "confirmed" });
+  expect(f.captured()).toBe(1);
+  expect(f.git(f.peer, "rev-parse", confirmation.ref)).toBe(receipt.candidate);
+  expect(f.git(f.peer, "ls-tree", "-r", "--name-only", confirmation.ref).split("\n").sort())
+    .toEqual([index, body, SCOPE_MANIFEST_PATH, MCP_PORTABLE_SYNC_PATH].sort());
+  expect(f.git(f.peer, "show", confirmation.ref + ":" + body)).toBe("detached body projection fixture");
+  expect(f.git(f.peer, "rev-parse", "refs/heads/main")).toBe(f.main);
+  expect(f.fingerprint()).toEqual(before);
+  f.sync.dispose();
+  const reopened = f.open();
+  expect(reopened.scopeReceipt(owner)).toEqual(receipt);
+  expect(reopened.scopeReceipt("desktop-other")).toBeNull();
+  await expect(reopened.sendApprovedScope(confirmation.id, undefined, permit, owner)).rejects.toThrow();
+  expect(f.git(f.peer, "rev-parse", confirmation.ref)).toBe(receipt.candidate);
+  reopened.dispose();
+});
+
+test("普通取消、暂存区更新与权限撤回均使旧确认不能发送，不回退到普通主分支", async () => {
+  const f = fixture(), before = f.fingerprint();
+  const first = await f.sync.prepareScopeSend(await f.sync.previewScope(selection), undefined, permit, owner);
+  await f.sync.cancelScopeSend(first.id, owner);
+  await expect(f.sync.sendApprovedScope(first.id, undefined, permit, owner)).rejects.toThrow();
+  expect(f.fingerprint()).toEqual(before);
+  const next = await f.sync.prepareScopeSend(await f.sync.previewScope(selection), undefined, permit, owner);
+  f.put("ordinary.md", "user's next staged version");
+  f.git(f.root, "add", "ordinary.md");
+  const staged = f.fingerprint();
+  await expect(f.sync.sendApprovedScope(next.id, undefined, permit, owner)).rejects.toThrow();
+  expect(f.fingerprint()).toEqual(staged);
+  const last = await f.sync.prepareScopeSend(await f.sync.previewScope(selection), undefined, permit, owner);
+  let authorized = true;
+  const original = f.sources.captureLedger;
+  const during = vi.spyOn(f.sources, "captureLedger").mockImplementationOnce(async (...args) => {
+    const data = await original(...args); authorized = false; return data;
+  });
+  const check = () => { if (!authorized) throw new Error("fixture scope revoked"); };
+  await expect(f.sync.sendApprovedScope(last.id, undefined, check, owner)).rejects.toThrow();
+  expect(during).toHaveBeenCalledOnce();
+  expect(f.fingerprint()).toEqual(staged);
+  expect(f.git(f.peer, "for-each-ref", "--format=%(refname)", "refs/huhu")).toBe("");
+  expect(f.git(f.peer, "rev-parse", "refs/heads/main")).toBe(f.main);
+  expect(f.sync.scopeReceipt(owner)).toBeNull();
+  f.sync.dispose();
+});
+
+test("实际目标服务拒绝专用ref时不退到heads、不自动重发；本机unknown经再次打开只能核对原意图", async () => {
+  const f = fixture(), before = f.fingerprint();
+  f.git(f.peer, "config", "receive.hideRefs", "refs/huhu");
+  const confirmation = await f.sync.prepareScopeSend(await f.sync.previewScope(selection), undefined, permit, owner);
+  const receipt = await f.sync.sendApprovedScope(confirmation.id, undefined, permit, owner);
+  expect(receipt).toMatchObject({ phase: "unknown", ref: confirmation.ref, id: confirmation.id });
+  expect(f.git(f.peer, "for-each-ref", "--format=%(refname)", "refs/huhu")).toBe("");
+  expect(f.git(f.peer, "for-each-ref", "--format=%(refname)", "refs/heads")).toBe("refs/heads/main");
+  expect(f.git(f.peer, "rev-parse", "refs/heads/main")).toBe(f.main);
+  expect(f.fingerprint()).toEqual(before);
+  f.sync.dispose();
+  const reopened = f.open();
+  expect(reopened.scopeReceipt(owner)).toEqual(receipt);
+  expect(await reopened.readBackScopeSend(undefined, permit, owner)).toEqual(receipt);
+  await expect(reopened.sendApprovedScope(confirmation.id, undefined, permit, owner)).rejects.toThrow();
+  await expect(reopened.prepareScopeSend(await reopened.previewScope(selection), undefined, permit, owner)).rejects.toThrow();
+  expect(f.git(f.peer, "for-each-ref", "--format=%(refname)", "refs/huhu")).toBe("");
+  reopened.dispose();
+});
+
+test("实际VaultSync显式接收入口复用当前绑定目标，只抽选中账本生成原生包，不改变普通仓或调用未选owner", async () => {
+  const f = fixture(), before = f.fingerprint();
+  const confirmation = await f.sync.prepareScopeSend(await f.sync.previewScope(selection), undefined, permit, owner);
+  const sent = await f.sync.sendApprovedScope(confirmation.id, undefined, permit, owner);
+  const reader = await f.sync.previewScopeReceive(undefined, permit, owner);
+  expect(reader).toMatchObject({ commit: sent.candidate, ref: confirmation.ref, remote: f.peer, indexPresent: true,
+    books: [{ id: book, hasBody: true, attachments: 0 }],
+    portableSources: [{ namespace: "fixture", transport: "stdio" }] });
+  expect(f.sources.ledgerBackup).not.toHaveBeenCalled();
+  expect(JSON.stringify(reader)).not.toContain("detached body projection fixture");
+  await expect(f.sync.prepareScopeReceiveBook(reader.id, book, undefined, permit, "other-device")).rejects.toThrow();
+  expect(await f.sync.prepareScopeReceiveBook(reader.id, book, undefined, permit, owner))
+    .toEqual({ fileName: "fixture.zip", base64: "dGVzdA==" });
+  const [files, chosen, attachments] = f.sources.ledgerBackup.mock.calls[0]!;
+  expect([...files.keys()].sort()).toEqual([index, body].sort());
+  expect(files.get(body)).toEqual(Buffer.from("detached body projection fixture"));
+  expect(chosen).toBe(book); expect(attachments).toBe(false);
+  await f.sync.cancelScopeReceive(reader.id, owner);
+  await expect(f.sync.prepareScopeReceiveBook(reader.id, book, undefined, permit, owner)).rejects.toThrow();
+  expect(f.fingerprint()).toEqual(before);
+  expect(f.git(f.peer, "rev-parse", "refs/heads/main")).toBe(f.main);
+  const prior = await f.sync.previewScopeReceive(undefined, permit, owner);
+  const another = await f.sync.prepareScopeSend(await f.sync.previewScope(selection), undefined, permit, owner);
+  await f.sync.sendApprovedScope(another.id, undefined, permit, owner);
+  await expect(f.sync.prepareScopeReceiveBook(prior.id, book, undefined, permit, owner)).rejects.toThrow();
+  expect(f.sources.ledgerBackup).toHaveBeenCalledTimes(1);
+  expect(f.fingerprint()).toEqual(before);
+  f.sync.dispose();
+});

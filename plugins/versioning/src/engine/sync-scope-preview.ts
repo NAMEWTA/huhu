@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
-import { z } from "zod";
 import {
   MCP_PORTABLE_SYNC_PATH,
   SyncScopePreviewSchema,
@@ -11,6 +10,7 @@ import {
 } from "../shared/sync-scope.js";
 import { httpTarget, isPlainSyncRemote, toolRemote } from "./remote-auth.js";
 import type { GitRunner } from "./git.js";
+import { ledgerKind, portableDeclaration } from "./sync-scope-paths.js";
 
 // The owning plugins supply only validated path membership or the strict
 // portable declaration. Raw MCP configuration/ledger contents never cross
@@ -25,31 +25,19 @@ export interface SyncScopeSources {
     attachmentPaths: readonly string[];
     projectedPaths: readonly string[];
   } | null>;
+  captureLedger?(
+    includeAttachments: boolean,
+    expectedRevision: string,
+    paths: readonly string[],
+    signal: AbortSignal,
+  ): Promise<ReadonlyMap<string, Uint8Array> | null>;
+  ledgerBackup?(
+    files: ReadonlyMap<string, Uint8Array>,
+    bookId: string,
+    includeAttachments: boolean,
+    signal: AbortSignal,
+  ): Promise<{ fileName: string; base64: string } | null>;
   mcp(signal: AbortSignal): Promise<{ document: unknown; rejectedCount: number } | null>;
-}
-const portableDeclaration = z.strictObject({
-  format: z.literal(1),
-  sources: z
-    .array(
-      z.strictObject({
-        namespace: z
-          .string()
-          .max(32)
-          .regex(/^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$/u),
-        transport: z.enum(["stdio", "streamable-http", "sse"]),
-      }),
-    )
-    .max(32),
-});
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-type LedgerKind = "ledger-records" | "ledger-attachments";
-function ledgerKind(file: string): LedgerKind | null {
-  if (file === ".huhu/ledger/books.json") return "ledger-records";
-  const parts = file.split("/");
-  if (parts[0] !== ".huhu" || parts[1] !== "ledger" || parts[2] !== "books" || !uuid.test(parts[3] ?? "")) return null;
-  if (parts.length === 5 && parts[4] === "state.json") return "ledger-records";
-  if (parts.length === 6 && parts[4] === "attachments" && uuid.test(parts[5] ?? "")) return "ledger-attachments";
-  return null;
 }
 function sensitive(file: string) {
   const lower = file.toLowerCase();
@@ -187,14 +175,21 @@ export async function buildScopePreview(
             path: file,
             category,
             source: projected.has(file) ? "projection" : "owner-snapshot",
-            detail: projected.has(file) ? "账本正文投影：去掉凭证关联和元数据" : "经账本索引完整性核对的资料",
+            detail: projected.has(file)
+              ? file === ".huhu/ledger/books.json" ? "账本索引便携投影：不含本机恢复回执"
+                : selection.includeLedgerAttachments ? "账本正文便携投影：不含本机导入回执"
+                : "账本正文脱附投影：去掉凭证关联、元数据和本机导入回执"
+              : "经账本索引完整性核对的资料",
           });
         }
       }
       if (selection.includeLedgerRecords && !selection.includeLedgerAttachments)
-        notices.push("账本正文单独选择时使用账本备份投影，不含凭证字节、关联或元数据；不会改动本地账本。");
+        notices.push("账本正文单独选择时使用脱附投影，不含凭证字节、关联、元数据或本机操作回执；不会改动本地账本。");
       if (selection.includeLedgerAttachments && !selection.includeLedgerRecords)
         notices.push("仅选择凭证原件不会自动纳入账本正文；目标如无对应账本，凭证无法独立关联。");
+      if (selection.includeLedgerRecords && selection.includeLedgerAttachments &&
+        [...attachments].some((file) => exclude(file) !== undefined))
+        notices.push("现有排除规则命中本次账本凭证，正文和附件同时发送会缺少关联文件。请改选脱附正文或仅附件，再重新确认。");
       if (!ids.size) notices.push("账本当前没有已核验的资料。");
     }
   }

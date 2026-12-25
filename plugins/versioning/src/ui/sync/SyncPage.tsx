@@ -378,7 +378,7 @@ function SyncActions({
           </div>
         ) : null}
 
-        {scopeOpen && active ? <SyncScopeDraft revision={revision} onCancel={closeScope} /> : null}
+        {scopeOpen && active ? <SyncScopeDraft revision={revision} writable={writable} onCancel={closeScope} /> : null}
 
         {msg ? (
           <div

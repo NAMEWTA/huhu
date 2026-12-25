@@ -4,7 +4,9 @@ import { canonicalJson, type CapabilityContext } from "@huhu/kernel";
 import { readBoundedZip, writeBoundedZip } from "@huhu/vault";
 import { z } from "zod";
 import {
+  backupModules,
   maxLedgerArchiveBytes,
+  type BackupModule,
   moduleSelection,
   type BackupIssue,
   type BackupPreview,
@@ -13,7 +15,7 @@ import {
   type InspectBackup,
 } from "../../shared/backups.js";
 import { BookName } from "../../shared/books.js";
-import { attachmentPath, stateSchema, withLedgerSnapshot, type StoredBookState, type LedgerStore } from "../store.js";
+import { attachmentPath, bookPath, indexPath, indexSchema, stateSchema, withLedgerSnapshot, type StoredBookState, type LedgerStore } from "../store.js";
 import { archiveJson } from "./archive-json.js";
 import { inspectHomibook } from "./homibook.js";
 import {
@@ -96,6 +98,43 @@ function nativeBackup(files: FileSet, rawManifest: unknown): PreparedBackup {
   };
 }
 
+function nativeBackupArchive(files: Map<string, Uint8Array>, name: string, modules: readonly BackupModule[]): ExportedBackup {
+  const entries = [...files].map(([path, bytes]) => ({ name: path, size: bytes.length, sha256: digest(bytes) }));
+  files.set(manifestName, json({ format: "huhu-ledger", version: 1, modules, files: entries }));
+  // eslint-disable-next-line no-control-regex -- Replace control characters that cannot appear in the download filename.
+  const invalidFileNameChars = /[<>:"/\\|?*\u0000-\u001f]/gu;
+  return {
+    fileName: (name.replace(invalidFileNameChars, "_") || "ledger") + ".zip",
+    base64: Buffer.from(writeBoundedZip(files, limits)).toString("base64"),
+  };
+}
+
+/** Converts a separately verified explicit Git owner projection into the
+ * existing native, bounded Ledger archive. It never writes a live book. The
+ * existing preview/restore capability must create a new book after user consent. */
+export function exportScopeLedgerBackup(files: FileSet, bookId: string, includeAttachments: boolean): ExportedBackup {
+  const indexBytes = files.get(indexPath);
+  const bookBytes = files.get(bookPath(bookId));
+  if (!indexBytes || !bookBytes) throw errors.invalidInput("快照未包含此账本索引和正文，不能自动恢复孤立凭证");
+  const index = indexSchema.parse(JSON.parse(Buffer.from(indexBytes).toString("utf8")));
+  const state = stateSchema.parse(JSON.parse(Buffer.from(bookBytes).toString("utf8")));
+  if (!index.ids.includes(bookId) || state.book.id !== bookId || Object.keys(index.restores).length || state.importReceipts.length)
+    throw errors.invalidInput("收到的账本身份或便携投影不完整");
+  validateBookRelations(state);
+  if (!includeAttachments && (state.attachments.length || state.records.some((row) => row.attachmentIds.length)))
+    throw errors.invalidInput("收到的账本正文尚未去除凭证关联");
+  const modules = backupModules.filter((module) => includeAttachments || module !== "attachments");
+  const selected = selectModules(state, modules);
+  const payload = new Map<string, Uint8Array>([[stateName, json(selected)]]);
+  let total = payload.get(stateName)!.byteLength;
+  for (const attachment of selected.attachments) {
+    if (payload.size + 2 > limits.entries || (total += attachment.size) > limits.totalBytes)
+      throw errors.invalidInput("此账本超出单次原生恢复包上限");
+    payload.set("attachments/" + attachment.id, requireAttachment(files.get(attachmentPath(bookId, attachment.id)), attachment));
+  }
+  return nativeBackupArchive(payload, selected.book.name, modules);
+}
+
 export class LedgerBackups {
   private readonly previews = new Map<string, { owner: string; until: number; backup: PreparedBackup }>();
   constructor(
@@ -130,14 +169,7 @@ export class LedgerBackups {
       return { files, name: state.book.name };
     });
     const { files, name } = stateAndFiles;
-    const entries = [...files].map(([path, bytes]) => ({ name: path, size: bytes.length, sha256: digest(bytes) }));
-    files.set(manifestName, json({ format: "huhu-ledger", version: 1, modules, files: entries }));
-    // eslint-disable-next-line no-control-regex -- Replace control characters that cannot appear in the download filename.
-    const invalidFileNameChars = /[<>:"/\\|?*\u0000-\u001f]/gu;
-    return {
-      fileName: (name.replace(invalidFileNameChars, "_") || "ledger") + ".zip",
-      base64: Buffer.from(writeBoundedZip(files, limits)).toString("base64"),
-    };
+    return nativeBackupArchive(files, name, modules);
   }
 
   preview(context: CapabilityContext, input: z.infer<typeof InspectBackup>): BackupPreview {

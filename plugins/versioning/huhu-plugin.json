@@ -41,7 +41,12 @@
       "sync.pushHead",
       "sync.pushHead.preview",
       "sync.run",
+      "sync.scope.cancel",
+      "sync.scope.prepare",
       "sync.scope.preview",
+      "sync.scope.readback",
+      "sync.scope.receipt",
+      "sync.scope.send",
       "sync.status",
       "sync.update"
     ],

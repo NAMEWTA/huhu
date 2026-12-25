@@ -31,6 +31,7 @@ import type { SafeGitSnapshots } from "./safe-git.js";
 import { VaultSync, type KnowledgeSyncPolicy, type PushHeadResult, type SyncTreeValidation } from "./sync.js";
 import { GitSyncPlans } from "./sync-plans.js";
 import type { SyncScopeSources } from "./sync-scope-preview.js";
+import { ScopeSendJournal } from "./sync-scope-journal.js";
 
 export { versioningCapabilityDescriptors } from "./descriptors.js";
 export { FileHistory } from "./history.js";
@@ -373,6 +374,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     opts.knowledgeSync,
     opts.candidateValidation,
     opts.scopeSources,
+    new ScopeSendJournal(path.join(api.vault.stateDir, "runtime", machineId(), "versioning-explicit-scope-receipts.ndjson")),
   );
   let publishStatus = () => {};
   const auto = new AutoSync({
@@ -520,6 +522,45 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       check(c, caps.syncScopePreview.name);
       c.assertCapabilityCurrent?.();
       return result;
+    }),
+  );
+  const scopeOwner = (c: CapabilityContext) => JSON.stringify([c.caller, c.subject ?? c.caller]);
+  const checkScope = (c: CapabilityContext, id: string) => {
+    if (c.caller !== "desktop") throw errors.capabilityNotExposed(id);
+    check(c, id);
+    c.assertCapabilityCurrent?.();
+  };
+  api.defineCapability(
+    bindCapability(caps.syncScopePrepare, (c, draft) => {
+      const assertCurrent = () => { files.assertWritable(); checkScope(c, caps.syncScopePrepare.name); };
+      assertCurrent();
+      return sync.prepareScopeSend(draft, c.signal, assertCurrent, scopeOwner(c));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeCancel, (c, { id }) => {
+      checkScope(c, caps.syncScopeCancel.name);
+      return sync.cancelScopeSend(id, scopeOwner(c));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeSend, (c, { id }) => {
+      const assertCurrent = () => { files.assertWritable(); checkScope(c, caps.syncScopeSend.name); };
+      assertCurrent();
+      return sync.sendApprovedScope(id, c.signal, assertCurrent, scopeOwner(c));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeReceipt, (c) => {
+      checkScope(c, caps.syncScopeReceipt.name);
+      return sync.readScopeReceipt(scopeOwner(c), () => checkScope(c, caps.syncScopeReceipt.name));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeReadback, (c) => {
+      const assertCurrent = () => checkScope(c, caps.syncScopeReadback.name);
+      assertCurrent();
+      return sync.readBackScopeSend(c.signal, assertCurrent, scopeOwner(c));
     }),
   );
   api.defineCapability(

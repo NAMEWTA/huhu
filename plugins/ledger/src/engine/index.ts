@@ -160,8 +160,9 @@ import {
 } from "../shared/references.js";
 import { draftReview, LedgerReferences, referencesFor, removeReference, saveReference } from "./references.js";
 import { OverviewActivity } from "../shared/overview.js";
-export { ledgerPackageSelection, validateLedgerPackage } from "./backup/snapshot.js";
+export { ledgerPackageSelection, ledgerScopeSelection, validateLedgerPackage } from "./backup/snapshot.js";
 export { withLedgerSnapshot } from "./store.js";
+export { exportScopeLedgerBackup } from "./backup/index.js";
 
 const publicTool = { plugin: "ledger", risk: "normal", exposable: true, defaultExposed: false } as const;
 const read = { ...publicTool, scope: "read" } as const;
