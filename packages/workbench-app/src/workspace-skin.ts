@@ -1,0 +1,17 @@
+import style20 from "@huhu/ui/style-parts/workbench-workspace-frames.css?url";
+import style40 from "@huhu/ui/style-parts/workbench-workspace-settings.css?url";
+import style60 from "@huhu/ui/style-parts/workbench-workspace-tabs.css?url";
+import style80 from "@huhu/ui/style-parts/workbench-workspace-details.css?url";
+import style100 from "@huhu/workbench/style-parts/workbench-workspace-shell.css?url";
+import { ensureRendererStyles, type RendererStyleSlot } from "./renderer-style-slots.js";
+const slots = [
+  [20, style20],
+  [40, style40],
+  [60, style60],
+  [80, style80],
+  [100, style100],
+] as const satisfies readonly RendererStyleSlot[];
+// Only a real selected Vault / authenticated browser imports this module.
+export function installWorkspaceSkin() {
+  return ensureRendererStyles(slots);
+}

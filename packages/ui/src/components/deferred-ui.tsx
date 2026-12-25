@@ -1,8 +1,12 @@
 import { Button, EmptyState } from "./ui.js";
-import { useLayoutEffect, useState, type ComponentType } from "react";
+import { useLayoutEffect, useState, type ComponentType, type ReactNode } from "react";
 
 /** Cache immutable renderer code, never a mounted tree, endpoint, or business response. */
-export function deferredUi<P extends object>(title: string, load: () => Promise<ComponentType<P>>) {
+export function deferredUi<P extends object>(
+  title: string,
+  load: () => Promise<ComponentType<P>>,
+  pendingView?: ReactNode,
+) {
   let code: ComponentType<P> | undefined;
   let pending: Promise<ComponentType<P>> | undefined;
   function preload(): Promise<ComponentType<P>> {
@@ -59,6 +63,7 @@ export function deferredUi<P extends object>(title: string, load: () => Promise<
           }
         />
       );
+    if (pendingView !== undefined) return pendingView;
     return (
       <p role="status" className="hu-hint-text">
         正在加载{title}…

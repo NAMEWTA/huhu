@@ -213,7 +213,15 @@ test("UI08 作者检查从两个宿主的 UI 导入闭包诊断原有 22 个边�
     copy(pkg + "/package.json");
   for (const plugin of ["tasks", "mail", "ledger", "notes"]) copy(`plugins/${plugin}/huhu-plugin.json`);
   for (const name of ["tokens.css", "themes.generated.css"]) copy(`packages/ui/src/styles/${name}`);
-  write("apps/web/src/main.tsx", 'import "@huhu/workbench-app";');
+  write(
+    "packages/style-probe/package.json",
+    JSON.stringify({ name: "@huhu/style-probe", exports: { "./controls.css": "./src/controls.css" } }),
+  );
+  write("packages/style-probe/src/controls.css", "@layer components;");
+  write(
+    "apps/web/src/main.tsx",
+    'import "@huhu/workbench-app";\nimport url from "@huhu/style-probe/controls.css?url"; export {url};',
+  );
   write("apps/desktop/src/renderer/main.tsx", 'import "@huhu/workbench-app";\nimport "@huhu/plugin-mail/ui";');
   write(
     "packages/workbench-app/src/workbench.tsx",
@@ -234,6 +242,7 @@ test("UI08 作者检查从两个宿主的 UI 导入闭包诊断原有 22 个边�
   assert.ok(sources.has("plugins/mail/src/ui/MailPaneSeparator.tsx"), "通过桌面和动态导入可达");
   assert.ok(sources.has("plugins/ledger/src/ui/LedgerChart.tsx"), "通过 Web 及工作区导出可达");
   assert.ok(sources.has("packages/ui/src/styles/components/btn.css"), "通过 CSS @import 可达");
+  assert.ok(sources.has("packages/style-probe/src/controls.css"), "公开 ?url 输出也必须进入真实作者检查");
   assert.ok(!sources.has(unreachable));
   assert.ok(!sources.has(engine));
 

@@ -4,8 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/workbench.tsx",
-    "./desktop": "./src/desktop-workbench.tsx"
+    ".": "./src/styled-workbench.ts",
+    "./desktop": "./src/styled-desktop-workbench.ts",
+    "./access-skin": "./src/access-skin.tsx",
+    "./workspace-skin": "./src/workspace-skin.ts",
+    "./workbench-surface": "./src/workbench.tsx",
+    "./desktop-surface": "./src/desktop-workbench.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

@@ -1,5 +1,6 @@
 import { appearanceController } from "@huhu/ui";
-import { installWorkbenchUiFonts } from "@huhu/ui/noto-fonts";
+import { deferredUi } from "@huhu/ui/deferred";
+import { AccessSkinRetry, startAfterAccessSkin } from "@huhu/workbench-app/access-skin";
 import { Button } from "@huhu/ui/controls";
 import {
   BrowserLogoutContext,
@@ -10,9 +11,8 @@ import {
   installBrowserDraftGuard,
   switchBrowserDraftScope,
 } from "@huhu/workbench";
-import { WorkbenchApp } from "@huhu/workbench-app";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { PreviousDrafts, WebLogin, WebLogout, type LogoutDraftPolicy } from "./session-screen.js";
 import {
@@ -25,6 +25,21 @@ import {
 } from "./web-host.js";
 import { trackWebViewport } from "./viewport.js";
 import "./session-screen.css";
+
+const WorkbenchApp = deferredUi(
+  "工作台",
+  async () => {
+    const [view] = await Promise.all([
+      import("@huhu/workbench-app/workbench-surface"),
+      import("@huhu/workbench-app/workspace-skin").then((m) => m.installWorkspaceSkin()),
+    ]);
+    return view.WorkbenchApp;
+  },
+  <div className="shell-workbench-loading" role="status">
+    <span className="hu-skeleton" />
+    正在加载工作台…
+  </div>,
+).component;
 
 type Logout = {
   owner: BrowserEndpoint;
@@ -342,12 +357,19 @@ export function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | nu
   );
 }
 
-function startWorkbench() {
+function startWorkbench(root: Root) {
   const key = takeWebKey();
   const signal = AbortSignal.timeout(10_000);
   const initial = key === null ? browserEndpoint(signal) : loginWithWebKey(key, signal);
   appearanceController().refresh();
-  createRoot(document.getElementById("root")!).render(<BrowserRoot initial={initial} />);
+  root.render(<BrowserRoot initial={initial} />);
 }
 
-if (document.getElementById("root")) void installWorkbenchUiFonts().then(startWorkbench);
+const outlet = document.getElementById("root");
+if (outlet) {
+  const root = createRoot(outlet);
+  startAfterAccessSkin(
+    () => startWorkbench(root),
+    (retry) => root.render(<AccessSkinRetry retry={retry} />),
+  );
+}

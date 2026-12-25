@@ -23,7 +23,16 @@
     "./git-history": "./src/git-history.ts",
     "./file-tree": "./src/file-tree.ts",
     "./status-tree": "./src/components/StatusTree.tsx",
-    "./deferred": "./src/components/deferred-ui.tsx"
+    "./deferred": "./src/components/deferred-ui.tsx",
+    "./style-parts/workbench-appearance.css": "./src/styles/style-parts/workbench-appearance.css",
+    "./style-parts/workbench-access-layout.css": "./src/styles/style-parts/workbench-access-layout.css",
+    "./style-parts/workbench-workspace-frames.css": "./src/styles/style-parts/workbench-workspace-frames.css",
+    "./style-parts/workbench-control-surfaces.css": "./src/styles/style-parts/workbench-control-surfaces.css",
+    "./style-parts/workbench-workspace-settings.css": "./src/styles/style-parts/workbench-workspace-settings.css",
+    "./style-parts/workbench-overlays.css": "./src/styles/style-parts/workbench-overlays.css",
+    "./style-parts/workbench-workspace-tabs.css": "./src/styles/style-parts/workbench-workspace-tabs.css",
+    "./style-parts/workbench-feedback.css": "./src/styles/style-parts/workbench-feedback.css",
+    "./style-parts/workbench-workspace-details.css": "./src/styles/style-parts/workbench-workspace-details.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
