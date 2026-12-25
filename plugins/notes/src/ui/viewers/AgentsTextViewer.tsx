@@ -1,21 +1,66 @@
-import type { WorkbenchAgentsText } from "@huhu/contracts";
+import type { WorkbenchAgentsText, WorkbenchAgentsPreview } from "@huhu/contracts";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Button } from "@huhu/ui";
-import { useEngine, useEngineEvents, useEngineEventStreamState } from "@huhu/workbench";
+import { useEngine, useEngineEvents, useEngineEventStreamState, useWorkbenchTimeZone } from "@huhu/workbench";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { documentSessions } from "../documents/useDocumentSession.js";
+import { humanSize } from "./dispatch.js";
 
 const AgentsOwnedTextEditor = lazy(() =>
   import("./TextFileView.js").then((m) => ({ default: m.AgentsOwnedTextEditor })),
 );
 
+type Raster = Extract<WorkbenchAgentsPreview, { kind: "image" }>;
+type Metadata = Extract<WorkbenchAgentsPreview, { kind: "metadata" }>;
+type Preview = { kind: "text"; file: WorkbenchAgentsText } | Raster | Metadata;
+
+function RasterPreview({ image }: { image: Raster }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div data-testid={failed ? "agents-metadata-view" : "agents-image-view"}>
+      <p role="status">
+        {image.origin === "bundled" ? "随包维护 · " : ""}
+        {failed ? "图片无法解码 · 仅显示元信息" : "受控栅格 · 只读"}
+      </p>
+      <p>
+        {image.name} · {humanSize(image.size)} · 编码尺寸 {image.width} × {image.height}
+      </p>
+      {!failed && (
+        <img
+          data-testid="agents-raster-preview"
+          alt={image.name}
+          src={`data:${image.mime};base64,${image.base64}`}
+          style={{ maxWidth: "100%", maxHeight: "60vh", objectFit: "contain" }}
+          onError={() => setFailed(true)}
+        />
+      )}
+    </div>
+  );
+}
+
+function MetadataPreview({ file }: { file: Metadata }) {
+  const { zone } = useWorkbenchTimeZone();
+  return (
+    <div data-testid="agents-metadata-view">
+      <p role="status">
+        {file.reason === "invalid-raster" ? "图片类型或大小不支持预览 · 仅显示元信息" : "受保护非文本 · 仅显示元信息"}
+      </p>
+      <p>{file.path}</p>
+      <p>
+        {humanSize(file.size)} · {formatVaultInstant(file.mtimeMs, zone)}
+      </p>
+      {file.origin === "bundled" && <p>随包维护 · 只读</p>}
+    </div>
+  );
+}
+
 type Result = { engine: ReturnType<typeof useEngine>; path: string; attempt: number; streamRevision: number } & (
-  | { kind: "ready"; value: WorkbenchAgentsText }
+  | { kind: "ready"; value: Preview }
   | { kind: "error" }
 );
 
-/** Tree-only plain read surface: no rich editor, link resolution, attachments,
- * background indexing, generic protected read, or mutation affordance.
- * Reopening and every refresh request the current authenticated owner again. */
+/** Tree-only skill surface: exact text, inert raster or metadata. No rich
+ * resource resolution, generic protected reads or background index. */
 export function AgentsTextViewer({ path }: { path: string }) {
   const engine = useEngine();
   const stream = useEngineEventStreamState();
@@ -39,10 +84,26 @@ export function AgentsTextViewer({ path }: { path: string }) {
     if (stream === "reconnecting") return;
     const controller = new AbortController();
     const identity = { engine, path, attempt, streamRevision };
-    void engine
-      .call<WorkbenchAgentsText>("vault.agents.readText", { path }, { signal: controller.signal })
+    const read = async (): Promise<Preview> => {
+      const inspected = await engine.call<WorkbenchAgentsPreview>(
+        "vault.agents.inspectPreview",
+        { path },
+        { signal: controller.signal },
+      );
+      controller.signal.throwIfAborted();
+      if (inspected.path !== path) throw new Error("技能文件回执不匹配");
+      if (inspected.kind !== "text") return inspected;
+      const file = await engine.call<WorkbenchAgentsText>(
+        "vault.agents.readText",
+        { path },
+        { signal: controller.signal },
+      );
+      if (file.path !== path) throw new Error("技能文件回执不匹配");
+      return { kind: "text", file };
+    };
+    void read()
       .then((value) => {
-        if (!controller.signal.aborted && value.path === path) setResult({ ...identity, kind: "ready", value });
+        if (!controller.signal.aborted) setResult({ ...identity, kind: "ready", value });
       })
       .catch(() => {
         if (!controller.signal.aborted) setResult({ ...identity, kind: "error" });
@@ -57,10 +118,11 @@ export function AgentsTextViewer({ path }: { path: string }) {
     result.streamRevision === streamRevision
       ? result
       : null;
-  const value = current?.kind === "ready" ? current.value : undefined;
+  const preview = current?.kind === "ready" ? current.value : undefined;
+  const value = preview?.kind === "text" ? preview.file : undefined;
   const editable = value?.origin === "created-local" && !value.readOnly;
   const retained = opened?.engine === engine && opened.path === path;
-  const showEditor = (editable || retained) && current?.kind !== "error";
+  const showEditor = (editable || retained) && current?.kind !== "error" && (!preview || preview.kind === "text");
   useEffect(() => {
     if (editable) setOpened({ engine, path });
   }, [editable, engine, path]);
@@ -93,8 +155,12 @@ export function AgentsTextViewer({ path }: { path: string }) {
           </p>
           {!showEditor && <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{value.text}</pre>}
         </>
+      ) : preview?.kind === "image" ? (
+        <RasterPreview key={`${path}:${attempt}:${streamRevision}`} image={preview} />
+      ) : preview?.kind === "metadata" ? (
+        <MetadataPreview file={preview} />
       ) : current?.kind === "error" ? (
-        <p role="alert">当前技能文本不可访问或不支持读取。</p>
+        <p role="alert">当前技能文件不可访问或不支持读取。</p>
       ) : (
         <p role="status">正在核对技能文件…</p>
       )}

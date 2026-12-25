@@ -366,9 +366,13 @@ export function ResourceTree(p: ResourceTreeProps) {
       if (t.kind === "folder") return cb.current.onOpenFolder(t.path);
       const parent = t.path.includes("/") ? t.path.slice(0, t.path.lastIndexOf("/")) : "";
       const listed = loadedRef.current.get(parent)?.entries.find((entry) => entry.path === t.path);
-      if (!t.restricted || listed?.agentsAccess !== "text" || !cb.current.onOpenAgentsFile)
+      if (
+        !t.restricted ||
+        (listed?.agentsAccess !== "text" && listed?.agentsAccess !== "metadata") ||
+        !cb.current.onOpenAgentsFile
+      )
         return cb.current.onOpenFile(t.path, t.restricted);
-      // Only a currently authorized text row opened by this real tree gets
+      // Only a currently authorized ordinary skill file row opened by this real tree gets
       // the special viewer. Never infer a readable file from a path string.
       const lifetime = pathLifetime.current;
       const epoch = pathEpoch.current;
@@ -384,7 +388,8 @@ export function ResourceTree(p: ResourceTreeProps) {
           if (!current()) return;
           const entry = entries.find((entry) => entry.path === t.path);
           if (
-            entry?.agentsAccess === "text" &&
+            (entry?.agentsAccess === "text" || entry?.agentsAccess === "metadata") &&
+            entry.kind === "file" &&
             entry.protected === "agents" &&
             !entry.linkOutside &&
             !entry.linkCycle &&

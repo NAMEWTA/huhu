@@ -11,6 +11,8 @@ import {
   VaultListInput,
   VaultListOutput,
   WorkbenchAgentsText,
+  WorkbenchAgentsPreview,
+  HuhuError,
   VaultReadRangeInput,
   VaultReadRangeOutput,
 } from "@huhu/contracts";
@@ -24,6 +26,9 @@ import {
   protectedKindOf,
   readAsset,
   readWorkbenchAgentsText,
+  readWorkbenchAgentsRaster,
+  workbenchAgentsEntry,
+  workbenchAgentsRasterMime,
   workbenchAgentsOrigin,
   resolveReadableAsset,
   VaultIndex,
@@ -351,6 +356,62 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
         const created =
           c.caller === "desktop" && c.subject === "desktop" && origin === "unmanaged" && agentsOwned.isOwned(file.path);
         return { ...file, origin: created ? ("created-local" as const) : origin, readOnly: !created || vault.readOnly };
+      },
+    }),
+    registerKernelCapability(registry, {
+      name: "vault.agents.inspectPreview",
+      plugin: "kernel",
+      scope: "read",
+      exposable: false,
+      defaultExposed: false,
+      input: z.strictObject({ path: z.string().min(1).max(1000) }),
+      output: WorkbenchAgentsPreview,
+      handler: (c, i) => {
+        const authorize = () => {
+          assertFilesWorkbench(c);
+          if (!filesPathPermission(c)(i.path)) throw errors.permissionDenied("工作台技能文件");
+        };
+        const inspect = () => {
+          authorize();
+          const entry = workbenchAgentsEntry(vault.root, i.path);
+          if (entry.kind !== "file" || entry.size === undefined || entry.mtimeMs === undefined)
+            throw errors.invalidInput("只支持查看普通技能文件");
+          authorize();
+          return {
+            path: entry.path,
+            name: entry.name,
+            size: entry.size,
+            mtimeMs: entry.mtimeMs,
+            access: entry.agentsAccess,
+            origin: workbenchAgentsOrigin(entry.path, installedDirectories()),
+          };
+        };
+        const initial = inspect();
+        const { path, name, origin } = initial;
+        if (initial.access === "text") return { kind: "text" as const, path, name, origin };
+        const metadata = (reason: "unsupported" | "invalid-raster") => {
+          const current = inspect();
+          return {
+            kind: "metadata" as const,
+            path: current.path,
+            name: current.name,
+            origin: current.origin,
+            size: current.size,
+            mtimeMs: current.mtimeMs,
+            reason,
+          };
+        };
+        if (!workbenchAgentsRasterMime(i.path)) return metadata("unsupported");
+        try {
+          const image = readWorkbenchAgentsRaster(vault.files, i.path);
+          authorize();
+          return { kind: "image" as const, path, name, origin, ...image };
+        } catch (error) {
+          // Unsupported header/size is an honest metadata result. Never
+          // convert cancellation, permission, disappearance or version loss.
+          if (error instanceof HuhuError && error.code === "INVALID_INPUT") return metadata("invalid-raster");
+          throw error;
+        }
       },
     }),
     registerKernelCapability(registry, {

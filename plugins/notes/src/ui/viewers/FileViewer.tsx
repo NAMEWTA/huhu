@@ -140,7 +140,13 @@ function UnindexedFileLookup({
     const read = async () => {
       let cursor: string | undefined;
       do {
-        const listing = await engine.call<VaultListOutput>("vault.list", { dir, cursor, includeProtected: true });
+        // A restored root skill tab retains metadata-only behavior, but
+        // must never use the generic protected-directory override.
+        const listing = await engine.call<VaultListOutput>("vault.list", {
+          dir,
+          cursor,
+          ...(path.split("/")[0] === ".agents" ? { purpose: "workbench-files" } : { includeProtected: true }),
+        });
         const entry = listing.entries.find((file) => file.path === path && file.kind !== "dir");
         if (entry) {
           if (live) {

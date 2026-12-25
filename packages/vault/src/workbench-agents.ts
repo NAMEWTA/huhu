@@ -82,3 +82,17 @@ export function workbenchAgentsOrigin(relative: string, bundledDirectories: read
     return "bundled" as const;
   return "unmanaged" as const;
 }
+
+/** Only inert, explicitly supported raster declarations. SVG, HTML, PDF and
+ * other types intentionally have no byte preview through this path. */
+export function workbenchAgentsRasterMime(relative: string): "image/png" | "image/jpeg" | undefined {
+  switch (path.extname(relative).toLowerCase()) {
+    case ".png":
+      return "image/png";
+    case ".jpg":
+    case ".jpeg":
+      return "image/jpeg";
+    default:
+      return;
+  }
+}

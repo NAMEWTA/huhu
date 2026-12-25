@@ -59,6 +59,36 @@ export const WorkbenchAgentsText = z.strictObject({
 });
 export type WorkbenchAgentsText = z.infer<typeof WorkbenchAgentsText>;
 
+/** Dedicated root .agents preview; only fixed raster types carry bytes. */
+const AgentsPreviewIdentity = z.object({
+  path: z.string(),
+  name: z.string(),
+  origin: z.enum(["bundled", "unmanaged", "unknown"]),
+});
+export const WorkbenchAgentsPreview = z.discriminatedUnion("kind", [
+  AgentsPreviewIdentity.extend({ kind: z.literal("text") }).strict(),
+  AgentsPreviewIdentity.extend({
+    kind: z.literal("metadata"),
+    size: z.number().nonnegative(),
+    mtimeMs: z.number(),
+    reason: z.enum(["unsupported", "invalid-raster"]),
+  }).strict(),
+  AgentsPreviewIdentity.extend({
+    kind: z.literal("image"),
+    mime: z.enum(["image/png", "image/jpeg"]),
+    base64: z.base64(),
+    width: z.number().int().positive().max(8192),
+    height: z.number().int().positive().max(8192),
+    size: z
+      .number()
+      .int()
+      .nonnegative()
+      .max(4 * 1024 * 1024),
+    version: z.string(),
+  }).strict(),
+]);
+export type WorkbenchAgentsPreview = z.infer<typeof WorkbenchAgentsPreview>;
+
 export const VaultReadRangeInput = z.object({
   path: z.string(),
   offset: z.number().int().min(0),
