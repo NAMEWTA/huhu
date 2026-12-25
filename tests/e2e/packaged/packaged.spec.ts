@@ -3,7 +3,7 @@ import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { execFile, execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -35,9 +35,71 @@ import { desktopCall, sshTool } from "../ssh/workbench.js";
 test.afterAll(disposeCandidate);
 
 const EXE = process.env["HUHU_PACKAGED_EXE"];
+const releaseCredentialAcceptance = process.env["HUHU_PACKAGED_RELEASE_CREDENTIAL_ACCEPTANCE"] === "1";
 const candidateAcceptance =
   process.env["HUHU_PACKAGED_CREDENTIAL_ACCEPTANCE"] === "1" || process.env["HUHU_PACKAGED_SSH_ACCEPTANCE"] === "1";
-test.skip(!EXE && !candidateAcceptance, "需要 HUHU_PACKAGED_EXE 指向打包后的可执行文件");
+test.skip(
+  !EXE && !candidateAcceptance && !releaseCredentialAcceptance,
+  "需要 HUHU_PACKAGED_EXE 指向打包后的可执行文件",
+);
+
+function assertReleaseCredentialEnvironment() {
+  expect(candidateAcceptance, "Linux AppImage acceptance and native release acceptance cannot be combined").toBe(false);
+  expect(process.env["GITHUB_ACTIONS"]).toBe("true");
+  expect(process.env["RUNNER_ENVIRONMENT"]).toBe("github-hosted");
+  expect(["win32", "darwin"]).toContain(process.platform);
+  expect(process.env["RUNNER_OS"]).toBe(process.platform === "darwin" ? "macOS" : "Windows");
+  expect(process.arch).toBe(process.platform === "darwin" ? "arm64" : "x64");
+  expect(process.env["HUHU_RELEASE_CREDENTIAL_TARGET"]).toBe(
+    process.platform === "darwin" ? "darwin-arm64" : "win32-x64",
+  );
+  expect(process.env["HUHU_CANDIDATE_GIT_SHA"]).toMatch(/^[a-f0-9]{40}$/u);
+  const root = realpathSync(process.env["HUHU_RELEASE_CREDENTIAL_ROOT"]!);
+  expect(realpathSync(tmpdir())).toBe(root);
+  expect(statSync(root).isDirectory()).toBe(true);
+  const expected = path.resolve(
+    process.platform === "darwin"
+      ? "apps/desktop/release/mac-arm64/HUHU.app/Contents/MacOS/HUHU"
+      : "apps/desktop/release/win-unpacked/HUHU.exe",
+  );
+  expect(realpathSync(EXE!)).toBe(realpathSync(expected));
+  if (process.platform === "darwin") {
+    expect(statSync(root).mode & 0o077).toBe(0);
+    const keychain = path.join(root, "huhu-ci.keychain-db");
+    expect(process.env["HUHU_RELEASE_CREDENTIAL_KEYCHAIN"]).toBe(keychain);
+    // Only the dedicated disposable CI Keychain may be selected during this journey.
+    // Inspect configuration paths, not any stored credential.
+    const selected = (operation: "default-keychain" | "list-keychains") =>
+      execFileSync("/usr/bin/security", [operation, "-d", "user"], { encoding: "utf8" }).trim();
+    expect(selected("default-keychain")).toBe(`"${keychain}"`);
+    expect(selected("list-keychains")).toBe(`"${keychain}"`);
+  }
+}
+
+async function confirmReleaseCredentialApplication(app: ElectronApplication, page: Page) {
+  const running = await app.evaluate(({ app }) => ({
+    packaged: app.isPackaged,
+    executable: process.execPath,
+    resources: process.resourcesPath,
+    platform: process.platform,
+    arch: process.arch,
+    version: app.getVersion(),
+  }));
+  expect(running.packaged).toBe(true);
+  expect(realpathSync(running.executable)).toBe(realpathSync(EXE!));
+  const resources =
+    process.platform === "darwin"
+      ? path.resolve(path.dirname(EXE!), "../Resources")
+      : path.resolve(path.dirname(EXE!), "resources");
+  expect(realpathSync(running.resources)).toBe(realpathSync(resources));
+  expect(running.platform).toBe(process.platform);
+  expect(running.arch).toBe(process.arch);
+  expect(page.url()).toMatch(/^huhu-app:\/\/workbench(?:\/|$)/u);
+  expect(await page.evaluate(() => window.huhuHost.appInfo())).toMatchObject({
+    commit: process.env["HUHU_CANDIDATE_GIT_SHA"]!.slice(0, 12),
+    version: running.version,
+  });
+}
 
 async function start(
   vault = mkdtempSync(path.join(tmpdir(), "huhu-pk-")),
@@ -50,6 +112,7 @@ async function start(
   call(cap: string, input?: unknown): Promise<any>;
   stop(): Promise<void>;
 }> {
+  if (releaseCredentialAcceptance) assertReleaseCredentialEnvironment();
   // Isolate the host installer and Core from the test runner’s user directories.
   seedPluginPreferences(vault, options.plugins ?? {});
   const profile = mkdtempSync(path.join(tmpdir(), "huhu-pk-profile-"));
@@ -58,7 +121,7 @@ async function start(
     HUHU_VAULT: vault,
     // macOS Keychain finds the default keychain through HOME. Tests that save credentials keep the real HOME there.
     HOME:
-      options.systemKeychain && process.platform === "darwin" && process.env["HOME"]
+      (options.systemKeychain || releaseCredentialAcceptance) && process.platform === "darwin" && process.env["HOME"]
         ? process.env["HOME"]
         : path.join(profile, "home"),
     USERPROFILE: path.join(profile, "home"),
@@ -99,6 +162,7 @@ async function start(
   const page = await app.firstWindow();
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
   if (candidateAcceptance) await confirmCandidate(app, page);
+  if (releaseCredentialAcceptance) await confirmReleaseCredentialApplication(app, page);
   const resources = await app.evaluate(() => process.resourcesPath);
   expect(existsSync(path.join(resources, "herdr"))).toBe(false);
   const ep = await page.evaluate(() => window.huhuHost.engine());
@@ -556,10 +620,11 @@ test("打包后：自动化发生、运行抽屉与任务详情使用同一笔�
 
 test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件并恢复新格式备份", async () => {
   test.skip(
-    process.env["HUHU_PACKAGED_CREDENTIAL_ACCEPTANCE"] !== "1",
-    "需隔离的 Linux Secret Service 会话和候选安装包",
+    process.env["HUHU_PACKAGED_CREDENTIAL_ACCEPTANCE"] !== "1" && !releaseCredentialAcceptance,
+    "需隔离的 Linux Secret Service 候选安装包或一次性托管 CI 原生凭据环境",
   );
   test.setTimeout(120_000);
+  if (releaseCredentialAcceptance) assertReleaseCredentialEnvironment();
   const fixture = mkdtempSync(path.join(tmpdir(), "huhu-pk-credentials-"));
   const password = randomUUID();
   const imap = await openImapFixture({
@@ -581,11 +646,28 @@ test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件�
     const source = (app = await start(mkdtempSync(path.join(fixture, "vault-")), {
       plugins: { mail: true, safe: true, versioning: true, mcp: true },
     }));
-    const bin = path.join(await source.app.evaluate(() => process.resourcesPath), "bin", "huhu");
+    const resources = await source.app.evaluate(() => process.resourcesPath);
+    const windows = process.platform === "win32";
+    const bin = windows ? await source.app.evaluate(() => process.execPath) : path.join(resources, "bin", "huhu");
+    // The shipped Windows .cmd launcher delegates to these exact Electron/CLI
+    // paths and environment. Invoke the packaged CLI with argv directly for
+    // JSON inputs instead of introducing shell-dependent quoting. The existing
+    // packaged CLI smoke test still executes huhu.cmd itself.
+    const cliEntry = windows ? [path.join(resources, "cli", "cli.mjs")] : [];
+    if (windows) expect(existsSync(path.join(resources, "bin", "huhu.cmd"))).toBe(true);
+    const cliEnv = windows
+      ? {
+          ...source.env,
+          ELECTRON_RUN_AS_NODE: "1",
+          HUHU_BUNDLED_SKILLS_DIR: path.join(resources, "skills"),
+          HUHU_ENGINE_ENTRY: path.join(resources, "app.asar", "out", "main", "engine.js"),
+          HUHU_WEB_ASSETS_DIR: path.join(resources, "web"),
+        }
+      : source.env;
     const run = promisify(execFile);
     const cli = async (...args: string[]) => {
-      const output = await run(bin, [...args, "--vault", source.vault, "--json"], {
-        env: source.env,
+      const output = await run(bin, [...cliEntry, ...args, "--vault", source.vault, "--json"], {
+        env: cliEnv,
         encoding: "utf8",
         timeout: 30_000,
       }).catch((failure: unknown) => {

@@ -19,6 +19,7 @@ const dashboardInventory = [
 ];
 const selections = new Map([
   ["package", inventory],
+  ["package-stock", inventory.slice(0, 6)],
   ["ssh", [inventory[4]]],
   ["credentials", [inventory[6]]],
   ["dashboard", dashboardInventory],
@@ -31,7 +32,7 @@ const ordinaryCounts = new Map([
   ["web-terminal", 3],
 ]);
 
-export function verifyCandidateReport(report, mode, checkout = process.cwd()) {
+export function verifyCandidateReport(report, mode, checkout = process.cwd(), platform = process.platform) {
   const expected = selections.get(mode);
   const count = expected?.length ?? ordinaryCounts.get(mode);
   assert.ok(count, "unknown candidate selection");
@@ -42,16 +43,24 @@ export function verifyCandidateReport(report, mode, checkout = process.cwd()) {
   // The dashboard candidate uses the ordinary Playwright config and an exact workflow.
   // The package/SSH/credentials selections keep the existing packaged config and inventory.
   const dashboard = mode === "dashboard";
-  const dir = path.join(checkout, dashboard ? "tests/e2e" : "tests/e2e/packaged");
+  // Playwright 1.65 serializes rootDir and project.testDir with forward slashes, even on Windows.
+  // Compare the exact path (including case/drive); only normalize Windows path separators.
+  const nativePath = platform === "win32" ? path.win32 : path.posix;
+  const reportPath = (value) => (platform === "win32" ? value.replaceAll("\\", "/") : value);
+  const dir = nativePath.join(checkout, dashboard ? "tests/e2e" : "tests/e2e/packaged");
   const configFile = dashboard ? "playwright.config.ts" : "playwright.packaged.config.ts";
   const sourceFile = dashboard ? "workflows/dashboard-appearance-package.spec.ts" : "packaged.spec.ts";
-  assert.equal(report.config.configFile, path.join(checkout, configFile), "wrong packaged config");
-  assert.equal(report.config.rootDir, dir, "wrong packaged report root");
+  assert.equal(
+    reportPath(report.config.configFile),
+    reportPath(nativePath.join(checkout, configFile)),
+    "wrong packaged config",
+  );
+  assert.equal(reportPath(report.config.rootDir), reportPath(dir), "wrong packaged report root");
   assert.equal(report.config.projects.length, 1);
   const [project] = report.config.projects;
   assert.equal(project.id, "");
   assert.equal(project.name, "");
-  assert.equal(project.testDir, dir);
+  assert.equal(reportPath(project.testDir), reportPath(dir));
   assert.equal(project.retries, 0);
   assert.equal(project.repeatEach, 1);
 

@@ -220,3 +220,49 @@ test("actual command-line entry accepts only the exact package report and reject
     rmSync(own, { recursive: true, force: true });
   }
 });
+
+test("release stock requires six distinct original non-credential cases; separate credential journey cannot replace one", () => {
+  const stock = titles.filter((title) => title !== credentials);
+  check(report(stock.toReversed()), "package-stock");
+  assert.throws(() => check(report(stock.slice(1)), "package-stock"));
+  assert.throws(() => check(report(titles), "package-stock"));
+  assert.throws(() => check(report([credentials, ...stock.slice(1)]), "package-stock"));
+  const duplicate = report(stock);
+  duplicate.suites[0].specs[5].title = stock[0];
+  assert.throws(() => check(duplicate, "package-stock"));
+  const skipped = report(stock);
+  skipped.suites[0].specs[0].tests[0].results[0].status = "skipped";
+  assert.throws(() => check(skipped, "package-stock"));
+  assert.throws(() => check(report([]), "package-stock"));
+  assert.throws(() => check(report(stock), "package"));
+  check(report([credentials]), "credentials");
+});
+
+test("Windows Playwright JSON uses mixed native and forward-slash paths without admitting another root or config", () => {
+  const checkout = "D:\\a\\huhu\\huhu";
+  const stock = titles.filter((title) => title !== credentials);
+  const windows = report(stock);
+  windows.config.configFile = checkout + "\\playwright.packaged.config.ts";
+  windows.config.rootDir = "D:/a/huhu/huhu/tests/e2e/packaged";
+  windows.config.projects[0].testDir = windows.config.rootDir;
+  const verify = (value) => verifyCandidateReport(value, "package-stock", checkout, "win32");
+  verify(windows);
+  for (const change of [
+    (r) => {
+      r.config.rootDir = "E:/a/huhu/huhu/tests/e2e/packaged";
+    },
+    (r) => {
+      r.config.configFile = "D:/a/huhu/huhu/playwright.config.ts";
+    },
+    (r) => {
+      r.config.projects[0].testDir = "D:/a/HUHU/huhu/tests/e2e/packaged";
+    },
+    (r) => {
+      r.config.rootDir = "D:/a/huhu/huhu/tests/e2e/../e2e/packaged";
+    },
+  ]) {
+    const changed = structuredClone(windows);
+    change(changed);
+    assert.throws(() => verify(changed));
+  }
+});
