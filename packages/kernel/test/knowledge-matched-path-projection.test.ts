@@ -45,9 +45,7 @@ test.each([50, 100] as const)(
         }
         expect(actual).toEqual(Array.from({ length: 3 }, () => admitted.map((doc) => doc.path)).flat());
         expect(vi.mocked(realpathSync.native).mock.calls.map(([file]) => file)).toEqual(
-          Array.from({ length: 3 }, () =>
-            admitted.flatMap((doc) => [path.join(dir.path, doc.path), dir.path]),
-          ).flat(),
+          Array.from({ length: 3 }, () => admitted.flatMap((doc) => [path.join(dir.path, doc.path), dir.path])).flat(),
         );
         expect(vi.mocked(lstatSync).mock.calls.filter(([, opts]) => opts?.bigint)).toHaveLength(3 * coverage);
         expect(vi.mocked(archiveSegments)).not.toHaveBeenCalled();
