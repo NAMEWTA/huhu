@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { Vault, VaultIndex, VaultWatcher } from "@huhu/vault";
+import { Vault, VaultIndex, VaultWatcher, type FileChange, type WatcherOptions } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
 import {
   CapabilityRegistry,
@@ -431,3 +431,46 @@ test.each(["once", "persistent"])("S4 正文缺项时索引健康保持告警 %s
     await vault.close();
   }
 });
+
+test("真实原生监听批次失败后健康入口报告未确认错误而不是原生或轮询正常", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-index-health-watch-failure-"));
+  const vault = await Vault.open(dir.path, { create: true });
+  const index = new VaultIndex(dir.path, vault.files);
+  const error = new Error("ordinary watcher publication failed");
+  const options: WatcherOptions & {
+    prepareChanges?: (changes: FileChange[], current: () => boolean) => Promise<void> | undefined;
+  } = {
+    root: dir.path,
+    receipts: vault.files.receipts,
+    onChanges: (changes) => index.applyChanges(changes),
+    batchMs: 10,
+    prepareChanges: (changes) => (changes.some(({ path }) => path === "actual.md") ? Promise.reject(error) : undefined),
+  };
+  const watcher = new VaultWatcher(options);
+  const { call } = controls(vault, index, watcher);
+  try {
+    await watcher.start((snapshot) => index.build(undefined, snapshot));
+    expect(await call("health.run")).toMatchObject({
+      checks: expect.arrayContaining([expect.objectContaining({ id: "watcher", status: "ok" })]),
+    });
+    writeFileSync(path.join(dir.path, "actual.md"), "ordinary new file");
+    await vi.waitFor(() => expect(watcher.mode).toBe("failed"), { timeout: 10000 });
+    const report = await call("health.run");
+    expect(report).toMatchObject({
+      overall: "error",
+      checks: expect.arrayContaining([
+        expect.objectContaining({
+          id: "watcher",
+          status: "error",
+          detail: "监听批次未确认，请检查索引并重新打开资料库",
+        }),
+      ]),
+    });
+    expect(JSON.stringify(report)).not.toContain(error.message);
+    await expect(watcher.close()).rejects.toBe(error);
+  } finally {
+    await watcher.close().catch(() => undefined);
+    await index.close();
+    await vault.close();
+  }
+}, 30000);
