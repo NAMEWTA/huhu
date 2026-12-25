@@ -93,6 +93,9 @@ import { VaultTextIndex } from "./VaultTextIndex.js";
 import { KnowledgeJobs } from "./KnowledgeJobs.js";
 
 const FileViewer = lazy(() => import("./viewers/FileViewer.js").then(({ FileViewer }) => ({ default: FileViewer })));
+const DocumentImageViewer = lazy(() =>
+  import("./viewers/ImageAndUnknown.js").then(({ ImageView }) => ({ default: ImageView })),
+);
 const UnindexedFileViewer = lazy(() =>
   import("./viewers/FileViewer.js").then(({ UnindexedFileViewer }) => ({ default: UnindexedFileViewer })),
 );
@@ -144,8 +147,23 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     path: string;
     serial: number;
     origin: HTMLElement | null;
+    presentation?: "detail" | "catalog";
     consume(): boolean;
   } | null>(null);
+  const [documentImage, setDocumentImage] = useState<{
+    vaultId: string;
+    generation: typeof engine.connectionGeneration;
+    sourceKey: string;
+    sourcePath: string;
+    path: string;
+    size: number;
+    mtimeMs: number;
+    ext: string;
+    serial: number;
+    origin: HTMLElement | null;
+    isCurrent(): boolean;
+  } | null>(null);
+  const documentImageSerial = useRef(0);
   const tab = activeTab(shell.tabs);
   /** 当前标签对应的真实文件：文件标签 = 其路径；档案记录标签 = 该档案的 index.md（同一文件同一会话，E04）。 */
   const selected = tab ? tabFilePath(tab) : null;
@@ -526,6 +544,54 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       setViewerOpenIntent(null);
     }
   }, [viewerOpenIntent, vaultId, selected, restrictedFile]);
+  const documentImageContext = useRef({
+    vaultId,
+    generation: engine.connectionGeneration,
+    sourceKey: tab ? tabKey(tab) : null,
+    selected,
+    active: active && paneActive && knowledgeView === "files" && !restrictedFile,
+    canRead:
+      !permissions.error &&
+      !permissions.isPending &&
+      !!permissions.data?.some((entry) => entry.name === "vault.readBinary") &&
+      !indexEntries.error,
+    fileRefs,
+  });
+  documentImageContext.current = {
+    vaultId,
+    generation: engine.connectionGeneration,
+    sourceKey: tab ? tabKey(tab) : null,
+    selected,
+    active: active && paneActive && knowledgeView === "files" && !restrictedFile,
+    canRead:
+      !permissions.error &&
+      !permissions.isPending &&
+      !!permissions.data?.some((entry) => entry.name === "vault.readBinary") &&
+      !indexEntries.error,
+    fileRefs,
+  };
+  const liveDocumentImage = documentImage && documentImage.isCurrent() ? documentImage : null;
+  useLayoutEffect(() => {
+    // The selected source or transport/permission changed; never let an old request revive the viewer.
+    if (documentImage && !documentImage.isCurrent()) {
+      ++documentImageSerial.current;
+      setDocumentImage(null);
+    }
+  }, [
+    documentImage,
+    vaultId,
+    engine.connectionGeneration,
+    selected,
+    active,
+    paneActive,
+    knowledgeView,
+    restrictedFile,
+    permissions.error,
+    permissions.isPending,
+    permissions.data,
+    indexEntries.error,
+    fileRefs,
+  ]);
   const folderOptions = useMemo(() => {
     const dirs = [
       ...(folders.data ?? []),
@@ -742,7 +808,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     else if (/\.[A-Za-z0-9]+$/.test(target) && target.includes("/")) openLinked(target); // 刚创建、列表还没刷新的文件
   };
   /** 文件树 / 标签条的打开：永远是文件标签（Markdown 视图）；档案的 index.md 在这里也是 Markdown（E04）。 */
-  const openNote = (path: string, restricted = false) => {
+  const openNote = (path: string, restricted = false, presentation: "detail" | "catalog" = "detail") => {
     showDocuments();
     pendingArchive.current = null;
     const serial = ++viewerSequence.current;
@@ -755,6 +821,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         vaultId: currentVault,
         path,
         serial,
+        presentation,
         origin: source instanceof HTMLElement ? source : null,
         consume: () => {
           if (used || viewerSequence.current !== serial || vaultRef.current !== currentVault) return false;
@@ -816,6 +883,58 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
 
   /** 链接 / 请求 / 命令面板的打开：档案的 index.md 就是档案记录标签，其余是文件标签。 */
   const openLinked = (path: string): void => (archiveNoteRoute(path) ? openArchive(path) : openNote(path));
+
+  /** Use the existing document asset open action, without remounting its editor or moving its cursor. */
+  const openDocumentResource = (sourceKey: string, sourcePath: string, target: string) => {
+    const initial = documentImageContext.current;
+    const serial = ++documentImageSerial.current;
+    const sameDocument = () => {
+      const now = documentImageContext.current;
+      return (
+        documentImageSerial.current === serial &&
+        now.active &&
+        now.vaultId === initial.vaultId &&
+        now.generation === initial.generation &&
+        now.sourceKey === sourceKey &&
+        now.selected === sourcePath
+      );
+    };
+    if (!sameDocument()) return;
+    const record = initial.fileRefs.find((item) => item.path === target)?.file;
+    if (!record || !initial.canRead || hasProtectedSegment(target)) return openLinked(target);
+    const original = document.activeElement;
+    const editor = notesRoot.current?.querySelector<HTMLElement>(
+      '[data-testid="note-document"] [data-testid="markdown-editor"] :is(.ProseMirror,.cm-content)',
+    );
+    const origin = original instanceof HTMLElement && editor?.contains(original) ? original : (editor ?? null);
+    const current = () => {
+      const now = documentImageContext.current,
+        metadata = now.fileRefs.find((item) => item.path === target)?.file;
+      return sameDocument() && now.canRead && metadata?.size === record.size && metadata?.mtimeMs === record.mtimeMs;
+    };
+    void import("./viewers/dispatch.js")
+      .then(({ chooseViewer }) => {
+        if (!current()) return;
+        const choice = chooseViewer(target, record.size);
+        if (choice.kind !== "image") return openLinked(target);
+        setDocumentImage({
+          vaultId: initial.vaultId,
+          generation: initial.generation,
+          sourceKey,
+          sourcePath,
+          path: target,
+          size: record.size,
+          mtimeMs: record.mtimeMs,
+          ext: choice.ext,
+          serial,
+          origin,
+          isCurrent: current,
+        });
+      })
+      .catch(() => {
+        if (current()) openLinked(target);
+      });
+  };
   useWebSelection(
     "notes",
     browse ? null : selected,
@@ -1403,7 +1522,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                         onToggleFavorite={() =>
                           void run("notes.setFavorite", { path: tab.path, favorite: !(current?.favorite === true) })
                         }
-                        onOpen={openLinked}
+                        onOpen={(target) => openDocumentResource(tabKey(tab), tab.path, target)}
                         onRevealPath={revealFile}
                         onClose={() => closeTab(tabKey(tab))}
                         onMenu={(el, actions) => {
@@ -1484,6 +1603,32 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           ]}
         />
       </div>
+      {liveDocumentImage ? (
+        <Suspense fallback={null}>
+          <DocumentImageViewer
+            key={liveDocumentImage.serial}
+            path={liveDocumentImage.path}
+            ext={liveDocumentImage.ext}
+            size={liveDocumentImage.size}
+            mtimeMs={liveDocumentImage.mtimeMs}
+            overlay={{
+              origin: liveDocumentImage.origin,
+              isCurrent: liveDocumentImage.isCurrent,
+              onDismiss: () => setDocumentImage(null),
+              onCatalog: () => {
+                if (!liveDocumentImage.isCurrent()) return;
+                setDocumentImage(null);
+                openNote(liveDocumentImage.path, false, "catalog");
+              },
+            }}
+            onOpenFile={(path) => {
+              if (!liveDocumentImage.isCurrent()) return;
+              setDocumentImage(null);
+              openLinked(path);
+            }}
+          />
+        </Suspense>
+      ) : null}
       {rememberDraft && (
         <RememberMemory
           draft={rememberDraft}
