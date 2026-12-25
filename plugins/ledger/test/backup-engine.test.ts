@@ -182,8 +182,8 @@ test("L9 portable backup remaps financial relationships and preserves outcomes o
   ) {
     return run.call(this, id, kind, steps, {
       ...hooks,
-      afterPublish(index) {
-        hooks?.afterPublish?.(index);
+      afterPublish(index, creationPeer) {
+        hooks?.afterPublish?.(index, creationPeer);
         if (kind === "ledger-restore" && index === steps.length - 2)
           throw new Error("fixture: interrupt before index publication");
       },

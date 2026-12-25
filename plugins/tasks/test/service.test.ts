@@ -2006,9 +2006,9 @@ test.each(["persist", "publish", "step", "finalize"])("晚到冲突 %s 不清边
         if (phase === "step" && i === 0) restore();
         hooks?.afterStep?.(i);
       },
-      beforeFinalize() {
+      beforeFinalize(creationPeer) {
         if (phase === "finalize") restore();
-        hooks?.beforeFinalize?.();
+        hooks?.beforeFinalize?.(creationPeer);
       },
     }),
   );
@@ -2283,9 +2283,9 @@ test.each(["normal", "duplicate", "restored", "restored-lost", "late"])(
       const late = vi.spyOn(repo.operations, "run").mockImplementation((op, kind, steps, hooks) =>
         run(op, kind, steps, {
           ...hooks,
-          beforeFinalize() {
+          beforeFinalize(creationPeer) {
             if (kind === "tasks-delete-edges") writeBack();
-            hooks?.beforeFinalize?.();
+            hooks?.beforeFinalize?.(creationPeer);
           },
         }),
       );
@@ -2349,10 +2349,10 @@ test.each(["commit", "publish", "finalize", "unrelated", "lost", "rollback", "co
           if (phase === "publish" || phase === "unrelated") restore();
           hooks?.beforePublish?.(i);
         },
-        beforeFinalize() {
+        beforeFinalize(creationPeer) {
           if (["finalize", "lost", "rollback"].includes(phase)) restore();
           if (phase === "rollback") writeFileSync(tree, Buffer.concat([original, Buffer.from(" ")]));
-          hooks?.beforeFinalize?.();
+          hooks?.beforeFinalize?.(creationPeer);
         },
       });
     });
@@ -2556,9 +2556,9 @@ test.each(["preview", "confirm", "publish", "finalize"])("S7 空子树仍核实�
               if (phase === "publish") addMember();
               hooks?.beforePublish?.(i);
             },
-            beforeFinalize() {
+            beforeFinalize(creationPeer) {
               if (phase === "finalize") addMember();
-              hooks?.beforeFinalize?.();
+              hooks?.beforeFinalize?.(creationPeer);
             },
           }),
     );
@@ -3184,9 +3184,9 @@ test.each([
         if (phase === "publish" && i === 1) duplicate();
         hooks?.beforePublish?.(i);
       },
-      beforeFinalize() {
+      beforeFinalize(creationPeer) {
         if (phase === "finalize") duplicate();
-        hooks?.beforeFinalize?.();
+        hooks?.beforeFinalize?.(creationPeer);
       },
     });
     if (["lost", "residual"].includes(phase)) throw new Error("lost edge reply");
