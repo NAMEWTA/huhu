@@ -25,7 +25,10 @@ test("已预热的排序语句按调用归属计数，实际授权复核与冷�
       expect(sample.copyRead.calls).toBe(0);
       expect(sample.insert.calls).toBe(0);
       expect(sample.allowed).toBe(150);
-      expect(sample.denied).toBe(150);
+      expect(sample.denied).toBe(0);
+      expect(sample.deniedParentGroups).toBe(3);
+      expect(sample.deniedByParentCoverage).toBe(150);
+      expect(sample.allowed + sample.denied + sample.deniedByParentCoverage).toBe(300);
     }
 
     f.config.state = policy(10);
@@ -37,10 +40,15 @@ test("已预热的排序语句按调用归属计数，实际授权复核与冷�
 
     f.config.state = policy(100);
     const full = await measure(100);
-    expect([full.rank.calls, full.insert.calls, full.allowed, full.denied]).toEqual([1, 0, 300, 0]);
+    expect([full.rank.calls, full.insert.calls, full.allowed, full.denied, full.deniedByParentCoverage]).toEqual([
+      1, 0, 300, 0, 0,
+    ]);
     f.config.state = policy(0);
     const empty = await measure(0);
-    expect([empty.rank.calls, empty.insert.calls, empty.allowed, empty.denied]).toEqual([0, 0, 0, 300]);
+    expect([empty.rank.calls, empty.insert.calls, empty.allowed, empty.denied, empty.deniedByParentCoverage]).toEqual([
+      0, 0, 0, 0, 300,
+    ]);
+    expect(empty.deniedParentGroups).toBe(12);
   } finally {
     await f.index.close();
   }

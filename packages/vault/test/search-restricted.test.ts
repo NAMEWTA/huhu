@@ -242,3 +242,70 @@ test("只复用实际FTS连接的两种排序语句，所有查询重新检查�
     prepare.mockRestore();
   }
 });
+
+test("只裁剪明确拒绝的规范父组，维护插入删除恢复及原全局行顺序，其余路径仍逐项检查", () => {
+  const index = new SearchIndex();
+  const sample = [
+    { ...docs[0]!, path: "A/one.md" },
+    { ...docs[1]!, path: "B/two.md" },
+    { ...docs[2]!, path: "A/three.md" },
+    { ...docs[3]!, path: "B/four.md" },
+    { ...docs[4]!, path: "根/文件.md" },
+    // The original generic SearchIndex accepts this input. It is deliberately
+    // not a canonical Vault path, so it must not enter any shortcut group.
+    { ...docs[5]!, path: "B/./other.md" },
+  ];
+  const observed: string[] = [];
+  const groups: string[] = [];
+  const denied = new Set(["B"]);
+  const options = {
+    allow: (relative: string) => {
+      observed.push(relative);
+      return !relative.startsWith("B/");
+    },
+    denyParent: (parent: string) => {
+      groups.push(parent);
+      return denied.has(parent);
+    },
+  };
+  const verify = (live: SearchDoc[], expectedVisits: string[]) => {
+    groups.length = 0;
+    observed.length = 0;
+    const actual = index.query("common", options);
+    expect(observed).toEqual(expectedVisits);
+    const reference = new SearchIndex();
+    try {
+      for (const doc of live.filter(({ path }) => !path.startsWith("B/"))) reference.upsert(doc);
+      expect(actual).toStrictEqual(reference.query("common"));
+    } finally {
+      reference.close();
+    }
+  };
+  try {
+    for (const doc of sample) index.upsert(doc);
+    verify(sample, [sample[0]!.path, sample[2]!.path, sample[4]!.path, sample[5]!.path]);
+    expect(groups).toEqual(["A", "B", "根"]);
+    // Repeated normal replacement retains the same rowid and group membership.
+    // A duplicate count could incorrectly classify the whole corpus as denied.
+    for (let i = 0; i < 4; i++) index.upsert(sample[1]!);
+    verify(sample, [sample[0]!.path, sample[2]!.path, sample[4]!.path, sample[5]!.path]);
+    expect(groups).toEqual(["A", "B", "根"]);
+    index.removePath(sample[1]!.path);
+    index.withdraw(sample[3]!.path);
+    verify(
+      sample.filter((_, i) => i !== 1 && i !== 3),
+      [sample[0]!.path, sample[2]!.path, sample[4]!.path, sample[5]!.path],
+    );
+    expect(groups).toEqual(["A", "根"]);
+    expect(index.restoreMissing(sample[3]!, { kind: "path", fileKey: "ordinary-fixture" }, () => true)).toBe(true);
+    verify(
+      sample.filter((_, i) => i !== 1),
+      [sample[0]!.path, sample[2]!.path, sample[4]!.path, sample[5]!.path],
+    );
+    expect(groups).toEqual(["A", "根", "B"]);
+    index.clear();
+    expect(index.query("common", options)).toEqual([]);
+  } finally {
+    index.close();
+  }
+});

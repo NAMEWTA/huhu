@@ -2,7 +2,7 @@ import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin
 import { randomUUID } from "node:crypto";
 import { durableWait } from "./fixtures/durable-wait.js";
 import { rmSync } from "node:fs";
-import { KnowledgeAccessGate } from "@huhu/kernel";
+import { ExposureStore, KnowledgeAccessGate, toolResourceIds } from "@huhu/kernel";
 import type { KnowledgeCapabilityOutput } from "@huhu/contracts";
 import { expect, test, vi } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
@@ -52,6 +52,42 @@ test(
         error: { code: "NOT_FOUND" },
       });
       expect(await request("desktop", "notes.read", { path: file })).toMatchObject({ ok: true, data: { text } });
+      const ordinary = "Docs/Ordinary.md";
+      f.put(ordinary, "authority independent ordinary note");
+      await engine.index.build();
+      engine.index.refreshPaths([file, ordinary]);
+      const exposure = new ExposureStore(engine.vault.files);
+      const reader = { caller: "web:fixture", subject: "web:fixture" };
+      const owner = { caller: "desktop", subject: "desktop" };
+      const selected = () => Object.freeze([...toolResourceIds(exposure.snapshot(), "knowledge.scopes")]);
+      const state = () => knowledgeAccessState(f.files, f.catalog.writer, true);
+      const gate = new KnowledgeAccessGate(f.root, state, selected);
+      const parentProof = (actor: typeof reader, target: string) => {
+        const guard = gate.guard(actor);
+        return (guard as typeof guard & { searchParentDenied?: (path: string) => boolean }).searchParentDenied?.(
+          target,
+        );
+      };
+      const initial = state();
+      expect(Object.isFrozen(initial)).toBe(true);
+      expect(Object.isFrozen(initial.paths)).toBe(true);
+      expect(
+        initial.paths.every(
+          (rule) => Object.isFrozen(rule) && Object.isFrozen(rule.scope) && Object.isFrozen(rule.purposes),
+        ),
+      ).toBe(true);
+      expect(typeof initial.paths.find((rule) => rule.path === file)?.current).toBe("function");
+      expect(typeof initial.allowUnregistered).toBe("function");
+      expect(parentProof(reader, file)).toBe(true);
+      // A concrete file rule is NOT permission to prune its containing directory.
+      expect(parentProof(reader, "Docs")).toBe(false);
+      expect(parentProof(owner, file)).toBe(false);
+      const search = () => request("web:fixture", "vault.search", { query: "authority", limit: 5 });
+      const paths = (result: Awaited<ReturnType<typeof search>>) => {
+        if (!result.ok) throw new Error(result.error.message);
+        return (result.data as { hits: { path: string }[] }).hits.map((hit) => hit.path).sort();
+      };
+      expect(paths(await search())).toEqual([ordinary]);
       expect(
         await request("web:fixture", "knowledge.policy.update", { expectedRevision: "r0", grants: [] }),
       ).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
@@ -69,6 +105,51 @@ test(
         await request("desktop", "gateway.policy.update", { resources, expectedRevision: revision, catalogRevision }),
       ).toMatchObject({ ok: true, data: { changed: true } });
       expect(await request("web:fixture", "notes.read", { path: file })).toMatchObject({ ok: true, data: { text } });
+      expect(parentProof(reader, file)).toBe(false);
+      expect(paths(await search())).toEqual([ordinary, file].sort());
+      const updateSelection = async (ids: string[]) => {
+        const resources = { "knowledge.scopes": ids };
+        const preview = await request("desktop", "gateway.policy.preview", { resources });
+        if (!preview.ok) throw new Error(preview.error.message);
+        const { revision, catalogRevision } = preview.data as { revision: number; catalogRevision: string };
+        expect(
+          await request("desktop", "gateway.policy.update", { resources, expectedRevision: revision, catalogRevision }),
+        ).toMatchObject({ ok: true });
+      };
+      await updateSelection([]);
+      expect(parentProof(reader, file)).toBe(true);
+      expect(paths(await search())).toEqual([ordinary]);
+      await updateSelection([scope.scopeId]);
+      expect(parentProof(reader, file)).toBe(false);
+      expect(paths(await search())).toEqual([ordinary, file].sort());
+      const stalePolicy = state();
+      if (!policy.ok) throw new Error(policy.error.message);
+      const currentRevision = (policy.data as { revision: string }).revision;
+      const revoked = await request("desktop", "knowledge.policy.update", {
+        expectedRevision: currentRevision,
+        grants: [],
+      });
+      if (!revoked.ok) throw new Error(revoked.error.message);
+      expect(state().revision).not.toBe(stalePolicy.revision);
+      expect(parentProof(reader, file)).toBe(true);
+      expect(paths(await search())).toEqual([ordinary]);
+      const nextRevision = (revoked.data as { revision: string }).revision;
+      expect(
+        await request("desktop", "knowledge.policy.update", {
+          expectedRevision: nextRevision,
+          grants: [{ subject: reader.subject, scope, purposes: ["recall"] }],
+        }),
+      ).toMatchObject({ ok: true });
+      expect(parentProof(reader, file)).toBe(false);
+      expect(paths(await search())).toEqual([ordinary, file].sort());
+      // A permission proof never certifies current bytes: ordinary external
+      // editor changes are adjudicated immediately, before an index refresh.
+      f.put(file, "new ordinary content");
+      expect(gate.guard(reader).searchIdentity(file)).toBe(false);
+      expect(paths(await search())).toEqual([ordinary]);
+      f.put(file, text);
+      engine.index.refreshPaths([file]);
+      expect(paths(await search())).toEqual([ordinary, file].sort());
       expect(await request("desktop", "plugins.setEnabled", { id: "notes", enabled: false })).toMatchObject({
         ok: true,
         data: { runtimeState: "inactive" },
