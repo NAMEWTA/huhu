@@ -6,8 +6,9 @@ import {
   type PlainTextEditorHandle,
 } from "@huhu/editor";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { Banner, Button, Dialog, useRetainedValue } from "@huhu/ui";
+import { Banner, Button, Dialog } from "@huhu/ui";
 import { NoteReviewDiff } from "../documents/NoteReviewDiff.js";
+import { useConflictComparison } from "../documents/useConflictComparison.js";
 import { useWorkbenchTimeZone, host, useCapability } from "@huhu/workbench";
 import { Braces, Save } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -104,8 +105,8 @@ function TextEditorBody({
   const { session, snap } = useDocumentSession(path, autosave, ownedSource ? "agents" : "note");
   const editor = useRef<PlainTextEditorHandle>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [diffOf, setDiffOf] = useState<string | null>(null);
-  const presentedDiff = useRetainedValue(diffOf);
+  const comparison = useConflictComparison(session, path, ownedSource ? "agents:" + language : language, snap);
+  const { presentedDiff } = comparison;
   const [confirmReload, setConfirmReload] = useState(false);
   const loaded = snap.loaded;
   const text = snap.text;
@@ -122,6 +123,7 @@ function TextEditorBody({
   const canSave = loaded && !readOnly && !snap.writeUnconfirmed && state === "dirty";
   const verify = async () => {
     if (!session || verifying) return;
+    comparison.close();
     setVerifying(true);
     try {
       await session.verifyPendingWrite();
@@ -136,14 +138,7 @@ function TextEditorBody({
     if (readOnly || !session || next === session.currentText()) return;
     session.setText(next, "plain");
   };
-  const viewDiff = async () => {
-    if (!session) return;
-    try {
-      setDiffOf(await session.readDisk());
-    } catch (error) {
-      if (!(error instanceof Error && error.name === "AbortError")) session.setError(String(error));
-    }
-  };
+  const viewDiff = () => comparison.read((error) => session?.setError(String(error)));
   const save = () => canSave && session?.save();
   const normalize = (ending: string) => {
     if (
@@ -205,7 +200,7 @@ function TextEditorBody({
               <>
                 <Button
                   variant="danger"
-                  onClick={() => (setConfirmReload(false), void session.discardEditsAndReload())}
+                  onClick={() => (comparison.close(), setConfirmReload(false), void session.discardEditsAndReload())}
                 >
                   {v.reload}
                 </Button>
@@ -230,8 +225,9 @@ function TextEditorBody({
                       disabled={readOnly}
                       data-testid="note-merge"
                       onClick={() => {
+                        const ticket = comparison.close();
                         void session.merge().then((conflicts) => {
-                          if (conflicts > 0) void viewDiff();
+                          if (conflicts > 0 && comparison.isCurrent(ticket)) void viewDiff();
                         });
                       }}
                     >
@@ -240,13 +236,13 @@ function TextEditorBody({
                     <Button data-testid="note-view-diff" onClick={() => void viewDiff()}>
                       {v.viewDiff}
                     </Button>
-                    <Button disabled={readOnly} data-testid="note-keep-mine" onClick={() => void session.keepMine()}>
+                    <Button disabled={readOnly} data-testid="note-keep-mine" onClick={() => (comparison.close(), void session.keepMine())}>
                       {v.keepMine}
                     </Button>
                   </>
                 ) : null}
                 {state === "conflict" && (
-                  <Button onClick={() => (snap.hasUnsaved ? setConfirmReload(true) : void session.load())}>
+                  <Button onClick={() => (comparison.close(), snap.hasUnsaved ? setConfirmReload(true) : void session.load())}>
                     {v.reload}
                   </Button>
                 )}
@@ -260,12 +256,12 @@ function TextEditorBody({
       ) : null}
       {presentedDiff !== null ? (
         <Dialog
-          open={diffOf !== null}
+          open={comparison.open}
           wide
           title={v.diffTitle}
-          onClose={() => setDiffOf(null)}
+          onClose={comparison.close}
           testId="note-diff-dialog"
-          actions={<Button onClick={() => setDiffOf(null)}>{v.close}</Button>}
+          actions={<Button onClick={comparison.close}>{v.close}</Button>}
         >
           <NoteReviewDiff
             before={presentedDiff}
@@ -280,10 +276,10 @@ function TextEditorBody({
           tone="blue"
           action={
             <>
-              <Button variant="primary" data-testid="note-draft-restore" onClick={() => session?.restoreDraft()}>
+              <Button variant="primary" data-testid="note-draft-restore" onClick={() => (comparison.close(), session?.restoreDraft())}>
                 {v.restoreDraft}
               </Button>
-              <Button onClick={() => session?.discardDraft()}>{v.discardDraft}</Button>
+              <Button onClick={() => (comparison.close(), session?.discardDraft())}>{v.discardDraft}</Button>
             </>
           }
         >

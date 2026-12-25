@@ -1,7 +1,8 @@
 import type { EditorAssetOpenOrigin, EditorViewMode, RichEditorPort } from "@huhu/editor/rich";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { Banner, Button, controlMotion, Dialog, IconButton, Segmented, Select, useRetainedValue } from "@huhu/ui";
+import { Banner, Button, controlMotion, Dialog, IconButton, Segmented, Select } from "@huhu/ui";
 import { NoteReviewDiff } from "./documents/NoteReviewDiff.js";
+import { useConflictComparison } from "./documents/useConflictComparison.js";
 import { useWorkbenchTimeZone, createRequestId, host, useCapability } from "@huhu/workbench";
 import {
   ChevronRight,
@@ -159,10 +160,33 @@ export function NoteDocument(props: NoteDocumentProps) {
 
   const editor = useRef<RichEditorPort | null>(null);
   const prepareModeChange = useCallback((next: Mode) => editor.current?.prepareModeChange?.(VIEW[next]), []);
-  const { mode, setMode, changeMode, requestMode, admission, cancelAdmission } = useFlushedMode<Mode>("live", session, {
+  const {
+    mode,
+    setMode,
+    changeMode: changeEditorMode,
+    requestMode: requestEditorMode,
+    admission,
+    cancelAdmission,
+  } = useFlushedMode<Mode>("live", session, {
     admit: admitNoteMode,
     prepare: prepareModeChange,
   });
+  const comparison = useConflictComparison(session, path, mode, snap);
+  const closeComparison = comparison.close;
+  const changeMode = useCallback(
+    (next: Mode) => {
+      if (next !== mode) closeComparison();
+      return changeEditorMode(next);
+    },
+    [changeEditorMode, closeComparison, mode],
+  );
+  const requestMode = useCallback(
+    (next: Mode) => {
+      if (next !== mode) closeComparison();
+      return requestEditorMode(next);
+    },
+    [requestEditorMode, closeComparison, mode],
+  );
   const revealSource = useCallback(() => {
     void changeMode("source");
   }, [changeMode]);
@@ -170,8 +194,7 @@ export function NoteDocument(props: NoteDocumentProps) {
   const [canRedo, setCanRedo] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [confirmReload, setConfirmReload] = useState(false);
-  const [diffOf, setDiffOf] = useState<string | null>(null); // 外部修改后的磁盘内容（查看差异对话框）
-  const presentedDiff = useRetainedValue(diffOf);
+  const { presentedDiff } = comparison;
   const textTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editedText = useRef<string | null>(null); // 编辑器最近一次交给会话的全文：与之不同的文本变化 = 载入 / 合并 / 恢复草稿
   const { registerFlush, registerEditor, onText, sourceLocation, onSourceLocationHandled } = props;
@@ -293,16 +316,14 @@ export function NoteDocument(props: NoteDocumentProps) {
   }, [session]);
 
   /** 查看差异：读出磁盘上的新内容，与我的未保存修改并排对比。 */
-  const viewDiff = async (): Promise<void> => {
-    session?.clearError();
-    try {
-      setDiffOf((await session?.readDisk()) ?? null);
-    } catch (error) {
-      session?.setError(error instanceof Error ? error.message : String(error));
-    }
-  };
+  const viewDiff = () =>
+    comparison.read(
+      (error) => session?.setError(error instanceof Error ? error.message : String(error)),
+      () => session?.clearError(),
+    );
   const verifySave = async (): Promise<void> => {
     if (verifying || !session) return;
+    comparison.close();
     setVerifying(true);
     try {
       await session.verifyPendingWrite();
@@ -311,11 +332,13 @@ export function NoteDocument(props: NoteDocumentProps) {
     }
   };
   const keepMine = async (): Promise<void> => {
+    comparison.close();
     await session?.keepMine();
-    setDiffOf(null);
   };
   const merge = async (): Promise<void> => {
+    const ticket = comparison.close();
     const conflicts = await session?.merge();
+    if (!comparison.isCurrent(ticket)) return;
     setConfirmReload(false);
     if (conflicts && conflicts > 0) await viewDiff();
   };
@@ -448,7 +471,7 @@ export function NoteDocument(props: NoteDocumentProps) {
               <>
                 <Button
                   variant="danger"
-                  onClick={() => (setConfirmReload(false), void session?.discardEditsAndReload())}
+                  onClick={() => (comparison.close(), setConfirmReload(false), void session?.discardEditsAndReload())}
                 >
                   {n.discardReload}
                 </Button>
@@ -480,7 +503,7 @@ export function NoteDocument(props: NoteDocumentProps) {
                   </>
                 ) : null}
                 {state === "conflict" ? (
-                  <Button onClick={() => (snap.hasUnsaved ? setConfirmReload(true) : void load())}>{t.reload}</Button>
+                  <Button onClick={() => (comparison.close(), snap.hasUnsaved ? setConfirmReload(true) : void load())}>{t.reload}</Button>
                 ) : null}
               </>
             )
@@ -491,12 +514,12 @@ export function NoteDocument(props: NoteDocumentProps) {
         </Banner>
       ) : null}
       <Dialog
-        open={diffOf !== null}
+        open={comparison.open}
         wide
         title={n.diffTitle}
-        onClose={() => setDiffOf(null)}
+        onClose={comparison.close}
         testId="note-diff-dialog"
-        actions={<Button onClick={() => setDiffOf(null)}>关闭</Button>}
+        actions={<Button onClick={comparison.close}>关闭</Button>}
       >
         {presentedDiff !== null && (
           <NoteReviewDiff
@@ -512,10 +535,10 @@ export function NoteDocument(props: NoteDocumentProps) {
           tone="blue"
           action={
             <>
-              <Button variant="primary" data-testid="note-draft-restore" onClick={() => session?.restoreDraft()}>
+              <Button variant="primary" data-testid="note-draft-restore" onClick={() => (comparison.close(), session?.restoreDraft())}>
                 {n.restoreDraft}
               </Button>
-              <Button onClick={() => session?.discardDraft()}>{n.discardDraft}</Button>
+              <Button onClick={() => (comparison.close(), session?.discardDraft())}>{n.discardDraft}</Button>
             </>
           }
         >
