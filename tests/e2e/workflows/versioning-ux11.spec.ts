@@ -45,6 +45,10 @@ test("桌面版本历史打开原名笔记，Git 全部暂存、取消与提交�
 
     const versioning = page.getByRole("button", { name: "版本历史", exact: true }).first();
     await versioning.click();
+    // Initialized repositories now open the real Git graph on first entry.
+    // File history remains an explicit ordinary navigation target.
+    await expect(page.getByTestId("commit-graph")).toBeVisible();
+    await page.getByTestId("versioning-nav-history").click();
     await page.getByTestId("history-file").fill("议程");
     await page.getByRole("option", { name: note, exact: true }).click();
     await page.getByTestId("history-entry").filter({ hasText: "验收修订" }).click();
@@ -58,6 +62,7 @@ test("桌面版本历史打开原名笔记，Git 全部暂存、取消与提交�
     writeFileSync(path.join(vault, "二号待提交.md"), "二号内容\n");
     await versioning.click();
     await page.getByTestId("versioning-nav-git").click();
+    await page.getByRole("button", { name: "返回 Git 变更", exact: true }).click();
     const files = page.getByTestId("git-change").locator("button[aria-pressed]");
     await expect(files).toHaveCount(2);
     const second = files.nth(1);
