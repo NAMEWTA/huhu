@@ -493,8 +493,147 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
     await expect(child).toHaveCount(0); // after focus handoff even the parked physical row is gone
     const middle = treeItem(page, nameAt(82));
     await reach(middle, -280);
-    await middle.click({ modifiers: ["ControlOrMeta"] });
-    await expect(middle).toHaveAttribute("data-item-selected", "true");
+    // Observe the original physical gesture, not a replay or a second click. Raw
+    // paths, text, coordinates and logs are never attached; the five fixtures
+    // are represented only by stable labels and bounded DOM counts.
+    const fixturePaths = [directory, directory + "/子.md", nameAt(0), nameAt(82), nameAt(syntheticCount - 1)];
+    await page
+      .evaluate((paths) => {
+        const labels = ["folder", "child", "first", "middle", "last"] as const;
+        const captureWindow = window as Window & {
+          __huhuB09MiddleSelection?: { finish: () => unknown; cleanup: () => void };
+        };
+        const treeRoot = () => document.querySelector('[data-testid="notes-resource-tree"]');
+        const shadow = () =>
+          Array.from(treeRoot()?.querySelectorAll("*") ?? [])
+            .map((element) => element.shadowRoot)
+            .find((root) => root?.querySelector("[data-file-tree-virtualized-scroll]")) ?? null;
+        const classify = (row: HTMLElement | undefined) => {
+          if (!row) return "none";
+          const p = row.dataset.itemPath;
+          const i = paths.findIndex((candidate, index) =>
+            index === 0 ? p === candidate || p === candidate + "/" : p === candidate,
+          );
+          return i < 0 ? "other" : labels[i];
+        };
+        const bounded = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.min(10000000, Math.round(n))) : null);
+        const read = () => {
+          const root = shadow();
+          const viewport = root?.querySelector<HTMLElement>("[data-file-tree-virtualized-scroll]");
+          const rows = Array.from(root?.querySelectorAll<HTMLElement>("[data-item-path]") ?? []);
+          const known = rows.filter((row) => labels.some((label) => label === classify(row)));
+          const flow = rows.filter((row) => row.dataset.itemParked !== "true");
+          const frame = viewport?.getBoundingClientRect();
+          const state = (label: (typeof labels)[number]) => {
+            const matches = known.filter((row) => classify(row) === label);
+            return {
+              mounted: matches.length,
+              selected: matches.filter((row) => row.dataset.itemSelected === "true").length,
+              ariaSelected: matches.filter((row) => row.getAttribute("aria-selected") === "true").length,
+              focused: matches.filter((row) => row.dataset.itemFocused === "true").length,
+              parked: matches.filter((row) => row.dataset.itemParked === "true").length,
+              inScrollViewport: frame
+                ? matches.filter((row) => {
+                    const box = row.getBoundingClientRect();
+                    return (
+                      box.top < frame.bottom &&
+                      box.bottom > frame.top &&
+                      box.left < frame.right &&
+                      box.right > frame.left
+                    );
+                  }).length
+                : null,
+            };
+          };
+          return {
+            treeFound: Boolean(root && viewport),
+            scrollTop: viewport ? bounded(viewport.scrollTop) : null,
+            scrollHeight: viewport ? bounded(viewport.scrollHeight) : null,
+            selectedFixtureRows: known.filter((row) => row.dataset.itemSelected === "true").length,
+            flowSyntheticRows: flow.filter((row) => /^B09-选-\d{3}\.md$/.test(row.dataset.itemPath ?? "")).length,
+            rows: Object.fromEntries(labels.map((label) => [label, state(label)])),
+          };
+        };
+        const before = read();
+        const events: Array<{
+          event: string;
+          target: string;
+          ctrl: boolean;
+          meta: boolean;
+          shift: boolean;
+          alt: boolean;
+          button: number | null;
+          defaultPrevented: boolean;
+          selected: boolean | null;
+          ariaSelected: boolean | null;
+          focused: boolean | null;
+          parked: boolean | null;
+        }> = [];
+        let overflow = false;
+        const types = ["pointerdown", "mousedown", "pointerup", "mouseup", "click"];
+        const onEvent = (event: Event) => {
+          if (!(event instanceof MouseEvent) || !event.composedPath().includes(treeRoot() as Element)) return;
+          if (events.length >= 16) {
+            overflow = true;
+            return;
+          }
+          const row = event
+            .composedPath()
+            .find((node): node is HTMLElement => node instanceof HTMLElement && node.hasAttribute("data-item-path"));
+          events.push({
+            event: event.type,
+            target: classify(row),
+            ctrl: event.ctrlKey,
+            meta: event.metaKey,
+            shift: event.shiftKey,
+            alt: event.altKey,
+            button: event.button >= -1 && event.button <= 4 ? event.button : null,
+            defaultPrevented: event.defaultPrevented,
+            selected: row ? row.dataset.itemSelected === "true" : null,
+            ariaSelected: row ? row.getAttribute("aria-selected") === "true" : null,
+            focused: row ? row.dataset.itemFocused === "true" : null,
+            parked: row ? row.dataset.itemParked === "true" : null,
+          });
+        };
+        const cleanup = () => {
+          for (const type of types) document.removeEventListener(type, onEvent, true);
+          delete captureWindow.__huhuB09MiddleSelection;
+        };
+        for (const type of types) document.addEventListener(type, onEvent, { capture: true, passive: true });
+        captureWindow.__huhuB09MiddleSelection = {
+          finish: () => ({ protocol: 1, phase: "middle-modifier-selection", before, after: read(), events, overflow }),
+          cleanup,
+        };
+      }, fixturePaths)
+      .catch(() => {});
+    try {
+      await middle.click({ modifiers: ["ControlOrMeta"] });
+      await expect(middle).toHaveAttribute("data-item-selected", "true");
+    } catch (error) {
+      try {
+        const observation = await page.evaluate(() =>
+          (
+            window as Window & { __huhuB09MiddleSelection?: { finish: () => unknown } }
+          ).__huhuB09MiddleSelection?.finish(),
+        );
+        if (observation)
+          await test.info().attach("B09-middle-selection", {
+            contentType: "application/json",
+            body: Buffer.from(JSON.stringify(observation)),
+          });
+      } catch {
+        /* preserve the original failure if a diagnostic is unavailable */
+      }
+      throw error;
+    } finally {
+      await page
+        .evaluate(() =>
+          (
+            window as Window & { __huhuB09MiddleSelection?: { cleanup: () => void } }
+          ).__huhuB09MiddleSelection?.cleanup(),
+        )
+        .catch(() => {});
+    }
     const first = treeItem(page, nameAt(0));
     await reach(first, -280);
     await first.click({ modifiers: ["ControlOrMeta"] });
