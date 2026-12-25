@@ -72,7 +72,7 @@ import {
   withFixtureDeadline,
 } from "../helpers/candidate-desktop.js";
 import { createPersistentCodexSource, readCodexSource } from "../helpers/codex-persistent-source.js";
-import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
+import { openApp, openOwnedApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 import { caller, pauseDefaultTaskScan, withTaskCodex, type Call } from "../helpers/task-codex.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 
@@ -2955,7 +2955,10 @@ test("CLI 创建到派发回执与人工完成", async ({ browserName: _browserN
 });
 
 test("B11 已有笔记在正文和相关资源一致，返回仍保留同一任务", async () => {
-  const { app, page, vault, close } = await openApp();
+  const { app, page, vault, close } = await openOwnedApp();
+  let journeyFailed = false,
+    closeFailed = false;
+  let journeyError: unknown, closeError: unknown;
   try {
     for (const dir of ["B11项目/深层", "B11甲", "B11乙"]) await mkdir(path.join(vault, dir), { recursive: true });
     const exact = "B11项目/深层/会议 纪要.mdx";
@@ -3147,7 +3150,26 @@ test("B11 已有笔记在正文和相关资源一致，返回仍保留同一任�
     }
     expect((await call<TaskDto>("tasks.read", { id: task.id })).body).toBe(body);
     expect(await readFile(path.join(vault, exact), "utf8")).toBe("B11 合成 MDX 正文");
+  } catch (error) {
+    journeyFailed = true;
+    journeyError = error;
   } finally {
-    await close();
+    try {
+      await close();
+    } catch (cleanup) {
+      closeFailed = true;
+      closeError = cleanup;
+      // Preserve the first actual journey assertion; independent hosted owner
+      // drainage still determines whether the failed stage can proceed.
+      await test
+        .info()
+        .attach("B11-owned-close", {
+          contentType: "application/json",
+          body: JSON.stringify({ closed: false }),
+        })
+        .catch(() => {});
+    }
   }
+  if (journeyFailed) throw journeyError;
+  if (closeFailed) throw closeError;
 });
