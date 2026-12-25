@@ -5,6 +5,7 @@ import {
   type HomeWidgetContribution,
   type CommandContribution,
   type ModuleContribution,
+  type SettingsPageContribution,
 } from "@huhu/workbench";
 import { NotebookPen } from "lucide-react";
 import manifest from "../../huhu-plugin.json" with { type: "json" };
@@ -16,9 +17,10 @@ export function createNotesContributions(
   views: {
     NotesModule: ComponentType<ComponentProps<typeof import("./NotesModule.js").NotesModule>>;
     RecentNotesHomeWidget: HomeWidgetContribution["component"];
+    DisplayIgnoreSettings: SettingsPageContribution["component"];
   },
 ) {
-  const { NotesModule, RecentNotesHomeWidget } = views;
+  const { NotesModule, RecentNotesHomeWidget, DisplayIgnoreSettings } = views;
   // The registry is scoped to one endpoint. Queue only after the shell accepts navigation.
   let pending = false;
   let show: (() => void) | undefined;
@@ -61,5 +63,15 @@ export function createNotesContributions(
     ] satisfies CommandContribution[],
     homeWidgets: [defineHomeWidgetContribution(recentNotesHomeWidget, 11, RecentNotesHomeWidget)],
     homeWidgetSource: PluginManifestSchema.parse(manifest),
+    settingsPages: [
+      {
+        id: "notes",
+        plugin: "notes",
+        title: t.title,
+        icon: <NotebookPen size={16} aria-hidden />,
+        order: 20,
+        component: DisplayIgnoreSettings,
+      },
+    ] satisfies SettingsPageContribution[],
   };
 }

@@ -3,7 +3,15 @@ import { _electron as electron, expect, test, type Page } from "@playwright/test
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp, rmTree, root, USER_DATA_ARG } from "../helpers/launch.js";
-import { openNoteProperties, treeFolder, treeItem, treeMenu, treeRows, treeSettled } from "../helpers/tree.js";
+import {
+  openNoteProperties,
+  treeFolder,
+  treeItem,
+  treeMenu,
+  treeRows,
+  treeSettled,
+  treeRename,
+} from "../helpers/tree.js";
 
 // 知识库 OK 对等：用户完整路径（spec §1 / plan §5）。真实 Electron，一条连续路径，每一步断言磁盘或界面的真实结果：
 // 打开全部真实文件 → 隐藏目录后仍能 `@` → OK 编辑器里输入 / `/` 插块 / 编辑属性 / 评论 → 保存重开一致、无编辑不写盘
@@ -331,7 +339,7 @@ test("A02/A03/OP-D11：隐藏后原标签、双链和搜索仍可访问，重启
       .filter({ has: page.getByText(target, { exact: true }) })
       .click();
     await expect(prose(page)).toContainText("原标签可保存");
-    expect(JSON.parse(readFileSync(preference, "utf8"))).toEqual({ hiddenPaths: ["隐藏目录"] });
+    expect(JSON.parse(readFileSync(preference, "utf8"))).toEqual({ displayIgnore: "/隐藏目录/" });
 
     await app.close();
     const reopened = await electron.launch({
@@ -347,14 +355,14 @@ test("A02/A03/OP-D11：隐藏后原标签、双链和搜索仍可访问，重启
       const external = path.join(vault, "外部改名");
       renameSync(dir, external);
       await expect(treeFolder(p, "外部改名")).toBeVisible({ timeout: 15_000 });
-      expect(JSON.parse(readFileSync(preference, "utf8"))).toEqual({ hiddenPaths: ["隐藏目录"] });
+      expect(JSON.parse(readFileSync(preference, "utf8"))).toEqual({ displayIgnore: "/隐藏目录/" });
       renameSync(external, dir);
       await p.getByTestId("notes-hidden-manage").click();
       await expect(p.getByTestId("notes-hidden-list")).toContainText("隐藏目录");
       await p.getByTestId("notes-hidden-restore").click();
       await treeFolder(p, "隐藏目录").click();
       await expect(treeItem(p, "隐蔽目标.md")).toBeVisible();
-      expect(JSON.parse(readFileSync(preference, "utf8"))).toEqual({ hiddenPaths: [] });
+      expect(JSON.parse(readFileSync(preference, "utf8"))).toEqual({ displayIgnore: "" });
     } finally {
       await reopened.close();
     }
@@ -488,6 +496,100 @@ test("MO08 档案列表 → 记录页：宽屏分栏、窄屏推入与返回（�
         .find((type: { name: string }) => type.name === "通讯录")
         .fields.map((field: { name: string }) => field.name),
     ).toEqual(["生日", "电话"]);
+  } finally {
+    await close();
+  }
+});
+
+test("B07 显示规则反选与移动跟随：真实设置保存、取消、暂显、冲突、清空", async () => {
+  const { page, vault, close } = await openApp();
+  try {
+    const out = path.join(vault, "B07-out");
+    mkdirSync(out);
+    writeFileSync(path.join(out, "keep.md"), "保留正文");
+    writeFileSync(path.join(out, "draft.md"), "隐藏正文");
+    writeFileSync(path.join(vault, "B07-file.tmp"), "原字节");
+    writeFileSync(path.join(vault, "B07-case.TMP"), "区分大小写");
+    const pref = path.join(vault, ".huhu", "notes", "ui-preferences.json");
+    mkdirSync(path.dirname(pref), { recursive: true });
+    writeFileSync(pref, JSON.stringify({ hiddenPaths: ["B07-out"] }));
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 40_000 });
+    const settings = page.getByRole("button", { name: "设置" }).first();
+    const notes = page.getByRole("button", { name: "知识库" }).first();
+    const openSettings = async () => {
+      await settings.click();
+      await page.getByTestId("settings-nav-notes").click();
+      await expect(page.getByTestId("notes-display-rules")).toBeVisible();
+    };
+    const edit = page.getByTestId("notes-display-rules-text");
+    const save = page.getByTestId("notes-display-rules-save");
+    const rules = "# 合成规则\n*.tmp\nB07-out/*\n!B07-out/keep.md";
+    await openSettings();
+    await expect(edit).toHaveValue("");
+    await expect(page.getByText("旧隐藏路径偏好不再读取，请重新配置。", { exact: true })).toBeVisible();
+    await edit.fill("../outside");
+    await expect(page.getByTestId("notes-display-rules").getByRole("alert")).toContainText("第 1 行");
+    await expect(save).toBeDisabled();
+    await page.getByTestId("notes-display-rules-cancel").click();
+    await expect(edit).toHaveValue("");
+    expect(JSON.parse(readFileSync(pref, "utf8"))).toEqual({ hiddenPaths: ["B07-out"] });
+    await edit.fill(rules);
+    await expect(page.getByTestId("notes-display-rules-preview")).toContainText("样本");
+    await save.click();
+    await expect(page.getByTestId("notes-display-rules-status")).toHaveText("已保存");
+    expect(JSON.parse(readFileSync(pref, "utf8"))).toEqual({ displayIgnore: rules });
+    expect(existsSync(path.join(vault, ".notesshowignore"))).toBe(false);
+    await notes.click();
+    await treeSettled(page);
+    await expect(treeItem(page, "B07-file.tmp")).toHaveCount(0);
+    await expect(treeItem(page, "B07-case.TMP")).toBeVisible();
+    await treeFolder(page, "B07-out").click();
+    await expect(treeItem(page, "keep.md")).toBeVisible();
+    await expect(treeItem(page, "draft.md")).toHaveCount(0);
+    await page.getByTestId("notes-hidden-toggle").click();
+    await expect(treeItem(page, "draft.md")).toBeVisible();
+    await page.getByTestId("notes-hidden-toggle").click();
+    await expect(treeItem(page, "draft.md")).toHaveCount(0);
+    await openSettings();
+    await expect(edit).toHaveValue(rules);
+    const draft = rules + "\n# 当前草稿";
+    await edit.fill(draft);
+    const call = await caller(page);
+    const before = (await call("notes.hidden.get")).data;
+    expect(before).toMatchObject({ kind: "displayRules", displayIgnore: rules });
+    const other = rules + "\n# 其他已保存版本";
+    expect(
+      (await call("notes.hidden.set", { kind: "displayRules", displayIgnore: other, expectedVersion: before.version }))
+        .ok,
+    ).toBe(true);
+    await expect(page.getByTestId("notes-display-rules-conflict")).toBeVisible();
+    await expect(edit).toHaveValue(draft);
+    await expect(save).toBeDisabled();
+    expect(JSON.parse(readFileSync(pref, "utf8"))).toEqual({ displayIgnore: other });
+    await page.getByTestId("notes-display-rules-cancel").click();
+    await expect(edit).toHaveValue(other);
+    await page.getByTestId("notes-display-rules-clear").click();
+    await expect(edit).toHaveValue("");
+    expect(JSON.parse(readFileSync(pref, "utf8"))).toEqual({ displayIgnore: other });
+    await save.click();
+    await expect(page.getByTestId("notes-display-rules-status")).toHaveText("已保存");
+    expect(JSON.parse(readFileSync(pref, "utf8"))).toEqual({ displayIgnore: "" });
+    await notes.click();
+    await expect(treeItem(page, "B07-file.tmp")).toBeVisible();
+    expect(readFileSync(path.join(vault, "B07-file.tmp"), "utf8")).toBe("原字节");
+    expect(readFileSync(path.join(out, "draft.md"), "utf8")).toBe("隐藏正文");
+    await treeMenu(page, treeItem(page, "B07-case.TMP"), /隐藏/);
+    await expect(treeItem(page, "B07-case.TMP")).toHaveCount(0);
+    await page.getByTestId("notes-hidden-toggle").click();
+    await treeRename(page, treeItem(page, "B07-case.TMP"), "B07-renamed");
+    await expect(treeItem(page, "B07-renamed.TMP")).toBeVisible();
+    expect(JSON.parse(readFileSync(pref, "utf8"))).toEqual({ displayIgnore: "/B07-renamed.TMP" });
+    await page.getByTestId("notes-hidden-toggle").click();
+    await expect(treeItem(page, "B07-renamed.TMP")).toHaveCount(0);
+    await page.getByTestId("notes-hidden-manage").click();
+    await page.getByTestId("notes-hidden-restore").click();
+    await expect(treeItem(page, "B07-renamed.TMP")).toBeVisible();
+    expect(readFileSync(path.join(vault, "B07-renamed.TMP"), "utf8")).toBe("区分大小写");
   } finally {
     await close();
   }

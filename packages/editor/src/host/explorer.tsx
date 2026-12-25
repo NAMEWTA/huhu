@@ -33,7 +33,7 @@ export interface OkExplorerProps {
   folderCount(path: string): { text: string; description: string } | undefined;
   /** 用户在树里点开一个条目（文件 / 目录 / 非 Markdown 资源）。path 为 Vault 相对路径。 */
   onOpen(target: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }): void;
-  /** “隐藏”菜单：写 hiddenPaths 偏好（仅树视图）。 */
+  /** “隐藏”菜单：写显示规则偏好（仅树视图）。 */
   onDelete(paths: string[]): void;
   onHide(path: string, kind: "file" | "folder"): void | Promise<void>;
   locale?: "en" | "zh-Hans";

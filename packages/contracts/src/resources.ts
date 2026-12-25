@@ -62,14 +62,37 @@ export const VaultReadRangeOutput = z.object({
 });
 export type VaultReadRangeOutput = z.infer<typeof VaultReadRangeOutput>;
 
-/** 每 Vault 的“仅文件树隐藏”偏好。规则为规范相对路径；目录规则作用于整棵子树。 */
-export const HiddenPathsPrefs = z.object({ hiddenPaths: z.array(z.string()).default([]) });
-export type HiddenPathsPrefs = z.infer<typeof HiddenPathsPrefs>;
+/** Workbench display rules (per Vault, presentation only). */
+export const DisplayRulePreferences = z.object({
+  kind: z.literal("displayRules"),
+  displayIgnore: z.string(),
+  version: z.string().min(1),
+});
+export type DisplayRulePreferences = z.infer<typeof DisplayRulePreferences>;
+export const DisplayRuleWrite = DisplayRulePreferences.omit({ version: true }).extend({
+  expectedVersion: z.string().min(1),
+});
+export type DisplayRuleWrite = z.infer<typeof DisplayRuleWrite>;
 
-/** rel 是否被隐藏规则命中（规则本身或其祖先目录）。 */
-export function isHiddenByRules(rel: string, rules: readonly string[]): boolean {
-  return rules.some((r) => rel === r || rel.startsWith(`${r}/`));
-}
+/** External tools see only literal, already authorized paths, never other rule text. */
+export const LiteralDisplayPath = z.object({
+  path: z.string(),
+  kind: z.enum(["file", "dir", "symlink"]),
+});
+export type LiteralDisplayPath = z.infer<typeof LiteralDisplayPath>;
+export const LiteralDisplayPreferences = z.object({
+  kind: z.literal("literalPaths"),
+  paths: z.array(LiteralDisplayPath),
+  version: z.string().min(1),
+});
+export type LiteralDisplayPreferences = z.infer<typeof LiteralDisplayPreferences>;
+export const LiteralDisplayWrite = z.object({
+  kind: z.literal("literalPaths"),
+  add: z.array(LiteralDisplayPath),
+  remove: z.array(LiteralDisplayPath),
+  expectedVersion: z.string().min(1),
+});
+export type LiteralDisplayWrite = z.infer<typeof LiteralDisplayWrite>;
 
 /** 标签：文件 + 三类档案视图（design §7）。 */
 export type DocView = "rich" | "source" | "read" | "viewer";

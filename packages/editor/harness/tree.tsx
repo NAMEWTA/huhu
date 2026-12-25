@@ -59,7 +59,7 @@ const deps: FilesRouteDeps = {
     [...files.entries()]
       .filter(([, v]) => !v.dir)
       .map(([p]) => ({ name: p.split("/").at(-1)!, path: p, kind: "file" as const, size: 5 })),
-  hiddenPaths: () => hiddenPaths,
+  isDisplayHidden: (path) => hiddenPaths.some((rule) => path === rule || path.startsWith(rule + "/")),
   showHidden: () => state.showHidden,
   rename: async (i) => {
     log.push(["rename", i]);

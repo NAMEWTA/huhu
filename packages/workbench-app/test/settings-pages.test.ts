@@ -87,3 +87,15 @@ test("授权面板跟随插件启停和移除，旧注册的清理不影响同�
   registry.removePlugin("example");
   expect(registry.getSnapshot().grantPanels).toEqual([]);
 });
+
+test("B07 知识库唯一设置页在启用时出现、停用时移除", () => {
+  const registry = new ContributionRegistry();
+  registry.register(registered("notes"));
+  expect(registry.getSnapshot().settingsPages).toHaveLength(0);
+  registry.setEnabledPlugins(["notes"]);
+  expect(registry.getSnapshot().settingsPages.map((p) => ({ id: p.id, plugin: p.plugin, title: p.title }))).toEqual([
+    { id: "notes", plugin: "notes", title: "知识库" },
+  ]);
+  registry.setEnabledPlugins([]);
+  expect(registry.getSnapshot().settingsPages).toHaveLength(0);
+});

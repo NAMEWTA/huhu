@@ -387,18 +387,34 @@ async function cases(f: Fixture): Promise<Case[]> {
       "notes.hidden.get",
       () => ({}),
       (data) => {
-        const info = z.object({ version: z.string(), hiddenPaths: z.array(z.string()) }).parse(data);
-        expect(info.hiddenPaths).toEqual([]);
+        const info = z
+          .object({
+            kind: z.literal("literalPaths"),
+            version: z.string(),
+            paths: z.array(z.object({ path: z.string(), kind: z.string() })),
+          })
+          .parse(data);
+        expect(info.paths).toEqual([]);
         hiddenVersion = info.version;
       },
     ),
     write(
       "notes.hidden.set",
-      () => ({ expectedVersion: hiddenVersion, hiddenPaths: [note.path] }),
+      () => ({
+        kind: "literalPaths",
+        expectedVersion: hiddenVersion,
+        add: [{ path: note.path, kind: "file" }],
+        remove: [],
+      }),
       async (data) => {
         expect(data).toMatchObject({ version: expect.any(String) });
-        expect(data).not.toHaveProperty("hiddenPaths");
-        expect(await f.callDesktop("notes.hidden.get")).toEqual({ hiddenPaths: [note.path] });
+        expect(data).not.toHaveProperty("displayIgnore");
+        expect(data).not.toHaveProperty("paths");
+        expect(await f.callDesktop("notes.hidden.get")).toMatchObject({
+          kind: "displayRules",
+          displayIgnore: "/" + note.path.replace(/([*?\[\]#! ])/gu, "\\$1"),
+          version: expect.any(String),
+        });
       },
     ),
     write(
@@ -829,7 +845,12 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
       { id: "notes.delete", input: { path: "public.md", expectedVersion: "stale" }, code: "VERSION_CONFLICT" },
       {
         id: "notes.hidden.set",
-        input: { hiddenPaths: [".huhu/vault.json"], expectedVersion: "stale" },
+        input: {
+          kind: "literalPaths",
+          add: [{ path: ".huhu/vault.json", kind: "file" }],
+          remove: [],
+          expectedVersion: "stale",
+        },
         code: "PERMISSION_DENIED",
       },
       {
@@ -1053,7 +1074,7 @@ function mismatch(id: string): object {
     case "notes.delete":
       return { expectedVersion: "other" };
     case "notes.hidden.set":
-      return { hiddenPaths: [] };
+      return { kind: "literalPaths", add: [], remove: [] };
     case "notes.setFavorite":
       return { favorite: false };
     case "notes.openDaily":

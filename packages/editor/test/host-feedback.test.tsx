@@ -373,7 +373,7 @@ test.each([{ errorPath: null }, { errorPath: "/api/folder-config" }, { errorPath
           if (errorPath === "/api/create-page") throw new Error("此目录已有同名笔记");
           return { path };
         },
-        hiddenPaths: () => [],
+        isDisplayHidden: () => false,
         showHidden: () => true,
         rename: async () => ({ moved: {} }),
         duplicate: async () => ({ path: "", paths: [] }),

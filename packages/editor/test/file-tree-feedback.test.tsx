@@ -123,7 +123,7 @@ test.each([
             return { entries };
           },
           listDocumentPaths: async () => entries,
-          hiddenPaths: () => [],
+          isDisplayHidden: () => false,
           showHidden: () => true,
           rename: async () => {
             change([newEntry(destination)]);

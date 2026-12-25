@@ -23,7 +23,7 @@ export interface HostFsEntry {
 export interface FilesRouteDeps {
   list(dir: string): Promise<{ entries: HostFsEntry[]; truncated?: boolean }>;
   listDocumentPaths?(): Promise<HostFsEntry[]>;
-  hiddenPaths(): readonly string[];
+  isDisplayHidden(path: string, kind: HostFsEntry["kind"]): boolean;
   showHidden(): boolean;
   rename(input: {
     kind: "file" | "folder" | "asset";
