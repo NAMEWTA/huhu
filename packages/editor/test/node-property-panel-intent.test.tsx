@@ -173,7 +173,15 @@ test("the first real error can be retried or cancelled without counting its stat
   first.reject(new Error("controlled test"));
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.queryByLabelText("property")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  const retry = screen.getByRole("button", { name: "Retry" }) as HTMLButtonElement;
+  const cancel = screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement;
+  for (const button of [retry, cancel]) {
+    expect(button.classList.contains("hu-btn")).toBe(true);
+    expect(button.dataset.controlSize).toBe("compact");
+    expect(button.type).toBe("button");
+  }
+  expect(cancel.classList.contains("hu-btn-ghost")).toBe(true);
+  fireEvent.click(retry);
   await waitFor(() => expect(calls).toBe(2));
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await act(async () => {

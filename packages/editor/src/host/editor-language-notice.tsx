@@ -1,3 +1,5 @@
+import { Button } from "@huhu/ui/controls";
+
 export function EditorLanguageNotice({
   target,
   error,
@@ -15,9 +17,9 @@ export function EditorLanguageNotice({
   return (
     <div role="alert">
       {chinese ? "编辑器语言未能加载。" : "The editor language could not load."}{" "}
-      <button type="button" onClick={retry}>
+      <Button controlSize="compact" type="button" onClick={retry}>
         {chinese ? "重试" : "Retry"}
-      </button>
+      </Button>
     </div>
   );
 }
