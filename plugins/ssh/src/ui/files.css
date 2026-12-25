@@ -23,6 +23,33 @@
   .ssh-file-table table {
     table-layout: fixed;
   }
+  /* The virtual rows have one real vertical scroll owner. Parent file lists
+   * remain scrollable, including any existing content following the table. */
+  .ssh-file-table[data-file-virtual] {
+    max-block-size: min(60vh, 36rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .ssh-file-list:has(> .ssh-file-table[data-file-virtual]) {
+    max-block-size: min(60vh, 36rem);
+  }
+  .ssh-file-list > .ssh-file-table[data-file-virtual] {
+    max-block-size: none;
+    overflow-y: visible;
+  }
+  .ssh-file-table[data-file-virtual] table {
+    border-collapse: collapse;
+    border-spacing: 0;
+  }
+  .ssh-file-table .ssh-file-spacer > td {
+    padding: 0;
+    border: 0;
+    line-height: 0;
+  }
+  .ssh-file-table[data-file-virtual] tr[data-file-row-name]:focus-visible {
+    outline: 1px solid var(--focus);
+    outline-offset: -2px;
+  }
 
   .ssh-file-value-header {
     position: relative;
