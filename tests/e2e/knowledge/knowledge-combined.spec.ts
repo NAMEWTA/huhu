@@ -297,6 +297,7 @@ test("M11 组合 3 系统回收站还原后墓碑继续约束查询、Wiki 与�
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await treeSettled(page);
     await page.getByTestId("notes-section-tags").click();
+    await page.getByTestId("notes-tags-full-view").click();
     const rows = page.getByTestId("notes-explorer-tree");
     await expect(rows).toContainText("试验标签");
     await expect(rows).not.toContainText("普通记录");
