@@ -10,7 +10,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  a14-quality:
+    name: A14 exact product, three projections, four cold entries, three Home reveals and Notes first use
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a14-quality-r10-20261225'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 300
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Real resource admission before tool setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --strict --check <<'HUHU_A14_BOUND_SCRIPTS'
+          b702784f96d0d280a5d755c7174b26d334af2ed771c7707c7e64bfa0127a1a07  .github/scripts/workbench-a14-assets-summary.mjs
+          d0876645ce31389042b25b93f70b2fba21da3e28d4b4d184d24b8ec11324078c  .github/scripts/workbench-admission.mjs
+          a47fd15518a803a8619b526424eadad61731363a40930dacd35d68485c2b1e96  .github/scripts/workbench-owned-command.py
+          c0a83b6ace9fd6015748a1097757dba1422c3b4960324cb932b2d38f2e27ae5b  .github/scripts/workbench-platform-probes.mjs
+          HUHU_A14_BOUND_SCRIPTS
+          node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Serial product quality, builds, actual entries and returns (not release or A24)
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a14-quality-r10-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/h10-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: error
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a14-quality-r10-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +202,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a14-quality-r10-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
