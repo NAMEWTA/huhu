@@ -1,0 +1,511 @@
+{
+  "run": 568,
+  "actualRunId": 51827219089,
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51827219089",
+  "qa": "ae7d7a80e72b8098ec1062122cd20be87cd70715",
+  "product": "ad0cd1a7f82963f7c1d8f14cc969197c6865f101",
+  "productTree": "9a4669bf576c7a4bb60d110feaf98ddc861e5451",
+  "artifact": 17864717517,
+  "artifactSHA256": "da8a1216b39e891fe395ea2da066d3f5448418d54e4e09d3e998be38f27a1001",
+  "artifactBytes": 6421651,
+  "artifactCRCEntries": 35,
+  "workflowConclusion": "failure",
+  "stages": [
+    {
+      "name": "install",
+      "status": "passed",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      },
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "source-qualification",
+      "status": "passed",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      },
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "owner-projection-qualification",
+      "status": "failed",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      },
+      "exit": {
+        "code": 1,
+        "signal": null
+      }
+    },
+    {
+      "name": "r28-property-demand-owner",
+      "status": "passed",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      },
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "r27-r28-legacy-property-navigation",
+      "status": "passed",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      },
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "r28-property-anchor-node",
+      "status": "passed",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      },
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "quality-typecheck",
+      "status": "failed",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 3,
+        "drained": true,
+        "survivors": null
+      },
+      "exit": {
+        "code": 1,
+        "signal": null
+      }
+    },
+    {
+      "name": "quality-format-full",
+      "status": "failed",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      },
+      "exit": {
+        "code": 1,
+        "signal": null
+      }
+    }
+  ],
+  "sourcePrecommit": {
+    "generatedPaths": {
+      "paths": [
+        "docs/upstream/ok-parity/source-file-catalog.jsonl.gz",
+        "docs/upstream/ok-parity/vendor-replay.json",
+        "docs/upstream/ok-parity/vendor-replay.patch.gz",
+        "packages/editor/build/ok-scope-plugin.mjs",
+        "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "packages/editor/test/editor-navigation-event-ownership.test.ts",
+        "packages/editor/test/hosted-property-row-demand-ownership.test.ts",
+        "tests/e2e/workflows/notes-source-mode-first-use.spec.ts"
+      ],
+      "bytes": 5203917,
+      "sha256": "ebd4462ecf07fd2df3518771d3fa860102678cf85235a585634a5aba63a64cee"
+    },
+    "phaseCount": 60,
+    "actualChecks": {
+      "modified": 196,
+      "testsModified": 49,
+      "removed": 12,
+      "added": 418,
+      "unregistered": 0,
+      "stale": 0
+    },
+    "originalImmutableQualified": false,
+    "independentlyPreservedAs": "cd7ff71ccd491c6284126cc6c6272c4a3494a7a4",
+    "futureQualificationNeeded": true
+  },
+  "projectionRealNegative": {
+    "product": "ad0cd1a7f82963f7c1d8f14cc969197c6865f101",
+    "candidate": "ae7d7a80e72b8098ec1062122cd20be87cd70715",
+    "scope": "actual tests-first negative and actual same-product scoped Vite positive",
+    "nativeFirstUse": false,
+    "fullRendererBuild": false,
+    "productAccepted": false,
+    "passed": false,
+    "active": "navigation-old",
+    "lockHash": "1af6ff021f9a7cc0d806a3e9c3fdfb2238ca1e66760c41997333a7221abe83a2",
+    "proof": [
+      {
+        "id": "navigation-old",
+        "commit": "3b724abe7989beea5826b6cfdc2a59f9d0fa5c3c",
+        "tree": "5dfc2cb189f43948e4c3a83749b08fef92e8e998",
+        "sourceFiles": 10,
+        "absentExact": [
+          "packages/editor/src/vendor/open-knowledge/app/src/editor/navigation-event-contract.ts"
+        ],
+        "expectedExit": 1,
+        "actualExit": 1,
+        "processExited": true,
+        "elapsedMs": 1083,
+        "stdoutSha256": "5a5daaf2e4f7d1a0a816824f8c11c3abc473be5e44f4f8e0e30c01da769b1e74",
+        "stderrSha256": "98949ba2bcf7989f95a02bd5ca9642bd49d30e7ac60adee3898d6edff44792bd",
+        "reportSha256": "e48b28ee6b333428559f4ed2eb4dd927d1381df0a0c4cf8c929d2529111fda1b",
+        "caseName": "closed ordinary and source editor navigation does not ship either hidden upstream presentation owner",
+        "caseStatus": "failed",
+        "counts": {
+          "total": 1,
+          "passed": 0,
+          "failed": 1,
+          "pending": 0,
+          "todo": 0
+        },
+        "observedGraphTokens": [
+          "outline"
+        ],
+        "ownershipAssertionMatched": false
+      }
+    ]
+  },
+  "ordinary": [
+    {
+      "name": "r28-property-demand-owner",
+      "passed": 8,
+      "total": 8,
+      "failed": 0,
+      "skipped": 0,
+      "files": [
+        "packages/editor/src/vendor/open-knowledge/app/src/components/hosted-property-row-demand.dom.test.tsx"
+      ],
+      "coverage": true
+    },
+    {
+      "name": "r27-r28-legacy-property-navigation",
+      "passed": 180,
+      "total": 180,
+      "failed": 0,
+      "skipped": 0,
+      "files": [
+        "packages/editor/src/vendor/open-knowledge/app/src/comments/property-anchor-click.dom.test.tsx",
+        "packages/editor/src/vendor/open-knowledge/app/src/components/AddPropertyRow.add-property-focus.dom.test.tsx",
+        "packages/editor/src/vendor/open-knowledge/app/src/components/FrontmatterRow.enum.dom.test.tsx",
+        "packages/editor/src/vendor/open-knowledge/app/src/components/OutlinePanel.query-semantics.test.ts",
+        "packages/editor/src/vendor/open-knowledge/app/src/components/PropertyDisclosure.dom.test.tsx",
+        "packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanel.test.tsx",
+        "packages/editor/src/vendor/open-knowledge/app/src/components/PropertyWidgets.dom.test.tsx",
+        "packages/editor/src/vendor/open-knowledge/app/src/components/PropertyWidgets.test.ts",
+        "packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanel.dom.test.tsx",
+        "packages/editor/src/vendor/open-knowledge/app/src/components/properties-collapsed-store.dom.test.tsx",
+        "packages/editor/src/vendor/open-knowledge/app/src/components/properties-collapsed-store.test.ts",
+        "packages/editor/src/vendor/open-knowledge/app/src/editor/SourceEditor.dom.test.tsx",
+        "packages/editor/src/vendor/open-knowledge/app/src/editor/source-editor-navigation.test.ts"
+      ],
+      "coverage": true
+    },
+    {
+      "name": "r28-property-anchor-node",
+      "passed": 11,
+      "total": 11,
+      "failed": 0,
+      "skipped": 0,
+      "files": [
+        "packages/editor/src/vendor/open-knowledge/app/src/comments/property-anchor-click.test.ts"
+      ],
+      "coverage": true
+    }
+  ],
+  "quality": {
+    "typecheckExit": {
+      "code": 1,
+      "signal": null
+    },
+    "trackedDiagnostics": {
+      "locations": [],
+      "unresolved": [],
+      "typeCodes": {},
+      "checks": {},
+      "toolClasses": {},
+      "nonemptyLines": 26,
+      "skippedLongLines": 0,
+      "diagnosticScope": "tracked quality locations",
+      "completeLocationSet": true
+    },
+    "formatOwnedLocations": [
+      {
+        "kind": "format",
+        "file": "apps/desktop/test/fixtures/editor-lint-consumer.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "apps/desktop/test/fixtures/editor-lint-graph.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "apps/desktop/test/fixtures/hosted-catalog-runtime.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "apps/desktop/test/fixtures/link-resource-tree.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "apps/desktop/test/fixtures/notice-presentation-owners.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "apps/desktop/test/probes/task-detail-selector-experiment.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "apps/engine/test/plugin-manifests.test.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "packages/contracts/test/git-history-pager.test.ts",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "packages/editor/build/ok-scope-plugin.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "packages/editor/test/e2e/sp6.spec.ts",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "packages/editor/test/e2e/tree.spec.ts",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "packages/editor/test/editor-navigation-event-ownership.test.ts",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "packages/editor/test/fixtures/raw-mdx-view-ownership.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "packages/editor/test/hosted-property-row-demand-ownership.test.ts",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "packages/kernel/test/fixtures/crash-receipt.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "packages/vault/test/fixtures/crash-op.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "packages/vault/test/fixtures/crash-search-corpus.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "plugins/ledger/test/fixtures/crash-ledger-projection.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "plugins/safe/src/ui/safe-lock-state.ts",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "scripts/check-plugin-manifests.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "scripts/check-type-project-coverage.test.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "scripts/check-workspace-type-roots.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "tests/e2e/knowledge/compact-cost.spec.ts",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "tests/e2e/knowledge/leak.spec.ts",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "tests/e2e/workflows/notes-source-mode-first-use.spec.ts",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "tests/e2e/workflows/recovery-startup.spec.ts",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "tests/e2e/workflows/tasks-layout.spec.ts",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "tests/e2e/workflows/web-h5-loopback.spec.ts",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "tests/fixtures/automation-action/extension/main.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "tests/perf/mixed-protocol.ts",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "tests/perf/process-tree-sample.ts",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      },
+      {
+        "kind": "format",
+        "file": "tests/perf/scale-baseline-run.mjs",
+        "line": null,
+        "column": null,
+        "owner": "product"
+      }
+    ],
+    "scope": "Neither whole-renderer first-use nor immutable canonical tree acceptance."
+  }
+}
