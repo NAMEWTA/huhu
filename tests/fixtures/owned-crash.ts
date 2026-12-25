@@ -142,6 +142,8 @@ export async function forceOwnedCrash(
   });
 
   let primary: { error: unknown } | undefined;
+  let cleanupFailure: { error: unknown } | undefined;
+  let success: { stdout: string } | undefined;
   try {
     const outcome = await bounded(
       Promise.race([
@@ -184,7 +186,7 @@ export async function forceOwnedCrash(
     );
     assert.equal(stdout, marker + "\n", "extra or incomplete ordinary boundary output");
     assert.deepEqual(lease(root, childPid), before, "actual stale writer lease did not survive interruption");
-    return { stdout };
+    success = { stdout };
   } catch (error) {
     primary = { error };
   } finally {
@@ -193,14 +195,16 @@ export async function forceOwnedCrash(
         if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
         await bounded(closed, performance.now() + 5_000, "owned child cleanup was not confirmed");
       } catch (cleanup) {
-        if (primary)
-          throw new AggregateError([primary.error, cleanup], "owned crash test and child cleanup both failed", {
-            cause: primary.error,
-          });
-        throw cleanup;
+        cleanupFailure = { error: cleanup };
       }
     }
   }
+  if (primary && cleanupFailure)
+    throw new AggregateError([primary.error, cleanupFailure.error], "owned crash test and child cleanup both failed", {
+      cause: primary.error,
+    });
+  if (cleanupFailure) throw cleanupFailure.error;
   if (primary) throw primary.error;
+  if (success) return success;
   throw new Error("owned crash result was not established");
 }
