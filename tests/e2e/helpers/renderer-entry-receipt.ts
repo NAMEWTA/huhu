@@ -8,6 +8,8 @@ import {
   rendererDigest,
 } from "../../../packages/contracts/src/renderer-assets.js";
 
+import { entryBuildRoot, type RendererNetwork } from "./renderer-network-ledger.js";
+
 type ProbeWindow = Window & { huhuE1AssetProbe?: { overflow: boolean; late: boolean } };
 
 // Install before Web navigation. Electron can only be observed once its real
@@ -23,8 +25,14 @@ export function installAssetTiming() {
   });
 }
 
-export async function entryReceipt(page: Page, host: "desktop" | "web", scenario: string, info: TestInfo) {
-  const root = host === "desktop" ? "apps/desktop/out/renderer" : "apps/web/dist";
+export async function entryReceipt(
+  page: Page,
+  host: "desktop" | "web",
+  scenario: string,
+  info: TestInfo,
+  network: RendererNetwork,
+) {
+  const root = entryBuildRoot(host);
   const manifest = loadRendererManifest(root, host);
   const known = Object.keys(manifest.files).filter((name) => /\.(?:m?js|css|woff2?)$/i.test(name));
   const obs = await page.evaluate(async (knownNames) => {
@@ -86,9 +94,12 @@ export async function entryReceipt(page: Page, host: "desktop" | "web", scenario
   }, known);
   expect(obs.complete, scenario + " resource buffer availability").toBe(true);
   expect(obs.unknown, scenario + " eligible unregistered resources").toBe(0);
-  const seen = new Set(obs.entries.map((e) => e.name));
+  const chromium = await network.snapshot();
+  // CSSOM is strictly a cross-check: a stylesheet must have an independent
+  // Network response or ResourceTiming entry. Never invent a request from DOM.
+  const seen = new Set([...chromium.responses.keys(), ...obs.entries.map((e) => e.name)]);
   for (const name of obs.sheets)
-    expect(seen.has(name), scenario + " applied stylesheet had no request timing").toBe(true);
+    expect(seen.has(name), scenario + " applied stylesheet had no observed request").toBe(true);
   // Paths here are immutable manifest keys, never URLs, page content, tokens or private filesystem paths.
   const assets = [...seen].sort().map((name) => {
     const meta = manifest.files[name]!;
@@ -112,9 +123,11 @@ export async function entryReceipt(page: Page, host: "desktop" | "web", scenario
       required: meta.required,
       dashboard,
       editorScope: css && bytes.includes("vendor.ok-rules") && bytes.includes(".ProseMirror"),
-      requests: rows.length,
-      transferSize: rows.reduce((n, r) => n + r.wire, 0),
-      decodedBodySize: rows.reduce((n, r) => n + r.decoded, 0),
+      requests: Math.max(rows.length, chromium.responses.get(name) ?? 0),
+      networkResponses: chromium.responses.get(name) ?? 0,
+      resourceTimingEntries: rows.length,
+      transferSize: rows.length ? rows.reduce((n, r) => n + r.wire, 0) : null,
+      decodedBodySize: rows.length ? rows.reduce((n, r) => n + r.decoded, 0) : null,
     };
   });
   const size = (kind: string) => assets.filter((a) => a.kind === kind).reduce((n, a) => n + a.raw, 0);
@@ -124,6 +137,7 @@ export async function entryReceipt(page: Page, host: "desktop" | "web", scenario
   const result = {
     host,
     scenario,
+    networkDocuments: chromium.documents,
     visibleMs: obs.visibleMs,
     cssRaw: size("css"),
     jsGzip9: assets.reduce((n, a) => n + (a.gzip9 ?? 0), 0),
