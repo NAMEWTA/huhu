@@ -9,7 +9,7 @@ import {
 } from "../src/vendor/open-knowledge/core/src/schemas/api/pages.ts";
 import { WorkspaceSuccessSchema } from "../src/vendor/open-knowledge/core/src/schemas/api/history.ts";
 import { createHostFetch, hostFetch, registerHostRoutes } from "../src/host/host-fetch";
-import { filesRoutes, isHidden, type FilesRouteDeps, type HostFsEntry } from "../src/host/routes/files";
+import { filesRoutes, type FilesRouteDeps, type HostFsEntry } from "../src/host/routes/files";
 
 import { parseApiError } from "../src/vendor/open-knowledge/app/src/lib/parse-api-error";
 import { resolveWikiLinkTarget } from "../src/vendor/open-knowledge/core/src/utils/wiki-link-resolve";
@@ -38,7 +38,7 @@ let showHidden = false;
 const received: unknown[] = [];
 const deps: FilesRouteDeps = {
   list: async (dir) => ({ entries: tree[dir] ?? [] }),
-  hiddenPaths: () => hidden,
+  isDisplayHidden: (path) => hidden.some((rule) => path === rule || path.startsWith(rule + "/")),
   showHidden: () => showHidden,
   rename: async (i) => (received.push(["rename", i]), { moved: { [i.fromPath]: i.toPath } }),
   duplicate: async (i) => (received.push(["duplicate", i]), { path: `${i.path} 副本`, paths: [`${i.path} 副本.md`] }),
@@ -166,7 +166,7 @@ describe("A02 / A03：隐藏只作用于树视图", () => {
           catalogReads++;
           return [e(target, "file"), e("封面.png", "file")];
         },
-        hiddenPaths: () => ["隐藏目录"],
+        isDisplayHidden: (path) => path === "隐藏目录" || path.startsWith("隐藏目录/"),
         showHidden: () => false,
       }),
     );
@@ -183,10 +183,31 @@ describe("A02 / A03：隐藏只作用于树视图", () => {
       kind: "doc",
     });
   });
-  test("isHidden 命中规则本身与后代，不误伤同前缀兄弟", () => {
-    expect(isHidden("a/b", ["a"])).toBe(true);
-    expect(isHidden("a", ["a"])).toBe(true);
-    expect(isHidden("ab/c", ["a"])).toBe(false);
+  test("树路由将真实条目种类交给宿主唯一显示谓词，暂显只绕显示层", async () => {
+    const calls: Array<[string, HostFsEntry["kind"]]> = [];
+    let temporary = false;
+    const request = createHostFetch(
+      filesRoutes({
+        ...deps,
+        list: async () => ({ entries: [e("build", "dir"), e("source/build", "file"), e("source/build.md", "file")] }),
+        isDisplayHidden: (path, kind) => {
+          calls.push([path, kind]);
+          return path === "build" && kind === "dir";
+        },
+        showHidden: () => temporary,
+      }),
+    );
+    const first = DocumentListSuccessSchema.parse(await (await request("/api/documents?showAll=true")).json());
+    expect(first.documents.map((x) => x.path)).not.toContain("build");
+    expect(calls).toEqual([
+      ["build", "dir"],
+      ["source/build", "file"],
+      ["source/build.md", "file"],
+    ]);
+    temporary = true;
+    const shown = DocumentListSuccessSchema.parse(await (await request("/api/documents?showAll=true")).json());
+    expect(shown.documents.map((x) => x.path)).toContain("build");
+    expect(calls).toHaveLength(3);
   });
 });
 

@@ -9,7 +9,13 @@ import {
   type FilesDepsOptions,
   type ListedDirState,
 } from "../src/ui/explorer/filesDeps.js";
-import { addHiddenRule, isHiddenPath, removeHiddenRule } from "../src/ui/explorer/hiddenPaths.js";
+import {
+  appendDisplayLiteral,
+  displayHidden,
+  removeDisplayLine,
+  showAllDisplayEntries,
+} from "../src/ui/explorer/displayRules.js";
+import { compileDisplayIgnore } from "../src/shared/display-ignore.js";
 
 function fakeEngine(
   handlers: Record<
@@ -30,7 +36,7 @@ function fakeEngine(
 }
 const opts = (engine: EngineLike, extra: Partial<FilesDepsOptions> = {}): FilesDepsOptions => ({
   engine,
-  getHidden: () => [],
+  isDisplayHidden: showAllDisplayEntries,
   getShowHidden: () => false,
   beforeMutate: async () => true,
   onMoved: () => {},
@@ -38,23 +44,27 @@ const opts = (engine: EngineLike, extra: Partial<FilesDepsOptions> = {}): FilesD
   ...extra,
 });
 
-describe("A02：hiddenPaths 规则", () => {
+describe("B07：显示规则管理保留行与顺序", () => {
   test("目录规则作用于子树；不误伤同前缀兄弟", () => {
-    expect(isHiddenPath("a/b/c.md", ["a"])).toBe(true);
-    expect(isHiddenPath("ab/c.md", ["a"])).toBe(false);
+    const match = displayHidden(compileDisplayIgnore("/a/"));
+    expect(match("a/b/c.md", "file")).toBe(true);
+    expect(match("ab/c.md", "file")).toBe(false);
   });
-  test("加入祖先规则吞掉后代规则；已被覆盖则不变", () => {
-    expect(addHiddenRule(["a/b", "z"], "a")).toEqual(["a", "z"]);
-    expect(addHiddenRule(["a"], "a/b")).toEqual(["a"]);
+  test("隐藏菜单追加根锚定字面规则，保留原行与反选，不吞掉后代", () => {
+    const old = "# 原注释\n*.tmp\n!a/b.tmp";
+    expect(appendDisplayLiteral(old, "a", "dir")).toBe(old + "\n/a/");
+    expect(appendDisplayLiteral(old, "a/[x].md", "file")).toBe(old + "\n/a/\\[x\\].md");
   });
-  test("取消隐藏：自身规则可移除；被祖先覆盖的后代返回 null（不猜测）", () => {
-    expect(removeHiddenRule(["a", "z"], "a")).toEqual(["z"]);
-    expect(removeHiddenRule(["a"], "a/b")).toBeNull();
+  test("恢复只按选中行删除；其余规则仍可命中、不重排", () => {
+    const next = removeDisplayLine("# x\n/a/\n*.tmp\n/a/", 2);
+    expect(next).toBe("# x\n*.tmp\n/a/");
+    expect(displayHidden(compileDisplayIgnore(next))("a/b", "file")).toBe(true);
+    expect(() => removeDisplayLine(next, 9)).toThrow();
   });
 });
 
 test("目录数字累计各层可见文件，列举父层后不重复计数，截断标记向上传递", () => {
-  const hidden = ["会议/草稿.md"];
+  const hidden = displayHidden(compileDisplayIgnore("/会议/草稿.md"));
   const counts = indexedFolderCounts(
     [
       { path: "会议/原稿.md", type: "file" },
@@ -85,7 +95,7 @@ test("目录数字累计各层可见文件，列举父层后不重复计数，�
   const partial = folderFileCounts(counts, loaded, hidden, null);
   expect(partial("会议/往期")).toBe("1+");
   expect(partial("会议")).toBe("2+");
-  expect(folderFileCounts(counts, loaded, ["会议/往期"], null)("会议")).toBe("2");
+  expect(folderFileCounts(counts, loaded, displayHidden(compileDisplayIgnore("/会议/往期/")), null)("会议")).toBe("2");
 });
 
 describe("A07：重命名 / 移动走同一业务能力", () => {
@@ -227,7 +237,7 @@ test("第一页全部为系统目录时，显示已隐藏项目仍只计入后�
 
 test("标签只筛选文件，目录保持原样，隐藏规则和截断下限照常生效", () => {
   const matching = new Set(["A/a.md", "A/hidden.md", "A/B/note.md"]);
-  const hidden = ["A/hidden.md"];
+  const hidden = displayHidden(compileDisplayIgnore("/A/hidden.md"));
   const entries = [
     { path: "A", type: "dir" },
     { path: "A/B", type: "dir" },
@@ -249,5 +259,28 @@ test("标签只筛选文件，目录保持原样，隐藏规则和截断下限�
   };
   const loaded = new Map([["A", listing]]);
   expect(folderFileCounts(indexed, loaded, hidden, matching)("A")).toBe("2+");
-  expect(folderFileCounts(indexedFolderCounts(entries, [], matching), loaded, [], matching)("A")).toBe("3+");
+  expect(
+    folderFileCounts(
+      indexedFolderCounts(entries, showAllDisplayEntries, matching),
+      loaded,
+      showAllDisplayEntries,
+      matching,
+    )("A"),
+  ).toBe("3+");
+});
+
+test("B07 固定200行规则一份编译结果用于10000授权条目树计数，反选与目录类型不漂移", () => {
+  const rules = ["out/*", "!out/keep.md", ...Array.from({ length: 198 }, (_, i) => "other" + i + "/*.tmp")].join("\n");
+  const predicate = displayHidden(compileDisplayIgnore(rules));
+  const entries = [
+    { path: "out", type: "dir" as const },
+    { path: "out/keep.md", type: "file" as const },
+    ...Array.from({ length: 9998 }, (_, i) => ({ path: "out/f" + i + ".md", type: "file" as const })),
+  ];
+  const count = indexedFolderCounts(entries, predicate);
+  expect(count.get("out")).toBe(1);
+  const loaded = new Map<string, ListedDirState>([
+    ["out", { entries: entries.slice(1).map(({ path, type }) => ({ path, kind: type })), truncated: false }],
+  ]);
+  expect(folderFileCounts(count, loaded, predicate, null)("out")).toBe("1");
 });

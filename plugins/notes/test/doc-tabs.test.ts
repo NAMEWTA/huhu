@@ -1,5 +1,5 @@
 import type { DocTab } from "@huhu/contracts";
-import { isHiddenByRules } from "@huhu/contracts";
+import { compileDisplayIgnore } from "../src/shared/display-ignore.js";
 import { describe, expect, test } from "vitest";
 import {
   activeTab,
@@ -175,14 +175,14 @@ describe("sidebarContext reducer（E02）", () => {
   });
 });
 
-describe("hiddenPaths 规则命中", () => {
+describe("显示规则命中", () => {
   test("规则本身与其子树命中，同前缀兄弟不命中", () => {
-    const rules = ["private", "notes/draft.md"];
-    expect(isHiddenByRules("private", rules)).toBe(true);
-    expect(isHiddenByRules("private/a/b.md", rules)).toBe(true);
-    expect(isHiddenByRules("privateer/a.md", rules)).toBe(false);
-    expect(isHiddenByRules("notes/draft.md", rules)).toBe(true);
-    expect(isHiddenByRules("notes/draft.md.bak", rules)).toBe(false);
-    expect(isHiddenByRules("a.md", [])).toBe(false);
+    const rules = compileDisplayIgnore("/private/\n/notes/draft.md");
+    expect(rules.isHidden("private", "dir")).toBe(true);
+    expect(rules.isHidden("private/a/b.md", "file")).toBe(true);
+    expect(rules.isHidden("privateer/a.md", "file")).toBe(false);
+    expect(rules.isHidden("notes/draft.md", "file")).toBe(true);
+    expect(rules.isHidden("notes/draft.md.bak", "file")).toBe(false);
+    expect(compileDisplayIgnore("").isHidden("a.md", "file")).toBe(false);
   });
 });
