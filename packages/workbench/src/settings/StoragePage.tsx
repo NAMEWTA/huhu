@@ -231,6 +231,8 @@ export function StoragePage() {
     );
   if (!info.data) return <p>{t.loading}</p>;
   const indexing = info.data.indexing || busy === "reindex";
+  // managedFiles is a bounded projection, not total Vault occupancy or the search index.
+  const listed = files.isError ? undefined : files.data;
   return (
     <div data-testid="settings-storage" className="shell-storage-view">
       <section className="shell-storage-ownership hu-card">
@@ -246,15 +248,20 @@ export function StoragePage() {
         </div>
         <div className="shell-storage-metrics">
           <div>
-            <strong data-testid="storage-metric-files">{files.data?.files.length ?? "—"}</strong>
-            <span>资料库文件</span>
+            <strong data-testid="storage-metric-files">{listed?.files.length ?? "—"}</strong>
+            <span>已列出的受管文件</span>
           </div>
           <div>
-            <strong>{files.data ? fmtSize(files.data.files.reduce((n, f) => n + f.size, 0)) : "—"}</strong>
-            <span>文件大小</span>
+            <strong>{listed ? fmtSize(listed.files.reduce((n, f) => n + f.size, 0)) : "—"}</strong>
+            <span>已列出文件大小</span>
           </div>
         </div>
       </section>
+      {listed?.truncated && (
+        <p role="status" className="hu-hint-text">
+          文件列表已达显示上限；上方数量和大小仅统计已返回的受管文件。
+        </p>
+      )}
       <div className="hu-storage-local-tabs">
         <Segmented<StorageTab>
           label="数据与存储分区"
@@ -281,6 +288,8 @@ export function StoragePage() {
       ) : null}
 
       <CrossfadeSwitch
+        className="shell-storage-switch"
+        paneClassName="shell-storage-pane"
         activeKey={tab}
         panes={[
           {
@@ -291,6 +300,7 @@ export function StoragePage() {
                   <FileBrowser
                     files={files.isError ? [] : (files.data?.files ?? [])}
                     loading={files.isPending}
+                    retry={() => void files.refetch()}
                     error={
                       files.isError ? (files.error instanceof Error ? files.error.message : String(files.error)) : null
                     }
@@ -383,7 +393,7 @@ export function StoragePage() {
                         多文件操作（如重命名带链接的笔记）写到一半被中断时会记在这里；启动时会尝试回滚，无法回滚的需要你确认文件内容。
                       </p>
                     </SettingsGroup>
-                    <SettingsGroup title="保存与恢复的边界">
+                    <SettingsGroup title="保存与恢复的边界" className="shell-storage-recovery-boundary">
                       <ol className="shell-storage-steps">
                         <li>
                           <strong>先检测外部修改</strong>
@@ -593,7 +603,17 @@ export function StoragePage() {
 }
 
 /** 文件结构：按领域筛选 + 路径搜索 + 只读原文预览（复制内容、在文件管理器中显示）。 */
-function FileBrowser({ files, loading, error }: { files: ManagedFile[]; loading: boolean; error: string | null }) {
+function FileBrowser({
+  files,
+  loading,
+  error,
+  retry,
+}: {
+  files: ManagedFile[];
+  loading: boolean;
+  error: string | null;
+  retry(): void;
+}) {
   const [query, setQuery] = useState("");
   const [domain, setDomain] = useState("all");
   const [selected, setSelected] = useState<string | null>(null);
@@ -634,6 +654,7 @@ function FileBrowser({ files, loading, error }: { files: ManagedFile[]; loading:
       {error ? (
         <div role="alert" className="hu-callout danger">
           <p>{error}</p>
+          <Button onClick={retry}>重试读取文件列表</Button>
         </div>
       ) : null}
       <div className="shell-storage-file-panes">
@@ -698,7 +719,7 @@ function FilePreview({ file }: { file: ManagedFile }) {
         <div className="row">
           <CopyFeedbackButton
             label="复制文件内容"
-            disabled={!content.data}
+            disabled={!content.data || content.isError}
             value={text}
             writeText={h?.copyText}
             successMessage="已复制文件内容。"
@@ -716,6 +737,7 @@ function FilePreview({ file }: { file: ManagedFile }) {
       {content.isError ? (
         <div role="alert" className="hu-callout danger">
           <p>{content.error instanceof Error ? content.error.message : String(content.error)}</p>
+          <Button onClick={() => void content.refetch()}>重试读取文件内容</Button>
         </div>
       ) : (
         <pre tabIndex={0} aria-label="受管文件内容预览" data-testid="storage-preview">
