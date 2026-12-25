@@ -11,11 +11,15 @@ const predecessor = "OrdinaryBurst/";
 const member = (relative: string | undefined) => relative?.startsWith(predecessor) === true;
 function writeBatch(root: string, count: number) {
   for (let i = 0; i < count; i++)
-    writeFileSync(path.join(root, predecessor, `note-${i}.md`), `# Ordinary fixture ${i}
+    writeFileSync(
+      path.join(root, predecessor, `note-${i}.md`),
+      `# Ordinary fixture ${i}
 actual contents
-`, {
-      flag: "wx",
-    });
+`,
+      {
+        flag: "wx",
+      },
+    );
 }
 type Wire = { type: string; seq: number; epoch?: string; payload?: { path?: string; change?: string } };
 const fileFrames = (frames: Wire[]) =>
