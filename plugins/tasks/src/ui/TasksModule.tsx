@@ -4,7 +4,6 @@ import {
   Banner,
   Button,
   CrossfadeSwitch,
-  MOTION_TOKENS,
   SlideDrawer,
   useCrossfadePaneActive,
   useWorkbenchFeedback,
@@ -68,6 +67,7 @@ import { EMPTY_TASKS, useTaskPageProjection } from "./task-page-projection.js";
 import { TaskQuickAdd, useTaskQuickDraft } from "./TaskQuickAdd.js";
 import { TaskReferenceScope } from "./TaskReferences.js";
 import { isOpenSelect } from "./task-keys.js";
+import { useTaskRowExits, type RowCompletion, type RowDeletion } from "./use-task-row-exits.js";
 import { useTaskListFocus } from "./task-list-focus-owner.js";
 import { useTaskRowActions, type RowContext, type RowData } from "./TaskRows.js";
 import { AutomationsLink, ROOT_KEY, TasksNav, type PageKey } from "./TasksNav.js";
@@ -87,8 +87,6 @@ type EditorInput = {
   clearQuickDraft(source: QuickSource | undefined): void;
 };
 type EditorState = EditorInput & { open: boolean; session: number };
-type RowDeletion = { task: TaskDto; view: string; next: string[]; previous: string[]; sourceIndex: number };
-type RowCompletion = Omit<RowDeletion, "sourceIndex"> & { settled: boolean };
 
 /**
  * 「今天」只按工作台全局时区计算，从不退回浏览器时区。首次读取未完成或失败时只显示读取状态与重试；
@@ -552,61 +550,9 @@ function TasksWorkbench({
     canPick: (task) => taskById.has(task.id) && canOrganize(task) && !pending.has(task.id) && !previewOf(task),
   });
 
-  const focusAfterRowExit = useCallback(
-    (row: Pick<RowDeletion, "view" | "next" | "previous">) => {
-      if (row.view !== rowView) return;
-      requestAnimationFrame(() => {
-        if (document.activeElement === document.body)
-          resolveFocus([...row.next, ...row.previous])?.focus({ preventScroll: true });
-      });
-    },
-    [rowView, resolveFocus],
-  );
-
-  useEffect(() => {
-    if (!completions.size) return;
-    const obsolete = [...completions].filter(
-      ([id, completion]) =>
-        completion.view !== rowView || (completion.settled && tasks.find((task) => task.id === id)?.status !== "open"),
-    );
-    if (obsolete.length) {
-      setCompletions((current) => {
-        const next = new Map(current);
-        for (const [id, entry] of obsolete) if (next.get(id) === entry) next.delete(id);
-        return next;
-      });
-    }
-    const active = [...completions].filter(
-      ([id, completion]) =>
-        !completion.settled &&
-        completion.view === rowView &&
-        tasks.some((task) => task.id === id && task.status === "completed"),
-    );
-    if (!active.length) return;
-    // A fold, filter or navigation can remove the row before its animation reports completion.
-    const timeout = setTimeout(() => {
-      setCompletions((current) => {
-        const next = new Map(current);
-        for (const [id, entry] of active) if (next.get(id) === entry) next.set(id, { ...entry, settled: true });
-        return next;
-      });
-    }, MOTION_TOKENS.settle * 3);
-    return () => clearTimeout(timeout);
-  }, [completions, rowView, tasks]);
-
-  useEffect(() => {
-    if (!removed) return;
-    if (removed.settled) {
-      if (!tasks.some(({ id }) => id === removed.task.id)) setRemoved(null);
-      return;
-    }
-    // The original page may have left before the row can report its animation ending.
-    const timeout = setTimeout(
-      () => setRemoved((current) => (current === removed ? { ...removed, settled: true } : current)),
-      600,
-    );
-    return () => clearTimeout(timeout);
-  }, [removed, tasks]);
+  const { focusAfterRowExit, onRemoved } = useTaskRowExits({
+    rowView, active: paneActive, resolveFocus, tasks, removed, setRemoved, completions, setCompletions,
+  });
 
   const badgeRows = searching
     ? folds.isCollapsed("hits")
@@ -653,21 +599,6 @@ function TasksWorkbench({
     onOpenFolder: locateFolder,
     onPick: (task) => selection?.toggle(task),
   });
-  const onRemoved = useCallback(
-    (task: TaskDto) => {
-      if (removed?.task.id === task.id) {
-        setRemoved({ ...removed, settled: true });
-        focusAfterRowExit(removed);
-      }
-      const completion = completions.get(task.id);
-      if (!completion || completion.settled) return;
-      setCompletions((current) =>
-        current.get(task.id) === completion ? new Map(current).set(task.id, { ...completion, settled: true }) : current,
-      );
-      focusAfterRowExit(completion);
-    },
-    [removed, completions, focusAfterRowExit],
-  );
   const rowData = useMemo<RowData>(() => {
     const { onOpenFolder, onPick: _onPick, ...actions } = rowActions;
     return {
