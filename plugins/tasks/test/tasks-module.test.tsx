@@ -292,7 +292,7 @@ class FakeResizeObserver {
   unobserve() {}
 }
 
-const render = () =>
+const render = (onCreateReady?: (show: () => void) => () => void) =>
   act(() =>
     root.render(
       <MotionProvider preference="full">
@@ -301,6 +301,7 @@ const render = () =>
           onSection={vi.fn()}
           onNavigate={fixture.navigate}
           registerLeaveGuard={fixture.registerLeaveGuard}
+          {...(onCreateReady && { onCreateReady })}
         />
       </MotionProvider>,
     ),
@@ -2864,6 +2865,34 @@ test.each(["cancel", "refuse", "error"] as const)("取消、拒收或失败（%s
   await settle();
   expect(get("task-row-delete-dialog")).toBeNull();
   expect(row("keep")).toBe(original);
+});
+
+test("A19 外部新建动作只随接收者订阅且始终使用最新已提交草稿", async () => {
+  const stopFirst = vi.fn();
+  const first = vi.fn<(_show: () => void) => () => void>(() => stopFirst);
+  render(first);
+  await settle();
+  expect(first).toHaveBeenCalledTimes(1);
+  const originalAction = first.mock.calls[0]![0];
+  const quick = get<HTMLInputElement>("task-quick-title");
+  typeInput(quick, "新的已提交输入");
+  render(first);
+  expect(first).toHaveBeenCalledTimes(1);
+  expect(stopFirst).not.toHaveBeenCalled();
+  await act(async () => originalAction());
+  expect(editorTitle().value).toBe("新的已提交输入");
+  await click(button("取消", get("task-editor")));
+  await settle();
+  const stopSecond = vi.fn();
+  const second = vi.fn<(_show: () => void) => () => void>(() => stopSecond);
+  render(second);
+  expect(stopFirst).toHaveBeenCalledTimes(1);
+  expect(second).toHaveBeenCalledTimes(1);
+  typeInput(quick, "另一次已提交输入");
+  await act(async () => second.mock.calls[0]![0]());
+  expect(editorTitle().value).toBe("另一次已提交输入");
+  render();
+  expect(stopSecond).toHaveBeenCalledTimes(1);
 });
 
 test("未修改详细表单时，重新打开使用当前快速草稿", async () => {
