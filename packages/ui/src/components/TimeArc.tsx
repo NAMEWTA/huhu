@@ -1,16 +1,26 @@
 import { parseTime, Time } from "@internationalized/date";
 import { ChevronLeft, ChevronRight, Moon, RotateCcw, RotateCw, Clock3, Sunrise, Sun, Sunset } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { DateInput, DateSegment, I18nProvider, TimeField } from "react-aria-components";
+import { timeArcPaint } from "../themes/time-arc-palette.js";
 import { ChoiceSwitch } from "./controls.js";
 import { IconButton } from "./ui.js";
 import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
 
-const lastMinute = 24 * 60 - 1;
-const span = 4 * 60;
+const dayMinutes = 24 * 60;
+const lastMinute = dayMinutes - 1;
 const limit = (minutes: number) => Math.min(lastMinute, Math.max(0, minutes));
 const clock = (minutes: number) => new Time(Math.floor(minutes / 60), minutes % 60).toString().slice(0, 5);
-const startOfScale = (minutes: number) => Math.max(0, Math.min(20, Math.floor(minutes / 60) - 2)) * 60;
+const positionOf = (minute: number) => (minute === lastMinute ? 1 : minute / dayMinutes);
+const fraction = (value: number) => Math.max(0, Math.min(1, value));
+const snapMinute = (minute: number, snap: boolean) => limit(Math.round(minute / (snap ? 5 : 1)) * (snap ? 5 : 1));
+
+type Preview = { source: string; minute: number; position: number };
+type Gesture = Preview & { id: number; target: HTMLElement; native: boolean };
+
+function releaseCapture(gesture: Gesture | null) {
+  if (gesture?.target.hasPointerCapture?.(gesture.id)) gesture.target.releasePointerCapture(gesture.id);
+}
 
 function Digit({ digit, backward }: { digit: string; backward: boolean }) {
   const previous = useRef(digit);
@@ -37,42 +47,63 @@ function Digit({ digit, backward }: { digit: string; backward: boolean }) {
   );
 }
 
-// Four hours fill the ruler. Both the graduations and the sun use the same parabola.
-const height = (x: number) => 19 + 42 * ((x - 140) / 120) ** 2;
-const graduations = Array.from({ length: 97 }, (_, i) => {
-  const x = 20 + i * 2.5;
-  const size = i % 24 === 0 ? 9 : i % 6 === 0 ? 5 : 2.5;
-  return `M${x} 70v-${size}M${x} ${height(x).toFixed(2)}v${size + 2}`;
-}).join("");
-const arc = "M8 69.82 Q140 -31.82 272 69.82";
+// The fixed day ruler represents equal hours, not equal distance along the arc.
+const arcX = (t: number) => 20 + t * 240;
+const arcY = (t: number) => 61 - 42 * Math.sin(Math.PI * t);
+// A whole horizontal day with the layered 217-ray crown and 97 ruler ticks
+// from B2. Build paths once; moving the point never rebuilds the geometry.
+const orbitSamples = Array.from({ length: 217 }, (_, i) => {
+  const t = i / 216;
+  return {
+    x: arcX(t).toFixed(2),
+    y: arcY(t).toFixed(2),
+    ray: ((i % 9 === 0 ? 10.1 : 5.5) * (0.3 + 0.7 * Math.sin(Math.PI * t))).toFixed(2),
+  };
+});
+const arc = orbitSamples.map(({ x, y }, i) => `${i ? "L" : "M"}${x} ${y}`).join("");
+const rays = orbitSamples.map(({ x, y, ray }) => `M${x} ${y}v${ray}`).join("");
+const ticks = Array.from({ length: 97 }, (_, i) => `M${arcX(i / 96)} 70v-${i % 24 === 0 ? 10 : i % 4 === 0 ? 6 : 2.5}`);
+const hourTicks = ticks.filter((_, i) => i % 4 === 0).join("");
+const quarterTicks = ticks.filter((_, i) => i % 4 !== 0).join("");
 
-function Horizon({ position, start }: { position: number; start: number }) {
+function Horizon({ position, night }: { position: number; night: boolean }) {
   const id = useId();
-  const x = 20 + 240 * position;
-  const y = height(x);
+  const x = arcX(position);
+  const y = arcY(position);
   return (
     <svg viewBox="0 0 280 90" aria-hidden className="hu-arc-horizon">
       <defs>
         <linearGradient id={id + "-sky"}>
-          <stop stopColor="var(--tag-2)" stopOpacity="0" />
-          <stop offset=".22" stopColor="var(--tag-2)" />
-          <stop offset=".46" stopColor="var(--arc-gold)" />
-          <stop offset=".62" stopColor="var(--arc-pink)" />
-          <stop offset=".85" stopColor="var(--tag-4)" />
-          <stop offset="1" stopColor="var(--tag-4)" stopOpacity="0" />
+          <stop stopColor="var(--arc-spectrum-start)" stopOpacity=".38" />
+          <stop offset=".16" stopColor="var(--arc-spectrum-orchid)" />
+          <stop offset=".32" stopColor="var(--arc-spectrum-dawn)" />
+          <stop offset=".5" stopColor="var(--arc-spectrum-noon)" />
+          <stop offset=".65" stopColor="var(--arc-spectrum-dusk)" />
+          <stop offset=".82" stopColor="var(--arc-spectrum-mist)" />
+          <stop offset="1" stopColor="var(--arc-spectrum-end)" stopOpacity=".32" />
         </linearGradient>
         <radialGradient id={id + "-light"}>
-          <stop stopColor="var(--glint-center)" />
+          <stop stopColor="var(--arc-light)" />
           <stop offset=".18" stopColor="var(--arc-gold)" />
-          <stop offset=".46" stopColor="var(--tag-1)" stopOpacity=".48" />
-          <stop offset="1" stopColor="var(--tag-2)" stopOpacity="0" />
+          <stop offset=".46" stopColor="var(--arc-phase)" stopOpacity=".48" />
+          <stop offset="1" stopColor="var(--arc-phase)" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <path d={graduations} stroke="currentColor" opacity=".28" strokeWidth=".6" />
+      <path d={rays} stroke={`url(#${id}-sky)`} opacity=".28" strokeWidth=".5" />
+      <path
+        d={arc}
+        className="hu-arc-bloom-line"
+        fill="none"
+        stroke={`url(#${id}-sky)`}
+        strokeWidth="3.4"
+        opacity=".55"
+      />
+      <path d={quarterTicks} stroke="currentColor" opacity=".32" strokeWidth=".65" />
+      <path d={hourTicks} stroke="currentColor" opacity=".72" strokeWidth=".85" />
       <path d={arc} className="hu-arc-orbit" fill="none" stroke={`url(#${id}-sky)`} strokeWidth="1.3" />
       <g className="hu-arc-sun" style={{ transform: `translate(${x}px, ${y}px)` }}>
-        <path d={`M0 0V${70 - y}`} stroke="var(--tag-1)" strokeDasharray="1 2" />
-        <circle cy={70 - y} r="1.6" fill="var(--tag-1)" />
+        <path d={`M0 0V${70 - y}`} stroke="var(--arc-phase)" strokeDasharray="1 2" />
+        <circle cy={70 - y} r="1.6" fill="var(--arc-phase)" />
         <g className="hu-arc-flare">
           <ellipse rx="102" ry="60" fill={`url(#${id}-light)`} opacity=".48" />
           <circle r="37" fill={`url(#${id}-light)`} />
@@ -85,13 +116,20 @@ function Horizon({ position, start }: { position: number; start: number }) {
             strokeDasharray=".35 1.25"
             strokeWidth="10"
           />
-          <circle r="10" fill="none" stroke="var(--glint-center)" opacity=".42" strokeWidth=".6" />
+          <circle r="10" fill="none" stroke="var(--arc-light)" opacity=".42" strokeWidth=".6" />
         </g>
-        <circle r="6" stroke="var(--arc-gold)" fill="var(--glint-center)" />
+        {night ? (
+          <g className="hu-arc-moon" fill="var(--arc-light)" stroke="var(--arc-gold)" strokeWidth=".8">
+            <path d="M5 5A8 8 0 0 1 -4 -7A7 7 0 1 0 5 5Z" />
+            <path d="M5 -8l1.1 3.4L9 -3.5l-2.9 1.1L5 1l-1.1-3.4L1 -3.5l2.9-1.1Z" />
+          </g>
+        ) : (
+          <circle r="6" stroke="var(--arc-gold)" fill="var(--arc-light)" />
+        )}
       </g>
-      {[0, 1, 2, 3, 4].map((i) => (
-        <text key={i} x={20 + i * 60} y="86" fill="var(--muted)" textAnchor="middle">
-          {start === 1200 && i === 4 ? "23:59" : clock(start + i * 60).slice(0, 2)}
+      {["00", "06", "12", "18", "24"].map((hour, i) => (
+        <text key={hour} x={arcX(i / 4)} y="86" fill="var(--arc-soft)" textAnchor="middle">
+          {hour}
         </text>
       ))}
     </svg>
@@ -102,32 +140,138 @@ interface TimeArcProps {
   label: string;
   /** A local 24-hour clock value (HH:mm). Date and time zone belong to the calling field. */
   value: string | null;
+  /** Date/zone/field identity, if the parent owns more than a local clock value. */
+  interactionSource?: string | undefined;
   onChange(value: string): void;
   disabled?: boolean;
 }
 
-export function TimeArc({ label, value, onChange, disabled = false }: TimeArcProps) {
-  const time = value ? parseTime(value) : null;
-  const minutes = time ? time.hour * 60 + time.minute : 9 * 60;
-  const [start, setStart] = useState(() => startOfScale(minutes));
+export function TimeArc({ label, value, interactionSource, onChange, disabled = false }: TimeArcProps) {
+  const source = JSON.stringify([value, interactionSource ?? null]);
   const [snap, setSnap] = useState(true);
-  const end = limit(start + span);
-  // Never move the scale out from under a drag. Reframe only after leaving it.
-  if (minutes < start || minutes > end) setStart(startOfScale(minutes));
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [adjusting, setAdjusting] = useState(false);
+  const drag = useRef<Gesture | null>(null);
+  const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const { reduced } = useMotionPolicy();
+  const livePreview = !disabled && preview?.source === source ? preview : null;
+  const display = livePreview ? clock(livePreview.minute) : value;
+  const time = display ? parseTime(display) : null;
+  const minutes = time ? time.hour * 60 + time.minute : 9 * 60;
   const [last, setLast] = useState({ minutes, backward: false });
   if (minutes !== last.minutes) setLast({ minutes, backward: minutes < last.minutes });
-  const [Icon, period] =
+  const [Icon, period, phase] =
     minutes < 360 || minutes >= 1140
-      ? ([Moon, "夜间"] as const)
+      ? ([Moon, "夜间", "night"] as const)
       : minutes < 720
-        ? ([Sunrise, "上午"] as const)
+        ? ([Sunrise, "上午", "morning"] as const)
         : minutes < 1020
-          ? ([Sun, "下午"] as const)
-          : ([Sunset, "傍晚"] as const);
-  const select = (next: number) => {
+          ? ([Sun, "下午", "day"] as const)
+          : ([Sunset, "傍晚", "evening"] as const);
+
+  function markActivity() {
+    clearTimeout(idle.current);
+    if (reduced) {
+      setAdjusting(false);
+      return;
+    }
+    setAdjusting(true);
+    idle.current = setTimeout(() => setAdjusting(false), 850);
+  }
+
+  function cancelDrag(id?: number) {
+    const current = drag.current;
+    if (!current || (id !== undefined && current.id !== id)) return;
+    drag.current = null;
+    releaseCapture(current);
+    setPreview(null);
+  }
+
+  // The parent owns the actual field. A replacement/disabled value invalidates
+  // a gesture rather than restoring the earlier value over the new source.
+  useLayoutEffect(() => {
+    const current = drag.current;
+    if (!current || (!disabled && current.source === source)) return;
+    drag.current = null;
+    releaseCapture(current);
+    setPreview(null);
+  }, [disabled, source]);
+  useLayoutEffect(
+    () => () => {
+      const current = drag.current;
+      drag.current = null;
+      releaseCapture(current);
+      clearTimeout(idle.current);
+    },
+    [],
+  );
+
+  function select(next: number) {
+    if (disabled || !Number.isFinite(next)) return;
+    cancelDrag();
     const result = clock(limit(next));
-    if (result !== value) onChange(result);
-  };
+    if (result !== value) {
+      onChange(result);
+      markActivity();
+    }
+  }
+
+  function showPreview(current: Gesture, minute: number, position: number) {
+    current.minute = minute;
+    current.position = position;
+    setPreview({ source: current.source, minute, position });
+    markActivity();
+  }
+
+  function point(event: PointerEvent<HTMLInputElement>) {
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    if (width <= 0) return undefined;
+    return fraction((event.clientX - left) / width);
+  }
+
+  function move(event: PointerEvent<HTMLInputElement>) {
+    const current = drag.current;
+    if (!current || current.id !== event.pointerId || current.native) return;
+    if (disabled || current.source !== source) return cancelDrag(current.id);
+    const position = point(event);
+    if (position === undefined) return cancelDrag(current.id);
+    showPreview(current, snapMinute(position * dayMinutes, snap), position);
+  }
+
+  function startDrag(event: PointerEvent<HTMLInputElement>) {
+    if (disabled || drag.current || event.button !== 0 || !event.isPrimary) return;
+    const native = window.matchMedia?.("(forced-colors: active)")?.matches === true;
+    const target = event.currentTarget;
+    if (!target.setPointerCapture) {
+      event.preventDefault();
+      return;
+    }
+    // Do not send intermediate values to DateFields. Native high-contrast
+    // interaction still uses range input events.
+    try {
+      target.setPointerCapture(event.pointerId);
+    } catch {
+      event.preventDefault();
+      return;
+    }
+    drag.current = { id: event.pointerId, target, native, source, minute: minutes, position: positionOf(minutes) };
+    if (!native) {
+      event.preventDefault();
+      target.focus({ preventScroll: true });
+      move(event);
+    }
+  }
+
+  function finish(event: PointerEvent<HTMLInputElement>) {
+    const current = drag.current;
+    if (!current || current.id !== event.pointerId) return;
+    if (!current.native) move(event);
+    if (drag.current !== current) return;
+    if (disabled || current.source !== source) return cancelDrag(current.id);
+    const minute = current.minute;
+    cancelDrag(current.id);
+    select(minute);
+  }
   const shortcuts = [
     { icon: RotateCcw, title: "提前 15 分", caption: "−15 分", target: minutes - 15 },
     { icon: Clock3, title: "整点", caption: "整点", target: Math.floor(minutes / 60) * 60 },
@@ -135,7 +279,16 @@ export function TimeArc({ label, value, onChange, disabled = false }: TimeArcPro
   ];
 
   return (
-    <div className="hu-time-arc" data-snap={snap} data-empty={!time || undefined} data-disabled={disabled || undefined}>
+    <div
+      className="hu-time-arc"
+      style={timeArcPaint[phase]}
+      data-snap={snap}
+      data-empty={!time || undefined}
+      data-disabled={disabled || undefined}
+      data-phase={phase}
+      data-dragging={!!livePreview || undefined}
+      data-adjusting={!reduced && (adjusting || !!livePreview) ? "" : undefined}
+    >
       <div className="hu-arc-heading">
         <Icon size={17} aria-hidden />
         <strong>{time ? period : "选择时刻"}</strong>
@@ -145,7 +298,15 @@ export function TimeArc({ label, value, onChange, disabled = false }: TimeArcPro
           ))}
         </span>
         <span>{snap ? "5 分钟" : "1 分钟"}</span>
-        <ChoiceSwitch label="按 5 分钟吸附" checked={snap} onChange={setSnap} disabled={disabled} />
+        <ChoiceSwitch
+          label="按 5 分钟吸附"
+          checked={snap}
+          onChange={(next) => {
+            cancelDrag();
+            setSnap(next);
+          }}
+          disabled={disabled}
+        />
       </div>
       <div className="hu-arc-readout">
         <I18nProvider locale="zh-CN">
@@ -190,22 +351,30 @@ export function TimeArc({ label, value, onChange, disabled = false }: TimeArcPro
         />
       </div>
       <div className="hu-arc-dial">
-        <Horizon position={(minutes - start) / (end - start)} start={start} />
+        <Horizon position={livePreview?.position ?? positionOf(minutes)} night={phase === "night"} />
         <input
           type="range"
-          min={start}
-          max={end}
+          dir="ltr"
+          onPointerDown={startDrag}
+          onPointerMove={move}
+          onPointerUp={finish}
+          onPointerCancel={(event) => cancelDrag(event.pointerId)}
+          onLostPointerCapture={(event) => cancelDrag(event.pointerId)}
+          min={0}
+          max={lastMinute}
+          step={1}
           value={minutes}
-          aria-label={`${label}滑尺`}
-          aria-valuetext={value ?? "未设置"}
+          aria-label={label + "滑尺"}
+          aria-valuetext={display ?? "未设置"}
           disabled={disabled}
           data-popover-focus=""
-          onClick={() => {
-            if (!time) select(minutes);
-          }}
           onChange={(event) => {
-            const next = event.currentTarget.valueAsNumber;
-            select(snap ? Math.round(next / 5) * 5 : next);
+            const minute = snapMinute(event.currentTarget.valueAsNumber, snap);
+            if (!Number.isFinite(minute) || disabled) return;
+            const current = drag.current;
+            if (!current) select(minute);
+            else if (current.source !== source) cancelDrag(current.id);
+            else if (current.native) showPreview(current, minute, positionOf(minute));
           }}
           onKeyDown={(event) => {
             const keys: Record<string, number> = {

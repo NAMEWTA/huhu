@@ -20,23 +20,51 @@
   }
 }
 .hu-time-arc {
-  --arc-gold: color-mix(in srgb, var(--tag-1) 55%, var(--glint-center));
-  --arc-pink: color-mix(in srgb, var(--tag-2) 60%, var(--glint-center));
-  --arc-halo: color-mix(in srgb, var(--tag-1) 42%, transparent);
+  --arc-gold: color-mix(in srgb, var(--arc-phase) 55%, var(--arc-light));
+  --arc-halo: color-mix(in srgb, var(--arc-phase) 42%, transparent);
+  --text: var(--arc-ink);
+  --muted: var(--arc-soft);
+  --focus: var(--arc-light);
+  --panel: color-mix(in srgb, var(--arc-dome) 90%, var(--arc-ink));
+  --hover: color-mix(in srgb, var(--arc-dome) 83%, var(--arc-ink));
+  --line: color-mix(in srgb, var(--arc-ink) 16%, transparent);
+  --line-strong: color-mix(in srgb, var(--arc-phase) 32%, transparent);
+  isolation: isolate;
+  position: relative;
   container-type: inline-size;
   inline-size: min(320px, calc(100dvw - 42px));
   max-inline-size: 100%;
   min-inline-size: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  background:
-    linear-gradient(150deg, color-mix(in srgb, var(--tag-1) 4%, transparent), transparent 52%),
-    color-mix(in srgb, var(--muted-bg) 44%, var(--bg));
+  background-color: var(--arc-dome);
+  background-image:
+    radial-gradient(82% 49% at 50% 58%, transparent 32%, var(--arc-dome) 100%),
+    radial-gradient(77% 43% at 50% 64%, var(--arc-rim), transparent 86%),
+    linear-gradient(var(--arc-dusk), var(--arc-dusk));
   color: var(--text);
   font-size: var(--fs-meta);
   font-variant-numeric: tabular-nums;
   padding: var(--space-2) var(--space-3);
   overflow: hidden;
+}
+.hu-time-arc[data-phase="night"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  --arc-star: color-mix(in srgb, var(--arc-light) 56%, transparent);
+  background:
+    radial-gradient(circle at 12% 47%, var(--arc-star) 0.6px, transparent 1.1px),
+    radial-gradient(circle at 23% 40%, var(--arc-star) 0.8px, transparent 1.3px),
+    radial-gradient(circle at 8% 54%, var(--arc-star) 0.6px, transparent 1px),
+    radial-gradient(circle at 42% 34%, var(--arc-star) 0.7px, transparent 1.1px),
+    radial-gradient(circle at 56% 24%, var(--arc-star) 0.7px, transparent 1.2px),
+    radial-gradient(circle at 68% 39%, var(--arc-star) 0.9px, transparent 1.4px),
+    radial-gradient(circle at 61% 42%, var(--arc-star) 0.5px, transparent 1px),
+    radial-gradient(circle at 82% 44%, var(--arc-star) 0.6px, transparent 1.2px),
+    radial-gradient(circle at 89% 51%, var(--arc-star) 0.7px, transparent 1.2px);
 }
 .hu-time-arc + .hu-date-actions {
   margin-block-start: var(--space-2);
@@ -56,7 +84,7 @@
   margin-inline-end: auto;
 }
 .hu-arc-heading > svg {
-  color: var(--warning);
+  color: color-mix(in srgb, var(--arc-phase) 60%, var(--text));
   filter: drop-shadow(0 0 6px var(--arc-halo));
 }
 .hu-arc-heading .hu-switch[aria-checked="true"]::before {
@@ -72,7 +100,7 @@
   width: 2px;
   height: 11px;
   border-radius: 2px;
-  background: linear-gradient(var(--tag-1), var(--tag-2));
+  background: linear-gradient(var(--arc-phase), var(--arc-spectrum-dawn));
 }
 .hu-arc-pulse > i:nth-child(odd) {
   height: 7px;
@@ -115,14 +143,15 @@
 .hu-arc-dial {
   position: relative;
   margin: 0 calc(-1 * var(--space-2)) var(--space-2);
+  touch-action: pan-y;
 }
 .hu-arc-horizon {
   display: block;
   inline-size: 100%;
   overflow: visible;
 }
-.hu-arc-orbit {
-  filter: drop-shadow(0 0 2px var(--tag-2));
+.hu-arc-bloom-line {
+  filter: blur(2.5px);
 }
 .hu-arc-sun {
   transform-origin: 0 0;
@@ -175,7 +204,7 @@
   filter: blur(1px);
 }
 .hu-arc-shortcuts button {
-  --light: var(--tag-1);
+  --light: var(--arc-phase);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -191,10 +220,10 @@
   text-align: start;
 }
 .hu-arc-shortcuts button:last-child {
-  --light: var(--tag-4);
+  --light: var(--arc-spectrum-mist);
 }
 .hu-arc-shortcuts button:first-child {
-  --light: var(--tag-2);
+  --light: var(--arc-spectrum-dawn);
 }
 .hu-arc-shortcuts svg {
   box-sizing: content-box;
@@ -236,7 +265,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   :where(:root:not([data-motion="reduced"])) .hu-time-arc {
-    & .hu-arc-sun {
+    &:not([data-dragging]) .hu-arc-sun {
       transition: transform var(--motion-fast) var(--ease-out);
     }
     & .hu-arc-flare,
@@ -247,14 +276,14 @@
     & .hu-arc-shortcuts svg {
       transition: box-shadow var(--motion-peer) ease;
     }
-    & .hu-arc-dial:active .hu-arc-flare {
+    &[data-adjusting] .hu-arc-flare {
       animation: hu-arc-bloom var(--motion-turn) ease-out;
     }
-    &:is(:hover, :focus-within) .hu-arc-shortcuts::before {
-      animation: hu-arc-glide 1.8s ease-in-out 2 alternate;
+    &[data-adjusting] .hu-arc-shortcuts::before {
+      animation: hu-arc-glide var(--motion-turn) ease-out;
     }
-    &:is(:hover, :focus-within) .hu-arc-pulse > i {
-      animation: hu-arc-wave var(--motion-turn) ease-in-out 4;
+    &[data-adjusting] .hu-arc-pulse > i {
+      animation: hu-arc-wave var(--motion-turn) ease-in-out;
     }
     & .hu-arc-pulse > i:nth-child(2n) {
       animation-delay: -150ms;
@@ -280,9 +309,25 @@
   }
 }
 @media (forced-colors: active) {
+  .hu-time-arc[data-phase="night"]::before,
+  .hu-arc-bloom-line,
+  .hu-arc-flare {
+    display: none;
+  }
+  .hu-arc-horizon {
+    color: CanvasText;
+  }
+  .hu-arc-dial:focus-within {
+    outline-color: Highlight;
+  }
   .hu-arc-dial input[type="range"] {
     appearance: auto;
     opacity: 1;
+  }
+  .hu-arc-dial input::-moz-range-thumb {
+    width: revert;
+    height: revert;
+    border: revert;
   }
   .hu-arc-dial input::-webkit-slider-thumb {
     appearance: auto;

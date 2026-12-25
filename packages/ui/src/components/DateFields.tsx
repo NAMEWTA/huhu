@@ -478,12 +478,20 @@ export function DateTimeField({
                 </Calendar>
                 <TimeArc
                   label={labels.time}
+                  interactionSource={JSON.stringify([
+                    props.id,
+                    props.name,
+                    label,
+                    source,
+                    zone,
+                    wall?.toString() ?? null,
+                  ])}
                   value={
                     state.timeValue
                       ? ("day" in state.timeValue ? toTime(state.timeValue) : state.timeValue).toString().slice(0, 5)
                       : null
                   }
-                  disabled={!!disabled || !!readOnly}
+                  disabled={!!disabled || !!readOnly || !zone}
                   onChange={(next) => state.setTimeValue(parseTime(next))}
                 />
               </div>
@@ -603,7 +611,13 @@ export function ClockField({
         open={open && editable}
         onOpenChange={setOpen}
       >
-        <TimeArc label={labels.time} value={value} onChange={onChange} disabled={!editable} />
+        <TimeArc
+          label={labels.time}
+          interactionSource={JSON.stringify([props.id, props.name, label])}
+          value={value}
+          onChange={onChange}
+          disabled={!editable}
+        />
         <div className="hu-date-actions">
           <Button className="hu-btn" data-control-hit-box="" onPress={() => setOpen(false)}>
             完成
