@@ -43,10 +43,20 @@ export function workbenchAccessPreloads(workspaceRoot: string): Plugin {
     },
     transformIndexHtml: {
       order: "post",
-      handler(_html, ctx) {
+      handler(html, ctx) {
         if (!hosts.has(path.resolve(ctx.filename))) return;
         if (!ctx.bundle) throw new Error("Missing renderer bundle for access skin");
-        return accessStylePreloads(ctx.bundle, base);
+        const marker = /<meta\b[^>]*\bname=["']huhu-workbench-styles-end["'][^>]*>/gi;
+        if ((html.match(marker) ?? []).length !== 1) throw new Error("Expected one workbench style anchor");
+        // Vite inserts the native, blocking appearance stylesheet during HTML build.
+        // Returning this tag to the end of <head> places rank 10+ after that real link.
+        return {
+          html: html.replace(marker, ""),
+          tags: [
+            ...accessStylePreloads(ctx.bundle, base),
+            { tag: "meta", attrs: { name: "huhu-workbench-styles-end" }, injectTo: "head" },
+          ],
+        };
       },
     },
   };
