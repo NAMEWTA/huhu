@@ -313,6 +313,43 @@ export function NextBody({
   );
 }
 
+/** These result pages share the existing task scrollport and stable keyboard/focus
+ * retention. A non-Next result does not opt into its successor-chain UI. */
+function TaskResultRows({ tasks, ctx }: { tasks: readonly TaskDto[]; ctx: RowContext }) {
+  const batches = useStableRowGroups(tasks, 2, 2);
+  const selectedIndex = useMemo(
+    () => (ctx.selectedId === null ? -1 : tasks.findIndex((task) => task.id === ctx.selectedId)),
+    [tasks, ctx.selectedId],
+  );
+  return (
+    <VirtualRowGroups
+      batches={batches}
+      selectedIndex={selectedIndex}
+      windowed={tasks.length > 80}
+      scrollSelector=".tasks-scroll"
+      rowSelector=".tasks-row"
+      headingSelector="h2"
+      rowGap={1}
+      estimatedRowHeight={58}
+      groupClassName="tasks-next-row-batch"
+      renderBatch={({ key, start, end }) =>
+        tasks
+          .slice(start, end)
+          .map((task, offset) => (
+            <TaskRow
+              key={task.id}
+              task={task}
+              ctx={ctx}
+              batchKey={key}
+              position={start + offset + 1}
+              setSize={tasks.length}
+            />
+          ))
+      }
+    />
+  );
+}
+
 export function CompletedBody({
   days,
   today,
@@ -343,9 +380,7 @@ export function CompletedBody({
             collapsed={folds.isCollapsed(`done-${day}`)}
             onToggle={() => folds.toggle(`done-${day}`)}
           >
-            {rows.map((task) => (
-              <TaskRow key={task.id} task={task} ctx={ctx} />
-            ))}
+            <TaskResultRows tasks={rows} ctx={ctx} />
           </TaskGroup>
         ))
       )}
@@ -387,9 +422,7 @@ export function SearchBody({
           collapsed={folds.isCollapsed("hits")}
           onToggle={() => folds.toggle("hits")}
         >
-          {results.map((task) => (
-            <TaskRow key={task.id} task={task} ctx={ctx} />
-          ))}
+          <TaskResultRows tasks={results} ctx={ctx} />
         </TaskGroup>
       )}
     </Content>
@@ -451,9 +484,7 @@ export function FolderBody({
           collapsed={folds.isCollapsed(ended, true)}
           onToggle={() => folds.toggle(ended)}
         >
-          {done.map((task) => (
-            <TaskRow key={task.id} task={task} ctx={ctx} />
-          ))}
+          <TaskResultRows tasks={done} ctx={ctx} />
         </TaskGroup>
       ) : null}
       {open.length === 0 && done.length === 0 ? <EmptyNote text={t.folderEmpty} /> : null}
