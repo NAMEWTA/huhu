@@ -141,6 +141,8 @@ export interface GatewayGrantPanelContribution {
   component: ComponentType<{
     policy: ToolAccessSnapshot | undefined;
     writable: boolean;
+    /** Observation is temporarily incomplete, never permission to write. */
+    authorizationPending?: boolean;
     desktop: boolean;
     tokens: readonly { id: string; name: string }[] | null | undefined;
   }>;
