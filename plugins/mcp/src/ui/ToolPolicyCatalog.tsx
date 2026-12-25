@@ -11,9 +11,9 @@ import {
   useCrossfadePaneActive,
 } from "@huhu/ui";
 import { DataTable } from "@huhu/ui/data-table";
-import { Activity, ChevronDown, Filter as FilterIcon, X } from "lucide-react";
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { CapabilityError, catalogReturn, useEngine, useQueryClient, tGateway as g } from "@huhu/workbench";
+import { Activity, ChevronDown, X } from "lucide-react";
+import { useId, useMemo, useRef, useState } from "react";
+import { CapabilityError, useEngine, useQueryClient, tGateway as g } from "@huhu/workbench";
 import {
   canChangeTool,
   toolStatus,
@@ -26,6 +26,8 @@ import {
   type ToolPlan,
   type ToolRow,
 } from "./tool-directory.js";
+import { Filter } from "./CatalogFilter.js";
+import { useBuiltinCatalogQuery } from "./use-public-catalog-route.js";
 
 export type BuiltinToolCatalog = {
   entries: CapabilityCatalogEntry[] | undefined;
@@ -33,9 +35,10 @@ export type BuiltinToolCatalog = {
   policy: ToolAccessSnapshot | undefined;
   restriction: string | undefined;
   onInspect(plugin: string, capability: string): void;
+  initialPublicQuery?: string;
+  onPublicFilter?(capability: string | null): void;
 };
 
-type Choice = { id: string; label: string };
 type Selection = { title: string; plans: ToolPlan[]; applied: number; reverse?: Undo; undo?: true };
 type Undo = { changes: ToolChange[]; builtin?: number; external?: number };
 type Failure = { message: string; refresh: boolean };
@@ -48,70 +51,6 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-function Filter({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: Choice[];
-  value: readonly string[];
-  onChange(value: string[]): void;
-}) {
-  const [draft, setDraft] = useState<string[] | null>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const close = () => setDraft(null);
-  return (
-    <>
-      <Button ref={trigger} icon={FilterIcon} disabled={!options.length} onClick={() => setDraft([...value])}>
-        {label}
-        <ChevronDown size={13} aria-hidden />
-      </Button>
-      <Dialog
-        open={draft !== null}
-        title={`按${label}筛选`}
-        dismissOnBackdrop
-        onClose={close}
-        returnFocusRef={trigger}
-        actions={
-          <>
-            <Button onClick={close}>取消</Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                if (draft) onChange(draft);
-                close();
-              }}
-            >
-              应用
-            </Button>
-          </>
-        }
-      >
-        <fieldset className="hu-tool-filter-options">
-          <legend>{label}</legend>
-          {options.map(({ id, label }) => (
-            <label className="hu-tool-filter-choice" key={id}>
-              <input
-                type="checkbox"
-                checked={draft?.includes(id) ?? false}
-                onChange={(event) => {
-                  const checked = event.currentTarget.checked;
-                  setDraft(
-                    (current) => current && (checked ? [...current, id] : current.filter((entry) => entry !== id)),
-                  );
-                }}
-              />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-      </Dialog>
-    </>
-  );
-}
-
 export function ToolPolicyCatalog({
   entries,
   catalogFailed,
@@ -121,6 +60,8 @@ export function ToolPolicyCatalog({
   sources,
   service,
   onInspect,
+  initialPublicQuery,
+  onPublicFilter,
   sourceFilter,
   onSourceFilter,
   externalFailed,
@@ -137,20 +78,16 @@ export function ToolPolicyCatalog({
   const engine = useEngine();
   const qc = useQueryClient();
   const active = useCrossfadePaneActive();
-  const [query, setQuery] = useState(() => catalogReturn.get(engine) ?? "");
+  const { query, setQuery, restoreFocus, setRestoreFocus } = useBuiltinCatalogQuery(
+    engine,
+    active,
+    entries,
+    initialPublicQuery,
+    onPublicFilter,
+  );
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
   const detailTrigger = useRef<HTMLButtonElement>(null);
-  const [restoreFocus, setRestoreFocus] = useState<string>();
-  useLayoutEffect(() => {
-    // 快速返回时目录可能仍在离场层中。等它恢复交互后再消费返回目标。
-    if (!active) return;
-    const capability = catalogReturn.get(engine);
-    if (!capability) return;
-    catalogReturn.delete(engine);
-    setQuery(capability);
-    setRestoreFocus(capability);
-  }, [active, engine]);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [selection, setSelection] = useState<Set<string>>(() => new Set());
   const [draft, setDraft] = useState<Selection | null>(null);
