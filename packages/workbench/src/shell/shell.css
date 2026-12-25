@@ -2444,8 +2444,6 @@
   }
   .shell-habit-row {
     font-size: var(--fs-list);
-  }
-  .shell-habit-row {
     min-height: 34px;
     padding: 7px 20px;
   }
