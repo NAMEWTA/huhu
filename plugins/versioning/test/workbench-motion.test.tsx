@@ -2,6 +2,7 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { MotionProvider } from "@huhu/ui";
+import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { observedReviewLines } from "../../../packages/ui/test/review-line-spy.js";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -626,6 +627,115 @@ test("切换 Engine 后，旧回执既不能显示也不会在新资料库发起
   expect(refetchGitStatus).not.toHaveBeenCalled();
   expect(readOperation).toHaveBeenCalledOnce();
   expect(call).toHaveBeenCalledTimes(1);
+});
+
+function stagedReadback(remaining: boolean) {
+  const expected = stagedFixture("3".repeat(64));
+  data.set("git.status", {
+    isRepo: true,
+    branch: "main",
+    workbenchRepository: expected,
+    files: remaining
+      ? [{ path: "alpha.md", index: "M", worktree: "M" }]
+      : [{ path: "alpha.md", index: " ", worktree: "M" }],
+  });
+}
+const mountFullStaged = () =>
+  act(async () =>
+    root.render(
+      <MotionProvider preference="full">
+        <VersioningModule section="git/staged" onSection={() => {}} />
+      </MotionProvider>,
+    ),
+  );
+const exitingStagedRows = () => [
+  ...container.querySelectorAll<HTMLElement>('ul[aria-label="暂存区文件"] li[data-collapsing]'),
+];
+test.each(["direct", "recovered"] as const)("取消暂存 %s 只在原回执与真实刷新一致后退出暂存行", async (mode) => {
+  const animations = installFakeAnimate();
+  const exits = () =>
+    animations.filter(
+      ({ target, frames }) =>
+        target.matches('ul[aria-label="暂存区文件"] li') && frames.some((frame) => frame.scale === "1 0"),
+    );
+  try {
+    stagedFixture();
+    if (mode === "direct") call.mockResolvedValueOnce({ ok: true, index: "3".repeat(64) });
+    else {
+      call.mockRejectedValueOnce(new Error("连接中断"));
+      readOperation.mockResolvedValueOnce(receipt("accepted"));
+    }
+    refetchGitStatus.mockRejectedValueOnce(new Error("状态暂不可读"));
+    await mountFullStaged();
+    await clickButton(button("全部取消暂存"));
+    expect(exits()).toHaveLength(0);
+    expect(exitingStagedRows()).toHaveLength(0);
+    if (mode === "recovered") {
+      expect(receiptNotice()).toContain("已受理");
+      stagedReadback(false);
+      await mountFullStaged();
+      expect(exits()).toHaveLength(0);
+      readOperation.mockResolvedValueOnce(completeReceipt());
+      await click("git-unstage-recheck");
+      expect(readOperation).toHaveBeenCalledTimes(2);
+    }
+    expect(receiptNotice()).toContain("刷新状态失败");
+    expect(exits()).toHaveLength(0);
+    const refresh = Promise.withResolvers<void>();
+    refetchGitStatus.mockImplementationOnce(async () => {
+      stagedReadback(false);
+      await refresh.promise;
+    });
+    await click("git-unstage-refresh");
+    await mountFullStaged();
+    expect(exits()).toHaveLength(0);
+    expect(exitingStagedRows()).toHaveLength(0);
+    await act(async () => refresh.resolve());
+    expect(exitingStagedRows()).toHaveLength(1);
+    expect(exitingStagedRows()[0]?.textContent).toContain("alpha.md");
+    expect(exits()).toHaveLength(1);
+    expect(exits()[0]?.target).toBe(exitingStagedRows()[0]);
+    expect(call).toHaveBeenCalledTimes(1);
+    await act(async () => exits()[0]!.finish());
+    expect(exitingStagedRows()).toHaveLength(0);
+    expect(container.querySelectorAll('[data-testid="git-staged"]')).toHaveLength(0);
+  } finally {
+    await render(null);
+    removeFakeAnimate();
+  }
+});
+
+test("刷新仍有原暂存行或离开后迟到回执，均不产生旧行幽灵", async () => {
+  const animations = installFakeAnimate();
+  const exits = () =>
+    animations.filter(
+      ({ target, frames }) =>
+        target.matches('ul[aria-label="暂存区文件"] li') && frames.some((frame) => frame.scale === "1 0"),
+    );
+  try {
+    stagedFixture();
+    call.mockResolvedValueOnce({ ok: true, index: "3".repeat(64) });
+    refetchGitStatus.mockImplementationOnce(async () => stagedReadback(true));
+    await mountFullStaged();
+    await clickButton(button("全部取消暂存"));
+    expect(container.querySelectorAll('[data-testid="git-staged"]')).toHaveLength(1);
+    expect(exits()).toHaveLength(0);
+    const finish = Promise.withResolvers<unknown>();
+    call.mockReturnValueOnce(finish.promise);
+    await clickButton(button("全部取消暂存"));
+    await click("versioning-nav-history");
+    stagedReadback(false);
+    await act(async () => finish.resolve({ ok: true, index: "3".repeat(64) }));
+    expect(exits()).toHaveLength(0);
+    await click("versioning-nav-git");
+    expect(container.querySelectorAll('[data-testid="git-staged"]')).toHaveLength(0);
+    expect(exitingStagedRows()).toHaveLength(0);
+    expect(exits()).toHaveLength(0);
+    expect(call).toHaveBeenCalledTimes(2);
+  } finally {
+    await render(null);
+    removeFakeAnimate();
+  }
 });
 
 test("一次保存远端及认证，认证失败后只重试原远端的认证", async () => {
