@@ -239,10 +239,26 @@ function TasksWorkbench({
   const [taskRequest, setTaskRequest] = useState<{ taskId: string; destination: TaskDestination | undefined } | null>(
     null,
   );
+  // A note return is a one-shot locator, not a retained editor, task DTO or read capability.
+  const noteReturn = useRef<{ id: string; current(): boolean } | null>(null);
+  const activeTaskOrigin = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    activeTaskOrigin.current = paneActive ? selectedId : null;
+    return () => {
+      activeTaskOrigin.current = null;
+    };
+  }, [paneActive, selectedId]);
   useLayoutEffect(() => {
     if (!paneActive) {
       setSelectedId(null);
       setTaskRequest(null);
+      return;
+    }
+    const origin = noteReturn.current;
+    noteReturn.current = null;
+    if (origin?.current()) {
+      setSelectedId(origin.id);
+      setTaskRequest({ taskId: origin.id, destination: undefined });
     }
   }, [paneActive]);
   const [filter, setFilter] = useStoredFilter(engine.vaultId);
@@ -1474,15 +1490,24 @@ function TasksWorkbench({
                   onOpenFolder={openFolder}
                   onOpenRelated={openById}
                   onOpenNotes={(path, stillCurrent) => {
+                    const id = selected.id;
                     const source = captureOpenRequestSource(engine, "notes");
+                    const returnSource = captureOpenRequestSource(engine, "tasks");
+                    const isCurrent = () =>
+                      activeTaskOrigin.current === id && source() && (!stillCurrent || stillCurrent());
                     depart(() => {
-                      if (!source()) return;
+                      if (activeTaskOrigin.current !== id || !source()) return;
                       if (stillCurrent && !stillCurrent()) {
                         setFailure("资源已变化，请重新核对后打开。");
                         return;
                       }
-                      requestOpenPath(path, true);
-                      onNavigate?.("notes");
+                      onNavigate?.("notes", undefined, {
+                        isCurrent,
+                        beforeEnter: () => {
+                          requestOpenPath(path, true);
+                          noteReturn.current = { id, current: returnSource };
+                        },
+                      });
                     });
                   }}
                   onOpenAgent={() => depart(() => onNavigate?.("homecli"))}
