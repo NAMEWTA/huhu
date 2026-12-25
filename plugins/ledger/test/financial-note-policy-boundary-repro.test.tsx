@@ -7,6 +7,7 @@ import { SettingsSchema } from "@huhu/contracts";
 import {
   AppShell,
   bindBrowserVerifier,
+  browserSessionLifetime,
   ContributionRegistry,
   createUiStore,
   EngineClient,
@@ -46,11 +47,12 @@ class Socket {
     this.onclose?.();
   }
 }
-const endpoint: EngineEndpoint = {
+let endpoint: EngineEndpoint;
+const fixtureEndpoint = (): EngineEndpoint => ({
   baseUrl: "http://ordinary-ledger-fixture.test",
   vaultId: "fixture-vault",
   host: { kind: "browser", sessionId: "fixture-user", draftScopeId: "fixture-draft", generation: "1" },
-};
+});
 const book = {
   id: "398f08da-82a3-4926-b5c9-c3516b883be7",
   name: "合成账本",
@@ -95,12 +97,18 @@ let host: HTMLDivElement;
 let engine: EngineClient;
 let ui: ReturnType<typeof createUiStore>;
 let notesActive: boolean;
+let recordMissing: boolean;
+let recordChanged: boolean;
+let ownerDenied: boolean;
+let holdOwnerRead: Promise<void> | undefined;
+let releaseOwnerRead: (() => void) | undefined;
 let writes: string[];
 let reads: Array<{ name: string; input: unknown; epoch: string }>;
 let unbind: () => void;
 
-function response(data: unknown, wrapped = true) {
+function response(data: unknown, wrapped = true, status = 200) {
   return new Response(JSON.stringify(wrapped ? { ok: true, data } : data), {
+    status,
     headers: { "x-huhu-event-epoch": Socket.current?.epoch ?? "fixture-before", "x-huhu-event-seq": "0" },
   });
 }
@@ -109,9 +117,13 @@ const fetchFixture: typeof fetch = async (input, init) => {
   expect(url.origin).toBe(endpoint.baseUrl);
   if (url.pathname.endsWith("/capabilities"))
     return response(
-      ["ledger.books.list", "ledger.records.list", "ledger.references.list", "ledger.references.unlink"].map(
-        (name) => ({ name }),
-      ),
+      [
+        "ledger.books.list",
+        "ledger.records.list",
+        "ledger.records.get",
+        "ledger.references.list",
+        "ledger.references.unlink",
+      ].map((name) => ({ name })),
       false,
     );
   expect(url.pathname).toBe("/api/v1/call");
@@ -141,8 +153,21 @@ const fetchFixture: typeof fetch = async (input, init) => {
     case "ledger.records.list":
       expect(request.input).toMatchObject({ bookId: book.id });
       return response(records);
+    case "ledger.records.get":
+      expect(request.input).toEqual({ bookId: book.id, recordId: owner.id });
+      if (recordMissing)
+        return response({ ok: false, error: { code: "NOT_FOUND", message: "fixture record absent" } }, false, 404);
+      if (recordChanged) return response({ ...records.rows[0], record: { ...record, revision: "new-record-r2" } });
+      return response(records.rows[0]);
     case "ledger.references.list":
       expect(request.input).toEqual({ bookId: book.id, owner });
+      if (ownerDenied)
+        return response(
+          { ok: false, error: { code: "PERMISSION_DENIED", message: "fixture owner unavailable" } },
+          false,
+          403,
+        );
+      if (!notesActive && holdOwnerRead) await holdOwnerRead;
       return response({
         revision: notesActive ? "refs-before" : "refs-after",
         rows: [{ ...reference, status: notesActive ? "available" : "notes-disabled" }],
@@ -180,7 +205,14 @@ beforeEach(() => {
       },
     });
   }
+  endpoint = fixtureEndpoint();
+  Socket.current = new Socket();
   notesActive = true;
+  recordMissing = false;
+  recordChanged = false;
+  ownerDenied = false;
+  holdOwnerRead = undefined;
+  releaseOwnerRead = undefined;
   writes = [];
   reads = [];
   host = document.body.appendChild(document.createElement("div"));
@@ -191,6 +223,7 @@ beforeEach(() => {
   ui.getState().setSection("ledger", "records");
 });
 afterEach(async () => {
+  releaseOwnerRead?.();
   await act(() => root?.unmount());
   root = undefined;
   unbind?.();
@@ -291,6 +324,74 @@ test("真实Web scoped resync重挂账本，当前仍获授权的原流水财务
       financial(),
       "the actual dialog route should be restored only from current authorized owner data",
     ).toBeTruthy();
+    expect(financial()?.textContent).toContain("Notes 已停用");
+  });
+  expect(writes).toEqual([]);
+});
+
+function readAfter(name: string) {
+  return reads.some((r) => r.name === name && r.epoch === "fixture-after");
+}
+
+test.each(["record missing", "record changed", "owner denied"] as const)(
+  "scope refresh with %s keeps the current financial notes route closed",
+  async (mode) => {
+    await openRecordFinancialNotes();
+    const old = financial();
+    notesActive = false;
+    recordMissing = mode === "record missing";
+    recordChanged = mode === "record changed";
+    ownerDenied = mode === "owner denied";
+    await act(() => Socket.current.notesDisabledJournalReset());
+    await settle(() => {
+      expect(old?.isConnected).toBe(false);
+      expect(readAfter(ownerDenied ? "ledger.references.list" : "ledger.records.get")).toBe(true);
+    });
+    for (let i = 0; i < 4; i++) await tick();
+    expect(financial()).toBeUndefined();
+    expect(writes).toEqual([]);
+  },
+);
+
+test.each(["switch page", "browser logout", "new user input"] as const)(
+  "late owner read after %s cannot reopen the old financial notes route",
+  async (mode) => {
+    await openRecordFinancialNotes();
+    holdOwnerRead = new Promise<void>((resolve) => {
+      releaseOwnerRead = resolve;
+    });
+    const old = financial();
+    notesActive = false;
+    await act(() => Socket.current.notesDisabledJournalReset());
+    await settle(() => {
+      expect(old?.isConnected).toBe(false);
+      expect(readAfter("ledger.records.get")).toBe(true);
+      expect(readAfter("ledger.references.list")).toBe(true);
+    });
+    expect(financial()).toBeUndefined();
+    await act(() => {
+      if (mode === "switch page") ui.getState().setSection("ledger", "overview");
+      else if (mode === "browser logout") browserSessionLifetime(endpoint)?.abort();
+      else document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    await act(() => releaseOwnerRead?.());
+    for (let i = 0; i < 4; i++) await tick();
+    expect(financial()).toBeUndefined();
+    expect(writes).toEqual([]);
+  },
+);
+
+test("the ordinary remounted dialog reads the current authorized record and relation without an extra user action", async () => {
+  await openRecordFinancialNotes();
+  const previous = financial();
+  notesActive = false;
+  await act(() => Socket.current.notesDisabledJournalReset());
+  await settle(() => {
+    expect(previous?.isConnected).toBe(false);
+    expect(readAfter("ledger.records.get")).toBe(true);
+    expect(readAfter("ledger.references.list")).toBe(true);
+    expect(financial()).toBeTruthy();
+    expect(financial()).not.toBe(previous);
     expect(financial()?.textContent).toContain("Notes 已停用");
   });
   expect(writes).toEqual([]);
