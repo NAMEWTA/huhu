@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { EngineProvider } from "@huhu/workbench";
+import { EngineProvider, browserSessionLifetime } from "@huhu/workbench";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { URL as FileURL } from "node:url";
@@ -36,7 +36,10 @@ type Call = { capability: string; input: Record<string, unknown> };
 let root: ReturnType<typeof createRoot>;
 let container: HTMLDivElement;
 let calls: Call[];
-let handlers: Record<string, (input: Record<string, unknown>) => Response | Promise<Response>>;
+let handlers: Record<
+  string,
+  (input: Record<string, unknown>, signal?: AbortSignal | null) => Response | Promise<Response>
+>;
 const opened = vi.fn();
 let serial = 0;
 let vault = "";
@@ -65,7 +68,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
     const { capability, input } = JSON.parse(String(init.body)) as Call;
     calls.push({ capability, input });
-    return Promise.resolve((handlers[capability] ?? (() => ok(null)))(input));
+    return Promise.resolve((handlers[capability] ?? (() => ok(null)))(input, init.signal));
   });
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
@@ -425,4 +428,72 @@ it("B10 keeps the original supported desktop archive opening action but Web only
   expect(container.querySelector('[data-testid="file-unknown"]')?.contains(buttons[0]!)).toBe(true);
   expect(openVaultFile).toHaveBeenCalledTimes(1);
   expect(reads()).toEqual([]);
+});
+
+it("B10 abandons only the old unindexed metadata request when switching files within the same live session", async () => {
+  const endpoint = {
+    baseUrl: "http://viewer-routing.test",
+    vaultId: vault,
+    host: {
+      kind: "browser" as const,
+      sessionId: "test-session",
+      draftScopeId: "test-draft-scope",
+      generation: "test-generation",
+    },
+  };
+  const render = (path: string) =>
+    act(() =>
+      root.render(
+        <EngineProvider endpoint={endpoint}>
+          <UnindexedFileViewer path={path} ownsCommands />
+        </EngineProvider>,
+      ),
+    );
+  const old = Promise.withResolvers<Response>();
+  const next = Promise.withResolvers<Response>();
+  let oldSignal: AbortSignal | null | undefined;
+  let nextSignal: AbortSignal | null | undefined;
+  const aborted = vi.fn();
+  handlers["vault.list"] = (input, signal) => {
+    if (input.dir === "old") {
+      oldSignal = signal;
+      signal?.addEventListener(
+        "abort",
+        () => {
+          aborted();
+          old.reject(signal.reason);
+        },
+        { once: true },
+      );
+      return old.promise;
+    }
+    nextSignal = signal;
+    return next.promise;
+  };
+  handlers["vault.readBinary"] = () => ok({ base64: "NEXT" });
+  try {
+    await render("old/a.png");
+    await waitFor(() => expect(oldSignal?.aborted).toBe(false));
+    const lifetime = browserSessionLifetime(endpoint)!.signal;
+    expect(lifetime.aborted).toBe(false);
+    await render("new/b.png");
+    await waitFor(() => expect(nextSignal?.aborted).toBe(false));
+    expect(browserSessionLifetime(endpoint)?.signal).toBe(lifetime);
+    expect(lifetime.aborted).toBe(false);
+    expect(oldSignal?.aborted).toBe(true);
+    expect(aborted).toHaveBeenCalledOnce();
+    expect(reads()).toEqual([]);
+    await act(() => next.resolve(ok({ entries: [{ name: "b.png", path: "new/b.png", kind: "file", size: 10, mtimeMs: 5 }] })));
+    await waitFor(() =>
+      expect(container.querySelector('[data-testid="file-image"]')?.getAttribute("src")).toBe(
+        "data:image/png;base64,NEXT",
+      ),
+    );
+    expect(nextSignal?.aborted).toBe(false);
+    expect(container.querySelector('[data-testid="file-lookup-error"]')).toBeNull();
+    expect(reads()).toEqual(["new/b.png"]);
+  } finally {
+    old.resolve(ok({ entries: [] }));
+    next.resolve(ok({ entries: [] }));
+  }
 });

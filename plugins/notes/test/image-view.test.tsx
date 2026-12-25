@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { EngineProvider, requestOpenPath, takeOpenRequest } from "@huhu/workbench";
+import { EngineProvider, browserSessionLifetime, requestOpenPath, takeOpenRequest } from "@huhu/workbench";
 import { MotionProvider } from "@huhu/ui";
 import { announceImageArrival, awaitImageArrival, imageArrivalKey } from "@huhu/ui/image-transition";
 import { createRequire } from "node:module";
@@ -32,7 +32,7 @@ const entry = (name: string, size = 100, extra: Record<string, unknown> = {}) =>
 });
 
 type Call = { capability: string; input: Record<string, unknown> };
-type Handler = (input: Record<string, unknown>) => Response | Promise<Response>;
+type Handler = (input: Record<string, unknown>, signal?: AbortSignal | null) => Response | Promise<Response>;
 
 let root: ReturnType<typeof createRoot>;
 let container: HTMLDivElement;
@@ -83,7 +83,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
     const { capability, input } = JSON.parse(String(init.body)) as Call;
     calls.push({ capability, input });
-    return Promise.resolve((handlers[capability] ?? (() => ok(null)))(input));
+    return Promise.resolve((handlers[capability] ?? (() => ok(null)))(input, init.signal));
   });
   container = document.createElement("div");
   document.body.append(container);
@@ -1014,6 +1014,111 @@ it.each(["dismiss", "catalog", "retired", "replaced"] as const)(
     } finally {
       successor.remove();
       fixture.module.remove();
+    }
+  },
+);
+
+it("B10 replacing the same-Vault image aborts its pending binary read without cancelling the new image", async () => {
+  const old = Promise.withResolvers<Response>();
+  const next = Promise.withResolvers<Response>();
+  let oldSignal: AbortSignal | null | undefined;
+  let nextSignal: AbortSignal | null | undefined;
+  const aborted = vi.fn();
+  handlers["vault.readBinary"] = (input, signal) => {
+    if (input.path === "shots/a.png") {
+      oldSignal = signal;
+      signal?.addEventListener(
+        "abort",
+        () => {
+          aborted();
+          old.reject(signal.reason);
+        },
+        { once: true },
+      );
+      return old.promise;
+    }
+    nextSignal = signal;
+    return next.promise;
+  };
+  try {
+    await show(view("shots/a.png"));
+    await waitFor(() => expect(oldSignal?.aborted).toBe(false));
+    const lifetime = browserSessionLifetime(fixtureEndpoint(vaultName))!.signal;
+    await show(view("shots/b.png"));
+    await waitFor(() => expect(nextSignal?.aborted).toBe(false));
+    expect(lifetime.aborted).toBe(false);
+    expect(browserSessionLifetime(fixtureEndpoint(vaultName))?.signal).toBe(lifetime);
+    expect(oldSignal?.aborted).toBe(true);
+    expect(aborted).toHaveBeenCalledOnce();
+    await act(() => next.resolve(ok({ base64: "NEWW" })));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("NEWW")));
+    expect(nextSignal?.aborted).toBe(false);
+    expect(recallImage(vaultName, "shots/a.png", 100, 7)).toBeUndefined();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(readsOf()).toEqual(["shots/a.png", "shots/b.png"]);
+  } finally {
+    old.resolve(ok({ base64: "LATE" }));
+    next.resolve(ok({ base64: "NEWW" }));
+  }
+});
+
+it.each(["listing", "thumbnail"] as const)(
+  "B10 leaving the image catalog aborts its pending %s without reading further pages or thumbnails",
+  async (phase) => {
+    const pending = Promise.withResolvers<Response>();
+    let pendingSignal: AbortSignal | null | undefined;
+    let nextSignal: AbortSignal | null | undefined;
+    const aborted = vi.fn();
+    function waitForOld(signal?: AbortSignal | null) {
+      pendingSignal = signal;
+      signal?.addEventListener(
+        "abort",
+        () => {
+          aborted();
+          pending.reject(signal.reason);
+        },
+        { once: true },
+      );
+      return pending.promise;
+    }
+    handlers["vault.list"] = (input, signal) => {
+      if (phase === "listing") {
+        if (input.cursor === "page-2") return waitForOld(signal);
+        return ok({ entries: [entry("a.png")], nextCursor: "page-2" });
+      }
+      return ok({ entries: [entry("a.png"), entry("b.png")] });
+    };
+    handlers["vault.readBinary"] = (input, signal) => {
+      if (input.path === "next/c.png") {
+        nextSignal = signal;
+        return ok({ base64: "NEWW" });
+      }
+      // The first read is the real detail, the second would be its first catalog tile.
+      if (phase === "thumbnail" && readsOf().length === 2) return waitForOld(signal);
+      return ok({ base64: "DETAIL" });
+    };
+    try {
+      await show(view());
+      await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("DETAIL")));
+      const lifetime = browserSessionLifetime(fixtureEndpoint(vaultName))!.signal;
+      await act(async () => button("返回图片目录").click());
+      await waitFor(() => expect(pendingSignal?.aborted).toBe(false));
+      const listings = calls.filter((call) => call.capability === "vault.list").map((call) => call.input.cursor);
+      expect(listings).toEqual(phase === "listing" ? [undefined, "page-2"] : [undefined]);
+      await show(view("next/c.png"));
+      await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("NEWW")));
+      expect(lifetime.aborted).toBe(false);
+      expect(pendingSignal?.aborted).toBe(true);
+      expect(aborted).toHaveBeenCalledOnce();
+      expect(nextSignal?.aborted).toBe(false);
+      expect(calls.filter((call) => call.capability === "vault.list").map((call) => call.input.cursor)).toEqual(listings);
+      expect(readsOf()).toEqual(
+        phase === "listing" ? ["shots/a.png", "next/c.png"] : ["shots/a.png", "shots/a.png", "next/c.png"],
+      );
+      expect(container.querySelector('[data-testid="image-catalog"]')).toBeNull();
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+    } finally {
+      pending.resolve(ok(phase === "listing" ? { entries: [entry("b.png")], nextCursor: "page-3" } : { base64: "LATE" }));
     }
   },
 );
