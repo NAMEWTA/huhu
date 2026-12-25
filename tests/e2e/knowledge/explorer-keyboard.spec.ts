@@ -485,9 +485,12 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
     await reach(last, 310);
     await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
     await expect.poll(() => tree.locator('[data-item-path^="B09-选-"]').count()).toBeLessThan(syntheticCount);
-    await expect(child).toHaveCount(0); // actual virtual-window loss, not loss of logical selection
+    // The pinned tree keeps exactly its focused item parked outside the virtual flow.
+    // Parked focus is not a mounted result in the new scroll window.
+    await expect(child.and(tree.locator(':not([data-item-parked="true"][data-item-focused="true"])'))).toHaveCount(0);
     await last.click({ modifiers: ["ControlOrMeta"] });
     await expect(last).toHaveAttribute("data-item-selected", "true");
+    await expect(child).toHaveCount(0); // after focus handoff even the parked physical row is gone
     const middle = treeItem(page, nameAt(82));
     await reach(middle, -280);
     await middle.click({ modifiers: ["ControlOrMeta"] });
