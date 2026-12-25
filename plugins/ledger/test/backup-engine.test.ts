@@ -235,6 +235,20 @@ test("L9 full Vault selection excludes journals and can omit ledger attachment b
   const archive = path.join(directory, "vault.zip");
   await withLedgerSnapshot(source.engine.vault.files, () => {
     const selection = ledgerPackageSelection(source.engine.vault.files, false);
+    const body = bookPath(source.book.id);
+    const attachment = attachmentPath(source.book.id, source.file.id);
+    expect(selection.paths).toContain(".huhu/ledger/books.json");
+    expect(selection.paths).toContain(body);
+    expect(selection.paths).not.toContain(attachment);
+    expect(selection.attachmentPaths).toContain(attachment);
+    expect(selection.computedFiles.has(body)).toBe(true);
+    const full = ledgerPackageSelection(source.engine.vault.files, true);
+    expect(full.paths).toContain(attachment);
+    expect(full.attachmentPaths).toContain(attachment);
+    expect(full.computedFiles.has(body)).toBe(false);
+    expect(selection.revision).toMatch(/^[0-9a-f]{64}$/u);
+    expect(full.revision).toMatch(/^[0-9a-f]{64}$/u);
+    expect(full.revision).not.toBe(selection.revision);
     return exportPackage(source.engine.vault.root, archive, {
       includeAttachments: false,
       computedFiles: selection.computedFiles,
