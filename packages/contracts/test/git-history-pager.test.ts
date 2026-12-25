@@ -6,7 +6,12 @@ test("普通翻页只读当前图谱的游标，切回原图谱仍能继续，�
   const pager = new GitHistoryPager({ now: () => time, ttlMs: 20 });
   const original = pager.issue("first graph", 3, "third");
   const other = pager.issue("second graph", 4, "fourth");
-  expect(pager.read(original, "first graph")).toEqual({ snapshot: "first graph", offset: 3, anchor: "third", expiresAt: 1020 });
+  expect(pager.read(original, "first graph")).toEqual({
+    snapshot: "first graph",
+    offset: 3,
+    anchor: "third",
+    expiresAt: 1020,
+  });
   expect(() => pager.read(original, "second graph")).toThrow("请刷新");
   expect(pager.read(other, "second graph").anchor).toBe("fourth");
   time = 1019;

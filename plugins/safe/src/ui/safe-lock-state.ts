@@ -47,7 +47,10 @@ export function sameSession(a: Session, b: Session) {
   return a.instanceId === b.instanceId && a.generation === b.generation;
 }
 
-export function confirmedBasis(status: SafeStatus | undefined, session: Session | undefined = status): FormBasis | undefined {
+export function confirmedBasis(
+  status: SafeStatus | undefined,
+  session: Session | undefined = status,
+): FormBasis | undefined {
   if (!status || !session || status.corrupt || typeof status.initialized !== "boolean" || !sameSession(status, session))
     return;
   return { instanceId: status.instanceId, generation: status.generation, initialized: status.initialized };
