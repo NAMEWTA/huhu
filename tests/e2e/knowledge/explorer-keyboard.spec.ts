@@ -709,3 +709,62 @@ test("B09 Web 无可信宿主根仅展示与复制真实相对路径，不调用
     await close();
   }
 });
+
+test("B06 根技能目录与普通文本可复制实际授权父子选区，移走一项拒绝整批", async () => {
+  const { app, page, vault, close } = await openApp();
+  const folder = ".agents/B06-personal";
+  const file = folder + "/B06-SKILL.md";
+  try {
+    mkdirSync(path.join(vault, folder), { recursive: true });
+    writeFileSync(path.join(vault, file), "合成技能原文");
+    await app.evaluate(({ clipboard }) => {
+      const fixture = { writes: [] as string[] };
+      (clipboard as typeof clipboard & { b06Fixture: typeof fixture }).b06Fixture = fixture;
+      clipboard.writeText = (text: string) => {
+        fixture.writes.push(text);
+      };
+    });
+    await stubRendererCopy(page);
+    const read = async () => {
+      const native = await app.evaluate(
+        ({ clipboard }) => (clipboard as typeof clipboard & { b06Fixture: { writes: string[] } }).b06Fixture.writes,
+      );
+      const renderer = await page.evaluate(
+        () => (window as unknown as { b09Copy: { writes: string[] } }).b09Copy.writes,
+      );
+      return [...native, ...renderer];
+    };
+    await openTree(page);
+    await treeSettled(page);
+    const row = (relative: string) => page.getByTestId("notes-resource-tree").locator(`[data-item-path="${relative}"]`);
+    await row(".agents/").click();
+    const parent = row(folder + "/");
+    await parent.click();
+    const child = row(file);
+    await expect(parent).toHaveAttribute("data-item-selected", "true");
+    await child.click({ modifiers: ["ControlOrMeta"] });
+    await expect(parent).toHaveAttribute("data-item-selected", "true");
+    await expect(child).toHaveAttribute("data-item-selected", "true");
+    const relative = [folder, file].join("\n");
+    const absolute = [folder, file].map((p) => path.join(realpathSync(vault), ...p.split("/"))).join("\n");
+    await copyTreePath(page, child, "相对路径", true);
+    await expect.poll(read).toEqual([relative]);
+    await expect(page.getByText("已复制 2 项相对路径", { exact: true })).toBeVisible();
+    await copyTreePath(page, child, "完整路径");
+    await expect.poll(read).toEqual([relative, absolute]);
+    await child.click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: /重命名：受保护的资源/ })).toBeDisabled();
+    const copy = page.getByRole("menuitem", { name: "复制路径", exact: true });
+    await copy.focus();
+    await copy.press("ArrowRight");
+    const choice = page.getByRole("menuitem", { name: "相对路径", exact: true });
+    await expect(choice).toBeVisible();
+    renameSync(path.join(vault, file), path.join(vault, folder, "已移走.md"));
+    await choice.press("Enter");
+    await expect(page.getByText("路径未复制，请确认选区及剪贴板权限后重试。", { exact: true })).toBeVisible();
+    expect(await read()).toEqual([relative, absolute]);
+    expect(readFileSync(path.join(vault, folder, "已移走.md"), "utf8")).toBe("合成技能原文");
+  } finally {
+    await close();
+  }
+});
