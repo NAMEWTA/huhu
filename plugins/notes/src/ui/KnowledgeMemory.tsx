@@ -23,7 +23,8 @@ import { DataTable, type DataTableColumn } from "@huhu/ui/data-table";
 import { MasterDetailPane, type MasterDetailLayout } from "@huhu/ui/master-detail";
 import { useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
 import { Brain, Check, Clock3, Cpu, Database, Filter, Layers, MoreHorizontal, Plus, Search, Zap } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useMemoryFilter } from "./use-memory-filter.js";
 import { ForgottenMemory, TimeQueryField } from "./KnowledgeLifecycle.js";
 import { KnowledgeSkillsPanel } from "./KnowledgeSkills.js";
 import { KnowledgeCore, KnowledgeSearch } from "./KnowledgeSearch.js";
@@ -132,9 +133,19 @@ export function KnowledgeMemoryPanel({
 }) {
   const engine = useEngine();
   const id = useId();
-  const [page, setPage] = useState<MemoryPage>(searchRequest ? "search" : "list");
-  const [visited, setVisited] = useState<ReadonlySet<MemoryPage>>(() => new Set([page]));
-  if (!visited.has(page)) setVisited(new Set([...visited, page]));
+  const [{ page, visited }, setNavigation] = useState<{ page: MemoryPage; visited: ReadonlySet<MemoryPage> }>(() => {
+    const initial = searchRequest ? "search" : "list";
+    return { page: initial, visited: new Set([initial]) };
+  });
+  const setPage = useCallback(
+    (next: MemoryPage) =>
+      setNavigation((current) =>
+        current.page === next
+          ? current
+          : { page: next, visited: current.visited.has(next) ? current.visited : new Set([...current.visited, next]) },
+      ),
+    [],
+  );
   const [more, setMore] = useState(false);
   const [moreAnchor, setMoreAnchor] = useState<HTMLButtonElement | null>(null);
   const [showForgotten, setShowForgotten] = useState(false);
@@ -165,14 +176,14 @@ export function KnowledgeMemoryPanel({
       select(undefined);
       setPage("search");
     }
-  }, [searchRequest, select]);
+  }, [searchRequest, select, setPage]);
   const [kind, setKind] = useState("");
   const [machine, setMachine] = useState("");
   const [provider, setProvider] = useState("");
-  const queryPage = page === "review" ? "review" : "list";
-  const [queries, setQueries] = useState({ list: "", review: "" });
-  const query = queries[queryPage];
-  const setQuery = (value: string) => setQueries((current) => ({ ...current, [queryPage]: value }));
+  const canReview = reviewGranted && writable && engine.endpoint.host.kind === "desktop";
+  const reviewing = canReview && page === "review";
+  const activeQuery = page === "list" && !showForgotten ? "list" : reviewing ? "review" : null;
+  const { query, setQuery, term, pending } = useMemoryFilter(activeQuery);
   const [state, setState] = useState("");
   const [layer, setLayer] = useState("");
   const [scopeInput, setScope] = useState<ScopeFields>(emptyScope);
@@ -186,8 +197,6 @@ export function KnowledgeMemoryPanel({
   const [cursor, setCursor] = useState<string>();
   const listRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<MasterDetailLayout>("split");
-  const canReview = reviewGranted && writable && engine.endpoint.host.kind === "desktop";
-  const reviewing = canReview && page === "review";
   const changeCursor = (next?: string) => {
     setCursor(next);
     select(undefined);
@@ -207,7 +216,7 @@ export function KnowledgeMemoryPanel({
     setCursor(undefined);
     setBatch(undefined);
     select(undefined);
-  }, [page, canReview, select]);
+  }, [page, canReview, select, setPage]);
   const [reviewSources, setReviewSources] = useState<readonly Source[]>([]);
   const [sourceError, setSourceError] = useState(false);
   const [sourceRequest, retrySources] = useState(0);
@@ -260,7 +269,7 @@ export function KnowledgeMemoryPanel({
   );
   const input = {
     ...(reviewing ? reviewQuery : { view: "memory", limit: 20 }),
-    query: query.trim() || "*",
+    query: term,
     ...(!reviewing && {
       ...(Object.keys(scope).length > 0 && { scope }),
       ...(validAt && { validAt }),
@@ -269,9 +278,14 @@ export function KnowledgeMemoryPanel({
     ...(cursor && { cursor }),
   };
   const results = useCapability<Result>("knowledge.search", input, {
-    enabled: (page === "list" && !showForgotten) || reviewing,
+    enabled: !!activeQuery && !pending,
   });
-  const rows = results.error || results.isFetching ? [] : (results.data?.hits ?? []);
+  // A disabled observer may retain the prior query's data and next cursor.
+  // Hide both until this active page/input has actually settled.
+  const currentData = activeQuery && !pending ? results.data : undefined;
+  const currentError = activeQuery && !pending ? results.error : null;
+  const busy = pending || results.isFetching;
+  const rows = currentError || busy ? [] : (currentData?.hits ?? []);
   const shown = rows.filter((row) => {
     if (row.corpus !== "memory" || (kind && row.memoryType !== kind)) return false;
     if (reviewing) {
@@ -291,7 +305,7 @@ export function KnowledgeMemoryPanel({
     return !layer || coreIds.has(row.id) === (layer === "core");
   });
   const checked = shown.filter(({ ref }) => reviewSelection.has(ref));
-  const canLoad = !results.error && (results.isFetching || Boolean(shown.length));
+  const canLoad = !currentError && (busy || Boolean(shown.length));
   const clear = () => {
     setQuery("");
     setKind("");
@@ -577,7 +591,7 @@ export function KnowledgeMemoryPanel({
                                     来源未全部读出，按机器和服务商筛选时可能遗漏候选。
                                   </Banner>
                                 )}
-                                {results.error && <Banner tone="danger">{message(results.error)}</Banner>}
+                                {currentError && <Banner tone="danger">{message(currentError)}</Banner>}
                                 {canLoad ? (
                                   <DataTable
                                     label={reviewing ? "待审核记忆" : "记忆列表"}
@@ -604,19 +618,19 @@ export function KnowledgeMemoryPanel({
                                           ),
                                         },
                                       })}
-                                    loading={results.isFetching}
+                                    loading={busy}
                                   />
                                 ) : (
-                                  !results.error && (
+                                  !currentError && (
                                     <div className="notes-kn-empty">
                                       <EmptyState
                                         icon={Brain}
                                         title={
-                                          results.data?.nextCursor
+                                          currentData?.nextCursor
                                             ? "本页没有匹配项，请查看下一页"
                                             : cursor
                                               ? "本页没有匹配项"
-                                              : reviewing && results.data?.budget.budgetExceeded
+                                              : reviewing && currentData?.budget.budgetExceeded
                                                 ? "待审核记忆超出本次读取上限"
                                                 : reviewing
                                                   ? "没有待审核记忆"
@@ -639,16 +653,16 @@ export function KnowledgeMemoryPanel({
                                     </div>
                                   )
                                 )}
-                                {!results.error && results.data?.budget.budgetExceeded && (
+                                {!currentError && currentData?.budget.budgetExceeded && (
                                   <p className="notes-kn-meta" role="status">
                                     已达到默认读取上限，请缩小搜索范围。
                                   </p>
                                 )}
-                                {(results.data?.nextCursor || cursor) && (
+                                {(currentData?.nextCursor || cursor) && (
                                   <div className="notes-kn-toolbar">
                                     {cursor && <Button onClick={() => changeCursor()}>返回第一页</Button>}
-                                    {!results.error && results.data?.nextCursor && (
-                                      <Button onClick={() => changeCursor(results.data?.nextCursor)}>下一页</Button>
+                                    {!currentError && currentData?.nextCursor && (
+                                      <Button onClick={() => changeCursor(currentData?.nextCursor)}>下一页</Button>
                                     )}
                                   </div>
                                 )}
