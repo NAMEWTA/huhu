@@ -22,9 +22,26 @@ import { CREATION_STAGE_PREFIX, normalizeRelPath } from "./paths.js";
 import { renameNoReplace } from "./rename.js";
 import { directoryIdentity, type OperationScope, publicationIdentity, VaultFiles, versionOf } from "./write.js";
 
+/** Narrow, engine-owned publication of a new directory whose only initial
+ * member is the preceding transaction-created SKILL.md. Never used for
+ * ordinary directory moves. Identities are captured from the exclusive local
+ * staging directory and both real parents, then durably recorded. */
+interface OwnedFreshDirectory {
+  directoryIdentity: string;
+  sourceParentIdentity: string;
+  targetParentIdentity: string;
+}
+
 export type OpStep = { entityId?: string } & (
   | { action: "write"; path: string; bytes: Uint8Array; expectedVersion?: string | null }
-  | { action: "rename"; from: string; path: string; caseOnly?: true; expectedVersion?: string }
+  | {
+      action: "rename";
+      from: string;
+      path: string;
+      caseOnly?: true;
+      expectedVersion?: string;
+      ownedFreshDirectory?: OwnedFreshDirectory;
+    }
   | { action: "delete"; path: string; expectedVersion?: string }
 );
 
@@ -41,6 +58,7 @@ interface StepRecord {
   renameStageDirectoryIdentity?: string;
   renameParentIdentity?: string;
   renameIdentity?: string | null;
+  ownedFreshDirectory?: OwnedFreshDirectory & { initialSize: number };
   beforeVersion: string | null;
   afterVersion: string | null;
   done: boolean;
@@ -60,6 +78,7 @@ interface OperationHooks {
   beforeCommit?: () => void;
   afterPrepare?: () => void;
   beforePublish?: (index: number) => void;
+  beforeOwnedDirectoryPublish?: (index: number) => void;
   beforeFinalize?: () => void;
   afterPublish?: (index: number) => void;
   afterStep?: (index: number) => void;
@@ -335,6 +354,104 @@ export class OperationLog {
     return !!info?.isFile() && info.nlink === 1n && matchesNewIdentity(step, publicationIdentity(info));
   }
 
+  private freshChild(op: OpRecord, step: StepRecord): StepRecord {
+    const owned = step.ownedFreshDirectory;
+    const child = op.steps[0];
+    requireEvidence(
+      owned &&
+        op.steps.length === 3 &&
+        op.steps[1]?.path === step.path &&
+        op.steps[1]?.from === step.from &&
+        step.action === "rename" &&
+        step.from &&
+        child?.action === "write" &&
+        child.path === step.from + "/SKILL.md" &&
+        child.beforeVersion === null &&
+        child.afterVersion !== null &&
+        child.done &&
+        !child.undone &&
+        child.creationStageIdentity &&
+        child.stageParentIdentity === owned.directoryIdentity,
+      "个人技能暂存目录来源不完整",
+    );
+    return child;
+  }
+
+  private checkFreshContents(op: OpRecord, step: StepRecord, directory: string): void {
+    const child = this.freshChild(op, step);
+    const owned = step.ownedFreshDirectory!;
+    requireEvidence(directoryIdentity(directory) === owned.directoryIdentity, "个人技能目录身份已改变");
+    const entries = readdirSync(directory);
+    requireEvidence(entries.length === 1 && entries[0] === "SKILL.md", "个人技能目录含有未登记内容");
+    const file = path.join(directory, "SKILL.md");
+    const stat = lstatSync(file, { bigint: true });
+    requireEvidence(
+      stat.isFile() &&
+        stat.nlink === 1n &&
+        Number(stat.size) === owned.initialSize &&
+        matchesNewIdentity(child, publicationIdentity(stat)) &&
+        versionOf(readFileSync(file)) === child.afterVersion,
+      "个人技能原始文件已改变",
+    );
+  }
+
+  private checkFreshPublished(op: OpRecord): void {
+    const step = op.steps[1];
+    const owned = step?.ownedFreshDirectory;
+    if (!step || !owned) return;
+    const destination = this.entryPath(step.path);
+    requireEvidence(
+      directoryIdentity(path.dirname(destination)) === owned.targetParentIdentity,
+      "个人技能目标父目录已改变",
+    );
+    this.checkFreshContents(op, step, destination);
+  }
+
+  /** An immutable initial-directory proof is retained across later ordinary
+   * versioned text writes. Only its initial child may use that initial proof;
+   * additional user files never become owned by this operation. Historical
+   * proof alone is sufficient only for the local draft record, not a write. */
+  ownsCommittedFreshDirectory(
+    opId: string,
+    kind: string,
+    from: string,
+    to: string,
+    options: { currentDirectory: boolean; originalChild: boolean },
+  ): boolean {
+    try {
+      const op = this.load(opId);
+      const step = op?.steps[1];
+      const owned = step?.ownedFreshDirectory;
+      if (
+        op?.state !== "committed" ||
+        op.opId !== opId ||
+        !op.retainCommitProof ||
+        op.kind !== kind ||
+        !step ||
+        !owned ||
+        !step.done ||
+        step.undone ||
+        step.from !== from ||
+        step.path !== to ||
+        step.renameIdentity !== owned.directoryIdentity
+      )
+        return false;
+      const child = this.freshChild(op, step);
+      if (!options.currentDirectory) return !options.originalChild;
+      const directory = this.entryPath(to);
+      if (
+        directoryIdentity(directory) !== owned.directoryIdentity ||
+        directoryIdentity(path.dirname(directory)) !== owned.targetParentIdentity
+      )
+        return false;
+      if (!options.originalChild) return true;
+      const info = lstatSync(path.join(directory, "SKILL.md"), { bigint: true, throwIfNoEntry: false });
+      return !!info?.isFile() && info.nlink === 1n && matchesNewIdentity(child, publicationIdentity(info));
+    } catch {
+      return false;
+    }
+  }
+
   private inspect<T>(op: OpRecord, run: (journal: Journal) => T): T {
     const file = this.logPath(op.opId);
     return this.files.synchronousOperation(
@@ -413,7 +530,31 @@ export class OperationLog {
       }
       return target;
     };
-    const records: StepRecord[] = steps.map((s) => {
+    const records: StepRecord[] = steps.map((s, index) => {
+      if (s.action === "rename" && s.ownedFreshDirectory) {
+        const child = steps[0];
+        const pointer = steps[2];
+        if (
+          index !== 1 ||
+          steps.length !== 3 ||
+          s.caseOnly ||
+          child?.action !== "write" ||
+          child.expectedVersion !== null ||
+          child.bytes.byteLength > 4 * 1024 * 1024 ||
+          child.path !== s.from + "/SKILL.md" ||
+          pointer?.action !== "write" ||
+          pointer.expectedVersion !== null ||
+          atOrBelow(pointer.path, s.from) ||
+          atOrBelow(pointer.path, s.path) ||
+          !s.from.startsWith(".huhu/local/") ||
+          !path.posix.basename(s.from).startsWith("fresh-") ||
+          !hooks.retainCommitProof ||
+          !hooks.exclusiveCreateMove ||
+          !hooks.beforeOwnedDirectoryPublish
+        )
+          throw errors.invalidInput("个人技能目录必须使用限定的完整发布事务");
+      }
+
       const target = s.action === "rename" ? s.from : s.path;
       const initial = originalPath(target);
       const before = versions.has(target)
@@ -447,6 +588,13 @@ export class OperationLog {
         path: s.path,
         ...(s.entityId !== undefined && { entityId: s.entityId }),
         ...(s.action === "rename" ? { from: s.from, renameIdentity: null } : {}),
+        ...(s.action === "rename" &&
+          s.ownedFreshDirectory && {
+            ownedFreshDirectory: {
+              ...s.ownedFreshDirectory,
+              initialSize: (steps[0] as Extract<OpStep, { action: "write" }>).bytes.byteLength,
+            },
+          }),
         ...(s.action === "write"
           ? { creationStage: path.posix.join(parent, `${CREATION_STAGE_PREFIX}${randomUUID()}`) }
           : {}),
@@ -550,12 +698,14 @@ export class OperationLog {
             this.retain(j, i, target);
             this.changeExisting(j, j.record.steps[i]!, target);
           }
-        } else this.rename(j, i, s.from);
+        } else this.rename(j, i, s.from, hooks.beforeOwnedDirectoryPublish);
         j.hook(hooks.afterPublish && (() => hooks.afterPublish?.(i)));
         j.step(i, { done: true, ...(j.record.steps[i]!.phase === "accepted" && { phase: "confirmed" }) });
         j.hook(hooks.afterStep && (() => hooks.afterStep?.(i)));
       }
+      this.checkFreshPublished(j.record);
       j.hook(hooks.beforeFinalize);
+      this.checkFreshPublished(j.record);
       j.save((next) => {
         next.state = "committed";
       });
@@ -645,7 +795,7 @@ export class OperationLog {
     return directory;
   }
 
-  private rename(j: Journal, i: number, from: string) {
+  private rename(j: Journal, i: number, from: string, beforeOwnedDirectoryPublish?: (index: number) => void) {
     const step = j.record.steps[i]!;
     const parent = path.dirname(this.files.abs(step.path));
     j.check();
@@ -653,6 +803,14 @@ export class OperationLog {
     j.check();
     const source = this.entryPath(from);
     const renameIdentity = evidence(source);
+    if (step.ownedFreshDirectory) {
+      this.checkFreshContents(j.record, step, source);
+      requireEvidence(
+        directoryIdentity(path.dirname(source)) === step.ownedFreshDirectory.sourceParentIdentity &&
+          directoryIdentity(parent) === step.ownedFreshDirectory.targetParentIdentity,
+        "个人技能目录发布父路径已改变",
+      );
+    }
     let at = source;
     if (step.renameStage) {
       const stage = this.entryPath(step.renameStage);
@@ -676,7 +834,18 @@ export class OperationLog {
     if (this.files.exists(step.path)) throw errors.nameConflict(step.path);
     if (step.renameStage) this.caseStage(j.record.steps[i]!);
     requireEvidence(matchesEntry(at, renameIdentity, step.beforeVersion), "移动前条目已变化");
+    if (step.ownedFreshDirectory) {
+      requireEvidence(beforeOwnedDirectoryPublish, "缺少个人技能目录发布许可");
+      j.hook(() => beforeOwnedDirectoryPublish(i));
+      this.checkFreshContents(j.record, step, source);
+      requireEvidence(
+        directoryIdentity(path.dirname(source)) === step.ownedFreshDirectory.sourceParentIdentity &&
+          directoryIdentity(parent) === step.ownedFreshDirectory.targetParentIdentity,
+        "个人技能目录发布父路径已改变",
+      );
+    }
     j.move(at, this.entryPath(step.path), step.path);
+    if (step.ownedFreshDirectory) this.checkFreshContents(j.record, step, this.entryPath(step.path));
   }
 
   private caseStage(step: StepRecord) {
@@ -794,7 +963,14 @@ export class OperationLog {
   private rollbackRename(j: Journal, s: StepRecord) {
     requireEvidence(s.from && s.renameIdentity, "缺少移动来源身份");
     const source = this.entryPath(s.from);
+    const owned = s.ownedFreshDirectory;
+    if (owned)
+      requireEvidence(
+        directoryIdentity(path.dirname(source)) === owned.sourceParentIdentity,
+        "个人技能暂存父目录已改变",
+      );
     if (s.renameStage ? this.hasExactName(s.from) : present(source)) {
+      if (owned) this.checkFreshContents(j.record, s, source);
       requireEvidence(matchesEntry(source, s.renameIdentity, s.beforeVersion), "源路径已被占用");
       return;
     }
@@ -811,7 +987,12 @@ export class OperationLog {
       at = this.caseStage(s);
     }
     requireEvidence(!this.files.exists(s.from) && matchesEntry(at, s.renameIdentity, s.afterVersion), "移动落点已变化");
+    if (owned) {
+      requireEvidence(directoryIdentity(path.dirname(at)) === owned.targetParentIdentity, "个人技能目标父目录已改变");
+      this.checkFreshContents(j.record, s, at);
+    }
     j.move(at, source, s.from);
+    if (owned) this.checkFreshContents(j.record, s, source);
     requireEvidence(matchesEntry(source, s.renameIdentity, s.beforeVersion), "移动还原后身份不符");
   }
 
@@ -973,6 +1154,19 @@ export class OperationLog {
           if (j) requireEvidence(readdirSync(directory).length === 0, "保留目录非空");
           remove(directory, true);
           if (j) cleared++;
+        }
+        if (j && op.state === "rolled_back" && s.ownedFreshDirectory && s.from) {
+          relative = s.from;
+          const stage = this.entryPath(s.from);
+          if (present(stage)) {
+            requireEvidence(
+              directoryIdentity(path.dirname(stage)) === s.ownedFreshDirectory.sourceParentIdentity &&
+                directoryIdentity(stage) === s.ownedFreshDirectory.directoryIdentity &&
+                readdirSync(stage).length === 0,
+              "个人技能暂存目录尚不能安全清理",
+            );
+            remove(stage, true);
+          }
         }
       } catch (error) {
         j?.scope.checkLost();

@@ -408,7 +408,12 @@ export function ResourceTree(p: ResourceTreeProps) {
 
   // An explicit desktop-only creation in a currently listed protected-tree
   // directory. Arbitrary existing files never gain an editing entitlement.
-  const [newSkill, setNewSkill] = useState<{ folder: string; name: string; engine: typeof engine } | null>(null);
+  const [newSkill, setNewSkill] = useState<{
+    kind: "text" | "skill";
+    folder: string;
+    name: string;
+    engine: typeof engine;
+  } | null>(null);
   const [newSkillError, setNewSkillError] = useState<string | null>(null);
   const [creatingSkill, setCreatingSkill] = useState(false);
   const creationBusy = useRef(false);
@@ -432,24 +437,40 @@ export function ResourceTree(p: ResourceTreeProps) {
     engine.endpoint.host.kind === "desktop" &&
     writeAllowedRef.current &&
     !!p.onOpenAgentsFile;
+  const offerCreateSkill =
+    !!knownFolder &&
+    folder === ".agents/skills" &&
+    engine.endpoint.host.kind === "desktop" &&
+    writeAllowedRef.current &&
+    !!p.onOpenAgentsFile;
   const submitSkill = async () => {
     const draft = newSkill;
     const life = pathLifetime.current;
-    if (!draft || draft.engine !== engine || !life || creationBusy.current || !offerCreate || folder !== draft.folder)
+    if (
+      !draft ||
+      draft.engine !== engine ||
+      !life ||
+      creationBusy.current ||
+      !(draft.kind === "skill" ? offerCreateSkill : offerCreate) ||
+      folder !== draft.folder
+    )
       return;
     const name = draft.name.trim();
     if (!name || /[\\/]/.test(name)) {
-      setNewSkillError("请输入一个文件名，例如 SKILL.md");
+      setNewSkillError(
+        draft.kind === "skill" ? "请输入一个全新的个人技能目录名，例如 自建" : "请输入一个文件名，例如 SKILL.md",
+      );
       return;
     }
-    const path = `${draft.folder}/${name}`;
+    const parent = draft.kind === "skill" ? `${draft.folder}/${name}` : draft.folder;
+    const path = draft.kind === "skill" ? `${parent}/SKILL.md` : `${parent}/${name}`;
     creationBusy.current = true;
     setCreatingSkill(true);
     setNewSkillError(null);
     let committed = false;
     try {
       const created = await engine.call<{ path: string; version: string }>(
-        "vault.agents.createText",
+        draft.kind === "skill" ? "vault.agents.createSkill" : "vault.agents.createText",
         { path },
         { write: true },
       );
@@ -458,11 +479,28 @@ export function ResourceTree(p: ResourceTreeProps) {
       if (!committed) throw new Error("创建回执与请求不匹配");
       setNewSkill(null);
       setToken((token) => token + 1);
-      const listed = await deps.list(draft.folder);
+      let listed = await deps.list(draft.folder);
+      if (draft.kind === "skill") {
+        if (pathLifetime.current !== life || cb.current.selectedFolder?.replace(/\/+$/, "") !== draft.folder) return;
+        const newFolder = listed.entries.find((entry) => entry.path === parent);
+        if (
+          newFolder?.protected !== "agents" ||
+          newFolder.kind !== "dir" ||
+          newFolder.agentsAccess !== "directory" ||
+          newFolder.linkOutside ||
+          newFolder.linkCycle ||
+          (!showRef.current && hiddenRef.current(parent, "dir"))
+        ) {
+          feedback("技能已创建；暂不能自动打开，请刷新该目录。", "error");
+          return;
+        }
+        listed = await deps.list(parent);
+      }
       if (pathLifetime.current !== life || created.path !== path) return;
       const entry = listed.entries.find((entry) => entry.path === path);
       if (
         entry?.protected === "agents" &&
+        entry.kind === "file" &&
         entry.agentsAccess === "text" &&
         !entry.linkOutside &&
         !entry.linkCycle &&
@@ -471,8 +509,10 @@ export function ResourceTree(p: ResourceTreeProps) {
         (!cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(path))
       ) {
         cb.current.onOpenAgentsFile?.(path);
+        feedback(draft.kind === "skill" ? "本机个人技能已创建。" : "本机个人技能文本已创建。", "success");
+      } else {
+        feedback("文件已创建；暂不能自动打开，请刷新该目录。", "error");
       }
-      feedback("本机个人技能文本已创建。", "success");
     } catch (error) {
       if (pathLifetime.current === life) {
         if (committed) feedback("文件已创建；暂不能自动打开，请刷新该目录。", "error");
@@ -524,16 +564,31 @@ export function ResourceTree(p: ResourceTreeProps) {
             data-testid="agents-create-text"
             onClick={() => {
               setNewSkillError(null);
-              setNewSkill({ folder, name: "SKILL.md", engine });
+              setNewSkill({ kind: "text", folder, name: "SKILL.md", engine });
             }}
           >
             新建个人技能文本
           </Button>
         </div>
       )}
+      {offerCreateSkill && folder && (
+        <div className="notes-resource-actions">
+          <Button
+            variant="ghost"
+            controlSize="micro"
+            data-testid="agents-create-skill"
+            onClick={() => {
+              setNewSkillError(null);
+              setNewSkill({ kind: "skill", folder, name: "自建", engine });
+            }}
+          >
+            新建个人技能
+          </Button>
+        </div>
+      )}
       <Dialog
         open={!!newSkill && newSkill.engine === engine}
-        title="新建个人技能文本"
+        title={newSkill?.kind === "skill" ? "新建个人技能" : "新建个人技能文本"}
         onClose={() => {
           if (!creatingSkill) setNewSkill(null);
         }}
@@ -544,7 +599,11 @@ export function ResourceTree(p: ResourceTreeProps) {
             </Button>
             <Button
               variant="primary"
-              disabled={creatingSkill || !offerCreate || newSkill?.folder !== folder}
+              disabled={
+                creatingSkill ||
+                !(newSkill?.kind === "skill" ? offerCreateSkill : offerCreate) ||
+                newSkill?.folder !== folder
+              }
               onClick={() => void submitSkill()}
             >
               创建
@@ -554,12 +613,16 @@ export function ResourceTree(p: ResourceTreeProps) {
       >
         {newSkill && (
           <>
-            <p>仅在当前目录新建；已有文件和随包技能不会被覆盖。</p>
+            <p>
+              {newSkill.kind === "skill"
+                ? "创建全新目录和空白 SKILL.md。仅新建正文拥有本机编辑来源，已有目录和随包技能不会被覆盖。"
+                : "仅在当前目录新建；已有文件和随包技能不会被覆盖。"}
+            </p>
             <p>{newSkill.folder}</p>
             <label>
-              文件名
+              {newSkill.kind === "skill" ? "目录名" : "文件名"}
               <input
-                aria-label="文件名"
+                aria-label={newSkill.kind === "skill" ? "目录名" : "文件名"}
                 value={newSkill.name}
                 disabled={creatingSkill}
                 onChange={(event) => setNewSkill({ ...newSkill, name: event.target.value })}

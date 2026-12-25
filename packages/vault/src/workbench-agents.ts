@@ -48,20 +48,22 @@ export function workbenchAgentsEntry(root: string, relative: string): VaultListE
 
 /** Only an explicit local owner creation can acquire writable provenance.
  * All of the installer's reserved skills subtree stays outside this route. */
-export function assertWorkbenchAgentsOwnedName(relative: string): void {
+export function assertWorkbenchAgentsOwnedName(relative: string, allowPersonalSkill = false): void {
   const normalized = normalizeRelPath(relative);
-  const [, partition] = normalized.split("/");
+  const parts = normalized.split("/");
+  const [, partition] = parts;
+  const personalSkill = allowPersonalSkill && parts.length === 4 && partition === "skills" && parts[3] === "SKILL.md";
   if (
     normalized !== relative ||
     !inWorkbenchAgents(normalized) ||
-    partition?.normalize("NFKC").toLowerCase() === "skills" ||
+    (partition?.normalize("NFKC").toLowerCase() === "skills" && !personalSkill) ||
     !texts.has(path.extname(normalized).toLowerCase())
   )
     throw errors.permissionDenied("仅可创建个人技能文本");
 }
 
-export function assertWorkbenchAgentsCreatePath(root: string, relative: string) {
-  assertWorkbenchAgentsOwnedName(relative);
+export function assertWorkbenchAgentsCreatePath(root: string, relative: string, allowPersonalSkill = false) {
+  assertWorkbenchAgentsOwnedName(relative, allowPersonalSkill);
   const parent = checkedWorkbenchAgents(root, path.posix.dirname(relative));
   if (!parent.info.isDirectory()) throw errors.invalidInput("技能文本的父目录不存在");
   return { parent: parent.absolute, absolute: path.join(parent.absolute, path.posix.basename(relative)) };

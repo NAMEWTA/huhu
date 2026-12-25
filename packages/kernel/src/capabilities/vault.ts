@@ -432,6 +432,26 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       },
     }),
     registerKernelCapability(registry, {
+      name: "vault.agents.createSkill",
+      plugin: "kernel",
+      scope: "write",
+      exposable: false,
+      defaultExposed: false,
+      input: z.strictObject({ path: z.string().min(1).max(1000) }),
+      output: z.strictObject({ path: z.string(), version: z.string() }),
+      handler: (c, i) => {
+        const authorize = () => {
+          assertAgentsOwner(c, i.path);
+          if (
+            !filesPathPermission(c)(".agents/skills") ||
+            workbenchAgentsOrigin(i.path, installedDirectories()) !== "unmanaged"
+          )
+            throw errors.permissionDenied("当前技能目录来源不可写");
+        };
+        return agentsOwned.createSkill(i.path, authorize);
+      },
+    }),
+    registerKernelCapability(registry, {
       name: "vault.agents.saveText",
       plugin: "kernel",
       scope: "write",

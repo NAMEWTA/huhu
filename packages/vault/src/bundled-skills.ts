@@ -14,6 +14,8 @@ const skillName = z
   .string()
   .max(64)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+/** A supplemental reservation check for new workbench personal skill names. */
+export const isBundledSkillName = (value: string): boolean => skillName.safeParse(value).success;
 const indexSchema = z
   .array(
     z.object({

@@ -4,16 +4,21 @@ import {
   constants,
   fstatSync,
   lstatSync,
+  mkdirSync,
+  readdirSync,
+  rmdirSync,
   openSync,
   readSync,
   realpathSync,
   type BigIntStats,
 } from "node:fs";
 import path from "node:path";
-import { errors } from "@huhu/contracts";
+import { errors, HuhuError } from "@huhu/contracts";
+import { isBundledSkillName } from "@huhu/vault/bundled-skills";
 import {
   assertWorkbenchAgentsCreatePath,
   assertWorkbenchAgentsOwnedName,
+  checkedWorkbenchAgents,
   directoryIdentity,
   OperationLog,
   readWorkbenchAgentsText,
@@ -24,13 +29,19 @@ import { z } from "zod";
 
 const LIMIT = 4 * 1024 * 1024;
 const HOME = ".huhu/local/workbench-agent-files";
-const Kind = z.enum(["workbench-agents-create", "workbench-agents-save"]);
+const Kind = z.enum(["workbench-agents-create", "workbench-agents-create-skill", "workbench-agents-save"]);
+const SkillOrigin = z.strictObject({
+  opId: z.string().regex(/^agents-owned-[a-f0-9-]{36}$/),
+  stage: z.string(),
+  directory: z.string(),
+});
 const Pointer = z.strictObject({
   vaultId: z.string(),
   path: z.string(),
   recordId: z.uuid(),
   operationId: z.string().regex(/^agents-owned-[a-f0-9-]{36}$/),
   kind: Kind,
+  skillOrigin: SkillOrigin.optional(),
 });
 type Pointer = z.infer<typeof Pointer>;
 const Draft = z.strictObject({
@@ -122,15 +133,43 @@ export class AgentsOwnedFiles {
 
   private proof(relative: string, requireBody: boolean): { record: Pointer; version: string } | undefined {
     try {
-      if (requireBody) assertWorkbenchAgentsCreatePath(this.vault.root, relative);
-      else assertWorkbenchAgentsOwnedName(relative);
+      // Allow the *shape* of a dedicated SKILL.md only to look up an existing
+      // pointer. Neither this path nor its name constitutes source proof.
+      assertWorkbenchAgentsOwnedName(relative, true);
+      const personal = relative.split("/")[1] === "skills";
+      if (requireBody) assertWorkbenchAgentsCreatePath(this.vault.root, relative, personal);
       const pointer = pointerPath(relative);
       const file = this.readLocalRecord(pointer, 4096);
       if (!file) return;
       const record = Pointer.parse(JSON.parse(file.bytes.toString("utf8")));
-      if (record.vaultId !== this.vault.id || record.path !== relative) return;
+      if (record.vaultId !== this.vault.id || record.path !== relative || personal !== !!record.skillOrigin) return;
       if (!this.operations.ownsCommittedWrite(record.operationId, record.kind, pointer, file.version)) return;
-      if (requireBody && !this.operations.ownsCommittedWrite(record.operationId, record.kind, relative)) return;
+      if (personal) {
+        const origin = record.skillOrigin!;
+        const initial = record.kind === "workbench-agents-create-skill";
+        if (
+          origin.directory + "/SKILL.md" !== relative ||
+          (initial && record.operationId !== origin.opId) ||
+          (!initial && record.kind !== "workbench-agents-save") ||
+          !this.operations.ownsCommittedFreshDirectory(
+            origin.opId,
+            "workbench-agents-create-skill",
+            origin.stage,
+            origin.directory,
+            {
+              currentDirectory: requireBody,
+              originalChild: requireBody && initial,
+            },
+          )
+        )
+          return;
+        if (requireBody && !initial && !this.operations.ownsCommittedWrite(record.operationId, record.kind, relative))
+          return;
+      } else if (
+        record.kind === "workbench-agents-create-skill" ||
+        (requireBody && !this.operations.ownsCommittedWrite(record.operationId, record.kind, relative))
+      )
+        return;
       return { record, version: file.version };
     } catch {
       return;
@@ -261,6 +300,123 @@ export class AgentsOwnedFiles {
     return { path: relative, version: versionOf(bytes) };
   }
 
+  private ensureLocalHome(): string {
+    let current = realpathSync(this.vault.root);
+    for (const part of HOME.split("/")) {
+      this.vault.assertWritable();
+      current = path.join(current, part);
+      if (!lstatSync(current, { throwIfNoEntry: false })) mkdirSync(current, { mode: 0o700 });
+      if (!lstatSync(current).isDirectory() || realpathSync(current) !== current)
+        throw errors.permissionDenied("个人技能暂存目录不可用");
+    }
+    return current;
+  }
+
+  async createSkill(relative: string, authorize: () => void) {
+    authorize();
+    this.vault.assertWritable();
+    assertWorkbenchAgentsOwnedName(relative, true);
+    const [, partition, name, child] = relative.split("/");
+    // Additional reservation check using the actual installer's name schema,
+    // never ownership. Canonical existing-name collision is independently rejected.
+    if (
+      partition !== "skills" ||
+      !name ||
+      child !== "SKILL.md" ||
+      isBundledSkillName(name.normalize("NFKC").toLowerCase())
+    )
+      throw errors.permissionDenied("请为新的个人技能选择不属于随包命名空间的目录名");
+    const targetParent = checkedWorkbenchAgents(this.vault.root, ".agents/skills");
+    if (!targetParent.info.isDirectory()) throw errors.invalidInput("技能目录不存在");
+    const parentIdentity = directoryIdentity(targetParent.absolute);
+    const directory = ".agents/skills/" + name;
+    const destination = path.join(targetParent.absolute, name);
+    if (lstatSync(destination, { throwIfNoEntry: false })) throw errors.nameConflict(directory);
+    const pointer = pointerPath(relative);
+    if (lstatSync(this.localRecord(pointer, true), { throwIfNoEntry: false })) throw errors.nameConflict(relative);
+    const home = this.ensureLocalHome();
+    const homeIdentity = directoryIdentity(home);
+    const stage = HOME + "/fresh-" + randomUUID();
+    const stagePath = this.vault.files.abs(stage);
+    if (path.dirname(stagePath) !== home) throw errors.permissionDenied("个人技能暂存路径不符");
+    mkdirSync(stagePath, { mode: 0o700 }); // Exclusive, ordinary private stage.
+    const stageIdentity = directoryIdentity(stagePath);
+    const operationId = "agents-owned-" + randomUUID();
+    const record: Pointer = {
+      vaultId: this.vault.id,
+      path: relative,
+      recordId: randomUUID(),
+      operationId,
+      kind: "workbench-agents-create-skill",
+      skillOrigin: { opId: operationId, directory, stage },
+    };
+    const checkParent = () => {
+      authorize();
+      this.vault.assertWritable();
+      const parent = checkedWorkbenchAgents(this.vault.root, ".agents/skills");
+      if (
+        parent.absolute !== targetParent.absolute ||
+        directoryIdentity(parent.absolute) !== parentIdentity ||
+        directoryIdentity(home) !== homeIdentity
+      )
+        throw errors.permissionDenied("个人技能父目录已改变");
+      this.localRecord(pointer, true);
+    };
+    const beforeMove = () => {
+      checkParent();
+      if (lstatSync(destination, { throwIfNoEntry: false })) throw errors.nameConflict(directory);
+      if (directoryIdentity(stagePath) !== stageIdentity) throw errors.permissionDenied("个人技能暂存目录已改变");
+    };
+    const bytes = Buffer.alloc(0);
+    try {
+      await this.operations.run(
+        operationId,
+        record.kind,
+        [
+          { action: "write", path: stage + "/SKILL.md", bytes, expectedVersion: null },
+          {
+            action: "rename",
+            from: stage,
+            path: directory,
+            ownedFreshDirectory: {
+              directoryIdentity: stageIdentity,
+              sourceParentIdentity: homeIdentity,
+              targetParentIdentity: parentIdentity,
+            },
+          },
+          { action: "write", path: pointer, bytes: Buffer.from(JSON.stringify(record)), expectedVersion: null },
+        ],
+        {
+          retainCommitProof: true,
+          exclusiveCreateMove: true,
+          beforeCommit: beforeMove,
+          beforePublish: (index) => (index === 0 ? beforeMove() : checkParent()),
+          beforeOwnedDirectoryPublish: beforeMove,
+          beforeFinalize: checkParent,
+        },
+      );
+    } catch (error) {
+      // If no durable transaction was ever published, remove only our
+      // known empty private stage. Any other state is owned by recovery.
+      if (!this.operations.load(operationId) && lstatSync(stagePath, { throwIfNoEntry: false })) {
+        try {
+          if (directoryIdentity(stagePath) !== stageIdentity || readdirSync(stagePath).length !== 0)
+            throw new Error("暂存目录身份或内容已改变");
+          rmdirSync(stagePath);
+        } catch (cleanup) {
+          const pending = new HuhuError("WRITE_PARTIAL", "个人技能创建未完成，私有暂存目录已保留，待核对", {
+            details: { opId: operationId, state: "needs_attention" },
+          });
+          pending.cause = cleanup;
+          throw pending;
+        }
+      }
+      throw error;
+    }
+    if (!this.isOwned(relative)) throw errors.permissionDenied("个人技能已创建，但无法核对当前来源");
+    return { path: relative, version: versionOf(bytes) };
+  }
+
   async save(relative: string, text: string, expectedVersion: string, authorize: () => void) {
     authorize();
     this.vault.assertWritable();
@@ -269,13 +425,13 @@ export class AgentsOwnedFiles {
     const file = readWorkbenchAgentsText(this.vault.files, relative);
     if (file.version !== expectedVersion) throw errors.versionConflict(file.version);
     const bytes = textBytes(text);
-    const location = assertWorkbenchAgentsCreatePath(this.vault.root, relative);
+    const location = assertWorkbenchAgentsCreatePath(this.vault.root, relative, !!previous.record.skillOrigin);
     const parent = directoryIdentity(location.parent);
     const pointer = pointerPath(relative);
     const current = () => {
       authorize();
       this.vault.assertWritable();
-      const live = assertWorkbenchAgentsCreatePath(this.vault.root, relative);
+      const live = assertWorkbenchAgentsCreatePath(this.vault.root, relative, !!previous.record.skillOrigin);
       if (live.parent !== location.parent || directoryIdentity(live.parent) !== parent)
         throw errors.permissionDenied("技能文本目录已改变");
       this.localRecord(pointer);
@@ -316,7 +472,8 @@ export class AgentsOwnedFiles {
     // Only after the replacement and its proof are both committed. Failure to
     // retire an old proof cannot revoke or misreport the confirmed new write.
     try {
-      this.operations.releaseCommitProof(previous.record.operationId);
+      if (previous.record.operationId !== previous.record.skillOrigin?.opId)
+        this.operations.releaseCommitProof(previous.record.operationId);
     } catch (error) {
       console.error("[huhu] old agents receipt retirement deferred", error);
     }
