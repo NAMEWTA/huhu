@@ -448,10 +448,10 @@ export class VaultWatcher {
         if (!current()) return fallback();
         // EXACT original current lstat plus ordinary file SHA, once on this
         // observation. An absent, large or unfamiliar entry takes the old lane.
-        const info = infoOf(path.join(this.root, relative), true, this.checkRoot);
-        if (!info || info.size > FRESH_OBSERVATION_FILE_BYTES) return fallback();
+        const remaining = Math.min(FRESH_OBSERVATION_FILE_BYTES, FRESH_OBSERVATION_TOTAL_BYTES - bytes);
+        const info = infoOf(path.join(this.root, relative), true, this.checkRoot, false, remaining);
+        if (!info) return fallback();
         bytes += info.size;
-        if (bytes > FRESH_OBSERVATION_TOTAL_BYTES) return fallback();
         rows.set(relative, info);
         if (++count >= FRESH_OBSERVATION_CHUNK || performance.now() - started >= FRESH_OBSERVATION_BUDGET_MS) {
           await new Promise<void>((resolve) => setImmediate(resolve));

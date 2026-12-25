@@ -74,12 +74,22 @@ function confirmedMissing(abs: string): boolean {
   }
 }
 
-export function infoOf(abs: string, withHash: HashMode, check?: () => void, requireComplete = false): FileInfo | null {
+export function infoOf(
+  abs: string,
+  withHash: HashMode,
+  check?: () => void,
+  requireComplete = false,
+  observationSizeLimit?: number,
+): FileInfo | null {
   check?.();
   try {
     const st = lstatSync(abs, { bigint: true });
     if (!st.isFile() || st.nlink > 1n) return null;
     const size = Number(st.size);
+    // The private fresh watcher may decline a stat-observed file before
+    // allocating or hashing its bytes. The original unbounded observation
+    // and its recovery path still use the same lstat and digest behavior.
+    if (observationSizeLimit !== undefined && size > observationSizeLimit) return null;
     const identity = filesystemIdentity(st);
     const verify =
       withHash === "verify" || ((withHash === true || (withHash === "fallback" && !identity)) && size <= HASH_LIMIT);
