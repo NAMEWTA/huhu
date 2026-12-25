@@ -1,8 +1,14 @@
 {
   "extends": ["../../tsconfig.base.json", "./tsconfig.vendor.json"],
   "compilerOptions": { "lib": ["ES2024", "DOM", "DOM.Iterable"] },
+  "files": ["src/host/editor-find-shortcut.d.ts"],
   "include": [
     "src/host/**/*",
+    "src/reading/**/*.test.tsx",
+    "src/rich/**/*.test.ts",
+    "src/rich/**/*.test.tsx",
+    "*.config.ts",
+    "build/*.d.mts",
     "test/core-routes.test.ts",
     "test/compact-agent-highlight.test.tsx",
     "test/compact-link-navigation.test.tsx",
@@ -21,7 +27,15 @@
     "test/hosted-editor-language.test.tsx",
     "test/node-property-panel-intent.test.tsx",
     "test/source-overlay-lifetime.test.tsx",
-    "test/source-view-admission.test.tsx"
+    "test/source-view-admission.test.tsx",
+    "test/frontmatter-codec.test.ts",
+    "test/host-fetch-scope.test.tsx",
+    "test/host-files.test.ts",
+    "test/markdown-parity.test.ts",
+    "test/reading-parity.test.ts",
+    "test/sp5-yaml.test.ts",
+    "test/suggestion-host.test.ts",
+    "test/upload-routes.test.ts"
   ],
-  "exclude": ["src/host/**/*.test.ts"]
+  "exclude": []
 }
