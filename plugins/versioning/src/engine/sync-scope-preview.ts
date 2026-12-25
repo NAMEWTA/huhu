@@ -31,6 +31,12 @@ export interface SyncScopeSources {
     paths: readonly string[],
     signal: AbortSignal,
   ): Promise<ReadonlyMap<string, Uint8Array> | null>;
+  ledgerBackup?(
+    files: ReadonlyMap<string, Uint8Array>,
+    bookId: string,
+    includeAttachments: boolean,
+    signal: AbortSignal,
+  ): Promise<{ fileName: string; base64: string } | null>;
   mcp(signal: AbortSignal): Promise<{ document: unknown; rejectedCount: number } | null>;
 }
 function sensitive(file: string) {
@@ -169,14 +175,21 @@ export async function buildScopePreview(
             path: file,
             category,
             source: projected.has(file) ? "projection" : "owner-snapshot",
-            detail: projected.has(file) ? "账本正文投影：去掉凭证关联和元数据" : "经账本索引完整性核对的资料",
+            detail: projected.has(file)
+              ? file === ".huhu/ledger/books.json" ? "账本索引便携投影：不含本机恢复回执"
+                : selection.includeLedgerAttachments ? "账本正文便携投影：不含本机导入回执"
+                : "账本正文脱附投影：去掉凭证关联、元数据和本机导入回执"
+              : "经账本索引完整性核对的资料",
           });
         }
       }
       if (selection.includeLedgerRecords && !selection.includeLedgerAttachments)
-        notices.push("账本正文单独选择时使用账本备份投影，不含凭证字节、关联或元数据；不会改动本地账本。");
+        notices.push("账本正文单独选择时使用脱附投影，不含凭证字节、关联、元数据或本机操作回执；不会改动本地账本。");
       if (selection.includeLedgerAttachments && !selection.includeLedgerRecords)
         notices.push("仅选择凭证原件不会自动纳入账本正文；目标如无对应账本，凭证无法独立关联。");
+      if (selection.includeLedgerRecords && selection.includeLedgerAttachments &&
+        [...attachments].some((file) => exclude(file) !== undefined))
+        notices.push("现有排除规则命中本次账本凭证，正文和附件同时发送会缺少关联文件。请改选脱附正文或仅附件，再重新确认。");
       if (!ids.size) notices.push("账本当前没有已核验的资料。");
     }
   }

@@ -486,7 +486,7 @@ export const builtinEngineRegistry = {
               if (!plugins.isEnabled("ledger")) return null;
               return ledger.withLedgerSnapshot(vault.files, () => {
                 signal.throwIfAborted();
-                const selection = ledger.ledgerPackageSelection(vault.files, includeAttachments);
+                const selection = ledger.ledgerScopeSelection(vault.files, includeAttachments);
                 signal.throwIfAborted();
                 if (!plugins.isEnabled("ledger")) return null;
                 return {
@@ -502,7 +502,7 @@ export const builtinEngineRegistry = {
                 return null;
               return ledger.withLedgerSnapshot(vault.files, () => {
                 signal.throwIfAborted();
-                const selection = ledger.ledgerPackageSelection(vault.files, includeAttachments);
+                const selection = ledger.ledgerScopeSelection(vault.files, includeAttachments);
                 if (selection.revision !== expectedRevision) return null;
                 const bytes = new Map<string, Uint8Array>();
                 let total = 0;
@@ -516,6 +516,13 @@ export const builtinEngineRegistry = {
                 signal.throwIfAborted();
                 return plugins.isEnabled("ledger") ? bytes : null;
               });
+            },
+            async ledgerBackup(files, bookId, includeAttachments, signal) {
+              signal.throwIfAborted();
+              if (!plugins.isEnabled("ledger")) return null;
+              const archive = ledger.exportScopeLedgerBackup(files, bookId, includeAttachments);
+              signal.throwIfAborted();
+              return plugins.isEnabled("ledger") ? archive : null;
             },
             async mcp(signal) {
               signal.throwIfAborted();
