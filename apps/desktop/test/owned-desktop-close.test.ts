@@ -1,10 +1,10 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test } from "vitest";
-import { OwnedDesktopProcesses } from "../../../tests/e2e/helpers/owned-desktop-close.js";
+import { OwnedDesktopProcesses, readOwnedChildLinks } from "../../../tests/e2e/helpers/owned-desktop-close.js";
 
 const scopes = new Set<OwnedDesktopProcesses>();
 const children = new Set<ChildProcess>();
@@ -98,4 +98,25 @@ test.skipIf(process.platform !== "linux")("真实新子进程的当前已知父�
   child.stdin!.end();
   await registry.waitForExit(5000);
   await exit;
+});
+
+
+test("已知仍活跃的夹具线程缺少子链文件，不能被当作真实空子链", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "huhu-own-child-links-"));
+  dirs.add(dir);
+  const thread = path.join(dir, "thread");
+  mkdirSync(thread);
+  const childrenFile = path.join(thread, "children");
+  const observed = () =>
+    readOwnedChildLinks(
+      () => readFileSync(childrenFile, "utf8"),
+      () => lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() === true,
+      () => lstatSync(thread, { throwIfNoEntry: false })?.isDirectory() === true,
+    );
+  writeFileSync(childrenFile, "");
+  expect(observed()).toBe("");
+  rmSync(childrenFile);
+  expect(() => observed()).toThrow("本次夹具子链的观测未完整");
+  rmSync(thread);
+  expect(observed()).toBeUndefined();
 });
