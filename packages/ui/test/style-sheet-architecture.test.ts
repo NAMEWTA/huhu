@@ -79,6 +79,8 @@ test("terminal workbench styles are owned by ordered feature sheets, not one ove
     [
       "plugins/homecli/src/ui/workbench-tools.css",
       [
+        ["workspace-navigation-shell.css", ".homecli-workbench-root"],
+        ["workspace-navigation-tree.css", ".homecli-machine-row"],
         ["workspace-navigation.css", ".homecli-space-frame"],
         ["workspace-tools-machines.css", ".homecli-tool-group-head"],
         ["session-history.css", ".homecli-history-transcript"],
@@ -88,6 +90,7 @@ test("terminal workbench styles are owned by ordered feature sheets, not one ove
     [
       "plugins/ssh/src/ui/workbench.css",
       [
+        ["workbench-sidebar.css", ".ssh-workbench-grid"],
         ["workbench-directory.css", ".ssh-host-picker"],
         ["connection-panes.css", ".ssh-connection-workspace"],
         ["settings-monitor.css", ".ssh-monitor-card"],
@@ -106,13 +109,101 @@ test("terminal workbench styles are owned by ordered feature sheets, not one ove
     for (const [file, marker] of expected) {
       const css = read(path.join(prefix, file));
       expect(css.split("\n")[0]).toBe(order);
-      expect(css.trimEnd().split("\n").length).toBeLessThan(950);
+      expect(css.trimEnd().split("\n").length, file).toBeLessThanOrEqual(400);
       const matching: string[] = [];
       postcss.parse(css).walkRules((rule) => {
         if (rule.selectors.includes(marker) && rule.parent?.type === "atrule") matching.push(rule.parent.params);
       });
       expect(matching, file).toContain("modules");
     }
+  }
+});
+
+test("knowledge and bound-file styles retain ordered feature owners and responsive tail rules", () => {
+  for (const [entry, expected, remainingMarker] of [
+    [
+      "plugins/notes/src/ui/knowledge-surfaces.css",
+      [
+        ["knowledge-list-details.css", ".notes-kn-detail-footer"],
+        ["knowledge-wiki-content.css", ".notes-kn-wiki-nav"],
+        ["knowledge-review-evidence.css", ".notes-kn-timeline-range"],
+      ],
+      ".notes-kn-wiki-layout",
+    ],
+    [
+      "plugins/ssh/src/ui/files.css",
+      [
+        ["file-workspace-table.css", ".ssh-file-table"],
+        ["file-document-transfer.css", ".ssh-file-document"],
+      ],
+      ".ssh-files",
+    ],
+  ] as const) {
+    const prefix = path.dirname(entry);
+    expect(children(entry)).toEqual(expected.map(([file]) => path.join(prefix, file)));
+    const owners: [string, string][] = [
+      ...expected.map(([file, marker]): [string, string] => [file, marker]),
+      [path.basename(entry), remainingMarker],
+    ];
+    for (const [file, marker] of owners) {
+      const full = path.join(prefix, file);
+      const source = read(full);
+      expect(source.split("\n")[0], full).toBe(order);
+      expect(source.trimEnd().split("\n").length, full).toBeLessThanOrEqual(400);
+      const parsed = postcss.parse(source);
+      const matching: string[] = [];
+      parsed.walkRules((rule) => {
+        if (rule.selectors.includes(marker)) matching.push(rule.selector);
+      });
+      expect(matching.length, full).toBeGreaterThan(0);
+      if (full !== entry) expect(children(full)).toEqual([]);
+    }
+  }
+  const notes = postcss.parse(read("plugins/notes/src/ui/knowledge-surfaces.css"));
+  const wikiContainers: string[] = [];
+  notes.walkAtRules("container", (rule) => {
+    wikiContainers.push(rule.params);
+  });
+  expect(wikiContainers).toEqual(["knowledge-workspace (width < 43rem)"]);
+  const files = postcss.parse(read("plugins/ssh/src/ui/files.css"));
+  const fileContainers: string[] = [];
+  files.walkAtRules("container", (rule) => {
+    fileContainers.push(rule.params);
+  });
+  expect(fileContainers).toEqual(["ssh-files (inline-size < 375px)", "ssh-files (inline-size < 290px)"]);
+});
+
+test("splitting a plugin sheet keeps its original duplicate selector namespace", () => {
+  for (const [prefix, members] of [
+    [
+      "plugins/homecli/src/ui/",
+      ["workspace-navigation-shell.css", "workspace-navigation-tree.css", "workspace-navigation.css"],
+    ],
+    [
+      "plugins/notes/src/ui/",
+      [
+        "knowledge-list-details.css",
+        "knowledge-wiki-content.css",
+        "knowledge-review-evidence.css",
+        "knowledge-surfaces.css",
+      ],
+    ],
+    ["plugins/ssh/src/ui/", ["workbench-sidebar.css", "workbench-directory.css"]],
+    ["plugins/ssh/src/ui/", ["file-workspace-table.css", "file-document-transfer.css", "files.css"]],
+  ] as const) {
+    const seen = new Set<string>();
+    const repeated: string[] = [];
+    for (const file of members) {
+      postcss.parse(read(prefix + file)).walkRules((rule) => {
+        const parent = rule.parent;
+        const context = parent?.type === "atrule" ? `@${parent.name} ${parent.params}` : "";
+        const selector = rule.selector.replace(/\s+/g, " ").replace(/\s*([>+~,])\s*/g, "$1").trim();
+        const key = `${context}|${selector}`;
+        if (seen.has(key)) repeated.push(key);
+        seen.add(key);
+      });
+    }
+    expect(repeated, prefix + members.join(",")).toEqual([]);
   }
 });
 
