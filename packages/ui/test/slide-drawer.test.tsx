@@ -82,7 +82,8 @@ test("顶部灵动岛从胶囊展开并收回，减动切换立即交还焦点",
   expect(dialog()?.dataset.side).toBe("top");
   const enter = animations[0]!;
   expect(enter.options.duration).toBe(MOTION_TOKENS.settle);
-  expect(enter.frames[0]).toMatchObject({ clipPath: expect.stringContaining("50% - 42px") });
+  // No measurable capsule exists in this fixture: do not fabricate an 84×30 origin.
+  expect(enter.frames[0]).toMatchObject({ opacity: 0, transform: "none" });
   expect(enter.frames[1]).toMatchObject({ clipPath: "inset(0 round 26px)" });
   await settle();
   await render({ open: false, side: "top" });
@@ -519,4 +520,78 @@ test("左侧抽屉的触摸拖动实时跟随，取消回位，越阈只请求�
   await event("pointerup", 55);
   await event("lostpointercapture", 55);
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test("A18 顶层仅把手向上 54px 收起：正文滚动、横移、向下及取消不触发关闭", async () => {
+  const onClose = vi.fn();
+  await render({ open: true, side: "top", onClose });
+  await settle();
+  const el = dialog()!,
+    body = el.querySelector<HTMLElement>(".hu-slide-drawer-body")!;
+  const grip = el.querySelector<HTMLElement>("[data-top-drag-handle]");
+  expect(grip).not.toBeNull();
+  if (!grip) throw Error("missing real drawer grip");
+  const point = (target: HTMLElement, name: string, x: number, y: number) =>
+    act(() => {
+      target.dispatchEvent(
+        Object.assign(new MouseEvent(name, { bubbles: true, clientX: x, clientY: y, button: 0 }), {
+          pointerId: 8,
+          pointerType: "touch",
+          isPrimary: true,
+        }),
+      );
+    });
+  const gesture = async (target: HTMLElement, x: number, y: number, up: string = "pointerup") => {
+    await point(target, "pointerdown", 100, 200);
+    await point(target, "pointermove", x, y);
+    await point(target, up, x, y);
+  };
+  await gesture(body, 100, 80);
+  await gesture(body, 280, 200);
+  await gesture(grip, 260, 200);
+  await gesture(grip, 100, 270);
+  expect(el.style.transform).toBe("");
+  expect(onClose).not.toHaveBeenCalled();
+  await point(grip, "pointerdown", 100, 200);
+  await point(grip, "pointermove", 100, 159);
+  expect(el.style.transform).toBe("translateY(-41px)");
+  await point(grip, "pointercancel", 100, 159);
+  expect(el.style.transform).toBe("");
+  expect(onClose).not.toHaveBeenCalled();
+  await gesture(grip, 95, 147);
+  expect(onClose).not.toHaveBeenCalled();
+  await gesture(grip, 102, 146);
+  await point(grip, "lostpointercapture", 102, 146);
+  expect(onClose).toHaveBeenCalledTimes(1);
+  await render({ open: true, side: "top", onClose, busy: true });
+  await gesture(grip, 100, 100);
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test("A18 胶囊移动或改变尺寸时，进出场都使用当前真实边界", async () => {
+  const original = HTMLElement.prototype.getBoundingClientRect;
+  let capsule = new DOMRect(332, 12, 80, 28);
+  const mock = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (this === trigger) return capsule;
+    if (this instanceof HTMLDialogElement) return new DOMRect(200, 40, 400, 300);
+    return original.call(this);
+  });
+  try {
+    await render({ open: true, side: "top", returnFocusRef: { current: trigger } });
+    expect(animations[0]?.frames[0]).toMatchObject({
+      clipPath: "inset(0px 160px 272px 160px round 14px)",
+      transform: "translate(-28px, -28px)",
+    });
+    await settle();
+    capsule = new DOMRect(460, 20, 48, 24);
+    await render({ open: false, side: "top", returnFocusRef: { current: trigger } });
+    expect(animations.at(-1)?.frames[1]).toMatchObject({
+      clipPath: "inset(0px 176px 276px 176px round 12px)",
+      transform: "translate(84px, -20px)",
+    });
+  } finally {
+    mock.mockRestore();
+  }
 });
