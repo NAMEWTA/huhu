@@ -129,7 +129,8 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const mount = (node: ReactNode) => act(async () => root.render(<MotionProvider preference="reduced">{node}</MotionProvider>));
+const mount = (node: ReactNode) =>
+  act(async () => root.render(<MotionProvider preference="reduced">{node}</MotionProvider>));
 const click = (node: HTMLElement) => act(async () => node.click());
 const space = {
   id: "local",
@@ -141,7 +142,6 @@ const space = {
   colorSlot: 0,
   hidden: false,
 };
-
 
 type TestSpace = typeof space;
 const secondSpace = { ...space, id: "second-space", name: "另一工作区", root: "/work/second" };
@@ -204,8 +204,9 @@ const spaceButton = (id: string) =>
   outer.querySelector<HTMLElement>(`[data-testid="homecli-space-item"][data-space-id="${id}"]`)!;
 function noTerminalWrites() {
   expect(
-    fake.call.mock.calls.filter(([name, , options]) =>
-      options?.write && (name.startsWith("homecli.layout.") || name.startsWith("homecli.sessions.")),
+    fake.call.mock.calls.filter(
+      ([name, , options]) =>
+        options?.write && (name.startsWith("homecli.layout.") || name.startsWith("homecli.sessions.")),
     ),
   ).toEqual([]);
 }

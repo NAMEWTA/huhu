@@ -143,7 +143,8 @@ export function useWorkspaceTabMemory({
       if (activeTab && present.has(activeTab)) visited.add(activeTab);
       const previousSelection = current?.selection;
       const selection = prune && previousSelection ? normalize(previousSelection, tabOrder) : previousSelection;
-      const sameVisits = (current?.visited.size ?? 0) === visited.size && [...visited].every((id) => current?.visited.has(id));
+      const sameVisits =
+        (current?.visited.size ?? 0) === visited.size && [...visited].every((id) => current?.visited.has(id));
       const sameCurrent = sameVisits && sameSelection(previousSelection, selection);
       const oldScopes = prune
         ? [...previous].filter(([other, item]) => other !== key && item.ownerKey === ownerKey).map(([other]) => other)
@@ -151,8 +152,7 @@ export function useWorkspaceTabMemory({
       if (sameCurrent && oldScopes.length === 0) return previous;
       const next = new Map(previous);
       for (const oldScope of oldScopes) next.delete(oldScope);
-      if (!sameCurrent)
-        next.set(key, { ownerKey, visited, ...(selection !== undefined && { selection }) });
+      if (!sameCurrent) next.set(key, { ownerKey, visited, ...(selection !== undefined && { selection }) });
       return next;
     });
   }, [key, ownerKey, confirmed, active, version, activeTab, tabOrder, connectionGeneration]);

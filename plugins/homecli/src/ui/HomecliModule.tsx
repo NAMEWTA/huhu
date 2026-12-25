@@ -618,7 +618,14 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     connectionGeneration: engine.connectionGeneration,
     space,
     view,
-    confirmed: !!view && workspace.isSuccess && !workspace.isFetching && !workspace.isError && !busy && !writeReceipt.current && !moveSource,
+    confirmed:
+      !!view &&
+      workspace.isSuccess &&
+      !workspace.isFetching &&
+      !workspace.isError &&
+      !busy &&
+      !writeReceipt.current &&
+      !moveSource,
     active: workspaceActive,
     suspended: !!browserRestore,
     savedFocus,
@@ -1374,9 +1381,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         const focus = onSaved(view);
         setActive(focus?.leaf.sessionId ?? null);
         const owner =
-          toolSpace?.id === view.spaceId ? toolSpace :
-          space?.id === view.spaceId ? space :
-          [...availableSpaces, ...(remoteSpaces.data ?? [])].find(({ id }) => id === view.spaceId);
+          toolSpace?.id === view.spaceId
+            ? toolSpace
+            : space?.id === view.spaceId
+              ? space
+              : [...availableSpaces, ...(remoteSpaces.data ?? [])].find(({ id }) => id === view.spaceId);
         if (owner)
           tabMemory.rememberSelection(owner, focus ? { tab: focus.tab, leaf: focus.leaf.id, zoom: null } : null);
         setFocusTarget(focus?.leaf.id ?? null);

@@ -129,7 +129,8 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const mount = (node: ReactNode) => act(async () => root.render(<MotionProvider preference="reduced">{node}</MotionProvider>));
+const mount = (node: ReactNode) =>
+  act(async () => root.render(<MotionProvider preference="reduced">{node}</MotionProvider>));
 const button = (label: string) =>
   [...outer.querySelectorAll("button")].find(
     (item) => item.textContent?.trim() === label || item.getAttribute("aria-label") === label,
@@ -235,7 +236,6 @@ async function openChangesGraph() {
   expect(changesPane()?.hidden).toBe(true);
 }
 
-
 // A20 structural step, independent of the behavior cases below.
 test("A20 提交图谱的读取与浏览生命周期由独立所有者承载", () => {
   const source = readFileSync(new FileURL("../src/ui/HomecliModule.tsx", import.meta.url), "utf8");
@@ -263,7 +263,12 @@ test.each(["knowledge.policyChanged", "engine.closing"] as const)(
     const first = reads[0]!;
     const readScope = {
       name: `${local}.gitHistory`,
-      scope: { spaceId: space.id, spaceRevision: space.revision, checkoutRoot: undefined, request: { kind: "history" } },
+      scope: {
+        spaceId: space.id,
+        spaceRevision: space.revision,
+        checkoutRoot: undefined,
+        request: { kind: "history" },
+      },
     };
     expect(first).toMatchObject(readScope);
     const originalTrigger = button("打开图谱");
@@ -307,7 +312,9 @@ test.each(["knowledge.policyChanged", "engine.closing"] as const)(
       expect(document.activeElement).toBe(originalTrigger);
       expect(changesPane()).toBe(originalChanges);
       expect(fake.call.mock.calls.filter(([name]) => name === `${local}.commit`)).toHaveLength(0);
-      expect(fake.call.mock.calls.filter(([name, , options]) => name.endsWith(".gitHistory") && options?.write)).toHaveLength(0);
+      expect(
+        fake.call.mock.calls.filter(([name, , options]) => name.endsWith(".gitHistory") && options?.write),
+      ).toHaveLength(0);
     } finally {
       focusElsewhere.remove();
     }
