@@ -461,6 +461,8 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
     await folder.click();
     const child = treeItem(page, "子.md");
     await expect(child).toBeVisible();
+    // The real lazy child listing does not discard its selected folder.
+    await expect(folder).toHaveAttribute("data-item-selected", "true");
     await child.click({ modifiers: ["ControlOrMeta"] });
     await expect(folder).toHaveAttribute("data-item-selected", "true");
     await expect(child).toHaveAttribute("data-item-selected", "true");
@@ -529,7 +531,8 @@ test("B09 Web 无可信宿主根仅展示与复制真实相对路径，不调用
     writeFileSync(path.join(vault, "B09 Web 夹具.md"), "合成正文");
     await openTree(desktop);
     const access = await createWebAccess(desktop, await startLocalHost(desktop), "B09 合成 Web 夹具");
-    browser = await chromium.launch({ headless: false });
+    // A real Chromium Web context does not need the desktop host's display.
+    browser = await chromium.launch();
     const context = await browser.newContext({ viewport: { width: 1280, height: 840 }, locale: "zh-CN" });
     const web = await context.newPage();
     await connectWebWorkbench(web, access.link);
