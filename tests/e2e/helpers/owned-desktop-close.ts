@@ -38,6 +38,23 @@ function processIdentity(pid: number): Identity | null {
 const sameLive = (current: Identity | null, prior: Identity) =>
   current?.start === prior.start && !["Z", "X", "x"].includes(current.state);
 
+/** For a thread obtained from an already verified fixture parent's task dir,
+ * disappearance is normal only when that parent or exact thread is gone.
+ * An unavailable children file on a still-existing thread is not an empty list. */
+export function readOwnedChildLinks(
+  read: () => string,
+  parentStillLive: () => boolean,
+  threadStillPresent: () => boolean,
+): string | undefined {
+  try {
+    return read();
+  } catch (error) {
+    if (!gone(error)) throw error;
+    if (!parentStillLive() || !threadStillPresent()) return undefined;
+    throw new Error("本次夹具子链的观测未完整", { cause: error });
+  }
+}
+
 /** Read only identities returned by our launch handle, its actual child links,
  * or its official app metrics. A detached process can escape observation;
  * the hosted owner must independently verify complete drainage. */
@@ -95,36 +112,51 @@ export class OwnedDesktopProcesses {
   }
 
   capture(): void {
-    const pending = [...this.known.values()];
-    const visited = new Set<number>();
-    while (pending.length) {
-      const parent = pending.pop()!;
-      if (visited.has(parent.pid) || !this.owns(parent.pid)) continue;
-      visited.add(parent.pid);
-      try {
+    if (this.failed) throw new Error("本次夹具子链的观测未完整");
+    try {
+      const pending = [...this.known.values()];
+      const visited = new Set<number>();
+      while (pending.length) {
+        const parent = pending.pop()!;
+        if (visited.has(parent.pid) || !this.owns(parent.pid)) continue;
+        visited.add(parent.pid);
         const taskDir = `/proc/${parent.pid}/task`;
-        for (const thread of readdirSync(taskDir)) {
+        let threads: string[];
+        try {
+          threads = readdirSync(taskDir);
+        } catch (error) {
+          if (gone(error) && !this.owns(parent.pid)) continue;
+          throw error;
+        }
+        if (threads.length === 0 && this.owns(parent.pid)) throw new Error("本次夹具子链的观测未完整");
+        for (const thread of threads) {
           if (!/^\d+$/u.test(thread) || !this.owns(parent.pid)) continue;
-          let children: string;
-          try {
-            children = readFileSync(path.join(taskDir, thread, "children"), "utf8");
-          } catch (error) {
-            if (gone(error)) continue;
-            throw error;
-          }
+          const threadPath = path.join(taskDir, thread);
+          const children = readOwnedChildLinks(
+            () => readFileSync(path.join(threadPath, "children"), "utf8"),
+            () => this.owns(parent.pid),
+            () => lstatSync(threadPath, { throwIfNoEntry: false })?.isDirectory() === true,
+          );
+          if (children === undefined) continue;
           for (const raw of children.trim().split(/\s+/u)) {
-            if (!/^\d+$/u.test(raw) || !this.owns(parent.pid)) continue;
+            if (!raw) continue;
+            if (!/^\d+$/u.test(raw)) throw new Error("本次夹具子链的观测未完整");
+            if (!this.owns(parent.pid)) continue;
             const pid = Number(raw);
-            if (pid <= 0 || !Number.isSafeInteger(pid) || this.known.has(pid)) continue;
+            if (pid <= 0 || !Number.isSafeInteger(pid)) throw new Error("本次夹具子链的观测未完整");
+            if (this.known.has(pid)) continue;
             const child = processIdentity(pid);
             if (child?.parent !== parent.pid || !sameLive(child, child) || !this.owns(parent.pid)) continue;
             this.known.set(pid, child);
             pending.push(child);
           }
         }
-      } catch (error) {
-        if (!gone(error)) throw error;
       }
+    } catch (error) {
+      // A failed observation is permanent for this fixture. In particular no
+      // later status/stop path may treat complete drainage as established.
+      this.failed = true;
+      throw error;
     }
   }
 
