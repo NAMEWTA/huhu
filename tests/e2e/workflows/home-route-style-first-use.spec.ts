@@ -24,6 +24,10 @@ async function visibleHome(page: Page) {
   await expect(home).toHaveCSS("container-type", "inline-size");
   await expect(home.getByTestId("card-open").locator("strong")).toHaveText(/^\d/);
   await expect(home.locator(".hu-dashboard-grid")).toBeVisible();
+  const timer = home.getByTestId("focus-time");
+  await expect(timer).toBeVisible();
+  await expect(timer).toHaveCSS("font-variant-numeric", "tabular-nums");
+  await expect(timer).toHaveCSS("text-align", "center");
 }
 
 test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与字体", async () => {

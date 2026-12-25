@@ -32,7 +32,8 @@ test("A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真
       ".hu-month-calendar th",
       ".hu-calendar-scroll",
       ".hu-dashboard",
-      ...systemStyles.map(({ marker }) => marker),
+      ...systemStyles.flatMap(({ marker, extra }) => [marker, ...extra]),
+      ...homeMarkers,
     ],
     [".hu-date-box:has(:focus-visible)", ".hu-date-popup[role=dialog]", ".hu-view-content", ".hu-select"],
     info,
@@ -89,11 +90,21 @@ async function verifyCssOwners(markers: string[], shared: string[], info: TestIn
   return ownership;
 }
 
+const homeMarkers = [".shell-timer-display", ".shell-habit-row", ".shell-activity-marker"] as const;
 const systemStyles = [
-  { marker: ".shell-storage-symbol", source: "packages/workbench/src/settings/StoragePage.tsx" },
-  { marker: ".shell-source-link-list", source: "packages/workbench/src/settings/AboutPage.tsx" },
-  { marker: ".shell-capability-tester", source: "packages/workbench/src/gateway/GatewayModule.tsx" },
-  { marker: ".shell-plugin-mini-icon", source: "packages/workbench/src/plugins/PluginCenterModule.tsx" },
+  {
+    marker: ".shell-storage-symbol",
+    extra: [".hu-storage-local-tabs .hu-segmented-alt"],
+    source: "packages/workbench/src/settings/StoragePage.tsx",
+  },
+  { marker: ".shell-source-link-list", extra: [], source: "packages/workbench/src/settings/AboutPage.tsx" },
+  {
+    marker: ".shell-capability-tester",
+    extra: [".shell-desktop-action-grid", ".shell-plugin-large-icon"],
+    source: "packages/workbench/src/gateway/GatewayModule.tsx",
+  },
+  { marker: ".shell-plugin-mini-icon", extra: [], source: "packages/workbench/src/plugins/PluginCenterModule.tsx" },
+  { marker: ".shell-metric-grid", extra: [], source: "packages/workbench/src/settings/VaultPage.tsx" },
 ] as const;
 
 type RendererChunk = { modules: string[]; imports: string[]; dynamicImports: string[]; assets: string[] };
@@ -154,12 +165,12 @@ async function verifyCalendarGraphBoundary(ownership: CssOwnership, info: TestIn
     }
     const boot = staticClosure(owner("packages/workbench-app/src/workbench.tsx"));
     const systemEdges = [...new Set([...boot].flatMap((name) => graph[name]?.dynamicImports ?? []))];
-    const systemRoutes = systemStyles.map(({ source, marker }) => {
+    const systemRoutes = systemStyles.map(({ source, marker, extra }) => {
       const module = owner(source);
       expect(boot.has(module), kind + " skipped system page in static boot path: " + source).toBe(false);
       const entries = systemEdges.filter((candidate) => staticClosure(candidate).has(module));
       expect(entries.length, kind + " shell has a real dynamic edge to " + source).toBeGreaterThan(0);
-      return { module, marker, entries };
+      return { module, marker, extra, entries };
     });
     const home = owner("packages/workbench/src/home/HomeModule.tsx");
     const homeEdges = systemEdges.filter((candidate) => staticClosure(candidate).has(home));
@@ -209,6 +220,12 @@ async function verifyCalendarGraphBoundary(ownership: CssOwnership, info: TestIn
         expect(staticClosure(edge, true).has(dashboardCss), host + " Home immediately requires its geometry").toBe(
           true,
         );
+      for (const marker of homeMarkers) {
+        const style = cssFile(marker);
+        expect(normalAssets.has(style), host + " ordinary Notes acquired " + marker).toBe(false);
+        for (const edge of homeEdges)
+          expect(staticClosure(edge, true).has(style), host + " Home must reveal " + marker).toBe(true);
+      }
       const formMarkers = [
         ".hu-date-control",
         ".hu-date-box",
@@ -230,20 +247,23 @@ async function verifyCalendarGraphBoundary(ownership: CssOwnership, info: TestIn
         for (const file of formCss)
           expect(dailyAssets.has(file), host + " daily entry must not prepay date form CSS " + file).toBe(false);
       }
-      const systemPages = systemRoutes.map(({ marker, module, entries }) => {
+      const systemPages = systemRoutes.map(({ marker, module, entries, extra }) => {
         const css = cssFile(marker);
+        const owned = [css, ...extra.map(cssFile)];
         for (const file of [css, module, ...entries])
           expect(manifest.files[file]?.required, host + " " + file).toBe(false);
         for (const entry of entries)
-          expect(staticClosure(entry, true).has(css), host + " page must load " + marker).toBe(true);
+          for (const asset of owned)
+            expect(staticClosure(entry, true).has(asset), host + " page must load " + marker).toBe(true);
         for (const other of systemRoutes) {
           if (other.marker === marker) continue;
-          for (const entry of other.entries) {
-            expect(
-              staticClosure(entry, true).has(css),
-              host + " unrelated system page " + other.marker + " loads " + marker,
-            ).toBe(false);
-          }
+          for (const entry of other.entries)
+            for (const asset of owned) {
+              expect(
+                staticClosure(entry, true).has(asset),
+                host + " unrelated system page " + other.marker + " loads " + marker,
+              ).toBe(false);
+            }
         }
         return { marker, module, entries, css };
       });

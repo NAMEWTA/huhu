@@ -14,6 +14,12 @@ test("A14 系统页面在实际首用时具备自己的布局，往返后仍可�
     await expect(storage).toBeVisible();
     await expect(storage).toHaveCSS("display", "grid");
 
+    await page.getByTestId("settings-nav-vault").click();
+    const counts = page.getByTestId("svault-counts");
+    await expect(counts).toBeVisible();
+    await expect(counts).toHaveCSS("display", "grid");
+    await expect(counts).toHaveCSS("gap", "12px");
+
     await page.getByTestId("settings-nav-about").click();
     const sources = page.getByTestId("settings-about").locator(".shell-source-link-list");
     await expect(sources.getByRole("link").first()).toBeVisible();
