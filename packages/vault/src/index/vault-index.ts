@@ -28,6 +28,22 @@ export function searchFileKey(info: BigIntStats) {
   return [info.dev, info.ino, info.size, info.ctimeNs, info.mtimeNs, info.birthtimeNs].join("\0");
 }
 
+type FileKeyFields = Pick<BigIntStats, "dev" | "ino" | "size" | "ctimeNs" | "mtimeNs" | "birthtimeNs">;
+
+// Exactly the six fields in searchFileKey. Only compare current, independently
+// obtained BigIntStats (or the immutable values copied from the first one).
+// The decimal string identity is still emitted for every accepted source.
+function sameFileKey(a: FileKeyFields, b: FileKeyFields): boolean {
+  return (
+    a.dev === b.dev &&
+    a.ino === b.ino &&
+    a.size === b.size &&
+    a.ctimeNs === b.ctimeNs &&
+    a.mtimeNs === b.mtimeNs &&
+    a.birthtimeNs === b.birthtimeNs
+  );
+}
+
 export interface SearchAccess {
   realRelative: string;
   stat: BigIntStats;
@@ -42,7 +58,12 @@ const sourceDigest = (bytes: Buffer) => createHash("sha256").update(bytes).diges
 function sameDirectory(root: string, dir: string, binding?: ReadOnlyRoot) {
   const actual = realpathSync.native(path.join(root, dir));
   const expected = binding?.physical ?? realpathSync.native(root);
-  return (!binding || binding.current()) && path.relative(path.join(expected, dir), actual) === "";
+  if (binding && !binding.current()) return false;
+  const logical = path.join(expected, dir);
+  // Exact strings prove path.relative(logical, actual) === "" without a
+  // second normalization. Different spellings retain the original platform
+  // comparator (notably Windows case/volume rules); neither realpath is cached.
+  return logical === actual || path.relative(logical, actual) === "";
 }
 
 /** 只接受同一文件完整读出的原字节。内容增长超限时仅允许当前路径的元数据行。 */
@@ -53,13 +74,17 @@ function readIndexBytes(root: string, rel: string, expected: BigIntStats, bindin
   const fd = openSync(abs, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
     const stat = fstatSync(fd, { bigint: true });
-    const key = searchFileKey(expected);
-    if (
-      !regular(stat) ||
-      searchFileKey(stat) !== key ||
-      stat.size > MAX_INDEX_BYTES ||
-      !sameDirectory(root, dir, binding)
-    )
+    // Keep the original first observation at this exact point, before any
+    // reads/checks. Do not rely on a later mutable stat object as the baseline.
+    const key: FileKeyFields = {
+      dev: expected.dev,
+      ino: expected.ino,
+      size: expected.size,
+      ctimeNs: expected.ctimeNs,
+      mtimeNs: expected.mtimeNs,
+      birthtimeNs: expected.birthtimeNs,
+    };
+    if (!regular(stat) || !sameFileKey(stat, key) || stat.size > MAX_INDEX_BYTES || !sameDirectory(root, dir, binding))
       return;
     const bytes = Buffer.allocUnsafe(Number(stat.size) + 1);
     let length = 0;
@@ -71,15 +96,13 @@ function readIndexBytes(root: string, rel: string, expected: BigIntStats, bindin
     const after = fstatSync(fd, { bigint: true });
     const current = lstatSync(abs, { bigint: true });
     if (!sameDirectory(root, dir, binding) || !regular(after) || !regular(current)) return;
-    // Both metadata objects were just independently read. Reuse only the
-    // serialization of this very same current observation, not the observation.
-    const afterKey = searchFileKey(after);
-    const currentKey = searchFileKey(current);
-    if (afterKey !== currentKey) return;
-    if (current.size > MAX_INDEX_BYTES) return { kind: "oversize" as const, fileKey: currentKey };
-    if (length !== Number(stat.size) || currentKey !== key) return;
+    // All physical observations and byte checks stay in their original order.
+    // Serialize the exact confirmed file key once, never an old observation.
+    if (!sameFileKey(after, current)) return;
+    if (current.size > MAX_INDEX_BYTES) return { kind: "oversize" as const, fileKey: searchFileKey(current) };
+    if (length !== Number(stat.size) || !sameFileKey(current, key)) return;
     const data = bytes.subarray(0, length);
-    return { kind: "text" as const, fileKey: key, sha256: sourceDigest(data), bytes: data };
+    return { kind: "text" as const, fileKey: searchFileKey(current), sha256: sourceDigest(data), bytes: data };
   } finally {
     closeSync(fd);
   }
