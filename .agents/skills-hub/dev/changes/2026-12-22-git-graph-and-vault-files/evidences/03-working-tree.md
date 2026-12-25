@@ -1,0 +1,24 @@
+# B03 · B03 在图和右栏暂存并提交 · 验证进展（未签收）
+
+原票：[同名任务](../tasks/03-working-tree.md)。
+
+## 对象、范围与结论（历史冻结，不是最终交付）
+- 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
+- 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。
+- 原39票矩阵 f017accd2d12dbe210552377aa1c625097774428 的历史状态：implementation incomplete（非当前已通过）。原要求：普通工作树部分暂存/撤销、确认同一索引/内容、不丢草稿、不暗丢业务数据。
+- 当前具体收口：冻结实读 index 绑定只读基线、普通确认重新读取 scoped通过，不代表完整提交原子事务。未出生/独立检出/split index 普通窗口只读是子范围，后续必须用原实际用户入口。
+
+## 实际来源与分支边界
+- 实际本机 remote-tracking feat/b03-workbench-read-confirmation-20261225 → [6212accac047b94b97221285759f0c495e80fdd0](https://github.com/NAMEWTA/huhu/commit/6212accac047b94b97221285759f0c495e80fdd0)；tree 4cf76848c70872af893855e6355367bee93f94d0；Git原始父链顺序 31d1854a93b207583f89d0bcba101a23ab6d14a6；f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [31d1854a93b2](https://github.com/NAMEWTA/huhu/commit/31d1854a93b207583f89d0bcba101a23ab6d14a6) 的普通测试登记：plugins/versioning/test/workbench-baseline.test.ts, plugins/versioning/test/workbench-motion.test.tsx；登记不代表执行。
+
+## 已执行与未执行的真实入口
+- [官方 Linux #483](https://github.com/NAMEWTA/huhu/actions/runs/51720414022)，QA 526486dd5745cb92e7d181973c7b38085b427cd8，真产品 f542，官方 incomplete，原件 SHA256 d15b6da2ecc35f58d3183fd08853a2c730bbb8708137b6015bc9c3f232a43b9d。下列真实 scoped 记录不等价整票：
+  - unit-versioning-motion：passed；total=30，passed=30，failed=0，skippedOrOther=0；plugins/versioning/test/workbench-motion.test.tsx（源码 SHA256 d4512dc48597bd857b9c2aa78dc35a8ca3f858429b92ec06ef887214675bd3a8）。
+  - unit-staged-preview：passed；total=5，passed=5，failed=0，skippedOrOther=0；plugins/versioning/test/workbench-baseline.test.ts（源码 SHA256 51a021c33acb9a58ca8029b71ca43d5c4f73aec899d2b2cf413dbfc5d82841b6）。
+  - browser-versioning-desktop：not run；原选择 1 项，实际0；workflows/versioning-ux11.spec.ts（源码 SHA256 39d9df857b538f67a3244729c7e739a5537c4d6a81788d6adff45b189e840d17）。
+
+## 后续真实验收与限制
+- 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：plugins/versioning/test/workbench-motion.test.tsx；普通版本历史原入口。
+- 原后续缺口（历史记录，不替代已知新事实）：同 A22/B04事务责任，不再依赖只测mock；按普通正向用户路径做真实回读。
+- 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
