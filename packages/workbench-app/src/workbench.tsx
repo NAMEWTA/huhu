@@ -21,6 +21,7 @@ import {
   FocusPauseOnClose,
   host,
   HomeModule,
+  preloadHomeModule,
   CommandPalette,
   type CommandPaletteProps,
   type PaletteSearchHit,
@@ -410,6 +411,12 @@ function WorkbenchShell({
     const active = (browser && parseWebLocation(location.pathname)?.module) || "home";
     return createUiStore({ activeModule: active, openTabs: active === "home" ? ["home"] : ["home", active] });
   }, [browser]);
+  // Home is often the real first destination. Start its CSS and code while
+  // the Engine is connecting, rather than waiting for cards or a user click.
+  // A direct Notes URL has a Home tab, but a tab is not an active destination.
+  useLayoutEffect(() => {
+    if (ui.getState().activeModule === "home") void preloadHomeModule().catch(() => undefined);
+  }, [ui]);
   const navigation = useMemo(() => (browser ? createBrowserNavigation(ui, window) : null), [browser, ui]);
   useLayoutEffect(() => navigation?.start(), [navigation]);
   const openNotification = useCallback<OpenNotification>(

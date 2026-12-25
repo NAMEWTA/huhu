@@ -9,6 +9,7 @@ import { okAliases } from "../packages/editor/build/aliases.mjs";
 import { offlineEmojiAssets } from "../packages/editor/build/offline-emoji.mjs";
 import okScopePlugin from "../packages/editor/build/ok-scope-plugin.mjs";
 import { createPdfjsViewerAssetsPlugin } from "./pdfjs-viewer-assets.js";
+import workbenchThemeCss from "./workbench-theme-css.mjs";
 import { workbenchNotoFonts } from "./workbench-noto-fonts.js";
 
 /** 用调用者提供的仓库根定位配置与依赖，支持 Vite 和 electron-vite 的配置打包。 */
@@ -35,7 +36,7 @@ export function workbenchViteOptions(workspaceRoot: string): Pick<UserConfig, "c
       lingui({ configPath }),
       tailwindcss(),
     ],
-    css: { postcss: { plugins: [okScopePlugin()] } },
+    css: { postcss: { plugins: [okScopePlugin(), workbenchThemeCss(workspaceRoot)] } },
     resolve: { alias: okAliases(editorRoot) },
   };
 }

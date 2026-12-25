@@ -1,3 +1,4 @@
+import "./date-format-samples.css";
 import { SettingsGroup, SettingsRow, Button, Select } from "@huhu/ui";
 import { useId, useState } from "react";
 import { t } from "../i18n/zh-CN.js";

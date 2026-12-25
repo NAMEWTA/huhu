@@ -20,16 +20,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import {
-  createContext,
-  memo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { ContributionRegistry, HomeWidgetContribution, ModuleProps } from "../contributions.js";
 import { useCapability, useDiscoveredCapabilities, useEngine } from "../engine-client/react.js";
@@ -44,15 +35,9 @@ import { Dashboard } from "./Dashboard.js";
 import { WidgetReadStatus } from "./WidgetReadStatus.js";
 import { useDashboard } from "./useDashboard.js";
 
-export { WidgetReadStatus } from "./WidgetReadStatus.js";
+import { HomeTaskCardContext } from "./widget-context.js";
 
 type Instance = DashboardBoard["instances"][number];
-// Each task card has its own filter. Only the unfiltered count feeds the overview.
-export const HomeTaskCardContext = createContext<{
-  title: Instance["title"];
-  reportCount: (count: number) => () => void;
-} | null>(null);
-
 type Navigate = (id: string) => void;
 type HomeProps = { ui: StoreApi<UiState>; registry: ContributionRegistry } & Pick<ModuleProps, "registerProtection">;
 

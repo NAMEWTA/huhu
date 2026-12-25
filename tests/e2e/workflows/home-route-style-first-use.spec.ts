@@ -1,0 +1,134 @@
+import {
+  _electron as electron,
+  chromium,
+  expect,
+  test,
+  type Browser,
+  type ElectronApplication,
+  type Page,
+} from "@playwright/test";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { electronEnvironment, rmTree, root, stopVaultCore, testEnv } from "../helpers/launch.js";
+import { createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { observeRendererNetwork, type RendererNetwork } from "../helpers/renderer-network-ledger.js";
+import { entryReceipt, installAssetTiming } from "../helpers/renderer-entry-receipt.js";
+import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
+
+test.use({ trace: "off", screenshot: "off", video: "off" });
+
+async function visibleHome(page: Page) {
+  const home = page.getByTestId("home-dashboard");
+  await expect(home).toBeVisible({ timeout: 30_000 });
+  await expect(home).toHaveCSS("container-type", "inline-size");
+  await expect(home.getByTestId("card-open").locator("strong")).toHaveText(/^\d/);
+  await expect(home.locator(".hu-dashboard-grid")).toBeVisible();
+}
+
+test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与字体", async () => {
+  test.setTimeout(145_000);
+  const info = test.info();
+  const base = await mkdtemp(path.join(tmpdir(), "huhu-e1-entry-"));
+  const vault = path.join(base, "fixture-vault");
+  const profile = "--user-data-dir=" + path.join(base, "profile");
+  const env = testEnv();
+  delete env.HUHU_VAULT;
+  let app: ElectronApplication | undefined;
+  let browser: Browser | undefined;
+  const failed: unknown[] = [];
+  const measure = async (run: () => Promise<void>) => {
+    // A failed receipt is still a failed test, but it must not suppress the
+    // other independent startup observations.
+    try {
+      await run();
+    } catch (error) {
+      failed.push(error);
+    }
+  };
+  let desktopNetwork: RendererNetwork;
+  const launch = async () => {
+    app = await electron.launch({ args: [root, "--no-sandbox", profile], env: electronEnvironment(env) });
+    desktopNetwork = observeRendererNetwork(app.context(), "desktop", "huhu-app://workbench");
+    const page = await app.firstWindow();
+    await desktopNetwork.seed(page);
+    await page.evaluate(installAssetTiming);
+    return page;
+  };
+  await withFixtureCleanup(async () => {
+    await mkdir(vault);
+    let page = await launch();
+    await expect(page.getByTestId("vault-open")).toBeVisible({ timeout: 20_000 });
+    await measure(async () => {
+      const noVault = await entryReceipt(page, "desktop", "no-vault", info, desktopNetwork);
+      expect(noVault.assets.some((a) => a.dashboard)).toBe(false);
+    });
+    await app!.evaluate(({ dialog }, directory) => {
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [directory],
+      })) as typeof dialog.showOpenDialog;
+    }, vault);
+    await page.getByTestId("vault-open").click();
+    await visibleHome(page);
+    await app!.close();
+    app = undefined;
+    const note = "首屏样式探针.md";
+    await writeFile(path.join(vault, note), "首屏编辑器正文\n");
+    page = await launch(); // Same private profile; no HUHU_VAULT override or synthetic startup state.
+    await expect(page.getByTestId("vault-name")).toContainText("fixture-vault");
+    await visibleHome(page);
+    await measure(async () => {
+      const restored = await entryReceipt(page, "desktop", "restored-home", info, desktopNetwork);
+      expect(restored.assets.some((a) => a.dashboard)).toBe(true);
+    });
+    const { origin, link } = await createWebAccess(page, await startLocalHost(page), "入口样式探针");
+    browser = await chromium.launch();
+    const login = await browser.newPage();
+    const loginNetwork = observeRendererNetwork(login.context(), "web", origin);
+    await loginNetwork.seed(login);
+    await login.addInitScript(installAssetTiming);
+    await login.goto(origin);
+    await expect(login.getByRole("heading", { name: "访问 HUHU 工作台" })).toBeVisible();
+    await expect(login.getByLabel("网页访问密钥", { exact: true })).toBeEditable();
+    await measure(async () => {
+      const signedOut = await entryReceipt(login, "web", "login", info, loginNetwork);
+      expect(signedOut.assets.some((a) => a.dashboard)).toBe(false);
+    });
+    await login.close();
+    const direct = await browser.newPage();
+    const directNetwork = observeRendererNetwork(direct.context(), "web", origin);
+    await directNetwork.seed(direct);
+    await direct.addInitScript(installAssetTiming);
+    const url = new URL(link);
+    url.pathname = "/notes/" + encodeURIComponent(note);
+    try {
+      await direct.goto(url.href);
+    } catch {
+      throw new Error("无法导航到合成笔记");
+    }
+    const editor = direct.getByTestId("markdown-editor").locator(".ProseMirror");
+    await expect(editor).toHaveText("首屏编辑器正文", { timeout: 40_000 });
+    await expect(editor).toBeVisible();
+    await measure(async () => {
+      const notes = await entryReceipt(direct, "web", "direct-notes", info, directNetwork);
+      expect(notes.assets.some((a) => a.dashboard)).toBe(false);
+      expect(
+        notes.assets.some((a) => a.editorScope),
+        "real Notes editor must keep its vendor CSS",
+      ).toBe(true);
+    });
+    await direct.getByTestId("rail-module-home").click();
+    await visibleHome(direct);
+    await measure(async () => {
+      const switched = await entryReceipt(direct, "web", "notes-to-home", info, directNetwork);
+      expect(switched.assets.some((a) => a.dashboard)).toBe(true);
+    });
+    if (failed.length) throw failed[0];
+  }, [
+    ["关闭独立浏览器", () => browser?.close()],
+    ["关闭桌面", () => app?.close()],
+    ["停止隔离 Vault 进程", () => stopVaultCore(vault, env)],
+    ["清理合成资料库与配置", () => rmTree(base)],
+  ]);
+});

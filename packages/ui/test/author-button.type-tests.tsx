@@ -1,5 +1,6 @@
 import * as UI from "@huhu/ui";
 import { Button, CompletionButton, ContentButton, RoundSubmitButton } from "@huhu/ui/controls";
+import { SwipeActionRow } from "@huhu/ui/swipe-row";
 import { ArrowUp } from "lucide-react";
 
 // @ts-expect-error 控件内部类名由核心决定。
@@ -73,10 +74,15 @@ void UI.Popover;
   // @ts-expect-error 共享分隔条只接受具名变体和业务数据。
   style={{ color: "red" }}
 />;
-// @ts-expect-error 滑动行不能透传私有类。
-<UI.SwipeActionRow className="private-row" label="记录" onDelete={() => undefined}>
+// @ts-expect-error 滑动行仅从具名子入口导出，根入口不应加载手势层。
+void UI.SwipeActionRow;
+<SwipeActionRow label="记录" onDelete={() => undefined}>
   内容
-</UI.SwipeActionRow>;
+</SwipeActionRow>;
+// @ts-expect-error 专用入口的滑动行也不能透传私有类。
+<SwipeActionRow className="private-row" label="记录" onDelete={() => undefined}>
+  内容
+</SwipeActionRow>;
 // @ts-expect-error 浮层外观由核心绘制。
 <UI.AnchoredPopover open anchor={null} onOpenChange={() => undefined} style={{ background: "red" }} />;
 // @ts-expect-error 禁止菜单调用方传入自有类名。

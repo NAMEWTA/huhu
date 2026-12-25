@@ -31,6 +31,7 @@ test("A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真
       ".hu-schedule-summary",
       ".hu-month-calendar th",
       ".hu-calendar-scroll",
+      ".hu-dashboard",
       ...systemStyles.map(({ marker }) => marker),
     ],
     [".hu-date-box:has(:focus-visible)", ".hu-date-popup[role=dialog]", ".hu-view-content", ".hu-select"],
@@ -160,6 +161,10 @@ async function verifyCalendarGraphBoundary(ownership: CssOwnership, info: TestIn
       expect(entries.length, kind + " shell has a real dynamic edge to " + source).toBeGreaterThan(0);
       return { module, marker, entries };
     });
+    const home = owner("packages/workbench/src/home/HomeModule.tsx");
+    const homeEdges = systemEdges.filter((candidate) => staticClosure(candidate).has(home));
+    expect(boot.has(home), kind + " the real dashboard is not a static boot dependency").toBe(false);
+    expect(homeEdges.length, kind + " the host has a real route to Home").toBeGreaterThan(0);
     const normalNotes = staticClosure(explorer);
     expect(normalNotes.has(calendar), kind + " ordinary Notes must not prepay the daily calendar").toBe(false);
     const deferredEdges = [...new Set([...normalNotes].flatMap((name) => graph[name]?.dynamicImports ?? []))];
@@ -195,6 +200,15 @@ async function verifyCalendarGraphBoundary(ownership: CssOwnership, info: TestIn
         expect(files?.size, host + " " + marker).toBe(1);
         return [...files!.keys()][0]!;
       };
+      const dashboardCss = cssFile(".hu-dashboard");
+      expect(manifest.files[home]?.required, host + " Home is a destination, not a login dependency").toBe(false);
+      expect(normalAssets.has(dashboardCss), host + " direct Notes cannot statically require dashboard geometry").toBe(
+        false,
+      );
+      for (const edge of homeEdges)
+        expect(staticClosure(edge, true).has(dashboardCss), host + " Home immediately requires its geometry").toBe(
+          true,
+        );
       const formMarkers = [
         ".hu-date-control",
         ".hu-date-box",
