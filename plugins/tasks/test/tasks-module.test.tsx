@@ -3053,6 +3053,25 @@ test("A19 外部新建动作只随接收者订阅且始终使用最新已提交�
   expect(stopSecond).toHaveBeenCalledTimes(1);
 });
 
+test("A23 releasing an external create action makes its retained callback inert before a replacement opens", async () => {
+  const stop = vi.fn();
+  const first = vi.fn<(_show: () => void) => () => void>(() => stop);
+  const next = vi.fn<(_show: () => void) => () => void>(() => () => {});
+  render(first);
+  await settle();
+  const stale = first.mock.calls[0]![0];
+  render(next);
+  expect(stop).toHaveBeenCalledTimes(1);
+  const quick = get<HTMLInputElement>("task-quick-title");
+  typeInput(quick, "新接收者的草稿");
+  await act(async () => stale());
+  expect(get("task-editor")).toBeNull();
+  expect(quick.value).toBe("新接收者的草稿");
+  expect(fixture.engine.call.mock.calls.some(([name]) => name === "tasks.create")).toBe(false);
+  await act(async () => next.mock.calls[0]![0]());
+  expect(editorTitle().value).toBe("新接收者的草稿");
+});
+
 test("未修改详细表单时，重新打开使用当前快速草稿", async () => {
   render();
   const quick = get<HTMLInputElement>("task-quick-title");
