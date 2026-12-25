@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import { SlideDrawer } from "@huhu/ui";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import type { FileSession } from "../src/shared/files.js";
 import { FilesPanel } from "../src/ui/FilesPanel.js";
 
@@ -13,20 +15,26 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
-const call = vi.fn(async (capability: string) => {
-  if (capability === "ssh.fileSessions.directory") return { state: "unsupported", revision: 0 };
-  if (capability === "ssh.sftp.list") {
-    return {
-      path: "/home/test",
-      entries: [
-        { name: "docs", type: "dir", size: 0, mtime: 1_700_000_000_000, mode: "755" },
-        { name: "notes.txt", type: "file", size: 12, mtime: 1_700_000_000_000, mode: "644" },
-        { name: ".hidden", type: "file", size: 1, mtime: 1_700_000_000_000, mode: "600" },
-      ],
-    };
-  }
-  return {};
-});
+const call = vi.fn(
+  async (
+    capability: string,
+    _input?: Record<string, unknown>,
+    _options?: { write?: boolean; signal?: AbortSignal },
+  ) => {
+    if (capability === "ssh.fileSessions.directory") return { state: "unsupported", revision: 0 };
+    if (capability === "ssh.sftp.list") {
+      return {
+        path: "/home/test",
+        entries: [
+          { name: "docs", type: "dir", size: 0, mtime: 1_700_000_000_000, mode: "755" },
+          { name: "notes.txt", type: "file", size: 12, mtime: 1_700_000_000_000, mode: "644" },
+          { name: ".hidden", type: "file", size: 1, mtime: 1_700_000_000_000, mode: "600" },
+        ],
+      };
+    }
+    return {};
+  },
+);
 const engine = { call };
 vi.mock("@huhu/workbench", () => ({
   useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei" }),
@@ -248,4 +256,229 @@ test("终端与目录跟随：已连接抽屉传入活动 Shell 后可用，单�
   expect(JSON.parse(store.get(key)!)).toMatchObject({ followShellDirectory: false, followFileDirectory: false });
   await act(async () => more.click());
   expect(follow().getAttribute("aria-checked")).toBe("false");
+});
+
+function filesButton(panel: Element, label: string) {
+  return [...panel.querySelectorAll<HTMLButtonElement>('[data-testid="files-open"]')].find(
+    (button) => button.textContent === label,
+  )!;
+}
+
+function pendingText() {
+  let resolve!: (value: { text: string }) => void;
+  let reject!: (error: Error) => void;
+  const request = new Promise<{ text: string }>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  call.mockImplementationOnce(async () => request);
+  return { resolve, reject };
+}
+
+// jsdom supplies no native top layer. Exercise the real shared drawer, DOM and
+// application state here; the two existing real SSH journeys cover browser focus/geometry.
+function dialogAdapter() {
+  const prototype = HTMLDialogElement.prototype;
+  const originalShow = Object.getOwnPropertyDescriptor(prototype, "showModal");
+  const originalClose = Object.getOwnPropertyDescriptor(prototype, "close");
+  Object.defineProperties(prototype, {
+    showModal: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.setAttribute("open", "");
+        this.querySelector<HTMLButtonElement>("button")?.focus();
+      },
+    },
+    close: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.removeAttribute("open");
+      },
+    },
+  });
+  onTestFinished(() => {
+    if (originalShow) Object.defineProperty(prototype, "showModal", originalShow);
+    else Reflect.deleteProperty(prototype, "showModal");
+    if (originalClose) Object.defineProperty(prototype, "close", originalClose);
+    else Reflect.deleteProperty(prototype, "close");
+  });
+}
+
+test("A20 文件预览独立于滚动列表，读取期间能退出，正文以纯文本呈现并回到原行", async () => {
+  dialogAdapter();
+  const panel = await render();
+  const button = filesButton(panel, "notes.txt");
+  const wait = pendingText();
+  await act(async () => {
+    button.focus();
+    button.click();
+  });
+  const dialog = panel.querySelector<HTMLDialogElement>('dialog[data-testid="files-preview-drawer"]')!;
+  expect(dialog?.open).toBe(true);
+  expect(dialog.dataset.dialogLayout).toBe("detail-drawer");
+  expect(dialog.closest(".ssh-file-list")).toBeNull();
+  expect(dialog.querySelector('[role="status"]')?.textContent).toContain("读取");
+  expect(call.mock.calls.at(-1)?.slice(0, 2)).toEqual([
+    "ssh.sftp.read",
+    { fileSessionId: session.fileSessionId, path: "/home/test/notes.txt" },
+  ]);
+  expect(call.mock.calls.at(-1)?.[2]).toMatchObject({ write: true, signal: expect.any(AbortSignal) });
+  await act(async () => wait.resolve({ text: "第一行\n<notes>原文</notes>" }));
+  const text = dialog.querySelector('[data-testid="files-preview"]')!;
+  expect(text.textContent).toBe("第一行\n<notes>原文</notes>");
+  expect(text.childElementCount).toBe(0);
+  await act(async () => dialog.dispatchEvent(new Event("cancel", { cancelable: true })));
+  expect(dialog.open).toBe(false);
+  expect(document.activeElement).toBe(button);
+  expect(filesButton(panel, "notes.txt")).toBe(button);
+});
+
+test("A20 待读取关闭时立即撤销，晚到失败不影响下一次打开或上层提示", async () => {
+  dialogAdapter();
+  const panel = await render();
+  const button = filesButton(panel, "notes.txt");
+  const first = pendingText();
+  await act(async () => {
+    button.focus();
+    button.click();
+  });
+  const signal = call.mock.calls.at(-1)?.[2]?.signal;
+  const dialog = panel.querySelector<HTMLDialogElement>('dialog[data-testid="files-preview-drawer"]')!;
+  expect(dialog?.open).toBe(true);
+  await act(async () => dialog.querySelector<HTMLButtonElement>('button[aria-label="关闭"]')!.click());
+  expect(signal?.aborted).toBe(true);
+  const second = pendingText();
+  await act(async () => button.click());
+  await act(async () => second.resolve({ text: "当前打开的内容" }));
+  await act(async () => first.reject(new Error("旧读取不应提示")));
+  expect(panel.querySelector('[data-testid="files-preview"]')?.textContent).toBe("当前打开的内容");
+  expect(panel.textContent).not.toContain("旧读取不应提示");
+});
+
+test("A20 同路径换远端会话，旧读取消且迟到正文不能替代新会话的预览", async () => {
+  dialogAdapter();
+  const panel = await render();
+  const original = pendingText();
+  await act(async () => filesButton(panel, "notes.txt").click());
+  const signal = call.mock.calls.at(-1)?.[2]?.signal;
+  const nextSession = { ...session, fileSessionId: "second-session", connectionId: "other-connection" };
+  const next = await render({ session: nextSession });
+  expect(next.querySelector("dialog[open]")).toBeNull();
+  expect(signal?.aborted).toBe(true);
+  const current = pendingText();
+  await act(async () => filesButton(next, "notes.txt").click());
+  expect(call.mock.calls.at(-1)?.[1]).toEqual({
+    fileSessionId: nextSession.fileSessionId,
+    path: "/home/test/notes.txt",
+  });
+  await act(async () => current.resolve({ text: "新的工作区" }));
+  await act(async () => original.resolve({ text: "过去工作区的旧文件" }));
+  expect(next.querySelector('[data-testid="files-preview"]')?.textContent).toBe("新的工作区");
+  expect(next.textContent).not.toContain("过去工作区的旧文件");
+});
+
+test("A20 窄屏已有 SSH 面板抽屉时，子预览可独立关闭而不移除文件面板", async () => {
+  dialogAdapter();
+  const closeParent = vi.fn();
+  await act(async () => {
+    root.render(
+      <SlideDrawer open onClose={closeParent} title="SSH 面板" side="right" variant="panel">
+        <FilesPanel session={session} compact />
+      </SlideDrawer>,
+    );
+  });
+  const parent = container.querySelector<HTMLDialogElement>("dialog.hu-slide-drawer")!;
+  const panel = parent.querySelector<HTMLElement>('[data-testid="files-panel"]')!;
+  const button = filesButton(panel, "notes.txt");
+  const wait = pendingText();
+  await act(async () => {
+    button.focus();
+    button.click();
+  });
+  await act(async () => wait.resolve({ text: "抽屉内的文件" }));
+  const child = panel.querySelector<HTMLDialogElement>('dialog[data-testid="files-preview-drawer"]')!;
+  expect(child?.open).toBe(true);
+  expect(parent.open).toBe(true);
+  await act(async () => child.dispatchEvent(new Event("cancel", { cancelable: true })));
+  expect(parent.open).toBe(true);
+  expect(closeParent).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(button);
+});
+
+test("A20 新会话列表尚未发布时不显示旧行，也不能用新会话读取旧列表条目", async () => {
+  dialogAdapter();
+  const oldPanel = await render();
+  const oldButton = filesButton(oldPanel, "notes.txt");
+  let publish!: (reply: {
+    path: string;
+    entries: { name: string; type: string; size: number; mtime: number; mode: string }[];
+  }) => void;
+  const newList = new Promise<{
+    path: string;
+    entries: { name: string; type: string; size: number; mtime: number; mode: string }[];
+  }>((resolve) => {
+    publish = resolve;
+  });
+  call.mockImplementationOnce(async () => newList);
+  const nextSession = { ...session, fileSessionId: "second-session", connectionId: "other-connection" };
+  const next = await render({ session: nextSession });
+  expect(next.querySelector('[data-testid="files-open"]')).toBeNull();
+  expect(oldButton.isConnected).toBe(false);
+  await act(async () => oldButton.click());
+  expect(call.mock.calls.filter(([capability]) => capability === "ssh.sftp.read")).toHaveLength(0);
+  await act(async () =>
+    publish({ path: "/home/test", entries: [{ name: "notes.txt", type: "file", size: 2, mtime: 1, mode: "644" }] }),
+  );
+  const read = pendingText();
+  await act(async () => filesButton(next, "notes.txt").click());
+  await act(async () => read.resolve({ text: "当前会话已发布" }));
+  expect(next.querySelector('[data-testid="files-preview"]')?.textContent).toBe("当前会话已发布");
+});
+
+test("A20 退出动画尚在播放时再次打开同文件，新读取期间不复用旧正文", async () => {
+  dialogAdapter();
+  const animations = installFakeAnimate();
+  onTestFinished(() => removeFakeAnimate());
+  const panel = await render();
+  const button = filesButton(panel, "notes.txt");
+  const first = pendingText();
+  await act(async () => {
+    button.focus();
+    button.click();
+  });
+  await act(async () => first.resolve({ text: "上次的正文" }));
+  const original = panel.querySelector<HTMLDialogElement>('dialog[data-testid="files-preview-drawer"]')!;
+  expect(original?.querySelector("pre")?.textContent).toBe("上次的正文");
+  await act(async () => {
+    for (const animation of animations) if (animation.state === "running") animation.finish();
+  });
+  await act(async () => original.dispatchEvent(new Event("cancel", { cancelable: true })));
+  expect(original.hasAttribute("data-closing")).toBe(true);
+  const next = pendingText();
+  await act(async () => button.click());
+  const newDrawer = panel.querySelector<HTMLDialogElement>('dialog[data-testid="files-preview-drawer"]')!;
+  expect(newDrawer.querySelector("pre")).toBeNull();
+  expect(newDrawer.querySelector('[role="status"]')?.textContent).toContain("读取");
+  await act(async () => next.resolve({ text: "此次读取" }));
+  expect(newDrawer.querySelector("pre")?.textContent).toBe("此次读取");
+  expect(panel.querySelectorAll("dialog[open]")).toHaveLength(1);
+  await act(async () => {
+    for (const animation of animations) if (animation.state === "running") animation.finish();
+  });
+});
+
+test("A20 宿主收起且保留文件组件时，中止旧读；恢复原面板不会自动重新打开文件", async () => {
+  dialogAdapter();
+  const panel = await render();
+  const read = pendingText();
+  await act(async () => filesButton(panel, "notes.txt").click());
+  const signal = call.mock.calls.at(-1)?.[2]?.signal;
+  const closed = await render({ previewActive: false });
+  expect(signal?.aborted).toBe(true);
+  expect(closed.querySelector("dialog[open]")).toBeNull();
+  await act(async () => read.resolve({ text: "旧面板返回" }));
+  const visible = await render({ previewActive: true });
+  expect(visible.querySelector("dialog[open]")).toBeNull();
+  expect(visible.textContent).not.toContain("旧面板返回");
+  expect(call.mock.calls.filter(([capability]) => capability === "ssh.sftp.read")).toHaveLength(1);
 });

@@ -1572,7 +1572,17 @@ test("远程连接：使用模块密码完成指纹确认、Exec、交互终端�
     await expect(files.getByTestId("files-path")).toHaveText("/home/test");
     await expect(files.getByTestId("files-row").filter({ hasText: "说明.txt" })).toBeVisible();
     await files.getByTestId("files-open").filter({ hasText: "说明.txt" }).click();
-    await expect(files.getByTestId("files-preview")).toHaveText("远端说明文件");
+    const filePreview = files.getByRole("dialog", { name: /预览/ });
+    await expect(filePreview).toBeVisible();
+    await expect(filePreview.getByTestId("files-preview")).toHaveText("远端说明文件");
+    expect(
+      await filePreview.evaluate(
+        (node) => node instanceof HTMLDialogElement && node.matches(":modal") && !node.closest(".ssh-file-list"),
+      ),
+    ).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(filePreview).not.toBeVisible();
+    await expect(files.getByTestId("files-open").filter({ hasText: "说明.txt" })).toBeFocused();
 
     const local = path.join(vault, "上传.txt");
     writeFileSync(local, "来自本机");

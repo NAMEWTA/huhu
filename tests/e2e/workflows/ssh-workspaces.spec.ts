@@ -738,7 +738,17 @@ async function verifyDirectoryFollow(kind: "bash" | "zsh") {
     const sourceFile = files.getByRole("button", { name: "source-marker.txt", exact: true });
     await expect(sourceFile).toBeVisible();
     await sourceFile.click();
-    await expect(files.getByTestId("files-preview")).toContainText("real fixture source");
+    const filePreview = files.getByRole("dialog", { name: /预览/ });
+    await expect(filePreview).toBeVisible();
+    await expect(filePreview.getByTestId("files-preview")).toContainText("real fixture source");
+    expect(
+      await filePreview.evaluate(
+        (node) => node instanceof HTMLDialogElement && node.matches(":modal") && !node.closest(".ssh-file-list"),
+      ),
+    ).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(filePreview).not.toBeVisible();
+    await expect(sourceFile).toBeFocused();
     await files.getByTestId("files-up").click();
     await expect(files.getByTestId("files-path")).toHaveText(remoteHome);
     expect(inputs.join("")).not.toContain("builtin cd");
