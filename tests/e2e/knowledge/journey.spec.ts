@@ -550,6 +550,12 @@ test("B07 显示规则反选与移动跟随：真实设置保存、取消、暂�
     await expect(treeItem(page, "draft.md")).toBeVisible();
     await page.getByTestId("notes-hidden-toggle").click();
     await expect(treeItem(page, "draft.md")).toHaveCount(0);
+    await page.getByTestId("notes-hidden-manage").click();
+    const ruleList = page.getByRole("list", { name: "文件显示规则" });
+    await expect(ruleList).toBeVisible();
+    const negation = ruleList.getByRole("listitem").filter({ hasText: "!B07-out/keep.md" });
+    await expect(negation.getByRole("button", { name: "移除此行", exact: true })).toBeVisible();
+    await page.getByTestId("notes-hidden-manage").click();
     await openSettings();
     await expect(edit).toHaveValue(rules);
     const draft = rules + "\n# 当前草稿";
