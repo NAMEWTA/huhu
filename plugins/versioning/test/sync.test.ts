@@ -177,6 +177,44 @@ describe("纳入范围（ACC-VS-06）", () => {
     for (const rel of local) expect(existsSync(path.join(b.root, rel))).toBe(false);
     expect(classify(".HUHU/Local/other", []).include).toBe(false);
   });
+  test("旧 Vault 默认同步实际远端树不包含账本正文、附件与 MCP 配置", async () => {
+    const { a, b, remote } = await twoVaults();
+    put(a.root, "Wiki/original.md", "已有笔记");
+    await a.sync.run("sync");
+    await b.sync.run("pull");
+    const privateFiles = [
+      ".huhu/ledger/books.json",
+      ".huhu/ledger/books/00000000-0000-4000-8000-000000000001/state.json",
+      ".huhu/ledger/books/00000000-0000-4000-8000-000000000001/attachments/00000000-0000-4000-8000-000000000002",
+      ".huhu/mcp/sources.json",
+      ".huhu/local/fixture",
+      ".huhu/runtime/fixture",
+      ".huhu/cache/fixture",
+    ];
+    for (const file of privateFiles) put(a.root, file, "synthetic-local-only");
+    put(a.root, "Wiki/new.md", "显式普通笔记");
+    const preview = await a.sync.preview();
+    expect(preview.push).toContain("Wiki/new.md");
+    for (const file of privateFiles) {
+      expect(preview.push, file).not.toContain(file);
+      expect(classify(file, DEFAULT_SYNC.exclude).include, file).toBe(false);
+    }
+    for (const file of privateFiles.slice(0, 4)) {
+      expect(preview.skipped, file).toContainEqual({ path: file, reason: expect.any(String) });
+    }
+    expect(await a.sync.run("sync")).toMatchObject({ pushed: true });
+    const remoteFiles = git(remote, "ls-tree", "-r", "--name-only", "-z", "main").split("\0");
+    expect(remoteFiles).toEqual(expect.arrayContaining(["Wiki/original.md", "Wiki/new.md"]));
+    for (const file of privateFiles) expect(remoteFiles, file).not.toContain(file);
+    for (const prefix of [".huhu/ledger/", ".huhu/mcp/", ".huhu/local/", ".huhu/runtime/", ".huhu/cache/"])
+      expect(remoteFiles.some((file) => file.startsWith(prefix)), prefix).toBe(false);
+    await b.sync.run("pull");
+    expect(readFileSync(path.join(b.root, "Wiki/new.md"), "utf8")).toBe("显式普通笔记");
+    for (const file of privateFiles) {
+      expect(existsSync(path.join(b.root, file)), file).toBe(false);
+      expect(readFileSync(path.join(a.root, file), "utf8"), file).toBe("synthetic-local-only");
+    }
+  });
   test("default sync exclusions keep private managed knowledge local and retain ordinary Wiki paths", () => {
     for (const file of [
       ".huhu/knowledge/wiki/wiki-example01/memories/a.md",
