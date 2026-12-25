@@ -1,5 +1,60 @@
 # 工作台云端交接
 
+## Mac 接续 · 开发分支和验证状态（非最终审核）
+
+| 作用 / 直接父 | 当前可恢复提交 | 验收范围 |
+| --- | --- | --- |
+| A04/A13 共同产品 `qa/workbench-delivery-w12` / dddf248c6 | [修复叶 bdb38da11](https://github.com/NAMEWTA/huhu/tree/bdb38da116d58b340109bf50f53df9a6d21a0763)，依次 e163f4053 → 6a81e1cd3 → bdb38da11 | 分别修真上传中断的两个后端结果、四槽实淘汰后IME、未发POST时的真取消；三次独立推送，不以跳CI算通过。[#449](https://github.com/NAMEWTA/huhu/actions/runs/51704153455) 绑定CI 8c35939be，唯一父bdb38da11；完整复验按实际终态更新。 |
+| A12 原叶 `feat/a12-restricted-search-and-read-models` / c9ffe5f1b | [修复叶 de2478550](https://github.com/NAMEWTA/huhu/tree/de2478550586b0e8396e98651f52a128c255b4ad)，依次 6c8c6769e → 7b9f59ce3 → de2478550 | 独立加入旧量尺的复用语句反例；按调用计量实际执行；最后才优化产品中同次已核验文件键的重复构造。三个检查点均非性能通过，仍需同宿主的小正反例以及原端到端每比例p95、真实外改至全量回读。 |
+| A14 原叶 `fix/a14-feature-widget-css` / d7889f244 | [#448](https://github.com/NAMEWTA/huhu/actions/runs/51703912341)，CI-only 7955a9137 单父d7889f244 | Linux三产物和私有CSS归属通过；必要CSS在三个投影均超120KB。[正式结果](evidence/linux-renderer-448/README.md)。 |
+| #447 原错误实验与交接 | 原产品523fa320b → CI 8f0d2ac2f；[原回执](evidence/windows-native-original-447/README.md) | 0/3；精确首败用于后续修正，不能给绿。 |
+
+修复与验证叶未提前合主线；生产候选不含用户现有主检出改动。分支未通过对应签收及同源组合验证之前不改 main，不执行两次最终推送、收尾删除、打标签、发行或部署。没有用仓库里的历史绿色替代当前39票终验。
+
+**2026-12-25 09:40 UTC+8 · 已在用户指定 Mac 恢复开发。** 原产品、Windows [#447](https://github.com/NAMEWTA/huhu/actions/runs/51702913488) 三条原用例 0/3 通过，首次定位实际断言 Mail 1867、session 237/322；[正式报告和两份原生回执](evidence/windows-native-original-447/README.md)。先独立修复并在新 SHA 完整复验，不以诊断代替同 SHA 全量。主线暂不合入，先保全未验叶；A12/A14、A01 基线、其余39票以及A24仍待验证。
+
+## 2026-12-25 09:18 UTC+8 · 原SHA远端保全与#446最终实证
+
+最新接续优先于下方历史记录。实际通过 GitHub 正常非强制推送并回读原 [fix/a14-feature-widget-css](https://github.com/NAMEWTA/huhu/tree/d7889f244c45f0e81d02344efd393dc1488a7103) ：原始 commit `d7889f244c45f0e81d02344efd393dc1488a7103`，tree `2d068a7ecef69b83dd80f2058f68cc956992ca6b`，唯一父 `a14878971a8c81d9dfd2d6ffc8f23842160e6a40`，官方 Actions 查此SHA为0；这是未验收保存提交，不算通过。原 [branch-map](reproduction/cross-computer-2026-12-25/branch-map.tsv) 的29/29真实本地开发分支原SHA全部精确可恢复，13个实际远端refs覆盖了所有原始祖先；29组有序parents及实际祖先关系已逐一再核验。两实际worktree均可依原分支获取，无需旧电脑。接收者从[恢复说明](reproduction/cross-computer-2026-12-25/README.md)进入，原 bundle 仍作为独立精确恢复的备份。
+
+官方 [Windows-only #446](https://github.com/NAMEWTA/huhu/actions/runs/51570193849) 是 CI `4826027886bee204ea8be8c355621aee7024f9a0`，唯一父且原产品 `523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c`；Windows [job159386735957](https://github.com/NAMEWTA/huhu/actions/runs/51570193849/job/159386735957) 失败，另4jobs skipped。已经从官方 [artifact17762591325](https://github.com/NAMEWTA/huhu/actions/runs/51570193849/artifacts/17762591325) 真下载、校验，并在 [本Change保留官方脱敏结构化验收原字节](reproduction/cross-computer-2026-12-25/windows-native-v2-51570193849-artifact17762591325.zip)。65,178 bytes，SHA256 `2238fbd56622f47b875785d4324ccbd8f13ae51da39245b548fe1fddb243cf16`，21个仅JSON/JSONL成员校验CRC、JSON结构及敏感模式；不含原始日志、用户资料、构建产物。避免此前官方artifact到期导致接续失证。
+
+| 门禁 | 实际原case结果 |
+|---|---|
+| 资源准入、依赖、生产build、Chromium | PASS（此 Windows CI scope） |
+| 两条原A04定向见证 | 2/2，通过，另22为设计未选择，不是全量通过 |
+| 完整 native Mail | 23/24，1失败，0skip/todo |
+| 完整 Mail Vitest | 精确24文件，181/181，0skip/todo |
+| 完整 native session-flush | 33/35，2失败，0skip/todo |
+
+三条确切失败（artifact中均为unexpected、outcomes failed；覆盖数一致）：
+
+- `tests/e2e/workflows/mail.spec.ts:1805` **窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证哈希并可取消**，13,571ms。
+- `tests/e2e/knowledge/session-flush.spec.ts:224` **C06 停放恢复读盘在途时保留富文本组合输入，条件保存仍保护磁盘新版**，9,596ms。
+- `tests/e2e/knowledge/session-flush.spec.ts:293` **C06 停放恢复读盘遇到组合输入时，磁盘回退也只自动保存提交后的文字**，10,000ms。
+
+先在合法同产品候选、按原真实fixture定位这三条，再保原全Mail/session全量复验及跨Change场景，不根据当前报告臆测失败根因。历史其他宿主/局部通过仍只适用其原SHA/范围；A04/A13均不签整票。A12 restricted search/watch门禁仍红，A14新私有CSS生产图中断，并无最终同源A24三安装器/Linux服务端验收。当前无产品分支符合提前合入main的条件；`origin/main`仍 `3e0fc410d63664f1816c470ad691428bcbeb3a23`。当前仅保存与交接，不触发新QA、不开启新开发、不做两次最终main推送、发布、归档或清理。
+
+## 2026-12-25 09:14 UTC+8 · 跨电脑接续保全（非整批验收）
+
+用户本次优先要求将现有成果 commit/push、把跨电脑持久化材料放入本 Change 和将尚不具备合入资格的 worktree 保全远端，而不是继续扩张实施/重复全套。原39票硬门槛与禁止升版、标签、发行、部署、归档不变；仍不得提前清理 reproduction。已实际恢复原云工作机，昨日 A14 52已改+14未跟踪源码文件全部仍在，确认tracked diff SHA256 `2dc9c6b15ada885843a8393cc38ffda259f751c5242d60048eff18266e36fe10` 与停点一致，逐个核定路径后将66文件完整提交原 `fix/a14-feature-widget-css` 叶 `d7889f244c45f0e81d02344efd393dc1488a7103`（tree `2d068a7ecef69b83dd80f2058f68cc956992ca6b`，未验收 `[skip ci]`）。两实际检出源均已提交、无源未跟踪；一检出是本次专用 `handoff/workbench-delivery-2026-12-25`（原A14叶真实保留），另一为历史独立积分树 `qa/workbench-delivery-a04-native-v2` `4826027886bee204ea8be8c355621aee7024f9a0`，保留现有开发资料；接手电脑可自己创建独立worktree，无需旧机器或旧目录。原云可用盘约16 GiB，今天没有重跑构建/产品测试；下一电脑依据根AGENTS及environment现实资源重新准入。Mac若使用仍只限用户明确指定路径隔离范围，不读取其他资料或做系统安装。
+
+**跨电脑入口：** [恢复说明](reproduction/cross-computer-2026-12-25/README.md)，[原 A14 精确 Git bundle](reproduction/cross-computer-2026-12-25/a14-feature-widget-css.bundle)，[候选归档](reproduction/cross-computer-2026-12-25/candidate-patches.zip)，[逐原件内容/基准/依赖索引](reproduction/cross-computer-2026-12-25/candidate-index.json)，[实际29本地分支及有序parents/远端祖先映射](reproduction/cross-computer-2026-12-25/branch-map.tsv)。独立bare恢复已实证 A14 原3提交、原tree完整（唯一prereq57dd，未重写）；100份实际仍需接续的patch/协议/指纹逐byte校验，无选定件缺失，不带源快照、用户数据、凭据、依赖、原始日志或临时build。旧已被合入/替代的A13、A04等patch不重复保存。候选ZIP不允许整体apply，逐票独立核基准与真实行为。若原A14直接远端ref已建立核对SHA/tree后直接fetch，否则按README bundle原样恢复；不可用伪造SHA替代。当前交接以QA `dddf248c6b0f49e29af0f9d894647ee6f8485486` 为底，不用旧分支文档覆盖新交接。
+
+**A04 新实证 #446（替代昨日「待触发」状态）：** 被取消的原候选 v1 [51569180500](https://github.com/NAMEWTA/huhu/actions/runs/51569180500) `996da363c...`：意外同时运行未单独资源准入的Linux vendor；Win前置13.43 GiB过，其 owned-command 初始context还仅允许旧w12 ref，install exit125，build/Chromium/2/24/全Mail/session均未运行；全run实际取消。已修正独有v2 [51570193849](https://github.com/NAMEWTA/huhu/actions/runs/51570193849) `4826027886bee204ea8be8c355621aee7024f9a0` 唯一父原产品 `523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c`（仅3批准CI/guard文件变化）；独有实际Windows [job159386735957](https://github.com/NAMEWTA/huhu/actions/runs/51570193849/job/159386735957) 失败。实际资源准入/依赖/生产build/Chromium通过；两个原始 A04 Windows 定向见证 **2/2通过**；原Mail全Vitest project **24文件通过**；完整 native mail.spec.ts、完整 native session-flush 各实际 exit1 失败，不能用定向、单元或旧源证据冒充。其余4个job均实际skipped。官方脱敏 [artifact17762591325](https://github.com/NAMEWTA/huhu/actions/runs/51570193849/artifacts/17762591325)，65,178 bytes，SHA256 `2238fbd56622f47b875785d4324ccbd8f13ae51da39245b548fe1fddb243cf16`，有效期至2027-01-07 11:08:41 UTC。若未保存到本交接，接收者先官方权限下载、校验SHA、读取 `summary.json` 及case结构结果，列真实失败title/line/count；当前只核实阶段状态，不虚构case细目。禁止重跑已取消旧run假装新证据。原A04/A13产品 scoped 本地237/237与精确523fa build通过仍有效，仅限其源/范围；新完整native失败不签A04或A13。
+
+**A14 本轮实证与下一步：** 原tests-only `505a66b105359571b732d6393ed6c0663eb85713` 实际2/2红（根data-table CSS与Gateway旧入口）；私有6组组件及共享保留源真实ownership5/5。首次全UI249/348，98旧测试仍从已经移除根barrel导入组件，另1是同原未改tokens.css格式换行、不是曲线数值；测试fixture迁真实子入口、PostCSS比较真实语义值 `a14878971a8c81d9dfd2d6ffc8f23842160e6a40`，原断言不删、不改曲线；全UI34文件348/348，Notes image-view21/21（369/369，无未捕获）。真实本地 `pnpm build` 被暂停中断exit130，standalone未启动、新renderer图/新指标/全strict/quality未验。上个已构建 A14 `57dd8ef3ffd29563630a21188aab2163c24ac8d6` raw CSS Desktop227553/Web228998（>120KB）；JS gzip约497/496KB，未完成四真实首用。先在原d788干净检出按项目Node24.24.0/pnpm12.10.1与冻结依赖安装，真实 `pnpm build`、`pnpm --filter @huhu/web run build`、`HUHU_U0_DESKTOP_APP="$PWD/apps/desktop" pnpm e2e tests/e2e/workflows/feature-widgets-css.spec.ts --workers=1`（实际构建图的静态产物测试，不是浏览器首用）。然后 `pnpm typecheck` 含根vendor declarations先决，`pnpm lint`、`pnpm format:check`、`pnpm knip`，按原A14四真实E1及CSS/JS预算再继续下一date-controls候选。严禁降低 E1/E2 或拿旧产物通过替代。
+
+**主线资格：** 39票最终同产品SHA的新终签收仍0；A02–A11的10票旧历史合入/有限历史通过（A04已发现真实回归重开），不能作为新的A24。`main`/`origin/main` 实际仍 `3e0fc410d63664f1816c470ad691428bcbeb3a23`，其 [#440 CI](https://github.com/NAMEWTA/huhu/actions/runs/51491770135) 三平台lint失败、vendor通过；非新候选。A01/W1/W2、A12 E2原p95 25ms/watch50ms仍严重未达（不许减权限扫描/原子性），A14 CSS与E1、A15–A22真实UI/能力契约/安全、B01–B15前置与原票、A23/A24三平台桌面安装器/Linux server同提交与双main推送/反思/清理未完成。无新产品分支足以安全推进 main；本次专用交接分支不是main交付，保留原DAG。先取得 #446真实逐case失败证据、并按原分支推进；共享真实A04/A13 scope可复用且其它旧参与者/全局主进程多窗口真正actuation、native IME、Mac受限IPC仍待验。
+
+### 建议使用的技能与接续提示
+
+先 `dev-handoff` 读本文件与同 Change [program.md](program.md)、[spec.md](spec.md)，核上述远端、原sha、bundle及资源；依 `dev-workflow`/`dev-program` 判断前置，`dev-worktree` 从叶到原直接父做独立真实双亲组合验证，`dev-build`/`dev-verify` 实际原回归与原门禁；冲突用 `dev-merge-conflict`，最终全部达到原终点才 `dev-reflect` 及收尾。不从main重开或拿旧任务回执代替实际条件。可复制提示：
+
+```text
+使用 dev-handoff 读取 .agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/handoff.md，核实当前origin真实分支/精确SHA及本Change跨电脑恢复包、#446失败证据、实际资源，优先完成最早原门禁和A14已保全叶。沿原39票/双提交交付与禁止发行归档约束继续，不盲apply候选、不提前main。
+```
+
 ## 2026-12-24 18:46 UTC+8 · A04 / A13 独立积分树组合、固定 native QA 下一步
 
 **当前实证组合不是 A24 或整批签收。** 39票最终同 SHA 尚无整票签收；A02–A11 10票旧主线历史通过/合入，A04重新打开，其他旧票历史范围仍需最终组合复验。远端 main 仍 `3e0fc410d63664f1816c470ad691428bcbeb3a23`，禁止提前 main、升版/标签/Release/部署/归档。真实新 QA 产品 `523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c`（树 `6c81583d31d20ae5e4d5c449a66f3b06c9e1da12`）含已真核的 A04 原回执、global 先获许可后另一参与者等待时新编辑、确切 Vault scope、picker跨新会话、Home布局迟到和A13异常导航。独立积分树真实27 frozen offline install 2.9s，同卷 hardlink；唯一app-shell测试冲突保双方，不用旧文档覆盖新交接。原9文件237/237无未捕获异常；生产build18s/新exact SHA build-info 523fa、0.0.23不变；新清洁积分strict首败是未生成vendor declarations，依根规则真实3 vendor build:types后原strict三包93s、全lint/format2303/knip真实全过，不放宽。

@@ -1,5 +1,7 @@
 # A14 · 单构建图双宿主投影（阶段证据，不签整票）
 
+**2026-12-25 · 原 d788 的 Linux 实际三投影与 CSS 私有归属。** [正式回执及两份官方原报告](../../2026-12-22-workbench-delivery-program/evidence/linux-renderer-448/README.md)。双宿主和独立 Web 构建成功，原 CSS 数据表等归属用例1/1。三图必要CSS依次209436/210881/210866字节，超120KB，完整首用/真网络未验；不据此签全票。
+
 2026-12-24 Dot Linux，用户已确认 A 原型与 39 票，但本票只完成宿主投影独立实际构建子切片。原 [A14 任务](../tasks/14-single-graph-dual-entry-and-lazy-chunks.md) 和 [总交接](../../2026-12-22-workbench-delivery-program/handoff.md) 门槛不变。
 
 - 首败 `257f36312fc1780d56ce0ecf49f19130fbe2239b` 使用真实 Hono route 和普通合成文件：旧首页返回不登记 index，未登记 desktop JS 和旧 index 均200。复验原清单隔离正确。正式宿主 12 文件 130/131，唯一旧 IPv6 实际 host bind 后fetch timeout；不将失败改 skip。
@@ -17,3 +19,11 @@
 ## 2026-12-24 17:41 真实同产品服务包子片
 
 `bb32d50a1805203f33a8d0030ef4813bcecfe270` 与529产品树相同、实际干净构建及官方Node24.24 Linux x64/pnpm12.10.1，实际完整build24.017s/CSS A/B/C=0，原 package:linux 33.072s exit0，64MiB tar SHA256 `71626c47101434ddb5a42dfa5fedb77af2994dc1f5b5f4bd52226ad7b0f76ad2`，独立原checker完整747文件、真实打包后的node和CLI `--version` exit0输出0.0.23。严格非发布，不是A24最终、仍缺三安装器与真实服务端旅程、四路径冷启及CSS预算。[总交接](../../2026-12-22-workbench-delivery-program/handoff.md)。
+
+## 2026-12-25 09:14 UTC+8 · 私有控件CSS切片跨电脑保全（尚未签收）
+
+原 A14 父 `57dd8ef3ffd29563630a21188aab2163c24ac8d6`。tests-only `505a66b105359571b732d6393ed6c0663eb85713` 真2/2失败，私有六种控件CSS和所有业务真实子入口、共享controls不删除的候选后ownership5/5。第一次完整UI249/348；98旧测试仍从已移除根entry导入，1旧同源tokens格式换行。fixture `a14878971a8c81d9dfd2d6ffc8f23842160e6a40` 改真实子entry/同原PostCSS语义token值，没改曲线数值或放宽行为；复验原UI34文件348/348及Notes image-view21/21，0未捕获异常。生产build实际暂停exit130、standalone、feature-widget实际manifest静态图、严格类型、全质量、新CSS bytes及原四路浏览器性能均未验。
+
+2026-12-25 实际恢复原全66文件并原样提交 `d7889f244c45f0e81d02344efd393dc1488a7103`，tree `2d068a7ecef69b83dd80f2058f68cc956992ca6b`。此为独立叶保全而非A14通过。原完整三提交、父和tree经独立bare Git恢复实证，跨电脑通过[接续包](../../2026-12-22-workbench-delivery-program/reproduction/cross-computer-2026-12-25/README.md)恢复原SHA，不用旧分支覆盖。原57dd artifact raw CSS227553/228998 >120KB，JS gzip约497/496KB，勿误报新测量。恢复后按原节点真实build、Web standalone、实际graph、type/quality及E1四真实首用。后续date-controls仅在目前切片真实过后叠，A15/A16需逐hunk适配，原型/字体/其他门禁保持。
+
+09:18 官方已实际正常推送并回读 [fix/a14-feature-widget-css](https://github.com/NAMEWTA/huhu/tree/d7889f244c45f0e81d02344efd393dc1488a7103)，原d788/tree/父均未重写；保全提交无CI运行，仍非签收。

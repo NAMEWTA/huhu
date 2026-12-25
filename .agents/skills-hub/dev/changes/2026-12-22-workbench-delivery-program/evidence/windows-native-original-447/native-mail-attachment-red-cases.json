@@ -1,0 +1,40 @@
+{
+  "result": {
+    "passed": 0,
+    "failed": 1,
+    "skipped": 0,
+    "todo": 0,
+    "total": 1
+  },
+  "cases": [
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 1805,
+      "name": "窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证哈希并可取消",
+      "status": "unexpected",
+      "outcomes": [
+        {
+          "status": "failed",
+          "duration": 19527,
+          "failureLines": [
+            1867
+          ]
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "expectedCount": 1,
+    "originalCount": 24,
+    "actualCaseCount": 1,
+    "notSelectedByDesign": 23,
+    "witnesses": [
+      {
+        "file": "workflows/mail.spec.ts",
+        "name": "窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证哈希并可取消",
+        "line": 1805
+      }
+    ],
+    "verified": true
+  }
+}

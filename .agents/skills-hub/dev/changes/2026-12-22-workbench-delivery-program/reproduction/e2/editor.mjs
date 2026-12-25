@@ -77,7 +77,7 @@ function observeCalls(dispatcher) {
   };
 }
 
-export async function editor(api,binary,doc,tail,dir,vaultId,dispatcher) {
+export async function editor(api,binary,doc,tail,dir,vaultId,dispatcher,entryHash) {
   const config={enabled:true,bind:'127.0.0.1',port:0};
   const before=await measure('editor.preEdit',{},async()=>{
     await api('settings.update',{patch:{editor:{autosave:false}}},30000);
@@ -130,7 +130,7 @@ export async function editor(api,binary,doc,tail,dir,vaultId,dispatcher) {
       else if(['begin','end','detail','sample'].includes(msg.type)) process.send(msg);
     });
     detail('editorProcesses',{enginePid:process.pid,clientPid:client.pid});
-    client.send({origin,token,binary,doc,tail,vaultId});
+    client.send({origin,token,binary,doc,tail,vaultId,entryHash});
     const exit=await closed;
     await verify;
     const lost=error || !complete || exit.code!==0;
@@ -382,7 +382,15 @@ function monitorPage() {
 function domSnapshot({target,badKey}) {
   const count=selector=>document.querySelectorAll(selector).length;
   const tree='[data-testid="notes-resource-tree"] ';
-  return {timeline:window.e2Page?.(),badKey:badKey===undefined?undefined:
+  // Post-window observation of the actual Workbench's installed faces; no
+  // font.load(), substitute CSS, or inference that loaded faces rendered all glyphs.
+  const editors=[...document.querySelectorAll('[data-testid="markdown-editor"] .ProseMirror[contenteditable="true"]')]
+    .filter(node=>node.getClientRects().length>0);
+  const notoFaces=[...document.fonts].filter(face=>face.family.replace(/^['"]|['"]$/g,'').trim()==='Noto Sans SC Variable')
+    .reduce((counts,face)=>{counts[face.status]=(counts[face.status]??0)+1;return counts;},{});
+  const fontObservation={notoFaces,editorRequestsNoto:editors.length===1?
+    getComputedStyle(editors[0]).fontFamily.includes('Noto Sans SC Variable'):null,scope:'after-timed-operation'};
+  return {fontObservation,timeline:window.e2Page?.(),badKey:badKey===undefined?undefined:
     {i:badKey,keydown:false,...window.e2Keys?.[badKey]},ready:count('[data-testid="engine-state"]'),
     allSelected:document.querySelector('[data-testid="notes-section-all"]')?.getAttribute('aria-selected')==='true',
     files:count(tree+'[data-item-type="file"]'),folders:count(tree+'[data-item-type="folder"]'),
@@ -428,7 +436,7 @@ function instrument(element,{letters,last}) {
   },true);
 }
 
-async function drive({origin,token,binary,doc,tail,vaultId}) {
+async function drive({origin,token,binary,doc,tail,vaultId,entryHash}) {
   requireThat(/^http:\/\/127\.0\.0\.1:\d+$/.test(origin),'client-origin');
   const {formatWebLocation,parseWebLocation}=await load('packages/contracts/src/public-host.ts');
   const pathname=formatWebLocation({module:'notes',target:doc.path});
@@ -449,7 +457,7 @@ async function drive({origin,token,binary,doc,tail,vaultId}) {
     const manual=area.getByTestId('note-save');
     const direct=()=>correct(new URL(page.url()));
     const status=value=>area.locator('[data-save-state="'+value+'"]');
-    let badKey, legacy, alarm, closing=false, finished=false;
+    let badKey, legacy, alarm, documentResponse, closing=false, finished=false;
 
     // The old outcome is immutable. Even if the event loop runs the alarm late,
     // a title observed after the cutoff cannot qualify. Capture early hits too.
@@ -510,6 +518,7 @@ async function drive({origin,token,binary,doc,tail,vaultId}) {
         await step('navigate',30000,async()=>{
           const response=await page.goto(origin+pathname+'#'+new URLSearchParams({key:token}),{waitUntil:'domcontentloaded',timeout:29000});
           requireThat(response?.ok(),'navigation-failed');
+          documentResponse=response;
         });
         await step('session',45000,()=>bounded(44000,()=>Promise.all([wait('login'),wait('bootstrap')]),'session'));
         await step('route',20000,()=>page.waitForURL(correct,{waitUntil:'commit',timeout:19000}));
@@ -646,6 +655,24 @@ async function drive({origin,token,binary,doc,tail,vaultId}) {
       const dom=await bounded(1800,()=>page.evaluate(domSnapshot,{target:doc.path,badKey}),'diagnostics')
         .catch(()=>({unavailable:true}));
       detail('editor.dom',{...dom,atMs:at(),direct:direct()});
+      // Attest the exact original document response after the timed operation;
+      // the already received Response handle is never a second navigation.
+      const entryProof=await bounded(1800,async()=>{
+        const request=documentResponse?.request();
+        const address=documentResponse ? new URL(documentResponse.url()) : null;
+        const location=address ? parseWebLocation(address.pathname) : null;
+        // This is the initial key-link document, before the existing browser flow removes
+        // its fragment. A fragment is not transmitted in HTTP and is never reported.
+        const scoped=!!request && address?.origin===origin && !address.search && !address.username &&
+          !address.password && location?.module==='notes' && location.target===doc.path && request.method()==='GET' &&
+          request.isNavigationRequest() && !request.redirectedFrom() && !request.redirectedTo() &&
+          documentResponse.status()===200 && !documentResponse.fromServiceWorker();
+        if (!scoped) return {scoped:false,matched:false};
+        const body=await documentResponse.body();
+        const sha256=hash(body);
+        return {scoped,matched:sha256===entryHash,bytes:body.length,sha256};
+      },'editor-entry-proof').catch(()=>({unavailable:true,matched:false}));
+      detail('editor.entry',entryProof);
       closing=true;
       const rejection=state.fault?.seq===state.saveSeq?state.fault?.reason:undefined;
       const write=!state.armed && !state.saves?'not-sent':state.saves>1?'multiple':
@@ -660,6 +687,7 @@ async function drive({origin,token,binary,doc,tail,vaultId}) {
         checkFault();
         check();
         requireThat(state.saves===1,'late-save');
+        requireThat(entryProof.matched,'editor-entry-unproven');
       }
     }
   },{width:1440,height:900});
