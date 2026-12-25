@@ -64,3 +64,13 @@ test("the locked compiler must really reject a bad implementation, not accept in
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("the original root test command runs both type gate contract suites and keeps Vitest", () => {
+  const [node, vitest] = pkg.scripts.test.split(" && ");
+  assert.equal(vitest, "vitest run");
+  const args = node.split(" ");
+  assert.deepEqual(args.slice(0, 3), ["node", "--test", "--test-concurrency=1"]);
+  for (const file of ["scripts/check-type-project-coverage.test.mjs", "scripts/typecheck-supplemental.test.mjs"]) {
+    assert.equal(args.filter((arg) => arg === file).length, 1);
+  }
+});
