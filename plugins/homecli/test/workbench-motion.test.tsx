@@ -4112,3 +4112,111 @@ test("关联工作树读取失败保留原目录边界，核对恢复后只应�
   expect(capability("homecli.layout.local.save")).toHaveLength(0);
   expect(capability("homecli.sessions.launchInWorkspace")).toHaveLength(0);
 });
+
+// A20/A23: the original six overlays have one stable presentation owner.
+// This structural witness deliberately fails at the old inline markup before
+// trying to read the new owner; it is not a user-visible behavior failure.
+test("A20 六个工作台模态的展示由独立常驻所有者承载", () => {
+  const moduleSource = readFileSync(new FileURL("../src/ui/HomecliModule.tsx", import.meta.url), "utf8");
+  expect(moduleSource.match(/<DialogPresence\b/g) ?? []).toHaveLength(0);
+  expect(moduleSource.match(/<WorkspaceOverlayDialogs\b/g) ?? []).toHaveLength(1);
+  const owner = readFileSync(new FileURL("../src/ui/WorkspaceOverlayDialogs.tsx", import.meta.url), "utf8");
+  expect(owner.match(/<DialogPresence\b/g) ?? []).toHaveLength(6);
+  expect(owner).not.toMatch(/\b(?:useEffect|useLayoutEffect|useState|useReducer|useRef|useEngine)\s*\(/);
+});
+
+test("工作台模态跨退出动画和重新打开保留原草稿、归还焦点且终端不卸载", async () => {
+  const animations = installFakeAnimate();
+  fake.desktop = true;
+  fake.data.set("homecli.runtime.coreStatus", { state: "connected", version: "1.0.0" });
+  fake.data.set("homecli.machines.list", graphHosts("fixture-core"));
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.workspaces.list", []);
+  fake.data.set("homecli.layout.local.get", {
+    spaceId: space.id,
+    writable: true,
+    version: 1,
+    layout: { tabs: [{ id: "tab", pane: { kind: "leaf", id: "pane", sessionId: "shell" } }] },
+  });
+  fake.data.set("homecli.sessions.list", [{
+    id: "shell", spaceId: space.id, provider: "shell", name: "持续的原终端",
+    terminalId: "owned-terminal", cwd: space.root, state: "running", generation: "same-generation",
+  }]);
+  fake.data.set("homecli.runtime.catalog.detect", [{ id: "codex", displayName: "Codex", installed: true }]);
+  rememberSpaceSelection("fixture", space.id);
+  const render = () => mount(<HomecliModule section="" onSection={() => {}} />, "full");
+  await render();
+  const terminal = outer.querySelector('[data-testid="homecli-pty"]');
+  expect(terminal).not.toBeNull();
+  const command = button("Ctrl+Shift+P 命令");
+  const launch = button("新建会话");
+  const stableTerminal = () => {
+    expect(terminal?.isConnected).toBe(true);
+    expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
+  };
+  const openSpace = async () => {
+    await act(() => command.focus());
+    await act(() => window.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "n", ctrlKey: true, shiftKey: true, cancelable: true,
+    })));
+    expect(dialog()?.dataset.testid).toBe("space-dialog");
+  };
+  const folder = () => dialog().querySelector<HTMLInputElement>('[aria-label="工作目录"]')!;
+  const name = () => dialog().querySelector<HTMLInputElement>('[aria-label="工作空间名称"]')!;
+  const closeAnimated = async (invoker: HTMLElement) => {
+    const target = dialog();
+    expect(target.open).toBe(true);
+    await dismiss("escape");
+    expect(target.open).toBe(true);
+    expect(target.hasAttribute("data-closing")).toBe(true);
+    expect(target.hasAttribute("inert")).toBe(true);
+    stableTerminal();
+    const exits = animations.filter((animation) => animation.target === target && animation.state === "running");
+    expect(exits.length).toBeGreaterThan(0);
+    await act(async () => exits.forEach((animation) => animation.finish()));
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    expect(document.activeElement).toBe(invoker);
+    stableTerminal();
+  };
+
+  await openSpace();
+  expect(document.activeElement).toBe(folder());
+  await fill(folder(), "/fixture/overlay-draft");
+  await fill(name(), "未提交的 Space");
+  await act(() => name().focus());
+  const first = dialog();
+  // Same current connection, ordinary refreshed status; no remount of the
+  // active editor, its focused field, or the underlying PTY.
+  fake.data.set("homecli.runtime.coreStatus", { state: "connected", version: "1.0.1" });
+  await render();
+  expect(dialog()).toBe(first);
+  expect(document.activeElement).toBe(name());
+  expect(name().value).toBe("未提交的 Space");
+  stableTerminal();
+  await closeAnimated(command);
+
+  await click(command);
+  const search = dialog().querySelector<HTMLInputElement>('[aria-label="搜索命令"]')!;
+  expect(document.activeElement).toBe(search);
+  await fill(search, "工作区");
+  stableTerminal();
+  await closeAnimated(command);
+
+  expect(launch.disabled).toBe(false);
+  await act(() => launch.focus());
+  await click(launch);
+  expect(dialog()?.dataset.testid).toBe("launch-menu");
+  expect(dialog().contains(document.activeElement)).toBe(true);
+  stableTerminal();
+  await closeAnimated(launch);
+
+  await openSpace();
+  expect(document.activeElement).toBe(folder());
+  expect(folder().value).toBe("/fixture/overlay-draft");
+  expect(name().value).toBe("未提交的 Space");
+  await closeAnimated(command);
+  for (const cap of [
+    "homecli.workspaces.local.save", "homecli.workspaces.local.delete",
+    "homecli.sessions.assignSpace", "homecli.sessions.rename", "homecli.sessions.launchInWorkspace",
+  ]) expect(capability(cap)).toHaveLength(0);
+});
