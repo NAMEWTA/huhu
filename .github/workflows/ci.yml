@@ -64,8 +64,38 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  a04-native-probes:
+    name: Complete A04 Windows native retest (not final acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-native-r3-20261225'
+    runs-on: windows-2022
+    timeout-minutes: 330
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Serial resource-guarded A04 Windows probes
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a04-native-${{ github.sha }}-windows-2022
+          path: ${{ runner.temp }}/huhu-a04-native-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
-    if: github.event_name != 'push' || (github.ref != 'refs/heads/qa/workbench-delivery-w12-admission' && github.ref != 'refs/heads/qa/workbench-delivery-w12-platform-probes')
+    if: github.event_name != 'push' || (github.ref != 'refs/heads/qa/workbench-delivery-w12-admission' && github.ref != 'refs/heads/qa/workbench-delivery-w12-platform-probes' && github.ref != 'refs/heads/qa/workbench-delivery-native-r3-20261225')
     strategy:
       fail-fast: false
       matrix:
@@ -216,7 +246,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || (github.ref != 'refs/heads/qa/workbench-delivery-w12-admission' && github.ref != 'refs/heads/qa/workbench-delivery-w12-platform-probes')
+    if: github.event_name != 'push' || (github.ref != 'refs/heads/qa/workbench-delivery-w12-admission' && github.ref != 'refs/heads/qa/workbench-delivery-w12-platform-probes' && github.ref != 'refs/heads/qa/workbench-delivery-native-r3-20261225')
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
