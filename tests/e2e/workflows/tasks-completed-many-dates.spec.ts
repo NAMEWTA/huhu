@@ -81,7 +81,33 @@ test("A19 完成页450个日期三种密度：真实滚动、组折叠、邻接�
         await page.bringToFront();
         await expect(page.locator("html")).toHaveAttribute("data-density", density);
         await enterMotionModule(page, "任务");
-        await pane.getByTestId("task-nav-completed").click();
+        // Navigation is a sibling of the master/detail pane, not its child.
+        // The task workspace owns the real sidebar (or narrow native drawer)
+        // and its page's aria-controls toggle. No synthetic navigation.
+        const workspace = page.getByTestId("task-workspace");
+        const nav = workspace.getByTestId("task-nav");
+        const toggle = active.getByTestId("task-nav-toggle");
+        await expect(workspace).toBeVisible();
+        await expect(nav).toHaveCount(1);
+        await expect(toggle).toBeVisible();
+        const navId = await nav.getAttribute("id");
+        expect(navId).toBeTruthy();
+        await expect(toggle).toHaveAttribute("aria-controls", navId!);
+        await expect
+          .poll(async () => {
+            const expanded = await toggle.getAttribute("aria-expanded");
+            const visible = await nav.isVisible();
+            return (expanded === "true" && visible) || (expanded === "false" && !visible);
+          })
+          .toBe(true);
+        if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+        await expect(nav).toBeVisible();
+        await expect(nav).toHaveAttribute("aria-label", "任务导航");
+        const completed = nav.getByTestId("task-nav-completed");
+        await expect(completed).toBeVisible();
+        await completed.click();
+        await expect(completed).toHaveAttribute("aria-current", "page");
+        await expect(active.getByTestId("task-page-title")).toHaveText("已完成");
         await expect(openTitle(list, title(0, 0))).toBeInViewport();
         expect(await mountedGroups(list)).toBeLessThan(36);
         expect(await mountedRows(list)).toBeLessThan(72);
