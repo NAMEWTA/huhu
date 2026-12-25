@@ -33,7 +33,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useIsEmbedded } from '@/hooks/use-is-embedded';
 import { subscribeColorThemeEpoch } from '@/lib/color-theme-epoch';
 import { cn } from '@/lib/utils';
-import { OPT_OUT_ATTR } from '../clipboard/index.ts';
+import { OPT_OUT_ATTR } from '../clipboard/rich.ts';
 import { DeferredCodePreviewEditModal } from '../components/DeferredCodePreviewEditModal';
 import { PreviewBlockedNotice } from '../components/PreviewBlockedNotice';
 import { ResizeHandles } from '../components/ResizeHandles.tsx';

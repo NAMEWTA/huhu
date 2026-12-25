@@ -8,7 +8,7 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { Button } from '../../components/ui/button.tsx';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover.tsx';
 import { ViewInSourceBubbleButton } from '../bubble-menu/ViewInSourceBubbleButton.tsx';
-import { OPT_OUT_ATTR } from '../clipboard/index.ts';
+import { OPT_OUT_ATTR } from '../clipboard/rich.ts';
 import { useNodePropertyPanel } from '../components/NodePropertyPanel';
 import { getDescriptor } from '../registry/index.ts';
 import { attrsWithChangedProp, getElementJsxAttrs, stableHash } from './JsxComponentView.tsx';

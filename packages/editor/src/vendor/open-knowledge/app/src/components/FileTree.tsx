@@ -185,7 +185,7 @@ import { getEditorForDoc } from '@/editor/active-editor';
 import { type OpenTargetOptions, useDocumentContext } from '@/editor/DocumentContext';
 import { assetTabId, docTabId, folderTabId, remapPathForFolderRenames } from '@/editor/editor-tabs';
 import { previewOpenDisposition } from '@/editor/preview-open-disposition';
-import { requestPreviewTabPromotionForTab } from '@/editor/preview-tab-promotion';
+import { requestPreviewTabPromotionForTab } from '@/editor/preview-tab-intent';
 import { useConflicts } from '@/hooks/use-conflicts';
 import { useFolderConfig } from '@/hooks/use-folder-config';
 import { useGitSyncStatusDetailed } from '@/hooks/use-git-sync-status';
