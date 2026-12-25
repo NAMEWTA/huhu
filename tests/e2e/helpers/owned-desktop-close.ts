@@ -83,7 +83,14 @@ export class OwnedDesktopProcesses {
       if (!Number.isSafeInteger(pid) || pid <= 0 || this.known.has(pid)) continue;
       const identity = processIdentity(pid);
       if (!this.owns(this.root.pid)) throw new Error("原夹具启动句柄已失去身份");
-      if (identity && sameLive(identity, identity)) this.known.set(pid, identity);
+      if (!identity || !sameLive(identity, identity)) continue;
+      // App metrics can lag process exit. A new numeric PID is admitted only
+      // while its current parent is a proven, still live fixture identity.
+      const parent = this.known.get(identity.parent);
+      if (!parent || !this.owns(parent.pid)) continue;
+      const confirmed = processIdentity(pid);
+      if (sameLive(confirmed, identity) && confirmed?.parent === parent.pid && this.owns(parent.pid))
+        this.known.set(pid, identity);
     }
   }
 
