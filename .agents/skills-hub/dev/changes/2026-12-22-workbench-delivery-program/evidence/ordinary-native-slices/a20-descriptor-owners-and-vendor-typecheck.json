@@ -1,0 +1,163 @@
+{
+  "scope": "Independent development checkpoints; not original native A20 whole-ticket acceptance, original 5k performance, or a full repository typecheck.",
+  "descriptorSplit": {
+    "product": "532829259f3281fb87480be62d2571a36f8f99a1",
+    "red": "7d410596de8dbd856d7bae4fd95078e24aec66dd",
+    "source": "748c256f9902e14ed58de8c3d7d3aabf28c0e243",
+    "sourceSha": "0dc93f12e7431695dd889898d0e8218b45ce2a4de843d1a667fe2c68d560e69e",
+    "tests": [
+      [
+        "browser-transfer.test.ts",
+        8,
+        8
+      ],
+      [
+        "file-capability-ownership.test.ts",
+        3,
+        3
+      ],
+      [
+        "workbench-baseline.test.ts",
+        5,
+        6
+      ]
+    ],
+    "originalRegistryExpressionExact": true,
+    "nativeFourServiceCase": "not qualified: first long socket listen EINVAL; genuine short Unix socket host preflight EPERM, no second run",
+    "admittedForFinal": false
+  },
+  "preservedRawBundle": "0dc93f12e7431695dd889898d0e8218b45ce2a4de843d1a667fe2c68d560e69e",
+  "rawReporterResults": [
+    {
+      "side": "old-ownership",
+      "reportSha256": "92d09ab79ea96a9b4f185a6b67b0585b136c4bded35f8a920d7f44064a44fdf5",
+      "total": 3,
+      "passed": 1,
+      "failed": 2,
+      "skipped": 0,
+      "groups": {
+        "file-capability-ownership.test.ts": [
+          {
+            "title": "the registered file contracts retain the private workbench and host resource boundaries",
+            "status": "passed"
+          },
+          {
+            "title": "archive and queued transfer contracts have a single owner in their original registration order",
+            "status": "failed"
+          },
+          {
+            "title": "file session and SFTP contracts have a single owner in their original registration order",
+            "status": "failed"
+          }
+        ]
+      }
+    },
+    {
+      "side": "new-ownership-nearest",
+      "reportSha256": "5c0617dba3314742d88f2ecf7faae126cb327d2356d43b53065733113c9fbc45",
+      "total": 17,
+      "passed": 16,
+      "failed": 1,
+      "skipped": 0,
+      "groups": {
+        "browser-transfer.test.ts": [
+          {
+            "title": "真实 SFTP 文件通过公开 Web 句柄下载超过 32 MiB，边读边校验摘要",
+            "status": "passed"
+          },
+          {
+            "title": "签发和领取之间版本变化被拒，关闭文件会话撤销未领取句柄",
+            "status": "passed"
+          },
+          {
+            "title": "签发只信任 Web 工作台的实际 caller 和 subject，输入限制为远端文件与版本",
+            "status": "passed"
+          },
+          {
+            "title": "共享工作台文件会话可分别签发，退出浏览器和停用插件撤销各自句柄",
+            "status": "passed"
+          },
+          {
+            "title": "客户端取消真实 SFTP 下载后原通道被释放",
+            "status": "passed"
+          },
+          {
+            "title": "公开 WS 仅允许开壳会话附着和重连，注销只清退该会话的连接",
+            "status": "passed"
+          },
+          {
+            "title": "公开 WS 拒绝桌面、快速和工具终端，原私有桌面桥仍可收发",
+            "status": "passed"
+          },
+          {
+            "title": "独立连接打开后若原 Web 会话在请求完成前注销，不会留下公有终端",
+            "status": "passed"
+          }
+        ],
+        "file-capability-ownership.test.ts": [
+          {
+            "title": "the registered file contracts retain the private workbench and host resource boundaries",
+            "status": "passed"
+          },
+          {
+            "title": "archive and queued transfer contracts have a single owner in their original registration order",
+            "status": "passed"
+          },
+          {
+            "title": "file session and SFTP contracts have a single owner in their original registration order",
+            "status": "passed"
+          }
+        ],
+        "workbench-baseline.test.ts": [
+          {
+            "title": "the baseline schemas accept the create and challenge fixtures and enforce published byte limits",
+            "status": "passed"
+          },
+          {
+            "title": "SSH distinguishes workbench gates, tool opening and runtime owners",
+            "status": "passed"
+          },
+          {
+            "title": "the route resolver accepts a four-node chain and rejects missing hops and cycles",
+            "status": "passed"
+          },
+          {
+            "title": "four fake SSH services verify each hop, stop on B failure and reclaim the chain after C cancellation",
+            "status": "failed"
+          },
+          {
+            "title": "a forwarded stream that arrives after cancellation is destroyed",
+            "status": "passed"
+          },
+          {
+            "title": "a private endpoint keeps independent host pins behind different jump routes",
+            "status": "passed"
+          }
+        ]
+      }
+    }
+  ],
+  "sshPreviewTypecheck": {
+    "base": "6049 baseline (separate preview source, not the SSH descriptor owner product)",
+    "typedPreview": "c55d818449d0dbd55f4a25cd003fb3b7b60e8c02",
+    "checkedPrerequisite": "original workspace vendor build:types for cosmokit, cordis and timer before the same 4 GiB SSH TypeScript invocation on each side",
+    "qualifiedOldNew": [
+      {
+        "side": "baseline-typecheck",
+        "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "rawCommandReceiptSha256": "b5b743bdcab78508a6f75420ee78d0e4a10cf8f1698ca12f3d8b126c4dfab468",
+        "vendorDeclarationManifestSha256": "8a20e1f18c468b9c370ec2ea0521f78340b089ffbbca4ae52b217063b0539c23"
+      },
+      {
+        "side": "new",
+        "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "rawCommandReceiptSha256": "76b5655d333f8e8675c5755fe91208dc5636618384b42461347f952c53b1c0b6",
+        "vendorDeclarationManifestSha256": "8a20e1f18c468b9c370ec2ea0521f78340b089ffbbca4ae52b217063b0539c23"
+      }
+    ],
+    "result": "both exited zero with empty stdout/stderr after the actual prerequisites; the previous direct invocation without the vendor-generated declarations produced 105 vendor errors on both sides and was not the proper invocation."
+  },
+  "all39": false
+}
