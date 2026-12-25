@@ -38,8 +38,8 @@ test("复制分类时，每次发布任务文件后，其前置副本已经存�
     vi.spyOn(operations, "run").mockImplementation((id, kind, steps, hooks) =>
       run(id, kind, steps, {
         ...hooks,
-        afterPublish(index) {
-          hooks?.afterPublish?.(index);
+        afterPublish(index, creationPeer) {
+          hooks?.afterPublish?.(index, creationPeer);
           const current = repo.list("task");
           const present = new Set(current.map(({ id }) => id));
           orphanedAtPublication.push(
@@ -48,8 +48,8 @@ test("复制分类时，每次发布任务文件后，其前置副本已经存�
               .map(({ data }) => String(data["title"])),
           );
         },
-        beforeFinalize() {
-          hooks?.beforeFinalize?.();
+        beforeFinalize(creationPeer) {
+          hooks?.beforeFinalize?.(creationPeer);
           if (failAfterTree) throw new Error("分类树发布后回滚");
         },
       }),
