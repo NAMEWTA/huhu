@@ -1331,3 +1331,124 @@ test("实际四槽结算后目标回调抛错，原导航拒绝同一错误且�
   expect(prompt()).toBeNull();
   expect(save).toHaveBeenCalledOnce();
 });
+
+test("模块分组导航的选中项、展开状态和原页面跨宽窄导航保持一致", async () => {
+  const media = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal("matchMedia", (query: string) =>
+    query === "(max-width: 820px)" ? media : Object.assign(new EventTarget(), { matches: false }),
+  );
+  registry.register({
+    modules: [
+      {
+        ...module("tasks", "任务", 2),
+        nav: "shell",
+        sections: [
+          { id: "today", label: "今天", group: "当前" },
+          { id: "inbox", label: "收件箱", group: "当前" },
+          { id: "upcoming", label: "接下来", group: "计划" },
+          { id: "completed", label: "已完成", group: "计划" },
+        ],
+        component: (props) => (
+          <>
+            <output data-testid="tasks-selected-section">{props.section}</output>
+            <Counter id="tasks" {...props} />
+          </>
+        ),
+      },
+    ],
+  });
+  const setNarrow = (matches: boolean) =>
+    act(() => {
+      media.matches = matches;
+      media.dispatchEvent(new Event("change"));
+    });
+  const trigger = () => host.querySelector<HTMLButtonElement>('[data-testid="section-nav-button"]')!;
+  const sidebar = () => host.querySelector<HTMLElement>('[data-region="sidebar"]');
+  const sectionDrawer = () => host.querySelector<HTMLDialogElement>('[data-testid="section-nav-drawer"]');
+  const nav = (owner: ParentNode) => {
+    const element = owner.querySelector<HTMLElement>('nav[aria-label="任务导航"]');
+    expect(element).not.toBeNull();
+    return element!;
+  };
+  const item = (owner: ParentNode, id: string) =>
+    nav(owner).querySelector<HTMLButtonElement>(`[data-testid="tasks-nav-${id}"]`)!;
+  const expectNavigation = (owner: ParentNode, selected: string) => {
+    const navigation = nav(owner);
+    expect([...navigation.children].map((child) => [child.tagName, child.textContent])).toEqual([
+      ["DIV", "当前"],
+      ["BUTTON", "今天"],
+      ["BUTTON", "收件箱"],
+      ["DIV", "计划"],
+      ["BUTTON", "接下来"],
+      ["BUTTON", "已完成"],
+    ]);
+    const current = [...navigation.querySelectorAll<HTMLElement>("[aria-current]")];
+    expect(current).toHaveLength(1);
+    expect(current[0]).toBe(item(owner, selected));
+    expect(current[0]?.getAttribute("aria-current")).toBe("page");
+    expect(host.querySelector('[data-testid="tasks-selected-section"]')?.textContent).toBe(selected);
+  };
+
+  await mount();
+  await click(rail("任务"));
+  await settle();
+  expectNavigation(sidebar()!, "today");
+  await click(item(sidebar()!, "inbox"));
+  expect(ui.getState().sections.tasks).toBe("inbox");
+  expectNavigation(sidebar()!, "inbox");
+  const input = tasksInput()!;
+  await act(() => {
+    input.value = "尚未保存的任务内容";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(host.querySelector('[data-testid="count-tasks"]')!);
+
+  await click(trigger());
+  await settle();
+  expect(ui.getState().sidebarCollapsed).toBe(true);
+  expect(sidebar()).toBeNull();
+  expect(sectionDrawer()).toBeNull();
+  expect(ui.getState().sections.tasks).toBe("inbox");
+  expect(tasksInput()).toBe(input);
+  expect(host.querySelector('[data-testid="tasks-selected-section"]')?.textContent).toBe("inbox");
+  await click(trigger());
+  await settle();
+  expect(ui.getState().sidebarCollapsed).toBe(false);
+  expectNavigation(sidebar()!, "inbox");
+
+  // Use the real AppShell media-query listener, not direct store navigation.
+  await act(() => item(sidebar()!, "inbox").focus());
+  expect(document.activeElement).toBe(item(sidebar()!, "inbox"));
+  await setNarrow(true);
+  await settle();
+  expect(sidebar()).toBeNull();
+  expect(sectionDrawer()).toBeNull();
+  expect(document.activeElement).toBe(trigger());
+  expect(trigger().getAttribute("aria-haspopup")).toBe("dialog");
+  await click(trigger());
+  expectNavigation(sectionDrawer()!, "inbox");
+  expect(document.activeElement).toBe(item(sectionDrawer()!, "inbox"));
+  await click(item(sectionDrawer()!, "completed"));
+  await settle();
+  expect(sectionDrawer()).toBeNull();
+  expect(ui.getState().sections.tasks).toBe("completed");
+  expect(document.activeElement).toBe(trigger());
+
+  await click(trigger());
+  expectNavigation(sectionDrawer()!, "completed");
+  expect(document.activeElement).toBe(item(sectionDrawer()!, "completed"));
+  await act(() => void sectionDrawer()!.dispatchEvent(new Event("cancel", { cancelable: true })));
+  await settle();
+  expect(sectionDrawer()).toBeNull();
+  expect(document.activeElement).toBe(trigger());
+  expect(ui.getState().sections.tasks).toBe("completed");
+
+  await setNarrow(false);
+  await settle();
+  expect(sectionDrawer()).toBeNull();
+  expectNavigation(sidebar()!, "completed");
+  expect(ui.getState().sidebarCollapsed).toBe(false);
+  expect(tasksInput()).toBe(input);
+  expect(input.value).toBe("尚未保存的任务内容");
+  expect(host.querySelector('[data-testid="count-tasks"]')?.textContent).toBe("1");
+});
