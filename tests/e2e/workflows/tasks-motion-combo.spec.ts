@@ -281,6 +281,17 @@ async function b13CheckArc(card: Locator, minute: string, phase: B13ClockPhase) 
 }
 
 async function b13WaitIdle(card: Locator) {
+  await expect
+    .poll(() =>
+      card.evaluate((root) => {
+        const meter = root.querySelector(".hu-arc-pulse");
+        const strip = root.querySelector(".hu-arc-shortcuts");
+        return meter && strip
+          ? [Number(getComputedStyle(meter).opacity), Number(getComputedStyle(strip, "::before").opacity)]
+          : null;
+      }),
+    )
+    .toEqual([0, 0]);
   await expect(card).not.toHaveAttribute("data-adjusting", "");
   await expect
     .poll(() =>
