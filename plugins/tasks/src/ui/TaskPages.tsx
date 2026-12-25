@@ -405,7 +405,7 @@ function CompletedDays({
       rowGap={1}
       estimatedRowHeight={58}
       groupClassName="tasks-completed-day-batch"
-      groupStyle={windowed ? { display: "flow-root" } : undefined}
+      {...(windowed ? { groupStyle: { display: "flow-root" as const } } : {})}
       containerRole="presentation"
       nestedFocus
       pinnedKeys={pinnedKeys}

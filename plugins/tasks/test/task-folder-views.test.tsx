@@ -220,7 +220,7 @@ function measureRailRows(defaultHeight = 64) {
   const measured = new Set<string>();
   const liveObservers = new Set<RailResizeObserver>();
   const idOf = (element: Element) => element.querySelector<HTMLElement>('[data-testid="task-row"]')?.dataset["taskId"];
-  class RailResizeObserver {
+  class RailResizeObserver implements ResizeObserver {
     readonly targets = new Set<Element>();
     constructor(private readonly callback: ResizeObserverCallback) {
       liveObservers.add(this);
@@ -242,10 +242,20 @@ function measureRailRows(defaultHeight = 64) {
     deliver(element: Element, height: number) {
       if (!this.targets.has(element)) return;
       const size = { blockSize: height, inlineSize: 400 };
-      this.callback(
-        [{ target: element, borderBoxSize: [size], contentBoxSize: [size] } as ResizeObserverEntry],
-        this as unknown as ResizeObserver,
-      );
+      const deviceScale = window.devicePixelRatio;
+      const entry: ResizeObserverEntry = {
+        target: element,
+        borderBoxSize: [size],
+        contentBoxSize: [size],
+        contentRect: new DOMRect(0, 0, size.inlineSize, size.blockSize),
+        devicePixelContentBoxSize: [
+          {
+            inlineSize: Math.round(size.inlineSize * deviceScale),
+            blockSize: Math.round(size.blockSize * deviceScale),
+          },
+        ],
+      };
+      this.callback([entry], this);
     }
   }
   vi.stubGlobal("ResizeObserver", RailResizeObserver);
