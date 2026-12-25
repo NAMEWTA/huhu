@@ -205,9 +205,17 @@ export class SemanticRepository {
   }
 
   /** A caller may reuse its own private read projection only for the exact same watched model.
-   *  The token is opaque, in-memory, and never shared with a verified write snapshot. */
-  snapshotKindIfChanged(kind: KindName, previous?: symbol) {
-    const model = this.scanKind(kind);
+   * If a caller requests one entity, verify that entity's current content before reusing the
+   * watched generation. A changed or missing path requires the normal full-kind verification
+   * (including duplicate IDs). Other entities retain the watched read-model contract.
+   * The token is opaque, in-memory, and never shared with a verified write snapshot. */
+  snapshotKindIfChanged(kind: KindName, previous?: symbol, requestedId?: string) {
+    const before = this.models.get(kind);
+    let model = this.scanKind(kind);
+    if (requestedId !== undefined && model === before) {
+      const entity = model.byId.get(requestedId);
+      if (!entity || this.files.currentVersion(entity.path) !== entity.version) model = this.scanKind(kind, true);
+    }
     const { generation, entities, problems } = model;
     const snapshot =
       previous === generation
