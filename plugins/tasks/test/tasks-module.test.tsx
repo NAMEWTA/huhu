@@ -2655,7 +2655,7 @@ test("A19 同一任务仅有一个已提交详情会话，旧会话卸载后不�
     expect(original.freeze()).toBeNull();
     expect(await original.flush()).toBe(false);
     expect(await original.leave(exitRequest("navigation"))).toBe(false);
-    expect(fixture.engine.call).not.toHaveBeenCalledWith("tasks.update", expect.anything(), expect.anything());
+    expect(fixture.engine.call.mock.calls.filter(([capability]) => capability === "tasks.update")).toHaveLength(0);
   } finally {
     registration.mockRestore();
   }
