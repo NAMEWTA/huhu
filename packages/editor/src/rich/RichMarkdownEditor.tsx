@@ -39,9 +39,8 @@ import { isOverlayLayerOpen } from "@/lib/overlay-layers";
 import { InlineFind, type FindHandle } from "./InlineFind";
 import { Button } from "@huhu/ui";
 import { getMarkdownSourceViewForDoc } from "@/editor/full-page-cm-views";
-import { PropertyPanel } from "@/components/PropertyPanel";
+import { DeferredPropertyPanel, DeferredReadonlyPropertyPanel } from "@/components/DeferredPropertyPanel";
 import { documentHistory } from "@/editor/document-history";
-import { ReadonlyPropertyPanel } from "@/components/ReadonlyPropertyPanel";
 import { getSharedMarkdownManager } from "@/editor/utils/md-singleton";
 import { stripFrontmatter } from "../vendor/open-knowledge/core/src/extensions/frontmatter";
 import { useSourceView } from "./use-source-view";
@@ -98,7 +97,7 @@ function ReadonlyProperties({
   const snapshot = useCallback(() => stripFrontmatter(ytext.toString()).frontmatter, [ytext]);
   const frontmatter = useSyncExternalStore(subscribe, snapshot, snapshot);
   return (
-    <ReadonlyPropertyPanel text={frontmatter} heading={heading} managedKeys={managedKeys} managedHint={managedHint} />
+    <DeferredReadonlyPropertyPanel text={frontmatter} heading={heading} managedKeys={managedKeys} managedHint={managedHint} />
   );
 }
 
@@ -787,7 +786,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
                         managedHint={managedHint}
                       />
                     ) : (
-                      <PropertyPanel
+                      <DeferredPropertyPanel
                         provider={provider as never}
                         heading={propertyHeading}
                         readOnlyKeys={propertyKeys}

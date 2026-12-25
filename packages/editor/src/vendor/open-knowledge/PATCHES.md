@@ -832,3 +832,21 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/source-editor-navigation.ts`：原跳转存储仅引用协议类型，保留同一TTL、Yjs锚和模式清理。
 - `app/src/components/OutlinePanel.tsx`、`app/src/components/ProblemsPanel.tsx`：原面板保持实际请求、布局、操作及原导出；现从协议导入并原名重导出。
 - `app/src/components/LinksPanel.tsx`、`app/src/editor/SourceEditor.tsx`、`app/src/editor/TiptapEditor.tsx`、`app/src/editor/extensions/markdown-lint-decorations.ts`：应用原真实发送/监听端直接读取协议，同一真实定位动作、滚动和选择，不将检查或大纲能力推迟、不更改其他编辑资源。
+
+## 工作台 A14：宿主文档属性行的实际需求所有权
+
+原同步上游入口仍直接渲染原行，Y.Text 绑定、序列、诊断、字段名称/值、排序、评论、读写权限及受管属性不变。宿主普通空正文不提前取属性行资源；已存在的属性和用户添加动作立即请求同一实际视图，失败重试/待装入取消与焦点回还是显式状态，非空文档首次可编辑/可读须等真实属性行可用。
+
+- `app/src/components/DeferredPropertyPanel.tsx`
+- `app/src/components/FrontmatterRow.tsx`
+- `app/src/components/PropertyAddFooter.tsx`
+- `app/src/components/PropertyPanel.tsx`
+- `app/src/components/PropertyPanelController.tsx`
+- `app/src/components/PropertyPanelRows.tsx`
+- `app/src/components/PropertyWidgets.tsx`
+- `app/src/components/ReadonlyPropertyPanel.tsx`
+- `app/src/components/ReadonlyPropertyPanelController.tsx`
+- `app/src/components/ReadonlyPropertyRows.tsx`
+- `app/src/components/hosted-property-row-demand.dom.test.tsx`
+- `app/src/components/property-rows-contract.ts`
+- `app/src/components/property-value-model.ts`
