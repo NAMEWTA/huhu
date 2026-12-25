@@ -85,3 +85,56 @@ test("受控访问技能目录和编辑自建文本：显式建立来源、真�
     await close();
   }
 });
+
+test("B06 受控非文本：真实PNG/JPEG栅格解码，HTML与普通未知文件只显示元信息", async () => {
+  const { page, vault, close } = await openApp();
+  try {
+    const folder = ".agents/fixture-preview";
+    mkdirSync(path.join(vault, folder), { recursive: true });
+    const images = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 3;
+      canvas.height = 2;
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#16886e";
+      ctx.fillRect(0, 0, 3, 2);
+      return [canvas.toDataURL("image/png"), canvas.toDataURL("image/jpeg")];
+    });
+    const files = ["raster.png", "raster.jpg"];
+    for (const [index, name] of files.entries())
+      writeFileSync(path.join(vault, folder, name), Buffer.from(images[index]!.split(",")[1]!, "base64"));
+    writeFileSync(path.join(vault, folder, "readme.html"), "<p>PRIVATE-FIXTURE-HTML</p>");
+    writeFileSync(path.join(vault, folder, "unknown.bin"), "PRIVATE-FIXTURE-BINARY");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
+    await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+    await treeSettled(page);
+    const row = (name: string) => page.getByTestId("notes-resource-tree").locator(`[data-item-path="${name}"]`);
+    await row(".agents/").click();
+    await row(folder + "/").click();
+    const viewer = page.getByTestId("agents-text-view");
+    for (const name of files) {
+      await row(folder + "/" + name).click();
+      const image = viewer.getByTestId("agents-raster-preview");
+      await expect(image).toBeVisible();
+      await expect
+        .poll(() =>
+          image.evaluate((el) => {
+            const picture = el as HTMLImageElement;
+            return [picture.complete, picture.naturalWidth, picture.naturalHeight];
+          }),
+        )
+        .toEqual([true, 3, 2]);
+      await expect(viewer.locator(".cm-content,.ProseMirror,iframe")).toHaveCount(0);
+    }
+    for (const name of ["readme.html", "unknown.bin"]) {
+      await row(folder + "/" + name).click();
+      await expect(viewer.getByTestId("agents-metadata-view")).toBeVisible();
+      await expect(viewer).toContainText(name);
+      await expect(viewer.getByTestId("agents-raster-preview")).toHaveCount(0);
+      await expect(viewer.locator("iframe,.cm-content,.ProseMirror")).toHaveCount(0);
+      await expect(viewer).not.toContainText("PRIVATE-FIXTURE-");
+    }
+  } finally {
+    await close();
+  }
+});
