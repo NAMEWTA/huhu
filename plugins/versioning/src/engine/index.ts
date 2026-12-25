@@ -243,7 +243,33 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       return git.log(i.limit, "HEAD", external(c));
     }),
   );
-  api.defineCapability(bindCapability(caps.gitHistory, (context, { request }) => git.history(request, context)));
+  api.defineCapability(
+    bindCapability(caps.gitHistory, async (context, { request }) => {
+      if (request.kind !== "document-saved") return git.history(request, context);
+      if (!isWorkbenchCaller(context.caller)) throw errors.capabilityNotExposed(caps.gitHistory.name);
+      const assertCurrent = () => {
+        context.signal.throwIfAborted();
+        context.assertCapabilityCurrent?.();
+      };
+      const path = assertToolPath(files.root, request.path);
+      const locate = async () => {
+        assertCurrent();
+        const entry = (await history.timeline(path)).find(
+          (entry) => entry.id === request.entryId && allowToolPath(entry.path),
+        );
+        if (!entry) throw errors.notFound("此文件的所选版本不再可读");
+        assertToolPath(files.root, entry.path);
+        assertCurrent();
+        return entry;
+      };
+      const entry = await locate(),
+        text = await history.read(entry);
+      const checked = await locate();
+      if (checked.path !== entry.path || !history.canRecord(entry.path, Buffer.from(text)))
+        throw errors.notFound("此文件的所选版本不再可读");
+      return { kind: "document-saved" as const, id: entry.id, text };
+    }),
+  );
   api.defineCapability(
     bindCapability(caps.gitDiff, async (c, i) => {
       let rel = i.path;

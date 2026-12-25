@@ -13,6 +13,7 @@ import { requestOpenTask, useCapability } from "@huhu/workbench";
 import { ArrowUpRight, FileText, ListChecks, X } from "lucide-react";
 import { CommentsHost } from "./comments/CommentsHost.js";
 import { KnowledgeSources } from "./KnowledgeSources.js";
+import type { DocumentSession } from "./documents/DocumentSession.js";
 import { NoteSavedTimeline } from "./NoteSavedTimeline.js";
 import { n } from "./i18n.js";
 
@@ -34,6 +35,7 @@ export function NoteInspector({
   onOpen,
   onJump,
   onOpenHistory,
+  getHistoryBuffer,
   onNavigate,
 }: {
   id: string;
@@ -53,6 +55,7 @@ export function NoteInspector({
   onOpen(path: string): void;
   onJump(line: number): void;
   onOpenHistory(entryId?: string): void;
+  getHistoryBuffer?: (() => DocumentSession | undefined) | undefined;
   /** 跳到其他模块（关联任务 / 档案）。 */
   onNavigate?(module: string): void;
 }) {
@@ -81,7 +84,12 @@ export function NoteInspector({
           <InspectorLinks path={path} onOpen={onOpen} onNavigate={onNavigate} />
         ) : null
       ) : tab === "history" ? (
-        <NoteSavedTimeline open={open && active} path={path} onOpenHistory={onNavigate ? onOpenHistory : undefined} />
+        <NoteSavedTimeline
+          open={open && active}
+          path={path}
+          getHistoryBuffer={getHistoryBuffer}
+          onOpenHistory={onNavigate ? onOpenHistory : undefined}
+        />
       ) : tab === "sources" ? (
         <KnowledgeSources key={path} path={path} writable={!readOnly} />
       ) : (

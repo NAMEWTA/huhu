@@ -1117,6 +1117,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         onTab={setInspectorTab}
         notePaths={(every.data ?? []).map((x) => x.path)}
         flush={flushForComments}
+        getHistoryBuffer={() => documentSessions.get(vaultId, selected)}
         readOnly={vault.data?.readOnly !== false}
         onClose={closeInspector}
         onOpen={openLinked}

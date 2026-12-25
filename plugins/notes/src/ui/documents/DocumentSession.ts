@@ -409,6 +409,31 @@ export class DocumentSession {
     return () => this.listeners.delete(fn);
   };
   getSnapshot = (): SessionSnapshot => this.snap;
+  /** A note history comparison is a reader, never an owner of this session or a file write. */
+  getComparisonSnapshot = (): SessionSnapshot | null =>
+    this.loaded &&
+    this.browserAccessCurrent &&
+    this.isBaselineCurrent(this.baselineGeneration) &&
+    !this.isEditorComposing() &&
+    !this.snap.preeditOnly
+      ? this.snap
+      : null;
+
+  async captureComparison(current = () => true): Promise<SessionSnapshot | null> {
+    const generation = this.baselineGeneration,
+      access = this.browserAccessCheck;
+    if (!current() || !this.getComparisonSnapshot()) return null;
+    // The registered editor bridges settle accepted in-memory transactions into setText; no save/exit/draft call.
+    await this.drainEditors(current);
+    return current() && generation === this.baselineGeneration && access === this.browserAccessCheck
+      ? this.getComparisonSnapshot()
+      : null;
+  }
+
+  private notifyReaders(): void {
+    for (const listener of this.listeners) listener();
+  }
+
   private emit(): void {
     this.storeBrowserCheckpoint();
     const composition = this.compositionBaseline;
@@ -425,7 +450,7 @@ export class DocumentSession {
       composition.clean = false;
     this.snap = this.build();
     this.syncPoll();
-    for (const l of this.listeners) l();
+    this.notifyReaders();
   }
   private build(): SessionSnapshot {
     return {
@@ -1340,6 +1365,7 @@ export class DocumentSession {
           !this.flushError &&
           ![...this.drainers].some(({ composition }) => composition !== editor && composition?.isComposing()),
       };
+    this.notifyReaders();
     this.deferPendingExternalReadWhileComposing();
   }
 
@@ -1366,6 +1392,7 @@ export class DocumentSession {
     this.compositionBaseline = null;
     // 提交时即使最终事务与最近交付的一样，也要结束候选字的显示语义。
     if (this.snap.preeditOnly) this.emit();
+    else this.notifyReaders();
     if (this.autosaveAfterComposition && this.state === "dirty") this.armAutosave();
     const deferred = this.deferredExternalCheck;
     if (!deferred) return;
@@ -1384,9 +1411,13 @@ export class DocumentSession {
     const check = ++this.browserAccessCheck;
     this.loadSeq++;
     this.browserAccessCurrent = false;
+    this.notifyReaders();
     void this.request<NoteFile>("notes.read", { path: this.id.path }).then(
       () => {
-        if (check === this.browserAccessCheck) this.browserAccessCurrent = true;
+        if (check === this.browserAccessCheck) {
+          this.browserAccessCurrent = true;
+          this.notifyReaders();
+        }
       },
       (error: unknown) => {
         if (check === this.browserAccessCheck) this.clearDeniedBrowserDraft(error);
@@ -1719,6 +1750,7 @@ export class DocumentSession {
     this.pendingExternalRead = null;
     this.compositionBaseline = null;
     this.deferredExternalCheck = null;
+    this.notifyReaders();
     this.listeners.clear();
     for (const { unsubscribeStart, unsubscribe } of this.drainers) {
       unsubscribeStart?.();

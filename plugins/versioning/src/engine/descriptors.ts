@@ -1,8 +1,8 @@
 import {
   gitFileVersionsResponse,
   gitHistoryPath,
-  gitHistoryRequest,
-  gitHistoryResponse,
+  vaultHistoryRequest,
+  vaultHistoryResponse,
 } from "@huhu/contracts/git-history";
 import { defineCapabilityDescriptor as descriptor, durableExternal } from "@huhu/kernel";
 import { z } from "zod";
@@ -136,8 +136,8 @@ export const versioningTools = {
     description: "读取当前 Vault 项目仓库的引用、提交、父提交和文件版本。",
     scope: "read",
     risk: "high",
-    input: z.object({ request: gitHistoryRequest }),
-    output: gitHistoryResponse,
+    input: z.object({ request: vaultHistoryRequest }),
+    output: vaultHistoryResponse,
   }),
   gitLog: descriptor({
     name: "git.log",

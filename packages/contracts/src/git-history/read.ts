@@ -67,6 +67,19 @@ export const gitHistoryResponse = z.discriminatedUnion("kind", [
     comparisonError: z.string().optional(),
   }),
 ]);
+/** Only the local workbench Vault handler accepts a document-scoped selection. Other graph clients retain their contract. */
+export const documentSavedRequest = z.strictObject({
+  kind: z.literal("document-saved"),
+  path: gitHistoryPath,
+  entryId: z.string().min(1).max(128),
+});
+export const documentSavedResponse = z.strictObject({
+  kind: z.literal("document-saved"),
+  id: z.string(),
+  text: z.string(),
+});
+export const vaultHistoryRequest = z.union([gitHistoryRequest, documentSavedRequest]);
+export const vaultHistoryResponse = z.union([gitHistoryResponse, documentSavedResponse]);
 export type GitHistoryRequest = z.infer<typeof gitHistoryRequest>;
 export type GitHistoryResponse = z.infer<typeof gitHistoryResponse>;
 export type HistoryCommit = z.infer<typeof commit>;
