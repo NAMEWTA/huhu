@@ -81,3 +81,38 @@ test("A14 live renderer fixtures remain covered by the strict project with their
     assert.equal(found && normalized(found.resolvedFileName), normalized(resolve(root, target)), specifier);
   }
 });
+
+test("B10 modal focus receives strict host checking against the actual menu and editor module graph", () => {
+  const ordinary = project("tsconfig.json");
+  const host = project("tsconfig.host.json");
+  for (const flag of ["strict", "noUncheckedIndexedAccess", "exactOptionalPropertyTypes"]) {
+    assert.equal(ordinary.options[flag], true, flag);
+    assert.equal(host.options[flag], true, flag);
+  }
+
+  const fixture = normalized(resolve(root, "test/document-modal-focus.test.tsx"));
+  assert.equal(ts.sys.fileExists(fixture), true);
+  assert.equal(new Set(ordinary.fileNames.map(normalized)).has(fixture), false);
+  assert.equal(new Set(host.fileNames.map(normalized)).has(fixture), true);
+
+  const menu = normalized(resolve(root, "src/rich/EditorAssetMenu.tsx"));
+  const vendor = "src/vendor/open-knowledge/app/src/";
+  function resolvesImportedFile(importer, specifier, expected) {
+    const text = ts.sys.readFile(importer);
+    assert.equal(typeof text, "string", importer);
+    const imports = ts.preProcessFile(text, true, true).importedFiles.map((entry) => entry.fileName);
+    assert.ok(imports.includes(specifier), specifier + " must be imported by " + importer);
+    const target = ts.resolveModuleName(specifier, importer, host.options, ts.sys).resolvedModule;
+    assert.equal(target && normalized(target.resolvedFileName), normalized(resolve(root, expected)), specifier);
+  }
+
+  resolvesImportedFile(fixture, "../src/rich/EditorAssetMenu", menu);
+  for (const [specifier, target] of [
+    ["@/components/ui/dropdown-menu", "components/ui/dropdown-menu.tsx"],
+    ["@/editor/active-editor", "editor/active-editor.ts"],
+    ["@/editor/plugins/asset-context-menu", "editor/plugins/asset-context-menu.ts"],
+    ["@/editor/utils/get-editor-view", "editor/utils/get-editor-view.ts"],
+  ]) {
+    resolvesImportedFile(menu, specifier, vendor + target);
+  }
+});
