@@ -9,6 +9,13 @@ const subscribeVisibility = (changed: () => void) => {
 };
 export const useMailDocumentVisible = () => useSyncExternalStore(subscribeVisibility, documentVisible, () => true);
 
+/** Imperative readers follow the same live-module gate as capability queries, including hidden documents. */
+export function useMailReadsActive() {
+  const active = useContext(ModuleReadsActive);
+  const visible = useMailDocumentVisible();
+  return active && visible;
+}
+
 /** A stable date-filter window. There is no clock for all-mail and no render on a same-day tick. */
 export function useMailDayWindow(period: MailPeriod, zone: string | null) {
   const active = useContext(ModuleReadsActive);
