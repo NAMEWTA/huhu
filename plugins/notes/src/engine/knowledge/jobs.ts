@@ -27,6 +27,7 @@ import {
   defineCapabilityDescriptor as describe,
   durableExternal,
   type CapabilityContext,
+  type PreparedFilePublication,
   type HuhuApi,
 } from "@huhu/kernel";
 import { z } from "zod";
@@ -201,7 +202,16 @@ export function registerKnowledgeJobs(
   const wiki = new WikiCompiler(api, catalog, model);
   const maintenance = new KnowledgeMaintenance(api, catalog, candidateStore, model, archive, wiki.store);
   let fileWakeQueued = false;
-  api.events.subscribe((event) => {
+  const preparedWakes = new WeakSet<PreparedFilePublication>();
+  const queueFileWake = () => {
+    if (fileWakeQueued) return;
+    fileWakeQueued = true;
+    return Promise.resolve().then(() => {
+      fileWakeQueued = false;
+      wakeDirty();
+    });
+  };
+  api.events.subscribe((event, batch) => {
     if (event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "automation-plan") {
       armArchive();
       for (const job of running.values()) {
@@ -219,12 +229,12 @@ export function registerKnowledgeJobs(
       // jobs. A watcher batch can publish thousands in this same turn. Keep
       // policy and running-job admission checks synchronous, but read the
       // current publication once for the file hints.
-      if (fileWakeQueued) return;
-      fileWakeQueued = true;
-      return Promise.resolve().then(() => {
-        fileWakeQueued = false;
-        wakeDirty();
-      });
+      if (!batch) return queueFileWake();
+      if (!preparedWakes.has(batch)) {
+        preparedWakes.add(batch);
+        batch.afterPublication(queueFileWake);
+      }
+      return;
     }
     if (
       event.type === "knowledge.policyChanged" ||

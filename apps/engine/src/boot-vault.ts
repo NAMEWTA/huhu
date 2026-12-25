@@ -128,12 +128,22 @@ export async function startVaultRuntime(
   });
   const invalidate = (changes: FileChange[]) =>
     repo.invalidatePaths(changes.flatMap((change) => (change.from ? [change.from, change.path] : [change.path])));
+  const rememberReadFailure = (relative: string) => {
+    if (!stopping && retryReads.size < 32 && !retryReads.has(relative) && index.hasFailedWatchRead(relative))
+      retryReads.set(relative, 0);
+  };
   const publish = (changes: FileChange[]) => {
     for (const c of changes) {
-      if (!stopping && retryReads.size < 32 && !retryReads.has(c.path) && index.hasFailedWatchRead(c.path))
-        retryReads.set(c.path, 0);
+      rememberReadFailure(c.path);
       events.publish("vault.fileChanged", { path: c.path, change: c.change, ...(c.from ? { from: c.from } : {}) });
     }
+    scheduleRead();
+  };
+  const publishPrepared = async (changes: FileChange[]) => {
+    // Private staged preparation owns only ordinary creations. Preserve the
+    // legacy synchronous path if this invariant ever changes.
+    if (changes.some((c) => c.change !== "created" || c.from !== undefined)) return publish(changes);
+    await events.publishPreparedFiles(changes.map((c) => c.path), rememberReadFailure);
     scheduleRead();
   };
   const watcher = new VaultWatcher({
@@ -146,7 +156,7 @@ export async function startVaultRuntime(
       publish(changes);
     },
     prepareChanges: (changes, current) =>
-      index.prepareWatchChanges(changes, current, () => invalidate(changes))?.then(() => publish(changes)),
+      index.prepareWatchChanges(changes, current, () => invalidate(changes))?.then(() => publishPrepared(changes)),
     onDirChanges: (paths) => {
       repo.invalidatePaths(paths);
       for (const p of paths) events.publish("vault.dirChanged", { path: p });
