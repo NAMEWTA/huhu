@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { HuhuError, errors } from "@huhu/contracts";
 import type { CapabilityContext } from "@huhu/kernel";
 import { z } from "zod";
 import { canSendAuthentication } from "../shared/git-auth.js";
-import { askpassCommand, openAskpass, scrubEnvironment } from "./askpass.js";
 import type { AutoSyncConfig } from "./auto-sync.js";
 import type { SyncScopeSources } from "./sync-scope-preview.js";
 import { ExplicitScopeSync } from "./sync-explicit-scope.js";
@@ -21,16 +20,15 @@ import { differentSafePaths, gitTree, SafeGit, safeTree, type SafeGitSnapshots }
 import { readSyncComparison, readSyncPreviewFile } from "./sync-preview-reader.js";
 import { SyncContent, type KnowledgeSyncPolicy } from "./sync-content.js";
 import { SyncConfigStore, type StoredSyncConfig, type SyncConfig, type SyncConfigPatch } from "./sync-config-store.js";
+import { SyncTransport, type HeadNetwork, type NetworkAuth } from "./sync-transport.js";
 import {
   authenticationFailed,
   httpTarget,
   isPlainSyncRemote,
-  isSyncAuthError,
   toolRemote,
   SyncAuthFailure,
   type ConfigureGitAuth,
   type GitAuthSummary,
-  type GitLogin,
   type GitRemoteCredentials,
   type VersioningAuth,
 } from "./remote-auth.js";
@@ -38,6 +36,7 @@ import {
 export { classify, type Verdict } from "./sync-policy.js";
 export type { KnowledgeSyncPolicy } from "./sync-content.js";
 export { DEFAULT_SYNC, SyncConfigSchema, SyncConfigPatch, type SyncConfig } from "./sync-config-store.js";
+export { POSIX_ASKPASS } from "./sync-transport.js";
 
 type SyncTarget = {
   repositoryId: string;
@@ -47,26 +46,6 @@ type SyncTarget = {
   authRevision: string | null;
 };
 type ConflictTarget = { sessionId: string; localHead: string; remoteHead: string };
-
-/**
- * 只回答针对配置主机（HUHU_GIT_HOST，含端口）的提示：被重定向到别的主机（含名字相似的主机）时不交出令牌。
- * git 的提示形如 `Username for 'https://host:port': ` / `Password for 'https://user@host:port': `。
- */
-export const POSIX_ASKPASS = `#!/bin/sh
-q="'"
-url="\${1#*$q}"
-url="\${url%%$q*}"
-rest="\${url#*://}"
-rest="\${rest%%/*}"
-host="\${rest##*@}"
-want="$(printf %s "$HUHU_GIT_HOST" | tr 'A-Z' 'a-z')"
-got="$(printf %s "$host" | tr 'A-Z' 'a-z')"
-[ -n "$got" ] && [ "$got" = "$want" ] || exit 1
-case "$1" in
-  Username*) printf %s "$HUHU_GIT_USER" ;;
-  *) printf %s "$HUHU_GIT_TOKEN" ;;
-esac
-`;
 
 const syncOid = z
   .string()
@@ -116,7 +95,6 @@ export const PushHeadResult = z.strictObject({
   committed: z.literal(false),
 });
 export type PushHeadResult = z.infer<typeof PushHeadResult>;
-type HeadNetwork = { id: string; operation: "read" | "hydrate" | "send" };
 
 export type SyncStatusName =
   | "idle"
@@ -126,7 +104,6 @@ export type SyncStatusName =
   | "not-configured"
   | "read-only"
   | "unknown";
-type NetworkAuth = { scope: VersioningAuth; summary: GitAuthSummary };
 
 function withMigrationStatus(summary: GitAuthSummary, needsReplacement: boolean): GitAuthSummary {
   return needsReplacement && (summary.revision === null || summary.state === "unconfigured")
@@ -145,6 +122,7 @@ export interface SyncTreeValidation {
 /** 远端同步：纳入范围只含指定文件；冲突时回退合并并报告，不留下半合并状态。 */
 export class VaultSync {
   private git: GitRunner;
+  private readonly transport: SyncTransport;
   private _status: { name: SyncStatusName; detail: string } = { name: "idle", detail: "" };
   private readonly cf: SyncConflicts;
   private readonly safeGit: SafeGit;
@@ -171,6 +149,7 @@ export class VaultSync {
   ) {
     // 文件名里的 * ? [ 不是通配符：否则排除的 xsecret.md 会被纳入文件 `x*` 的 pathspec 一并加入
     this.git = new GitRunner({ workTree: root, env: { GIT_LITERAL_PATHSPECS: "1", GIT_NO_REPLACE_OBJECTS: "1" } });
+    this.transport = new SyncTransport(root, this.git, this.credentials, this.knowledgeSync);
     this.safeGit = new SafeGit(this.git, snapshots);
     this.content = new SyncContent(root, this.git, this.safeGit, () => this.knowledgeSync?.());
     this.configStore = new SyncConfigStore(root, planConfig);
@@ -420,44 +399,6 @@ export class VaultSync {
    * 需要联网的 Git 命令（fetch/push）的环境：使用当前远端的本机认证，通过一次性 GIT_ASKPASS 交给系统 Git，
    * Windows 通过命名管道取值，POSIX 通过该次 Git 子进程的环境取值，结束后删除启动器目录。
    */
-  private async authenticatedGit(
-    target: string,
-    args: string[],
-    login: GitLogin,
-    signal: AbortSignal,
-    runner = this.git,
-    finalAuthorize?: () => void,
-  ) {
-    if (process.platform === "win32") {
-      const askpass = await openAskpass(target, login);
-      try {
-        finalAuthorize?.();
-        return await runner.run([...askpass.args, ...args], { env: askpass.env, signal, privateNetwork: true });
-      } finally {
-        askpass.close();
-      }
-    }
-    const dir = mkdtempSync(path.join(os.tmpdir(), "huhu-askpass-")); // 0700
-    try {
-      const script = path.join(dir, "askpass.sh");
-      writeFileSync(script, POSIX_ASKPASS, { mode: 0o700 });
-      const command = askpassCommand(target, script);
-      finalAuthorize?.();
-      return await runner.run([...command.args, ...args], {
-        env: {
-          ...command.env,
-          HUHU_GIT_USER: login.username,
-          HUHU_GIT_TOKEN: login.token,
-          HUHU_GIT_HOST: new URL(target).host,
-        },
-        signal,
-        privateNetwork: true,
-      });
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  }
-
   authTarget(): string | null {
     return httpTarget(this.remote());
   }
@@ -472,7 +413,7 @@ export class VaultSync {
     return { scope, summary };
   }
 
-  private async network(
+  private network(
     config: SyncConfig,
     auth: NetworkAuth | null,
     signal: AbortSignal,
@@ -484,152 +425,18 @@ export class VaultSync {
     invocation?: (remote: string) => string[],
     finalAuthorize?: () => void,
   ): Promise<GitResult> {
-    if (!this.knowledgeSync && existsSync(path.join(this.root, ".huhu", "knowledge")))
-      throw errors.permissionDenied("知识授权已启用，当前 Git 同步需要受控导出");
-    const headRemote = headNetwork ? "huhu-head-" + headNetwork.id : undefined;
-    // Explicit pushurl keeps Git's pushInsteadOf from selecting a different target.
-    const headConfig = headRemote
-      ? [
-          "-c",
-          "remote." + headRemote + ".url=" + config.remote,
-          "-c",
-          "remote." + headRemote + ".pushurl=" + config.remote,
-        ]
-      : [];
-    const args = (remote: string) => {
-      if (invocation) return [...headConfig, ...invocation(remote)];
-      if (headNetwork?.operation === "read")
-        return [...headConfig, "ls-remote", "--refs", remote, "refs/heads/" + config.branch];
-      if (headNetwork?.operation === "hydrate")
-        return [
-          ...headConfig,
-          "fetch",
-          "--quiet",
-          "--no-tags",
-          "--no-recurse-submodules",
-          "--no-write-fetch-head",
-          remote,
-          "refs/heads/" + config.branch,
-        ];
-      return source
-        ? [
-            ...headConfig,
-            "push",
-            "--quiet",
-            "--no-follow-tags",
-            "--recurse-submodules=no",
-            remote,
-            source + ":refs/heads/" + config.branch,
-          ]
-        : ["fetch", "--quiet", "--prune", remote, "+refs/heads/*:refs/remotes/origin/*"];
-    };
-    if (headRemote) {
-      // Both directions must resolve to the configured target; do not rewrite origin/pushurl.
-      const normalize = (value: string) => httpTarget(value) ?? value;
-      // Git remote get-url does not recognize a command-only remote on all supported Git versions.
-      // Validate its exact configured values and let ls-remote resolve the command-only fetch URL.
-      for (const setting of ["url", "pushurl"]) {
-        const urls = (
-          await runner.run([...headConfig, "config", "--get-all", "remote." + headRemote + "." + setting], {
-            signal,
-            privateNetwork: true,
-          })
-        ).stdout
-          .trim()
-          .split(/\r?\n/);
-        if (urls.length !== 1 || normalize(urls[0]!) !== normalize(config.remote))
-          throw errors.invalidInput("Git 实际远端地址与纯推送目标不符");
-      }
-      const resolved = (
-        await runner.run([...headConfig, "ls-remote", "--get-url", headRemote], { signal, privateNetwork: true })
-      ).stdout.trim();
-      if (normalize(resolved) !== normalize(config.remote))
-        throw errors.invalidInput("Git 实际远端地址与纯推送目标不符");
-      const named = (await runner.run(["remote"], { signal, privateNetwork: true })).stdout.trim().split(/\r?\n/);
-      if (named.includes("origin")) {
-        for (const push of [false, true]) {
-          const urls = (
-            await runner.run(["remote", "get-url", "--all", ...(push ? ["--push"] : []), "origin"], {
-              signal,
-              privateNetwork: true,
-            })
-          ).stdout
-            .trim()
-            .split(/\r?\n/);
-          if (urls.length !== 1 || normalize(urls[0]!) !== normalize(config.remote))
-            throw errors.invalidInput("Git origin 的实际地址与同步配置不符");
-        }
-      }
-    }
-    if (!auth) {
-      if (headRemote) {
-        await beforeSend?.();
-        finalAuthorize?.();
-        return runner.run(args(headRemote), {
-          signal,
-          privateNetwork: true,
-          ...(invocation
-            ? { env: { ...scrubEnvironment(), GIT_ALLOW_PROTOCOL: path.isAbsolute(config.remote) ? "file" : "ssh" } }
-            : {}),
-        });
-      }
-      if (tool) {
-        return runner.run(args(toolRemote(config.remote)), {
-          env: { ...scrubEnvironment(), GIT_ALLOW_PROTOCOL: "ssh" },
-          signal,
-          privateNetwork: true,
-        });
-      }
-      return runner.run(args("origin"), { signal });
-    }
-    const { scope, summary } = auth;
-    const target = scope.target;
-    const settings = (key: string, value: string) => ["-c", `${key}=${value}`];
-    const networkArgs = [
-      ...settings("credential.helper", ""),
-      ...settings("core.askPass", ""),
-      ...settings("credential.useHttpPath", "true"),
-      ...settings(`credential.${target}.useHttpPath`, "true"),
-      ...settings(`http.${target}.followRedirects`, "false"),
-      ...settings("http.followRedirects", "false"),
-      ...settings(`http.${target}.sslVerify`, "true"),
-      ...settings("http.extraHeader", ""),
-      ...settings(`http.${target}.extraHeader`, ""),
-      ...settings(`http.${target}.proxy`, ""),
-      ...settings(`http.${target}.cookieFile`, ""),
-      ...settings(`http.${target}.saveCookies`, "false"),
-      ...args(headRemote ?? target),
-    ];
-    try {
-      if (!headRemote) {
-        const urls = await runner.run(["remote", "get-url", "--all", ...(source ? ["--push"] : []), "origin"], {
-          signal,
-          privateNetwork: true,
-        });
-        const effective = urls.stdout.trim().split(/\r?\n/);
-        if (effective.length !== 1 || httpTarget(effective[0]!) !== target)
-          throw authenticationFailed("target-mismatch");
-      }
-      if (summary.revision && summary.state !== "unconfigured") {
-        if (!canSendAuthentication(target)) throw authenticationFailed("insecure-target");
-        if (summary.state !== "configured") throw authenticationFailed(summary.state);
-        await beforeSend?.();
-        return await this.credentials!.use(target, (login) =>
-          this.authenticatedGit(target, networkArgs, login, signal, runner, finalAuthorize),
-        );
-      } else {
-        await beforeSend?.();
-        finalAuthorize?.();
-        return await runner.run(networkArgs, {
-          env: { ...scrubEnvironment(), GIT_ASKPASS: "", GIT_ALLOW_PROTOCOL: new URL(target).protocol.slice(0, -1) },
-          signal,
-          privateNetwork: true,
-        });
-      }
-    } catch (e) {
-      if (e instanceof HuhuError && isSyncAuthError(e.code)) throw new SyncAuthFailure(e, scope);
-      throw e;
-    }
+    return this.transport.network(
+      config,
+      auth,
+      signal,
+      source,
+      tool,
+      headNetwork,
+      beforeSend,
+      runner,
+      invocation,
+      finalAuthorize,
+    );
   }
 
   private track(e: unknown): never {
