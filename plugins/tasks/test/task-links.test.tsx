@@ -62,6 +62,10 @@ test("真实相关资源行不信旧 exists 布尔：已授权真目标可打开
     expect(element.textContent).toContain("正在核对资源…");
     expect(element.textContent).not.toContain("当前获准列表中未找到");
     render("ready");
+    for (const name of ["项目/深层/会议 纪要", "甲/同名.md", "乙/同名.md"]) {
+      expect(button(name)?.dataset.contentVariant).toBe("link");
+      expect(button(name)?.dataset.contentLinkLayout).toBe("full-row");
+    }
     act(() => button("项目/深层/会议 纪要")!.click());
     expect(opened).toHaveBeenCalledTimes(1);
     expect(opened.mock.calls[0]?.[0]).toBe("项目/深层/会议 纪要.mdx");

@@ -360,3 +360,41 @@ test("A20 数值排序的首个窗口不预读非可见文件名，全选保持�
     vi.unstubAllGlobals();
   }
 });
+
+test("A20 local table keyboard fallback focuses an actual windowed non-action row with the shared inset ring", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const element = document.createElement("div");
+  document.body.append(element);
+  const root = createRoot(element);
+  const opened = vi.fn();
+  try {
+    await act(() =>
+      root.render(
+        <FileTable caption="本机目录项目" entries={entries} menuScope="local-fixture" onOpen={opened} compact />,
+      ),
+    );
+    const region = element.querySelector<HTMLElement>('[data-file-virtual="true"]')!;
+    Object.defineProperty(region, "clientHeight", { configurable: true, value: 320 });
+    await act(() => region.dispatchEvent(new Event("scroll")));
+    await act(() => region.focus());
+    await act(() =>
+      region.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true })),
+    );
+    const last = element.querySelector<HTMLElement>('[data-file-row-name="fixture-4999.txt"]')!;
+    expect(last).toBeTruthy();
+    expect(last.querySelector('[data-testid="files-open"]')).toBeNull();
+    expect(document.activeElement).toBe(last);
+    expect(last.dataset.focusRing).toBe("inset");
+    expect(element.querySelector('[data-file-row-name="fixture-0000.txt"]')).toBeNull();
+    await act(() => last.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true })));
+    const first = element.querySelector<HTMLElement>('[data-file-row-name="fixture-0000.txt"]')!;
+    expect(document.activeElement).toBe(first);
+    expect(first.dataset.focusRing).toBe("inset");
+    expect(opened).not.toHaveBeenCalled();
+    expect(element.querySelectorAll("[data-file-row-name]").length).toBeLessThan(60);
+  } finally {
+    await act(() => root.unmount());
+    element.remove();
+    vi.unstubAllGlobals();
+  }
+});

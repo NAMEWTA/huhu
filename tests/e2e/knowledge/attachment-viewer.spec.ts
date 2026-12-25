@@ -141,6 +141,14 @@ async function viewer(page: Page, resize: (w: number, h: number) => Promise<void
     )
     .toEqual([1200, 900]);
   await expect(info).toHaveAttribute("open", "");
+  await expect(dialog).toHaveAttribute("data-dialog-layout", "media-viewer");
+  const body = dialog.locator(":scope > .hu-modal-body");
+  await expect(body).toHaveCSS("padding", "0px");
+  await expect(body).toHaveCSS("overflow", "hidden");
+  await expect(surface).toBeFocused();
+  await expect(surface).toHaveCSS("outline-style", "solid");
+  await expect(surface).toHaveCSS("outline-offset", "-2px");
+  await expect(info.locator("summary")).toHaveClass("hu-disclosure-summary");
   await expect(info).toContainText(photo);
   await expect(info).toContainText("1,200 × 900 px");
   const imageBounds = await surface.boundingBox(),
@@ -170,6 +178,12 @@ async function viewer(page: Page, resize: (w: number, h: number) => Promise<void
   await expect(info).not.toHaveAttribute("open", /.*/);
   await info.locator("summary").click();
   await expect(info).toHaveAttribute("open", "");
+  await expect(info).toContainText("1,200 × 900 px");
+  await info.locator("summary").press("Enter");
+  await expect(info).not.toHaveAttribute("open", /.*/);
+  await info.locator("summary").press("Enter");
+  await expect(info).toHaveAttribute("open", "");
+  await expect(info.locator("summary")).toBeFocused();
   await expect(info).toContainText("1,200 × 900 px");
   await expect.poll(() => dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await expect(page.locator("dialog[open]")).toHaveCount(1);
