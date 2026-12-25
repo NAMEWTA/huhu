@@ -69,9 +69,12 @@ describe("三方分段", () => {
   });
   test("新算法真实稀疏五千行两处冲突保持精确原字节，旧算法仍超原预算", () => {
     const base = Array.from({ length: 5000 }, (_, i) => `行${i}\n`);
-    const ours = [...base], theirs = [...base];
-    ours[1] = "L1\n"; ours[4998] = "L2\n";
-    theirs[1] = "R1\n"; theirs[4998] = "R2\n";
+    const ours = [...base],
+      theirs = [...base];
+    ours[1] = "L1\n";
+    ours[4998] = "L2\n";
+    theirs[1] = "R1\n";
+    theirs[4998] = "R2\n";
     expect(splitThreeWay(base.join(""), ours.join(""), theirs.join(""))).toBeNull();
     const segs = splitThreeWayMyers(base.join(""), ours.join(""), theirs.join(""));
     expect(segs).not.toBeNull();
@@ -80,7 +83,9 @@ describe("三方分段", () => {
       { kind: "conflict", base: "行1\n", ours: "L1\n", theirs: "R1\n" },
       { kind: "conflict", base: "行4998\n", ours: "L2\n", theirs: "R2\n" },
     ]);
-    expect(applyChoices(segs, ["ours", "theirs"])).toBe(base.map((v, i) => i === 1 ? ours[i] : i === 4998 ? theirs[i] : v).join(""));
+    expect(applyChoices(segs, ["ours", "theirs"])).toBe(
+      base.map((v, i) => (i === 1 ? ours[i] : i === 4998 ? theirs[i] : v)).join(""),
+    );
   });
 
   test("短重复行两种最短对齐可不同：旧算法精确不变，新算法零块由真实会话人选", () => {

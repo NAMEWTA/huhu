@@ -22,7 +22,7 @@ export interface DiffResult {
 }
 
 /** Keep the original line display, removing only LF as the old row builder did. */
-const displayLine = (value: string) => value.endsWith("\n") ? value.slice(0, -1) : value;
+const displayLine = (value: string) => (value.endsWith("\n") ? value.slice(0, -1) : value);
 
 function diffRowBuilder() {
   const result: DiffResult = { split: [], unified: [], added: 0, removed: 0 };

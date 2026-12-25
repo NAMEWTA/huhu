@@ -17,7 +17,7 @@ export function compareReviewText(
   const a = boundedLineTokens(before);
   const b = boundedLineTokens(after);
   if (!a || !b) return undefined;
-  const keys = (tokens: string[]) => ignoreWhitespace ? tokens.map((t) => t.trim()) : tokens;
+  const keys = (tokens: string[]) => (ignoreWhitespace ? tokens.map((t) => t.trim()) : tokens);
   const hunks = linearMyersHunks(keys(a), keys(b));
   if (!hunks) return undefined;
   let edits = 0;

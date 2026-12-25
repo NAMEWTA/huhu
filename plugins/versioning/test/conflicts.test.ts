@@ -224,20 +224,33 @@ describe("同步冲突解决", () => {
   });
 
   test("重复行实际 Git 三阶段冲突，即使新最短脚本无冲突块也只允许明确整文件选择", async () => {
-    const base = "b\na\n", mine = "b\n", theirs = "a\nb\nb\n";
+    const base = "b\na\n",
+      mine = "b\n",
+      theirs = "a\nb\nb\n";
     const v = await conflicted({ "n.md": [base, mine, theirs] });
     try {
       const file = path.join(v.b.root, ".huhu/sync/conflict.json");
       const bytes = readFileSync(file);
       expect(JSON.parse(bytes.toString("utf8"))).toMatchObject({
         analysisAlgorithm: "myers-v1",
-        files: [{ path: "n.md", summary: { kind: "whole", blocks: 0 }, base: { mode: "100644" }, ours: { mode: "100644" }, theirs: { mode: "100644" } }],
+        files: [
+          {
+            path: "n.md",
+            summary: { kind: "whole", blocks: 0 },
+            base: { mode: "100644" },
+            ours: { mode: "100644" },
+            theirs: { mode: "100644" },
+          },
+        ],
       });
       expect(await v.b.sync.conflictFile("n.md")).toMatchObject({
-        kind: "whole", reason: "Git 已报告冲突，无法确认逐块对齐，请选择整文件版本",
+        kind: "whole",
+        reason: "Git 已报告冲突，无法确认逐块对齐，请选择整文件版本",
       });
       const head = git(v.b.root, "rev-parse", "HEAD").trim();
-      await expect(v.b.sync.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: [] }])).rejects.toMatchObject({ code: "INVALID_INPUT" });
+      await expect(v.b.sync.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: [] }])).rejects.toMatchObject({
+        code: "INVALID_INPUT",
+      });
       expect(readFileSync(file)).toEqual(bytes);
       expect(git(v.b.root, "rev-parse", "HEAD").trim()).toBe(head);
       expect(read(v.b.root, "n.md")).toBe(mine);
@@ -251,7 +264,9 @@ describe("同步冲突解决", () => {
   });
 
   test("旧重复行真实冲突仍按原 LCS 块号与语义，不把旧选择映射到新对齐", async () => {
-    const base = "b\na\n", mine = "b\n", theirs = "a\nb\nb\n";
+    const base = "b\na\n",
+      mine = "b\n",
+      theirs = "a\nb\nb\n";
     const v = await conflicted({ "n.md": [base, mine, theirs] });
     let reopened: VaultSync | undefined;
     try {
@@ -265,7 +280,9 @@ describe("同步冲突解决", () => {
       reopened = new VaultSync(v.b.root);
       expect((await reopened.conflicts())?.files).toEqual([{ path: "n.md", kind: "blocks", blocks: 1 }]);
       expect(await reopened.conflictFile("n.md")).toEqual({
-        path: "n.md", kind: "blocks", segments: [
+        path: "n.md",
+        kind: "blocks",
+        segments: [
           { kind: "common", text: "a\nb\n" },
           { kind: "conflict", index: 0, base: "a\n", ours: "", theirs: "b\n" },
         ],
@@ -298,9 +315,16 @@ describe("同步冲突解决", () => {
       expect((await reopened.conflicts())?.files).toEqual([
         { path: "n.md", kind: "whole", blocks: 0, reason: "冲突分析版本不受支持，请重新同步" },
       ]);
-      expect(await reopened.conflictFile("n.md")).toMatchObject({ kind: "whole", reason: "冲突分析版本不受支持，请重新同步" });
-      await expect(reopened.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: ["ours"] }])).rejects.toMatchObject({ code: "INVALID_INPUT" });
-      await expect(reopened.resolveConflicts(v.sessionId, [{ path: "n.md", whole: "ours" }])).rejects.toMatchObject({ code: "INVALID_INPUT" });
+      expect(await reopened.conflictFile("n.md")).toMatchObject({
+        kind: "whole",
+        reason: "冲突分析版本不受支持，请重新同步",
+      });
+      await expect(reopened.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: ["ours"] }])).rejects.toMatchObject({
+        code: "INVALID_INPUT",
+      });
+      await expect(reopened.resolveConflicts(v.sessionId, [{ path: "n.md", whole: "ours" }])).rejects.toMatchObject({
+        code: "INVALID_INPUT",
+      });
       expect(git(v.b.root, "rev-parse", "HEAD").trim()).toBe(head);
       expect(read(v.b.root, "n.md")).toBe(mine);
       expect(readFileSync(file)).toEqual(bytes);

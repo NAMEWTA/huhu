@@ -1402,7 +1402,8 @@ test("冲突细读超出共享预算时保留原逐块选择，不新提供原�
 });
 
 test("共享原预算以内的440,000 UTF-16 code units正常只读细读，无新增导出或写入", async () => {
-  const ours = "甲".repeat(220_000), theirs = "乙".repeat(220_000);
+  const ours = "甲".repeat(220_000),
+    theirs = "乙".repeat(220_000);
   expect(ours.length + theirs.length).toBe(440_000);
   data.set("conflicts.list", { conflict: { id: "within-budget", files: [unit] } });
   data.set("conflicts.read", {

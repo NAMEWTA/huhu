@@ -83,9 +83,10 @@ function thinMatches(a: Tokens, b: Tokens, budget: Budget, emit: (a: number, b: 
       const left = best[i - 1]!;
       const previous = (old?.count ?? 0) >= (left?.count ?? 0) ? old : left;
       const count = (diag?.count ?? 0) + 1;
-      best[i] = token === small.value(i - 1) && count > (previous?.count ?? 0)
-        ? { count, small: i - 1, large: j, previous: diag }
-        : previous;
+      best[i] =
+        token === small.value(i - 1) && count > (previous?.count ?? 0)
+          ? { count, small: i - 1, large: j, previous: diag }
+          : previous;
       diag = old;
     }
     // No better chain can exist after every short token already matched.
@@ -100,14 +101,23 @@ function thinMatches(a: Tokens, b: Tokens, budget: Budget, emit: (a: number, b: 
   }
 }
 
-function diagMin(d: number, m: number) { return Math.max(-d, d - 2 * m); }
-function diagMax(d: number, n: number) { return Math.min(d, 2 * n - d); }
+function diagMin(d: number, m: number) {
+  return Math.max(-d, d - 2 * m);
+}
+function diagMax(d: number, n: number) {
+  return Math.min(d, 2 * n - d);
+}
 
 /** Middle point where a shortest forward path and reverse path overlap.
  * The two reused frontiers contain maximum x for each eligible diagonal.
  * Diagonals outside the grid are not visited, important for thin inputs. */
 function middle(
-  a: Tokens, b: Tokens, range: Range, forward: Int32Array, reverse: Int32Array, budget: Budget,
+  a: Tokens,
+  b: Tokens,
+  range: Range,
+  forward: Int32Array,
+  reverse: Int32Array,
+  budget: Budget,
 ): { a: number; b: number } | null {
   const n = range.a1 - range.a0;
   const m = range.b1 - range.b0;
@@ -136,21 +146,26 @@ function middle(
       if (valid(down)) x = down;
       if (valid(right) && right > x) x = right;
     }
-    if (x < 0) { front[i] = -1; return -1; }
+    if (x < 0) {
+      front[i] = -1;
+      return -1;
+    }
     let y = x - k;
     while (x < n && y < m) {
       spend(budget);
       const av = a.value(backwards ? range.a1 - x - 1 : range.a0 + x);
       const bv = b.value(backwards ? range.b1 - y - 1 : range.b0 + y);
       if (av !== bv) break;
-      x++; y++;
+      x++;
+      y++;
     }
     front[i] = x;
     return x;
   }
 
   for (let d = 0; d <= half; d++) {
-    const low = diagMin(d, m), high = diagMax(d, n);
+    const low = diagMin(d, m),
+      high = diagMax(d, n);
     for (let k = low; k <= high; k += 2) {
       const x = advance(forward, d, k, false);
       if (x < 0 || !odd || d === 0) continue;
@@ -190,7 +205,9 @@ export function linearMyersHunks(a: readonly string[], b: readonly string[]): Li
   if (a.length > MAX_TEXT_TOKENS || b.length > MAX_TEXT_TOKENS) return null;
   const budget: Budget = { remaining: MAX_WORK, hunks: MAX_HUNKS };
   try {
-    let start = 0, endA = a.length, endB = b.length;
+    let start = 0,
+      endA = a.length,
+      endB = b.length;
     while (start < endA && start < endB) {
       spend(budget);
       if (a[start] !== b[start]) break;
@@ -199,14 +216,17 @@ export function linearMyersHunks(a: readonly string[], b: readonly string[]): Li
     while (endA > start && endB > start) {
       spend(budget);
       if (a[endA - 1] !== b[endB - 1]) break;
-      endA--; endB--;
+      endA--;
+      endB--;
     }
     if (endA === start && endB === start) return [];
     if (endA === start || endB === start) return [{ a0: start, a1: endA, b0: start, b1: endB }];
 
-    let A = identity(a, start, endA), B = identity(b, start, endB);
+    let A = identity(a, start, endA),
+      B = identity(b, start, endB);
     const out: LineHunk[] = [];
-    let nextA = start, nextB = start;
+    let nextA = start,
+      nextB = start;
     const gap = (a1: number, b1: number) => {
       if (a1 < nextA || b1 < nextB) throw exhausted;
       if (a1 !== nextA || b1 !== nextB) {
@@ -216,7 +236,8 @@ export function linearMyersHunks(a: readonly string[], b: readonly string[]): Li
     };
     const emit = (ai: number, bi: number) => {
       spend(budget);
-      const ao = A.original(ai), bo = B.original(bi);
+      const ao = A.original(ai),
+        bo = B.original(bi);
       if (a[ao] !== b[bo]) throw exhausted;
       gap(ao, bo);
       nextA = ao + 1;
@@ -225,7 +246,8 @@ export function linearMyersHunks(a: readonly string[], b: readonly string[]): Li
 
     // One-token and exceptionally thin middles do not need a large indexed
     // frontier. Preserve the formerly admitted very long one-sided edits.
-    const min = Math.min(A.length, B.length), max = Math.max(A.length, B.length);
+    const min = Math.min(A.length, B.length),
+      max = Math.max(A.length, B.length);
     if (min === 1 || (min <= 8 && max > 100_000 && min * max <= 4_000_000)) {
       thinMatches(A, B, budget, emit);
       gap(endA, endB);
@@ -239,7 +261,8 @@ export function linearMyersHunks(a: readonly string[], b: readonly string[]): Li
     }
     if (A.length + B.length > MAX_INDEXED_TOKENS) return null;
     const length = 2 * Math.ceil((A.length + B.length) / 2) + 3;
-    const forward = new Int32Array(length), reverse = new Int32Array(length);
+    const forward = new Int32Array(length),
+      reverse = new Int32Array(length);
     const stack: Task[] = [{ kind: "range", range: { a0: 0, a1: A.length, b0: 0, b1: B.length } }];
     const run = ({ a, b, length }: MatchRun) => {
       for (let i = 0; i < length; i++) emit(a + i, b + i);
@@ -248,18 +271,23 @@ export function linearMyersHunks(a: readonly string[], b: readonly string[]): Li
     while (stack.length) {
       spend(budget);
       const task = stack.pop()!;
-      if (task.kind === "match") { run(task.match); continue; }
+      if (task.kind === "match") {
+        run(task.match);
+        continue;
+      }
       let { a0, a1, b0, b1 } = task.range;
       while (a0 < a1 && b0 < b1) {
         spend(budget);
         if (A.value(a0) !== B.value(b0)) break;
         emit(a0++, b0++);
       }
-      const ae = a1, be = b1;
+      const ae = a1,
+        be = b1;
       while (a0 < a1 && b0 < b1) {
         spend(budget);
         if (A.value(a1 - 1) !== B.value(b1 - 1)) break;
-        a1--; b1--;
+        a1--;
+        b1--;
       }
       if (a1 < ae) stack.push({ kind: "match", match: { a: a1, b: b1, length: ae - a1 } });
       if (a0 === a1 || b0 === b1) continue;
@@ -267,14 +295,20 @@ export function linearMyersHunks(a: readonly string[], b: readonly string[]): Li
       if (a1 - a0 === 1) {
         for (let j = b0; j < b1; j++) {
           spend(budget);
-          if (A.value(a0) === B.value(j)) { emit(a0, j); break; }
+          if (A.value(a0) === B.value(j)) {
+            emit(a0, j);
+            break;
+          }
         }
         continue;
       }
       if (b1 - b0 === 1) {
         for (let i = a0; i < a1; i++) {
           spend(budget);
-          if (A.value(i) === B.value(b0)) { emit(i, b0); break; }
+          if (A.value(i) === B.value(b0)) {
+            emit(i, b0);
+            break;
+          }
         }
         continue;
       }

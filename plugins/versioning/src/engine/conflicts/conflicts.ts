@@ -166,7 +166,10 @@ export class SyncConflicts {
     return s;
   }
 
-  private async summarize(file: ConflictFile, algorithm: ConflictAnalysisAlgorithm | null): Promise<NonNullable<ConflictFile["summary"]>> {
+  private async summarize(
+    file: ConflictFile,
+    algorithm: ConflictAnalysisAlgorithm | null,
+  ): Promise<NonNullable<ConflictFile["summary"]>> {
     const analysis = await this.analyze(file, algorithm).catch(
       () => ({ kind: "whole", reason: "读取冲突内容失败（对象库缺失，请重新同步）" }) as const,
     );
