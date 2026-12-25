@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { devNull } from "node:os";
 import path from "node:path";
-import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
 import { treeItem } from "../helpers/tree.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 const old = "B05-原稿.md",
@@ -29,7 +29,7 @@ const ordinary = (root: string, ...args: string[]) =>
 for (const mode of ["实时预览", "源码", "阅读"] as const) {
   test("文档详情原位比较草稿与提交 · " + mode, async () => {
     let historical = "";
-    const { page, vault, close } = await openApp(
+    const { page, vault, close } = await openOwnedApp(
       {},
       withPluginChoices({ notes: true, versioning: true }, (p) => {
         ordinary(p, "init", "--quiet");

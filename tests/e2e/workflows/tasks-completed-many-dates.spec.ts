@@ -5,7 +5,7 @@ import { expect, test, type Locator } from "@playwright/test";
 import { TaskFrontmatterSchema, type TaskDto } from "../../../packages/contracts/src/index.js";
 import { parseFrontmatter, patchFrontmatter } from "../../../packages/vault/src/index.js";
 import { seedTaskScrollVault } from "../../perf/scale-vault.js";
-import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
 import { enterMotionModule } from "../helpers/ux-motion-journeys.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -54,7 +54,7 @@ test("A19 完成页450个日期三种密度：真实滚动、组折叠、邻接�
   test.setTimeout(180_000);
   using fixture = mkdtempDisposableSync(path.join(tmpdir(), "huhu-a19-completed-date-"));
   await seed(fixture.path);
-  const { app, page, close } = await openApp(
+  const { app, page, close } = await openOwnedApp(
     {},
     withPluginChoices({ tasks: true }, (vault) => {
       cpSync(fixture.path, vault, { recursive: true });
