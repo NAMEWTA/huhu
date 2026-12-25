@@ -1,4 +1,4 @@
-import { Button, ContentButton } from "@huhu/ui/controls";
+import { ContentButton, TitlebarSearchButton, TitlebarSearchField } from "@huhu/ui/controls";
 import { AnchoredPopover, useWorkbenchFeedback } from "@huhu/ui";
 import { Command, FileText, LayoutGrid, Search } from "lucide-react";
 import {
@@ -466,15 +466,14 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
         close(true);
       }}
     >
-      <Button
-        variant="ghost"
+      <TitlebarSearchButton
         ref={buttonRef}
         icon={Search}
-        aria-label="搜索与命令"
-        title="搜索与命令"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={open ? listId : undefined}
+        open={open}
+        listId={listId}
+        label="搜索与命令"
+        hint="搜索"
+        shortcut={displayKeys("Mod K", browserPlatform())}
         data-testid="search-toggle"
         onClick={(event) => {
           if (open) close(true);
@@ -483,62 +482,47 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
             openerRef.current = event.currentTarget;
           }
         }}
-      >
-        <span className="shell-search-hint" aria-hidden>
-          搜索 <kbd>{displayKeys("Mod K", browserPlatform())}</kbd>
-        </span>
-      </Button>
+      />
       {open || showField ? (
-        <div
-          className="shell-search-panel"
-          role="search"
-          aria-label="搜索与命令"
-          data-testid="command-palette"
-          aria-hidden={!open || undefined}
-          inert={!open}
-          data-closing={!open || undefined}
-        >
-          <div className="hu-palette-search" ref={setField}>
-            <input
-              ref={inputRef}
-              role="combobox"
-              aria-expanded={open}
-              aria-autocomplete="list"
-              aria-controls={listId}
-              aria-activedescendant={items[sel] ? `${listId}-option-${sel}` : undefined}
-              aria-label="搜索模块、命令和内容"
-              placeholder="搜索笔记、任务、功能，或输入命令…"
-              value={q}
-              onChange={(e) => {
-                latest.current.cancel();
-                setSel(0);
-                setQ(e.target.value);
-              }}
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
-                if (e.key === "ArrowDown") {
-                  e.preventDefault();
-                  keyboardMove.current = true;
-                  setSel((x) => Math.min(Math.max(0, items.length - 1), x + 1));
-                } else if (e.key === "ArrowUp") {
-                  e.preventDefault();
-                  keyboardMove.current = true;
-                  setSel((x) => Math.max(0, x - 1));
-                } else if (e.key === "Home" || e.key === "End") {
-                  e.preventDefault();
-                  keyboardMove.current = true;
-                  setSel(e.key === "Home" ? 0 : Math.max(0, items.length - 1));
-                } else if (e.key === "Enter") {
-                  // Enter 与 Mod+Enter 都执行并在标签里打开（模块与笔记本来就是在新标签里打开）
-                  e.preventDefault();
-                  const it = items[sel];
-                  if (it) run(it);
-                } // IME 组合期间 Enter 不执行
-              }}
-            />
-            <kbd>ESC</kbd>
-          </div>
-        </div>
+        <TitlebarSearchField
+          open={open}
+          listId={listId}
+          regionLabel="搜索与命令"
+          closeKey="ESC"
+          anchorRef={setField}
+          panelTestId="command-palette"
+          ref={inputRef}
+          aria-activedescendant={items[sel] ? `${listId}-option-${sel}` : undefined}
+          aria-label="搜索模块、命令和内容"
+          placeholder="搜索笔记、任务、功能，或输入命令…"
+          value={q}
+          onChange={(e) => {
+            latest.current.cancel();
+            setSel(0);
+            setQ(e.target.value);
+          }}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              keyboardMove.current = true;
+              setSel((x) => Math.min(Math.max(0, items.length - 1), x + 1));
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              keyboardMove.current = true;
+              setSel((x) => Math.max(0, x - 1));
+            } else if (e.key === "Home" || e.key === "End") {
+              e.preventDefault();
+              keyboardMove.current = true;
+              setSel(e.key === "Home" ? 0 : Math.max(0, items.length - 1));
+            } else if (e.key === "Enter") {
+              // Enter 与 Mod+Enter 都执行并在标签里打开（模块与笔记本来就是在新标签里打开）
+              e.preventDefault();
+              const it = items[sel];
+              if (it) run(it);
+            } // IME 组合期间 Enter 不执行
+          }}
+        />
       ) : null}
       <AnchoredPopover
         anchor={field}

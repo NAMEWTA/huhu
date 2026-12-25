@@ -246,6 +246,31 @@ test("08 初始是放大镜；点击后原位展开并聚焦输入，没有居�
   expect(options()).toEqual(["工作台", "邮件"]);
 });
 
+test("共享展开搜索控件：按钮、浮层锚和组合框贯穿键盘与点击的同一条真实焦点路径", async () => {
+  await mount();
+  const button = toggle();
+  expect(button.getAttribute("data-button-layout")).toBe("titlebar-search");
+  expect(button.getAttribute("aria-label")).toBe("搜索与命令");
+  expect(button.getAttribute("type")).toBe("button");
+  expect(panel()).toBeNull();
+  await modK();
+  const region = panel()!;
+  const field = input();
+  expect(region.classList.contains("hu-titlebar-search-panel")).toBe(true);
+  expect(region.getAttribute("role")).toBe("search");
+  expect(region.querySelector(".hu-palette-search > input")).toBe(field);
+  expect(field.getAttribute("aria-controls")).toBe(button.getAttribute("aria-controls"));
+  expect(document.activeElement).toBe(field);
+  await key(field, { key: "Escape", isComposing: true });
+  expect(ui.getState().paletteOpen).toBe(true);
+  await key(field, { key: "Escape" });
+  expect(ui.getState().paletteOpen).toBe(false);
+  expect(document.activeElement).toBe(button);
+  await act(async () => button.click());
+  expect(document.activeElement).toBe(input());
+  expect(input().value).toBe("");
+});
+
 test("扩展命令重挂后按当前可见清单排序，坏记录和路径不参与", async () => {
   const call = vi.fn(async (name: string) =>
     name === "plugins.commands.list" ? [{ pluginId: "sample", id: "clip", title: "样例命令" }] : { result: "ok" },

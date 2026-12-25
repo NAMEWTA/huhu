@@ -5,3 +5,4 @@ export { NewTabIconLink } from "./components/IconLink.js";
 export { useControlErrorMotion } from "./components/control-error-motion.js";
 export { InitialAvatar, useInitialTransition } from "./components/InitialAvatar.js";
 export { useValueChangeMotion } from "./components/value-change-motion.js";
+export { TitlebarSearchButton, TitlebarSearchField } from "./components/TitlebarSearch.js";

@@ -304,14 +304,14 @@ function paletteMotion(input: Event, marks: Map<string, Event>, animations: Even
     return { id, nodeId: begin.args.data.nodeId, startUs: begin.ts, endUs: end.ts, state: begin.args.endData?.state };
   };
   const surface = "DIV class='hu-anchored-surface hu-search-surface'";
-  const expansion = span("DIV class='hu-palette-search'", "shell-search-expand");
+  const expansion = span("DIV class='hu-palette-search'", "hu-titlebar-search-expand");
   const fade = span(surface, "opacity");
   const scale = span(surface, "scale");
-  const exit = span("DIV class='shell-search-panel'", "opacity", true);
+  const exit = span("DIV class='hu-titlebar-search-panel'", "opacity", true);
   const spatial = tracks.some(
     (e) =>
       e.ph === "b" &&
-      (e.args?.data?.displayName === "shell-search-expand" ||
+      (e.args?.data?.displayName === "hu-titlebar-search-expand" ||
         (e.args?.data?.nodeName === surface && e.args.data.displayName === "scale")),
   );
   const reversed = expansion && expansion.startUs < escape.ts && dispatch < expansion.endUs;
