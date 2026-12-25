@@ -2,6 +2,8 @@
 
 [中途提交/双父保全清单](evidence/branch-preservation-register/README.md) 是回收分支前的可复核基线，不是可删除名单。
 
+[Linux #480–482 原件](evidence/linux-480-482/README.md)：B13 已出2/6张图，原默认2k监听最大超额172.094ms且无丢失，另一物理探针在产生任何样本前停止。不是最终验收。
+
 [Linux #478–479：真实入口预算与历史仪器](evidence/linux-478-479/README.md)。四种入口均实测而 CSS 未达标；两种200笔记仪器真实保存，但都无合格基线。另有两组 Mac Node 24 局部证据，非同 SHA 最终验收。
 
 [Linux #476–477、原件和三十九票审计快照](evidence/linux-476-477/README.md)：10k A/B 五档均未达标；整合候选已有 6/7 个普通旅程通过，仍保留逐名缺口和一项真实图谱失败。没有最终 A24、主线或发行签收。
