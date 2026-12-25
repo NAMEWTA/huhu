@@ -10,7 +10,54 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  a20-sftp:
+    name: Scoped A20 original E2 SFTP, exact units and isolated native journey (not final acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a20-sftp-r6-le50-20261225'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify every reviewed scoped QA script
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "f45d44df16fecf8cf683afbfb703f09555be70f00abeaa43e648a13ade23e75b  .github/scripts/workbench-a20-report.mjs" | sha256sum -c -
+          echo "dfbc8f9ef014a4c612a37307d535f2c9b6c480d11da6aa5c814da803d8485118  .github/scripts/workbench-a20-sftp-diagnostic-browser.mjs" | sha256sum -c -
+          echo "8ebd0fb4e2c4e6b83168620f9dc6eca2c3c75db991970aadc0379ab4272505c8  .github/scripts/workbench-a20-sftp-diagnostic-entry.mjs" | sha256sum -c -
+          echo "0f056f9e5c47f59fb085a14d092772dacc364e52c9f2786c5bdbfc0509eb2f4b  .github/scripts/workbench-a20-sftp-entry.mjs" | sha256sum -c -
+          echo "f315f1aa79546e8b0dd785e1833469a508ee955b57c2481f9b353c8047958ed6  .github/scripts/workbench-a20-sftp-paired-browser.mjs" | sha256sum -c -
+          echo "ab8032000597105a00783736e4220b87fa89520e210171e38fab5d11a9ddd97d  .github/scripts/workbench-a20-sftp-paired-run.mjs" | sha256sum -c -
+          echo "6f23c0345083c29c37c9c1f13977e267d77c89eeb4bccf72d52a54183682a1cb  .github/scripts/workbench-a20-sftp-paired-summary.mjs" | sha256sum -c -
+          echo "f142f5f4a14dd751987c04ab7356e25083e18da336621fc0b2b48e87b5daddd8  .github/scripts/workbench-a20-sftp-segment-summary.mjs" | sha256sum -c -
+          echo "28ee0edf86b2f29787dc78bc490e8eb77b4121afe6a41f6ff8ed721dd2cb927f  .github/scripts/workbench-admission.mjs" | sha256sum -c -
+          echo "537528014f1baf596455218eb134048a3db7157358e43bc3a698125a2e62009f  .github/scripts/workbench-owned-command.py" | sha256sum -c -
+          echo "b1fb744123cf4b24876fbd185b197c7dff9f2a0e34ec6340bf61eb1d1d79c7a3  .github/scripts/workbench-platform-probes.mjs" | sha256sum -c -
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Serial exact A20 units, original A01 E2 SFTP, independent segment and paired diagnostics, then native loopback witness
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a20-sftp-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/s6-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a20-sftp-r6-le50-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +208,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a20-sftp-r6-le50-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
