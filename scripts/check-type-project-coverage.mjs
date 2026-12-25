@@ -23,6 +23,7 @@ export function expectedTypeProjects(files) {
     /(?:^|\/)(?:fixtures|test-fixtures|__fixtures__)\//u.test(f) &&
     source.test(f);
   const rootSource = (f) =>
+    (!f.includes("/") && /(?:^|\.)config\.[cm]?tsx?$/u.test(f)) ||
     workspaceTestJs(f) ||
     workspaceFixture(f) ||
     ((f.startsWith("tests/") || f.startsWith("apps/desktop/test/")) && source.test(f)) ||

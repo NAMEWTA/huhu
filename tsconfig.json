@@ -2,21 +2,39 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "jsx": "react-jsx",
-    "lib": ["ES2023", "ES2024.Promise", "DOM", "DOM.Iterable"],
-    "types": ["node", "vite/client"],
+    "lib": [
+      "ES2023",
+      "ES2024.Promise",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node",
+      "vite/client"
+    ],
     "allowJs": true,
     "checkJs": true,
     "allowImportingTsExtensions": true,
     "paths": {
-      "@huhu/contracts": ["./packages/contracts/src/index.ts"]
+      "@huhu/contracts": [
+        "./packages/contracts/src/index.ts"
+      ]
     }
   },
   "files": [
     "apps/desktop/test/fixtures/notice-presentation-owners.mjs",
+    "packages/editor/test/fixtures/clipboard-preview-ownership.mjs",
+    "packages/editor/test/fixtures/mode-switch-ownership.mjs",
     "packages/editor/test/fixtures/preview-edit-ownership.mjs",
+    "packages/editor/test/fixtures/raw-mdx-view-ownership.mjs",
+    "packages/editor/test/fixtures/source-overlay-ownership.mjs",
     "packages/editor/test/fixtures/source-view-ownership.mjs"
   ],
   "include": [
+    "*.config.ts",
+    "*.config.tsx",
+    "*.config.mts",
+    "*.config.cts",
     "tests/**/*",
     "apps/desktop/test/**/*",
     "scripts/*.ts",
