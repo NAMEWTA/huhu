@@ -51,10 +51,13 @@ css = css.replace(
 css = css
   .replace(/@source "\.\.\/node_modules\/streamdown[^\n]*\n/, "")
   .replace(/@source "\.\.\/(index|uninstall)\.html";\n/g, "");
-// 编辑器的 Tailwind 工具和浏览器默认代码样式都使用宿主界面字体。
+// 正文字体随宿主 UI；代码块和代码预览使用独立的按需等宽字族。
+// 改写只进入宿主的生成产物，不修改上游源码与页面根的主题变量。
 css = css
-  .replace(/^(  --font-(?:sans|mono):) [^;\n]+;/gm, "$1 var(--font-ui);")
-  .replace(/^  font-family: (?:var\(--font-geist-sans,|ui-monospace,)[^;\n]+;/gm, "  font-family: var(--font-ui);");
+  .replace(/^(  --font-sans:) [^;\n]+;/gm, "$1 var(--font-ui);")
+  .replace(/^(  --font-mono:) [^;\n]+;/gm, "$1 var(--font-code);")
+  .replace(/^  font-family: var\(--font-geist-sans,[^;\n]+;/gm, "  font-family: var(--font-ui);")
+  .replace(/^  font-family: ui-monospace,[^;\n]+;/gm, "  font-family: var(--font-code);");
 mkdirSync(join(ROOT, "packages/editor/src/ok"), { recursive: true });
 writeFileSync(OUT, css);
 console.log("wrote", OUT, css.split("\n").length, "lines");

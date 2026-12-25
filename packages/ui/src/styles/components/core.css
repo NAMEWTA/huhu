@@ -184,7 +184,7 @@ kbd {
 code,
 pre,
 .mono {
-  font-family: var(--font-ui);
+  font-family: var(--font-code);
   font-size: var(--fs-mono);
 }
 pre {
