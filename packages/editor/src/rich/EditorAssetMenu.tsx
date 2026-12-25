@@ -46,8 +46,9 @@ export function EditorAssetMenu({
   const restoreFocus = useRef(true);
 
   useEffect(() => {
-    const surface = scope.current;
-    if (!surface) return;
+    const mounted = scope.current;
+    if (!mounted) return;
+    const surface: HTMLElement = mounted;
     function show(element: Element, x: number, y: number, returnFocus: HTMLElement) {
       if (!element.closest(".ProseMirror")) return false;
       const image = element.closest('[data-testid="image-slot"]')?.querySelector("img");
