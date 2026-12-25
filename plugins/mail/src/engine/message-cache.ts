@@ -1,767 +1,88 @@
-import {
-  clearMailSearchProjections,
-  mailSourceStamp,
-  readMailProjection,
-  removeMailProjections,
-  saveMailProjection,
-} from "./mail-projection.js";
-import { mailRequestId, mailTool, requireMailCaller } from "./tool-access.js";
-import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { lstatSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import { lstatSync, unlinkSync } from "node:fs";
 import { errors, HuhuError, isWorkbenchCaller } from "@huhu/contracts";
-import { bindCapability, CredentialError, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
-import { z } from "zod";
+import { bindCapability, CredentialError, type HuhuApi } from "@huhu/kernel";
+import type { z } from "zod";
 import { isPublicMailFolder } from "../shared/mail-folder-visibility.js";
-import type { MailAccountDefinition } from "./account-definition.js";
 import type { AccountRemovals } from "./account-removals.js";
-import type { MailAccount, openMailAccounts } from "./accounts.js";
+import type { openMailAccounts } from "./accounts.js";
 import { MailAccountError } from "./discovery.js";
 import type { MailDrafts } from "./drafts.js";
-import { forwardContext } from "../shared/forward-context.js";
-import {
-  gmailFallback,
-  gmailHistoryId,
-  GmailHistoryError,
-  gmailNativeId,
-  gmailRecovery,
-  type GmailPage,
-} from "./gmail-history.js";
-import {
-  graphDeltaLink,
-  GraphMailError,
-  graphNativeId,
-  graphPending,
-  graphProgress,
-  graphRecovery,
-  type GraphPage,
-} from "./graph-mail.js";
-import { IMAP_WINDOW, MAX_IMAP_SOURCE_BYTES } from "./imap-message.js";
-import {
-  compareMailCopies,
-  mailCopyIdentity,
-  mailFolderRank,
-  receivedMailDate,
-  type MailCopyOrder,
-} from "./mail-copies.js";
-import { messageBody, parseMessageBody } from "./message-body.js";
-import { forwardSeed, forwardSource, newTopicRecipients, newTopicSeed, sourceDigest } from "./prepare-forward.js";
-import { prepareReply, replyMode, replySeed, rootHeaders } from "./prepare-reply.js";
-import { cachedPublicMail, publicMail, publicMailEnvelope, publicMailHeaders, readPublicMail } from "./public-mail.js";
-import {
-  gmailMessageLocation,
-  graphMessageLocation,
-  imapMessageLocation,
-  preserveReadOverrides,
-  readOverridePath,
-  readOverrides,
-  removeReadOverride,
-  type PortableMessageLocation,
-} from "./read-overrides.js";
-import { loadRemoteImages, maxRemoteImages, remoteImageTypes } from "./remote-images.js";
-import { sourceMessage } from "../shared/reply-context.js";
-import { searchableHtml, type makeMailSearchText } from "./search-text.js";
-
-const mailbox = sourceMessage.omit({ localMessageId: true });
-const { uidValidity, uid } = imapMessageLocation.shape;
-const readState = z.enum(["unread", "local", "synced"]);
-const messageSummary = mailbox.extend({
-  localMessageId: sourceMessage.shape.localMessageId,
-  subject: z.string(),
-  readState: readState.optional(),
-});
-export const imapSummary = messageSummary.extend({
-  ...imapMessageLocation.shape,
-  pendingBytes: z.int().positive().optional(),
-});
-export const gmailSummary = messageSummary.extend(gmailMessageLocation.shape);
-export const graphSummary = messageSummary.extend(graphMessageLocation.shape);
-export const cachedSummary = z.discriminatedUnion("transport", [imapSummary, gmailSummary, graphSummary]);
-const gmailTarget = sourceMessage.extend({ source: z.literal("gmail"), nativeId: gmailNativeId });
-const graphTarget = sourceMessage.extend({ source: z.literal("graph"), nativeId: graphNativeId });
-const imapTarget = sourceMessage.extend({ source: z.literal("imap"), uidValidity, uid });
-export const receivedTarget = z.discriminatedUnion("source", [imapTarget, gmailTarget, graphTarget]);
-export function receivedLocation(item: z.infer<typeof cachedSummary>): z.infer<typeof receivedTarget> {
-  const { accountId, folder, localMessageId } = item;
-  return item.transport === "imap"
-    ? { source: "imap", accountId, folder, localMessageId, uidValidity: item.uidValidity, uid: item.uid }
-    : { source: item.transport, accountId, folder, localMessageId, nativeId: item.nativeId };
-}
-const cacheEntry = z.strictObject({
-  summary: cachedSummary,
-  source: z.base64().max(Math.ceil(MAX_IMAP_SOURCE_BYTES / 3) * 4),
-  publicMail: publicMail.optional(),
-  cachedAt: z.iso.datetime().optional(),
-  receivedAt: z.iso.datetime().optional(),
-  localRead: z.literal(true).optional(),
-  localUnread: z.literal(true).optional(),
-  deleted: z.literal(true).optional(),
-});
-const messageKey = sourceMessage;
-const maxCachedMessages = IMAP_WINDOW;
-const maxCacheSourceChars = 24 * 1024 * 1024;
-const imapEntry = cacheEntry.omit({ receivedAt: true }).extend({ summary: imapSummary, source: z.base64() });
-
-// A requested message may itself exceed the automatic window budget. Keep that one
-// source plus the normal budget, dropping only refetchable bytes, never metadata.
-function budgetImapSources(entries: z.infer<typeof imapEntry>[], requested?: string) {
-  const pinned =
-    entries.find(({ summary }) => summary.localMessageId === requested) ??
-    entries.find(({ source }) => source.length > maxCacheSourceChars);
-  let remaining = maxCacheSourceChars;
-  if (pinned && pinned.source.length <= maxCacheSourceChars) remaining -= pinned.source.length;
-  for (const entry of entries) {
-    if (entry === pinned) continue;
-    if (entry.source.length > remaining) {
-      entry.summary.pendingBytes = Buffer.byteLength(entry.source, "base64");
-      entry.source = "";
-    } else remaining -= entry.source.length;
-  }
-}
-const gmailEntry = cacheEntry.extend({ summary: gmailSummary, receivedAt: z.iso.datetime() });
-const graphEntry = gmailEntry.extend({ summary: graphSummary });
-const noticeKeys = z.array(sourceMessage.shape.localMessageId).max(maxCachedMessages).optional();
-const imapSnapshot = z.strictObject({
-  format: z.literal(1),
-  uidValidity,
-  through: z.int().nonnegative().optional(),
-  pendingNotices: noticeKeys,
-  message: imapEntry.nullable(),
-  history: z
-    .array(imapEntry)
-    .max(maxCachedMessages - 1)
-    .optional(),
-});
-const gmailSnapshot = z.strictObject({
-  cursor: gmailHistoryId,
-  binding: z.hash("sha256", { enc: "hex" }),
-  recovery: gmailRecovery.optional(),
-  pendingNotices: noticeKeys,
-  message: gmailEntry.nullable(),
-  history: z
-    .array(gmailEntry)
-    .max(maxCachedMessages - 1)
-    .optional(),
-});
-const gmailMailbox = z.strictObject({
-  format: z.literal(2),
-  active: z.literal("gmail"),
-  gmail: gmailSnapshot,
-  imap: imapSnapshot.optional(),
-});
-const imapMailbox = z.strictObject({
-  format: z.literal(2),
-  active: z.literal("imap"),
-  imap: imapSnapshot,
-  gmail: gmailSnapshot.optional(),
-  fallback: gmailFallback,
-});
-const graphSnapshot = gmailSnapshot.extend({
-  cursor: graphDeltaLink.nullable(),
-  progress: graphProgress.optional(),
-  pending: graphPending.optional(),
-  awaitingDelta: z
-    .array(graphNativeId)
-    .max(2 * maxCachedMessages)
-    .optional(),
-  observedMessageIds: z.array(sourceMessage.shape.localMessageId).optional(),
-  deferredNoticeIds: z.array(sourceMessage.shape.localMessageId).optional(),
-  arrivalWatermark: z.iso.datetime().optional(),
-  recovery: graphRecovery.optional(),
-  message: graphEntry.nullable(),
-  history: z
-    .array(graphEntry)
-    .max(maxCachedMessages - 1)
-    .optional(),
-});
-const graphMailbox = z.strictObject({
-  format: z.literal(3),
-  active: z.literal("graph"),
-  graph: graphSnapshot,
-  imap: imapSnapshot.optional(),
-});
-const exchangeMailbox = z.strictObject({
-  format: z.literal(3),
-  active: z.literal("imap"),
-  graph: graphSnapshot,
-  imap: imapSnapshot,
-});
-const cacheRecord = z.union([imapSnapshot, gmailMailbox, imapMailbox, graphMailbox, exchangeMailbox]);
-const syncStatus = z.discriminatedUnion("transport", [
-  z.strictObject({
-    transport: z.literal("imap"),
-    range: z.literal("folder"),
-    limit: z.literal(maxCachedMessages),
-    fallback: gmailFallback.optional(),
-  }),
-  z.strictObject({
-    transport: z.literal("gmail"),
-    range: z.literal("inbox"),
-    limit: z.literal(maxCachedMessages),
-    recovery: gmailRecovery.optional(),
-  }),
-  z.strictObject({
-    transport: z.literal("graph"),
-    range: z.literal("inbox"),
-    limit: z.literal(maxCachedMessages),
-    recovery: graphRecovery.optional(),
-  }),
-]);
-
-type Mailbox = z.infer<typeof mailbox>;
-type CacheRecord = z.infer<typeof cacheRecord>;
-type ImapSnapshot = z.infer<typeof imapSnapshot>;
-type GmailSnapshot = z.infer<typeof gmailSnapshot>;
-type GraphSnapshot = z.infer<typeof graphSnapshot>;
-type Snapshot = ImapSnapshot | GmailSnapshot | GraphSnapshot;
-type CacheEntry = z.infer<typeof cacheEntry>;
-type GmailEntry = z.infer<typeof gmailEntry>;
-type ApiTransport = "gmail" | "graph";
-type ApiEntry<T extends ApiTransport> = Omit<GmailEntry, "summary"> & {
-  summary: Omit<GmailEntry["summary"], "transport"> & { transport: T };
-};
-type Files = HuhuApi["vault"]["files"];
-export type MailFolderSyncStatus = z.infer<typeof syncStatus>;
-
+import { GmailHistoryError, type gmailFallback, type GmailPage } from "./gmail-history.js";
+import { GraphMailError, type GraphPage } from "./graph-mail.js";
+import { clearMailSearchProjections, mailSourceStamp, removeMailProjections, saveMailProjection } from "./mail-projection.js";
+import { rootHeaders } from "./prepare-reply.js";
+import { publicMailEnvelope, publicMailHeaders, readPublicMail } from "./public-mail.js";
+import { preserveReadOverrides, readOverridePath, readOverrides } from "./read-overrides.js";
+import type { makeMailSearchText } from "./search-text.js";
+import { requireMailCaller } from "./tool-access.js";
 import { mailUnknown, type MailIntents } from "./tool-intents.js";
+import { mailRefreshDescriptor, messageCacheDescriptors, type MailCacheUsage } from "./message-cache-descriptors.js";
+import {
+  apiBindingId,
+  budgetImapSources,
+  cachePath,
+  cacheRecord,
+  digest,
+  type imapEntry,
+  maxCacheSourceChars,
+  maxCachedMessages,
+  messageId,
+  nativeMessageId,
+  type ApiEntry,
+  type ApiTransport,
+  type CacheEntry,
+  type CacheRecord,
+  type GmailSnapshot,
+  type GraphSnapshot,
+  type ImapSnapshot,
+  type Mailbox,
+  type Snapshot,
+} from "./message-cache-record.js";
+import {
+  activeSnapshot,
+  allSnapshots,
+  cachedEntries,
+  findCachedMessage,
+  localReadIds,
+  mailCacheFiles,
+  projectMailbox,
+  readSnapshot,
+  snapshotStatus,
+  visibleMailboxEntries,
+} from "./message-cache-store.js";
+import { registerCachedMessageReaders } from "./message-cache-readers.js";
+import { registerCachedMessageMutations } from "./message-cache-mutations.js";
 
-const mailboxRevision = { expectedRevision: z.uuid().optional(), requestId: mailRequestId };
-
-export const mailRefreshDescriptor = defineCapabilityDescriptor({
-  ...mailTool,
-  risk: "high",
-  name: "mail.sync.refresh",
-  title: "刷新邮箱目录",
-  description: "分批刷新已选目录的邮件和已读状态。",
-  timeoutMs: 90_000,
-  scope: "execute",
-  idempotency: "handler",
-  input: mailbox.extend(mailboxRevision),
-  output: z.strictObject({ message: cachedSummary.nullable(), mailboxChanged: z.boolean(), sync: syncStatus }),
-});
-export const mailLatestMessageDescriptor = defineCapabilityDescriptor({
-  ...mailTool,
-  risk: "high",
-  name: "mail.messages.latest",
-  title: "最新邮件",
-  description: "从此 Vault 读取所选目录已缓存的最新邮件摘要。",
-  scope: "read",
-  input: mailbox,
-  output: z.strictObject({ message: cachedSummary.nullable() }),
-});
-const downloadRequired = z.strictObject({ state: z.literal("download-required"), bytes: z.int().positive() });
-function pendingDownload({ summary }: CacheEntry) {
-  if (summary.transport === "imap" && summary.pendingBytes)
-    return { state: "download-required" as const, bytes: summary.pendingBytes };
-}
-
-export const mailMessageSourceDescriptor = defineCapabilityDescriptor({
-  ...mailTool,
-  risk: "high",
-  name: "mail.messages.loadSource",
-  title: "读取邮件原文",
-  description: "读取同一账号、目录和消息代的本机邮件原文。",
-  scope: "read",
-  input: messageKey,
-  output: z.discriminatedUnion("state", [
-    downloadRequired,
-    z.strictObject({ state: z.literal("ready"), message: cachedSummary, source: z.base64() }),
-    z.strictObject({ state: z.literal("needs-refresh") }),
-  ]),
-});
-
-const digest = (parts: unknown[]) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
-const cacheDirectory = ".huhu/cache/mail";
-const cachePath = ({ accountId, folder }: Mailbox) => `${cacheDirectory}/${digest([accountId, folder])}.json`;
-const usageSchema = z.strictObject({
-  files: z.int().nonnegative(),
-  bytes: z.int().nonnegative(),
-  indexEntries: z.int().nonnegative(),
-  indexBytes: z.int().nonnegative(),
-});
-export type MailCacheUsage = z.infer<typeof usageSchema>;
-
-function mailCacheFiles(files: Files) {
-  try {
-    return readdirSync(files.abs(cacheDirectory), { withFileTypes: true }).flatMap((entry) => {
-      if (!entry.isFile() || !/^[0-9a-f]{64}\.json$/.test(entry.name)) return [];
-      const relative = `${cacheDirectory}/${entry.name}`;
-      const file = lstatSync(files.abs(relative));
-      return file.isFile() ? [{ relative, bytes: file.size }] : [];
-    });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw error;
-  }
-}
-const messageId = ({ accountId, folder }: Mailbox, validity: string, uid: number) =>
-  digest([accountId, folder, validity, uid]);
-const nativeMessageId = ({ accountId, folder }: Mailbox, transport: ApiTransport, binding: string, id: string) =>
-  digest([accountId, folder, transport, binding, id]);
-const apiBindingId = ({ clientId, subject }: { clientId: string; subject: string }, email: string) =>
-  digest([clientId, subject, email.toLowerCase()]);
-
-export function portableLocalMessageId(
-  accountId: string,
-  location: PortableMessageLocation,
-  { settings, oauth }: MailAccountDefinition,
-) {
-  const mailbox = { accountId, folder: location.folder };
-  if (location.transport === "imap") return messageId(mailbox, location.uidValidity, location.uid);
-  if (
-    oauth &&
-    location.folder === "INBOX" &&
-    (location.transport === "gmail" ? settings.provider === "gmail" : settings.provider === "outlook")
-  )
-    return nativeMessageId(mailbox, location.transport, apiBindingId(oauth, settings.email), location.nativeId);
-}
-
-function activeSnapshot(record: CacheRecord): Snapshot {
-  if (record.format === 1) return record;
-  if (record.active === "imap") return record.imap;
-  return record.active === "gmail" ? record.gmail : record.graph;
-}
-
-function snapshotStatus(record: CacheRecord): MailFolderSyncStatus {
-  if (record.format === 2 && record.active === "gmail")
-    return {
-      transport: "gmail",
-      range: "inbox",
-      limit: maxCachedMessages,
-      ...(record.gmail.recovery && { recovery: record.gmail.recovery }),
-    };
-  if (record.format === 3 && record.active === "graph")
-    return {
-      transport: "graph",
-      range: "inbox",
-      limit: maxCachedMessages,
-      ...(record.graph.recovery && { recovery: record.graph.recovery }),
-    };
-  return {
-    transport: "imap",
-    range: "folder",
-    limit: maxCachedMessages,
-    ...(record.format === 2 && { fallback: record.fallback }),
-  };
-}
-
-function allSnapshots(record: CacheRecord): ["imap" | ApiTransport, Snapshot | undefined][] {
-  if (record.format === 1) return [["imap", record]];
-  return [["imap", record.imap], record.format === 2 ? ["gmail", record.gmail] : ["graph", record.graph]];
-}
-
-function readSnapshot(
-  files: Files,
-  input: Mailbox,
-): { record: CacheRecord | null; snapshot: Snapshot | null; version: string | null } {
-  const current = files.read(cachePath(input));
-  if (!current) return { record: null, snapshot: null, version: null };
-  try {
-    const record = cacheRecord.parse(JSON.parse(current.bytes.toString("utf8")));
-    for (const [transport, snapshot] of allSnapshots(record)) {
-      if (!snapshot) continue;
-      const entries = cachedEntries<CacheEntry>(snapshot);
-      if (new Set(entries.map(({ summary }) => summary.localMessageId)).size !== entries.length) throw new Error();
-      for (const { summary } of entries) {
-        if (summary.accountId !== input.accountId || summary.folder !== input.folder) throw new Error();
-        const valid =
-          "binding" in snapshot
-            ? summary.transport !== "imap" &&
-              summary.transport === transport &&
-              summary.localMessageId === nativeMessageId(input, summary.transport, snapshot.binding, summary.nativeId)
-            : summary.transport === "imap" &&
-              summary.uidValidity === snapshot.uidValidity &&
-              summary.localMessageId === messageId(input, summary.uidValidity, summary.uid);
-        if (!valid) throw new Error();
-      }
-    }
-    return { record, snapshot: activeSnapshot(record), version: current.version };
-  } catch {
-    // A subsequent refresh can replace this rebuildable record.
-  }
-  return { record: null, snapshot: null, version: current.version };
-}
-
-function cachedEntries<T>(snapshot: { message: T | null; history?: T[] | undefined } | null): T[] {
-  if (!snapshot) return [];
-  return [...(snapshot.message ? [snapshot.message] : []), ...(snapshot.history ?? [])];
-}
-
-function visibleMailboxEntries(snapshot: Snapshot | null) {
-  return cachedEntries<CacheEntry>(snapshot).filter(({ deleted }) => !deleted);
-}
-
-export function cachedMailboxMessages(files: Files, input: Mailbox) {
-  return visibleMailboxEntries(readSnapshot(files, input).snapshot);
-}
-
-const mailboxMetadata = z.array(
-  z.strictObject({
-    summary: cachedSummary,
-    publicMail,
-    date: z.iso.datetime().nullable(),
-  }),
-);
-type MailboxMetadata = z.infer<typeof mailboxMetadata>;
-const mailboxSearchIndex = z.array(
-  z.strictObject({ localMessageId: z.string(), digest: z.hash("sha256", { enc: "hex" }), text: z.string() }),
-);
-type MailboxSearchIndex = z.infer<typeof mailboxSearchIndex>;
-
-async function projectMailbox(snapshot: Snapshot | null): Promise<MailboxMetadata> {
-  const rows: MailboxMetadata = [];
-  for (const entry of visibleMailboxEntries(snapshot)) {
-    const info = await cachedPublicMail(entry, true);
-    if (info) rows.push({ summary: entry.summary, publicMail: info, date: receivedMailDate(entry, info) });
-  }
-  return rows;
-}
-
-/** Conversation and notification reads share the same MIME-free projection. */
-export async function readMailboxMetadata(
-  files: Files,
-  input: Mailbox,
-): Promise<{ stamp: string; entries: MailboxMetadata }> {
-  const source = cachePath(input);
-  const stamp = mailSourceStamp(files, source);
-  if (!stamp) return { stamp: "", entries: [] };
-  const cached = readMailProjection(files, source, "received", mailboxMetadata);
-  if (
-    cached?.stamp === stamp &&
-    cached.value.every(({ summary }) => summary.accountId === input.accountId && summary.folder === input.folder)
-  ) {
-    if (mailSourceStamp(files, source) === stamp) return { stamp, entries: cached.value };
-    return { stamp: "", entries: [] };
-  }
-  const entries = await projectMailbox(readSnapshot(files, input).snapshot);
-  if (mailSourceStamp(files, source) !== stamp) return { stamp: "", entries: [] };
-  await saveMailProjection(files, source, "received", stamp, entries);
-  return { stamp, entries };
-}
-
-/** Reuse extracted text for unchanged MIME across successive mailbox snapshots. */
-export async function readMailboxSearch(
-  files: Files,
-  input: Mailbox,
-  expectedStamp: string,
-  search: ReturnType<typeof makeMailSearchText>,
-  signal: AbortSignal,
-  remember: boolean,
-): Promise<ReadonlyMap<string, string>> {
-  const source = cachePath(input);
-  const stamp = mailSourceStamp(files, source);
-  if (!stamp || stamp !== expectedStamp) return new Map();
-  const cached = readMailProjection(files, source, "search", mailboxSearchIndex);
-  if (cached?.stamp === stamp && mailSourceStamp(files, source) === stamp)
-    return new Map(cached.value.map(({ localMessageId, text }) => [localMessageId, text]));
-  const prior = new Map(cached?.value.map((entry) => [entry.localMessageId, entry]));
-  const entries: MailboxSearchIndex = [];
-  for (const entry of cachedMailboxMessages(files, input)) {
-    signal.throwIfAborted();
-    if (pendingDownload(entry)) continue;
-    const localMessageId = entry.summary.localMessageId;
-    const digest = createHash("sha256").update(entry.source).digest("hex");
-    const old = prior.get(localMessageId);
-    const text = old?.digest === digest ? old.text : await search.read(entry.source, signal, remember);
-    entries.push({ localMessageId, digest, text });
-  }
-  if (mailSourceStamp(files, source) !== stamp) return new Map();
-  if (remember) await saveMailProjection(files, source, "search", stamp, entries, signal);
-  signal.throwIfAborted();
-  return new Map(entries.map(({ localMessageId, text }) => [localMessageId, text]));
-}
-
-export function accountMailboxSummaries(files: Files) {
-  type Copy = { message: MailCopyOrder; internetId?: string; unread: boolean };
-  type FolderSummary = { stamp: string; messages: Copy[] | null };
-  let cached = new Map<string, FolderSummary>();
-
-  async function readFolder(input: Mailbox, stamp: string): Promise<FolderSummary> {
-    const { snapshot } = readSnapshot(files, input);
-    if (!snapshot) return { stamp, messages: null };
-    const messages: Copy[] = [];
-    for (const entry of visibleMailboxEntries(snapshot)) {
-      const info = await cachedPublicMail(entry);
-      if (!info) continue;
-      const { summary } = entry;
-      const order = {
-        accountId: summary.accountId,
-        localMessageId: summary.localMessageId,
-        date: receivedMailDate(entry, info),
-      };
-      const message: MailCopyOrder =
-        summary.transport === "imap"
-          ? { ...order, source: summary.transport, uid: summary.uid }
-          : { ...order, source: summary.transport };
-      messages.push({
-        message,
-        unread: summary.readState === "unread",
-        ...(info.internetId && { internetId: info.internetId }),
-      });
-    }
-    return { stamp, messages };
-  }
-
-  return async (accounts: MailAccount[]) => {
-    type RankedCopy = Copy & { rank: number };
-    type Summary = { unread: number; synced: boolean };
-    const active = new Map<string, FolderSummary>();
-    const previous = cached;
-
-    async function summarize(account: MailAccount): Promise<Summary | null> {
-      const chosen = new Map<string, RankedCopy>();
-      let synced = false;
-      let failed = false;
-      for (const folder of account.definition.folders.filter(isPublicMailFolder)) {
-        const input = { accountId: account.accountId, folder: folder.path };
-        const relative = cachePath(input);
-        let summary: FolderSummary;
-        try {
-          const stat = statSync(files.abs(relative), { bigint: true, throwIfNoEntry: false });
-          if (!stat) continue;
-          if (!stat.isFile()) {
-            failed = true;
-            continue;
-          }
-          const stamp = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
-          const prior = previous.get(relative);
-          summary = prior?.stamp === stamp ? prior : await readFolder(input, stamp);
-          active.set(relative, summary);
-        } catch {
-          // The cache is rebuildable. Its failure must not block account settings or authentication.
-          failed = true;
-          continue;
-        }
-        if (!summary.messages) {
-          failed = true;
-          continue;
-        }
-        synced = true;
-        const rank = mailFolderRank(folder);
-        for (const item of summary.messages) {
-          const candidate = { ...item, rank };
-          const id = mailCopyIdentity(candidate);
-          const current = chosen.get(id);
-          if (!current || compareMailCopies(candidate, current) < 0) chosen.set(id, candidate);
-        }
-      }
-      if (failed) return null;
-      let unread = 0;
-      for (const item of chosen.values()) {
-        if (item.unread) unread++;
-      }
-      return { unread, synced };
-    }
-
-    const rows: (MailAccount & { mailbox: Summary | null })[] = [];
-    for (const account of accounts) rows.push({ ...account, mailbox: await summarize(account) });
-    cached = active;
-    return rows;
-  };
-}
-
-function localReadIds(record: CacheRecord) {
-  return allSnapshots(record)
-    .flatMap(([, snapshot]) => cachedEntries<CacheEntry>(snapshot ?? null))
-    .flatMap((item) => (item.localRead || item.summary.readState === "local" ? [item.summary.localMessageId] : []));
-}
-
-export function cachedMessageLocations(files: Files, input: Mailbox) {
-  const { record } = readSnapshot(files, input);
-  return (record ? allSnapshots(record) : [])
-    .flatMap(([, snapshot]) => cachedEntries<CacheEntry>(snapshot ?? null))
-    .map(({ summary, localRead }) => {
-      const { localMessageId, transport, folder } = summary;
-      const location: PortableMessageLocation =
-        transport === "imap"
-          ? { transport, folder, uidValidity: summary.uidValidity, uid: summary.uid }
-          : { transport, folder, nativeId: summary.nativeId };
-      return {
-        localMessageId,
-        localRead: localRead || summary.readState === "local",
-        location,
-      };
-    });
-}
-
-function findCachedMessage(snapshot: Snapshot | null, localMessageId: string) {
-  return cachedEntries<CacheEntry>(snapshot).find(
-    ({ summary, deleted }) => !deleted && summary.localMessageId === localMessageId,
-  );
-}
-
-export function requireCachedMessage(files: Files, input: z.infer<typeof sourceMessage>) {
-  const message = findCachedMessage(readSnapshot(files, input).snapshot, input.localMessageId);
-  if (message && pendingDownload(message)) throw errors.invalidInput("请先下载邮件正文。");
-  if (!message) throw errors.notFound("原邮件已不在当前缓存，请同步后重新打开。");
-  return message;
-}
+// Existing importers retain the same public schemas, descriptor objects and
+// read functions. No wrapper or second registry/cache instance is introduced.
+export {
+  mailLatestMessageDescriptor,
+  mailMessageSourceDescriptor,
+  mailRefreshDescriptor,
+  messageCacheDescriptors,
+  type MailCacheUsage,
+} from "./message-cache-descriptors.js";
+export {
+  cachedSummary,
+  gmailSummary,
+  graphSummary,
+  imapSummary,
+  portableLocalMessageId,
+  receivedLocation,
+  receivedTarget,
+  type MailFolderSyncStatus,
+} from "./message-cache-record.js";
+export {
+  accountMailboxSummaries,
+  cachedMailboxMessages,
+  cachedMessageLocations,
+  readMailboxMetadata,
+  readMailboxSearch,
+  requireCachedMessage,
+} from "./message-cache-store.js";
 
 export type MailNotificationSink = (notice: { id: string; module: "mail"; title: string }) => void;
-
-const bodyOutput = z.discriminatedUnion("state", [
-  downloadRequired,
-  z.strictObject({ state: z.literal("ready"), body: messageBody, sourceDigest: forwardContext.shape.sourceDigest }),
-  z.strictObject({ state: z.literal("needs-refresh") }),
-]);
-
-export const messageCacheDescriptors = {
-  refresh: mailRefreshDescriptor,
-  latest: mailLatestMessageDescriptor,
-  source: mailMessageSourceDescriptor,
-  download: defineCapabilityDescriptor({
-    ...mailTool,
-    exposable: false,
-    name: "mail.messages.downloadSource",
-    title: "下载邮件正文",
-    description: "从已选 IMAP 目录按原邮件定位下载完整原文到本机缓存。",
-    risk: "high",
-    scope: "execute",
-    timeoutMs: 90_000,
-    idempotency: "handler",
-    input: messageKey,
-    output: z.strictObject({ state: z.enum(["ready", "needs-refresh"]) }),
-  }),
-  cacheUsage: defineCapabilityDescriptor({
-    ...mailTool,
-    name: "mail.cache.usage",
-    title: "查看邮件缓存用量",
-    description: "统计本机可重建的邮件缓存。",
-    risk: "normal",
-    scope: "read",
-    input: z.strictObject({}),
-    output: usageSchema.extend({ revision: z.string().optional() }),
-  }),
-  cacheClear: defineCapabilityDescriptor({
-    ...mailTool,
-    name: "mail.cache.clear",
-    title: "清理邮件缓存",
-    description: "清理可重建的邮件缓存。",
-    risk: "high",
-    scope: "write",
-    input: z.strictObject({
-      confirm: z.literal(true),
-      requestId: mailRequestId,
-      expectedRevision: z.string().optional(),
-    }),
-    output: usageSchema,
-    idempotency: "handler",
-  }),
-  syncStatus: defineCapabilityDescriptor({
-    ...mailTool,
-    name: "mail.sync.status",
-    title: "查看邮件同步状态",
-    description: "读取指定邮箱目录当前的同步状态。",
-    risk: "normal",
-    scope: "read",
-    input: mailbox,
-    output: syncStatus.nullable(),
-  }),
-  notificationsTarget: defineCapabilityDescriptor({
-    ...mailTool,
-    name: "mail.notifications.target",
-    title: "定位邮件通知",
-    description: "读取通知关联的源邮件。",
-    risk: "high",
-    scope: "read",
-    input: z.strictObject({ id: z.string().regex(/^ntf-mail-[0-9a-f]{64}$/) }),
-    output: receivedTarget.nullable(),
-  }),
-  messagesPrepareReply: defineCapabilityDescriptor({
-    ...mailTool,
-    name: "mail.messages.prepareReply",
-    title: "准备邮件回复",
-    description: "从缓存生成回复草稿种子。",
-    risk: "high",
-    scope: "read",
-    input: messageKey.extend({ mode: replyMode }),
-    output: replySeed,
-  }),
-  messagesPrepareForward: defineCapabilityDescriptor({
-    ...mailTool,
-    name: "mail.messages.prepareForward",
-    title: "准备转发邮件",
-    description: "从缓存生成转发草稿种子。",
-    risk: "high",
-    scope: "read",
-    input: messageKey,
-    output: forwardSeed,
-  }),
-  messagesPrepareNewTopic: defineCapabilityDescriptor({
-    ...mailTool,
-    name: "mail.messages.prepareNewTopic",
-    title: "准备邮件新话题",
-    description: "从缓存提取公开参与者。",
-    risk: "high",
-    scope: "read",
-    input: messageKey,
-    output: newTopicSeed,
-  }),
-  messagesMarkUnread: defineCapabilityDescriptor({
-    ...mailTool,
-    exposable: false,
-    name: "mail.messages.markUnread",
-    title: "标记邮件未读",
-    description: "将当前邮件标为未读，在 IMAP 邮箱核对远端结果。",
-    risk: "high",
-    scope: "write",
-    idempotency: "handler",
-    input: messageKey,
-    output: z.strictObject({ state: z.enum(["unread", "needs-refresh"]), remoteSynced: z.boolean() }),
-  }),
-  messagesMarkRead: defineCapabilityDescriptor({
-    ...mailTool,
-    name: "mail.messages.markRead",
-    title: "标记邮件已读",
-    description: "将指定缓存邮件标记已读并核对远端状态。",
-    risk: "high",
-    scope: "write",
-    idempotency: "handler",
-    input: messageKey.extend(mailboxRevision),
-    output: z.strictObject({ state: z.enum(["local", "synced", "needs-refresh"]), remoteSynced: z.boolean() }),
-  }),
-  messagesLoadBody: defineCapabilityDescriptor({
-    ...mailTool,
-    name: "mail.messages.loadBody",
-    title: "读取邮件正文",
-    description: "读取指定来源的已缓存正文。",
-    risk: "high",
-    scope: "read",
-    input: messageKey,
-    output: bodyOutput,
-  }),
-  conversationsLoadBody: defineCapabilityDescriptor({
-    ...mailTool,
-    name: "mail.conversations.loadBody",
-    title: "读取邮件正文",
-    description: "读取指定来源的已缓存正文。",
-    risk: "high",
-    scope: "read",
-    input: messageKey,
-    output: bodyOutput,
-  }),
-  remoteImages: defineCapabilityDescriptor({
-    plugin: "mail",
-    exposable: true,
-    defaultExposed: false,
-    name: "mail.messages.loadRemoteImages",
-    title: "加载单封邮件的外部图片",
-    description: "按明确操作加载当前邮件缓存版本中的 HTTPS 图片。",
-    risk: "high",
-    scope: "execute",
-    idempotency: "handler",
-    input: messageKey.extend({
-      sourceDigest: z.hash("sha256", { enc: "hex" }),
-      view: z.enum(["conversation", "mailbox"]),
-    }),
-    output: z.strictObject({
-      images: z
-        .array(z.strictObject({ url: z.url(), mediaType: z.enum(remoteImageTypes), base64: z.base64() }))
-        .max(maxRemoteImages),
-      failed: z.int().nonnegative().max(maxRemoteImages),
-    }),
-  }),
-};
 
 export function registerMessageCache(
   api: HuhuApi,
@@ -1460,34 +781,6 @@ export function registerMessageCache(
     }),
   );
 
-  async function prepareRelated<T>(
-    input: z.infer<typeof sourceMessage>,
-    signal: AbortSignal,
-    prepare: (bytes: Buffer, subject: string, sender: string | null, own: string[]) => Promise<T>,
-  ) {
-    const cancelled = AbortSignal.any([signal, lifetime, epoch.signal, removals.signal(input.accountId)]);
-    cancelled.throwIfAborted();
-    if (!configured(input)) throw errors.notFound("原邮件所属目录");
-    const message = requireCachedMessage(files, input);
-    const available = await accounts?.list();
-    const sourceAccount = available?.find(({ accountId }) => accountId === input.accountId);
-    if (!sourceAccount || !available) throw errors.notFound("原邮件所属邮箱不可用。");
-    let seed: T;
-    try {
-      seed = await prepare(
-        Buffer.from(message.source, "base64"),
-        message.summary.subject,
-        sourceAccount.definition.settings.smtpEnabled ? sourceAccount.accountId : null,
-        available.map(({ definition }) => definition.settings.email),
-      );
-    } catch {
-      throw errors.invalidInput("无法解析原邮件。");
-    }
-    cancelled.throwIfAborted();
-    if (requireCachedMessage(files, input).source !== message.source)
-      throw errors.notFound("原邮件缓存已变化，请重新打开。");
-    return seed;
-  }
   api.defineCapability(
     bindCapability(mailRefreshDescriptor, (context, { expectedRevision, requestId, ...input }) => {
       const { caller, signal } = context;
@@ -1535,295 +828,33 @@ export function registerMessageCache(
       return record ? snapshotStatus(record) : null;
     }),
   );
-  api.defineCapability(
-    bindCapability(messageCacheDescriptors.notificationsTarget, async ({ caller, signal }, { id }) => {
-      authorize(caller, "mail.notifications.target");
-      const rows = (await accounts?.list()) ?? [];
-      for (const account of rows) {
-        signal.throwIfAborted();
-        lifetime.throwIfAborted();
-        if (
-          removals.read(account.accountId) ||
-          accounts?.readDefinition(account.accountId)?.revision !== account.revision
-        )
-          continue;
-        for (const folder of account.definition.folders) {
-          if (folder.path.toLowerCase() !== "inbox" || !isPublicMailFolder(folder)) continue;
-          const { entries } = await readMailboxMetadata(files, { accountId: account.accountId, folder: folder.path });
-          signal.throwIfAborted();
-          if (
-            removals.read(account.accountId) ||
-            accounts?.readDefinition(account.accountId)?.revision !== account.revision
-          )
-            break;
-          const entry = entries.find(({ summary }) => noticeId(summary.localMessageId) === id);
-          if (entry) return receivedLocation(entry.summary);
-        }
-      }
-      return null;
-    }),
-  );
-  api.defineCapability(
-    bindCapability(mailLatestMessageDescriptor, ({ caller }, input) => {
-      authorize(caller, mailLatestMessageDescriptor.name);
-      const message = configured(input) ? readSnapshot(files, input).snapshot?.message : null;
-      return { message: message && !message.deleted ? message.summary : null };
-    }),
-  );
-  api.defineCapability(
-    bindCapability(mailMessageSourceDescriptor, ({ caller }, input) => {
-      authorize(caller, mailMessageSourceDescriptor.name);
-      const message = configured(input)
-        ? findCachedMessage(readSnapshot(files, input).snapshot, input.localMessageId)
-        : undefined;
-      if (!message) return { state: "needs-refresh" as const };
-      return pendingDownload(message) ?? { state: "ready" as const, message: message.summary, source: message.source };
-    }),
-  );
-  api.defineCapability(
-    bindCapability(messageCacheDescriptors.messagesPrepareReply, ({ caller, signal }, { mode, ...input }) => {
-      authorize(caller, "mail.messages.prepareReply");
-      return prepareRelated(input, signal, (bytes, subject, _sender, own) =>
-        prepareReply(bytes, input, subject, mode, own),
-      );
-    }),
-  );
-  api.defineCapability(
-    bindCapability(messageCacheDescriptors.messagesPrepareForward, ({ caller, signal }, input) => {
-      authorize(caller, "mail.messages.prepareForward");
-      return prepareRelated(input, signal, async (bytes, subject, accountId) => {
-        const { forward } = await forwardSource(bytes, input, subject);
-        return { accountId, subject: `转发：${forward.subject}`.slice(0, 8192), forward };
-      });
-    }),
-  );
-  api.defineCapability(
-    bindCapability(messageCacheDescriptors.messagesPrepareNewTopic, ({ caller, signal }, input) => {
-      authorize(caller, "mail.messages.prepareNewTopic");
-      return prepareRelated(input, signal, async (bytes, _subject, accountId, own) => ({
-        accountId,
-        to: await newTopicRecipients(bytes, own),
-      }));
-    }),
-  );
-  for (const [descriptor, publicOnly] of [
-    [messageCacheDescriptors.messagesLoadBody, false],
-    [messageCacheDescriptors.conversationsLoadBody, true],
-  ] as const) {
-    api.defineCapability(
-      bindCapability(descriptor, async ({ caller, signal }, input) => {
-        authorize(caller, descriptor.name);
-        const stale = { state: "needs-refresh" } as const;
-        if (!configured(input, publicOnly)) return stale;
-        const cancelled = AbortSignal.any([signal, lifetime, epoch.signal, removals.signal(input.accountId)]);
-        cancelled.throwIfAborted();
-        const message = findCachedMessage(readSnapshot(files, input).snapshot, input.localMessageId);
-        if (!message) return stale;
-        const pending = pendingDownload(message);
-        if (pending) return pending;
-        const bytes = Buffer.from(message.source, "base64");
-        const body = await parseMessageBody(bytes).catch(() => null);
-        if (!configured(input, publicOnly)) return stale;
-        cancelled.throwIfAborted();
-        const current = findCachedMessage(readSnapshot(files, input).snapshot, input.localMessageId);
-        if (current?.source !== message.source) return stale;
-        if (!body)
-          throw new HuhuError("INVALID_INPUT", publicOnly ? "无法解析邮件正文。" : "无法解析邮件正文。仍可查看原文。", {
-            details: { reason: "mime" },
-          });
-        const externalText =
-          !isWorkbenchCaller(caller) && body.text === null && body.untrustedHtml
-            ? searchableHtml(body.untrustedHtml)
-            : body.text;
-        return { state: "ready" as const, body: { ...body, text: externalText }, sourceDigest: sourceDigest(bytes) };
-      }),
-    );
-  }
-  api.defineCapability(
-    bindCapability(
-      messageCacheDescriptors.remoteImages,
-      async ({ signal }, { sourceDigest: approved, view, ...input }) => {
-        const publicOnly = view === "conversation";
-        const current = () =>
-          configured(input, publicOnly) && findCachedMessage(readSnapshot(files, input).snapshot, input.localMessageId);
-        const message = current();
-        if (!message || pendingDownload(message)) throw errors.notFound("该邮件已不在当前缓存。");
-        const bytes = Buffer.from(message.source, "base64");
-        if (sourceDigest(bytes) !== approved) throw errors.invalidInput("邮件正文已变化，请核对后重新加载图片。");
-        const cancelled = AbortSignal.any([signal, lifetime, epoch.signal, removals.signal(input.accountId)]);
-        cancelled.throwIfAborted();
-        const body = await parseMessageBody(bytes);
-        const assertCurrent = () => {
-          cancelled.throwIfAborted();
-          const latest = current();
-          if (!latest || latest.source !== message.source)
-            throw errors.invalidInput("邮件正文已变化，请核对后重新加载图片。");
-        };
-        assertCurrent();
-        const result = body.untrustedHtml
-          ? await loadRemoteImages(body.untrustedHtml, cancelled)
-          : { images: [], failed: 0 };
-        assertCurrent();
-        return result;
-      },
-    ),
-  );
-  api.defineCapability(
-    bindCapability(messageCacheDescriptors.download, ({ caller, signal }, input) => {
-      if (!isWorkbenchCaller(caller)) throw errors.permissionDenied(messageCacheDescriptors.download.name);
-      files.assertWritable();
-      const cancelled = AbortSignal.any([signal, lifetime, epoch.signal, removals.signal(input.accountId)]);
-      return serialize(input, async () => {
-        const stale = { state: "needs-refresh" as const };
-        cancelled.throwIfAborted();
-        if (!accounts || !configured(input)) return stale;
-        await accounts.ensureOAuthAccess(input.accountId, cancelled);
-        const generation = configured(input);
-        const { record, snapshot, version } = readSnapshot(files, input);
-        if (!generation || !record || !snapshot || !("uidValidity" in snapshot)) return stale;
-        const entries = cachedEntries(snapshot);
-        const entry = entries.find(
-          ({ summary, deleted }) => !deleted && summary.localMessageId === input.localMessageId,
-        );
-        if (!entry) return stale;
-        const { uid, uidValidity, pendingBytes } = entry.summary;
-        if (!pendingBytes) return { state: "ready" as const };
-        const validate = () => {
-          cancelled.throwIfAborted();
-          if (configured(input)?.revision !== generation.revision) throw new MailAccountError("mailbox-changed");
-        };
-        try {
-          const source = await accounts.downloadMessage(
-            input.accountId,
-            input.folder,
-            { uid, uidValidity, bytes: pendingBytes },
-            cancelled,
-          );
-          validate();
-          entry.publicMail = await readPublicMail(source).catch(() => entry.publicMail);
-          entry.source = source.toString("base64");
-          delete entry.summary.pendingBytes;
-          budgetImapSources(entries, input.localMessageId);
-          await write(input, record, version, cancelled, validate);
-          api.events.publish("entity.changed", { kind: "mail-message", id: input.accountId, op: "updated" });
-          return { state: "ready" as const };
-        } catch (error) {
-          cancelled.throwIfAborted();
-          if (error instanceof MailAccountError && error.code === "mailbox-changed") return stale;
-          throw errors.invalidInput("未能下载邮件，请检查网络连接或邮箱授权后重试。");
-        }
-      });
-    }),
-  );
-  api.defineCapability(
-    bindCapability(messageCacheDescriptors.messagesMarkUnread, ({ caller, signal }, input) => {
-      if (!isWorkbenchCaller(caller)) throw errors.permissionDenied(messageCacheDescriptors.messagesMarkUnread.name);
-      files.assertWritable();
-      const cancelled = AbortSignal.any([signal, lifetime, epoch.signal, removals.signal(input.accountId)]);
-      return serialize(input, async () => {
-        cancelled.throwIfAborted();
-        const { record, snapshot, version } = readSnapshot(files, input);
-        const message = findCachedMessage(snapshot, input.localMessageId);
-        const stale = { state: "needs-refresh" as const, remoteSynced: false };
-        if (!record || !message || !accounts || !configured(input)) return stale;
-        const summary = message.summary;
-        let remoteSynced = false;
-        if (summary.transport === "imap") {
-          try {
-            const result = await accounts.markRead(
-              input.accountId,
-              input.folder,
-              summary.uidValidity,
-              summary.uid,
-              cancelled,
-              false,
-            );
-            if (result === "needs-refresh") return stale;
-            remoteSynced = result === "synced";
-          } catch (error) {
-            if (!(error instanceof CredentialError || error instanceof MailAccountError)) throw error;
-          }
-        }
-        await writer.serialize(() => {
-          cancelled.throwIfAborted();
-          return removeReadOverride(files, input.accountId, input.localMessageId);
-        });
-        delete message.localRead;
-        if (remoteSynced) delete message.localUnread;
-        else message.localUnread = true;
-        summary.readState = "unread";
-        await write(input, record, version, cancelled);
-        api.events.publish("entity.changed", { kind: "mail-message", id: input.accountId, op: "updated" });
-        return { state: "unread" as const, remoteSynced };
-      });
-    }),
-  );
-  api.defineCapability(
-    bindCapability(messageCacheDescriptors.messagesMarkRead, (context, { requestId, expectedRevision, ...input }) => {
-      const { caller, signal } = context;
-      const name = messageCacheDescriptors.messagesMarkRead.name;
-      authorize(caller, name);
-      files.assertWritable();
-      const cancelled = AbortSignal.any([signal, lifetime, epoch.signal, removals.signal(input.accountId)]);
-      cancelled.throwIfAborted();
-      return once(
-        context,
-        name,
-        requestId,
-        { ...input, expectedRevision },
-        () =>
-          serialize(input, async () => {
-            cancelled.throwIfAborted();
-            if (!isWorkbenchCaller(caller)) requireMailboxRevision(input, expectedRevision);
-            const { record, snapshot, version } = readSnapshot(files, input);
-            const message = findCachedMessage(snapshot, input.localMessageId);
-            if (
-              !record ||
-              !message ||
-              !accounts?.readDefinition(input.accountId)?.definition.folders.some(({ path }) => path === input.folder)
-            )
-              return { state: "needs-refresh" as const, remoteSynced: false };
-            if (message.summary.readState === "synced")
-              return { state: "synced" as const, remoteSynced: message.summary.transport === "imap" };
-            let expectedVersion = version;
-            if (message.summary.readState !== "local") {
-              await writer.serialize(() => {
-                cancelled.throwIfAborted();
-                return preserveReadOverrides(files, input.accountId, [input.localMessageId]);
-              });
-              message.summary.readState = "local";
-              delete message.localUnread;
-              message.localRead = true;
-              expectedVersion = (await write(input, record, version, cancelled)).version;
-              api.events.publish("entity.changed", { kind: "mail-message", id: input.accountId, op: "updated" });
-            }
-            cancelled.throwIfAborted();
-            let state: "local" | "synced" | "needs-refresh" = "local";
-            try {
-              if (!isWorkbenchCaller(caller)) requireMailboxRevision(input, expectedRevision);
-              if (message.summary.transport === "imap")
-                state = await accounts.markRead(
-                  input.accountId,
-                  input.folder,
-                  message.summary.uidValidity,
-                  message.summary.uid,
-                  cancelled,
-                );
-            } catch (error) {
-              if (!(error instanceof CredentialError || error instanceof MailAccountError)) throw error;
-            }
-            cancelled.throwIfAborted();
-            if (state === "synced") {
-              message.summary.readState = state;
-              await write(input, record, expectedVersion, cancelled);
-            }
-            return { state, remoteSynced: state === "synced" };
-          }),
-        (data) => data,
-        (data) => data,
-      );
-    }),
-  );
+  // Only this owner creates or retires the epoch, queue and writer. Each
+  // handler obtains the current epoch at invocation, including after clear.
+  const epochSignal = () => epoch.signal;
+  registerCachedMessageReaders({
+    api,
+    accounts,
+    lifetime,
+    removals,
+    epochSignal,
+    authorize,
+    configured,
+    noticeId,
+  });
+  registerCachedMessageMutations({
+    api,
+    accounts,
+    lifetime,
+    removals,
+    writer,
+    once,
+    epochSignal,
+    authorize,
+    configured,
+    requireMailboxRevision,
+    serialize,
+    write,
+  });
   return {
     refresh,
     signal: () => epoch.signal,
