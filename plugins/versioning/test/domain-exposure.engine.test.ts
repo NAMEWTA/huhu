@@ -325,7 +325,7 @@ describe.each(["cli", "mcp"] as const)("%s Versioning and Safe audit", (entry) =
           .filter((row) => !row.exposable)
           .map((row) => row.name)
           .sort(),
-      ).toEqual(["git.history", "sync.preview.file"]);
+      ).toEqual(["git.history", "git.staged.preview", "sync.preview.file"]);
       const reviewed = versioning.filter((row) => row.exposable);
       expect(reviewed).toHaveLength(23);
       for (const row of reviewed) {
