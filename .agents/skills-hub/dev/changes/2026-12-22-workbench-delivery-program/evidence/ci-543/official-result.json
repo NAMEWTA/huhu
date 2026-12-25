@@ -1852,5 +1852,11 @@
     "verdict": "passed",
     "reason": null
   },
-  "boundaries": "Original qualified 255 cases each, one same-host pair not five. 0/restricted coverage 0% passes; B other four hot rates exceed 25ms, 50/100% exceed their same-host baseline. Not complete A12, A24, ordinary main CI or issuer approval. Keep physical permissions and fresh pre/post identity, unchanged input corpus and original constraints. Do not re-run unchanged source."
+  "boundaries": "Original qualified 255 cases each, one same-host pair not five. 0/restricted coverage 0% passes; B other four hot rates exceed 25ms, 50/100% exceed their same-host baseline. Not complete A12, A24, ordinary main CI or issuer approval. Keep physical permissions and fresh pre/post identity, unchanged input corpus and original constraints. Do not re-run unchanged source.",
+  "durableArchive": {
+    "commit": "88a038cb7921d787ef008a9a628cc414a4cfba2a",
+    "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-543/543.zip",
+    "url": "https://github.com/NAMEWTA/huhu/blob/88a038cb7921d787ef008a9a628cc414a4cfba2a/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-543/543.zip",
+    "beforeDeletes": "confirm this commit is reachable from actual final remote main and read original bytes from a fresh clone"
+  }
 }
