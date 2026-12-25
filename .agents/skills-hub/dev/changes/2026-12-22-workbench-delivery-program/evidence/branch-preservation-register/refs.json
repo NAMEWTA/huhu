@@ -1,0 +1,1391 @@
+{
+  "schema": 1,
+  "capturedUtc": "2026-12-25T02:56:13+00:00",
+  "remoteMainSha": "de1b604472d6358382e12fefb6b62f43fd9c41f5",
+  "originalLedgerSource": "9e05d66643056574e25d4d74ad74ed42a8cf2a2b:.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/reproduction/cross-computer-2026-12-25/branch-map.tsv",
+  "counts": {
+    "remoteHead": 50,
+    "localMacHead": 38,
+    "originalRecoveryLedger": 29
+  },
+  "rows": [
+    {
+      "refSource": "remoteHead",
+      "name": "feat/a12-restricted-search-and-read-models",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96",
+      "tree": "2c6ecbf18b1acf7681e41ee7b0a0d32c141f7c21",
+      "parentsInGitOrder": [
+        "7e0c74259ab947be26c8f9ec0767d68527358727"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "feat/a13-ws-subscribe-first-and-keepalive",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "c2e4a1e453fd137892f2e167160de5557a5b322e",
+      "tree": "53f3642cdacdd42e405c2b15c909f2dcf0d69913",
+      "parentsInGitOrder": [
+        "69052b54cf0422245abba9e10ecc26725d48cc9b"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "feat/a14-builtin-ui-lazy-boundaries",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "57dd8ef3ffd29563630a21188aab2163c24ac8d6",
+      "tree": "9f8c671f0a11cc225d0b8a72d267f41e9cb53472",
+      "parentsInGitOrder": [
+        "8eca0a40ea87ecb9b51a4d7e5de1760d95aeecf5"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "feat/a15-theme-scale-foundation",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "998c51c56c18e4960feaee4a94ce745e60cafa1c",
+      "tree": "546bc1cd6b5cd302dd605999687a50297e8abe9a",
+      "parentsInGitOrder": [
+        "ece2a14ff05bf8905341b74a9a8dee31ed9cda29"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "feat/b05-saved-timeline-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "959b42d68862e02ec2b3e28aa34b5282a1331125",
+      "tree": "67eb984cf3a6b5ef0c16696020d2684c286c08fe",
+      "parentsInGitOrder": [
+        "652bd66f0aa308eeffba1c3a418347a640825206"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "feat/b12-reminder-panel-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "691f2767a076fed6d8e4add86ac93ca90ef68753",
+      "tree": "0cbe2200f248dc05f6a90c54e74d024e86498d3c",
+      "parentsInGitOrder": [
+        "f89ee4407cdceb328a6b7ec0fc4d7676f2af0163"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "feat/b13-all-day-time-arc-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "fbb9e8e2c6f2cb20a6793ff31a13a98f1038eeee",
+      "tree": "bec943e8ad3d60a3ad43ab462204388ba8f24032",
+      "parentsInGitOrder": [
+        "97610ce03b61f312343cb149d642b7f1de9b8816"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "feat/workbench-delivery-integration",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "a5722115ee762b86797d0c7b06899a30f1b43e44",
+      "tree": "ab5d150c34385d4040c83b829d677f9d309ad748",
+      "parentsInGitOrder": [
+        "370b74abb13496d584ef74185e9ae34ff833ab19"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "fix/a01-note-asset-calibration-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "e2b67e11a11b1a745145b4e68b2e136a295342cf",
+      "tree": "42de4ba4e4946aff583e376969853e4e904a6bb1",
+      "parentsInGitOrder": [
+        "126d9ebb3d02d3928f955ebf446058309c73427c"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "fix/a04-a13-native-recovery-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "79163c6d1e267bd68b934fa502fc456e6189023b",
+      "tree": "bfffc76160b321683cefbfe2a9b3bca51810a05d",
+      "parentsInGitOrder": [
+        "6c54261fd3b94796a17671f09d438d585df746a3"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "fix/a04-mail-lifecycle-guards",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "c5a28890949248b1041a5c0bfd44ad3568b2f12f",
+      "tree": "6c81583d31d20ae5e4d5c449a66f3b06c9e1da12",
+      "parentsInGitOrder": [
+        "684dd41d947ceefb0c5e5488801960f2898c2878"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "fix/a05-plan-clean-approval-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "fde01b815233bf517be79a45d6699637b2574464",
+      "tree": "c48bba180feac3c0c043ccc046832762eff0c304",
+      "parentsInGitOrder": [
+        "0d7b733c3dfa1a6b0a00dc76dab4e7265b17ecf8"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "fix/a12-live-scope-iteration-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "edb5838096b574d03246c4e836c10008be64d42e",
+      "tree": "1533c910974acf04301478d5e911fc4f2bdc42ca",
+      "parentsInGitOrder": [
+        "e6a22e1aef98075c0a8834c19fbc30e2d524cbb8"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "fix/a12-search-stage-cohort-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "tree": "ae7bb151e9590c6fa54155458336b4cb1e9d1a0c",
+      "parentsInGitOrder": [
+        "7b9f59ce3aa776e408bda7600a2ec6224415156a"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "fix/a12-watch-index-health-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "2a2c6b0857b6f9e8e58fbed681f8a7059e0ec797",
+      "tree": "3a6083c1a62f01ce1a55670e77b3b49fcf4d9ab9",
+      "parentsInGitOrder": [
+        "43d4237b624b601fa54ba97bc51fc2c5adda9574"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "fix/a12-watch-plain-wikilinks-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "e6a22e1aef98075c0a8834c19fbc30e2d524cbb8",
+      "tree": "146ea1286f68c0cf8dc439934bbd0453f3209730",
+      "parentsInGitOrder": [
+        "de5a34b3c903b854cb1d99a3beac2b84d4fa807d"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "fix/a14-date-style-ownership-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "25028f992134c1ee4b70204bdbebb215fde29556",
+      "tree": "93c5d407ff3060d2764597ed8776bc304eb22b43",
+      "parentsInGitOrder": [
+        "eb3d674b77fb3c0ed068b19315608e17d1bfbde9"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "fix/a14-feature-widget-css",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "d7889f244c45f0e81d02344efd393dc1488a7103",
+      "tree": "2d068a7ecef69b83dd80f2058f68cc956992ca6b",
+      "parentsInGitOrder": [
+        "a14878971a8c81d9dfd2d6ffc8f23842160e6a40"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "fix/a15-shell-and-terminal-font-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "5a0b0553174256b9e4ad5cc14651055f167f0091",
+      "tree": "4212639a9166511705e37d56ad787d2a26bf7bb5",
+      "parentsInGitOrder": [
+        "f37df94efadb6704eeeb29db055f42db9f60b3e2"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "fix/a22-file-history-prepared-review-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "15c584dceece763109c13e298bba23f863638b4a",
+      "tree": "df33f1d78cabec2df7a4af456b48d54504cc157d",
+      "parentsInGitOrder": [
+        "b76f503ac052b043b27355edf76d430f8a7e39f5"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "fix/a23-packaged-acceptance-manifest-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "e75a318f0ba9ee8cc71441d28d615fdc81ea2c6d",
+      "tree": "7281d8ff182c5685cb4b1834a4f2b863219814f1",
+      "parentsInGitOrder": [
+        "0ddb591138c1c71282d83b8460e09a39d6634c1c"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "handoff/workbench-delivery-2026-12-25",
+      "role": "handoff-and-evidence",
+      "sha": "9e05d66643056574e25d4d74ad74ed42a8cf2a2b",
+      "tree": "a7e389c442cc18e1129df0412874f505f784a772",
+      "parentsInGitOrder": [
+        "b1199755f806360418ec5a988a082f227a0c2263"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "main",
+      "role": "main-includes-independent-work",
+      "sha": "de1b604472d6358382e12fefb6b62f43fd9c41f5",
+      "tree": "55a886e0c3352ab75e24841f3d66b8d74889f9fc",
+      "parentsInGitOrder": [
+        "c2bc848033fd06a2dfe29f81883d0bf0d9dff318"
+      ],
+      "ancestorOfMainAtCapture": true
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a01-legacy-web-editor-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "e5e7bf05ed870f7b3c3e55bfa228c57502a37977",
+      "tree": "257d7dd6dc5061847aa042ab3f0dc3bbafc1d6bc",
+      "parentsInGitOrder": [
+        "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a04-native",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "996da363cda094a3c849c375204b5b79ac29fb88",
+      "tree": "0527f771c17ee89c2e06d1192ee0f6b18c0ba33d",
+      "parentsInGitOrder": [
+        "523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a04-native-v2",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "4826027886bee204ea8be8c355621aee7024f9a0",
+      "tree": "2467fbe08741738b2155641fd052b1e3cfb0bd2b",
+      "parentsInGitOrder": [
+        "523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a05-plan-exit-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "53e4656248eacbea67641cf44f9fab7c4bdd4c96",
+      "tree": "e0dbf222c2af3678bc2c0c8d9f5dcd1121204836",
+      "parentsInGitOrder": [
+        "fde01b815233bf517be79a45d6699637b2574464"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a05-plan-exit-r2-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "ce2511a43339e64bffcb5280eab730aae4a0a2d6",
+      "tree": "7fb3c61d64025cc17f8d4c5d384909e47a6ad7ed",
+      "parentsInGitOrder": [
+        "fde01b815233bf517be79a45d6699637b2574464"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a12-e2-pair-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "3a2664de7c7e9ba2ff3a5cc72fdc33979134c023",
+      "tree": "1d412e3d19c9aa3107ab6f829dd93741b4914360",
+      "parentsInGitOrder": [
+        "de2478550586b0e8396e98651f52a128c255b4ad"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a12-stages-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "6921bf05a041c3577960a36372248a3a66d1d91b",
+      "tree": "7f3fdd005fb6ecad545e450fabe3967839cbacae",
+      "parentsInGitOrder": [
+        "a463c3fc90eccc5fcb0643ff0c49ea447d1b8816"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a12-watch-read-health-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "31017f7e106a5ba0b8f866d59d0d41233446a56b",
+      "tree": "2aa86a320db3572b6a12dbb0503abb5e23735ec2",
+      "parentsInGitOrder": [
+        "2a2c6b0857b6f9e8e58fbed681f8a7059e0ec797"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a14-assets-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "7955a9137b3a436f55d555ef2c1817f45f3a2ec6",
+      "tree": "799507d3f4fa0e63d5624f03c24672570c21777a",
+      "parentsInGitOrder": [
+        "d7889f244c45f0e81d02344efd393dc1488a7103"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a14-css-verify2-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "408b5a0859e9cfcfda8d5c337b2a21c8a3ce682e",
+      "tree": "84bca6f11c4ee78dd265eca872a77dacc4d81953",
+      "parentsInGitOrder": [
+        "fc768a97b8115a5ec7a77fc828f012cf2797a347"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a14-quality-r3-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "f8ae15761cdecfedeec23b9cc90dfd1a907b3a0a",
+      "tree": "fb934bcf05472b601587c1019d9980df353ce211",
+      "parentsInGitOrder": [
+        "4f86d2e146bf63c513ad229fbd73a044c1d0ee75"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a14-quality-r4-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "a65792581642cfbd4c32aaad415beb437d0b12eb",
+      "tree": "f717e6b84e69a93646df297e1f036b01e3d163e6",
+      "parentsInGitOrder": [
+        "25028f992134c1ee4b70204bdbebb215fde29556"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a15-disabled-palette-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "9ba30383258242ee57cb09d1967738d9703cff18",
+      "tree": "0bba32dacb307353d54c596ca713e1a1bce25f70",
+      "parentsInGitOrder": [
+        "ccb734a4dbae5a91e7ff2b88c66573800d35426e"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a15-disabled-palette-fix-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "427e1f4d546bc62ba1d21b9b23f1a7b08b938ac7",
+      "tree": "7b17f690fea875c43bb74c8f15110a829b3a233d",
+      "parentsInGitOrder": [
+        "38fb1c345c992a14c21af01004625efceb208246"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a15-font-pair-native-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "07a63ddb1bed293db8e593d9a63c3128259ea9c1",
+      "tree": "f64f9d80e7eb6efd93fdc431680dc1e5c2aedb00",
+      "parentsInGitOrder": [
+        "5a0b0553174256b9e4ad5cc14651055f167f0091"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a15-themes-native-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "6fdb784ad9049352a0e987f3ff7148b8e546baa3",
+      "tree": "6eadb4bcf9b6f4c52a0fae192eff73be35503a38",
+      "parentsInGitOrder": [
+        "ccb734a4dbae5a91e7ff2b88c66573800d35426e"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a22-history-first-pass-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "57d6babcc56192276667b6233fb82de70371b2ea",
+      "tree": "397faab4ce74ef8b1122d8b967348e7027e43259",
+      "parentsInGitOrder": [
+        "15c584dceece763109c13e298bba23f863638b4a"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-a22-history-first-pass-r2-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "caaf9b19d4a8c8eb9e764447a2d43301b8182ef4",
+      "tree": "4c8cf060305e90787da09843a2283ace1eb75866",
+      "parentsInGitOrder": [
+        "15c584dceece763109c13e298bba23f863638b4a"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-b13-native-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "df8bde98214bbc993b0cc2c2577ad3da1c6ee637",
+      "tree": "06e62f7a2bf5b9dad15e9a67ce7562976e29b06b",
+      "parentsInGitOrder": [
+        "98e0a3158e65f99ecf52fd610fb9df3bf1dc6647"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-imap-red-green-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "93bc5a35c4eae673e4b656931888f84332b2c36f",
+      "tree": "c74115a1947862909236cdc1f5a986ace49dd4c5",
+      "parentsInGitOrder": [
+        "a4db63b956bf297419d9f76275f8580c0f0c7298"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-imap-red-green-r2-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "64a6c89a7eb56438945d7111d152e99c11edce25",
+      "tree": "2c8c9046c715885cd851c2eb4e7e89cd8f811d98",
+      "parentsInGitOrder": [
+        "a4db63b956bf297419d9f76275f8580c0f0c7298"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-native-r3-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "dc47c4a7ac368544445f45b17ef6f48cfcad6bf2",
+      "tree": "76e5df5188c1dd05278461395dc0529cb3f6b557",
+      "parentsInGitOrder": [
+        "79163c6d1e267bd68b934fa502fc456e6189023b"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-native-retest-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "8c35939be549592324a3f4d4ed8cf3f35058054a",
+      "tree": "9309553a3a5b14121a71c9534b9dce7021178922",
+      "parentsInGitOrder": [
+        "bdb38da116d58b340109bf50f53df9a6d21a0763"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-native-sites-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "8f0d2ac2fe938cea1b77e946d29b7b3ac6c49b39",
+      "tree": "50733338be0ce48eb03078e794dd700e5b0dfed5",
+      "parentsInGitOrder": [
+        "523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-w12",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "dddf248c6b0f49e29af0f9d894647ee6f8485486",
+      "tree": "2b8bbdc336456957d1ecb9f318367ac6bd58f0f1",
+      "parentsInGitOrder": [
+        "a9c08157da73b9b87e08dacc1582c5855c70ec65"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-w12-admission",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "bc47e3e75e3151c6202b4e8a6302146973438254",
+      "tree": "e0f6143f4382859d7afc455d7928098e6533bc1c",
+      "parentsInGitOrder": [
+        "cb885b07ce786a125286e9e6d7441433206e92c1",
+        "14d49d310826c5b7aa34155bc1f629c53dc06791"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "remoteHead",
+      "name": "qa/workbench-delivery-w12-platform-probes",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "da500145eeb7c05d8906be599d4edb7462b99efd",
+      "tree": "b11b192bd062f95bda5fb22952830937960d1537",
+      "parentsInGitOrder": [
+        "a928b25fec3c32bae2b28f41d817ac585f369864"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "feat/b05-saved-timeline-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "959b42d68862e02ec2b3e28aa34b5282a1331125",
+      "tree": "67eb984cf3a6b5ef0c16696020d2684c286c08fe",
+      "parentsInGitOrder": [
+        "652bd66f0aa308eeffba1c3a418347a640825206"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "feat/b12-reminder-panel-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "691f2767a076fed6d8e4add86ac93ca90ef68753",
+      "tree": "0cbe2200f248dc05f6a90c54e74d024e86498d3c",
+      "parentsInGitOrder": [
+        "f89ee4407cdceb328a6b7ec0fc4d7676f2af0163"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "feat/b13-all-day-time-arc-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "fbb9e8e2c6f2cb20a6793ff31a13a98f1038eeee",
+      "tree": "bec943e8ad3d60a3ad43ab462204388ba8f24032",
+      "parentsInGitOrder": [
+        "97610ce03b61f312343cb149d642b7f1de9b8816"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "fix/a01-note-asset-calibration-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "e2b67e11a11b1a745145b4e68b2e136a295342cf",
+      "tree": "42de4ba4e4946aff583e376969853e4e904a6bb1",
+      "parentsInGitOrder": [
+        "126d9ebb3d02d3928f955ebf446058309c73427c"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "fix/a04-a13-native-recovery-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "79163c6d1e267bd68b934fa502fc456e6189023b",
+      "tree": "bfffc76160b321683cefbfe2a9b3bca51810a05d",
+      "parentsInGitOrder": [
+        "6c54261fd3b94796a17671f09d438d585df746a3"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "fix/a05-plan-clean-approval-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "fde01b815233bf517be79a45d6699637b2574464",
+      "tree": "c48bba180feac3c0c043ccc046832762eff0c304",
+      "parentsInGitOrder": [
+        "0d7b733c3dfa1a6b0a00dc76dab4e7265b17ecf8"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "fix/a12-live-scope-iteration-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "edb5838096b574d03246c4e836c10008be64d42e",
+      "tree": "1533c910974acf04301478d5e911fc4f2bdc42ca",
+      "parentsInGitOrder": [
+        "e6a22e1aef98075c0a8834c19fbc30e2d524cbb8"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "fix/a12-search-stage-cohort-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "tree": "ae7bb151e9590c6fa54155458336b4cb1e9d1a0c",
+      "parentsInGitOrder": [
+        "7b9f59ce3aa776e408bda7600a2ec6224415156a"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "fix/a12-watch-index-health-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "2a2c6b0857b6f9e8e58fbed681f8a7059e0ec797",
+      "tree": "3a6083c1a62f01ce1a55670e77b3b49fcf4d9ab9",
+      "parentsInGitOrder": [
+        "43d4237b624b601fa54ba97bc51fc2c5adda9574"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "fix/a12-watch-plain-wikilinks-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "e6a22e1aef98075c0a8834c19fbc30e2d524cbb8",
+      "tree": "146ea1286f68c0cf8dc439934bbd0453f3209730",
+      "parentsInGitOrder": [
+        "de5a34b3c903b854cb1d99a3beac2b84d4fa807d"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "fix/a14-date-style-ownership-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "25028f992134c1ee4b70204bdbebb215fde29556",
+      "tree": "93c5d407ff3060d2764597ed8776bc304eb22b43",
+      "parentsInGitOrder": [
+        "eb3d674b77fb3c0ed068b19315608e17d1bfbde9"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "fix/a15-shell-and-terminal-font-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "5a0b0553174256b9e4ad5cc14651055f167f0091",
+      "tree": "4212639a9166511705e37d56ad787d2a26bf7bb5",
+      "parentsInGitOrder": [
+        "f37df94efadb6704eeeb29db055f42db9f60b3e2"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "fix/a22-file-history-prepared-review-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "15c584dceece763109c13e298bba23f863638b4a",
+      "tree": "df33f1d78cabec2df7a4af456b48d54504cc157d",
+      "parentsInGitOrder": [
+        "b76f503ac052b043b27355edf76d430f8a7e39f5"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "fix/a23-packaged-acceptance-manifest-20261225",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "e75a318f0ba9ee8cc71441d28d615fdc81ea2c6d",
+      "tree": "7281d8ff182c5685cb4b1834a4f2b863219814f1",
+      "parentsInGitOrder": [
+        "0ddb591138c1c71282d83b8460e09a39d6634c1c"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "handoff/workbench-delivery-2026-12-25",
+      "role": "handoff-and-evidence",
+      "sha": "9e05d66643056574e25d4d74ad74ed42a8cf2a2b",
+      "tree": "a7e389c442cc18e1129df0412874f505f784a772",
+      "parentsInGitOrder": [
+        "b1199755f806360418ec5a988a082f227a0c2263"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "main",
+      "role": "main-includes-independent-work",
+      "sha": "3e0fc410d63664f1816c470ad691428bcbeb3a23",
+      "tree": "b14d616b8d2fc1fee8a7a5c2e2a3f73dc792e5f0",
+      "parentsInGitOrder": [
+        "c78060f1d30e7b8cbeb9e7178c6561d3149f4fc4"
+      ],
+      "ancestorOfMainAtCapture": true
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-a01-legacy-web-editor-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "e5e7bf05ed870f7b3c3e55bfa228c57502a37977",
+      "tree": "257d7dd6dc5061847aa042ab3f0dc3bbafc1d6bc",
+      "parentsInGitOrder": [
+        "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-a05-plan-exit-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "53e4656248eacbea67641cf44f9fab7c4bdd4c96",
+      "tree": "e0dbf222c2af3678bc2c0c8d9f5dcd1121204836",
+      "parentsInGitOrder": [
+        "fde01b815233bf517be79a45d6699637b2574464"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-a05-plan-exit-r2-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "ce2511a43339e64bffcb5280eab730aae4a0a2d6",
+      "tree": "7fb3c61d64025cc17f8d4c5d384909e47a6ad7ed",
+      "parentsInGitOrder": [
+        "fde01b815233bf517be79a45d6699637b2574464"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-a12-e2-pair-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "3a2664de7c7e9ba2ff3a5cc72fdc33979134c023",
+      "tree": "1d412e3d19c9aa3107ab6f829dd93741b4914360",
+      "parentsInGitOrder": [
+        "de2478550586b0e8396e98651f52a128c255b4ad"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-a12-stages-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "6921bf05a041c3577960a36372248a3a66d1d91b",
+      "tree": "7f3fdd005fb6ecad545e450fabe3967839cbacae",
+      "parentsInGitOrder": [
+        "a463c3fc90eccc5fcb0643ff0c49ea447d1b8816"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-a12-watch-read-health-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "31017f7e106a5ba0b8f866d59d0d41233446a56b",
+      "tree": "2aa86a320db3572b6a12dbb0503abb5e23735ec2",
+      "parentsInGitOrder": [
+        "2a2c6b0857b6f9e8e58fbed681f8a7059e0ec797"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-a14-assets-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "7955a9137b3a436f55d555ef2c1817f45f3a2ec6",
+      "tree": "799507d3f4fa0e63d5624f03c24672570c21777a",
+      "parentsInGitOrder": [
+        "d7889f244c45f0e81d02344efd393dc1488a7103"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-a14-css-verify2-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "408b5a0859e9cfcfda8d5c337b2a21c8a3ce682e",
+      "tree": "84bca6f11c4ee78dd265eca872a77dacc4d81953",
+      "parentsInGitOrder": [
+        "fc768a97b8115a5ec7a77fc828f012cf2797a347"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-a14-quality-r3-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "f8ae15761cdecfedeec23b9cc90dfd1a907b3a0a",
+      "tree": "fb934bcf05472b601587c1019d9980df353ce211",
+      "parentsInGitOrder": [
+        "4f86d2e146bf63c513ad229fbd73a044c1d0ee75"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-a14-quality-r4-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "a65792581642cfbd4c32aaad415beb437d0b12eb",
+      "tree": "f717e6b84e69a93646df297e1f036b01e3d163e6",
+      "parentsInGitOrder": [
+        "25028f992134c1ee4b70204bdbebb215fde29556"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-a15-disabled-palette-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "9ba30383258242ee57cb09d1967738d9703cff18",
+      "tree": "0bba32dacb307353d54c596ca713e1a1bce25f70",
+      "parentsInGitOrder": [
+        "ccb734a4dbae5a91e7ff2b88c66573800d35426e"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-a15-disabled-palette-fix-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "427e1f4d546bc62ba1d21b9b23f1a7b08b938ac7",
+      "tree": "7b17f690fea875c43bb74c8f15110a829b3a233d",
+      "parentsInGitOrder": [
+        "38fb1c345c992a14c21af01004625efceb208246"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-a15-font-pair-native-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "07a63ddb1bed293db8e593d9a63c3128259ea9c1",
+      "tree": "f64f9d80e7eb6efd93fdc431680dc1e5c2aedb00",
+      "parentsInGitOrder": [
+        "5a0b0553174256b9e4ad5cc14651055f167f0091"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-a15-themes-native-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "6fdb784ad9049352a0e987f3ff7148b8e546baa3",
+      "tree": "6eadb4bcf9b6f4c52a0fae192eff73be35503a38",
+      "parentsInGitOrder": [
+        "ccb734a4dbae5a91e7ff2b88c66573800d35426e"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-a22-history-first-pass-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "57d6babcc56192276667b6233fb82de70371b2ea",
+      "tree": "397faab4ce74ef8b1122d8b967348e7027e43259",
+      "parentsInGitOrder": [
+        "15c584dceece763109c13e298bba23f863638b4a"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-a22-history-first-pass-r2-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "caaf9b19d4a8c8eb9e764447a2d43301b8182ef4",
+      "tree": "4c8cf060305e90787da09843a2283ace1eb75866",
+      "parentsInGitOrder": [
+        "15c584dceece763109c13e298bba23f863638b4a"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-b13-native-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "df8bde98214bbc993b0cc2c2577ad3da1c6ee637",
+      "tree": "06e62f7a2bf5b9dad15e9a67ce7562976e29b06b",
+      "parentsInGitOrder": [
+        "98e0a3158e65f99ecf52fd610fb9df3bf1dc6647"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-imap-red-green-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "93bc5a35c4eae673e4b656931888f84332b2c36f",
+      "tree": "c74115a1947862909236cdc1f5a986ace49dd4c5",
+      "parentsInGitOrder": [
+        "a4db63b956bf297419d9f76275f8580c0f0c7298"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-imap-red-green-r2-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "64a6c89a7eb56438945d7111d152e99c11edce25",
+      "tree": "2c8c9046c715885cd851c2eb4e7e89cd8f811d98",
+      "parentsInGitOrder": [
+        "a4db63b956bf297419d9f76275f8580c0f0c7298"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-native-r3-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "dc47c4a7ac368544445f45b17ef6f48cfcad6bf2",
+      "tree": "76e5df5188c1dd05278461395dc0529cb3f6b557",
+      "parentsInGitOrder": [
+        "79163c6d1e267bd68b934fa502fc456e6189023b"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-native-retest-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "8c35939be549592324a3f4d4ed8cf3f35058054a",
+      "tree": "9309553a3a5b14121a71c9534b9dce7021178922",
+      "parentsInGitOrder": [
+        "bdb38da116d58b340109bf50f53df9a6d21a0763"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "localMacHead",
+      "name": "qa/workbench-delivery-native-sites-20261225",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "8f0d2ac2fe938cea1b77e946d29b7b3ac6c49b39",
+      "tree": "50733338be0ce48eb03078e794dd700e5b0dfed5",
+      "parentsInGitOrder": [
+        "523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c"
+      ],
+      "ancestorOfMainAtCapture": false
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "feat/a12-restricted-search-and-read-models",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96",
+      "tree": "2c6ecbf18b1acf7681e41ee7b0a0d32c141f7c21",
+      "parentsInGitOrder": [
+        "7e0c74259ab947be26c8f9ec0767d68527358727"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "feat/a12-restricted-search-and-read-models",
+      "oldWitnessSha": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96",
+      "verifiedThroughRemoteAtCapture": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "feat/a13-ws-subscribe-first-and-keepalive",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "c2e4a1e453fd137892f2e167160de5557a5b322e",
+      "tree": "53f3642cdacdd42e405c2b15c909f2dcf0d69913",
+      "parentsInGitOrder": [
+        "69052b54cf0422245abba9e10ecc26725d48cc9b"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "feat/a13-ws-subscribe-first-and-keepalive",
+      "oldWitnessSha": "c2e4a1e453fd137892f2e167160de5557a5b322e",
+      "verifiedThroughRemoteAtCapture": "c2e4a1e453fd137892f2e167160de5557a5b322e"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "feat/a14-builtin-ui-lazy-boundaries",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "57dd8ef3ffd29563630a21188aab2163c24ac8d6",
+      "tree": "9f8c671f0a11cc225d0b8a72d267f41e9cb53472",
+      "parentsInGitOrder": [
+        "8eca0a40ea87ecb9b51a4d7e5de1760d95aeecf5"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "feat/a14-builtin-ui-lazy-boundaries",
+      "oldWitnessSha": "57dd8ef3ffd29563630a21188aab2163c24ac8d6",
+      "verifiedThroughRemoteAtCapture": "57dd8ef3ffd29563630a21188aab2163c24ac8d6"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "feat/a14-renderer-graph-projection",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "47b64390d7c5b4aaad3afaf8fec616e3dfa71112",
+      "tree": "3502ec2f441df966c27663019e2d7f798cc753a2",
+      "parentsInGitOrder": [
+        "6862db9c36ec3b47a1ed6536e101dce9b5e8191d"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "qa/workbench-delivery-w12-platform-probes",
+      "oldWitnessSha": "da500145eeb7c05d8906be599d4edb7462b99efd",
+      "verifiedThroughRemoteAtCapture": "da500145eeb7c05d8906be599d4edb7462b99efd"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "feat/a15-theme-scale-foundation",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "998c51c56c18e4960feaee4a94ce745e60cafa1c",
+      "tree": "546bc1cd6b5cd302dd605999687a50297e8abe9a",
+      "parentsInGitOrder": [
+        "ece2a14ff05bf8905341b74a9a8dee31ed9cda29"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "feat/a15-theme-scale-foundation",
+      "oldWitnessSha": "998c51c56c18e4960feaee4a94ce745e60cafa1c",
+      "verifiedThroughRemoteAtCapture": "998c51c56c18e4960feaee4a94ce745e60cafa1c"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "feat/workbench-delivery-integration",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "a5722115ee762b86797d0c7b06899a30f1b43e44",
+      "tree": "ab5d150c34385d4040c83b829d677f9d309ad748",
+      "parentsInGitOrder": [
+        "370b74abb13496d584ef74185e9ae34ff833ab19"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "feat/workbench-delivery-integration",
+      "oldWitnessSha": "a5722115ee762b86797d0c7b06899a30f1b43e44",
+      "verifiedThroughRemoteAtCapture": "a5722115ee762b86797d0c7b06899a30f1b43e44"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "fix/a01-build-node-loader",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "6a1da0f20e475923d6009b8cdd14f0eea5719766",
+      "tree": "125fd65bd96c01eafaf850bc5ddc4ea7133b1ebe",
+      "parentsInGitOrder": [
+        "7ca7276ae2bb5badb0324476d71f9d0f18261559"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "qa/workbench-delivery-w12-admission",
+      "oldWitnessSha": "bc47e3e75e3151c6202b4e8a6302146973438254",
+      "verifiedThroughRemoteAtCapture": "bc47e3e75e3151c6202b4e8a6302146973438254"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "fix/a01-worker-and-editor-evidence",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "cca6d6622de8b5a66d3e59697a574cbac15883c3",
+      "tree": "125fd65bd96c01eafaf850bc5ddc4ea7133b1ebe",
+      "parentsInGitOrder": [
+        "7ca7276ae2bb5badb0324476d71f9d0f18261559",
+        "6a1da0f20e475923d6009b8cdd14f0eea5719766"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "qa/workbench-delivery-w12-admission",
+      "oldWitnessSha": "bc47e3e75e3151c6202b4e8a6302146973438254",
+      "verifiedThroughRemoteAtCapture": "bc47e3e75e3151c6202b4e8a6302146973438254"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "fix/a03-homecli-inspector-gutter",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "231ef63aa28e7a377b6cdc3c8fbe47b79fd80131",
+      "tree": "693b7b0cfa051f2fe262d85a3e80f18d52617ebe",
+      "parentsInGitOrder": [
+        "0112d703fcd28f4c746642b09b95f96289d03d6c"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "qa/workbench-delivery-w12-admission",
+      "oldWitnessSha": "bc47e3e75e3151c6202b4e8a6302146973438254",
+      "verifiedThroughRemoteAtCapture": "bc47e3e75e3151c6202b4e8a6302146973438254"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "fix/a04-global-exit-current",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "b86983cd3a4995afb356e19c84ccde1690c8c8b9",
+      "tree": "6c81583d31d20ae5e4d5c449a66f3b06c9e1da12",
+      "parentsInGitOrder": [
+        "d51487d6f7643f602b5a89e7f1cf8aa4ee1c2bbd",
+        "d6b8142e0d0f8b7f9609aa29f25235ac99886705"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "fix/a04-mail-lifecycle-guards",
+      "oldWitnessSha": "c5a28890949248b1041a5c0bfd44ad3568b2f12f",
+      "verifiedThroughRemoteAtCapture": "c5a28890949248b1041a5c0bfd44ad3568b2f12f"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "fix/a04-mail-lifecycle-guards",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "c5a28890949248b1041a5c0bfd44ad3568b2f12f",
+      "tree": "6c81583d31d20ae5e4d5c449a66f3b06c9e1da12",
+      "parentsInGitOrder": [
+        "684dd41d947ceefb0c5e5488801960f2898c2878"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "fix/a04-mail-lifecycle-guards",
+      "oldWitnessSha": "c5a28890949248b1041a5c0bfd44ad3568b2f12f",
+      "verifiedThroughRemoteAtCapture": "c5a28890949248b1041a5c0bfd44ad3568b2f12f"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "fix/a12-detail-read-model-performance",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "d43f34970a919e8783d44838496359041d2c4551",
+      "tree": "1ca0e373da95e7cc444c29839e22b6cda87063bc",
+      "parentsInGitOrder": [
+        "83faf67875713a2fd98e1b18b5eac5bdde4496a6"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "feat/a12-restricted-search-and-read-models",
+      "oldWitnessSha": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96",
+      "verifiedThroughRemoteAtCapture": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "fix/a12-native-search-identity-performance",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "eb633fcb7d9b016c10299bcc2af61bb170e3b838",
+      "tree": "f42caa65eef0cba02f40eb7ef42872faf575847d",
+      "parentsInGitOrder": [
+        "6e544388cd1a28f54e1b14142e4458b5aca152ba"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "feat/a12-restricted-search-and-read-models",
+      "oldWitnessSha": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96",
+      "verifiedThroughRemoteAtCapture": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "fix/a12-rank-statement-reuse",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "bb2b6f0864135a52aea1b7f03c184283ace0787c",
+      "tree": "2c6ecbf18b1acf7681e41ee7b0a0d32c141f7c21",
+      "parentsInGitOrder": [
+        "71b5aaf3e1f3ed3df415ccebf6ab06f22ad8023d"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "feat/a12-restricted-search-and-read-models",
+      "oldWitnessSha": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96",
+      "verifiedThroughRemoteAtCapture": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "fix/a12-search-partition-scope",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "95ac5873e6c822a204fd2247f8701d99244f8622",
+      "tree": "c2693d375cc0e348fc2f7db94f3d625465a52af5",
+      "parentsInGitOrder": [
+        "bc1c83a0c1e98afab0537d190e06e55c579a287b"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "feat/a12-restricted-search-and-read-models",
+      "oldWitnessSha": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96",
+      "verifiedThroughRemoteAtCapture": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "fix/a12-search-request-syntax",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "4215f2d7d6ce38fbb9fae4d7148be4093b21e60e",
+      "tree": "cd3eed03754d29a8c01d973464d218262369a45d",
+      "parentsInGitOrder": [
+        "d41e62709b0bb59126fccab93609dcfe2ad04ab2"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "feat/a12-restricted-search-and-read-models",
+      "oldWitnessSha": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96",
+      "verifiedThroughRemoteAtCapture": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "fix/a12-watch-event-authority",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "c2a118c174735237ec5e846cac308bfbac4d8cdb",
+      "tree": "f622d09caccdcff45dad3bd4a682fe46e868b8f1",
+      "parentsInGitOrder": [
+        "60089fd74fe0697599ffd7283d7b4a627f82099e"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "feat/a12-restricted-search-and-read-models",
+      "oldWitnessSha": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96",
+      "verifiedThroughRemoteAtCapture": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "fix/a12-watch-knowledge-burst-coalescing",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "da0f25eb98fd2a9283998623d91dafe93bb02c51",
+      "tree": "bd276de6408ada7e350dffb641dabc0790c43c93",
+      "parentsInGitOrder": [
+        "14bda9a4b6d88cc6778cd4e08c29795654283594"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "feat/a12-restricted-search-and-read-models",
+      "oldWitnessSha": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96",
+      "verifiedThroughRemoteAtCapture": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "fix/a13-navigation-settlement-exception",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "d5a482744eba9a9b4831c9d4a56fd7a1d309bbff",
+      "tree": "7693cb46f4ea2a989b81ccf0ee2a474b588adc11",
+      "parentsInGitOrder": [
+        "8bc15a609df9ff328b5cdca9b734ecbd8b537952"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "fix/a04-mail-lifecycle-guards",
+      "oldWitnessSha": "c5a28890949248b1041a5c0bfd44ad3568b2f12f",
+      "verifiedThroughRemoteAtCapture": "c5a28890949248b1041a5c0bfd44ad3568b2f12f"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "fix/a14-feature-widget-css",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "d7889f244c45f0e81d02344efd393dc1488a7103",
+      "tree": "2d068a7ecef69b83dd80f2058f68cc956992ca6b",
+      "parentsInGitOrder": [
+        "a14878971a8c81d9dfd2d6ffc8f23842160e6a40"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "fix/a14-feature-widget-css",
+      "oldWitnessSha": "d7889f244c45f0e81d02344efd393dc1488a7103",
+      "verifiedThroughRemoteAtCapture": "d7889f244c45f0e81d02344efd393dc1488a7103"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "fix/qa-admission-native-read",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "14d49d310826c5b7aa34155bc1f629c53dc06791",
+      "tree": "e0f6143f4382859d7afc455d7928098e6533bc1c",
+      "parentsInGitOrder": [
+        "cb885b07ce786a125286e9e6d7441433206e92c1"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "qa/workbench-delivery-w12-admission",
+      "oldWitnessSha": "bc47e3e75e3151c6202b4e8a6302146973438254",
+      "verifiedThroughRemoteAtCapture": "bc47e3e75e3151c6202b4e8a6302146973438254"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "fix/qa-platform-probe-style",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "348a96658899f328e073521acb55b4a41c637a39",
+      "tree": "9071f188032056eae87059b25f815fa4f1dc0e4c",
+      "parentsInGitOrder": [
+        "b15b52830b3c2990c585015d5b5b41ccdeb279a0"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "fix/a04-mail-lifecycle-guards",
+      "oldWitnessSha": "c5a28890949248b1041a5c0bfd44ad3568b2f12f",
+      "verifiedThroughRemoteAtCapture": "c5a28890949248b1041a5c0bfd44ad3568b2f12f"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "fix/workbench-ci-first-failures",
+      "role": "delivery-candidate-needs-content-review",
+      "sha": "5a8ae831066968d70c06845b26f47ea731f22d57",
+      "tree": "3e6110c4fc70364a1ecd8b83c5020fb843d22318",
+      "parentsInGitOrder": [
+        "3e0fc410d63664f1816c470ad691428bcbeb3a23"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "feat/a15-theme-scale-foundation",
+      "oldWitnessSha": "998c51c56c18e4960feaee4a94ce745e60cafa1c",
+      "verifiedThroughRemoteAtCapture": "998c51c56c18e4960feaee4a94ce745e60cafa1c"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "main",
+      "role": "main-includes-independent-work",
+      "sha": "3e0fc410d63664f1816c470ad691428bcbeb3a23",
+      "tree": "b14d616b8d2fc1fee8a7a5c2e2a3f73dc792e5f0",
+      "parentsInGitOrder": [
+        "c78060f1d30e7b8cbeb9e7178c6561d3149f4fc4"
+      ],
+      "ancestorOfMainAtCapture": true,
+      "oldWitnessName": "main",
+      "oldWitnessSha": "3e0fc410d63664f1816c470ad691428bcbeb3a23",
+      "verifiedThroughRemoteAtCapture": "de1b604472d6358382e12fefb6b62f43fd9c41f5"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "qa/workbench-delivery-a04-native",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "996da363cda094a3c849c375204b5b79ac29fb88",
+      "tree": "0527f771c17ee89c2e06d1192ee0f6b18c0ba33d",
+      "parentsInGitOrder": [
+        "523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "qa/workbench-delivery-a04-native",
+      "oldWitnessSha": "996da363cda094a3c849c375204b5b79ac29fb88",
+      "verifiedThroughRemoteAtCapture": "996da363cda094a3c849c375204b5b79ac29fb88"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "qa/workbench-delivery-a04-native-v2",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "4826027886bee204ea8be8c355621aee7024f9a0",
+      "tree": "2467fbe08741738b2155641fd052b1e3cfb0bd2b",
+      "parentsInGitOrder": [
+        "523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "qa/workbench-delivery-a04-native-v2",
+      "oldWitnessSha": "4826027886bee204ea8be8c355621aee7024f9a0",
+      "verifiedThroughRemoteAtCapture": "4826027886bee204ea8be8c355621aee7024f9a0"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "qa/workbench-delivery-w12",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "dddf248c6b0f49e29af0f9d894647ee6f8485486",
+      "tree": "2b8bbdc336456957d1ecb9f318367ac6bd58f0f1",
+      "parentsInGitOrder": [
+        "a9c08157da73b9b87e08dacc1582c5855c70ec65"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "qa/workbench-delivery-w12",
+      "oldWitnessSha": "dddf248c6b0f49e29af0f9d894647ee6f8485486",
+      "verifiedThroughRemoteAtCapture": "dddf248c6b0f49e29af0f9d894647ee6f8485486"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "qa/workbench-delivery-w12-admission",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "bc47e3e75e3151c6202b4e8a6302146973438254",
+      "tree": "e0f6143f4382859d7afc455d7928098e6533bc1c",
+      "parentsInGitOrder": [
+        "cb885b07ce786a125286e9e6d7441433206e92c1",
+        "14d49d310826c5b7aa34155bc1f629c53dc06791"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "qa/workbench-delivery-w12-admission",
+      "oldWitnessSha": "bc47e3e75e3151c6202b4e8a6302146973438254",
+      "verifiedThroughRemoteAtCapture": "bc47e3e75e3151c6202b4e8a6302146973438254"
+    },
+    {
+      "refSource": "originalRecoveryLedger",
+      "name": "qa/workbench-delivery-w12-platform-probes",
+      "role": "validation-history-not-a-shipping-workflow",
+      "sha": "da500145eeb7c05d8906be599d4edb7462b99efd",
+      "tree": "b11b192bd062f95bda5fb22952830937960d1537",
+      "parentsInGitOrder": [
+        "a928b25fec3c32bae2b28f41d817ac585f369864"
+      ],
+      "ancestorOfMainAtCapture": false,
+      "oldWitnessName": "qa/workbench-delivery-w12-platform-probes",
+      "oldWitnessSha": "da500145eeb7c05d8906be599d4edb7462b99efd",
+      "verifiedThroughRemoteAtCapture": "da500145eeb7c05d8906be599d4edb7462b99efd"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "run": {
+    "conclusion": "failure",
+    "head_sha": "57d6babcc56192276667b6233fb82de70371b2ea",
+    "html_url": "https://github.com/NAMEWTA/huhu/actions/runs/51710685656",
+    "run_number": 465,
+    "status": "completed"
+  },
+  "artifacts": 0,
+  "jobs": [
+    {
+      "id": 159853874441,
+      "name": "Scoped A22 old-red, history UI and neighboring tests (not final acceptance)",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "number": 1,
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "number": 2,
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "number": 3,
+          "name": "Real resource admission before tool setup",
+          "conclusion": "failure"
+        },
+        {
+          "number": 4,
+          "name": "Run pnpm/action-setup@v4",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 5,
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 6,
+          "name": "Serial A22 exact UI red/green and four neighbor files",
+          "conclusion": "skipped"
+        },
+        {
+          "number": 7,
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "number": 14,
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "number": 15,
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 159853875744,
+      "name": "test-vendor",
+      "conclusion": "skipped",
+      "steps": []
+    },
+    {
+      "id": 159853876738,
+      "name": "verify",
+      "conclusion": "skipped",
+      "steps": []
+    }
+  ]
+}

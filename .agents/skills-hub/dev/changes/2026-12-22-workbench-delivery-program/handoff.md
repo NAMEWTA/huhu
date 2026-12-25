@@ -1,5 +1,36 @@
 # 工作台云端交接
 
+[中途提交/双父保全清单](evidence/branch-preservation-register/README.md) 是回收分支前的可复核基线，不是可删除名单。
+
+[Linux #476–477、原件和三十九票审计快照](evidence/linux-476-477/README.md)：10k A/B 五档均未达标；整合候选已有 6/7 个普通旅程通过，仍保留逐名缺口和一项真实图谱失败。没有最终 A24、主线或发行签收。
+
+新收据 [Linux #471、472、473、475](evidence/linux-471-475/README.md)：A15 旧版 0/24 实际目标字形，新版 24/24；B13 晨间 07:15 已更正但 1/6 图且两项真实旅程仍失败；#472 未起任何 job。分开看每个产品 SHA，不能替代 A24。
+
+Linux [#467–470 原始回执和各自边界](evidence/linux-467-470/README.md)：A12 有界重试已复核；A22 逐条清点不完整；B13 真实捕获与 DST 未过且早晨读数与原型不同；A14 结构 CSS 仍超标、真实入口尚无合格收据。没有最终 A24、主线或发行签收。
+
+Windows #456 和 Linux #463–465 的[正式原件与范围](evidence/windows-456-linux-463-465/README.md)：Windows 五套定向全过；A05 旧首败行未证；A15 禁用色即时恢复；A22 首次包装测试未开始。这些不是主线或发行验收。
+
+## 最新已归档证据 · Linux #455–462
+
+[原始收据、指标及哪些没有运行](evidence/linux-455-462/README.md)。#459 三端 CSS 仍超标；#462 仅确认 Linux 同一文件旧红/新绿。Windows #456、各开发分支和同 SHA A24 独立核对；main/发行未由这些验证推进。
+
+## 前一轮正式结果 · A12 与 A14
+
+[#452–454 原始收据与未达门槛](evidence/linux-452-454/README.md)。A14 定向测试和生产图通过，三款投影必要 CSS 仍为 195,785 至 197,230 字节，三项质量检查失败。A12 统计反例和限定功能验证通过，原 10k 同机各 255 次调用均成功，但五档热 p95 全超 25 ms。两票与整批均未签收。独立主线文档提交 `c2bc84803` 需在最终合并时保留；它不是本批交付。
+
+## 当前验证优先级 · 2026-12-25 接续
+
+- Windows [#449 完整正式回执与四个原生/单元用例表](evidence/windows-native-full-449/README.md)：2/2、23/24、181/182、33/35，0 skip。此前 9 MiB 两种中断和派发前真取消已通过；新首败为合成桌面 OAuth、IMAP 缓存用例、实际 IME 组合阶段两断言。OAuth 修复叶 [90f964658](https://github.com/NAMEWTA/huhu/commit/90f9646580546be46584c86c1213a41994038d20) 仍待同源复验。
+- A12 [#450 回执监督失败正式结果](evidence/linux-a12-witness-450/README.md)：旧反例未认证、A/B 未运行，不能计入性能或功能通过。先修监督回执，按原功能门槛复验。
+- A14 已保全独立产品叶 [fc768a97b](https://github.com/NAMEWTA/huhu/commit/fc768a97b8115a5ec7a77fc828f012cf2797a347)（唯一父 d7889f244，48 个文件、原有六个组件样式 100 条规则静态零遗漏）。[精确同源码非发行 CI](https://github.com/NAMEWTA/huhu/actions/runs/51706635728) 包装 408b5a085；以回执终态签各项，不能把静态审阅当作实际 CSS 预算或真实用户首可用通过。
+
+**当前有效范围（2026-12-25 09:56 UTC+8）**：恢复全部 39 票。完成本文两次开发/收尾主线推送及相应 CI 后，用户要求从正式 `main` 作一次 patch（+0.0.1）正式发行；再安全回收本批 worktree 及已经证明由 `main` 包含的其余分支，最终只留 `main`。未通过之前仍禁止发行，不部署、不预览；三份 Change 保留原目录。旧回执内“不发行”指原阶段或历史授权，不是新终点。以 [program](program.md)、[spec](spec.md) 和 [handoff](handoff.md) 最新条款为准。
+
+**当前接续，不是验收回执。**
+- A01 验证脚本修订已保存在 `fix/a01-note-asset-calibration-20261225`，两次独立提交 [049dff399](https://github.com/NAMEWTA/huhu/commit/049dff399f86a2bd9902aca71ac884f724f47ccf) 和 [f7ca63fd7](https://github.com/NAMEWTA/huhu/commit/f7ca63fd7fcd8fcba3fb8c2f4ab2da3f77df1551)；父为本接续线 f5aba29。修复测量入口、区分首可用和真实编辑保存；尚未在本批目标宿主跑通，不能替代 E1/E2 结果。
+- A12 小型正反例及功能诊断与原 10k 比较独立；另有后继工作叶 `fix/a12-watch-plain-wikilinks-20261225` [e6a22e1ae](https://github.com/NAMEWTA/huhu/commit/e6a22e1aef98075c0a8834c19fbc30e2d524cbb8)（单测 de5a34b3c → 产品；父 de2478550），不等于观察器最大阻塞达标。
+- [Windows #449](https://github.com/NAMEWTA/huhu/actions/runs/51704153455) 已终止为失败，产品 bdb38da11，CI 单父 8c35939be。安装、构建、Chromium 及两个原见证成功；完整 Mail、Mail 单元套件、完整 session 三阶段分别退出 1。四个其他作业跳过。详细数量与新首败只凭 GitHub [原件](https://github.com/NAMEWTA/huhu/actions/runs/51704153455/artifacts/17816472902) 解读（64,558 B，SHA-256 `b4eac60272dbad1441cdf318f9cdffa1103af8e4e05443b0369a8bb610b7ad4c`），不能以阶段退出码猜某个测试是否失败或另发同源重复跑。
+
 ## Mac 接续 · 开发分支和验证状态（非最终审核）
 
 | 作用 / 直接父 | 当前可恢复提交 | 验收范围 |
