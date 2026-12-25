@@ -269,7 +269,7 @@ export async function readGitHistory(
     const input = gitHistoryRequest.parse(request);
     if (input.kind !== "history") throw new Error("提交图谱读取参数无效。");
 
-    async function snapshot() {
+    const snapshot = async () => {
       const proof = await pageOwner.current();
       if (!proof.scope) throw changedHistory();
       const shallow = (await read(["rev-parse", "--is-shallow-repository"])).trim();
@@ -301,7 +301,7 @@ export async function readGitHistory(
         refs,
       ]);
       return { proof, head, branch, refs, shallow: shallow === "true", identity };
-    }
+    };
 
     const before = await snapshot();
     if (input.cursor && (before.shallow || !before.proof.canContinue)) throw changedHistory();
