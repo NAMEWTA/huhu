@@ -94,7 +94,7 @@ function validate() {
     fs.realpathSync.native(e.GITHUB_WORKSPACE) !== qa
   ) throw fail("exact hosted QA context unverified");
   checkQa();
-  parent(e.GITHUB_SHA,b);parent(report.externalOldEvidence.qa,b);requirePaths(b,report.externalOldEvidence.qa,approved);
+  const malformedWorkflow="b96b6f26e78c8aacef1bae83aaeca7a961aa2beb";parent(e.GITHUB_SHA,malformedWorkflow);parent(malformedWorkflow,b);requirePaths(malformedWorkflow,e.GITHUB_SHA,[".github/workflows/ci.yml",".github/scripts/workbench-platform-probes.mjs"]);parent(report.externalOldEvidence.qa,b);requirePaths(b,report.externalOldEvidence.qa,approved);
   parent(b,old);
   parent(old,fixed);
   parent(fixed,original);
