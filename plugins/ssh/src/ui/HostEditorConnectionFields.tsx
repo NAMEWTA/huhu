@@ -42,7 +42,11 @@ export type HostCreateDraft = {
  * permission/credential decisions and dialog lifecycle. These components own
  * only their original three fieldsets in the actual FormDialog slots. */
 export function HostEndpointFields({
-  disabled, nameControl, identity, draftPort, setIdentity,
+  disabled,
+  nameControl,
+  identity,
+  draftPort,
+  setIdentity,
 }: {
   disabled: boolean;
   nameControl: RefObject<HTMLInputElement | null>;
@@ -108,9 +112,26 @@ export function HostEndpointFields({
 }
 
 export function HostRouteFields({
-  disabled, fieldChanged, routeControl, directRadio, useJump, jump, routeDisabled,
-  hosts, editing, routeMap, route, draftId, routeError, testing, staleTest, testResult,
-  setUseJump, setJump, setRouteDisabled, setEditingHop,
+  disabled,
+  fieldChanged,
+  routeControl,
+  directRadio,
+  useJump,
+  jump,
+  routeDisabled,
+  hosts,
+  editing,
+  routeMap,
+  route,
+  draftId,
+  routeError,
+  testing,
+  staleTest,
+  testResult,
+  setUseJump,
+  setJump,
+  setRouteDisabled,
+  setEditingHop,
 }: {
   disabled: boolean;
   fieldChanged(): void;
@@ -263,8 +284,17 @@ export function HostRouteFields({
 }
 
 export function HostAdvancedFields({
-  disabled, fieldChanged, directory, groupId, setGroupId, createDraft, editing,
-  initialTagText, desktop, originalProxy, proxyProfiles,
+  disabled,
+  fieldChanged,
+  directory,
+  groupId,
+  setGroupId,
+  createDraft,
+  editing,
+  initialTagText,
+  desktop,
+  originalProxy,
+  proxyProfiles,
 }: {
   disabled: boolean;
   fieldChanged(): void;
@@ -310,8 +340,7 @@ export function HostAdvancedFields({
             <Select id={id} name="outboundProxy" defaultValue={createDraft?.fields.outboundProxy ?? originalProxy}>
               <option value="inherit">沿用 Vault 默认</option>
               <option value="direct">直接连接首段</option>
-              {editing?.outboundProxy?.mode === "profile" &&
-              !proxyProfiles.some(({ id }) => id === originalProxy) ? (
+              {editing?.outboundProxy?.mode === "profile" && !proxyProfiles.some(({ id }) => id === originalProxy) ? (
                 <option value={originalProxy}>原代理配置不可用</option>
               ) : null}
               {proxyProfiles.map((profile) => (

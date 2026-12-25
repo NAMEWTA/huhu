@@ -1,11 +1,4 @@
-import {
-  DialogPresence,
-  type DialogPresentation,
-  Button,
-  FormDialog,
-  IconButton,
-  Select,
-} from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Button, FormDialog, IconButton, Select } from "@huhu/ui";
 import { CapabilityError, host as desktopHost, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
@@ -29,9 +22,15 @@ import { hasSharedRouteImpact, RouteImpactDialog } from "./RouteImpactDialog.js"
 import { PassphraseHint } from "./UnlockCredentials.js";
 import type { LockState } from "../engine/vault-key.js";
 import { useDevicePreferences } from "./device-preferences.js";
-import { EditorField, HostEndpointFields, HostRouteFields, HostAdvancedFields, draftFields, type HostCreateDraft } from "./HostEditorConnectionFields.js";
+import {
+  EditorField,
+  HostEndpointFields,
+  HostRouteFields,
+  HostAdvancedFields,
+  draftFields,
+  type HostCreateDraft,
+} from "./HostEditorConnectionFields.js";
 export type { HostCreateDraft } from "./HostEditorConnectionFields.js";
-
 
 const initialTags = (host: Host | null) => host?.tags.join("，") ?? "";
 
@@ -740,8 +739,27 @@ export function HostEditorDialog({
   const aside = (
     <HostRouteFields
       disabled={busy || choosingFile}
-      {...{ fieldChanged, routeControl, directRadio, useJump, jump, routeDisabled, hosts, editing, routeMap, route,
-        draftId, routeError, testing, staleTest, testResult, setUseJump, setJump, setRouteDisabled, setEditingHop }}
+      {...{
+        fieldChanged,
+        routeControl,
+        directRadio,
+        useJump,
+        jump,
+        routeDisabled,
+        hosts,
+        editing,
+        routeMap,
+        route,
+        draftId,
+        routeError,
+        testing,
+        staleTest,
+        testResult,
+        setUseJump,
+        setJump,
+        setRouteDisabled,
+        setEditingHop,
+      }}
     />
   );
   const advanced = (

@@ -372,34 +372,53 @@ test("A23 SSH 主机编辑器的连接字段有独立的有界展示所有者", 
 test("主机连接字段在输入法、取消重开及保存错误后保持原焦点与完整普通配置", async () => {
   fake.data.set("ssh.hosts.list", [gateway]);
   fake.data.set("ssh.hosts.directory", {
-    version: "v1", sort: "manual", groups: [{ groupId: "lab", parentId: null, name: "合成分组" }],
-    hosts: [{ hostId: gateway.id, groupId: null, pinned: false, host: gateway.host, name: gateway.name,
-      port: gateway.port, user: gateway.user, tags: gateway.tags }],
+    version: "v1",
+    sort: "manual",
+    groups: [{ groupId: "lab", parentId: null, name: "合成分组" }],
+    hosts: [
+      {
+        hostId: gateway.id,
+        groupId: null,
+        pinned: false,
+        host: gateway.host,
+        name: gateway.name,
+        port: gateway.port,
+        user: gateway.user,
+        tags: gateway.tags,
+      },
+    ],
   });
   fake.call.mockResolvedValue({ hostId: "saved" });
   await act(() => root.render(<SshModule />));
   const trigger = () => container.querySelector<HTMLButtonElement>('[aria-label="新建主机"]')!;
   const dialog = () => container.querySelector<HTMLDialogElement>('dialog[open][data-testid="ssh-host-dialog"]')!;
   const input = (name: string) => dialog().querySelector<HTMLInputElement>(`[name="${name}"]`)!;
-  const radio = (label: string) => [...dialog().querySelectorAll("label")]
-    .find((node) => node.textContent?.trim() === label)?.querySelector<HTMLInputElement>('input[type="radio"]')!;
+  const radio = (label: string) =>
+    [...dialog().querySelectorAll("label")]
+      .find((node) => node.textContent?.trim() === label)
+      ?.querySelector<HTMLInputElement>('input[type="radio"]')!;
   const fieldSelect = (label: string) => {
     const id = [...dialog().querySelectorAll("label")].find((node) => node.textContent?.trim() === label)?.htmlFor;
     const select = [...dialog().querySelectorAll("select")].find((node) => node.id === id);
     expect(select).toBeDefined();
     return select!;
   };
-  const fill = (name: string, value: string) => act(() => {
-    const field = input(name);
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  const select = (field: HTMLSelectElement, value: string) => act(() => {
-    field.value = value;
-    field.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  const fill = (name: string, value: string) =>
+    act(() => {
+      const field = input(name);
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const select = (field: HTMLSelectElement, value: string) =>
+    act(() => {
+      field.value = value;
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    });
   const open = async () => {
-    await act(() => { trigger().focus(); trigger().click(); });
+    await act(() => {
+      trigger().focus();
+      trigger().click();
+    });
     expect(dialog()).not.toBeNull();
     expect(document.activeElement).toBe(input("name"));
   };
@@ -478,10 +497,23 @@ test("主机连接字段在输入法、取消重开及保存错误后保持原�
   expect(fieldSelect("分组").value).toBe("lab");
   expect(radio("经跳板").checked).toBe(true);
   expect(dialog().querySelector<HTMLSelectElement>('[data-testid="ssh-jump-picker"] select')?.value).toBe(gateway.id);
-  const configure = { expectedRevision: null, name: "合成主机", host: "ordinary.example.test", user: "tester", port: 2207,
-    tags: ["开发", "测试"], connectTimeoutSec: 12.5, keepaliveIntervalSec: 31, keepaliveCountMax: 3,
-    jumpHostIds: [gateway.id], routeDisabled: false, authKind: "agent", credentials: [] };
-  const save = () => act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="ssh-host-save"]')!.click());
+  const configure = {
+    expectedRevision: null,
+    name: "合成主机",
+    host: "ordinary.example.test",
+    user: "tester",
+    port: 2207,
+    tags: ["开发", "测试"],
+    connectTimeoutSec: 12.5,
+    keepaliveIntervalSec: 31,
+    keepaliveCountMax: 3,
+    jumpHostIds: [gateway.id],
+    routeDisabled: false,
+    authKind: "agent",
+    credentials: [],
+  };
+  const save = () =>
+    act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="ssh-host-save"]')!.click());
   fake.call.mockRejectedValueOnce(new Error("ordinary fixture rejected"));
   await save();
   const error = dialog().querySelector<HTMLElement>('.hu-field-error[role="alert"]');
@@ -495,8 +527,12 @@ test("主机连接字段在输入法、取消重开及保存错误后保持原�
   await vi.waitFor(() => expect(dialog()).toBeNull());
   expect(fake.call).toHaveBeenCalledTimes(3);
   expect(fake.call).toHaveBeenNthCalledWith(2, "ssh.hosts.configure", configure, { write: true });
-  expect(fake.call).toHaveBeenNthCalledWith(3, "ssh.hosts.organize", { expectedVersion: "v1",
-    operation: { type: "hosts.move", hostIds: ["saved"], groupId: "lab" } }, { write: true });
+  expect(fake.call).toHaveBeenNthCalledWith(
+    3,
+    "ssh.hosts.organize",
+    { expectedVersion: "v1", operation: { type: "hosts.move", hostIds: ["saved"], groupId: "lab" } },
+    { write: true },
+  );
   await open();
   expect(input("name").value).toBe("");
   expect(input("port").value).toBe("22");
