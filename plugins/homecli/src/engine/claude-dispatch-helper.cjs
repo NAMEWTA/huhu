@@ -20,9 +20,15 @@ const { createServer } = require("node:net");
 const path = require("node:path");
 const { isDeepStrictEqual } = require("node:util");
 
+/**
+ * @param {unknown} value
+ * @param {number} limit
+ * @returns {value is string}
+ */
 const validText = (value, limit) =>
   typeof value === "string" && value.length <= limit && /\S/.test(value) && value.isWellFormed();
 
+/** @param {string} file */
 function executableSha256(file) {
   const handle = openSync(file, "r");
   try {
@@ -36,8 +42,14 @@ function executableSha256(file) {
 }
 
 const digest = /^[0-9a-f]{64}$/;
+/**
+ * @param {unknown} id
+ * @returns {id is string}
+ */
 const validId = (id) => typeof id === "string" && /^[\w.:-]{1,256}$/.test(id);
+/** @param {unknown} values */
 const hash = (values) => createHash("sha256").update(JSON.stringify(values)).digest("hex");
+/** @param {string} file */
 const fileStamp = (file) => {
   const s = lstatSync(file, { bigint: true });
   if (!s.isFile() || realpathSync(file) !== file) throw Error("file changed");
@@ -68,10 +80,18 @@ function main(file) {
   const key = path.join(directory, "key");
   privatePath(key);
   const secret = readFileSync(key, "utf8");
+  /**
+   * @param {string} purpose
+   * @param {unknown} data
+   */
   const sign = (purpose, data) =>
     createHmac("sha256", Buffer.from(secret, "hex"))
       .update(JSON.stringify([purpose, data]))
       .digest("hex");
+  /**
+   * @param {unknown} actual
+   * @param {string} expected
+   */
   const authentic = (actual, expected) =>
     typeof actual === "string" &&
     digest.test(actual) &&
@@ -86,6 +106,10 @@ function main(file) {
   if (directory !== path.join(runs, hash([vaultId, machineId, attempt])) || !validId(threadId)) throw Error();
   write(path.join(directory, "helper-started"), String(process.pid));
   const artifact = (name) => path.join(directory, name + ".json");
+  /**
+   * @param {string} name
+   * @param {unknown} value
+   */
   const save = (name, value) => {
     const temp = path.join(directory, randomUUID() + ".tmp");
     write(temp, JSON.stringify({ data: value, mac: sign(name, value) }));
@@ -125,6 +149,7 @@ function main(file) {
       save("startup-refusal", { ...owner, reason: validId(reason) ? reason : "claude_protocol_failed" });
     } else save("closed", owner);
   }
+  /** @param {unknown} packet */
   const send = (packet) => {
     if (closing || !app.stdin.writable) throw Error("stream closed");
     app.stdin.write(JSON.stringify(packet) + "\n");
@@ -156,6 +181,7 @@ function main(file) {
       }
     });
   }
+  /** @param {import("./dispatch-helper-protocol.cjs").ExecutionBinding} execution */
   const executionFields = ({ vaultId, taskId, runId, attempt, dispatchId, sessionBinding: b }) => [
     vaultId,
     taskId,
@@ -170,6 +196,10 @@ function main(file) {
     b.provider,
     b.nativeSessionId,
   ];
+  /**
+   * @param {import("./dispatch-helper-protocol.cjs").ExecutionBinding} execution
+   * @param {string} name
+   */
   const runFile = (execution, name) => "run-" + hash(executionFields(execution)) + "-" + name;
 
   // The process owns one conversation. Never infer a second submission from missing output.
@@ -177,8 +207,10 @@ function main(file) {
   const seen = new Set();
   const seenRequests = new Set();
   const seenQuestions = new Set();
+  /** @param {import("./dispatch-helper-protocol.cjs").ExecutionBinding | null | undefined} execution */
   const sameExecution = (execution) =>
     turn && execution?.sessionBinding && hash(executionFields(execution)) === turn.scope;
+  /** @param {import("./dispatch-helper-protocol.cjs").SubmitCommand} command */
   function submit({ execution, input, resultMode }) {
     const b = execution?.sessionBinding;
     if (
@@ -329,6 +361,7 @@ function main(file) {
       : { behavior: "deny", message: "Huhu declined this operation.", toolUseID: toolId };
     send({ type: "control_response", response: { subtype: "success", request_id: requestId, response } });
   }
+  /** @param {string} file */
   function readStamp(file) {
     try {
       if (
@@ -417,6 +450,7 @@ function main(file) {
     save(file, { threadId, turnId: turn.id, receipt });
     turn.questions.set(nativeRequestId, { rpc, file, tool, nativeRequestId, requestId, prompt });
   }
+  /** @param {import("./dispatch-helper-protocol.cjs").AnswerCommand} command */
   function nativeAnswer({ execution, requestId, requestVersion, nativeRequestId, replyId, answer, operation }) {
     if (closing || !sameExecution(execution) || turn.stop) return "stale";
     const q = turn.questions.get(nativeRequestId);
@@ -445,6 +479,7 @@ function main(file) {
     reply(q.rpc, tool.id, deny ? undefined : updatedInput);
     return "unknown";
   }
+  /** @param {import("./dispatch-helper-protocol.cjs").StopCommand} command */
   function nativeStop({ execution, stopId, operation }) {
     if (closing || !sameExecution(execution)) return "stale";
     if (!turn.accepted) return "unknown";
@@ -462,6 +497,7 @@ function main(file) {
     });
     return "unknown";
   }
+  /** @param {import("node:net").Socket} socket */
   function authorize(socket) {
     sockets.add(socket);
     socket.once("close", () => sockets.delete(socket));
@@ -469,6 +505,7 @@ function main(file) {
     // Only the first frame is needed to authenticate the endpoint. The second frame binds the input to that nonce.
     socket.setTimeout(10_000, () => socket.destroy());
     socket.setEncoding("utf8");
+    /** @type {string | undefined} */
     let nonce;
     let buffer = "";
     let consumed = false;
@@ -553,6 +590,7 @@ function main(file) {
       executableSha256(command) !== plan.binarySha256
     )
       return stop("claude_configuration_changed");
+    /** @type {NodeJS.ProcessEnv} */
     const env = {
       HOME: home,
       USERPROFILE: home,

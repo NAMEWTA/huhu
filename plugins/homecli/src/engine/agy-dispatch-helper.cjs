@@ -19,9 +19,15 @@ const {
 const { createServer } = require("node:net");
 const path = require("node:path");
 
+/**
+ * @param {unknown} value
+ * @param {number} limit
+ * @returns {value is string}
+ */
 const validText = (value, limit) =>
   typeof value === "string" && value.length <= limit && /\S/.test(value) && value.isWellFormed();
 
+/** @param {string} file */
 function executableSha256(file) {
   const handle = openSync(file, "r");
   try {
@@ -38,23 +44,40 @@ function main(file) {
   const directory = path.dirname(file);
   const address = process.env.HC_TERMINAL_ID;
   const digest = /^[a-f0-9]{64}$/;
+  /**
+   * @param {unknown} value
+   * @returns {value is string}
+   */
   const validId = (value) => typeof value === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(value);
   const { secret, plan, attempt, vaultId, machineId, sessionId, coreId, mac } = JSON.parse(readFileSync(file, "utf8"));
   if (![address, attempt, vaultId, machineId, sessionId, coreId].every(validId) || !digest.test(secret))
     throw new Error("Invalid binding");
   const owner = { address, pid: process.pid, attempt };
+  /** @param {unknown} value */
   const hash = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
   const key = Buffer.from(secret, "hex");
+  /**
+   * @param {string} purpose
+   * @param {unknown} data
+   */
   const sign = (purpose, data) =>
     createHmac("sha256", key)
       .update(JSON.stringify([purpose, data]))
       .digest("hex");
+  /**
+   * @param {unknown} actual
+   * @param {string} expected
+   */
   const authentic = (actual, expected) =>
     typeof actual === "string" &&
     digest.test(actual) &&
     timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
   if (!authentic(mac, sign("launch", [vaultId, machineId, sessionId, coreId, attempt, plan])))
     throw new Error("Invalid launch");
+  /**
+   * @param {string} name
+   * @param {unknown} data
+   */
   const save = (name, data) => {
     const target = path.join(directory, name + ".json");
     const temp = target + ".tmp";
@@ -63,8 +86,10 @@ function main(file) {
   };
   writeFileSync(path.join(directory, "helper-started"), "", { flag: "wx", mode: 0o600, flush: true });
   const windows = process.platform === "win32";
+  /** @param {string} state */
   const log = (state) => process.stdout.write("HUHU AGY: " + state + "\n");
   function unchanged() {
+    /** @param {string} filePath */
     const stamp = (filePath) => {
       const s = lstatSync(filePath, { bigint: true });
       return (
@@ -103,6 +128,7 @@ function main(file) {
     return;
   }
   const { home } = plan;
+  /** @type {NodeJS.ProcessEnv} */
   const env = { HOME: home, ANTIGRAVITY_CLI_HOME: home, USERPROFILE: home, PATH: process.env.PATH };
   if (windows) {
     for (const name of ["SystemRoot", "WINDIR", "COMSPEC", "PATHEXT"]) env[name] = process.env[name];
@@ -185,7 +211,9 @@ function main(file) {
       log(reason);
     }
   }
+  /** @param {unknown} frame */
   const send = (frame) => app.stdin.write(JSON.stringify(frame) + "\n");
+  /** @param {import("./dispatch-helper-protocol.cjs").ExecutionBinding} execution */
   const executionFields = ({ vaultId, taskId, runId, attempt, dispatchId, sessionBinding: b }) => [
     vaultId,
     taskId,
@@ -200,9 +228,15 @@ function main(file) {
     b.provider,
     b.nativeSessionId,
   ];
+  /** @param {import("./dispatch-helper-protocol.cjs").ExecutionBinding | null | undefined} e */
   const sameExecution = (e) =>
     run && e?.sessionBinding && hash(executionFields(e)) === hash(executionFields(run.execution));
+  /**
+   * @param {import("./dispatch-helper-protocol.cjs").ExecutionBinding} e
+   * @param {string} name
+   */
   const runFile = (e, name) => "run-" + hash(executionFields(e)) + "-" + name;
+  /** @param {import("./dispatch-helper-protocol.cjs").SubmitCommand} command */
   function submit({ execution, input, resultMode }) {
     const b = execution?.sessionBinding;
     if (
@@ -280,6 +314,7 @@ function main(file) {
     run.question = { id, options, nativeRequestId, requestId };
     log("等待回答");
   }
+  /** @param {import("./dispatch-helper-protocol.cjs").AnswerCommand} command */
   function nativeAnswer({ execution, requestId, requestVersion, nativeRequestId, replyId, answer, operation }) {
     if (closing || !sameExecution(execution) || run.stop || !run.question) return "stale";
     const q = run.question;
@@ -305,6 +340,7 @@ function main(file) {
     q.replyId = replyId;
     return "unknown";
   }
+  /** @param {import("./dispatch-helper-protocol.cjs").StopCommand} command */
   function nativeStop({ execution, stopId, operation }) {
     if (closing || !sameExecution(execution)) return "stale";
     if (!run.accepted) return "unknown";
@@ -320,6 +356,7 @@ function main(file) {
     });
     return "unknown";
   }
+  /** @param {import("node:net").Socket} socket */
   function authorize(socket) {
     sockets.add(socket);
     socket.once("close", () => sockets.delete(socket));
@@ -327,6 +364,7 @@ function main(file) {
     // Only the first frame is needed to authenticate the endpoint. The second frame binds the input to that nonce.
     socket.setTimeout(10_000, () => socket.destroy());
     socket.setEncoding("utf8");
+    /** @type {string | undefined} */
     let nonce,
       received = false;
     let buffer = "";

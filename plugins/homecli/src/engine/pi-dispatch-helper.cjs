@@ -22,8 +22,17 @@ const { createInterface } = require("node:readline");
 
 const tool = "huhu_ask_user";
 const ready = "huhu-pi-choice-v1";
+/**
+ * @param {unknown} value
+ * @param {number} limit
+ * @returns {value is string}
+ */
 const validText = (value, limit) =>
   typeof value === "string" && value.length <= limit && /\S/.test(value) && value.isWellFormed();
+/**
+ * @param {unknown} question
+ * @param {unknown} options
+ */
 function validChoice(question, options) {
   return (
     validText(question, 8000) &&
@@ -72,6 +81,7 @@ module.exports = function registerChoice(pi) {
   });
 };
 
+/** @param {string} file */
 function executableSha256(file) {
   const handle = openSync(file, "r");
   try {
@@ -108,8 +118,14 @@ function main(file) {
   process.stdout.on("error", stop);
   const seenRequests = new Set();
   const answers = new Set();
+  /**
+   * @param {unknown} value
+   * @returns {value is string}
+   */
   const validId = (value) => typeof value === "string" && id.test(value);
+  /** @param {unknown} values */
   const hash = (values) => createHash("sha256").update(JSON.stringify(values)).digest("hex");
+  /** @param {import("./dispatch-helper-protocol.cjs").ExecutionBinding} execution */
   const executionFields = ({ vaultId, taskId, runId, attempt, dispatchId, sessionBinding: b }) => [
     vaultId,
     taskId,
@@ -124,17 +140,30 @@ function main(file) {
     b.provider,
     b.nativeSessionId,
   ];
+  /** @param {import("./dispatch-helper-protocol.cjs").ExecutionBinding | null | undefined} execution */
   const sameExecution = (execution) =>
     execution?.sessionBinding &&
     run?.execution &&
     JSON.stringify(executionFields(execution)) === JSON.stringify(executionFields(run?.execution));
+  /**
+   * @param {import("./dispatch-helper-protocol.cjs").ExecutionBinding} execution
+   * @param {string} name
+   */
   const runFile = (execution, name) => "run-" + hash(executionFields(execution)) + "-" + name;
 
   const key = Buffer.from(config.secret, "hex");
+  /**
+   * @param {string} purpose
+   * @param {unknown} data
+   */
   const sign = (purpose, data) =>
     createHmac("sha256", key)
       .update(JSON.stringify([purpose, data]))
       .digest("hex");
+  /**
+   * @param {unknown} actual
+   * @param {string} expected
+   */
   const authentic = (actual, expected) =>
     typeof actual === "string" &&
     digest.test(actual) &&
@@ -145,7 +174,12 @@ function main(file) {
     !digest.test(config.secret)
   )
     return;
+  /** @param {string} name */
   const exists = (name) => !!lstatSync(path.join(directory, name + ".json"), { throwIfNoEntry: false });
+  /**
+   * @param {string} name
+   * @param {unknown} data
+   */
   function save(name, data) {
     if (exists(name)) throw new Error("Duplicate control artifact");
     const target = path.join(directory, name + ".json");
@@ -156,6 +190,7 @@ function main(file) {
     });
     renameSync(target + ".tmp", target);
   }
+  /** @param {string} reason */
   function refuse(reason) {
     if (!listening && !closing) save("startup-refusal", { ...owner, reason });
     stop();
@@ -177,6 +212,7 @@ function main(file) {
     if (listening) save("closed", owner);
   }
 
+  /** @param {string} dir */
   function safeDirectory(dir) {
     const stat = lstatSync(dir);
     return (
@@ -233,6 +269,7 @@ function main(file) {
     return refuse("launch_configuration_changed");
   }
 
+  /** @type {NodeJS.ProcessEnv} */
   const env = {
     HOME: plan.home,
     USERPROFILE: plan.home,
@@ -273,6 +310,7 @@ function main(file) {
   process.once("SIGINT", stop);
   process.once("SIGHUP", stop);
   startup = setTimeout(disconnected, 20000);
+  /** @param {unknown} message */
   const send = (message) => app.stdin.write(JSON.stringify(message) + "\n");
 
   // Pi 1.10 associates IDs with commands only. Use one outstanding prompt, fence
@@ -326,6 +364,7 @@ function main(file) {
       return stop();
     run.started = true;
   }
+  /** @param {import("./dispatch-helper-protocol.cjs").SubmitCommand} command */
   function submit({ execution, input, resultMode }) {
     if (
       closing ||
@@ -446,6 +485,7 @@ function main(file) {
     save("report-" + receipt.receiptId, { threadId, turnId, rpcId, receipt });
     project("请在任务中回答\n" + title + "\n" + options.map((value, index) => index + 1 + ". " + value).join("\n"));
   }
+  /** @param {import("./dispatch-helper-protocol.cjs").AnswerCommand} command */
   function nativeAnswer({ execution, operation, requestId, requestVersion, nativeRequestId, replyId, answer }) {
     const fingerprint = hash([
       ...executionFields(execution),
@@ -497,6 +537,7 @@ function main(file) {
     run.question = undefined;
     run.call = undefined;
   }
+  /** @param {import("./dispatch-helper-protocol.cjs").StopCommand} command */
   function nativeStop({ execution, stopId, operation }) {
     if (closing || !sameExecution(execution)) return "stale";
     if (!run.turnId || run.settled) return "unknown";
@@ -544,6 +585,7 @@ function main(file) {
       getState("after");
     }
   }
+  /** @param {import("node:net").Socket} socket */
   function authorize(socket) {
     sockets.add(socket);
     socket.once("close", () => sockets.delete(socket));
@@ -551,6 +593,7 @@ function main(file) {
     // Only the first frame is needed to authenticate the endpoint. The second frame binds the input to that nonce.
     socket.setTimeout(10_000, () => socket.destroy());
     socket.setEncoding("utf8");
+    /** @type {string | undefined} */
     let nonce,
       used = false;
     let buffer = "";

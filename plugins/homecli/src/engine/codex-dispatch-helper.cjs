@@ -21,9 +21,15 @@ const { tmpdir } = require("node:os");
 const path = require("node:path");
 const { createInterface } = require("node:readline");
 
+/**
+ * @param {unknown} value
+ * @param {number} limit
+ * @returns {value is string}
+ */
 const validText = (value, limit) =>
   typeof value === "string" && value.length <= limit && /\S/.test(value) && value.isWellFormed();
 
+/** @param {string} file */
 function executableSha256(file) {
   const handle = openSync(file, "r");
   try {
@@ -84,6 +90,7 @@ function main(file) {
   const digest = /^[a-f0-9]{64}$/;
   const id = /^[A-Za-z0-9._-]{1,128}$/;
   if (!address || !id.test(address) || !digest.test(config.secret)) throw new Error("Invalid control");
+  /** @param {string} filePath */
   const stamp = (filePath) => {
     const stat = statSync(filePath, { bigint: true });
     return createHash("sha256")
@@ -93,20 +100,33 @@ function main(file) {
   // A recovered shell or a second process with the same argv cannot start another App Server.
   writeFileSync(path.join(directory, "helper-started"), "", { flag: "wx", flush: true });
   const key = Buffer.from(config.secret, "hex");
+  /**
+   * @param {string} purpose
+   * @param {unknown} data
+   */
   const sign = (purpose, data) =>
     createHmac("sha256", key)
       .update(JSON.stringify([purpose, data]))
       .digest("hex");
+  /**
+   * @param {unknown} actual
+   * @param {string} expected
+   */
   const authentic = (actual, expected) =>
     typeof actual === "string" &&
     digest.test(actual) &&
     timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
+  /**
+   * @param {string} name
+   * @param {unknown} data
+   */
   const save = (name, data) => {
     const target = path.join(directory, name + ".json");
     const temp = target + ".tmp";
     writeFileSync(temp, JSON.stringify({ data, mac: sign(name, data) }), { flag: "wx", flush: true });
     renameSync(temp, target);
   };
+  /** @param {string} reason */
   function refuse(reason) {
     save("startup-refusal", { attempt: config.attempt, address, pid: process.pid, reason });
     throw new Error(reason);
@@ -170,6 +190,7 @@ function main(file) {
     refuse("provider_binary_changed");
   }
 
+  /** @param {string} state */
   const log = (state) => process.stdout.write("HUHU Codex: " + state + "\n");
   const windows = process.platform === "win32";
   const systemKeys = new Set(
@@ -308,6 +329,7 @@ function main(file) {
   let closing = false;
   let submitted = false;
   let serial = 0;
+  /** @param {unknown} message */
   const send = (message) => app.stdin.write(JSON.stringify(message) + "\n");
   const request = (method, params, accept) => {
     const rpcId = ++serial;
@@ -339,8 +361,14 @@ function main(file) {
     log(state);
   }
 
+  /**
+   * @param {unknown} value
+   * @returns {value is string}
+   */
   const validId = (value) => typeof value === "string" && id.test(value);
+  /** @param {unknown} values */
   const hash = (values) => createHash("sha256").update(JSON.stringify(values)).digest("hex");
+  /** @param {import("./dispatch-helper-protocol.cjs").ExecutionBinding} execution */
   const executionFields = ({ vaultId, taskId, runId, attempt, dispatchId, sessionBinding: b }) => [
     vaultId,
     taskId,
@@ -355,10 +383,15 @@ function main(file) {
     b.provider,
     b.nativeSessionId,
   ];
+  /** @param {import("./dispatch-helper-protocol.cjs").ExecutionBinding | null | undefined} execution */
   const sameExecution = (execution) =>
     execution?.sessionBinding &&
     executionBinding &&
     JSON.stringify(executionFields(execution)) === JSON.stringify(executionFields(executionBinding));
+  /**
+   * @param {import("./dispatch-helper-protocol.cjs").ExecutionBinding} execution
+   * @param {string} name
+   */
   const runFile = (execution, name) => "run-" + hash(executionFields(execution)) + "-" + name;
 
   function report(source, payload) {
@@ -588,6 +621,7 @@ function main(file) {
     answer.accepted = true;
   }
 
+  /** @param {import("./dispatch-helper-protocol.cjs").AnswerCommand} data */
   function nativeAnswer(data) {
     const { execution, requestId, requestVersion, nativeRequestId, replyId, answer, operation } = data;
     if (!turnId || closing || completed.has(turnId) || stopRequest || !sameExecution(execution) || !currentQuestion)
@@ -621,6 +655,7 @@ function main(file) {
     return "unknown";
   }
 
+  /** @param {import("./dispatch-helper-protocol.cjs").StopCommand} command */
   function nativeStop({ execution, stopId, operation }) {
     if (closing || !sameExecution(execution)) return "stale";
     if (!turnId || completed.has(turnId)) return "unknown";
@@ -635,6 +670,7 @@ function main(file) {
     return "unknown";
   }
 
+  /** @param {import("./dispatch-helper-protocol.cjs").SubmitCommand} data */
   function submit(data) {
     const { execution, input, resultMode: requestedResultMode } = data ?? {};
     const binding = execution?.sessionBinding;
@@ -697,6 +733,7 @@ function main(file) {
     });
   }
 
+  /** @param {import("node:net").Socket} socket */
   function authorize(socket) {
     sockets.add(socket);
     socket.once("close", () => sockets.delete(socket));
@@ -704,6 +741,7 @@ function main(file) {
     // Only the first frame is needed to authenticate the endpoint. The second frame binds the input to that nonce.
     socket.setTimeout(10_000, () => socket.destroy());
     socket.setEncoding("utf8");
+    /** @type {string | undefined} */
     let nonce;
     let buffer = "";
     socket.on("data", (chunk) => {
@@ -954,6 +992,7 @@ async function openHistory(file) {
   const directory = path.dirname(file);
   const address = process.env.HC_TERMINAL_ID;
   const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+  /** @param {string} location */
   const stamp = (location) => {
     const stat = statSync(location, { bigint: true });
     if (!stat.isFile() || realpathSync(location) !== location) throw new Error("File changed");
@@ -985,6 +1024,7 @@ async function openHistory(file) {
   )
     throw new Error("Invalid history request");
   sourceUnchanged();
+  /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env, CODEX_HOME: config.profile };
   delete env.ELECTRON_RUN_AS_NODE;
   // Reject invalid TUI arguments before sending any fork request.
@@ -1033,6 +1073,7 @@ async function openHistory(file) {
     if (response.error || !response.result) request.reject(new Error("Codex rejected the history request"));
     else request.resolve(response.result);
   });
+  /** @param {unknown} message */
   const send = (message) => app.stdin.write(JSON.stringify(message) + "\n");
   const request = (method, params) =>
     new Promise((resolve, reject) => {
