@@ -389,6 +389,9 @@ export function builtinUiModules(
         RecentNotesHomeWidget: deferredUi("最近笔记", () =>
           import("@huhu/plugin-notes/ui-widget").then(({ RecentNotesHomeWidget }) => RecentNotesHomeWidget),
         ).component,
+        DisplayIgnoreSettings: deferredUi("知识库设置", () =>
+          import("@huhu/plugin-notes/ui-settings").then(({ DisplayIgnoreSettings }) => DisplayIgnoreSettings),
+        ).component,
       }),
     ),
     register(

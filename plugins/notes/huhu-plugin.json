@@ -11,7 +11,7 @@
   "activation": "vault-open",
   "contributes": {
     "modules": ["notes"],
-    "settingsPages": [],
+    "settingsPages": ["notes"],
     "homeWidgets": ["recent"],
     "commands": ["notes.new"],
     "capabilities": [

@@ -10,6 +10,7 @@
     "./manifest": "./huhu-plugin.json",
     "./ui-meta": "./src/ui/contributions.tsx",
     "./ui-widget": "./src/ui/widget-entry.ts",
+    "./ui-settings": "./src/ui/settings-entry.ts",
     "./ui-runtime": "./src/ui/runtime-entry.ts"
   },
   "scripts": {
