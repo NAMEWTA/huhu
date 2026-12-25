@@ -287,11 +287,11 @@ describe("SFTP 不可用与审计", () => {
     await expect(mgr.sftpList(source, "")).rejects.toMatchObject({ message: expect.stringContaining("SFTP") });
     const ok = await connected();
     await ok.mgr.sftpWrite(ok.source, "/home/test/secret.txt", "TOP-SECRET-CONTENT", false);
-    const log = ok.mgr.auditList(ok.h.id);
+    const log = await ok.mgr.auditList(ok.h.id);
     expect(
       log.some((a) => a.action === "sftp.write" && a.result === "ok" && a.detail === "/home/test/secret.txt"),
     ).toBe(true);
     expect(JSON.stringify(log)).not.toContain("TOP-SECRET-CONTENT");
-    expect(mgr.auditList(h.id).some((a) => a.action === "sftp.list" && a.result === "failed")).toBe(true);
+    expect((await mgr.auditList(h.id)).some((a) => a.action === "sftp.list" && a.result === "failed")).toBe(true);
   });
 });
