@@ -408,6 +408,81 @@ describe("同步", () => {
     });
   });
 
+  test("读取普通同步预览的文件内容时区分删除、二进制和超限，原暂存与远端引用不变", async () => {
+    const { a, remote } = await twoVaults();
+    const deleted = "deleted.md";
+    const binary = "binary.bin";
+    const oversized = "oversized.md";
+    put(a.root, deleted, "上次确认的正文\n");
+    await a.sync.run("sync");
+    rmSync(path.join(a.root, deleted));
+    put(a.root, binary, "ordinary\0binary");
+    put(a.root, oversized, "x".repeat(96 * 1024 + 1));
+    put(a.root, "staged.md", "用户另行暂存\n");
+    git(a.root, "add", "--", "staged.md");
+
+    const preview = await a.sync.preview();
+    expect(preview.push).toEqual(expect.arrayContaining([deleted, binary, oversized]));
+    const status = git(a.root, "status", "--porcelain=v1", "-uall");
+    const index = readFileSync(path.join(a.root, ".git", "index"));
+    const local = git(a.root, "show-ref");
+    const upstream = git(remote, "show-ref");
+    const signal = new AbortController().signal;
+    await expect(a.sync.previewFile(preview.comparison, "push", deleted, signal)).resolves.toEqual({
+      kind: "file",
+      before: { kind: "text", text: "上次确认的正文\n" },
+      after: { kind: "absent" },
+    });
+    await expect(a.sync.previewFile(preview.comparison, "push", binary, signal)).resolves.toEqual({
+      kind: "file",
+      before: { kind: "absent" },
+      after: { kind: "binary" },
+    });
+    await expect(a.sync.previewFile(preview.comparison, "push", oversized, signal)).resolves.toEqual({
+      kind: "file",
+      before: { kind: "absent" },
+      after: { kind: "truncated" },
+    });
+    expect(readFileSync(path.join(a.root, ".git", "index"))).toEqual(index);
+    expect(git(a.root, "status", "--porcelain=v1", "-uall")).toBe(status);
+    expect(git(a.root, "show-ref")).toBe(local);
+    expect(git(remote, "show-ref")).toBe(upstream);
+  });
+
+  test("同步预览的旧配置或另一设备的新远端版本均拒绝读取旧比较，不改变本地暂存与已观察引用", async () => {
+    const { a, b, remote } = await twoVaults();
+    const incoming = "shared-preview.md";
+    put(a.root, incoming, "共同正文\n");
+    await a.sync.run("sync");
+    await b.sync.run("pull");
+    const original = await a.sync.preview();
+    a.sync.update({ exclude: ["unrelated.md"] });
+    const signal = new AbortController().signal;
+    await expect(a.sync.previewFile(original.comparison, "push", incoming, signal)).rejects.toMatchObject({
+      code: "VERSION_CONFLICT",
+    });
+    const current = await a.sync.preview();
+    put(b.root, incoming, "另一设备的新正文\n");
+    await b.sync.run("sync");
+    const latest = await a.sync.preview();
+    expect(latest.comparison.local).toBe(current.comparison.local);
+    expect(latest.comparison.remote).not.toBe(current.comparison.remote);
+    expect(latest.pull).toContain(incoming);
+    const index = readFileSync(path.join(a.root, ".git", "index"));
+    const local = git(a.root, "show-ref");
+    const upstream = git(remote, "show-ref");
+    await expect(a.sync.previewFile(current.comparison, "pull", incoming, signal)).rejects.toMatchObject({
+      code: "VERSION_CONFLICT",
+    });
+    expect(readFileSync(path.join(a.root, ".git", "index"))).toEqual(index);
+    expect(git(a.root, "show-ref")).toBe(local);
+    expect(git(remote, "show-ref")).toBe(upstream);
+    await expect(a.sync.previewFile(latest.comparison, "pull", incoming, signal)).resolves.toMatchObject({
+      before: { kind: "text", text: "共同正文\n" },
+      after: { kind: "text", text: "另一设备的新正文\n" },
+    });
+  });
+
   test("待同步的受保护文件可查看预览状态，正文和排除文件仍不可读", async () => {
     const { a, b } = await twoVaults();
     const outgoing = ".agents/skills/local/SKILL.md";
