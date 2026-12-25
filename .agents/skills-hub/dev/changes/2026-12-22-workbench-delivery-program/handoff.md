@@ -587,3 +587,8 @@ A22 MCP 原读取重挂：已在独立开发整合 0727ca77 保全旧32/34、新
 - [B13 同产品 #582](evidence/ci-582/exact-ordinary-and-development-integration.json) 原完整 24＋4、零跳过或未处理；12 项报告生命周期正反控制与 8 个阶段通过。[#578 同产品完整 Electron 和 Web 及六张合成截图](evidence/ci-578/original-native-web-and-unit-receipt-boundary.json)不必重复。产品 fe0c94cc 以原双亲合入开发 80aa86eb，仅两个文件；不是最终主线或 A24。
 - [A12 #581](evidence/ci-581/original-search-watch-and-ordinary.json) 原 10000 条、五档、每侧 255 次实际观测完整。7d43c621 五档热 p95 为 0.839、25.152、160.668、721.442、1425.904 ms；仅 0% 低于 25 ms，B 的内层源锁错绑旧版，不能签正式配对。原 2000 文件全部有事件、索引完全一致、零漏零重，但一次心跳间隔 164.050 ms、超期 144.050 ms，两项严格 <50 均未满足。普通搜索 43 项全部通过；续期两项新断言通过，另有 2 个真实夹具 TypeError、原有分组名称资格未过及格式失败，留待独立修正。此处不把一次跨阶段测试当五次独立配对。
 - [范围稽核](evidence/scope-matrix-e179-05a0-r2/summary.md) 逐项核对三份 README 的 39 票、128 项原验收；其[固定证据矩阵](evidence/scope-matrix-e179-05a0-r2/ticket-matrix.json)冻结在 e17992fa／05a0eee5，另读 #581，早于 B13 开发整合。最终同一冻结提交为 0/39，不表示没有功能实现。
+
+## 2026-12-26 · 原严格类型边界和 Mail 源码资格有新实证
+
+- [A23 #583](evidence/ci-583/exact-homecli-project-and-workspace-boundary.json)：77 根文件的 HomeCLI 原严格引擎编译保留 4 GiB、TypeScript 5.9.3，在 13.027 秒零诊断退出，四 helper 的已见诊断 518→26→0。原整仓命令中 21 项补充项目全过、三条 vendor 声明命令完成；26 个工作区阶段仅九条开始、至少八条完成后，真实六条类型诊断令整仓失败，尚不能归属工作区及行号。这不是 49 项整仓通过。
+- [A04 #584](evidence/ci-584/exact-mail-ordinary-and-canonical-format-supply.json)：Linux 19 阶段中 18 通过；全部 199＋2 缓存＋10 独占夹具（211/211）无跳过和未处理，根和 Mail 三组类型、vendor 与 lint 通过。原格式仍有 9 处，独立锁定格式器按 13 份原始输入返回真正 9 份幂等候选，已仅在新隔离产品 e54d68d0 保存。原探针不含任何原生旅程，新产品的 AST、注释、生成代码及两宿各 26 项原生仍须实际验证。开发整合未因此改变，不是正式主线或发布。

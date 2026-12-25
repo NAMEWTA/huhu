@@ -1,0 +1,1997 @@
+{
+  "official": {
+    "officialRun": 51837225163,
+    "runNumber": 584,
+    "artifact": 17867609259,
+    "fixedHistoryPath": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261226-583-584/official-17867609259.zip",
+    "bytes": 134538,
+    "entries": 62,
+    "sha256": "e24c5f06ba82091bae1566c71c9cb11d001149ce77134d67ddefe4dd39a13732",
+    "QA": "54d2e35e3cf0727b49075c3c5ccc9be945a85c14",
+    "product": "417217ea36957391298168091a2be37808740374",
+    "tree": "c7eb858f86a5fdc3a5a3d5d48ce8fd2a9169ac24",
+    "archiveCommit": "421e2566b330a9493d42cfc264519ca023d7927d"
+  },
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51837225163",
+  "conclusion": "failure",
+  "stages": [
+    {
+      "name": "check-controller",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "observedAfter": null
+    },
+    {
+      "name": "check-runner",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "observedAfter": null
+    },
+    {
+      "name": "check-admission",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "observedAfter": null
+    },
+    {
+      "name": "controls",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "observedAfter": null
+    },
+    {
+      "name": "create-product",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "observedAfter": "417217ea36957391298168091a2be37808740374"
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "observedAfter": "417217ea36957391298168091a2be37808740374"
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "observedAfter": "417217ea36957391298168091a2be37808740374"
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      },
+      "observedAfter": "417217ea36957391298168091a2be37808740374"
+    },
+    {
+      "name": "vitest-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "observedAfter": "417217ea36957391298168091a2be37808740374"
+    },
+    {
+      "name": "format",
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "reason": "actual scoped quality command exited nonzero",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 1,
+        "drained": true
+      },
+      "observedAfter": "417217ea36957391298168091a2be37808740374"
+    },
+    {
+      "name": "format-proposals",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null,
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "observedAfter": "417217ea36957391298168091a2be37808740374"
+    },
+    {
+      "name": "lint",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null,
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      },
+      "observedAfter": "417217ea36957391298168091a2be37808740374"
+    },
+    {
+      "name": "vendor-types",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null,
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      },
+      "observedAfter": "417217ea36957391298168091a2be37808740374"
+    },
+    {
+      "name": "unit-mail-ordinary",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null,
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 99,
+        "drained": true
+      },
+      "observedAfter": "417217ea36957391298168091a2be37808740374"
+    },
+    {
+      "name": "unit-owned-fixture-controls",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null,
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      },
+      "observedAfter": "417217ea36957391298168091a2be37808740374"
+    },
+    {
+      "name": "types-mail",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null,
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      },
+      "observedAfter": "417217ea36957391298168091a2be37808740374"
+    },
+    {
+      "name": "types-mail-engine",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null,
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      },
+      "observedAfter": "417217ea36957391298168091a2be37808740374"
+    },
+    {
+      "name": "types-mail-ui",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null,
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      },
+      "observedAfter": "417217ea36957391298168091a2be37808740374"
+    },
+    {
+      "name": "types-root",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null,
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      },
+      "observedAfter": "417217ea36957391298168091a2be37808740374"
+    }
+  ],
+  "qualifiedOrdinary": {
+    "unit-mail-ordinary": {
+      "verdict": "passed",
+      "reason": null,
+      "counts": {
+        "registered": 201,
+        "passed": 201,
+        "skipped": 0,
+        "failed": 0,
+        "todo": 0
+      },
+      "files": {
+        "plugins/mail/test/account-dialog.test.tsx": {
+          "registered": 23,
+          "passed": 23,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/accounts-engine.test.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/accounts.test.ts": {
+          "registered": 22,
+          "passed": 22,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/ai-selection-engine.test.ts": {
+          "registered": 1,
+          "passed": 1,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/ai-settings-engine.test.ts": {
+          "registered": 1,
+          "passed": 1,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/automation-schedule.test.ts": {
+          "registered": 3,
+          "passed": 3,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/composer-attachments.test.tsx": {
+          "registered": 17,
+          "passed": 17,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/conversations-engine.test.ts": {
+          "registered": 7,
+          "passed": 7,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/draft-attachments-engine.test.ts": {
+          "registered": 8,
+          "passed": 8,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/drafts-engine.test.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/mail-day-window.test.tsx": {
+          "registered": 1,
+          "passed": 1,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/mail-module-architecture.test.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/message-cache-owners.test.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/messages-engine.test.ts": {
+          "registered": 5,
+          "passed": 5,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/motion-adoption.test.tsx": {
+          "registered": 7,
+          "passed": 7,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/oauth-catalog.test.ts": {
+          "registered": 1,
+          "passed": 1,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/oauth-engine.test.ts": {
+          "registered": 16,
+          "passed": 16,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/outbox-engine.test.ts": {
+          "registered": 21,
+          "passed": 21,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/pane-save.test.tsx": {
+          "registered": 29,
+          "passed": 29,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/remote-images.test.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/search-command.test.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/search-dialog.test.tsx": {
+          "registered": 7,
+          "passed": 7,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/storage-mail-process-crash.test.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/sync-engine.test.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/tool-exposure.test.ts": {
+          "registered": 5,
+          "passed": 5,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/tool-intents.test.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/web-draft-attachments.engine.test.ts": {
+          "registered": 7,
+          "passed": 7,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/web-oauth-callback.test.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "independentZeroUnhandled": true,
+      "expectedSkipped": 0,
+      "suiteDiagnostics": [],
+      "cases": [
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "0397eecf3624e704d46d1a4da835cad5d94531395c5624fcb052c7f7742f948f",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "ed44157671f28a0caf005bf51e47d66c341bb52fa0b7d66c62823771a78499c9",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "7b7372aa781e34fdc1b25a22ce6c866e7a1b1ff95adde50b0999685f3d0d8d3a",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "9ad1638e22abf0149c02c80e2e977be422e3f66a26f30785acb13e5527df7e23",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "7a5ce964a17f9a47910a81defcf2e2b181ac8be5f2e6641cb4f07bc09eb9af73",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "c5893d7499fbc5da7a7347a2a9dad86a142914f4855a967661468988327c9fa6",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "14a31848c86beac08604b08074fc0a4147386dadb52f80c5d4264ea01dd7fa88",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "be990e03ee3516b6408c1707d64fe72513874c7b48c07728aee270431f22a9d6",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "9c9e6a78052644a678537b12ac93f7e61b3f5f7955e98edeefacb1bf94945901",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "267c0fe9fc4e144bd1d718eef8850bdb2885ca7f2618254374f176c9ac568e43",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "ee4ce3eb2ec2306ae5ff4b83f1eaed47fae8a8f4889949ea566649f53005d384",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "d6e13715b04ae85b8a321eaa33096e3056f81842f506dacd65949aca9d509302",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "429eacf9e2dd0484f5fe286003bc8053880666a9708232e19ac0d5813244bd82",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "3814c149d879612a5f3b0a613bb2b7f9f9f55e57460e06d004610910849ee268",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "bd8aaf6deebbe5242b8669180b30cf7317001d75daa341b9dbb73fafeb60c1df",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "a003588940b6050740ef7bc3f167d12a3eb6e4f701cec63d7c88265be8a1cc61",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "c0432a5e05c9b24de54253bdf3219a7ad510dde4336eb85dd9a010098a2758a2",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "d7bd23d931ab6e491ea87230a0face491fbd131a447b42a411ecb2cb87da8932",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "9c0d41a019cbeb11a5dc82dde56316d3fcd1bd3e072086e8c00b8000fbc98fef",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "988ce1cac97f7819924c7f1053c9ca455e0eb03089d050c3651de0bd8c77d111",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "32a5392efb88ea23fc12dd2fc579ca14b8831ff812e938b56fe9e5c3ddff0f2f",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "53871089b6fa97d82532977fecd7b3880e56595beba166ed1e0d6b46e39b1966",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/account-dialog.test.tsx",
+          "titleId": "7659f796f9cd5f859320c7e6a30de59c6ded6c8d8f2700a536bb957a3b1809d4",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts-engine.test.ts",
+          "titleId": "5a6012f345168b89f064daf18bb8da7ef1dff823b9dfda20704dc55fd54697e6",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts-engine.test.ts",
+          "titleId": "370fce55f8e5a61f6e4139d0ae0aafdf116638fdd54afd230669b80c2b0ea1e0",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "e1b82a2c04299eaa7654ccfb5b847abea9da8d921bfb183297425b8887ff8276",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "ffec9cab6cd2fea25621578bd86bab0af2feb256a70be5a4366d4429ef4051bb",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "ad707902a2b81dfeea33084b7f9a90e4fdd74700147b4f8cf0dd3772df7f70c9",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "e66f6b97c3c85ec74cce0c0c85f79cad6682b224392d027bab5cbae8820eb12d",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "8f34f0fe0d53587fef7d12bd2e4c8a99953934fd861cfeee549aaffe94585693",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "ddea8b2407ca7556cbcf54a5966d175930acf07fa46f07a5c28cad11be8a2f58",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "8c3e4598db2a69be159aa27cf754daa69eb9a93274f8086206fd0722a8ae137d",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "5833730c6478c7d62125a7491c7492afd8dc5cef3929b709b4f6dad7803bf831",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "fcf6d79507d766f1f9ad1091dcbec3fee252cf7de1866be2e5131aedeb83e19b",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "3ed81735020f7ff4dd432e53425515cd1393c426456b24d3f0a4d4ce5d907236",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "dd9802ca1aee391c9ea61e9994f80a22f3455a4c82bbd665f653b37089c3da61",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "dc4f86a23f8ce7c1eccd4fbc071932d10e4dd0894a5062de3e410904ba64b693",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "88fb2fa86f7c43a01f50b8a2a16f98062519d9e765f51f632e2d0aca6eb699fe",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "5301d3cd3e92e76aa631305ef879a7d79e25d2e71d445c5dd54ec8ec42c4acaf",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "c65cdff84892a649c6ba2412dd651c8a28a0d1c68ae0a55f1eaafe9fffa6b774",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "b1a0a87206ca51d5eac9ce98bac9a140f744a1458e5ad2583effedafb54528b4",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "ce23b557053e480de32324a11cc3385616d86644e7d5c22afc11341a8a5e34f8",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "44f3d953d518719c2569a8a25ec72243aaa83c0c701b24bfcf24c3daf1cfbd9f",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "15cabdf09d1080c5a15ad670e279a0102aca819ea2eb2289d31acf6e67e79895",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "57bea201afecc05711dd8ed38032d89e5f3907780d800508a58158126d8c3bdb",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "f06af788e8ddeb4587dab6651a0b53a6e8b66e40617d2143a96b07f4b51d511e",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/accounts.test.ts",
+          "titleId": "91e095f92a64d08b50e837f42c8b79c857ef46e5f00f278c89f752e5cdf1219b",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/ai-selection-engine.test.ts",
+          "titleId": "f161cc90be805823ae9d75004053c2189151348af6e4771875b00f9ab28c5c48",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/ai-settings-engine.test.ts",
+          "titleId": "79c70d8b29ab6c4781e06a2602f5f26c4060a042ae69f5eaa1674e11ed7734fd",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/automation-schedule.test.ts",
+          "titleId": "c75acb9efdf023cc2d2d413868e984efa38a49f51b4dcf9b4f08b681bc647ca2",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/automation-schedule.test.ts",
+          "titleId": "2054163f345667d964ecb6efa4a7e153ed6ba3bb9087f6db25edef5173d5bb5a",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/automation-schedule.test.ts",
+          "titleId": "aee86b559c5ffe36a0b61c7773151fdf4f87bf206abb6a5d39645350b9852c93",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/composer-attachments.test.tsx",
+          "titleId": "49edade0ebceed2f139a8c4f8d99651312b85a6ec8509ada0f9afe631df9b2e4",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/composer-attachments.test.tsx",
+          "titleId": "0553bc4a384c47279b84b153518f71770a59c37f1ca2be1025e067e0f5f67b1f",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/composer-attachments.test.tsx",
+          "titleId": "4c76a95ba54b1e73278fb5bd0f56fadf22eadd44d01b66faee3913ea60cebf7f",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/composer-attachments.test.tsx",
+          "titleId": "dabcda09afb165865c51083d60ab5ea4ed891256c73123c5219b12bb1be7c122",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/composer-attachments.test.tsx",
+          "titleId": "7f113d2d912f413369cb4550018d186fc22b4df78d0a0b34c502fb00093303e3",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/composer-attachments.test.tsx",
+          "titleId": "3508a3427c38bb2df742d6b43ba39d2b7e1d5f1e3a7b1c7cf2c9186c81f1de73",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/composer-attachments.test.tsx",
+          "titleId": "08b3fafaeb2a2c002001fe9fdcda739e52e567d41e3d99e14b6524f702267d57",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/composer-attachments.test.tsx",
+          "titleId": "ebc0c90c04ecdaaeef40a062db48e61318858a1473069ce1efd4a47b8f33959c",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/composer-attachments.test.tsx",
+          "titleId": "4082ca56ae6abb201205f427f7d5469fad71e354060707da4cf5fc3c7b4f6182",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/composer-attachments.test.tsx",
+          "titleId": "00923c2f9ab85129218d7a958242226e505058b381340cdca7bdd2795d6613ac",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/composer-attachments.test.tsx",
+          "titleId": "c3c3f8751b4df8e725319151c94b89638d06619d6a6be35cb7fbc080e83d0899",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/composer-attachments.test.tsx",
+          "titleId": "d8d3d495adda08d7a77a5ac3498bdbead28cba9ddfdfc96eadb296e01c558cb4",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/composer-attachments.test.tsx",
+          "titleId": "d7c3e465ad386467140e8d118abfb2598f11561fe6f8e37f0f2c74583f364153",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/composer-attachments.test.tsx",
+          "titleId": "bc6ddf2ea02477b00f011ab27174c539fca4317dc3789c427e5d8fab4acba62b",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/composer-attachments.test.tsx",
+          "titleId": "0348f587a05a7bb305b76aa01007f9d737c50f69dc46151ce0781a180cf0891a",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/composer-attachments.test.tsx",
+          "titleId": "cc854c5fcb53856b498db2a50e5caf554cfaa2732123b1dde73fa412577c456f",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/composer-attachments.test.tsx",
+          "titleId": "1cef0ecc79be72290bfb9e7c2fd09c8f67da79f8c99b05f38b6ffebb0e83226f",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/conversations-engine.test.ts",
+          "titleId": "60d99e2e3209452eeb828a4b010bb0757ef45b7b41255c3ba8db3889ebe58c43",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/conversations-engine.test.ts",
+          "titleId": "a6b4db3b726a8db98dd9d88e23b34f38ebce0ac1b9456480f8ff5817bea85cf5",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/conversations-engine.test.ts",
+          "titleId": "b808ca772f1c8ac24a89ae9ca3ec0c9ce64930b0f0636102275fe8cac2082a2e",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/conversations-engine.test.ts",
+          "titleId": "89bf245d1fd942d4891765969ccf16d10b25c876bea1201171a9089fb1a30695",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/conversations-engine.test.ts",
+          "titleId": "a698c1d453c97ecef3b69f5e02fcffd68a1c4d559839d70a7b43da96bead94fc",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/conversations-engine.test.ts",
+          "titleId": "e0d14029f1dadc26076fa855b969726eb16618b3c3b8e03479938c22566bb336",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/conversations-engine.test.ts",
+          "titleId": "56363b3f6ac64c5c9634cab78c6219de7df8aeeebe1c42f1c7652181fe8d13be",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/draft-attachments-engine.test.ts",
+          "titleId": "bad4e1c027e94cc18901cc59bb2b543064a33e7e03f5336f5486268d101f1e61",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/draft-attachments-engine.test.ts",
+          "titleId": "8982b8f825d18f4cc1056c1c437bcb1e6f011add2765f6d84694c4fcdfcab6b5",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/draft-attachments-engine.test.ts",
+          "titleId": "fffb8635c02300b2e2a9a85f8a7d79214d3d3e635819c62e08bcb32fd3558753",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/draft-attachments-engine.test.ts",
+          "titleId": "e0f5d1dc51a9e6155c1cf63c0172862bd3c829039643503f9b6ba090a445dee0",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/draft-attachments-engine.test.ts",
+          "titleId": "0d282157396872c943604806bcca580d8c5ecfb344d099b773394d3c32af9119",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/draft-attachments-engine.test.ts",
+          "titleId": "c367f5586b74162526a27016cae901560f9d27b60440cd7e887c2824b7f69e04",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/draft-attachments-engine.test.ts",
+          "titleId": "20e11e59019296bc68478b417a60f312ca87ec893f0e353482d36befaa29b305",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/draft-attachments-engine.test.ts",
+          "titleId": "bbc47ee4b09e775d30aab64683af435ae358f7a49b69299635cbbc51e9612e54",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/drafts-engine.test.ts",
+          "titleId": "8ffeb9addbeb9b0a8150df8a082ebf92700a28ca2c5882b00e93ea92034f5420",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/drafts-engine.test.ts",
+          "titleId": "1ade30bf17d9fe562afaf59bb8cc16a5ff3924a146dbe7820ac6880bb5ea5070",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/mail-day-window.test.tsx",
+          "titleId": "6696a34f9f8a4d72fcabd49b5943f41773acd722ce30d0edae9a9d77e26f62ed",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/mail-module-architecture.test.ts",
+          "titleId": "e61c4086873b3c15fc2cab34fe344c10751db2b41c313790e328f052c98ddbfa",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/mail-module-architecture.test.ts",
+          "titleId": "2b041ae6d47e99314516bbe0456ba28668ec1241695e83037df28254f28c5ac2",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/message-cache-owners.test.ts",
+          "titleId": "516e0fdd3b13f5134738842c1bea35520d34db1d956923c5bb7f657036ff01b3",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/message-cache-owners.test.ts",
+          "titleId": "cb03644ae3d53bda518e59997e76212a1a19026b6dfbdb7360bf2e5c58c643ae",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/messages-engine.test.ts",
+          "titleId": "dbfca79999cbdbc8d161b269833144090321ea10ceb18f80a0f159b2ab86f1cd",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/messages-engine.test.ts",
+          "titleId": "1e7a8dbcb6f48e6b4c368bd0ff97d91ec2ecc1f8f1d02faa68fa0cbe752e1a8c",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/messages-engine.test.ts",
+          "titleId": "2402bf40071e816eaa5d780a4d69d3a905006a3b43cbda13658cd11db4c29c1a",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/messages-engine.test.ts",
+          "titleId": "88fcd625393c4ba1ac71f280f0003051c0dd06a72f2bab7995a846bcee25b958",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/messages-engine.test.ts",
+          "titleId": "1ba1467cb7671c80d8af0423f7a2a1c03c783a5ccaf608fae6631ef392d09c8d",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/motion-adoption.test.tsx",
+          "titleId": "27d065b064b3343c5a2c2e4dba79e23eb2fa6a49980ffb42aeb3bbe849af7ef0",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/motion-adoption.test.tsx",
+          "titleId": "8d613ace97b09bca8726bf1327fd258ff35b78d0813fba73f86809921024cca9",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/motion-adoption.test.tsx",
+          "titleId": "af991c88f9f863d696e8c487cd37f8e61bd088e3b3fed3e3fc544b271e60e194",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/motion-adoption.test.tsx",
+          "titleId": "f7d418d8e4afef722b9b659b1aeb6c60ac85972f2fad1f1da1c179f6644132f9",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/motion-adoption.test.tsx",
+          "titleId": "a69210e1a39876699336bcb9d906dc1d05627ccf9292bc0942de480718960400",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/motion-adoption.test.tsx",
+          "titleId": "4ea2a26eacf76534dd096f40b922176e56276d899accd60da93b62ec62f6ac4a",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/motion-adoption.test.tsx",
+          "titleId": "3ece047bf5d94f24c2d8af187c0b65bcc19805a35420a8d5927f8e11ba5fbf7e",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/oauth-catalog.test.ts",
+          "titleId": "55dec0a260f225a6f88c34fa0fb7038ab8f4ccfdd79389e08ea2dd4c13973c46",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/oauth-engine.test.ts",
+          "titleId": "770f3ab1c7befd90813f8a979a7d42abf9afca65ea8dd311335b4052d0004082",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/oauth-engine.test.ts",
+          "titleId": "3ed73320b732937354f847c21ea41bf3c07df3fa4832cb81129ff8784e6f5aa2",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/oauth-engine.test.ts",
+          "titleId": "79ccaec2b8fd0a441e8c29a705c4e73db4e00ed20c9a1934a144df5d84f73160",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/oauth-engine.test.ts",
+          "titleId": "7fc32ef056f49ef591d0a7768d79161fb945feafc4009e56c74a1f830111160a",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/oauth-engine.test.ts",
+          "titleId": "0c18ef1991456c583839a11b6ff120251404e93ec93da54e4004b37fa4a86617",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/oauth-engine.test.ts",
+          "titleId": "60fd99f1706445f44d13c1c1fa4e53475cd461a6d14ab628ccaffecd53d4bdb9",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/oauth-engine.test.ts",
+          "titleId": "4786c138dc105765c7de05274dca809a43e08f43b1bd475d64c7cb7bda457df8",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/oauth-engine.test.ts",
+          "titleId": "d22faa3166d07ffaa478cb096a4e8491d3262cf7cd24250355cca8cc65c95577",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/oauth-engine.test.ts",
+          "titleId": "a599215b518dc74639e0901cd135d74b11459e4483c8a2b86d63118d1545c3f3",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/oauth-engine.test.ts",
+          "titleId": "032ce0edfd9a18c1904a0204812a5dda8639829fcd1c4e41eb32bae4e0f72d92",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/oauth-engine.test.ts",
+          "titleId": "dd01f51989252c42a7a602d2887e01271d994617ed4ea68cb7dd97e614c9ace9",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/oauth-engine.test.ts",
+          "titleId": "0c2cd54460b61ca8b7fc4936a7e9fc8a34534681923524d0eca30debac6c8e86",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/oauth-engine.test.ts",
+          "titleId": "e49585bcd856af21ff52d7ffa1584df6067ce5fcf9d00b835c87e3d7a294de1b",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/oauth-engine.test.ts",
+          "titleId": "ea21dea35dc2672e4eb9c3185c78e7e3268ebe402d383a7d96d0d0c41d24bc3d",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/oauth-engine.test.ts",
+          "titleId": "53249c503832bb617c59052b9a6ca02e62fed6293763b113332f138c050b0399",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/oauth-engine.test.ts",
+          "titleId": "17a61c218450484b0bb58a4e68b435e95f1cb55416423c31d8c34b95b2eaaf08",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "9234fee82cad1ab7c2cc2e4f20e5afdd6a2656b493c2e98ae199eca202760666",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "304a1fe7869164cbc0b9ec43ec202b9d3c787b4e124147f391628b211fbe5b4a",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "5839e4fa4bac35e959d1e9e5d43730b88f12940aefd75272692f56bf904f9498",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "12dbf2e17408d36e5a58723bdc3ca5049f0f4351819a012eccc7aa56552c6628",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "d40913cf550b612dca2ba0b3e6464224032d5f31fc0c25a0f730138eee5ab73e",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "f3f603fe6d773c7b35cb66d50652d7d49b77b3aa1f255271af28e4a4be35b0ad",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "56a69431b8a74dc5d77343956fca64b60a0f2f8976f540281d323fc9779d69fd",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "c813fee3ddfb275851188e615a99b1122340aa870d15b47b8279f51d4c302bbd",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "1a8e96891f060f1ce542010e40c8ae01fffe751133fb8e21c368e63aef3dccce",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "b16d07ec04c84bf26c0320f6400b67d2b5b3e000b48fb5e8627fb9a2f0ad2753",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "ce144eb4e42f2cc2818584d2237c670be3d5383bfda2b2f37060f0e642300b41",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "1bf3083595c1e2d7342a1cd4dc7ce3cbab2b9a2401e5f20df263e051c2349d36",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "7a26b4c0e788d18a76c1b6b45c54dd742fc3a7a98cc88cbd1288e041ca78f72b",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "8f026a5c06f18847f4e4100de0b78793251137584001942a7d64a81bc8c1a93d",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "98689dddaae74da3a6c0af77f264ae06601c29b2379080681927a99d57ecc6ec",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "9a208b920673f54dd7819c4c18d0b37dc29222a366efe46f38913e30f8d9bda8",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "a14754d5049b4a83718ba1b26dcc249b581ff27940d913838e7dd60ab8bf0ae7",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "1586eb94ad61d9875b4c0d208893b1fdb97ae3edbcf5ee5f815f0ccaef25b6ad",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "51cd05713b83ab5deac99e5c3439659bba39fa38e474b94485fe3356166b12ca",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "9c3e7fb2064dc35e77693fa17373d936aa5ad0d3cd38a6268532eacf26c90a3a",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/outbox-engine.test.ts",
+          "titleId": "f4f5c7dbeb9c9948a4d6e64cda16dcfad746fa6de50e45a0c2ac044d7bf6d218",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "f2971bfb17b923ae956b0b5a2200617a1dea98cabd672bb1a71214f9bfd469db",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "09c83c9f4b6a715007200659267a774fb8a461f313b2b033d7d6b17593df5f41",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "dd57ec7c4f225cd338d1075395728c1508af554b7dba26466be48768d18b443f",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "ceacaa79b8b74531e910dad6c8bab0ca6cdcbd5dc72841d6eb824338ed855e8a",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "966991095e068726f6512b0bbd30f766f896c954cde4730968855d604422d944",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "522b5d8ba5133773837c07efb819519342098b0d71df02a1bf512c0c4247ec9f",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "95b5d9944c4cf3a26b2f8e06dfd87e6eb227d5042126dfd984c0da46b0b5aa8e",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "0be4a802f11f94eeaff73dd519f0da1f057aa918c93dc6b8a1e2122ad7a65c25",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "96c5ce77ee43cb28e77d667d76625a28d239a90cd4138a98f6071e07f1a9009a",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "8bed15c2e64ae8b6790e932e1817265a011b41c0c6c11222927ea15eb92e6c5b",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "a4574d6079a84010f0ecdfd7adb31a8930ed2d4dab4adf378a487078e4dba975",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "36a2757054ec43a7ba80f1737da64ee855bc1a37b88666d36c15d2e9c6cabc5c",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "a11e146e169ade7776c3c34bcbb59efdee13613b4e29b0a089a815446dfdb881",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "a2466ac10bde6fc9f62ab973a1070224ddf60affc788ee6da7411b1ed6552fe7",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "f3a0e598c7a58bad1d2a6d7193e5023a1bc0a03c61509a7d37e78d9c373a3680",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "df774e1e62ea4f174176eb626c8251d6060ee91eb035cc9ea64bc32de0e12a98",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "921b9707b7b07301f75537c7028cb4121708decb8a291645f8065437b25416c6",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "236e13f23d12b5a477ebf432c65a89701aab2e6e54621e88c8eab5cd0cc33fe9",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "b0b7e66697b9b4fc5f14128d45da5973bc67bd820f8a63f5f686c66691ce817c",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "a9cc50b6b16bda56d87addfadf871df7c2ccde2624e7249ba620fbe95379319e",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "b4f3cbdf34cdde6345c54802543e515755c37dd35b49bb895251dfe070c02778",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "a220262c13d9b3e7556a1e0d90452724da7a368ec59a53c5b07a8c8681f26ffc",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "a902be06b1f7a1056c904c85415bfc33ad3240558dd298b4eb208729bd4dc90f",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "d5ff009a274c046e86de8d0b226beb36f95529d3df39492ac622064ec570bd74",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "7ddb23200afc42dcc51e7aac7d73511048c346f37e06ddeb2acc9e9dae60c74f",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "ddc7f9e92b2cc0bd6a9596602c555636a7e12ee83373c51036b761259a1d6182",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "3a7162a7c1a35a559a7c656ec9abfb3c9c54947a10e4fc313327472fc1312e41",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "ff66a9b1a1d6d40f3090507076396ad09000b39ace77c6b902c4b40bb9a598ce",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/pane-save.test.tsx",
+          "titleId": "d9da19eba2ecb8453b1ef8557ada609ff8e8e1d8eee3c5b1ad68a9b69c24a7c7",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/remote-images.test.ts",
+          "titleId": "91625ed51cbc54bd2052e5d4429b6e58bcf2f9a7cc40284494f6d91a66efd7af",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/remote-images.test.ts",
+          "titleId": "2c5bb399d35417483d95ea6b0cf2c6b85f2422e896c212e7b99d0442c073ce7d",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/search-command.test.ts",
+          "titleId": "940a6ffe8655a9e2d2ed3a341d3a212f49872b2e47b1f698f1752f8a4bc081e7",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/search-command.test.ts",
+          "titleId": "ce9f79195bf0f049128026393d6c094d6c93a5a1bb2c78f5d18b67cd5e646d42",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/search-dialog.test.tsx",
+          "titleId": "ba8315659b9038a2cac9b7637a5e615351d4bb7e5755e803745fdaefedd6937a",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/search-dialog.test.tsx",
+          "titleId": "22db692b7e4088b82763457870400ce0076a1dcb3eeeaf45ee97ef396dcc0b59",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/search-dialog.test.tsx",
+          "titleId": "378ad59d9c64ac63e16908c080cbf4bcf2e9944dad5b25d1bc233babd52cf111",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/search-dialog.test.tsx",
+          "titleId": "59d403dc67adb48f929c29a1fa6f3deb260c8bcee46f48ab83ac9784fdfbc2d5",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/search-dialog.test.tsx",
+          "titleId": "3eb5c2d58508ce39c3385284def4bbd1ffb0a3c59a2d1007ae9d1ea8628843ee",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/search-dialog.test.tsx",
+          "titleId": "a0bf8ceec0d50f2d75e9d92bb7a1be24ef7c47fc7a04b988ca9ee39222bc30c3",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/search-dialog.test.tsx",
+          "titleId": "cc2fba5fb7f5d66ee99ecc6601a3d31d7650bc5958d55ecbf1d8fc6288483cac",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/storage-mail-process-crash.test.ts",
+          "titleId": "aab9f6db331355e534887e4a5c2b3f192ac4cb25cb70a1324e0d5ce7ec9baf76",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/storage-mail-process-crash.test.ts",
+          "titleId": "81d0b0f1327813974ee59522c8eebd088fc3e99f303943e578712cff80cc722d",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/sync-engine.test.ts",
+          "titleId": "dd09a2fd520d7dd002caaf64e40abf56d93158c5582066fbbafee87fa9235b51",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/sync-engine.test.ts",
+          "titleId": "099ae0cb1da99c1c11b7973d51ca5a3bd674334a2271fc53e66e8c48129bd5f8",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/tool-exposure.test.ts",
+          "titleId": "6aac6d114b3c857b5f1ab1489ba9c1c83025ab03ce7496a96aee33ea3c8e4a06",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/tool-exposure.test.ts",
+          "titleId": "24d9b16ffad13a31a16bb5c9228212356e9dcc935c23345b8aebc57637368924",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/tool-exposure.test.ts",
+          "titleId": "7a21aac4955161c38a8f7f2562f72cef1bc090f445e4318b5996e6234ac388d4",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/tool-exposure.test.ts",
+          "titleId": "33c28c1e581750965951d28f53d3d67c3d18395c261a8eb8fe97a9490af2c1a5",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/tool-exposure.test.ts",
+          "titleId": "482f9b1aa943b4c2f8e11899d1c9843c735c684451fe56a72d27b3ec46ef2961",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/tool-intents.test.ts",
+          "titleId": "8ead8ef0edbc1ec1969c59988086c1cddbdec94677bc317f27a14ea764c56d0c",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/tool-intents.test.ts",
+          "titleId": "27d8c5f9626afd37f5b621fce4f096ee92bf95cff3b2bac46a84d0302729d332",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/web-draft-attachments.engine.test.ts",
+          "titleId": "7738287e2b3db1c23bf12615dd8ea60bc56831b619031b68d7953c998fc43a1c",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/web-draft-attachments.engine.test.ts",
+          "titleId": "fe7bbbf29e60c7a52be6ba14d20a947b8db8a857cb9e488573999329a27f1e77",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/web-draft-attachments.engine.test.ts",
+          "titleId": "3e9241cbc9d9136ac441950a2b0e19f7ff31525ab9d2c0d174b9d8d1460433af",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/web-draft-attachments.engine.test.ts",
+          "titleId": "577647a05631fc792e78e3518743b8cfffc59f65931621097f06bc31a76ef381",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/web-draft-attachments.engine.test.ts",
+          "titleId": "e62965e0aefe5af1864222ad618665ec3a3b117720f0d43b0e9c175eda046cba",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/web-draft-attachments.engine.test.ts",
+          "titleId": "1c8a0888981f714d7fb53c18359459344e8035363253c597eeaa85dc334abef4",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/web-draft-attachments.engine.test.ts",
+          "titleId": "3a12f2ba8529cfc9b0ffd6517608a0d869604cc7a5a54c05450008f805ba9f5a",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/web-oauth-callback.test.ts",
+          "titleId": "14dd2f64b2614bdf7896de51b1808a972699710dd7d823ce5065f6941bc6317a",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/web-oauth-callback.test.ts",
+          "titleId": "61e2a24e18baa5fb62041b118da0c3f2f0e595b26ba7b3ed84fa9f472dd5f458",
+          "status": "passed"
+        }
+      ],
+      "caseMultisetSha256": "0ebfd010b54dac5521c1ab01ce0728efdacb6e5031169dbd2377b08c5183aeb7",
+      "product": "417217ea36957391298168091a2be37808740374",
+      "platform": "linux",
+      "stage": "unit-mail-ordinary",
+      "officialReportSha256": "68ce3e5028beda90848ad75b3df519cb089a222ff4e12be9386bdde534ea5983",
+      "collectionSha256": "8a8bd79d610ec08d9cd9b0f63cdcf5c4c5fa8d6eb58ae36431f65c326504dde0",
+      "independentSha256": "b919222011f2230e69e8b0e74a81ee58f30104f6ddaaaafaf36ddf3834058c35",
+      "nativeBuild": null
+    },
+    "unit-owned-fixture-controls": {
+      "verdict": "passed",
+      "reason": null,
+      "counts": {
+        "registered": 10,
+        "passed": 10,
+        "skipped": 0,
+        "failed": 0,
+        "todo": 0
+      },
+      "files": {
+        "plugins/mail/test/mail-native-launch-ownership.test.ts": {
+          "registered": 1,
+          "passed": 1,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/mail/test/restartable-lifecycle.test.ts": {
+          "registered": 9,
+          "passed": 9,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "independentZeroUnhandled": true,
+      "expectedSkipped": 0,
+      "suiteDiagnostics": [],
+      "cases": [
+        {
+          "file": "plugins/mail/test/mail-native-launch-ownership.test.ts",
+          "titleId": "5184bf6ae63ee4bc28b61700081f26c53f7bcf50cb5dada68e6c7f1735ad18a6",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/restartable-lifecycle.test.ts",
+          "titleId": "dfe900cc22d69374e5ad2ca33f2737fb3666a58538c72b9af31c45c86cafebd0",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/restartable-lifecycle.test.ts",
+          "titleId": "1594b33cbb996602608a84571cef91ab2b76f013a0aa9121ee23c3e4dbbdd5e2",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/restartable-lifecycle.test.ts",
+          "titleId": "1b2ee8136f4206d089d72dffe639ff3778752b958be52daab422ea938ed3b256",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/restartable-lifecycle.test.ts",
+          "titleId": "6955753d2db534fdcd2246b62d70b50b2455f687ea0bff9bd81f7f7245b9c5b1",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/restartable-lifecycle.test.ts",
+          "titleId": "e6660e7b57f1008bee3d6699e72ad8a92e60e1e842c720d362927f222f05d0cd",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/restartable-lifecycle.test.ts",
+          "titleId": "b6c9ea16a6498fb01376da763833d874fcb225377748cfd91b0ccac3ba2260a4",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/restartable-lifecycle.test.ts",
+          "titleId": "8747b62ec3bea33c76c7cd77331c6c8fbaf04c44fd56ffce6bd7192388590335",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/restartable-lifecycle.test.ts",
+          "titleId": "34c4b5805b70c2c9fc96e560b0ad5741e097199dd35fea64a8616117d9e851ec",
+          "status": "passed"
+        },
+        {
+          "file": "plugins/mail/test/restartable-lifecycle.test.ts",
+          "titleId": "7ac41e7c399e638a50244a0dadb48ace95bc52438ece7ec42f373f0e1d306240",
+          "status": "passed"
+        }
+      ],
+      "caseMultisetSha256": "531ad7609ba6d0a5d0fc74399d20a358454f1de9a11d450ec0694e38542a5157",
+      "product": "417217ea36957391298168091a2be37808740374",
+      "platform": "linux",
+      "stage": "unit-owned-fixture-controls",
+      "officialReportSha256": "2fa3afbbc4b2e3e8d19e08bb8e895c01fba88fa342590d7333d3c0b684eb4db7",
+      "collectionSha256": "0650d3d3d0c35392fb0a44b5f2cefdfbaa3a277204a2252e5bd4c9e3025b3a56",
+      "independentSha256": "29759b616263ac21e11c63fc606688208b94df488b013b719614348e7d4fb83c",
+      "nativeBuild": null
+    }
+  },
+  "preAdoptionQuality": {
+    "format": {
+      "exitCode": 1,
+      "logSha256": "4f0829ec6d5bc411a6f32089787491414916cbea0aa92b4dda5ccc886cc1a96c",
+      "logBytes": 824,
+      "diagnostics": [
+        {
+          "file": "plugins/mail/src/engine/message-cache-mutations.ts",
+          "kind": "format"
+        },
+        {
+          "file": "plugins/mail/src/engine/message-cache-readers.ts",
+          "kind": "format"
+        },
+        {
+          "file": "plugins/mail/src/engine/message-cache-store.ts",
+          "kind": "format"
+        },
+        {
+          "file": "plugins/mail/src/engine/message-cache.ts",
+          "kind": "format"
+        },
+        {
+          "file": "plugins/mail/test/message-cache-owners.test.ts",
+          "kind": "format"
+        },
+        {
+          "file": "plugins/mail/test/restartable-lifecycle.test.ts",
+          "kind": "format"
+        },
+        {
+          "file": "tests/e2e/helpers/launch.ts",
+          "kind": "format"
+        },
+        {
+          "file": "tests/e2e/helpers/owned-restartable-fixture.ts",
+          "kind": "format"
+        },
+        {
+          "file": "tests/e2e/workflows/mail-owned-fixtures.spec.ts",
+          "kind": "format"
+        }
+      ],
+      "truncated": false
+    },
+    "format-proposals": {
+      "exitCode": 0,
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logBytes": 0,
+      "diagnostics": [],
+      "truncated": false,
+      "proposalIndexPresent": true,
+      "formatGateIndependent": true,
+      "proposal": {
+        "indexSha256": "d331bcb509a11df254828cb7e212932434a1b4b3ae017a8f07f68be19c1e977f",
+        "source": "417217ea36957391298168091a2be37808740374",
+        "version": "0.78.0",
+        "qualified": true,
+        "changedPaths": [
+          "plugins/mail/src/engine/message-cache-mutations.ts",
+          "plugins/mail/src/engine/message-cache-readers.ts",
+          "plugins/mail/src/engine/message-cache-store.ts",
+          "plugins/mail/src/engine/message-cache.ts",
+          "plugins/mail/test/message-cache-owners.test.ts",
+          "plugins/mail/test/restartable-lifecycle.test.ts",
+          "tests/e2e/helpers/launch.ts",
+          "tests/e2e/helpers/owned-restartable-fixture.ts",
+          "tests/e2e/workflows/mail-owned-fixtures.spec.ts"
+        ],
+        "publishedPaths": [
+          "plugins/mail/src/engine/message-cache-mutations.ts",
+          "plugins/mail/src/engine/message-cache-readers.ts",
+          "plugins/mail/src/engine/message-cache-store.ts",
+          "plugins/mail/src/engine/message-cache.ts",
+          "plugins/mail/test/message-cache-owners.test.ts",
+          "plugins/mail/test/restartable-lifecycle.test.ts",
+          "tests/e2e/helpers/launch.ts",
+          "tests/e2e/helpers/owned-restartable-fixture.ts",
+          "tests/e2e/workflows/mail-owned-fixtures.spec.ts"
+        ],
+        "notApplied": true,
+        "formatGateIndependent": true
+      }
+    },
+    "lint": {
+      "exitCode": 0,
+      "logSha256": "92c3e3261d93cb02523fcb0c714120b02d7ff3eb0e9a163a74a3e8b666f355f4",
+      "logBytes": 93,
+      "diagnostics": [],
+      "truncated": false
+    },
+    "vendor-types": {
+      "exitCode": 0,
+      "logSha256": "1b654ce6464a844837214f6ed11c01815ad2cc9e86693e9f5a4fe91a6c925823",
+      "logBytes": 103,
+      "diagnostics": [],
+      "truncated": false
+    },
+    "types-mail": {
+      "exitCode": 0,
+      "logSha256": "70685b4df7789c854b9e1ceab7d78a6d0f9a0831c11eb0010b7b5fdbe0e50c39",
+      "logBytes": 32,
+      "diagnostics": [],
+      "truncated": false,
+      "explicitNodeHeapFatal": false
+    },
+    "types-mail-engine": {
+      "exitCode": 0,
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logBytes": 0,
+      "diagnostics": [],
+      "truncated": false,
+      "explicitNodeHeapFatal": false
+    },
+    "types-mail-ui": {
+      "exitCode": 0,
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logBytes": 0,
+      "diagnostics": [],
+      "truncated": false,
+      "explicitNodeHeapFatal": false
+    },
+    "types-root": {
+      "exitCode": 0,
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "logBytes": 0,
+      "diagnostics": [],
+      "truncated": false,
+      "explicitNodeHeapFatal": false
+    }
+  },
+  "source": "417217ea36957391298168091a2be37808740374",
+  "sourceTree": "c7eb858f86a5fdc3a5a3d5d48ce8fd2a9169ac24",
+  "syntheticControls": {
+    "ok": true,
+    "count": 2,
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "scope": "synthetic QA reporter controls; never product evidence",
+    "observation": {
+      "bytes": 495,
+      "sha256": "276a4bda67cb2afef020d6684912dd8a6b88fbe11ac520e905945e4e33e441dd",
+      "actualNode": "v24.24.0",
+      "totalLines": 23,
+      "tapVersions": 1,
+      "knownHeaders": 2,
+      "unknownHeaders": 0,
+      "okRows": 2,
+      "notOkRows": 0,
+      "plans": 1,
+      "summaryRows": 7,
+      "nestedRows": 0,
+      "indentedOther": 8,
+      "nonTapReporterMarkers": 0,
+      "unknownTopLevel": 0,
+      "durationRows": 1
+    }
+  },
+  "actualCanonicalProposal": {
+    "protocol": 1,
+    "source": "417217ea36957391298168091a2be37808740374",
+    "sourceTree": "c7eb858f86a5fdc3a5a3d5d48ce8fd2a9169ac24",
+    "version": "0.78.0",
+    "applied": false,
+    "formatGateIndependent": true,
+    "expectedAllowlist": [
+      "plugins/mail/src/engine/message-cache-mutations.ts",
+      "plugins/mail/src/engine/message-cache-readers.ts",
+      "plugins/mail/src/engine/message-cache-store.ts",
+      "plugins/mail/src/engine/message-cache.ts",
+      "plugins/mail/test/message-cache-owners.test.ts",
+      "plugins/mail/test/restartable-lifecycle.test.ts",
+      "tests/e2e/helpers/launch.ts",
+      "tests/e2e/helpers/owned-restartable-fixture.ts",
+      "tests/e2e/workflows/mail-owned-fixtures.spec.ts"
+    ],
+    "qualified": true,
+    "changes": [
+      "plugins/mail/src/engine/message-cache-mutations.ts",
+      "plugins/mail/src/engine/message-cache-readers.ts",
+      "plugins/mail/src/engine/message-cache-store.ts",
+      "plugins/mail/src/engine/message-cache.ts",
+      "plugins/mail/test/message-cache-owners.test.ts",
+      "plugins/mail/test/restartable-lifecycle.test.ts",
+      "tests/e2e/helpers/launch.ts",
+      "tests/e2e/helpers/owned-restartable-fixture.ts",
+      "tests/e2e/workflows/mail-owned-fixtures.spec.ts"
+    ],
+    "unapproved": [],
+    "files": [
+      {
+        "file": "plugins/mail/src/engine/message-cache-descriptors.ts",
+        "before": "ad1c6154c3a972386d02c0983a58610bbe4272bae471c9f4e52bc8553f983758",
+        "after": "ad1c6154c3a972386d02c0983a58610bbe4272bae471c9f4e52bc8553f983758",
+        "beforeBytes": 7725,
+        "afterBytes": 7725,
+        "changed": false,
+        "idempotent": true
+      },
+      {
+        "file": "plugins/mail/src/engine/message-cache-mutations.ts",
+        "before": "e26557b67e45d752b4daab25d324892ccf92f3eadd0c784fd45eb45f43391aad",
+        "after": "390166b757aaa21aa5e321cac01fc1f200cee9d811072785f89f648b2b30d257",
+        "beforeBytes": 9352,
+        "afterBytes": 9365,
+        "changed": true,
+        "idempotent": true
+      },
+      {
+        "file": "plugins/mail/src/engine/message-cache-readers.ts",
+        "before": "1267c82a6d51a30e5384d9e1d6d6156565d31094c7969e42035837aac32a78be",
+        "after": "f803afc7a3f4fd272e7a9afcf59ef392b73d5454f9150841c21331a473d20ee9",
+        "beforeBytes": 9435,
+        "afterBytes": 9455,
+        "changed": true,
+        "idempotent": true
+      },
+      {
+        "file": "plugins/mail/src/engine/message-cache-record.ts",
+        "before": "f312ac2ad24f003eac0ad1a4f27b3951b4700d68d6ef6635b377c92bde66f2e5",
+        "after": "f312ac2ad24f003eac0ad1a4f27b3951b4700d68d6ef6635b377c92bde66f2e5",
+        "beforeBytes": 8758,
+        "afterBytes": 8758,
+        "changed": false,
+        "idempotent": true
+      },
+      {
+        "file": "plugins/mail/src/engine/message-cache-store.ts",
+        "before": "eba472c3874c901fa52efaddd7f6951c1d40726186743e5a5e7c6a46532c7c30",
+        "after": "1a35322767aaf589551a7ed1cc4c2c75f1d2e2b9cafb76fa82fe19c04015872a",
+        "beforeBytes": 13221,
+        "afterBytes": 13232,
+        "changed": true,
+        "idempotent": true
+      },
+      {
+        "file": "plugins/mail/src/engine/message-cache.ts",
+        "before": "39473cdd858721b0f811d6de17be282ae0da1eca2ee9a94ffe20859bf3e0c621",
+        "after": "9fcb9de2ea115174a8c3e4346625de385c449088c63ab89253e1253cdb98797e",
+        "beforeBytes": 35784,
+        "afterBytes": 35793,
+        "changed": true,
+        "idempotent": true
+      },
+      {
+        "file": "plugins/mail/test/mail-native-launch-ownership.test.ts",
+        "before": "edee20aca18cec3b75f88c7b549aefe0fd1b542812006b4cd72ba22f603b92dd",
+        "after": "edee20aca18cec3b75f88c7b549aefe0fd1b542812006b4cd72ba22f603b92dd",
+        "beforeBytes": 634,
+        "afterBytes": 634,
+        "changed": false,
+        "idempotent": true
+      },
+      {
+        "file": "plugins/mail/test/message-cache-owners.test.ts",
+        "before": "e185f983240a728932b0ec0ce5df618110ce834487b7bf532052e5dd9512efa1",
+        "after": "c6514f27a036897da1f769ba0aa0fcd39cf61c07a0af6771ff7f7603752de09d",
+        "beforeBytes": 10616,
+        "afterBytes": 10915,
+        "changed": true,
+        "idempotent": true
+      },
+      {
+        "file": "plugins/mail/test/restartable-lifecycle.test.ts",
+        "before": "01ed7b4c223325111f01d5c0ba25d1b84f5093acb2cbac8b56596978cc3ce578",
+        "after": "17b84f34034719746f4e93321741a14e8321d1fc4db3c5186d0c7d9fd030db96",
+        "beforeBytes": 7367,
+        "afterBytes": 7760,
+        "changed": true,
+        "idempotent": true
+      },
+      {
+        "file": "tests/e2e/helpers/launch.ts",
+        "before": "0d1ee171a532dbfe8490c1c24a554e41488c3f877d6c44e2f78960610020ce84",
+        "after": "e87f309c1291ffc03e6f91a76b8dda97ebbb30aa95707f5659fce402695dffa0",
+        "beforeBytes": 16713,
+        "afterBytes": 16713,
+        "changed": true,
+        "idempotent": true
+      },
+      {
+        "file": "tests/e2e/helpers/owned-restartable-fixture.ts",
+        "before": "130ee22b452e37fabbd9a1f2a58dd0d357e4995e7dc84a73276052fbe66fa0db",
+        "after": "82bfd9c8ed29ab40b821abe4b32be83eb29f14c66a4bf985c907a0cc825c7bd8",
+        "beforeBytes": 4242,
+        "afterBytes": 4248,
+        "changed": true,
+        "idempotent": true
+      },
+      {
+        "file": "tests/e2e/workflows/mail-owned-fixtures.spec.ts",
+        "before": "1eac7216b49a48b38780f400ae338c0bfbb990ea120288a6c733a5eac3d27a18",
+        "after": "49aa79990fdff5e560047ee17fcd52072f2b780e19179a5f0c72383d3da2d3a0",
+        "beforeBytes": 3305,
+        "afterBytes": 3340,
+        "changed": true,
+        "idempotent": true
+      },
+      {
+        "file": "tests/e2e/workflows/mail.spec.ts",
+        "before": "e4dac8cd24e9f444e6e4793018aa72573f05f44a712a6610362b90c6832cda30",
+        "after": "e4dac8cd24e9f444e6e4793018aa72573f05f44a712a6610362b90c6832cda30",
+        "beforeBytes": 105608,
+        "afterBytes": 105608,
+        "changed": false,
+        "idempotent": true
+      }
+    ],
+    "sourceFilesPublished": [
+      "plugins/mail/src/engine/message-cache-mutations.ts",
+      "plugins/mail/src/engine/message-cache-readers.ts",
+      "plugins/mail/src/engine/message-cache-store.ts",
+      "plugins/mail/src/engine/message-cache.ts",
+      "plugins/mail/test/message-cache-owners.test.ts",
+      "plugins/mail/test/restartable-lifecycle.test.ts",
+      "tests/e2e/helpers/launch.ts",
+      "tests/e2e/helpers/owned-restartable-fixture.ts",
+      "tests/e2e/workflows/mail-owned-fixtures.spec.ts"
+    ]
+  },
+  "separateAdoptedCandidate": {
+    "sha": "e54d68d0fb9f6802e628ed990d5c5f97514339fb",
+    "tree": "0fa044d4bbc4a59722b3869a727a9e55d930e29e",
+    "parent": "417217ea36957391298168091a2be37808740374",
+    "changed": [
+      "plugins/mail/src/engine/message-cache-mutations.ts",
+      "plugins/mail/src/engine/message-cache-readers.ts",
+      "plugins/mail/src/engine/message-cache-store.ts",
+      "plugins/mail/src/engine/message-cache.ts",
+      "plugins/mail/test/message-cache-owners.test.ts",
+      "plugins/mail/test/restartable-lifecycle.test.ts",
+      "tests/e2e/helpers/launch.ts",
+      "tests/e2e/helpers/owned-restartable-fixture.ts",
+      "tests/e2e/workflows/mail-owned-fixtures.spec.ts"
+    ],
+    "ingestSHA256": "6ea726f4bba75dbdfb34819c1a713c1e7e87f2d11497efbcd2dcd706c749a7f1",
+    "boundFutureProofSHA256": "2a281d3a182a3a283991e06e12a1545bbccfe507725853c986235cb23fccbf20",
+    "executedOnNewSha": false,
+    "expectedDownstreamLinuxAndWindowsOriginal25PlusCoexistOneEach": 26,
+    "noNativeIn584": true
+  },
+  "scope": "Original 211 ordinary on 417217ea. Newly adopted source e54d68d0 has no ordinary/native/locked AST execution yet. Neither this run nor preservation is A24."
+}

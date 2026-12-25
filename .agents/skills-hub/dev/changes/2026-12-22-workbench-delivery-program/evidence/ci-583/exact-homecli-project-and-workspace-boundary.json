@@ -1,0 +1,955 @@
+{
+  "official": {
+    "officialRun": 51836235189,
+    "runNumber": 583,
+    "artifact": 17868207014,
+    "fixedHistoryPath": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261226-583-584/official-17868207014.zip",
+    "bytes": 84456,
+    "entries": 45,
+    "sha256": "1c7e4179bab30545d8f5970ff15d27d4173fd31628752f5ceb3d871bc0a399d2",
+    "QA": "c4764d4610f6eee09c2273eb80d5cbfd1f408632",
+    "product": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333",
+    "tree": "965b4c5dd7ec8c042cb40e3afaa657f74a565223",
+    "archiveCommit": "421e2566b330a9493d42cfc264519ca023d7927d"
+  },
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51836235189",
+  "conclusion": "failure",
+  "stages": [
+    {
+      "name": "create-product",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      },
+      "observedAfter": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333"
+    },
+    {
+      "name": "parser-controls",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      },
+      "observedAfter": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333"
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      },
+      "observedAfter": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333"
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      },
+      "observedAfter": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333"
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      },
+      "observedAfter": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333"
+    },
+    {
+      "name": "vendor-types",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      },
+      "observedAfter": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333"
+    },
+    {
+      "name": "homecli-engine",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      },
+      "observedAfter": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333"
+    },
+    {
+      "name": "aggregate",
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "reason": "stock aggregate or observed exact inventory criterion unmet",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 4,
+        "drained": true,
+        "survivors": null
+      },
+      "observedAfter": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333"
+    },
+    {
+      "name": "provider-agy",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      },
+      "observedAfter": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333"
+    },
+    {
+      "name": "provider-pi",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      },
+      "observedAfter": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333"
+    },
+    {
+      "name": "provider-claude",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      },
+      "observedAfter": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333"
+    },
+    {
+      "name": "provider-codex",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      },
+      "observedAfter": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333"
+    },
+    {
+      "name": "editor-lint-runtime",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      },
+      "observedAfter": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333"
+    },
+    {
+      "name": "notice-owners",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      },
+      "observedAfter": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333"
+    },
+    {
+      "name": "source-view-owners",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      },
+      "observedAfter": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333"
+    }
+  ],
+  "directProject": {
+    "mode": "homecli-engine",
+    "product": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333",
+    "tree": "965b4c5dd7ec8c042cb40e3afaa657f74a565223",
+    "project": "plugins/homecli/tsconfig.engine.json",
+    "exactOriginalFlags": true,
+    "homecliMembership": {
+      "configurationReadable": true,
+      "errorCount": 0,
+      "rootFiles": 77,
+      "required": {
+        "plugins/homecli/src/engine/agy-dispatch-helper.cjs": true,
+        "plugins/homecli/src/engine/claude-dispatch-helper.cjs": true,
+        "plugins/homecli/src/engine/codex-dispatch-helper.cjs": true,
+        "plugins/homecli/src/engine/pi-dispatch-helper.cjs": true,
+        "plugins/homecli/src/engine/dispatch-helper-protocol.d.cts": true,
+        "plugins/homecli/src/engine/agy-helper-state.d.cts": true,
+        "plugins/homecli/src/engine/claude-dispatch-helper-types.d.cts": true,
+        "plugins/homecli/src/engine/pi-dispatch-types.d.cts": true,
+        "plugins/homecli/src/engine/codex-dispatch-types.d.cts": true,
+        "plugins/homecli/src/engine/codex-history-types.d.cts": true
+      },
+      "strict": {
+        "strict": true,
+        "noUncheckedIndexedAccess": true,
+        "exactOptionalPropertyTypes": true,
+        "noImplicitOverride": true,
+        "noEmit": true,
+        "allowJs": true,
+        "checkJs": true,
+        "noCheckForbidden": true
+      }
+    },
+    "additionalFlags": [],
+    "node": "24.24.0",
+    "compiler": "5.9.3",
+    "nodeOptions": "--max-old-space-size=4096",
+    "compilerFiles": {
+      "tsc.js": "2cffde0b8c6760dfb0b5b0382bbb7e00ba6a8b2d981b9205b256a700a481d983",
+      "_tsc.js": "e8f349eabd48486bdb2bf9dc1a00c89d58297270c54b745838879e2859194419",
+      "typescript.js": "3ae902c92cc44dace175c0e69e13a4b0899f6983c6121d76b9ab8dd5795e7675"
+    },
+    "reporterHeapLimitBytes": 4496293888,
+    "compilerHeapMeasurement": "not measured",
+    "elapsedMs": 13027.244406,
+    "exit": {
+      "code": 0,
+      "signal": null
+    },
+    "launchError": null,
+    "streams": {
+      "stdout": {
+        "bytes": 0,
+        "SHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stderr": {
+        "bytes": 0,
+        "SHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "cause": "completed-exit-zero",
+    "markers": {
+      "heapFatal": 0,
+      "workerOutOfMemory": 0,
+      "signalTextAbort": 0,
+      "signalTextKill": 0,
+      "killedText": 0,
+      "externalGraphFiles": 0,
+      "graphGeneratedOrDependencyFiles": 0,
+      "graphUnexpectedLines": 0,
+      "cappedLineCount": 0,
+      "diagnosticRowsOmitted": 0
+    },
+    "diagnosticsByCode": {},
+    "diagnosticRows": [],
+    "extended": {},
+    "graph": null,
+    "qualification": "Independent diagnostic only; original aggregate 49-project typecheck remains mandatory."
+  },
+  "directHistoricalComparison": {
+    "historicalByFile": {
+      "plugins/homecli/src/engine/agy-dispatch-helper.cjs": 119,
+      "plugins/homecli/src/engine/claude-dispatch-helper.cjs": 117,
+      "plugins/homecli/src/engine/codex-dispatch-helper.cjs": 135,
+      "plugins/homecli/src/engine/pi-dispatch-helper.cjs": 147
+    },
+    "previous580ByFile": {
+      "plugins/homecli/src/engine/agy-dispatch-helper.cjs": 2,
+      "plugins/homecli/src/engine/claude-dispatch-helper.cjs": 2,
+      "plugins/homecli/src/engine/codex-dispatch-helper.cjs": 0,
+      "plugins/homecli/src/engine/pi-dispatch-helper.cjs": 22
+    },
+    "previous580DiagnosticCount": 26,
+    "currentObservedByFile": {
+      "plugins/homecli/src/engine/agy-dispatch-helper.cjs": 0,
+      "plugins/homecli/src/engine/claude-dispatch-helper.cjs": 0,
+      "plugins/homecli/src/engine/codex-dispatch-helper.cjs": 0,
+      "plugins/homecli/src/engine/pi-dispatch-helper.cjs": 0
+    },
+    "totalCurrent": 0,
+    "omitted": 0,
+    "otherOrUnresolved": 0,
+    "oldDiagnosticCount": 518,
+    "scope": "fresh direct single exact project; historical source different; rows not aligned by modified line number"
+  },
+  "aggregateBoundary": {
+    "actualSupervisorExit": {
+      "code": 1,
+      "signal": null
+    },
+    "supervision": {
+      "outcome": "child-exit",
+      "rootExitCode": 1,
+      "exitCode": 1,
+      "reaped": 4,
+      "drained": true,
+      "survivors": null
+    },
+    "qualification": false,
+    "note": "bounded observation only; the unchanged complete aggregate parser remains mandatory",
+    "bytes": 76546,
+    "SHA256": "22de1fad2ab2c072cc6fee4253f60b12c5e60527f8e97306a6a56271f2b07a7e",
+    "rootBannerVerified": true,
+    "vendorScopeVerified": true,
+    "sourceBoundaryVerified": true,
+    "supplemental": {
+      "prefixVerified": true,
+      "expected": 21,
+      "started": 21,
+      "completed": 21,
+      "completedConfigs": [
+        "tsconfig.json",
+        "plugins/automations/tsconfig.engine.json",
+        "plugins/automations/tsconfig.ui.json",
+        "plugins/homecli/tsconfig.engine.json",
+        "plugins/homecli/tsconfig.ui.json",
+        "plugins/ledger/tsconfig.engine.json",
+        "plugins/ledger/tsconfig.ui.json",
+        "plugins/mail/tsconfig.engine.json",
+        "plugins/mail/tsconfig.ui.json",
+        "plugins/mcp/tsconfig.engine.json",
+        "plugins/mcp/tsconfig.ui.json",
+        "plugins/notes/tsconfig.engine.json",
+        "plugins/notes/tsconfig.ui.json",
+        "plugins/safe/tsconfig.engine.json",
+        "plugins/safe/tsconfig.ui.json",
+        "plugins/ssh/tsconfig.engine.json",
+        "plugins/ssh/tsconfig.ui.json",
+        "plugins/tasks/tsconfig.engine.json",
+        "plugins/tasks/tsconfig.ui.json",
+        "plugins/versioning/tsconfig.engine.json",
+        "plugins/versioning/tsconfig.ui.json"
+      ],
+      "lastStarted": "plugins/versioning/tsconfig.ui.json",
+      "followingRecursiveBoundaryVerified": true
+    },
+    "vendor": {
+      "observed": true,
+      "format": "anonymous-serial",
+      "started": 3,
+      "completedAtLeast": 3,
+      "ownedCompleted": [],
+      "lastCommandIndex": 4
+    },
+    "workspace": {
+      "observed": true,
+      "format": "anonymous-serial",
+      "started": 9,
+      "completedAtLeast": 8,
+      "ownedCompleted": [],
+      "lastCommandIndex": 38
+    },
+    "workspaceFailure": null,
+    "markerCounts": {
+      "heapFatal": 0,
+      "workerOutOfMemory": 0,
+      "signalTextAbort": 0,
+      "signalTextKill": 0,
+      "killedText": 0,
+      "recursiveFirstFail": 1
+    },
+    "diagnosticCount": 6,
+    "diagnostics": [
+      {
+        "ordinal": 1,
+        "code": "TS2339",
+        "file": null,
+        "line": null,
+        "column": null,
+        "config": null,
+        "owner": null,
+        "emitterEvidence": null
+      },
+      {
+        "ordinal": 2,
+        "code": "TS2769",
+        "file": null,
+        "line": null,
+        "column": null,
+        "config": null,
+        "owner": null,
+        "emitterEvidence": null
+      },
+      {
+        "ordinal": 3,
+        "code": "TS2769",
+        "file": null,
+        "line": null,
+        "column": null,
+        "config": null,
+        "owner": null,
+        "emitterEvidence": null
+      },
+      {
+        "ordinal": 4,
+        "code": "TS2769",
+        "file": null,
+        "line": null,
+        "column": null,
+        "config": null,
+        "owner": null,
+        "emitterEvidence": null
+      },
+      {
+        "ordinal": 5,
+        "code": "TS2769",
+        "file": null,
+        "line": null,
+        "column": null,
+        "config": null,
+        "owner": null,
+        "emitterEvidence": null
+      },
+      {
+        "ordinal": 6,
+        "code": "TS2341",
+        "file": null,
+        "line": null,
+        "column": null,
+        "config": null,
+        "owner": null,
+        "emitterEvidence": null
+      }
+    ],
+    "diagnosticsCapped": false
+  },
+  "aggregateQualified": false,
+  "aggregateRootDirectAndUpstream": {
+    "direct": [
+      [
+        3511,
+        3511
+      ]
+    ],
+    "upstream": [
+      545
+    ],
+    "directVerified": true,
+    "upstreamVerified": true,
+    "unknownSupplementalCount": 0,
+    "exactSupp": true,
+    "scopeCounts": [
+      [
+        3,
+        27
+      ],
+      [
+        26,
+        27
+      ]
+    ],
+    "heapFatalCount": 0
+  },
+  "separateSelectedOrdinaryByStage": {
+    "editor-lint-runtime": {
+      "counts": {
+        "passed": 8,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 8
+      },
+      "cases": [
+        {
+          "name": "keeps ordinary source editing and synchronous property metadata independent of all three validators",
+          "status": "passed",
+          "durationMs": 1250.34504
+        },
+        {
+          "name": "validates the first markdown document, including precise fixes, then reuses its backend",
+          "status": "passed",
+          "durationMs": 668.7706680000001
+        },
+        {
+          "name": "validates the first front document, including precise fixes, then reuses its backend",
+          "status": "passed",
+          "durationMs": 634.7220520000001
+        },
+        {
+          "name": "validates the first modern document, including precise fixes, then reuses its backend",
+          "status": "passed",
+          "durationMs": 672.2747380000005
+        },
+        {
+          "name": "validates the first okf document, including precise fixes, then reuses its backend",
+          "status": "passed",
+          "durationMs": 691.9314079999995
+        },
+        {
+          "name": "validates the first all document, including precise fixes, then reuses its backend",
+          "status": "passed",
+          "durationMs": 743.3836970000002
+        },
+        {
+          "name": "reports an unavailable selected backend and still runs subsequent configured validators",
+          "status": "passed",
+          "durationMs": 706.1696860000002
+        },
+        {
+          "name": "retains the synchronous full API fix, without turning the public result into a Promise",
+          "status": "passed",
+          "durationMs": 983.2180499999995
+        }
+      ],
+      "verdict": "passed"
+    },
+    "notice-owners": {
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1
+      },
+      "cases": [
+        {
+          "name": "closed Home ships the real bell but not the panel; opening and direct Health own the full served presentation",
+          "status": "passed",
+          "durationMs": 233.350321
+        }
+      ],
+      "verdict": "passed"
+    },
+    "provider-agy": {
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 17,
+        "todo": 0,
+        "total": 18
+      },
+      "cases": [
+        {
+          "name": "生产入口链接允许组写但无桥接证明仍只能手动启动，拒绝非私有目录",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "tui 缺少受控证据时只能手动启动且不预留会话",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "stock 缺少受控证据时只能手动启动且不预留会话",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "不继承写入、恢复和任务 MCP，且拒绝可变配置",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "启动时协议退化只记录拒绝，不绑定线程",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "新建、原生问答单次确认、回执去重，同一进程可继续下一轮",
+          "status": "passed",
+          "durationMs": 559.952556
+        },
+        {
+          "name": "停止须有同轮请求及中断终态，错误代际和伪造签名不生效",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "echo 无法核验的事件或提前退出不产生成功回执",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "other 无法核验的事件或提前退出不产生成功回执",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "missing 无法核验的事件或提前退出不产生成功回执",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "wrong-intent 无法核验的事件或提前退出不产生成功回执",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "exit 无法核验的事件或提前退出不产生成功回执",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "bad-result 无法核验的事件或提前退出不产生成功回执",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "写后未知只保留原意图，不重发同一输入",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "另一轮回答确认不能解锁原问题，写后未知不能改答",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "AGY 原生 ACP 允许新建只读派发，拒绝未核验的推理强度和写入",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "ACP 限制工作区写入，仅接受同会话回复及匹配请求的终态",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "ACP 登录失败和不匹配的响应不能签发回执",
+          "status": "skipped",
+          "durationMs": null
+        }
+      ],
+      "verdict": "passed"
+    },
+    "provider-claude": {
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 14,
+        "todo": 0,
+        "total": 15
+      },
+      "cases": [
+        {
+          "name": "通过父目录别名启动后仍能读取真实目录的签名线程",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "解析程序和助手链接，允许组写，复核变更并拒绝非私有目录",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "单向安装在创建运行目录前拒绝，不继承历史、MCP 和写入审批",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "拒绝全局配置与私有控制路径重叠",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "初始化拒绝只登记签名失败，不发布可用线程",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "首次受理和同实例继续分轮签发，校验结果 ACK、输入摘要、代际与签名",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "init 无本轮回复，写后未知不重发",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "echo 无本轮回复，写后未知不重发",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "foreign 无本轮回复，写后未知不重发",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "ask 重复工具请求只应用一次 蓝",
+          "status": "passed",
+          "durationMs": 487.025803
+        },
+        {
+          "name": "read 重复工具请求只应用一次 允许一次",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "read 重复工具请求只应用一次 拒绝",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "工具取消后重复请求无效，读授权绑定文件，配置撤回阻止继续",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "stop 只把本轮原生中断认作停止凭据",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "ack-only 只把本轮原生中断认作停止凭据",
+          "status": "skipped",
+          "durationMs": null
+        }
+      ],
+      "verdict": "passed"
+    },
+    "provider-codex": {
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 1,
+        "todo": 0,
+        "total": 2
+      },
+      "cases": [
+        {
+          "name": "Agent readback accepts the original W6.0 receipt once and only a matching Tasks ACK ends retry",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "Codex 恢复历史后只以原轮次记录中的同一原生回答确认送达",
+          "status": "passed",
+          "durationMs": 13.558958999999959
+        }
+      ],
+      "verdict": "passed"
+    },
+    "provider-pi": {
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 18,
+        "todo": 0,
+        "total": 19
+      },
+      "cases": [
+        {
+          "name": "允许经父目录别名新建私有根，拒绝根本身是链接",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "接受组写的 npm 入口并锁定真实路径，复核变更并拒绝非私有目录",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "拒绝缺失 RPC、历史恢复、写审批、MCP 和重叠目录，启动前复核程序",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "工具未激活时仅返回绑定到启动进程的拒绝原因",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "首次受理、签名回执确认、同一线程续轮与防重投",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "仅排队、无关联或写后断线不能受理或重发 — queued",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "仅排队、无关联或写后断线不能受理或重发 — ack",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "仅排队、无关联或写后断线不能受理或重发 — wrong-id",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "仅排队、无关联或写后断线不能受理或重发 — mismatch",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "仅排队、无关联或写后断线不能受理或重发 — lost",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "重复提问和重复回答仅消费一次，必须观察原工具结果",
+          "status": "passed",
+          "durationMs": 256.7393679999998
+        },
+        {
+          "name": "回答写后断线保留未知，控件号在重连进程复用时拒绝旧答案",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "等待时关闭不伪造终态和答案",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "旧进程迟到结果和退出不改变新代际，即使线程、终端及会话号复用",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "停止等待中的 Pi，只认同轮中断证据 — ask",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "停止等待中的 Pi，只认同轮中断证据 — abort-ack",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "停止写入和正常结果竞态时以首次确认的终态结算",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "结束时原生会话变化，保留已受理但结果未知",
+          "status": "skipped",
+          "durationMs": null
+        },
+        {
+          "name": "显式允许无更新时才交回空结果",
+          "status": "skipped",
+          "durationMs": null
+        }
+      ],
+      "verdict": "passed"
+    },
+    "source-view-owners": {
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1
+      },
+      "cases": [
+        {
+          "name": "ships the actual code-mode editor on its own user-requested edge without removing direct source",
+          "status": "passed",
+          "durationMs": 75.30384700000002
+        }
+      ],
+      "verdict": "passed"
+    }
+  },
+  "scope": "Original pnpm typecheck remained nonzero; anonymous 6 diagnostics cannot identify the workspace by ordinal. Provider probes selected 4/54, of which three launch real isolated synthetic helpers and one covers Codex history; another ten ordinary passed. Not A24."
+}
