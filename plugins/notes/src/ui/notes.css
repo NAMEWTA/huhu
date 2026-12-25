@@ -135,6 +135,35 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .notes-tag-picker {
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+  }
+  .notes-tag-trigger-text {
+    display: block;
+    max-inline-size: 10rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hu-form-surface[data-notes-tag-picker] {
+    inline-size: min(22rem, var(--hu-popup-max-width, calc(100dvw - 16px)));
+    max-block-size: min(60dvh, var(--hu-popup-max-height, calc(100dvh - 16px)));
+    min-inline-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .hu-form-surface[data-notes-tag-picker] .notes-tag-cloud {
+    max-block-size: none;
+    overflow: visible;
+    padding: 0;
+    border: 0;
+  }
+  .notes-tag-empty {
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
   .notes-document-area > .hu-empty-state {
     margin-block: auto;
   }

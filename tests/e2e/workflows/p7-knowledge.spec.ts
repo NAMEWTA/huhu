@@ -210,6 +210,7 @@ test("P7 U04 资料、文件分类和星标返回", async ({ desktop: { page } }
   await tab("日记");
   await capture(page, "notes-daily", page.getByTestId("note-item").filter({ hasText: "每日笔记" }));
   await page.getByRole("button", { name: "标签列表", exact: true }).click();
+  await page.getByTestId("notes-tags-full-view").click();
   const tag = button(page.locator(".notes-tag-cloud"), "阅读");
   await capture(page, "notes-tags", tag);
   await tag.click();

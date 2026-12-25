@@ -1,4 +1,4 @@
-import { Badge, Button, CompactTabs, EmptyState, IconButton, SearchBox } from "@huhu/ui";
+import { AnchoredPopover, Badge, Button, CompactTabs, EmptyState, IconButton, SearchBox } from "@huhu/ui";
 import { deferredUi } from "@huhu/ui/deferred";
 import { ContentButton } from "@huhu/ui/controls";
 import {
@@ -14,6 +14,7 @@ import {
   Search,
   Star,
   Upload,
+  X,
 } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { ResourceTree, type ResourceTreeProps } from "./explorer/ResourceTree.js";
@@ -37,7 +38,8 @@ export interface NoteRef {
 export type Section = "all" | "favorites" | "daily" | "tags";
 const SECTIONS: Section[] = ["all", "favorites", "daily"];
 
-export type FileTreeCommand = { kind: "collapse" | "expand" } | { kind: "locate"; path: string };
+export type FileTreeCommand = { kind: "collapse" } | { kind: "locate"; path: string };
+type ArchiveTreeCommand = { kind: "collapse" | "expand" | "locate" };
 
 export interface ExplorerProps {
   section: Section;
@@ -64,7 +66,7 @@ export interface ExplorerProps {
   onOpenArchives?(): void;
   /** 活动标签属于档案时侧栏切到档案上下文（S6，E02）：分区条高亮“档案”，树区域换成 `archivesPanel`。 */
   archivesActive?: boolean;
-  archivesPanel?: (command: ResourceTreeProps["treeCommand"]) => React.ReactNode;
+  archivesPanel?: (command: ArchiveTreeCommand | undefined) => React.ReactNode;
   archiveSelected?: boolean;
   canCreate: boolean;
   onNewFromTemplate(): void;
@@ -93,7 +95,7 @@ export interface ExplorerProps {
 export function NoteExplorer(p: ExplorerProps) {
   const sections: (Section | "archives")[] = p.onOpenArchives ? [...SECTIONS, "archives"] : SECTIONS;
   const fileInput = useRef<HTMLInputElement>(null);
-  const [archiveCommand, setArchiveCommand] = useState<ResourceTreeProps["treeCommand"]>();
+  const [archiveCommand, setArchiveCommand] = useState<ArchiveTreeCommand>();
   const command = p.archivesActive ? setArchiveCommand : p.onFileCommand;
   const inTree = !p.archivesActive && p.section === "all" && !p.query.trim();
   useEffect(() => {
@@ -170,12 +172,9 @@ export function NoteExplorer(p: ExplorerProps) {
             disabled={!inTree && !p.archivesActive}
             onClick={() => command({ kind: "collapse" })}
           />
-          <IconButton
-            icon={UnfoldVertical}
-            label="全部展开"
-            disabled={!inTree && !p.archivesActive}
-            onClick={() => command({ kind: "expand" })}
-          />
+          {p.archivesActive && (
+            <IconButton icon={UnfoldVertical} label="全部展开" onClick={() => setArchiveCommand({ kind: "expand" })} />
+          )}
           <IconButton
             icon={LocateFixed}
             label={p.archivesActive ? "定位当前档案" : "定位当前文件"}
@@ -265,21 +264,10 @@ export function NoteExplorer(p: ExplorerProps) {
           ) : null}
         </div>
       )}
-      {!p.archivesActive && (tagList || (p.section === "all" && p.tags.length > 0)) ? (
-        <TagFilter tags={p.tags} tag={p.tag} onTag={p.onTag} tagList={tagList} />
-      ) : null}
+      {!p.archivesActive && tagList ? <TagFilter tags={p.tags} tag={p.tag} onTag={p.onTag} /> : null}
       <div className="notes-explorer-footer">
         {!p.archivesActive && (
-          <Button
-            variant="ghost"
-            controlSize="compact"
-            icon={ListFilter}
-            data-testid="notes-section-tags"
-            aria-pressed={tagList}
-            onClick={() => p.onSection(tagList ? "all" : "tags")}
-          >
-            标签列表
-          </Button>
+          <TagPicker tags={p.tags} tag={p.tag} onTag={p.onTag} section={p.section} onSection={p.onSection} />
         )}
         <input
           ref={fileInput}
@@ -329,14 +317,18 @@ export function NoteExplorer(p: ExplorerProps) {
   );
 }
 
-// 搜索和正文编辑不需要重新生成全部标签按钮。
-const TagFilter = memo(function TagFilter(p: Pick<ExplorerProps, "tags" | "tag" | "onTag"> & { tagList: boolean }) {
+// The full tag view remains explicit. In the file view the same exact tag
+// controls are mounted only while the anchored panel is open.
+const TagFilter = memo(function TagFilter(
+  p: Pick<ExplorerProps, "tags" | "tag" | "onTag"> & { focusCurrent?: boolean },
+) {
   return (
     <div className="notes-tag-cloud" role="group" aria-label="按标签筛选文件">
       <ContentButton
         variant="chip"
         tone={p.tag === null ? "accent" : undefined}
         aria-pressed={p.tag === null}
+        data-popover-focus={p.focusCurrent && p.tag === null ? "" : undefined}
         onClick={() => p.onTag(null)}
       >
         {n.allTags}
@@ -347,7 +339,8 @@ const TagFilter = memo(function TagFilter(p: Pick<ExplorerProps, "tags" | "tag" 
           variant="chip"
           tone={p.tag === tag ? "accent" : undefined}
           aria-pressed={p.tag === tag}
-          onClick={() => p.onTag(p.tagList || p.tag !== tag ? tag : null)}
+          data-popover-focus={p.focusCurrent && p.tag === tag ? "" : undefined}
+          onClick={() => p.onTag(tag)}
           title={`${tag} · ${count} 篇`}
         >
           <Hash size={12} aria-hidden />
@@ -357,3 +350,70 @@ const TagFilter = memo(function TagFilter(p: Pick<ExplorerProps, "tags" | "tag" 
     </div>
   );
 });
+
+function TagPicker(p: Pick<ExplorerProps, "tags" | "tag" | "onTag" | "section" | "onSection">) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const label = p.tag ? `标签列表 · ${p.tag}` : "标签列表";
+  useEffect(() => setOpen(false), [p.section]);
+  const select = (tag: string | null) => {
+    // Preserve the ordinary file tree (including its expanded branches) when
+    // changing only its exact tag. Other views enter files explicitly.
+    if (p.section !== "all" && p.section !== "tags") p.onSection("all");
+    p.onTag(tag);
+    setOpen(false);
+  };
+  return (
+    <div className="notes-tag-picker">
+      <Button
+        ref={trigger}
+        variant="ghost"
+        controlSize="compact"
+        icon={ListFilter}
+        data-testid="notes-section-tags"
+        aria-label={label}
+        title={label}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((was) => !was)}
+      >
+        <span className="notes-tag-trigger-text">{label}</span>
+      </Button>
+      {p.tag !== null && (
+        <IconButton
+          icon={X}
+          label="清除标签"
+          controlSize="compact"
+          onClick={() => {
+            trigger.current?.focus({ preventScroll: true });
+            p.onTag(null);
+            setOpen(false);
+          }}
+        />
+      )}
+      <AnchoredPopover
+        variant="list"
+        role="dialog"
+        aria-label="标签筛选"
+        data-notes-tag-picker=""
+        anchor={trigger.current}
+        open={open}
+        onOpenChange={setOpen}
+        returnFocus={trigger.current}
+      >
+        <TagFilter tags={p.tags} tag={p.tag} onTag={select} focusCurrent />
+        {p.tags.length === 0 && <p className="notes-tag-empty">还没有带标签的笔记</p>}
+        <Button
+          variant="ghost"
+          data-testid="notes-tags-full-view"
+          onClick={() => {
+            p.onSection(p.section === "tags" ? "all" : "tags");
+            setOpen(false);
+          }}
+        >
+          {p.section === "tags" ? "返回文件树" : "完整标签视图"}
+        </Button>
+      </AnchoredPopover>
+    </div>
+  );
+}

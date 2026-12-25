@@ -693,7 +693,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 ## 工作台操作与属性编辑
 
-- `app/src/components/FileTree.tsx` 和 `app/src/components/use-file-tree-listing.ts` 接收一次性收起、展开和定位请求。批量展开限制目录读取并发，收起后不再处理过期队列。
+- `app/src/components/FileTree.tsx` 和 `app/src/components/use-file-tree-listing.ts` 接收一次性收起和定位请求。B08 移除 HUHU 文件视图的全部展开命令与后续列举自动展开状态；保留共用树原有 imperative API、按需读取、并发限制与收起后取消过期队列。
 - `app/src/components/use-selection-mirror.ts` 在首次导航和显式定位时按需展开祖先，定位等虚拟行就绪后移入键盘焦点。`FileTree.tsx` 在列表刷新、单击、键盘或子树收起时保留手动折叠结果。
 - `app/src/components/FileTree.tsx` 使用本次选择事件中的路径和同名文件的精确点击路径。虚拟行尚未重绘时，点目录不再重开上一份文档或误关窄屏抽屉。
 - `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。

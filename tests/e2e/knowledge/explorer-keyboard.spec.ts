@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type CDPSession, type Locator, type Page } from "@playwright/test";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp, stubSystemTrash } from "../helpers/launch.js";
@@ -258,6 +258,132 @@ test("A07 拖到 Pierre 树空白处回到根目录，重名和移入自身保�
     expect(existsSync(path.join(vault, "目录", "子目录"))).toBe(true);
     expect(readFileSync(path.join(vault, "目录", "重名.md"), "utf8")).toBe("子目录原文件\n");
   } finally {
+    await close();
+  }
+});
+
+test("B08 标签浮层与保留的树操作：不占首屏、真实纵向列表、键盘触控与逐层列举", async () => {
+  test.setTimeout(120_000);
+  const { app, page, vault, close } = await openApp();
+  let cdp: CDPSession | undefined;
+  try {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 720));
+    const folderPath = "B08-00-重点";
+    mkdirSync(path.join(vault, folderPath));
+    const longTags = Array.from({ length: 60 }, (_, i) => `B08-标签-${String(i).padStart(2, "0")}`);
+    writeFileSync(path.join(vault, folderPath, "保留.md"), `---\ntags: [材料, ${longTags.join(", ")}]\n---\n\n正文`);
+    writeFileSync(path.join(vault, folderPath, "其他.md"), "井号 #材料");
+    for (let i = 1; i <= 36; i++) {
+      const dir = `B08-未展开-${String(i).padStart(2, "0")}`;
+      mkdirSync(path.join(vault, dir));
+      writeFileSync(path.join(vault, dir, "内容.md"), "不应逐目录全展开");
+    }
+    const listed = new Set<string>();
+    await page.route("**/api/v1/call", async (route) => {
+      const data = route.request().postDataJSON();
+      if (data?.capability === "vault.list" && typeof data.input?.dir === "string") listed.add(data.input.dir);
+      return route.continue();
+    });
+    await openTree(page);
+    await treeSettled(page);
+    const explorer = page.getByRole("complementary", { name: "知识库", exact: true });
+    const tree = page.getByTestId("notes-explorer-tree");
+    const trigger = page.getByTestId("notes-section-tags");
+    const picker = page.getByRole("dialog", { name: "标签筛选", exact: true });
+    const folder = treeFolder(page, folderPath);
+    await expect(folder).toBeVisible();
+    // The old product has a permanent tag cloud and a recursive expand command.
+    await expect(explorer.locator(".notes-tag-cloud")).toHaveCount(0);
+    await expect(explorer.getByRole("button", { name: "全部展开", exact: true })).toHaveCount(0);
+    expect([...listed].some((dir) => dir.startsWith("B08-未展开-"))).toBe(false);
+    await expect(folder).toHaveAttribute("aria-expanded", "false");
+    await folder.click();
+    await expect(treeItem(page, "其他.md")).toBeVisible();
+    await expect.poll(() => listed.has(folderPath)).toBe(true);
+    const mainGeometry = await tree.boundingBox();
+    expect(mainGeometry).not.toBeNull();
+    await trigger.press("Enter");
+    await expect(picker).toBeVisible();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(picker.getByRole("button", { name: "全部标签", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect
+      .poll(async () => Math.abs((await tree.boundingBox())!.height - mainGeometry!.height))
+      .toBeLessThanOrEqual(1);
+    expect(await picker.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+    expect(await picker.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await picker.hover();
+    await page.mouse.wheel(0, 10000);
+    await expect.poll(() => picker.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await expect(picker.getByTestId("notes-tags-full-view")).toBeInViewport({ ratio: 1 });
+    const material = picker.getByRole("button", { name: "材料", exact: true });
+    await material.press("Enter");
+    await expect(picker).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAccessibleName("标签列表 · 材料");
+    await expect(folder).toHaveAttribute("aria-expanded", "true");
+    await expect(folder).toHaveAttribute("aria-description", "1 个文件（含子目录）");
+    await expect(treeItem(page, "保留.md")).toBeVisible();
+    await expect(treeItem(page, "其他.md")).toHaveCount(0);
+    await trigger.press("Enter");
+    await expect(material).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await expect(picker).toBeVisible();
+    await trigger.click();
+    await expect(picker).toBeHidden();
+    await trigger.click();
+    await explorer.getByText("文件资源管理器", { exact: true }).click();
+    await expect(picker).toBeHidden();
+    const clear = explorer.getByRole("button", { name: "清除标签", exact: true });
+    await clear.click();
+    await expect(trigger).toHaveAccessibleName("标签列表");
+    await expect(trigger).toBeFocused();
+    await expect(treeItem(page, "其他.md")).toBeVisible();
+    await expect(folder).toHaveAttribute("aria-expanded", "true");
+    expect([...listed].some((dir) => dir.startsWith("B08-未展开-"))).toBe(false);
+
+    // Ordinary desktop CDP touch is trusted native input; no DOM event spoofing.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+    const tap = async (target: Locator) => {
+      await target.click({ trial: true });
+      const rect = await target.boundingBox();
+      expect(rect).not.toBeNull();
+      const point = { x: rect!.x + rect!.width / 2, y: rect!.y + rect!.height / 2 };
+      await cdp!.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+      await cdp!.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    await tap(trigger);
+    await expect(picker).toBeVisible();
+    await tap(material);
+    await expect(picker).toBeHidden();
+    await expect(trigger).toHaveAccessibleName("标签列表 · 材料");
+    await expect(treeItem(page, "其他.md")).toHaveCount(0);
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await cdp.detach();
+    cdp = undefined;
+    await clear.click();
+    await treeItem(page, "保留.md").click();
+    await explorer.getByRole("button", { name: "全部收起", exact: true }).click();
+    await expect(folder).toHaveAttribute("aria-expanded", "false");
+    await explorer.getByRole("button", { name: "定位当前文件", exact: true }).click();
+    await expect(folder).toHaveAttribute("aria-expanded", "true");
+    await expect(treeItem(page, "保留.md")).toBeFocused();
+    await trigger.click();
+    await picker.getByTestId("notes-tags-full-view").click();
+    await expect(picker).toBeHidden();
+    await expect(explorer.getByRole("group", { name: "按标签筛选文件" })).toBeVisible();
+    await expect(tree.getByTestId("note-item")).toHaveCount(1);
+    await page.getByTestId("notes-open-archives").click();
+    await expect(explorer.getByRole("button", { name: "全部展开", exact: true })).toBeVisible();
+    await page.getByTestId("notes-section-all").click();
+    await expect(explorer.getByRole("button", { name: "全部展开", exact: true })).toHaveCount(0);
+    expect([...listed].some((dir) => dir.startsWith("B08-未展开-"))).toBe(false);
+  } finally {
+    await cdp?.detach().catch(() => undefined);
     await close();
   }
 });

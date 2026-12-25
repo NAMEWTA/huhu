@@ -816,7 +816,7 @@ export interface FileTreeHandle {
 
 export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete, folderCount, visibleFilePaths }: {
   newNotePrefix?: (() => string) | undefined;
-  treeCommand?: { kind: 'collapse' | 'expand' | 'locate' } | undefined;
+  treeCommand?: { kind: 'collapse' | 'locate' } | undefined;
   ref?: Ref<FileTreeHandle | null>;
   requestSystemDelete?: (paths: string[]) => void;
   folderCount?: FolderCount;
@@ -1180,7 +1180,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
   const [foldedAt, setFoldedAt] = useState<string | null>(null);
   const folded = foldedAt !== null && foldedAt === baseActiveTreePath;
   const activeTreePath = creationDirCleared || folded ? null : baseActiveTreePath;
-  const expandingAll = useRef(false);
   const lastTreeCommand = useRef<typeof treeCommand>(undefined);
   const activeSelectionId = baseActiveTreeSelection?.selectionId ?? null;
 
@@ -1296,7 +1295,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
         includeOkFolders: showOkFoldersRef.current,
       }),
     );
-    if (expandingAll.current) return [...nextFolderPaths];
     const expanded = collectExpandedFolderTreePaths();
     return [...expanded].filter(
       (path) => nextFolderPaths.has(path) && hasExpandedAncestry(path, expanded),
@@ -1597,13 +1595,10 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
   useEffect(() => {
     if (!treeCommand || loading || lastTreeCommand.current === treeCommand) return;
     lastTreeCommand.current = treeCommand;
-    expandingAll.current = treeCommand.kind === 'expand';
     const collapse = treeCommand.kind === 'collapse';
     setFoldedAt(collapse ? baseActiveTreePath : null);
     if (collapse) {
       model.resetPaths(treePathsRef.current, { initialExpandedPaths: [] });
-    } else if (treeCommand.kind === 'expand') {
-      model.resetPaths(treePathsRef.current, { initialExpandedPaths: folderTreePathsRef.current });
     } else if (baseActiveTreePath) {
       // The selection mirror will expand and focus the exact row once its ancestors load.
       setCreationDirCleared(false);
@@ -3093,8 +3088,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
       <div
         ref={fileTreeHostRef}
         className="flex min-h-0 flex-1 flex-col"
-        onPointerDownCapture={() => { expandingAll.current = false; }}
-        onKeyDownCapture={(event) => { expandingAll.current = false; ignoreComposingKeys(event); }}
+        onKeyDownCapture={ignoreComposingKeys}
         onContextMenu={(event) => {
           if (event.defaultPrevented || event.nativeEvent.composedPath().some(
             (element) => element instanceof HTMLElement && element.matches('[data-item-path], [data-type="context-menu-trigger"], input, [role="menu"]'),
