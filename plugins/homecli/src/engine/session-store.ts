@@ -68,7 +68,8 @@ export class SessionStore {
     try {
       writeFileSync(file, JSON.stringify(index), { flag: "wx", flush: true });
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "EEXIST") throw unknownSessionLaunch(session, "launch_receipt_unavailable");
+      if ((error as NodeJS.ErrnoException).code === "EEXIST")
+        throw unknownSessionLaunch(session, "launch_receipt_unavailable");
       throw error;
     }
   }

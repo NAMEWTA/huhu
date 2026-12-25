@@ -1043,9 +1043,15 @@ describe("审计回归", () => {
   });
 });
 
-
 test("A20 会话职责模块全部在 950 行以内且根入口保留", () => {
-  for (const name of ["sessions.ts", "session-record.ts", "session-store.ts", "session-launcher.ts", "session-annotations.ts", "session-terminal-io.ts"]) {
+  for (const name of [
+    "sessions.ts",
+    "session-record.ts",
+    "session-store.ts",
+    "session-launcher.ts",
+    "session-annotations.ts",
+    "session-terminal-io.ts",
+  ]) {
     const source = readFileSync(new URL(`../src/engine/${name}`, import.meta.url), "utf8");
     expect(source.split("\n").length - 1, name).toBeLessThanOrEqual(950);
   }

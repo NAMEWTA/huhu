@@ -25,7 +25,14 @@ import {
 import { verifyLocalCheckout } from "./project-worktrees.js";
 import type { ControlledPlan } from "./controlled-provider.js";
 import { mergeLaunchEnvironment, type AgentEnvironmentSelection } from "./launch-environment.js";
-import { localDrivePath, unknownSessionLaunch, type LaunchInput, type OnSessionCreated, type SessionRecord, type SessionsDeps } from "./session-record.js";
+import {
+  localDrivePath,
+  unknownSessionLaunch,
+  type LaunchInput,
+  type OnSessionCreated,
+  type SessionRecord,
+  type SessionsDeps,
+} from "./session-record.js";
 import type { SessionStore } from "./session-store.js";
 
 // Core 0.1.19 on Windows fails at 259 UTF-16 code units, including with an extended path.
@@ -35,7 +42,13 @@ type LaunchIntent = { literalHash: string; resolvedHash: string | null };
 /** Terminal reconciliation remains with the existing progress / process owner. */
 interface LaunchTerminalPort {
   findLaunch(session: SessionRecord, signal: AbortSignal | undefined): Promise<SessionRecord>;
-  confirmNotCreated(session: SessionRecord, receipt: LaunchReceipt, stage: "connect" | "run", message: string, cause?: string): HuhuError;
+  confirmNotCreated(
+    session: SessionRecord,
+    receipt: LaunchReceipt,
+    stage: "connect" | "run",
+    message: string,
+    cause?: string,
+  ): HuhuError;
   verifyTerminal(session: SessionRecord, terminal: Terminal): ProcessBinding | null;
   bind(session: SessionRecord, terminal: Terminal, binding: ProcessBinding): SessionRecord;
 }
@@ -465,7 +478,13 @@ export class SessionLauncher {
       const current = this.currentLaunch(session, intent, executionHash);
       if (current.launchReceipt?.attempt) return this.terminal.findLaunch(current, signal);
       const cause = error instanceof Error ? error.message : String(error);
-      throw this.terminal.confirmNotCreated(current, receipt, "connect", "连接 Herdr Core 失败，启动请求尚未发送", cause);
+      throw this.terminal.confirmNotCreated(
+        current,
+        receipt,
+        "connect",
+        "连接 Herdr Core 失败，启动请求尚未发送",
+        cause,
+      );
     }
     signal?.throwIfAborted();
     if (input.environment) {

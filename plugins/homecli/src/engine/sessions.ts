@@ -36,7 +36,15 @@ import { SessionAnnotations } from "./session-annotations.js";
 import { SessionTerminalIo } from "./session-terminal-io.js";
 
 export { publicSession, sessionGeneration } from "./session-record.js";
-export type { SessionRecord, OnSessionCreated, ReviewComment, WaitingInfo, ProgramStatus, LaunchInput, SessionsDeps } from "./session-record.js";
+export type {
+  SessionRecord,
+  OnSessionCreated,
+  ReviewComment,
+  WaitingInfo,
+  ProgramStatus,
+  LaunchInput,
+  SessionsDeps,
+} from "./session-record.js";
 
 /** One facade for session launch, durable state and host/process ownership. */
 export class SessionsService {
@@ -52,7 +60,8 @@ export class SessionsService {
       this.store,
       {
         findLaunch: (session, signal) => this.findLaunch(session, signal),
-        confirmNotCreated: (session, receipt, stage, message, cause) => this.confirmNotCreated(session, receipt, stage, message, cause),
+        confirmNotCreated: (session, receipt, stage, message, cause) =>
+          this.confirmNotCreated(session, receipt, stage, message, cause),
         verifyTerminal: (session, terminal) => this.verifyTerminal(session, terminal),
         bind: (session, terminal, binding) => this.bind(session, terminal, binding),
       },
@@ -820,7 +829,6 @@ export class SessionsService {
     }
   }
 
-
   workspaceTerminalFacts(spaceId: string) {
     return this.io.workspaceTerminalFacts(spaceId);
   }
@@ -853,7 +861,10 @@ export class SessionsService {
     return this.annotations.byTerminal(terminalId, sessionLabel);
   }
 
-  applyStatus(sessionId: string, status: ProgramStatus | null): { session: SessionRecord; transition: "blocked" | "cleared" | null } {
+  applyStatus(
+    sessionId: string,
+    status: ProgramStatus | null,
+  ): { session: SessionRecord; transition: "blocked" | "cleared" | null } {
     return this.annotations.applyStatus(sessionId, status);
   }
 

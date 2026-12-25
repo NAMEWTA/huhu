@@ -7,7 +7,10 @@ import type { SessionStore } from "./session-store.js";
 interface TerminalIoPort {
   snapshot(observer?: HerdrClient, ownOnly?: boolean): Promise<TerminalSnapshot>;
   verifyTerminal(session: SessionRecord, terminal: Terminal): ProcessBinding | null;
-  verifiedTerminal(session: SessionRecord, observer?: HerdrClient): Promise<{ client: HerdrClient; terminal: Terminal }>;
+  verifiedTerminal(
+    session: SessionRecord,
+    observer?: HerdrClient,
+  ): Promise<{ client: HerdrClient; terminal: Terminal }>;
 }
 
 /** Commands/output use the same original process-verification owner and same input ownership. */
@@ -62,9 +65,12 @@ export class SessionTerminalIo {
   }
 
   workspaceChildControlled(address: string, controls?: Record<string, string>) {
-    return this.store.list().some(
-      (record) => record.terminalId === address && this.workspaceControl(record.id, controls?.[record.id]) !== "manual",
-    );
+    return this.store
+      .list()
+      .some(
+        (record) =>
+          record.terminalId === address && this.workspaceControl(record.id, controls?.[record.id]) !== "manual",
+      );
   }
 
   async terminalClient(session: SessionRecord, observer?: HerdrClient): Promise<HerdrClient> {

@@ -1,7 +1,14 @@
 import { HuhuError, errors, newId } from "@huhu/contracts";
 import { HerdrError, type HerdrClient } from "@huhu/herdr-client";
 import { launchHash } from "./launch-binding.js";
-import { sessionGeneration, type ProgramStatus, type ReviewComment, type SessionRecord, type SessionsDeps, type WaitingInfo } from "./session-record.js";
+import {
+  sessionGeneration,
+  type ProgramStatus,
+  type ReviewComment,
+  type SessionRecord,
+  type SessionsDeps,
+  type WaitingInfo,
+} from "./session-record.js";
 import type { SessionStore } from "./session-store.js";
 
 const MAX_COMMENTS = 200;
@@ -36,9 +43,11 @@ export class SessionAnnotations {
   /** 终端对应的运行中会话（核对 huhu.session 标签由调用方负责）。 */
   byTerminal(terminalId: string, sessionLabel?: string): SessionRecord | null {
     return (
-      this.store.list().find(
-        (x) => x.terminalId === terminalId && x.state === "running" && (!sessionLabel || x.id === sessionLabel),
-      ) ?? null
+      this.store
+        .list()
+        .find(
+          (x) => x.terminalId === terminalId && x.state === "running" && (!sessionLabel || x.id === sessionLabel),
+        ) ?? null
     );
   }
 
@@ -93,7 +102,8 @@ export class SessionAnnotations {
 
   setWaitingTask(sessionId: string, taskId: string): void {
     const sess = this.store.get(sessionId);
-    if (sess.waiting && sess.waiting.taskId !== taskId) this.store.save({ ...sess, waiting: { ...sess.waiting, taskId } });
+    if (sess.waiting && sess.waiting.taskId !== taskId)
+      this.store.save({ ...sess, waiting: { ...sess.waiting, taskId } });
   }
 
   setWaitingTaskRun(sessionId: string, occurrence: number, taskRun: NonNullable<WaitingInfo["taskRun"]>): boolean {
