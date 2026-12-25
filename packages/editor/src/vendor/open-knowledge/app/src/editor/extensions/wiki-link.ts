@@ -2,6 +2,11 @@ import { WikiLink as BaseWikiLink } from '@inkeep/open-knowledge-core/extensions
 import { resolveWikiLinkTarget } from '@inkeep/open-knowledge-core/utils/wiki-link-resolve';
 import { createElement } from 'react';
 import { openExternalUrl } from '@/lib/external-link';
+import {
+  getHostWikiReferenceScope,
+  isHostWikiReferenceDoc,
+  subscribeHostWikiReferenceScope,
+} from '@/lib/host-features';
 import { resolveLinkTargetIntent } from '../../components/link-target-intent';
 import { type ResolvedPageIcon, resolvePageIcon } from '../../components/page-header-utils';
 import { hashFromAssetPath } from '../../lib/doc-hash';
@@ -216,11 +221,25 @@ export const WikiLink = BaseWikiLink.extend<{ docName: string }>({
       const { dom, iconSpan } = buildWikiLinkChipDom({ nodeId, target, alias, anchor });
 
       let currentNode = node;
+      const hostScoped = isHostWikiReferenceDoc(this.options.docName);
+      const usesHostScope = (target: string, anchor: string | null) =>
+        hostScoped && resolveWikiLinkTarget(target, anchor, new Set<string>())?.kind !== 'external';
 
       const refreshIconSlot = () => {
         const liveTarget = String(currentNode.attrs.target ?? '');
         const liveAnchor =
           currentNode.attrs.anchor != null ? String(currentNode.attrs.anchor) : null;
+        if (usesHostScope(liveTarget, liveAnchor)) {
+          const scope = getHostWikiReferenceScope(editor);
+          const state = scope?.resolve(liveTarget).state ?? 'loading';
+          syncWikiLinkIconSlot(iconSpan, null);
+          syncWikiLinkResolutionState(dom, state);
+          const label = scope?.labels[state];
+          if (label) dom.setAttribute('aria-description', label);
+          else dom.removeAttribute('aria-description');
+          return;
+        }
+        if (hostScoped) dom.removeAttribute('aria-description');
         const snapshot = getPageListCache();
         syncWikiLinkIconSlot(iconSpan, getWikiLinkIcon(liveTarget, snapshot));
         syncWikiLinkResolutionState(
@@ -231,6 +250,7 @@ export const WikiLink = BaseWikiLink.extend<{ docName: string }>({
       refreshIconSlot();
       const unsubscribePageListCache = subscribePageListCache(refreshIconSlot);
       const unsubscribePolicy = subscribeToLinkValidationPolicy(refreshIconSlot);
+      const unsubscribeHost = hostScoped ? subscribeHostWikiReferenceScope(editor, refreshIconSlot) : () => {};
 
       const safeGetPos = (): number | undefined => {
         const pos = getPos();
@@ -243,6 +263,11 @@ export const WikiLink = BaseWikiLink.extend<{ docName: string }>({
         const liveTarget = typeof live.target === 'string' ? live.target : '';
         if (!liveTarget) return false;
         const liveAnchor = typeof live.anchor === 'string' ? live.anchor : null;
+        if (usesHostScope(liveTarget, liveAnchor)) {
+          // Do not convert a short name to an arbitrary hash or discard the
+          // exact extension. The authorized host owns both choice and leave.
+          return getHostWikiReferenceScope(editor)?.open(liveTarget) ?? false;
+        }
         const cache = getPageListCache();
         const classified = resolveWikiLinkTarget(
           liveTarget,
@@ -304,6 +329,7 @@ export const WikiLink = BaseWikiLink.extend<{ docName: string }>({
               getPos: safeGetPos,
               onClose: ctx.deactivate,
               onNavigate: (newTab: boolean) => handlePrimary({ newTab }),
+              hostScoped,
             }),
         },
         handlePrimary,
@@ -340,6 +366,7 @@ export const WikiLink = BaseWikiLink.extend<{ docName: string }>({
           layer.deregister(nodeId);
           unsubscribePageListCache();
           unsubscribePolicy();
+          unsubscribeHost();
         },
       };
     };

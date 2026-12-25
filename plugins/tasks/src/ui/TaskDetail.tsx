@@ -151,8 +151,8 @@ export function TaskDetail({
   const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {}, { enabled: task.type === "agent" });
   const space = agent ? (spaces.data ?? []).find((s) => s.id === agent.spaceId) : undefined;
   const zone = useCapability<{ dateTime: { zone: string } }>("settings.get", {}).data?.dateTime.zone;
-  const openWiki = (target: string) => {
-    onOpenNotes(target);
+  const openWiki = (target: string, stillCurrent?: () => boolean) => {
+    onOpenNotes(target, stillCurrent);
   };
   const previewing = !pending && previewStatus === "completed" && task.status !== "completed";
   const reasons = [...task.dependencyProblems, ...task.waitingReasons];
@@ -413,7 +413,15 @@ export function TaskDetail({
 }
 
 /** 评论时间线：评论、系统事件、请求卡片、结果卡片都来自任务文件里的 `<comments>`（外部编辑器改了也会刷新）。 */
-function Timeline({ task, zone, onOpen }: { task: TaskDto; zone: string | undefined; onOpen(target: string): void }) {
+function Timeline({
+  task,
+  zone,
+  onOpen,
+}: {
+  task: TaskDto;
+  zone: string | undefined;
+  onOpen(target: string, stillCurrent?: () => boolean): void;
+}) {
   if (task.comments.length === 0) return null;
   return (
     <section className="hu-tw-detail-section tw-timeline" data-testid="task-timeline" aria-label={t.detail.timeline}>

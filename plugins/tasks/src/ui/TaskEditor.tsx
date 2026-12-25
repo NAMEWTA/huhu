@@ -236,7 +236,7 @@ export function TaskEditor({
   folders: TaskFolderTree["folders"];
   onClose(): void;
   onClosed?(): void;
-  onOpenPath?(path: string): void;
+  onOpenPath?(path: string, stillCurrent?: () => boolean): void;
   retainEditingTask?(task: TaskDto | null): void;
   detail?: {
     locked: boolean;
