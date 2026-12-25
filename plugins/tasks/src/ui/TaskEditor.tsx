@@ -1,38 +1,17 @@
-import { futureReminderTime, TaskDtoSchema, TaskPatchSchema, type TaskFolderTree } from "@huhu/contracts";
-import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { TaskExecutionFields, useTaskExecutionSetup } from "./TaskExecutionFields.js";
-import { TaskEditorTagField } from "./TaskEditorTagField.js";
-import { FolderOptions } from "./TaskFolderEditor.js";
+import { futureReminderTime } from "@huhu/contracts";
+import { useTaskExecutionSetup } from "./TaskExecutionFields.js";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { normalizeTag, type TaskDto } from "@huhu/contracts";
-import { Button } from "@huhu/ui/controls";
-import {
-  Banner,
-  ConfirmDialog,
-  ConflictResolver,
-  CopyFeedbackButton,
-  KeyValueGrid,
-  copyText,
-  Segmented,
-  Combobox,
-  Field,
-  FormDialog,
-  Select,
-} from "@huhu/ui";
-import { CalendarDateField, DateTimeField } from "@huhu/ui/date-controls";
 import {
   type SavePermit,
   CapabilityError,
   createRequestId,
   createPlanIntentId,
-  host,
   useDiscoveredCapabilities,
   useEngine,
   useWorkbenchTimeZone,
-  WorkbenchTimeZoneStatus,
 } from "@huhu/workbench";
-import { Bot, User } from "lucide-react";
-import { type ReactNode, useCallback, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from "react";
 import { draftFromTask, draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
 import {
   taskDetailDrafts,
@@ -41,7 +20,6 @@ import {
   detailPatch,
   type TaskDetailSnapshot,
 } from "./detail-draft.js";
-import { conflictFields, rescueText } from "./task-fields.js";
 import { useTaskDirtyDocOwner, type TaskDirtyActions } from "./useTaskDirtyDocOwner.js";
 import { type TaskEditorWritePort, useTaskEditorWritePort } from "./useTaskEditorWritePort.js";
 import { useTaskDetailSessionOwner } from "./useTaskDetailSessionOwner.js";
@@ -53,15 +31,19 @@ import {
   taskReceipt,
   useTaskDraft,
   type CreateIntent,
-  type QuickSource,
 } from "./task-drafts.js";
 import { t } from "./i18n.js";
-import { confirmsComposition } from "./TaskQuickAdd.js";
 import { dependencyChoices } from "./TaskDependencyPanel.js";
 import { recoverTaskReminder } from "./TaskReminderPlans.js";
-import { TaskMarkdownInput } from "./compact.js";
+import { taskEditorFields } from "./TaskEditorFields.js";
+import { renderTaskEditorInline } from "./TaskEditorInline.js";
+import { renderTaskEditorCreate } from "./TaskEditorCreate.js";
+import { taskEditorStorageBanner } from "./TaskEditorStorageBanner.js";
+import { useTaskDraftExport } from "./useTaskDraftExport.js";
+import { taskEditorRecoveryActions, taskEditorInlineRecoveryActions } from "./task-editor-recovery-actions.js";
+import type { EditorDraft, TaskEditorComparison, TaskEditorProps } from "./task-editor-types.js";
 
-export type EditorDraft = TaskDraft & { prerequisiteId?: string | undefined; reminderAt?: string | null | undefined };
+export type { EditorDraft } from "./task-editor-types.js";
 
 /** 新建与编辑共用表单，Agent 执行配置排在通用字段之后。 */
 export function TaskEditor({
@@ -80,35 +62,7 @@ export function TaskEditor({
   retainEditingTask,
   writable = true,
   onSaved,
-}: {
-  open: boolean;
-  task: TaskDto | null;
-  initial?: Partial<EditorDraft>;
-  draftScope?: string;
-  quickSource?: QuickSource | undefined;
-  candidates?: readonly TaskDto[];
-  folders: TaskFolderTree["folders"];
-  onClose(): void;
-  onClosed?(): void;
-  onOpenPath?(path: string, stillCurrent?: () => boolean): void;
-  retainEditingTask?(task: TaskDto | null): void;
-  detail?: {
-    locked: boolean;
-    lockReason: ReactNode;
-    actions: ReactNode;
-    status: ReactNode;
-    completion: ReactNode;
-    reminders: ReactNode;
-    dependencies: ReactNode;
-  };
-  writable?: boolean;
-  onCreate?(
-    input: ReturnType<typeof draftToWritable> & { prerequisiteIds?: string[] },
-    reminderAt: string | null | undefined,
-    intent: CreateIntent,
-  ): Promise<TaskDto>;
-  onSaved(saved: TaskDto, source?: QuickSource): void;
-}) {
+}: TaskEditorProps) {
   const engine = useEngine();
   const { edits } = taskDetailDrafts(engine);
   const [pending] = useState(() => task && edits.get(task.id));
@@ -124,11 +78,7 @@ export function TaskEditor({
   const [draftInvalid, setDraftInvalid] = useState(false);
   const [restored, setRestored] = useState(false);
   const [checkingRecovery, setCheckingRecovery] = useState(false);
-  const [comparison, setComparison] = useState<{
-    latest: TaskDto;
-    draft: TaskDraft;
-    retry: TaskDetailSnapshot["inFlight"];
-  } | null>(null);
+  const [comparison, setComparison] = useState<TaskEditorComparison | null>(null);
   const retryIntent = useRef<TaskDetailSnapshot["inFlight"]>(null);
   const rescue = useMemo(() => {
     if (!recovery) return null;
@@ -517,61 +467,31 @@ export function TaskEditor({
     };
   }, []);
 
-  async function inspectRecovery() {
-    if (!recovery || !start || frozen.current || checkingRecovery || !draftSessionActive(engine)) return;
-    setCheckingRecovery(true);
-    try {
-      const saved = JSON.parse(recovery) as TaskDetailSnapshot;
-      if (saved.taskId !== start.id || typeof saved.expectedVersion !== "string")
-        throw new Error("草稿与当前任务不匹配");
-      // Incomplete titles are valid drafts. The normal save path still validates the input.
-      const patch = TaskPatchSchema.extend({ title: TaskDtoSchema.shape.title.optional() }).parse(saved.patch);
-      const inflight = saved.inFlight;
-      if (inflight && (inflight.capability !== "tasks.update" || !inflight.intentKey))
-        throw new Error("草稿缺少原操作标识");
-      const completed = inflight ? await taskReceipt(engine, "tasks.update", inflight, start.id) : null;
-      if (frozen.current || !draftSessionActive(engine)) return;
-      const retry = inflight && completed === undefined ? inflight : null;
-      const latest = completed ?? (await engine.call<TaskDto>("tasks.read", { id: start.id }));
-      if (frozen.current || !draftSessionActive(engine)) return;
-      const remaining = { ...patch };
-      if (completed && inflight?.patch) {
-        // A field changed back to its old value while saving drops out of the original patch.
-        const local = rescue && draftToWritable(rescue);
-        for (const key of Object.keys(inflight.patch) as (keyof typeof inflight.patch)[]) {
-          if (local && !(key in remaining)) Object.assign(remaining, { [key]: local[key] });
-          if (JSON.stringify(inflight.patch[key]) === JSON.stringify(remaining[key])) delete remaining[key];
-        }
-      }
-      if (completed && !Object.keys(remaining).length) {
-        if (!(await persist(null)) || frozen.current) return;
-        setRecovery(null);
-        rebase(latest, draftFromTask(latest));
-        setFailure(null);
-        onSaved(latest);
-        return;
-      }
-      const recovered = draftFromTask(TaskDtoSchema.parse({ ...latest, ...remaining }));
-      setComparison({ latest, draft: recovered, retry });
-      setReviewLater(false);
-      setFailure(
-        retry
-          ? "未查到原操作。请核对最新版本，重提将沿用原操作标识。"
-          : latest.version !== saved.expectedVersion || latest.editHash !== saved.baseEditHash
-            ? "任务版本已变化，请对照最新内容后决定是否恢复。"
-            : null,
-      );
-    } catch (error) {
-      if (!frozen.current)
-        setFailure(
-          error instanceof Error && error.name !== "ZodError" && !(error instanceof SyntaxError)
-            ? error.message
-            : "无法解析本机草稿，请先复制可恢复的内容。",
-        );
-    } finally {
-      if (!frozen.current) setCheckingRecovery(false);
-    }
-  }
+  const { inspectRecovery, readReminderTask, discardReminderRecord } = taskEditorRecoveryActions({
+    engine,
+    recovery,
+    start,
+    frozen,
+    checkingRecovery,
+    rescue,
+    persist,
+    rebase,
+    setCheckingRecovery,
+    setRecovery,
+    setComparison,
+    setReviewLater,
+    setFailure,
+    onSaved,
+    confirmDiscard,
+    reminderTask,
+    creating,
+    savingRef,
+    setReminderTask,
+    setSaving,
+    setDirty,
+    setConfirmDiscard,
+    onClose,
+  });
 
   function save(): Promise<boolean> {
     if (inComposition()) {
@@ -600,42 +520,6 @@ export function TaskEditor({
     savingTask.current = run();
     return savingTask.current;
   }
-  async function readReminderTask(id: string) {
-    try {
-      return await engine.call<TaskDto>("tasks.read", { id });
-    } catch (error) {
-      if (error instanceof CapabilityError && error.code === "NOT_FOUND") {
-        if (!frozen.current) setReminderTask("missing");
-        throw new Error("找不到原任务，可能已被删除。可以重试或放弃本地续办记录。");
-      }
-      throw error;
-    }
-  }
-
-  async function discardReminderRecord() {
-    if (
-      !confirmDiscard ||
-      reminderTask !== "missing" ||
-      !creating?.taskId ||
-      savingRef.current ||
-      frozen.current ||
-      !draftSessionActive(engine)
-    )
-      return;
-    savingRef.current = true;
-    setSaving(true);
-    try {
-      if (!(await persist(null)) || frozen.current) return;
-      setDirty(false);
-      setConfirmDiscard(false);
-      // Close directly: requestClose would write the intent back, onSaved would consume the quick draft.
-      onClose();
-    } finally {
-      savingRef.current = false;
-      if (!frozen.current) setSaving(false);
-    }
-  }
-
   async function writeOnce(scopeCurrent: () => boolean, permit?: SavePermit): Promise<boolean> {
     const closed = () => !scopeCurrent() || frozen.current;
     const allowed = () =>
@@ -880,306 +764,88 @@ export function TaskEditor({
   }
   const err = (k: string): string | null => (problems.includes(k) ? (t.editor.errors[k] ?? null) : null);
 
-  const [exportNotice, setExportNotice] = useState<string | null>(null);
-  const exportRevision = useRef(0);
-  const rescueDraft = () => rescue ?? comparison?.draft ?? liveDraft();
-  const clipboardLimit = 100_000;
-  useLayoutEffect(() => {
-    exportRevision.current++;
-    if (exportNotice === null) return;
-    // Retire feedback for the previous revision, including pending save dialogs.
-    const unresolvedDraft = conflict || recovery || (!writable && dirty);
-    const value = rescueDraft();
-    setExportNotice(
-      unresolvedDraft && (value.body.length > clipboardLimit || rescueText(value, folders).length > clipboardLimit)
-        ? "当前草稿可另存为文本文件。"
-        : null,
-    );
-  }, [draft, tagInput, recovery, comparison, conflict, dirty, writable, folders]);
-
-  const copyDraft = async () => {
-    const text = rescueText(rescueDraft(), folders);
-    const desktopHost = host();
-    exportRevision.current++;
-    // The desktop IPC resolves without writing above this UTF-16 length.
-    if (desktopHost?.copyText && text.length > clipboardLimit) {
-      setExportNotice("完整草稿超过桌面剪贴板的 100,000 字符上限，未复制。请另存为文本文件。");
-      return false;
-    }
-    setExportNotice(null);
-    return (await copyText(text, desktopHost?.copyText)) === "copied";
-  };
-  async function exportDraft() {
-    const revision = ++exportRevision.current;
-    const report = (message: string) => {
-      if (!frozen.current && exportRevision.current === revision) setExportNotice(message);
-    };
-    try {
-      const saved = await host()?.saveTextFile("任务草稿.txt", rescueText(rescueDraft(), folders));
-      report(saved ? "完整草稿已另存为文本文件。" : "草稿未保存，请重新选择保存位置。");
-    } catch {
-      report("保存失败，请重试。");
-    }
-  }
-  const storageIssue = slot.error || (draftInvalid ? "无法读取本机草稿，请检查草稿后重试。" : "");
-  const storageBanner = storageIssue ? (
-    <Banner
-      tone="danger"
-      action={
-        !slot.ready ? (
-          <Button onClick={slot.retry}>重新读取草稿</Button>
-        ) : draftInvalid && writable ? (
-          <Button
-            onClick={async () => {
-              if (await persist(null)) setDraftInvalid(false);
-            }}
-          >
-            删除损坏的草稿
-          </Button>
-        ) : undefined
-      }
-    >
-      {storageIssue}
-    </Banner>
-  ) : null;
-  const titleField = (
-    <Field label={t.editor.name} htmlFor={titleId} error={err("title")}>
-      <input
-        ref={titleInput}
-        id={titleId}
-        aria-required="true"
-        aria-invalid={problems.includes("title")}
-        aria-describedby={err("title") ? `${titleId}-error` : undefined}
-        {...(start && { className: "hu-input-heading", "data-testid": "detail-title", "data-detail-focus": true })}
-        value={draft.title}
-        maxLength={200}
-        onChange={(event) => set("title", event.target.value)}
-        onCompositionStart={() => {
-          composingTitle.current = true;
-        }}
-        onCompositionEnd={() => {
-          composingTitle.current = false;
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            if (!start || composingTitle.current || confirmsComposition(event)) event.preventDefault();
-            else if (start) {
-              event.preventDefault();
-              event.currentTarget.blur();
-            }
-          }
-        }}
-        placeholder={t.editor.namePlaceholder}
-      />
-    </Field>
-  );
-  const folderField = (
-    <Field label={t.editor.folder} htmlFor={folderFieldId} layout={start ? "inline" : undefined}>
-      <Select
-        id={folderFieldId}
-        value={draft.folderId ?? ""}
-        onChange={(event) => set("folderId", event.currentTarget.value || null)}
-        data-testid="task-folder"
-      >
-        {draft.folderId && !folders.some(({ id }) => id === draft.folderId) ? (
-          <option value={draft.folderId} disabled>
-            分类不存在
-          </option>
-        ) : null}
-        <FolderOptions folders={folders} />
-      </Select>
-    </Field>
-  );
-  const typeField = (
-    <Field label={t.editor.type} htmlFor={typeId}>
-      <Select
-        id={typeId}
-        value={draft.type}
-        onChange={(event) => set("type", event.target.value === "agent" ? "agent" : "human")}
-        data-testid="task-type"
-      >
-        <option value="human">{t.editor.human}</option>
-        <option value="agent">{t.editor.agent}</option>
-      </Select>
-    </Field>
-  );
-  const tagsField = (
-    <TaskEditorTagField
-      id={tagId}
-      editing={!!start}
-      tags={draft.tags}
-      input={tagInput}
-      composing={composingTag}
-      onTags={(tags) => set("tags", tags)}
-      onInput={(value) => {
-        setTagInput(value);
-        setDirty(true);
-      }}
-      onAdd={addTag}
-    />
-  );
-  const dates = (
-    <>
-      <WorkbenchTimeZoneStatus status={timeZone} />
-      <CalendarDateField
-        label={t.editor.due}
-        showLabel
-        value={draft.due}
-        onChange={(value) => set("due", value)}
-        data-testid="task-due"
-      />
-    </>
-  );
-  const bodyField = (
-    <Field label={t.editor.body} help={t.editor.bodyHint}>
-      <div className="tasks-body-editor" data-task-body-editor="" data-testid="task-body">
-        <TaskMarkdownInput
-          id={`task-body-${start?.id ?? "new"}`}
-          value={draft.body}
-          onChange={(v) => set("body", v)}
-          onPort={connectBodyPort}
-          {...(onOpenPath && { onOpen: onOpenPath })}
-          placeholder={t.editor.bodyLabel}
-        />
-      </div>
-    </Field>
-  );
-  const fields = (
-    <>
-      {" "}
-      {!start && (
-        <>
-          {titleField}
-          {bodyField}
-          {folderField}
-          {tagsField}
-          {dates}
-          {typeField}
-        </>
-      )}
-      {!start && candidates ? (
-        <>
-          <Button
-            variant="ghost"
-            aria-expanded={planning}
-            aria-controls={planId}
-            disabled={reminderUnresolved}
-            onClick={() => setPlanning(!planning)}
-            data-testid="task-planning"
-          >
-            前置任务与提醒{draft.prerequisiteId ? " · 已选前置" : ""}
-            {draft.reminderAt ? " · 已设时间" : ""}
-          </Button>
-          <section id={planId} hidden={!planning}>
-            {planning ? (
-              <div className="tasks-create-plan">
-                <div className="tasks-dependency-picker">
-                  <span className="hu-field-label">前置任务</span>
-                  <Combobox
-                    label="前置任务"
-                    placeholder="按分类或标题搜索"
-                    options={prerequisites}
-                    value={draft.prerequisiteId ?? ""}
-                    onChange={(id) => set("prerequisiteId", id)}
-                  />
-                  {draft.prerequisiteId ? (
-                    <Button variant="ghost" onClick={() => set("prerequisiteId", "")}>
-                      清除前置
-                    </Button>
-                  ) : null}
-                </div>
-                <DateTimeField
-                  label="提醒时间"
-                  showLabel
-                  name="reminderAt"
-                  data-testid="task-create-reminder"
-                  field={{ kind: "instant", value: draft.reminderAt ?? null }}
-                  timeZone={scheduleZone}
-                  disabled={!timeZone.zone || !scheduleZone || !canRemind}
-                  onUnresolvedChange={setReminderUnresolved}
-                  onChange={(next) => {
-                    if (next.kind === "instant") set("reminderAt", next.value);
-                  }}
-                />
-                {draft.reminderAt && (!timeZone.zone || !canRemind) ? (
-                  <Button variant="ghost" onClick={() => set("reminderAt", null)}>
-                    清除提醒
-                  </Button>
-                ) : null}
-                <p className="tasks-hint">
-                  {canRemind ? "任务创建后单独保存提醒，可在任务详情管理。" : "当前会话无法创建提醒。"}
-                </p>
-              </div>
-            ) : null}
-          </section>
-        </>
-      ) : null}
-      {draft.type === "agent" ? (
-        <TaskExecutionFields
-          setup={execution}
-          draft={draft}
-          locked={detail?.locked === true}
-          err={err}
-          spaceId={spaceId}
-          providerId={providerId}
-          targetId={targetId}
-          scheduleZone={scheduleZone}
-          timeZoneReady={!!timeZone.zone}
-          onUnresolved={setDispatchUnresolved}
-          set={set}
-          setDraft={setDraft}
-          setProblems={setProblems}
-        />
-      ) : null}
-    </>
-  );
+  const { exportNotice, copyDraft, exportDraft } = useTaskDraftExport({
+    draft,
+    tagInput,
+    recovery,
+    comparison,
+    conflict,
+    dirty,
+    writable,
+    folders,
+    frozen,
+    rescueDraft: () => rescue ?? comparison?.draft ?? liveDraft(),
+  });
+  const storageBanner = taskEditorStorageBanner({
+    slot,
+    draftInvalid,
+    writable,
+    deleteCorruptDraft: async () => {
+      if (await persist(null)) setDraftInvalid(false);
+    },
+  });
+  const fieldsView = taskEditorFields({
+    start,
+    draft,
+    folders,
+    problems,
+    err,
+    titleInput,
+    composingTitle,
+    titleId,
+    folderFieldId,
+    typeId,
+    tagId,
+    tagInput,
+    composingTag,
+    setTagInput,
+    setDirty,
+    addTag,
+    connectBodyPort,
+    onOpenPath,
+    timeZone,
+    candidates,
+    planning,
+    planId,
+    reminderUnresolved,
+    setPlanning,
+    prerequisites,
+    scheduleZone,
+    canRemind,
+    setReminderUnresolved,
+    execution,
+    detail,
+    spaceId,
+    providerId,
+    targetId,
+    setDispatchUnresolved,
+    set,
+    setDraft,
+    setProblems,
+  });
 
   if (start && detail) {
-    const blocked = !writable || !!recovery || !slot.ready;
-    const latestConflict = comparison?.latest ?? conflict;
-    const local = comparison?.draft ?? draft;
-    const proposed = conflict ? mergeDetail(start, draft, conflict).draft : local;
-    const cancelLeave = () => {
-      setReviewLater(true);
-      titleInput.current?.focus();
-    };
-    const restore = (submit: boolean) => {
-      if (!comparison || !writeAllowed.current || frozen.current) return;
-      retryIntent.current = comparison.retry;
-      rebase(comparison.latest, comparison.draft);
-      setTagInput("");
-      setRecovery(null);
-      setComparison(null);
-      setReviewLater(false);
-      setFailure(null);
-      selectSave(submit);
-      void keepRestored(comparison.latest, comparison.draft);
-    };
-    async function keepRestored(latest: TaskDto, value: EditorDraft) {
-      const patch = detailPatch(latest, value);
-      await persist(
-        Object.keys(patch).length
-          ? {
-              taskId: latest.id,
-              expectedVersion: latest.version,
-              baseEditHash: latest.editHash,
-              patch,
-              inFlight: retryIntent.current,
-              draft: value,
-            }
-          : null,
-      );
-    }
-    const resolveConflict = (acceptRemote: boolean) => {
-      if (!conflict || !writeAllowed.current || frozen.current) return;
-      setReviewLater(false);
-      rebase(conflict, mergeDetail(start, liveDraft(), conflict, acceptRemote).draft);
-      setTagInput("");
-      setConflict(null);
-      setFailure(null);
-      selectSave(true);
-    };
-    const blur = (event: React.FocusEvent<HTMLElement>) => {
+    const recoveryActions = taskEditorInlineRecoveryActions({
+      start,
+      comparison,
+      conflict,
+      writeAllowed,
+      frozen,
+      retryIntent,
+      rebase,
+      setTagInput,
+      setRecovery,
+      setComparison,
+      setReviewLater,
+      setFailure,
+      selectSave,
+      persist,
+      liveDraft,
+      setConflict,
+      titleInput,
+      operation,
+    });
+    const blur = (event: FocusEvent<HTMLElement>) => {
       const next = event.relatedTarget;
       if (
         next instanceof Element &&
@@ -1189,264 +855,76 @@ export function TaskEditor({
         return;
       queueSave();
     };
-    return (
-      <div
-        className="tasks-editor tasks-inline-editor"
-        data-testid="task-detail-editor"
-        role="group"
-        aria-label={t.editor.editTitle}
-        onCompositionStartCapture={() => {
-          composing.current = true;
-        }}
-        onCompositionEndCapture={() => {
-          composing.current = false;
-          if (afterComposition.current) {
-            afterComposition.current = false;
-            void Promise.resolve().then(queueSave);
-          }
-        }}
-      >
-        <div className="tasks-edit-bar">
-          <div inert={blocked || detail.locked} aria-disabled={blocked || detail.locked}>
-            <Segmented<TaskDraft["type"]>
-              label="执行方式"
-              testId="task-mode"
-              value={draft.type}
-              options={[
-                { value: "human", label: "个人待办", icon: User },
-                { value: "agent", label: "Agent 执行", icon: Bot },
-              ]}
-              onChange={(mode) => {
-                if (!blocked && !detail.locked) set("type", mode);
-              }}
-            />
-          </div>
-          <span role="status" data-testid="task-save-state">
-            {saving
-              ? "保存中…"
-              : failure || conflict || recovery || problems.length || unresolved
-                ? "待处理"
-                : dirty
-                  ? "编辑中"
-                  : "已保存"}
-          </span>
-          {detail.actions}
-        </div>
-        {detail.lockReason}
-        {storageBanner}
-        {exportNotice && (
-          <Banner action={<Button onClick={() => void exportDraft()}>另存完整草稿</Button>}>
-            <span role="status">{exportNotice}</span>
-          </Banner>
-        )}
-        {!writable && (
-          <Banner
-            tone="danger"
-            action={
-              <>
-                <CopyFeedbackButton label="复制本地修改" text="复制本地修改" onCopy={copyDraft} />
-                <Button
-                  disabled={saving}
-                  onClick={() => {
-                    operation.current = null;
-                    rebase(start, draftFromTask(start));
-                    setRecovery(null);
-                    setComparison(null);
-                    setTagInput("");
-                    setFailure(null);
-                    setConflict(null);
-                    void persist(null);
-                  }}
-                >
-                  放弃本地修改
-                </Button>
-              </>
-            }
-          >
-            任务已删除或变为只读。请复制未保存的内容。
-          </Banner>
-        )}
-        {recovery && writable && (
-          <section aria-label="本机任务草稿">
-            <Banner tone="blue">本机有尚未确认的任务草稿。请核对原操作和最新版本。</Banner>
-            <Button disabled={checkingRecovery} onClick={() => void inspectRecovery()}>
-              核对草稿与原操作
-            </Button>
-            {!comparison && rescue ? (
-              <CopyFeedbackButton label="复制本地修改" text="复制本地修改" onCopy={copyDraft} />
-            ) : null}
-            <Button
-              disabled={checkingRecovery}
-              onClick={async () => {
-                if (!(await persist(null))) return;
-                setRecovery(null);
-                setComparison(null);
-                setReviewLater(false);
-                setFailure(null);
-              }}
-            >
-              删除本机草稿
-            </Button>
-          </section>
-        )}
-        {failure && (
-          <Banner
-            tone="danger"
-            action={
-              !recovery && !conflict ? (
-                <Button disabled={saving || !writable} onClick={() => void save()}>
-                  重试
-                </Button>
-              ) : undefined
-            }
-          >
-            {failure}
-          </Banner>
-        )}
-        {latestConflict && writable && (
-          <section aria-label="版本冲突">
-            {reviewLater ? (
-              <Button onClick={() => setReviewLater(false)}>继续核对版本</Button>
-            ) : (
-              <>
-                <h3>核对最新版本</h3>
-                <KeyValueGrid items={[{ label: "最新版本", value: latestConflict.version, truncate: true }]} />
-                <ConflictResolver
-                  fields={conflictFields(proposed, draftFromTask(latestConflict), folders)}
-                  loading={saving || checkingRecovery}
-                  onCopy={copyDraft}
-                  onCancel={cancelLeave}
-                  onResubmit={() => (comparison ? restore(true) : resolveConflict(false))}
-                />
-                {comparison ? (
-                  <Button onClick={() => restore(false)}>恢复到编辑器</Button>
-                ) : (
-                  <Button disabled={saving} onClick={() => resolveConflict(true)}>
-                    采用新版
-                  </Button>
-                )}
-              </>
-            )}
-          </section>
-        )}
-        <div className="tasks-detail-head">
-          {detail.completion}
-          <div className="tasks-detail-name" onBlur={blur}>
-            <fieldset disabled={blocked}>{titleField}</fieldset>
-          </div>
-          {detail.status}
-        </div>
-        <div className="tasks-props" data-testid="detail-props">
-          <fieldset disabled={blocked}>{folderField}</fieldset>
-          <fieldset disabled={blocked} onBlur={blur}>
-            {tagsField}
-          </fieldset>
-          <fieldset disabled={blocked}>{dates}</fieldset>
-          {detail.reminders}
-        </div>
-        <fieldset disabled={blocked} onBlur={blur}>
-          {bodyField}
-        </fieldset>
-        {detail.dependencies}
-        <fieldset disabled={blocked}>{fields}</fieldset>
-      </div>
-    );
+    return renderTaskEditorInline({
+      start,
+      detail,
+      draft,
+      writable,
+      recovery,
+      slotReady: slot.ready,
+      comparison,
+      conflict,
+      saving,
+      failure,
+      problems,
+      unresolved,
+      dirty,
+      storageBanner,
+      exportNotice,
+      rescue,
+      checkingRecovery,
+      reviewLater,
+      fieldsView,
+      set,
+      exportDraft,
+      copyDraft,
+      inspectRecovery,
+      save,
+      setReviewLater,
+      blur,
+      folders,
+      ...recoveryActions,
+      onCompositionStart: () => {
+        composing.current = true;
+      },
+      onCompositionEnd: () => {
+        composing.current = false;
+        if (afterComposition.current) {
+          afterComposition.current = false;
+          void Promise.resolve().then(queueSave);
+        }
+      },
+    });
   }
 
-  const form = (
-    <FormDialog
-      open={open}
-      busy={saving || confirmDiscard}
-      dismissOnBackdrop
-      {...(onClosed && { onClosed })}
-      compact
-      layout="small-form"
-      testId="task-editor"
-      title={t.editor.newTitle}
-      initialFocusRef={titleInput}
-      error={failure ? (creating?.taskId ? failure : `${t.editor.saveFailed}：${failure}`) : null}
-      onClose={requestClose}
-      onSubmit={(event) => event.preventDefault()}
-      actions={() => (
-        <>
-          <Button onClick={requestClose}>{t.editor.cancel}</Button>
-          <Button
-            type="button"
-            onClick={() => void save()}
-            variant="primary"
-            disabled={!slot.ready || draftInvalid || !writable}
-            loading={saving}
-            data-testid="task-save"
-          >
-            {creating?.taskId ? "核对并续办提醒" : creating ? "核对并重试创建" : t.editor.save}
-          </Button>
-        </>
-      )}
-      main={
-        <>
-          {storageBanner}
-          {creating?.taskId ? (
-            <Banner
-              action={
-                reminderTask === "missing" ? (
-                  <Button disabled={saving} onClick={() => setConfirmDiscard(true)}>
-                    放弃续办记录
-                  </Button>
-                ) : (
-                  reminderTask && (
-                    <Button
-                      disabled={saving}
-                      onClick={async () => {
-                        if (!savingRef.current && (await persist(null)) && !frozen.current)
-                          onSaved(reminderTask, source.current);
-                      }}
-                    >
-                      放弃续办提醒并打开任务
-                    </Button>
-                  )
-                )
-              }
-            >
-              {reminderTask === "missing" ? "本地仍保留续办记录。" : "任务已创建，将先核对已有提醒。"}原提醒时间为{" "}
-              {scheduleZone
-                ? formatVaultInstant(draft.reminderAt, scheduleZone, { includeYear: true })
-                : draft.reminderAt}
-              。
-            </Banner>
-          ) : creating ? (
-            <Banner>将先核对原操作。若未查到记录，会沿用原标识重试创建。创建成功后会核对随单提醒。</Banner>
-          ) : restored ? (
-            <Banner tone="blue">已恢复本机草稿，确认保存后才会创建任务。</Banner>
-          ) : null}
-          <div
-            className="tasks-editor"
-            inert={!slot.ready || draftInvalid || saving || !!creating || !writable}
-            onBlur={() => {
-              if (open && dirty && !savingRef.current) void keepLocal();
-            }}
-          >
-            {fields}
-          </div>
-        </>
-      }
-    />
-  );
-  return (
-    <>
-      {form}
-      <ConfirmDialog
-        open={open && confirmDiscard}
-        testId="task-discard-reminder"
-        title="放弃续办记录？"
-        confirmLabel="确认放弃"
-        danger
-        loading={saving}
-        error={slot.error ? "无法删除本地续办记录，请检查本机存储后重试。" : null}
-        onCancel={() => setConfirmDiscard(false)}
-        onConfirm={() => void discardReminderRecord()}
-      >
-        <p>仅删除本机保存的「{draft.title}」提醒续办记录。任务和已有提醒不受影响，放弃后无法再从这里续办。</p>
-      </ConfirmDialog>
-    </>
-  );
+  return renderTaskEditorCreate({
+    open,
+    saving,
+    confirmDiscard,
+    onClosed,
+    titleInput,
+    failure,
+    creating,
+    requestClose,
+    save,
+    slotReady: slot.ready,
+    draftInvalid,
+    writable,
+    storageBanner,
+    reminderTask,
+    setConfirmDiscard,
+    scheduleZone,
+    draft,
+    restored,
+    fields: fieldsView.fields,
+    slotError: slot.error,
+    discardReminderRecord,
+    abandonContinuation: async () => {
+      if (reminderTask && reminderTask !== "missing" && !savingRef.current && (await persist(null)) && !frozen.current)
+        onSaved(reminderTask, source.current);
+    },
+    checkpointOnBlur: () => {
+      if (open && dirty && !savingRef.current) void keepLocal();
+    },
+  });
 }
