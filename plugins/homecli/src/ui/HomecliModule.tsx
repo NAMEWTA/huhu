@@ -5,7 +5,6 @@ import {
   AdjustableSeparator,
   DialogPresence,
   Button,
-  ChoiceSegmented,
   Dialog,
   EmptyState,
   Field,
@@ -21,7 +20,6 @@ import {
 import { type TerminalControl } from "@huhu/ui/terminal";
 import {
   ArrowLeft,
-  FileText,
   FolderOpen,
   FolderTree,
   GitBranch,
@@ -88,9 +86,7 @@ import { useAgentTree, useLiveAgents, usePolling, type AgentSelection } from "./
 import { ActiveResult, useAgentResults } from "./AgentResults.js";
 import { onWorkbenchCommand } from "./workbench-command.js";
 import {
-  WorkbenchAuxiliary,
   WorkbenchPalette,
-  WorkbenchToolGroup,
   readPreset,
   storePreset,
   type WorkbenchCommand,
@@ -146,6 +142,8 @@ import {
 import { AgentPreviewTerminal, LiveWorkspaceTerminal, type LiveTerminalSelection } from "./LiveWorkspaceTerminal.js";
 import { HomecliNavigationContent } from "./HomecliNavigationContent.js";
 import { useWorkspaceHistoryAccess } from "./workspace-history-access.js";
+import { WorkspaceInspectorFrame } from "./WorkspaceInspectorFrame.js";
+import { useScopedToolCounts, useWorkspaceInspectorLayout, type AuxiliaryView } from "./workspace-inspector-layout.js";
 import { SpaceActionsMenu, SpaceMark, type SpaceActions } from "./SpaceActionsMenu.js";
 import {
   parseWorkspaceLocation,
@@ -179,13 +177,6 @@ interface LaunchIntent {
 }
 // ConPTY can leave the current prompt untouched after a resize. Let xterm wrap it before trimming cells.
 const windowsShellDisplay = { reflowCursorLine: true };
-const spaceViews = [
-  { id: "files", label: "文件", icon: FolderOpen },
-  { id: "changes", label: "变更", icon: GitBranch },
-  { id: "history", label: "历史", icon: History },
-] as const;
-type AuxiliaryView = (typeof spaceViews)[number]["id"];
-type CountedTool = "files" | "changes" | "review";
 type HistoryLocation = {
   spaceId: string;
   sessionId: string;
@@ -739,49 +730,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const historyMemory = useRef(new Map<string, HistoryMemory>());
   const sidebarId = useId();
   const inspectorId = useId();
-  const body = useRef<HTMLDivElement>(null);
-  const [bodySize, setBodySize] = useState({ width: 0, gutter: 0 });
-  const { width: bodyWidth, gutter: inspectorGutter } = bodySize;
-  const [sidebarWidth, setSidebarWidth] = useState(232);
-  const [inspectorWidth, setInspectorWidth] = useState(310);
-  const toolsKey = JSON.stringify(["homecli.tools", engine.vaultId, toolSpace?.machineId, toolSpace?.id]);
-  const [restoredTools, setRestoredTools] = useState("");
-  useLayoutEffect(() => {
-    if (!toolSpace || restoredTools === toolsKey) return;
-    let saved: { width?: number; open?: AuxiliaryView } | null = null;
-    try {
-      saved = JSON.parse(localStorage.getItem(toolsKey) ?? "null");
-    } catch {}
-    setInspectorWidth(typeof saved?.width === "number" ? Math.max(220, Math.min(saved.width, 560)) : 310);
-    setAux(spaceViews.find((item) => item.id === saved?.open)?.id ?? null);
-    setShowReview(false);
-    setRestoredTools(toolsKey);
-  }, [toolsKey, restoredTools, toolSpace]);
-  useEffect(() => {
-    if (!toolSpace || toolsKey !== restoredTools) return;
-    try {
-      localStorage.setItem(toolsKey, JSON.stringify({ width: inspectorWidth, open: aux }));
-    } catch {}
-  }, [aux, toolsKey, restoredTools, toolSpace, inspectorWidth]);
-  useLayoutEffect(() => {
-    const element = body.current!;
-    const measure = () => {
-      const width = element.clientWidth;
-      const gutter = Number.parseFloat(getComputedStyle(element).columnGap) || 0;
-      setBodySize((previous) =>
-        previous.width === width && previous.gutter === gutter ? previous : { width, gutter },
-      );
-    };
-    const observer = new ResizeObserver(measure);
-    const pointer = element.ownerDocument.defaultView?.matchMedia?.("(pointer: coarse)");
-    observer.observe(element);
-    pointer?.addEventListener?.("change", measure);
-    measure();
-    return () => {
-      observer.disconnect();
-      pointer?.removeEventListener?.("change", measure);
-    };
-  }, []);
+  const { body, sidebarWidth, setSidebarWidth, inspector, maxInspector, overlay, setInspectorWidth } =
+    useWorkspaceInspectorLayout(engine.vaultId, toolSpace, aux, setAux, setShowReview);
   const directoryScope = [
     engine.vaultId,
     engine.connectionGeneration,
@@ -813,37 +763,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     workspaceActive,
   });
   const graphShown = graph.shown;
-  const overlay = bodyWidth > 0 && bodyWidth < 600;
-  const maxInspector = Math.min(560, Math.max(220, bodyWidth - inspectorGutter - 320));
-  const inspector = overlay ? Math.min(bodyWidth, inspectorWidth) : Math.min(maxInspector, inspectorWidth);
-  const currentToolKey = useRef(toolKey);
-  const [toolCounts, setToolCounts] = useState<
-    Partial<Record<CountedTool, { scope: string; count: number | undefined }>>
-  >({});
-  const rememberToolCount = useCallback(
-    (tool: CountedTool, count: number | undefined) => {
-      if (currentToolKey.current !== toolKey) return;
-      setToolCounts((previous) =>
-        previous[tool]?.scope === toolKey && previous[tool].count === count
-          ? previous
-          : { ...previous, [tool]: { scope: toolKey, count } },
-      );
-    },
-    [toolKey],
-  );
-  const countFiles = useCallback((count: number | undefined) => rememberToolCount("files", count), [rememberToolCount]);
-  const countChanges = useCallback(
-    (count: number | undefined) => rememberToolCount("changes", count),
-    [rememberToolCount],
-  );
-  const countReviewComments = useCallback(
-    (count: number | undefined) => rememberToolCount("review", count),
-    [rememberToolCount],
-  );
-  const countFor = (tool: CountedTool) => (toolCounts[tool]?.scope === toolKey ? toolCounts[tool].count : undefined);
-  useLayoutEffect(() => {
-    currentToolKey.current = toolKey;
-  }, [toolKey]);
+  const { currentToolKey, countFiles, countChanges, countReviewComments, countFor } = useScopedToolCounts(toolKey);
   const selectedLink = fileLink?.scope === toolKey ? fileLink : undefined;
   const checkoutLanding =
     explicitCheckout && explicitCheckout.root !== worktreeForDirectory(projectTrees ?? [], observedDirectory)?.root
@@ -3642,148 +3562,61 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 </div>
               )}
               {toolsOpen && toolSpace ? (
-                <div
+                <WorkspaceInspectorFrame
                   id={inspectorId}
-                  className="homecli-inspector"
-                  role={overlay ? "dialog" : "region"}
-                  aria-label="工作区工具"
-                >
-                  {!overlay && (
-                    <AdjustableSeparator
-                      variant="pane"
-                      label="调整工作区工具宽度"
-                      controls={inspectorId}
-                      value={inspector}
-                      min={220}
-                      max={maxInspector}
-                      step={16}
-                      edge="end"
-                      onChange={setInspectorWidth}
-                      onReset={() => setInspectorWidth(310)}
-                    />
-                  )}
-                  <WorkbenchAuxiliary
-                    hidden={graphShown}
-                    title={
-                      aux === "history"
-                        ? "会话历史"
-                        : aux === "files"
-                          ? "文件"
-                          : aux === "changes"
-                            ? "变更"
-                            : "预览与审查"
+                  overlay={overlay}
+                  inspector={inspector}
+                  maxInspector={maxInspector}
+                  onResize={setInspectorWidth}
+                  graphShown={graphShown}
+                  aux={aux}
+                  reviewOpen={reviewOpen}
+                  showReview={showReview}
+                  bodyRef={auxiliaryBody}
+                  scrollMemory={{ key: JSON.stringify([toolKey, aux, worktreeSpace === toolSpace.id]), positions: auxiliaryScroll.current }}
+                  onClose={() => {
+                    if (aux === "files" && worktreeSpace === toolSpace.id) returnToFiles();
+                    else {
+                      setAux(null);
+                      setShowReview(false);
+                      toolsTrigger.current?.focus();
                     }
-                    regionLabel={aux === "files" ? "工作区文件" : aux === "changes" ? "工作区变更" : undefined}
-                    panelLabel={spaceViews.find(({ id }) => id === aux)?.label}
-                    bodyRef={auxiliaryBody}
-                    scrollMemory={{
-                      key: JSON.stringify([toolKey, aux, worktreeSpace === toolSpace.id]),
-                      positions: auxiliaryScroll.current,
-                    }}
-                    onClose={() => {
-                      if (aux === "files" && worktreeSpace === toolSpace.id) returnToFiles();
-                      else {
-                        setAux(null);
-                        setShowReview(false);
-                        toolsTrigger.current?.focus();
-                      }
-                    }}
-                    onEscape={worktreeSpace === toolSpace.id && aux === "files" ? returnToFiles : undefined}
-                    actions={
-                      aux === "files" &&
-                      desktop &&
-                      !!currentCheckout &&
-                      !checkoutUnavailable &&
-                      (!remote || remoteOnline) &&
-                      localWritable &&
-                      worktreeSpace !== toolSpace.id ? (
-                        <Hint label="新建 Git 工作树" dismiss="instant">
-                          <IconButton
-                            ref={fileWorktreeTrigger}
-                            type="button"
-                            icon={FolderTree}
-                            label="新建 Git 工作树"
-                            onClick={() => showWorktrees(toolSpace.id)}
-                          />
-                        </Hint>
-                      ) : undefined
-                    }
-                  >
-                    <ChoiceSegmented
-                      appearance="underline"
-                      label="工作区工具"
-                      items={[...spaceViews, ...(reviewOpen ? [{ id: "review", label: "审阅", icon: FileText }] : [])]}
-                      value={aux ?? "review"}
-                      onChange={(id) => {
-                        setShowReview(id === "review");
-                        selectTool(id === "review" ? null : (id as AuxiliaryView));
-                      }}
-                    />
-                    <div hidden={aux === "history" && !reviewOpen}>
-                      <WorkbenchToolGroup
-                        icon={FolderOpen}
-                        label="工作区文件"
-                        count={aux === "files" ? countFor("files") : undefined}
-                        expanded={aux === "files"}
-                        onToggle={!toolsDisabled ? () => selectTool(aux === "files" ? null : "files") : undefined}
-                      >
-                        {aux === "files" && toolContent}
-                      </WorkbenchToolGroup>
-                      <WorkbenchToolGroup
-                        icon={GitBranch}
-                        label="Git 变更"
-                        count={aux === "changes" ? countFor("changes") : undefined}
-                        expanded={aux === "changes"}
-                        onToggle={!toolsDisabled ? () => selectTool(aux === "changes" ? null : "changes") : undefined}
-                      >
-                        {aux === "changes" && toolContent}
-                      </WorkbenchToolGroup>
-                      <WorkbenchToolGroup
-                        icon={FileText}
-                        label="预览与审查"
-                        count={reviewOpen ? countFor("review") : undefined}
-                        expanded={reviewOpen}
-                        onToggle={canReviewPane ? () => setShowReview(!showReview) : undefined}
-                      >
-                        {reviewOpen && !checkoutUnavailable && (
-                          <Button icon={GitBranch} onClick={(event) => graph.open(event.currentTarget, true)}>
-                            提交图谱
-                          </Button>
-                        )}
-                        {reviewOpen &&
-                          cur &&
-                          space &&
-                          (checkoutUnavailable ? (
-                            <p role="status">请选择有效工作树后重开审查。</p>
-                          ) : (
-                            <ReviewPanel
-                              key={toolKey}
-                              spaceId={space.id}
-                              spaceRevision={space.revision}
-                              checkoutRoot={checkoutRoot}
-                              sessionId={cur.id}
-                              running={cur.state === "running"}
-                              provider={cur.provider}
-                              control={reviewControl}
-                              onCommentCount={countReviewComments}
-                            />
-                          ))}
-                      </WorkbenchToolGroup>
-                    </div>
-                    {aux === "history" && toolContent}
-                  </WorkbenchAuxiliary>
-                  {graphShown && (
-                    <WorkspaceGraphInspection
-                      inspection={graph}
-                      space={toolSpace}
-                      remote={!!remote}
-                      remoteOnline={remoteOnline}
-                      localConnected={!core.isError && core.data?.state === "connected"}
-                      machine={machine}
-                      checkoutRoot={checkoutRoot}
-                    />
+                  }}
+                  onEscape={worktreeSpace === toolSpace.id && aux === "files" ? returnToFiles : undefined}
+                  actions={aux === "files" && desktop && !!currentCheckout && !checkoutUnavailable &&
+                    (!remote || remoteOnline) && localWritable && worktreeSpace !== toolSpace.id ? (
+                    <Hint label="新建 Git 工作树" dismiss="instant">
+                      <IconButton ref={fileWorktreeTrigger} type="button" icon={FolderTree} label="新建 Git 工作树" onClick={() => showWorktrees(toolSpace.id)} />
+                    </Hint>
+                  ) : undefined}
+                  toolsDisabled={toolsDisabled}
+                  canReviewPane={canReviewPane}
+                  selectTool={selectTool}
+                  setShowReview={setShowReview}
+                  countFor={countFor}
+                  toolContent={toolContent}
+                  reviewContent={
+                    <>
+                      {reviewOpen && !checkoutUnavailable && (
+                        <Button icon={GitBranch} onClick={(event) => graph.open(event.currentTarget, true)}>
+                          提交图谱
+                        </Button>
+                      )}
+                      {reviewOpen && cur && space && (checkoutUnavailable ? (
+                        <p role="status">请选择有效工作树后重开审查。</p>
+                      ) : (
+                        <ReviewPanel key={toolKey} spaceId={space.id} spaceRevision={space.revision} checkoutRoot={checkoutRoot}
+                          sessionId={cur.id} running={cur.state === "running"} provider={cur.provider} control={reviewControl}
+                          onCommentCount={countReviewComments} />
+                      ))}
+                    </>
+                  }
+                  graphContent={graphShown && (
+                    <WorkspaceGraphInspection inspection={graph} space={toolSpace} remote={!!remote}
+                      remoteOnline={remoteOnline} localConnected={!core.isError && core.data?.state === "connected"}
+                      machine={machine} checkoutRoot={checkoutRoot} />
                   )}
-                </div>
+                />
               ) : null}
             </div>
           </section>
