@@ -1,14 +1,14 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
 @layer shell {
   [data-settings-page] .hu-page-head {
     flex-wrap: wrap;
   }
   [data-settings-page] {
-    inline-size: 100%;
-    max-inline-size: calc(910px + 2 * var(--page-gutter));
-    margin-inline: auto;
+    --shell-outer-scroll-measure: calc(910px + 2 * var(--page-gutter));
   }
   [data-settings-page="appearance"] {
-    max-inline-size: calc(840px + 2 * var(--page-gutter));
+    --shell-outer-scroll-measure: calc(840px + 2 * var(--page-gutter));
   }
   [data-settings-page] .shell-settings-content {
     padding-block-start: 6px;

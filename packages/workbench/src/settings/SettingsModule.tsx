@@ -1,3 +1,4 @@
+import { OuterScrollRegion } from "../shell/OuterScrollRegion.js";
 import {
   Button,
   Combobox,
@@ -181,7 +182,7 @@ export function SettingsModule({ section, onSection, onNavigate, registerProtect
 
   return (
     <div className="hu-module-layout" data-testid="settings-module">
-      <div className="hu-view-content" data-settings-page={page?.id}>
+      <div className="hu-view-content shell-outer-scroll-frame" data-settings-page={page?.id}>
         <PageHead
           title={page?.title ?? "设置"}
           actions={
@@ -201,12 +202,10 @@ export function SettingsModule({ section, onSection, onNavigate, registerProtect
             </div>
           }
         />
-        <div
-          ref={content}
-          role="region"
-          aria-label={`${page?.title ?? "设置"}内容`}
-          tabIndex={0}
-          className="hu-scroll hu-page-gutter shell-settings-content"
+        <OuterScrollRegion
+          scrollRef={content}
+          label={`${page?.title ?? "设置"}内容`}
+          bodyClassName="shell-settings-content"
         >
           {!page && <p role="status">当前设置页不可用，请选择其他设置。</p>}
           {active && sensitive && locked && (
@@ -233,7 +232,7 @@ export function SettingsModule({ section, onSection, onNavigate, registerProtect
                 .map(({ id, component: Page }) => ({ key: id, node: <Page {...(onNavigate && { onNavigate })} /> }))}
             />
           </SettingsDataContext.Provider>
-        </div>
+        </OuterScrollRegion>
       </div>
     </div>
   );

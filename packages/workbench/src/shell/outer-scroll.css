@@ -1,0 +1,22 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .shell-outer-scroll-frame {
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .shell-outer-scroll-frame > .hu-page-head,
+  .shell-outer-scroll-frame .shell-outer-scroll-body {
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: var(--shell-outer-scroll-measure, 100%);
+    margin-inline: auto;
+  }
+  .shell-outer-scroll {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    min-inline-size: 0;
+    inline-size: 100%;
+    scrollbar-gutter: stable both-edges;
+  }
+}
