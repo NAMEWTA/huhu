@@ -171,9 +171,14 @@ export class SearchIndex {
   // Weak invocation-owned pure-tokenizer work, bound to this connection and
   // the exact immutable document, not to a path, policy or mutable source.
   private readonly preparedTerms = new WeakMap<SearchDoc, string[]>();
-  prepareDocument(doc: SearchDoc): SearchDoc {
+  prepareDocument(doc: SearchDoc, source?: SearchSource): SearchDoc {
     const exact = Object.freeze({ ...doc });
-    this.preparedTerms.set(exact, this.computeDocumentTerms(exact));
+    const terms = this.computeDocumentTerms(exact);
+    Object.freeze(terms);
+    this.preparedTerms.set(exact, terms);
+    // This is only pure preparation. The real corpus is still read, checked
+    // and committed in the original final transaction for the actual source.
+    if (source?.kind === "text") this.corpus?.prepareDocumentTerms(exact, terms, source.sha256);
     return exact;
   }
 

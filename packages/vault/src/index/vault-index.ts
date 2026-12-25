@@ -679,7 +679,7 @@ export class VaultIndex {
       if (!this.indexFile(relative, notes, capture, stat) || !observation.row) return;
       const row = observation.row;
       const note = notes.get(relative);
-      prepared.push({ ...row, doc: owner.prepareDocument(row.doc), stat, ...(note && { note }) });
+      prepared.push({ ...row, doc: owner.prepareDocument(row.doc, row.source), stat, ...(note && { note }) });
       if (++rows >= WATCH_STAGE_ROWS || performance.now() - started >= WATCH_STAGE_BUDGET_MS) {
         await new Promise<void>((resolve) => setImmediate(resolve));
         started = performance.now();

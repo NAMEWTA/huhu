@@ -230,25 +230,58 @@ export class SearchCorpus {
     }
   }
 
+  private readonly prepared = new WeakMap<
+    SearchDoc,
+    { terms: string[]; sourceDigest: string; value: string; digest: string }
+  >();
+
+  private digestFor(doc: SearchDoc, sourceDigest?: string) {
+    const source = sourceDigest ? Buffer.from(sourceDigest, "hex") : createHash("sha256").update(doc.body).digest();
+    const metadata = JSON.stringify([doc.path, doc.kind, doc.id, doc.title, doc.tags]);
+    return (value: string) => createHash("sha256").update(source).update(metadata).update(value).digest("hex");
+  }
+
+  /** Pure, invocation-owned preparation; no access to the durable store or
+   * current authority. Both the projection and token array must be immutable. */
+  prepareDocumentTerms(doc: SearchDoc, terms: string[], sourceDigest: string) {
+    if (
+      !Object.isFrozen(doc) ||
+      !Object.isFrozen(terms) ||
+      terms.length !== 4 ||
+      terms.some((term) => typeof term !== "string")
+    )
+      return;
+    const value = JSON.stringify(terms);
+    this.prepared.set(doc, { terms, sourceDigest, value, digest: this.digestFor(doc, sourceDigest)(value) });
+  }
+
   terms(doc: SearchDoc, compute: () => string[], sourceDigest?: string) {
+    const candidate = this.prepared.get(doc);
+    this.prepared.delete(doc);
+    const prepared = candidate?.sourceDigest === sourceDigest ? candidate : undefined;
     if (!this.store?.db.isTransaction || !this.verified() || this.mandatoryPending) return;
     try {
       const { read, save } = this.store;
       this.stale?.delete(doc.path);
       const row = read.get(doc.path);
       // 校验当前完整检索输入与缓存值的联合摘要，mtime、大小、Vault ID 均不是内容证据。
-      const source = sourceDigest ? Buffer.from(sourceDigest, "hex") : createHash("sha256").update(doc.body).digest();
-      const metadata = JSON.stringify([doc.path, doc.kind, doc.id, doc.title, doc.tags]);
-      const digest = (value: string) =>
-        createHash("sha256").update(source).update(metadata).update(value).digest("hex");
+      // The actual current row is still read. If it differs from the exact
+      // prepared terms/digest, preserve the original complete row validation
+      // (including an older, valid tokenizer's stored terms).
+      if (prepared && row?.terms === prepared.value && row.digest === prepared.digest) return prepared.terms;
+      let calculate: ((value: string) => string) | undefined;
+      const digest = (value: string) => (calculate ??= this.digestFor(doc, sourceDigest))(value);
       if (typeof row?.terms === "string" && digest(row.terms) === row.digest) {
         const terms: unknown = JSON.parse(row.terms);
         if (Array.isArray(terms) && terms.length === 4 && terms.every((term) => typeof term === "string"))
           return terms as string[];
       }
       const terms = compute();
-      const value = JSON.stringify(terms);
-      save.run(doc.path, digest(value), value);
+      if (prepared && prepared.terms === terms) save.run(doc.path, prepared.digest, prepared.value);
+      else {
+        const value = JSON.stringify(terms);
+        save.run(doc.path, digest(value), value);
+      }
       return terms;
     } catch (error) {
       this.ioFailure = error;
