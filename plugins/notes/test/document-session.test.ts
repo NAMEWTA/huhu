@@ -3091,7 +3091,8 @@ describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
       const firstRead = Promise.withResolvers<void>();
       const nextRead = Promise.withResolvers<void>();
       const spy = vi.spyOn(eng, "call");
-      const writes = () => spy.mock.calls.filter(([capability]) => capability === "notes.save").map(([, input]) => input);
+      const writes = () =>
+        spy.mock.calls.filter(([capability]) => capability === "notes.save").map(([, input]) => input);
       try {
         eng.externalWrite(path, "外部新版");
         eng.readGate = firstRead.promise;

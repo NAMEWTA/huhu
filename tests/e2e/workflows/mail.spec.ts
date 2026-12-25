@@ -1989,7 +1989,11 @@ test("窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证�
         const { draft: saved } = await call<{ draft: { revision: string } | null }>("mail.drafts.get", { draftId });
         expect(saved).not.toBeNull();
         expect(saved!.revision).not.toBe(revision);
-        const expected = { ...original, revision: saved!.revision, attachments: [...original.attachments, committedRef] };
+        const expected = {
+          ...original,
+          revision: saved!.revision,
+          attachments: [...original.attachments, committedRef],
+        };
         expect(saved).toMatchObject(expected);
         expect(hostResult).toMatchObject({
           ok: true,
