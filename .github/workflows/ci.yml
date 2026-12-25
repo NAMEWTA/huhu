@@ -10,7 +10,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  a12-dispatcher-original-pair:
+    name: A12 original 10k E2 dispatcher A/B (not final acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a12-dispatcher-original-pair-r3-20261225'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact QA-only script bytes before executing
+        shell: bash
+        run: |
+          sha256sum -c - <<'CHECKSUMS'
+          d4f4ff2aab4dd3d5b996327dc40cd82f52bb49961637ba7df30a2e1b5a18502d  .github/scripts/workbench-a12-e2-summary.mjs
+          1af48291cebf2aa8f1e8e147288c2dfd4219e6e8a7d7278489207e16003690be  .github/scripts/workbench-a12-report.mjs
+          758dff97005e4742b90275ce2cc61450e20765eaa80db27c7b1b70556a777fb8  .github/scripts/workbench-admission.mjs
+          7fd4decd6ba330b5bbd590dd55f16c0ef67a010a32be58e8db4f607b2edfa9cf  .github/scripts/workbench-owned-command.py
+          913c55a8ab691768f6cd1eb278f0188aa27e19b019b1d19503e0a1e15d425aa6  .github/scripts/workbench-platform-probes.mjs
+          CHECKSUMS
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Serial unchanged original E2 dispatcher 255+255 and 3 ordinary equivalence cases
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a12-dispatcher-original-pair-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a12-dispatcher-original-pair-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-dispatcher-original-pair-r3-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +203,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-dispatcher-original-pair-r3-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
