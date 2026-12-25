@@ -31,6 +31,7 @@ const fixture = vi.hoisted(() => ({
     retry: vi.fn(),
   },
   draftRead: true,
+  reminderWriteAllowed: true,
   engine: {
     vaultId: "vault",
     connectionGeneration: 1,
@@ -174,7 +175,11 @@ vi.mock("@huhu/workbench", async () => ({
   useEngine: () => fixture.engine,
   useHasCapability: (name: string) =>
     (name !== "tasks.drafts.read" || fixture.draftRead) && fixtureCapabilities.includes(name),
-  useDiscoveredCapabilities: () => ({ data: fixtureCapabilities.map((name) => ({ name })) }),
+  useDiscoveredCapabilities: () => ({
+    data: fixtureCapabilities
+      .filter((name) => name !== "automations.plans.createUser" || fixture.reminderWriteAllowed)
+      .map((name) => ({ name })),
+  }),
   useQueryClient: () => fixture.cache,
   registerFlusher: () => () => undefined,
   useWorkbenchTimeZone: () => fixture.zone,
@@ -368,6 +373,7 @@ beforeEach(() => {
   fixture.request = 0;
   fixture.planRequest = 0;
   fixture.draftRead = true;
+  fixture.reminderWriteAllowed = true;
   fixture.engine.vaultId = "vault";
   fixture.engine.connectionGeneration = 1;
   fixture.targets = {};
@@ -3858,6 +3864,93 @@ test.each([false, true])("桌面按完整草稿判断 100,000 字符复制上限
     expect(save).not.toHaveBeenCalled();
   }
 });
+
+test.each(["vault-readonly", "reminder-grant", "grant-with-existing", "closed"] as const)(
+  "已接收原建单后 %s 不再派新提醒；恢复后核原件并使用原提醒身份",
+  async (change) => {
+    const { browserDraftStorage } = await import("../../../packages/workbench/src/state/browser-drafts.js");
+    const storage = browserDraftStorage(fixture.engine.endpoint!, "tasks-new/next")!;
+    const created = deferred<TaskDto>();
+    const task = makeTask("accepted-task", { title: "保住原建单" });
+    const scheduledFor = "2099-12-18T01:30:00.000Z";
+    const calls = fixture.engine.call;
+    calls.mockImplementation(async (capability: string) => {
+      if (capability === "tasks.create") return created.promise;
+      if (capability === "tasks.read") return task;
+      if (capability === "automations.plans.list")
+        return {
+          plans: change === "grant-with-existing" ? [{ planId: "existing", nextAt: scheduledFor }] : [],
+          nextCursor: null,
+        };
+      if (capability === "automations.plans.createUser")
+        return { outcome: "completed", plan: { planId: "restored", nextAt: scheduledFor } };
+      throw new Error("未登记的测试操作：" + capability);
+    });
+    fixture.engine.readOperation.mockResolvedValue({
+      capability: "tasks.create",
+      state: "completed",
+      operationId: "accepted",
+      result: { ok: true, data: { id: task.id } },
+    });
+    render();
+    await click(get("task-new"));
+    typeInput(editorTitle(), task.title);
+    await click(get("task-planning"));
+    for (const [part, value] of Object.entries({ year: "2099", month: "12", day: "18", hour: "09", minute: "30" })) {
+      const segment = get("task-create-reminder").querySelector<HTMLElement>(`[data-segment="${part}"]`)!;
+      await act(() => segment.focus());
+      for (const digit of value)
+        await act(() =>
+          segment.dispatchEvent(
+            new InputEvent("beforeinput", { data: digit, inputType: "insertText", bubbles: true, cancelable: true }),
+          ),
+        );
+    }
+    await click(get("task-save"));
+    expect(calls.mock.calls.map(([name]) => name)).toEqual(["tasks.create"]);
+    const original = JSON.parse(storage.read()!).intent;
+    expect(original).toMatchObject({ intentKey: calls.mock.calls[0]![2].intentKey, reminderIntentId: "plan-intent-1" });
+
+    if (change === "closed") act(() => root.render(null));
+    else {
+      fixture.readOnly = change === "vault-readonly";
+      fixture.reminderWriteAllowed = change !== "reminder-grant" && change !== "grant-with-existing";
+      render();
+    }
+    await act(async () => created.resolve(task));
+    expect(calls.mock.calls.map(([name]) => name)).toEqual(["tasks.create"]);
+    const held = JSON.parse(storage.read()!);
+    expect(held).toMatchObject({ intent: original, draft: { reminderAt: scheduledFor } });
+    if (change !== "closed") expect(held.intent.taskId).toBe(task.id);
+
+    // A missing reminder grant permits an explicit readback, not an automatic retry write.
+    if (change === "reminder-grant" || change === "grant-with-existing") {
+      await click(get("task-save"));
+      expect(calls.mock.calls.map(([name]) => name)).toEqual(["tasks.create", "tasks.read", "automations.plans.list"]);
+      if (change === "grant-with-existing") {
+        expect(storage.read()).toBeNull();
+        return;
+      }
+      expect(JSON.parse(storage.read()!).intent.taskId).toBe(task.id);
+    }
+    fixture.readOnly = false;
+    fixture.reminderWriteAllowed = true;
+    render();
+    if (change === "closed") await click(get("task-new"));
+    await click(get("task-save"));
+    const primary = calls.mock.calls.filter(([name]) => name === "tasks.create");
+    const plans = calls.mock.calls.filter(([name]) => name === "automations.plans.createUser");
+    expect(primary).toHaveLength(1);
+    expect(plans).toHaveLength(1);
+    expect(plans[0]![1]).toMatchObject({
+      target: { kind: "task", id: task.id },
+      trigger: { kind: "once", at: scheduledFor },
+      intentId: original.reminderIntentId,
+    });
+    expect(plans[0]![2]).toMatchObject({ write: true, idempotencyKey: original.reminderIntentId });
+    expect(storage.read()).toBeNull();
+  },
+);
 
 async function createWithLostResponse() {
   const { browserDraftStorage } = await import("../../../packages/workbench/src/state/browser-drafts.js");
