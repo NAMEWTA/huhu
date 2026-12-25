@@ -8,6 +8,7 @@ import { ledgerBusinessDayRange, type LedgerRecord } from "../../../packages/con
 import type { McpSource, McpSourceView } from "../../../packages/contracts/src/mcp-routing.js";
 import { BookList, type Book } from "../../../plugins/ledger/src/shared/books.js";
 import type { AccountsView, RecordsPage } from "../../../plugins/ledger/src/shared/entries.js";
+import { ScopeSendReceipt } from "../../../plugins/versioning/src/shared/sync-scope-confirmation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { openOwnedApp as openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 
@@ -130,6 +131,82 @@ function fixture() {
   });
   return { directory, remote, env, git, gitBytes, prepare, fingerprint };
 }
+async function scopeSendDiagnostic(
+  page: Page,
+  local: ReturnType<typeof fixture>,
+  selected: ScopeSendReceipt["selection"],
+) {
+  const ui = await page
+    .getByTestId("sync-scope-draft")
+    .evaluate(
+      (panel) => {
+        const receipt = panel.querySelector('[data-testid="sync-scope-receipt"]')?.textContent ?? "";
+        if (receipt.includes("远端已回读并确认")) return "confirmed";
+        if (receipt.includes("本次在发送前拒绝")) return "not-sent";
+        if (receipt.includes("发送结果尚未确认")) return "unknown";
+        const statuses = Array.from(panel.querySelectorAll('[role="status"]'), (node) => node.textContent ?? "").join(
+          " ",
+        );
+        const alerts = Array.from(panel.querySelectorAll('[role="alert"]'), (node) => node.textContent ?? "").join(" ");
+        if (statuses.includes("已确认发送，正在核对")) return "sending";
+        if (alerts.includes("发送回执未返回")) return "refreshing";
+        if (alerts.includes("本次没有可核对")) return "no-original";
+        return alerts ? "other-alert" : "absent";
+      },
+      undefined,
+      { timeout: 500 },
+    )
+    .catch(() => "unavailable");
+  let receipt: ScopeSendReceipt | null | undefined;
+  let receiptPhase = "unavailable";
+  let code = "OTHER";
+  try {
+    const raw = await call<unknown>(page, "sync.scope.receipt", {}, undefined, 1500);
+    const parsed = ScopeSendReceipt.nullable().safeParse(raw);
+    if (parsed.success) {
+      receipt = parsed.data;
+      receiptPhase = receipt?.phase ?? "absent";
+      code = "NONE";
+    } else {
+      receiptPhase = "invalid";
+      code = "RESULT_SCHEMA";
+    }
+  } catch (error) {
+    code = ledgerListDiagnostic(error).split(" ")[1] ?? "OTHER";
+  }
+  const binding = receipt
+    ? receipt.ref === scopeRef &&
+      receipt.remote === local.remote &&
+      receipt.selection.includeLedgerRecords === selected.includeLedgerRecords &&
+      receipt.selection.includeLedgerAttachments === selected.includeLedgerAttachments &&
+      receipt.selection.includeMcpPortable === selected.includeMcpPortable
+      ? "matches"
+      : "mismatch"
+    : "unknown";
+  const expected = receipt ? (receipt.previous === null ? "initial" : "other-prior") : "unknown";
+  let tip = "unavailable";
+  try {
+    // Read only the case-owned local bare repository. No second send,
+    // durable readback update, external endpoint or raw Git output.
+    const actual = execFileSync("git", ["-C", local.remote, "for-each-ref", "--format=%(objectname)", scopeRef], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 1500,
+      maxBuffer: 4096,
+      env: { ...process.env, ...local.env, GIT_OPTIONAL_LOCKS: "0" },
+    }).trim();
+    if (!actual) tip = "absent";
+    else if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(actual)) tip = "invalid";
+    else if (!receipt || binding !== "matches") tip = "present-unbound";
+    else if (actual === receipt.candidate) tip = "candidate";
+    else if (actual === receipt.previous) tip = "prior";
+    else tip = "different";
+  } catch {
+    // An unavailable local observation cannot prove remote state.
+  }
+  return [ui, receiptPhase, binding, expected, tip, code].join(" ");
+}
+
 async function enterScope(page: Page) {
   await engineReady(page);
   await page.setViewportSize({ width: 1360, height: 900 });
@@ -243,7 +320,19 @@ test("A22 K02 原生Desktop双Vault串行：显式脱附财务资料真实Git收
     await expect(approved).not.toContainText(attachmentMarker);
     expect(local.git(local.remote, "for-each-ref", "--format=%(refname)", "refs/huhu")).toBe("");
     await first.page.getByTestId("sync-scope-confirm-send").click();
-    await expect(first.page.getByTestId("sync-scope-receipt")).toContainText("远端已回读并确认", { timeout: 90_000 });
+    try {
+      await expect(first.page.getByTestId("sync-scope-receipt")).toContainText("远端已回读并确认", { timeout: 90_000 });
+    } catch (failure) {
+      throw new Error(
+        "A22_SCOPE_SEND_DIAGNOSTIC " +
+          (await scopeSendDiagnostic(first.page, local, {
+            includeLedgerRecords: true,
+            includeLedgerAttachments: false,
+            includeMcpPortable: true,
+          })),
+        { cause: failure },
+      );
+    }
     const tip = local.git(local.remote, "rev-parse", scopeRef);
     expect(local.git(local.remote, "rev-parse", "refs/heads/main")).toBe(oldMain);
     const files = local.git(local.remote, "ls-tree", "-r", "--name-only", tip).split("\n").sort();
@@ -416,7 +505,19 @@ test("A22 K02 原生Desktop独立附件不自动关联，再明确正文和附�
     await expect(approved).not.toContainText(bookPath(book.id));
     expect(local.git(local.remote, "for-each-ref", "--format=%(refname)", "refs/huhu")).toBe("");
     await first.page.getByTestId("sync-scope-confirm-send").click();
-    await expect(receipt).toContainText("远端已回读并确认", { timeout: 90_000 });
+    try {
+      await expect(receipt).toContainText("远端已回读并确认", { timeout: 90_000 });
+    } catch (failure) {
+      throw new Error(
+        "A22_SCOPE_SEND_DIAGNOSTIC " +
+          (await scopeSendDiagnostic(first.page, local, {
+            includeLedgerRecords: false,
+            includeLedgerAttachments: true,
+            includeMcpPortable: false,
+          })),
+        { cause: failure },
+      );
+    }
     const firstTip = local.git(local.remote, "rev-parse", scopeRef);
     await expect(receipt).toContainText(firstTip);
     expect(local.git(local.remote, "ls-tree", "-r", "--name-only", firstTip).split("\n").sort()).toEqual(
