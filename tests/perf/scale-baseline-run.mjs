@@ -8,18 +8,27 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { inventory, prefix, prefixFailures, schedule, sha256, summarize, treeBudgetMs } from "./scale-baseline.ts";
+import {
+  captureScaleStep,
+  inventory,
+  prefix,
+  prefixFailures,
+  requireScaleSteps,
+  schedule,
+  sha256,
+  summarize,
+  treeBudgetMs,
+} from "./scale-baseline.ts";
 
 const [mode, layer, profile = "fresh"] = process.argv.slice(2);
 assert(
-  (mode === "aa" || mode === "diagnostic") && (layer === "copied" || layer === "settled") && (profile === "fresh" || profile === "reuse"),
+  (mode === "aa" || mode === "diagnostic") &&
+    (layer === "copied" || layer === "settled") &&
+    (profile === "fresh" || profile === "reuse"),
   "Expected: aa|diagnostic copied|settled [fresh|reuse]",
 );
 const hc = process.env.HUHU_HOMECLI_HC_BIN;
-assert(
-  process.platform !== "win32" && hc && existsSync(hc),
-  "Fixed prefix requires POSIX and HUHU_HOMECLI_HC_BIN",
-);
+assert(process.platform !== "win32" && hc && existsSync(hc), "Fixed prefix requires POSIX and HUHU_HOMECLI_HC_BIN");
 const base = path.resolve("temp/skills-hub/dev/2026-12-08-whole-system-performance/tasks/01-baseline-and-invariants");
 const source = process.env.HUHU_SCALE_SEED;
 if (source)
@@ -38,8 +47,7 @@ const read = (file) => JSON.parse(readFileSync(file, "utf8"));
  * @returns {Record<string,unknown>}
  */
 function record(value, context) {
-  if (typeof value !== "object" || value === null || Array.isArray(value))
-    throw new Error("Invalid actual " + context);
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Invalid actual " + context);
   return value;
 }
 /**
@@ -184,7 +192,9 @@ function invoke(dir, phase, scratch, profileDir) {
   if (result.error) throw result.error;
   const report = record(read(json), "Playwright report");
   assert.deepEqual(report.errors, []);
-  const specs = rows(report.suites, "report suites").flatMap((suite) => rows(record(suite, "report suite").specs, "suite specs"));
+  const specs = rows(report.suites, "report suites").flatMap((suite) =>
+    rows(record(suite, "report suite").specs, "suite specs"),
+  );
   /** @type {Parameters<typeof prefixFailures>[0]} */
   const records = specs.flatMap((item) => {
     const spec = record(item, "report spec");
@@ -234,7 +244,7 @@ try {
     const profileDir = profile === "fresh" ? path.join(scratch, "profile") : path.join(work, row.arm);
     row.failure = "interrupted";
     publish();
-    try {
+    const measured = captureScaleStep(() => {
       if (row.arm === "after") {
         const start = performance.now();
         try {
@@ -245,10 +255,9 @@ try {
       }
       invoke(dir, mode, scratch, profileDir);
       row.failure = row.prefixFailures?.length ? "Prefix budget exceeded: " + row.prefixFailures.join(", ") : null;
-    } catch (error) {
-      row.failure = String(error);
-      throw error; // Never relabel a missing or failed prefix as an independent launch.
-    } finally {
+    });
+    if (!measured.ok) row.failure = String(measured.error);
+    const sampled = captureScaleStep(() => {
       const file = path.join(dir, "sample.json");
       if (existsSync(file)) {
         const sample = record(read(file), "scale sample");
@@ -257,10 +266,12 @@ try {
         if (sample.failure != null && typeof sample.failure !== "string")
           throw new Error("Invalid actual scale sample failure");
         row.treeMs = sample.treeMs;
-        row.failure = sample.failure ?? row.failure;
+        if (measured.ok) row.failure = sample.failure ?? row.failure;
       }
-      publish();
-    }
+    });
+    if (!sampled.ok && measured.ok) row.failure = String(sampled.error);
+    const published = captureScaleStep(publish);
+    requireScaleSteps(measured, sampled, published);
     rmSync(scratch, { recursive: true });
   }
   // Collect the whole interleave even if a timing budget is exceeded. A
