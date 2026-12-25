@@ -27,6 +27,8 @@ import { Button, EmptyState } from "@huhu/ui";
 import { deferredUi } from "@huhu/ui/deferred";
 import { createElement, type ComponentType, type ReactNode } from "react";
 
+import type { BuiltinUiManifestEntry, BuiltinUiManifestRegistry } from "./builtin-ui-manifest-contract.js";
+
 type Contributions = Parameters<ContributionRegistry["register"]>[0];
 type LoadedModule = { default: ComponentType<ModuleProps> };
 type Release = () => void;
@@ -91,7 +93,7 @@ interface ActiveModule {
 
 /** One registry per endpoint. Keep synchronous contributions for the shell
  * (including disabled icons), but invalidate in-flight imports on every stop. */
-export class BuiltinUiRegistry extends ContributionRegistry {
+export class BuiltinUiRegistry extends ContributionRegistry implements BuiltinUiManifestRegistry {
   private entries = new Map<string, { entry: BuiltinUiModuleEntry; unregister: Release }>();
   private active = new Map<string, ActiveModule>();
   private confirmed = new Set<string>();
@@ -321,7 +323,7 @@ function useMailUnread() {
 }
 
 export function builtinUiModules(
-  registry: BuiltinUiRegistry,
+  registry: BuiltinUiManifestRegistry,
   ui: ReturnType<typeof createUiStore>,
   engine: EngineClient | null,
   current: () => boolean,
@@ -480,5 +482,5 @@ export function builtinUiModules(
       }),
     ),
     register("mcp", mcp.createMcpContributions(registry, main.mcp.component)),
-  ];
+  ] satisfies BuiltinUiManifestEntry[];
 }

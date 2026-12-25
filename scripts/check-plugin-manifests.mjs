@@ -480,7 +480,7 @@ export async function readDeclarations(observeStage = () => {}) {
     // These four real Vite paths each expose different exports. Keep the path and
     // its actual module type together, without statically importing or starting the app.
     /** @overload @param {"apps/engine/src/builtin-engine-registry.ts"} file @returns {Promise<Pick<typeof import("../apps/engine/src/builtin-engine-registry.ts"), "builtinEnginePlugins">>} */
-    /** @overload @param {"packages/workbench-app/src/builtin-ui-registry.ts"} file @returns {Promise<Pick<typeof import("../packages/workbench-app/src/builtin-ui-registry.ts"), "builtinUiModules" | "BuiltinUiRegistry">>} */
+    /** @overload @param {"packages/workbench-app/src/builtin-ui-registry.ts"} file @returns {Promise<import("../packages/workbench-app/src/builtin-ui-manifest-contract.ts").BuiltinUiManifestModule>} */
     /** @overload @param {"packages/workbench/src/index.ts"} file @returns {Promise<Pick<typeof import("../packages/workbench/src/index.ts"), "createUiStore">>} */
     /** @overload @param {"apps/desktop/electron.vite.config.ts"} file @returns {Promise<{default: unknown}>} */
     /** @param {string} file @returns {Promise<unknown>} */
