@@ -10,22 +10,6 @@
     flex: 1;
     min-inline-size: 0;
   }
-  .shell-notice-row > [data-read]:has(.shell-notice-icon) {
-    padding: 11px 12px;
-    gap: var(--space-3);
-    border-radius: 15px;
-    color: var(--muted);
-  }
-  .shell-notice-row > [data-read="false"]:has(.shell-notice-icon) {
-    color: var(--text);
-  }
-  .shell-notice-row > [data-read]:has(.shell-notice-icon):is(:hover, :focus-visible) {
-    background: var(--hover);
-    outline-offset: -2px;
-  }
-  .shell-notice-row > [data-read]:has(.shell-notice-icon):active {
-    background: var(--pressed);
-  }
   .shell-notice-icon {
     display: grid;
     place-items: center;
@@ -101,22 +85,9 @@
     gap: 2px;
     flex-wrap: wrap;
   }
-  .shell-notice-actions > button {
-    padding-inline: var(--space-2);
-    gap: 5px;
-    color: var(--text);
-  }
-  .shell-notice-actions > [data-notice-center] {
+  .shell-notice-center-slot {
+    display: flex;
+    min-inline-size: 0;
     margin-inline-start: auto;
-    color: var(--accent-text);
-    font-weight: var(--strong-weight);
-  }
-  @media (max-width: 400px) {
-    .shell-notice-actions > button {
-      padding-inline: 5px;
-    }
-    .shell-notice-actions > button:not([aria-busy="true"]) .hu-control-icon {
-      display: none;
-    }
   }
 }

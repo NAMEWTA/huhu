@@ -52,6 +52,7 @@ export const FileTableDataRow = memo(function FileTableDataRow({
       data-row-actions=""
       data-testid="files-row"
       data-file-row-name={entry.name}
+      data-focus-ring={rowIndex === undefined ? undefined : "inset"}
       aria-rowindex={rowIndex}
       tabIndex={-1}
       data-selected={selectable && selected ? "true" : undefined}

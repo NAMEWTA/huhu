@@ -73,6 +73,20 @@
   color: var(--accent-text);
   overflow-wrap: anywhere;
 }
+.hu-control-content[data-content-variant="link"][data-content-link-layout="full-row"] {
+  display: flex;
+  align-items: start;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  gap: var(--space-1);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.hu-control-content[data-content-variant="link"][data-content-link-layout="full-row"] > svg {
+  flex: none;
+}
 .hu-control-content:is([data-content-variant="chip"], [data-content-variant="compact-chip"]) {
   gap: 5px;
   max-inline-size: 100%;
@@ -175,6 +189,23 @@
     ):hover:not(:disabled) {
     text-decoration: underline;
   }
+}
+/* Read/unread navigation is visually distinct from the ordinary compact navigation row. */
+.hu-control-content[data-content-variant="navigation"][data-content-read] {
+  padding: 11px 12px;
+  gap: var(--space-3);
+  border-radius: 15px;
+  color: var(--muted);
+}
+.hu-control-content[data-content-variant="navigation"][data-content-read="unread"] {
+  color: var(--text);
+}
+.hu-control-content[data-content-variant="navigation"][data-content-read]:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--hover);
+  outline-offset: -2px;
+}
+.hu-control-content[data-content-variant="navigation"][data-content-read]:active:not(:disabled) {
+  background: var(--pressed);
 }
 .hu-control-content:disabled {
   cursor: default;

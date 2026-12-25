@@ -34,9 +34,13 @@ type ContentButtonProps = ActionProps & {
   children: ReactNode;
   tone?: "accent" | "warning" | "danger" | undefined;
 } & (
-    | { variant?: ContentVariant }
+    | { variant?: Exclude<ContentVariant, "navigation" | "link">; readState?: never; linkLayout?: never }
+    | { variant: "navigation"; readState?: "read" | "unread" | undefined; linkLayout?: never }
+    | { variant: "link"; linkLayout?: "full-row" | undefined; readState?: never }
     | {
         variant: "option";
+        readState?: never;
+        linkLayout?: never;
         id: string;
         "aria-selected": boolean;
         onPointerMove?: ComponentPropsWithRef<"button">["onPointerMove"];
@@ -61,6 +65,8 @@ function renderAction({
   tabIndex?: -1;
   onMouseDown?: ComponentPropsWithRef<"button">["onMouseDown"];
   "data-content-tone"?: ContentButtonProps["tone"];
+  "data-content-read"?: "read" | "unread" | undefined;
+  "data-content-link-layout"?: "full-row" | undefined;
 }) {
   const { style: _style, className: _className, onClick, ...props } = action;
   return (
@@ -84,13 +90,22 @@ function renderAction({
 }
 
 /** A button whose contents also serve as the visible row, card, or heading label. */
-export function ContentButton({ variant = "text", tone, children, ...props }: ContentButtonProps) {
+export function ContentButton({
+  variant = "text",
+  tone,
+  readState,
+  linkLayout,
+  children,
+  ...props
+}: ContentButtonProps) {
   return renderAction({
     action: props,
     children,
     decoration: variant === "footer" ? "hu-control-content hu-card-footer-link" : "hu-control-content",
     "data-content-variant": variant,
     "data-content-tone": tone,
+    "data-content-read": variant === "navigation" ? readState : undefined,
+    "data-content-link-layout": variant === "link" ? linkLayout : undefined,
     // With aria-activedescendant, the combobox keeps DOM focus while the pointer chooses an option.
     ...(variant === "option" && { role: "option", tabIndex: -1, onMouseDown: (event) => event.preventDefault() }),
   });

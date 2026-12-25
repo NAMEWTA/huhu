@@ -16,15 +16,6 @@
     min-block-size: 0;
   }
 
-  dialog.hu-modal:has(.notes-image-viewer-grid) {
-    inline-size: min(1400px, calc(100vw - 28px));
-  }
-
-  dialog.hu-modal:has(.notes-image-viewer-grid) > .hu-modal-body {
-    padding: 0;
-    overflow: hidden;
-  }
-
   .notes-image-viewer-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(240px, 29%);
@@ -58,10 +49,6 @@
     max-block-size: none;
   }
 
-  .notes-image-viewer-surface:focus-visible {
-    outline-offset: -2px;
-  }
-
   .notes-image-viewer-aside {
     min-inline-size: 0;
     min-block-size: 0;
@@ -76,13 +63,6 @@
     flex-wrap: wrap;
     gap: var(--space-2);
     margin-block-end: var(--space-3);
-  }
-
-  .notes-image-viewer-aside summary {
-    padding-block: var(--space-2);
-    cursor: pointer;
-    font-size: var(--fs-heading);
-    font-weight: 600;
   }
 
   .notes-image-viewer-aside section + section {

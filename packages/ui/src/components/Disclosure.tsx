@@ -96,3 +96,8 @@ export function Disclosure({
     </div>
   );
 }
+
+/** A native details summary retains the platform's open state and keyboard interaction. */
+export function NativeDisclosureSummary({ children }: { children: ReactNode }) {
+  return <summary className="hu-disclosure-summary">{children}</summary>;
+}

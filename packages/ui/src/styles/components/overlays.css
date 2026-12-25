@@ -603,6 +603,14 @@ dialog.hu-modal[data-dialog-layout="detail-drawer"] {
 .hu-modal[data-dialog-layout="large-form"] {
   inline-size: min(44rem, calc(100vw - 32px));
 }
+/* A media viewer gives its image/document surface and inspector their own scrolling regions. */
+dialog.hu-modal[data-dialog-layout="media-viewer"] {
+  inline-size: min(1400px, calc(100vw - 28px));
+}
+dialog.hu-modal[data-dialog-layout="media-viewer"] > .hu-modal-body {
+  padding: 0;
+  overflow: hidden;
+}
 .hu-modal[data-dialog-layout="steps"] > .hu-modal-body {
   padding-block-end: 0;
 }

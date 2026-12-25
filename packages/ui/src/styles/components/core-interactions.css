@@ -60,6 +60,17 @@
   outline: var(--focus-width) solid var(--focus);
   outline-offset: 2px;
 }
+/* Keep the shared focus indicator inside a clipped scroll surface or native table row. */
+[data-focus-ring="inset"]:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: -2px;
+}
+.hu-disclosure-summary {
+  padding-block: var(--space-2);
+  cursor: pointer;
+  font-size: var(--fs-heading);
+  font-weight: 600;
+}
 :is(input, select, textarea):where(:not([class~="ok-root"] *)) {
   font-size: var(--fs-list);
   line-height: 1.45;

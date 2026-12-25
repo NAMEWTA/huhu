@@ -185,6 +185,11 @@ it("reads the same image through vault.readBinary directly into a single labelle
   expect(readsOf()).toEqual(["shots/a.png"]);
   expect(detailPane().open).toBe(true);
   expect(detailPane().getAttribute("aria-label")).toBe("a.png 图片详情");
+  expect(detailPane().dataset.dialogLayout).toBe("media-viewer");
+  expect(surface().dataset.focusRing).toBe("inset");
+  expect(detailPane().querySelector('[data-testid="notes-image-info"] summary')?.className).toBe(
+    "hu-disclosure-summary",
+  );
   expect(detailPane().querySelector(".hu-modal-head h2")!.textContent).toBe("a.png");
   expect(detailPane().querySelector('[data-testid="notes-image-info"] summary')?.textContent).toBe("文件信息");
   expect(detailPane().querySelector('[data-testid="notes-image-aside"]')?.contains(cover())).toBe(false);

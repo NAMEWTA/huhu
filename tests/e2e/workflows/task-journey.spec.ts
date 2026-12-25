@@ -3003,7 +3003,12 @@ test("B11 已有笔记在正文和相关资源一致，返回仍保留同一任�
       "xpath=ancestor::*[contains(concat(' ',normalize-space(@class),' '),' tasks-detail-pane ')]",
     );
     await expect.poll(() => pane.evaluate((el) => Math.abs(el.getBoundingClientRect().width - 320) <= 1)).toBe(true);
-    await expect(selected.getByRole("button", { name: longCandidate, exact: true })).toBeVisible();
+    const longLink = selected.getByRole("button", { name: longCandidate, exact: true });
+    await expect(longLink).toBeVisible();
+    await expect(longLink).toHaveAttribute("data-content-variant", "link");
+    await expect(longLink).toHaveAttribute("data-content-link-layout", "full-row");
+    await expect(longLink).toHaveCSS("white-space", "normal");
+    await expect(longLink).toHaveCSS("overflow-wrap", "anywhere");
     await expect
       .poll(() =>
         selected.evaluate((section) => {
