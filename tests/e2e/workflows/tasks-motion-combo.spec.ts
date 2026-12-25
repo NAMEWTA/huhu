@@ -11,7 +11,7 @@ import {
 } from "../../../packages/contracts/src/index.js";
 import { calendarTrigger, expectDate, expectTime, fillDate, fillTime } from "../helpers/date-fields.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
-import { openApp, stubSystemTrash, withPluginChoices } from "../helpers/launch.js";
+import { openApp, openOwnedApp, stubSystemTrash, withPluginChoices } from "../helpers/launch.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -1118,7 +1118,9 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
 
 test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实入口", async () => {
   test.setTimeout(150_000);
-  const { app, page, close } = await test.step("B13-native-01-open-app", () => openApp());
+  const { app, page, close } = await test.step("B13-native-01-open-app", () => openOwnedApp());
+  let firstFailure: { error: unknown } | undefined;
+  let disposeFailedLayout: (() => Promise<void>) | undefined;
   try {
     await test.step("B13-native-02-engine-ready", () => engineReady(page));
     await test.step("B13-native-03-workbench-zone", () =>
@@ -1166,6 +1168,9 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
     const clock = page.getByRole("dialog", { name: "选择本地时间", exact: true });
     const dial = clock.getByRole("slider", { name: "时刻滑尺", exact: true });
     await test.step("B13-native-14-clock-value", () => expect(dial).toHaveAttribute("aria-valuetext", "07:15"));
+    // The fixture still owns this uncommitted plan and its clock only until
+    // the original layout gate completes. No later journey may use this disposer.
+    disposeFailedLayout = () => b13DisposeFailedNativeLayout(page, clock, dialog, list);
     await test.step("B13-layout-native-shortcut-targets", async () => {
       const runtime = await app.evaluate(() => ({
         electron: process.versions.electron ?? "",
@@ -1175,6 +1180,7 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
       expect(runtime.chromium).toMatch(/^\d{1,3}\.\d{1,4}\.\d{1,8}\.\d{1,8}$/);
       await b13ExpectReadableShortcutTargets(clock.locator(".hu-time-arc"), runtime);
     });
+    disposeFailedLayout = undefined;
     await test.step("B13-native-15-keyboard-end", async () => {
       await dial.press("End");
       await expectTime(time, "23:59");
@@ -1327,10 +1333,148 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
       await again.calendar.getByRole("button", { name: "完成" }).click();
       await reminders.getByRole("button", { name: "返回", exact: true }).click();
     });
+  } catch (error) {
+    firstFailure = { error };
+    throw error;
   } finally {
-    await test.step("B13-native-42-close-app", () => close());
+    await test.step("B13-native-42-close-app", async () => {
+      if (!firstFailure || !disposeFailedLayout) {
+        // The ordinary successful (or later failed) journey retains its original close.
+        await close();
+        return;
+      }
+
+      const cleanupFailures: unknown[] = [];
+      try {
+        await disposeFailedLayout();
+      } catch (error) {
+        cleanupFailures.push(new Error("B13 failed-layout dialog cleanup", { cause: error }));
+      }
+      try {
+        // A bounded step within the existing 150 s case, not a replacement
+        // for the externally supervised natural owned close.
+        await test.step("B13-native-cleanup-05-owned-close", () => close(), { timeout: 30_000 });
+      } catch (error) {
+        cleanupFailures.push(new Error("B13 failed-layout owned application close", { cause: error }));
+      }
+      if (cleanupFailures.length) {
+        throw new AggregateError([firstFailure.error, ...cleanupFailures], "B13 original layout failure and cleanup");
+      }
+    });
   }
 });
+
+// Only the early failed-layout path of the isolated Native fixture calls this.
+// Use the existing user-facing dismissal sequence; never accept a save or
+// mutate another page, and never silently claim that an unknown draft is gone.
+async function b13DisposeFailedNativeLayout(
+  page: Page,
+  clock: Locator,
+  editor: Locator,
+  list: () => Promise<{ plans: PlanRef[] }>,
+) {
+  // A nested modal may make its still-open parent aria-hidden: identify the
+  // known owner physically, but issue actions only through the original active
+  // accessible controls in the same private page.
+  const clockOwner = page.getByRole("dialog", { name: "选择本地时间", exact: true, includeHidden: true });
+  const editorOwner = page.getByRole("dialog", { name: "新建计划", exact: true, includeHidden: true });
+  const discardOwner = page.getByRole("dialog", { name: "放弃未保存的更改？", exact: true, includeHidden: true });
+  const discardDialog = page.getByRole("dialog", { name: "放弃未保存的更改？", exact: true });
+  const proof = {
+    protocol: 1,
+    earlyFailedLayout: true,
+    clockWasVisible: false,
+    clockDismissed: false,
+    editorWasVisible: false,
+    editorDismissRequested: false,
+    discardWasVisible: false,
+    discardConfirmed: false,
+    editorGone: false,
+    planCount: null as number | null,
+    zeroUncommittedProven: false,
+    cleanupComplete: false,
+  };
+  try {
+    await test.step(
+      "B13-native-cleanup-01-clock",
+      async () => {
+        const count = await clockOwner.count();
+        if (count > 1) throw new Error("B13 original clock fixture is not unique");
+        proof.clockWasVisible = count === 1 && (await clockOwner.isVisible());
+        if (!proof.clockWasVisible) return;
+        if (
+          (await editorOwner.count()) !== 1 ||
+          !(await editorOwner.evaluate((element) => element.isConnected && element instanceof HTMLDialogElement && element.open)) ||
+          (await clock.count()) !== 1 ||
+          !(await clock.isVisible())
+        ) {
+          throw new Error("B13 original plan owner is not visible");
+        }
+        await clock.getByRole("button", { name: "完成", exact: true }).click({ timeout: 5_000 });
+        await expect(clockOwner).toBeHidden({ timeout: 5_000 });
+        proof.clockDismissed = true;
+      },
+      { timeout: 12_000 },
+    );
+    await test.step(
+      "B13-native-cleanup-02-editor",
+      async () => {
+        const count = await editorOwner.count();
+        if (count > 1 || (await discardOwner.count()) > 1) {
+          throw new Error("B13 original plan fixture is not unique");
+        }
+        proof.editorWasVisible = count === 1 && (await editorOwner.isVisible());
+        if (!proof.editorWasVisible) {
+          if (await discardOwner.isVisible()) throw new Error("B13 discard dialog has no proven original editor");
+          return;
+        }
+        if (!(await discardOwner.isVisible())) {
+          if ((await editor.count()) !== 1 || !(await editor.isVisible())) throw new Error("B13 original plan is not the active dialog");
+          await editor.getByRole("button", { name: "关闭", exact: true }).click({ timeout: 5_000 });
+          proof.editorDismissRequested = true;
+        }
+        await expect
+          .poll(async () => (await discardOwner.isVisible()) || !(await editorOwner.isVisible()), { timeout: 5_000 })
+          .toBe(true);
+      },
+      { timeout: 12_000 },
+    );
+    await test.step(
+      "B13-native-cleanup-03-discard",
+      async () => {
+        if ((await discardOwner.count()) > 1) throw new Error("B13 original discard fixture is not unique");
+        proof.discardWasVisible = await discardOwner.isVisible();
+        if (proof.discardWasVisible) {
+          if (!proof.editorWasVisible || (await discardDialog.count()) !== 1 || !(await discardDialog.isVisible())) {
+            throw new Error("B13 discard has no proven original plan");
+          }
+          await discardDialog.getByRole("button", { name: "放弃更改", exact: true }).click({ timeout: 5_000 });
+          await expect(discardOwner).toBeHidden({ timeout: 5_000 });
+          proof.discardConfirmed = true;
+        }
+        await expect(editorOwner).toBeHidden({ timeout: 5_000 });
+        proof.editorGone = true;
+      },
+      { timeout: 12_000 },
+    );
+    await test.step(
+      "B13-native-cleanup-04-uncommitted",
+      async () => {
+        const result = await list();
+        proof.planCount = result.plans.length;
+        expect(result.plans).toHaveLength(0);
+        proof.zeroUncommittedProven = true;
+      },
+      { timeout: 8_000 },
+    );
+    proof.cleanupComplete = true;
+  } finally {
+    await test.info().attach("B13-native-failed-layout-cleanup", {
+      contentType: "application/json",
+      body: JSON.stringify(proof),
+    });
+  }
+}
 
 // Read only the known synthetic card and its fixed layout ancestors. No text,
 // arbitrary selectors, font names, source paths, URLs, network, input, or layout mutation.
