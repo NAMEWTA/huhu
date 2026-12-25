@@ -338,6 +338,9 @@
   .hu-arc-horizon {
     color: CanvasText;
   }
+  .hu-arc-horizon text {
+    fill: currentColor;
+  }
   .hu-arc-dial:focus-within {
     outline-color: Highlight;
   }
