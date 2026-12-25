@@ -345,3 +345,7 @@ git branch feat/workbench-delivery-integration ae7394dfe7c4cb29b522cbe0c2bb17a52
 ### #508：A22 原生验收起跑失败
 
 在同一产品 22572cd4 上，Linux 的冻结安装等 4 步通过，版本探测以 125 退出；Windows 在预检目录检查处中止。两平台均未运行任何产品用例，不属于 A22/A24 签收。[官方运行 #508](https://github.com/NAMEWTA/huhu/actions/runs/51738743578) ｜ [双平台精简回执与原件校验值](evidence/a22-508/native-preflight.json)。本回执没有日志、环境明细或路径；原始运行产物由 Actions 限时保留。修正后 [#509](https://github.com/NAMEWTA/huhu/actions/runs/51739811721) 独立计数。
+
+### A19、A20、A23：隔离开发回归，不等于终签
+
+A19 外部入口和专用样式原目标 0/2，修复后原两文件 126/126；独立详情会话原目标 0/1，修复后原任务文件 126/126。A20 实际 SFTP 日期计算的旧目标失败，修复后组件/合同 8/8；未将此计作滚动 p95。A23 仅单个 Safe engine 项目用原 TypeScript 5.9.3 完成语义编译、六个产品根文件、零诊断；未运行凭据，也不等于整仓编译或签收。[源 SHA、筛选数及原报告指纹](evidence/mac-development-regressions/source-bound-ordinary.json)。
