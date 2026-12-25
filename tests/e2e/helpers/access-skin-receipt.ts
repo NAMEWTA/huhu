@@ -1,37 +1,165 @@
 import { expect, type Page } from "@playwright/test";
-type Witness = Window & { huhuAccessWitness?: Map<number, HTMLLinkElement> };
+type Saved = { node: HTMLLinkElement; href: string };
+type Witness = Window & { huhuAccessWitness?: Map<number, Saved> };
 const base = [10, 30, 50, 70, 90, 110],
   full = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110];
-export async function observeAccessSkin(page: Page, mode: "gate" | "workspace", follow = false) {
+export async function observeAccessSkin(
+  page: Page,
+  host: "desktop" | "web",
+  mode: "gate" | "workspace",
+  follow = false,
+) {
   const seen = await page.evaluate((follow) => {
     const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][data-huhu-style-slot]')];
     const anchor = document.querySelector('meta[name="huhu-workbench-styles-end"]');
     const preloads = new Set(
       [...document.querySelectorAll<HTMLLinkElement>('link[rel="preload"][as="style"]')].map((x) => x.href),
     );
-    const w = window as Witness;
+    const origin = new URL(location.href),
+      base = new URL(document.baseURI);
+    const checkUrl = (href: string) => {
+      const u = new URL(href, base);
+      return (
+        u.protocol === origin.protocol &&
+        u.host === origin.host &&
+        u.pathname.startsWith("/assets/") &&
+        !u.search &&
+        !u.hash &&
+        !u.username &&
+        !u.password
+      );
+    };
+    const local = (href: string) => new URL(href, base).pathname.replace(/^\//, "");
+    function appearance(sheet: CSSStyleSheet) {
+      // Existing production tokens and the actual bundled typeface, not a test class or filename guess.
+      const pending = Array.from(sheet.cssRules);
+      let family = false,
+        tokens = false;
+      while (pending.length) {
+        const rule = pending.pop()!;
+        if (
+          rule instanceof CSSFontFaceRule &&
+          rule.style.getPropertyValue("font-family").includes("JetBrains Mono Variable")
+        )
+          family = true;
+        if (rule instanceof CSSStyleRule && rule.style.getPropertyValue("--font-ui").includes("Noto Sans SC Variable"))
+          tokens = true;
+        if (rule instanceof CSSGroupingRule) pending.push(...rule.cssRules);
+        if (family && tokens) return true;
+      }
+      return false;
+    }
+    const staticSheets = [...document.styleSheets].filter(
+      (s) =>
+        s.ownerNode instanceof HTMLLinkElement &&
+        !s.ownerNode.hasAttribute("data-huhu-style-slot") &&
+        s.href &&
+        checkUrl(s.href) &&
+        appearance(s),
+    );
+    const absolute = staticSheets.length === 1 ? staticSheets[0] : undefined;
+    const staticLink = absolute?.ownerNode as HTMLLinkElement | undefined;
+    const group = absolute ? [absolute, ...links.flatMap((l) => (l.sheet ? [l.sheet] : []))] : [];
+    let cascade = false;
+    if (group.length === links.length + 1 && group.length > 1) {
+      const node = document.createElement("i");
+      node.hidden = true;
+      node.className = "huhu-test-css-owner-order";
+      document.body.append(node);
+      const added: Array<[CSSStyleSheet, number]> = [];
+      try {
+        // Each adjacent physical owner writes one identical-specificity declaration in the same layer, then the browser decides.
+        // These inert rules cannot fetch resources and are removed before returning to product UI.
+        for (let i = 0; i + 1 < group.length; i++)
+          for (const [sheet, token] of [
+            [group[i]!, "first"],
+            [group[i + 1]!, "second"],
+          ] as const) {
+            const ix = sheet.insertRule(
+              "@layer components { .huhu-test-css-owner-order { --huhu-order-" + i + ": " + token + "; } }",
+              sheet.cssRules.length,
+            );
+            added.push([sheet, ix]);
+          }
+        const win = getComputedStyle(node);
+        cascade = Array.from({ length: group.length - 1 }, (_, i) =>
+          win.getPropertyValue("--huhu-order-" + i).trim(),
+        ).every((v) => v === "second");
+      } finally {
+        for (const [sheet, ix] of added.reverse()) sheet.deleteRule(ix);
+        node.remove();
+      }
+    }
+    const w = window as Witness,
+      now = new Map<number, Saved>(links.map((l) => [Number(l.dataset.huhuStyleSlot), { node: l, href: l.href }]));
+    if (staticLink) now.set(0, { node: staticLink, href: staticLink.href });
     const preserved =
       follow && w.huhuAccessWitness
         ? [...w.huhuAccessWitness].every(
-            ([n, link]) => links.find((l) => Number(l.dataset.huhuStyleSlot) === n) === link,
+            ([rank, item]) => now.get(rank)?.node === item.node && now.get(rank)?.href === item.href,
           )
         : !follow;
-    if (!follow) w.huhuAccessWitness = new Map(links.map((l) => [Number(l.dataset.huhuStyleSlot), l]));
+    if (!follow) w.huhuAccessWitness = now;
     return {
       preserved,
       order: links.map((l) => Number(l.dataset.huhuStyleSlot)),
-      files: links.map((l) => new URL(l.href).pathname.replace(/^\//, "")),
-      ready: links.every((l) => Boolean(l.sheet) && l.sheet?.disabled === false),
+      files: [...(staticLink ? [local(staticLink.href)] : []), ...links.map((l) => local(l.href))],
+      ready: links.every((l) => !!l.sheet && !l.sheet.disabled),
+      staticCount: staticSheets.length,
+      appearanceBefore:
+        !!staticLink &&
+        links.every((l) => !!(staticLink.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING)),
+      cascade,
+      exactBase:
+        base.protocol === origin.protocol &&
+        base.host === origin.host &&
+        base.pathname === "/" &&
+        !base.search &&
+        !base.hash &&
+        document.querySelector("base")?.getAttribute("href") === "/",
+      host:
+        origin.protocol === "huhu-app:" && origin.host === "workbench"
+          ? "desktop"
+          : origin.protocol === "http:" || origin.protocol === "https:"
+            ? "web"
+            : "invalid",
+      sameOrigin: links.every((l) => checkUrl(l.href) && l.href === new URL("/" + local(l.href), base).href),
       beforeAnchor:
-        !!anchor && links.every((l) => Boolean(l.compareDocumentPosition(anchor) & Node.DOCUMENT_POSITION_FOLLOWING)),
+        !!anchor && links.every((l) => !!(l.compareDocumentPosition(anchor) & Node.DOCUMENT_POSITION_FOLLOWING)),
       preloaded: links.filter((l) => preloads.has(l.href)).map((l) => Number(l.dataset.huhuStyleSlot)),
     };
   }, follow);
   expect(seen.order).toEqual(mode === "gate" ? base : full);
   expect(new Set(seen.files).size).toBe(seen.files.length);
-  expect(seen.ready).toBe(true);
-  expect(seen.beforeAnchor).toBe(true);
+  expect(seen.staticCount).toBe(1);
+  expect(seen.appearanceBefore).toBe(true);
+  expect(seen.cascade).toBe(true);
+  expect(seen.host).toBe(host);
+  expect(seen.exactBase && seen.sameOrigin).toBe(true);
+  expect(seen.ready && seen.beforeAnchor && seen.preserved).toBe(true);
   expect(seen.preloaded).toEqual(base);
-  expect(seen.preserved).toBe(true);
   return seen;
+}
+type Receipt = {
+  assets: readonly {
+    name: string;
+    kind: string;
+    raw: number;
+    networkResponses: number;
+    resourceTimingEntries: number;
+    requestCountLowerBound: number;
+  }[];
+};
+export function assertSkinTransfer(skin: Awaited<ReturnType<typeof observeAccessSkin>>, receipt: Receipt) {
+  const css = new Map(receipt.assets.filter((a) => a.kind === "css").map((a) => [a.name, a]));
+  for (const file of skin.files) {
+    const a = css.get(file);
+    expect(a, file + " missing from actual CSS byte budget").toBeDefined();
+    expect(a!.raw, file + " must count emitted raw bytes").toBeGreaterThan(0);
+    expect(
+      a!.networkResponses > 0 || a!.resourceTimingEntries > 0,
+      file + " missing independent Chromium or ResourceTiming observation",
+    ).toBe(true);
+    expect(a!.requestCountLowerBound).toBe(Math.max(a!.networkResponses, a!.resourceTimingEntries));
+  }
 }

@@ -31,6 +31,7 @@ export async function entryReceipt(
   scenario: string,
   info: TestInfo,
   network: RendererNetwork,
+  group: "entry" | "transition" = "entry",
 ) {
   const root = entryBuildRoot(host);
   const manifest = loadRendererManifest(root, host);
@@ -147,6 +148,6 @@ export async function entryReceipt(
     injectedStyleTextBytes: obs.inlineBytes,
     assets,
   };
-  await info.attach("a14-entry-" + scenario, { contentType: "application/json", body: JSON.stringify(result) });
+  await info.attach("a14-" + group + "-" + scenario, { contentType: "application/json", body: JSON.stringify(result) });
   return result;
 }
