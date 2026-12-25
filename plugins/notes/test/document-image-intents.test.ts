@@ -7,6 +7,7 @@ const source = (path: string, generation = 1): DocumentImageSource => ({
   key: "file:fixture:" + path,
   path,
   active: true,
+  canRead: true,
 });
 
 it("B10 a stale source callback, same-name returning source and inactive source cannot allocate or cancel a new intent", () => {
@@ -25,6 +26,8 @@ it("B10 a stale source callback, same-name returning source and inactive source 
   expect(intents.begin(a, returning)).toBeUndefined();
   const inactive = { ...returning, active: false };
   expect(intents.begin(inactive, inactive)).toBeUndefined();
+  const revoked = { ...returning, canRead: false };
+  expect(intents.begin(revoked, revoked)).toBeUndefined();
   expect(intents.canRead(again, returning)).toBe(true);
 });
 

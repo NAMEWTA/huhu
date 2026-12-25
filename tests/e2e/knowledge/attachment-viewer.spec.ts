@@ -307,7 +307,7 @@ async function delayedNativeDocumentViewer(page: Page) {
     await openImage(0, photo);
     await expect(dialog).toBeVisible();
     await expect.poll(() => waiting).toBe(1);
-    await expect(dialog.getByRole("status")).toContainText("正在读取");
+    await expect(dialog.getByTestId("notes-image-surface").getByRole("status")).toContainText("正在读取");
     await page.keyboard.press("Escape");
     await expect(dialog).not.toBeVisible();
     await expect(rich).toBeFocused();
