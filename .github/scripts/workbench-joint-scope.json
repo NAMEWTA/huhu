@@ -1,0 +1,1131 @@
+{
+  "status": "BOUND-REVIEWED",
+  "productSource": "d931405cb40b2cc9c0e32d0012aab91ed08c1f32",
+  "productTree": "7d5d8ec5f8854b07be9f817685fc3cafe900a84d",
+  "productParents": [
+    "7833227c5b6c7d5816f5e1c794076eef9c1a00f0",
+    "4ee4497ab8e213ac772830fbc9fcbd9f165ac01e"
+  ],
+  "sourceTips": [
+    "80c12efa428c2071eeac3251451f0975f97d4f99",
+    "22effed11e4c45681920c2623a2434d29886b2d0",
+    "59770168e871a4d0b2ffc32371aee664e2a5fc93",
+    "fea6fdb58849d524b6bd31a8683d548552987cc4",
+    "3da18c0af2ad2213de4a7b7c7d12872c885616aa",
+    "7ea8d639f024b8ac2bee7c3bb7dc46bb88207eac",
+    "6212accac047b94b97221285759f0c495e80fdd0",
+    "b790b2f81246d1601bbc89ca7f7dc0f9e717d59d",
+    "f5a16ebd2d4ec2adfe2d1b19fb7eaaa563e49979",
+    "51b087dc3a127f38fd7d024095584b3cecb791b0",
+    "f408436248a2a06e5a6f124af4bb8e7e545061ba",
+    "6bd33cb4a0df811d7c8a4f1cdf9d0aa787e87a4a",
+    "5da47343608ccba15eaaa6106fd970d52f3c8e9c",
+    "f7ed0eb1583f55e57e0a08c6da4825eef32c27d6",
+    "959b42d68862e02ec2b3e28aa34b5282a1331125",
+    "691f2767a076fed6d8e4add86ac93ca90ef68753",
+    "e75a318f0ba9ee8cc71441d28d615fdc81ea2c6d",
+    "f542d45abaeb841534f616477c29c57863d7afee",
+    "500a17a88b40227c894b69363b58041c4365e60a",
+    "7a2b767d7119a66306372100c14388a1a261f04c",
+    "7284db6c08ec0749913eb593866a6e375a9c66a2",
+    "6b2f68f20b80755389242ac9fdc096d8d0e5303d",
+    "75ae32d64b9b39b9d538a7074e8f4fd2cd2e0f70",
+    "d8f315a62d4c554173df8721a95f448f3f5fdbc7",
+    "9482cb2009bc83090b52035ec4801847c66eed67",
+    "1db08ade06bb19e61459abe7044f4abf21f6f192",
+    "4d5d6496fd095e26d6582ae4c8734291a454b261",
+    "291a35ba320d3fd175e82cc7a03e87e05c80db24",
+    "e1276a9960c55cb0a2b052ca0ff77fcefbaa6484",
+    "7ef0907f15a07c8174f6197a18d290400fd451f4",
+    "2672fc7c097b240031103b6647aeb37cf5b48aad",
+    "482d294c559abac364b8a6398883b223d47e2ef3",
+    "1ab66141dc05136aed6960e6caea5959dd70915c",
+    "07abef11627571325301fd075c380dd4dff42a6e",
+    "52fcb1b1c96320f443584f8ce81b183b7c55becf",
+    "083fecf26c6e67d7e5a150427e6ecb80783ca685",
+    "5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8",
+    "88cdafbc33cdba11a7365ca6f802da943fa7c0a9",
+    "02a2e622658fd3fae286bce06396b32ef5d487ff",
+    "54613ae042b63d9e172ce70cee24ba14f30e9ea5",
+    "87b907344dfe141dc0f0cd0c2938f9f993660f95",
+    "1ffccc01d952df6f1192a0919d5d8559724b63db",
+    "4142d5a7be1f9903659aed27d2fb0e524e56114c",
+    "ae91e8658bd6006e13c4a7896f5806bf09d2eecb",
+    "fb98c8ea447ace192d149dcb36cdd4dec219f43b",
+    "6a947120a50491d79a5a276b983d11c1f9c7b137",
+    "46af1e295e8ead9216fdd0a5a598a40570a287dc",
+    "91b11d171982e1570ad201b3be27d695799a8722",
+    "8c46801dcb911e0789d4ba606a1b9e0324d1b9c4",
+    "e481647a8f565b766352d1d343da875d184f7529",
+    "b24244c15e5153a94f911e259b32e824f9b8bb8d",
+    "bbeb2503e9518b8af9a802615205847a57236e10",
+    "bdfdb80ea7ebd0a0f24de58f7f7d710b81c3bd41",
+    "7643fa1f798a98a3ad1fa4400d2a6e045ce1c7fc",
+    "6bac09efb1435cda9561785c1658e2d5a5750675",
+    "e4af7be0585c9a089521b8027ed5dfe9d8b50fd1",
+    "4047ce92236342bfbc19f3101b27ba8003f75f36",
+    "8bbb5a64055766a05cd7049f2ffa01e14a123615",
+    "9fa4742ec575cd402b33d3fd9d757c7ffcda9f0f",
+    "19775566b20c8b0e809700f080a0d8229008c617",
+    "8834c1d0fd1da4d1f11a5f117e4488754c0be3c9",
+    "35eea4d2b635eba3da75de41a3fb8417e1c322c3",
+    "577a4984b5dba22e32532f4991d47d070241023a",
+    "1f1a89d32bc0da27a6342902ae0bbbd3660d4abf",
+    "e6071e62277c85964da73d81d5767da556a8611f",
+    "fca0ffce625ad3bec538d36032d28712297093ef",
+    "acc72de8ccc443931aa1a06ae77a15b9e6601b3b",
+    "766f894be0ebf5bd7c86a11246e82352a75fff8b",
+    "a6f1484a6fb5ea850b91ec30a093c6c9b4ade207",
+    "7133dcc60a2a7ccfcd2b3783d8534c028f1b908d",
+    "663dd60ebe4660d0e5dafc6dce65b61f31ec4164",
+    "da8c3e1acc6a8850a876bced30fa9c34b3590cd1",
+    "748c2ee070772dfbbb2baaf988c17ceaeaa7685b",
+    "990c0f0cb89839b7a973fcf4d12e986e147baf71",
+    "e3416ef69ece0656e0fdb2ada428cde29c941388",
+    "0066a37918dd4f9676ff344dd332ac20d330cd85",
+    "7c874826e507ee49628a5a239e5ae20d769cffc5",
+    "7fc92de19f78c44bf53712070fff325f0ac5b0c4",
+    "2a3ee8f3cc4239c410e9091141a72f282442727d",
+    "2bcd22076ee33d54cee14291054a3a33a0223391",
+    "0a581a8a1133c4bc3154a593f28fb6f229a586bc",
+    "83a45ee4bca4728b70222a02d61973b840e85e13",
+    "e9e69dc0716eb63793782460cd9e2be6294e344e",
+    "6adab7ab78ef91f369e5f40dc16827b5c7ab9260",
+    "7e2ff120f6ec2f127617720b55bce3046fe0d32a",
+    "94c7b5686fdbc0962d7b900e12304d8b639119b4",
+    "7a7c1cabecbde2df54a8b69dba617a53a2977191",
+    "72ccabbd4cd1a43fa21bbde9edcf2b64df7a4b1c",
+    "9ab5616e5a2001213cabb3a8c3541e3fde2ffda9",
+    "9ad4da2593e57d4aa6a8e8061e26e83b8cef9107",
+    "89e192b687b8fad19beabdc28203d51d9b64f162",
+    "68c355ef7194e2f11767cea25769a296fd5883ec",
+    "771b782839eafc5a49a34d4544d472d10c7676c2",
+    "69c3e5601692b1de09ec43f77e2698a5903cf814",
+    "611b32c5b0bef5431f46ec51aad2f62181526eb4",
+    "1b5a62a9a9c8930af2f6daf254bb28126d6af099",
+    "d483fb56bbb222c41ff81c53ad725fa85ab7fcec",
+    "61f0b69e77eb060572a9832a333b5db085d3309a",
+    "382154e469ffc02044ca679fe1b99217cf73e4f2",
+    "42204aac7d507271634e5afbab463e39d0c38137",
+    "af7f041ddef80904a3b5d783ba60dce3b9886a3c",
+    "0e57f2b361827d654e7b099c69208419f1adf8dd",
+    "33673776e10c18cbd10fcfdbd482e4ce26b15b9f",
+    "06fda5839766c4c1bfe352a96833dacaece83ef0",
+    "c8891b3ee394af8dbccffb3693c734002f772f33",
+    "15e3b351cf1d136bcf373c16b4b9917935ad6b09",
+    "75d191f00d556c8e0919cded7396d66afe48be66",
+    "a79b9c9e00fde49167e7dc6f446e7ece1bcc34c5",
+    "c8c7a58b59995e49fa96bb84e139ed59a28b03ca",
+    "ebb23c97215f2a43fd350b228371b689928d6aa3",
+    "42f7b6225625752c7853a9ba9125d9179a2264bf",
+    "e642b7d0a0fbca02d5baabc804e2c037900e95df",
+    "e0090a3fcde881b5df16f3d15b6eb738dfb1d626",
+    "38d011930c189eac3072a4a047f237cf11cf0442",
+    "a94a918ea8a6886e7d368a1b8e724ef0c832b406",
+    "c69350d721c0acb1474a2e7f97f35672a0c29b6d",
+    "f20f821883e0c5e40619c0756c8b88b92bb24436",
+    "d535b2242f9b041f344f5e858e38dc5094fa6eb1",
+    "9c69be8358b7a5a00ee3960ab72c1ec51baeb291",
+    "19a9719d15156e377104ac61960f9b2780ef189e",
+    "5674a7e77049ecdb17e06963520c3f1fc3707d6f",
+    "52243372cef6681bac87b719976ff89a65533ad6",
+    "26b4aa9fe1d1e02f7b682470369946957d30eacd",
+    "e3a46367dd70079e3bf5eefb7500a7e2b5eb3829",
+    "44c4837a26bcbf402dde68414728873fa9bdd259",
+    "4a31668f9e0870725b2ec0d61052fa38ff8e7b58",
+    "48d24deb1dc1dcf0d0a1e328c4b58a25075d20e0",
+    "e265de550c94c777d01c7f75230467b8f2afc8af",
+    "7fefacffbd298a57c9588f1f80218d31478d4f2a",
+    "81a488aaf61147464e41683440dac01bc3c25a9a",
+    "f2cfc1cbbbda953fe6bb3ba807460a618ac07fc2",
+    "4c3b1c7d33a1d6efda486709021bf71b53709a06",
+    "b084a492cd0612fc2a74220e20bdb066ba9c5755",
+    "d0493652c111c4fd105e3f3dda0f2c831521f09e",
+    "dc91681a4d23a207d5ee421ec24bac8f76d5716e",
+    "48179a47adaf092939605beb2724d1c5cc40ef74",
+    "e7c39de88376b90be2fce84666f3340aca737c46",
+    "1144547b37dc094d57c949fdd3a39310506fa7fb",
+    "e0c67f4385749d5e163289a29e845c07e0543110",
+    "49fcb7285e5a07dcb673929c80f2400f6aa1fa00",
+    "b7de246fe1f5702d2346f2bb24d02177ec0172d6",
+    "3ed817fa7ff120d711920d3310c329e7af034525",
+    "fa6ff578b5aa0462870120dde0f76b6d77b66265",
+    "65c03d8c8eb14775e4c272492a8848ef4e4ba00e",
+    "6396e7c4d95af38fb5edb6d14ff8347f194bd7ce",
+    "e8c1d58f1cb0469934540fe72ea40105b164b49d",
+    "4d58ef1028f2256c278c7db68e734c1a56f8ae46",
+    "40bc41aba921ab776d3a26988552e3cc48422bac",
+    "4863ec0cd70f2e5957430604b1f312162e69516f",
+    "95b1321b19dd8bc7414052a0e2d6ddad48b2c458",
+    "d8c07a7801715465b86da0379cacb7cb193bcc8b",
+    "dcb806d8edcf37b18b92e0724db3e7670aec5ad5",
+    "90bd1bbb61787f1d31ede692a9bc2979cf7fb142",
+    "01d08c6796ccadad028a58e3e8ed4bf7d51ed150",
+    "7d9298ced620b6b67304fa5b9dc063890d53b1af",
+    "1e30e769566dce35a07489b4d671126175503afd",
+    "14ea5193e803167ad619aace0ca490025b80835f",
+    "5e175edefc4373d5c44ad8c13902386a1cfbdfd3",
+    "8113b9be0b221efd44151eb28cade147cf7230d2",
+    "b45524cc3bf6ca7a81c49770ed6b34d9b83e8dd9",
+    "ff8605994217f47c754b02c8da2093a92924cf9f",
+    "559dc7028f9fbd05fc045c7388ca51c2c7289417",
+    "60fe5305b408dc7ed85effd7a0e1fdee19281e38",
+    "9f08e5c5a15cd69615e8c34070466ba6641f8a47",
+    "f07aceb641d8a5f6932e9056b8ec68f0555ace35",
+    "7833227c5b6c7d5816f5e1c794076eef9c1a00f0",
+    "4ee4497ab8e213ac772830fbc9fcbd9f165ac01e",
+    "3d655f28f185986a305fcc0acd3f0aeb366bb41e",
+    "3a9b578d5f84187e1a955e39c5068eb5cdd33718",
+    "c6b7e764f3a963c53ebba3e5c7a107cf6727e661",
+    "b6e3afc6d18a8c5a9000a0ec6de95f5dd140e57f",
+    "a2dbfe63cb87590a4fa1ee6d80a824ac0a9ae099",
+    "65b947b7e8e01a3c936dd3c9288e057af27e5fc5"
+  ],
+  "expectedCounts": {
+    "vitestIntended": 160,
+    "node": 0,
+    "browser": 8
+  },
+  "qualification": "Original ordinary joint qualification only, separate partitions, 160 actual intended and 8 actual GUI; do not count any not-run, skipped, unowned or A24.",
+  "cohorts": [
+    {
+      "key": "image-view",
+      "file": "plugins/notes/test/image-view.test.tsx",
+      "titles": [
+        "reads the same image through vault.readBinary directly into a single labelled native viewer",
+        "keeps actual dimensions, metadata and linked notes in the native viewer right information area",
+        "never shows an earlier image after a later one was opened, whichever read answers first",
+        "drops an older answer that arrives before the newer one as well",
+        "drops the answer of the previous vault after switching vaults",
+        "ignores a read that finishes after the tab was closed",
+        "keeps a readable error, a way back and a disabled original button when the read fails",
+        "switches actual zoom in the same original dialog without opening another modal or refetching",
+        "goes back to a catalog of the images next to this one and puts focus on its own thumbnail",
+        "keeps a stable, readable end state for images that are too large, have no thumbnail or cannot be read",
+        "labels every image past the 60 thumbnail budget as having no thumbnail instead of reading forever",
+        "turns a thumbnail the browser cannot decode into a readable terminal state that can still be opened",
+        "shows a readable error, keeps the way back and disables the original when the picture cannot be decoded",
+        "reports a catalog that cannot be listed and still lets the user get back to the picture",
+        "opens its own thumbnail back into the detail and another image through the tab opener",
+        "reuses the thumbnail that was already decoded as the cover of the next open while the real read is pending",
+        "morphs the cover into its own thumbnail on return and restores focus there",
+        "switches directly without any view transition when motion is reduced",
+        "works the same when the browser has no view transitions",
+        "distinguishes a file fragment, a literal path and a folder",
+        "reports the cover to a waiting image transition and takes focus",
+        "B10 remembers exactly one real open intent and does not reopen on metadata refresh or the same intent",
+        "B10 a failed current read can be retried on the same modal, without retaining the earlier decoded image",
+        "B10 actual native document viewer drops the previous in-flight image before its replacement renders",
+        "B10 native explicit close seals a pending read before normal dismissal and the same image may reopen fresh",
+        "B10 even a real EngineSession remount cannot reopen a consumed file intent; the next actual intent can",
+        "returns to the exact authorised tree file after its narrow/wide row remount, never a recycled or foreign row",
+        "B10 inline document Escape restores the current original scroll during native focus return, not the opening position",
+        "B10 inline document native close does not replay a scroll into catalog",
+        "B10 inline document native close does not replay a scroll into owner-replaced",
+        "B10 inline document native close does not replay a scroll into intent-retired"
+      ],
+      "mode": "selected",
+      "count": 31,
+      "hash": "40961079d513edf00a9c6d65aad109f5dc907a0adee0afc41514ffd9a02339c7",
+      "origin": "Exact registered titles and source bytes reviewed on d931405cb40b2cc9c0e32d0012aab91ed08c1f32",
+      "outsideTitleHashes": [
+        "b7b3e99a17a5316ca609021c1c479392908d3d8f919e007102df72030b8fa73c",
+        "40502309e53435ab01b8d7e2104c355634cf533f5b46a029fb93e0843508139a"
+      ]
+    },
+    {
+      "key": "versioning-entry",
+      "file": "plugins/versioning/test/versioning-entry.test.tsx",
+      "titles": [
+        "无明确目标的真实仓库首开图谱，第一行是已有只读状态的工作区统计而非伪提交",
+        "只有已暂存内容的首开工作区行沿既有暂存页打开；刷新中不把未确认数当作零",
+        "无仓库不自动初始化；Git缺失或读取出错分别提供真实的下一步",
+        "B05 显式文件、直接 Git 页与网页目标均优先于首开 Git 默认值，重开保持同库位置",
+        "切换资料库后旧库 Git 状态晚到不会替换新库的真实首开位置",
+        "返回已保留的实际变更列表时只重新核对一次当前库的Git状态，不轮询图谱或隐藏页",
+        "Git 状态迟到时不覆盖用户明确选择的 history",
+        "Git 状态迟到时不覆盖用户明确选择的 git"
+      ],
+      "mode": "full",
+      "count": 8,
+      "hash": "5630758d18044b9a25d6e88658bad9785c390f6c8eecae935b46345de2ae4da0",
+      "origin": "Exact registered titles and source bytes reviewed on d931405cb40b2cc9c0e32d0012aab91ed08c1f32"
+    },
+    {
+      "key": "file-viewer-routing",
+      "file": "plugins/notes/test/file-viewer-routing.test.tsx",
+      "titles": [
+        "routes an image directly to the native viewer and shows its size in the right information area",
+        "shows an oversized image as an unpreviewable file without reading it",
+        "keeps the other viewers on their own paths",
+        "keeps the inspector and external action in the same header and allows retry after a host error",
+        "hides both file actions for protected paths",
+        "shows only the newer image when the tab switches from one picture to another",
+        "hands a thumbnail click on another picture to the tab opener",
+        "opens a file the index does not know about from its real folder listing",
+        "reports a file that vanished without reading anything",
+        "B10 can retry a vanished unindexed picture from the real parent directory without speculative binary reads",
+        "B10 transient unindexed directory failure retries without offering an external action for a protected result",
+        "B10 returning to a path while another lookup is pending cannot revive earlier metadata before the fresh lookup",
+        "B10 closing a lookup while its explicit retry is in flight never opens the returned stale image",
+        "B10 same relative path in a replacement Engine session must respect the replacement directory result",
+        "B10 unknown script has one centered host reveal action and an inspector, with real feedback and no read",
+        "B10 keeps the original supported desktop archive opening action but Web only offers its relative path"
+      ],
+      "mode": "full",
+      "count": 16,
+      "hash": "aab148aaf0f5871b2821e0ad51c3948bcdf0aa71d3c38a227eeab4e9deb9e658",
+      "origin": "Exact registered titles and source bytes reviewed on d931405cb40b2cc9c0e32d0012aab91ed08c1f32"
+    },
+    {
+      "key": "file-tree-feedback",
+      "file": "packages/editor/test/file-tree-feedback.test.tsx",
+      "titles": [
+        "虚拟行复用时更新目录计数，切到文件后清除目录说明",
+        "B10 实际宿主文件树已选图像的 Enter 再打开同一资产，长按不重复投递",
+        "文件树标识 'ok-file-tree-link-decoration' 与 Lucide 图标图形一致",
+        "文件树标识 'ok-file-tree-agent-decoration' 与 Lucide 图标图形一致",
+        "文件树标识 'huhu-file-tree-restricted-decoration' 与 Lucide 图标图形一致",
+        "H04 resource tree '/api/duplicate-path' reflects accepted operations and rejected writes",
+        "H04 resource tree '/api/rename-path' reflects accepted operations and rejected writes",
+        "H04 resource tree '/api/template/import' reflects accepted operations and rejected writes",
+        "H04 resource tree '/api/create-folder' reflects accepted operations and rejected writes",
+        "H04 resource tree '/api/documents' reflects accepted operations and rejected writes",
+        "H04 resource tree '/api/workspace' reflects accepted operations and rejected writes",
+        "H04 resource tree '/api/upload' reflects accepted operations and rejected writes"
+      ],
+      "mode": "full",
+      "count": 12,
+      "hash": "0d210eb9beaafebb722f26554bed1c1e26dcde62b558aaa0592a96d3b7ba5af2",
+      "origin": "Exact registered titles and source bytes reviewed on d931405cb40b2cc9c0e32d0012aab91ed08c1f32"
+    },
+    {
+      "key": "workbench-baseline",
+      "file": "plugins/versioning/test/workbench-baseline.test.ts",
+      "titles": [
+        "未出生分支、无index与实际暂存各有独立的只读基线",
+        "同OID不同真实分支、同状态不同暂存内容，现有签名与hooks配置不被改变",
+        "真实独立检出与关联工作树的index/分离HEAD分开绑定",
+        "真实split index还未证明共享文件时不给出误导性普通index批准凭证",
+        "同一个工作区暂存状态绑定所见完整 index，普通重新暂存后必须读取新预览",
+        "原生批准取消暂存保留另一项部分暂存与工作区，实际index/HEAD锁阻断正常并行Git修改",
+        "取消暂存批准拒绝普通再暂存及同HEAD切换分支，撤权前后留原index和工作文件",
+        "未出生分支只取消批准的新文件暂存，不删工作副本或其余新文件",
+        "批准提交拒绝重暂存、同HEAD换分支、不同选对集合及撤权；不提交也不损坏用户内容或说明",
+        "未关联选定文件的宿主过滤器定义不阻碍普通已批准提交",
+        "普通已配置hooks路径或签名需求不被批准提交悄然绕过",
+        "原生对象包导入后最终撤权仍不发布提交，保留正常待回收对象及全部用户状态",
+        "普通 Git 读取未提供取消令牌时不传空属性，提供时保留同一令牌和真实取消",
+        "已批准双行原生提交保持正常 strip 作者/日期/消息、真实索引及部分暂存语义",
+        "已批准双行原生提交保持正常 whitespace 作者/日期/消息、真实索引及部分暂存语义",
+        "已批准双行原生提交保持正常 verbatim 作者/日期/消息、真实索引及部分暂存语义",
+        "普通选定文件已关联 worktree 过滤器时仍保留全部工作状态",
+        "普通选定文件已关联 index 过滤器时仍保留全部工作状态"
+      ],
+      "mode": "full",
+      "count": 18,
+      "hash": "eb4b92126f47a6836675dfc015e9153cfc3e47419c1cb45b76d2a178a919e9cc",
+      "origin": "Exact registered titles and source bytes reviewed on d931405cb40b2cc9c0e32d0012aab91ed08c1f32"
+    },
+    {
+      "key": "workbench-discard",
+      "file": "plugins/versioning/test/workbench-discard.test.ts",
+      "titles": [
+        "已暂存后再次编辑：确认弃用只恢复 index 版本、原HEAD和全部暂存字节及邻项/未跟踪文件不变",
+        "普通弃用后查看工作区和暂存差异：只读预览不刷新真实 index 的任何 stat 字节",
+        "只预览后取消不写入任何工作文件、index、HEAD或操作日志",
+        "已跟踪但工作副本被删除：明确确认仅恢复现有 index 原字节，不取消暂存",
+        "普通独占创建的临时双名仅由本次发布回调证明，关闭回调后不再拥有该证明",
+        "确认期间同名同状态的工作字节变化或 index 内容变化，拒绝且完整保留新版本",
+        "实际写发布前有新的正常保存，保留后来字节；不越过原工作区确认",
+        "原权限撤回、普通 Git index 被另一操作占用，绝不执行或删除另一所有者锁",
+        "未跟踪、没有未暂存变化、特殊换行属性不走弃用写入口"
+      ],
+      "mode": "full",
+      "count": 9,
+      "hash": "27106a8c201aa3e8ae18fab1c9539fd68b8444c5d158aabe9f8f8d0addb61cae",
+      "origin": "Exact registered titles and source bytes reviewed on d931405cb40b2cc9c0e32d0012aab91ed08c1f32"
+    },
+    {
+      "key": "discard-ui",
+      "file": "plugins/versioning/test/workbench-motion.test.tsx",
+      "titles": [
+        "Git 弃用只从工作区当前文件打开独立确认，取消不写且成功按明确原意图回读",
+        "Git 弃用未跟踪禁用，已核对index漂移则确认禁用；无写入",
+        "Git 弃用结果未知只回查原意图，原回执成功不覆盖后来工作区变化"
+      ],
+      "mode": "selected",
+      "count": 3,
+      "hash": "cc94284e715fd1bb0b1a6588f882b2dd07f245952990cd0bd063a4daf83932fc",
+      "origin": "Exact registered titles and source bytes reviewed on d931405cb40b2cc9c0e32d0012aab91ed08c1f32",
+      "outsideTitleHashes": [
+        "de0d8b5cd7549f96ca8a3473a8dcce8bdac094c2e5513c7b804c6cc19a34c9bb",
+        "52e357ba54bd9f18992b2065970387ffd061410975404cb4e201f5d68b561a9f",
+        "0e62577318ae5e929823cc6cc65107124ffe01007fa755121d247400f1daaf3a",
+        "729c5550f2e08e97295018f54c80e69d848962ec540caa11e5c428f8b178c5c1",
+        "6faac1985dc9e7b33ef54f32c3793bb03d4c76610e7d1b08493f825bd0043504",
+        "494b3032be90c27ac22b15f5cd620c59550d7ef9089f93b8574fd8178256f4af",
+        "6e73453a5b268560c3d0006a3ad5ca975c218838869df9d1a96c8c7d70edf1f8",
+        "2294a608211cba462300b9f31dad473f1d0d237b867b4a90bd1cc1fa2be40411",
+        "ed38311cf964c26b5e818593f5664274d173e2bcd0ac41c9882386451f3b30eb",
+        "32ef3febede9f63171d02abf5477959be561df8c4aa1e553f904a4d36b686ff6",
+        "aab7b96521c065b11d355f6641ab3c33403cacac0291eb099353390ace12d06e",
+        "619f16b81ed6a460776af31b090255acf5fb005b82e2c6ed985a769d8dd7d35e",
+        "5d2d8077f6d851f29da13355291bd25119c06f605ed31fa9d03582d25ff375b9",
+        "467c317b323eef6d02facc7a141b3eb2ac051db52fa6f47d62cddfa960be3c09",
+        "cbf1372b7124a1bea1ce295581daba02a1723cf28280672d778254b4d27953fa",
+        "56eaf7eade65ad04866f3e72ac9393acb36b4a33719bcfedd9d21eb2495f56cf",
+        "3eace55be71349a3dd6597e0d411243039d500c71bb5fef8aa348de92d03bf32",
+        "cb610dec75d7e9e2d1d82fd5da63f7108f79fb6dde76ddd510d3e2eeb08985bc",
+        "c4437291e0195c245a38d31fcbad2a12ac6d928719660cfb083bd657503def22",
+        "45d00c5f30633528b157540b3e624a6fc594bfda420d016663531674fc1eff33",
+        "ff8c6ef8f9235fb2d25a953295ba3fb7e354328b6e16df2ddeba932bfbada650",
+        "d3489c1426fe190feb89c504315266db947fc331893d333ca362564e7326ee26",
+        "2728470f9b0cfd2cce8c25641a370d90300471e856d6b07226700d49b1f25859",
+        "7602e7b53ce5523620e9750566ec1bd735b6a2b0e9f4f808c24aa0591972964c",
+        "e50f42d5850329c74ad14c4f9bb0ac6a8e4f8d08de5484ca020f23584d024e1d",
+        "d7ae63f53b0c1c763b02cd20f72783657596c00459d69a698ea40dc290eeedb3",
+        "250a7ef0ab649f1d65300b08663d062ca1241c2488641f5fe297f9e61e446407",
+        "c78ced80094043fae06ffc5528eeccef64a50ce4f5c03deda51e941f77b75e4a",
+        "dacdb87c84dbb6035585908254bebca9e54144b5fec14ba87970d787150ba8f1",
+        "55ac69f13bbe96fb49ad4df0d5abe9fe80bf296c127370c4a3a81a0ccaabe1ad",
+        "0b1e87ecff8990433179d2a85428326c4fcf421e73aad5919e15c37ed97fbac8",
+        "88f121dc720687bd4e257c1accc28819a81e4b885f552943c1bfb1893e874e05",
+        "edc2b4b17d2ce86ddcb406086d8cb00103d9fc93456497f024cfd5cea4e3d201",
+        "bb1c477391cad9fc2439f8d26e4a040b0bfb803cbfa7c81799ca89351d2d9e6a",
+        "66a82aaf1e15c21bf0204ce36d782e5fbd31d46736f1750366b56c00e1c1b111",
+        "859b621071ccba8c763886eb0d77607c39a97becbd6e875a237a256fe1cf49b5",
+        "03ac3035dd82b7e5ab55821e3f76767d9c78b843a80695a3a9fd79f7d78903b1",
+        "fdc7b8fd81f9997eaabbfa7d7562e93b7a9007087811263b3ead1c2e9c66e1f4",
+        "d49ae72350e067b92a0a0212ff8ef2f4cbc9438ca797153cb1a81cf378122d0c",
+        "5a812652d0b1bc29a474a12c1d33f3ea670d5d7f5e57319600446df523d94a8d",
+        "f8fcf4fb2e3a375188e18103632e0ec78e2d3b4dd3bfe6f36e674a60ad0052dc",
+        "7198de6acab41ba327adea7c0aded181862ea57da14e5b2eb62feb771628e781",
+        "0987cf1478174ce16a6e1fd615cba9b29a4f36563dd4734dc4b57ccf1bc416b6",
+        "d5bd3e2d0c271bce99b81f1053db82a187c90ee72e5e25ba6ecbf8edf693fa6d",
+        "f21f190edc3a6988b1ad4f4df186a91cf83584c8d550006bb00279f256b514b4",
+        "b072801651225eb7c2618880d2d145081d32c71fe98edec451bb1e144e2d4e29",
+        "0b7b6719ab623fc1fae75c648752b79ec263eb59b4a45909477b5c329feaa5a3",
+        "e0ba3e30b3a983b3c0c2507fbe43f86c2c99e790ccb397a0401b7f7bab4b0d12",
+        "9c34f1462c09e3b0173e996f5a762d2650c212497a23059214027c4ec5002b53",
+        "80874198f0feea2960117bd3683d370ee1acce63942510076c4bed6267f58eb5",
+        "215f3909927d2372cc94003166a2605b3aa56ad072fb59a8816c68b372aff76e",
+        "a6602a5708b4fb81dd2b838b961d4da8ea7a7fa219b92d3ac7cf60cab17916d1",
+        "093591c694db0eb6b4567d914b6dbbb02db9fe43d6d7654a0401c4898226a338",
+        "17f505913436a0011d2feb91ab7a0d2fffba9afdc9a49d8ae636bed611358ba5",
+        "d09a2ff6bf85177051e651b26ec7eb643ba3ee864b6fac820a37281482ffe5d2",
+        "44404b9daf8a531176707c48e552ec8bdef38d807a13c196dfbf860fc8a3f38a",
+        "a44d02e48f8b415002fdb597578ffc0c6289cc78970bbb34e92dcfcc6c09e478",
+        "efcb3c0a50b096692123facfd4169e3b6915cfb61f57d2e6f39d8028c24e3db7",
+        "e1c2e9d7a1a58d67a85b03614f1cd4f4e6dcfc3fd6a8deb1e81722e2fcd816b0",
+        "0a0188a89c61a5cb7f0669bd8ce90f567a587d717314c6638d938c1365dd3942",
+        "4e8488abb0f4f7f00ebdd0a848ae4db0e68e043e85efe689c785c9c9fe4d6261",
+        "23cf90eff778a1e1ef7bb59e28ceab9bc19d5b69bd9a8884d13d574d12a29c1b",
+        "f50b85dc3c3614418333cd952d7730555a8bc789f3f9d067d002e8e5c778bb6e"
+      ]
+    },
+    {
+      "key": "owned-close",
+      "file": "apps/desktop/test/owned-desktop-close.test.ts",
+      "titles": [
+        "已知仍活跃的夹具线程缺少子链文件，不能被当作真实空子链",
+        "等待本次启动真实root和其已证实的子进程自然结束",
+        "仍活跃的本次真实root超时保持失败，不自行发送信号",
+        "另一独立普通夹具不属于本次启动子链，不能阻碍或被关闭",
+        "真实新子进程的当前已知父身份核验后才纳入指标登记"
+      ],
+      "mode": "full",
+      "count": 5,
+      "hash": "edf77ccb8e0c6fca4292c89e8e896f613c44d3f49cb7aebae00ca1dc0b064a8d",
+      "origin": "Exact registered titles and source bytes reviewed on d931405cb40b2cc9c0e32d0012aab91ed08c1f32"
+    },
+    {
+      "key": "b-eleven-create-parent",
+      "file": "packages/vault/test/operations-existing-parent.test.ts",
+      "titles": [
+        "已确认普通父目录被用户移走后创建必须拒绝且不复生空父目录",
+        "明确绑定真实未变父目录可正常独占新建；不影响相邻文件与原普通默认创建"
+      ],
+      "mode": "full",
+      "count": 2,
+      "hash": "186143f97a6830dbce74b45ecfae9d255053bebd5006893b1c03c811f0dde689",
+      "origin": "Exact registered titles and source bytes reviewed on d931405cb40b2cc9c0e32d0012aab91ed08c1f32"
+    },
+    {
+      "key": "b-eleven-create-engine",
+      "file": "plugins/notes/test/reference-create.engine.test.ts",
+      "titles": [
+        "B11 真实缺失且普通父目录可写：明确确认才新建、取消零写、同一目标不重复创建",
+        "B11 普通现有目标、不存在父目录、MDX和只读均不能确认新建，原内容保持"
+      ],
+      "mode": "full",
+      "count": 2,
+      "hash": "dbeeb499f1de7211e9f9c2e7e3985a372eac9c736a82436cf608a8b77a64004d",
+      "origin": "Exact registered titles and source bytes reviewed on d931405cb40b2cc9c0e32d0012aab91ed08c1f32"
+    },
+    {
+      "key": "b-eleven-create-ui",
+      "file": "plugins/tasks/test/task-reference-create.test.tsx",
+      "titles": [
+        "B11 具体md仅经核对可弹确认，取消无提交，确认一次并交回正常资源列表"
+      ],
+      "mode": "selected",
+      "count": 1,
+      "hash": "15fe517c0c398c7a38a4aafbf3d2806d8bbb3a7d18572e18fc07c7df2a6e3bd6",
+      "origin": "Exact registered titles and source bytes reviewed on d931405cb40b2cc9c0e32d0012aab91ed08c1f32",
+      "outsideTitleHashes": [
+        "0c53f13179f61e5a5f2b3c011d09434fd792fbd7f22b57a756c449a024006ab6",
+        "c3de7d8f88d414d21e213faef015a7a624a3445a180bb01366daa865ca4b118e",
+        "8dfc4ae1e8419fb74baee491cf38dc2176cee39a79dd6e1b76db9a552dc80241",
+        "8e1c682973985e99b2958fdf7c5f09d1e97b84f2c47f62bff88baa6aea731452",
+        "4e76612189a83f37176904010a1d97cf5295ea8630f961650405d9876351ce73",
+        "913eb9772be8f8c4a0f3d1d3ad84c211ef5c42fe95ee9e6023353bd4523be516",
+        "8486c32833885eaba1df87b7cfe7fe4d656fae01058b1694d23ee0969551d854"
+      ]
+    },
+    {
+      "key": "image-view-menu-handoff",
+      "file": "plugins/notes/test/image-view.test.tsx",
+      "titles": [
+        "B10 document origin initially covered by the resource menu keeps only its live reader on close (menu released: true)",
+        "B10 document origin initially covered by the resource menu keeps only its live reader on close (menu released: false)"
+      ],
+      "mode": "selected",
+      "count": 2,
+      "hash": "40961079d513edf00a9c6d65aad109f5dc907a0adee0afc41514ffd9a02339c7",
+      "origin": "Exact registered titles and source bytes reviewed on d931405cb40b2cc9c0e32d0012aab91ed08c1f32",
+      "outsideTitleHashes": [
+        "4acb694558c90df12fddfa668ba3dbbcf74bb3d070ca9bc1665b6fd6def64569",
+        "3bc94e5ed76ea680e143b72b90c2f3e8d3422dc6d93fb54fef31a1f6eb110c70",
+        "4a5b3fe5c30245842039071b08b6ee951856f3768adf5a13e1e05fceebc1cac1",
+        "f411ce8bd9f80b1df21e14b62c084223a793d430199b3abbe3905998a36a66f2",
+        "d49f339bb73e0091a7f662b55b69342f1b2f183faf4077174440cb3602f5e664",
+        "abaa3341b1d2618778d4537e52c223bb2176a6c5dcb9e8f2ba1df1a030f4d068",
+        "9b36026f59186ce9c4058054d85d69eb2c0b24ec1a763720c70f8ef2987416a3",
+        "94f8329b7b8a82e0d7e51d99e4a080b5214533014b9f23590a8187ce0b8d5b87",
+        "caf40a6d43e717c521b992e044ba1e32b559892d7d2bb0a82cc35cef9775e075",
+        "77ae65b54a53579210ca2e632717cb072ddd7e027bc2f54ddd069d99ac118091",
+        "fc8f0155e97d5973a10eb84c01cb1ac0ec8c09d0c70961fb0623832c52198371",
+        "59f46a7d31d0f87e04f45dc32617c26b3725899837a9b63fdcec95fc6b1939b7",
+        "5c9806e0becc7b2f18ab348419ed4f57bada314f858e1b23ca98c60056857a5f",
+        "2fbf08e079f8815358ac01750aa8d589b343c30a1983bff07cbd38d9bb661b6f",
+        "6fdd857ed3d00989051cd4977bf240cf295aa255b1d788c8bfcc1613a08c655f",
+        "b3cfad91eca7fff31db191e7e294b03ffdaa0a454c9b6d56ee1bedd4f0aa866d",
+        "641b754829f14f626f6256ad4668535c762c1fa1b8bd31559ba663cec744d841",
+        "6e7c729b6547b92bee75a11673af0b4a67582faf7eac4a06bcae2bd560d3f6cd",
+        "05ddd91251244799dde85b7d74ae820e058a354b0a14c95b77b1dd7cb0441586",
+        "539a940f41be70fc364ebe03edd014e6f2408d49f7bd6f5302c658a4d75aa257",
+        "a7b2d0d6a2f3c5ca9e774677e51866644d4897896525f02e176eabe378f4b59e",
+        "f1342107ba20507d10bf77a9477c96b8c52e3f531a5534bdfde1fb9b9f0cba98",
+        "604a10a1138f21343ae0c1fb4e5f4cd7ad3766378c7030b7364417e711b7ca3a",
+        "ae384b914b569a893acb93aa724feee0fb9b065bc3e89fd3c938d609d5b43278",
+        "f392e278afa8ce92efd8f489c0b2eed439464a9e05fcc9d38f9abde784f39767",
+        "d96b3ee03253c3f43ef86c5c0413c16e60dc2c4989e0497d363832e50b3080f5",
+        "69c6eab4d69a79a1331b0f867c61f355127f459b57d2ff678a06814144a7ee4c",
+        "c63298e2f978de7e85da64cb31cb695aeb8cda7de33d742c51e5b4165220428d",
+        "59a7171fc612da75759e924b91346debe8d3078dc89db252bb407d9c5053e519",
+        "c616c318941e006834e30c832f1bdb10d2e7e91b43b1b16e6892e3dae7de7556",
+        "4e81e1588c4876c33d1c515d8e9596c0b2266eee41de11c62920716be2c6e198"
+      ]
+    },
+    {
+      "key": "file-tree-pointer-focus",
+      "file": "packages/ui/test/file-tree-pointer-focus.test.ts",
+      "titles": [
+        "a visible modifier press transfers focus without scrolling, selecting early, or cancelling native drag",
+        "an actually visible focused row does not trigger a second logical-index scroll",
+        "ordinary, touch, secondary, and off-viewport presses do not consume the selected-row gesture"
+      ],
+      "mode": "full",
+      "count": 3,
+      "hash": "b43432f6d6989aa3182a610175d729974ca5f6cdc6c9766e40c84d06be5d03a2",
+      "origin": "Exact registered titles and source bytes reviewed on d931405cb40b2cc9c0e32d0012aab91ed08c1f32"
+    },
+    {
+      "key": "file-tree-shared",
+      "file": "packages/ui/test/file-tree.test.tsx",
+      "titles": [
+        "路径树目录优先，支持方向键、Enter、展开和受控选中",
+        "远端树只读取已展开的目录，加载新页后保留原来的文件和兄弟目录",
+        "可通过 End 到达尚未挂载的目录列表末尾并预览文件",
+        "变更树切成完整路径列表时保留重命名状态与当前文件（紧凑=false）",
+        "变更树切成完整路径列表时保留重命名状态与当前文件（紧凑=true）",
+        "目录分页保留已读条目，限制同目录并发并处理失败后的重试",
+        "刷新或换来源后，迟到的目录结果不会覆盖当前内容"
+      ],
+      "mode": "full",
+      "count": 7,
+      "hash": "382651fd50a094e4018b856109220c6e6202344f5de991559bc395008f4b63d0",
+      "origin": "Exact registered titles and source bytes reviewed on d931405cb40b2cc9c0e32d0012aab91ed08c1f32"
+    },
+    {
+      "key": "anchored-popover",
+      "file": "packages/ui/test/anchored-popover.test.tsx",
+      "titles": [
+        "fallback flips and clamps the placement at the bottom-right corner",
+        "fallback retains the overlay under the host dialog and returns keyboard focus through Esc",
+        "搜索弹窗内的二级菜单逐层收起，合成输入不抢 Esc，焦点逐级返回",
+        "a closing surface is inert and reopening cancels the pending exit",
+        "an ordinary menu action runs in its original click once without waiting for its exit",
+        "an action runs once after the exit and can send focus to its successor",
+        "a removed invoker closes the menu and returns focus to the author's fallback",
+        "a hidden invoker closes the menu and returns focus to the author's fallback",
+        "Tab focus keeps the combobox closed; arrows open and Enter selects",
+        "子层不抢焦点时，留在父层的 Esc 仍只收起子层",
+        "a controlled busy surface consumes Escape without losing focus or poisoning the next permitted dismissal",
+        "a guarded parent does not intercept the deepest child Escape before its own dismissal is allowed"
+      ],
+      "mode": "full",
+      "count": 12,
+      "hash": "fddcd2dbf733aa677a573411b6a634ebb20a6bbd26721dc6717ee2f7f7c3e117",
+      "origin": "Exact registered titles and source bytes reviewed on d931405cb40b2cc9c0e32d0012aab91ed08c1f32"
+    },
+    {
+      "key": "task-reminder-plans",
+      "file": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titles": [
+        "0 和 21 项提醒含暂停项，删除须确认，取消回到列表",
+        "暂停和删除使用列表修订，删除最后一条后仍能添加",
+        "每周提醒按资料库日期决定星期，每日不附带星期",
+        "2099 年新建成功返回同一浮层，可再次添加",
+        "创建时间按全局时区解释，响应丢失用原意图核对，多条提醒共享中心的 planId 与 revision",
+        "自动化缺失时显示原因；读取现有计划可用但写入受限时仍提供中心入口",
+        "未知提醒经 cancel 离场并重开，仍能核对原计划",
+        "未知提醒经 escape 离场并重开，仍能核对原计划",
+        "未知提醒经 close 离场并重开，仍能核对原计划",
+        "详情 close 后重开，仍使用同一任务的未知提醒意图",
+        "详情 switch 后重开，仍使用同一任务的未知提醒意图",
+        "详情在原请求尚未结算时重挂，结算前不能从待核对入口重复创建",
+        "已过和恰好到达的绝对时间不可保存启用提醒",
+        "未知提醒到时后按同一意图核对原计划",
+        "引擎确认到期提醒未创建后退出核对，可重新填写有效时间",
+        "自动化中心复用同一意图核对，明确以暂停状态创建",
+        "跟进面板在只读时仅允许返回原计划，改期与取消使用打开时的原修订",
+        "提醒真实浮层以同一正文区展示加载、失败重试和空态，保留外层头部",
+        "提醒删除取消回原删除键、成功回相邻可用键，正文滚动保持而计划操作仅执行一次",
+        "断续显示的已知长排期可查看完整文字，关闭提醒恢复原触发者",
+        "真实保存中的 Esc 不关闭提醒、不将焦点移出；结算后再 Esc 正常只关闭外层且只写一次",
+        "保存中拒绝 Esc 后断线仍能逐层关闭并重新核对原提醒，绝不重复提交"
+      ],
+      "mode": "full",
+      "count": 22,
+      "hash": "bd1508798262f6594714a1375dc4754d79293e93d7657a6421c2fd7e78c2b849",
+      "origin": "Exact registered titles and source bytes reviewed on d931405cb40b2cc9c0e32d0012aab91ed08c1f32"
+    },
+    {
+      "key": "b-eleven-create-focus",
+      "file": "plugins/tasks/test/task-reference-create.test.tsx",
+      "titles": [
+        "B11 确认新建后真实列表加载与焦点归属：same-row",
+        "B11 确认新建后真实列表加载与焦点归属：new-vault",
+        "B11 确认新建后真实列表加载与焦点归属：new-task",
+        "B11 确认新建后真实列表加载与焦点归属：same-name-new-row",
+        "B11 确认新建后真实列表加载与焦点归属：later-focus",
+        "B11 确认新建后真实列表加载与焦点归属：later-row-focus",
+        "B11 确认新建后真实列表加载与焦点归属：hidden-pane"
+      ],
+      "mode": "selected",
+      "count": 7,
+      "hash": "15fe517c0c398c7a38a4aafbf3d2806d8bbb3a7d18572e18fc07c7df2a6e3bd6",
+      "origin": "Exact registered titles and source bytes reviewed on d931405cb40b2cc9c0e32d0012aab91ed08c1f32",
+      "outsideTitleHashes": [
+        "0114a2371338cda0a4cacb73f834b246b3dd51a6b81633ca1b6c7aad31fdfb72"
+      ]
+    }
+  ],
+  "nodeCohorts": [],
+  "witnesses": [
+    {
+      "key": "attachment-in-flight",
+      "file": "knowledge/attachment-viewer.spec.ts",
+      "titles": [
+        "B10 原文图片在途读取后关闭并换图：真实桌面与独立 Web 保持原编辑位置"
+      ],
+      "host": "real Electron and independent Chromium, wholly owned static SVG",
+      "selector": "review-line",
+      "hash": "16abd9d11d52633e1f9770d68950df9dff029ebe21f0b0caba2bf36dee694d0b",
+      "line": 633,
+      "ownedFixtureLaunch": "direct"
+    },
+    {
+      "key": "attachment-native-web",
+      "file": "knowledge/attachment-viewer.spec.ts",
+      "titles": [
+        "B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用合成静态文件"
+      ],
+      "host": "real Electron and independent Chromium",
+      "selector": "review-line",
+      "hash": "16abd9d11d52633e1f9770d68950df9dff029ebe21f0b0caba2bf36dee694d0b",
+      "line": 414,
+      "ownedFixtureLaunch": "direct"
+    },
+    {
+      "key": "versioning-desktop",
+      "file": "workflows/versioning-ux11.spec.ts",
+      "titles": [
+        "桌面版本历史打开原名笔记，Git 全部暂存、取消与提交后换色保留选择"
+      ],
+      "host": "real Electron",
+      "selector": "review-line",
+      "hash": "edaff42f4618cb56d29ea9e507da4c690a1ae3b42301c93c40b4ebcd7e1dbc79",
+      "line": 115,
+      "ownedFixtureLaunch": "alias"
+    },
+    {
+      "key": "discard-native",
+      "file": "workflows/git-discard-worktree.spec.ts",
+      "titles": [
+        "B03/A22 普通工作区只放弃已核对未暂存内容，取消与晚到保存保留已暂存和所有邻项"
+      ],
+      "host": "Linux ordinary real headed Electron, isolated synthetic Vault",
+      "ownedFixtureLaunch": "direct",
+      "hash": "9fb1aa61f0ccd948fd3e95499c9f9dd229a0741129b7eaef6214f34ed28aa171",
+      "line": 12
+    },
+    {
+      "key": "tree-desktop-paths",
+      "file": "knowledge/explorer-keyboard.spec.ts",
+      "titles": [
+        "B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝"
+      ],
+      "host": "real Electron",
+      "selector": "review-line",
+      "hash": "f618d5bcb035b655f908ddb50ac9c84cb0b32fa773bbe0c707838e4181b4df3f",
+      "line": 429,
+      "ownedFixtureLaunch": "direct"
+    },
+    {
+      "key": "task-links-narrow",
+      "file": "workflows/task-journey.spec.ts",
+      "titles": [
+        "B11 已有笔记在正文和相关资源一致，返回仍保留同一任务"
+      ],
+      "host": "actual narrow detail/authorized ordinary candidate on existing product host",
+      "selector": "review-line",
+      "hash": "a9b3a09417512beb0c99a3ef8533cc183c6fb83960a71ef7ef01c9977e9b1a17",
+      "line": 2957,
+      "ownedFixtureLaunch": "direct"
+    },
+    {
+      "key": "b-eleven-create-native",
+      "file": "workflows/task-reference-create.spec.ts",
+      "titles": [
+        "B11 普通明确md引用真缺失经确认新建、取消无写，回任务原正文保留"
+      ],
+      "host": "Linux ordinary real headed Electron, isolated normal task-reference fixture",
+      "ownedFixtureLaunch": "direct",
+      "hash": "ed7f90205c6c882dab37b5c58322833c12acfd5344ae8112dd0fd9061fd57a8c",
+      "line": 8
+    },
+    {
+      "key": "dashboard-native-web",
+      "file": "workflows/b15-dashboard-card-settings.spec.ts",
+      "titles": [
+        "B15 卡片设置分区与整板撤销：真实桌面和独立 Web"
+      ],
+      "host": "real Electron and independent Chromium",
+      "selector": "review-line",
+      "hash": "231145849f2b219ecf67d7c0e3d2257d206ababd8e46cacbb37d3722001af2f6",
+      "line": 6,
+      "ownedFixtureLaunch": "direct"
+    }
+  ],
+  "setup": {
+    "runner": "ubuntu-22.04",
+    "resourceFloor": "reuse #477 authorized temporary guard 10GiB/40GiB initial, 3GiB two consecutive, 10GiB volume stop; same OOM and own-lifecycle invariants",
+    "commands": [
+      [
+        "pnpm",
+        "install",
+        "--frozen-lockfile"
+      ],
+      [
+        "pnpm",
+        "lint"
+      ],
+      [
+        "pnpm",
+        "typecheck"
+      ],
+      [
+        "pnpm",
+        "format:check"
+      ],
+      [
+        "pnpm",
+        "build"
+      ],
+      [
+        "pnpm",
+        "--filter",
+        "@huhu/web",
+        "run",
+        "build"
+      ],
+      [
+        "pnpm",
+        "exec",
+        "playwright",
+        "install",
+        "chromium"
+      ]
+    ],
+    "dependencyPlan": "One frozen install, original full quality and two actual builds; original 102/7 plus previous independent B11 5/1, new B10 2, B09 10, B12 34, B11 7; selected complementary suites require exact outside registered hashes and never count as passed. No A24, release, preview or deployment."
+  },
+  "branch": "qa/workbench-delivery-joint-ordinary-r9-20261225",
+  "version": "0.0.23",
+  "qualityInventoryReviewed": true,
+  "ticketLabels": {
+    "lint": [
+      "A23"
+    ],
+    "typecheck": [
+      "A23"
+    ],
+    "format": [
+      "A23"
+    ],
+    "product-build": [
+      "A14",
+      "A23"
+    ],
+    "web-build": [
+      "A14",
+      "A23"
+    ],
+    "unit-versioning-entry": [
+      "B01",
+      "B03",
+      "B05"
+    ],
+    "unit-image-view": [
+      "B10"
+    ],
+    "browser-versioning-desktop": [
+      "B02",
+      "B03",
+      "B04",
+      "B05"
+    ],
+    "browser-tree-desktop-paths": [
+      "B09"
+    ],
+    "browser-attachment-native-web": [
+      "B10"
+    ],
+    "browser-dashboard-native-web": [
+      "B15"
+    ],
+    "browser-attachment-in-flight": [
+      "B10"
+    ],
+    "browser-task-links-narrow": [
+      "B11"
+    ],
+    "unit-file-viewer-routing": [
+      "B10"
+    ],
+    "unit-file-tree-feedback": [
+      "B09",
+      "B10"
+    ],
+    "unit-workbench-baseline": [
+      "B03"
+    ],
+    "unit-workbench-discard": [
+      "A22",
+      "B03"
+    ],
+    "unit-discard-ui": [
+      "A22",
+      "B03"
+    ],
+    "unit-owned-close": [
+      "B11"
+    ],
+    "browser-discard-native": [
+      "A22",
+      "B03"
+    ],
+    "unit-b-eleven-create-parent": [
+      "B11"
+    ],
+    "unit-b-eleven-create-engine": [
+      "B11"
+    ],
+    "unit-b-eleven-create-ui": [
+      "B11"
+    ],
+    "browser-b-eleven-create-native": [
+      "B11"
+    ],
+    "unit-image-view-menu-handoff": [
+      "B10"
+    ],
+    "unit-file-tree-pointer-focus": [
+      "B09"
+    ],
+    "unit-file-tree-shared": [
+      "B09"
+    ],
+    "unit-anchored-popover": [
+      "B12"
+    ],
+    "unit-task-reminder-plans": [
+      "B12"
+    ],
+    "unit-b-eleven-create-focus": [
+      "B11"
+    ]
+  },
+  "dashboardHelper": {
+    "file": "tests/e2e/helpers/dashboard-card-settings.ts",
+    "hash": "06d9f1fcaf759a6090abd03463678c9507c008a9f9a64363a496873744afcb38"
+  },
+  "notReRunPreviouslyGreen": {
+    "historicalRun": 499,
+    "historicalProductSource": "990c0f0cb89839b7a973fcf4d12e986e147baf71",
+    "unitKeys": [
+      "versioning-motion",
+      "staged-preview",
+      "style-sheet-architecture",
+      "resource-tree-feedback-link",
+      "task-note-delivery",
+      "task-links"
+    ],
+    "nodeKeys": [
+      "css-layer-rules",
+      "editor-project-membership"
+    ],
+    "browserKeys": [
+      "versioning-partial-staging",
+      "versioning-pure-push",
+      "workbench-graph",
+      "reminders-narrow",
+      "tree-web-paths"
+    ],
+    "notClaimed": "Historical receipts remain historical; no inference of final acceptance",
+    "additionalNotSelected": "A22 new nonselected 440000-code-unit read-only diff case remains in the separate A22 queue; old A07 physical drag/A06 keyboard/B08 and B09 separate Web relative-path journeys are not in this exact eight-GUI cohort. No claims for them."
+  },
+  "dynamicRegistrations": {
+    "fileTreeSpriteSource": {
+      "file": "packages/editor/src/vendor/open-knowledge/app/src/components/file-tree-icon-sprite.ts",
+      "hash": "888daf267f42d48a0edafc4788b463195316675421ee643cf1e4f9b038e4c272"
+    },
+    "versioning-entry": [
+      "Git 状态迟到时不覆盖用户明确选择的 history",
+      "Git 状态迟到时不覆盖用户明确选择的 git"
+    ],
+    "file-tree-feedback": [
+      "文件树标识 'ok-file-tree-link-decoration' 与 Lucide 图标图形一致",
+      "文件树标识 'ok-file-tree-agent-decoration' 与 Lucide 图标图形一致",
+      "文件树标识 'huhu-file-tree-restricted-decoration' 与 Lucide 图标图形一致",
+      "H04 resource tree '/api/duplicate-path' reflects accepted operations and rejected writes",
+      "H04 resource tree '/api/rename-path' reflects accepted operations and rejected writes",
+      "H04 resource tree '/api/template/import' reflects accepted operations and rejected writes",
+      "H04 resource tree '/api/create-folder' reflects accepted operations and rejected writes",
+      "H04 resource tree '/api/documents' reflects accepted operations and rejected writes",
+      "H04 resource tree '/api/workspace' reflects accepted operations and rejected writes",
+      "H04 resource tree '/api/upload' reflects accepted operations and rejected writes"
+    ],
+    "workbench-baseline": [
+      "已批准双行原生提交保持正常 strip 作者/日期/消息、真实索引及部分暂存语义",
+      "已批准双行原生提交保持正常 whitespace 作者/日期/消息、真实索引及部分暂存语义",
+      "已批准双行原生提交保持正常 verbatim 作者/日期/消息、真实索引及部分暂存语义",
+      "普通选定文件已关联 worktree 过滤器时仍保留全部工作状态",
+      "普通选定文件已关联 index 过滤器时仍保留全部工作状态"
+    ],
+    "owned-close-linux": [
+      "等待本次启动真实root和其已证实的子进程自然结束",
+      "仍活跃的本次真实root超时保持失败，不自行发送信号",
+      "另一独立普通夹具不属于本次启动子链，不能阻碍或被关闭",
+      "真实新子进程的当前已知父身份核验后才纳入指标登记"
+    ],
+    "image-view": [
+      "B10 inline document native close does not replay a scroll into catalog",
+      "B10 inline document native close does not replay a scroll into owner-replaced",
+      "B10 inline document native close does not replay a scroll into intent-retired"
+    ],
+    "image-view-menu-handoff": [
+      "B10 document origin initially covered by the resource menu keeps only its live reader on close (menu released: true)",
+      "B10 document origin initially covered by the resource menu keeps only its live reader on close (menu released: false)"
+    ],
+    "file-tree-shared": [
+      "变更树切成完整路径列表时保留重命名状态与当前文件（紧凑=false）",
+      "变更树切成完整路径列表时保留重命名状态与当前文件（紧凑=true）"
+    ],
+    "task-reminder-plans": [
+      "未知提醒经 cancel 离场并重开，仍能核对原计划",
+      "未知提醒经 escape 离场并重开，仍能核对原计划",
+      "未知提醒经 close 离场并重开，仍能核对原计划",
+      "详情 close 后重开，仍使用同一任务的未知提醒意图",
+      "详情 switch 后重开，仍使用同一任务的未知提醒意图"
+    ],
+    "b-eleven-create-focus": [
+      "B11 确认新建后真实列表加载与焦点归属：same-row",
+      "B11 确认新建后真实列表加载与焦点归属：new-vault",
+      "B11 确认新建后真实列表加载与焦点归属：new-task",
+      "B11 确认新建后真实列表加载与焦点归属：same-name-new-row",
+      "B11 确认新建后真实列表加载与焦点归属：later-focus",
+      "B11 确认新建后真实列表加载与焦点归属：later-row-focus",
+      "B11 确认新建后真实列表加载与焦点归属：hidden-pane"
+    ]
+  },
+  "supportInputs": [
+    {
+      "file": "apps/desktop/electron.vite.config.ts",
+      "hash": "bbd1fc9947ee89a45edd6c4cc1dbc65035ce1412347edd68ecfef0ad6eafb6ba"
+    },
+    {
+      "file": "scripts/check-asar-contents.mjs",
+      "hash": "1a520c38f9af46aeed08ce5fb31441f791006182b0cd6b800d102a95bddb42dd"
+    },
+    {
+      "file": "scripts/write-build-info.mjs",
+      "hash": "a3eeecd3fef17c5bb2b0b1424c11b9c1bc5ee43ca67a43c4522b988e60fa3b39"
+    },
+    {
+      "file": "tests/e2e/helpers/launch.ts",
+      "hash": "2110efd8b1af988e38ff2f9728cdd59baa084de76462ba0c23d41f4a7aaacde4"
+    },
+    {
+      "file": "tests/e2e/helpers/owned-desktop-close.ts",
+      "hash": "3fb3cdde4fa861c7a63b83c7857ee07e15e0da5b450f9e3705391cae7aba08fe"
+    },
+    {
+      "file": "tests/e2e/helpers/core-cleanup.ts",
+      "hash": "e721bf963bcc6f9a57eb6b13b4264c597a582fe458585359fddf162984ba8a60"
+    },
+    {
+      "file": "scripts/renderer-graph-plugin.ts",
+      "hash": "aec7bb4359270d84a4482e42d4662c50171a22f8f9bc6f8122eb8f8a33cd28df"
+    },
+    {
+      "file": "scripts/renderer-projection.mjs",
+      "hash": "f056633dc5d355683d5b0b6e9a98f6e6a2702ac651c0f1c000b86dca6958984f"
+    },
+    {
+      "file": "packages/contracts/src/renderer-assets.ts",
+      "hash": "8b80d3aeaf3773ce8c894d9c059499a5a86eb22c72113ae0e11344d4d6d5d8dd"
+    },
+    {
+      "file": "apps/desktop/src/main/index.ts",
+      "hash": "dc062995a52223fe5244131f160f7bb802fc3a1cd3702490d8e161ecde1a31c4"
+    },
+    {
+      "file": "apps/desktop/src/main/renderer-assets.ts",
+      "hash": "07816a2e3a8fd96bd1dae81f9a725dca761e9c4dabac7c0666cd04e97e41f548"
+    },
+    {
+      "file": "apps/web/vite.config.ts",
+      "hash": "f9e5cf4cf447d8e705ec3ee7b6f48e8467cea20207a6e5f15ba9004bc7966ae3"
+    },
+    {
+      "file": "package.json",
+      "hash": "bf55afef4da358b7f20762d0dfee9031f39361bf8c5b88022a94b38c15e881db"
+    },
+    {
+      "file": "pnpm-lock.yaml",
+      "hash": "1af6ff021f9a7cc0d806a3e9c3fdfb2238ca1e66760c41997333a7221abe83a2"
+    },
+    {
+      "file": "pnpm-workspace.yaml",
+      "hash": "f9e632d44c0311ff3317975488f9492496bf53029390315412d261b040404985"
+    },
+    {
+      "file": "patches/@pierre%2Ftrees@1.0.0-beta.4.patch",
+      "hash": "2a1d0187dc55d3b066f106d145841de19640ef2417d331d3ca808ec8ac91d9fc"
+    },
+    {
+      "file": "packages/ui/src/components/AnchoredPopover.tsx",
+      "hash": "0ae953013e376f15f0384f83864ad8ed8fa78c8e80982786c6f3184fe86b96c7"
+    },
+    {
+      "file": "plugins/tasks/src/ui/TaskReminderPlans.tsx",
+      "hash": "6b86c7261642a18af53513f52da11726f4869e28e7e0ec57189c439deec3284b"
+    },
+    {
+      "file": "plugins/notes/src/ui/viewers/ImageAndUnknown.tsx",
+      "hash": "ebceafd1ecfc619c0f9a342c501fec9bdb6a172f7bc2990e6f9c54c6b31b88a6"
+    },
+    {
+      "file": "plugins/tasks/src/ui/TaskReferenceCreate.tsx",
+      "hash": "6523bb12c76dad35caeafbbeeef6ace235ac463f35fca59b85737a372a4c439a"
+    },
+    {
+      "file": "plugins/tasks/src/ui/TaskReferenceRows.tsx",
+      "hash": "03641490b064d1d8c427e4201451422ebba8a9e4c72e51060ce5c346d01049a2"
+    }
+  ],
+  "partitions": {
+    "originalR8": {
+      "unitKeys": [
+        "image-view",
+        "versioning-entry",
+        "file-viewer-routing",
+        "file-tree-feedback",
+        "workbench-baseline",
+        "workbench-discard",
+        "discard-ui",
+        "owned-close"
+      ],
+      "witnessKeys": [
+        "attachment-in-flight",
+        "attachment-native-web",
+        "versioning-desktop",
+        "discard-native",
+        "tree-desktop-paths",
+        "task-links-narrow",
+        "dashboard-native-web"
+      ],
+      "vitestIntended": 102,
+      "browser": 7
+    },
+    "additionalB11": {
+      "unitKeys": [
+        "b-eleven-create-parent",
+        "b-eleven-create-engine",
+        "b-eleven-create-ui"
+      ],
+      "witnessKeys": [
+        "b-eleven-create-native"
+      ],
+      "vitestIntended": 5,
+      "browser": 1
+    },
+    "additionalB10MenuHandoff": {
+      "unitKeys": [
+        "image-view-menu-handoff"
+      ],
+      "witnessKeys": [],
+      "vitestIntended": 2,
+      "browser": 0
+    },
+    "additionalB09PointerShared": {
+      "unitKeys": [
+        "file-tree-pointer-focus",
+        "file-tree-shared"
+      ],
+      "witnessKeys": [],
+      "vitestIntended": 10,
+      "browser": 0
+    },
+    "additionalB12Dismissal": {
+      "unitKeys": [
+        "anchored-popover",
+        "task-reminder-plans"
+      ],
+      "witnessKeys": [],
+      "vitestIntended": 34,
+      "browser": 0
+    },
+    "additionalB11Focus": {
+      "unitKeys": [
+        "b-eleven-create-focus"
+      ],
+      "witnessKeys": [],
+      "vitestIntended": 7,
+      "browser": 0
+    }
+  }
+}
