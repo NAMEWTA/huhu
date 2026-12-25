@@ -261,7 +261,15 @@ test("changing the committed input receiver hands over a fresh handle without re
   const { el, sockets, render, fit, close } = terminalFixture();
   const first = vi.fn<(input: TerminalInput | undefined) => void>();
   const second = vi.fn<(input: TerminalInput | undefined) => void>();
-  const third = vi.fn<(input: TerminalInput | undefined) => void>();
+  // In Vitest 3.2.7, terminalFixture.close() restores all mocks after the real
+  // React unmount; this resets even standalone vi.fn histories. Keep only the
+  // receiver's actual deliveries so the post-unmount assertion remains observable.
+  const delivered: (TerminalInput | undefined)[] = [];
+  const third = vi.fn((input: TerminalInput | undefined) => {
+    delivered.push(input);
+  });
+  let countWhileMounted = -1;
+  let finalInput: TerminalInput | undefined;
   const control = { data: JSON.stringify({ type: "mode", mode: "control", controlId: "ordinary" }) };
   const observe = { data: JSON.stringify({ type: "mode", mode: "observe", controlId: "ordinary" }) };
   try {
@@ -333,10 +341,16 @@ test("changing the committed input receiver hands over a fresh handle without re
     fresh?.sendKeys?.("new");
     expect(sentKeyFrames(newSocket.send.mock.calls)).toEqual(["new"]);
     expect(sentKeyFrames(socket.send.mock.calls)).toEqual(["one", "two", "three", "four"]);
+    expect(fresh).toBeTypeOf("function");
+    expect(delivered.at(-1)).toBe(fresh);
+    finalInput = fresh;
+    countWhileMounted = delivered.length;
   } finally {
     await close();
   }
-  expect(third).toHaveBeenLastCalledWith(undefined);
+  expect(delivered).toHaveLength(countWhileMounted + 1);
+  expect(delivered.at(-1)).toBeUndefined();
+  expect(finalInput?.("after-unmount", false)).toBe("unavailable");
 });
 
 test("ordinary terminal key notifications require a committed receiver for the currently granted input", async () => {
