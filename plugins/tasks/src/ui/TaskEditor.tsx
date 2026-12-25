@@ -34,7 +34,7 @@ import {
 } from "./task-drafts.js";
 import { t } from "./i18n.js";
 import { dependencyChoices } from "./TaskDependencyPanel.js";
-import { recoverTaskReminder } from "./TaskReminderPlans.js";
+import { recoverTaskReminder } from "./task-reminder-operations.js";
 import { taskEditorFields } from "./TaskEditorFields.js";
 import { renderTaskEditorInline } from "./TaskEditorInline.js";
 import { renderTaskEditorCreate } from "./TaskEditorCreate.js";
@@ -172,9 +172,11 @@ export function TaskEditor({
   const unresolved = reminderUnresolved || (draft.type === "agent" && dispatchUnresolved);
   const frozen = useRef(false);
   const writeAllowed = useRef(writable);
+  const reminderAllowed = useRef(canRemind === true);
   useLayoutEffect(() => {
     writeAllowed.current = writable;
-  }, [writable]);
+    reminderAllowed.current = canRemind === true;
+  }, [writable, canRemind]);
   const timeZone = useWorkbenchTimeZone();
   const zone = timeZone.lastKnownZone;
   const scheduleZone = useMemo(() => {
@@ -522,6 +524,8 @@ export function TaskEditor({
   }
   async function writeOnce(scopeCurrent: () => boolean, permit?: SavePermit): Promise<boolean> {
     const closed = () => !scopeCurrent() || frozen.current;
+    const mayStartReminder = () =>
+      !closed() && draftSessionActive(engine) && writeAllowed.current && reminderAllowed.current;
     const allowed = () =>
       scopeCurrent() && (!permit || (permit.current() && permit.revision === revision() && !!start));
     if (!allowed()) return false;
@@ -560,7 +564,7 @@ export function TaskEditor({
             setReminderTask(result);
             setCreating(intent);
             if (!(await keepNew(current, intent)) || !active()) return false;
-            await recoverTaskReminder(engine, result, current.reminderAt, intent.reminderIntentId, active);
+            await recoverTaskReminder(engine, result, current.reminderAt, intent.reminderIntentId, active, mayStartReminder);
           }
           if (!active() || !(await persist(null))) return false;
           if (!closed()) onSaved(result, source.current);
@@ -738,12 +742,13 @@ export function TaskEditor({
       };
       if (!(await keepNew(current, intent)) || closed() || !writeAllowed.current || !draftSessionActive(engine))
         return false;
-      let saved: TaskDto;
+      let created: Awaited<ReturnType<NonNullable<TaskEditorProps["onCreate"]>>>;
       try {
-        saved = await onCreate(
+        created = await onCreate(
           { ...draftToWritable(current), ...(prerequisiteId && { prerequisiteIds: [prerequisiteId] }) },
           reminderAt,
           intent,
+          mayStartReminder,
         );
       } catch (cause) {
         const next = pendingCreate(intent, cause);
@@ -754,6 +759,15 @@ export function TaskEditor({
         throw cause;
       }
       if (closed() || !draftSessionActive(engine)) return false;
+      const saved = created.task;
+      if (created.reminderDeferred) {
+        const pending = { ...intent, taskId: saved.id };
+        setCreating(pending);
+        setReminderTask(saved);
+        await keepNew(current, pending);
+        if (!closed()) setFailure("任务已创建。提醒尚未提交，恢复权限后可核对并继续。");
+        return false;
+      }
       await persist(null);
       if (!closed()) onSaved(saved, source.current);
       return true;

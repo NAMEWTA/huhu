@@ -32,7 +32,8 @@ export interface TaskEditorProps {
     input: ReturnType<typeof draftToWritable> & { prerequisiteIds?: string[] },
     reminderAt: string | null | undefined,
     intent: CreateIntent,
-  ): Promise<TaskDto>;
+    mayStartReminder: () => boolean,
+  ): Promise<{ task: TaskDto; reminderDeferred: boolean }>;
   onSaved(saved: TaskDto, source?: QuickSource): void;
 }
 

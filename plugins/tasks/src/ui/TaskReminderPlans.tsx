@@ -1,20 +1,11 @@
 import { TZDate } from "@date-fns/tz";
 import { format } from "date-fns";
-import {
-  TASK_AUTOMATION_ACTIONS,
-  createTaskReminderWrite,
-  futureReminderTime,
-  type PlanListPageSchema,
-  type PlanSchedule,
-  type TaskDto,
-} from "@huhu/contracts";
+import { TASK_AUTOMATION_ACTIONS, futureReminderTime, type PlanSchedule, type TaskDto } from "@huhu/contracts";
 import { ContentButton } from "@huhu/ui/controls";
 import { isLaterDstOverlap, formatVaultInstant } from "@huhu/contracts/vault-time";
 import { AnchoredPopover, ChoiceSwitch, Button, IconButton, Select } from "@huhu/ui";
 import { DateTimeField } from "@huhu/ui/date-controls";
 import {
-  CapabilityError,
-  createPlanIntentId,
   useCapability,
   useDiscoveredCapabilities,
   useEngine,
@@ -28,30 +19,8 @@ import { usePlanSubmission, type AutomationPlanDetail } from "@huhu/workbench/au
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUpRight, Bell, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import { leaveTaskDetail } from "./detail-draft.js";
-import type { z } from "zod";
-type PlanPage = z.infer<typeof PlanListPageSchema>;
+import { readReminderPages, reminderWrite, type PlanPage, type Reminder } from "./task-reminder-operations.js";
 
-type ReminderWrite = ReturnType<typeof createTaskReminderWrite>;
-const pendingWrites = new WeakMap<ReturnType<typeof useEngine>, Map<string, ReminderWrite>>();
-
-export function reminderWrite(engine: ReturnType<typeof useEngine>, taskId: string, initialIntentId?: string) {
-  const writes = pendingWrites.get(engine) ?? new Map<string, ReminderWrite>();
-  pendingWrites.set(engine, writes);
-  const existing = writes.get(taskId);
-  if (existing) return existing;
-  const write = createTaskReminderWrite(() => {
-    const id = initialIntentId ?? createPlanIntentId();
-    initialIntentId = undefined;
-    return id;
-  }, CapabilityError);
-  write.subscribe(() => {
-    if (write.snapshot().pending) writes.set(taskId, write);
-    else if (writes.get(taskId) === write) writes.delete(taskId);
-  });
-  return write;
-}
-
-type Reminder = PlanPage["plans"][number];
 type Rule = "once" | "daily" | "weekly";
 type ReminderFocus = { planId: string; action: "edit" | "delete" | "switch" } | { action: "add" };
 type Draft = { original?: Reminder; at: string | null; rule: Rule; zone: string | null };
@@ -67,56 +36,6 @@ export function reminderSchedule(at: string, rule: Rule, zone: string): PlanSche
     ...(rule === "weekly" && { weekdays: [local.getDay()] }),
   };
 }
-async function readReminderPages(
-  engine: ReturnType<typeof useEngine>,
-  taskId: string,
-  first: string | undefined,
-  active: () => boolean,
-  signal?: AbortSignal,
-) {
-  const seen = new Set<string>();
-  const rows: Reminder[] = [];
-  let cursor = first;
-  do {
-    if (!active()) throw new Error("已停止核对提醒。");
-    if (cursor && seen.has(cursor)) throw new Error("提醒列表游标重复，请重新读取。");
-    if (cursor) seen.add(cursor);
-    const page: PlanPage = await engine.call(
-      "automations.plans.list",
-      { limit: 100, reminderTaskId: taskId, ...(cursor && { cursor }) },
-      signal ? { signal } : undefined,
-    );
-    rows.push(...page.plans);
-    cursor = page.nextCursor ?? undefined;
-  } while (cursor);
-  return rows;
-}
-
-// Creation may have reached the task store, the reminder store, or both.
-export async function recoverTaskReminder(
-  engine: ReturnType<typeof useEngine>,
-  task: TaskDto,
-  scheduledFor: string,
-  intentId: string,
-  active: () => boolean,
-) {
-  const rows = await readReminderPages(engine, task.id, undefined, active);
-  if (!active()) throw new Error("已停止核对提醒。");
-  const writes = pendingWrites.get(engine);
-  const pending = writes?.get(task.id)?.snapshot().pending;
-  if (rows.some((row) => row.nextAt && Date.parse(row.nextAt) === Date.parse(scheduledFor))) {
-    if (pending?.intentId === intentId) writes?.delete(task.id);
-    return;
-  }
-  if (rows.some((row) => !row.nextAt) || (pending && pending.intentId !== intentId))
-    throw new Error("已有提醒的时间或结果无法确认，请先在任务详情核对。");
-  if (task.readOnly || task.status !== "open" || !futureReminderTime(scheduledFor))
-    throw new Error("当前任务或原计划时间已不允许添加提醒，请在任务详情核对。");
-  const write = reminderWrite(engine, task.id, intentId);
-  const plan = await write.save(engine.call.bind(engine), { taskId: task.id, scheduledFor });
-  if (!plan) throw new Error(write.snapshot().error || "提醒保存结果尚待核对。");
-}
-
 function useReminders(taskId: string, enabled: boolean) {
   const engine = useEngine();
   const first = useCapability<PlanPage>("automations.plans.list", { limit: 100, reminderTaskId: taskId }, { enabled });
