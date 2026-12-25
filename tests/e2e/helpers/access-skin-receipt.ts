@@ -100,10 +100,28 @@ export async function observeAccessSkin(
           )
         : !follow;
     if (!follow) w.huhuAccessWitness = now;
+    function hasRule(sheet: CSSStyleSheet, selector: string) {
+      const pending = Array.from(sheet.cssRules);
+      while (pending.length) {
+        const rule = pending.pop()!;
+        if (rule instanceof CSSStyleRule && rule.selectorText.includes(selector)) return true;
+        if (rule instanceof CSSGroupingRule) pending.push(...rule.cssRules);
+      }
+      return false;
+    }
+    const ownerSlots = (selector: string) =>
+      group.flatMap((sheet) => {
+        if (!hasRule(sheet, selector)) return [];
+        const link = sheet.ownerNode;
+        return [link instanceof HTMLLinkElement ? Number(link.dataset.huhuStyleSlot ?? 0) : -1];
+      });
     return {
+      adjustableSeparatorOwners: ownerSlots(".hu-adjustable-separator"),
+      resizeHandleOwners: ownerSlots(".hu-resize-handle"),
+      completionFocusOwners: ownerSlots("button.hu-control-completion:focus-visible"),
       // Even a collapsed first-access control must not depend on workspace-only CSS.
       workspaceContentPresent: !!document.querySelector(
-        ".hu-page-head,.hu-page-actions,.hu-search-box,.hu-module-layout,.hu-palette-search,.markdown,.hu-settings-section,.hu-setting-row,.hu-resource-pane,.hu-resource-head,.hu-breadcrumb>.hu-badge",
+        ".hu-page-head,.hu-page-actions,.hu-search-box,.hu-module-layout,.hu-palette-search,.markdown,.hu-settings-section,.hu-setting-row,.hu-resource-pane,.hu-resource-head,.hu-breadcrumb>.hu-badge,.hu-adjustable-separator,.hu-resize-handle",
       ),
       preserved,
       order: links.map((l) => Number(l.dataset.huhuStyleSlot)),
@@ -134,6 +152,9 @@ export async function observeAccessSkin(
     };
   }, follow);
   if (mode === "gate") expect(seen.workspaceContentPresent).toBe(false);
+  expect(seen.adjustableSeparatorOwners).toEqual(mode === "gate" ? [] : [31]);
+  expect(seen.resizeHandleOwners).toEqual(mode === "gate" ? [] : [31]);
+  expect(seen.completionFocusOwners).toEqual([30]);
   expect(seen.order).toEqual(mode === "gate" ? base : full);
   expect(new Set(seen.files).size).toBe(seen.files.length);
   expect(seen.staticCount).toBe(1);

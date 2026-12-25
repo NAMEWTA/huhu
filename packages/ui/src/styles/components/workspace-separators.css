@@ -1,0 +1,168 @@
+/* Shared workspace-only controls owned by AdjustableSeparator.tsx; bootstrap access has no split panes. */
+@media (pointer: coarse) {
+  .hu-adjustable-separator[data-separator] {
+    min-block-size: var(--control-hit-size);
+  }
+}
+
+.hu-adjustable-separator {
+  position: relative;
+  align-self: stretch;
+  flex: none;
+  min-block-size: 24px;
+  cursor: col-resize;
+  touch-action: pan-y pinch-zoom;
+  outline: none;
+}
+.hu-adjustable-separator[tabindex]:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
+.hu-adjustable-separator[data-separator="divider"] {
+  z-index: 8;
+}
+.hu-adjustable-separator::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(50% - 1px);
+  inline-size: 2px;
+  border-radius: var(--radius-control);
+}
+.hu-adjustable-separator[data-separator="pane"] {
+  min-inline-size: var(--pane-separator-size);
+}
+.hu-adjustable-separator[data-separator="pane"]::before {
+  background: var(--line);
+}
+@media (pointer: coarse) {
+  /* 触屏分隔条独占轨道，细线只负责显示，不向相邻栏扩展命中区。 */
+  .hu-adjustable-separator {
+    min-inline-size: var(--pane-separator-size);
+  }
+  .hu-adjustable-separator::before {
+    background: var(--line);
+  }
+}
+@media not all and (pointer: coarse) {
+  .hu-adjustable-separator[data-separator="edge"] {
+    inline-size: 8px;
+    margin-inline: -4px;
+  }
+  .hu-adjustable-separator[data-separator="divider"] {
+    inline-size: 1px;
+    background: var(--line);
+  }
+  .hu-adjustable-separator[data-separator="divider"]::before {
+    inset-inline: -3px;
+    inline-size: auto;
+  }
+  .hu-adjustable-separator[data-separator="divider"]:focus-visible {
+    outline-offset: 2px;
+  }
+}
+.hu-adjustable-separator:is(:hover, :focus-visible, [data-resizing])::before {
+  background: var(--accent-strong);
+}
+
+.hu-resize-handle {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  cursor: col-resize;
+}
+.hu-resize-handle[aria-orientation="horizontal"] {
+  cursor: row-resize;
+}
+.hu-resize-handle:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+.hu-resize-handle[data-handle="overlay"] {
+  position: absolute;
+  border-radius: var(--radius-control);
+}
+.hu-resize-handle[data-handle="panel"] {
+  background: linear-gradient(var(--line), var(--line)) center / 2px 100% no-repeat;
+}
+.hu-resize-handle:not([data-handle="grid"]):is(:hover, :focus-visible, :active):not([aria-disabled="true"]) {
+  background: var(--accent-soft);
+}
+.hu-resize-handle[data-handle="grid"] {
+  z-index: 2;
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hu-resize-handle[data-handle="grid"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  background: var(--line);
+  border-radius: 2px;
+}
+
+.hu-resize-handle[data-handle="grid"][aria-orientation="vertical"] {
+  inline-size: 12px;
+  justify-self: end;
+  transform: translateX(calc(50% + 3px));
+  cursor: col-resize;
+  touch-action: pan-y;
+}
+
+.hu-resize-handle[data-handle="grid"][aria-orientation="vertical"]::before {
+  inline-size: 2px;
+}
+
+.hu-resize-handle[data-handle="grid"][aria-orientation="horizontal"] {
+  block-size: 12px;
+  align-self: end;
+  transform: translateY(calc(50% + 3px));
+  cursor: row-resize;
+  touch-action: pan-x;
+}
+
+.hu-resize-handle[data-handle="grid"][aria-orientation="horizontal"]::before {
+  block-size: 2px;
+}
+
+.hu-resize-handle[data-handle="grid"]:is(:hover, :focus-visible, :active):not([aria-disabled="true"])::before {
+  background: var(--accent-strong);
+}
+
+@media (pointer: coarse) {
+  /* 专业分栏由画布留出完整轨道。网格手柄从前一格末端移入间隙，交叉处归父分栏。 */
+  .hu-resize-handle[data-handle="grid"][aria-orientation="vertical"] {
+    inline-size: var(--pane-separator-size);
+    transform: translateX(100%);
+  }
+  .hu-resize-handle[data-handle="grid"][aria-orientation="horizontal"] {
+    block-size: var(--pane-separator-size);
+    transform: translateY(100%);
+  }
+  .hu-resize-handle[data-handle="overlay"] {
+    border-radius: 0;
+  }
+  .hu-resize-handle:is([data-handle="overlay"], [data-handle="column"])::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    inline-size: 2px;
+    background: var(--line);
+  }
+  .hu-resize-handle[data-handle="overlay"][aria-orientation="horizontal"]::before {
+    inline-size: auto;
+    block-size: 2px;
+  }
+  .hu-resize-handle[data-handle="column"]::before {
+    margin-inline-end: 0;
+  }
+}
+
+.hu-resize-handle[data-handle][aria-disabled="true"] {
+  cursor: default;
+}

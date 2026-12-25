@@ -125,9 +125,14 @@ test("Vite puts the real compiled appearance before named style slots in both pr
         [".markdown blockquote", "padding", "2px 18px"],
         [".hu-module-nav-hidden>.hu-module-layout>.hu-resource-pane", "display", "none"],
         [".hu-settings-section>.hu-btn", "align-self", "flex-start"],
+        [".hu-adjustable-separator", "position", "relative"],
+        [".hu-resize-handle", "touch-action", "none"],
       ] as const)
         expect(preloads, selector + " is used only in a real workspace").not.toContain(owner(selector, prop, value));
       expect(preloads).toContain(owner(".hu-tooltip", "pointer-events", "none"));
+      expect(preloads).toContain(
+        owner("button.hu-control-completion:focus-visible", "outline", "var(--focus-width) solid var(--focus)"),
+      );
       expect(new Set(preloads).size).toBe(7);
       expect(html).toContain('<base href="/"');
       const urls = a.fileName.includes("desktop")
