@@ -14,7 +14,9 @@ export { useSettingsData, type SettingsData } from "./settings/settings-data.js"
 export * from "./settings/WorkbenchTimeZone.js";
 export * from "./notifications/NotificationBell.js";
 export * from "./notifications/ReminderToasts.js";
-export * from "./home/HomeModule.js";
+export { HomeModule, preloadHomeModule, MetricsCard } from "./home/home-entry.js";
+export { HomeTaskCardContext } from "./home/widget-context.js";
+export { WidgetReadStatus } from "./home/WidgetReadStatus.js";
 export * from "./command-palette/CommandPalette.js";
 export * from "./command-palette/palette-model.js";
 export { catalogReturn, pluginInspection } from "./plugins/capability-link.js";
