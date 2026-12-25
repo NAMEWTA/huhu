@@ -1,5 +1,6 @@
 import { beforeAll, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import {
   checkPluginManifests,
   extractDirectCapabilities,
@@ -18,6 +19,11 @@ function run(snapshot) {
 }
 
 test("the real desktop, engine, UI and CSS registrations agree with all ten builtin manifests", () => {
+  const require = createRequire(import.meta.url);
+  const nativeDictionary = require.resolve("../../../packages/vault/src/index/knowledge-dictionary.cjs");
+  // The runner must import the real checked-in CJS entry, not a fabricated
+  // default. Registration has no reason to call it or parse dictionary data.
+  expect(require.cache[nativeDictionary]?.exports).toBeTypeOf("function");
   expect(declarations.engine).toHaveLength(10);
   expect(run(declarations)).toEqual({ status: 0, issues: [] });
   expect(declarations.manifests.safe.contributes.commands).toEqual(["safe.lock"]);
