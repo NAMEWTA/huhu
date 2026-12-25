@@ -1957,6 +1957,25 @@ test("月历跨月、工作台时区切换与选日预填，截止完成同日�
 
 const editorTitle = () => get("task-editor").querySelector<HTMLInputElement>('input[aria-required="true"]')!;
 
+test("目录选择返回时草稿已切换为人工任务，不登记迟到的本机目录、不重开执行配置", async () => {
+  const picked = deferred<string | null>();
+  const choose = vi.fn(() => picked.promise);
+  fixture.picker = choose;
+  render();
+  await click(get("task-new"));
+  typeInput(editorTitle(), "保持人工草稿");
+  change(get<HTMLSelectElement>("task-type"), "agent");
+  await click(get("task-pick-dir"));
+  expect(choose).toHaveBeenCalledExactlyOnceWith("directory");
+  change(get<HTMLSelectElement>("task-type"), "human");
+  await act(async () => picked.resolve("/synthetic/unused-task-folder"));
+  expect(get("task-agent-fields")).toBeNull();
+  expect(editorTitle().value).toBe("保持人工草稿");
+  expect(
+    fixture.engine.call.mock.calls.filter(([name]) => name === "tasks.dispatch.directory" || name === "tasks.create"),
+  ).toHaveLength(0);
+});
+
 test("任务目录取消不写入，过滤已删除机器，更换目录清除模型与会话", async () => {
   const picker = vi.fn(async () => null);
   fixture.picker = picker;
@@ -2629,6 +2648,34 @@ test("切换任务先处理原正文，失败保留草稿，重试保存后才�
   });
   expect(get("task-detail").dataset["detailTaskId"]).toBe("T1");
   expect(fixture.engine.call.mock.calls[1]?.[1].patch).toEqual({ body: "未保存正文" });
+});
+
+test("已离开的任务才收到版本冲突时不再读旧任务，也不污染新打开的详情", async () => {
+  const first = makeTask("old-write-owner", { title: "旧任务", version: "v1" });
+  const next = makeTask("next-write-owner", { title: "新任务" });
+  const response = deferred<TaskDto>();
+  fixture.tasks = [first];
+  fixture.engine.call.mockImplementation(async (capability) => {
+    if (capability === "tasks.update") return response.promise;
+    if (capability === "tasks.read") return { ...first, title: "迟到的冲突版本", version: "v2" };
+    throw new Error("意外任务调用");
+  });
+  render();
+  act(() => requestOpenTask(first.id));
+  typeInput(get<HTMLInputElement>("detail-title"), "仅提交给旧任务");
+  await blurDetail();
+  expect(fixture.engine.call.mock.calls.filter(([name]) => name === "tasks.update")).toHaveLength(1);
+  await act(async () => root.render(null));
+  fixture.tasks = [next];
+  render();
+  act(() => requestOpenTask(next.id));
+  await act(async () => {
+    response.reject(new MockCapabilityError("VERSION_CONFLICT", "合成普通写入的迟到回执"));
+  });
+  expect(fixture.engine.call.mock.calls.filter(([name]) => name === "tasks.read")).toHaveLength(0);
+  expect(fixture.engine.call.mock.calls.filter(([name]) => name === "tasks.update")).toHaveLength(1);
+  expect(get("task-detail").dataset["detailTaskId"]).toBe(next.id);
+  expect(get<HTMLInputElement>("detail-title").value).toBe(next.title);
 });
 
 test("A19 与编辑内容无关的重绘不发脏信号，原任务卸载后不再保留或写入草稿", async () => {

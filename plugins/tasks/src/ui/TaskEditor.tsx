@@ -1,13 +1,11 @@
 import { futureReminderTime, TaskDtoSchema, TaskPatchSchema, type TaskFolderTree } from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { TaskExecutionTargetField } from "./TaskExecutionTargetField.js";
+import { TaskExecutionFields, useTaskExecutionSetup } from "./TaskExecutionFields.js";
 import { TaskEditorTagField } from "./TaskEditorTagField.js";
 import { FolderOptions } from "./TaskFolderEditor.js";
 import type { RichEditorPort } from "@huhu/editor/rich";
-import { agentById, dispatchTargetReason } from "@huhu/plugin-homecli/shared";
 import { normalizeTag, type TaskDto } from "@huhu/contracts";
 import { Button } from "@huhu/ui/controls";
-import { useExecutionTargets } from "./execution-targets.js";
 import {
   Banner,
   ConfirmDialog,
@@ -28,13 +26,12 @@ import {
   createRequestId,
   createPlanIntentId,
   host,
-  useCapability,
   useDiscoveredCapabilities,
   useEngine,
   useWorkbenchTimeZone,
   WorkbenchTimeZoneStatus,
 } from "@huhu/workbench";
-import { Bot, User, FolderOpen } from "lucide-react";
+import { Bot, User } from "lucide-react";
 import { type ReactNode, useCallback, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { draftFromTask, draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
 import {
@@ -46,6 +43,7 @@ import {
 } from "./detail-draft.js";
 import { conflictFields, rescueText } from "./task-fields.js";
 import { useTaskDirtyDocOwner, type TaskDirtyActions } from "./useTaskDirtyDocOwner.js";
+import { type TaskEditorWritePort, useTaskEditorWritePort } from "./useTaskEditorWritePort.js";
 import { useTaskDetailSessionOwner } from "./useTaskDetailSessionOwner.js";
 import {
   draftSessionActive,
@@ -63,13 +61,6 @@ import { dependencyChoices } from "./TaskDependencyPanel.js";
 import { recoverTaskReminder } from "./TaskReminderPlans.js";
 import { TaskMarkdownInput } from "./compact.js";
 
-interface Space {
-  id: string;
-  name: string;
-  root: string;
-  machineId: string;
-  binding?: { status: string };
-}
 export type EditorDraft = TaskDraft & { prerequisiteId?: string | undefined; reminderAt?: string | null | undefined };
 
 /** 新建与编辑共用表单，Agent 执行配置排在通用字段之后。 */
@@ -154,9 +145,13 @@ export function TaskEditor({
   const base = useRef(start);
   const composing = useRef(false);
   const afterComposition = useRef(false);
-  const selection = useRef(false);
+  const selection = useRef<TaskEditorWritePort | null>(null);
+  const [selectionTicket, setSelectionTicket] = useState(0);
+  function selectSave(selected: boolean) {
+    selection.current = selected ? writer : null;
+    if (selected) setSelectionTicket((prior) => prior + 1);
+  }
   const savingTask = useRef<Promise<boolean> | null>(null);
-  const latest = useRef<() => Promise<boolean>>(async () => false);
   const queued = useRef(false);
   const [dirty, setDirty] = useState(!!pending);
   useLayoutEffect(() => {
@@ -178,7 +173,7 @@ export function TaskEditor({
   function setDraft(update: (d: EditorDraft) => EditorDraft, immediate = true) {
     replaceDraft(update(currentDraft.current));
     setDirty(true);
-    if (start && immediate) selection.current = true;
+    if (start && immediate) selectSave(true);
   }
   const [planning, setPlanning] = useState(Boolean(initial?.prerequisiteId || initial?.reminderAt));
   const [reminderUnresolved, setReminderUnresolved] = useState(false);
@@ -187,35 +182,6 @@ export function TaskEditor({
   const prerequisites = useMemo(
     () => (planning && candidates ? dependencyChoices(candidates, new Set()) : []),
     [planning, candidates],
-  );
-  const agentFields = draft.type === "agent";
-  const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {}, { enabled: agentFields });
-  const desktop = !!host()?.pickOpenPath;
-  const remoteSpaces = useCapability<Space[]>("homecli.workspaces.list", {}, { enabled: agentFields && desktop });
-  const machines = useCapability<{ machines: { id: string; name?: string }[] }>(
-    "homecli.machines.list",
-    {},
-    { enabled: agentFields && desktop },
-  );
-  const registered = (spaces.data ?? []).filter((space) => space.binding?.status !== "needs-binding");
-  const remote = (remoteSpaces.data ?? []).filter(
-    (space) =>
-      space.binding?.status !== "needs-binding" && machines.data?.machines.some(({ id }) => id === space.machineId),
-  );
-  const isTemporary = draft.spaceId?.startsWith("space-task") === true;
-  const temporary = useCapability<Space>(
-    "tasks.dispatch.directory",
-    { spaceId: draft.spaceId, taskId: task?.id },
-    { enabled: agentFields && desktop && isTemporary },
-  );
-  const [choosing, setChoosing] = useState(false);
-  const [pickerError, setPickerError] = useState("");
-  const pickerGeneration = useRef(0);
-  useLayoutEffect(
-    () => () => {
-      pickerGeneration.current++;
-    },
-    [engine, open, task?.id],
   );
   const [tagInput, renderTagInput] = useState("");
   const tagBuffer = useRef("");
@@ -277,23 +243,16 @@ export function TaskEditor({
         previous.filter((problem) => (k === "title" ? problem !== "title" : problem === "title")),
       );
   };
-  const remoteSpace = remote.find(({ id }) => id === draft.spaceId);
-  const isRegistered = registered.some(({ id }) => id === draft.spaceId);
-  const missingSpace = draft.spaceId && !isTemporary && !isRegistered && !remoteSpace;
-  const directoryIssue = isTemporary
-    ? !desktop
-      ? "临时目录仅可在原机器的桌面端使用。"
-      : temporary.error
-        ? "临时目录被替换、撤销或属于其他机器，请重新选择。"
-        : null
-    : missingSpace && spaces.data && (!desktop || (!remoteSpaces.isLoading && !machines.isLoading))
-      ? "工作目录不可用或远端机器已删除，请重新选择。"
-      : null;
-  const targets = useExecutionTargets(task?.id, draft, agentFields && !directoryIssue && !missingSpace);
-  const usable = targets.newTargets;
-  const models = agentById(draft.provider ?? "")?.options.models ?? [];
-  const model = models.find((m) => m.id === draft.model);
-  const canFast = model?.fast === true;
+  const execution = useTaskExecutionSetup({
+    engine,
+    taskId: task?.id,
+    open,
+    draft,
+    setDraft,
+    setProblems,
+    canPick: () => !frozen.current && writeAllowed.current && currentDraft.current.type === "agent",
+  });
+  const { directoryIssue, targets } = execution;
   // 合并远端正文后，下一次队列写入可能早于富文本端口接收新值。
   const awaitingBody = useRef(false);
   useLayoutEffect(() => {
@@ -325,52 +284,6 @@ export function TaskEditor({
     if (tag && !draft.tags.includes(tag) && draft.tags.length < 20) set("tags", [...draft.tags, tag]);
     setTagInput("");
   };
-  async function chooseLocalDir() {
-    const generation = ++pickerGeneration.current;
-    const active = () =>
-      generation === pickerGeneration.current &&
-      !frozen.current &&
-      writeAllowed.current &&
-      currentDraft.current.type === "agent";
-    setChoosing(true);
-    setPickerError("");
-    try {
-      const root = await host()?.pickOpenPath("directory");
-      if (!root || !active()) return;
-      const space = await engine.call<Space>("tasks.dispatch.directory", { root, taskId: task?.id });
-      if (!active()) return;
-      if (!space.id.startsWith("space-task")) void spaces.refetch();
-      chooseSpace(space.id);
-    } catch (e) {
-      if (active()) setPickerError(e instanceof Error ? e.message : String(e));
-    } finally {
-      if (generation === pickerGeneration.current) setChoosing(false);
-    }
-  }
-
-  function chooseSpace(spaceId: string | null) {
-    setPickerError("");
-    setProblems((previous) => previous.filter((problem) => problem !== "space" && problem !== "target"));
-    setDraft((current) =>
-      current.spaceId === spaceId
-        ? current
-        : {
-            ...current,
-            spaceId,
-            target: { mode: "new" },
-            profile: undefined,
-            provider:
-              (current.target && current.target.mode !== "new") ||
-              remote.some((item) => item.id === spaceId || item.id === current.spaceId)
-                ? null
-                : current.provider,
-            model: null,
-            effort: null,
-            fast: false,
-          },
-    );
-  }
-
   function includeTag(current: EditorDraft) {
     const tag = normalizeTag(tagBuffer.current);
     return tag && !current.tags.includes(tag) && current.tags.length < 20
@@ -470,14 +383,17 @@ export function TaskEditor({
     }
     void save();
   }
-  useLayoutEffect(() => {
-    latest.current = writeOnce;
-    if (selection.current) {
-      selection.current = false;
-      if (!conflict && !recovery && !operation.current && !savingRef.current) void save();
-      else if (savingRef.current) queued.current = true;
-    }
+  const documentIdentity = start ? "task/" + start.id : "new/" + (draftScope ?? "");
+  const writer = useTaskEditorWritePort(engine, documentIdentity, writeOnce);
+  const commitSelection = useEffectEvent(() => {
+    if (selection.current !== writer) return;
+    selection.current = null;
+    if (!conflict && !recovery && !operation.current && !savingRef.current) void save();
+    else if (savingRef.current) queued.current = true;
   });
+  useLayoutEffect(() => {
+    commitSelection();
+  }, [selectionTicket, writer]);
   // Keep the registration stable across renders, but sample the live bridge and pending tag.
   const revision = () => {
     const body = editorValue();
@@ -511,7 +427,7 @@ export function TaskEditor({
       queued.current = false;
       savingRef.current = true;
       setSaving(true);
-      const writing = writeOnce(permit);
+      const writing = writer.request(permit);
       savingTask.current = writing;
       try {
         return (await writing) && valid() && !snapshot();
@@ -538,12 +454,7 @@ export function TaskEditor({
       if (!(await keepLocal())) throw new Error("无法暂存任务草稿");
     },
   };
-  const publishDirtyChange = useTaskDirtyDocOwner(
-    engine,
-    start ? "task/" + start.id : "new/" + (draftScope ?? ""),
-    !!start || (open && dirty),
-    handlers,
-  );
+  const publishDirtyChange = useTaskDirtyDocOwner(engine, documentIdentity, !!start || (open && dirty), handlers);
   // Only editor content, its original version, or a pending persistence transition can change the
   // dirty snapshot. Toolbar/layout renders must not wake every registered document in the Vault.
   useLayoutEffect(() => {
@@ -677,7 +588,7 @@ export function TaskEditor({
       try {
         do {
           queued.current = false;
-          if (!(await latest.current())) return false;
+          if (!(await writer.request())) return false;
         } while (start && queued.current && !frozen.current);
         return !frozen.current;
       } finally {
@@ -725,8 +636,10 @@ export function TaskEditor({
     }
   }
 
-  async function writeOnce(permit?: SavePermit): Promise<boolean> {
-    const allowed = () => !permit || (permit.current() && permit.revision === revision() && !!start);
+  async function writeOnce(scopeCurrent: () => boolean, permit?: SavePermit): Promise<boolean> {
+    const closed = () => !scopeCurrent() || frozen.current;
+    const allowed = () =>
+      scopeCurrent() && (!permit || (permit.current() && permit.revision === revision() && !!start));
     if (!allowed()) return false;
     invalidAgent.current = null;
     if (
@@ -735,7 +648,7 @@ export function TaskEditor({
       recovery ||
       !open ||
       !writeAllowed.current ||
-      frozen.current ||
+      closed() ||
       !draftSessionActive(engine) ||
       conflict ||
       inComposition()
@@ -745,7 +658,7 @@ export function TaskEditor({
     try {
       const original = base.current;
       if (!original && creating) {
-        const active = () => !frozen.current && draftSessionActive(engine) && writeAllowed.current;
+        const active = () => !closed() && draftSessionActive(engine) && writeAllowed.current;
         const result = creating.taskId
           ? await readReminderTask(creating.taskId)
           : await taskReceipt(engine, "tasks.create", creating);
@@ -766,12 +679,13 @@ export function TaskEditor({
             await recoverTaskReminder(engine, result, current.reminderAt, intent.reminderIntentId, active);
           }
           if (!active() || !(await persist(null))) return false;
-          if (!frozen.current) onSaved(result, source.current);
+          if (!closed()) onSaved(result, source.current);
           return true;
         }
         if (result === null) {
           setCreating(null);
           await keepNew(liveDraft(), null);
+          if (!active()) return false;
           setFailure("原创建操作已失败，请检查草稿后重新提交。");
           return false;
         }
@@ -780,7 +694,7 @@ export function TaskEditor({
       if (original && operation.current) {
         const previous = operation.current;
         const fresh = await taskReceipt(engine, "tasks.update", previous, original.id);
-        if (!allowed() || frozen.current || !draftSessionActive(engine) || !writeAllowed.current) return false;
+        if (!allowed() || closed() || !draftSessionActive(engine) || !writeAllowed.current) return false;
         if (fresh) {
           const sent = { ...original, ...previous.patch };
           const remaining = detailPatch(sent, liveDraft());
@@ -793,14 +707,14 @@ export function TaskEditor({
           }
           rebase(fresh, merged.draft);
           await keepLocal();
-          if (frozen.current) return false;
+          if (closed()) return false;
           onSaved(fresh);
           if (permit) return !Object.keys(remaining).length;
           queued.current = !!Object.keys(remaining).length;
           return true;
         }
         const remote = await engine.call<TaskDto>("tasks.read", { id: original.id });
-        if (frozen.current || !draftSessionActive(engine)) return false;
+        if (closed() || !draftSessionActive(engine)) return false;
         retryIntent.current = fresh === undefined ? previous : null;
         operation.current = null;
         setConflict(remote);
@@ -814,7 +728,7 @@ export function TaskEditor({
         return false;
       }
       const current = includeTag(await readDraft());
-      if (!allowed() || frozen.current || !writeAllowed.current) return false;
+      if (!allowed() || closed() || !writeAllowed.current) return false;
       if (inComposition()) {
         afterComposition.current = true;
         return false;
@@ -857,15 +771,9 @@ export function TaskEditor({
           throw new Error("任务正在运行，暂时无法更换执行目标。");
         const intentKey = retryIntent.current?.intentKey ?? createRequestId();
         operation.current = { capability: "tasks.update", intentKey, patch };
-        if (
-          !(await keepLocal()) ||
-          frozen.current ||
-          !writeAllowed.current ||
-          !draftSessionActive(engine) ||
-          !allowed()
-        ) {
+        if (!(await keepLocal()) || closed() || !writeAllowed.current || !draftSessionActive(engine) || !allowed()) {
           operation.current = null;
-          if (permit && !frozen.current) await keepLocal();
+          if (permit && !closed()) await keepLocal();
           return false;
         }
         retryIntent.current = null;
@@ -877,11 +785,15 @@ export function TaskEditor({
             { write: true, intentKey },
           );
         } catch (error) {
+          // Leave the durable in-flight intent for the next owner to inspect. A
+          // detached or revoked writer must not fetch the old record or adopt it.
+          if (closed() || !writeAllowed.current || !draftSessionActive(engine)) return false;
           if (error instanceof CapabilityError && error.code === "VERSION_CONFLICT" && rejectedWrite(error)) {
             operation.current = null;
-            if (!frozen.current) await keepLocal();
+            await keepLocal();
+            if (!allowed() || closed() || !writeAllowed.current || !draftSessionActive(engine)) return false;
             const fresh = await engine.call<TaskDto>("tasks.read", { id: original.id });
-            if (frozen.current) return false;
+            if (!allowed() || closed() || !writeAllowed.current || !draftSessionActive(engine)) return false;
             const merged = mergeDetail(original, liveDraft(), fresh);
             if (merged.conflicts.length || fresh.version === original.version) {
               setConflict(fresh);
@@ -900,11 +812,11 @@ export function TaskEditor({
               patch,
               operationId: error.details["operationId"],
             };
-          if (!frozen.current) await keepLocal();
+          if (!closed()) await keepLocal();
           throw error;
         }
         operation.current = null;
-        if (frozen.current) return false;
+        if (closed()) return false;
         const value = liveDraft();
         const next = draftFromTask(saved);
         for (const key of Object.keys(next) as (keyof TaskDraft)[]) {
@@ -912,7 +824,7 @@ export function TaskEditor({
         }
         rebase(saved, next);
         await keepLocal();
-        if (frozen.current) return false;
+        if (closed()) return false;
         onSaved(saved);
         return true;
       }
@@ -940,7 +852,7 @@ export function TaskEditor({
         intentKey: createRequestId(),
         ...(reminderAt && { reminderIntentId: createPlanIntentId() }),
       };
-      if (!(await keepNew(current, intent)) || frozen.current || !writeAllowed.current || !draftSessionActive(engine))
+      if (!(await keepNew(current, intent)) || closed() || !writeAllowed.current || !draftSessionActive(engine))
         return false;
       let saved: TaskDto;
       try {
@@ -951,18 +863,18 @@ export function TaskEditor({
         );
       } catch (cause) {
         const next = pendingCreate(intent, cause);
-        if (!frozen.current) {
+        if (!closed()) {
           setCreating(next);
           await keepNew(current, next);
         }
         throw cause;
       }
-      if (frozen.current || !draftSessionActive(engine)) return false;
+      if (closed() || !draftSessionActive(engine)) return false;
       await persist(null);
-      if (!frozen.current) onSaved(saved, source.current);
+      if (!closed()) onSaved(saved, source.current);
       return true;
     } catch (e) {
-      setFailure(e instanceof Error ? e.message : String(e));
+      if (!closed()) setFailure(e instanceof Error ? e.message : String(e));
       return false;
     }
   }
@@ -1030,7 +942,6 @@ export function TaskEditor({
       {storageIssue}
     </Banner>
   ) : null;
-  const newSession = !draft.target || draft.target.mode === "new";
   const titleField = (
     <Field label={t.editor.name} htmlFor={titleId} error={err("title")}>
       <input
@@ -1204,215 +1115,21 @@ export function TaskEditor({
         </>
       ) : null}
       {draft.type === "agent" ? (
-        <fieldset disabled={detail?.locked} className="tasks-execution-fields" data-testid="task-agent-fields">
-          <legend className="hu-field-label">Agent 执行目标</legend>
-          {newSession ? (
-            <div className="tasks-execution-pair">
-              <Field label={t.editor.cli} htmlFor={providerId} error={err("provider")}>
-                <Select
-                  id={providerId}
-                  aria-label={t.editor.cliLabel}
-                  disabled={
-                    !draft.spaceId || targets.isFetching || !!targets.error || !!directoryIssue || !!missingSpace
-                  }
-                  value={draft.provider ?? ""}
-                  aria-required="true"
-                  aria-invalid={Boolean(err("provider"))}
-                  aria-describedby={err("provider") ? `${providerId}-error` : undefined}
-                  onChange={(event) => {
-                    const provider = event.target.value || null;
-                    setProblems((previous) => previous.filter((problem) => problem !== "provider"));
-                    setDraft((current) => ({
-                      ...current,
-                      provider,
-                      profile: undefined,
-                      target: { mode: "new" },
-                      model: null,
-                      effort: null,
-                      fast: false,
-                    }));
-                  }}
-                >
-                  <option value="">
-                    {!draft.spaceId
-                      ? "先选择工作目录"
-                      : targets.isFetching
-                        ? "正在核对受理能力…"
-                        : usable.length
-                          ? t.editor.cliNone
-                          : t.editor.cliEmpty}
-                  </option>
-                  {draft.provider && !usable.some(({ provider }) => provider === draft.provider) ? (
-                    <option value={draft.provider} disabled>
-                      {draft.provider} · 不可用
-                    </option>
-                  ) : null}
-                  {usable.map(({ provider, available, reason }) => (
-                    <option key={provider} value={provider} disabled={!available}>
-                      {agentById(provider)?.displayName ?? provider}
-                      {available ? "" : " · " + dispatchTargetReason(reason)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label={t.editor.model}>
-                <Select
-                  aria-label={t.editor.model}
-                  value={draft.model ?? ""}
-                  disabled={!models.length && !draft.model}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      model: event.target.value || null,
-                      effort: null,
-                      fast: false,
-                    }))
-                  }
-                >
-                  <option value="">{t.editor.modelDefault}</option>
-                  {draft.model && !model ? (
-                    <option value={draft.model} disabled>
-                      {draft.model} · 已失效
-                    </option>
-                  ) : null}
-                  {models.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
-          ) : null}
-          <div className="hu-field tasks-directory">
-            <label className="hu-field-label" htmlFor={spaceId}>
-              {t.editor.space}
-            </label>
-            <div className="tasks-directory-row">
-              <Select
-                id={spaceId}
-                aria-required="true"
-                aria-invalid={Boolean(err("space") || directoryIssue)}
-                aria-describedby={spaceId + "-hint"}
-                value={draft.spaceId ?? ""}
-                disabled={choosing}
-                onChange={(event) => chooseSpace(event.target.value || null)}
-              >
-                <option value="">
-                  {!registered.length && !remote.length ? t.editor.spaceEmpty : t.editor.spaceNone}
-                </option>
-                {isTemporary ? (
-                  <option value={draft.spaceId!} disabled={!!directoryIssue}>
-                    临时目录 · 本机 · {temporary.data?.root ?? (directoryIssue ? "授权不可用" : "核对中…")}
-                  </option>
-                ) : missingSpace ? (
-                  <option value={draft.spaceId!} disabled>
-                    原工作目录 · 不可用
-                  </option>
-                ) : null}
-                {registered.length ? (
-                  <optgroup label="已登记 Space · 本机">
-                    {registered.map((space) => (
-                      <option key={space.id} value={space.id}>
-                        {space.name} · 本机 · {space.root}
-                      </option>
-                    ))}
-                  </optgroup>
-                ) : null}
-                {remote.length ? (
-                  <optgroup label="已登记 Space · 远端">
-                    {remote.map((space) => (
-                      <option key={space.id} value={space.id}>
-                        {space.name} · {space.machineId} · {space.root}
-                      </option>
-                    ))}
-                  </optgroup>
-                ) : null}
-              </Select>
-              {desktop ? (
-                <Button
-                  icon={FolderOpen}
-                  controlSize="compact"
-                  loading={choosing}
-                  data-testid="task-pick-dir"
-                  onClick={() => void chooseLocalDir()}
-                >
-                  {t.editor.pickDir}
-                </Button>
-              ) : null}
-            </div>
-            <div id={spaceId + "-hint"}>
-              <p className="tasks-hint">
-                {isTemporary
-                  ? "临时目录仅本任务在本机只读使用，不加入常用空间。"
-                  : "已登记 Space 可在 Home CLI 复用。其他本机目录仅供本任务临时使用，不加入常用空间。"}
-                {!desktop && "浏览器无法选择本机目录，请使用桌面端。"}
-              </p>
-              {pickerError || directoryIssue || err("space") ? (
-                <p className="hu-field-error" role="alert">
-                  {pickerError || directoryIssue || err("space")}
-                </p>
-              ) : null}
-            </div>
-          </div>
-          <div className="tasks-execution-pair">
-            {draft.spaceId && !directoryIssue ? (
-              <TaskExecutionTargetField
-                field={targetId}
-                query={targets}
-                target={draft.target}
-                error={targets.issue ?? err("target")}
-                onChange={(target, provider) => {
-                  setProblems((current) => current.filter((problem) => problem !== "target" && problem !== "provider"));
-                  setDraft((current) => ({
-                    ...current,
-                    target,
-                    provider: provider ?? current.provider,
-                    profile: undefined,
-                    model: null,
-                    effort: null,
-                    fast: false,
-                  }));
-                }}
-              />
-            ) : null}
-            <DateTimeField
-              label="最早派遣时间"
-              name="availableAt"
-              onUnresolvedChange={setDispatchUnresolved}
-              showLabel
-              field={{ kind: "instant", value: draft.availableAt }}
-              timeZone={scheduleZone}
-              disabled={!timeZone.zone || !scheduleZone}
-              data-testid="task-available-at"
-              onChange={(next) => {
-                if (next.kind === "instant") set("availableAt", next.value);
-              }}
-            />
-          </div>
-          {newSession && model && model.efforts.length > 0 ? (
-            <Field label={t.editor.effort}>
-              <Select
-                aria-label={t.editor.effort}
-                value={draft.effort ?? ""}
-                onChange={(event) => set("effort", event.target.value || null)}
-              >
-                <option value="">{t.editor.effortDefault}</option>
-                {model.efforts.map((effort) => (
-                  <option key={effort} value={effort}>
-                    {effort}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          ) : null}
-          {newSession && canFast ? (
-            <label className="row">
-              <input type="checkbox" checked={draft.fast} onChange={(event) => set("fast", event.target.checked)} />
-              {t.editor.fast}
-            </label>
-          ) : null}
-        </fieldset>
+        <TaskExecutionFields
+          setup={execution}
+          draft={draft}
+          locked={detail?.locked === true}
+          err={err}
+          spaceId={spaceId}
+          providerId={providerId}
+          targetId={targetId}
+          scheduleZone={scheduleZone}
+          timeZoneReady={!!timeZone.zone}
+          onUnresolved={setDispatchUnresolved}
+          set={set}
+          setDraft={setDraft}
+          setProblems={setProblems}
+        />
       ) : null}
     </>
   );
@@ -1435,7 +1152,7 @@ export function TaskEditor({
       setComparison(null);
       setReviewLater(false);
       setFailure(null);
-      selection.current = submit;
+      selectSave(submit);
       void keepRestored(comparison.latest, comparison.draft);
     };
     async function keepRestored(latest: TaskDto, value: EditorDraft) {
@@ -1460,7 +1177,7 @@ export function TaskEditor({
       setTagInput("");
       setConflict(null);
       setFailure(null);
-      selection.current = true;
+      selectSave(true);
     };
     const blur = (event: React.FocusEvent<HTMLElement>) => {
       const next = event.relatedTarget;
