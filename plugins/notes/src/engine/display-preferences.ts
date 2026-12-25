@@ -85,8 +85,9 @@ export class NotesDisplayPreferences {
     });
   }
   replace(text: string, expected: string, beforeCommit: () => void) {
-    const normalizedText = normalized(text);
-    return this.update(expected, () => normalizedText, beforeCommit);
+    // The guarded writer validates both the observed version and the proposed text.
+    // Keep input errors on the same rejected Promise as ordinary write conflicts.
+    return this.update(expected, () => text, beforeCommit);
   }
   change(
     add: readonly DisplayLiteralEntry[],
