@@ -37,7 +37,9 @@ test("A15 共享按钮、分类栏、目录分页的真实禁用样式与独立�
     });
     await expect(native).toHaveCSS("font-size", "12px");
     await expect(swipe.locator(".hu-swipe-count")).toHaveCSS("font-size", "11px");
-    await page.evaluate(() => { document.documentElement.style.fontSize = "20px"; });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "20px";
+    });
     await expect(native).toHaveCSS("font-size", "15px");
     await expect(swipe.locator(".hu-swipe-count")).toHaveCSS("font-size", "13.75px");
     await page.evaluate(() => {
@@ -55,7 +57,13 @@ test("A15 共享按钮、分类栏、目录分页的真实禁用样式与独立�
         document.body.append(probe);
         try {
           const ref = getComputedStyle(probe);
-          return { foreground: style.color, background: style.backgroundColor, opacity: style.opacity, expectedForeground: ref.color, expectedBackground: ref.backgroundColor };
+          return {
+            foreground: style.color,
+            background: style.backgroundColor,
+            opacity: style.opacity,
+            expectedForeground: ref.color,
+            expectedBackground: ref.backgroundColor,
+          };
         } finally {
           probe.remove();
         }
@@ -65,7 +73,9 @@ test("A15 共享按钮、分类栏、目录分页的真实禁用样式与独立�
       expect(result.background).toBe(result.expectedBackground);
     };
     for (const mode of ["light", "dark"]) {
-      await page.evaluate((mode) => { document.documentElement.dataset.mode = mode; }, mode);
+      await page.evaluate((mode) => {
+        document.documentElement.dataset.mode = mode;
+      }, mode);
       for (const forced of [false, true]) {
         await page.emulateMedia({ forcedColors: forced ? "active" : "none" });
         for (const target of targets) {

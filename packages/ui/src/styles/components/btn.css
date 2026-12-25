@@ -91,10 +91,9 @@
     background: color-mix(in oklab, var(--danger) 90%, var(--text));
   }
 }
-:is(.hu-btn, .hu-icon-btn):where(:not(.hu-btn-primary, .hu-btn-danger, [data-icon-variant="primary"], :disabled, [aria-disabled="true"])):is(
-    [aria-pressed="true"],
-    [aria-expanded="true"]
-  ) {
+:is(.hu-btn, .hu-icon-btn):where(
+    :not(.hu-btn-primary, .hu-btn-danger, [data-icon-variant="primary"], :disabled, [aria-disabled="true"])
+  ):is([aria-pressed="true"], [aria-expanded="true"]) {
   background: var(--selection);
   color: var(--accent-text);
 }
@@ -336,7 +335,8 @@
   background: var(--accent-soft);
   box-shadow: inset 2px 0 var(--accent-strong);
 }
-[data-tree-row] > .hu-btn[data-button-layout="item"][aria-pressed="true"]:where(:not(:disabled, [aria-disabled="true"])) {
+[data-tree-row]
+  > .hu-btn[data-button-layout="item"][aria-pressed="true"]:where(:not(:disabled, [aria-disabled="true"])) {
   color: var(--accent-text);
   font-weight: 500;
 }
@@ -347,7 +347,9 @@
   text-decoration: underline;
 }
 @media (forced-colors: active) {
-  .hu-btn[data-button-layout]:is([aria-current="true"], [aria-current="page"], [aria-pressed="true"]):where(:not(:disabled, [aria-disabled="true"])) {
+  .hu-btn[data-button-layout]:is([aria-current="true"], [aria-current="page"], [aria-pressed="true"]):where(
+      :not(:disabled, [aria-disabled="true"])
+    ) {
     border-color: Highlight;
   }
 }

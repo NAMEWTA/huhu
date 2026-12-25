@@ -107,7 +107,7 @@ function VersioningView({ onNavigate, section, onSection, active }: ModuleProps)
         : null;
     const incoming = active === false ? null : versioningSectionTarget(section);
     const fallback: VersionLocation = { tab: "history", history: null, git: null };
-    const location: VersionLocation = { ...(saved ?? fallback), ...(incoming ?? {}) };
+    const location: VersionLocation = { ...(saved ?? fallback), ...incoming };
     return { location, pending: !saved && !incoming };
   });
   const [current, setLocation] = useState(initial.location);

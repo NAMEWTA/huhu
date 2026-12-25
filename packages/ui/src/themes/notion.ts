@@ -1,5 +1,12 @@
 import type { ThemeDefinition } from "./schema.js";
-import { darkElevation, darkStateColors, darkStatus, lightElevation, lightStateColors, lightStatus } from "./surfaces.js";
+import {
+  darkElevation,
+  darkStateColors,
+  darkStatus,
+  lightElevation,
+  lightStateColors,
+  lightStatus,
+} from "./surfaces.js";
 
 const tags: ThemeDefinition["modes"]["light"]["core"]["tags"] = [
   "#dd5b00",
@@ -55,8 +62,7 @@ export const notion: ThemeDefinition = {
       },
       elevation: lightElevation,
       chromeBackdrop: "none",
-      launchBackdrop:
-        "radial-gradient(60% 55% at 20% 10%, #79649a18, transparent 72%), #faf9fa",
+      launchBackdrop: "radial-gradient(60% 55% at 20% 10%, #79649a18, transparent 72%), #faf9fa",
       overrides: {
         ...lightStateColors,
         hover: "#efecf0",
@@ -98,8 +104,7 @@ export const notion: ThemeDefinition = {
       },
       elevation: darkElevation,
       chromeBackdrop: "none",
-      launchBackdrop:
-        "radial-gradient(60% 55% at 20% 10%, #a68ae826, transparent 72%), #19181d",
+      launchBackdrop: "radial-gradient(60% 55% at 20% 10%, #a68ae826, transparent 72%), #19181d",
       overrides: {
         ...darkStateColors,
         hover: "#292730",

@@ -72,7 +72,10 @@ test("仅路径索引和超大文本也使用当前文件键，超大文本缩�
     expect(ix.confirmedSearchFileKey(large, access(large))).toBe(originalLargeKey);
     writeFileSync(path.join(dir.path, asset), "changed");
     truncateSync(path.join(dir.path, large), maxBytes + 2);
-    for (const [rel, previous] of [[asset, originalAssetKey], [large, originalLargeKey]] as const) {
+    for (const [rel, previous] of [
+      [asset, originalAssetKey],
+      [large, originalLargeKey],
+    ] as const) {
       const live = access(rel);
       const key = searchFileKey(live.stat);
       expect(key).not.toBe(previous);

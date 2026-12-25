@@ -23,8 +23,12 @@ function Fixture() {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   return (
     <MotionProvider preference="reduced">
-      <Button layout="preview" disabled aria-pressed="true" active>原生禁用预览</Button>
-      <Button layout="choice" aria-disabled="true" aria-pressed="true" active>ARIA 禁用选项</Button>
+      <Button layout="preview" disabled aria-pressed="true" active>
+        原生禁用预览
+      </Button>
+      <Button layout="choice" aria-disabled="true" aria-pressed="true" active>
+        ARIA 禁用选项
+      </Button>
       <SwipeCategoryBar
         label="普通分页状态"
         categories={[
@@ -37,7 +41,9 @@ function Fixture() {
       <DirectoryFileTree label="夹具目录" expanded={expanded} onExpanded={setExpanded} loadPage={loadPage} />
       <Button onClick={() => finishPage?.()}>结束测试分页</Button>
       <a href="#ordinary">普通链接</a>
-      <div className="markdown"><a href="#markdown">Markdown 链接</a></div>
+      <div className="markdown">
+        <a href="#markdown">Markdown 链接</a>
+      </div>
       <div className="hu-banner hu-banner-blue">信息提示</div>
     </MotionProvider>
   );
