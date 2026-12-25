@@ -1,7 +1,15 @@
-import { DialogPresence, IconButton, Button, Dialog, EmptyState } from "@huhu/ui";
+import {
+  DialogPresence,
+  IconButton,
+  Button,
+  Dialog,
+  EmptyState,
+  type ActionMenuProps,
+  type MenuAction,
+} from "@huhu/ui";
 import { Archive, Bookmark, FolderPlus, Search, Trash2, Upload, X } from "lucide-react";
 import { CapabilityError, useEngine } from "@huhu/workbench";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type {
   DirectoryFollowState,
   FileDirectory,
@@ -142,7 +150,10 @@ export function FilesPanel({
       mayFollowFile.current = false;
     };
   }, [canFollow, ready, preferences.followFileDirectory]);
-  const shown = shownFileEntries(entries ?? [], filter, preferences);
+  const shown = useMemo(
+    () => shownFileEntries(entries ?? [], filter, { showDotFiles: preferences.showDotFiles }),
+    [entries, filter, preferences.showDotFiles],
+  );
   const hits =
     matches?.hits.filter(
       ({ entry, folder }) =>
@@ -485,40 +496,64 @@ export function FilesPanel({
     setPending({ kind: "download", name: entry.name, remote: join(cwd, entry.name) });
   }
 
-  function rowMenu(entry: FileEntry): MenuEntry[] {
+  function rowMenu(entry: FileEntry): ActionMenuProps["items"] {
     const path = join(cwd, entry.name);
     const file = entry.type === "file";
-    return [
-      ...(file ? [{ label: "编辑", run: () => void editEntry(entry), disabled: !ready }] : []),
-      ...(file ? [{ label: t.files.download, run: () => downloadEntry(entry), disabled: !ready }] : []),
-      ...(file && queuedTransfers
+    // Handoff actions preserve the existing dialog/editor's own initial focus.
+    const handoff = (item: MenuAction): MenuAction => ({ ...item, resolveNextFocus: () => null });
+    const fileActions: MenuAction[] = [
+      handoff({ id: "edit", label: "编辑", run: () => void editEntry(entry), disabled: !ready }),
+      {
+        ...(desktop ? { resolveNextFocus: () => null } : {}),
+        id: "download",
+        label: t.files.download,
+        run: () => downloadEntry(entry),
+        disabled: !ready,
+      },
+      ...(queuedTransfers
         ? [
-            {
+            handoff({
+              id: "copy",
               label: "跨 SSH 复制",
               disabled: !ready,
               run: () => {
                 setError(null);
                 setCopyEntry({ name: entry.name, path });
               },
-            },
+            }),
           ]
         : []),
-      ...(file ? (["separator"] as const) : []),
-      { label: "属性", run: () => setPropertyPath(path), disabled: !ready },
+    ];
+    return [
+      ...(file ? [{ id: "file", label: "打开与传输", items: fileActions }] : []),
       {
-        label: t.files.rename,
-        disabled: !ready,
-        run: () => {
-          setField(entry.name);
-          setPending({ kind: "rename", name: entry.name, from: path });
-        },
+        id: "metadata",
+        label: "文件操作",
+        items: [
+          handoff({ id: "properties", label: "属性", run: () => setPropertyPath(path), disabled: !ready }),
+          handoff({
+            id: "rename",
+            label: t.files.rename,
+            disabled: !ready,
+            run: () => {
+              setField(entry.name);
+              setPending({ kind: "rename", name: entry.name, from: path });
+            },
+          }),
+        ],
       },
-      "separator",
       {
-        label: t.files.delete,
-        danger: true,
-        disabled: !ready,
-        run: () => setPending({ kind: "delete", name: entry.name, path }),
+        id: "remove",
+        label: "删除操作",
+        items: [
+          handoff({
+            id: "delete",
+            label: t.files.delete,
+            tone: "danger",
+            disabled: !ready,
+            run: () => setPending({ kind: "delete", name: entry.name, path }),
+          }),
+        ],
       },
     ];
   }
@@ -980,14 +1015,8 @@ export function FilesPanel({
             onOpen={(entry) => void openEntry(entry)}
             compact={compact}
             fit={fit}
-            actions={(entry) => (
-              <FloatingMenu
-                label={`操作 ${entry.name}`}
-                entries={rowMenu(entry)}
-                disabled={!ready}
-                rowAction="on-interaction"
-              />
-            )}
+            menuActions={rowMenu}
+            menuScope={JSON.stringify([fileSessionId, cwd])}
           />
         )}
         {preview ? (
