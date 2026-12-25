@@ -19,7 +19,7 @@ import type { PropDefString } from '@inkeep/open-knowledge-core/registry/types';
 import { tags } from '@lezer/highlight';
 import { mermaid } from 'codemirror-lang-mermaid';
 import { useEffect, useRef } from 'react';
-import { computeChange } from '../extensions/RawMdxFallbackCMView';
+import { computeChange } from '../extensions/raw-mdx-text-change';
 
 type LanguageName = NonNullable<PropDefString['language']>;
 

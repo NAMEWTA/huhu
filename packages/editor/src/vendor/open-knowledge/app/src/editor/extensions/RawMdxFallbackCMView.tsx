@@ -6,15 +6,12 @@
 
 import { Compartment } from '@codemirror/state';
 import { EditorView as CMEditorView, keymap } from '@codemirror/view';
-import { useLingui } from '@lingui/react/macro';
 import type { NodeViewProps } from '@tiptap/core';
-import type { Node as PmNode, Schema } from '@tiptap/pm/model';
 import type { Selection as PmSelection } from '@tiptap/pm/state';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
-import { NodeViewWrapper } from '@tiptap/react';
 import { Trash2 } from 'lucide-react';
 import { useTheme } from 'next-themes';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import {
   codeMirrorContentAttributes,
   relabelCodeMirrorContent,
@@ -23,12 +20,11 @@ import { useConfigContext } from '@/lib/config-provider';
 import { markUserTyping } from '../observers';
 import { getEditorView } from '../utils/get-editor-view';
 import { getYDoc } from '../utils/get-ydoc';
-import { getSharedMarkdownManager } from '../utils/md-singleton';
-import { classifySeverity, SEVERITY_STYLES } from '../utils/severity';
-import {
-  autonomousFragmentEditAllowed,
-  markSwapIfByteNeutral,
-} from './autonomous-fragment-edit.ts';
+import { RawMdxFallbackFrame, useRawMdxLabels } from './RawMdxFallbackFrame';
+import { computeChange } from './raw-mdx-text-change';
+import { buildRawMdxUpgrade } from './raw-mdx-view-commands';
+export { computeChange } from './raw-mdx-text-change';
+export { tryParseUpgrade } from './raw-mdx-view-commands';
 import { createNestedCMExtensions, darkTheme, lightTheme } from './nested-cm-extensions';
 
 export function shouldEscapeNestedCM(
@@ -79,70 +75,7 @@ export function computeCMSelectionForwarding(opts: {
   return { kind: 'noop' };
 }
 
-/**
- * Attempts to upgrade a `rawMdxFallback`'s source back to its parsed form on CM blur, returning
- * `null` to preserve the existing fallback when the source still parses to one, which beats
- * churning Y.XmlElement identity for the same parse state (precedent #10).
- */
-export function tryParseUpgrade(source: string, schema: Schema): PmNode[] | null {
-  const mgr = getSharedMarkdownManager();
-  const json = mgr.parseWithFallback(source);
-  let doc: PmNode;
-  try {
-    doc = schema.nodeFromJSON(json);
-  } catch (err) {
-    console.warn(
-      JSON.stringify({
-        event: 'raw-mdx-upgrade-failure',
-        reason: err instanceof Error ? err.message : String(err),
-      }),
-    );
-    return null;
-  }
-  if (doc.childCount === 0) return null;
-  const blocks: PmNode[] = [];
-  for (let i = 0; i < doc.childCount; i++) {
-    const child = doc.child(i);
-    if (child.type.name === 'rawMdxFallback') return null;
-    blocks.push(child);
-  }
-  return blocks;
-}
-
-export function computeChange(
-  oldVal: string,
-  newVal: string,
-): { from: number; to: number; text: string } | null {
-  if (oldVal === newVal) return null;
-  let start = 0;
-  let oldEnd = oldVal.length;
-  let newEnd = newVal.length;
-
-  while (start < oldEnd && oldVal.charCodeAt(start) === newVal.charCodeAt(start)) {
-    start++;
-  }
-  while (
-    oldEnd > start &&
-    newEnd > start &&
-    oldVal.charCodeAt(oldEnd - 1) === newVal.charCodeAt(newEnd - 1)
-  ) {
-    oldEnd--;
-    newEnd--;
-  }
-
-  return { from: start, to: oldEnd, text: newVal.slice(start, newEnd) };
-}
-
-const UNREGISTERED_REASON_PREFIX = 'Unregistered component:';
-
-function extractUnregisteredComponentName(reason: string): string | null {
-  if (!reason.startsWith(UNREGISTERED_REASON_PREFIX)) return null;
-  const name = reason.slice(UNREGISTERED_REASON_PREFIX.length).trim();
-  return name.length > 0 ? name : null;
-}
-
 export function RawMdxFallbackView({ node, editor, getPos }: NodeViewProps) {
-  const { t } = useLingui();
   const cmContainerRef = useRef<HTMLDivElement>(null);
   const cmViewRef = useRef<CMEditorView | null>(null);
   const updatingRef = useRef(false);
@@ -151,12 +84,8 @@ export function RawMdxFallbackView({ node, editor, getPos }: NodeViewProps) {
   const { resolvedTheme } = useTheme();
   const { merged } = useConfigContext();
   const wordWrap = merged?.editor?.wordWrap ?? true;
-  const reason = (node.attrs.reason as string) || t`Parse failed`;
-  const contentLabel = t`Editing broken MDX source: ${reason}`;
-  const severity = classifySeverity(reason);
-  const style = SEVERITY_STYLES[severity];
-  const unregisteredComponentName =
-    severity === 'info' ? extractUnregisteredComponentName(reason) : null;
+  const labels = useRawMdxLabels(node);
+  const contentLabel = labels.content;
 
   const forwardUpdate = (newText: string) => {
     const pos = typeof getPos === 'function' ? getPos() : undefined;
@@ -190,7 +119,7 @@ export function RawMdxFallbackView({ node, editor, getPos }: NodeViewProps) {
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: CM view mounts once imperatively; re-mount on deps change would destroy the editor state. Theme, word-wrap and the content label handled by separate compartment effects; content sync handled by PM→CM sync effect below.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const container = cmContainerRef.current;
     if (!container) return;
 
@@ -296,19 +225,8 @@ export function RawMdxFallbackView({ node, editor, getPos }: NodeViewProps) {
           if (typeof pos !== 'number') return;
           const pmView = getEditorView(editor);
           if (!pmView) return;
-          const currentNode = pmView.state.doc.nodeAt(pos);
-          if (currentNode?.type.name !== 'rawMdxFallback') return;
-          if (!autonomousFragmentEditAllowed(editor)) return;
-
-          const source = update.view.state.doc.toString();
-          const replacement = tryParseUpgrade(source, pmView.state.schema);
-          if (!replacement) return;
-
-          const upgrade = markSwapIfByteNeutral(
-            pmView.state.tr.replaceWith(pos, pos + currentNode.nodeSize, replacement),
-            currentNode,
-            source,
-          );
+          const upgrade = buildRawMdxUpgrade(editor, pos, update.view.state.doc.toString());
+          if (!upgrade) return;
 
           updatingRef.current = true;
           try {
@@ -440,60 +358,22 @@ export function RawMdxFallbackView({ node, editor, getPos }: NodeViewProps) {
     updatingRef.current = false;
   }, [textContent]);
 
-  const handleDelete = () => {
-    const p = typeof getPos === 'function' ? getPos() : undefined;
-    if (typeof p !== 'number') return;
-    editor.chain().focus().setNodeSelection(p).deleteSelection().run();
-  };
-
-  const wrapperClassName = unregisteredComponentName
-    ? `raw-mdx-fallback-wrapper jsx-component-wrapper jsx-component-wrapper--unregistered relative my-2 py-2 rounded border border-dashed ${style.wrapperClass}`
-    : `raw-mdx-fallback-wrapper relative my-2 py-2 rounded border border-dashed ${style.wrapperClass}`;
-  const wildcardChromeProps = unregisteredComponentName
-    ? {
-        'data-jsx-component': '',
-        role: 'group' as const,
-        'aria-label': t`Unknown component: ${unregisteredComponentName}`,
-      }
-    : {};
-
   return (
-    <NodeViewWrapper
-      className={wrapperClassName}
-      contentEditable={false}
-      data-drag-handle=""
-      draggable="true"
-      data-severity={severity}
-      {...wildcardChromeProps}
-    >
-      <div // oxlint-disable-line jsx-a11y/no-static-element-interactions -- stopPropagation required inside PM NodeView
-        className="absolute top-1 right-1 z-10 flex items-center gap-1.5"
-        contentEditable={false}
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <span
-          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${style.badgeClass}`}
-          title={reason}
-        >
-          {t(style.label)}
-        </span>
-        <button
-          type="button"
-          className="jsx-chrome-btn jsx-chrome-btn--delete"
-          aria-label={t`Delete block`}
-          onClick={handleDelete}
-        >
+    <RawMdxFallbackFrame
+      editor={editor} getPos={getPos} labels={labels}
+      renderDelete={(onDelete, label) => (
+        <button type="button" className="jsx-chrome-btn jsx-chrome-btn--delete" aria-label={label} onClick={onDelete}>
           <Trash2 size={12} />
         </button>
-      </div>
-
+      )}
+    >
       {/* biome-ignore lint/a11y/useSemanticElements: <fieldset> is for form-control groupings with <legend>; this div hosts CodeMirror's contenteditable .cm-content (which carries its own role="textbox"), and the wrapper's purpose is to give SR users an accessible name for the embedded editing surface — role="group" is the WAI-ARIA-correct primitive (matches SlashCommandMenu and Field). */}
       <div
         ref={cmContainerRef}
         className="raw-mdx-fallback-cm"
         role="group"
-        aria-label={t`Editing broken MDX source: ${reason}`}
+        aria-label={labels.content}
       />
-    </NodeViewWrapper>
+    </RawMdxFallbackFrame>
   );
 }
