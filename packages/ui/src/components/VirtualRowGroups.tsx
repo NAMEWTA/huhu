@@ -270,10 +270,13 @@ export function VirtualRowGroups<K extends string | number>({
   }, [virtual, nestedFocus]);
   useLayoutEffect(() => {
     if (!measuring) return;
-    virtual.measure();
+    // Non-windowed overlays already mount every batch, so keep the real
+    // ref/observer measurements. Resetting the cache here discards a just
+    // measured same-size item before the next geometry read.
+    if (windowed) virtual.measure();
     for (const element of list.current?.querySelectorAll<HTMLDivElement>(":scope > [data-batch]") ?? [])
       virtual.measureElement(element);
-  }, [measuring, virtual, rowHeight]);
+  }, [measuring, virtual, rowHeight, windowed]);
 
   // Re-estimating a changed day (e.g. a fold) must not discard measured
   // heights for every other date. Mounted batches use their actual new size.
