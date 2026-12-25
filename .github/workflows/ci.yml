@@ -10,7 +10,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  a01-e1-original-clock:
+    name: A01 E1 original Web Notes worker clock witness, unchanged original metric
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a01-e1-owned-worker-r4-1-20261225'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Real resource admission before tool setup
+        run: |
+          echo "8f65bc231304461741847787857224bd36197d196df866264c99485d7d4d5400  .github/scripts/workbench-platform-probes.mjs" | sha256sum -c -
+          node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Single original Web Notes E1 witness, no E2 editor run
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a01-e1-original-clock-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a01-e1-original-clock-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a01-e1-owned-worker-r4-1-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +195,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a01-e1-owned-worker-r4-1-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
