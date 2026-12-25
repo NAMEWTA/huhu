@@ -8,6 +8,7 @@
     "./builtin-plugin-meta": "./src/builtin-plugin-meta.ts",
     "./git-history": "./src/git-history/read.ts",
     "./line-diff": "./src/line-diff.ts",
+    "./line-diff-review": "./src/line-diff-review.ts",
     "./vault-time": "./src/vault-time.ts",
     "./renderer-assets": {
       "types": "./src/renderer-assets.ts",

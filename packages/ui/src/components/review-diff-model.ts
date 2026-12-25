@@ -1,4 +1,5 @@
-import { diffLines, parsePatch } from "diff";
+import { compareReviewText } from "@huhu/contracts/line-diff-review";
+import { parsePatch } from "diff";
 
 export interface SplitRow {
   kind: "same" | "change" | "remove" | "add";
@@ -20,11 +21,8 @@ export interface DiffResult {
   removed: number;
 }
 
-const lines = (value: string): string[] => {
-  const a = value.split("\n");
-  if (value.endsWith("\n")) a.pop();
-  return a;
-};
+/** Keep the original line display, removing only LF as the old row builder did. */
+const displayLine = (value: string) => value.endsWith("\n") ? value.slice(0, -1) : value;
 
 function diffRowBuilder() {
   const result: DiffResult = { split: [], unified: [], added: 0, removed: 0 };
@@ -62,15 +60,21 @@ function diffRowBuilder() {
 
 /** 行级差异（并排 + 统一两种行表）。逻辑取自原型 review-components.jsx。 */
 export function buildDiffRows(before: string, after: string, ignoreWhitespace = false): DiffResult {
-  const parts = diffLines(before, after, { ignoreWhitespace, maxEditLength: 12000 });
-  if (!parts) throw new Error("差异超过计算预算，请导出两个版本后使用本地差异工具查看。");
+  const compared = compareReviewText(before, after, { ignoreWhitespace, maxEditLength: 12000 });
+  if (!compared) throw new Error("差异超过计算预算，请导出两个版本后使用本地差异工具查看。");
   const rows = diffRowBuilder();
-  for (let index = 0; index < parts.length; index++) {
-    const part = parts[index]!;
-    if (part.removed) rows.change(lines(part.value), parts[index + 1]?.added ? lines(parts[++index]!.value) : []);
-    else if (part.added) rows.change([], lines(part.value));
-    else lines(part.value).forEach(rows.same);
+  let next = 0;
+  for (const hunk of compared.hunks) {
+    // A matching whitespace-normalized span displays the after-side token
+    // exactly as the previous diffLines implementation did.
+    compared.after.slice(next, hunk.b0).map(displayLine).forEach(rows.same);
+    rows.change(
+      compared.before.slice(hunk.a0, hunk.a1).map(displayLine),
+      compared.after.slice(hunk.b0, hunk.b1).map(displayLine),
+    );
+    next = hunk.b1;
   }
+  compared.after.slice(next).map(displayLine).forEach(rows.same);
   return rows.result;
 }
 
