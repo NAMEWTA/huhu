@@ -442,6 +442,7 @@ export function TaskReminderPlans({
         anchor={anchor.current}
         returnFocus={anchor.current}
         open={open}
+        canDismiss={() => !busy}
         onOpenChange={(value) => {
           if (!value) close();
         }}
