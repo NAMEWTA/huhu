@@ -6,6 +6,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { DirectoryFollowState, FileSession, PreparedFileDirectory } from "../src/shared/files.js";
 import { FilesPanel } from "../src/ui/FilesPanel.js";
+import { saveDevicePreferences } from "../src/ui/device-preferences.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
   "react-dom/client",
@@ -144,6 +145,25 @@ test("a prepared file-to-shell change cannot regain ownership after a hide and r
   await render(false);
   await render(true);
   await act(async () => first.resolve(response));
+  expect(rows("ssh.fileSessions.commitDirectory")).toHaveLength(0);
+  await clickDocs();
+  expect(prepare).toHaveBeenCalledTimes(2);
+  expect(rows("ssh.fileSessions.commitDirectory")).toHaveLength(1);
+});
+
+
+test("turning off and back on only the reverse direction retires an earlier prepared change without restarting observation", async () => {
+  const gate = pending<PreparedFileDirectory>();
+  const response = { path: "/docs", entries, skipped: false, follow: "11111111-1111-4111-8111-111111111111" };
+  prepare.mockImplementationOnce(() => gate.promise).mockResolvedValue({ ...response, path: "/docs/docs" });
+  await render(true);
+  const initialReadCount = observe.mock.calls.length;
+  await clickDocs();
+  expect(prepare).toHaveBeenCalledTimes(1);
+  await act(() => { saveDevicePreferences({ followFileDirectory: false }); });
+  await act(() => { saveDevicePreferences({ followFileDirectory: true }); });
+  expect(observe).toHaveBeenCalledTimes(initialReadCount);
+  await act(async () => gate.resolve(response));
   expect(rows("ssh.fileSessions.commitDirectory")).toHaveLength(0);
   await clickDocs();
   expect(prepare).toHaveBeenCalledTimes(2);
