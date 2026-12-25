@@ -1,0 +1,403 @@
+{
+  "run": {
+    "id": 51756578340,
+    "number": 519,
+    "head": "1cf62800210ea0a680571b29fc01e90610868f17",
+    "parentProduct": "9f08e5c5a15cd69615e8c34070466ba6641f8a47",
+    "productTree": "785afb74d976d3ac9410b547ad0843abcdabfd3d",
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51756578340",
+    "conclusion": "failure",
+    "ordinaryMainCI": false
+  },
+  "archive": {
+    "id": 17837321101,
+    "sha256": "fa6a6bea57d1a86f76cb8b2d5f219443f2a6389bf29c37e0158c18912088b2c2",
+    "bytes": 86854,
+    "members": 49,
+    "crcVerified": true
+  },
+  "stages": [
+    {
+      "stage": "create-product",
+      "status": "passed"
+    },
+    {
+      "stage": "pnpm-version",
+      "status": "passed"
+    },
+    {
+      "stage": "pnpm-store",
+      "status": "passed"
+    },
+    {
+      "stage": "frozen-install",
+      "status": "passed"
+    },
+    {
+      "stage": "vitest-version",
+      "status": "passed"
+    },
+    {
+      "stage": "red-prepared-fanout",
+      "status": "expected-red"
+    },
+    {
+      "stage": "checkout-product",
+      "status": "passed"
+    },
+    {
+      "stage": "unit-prepared-lane",
+      "status": "passed"
+    },
+    {
+      "stage": "unit-staged-creation",
+      "status": "passed"
+    },
+    {
+      "stage": "unit-index-health",
+      "status": "passed"
+    },
+    {
+      "stage": "unit-creation-transaction",
+      "status": "passed"
+    },
+    {
+      "stage": "unit-local-comparison",
+      "status": "passed"
+    },
+    {
+      "stage": "unit-watcher",
+      "status": "passed"
+    },
+    {
+      "stage": "unit-prepared-fanout",
+      "status": "passed"
+    },
+    {
+      "stage": "materialize-staged",
+      "status": "passed"
+    },
+    {
+      "stage": "wbase",
+      "status": "passed"
+    },
+    {
+      "stage": "wstagedprofile",
+      "status": "passed"
+    }
+  ],
+  "thresholds": {
+    "startMemoryGiB": 10,
+    "startVolumeGiB": 40,
+    "stopMemoryGiB": 3,
+    "consecutiveLow": 2,
+    "stopVolumeGiB": 10,
+    "maximumUsedPercent": 85,
+    "maximumInodePercent": 90,
+    "sampleIntervalMs": 4000
+  },
+  "originalTarget": {
+    "measure": "heartbeat lag from 20 ms, preserve absolute interval too",
+    "maxMsExclusive": 50
+  },
+  "expectedOldFailures": [
+    {
+      "caseId": "8d5419a557df71f74dfb40b2008da517dc5fe0b0cca119361d0b898dc03df475",
+      "classification": "direct-first-turn-complete-before-yield",
+      "sourceLine": 108,
+      "reasonVerified": true
+    },
+    {
+      "caseId": "46170dfaef19828b00a024dd0586ad46a19837b7f2b09d44dc11508e7b1266a0",
+      "classification": "direct-shutdown-starts-after-all-notifications",
+      "sourceLine": 181,
+      "reasonVerified": true
+    }
+  ],
+  "correctness": {
+    "unit-creation-transaction": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "skippedOrOther": 0
+    },
+    "unit-index-health": {
+      "total": 17,
+      "passed": 17,
+      "failed": 0,
+      "skippedOrOther": 0
+    },
+    "unit-local-comparison": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "skippedOrOther": 0
+    },
+    "unit-prepared-fanout": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "skippedOrOther": 0
+    },
+    "unit-prepared-lane": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "skippedOrOther": 0
+    },
+    "unit-staged-creation": {
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "skippedOrOther": 0
+    },
+    "unit-watcher": {
+      "total": 20,
+      "passed": 20,
+      "failed": 0,
+      "skippedOrOther": 0
+    }
+  },
+  "originalDefault": {
+    "kind": "original",
+    "product": "9f08e5c5a15cd69615e8c34070466ba6641f8a47",
+    "driverSha256": "ba5c052f88a3b5b6ef2eae9caa99ebb6dd24a6f8b360117506bc56d0df22f2ac",
+    "rawReportSha256": "de5243e4616194bc8a9ea9386377cfd359eebb0b37c5e75c78853651b292274d",
+    "state": "complete",
+    "planned": 11,
+    "host": {
+      "platform": "linux",
+      "arch": "x64",
+      "node": "v24.24.0",
+      "sqlite": "3.54.1"
+    },
+    "inputSha256": "bceef959af1776977b9f474502b5cd2eeee9fcde2f0361349621678a6018ba2e",
+    "seedDiskSha256": "72e68a58b99ee567d36b822939a6c1708922e6ca1705995b4a9297360560e5a9",
+    "burstDiskSha256": "1f31acfaf33fc97998b292adfe4b520d34bab238e922beb70c6dd8248602cdc1",
+    "seen": 2000,
+    "indexVerified": 2000,
+    "duplicates": 0,
+    "missing": 0,
+    "firstEventMs": 1335.9268969999994,
+    "allEventsMs": 2035.7177080000001,
+    "searchableMs": 2073.839179999999,
+    "afterLastEventMs": 38.1214719999989,
+    "workerPeakBytes": 617725952,
+    "intervalMs": {
+      "n": 82,
+      "min": 19.20171400000072,
+      "p50": 24.12522800000079,
+      "p95": 27.035077999998975,
+      "max": 178.86298700000043
+    },
+    "lagMs": {
+      "n": 82,
+      "min": 0,
+      "p50": 4.125228000000789,
+      "p95": 7.035077999998975,
+      "max": 158.86298700000043
+    },
+    "absoluteIntervalUnder50Ms": false,
+    "maxLateBeyond20Under50Ms": false
+  },
+  "diagnosticOnly": {
+    "kind": "staged-index-attribution",
+    "product": "9f08e5c5a15cd69615e8c34070466ba6641f8a47",
+    "driverSha256": "490587826e9563359e35c7331e7fb476648a69a379e439b4bec0b52193af40de",
+    "rawReportSha256": "4db987b7dbb1e5000722bb3df163442799022552213d3ae7799072d0cca67f2e",
+    "state": "complete",
+    "planned": 11,
+    "host": {
+      "platform": "linux",
+      "arch": "x64",
+      "node": "v24.24.0",
+      "sqlite": "3.54.1"
+    },
+    "inputSha256": "bceef959af1776977b9f474502b5cd2eeee9fcde2f0361349621678a6018ba2e",
+    "seedDiskSha256": "72e68a58b99ee567d36b822939a6c1708922e6ca1705995b4a9297360560e5a9",
+    "burstDiskSha256": "1f31acfaf33fc97998b292adfe4b520d34bab238e922beb70c6dd8248602cdc1",
+    "seen": 2000,
+    "indexVerified": 2000,
+    "duplicates": 0,
+    "missing": 0,
+    "firstEventMs": 1393.734343,
+    "allEventsMs": 2136.5981549999997,
+    "searchableMs": 2181.1694800000005,
+    "afterLastEventMs": 44.5713250000008,
+    "workerPeakBytes": 613900288,
+    "intervalMs": {
+      "n": 87,
+      "min": 19.134744999999384,
+      "p50": 21.155305000000226,
+      "p95": 26.8634349999993,
+      "max": 193.4183520000006
+    },
+    "lagMs": {
+      "n": 87,
+      "min": 0,
+      "p50": 1.1553050000002258,
+      "p95": 6.863434999999299,
+      "max": 173.4183520000006
+    },
+    "absoluteIntervalUnder50Ms": false,
+    "maxLateBeyond20Under50Ms": false
+  },
+  "attribution": {
+    "qualifiedAsOriginal": false,
+    "prepared": 2000,
+    "persistedMatches": 2000,
+    "confirmed": 2000,
+    "eventOrderSha256": "a57af91a72ccdef895d4f4388a0a71cc8cb262606c6204a53fa31ee8e89b8ecd",
+    "longTicks": [
+      {
+        "startMs": 457.47632800000065,
+        "endMs": 529.4752019999996,
+        "lagMs": 51.99887399999898,
+        "intervalMs": 71.99887399999898
+      },
+      {
+        "startMs": 1207.99057,
+        "endMs": 1401.4089220000005,
+        "lagMs": 173.4183520000006,
+        "intervalMs": 193.4183520000006
+      }
+    ],
+    "workSummary": {
+      "preparedRequested": 2000,
+      "fallbackRows": 0,
+      "finalRows": 2000,
+      "stageRows": 2000,
+      "upsertRows": 2000,
+      "publishedRows": 2000,
+      "unrelatedRequested": 0
+    },
+    "timings": {
+      "flush": {
+        "calls": 1,
+        "inclusiveMs": 4.955586000000039,
+        "maxMs": 4.955586000000039
+      },
+      "prepare": {
+        "calls": 1,
+        "inclusiveMs": 3.3204979999991338,
+        "maxMs": 3.3204979999991338
+      },
+      "stageStart": {
+        "calls": 1,
+        "inclusiveMs": 0.1435780000010709,
+        "maxMs": 0.1435780000010709
+      },
+      "stageStat": {
+        "calls": 2000,
+        "inclusiveMs": 98.17606099994555,
+        "maxMs": 0.16318499999943015
+      },
+      "stageIndex": {
+        "calls": 2000,
+        "inclusiveMs": 314.08104199997615,
+        "maxMs": 0.5538849999993545
+      },
+      "stageDoc": {
+        "calls": 2000,
+        "inclusiveMs": 10.779866000020775,
+        "maxMs": 0.10203100000035192
+      },
+      "finalConfirm": {
+        "calls": 2000,
+        "inclusiveMs": 2.19807999999648,
+        "maxMs": 0.06862899999941874
+      },
+      "syncProjections": {
+        "calls": 1,
+        "inclusiveMs": 60.484597000000576,
+        "maxMs": 60.484597000000576
+      },
+      "updateTreePath": {
+        "calls": 2000,
+        "inclusiveMs": 1.5298289999573171,
+        "maxMs": 0.10184000000117521
+      },
+      "repositoryInvalidate": {
+        "calls": 1,
+        "inclusiveMs": 0.27869099999952596,
+        "maxMs": 0.27869099999952596
+      },
+      "ftsTransaction": {
+        "calls": 1,
+        "inclusiveMs": 44.892894999999044,
+        "maxMs": 44.892894999999044
+      },
+      "ftsUpsert": {
+        "calls": 2000,
+        "inclusiveMs": 41.39570900000035,
+        "maxMs": 0.47268399999848043
+      },
+      "ftsTerms": {
+        "calls": 2000,
+        "inclusiveMs": 23.68530200004534,
+        "maxMs": 0.3533000000006723
+      },
+      "corpusTerms": {
+        "calls": 2000,
+        "inclusiveMs": 20.18712499998037,
+        "maxMs": 0.32175199999983306
+      },
+      "corpusBegin": {
+        "calls": 1,
+        "inclusiveMs": 0.1971080000002985,
+        "maxMs": 0.1971080000002985
+      },
+      "corpusFinish": {
+        "calls": 1,
+        "inclusiveMs": 2.6708030000008876,
+        "maxMs": 2.6708030000008876
+      },
+      "ftsInsert": {
+        "calls": 2000,
+        "inclusiveMs": 9.15820599998733,
+        "maxMs": 0.07751500000085798
+      },
+      "ftsBegin": {
+        "calls": 1,
+        "inclusiveMs": 0.015459000000191736,
+        "maxMs": 0.015459000000191736
+      },
+      "ftsCommit": {
+        "calls": 1,
+        "inclusiveMs": 0.7249560000000201,
+        "maxMs": 0.7249560000000201
+      },
+      "diskGet": {
+        "calls": 2000,
+        "inclusiveMs": 2.5816949999916687,
+        "maxMs": 0.0513360000004468
+      },
+      "diskSave": {
+        "calls": 2000,
+        "inclusiveMs": 6.179353999947125,
+        "maxMs": 0.12222800000017742
+      },
+      "diskBegin": {
+        "calls": 1,
+        "inclusiveMs": 0.057156999999278923,
+        "maxMs": 0.057156999999278923
+      },
+      "diskCommit": {
+        "calls": 1,
+        "inclusiveMs": 2.589281000000483,
+        "maxMs": 2.589281000000483
+      },
+      "publish": {
+        "calls": 2000,
+        "inclusiveMs": 728.9152230000182,
+        "maxMs": 0.8735629999991943
+      }
+    }
+  },
+  "notAcceptance": [
+    "A12 watcher 50ms budget",
+    "ordinary main CI",
+    "A24",
+    "final same-product release acceptance"
+  ]
+}
