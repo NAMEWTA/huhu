@@ -39,6 +39,7 @@ import { VersioningLoading } from "./VersioningLoading.js";
 import { ConflictView } from "./conflicts/ConflictView.js";
 import { t } from "./i18n.js";
 import { SyncPage } from "./sync/SyncPage.js";
+import type { WorkbenchRepositoryBaseline } from "../engine/workbench-baseline.js";
 
 interface Entry {
   id: string;
@@ -55,6 +56,7 @@ interface GitStatus {
   isRepo: boolean;
   installed?: boolean;
   branch: string | null;
+  workbenchRepository?: WorkbenchRepositoryBaseline | null;
   files: { path: string; index: string; worktree: string; from?: string }[];
 }
 
@@ -770,6 +772,7 @@ const hasChanges = (file: GitFile) => file.worktree !== " " || file.index === "?
 function stagedIdentity(status: GitStatus) {
   return JSON.stringify([
     status.branch,
+    status.workbenchRepository,
     status.files.filter(isStaged).map(({ path, from, index }) => [path, from, index]),
   ]);
 }
@@ -825,20 +828,36 @@ function GitPage({
   const shown = areaFiles.filter(matchesFile);
   const target = shown.find((f) => f.path === selected) ?? shown[0] ?? null;
   const diffLabel = target ? `文件差异 ${target.path}` : "Git 差异";
-  const diff = useCapability<{ diff: string }>(
-    "git.diff",
-    target ? { path: target.path, staged: area === "staged" } : {},
+  const verifiedStaged = area === "staged" ? status.data?.workbenchRepository : null;
+  const diff = useCapability<{ diff: string; workbenchRepository?: WorkbenchRepositoryBaseline }>(
+    verifiedStaged ? "git.staged.preview" : "git.diff",
+    target
+      ? verifiedStaged
+        ? { path: target.path, expected: verifiedStaged }
+        : { path: target.path, staged: area === "staged" }
+      : {},
     { enabled: !!target && !graphOpen },
   );
+  const stagedPreviewMatches =
+    !verifiedStaged || JSON.stringify(diff.data?.workbenchRepository) === JSON.stringify(verifiedStaged);
   const blocked = !writable || pending !== null || checking;
-  const stale = confirmation && (!status.data || stagedIdentity(status.data) !== stagedIdentity(confirmation.status));
+  const stale =
+    confirmation &&
+    (!status.data?.workbenchRepository ||
+      !confirmation.status.workbenchRepository ||
+      stagedIdentity(status.data) !== stagedIdentity(confirmation.status));
 
   async function commit() {
     if (blocked || !confirmation || stale) return;
     setChecking(true);
     try {
       const latest = await status.refetch();
-      if (latest.isError || !latest.data || stagedIdentity(latest.data) !== stagedIdentity(confirmation.status)) return;
+      if (
+        latest.isError ||
+        !latest.data?.workbenchRepository ||
+        stagedIdentity(latest.data) !== stagedIdentity(confirmation.status)
+      )
+        return;
       const result = await act(
         "git.commit",
         { message: confirmation.message },
@@ -861,6 +880,13 @@ function GitPage({
   const indexAction = area === "staged" ? "git.unstage" : "git.stage";
   const indexLabel = area === "staged" ? t.git.unstage : t.git.stage;
   const countId = useId();
+  async function refreshPreview() {
+    const latest = await status.refetch();
+    if (!target || latest.isError || !latest.data) return;
+    // A changed baseline changes the query key; only retry the same query when it still matches.
+    if (!verifiedStaged || JSON.stringify(latest.data.workbenchRepository) === JSON.stringify(verifiedStaged))
+      await diff.refetch();
+  }
   async function refreshGit() {
     await status.refetch({ cancelRefetch: true, throwOnError: true });
     void qc.invalidateQueries({
@@ -1024,10 +1050,7 @@ function GitPage({
                   controlSize="compact"
                   disabled={pending !== null || checking}
                   loading={status.isFetching}
-                  onClick={() => {
-                    void status.refetch();
-                    if (target) void diff.refetch();
-                  }}
+                  onClick={() => void refreshPreview()}
                 >
                   刷新变更
                 </Button>
@@ -1178,11 +1201,16 @@ function GitPage({
               </div>
               {area === "staged" ? (
                 <div className="hu-version-v9-manual">
+                  {!status.data.workbenchRepository ? (
+                    <p role="status" className="muted small">
+                      暂存基线尚未核验，仍可浏览文件；请刷新后再核对提交。
+                    </p>
+                  ) : null}
                   <form
                     className="version-sidebar-actions"
                     onSubmit={(e) => {
                       e.preventDefault();
-                      if (!blocked && msg.trim() && staged.length && status.data) {
+                      if (!blocked && msg.trim() && staged.length && status.data?.workbenchRepository) {
                         clearError();
                         setConfirmation({ message: msg.trim(), status: status.data });
                       }
@@ -1199,7 +1227,7 @@ function GitPage({
                       ref={commitTrigger}
                       type="submit"
                       variant="primary"
-                      disabled={!msg.trim() || staged.length === 0 || blocked}
+                      disabled={!msg.trim() || staged.length === 0 || blocked || !status.data.workbenchRepository}
                     >
                       {t.git.commit}
                     </Button>
@@ -1218,14 +1246,25 @@ function GitPage({
                 {target && fileLayout === "tree" && narrow ? rowAction(target) : null}
               </div>
               <div className="version-diff version-diff-surface">
+                {area === "staged" && !verifiedStaged ? (
+                  <p role="status" className="muted small">
+                    此差异尚未绑定可核验的暂存基线；请刷新后核对。
+                  </p>
+                ) : null}
                 {diff.isError ? (
                   <div role="alert">
                     <EmptyState
                       icon={GitBranch}
                       title="无法读取 Git 差异"
-                      action={<Button onClick={() => void diff.refetch()}>重试读取</Button>}
+                      action={<Button onClick={() => void refreshPreview()}>重试读取</Button>}
                     />
                   </div>
+                ) : diff.data && !stagedPreviewMatches ? (
+                  <EmptyState
+                    icon={GitBranch}
+                    title="暂存基线已变化"
+                    action={<Button onClick={() => void refreshPreview()}>刷新差异</Button>}
+                  />
                 ) : diff.data?.diff ? (
                   <div className="version-panel-fill">
                     <ReviewPatch patch={diff.data.diff} label={diffLabel} />
@@ -1249,7 +1288,7 @@ function GitPage({
         resolveReturnFocus={() => listSearch.current}
         onClose={() => setConfirmation(null)}
         busy={checking}
-        error={stale && !checking ? "分支或暂存文件已变化，请取消并重新核对。" : error}
+        error={stale && !checking ? "分支、HEAD 或暂存内容已变化，请取消并重新核对。" : error}
         actions={
           <>
             <Button ref={cancelCommit} disabled={checking} onClick={() => setConfirmation(null)}>

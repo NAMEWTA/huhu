@@ -200,7 +200,17 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       // 这台电脑没有 git：界面给出安装说明，而不是一个看不懂的错误
       if (!(await gitInstalled())) return { isRepo: false, installed: false, branch: null, files: [] };
       if (!git.isRepo()) return { isRepo: false, installed: true, branch: null, files: [] };
-      if (!external(c)) return { isRepo: true, installed: true, ...(await git.status()) };
+      if (!external(c))
+        return sync.exclusive(async () => {
+          const assertCurrent = () => {
+            check(c, caps.gitStatus.name);
+            c.assertCapabilityCurrent?.();
+          };
+          assertCurrent();
+          const status = await git.workbenchStatus(c.signal);
+          assertCurrent();
+          return { isRepo: true, installed: true, ...status };
+        });
       return sync.exclusive(async () => {
         const repository = await git.baseline();
         const status = await git.status(true);
@@ -246,6 +256,21 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       });
       check(c, caps.gitDiff.name);
       return { diff };
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.gitStagedPreview, (c, { path, expected }) => {
+      if (external(c)) throw errors.capabilityNotExposed(caps.gitStagedPreview.name);
+      return sync.exclusive(async () => {
+        const assertCurrent = () => {
+          check(c, caps.gitStagedPreview.name);
+          c.assertCapabilityCurrent?.();
+        };
+        assertCurrent();
+        const result = await git.stagedPreview(path, expected, c.signal);
+        assertCurrent();
+        return result;
+      });
     }),
   );
   const editIndex = (

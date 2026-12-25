@@ -1,0 +1,211 @@
+import { createHash } from "node:crypto";
+import { constants, realpathSync, type BigIntStats } from "node:fs";
+import { lstat, open } from "node:fs/promises";
+import path from "node:path";
+import { errors } from "@huhu/contracts";
+import { directoryInstance, filesystemIdentity } from "@huhu/vault";
+import { z } from "zod";
+import type { GitRunner } from "./git.js";
+
+/** Current ordinary workbench checkout, not an external tool permission receipt. */
+const digest = z.string().regex(/^[a-f0-9]{64}$/u);
+export const WorkbenchRepositoryBaseline = z.strictObject({
+  id: digest,
+  head: z
+    .string()
+    .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u)
+    .nullable(),
+  symbolicRef: z.string().nullable(),
+  index: digest.nullable(),
+});
+export type WorkbenchRepositoryBaseline = z.infer<typeof WorkbenchRepositoryBaseline>;
+
+// Large/unsupported indexes may still be listed, but cannot yield a verified comparison token.
+const MAX_INDEX_BYTES = 64n * 1024n * 1024n;
+
+export const workbenchBaselineChanged = () => errors.versionConflict("无法核实当前 Git 仓库与暂存区，请重新读取");
+const changed = workbenchBaselineChanged;
+
+function singleLine(output: string): string {
+  // One argument per Git command permits a newline within an actual directory
+  // name, without treating a partial/ambiguous path as the intended checkout.
+  if (!output.endsWith("\n")) throw changed();
+  return output.slice(0, process.platform === "win32" && output.endsWith("\r\n") ? -2 : -1);
+}
+
+function canonical(absolute: string) {
+  if (!path.isAbsolute(absolute)) throw changed();
+  return realpathSync.native(absolute);
+}
+
+function physicalDirectory(absolute: string) {
+  const physical = canonical(absolute);
+  const instance = directoryInstance(physical);
+  if (!instance) throw changed();
+  return { physical, instance };
+}
+
+async function layout(root: string, git: GitRunner, signal?: AbortSignal) {
+  const location = async (...args: string[]) =>
+    singleLine((await git.run(["rev-parse", "--path-format=absolute", ...args], { signal })).stdout);
+  const worktree = physicalDirectory(root);
+  const top = physicalDirectory(await location("--show-toplevel"));
+  if (
+    path.relative(worktree.physical, top.physical) !== "" ||
+    JSON.stringify(worktree.instance) !== JSON.stringify(top.instance)
+  )
+    throw changed();
+  const gitdir = physicalDirectory(await location("--absolute-git-dir"));
+  const common = physicalDirectory(await location("--git-common-dir"));
+  // The index digest alone cannot bind a split-index's separate shared file.
+  // Until its actual bytes and dependency are proved, no approval token.
+  const shared = (await git.run(["rev-parse", "--shared-index-path"], { signal })).stdout;
+  if (shared !== "" && shared !== "\n" && !(process.platform === "win32" && shared === "\r\n")) throw changed();
+  const index = await location("--git-path", "index");
+  if (!path.isAbsolute(index)) throw changed();
+  const parent = physicalDirectory(path.dirname(index));
+  const indexPath = path.join(parent.physical, path.basename(index));
+  // Do not expose absolute host paths in the approval DTO. The digest binds
+  // all actual directory instances, including a legitimate linked worktree.
+  const id = createHash("sha256")
+    .update(JSON.stringify([worktree, gitdir, common, parent, indexPath]))
+    .digest("hex");
+  return { id, indexPath };
+}
+
+async function head(git: GitRunner, signal?: AbortSignal) {
+  const symbolic = async (direct: boolean) => {
+    const result = await git.run(["symbolic-ref", "--quiet", ...(direct ? ["--no-recurse"] : []), "HEAD"], {
+      signal,
+      okCodes: [1],
+    });
+    return result.code === 1 ? null : singleLine(result.stdout);
+  };
+  const symbolicRef = await symbolic(true);
+  const resolvedRef = await symbolic(false);
+  // An indirect symbolic chain is not a proven ordinary branch target.
+  if (resolvedRef !== symbolicRef || (symbolicRef !== null && !symbolicRef.startsWith("refs/heads/"))) throw changed();
+  const result = await git.run(["rev-parse", "--verify", "--quiet", "HEAD"], { signal, okCodes: [1] });
+  const oid = result.code === 1 ? null : singleLine(result.stdout);
+  if (oid !== null && !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(oid)) throw changed();
+  if (oid === null) {
+    if (!symbolicRef) throw changed();
+    const existing = await git.run(["show-ref", "--verify", "--quiet", symbolicRef], { signal, okCodes: [1] });
+    if (existing.code !== 1) throw changed();
+  }
+  return { head: oid, symbolicRef };
+}
+
+function regular(info: BigIntStats) {
+  return info.isFile() && info.nlink === 1n && filesystemIdentity(info) !== null;
+}
+
+function revision(info: BigIntStats) {
+  return [info.dev, info.ino, info.size, info.mode, info.nlink, info.birthtimeNs, info.mtimeNs, info.ctimeNs].join(
+    "\0",
+  );
+}
+
+/** Full bounded index bytes, not a filename/mtime approval. Missing is a distinct observation. */
+async function indexDigest(absolute: string, signal?: AbortSignal): Promise<string | null> {
+  const stat = async () => {
+    try {
+      return await lstat(absolute, { bigint: true });
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw e;
+    }
+  };
+  signal?.throwIfAborted();
+  const before = await stat();
+  if (!before) return null;
+  if (!regular(before) || before.size > MAX_INDEX_BYTES) throw changed();
+  const fd = await open(absolute, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    const opened = await fd.stat({ bigint: true });
+    const version = revision(before);
+    if (!regular(opened) || revision(opened) !== version) throw changed();
+    const hash = createHash("sha256");
+    const buf = Buffer.allocUnsafe(64 * 1024);
+    let read = 0n;
+    // Await each bounded disk read. Do not block the engine event loop or load a giant index into memory.
+    while (read < opened.size) {
+      signal?.throwIfAborted();
+      const amount = Number(opened.size - read < BigInt(buf.length) ? opened.size - read : BigInt(buf.length));
+      const { bytesRead } = await fd.read(buf, 0, amount, null);
+      if (!bytesRead) throw changed();
+      hash.update(buf.subarray(0, bytesRead));
+      read += BigInt(bytesRead);
+    }
+    if ((await fd.read(buf, 0, 1, null)).bytesRead !== 0) throw changed();
+    const after = await fd.stat({ bigint: true });
+    const current = await stat();
+    if (
+      !current ||
+      !regular(after) ||
+      !regular(current) ||
+      revision(after) !== version ||
+      revision(current) !== version
+    )
+      throw changed();
+    signal?.throwIfAborted();
+    return hash.digest("hex");
+  } finally {
+    await fd.close();
+  }
+}
+
+export function sameWorkbenchBaseline(a: WorkbenchRepositoryBaseline, b: WorkbenchRepositoryBaseline): boolean {
+  return a.id === b.id && a.head === b.head && a.symbolicRef === b.symbolicRef && a.index === b.index;
+}
+
+async function observe(root: string, git: GitRunner, signal?: AbortSignal): Promise<WorkbenchRepositoryBaseline> {
+  try {
+    const location = await layout(root, git, signal);
+    const currentHead = await head(git, signal);
+    const index = await indexDigest(location.indexPath, signal);
+    signal?.throwIfAborted();
+    return { id: location.id, ...currentHead, index };
+  } catch {
+    signal?.throwIfAborted();
+    // A failed read is not proof of a missing ref or index. Never disclose host metadata paths.
+    throw changed();
+  }
+}
+
+/**
+ * Bind an ordinary read to equal observations immediately before and after it.
+ * Not a lock or an authorization token, and never sufficient for a later write.
+ * In the list-only fallback no comparison token is returned at all.
+ */
+export async function readWorkbenchStable<T>(
+  root: string,
+  git: GitRunner,
+  read: () => Promise<T>,
+  options: { signal?: AbortSignal; expected?: WorkbenchRepositoryBaseline; listOnlyFallback?: boolean } = {},
+): Promise<{ value: T; workbenchRepository: WorkbenchRepositoryBaseline | null }> {
+  const { expected, signal, listOnlyFallback } = options;
+  let before: WorkbenchRepositoryBaseline;
+  try {
+    before = await observe(root, git, signal);
+  } catch (e) {
+    signal?.throwIfAborted();
+    if (!expected && listOnlyFallback) return { value: await read(), workbenchRepository: null };
+    throw e;
+  }
+  if (expected && !sameWorkbenchBaseline(expected, before)) throw changed();
+  const value = await read();
+  const after = await observe(root, git, signal);
+  if (!sameWorkbenchBaseline(before, after)) throw changed();
+  return { value, workbenchRepository: after };
+}
+
+export async function captureWorkbenchBaseline(
+  root: string,
+  git: GitRunner,
+  signal?: AbortSignal,
+): Promise<WorkbenchRepositoryBaseline> {
+  const result = await readWorkbenchStable(root, git, async () => undefined, { signal });
+  if (!result.workbenchRepository) throw changed();
+  return result.workbenchRepository;
+}
