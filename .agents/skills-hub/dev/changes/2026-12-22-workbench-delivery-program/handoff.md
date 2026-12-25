@@ -274,3 +274,9 @@ git branch feat/workbench-delivery-integration ae7394dfe7c4cb29b522cbe0c2bb17a52
 ### 联合普通路径 Linux #483（冻结 f542d45a；不是 A24）
 
 [官方运行](https://github.com/NAMEWTA/huhu/actions/runs/51720414022)已终止为失败。[原始回执及逐组清单](evidence/linux-483/receipt.json)记录 22 个 Vitest 组完整命名清单 145 项，其中 142 通过、3 失败，所选用例 0 跳过、0 未处理异常；单独 Node 清单 52/52。三个真实失败位于 ImageView、看板草案及显示规则服务。两次原构建以及 lint/类型/格式均非零；因此 16 个浏览器阶段内的 17 项真实宿主见证全部未执行，不能算通过。被刻意排除的其他用例不计入分母。产品原始双父、17 个来源祖先和正常规则均未调整。下一门是根因复现与修复后同源实跑；不是全票签收或发版许可。
+
+### Linux #484–485：真失败分层与定向修复验证（非整批验收）
+
+- [#484 普通联合诊断](https://github.com/NAMEWTA/huhu/actions/runs/51721646134) 固定原产品 f542d45a。37个按名的单测中34通过、3失败，0所选跳过。lint、format、类型与两项整包构建均失败；构建回执只留有生命周期错误码，不能据此归因。 [原始回执](https://github.com/NAMEWTA/huhu/blob/e4f625e380ded1b2edcfdf8dcfeb30e592f449da/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-484-485/484.zip)。
+- [#485 B13 原生](https://github.com/NAMEWTA/huhu/actions/runs/51722219106) 固定产品 e1276a99，日期/时间弧线单测 24+4 均通过。原 Web 和 Electron 两条旅程均运行但未通过：Web 首个失败为傍晚拖动断言，Electron 为提醒入口的任务栏按钮。六张合成对照图仅实际导出两张。 [原始回执](https://github.com/NAMEWTA/huhu/blob/e4f625e380ded1b2edcfdf8dcfeb30e592f449da/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-484-485/485.zip)。
+- [精确 SHA、逐项结果及独立本机对照](https://github.com/NAMEWTA/huhu/blob/e4f625e380ded1b2edcfdf8dcfeb30e592f449da/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-484-485/receipt.json)：真实 ResourceTree 静态链接原缺导出，修后97模块成功；A15测试夹具原缺两项，修后导入真实子路径。contracts 原 TS2339 在同一272文件图修后为0；5+10个指定 lint/format 文件修后无问题。B07 使用真实 VaultFiles 的合成资料库保留原始文件；A20 CSS 所有758/554条编译顺序和字节一致。这些是分项验证，不代表新联合产品的整包、跨宿主或 A24。归档原件不占现行 Change 文件树。
