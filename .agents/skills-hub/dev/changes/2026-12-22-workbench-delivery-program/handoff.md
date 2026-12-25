@@ -1,5 +1,12 @@
 # 工作台云端交接
 
+**当前有效范围（2026-12-25 09:56 UTC+8）**：恢复全部 39 票。完成本文两次开发/收尾主线推送及相应 CI 后，用户要求从正式 `main` 作一次 patch（+0.0.1）正式发行；再安全回收本批 worktree 及已经证明由 `main` 包含的其余分支，最终只留 `main`。未通过之前仍禁止发行，不部署、不预览；三份 Change 保留原目录。旧回执内“不发行”指原阶段或历史授权，不是新终点。以 [program](program.md)、[spec](spec.md) 和 [handoff](handoff.md) 最新条款为准。
+
+**当前接续，不是验收回执。**
+- A01 验证脚本修订已保存在 `fix/a01-note-asset-calibration-20261225`，两次独立提交 [049dff399](https://github.com/NAMEWTA/huhu/commit/049dff399f86a2bd9902aca71ac884f724f47ccf) 和 [f7ca63fd7](https://github.com/NAMEWTA/huhu/commit/f7ca63fd7fcd8fcba3fb8c2f4ab2da3f77df1551)；父为本接续线 f5aba29。修复测量入口、区分首可用和真实编辑保存；尚未在本批目标宿主跑通，不能替代 E1/E2 结果。
+- A12 小型正反例及功能诊断与原 10k 比较独立；另有后继工作叶 `fix/a12-watch-plain-wikilinks-20261225` [e6a22e1ae](https://github.com/NAMEWTA/huhu/commit/e6a22e1aef98075c0a8834c19fbc30e2d524cbb8)（单测 de5a34b3c → 产品；父 de2478550），不等于观察器最大阻塞达标。
+- [Windows #449](https://github.com/NAMEWTA/huhu/actions/runs/51704153455) 已终止为失败，产品 bdb38da11，CI 单父 8c35939be。安装、构建、Chromium 及两个原见证成功；完整 Mail、Mail 单元套件、完整 session 三阶段分别退出 1。四个其他作业跳过。详细数量与新首败只凭 GitHub [原件](https://github.com/NAMEWTA/huhu/actions/runs/51704153455/artifacts/17816472902) 解读（64,558 B，SHA-256 `b4eac60272dbad1441cdf318f9cdffa1103af8e4e05443b0369a8bb610b7ad4c`），不能以阶段退出码猜某个测试是否失败或另发同源重复跑。
+
 ## Mac 接续 · 开发分支和验证状态（非最终审核）
 
 | 作用 / 直接父 | 当前可恢复提交 | 验收范围 |
