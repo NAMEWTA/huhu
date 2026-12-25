@@ -145,12 +145,59 @@ test("顶部通知灵动岛在桌面和触屏居中，开合不写，操作后�
           path: info.outputPath(touch ? "touch-bar.png" : "wide-bar.png"),
           animations: "disabled",
         });
+        // The cold mark and first native opening are observed, not sampled after an artificial delay.
+        const coldPanelOwners = await page.evaluate(() => {
+          const hasIcon = (rules: CSSRuleList): boolean =>
+            Array.from(rules).some(
+              (rule) =>
+                (rule instanceof CSSStyleRule && rule.selectorText === ".shell-notice-icon") ||
+                ("cssRules" in rule && hasIcon((rule as CSSGroupingRule).cssRules)),
+            );
+          const ownSheets = () => Array.from(document.styleSheets).filter((sheet) => hasIcon(sheet.cssRules)).length;
+          const root = document.documentElement;
+          const transitions: { owners: number; realIcon: boolean; display: string | null; width: string | null }[] = [];
+          let previous: HTMLDialogElement | null = null;
+          const observe = new MutationObserver(() => {
+            const panel = document.querySelector<HTMLDialogElement>('dialog[open][data-testid="notification-panel"]');
+            if (panel === previous) return;
+            previous = panel;
+            if (!panel) return;
+            const icon = panel.querySelector<HTMLElement>(".shell-notice-icon");
+            transitions.push({
+              owners: ownSheets(),
+              realIcon: Boolean(icon),
+              display: icon && getComputedStyle(icon).display,
+              width: icon && getComputedStyle(icon).inlineSize,
+            });
+            root.dataset.testNoticeFirstStyle = JSON.stringify(transitions);
+            if (transitions.length === 3) observe.disconnect();
+          });
+          observe.observe(document.body, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ["open"],
+          });
+          return ownSheets();
+        });
+        expect(coldPanelOwners).toBe(0);
         const bounds = (await trigger.boundingBox())!;
+        let expectedOpenings = 0;
         for (const x of [4, bounds.width / 2, bounds.width - 4]) {
           const position = { x, y: bounds.height / 2 };
           if (touch) await trigger.tap({ position });
           else await trigger.click({ position });
           await expect(panel).toBeVisible();
+          const firstStyle = await page.locator("html").getAttribute("data-test-notice-first-style");
+          ++expectedOpenings;
+          expect(JSON.parse(firstStyle ?? "null")).toEqual(
+            Array.from({ length: expectedOpenings }, () => ({
+              owners: 1,
+              realIcon: true,
+              display: "grid",
+              width: "34px",
+            })),
+          );
           await page.keyboard.press("Escape");
           await expect(panel).toBeHidden();
           await expect(trigger).toHaveAccessibleName("通知，2 条未读");

@@ -1,0 +1,114 @@
+// @vitest-environment jsdom
+import { act, type ComponentType } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, test, vi } from "vitest";
+import { NotificationBell } from "../../workbench/src/notifications/NotificationBell.js";
+import type { NotificationPanelProps } from "../../workbench/src/notifications/NotificationPanel.js";
+const fixtures = vi.hoisted(() => ({
+  request: vi.fn<() => Promise<ComponentType<NotificationPanelProps>>>(),
+  feedback: vi.fn(),
+  query: vi.fn(),
+  endpoint: {
+    baseUrl: "http://localhost",
+    vaultId: "a",
+    host: { kind: "browser", sessionId: "first", generation: "1", draftScopeId: "a" },
+  },
+}));
+vi.mock("@huhu/ui/deferred", () => ({ deferredUi: () => ({ preload: fixtures.request }) }));
+vi.mock("@huhu/ui", async (original) => ({
+  ...(await original<typeof import("@huhu/ui")>()),
+  useWorkbenchFeedback: () => fixtures.feedback,
+}));
+vi.mock("../../workbench/src/engine-client/react.js", () => ({
+  useEngine: () => ({ endpoint: fixtures.endpoint, vaultId: fixtures.endpoint.vaultId }),
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  useCapability: (name: string) => {
+    fixtures.query(name);
+    return { data: [{ id: "row", read: false }], isError: false, isPending: false };
+  },
+}));
+function hold<T>() {
+  let resolve!: (value: T) => void, reject!: (reason: Error) => void;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { resolve, reject, promise };
+}
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+test("the bell remains truthful while its presentation loads; obsolete focus, session and failed requests do not open it", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: false }));
+  const box = document.body.appendChild(document.createElement("div")),
+    other = document.body.appendChild(document.createElement("button"));
+  const root = createRoot(box);
+  function Probe(p: NotificationPanelProps) {
+    return p.open ? (
+      <button data-realized-panel="" onClick={() => p.setOpen(false)}>
+        close
+      </button>
+    ) : null;
+  }
+  const draw = () =>
+    act(async () => {
+      root.render(<NotificationBell />);
+    });
+  const click = (button: HTMLElement) =>
+    act(async () => {
+      button.focus();
+      button.click();
+    });
+  const key = (ime: boolean) =>
+    act(async () => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", isComposing: ime, bubbles: true, cancelable: true }),
+      );
+    });
+  const waits = Array.from({ length: 5 }, () => hold<ComponentType<NotificationPanelProps>>());
+  let count = 0;
+  fixtures.request.mockImplementation(() => waits[count++]!.promise);
+  try {
+    await draw();
+    const button = box.querySelector<HTMLButtonElement>('[data-testid="bell"]')!;
+    expect(button.getAttribute("aria-label")).toBe("通知，1 条未读");
+    expect(fixtures.query).toHaveBeenCalledWith("notifications.list");
+    expect(fixtures.request).not.toHaveBeenCalled();
+    await click(button);
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    await key(true);
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    await key(false);
+    await act(async () => waits[0]!.resolve(Probe));
+    expect(box.querySelector("[data-realized-panel]")).toBeNull();
+    await click(button);
+    await act(async () => other.focus());
+    await act(async () => waits[1]!.resolve(Probe));
+    expect(document.activeElement).toBe(other);
+    expect(box.querySelector("[data-realized-panel]")).toBeNull();
+    await click(button);
+    await act(async () => waits[2]!.reject(Error("private transport path")));
+    expect(fixtures.feedback).toHaveBeenCalledTimes(1);
+    expect(String(fixtures.feedback.mock.calls[0]?.[0])).not.toContain("private");
+    await click(button);
+    fixtures.endpoint.host.sessionId = "next";
+    await draw();
+    await act(async () => waits[3]!.resolve(Probe));
+    expect(box.querySelector("[data-realized-panel]")).toBeNull();
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    await click(button);
+    await act(async () => waits[4]!.resolve(Probe));
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    await click(box.querySelector<HTMLElement>("[data-realized-panel]")!);
+    await click(button);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(fixtures.request).toHaveBeenCalledTimes(5);
+  } finally {
+    await act(async () => root.unmount());
+    box.remove();
+    other.remove();
+  }
+});
