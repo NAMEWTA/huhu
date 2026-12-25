@@ -14,6 +14,7 @@ const harness = vi.hoisted(() => ({
   },
   schedule: false,
   reopenedRevision: undefined as string | undefined,
+  attachmentRegistration: undefined as undefined | (() => Promise<{ handle: string }>),
   status: undefined as Promise<void> | undefined,
   outcome: "unknown",
   calls: [] as { capability: string; input: unknown; options: unknown }[],
@@ -32,7 +33,8 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     },
     call: async (capability: string, input: unknown, options: unknown) => {
       harness.calls.push({ capability, input, options });
-      if (capability === "mail.drafts.beginAttachmentUpload") return { handle: "original-upload" };
+      if (capability === "mail.drafts.beginAttachmentUpload")
+        return harness.attachmentRegistration?.() ?? { handle: "original-upload" };
       if (capability === "mail.outbox.submit") {
         if (harness.outcome === "offline") throw new actual.CapabilityError("TIMEOUT", "等待响应超时");
         if (harness.outcome === "sending")
@@ -150,6 +152,7 @@ beforeEach(() => {
   harness.endpoint = { ...harness.endpoint, host: { ...harness.endpoint.host, draftScopeId: "fixture" } };
   harness.schedule = false;
   harness.reopenedRevision = undefined;
+  harness.attachmentRegistration = undefined;
   harness.status = undefined;
   harness.receipt = undefined;
   harness.release = undefined;
@@ -562,6 +565,115 @@ test("同一草稿上传恢复记录不能写入时，不传送原件且只清�
   expect(host.textContent).toContain("无法保留附件上传状态");
   expect(host.textContent).toContain("报价.pdf");
   expect(browserSessionLifetime(harness.endpoint)?.signal.aborted).toBe(false);
+});
+
+test("登记待回执时点击取消上传不发送原件，取消原句柄并允许新附件", async () => {
+  const scope = "scope-preflight-user-cancel";
+  harness.endpoint.host.draftScopeId = scope;
+  const storageKey = "huhu.mail.attachment." + JSON.stringify(["vault-mail", scope, "d1"]);
+  const registered = Promise.withResolvers<void>();
+  let registrations = 0;
+  harness.attachmentRegistration = async () => {
+    if (++registrations === 1) {
+      await registered.promise;
+      return { handle: "unused-upload" };
+    }
+    return { handle: "next-upload" };
+  };
+  const nextAttachment = { digest: "c".repeat(64), name: "next.pdf", size: 3, state: "ready" };
+  let markerBeforePost: string | null = null;
+  const post = vi.fn(async (_url: URL, _init: RequestInit) => {
+    markerBeforePost = sessionStorage.getItem(storageKey);
+    return Response.json({
+      ok: true,
+      data: {
+        status: "attached",
+        draft: { ...draft, revision: "r2", attachments: [...draft.attachments, nextAttachment] },
+        deduped: false,
+      },
+    });
+  });
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
+  vi.stubGlobal("fetch", (url: URL, init: RequestInit) =>
+    String(url).endsWith("/api/v1/call") ? Promise.resolve(Response.json({ ok: true, data: null })) : post(url, init),
+  );
+  await act(() =>
+    root.render(
+      <EngineProvider endpoint={harness.endpoint}>
+        <MotionProvider preference="full">
+          <MailComposer
+            draft={draft as never}
+            inline
+            accounts={[]}
+            initialAccountId={null}
+            readOnly={false}
+            previousDelivery={false}
+            registerLeaveGuard={() => () => undefined}
+            onChanged={() => undefined}
+            onSenderChange={() => undefined}
+            onClose={() => undefined}
+            onSent={() => undefined}
+          />
+        </MotionProvider>
+      </EngineProvider>,
+    ),
+  );
+  await settle();
+  const button = (label: string) =>
+    Array.from(host.querySelectorAll("button")).find((node) => node.textContent?.trim() === label);
+  const select = (file: File) =>
+    act(async () => {
+      const input = host.querySelector<HTMLInputElement>("input[type=file]")!;
+      Object.defineProperty(input, "files", { configurable: true, value: [file] });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  try {
+    await select(new File(["abc"], "cancel-before-post.pdf"));
+    await settle();
+    expect(registrations).toBe(1);
+    expect(post).not.toHaveBeenCalled();
+    const cancel = button("取消上传");
+    expect(cancel?.disabled).toBe(false);
+    await click(cancel);
+    expect(post).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => registered.resolve());
+  }
+  await settle();
+  expect(post).not.toHaveBeenCalled();
+  expect(harness.calls.filter(({ capability }) => capability === "mail.drafts.cancelAttachmentUpload")).toMatchObject([
+    { input: { handle: "unused-upload" } },
+  ]);
+  expect(sessionStorage.getItem(storageKey)).toBeNull();
+  expect(browserSessionLifetime(harness.endpoint)?.signal.aborted).toBe(false);
+  expect(host.textContent).toContain("附件上传已取消。");
+  expect(host.textContent).not.toContain("附件上传结果未知");
+  expect(host.textContent).not.toContain("cancel-before-post.pdf");
+  expect(host.textContent).toContain("报价.pdf");
+  expect(button("添加附件")?.disabled).toBe(false);
+  expect(button("取消上传")).toBeUndefined();
+
+  const next = new File(["def"], "next.pdf");
+  await select(next);
+  await settle();
+  expect(harness.calls.filter(({ capability }) => capability === "mail.drafts.beginAttachmentUpload")).toMatchObject([
+    { input: { draftId: "d1", expectedRevision: "r1", name: "cancel-before-post.pdf", size: 3 } },
+    { input: { draftId: "d1", expectedRevision: "r1", name: "next.pdf", size: 3 } },
+  ]);
+  expect(post).toHaveBeenCalledOnce();
+  const [url, request] = post.mock.calls[0]!;
+  expect(String(url)).toBe(harness.endpoint.baseUrl + "/api/v1/mail/attachments/next-upload");
+  expect(request.body).toBe(next);
+  expect(JSON.parse(markerBeforePost!)).toEqual({ handle: "next-upload", expectedRevision: "r1" });
+  expect(sessionStorage.getItem(storageKey)).toBeNull();
+  expect(host.textContent).toContain("附件已保存。");
+  expect(host.textContent).toContain("next.pdf");
+  expect(harness.calls.filter(({ capability }) => capability === "mail.drafts.cancelAttachmentUpload")).toHaveLength(1);
 });
 
 test("移除未发送草稿的附件：不弹确认，服务端确认后只做行高收起，收起结束才离开列表", async () => {
