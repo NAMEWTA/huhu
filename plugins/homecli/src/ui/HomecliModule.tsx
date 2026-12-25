@@ -1,13 +1,9 @@
-import { LaunchMenu, type Detected, type LaunchOptions } from "./LaunchMenu.js";
+import type { Detected, LaunchOptions } from "./LaunchMenu.js";
 import { BrowserNavigation, useWebSelection } from "@huhu/workbench/web-location";
 import {
   AdjustableSeparator,
-  DialogPresence,
   Button,
-  Dialog,
   EmptyState,
-  Field,
-  FormDialog,
   Hint,
   IconButton,
   SlideDrawer,
@@ -79,7 +75,6 @@ import { useAgentTree, useLiveAgents, usePolling, type AgentSelection } from "./
 import { ActiveResult, useAgentResults } from "./AgentResults.js";
 import { onWorkbenchCommand } from "./workbench-command.js";
 import {
-  WorkbenchPalette,
   readPreset,
   storePreset,
   type WorkbenchCommand,
@@ -92,7 +87,6 @@ import {
   detachPane,
   locatePane,
   paneCheckout,
-  paneToolKey,
   resolveSavedFocus,
   type PaneContext,
 } from "./pane-tools.js";
@@ -100,7 +94,6 @@ import { TargetWorkspaceCanvas, type TargetLaunchRequest } from "./TargetWorkspa
 import { TargetHistory } from "./TargetHistory.js";
 import type { MachineStatus } from "../shared/machines.js";
 import {
-  activityLabels,
   agentActivity,
   needsAction,
   type DerivedSpace,
@@ -135,6 +128,7 @@ import { LiveWorkspaceTerminal, type LiveTerminalSelection } from "./LiveWorkspa
 import { HomecliNavigationContent } from "./HomecliNavigationContent.js";
 import { useWorkspaceHistoryAccess } from "./workspace-history-access.js";
 import { WorkspaceInspectorFrame } from "./WorkspaceInspectorFrame.js";
+import { workspaceToolContext } from "./workspace-tool-context.js";
 import { useScopedToolCounts, useWorkspaceInspectorLayout, type AuxiliaryView } from "./workspace-inspector-layout.js";
 import type { SpaceActions } from "./SpaceActionsMenu.js";
 import {
@@ -148,7 +142,7 @@ import {
   type WorkspaceLocation,
 } from "./space-navigation.js";
 import { SessionBrowser, type SessionPage } from "./SessionBrowser.js";
-import { AssignSessionDialog } from "./AssignSessionDialog.js";
+import { WorkspaceOverlayDialogs, type SpaceFormDraft } from "./WorkspaceOverlayDialogs.js";
 import { HcUpdateControl } from "./HcUpdateControl.js";
 import { MachineOfflineNotice } from "./MachineOfflineNotice.js";
 import { SessionMarker } from "./SessionMarker.js";
@@ -245,14 +239,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const writeReceipt = useRef<Promise<boolean> | null>(null);
   const navigation = useRef(0);
   const spaceActionInvoker = useRef<HTMLElement | null>(null);
-  const [spaceForm, setSpaceForm] = useState<{
-    discovered?: { spaceId: string; agentId: string; root: string | null };
-    id?: string;
-    revision?: number;
-    name: string;
-    folder: string;
-    machine?: MachineStatus;
-  } | null>(null);
+  const [spaceForm, setSpaceForm] = useState<SpaceFormDraft | null>(null);
   const newSpaceDrafts = useRef(new Map<string | undefined, { name: string; folder: string }>());
   const openNewSpace = useCallback((machine?: MachineStatus) => {
     const draft = newSpaceDrafts.current.get(machine?.id) ?? { name: "", folder: "" };
@@ -384,6 +371,14 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const detected = useCapability<Detected[]>("homecli.runtime.catalog.detect", {});
   const agentSettings = useCapability<{ settings: AgentSettingsFile }>("homecli.runtime.settings.get", {});
   const core = useCapability<{ state: string; version: string | null }>("homecli.runtime.coreStatus", {});
+  const autoPrepareCore =
+    !restoring &&
+    !taskSpace &&
+    !spaceId?.startsWith("space-task") &&
+    core.isSuccess &&
+    !core.isFetching &&
+    !core.isError &&
+    (core.data?.state === "idle" || core.data?.state === "unavailable");
   const refresh = () =>
     qc.invalidateQueries({
       predicate: (q) => q.queryKey[0] === engine.vaultId && String(q.queryKey[1]).startsWith("homecli."),
@@ -635,81 +630,20 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   useEffect(() => {
     if (aux && toolSpace?.id && canCheckWorktrees) void refreshCheckouts({ cancelRefetch: false });
   }, [aux, toolSpace?.id, toolSpace?.revision, canCheckWorktrees, refreshCheckouts]);
-  const detached =
-    !remote &&
-    active &&
-    placementIntent?.id === active &&
-    placementIntent.navigation === navigation.current &&
-    placementIntent.spaceId === space?.id &&
-    view &&
-    !locatePane(view.layout, active)
-      ? active
-      : null;
-  const localId = detached ?? currentLeaf?.sessionId;
-  const localSession = space && sessions.data?.find(({ id, spaceId }) => id === localId && spaceId === space.id);
-  const paneContext: PaneContext | undefined = liveTerminal
-    ? {
-        leaf: liveTerminal.agent.id,
-        sessionId: liveTerminal.agent.sessionId ?? liveTerminal.agent.id,
-        cwd: liveTerminal.agent.cwd,
-      }
-    : remote
-      ? focusedTargetPane?.spaceId === remote.id
-        ? focusedTargetPane.pane
-        : undefined
-      : detached || currentLeaf
-        ? {
-            leaf: detached ? `session:${detached}` : currentLeaf!.id,
-            sessionId: localId ?? null,
-            cwd: localSession?.cwd,
-            generation: localSession?.generation,
-          }
-        : undefined;
-  const observedDirectory = paneContext?.cwd;
-  const explicitCheckout =
-    checkoutSelection?.spaceId === toolSpace?.id && checkoutSelection?.spaceRevision === toolSpace?.revision
-      ? checkoutSelection?.worktree
-      : undefined;
-  const projectTrees = checkoutListing.data?.worktrees;
-  const checkout = paneCheckout(toolSpace?.root ?? "", observedDirectory, projectTrees, explicitCheckout);
-  const { tree: currentCheckout, checkoutRoot } = checkout;
-  const checkoutPending =
-    !explicitCheckout &&
-    ((checkout.unavailable && checkoutListing.isFetching) ||
-      Boolean(
-        paneContext?.sessionId &&
-        !observedDirectory &&
-        (remote ? remoteOnline : !sessions.isSuccess && !sessions.isError),
-      ) ||
-      Boolean(
-        remote &&
-        !paneContext &&
-        targetView.data?.layout.tabs.some(({ pane }) => leaves(pane).some(({ sessionId }) => sessionId)),
-      ));
-  const checkoutUnavailable =
-    checkout.unavailable ||
-    checkoutPending ||
-    Boolean(checkoutRoot && checkoutListing.isError) ||
-    Boolean(paneContext?.sessionId && !observedDirectory && !explicitCheckout);
-  const toolKey = toolSpace ? paneToolKey(engine.vaultId, toolSpace, paneContext, checkoutRoot) : "";
+  const {
+    detached, paneContext, observedDirectory, explicitCheckout, projectTrees, checkout, currentCheckout, checkoutRoot,
+    checkoutPending, checkoutUnavailable, toolKey, directoryKey, localHistoryKey, graphCoreId, checkoutLanding,
+  } = workspaceToolContext({
+    vaultId: engine.vaultId, connectionGeneration: engine.connectionGeneration,
+    active, placementIntent, navigation: navigation.current, space, view, currentLeaf, sessions,
+    liveTerminal, remote, focusedTargetPane, toolSpace, checkoutSelection, checkoutListing,
+    targetView, remoteOnline, graphCoreId: hosts.data?.core?.id,
+  });
   const historyMemory = useRef(new Map<string, HistoryMemory>());
   const sidebarId = useId();
   const inspectorId = useId();
   const { body, sidebarWidth, setSidebarWidth, inspector, maxInspector, overlay, setInspectorWidth } =
     useWorkspaceInspectorLayout(engine.vaultId, toolSpace, aux, setAux, setShowReview);
-  const directoryScope = [
-    engine.vaultId,
-    engine.connectionGeneration,
-    remote ? "target" : "local",
-    toolSpace?.machineId,
-    toolSpace?.id,
-    toolSpace?.revision,
-    checkoutRoot ?? toolSpace?.root,
-  ];
-  const graphCoreId = hosts.data?.core?.id;
-  const directoryKey = JSON.stringify([...directoryScope, graphCoreId]);
-  // 本机记录来自目录。Core 信息晚到时重新核对来源，仍从同一目录恢复浏览位置。
-  const localHistoryKey = JSON.stringify(directoryScope);
   const graph = useWorkspaceGraphInspection({
     vaultId: engine.vaultId,
     toolSpace,
@@ -730,10 +664,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const graphShown = graph.shown;
   const { currentToolKey, countFiles, countChanges, countReviewComments, countFor } = useScopedToolCounts(toolKey);
   const selectedLink = fileLink?.scope === toolKey ? fileLink : undefined;
-  const checkoutLanding =
-    explicitCheckout && explicitCheckout.root !== worktreeForDirectory(projectTrees ?? [], observedDirectory)?.root
-      ? currentCheckout
-      : undefined;
   const moving = moveSource?.spaceId === space?.id ? moveSource : null;
   const zoom = openLeaves.find(({ id }) => id === remembered?.zoom)?.id ?? null;
   const directoryFocus = useRef(new Map<string, string>());
@@ -3084,7 +3014,12 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 </div>
               ) : (
                 <div className="homecli-space-content" inert={overlay && toolsOpen && !!toolSpace} {...terminalPanel}>
-                  <HcRuntimeStatus desktop={desktop && workspaceActive} compact onReady={onCoreReady} />
+                  <HcRuntimeStatus
+                    desktop={desktop && workspaceActive}
+                    compact
+                    autoPrepare={autoPrepareCore}
+                    onReady={onCoreReady}
+                  />
                   {presetStatus ? <p role="status">{presetStatus}</p> : null}
                   {space ? (
                     <SpaceDirectoryNotice
@@ -3437,300 +3372,98 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             </div>
           </section>
         </ActiveResult.Provider>
-        <DialogPresence>
-          {(presentation) =>
-            assigning && (
-              <AssignSessionDialog
-                presentation={presentation}
-                agent={assigning.agent}
-                spaces={assignableSpaces}
-                trigger={assignTrigger}
-                onClose={() => setAssigning(undefined)}
-                onAssigned={(owner) => {
-                  lastLiveBySpace.current.set(owner.id, assigning.agent.id);
-                  if (assigning.agent.machineId) setRemoteId(owner.id);
-                  else {
-                    setRemoteId(null);
-                    setSpaceId(owner.id);
-                  }
-                  setLiveTerminal((current) =>
-                    current?.connection === assigning.connection
-                      ? {
-                          ...current,
-                          owner,
-                          derivedId: undefined,
-                          request: createRequestId(),
-                          agent: { ...current.agent, spaceId: owner.id },
-                        }
-                      : current,
-                  );
-                  setAssigning(undefined);
-                  void refresh();
-                }}
-              />
-            )
-          }
-        </DialogPresence>
-        <DialogPresence>
-          {(presentation) =>
-            spaceDelete ? (
-              <Dialog
-                {...presentation}
-                compact
-                title="删除工作空间配置"
-                initialFocusRef={cancelDeleteSpace}
-                returnFocusRef={spaceActionInvoker}
-                resolveReturnFocus={() =>
-                  narrow
-                    ? navigationButton.current
-                    : (desktopNavigation.current?.querySelector<HTMLElement>("button:not([disabled])") ?? null)
-                }
-                error={spaceError}
-                testId="space-delete-dialog"
-                busy={isSavingSpace}
-                onClose={closeSpaceDelete}
-                actions={
-                  <>
-                    <Button ref={cancelDeleteSpace} disabled={isSavingSpace} onClick={closeSpaceDelete}>
-                      取消
-                    </Button>
-                    {knownActive && !deletePreview ? (
-                      <Button loading={isSavingSpace} onClick={() => void previewSpaceStop(spaceDelete)}>
-                        查看停止范围
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="danger"
-                        loading={isSavingSpace}
-                        disabled={knownActive && !canStopSpace}
-                        data-testid="space-delete-confirm"
-                        onClick={() => void confirmSpaceDelete(spaceDelete, canStopSpace ? deletePreview : undefined)}
-                      >
-                        {canStopSpace ? "停止后删除配置" : "删除配置"}
-                      </Button>
-                    )}
-                  </>
-                }
-              >
-                <p>
-                  {hosts.data?.machines.find(({ id }) => id === spaceDelete.machineId)?.name ?? "本机"} /{" "}
-                  <strong>{spaceDelete.name}</strong> · <code>{spaceDelete.root || "目录待绑定"}</code>
-                </p>
-                <p>{knownActive ? "请核对活动会话，然后选择如何停止。" : "删除配置会保留项目目录、文件和原生历史。"}</p>
-                {knownActive ? (
-                  <ul className="homecli-close-impacts">
-                    {activeSpaceAgents.map((agent) => (
-                      <li key={agent.id}>
-                        <strong>{agent.title}</strong> · {activityLabels[agentActivity(agent)]}
-                        <Button
-                          controlSize="compact"
-                          disabled={isSavingSpace}
-                          onClick={() => {
-                            closeSpaceDelete();
-                            chooseAgent(agent, spaceDelete);
-                          }}
-                        >
-                          查看
-                        </Button>
-                      </li>
-                    ))}
-                    {activeWithoutAgent.map((session) => (
-                      <li key={session.id}>
-                        <strong>{session.name}</strong> · {session.state === "running" ? "运行中" : "待核对"}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-                {deletePreview ? (
-                  canStopSpace ? (
-                    <p>
-                      将结束{" "}
-                      {deletePreview.impact.terminals
-                        .filter(({ action }) => action === "terminate" || action === "stop-task")
-                        .map(({ name }) => name)
-                        .join("、")}
-                      。
-                    </p>
-                  ) : (
-                    <p>这些会话需要从原会话或任务入口处理。</p>
-                  )
-                ) : null}
-              </Dialog>
-            ) : null
-          }
-        </DialogPresence>
-        <DialogPresence>
-          {(presentation) =>
-            spaceForm ? (
-              <FormDialog
-                {...presentation}
-                title={spaceForm.discovered ? "保存为常用 Space" : spaceForm.id ? "编辑 Space" : "新建 Space"}
-                dismissOnBackdrop={!spaceForm.id && !spaceForm.discovered}
-                busy={isSavingSpace}
-                compact
-                returnFocusRef={spaceActionInvoker}
-                error={spaceError}
-                testId="space-dialog"
-                onClose={closeSpaceForm}
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void saveSpaceConfiguration();
-                }}
-                actions={(formId) => (
-                  <>
-                    <Button disabled={isSavingSpace} onClick={closeSpaceForm}>
-                      取消
-                    </Button>
-                    <Button
-                      variant="primary"
-                      disabled={
-                        isSavingSpace ||
-                        (spaceForm.machine && formMachine?.state !== "connected") ||
-                        !spaceForm.name.trim() ||
-                        !spaceForm.folder.trim()
-                      }
-                      data-testid="space-save"
-                      type="submit"
-                      form={formId}
-                    >
-                      {spaceForm.discovered ? "保存并打开" : spaceForm.id ? "保存修改" : "创建 Space"}
-                    </Button>
-                  </>
-                )}
-                main={
-                  <div className="homecli-hc-machine-form">
-                    <p className="homecli-space-location">
-                      {spaceForm.machine
-                        ? `${spaceForm.machine.name} · ${spaceForm.machine.target}`
-                        : `本机 · ${hosts.data?.engineHost ?? ""}`}
-                    </p>
-                    {spaceForm.machine && formMachine?.state !== "connected" ? (
-                      <p role="status">{formMachine?.why ?? "目标机未连接，请先重连。"}</p>
-                    ) : null}
-                    <Field label="工作目录">
-                      <div className="row">
-                        <input
-                          aria-label="工作目录"
-                          autoFocus
-                          className="hu-flex-fill"
-                          value={spaceForm.folder}
-                          readOnly={!!spaceForm.discovered?.root}
-                          placeholder="/home/you/projects/huhu"
-                          onChange={(e) => updateSpaceFolder(e.target.value)}
-                        />
-                        {!spaceForm.machine &&
-                        (!spaceForm.discovered || !liveTerminal?.owner.root) &&
-                        host()?.pickOpenPath ? (
-                          <Button
-                            onClick={() =>
-                              void host()
-                                ?.pickOpenPath("directory")
-                                .then((p) => {
-                                  if (p) updateSpaceFolder(p);
-                                })
-                            }
-                          >
-                            选择…
-                          </Button>
-                        ) : null}
-                      </div>
-                    </Field>
-                    <Field label="工作空间名称">
-                      <input
-                        aria-label="工作空间名称"
-                        value={spaceForm.name}
-                        placeholder="例如：HUHU 开发"
-                        onChange={(e) => setSpaceForm({ ...spaceForm, name: e.target.value })}
-                      />
-                    </Field>
-                    <p className="hu-hint-text">
-                      {spaceForm.discovered
-                        ? "同目录的其他外部终端也会按归属规则显示。"
-                        : spaceForm.id
-                          ? "修改目录后，新会话将使用新目录。"
-                          : "创建后即可在这个 Space 中启动会话。"}
-                    </p>
-                  </div>
-                }
-              />
-            ) : null
-          }
-        </DialogPresence>
-        <DialogPresence>
-          {(presentation) =>
-            renamingPane ? (
-              <Dialog
-                {...presentation}
-                title="重命名分栏"
-                onClose={() => setRenamingPane(undefined)}
-                actions={
-                  <Button
-                    variant="primary"
-                    disabled={!renamingPane.name.trim()}
-                    onClick={() => {
-                      const { id, name } = renamingPane;
-                      setRenamingPane(undefined);
-                      void engine
-                        .call("homecli.sessions.rename", { id, name: name.trim() }, { write: true })
-                        .then(refresh, (failure: Error) => setError(failure.message));
-                    }}
-                  >
-                    保存
-                  </Button>
-                }
-              >
-                <Field label="分栏名称">
-                  <input
-                    aria-label="分栏名称"
-                    autoFocus
-                    value={renamingPane.name}
-                    onChange={(event) => setRenamingPane({ ...renamingPane, name: event.currentTarget.value })}
-                  />
-                </Field>
-              </Dialog>
-            ) : null
-          }
-        </DialogPresence>
-        <DialogPresence afterClose={focusPlacedPane}>
-          {(presentation) =>
-            menu ? (
-              <LaunchMenu
-                presentation={presentation}
-                key={menu.id}
-                trigger={menu.trigger ?? null}
-                machine="本机"
-                space={menu.space.name}
-                root={menu.space.root}
-                destination={menu}
-                split={menu.split}
-                worktrees={desktop ? projectTrees : undefined}
-                detected={detected.data ?? []}
-                templates={templates.data}
-                templateError={templates.error?.message}
-                preferredTemplate={menu.preferredTemplate}
-                settings={agentSettings.data?.settings ?? emptyAgentSettings()}
-                onLaunch={({ provider, options, target, checkoutRoot, cwd }) =>
-                  void launch({ ...menu, target, checkoutRoot, cwd }, provider, options)
-                }
-                onOpenSettings={() => (dismissMenu(false), onNavigate?.("settings", "homecli"))}
-                onClose={() => dismissMenu()}
-              />
-            ) : null
-          }
-        </DialogPresence>
-        <DialogPresence>
-          {(presentation) =>
-            palette ? (
-              <WorkbenchPalette
-                presentation={presentation}
-                key={palette}
-                mode={palette}
-                actions={palette === "commands" ? quickActions : searchActions}
-                onClose={() => setPalette(null)}
-              />
-            ) : null
-          }
-        </DialogPresence>
+        <WorkspaceOverlayDialogs
+          assignment={assigning ? {
+            agent: assigning.agent,
+            spaces: assignableSpaces,
+            trigger: assignTrigger,
+            onClose: () => setAssigning(undefined),
+            onAssigned: (owner) => {
+              lastLiveBySpace.current.set(owner.id, assigning.agent.id);
+              if (assigning.agent.machineId) setRemoteId(owner.id);
+              else {
+                setRemoteId(null);
+                setSpaceId(owner.id);
+              }
+              setLiveTerminal((current) =>
+                current?.connection === assigning.connection
+                  ? {
+                      ...current,
+                      owner,
+                      derivedId: undefined,
+                      request: createRequestId(),
+                      agent: { ...current.agent, spaceId: owner.id },
+                    }
+                  : current,
+              );
+              setAssigning(undefined);
+              void refresh();
+            },
+          } : undefined}
+          deletion={{
+            spaceDelete, cancelDeleteSpace, deletePreview, knownActive, canStopSpace, activeSpaceAgents, activeWithoutAgent,
+            hostMachines: hosts.data?.machines ?? [],
+            resolveDeleteReturnFocus: () => narrow
+              ? navigationButton.current
+              : (desktopNavigation.current?.querySelector<HTMLElement>("button:not([disabled])") ?? null),
+            closeSpaceDelete, previewSpaceStop, confirmSpaceDelete, chooseAgent,
+          }}
+          configuration={{
+            spaceForm, formMachine, engineHost: hosts.data?.engineHost ?? "", liveOwnerRoot: liveTerminal?.owner.root,
+            canPickDirectory: () => !!host()?.pickOpenPath,
+            pickDirectory: () =>
+              void host()
+                ?.pickOpenPath("directory")
+                .then((p) => {
+                  if (p) updateSpaceFolder(p);
+                }),
+            updateSpaceFolder,
+            setSpaceName: (draft, name) => setSpaceForm({ ...draft, name }),
+            closeSpaceForm, saveSpaceConfiguration,
+          }}
+          renaming={renamingPane ? {
+            name: renamingPane.name,
+            onClose: () => setRenamingPane(undefined),
+            onName: (name) => setRenamingPane({ ...renamingPane, name }),
+            onSave: () => {
+              const { id, name } = renamingPane;
+              setRenamingPane(undefined);
+              void engine
+                .call("homecli.sessions.rename", { id, name: name.trim() }, { write: true })
+                .then(refresh, (failure: Error) => setError(failure.message));
+            },
+          } : undefined}
+          launch={menu ? {
+            instanceKey: menu.id,
+            props: {
+              trigger: menu.trigger ?? null,
+              machine: "本机",
+              space: menu.space.name,
+              root: menu.space.root,
+              destination: menu,
+              split: menu.split,
+              worktrees: desktop ? projectTrees : undefined,
+              detected: detected.data ?? [],
+              templates: templates.data,
+              templateError: templates.error?.message,
+              preferredTemplate: menu.preferredTemplate,
+              settings: agentSettings.data?.settings ?? emptyAgentSettings(),
+              onLaunch: ({ provider, options, target, checkoutRoot, cwd }) =>
+                void launch({ ...menu, target, checkoutRoot, cwd }, provider, options),
+              onOpenSettings: () => (dismissMenu(false), onNavigate?.("settings", "homecli")),
+              onClose: () => dismissMenu(),
+            },
+          } : null}
+          palette={palette ? {
+            mode: palette,
+            actions: palette === "commands" ? quickActions : searchActions,
+            onClose: () => setPalette(null),
+          } : null}
+          spaceActionInvoker={spaceActionInvoker}
+          spaceError={spaceError}
+          isSavingSpace={isSavingSpace}
+          focusPlacedPane={focusPlacedPane}
+        />
       </div>
     </div>
   );

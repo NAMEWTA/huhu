@@ -1527,6 +1527,100 @@ test("任务临时目录只展示真实受控会话的唯一位置，选择后�
   expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);
 });
 
+// These cases keep automatic preparation separate from explicit user intent.
+function prepareRuntimeView() {
+  fake.desktop = true;
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
+  fake.call.mockImplementation(async (name) =>
+    name === "homecli.runtime.status"
+      ? {
+          host: "fixture",
+          phase: "idle",
+          executable: { path: "/fixture/hc", version: "1.0.0", source: "fixture", manager: null },
+          daemon: null,
+          ownership: "owned",
+        }
+      : {},
+  );
+  return (active = true) => mount(<HomecliModule section="" onSection={() => {}} active={active} />);
+}
+
+test("连接状态未核实及已核实连接时不自动准备，显式重新检测仍实际发出原操作", async () => {
+  const render = prepareRuntimeView();
+  fake.fetching.add("homecli.runtime.coreStatus");
+  await render();
+  expect(capability("homecli.runtime.prepare")).toHaveLength(0);
+  expect(capability("homecli.runtime.status").length).toBeGreaterThan(0);
+  fake.fetching.clear();
+  fake.data.set("homecli.runtime.coreStatus", { state: "connected", version: "1.0.0" });
+  await render();
+  expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);
+  const retry = button("重新检测终端服务");
+  expect(retry.disabled).toBe(false);
+  await click(retry);
+  expect(capability("homecli.runtime.prepare")).toEqual([["homecli.runtime.prepare", {}, { write: true }]]);
+  fake.data.set("homecli.runtime.coreStatus", { state: "idle", version: null });
+  await render();
+  // An explicit preparation already took ownership of this visit.
+  expect(capability("homecli.runtime.prepare")).toHaveLength(1);
+});
+
+test("普通工作区核实未运行的状态后每连接与激活代次自动准备一次，轮询不重发", async () => {
+  const render = prepareRuntimeView();
+  fake.fetching.add("homecli.runtime.coreStatus");
+  await render();
+  expect(capability("homecli.runtime.prepare")).toHaveLength(0);
+  fake.fetching.clear();
+  fake.data.set("homecli.runtime.coreStatus", { state: "idle", version: null });
+  await render();
+  expect(capability("homecli.runtime.prepare")).toEqual([["homecli.runtime.prepare", {}, { write: true }]]);
+  fake.fetching.add("homecli.runtime.coreStatus");
+  await render();
+  fake.fetching.clear();
+  await render();
+  expect(capability("homecli.runtime.prepare")).toHaveLength(1);
+  fake.connectionGeneration++;
+  fake.data.set("homecli.runtime.coreStatus", { state: "unavailable", version: null });
+  await render();
+  expect(capability("homecli.runtime.prepare")).toHaveLength(2);
+  await render(false);
+  expect(capability("homecli.runtime.prepare")).toHaveLength(2);
+  await render();
+  expect(capability("homecli.runtime.prepare")).toHaveLength(3);
+});
+
+test("任务临时目录即使连接后来失去或原投影消失也不自动准备，回普通空间才启动", async () => {
+  const render = prepareRuntimeView();
+  fake.data.set("homecli.runtime.coreStatus", { state: "connected", version: "1.0.0" });
+  const task = {
+    id: "task-one",
+    spaceId: "space-task" + "1".repeat(32),
+    name: "任务终端",
+    provider: "shell",
+    cwd: "/fixture/task-directory",
+    terminalId: "terminal-one",
+    generation: "generation-one",
+    controlled: true,
+    state: "running",
+  };
+  fake.data.set("homecli.sessions.list", [task]);
+  await render();
+  const directory = outer.querySelector<HTMLElement>('section[aria-label="任务临时目录"]')!;
+  await click(directory.querySelector<HTMLButtonElement>("button")!);
+  expect(directory.querySelector("button")?.getAttribute("aria-current")).toBe("page");
+  fake.data.set("homecli.runtime.coreStatus", { state: "idle", version: null });
+  await render();
+  expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);
+  fake.data.set("homecli.sessions.list", []);
+  await render();
+  expect(outer.querySelector('section[aria-label="任务临时目录"]')).toBeNull();
+  expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);
+  await click(outer.querySelector<HTMLButtonElement>("[data-space-id='local']")!);
+  expect(capability("homecli.runtime.prepare")).toEqual([["homecli.runtime.prepare", {}, { write: true }]]);
+  expect(capability("homecli.sessions.launchInWorkspace")).toHaveLength(0);
+});
+
 test("后台窗格和抽屉后的完成结果保持未读，查看后空闲，下一轮恢复待处理", async () => {
   stubNarrowNavigation();
   const agent: WorkbenchAgent = {
@@ -3926,4 +4020,203 @@ test("目标机历史筛选单个程序时只读取选中的提供方", async ()
   await show(8);
   expect(outer.textContent).not.toContain("已刷新");
   expect(outer.textContent).not.toContain("目标会话 claude");
+});
+
+// The tool pane derives its ordinary read owner from the committed pane and
+// checked worktree inventory. A failed refresh must not silently jump to the
+// root repository, even while a prior linked-worktree response is in flight.
+test("关联工作树读取失败保留原目录边界，核对恢复后只应显式重开原图谱", async () => {
+  const local = "homecli.workspaces.local";
+  const listing = "homecli.workspaces.local.worktree.list";
+  const linked = "/work/linked";
+  const main = graphCheckout(space.root);
+  const review = graphCheckout(linked, false);
+  const shell = {
+    id: "shell-linked",
+    spaceId: space.id,
+    name: "关联工作树终端",
+    cwd: linked + "/src",
+    provider: "shell",
+    terminalId: "terminal-linked",
+    state: "running",
+    generation: "first",
+  };
+  fake.desktop = true;
+  fake.data.set("homecli.runtime.coreStatus", { state: "connected", version: "1.0.0" });
+  fake.data.set("homecli.machines.list", graphHosts("fixture-core"));
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.workspaces.list", []);
+  fake.data.set("homecli.layout.local.get", graphLayout(space.id, true, [
+    { id: "linked-tab", pane: { kind: "leaf", id: "linked-leaf", sessionId: shell.id } },
+  ]));
+  fake.data.set("homecli.sessions.list", [shell]);
+  fake.data.set(`${local}.gitSummary`, { branch: "main", ahead: 0, behind: 0, linked: false });
+  fake.data.set(`${local}.changes`, { revision: "status", branch: "review", files: [] });
+  fake.data.set(listing, { repository: space.root, worktrees: [main, review] });
+  rememberSpaceSelection("fixture", space.id);
+  const reads = pendingGraphHistory();
+  const render = () => mount(<HomecliModule section="" onSection={() => {}} />);
+  const owner = {
+    spaceId: space.id,
+    spaceRevision: space.revision,
+    checkoutRoot: linked,
+    request: { kind: "history" },
+  };
+  await render();
+  await openChangesGraph();
+  await vi.waitFor(() => expect(reads).toHaveLength(1));
+  expect(reads[0]).toMatchObject({ name: `${local}.gitHistory`, scope: owner });
+  expect(reads[0]!.signal.aborted).toBe(false);
+
+  // A failed current inventory may retain the previous query value. It is
+  // not permission to keep reading, or to fall back to the primary checkout.
+  fake.errors.set(listing, new CapabilityError("PERMISSION_DENIED", "工作树清单当前不可用"));
+  await render();
+  expect(reads[0]!.signal.aborted).toBe(true);
+  expect(graphPane()).toBeNull();
+  expect(outer.textContent).toContain("原工作树目录不可用");
+  expect(outer.textContent).toContain(shell.cwd);
+  expect(button("打开图谱")).toBeUndefined();
+  await act(async () => reads[0]!.resolve(graphHistory("3".repeat(40), "失效工作树的迟到结果")));
+  expect(outer.textContent).not.toContain("失效工作树的迟到结果");
+  expect(reads).toHaveLength(1);
+
+  fake.errors.delete(listing);
+  fake.data.set(listing, { repository: space.root, worktrees: [main] });
+  fake.fetching.add(listing);
+  await render();
+  expect(outer.textContent).toContain("正在核对原分栏的工作树");
+  expect(graphPane()).toBeNull();
+  expect(reads).toHaveLength(1);
+
+  fake.fetching.delete(listing);
+  fake.data.set(listing, { repository: space.root, worktrees: [main, { ...review, availability: "missing" }] });
+  await render();
+  expect(outer.textContent).toContain("原工作树目录不可用");
+  expect(button("打开图谱")).toBeUndefined();
+  expect(reads).toHaveLength(1);
+
+  fake.data.set(listing, { repository: space.root, worktrees: [main, review] });
+  await render();
+  expect(graphPane()).toBeNull();
+  expect(reads).toHaveLength(1);
+  await click(button("打开图谱"));
+  await vi.waitFor(() => expect(reads).toHaveLength(2));
+  expect(reads[1]).toMatchObject({ name: `${local}.gitHistory`, scope: owner });
+  expect(reads[1]!.signal.aborted).toBe(false);
+  const id = "4".repeat(40);
+  await act(async () => reads[1]!.resolve(graphHistory(id, "重新核对同一关联工作树")));
+  await vi.waitFor(() => expect(graphPane()?.querySelector(`tr[data-commit="${id}"]`) ?? null).not.toBeNull());
+  expect(outer.textContent).not.toContain("失效工作树的迟到结果");
+  expect(capability(`${local}.commit`)).toHaveLength(0);
+  expect(capability("homecli.layout.local.save")).toHaveLength(0);
+  expect(capability("homecli.sessions.launchInWorkspace")).toHaveLength(0);
+});
+
+// A20/A23: the original six overlays have one stable presentation owner.
+// This structural witness deliberately fails at the old inline markup before
+// trying to read the new owner; it is not a user-visible behavior failure.
+test("A20 六个工作台模态的展示由独立常驻所有者承载", () => {
+  const moduleSource = readFileSync(new FileURL("../src/ui/HomecliModule.tsx", import.meta.url), "utf8");
+  expect(moduleSource.match(/<DialogPresence\b/g) ?? []).toHaveLength(0);
+  expect(moduleSource.match(/<WorkspaceOverlayDialogs\b/g) ?? []).toHaveLength(1);
+  const owner = readFileSync(new FileURL("../src/ui/WorkspaceOverlayDialogs.tsx", import.meta.url), "utf8");
+  expect(owner.match(/<DialogPresence\b/g) ?? []).toHaveLength(6);
+  expect(owner).not.toMatch(/\b(?:useEffect|useLayoutEffect|useState|useReducer|useRef|useEngine)\s*\(/);
+});
+
+test("工作台模态跨退出动画和重新打开保留原草稿、归还焦点且终端不卸载", async () => {
+  const animations = installFakeAnimate();
+  fake.desktop = true;
+  fake.data.set("homecli.runtime.coreStatus", { state: "connected", version: "1.0.0" });
+  fake.data.set("homecli.machines.list", graphHosts("fixture-core"));
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.workspaces.list", []);
+  fake.data.set("homecli.layout.local.get", {
+    spaceId: space.id,
+    writable: true,
+    version: 1,
+    layout: { tabs: [{ id: "tab", pane: { kind: "leaf", id: "pane", sessionId: "shell" } }] },
+  });
+  fake.data.set("homecli.sessions.list", [{
+    id: "shell", spaceId: space.id, provider: "shell", name: "持续的原终端",
+    terminalId: "owned-terminal", cwd: space.root, state: "running", generation: "same-generation",
+  }]);
+  fake.data.set("homecli.runtime.catalog.detect", [{ id: "codex", displayName: "Codex", installed: true }]);
+  rememberSpaceSelection("fixture", space.id);
+  const render = () => mount(<HomecliModule section="" onSection={() => {}} />, "full");
+  await render();
+  const terminal = outer.querySelector('[data-testid="homecli-pty"]');
+  expect(terminal).not.toBeNull();
+  const command = button("Ctrl+Shift+P 命令");
+  const launch = button("新建会话");
+  const stableTerminal = () => {
+    expect(terminal?.isConnected).toBe(true);
+    expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
+  };
+  const openSpace = async () => {
+    await act(() => command.focus());
+    await act(() => window.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "n", ctrlKey: true, shiftKey: true, cancelable: true,
+    })));
+    expect(dialog()?.dataset.testid).toBe("space-dialog");
+  };
+  const folder = () => dialog().querySelector<HTMLInputElement>('[aria-label="工作目录"]')!;
+  const name = () => dialog().querySelector<HTMLInputElement>('[aria-label="工作空间名称"]')!;
+  const closeAnimated = async (invoker: HTMLElement) => {
+    const target = dialog();
+    expect(target.open).toBe(true);
+    await dismiss("escape");
+    expect(target.open).toBe(true);
+    expect(target.hasAttribute("data-closing")).toBe(true);
+    expect(target.hasAttribute("inert")).toBe(true);
+    stableTerminal();
+    const exits = animations.filter((animation) => animation.target === target && animation.state === "running");
+    expect(exits.length).toBeGreaterThan(0);
+    await act(async () => exits.forEach((animation) => animation.finish()));
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    expect(document.activeElement).toBe(invoker);
+    stableTerminal();
+  };
+
+  await openSpace();
+  expect(document.activeElement).toBe(folder());
+  await fill(folder(), "/fixture/overlay-draft");
+  await fill(name(), "未提交的 Space");
+  await act(() => name().focus());
+  const first = dialog();
+  // Same current connection, ordinary refreshed status; no remount of the
+  // active editor, its focused field, or the underlying PTY.
+  fake.data.set("homecli.runtime.coreStatus", { state: "connected", version: "1.0.1" });
+  await render();
+  expect(dialog()).toBe(first);
+  expect(document.activeElement).toBe(name());
+  expect(name().value).toBe("未提交的 Space");
+  stableTerminal();
+  await closeAnimated(command);
+
+  await click(command);
+  const search = dialog().querySelector<HTMLInputElement>('[aria-label="搜索命令"]')!;
+  expect(document.activeElement).toBe(search);
+  await fill(search, "工作区");
+  stableTerminal();
+  await closeAnimated(command);
+
+  expect(launch.disabled).toBe(false);
+  await act(() => launch.focus());
+  await click(launch);
+  expect(dialog()?.dataset.testid).toBe("launch-menu");
+  expect(dialog().contains(document.activeElement)).toBe(true);
+  stableTerminal();
+  await closeAnimated(launch);
+
+  await openSpace();
+  expect(document.activeElement).toBe(folder());
+  expect(folder().value).toBe("/fixture/overlay-draft");
+  expect(name().value).toBe("未提交的 Space");
+  await closeAnimated(command);
+  for (const cap of [
+    "homecli.workspaces.local.save", "homecli.workspaces.local.delete",
+    "homecli.sessions.assignSpace", "homecli.sessions.rename", "homecli.sessions.launchInWorkspace",
+  ]) expect(capability(cap)).toHaveLength(0);
 });
