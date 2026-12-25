@@ -7,6 +7,8 @@ export interface TaskReferenceCreationPort {
   create(path: string, confirmation: string, signal: AbortSignal): Promise<NoteReferenceCreateResult>;
   cancel(path: string, confirmation: string): Promise<NoteReferenceCreateResult>;
   current(): boolean;
+  /** Focus ownership is independent from permission to submit. */
+  focusCurrent(): boolean;
   onCreated(path: string): void;
 }
 
@@ -32,7 +34,13 @@ export function TaskReferenceCreate({
   stillMissing(): boolean;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const rowAnchor = useRef<HTMLElement | null>(null);
+  const rowAnchor = useRef<{
+    row: HTMLElement;
+    task: Element;
+    taskId: string;
+    trigger: HTMLButtonElement;
+    dialog?: Element;
+  } | null>(null);
   const alive = useRef(false);
   const generation = useRef(0);
   const flight = useRef<AbortController | null>(null);
@@ -58,7 +66,11 @@ export function TaskReferenceCreate({
   async function prepare() {
     if (flight.current || !creation.current() || !latestMissing.current()) return;
     const controller = new AbortController();
-    rowAnchor.current = trigger.current?.closest("li") ?? null;
+    const button = trigger.current;
+    const row = button?.closest("li");
+    const task = row?.closest("[data-detail-task-id]");
+    const taskId = task?.getAttribute("data-detail-task-id");
+    rowAnchor.current = button && row && task && taskId ? { row, task, taskId, trigger: button } : null;
     flight.current = controller;
     const epoch = ++generation.current;
     setBusy(true);
@@ -98,6 +110,9 @@ export function TaskReferenceCreate({
       return;
     }
     const confirmation = offer.confirmation;
+    const anchor = rowAnchor.current;
+    const dialog = anchor?.row.querySelector("dialog[open]");
+    if (anchor && dialog) anchor.dialog = dialog;
     const controller = new AbortController();
     flight.current = controller;
     const epoch = ++generation.current;
@@ -131,7 +146,29 @@ export function TaskReferenceCreate({
         title="新建引用笔记"
         confirmLabel="确认新建"
         returnFocusRef={trigger}
-        resolveReturnFocus={() => (rowAnchor.current?.isConnected && creation.current() ? rowAnchor.current : null)}
+        resolveReturnFocus={() => {
+          const anchor = rowAnchor.current;
+          if (!anchor || !creation.focusCurrent() || !anchor.row.isConnected || anchor.row.title !== target)
+            return null;
+          const currentTask = anchor.row.closest("[data-detail-task-id]");
+          if (currentTask !== anchor.task || currentTask.getAttribute("data-detail-task-id") !== anchor.taskId)
+            return null;
+          // A successful creation starts a lookup, removing the old trigger.
+          // Focus belongs to the current row, not to any retained write grant.
+          // Preserve a later real focus, even on another control of this row.
+          const doc = anchor.row.ownerDocument;
+          const focused = doc.activeElement;
+          if (
+            focused &&
+            focused !== doc.body &&
+            focused !== doc.documentElement &&
+            focused !== anchor.row &&
+            focused !== anchor.trigger &&
+            !anchor.dialog?.contains(focused)
+          )
+            return null;
+          return anchor.row;
+        }}
         loading={busy}
         onCancel={cancel}
         onConfirm={() => void confirm()}
