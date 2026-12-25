@@ -1,8 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openOwnedApp } from "../helpers/launch.js";
 import { createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { treeItem, treeSettled } from "../helpers/tree.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
@@ -108,6 +109,129 @@ test("direct Notes stays genuinely editable while a cold source-mode request wai
   } finally {
     hold = false;
     release();
+    await context.close().finally(close);
+  }
+});
+
+type SourceStyleWitness = { panel: number; input: number; unreadable: number; stylesheetLinks: number };
+
+async function firstSourceStyleWitness(page: Page, arm: boolean): Promise<SourceStyleWitness> {
+  return page.evaluate((observe) => {
+    const read = () => {
+      let panel = 0;
+      let input = 0;
+      let unreadable = 0;
+      const links = new Set<string>();
+      function walk(rules: CSSRuleList, href: string | null): void {
+        for (const rule of Array.from(rules)) {
+          if (rule instanceof CSSStyleRule && rule.selectorText.includes(".source-editor")) {
+            const isPanel =
+              rule.selectorText.includes(".cm-panel.cm-search") &&
+              rule.style.getPropertyValue("display") === "flex";
+            const isInput =
+              rule.selectorText.includes("input.cm-textfield") &&
+              rule.style.getPropertyValue("height") === "32px";
+            if (isPanel) panel++;
+            if (isInput) input++;
+            if ((isPanel || isInput) && href) links.add(href);
+          }
+          if ("cssRules" in rule) walk((rule as CSSGroupingRule).cssRules, href);
+        }
+      }
+      const locationUrl = new URL(document.URL);
+      const baseUrl = new URL(document.baseURI);
+      for (const sheet of Array.from(document.styleSheets)) {
+        if (sheet.href) {
+          const href = new URL(sheet.href, baseUrl);
+          // Electron's huhu-app registered protocol may have a different
+          // WHATWG origin string. Use the same scheme/host identity as the
+          // existing access-skin and renderer network witnesses.
+          if (
+            href.protocol !== locationUrl.protocol ||
+            href.host !== locationUrl.host ||
+            href.username ||
+            href.password ||
+            href.search ||
+            href.hash
+          ) {
+            unreadable++;
+            continue;
+          }
+        }
+        try {
+          walk(sheet.cssRules, sheet.href);
+        } catch {
+          unreadable++;
+        }
+      }
+      return { panel, input, unreadable, stylesheetLinks: links.size };
+    };
+    if (observe) {
+      const root = document.querySelector('[data-testid="markdown-editor"]');
+      if (!root || root.querySelector(".source-editor .cm-content")) throw new Error("not a cold rich editor");
+      document.documentElement.removeAttribute("data-a14-cm-first-css");
+      const watcher = new MutationObserver(() => {
+        if (!root.querySelector(".source-editor .cm-content[contenteditable=true]")) return;
+        document.documentElement.setAttribute("data-a14-cm-first-css", JSON.stringify(read()));
+        watcher.disconnect();
+      });
+      watcher.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["contenteditable"] });
+    }
+    return read();
+  }, arm);
+}
+
+test("SourceEditor owns its search-panel stylesheet before the first real source view, in desktop and Web", async ({
+  browser,
+}) => {
+  test.setTimeout(100_000);
+  const name = "源码样式首次打开.md";
+  const original = "普通富文本文稿";
+  const { page: desktop, close } = await openOwnedApp({}, (root) =>
+    writeFileSync(path.join(root, name), original + "\n"),
+  );
+  const context = await browser.newContext({ viewport: { width: 1500, height: 960 } });
+  try {
+    await expect(desktop.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
+    const { link } = await createWebAccess(desktop, await startLocalHost(desktop), "源码样式首次打开");
+    await desktop.getByRole("button", { name: "知识库" }).first().click();
+    await treeSettled(desktop);
+    await treeItem(desktop, name).click();
+    const verify = async (page: Page) => {
+      const editor = page.getByTestId("markdown-editor");
+      const rich = editor.locator(".ProseMirror[contenteditable=true]").first();
+      await expect(rich).toHaveText(original, { timeout: 40_000 });
+      const cold = await firstSourceStyleWitness(page, true);
+      expect(cold).toEqual({ panel: 0, input: 0, unreadable: 0, stylesheetLinks: 0 });
+      const toolbar = page.getByTestId("note-toolbar");
+      await toolbar.getByRole("tab", { name: "源码", exact: true }).click();
+      const cm = editor.locator(".source-editor .cm-content[contenteditable=true]");
+      await expect(cm).toContainText(original);
+      await expect(cm).toBeVisible();
+      await expect.poll(() => page.getAttribute("html", "data-a14-cm-first-css")).not.toBeNull();
+      const first = JSON.parse(
+        (await page.getAttribute("html", "data-a14-cm-first-css"))!,
+      ) as SourceStyleWitness;
+      expect(first.unreadable).toBe(0);
+      expect(first.panel).toBeGreaterThan(0);
+      expect(first.input).toBeGreaterThan(0);
+      expect(first.stylesheetLinks).toBeGreaterThan(0);
+      await cm.click();
+      await page.keyboard.press("End");
+      await page.keyboard.insertText("甲");
+      await expect(cm).toContainText(original + "甲");
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(cm).not.toContainText("甲");
+      await toolbar.getByRole("tab", { name: "实时预览", exact: true }).click();
+      await expect(rich).toHaveText(original);
+    };
+    await verify(desktop);
+    const web = await context.newPage();
+    const url = new URL(link);
+    url.pathname = "/notes/" + encodeURIComponent(name);
+    await web.goto(url.href);
+    await verify(web);
+  } finally {
     await context.close().finally(close);
   }
 });

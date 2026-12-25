@@ -12,6 +12,7 @@ const web = "apps/web/src/main.tsx";
 const ok = "packages/editor/src/vendor/open-knowledge";
 const orca = "plugins/notes/src/vendor/orca/pdf";
 const generatedStyles = "packages/editor/src/ok/ok-globals.css";
+const sourceEditor = `${ok}/app/src/editor/SourceEditor.tsx`;
 
 function sandbox(t) {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-ui-author-vendor-")));
@@ -132,7 +133,8 @@ test("OK 生成样式须与现有生成器一致，生成入口的本地依赖�
   write(`${ok}/app/src/globals.css`, source);
   write(imported, ".local-drawing { color: #abcdef; }\n");
   register("vendor-replay.json", ok, [{ target: "app/src/globals.css" }]);
-  write(desktop, `import "../../../../${generatedStyles}";`);
+  write(sourceEditor, 'import "../cmd-f.css";');
+  write(desktop, `import "../../../../${generatedStyles}"; import "../../../../${sourceEditor}";`);
   const generator = path.join(root, "scripts/ok-css-build.mjs");
   mkdirSync(path.dirname(generator));
   copyFileSync(new URL("./ok-css-build.mjs", import.meta.url), generator);
@@ -144,6 +146,7 @@ test("OK 生成样式须与现有生成器一致，生成入口的本地依赖�
     { file: imported, line: 1, column: 18, boundary: "literal-color", alternative: "核心组件具名变体" },
   ]);
   const generated = readFileSync(path.join(root, generatedStyles), "utf8");
+  assert.ok(!generated.includes("cmd-f.css"), "source search styles must not be global");
   const added = "\n.hu-btn { color: #102030; }\n";
   write(generatedStyles, generated + added);
   assert.ok(
@@ -169,9 +172,24 @@ test("仓库的固定 OK 样式与生成样式都符合例外资格", (t) => {
   assert.equal(files.length, 2);
   write(manifest, JSON.stringify({ upstreamCommit: ledger.upstreamCommit, files }));
   for (const file of [`${ok}/${source}`, `${ok}/${imported}`, generatedStyles]) write(file, fromRepo(file));
-  write(desktop, `import "../../../../${generatedStyles}";`);
+  write(sourceEditor, 'import "../cmd-f.css";');
+  write(desktop, `import "../../../../${generatedStyles}"; import "../../../../${sourceEditor}";`);
 
   const { professional } = readAuthorSources(root, [desktop]);
   assert.deepEqual([...professional].sort(), [generatedStyles, `${ok}/${imported}`].sort());
   assert.deepEqual(checkUiAuthors(root, [desktop]), []);
+});
+
+test("an editor style reference is an author dependency, even without emitting the referenced sheet", (t) => {
+  const { root, write } = sandbox(t);
+  const owner = `${ok}/app/src/editor/SourceEditor.tsx`;
+  const sheet = `${ok}/app/src/cmd-f.css`;
+  const unsafe = `${ok}/app/src/unsafe-reference.css`;
+  write(owner, 'import "../cmd-f.css";');
+  write(sheet, '@reference "./unsafe-reference.css";');
+  write(unsafe, ".local-drawing { color: #abcdef; }\n");
+  write(desktop, `import "../../../../${owner}";`);
+  assert.deepEqual(checkUiAuthors(root, [desktop]), [
+    { file: unsafe, line: 1, column: 18, boundary: "literal-color", alternative: "核心组件具名变体" },
+  ]);
 });
