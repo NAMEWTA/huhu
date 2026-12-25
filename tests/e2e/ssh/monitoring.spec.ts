@@ -425,6 +425,7 @@ test("A11 独立 Web 查看两个主机的桌面采样，采样控制由桌面�
       retention: 15,
     });
     const link = await localWebLink(page);
+    if (!browserBinary) throw new Error("未找到原 Chromium 测试夹具可执行文件");
     browser = await chromium.launch({ executablePath: browserBinary });
     const web = await browser.newPage();
     await web.goto(link);

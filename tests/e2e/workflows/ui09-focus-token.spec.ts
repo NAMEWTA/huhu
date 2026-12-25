@@ -129,7 +129,10 @@ async function verifyPropagation(page: Page, info: TestInfo, host: string) {
         })),
       );
     } finally {
-      await override.evaluate((style) => style.remove());
+      await override.evaluate((style) => {
+        if (!(style instanceof HTMLStyleElement)) throw new Error("实际样式夹具元素身份无效");
+        style.remove();
+      });
     }
     expect(await sample("恢复", "2px")).toEqual(original);
     await submit.press("Enter");

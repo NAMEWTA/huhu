@@ -690,6 +690,7 @@ test("SSH 回环 Web 工作台可核对指纹，已知主机管理写入限桌�
     await openSsh(page);
     const hostId = await fixtureHost(page, "浏览器测试主机", server.port, password);
     const link = await localWebLink(page);
+    if (!browserBinary) throw new Error("未找到原 Chromium 测试夹具可执行文件");
     browser = await chromium.launch({ executablePath: browserBinary, headless: true });
     const web = await browser.newPage();
     await web.goto(link);

@@ -215,6 +215,7 @@ for (const entry of ["桌面", "独立 Web"] as const) {
       let view = page;
       if (entry === "独立 Web") {
         const link = await localWebLink(page);
+        if (!browserBinary) throw new Error("未找到原 Chromium 测试夹具可执行文件");
         browser = await chromium.launch({ executablePath: browserBinary, headless: true });
         view = await browser.newPage();
         await view.goto(link);
@@ -288,6 +289,7 @@ test("独立 Web 工作台可管理 Vault 快捷文本，桌面读取同一版�
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const link = await localWebLink(page);
+    if (!browserBinary) throw new Error("未找到原 Chromium 测试夹具可执行文件");
     browser = await chromium.launch({ executablePath: browserBinary, headless: true });
     const web = await browser.newPage();
     await web.goto(link);

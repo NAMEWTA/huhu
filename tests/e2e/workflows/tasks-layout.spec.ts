@@ -23,7 +23,11 @@ const activeList = (page: Page) =>
   activeView(page).locator('[data-testid="task-list"]:not(.tasks-folder-views > [data-layer="leaving"] *)');
 
 type GraphWorkerAttempt = { url: string; failures: string[]; layouts: string[][] };
-type GraphProbeWindow = Window & { tasksGraphWorkers: GraphWorkerAttempt[] };
+declare global {
+  interface Window {
+    tasksGraphWorkers?: GraphWorkerAttempt[];
+  }
+}
 type GraphAssetProbe = { readGraphAssets(): { requested: string[]; loaded: string[] } };
 
 test("完成前置立即进入接下来，重开前置恢复等待", async () => {
@@ -366,9 +370,8 @@ test("分类轨道与关系图共用依赖", async () => {
       pathToFileURL(renderer + sep).href,
     );
     await page.addInitScript(() => {
-      const probe = window as GraphProbeWindow;
       const attempts: GraphWorkerAttempt[] = [];
-      probe.tasksGraphWorkers = attempts;
+      window.tasksGraphWorkers = attempts;
       const NativeWorker = window.Worker;
       window.Worker = class extends NativeWorker {
         constructor(...args: ConstructorParameters<typeof Worker>) {
@@ -404,7 +407,10 @@ test("分类轨道与关系图共用依赖", async () => {
     });
     // The Electron window already exists. Reload to install the probe before any renderer code executes.
     await page.reload();
-    const readWorkers = () => page.evaluate(() => (window as GraphProbeWindow).tasksGraphWorkers);
+    const readWorkers = () => page.evaluate(() => {
+      if (!window.tasksGraphWorkers) throw new Error("任务图谱 Worker 探针未安装");
+      return window.tasksGraphWorkers;
+    });
     await engineReady(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
     const site = (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId: null, name: "网站改版" }))
@@ -464,7 +470,7 @@ test("分类轨道与关系图共用依赖", async () => {
     expect(order.indexOf(review.id)).toBeLessThan(order.indexOf(publish.id));
 
     // Locate the built assets by their contents so splitting or hashing chunks doesn't weaken the check.
-    const files = readdirSync(renderer, { recursive: true })
+    const files = readdirSync(renderer, { recursive: true, encoding: "utf8" })
       .filter((file) => /\.(css|js)$/.test(file))
       .map((file) => ({
         path: `/${file.replaceAll("\\", "/")}`,
