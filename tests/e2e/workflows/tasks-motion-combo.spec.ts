@@ -1007,6 +1007,13 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
       await expect(card).not.toHaveAttribute("data-adjusting", "");
       await b13WaitIdle(card);
       await capture("B13-web-native-slider-forced-colors-reduced");
+      // Forced colors replaces the range, not the printed day scale. Its five
+      // labels must use the user's actual system ink, not the phase palette.
+      const axis = card.locator("svg.hu-arc-horizon");
+      const hourLabels = axis.locator("text");
+      await expect(hourLabels).toHaveText(["00", "06", "12", "18", "24"]);
+      const systemInk = await axis.evaluate((node) => getComputedStyle(node).color);
+      for (const label of await hourLabels.all()) await expect(label).toHaveCSS("fill", systemInk);
       await web.emulateMedia({ forcedColors: "none", reducedMotion: "reduce" });
       await fillTime(card, "19:03");
       await expectDate(field, b13VisualDate + "T19:03");
