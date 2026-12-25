@@ -109,30 +109,46 @@ async function waitFor(assert: () => void) {
 // The viewer remembers recently read images per Vault, so every test gets its own Vault.
 let vaultSerial = 0;
 let vaultName = "notes-image-0";
+type FixtureEndpoint = NonNullable<ComponentProps<typeof EngineProvider>["endpoint"]>;
+const endpoints = new Map<string, FixtureEndpoint>();
 beforeEach(() => {
   vaultName = "notes-image-" + ++vaultSerial;
+  endpoints.clear();
 });
+function fixtureEndpoint(vault: string): FixtureEndpoint {
+  const stable = endpoints.get(vault);
+  if (stable) return stable;
+  const endpoint: FixtureEndpoint = {
+    baseUrl: "http://notes-image.test",
+    vaultId: vault,
+    host: {
+      kind: "browser",
+      sessionId: "test-session",
+      draftScopeId: "test-draft-scope",
+      generation: "test-generation",
+    },
+  };
+  endpoints.set(vault, endpoint);
+  return endpoint;
+}
+function consumeOnce() {
+  let used = false;
+  return () => {
+    if (used) return false;
+    used = true;
+    return true;
+  };
+}
 
 function view(
   path = "shots/a.png",
   vault = vaultName,
   size = 100,
-  request?: { vaultId: string; path: string; serial: number; origin: HTMLElement | null },
+  request?: NonNullable<ComponentProps<typeof ImageView>["openIntent"]>,
   overlay?: ComponentProps<typeof ImageView>["overlay"],
 ) {
   return (
-    <EngineProvider
-      endpoint={{
-        baseUrl: "http://notes-image.test",
-        vaultId: vault,
-        host: {
-          kind: "browser" as const,
-          sessionId: "test-session",
-          draftScopeId: "test-draft-scope",
-          generation: "test-generation",
-        },
-      }}
-    >
+    <EngineProvider endpoint={fixtureEndpoint(vault)}>
       <MotionProvider preference={reduced ? "reduced" : "full"}>
         <ImageView
           key={vault + path}
@@ -515,7 +531,7 @@ it("B10 remembers exactly one real open intent and does not reopen on metadata r
   document.body.append(origin);
   try {
     origin.focus();
-    const first = { vaultId: vaultName, path: "shots/a.png", serial: 1, origin };
+    const first = { vaultId: vaultName, path: "shots/a.png", serial: 1, origin, consume: consumeOnce() };
     await show(view("shots/a.png", vaultName, 100, first));
     await waitFor(() => expect(detailPane().open).toBe(true));
     await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
@@ -527,7 +543,7 @@ it("B10 remembers exactly one real open intent and does not reopen on metadata r
     await show(view("shots/a.png", vaultName, 101, first));
     expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0);
     expect(readsOf()).toHaveLength(before);
-    await show(view("shots/a.png", vaultName, 101, { ...first, serial: 2 }));
+    await show(view("shots/a.png", vaultName, 101, { ...first, serial: 2, consume: consumeOnce() }));
     await waitFor(() => expect(detailPane().open).toBe(true));
     expect(document.querySelectorAll("dialog[open]")).toHaveLength(1);
     await waitFor(() => expect(readsOf().length).toBe(before + 1));
@@ -625,4 +641,24 @@ it("B10 native explicit close seals a pending read before normal dismissal and t
   } finally {
     source.remove();
   }
+});
+
+it("B10 even a real EngineSession remount cannot reopen a consumed file intent; the next actual intent can", async () => {
+  handlers["vault.readBinary"] = () => ok({ base64: "TEST" });
+  handlers["vault.list"] = () => ok({ entries: [entry("a.png")] });
+  const first = { vaultId: vaultName, path: "shots/a.png", serial: 1, origin: null, consume: consumeOnce() };
+  await show(view("shots/a.png", vaultName, 100, first));
+  await waitFor(() => expect(detailPane().open).toBe(true));
+  await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
+  await waitFor(() => expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0));
+  await waitFor(() => expect(tile("a.png").querySelector("img")).not.toBeNull());
+  const before = readsOf().length;
+  // Actually replace EngineClient/EngineSession on the same Vault, unlike ordinary metadata refresh.
+  endpoints.delete(vaultName);
+  await show(view("shots/a.png", vaultName, 101, first));
+  expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0);
+  expect(readsOf()).toHaveLength(before);
+  await show(view("shots/a.png", vaultName, 101, { ...first, serial: 2, consume: consumeOnce() }));
+  await waitFor(() => expect(detailPane().open).toBe(true));
+  await waitFor(() => expect(readsOf()).toHaveLength(before + 1));
 });

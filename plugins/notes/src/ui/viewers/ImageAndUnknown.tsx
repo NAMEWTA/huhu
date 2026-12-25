@@ -76,7 +76,7 @@ export interface ImageOpenIntent {
   serial: number;
   origin: HTMLElement | null;
   presentation?: "detail" | "catalog";
-  consume?: () => boolean;
+  consume: () => boolean;
 }
 
 const NARROW_IMAGE_QUERY = "(max-width: 680px)";
@@ -180,7 +180,7 @@ export function ImageView({
       (!earlier || earlier.vaultId !== vaultId || earlier.path !== path || earlier.serial !== openIntent.serial)
     ) {
       seenIntent.current = { vaultId, path, serial: openIntent.serial };
-      if (openIntent.consume && !openIntent.consume()) return;
+      if (!openIntent.consume()) return;
       origin.current = openIntent.origin;
       preferCatalog.current = false;
       setFocusTile(undefined);
