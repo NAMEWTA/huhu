@@ -1,5 +1,5 @@
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { FileIcon } from "@huhu/ui";
+import { Button, FileIcon } from "@huhu/ui";
 import { MermaidBlock } from "@huhu/editor";
 import type { ProtectedKind, VaultListOutput } from "@huhu/contracts";
 import { useWorkbenchTimeZone, useEngine } from "@huhu/workbench";
@@ -107,23 +107,33 @@ export function FileViewer({
 }
 
 /** 资源索引可能落后于磁盘。打开已知的非 Markdown 路径时，从真实父目录读取元信息。 */
-export function UnindexedFileViewer({ path, ownsCommands, onOpenFile, inspector, openIntent }: ViewerProps) {
-  const { zone } = useWorkbenchTimeZone();
+export function UnindexedFileViewer(props: ViewerProps) {
   const engine = useEngine();
-  const metadataKey = `${engine.vaultId}\u0000${path}`;
-  const [result, setMetadata] = useState<
-    | {
-        key: string;
-        metadata: {
-          size: number;
-          mtimeMs: number;
-          protection: ProtectedKind | undefined;
-          unavailable: string | undefined;
-        } | null;
-      }
-    | undefined
-  >(undefined);
-  const metadata = result?.key === metadataKey ? result.metadata : undefined;
+  // A return to the same path is a new lookup, not permission to reuse the
+  // metadata from an earlier mount or Engine connection.
+  return <UnindexedFileLookup key={`${engine.connectionGeneration}\u0000${props.path}`} {...props} engine={engine} />;
+}
+type UnindexedMetadata = {
+  size: number;
+  mtimeMs: number;
+  protection: ProtectedKind | undefined;
+  unavailable: string | undefined;
+};
+type UnindexedLookup =
+  | { attempt: number; kind: "found"; metadata: UnindexedMetadata }
+  | { attempt: number; kind: "missing" | "failed" };
+function UnindexedFileLookup({
+  path,
+  ownsCommands,
+  onOpenFile,
+  inspector,
+  openIntent,
+  engine,
+}: ViewerProps & { engine: ReturnType<typeof useEngine> }) {
+  const { zone } = useWorkbenchTimeZone();
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<UnindexedLookup>();
+  const current = result?.attempt === attempt ? result : undefined;
   useEffect(() => {
     let live = true;
     const dir = path.slice(0, Math.max(path.lastIndexOf("/"), 0));
@@ -139,8 +149,9 @@ export function UnindexedFileViewer({ path, ownsCommands, onOpenFile, inspector,
               : entry.kind === "symlink"
                 ? "链接目标不在 Vault 内或已失效"
                 : undefined;
-            setMetadata({
-              key: metadataKey,
+            setResult({
+              attempt,
+              kind: "found",
               metadata: {
                 size: entry.size ?? 0,
                 mtimeMs: entry.mtimeMs ?? 0,
@@ -153,18 +164,27 @@ export function UnindexedFileViewer({ path, ownsCommands, onOpenFile, inspector,
         }
         cursor = listing.nextCursor;
       } while (live && cursor);
-      if (live) setMetadata({ key: metadataKey, metadata: null });
+      if (live) setResult({ attempt, kind: "missing" });
     };
     void read().catch(() => {
-      if (live) setMetadata({ key: metadataKey, metadata: null });
+      if (live) setResult({ attempt, kind: "failed" });
     });
     return () => {
       live = false;
     };
-  }, [engine, path, metadataKey]);
+  }, [engine, path, attempt]);
 
-  if (!metadata)
-    return <p role={metadata === null ? "alert" : "status"}>{metadata === null ? v.missing : v.reading}</p>;
+  if (!current) return <p role="status">{v.reading}</p>;
+  if (current.kind !== "found")
+    return (
+      <section className="hu-empty-state notes-unknown-file" data-testid="file-lookup-error">
+        <p className="hu-field-error" role="alert">
+          {current.kind === "missing" ? v.missing : v.cannotOpen}
+        </p>
+        <Button onClick={() => setAttempt((value) => value + 1)}>{v.retryImage}</Button>
+      </section>
+    );
+  const { metadata } = current;
   if (metadata.protection || metadata.unavailable) {
     return (
       <section className="notes-document-area" data-testid="file-card" data-viewer="protected">
