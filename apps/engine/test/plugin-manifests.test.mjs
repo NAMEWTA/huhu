@@ -1,4 +1,5 @@
 import { beforeAll, expect, test } from "vitest";
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import {
@@ -7,6 +8,8 @@ import {
   readDeclarations,
 } from "../../../scripts/check-plugin-manifests.mjs";
 
+/** @typedef {Awaited<ReturnType<typeof readDeclarations>>} DeclarationSnapshot */
+/** @type {DeclarationSnapshot} */
 let declarations;
 beforeAll(async () => {
   let stage = "start";
@@ -15,7 +18,10 @@ beforeAll(async () => {
       stage = next;
     });
   } catch (error) {
-    const code = error?.code;
+    const code =
+      error !== null && (typeof error === "object" || typeof error === "function") && "code" in error
+        ? error.code
+        : undefined;
     const message = error instanceof Error ? error.message : "";
     const nativeCode = new Set([
       "ERR_MODULE_NOT_FOUND",
@@ -26,7 +32,7 @@ beforeAll(async () => {
       "ENOENT",
       "ERR_UNKNOWN_FILE_EXTENSION",
     ]);
-    const kind = nativeCode.has(code)
+    const kind = typeof code === "string" && nativeCode.has(code)
       ? code
       : /Cannot find module|Failed to load url|Failed to resolve import/i.test(message)
         ? "MODULE_RESOLUTION"
@@ -40,7 +46,35 @@ beforeAll(async () => {
   }
 }, 90_000);
 
+/**
+ * @template T
+ * @param {T} value
+ * @returns {NonNullable<T>}
+ */
+function required(value) {
+  assert.ok(value !== undefined && value !== null, "Expected original plugin manifest fixture value");
+  return value;
+}
+
+/**
+ * @param {DeclarationSnapshot} snapshot
+ * @param {keyof DeclarationSnapshot["manifests"]} id
+ */
+function manifest(snapshot, id) {
+  return required(snapshot.manifests[id]);
+}
+
+/**
+ * @param {DeclarationSnapshot} snapshot
+ * @param {keyof DeclarationSnapshot["manifests"]} id
+ */
+function contributions(snapshot, id) {
+  return required(manifest(snapshot, id).contributes);
+}
+
+/** @param {DeclarationSnapshot} snapshot */
 function run(snapshot) {
+  /** @type {string[]} */
   const issues = [];
   const status = checkPluginManifests(snapshot, (issue) => issues.push(issue));
   return { status, issues };
@@ -54,10 +88,10 @@ test("the real desktop, engine, UI and CSS registrations agree with all ten buil
   expect(require.cache[nativeDictionary]?.exports).toBeTypeOf("function");
   expect(declarations.engine).toHaveLength(10);
   expect(run(declarations)).toEqual({ status: 0, issues: [] });
-  expect(declarations.manifests.safe.contributes.commands).toEqual(["safe.lock"]);
-  expect(declarations.manifests.notes.contributes.commands).not.toContain("notes.openDaily");
-  expect(declarations.manifests.notes.contributes.capabilities).toContain("notes.openDaily");
-  expect(declarations.manifests.tasks.contributes.capabilities).toContain("tasks.receipts.consume");
+  expect(contributions(declarations, "safe").commands).toEqual(["safe.lock"]);
+  expect(contributions(declarations, "notes").commands).not.toContain("notes.openDaily");
+  expect(contributions(declarations, "notes").capabilities).toContain("notes.openDaily");
+  expect(contributions(declarations, "tasks").capabilities).toContain("tasks.receipts.consume");
   const capabilities = declarations.engine.flatMap((entry) => entry.capabilities);
   for (const id of ["tasks.receipts.consume", "ssh.hosts.import.preview", "ssh.hosts.import.confirm"]) {
     expect(
@@ -65,8 +99,8 @@ test("the real desktop, engine, UI and CSS registrations agree with all ten buil
       id,
     ).toHaveLength(1);
   }
-  expect(declarations.manifests.homecli.contributes.capabilities).toContain("homecli.runs.dispatch");
-  expect(declarations.manifests.versioning.contributes.capabilities).toEqual(
+  expect(contributions(declarations, "homecli").capabilities).toContain("homecli.runs.dispatch");
+  expect(contributions(declarations, "versioning").capabilities).toEqual(
     expect.arrayContaining([
       "git.history",
       "history.timelinePage",
@@ -83,40 +117,44 @@ test("the real desktop, engine, UI and CSS registrations agree with all ten buil
     ).toHaveLength(1);
 });
 
-test.each([
+/** @type {[string, (snapshot: DeclarationSnapshot) => unknown][]} */
+const ordinaryManifestCases = [
   [
     "versioning.capabilities: missing git.history",
     (d) => {
-      const c = d.manifests.versioning.contributes;
-      c.capabilities = c.capabilities.filter((id) => id !== "git.history");
+      const c = contributions(d, "versioning");
+      c.capabilities = required(c.capabilities).filter((id) => id !== "git.history");
     },
   ],
-  ["notes.capabilities: extra notes.unknown", (d) => d.manifests.notes.contributes.capabilities.push("notes.unknown")],
-  ["safe.commands: missing safe.lock", (d) => d.manifests.safe.contributes.commands.pop()],
-  ["tasks.modules: missing tasks", (d) => d.manifests.tasks.contributes.modules.pop()],
-  ["homecli.settingsPages: missing homecli", (d) => d.manifests.homecli.contributes.settingsPages.pop()],
-  ["ssh.homeWidgets: missing hosts", (d) => d.manifests.ssh.contributes.homeWidgets.pop()],
-  ["tasks.dependsOn: unknown plugin nonexistent", (d) => d.manifests.tasks.dependsOn.push("nonexistent")],
-  ["tasks.dependsOn: self dependency", (d) => d.manifests.tasks.dependsOn.push("tasks")],
-  ["tasks.dependsOn: extra safe", (d) => d.manifests.tasks.dependsOn.push("safe")],
+  [
+    "notes.capabilities: extra notes.unknown",
+    (d) => required(contributions(d, "notes").capabilities).push("notes.unknown"),
+  ],
+  ["safe.commands: missing safe.lock", (d) => required(contributions(d, "safe").commands).pop()],
+  ["tasks.modules: missing tasks", (d) => required(contributions(d, "tasks").modules).pop()],
+  ["homecli.settingsPages: missing homecli", (d) => required(contributions(d, "homecli").settingsPages).pop()],
+  ["ssh.homeWidgets: missing hosts", (d) => required(contributions(d, "ssh").homeWidgets).pop()],
+  ["tasks.dependsOn: unknown plugin nonexistent", (d) => required(manifest(d, "tasks").dependsOn).push("nonexistent")],
+  ["tasks.dependsOn: self dependency", (d) => required(manifest(d, "tasks").dependsOn).push("tasks")],
+  ["tasks.dependsOn: extra safe", (d) => required(manifest(d, "tasks").dependsOn).push("safe")],
   [
     "dependsOn: cycle tasks -> homecli -> tasks",
     (d) => {
-      d.manifests.tasks.dependsOn.push("homecli");
-      d.manifests.homecli.dependsOn.push("tasks");
+      required(manifest(d, "tasks").dependsOn).push("homecli");
+      required(manifest(d, "homecli").dependsOn).push("tasks");
     },
   ],
-  ["ledger.optionalDeps: missing notes", (d) => d.manifests.ledger.optionalDeps.pop()],
+  ["ledger.optionalDeps: missing notes", (d) => required(manifest(d, "ledger").optionalDeps).pop()],
   [
     "mcp.defaultEnabled: expected true",
     (d) => {
-      d.manifests.mcp.defaultEnabled = false;
+      manifest(d, "mcp").defaultEnabled = false;
     },
   ],
   [
     "mail.activation: expected vault-open",
     (d) => {
-      d.manifests.mail.activation = "on-demand";
+      manifest(d, "mail").activation = "on-demand";
     },
   ],
   [
@@ -137,7 +175,8 @@ test.each([
       d.prefixes = d.prefixes.filter((name) => name !== "mcp-");
     },
   ],
-])("the offline checker exits nonzero for %s", (message, mutate) => {
+];
+test.each(ordinaryManifestCases)("the offline checker exits nonzero for %s", (message, mutate) => {
   const snapshot = structuredClone(declarations);
   mutate(snapshot);
   const { status, issues } = run(snapshot);
@@ -169,14 +208,14 @@ test.each([
     expect(registrations).toHaveLength(7);
     expect(registrations).toContainEqual({ plugin: "homecli", id: target });
     const snapshot = structuredClone(declarations);
-    const backend = snapshot.engine.find(({ id }) => id === "homecli");
+    const backend = required(snapshot.engine.find(({ id }) => id === "homecli"));
     backend.capabilities = [
       ...backend.capabilities.filter(({ id }) => !registrations.some((entry) => entry.id === id)),
       ...registrations,
     ];
     expect(run(snapshot)).toEqual({ status: 0, issues: [] });
-    const listing = snapshot.manifests.homecli.contributes;
-    listing.capabilities = listing.capabilities.filter((name) => name !== target);
+    const listing = contributions(snapshot, "homecli");
+    listing.capabilities = required(listing.capabilities).filter((name) => name !== target);
     expect(run(snapshot)).toEqual({ status: 1, issues: [`homecli.capabilities: missing ${target}`] });
   },
 );
@@ -220,6 +259,7 @@ test.each([
 });
 
 const fixtureFile = "plugins/homecli/src/engine/fixture.ts";
+/** @param {...string} lines */
 function extractFixture(...lines) {
   return extractDirectCapabilities("homecli", new Map([[fixtureFile, lines.join("\n")]]));
 }
@@ -325,6 +365,7 @@ test("follows the identity of a definition returned by the kernel helper", () =>
 });
 
 const literalFactory = 'function makeCaps(): [{ name: string }] { return [{ name: "homecli.original" }]; }';
+/** @param {string} statement */
 const tupleFactory = (statement) =>
   `function makeCaps() { const defs = [{ name: "homecli.original" }]; ${statement} return defs; }`;
 const destructure = "const [cap] = makeCaps();";
