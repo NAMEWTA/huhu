@@ -1,4 +1,4 @@
-import type { PlanDetailSchema } from "@huhu/contracts";
+import type { PlanDetailSchema, PluginStatus } from "@huhu/contracts";
 import type { z } from "zod";
 import { createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
@@ -1775,8 +1775,58 @@ test("L10 财务笔记可关联、打开和修复，Notes 停用时仍可记账�
     await recordNote.getByRole("radio", { name: /财务采购说明/ }).check();
     await recordNote.getByRole("button", { name: "保存修复" }).click();
     await expect(brokenRow.getByRole("button", { name: `打开 ${note.path}`, exact: true })).toBeVisible();
-    await call(desktop, "plugins.setEnabled", { id: "notes", enabled: false });
-    await expect(recordNote.getByText(/Notes 已停用/)).toBeVisible();
+    const disableNotes = await call<PluginStatus>(desktop, "plugins.setEnabled", { id: "notes", enabled: false });
+    try {
+      expect(disableNotes).toMatchObject({ id: "notes", desiredEnabled: false, runtimeState: "inactive" });
+      await expect(recordNote.getByText(/Notes 已停用/)).toBeVisible();
+    } catch (failure) {
+      // The invited Web renderer and its current directory owner use the same
+      // ordinary fixture. Read their real state once, only after failure.
+      const stateOf = (candidate: PluginStatus | undefined) => {
+        if (!candidate) return "missing";
+        if (candidate.runtimeState === "failed") return "failed";
+        if (candidate.runtimeState === "inactive") return candidate.desiredEnabled ? "inactive-on" : "inactive-off";
+        return candidate.runtimeState === "active" && candidate.desiredEnabled ? "active-on" : "other";
+      };
+      const ui = await recordNote
+        .evaluate(
+          (dialog) => {
+            const status = Array.from(
+              dialog.querySelectorAll('[role="status"]'),
+              (node) => node.textContent ?? "",
+            ).join(" ");
+            if (status.includes("Notes 已停用")) return "disabled";
+            if (status.includes("Notes 当前不可用")) return "unavailable";
+            if (status.includes("目录暂不可用")) return "directory";
+            if (status.includes("正在读取财务笔记")) return "loading";
+            return "no-status";
+          },
+          undefined,
+          { timeout: 500 },
+        )
+        .catch(() => "unavailable-dialog");
+      const [webPlugin, ownerRow] = await Promise.all([
+        call<PluginStatus[]>(page, "plugins.list", {}, undefined, 1500)
+          .then((rows) => stateOf(rows.find(({ id }) => id === "notes")))
+          .catch(() => "unknown"),
+        call<{ rows: { id: string; status: string }[] }>(
+          page,
+          "ledger.references.list",
+          { bookId, owner },
+          undefined,
+          1500,
+        )
+          .then(({ rows }) => {
+            const status = rows.find(({ id }) => id === broken.id)?.status;
+            return status === "available" || status === "missing" || status === "notes-disabled" ? status : "unknown";
+          })
+          .catch(() => "unknown"),
+      ]);
+      throw new Error(
+        "A22_LEDGER_NOTES_DISABLE_DIAGNOSTIC " + [stateOf(disableNotes), webPlugin, ownerRow, ui].join(" "),
+        { cause: failure },
+      );
+    }
     await expect(recordNote.getByRole("button", { name: "关联已有资源" })).toBeDisabled();
     await brokenRow.getByRole("button", { name: `移除关联 ${note.path}`, exact: true }).click();
     await expect(brokenRow).toHaveCount(0);
