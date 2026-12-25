@@ -5,7 +5,13 @@ import { z } from "zod";
 import { isPublicMailFolder } from "../shared/mail-folder-visibility.js";
 import type { MailAccount } from "./accounts.js";
 import { mailSourceStamp, readMailProjection, saveMailProjection } from "./mail-projection.js";
-import { compareMailCopies, mailCopyIdentity, mailFolderRank, receivedMailDate, type MailCopyOrder } from "./mail-copies.js";
+import {
+  compareMailCopies,
+  mailCopyIdentity,
+  mailFolderRank,
+  receivedMailDate,
+  type MailCopyOrder,
+} from "./mail-copies.js";
 import { cachedPublicMail, publicMail } from "./public-mail.js";
 import type { PortableMessageLocation } from "./read-overrides.js";
 import type { sourceMessage } from "../shared/reply-context.js";

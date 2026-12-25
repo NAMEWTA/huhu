@@ -10,7 +10,12 @@ import { MailAccountError } from "./discovery.js";
 import type { MailDrafts } from "./drafts.js";
 import { GmailHistoryError, type gmailFallback, type GmailPage } from "./gmail-history.js";
 import { GraphMailError, type GraphPage } from "./graph-mail.js";
-import { clearMailSearchProjections, mailSourceStamp, removeMailProjections, saveMailProjection } from "./mail-projection.js";
+import {
+  clearMailSearchProjections,
+  mailSourceStamp,
+  removeMailProjections,
+  saveMailProjection,
+} from "./mail-projection.js";
 import { rootHeaders } from "./prepare-reply.js";
 import { publicMailEnvelope, publicMailHeaders, readPublicMail } from "./public-mail.js";
 import { preserveReadOverrides, readOverridePath, readOverrides } from "./read-overrides.js";

@@ -61,8 +61,10 @@ export function createOwnedRestartLifecycle<T>(
 
 /** A missing or contradictory terminal result never proves exit. */
 export function hasOwnedTerminalExit(code: unknown, signal: unknown): boolean {
-  return (Number.isSafeInteger(code) && signal === null) ||
-    (code === null && typeof signal === "string" && Object.hasOwn(osConstants.signals, signal));
+  return (
+    (Number.isSafeInteger(code) && signal === null) ||
+    (code === null && typeof signal === "string" && Object.hasOwn(osConstants.signals, signal))
+  );
 }
 
 /** A real, already returned child handle is the authority. Never enumerate,
@@ -93,8 +95,7 @@ export async function waitForOwnedChildExit(child: import("node:child_process").
 // service, even if an expected-looking runtime path exists. Absence only
 // means no such owned-directory evidence was found, not a global process scan.
 export function assertNoUnverifiedCoreDirectory(vault: string, machine: string): void {
-  if (!/^[a-z0-9]{4,}$/u.test(machine))
-    throw new Error("本次夹具 Core 机器身份未核验");
+  if (!/^[a-z0-9]{4,}$/u.test(machine)) throw new Error("本次夹具 Core 机器身份未核验");
   let directory = vault;
   for (const part of [".huhu", "runtime", machine, "herdr"]) {
     directory = path.join(directory, part);

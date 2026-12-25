@@ -20,7 +20,10 @@ type MutationPorts = {
   once: MailIntents;
   epochSignal: () => AbortSignal;
   authorize: (caller: string, name: string) => void;
-  configured: (input: Mailbox, publicOnly?: boolean) => ReturnType<ReturnType<typeof openMailAccounts>["readDefinition"]>;
+  configured: (
+    input: Mailbox,
+    publicOnly?: boolean,
+  ) => ReturnType<ReturnType<typeof openMailAccounts>["readDefinition"]>;
   requireMailboxRevision: (input: Mailbox, expectedRevision: string | undefined) => void;
   serialize: <T>(input: Mailbox, run: () => Promise<T>) => Promise<T>;
   write: (
