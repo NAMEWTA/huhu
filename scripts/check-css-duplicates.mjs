@@ -24,7 +24,8 @@ const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "--"
       f !== "packages/editor/src/ok/ok-globals.css",
   );
 const found = {};
-// Preserve a single duplicate namespace for all synchronously imported shell owners: moving identical rules to separate files must never silence this check.
+// Preserve a single duplicate namespace for synchronously imported shell and Tasks owners.
+// Moving identical rules to separate files must never silence this check.
 const shellEntry = "packages/workbench/src/shell/shell.css";
 function localSheetFamily(entry, result = new Set()) {
   if (result.has(entry)) return result;
@@ -37,8 +38,11 @@ function localSheetFamily(entry, result = new Set()) {
 }
 const shellFamily = localSheetFamily(shellEntry);
 const uiFamily = localSheetFamily("packages/ui/src/styles/index.css");
+const tasksEntry = "plugins/tasks/src/ui/tasks.css";
+const tasksFamily = localSheetFamily(tasksEntry);
 const componentGroup = "packages/ui/src/styles/components/";
-const groupOf = (f) => (f.startsWith(componentGroup) ? componentGroup + "*" : shellFamily.has(f) ? shellEntry : f);
+const groupOf = (f) =>
+  f.startsWith(componentGroup) ? componentGroup + "*" : shellFamily.has(f) ? shellEntry : tasksFamily.has(f) ? tasksEntry : f;
 const counts = new Map();
 for (const f of files) {
   const root = postcss.parse(fs.readFileSync(f, "utf8"));
