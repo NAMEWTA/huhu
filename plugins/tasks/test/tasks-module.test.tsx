@@ -68,6 +68,7 @@ const fixture = vi.hoisted(() => ({
   planRequest: 0,
   targets: {} as Record<string, unknown>,
   refetch: vi.fn(),
+  summaryRequests: vi.fn(),
   width: 1280,
 }));
 
@@ -105,6 +106,7 @@ vi.mock("../../../packages/workbench/src/settings/WorkbenchTimeZone.js", () => (
 }));
 vi.mock("@huhu/workbench", async () => ({
   useEngineEvents: () => {},
+  useEngineEventStreamState: () => "connected",
   useReferenceIndex: referenceIndex,
   ...(await import("../../../packages/workbench/src/state/browser-drafts.js")),
   ...(await import("../../../packages/workbench/src/state/flushers.js")),
@@ -132,6 +134,10 @@ vi.mock("@huhu/workbench", async () => ({
   createRequestId: () => "intent-" + ++fixture.request,
   randomUuidV4: (await import("../../../packages/workbench/src/engine-client/client.js")).randomUuidV4,
   useCapability: (capability: string, input?: { id?: string }, options?: { enabled?: boolean }) => ({
+    observedRequest:
+      capability === "tasks.dispatch.summaries" && options?.enabled !== false
+        ? fixture.summaryRequests(input)
+        : undefined,
     data:
       capability === "automations.plans.list"
         ? {
@@ -364,6 +370,7 @@ beforeEach(() => {
   fixture.engine.vaultId = "vault";
   fixture.engine.connectionGeneration = 1;
   fixture.targets = {};
+  fixture.summaryRequests.mockClear();
   fixture.flush.mockReset().mockResolvedValue(undefined);
   fixture.engine.endpoint = {
     baseUrl: location.origin,
@@ -398,6 +405,40 @@ test("首次读取时区失败只显示读取状态与重试，不渲染工作�
   render();
   expect(get("zone-status")).not.toBeNull();
   expect(get("task-workspace")).toBeNull();
+});
+
+test("Agent 详情、列表和运行面板只订阅同一批输入摘要，外部命中按实际版本加入", async () => {
+  const key = (task: TaskDto) => ({ taskId: task.id, inputRevision: task.inputRevision, inputHash: task.inputHash });
+  const a = makeTask("agent-sum-a", { type: "agent", inputHash: "0123456789abcdef" });
+  const b = makeTask("agent-sum-b", { type: "agent", inputHash: "fedcba9876543210" });
+  const c = makeTask("agent-sum-c", { type: "agent", inputRevision: 4, inputHash: "123456789abcdef0" });
+  fixture.tasks = [a, makeTask("ordinary-human"), b];
+  fixture.taskById = c;
+  fixture.targets["tasks.dispatch.summaries"] = [a, b, c].map((task) => ({
+    ...key(task),
+    state: "unsubmitted",
+    occupied: false,
+    occupiedByOtherInput: false,
+  }));
+  let live = { inputs: [key(a), key(b)] };
+  render();
+  await act(async () => requestOpenTask(a.id));
+  expect(get("task-detail").dataset["detailTaskId"]).toBe(a.id);
+  expect(fixture.summaryRequests.mock.calls.length).toBeGreaterThan(0);
+  expect(fixture.summaryRequests.mock.calls.every(([input]) => JSON.stringify(input) === JSON.stringify(live))).toBe(
+    true,
+  );
+  fixture.summaryRequests.mockClear();
+  live = { inputs: [key(a), key(b), key(c)] };
+  await act(async () => requestOpenTask(c.id));
+  expect(get("task-detail").dataset["detailTaskId"]).toBe(c.id);
+  expect(fixture.summaryRequests).toHaveBeenCalledWith(live);
+  expect(
+    fixture.summaryRequests.mock.calls.every(([input]) => {
+      const n = (input as { inputs: unknown[] }).inputs.length;
+      return n === 2 || n === 3;
+    }),
+  ).toBe(true);
 });
 
 test("按命中身份打开任务：首次时区读取期间收到请求，列表尚未包含任务时也能显示详情", async () => {

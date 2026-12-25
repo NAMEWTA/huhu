@@ -1,5 +1,5 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
-import { type TaskDispatchSummary, type TaskDto, type TaskFolderTree } from "@huhu/contracts";
+import { type TaskDto, type TaskFolderTree } from "@huhu/contracts";
 import {
   Banner,
   Button,
@@ -60,6 +60,7 @@ import { longDate } from "./format.js";
 import { t } from "./i18n.js";
 import { folderBadgeLabels } from "./TaskBadges.js";
 import { TaskDetail } from "./TaskDetail.js";
+import { summaryKey, useTaskSummaryBatch } from "./task-summary-query.js";
 import { TaskEditor, type EditorDraft } from "./TaskEditor.js";
 import { TaskFilterDialog } from "./TaskFilterDialog.js";
 import { TaskFolderEditor, type FolderEdit } from "./TaskFolderEditor.js";
@@ -192,9 +193,6 @@ export function TasksModule(props: TasksModuleProps) {
     </TaskReferenceScope>
   );
 }
-
-const summaryKey = (task: Pick<TaskDto, "id" | "inputRevision" | "inputHash">) =>
-  `${task.id}:${task.inputRevision}:${task.inputHash}`;
 
 function TasksWorkbench({
   onNavigate,
@@ -391,29 +389,11 @@ function TasksWorkbench({
     [changes, completions, rowView],
   );
 
-  // 派发摘要：批量读一次，不让每行单独取历史
-  const agentInputs = useMemo(
-    () =>
-      tasks
-        .filter((task) => task.type === "agent")
-        .map(({ id, inputRevision, inputHash }) => ({ taskId: id, inputRevision, inputHash })),
-    [tasks],
-  );
-  const summaryQuery = useCapability<TaskDispatchSummary[]>(
-    "tasks.dispatch.summaries",
-    { inputs: agentInputs },
-    { enabled: agentInputs.length > 0 },
-  );
-  const summaries = useMemo(
-    () =>
-      new Map(
-        (summaryQuery.data ?? []).map((summary) => [
-          `${summary.taskId}:${summary.inputRevision}:${summary.inputHash}`,
-          summary,
-        ]),
-      ),
-    [summaryQuery.data],
-  );
+  const {
+    summaries,
+    loading: summaryLoading,
+    error: summaryError,
+  } = useTaskSummaryBatch(tasks, requestedId && !requested.error ? requested.data : undefined);
   const folderPage = page === "folder" && !searching;
   const graphTasks = folderView === "graph" ? tasks : listTasks;
   const index = useMemo(() => (folderPage ? indexDependencies(graphTasks) : null), [folderPage, graphTasks]);
@@ -1476,6 +1456,11 @@ function TasksWorkbench({
                   key={`detail:${engine.vaultId}:${selected.id}`}
                   id={detailId}
                   task={selected}
+                  dispatchSummary={{
+                    value: summaries.get(summaryKey(selected)),
+                    loading: summaryLoading,
+                    error: summaryError,
+                  }}
                   tasks={tasks}
                   today={today}
                   writable={writable && canOrganize(selected)}

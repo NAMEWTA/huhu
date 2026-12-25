@@ -1,7 +1,8 @@
+import { matchesTaskRecovery, type DispatchSummaryView } from "./task-summary-query.js";
 import { useExecutionTargets } from "./execution-targets.js";
 import { flushTaskDetail } from "./detail-draft.js";
 import { Button, ContentButton } from "@huhu/ui/controls";
-import { isTaskAvailable, type TaskDispatchSummary, type TaskDto } from "@huhu/contracts";
+import { isTaskAvailable, type TaskDto } from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { DialogPresence, Badge, Dialog, Field } from "@huhu/ui";
 import {
@@ -12,6 +13,7 @@ import {
   requestOpenMailDelivery,
   useCapability,
   useEngine,
+  useEngineEventStreamState,
   useQueryClient,
   type ModuleProps,
   type TaskDestination,
@@ -76,6 +78,7 @@ const stopStates: Record<StopReceipt["status"], string> = {
 };
 
 export function TaskDispatchPanel({
+  dispatchSummary,
   task,
   zone,
   runs,
@@ -85,6 +88,7 @@ export function TaskDispatchPanel({
   onNavigate,
   destination,
 }: {
+  dispatchSummary: DispatchSummaryView;
   destination?: TaskDestination | undefined;
   task: TaskDto;
   zone: string | undefined;
@@ -102,10 +106,9 @@ export function TaskDispatchPanel({
     { category: "all" },
     { enabled: false },
   );
-  const { data: summaries, error: summaryError } = useCapability<TaskDispatchSummary[]>("tasks.dispatch.summaries", {
-    inputs: [{ taskId: task.id, inputRevision: task.inputRevision, inputHash: task.inputHash }],
-  });
-  const summary = summaries?.[0];
+  const { value: summary, error: summaryError } = dispatchSummary;
+  const stream = useEngineEventStreamState();
+  const { id: taskId, inputRevision, inputHash } = task;
   const [opened, setOpened] = useState<string | null>(null);
   const runList = useRef<HTMLElement>(null);
   const destinationUsed = useRef<TaskDestination>(null);
@@ -181,18 +184,16 @@ export function TaskDispatchPanel({
   else if (ready) eligibility = "可派发";
 
   useEffect(() => {
-    if (!busyTask) return;
+    if (!busyTask || stream === "connected") return;
+    const identity = { id: taskId, inputRevision, inputHash };
     const timer = setInterval(() => {
       void qc.invalidateQueries({
-        predicate: ({ queryKey: [vault, capability] }) =>
-          vault === engine.vaultId &&
-          ["tasks.dispatch.summaries", "tasks.dispatch.list", "tasks.questions.list", "tasks.runs"].includes(
-            String(capability),
-          ),
+        type: "active",
+        predicate: ({ queryKey }) => matchesTaskRecovery(queryKey, engine.vaultId, identity),
       });
     }, 1_500);
     return () => clearInterval(timer);
-  }, [busyTask, engine.vaultId, qc]);
+  }, [busyTask, stream, taskId, inputRevision, inputHash, engine.vaultId, qc]);
 
   const refresh = () =>
     qc.invalidateQueries({
