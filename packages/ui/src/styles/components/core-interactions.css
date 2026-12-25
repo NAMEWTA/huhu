@@ -1,0 +1,201 @@
+.hu-app code,
+.hu-app .mono {
+  font-variant-numeric: tabular-nums;
+}
+.hu-app .hu-rail-bottom {
+  overflow-y: auto;
+  min-height: 0;
+}
+.hu-app .hu-rail-scroll {
+  flex-shrink: 1;
+}
+.hu-app .hu-page-actions {
+  flex-wrap: wrap;
+}
+[data-stagger-enter] > :nth-child(-n + 5) {
+  animation: huhu-content-in var(--motion-soft-enter) var(--ease-out) both;
+}
+[data-stagger-enter] > :nth-child(2) {
+  animation-delay: var(--motion-stagger-delay);
+}
+[data-stagger-enter] > :nth-child(3) {
+  animation-delay: calc(2 * var(--motion-stagger-delay));
+}
+[data-stagger-enter] > :nth-child(4) {
+  animation-delay: calc(3 * var(--motion-stagger-delay));
+}
+[data-stagger-enter] > :nth-child(5) {
+  animation-delay: calc(4 * var(--motion-stagger-delay));
+}
+.hu-tooltip {
+  z-index: 1600;
+  max-width: min(280px, calc(100vw - 24px));
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--bg);
+  font: 500 var(--fs-list) / 1.45 var(--font-ui);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--shadow-ink) 7%, transparent);
+  pointer-events: none;
+  transform-origin: var(--radix-tooltip-content-transform-origin);
+}
+.hu-tooltip[data-state="delayed-open"] {
+  animation: huhu-hint-in var(--motion-opacity-fast) var(--ease-out);
+}
+.hu-tooltip[data-state="instant-open"] {
+  animation: none;
+}
+.hu-tooltip[data-state="closed"]:not([data-dismiss="instant"]) {
+  animation: huhu-hint-out var(--motion-soft-exit) var(--ease-exit);
+}
+:where(button, input, textarea, select, .hu-card) {
+  transition:
+    background-color var(--motion-opacity-fast) var(--ease-out),
+    border-color var(--motion-opacity-fast) var(--ease-out),
+    color var(--motion-opacity-fast) var(--ease-out),
+    box-shadow var(--motion-opacity-fast) var(--ease-out);
+}
+:is(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+}
+:is(input, select, textarea):where(:not([class~="ok-root"] *)) {
+  font-size: var(--fs-list);
+  line-height: 1.45;
+}
+input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"]))[aria-invalid="true"],
+textarea[aria-invalid="true"],
+select[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+input[aria-invalid="true"]:focus-visible,
+textarea[aria-invalid="true"]:focus-visible,
+select[aria-invalid="true"]:focus-visible {
+  outline-color: var(--danger);
+}
+.hu-page-head {
+  padding: 24px var(--page-gutter) 20px;
+  gap: 20px;
+}
+.hu-page-head h1 {
+  overflow-wrap: anywhere;
+}
+.hu-page-head p {
+  max-width: 760px;
+  margin-top: 8px;
+  font-size: var(--fs-list);
+  line-height: 1.7;
+  color: var(--muted);
+}
+.hu-page-actions {
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.hu-home-content .hu-page-head {
+  padding: 32px 36px 24px;
+}
+@media (max-width: 1440px) {
+  .hu-home-content .hu-page-head {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+}
+@media (max-width: 1280px) {
+  :root {
+    --page-gutter: 24px;
+  }
+}
+@media (max-width: 1080px) {
+  :root {
+    --page-gutter: 20px;
+  }
+}
+@media (max-width: 1080px) {
+  .hu-home-content .hu-page-head {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+@media (max-width: 1080px) {
+  .hu-page-head {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 900px) {
+  .hu-module-versioning .hu-resource-pane {
+    width: 196px;
+    flex-basis: 196px;
+  }
+}
+@media (max-width: 780px) {
+  :root {
+    --page-gutter: 16px;
+  }
+}
+@media (max-width: 780px) {
+  .hu-page-head {
+    padding: 20px 16px;
+    gap: 16px;
+  }
+}
+@media (max-width: 780px) {
+  .hu-home-content .hu-page-head {
+    padding: 24px 16px 20px;
+  }
+}
+@media (max-width: 780px) {
+  .hu-settings-section {
+    padding: 20px;
+  }
+}
+@media (max-width: 780px) {
+  .hu-setting-row {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
+@media (forced-colors: active) {
+  :is(button, a, input, textarea, select, summary, [tabindex]):focus-visible {
+    outline-color: Highlight;
+  }
+}
+.hu-page-head {
+  align-items: center;
+  padding-bottom: var(--space-3);
+}
+.hu-page-head h1,
+.hu-page-head h2 {
+  letter-spacing: -0.022em;
+}
+/* The page sections after the head enter in a short stagger. The child-index bound comes first in each compound so
+   that a long sibling list (a list of 1,000 rows) is rejected by index instead of scanning back over every earlier
+   sibling for the head: an unbounded `.hu-page-head ~ *` made each style recalculation quadratic in the list length. */
+.hu-page-head,
+.hu-page-head ~ :nth-child(-n + 20) {
+  animation: hu-page-enter var(--motion-soft-enter) var(--ease-out) backwards;
+}
+.hu-page-head ~ :nth-child(2) {
+  animation-delay: var(--motion-stagger-delay);
+}
+.hu-page-head ~ :nth-child(3) {
+  animation-delay: calc(2 * var(--motion-stagger-delay));
+}
+.hu-page-head ~ :nth-child(n + 4):nth-child(-n + 20) {
+  animation-delay: calc(3 * var(--motion-stagger-delay));
+}
+[data-radix-popper-content-wrapper] > * {
+  border-radius: 12px;
+  box-shadow: var(--shadow-popover);
+}
+.hu-settings-section .hu-form-body,
+.hu-settings-section .row {
+  margin-top: 4px;
+}
+
+.hu-code-field {
+  resize: vertical;
+  overflow-wrap: anywhere;
+  font: var(--fs-mono) / 1.5 var(--font-ui);
+}

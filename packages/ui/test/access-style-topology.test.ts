@@ -55,8 +55,8 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
     ...work,
   ].sort((l, r) => l.slot - r.slot);
   expect(new Set(parts.map((x) => x.slot)).size).toBe(parts.length);
-  expect(gate.map((x) => x.slot)).toEqual([10, 30, 50, 70, 90, 110]);
-  expect(work.map((x) => x.slot)).toEqual([20, 40, 60, 80, 100]);
+  expect(gate.map((x) => x.slot)).toEqual([10, 30, 32, 50, 70, 90, 110]);
+  expect(work.map((x) => x.slot)).toEqual([20, 31, 40, 60, 80, 100]);
   for (const [owner, original] of [
     ["ui", owners.ui + "index.css"],
     ["workbench", owners.workbench + "shell.css"],
@@ -96,6 +96,7 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
     "btn.css",
     "content-controls.css",
     "field-layout.css",
+    "core-interactions.css",
     "overlays.css",
     "feedback.css",
     "window-title-bar.css",
@@ -106,7 +107,14 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
       [...gateFiles].some((f) => f.includes("/" + needed)),
       needed,
     ).toBe(true);
-  for (const other of ["module-rail.css", "tabs.css", "system-pane-search.css", "record-card.css", "settings.css"])
+  for (const other of [
+    "module-rail.css",
+    "tabs.css",
+    "system-pane-search.css",
+    "record-card.css",
+    "settings.css",
+    "workspace-page-content.css",
+  ])
     expect(
       [...gateFiles].some((f) => f.includes("/" + other)),
       other,
