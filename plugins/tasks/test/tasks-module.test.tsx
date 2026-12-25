@@ -2650,6 +2650,34 @@ test("切换任务先处理原正文，失败保留草稿，重试保存后才�
   expect(fixture.engine.call.mock.calls[1]?.[1].patch).toEqual({ body: "未保存正文" });
 });
 
+test("已离开的任务才收到版本冲突时不再读旧任务，也不污染新打开的详情", async () => {
+  const first = makeTask("old-write-owner", { title: "旧任务", version: "v1" });
+  const next = makeTask("next-write-owner", { title: "新任务" });
+  const response = deferred<TaskDto>();
+  fixture.tasks = [first];
+  fixture.engine.call.mockImplementation(async (capability) => {
+    if (capability === "tasks.update") return response.promise;
+    if (capability === "tasks.read") return { ...first, title: "迟到的冲突版本", version: "v2" };
+    throw new Error("意外任务调用");
+  });
+  render();
+  act(() => requestOpenTask(first.id));
+  typeInput(get<HTMLInputElement>("detail-title"), "仅提交给旧任务");
+  await blurDetail();
+  expect(fixture.engine.call.mock.calls.filter(([name]) => name === "tasks.update")).toHaveLength(1);
+  await act(async () => root.render(null));
+  fixture.tasks = [next];
+  render();
+  act(() => requestOpenTask(next.id));
+  await act(async () => {
+    response.reject(new MockCapabilityError("VERSION_CONFLICT", "合成普通写入的迟到回执"));
+  });
+  expect(fixture.engine.call.mock.calls.filter(([name]) => name === "tasks.read")).toHaveLength(0);
+  expect(fixture.engine.call.mock.calls.filter(([name]) => name === "tasks.update")).toHaveLength(1);
+  expect(get("task-detail").dataset["detailTaskId"]).toBe(next.id);
+  expect(get<HTMLInputElement>("detail-title").value).toBe(next.title);
+});
+
 test("A19 与编辑内容无关的重绘不发脏信号，原任务卸载后不再保留或写入草稿", async () => {
   const bridge = await import("@huhu/workbench");
   const flushers = await import("../../../packages/workbench/src/state/flushers.js");
