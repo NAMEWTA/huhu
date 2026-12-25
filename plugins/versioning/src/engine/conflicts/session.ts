@@ -27,6 +27,13 @@ export interface ConflictSession {
   remoteRef: string;
   files: ConflictFile[];
   safeGeneration?: boolean;
+  /** Absent is the original LCS algorithm. Never reinterpret an existing block index. */
+  analysisAlgorithm?: string;
+}
+
+export type ConflictAnalysisAlgorithm = "legacy-lcs" | "myers-v1";
+export function conflictAnalysisAlgorithm(session: ConflictSession): ConflictAnalysisAlgorithm | null {
+  return session.analysisAlgorithm === undefined ? "legacy-lcs" : session.analysisAlgorithm === "myers-v1" ? "myers-v1" : null;
 }
 
 const file = (root: string) => path.join(root, ".huhu", "sync", "conflict.json");

@@ -1,3 +1,5 @@
+import { boundedLineTokens, linearMyersHunks } from "@huhu/contracts/line-diff";
+
 /** 按行的三方分段：把"基线/本地/远端"拆成公共段与冲突块，逐块可选。纯函数，字节保真（保留 CRLF、末尾无换行）。 */
 export type Segment =
   | { kind: "common"; text: string }
@@ -79,8 +81,22 @@ export function splitThreeWay(base: string, ours: string, theirs: string): Segme
   const A = splitLines(base);
   const O = splitLines(ours);
   const T = splitLines(theirs);
-  const ho = diffHunks(A, O);
-  const ht = diffHunks(A, T);
+  return mergeThreeWay(A, O, T, diffHunks(A, O), diffHunks(A, T));
+}
+
+/** Only new, explicitly versioned sessions use this shortest-edit alignment.
+ * The original LCS routine remains the source of existing stored choices. */
+export function splitThreeWayMyers(base: string, ours: string, theirs: string): Segment[] | null {
+  const A = boundedLineTokens(base);
+  const O = boundedLineTokens(ours);
+  const T = boundedLineTokens(theirs);
+  if (!A || !O || !T) return null;
+  const ho = linearMyersHunks(A, O);
+  if (!ho) return null;
+  return mergeThreeWay(A, O, T, ho, linearMyersHunks(A, T));
+}
+
+function mergeThreeWay(A: string[], O: string[], T: string[], ho: Hunk[] | null, ht: Hunk[] | null): Segment[] | null {
   if (!ho || !ht) return null;
   const all = [...ho.map((h) => ({ ...h, side: 0 as const })), ...ht.map((h) => ({ ...h, side: 1 as const }))].sort(
     (x, y) => x.a0 - y.a0 || x.a1 - y.a1,
