@@ -22,37 +22,17 @@ import {
 } from "../shared/machines.js";
 import type { ManagedLaunchReceipt } from "../shared/workspace-layout.js";
 import { launchHash, processBinding, sameProcess, type ProcessBinding, type Terminal } from "./launch-binding.js";
+import {
+  machineListReply,
+  machineReply,
+  projectMachineStatus,
+  requiredMachineMethods,
+  type WireMachine,
+} from "./hc-machine-wire.js";
 import { sshConfigHosts } from "./ssh-config-hosts.js";
 import { selectTargetMachine, TargetMachine, type TargetPlatform } from "./target-machine.js";
 
-const methods = [
-  "machine.list",
-  "machine.add",
-  "machine.connect",
-  "machine.rename",
-  "machine.rm",
-  "terminal.list",
-  "terminal.get",
-  "terminal.run",
-  "terminal.attach",
-];
 const bindingSchema = z.strictObject({ address: z.string(), createdMs: z.int().positive(), pid: z.int().positive() });
-const machineReply = z.object({
-  name: z.string(),
-  id: z.string(),
-  host: z.string(),
-  target: z.string(),
-  version: z.string(),
-  state: z.string(),
-  session: z.string().nullish(),
-  via: z.boolean().optional(),
-  temporary: z.boolean().optional(),
-  keeps_running_after_logout: z.boolean().nullish(),
-  why: z.string().optional(),
-  os: z.string().optional(),
-  arch: z.string().optional(),
-});
-
 const recordSchema = z.strictObject({
   id: machineTerminalId,
   coreId: z.string(),
@@ -115,7 +95,7 @@ export class HcMachines {
     const client = start ? await this.core.ensure(lifetime) : await this.core.peek(lifetime);
     if (client === "absent") return null;
     if (client === null) throw unavailable("无法读取所选 Herdr Core");
-    const hello = verifyCoreHello(await client.call("hello", { generation: 1 }, lifetime), methods, [
+    const hello = verifyCoreHello(await client.call("hello", { generation: 1 }, lifetime), requiredMachineMethods, [
       "framed",
       "attach",
     ]);
@@ -123,7 +103,7 @@ export class HcMachines {
   }
 
   private async rows(client: HerdrClient, signal?: AbortSignal) {
-    return z.object({ machines: z.array(machineReply) }).parse(await client.call("machine.list", {}, signal)).machines;
+    return machineListReply.parse(await client.call("machine.list", {}, signal)).machines;
   }
 
   revokeRelay(machineId: string) {
@@ -137,7 +117,7 @@ export class HcMachines {
     this.streams.delete(machineId);
   }
 
-  private observeRelays(coreId: string | undefined, rows: z.infer<typeof machineReply>[]) {
+  private observeRelays(coreId: string | undefined, rows: WireMachine[]) {
     for (const [machineId, streams] of this.streams) {
       const current = rows.find(({ id }) => id === machineId);
       if (
@@ -180,23 +160,8 @@ export class HcMachines {
     return !this.scope.readOnly;
   }
 
-  private status(row: z.infer<typeof machineReply>, coreId: string): MachineStatus {
-    const probe = this.platforms.get(`${coreId}:${row.id}`);
-    return {
-      id: row.id,
-      name: row.name,
-      host: row.host,
-      target: row.target,
-      version: row.version,
-      state: row.state,
-      session: row.session ?? null,
-      temporary: row.temporary ?? false,
-      keepsRunningAfterLogout: row.keeps_running_after_logout ?? null,
-      ...(row.why && { why: row.why }),
-      ...(row.os && { os: row.os }),
-      ...(row.arch && { arch: row.arch }),
-      ...probe,
-    };
+  private status(row: WireMachine, coreId: string): MachineStatus {
+    return projectMachineStatus(row, this.platforms.get(`${coreId}:${row.id}`));
   }
 
   private async selected(client: HerdrClient, selection: MachineSelection, signal?: AbortSignal) {
@@ -334,7 +299,7 @@ export class HcMachines {
     return this.status(row, hello.core.id);
   }
 
-  private reconcileRemoval(coreId: string, machineId: string, rows: z.infer<typeof machineReply>[]) {
+  private reconcileRemoval(coreId: string, machineId: string, rows: WireMachine[]) {
     const removed = !rows.some(({ id }) => id === machineId);
     if (removed) {
       this.platforms.delete(`${coreId}:${machineId}`);
