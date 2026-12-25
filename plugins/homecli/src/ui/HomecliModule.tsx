@@ -2369,7 +2369,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     ? agentRows.filter(({ spaceId, activity }) => spaceId === spaceDelete.id && activity !== "ended")
     : [];
   const activeWithoutAgent = spaceDelete
-    ? (sessionsBySpace.get(spaceDelete.id) ?? []).filter(
+    ? sessionsInSpace(allSessions, spaceDelete).filter(
         ({ id, state }) =>
           (state === "running" || state === "launching" || state === "unknown") &&
           !activeSpaceAgents.some(({ sessionId }) => sessionId === id),
