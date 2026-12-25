@@ -46,15 +46,15 @@ export function TaskReferenceRows({ references, status, catalog, resolve, onOpen
                 <>
                   <ContentButton variant="link" onClick={() => open(r.path, found.path)}>
                     <Paperclip size={14} aria-hidden />
-                    {r.path}
+                    <span className="tasks-reference-label">{r.path}</span>
                   </ContentButton>
                   {found.path !== r.path ? <small>{found.path}</small> : null}
                 </>
               ) : (
                 <>
-                  <span>
+                  <span className="tasks-reference-target">
                     <Paperclip size={14} aria-hidden />
-                    {r.path}
+                    <span className="tasks-reference-label">{r.path}</span>
                   </span>
                   {found.state === "ambiguous" ? (
                     <>
@@ -63,7 +63,7 @@ export function TaskReferenceRows({ references, status, catalog, resolve, onOpen
                         {found.candidates.map((path) => (
                           <li key={path}>
                             <ContentButton variant="link" onClick={() => open(r.path, path)}>
-                              {path}
+                              <span className="tasks-reference-label">{path}</span>
                             </ContentButton>
                           </li>
                         ))}
