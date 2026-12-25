@@ -6,7 +6,6 @@ import {
   useTextCopy,
   Button,
   EmptyState,
-  IconButton,
   SlideDrawer,
   useNarrowNavigation,
   stripTabId,
@@ -16,12 +15,10 @@ import {
 } from "@huhu/ui";
 import {
   ARCHIVE_ROOT,
-  archiveSegments,
   isKnowledgeWikiPath,
   type EventPayload,
   type KnowledgeRef,
   type Settings,
-  type VaultIndexSnapshot,
 } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import {
@@ -65,7 +62,13 @@ import { documentSessions } from "./documents/useDocumentSession.js";
 import type { DocumentSession } from "./documents/DocumentSession.js";
 import { useKnowledgeLocale } from "./useKnowledgeLocale.js";
 import { NoteDocument, preloadEditorSurface } from "./NoteDocument.js";
-import { NoteExplorer, type NoteRef, type Section } from "./NoteExplorer.js";
+import type { NoteRef } from "./NoteExplorer.js";
+import {
+  renderNotesExplorer,
+  useNotesExplorerFilters,
+  useNotesExplorerLists,
+  useNotesExplorerSearch,
+} from "./NotesModuleExplorer.js";
 import { docNameOf } from "./comments/commentAdapter.js";
 import type { InspectorTab } from "./NoteInspector.js";
 import { inspectorViewAssets, memoryViewAssets, wikiViewAssets } from "./knowledge-view-assets.js";
@@ -75,9 +78,8 @@ import { ArchiveBrowser } from "./archives/ArchiveBrowser.js";
 import { ArchiveRecordView } from "./archives/ArchiveRecordView.js";
 import { validateName } from "../shared/templates.js";
 import { hasProtectedSegment } from "../shared/attachments.js";
-import { unsupportedEncoding } from "../shared/text-encoding.js";
-import { dailyNoteDate, dailyNotePath } from "../shared/daily.js";
-import { noteTemplateInput, todayInZone } from "@huhu/contracts";
+import { dailyNotePath } from "../shared/daily.js";
+import { noteTemplateInput } from "@huhu/contracts";
 import type { RememberDraft } from "./KnowledgeMemory.js";
 import { usePendingMemories } from "./pending-memories.js";
 import { KnowledgeRestoreNotice } from "./KnowledgeRestoreNotice.js";
@@ -125,12 +127,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const engine = useEngine();
   const qc = useQueryClient();
   const feedback = useWorkbenchFeedback("reminders");
-  const [section, setSection] = useState<Section>("all");
-  const [tag, setTag] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [archiveQuery, setArchiveQuery] = useState("");
-  const [textQuery, setTextQuery] = useState("");
-  const canSearch = useHasCapability("vault.search");
+  const explorerFilters = useNotesExplorerFilters();
+  const { section, setSection, tag, setTag, setQuery, setArchiveQuery, setTextQuery } = explorerFilters;
   const vaultId = engine.vaultId;
   /** 标签 + 侧栏上下文的组合状态（同一个纯 reducer，没有互相触发的 effect，E02）。 */
   const [shell, dispatch] = useReducer(shellReducer, vaultId, (v) => restoreShellState(v, loadTabs(v)));
@@ -347,27 +345,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const registerFlush = useCallback((flush: (() => Promise<boolean>) | null) => {
     flushRef.current = flush;
   }, []);
-  const filter = section === "tags" ? { tag } : section;
-  const list = useCapability<NoteRef[]>("notes.list", { filter });
-  const every = useCapability<NoteRef[]>("notes.list", { filter: "all" });
-  const dailyDates = useMemo(
-    () =>
-      new Set(
-        (every.data ?? []).flatMap(({ path }) => {
-          const date = dailyNoteDate(path);
-          return date ? [date] : [];
-        }),
-      ),
-    [every.data],
-  );
-  const calendarZone = settings.data?.dateTime.zone;
-  const calendarToday = useMemo(() => todayInZone(calendarClock, calendarZone), [calendarClock, calendarZone]);
-  const calendarDate = (selected && dailyNoteDate(selected)) || calendarToday;
-  const folders = useCapability<string[]>("notes.folders", {});
-  const tags = useCapability<{ tag: string; count: number }[]>("notes.tags", {});
-  useEffect(() => {
-    if (tag && tags.data && !tags.data.some((item) => item.tag === tag)) setTag(null);
-  }, [tag, tags.data]);
+  const explorerLists = useNotesExplorerLists(explorerFilters, selected, calendarClock, settings.data?.dateTime.zone);
+  const { every, dailyDates, folders } = explorerLists;
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
 
   async function run<T>(capability: string, input: unknown): Promise<T | null> {
@@ -456,55 +435,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       setRememberPending(false);
     }
   };
-  const q = query.trim().toLowerCase();
-  const searching = !!q && canSearch && textQuery === query && shell.sidebar.context === "files";
-  const fullText = useCapability<{ hits: { path: string }[]; indexing: boolean }>(
-    "vault.search",
-    { query: textQuery.trim(), limit: 200 },
-    { enabled: searching },
-  );
-  // 文件树按需列举目录，未展开子树的文件数与附件元信息来自同一索引快照。
-  const indexEntries = useCapability<VaultIndexSnapshot>("vault.indexSnapshot");
-  const fileRefs: NoteRef[] = useMemo(
-    () =>
-      (indexEntries.data?.entries ?? [])
-        .filter(
-          (e) =>
-            e.type === "file" &&
-            !/\.md$/i.test(e.path) &&
-            (archiveSegments(e.path) || !e.path.split("/").some((seg) => seg.startsWith("."))),
-        )
-        .map((f) => ({
-          path: f.path,
-          id: null,
-          title: f.path.split("/").at(-1) ?? f.path,
-          file: { size: f.size ?? 0, mtimeMs: f.mtimeMs ?? 0 },
-        })),
-    [indexEntries.data],
-  );
-  const notes = useMemo(() => {
-    const source = section === "all" && !tag ? [...(list.data ?? []), ...fileRefs] : (list.data ?? []);
-    const items = source.filter(
-      (item) =>
-        (section !== "all" || !tag || item.tags?.includes(tag)) &&
-        // Search can reach record files without exposing the vault's internal folders or template metadata.
-        (!item.path
-          .split("/")
-          .slice(0, -1)
-          .some((segment) => segment.startsWith(".")) ||
-          (q && (archiveSegments(item.path)?.length ?? 0) >= 3 && !/\/index\.md$/i.test(item.path))),
-    );
-    if (searching) {
-      if (fullText.error || !fullText.data) return [];
-      const paths = new Map(items.map((item) => [item.path, item]));
-      return fullText.data.hits.flatMap(({ path }) => paths.get(path) ?? []);
-    }
-    return q
-      ? items.filter((item) =>
-          [item.title, item.path, ...(item.tags ?? [])].some((part) => part.toLowerCase().includes(q)),
-        )
-      : items;
-  }, [list.data, fileRefs, section, tag, searching, fullText.data, fullText.error, q]);
+  const explorerSearch = useNotesExplorerSearch(explorerFilters, explorerLists, shell.sidebar.context);
+  const { indexEntries, fileRefs } = explorerSearch;
   const current = (every.data ?? []).find((x) => x.path === selected) ?? null;
   const restrictedFile =
     tab?.kind === "file" &&
@@ -636,41 +568,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       for (const name of closed) if (!current.names.has(name)) dropProvider(name);
     });
   }, [shell.tabs, vaultId]);
-  const {
-    activeTabRef,
-    archiveTab,
-    recordRoot,
-    browseState,
-    directory,
-    rememberDirectory,
-    selectedFolder,
-    currentFolder,
-    fileCommand,
-    clearTreeRequest,
-    resetDirectories,
-    chooseFolder,
-    cancelPendingArchive,
-    closeTab,
-    runFileCommand,
-    revealFile,
-    remapSelected,
-    expandTo,
-    showDocuments,
-    openArchivesHome,
-    openArchiveType,
-    openArchive,
-    openTarget,
-    openNote,
-    openLinked,
-    focusTab,
-    openAsMarkdown,
-    archiveReturn,
-    archiveIndexOfTab,
-    archivesActive,
-    renderArchivesPanel,
-    restoreWebSelection,
-    openRequestedPath,
-  } = useNotesTabNavigation({
+  const navigation = useNotesTabNavigation({
     shell,
     dispatch,
     tab,
@@ -692,6 +590,35 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     prepareViewerOpen,
     setError,
   });
+  const {
+    activeTabRef,
+    archiveTab,
+    recordRoot,
+    browseState,
+    directory,
+    rememberDirectory,
+    currentFolder,
+    clearTreeRequest,
+    resetDirectories,
+    cancelPendingArchive,
+    closeTab,
+    revealFile,
+    remapSelected,
+    expandTo,
+    showDocuments,
+    openArchivesHome,
+    openArchiveType,
+    openArchive,
+    openTarget,
+    openNote,
+    openLinked,
+    focusTab,
+    openAsMarkdown,
+    archiveReturn,
+    archiveIndexOfTab,
+    restoreWebSelection,
+    openRequestedPath,
+  } = navigation;
   const clipboard = useTextCopy(host()?.copyText);
   const allowCreate = canCreate && !vault.isError && vault.data?.readOnly === false;
   useLayoutEffect(() => {
@@ -845,124 +772,19 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         {...(onNavigate ? { onNavigate } : {})}
       />
     ) : null;
-  const explorer = (
-    <NoteExplorer
-      section={section}
-      onSection={(s) => {
-        setSection(s);
-        setTag(null);
-        clearTreeRequest();
-        setQuery("");
-        setTextQuery("");
-        setArchiveQuery("");
-        // 点“文件”分类只切显示上下文，不关闭任何标签（E02）
-        dispatch({ type: "sidebar", action: { type: "choose", context: "files" } });
-      }}
-      notes={notes}
-      indexEntries={indexEntries.error ? undefined : indexEntries.data?.entries}
-      allCount={(every.data ?? []).length}
-      beforeMutate={(paths) => documentSessions.flushPaths(vaultId, paths)}
-      holdOpenPaths={holdOpenPaths}
-      onMoved={(moved) => {
-        // 内部改名 / 移动：标签与选中项按映射重定位（文件夹按前缀）
-        for (const [from, to] of Object.entries(moved)) remapSelected(from, to);
-        void refresh();
-      }}
-      isFavorite={(path) => (every.data ?? []).find((x) => x.path === path)?.favorite === true}
-      onMenuAction={(action, path, kind) => {
-        const note: NoteRef = (every.data ?? []).find((x) => x.path === path) ?? {
-          path,
-          id: null,
-          title: path.split("/").at(-1) ?? path,
-          ...(kind === "folder" ? { folder: true } : {}),
-        };
-        if (action === "favorite") void run("notes.setFavorite", { path, favorite: !(note.favorite === true) });
-        else setDialog({ kind: action, note });
-      }}
-      onDelete={(paths) => setDialog({ kind: "delete", paths })}
-      tags={tags.data ?? []}
-      tag={tag}
-      onTag={setTag}
-      query={archivesActive ? archiveQuery : query}
-      onQuery={
-        archivesActive
-          ? setArchiveQuery
-          : (value) => {
-              setTextQuery("");
-              clearTreeRequest();
-              setQuery(value);
-            }
-      }
-      {...(canSearch && { onFullText: () => (searching ? void fullText.refetch() : setTextQuery(query)) })}
-      searchError={searching ? fullText.error?.message : undefined}
-      searchStatus={
-        searching && !fullText.error
-          ? fullText.isFetching
-            ? "正在查找全文…"
-            : `全文结果 · ${notes.length}（库内前 200 条中筛选）${fullText.data?.indexing ? " · 正在索引" : ""}`
-          : undefined
-      }
-      selected={tab?.kind === "file" ? tab.path : null}
-      selectedFolder={selectedFolder}
-      fileCommand={fileCommand}
-      onFileCommand={runFileCommand}
-      onOpen={openNote}
-      onOpenAgentsFile={(path) => openNote(path, true, "detail", true)}
-      onFolderClick={chooseFolder}
-      onOpenArchives={() => {
-        clearTreeRequest();
-        setArchiveQuery("");
-        openArchivesHome();
-      }}
-      archivesActive={archivesActive}
-      archiveSelected={!!archiveTab}
-      archivesPanel={(command) => renderArchivesPanel(command, archiveQuery)}
-      canCreate={allowCreate}
-      onNewNote={(folder) => createNote(folder ?? currentFolder)}
-      onNewFromTemplate={() => setDialog({ kind: "new", folder: currentFolder })}
-      onNewFolder={(parent) => setDialog({ kind: "folder", parent: parent ?? currentFolder })}
-      onMenu={(note, anchor, point) => setMenu({ note, anchor, open: true, ...(point && { point }) })}
-      menuAnchor={menu?.open ? menu.anchor : null}
-      onOpenDaily={selectDaily}
-      onImport={(files) =>
-        void (async () => {
-          const pending = Array.from(files);
-          if (pending.length === 0) return;
-          const progress = feedback(`正在导入 0/${pending.length} 篇笔记`, "info", { duration: Infinity });
-          let imported = 0;
-          for (const [index, f] of pending.entries()) {
-            try {
-              const data = await f.arrayBuffer();
-              let body: string;
-              try {
-                body = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data);
-              } catch {
-                throw new Error(unsupportedEncoding);
-              }
-              await engine.call(
-                "notes.create",
-                { name: f.name.replace(/\.(md|markdown|txt)$/i, ""), body },
-                { write: true },
-              );
-              imported++;
-            } catch (e) {
-              feedback(`${f.name}：${e instanceof Error ? e.message : String(e)}`, "error");
-            }
-            feedback(`正在导入 ${index + 1}/${pending.length} 篇笔记`, "info", { id: progress, duration: Infinity });
-          }
-          feedback(`已导入 ${imported}/${pending.length} 篇笔记`, imported === pending.length ? "success" : "warning", {
-            id: progress,
-          });
-          void refresh();
-        })()
-      }
-      calendarDate={calendarDate}
-      calendarToday={calendarToday}
-      calendarLanguage={locale}
-      calendarWeekStart={settings.data?.dateTime.weekStartsOn ?? 1}
-      calendarAvailableDates={dailyDates}
-    />
-  );
+  const explorer = renderNotesExplorer(explorerFilters, explorerLists, explorerSearch, navigation, {
+    dispatch,
+    beforeMutate: (paths) => documentSessions.flushPaths(vaultId, paths),
+    holdOpenPaths,
+    run,
+    refresh,
+    setDialog,
+    setMenu,
+    createNote,
+    selectDaily,
+    engine,
+    feedback,
+  }, { tab, allowCreate, menu, locale, calendarWeekStart: settings.data?.dateTime.weekStartsOn ?? 1 });
   const views = [
     { id: "wiki", label: "Wiki", icon: BookOpen, count: wikiNeedsAttention },
     { id: "memory", label: "记忆", icon: Brain, count: pendingMemories, emphasis: true },
