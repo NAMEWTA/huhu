@@ -11,7 +11,7 @@ import {
   useContainingDialogActive,
   useCrossfadePaneActive,
 } from "@huhu/ui";
-import { Archive, Bookmark, FolderPlus, Search, Trash2, Upload, X } from "lucide-react";
+import { Archive, FolderPlus, Search, Trash2, Upload, X } from "lucide-react";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type {
@@ -24,6 +24,7 @@ import type {
   PreparedFileDirectory,
 } from "../shared/files.js";
 import type { TransferRequest } from "../shared/transfers.js";
+import { SftpBookmarksMenu } from "./SftpBookmarksMenu.js";
 import { FileTable } from "./FileTable.js";
 import { RemoteFilePreviewDrawer } from "./RemoteFilePreviewDrawer.js";
 import { RemoteTextEditor, type TextDraft } from "./RemoteTextEditor.js";
@@ -118,6 +119,22 @@ export function FilesPanel({
   const cwd = directory?.path ?? "";
   const entries = directory?.entries ?? null;
   const [error, setError] = useState<string | null>(null);
+  const [bookmarkNotice, setDeviceBookmarkNotice] = useState<{ owner: typeof directoryOwner; message: string } | null>(
+    null,
+  );
+  const setBookmarkNotice = useCallback(
+    (message: string | null) =>
+      setDeviceBookmarkNotice((previous) =>
+        message === null
+          ? previous?.owner === directoryOwner
+            ? null
+            : previous
+          : previous?.owner === directoryOwner && previous.message === message
+            ? previous
+            : { owner: directoryOwner, message },
+      ),
+    [directoryOwner],
+  );
   const [note, setNote] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [document, setDocument] = useState<FileDocument>();
@@ -142,7 +159,6 @@ export function FilesPanel({
   const downloadForm = useId();
   const renameForm = useId();
   const searchButton = useRef<HTMLButtonElement>(null);
-  const [bookmarks, setBookmarks] = useState<string[]>([]);
   const [filter, setFilter] = useState("");
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
@@ -640,20 +656,6 @@ export function FilesPanel({
       : []),
   ];
   if (openStandalone) moreEntries.splice(moreEntries.length - 1, 0, "separator");
-  const bookmarkEntries: ActionMenuEntry[] = [
-    {
-      label: bookmarks.includes(cwd) ? "删除当前目录书签" : "添加当前目录书签",
-      disabled: !ready || !cwd,
-      run: () => setBookmarks(bookmarks.includes(cwd) ? bookmarks.filter((path) => path !== cwd) : [...bookmarks, cwd]),
-    },
-    ...(bookmarks.length
-      ? ([
-          "separator",
-          ...bookmarks.map((path) => ({ label: path, disabled: !ready, run: () => void navigate(path) })),
-        ] as ActionMenuEntry[])
-      : []),
-  ];
-
   const dialogOpen = Boolean(pending || folderDialog || uploadDialog || removeSelected || archiveOpen || backendOpen);
   const chosen = pickedNames.length === 1 ? entries?.find(({ name }) => name === pickedNames[0]) : undefined;
   const singleArchiveTarget =
@@ -673,6 +675,7 @@ export function FilesPanel({
     session.state === "disconnected" ||
     (!desktop && currentDownloads.length > 0) ||
     showFollowStatus ||
+    (canPreview && bookmarkNotice?.owner === directoryOwner) ||
     (!dialogOpen && Boolean(error));
 
   const folderControls = (
@@ -828,7 +831,14 @@ export function FilesPanel({
             else setSearchOpen(true);
           }}
         />
-        <ActionMenuButton label="书签" icon={Bookmark} align="start" disabled={!ready} entries={bookmarkEntries} />
+        <SftpBookmarksMenu
+          key={directoryKey}
+          session={session}
+          cwd={cwd}
+          active={canPreview}
+          navigate={(p) => void navigate(p)}
+          onNotice={setBookmarkNotice}
+        />
         <span className="ssh-toolbar-divider" role="separator" aria-orientation="vertical" />
         <ActionMenuButton label="更多" entries={moreEntries} />
         <span className="ssh-file-backend" title="当前文件后端">
@@ -985,6 +995,11 @@ export function FilesPanel({
               </Button>
             </div>
           ) : null}
+          {canPreview && bookmarkNotice?.owner === directoryOwner && (
+            <div role="alert" className="hu-overdue" data-testid="files-bookmark-error">
+              {bookmarkNotice.message}
+            </div>
+          )}
           {!dialogOpen && error ? (
             <div role="alert" className="hu-overdue" data-testid="files-error">
               {error}
