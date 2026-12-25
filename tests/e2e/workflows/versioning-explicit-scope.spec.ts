@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { ledgerBusinessDayRange, type LedgerRecord } from "../../../packages/contracts/src/ledger.js";
 import type { Book, BookList } from "../../../plugins/ledger/src/shared/books.js";
-import type { AccountsView } from "../../../plugins/ledger/src/shared/entries.js";
+import type { AccountsView, RecordsPage } from "../../../plugins/ledger/src/shared/entries.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 
@@ -30,12 +30,15 @@ function fixture() {
     GIT_CONFIG_PARAMETERS: undefined,
     GIT_ALLOW_PROTOCOL: "file",
   };
-  const git = (root: string, ...args: string[]) =>
+  const gitBytes = (root: string, ...args: string[]) =>
     execFileSync("git", ["-C", root, "-c", "commit.gpgsign=false", ...args], {
-      encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, ...env, GIT_OPTIONAL_LOCKS: "0" },
-    }).trimEnd();
+    });
+  const git = (root: string, ...args: string[]) =>
+    gitBytes(root, ...args)
+      .toString("utf8")
+      .trimEnd();
   git(remote, "init", "--bare", "-q", "--initial-branch=main", "--template=");
   const prepare = (vault: string, source: boolean) => {
     // The product UI will never get authority to push ordinary paths here.
@@ -58,7 +61,7 @@ function fixture() {
     config: readFileSync(path.join(vault, ".git", "config")),
     ordinary: readFileSync(path.join(vault, "ordinary.md")),
   });
-  return { directory, remote, env, git, prepare, fingerprint };
+  return { directory, remote, env, git, gitBytes, prepare, fingerprint };
 }
 async function enterScope(page: Page) {
   await engineReady(page);
@@ -236,6 +239,211 @@ test("A22 K02 原生Desktop双Vault串行：显式脱附财务资料真实Git收
     expect(local.fingerprint(second.vault)).toEqual(targetBoard);
     expect(local.git(second.vault, "for-each-ref", "--format=%(refname)", "refs/huhu")).toBe("");
     expect(local.git(local.remote, "rev-parse", scopeRef)).toBe(tip);
+    expect(local.git(local.remote, "rev-parse", "refs/heads/main")).toBe(oldMain);
+  } finally {
+    try {
+      await first?.close();
+    } finally {
+      try {
+        await second?.close();
+      } finally {
+        rmTree(local.directory);
+      }
+    }
+  }
+});
+
+test("A22 K02 原生Desktop独立附件不自动关联，再明确正文和附件同意后新设备恢复真实凭证原件及关联", async () => {
+  test.setTimeout(240_000);
+  const local = fixture();
+  const bytes = Buffer.from("K02 second independent synthetic receipt\noriginal bytes preserved\n");
+  const title = "K02 完整附件合成流水";
+  const sourceName = "A22 合成附件账本";
+  const importedName = "B设备保留旧账本并收取完整凭证";
+  const attachmentHash = createHash("sha256").update(bytes).digest("hex");
+  let first: Awaited<ReturnType<typeof openApp>> | undefined;
+  let second: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    first = await openApp(
+      local.env,
+      withPluginChoices({ versioning: true, ledger: true, mcp: true }, (vault) => local.prepare(vault, true)),
+    );
+    await engineReady(first.page);
+    await call(first.page, "sync.update", { remote: local.remote, branch: "main", mode: "off" });
+    const book = await createBook(first.page, sourceName);
+    const accounts = await call<AccountsView>(first.page, "ledger.accounts.list", { bookId: book.id });
+    const record = await call<LedgerRecord>(first.page, "ledger.records.create", {
+      bookId: book.id,
+      expectedRevision: accounts.book.revision,
+      intentKey: randomUUID(),
+      title,
+      record: {
+        type: "expense",
+        accountId: accounts.accounts[0]!.id,
+        amountMinor: "3400",
+        currency: "CNY",
+        occurredAt: ledgerBusinessDayRange(accounts.businessDate, accounts.zone).from,
+        categoryId: null,
+        tagIds: [],
+        attachmentIds: [],
+        payee: null,
+        memo: null,
+      },
+    });
+    const current = await call<AccountsView>(first.page, "ledger.accounts.list", { bookId: book.id });
+    const attachment = await call<{ id: string }>(first.page, "ledger.attachments.upload", {
+      bookId: book.id,
+      expectedRevision: current.book.revision,
+      recordId: record.id,
+      recordRevision: record.revision,
+      fileName: "独立原件.txt",
+      mediaType: "text/plain",
+      base64: bytes.toString("base64"),
+    });
+    const sourceAttachment = ".huhu/ledger/books/" + book.id + "/attachments/" + attachment.id;
+    const originalBody = readFileSync(path.join(first.vault, bookPath(book.id)));
+    const originalIndex = readFileSync(path.join(first.vault, ledgerIndex));
+    const originalRepo = local.fingerprint(first.vault);
+    const sourceBooks = (await call<BookList>(first.page, "ledger.books.list")).books;
+    const oldMain = local.git(local.remote, "rev-parse", "refs/heads/main");
+    const config = await call(first.page, "sync.get", {});
+
+    await enterScope(first.page);
+    let scope = first.page.getByTestId("sync-scope-draft");
+    const receipt = first.page.getByTestId("sync-scope-receipt");
+    const approved = first.page.getByTestId("sync-scope-confirmation");
+    for (const checkbox of await scope.getByRole("checkbox").all()) await expect(checkbox).not.toBeChecked();
+    await scope.getByRole("checkbox", { name: "账本附件原件", exact: true }).check();
+    await first.page.getByTestId("sync-scope-inspect").click();
+    const planned = first.page.getByTestId("sync-scope-planned");
+    await expect(planned).toContainText(sourceAttachment);
+    await expect(planned).not.toContainText(bookPath(book.id));
+    await first.page.getByTestId("sync-scope-prepare").click();
+    await expect(approved).toContainText("尚未存在");
+    await expect(approved).toContainText(sourceAttachment);
+    await expect(approved).not.toContainText(bookPath(book.id));
+    expect(local.git(local.remote, "for-each-ref", "--format=%(refname)", "refs/huhu")).toBe("");
+    await first.page.getByTestId("sync-scope-confirm-send").click();
+    await expect(receipt).toContainText("远端已回读并确认", { timeout: 90_000 });
+    const firstTip = local.git(local.remote, "rev-parse", scopeRef);
+    await expect(receipt).toContainText(firstTip);
+    expect(local.git(local.remote, "ls-tree", "-r", "--name-only", firstTip).split("\n").sort()).toEqual(
+      [manifestFile, sourceAttachment].sort(),
+    );
+    expect(local.gitBytes(local.remote, "cat-file", "blob", firstTip + ":" + sourceAttachment)).toEqual(bytes);
+    expect(local.git(local.remote, "rev-parse", "refs/heads/main")).toBe(oldMain);
+    expect(local.fingerprint(first.vault)).toEqual(originalRepo);
+
+    // Even this source device already owns the corresponding ledger. Receiving
+    // a snapshot consisting of an isolated attachment must not associate or
+    // restore anything into it without a complete owner-approved snapshot.
+    await first.page.getByTestId("sync-scope-receive-open").click();
+    await first.page.getByTestId("sync-scope-receive-preview").click();
+    const received = first.page.getByTestId("sync-scope-receive-result");
+    await expect(received).toContainText(firstTip, { timeout: 90_000 });
+    const orphan = received.getByTestId("sync-scope-received-book").filter({ hasText: book.id });
+    await expect(orphan).toContainText("仅独立凭证");
+    await expect(orphan).toContainText("孤立凭证不能自动关联或恢复");
+    await expect(orphan.getByTestId("sync-scope-receive-book")).toBeDisabled();
+    expect((await call<BookList>(first.page, "ledger.books.list")).books).toEqual(sourceBooks);
+    expect(readFileSync(path.join(first.vault, bookPath(book.id)))).toEqual(originalBody);
+    expect(readFileSync(path.join(first.vault, ledgerIndex))).toEqual(originalIndex);
+    await first.page.getByTestId("sync-scope-receive-back").click();
+    scope = first.page.getByTestId("sync-scope-draft");
+    for (const checkbox of await scope.getByRole("checkbox").all()) await expect(checkbox).not.toBeChecked();
+
+    // New, separate explicit approval. The confirmed old OID must become the
+    // actual parent; no ordinary ref update and no unintended portable or
+    // local-profile bytes are included.
+    await scope.getByRole("checkbox", { name: "账本正文", exact: true }).check();
+    await scope.getByRole("checkbox", { name: "账本附件原件", exact: true }).check();
+    await first.page.getByTestId("sync-scope-inspect").click();
+    await expect(planned).toContainText(bookPath(book.id));
+    await expect(planned).toContainText(sourceAttachment);
+    await first.page.getByTestId("sync-scope-prepare").click();
+    await expect(approved).toContainText(firstTip);
+    await expect(approved).toContainText(scopeRef);
+    await expect(approved).toContainText(local.remote);
+    await expect(approved).toContainText(sourceAttachment);
+    expect(local.git(local.remote, "rev-parse", scopeRef)).toBe(firstTip);
+    await first.page.getByTestId("sync-scope-confirm-send").click();
+    await expect.poll(() => local.git(local.remote, "rev-parse", scopeRef), { timeout: 90_000 }).not.toBe(firstTip);
+    const fullTip = local.git(local.remote, "rev-parse", scopeRef);
+    await expect(receipt).toContainText(fullTip, { timeout: 90_000 });
+    await expect(receipt).toContainText("远端已回读并确认");
+    expect(local.git(local.remote, "rev-parse", fullTip + "^")).toBe(firstTip);
+    expect(local.git(local.remote, "ls-tree", "-r", "--name-only", fullTip).split("\n").sort()).toEqual(
+      [manifestFile, ledgerIndex, ...sourceBooks.map(({ id }) => bookPath(id)), sourceAttachment].sort(),
+    );
+    expect(local.gitBytes(local.remote, "cat-file", "blob", fullTip + ":" + sourceAttachment)).toEqual(bytes);
+    const stored = JSON.parse(local.git(local.remote, "show", fullTip + ":" + bookPath(book.id)));
+    expect(stored.attachments).toHaveLength(1);
+    expect(stored.attachments[0]).toMatchObject({ id: attachment.id, sha256: attachmentHash });
+    expect(stored.records).toHaveLength(1);
+    expect(stored.records[0].attachmentIds).toEqual([attachment.id]);
+    expect(stored.importReceipts).toEqual([]);
+    expect(local.git(local.remote, "rev-parse", "refs/heads/main")).toBe(oldMain);
+    expect(local.fingerprint(first.vault)).toEqual(originalRepo);
+    expect(await call(first.page, "sync.get", {})).toEqual(config);
+    expect(readFileSync(path.join(first.vault, bookPath(book.id)))).toEqual(originalBody);
+    expect(readFileSync(path.join(first.vault, sourceAttachment))).toEqual(bytes);
+    await first.close();
+    first = undefined;
+
+    second = await openApp(
+      local.env,
+      withPluginChoices({ versioning: true, ledger: true, mcp: true }, (vault) => local.prepare(vault, false)),
+    );
+    await engineReady(second.page);
+    await call(second.page, "sync.update", { remote: local.remote, branch: "main", mode: "off" });
+    const existing = await createBook(second.page, "目标本机的既有真实账本");
+    const existingBytes = readFileSync(path.join(second.vault, bookPath(existing.id)));
+    const existingBooks = (await call<BookList>(second.page, "ledger.books.list")).books;
+    const before = local.fingerprint(second.vault);
+    await enterScope(second.page);
+    await second.page.getByTestId("sync-scope-receive-open").click();
+    await second.page.getByTestId("sync-scope-receive-preview").click();
+    const receivedFull = second.page.getByTestId("sync-scope-receive-result");
+    await expect(receivedFull).toContainText(fullTip, { timeout: 90_000 });
+    const selected = receivedFull.getByTestId("sync-scope-received-book").filter({ hasText: book.id });
+    await expect(selected).toContainText("1 个凭证");
+    await selected.getByTestId("sync-scope-receive-book").click();
+    const nativePreview = second.page.getByTestId("sync-scope-native-preview");
+    await expect(nativePreview).toContainText("1 条流水");
+    await expect(nativePreview).toContainText("1 份凭证");
+    expect((await call<BookList>(second.page, "ledger.books.list")).books).toEqual(existingBooks);
+    await second.page.getByTestId("sync-scope-restore-name").fill(importedName);
+    await second.page.getByTestId("sync-scope-restore-confirm").click();
+    await expect(second.page.getByTestId("sync-scope-restore-done")).toContainText(importedName, { timeout: 90_000 });
+    const after = (await call<BookList>(second.page, "ledger.books.list")).books;
+    expect(after).toHaveLength(existingBooks.length + 1);
+    const imported = after.find(({ name }) => name === importedName)!;
+    expect(imported).toBeDefined();
+    expect(imported.id).not.toBe(book.id);
+    expect(imported.id).not.toBe(existing.id);
+    const importedState = JSON.parse(readFileSync(path.join(second.vault, bookPath(imported.id)), "utf8"));
+    expect(JSON.stringify(importedState)).toContain(title);
+    expect(importedState.attachments).toHaveLength(1);
+    expect(importedState.records).toHaveLength(1);
+    const mapped = importedState.attachments[0];
+    expect(mapped.id).not.toBe(attachment.id);
+    expect(mapped).toMatchObject({ fileName: "独立原件.txt", sha256: attachmentHash, size: bytes.length });
+    expect(importedState.records[0].attachmentIds).toEqual([mapped.id]);
+    expect(readFileSync(path.join(second.vault, ".huhu/ledger/books", imported.id, "attachments", mapped.id))).toEqual(
+      bytes,
+    );
+    const publicRows = await call<RecordsPage>(second.page, "ledger.records.list", { bookId: imported.id });
+    expect(publicRows.rows).toHaveLength(1);
+    expect(publicRows.rows[0]!.record).toMatchObject({
+      bookId: imported.id,
+      attachmentIds: [mapped.id],
+      amountMinor: "3400",
+    });
+    expect(readFileSync(path.join(second.vault, bookPath(existing.id)))).toEqual(existingBytes);
+    expect(await call(second.page, "sync.scope.restore.pointer", {})).toBeNull();
+    expect(local.fingerprint(second.vault)).toEqual(before);
+    expect(local.git(second.vault, "for-each-ref", "--format=%(refname)", "refs/huhu")).toBe("");
+    expect(local.git(local.remote, "rev-parse", scopeRef)).toBe(fullTip);
     expect(local.git(local.remote, "rev-parse", "refs/heads/main")).toBe(oldMain);
   } finally {
     try {
