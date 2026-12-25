@@ -327,7 +327,7 @@ export function registerHomeCapabilities(
   store: HomeStore,
   vault: Vault,
   pluginWidgets: readonly HomeWidgetDefinition[],
-  changed: () => void,
+  changed: (kind: "home-dashboard" | "home-habits") => void,
 ): () => void {
   const publicTool = { plugin: "kernel", exposable: true, defaultExposed: false } as const;
   const none = z.object({});
@@ -338,7 +338,8 @@ export function registerHomeCapabilities(
     ),
   );
   const now = () => new Date();
-  const recovery = defineDashboardRecovery(vault, widgets, now, changed);
+  const dashboardChanged = () => changed("home-dashboard");
+  const recovery = defineDashboardRecovery(vault, widgets, now, dashboardChanged);
   const offs = [
     registerKernelCapability(registry, {
       name: "home.focus.get",
@@ -381,9 +382,14 @@ export function registerHomeCapabilities(
       handler: ({ caller }, input) => {
         const action = HabitsActionSchema.safeParse(input);
         if (!action.success) throw errors.invalidInput("习惯操作参数无效", action.error.issues);
-        if (isWorkbenchCaller(caller)) return store.habitsAction(action.data);
+        if (isWorkbenchCaller(caller)) {
+          const updated = store.habitsAction(action.data);
+          changed("home-habits");
+          return updated;
+        }
         if (!input.dateKey || !input.expectedRevision) throw errors.invalidInput("请提供习惯的日期与版本");
         store.habitsAction(action.data, { dateKey: input.dateKey, revision: input.expectedRevision });
+        changed("home-habits");
         const { dateKey, revision, habits } = store.habitsSnapshot();
         return { dateKey, revision, habits: habits.map(({ id, done }) => ({ id, done })) };
       },
@@ -396,7 +402,7 @@ export function registerHomeCapabilities(
       output: DashboardViewSchema,
       handler: () => readDashboard(vault),
     }),
-    registerKernelCapability(registry, defineDashboardUpdate(vault, widgets, now, changed)),
+    registerKernelCapability(registry, defineDashboardUpdate(vault, widgets, now, dashboardChanged)),
     registerKernelCapability(registry, recovery.preview),
     registerKernelCapability(registry, { ...recovery.commit, risk: "high" }),
     registerKernelCapability(registry, {

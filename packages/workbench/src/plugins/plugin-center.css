@@ -1,3 +1,101 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .shell-plugin-origin-tabs {
+    margin: 0 var(--space-3) var(--space-3);
+    align-self: stretch;
+  }
+  .shell-plugin-v3 .hu-plugin-detail-actions {
+    flex-wrap: wrap;
+  }
+  .shell-plugin-v3 .shell-resource-footer {
+    font-size: 12px;
+  }
+  .shell-plugin-mini-icon {
+    width: 31px;
+    height: 31px;
+    display: grid;
+    place-items: center;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    flex-shrink: 0;
+  }
+  .hu-focus-mode .shell-plugin-v3:has(.hu-swipe-categories) {
+    flex-direction: column;
+  }
+  .hu-focus-mode .shell-plugin-v3:has(.hu-swipe-categories) > .hu-resource-pane {
+    display: flex;
+    width: auto;
+    flex: none;
+  }
+  .hu-focus-mode .shell-plugin-v3 > .hu-resource-pane:has(.hu-swipe-categories) > :not(.hu-swipe-categories),
+  .hu-focus-mode .shell-plugin-v3 > .hu-resource-pane > .hu-swipe-categories > .hu-swipe-viewport {
+    display: none;
+  }
+  .shell-plugin-hero-icon {
+    width: 58px;
+    height: 58px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line);
+    background: var(--sidebar);
+    border-radius: 13px;
+  }
+  .hu-plugin-detail-actions {
+    display: flex;
+    gap: 8px;
+    padding: 0 24px 24px;
+    border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  @media (max-width: 1250px) {
+    .hu-plugin-detail-actions {
+      padding: 0 20px 20px;
+    }
+  }
+  @media (max-width: 1000px) {
+    .shell-plugin-mini-icon {
+      width: 28px;
+      height: 28px;
+    }
+  }
+  @media (max-width: 760px) {
+    .shell-system-layout .shell-plugin-mini-icon {
+      display: none;
+    }
+  }
+  @media (max-width: 760px) {
+    .shell-plugin-hero-icon {
+      width: 42px;
+      height: 42px;
+    }
+  }
+  @media (max-width: 760px) {
+    .hu-plugin-detail-actions {
+      padding: 0 16px 16px;
+    }
+  }
+  @media (max-width: 520px) {
+    .hu-plugin-detail-actions {
+      gap: 5px;
+    }
+  }
+  @media (max-width: 520px) {
+    .shell-plugin-hero-icon {
+      display: none;
+    }
+  }
+  .shell-plugin-mini-icon > svg {
+    width: 17px;
+    height: 17px;
+  }
+  .shell-plugin-hero-icon > svg {
+    width: 28px;
+    height: 28px;
+  }
+}
+
 @layer shell {
   .shell-system-layout.shell-plugin-center-layout > .hu-resource-pane {
     flex-basis: 252px;

@@ -4,15 +4,16 @@ import {
   Banner,
   Button,
   CrossfadeSwitch,
-  MasterDetailPane,
   MOTION_TOKENS,
   SlideDrawer,
   useCrossfadePaneActive,
   useWorkbenchFeedback,
 } from "@huhu/ui";
+import { MasterDetailPane } from "@huhu/ui/master-detail";
 import { flushTaskDetail, checkTaskDetailLeave, leaveTaskDetail } from "./detail-draft.js";
 import {
   requestOpenPath,
+  captureOpenRequestSource,
   registerExitParticipant,
   type ExitRequest,
   onOpenTaskRequest,
@@ -1472,12 +1473,14 @@ function TasksWorkbench({
                   onChanged={() => void refresh()}
                   onOpenFolder={openFolder}
                   onOpenRelated={openById}
-                  onOpenNotes={(path) =>
+                  onOpenNotes={(path) => {
+                    const source = captureOpenRequestSource(engine, "notes");
                     depart(() => {
+                      if (!source()) return;
                       requestOpenPath(path);
                       onNavigate?.("notes");
-                    })
-                  }
+                    });
+                  }}
                   onOpenAgent={() => depart(() => onNavigate?.("homecli"))}
                   onNavigate={onNavigate && ((moduleId, section) => depart(() => onNavigate(moduleId, section)))}
                   folders={folders}

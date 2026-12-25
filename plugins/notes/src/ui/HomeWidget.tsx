@@ -4,6 +4,7 @@ import { Button, EmptyState } from "@huhu/ui";
 import {
   useWorkbenchTimeZone,
   requestOpenPath,
+  captureOpenRequestSource,
   useCapability,
   useEngine,
   useQuickActions,
@@ -33,13 +34,15 @@ export function RecentNotesHomeWidget({ onNavigate }: ComponentProps<HomeWidgetC
 
   async function open(note: RecentNote) {
     if (opening.current) return;
+    const source = captureOpenRequestSource(engine, "notes");
+    if (!source()) return;
     const controller = new AbortController();
     opening.current = controller;
     setPending(true);
     setError(null);
     try {
       await engine.call("notes.read", { path: note.path }, { signal: controller.signal });
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || !source()) return;
       requestOpenPath(note.path, true);
       onNavigate("notes");
     } catch (error) {

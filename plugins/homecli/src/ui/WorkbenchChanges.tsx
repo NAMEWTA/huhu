@@ -1,16 +1,12 @@
+import { DialogPresence, Button, Dialog, Field, IconButton } from "@huhu/ui";
+import { ChangeFileTree } from "@huhu/ui/file-tree";
 import {
-  DialogPresence,
-  Button,
-  ChangeFileTree,
   CommitGraph,
-  Dialog,
-  Field,
-  IconButton,
-  ReviewDiff,
   type CommitGraphDevice,
   type CommitGraphSelection,
   type LoadGitHistory,
-} from "@huhu/ui";
+} from "@huhu/ui/git-history";
+import { ReviewDiff } from "@huhu/ui/review";
 import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useMemo } from "react";
 import { GitBranch, RotateCw } from "lucide-react";
@@ -21,7 +17,6 @@ type GitScope = { spaceId: string; spaceRevision: number; checkoutRoot?: string 
 type Confirmation = { scope: GitScope; root: string; status: Status; paths: string[] };
 export type WorkspaceChangeBrowsing = {
   selected?: string | undefined;
-  graph?: CommitGraphSelection | undefined;
   message?: string | undefined;
   confirm?: Confirmation | undefined;
   receipt?: string | undefined;

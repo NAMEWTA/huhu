@@ -1,6 +1,8 @@
 import { APPEARANCE_CHANGED, appearanceController, Button, EmptyState, useWorkbenchFeedback } from "@huhu/ui";
+import { installWorkbenchUiFonts } from "@huhu/ui/noto-fonts";
 import { checkExitParticipants, runFlushers, LaunchPage, WindowTitleBar, type VaultHostState } from "@huhu/workbench";
-import { WorkbenchApp, type EngineState } from "@huhu/workbench-app";
+import type { EngineState } from "@huhu/workbench-app";
+import { DesktopWorkbenchApp } from "@huhu/workbench-app/desktop";
 import type { DesktopWorkbenchEndpoint } from "@huhu/contracts";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -67,7 +69,7 @@ function DesktopApp({ vaultPath, onVaultChange }: { vaultPath: string; onVaultCh
   }, [vaultPath]);
 
   return (
-    <WorkbenchApp
+    <DesktopWorkbenchApp
       endpoint={endpoint}
       state={state}
       onVaultChange={onVaultChange}
@@ -185,4 +187,5 @@ function DesktopRoot() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<DesktopRoot />);
+const root = createRoot(document.getElementById("root")!);
+void installWorkbenchUiFonts().then(() => root.render(<DesktopRoot />));

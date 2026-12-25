@@ -58,6 +58,19 @@ export function registerHomeSummary(
       principal,
     );
   };
+  const selected = (id: string) => plugins.status(id)?.desiredEnabled === true;
+  // Reuse the dispatcher's live policy, including per-caller tool selection and plugin grants.
+  // Checking the outer summary alone does not authorize a previously completed child read.
+  const access = (ctx: CapabilityContext) => {
+    ctx.assertCapabilityCurrent?.();
+    const current = new Set(dispatcherRef.current?.discover(ctx.caller as Caller).map((def) => def.name));
+    return (cap: string) => {
+      const plugin = cap.split(".")[0]!;
+      if (!selected(plugin)) return "disabled";
+      if (!plugins.isEnabled(plugin) || !dispatcherRef.current) return "unavailable";
+      return current.has(cap) ? "ok" : "denied";
+    };
+  };
   // 首页的委托读取和响应投影都复核调用者的当前授权。
   registerKernelCapability(registry, {
     name: "home.notes.recent",
@@ -72,12 +85,16 @@ export function registerHomeSummary(
       const notes = await callHomeDependency(hc, "notes.list", { filter: "all" });
       if (!notes) throw new HuhuError("INTERNAL", "笔记读取暂不可用");
       if (!notes.ok) throw new HuhuError(notes.error.code, notes.error.message);
-      return recentNotes(notes.data as { path: string; title: string }[], async (relative) => {
+      const recent = await recentNotes(notes.data as { path: string; title: string }[], async (relative) => {
         const result = await callHomeDependency(hc, "notes.read", { path: relative });
         return result?.ok ? (result.data as { text: string }).text : "";
       });
+      const check = access(hc);
+      if (check("notes.list") !== "ok") throw new HuhuError("PERMISSION_DENIED", "笔记列表不再可用");
+      return check("notes.read") === "ok" ? recent : recent.map((note) => ({ ...note, snippet: "" }));
     },
   });
+  const availability = z.enum(["ok", "disabled", "denied", "unavailable"]);
   registry.register(
     defineCapability({
       name: "home.summary",
@@ -93,33 +110,72 @@ export function registerHomeSummary(
         notes: z.number(),
         plansEnabled: z.number(),
         recentNotes: z.array(RecentNote),
+        status: z.object({
+          tasksOpen: availability,
+          tasksToday: availability,
+          notes: availability,
+          plansEnabled: availability,
+          recentNotes: availability,
+        }),
         enabled: z.object({ tasks: z.boolean(), notes: z.boolean(), automations: z.boolean(), homecli: z.boolean() }),
       }),
       handler: async (hc) => {
-        const ask = async <T>(cap: string, input: unknown, fallback: T): Promise<T> => {
-          if (!plugins.isEnabled(cap.split(".")[0]!)) return fallback; // 对应插件停用：该卡片为空，不报错
+        const ask = async <T>(
+          cap: string,
+          input: unknown,
+        ): Promise<{ status: z.infer<typeof availability>; data?: T }> => {
+          const id = cap.split(".")[0]!;
+          if (!selected(id)) return { status: "disabled" };
+          if (!plugins.isEnabled(id)) return { status: "unavailable" };
           const r = await callHomeDependency(hc, cap, input);
-          return r?.ok ? (r.data as T) : fallback;
+          if (r?.ok) return { status: "ok", data: r.data as T } as const;
+          if (r && ["PERMISSION_DENIED", "CAPABILITY_NOT_EXPOSED"].includes(r.error.code))
+            return { status: "denied" } as const;
+          return { status: "unavailable" } as const;
         };
-        const open = await ask<{ id: string }[]>("tasks.list", { status: ["open"] }, []);
-        const today = await ask<{ id: string }[]>("tasks.list", { category: "today", status: ["open"] }, []);
-        const notesList = await ask<{ path: string; title: string }[]>("notes.list", { filter: "all" }, []);
-        const plans = await ask("automations.plans.summary", {}, { enabled: 0 });
+        const [open, today, list, plans] = await Promise.all([
+          ask<{ id: string }[]>("tasks.list", { status: ["open"] }),
+          ask<{ id: string }[]>("tasks.list", { category: "today", status: ["open"] }),
+          ask<{ path: string; title: string }[]>("notes.list", { filter: "all" }),
+          ask<{ enabled: number }>("automations.plans.summary", {}),
+        ]);
+        let snippets: z.infer<typeof availability> = list.status;
+        const recent = await recentNotes(list.data ?? [], async (relative) => {
+          const note = await ask<{ text: string }>("notes.read", { path: relative });
+          if (!note.data && snippets !== "denied") snippets = note.status;
+          return note.data?.text ?? "";
+        });
+        const check = access(hc);
+        const final = (cap: string, status: z.infer<typeof availability>) => {
+          const now = check(cap);
+          return now === "ok" ? status : now;
+        };
+        const notes = final("notes.list", list.status);
+        const status = {
+          tasksOpen: final("tasks.list", open.status),
+          tasksToday: final("tasks.list", today.status),
+          notes,
+          plansEnabled: final("automations.plans.summary", plans.status),
+          recentNotes: notes === "ok" && recent.length ? final("notes.read", snippets) : notes,
+        };
         return {
           vault: { id: vault.id, name: vault.info.name },
-          tasksToday: today.length,
-          tasksOpen: open.length,
-          notes: notesList.length,
-          plansEnabled: plans.enabled,
-          recentNotes: await recentNotes(
-            notesList,
-            async (relative) => (await ask("notes.read", { path: relative }, { text: "" })).text,
-          ),
+          tasksToday: status.tasksToday === "ok" ? today.data!.length : 0,
+          tasksOpen: status.tasksOpen === "ok" ? open.data!.length : 0,
+          notes: notes === "ok" ? list.data!.length : 0,
+          plansEnabled: status.plansEnabled === "ok" ? plans.data!.enabled : 0,
+          recentNotes:
+            notes !== "ok"
+              ? []
+              : status.recentNotes === "ok"
+                ? recent
+                : recent.map((note) => ({ ...note, snippet: "" })),
+          status,
           enabled: {
-            tasks: plugins.isEnabled("tasks"),
-            notes: plugins.isEnabled("notes"),
-            automations: plugins.isEnabled("automations"),
-            homecli: plugins.isEnabled("homecli"),
+            tasks: selected("tasks"),
+            notes: selected("notes"),
+            automations: selected("automations"),
+            homecli: selected("homecli"),
           },
         };
       },
@@ -136,8 +192,8 @@ export function registerHomeWidgets(registry: CapabilityRegistry, home: HomeStor
     home,
     vault,
     widgets.map(({ definition }) => definition),
-    () => {
-      events.publish("entity.changed", { kind: "home-dashboard", id: "home", op: "updated" });
+    (kind) => {
+      events.publish("entity.changed", { kind, id: "home", op: "updated" });
     },
   );
 }

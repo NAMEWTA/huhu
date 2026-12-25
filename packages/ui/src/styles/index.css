@@ -3,16 +3,11 @@
    vendor-overrides.css（覆盖 sonner）是仅有的不分层文件：它覆盖运行时注入的无层样式，放进层里会失效（见 .agents/skills-hub/dev/notes/context/design-system.md）。 */
 @layer theme, tokens, base, vendor, components, shell, modules;
 
-@import "@fontsource-variable/noto-sans-sc/wght.css" layer(base);
 @import "@fontsource-variable/jetbrains-mono/wght.css" layer(base);
 @import "./themes.generated.css";
 @import "./tokens.css" layer(tokens);
 @import "./base.css" layer(base);
-@import "@xterm/xterm/css/xterm.css" layer(vendor);
-@import "./components/review.css" layer(components);
 @import "./components/change-etc.css" layer(components);
-@import "./components/file-tree.css" layer(components);
-@import "./components/commit-graph.css" layer(components);
 @import "./components/global.css" layer(components);
 @import "./components/vault-resource-etc.css" layer(components);
 @import "./components/tw.css" layer(components);
@@ -28,22 +23,16 @@
 @import "./components/settings.css" layer(components);
 @import "./components/view-etc.css" layer(components);
 @import "./components/theme-switch.css" layer(components);
-@import "./components/time-arc.css" layer(components);
 @import "./components/overlays.css" layer(components);
 @import "./components/data.css" layer(components);
 @import "./components/tabs.css" layer(components);
-@import "./components/master-detail.css" layer(components);
-@import "./components/swipe-categories.css" layer(components);
-@import "./components/swipe-row.css" layer(components);
+@import "./components/collapsible-row.css" layer(components);
 @import "./components/feedback.css" layer(components);
 @import "./components/sortable.css" layer(components);
-@import "./components/step-flow.css" layer(components);
-@import "./components/collapsible-header.css" layer(components);
 @import "./components/floating-actions.css" layer(components);
 @import "./components/metric-button.css" layer(components);
 @import "./components/record-card.css" layer(components);
 @import "./components/edge-light.css" layer(components);
-@import "./components/status-tree.css" layer(components);
 @import "./components/compact-tabs.css" layer(components);
 @import "./components/completion-feedback.css" layer(components);
 @import "./components/quick-entry-form.css" layer(components);

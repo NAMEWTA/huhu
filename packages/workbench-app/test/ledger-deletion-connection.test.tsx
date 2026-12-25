@@ -2,12 +2,13 @@
 import { defaultDashboardBoard } from "@huhu/contracts";
 import { browserSessionLifetime, checkExitParticipants, localExitRequest, type EngineEndpoint } from "@huhu/workbench";
 import { WorkbenchApp } from "@huhu/workbench-app";
+import { DesktopWorkbenchApp } from "@huhu/workbench-app/desktop";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-vi.mock("@huhu/plugin-notes/ui", () => ({
-  DocumentSessionConnection: () => null,
+vi.mock("@huhu/plugin-notes/ui-runtime", () => ({ DocumentSessionConnection: () => null }));
+vi.mock("@huhu/plugin-notes/ui-meta", () => ({
   createNotesContributions: () => ({
     modules: [
       {
@@ -84,6 +85,9 @@ class Socket {
   send(type: string, payload = {}) {
     this.onmessage?.({ data: JSON.stringify({ type, vaultId, epoch: "epoch", seq: 1, payload }) });
   }
+  heartbeat() {
+    this.onmessage?.({ data: JSON.stringify({ type: "heartbeat", epoch: "epoch", seq: 1, serverNowMs: Date.now() }) });
+  }
 }
 
 async function fetchResponse(url: string, options?: RequestInit) {
@@ -141,6 +145,9 @@ const reviews = () =>
 const advance = (ms = 20) =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
+    // Code promises are not advanced by the synthetic clock. Keep every
+    // original clock interval and wait for the actually requested module.
+    await vi.dynamicImportSettled();
   });
 async function settle() {
   await advance();
@@ -164,14 +171,15 @@ async function resize(value: boolean) {
 async function show(c: Endpoint | null) {
   if (c) endpoints.set(c.endpoint.baseUrl, c);
   const browser = c?.endpoint.host.kind === "browser";
+  const App = browser ? WorkbenchApp : DesktopWorkbenchApp;
   if (browser) history.replaceState(null, "", "/");
   await act(async () => {
     root.render(
-      <WorkbenchApp
+      <App
         key={c?.endpoint.host.kind === "browser" ? c.endpoint.host.sessionId : "desktop"}
         endpoint={c?.endpoint ?? null}
         state={c ? "ready" : "crashed"}
-        browser={browser}
+        {...(browser ? { browser: true } : {})}
       />,
     );
   });
@@ -228,6 +236,17 @@ async function remove(c: Endpoint, page = "home") {
   }
   await click(element("rail-module-" + page));
   await advance(300);
+  // A13 deliberately retains an inactive ledger in its four-slot LRU.
+  // This A08 journey requires the page genuinely unmounted while its pending
+  // deletion receipt remains protected independently, so use the real close-tab action.
+  const close = label("关闭账本标签");
+  expect(close).not.toBeNull();
+  // Closing a retained inactive tab is synchronous: do not move the original
+  // manual-vs-1s retry timing by adding another fake-clock interval.
+  await act(async () => {
+    close!.click();
+    await vi.dynamicImportSettled();
+  });
   if (page === "notes") await click(label("专注模式"));
   else await resize(true);
   hidden(page);
@@ -269,6 +288,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => {
     root.unmount();
+    await vi.dynamicImportSettled();
   });
   document.body.replaceChildren();
   endpoints.clear();
@@ -478,11 +498,20 @@ test("30 秒持续未决只追加 1、2、4 秒三次核权和查回，普通刷
   expect(Socket.opened).toHaveLength(sockets);
   const main = Socket.opened[0]!;
   await act(async () => main.send("hello"));
-  await advance(30000);
+  // This case stipulates an ordinary healthy connection for 30s + 30s.
+  // A13's real server sends application heartbeats every 15s. Reproduce the
+  // same frames and clock total; the separate disconnect cases are unchanged.
+  const advanceConnected = async () => {
+    for (let i = 0; i < 2; i++) {
+      await advance(15_000);
+      await act(async () => main.heartbeat());
+    }
+  };
+  await advanceConnected();
   expect(a.reads).toHaveLength(4);
   await exits(false);
   expect(a.reads).toHaveLength(6);
-  await advance(30000);
+  await advanceConnected();
   expect(a.reads).toHaveLength(6);
   expect(reviews()[0]?.disabled).toBe(false);
   a.receipt = async () => ({ state: "completed" });

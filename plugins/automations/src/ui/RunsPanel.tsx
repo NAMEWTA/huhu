@@ -1,16 +1,7 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { DOMAIN_AUTOMATION_ACTIONS, type Occurrence, type RecentTaskRun, type TaskDto } from "@huhu/contracts";
-import {
-  Badge,
-  Banner,
-  Button,
-  DataTable,
-  Dialog,
-  EmptyState,
-  SearchBox,
-  useRetainedValue,
-  type BadgeTone,
-} from "@huhu/ui";
+import { Badge, Banner, Button, Dialog, EmptyState, SearchBox, useRetainedValue, type BadgeTone } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import {
   CapabilityError,
   requestOpenTask,

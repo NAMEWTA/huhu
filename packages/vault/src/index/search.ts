@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import type { SearchCorpus } from "./search-corpus.js";
 
 const CJK = /[㐀-鿿豈-﫿]/;
 
@@ -32,6 +33,11 @@ export function tokenize(text: string): string[] {
   return tokens;
 }
 
+export type SearchSource =
+  | { kind: "text"; fileKey: string; sha256: string }
+  | { kind: "path"; fileKey: string }
+  | { kind: "oversize"; fileKey: string };
+
 export interface SearchDoc {
   path: string;
   kind: string;
@@ -49,6 +55,18 @@ export interface SearchHit {
   score: number;
 }
 
+export interface SearchOptions {
+  kind?: string;
+  limit?: number;
+  allow?: (path: string) => boolean;
+  relaxed?: boolean;
+  scopeKey?: string;
+  policyStamp?: string;
+}
+
+const insertDoc =
+  "INSERT INTO docs(rowid, path, kind, title, entity_id, ftitle, fbody, ftags, fpath) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
 /**
  * 全文索引：Node 内置的 SQLite（`node:sqlite`）+ FTS5，内存库。倒排表由 SQLite 紧凑存放，不占 Engine 的 JS 堆
  * （原先的 JS 对象索引在 10,000 篇笔记时常驻内存超过 600 MiB 目标）。
@@ -57,9 +75,33 @@ export interface SearchHit {
  * 打分用 bm25，标题权重 3、标签 2、正文与路径 1。 */
 export class SearchIndex {
   private db = SearchIndex.open();
-  private ids = new Map<string, number>();
+  private ids = new Map<string, { id: number; source?: SearchSource }>();
 
-  constructor(private readonly tokenizer = { index: tokenize, query: tokenize }) {}
+  sourceOf(relative: string): Readonly<SearchSource> | undefined {
+    return this.ids.get(relative)?.source;
+  }
+  private reserved = new Map<string, number>();
+  private sequence = 0;
+  private token?: symbol;
+
+  get generation() {
+    return (this.token ??= Symbol());
+  }
+
+  private partition?: { key: string; ids: number[]; db: DatabaseSync };
+  private insert = this.db.prepare(insertDoc);
+  private remove = this.db.prepare("DELETE FROM docs WHERE rowid = ?");
+
+  constructor(
+    private readonly tokenizer = { index: tokenize, query: tokenize },
+    private readonly corpus?: SearchCorpus,
+  ) {}
+
+  invalidateVisibility(invalidateGeneration = false) {
+    if (invalidateGeneration) delete this.token;
+    this.partition?.db.close();
+    delete this.partition;
+  }
 
   private static open(): DatabaseSync {
     const db = new DatabaseSync(":memory:");
@@ -79,41 +121,50 @@ export class SearchIndex {
     return [...new Set(this.tokenizer.index(text))].join(" ");
   }
 
-  upsert(doc: SearchDoc): void {
-    this.removePath(doc.path);
-    const r = this.db
-      .prepare(
-        "INSERT INTO docs(path, kind, title, entity_id, ftitle, fbody, ftags, fpath) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-      )
-      .run(
-        doc.path,
-        doc.kind,
-        doc.title,
-        doc.id ?? null,
-        this.words(doc.title),
-        this.words(doc.body),
-        this.words(doc.tags),
-        this.words(doc.path),
-      );
-    this.ids.set(doc.path, Number(r.lastInsertRowid));
+  upsert(doc: SearchDoc, source?: SearchSource): void {
+    const id = this.ids.get(doc.path)?.id ?? this.reserved.get(doc.path) ?? ++this.sequence;
+    this.drop(doc.path);
+    const compute = () => [doc.title, doc.body, doc.tags, doc.path].map((value) => this.words(value));
+    const terms = this.corpus?.terms(doc, compute, source?.kind === "text" ? source.sha256 : undefined) ?? compute();
+    this.insert.run(id, doc.path, doc.kind, doc.title, doc.id ?? null, ...terms);
+    this.reserved.delete(doc.path);
+    this.ids.set(doc.path, { id, ...(source && { source }) });
   }
 
-  removePath(p: string): void {
-    const id = this.ids.get(p);
+  private drop(p: string) {
+    delete this.token;
+    this.invalidateVisibility();
+    const id = this.ids.get(p)?.id;
     if (id !== undefined) {
-      this.db.prepare("DELETE FROM docs WHERE rowid = ?").run(id);
+      this.remove.run(id);
       this.ids.delete(p);
     }
   }
 
+  /** 撤回只保留与快照顺序对应的行号，不保留正文、词表或标题。 */
+  withdraw(p: string) {
+    if (!this.reserved.has(p)) this.reserved.set(p, this.ids.get(p)?.id ?? ++this.sequence);
+    this.drop(p);
+  }
+
+  removePath(p: string): void {
+    this.reserved.delete(p);
+    this.drop(p);
+  }
+
   clear(): void {
-    this.db.close();
-    this.db = SearchIndex.open();
+    delete this.token;
+    this.reserved.clear();
+    this.invalidateVisibility();
+    this.db.exec("DELETE FROM docs");
     this.ids.clear();
   }
 
   /** 释放数据库（索引被新建的一份替换后调用）。 */
   close(): void {
+    delete this.token;
+    this.reserved.clear();
+    this.invalidateVisibility();
     if (this.db.isOpen) this.db.close();
     this.ids.clear();
   }
@@ -129,40 +180,53 @@ export class SearchIndex {
     return Number(pages) * Number(pageSize);
   }
 
-  query(
-    term: string,
-    opts: { kind?: string; limit?: number; allow?: (path: string) => boolean; relaxed?: boolean } = {},
-  ): SearchHit[] {
-    if (opts.allow) {
-      const selected = new SearchIndex(this.tokenizer);
-      try {
-        const insert = selected.db.prepare(
-          "INSERT INTO docs(path, kind, title, entity_id, ftitle, fbody, ftags, fpath) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        );
-        // 当次授权语料只属于这个查询，填充后一次提交再评分。
-        selected.db.exec("BEGIN");
-        for (const row of this.db
-          .prepare("SELECT path, kind, title, entity_id, ftitle, fbody, ftags, fpath FROM docs")
-          .iterate()) {
-          if (typeof row.path !== "string" || !opts.allow(row.path)) continue;
-          insert.run(
-            row.path,
-            row.kind ?? null,
-            row.title ?? null,
-            row.entity_id ?? null,
-            row.ftitle ?? null,
-            row.fbody ?? null,
-            row.ftags ?? null,
-            row.fpath ?? null,
-          );
-        }
-        selected.db.exec("COMMIT");
-        const { allow: _allow, ...query } = opts;
-        return selected.query(term, query);
-      } finally {
-        selected.close();
-      }
+  // 仅缓存最近一个可见集合。每次重算授权，主体键不能替代物理路径与撤权检查。
+  private visible(allow: (path: string) => boolean, key: string): DatabaseSync | undefined {
+    const ids: number[] = [];
+    try {
+      for (const [path, { id }] of this.ids) if (allow(path)) ids.push(id);
+    } catch (error) {
+      this.invalidateVisibility();
+      throw error;
     }
+    const prior = this.partition;
+    if (prior?.key === key && ids.length === prior.ids.length && ids.every((id, i) => id === prior.ids[i]))
+      return prior.db;
+    this.invalidateVisibility();
+    if (!ids.length) return;
+    if (ids.length === this.ids.size) return this.db;
+    const db = SearchIndex.open();
+    try {
+      db.exec("BEGIN");
+      const insert = db.prepare(insertDoc);
+      const row = this.db.prepare("SELECT * FROM docs WHERE rowid = ?");
+      for (const id of ids) {
+        const doc = row.get(id)!;
+        // 分区使用主库行号，撤回再恢复也不改变同分行的顺序。
+        insert.run(
+          id,
+          doc.path!,
+          doc.kind!,
+          doc.title!,
+          doc.entity_id ?? null,
+          doc.ftitle!,
+          doc.fbody!,
+          doc.ftags!,
+          doc.fpath!,
+        );
+      }
+      db.exec("COMMIT");
+      this.partition = { key, ids, db };
+      return db;
+    } catch (error) {
+      db.close();
+      throw error;
+    }
+  }
+
+  query(term: string, opts: SearchOptions = {}): SearchHit[] {
+    const db = opts.allow ? this.visible(opts.allow, JSON.stringify([opts.scopeKey, opts.policyStamp])) : this.db;
+    if (!db) return [];
     const toks = [...new Set(this.tokenizer.query(term))];
     if (toks.length === 0) return [];
     // 每个词：双引号包住（词里的双引号翻倍），加 * 表示前缀；词之间是 AND
@@ -171,9 +235,9 @@ export class SearchIndex {
       ? terms.flatMap((first, i) => terms.slice(i + 1).map((second) => `(${first} AND ${second})`)).join(" OR ")
       : terms.join(" AND ");
     if (!match) return [];
-    const rows = this.db
+    const rows = db
       .prepare(
-        `SELECT path, kind, title, entity_id, -bm25(docs, 0, 0, 0, 0, 3.0, 1.0, 2.0, 1.0) AS score FROM docs WHERE docs MATCH ?${opts.kind ? " AND kind = ?" : ""} ORDER BY score DESC LIMIT ?`,
+        `SELECT path, kind, title, entity_id, -bm25(docs, 0, 0, 0, 0, 3.0, 1.0, 2.0, 1.0) AS score FROM docs WHERE docs MATCH ?${opts.kind ? " AND kind = ?" : ""} ORDER BY score DESC, rowid LIMIT ?`,
       )
       .all(match, ...(opts.kind ? [opts.kind] : []), opts.limit ?? 50) as {
       path: string;

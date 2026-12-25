@@ -10,16 +10,18 @@ import {
 } from "@huhu/contracts";
 import { AnchoredPopover, Button, Dialog, Disclosure, Select, controlMotion } from "@huhu/ui";
 import {
-  focusPlanField,
-  planFieldApplies,
-  PlanFieldInput,
-  PlanPreviewSave,
   useCapability,
   useEngine,
   useWorkbenchTimeZone,
   WorkbenchTimeZoneStatus,
   type ModuleProps,
 } from "@huhu/workbench";
+import {
+  focusPlanField,
+  planFieldApplies,
+  PlanFieldInput,
+  PlanPreviewSave,
+} from "@huhu/workbench/automation-plan-fields";
 import { useDraftDismissal } from "@huhu/workbench";
 import { TaskReminderFields, useReminderSchedule } from "./TaskReminderEditor.js";
 import { t } from "./i18n.js";

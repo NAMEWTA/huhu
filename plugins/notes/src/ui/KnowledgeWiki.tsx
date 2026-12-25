@@ -12,13 +12,12 @@ import {
   Badge,
   Banner,
   Button,
-  DataTable,
   Dialog,
   EmptyState,
   Field,
   Select,
-  type DataTableColumn,
 } from "@huhu/ui";
+import { DataTable, type DataTableColumn } from "@huhu/ui/data-table";
 import {
   useWorkbenchTimeZone,
   createPlanIntentId,

@@ -1,4 +1,5 @@
-import { Badge, Button, CompactTabs, EmptyState, IconButton, MonthCalendar, SearchBox } from "@huhu/ui";
+import { Badge, Button, CompactTabs, EmptyState, IconButton, SearchBox } from "@huhu/ui";
+import { deferredUi } from "@huhu/ui/deferred";
 import { ContentButton } from "@huhu/ui/controls";
 import {
   FoldVertical,
@@ -17,6 +18,10 @@ import {
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { ResourceTree, type ResourceTreeProps } from "./explorer/ResourceTree.js";
 import { n } from "./i18n.js";
+
+const { component: MonthCalendar } = deferredUi("日记日历", () =>
+  import("@huhu/ui/month-calendar").then(({ MonthCalendar }) => MonthCalendar),
+);
 
 export interface NoteRef {
   path: string;

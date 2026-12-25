@@ -1,5 +1,6 @@
+import { fixtureEntry, writeWebFixture } from "../../../packages/kernel/test/fixtures/web-assets.js";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PluginManifestSchema, type CapabilityResult } from "@huhu/contracts";
@@ -52,7 +53,7 @@ async function fixture() {
   });
   await mkdir(assetRoot);
   await mkdir(vaultRoot);
-  await writeFile(path.join(assetRoot, "index.html"), "<!doctype html><title>Terminal fixture</title>");
+  writeWebFixture(assetRoot, fixtureEntry("Terminal fixture"));
   vault = await Vault.open(vaultRoot, { create: true });
   await mkdir(vault.runtimeDir, { recursive: true, mode: 0o700 });
   const vaultId = vault.id;

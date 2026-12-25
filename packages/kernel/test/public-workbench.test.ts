@@ -1,3 +1,4 @@
+import { fixtureEntry, writeWebFixture } from "./fixtures/web-assets.js";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -63,7 +64,7 @@ async function fixture(authorize = true) {
   mkdirSync(vaultRoot);
   const vault = await Vault.open(vaultRoot, { create: true });
   openVault = vault;
-  writeFileSync(path.join(assetRoot, "index.html"), "<!doctype html><title>Workbench fixture</title>");
+  writeWebFixture(assetRoot, fixtureEntry("Workbench fixture"));
   mkdirSync(path.join(vault.root, "Notes"));
   writeFileSync(path.join(vault.root, paths.a), "fixture note A");
   writeFileSync(path.join(vault.root, paths.b), "fixture note B");

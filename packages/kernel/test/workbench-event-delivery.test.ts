@@ -117,6 +117,10 @@ async function fixture() {
   return { credential, open, counts, close, listeners, publish, projections, denied, events };
 }
 
+function wire(event: ReturnType<Awaited<ReturnType<typeof fixture>>["publish"]>["event"], epoch: string, seq: number) {
+  return { ...event, seq, id: epoch + "-" + seq };
+}
+
 function head(frames: unknown[], type: Head["type"], seq: number) {
   const frame = frames.at(-1);
   expect(frame).toEqual({ type, seq, epoch: expect.any(String) });
@@ -158,7 +162,12 @@ describe.skipIf(process.env["HUHU_P06"] !== "1")("P06 workbench event delivery",
     const shared = f.publish("shared.md");
     expect(shared.calls).toEqual(["a", "b"].map((subject) => ({ id: shared.event.id, subject, allowed: true })));
     expect(shared.sent).toBe(3);
-    const expected = [hello, { seq: 1, ...one.event }, { seq: 2, ...two.event }, { seq: 3, ...shared.event }];
+    const expected = [
+      hello,
+      wire(one.event, hello.epoch, 1),
+      wire(two.event, hello.epoch, 2),
+      wire(shared.event, hello.epoch, 3),
+    ];
     const clients = [first, sibling, other, terminal];
     const closed = clients.map(({ socket }) => once(socket, "close"));
     for (const client of clients) client.socket.close();
@@ -168,7 +177,7 @@ describe.skipIf(process.env["HUHU_P06"] !== "1")("P06 workbench event delivery",
     expect(sibling.frames).toEqual(expected);
     expect(other.frames).toEqual([
       otherHello,
-      { seq: 1, ...shared.event, payload: { path: "shared.md", change: "modified" } },
+      { ...wire(shared.event, otherHello.epoch, 1), payload: { path: "shared.md", change: "modified" } },
     ]);
     expect(terminal.frames).toEqual([]);
     expect(f.listeners()).toEqual([1, 1, 0]);
@@ -185,10 +194,7 @@ describe.skipIf(process.env["HUHU_P06"] !== "1")("P06 workbench event delivery",
     const resumed = await f.open("a", cursor);
     await expect
       .poll(() => resumed.frames)
-      .toEqual([
-        { seq: 4, ...offline.event },
-        { seq: 5, ...last.event },
-      ]);
+      .toEqual([wire(offline.event, hello.epoch, 4), wire(last.event, hello.epoch, 5)]);
     expect(f.projections.slice(start)).toEqual(
       [offline, last].map(({ event }) => ({ id: event.id, subject: "a", allowed: true })),
     );
@@ -200,10 +206,7 @@ describe.skipIf(process.env["HUHU_P06"] !== "1")("P06 workbench event delivery",
     const tail = f.publish("tail.md");
     await expect
       .poll(() => rejected.frames)
-      .toEqual([
-        { ...cursor, type: "resync", seq: 5 },
-        { seq: 6, ...tail.event },
-      ]);
+      .toEqual([{ ...cursor, type: "resync", seq: 5 }, wire(tail.event, hello.epoch, 6)]);
     a.abort();
     await expect.poll(() => f.counts().connections).toBe(0);
     expect(f.publish("revoked.md")).toMatchObject({ calls: [], sent: 0 });
@@ -219,12 +222,12 @@ describe.skipIf(process.env["HUHU_P06"] !== "1")("P06 workbench event delivery",
     const original = head(left.frames, "hello", 0);
     const first = f.publish("first.md");
     const second = await f.open("right", original);
-    expect(second.frames).toEqual([{ seq: 1, ...first.event }]);
+    expect(second.frames).toEqual([wire(first.event, original.epoch, 1)]);
     right.abort();
     await expect.poll(() => f.counts().connections).toBe(1);
     const next = f.publish("next.md");
     expect(next.calls).toHaveLength(1);
-    await expect.poll(() => left.frames.at(-1)).toEqual({ seq: 2, ...next.event });
+    await expect.poll(() => left.frames.at(-1)).toEqual(wire(next.event, original.epoch, 2));
     const web = await f.open("web");
     let desktopEpoch = original.epoch;
     let webEpoch = head(web.frames, "hello", 0).epoch;
@@ -246,7 +249,7 @@ describe.skipIf(process.env["HUHU_P06"] !== "1")("P06 workbench event delivery",
     expect(stale.frames).toEqual([{ type: "resync", seq: 0, epoch: desktopEpoch }]);
     const fresh = f.publish("fresh.md");
     expect(fresh.sent).toBe(2);
-    await expect.poll(() => stale.frames.at(-1)).toEqual({ seq: 1, ...fresh.event });
+    await expect.poll(() => stale.frames.at(-1)).toEqual(wire(fresh.event, desktopEpoch, 1));
     f.close();
     await expect.poll(() => f.counts().connections).toBe(0);
     expect(f.listeners()).toEqual([0, 0, 0]);
@@ -269,9 +272,6 @@ describe.skipIf(process.env["HUHU_P06"] !== "1")("P06 workbench event delivery",
     const live = f.publish("live.md");
     await expect
       .poll(() => resumed.frames)
-      .toEqual([
-        { type: "resync", seq: 2, epoch: hello.epoch },
-        { seq: 3, ...live.event },
-      ]);
+      .toEqual([{ type: "resync", seq: 2, epoch: hello.epoch }, wire(live.event, hello.epoch, 3)]);
   });
 });

@@ -10,34 +10,15 @@ import {
   useWorkbenchFeedback,
 } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
-import {
-  requestOpenPath,
-  takeAutomationSource,
-  useCapability,
-  useEngine,
-  type ModuleContribution,
-  type ModuleProps,
-} from "@huhu/workbench";
-import {
-  BarChart3,
-  BookOpen,
-  CalendarDays,
-  Download,
-  LayoutDashboard,
-  List,
-  Plus,
-  Repeat2,
-  Settings2,
-  Target,
-  Wallet,
-} from "lucide-react";
+import { requestOpenPath, takeAutomationSource, useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
+import { BookOpen, Plus } from "lucide-react";
+import { ledgerSections, type QuickEntry } from "./ledger-navigation.js";
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Book, BookList, RemovalPreview } from "../shared/books.js";
 import { AccountTypeField } from "./AccountEditor.js";
 import { Overview } from "./Overview.js";
 import { AccountsSection } from "./Accounts.js";
 import { LedgerBudgets } from "./Budgets.js";
-import { useRecordDeletion } from "./record-deletion.js";
 import { RecordsSection, type RecordFilterDraft } from "./Records.js";
 import { LedgerCalendar, LedgerReports } from "./Reports.js";
 import { LedgerRecurringPage } from "./Recurring.js";
@@ -50,31 +31,15 @@ import { LedgerBackupsSection } from "./Backups.js";
 import { bookVersion as version, currencies, LedgerField, useLedgerAction } from "./primitives.js";
 import "./ledger.css";
 
-const ledgerSections = [
-  { id: "overview", label: "总览", icon: <LayoutDashboard size={16} aria-hidden /> },
-  { id: "records", label: "流水", icon: <List size={16} aria-hidden /> },
-  { id: "accounts", label: "账户", icon: <Wallet size={16} aria-hidden /> },
-  { id: "budgets", label: "预算", icon: <Target size={16} aria-hidden /> },
-  { id: "recurring", label: "固定收支与贷款", icon: <Repeat2 size={16} aria-hidden /> },
-  { id: "calendar", label: "日历", icon: <CalendarDays size={16} aria-hidden /> },
-  { id: "reports", label: "报表", icon: <BarChart3 size={16} aria-hidden /> },
-  { id: "books", label: "账本设置", icon: <Settings2 size={16} aria-hidden /> },
-  { id: "backups", label: "导入与恢复", icon: <Download size={16} aria-hidden /> },
-];
 type Editor = { mode: "create" } | { mode: "rename"; book: Book } | { mode: "remove"; preview: RemovalPreview };
 
-interface QuickEntry {
-  subscribe(listener: () => void): () => void;
-  get(): boolean;
-  set(pending: boolean): void;
-}
-function LedgerModule(props: ModuleProps & { quick: QuickEntry }) {
+export function LedgerModule(props: ModuleProps & { quick: QuickEntry }) {
   const engine = useEngine();
   return <LedgerPage key={engine.vaultId} {...props} />;
 }
 
 function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { quick: QuickEntry }) {
-  const { vaultId } = useEngine();
+  const engine = useEngine();
   const quickEntry = useSyncExternalStore(quick.subscribe, quick.get);
   const list = useCapability<BookList>("ledger.books.list", {});
   const feedback = useWorkbenchFeedback("ledger");
@@ -130,7 +95,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
   const target = cycleJump && cycleJump.bookId === selectedBookId ? cycleJump.target : undefined;
   useEffect(() => {
     if (section !== "recurring") return;
-    const requested = takeAutomationSource(vaultId, "ledger");
+    const requested = takeAutomationSource(engine, "ledger");
     if (requested?.source.object.kind === "ledger-recurring") {
       try {
         const ids: unknown = JSON.parse(requested.source.object.id);
@@ -140,7 +105,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
         /* The source object is no longer addressable. */
       }
     }
-  }, [vaultId, section]);
+  }, [engine, section]);
   useEffect(() => {
     const header = cycleHeading.current;
     if (section !== "recurring" || !target || !header) return;
@@ -540,53 +505,4 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
       </DialogPresence>
     </div>
   );
-}
-
-export { LedgerDeletionConnection, notifyLedgerConnection } from "./record-deletion.js";
-
-export function createLedgerContributions(openRecords: () => void) {
-  let requested = false;
-  const listeners = new Set<() => void>();
-  const quick: QuickEntry = {
-    get: () => requested,
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    set: (value) => {
-      if (requested === value) return;
-      requested = value;
-      for (const listener of listeners) listener();
-    },
-  };
-  const module: ModuleContribution = {
-    id: "ledger",
-    plugin: "ledger",
-    title: "账本",
-    group: "primary",
-    order: 55,
-    icon: <Wallet size={18} aria-hidden />,
-    badge: function usePendingReceipt() {
-      return useRecordDeletion().reviewPhase ? 1 : null;
-    },
-    component: (props) => <LedgerModule {...props} quick={quick} />,
-    nav: "shell",
-    sections: ledgerSections,
-  };
-  return {
-    modules: [module],
-    commands: [
-      {
-        id: "ledger.record",
-        plugin: "ledger",
-        title: "记一笔",
-        run: () => {
-          quick.set(true);
-          openRecords();
-        },
-      },
-    ],
-  };
 }

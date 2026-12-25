@@ -1,4 +1,5 @@
 import { errors } from "@huhu/contracts";
+import { knowledgeAccessState, KnowledgeWriter } from "@huhu/plugin-notes/engine";
 import {
   createHuhuContext,
   EventBus,
@@ -30,13 +31,27 @@ export async function startVaultRuntime(
   defer: (fn: () => void | Promise<void>) => void,
   onStop: (fn: () => void) => void,
 ) {
-  const index = new VaultIndex(vault.root);
+  const index = new VaultIndex(vault.root, vault.files);
   defer(() => index.close());
   onStop(() => index.cancel());
   registerVaultCapabilities(registry, vault, index);
   const events = new EventBus(() => vault.id);
+  const operations = new OperationLog(vault.files, path.join(vault.stateDir, "operations"));
+  // 使用知识库已有的墓碑与还原判定。只读取发布快照，不授予查询权限。
+  const publication = new KnowledgeWriter(vault.files, operations);
+  const refreshVisibility = () => {
+    try {
+      const state = knowledgeAccessState(vault.files, publication, true);
+      const withdrawn = state.paths.filter((rule) => rule.state === "withdrawn").map((rule) => rule.path);
+      index.invalidateVisibility(state.available ? new Set(withdrawn) : null);
+    } catch {
+      index.invalidateVisibility(null);
+    }
+  };
   defer(
     events.subscribe((event) => {
+      if (event.type === "knowledge.policyChanged") refreshVisibility();
+      else if (event.type === "plugin.stateChanged") index.invalidateVisibility();
       if (
         event.type === "plugin.stateChanged" ||
         (event.type === "entity.changed" &&
@@ -46,9 +61,12 @@ export async function startVaultRuntime(
         taskMcp.recheck();
     }),
   );
-  const operations = new OperationLog(vault.files, path.join(vault.stateDir, "operations"));
-  const repo = new SemanticRepository(vault.files, operations);
-  repo.onWritten = (paths) => index.refreshPaths(paths);
+  const repo = new SemanticRepository(vault.files, operations, undefined, true);
+  defer(vault.files.receipts.onRemoval((relative) => repo.invalidatePaths([relative])));
+  repo.onWritten = (paths) => {
+    repo.invalidatePaths(paths);
+    index.refreshPaths(paths);
+  };
   const deletion = new SystemDeletion(
     vault.files,
     opts.moveToSystemTrash ??
@@ -78,18 +96,22 @@ export async function startVaultRuntime(
     operations.recover();
     await syncSkills(opts.signal);
   }
+  refreshVisibility();
   const watcher = new VaultWatcher({
     root: vault.root,
+    readOnlyRoot: vault.files.readOnlyRoot,
     receipts: vault.files.receipts,
     onChanges: (changes) => {
+      repo.invalidatePaths(changes.flatMap((change) => (change.from ? [change.from, change.path] : [change.path])));
       index.applyChanges(changes);
       for (const c of changes)
         events.publish("vault.fileChanged", { path: c.path, change: c.change, ...(c.from ? { from: c.from } : {}) });
     },
     onDirChanges: (paths) => {
+      repo.invalidatePaths(paths);
       for (const p of paths) events.publish("vault.dirChanged", { path: p });
     },
-    onDegraded: () => undefined,
+    onDegraded: () => repo.onWatchDegraded(),
   });
   defer(() => watcher.close({ flush: true }));
   await watcher.start((snapshot) => index.build(opts.signal, snapshot), opts.signal);

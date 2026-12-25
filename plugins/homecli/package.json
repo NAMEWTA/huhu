@@ -7,7 +7,10 @@
     "./engine": "./src/engine/index.ts",
     "./shared": "./src/shared/index.ts",
     "./ui": "./src/ui/index.tsx",
-    "./manifest": "./huhu-plugin.json"
+    "./manifest": "./huhu-plugin.json",
+    "./ui-meta": "./src/ui/contributions.tsx",
+    "./ui-widget": "./src/ui/widget-entry.ts",
+    "./ui-settings": "./src/ui/settings-entry.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

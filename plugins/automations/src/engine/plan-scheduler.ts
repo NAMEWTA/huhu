@@ -15,6 +15,7 @@ import type { RegisteredAutomationAction } from "./action-registry.js";
 import { currentIntervalSlot, nextPlanSlot, planSlotsAfter, slotDueAt, type PlanSlot } from "./clock.js";
 import {
   acknowledgeOccurrence,
+  decodeJournalEntry,
   actionReceiptSchema,
   insertOccurrence,
   journalEntry,
@@ -121,6 +122,7 @@ const batchSize = 64;
 
 export class PlanScheduler {
   private readonly lifetime = new AbortController();
+  private selecting = false;
   private readonly active = new Set<string>();
   private readonly heartbeatMs: number;
   private readonly reconciliationMs: number;
@@ -264,9 +266,21 @@ export class PlanScheduler {
   }
 
   async tick(): Promise<void> {
-    if (this.plans.database.readOnly || this.lifetime.signal.aborted) return;
+    if (this.selecting || this.plans.database.readOnly || this.lifetime.signal.aborted) return;
+    // 只防止同步领取重入。一个慢动作不能阻塞其他计划的下一次心跳。
+    this.selecting = true;
+    let work: Promise<void>[];
+    try {
+      work = this.select();
+    } finally {
+      this.selecting = false;
+    }
+    await Promise.all(work);
+  }
+
+  private select(): Promise<void>[] {
     const actionIds = [...new Set(this.options.actionIds())];
-    if (!actionIds.length) return;
+    if (!actionIds.length) return [];
     const scope = { ...this.plans.executionScope(), actionIds };
     const now = this.plans.now().getTime();
     const selected = JSON.stringify(actionIds);
@@ -320,12 +334,33 @@ export class PlanScheduler {
       }
     }
     const free = this.concurrency - this.active.size;
-    if (free <= 0) return;
-    const ids = this.plans.database.read((db) => pendingOccurrences(db, scope, [...this.active], now, free)) ?? [];
+    if (free <= 0) return [];
+    const entries: JournalEntry[] = [];
+    const excluded = [...this.active];
+    // 连接错误在派发前整批上抛。只隔离本轮解码失败的计划，不改变其原始状态或重新发送。
+    while (entries.length < free) {
+      const remaining = free - entries.length;
+      const rows = this.plans.database.read((db) => pendingOccurrences(db, scope, excluded, now, remaining)) ?? [];
+      for (const row of rows) {
+        const planId = String(row.plan_id);
+        const occurrenceId = String(row.occurrence_id);
+        excluded.push(planId);
+        try {
+          const entry = decodeJournalEntry(row);
+          if (entry.occurrence.occurrenceId !== occurrenceId || entry.occurrence.plan.planId !== planId)
+            throw new Error("计划执行记录标识不一致");
+          entries.push(entry);
+        } catch (cause) {
+          this.options.onError?.(
+            Object.assign(new Error("无法核验计划执行记录 " + occurrenceId, { cause }), { occurrenceId }),
+          );
+        }
+      }
+      if (rows.length < remaining) break;
+    }
     const work: Promise<void>[] = [];
-    for (const id of ids) {
-      const entry = this.plans.database.read((db) => journalEntry(db, id));
-      if (!entry || this.active.has(entry.occurrence.plan.planId)) continue;
+    for (const entry of entries) {
+      if (this.active.has(entry.occurrence.plan.planId)) continue;
       const planId = entry.occurrence.plan.planId;
       this.active.add(planId);
       work.push(
@@ -336,7 +371,7 @@ export class PlanScheduler {
           .finally(() => this.active.delete(planId)),
       );
     }
-    await Promise.all(work);
+    return work;
   }
 
   private automaticAllowed(slot: string): boolean {

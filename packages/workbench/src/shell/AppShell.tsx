@@ -10,9 +10,9 @@ import {
   Segmented,
   SlideDrawer,
   TabLayoutContext,
+  APPEARANCE_CHANGED,
   TabStrip,
   stripTabId,
-  useCrossfadePaneActive,
   useNarrowNavigation,
   useWorkbenchFeedback,
   type CrossfadePane,
@@ -54,6 +54,8 @@ import {
   type RefObject,
 } from "react";
 import { useStore } from "zustand";
+import { useShallow } from "zustand/react/shallow";
+import { useKeepAlive, ModulePane } from "./keep-alive.js";
 import type { StoreApi } from "zustand/vanilla";
 import {
   ModuleIconsContext,
@@ -71,13 +73,7 @@ import { WindowTitleBar } from "./WindowTitleBar.js";
 import { focusOpenedModule } from "./destination-focus.js";
 import { VaultMenu } from "./VaultMenu.js";
 import { VaultSwitchContext, VaultSwitchDialog } from "./VaultSwitchDialog.js";
-import {
-  registerModuleLeaveGuard,
-  SIDEBAR_DEFAULT,
-  SIDEBAR_MAX,
-  SIDEBAR_MIN,
-  type UiState,
-} from "../state/ui-store.js";
+import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, type UiState } from "../state/ui-store.js";
 import { collectDirtyDocs } from "../state/flushers.js";
 import { checkExitParticipants, localExitRequest } from "../state/exit-participants.js";
 
@@ -127,47 +123,6 @@ export interface AppShellProps {
 }
 
 const EMPTY_PANE = "__empty__";
-const isTerminalTab = (id: string) => id === "ssh" || id === "homecli";
-
-function VisitedPane({ children }: { children: ReactNode }) {
-  const active = useCrossfadePaneActive();
-  const [visited, setVisited] = useState(active);
-  if (active && !visited) setVisited(true);
-  return visited ? children : null;
-}
-
-function useVisitedModulePane(
-  module: ModuleContribution | undefined,
-  storedSection: string | undefined,
-  ui: StoreApi<UiState>,
-  navigate: (id: string, target?: string) => void,
-  { restoreFocus = false } = {},
-) {
-  const View = module?.component;
-  const id = module?.id;
-  const section = module?.sections?.find((item) => item.id === storedSection)?.id ?? module?.sections?.[0]?.id ?? "";
-  return useMemo<CrossfadePane | undefined>(() => {
-    if (!View || !id) return undefined;
-    const content = (
-      <VisitedPane>
-        <ModuleBoundary moduleId={id}>
-          <View
-            section={section}
-            onSection={(next) => ui.getState().setSection(id, next)}
-            onNavigate={navigate}
-            registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, id, guard)}
-          />
-        </ModuleBoundary>
-      </VisitedPane>
-    );
-    return {
-      key: id,
-      restoreFocus,
-      node: content,
-    };
-  }, [View, id, section, ui, navigate, restoreFocus]);
-}
-
 type NavSection = NonNullable<ModuleContribution["sections"]>[number];
 type ShellNavigation = ({ kind: "workbench" } | { kind: "section"; moduleId: string }) & {
   narrow: boolean;
@@ -219,6 +174,106 @@ function SectionNavigation({
   );
 }
 
+function ModuleSidebar({
+  active,
+  ui,
+  hidden,
+  sidebarId,
+  restoreSectionFocus,
+  sectionNavLabel,
+  sections,
+  section,
+  setSection,
+}: {
+  active: ModuleContribution;
+  ui: StoreApi<UiState>;
+  hidden: boolean;
+  sidebarId: string;
+  restoreSectionFocus: (element: HTMLElement | null) => void | (() => void);
+  sectionNavLabel: string;
+  sections: readonly NavSection[];
+  section: string;
+  setSection: (id: string) => void;
+}) {
+  const [preview, setSidebarPreview] = useState<number | null>(null);
+  const width = useStore(ui, (state) => state.sidebarWidth);
+  const follow = useStore(ui, (state) => state.followAppearance);
+  const readWidth = () =>
+    Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sidebar-w")) || SIDEBAR_DEFAULT;
+  const [themeWidth, setThemeWidth] = useState(readWidth);
+  useLayoutEffect(() => {
+    const sync = () => setThemeWidth(readWidth());
+    sync();
+    window.addEventListener(APPEARANCE_CHANGED, sync);
+    return () => window.removeEventListener(APPEARANCE_CHANGED, sync);
+  }, []);
+  const sidebarWidth = preview ?? (follow ? themeWidth : width);
+  useLayoutEffect(() => {
+    if (hidden) setSidebarPreview(null);
+  }, [hidden]);
+  return (
+    <>
+      <CrossfadeSwitch
+        className="shell-sidebar-surface"
+        mode="instant"
+        style={{
+          width: hidden ? 0 : sidebarWidth,
+        }}
+        activeKey={hidden ? null : active.id}
+        panes={
+          hidden
+            ? []
+            : [
+                {
+                  key: active.id,
+                  node: (
+                    <aside
+                      id={`${sidebarId}-${active.id}`}
+                      className="hu-primary-nav"
+                      aria-label="模块侧栏"
+                      data-region="sidebar"
+                      style={{
+                        width: sidebarWidth,
+                      }}
+                    >
+                      <div className="hu-nav-heading">
+                        <strong>{active.title}</strong>
+                      </div>
+                      <SectionNavigation
+                        navRef={restoreSectionFocus}
+                        label={sectionNavLabel}
+                        moduleId={active.id}
+                        sections={sections}
+                        current={section}
+                        onSelect={setSection}
+                      />
+                    </aside>
+                  ),
+                },
+              ]
+        }
+      />
+      {!hidden ? (
+        <AdjustableSeparator
+          ref={restoreSectionFocus}
+          key={active.id}
+          variant="divider"
+          label="调整导航栏宽度"
+          controls={`${sidebarId}-${active.id}`}
+          value={sidebarWidth}
+          min={SIDEBAR_MIN}
+          max={SIDEBAR_MAX}
+          step={12}
+          edge="start"
+          onPreviewChange={setSidebarPreview}
+          onChange={ui.getState().setSidebarWidth}
+          onReset={ui.getState().resetSidebarWidth}
+        />
+      ) : null}
+    </>
+  );
+}
+
 const ENGINE_TEXT = {
   ready: "引擎就绪",
   starting: "引擎启动中",
@@ -243,7 +298,40 @@ export function AppShell({
   const requestLogout = useContext(BrowserLogoutContext);
   const feedback = useWorkbenchFeedback();
   const { modules, settingsPages, pluginsPending } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
-  const s = useStore(ui);
+  const s = useStore(
+    ui,
+    useShallow(
+      ({
+        activeModule,
+        openTabs,
+        sections,
+        tabLayout,
+        focusMode,
+        sidebarCollapsed,
+        setTabLayout,
+        setFocusMode,
+        toggleSidebar,
+        setPaletteOpen,
+        setSection,
+        openModule,
+        closeTabs,
+      }) => ({
+        activeModule,
+        openTabs,
+        section: activeModule ? sections[activeModule] : undefined,
+        tabLayout,
+        focusMode,
+        sidebarCollapsed,
+        setTabLayout,
+        setFocusMode,
+        toggleSidebar,
+        setPaletteOpen,
+        setSection,
+        openModule,
+        closeTabs,
+      }),
+    ),
+  );
   const vaultId = useOptionalEngine()?.vaultId;
   const moduleTabId = useId();
   const tabLayout = useMemo(() => ({ layout: s.tabLayout, setLayout: s.setTabLayout }), [s.tabLayout, s.setTabLayout]);
@@ -363,7 +451,6 @@ export function AppShell({
   );
   const moduleIcons = useMemo(() => registry.pluginIcons(), [modules, registry]);
   const active = modules.find((m) => m.id === s.activeModule) ?? null;
-  const Active = active?.component;
   const { order } = usePluginOrder(vaultId);
   const { main, system } = useMemo(() => railGroups(modules, order), [modules, order]);
   const home = modules.find((m) => m.id === "home") ?? modules[0] ?? null;
@@ -381,18 +468,20 @@ export function AppShell({
     [active, settingsPages],
   );
   // 当前分区不在可见列表里（插件被停用、切换 Vault 等）时，回到第一项
-  const stored = (active && s.sections[active.id]) || "";
+  const stored = s.section ?? "";
   const section = sections.some((x) => x.id === stored) ? stored : (sections[0]?.id ?? "");
   /** 模块内的跳转：不走 openModule 的“目标已是当前模块就切换侧栏折叠”逻辑；设置页不存在（插件已停用）时落到第一项并提示。 */
   const navigate = useCallback(
     (id: string, target?: string) => {
       const state = ui.getState();
-      if (target) {
+      const select = () => {
+        if (!target) return;
         if (id === "settings" && !settingsPages.some((p) => p.id === target))
           feedback("该插件未启用，对应的设置页不可用", "warning");
         else state.setSection(id, target);
-      }
-      if (ui.getState().activeModule !== id) state.openModule(id);
+      };
+      if (state.activeModule !== id) void state.openModule(id, { onOpen: select });
+      else select();
     },
     [feedback, settingsPages, ui],
   );
@@ -401,18 +490,6 @@ export function AppShell({
     currentTarget.focus({ preventScroll: true });
     s.setPaletteOpen(true);
   };
-  // Settings and Home can share an open editor. The exit transaction then sees both the board and the note.
-  const showNotes = active?.id === "notes";
-  const notesVisited = useRef(false);
-  const alongsideNotes = active?.id === "settings" || active?.id === "home";
-  useEffect(() => {
-    if (!alongsideNotes) notesVisited.current = showNotes;
-  }, [alongsideNotes, showNotes]);
-  const retainNotes = showNotes || (alongsideNotes && notesVisited.current);
-  const Notes =
-    retainNotes && s.openTabs.includes("notes")
-      ? modules.find((module) => module.id === "notes")?.component
-      : undefined;
   const shellNav = active?.nav === "shell" && sections.length > 0;
   const sectionNavOpen = nav?.kind === "section" && narrow && nav.moduleId === active?.id && nav.open;
   const sectionNavLabel = `${active?.title ?? "模块"}导航`;
@@ -441,8 +518,6 @@ export function AppShell({
     return () => observer.disconnect();
   }, [navOpen, sectionNavOpen]);
   const sidebarId = useId();
-  const [sidebarPreview, setSidebarPreview] = useState<number | null>(null);
-  const sidebarWidth = sidebarPreview ?? s.sidebarWidth;
   const restoreSectionFocus = useCallback((element: HTMLElement | null) => {
     if (!element) return;
     return () => {
@@ -454,9 +529,6 @@ export function AppShell({
       });
     };
   }, []);
-  useLayoutEffect(() => {
-    setSidebarPreview(null);
-  }, [active?.id, narrow, s.focusMode, s.sidebarCollapsed, shellNav]);
 
   const menuItems: MenuAction[] = [
     ...(home ? [{ id: "home", icon: House, label: "返回工作台", run: () => navigate(home.id) }] : []),
@@ -477,74 +549,32 @@ export function AppShell({
     engineState === "ready" &&
     moduleTabs.some(({ id }) => id === s.activeModule);
 
-  const findOpenModule = (id: string) =>
-    s.openTabs.includes(id) ? modules.find((module) => module.id === id) : undefined;
-  const homePane = useVisitedModulePane(findOpenModule("home"), s.sections.home, ui, navigate);
-  // Mounting the Tasks list with a large Vault takes longer than one frame, so a visited Tasks tab stays mounted
-  // and switching back to it only reveals it.
-  const tasksPane = useVisitedModulePane(findOpenModule("tasks"), s.sections.tasks, ui, navigate, {
-    restoreFocus: true,
-  });
-  const panes: CrossfadePane[] = [];
-  if (Notes && engineState === "ready") {
-    panes.push({
-      key: "notes",
-      node: (
-        <ModuleBoundary moduleId="notes">
-          <Notes
-            active={showNotes || active?.id === "home"}
-            section={s.sections.notes ?? ""}
-            onSection={(id) => s.setSection("notes", id)}
-            onNavigate={navigate}
-          />
-        </ModuleBoundary>
-      ),
-    });
-  }
-  if (engineState === "ready") {
-    if (homePane) panes.push(homePane);
-    if (tasksPane) panes.push(tasksPane);
-    for (const module of modules) {
-      if (!isTerminalTab(module.id) || !s.openTabs.includes(module.id)) continue;
-      const Terminal = module.component;
-      panes.push({
-        key: module.id,
-        node: (
-          <ModuleBoundary moduleId={module.id}>
-            <Terminal
-              active={module.id === active?.id}
-              section={s.sections[module.id] ?? module.sections?.[0]?.id ?? ""}
-              onSection={(id) => s.setSection(module.id, id)}
-              onNavigate={navigate}
-              registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, module.id, guard)}
-            />
-          </ModuleBoundary>
-        ),
-      });
-    }
-    if (
-      Active &&
-      active &&
-      !showNotes &&
-      !isTerminalTab(active.id) &&
-      active.id !== homePane?.key &&
-      active.id !== tasksPane?.key
-    ) {
-      panes.push({
-        key: active.id,
-        node: (
-          <ModuleBoundary moduleId={active.id}>
-            <Active
-              section={section}
-              onSection={setSection}
-              onNavigate={navigate}
-              registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, active.id, guard)}
-            />
-          </ModuleBoundary>
-        ),
-      });
-    }
-  }
+  const { retained, register, revision, safeRevision, dialog } = useKeepAlive(ui, modules, engineState === "ready");
+  const panes: CrossfadePane[] = retained.map((module) => ({
+    key: module.id,
+    restoreFocus: module.id === "tasks",
+    node: (
+      <ModuleBoundary
+        key={
+          module.id === "safe"
+            ? revision + "-" + safeRevision
+            : module.id === "ssh" || module.id === "homecli"
+              ? module.id
+              : revision
+        }
+        moduleId={module.id}
+      >
+        <ModulePane
+          module={module}
+          ui={ui}
+          navigate={navigate}
+          register={register}
+          alongsideHome={module.id === "notes" && active?.id === "home"}
+          settingsSection={module.id === "settings" && active?.id === "settings" ? section : undefined}
+        />
+      </ModuleBoundary>
+    ),
+  }));
   if (!active) {
     const installedModule = s.activeModule !== null && registry.hasModule(s.activeModule);
     panes.push({
@@ -574,6 +604,7 @@ export function AppShell({
   const selectFromOverlay = (id: string) => {
     afterNavClosed.current = (isNarrow) =>
       void ui.getState().openModule(id, {
+        returnFocus: () => navButtonRef.current,
         isCurrent: () => registry.getSnapshot().modules.some((module) => module.id === id),
         onOpen: () => {
           if (!isNarrow) focusOpenedModule(ui, id);
@@ -589,7 +620,17 @@ export function AppShell({
       active={s.activeModule}
       expanded={!railVisible || railExpanded}
       overlay={!railVisible}
-      openModule={railVisible ? s.openModule : selectFromOverlay}
+      openModule={
+        railVisible
+          ? (id) =>
+              void s.openModule(id, {
+                returnFocus: () =>
+                  Array.from(
+                    document.getElementById(railId)?.querySelectorAll<HTMLElement>("[data-module-id]") ?? [],
+                  ).find((el) => el.dataset.moduleId === id) ?? navButtonRef.current,
+              })
+          : selectFromOverlay
+      }
       menuItems={menuItems}
       navigation={navButtonRef}
       currentRef={currentNavItemRef}
@@ -754,7 +795,9 @@ export function AppShell({
                     label="已打开的功能"
                     tabs={moduleTabs}
                     activeId={s.activeModule}
-                    onActivate={s.openModule}
+                    onActivate={(id) =>
+                      s.openModule(id, { returnFocus: () => document.getElementById(stripTabId(moduleTabId, id)) })
+                    }
                     onClose={s.closeTabs}
                     closeLabel={(tab) => `关闭${tab.label}标签`}
                     closeImpact={async (tab) => {
@@ -816,71 +859,18 @@ export function AppShell({
                   {/* 切换插件时侧栏宽度可能变化，旧页不能留在新布局里继续绘制。 */}
                   <div className="shell-module-row">
                     {!narrow && shellNav && active ? (
-                      <>
-                        <CrossfadeSwitch
-                          className="shell-sidebar-surface"
-                          mode="instant"
-                          style={{
-                            width:
-                              s.sidebarCollapsed || s.focusMode
-                                ? 0
-                                : sidebarWidth === SIDEBAR_DEFAULT
-                                  ? "var(--sidebar-w, 220px)"
-                                  : sidebarWidth,
-                          }}
-                          activeKey={s.sidebarCollapsed || s.focusMode ? null : active.id}
-                          panes={
-                            s.sidebarCollapsed || s.focusMode
-                              ? []
-                              : [
-                                  {
-                                    key: active.id,
-                                    node: (
-                                      <aside
-                                        id={`${sidebarId}-${active.id}`}
-                                        className="hu-primary-nav"
-                                        aria-label="模块侧栏"
-                                        data-region="sidebar"
-                                        style={{
-                                          width:
-                                            sidebarWidth === SIDEBAR_DEFAULT ? "var(--sidebar-w, 220px)" : sidebarWidth,
-                                        }}
-                                      >
-                                        <div className="hu-nav-heading">
-                                          <strong>{active.title}</strong>
-                                        </div>
-                                        <SectionNavigation
-                                          navRef={restoreSectionFocus}
-                                          label={sectionNavLabel}
-                                          moduleId={active.id}
-                                          sections={sections}
-                                          current={section}
-                                          onSelect={setSection}
-                                        />
-                                      </aside>
-                                    ),
-                                  },
-                                ]
-                          }
-                        />
-                        {!s.focusMode && !s.sidebarCollapsed ? (
-                          <AdjustableSeparator
-                            ref={restoreSectionFocus}
-                            key={active.id}
-                            variant="divider"
-                            label="调整导航栏宽度"
-                            controls={`${sidebarId}-${active.id}`}
-                            value={sidebarWidth}
-                            min={SIDEBAR_MIN}
-                            max={SIDEBAR_MAX}
-                            step={12}
-                            edge="start"
-                            onPreviewChange={setSidebarPreview}
-                            onChange={s.setSidebarWidth}
-                            onReset={() => s.setSidebarWidth(SIDEBAR_DEFAULT)}
-                          />
-                        ) : null}
-                      </>
+                      <ModuleSidebar
+                        key={active.id}
+                        active={active}
+                        ui={ui}
+                        hidden={s.sidebarCollapsed || s.focusMode}
+                        sidebarId={sidebarId}
+                        restoreSectionFocus={restoreSectionFocus}
+                        sectionNavLabel={sectionNavLabel}
+                        sections={sections}
+                        section={section}
+                        setSection={setSection}
+                      />
                     ) : null}
                     <main className="hu-main-shell" data-region="content">
                       {engineState !== "ready" ? (
@@ -923,6 +913,7 @@ export function AppShell({
                   </div>
                 </div>
               </div>
+              {dialog}
               <footer className="shell-status-bar">
                 <span className="shell-connection" data-ready={engineState === "ready" || undefined}>
                   <span className="shell-status-dot" />

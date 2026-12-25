@@ -1,81 +1,35 @@
-import { APPEARANCE_DENSITIES, DEFAULT_DENSITY, type AppearanceDensity } from "@huhu/contracts";
-import { DEFAULT_THEME, THEME_IDS, type ThemeId } from "./themes/schema.js";
-
-export const MODES = ["light", "dark", "system"] as const;
-export type Mode = (typeof MODES)[number];
-export type Motion = "system" | "standard" | "reduced";
-export type MotionPreference = "system" | "reduced" | "full";
-
-export interface MotionPolicy {
-  preference: MotionPreference;
-  systemReduced: boolean;
-  reduced: boolean;
-}
-
-export interface Appearance {
-  theme: ThemeId;
-  mode: Mode;
-  motion: Motion;
-  fontSize: number;
-  density: AppearanceDensity;
-  /** 导航栏宽度（176–300）。 */
-  navWidth: number;
-}
-
-type Raw = Partial<Record<keyof Appearance, unknown>>;
-
-/** 非法值回退到默认主题（Claude）与跟随系统；旧值（例如已删除的主题 id）同样按非法处理，不做迁移。 */
-export function normalizeAppearance(a: Raw): Appearance {
-  return {
-    theme: THEME_IDS.includes(a.theme as ThemeId) ? (a.theme as ThemeId) : DEFAULT_THEME,
-    mode: MODES.includes(a.mode as Mode) ? (a.mode as Mode) : "system",
-    motion: a.motion === "standard" || a.motion === "reduced" ? a.motion : "system",
-    fontSize: typeof a.fontSize === "number" && a.fontSize >= 12 && a.fontSize <= 18 ? Math.round(a.fontSize) : 14,
-    density: APPEARANCE_DENSITIES.find((density) => density === a.density) ?? DEFAULT_DENSITY,
-    navWidth: typeof a.navWidth === "number" && a.navWidth >= 176 && a.navWidth <= 300 ? Math.round(a.navWidth) : 220,
-  };
-}
-
-/** mode=system 时解析为 light/dark。 */
-export function resolveMode(mode: Mode, prefersDark: boolean): "light" | "dark" {
-  return mode === "system" ? (prefersDark ? "dark" : "light") : mode;
-}
-
-export function resolveMotionPreference(preference: MotionPreference, systemReduced: boolean): MotionPolicy {
-  return { preference, systemReduced, reduced: systemReduced || preference === "reduced" };
-}
-
-function motionForSetting(motion: Motion, systemReduced: boolean): MotionPolicy {
-  return resolveMotionPreference(motion === "standard" ? "full" : motion, systemReduced);
-}
-
-export function applyAppearance(
-  root: HTMLElement,
-  appearance: Appearance,
-  prefersDark: boolean,
-  motion: MotionPolicy,
-): void {
-  root.dataset["theme"] = appearance.theme;
-  root.dataset["mode"] = resolveMode(appearance.mode, prefersDark);
-  root.dataset["motion"] = motion.reduced ? "reduced" : "full";
-  root.dataset["motionPreference"] = appearance.motion;
-  root.dataset["density"] = appearance.density;
-  root.style.setProperty("--font-size", `${appearance.fontSize}px`);
-  root.style.setProperty("--sidebar-w", `${appearance.navWidth}px`);
-}
+import {
+  APPEARANCE_DENSITIES,
+  DEFAULT_DENSITY,
+  DEFAULT_THEME,
+  THEME_IDS,
+  type AppearanceDensity,
+  type ThemeId,
+} from "@huhu/contracts";
+import {
+  createAppearanceRules,
+  type Appearance as RuleAppearance,
+  type Raw,
+  type MotionPolicy,
+} from "./appearance-rules.js";
+export type { Mode, Motion, MotionPreference, MotionPolicy } from "./appearance-rules.js";
+export type Appearance = RuleAppearance<ThemeId, AppearanceDensity>;
+const rules = createAppearanceRules({
+  themes: THEME_IDS,
+  defaultTheme: DEFAULT_THEME,
+  densities: APPEARANCE_DENSITIES,
+  defaultDensity: DEFAULT_DENSITY,
+});
+export const { MODES, normalizeAppearance, resolveMode, resolveMotionPreference, applyAppearance } = rules;
+const { motionForSetting } = rules;
 
 /** 外观应用后派发：终端、Mermaid 等不能只靠 CSS 变量的部分订阅它来更新。 */
 export const APPEARANCE_CHANGED = "huhu:appearance-changed";
-const CACHE_KEY = "huhu.appearance";
+const CACHE_KEY = rules.cacheKey;
 
 /** 首帧缓存：启动页没有 Vault，读不到设置，只在这里显示最近一次应用的外观；真值仍是 Vault 的 .huhu/settings.json。 */
 export function readCachedAppearance(): Appearance | null {
-  try {
-    const raw = localStorage.getItem(CACHE_KEY);
-    return raw ? normalizeAppearance(JSON.parse(raw) as Raw) : null;
-  } catch {
-    return null;
-  }
+  return rules.readCachedAppearance(() => localStorage.getItem(CACHE_KEY));
 }
 
 /**

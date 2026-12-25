@@ -6,7 +6,24 @@
   "exports": {
     ".": "./src/index.ts",
     "./controls": "./src/controls.ts",
-    "./styles.css": "./src/styles/index.css"
+    "./terminal": "./src/terminal.ts",
+    "./theme-catalog": "./src/themes/index.ts",
+    "./data-table": "./src/data-table.ts",
+    "./step-flow": "./src/step-flow.ts",
+    "./swipe-categories": "./src/swipe-categories.ts",
+    "./swipe-row": "./src/swipe-row.ts",
+    "./master-detail": "./src/master-detail.ts",
+    "./image-transition": "./src/image-transition.ts",
+    "./date-controls": "./src/date-controls.ts",
+    "./month-calendar": "./src/month-calendar.ts",
+    "./styles.css": "./src/styles/index.css",
+    "./noto-fonts": "./src/fonts/workbench-fonts.ts",
+    "./review": "./src/components/ReviewDiff.tsx",
+    "./diff-model": "./src/components/review-diff-model.ts",
+    "./git-history": "./src/git-history.ts",
+    "./file-tree": "./src/file-tree.ts",
+    "./status-tree": "./src/components/StatusTree.tsx",
+    "./deferred": "./src/components/deferred-ui.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

@@ -1,3 +1,4 @@
+import "../styles/git-history-entry.css";
 import { ArrowLeft, Folder, GitBranch, ListFilter, RotateCw, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { GitHistoryRequest, GitHistoryResponse } from "@huhu/contracts/git-history";

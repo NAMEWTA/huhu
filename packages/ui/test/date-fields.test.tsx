@@ -12,7 +12,8 @@ import {
   type DateRange,
 } from "../src/components/DateFields.js";
 import { Dialog } from "../src/components/Dialog.js";
-import { MonthCalendar } from "../src/components/MonthCalendar.js";
+import { MonthCalendar } from "../src/month-calendar.js";
+import { deferredUi } from "../src/components/deferred-ui.js";
 import { ScheduledInstantField } from "../src/components/ScheduleSummary.js";
 import {
   readHostDate,
@@ -673,4 +674,53 @@ test("重复时刻在弹层选择较早或较晚，写回消歧选项且不暴�
     zone: newYork,
     value: { local: "2026-11-01T01:30:00", disambiguation: "later" },
   });
+});
+
+test("日历合成加载失败后程序重试保留属性，随后可正常键盘选日和切换中英文按钮", async () => {
+  let rejectLoad!: (error: Error) => void;
+  const load = vi
+    .fn<() => Promise<typeof MonthCalendar>>()
+    .mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectLoad = reject;
+        }),
+    )
+    .mockResolvedValueOnce(MonthCalendar);
+  const { component: DailyCalendar } = deferredUi("日记日历", load);
+  const change = vi.fn();
+  const props = {
+    value: "2026-08-30",
+    today: "2026-08-31",
+    availableDates: new Set(["2026-08-30"]),
+    onChange: change,
+  };
+  expect(load).not.toHaveBeenCalled();
+  await act(() => root.render(<DailyCalendar language="zh-CN" {...props} />));
+  expect(container.querySelector('[role="status"]')?.textContent).toBe("正在加载日记日历…");
+  expect(container.querySelector(".hu-month-calendar")).toBeNull();
+  await act(() => rejectLoad(new Error("synthetic lazy-load failure")));
+  expect(container.textContent).toContain("日记日历加载失败");
+  expect(container.textContent).not.toContain("synthetic lazy-load failure");
+  const retry = [...container.querySelectorAll("button")].find((button) => button.textContent === "重试")!;
+  await act(() => retry.click());
+  expect(load).toHaveBeenCalledTimes(2);
+  const grid = container.querySelector<HTMLElement>('.hu-calendar-scroll > [role="grid"]')!;
+  const active = () => grid.querySelector<HTMLButtonElement>('button[tabindex="0"]')!;
+  expect(active().dataset.date).toBe(props.value);
+  expect(active().dataset.hasNote).toBe("true");
+  expect(container.querySelector('button[aria-label="上个月"]')).not.toBeNull();
+  expect(container.querySelector('button[aria-label="下个月"]')).not.toBeNull();
+  await act(() => active().focus());
+  await press(active(), "ArrowRight");
+  expect(active().dataset.date).toBe(props.today);
+  expect(document.activeElement).toBe(active());
+  await act(() => root.render(<DailyCalendar language="en-US" {...props} />));
+  expect(container.querySelector('button[aria-label="Previous month"]')).not.toBeNull();
+  expect(container.querySelector('button[aria-label="Next month"]')).not.toBeNull();
+  expect(active().dataset.date).toBe(props.today);
+  expect(document.activeElement).toBe(active());
+  expect(change).not.toHaveBeenCalled();
+  await act(() => active().click());
+  expect(change).toHaveBeenLastCalledWith(props.today);
 });

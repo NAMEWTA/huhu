@@ -20,6 +20,10 @@ import {
 
 type WebAuthentication = Pick<PublicWebSessionHttp, "hasSessionCookie" | "authenticate">;
 
+// A router outlives listener restarts. Only stamp reads for its authenticated listener generation.
+type Watermark = ReturnType<typeof attachWorkbenchStreams>["watermark"];
+const journals = new WeakMap<WebAuthentication, Map<string, Watermark>>();
+
 /** Mount on the public router's capabilities route, using its validated ingress. */
 export function createPublicCapabilityHttpHandler({
   dispatcher,
@@ -34,20 +38,28 @@ export function createPublicCapabilityHttpHandler({
 }) {
   const app = new Hono<CapabilityHttpEnv>();
   const matches = new WeakMap<IncomingMessage, PublicIngressMatch>();
-  registerCapabilityHttp(app, dispatcher, (c) => {
-    const request = c.env.incoming;
-    const ingress = matches.get(request);
-    const unauthorized = () => c.json(httpFailure(401, "未授权"), 401, { "cache-control": "no-store" });
-    if (!ingress) return unauthorized();
-    if (request.headers.authorization !== undefined) {
-      if (webSessions.hasSessionCookie(request.headers.cookie, ingress))
-        return c.json(httpFailure(400, "ambiguous-credentials"), 400, { "cache-control": "no-store" });
-      if (request.headersDistinct.authorization?.length !== 1) return unauthorized();
-      const principal = tokens.principal(bearerFrom(request.headers.authorization));
-      return principal?.caller === "http" ? principal : unauthorized();
-    }
-    return webSessions.authenticate(request.headers.cookie, ingress) ?? unauthorized();
-  });
+  registerCapabilityHttp(
+    app,
+    dispatcher,
+    (c) => {
+      const request = c.env.incoming;
+      const ingress = matches.get(request);
+      const unauthorized = () => c.json(httpFailure(401, "未授权"), 401, { "cache-control": "no-store" });
+      if (!ingress) return unauthorized();
+      if (request.headers.authorization !== undefined) {
+        if (webSessions.hasSessionCookie(request.headers.cookie, ingress))
+          return c.json(httpFailure(400, "ambiguous-credentials"), 400, { "cache-control": "no-store" });
+        if (request.headersDistinct.authorization?.length !== 1) return unauthorized();
+        const principal = tokens.principal(bearerFrom(request.headers.authorization));
+        return principal?.caller === "http" ? principal : unauthorized();
+      }
+      return webSessions.authenticate(request.headers.cookie, ingress) ?? unauthorized();
+    },
+    (principal, request) => {
+      const ingress = matches.get(request);
+      return ingress && journals.get(webSessions)?.get(ingress.generation)?.(principal);
+    },
+  );
   if (uploadMailAttachment) registerMailAttachmentHttp(app, uploadMailAttachment);
   const listener = getRequestListener(app.fetch);
   return (req: IncomingMessage, res: ServerResponse, ingress: PublicIngressMatch): void => {
@@ -87,7 +99,7 @@ export function attachPublicWorkbenchStreams(
     terminal,
   }: PublicWorkbenchStreamsOptions,
 ) {
-  return attachWorkbenchStreams(server, {
+  const streams = attachWorkbenchStreams(server, {
     events,
     authorize(req, terminalRequest) {
       const ingress = checkPublicIngress(req, hostStatus(), true);
@@ -121,4 +133,14 @@ export function attachPublicWorkbenchStreams(
       },
     }),
   });
+  const generations = journals.get(webSessions) ?? new Map<string, Watermark>();
+  journals.set(webSessions, generations);
+  generations.set(generation, streams.watermark);
+  return {
+    ...streams,
+    close() {
+      if (generations.get(generation) === streams.watermark) generations.delete(generation);
+      streams.close();
+    },
+  };
 }

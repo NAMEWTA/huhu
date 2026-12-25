@@ -5,12 +5,12 @@ import {
   Banner,
   Button,
   ChoiceSwitch,
-  DataTable,
   Dialog,
   EmptyState,
   SearchBox,
   useCrossfadePaneActive,
 } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import { Activity, ChevronDown, Filter as FilterIcon, X } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CapabilityError, catalogReturn, useEngine, useQueryClient, tGateway as g } from "@huhu/workbench";

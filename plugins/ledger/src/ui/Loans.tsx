@@ -1,4 +1,5 @@
-import { DialogPresence, type DialogPresentation, Button, DataTable, Dialog, Select } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Button, Dialog, Select } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import { useCapability } from "@huhu/workbench";
 import { useState, type RefObject } from "react";
 import type { Book } from "../shared/books.js";

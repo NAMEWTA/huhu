@@ -14,18 +14,18 @@ import {
   SortableList,
   ChoiceSwitch,
   CrossfadeSwitch,
-  DataTable,
   Dialog,
   EmptyState,
   PageHead,
   SearchBox,
   Segmented,
   SlideDrawer,
-  SwipeCategoryBar,
   useNarrowNavigation,
   useRetainedValue,
   useWorkbenchFeedback,
 } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
+import { SwipeCategoryBar } from "@huhu/ui/swipe-categories";
 import {
   Blocks,
   GripVertical,

@@ -1,13 +1,12 @@
 import { createRequestId, host, terminalToken, useEngine } from "@huhu/workbench";
+import { Badge, Button } from "@huhu/ui";
 import {
-  Badge,
-  Button,
   MobileTerminalControls,
   TerminalView,
   type TerminalConnectionState,
   type TerminalControl,
   type TerminalInput,
-} from "@huhu/ui";
+} from "@huhu/ui/terminal";
 import type { EngineEndpoint } from "@huhu/workbench";
 import { ArrowLeft, Folder } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";

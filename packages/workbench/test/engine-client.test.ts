@@ -54,6 +54,37 @@ describe("工作台 ID", () => {
 });
 
 describe("EngineClient", () => {
+  test("布局意图只采用当前授权、当前代次的显式发现标记", async () => {
+    const update = [{ name: "home.dashboard.update" }];
+    const reply = (flag: string, allowed = true) =>
+      Response.json(allowed ? update : [], { headers: { "x-huhu-dashboard-intent": flag } });
+    let finish!: (response: Response) => void;
+    const request = vi.fn(async () => reply("1"));
+    const client = new EngineClient(endpoint, request);
+    const signal = new AbortController().signal;
+    const read = () => client.capabilities(signal);
+    await read();
+    expect(client.dashboardIntentSupported()).toBe(true);
+    request.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const pending = read();
+    request.mockResolvedValueOnce(reply("0"));
+    await read();
+    finish(reply("1"));
+    await pending;
+    expect(client.dashboardIntentSupported()).toBe(false);
+    for (const response of [reply("1", false), reply("?"), Response.json(update)]) {
+      request.mockResolvedValueOnce(response);
+      await read();
+      expect(client.dashboardIntentSupported()).toBeUndefined();
+    }
+    await read();
+    client.resetDiscovery();
+    expect(client.dashboardIntentSupported()).toBeUndefined();
+  });
   test.each([
     [endpoint, "Bearer t"],
     [browserEndpoint, null],
@@ -264,6 +295,26 @@ class FakeWS {
 }
 
 describe("EventStream", () => {
+  test.each([
+    ["a", 8, "history-gap", true],
+    ["a", 3, "history-gap", false],
+    ["a", 8, undefined, false],
+    ["b", 8, "history-gap", false],
+    ["a", 4.5, "history-gap", false],
+  ] as const)("历史缺口必须同代向前 %s %s %s", (epoch, seq, reason, valid) => {
+    FakeWS.instances = [];
+    const onResync = vi.fn();
+    const stream = new EventStream(endpoint, { WebSocketImpl: FakeWS as never, onEvent: () => {}, onResync });
+    stream.start();
+    try {
+      const ws = FakeWS.instances[0]!;
+      ws.onmessage?.({ data: JSON.stringify({ type: "hello", epoch: "a", seq: 3 }) });
+      ws.onmessage?.({ data: JSON.stringify({ type: "resync", epoch, seq, reason }) });
+      expect(onResync.mock.calls).toEqual([valid ? [{ epoch, seq }] : []]);
+    } finally {
+      stream.close();
+    }
+  });
   test("重连通知中同步关闭事件流，不再安排重连定时器", () => {
     vi.useFakeTimers();
     FakeWS.instances = [];
@@ -939,6 +990,28 @@ describe("查询失效", () => {
     });
     expect(qc.getQueryState(queryKey("vault-a", "home.summary"))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(queryKey("vault-a", "health.run"))?.isInvalidated).toBe(true);
+  });
+  test("通知与笔记事件不会连带刷新无关的首页数据", async () => {
+    const qc = new QueryClient();
+    const keys = ["home.summary", "home.notes.recent", "home.habits.get", "home.focus.get", "home.dashboard.get"].map(
+      (name) => queryKey("v", name),
+    );
+    for (const key of keys) qc.setQueryData(key, {});
+    const stale = () => keys.map((key) => qc.getQueryState(key)?.isInvalidated);
+    await invalidateForEvent(qc, "v", {
+      type: "notification.created",
+      payload: { id: "n", title: "notice", module: "notes" },
+    });
+    expect(stale()).toEqual([false, false, false, false, false]);
+    await invalidateForEvent(qc, "v", {
+      type: "entity.changed",
+      payload: { kind: "home-habits", id: "home", op: "updated" },
+    });
+    expect(stale()).toEqual([false, false, true, false, false]);
+    qc.setQueryData(keys[2]!, {});
+    await invalidateForEvent(qc, "v", { type: "entity.changed", payload: { kind: "note", id: "new", op: "created" } });
+    expect(stale()).toEqual([true, true, false, false, false]);
+    qc.clear();
   });
 });
 

@@ -55,12 +55,15 @@ vi.mock("@huhu/workbench", async (original) => ({
           : { plans: [...fixture.plans.values()], nextCursor: null },
     refetch: fixture.refetch,
   }),
-  SourcePlanFields: () => null,
   useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei" }),
   WorkbenchTimeZoneStatus: () => null,
   useModuleIcons: () => ({ automations: true }),
   writeAutomationPlanLink: vi.fn(),
   localExitRequest: () => ({ signal: new AbortController().signal, waitForUser: (p: Promise<boolean>) => p }),
+}));
+vi.mock("@huhu/workbench/automation-plan-fields", async (original) => ({
+  ...(await original<typeof import("@huhu/workbench/automation-plan-fields")>()),
+  SourcePlanFields: () => null,
 }));
 vi.mock("../../../packages/workbench/src/engine-client/react.js", async (original) => ({
   ...(await original<typeof import("../../../packages/workbench/src/engine-client/react.js")>()),

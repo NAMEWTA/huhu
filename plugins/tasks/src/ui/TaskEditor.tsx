@@ -15,15 +15,16 @@ import {
   copyText,
   Segmented,
   Combobox,
-  CalendarDateField,
-  DateTimeField,
   Field,
   FormDialog,
   IconButton,
   Select,
 } from "@huhu/ui";
+import { CalendarDateField, DateTimeField } from "@huhu/ui/date-controls";
 import {
   registerDirtyDoc,
+  type SavePermit,
+  type DirtyDoc,
   CapabilityError,
   createRequestId,
   createPlanIntentId,
@@ -304,7 +305,10 @@ export function TaskEditor({
     retainEditingTask(start);
     return () => retainEditingTask(null);
   }, [start, retainEditingTask, unsaved]);
+  const contentRevision = useRef(0);
+  const lastBody = useRef(draft.body);
   function replaceDraft(next: EditorDraft) {
+    if (JSON.stringify(currentDraft.current) !== JSON.stringify(next)) contentRevision.current++;
     currentDraft.current = next;
     renderDraft(next);
   }
@@ -350,7 +354,13 @@ export function TaskEditor({
     },
     [engine, open, task?.id],
   );
-  const [tagInput, setTagInput] = useState("");
+  const [tagInput, renderTagInput] = useState("");
+  const tagBuffer = useRef("");
+  function setTagInput(value: string) {
+    if (value !== tagBuffer.current) contentRevision.current++;
+    tagBuffer.current = value;
+    renderTagInput(value);
+  }
   const composingTag = useRef(false);
   const composingTitle = useRef(false);
   const titleId = useId();
@@ -363,8 +373,11 @@ export function TaskEditor({
   const titleInput = useRef<HTMLInputElement>(null);
   // A restored form owns its original source, never the quick text visible when it reopened.
   const source = useRef(quickSource);
-  const keepNew = (value: EditorDraft, intent: CreateIntent | null) =>
-    persist({ draft: value, intent, source: source.current });
+  const creatingIntent = useRef<CreateIntent | null>(null);
+  const keepNew = (value: EditorDraft, intent: CreateIntent | null) => {
+    creatingIntent.current = intent;
+    return persist({ draft: value, intent, source: source.current });
+  };
   const observedVersion = useRef(task?.version);
   const [problems, setProblems] = useState<string[]>(pending?.problems ?? []);
   const [saving, setSaving] = useState(false);
@@ -496,7 +509,7 @@ export function TaskEditor({
   }
 
   function includeTag(current: EditorDraft) {
-    const tag = normalizeTag(tagInput);
+    const tag = normalizeTag(tagBuffer.current);
     return tag && !current.tags.includes(tag) && current.tags.length < 20
       ? { ...current, tags: [...current.tags, tag] }
       : current;
@@ -599,23 +612,97 @@ export function TaskEditor({
       else if (savingRef.current) queued.current = true;
     }
   });
-  useLayoutEffect(() => {
-    if (!start) {
-      if (!open || !dirty) return;
-      const keep = async () => {
-        if (!(await keepLocal())) throw new Error("无法暂存新任务草稿");
-      };
-      return registerDirtyDoc({
-        label: draft.title || t.editor.newTitle,
-        drain: async () => {},
-        isDirty: () => true,
-        save: () => keepLocal(),
-        keepDraft: keep,
-        checkpoint: () => {
-          if (!savingRef.current) void keepLocal();
-        },
-      });
+  // Keep the registration stable across renders, but sample the live bridge and pending tag.
+  const revision = () => {
+    const body = editorValue();
+    if (lastBody.current !== body) {
+      lastBody.current = body;
+      contentRevision.current++;
     }
+    return contentRevision.current;
+  };
+  const registeredDoc = useRef<DirtyDoc | null>(null);
+  const onDirty = useRef<(() => void) | undefined>(undefined);
+  const handlers: DirtyDoc = {
+    label: start?.title ?? (draft.title || t.editor.newTitle),
+    drain: async () => {
+      await readDraft();
+      revision();
+    },
+    revision,
+    isDirty: () => (start ? !!snapshot() : dirty),
+    save: () => (start ? save() : keepLocal()),
+    async saveRevision(permit) {
+      const valid = () =>
+        permit.current() &&
+        revision() === permit.revision &&
+        !frozen.current &&
+        !inComposition() &&
+        draftSessionActive(engine);
+      if (!valid()) return false;
+      if (savingTask.current && (!(await savingTask.current) || !valid())) return false;
+      if (!start) return (await keepLocal()) && valid() ? "draft" : false;
+      if (!snapshot()) return true;
+      if (savingRef.current || !valid()) return false;
+      queued.current = false;
+      savingRef.current = true;
+      setSaving(true);
+      const writing = writeOnce(permit);
+      savingTask.current = writing;
+      try {
+        return (await writing) && valid() && !snapshot();
+      } finally {
+        savingTask.current = null;
+        savingRef.current = false;
+        if (!frozen.current) {
+          setSaving(false);
+          // A separate blur/selection save may have arrived while this single write ran.
+          if (queued.current && !operation.current && !inComposition() && snapshot()) void save();
+        }
+      }
+    },
+    checkpoint: () => {
+      if (!draftSessionActive(engine)) frozen.current = true;
+      if (recovery) return !dirty;
+      if (!dirty && !operation.current && !snapshot()) return true;
+      if (!slot.ready || draftInvalid) return false;
+      if (!start && savingRef.current) void keepNew(liveDraft(), creatingIntent.current ?? creating);
+      else void keepLocal();
+      return true;
+    },
+    keepDraft: async () => {
+      if (!(await keepLocal())) throw new Error("无法暂存任务草稿");
+    },
+  };
+  useLayoutEffect(() => {
+    registeredDoc.current = handlers;
+    onDirty.current?.();
+  });
+  const registerEditor = !!start || (open && dirty);
+  useLayoutEffect(() => {
+    if (!registerEditor) return;
+    const current = () => registeredDoc.current!;
+    return registerDirtyDoc({
+      get label() {
+        return current().label;
+      },
+      subscribe(fn) {
+        onDirty.current = fn;
+        return () => {
+          onDirty.current = undefined;
+        };
+      },
+      revision: () => current().revision(),
+      drain: () => current().drain(),
+      isDirty: () => current().isDirty(),
+      save: () => current().save(),
+      saveRevision: (permit) => current().saveRevision(permit),
+      keepDraft: () => current().keepDraft(),
+      checkpoint: () => current().checkpoint!(),
+    });
+  }, [engine, registerEditor, start?.id]);
+  useLayoutEffect(() => {
+    if (!start) return;
     const session: TaskDetailSession = {
       taskId: start.id,
       async flush() {
@@ -653,25 +740,7 @@ export function TaskEditor({
         return snapshot();
       },
     };
-    const unregister = registerTaskDetailSession(engine, session);
-    const checkpoint = () => {
-      if (!draftSessionActive(engine)) session.freeze();
-      if (!recovery && (dirty || operation.current)) void keepLocal();
-    };
-    const remove = registerDirtyDoc({
-      label: start.title,
-      drain: async () => {},
-      isDirty: () => !!snapshot(),
-      save,
-      checkpoint,
-      keepDraft: async () => {
-        if (!(await keepLocal())) throw new Error("无法暂存任务草稿");
-      },
-    });
-    return () => {
-      unregister();
-      remove();
-    };
+    return registerTaskDetailSession(engine, session);
   });
   useLayoutEffect(() => {
     frozen.current = false;
@@ -799,7 +868,9 @@ export function TaskEditor({
     }
   }
 
-  async function writeOnce(): Promise<boolean> {
+  async function writeOnce(permit?: SavePermit): Promise<boolean> {
+    const allowed = () => !permit || (permit.current() && permit.revision === revision() && !!start);
+    if (!allowed()) return false;
     invalidAgent.current = null;
     if (
       !slot.ready ||
@@ -852,7 +923,7 @@ export function TaskEditor({
       if (original && operation.current) {
         const previous = operation.current;
         const fresh = await taskReceipt(engine, "tasks.update", previous, original.id);
-        if (frozen.current || !draftSessionActive(engine) || !writeAllowed.current) return false;
+        if (!allowed() || frozen.current || !draftSessionActive(engine) || !writeAllowed.current) return false;
         if (fresh) {
           const sent = { ...original, ...previous.patch };
           const remaining = detailPatch(sent, liveDraft());
@@ -867,6 +938,7 @@ export function TaskEditor({
           await keepLocal();
           if (frozen.current) return false;
           onSaved(fresh);
+          if (permit) return !Object.keys(remaining).length;
           queued.current = !!Object.keys(remaining).length;
           return true;
         }
@@ -885,7 +957,7 @@ export function TaskEditor({
         return false;
       }
       const current = includeTag(await readDraft());
-      if (frozen.current || !writeAllowed.current) return false;
+      if (!allowed() || frozen.current || !writeAllowed.current) return false;
       if (inComposition()) {
         afterComposition.current = true;
         return false;
@@ -928,8 +1000,15 @@ export function TaskEditor({
           throw new Error("任务正在运行，暂时无法更换执行目标。");
         const intentKey = retryIntent.current?.intentKey ?? createRequestId();
         operation.current = { capability: "tasks.update", intentKey, patch };
-        if (!(await keepLocal()) || frozen.current || !writeAllowed.current || !draftSessionActive(engine)) {
+        if (
+          !(await keepLocal()) ||
+          frozen.current ||
+          !writeAllowed.current ||
+          !draftSessionActive(engine) ||
+          !allowed()
+        ) {
           operation.current = null;
+          if (permit && !frozen.current) await keepLocal();
           return false;
         }
         retryIntent.current = null;
@@ -952,6 +1031,7 @@ export function TaskEditor({
               return false;
             }
             rebase(fresh, merged.draft);
+            if (permit) return false;
             queued.current = true;
             return true;
           }

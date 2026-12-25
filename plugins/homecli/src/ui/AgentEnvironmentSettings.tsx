@@ -1,13 +1,5 @@
-import {
-  DialogPresence,
-  type DialogPresentation,
-  Select,
-  Button,
-  Dialog,
-  SettingsGroup,
-  SettingsRow,
-  SwipeActionRow,
-} from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Select, Button, Dialog, SettingsGroup, SettingsRow } from "@huhu/ui";
+import { SwipeActionRow } from "@huhu/ui/swipe-row";
 import { host, useCapability, useEngine } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";

@@ -1,4 +1,5 @@
-import { AnchoredPopover, Button, type TerminalInput } from "@huhu/ui";
+import { AnchoredPopover, Button } from "@huhu/ui";
+import { type TerminalInput } from "@huhu/ui/terminal";
 import { useId, useLayoutEffect, useState } from "react";
 import { hasShortcutControl, MAX_SHORTCUT_TEXT } from "../shared/shortcuts.js";
 import { ShortcutPicker } from "./ShortcutPanel.js";

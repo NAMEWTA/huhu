@@ -25,12 +25,11 @@ import StarterKit from "@tiptap/starter-kit";
 import { Fragment, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { z } from "zod";
 import {
-  MAX_DRAFT_ATTACHMENT_BYTES,
   type DesktopDraftAttachmentHost,
   type DraftAttachmentError,
-  type DraftAttachmentState,
   type SelectDraftAttachmentResult,
 } from "../shared/desktop-attachments.js";
+import { MAX_DRAFT_ATTACHMENT_BYTES, type DraftAttachmentState } from "../shared/draft-attachment-schema.js";
 import type { DraftContent } from "../engine/draft-content.js";
 import { missingForwardAttachments } from "../shared/forward-context.js";
 import {

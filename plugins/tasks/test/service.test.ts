@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -14,6 +15,7 @@ import path from "node:path";
 import { newId, TaskBatchReorderInput, TaskDtoSchema, type TaskOrigin, type TaskWritable } from "@huhu/contracts";
 import { OperationLog, patchFrontmatter, SemanticRepository, SystemDeletion, VaultFiles } from "@huhu/vault";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { systemDeletionOptions } from "@huhu/kernel";
 import { TASK_FOLDERS_PATH, TaskFolders } from "../src/engine/folders.js";
 import { agentDispatchBlocker, TasksService, type TasksDeps } from "../src/engine/service.js";
 import { taskSyncValidation } from "../src/engine/task-sync-validation.js";
@@ -24,7 +26,11 @@ afterEach(() => {
 });
 function setup(
   nowIso = "2026-11-10T12:00:00Z",
-  { trash, ...over }: { hasDispatchOccupancy?: () => boolean; trash?: (absolute: string) => Promise<boolean> } = {},
+  {
+    trash,
+    watched = false,
+    ...over
+  }: { watched?: boolean; hasDispatchOccupancy?: () => boolean; trash?: (absolute: string) => Promise<boolean> } = {},
 ) {
   const d = mkdtempSync(path.join(tmpdir(), "huhu-t-"));
   dirs.push(d);
@@ -33,7 +39,11 @@ function setup(
   const files = new VaultFiles(root);
   const events: [string, unknown][] = [];
   let now = new Date(nowIso);
-  const repo = new SemanticRepository(files, new OperationLog(files, path.join(d, "ops")));
+  const repo = new SemanticRepository(files, new OperationLog(files, path.join(d, "ops")), undefined, watched);
+  if (watched) {
+    files.receipts.onRemoval((relative) => repo.invalidatePaths([relative]));
+    repo.onWritten = (paths) => repo.invalidatePaths(paths);
+  }
   const deps: TasksDeps = {
     repo,
     deletion: new SystemDeletion(files, async ({ path: relative }) => {
@@ -764,7 +774,7 @@ describe("TasksService（schema 3）", () => {
     await expect(svc.setStatus(b.id, "completed", b.version)).rejects.toMatchObject({
       details: { reason: "early_completion_required", reasons: [expect.stringContaining(a.id)] },
     });
-    const done = await svc.setStatus(b.id, "completed", b.version, true);
+    const done = await svc.setStatus(b.id, "completed", b.version, svc.readCurrent(b.id).waitingReasons);
     expect(await svc.setStatus(b.id, "completed", b.version)).toEqual(done);
     expect(svc.read(a.id)).toMatchObject({ status: "open", effectiveDue: null });
     expect(svc.read(c.id).readiness).toBe("ready");
@@ -840,7 +850,7 @@ describe("TasksService（schema 3）", () => {
       desktop,
     );
     const following = await svc.create(w({ title: "外部后续", prerequisiteIds: [second.id] }), desktop);
-    await svc.setStatus(first.id, "completed", first.version, true);
+    await svc.setStatus(first.id, "completed", first.version, svc.readCurrent(first.id).waitingReasons);
     await svc.authorizeMcp(
       second.id,
       second.version,
@@ -1126,7 +1136,7 @@ describe("TasksService（schema 3）", () => {
   });
 
   test("排序提交过程中邻项发生外部变化时回滚全部本次改动", async () => {
-    const { svc, repo, root } = setup();
+    const { svc, repo, root } = setup(undefined, { watched: true });
     const a = await svc.create(w({ title: "甲", order: 5 }), desktop);
     const b = await svc.create(w({ title: "乙", order: 10 }), desktop);
     const c = await svc.create(w({ title: "丙", order: 20 }), desktop);
@@ -1204,7 +1214,7 @@ describe("TasksService（schema 3）", () => {
   });
 
   test("跨夹批量移动按提交顺序追加，超过目标夹全部已有任务的最大 order", async () => {
-    const { svc } = setup();
+    const { svc } = setup(undefined, { watched: true });
     const { folder } = await svc.folders.create({ parentId: null, name: "目标" });
     const existing = await svc.create(w({ title: "已归档", folderId: folder.id, order: 80 }), desktop);
     await svc.setStatus(existing.id, "completed", existing.version);
@@ -1222,6 +1232,7 @@ describe("TasksService（schema 3）", () => {
   test("分类系统删除按已移除项清边，确认时沿用同操作且不重复请求回收", async () => {
     const calls: string[] = [];
     const { svc, deps } = setup(undefined, {
+      watched: true,
       trash: async (absolute) => {
         calls.push(absolute);
         if (path.basename(absolute).startsWith("Keep")) return false;
@@ -1419,6 +1430,7 @@ describe("TasksService（schema 3）", () => {
   test("批量删除保留版本冲突项；未收到系统回执时重启仍冻结并只在核实后清边", async () => {
     const requests: string[] = [];
     const { svc, deps } = setup(undefined, {
+      watched: true,
       trash: async (absolute) => {
         requests.push(absolute);
         renameSync(absolute, path.join(path.dirname(absolute), `.trash-${randomUUID()}`));
@@ -1587,7 +1599,7 @@ describe("TasksService（schema 3）", () => {
   });
 
   test("单任务系统删除清除指向已移除任务的依赖", async () => {
-    const { svc } = setup();
+    const { svc } = setup(undefined, { watched: true });
     const before = await svc.create(w({ title: "前置" }), desktop);
     const after = await svc.create(w({ title: "后续", prerequisiteIds: [before.id] }), desktop);
     await expect(svc.delete(before.id, { owner: "desktop", expectedVersion: before.version })).resolves.toMatchObject({
@@ -1599,6 +1611,24 @@ describe("TasksService（schema 3）", () => {
       inputRevision: after.inputRevision,
       inputHash: after.inputHash,
     });
+  });
+
+  test("系统删除回执到达时同 ID 在另一处重现，保留依赖并等待核实", async () => {
+    const { svc } = setup(undefined, {
+      watched: true,
+      trash: async (file) => {
+        renameSync(file, path.join(path.dirname(file), "returned.md"));
+        return true;
+      },
+    });
+    const first = await svc.create(w({ title: "前置" }), desktop);
+    const after = await svc.create(w({ title: "后续", prerequisiteIds: [first.id] }), desktop);
+    await expect(svc.delete(first.id, { owner: "desktop", expectedVersion: first.version })).rejects.toMatchObject({
+      code: "WRITE_PARTIAL",
+      details: { outcome: { status: "uncertain" } },
+    });
+    expect(svc.read(after.id).prerequisiteIds).toEqual([first.id]);
+    expect(svc.read(first.id).path).toMatch(/returned\.md$/);
   });
 
   test("批量写部分发布且回滚需核实时，选中任务恢复冻结并关闭准入", async () => {
@@ -1809,4 +1839,1473 @@ describe("TasksService（schema 3）", () => {
     expect(readdirSync(path.join(root, ".huhu/automations/task-runs"))).toHaveLength(1);
     expect(readdirSync(path.dirname(root))).toContain("os-trash.md");
   });
+});
+
+describe("监听核盘", () => {
+  test.each(["cycle", "move", "yaml", "copy"])("单写发布前邻项变化 %s", async (mode) => {
+    const { svc, events, repo, deps } = setup(undefined, { watched: true });
+    const a = await svc.create(w(), desktop);
+    const b = await svc.create(w({ title: "B" }), desktop);
+    const input = { beforeId: a.id, afterId: b.id, expectedGraphVersion: svc.dependencyGraph().graphVersion };
+    const file = deps.files.abs(a.path);
+    const alt = path.join(path.dirname(file), "copy.md");
+    const bBytes = readFileSync(deps.files.abs(b.path));
+    const original = readFileSync(file, "utf8");
+    const edited =
+      mode === "cycle"
+        ? patchFrontmatter(original, { prerequisiteIds: [b.id] })
+        : mode === "yaml"
+          ? "---\na: [\n---\n"
+          : original;
+    events.length = 0;
+    await expect(
+      svc.editDependency(input, "add", () => {
+        if (mode === "move") renameSync(file, file + ".away");
+        else if (mode === "copy") copyFileSync(file, alt);
+        else writeFileSync(file, edited);
+      }),
+    ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(readFileSync(deps.files.abs(b.path))).toEqual(bBytes);
+    expect(readFileSync(mode === "move" ? file + ".away" : file, "utf8")).toBe(edited);
+    expect(events).toEqual([]);
+    expect(svc.dependencyGraph().graphVersion).not.toBe(input.expectedGraphVersion);
+    if (mode === "cycle") expect(svc.read(a.id).prerequisiteIds).toEqual([b.id]);
+    if (mode === "yaml") expect(repo.problemList()).toMatchObject([{ code: "BAD_YAML" }]);
+    if (mode === "copy") expect(repo.problemList()).toHaveLength(2);
+  });
+  test("旧图不能提前判定无变更，正常加边与移除返回新图", async () => {
+    const { svc, deps } = setup(undefined, { watched: true });
+    const a = await svc.create(w(), desktop);
+    const b = await svc.create(w({ title: "B" }), desktop);
+    const edge = { beforeId: a.id, afterId: b.id };
+    const edit = () => ({ ...edge, expectedGraphVersion: svc.dependencyGraph().graphVersion });
+    const old = edit();
+    const target = deps.files.abs(b.path);
+    writeFileSync(target, patchFrontmatter(readFileSync(target, "utf8"), { prerequisiteIds: [a.id] }));
+    await expect(svc.editDependency(old, "remove")).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(await svc.editDependency(edit(), "remove")).toMatchObject({ changed: true });
+    const saved = await svc.editDependency(edit(), "add");
+    expect(saved).toEqual({ changed: true, graphVersion: svc.dependencyGraph().graphVersion });
+    expect(await svc.editDependency(edit(), "add")).toEqual({ ...saved, changed: false });
+    expect(svc.read(b.id).prerequisiteIds).toEqual([a.id]);
+  });
+  test("带前置新建在发布前核盘，失败不生成预留任务", async () => {
+    const { svc, deps, events } = setup(undefined, { watched: true });
+    const a = await svc.create(w(), desktop);
+    const input = w({ title: "B", prerequisiteIds: [a.id] });
+    const reserved = newId("task");
+    const file = deps.files.abs(a.path);
+    events.length = 0;
+    await expect(svc.create(input, desktop, reserved, () => renameSync(file, file + ".away"))).rejects.toMatchObject({
+      code: "VERSION_CONFLICT",
+    });
+    expect(events).toEqual([]);
+    expect(readdirSync(path.dirname(file))).toEqual([path.basename(file) + ".away"]);
+    renameSync(file + ".away", file);
+    await svc.create(input, desktop, reserved);
+    expect(svc.read(reserved).prerequisiteIds).toEqual([a.id]);
+  });
+  test("系统回收后两个自定义文件声明同 ID，原记录逐步核实且仅清对应依赖", async () => {
+    const trash = vi.fn(async (file: string) => {
+      const dir = path.dirname(file);
+      renameSync(file, path.join(dir, "returned1.md"));
+      copyFileSync(path.join(dir, "returned1.md"), path.join(dir, "returned2.md"));
+      return true;
+    });
+    const { svc, deps, repo, events } = setup(undefined, { watched: true, trash });
+    const a = await svc.create(w(), desktop);
+    const other = await svc.create(w({ title: "other" }), desktop);
+    const b = await svc.create(
+      w({ title: "B", type: "agent", execution: agentExec, body: "执行", prerequisiteIds: [a.id, other.id] }),
+      desktop,
+    );
+    const file = deps.files.abs(b.path);
+    const bytes = readFileSync(file);
+    const dir = path.dirname(file);
+    events.length = 0;
+    const options = { owner: "desktop" };
+    const deletion = svc.delete(a.id, { ...options, expectedVersion: a.version });
+    await expect(deletion).rejects.toMatchObject({
+      code: "WRITE_PARTIAL",
+      details: { outcome: { status: "uncertain" } },
+    });
+    expect(existsSync(deps.files.abs(a.path))).toBe(false);
+    expect(repo.problemList()).toMatchObject([1, 2].map(() => ({ code: "ID_CONFLICT", entityId: a.id })));
+    const restarted = new TasksService(deps);
+    const [record] = restarted.removal.list("desktop");
+    expect(record?.state).toBe("needs_attention");
+    const operationId = record!.operationId;
+    await expect(deletion).rejects.toMatchObject({ details: { deletionId: operationId } });
+    for (const n of [2, 1]) {
+      await expect(
+        restarted.removal.resume({ operationId, verifiedRemovedIds: [a.id] }, options),
+      ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+      expect(await restarted.removal.resume({ operationId }, options)).toMatchObject({ state: "needs_attention" });
+      const current = restarted.read(b.id);
+      expect(current).toMatchObject({
+        version: b.version,
+        prerequisiteIds: b.prerequisiteIds,
+        inputHash: b.inputHash,
+        inputRevision: b.inputRevision,
+      });
+      expect(agentDispatchBlocker(current)).toContain("恢复");
+      expect(readFileSync(file)).toEqual(bytes);
+      expect(events).not.toContainEqual(["entity.changed", expect.objectContaining({ id: a.id, op: "deleted" })]);
+      renameSync(path.join(dir, "returned" + n + ".md"), path.join(dir, "returned" + n + ".away"));
+    }
+    expect(await restarted.removal.resume({ operationId, verifiedRemovedIds: [a.id] }, options)).toMatchObject({
+      state: "complete",
+    });
+    expect(restarted.read(b.id).prerequisiteIds).toEqual([other.id]);
+    expect(trash).toHaveBeenCalledTimes(1);
+  });
+});
+
+test.each(["persist", "publish", "step", "finalize"])("晚到冲突 %s 不清边、不退休，原操作可核实", async (phase) => {
+  const trash = vi.fn(async (file: string) => {
+    renameSync(file, file + ".away");
+    return true;
+  });
+  const { svc, deps, repo, events } = setup(undefined, { watched: true, trash });
+  const a = await svc.createFromRule({
+    taskId: newId("task"),
+    ruleId: "rule-1",
+    occurrenceId: "occ-1",
+    title: "前置",
+    body: "正文",
+    execution: null,
+  });
+  const b = await svc.create(w({ title: "B", prerequisiteIds: [a.id] }), desktop);
+  const file = deps.files.abs(b.path);
+  const bytes = readFileSync(file);
+  const dir = path.dirname(file);
+  const restore = vi.fn(() => {
+    for (const n of [1, 2]) copyFileSync(deps.files.abs(a.path) + ".away", path.join(dir, "copy" + n + ".md"));
+  });
+  const write = deps.files.write.bind(deps.files);
+  const writeSpy = vi.spyOn(deps.files, "write").mockImplementation(async (p, data, opts) => {
+    const result = await write(p, data, opts);
+    if (
+      phase === "persist" &&
+      p.includes("/deletions/") &&
+      Buffer.from(data).toString().includes('"status":"removed"') &&
+      !restore.mock.calls.length
+    )
+      restore();
+    return result;
+  });
+  const run = repo.operations.run.bind(repo.operations);
+  const runSpy = vi.spyOn(repo.operations, "run").mockImplementation((id, kind, steps, hooks) =>
+    run(id, kind, steps, {
+      ...hooks,
+      beforePublish(i) {
+        if (phase === "publish" && i === 0) restore();
+        hooks?.beforePublish?.(i);
+      },
+      afterStep(i) {
+        if (phase === "step" && i === 0) restore();
+        hooks?.afterStep?.(i);
+      },
+      beforeFinalize() {
+        if (phase === "finalize") restore();
+        hooks?.beforeFinalize?.();
+      },
+    }),
+  );
+  const options = { owner: "desktop" };
+  events.length = 0;
+  const operation = await svc.removal.batch({ tasks: [{ id: a.id, expectedVersion: a.version }] }, options);
+  expect(restore).toHaveBeenCalledTimes(1);
+  expect(operation).toMatchObject({ state: "needs_attention", items: [{ result: { status: "uncertain" } }] });
+  expect(readFileSync(file)).toEqual(bytes);
+  expect(svc.read(b.id).prerequisiteIds).toEqual([a.id]);
+  expect(events).not.toContainEqual(["entity.changed", expect.objectContaining({ op: "deleted" })]);
+  expect(deps.files.exists(".huhu/tasks/retired-templates/" + a.id + ".json")).toBe(false);
+  for (const n of [1, 2]) rmSync(path.join(dir, "copy" + n + ".md"));
+  writeSpy.mockRestore();
+  runSpy.mockRestore();
+  const restarted = new TasksService(deps);
+  expect(
+    await restarted.removal.resume({ operationId: operation.operationId, verifiedRemovedIds: [a.id] }, options),
+  ).toMatchObject({ state: "complete" });
+  expect(restarted.read(b.id).prerequisiteIds).toEqual([]);
+  expect(trash).toHaveBeenCalledTimes(1);
+});
+
+test("晚到冲突 预留模板 ID 在授权中被占用，两个自定义文件不能生成第三份", async () => {
+  const { svc, deps, events } = setup(undefined, { watched: true });
+  const template = {
+    taskId: newId("task"),
+    ruleId: "rule-1",
+    occurrenceId: "occ-1",
+    title: "前置",
+    body: "正文",
+    execution: null,
+  };
+  const a = await svc.createFromRule(template);
+  const file = deps.files.abs(a.path);
+  const dir = path.dirname(file);
+  renameSync(file, file + ".away");
+  events.length = 0;
+  await expect(
+    svc.createFromRule(template, () => copyFileSync(file + ".away", path.join(dir, "first.md"))),
+  ).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
+  expect(existsSync(file)).toBe(false);
+  expect((await svc.createFromRule(template)).id).toBe(a.id);
+  copyFileSync(file + ".away", path.join(dir, "second.md"));
+  await expect(svc.createFromRule(template)).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
+  expect(existsSync(file)).toBe(false);
+  expect(events).toEqual([]);
+});
+
+test("监听核盘 原路径占用与已确认项混合，仅清已移除项且不重发", async () => {
+  const trash = vi.fn(async (file: string) => {
+    renameSync(file, file + ".away");
+    if (path.basename(file).startsWith("occupied")) writeFileSync(file, "---\na: [\n---\n");
+    return true;
+  });
+  const { svc, deps } = setup(undefined, { watched: true, trash });
+  const a = await svc.create(w({ title: "occupied" }), desktop);
+  const c = await svc.create(w({ title: "removed" }), desktop);
+  const b = await svc.create(w({ title: "B", prerequisiteIds: [a.id, c.id] }), desktop);
+  const owner = { owner: "desktop" };
+  const result = await svc.removal.batch(
+    { tasks: [a, c].map((t) => ({ id: t.id, expectedVersion: t.version })) },
+    owner,
+  );
+  expect(result).toMatchObject({
+    state: "needs_attention",
+    items: [{ result: { status: "uncertain" } }, { result: { status: "removed" } }],
+  });
+  expect(svc.read(b.id).prerequisiteIds).toEqual([a.id]);
+  const retry = { operationId: result.operationId, verifiedRemovedIds: [a.id] };
+  await expect(svc.removal.resume(retry, owner)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  rmSync(deps.files.abs(a.path));
+  expect(await svc.removal.resume(retry, owner)).toMatchObject({ state: "complete" });
+  expect(svc.read(b.id).prerequisiteIds).toEqual([]);
+  expect(trash).toHaveBeenCalledTimes(2);
+});
+test("监听核盘 删除授权期间同 ID 重现不能调用系统回收", async () => {
+  const trash = vi.fn(async () => true);
+  const { svc, deps } = setup(undefined, { watched: true, trash });
+  const a = await svc.create(w(), desktop);
+  const file = deps.files.abs(a.path);
+  const remove = deps.deletion.remove.bind(deps.deletion);
+  vi.spyOn(deps.deletion, "remove").mockImplementationOnce((p, opts) =>
+    remove(p, {
+      ...opts,
+      beforeCommit() {
+        copyFileSync(file, path.join(path.dirname(file), "copy.md"));
+        opts.beforeCommit?.();
+      },
+    }),
+  );
+  await expect(svc.delete(a.id, { owner: "desktop", expectedVersion: a.version })).rejects.toMatchObject({
+    code: "VERSION_CONFLICT",
+  });
+  expect(trash).not.toHaveBeenCalled();
+  expect(existsSync(file)).toBe(true);
+});
+
+test.each(["same", "edited"])("S6 同批删除的后续在原路径重现时保留原号与全部字节 %s", async (mode) => {
+  const trash = vi.fn(async (file: string) => {
+    renameSync(file, file + ".away");
+    return true;
+  });
+  const { svc, deps } = setup(undefined, { watched: true, trash });
+  const c = await svc.create(w({ title: "前置" }), desktop);
+  const b = await svc.create(w({ title: "后续", prerequisiteIds: [c.id] }), desktop);
+  const file = deps.files.abs(b.path);
+  const before = readFileSync(file);
+  const returned = mode === "same" ? before : Buffer.from(patchFrontmatter(before.toString(), { title: "外部恢复" }));
+  const restore = vi.fn(() => writeFileSync(file, returned));
+  const write = deps.files.write.bind(deps.files);
+  const spy = vi.spyOn(deps.files, "write").mockImplementation(async (p, bytes, opts) => {
+    const result = await write(p, bytes, opts);
+    if (
+      p.includes("/deletions/") &&
+      !restore.mock.calls.length &&
+      Buffer.from(bytes)
+        .toString()
+        .match(/"status":"removed"/g)?.length === 2
+    )
+      restore();
+    return result;
+  });
+  const owner = { owner: "desktop" };
+  const saved = await svc.removal.batch(
+    { tasks: [c, b].map(({ id, version }) => ({ id, expectedVersion: version })) },
+    owner,
+  );
+  spy.mockRestore();
+  expect(restore).toHaveBeenCalledOnce();
+  const { operationId } = saved;
+  const restarted = new TasksService(deps);
+  expect(saved).toMatchObject({
+    operationId,
+    state: "needs_attention",
+    items: [
+      { id: c.id, result: { status: "removed" } },
+      { id: b.id, result: { status: "uncertain" } },
+    ],
+  });
+  expect(readFileSync(file)).toEqual(returned);
+  const recordPath = deps.files.abs(".huhu/tasks/deletions/" + operationId + ".json");
+  expect(JSON.parse(readFileSync(recordPath, "utf8")).items[0]).toMatchObject({ id: c.id, cleaned: false });
+  expect(await restarted.removal.resume({ operationId }, owner)).toMatchObject({
+    operationId,
+    state: "needs_attention",
+  });
+  await expect(restarted.removal.resume({ operationId, verifiedRemovedIds: [b.id] }, owner)).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+  });
+  expect(readFileSync(file)).toEqual(returned);
+  renameSync(file, file + ".reviewed");
+  expect(await restarted.removal.resume({ operationId, verifiedRemovedIds: [b.id] }, owner)).toMatchObject({
+    operationId,
+    state: "complete",
+  });
+  expect(readFileSync(file + ".reviewed")).toEqual(returned);
+  expect(trash).toHaveBeenCalledTimes(2);
+});
+
+test.each(["normal", "duplicate", "restored", "restored-lost", "late"])(
+  "S6 混合清边证明只覆盖实际移除集合 %s",
+  async (mode) => {
+    const duplicate = mode === "duplicate";
+    const trash = vi.fn(async (file: string) => {
+      renameSync(file, file + ".away");
+      return true;
+    });
+    const { svc, deps, repo, events } = setup(undefined, { watched: true, trash });
+    const create = (name: string) =>
+      svc.createFromRule({
+        taskId: newId("task"),
+        ruleId: "rule-" + name,
+        occurrenceId: "occ-" + name,
+        title: name,
+        body: "正文",
+        execution: null,
+      });
+    const a = await create("A");
+    const c = await create("C");
+    const b = await svc.create(w({ title: "后续", prerequisiteIds: [a.id, c.id] }), desktop);
+    const later = mode === "late" ? await svc.create(w({ title: "新后续" }), desktop) : null;
+    const file = deps.files.abs(b.path);
+    const extra = path.join(path.dirname(file), "extra-b.md");
+    const before = readFileSync(file);
+    const copies = [1, 2].map((n) => path.join(path.dirname(file), "again" + n + ".md"));
+    const restore = vi.fn(() => {
+      if (duplicate) copyFileSync(file, extra);
+      for (const dst of copies) copyFileSync(deps.files.abs(a.path) + ".away", dst);
+    });
+    const retired = (id: string) => deps.files.exists(".huhu/tasks/retired-templates/" + id + ".json");
+    const write = deps.files.write.bind(deps.files);
+    const writeSpy = vi.spyOn(deps.files, "write").mockImplementation(async (p, data, opts) => {
+      const result = await write(p, data, opts);
+      if (
+        p.includes("/deletions/") &&
+        Buffer.from(data)
+          .toString()
+          .match(/"status":"removed"/g)?.length === 2 &&
+        !restore.mock.calls.length
+      )
+        restore();
+      return result;
+    });
+    const run = repo.operations.run.bind(repo.operations);
+    let id = "";
+    const runSpy = vi.spyOn(repo.operations, "run").mockImplementation(async (op, kind, steps, hooks) => {
+      const proof = await run(op, kind, steps, hooks);
+      if (kind === "tasks-delete-edges") {
+        id = op;
+        throw new Error("lost mixed reply");
+      }
+      return proof;
+    });
+    const owner = { owner: "desktop" };
+    const request = svc.removal.batch({ tasks: [a, c].map((t) => ({ id: t.id, expectedVersion: t.version })) }, owner);
+    if (duplicate) {
+      const blocked = await request;
+      expect(blocked.state).toBe("needs_attention");
+      expect(retired(c.id)).toBe(false);
+      expect(readFileSync(file)).toEqual(before);
+      expect(readFileSync(extra)).toEqual(before);
+      renameSync(extra, extra + ".away");
+      await expect(new TasksService(deps).removal.resume({ operationId: blocked.operationId }, owner)).rejects.toThrow(
+        "lost mixed reply",
+      );
+    } else await expect(request).rejects.toThrow("lost mixed reply");
+    expect(restore).toHaveBeenCalledTimes(1);
+    expect(repo.operations.load(id)).toMatchObject({ state: "committed", retainCommitProof: true });
+    const committed = readFileSync(file);
+    expect(committed.toString()).toContain(a.id);
+    expect(committed.toString()).not.toContain(c.id);
+    expect(retired(a.id)).toBe(false);
+    expect(retired(c.id)).toBe(true);
+    runSpy.mockRestore();
+    writeSpy.mockRestore();
+    for (const dst of copies) renameSync(dst, dst + ".away");
+    const restarted = new TasksService(deps);
+    const operationId = restarted.removal.list("desktop")[0]!.operationId;
+    events.length = 0;
+    expect(await restarted.removal.resume({ operationId }, owner)).toMatchObject({
+      state: "needs_attention",
+      items: [
+        { id: a.id, result: { status: "uncertain" } },
+        { id: c.id, result: { status: "removed" } },
+      ],
+    });
+    expect(events).not.toContainEqual(["entity.changed", expect.objectContaining({ id: a.id, op: "deleted" })]);
+    expect(repo.operations.load(id)?.retainCommitProof).toBeUndefined();
+    expect(readFileSync(file)).toEqual(committed);
+    expect(restarted.read(b.id)).toMatchObject({ prerequisiteIds: [a.id], recoveryProblem: expect.any(String) });
+    expect(retired(a.id)).toBe(false);
+    const restored = patchFrontmatter(before.toString(), { title: "保留同步后标题" });
+    if (mode.startsWith("restored")) writeFileSync(file, restored);
+    events.length = 0;
+    const verify = { operationId, verifiedRemovedIds: [a.id] };
+    if (mode === "restored-lost") {
+      const fault = vi.spyOn(repo.operations, "run").mockImplementation(async (op, kind, steps, hooks) => {
+        const proof = await run(op, kind, steps, hooks);
+        if (kind === "tasks-delete-edges") throw new Error("lost residual proof");
+        return proof;
+      });
+      await expect(restarted.removal.resume(verify, owner)).rejects.toThrow("lost residual proof");
+      fault.mockRestore();
+      expect(repo.operations.load(id)).toMatchObject({ state: "committed", retainCommitProof: true });
+      expect(await new TasksService(deps).removal.resume({ operationId }, owner)).toMatchObject({ state: "complete" });
+    } else if (later) {
+      const path = deps.files.abs(later.path);
+      const writeBack = vi.fn(() => {
+        writeFileSync(path, patchFrontmatter(readFileSync(path, "utf8"), { prerequisiteIds: [c.id] }));
+      });
+      const late = vi.spyOn(repo.operations, "run").mockImplementation((op, kind, steps, hooks) =>
+        run(op, kind, steps, {
+          ...hooks,
+          beforeFinalize() {
+            if (kind === "tasks-delete-edges") writeBack();
+            hooks?.beforeFinalize?.();
+          },
+        }),
+      );
+      expect(await restarted.removal.resume(verify, owner)).toMatchObject({ operationId, state: "needs_attention" });
+      late.mockRestore();
+      expect(writeBack).toHaveBeenCalledOnce();
+      expect(await restarted.removal.resume({ operationId }, owner)).toMatchObject({ operationId, state: "complete" });
+      expect(restarted.readCurrent(later.id)).toMatchObject({ title: "新后续", prerequisiteIds: [] });
+    } else expect(await restarted.removal.resume(verify, owner)).toMatchObject({ state: "complete" });
+    expect(events).not.toContainEqual(["entity.changed", expect.objectContaining({ id: c.id, op: "deleted" })]);
+    expect(restarted.read(b.id).prerequisiteIds).toEqual([]);
+    expect(restarted.read(b.id).recoveryProblem).toBeFalsy();
+    expect(readFileSync(file, "utf8")).not.toContain(a.id);
+    expect(retired(a.id)).toBe(true);
+    if (mode.startsWith("restored")) {
+      expect(restarted.readCurrent(b.id)).toMatchObject({ title: "保留同步后标题", prerequisiteIds: [] });
+      expect(readFileSync(file, "utf8")).not.toContain(c.id);
+      // Querying the completed receipt is not authority to patch future edits.
+      writeFileSync(file, restored);
+      expect(await restarted.removal.resume({ operationId }, owner)).toMatchObject({ state: "complete" });
+      expect(readFileSync(file, "utf8")).toBe(restored);
+    }
+    expect(trash).toHaveBeenCalledTimes(2);
+  },
+);
+
+test.each(["commit", "publish", "finalize", "unrelated", "lost", "rollback", "committed"])(
+  "S7 分类事务 %s 按删除身份拒绝双副本，允许无关冲突",
+  async (phase) => {
+    const trash = vi.fn(async (file: string) => {
+      renameSync(file, file + ".away");
+      return true;
+    });
+    const { svc, repo, deps, events } = setup(undefined, { watched: true, trash });
+    const { folder } = await svc.folders.create({ parentId: null, name: "目标" });
+    const a = await svc.create(w({ title: "已回收", folderId: folder.id }), desktop);
+    const b = await svc.create(w({ title: "后续", prerequisiteIds: [a.id] }), desktop);
+    const other = await svc.create(w({ title: "无关" }), desktop);
+    const plan = svc.removal.preview(folder.id);
+    const tree = deps.files.abs(TASK_FOLDERS_PATH);
+    const original = readFileSync(tree);
+    const source = phase === "unrelated" ? deps.files.abs(other.path) : deps.files.abs(a.path) + ".away";
+    const copies = [1, 2].map((n) => path.join(path.dirname(source), "late" + n + ".md"));
+    const restore = vi.fn(() => {
+      for (const dest of copies) copyFileSync(source, dest);
+    });
+    const run = repo.operations.run.bind(repo.operations);
+    const spy = vi.spyOn(repo.operations, "run").mockImplementation((id, kind, steps, hooks) => {
+      if (kind !== "tasks-delete-folders") return run(id, kind, steps, hooks);
+      if (phase === "committed")
+        return run(id, kind, steps, hooks).then(() => {
+          throw new Error("lost folder proof");
+        });
+      return run(id, kind, steps, {
+        ...hooks,
+        beforeCommit() {
+          if (phase === "commit") restore();
+          hooks?.beforeCommit?.();
+        },
+        beforePublish(i) {
+          if (phase === "publish" || phase === "unrelated") restore();
+          hooks?.beforePublish?.(i);
+        },
+        beforeFinalize() {
+          if (["finalize", "lost", "rollback"].includes(phase)) restore();
+          if (phase === "rollback") writeFileSync(tree, Buffer.concat([original, Buffer.from(" ")]));
+          hooks?.beforeFinalize?.();
+        },
+      });
+    });
+    const owner = { owner: "desktop" };
+    events.length = 0;
+    const write = deps.files.write.bind(deps.files);
+    const fail = vi.spyOn(deps.files, "write").mockImplementation(async (p, data, opts) => {
+      if (
+        phase === "lost" &&
+        p.includes("/deletions/") &&
+        Buffer.from(data).toString().includes('"status":"uncertain"')
+      )
+        throw new Error("lost uncertain");
+      return write(p, data, opts);
+    });
+    const request = svc.removal.folder(
+      {
+        folderId: folder.id,
+        expectedTreeVersion: plan.treeVersion,
+        expectedGraphVersion: plan.graphVersion,
+        tasks: plan.tasks.map(({ id, expectedVersion }) => ({ id, expectedVersion })),
+      },
+      owner,
+    );
+    let result;
+    const deleted = ["entity.changed", { kind: "task-folder", id: folder.id, op: "deleted" }];
+    if (phase === "lost" || phase === "committed") {
+      await expect(request).rejects.toThrow(phase === "lost" ? "lost uncertain" : "lost folder proof");
+      fail.mockRestore();
+      const reloaded = new TasksService(deps);
+      const pending = reloaded.removal.list("desktop")[0]!;
+      expect(pending).toMatchObject({
+        state: "needs_attention",
+        foldersRemoved: [],
+        items: [{ id: a.id, result: { status: "removed" } }],
+      });
+      expect(events).not.toContainEqual(deleted);
+      expect(reloaded.read(b.id).recoveryProblem).toBeTruthy();
+      const after = readFileSync(deps.files.abs(b.path));
+      result = await reloaded.removal.resume({ operationId: pending.operationId }, owner);
+      expect(result.operationId).toBe(pending.operationId);
+      expect(readFileSync(deps.files.abs(b.path))).toEqual(after);
+      if (phase === "committed") {
+        expect(result).toMatchObject({ state: "complete", foldersRemoved: [folder.id] });
+        expect(spy.mock.calls.filter(([, kind]) => kind === "tasks-delete-folders")).toHaveLength(1);
+        expect(trash).toHaveBeenCalledOnce();
+        spy.mockRestore();
+        return;
+      }
+    } else {
+      result = await request;
+      fail.mockRestore();
+    }
+    expect(restore).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+    const restarted = new TasksService(deps);
+    if (phase === "rollback") {
+      expect(restarted.removal.list("desktop")[0]?.state).toBe("needs_attention");
+      expect(readFileSync(tree)).toEqual(Buffer.concat([original, Buffer.from(" ")]));
+      expect(trash).toHaveBeenCalledOnce();
+      expect(events).not.toContainEqual(deleted);
+      expect(restarted.read(b.id).recoveryProblem).toBeTruthy();
+      return;
+    }
+    expect(restarted.read(b.id).prerequisiteIds).toEqual([]);
+    if (phase === "unrelated") {
+      expect(result).toMatchObject({ state: "complete", foldersRemoved: [folder.id] });
+      expect(events).toContainEqual(deleted);
+    } else {
+      expect(result).toMatchObject({
+        state: "needs_attention",
+        foldersRemoved: [],
+        items: [{ id: a.id, result: { status: "uncertain" } }],
+      });
+      expect(readFileSync(tree)).toEqual(original);
+      expect(events).not.toContainEqual(deleted);
+      expect(restarted.folders.snapshot().byId.has(folder.id)).toBe(true);
+      const operationId = result.operationId;
+      expect(restarted.removal.list("desktop")).toMatchObject([{ operationId, state: "needs_attention" }]);
+      expect(restarted.read(b.id).recoveryProblem).toBeTruthy();
+      await expect(restarted.removal.resume({ operationId, verifiedRemovedIds: [a.id] }, owner)).rejects.toMatchObject({
+        code: "INVALID_INPUT",
+      });
+      for (const dest of copies) renameSync(dest, dest + ".away");
+      expect(await restarted.removal.resume({ operationId, verifiedRemovedIds: [a.id] }, owner)).toMatchObject({
+        state: "complete",
+        foldersRemoved: [folder.id],
+      });
+      expect(events).toContainEqual(deleted);
+      expect(restarted.folders.snapshot().byId.has(folder.id)).toBe(false);
+    }
+    expect(trash).toHaveBeenCalledTimes(1);
+  },
+);
+
+test.each([false, true])("清边已提交后丢失回执，恢复只消费原证明（同 ID 重现 %s）", async (reappear) => {
+  const trash = vi.fn(async (file: string) => {
+    renameSync(file, file + ".away");
+    return true;
+  });
+  const { svc, deps, repo } = setup(undefined, { watched: true, trash });
+  const a = await svc.create(w(), desktop);
+  const b = await svc.create(w({ title: "B", prerequisiteIds: [a.id] }), desktop);
+  const owner = { owner: "desktop" };
+  const run = repo.operations.run.bind(repo.operations);
+  let id = "";
+  const spy = vi.spyOn(repo.operations, "run").mockImplementation(async (op, kind, steps, hooks) => {
+    const proof = await run(op, kind, steps, hooks);
+    if (kind === "tasks-delete-edges") {
+      id = op;
+      throw new Error("lost reply");
+    }
+    return proof;
+  });
+  await expect(svc.removal.batch({ tasks: [{ id: a.id, expectedVersion: a.version }] }, owner)).rejects.toThrow(
+    "lost reply",
+  );
+  expect(repo.operations.load(id)).toMatchObject({ state: "committed", retainCommitProof: true });
+  const committed = readFileSync(deps.files.abs(b.path));
+  const dir = path.dirname(deps.files.abs(a.path));
+  const copies = [1, 2].map((i) => path.join(dir, "again" + i + ".md"));
+  if (reappear) for (const file of copies) copyFileSync(deps.files.abs(a.path) + ".away", file);
+  const restarted = new TasksService(deps);
+  const operationId = restarted.removal.list("desktop")[0]!.operationId;
+  const result = await restarted.removal.resume({ operationId }, owner);
+  if (reappear) {
+    expect(result).toMatchObject({ state: "needs_attention", items: [{ result: { status: "uncertain" } }] });
+    for (const file of copies) rmSync(file);
+    expect(await restarted.removal.resume({ operationId, verifiedRemovedIds: [a.id] }, owner)).toMatchObject({
+      state: "complete",
+    });
+  } else expect(result.state).toBe("complete");
+  expect(repo.operations.load(id)?.retainCommitProof).toBeUndefined();
+  expect(spy.mock.calls.filter(([, kind]) => kind === "tasks-delete-edges")).toHaveLength(1);
+  expect(readFileSync(deps.files.abs(b.path))).toEqual(committed);
+  expect(restarted.read(b.id).prerequisiteIds).toEqual([]);
+  expect(trash).toHaveBeenCalledTimes(1);
+});
+
+test.each([true, false])("S6 可识别但字段无效的声明不进入写集（直接依赖 %s）", async (related) => {
+  const trash = vi.fn(async (file: string) => {
+    renameSync(file, file + ".away");
+    return true;
+  });
+  const { svc, deps, repo } = setup(undefined, { watched: true, trash });
+  const c = await svc.create(w({ title: "前置" }), desktop);
+  const b = await svc.create(w({ title: "同一任务" }), desktop);
+  const validPath = deps.files.abs(b.path);
+  const valid = readFileSync(validPath, "utf8");
+  const invalidPath = path.join(path.dirname(validPath), "schema-invalid.md");
+  const invalid = patchFrontmatter(valid, { status: "invalid", prerequisiteIds: related ? [c.id] : [] });
+  writeFileSync(invalidPath, invalid);
+  const outcome = await svc.removal.batch({ tasks: [{ id: c.id, expectedVersion: c.version }] }, { owner: "desktop" });
+  expect(repo.snapshotKind("task", "verify").problems).toEqual([
+    expect.objectContaining({ code: "INVALID_SCHEMA", entityId: b.id }),
+  ]);
+  expect(outcome).toMatchObject({
+    state: related ? "partial" : "complete",
+    items: [{ id: c.id, result: { status: related ? "conflict" : "removed" } }],
+  });
+  expect(trash).toHaveBeenCalledTimes(related ? 0 : 1);
+  expect(readFileSync(validPath, "utf8")).toBe(valid);
+  expect(readFileSync(invalidPath, "utf8")).toBe(invalid);
+});
+
+test.each(["preview", "confirm", "publish", "finalize"])("S7 空子树仍核实歧义文件的实际归属 %s", async (phase) => {
+  const trash = vi.fn(async () => false);
+  const { svc, deps, repo, events } = setup(undefined, { watched: true, trash });
+  const { folder } = await svc.folders.create({ parentId: null, name: "目标" });
+  const { folder: child } = await svc.folders.create({ parentId: folder.id, name: "子分类" });
+  const other = await svc.create(w({ title: "原在外部" }), desktop);
+  const file = deps.files.abs(other.path);
+  const original = readFileSync(file, "utf8");
+  const copy = path.join(path.dirname(file), "new-member.md");
+  const member = patchFrontmatter(original, { folderId: child.id });
+  const addMember = () => writeFileSync(copy, member);
+  const oldTree = readFileSync(deps.files.abs(TASK_FOLDERS_PATH));
+  const plan = svc.removal.preview(folder.id);
+  expect(plan.taskCount).toBe(0);
+  const input = {
+    folderId: folder.id,
+    expectedTreeVersion: plan.treeVersion,
+    expectedGraphVersion: plan.graphVersion,
+    tasks: [],
+  };
+  const owner = { owner: "desktop" };
+  events.length = 0;
+  if (phase === "preview" || phase === "confirm") {
+    addMember();
+    if (phase === "preview") expect(() => svc.removal.preview(folder.id)).toThrow();
+    else await expect(svc.removal.folder(input, owner)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(svc.removal.list(owner.owner)).toEqual([]);
+  } else {
+    const run = repo.operations.run.bind(repo.operations);
+    const spy = vi.spyOn(repo.operations, "run").mockImplementation((op, kind, steps, hooks) =>
+      kind !== "tasks-delete-folders"
+        ? run(op, kind, steps, hooks)
+        : run(op, kind, steps, {
+            ...hooks,
+            beforePublish(i) {
+              if (phase === "publish") addMember();
+              hooks?.beforePublish?.(i);
+            },
+            beforeFinalize() {
+              if (phase === "finalize") addMember();
+              hooks?.beforeFinalize?.();
+            },
+          }),
+    );
+    const blocked = await svc.removal.folder(input, owner);
+    spy.mockRestore();
+    expect(blocked).toMatchObject({ state: "needs_attention", foldersRemoved: [] });
+    expect(readFileSync(file, "utf8")).toBe(original);
+    renameSync(file, file + ".away");
+    const restarted = new TasksService(deps);
+    expect(await restarted.removal.resume({ operationId: blocked.operationId }, owner)).toMatchObject({
+      operationId: blocked.operationId,
+      state: "partial",
+      foldersRemoved: [],
+      folderConflictReason: expect.stringContaining("重新预览"),
+    });
+    expect(readFileSync(file + ".away", "utf8")).toBe(original);
+  }
+  expect(readFileSync(copy, "utf8")).toBe(member);
+  expect(readFileSync(deps.files.abs(TASK_FOLDERS_PATH))).toEqual(oldTree);
+  expect(events).not.toContainEqual([
+    "entity.changed",
+    expect.objectContaining({ kind: "task-folder", op: "deleted" }),
+  ]);
+  expect(trash).not.toHaveBeenCalled();
+});
+
+test.each(["new-member", "tree-changed"])("S7 已终止分类删除回执只读，后续编辑不属于原操作 %s", async (mode) => {
+  const trash = vi.fn(async (file: string) => {
+    renameSync(file, file + ".away");
+    if (mode === "new-member") {
+      writeFileSync(otherPath, patchFrontmatter(otherBytes.toString(), { folderId: folder.id }));
+    } else {
+      writeFileSync(treePath, Buffer.concat([treeBytes, Buffer.from(" ")]));
+    }
+    return true;
+  });
+  const { svc, deps, events, root } = setup(undefined, { watched: true, trash });
+  const { folder } = await svc.folders.create({ parentId: null, name: "原分类" });
+  const c = await svc.create(w({ title: "已删除", folderId: folder.id }), desktop);
+  const b = await svc.create(w({ title: "后续", prerequisiteIds: [c.id] }), desktop);
+  const other = await svc.create(w({ title: "其他成员" }), desktop);
+  const otherPath = deps.files.abs(other.path);
+  const otherBytes = readFileSync(otherPath);
+  const treePath = deps.files.abs(TASK_FOLDERS_PATH);
+  const treeBytes = readFileSync(treePath);
+  const bPath = deps.files.abs(b.path);
+  const bBytes = readFileSync(bPath);
+  const plan = svc.removal.preview(folder.id);
+  const owner = { owner: "desktop" };
+  const partial = await svc.removal.folder(
+    {
+      folderId: folder.id,
+      expectedTreeVersion: plan.treeVersion,
+      expectedGraphVersion: plan.graphVersion,
+      tasks: plan.tasks.map(({ id, expectedVersion }) => ({ id, expectedVersion })),
+    },
+    owner,
+  );
+  expect(partial).toMatchObject({
+    state: "partial",
+    folderConflictReason: expect.stringContaining("重新预览"),
+    foldersRemoved: [],
+    items: [{ id: c.id, result: { status: "removed" } }],
+  });
+  expect(svc.readCurrent(b.id).prerequisiteIds).toEqual([]);
+  // Later ordinary synchronization does not reopen a terminated authorization.
+  writeFileSync(treePath, treeBytes);
+  writeFileSync(otherPath, otherBytes);
+  const newB = patchFrontmatter(bBytes.toString(), { title: "后续同步内容" });
+  writeFileSync(bPath, newB);
+  const deletionPath = deps.files.abs(".huhu/tasks/deletions/" + partial.operationId + ".json");
+  const archivedReceipt = readFileSync(deletionPath);
+  const files = new VaultFiles(root);
+  const operations = new OperationLog(files, path.join(path.dirname(root), "ops"));
+  const repo = new SemanticRepository(files, operations);
+  const restarted = new TasksService({
+    ...deps,
+    files,
+    repo,
+    deletion: new SystemDeletion(files, ({ path: relative }) => trash(files.abs(relative))),
+  });
+  const writes = vi.spyOn(files, "write");
+  const commits = vi.spyOn(operations, "run");
+  const releases = vi.spyOn(operations, "releaseCommitProof");
+  const authorize = vi.fn();
+  events.length = 0;
+  for (let iteration = 0; iteration < 2; iteration++) {
+    expect(await restarted.removal.resume({ operationId: partial.operationId }, owner, authorize)).toMatchObject({
+      operationId: partial.operationId,
+      state: "partial",
+      folderConflictReason: partial.folderConflictReason,
+      foldersRemoved: [],
+      items: partial.items,
+    });
+  }
+  expect(authorize).toHaveBeenCalledWith("folder");
+  expect(restarted.removal.list(owner.owner)).toContainEqual(
+    expect.objectContaining({ operationId: partial.operationId }),
+  );
+  expect(readFileSync(bPath, "utf8")).toBe(newB);
+  expect(readFileSync(treePath)).toEqual(treeBytes);
+  expect(readFileSync(otherPath)).toEqual(otherBytes);
+  expect(readFileSync(deletionPath)).toEqual(archivedReceipt);
+  expect(writes).not.toHaveBeenCalled();
+  expect(commits).not.toHaveBeenCalled();
+  expect(releases).not.toHaveBeenCalled();
+  expect(events).toEqual([]);
+  expect(trash).toHaveBeenCalledOnce();
+});
+
+test.each([true, false])("S6 同批版本冲突的后续保持原字节且不阻断普通依赖（仍含边 %s）", async (related) => {
+  let changeDependent: () => void = () => undefined;
+  const trash = vi.fn(async (file: string) => {
+    renameSync(file, file + ".away");
+    changeDependent();
+    return true;
+  });
+  const { svc, deps, root, events } = setup(undefined, { watched: true, trash });
+  const c = await svc.createFromRule({
+    taskId: newId("task"),
+    ruleId: "rule-c",
+    occurrenceId: "occ-c",
+    title: "前置",
+    body: "",
+    execution: null,
+  });
+  const b = await svc.create(w({ title: "被选择的后续", prerequisiteIds: [c.id] }), desktop);
+  const ordinary = await svc.create(w({ title: "普通后续", prerequisiteIds: [c.id] }), desktop);
+  const bPath = deps.files.abs(b.path);
+  const original = readFileSync(bPath, "utf8");
+  const changed = patchFrontmatter(original, { title: "外部新版本", prerequisiteIds: related ? [c.id] : [] });
+  changeDependent = () => writeFileSync(bPath, changed);
+  const owner = { owner: "desktop" };
+  const result = await svc.removal.batch(
+    { tasks: [c, b].map(({ id, version }) => ({ id, expectedVersion: version })) },
+    owner,
+  );
+  expect(result).toMatchObject({
+    state: related ? "needs_attention" : "partial",
+    items: [
+      { id: c.id, result: { status: "removed" } },
+      { id: b.id, result: { status: "conflict" } },
+    ],
+  });
+  expect(existsSync(deps.files.abs(c.path))).toBe(false);
+  expect(readFileSync(bPath, "utf8")).toBe(changed);
+  expect(svc.readCurrent(ordinary.id).prerequisiteIds).toEqual([]);
+  expect(events).toContainEqual(["entity.changed", expect.objectContaining({ id: ordinary.id, op: "updated" })]);
+  const retired = (id: string) => deps.files.exists(".huhu/tasks/retired-templates/" + id + ".json");
+  expect(retired(c.id)).toBe(true);
+  expect(retired(b.id)).toBe(false);
+  const files = new VaultFiles(root);
+  const operations = new OperationLog(files, path.join(path.dirname(root), "ops"));
+  const repo = new SemanticRepository(files, operations);
+  const restarted = new TasksService({
+    ...deps,
+    files,
+    repo,
+    deletion: new SystemDeletion(files, ({ path: relative }) => trash(files.abs(relative))),
+  });
+  const receipt = await restarted.removal.resume({ operationId: result.operationId }, owner);
+  expect(receipt).toMatchObject({ operationId: result.operationId, state: result.state, items: result.items });
+  expect(readFileSync(bPath, "utf8")).toBe(changed);
+  expect(restarted.readCurrent(ordinary.id).prerequisiteIds).toEqual([]);
+  expect(trash).toHaveBeenCalledOnce();
+});
+
+test.each(["snapshot", "declaration", "missing"])("分类删除预览的普通文件读取错误不返回底层详情 %s", async (mode) => {
+  const { svc, deps, repo } = setup();
+  const { folder } = await svc.folders.create({ parentId: null, name: "目标" });
+  const item = await svc.create(w({ title: "工作项", folderId: folder.id }), desktop);
+  const absolute = deps.files.abs(item.path);
+  const other = path.join(path.dirname(absolute), "duplicate.md");
+  copyFileSync(absolute, other);
+  const snapshot = svc.dependencies.snapshotForWrite();
+  const failure = new Error("EIO synthetic read error with private fixture path /example/private/task-title.md");
+  const read = deps.files.read.bind(deps.files);
+  const spy =
+    mode === "snapshot"
+      ? vi.spyOn(repo, "snapshotKind").mockImplementationOnce(() => {
+          throw failure;
+        })
+      : vi.spyOn(deps.files, "read").mockImplementation((relative) => {
+          if (relative.endsWith("duplicate.md") || relative === item.path) {
+            if (mode === "missing") return null;
+            throw failure;
+          }
+          return read(relative);
+        });
+  try {
+    if (mode === "snapshot") svc.removal.preview(folder.id);
+    else svc.removal.preview(folder.id, svc.folders.snapshot(), snapshot);
+    throw new Error("预览不应成功");
+  } catch (error) {
+    expect(error).toMatchObject({
+      code: mode === "missing" ? "VERSION_CONFLICT" : "WRITE_PARTIAL",
+      message: "无法核实分类删除范围，请检查任务文件后重新预览",
+    });
+    expect(error).not.toHaveProperty("details", expect.anything());
+    expect(String(error)).not.toContain("task-title.md");
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test.each(["attempt", "cleanup"])("S6 诊断文件普通 I/O 失败只保存通用恢复信息 %s", async (phase) => {
+  let armed = phase === "attempt";
+  const trash = vi.fn(async (file: string) => {
+    renameSync(file, file + ".away");
+    armed = true;
+    return true;
+  });
+  const { svc, deps, repo } = setup(undefined, { watched: true, trash });
+  const c = await svc.create(w({ title: "待删除任务" }), desktop);
+  const other = await svc.create(w({ title: "普通外部任务" }), desktop);
+  const original = deps.files.abs(other.path);
+  const duplicate = path.join(path.dirname(original), "ordinary-copy.md");
+  copyFileSync(original, duplicate);
+  const bytes = readFileSync(duplicate);
+  const scan = repo.snapshotKind.bind(repo);
+  let evidenceRead = false;
+  const scanSpy = vi.spyOn(repo, "snapshotKind").mockImplementation((kind, mode) => {
+    evidenceRead = false;
+    const snapshot = scan(kind, mode);
+    evidenceRead =
+      armed && kind === "task" && mode === "verify" && snapshot.problems.some((p) => p.code === "ID_CONFLICT");
+    return snapshot;
+  });
+  const failure = new Error("EIO ordinary fixture /example/private/task-title.md");
+  const read = deps.files.read.bind(deps.files);
+  const injected = vi.fn();
+  const readSpy = vi.spyOn(deps.files, "read").mockImplementation((relative) => {
+    if (evidenceRead && relative.endsWith("ordinary-copy.md")) {
+      evidenceRead = false;
+      injected();
+      throw failure;
+    }
+    return read(relative);
+  });
+  const request = { tasks: [{ id: c.id, expectedVersion: c.version }] };
+  const owner = { owner: "desktop" };
+  const outcome = await svc.removal.batch(request, owner);
+  readSpy.mockRestore();
+  scanSpy.mockRestore();
+  expect(injected).toHaveBeenCalledOnce();
+  if (phase === "attempt") {
+    expect(outcome).toMatchObject({
+      state: "partial",
+      items: [{ id: c.id, result: { status: "conflict", reason: "无法核实任务文件，请检查后重试" } }],
+    });
+    expect(trash).not.toHaveBeenCalled();
+    expect(existsSync(deps.files.abs(c.path))).toBe(true);
+  } else {
+    expect(outcome).toMatchObject({
+      state: "needs_attention",
+      items: [{ id: c.id, result: { status: "removed" } }],
+      recoveryProblem: "无法核实任务文件，请检查后重试",
+    });
+    expect(trash).toHaveBeenCalledOnce();
+    expect(existsSync(deps.files.abs(c.path))).toBe(false);
+  }
+  const receipt = readFileSync(deps.files.abs(".huhu/tasks/deletions/" + outcome.operationId + ".json"), "utf8");
+  expect(receipt).not.toContain("task-title.md");
+  expect(receipt).not.toContain("EIO");
+  expect(JSON.stringify(outcome)).not.toContain("task-title.md");
+  expect(readFileSync(original)).toEqual(bytes);
+  expect(readFileSync(duplicate)).toEqual(bytes);
+});
+
+// Use the same context-to-deletion options adapter as the task capabilities.
+const deletionContext = (signal: AbortSignal) =>
+  systemDeletionOptions({ signal, caller: "desktop", requestId: randomUUID() }, "tasks.delete", {});
+
+test.each([
+  ["pending", "ordinary-error"],
+  ["pending", "abort-error"],
+  ["attempting", "ordinary-error"],
+  ["attempting", "abort-error"],
+  ["unknown-system-result", "ordinary-error"],
+  ["unknown-system-result", "abort-error"],
+  ["known-system-result", "ordinary-error"],
+  ["known-system-result", "abort-error"],
+] as const)("S6 原信号取消后保留同一删除意图和系统回执 %s %s", async (stage, kind) => {
+  const controller = new AbortController();
+  // Dispatcher timeouts use an actual ordinary Error reason, not Error.name.
+  const reason =
+    kind === "ordinary-error" ? new Error("synthetic timeout") : new DOMException("synthetic", "AbortError");
+  const trash = vi.fn(async (file: string) => {
+    renameSync(file, file + ".away");
+    if (stage === "unknown-system-result" || stage === "known-system-result") controller.abort(reason);
+    if (stage === "unknown-system-result") throw reason;
+    return true;
+  });
+  const { svc, deps, root } = setup(undefined, { watched: true, trash });
+  const task = await svc.create(w({ title: "原操作任务" }), desktop);
+  const file = deps.files.abs(task.path);
+  const original = readFileSync(file);
+  const options = deletionContext(controller.signal);
+  const write = deps.files.write.bind(deps.files);
+  const writeSpy = vi.spyOn(deps.files, "write").mockImplementation(async (relative, bytes, opts) => {
+    const saved = await write(relative, bytes, opts);
+    if (
+      !controller.signal.aborted &&
+      (stage === "pending" || stage === "attempting") &&
+      relative.includes("/deletions/") &&
+      JSON.parse(Buffer.from(bytes).toString()).items[0]?.phase === stage
+    ) {
+      controller.abort(reason);
+    }
+    return saved;
+  });
+  try {
+    await expect(svc.removal.batch({ tasks: [{ id: task.id, expectedVersion: task.version }] }, options)).rejects.toBe(
+      reason,
+    );
+  } finally {
+    writeSpy.mockRestore();
+  }
+  const receipts = svc.removal.list(options.owner);
+  expect(receipts).toHaveLength(1);
+  const receipt = receipts[0]!;
+  const recordPath = deps.files.abs(".huhu/tasks/deletions/" + receipt.operationId + ".json");
+  const originalRecord = JSON.parse(readFileSync(recordPath, "utf8"));
+  expect(originalRecord.id).toBe(receipt.operationId);
+  expect(originalRecord.items).toHaveLength(1);
+  expect(originalRecord.items[0]).toMatchObject({ id: task.id, expectedVersion: task.version, path: task.path });
+  const moved = stage === "unknown-system-result" || stage === "known-system-result";
+  expect(trash).toHaveBeenCalledTimes(moved ? 1 : 0);
+  expect(readFileSync(moved ? file + ".away" : file)).toEqual(original);
+  if (stage === "pending") {
+    expect(originalRecord.items[0]).toMatchObject({ phase: "pending", cleaned: false });
+    expect(receipt).toMatchObject({ state: "partial", items: [{ id: task.id, result: { status: "pending" } }] });
+  } else if (stage === "known-system-result") {
+    expect(originalRecord.items[0]).toMatchObject({
+      phase: "resolved",
+      cleaned: false,
+      result: { status: "removed", disposition: "trash" },
+    });
+    expect(receipt.state).toBe("needs_attention");
+  } else {
+    expect(originalRecord.items[0]).toMatchObject({ phase: "attempting", cleaned: false });
+    expect(receipt).toMatchObject({
+      state: "needs_attention",
+      items: [{ id: task.id, result: { status: "uncertain" } }],
+    });
+  }
+
+  // Re-open the same physical fixture and operation log, under the same
+  // subject/capability but a fresh command signal. Never start a new deletion.
+  const files = new VaultFiles(root);
+  const operations = new OperationLog(files, path.join(path.dirname(root), "ops"));
+  const restarted = new TasksService({
+    ...deps,
+    files,
+    repo: new SemanticRepository(files, operations),
+    deletion: new SystemDeletion(files, ({ path: relative }) => trash(files.abs(relative))),
+  });
+  const resumeOptions = deletionContext(new AbortController().signal);
+  expect(resumeOptions.owner).toBe(options.owner);
+  if (stage === "unknown-system-result") {
+    expect(await restarted.removal.resume({ operationId: receipt.operationId }, resumeOptions)).toMatchObject({
+      operationId: receipt.operationId,
+      state: "needs_attention",
+    });
+    expect(trash).toHaveBeenCalledOnce();
+  }
+  const done = await restarted.removal.resume(
+    {
+      operationId: receipt.operationId,
+      ...(stage === "unknown-system-result" && { verifiedRemovedIds: [task.id] }),
+    },
+    resumeOptions,
+  );
+  expect(done).toMatchObject({
+    operationId: receipt.operationId,
+    state: "complete",
+    items: [
+      {
+        id: task.id,
+        result: { status: "removed", disposition: stage === "unknown-system-result" ? "verified" : "trash" },
+      },
+    ],
+  });
+  expect(restarted.removal.list(options.owner)).toHaveLength(1);
+  expect(trash).toHaveBeenCalledOnce();
+  expect(readFileSync(file + ".away")).toEqual(original);
+  expect(existsSync(file)).toBe(false);
+});
+
+test("分类预览的错误名称本身不是取消依据，已取消则保留信号的真实原因", async () => {
+  const { svc, repo } = setup();
+  const { folder } = await svc.folders.create({ parentId: null, name: "合成分类" });
+  const active = new AbortController();
+  const unrelated = new Error("ordinary fixture");
+  unrelated.name = "AbortError";
+  const probe = vi.spyOn(repo, "snapshotKind").mockImplementationOnce(() => {
+    throw unrelated;
+  });
+  try {
+    expect(() => svc.removal.preview(folder.id, undefined, undefined, active.signal)).toThrow("无法核实分类删除范围");
+  } finally {
+    probe.mockRestore();
+  }
+  const cancelled = new AbortController();
+  const reason = new Error("synthetic ordinary cancellation");
+  cancelled.abort(reason);
+  try {
+    svc.removal.preview(folder.id, undefined, undefined, cancelled.signal);
+    throw new Error("expected cancellation");
+  } catch (error) {
+    expect(error).toBe(reason);
+  }
+});
+
+test.each(["future", "invalid", "broken", "other"])("核实删除时区分同 ID 证据与无关冲突 %s", async (mode) => {
+  const trash = vi.fn(async (file: string) => {
+    renameSync(file, file + ".away");
+    const source = readFileSync(file + ".away", "utf8");
+    const dir = path.dirname(file);
+    if (mode === "broken") writeFileSync(path.join(dir, "bad--" + a.id + ".md"), "---\nbroken: [\n---\n");
+    if (mode === "future") writeFileSync(path.join(dir, "other.md"), source.replace(/schema: \d+/, "schema: 999"));
+    if (mode === "invalid")
+      writeFileSync(path.join(dir, "other.md"), source.replace("status: open", "status: invalid"));
+    if (mode === "other") copyFileSync(deps.files.abs(other.path), path.join(dir, "copy.md"));
+    return true;
+  });
+  const { svc, deps, repo } = setup(undefined, { watched: true, trash });
+  const a = await svc.create(w(), desktop);
+  const other = await svc.create(w({ title: "other" }), desktop);
+  const result = await svc.removal.batch({ tasks: [{ id: a.id, expectedVersion: a.version }] }, { owner: "desktop" });
+  if (mode === "future") expect(repo.read("task", a.id).readOnly).toBe(true);
+  else if (mode === "invalid") expect(repo.problemList()).toMatchObject([{ code: "INVALID_SCHEMA", entityId: a.id }]);
+  else if (mode === "broken") expect(repo.problemList()).toMatchObject([{ code: "BAD_YAML" }]);
+  else expect(repo.problemList()).toMatchObject([1, 2].map(() => ({ code: "ID_CONFLICT", entityId: other.id })));
+  expect(result.state).toBe(mode === "other" ? "complete" : "needs_attention");
+  expect(trash).toHaveBeenCalledTimes(1);
+});
+
+describe("S5 完成确认与空操作按当前任务图判断", () => {
+  test.each(["single", "batch", "single-hook", "batch-hook", "batch-publish"])(
+    "%s 拒绝未披露的前置重开",
+    async (mode) => {
+      const { svc, deps, events } = setup(undefined, { watched: true });
+      const a = await svc.create(w({ title: "外部前置" }), desktop);
+      await svc.setStatus(a.id, "completed", a.version);
+      const pending = await svc.create(w({ title: "另一个待办" }), desktop);
+      const first = await svc.create(w({ title: "已披露", prerequisiteIds: [pending.id] }), desktop);
+      const b = await svc.create(w({ title: "未披露", prerequisiteIds: [a.id] }), desktop);
+      expect(svc.read(b.id).readiness).toBe("ready");
+      const file = deps.files.abs(a.path);
+      const rewrite = () =>
+        writeFileSync(file, patchFrontmatter(readFileSync(file, "utf8"), { status: "open", completedAt: null }));
+      const bytes = () => [first, b].map((t) => readFileSync(deps.files.abs(t.path)));
+      const original = bytes();
+      events.length = 0;
+      let count = 0;
+      const hook = () => {
+        if (++count === (mode === "batch-publish" ? 3 : 1)) rewrite();
+      };
+      const late = mode.includes("-");
+      if (!late) rewrite();
+      const operation = mode.startsWith("single")
+        ? svc.setStatus(b.id, "completed", b.version, undefined, late ? hook : undefined)
+        : svc.batch.setStatus(
+            {
+              tasks: [first, b].map((t) => ({ id: t.id, expectedVersion: t.version })),
+              status: "completed",
+              expectedGraphVersion: b.graphVersion,
+              confirmedEarlyTasks: [{ id: first.id, reasons: first.waitingReasons }],
+            },
+            late ? hook : undefined,
+          );
+      await expect(operation).rejects.toMatchObject({ details: { reason: "early_completion_required" } });
+      expect(bytes()).toEqual(original);
+      expect(events).toEqual([]);
+      expect(svc.dependencies.snapshotForWrite().graphVersion).toBe(b.graphVersion);
+      expect(svc.read(b.id).waitingReasons).toEqual([expect.stringContaining(a.id)]);
+    },
+  );
+  test("单项提前完成确认不覆盖授权后新增的等待身份", async () => {
+    const { svc, deps, events } = setup(undefined, { watched: true });
+    const a = await svc.create(w({ title: "初始等待" }), desktop);
+    const c = await svc.create(w({ title: "新等待" }), desktop);
+    await svc.setStatus(c.id, "completed", c.version);
+    const b = await svc.create(w({ title: "下游", prerequisiteIds: [a.id, c.id] }), desktop);
+    const file = deps.files.abs(c.path);
+    const original = readFileSync(deps.files.abs(b.path));
+    events.length = 0;
+    await expect(
+      svc.setStatus(b.id, "completed", b.version, b.waitingReasons, () => {
+        writeFileSync(file, patchFrontmatter(readFileSync(file, "utf8"), { status: "open", completedAt: null }));
+      }),
+    ).rejects.toMatchObject({
+      details: {
+        reason: "early_completion_required",
+        reasons: expect.arrayContaining([expect.stringContaining(c.id)]),
+      },
+    });
+    expect(readFileSync(deps.files.abs(b.path))).toEqual(original);
+    expect(events).toEqual([]);
+    expect((await svc.setStatus(b.id, "completed", b.version, svc.readCurrent(b.id).waitingReasons)).status).toBe(
+      "completed",
+    );
+  });
+  test("监听未交付时旧边不能冒充串联空操作", async () => {
+    const { svc, deps, events } = setup(undefined, { watched: true });
+    const a = await svc.create(w(), desktop);
+    const b = await svc.create(w({ title: "下游", prerequisiteIds: [a.id] }), desktop);
+    const old = svc.dependencyGraph();
+    const file = deps.files.abs(b.path);
+    const edited = patchFrontmatter(readFileSync(file, "utf8"), { prerequisiteIds: [] });
+    writeFileSync(file, edited);
+    events.length = 0;
+    await expect(
+      svc.batch.chain({
+        tasks: [a, b].map((t) => ({ id: t.id, expectedVersion: t.version })),
+        expectedGraphVersion: old.graphVersion,
+      }),
+    ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(readFileSync(file, "utf8")).toBe(edited);
+    expect(events).toEqual([]);
+  });
+});
+
+test.each(["reopen", "swap", "rename", "less", "cleared"])(
+  "S5 收到单项请求前等待集合改变，拒绝旧披露 %s",
+  async (mode) => {
+    const { svc, deps, events } = setup(undefined, { watched: true });
+    const a = await svc.create(w({ title: "同名" }), desktop);
+    const c = await svc.create(w({ title: "同名" }), desktop);
+    const done = mode === "less" ? c : await svc.setStatus(c.id, "completed", c.version);
+    const b = await svc.create(w({ title: "待提前完成", prerequisiteIds: [a.id, c.id] }), desktop);
+    const original = readFileSync(deps.files.abs(b.path));
+    const prior = [...b.waitingReasons];
+    if (mode === "reopen" || mode === "swap") await svc.setStatus(c.id, "open", done.version);
+    if (["swap", "less", "cleared"].includes(mode)) await svc.setStatus(a.id, "completed", a.version);
+    if (mode === "rename") {
+      const path = deps.files.abs(a.path);
+      writeFileSync(path, patchFrontmatter(readFileSync(path, "utf8"), { title: "改名" }));
+    }
+    const latest = svc.readCurrent(b.id);
+    expect(latest.version).toBe(b.version);
+    expect(latest.waitingReasons).not.toEqual(prior);
+    events.length = 0;
+    await expect(svc.setStatus(b.id, "completed", b.version, prior)).rejects.toMatchObject({
+      details: { reason: "early_completion_required", reasons: latest.waitingReasons },
+    });
+    expect(readFileSync(deps.files.abs(b.path))).toEqual(original);
+    expect(events).toEqual([]);
+    const result = await svc.setStatus(
+      b.id,
+      "completed",
+      b.version,
+      latest.waitingReasons.length ? latest.waitingReasons.toReversed() : undefined,
+    );
+    expect(result.status).toBe("completed");
+    expect(result.comments.filter((c) => c.event === "close")).toHaveLength(1);
+    expect((await svc.setStatus(b.id, "open", result.version)).status).toBe("open");
+  },
+);
+
+test.each([
+  "initial",
+  "before",
+  "zero",
+  "template",
+  "commit",
+  "publish",
+  "finalize",
+  "lost",
+  "residual",
+  "unrelated",
+  "initial-unrelated",
+])("S6 后续身份与原字节 %s", async (phase) => {
+  const trash = vi.fn(async (file: string) => {
+    renameSync(file, file + ".away");
+    return true;
+  });
+  const { svc, deps, repo, events } = setup(undefined, { watched: true, trash });
+  const template = ["template", "publish", "lost", "residual"].includes(phase);
+  const c = template
+    ? await svc.createFromRule({
+        taskId: newId("task"),
+        ruleId: "rule-c",
+        occurrenceId: "occ-c",
+        title: "前置",
+        body: "原文",
+        execution: null,
+      })
+    : await svc.create(w({ title: "前置" }), desktop);
+  const b = await svc.create(w({ title: "后续", prerequisiteIds: [c.id] }), desktop);
+  const other = await svc.create(w({ title: "无关" }), desktop);
+  const file = deps.files.abs(b.path);
+  const original = readFileSync(file);
+  const copy = path.join(path.dirname(file), "dup-late.md");
+  const retired = () => deps.files.exists(".huhu/tasks/retired-templates/" + c.id + ".json");
+  const duplicate = vi.fn(() => copyFileSync(phase.endsWith("unrelated") ? deps.files.abs(other.path) : file, copy));
+  const write = deps.files.write.bind(deps.files);
+  const writer = vi.spyOn(deps.files, "write").mockImplementation(async (p, data, opts) => {
+    const result = await write(p, data, opts);
+    if (p.includes("/deletions/") && !duplicate.mock.calls.length) {
+      if (
+        phase === "before" ||
+        (["zero", "template", "unrelated"].includes(phase) &&
+          Buffer.from(data).toString().includes('"status":"removed"'))
+      )
+        duplicate();
+    }
+    return result;
+  });
+  const run = repo.operations.run.bind(repo.operations);
+  let proofId = "";
+  const runner = vi.spyOn(repo.operations, "run").mockImplementation(async (id, kind, steps, hooks) => {
+    if (kind !== "tasks-delete-edges") return run(id, kind, steps, hooks);
+    proofId = id;
+    const result = await run(id, kind, steps, {
+      ...hooks,
+      beforeCommit() {
+        if (phase === "commit") duplicate();
+        hooks?.beforeCommit?.();
+      },
+      beforePublish(i) {
+        if (phase === "publish" && i === 1) duplicate();
+        hooks?.beforePublish?.(i);
+      },
+      beforeFinalize() {
+        if (phase === "finalize") duplicate();
+        hooks?.beforeFinalize?.();
+      },
+    });
+    if (["lost", "residual"].includes(phase)) throw new Error("lost edge reply");
+    return result;
+  });
+  const owner = { owner: "desktop" };
+  events.length = 0;
+  if (phase.startsWith("initial")) duplicate();
+  const request = svc.removal.batch({ tasks: [{ id: c.id, expectedVersion: c.version }] }, owner);
+  if (["lost", "residual"].includes(phase)) {
+    await expect(request).rejects.toThrow("lost edge reply");
+    expect(repo.operations.load(proofId)).toMatchObject({ state: "committed", retainCommitProof: true });
+    expect(readFileSync(file, "utf8")).not.toContain(c.id);
+    expect(retired()).toBe(true);
+    if (phase === "lost") duplicate();
+    else writeFileSync(file, patchFrontmatter(original.toString(), { title: "保留外部修改" }));
+  } else await request;
+  const restarted = new TasksService(deps);
+  writer.mockRestore();
+  runner.mockRestore();
+  const { operationId } = restarted.removal.list("desktop")[0]!;
+  if (phase === "initial" || phase === "before") {
+    expect(trash).not.toHaveBeenCalled();
+    expect(readFileSync(file)).toEqual(original);
+    expect(readFileSync(copy)).toEqual(original);
+    expect(restarted.removal.list("desktop")[0]?.items[0]?.result.status).toBe("conflict");
+    return;
+  }
+  if (!phase.endsWith("unrelated") && phase !== "residual") {
+    expect(duplicate).toHaveBeenCalledOnce();
+    const bytes = readFileSync(copy);
+    const result =
+      phase === "lost" ? await restarted.removal.resume({ operationId }, owner) : restarted.removal.list("desktop")[0];
+    expect(result).toMatchObject({ operationId, state: "needs_attention" });
+    expect(events).not.toContainEqual(["entity.changed", expect.objectContaining({ id: c.id, op: "deleted" })]);
+    expect(readFileSync(copy)).toEqual(bytes);
+    if (phase !== "lost") {
+      expect(readFileSync(file)).toEqual(original);
+      expect(retired()).toBe(false);
+    }
+    renameSync(copy, copy + ".away");
+    expect(restarted.readCurrent(b.id).recoveryProblem).toBeTruthy();
+  }
+  if (phase.endsWith("unrelated")) expect(restarted.removal.list("desktop")[0]?.state).toBe("complete");
+  else expect(await restarted.removal.resume({ operationId }, owner)).toMatchObject({ operationId, state: "complete" });
+  expect(readFileSync(file, "utf8")).not.toContain(c.id);
+  if (phase === "residual") expect(readFileSync(file, "utf8")).toContain("保留外部修改");
+  expect(restarted.readCurrent(b.id).prerequisiteIds).toEqual([]);
+  expect(restarted.readCurrent(b.id).recoveryProblem).toBeFalsy();
+  expect(retired()).toBe(template);
+  expect(trash).toHaveBeenCalledOnce();
+});
+
+test("A12 detail read model reuses only a current watched generation; date, DTO copies and real changes remain independent", async () => {
+  const { svc, repo, deps, setNow } = setup("2026-11-10T12:00:00Z", { watched: true });
+  const first = await svc.create(w({ title: "前置", due: "2026-11-11", tags: ["原标签"] }), desktop);
+  const next = await svc.create(w({ title: "后续", prerequisiteIds: [first.id] }), desktop);
+  const calls = vi.spyOn(repo, "snapshotKind");
+  const one = svc.read(first.id);
+  expect(one.nextGroup).toBe("week");
+  expect(svc.read(next.id).waitingReasons).toEqual([expect.stringContaining("前置")]);
+  expect(calls).not.toHaveBeenCalled();
+  one.tags.push("不能污染其它读取");
+  one.dependentIds.length = 0;
+  expect(svc.read(first.id)).toMatchObject({ tags: ["原标签"], dependentIds: [next.id] });
+  setNow("2026-11-11T00:01:00Z");
+  expect(svc.read(first.id).nextGroup).toBe("today");
+  expect(calls).not.toHaveBeenCalled();
+  const file = deps.files.abs(first.path);
+  writeFileSync(file, patchFrontmatter(readFileSync(file, "utf8"), { title: "外部更新" }));
+  repo.invalidatePaths([first.path]);
+  expect(svc.read(next.id).waitingReasons).toEqual([expect.stringContaining("外部更新")]);
+  expect(calls).not.toHaveBeenCalled();
+  const original = readFileSync(file, "utf8");
+  writeFileSync(file, patchFrontmatter(original, { title: "核盘不等监听" }));
+  expect(svc.readCurrent(first.id).title).toBe("核盘不等监听");
+  expect(calls).toHaveBeenCalledWith("task", "verify");
+  calls.mockClear();
+  expect(svc.read(first.id).title).toBe("核盘不等监听");
+  repo.onWatchDegraded();
+  writeFileSync(file, patchFrontmatter(readFileSync(file, "utf8"), { title: "降级以后外改" }));
+  expect(svc.read(first.id).title).toBe("降级以后外改");
+  expect(calls).not.toHaveBeenCalled();
+});
+
+test("A12 warm detail cannot reuse recovery decisions after an ordinary corrupted local receipt appears or is removed", async () => {
+  const { svc, repo, deps } = setup(undefined, { watched: true });
+  const task = await svc.create(w(), desktop);
+  const calls = vi.spyOn(repo, "snapshotKind");
+  expect(svc.read(task.id).recoveryProblem).toBeUndefined();
+  const directory = deps.files.abs(".huhu/tasks/deletions");
+  mkdirSync(directory, { recursive: true });
+  const receipt = path.join(directory, randomUUID() + ".json");
+  writeFileSync(receipt, "incomplete ordinary receipt");
+  expect(svc.read(task.id).recoveryProblem).toBeTruthy();
+  expect(calls).not.toHaveBeenCalled();
+  rmSync(receipt);
+  expect(svc.read(task.id).recoveryProblem).toBeUndefined();
+  expect(calls).not.toHaveBeenCalled();
+});
+
+test("A12 opaque read generation is retained only for the same watched snapshot and never across verified or degraded reads", async () => {
+  const { svc, repo, deps } = setup(undefined, { watched: true });
+  const first = await svc.create(w({ title: "原任务" }), desktop);
+  repo.invalidatePaths([first.path]);
+  const initial = repo.snapshotKindIfChanged("task");
+  expect(initial.snapshot?.entities.map(({ id }) => id)).toContain(first.id);
+  expect(repo.snapshotKindIfChanged("task", initial.generation)).toEqual({
+    generation: initial.generation,
+    snapshot: undefined,
+  });
+  const file = deps.files.abs(first.path);
+  writeFileSync(file, patchFrontmatter(readFileSync(file, "utf8"), { title: "真实外改" }));
+  expect(svc.readCurrent(first.id).title).toBe("真实外改");
+  const next = repo.snapshotKindIfChanged("task", initial.generation);
+  expect(next.generation).not.toBe(initial.generation);
+  expect(next.snapshot?.entities.find(({ id }) => id === first.id)).toBeDefined();
+  repo.onWatchDegraded();
+  const degraded = repo.snapshotKindIfChanged("task", next.generation);
+  expect(degraded.generation).not.toBe(next.generation);
+  expect(degraded.snapshot).toBeDefined();
 });

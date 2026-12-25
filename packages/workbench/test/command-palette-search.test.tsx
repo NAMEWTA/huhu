@@ -246,6 +246,44 @@ test("08 初始是放大镜；点击后原位展开并聚焦输入，没有居�
   expect(options()).toEqual(["工作台", "邮件"]);
 });
 
+test("扩展命令重挂后按当前可见清单排序，坏记录和路径不参与", async () => {
+  const call = vi.fn(async (name: string) =>
+    name === "plugins.commands.list" ? [{ pluginId: "sample", id: "clip", title: "样例命令" }] : { result: "ok" },
+  );
+  const client = { vaultId: "a", call } as unknown as EngineClient;
+  const recent = "huhu.palette.recents";
+  localStorage.setItem(
+    recent,
+    JSON.stringify([
+      null,
+      "res:secret.md",
+      "mod:mail",
+      "mod:mail",
+      "cmd:../x",
+      "cmd:a\\b",
+      "cmd:a\0b",
+      "cmd:a\u001fb",
+      "cmd:a\u007fb",
+      "ext::bad",
+      "cmd:归档",
+    ]),
+  );
+  registry.setEnabledPlugins(["sample"]);
+  await mount(client);
+  await modK();
+  expect(options()[0]).toBe("邮件");
+  const rows = Array.from(host.querySelectorAll<HTMLButtonElement>('[data-testid="palette-item"]'));
+  await act(async () => rows.find((el) => el.querySelector("strong")?.textContent === "样例命令")!.click());
+  expect(call.mock.calls.filter(([name]) => name === "plugins.commands.run")).toHaveLength(1);
+  expect(JSON.parse(localStorage.getItem(recent)!)).toEqual(["ext:sample:clip", "mod:mail", "cmd:归档"]);
+  await act(async () => root.render(null));
+  await mount(client);
+  await modK();
+  expect(options()[0]).toBe("样例命令");
+  await act(async () => registry.setEnabledPlugins([]));
+  expect(options()).toEqual(["邮件", "工作台"]);
+});
+
 test("扩展命令等待当前 Vault 的列表，停用时从已打开的搜索面板移除", async () => {
   const call = vi.fn(async (name: string) =>
     name === "plugins.commands.list" ? [{ pluginId: "sample", id: "clip", title: "样例命令" }] : { result: "完成" },

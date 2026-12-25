@@ -666,6 +666,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
       knowledge.reconcileFailed = true;
     });
   const directoryHints = new Set<string>();
+  let fileHints: string[][] = [];
   api.events.subscribe((event) => {
     if (event.type === "knowledge.policyChanged") recall.invalidateForgotten();
     if (
@@ -698,7 +699,32 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     }
     if (event.type !== "vault.fileChanged") return;
     const { path, from } = event.payload as { path: string; from?: string };
-    void knowledgeReady.then(() => knowledge.reconcile(from ? [from, path] : [path])).catch(() => undefined);
+    const pending = fileHints.length > 0;
+    fileHints.push(from ? [from, path] : [path]);
+    if (!pending)
+      void knowledgeReady
+        .then(async () => {
+          const groups = fileHints;
+          fileHints = [];
+          if (lifetime.signal.aborted) return;
+          // Reconcile examines the *current* authoritative files, not historical
+          // event payloads. Its existing multi-path contract handles the union,
+          // including both sides of every rename, in one publication scan.
+          if (groups.length === 1) return knowledge.reconcile(groups[0]);
+          try {
+            await knowledge.reconcile([...new Set(groups.flat())]);
+          } catch {
+            // Preserve per-event failure isolation. A failing path must not
+            // prevent later hints from being reconciled. Existing durable
+            // publication intents and source guards make already committed work
+            // safe to revisit; no new side effect is inferred from the hint.
+            for (const paths of groups) {
+              if (lifetime.signal.aborted) return;
+              await knowledge.reconcile(paths).catch(() => undefined);
+            }
+          }
+        })
+        .catch(() => undefined);
   });
   const author = (caller: string) => (isWorkbenchCaller(caller) ? "我" : caller);
   const changed = (id: string | null, op: "created" | "updated" | "deleted") =>

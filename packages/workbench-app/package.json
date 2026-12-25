@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/workbench.tsx"
+    ".": "./src/workbench.tsx",
+    "./desktop": "./src/desktop-workbench.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

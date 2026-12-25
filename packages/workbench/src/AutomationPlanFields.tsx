@@ -8,16 +8,8 @@ import type {
   PlanMutationResultSchema,
 } from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import {
-  DialogPresence,
-  Disclosure,
-  Button,
-  CalendarDateField,
-  ClockField,
-  Dialog,
-  ScheduledInstantField,
-  Select,
-} from "@huhu/ui";
+import { DialogPresence, Disclosure, Button, Dialog, Select } from "@huhu/ui";
+import { CalendarDateField, ClockField, ScheduledInstantField } from "@huhu/ui/date-controls";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { useDraftDismissal } from "./useDraftDismissal.js";

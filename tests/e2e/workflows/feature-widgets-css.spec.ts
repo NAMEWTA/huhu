@@ -1,0 +1,254 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import postcss from "postcss";
+import { expect, test, type TestInfo } from "@playwright/test";
+
+const artifact = process.env["HUHU_U0_DESKTOP_APP"];
+test.skip(!artifact, "需要同一产品桌面与Web真实构建");
+
+test("A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三个真实根入口", async () => {
+  const info = test.info();
+  const markers = [
+    ".hu-data-table-root",
+    ".hu-step-flow",
+    ".hu-swipe-categories",
+    ".hu-swipe-row-scroller",
+    ".hu-master-detail",
+    ".hu-collapsible-header",
+  ];
+  const shared = [".hu-table", ".hu-sortable-list", ".hu-settings-row", ".hu-collapsible-row[data-collapse-finished]"];
+  await verifyCssOwners(markers, shared, info);
+});
+
+test("A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真实根入口", async () => {
+  const info = test.info();
+  const ownership = await verifyCssOwners(
+    [
+      ".hu-date-control",
+      ".hu-date-box",
+      ".hu-date-time-layout",
+      ".hu-time-arc",
+      ".hu-schedule-summary",
+      ".hu-month-calendar th",
+      ".hu-calendar-scroll",
+      ...systemStyles.map(({ marker }) => marker),
+    ],
+    [".hu-date-box:has(:focus-visible)", ".hu-date-popup[role=dialog]", ".hu-view-content", ".hu-select"],
+    info,
+  );
+  await verifyCalendarGraphBoundary(ownership, info);
+});
+
+async function verifyCssOwners(markers: string[], shared: string[], info: TestInfo): Promise<CssOwnership> {
+  const ownership: CssOwnership = new Map();
+  for (const [host, root] of [
+    ["desktop", path.join(artifact!, "out/renderer")],
+    ["dual-web", path.resolve(artifact!, "../web/dist")],
+    ["standalone-web", path.resolve(artifact!, "../web/out/standalone")],
+  ] as const) {
+    const manifest = JSON.parse(readFileSync(path.join(root, "renderer-assets.json"), "utf8")) as {
+      files: Record<string, { required: boolean; size: number }>;
+    };
+    const found = new Map<string, Map<string, boolean>>();
+    for (const [file, meta] of Object.entries(manifest.files)) {
+      if (!file.endsWith(".css")) continue;
+      postcss.parse(readFileSync(path.join(root, file), "utf8")).walkRules((rule) => {
+        // Minifiers can remove quotes around identifier-valued attribute
+        // selectors without changing ownership.
+        const selectors = rule.selectors.map((s) =>
+          s
+            .replace(/\s+/g, " ")
+            .replace(/="([a-z][a-z-]*)"/g, "=$1")
+            .trim(),
+        );
+        for (const marker of [...markers, ...shared]) {
+          if (!selectors.includes(marker)) continue;
+          let files = found.get(marker);
+          if (!files) found.set(marker, (files = new Map()));
+          files.set(file, meta.required);
+        }
+      });
+    }
+    for (const marker of markers) {
+      const files = found.get(marker);
+      expect(files?.size, root + " " + marker).toBe(1);
+      expect([...files!.values()]).toEqual([false]);
+    }
+    for (const marker of shared) {
+      expect([...(found.get(marker)?.values() ?? [])], root + " " + marker).toContain(true);
+    }
+    ownership.set(root, found);
+    await info.attach("widget-css-" + host, {
+      contentType: "application/json",
+      body: JSON.stringify(
+        Object.fromEntries([...found].map(([selector, files]) => [selector, Object.fromEntries(files)])),
+      ),
+    });
+  }
+  return ownership;
+}
+
+const systemStyles = [
+  { marker: ".shell-storage-symbol", source: "packages/workbench/src/settings/StoragePage.tsx" },
+  { marker: ".shell-source-link-list", source: "packages/workbench/src/settings/AboutPage.tsx" },
+  { marker: ".shell-capability-tester", source: "packages/workbench/src/gateway/GatewayModule.tsx" },
+  { marker: ".shell-plugin-mini-icon", source: "packages/workbench/src/plugins/PluginCenterModule.tsx" },
+] as const;
+
+type RendererChunk = { modules: string[]; imports: string[]; dynamicImports: string[]; assets: string[] };
+type RendererGraph = Record<string, RendererChunk>;
+type CssOwnership = Map<string, Map<string, Map<string, boolean>>>;
+
+/** Verify real emitted entry -> imports/assets edges, not a filename heuristic. */
+async function verifyCalendarGraphBoundary(ownership: CssOwnership, info: TestInfo) {
+  const projections = [
+    {
+      kind: "dual",
+      graphPath: path.join(artifact!, "out/renderer-graph/renderer-graph.json"),
+      roots: [
+        ["desktop", path.join(artifact!, "out/renderer")],
+        ["dual-web", path.resolve(artifact!, "../web/dist")],
+      ],
+    },
+    {
+      kind: "standalone-web",
+      graphPath: path.resolve(artifact!, "../web/out/renderer-graph/renderer-graph.json"),
+      roots: [["standalone-web", path.resolve(artifact!, "../web/out/standalone")]],
+    },
+  ] as const;
+  for (const { kind, graphPath, roots } of projections) {
+    const { graph } = JSON.parse(readFileSync(graphPath, "utf8")) as { graph: RendererGraph };
+    const owners = (source: string) =>
+      Object.entries(graph)
+        .filter(([, chunk]) => chunk.modules.includes(source))
+        .map(([name]) => name);
+    const owner = (source: string) => {
+      const names = owners(source);
+      expect(names, kind + " " + source).toHaveLength(1);
+      return names[0]!;
+    };
+    const explorer = owner("plugins/notes/src/ui/NoteExplorer.tsx");
+    const calendar = owner("packages/ui/src/components/MonthCalendar.tsx");
+    const fields = owner("packages/ui/src/components/DateFields.tsx");
+    const clock = owner("packages/ui/src/components/TimeArc.tsx");
+    const calendarEntries = owners("packages/ui/src/month-calendar.ts");
+    const formsEntries = owners("packages/ui/src/date-controls.ts");
+    expect(calendarEntries.length, kind + " multiple month calendar entry owners").toBeLessThanOrEqual(1);
+    expect(formsEntries.length, kind + " multiple date form entry owners").toBeLessThanOrEqual(1);
+
+    // The same importedCss/importedAssets edges are captured in renderer-graph-plugin.ts
+    // and traversed when projecting a host. Follow only static imports/assets here,
+    // never dynamic imports belonging to unrelated lazy screens.
+    function staticClosure(entry: string, includeAssets = false) {
+      const seen = new Set<string>();
+      function collect(name: string) {
+        if (seen.has(name)) return;
+        seen.add(name);
+        const chunk = graph[name];
+        for (const dependency of chunk?.imports ?? []) collect(dependency);
+        if (includeAssets) for (const asset of chunk?.assets ?? []) collect(asset);
+      }
+      collect(entry);
+      return seen;
+    }
+    const boot = staticClosure(owner("packages/workbench-app/src/workbench.tsx"));
+    const systemEdges = [...new Set([...boot].flatMap((name) => graph[name]?.dynamicImports ?? []))];
+    const systemRoutes = systemStyles.map(({ source, marker }) => {
+      const module = owner(source);
+      expect(boot.has(module), kind + " skipped system page in static boot path: " + source).toBe(false);
+      const entries = systemEdges.filter((candidate) => staticClosure(candidate).has(module));
+      expect(entries.length, kind + " shell has a real dynamic edge to " + source).toBeGreaterThan(0);
+      return { module, marker, entries };
+    });
+    const normalNotes = staticClosure(explorer);
+    expect(normalNotes.has(calendar), kind + " ordinary Notes must not prepay the daily calendar").toBe(false);
+    const deferredEdges = [...new Set([...normalNotes].flatMap((name) => graph[name]?.dynamicImports ?? []))];
+    const dailyEntries = deferredEdges.filter((name) => staticClosure(name).has(calendar));
+    expect(dailyEntries.length, kind + " daily calendar dynamic edge").toBeGreaterThan(0);
+    const formEntry = formsEntries[0] ?? fields;
+    const formCode = staticClosure(formEntry);
+    expect(formCode.has(fields), kind + " date fields entry").toBe(true);
+    expect(formCode.has(clock), kind + " date controls entry must reach TimeArc").toBe(true);
+    expect(formCode.has(calendar), kind + " date fields must not pull the month calendar").toBe(false);
+
+    const formAssets = staticClosure(formEntry, true);
+    const normalAssets = staticClosure(explorer, true);
+    for (const entry of dailyEntries) {
+      const daily = staticClosure(entry);
+      // A pure re-export shim can be elided by the bundler. If it is emitted,
+      // require the real dynamic entry to reach it as well as the component.
+      for (const shim of calendarEntries) expect(daily.has(shim), kind + " month calendar entry").toBe(true);
+      expect(daily.has(fields), kind + " simple calendar must not import date forms").toBe(false);
+      expect(daily.has(clock), kind + " simple calendar must not import TimeArc").toBe(false);
+    }
+    for (const [host, root] of roots) {
+      const manifest = JSON.parse(readFileSync(path.join(root, "renderer-assets.json"), "utf8")) as {
+        files: Record<string, { required: boolean }>;
+      };
+      for (const name of new Set([calendar, fields, clock, formEntry, ...dailyEntries]))
+        expect(manifest.files[name]?.required, host + " " + name).toBe(false);
+
+      const found = ownership.get(root);
+      expect(found, host + " CSS ownership results").toBeDefined();
+      const cssFile = (marker: string) => {
+        const files = found!.get(marker);
+        expect(files?.size, host + " " + marker).toBe(1);
+        return [...files!.keys()][0]!;
+      };
+      const formMarkers = [
+        ".hu-date-control",
+        ".hu-date-box",
+        ".hu-date-time-layout",
+        ".hu-time-arc",
+        ".hu-schedule-summary",
+      ];
+      const formCss = [...new Set(formMarkers.map(cssFile))];
+      const monthCss = cssFile(".hu-month-calendar th");
+      const geometryCss = cssFile(".hu-calendar-scroll");
+      for (const file of [...formCss, geometryCss])
+        expect(formAssets.has(file), host + " date form entry must actually reach " + file).toBe(true);
+      expect(formAssets.has(monthCss), host + " date form must not prepay the month CSS").toBe(false);
+      expect(normalAssets.has(monthCss), host + " ordinary Notes must not prepay the month CSS").toBe(false);
+      for (const entry of dailyEntries) {
+        const dailyAssets = staticClosure(entry, true);
+        for (const file of [monthCss, geometryCss])
+          expect(dailyAssets.has(file), host + " daily entry must actually reach " + file).toBe(true);
+        for (const file of formCss)
+          expect(dailyAssets.has(file), host + " daily entry must not prepay date form CSS " + file).toBe(false);
+      }
+      const systemPages = systemRoutes.map(({ marker, module, entries }) => {
+        const css = cssFile(marker);
+        for (const file of [css, module, ...entries])
+          expect(manifest.files[file]?.required, host + " " + file).toBe(false);
+        for (const entry of entries)
+          expect(staticClosure(entry, true).has(css), host + " page must load " + marker).toBe(true);
+        for (const other of systemRoutes) {
+          if (other.marker === marker) continue;
+          for (const entry of other.entries) {
+            expect(
+              staticClosure(entry, true).has(css),
+              host + " unrelated system page " + other.marker + " loads " + marker,
+            ).toBe(false);
+          }
+        }
+        return { marker, module, entries, css };
+      });
+      await info.attach("calendar-graph-" + host, {
+        contentType: "application/json",
+        body: JSON.stringify({
+          explorer,
+          calendar,
+          fields,
+          clock,
+          formEntry,
+          dailyEntries,
+          formCss,
+          monthCss,
+          geometryCss,
+          systemPages,
+          ordinaryNotesAlsoUsesDateForms: formCss.some((file) => normalAssets.has(file)),
+        }),
+      });
+    }
+  }
+}

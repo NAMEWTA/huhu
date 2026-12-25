@@ -17,6 +17,7 @@ import { buildTaskBody, parseTaskBody, type Entity, type OpStep } from "@huhu/va
 import type { z } from "zod";
 import { compareTaskOrder } from "../shared/folders.js";
 import { findCycle, indexDependencies, topologicalIds } from "../shared/dependency-index.js";
+import { computeReadiness } from "../shared/task-board.js";
 import { TASK_MUTATION_PREFIX } from "./task-recovery.js";
 import type { TasksDeps, TasksService } from "./service.js";
 import type { DependencySnapshot } from "./task-dependencies.js";
@@ -24,7 +25,14 @@ import type { DependencySnapshot } from "./task-dependencies.js";
 type BatchInput = z.infer<typeof TaskBatchStatusInput>;
 type Selection = Pick<BatchInput, "tasks" | "expectedGraphVersion">;
 type OrderValidation = (published: boolean) => void;
-type BatchWrite = { steps: OpStep[]; changedIds: string[]; afterCommit?: () => void; validateOrder?: OrderValidation };
+type CompletionValidation = (graph: DependencySnapshot, published: number) => void;
+type BatchWrite = {
+  steps: OpStep[];
+  changedIds: string[];
+  afterCommit?: () => void;
+  validateOrder?: OrderValidation;
+  validateCompletion?: CompletionValidation;
+};
 export const taskStamp = (now: Date) => now.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 // NextTodo copy.ts at 6d9f9316: try the original title, then 副本, 副本 2 and so on.
@@ -72,32 +80,44 @@ export class TaskBatch {
     graphVersion?: string,
     beforeCommit?: () => void,
     validateOrder?: OrderValidation,
+    validateCompletion?: CompletionValidation,
   ) {
     if (!steps.length) return;
     let finalConflict: unknown;
+    const check = (published: number) => {
+      try {
+        if (validateCompletion || (published === 0 && graphVersion !== undefined)) {
+          const live = this.service.dependencies.snapshotForWrite();
+          if (graphVersion !== undefined) this.service.dependencies.assertSnapshotVersion(live, graphVersion);
+          validateCompletion?.(live, published);
+        }
+        if (published === 0 || published === steps.length) validateOrder?.(published === steps.length);
+      } catch (failure) {
+        finalConflict = failure;
+        throw failure;
+      }
+    };
     try {
       await this.d.repo.operations.run(`${TASK_MUTATION_PREFIX}${randomUUID()}`, kind, steps, {
         beforeCommit: () => {
           beforeCommit?.();
-          if (graphVersion !== undefined) this.service.dependencies.assertVersion(graphVersion);
-          validateOrder?.(false);
+          check(0);
         },
-        ...(beforeCommit && { beforePublish: beforeCommit }),
-        ...(validateOrder && {
-          beforeFinalize: () => {
-            try {
-              validateOrder(true);
-            } catch (failure) {
-              finalConflict = failure;
-              throw failure;
+        ...(beforeCommit || validateCompletion
+          ? {
+              beforePublish: (i: number) => {
+                beforeCommit?.();
+                if (validateCompletion) check(i);
+              },
             }
-          },
-        }),
+          : {}),
+        ...((validateOrder || validateCompletion) && { beforeFinalize: () => check(steps.length) }),
       });
     } catch (failure) {
       if (
         isHuhuError(finalConflict) &&
-        finalConflict.code === "VERSION_CONFLICT" &&
+        (finalConflict.code === "VERSION_CONFLICT" ||
+          finalConflict.details?.["reason"] === "early_completion_required") &&
         isHuhuError(failure) &&
         failure.details?.["state"] === "rolled_back"
       )
@@ -117,9 +137,16 @@ export class TaskBatch {
     return this.service.dependencies.withWrite(() =>
       this.service.folders.withWrite(async () => {
         this.d.files.assertWritable();
-        const graph = this.service.dependencies.snapshot();
+        const graph = this.service.dependencies.snapshotForWrite();
         const result = prepare(this.selected(input, graph, readSet), graph);
-        await this.publish(kind, result.steps, graph.graphVersion, beforeCommit, result.validateOrder);
+        await this.publish(
+          kind,
+          result.steps,
+          graph.graphVersion,
+          beforeCommit,
+          result.validateOrder,
+          result.validateCompletion,
+        );
         if (result.afterCommit) result.afterCommit();
         else for (const id of result.changedIds) this.d.publish("entity.changed", { kind: "task", id, op: "updated" });
         return { changedIds: result.changedIds, graphVersion: this.service.dependencies.snapshot().graphVersion };
@@ -134,33 +161,58 @@ export class TaskBatch {
       (entities, graph) => {
         const tree = this.service.folders.snapshot();
         const dtos = entities.map((entity) => this.service.project(entity, tree, graph));
-        const waiting = dtos
-          .filter((task) => input.status === "completed" && task.status === "open" && task.waitingReasons.length)
-          .map(({ id, waitingReasons }) => ({ id, reasons: waitingReasons }));
-        const confirmed = new Map(input.confirmedEarlyTasks?.map(({ id, reasons }) => [id, new Set(reasons)]));
-        if (
-          waiting.length !== confirmed.size ||
-          waiting.some(({ id, reasons }) => {
-            const disclosed = confirmed.get(id);
-            return (
-              !disclosed || disclosed.size !== new Set(reasons).size || reasons.some((reason) => !disclosed.has(reason))
-            );
-          })
-        ) {
-          throw new HuhuError("INVALID_INPUT", "批量完成包含等待中的任务", {
-            details: { reason: "early_completion_required", waiting },
+        const checkWaiting = (board: ReadonlyMap<string, { waitingReasons: string[] }>) => {
+          const waiting = dtos.flatMap(({ id, status }) => {
+            const reasons = board.get(id)!.waitingReasons;
+            return input.status === "completed" && status === "open" && reasons.length ? [{ id, reasons }] : [];
           });
-        }
+          const confirmed = new Map(input.confirmedEarlyTasks?.map(({ id, reasons }) => [id, new Set(reasons)]));
+          if (
+            waiting.length !== confirmed.size ||
+            waiting.some(({ id, reasons }) => {
+              const disclosed = confirmed.get(id);
+              return (
+                !disclosed ||
+                disclosed.size !== new Set(reasons).size ||
+                reasons.some((reason) => !disclosed.has(reason))
+              );
+            })
+          ) {
+            throw new HuhuError("INVALID_INPUT", "批量完成包含等待中的任务", {
+              details: { reason: "early_completion_required", waiting },
+            });
+          }
+        };
+        checkWaiting(graph.board.byId);
         const changes = entities.flatMap((entity, index) => {
           const current = dtos[index]!;
           if (current.status === input.status) return [];
           const edit = this.service.statusEdit(entity, current, input.status);
-          const { step } = this.d.repo.preparePatch(entity, edit.changes, edit.body);
-          return [{ id: current.id, current, edit, step }];
+          const { step, entity: next } = this.d.repo.preparePatch(entity, edit.changes, edit.body);
+          return [{ id: current.id, current, edit, step, next }];
         });
         return {
           steps: changes.map(({ step }) => step),
           changedIds: changes.map(({ id }) => id),
+          ...(input.status === "completed" && {
+            validateCompletion: (live: DependencySnapshot, published: number) => {
+              const expected = new Map(entities.map((e) => [e.id, e]));
+              for (const { id, next } of changes.slice(0, published)) expected.set(id, next);
+              const current = new Map(live.entities.map((e) => [e.id, e]));
+              for (const [id, entity] of expected) {
+                const task = current.get(id);
+                if (task?.version !== entity.version || task.path !== entity.path)
+                  throw errors.versionConflict(live.graphVersion);
+              }
+              // 本批已落盘的前置仍按用户确认时的状态参与判断，其他任务使用当前状态。
+              const index = indexDependencies(
+                [...live.board.index.byId.values()].map((node) =>
+                  expected.has(node.id) ? graph.board.index.byId.get(node.id)! : node,
+                ),
+              );
+              checkWaiting(computeReadiness(index, topologicalIds(index)));
+            },
+          }),
           afterCommit: () => {
             for (const { current, edit } of changes) this.service.publishStatus(current, input.status, edit.bump);
           },
@@ -322,7 +374,7 @@ export class TaskBatch {
         if (!source) throw errors.notFound("源分类不存在");
         const parentId = input.parentId === undefined ? source.parentId : input.parentId;
         tree.assertFolder(parentId);
-        const graph = this.service.dependencies.snapshot();
+        const graph = this.service.dependencies.snapshotForWrite();
         const originals = tree.ordered.filter(({ id }) => tree.includes(source.id, id, true));
         let nextColorSlot = tree.nextColorSlot;
         const mappings = new Map(originals.map(({ id }) => [id, `folder-${randomUUID()}`]));

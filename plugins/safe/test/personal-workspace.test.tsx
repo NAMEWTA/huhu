@@ -42,10 +42,19 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
   // SafeModule and its personal pane subscribe concurrently to the same event stream.
   type Listener = NonNullable<typeof harness.listener>;
   const listeners = new Set<Listener>();
+  const sessionObservers = new Set<Listener>();
   harness.listener = (event) => {
+    for (const observe of sessionObservers) observe(event);
     for (const listener of listeners) listener(event);
   };
   const engine = {
+    connectionGeneration: 0,
+    onSessionObservation(observe: Listener) {
+      sessionObservers.add(observe);
+      return () => {
+        sessionObservers.delete(observe);
+      };
+    },
     vaultId: "vault-safe",
     endpoint: {
       baseUrl: "http://localhost",
@@ -134,6 +143,8 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     },
   };
   harness.resetEndpoint = () => {
+    sessionObservers.clear();
+    engine.connectionGeneration++;
     engine.endpoint = { ...engine.endpoint };
     harness.client = { ...engine } as unknown as EngineClient;
   };
@@ -173,10 +184,13 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
   };
 });
 
-const { createSafeContributions } = await import("../src/ui/index.js");
-const contributions = createSafeContributions(() => (harness.connected ? harness.client : null));
+const { createSafeContributions } = await import("../src/ui/contributions.js");
 const { SafeModule } = await import("../src/ui/SafeModule.js");
 const { SafeSettingsPage } = await import("../src/ui/SafeSettingsPage.js");
+const contributions = createSafeContributions(() => (harness.connected ? harness.client : null), {
+  SafeModule,
+  SafeSettingsPage,
+});
 const { PersonalWorkspace } = await import("../src/ui/PersonalWorkspace.js");
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(

@@ -1,4 +1,5 @@
-import { EmptyState, MasterDetailPane } from "@huhu/ui";
+import { EmptyState } from "@huhu/ui";
+import { MasterDetailPane } from "@huhu/ui/master-detail";
 import { FileText } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { a } from "./i18n.js";

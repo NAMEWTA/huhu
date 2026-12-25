@@ -9,9 +9,16 @@ export interface HealthDeps {
   plugins: PluginManager;
   /** 语义文件问题列表（坏 YAML、缺 id、id 冲突、schema 不符）。 */
   fileProblems(): { path: string; kind: string; code: string; message: string }[];
-  index: { indexing: boolean; counts(): Record<string, number> };
+  index: {
+    indexing: boolean;
+    rootUnavailable?: boolean;
+    searchCleanupPending?: boolean;
+    searchCacheFailure?: unknown;
+    counts(): Record<string, number>;
+  };
   vault: { readOnly: boolean; id: string };
   watcherMode(): "native" | "polling";
+  watcherCatchupPending(): boolean;
   /** 事件日志（健康中心的“事件日志”与首页“最近活动”共用）。 */
   events?: import("../event-log.js").EventLog;
   /** 其他模块贡献的检查（例如 Herdr Core、保险箱）。 */
@@ -83,35 +90,49 @@ export async function runHealth(
           action: { label: "打开插件中心", target: "plugins" },
         },
   );
-  const problems = d.fileProblems();
+  const rootUnavailable = d.index.rootUnavailable;
+  const problems = rootUnavailable ? undefined : d.fileProblems();
   checks.push(
-    problems.length === 0
-      ? { id: "files", title: "文件", status: "ok", detail: "所有语义文件都可解析" }
-      : {
-          id: "files",
-          title: "文件",
-          status: "warning",
-          detail: `${problems.length} 个文件有问题：${problems
-            .slice(0, 3)
-            .map((p) => `${p.path}（${p.message}）`)
-            .join("；")}`,
-        },
+    !problems
+      ? { id: "files", title: "文件", status: "warning", detail: "暂时无法核实资料库文件" }
+      : problems.length === 0
+        ? { id: "files", title: "文件", status: "ok", detail: "所有语义文件都可解析" }
+        : {
+            id: "files",
+            title: "文件",
+            status: "warning",
+            detail: `${problems.length} 个文件有问题：${problems
+              .slice(0, 3)
+              .map((p) => `${p.path}（${p.message}）`)
+              .join("；")}`,
+          },
   );
+  const cacheFailed = d.index.searchCacheFailure !== undefined;
   checks.push({
     id: "index",
     title: "索引",
-    status: d.index.indexing ? "warning" : "ok",
-    detail: d.index.indexing ? "正在建立索引" : `已索引 ${d.index.counts()["files"] ?? 0} 个文件`,
+    status: rootUnavailable || d.index.searchCleanupPending || cacheFailed || d.index.indexing ? "warning" : "ok",
+    detail: rootUnavailable
+      ? "无法核实只读资料库的索引，请恢复原目录后重建索引或重新打开资料库"
+      : d.index.searchCleanupPending
+        ? "检索缓存清理未完成，请重试清理或重建索引"
+        : cacheFailed
+          ? "检索缓存尚未同步，请重建索引"
+          : d.index.indexing
+            ? "正在建立索引"
+            : `已索引 ${d.index.counts()["files"] ?? 0} 个文件`,
   });
   checks.push(
-    d.watcherMode() === "native"
-      ? { id: "watcher", title: "文件监听", status: "ok", detail: "使用系统原生监听" }
-      : {
-          id: "watcher",
-          title: "文件监听",
-          status: "warning",
-          detail: "原生监听不可用，已回退为每 30 秒轮询（外部修改可能延迟出现）",
-        },
+    d.watcherCatchupPending()
+      ? { id: "watcher", title: "文件监听", status: "warning", detail: "资料库已恢复，正在核实恢复后的文件变化" }
+      : d.watcherMode() === "native"
+        ? { id: "watcher", title: "文件监听", status: "ok", detail: "使用系统原生监听" }
+        : {
+            id: "watcher",
+            title: "文件监听",
+            status: "warning",
+            detail: "原生监听不可用，已回退为每 30 秒轮询（外部修改可能延迟出现）",
+          },
   );
   if (d.vault.readOnly)
     checks.push({
@@ -120,7 +141,7 @@ export async function runHealth(
       status: "warning",
       detail: "以只读方式打开，对笔记等 Vault 文件的写入都会被拒绝",
     });
-  checks.push(...((await d.extra?.()) ?? []));
+  if (!rootUnavailable) checks.push(...((await d.extra?.()) ?? []));
   const overall = checks.some((c) => c.status === "error")
     ? "error"
     : checks.some((c) => c.status === "warning")

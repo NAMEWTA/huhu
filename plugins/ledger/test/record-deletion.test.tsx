@@ -15,7 +15,7 @@ import {
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { RecordsSection } from "../src/ui/Records.js";
-import { LedgerDeletionConnection, notifyLedgerConnection } from "../src/ui/index.js";
+import { LedgerDeletionConnection, notifyLedgerConnection } from "../src/ui/runtime-entry.js";
 import { activeDeletionNotice, useRecordDeletion } from "../src/ui/record-deletion.js";
 
 type Queries = ReturnType<typeof useQueryClient>;

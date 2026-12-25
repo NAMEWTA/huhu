@@ -82,6 +82,25 @@ export class WebListener<C extends ListenerConfig = WebListenerConfig> {
     private readonly onBound?: (server: Server, generation: string) => () => void,
   ) {}
 
+  private network?: ReturnType<typeof networkInterfaces>;
+
+  // 一次同步状态投影只枚举一次，下一个事件循环即可看到断网或网卡变更。
+  private displayInterfaces() {
+    if (!this.network) {
+      // Interface names and additional LAN addresses are optional display metadata.
+      // A failed enumeration neither invalidates the bound address nor changes listener ownership.
+      try {
+        this.network = this.interfaces();
+      } catch {
+        this.network = {};
+      }
+      queueMicrotask(() => {
+        delete this.network;
+      });
+    }
+    return this.network;
+  }
+
   status(): WebListenerStatus<C> {
     const active = this.binding;
     if (!active)
@@ -91,7 +110,7 @@ export class WebListener<C extends ListenerConfig = WebListenerConfig> {
     const { port, family, address } = active.address;
     if (active.config.mode === "explicit" && address !== "::" && address !== "0.0.0.0") {
       const host = family === "IPv6" ? `[${address}]` : address;
-      const entry = Object.entries(this.interfaces()).find(([, addresses]) =>
+      const entry = Object.entries(this.displayInterfaces()).find(([, addresses]) =>
         addresses?.some((item) => !item.internal && item.address === address),
       );
       return {
@@ -105,7 +124,7 @@ export class WebListener<C extends ListenerConfig = WebListenerConfig> {
     const addresses: WebAddress[] = [{ url: `http://127.0.0.1:${port}`, interfaceName: null }];
     if (active.config.mode !== "local") {
       if (family === "IPv6") addresses.push({ url: `http://[::1]:${port}`, interfaceName: null });
-      for (const [interfaceName, entries] of Object.entries(this.interfaces())) {
+      for (const [interfaceName, entries] of Object.entries(this.displayInterfaces())) {
         for (const ip of entries ?? []) {
           if (ip.internal || (ip.family === "IPv6" && (family !== "IPv6" || ip.scopeid || ip.address.includes("%"))))
             continue;
@@ -169,6 +188,7 @@ export class WebListener<C extends ListenerConfig = WebListenerConfig> {
   }
 
   private async stopBinding(): Promise<void> {
+    delete this.network;
     this.failure = undefined;
     if (!this.binding) return;
     const binding = this.binding;

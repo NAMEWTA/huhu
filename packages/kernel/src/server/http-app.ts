@@ -110,7 +110,7 @@ export async function startEngineServer(d: EngineServerDeps): Promise<RunningSer
       const cors = {
         "access-control-allow-origin": RENDERER_ORIGIN,
         vary: "Origin",
-        "access-control-expose-headers": "Retry-After",
+        "access-control-expose-headers": "Retry-After, x-huhu-event-epoch, x-huhu-event-seq, x-huhu-dashboard-intent",
       };
       if (c.req.method === "OPTIONS") {
         const raw = c.env as { incoming: IncomingMessage };
@@ -129,13 +129,18 @@ export async function startEngineServer(d: EngineServerDeps): Promise<RunningSer
     }
     await next();
   });
-  registerCapabilityHttp(app, d.dispatcher, (c) => {
-    const verdict = checkIngress(c.env.incoming.headers, port);
-    if (!verdict.ok) return c.json(httpFailure(verdict.status, verdict.reason), verdict.status);
-    const principal = d.tokens.principal(bearerFrom(c.req.header("authorization")));
-    if (!principal) return c.json(httpFailure(401, "未授权"), 401);
-    return principal;
-  });
+  registerCapabilityHttp(
+    app,
+    d.dispatcher,
+    (c) => {
+      const verdict = checkIngress(c.env.incoming.headers, port);
+      if (!verdict.ok) return c.json(httpFailure(verdict.status, verdict.reason), verdict.status);
+      const principal = d.tokens.principal(bearerFrom(c.req.header("authorization")));
+      if (!principal) return c.json(httpFailure(401, "未授权"), 401);
+      return principal;
+    },
+    (principal) => streams.watermark(principal),
+  );
 
   const listener = getRequestListener(app.fetch);
   const server = createServer((req, res) => {

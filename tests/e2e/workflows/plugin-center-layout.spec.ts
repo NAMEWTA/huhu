@@ -94,6 +94,8 @@ test("插件中心页首动作在桌面完整同行，窄屏换行后仍可命�
       }
     }
     const tabs = page.getByRole("tablist", { name: "插件中心页面" });
+    await expect(tabs).toHaveCSS("display", "grid");
+    await expect(tabs.getByRole("tab").first()).toHaveCSS("display", "inline-flex");
     await expect(tabs.getByRole("tab")).toHaveCount(4);
     for (const [name, title] of [
       ["运行时", "插件运行时"],

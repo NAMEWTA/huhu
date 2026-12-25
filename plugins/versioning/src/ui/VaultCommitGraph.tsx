@@ -1,4 +1,4 @@
-import { CommitGraph, type CommitGraphSelection, type LoadGitHistory } from "@huhu/ui";
+import { CommitGraph, type CommitGraphSelection, type LoadGitHistory } from "@huhu/ui/git-history";
 import { useEngine } from "@huhu/workbench";
 import { useCallback } from "react";
 

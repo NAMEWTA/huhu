@@ -10,7 +10,14 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import { HuhuError, errors, newId, type ExecutionBinding, type TaskExecutionProfile } from "@huhu/contracts";
+import {
+  HuhuError,
+  errors,
+  newId,
+  type ExecutionBinding,
+  type TaskFinalAnswerAdmission,
+  type TaskExecutionProfile,
+} from "@huhu/contracts";
 import { HerdrError, type CoreHello, type HerdrClient } from "@huhu/herdr-client";
 import {
   claudeHistoryChild,
@@ -1552,6 +1559,7 @@ export class SessionsService {
     send: boolean,
     signal: AbortSignal,
     ownsInput: () => boolean,
+    finalAdmission: TaskFinalAnswerAdmission | undefined,
   ): Promise<NativeAnswerStatus> {
     const { execution } = input;
     const driver = this.driver(execution);
@@ -1614,6 +1622,7 @@ export class SessionsService {
       signal.throwIfAborted();
       if (verification !== "live") return persisted() ?? verification;
       // There is no await between the Vault intent and the first possible socket write.
+      if (!finalAdmission?.(input)) return "stale";
       if (!answerIntents.claim(input)) return persisted() ?? "unknown";
       const result = await submit.exchange("submit");
       if (driver.answerAccepted(input, owner)) return "accepted";

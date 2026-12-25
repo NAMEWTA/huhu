@@ -7,9 +7,27 @@ import {
   type DashboardRepairChange,
   type HomeWidgetDefinition,
 } from "@huhu/contracts";
-import { FileInput, Button, Dialog, IconButton, controlMotion, useEdgeLight, useRetainedValue } from "@huhu/ui";
+import {
+  useCrossfadePaneActive,
+  FileInput,
+  Button,
+  Dialog,
+  IconButton,
+  controlMotion,
+  useEdgeLight,
+  useRetainedValue,
+} from "@huhu/ui";
 import { ChevronDown, ChevronUp, Copy, Grip, Plus, RotateCcw, SlidersHorizontal, X } from "lucide-react";
-import { Component, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  Component,
+  useLayoutEffect,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { createRequestId } from "../engine-client/client.js";
 import { DashboardCatalog } from "./DashboardCatalog.js";
 import { DashboardGrid, DASHBOARD_NARROW_WIDTH } from "./DashboardGrid.js";
@@ -95,7 +113,6 @@ const repairReasons: Record<DashboardRepairChange["reasons"][number], string> = 
 
 interface DashboardProps {
   state: Controller;
-  onEditingSession(): void;
   definitions: ReadonlyMap<string, HomeWidgetDefinition>;
   definitionsReady: boolean;
   allowed(type: string): boolean;
@@ -107,7 +124,6 @@ interface DashboardProps {
 
 export function Dashboard({
   state,
-  onEditingSession,
   definitions,
   definitionsReady,
   allowed,
@@ -148,7 +164,19 @@ export function Dashboard({
   const narrow = width <= DASHBOARD_NARROW_WIDTH;
   const view = state.snapshot.data;
   const editing = state.draft !== undefined;
-  const locked = state.busy || state.notice?.action === "verify";
+  const active = useCrossfadePaneActive();
+  const wasActive = useRef(active);
+  useLayoutEffect(() => {
+    const returning = active && !wasActive.current;
+    wasActive.current = active;
+    if (!returning || !state.resetVisit()) return;
+    setAddOpen(false);
+    setResetOpen(false);
+    setBackupOpen(false);
+    setCardSettings(undefined);
+    setFeedback("");
+  }, [active, state]);
+  const locked = state.locked;
   const board = state.draft?.board ?? view?.board;
   const recovery = useRetainedValue(state.recovery);
   const restoring = recovery?.intent.action === "restore";
@@ -299,13 +327,7 @@ export function Dashboard({
       ) : null}
       {view?.source === "invalid" && !editing ? (
         <div className="row hu-dashboard-toolbar">
-          <Button
-            onClick={() => {
-              onEditingSession();
-              setBackupOpen(true);
-            }}
-            disabled={locked}
-          >
+          <Button onClick={() => setBackupOpen(true)} disabled={locked}>
             恢复布局备份
           </Button>
         </div>
@@ -328,14 +350,14 @@ export function Dashboard({
               恢复默认布局
             </Button>
             <span className="hu-flex-fill" />
-            <Button onClick={state.cancel} disabled={locked}>
+            <Button onClick={state.cancel} disabled={locked && !state.retry}>
               取消编辑
             </Button>
             <Button
               variant="primary"
               data-testid="home-dashboard-save"
               onClick={() => void state.save()}
-              disabled={locked || !state.dirty}
+              disabled={state.busy || (locked && !state.retry) || !state.dirty}
             >
               保存布局
             </Button>
@@ -648,7 +670,11 @@ export function Dashboard({
           <>
             <Button onClick={state.closeCompare}>返回草稿</Button>
             <Button onClick={() => state.resolveCompare(true)}>采用最新布局</Button>
-            <Button variant="primary" disabled={!state.latest?.writable} onClick={() => state.resolveCompare(false)}>
+            <Button
+              variant="primary"
+              disabled={state.locked || !state.latest?.writable}
+              onClick={() => state.resolveCompare(false)}
+            >
               以此版本为基准保留草稿
             </Button>
           </>

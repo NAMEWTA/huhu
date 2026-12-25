@@ -43,9 +43,14 @@ export class EventReplay {
     this.bytes = 0;
   }
 
+  frame(seq: number, event: HuhuEvent): EventFrame {
+    // Never expose the shared bus counter. The same journal position has the same wire ID on replay.
+    return eventFrame({ ...event, seq, id: this.epoch + "-" + seq });
+  }
+
   push(event: HuhuEvent): SeqEvent & { frame?: EventFrame } {
     const entry = { seq: ++this.seq, event };
-    const frame = eventFrame({ seq: entry.seq, ...event });
+    const frame = this.frame(entry.seq, event);
     if (frame.bytes > EVENT_SOCKET_BYTES) {
       // A single frame that exceeds the connection budget cannot be replayed.
       this.releaseFrames();

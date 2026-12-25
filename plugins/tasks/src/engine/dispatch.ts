@@ -315,9 +315,17 @@ export class TaskDispatch {
       snapshot.mcpAuthorization?.revision !== revision
     )
       return false;
-    const task = this.tasks.read(key.taskId);
+    let task: TaskDto;
+    try {
+      task = this.tasks.readCurrent(key.taskId);
+    } catch {
+      return false;
+    }
     return (
       task.type === "agent" &&
+      !task.readOnly &&
+      !task.recoveryProblem &&
+      !task.problems.length &&
       task.mcpAuthorization?.revision === revision &&
       fingerprint(task.mcpAuthorization) === fingerprint(snapshot.mcpAuthorization) &&
       fingerprint(authorization) === fingerprint(snapshot.mcpAuthorization)
@@ -454,7 +462,7 @@ export class TaskDispatch {
     return this.tasks.withTaskWrite(input.taskId, async () => {
       AbortSignal.any([outer, this.abort.signal]).throwIfAborted();
       authorize();
-      const task = this.tasks.read(input.taskId);
+      const task = this.tasks.readCurrent(input.taskId);
       const dispatchId = supplementDispatchId(input);
       const prior = this.store.read(eventIdOf(dispatchId))?.record;
       if (prior) {
@@ -522,7 +530,7 @@ export class TaskDispatch {
     return this.tasks.withTaskWrite(input.taskId, async () => {
       signal.throwIfAborted();
       authorize();
-      const task = this.tasks.read(input.taskId);
+      const task = this.tasks.readCurrent(input.taskId);
       const dispatchId = normalDispatchId(input);
       const eventId = eventIdOf(dispatchId);
       const messageIds = input.messageIds ?? [];
@@ -667,7 +675,7 @@ export class TaskDispatch {
       AbortSignal.any([signal, this.abort.signal]).throwIfAborted();
       authorize?.();
       const { record, version } = this.lookup(input);
-      if (toolOwner !== undefined) this.tasks.read(input.taskId);
+      if (toolOwner !== undefined) this.tasks.readCurrent(input.taskId);
       if (record.receipt.runId !== input.runId || !this.visibleDispatch(record, toolOwner))
         throw errors.notFound("没有这条任务运行");
       if (record.stop) {
@@ -701,7 +709,7 @@ export class TaskDispatch {
 
   readStop(input: StopLookup, toolOwner?: string): StopReceipt {
     const { record } = this.lookup(input);
-    if (toolOwner !== undefined) this.tasks.read(input.taskId);
+    if (toolOwner !== undefined) this.tasks.readCurrent(input.taskId);
     if (
       record.receipt.runId !== input.runId ||
       !record.stop ||
@@ -736,6 +744,15 @@ export class TaskDispatch {
     const record = this.store.read(eventIdOf(execution.dispatchId))?.record;
     return !!record && this.visibleDispatch(record, readerOwner);
   }
+
+  finalAnswerAdmission = (input: AgentReplyInput): boolean => {
+    if (this.abort.signal.aborted) return false;
+    return this.replies.canSubmit(
+      input,
+      (execution, owner) => this.readableExecution(execution, owner),
+      this.replyAvailability,
+    );
+  };
 
   private replyAvailability = (execution: ExecutionBinding): ReplyAvailability => {
     if (this.store.read(eventIdOf(retryDispatchId(execution.dispatchId)))) return "closed";
@@ -1002,7 +1019,7 @@ export class TaskDispatch {
     const prior = this.readAcceptedFollowUp(input);
     if (prior) return prior;
     if (Date.parse(scheduledFor) > this.now().getTime()) rejectDispatch("not_due", "尚未到达跟进时间");
-    const task = this.tasks.read(taskId);
+    const task = this.tasks.readCurrent(taskId);
     const source = { kind: "follow-up", followUpId, scheduledFor } as const;
     const [summary] = this.summaries([{ taskId, inputRevision: task.inputRevision, inputHash: task.inputHash }]);
     if (summary?.state !== "dispatched") {
@@ -1024,7 +1041,7 @@ export class TaskDispatch {
       const replay = this.readAcceptedFollowUp(input);
       if (replay) return replay;
       this.store.assertNewDispatchSafe();
-      const current = this.tasks.read(taskId);
+      const current = this.tasks.readCurrent(taskId);
       if (current.status !== "open" || current.type !== "agent") rejectDispatch("task_unavailable", "当前任务无法跟进");
       if (!sameInput(current, input)) rejectDispatch("stale_input", "任务输入已变化");
       if (!isTaskAvailable(current.availableAt, this.now())) rejectDispatch("not_due", "尚未到达最早派遣时间");
@@ -1074,7 +1091,7 @@ export class TaskDispatch {
           return prior.record.receipt;
         }
         this.store.assertNewDispatchSafe();
-        const task = this.tasks.read(input.taskId);
+        const task = this.tasks.readCurrent(input.taskId);
         const acceptedAt = this.now();
         if ((input.newRound || input.context) && source.kind !== "desktop")
           throw errors.permissionDenied("在工作台选取上下文或明确开始新轮次");
@@ -1170,7 +1187,7 @@ export class TaskDispatch {
             () => {
               signal.throwIfAborted();
               beforeCommit?.();
-              const current = this.tasks.read(input.taskId);
+              const current = this.tasks.readCurrent(input.taskId);
               const issue = this.firstDispatchBlocker(current);
               if (issue) rejectDispatch("task_unavailable", issue);
               if (!sameInput(current, input)) rejectDispatch("stale_input", "任务输入或执行配置已变化，请重新读取任务");
@@ -1280,7 +1297,7 @@ export class TaskDispatch {
       if (previous) return previous;
 
       this.store.assertNewDispatchSafe();
-      const task = this.tasks.read(input.taskId);
+      const task = this.tasks.readCurrent(input.taskId);
       const { record } = this.lookup(input);
       const { receipt, snapshot, snapshotHash, agentTarget, boundExecution } = record;
       if (
@@ -1346,7 +1363,7 @@ export class TaskDispatch {
             },
             () => {
               activeSignal.throwIfAborted();
-              const current = this.tasks.read(task.id);
+              const current = this.tasks.readCurrent(task.id);
               const blocker = this.retryTaskIssue(current, record, agentTarget);
               if (blocker) rejectDispatch("task_unavailable", blocker);
               if (!sameInput(current, retryOf.taskInput))
@@ -1428,7 +1445,7 @@ export class TaskDispatch {
 
   read(input: DispatchLookup, toolOwner?: string): DispatchReceipt {
     const { record } = this.lookup(input);
-    if (toolOwner !== undefined) this.tasks.read(input.taskId);
+    if (toolOwner !== undefined) this.tasks.readCurrent(input.taskId);
     if (!this.visibleDispatch(record, toolOwner)) throw errors.notFound("没有这条任务派遣记录");
     return this.dispatchView(record);
   }
@@ -1550,7 +1567,7 @@ export class TaskDispatch {
     return this.tasks.withTaskWrite(input.taskId, async () => {
       this.abort.signal.throwIfAborted();
       const { record, version } = this.lookup(input);
-      if (toolOwner !== undefined) this.tasks.read(input.taskId);
+      if (toolOwner !== undefined) this.tasks.readCurrent(input.taskId);
       if (!this.visibleDispatch(record, toolOwner)) throw errors.notFound("没有这条任务派遣记录");
       const { receipt } = record;
       if (receipt.cancelRequested || !holdsTask(receipt)) return receipt;
@@ -1832,9 +1849,9 @@ export class TaskDispatch {
     );
   }
 
-  private task(taskId: string): TaskDto | null {
+  private task(taskId: string, mode: "read" | "verify" = "read"): TaskDto | null {
     try {
-      return this.tasks.read(taskId);
+      return mode === "verify" ? this.tasks.readCurrent(taskId) : this.tasks.read(taskId);
     } catch (error) {
       if (isHuhuError(error) && error.code === "NOT_FOUND") return null;
       throw error;
@@ -1998,7 +2015,7 @@ export class TaskDispatch {
         const { record, version } = current;
         const { receipt, snapshot } = record;
         if (receipt.state !== "pending" && receipt.state !== "claimed") return false;
-        const task = this.task(taskId);
+        const task = this.task(taskId, "verify");
         const now = this.now();
         const source = snapshot.source;
         const continuation = !record.retryOf && hasParent(source) ? this.continuation(source) : null;
@@ -2077,7 +2094,7 @@ export class TaskDispatch {
     const { source } = record.snapshot;
     const { taskId } = record.receipt;
     const validateInput = record.retryOf !== undefined || !hasParent(source) || source.kind === "follow-up";
-    const task = this.task(taskId);
+    const task = this.task(taskId, "verify");
     const now = this.now();
     if (!this.scheduleAllows(record)) return { state: "stale_input", reason: "waiting_schedule" };
     if (

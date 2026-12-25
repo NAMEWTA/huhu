@@ -10,17 +10,13 @@ export { focusOpenedModule } from "./shell/destination-focus.js";
 export { BrandMark } from "./shell/BrandMark.js";
 export { WindowTitleBar } from "./shell/WindowTitleBar.js";
 export * from "./engine-client/react.js";
-export * from "./settings/SettingsModule.js";
+export { useSettingsData, type SettingsData } from "./settings/settings-data.js";
 export * from "./settings/WorkbenchTimeZone.js";
 export * from "./notifications/NotificationBell.js";
 export * from "./notifications/ReminderToasts.js";
-export * from "./plugins/PluginCenterModule.js";
 export * from "./home/HomeModule.js";
-export * from "./health/HealthModule.js";
 export * from "./command-palette/CommandPalette.js";
 export * from "./command-palette/palette-model.js";
-export * from "./gateway/GatewayModule.js";
-export { SshHostGrants } from "./gateway/SshHostGrants.js";
 export { catalogReturn, pluginInspection } from "./plugins/capability-link.js";
 export { tGateway } from "./i18n/zh-CN.js";
 export * from "./shell/ShellBars.js";
@@ -33,10 +29,12 @@ export * from "./settings/host.js";
 export * from "./plugins/run-command.js";
 export * from "./state/flushers.js";
 export {
+  type RecordDraft,
   browserDraftStorage,
   switchBrowserDraftScope,
   browserDraftEntries,
-  clearBrowserDrafts,
+  sealBrowserDrafts,
+  preparePreviousDraftClear,
   hasPreviousBrowserDrafts,
 } from "./state/browser-drafts.js";
 export * from "./state/exit-participants.js";
@@ -47,7 +45,5 @@ export { AutomationPlanLink } from "./AutomationPlanLink.js";
 export * from "./resources/index.js";
 export * from "./resources/useReferenceIndex.js";
 export { SystemDeleteDialog } from "./resources/SystemDeleteDialog.js";
-export * from "./AutomationPlanFields.js";
-export * from "./PlanPreviewSave.js";
 
 export * from "./useDraftDismissal.js";

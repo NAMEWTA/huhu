@@ -9,16 +9,15 @@ import {
   useWorkbenchFeedback,
   type MenuAction,
   AnchoredPopover,
-  CalendarDateRangeField,
   ChoiceSwitch,
-  DataTable,
   Dialog,
   EmptyState,
   FormDialog,
   SearchBox,
   Select,
-  type DateRange,
 } from "@huhu/ui";
+import { CalendarDateRangeField, type DateRange } from "@huhu/ui/date-controls";
+import { DataTable } from "@huhu/ui/data-table";
 import { Button } from "@huhu/ui/controls";
 import { host, useCapability, useEngine } from "@huhu/workbench";
 import { CircleAlert, ListFilter, MoreHorizontal, Plus, RotateCcw, X } from "lucide-react";

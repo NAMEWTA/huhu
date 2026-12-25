@@ -5,11 +5,13 @@ import { normalizeRelPath } from "../paths.js";
 export type ZipLimits = { archiveBytes: number; entryBytes: number; totalBytes: number; entries: number };
 const invalid = (message: string) => errors.invalidInput("ZIP 数据包无效：" + message);
 
+// eslint-disable-next-line no-control-regex -- ZIP entry paths cannot contain ASCII control characters.
+const controlChars = /[\u0000-\u001f\u007f]/u;
+
 function requirePath(name: string) {
-  // eslint-disable-next-line no-control-regex -- ZIP entry paths cannot contain ASCII control characters.
   if (
     name.length > 512 ||
-    /[\u0000-\u001f\u007f]/u.test(name) ||
+    controlChars.test(name) ||
     name.split("/").includes("__proto__") ||
     normalizeRelPath(name) !== name
   ) {

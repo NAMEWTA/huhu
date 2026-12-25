@@ -5,18 +5,10 @@ import {
   type ToolAccessSnapshot,
 } from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import {
-  Badge,
-  Banner,
-  Button,
-  CalendarDateField,
-  DataTable,
-  Dialog,
-  Field,
-  Select,
-  SwipeActionRow,
-  useRetainedValue,
-} from "@huhu/ui";
+import { Badge, Banner, Button, Dialog, Field, Select, useRetainedValue } from "@huhu/ui";
+import { CalendarDateField } from "@huhu/ui/date-controls";
+import { DataTable } from "@huhu/ui/data-table";
+import { SwipeActionRow } from "@huhu/ui/swipe-row";
 import { useEffect, useId, useRef, useState } from "react";
 import { CapabilityError } from "../engine-client/client.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";

@@ -41,6 +41,7 @@ import { machineId } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
 import { run as runCli } from "../../../apps/cli/src/main.js";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
+import { TaskNativeReplies } from "../../tasks/src/engine/native-replies.js";
 import type { DispatchInput, DispatchReceipt } from "../../tasks/src/engine/dispatch-store.js";
 import { CodexDispatch } from "../src/engine/codex-dispatch.js";
 import { putReceiptFile, TASKS_RECEIPTS_CONSUME } from "../src/engine/execution-receipts.js";
@@ -1274,9 +1275,26 @@ test.skipIf(!bin)(
 
       const contenders = [original, { ...original, replyId: "competing-reply", answer: "Square" }];
       const transportKeys = contenders.map(() => randomUUID());
+      // 直接调用内部能力、没有任务侧 sending 条目时必须拒绝。下方单独验证传输层竞争。
+      expect(await answer(original)).toEqual(status("stale"));
+      expect(intents()).toHaveLength(0);
+      expect(nativeAnswers()).toHaveLength(0);
+      const admission = vi
+        .spyOn(TaskNativeReplies.prototype, "canSubmit")
+        .mockImplementation((input) =>
+          contenders.some(
+            (candidate) =>
+              candidate.replyId === input.replyId &&
+              candidate.answer === input.answer &&
+              candidate.execution.dispatchId === input.execution.dispatchId &&
+              candidate.nativeRequestId === input.nativeRequestId &&
+              candidate.requestId === input.requestId &&
+              candidate.requestVersion === input.requestVersion,
+          ),
+        );
       const replies = await Promise.all(
         contenders.map((input, index) => answer(input, false, "plugin:tasks", transportKeys[index])),
-      );
+      ).finally(() => admission.mockRestore());
       expect(replies).toEqual(expect.arrayContaining([status("unknown"), status("stale")]));
       const chosenIndex = replies.findIndex(
         (reply) => reply.ok && (reply.data as { status: NativeAnswerStatus }).status === "unknown",

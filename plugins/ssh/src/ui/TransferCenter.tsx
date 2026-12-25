@@ -1,4 +1,5 @@
-import { DialogPresence, Button, Dialog, EmptyState, SwipeCategoryBar } from "@huhu/ui";
+import { DialogPresence, Button, Dialog, EmptyState } from "@huhu/ui";
+import { SwipeCategoryBar } from "@huhu/ui/swipe-categories";
 import { Download, Upload } from "lucide-react";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";

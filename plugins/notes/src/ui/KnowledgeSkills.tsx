@@ -5,16 +5,14 @@ import {
   Badge,
   Banner,
   Button,
-  DataTable,
   Dialog,
   EmptyState,
   Field,
   IconButton,
-  MasterDetailPane,
-  buildDiffRows,
-  type DataTableColumn,
-  type MasterDetailLayout,
 } from "@huhu/ui";
+import { DataTable, type DataTableColumn } from "@huhu/ui/data-table";
+import { MasterDetailPane, type MasterDetailLayout } from "@huhu/ui/master-detail";
+import { buildDiffRows } from "@huhu/ui/diff-model";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { FileText, RefreshCw, X } from "lucide-react";
 import { DETAIL_BREAKPOINT, DETAIL_MASTER_WIDTH } from "./KnowledgeControls.js";

@@ -1,12 +1,5 @@
-import {
-  DialogPresence,
-  Button,
-  Dialog,
-  SortableControls,
-  SortableList,
-  SwipeActionRow,
-  type SortableItemControls,
-} from "@huhu/ui";
+import { DialogPresence, Button, Dialog, SortableControls, SortableList, type SortableItemControls } from "@huhu/ui";
+import { SwipeActionRow } from "@huhu/ui/swipe-row";
 import {
   CapabilityError,
   createRequestId,

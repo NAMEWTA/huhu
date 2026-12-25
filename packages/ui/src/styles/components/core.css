@@ -727,27 +727,8 @@ select[aria-invalid="true"]:focus-visible {
   margin-top: 4px;
 }
 
-.hu-terminal-dark {
-  --term-bg: var(--terminal-surface);
-  --term-fg: var(--terminal-ink);
-  --term-cursor: var(--terminal-ink);
-  --term-selection: var(--terminal-highlight);
-}
-
 .hu-code-field {
   resize: vertical;
   overflow-wrap: anywhere;
   font: var(--fs-mono) / 1.5 var(--font-ui);
-}
-
-.hu-terminal-mobile-controls {
-  flex: none;
-  max-block-size: 45%;
-  overflow: auto;
-  overflow-wrap: anywhere;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1, 4px);
-  padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
-  padding-block-end: env(safe-area-inset-bottom);
 }

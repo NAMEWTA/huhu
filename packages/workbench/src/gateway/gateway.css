@@ -1,0 +1,114 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .hu-gateway-overview {
+    padding: 22px 24px;
+  }
+  .hu-gateway-overview > .row {
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .shell-interfaces-view :is(.hu-gateway-overview, .shell-card-head) h2 {
+    font-size: var(--fs-page-title);
+  }
+  .hu-gateway-overview p {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 5px;
+  }
+  .hu-gateway-overview .hu-flex-fill {
+    min-width: 200px;
+  }
+  .shell-capability-tester {
+    margin-top: 22px;
+    scroll-margin-top: 14px;
+  }
+  .shell-tester-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 20px;
+    padding: 0 20px 20px;
+    min-height: 300px;
+  }
+  .shell-tester-grid textarea {
+    resize: vertical;
+    min-height: 182px;
+    font-size: 12px;
+    background: var(--sidebar);
+  }
+  .shell-tester-output {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--sidebar);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 300px;
+    max-height: 600px;
+  }
+  .shell-tester-output > .row {
+    padding: 11px 14px;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: var(--faint);
+  }
+  .shell-tester-output > pre {
+    padding: 14px;
+    margin: 0;
+    font-size: 12px;
+    overflow: auto;
+    flex: 1;
+  }
+  .shell-tester-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    flex-direction: column;
+    gap: 14px;
+    color: var(--faint);
+    font-size: 12px;
+    text-align: center;
+  }
+  .shell-cli-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin: 18px 0;
+  }
+  .shell-cli-suggestions code {
+    font-size: 12px;
+  }
+  @media (max-width: 1250px) {
+    .shell-tester-grid {
+      gap: 14px;
+    }
+  }
+  @media (max-width: 1000px) {
+    .shell-tester-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 1000px) {
+    .shell-tester-output {
+      min-height: 240px;
+    }
+  }
+  @media (max-width: 1000px) {
+    .hu-gateway-overview {
+      padding: 18px;
+    }
+  }
+  @media (max-width: 760px) {
+    .hu-gateway-overview h2 {
+      font-size: 14px;
+    }
+  }
+  @media (max-width: 760px) {
+    .hu-gateway-overview .hu-flex-fill {
+      min-width: 130px;
+    }
+  }
+}

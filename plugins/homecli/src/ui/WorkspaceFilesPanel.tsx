@@ -1,4 +1,5 @@
-import { Button, DirectoryFileTree, FileIcon, fileTreeAncestors, type LoadFileTreePage } from "@huhu/ui";
+import { Button, FileIcon } from "@huhu/ui";
+import { DirectoryFileTree, fileTreeAncestors, type LoadFileTreePage } from "@huhu/ui/file-tree";
 import type { VaultListOutput } from "@huhu/contracts";
 import { host, useCapability, useEngine } from "@huhu/workbench";
 import { useCallback, useLayoutEffect, useState } from "react";

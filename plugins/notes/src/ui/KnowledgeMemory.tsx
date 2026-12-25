@@ -14,21 +14,19 @@ import {
   CrossfadeSwitch,
   Banner,
   Button,
-  CalendarDateField,
   ChoiceSwitch,
-  DataTable,
   Dialog,
   EmptyState,
   Field,
   FormDialog,
   IconButton,
-  MasterDetailPane,
   SearchBox,
   Select,
-  buildDiffRows,
-  type DataTableColumn,
-  type MasterDetailLayout,
 } from "@huhu/ui";
+import { CalendarDateField } from "@huhu/ui/date-controls";
+import { DataTable, type DataTableColumn } from "@huhu/ui/data-table";
+import { MasterDetailPane, type MasterDetailLayout } from "@huhu/ui/master-detail";
+import { buildDiffRows } from "@huhu/ui/diff-model";
 import {
   useWorkbenchTimeZone,
   CapabilityError,

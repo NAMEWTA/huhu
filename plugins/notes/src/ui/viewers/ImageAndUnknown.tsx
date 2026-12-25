@@ -1,17 +1,14 @@
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Button, Dialog, FileIcon, useMotionPolicy } from "@huhu/ui";
 import {
-  Button,
   CollapsibleHeader,
-  Dialog,
-  FileIcon,
   announceImageArrival,
   awaitImageArrival,
   imageArrivalKey,
   isImageArrivalPending,
   runSharedImageTransition,
   skipSharedImageTransition,
-  useMotionPolicy,
-} from "@huhu/ui";
+} from "@huhu/ui/image-transition";
 import { splitDocument } from "@huhu/vault/markdown";
 import { useWorkbenchTimeZone, host, useCapability, useEngine } from "@huhu/workbench";
 import { FolderOpen, Image as ImageIcon } from "lucide-react";

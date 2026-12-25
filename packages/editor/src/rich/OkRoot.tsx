@@ -27,6 +27,7 @@ import { createHostFetch, type HostRoutes } from "../host/host-fetch";
 import { DEFAULT_FEATURES, type OkHost } from "../host/ok-host";
 import { listenForDocumentHash } from "./host-lifetime";
 import { resetProviderPool } from "../host/provider-pool";
+import { bindDocumentProviderScope } from "../host/document-provider-lifetime";
 
 export interface OkRootProps {
   children: ReactNode;
@@ -55,15 +56,6 @@ function desktopOpenExternal(): OkHost["openExternal"] | undefined {
 async function openDesktopExternal(url: string): Promise<void> {
   const host = (globalThis as { huhuHost?: { openExternal?(url: string): Promise<boolean> } }).huhuHost;
   await host?.openExternal?.(url);
-}
-
-let lastPoolKey: string | undefined;
-
-export function releaseDocumentProviders(poolKey: string): void {
-  if (lastPoolKey !== poolKey) return;
-  lastPoolKey = undefined;
-  resetInternalDocPreviewCache();
-  resetProviderPool();
 }
 
 /** Huhu 用 html[data-mode="dark|light"] 表示明暗；OK 的 dark 变体是 `.dark *`，这里把两者接起来。 */
@@ -137,8 +129,10 @@ export function OkRoot({
   useLayoutEffect(() => {
     // 没有 poolKey 的 OkRoot（如详情栏的批注页）不参与池的所有权：否则它挂载就会把另一处正在编辑的编辑器销毁
     if (poolKey === undefined) return;
-    if (lastPoolKey !== undefined && lastPoolKey !== poolKey) releaseDocumentProviders(lastPoolKey);
-    lastPoolKey = poolKey;
+    bindDocumentProviderScope(poolKey, () => {
+      resetInternalDocPreviewCache();
+      resetProviderPool();
+    });
   }, [poolKey]);
   useEffect(() => {
     let live = true;

@@ -1,3 +1,4 @@
+import { fixtureEntry, writeWebFixture } from "../../../packages/kernel/test/fixtures/web-assets.js";
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -71,7 +72,7 @@ async function fixture() {
   const client = path.join(root, "client");
   const vaultRoot = path.join(root, "vault");
   for (const directory of [assetRoot, client, vaultRoot]) mkdirSync(directory);
-  writeFileSync(path.join(assetRoot, "index.html"), "<!doctype html><title>Fixture workbench</title>");
+  writeWebFixture(assetRoot, fixtureEntry("Fixture workbench"));
   const vault = await Vault.open(vaultRoot, { create: true });
   const vaultInstance = JSON.stringify([vault.id, endpointRootBinding(vault.root)]);
   let publicHost: PublicHostConfigService | undefined;

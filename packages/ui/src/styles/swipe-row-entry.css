@@ -1,0 +1,2 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+@import "./components/swipe-row.css" layer(components);

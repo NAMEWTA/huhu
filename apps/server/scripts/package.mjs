@@ -14,6 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { build } from "esbuild";
+import { verifyServerDirectory, verifyServerArchive } from "../../../scripts/check-asar-contents.mjs";
 
 if (process.platform !== "linux" || process.arch !== "x64" || Number(process.versions.node.split(".")[0]) < 24)
   throw new Error("服务包需要 Linux amd64 和 Node 24+");
@@ -35,7 +36,7 @@ mkdirSync(output, { recursive: true });
 const archiveDir = mkdtempSync(path.join(output, ".package-"));
 try {
   run("pnpm", ["--filter", "@huhu/web", "run", "build"]);
-  run("pnpm", ["--filter", "@huhu/cli", "exec", "tsx", "scripts/bundle-skills.ts"]);
+  run("pnpm", ["--filter", "@huhu/cli", "exec", "node", "--import", "tsx", "scripts/bundle-skills.ts"]);
   // pnpm deploy produces a portable production dependency tree with no workspace links.
   run("pnpm", ["--filter", "@huhu/server", "deploy", "--prod", target]);
   await build({
@@ -55,7 +56,7 @@ try {
     },
     logLevel: "info",
   });
-  copy(path.join(root, "apps/web/dist"), "web");
+  copy(path.join(root, "apps/web/out/standalone"), "web");
   copy(path.join(root, "apps/cli/dist/skills"), "skills");
   copy(path.join(root, "examples/plugins"), "examples/plugins");
   copy(path.join(server, "deploy"), "deploy");
@@ -73,6 +74,7 @@ try {
   copyFileSync(node, path.join(target, "bin/node"));
   chmodSync(path.join(target, "bin/node"), 0o755);
   chmodSync(path.join(target, "bin/huhu"), 0o755);
+  verifyServerDirectory(target);
   const file = packageName + ".tar.gz";
   const epoch = execFileSync("git", ["show", "-s", "--format=%ct", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
   run("tar", [
@@ -87,6 +89,7 @@ try {
     scratch,
     packageName,
   ]);
+  await verifyServerArchive(path.join(archiveDir, file));
   renameSync(path.join(archiveDir, file), path.join(output, file));
   run(process.execPath, ["scripts/checksums.mjs", output, "server-linux-amd64"]);
 } finally {

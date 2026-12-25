@@ -6,7 +6,8 @@ import {
   type PlainTextEditorHandle,
 } from "@huhu/editor";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { Banner, Button, Dialog, ReviewDiff, useRetainedValue } from "@huhu/ui";
+import { Banner, Button, Dialog, useRetainedValue } from "@huhu/ui";
+import { NoteReviewDiff } from "../documents/NoteReviewDiff.js";
 import { useWorkbenchTimeZone, host, useCapability } from "@huhu/workbench";
 import { Braces, Save } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -245,7 +246,7 @@ function TextEditorBody({
           testId="note-diff-dialog"
           actions={<Button onClick={() => setDiffOf(null)}>{v.close}</Button>}
         >
-          <ReviewDiff
+          <NoteReviewDiff
             before={presentedDiff}
             after={session?.currentText() ?? ""}
             path={path}

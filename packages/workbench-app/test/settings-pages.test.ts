@@ -1,29 +1,29 @@
 import homecliManifest from "@huhu/plugin-homecli/manifest" with { type: "json" };
-import { contributions as homecliUi } from "@huhu/plugin-homecli/ui";
 import automationsManifest from "@huhu/plugin-automations/manifest" with { type: "json" };
-import { contributions as automationsUi } from "@huhu/plugin-automations/ui";
 import notesManifest from "@huhu/plugin-notes/manifest" with { type: "json" };
-import { createNotesContributions } from "@huhu/plugin-notes/ui";
 import safeManifest from "@huhu/plugin-safe/manifest" with { type: "json" };
-import { createSafeContributions } from "@huhu/plugin-safe/ui";
 import tasksManifest from "@huhu/plugin-tasks/manifest" with { type: "json" };
-import { createTasksContributions } from "@huhu/plugin-tasks/ui";
 import versioningManifest from "@huhu/plugin-versioning/manifest" with { type: "json" };
-import { contributions as versioningUi } from "@huhu/plugin-versioning/ui";
-import { ContributionRegistry } from "@huhu/workbench";
+import { ContributionRegistry, createUiStore } from "@huhu/workbench";
+import { builtinUiModules, BuiltinUiRegistry } from "../src/builtin-ui-registry.js";
 import { describe, expect, test } from "vitest";
 
-const safeUi = createSafeContributions(() => null);
+const builtin = builtinUiModules(new BuiltinUiRegistry(), createUiStore(), null, () => true);
+function registered(id: string) {
+  return builtin.find((entry) => entry.id === id)!.contributions;
+}
+const safeUi = registered("safe");
+const versioningUi = registered("versioning");
 const plugins: {
   id: string;
   manifest: { id: string; contributes: { settingsPages: string[] } };
   ui: Parameters<ContributionRegistry["register"]>[0];
 }[] = [
-  { id: "homecli", manifest: homecliManifest, ui: homecliUi },
-  { id: "automations", manifest: automationsManifest, ui: automationsUi },
-  { id: "notes", manifest: notesManifest, ui: createNotesContributions(() => {}) },
+  { id: "homecli", manifest: homecliManifest, ui: registered("homecli") },
+  { id: "automations", manifest: automationsManifest, ui: registered("automations") },
+  { id: "notes", manifest: notesManifest, ui: registered("notes") },
   { id: "safe", manifest: safeManifest, ui: safeUi },
-  { id: "tasks", manifest: tasksManifest, ui: createTasksContributions(() => {}) },
+  { id: "tasks", manifest: tasksManifest, ui: registered("tasks") },
   { id: "versioning", manifest: versioningManifest, ui: versioningUi },
 ];
 

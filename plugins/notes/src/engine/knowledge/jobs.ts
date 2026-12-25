@@ -200,6 +200,7 @@ export function registerKnowledgeJobs(
   };
   const wiki = new WikiCompiler(api, catalog, model);
   const maintenance = new KnowledgeMaintenance(api, catalog, candidateStore, model, archive, wiki.store);
+  let fileWakeQueued = false;
   api.events.subscribe((event) => {
     if (event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "automation-plan") {
       armArchive();
@@ -213,8 +214,19 @@ export function registerKnowledgeJobs(
       }
     }
     if (event.type === "knowledge.policyChanged") armArchive();
+    if (event.type === "vault.fileChanged") {
+      // File events are hints to examine the current pending work, not distinct
+      // jobs. A watcher batch can publish thousands in this same turn. Keep
+      // policy and running-job admission checks synchronous, but read the
+      // current publication once for the file hints.
+      if (fileWakeQueued) return;
+      fileWakeQueued = true;
+      return Promise.resolve().then(() => {
+        fileWakeQueued = false;
+        wakeDirty();
+      });
+    }
     if (
-      event.type === "vault.fileChanged" ||
       event.type === "knowledge.policyChanged" ||
       (event.type === "entity.changed" && (event.payload as { kind?: string }).kind === "knowledge-use")
     )

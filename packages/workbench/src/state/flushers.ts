@@ -1,3 +1,4 @@
+import { draftStorageErrors, type RecordDraft } from "./browser-drafts.js";
 /** 退出前需要落盘的东西（编辑器里防抖中的内容等）：模块注册，Main 请求时统一执行。 */
 type Flusher = () => Promise<"file" | "draft" | void>;
 type Scope = string | undefined;
@@ -35,7 +36,14 @@ export async function runFlushers(): Promise<{ files: number; drafts: number; fa
 }
 
 /** 有未保存修改的文档（切换 / 关闭 Vault 前列给用户选择：保存，或保留为草稿）。 */
+export interface SavePermit {
+  readonly revision: number;
+  current(): boolean;
+}
 export interface DirtyDoc {
+  revision(): number;
+  saveRevision(permit: SavePermit): Promise<boolean | "draft">;
+  holdAutosave?(): () => void;
   label: string;
   drain(): Promise<void>;
   isDirty(): boolean;
@@ -44,7 +52,7 @@ export interface DirtyDoc {
   /** 只保留为草稿，不改文件。 */
   keepDraft(): Promise<void>;
   /** Browser-only local checkpoint, performed while the current page is still alive. */
-  checkpoint?(): void;
+  checkpoint?(record?: RecordDraft): void | boolean;
   subscribe?(changed: () => void): () => void;
 }
 const dirtyDocs = new Map<DirtyDoc, Scope>();
@@ -66,13 +74,22 @@ export function registerDirtyDoc(doc: DirtyDoc): () => void {
 }
 
 /** Take the in-memory editor snapshot synchronously, before a session unmounts. */
-export function checkpointBrowserDrafts(): void {
-  for (const item of activeEntries(dirtyDocs)) item.checkpoint?.();
+export function checkpointBrowserDrafts(record?: RecordDraft): boolean {
+  const errors = draftStorageErrors();
+  let ok = true;
+  for (const item of activeEntries(dirtyDocs)) {
+    try {
+      if (item.checkpoint?.(record) === false) ok = false;
+    } catch {
+      ok = false;
+    }
+  }
+  return ok && errors === draftStorageErrors();
 }
 
 export function installBrowserDraftGuard(win: Window = window, doc: Document = document): () => void {
   const currentDocs = () => activeEntries(dirtyDocs).filter((item) => item.checkpoint);
-  const checkpoint = checkpointBrowserDrafts;
+  const checkpoint = () => checkpointBrowserDrafts();
   const unload = (event: BeforeUnloadEvent) => {
     checkpoint();
     if (currentDocs().some((item) => item.isDirty())) {
@@ -115,6 +132,22 @@ export async function collectDirtyDocs(): Promise<DirtyDoc[]> {
   await Promise.all(docs.map((doc) => doc.drain()));
   if (activeScope !== scope) throw new DOMException("资料库已切换", "AbortError");
   return activeEntries(dirtyDocs).filter((doc) => doc.isDirty());
+}
+
+export function isRegistered(doc: DirtyDoc) {
+  return dirtyDocs.has(doc) && dirtyDocs.get(doc) === activeScope?.key;
+}
+export function currentDirtyDocs() {
+  return activeEntries(dirtyDocs).filter((doc) => doc.isDirty());
+}
+// Sample the revision in the same turn that finishes draining the editor bridges.
+export async function settlementDocs() {
+  const scope = activeScope;
+  const registered = activeEntries(dirtyDocs);
+  await Promise.all(registered.map((doc) => doc.drain()));
+  if (activeScope !== scope || activeEntries(dirtyDocs).some((doc) => !registered.includes(doc)))
+    throw new DOMException("编辑器已切换，请重试", "AbortError");
+  return currentDirtyDocs().map((doc) => ({ doc, revision: doc.revision() }));
 }
 
 /** 按用户选择处理全部未保存文档；保存失败的改存草稿。返回仍然没能保住内容的文档名（保存与草稿都失败）。 */

@@ -254,9 +254,14 @@ describe("VaultIndex.applyChanges", () => {
     expect(ix.counts()).toEqual({ files: 27, notes: 3 });
     expect(readdirSync).not.toHaveBeenCalled();
     expect(statSync).not.toHaveBeenCalled();
-    expect(vi.mocked(lstatSync).mock.calls.map(([file]) => file)).toEqual(paths.map((p) => path.join(root, p)));
+    // 每个变更文件分别核对读前和读后的路径身份。
+    expect(vi.mocked(lstatSync).mock.calls.map(([file]) => file)).toEqual(
+      paths.flatMap((p) => [path.join(root, p), path.join(root, p)]),
+    );
     expect(vi.mocked(openSync).mock.calls.map(([file]) => file)).toEqual(paths.map((p) => path.join(root, p)));
-    expect(fstatSync).toHaveBeenCalledTimes(paths.length);
+    expect(vi.mocked(fstatSync).mock.calls.map(([fd]) => fd)).toEqual(
+      vi.mocked(openSync).mock.results.flatMap(({ value }) => [value, value]),
+    );
   });
 
   test("多层目录的同批变更只读取事件路径，路径树补全对应祖先", async () => {
@@ -275,7 +280,13 @@ describe("VaultIndex.applyChanges", () => {
 
     expect(readdirSync).not.toHaveBeenCalled();
     expect(statSync).not.toHaveBeenCalled();
-    expect(vi.mocked(lstatSync).mock.calls.map(([file]) => file)).toEqual(paths.map((p) => path.join(root, p)));
+    expect(vi.mocked(openSync).mock.calls.map(([file]) => file)).toEqual(paths.map((p) => path.join(root, p)));
+    expect(vi.mocked(fstatSync).mock.calls.map(([fd]) => fd)).toEqual(
+      vi.mocked(openSync).mock.results.flatMap(({ value }) => [value, value]),
+    );
+    expect(vi.mocked(lstatSync).mock.calls.map(([file]) => file)).toEqual(
+      paths.flatMap((p) => [path.join(root, p), path.join(root, p)]),
+    );
     expect(
       ix
         .query("跨层新增索引")
@@ -686,4 +697,49 @@ describe("文件夹笔记（AR-S1）", () => {
     // 根目录的 index.md 仍然可以被裸名链接
     expect(ix.backlinks("index.md").map((b) => b.path)).toEqual(["项目/杂记.md"]);
   });
+});
+
+test("入库源首建或增量读取期间替换路径，旧正文不进入已发布代次", async () => {
+  const rel = "changed.md";
+  const root = vault({ [rel]: "oldphrase", "other.md": "untouched" });
+  const abs = path.join(root, rel);
+  const ix = new VaultIndex(root);
+  const disk = await vi.importActual<typeof import("node:fs")>("node:fs");
+  let fd = -1;
+  let injected = false;
+  const replace = (next: string) => {
+    injected = false;
+    vi.mocked(openSync).mockImplementation((file, ...args) => {
+      const opened = disk.openSync(file, ...args);
+      if (file === abs) fd = opened;
+      return opened;
+    });
+    vi.mocked(readSync).mockImplementation((file, ...args) => {
+      if (fd === file && !injected) {
+        injected = true;
+        renameSync(abs, abs + "." + next);
+        writeFileSync(abs, next);
+      }
+      return disk.readSync(file, ...args);
+    });
+  };
+  try {
+    replace("newphrase");
+    expect(await ix.build()).toBe(true);
+    expect(injected).toBe(true);
+    expect(ix.searchIncomplete).toBe(true);
+    expect(ix.query("oldphrase").hits).toEqual([]);
+    expect(ix.refreshPaths([rel])).toEqual(new Set());
+    expect(ix.query("newphrase").hits).toHaveLength(1);
+    replace("finalphrase");
+    ix.applyChanges([{ path: rel, change: "modified" }]);
+    expect(injected).toBe(true);
+    expect(ix.query("newphrase").hits).toEqual([]);
+    expect(ix.searchIncomplete).toBe(true);
+    ix.applyChanges([{ path: rel, change: "modified" }]);
+    expect(ix.query("finalphrase").hits).toHaveLength(1);
+    expect(ix.query("untouched").hits).toHaveLength(1);
+  } finally {
+    await ix.close();
+  }
 });

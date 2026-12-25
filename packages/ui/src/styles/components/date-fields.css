@@ -1,0 +1,288 @@
+.hu-date-control {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.hu-date-box {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  min-block-size: var(--field-h);
+  padding-inline: var(--space-2) var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--fs-list);
+}
+
+.hu-date-box[data-invalid] {
+  border-color: var(--danger);
+}
+
+.hu-date-box[data-disabled],
+.hu-date-control[data-disabled] .hu-date-box {
+  opacity: 0.55;
+}
+
+.hu-date-segments {
+  flex: 1 0 auto;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.hu-date-segment {
+  padding-inline: 2px;
+  text-align: center;
+}
+
+.hu-date-segment[data-placeholder] {
+  color: var(--muted);
+}
+
+.hu-date-segment[contenteditable="true"] {
+  cursor: text;
+}
+
+.hu-date-segment:focus-visible,
+.hu-date-icon:focus-visible,
+.hu-date-day:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
+.hu-date-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: max(var(--control-min), var(--field-h) - 2px);
+  min-block-size: max(var(--control-min), var(--field-h) - 2px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+}
+
+.hu-date-icon:hover:not(:disabled),
+.hu-date-day[data-hovered] {
+  background: var(--muted-bg);
+  color: var(--text);
+}
+
+.hu-date-description {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}
+
+.hu-date-popover {
+  box-sizing: border-box;
+  inline-size: max-content;
+  max-inline-size: var(--hu-popup-max-width, calc(100dvw - 16px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-popover);
+  background: var(--elevated);
+  color: var(--text);
+  box-shadow: var(--shadow-popover);
+  pointer-events: auto;
+}
+
+.hu-date-popup {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--fs-list);
+}
+
+.hu-date-navigation,
+.hu-date-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.hu-date-navigation {
+  white-space: nowrap;
+}
+
+.hu-date-navigation h2 {
+  flex: 1;
+  margin: 0;
+  font-size: inherit;
+  text-align: center;
+}
+
+.hu-date-month-picker {
+  flex: 1;
+  inline-size: auto;
+  min-block-size: max(28px, var(--control-min));
+  padding-block: 0;
+  font-weight: 600;
+}
+
+:where(.hu-date-navigation) .hu-date-icon {
+  inline-size: max(28px, var(--control-min));
+  min-block-size: max(28px, var(--control-min));
+}
+
+.hu-date-grid {
+  inline-size: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  text-align: center;
+}
+
+.hu-date-grid th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.hu-date-grid td {
+  padding: 0;
+}
+
+.hu-date-day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-inline-size: max(2ch, var(--control-min));
+  min-block-size: max(32px, var(--control-min));
+  border-radius: var(--radius-control);
+  cursor: default;
+}
+
+.hu-date-day[data-outside-month] {
+  visibility: hidden;
+}
+
+.hu-date-day[data-selected] {
+  background: var(--accent-strong);
+  color: var(--accent-fg);
+}
+
+.hu-date-months .hu-date-day[data-selected]:not([data-selection-start], [data-selection-end]) {
+  border-radius: 0;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.hu-date-day[data-current-day]::after {
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-start: calc(50% - 2px);
+  inline-size: 4px;
+  block-size: 4px;
+  border-radius: 50%;
+  background: var(--accent-strong);
+  content: "";
+}
+
+.hu-date-day[data-current-day][data-selected]::after {
+  background: currentColor;
+}
+
+.hu-date-calendar,
+.hu-date-months > section {
+  inline-size: min(max(254px, var(--calendar-week-size)), calc(100dvw - 42px));
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.hu-date-range-layout,
+.hu-date-months {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.hu-date-presets {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  padding-inline-end: var(--space-2);
+  border-inline-end: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.hu-date-presets > button {
+  justify-content: flex-start;
+}
+
+@media (max-width: 700px) {
+  .hu-date-range-layout {
+    flex-direction: column;
+  }
+
+  .hu-date-presets {
+    flex-flow: row wrap;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--line);
+    padding: 0 0 var(--space-2);
+  }
+}
+
+.hu-date-months {
+  min-inline-size: 0;
+  flex-wrap: wrap;
+}
+
+.hu-date-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  border-block-start: 1px solid var(--line);
+  padding-block-start: var(--space-2);
+}
+
+.hu-date-occurrences {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.hu-date-occurrences > label {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--field-h);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.hu-date-occurrences > label[data-selected] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* 两种触摸入口共用同一尺寸。窄栏仅滚动七列日期和星期，导航仍然可见。 */
+.hu-date-segment:not([data-segment="literal"]) {
+  min-inline-size: var(--touch-min, 0px);
+  line-height: max(1.5em, var(--touch-min, 0px));
+}
+.hu-date-month-picker,
+.hu-date-month-picker option,
+.hu-date-occurrences > label {
+  min-inline-size: var(--touch-min, 0px);
+}
+.hu-date-month-picker option {
+  min-block-size: var(--touch-min, 0px);
+}
+
+.hu-schedule-summary {
+  display: grid;
+  gap: var(--space-2);
+}
+.hu-schedule-summary > p {
+  margin: 0;
+}

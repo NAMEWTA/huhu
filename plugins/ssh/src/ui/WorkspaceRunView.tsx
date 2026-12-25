@@ -1,13 +1,5 @@
-import {
-  DialogPresence,
-  Button,
-  Dialog,
-  IconButton,
-  Select,
-  type PrepareTerminalHandoff,
-  type TabMenuAction,
-  type TerminalInput,
-} from "@huhu/ui";
+import { DialogPresence, Button, Dialog, IconButton, Select, type TabMenuAction } from "@huhu/ui";
+import { type PrepareTerminalHandoff, type TerminalInput } from "@huhu/ui/terminal";
 import { Maximize, Minimize, Settings2 } from "lucide-react";
 import { terminalToken, queryKey, randomUuidV4, useEngine, useQueryClient } from "@huhu/workbench";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";

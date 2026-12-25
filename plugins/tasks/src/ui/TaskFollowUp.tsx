@@ -1,17 +1,17 @@
 import { TASK_AUTOMATION_ACTIONS, type PlanListPageSchema, type TaskDto } from "@huhu/contracts";
 import { Button } from "@huhu/ui/controls";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { DialogPresence, Dialog, FormDialog, ScheduledInstantField } from "@huhu/ui";
+import { DialogPresence, Dialog, FormDialog } from "@huhu/ui";
+import { ScheduledInstantField } from "@huhu/ui/date-controls";
 import {
   useDraftDismissal,
   useCapability,
   useHasCapability,
-  usePlanSubmission,
   useWorkbenchTimeZone,
   WorkbenchTimeZoneStatus,
-  type AutomationPlanDetail,
   type ModuleProps,
 } from "@huhu/workbench";
+import { usePlanSubmission, type AutomationPlanDetail } from "@huhu/workbench/automation-plan-fields";
 import { useState, type FormEvent } from "react";
 import { TaskPlanLink } from "./TaskPlanLink.js";
 

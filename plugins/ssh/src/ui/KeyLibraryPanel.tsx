@@ -3,12 +3,12 @@ import {
   DialogPresence,
   type DialogPresentation,
   useTextCopy,
-  SwipeActionRow,
   Button,
   Dialog,
   EmptyState,
   PageHead,
 } from "@huhu/ui";
+import { SwipeActionRow } from "@huhu/ui/swipe-row";
 import { host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
 import { KeyRound } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";

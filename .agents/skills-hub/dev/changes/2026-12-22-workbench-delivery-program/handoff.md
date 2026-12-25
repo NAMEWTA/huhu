@@ -1,5 +1,160 @@
 # 工作台云端交接
 
+## 2026-12-24 17:49 UTC+8 · 用户明确边开发边推送：六个真实开发检查点
+
+以下仅开发接续保全，不是正式 A24 两次 main 推送，也不签任何未验票。用户明确要求每完成实质阶段 commit/push。以下六条均已真实GitHub快进/新建、每个远端 ref 回读与 Git 对象一致；`main` 仍 `3e0fc410d63664f1816c470ad691428bcbeb3a23`，不升版/标签/发布/部署/归档。新 marker 都是原父完全相同的 tree，不撤销/重写任何原开发提交。原普通CI的三平台未全部满足资源门禁，按 [GitHub 官方跳过规则](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/skip-workflow-runs) 暂存零文件 checkpoint `[skip ci]` 避免不合格自动重跑，绝不是验收通过。正式 A23 必须保留实际普通非发布 main 触发（必要时增加 `ci` 的 `workflow_dispatch` 而非发行工作流，确保合格资源与确切SHA），两个正式 main head 不带 skip 标记且必须真实回读主线CI。
+
+| 远端真实分支 | 原终点/直接父 | 原 tree | 实际回读 checkpoint |
+| --- | --- | --- | --- |
+| `feat/a12-restricted-search-and-read-models` | `89c1078ecdd26f0e6a6192f793779e1827fd7d8b` | `f622d09caccdcff45dad3bd4a682fe46e868b8f1` | [`a7d226c35068e6f9f65b9b18ac5ce2432f98cd53`](https://github.com/NAMEWTA/huhu/commit/a7d226c35068e6f9f65b9b18ac5ce2432f98cd53) |
+| `feat/a13-ws-subscribe-first-and-keepalive` | `69052b54cf0422245abba9e10ecc26725d48cc9b` | `53f3642cdacdd42e405c2b15c909f2dcf0d69913` | [`c2e4a1e453fd137892f2e167160de5557a5b322e`](https://github.com/NAMEWTA/huhu/commit/c2e4a1e453fd137892f2e167160de5557a5b322e) |
+| `feat/a14-builtin-ui-lazy-boundaries` | `2f2ec31b2c90b0aa04369967636e5d366e5d7eb9` | `fd7a9afc572a45f03e87741b95e499f5686d037a` | [`7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c`](https://github.com/NAMEWTA/huhu/commit/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `feat/a15-theme-scale-foundation` | `ece2a14ff05bf8905341b74a9a8dee31ed9cda29` | `546bc1cd6b5cd302dd605999687a50297e8abe9a` | [`998c51c56c18e4960feaee4a94ce745e60cafa1c`](https://github.com/NAMEWTA/huhu/commit/998c51c56c18e4960feaee4a94ce745e60cafa1c) |
+| `feat/workbench-delivery-integration` | `370b74abb13496d584ef74185e9ae34ff833ab19` | `ab5d150c34385d4040c83b829d677f9d309ad748` | [`a5722115ee762b86797d0c7b06899a30f1b43e44`](https://github.com/NAMEWTA/huhu/commit/a5722115ee762b86797d0c7b06899a30f1b43e44) |
+| `qa/workbench-delivery-w12` | `09f9e7aa2afe1ec411921e98769e25fe2527b525` | `b11b192bd062f95bda5fb22952830937960d1537` | [`b15b52830b3c2990c585015d5b5b41ccdeb279a0`](https://github.com/NAMEWTA/huhu/commit/b15b52830b3c2990c585015d5b5b41ccdeb279a0) |
+
+本地 QA 双亲回收再次证明：`c202e7aec33f93131f78002a746ce3be5409b91d` 逐个与A12 checkpoint `a7d226c35068e6f9f65b9b18ac5ce2432f98cd53` → `6b1a2af30de8e9795149a57f75134a7ab9ea2942`、再与A13 checkpoint `c2e4a1e453fd137892f2e167160de5557a5b322e` → `09f9e7aa2afe1ec411921e98769e25fe2527b525`，每次实际第一/第二父及不变 tree 核对成立；最终`b15b52830b3c2990c585015d5b5b41ccdeb279a0`零文件父为后者。原admission及受控平台probe远端不重复推。
+
+所有当时20条非main本地ref的实际 terminal SHA 表如下；逐个 `git merge-base --is-ancestor` 相对于实际回读远端checkpoint证实。未新建无意义重复叶ref；父ref中保全叶原SHA，不代替最后 main/origin/main 逐个包含证明。
+
+| 本地终分支 | 精确终提交 | 至少一个已回读远端包含它 |
+| --- | --- | --- |
+| `feat/a12-restricted-search-and-read-models` | `a7d226c35068e6f9f65b9b18ac5ce2432f98cd53` | [`feat/a12-restricted-search-and-read-models`](https://github.com/NAMEWTA/huhu/tree/a7d226c35068e6f9f65b9b18ac5ce2432f98cd53) |
+| `feat/a13-ws-subscribe-first-and-keepalive` | `c2e4a1e453fd137892f2e167160de5557a5b322e` | [`feat/a13-ws-subscribe-first-and-keepalive`](https://github.com/NAMEWTA/huhu/tree/c2e4a1e453fd137892f2e167160de5557a5b322e) |
+| `feat/a14-builtin-ui-lazy-boundaries` | `7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c` | [`feat/a14-builtin-ui-lazy-boundaries`](https://github.com/NAMEWTA/huhu/tree/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `feat/a14-renderer-graph-projection` | `47b64390d7c5b4aaad3afaf8fec616e3dfa71112` | [`feat/a14-builtin-ui-lazy-boundaries`](https://github.com/NAMEWTA/huhu/tree/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `feat/a15-theme-scale-foundation` | `998c51c56c18e4960feaee4a94ce745e60cafa1c` | [`feat/a15-theme-scale-foundation`](https://github.com/NAMEWTA/huhu/tree/998c51c56c18e4960feaee4a94ce745e60cafa1c) |
+| `feat/workbench-delivery-integration` | `a5722115ee762b86797d0c7b06899a30f1b43e44` | [`feat/workbench-delivery-integration`](https://github.com/NAMEWTA/huhu/tree/a5722115ee762b86797d0c7b06899a30f1b43e44) |
+| `fix/a01-build-node-loader` | `6a1da0f20e475923d6009b8cdd14f0eea5719766` | [`feat/a14-builtin-ui-lazy-boundaries`](https://github.com/NAMEWTA/huhu/tree/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `fix/a01-worker-and-editor-evidence` | `cca6d6622de8b5a66d3e59697a574cbac15883c3` | [`feat/a14-builtin-ui-lazy-boundaries`](https://github.com/NAMEWTA/huhu/tree/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `fix/a03-homecli-inspector-gutter` | `231ef63aa28e7a377b6cdc3c8fbe47b79fd80131` | [`feat/a14-builtin-ui-lazy-boundaries`](https://github.com/NAMEWTA/huhu/tree/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `fix/a12-detail-read-model-performance` | `d43f34970a919e8783d44838496359041d2c4551` | [`feat/a12-restricted-search-and-read-models`](https://github.com/NAMEWTA/huhu/tree/a7d226c35068e6f9f65b9b18ac5ce2432f98cd53) |
+| `fix/a12-native-search-identity-performance` | `eb633fcb7d9b016c10299bcc2af61bb170e3b838` | [`feat/a12-restricted-search-and-read-models`](https://github.com/NAMEWTA/huhu/tree/a7d226c35068e6f9f65b9b18ac5ce2432f98cd53) |
+| `fix/a12-search-partition-scope` | `95ac5873e6c822a204fd2247f8701d99244f8622` | [`feat/a12-restricted-search-and-read-models`](https://github.com/NAMEWTA/huhu/tree/a7d226c35068e6f9f65b9b18ac5ce2432f98cd53) |
+| `fix/a12-search-request-syntax` | `4215f2d7d6ce38fbb9fae4d7148be4093b21e60e` | [`feat/a12-restricted-search-and-read-models`](https://github.com/NAMEWTA/huhu/tree/a7d226c35068e6f9f65b9b18ac5ce2432f98cd53) |
+| `fix/a12-watch-event-authority` | `c2a118c174735237ec5e846cac308bfbac4d8cdb` | [`feat/a12-restricted-search-and-read-models`](https://github.com/NAMEWTA/huhu/tree/a7d226c35068e6f9f65b9b18ac5ce2432f98cd53) |
+| `fix/a12-watch-knowledge-burst-coalescing` | `da0f25eb98fd2a9283998623d91dafe93bb02c51` | [`feat/a12-restricted-search-and-read-models`](https://github.com/NAMEWTA/huhu/tree/a7d226c35068e6f9f65b9b18ac5ce2432f98cd53) |
+| `fix/qa-admission-native-read` | `14d49d310826c5b7aa34155bc1f629c53dc06791` | [`feat/a14-builtin-ui-lazy-boundaries`](https://github.com/NAMEWTA/huhu/tree/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `fix/workbench-ci-first-failures` | `5a8ae831066968d70c06845b26f47ea731f22d57` | [`feat/a14-builtin-ui-lazy-boundaries`](https://github.com/NAMEWTA/huhu/tree/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `qa/workbench-delivery-w12` | `b15b52830b3c2990c585015d5b5b41ccdeb279a0` | [`qa/workbench-delivery-w12`](https://github.com/NAMEWTA/huhu/tree/b15b52830b3c2990c585015d5b5b41ccdeb279a0) |
+| `qa/workbench-delivery-w12-admission` | `bc47e3e75e3151c6202b4e8a6302146973438254` | [`feat/a14-builtin-ui-lazy-boundaries`](https://github.com/NAMEWTA/huhu/tree/7ccd6fe539ece5b1fdf9a5261bc1c0140e8cca9c) |
+| `qa/workbench-delivery-w12-platform-probes` | `da500145eeb7c05d8906be599d4edb7462b99efd` | [`qa/workbench-delivery-w12`](https://github.com/NAMEWTA/huhu/tree/b15b52830b3c2990c585015d5b5b41ccdeb279a0) |
+
+A14 2f2ec31b2c90b0aa04369967636e5d366e5d7eb9 真实第一批功能专属CSS：`4e19704c7019c60049bcc28659d1fe3188df4684` tests-only旧 global xterm/Review归属真实两项红，另两个新子路径不存在；产品实体122/122，full lint/format/knip，Vite双宿主24s与独立 Web 实际 build/CSS A/B/C=0；实际3套图postcss逐声明验证6个代表selector唯一非required。当前结构 required CSS desktop227553/Web228998/standalone228983 bytes，JS gzip（原Python相同level9）desktop497169/Web496384；已实质减少root依赖，仍不达120KB、真激活与四路实际冷启未验。后续 Notes Retry、真实PTY、Widgets、A15/A16适配和A04前序实际两失败优先；不把静态selector图或CI旧产品当真机整验。
+
+## 2026-12-24 17:41 UTC+8 · 真实 Linux/Windows scoped CI 结果与同产品 Linux 服务包
+
+**仍非批次终验。** 截至本节真实远端 main `3e0fc410d63664f1816c470ad691428bcbeb3a23`、原 A12 `7004475a...` / A13 `c698df8c...` 均原样；无 main 推送、升版、标签/发行、部署或归档。原 QA `4935381...` 已在其直接父线以 `c202e7aec33f93131f78002a746ce3be5409b91d` 保留双亲 `4935381f7104a77d441c9a156b74a4b62b5b6578` 和 `da500145eeb7c05d8906be599d4edb7462b99efd`，真实集合含后者且与产品619的非5个CI路径逐字节无差异。QA修复空检出已实际回收，当前唯一检出A14 `bb32d50a...`，原正式主线不动；CI试合不是最终主线祖先证明。
+
+- [同一 CI run 51554529426/attempt2](https://github.com/NAMEWTA/huhu/actions/runs/51554529426/attempts/2) 真实总体 failure。官方脱敏 ZIP [Linux 17756137865](https://github.com/NAMEWTA/huhu/actions/runs/51554529426/artifacts/17756137865) SHA256 `d31f2c81fde4ac08f7ee55bfa4326514b9120db2887cc3277fa3148532d1f64b`、[Windows 17755896313](https://github.com/NAMEWTA/huhu/actions/runs/51554529426/artifacts/17755896313) `b6864e33e5cb0f4d053bfd8a63a593f1d44090db082346b98b723e9eed7c8fb3` 均官方回读并本机校验完全相同，摘要严格 source619/candidate-da500/run51554529426/attempt2。真实 Windows 起始13.609GiB、Linux14.218GiB，原本批临时 profile全部资源准入且无硬停。Linux安装/四个原文件实际 command0，真实 supervisor child-exit、root exit0/drained=true/reaped 1,2,2,2,10；S1 AF_UNIX 1/1，server IPv6 24/24，public-host 17/17，knowledge-jobs3/3，合45过0失败0跳过。Windows实际 frozen install/build/Chromium install成功、package58/58、operations98/98、S1 named pipe1/1，157过0失败0跳过。原 C12、S1及旧Dot IPv6、engine knowledge jobs宿主缺口仅按这个产品范围通过，后续最终同提交仍复验，不充当全部平台验收。普通verify/vendor明确 skipped。
+- Windows 原24条 `mail.spec.ts` 实跑22过2失败0跳过；原历史0/10不当本次结果。真实失败行1451「邮件分栏等待写权限，离开模块等两笔保存且迟到设置读取不覆盖宽度」8881ms；1674「邮件草稿保存失败时保留工作区，重试后可切换并继续编辑原草稿」33809ms。原邮件投递/富文本/授权/附件等22项实际过，两个原E2E失败待复现并保留；public cases只有名称/状态/时长，没有原始断言与敏感数据，不猜根因、不重试原候选、不缩小用例，独立核真实A13/A14保活及mail source守卫、实际修复后复验。CI attempt1的GitHub internal error与此前 a928 guard/path 首败独立保留。
+- 同产品 `bb32d50a1805203f33a8d0030ef4813bcecfe270` 与 `529bfd6709ecca3328dff2cfc18eacd821c42628` `git diff --exit-code -- . :exclude .agents` 无产品差异，实际干净正式官方Node24.24.0 Linux/x64、pnpm12.10.1完整 `pnpm build` 24.017s exit0、build-info确切bb32/0.0.23、CSS全部A/B/C=0；原 `pnpm --filter @huhu/server run package:linux` 33.072s exit0（真实 standalone Web build/pnpm deploy42生产依赖/ESBuild/完整archive自验）；64MiB非发布 [本地真实文件名称] `HUHU-0.0.23-server-linux-amd64.tar.gz` SHA256 `71626c47101434ddb5a42dfa5fedb77af2994dc1f5b5f4bd52226ad7b0f76ad2`，实际独立 `node scripts/check-asar-contents.mjs --server <archive>` 回读747个Web文件及必需server runtime完整、全部sha、无桌面owner，真实隔离解包 bundled node v24.24.0 linux x64，直接真实包内 `bin/huhu --version` exit0 `0.0.23`；完整format同提交exit0。实际checksum二次验证后保留原本地非发布archive，回收仅自建解包目录，不触碰原 reproduction。该证据只签A14 server projection子片，尚缺最终三平台安装器、Linux真实服务端旅程/跨Change及A24。没有启动/部署服务或发布包。
+
+## 2026-12-24 17:37 UTC+8 · A14 懒分包、真实平台 CI 首败与复试
+
+**接续点，不是终验。** `main` 与 `origin/main` 仍 `3e0fc410d63664f1816c470ad691428bcbeb3a23`，原 A12/A13 远端分支未覆盖；本次没有 main 推送、升级、标签/发行、预览、部署、归档或清理正式证据。用户已明确选择本批 Linux/Windows 普通 CI 资源临时例外，不扩展至 Mac hosted，不降低原功能/安全/性能/三平台包/同提交最终验收。
+
+- 本地 QA `4935381f7104a77d441c9a156b74a4b62b5b6578` 是 `619869305d915367dc2c1cf361bfcbd86b486d09` 与 `a928b25fec3c32bae2b28f41d817ac585f369864` 的双亲试合；当前 A14 懒分包独立直父基线619，工作分支 `feat/a14-builtin-ui-lazy-boundaries`，不以试合代替 main 祖先证明。原 A12 原叶89c1078，A13 69052b5，独立 A15 主题 ece2a14，均保持原历史；原件累计恢复包版本7精确20 refs/3前置，588个条目校验，SHA-256 `d0f9aa7ce8e7e98b202895e865898e78ffaef361f3ff94d5e619863ca32dc156`，不含认证/真实用户资料。
+- A14 按需 primary tests-only `51a82ebac711e84f389d645e7182f4becf4828c3` 10旧静态入口真实失败，`cd9cb7232d9f2d87ea21ef43050f7f1009158004` lazy 主体保留元数据、命令、可见 4 槽、跨源授权意图与编辑者寿命；路径/自动化旧源、迟到 mail/SSH/HomeCLI、plugin异步列表回归逐一红绿。原 ledger-deletion 15个在完全未改的父619同样失败，A13真实四槽保活改变了旧测试卸载前提；`a1b7b47b3040050fdc33abd8bac03876d42f5069` 真实关闭 Ledger tab（不加虚拟时间），`56b48121ad3b1d8a3e637630da4c0cdac759bb72` 健康长期连接 fixture 用实际协议 heartbeat 每15秒，原两个30秒及原重试、授权、回执/失败断言不变，实跑15/15。真实 HTML/CSP不变，桌面专属和未知源不出Web图。
+- `270dbeaff3bc762a8435e8b4d140c2737273ca32` UI `terminal`/`theme-catalog` 独立导出与所有实际消费者迁移，移除旧重出口（零兼容）；本地真实20文件319/319，lint首败因本次抽离后旧 ledger badge import 未用，确认实际 badge 已迁贡献后删除；完整 lint/format(2350文件)/knip复验绿、独审APPROVE。正式同SHA `pnpm build` 21.037s 与独立 Web 10.19s、CSS A/B/C=0，build-info 同270/0.0.23。真实静态 required JS gzip desktop567452/Web566739 bytes（目标600KB达），CSS raw363604/365049（目标120KB未达）。同SHA实际四条用户路径字节、真实字体/冷起时间、E1和三平台安装器仍未验，不用静态图代替。
+- 独立复审继续发现同源 policy/resync 已挂载 receiver 被旧全局 epoch 永久排除但 EngineSession 同一 key。真实 tests-only `6609b05ad48221e40a1abb9276630951c23a802f` 两项首次失败（合法新path零调用），`6666c52a32b4184da9c288d8d4b0600274400e5c` 区分 same-source 策略清旧intent vs 新身份 bind/release vs engine.closing终点；真实同一Provider listener、重同步、keepalive、旧source、禁止跨授权66+其他20=86/86，原ledger15/15。严格全量 typecheck（270）实际TS2345失败：组件窄props被人为提升ComponentType后 class invariance 无法满足 HomeWidget host contract。使用现有明确 ModuleContribution / HomeWidgetContribution / SettingsPageContribution 类型15包 no-bail 首次仅新 Desktop fixture 的宽 union TS2322 失败，其余项通过；`bccac774c` 精确 DesktopWorkbenchEndpoint 再实跑 workbench-app 45.254s exit0、三文件16/16，独立静态 APPROVE；不使用 cast 或 any。A14原CSS门禁、M2、E1仍不通过。
+- 普通 QA 平台实际 [51551752154](https://github.com/NAMEWTA/huhu/actions/runs/51551752154)：真实Windows初始13.4256GiB、Linux14.3283GiB且相关卷均准入。门槛仅本批：真实effective≥10GiB内存+每相关盘≥40GiB；单平台/单任务，低于3GiB连续两采样、盘<10GiB或>85%/inode90%、OOM、未知/采样失败、原超时时间均硬停，不继续其他任务。Windows真实冻结安装、build、Chromium install 已进入 mail-native-a04 时守护本身 ENOENT（Playwright标准 `test-results` 清理了旧守护文件），不签任何mail；Linux install监督124，官方artifact 17753147703 ZIP SHA256 `a2f4e81604c3720e981b3895158e96233a04d4b0d8dbd0a5ca5bd50d0a93fdc6`，有效内存13.504/13.743/14.097GiB、盘85.288→83.944GiB、OOM0，无资源停记录，监督原因未能从旧记录证实，后续4项没有运行。旧普通verify/vendor明确 skip。
+- 独立 QA 工作树 `temp/skills-hub/worktree/qa-platform-probe-repair` 仅约0.13GiB增量、无依赖或本地重进程，原主检出唯一重slot。修复 `da500145eeb7c05d8906be599d4edb7462b99efd` 单父a928，累计619产品树仅批准五个CI路径：`RUNNER_TEMP` 每run/attempt专属实际卷、独立raw/public与 Playwright output、先控制停机后记录，Linux `Popen.poll` 真实收父退出码、reap后ECHILD+真实`/proc`祖先 pidfd 再确认，拒残留/不可见，固定监督枚举，不把可能的旧僵尸推断当实证；只允许从619→a928线性QA修复链每commit五路径，实际Git HEAD/SHA一致。独立静态 `node --check`/Python AST、非host context Node1/Python125真实拒绝、其他全部jobs及工作流字段与原一致，特殊job仅full git历史/隔离artifact路径，原native/assertions/资源阈值不变。远端快进a928→da500已真实回读；[51554529426](https://github.com/NAMEWTA/huhu/actions/runs/51554529426) attempt1 已完成 failure，Windows 准入/工具 setup 真实 success 后 job cancelled；官方 check-run failure 注解是 `GitHub Actions has encountered an internal error when running your job.`，Linux job 尚无 steps/annotation，logs HTTP404/artifact空，无后续 ref 竞争或用户取消证据。只重试一次同 run/同SHA failed jobs，attempt2 实际 queued，Windows进入guard / Linux queued，尚未有产品native结果。Windows/Linux后续仅按同产品适用范围复用，Mac hosted原不合格，用户Mac指定目录外真实IPC/Keychain和当前压力不足仍不运行。
+- A15 Mono、A16纯CSS分解、A17恢复/managed demo/IPC、A18命令/Island、A19 Inspector/树、A20 terminal/SSH、A21 ledger/mail/plugin receipt、A22 diff/K02已有冻结独立候选，不计实际验收；Noto锁定5.3.2的101 face 已实际原Oracle全覆盖与真实生产图取证，见下节。A02–A11历史原验收只继承原范围，W1/W2以及B01–B15/A23/A24未全验。A12真实同E2当前task p95 2.51ms达、notes5.61ms；watch805.04ms及受限检索各占比超过≤25ms均失败，不能以删真实权限/持久回执做指标。
+
+### A14 字体与公开构建资源（尚未完成四路冷启/真机）
+
+- tests-only `cc87e91dc5df522d844b4f1f8537e9c36d9ec6eb` 旧 Noto eager CSS assertion 首败、compiler不存在，53项其余绿。`52728ba605ac2bc8e727f44094c930a70e78261b` 将原未被 vitest workspace 发现的字体策略测试移动到实际 desktop/test；再次真实未实现红。实现 `529bfd6709ecca3328dff2cfc18eacd821c42628` 同锁 Fontsource 101 faces 根据独立原 CSS每个 Unicode 字符、顺序/URL/字体权重/风格/显示策略验证；实际 4 文件58/58。运行时先真实构造 descriptor 并全组成功才注册，不预载字形；缺 API/描述符/manifest/解码时加载原字体CSS；若CSS自身失败，保正常 Vault 打开及系统 sans-serif、仅固定无敏感告警。真实首构 Vite 在晚阶段去掉仅CSS动态模块的JS，投影严格 lstat ENOENT；新增真实 `noto-fallback.ts` 样式拥有模块并返回真实安装结果，不扩大图白名单/不吞缺资产，复验双宿主21.02s和standalone12s左右 exit0，CSS A/B/C=0。构建时真实字体编译检查完整，Fontsource两族仅WOFF2关闭inline，其余默认不变。
+- 实际构建存在最终格式/精确工具入口修订前的 working-source 投影：desktop771/Web771/standalone747，101 Noto外部真实字体均manifest可达，同源fallback 101 faces、raw95718非required。静态 required JS gzip desktop582753/Web582034/standalone573947，CSS raw253038/254483/254468（仍**不达120KB**，对应270结构性实际减110566；综合gzip约净减31KB不是仅延后同字节）。旧固定 E1 数据 Desktop rawCSS695099 / JS gzip2018131，Web556729 / 1362592；与新静态图方法不能直接宣布真实首屏提速。真机四路径网络/第一可用/真实glyph/字形fallback仍未跑。实际 Notes `host-fetch-BOU2jb3a.css` 325006 raw/43206 gzip 是非根静态但 Notes真实依赖的 vendor scope，不能从实际直达预算扣除或猜purge；需要合格原生/浏览器验证及受控上游可达性，无真证据不删vendor。
+- lint首次严格指向已不需要的 triple-slash 类型引用与两个startsWith等价规则，修后实际全绿；format定位先前 source-fence return 纯格式；knip报告运行时新原始fallback CSS Fontsource dependency未被发现，登记精确 `src/fonts/noto-fallback.css` 真入口（不忽略依赖），实际knip全绿。实际三直接包（UI/Desktop/Web）严格typecheck 93.065s exit0；Playwright正常任务发现一条，`--list`不是实际浏览器运行。精确提交后同产品构建和实际Linux服务端包待结束后更新。本地系统Node 24.24.0 路径缺原正式 LICENSE；实际从 nodejs.org 官方 v24.24.0 获取对应Linux x64 31MiB archive SHA-256 `e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17` 与官方manifest一致，仅隔离提取原bin/node及LICENSE、真实v24.24.0/linux/x64；原服务器非发行包留待同安全候选本机构建，不改系统/发布。继续真正私有 CSS owner（terminal/review/tree/graph/status）、同组件loader迁移等冻结候选，并保证真实Notes草稿/错误重试/样式恢复与所有视觉路径，不以静态预算替代验收。
+
+## 2026-12-24 16:39 UTC+8 · A12 再优化、真实资源准入、A14 双宿主构建切片
+
+**仍为开发接续点，不是终验。** `main` 与 `origin/main` 仍为 `3e0fc410d63664f1816c470ad691428bcbeb3a23`；远端原 A12 `7004475a1`、A13 `c698df8ca` 未被覆盖。正式两次 main 推送、复盘、清理、审核均未开始。仅临时普通 QA 分支 `qa/workbench-delivery-w12-admission` 推送两个已真实回读的只读资源探针快照；未触发发布、未升版/标签/部署。原 39 票未全通过，以下历史成果仅按实测范围继承。
+
+### 最新 A12/E2（同原基线、同机，不降低门禁）
+
+- 原叶 `78dff74667103cf10e7674f36e5d625e7220d602` 连续五个双亲修复，保留原 `7004475a1` 历史：任务详情 read DTO 严格按实际模型身份，原写入/新鲜读取不缓存；检索原生真实身份核验、请求 partition scope/当前 policy、单请求纯语法去重，无授权或文件内容缓存；Notes 同一 watcher 控制批合并重复工作，不合并外部文件事件或省略授权。
+- 试整合 `685cc2254b0962c97857c5f3f0c174ba29fda74e`（保留 15:43 最新主线交接，实际原整条 E2 四重采样）：75 读、255 dispatcher、200 restricted、11 watch 全业务断言通过；2000 外改均真实全回读，无重复/丢失。旧 `tasks.read` p95 477.93ms → 原首败 31.19ms → 2.51ms（目标≤15，当前此项达）；notes 5.61ms。watch 最大 805.04ms，仍远高于 <50ms。受限检索 0/1/10/50/100% 各 p95 53.8–82.54 / 64–113.58 / 126.67–171.44 / 484.4–580.01 / 831.94–1006.49ms，仍劣于原同机旧侧且未达≤25，不能签收 M2。实际原新版 625 物理审计批压缩与 500 逻辑保留逐项核验，未降审计或权限。诊断专用带观测 build 非验收证据：watch 同步 classify 620.33ms（自身26.39）、index.applyChanges 299.88ms、events.publish 317.47ms；真实2000次回放事件及2004次knowledge.snapshot，不能删真实 replay/auth。索引需另证安全持久分段，不能以 fast-return 掩盖不达门。
+- A12 事件权限首败 tests-only `60089fd74`（32次 empty full snapshot、publication/pending实时读取32保持）；实现 `c2a118c174735237ec5e846cac308bfbac4d8cdb` 只对精确 owner/session缺省且每事件确认无发布代次、无 pending/roots/grants/保护规则的实时状态早返，已发布/损坏/缺凭据/撤回/普通外部真实文件权限完整保留。`knowledge-authorization`、recall、publication、gate 30/30，restricted/supplement/syntax 25/25，kernel+notes typecheck exit0。事件权限分支已双亲合回原A12 `89c1078ecdd26f0e6a6192f793779e1827fd7d8b`，再入本地 QA `05816d8fcbcba7012a918e154e2ce7210ab07424`。最新事件优化还未同E2重测，不可把上述685的性能当新结果。
+- 原 `knowledge-jobs` 2失败在新旧两端同 `NODE_USE_ENV_PROXY=1` 策略真实拒绝，保持原 transport，不用改变代理策略假验。AF_UNIX 真listen EPERM、IPv6真实bind后fetch超时、Chromium下载403依旧，Windows A04 0/10 原生凭据、原四槽/双SSH及安全快返、E1/E3须合格宿主。
+
+### 实际 CI 与用户授权的隔离 Mac
+
+两个普通非发布只读准入运行：[51543396899](https://github.com/NAMEWTA/huhu/actions/runs/51543396899) `cb885b07ce786a125286e9e6d7441433206e92c1` 与 [51545288532](https://github.com/NAMEWTA/huhu/actions/runs/51545288532) `bc47e3e75e3151c6202b4e8a6302146973438254`。三平台资源检查均失败，verify/test-vendor均明确 skipped（无重构建、无发行）；官方 REST 实际日志非估算。第二次修复 Windows 原 `Get-Volume -FilePath` 对 JSON array 类型转换失败，保留精确实际卷路径与顺序核验，Linux 仍拒将可见 cgroup 当完整祖先。第二次实测：Windows 15.995GiB 物理/13.381GiB可用，NTFS 两相关卷 219.712 / 76.628GiB free，0.123% / 70.002% 使用，盘过、20GiB内存不过；Linux 15.614GiB物理/host可用14.276，85.436GiB free、41.145%/6.119% inode，两个可见 memory.max/high 无限但完整 namespace PID1 EACCES，effective未知、不准入；Mac hosted 7GiB物理、free+spec 0.315GiB、44.231GiB free 但86.157%使用（超85%）。本批 Dot 低资源例外和用户指定 Mac 例外不自动扩展给普通 CI；仍待合法宿主资源证实或用户明确例外。修复叶 `14d49d310826c5b7aa34155bc1f629c53dc06791` → admission `bc47e3e75e3151c6202b4e8a6302146973438254` 双亲、再入 QA `46a3daa5291fa6ff50f1932ac253a57ca23ceef4`。远端仅此准入分支，正式两次 main 推送皆未发生。
+
+用户另明确允许其 Mac 指定目录内隔离非发行原生验证/编译（与更早拒绝不同），只在独立项目子目录与专属 HOME/cache/store/TMPDIR/工具/产物内操作。真实 Mac ARM64 16GiB 物理，官方 portable Node24.24.0、pnpm12.10.1，固定685完整 Git history/锁 e1102d...，原 `pnpm install --frozen-lockfile` 27 workspaces 正常供应链及实际生命周期，exit0 6.076s；原 `pnpm build` 完整 CLI/Web/Electron main+preload+renderer/check:ok-css，exit0 12.117s，CSS A/B/C=0，build-info 真正685/0.0.23，Git clean。资源单槽、两次≥70%压力可用及保守reclaim≥5GiB、swapout不增；build运行最低67%、最低5.466GiB、128.210GiB盘、swap增量0。随后官方 Electron 非发行下载预检67–69%未达70，exit70，无子进程，安全暂停该宿主。真正桌面生命周期固定 /tmp/huhu-engine-uid、HC helper /tmp/hc-d-*、长路径fallback，某些 packaged credential 测试真实 HOME/Keychain；这些系统目录不在用户给定边界，不启动、不改路径/模拟规避，须合格隔离宿主。Mac已结束所有任务、完整证据/构建保留；不能把这次早期同SHA编译当 A24最终、E1/U01/A13/DMG/Keychain 真机验收。
+
+### A14 宿主投影可实现切片（整体仍未验收）
+
+- 首败 `257f36312fc1780d56ce0ecf49f19130fbe2239b` 使用真实 Hono route 和普通合成文件：旧首页返回不登记 index，未登记 desktop JS 和旧 index 均200。复验原清单隔离正确。正式宿主 12 文件 130/131，唯一旧 IPv6 实际 host bind 后fetch timeout；不将失败改 skip。
+- 真实 `pnpm build` 首次因 Vite/Rolldown 三个真实 NUL 虚拟运行时被 cwd 错标记为 desktop 来源而明确拒绝。仅允许精确三个生成 runtime ID；原独审再次指出缺失、库外、任意虚拟、嵌NUL、跨平台大小写边界，新增真实常规文件和负例首败6过1失 `missing.ts` 被认作来源，最终 canonical realpath+regular root内路径、unknown fail-closed、casefold只比较宿主前缀。独立静态复审 APPROVE。真实正式架构夹具7/7（实际 ASAR 和真实 tar 夹具、负向、共享所有权、无旧文件），`pnpm build` 原生生产投影、`pnpm --filter @huhu/web run build` 独立 Web exit0，全部CSS A/B/C=0。六直接包严格typecheck 150.05s exit0，首次入口索引类型错误已实修；完整 lint、2302文件format、knip exit0，真实 .d.mts sidecar 登记精确入口、未新增 ignore。产品 `6862db9c36ec3b47a1ed6536e101dce9b5e8191d` 提交后原 `pnpm build` 再实跑 21.124s exit0，build-info 完整同 SHA、0.0.23，树干净；原来双宿主投影实际逐SHA文件653/654，共651份/36.826MB合法共享，打包桌面投影仅2个专属文件+manifest。独立Web物理632文件、无任何 desktop/unknown来源；仍未实际制作三个安装器或Linux服务端最终archive。
+- 结构性 required 入口 JS gzip约1.412/1.415MB、CSS557/559KB，**超过 A14 目标600/120KB**，实际浏览器四条路径尚未验。这是 A14 host graph 子切片，后续 10插件+系统页懒分包与真实路径预算、E1冷启动/native CSP、A15 Mono/A16 CSS仍必须完成；不可将架构夹具算真机包验收。
+
+## 2026-12-24 15:43 UTC+8 · 试整合门禁、同机性能首败与并行可做切片
+
+**只进行本地开发/定向试验，原39票未全部通过；第一次正式main推送仍未发生。** `main`/`origin/main` 仍 `3e0fc410d63664f1816c470ad691428bcbeb3a23`。A12/A13 原远端引用均未动。继续使用下方本Dot一次性独占低资源预算，原产品质量、安全与验收指标不变。现只有一个检出；执行者隔离源码草稿，无共享重负载或额外 Git worktree。两次产品/复盘主线推送、复盘、临时清理和归档条件尚未开始。
+
+### 本地试整合与同一产品提交证据
+
+试整合 `qa/workbench-delivery-w12` 从整合线 `e000c985a65aa716e15a0f7e84074358197d9247` 建立，各双亲合并如下（非正式整合、未入main；以后按叶→直接父、QA→整合逐级证明终提交祖先关系）：
+
+| 试合并 | 第一父 | 第二父 |
+|---|---|---|
+| A01 `54a3ed90213eec296be8fda2656f0481c6268d6d` | `e000c985a65aa716e15a0f7e84074358197d9247` | `cca6d6622de8b5a66d3e59697a574cbac15883c3` |
+| A12 `25b78a90f22e9ad97331ddd868e555592ae44978` | `54a3ed90213eec296be8fda2656f0481c6268d6d` | `c258ce4d48329fba5a859820fcdf5ae0b1bd6cd3` |
+| A13 `2e60d9a287284911a1d8a79b2073083ad482a3bd` | `25b78a90f22e9ad97331ddd868e555592ae44978` | `25ec8e1f2614dae8003ea1c14f20cfa98a10bbd4` |
+| A13追加 `e524d4f1f97eba45158765192f891f4efac09b55` | 本地格式修复 `b0008ffead5f8dd9478004976c581423ab34cce8` | `69052b54cf0422245abba9e10ecc26725d48cc9b` |
+| U01 `84d403c9a2bbec54db7f2d659a0e8b6a3fc4fb92` | `e524d4f1f97eba45158765192f891f4efac09b55` | `231ef63aa28e7a377b6cdc3c8fbe47b79fd80131` |
+
+组合首败真实复验：A13两原生button采用既有共享控件、logout 38/38；格式仅9处本地源码，不改vendor；原整合 evidence structure 704 pairs、format、knip、vendor字节、build 全过。U01同一client真实EventStream/Provider组件新四例（浏览器/桌面endpoint×真实epoch/policy frame，合成HTTP/WS注入，不伪称OSI网络/原生E2E），正常同epoch重连仍保图谱、旧读不abort，真正来源边界必须关闭清筛选/取消旧读，工作区非图谱选择保持。tests-only `204a188d0dda2e20280dccf0daa3874e5669ef4c` 四例精确在graph未清处失败；独审产品 `ffaf7c75142f4d7bd91a3ea89cc59c4de32d33d2` 后同一组合 `keepalive-business` 66/66、`workbench-motion` 82/82、`commit-graph-selection` 6/6，总154/154。该运行30.02s，最低可用内存7.974GiB/卷16.257GiB。原远端离线占位包含在82例，图谱的特殊gap/closing与324px真实九点仍须直接实证。
+
+**同一 `ffaf7c751` 实际全原始本地门禁**：`pnpm lint` exit0/15.03s、`pnpm format:check` exit0/2285文件/3.00s、`pnpm knip` exit0/9.00s、`pnpm typecheck` 原脚本vendor types+26 workspace、并发1，exit0/678.37s（最低可用5.297GiB）、`node scripts/ok-patches.mjs --check-vendor-directories` exit0/3.04s、`pnpm build` exit0/30.03s（最低6.305GiB、卷16.274GiB），每个桌面CSS chunk A/B/C均0。build-info 版本0.0.23、commit完整ffaf7c751，git干净。Vite静导/动导重复告警保留，属于A14；不是A24全量单测/真实平台/安装器证据。
+
+### A01/A12 E2 同机真实新侧（非终版）
+
+固定同一原旧端 `81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1`、新 QA `ffaf7c751`，11个校准driver文件逐项SHA256完全一致、同机器同资源口径，旧端原始取证未覆盖。6个阶段新侧ID：`qa-index-20261224T074154259Z-05e8cea5` 51过；`qa-dispatcher-20261224T074157229Z-80ab642d` 3过/1失/251未到；`qa-package-20261224T074203467Z-59b7e74f` 准备/导入/取消各1成功（旧同步取消不适用）；`qa-reads-20261224T074212505Z-c1e2dcda` 75过；`qa-restricted-20261224T074224539Z-7eb5b37c` 11过/1失/188未到；`qa-watch-20261224T074233557Z-17bc7a82` 11过，2000真实外改全回读、无丢/重复。原报告与NDJSON保留在原性能驱动运行目录。
+
+两首败均在第3次外部调用 `audit-did-not-advance`：dispatcher 首个hot rare、restricted零可见notes denied第2次。独审核对旧 `GatewayAudit` 500物理/逻辑窗，新A10保持500逻辑、磁盘追加至625再完整原子压缩；旧探针硬要求磁盘=逻辑，仅500→501时首败。此不是当前已证明漏写/安全回归；但余档/撤权未到，禁止记通过。校准方案必须同一新版探针双端复跑，核真实每调用追加一条或仅按明确阈值完整尾窗重写、逻辑精确500、磁盘≤625、顺序/哈希及原权限/结果断言，保留旧/新首败原件。
+
+实际性能仍未达到预定 M2：`notes.read` 热p95旧5.07→新5.48ms，`tasks.read`旧477.93→新31.19ms仍>15；watch单次最长卡顿旧958.39→新1762.54ms（M2<50），新同一合成2k输入全事件1847.78ms/可搜2340.29ms，不能因回读成功计为性能通过。64MiB导入单样本旧156.81→新411.94ms，不据单样本做最终结论，需复验。已优先分派实际索引/watcher热路径定位，不降指标、不丢变更/墓碑或缩小语料。E1/E3、浏览器长文及SFTP仍缺实际宿主，A12未完成。
+
+### 仍可独立推进的候选（未验/未合）
+
+- A14 真实双薄入口/共享投影候选（原base `e524d4f1f`，tests SHA `1f011510…`，产品 `b5239d46…`，独立复审后 correction `9b2569c6…`）。独审阻断原包目录互覆盖、归档路径/类型/链接真值、旧index正式E2E/探针；修正候选隔离服务端Web输出、保原native图请求、严格tar inventory，以真实Vite emitted graph/worker/包检查复验。未实跑、不签A14。主控另独占真实10插件及system按需元数据/模块/设置/卡片/长期连接，保持命令状态及真实流源边界；实际动态源码草稿未提交/未验，不以字面import或手写graph冒充。
+- A15 `ece2a14ff` 的主题纯切片已原实跑；新增相邻同选择器重复首败定位：A15 `a862ef619` 去掉旧逗号选择器的 h2 项后把 `.shell-habit-row` 从精确2变3，原checker基线不变。可安全拼接紧邻同层同selector有序声明，无中间规则；需原门禁红绿，不能扩大基线。Mono已有精确锁定/OFL许可真实字体，相关候选仍未验，暂让位A12性能首败。
+- A16 仅独立CSS纯分解（A15原base `ece2a14ff`，tests `08320ebe…` / product `62441fcf…`，独立静态批准）：18 shell+22共享叶最大320LF，502+175有序AST、4142逻辑selector和27活重复同源等价、layer guard严守原两入口和vendor/OK；不删任何未经渲染核实的重复/死类，须承接上面的A15重复实际修复。两个既有Homecli/SSH workbench CSS漏标准层首行的header-only候选已独立生成。1920外缘滚动独立真实Playwright候选编写中；所有CSS/build/真实浏览器与分波门禁仍开，不签A16/W3。
+
+目标宿主：Dot 原生AF_UNIX权限、真实IPv6请求超时、官方浏览器CDN403均未解除，不能用静态/组件替代真实E2E。原主线CI `51491770135` 首败，不代表当前候选。真实GH CLI还不可用，普通非发行QA候选只在授权（及真实runner资源合格或用户另行授权本批临时例外）后取证；普通ci没有三桌面安装器/A01全量及真实资源门槛，须补足同SHA非发布验证。严禁发行工作流、标签、版本变更、部署。原 `reproduction/` 保留。
+
+
+## 2026-12-24 15:16 UTC+8 · 本地可执行门禁持续推进
+
+本机仍采用下方用户一次性授权的低资源准入；所有 Git工作仅此唯一检出。原远端 main/A12/A13 refs 未推送；仅本地新分支及合并关系。**本批未全部完成，不能进入第一次主线推送。**
+
+| 当前本地分支/终点 | 本轮证据与剩余项 |
+| --- | --- |
+| 整合线 base `235a294ad` | 共享 CI 修正 `5a8ae8310` 已双亲合回 `81c5c1bfe` (parents原main/首败修正)，完整lint/52单测，未合main |
+| A01 `cca6d6622` | [原报告](../2026-12-22-product-perfection-overhaul/evidences/01-perf-baselines-e1-e3.md)。旧端固定实跑594成功、同步取消1不适用，原报告/NDJSON可重审，最终同一驱动双侧仍未全验；其实际 build 子修正 `6a1da0f20` 双亲合入 `cca6d6622` (parents `7ca7276ae` / `6a1da0f20`)。首败原pnpm build tsx CLI 非必要 IPC EPERM；独审后复用 repo 已用的 Node --import tsx 同脚本，原完整CLI/Web/Electron/CSS A/B/C全0，30.03s，最低可用内存6.307GiB/盘16.287GiB；技能原verify过。build-info SHA 6a1da0f20，版本0.0.23未变。不是原生运行/三安装器证据 |
+| A12 `c258ce4d4` | [原报告](../2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md)。141/150任务服务红绿及新取消回执、25状态、7native-replies、CLI/HTTP原5秒各过，S4独立8红后四文件179过；矩阵/受限六文件120过；K10/K12十九文件最终374过+15 Windows平台skip（原ops十一wrapper EPERM已换既有真实子进程loader并95过3skip，不降低真实崩溃验证）；C12实际host配置1红→2/2全过。两IPv6实际回环用例仍失败，最小::1真实bind成功但fetch超时；S1真实AF_UNIX listen EPERM（未入业务断言），须合格CI/宿主。vault/kernel/engine最新类型均过，tasks先前类型过。原叶未合入 |
+| A13 `25ec8e1f2` | [原报告](../2026-12-22-product-perfection-overhaul/evidences/13-ws-subscribe-first-and-safe-keepalive.md)。保留原39dc祖先，`49eb603a6` 双亲同步主线 A05（parents39dc9531c/3e0fc410d，A05/正式docs与主线字节一致）。完整组合首败精准复现；`56fa793a6` 十生命周期原测试全部红；`291b8c5b8` 独审修复，十场景全绿+关联五文件181/181，`25ec8e1f2` 原dialog this类型修复，三直接包typecheck全绿，web-logout38/38。仍待真实原生四槽/SSH以及原safe-tags快返E2E，未合入 |
+| A03/U01 `7c480494e` | 同本机普通目录测试：真实首次图谱在Core迟到时错误闭合，原　`edde9e761` red；轨道组件red=divider，`7c480494e`后真实组件状态回归1/1过，12/44轨道、取消/键盘/浮层/终端节点仍保留；原324px九点需真正E2E，首次图源与真正stream epoch边界仍待 |
+| A15 独立候选 `ece2a14ff` | 仅原A03直接依赖的主题/字号纯切片，在前序宿主阻塞时独立推进，无A12/13代码冲突，未正式合入。真实生成器、14红后71绿、appearance-density12/12、UI typecheck过；真实双宿8主题、Mono/A14分包、A17相关布局与分波未验 |
+
+目标宿主缺口：官方Playwright Chromium CDN反复403，系统wrapper指向不存在binary；合成AF_UNIX真listen EPERM，IPv6真bind但fetch超时，不藉IPv4/静态mock代验。CI [51491770135](https://github.com/NAMEWTA/huhu/actions/runs/51491770135) 是原主线lint首败，非当前候选结果。三标准runner确曾实际调度但无实际资源余量记录；本机一次性例外不自动扩展给CI。如后续正式候选通过本机可运行部分，使用非发行合格CI条件逐平台取证，保留实际资源不足/未验；主线第一次推送仍须整批A24和全部Branch条件满足，不触发release/preview/标签/部署。
+
+## 2026-12-24 14:39 UTC+8 · Dot 云端继续（用户授权本批临时资源预算）
+
+暂停后原本地工作区因 Dot 挂载切换不可见。确认新检出为完整历史、最新远端主线 `3e0fc410d63664f1816c470ad691428bcbeb3a23`，两条未合原分支 `7004475a1`、`c698df8ca`；全程不重置、不覆盖原用户文件。旧本地对象不可达，已从原分支及保留差异重建。原产品、验收、两次主线推送及不发布/部署/归档的契约不变。本轮未推任何远端。
+
+用户本轮明确允许临时调整 HUHU 构建资源限制。**仅适用本批 Dot Linux 主机开发，不改根默认规则，也不放宽产品测试、性能口径、平台或正式验收。** 本机实测物理 9.73 GiB、可用约 9 GiB；共享 ext4 19.52 GiB、检出前约 18 GiB 可用；home/tmp 单独 tmpfs 各约4.9 GiB，不用于重缓存。完全单 worktree、Lead 独占单负载槽，验证串行，worker 只在隔离松散副本写候选。实际工作盘统一 repo、pnpm store、Electron、Playwright、工具 cache、TMPDIR、构建输出；hardlink，frozen lock、供应链策略及 normal install scripts 均保留。Node 24.24.0 / pnpm 12.10.1，NODE_OPTIONS=--max-old-space-size=4096，child-concurrency=1，network-concurrency=4；定向单测单 worker，Playwright 单 worker。每次启动内存≥6 GiB、盘≥6 GiB（首次锁定安装≥8 GiB），运行每3s监测，连续两次可用内存<2 GiB或实际盘<3 GiB/利用率>85%/inode>90%即停本任务进程组；单命令30分钟保护，保留首败。实际 cgroup v2 路径未挂载可读，不冒称无限，OOM/进程异常退出记录为失败。不可验证平台交由实际合格非发布 CI；需要额外资源时重新核预算而不是降验收。迁出本 Dot 或本批结束即恢复根默认20/12 GiB、40 GiB保护值。
+
+原 `pnpm install --frozen-lockfile` 全 27 workspace、政策核对 1695 entries、1477 packages，exit 0（150.08s；最低可用内存8.585 GiB、盘16.458 GiB）。短暂 npm tunnel 错误由官方下载重试恢复，无禁用供给链校验。实际完整资源记录留于本批专属运行原件，临时材料完结后清理。安装/验证适用当前主线及两个未合分支（lockfile、package manifests 完全一致）；旧 A01 性能基线的锁文件不同，须按原基线重装并使用同一驱动口径。
+
+首败修正 `5a8ae831066968d70c06845b26f47ea731f22d57`，基线 `3e0fc410d`，独立静态审查无阻断。完整 `pnpm lint` exit 0（15.02s），22 改动文件 format 检查 exit 0；正式单测 mail/draft-attachments 8、mail/accounts 22、desktop/workbench-lingui-filter 2、contracts/knowledge 17、ledger/backup-engine 3，合计52/52。双亲合入整合线 `81c5c1bfef5be5ee6581e85ce1654afe722f0ad8`，第一父原main，第二父首败修正；不代表 main 或 origin/main 已纳入。
+
+A12 继续原分支：ORCA 主线原修正 `cfcd785d1` 的精确 cherry-pick `4fad65b01`。S6/S7 tests-only `fceac77618f4aa43625c187bf94e929791773bca` 17 fail / 5 pass / 119未选；`51aa45b97` 修复后整份 task service.test 141/141 通过。S1/S5 tests-only `ab22a4bf4`：S5 6 fail / 19 pass；实现 `edda71ceb` 后 task-status-changes 25/25 pass。S1 remote-task-dispatch 原/新两版同默认5秒均超时，未证实行为，继续定位。CLI `便捷命令：tasks` 1通过 /17未选（测试体816ms），HTTP `依赖能力并发防环` 1通过 /70未选（615ms），仍用默认5秒，不用30秒诊断替代。独立复审要求明确 Dispatcher 中普通 Error cancellation reason，不从 I/O 文案判断。A12 总票仍未验收、未合入。W1/A01、A13 及后续门禁均未完成。各正式同名报告后续补齐。
+
 2026-12-24 09:54 UTC+8，Windows。**当前仅做云端交接，待用户恢复开发。** 收到 [README 中的提示词](README.md) 后，从 `NAMEWTA/huhu` 最新主线核对 [program.md](program.md)、[spec.md](spec.md) 和原票。两份计划、39 票及 A `32a9bf4d`、B2 `60eba7ee` 已确认，冲突按 A。历史回执里的工具、角色、盘符和槽位仅用于追溯。无需访问原电脑或私人会话。
 
 **最新范围**。先把全部开发分支合回 `main`，验收后推送并核对 CI。再按[收尾步骤](program.md#4-复盘与长期改进)复盘、提升知识、补齐正式证据并清理临时材料。把收尾改动和删除项提交，第二次推送 `main` 并核对远端和 CI。三份 Change 留在原目录待用户审核。不升版、不打标签、不发布 Release、不归档。

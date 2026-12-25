@@ -1,5 +1,6 @@
 import type { AutomationPlanSummarySchema, Occurrence, PlanHistoryPageSchema } from "@huhu/contracts";
-import { Button, DataTable, Dialog, SearchBox, Select, SlideDrawer, useRetainedValue } from "@huhu/ui";
+import { Button, Dialog, SearchBox, Select, SlideDrawer, useRetainedValue } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import { useCapability, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";

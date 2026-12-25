@@ -4,20 +4,19 @@ import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import {
   DialogPresence,
   IconButton,
-  MasterDetailPane,
   SlideDrawer,
   Badge,
   Button,
-  CalendarDateRangeField,
-  DataTable,
   Dialog,
   Field,
   SearchBox,
   TabStrip,
   stripTabId,
   useNarrowNavigation,
-  type DateRange,
 } from "@huhu/ui";
+import { CalendarDateRangeField, type DateRange } from "@huhu/ui/date-controls";
+import { MasterDetailPane } from "@huhu/ui/master-detail";
+import { DataTable } from "@huhu/ui/data-table";
 import { Folder, List, PanelLeft, Play } from "lucide-react";
 import {
   useWorkbenchTimeZone,
@@ -359,7 +358,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   }, [auth]);
   useEffect(() => {
     if (!active) return;
-    const source = takeAutomationSource(engine.vaultId, "ssh");
+    const source = takeAutomationSource(engine, "ssh");
     if (source?.source.object.kind === "ssh-monitor-panel") {
       setMonitorPanelId(source.source.object.id);
       setSettings("tools");
@@ -371,7 +370,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       setLastSetting("tools");
       setTool("forwarding");
     }
-  }, [active, desktop, engine.vaultId]);
+  }, [active, desktop, engine]);
   useEffect(() => {
     const statuses = connections.data?.filter(ownedStatus);
     if (!statuses?.length) return;

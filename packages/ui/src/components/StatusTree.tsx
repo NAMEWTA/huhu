@@ -1,3 +1,4 @@
+import "../styles/status-tree-entry.css";
 import { Circle, CircleCheck, CircleX, Info, LoaderCircle } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { controlMotion } from "./control-motion.js";

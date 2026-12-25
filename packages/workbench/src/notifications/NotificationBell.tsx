@@ -11,7 +11,7 @@ import { NotificationList, type WorkbenchNotice } from "./NotificationList.js";
 type LeavingNotice = { notice: WorkbenchNotice; index: number; before: string | undefined };
 export type OpenNotification = (
   notice: Pick<WorkbenchNotice, "id" | "module" | "occurrence">,
-  endpoint: Pick<EngineEndpoint, "vaultId" | "baseUrl">,
+  endpoint: EngineEndpoint,
 ) => void;
 
 /** 顶栏通知入口。只在用户主动查看时展开，不预览通知正文。 */

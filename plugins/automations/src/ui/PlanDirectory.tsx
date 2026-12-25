@@ -11,7 +11,6 @@ import {
   AnchoredPopover,
   Badge,
   Button,
-  DataTable,
   Dialog,
   Field,
   IconButton,
@@ -22,25 +21,29 @@ import {
   useRetainedValue,
   useWorkbenchFeedback,
 } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import {
-  AutomationPlanFields,
-  useAutomationPlanTargetName,
   useWorkbenchTimeZone,
   createPlanIntentId,
   readAutomationPlanLink,
   requestAutomationSource,
   requestOpenAgentSession,
+  captureOpenRequestSource,
   requestOpenTask,
   useCapability,
   useEngine,
   useModuleIcons,
   useSettingsPages,
   useQueryClient,
-  usePlanSubmission,
   writeAutomationPlanLink,
-  type AutomationPlanDetail,
   type ModuleProps,
 } from "@huhu/workbench";
+import {
+  AutomationPlanFields,
+  useAutomationPlanTargetName,
+  usePlanSubmission,
+  type AutomationPlanDetail,
+} from "@huhu/workbench/automation-plan-fields";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { AlertCircle, ArrowUpRight, Clock3, ListFilter, MoreHorizontal, Plus } from "lucide-react";
 import { z } from "zod";
@@ -240,8 +243,11 @@ export function PlanDirectory({
         planId: plan.planId,
       });
     if (plugin === "homecli" && object.kind === "homecli-observation" && !object.id.startsWith("[")) {
+      const current = captureOpenRequestSource(engine, "homecli");
+      if (!current()) return;
       try {
         const sessions = await engine.call<{ id: string; spaceId: string }[]>("homecli.sessions.list", {});
+        if (!current()) return;
         const session = sessions.find((s) => s.id === object.id);
         if (!session) {
           setSourceError("原会话已不可用。");
@@ -257,7 +263,7 @@ export function PlanDirectory({
     }
     remember();
     if (plugin === "tasks" && object.kind === "task") requestOpenTask(object.id);
-    else requestAutomationSource(engine.vaultId, plan);
+    else requestAutomationSource(engine, plan);
     if (plugin === "versioning") onNavigate?.("settings", "versioning");
     else if (plugin === "ledger") onNavigate?.("ledger", "recurring");
     else onNavigate?.(plugin === "kernel" ? "home" : plugin);

@@ -33,6 +33,7 @@ import type { resultDeliveryDescriptors } from "../engine/result-delivery.js";
 import { TaskRunMarkdownView } from "./compact.js";
 import { readableReason } from "./format.js";
 import { t } from "./i18n.js";
+import { taskRunLabel } from "./task-run-label.js";
 import { TaskMcpAuthorization } from "./TaskMcpAuthorization.js";
 import { NewTaskRoundDialog } from "./NewTaskRoundDialog.js";
 import { TASK_DISPATCH_LABEL } from "./TaskRows.js";
@@ -43,17 +44,6 @@ type Supplement = z.infer<typeof TaskSupplementView>;
 type GitHubDelivery = z.output<typeof resultDeliveryDescriptors.githubReadDelivery.output>;
 type MailDelivery = z.output<typeof resultDeliveryDescriptors.readMailDelivery.output>;
 
-const receiptState: Record<DispatchReceipt["state"], string> = {
-  pending: "等待调度",
-  claimed: "派遣排队",
-  sending: "正在确认发送",
-  running: "执行已开始",
-  unknown: "待核实",
-  cancelled: "已取消",
-  stale_input: "任务输入已更新",
-  expired: "派遣窗口已过",
-  blocked: "无法派遣",
-};
 const receiptReason: Record<NonNullable<DispatchReceipt["reason"]>, string> = {
   waiting_resource: "等待派遣名额或原会话可用。",
   waiting_schedule: "等最早派遣时间。",
@@ -84,12 +74,6 @@ const stopStates: Record<StopReceipt["status"], string> = {
   stale: "原轮的执行绑定已失效",
   unsupported: "原会话不支持停止本轮",
 };
-
-export function taskRunLabel(row: TaskDispatchView, run: TaskRunSummary | null | undefined) {
-  if (row.stop?.status === "stopped") return "本轮已停止";
-  if (run?.state === "unknown" && run.finishedAt) return "执行已结束，结果待核实";
-  return row.superseded ? "已失败" : ((run ? t.detail.runState[run.state] : undefined) ?? receiptState[row.state]);
-}
 
 export function TaskDispatchPanel({
   task,

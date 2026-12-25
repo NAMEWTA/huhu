@@ -13,7 +13,6 @@ import {
   CrossfadeSwitch,
   Dialog,
   EmptyState,
-  MasterDetailPane,
   PageLayout,
   SearchBox,
   Select,
@@ -21,6 +20,7 @@ import {
   useCrossfadePaneActive,
   useWorkbenchFeedback,
 } from "@huhu/ui";
+import { MasterDetailPane } from "@huhu/ui/master-detail";
 import { Button, ContentButton } from "@huhu/ui/controls";
 import {
   useHasCapability,
@@ -218,7 +218,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   const [sourceAccount, setSourceAccount] = useState<string>();
   const syncTrigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const source = takeAutomationSource(engine.vaultId, "mail")?.source.object;
+    const source = takeAutomationSource(engine, "mail")?.source.object;
     if (!source) return;
     if (source.kind === "mail-draft") {
       setDraftId(source.id);
@@ -233,7 +233,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
     setSourceAccount(source.id);
     setSettingsFromPlan(true);
     setSettingsOpen(true);
-  }, [engine.vaultId]);
+  }, [engine]);
   const [navigation, setNavigation] = useState<{ revision: number; location: LocatedMessage | null }>({
     revision: 0,
     location: null,

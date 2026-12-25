@@ -1,0 +1,19 @@
+# A14 · 单构建图双宿主投影（阶段证据，不签整票）
+
+2026-12-24 Dot Linux，用户已确认 A 原型与 39 票，但本票只完成宿主投影独立实际构建子切片。原 [A14 任务](../tasks/14-single-graph-dual-entry-and-lazy-chunks.md) 和 [总交接](../../2026-12-22-workbench-delivery-program/handoff.md) 门槛不变。
+
+- 首败 `257f36312fc1780d56ce0ecf49f19130fbe2239b` 使用真实 Hono route 和普通合成文件：旧首页返回不登记 index，未登记 desktop JS 和旧 index 均200。复验原清单隔离正确。正式宿主 12 文件 130/131，唯一旧 IPv6 实际 host bind 后fetch timeout；不将失败改 skip。
+- 真实 `pnpm build` 首次因 Vite/Rolldown 三个真实 NUL 虚拟运行时被 cwd 错标记为 desktop 来源而明确拒绝。仅允许精确三个生成 runtime ID；原独审再次指出缺失、库外、任意虚拟、嵌NUL、跨平台大小写边界，新增真实常规文件和负例首败6过1失 `missing.ts` 被认作来源，最终 canonical realpath+regular root内路径、unknown fail-closed、casefold只比较宿主前缀。独立静态复审 APPROVE。真实正式架构夹具7/7（实际 ASAR 和真实 tar 夹具、负向、共享所有权、无旧文件），`pnpm build` 原生生产投影、`pnpm --filter @huhu/web run build` 独立 Web exit0，全部CSS A/B/C=0。六直接包严格typecheck 150.05s exit0，首次入口索引类型错误已实修；完整 lint、2302文件format、knip exit0，真实 .d.mts sidecar 登记精确入口、未新增 ignore。产品 `6862db9c36ec3b47a1ed6536e101dce9b5e8191d` 提交后原 `pnpm build` 再实跑 21.124s exit0，build-info 完整同 SHA、0.0.23，树干净；原来双宿主投影实际逐SHA文件653/654，共651份/36.826MB合法共享，打包桌面投影仅2个专属文件+manifest。独立Web物理632文件、无任何 desktop/unknown来源；仍未实际制作三个安装器或Linux服务端最终archive。
+- 结构性 required 入口 JS gzip约1.412/1.415MB、CSS557/559KB，**超过 A14 目标600/120KB**，实际浏览器四条路径尚未验。这是 A14 host graph 子切片，后续 10插件+系统页懒分包与真实路径预算、E1冷启动/native CSP、A15 Mono/A16 CSS仍必须完成；不可将架构夹具算真机包验收。
+
+## 2026-12-24 17:37 追加：懒分包、安全接续及 Noto（不签整票）
+
+- tests-only `cc87e91dc5df522d844b4f1f8537e9c36d9ec6eb` 旧 Noto eager CSS assertion 首败、compiler不存在，53项其余绿。`52728ba605ac2bc8e727f44094c930a70e78261b` 将原未被 vitest workspace 发现的字体策略测试移动到实际 desktop/test；再次真实未实现红。实现 `529bfd6709ecca3328dff2cfc18eacd821c42628` 同锁 Fontsource 101 faces 根据独立原 CSS每个 Unicode 字符、顺序/URL/字体权重/风格/显示策略验证；实际 4 文件58/58。运行时先真实构造 descriptor 并全组成功才注册，不预载字形；缺 API/描述符/manifest/解码时加载原字体CSS；若CSS自身失败，保正常 Vault 打开及系统 sans-serif、仅固定无敏感告警。真实首构 Vite 在晚阶段去掉仅CSS动态模块的JS，投影严格 lstat ENOENT；新增真实 `noto-fallback.ts` 样式拥有模块并返回真实安装结果，不扩大图白名单/不吞缺资产，复验双宿主21.02s和standalone12s左右 exit0，CSS A/B/C=0。构建时真实字体编译检查完整，Fontsource两族仅WOFF2关闭inline，其余默认不变。
+- 实际构建存在最终格式/精确工具入口修订前的 working-source 投影：desktop771/Web771/standalone747，101 Noto外部真实字体均manifest可达，同源fallback 101 faces、raw95718非required。静态 required JS gzip desktop582753/Web582034/standalone573947，CSS raw253038/254483/254468（仍**不达120KB**，对应270结构性实际减110566；综合gzip约净减31KB不是仅延后同字节）。旧固定 E1 数据 Desktop rawCSS695099 / JS gzip2018131，Web556729 / 1362592；与新静态图方法不能直接宣布真实首屏提速。真机四路径网络/第一可用/真实glyph/字形fallback仍未跑。实际 Notes `host-fetch-BOU2jb3a.css` 325006 raw/43206 gzip 是非根静态但 Notes真实依赖的 vendor scope，不能从实际直达预算扣除或猜purge；需要合格原生/浏览器验证及受控上游可达性，无真证据不删vendor。
+- lint首次严格指向已不需要的 triple-slash 类型引用与两个startsWith等价规则，修后实际全绿；format定位先前 source-fence return 纯格式；knip报告运行时新原始fallback CSS Fontsource dependency未被发现，登记精确 `src/fonts/noto-fallback.css` 真入口（不忽略依赖），实际knip全绿。实际三直接包（UI/Desktop/Web）严格typecheck 93.065s exit0；Playwright正常任务发现一条，`--list`不是实际浏览器运行。精确提交后同产品构建和实际Linux服务端包待结束后更新。本地系统Node 24.24.0 路径缺原正式 LICENSE；实际从 nodejs.org 官方 v24.24.0 获取对应Linux x64 31MiB archive SHA-256 `e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17` 与官方manifest一致，仅隔离提取原bin/node及LICENSE、真实v24.24.0/linux/x64；原服务器非发行包留待同安全候选本机构建，不改系统/发布。继续真正私有 CSS owner（terminal/review/tree/graph/status）、同组件loader迁移等冻结候选，并保证真实Notes草稿/错误重试/样式恢复与所有视觉路径，不以静态预算替代验收。
+
+- 前序懒分包实际同270构建、319/319、严格same-provider policy源修复和86/86+15/15，见[总交接](../../2026-12-22-workbench-delivery-program/handoff.md)首节。
+
+## 2026-12-24 17:41 真实同产品服务包子片
+
+`bb32d50a1805203f33a8d0030ef4813bcecfe270` 与529产品树相同、实际干净构建及官方Node24.24 Linux x64/pnpm12.10.1，实际完整build24.017s/CSS A/B/C=0，原 package:linux 33.072s exit0，64MiB tar SHA256 `71626c47101434ddb5a42dfa5fedb77af2994dc1f5b5f4bd52226ad7b0f76ad2`，独立原checker完整747文件、真实打包后的node和CLI `--version` exit0输出0.0.23。严格非发布，不是A24最终、仍缺三安装器与真实服务端旅程、四路径冷启及CSS预算。[总交接](../../2026-12-22-workbench-delivery-program/handoff.md)。

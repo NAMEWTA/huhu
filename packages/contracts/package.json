@@ -8,6 +8,10 @@
     "./builtin-plugin-meta": "./src/builtin-plugin-meta.ts",
     "./git-history": "./src/git-history/read.ts",
     "./vault-time": "./src/vault-time.ts",
+    "./renderer-assets": {
+      "types": "./src/renderer-assets.ts",
+      "node": "./src/renderer-assets.ts"
+    },
     "./execution-receipt/engine": {
       "types": "./src/execution-receipt-engine.ts",
       "node": "./src/execution-receipt-engine.ts"

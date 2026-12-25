@@ -110,6 +110,18 @@ export type DialogState =
 /** 知识库（原型 NotesView）：左侧文件资源管理器 + 文档区 + 右侧详情抽屉。 */
 type NotesModuleProps = ModuleProps & { onCreateReady?(open: () => void): () => void };
 
+export function useDailyClock(daily: boolean) {
+  const paneActive = useCrossfadePaneActive();
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => {
+    if (!paneActive || !daily) return;
+    setClock(new Date());
+    const timer = window.setInterval(() => setClock(new Date()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [daily, paneActive]);
+  return clock;
+}
+
 export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesModuleProps) {
   const paneActive = useCrossfadePaneActive();
   const engine = useEngine();
@@ -199,9 +211,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const [searchRequest, setSearchRequest] = useState<{ vaultId: string; query: string; sequence: number }>();
   useEffect(() => {
     if (!active) return;
-    const source = takeAutomationSource(vaultId, "notes");
+    const source = takeAutomationSource(engine, "notes");
     if (source) setKnowledgeView(source.source.object.kind === "wiki" ? "wiki" : "memory");
-  }, [active, vaultId]);
+  }, [active, engine]);
   useEngineEvents((event) => {
     if (event.type === "knowledge.policyChanged") {
       setSearchRequest(undefined);
@@ -292,15 +304,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("outline");
   const [docText, setDocText] = useState("");
   const settings = useCapability<Settings>("settings.get", {});
-  const [calendarClock, setCalendarClock] = useState(() => new Date());
+  const calendarClock = useDailyClock(section === "daily");
   const [creatingDaily, setCreatingDaily] = useState(false);
   const dailyInFlight = useRef(false);
-  useEffect(() => {
-    if (section !== "daily") return;
-    setCalendarClock(new Date());
-    const timer = window.setInterval(() => setCalendarClock(new Date()), 30_000);
-    return () => window.clearInterval(timer);
-  }, [section]);
   const flushRef = useRef<(() => Promise<boolean>) | null>(null);
   const [editorPort, setEditorPort] = useState<RichEditorPort | null>(null);
   const newNote = useRef<{ path: string } | null>(null);

@@ -24,7 +24,9 @@ test("工作台只对 OK 源码和两个宿主宏入口执行 Lingui 转换", as
   if (!babel || typeof babel.transform !== "object") throw new Error("未加载 Babel 转换钩子");
   await babel.applyToEnvironment?.(environment);
   const { filter, handler } = babel.transform;
-  const { include } = filter?.id as { include: RegExp[] };
+  if (!filter?.id || typeof filter.id !== "object" || !("include" in filter.id))
+    throw new Error("未配置 Lingui 文件过滤");
+  const { include } = filter.id as { include: RegExp[] };
   const matches = (id: string) => include.some((pattern) => pattern.test(id));
   const transform = (id: string) => handler.call({ environment } as never, readFileSync(id, "utf8"), id);
   for (const path of macroFiles) {

@@ -171,7 +171,7 @@ export function CrossfadeSwitch({
           data-layer={layer}
           hidden={layer === "hidden"}
           inert={layer !== "active"}
-          aria-hidden={layer === "leaving" ? true : undefined}
+          aria-hidden={layer !== "active" || undefined}
           onFocusCapture={
             restoreFocus && parentActive && layer === "active"
               ? (event) => {

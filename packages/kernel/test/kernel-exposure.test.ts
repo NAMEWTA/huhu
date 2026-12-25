@@ -1,3 +1,4 @@
+import { fixtureEntry, writeWebFixture } from "./fixtures/web-assets.js";
 import { randomUUID } from "node:crypto";
 import {
   existsSync,
@@ -10,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import {
   CapabilityResultSchema,
   DashboardBoardSchema,
@@ -71,7 +73,7 @@ function data(result: CapabilityResult<unknown>) {
   return result.data;
 }
 
-async function setup(entry: Entry) {
+async function setup(entry: Entry, persistSearch = false, readOnly = false) {
   const workspace = mkdtempDisposableSync(path.join(tmpdir(), "huhu-kernel-exposure-"));
   cleanup.push(workspace.remove);
   const root = path.join(workspace.path, "Vault");
@@ -114,7 +116,18 @@ async function setup(entry: Entry) {
   }
   await plugins.enable("base");
   await plugins.enable("dependent");
-  const index = new VaultIndex(root);
+  const indexVault = readOnly ? await Vault.open(root, { readOnly: true }) : vault;
+  if (readOnly) {
+    cleanup.push(() => indexVault.close());
+    const seed = new VaultIndex(root, vault.files);
+    try {
+      await seed.build();
+    } finally {
+      await seed.close();
+    }
+  }
+  const index = new VaultIndex(root, persistSearch ? indexVault.files : undefined);
+  cleanup.push(() => index.close());
   await index.build();
   const notices = new NotificationStore(path.join(vault.stateDir, "notifications.ndjson"));
   const mark = notices.create({ title: "专注完成", module: "home" });
@@ -140,6 +153,7 @@ async function setup(entry: Entry) {
     events: log,
     fileProblems: () => [{ path: secretMarker, kind: "note", code: "BAD", message: secretMarker }],
     watcherMode: () => "native",
+    watcherCatchupPending: () => false,
     extra: probe,
   });
   registerSystemCapabilities(registry, plugins, preferences, exposure, () => vault.files.assertWritable(), {
@@ -151,12 +165,13 @@ async function setup(entry: Entry) {
     },
   });
   registerHomeCapabilities(registry, home, vault, [], () => undefined);
-  registerVaultCapabilities(registry, vault, index);
+  registerVaultCapabilities(registry, indexVault, index);
   registerPackageCapabilities(registry, vault);
   registerNotificationAndSettings(registry, notices, path.join(vault.stateDir, "settings.json"));
   const ledgerFile = path.join(vault.runtimeDir, "intents.ndjson");
   const dispatcher = () =>
     new Dispatcher({
+      readOnly,
       registry,
       audit,
       idempotency: new IdempotencyStore(),
@@ -169,7 +184,7 @@ async function setup(entry: Entry) {
   const dispatch = dispatcher();
   const assets = path.join(workspace.path, "assets");
   mkdirSync(assets);
-  writeFileSync(path.join(assets, "index.html"), "test fixture");
+  writeWebFixture(assets, fixtureEntry("test fixture"));
   const host = new PublicHostConfigService(vault, {
     assetRoot: assets,
     handler: (_request, response) => response.end(),
@@ -312,6 +327,90 @@ async function setup(entry: Entry) {
     restart: async () => httpCall(await serve(dispatcher()), externalToken),
   };
 }
+
+test("只读调度拒绝清除，内存与持久语料均不动", async () => {
+  const { root, index, desktop } = await setup("http", true, true);
+  expect(data(await desktop("vault.info"))).toMatchObject({ readOnly: true });
+  const token = index.searchGeneration;
+  const before = index.query("kernel");
+  expect(before.hits).toHaveLength(1);
+  const db = new DatabaseSync(path.join(root, ".huhu/cache/search.sqlite"), { readOnly: true });
+  try {
+    const rows = () => db.prepare("SELECT * FROM corpus ORDER BY path").all();
+    const old = rows();
+    expect(old.length).toBeGreaterThan(0);
+    expect(await desktop("vault.clearIndex")).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
+    expect(index.searchGeneration).toBe(token);
+    expect(index.query("kernel")).toStrictEqual(before);
+    expect(rows()).toStrictEqual(old);
+  } finally {
+    db.close();
+  }
+});
+
+test("磁盘锁忙时清理明确失败，两个调用方看到同一代次直到重试成功", async () => {
+  const fixture = await setup("http", true);
+  const { root, desktop, index } = fixture;
+  const generation = await indexInput(fixture);
+  await fixture.select("vault.search", true);
+  await fixture.select("vault.clearIndex", true);
+  const query = () => fixture.read("vault.search", { query: "kernel" });
+  const before = await query();
+  expect(before).toMatchObject({ hits: [{ path: asset }] });
+  const seen = index.searchGeneration;
+  const counts = index.counts();
+  const dbFile = path.join(root, ".huhu/cache/search.sqlite");
+  const holder = new DatabaseSync(dbFile);
+  const probe = new DatabaseSync(dbFile, { readOnly: true });
+  const rows = () => probe.prepare("SELECT path FROM corpus ORDER BY path").all();
+  const original = rows();
+  expect(original.length).toBeGreaterThan(0);
+  try {
+    holder.exec("BEGIN IMMEDIATE");
+    const result = await desktop("vault.clearIndex");
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: "WRITE_PARTIAL",
+        retryable: true,
+        message: expect.stringContaining("重试"),
+        details: { reason: "SEARCH_CACHE_CLEAR_FAILED" },
+      },
+    });
+    expect(JSON.stringify(result)).not.toMatch(/search\.sqlite|SQLITE|database is locked/);
+    expect(index.searchGeneration).toBe(seen);
+    expect(index.searchIncomplete).toBe(false);
+    expect(await query()).toStrictEqual(before);
+    expect(await indexInput(fixture)).toEqual(generation);
+    expect(rows()).toEqual(original);
+    holder.exec("ROLLBACK");
+    expect(index.refreshPaths([asset])).toEqual(new Set());
+    expect(data(await desktop("health.run"))).toMatchObject({
+      checks: expect.arrayContaining([
+        expect.objectContaining({ id: "index", status: "warning", detail: expect.stringContaining("重试") }),
+      ]),
+    });
+    expect(data(await desktop("vault.clearIndex"))).toEqual({ cleared: true });
+    expect(index.searchGeneration).not.toBe(seen);
+    expect(index.counts()).toEqual(counts);
+    expect(rows()).toEqual([]);
+    expect(await query()).toMatchObject({ hits: [] });
+    expect(data(await desktop("health.run"))).toMatchObject({
+      checks: expect.arrayContaining([expect.objectContaining({ id: "index", status: "ok" })]),
+    });
+    const updated = await indexInput(fixture);
+    expect(updated).not.toEqual(generation);
+    expect(await fixture.external("vault.clearIndex", generation, randomUUID())).toMatchObject({
+      ok: false,
+      error: { code: "VERSION_CONFLICT" },
+    });
+    expect(await fixture.via("vault.reindex", updated, randomUUID())).toMatchObject({ completed: true });
+    expect(await query()).toStrictEqual(before);
+  } finally {
+    holder.close();
+    probe.close();
+  }
+});
 
 type Fixture = Awaited<ReturnType<typeof setup>>;
 type GetInput = (fixture: Fixture) => object | Promise<object>;
@@ -554,6 +653,68 @@ describe.each(["http", "mcp"] as const)("Kernel 外部能力 %s", (entry) => {
       expect(await external(name)).toMatchObject(notExposed);
     }
   });
+});
+
+test("目录预览后同一 schema 元数据变化、落盘前再变及替换能力均拒绝旧授权版本", async () => {
+  const { desktop, registry } = await setup("http");
+  const capability = "kernel.catalogFixture";
+  const changes = [{ capability, exposed: true }];
+  const register = (input: z.ZodType) =>
+    registry.register({
+      name: capability,
+      plugin: "kernel",
+      scope: "read",
+      input,
+      output: z.string(),
+      exposable: true,
+      defaultExposed: false,
+      handler: () => "ok",
+    });
+  const schema = z.object({ title: z.string() });
+  let dispose = register(schema);
+  const preview = async () =>
+    z
+      .object({
+        revision: z.number(),
+        catalogRevision: z.string(),
+        targets: z.array(z.object({ selected: z.boolean().nullable() })),
+      })
+      .parse(data(await desktop("gateway.policy.preview", { changes })));
+  const update = ({ revision, catalogRevision }: Awaited<ReturnType<typeof preview>>) =>
+    desktop("gateway.policy.update", { changes, expectedRevision: revision, catalogRevision });
+  const conflict = { ok: false, error: { code: "VERSION_CONFLICT" } };
+  try {
+    await desktop("capabilities.list", { includeInactive: true });
+    const first = await preview();
+    z.globalRegistry.add(schema, { description: "变更一" });
+    expect(await update(first)).toMatchObject(conflict);
+    const next = await preview();
+    const original = ExposureStore.prototype.setMany;
+    const hook = vi.spyOn(ExposureStore.prototype, "setMany").mockImplementationOnce(function (
+      this: ExposureStore,
+      ...args
+    ) {
+      z.globalRegistry.add(schema, { description: "变更二" });
+      return original.apply(this, args);
+    });
+    try {
+      expect(await update(next)).toMatchObject(conflict);
+      expect(hook).toHaveBeenCalledOnce();
+    } finally {
+      hook.mockRestore();
+    }
+    const changed = await preview();
+    dispose();
+    dispose = register(z.object({ replacement: z.number() }));
+    expect(await update(changed)).toMatchObject(conflict);
+    const fresh = await preview();
+    expect(fresh.revision).toBe(first.revision);
+    expect(await update(fresh)).toMatchObject({ ok: true, data: { changed: true } });
+    expect((await preview()).targets).toEqual([{ selected: true }]);
+  } finally {
+    z.globalRegistry.remove(schema);
+    dispose();
+  }
 });
 
 test.each(["ssh-first", "knowledge-first"] as const)("工具资源组预览和更新共用全策略 CAS (%s)", async (order) => {
@@ -1043,4 +1204,49 @@ test("包导出不接受 Engine 路径，恢复要求摘要，目标隔离且同
     readFileSync(path.join(fixture.root, asset), "utf8"),
   );
   expect(existsSync(path.join(result.targetDir, ".huhu", "private.json"))).toBe(false);
+});
+
+test.each(["rebuild", "refresh"])("S8 %s 持久失败持续告警至原范围追平", async (mode) => {
+  const { root, index, desktop } = await setup("http", true);
+  const file = path.join(root, ".huhu/cache/search.sqlite");
+  const holder = new DatabaseSync(file);
+  const probe = new DatabaseSync(file, { readOnly: true });
+  const terms = () => probe.prepare("SELECT terms FROM corpus WHERE path=?").get(asset)?.terms;
+  const health = async (status: string) => {
+    const report = data(await desktop("health.run"));
+    expect(report).toMatchObject({
+      checks: expect.arrayContaining([
+        expect.objectContaining({
+          id: "index",
+          status,
+          ...(status === "warning" && { detail: expect.stringContaining("重建") }),
+        }),
+      ]),
+    });
+    expect(JSON.stringify(report)).not.toMatch(/search\.sqlite|SQLITE_BUSY|database is locked/);
+  };
+  try {
+    expect(terms()).toContain("kernel");
+    holder.exec("BEGIN IMMEDIATE");
+    writeFileSync(path.join(root, asset), "# replacement\n");
+    if (mode === "rebuild") expect(await index.reindex()).toBe(true);
+    else expect(index.refreshPaths([asset])).toEqual(new Set([asset]));
+    expect(index.searchCacheFailure).toBeDefined();
+    expect(index.searchCleanupPending).toBe(false);
+    expect(terms()).toContain("kernel");
+    await health("warning");
+    holder.exec("ROLLBACK");
+    writeFileSync(path.join(root, "other.md"), "# other\n");
+    expect(index.refreshPaths(["other.md"])).toEqual(new Set());
+    expect(terms()).toContain("kernel");
+    await health("warning");
+    if (mode === "rebuild") expect(await index.reindex()).toBe(true);
+    else expect(index.refreshPaths([asset])).toEqual(new Set());
+    expect(terms()).toContain("replacement");
+    expect(index.searchCacheFailure).toBeUndefined();
+    await health("ok");
+  } finally {
+    holder.close();
+    probe.close();
+  }
 });

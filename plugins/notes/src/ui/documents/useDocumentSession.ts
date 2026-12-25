@@ -1,11 +1,13 @@
 import {
   browserSessionLifetime,
+  type RecordDraft,
   queryKey,
   registerDirtyDoc,
   registerFlusher,
   useEngine,
   useQueryClient,
 } from "@huhu/workbench";
+import { releaseDocumentProviders } from "@huhu/editor/document-provider-lifetime";
 import { browserNoteDraft } from "./browser-note-draft.js";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { archiveNoteRoute } from "../archives/route.js";
@@ -51,7 +53,8 @@ export function DocumentSessionConnection() {
     );
     return () => {
       disconnect();
-      void import("@huhu/editor/rich").then(({ releaseDocumentProviders }) => {
+      // Preserve the deferred rebind check without importing an unmounted editor.
+      queueMicrotask(() => {
         if (!documentSessions.isBound(vaultId, connectionGeneration))
           releaseDocumentProviders(documentProviderScope(engine));
       });
@@ -117,8 +120,14 @@ export function useDocumentSession(
             drain: () => s.drainEditors(),
             isDirty: () => s.getSnapshot().hasUnsaved,
             save: () => s.flush({ untilClean: true }),
+            revision: () => s.getSnapshot().dirtyRevision,
+            holdAutosave: () => s.holdAutosave(),
+            saveRevision: (permit) => s.saveRevision(permit),
             keepDraft: () => s.keepDraft(),
-            ...(browserDraft && { checkpoint: () => s.checkpointForBrowser(), subscribe: s.subscribe }),
+            ...(browserDraft && {
+              checkpoint: (record?: RecordDraft) => s.checkpointForBrowser(record),
+              subscribe: s.subscribe,
+            }),
           });
           return () => (offFlush(), offDirty());
         },
