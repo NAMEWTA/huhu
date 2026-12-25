@@ -96,9 +96,10 @@ function executableSha256(file) {
   }
 }
 
-/** @param {string} file */
+/** @param {string | undefined} file */
 function main(file) {
   process.umask(0o077);
+  if (file === undefined) throw new TypeError("Missing Pi launch file");
   /** @type {import("./pi-dispatch-types.cjs").PiLaunch} */
   const config = JSON.parse(readFileSync(file, "utf8"));
   const { plan } = config;
@@ -111,13 +112,17 @@ function main(file) {
   /** @type {import("./pi-dispatch-types.cjs").PiRun | undefined} */
   let run;
   /** @type {string | undefined} */
-  let generation, threadId;
+  let generation;
+  /** @type {string | undefined} */
+  let threadId;
   /** @type {import("node:net").Server | undefined} */
   let server;
   /** @type {import("node:child_process").ChildProcessByStdio<import("node:stream").Writable, import("node:stream").Readable, null> | undefined} */
   let app;
   /** @type {NodeJS.Timeout | undefined} */
-  let startup, watchdog;
+  let startup;
+  /** @type {NodeJS.Timeout | undefined} */
+  let watchdog;
   let closing = false,
     bridge = false,
     listening = false;
