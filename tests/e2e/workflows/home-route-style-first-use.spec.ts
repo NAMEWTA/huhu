@@ -14,11 +14,13 @@ import { electronEnvironment, rmTree, root, stopVaultCore, testEnv } from "../he
 import { createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { observeRendererNetwork, type RendererNetwork } from "../helpers/renderer-network-ledger.js";
 import { entryReceipt, installAssetTiming } from "../helpers/renderer-entry-receipt.js";
+import { call } from "../knowledge/session-slow-bridge.js";
 import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
-async function visibleHome(page: Page) {
+const taskTitle = "首屏组件归属任务";
+async function visibleHome(page: Page, seeded = false) {
   const home = page.getByTestId("home-dashboard");
   await expect(home).toBeVisible({ timeout: 30_000 });
   await expect(home).toHaveCSS("container-type", "inline-size");
@@ -28,6 +30,18 @@ async function visibleHome(page: Page) {
   await expect(timer).toBeVisible();
   await expect(timer).toHaveCSS("font-variant-numeric", "tabular-nums");
   await expect(timer).toHaveCSS("text-align", "center");
+  const tasks = home.getByTestId("card-tasks");
+  const recent = home.getByTestId("card-recent");
+  await expect(tasks).toBeVisible();
+  await expect(recent).toBeVisible();
+  if (seeded) {
+    const taskRow = tasks.locator(".tasks-home-widget-row").filter({ hasText: taskTitle });
+    const noteRow = recent.locator(".notes-home-widget-note").filter({ hasText: "首屏样式探针" });
+    await expect(taskRow).toBeVisible();
+    await expect(taskRow.locator(".tasks-home-widget-task > strong")).toHaveCSS("text-overflow", "ellipsis");
+    await expect(noteRow).toBeVisible();
+    await expect(noteRow).toHaveCSS("user-select", "text");
+  }
 }
 
 test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与字体", async () => {
@@ -75,13 +89,14 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
     }, vault);
     await page.getByTestId("vault-open").click();
     await visibleHome(page);
+    await call(page, "tasks.create", { title: taskTitle, type: "human" });
     await app!.close();
     app = undefined;
     const note = "首屏样式探针.md";
     await writeFile(path.join(vault, note), "首屏编辑器正文\n");
     page = await launch(); // Same private profile; no HUHU_VAULT override or synthetic startup state.
     await expect(page.getByTestId("vault-name")).toContainText("fixture-vault");
-    await visibleHome(page);
+    await visibleHome(page, true);
     await measure(async () => {
       const restored = await entryReceipt(page, "desktop", "restored-home", info, desktopNetwork);
       expect(restored.assets.some((a) => a.dashboard)).toBe(true);
@@ -123,7 +138,7 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
       ).toBe(true);
     });
     await direct.getByTestId("rail-module-home").click();
-    await visibleHome(direct);
+    await visibleHome(direct, true);
     await measure(async () => {
       const switched = await entryReceipt(direct, "web", "notes-to-home", info, directNetwork);
       expect(switched.assets.some((a) => a.dashboard)).toBe(true);

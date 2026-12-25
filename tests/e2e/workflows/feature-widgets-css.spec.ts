@@ -34,6 +34,7 @@ test("A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真
       ".hu-dashboard",
       ...systemStyles.flatMap(({ marker, extra }) => [marker, ...extra]),
       ...homeMarkers,
+      ...dashboardPluginStyles.flatMap(({ widgetMarker, pageMarker }) => [widgetMarker, pageMarker]),
     ],
     [".hu-date-box:has(:focus-visible)", ".hu-date-popup[role=dialog]", ".hu-view-content", ".hu-select"],
     info,
@@ -90,6 +91,20 @@ async function verifyCssOwners(markers: string[], shared: string[], info: TestIn
   return ownership;
 }
 
+const dashboardPluginStyles = [
+  {
+    plugin: "notes",
+    widgetMarker: ".notes-home-widget-list",
+    pageMarker: ".notes-create-form",
+    pageSource: "NotesModule",
+  },
+  {
+    plugin: "tasks",
+    widgetMarker: ".tasks-home-widget-row",
+    pageMarker: ".hu-tw-detail-section",
+    pageSource: "TasksModule",
+  },
+] as const;
 const homeMarkers = [".shell-timer-display", ".shell-habit-row", ".shell-activity-marker"] as const;
 const systemStyles = [
   {
@@ -225,6 +240,33 @@ async function verifyCalendarGraphBoundary(ownership: CssOwnership, info: TestIn
         expect(normalAssets.has(style), host + " ordinary Notes acquired " + marker).toBe(false);
         for (const edge of homeEdges)
           expect(staticClosure(edge, true).has(style), host + " Home must reveal " + marker).toBe(true);
+      }
+      const dynamicTargets = [...new Set(Object.values(graph).flatMap((chunk) => chunk.dynamicImports))];
+      for (const { plugin, widgetMarker, pageMarker, pageSource } of dashboardPluginStyles) {
+        const prefix = "plugins/" + plugin + "/src/ui/";
+        const widget = owner(prefix + "HomeWidget.tsx");
+        const page = owner(prefix + pageSource + ".tsx");
+        const widgetCss = cssFile(widgetMarker),
+          pageCss = cssFile(pageMarker);
+        expect(widgetCss, host + " full module CSS is not a Home widget dependency").not.toBe(pageCss);
+        const widgets = dynamicTargets.filter(
+          (edge) => staticClosure(edge).has(widget) && !staticClosure(edge).has(page),
+        );
+        const pages = dynamicTargets.filter(
+          (edge) => staticClosure(edge).has(page) && !staticClosure(edge).has(widget),
+        );
+        expect(widgets.length, host + ":" + plugin + " widget entries").toBeGreaterThan(0);
+        expect(pages.length, host + ":" + plugin + " module entries").toBeGreaterThan(0);
+        for (const edge of widgets) {
+          const files = staticClosure(edge, true);
+          expect(files.has(widgetCss)).toBe(true);
+          expect(files.has(pageCss)).toBe(false);
+        }
+        for (const edge of pages) {
+          const files = staticClosure(edge, true);
+          expect(files.has(pageCss)).toBe(true);
+          expect(files.has(widgetCss)).toBe(false);
+        }
       }
       const formMarkers = [
         ".hu-date-control",
