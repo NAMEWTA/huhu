@@ -1259,7 +1259,7 @@ export class VaultIndex {
     return this.rootUnavailable ? [] : (this.notes.get(rel)?.tags ?? []);
   }
 
-  counts(allow?: (path: string) => boolean): Record<string, number> {
+  counts(allow?: (path: string) => boolean): { files: number; notes: number } {
     if (this.rootUnavailable) return { files: 0, notes: 0 };
     let files = 0;
     for (const e of this.tree.values()) if (e.type === "file" && (!allow || allow(e.path))) files++;
