@@ -11,7 +11,11 @@ import {
   checkExitParticipants as canExit,
   localExitRequest as exitRequest,
 } from "../../../packages/workbench/src/state/exit-participants.js";
-import { requestOpenTask } from "../../../packages/workbench/src/state/open-request.js";
+import {
+  bindOpenRequestSource,
+  discardPendingOpenRequests,
+  requestOpenTask,
+} from "../../../packages/workbench/src/state/open-request.js";
 import { filterStorageKey } from "../src/ui/device-prefs.js";
 import type { TaskGraphViewProps } from "../src/ui/TaskGraphView.js";
 import { deferred, makeTask } from "./ui-task-fixture.js";
@@ -2689,6 +2693,73 @@ test("切换任务先处理原正文，失败保留草稿，重试保存后才�
   });
   expect(get("task-detail").dataset["detailTaskId"]).toBe("T1");
   expect(fixture.engine.call.mock.calls[1]?.[1].patch).toEqual({ body: "未保存正文" });
+});
+
+test("two external task opens settling in reverse order keep the newer accepted target", async () => {
+  const { registerTaskDetailSession } = await import("../src/ui/detail-draft.js");
+  const first = makeTask("late-open-first");
+  const second = makeTask("late-open-second");
+  fixture.tasks = [first, second];
+  render();
+  const earlierLeave = deferred<boolean>();
+  const laterLeave = deferred<boolean>();
+  const leave = vi.fn<ExitParticipant>()
+    .mockReturnValueOnce(earlierLeave.promise)
+    .mockReturnValueOnce(laterLeave.promise);
+  const release = registerTaskDetailSession(fixture.engine, {
+    taskId: "synthetic-pending-editor",
+    leave,
+    flush: async () => false,
+    freeze: () => null,
+  });
+  try {
+    act(() => {
+      requestOpenTask(first.id);
+      requestOpenTask(second.id);
+    });
+    expect(leave).toHaveBeenCalledTimes(2);
+    await act(async () => laterLeave.resolve(true));
+    expect(get("task-detail").dataset["detailTaskId"]).toBe(second.id);
+    await act(async () => earlierLeave.resolve(true));
+    expect(get("task-detail").dataset["detailTaskId"]).toBe(second.id);
+  } finally {
+    release();
+  }
+});
+
+test("a pending task open cannot cross source invalidation even when the same grant returns", async () => {
+  const { registerTaskDetailSession } = await import("../src/ui/detail-draft.js");
+  const target = makeTask("revoked-open");
+  const fresh = makeTask("fresh-open");
+  fixture.tasks = [target, fresh];
+  let allowed = true;
+  const unbind = bindOpenRequestSource(fixture.engine, (destination) => destination !== "tasks" || allowed);
+  const gate = deferred<boolean>();
+  try {
+    render();
+    const leave = vi.fn<ExitParticipant>().mockReturnValueOnce(gate.promise).mockReturnValue(true);
+    const release = registerTaskDetailSession(fixture.engine, {
+      taskId: "synthetic-pending-editor",
+      leave,
+      flush: async () => false,
+      freeze: () => null,
+    });
+    try {
+      act(() => requestOpenTask(target.id));
+      expect(leave).toHaveBeenCalledTimes(1);
+      allowed = false;
+      discardPendingOpenRequests(fixture.engine, "tasks");
+      allowed = true;
+      await act(async () => gate.resolve(true));
+      expect(get("task-detail")).toBeNull();
+      act(() => requestOpenTask(fresh.id));
+      expect(get("task-detail").dataset["detailTaskId"]).toBe(fresh.id);
+    } finally {
+      release();
+    }
+  } finally {
+    unbind();
+  }
 });
 
 test("已离开的任务才收到版本冲突时不再读旧任务，也不污染新打开的详情", async () => {
