@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { load, detail, measure, hash, requireThat, now, distribution, skip, cleanup, timeout } from './observations.mjs';
 import { burstFile, batchTerm } from './external.mjs';
+import { webFingerprint } from './web-build-fingerprint.mjs';
 
 const pad = i => String(i).padStart(5,'0');
 const longName = '000-E2-long.md';
@@ -26,15 +27,6 @@ const notes = Array.from({length:10000},(_,i)=>note(i));
 const taskVersions=new Map();
 const byId = new Map(tasks.map(t=>[t.id,t]));
 const byPath = new Map(notes.map(n=>[n.path,n]));
-function webFingerprint(base) {
-  // Include lazy editor chunks. The hosting checkout's SHA alone cannot identify an old dist directory.
-  const files=fs.readdirSync(base,{recursive:true,withFileTypes:true}).filter(f=>f.isFile() && /\.(?:html|js|css)$/.test(f.name))
-    .map(f=>path.relative(base,path.join(f.parentPath,f.name)).replaceAll('\\','/')).sort();
-  const manifest=files.map(name=>[name,hash(fs.readFileSync(path.join(base,name)))]);
-  requireThat(files.some(n=>n.endsWith('.js')) && files.some(n=>n.endsWith('.css')),'incomplete-web-build');
-  return {entry:hash(fs.readFileSync(path.join(base,'index.html'))),sourceAssetCount:files.length,
-    sourceAssetHash:hash(JSON.stringify(manifest))};
-}
 function seedEvidence(dir) {
   const members=[...notes,...tasks].map(t=>t.path).sort();
   const manifest=members.map(rel=>{
@@ -246,10 +238,10 @@ export async function enginePhase(phase,scratch,browser) {
   fs.mkdirSync(keys);
   const webAssetsDir=path.resolve('apps/web/dist');
   let fingerprint;
+  const requiresProjection=fs.existsSync(path.resolve('packages/contracts/src/renderer-assets.ts'));
   if (phase==='editor') {
-    const index=path.join(webAssetsDir,'index.html');
-    requireThat(fs.existsSync(index),'missing-web-build');
-    fingerprint=webFingerprint(webAssetsDir);
+    requireThat(fs.existsSync(webAssetsDir),'missing-web-build');
+    fingerprint=webFingerprint(webAssetsDir,requiresProjection);
     detail('webBuild',fingerprint);
   }
   await measure('setup.seed',{notes:10000,tasks:2000,longBytes:50000},()=>seed(dir,vault),()=>{
@@ -279,8 +271,8 @@ export async function enginePhase(phase,scratch,browser) {
       await (await import('./restricted.mjs')).restricted(engine,scratch,notes,tasks,checkNote,taskOK);
     if (phase==='watch') await watch(engine,dir);
     if (phase==='editor') {
-      await (await import('./editor.mjs')).editor(api,browser,notes[9999],tail,dir,engine.vault.id,engine.dispatcher);
-      requireThat(webFingerprint(webAssetsDir).sourceAssetHash===fingerprint.sourceAssetHash,'web-build-changed');
+      await (await import('./editor.mjs')).editor(api,browser,notes[9999],tail,dir,engine.vault.id,engine.dispatcher,fingerprint.entry);
+      requireThat(JSON.stringify(webFingerprint(webAssetsDir,requiresProjection))===JSON.stringify(fingerprint),'web-build-changed');
     }
   } finally {
     if (engine) await cleanup('engine',()=>engine.shutdown());
