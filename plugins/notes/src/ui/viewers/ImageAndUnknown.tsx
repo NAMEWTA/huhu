@@ -1,7 +1,6 @@
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Button, Dialog, FileIcon, useMotionPolicy } from "@huhu/ui";
 import {
-  CollapsibleHeader,
   announceImageArrival,
   awaitImageArrival,
   imageArrivalKey,
@@ -10,11 +9,11 @@ import {
   skipSharedImageTransition,
 } from "@huhu/ui/image-transition";
 import { splitDocument } from "@huhu/vault/markdown";
-import { useWorkbenchTimeZone, host, useCapability, useEngine } from "@huhu/workbench";
+import { useWorkbenchTimeZone, useCapability, useEngine } from "@huhu/workbench";
 import { FolderOpen, Image as ImageIcon } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IMAGE_MIME, humanSize, limitLabel, type UnknownReason } from "./dispatch.js";
-import { FileOpenExternal, FileRevealVault, FileToolbar } from "./FileChrome.js";
+import { FileInspector, FileRevealVault, ViewerPrimaryFileAction } from "./FileChrome.js";
 import { ImageCatalog } from "./ImageCatalog.js";
 import { recallImage, rememberImage } from "./image-handoff.js";
 import { v } from "./strings.js";
@@ -26,11 +25,12 @@ type ImageRead = { key: string; src: string } | { key: string; error: string };
  * 图以 data: 地址交给 <img>，没有 object URL，也就没有需要释放的句柄。
  * 入口里刚读过的同一文件（路径、大小、修改时间都相同）可以先作为头图，让共享过渡有目标；读取结果仍以这次读取为准。
  */
-function useImageSource(path: string, ext: string, size: number, mtimeMs: number) {
+function useImageSource(path: string, ext: string, size: number, mtimeMs: number, enabled: boolean, attempt: number) {
   const engine = useEngine();
-  const key = `${engine.vaultId}\u0000${path}`;
+  const key = `${engine.vaultId}\u0000${path}\u0000${size}\u0000${mtimeMs}\u0000${attempt}`;
   const [state, setState] = useState<ImageRead | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     engine
       .call<{ base64: string }>("vault.readBinary", { path })
@@ -44,24 +44,49 @@ function useImageSource(path: string, ext: string, size: number, mtimeMs: number
     return () => {
       alive = false;
     };
-  }, [engine, path, ext, key, size, mtimeMs]);
+  }, [engine, path, ext, key, size, mtimeMs, enabled]);
   const current = state?.key === key ? state : null;
-  const src = current ? ("src" in current ? current.src : undefined) : recallImage(engine.vaultId, path, size, mtimeMs);
-  return { src, error: current && "error" in current ? current.error : undefined, vaultId: engine.vaultId };
+  const src = current
+    ? "src" in current
+      ? current.src
+      : undefined
+    : attempt === 0
+      ? recallImage(engine.vaultId, path, size, mtimeMs)
+      : undefined;
+  return { src, error: current && "error" in current ? current.error : undefined };
 }
 
 const parentOf = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
 
-/**
- * 图片（含 SVG：作为 <img> 显示，里面的脚本不会执行）。
- * 详情用折叠头图；返回到「同目录图片」目录，入口里的那张缩略图与头图之间是同一张图的共享过渡。
- */
+/** A navigation intent is scoped to the actual locally selected Vault and file, not to a metadata refresh. */
+export interface ImageOpenIntent {
+  vaultId: string;
+  path: string;
+  serial: number;
+  origin: HTMLElement | null;
+  consume?: () => boolean;
+}
+
+const NARROW_IMAGE_QUERY = "(max-width: 680px)";
+function availableOrigin(el: HTMLElement | null | undefined): el is HTMLElement {
+  if (!el?.isConnected || el === el.ownerDocument.body || el === el.ownerDocument.documentElement) return false;
+  let node: Element | null = el;
+  while (node) {
+    if (node.matches("[hidden], [inert], [aria-hidden='true'], :disabled")) return false;
+    const root = node.getRootNode();
+    node = node.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+  }
+  return true;
+}
+
+/** Direct native image viewer. The directory remains the ordinary return route; zoom is never a second modal. */
 export function ImageView({
   path,
   ext,
   size,
   mtimeMs,
   onOpenFile,
+  openIntent,
   active = true,
 }: {
   path: string;
@@ -69,67 +94,97 @@ export function ImageView({
   size: number;
   mtimeMs: number;
   onOpenFile?: (path: string) => void;
+  openIntent?: ImageOpenIntent | null | undefined;
   active?: boolean;
 }) {
   const { reduced } = useMotionPolicy();
   const name = path.split("/").at(-1) ?? path;
-  const heading = name.replace(/\.[^.]+$/, "") || name;
   const dir = parentOf(path);
-  const { src, error, vaultId } = useImageSource(path, ext, size, mtimeMs);
-  const [mode, setMode] = useState<"detail" | "catalog">("detail");
+  const [mode, setMode] = useState<"idle" | "detail" | "catalog">(openIntent === undefined ? "detail" : "idle");
+  const [attempt, setAttempt] = useState(0);
   const [catalogMounted, setCatalogMounted] = useState(false);
   const [focusTile, setFocusTile] = useState<string | undefined>();
   const [original, setOriginal] = useState(false);
-  const [dimensions, setDimensions] = useState<{ src: string; width: number; height: number }>();
-  // 浏览器无法解码这张图（文件损坏或格式不受支持）：记下是哪张路径的哪份数据，换图或重新读到不同数据后自然失效。
-  const [broken, setBroken] = useState<{ path: string; src: string } | null>(null);
-  const decodeFailed = Boolean(src) && broken?.path === path && broken.src === src;
-  const detail = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(
+    () => typeof matchMedia !== "undefined" && matchMedia(NARROW_IMAGE_QUERY).matches,
+  );
+  const [infoExpanded, setInfoExpanded] = useState(!compact);
+  const engine = useEngine();
+  const vaultId = engine.vaultId;
+  const { src, error } = useImageSource(path, ext, size, mtimeMs, active && mode === "detail", attempt);
+  const identity = `${vaultId}\u0000${path}\u0000${size}\u0000${mtimeMs}`;
+  const [dimensions, setDimensions] = useState<{ key: string; src: string; width: number; height: number }>();
+  const [broken, setBroken] = useState<{ key: string; src: string } | null>(null);
+  const decodeFailed = Boolean(src) && broken?.key === identity && broken.src === src;
+  const surface = useRef<HTMLDivElement>(null);
   const catalog = useRef<HTMLDivElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
-  const originalTrigger = useRef<HTMLButtonElement>(null);
+  const origin = useRef<HTMLElement | null>(null);
+  const seenIntent = useRef<{ vaultId: string; path: string; serial: number } | undefined>(undefined);
+  const previousActive = useRef(active);
+  const preferCatalog = useRef(false);
 
+  useEffect(() => {
+    if (typeof matchMedia === "undefined") return;
+    const media = matchMedia(NARROW_IMAGE_QUERY);
+    const update = () => {
+      setCompact(media.matches);
+      setInfoExpanded(!media.matches);
+    };
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   useEffect(() => {
     if (reduced) skipSharedImageTransition();
   }, [reduced]);
 
-  const cover = () => detail.current?.querySelector<HTMLImageElement>("img[data-image-cover]") ?? null;
+  useLayoutEffect(() => {
+    const becameActive = active && !previousActive.current;
+    previousActive.current = active;
+    if (!active) return;
+    const valid = openIntent?.vaultId === vaultId && openIntent.path === path;
+    const earlier = seenIntent.current;
+    if (
+      valid &&
+      (!earlier || earlier.vaultId !== vaultId || earlier.path !== path || earlier.serial !== openIntent.serial)
+    ) {
+      seenIntent.current = { vaultId, path, serial: openIntent.serial };
+      if (openIntent.consume && !openIntent.consume()) return;
+      origin.current = openIntent.origin;
+      preferCatalog.current = false;
+      setFocusTile(undefined);
+      setOriginal(false);
+      setMode("detail");
+    } else if (becameActive && mode === "detail") {
+      // A preserved detail will be presented only while its own workbench pane is active.
+      setOriginal(false);
+    }
+  }, [active, openIntent, vaultId, path, mode]);
+
+  const cover = () => surface.current?.querySelector<HTMLImageElement>("img[data-image-cover]") ?? null;
   const tile = () =>
     [...(catalog.current?.querySelectorAll<HTMLButtonElement>("[data-image-tile]") ?? [])].find(
       (item) => item.dataset.imagePath === path,
     ) ?? null;
 
-  // The file tree disappears in detail mode. Move focus without scrolling away from the cover.
   useLayoutEffect(() => {
-    if (!active || mode !== "detail") return;
-    // Blur the control the tree is about to hide before style recalculation drops its focus silently: the file tree
-    // (shadow DOM) only gives up focus ownership on a real focusout, and would otherwise take focus back on return.
-    let current = document.activeElement;
-    while (current?.shadowRoot?.activeElement) current = current.shadowRoot.activeElement;
-    if (current instanceof HTMLElement && current !== document.body && !detail.current?.contains(current))
-      current.blur();
-    title.current?.focus({ preventScroll: true });
-  }, [active, mode, path, vaultId]);
-
-  // 新界面提交后向等待者报到：被用户从入口点进来时顺手移交焦点。
-  useLayoutEffect(() => {
+    if (!active) return;
     if (mode === "detail") {
       const key = imageArrivalKey("detail", vaultId, path);
-      // 头图还在读取：焦点先交出，等图出来（src 变化后本效果重跑）再报到，共享过渡才有真正的目标图。
-      if (!cover() && !error && !decodeFailed && isImageArrivalPending(key))
-        title.current?.focus({ preventScroll: true });
-      else if (announceImageArrival(key, cover())) title.current?.focus({ preventScroll: true });
-    } else {
+      // A loading viewer may be focused before its exact image can participate in a shared handoff.
+      if (!cover() && !error && !decodeFailed && isImageArrivalPending(key)) return;
+      if (announceImageArrival(key, cover())) surface.current?.focus({ preventScroll: true });
+    } else if (mode === "catalog") {
       const button = tile();
-      if (announceImageArrival(imageArrivalKey("tile", vaultId, path), button?.querySelector("img") ?? null))
-        button?.focus();
+      announceImageArrival(imageArrivalKey("tile", vaultId, path), button?.querySelector("img") ?? null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, path, vaultId, src, error, decodeFailed]);
+  }, [active, mode, path, vaultId, src, error, decodeFailed]);
 
-  const showCatalog = () => {
+  const showCatalog = (explicit: boolean) => {
+    if (mode !== "detail") return;
+    preferCatalog.current = explicit;
     setCatalogMounted(true);
-    setFocusTile(path);
+    setFocusTile(undefined);
     runSharedImageTransition({
       source: cover(),
       reduced,
@@ -140,9 +195,20 @@ export function ImageView({
       },
     });
   };
-
+  const resolveViewerFocus = () => {
+    if (!preferCatalog.current && availableOrigin(origin.current)) return origin.current;
+    return tile();
+  };
+  const afterClose = () => {
+    if (!active) return;
+    if (preferCatalog.current || !availableOrigin(origin.current)) setFocusTile(path);
+  };
   const openFromCatalog = (entry: { path: string; size: number; mtimeMs: number }, image: HTMLImageElement | null) => {
     if (entry.path === path) {
+      origin.current = tile();
+      preferCatalog.current = false;
+      setOriginal(false);
+      setFocusTile(undefined);
       runSharedImageTransition({
         source: image,
         reduced,
@@ -164,73 +230,33 @@ export function ImageView({
       });
     }
   };
-
+  const retry = () => {
+    setAttempt((n) => n + 1);
+    setBroken(null);
+    setDimensions(undefined);
+    setOriginal(false);
+  };
   const onFocused = useCallback(() => setFocusTile(undefined), []);
 
   return (
     <>
-      <div ref={detail} className="notes-image-pane" data-notes-image-detail="" hidden={mode !== "detail"}>
-        <CollapsibleHeader
-          ariaLabel={v.imageDetail(name)}
-          backLabel={v.backToCatalog}
-          onBack={showCatalog}
-          titleRef={title}
-          title={heading}
-          cover={
-            src && !decodeFailed ? (
-              <img
-                src={src}
-                alt={name}
-                data-testid="file-image"
-                data-image-cover=""
-                data-image-path={path}
-                onLoad={({ currentTarget }) =>
-                  setDimensions({ src, width: currentTarget.naturalWidth, height: currentTarget.naturalHeight })
-                }
-                onError={() => setBroken({ path, src })}
-              />
-            ) : (
-              <div
-                className="notes-image-cover-empty"
-                data-testid={error || decodeFailed ? "file-image-error" : undefined}
-              >
-                {error || decodeFailed ? (
-                  <p className="hu-field-error" role="alert">
-                    {decodeFailed ? v.imageDecodeFailed : error || v.imageReadFailed}
-                  </p>
-                ) : (
-                  <p className="hu-hint-text" role="status">
-                    {v.reading}
-                  </p>
-                )}
-              </div>
-            )
-          }
-          actions={
-            <Button
-              ref={originalTrigger}
-              icon={ImageIcon}
-              variant="ghost"
-              disabled={!src || decodeFailed}
-              onClick={() => setOriginal(true)}
-            >
-              {v.viewOriginal}
-            </Button>
-          }
-        >
-          <ImageDetails
-            path={path}
-            name={name}
-            dir={dir}
-            size={size}
-            mtimeMs={mtimeMs}
-            dimensions={dimensions?.src === src && !decodeFailed ? dimensions : undefined}
-            onOpenFile={onOpenFile}
-          />
-        </CollapsibleHeader>
-      </div>
+      {mode === "idle" ? (
+        <section className="hu-empty-state notes-unknown-file">
+          <FileIcon name={name} size={36} />
+          <h3>{name}</h3>
+          <Button
+            onClick={(event) => {
+              origin.current = event.currentTarget;
+              preferCatalog.current = false;
+              setMode("detail");
+            }}
+          >
+            {v.openImage}
+          </Button>
+        </section>
+      ) : null}
       {catalogMounted ? (
-        <div ref={catalog} className="notes-image-pane" hidden={mode !== "catalog"}>
+        <div ref={catalog} className="notes-image-pane">
           <ImageCatalog
             dir={dir}
             currentPath={path}
@@ -240,11 +266,112 @@ export function ImageView({
           />
         </div>
       ) : null}
-      {src && !decodeFailed ? (
-        <Dialog open={original} title={name} onClose={() => setOriginal(false)} returnFocusRef={originalTrigger} wide>
-          <img className="notes-image-original" src={src} alt={name} onError={() => setBroken({ path, src })} />
-        </Dialog>
-      ) : null}
+      <Dialog
+        open={active && mode === "detail"}
+        title={name}
+        ariaLabel={v.imageDetail(name)}
+        testId="notes-image-viewer"
+        initialFocusRef={surface}
+        resolveReturnFocus={resolveViewerFocus}
+        onClose={() => showCatalog(false)}
+        onClosed={afterClose}
+        titleActions={
+          <Button variant="ghost" aria-label={v.backToCatalog} onClick={() => showCatalog(true)}>
+            {v.backToCatalog}
+          </Button>
+        }
+        wide
+      >
+        <div className="notes-image-viewer-grid">
+          <div
+            ref={surface}
+            className="notes-image-viewer-surface"
+            data-testid="notes-image-surface"
+            data-original={original ? "true" : undefined}
+            role="region"
+            aria-label={v.imageDetail(name)}
+            tabIndex={0}
+          >
+            {src && !decodeFailed ? (
+              <img
+                src={src}
+                alt={name}
+                data-testid="file-image"
+                data-image-cover=""
+                data-image-path={path}
+                onLoad={({ currentTarget }) =>
+                  setDimensions({
+                    key: identity,
+                    src,
+                    width: currentTarget.naturalWidth,
+                    height: currentTarget.naturalHeight,
+                  })
+                }
+                onError={() => setBroken({ key: identity, src })}
+              />
+            ) : (
+              <div
+                className="notes-image-cover-empty"
+                data-testid={error || decodeFailed ? "file-image-error" : undefined}
+              >
+                {error || decodeFailed ? (
+                  <>
+                    <p className="hu-field-error" role="alert">
+                      {decodeFailed ? v.imageDecodeFailed : error || v.imageReadFailed}
+                    </p>
+                    <Button onClick={retry}>{v.retryImage}</Button>
+                  </>
+                ) : (
+                  <p role="status" className="hu-hint-text">
+                    {v.reading}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+          <aside className="notes-image-viewer-aside" data-testid="notes-image-aside">
+            <div className="notes-image-viewer-actions">
+              <Button
+                icon={ImageIcon}
+                disabled={!src || decodeFailed}
+                onClick={() => {
+                  setOriginal(!original);
+                  surface.current?.scrollTo?.({ top: 0, left: 0 });
+                }}
+              >
+                {original ? v.fitViewer : v.viewOriginal}
+              </Button>
+            </div>
+            <details
+              data-testid="notes-image-info"
+              open={!compact || infoExpanded}
+              onToggle={(event) => {
+                if (compact) setInfoExpanded(event.currentTarget.open);
+              }}
+            >
+              <summary>{v.fileInfo}</summary>
+              <ImageDetails
+                path={path}
+                name={name}
+                dir={dir}
+                size={size}
+                mtimeMs={mtimeMs}
+                dimensions={
+                  dimensions?.key === identity && dimensions.src === src && !decodeFailed ? dimensions : undefined
+                }
+                onOpenFile={
+                  onOpenFile
+                    ? (target) => {
+                        setMode("catalog");
+                        onOpenFile(target);
+                      }
+                    : undefined
+                }
+              />
+            </details>
+          </aside>
+        </div>
+      </Dialog>
     </>
   );
 }
@@ -290,7 +417,6 @@ function ImageDetails({
         </section>
       ) : null}
       <section>
-        <h2>{v.fileInfo}</h2>
         <dl className="notes-image-metadata">
           <dt>{v.fileName}</dt>
           <dd>{name}</dd>
@@ -328,12 +454,10 @@ function ImageDetails({
           </ul>
         </section>
       ) : null}
-      {host()?.openVaultFile || host()?.revealVault ? (
-        <div className="notes-image-file-actions">
-          <FileOpenExternal key={path} path={path} />
-          <FileRevealVault />
-        </div>
-      ) : null}
+      <div className="notes-image-file-actions">
+        <ViewerPrimaryFileAction key={path} path={path} />
+        <FileRevealVault />
+      </div>
     </>
   );
 }
@@ -353,29 +477,27 @@ export function UnknownView({
   ext: string;
 }) {
   const { zone } = useWorkbenchTimeZone();
+  const inspector = useContext(FileInspector);
   const name = path.split("/").at(-1) ?? path;
   return (
-    <>
-      <FileToolbar path={path} />
-      <div className="hu-empty-state" style={{ margin: "auto" }} data-testid="file-unknown">
-        <FileIcon name={name} size={36} />
-        <h3>{name}</h3>
-        <dl className="notes-property-grid" style={{ textAlign: "left" }}>
-          <div>
-            <dt>{v.type}</dt>
-            <dd>{ext ? v.fileKind(ext) : v.noExt}</dd>
-          </div>
-          <div>
-            <dt>{v.size}</dt>
-            <dd data-testid="file-size">{humanSize(size)}</dd>
-          </div>
-          <div>
-            <dt>{v.modified}</dt>
-            <dd>{formatVaultInstant(mtimeMs, zone)}</dd>
-          </div>
-        </dl>
-        <p className="hu-hint-text">{reason === "too-large" ? v.tooLarge(limitLabel(ext)) : v.noPreview}</p>
+    <section className="hu-empty-state notes-unknown-file" data-testid="file-unknown">
+      <FileIcon name={name} size={36} />
+      <h3>{name}</h3>
+      <dl className="notes-property-grid">
+        <dt>{v.type}</dt>
+        <dd>{ext ? v.fileKind(ext) : v.noExt}</dd>
+        <dt>{v.size}</dt>
+        <dd data-testid="file-size">{humanSize(size)}</dd>
+        <dt>{v.modified}</dt>
+        <dd>{formatVaultInstant(mtimeMs, zone)}</dd>
+        <dt>{v.location}</dt>
+        <dd>{path}</dd>
+      </dl>
+      <p className="hu-hint-text">{reason === "too-large" ? v.metadataOnlyLarge(limitLabel(ext)) : v.metadataOnly}</p>
+      <div className="notes-unknown-file-actions">
+        <ViewerPrimaryFileAction key={path} path={path} />
+        {inspector}
       </div>
-    </>
+    </section>
   );
 }

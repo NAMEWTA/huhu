@@ -8,7 +8,7 @@ import "./viewers.css";
 import { chooseViewer, humanSize } from "./dispatch.js";
 import { FileInspector, FileRevealVault, FileToolbar } from "./FileChrome.js";
 import { HtmlView } from "./HtmlPreview.js";
-import { ImageView, UnknownView } from "./ImageAndUnknown.js";
+import { ImageView, UnknownView, type ImageOpenIntent } from "./ImageAndUnknown.js";
 import { TextFileView } from "./TextFileView.js";
 import { v } from "./strings.js";
 
@@ -20,6 +20,7 @@ interface ViewerProps {
   ownsCommands: boolean;
   inspector?: ReactNode;
   onOpenFile?: (path: string) => void;
+  openIntent?: ImageOpenIntent | null | undefined;
 }
 
 /** 非 Markdown 文件的查看器入口。 */
@@ -30,8 +31,10 @@ export function FileViewer({
   ownsCommands,
   onOpenFile,
   inspector,
+  openIntent,
 }: ViewerProps & { size: number; mtimeMs: number }) {
   const { zone } = useWorkbenchTimeZone();
+  const engine = useEngine();
   const choice = chooseViewer(path, size);
   const isMermaid = choice.ext === "mmd" || choice.ext === "mermaid";
   const modified = formatVaultInstant(mtimeMs, zone);
@@ -79,7 +82,8 @@ export function FileViewer({
           </>
         ) : choice.kind === "image" ? (
           <ImageView
-            key={path}
+            key={`${engine.vaultId}\u0000${path}`}
+            openIntent={openIntent}
             path={path}
             ext={choice.ext}
             size={size}
@@ -96,21 +100,30 @@ export function FileViewer({
             ext={choice.ext}
           />
         )}
-        {choice.kind !== "image" && choice.kind !== "pdf" ? footer : null}
+        {choice.kind === "text" || choice.kind === "json" || choice.kind === "html" ? footer : null}
       </section>
     </FileInspector.Provider>
   );
 }
 
 /** 资源索引可能落后于磁盘。打开已知的非 Markdown 路径时，从真实父目录读取元信息。 */
-export function UnindexedFileViewer({ path, ownsCommands, onOpenFile, inspector }: ViewerProps) {
+export function UnindexedFileViewer({ path, ownsCommands, onOpenFile, inspector, openIntent }: ViewerProps) {
   const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
-  const [metadata, setMetadata] = useState<
-    | { size: number; mtimeMs: number; protection: ProtectedKind | undefined; unavailable: string | undefined }
-    | null
+  const metadataKey = `${engine.vaultId}\u0000${path}`;
+  const [result, setMetadata] = useState<
+    | {
+        key: string;
+        metadata: {
+          size: number;
+          mtimeMs: number;
+          protection: ProtectedKind | undefined;
+          unavailable: string | undefined;
+        } | null;
+      }
     | undefined
   >(undefined);
+  const metadata = result?.key === metadataKey ? result.metadata : undefined;
   useEffect(() => {
     let live = true;
     const dir = path.slice(0, Math.max(path.lastIndexOf("/"), 0));
@@ -127,25 +140,28 @@ export function UnindexedFileViewer({ path, ownsCommands, onOpenFile, inspector 
                 ? "链接目标不在 Vault 内或已失效"
                 : undefined;
             setMetadata({
-              size: entry.size ?? 0,
-              mtimeMs: entry.mtimeMs ?? 0,
-              protection: entry.protected,
-              unavailable,
+              key: metadataKey,
+              metadata: {
+                size: entry.size ?? 0,
+                mtimeMs: entry.mtimeMs ?? 0,
+                protection: entry.protected,
+                unavailable,
+              },
             });
           }
           return;
         }
         cursor = listing.nextCursor;
       } while (live && cursor);
-      if (live) setMetadata(null);
+      if (live) setMetadata({ key: metadataKey, metadata: null });
     };
     void read().catch(() => {
-      if (live) setMetadata(null);
+      if (live) setMetadata({ key: metadataKey, metadata: null });
     });
     return () => {
       live = false;
     };
-  }, [engine, path]);
+  }, [engine, path, metadataKey]);
 
   if (!metadata)
     return <p role={metadata === null ? "alert" : "status"}>{metadata === null ? v.missing : v.reading}</p>;
@@ -168,6 +184,7 @@ export function UnindexedFileViewer({ path, ownsCommands, onOpenFile, inspector 
     <FileViewer
       path={path}
       inspector={inspector}
+      openIntent={openIntent}
       size={metadata.size}
       mtimeMs={metadata.mtimeMs}
       ownsCommands={ownsCommands}
