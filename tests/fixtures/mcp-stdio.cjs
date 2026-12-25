@@ -2,8 +2,10 @@ const { appendFileSync, readFileSync } = require("node:fs");
 const { createInterface } = require("node:readline");
 const { spawn } = require("node:child_process");
 const [journal, definition] = process.argv.slice(2);
+if (journal === undefined) throw new TypeError("Missing isolated stdio fixture journal");
 const config = () => (definition ? JSON.parse(readFileSync(definition, "utf8")) : {});
 const resourceUri = "fixture://note/1";
+/** @param {unknown} event */
 const write = (event) => appendFileSync(journal, JSON.stringify(event) + "\n");
 const input = createInterface({ input: process.stdin });
 const helper = config().helper && spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
@@ -16,6 +18,7 @@ write({ type: "start", pid: process.pid, ...(helper && { helperPid: helper.pid }
 input.on("line", (line) => {
   const request = JSON.parse(line);
   if (request.id === undefined) return;
+  /** @param {unknown} result */
   const reply = (result) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: request.id, result }) + "\n");
   if (request.method === "initialize") {
     if (config().hanging) return;
@@ -30,7 +33,11 @@ input.on("line", (line) => {
     });
   } else if (request.method === "tools/list") {
     const settings = config();
-    const names = settings.names ?? ["echo"];
+    /** @type {unknown} */
+    const configuredNames = settings.names;
+    const names = configuredNames ?? ["echo"];
+    if (!Array.isArray(names) || !names.every((name) => typeof name === "string"))
+      throw new TypeError("Fixture tool names must be strings");
     const page = Number(request.params?.cursor ?? 0);
     const size = settings.pageSize ?? names.length;
     const next = (page + 1) * size < names.length ? String(settings.repeatCursor ? 1 : page + 1) : undefined;
