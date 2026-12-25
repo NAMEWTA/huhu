@@ -6,48 +6,32 @@ import {
   type HostAccessStatus,
   type WorkbenchAccessKey,
   type McpEntryKind,
-  type ToolAccessSnapshot,
 } from "@huhu/contracts";
-import {
-  Badge,
-  Banner,
-  Button,
-  ChoiceSwitch,
-  CopyFeedbackButton,
-  Dialog,
-  KeyValueGrid,
-  Segmented,
-  useCrossfadePaneActive,
-} from "@huhu/ui";
+import { Badge, Banner, Button, ChoiceSwitch, CopyFeedbackButton, Dialog, KeyValueGrid, Segmented } from "@huhu/ui";
 import { Blocks, Plug, Settings, ShieldCheck } from "lucide-react";
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   host,
   type ContributionRegistry,
-  catalogReturn,
   tGateway as g,
   useCapability,
   useDiscoveredCapabilities,
   useEngine,
-  useEngineEvents,
   useHasCapability,
-  queryKey,
   useQueryClient,
   type ModuleProps,
   pluginInspection,
 } from "@huhu/workbench";
 import { mcpAvailability, toolDirectory, toolStatus } from "./tool-directory.js";
 import { McpSourcesPanel } from "./McpSourcesPanel.js";
-import { currentPublicCatalogView, rememberPublicCatalogView, takePublicCatalogView } from "./public-catalog-view.js";
+import { useMcpCatalogRoute, type McpGatewayRead, type Page, type McpTab } from "./use-public-catalog-route.js";
 import "./tool-directory.css";
 
-type Page = "policy" | "directory" | "sources";
 const pages: { value: Page; label: string }[] = [
   { value: "policy", label: "服务与策略" },
   { value: "directory", label: "工具目录" },
   { value: "sources", label: "外部来源" },
 ];
-type McpTab = "tools" | "resources" | "templates" | "prompts";
 const MCP_TABS: { value: McpTab; label: string }[] = [
   { value: "tools", label: "工具" },
   { value: "resources", label: "资源" },
@@ -67,22 +51,6 @@ export function McpSection({
 }: Pick<ModuleProps, "onNavigate"> & { registry: ContributionRegistry }) {
   const engine = useEngine();
   const { grantPanels } = useSyncExternalStore(registry.subscribe, registry.getSnapshot, registry.getSnapshot);
-  const active = useCrossfadePaneActive();
-  const [page, setPage] = useState<Page>(() => (catalogReturn.has(engine) ? "directory" : "policy"));
-  const [openedCatalog, setOpenedCatalog] = useState(page !== "policy");
-  const [restoredPublicQuery, setRestoredPublicQuery] = useState<string>();
-  const publicFilter = useRef<string | null>(null);
-  const rememberFilter = useCallback((name: string | null) => {
-    publicFilter.current = name;
-  }, []);
-  const recoveringView = useRef<AbortController | undefined>(undefined);
-  function selectPage(next: Page) {
-    // User navigation takes precedence over a late read-only recovery.
-    recoveringView.current?.abort();
-    recoveringView.current = undefined;
-    if (next !== "policy") setOpenedCatalog(true);
-    setPage(next);
-  }
   function inspectPlugin(plugin: string, capability: string) {
     pluginInspection.set(engine, { plugin, capability });
     onNavigate?.("plugins", "installed");
@@ -96,23 +64,11 @@ export function McpSection({
   const publicHost = useCapability<HostAccessStatus>("host.status");
   const qc = useQueryClient();
   const caps = useCapability<CapabilityCatalogEntry[]>("capabilities.list", { includeInactive: true });
-  const gw = useCapability<{
-    mcp: GatewayMcpStatus;
-    tokens: number;
-    toolAccess: ToolAccessSnapshot;
-    canManageToolPolicy: boolean;
-  }>("gateway.get", {});
+  const gw = useCapability<McpGatewayRead>("gateway.get", {});
   const canManagePolicy = !gw.isError && canUpdatePolicy && gw.data?.canManageToolPolicy === true;
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const keys = useCapability<WorkbenchAccessKey[]>("access.keys.list");
   const [error, setError] = useState<string | null>(null);
-  const [mcpTab, setMcpTab] = useState<McpTab>("tools");
-  useLayoutEffect(() => {
-    if (active && catalogReturn.has(engine)) {
-      selectPage("directory");
-      setMcpTab("tools");
-    }
-  }, [active, engine]);
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
   const mcp = gw.isError ? undefined : gw.data?.mcp;
   const hostStatus = publicHost.isError ? undefined : publicHost.data;
@@ -129,99 +85,17 @@ export function McpSection({
     (discovered.data === undefined || canUpdatePolicy) &&
     (gw.data === undefined || vault.data === undefined || discovered.data === undefined);
 
-  useEngineEvents((event) => {
-    if (
-      event.type !== "knowledge.policyChanged" ||
-      !active ||
-      page !== "directory" ||
-      mcpTab !== "tools" ||
-      !canManagePolicy ||
-      !canEditVault ||
-      gw.data?.toolAccess.state !== "ready" ||
-      caps.isError ||
-      !caps.data
-    )
-      return;
-    // Only the current authorized pane's public builtin filter. Other text,
-    // selections, external source data, mutations and authorization are reset
-    // by the existing policy boundary just as before.
-    const name = publicFilter.current;
-    const builtin =
-      name && caps.data.some((entry) => entry.name === name && entry.exposable && entry.availability === "active")
-        ? name
-        : null;
-    rememberPublicCatalogView(engine, builtin);
-  });
-  useLayoutEffect(() => {
-    if (!active || catalogReturn.has(engine)) return;
-    const intent = takePublicCatalogView(engine);
-    if (!intent) return;
-    const controller = new AbortController();
-    recoveringView.current = controller;
-    // Only the four exact existing authority reads. Cancel observations that
-    // started before the policy boundary, then re-read once through the usual
-    // query owners, so the restored view uses those same current values.
-    void (async () => {
-      const keys = [
-        queryKey(engine.vaultId, "vault.info"),
-        queryKey(engine.vaultId, "gateway.get"),
-        queryKey(engine.vaultId, "capabilities.list", { includeInactive: true }),
-        queryKey(engine.vaultId, "capabilities.discovered", { connection: engine.connectionGeneration }),
-      ];
-      await Promise.all(keys.map((queryKey) => qc.cancelQueries({ queryKey, exact: true })));
-      if (
-        controller.signal.aborted ||
-        recoveringView.current !== controller ||
-        !currentPublicCatalogView(engine, intent)
-      )
-        return;
-      const [freshVault, freshGateway, freshCatalog, freshDiscovered] = await Promise.all([
-        vault.refetch({ cancelRefetch: true, throwOnError: true }),
-        gw.refetch({ cancelRefetch: true, throwOnError: true }),
-        caps.refetch({ cancelRefetch: true, throwOnError: true }),
-        discovered.refetch({ cancelRefetch: true, throwOnError: true }),
-      ]);
-      if (
-        controller.signal.aborted ||
-        recoveringView.current !== controller ||
-        !currentPublicCatalogView(engine, intent) ||
-        !freshVault.isSuccess ||
-        freshVault.data?.readOnly !== false ||
-        !freshGateway.isSuccess ||
-        freshGateway.data?.canManageToolPolicy !== true ||
-        freshGateway.data.toolAccess?.state !== "ready" ||
-        !freshDiscovered.isSuccess ||
-        !freshDiscovered.data?.some(({ name }) => name === "gateway.policy.update") ||
-        !freshCatalog.isSuccess ||
-        !freshCatalog.data ||
-        (intent.capability !== null &&
-          !freshCatalog.data.some(
-            (entry) => entry.name === intent.capability && entry.exposable && entry.availability === "active",
-          ))
-      )
-        return;
-      setRestoredPublicQuery(intent.capability ?? "");
-      setOpenedCatalog(true);
-      setPage("directory");
-      setMcpTab("tools");
-    })()
-      .catch(() => {
-        // Unknown/denied authority leaves the default page. No old view data or
-        // previous policy receipt is published by this optional route recovery.
-      })
-      .finally(() => {
-        if (recoveringView.current === controller) recoveringView.current = undefined;
-      });
-    return () => controller.abort();
-  }, [active, engine, qc, vault.refetch, gw.refetch, caps.refetch, discovered.refetch]);
-
-  useLayoutEffect(() => {
-    if (openedCatalog && page === "directory" && restoredPublicQuery !== undefined) {
-      // The synchronously mounted tool pane consumed its initial query.
-      // Never leave a second initial-value handoff for later user navigation.
-      setRestoredPublicQuery(undefined);
-    }
-  }, [openedCatalog, page, restoredPublicQuery]);
+  const { page, selectPage, mcpTab, setMcpTab, openedCatalog, restoredPublicQuery, rememberFilter } =
+    useMcpCatalogRoute({
+      engine,
+      qc,
+      vault,
+      gw,
+      caps,
+      discovered,
+      canManagePolicy,
+      canEditVault,
+    });
 
   const canEditMcp = canConfigure && canEditVault && !!mcp;
   const mcpPlugin = caps.isError
