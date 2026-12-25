@@ -428,7 +428,15 @@ export class KnowledgeAccessGate {
         // each visit. Never reuse either real path or a prior authorization.
         const canonical = identity ? realpathSync.native : realpathSync;
         const actual = canonical(absolute);
-        const rel = path.relative(canonical(this.root), actual).split(path.sep).join("/");
+        const root = canonical(this.root);
+        // For a search visit on POSIX, the independently resolved absolute
+        // strings may exactly equal the original normalized join and root.
+        // Only then is the original normalized relative string already the
+        // result of path.relative. No realpath, identity or policy is reused.
+        const rel =
+          identity && path.sep === "/" && root === this.root && actual === absolute
+            ? normalized
+            : path.relative(root, actual).split(path.sep).join("/");
         if (rel === ".." || rel.startsWith("../") || path.isAbsolute(rel)) return [];
         const info = lstatSync(actual, { bigint: true });
         if ((identity && !info.isFile()) || (info.isFile() && info.nlink > 1n)) return [];
