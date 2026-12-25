@@ -100,6 +100,7 @@ export function sortPlanPage(rows: Row[], order: string) {
 }
 export function PlanDirectory({
   active,
+  hostActive = true,
   selection,
   onNavigate,
   onOpenRuns,
@@ -111,6 +112,8 @@ export function PlanDirectory({
 }: {
   beforeLeave?(): Promise<boolean>;
   active: boolean;
+  /** The shell can keep this selected inspector mounted while the whole module is parked. */
+  hostActive?: boolean;
   selection?: { id: string | null; set(value: string | null): void };
   onNavigate: ModuleProps["onNavigate"];
   registerLeaveGuard: ModuleProps["registerLeaveGuard"];
@@ -547,7 +550,7 @@ export function PlanDirectory({
                   registerLeaveGuard={registerLeaveGuard}
                   key={shownId}
                   plan={detail.data}
-                  active={active}
+                  active={active && hostActive}
                   paused={paused}
                   sourceName={sourceTitle(detail.data.source.plugin)}
                   targetName={targetName}
