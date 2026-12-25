@@ -1,3 +1,4 @@
+import "./vault-summary.css";
 import { SettingsGroup, SettingsRow, Button, CopyFeedbackButton, Field } from "@huhu/ui";
 import { Folder, FolderOpen } from "lucide-react";
 import { useContext, useRef, useState } from "react";

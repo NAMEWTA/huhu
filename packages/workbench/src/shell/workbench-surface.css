@@ -1,0 +1,94 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .hu-main-shell {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+  }
+  [data-notification-trigger] {
+    position: relative;
+    inline-size: 100%;
+    min-block-size: max(30px, var(--control-icon-h));
+    justify-content: center;
+    gap: 8px;
+    border-radius: 99px;
+    color: var(--muted);
+    --notice-fill: var(--panel);
+    --notice-edge: var(--line-strong);
+    font-size: var(--fs-list);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    isolation: isolate;
+  }
+  [data-notification-trigger="unread"] {
+    --notice-fill: var(--accent-soft);
+    --notice-edge: color-mix(in srgb, var(--accent-text) 28%, var(--panel));
+    color: var(--accent-text);
+  }
+  [data-notification-trigger="error"] {
+    --notice-fill: var(--danger-bg);
+    --notice-edge: color-mix(in srgb, var(--danger-text) 28%, var(--panel));
+    color: var(--danger-text);
+  }
+  [data-notification-trigger]::before {
+    content: "";
+    position: absolute;
+    inset: calc(50% - 15px) 0;
+    z-index: -1;
+    background: var(--notice-fill);
+    border: 1px solid var(--notice-edge);
+    border-radius: inherit;
+    box-shadow: var(--shadow-card);
+  }
+  [data-notification-trigger]:hover::before {
+    background: color-mix(in srgb, currentColor 5%, var(--notice-fill));
+    border-color: currentColor;
+  }
+  [data-notification-trigger]:active::before {
+    background: var(--pressed);
+  }
+  [data-notification-trigger][aria-expanded="true"] {
+    opacity: 0;
+  }
+  [data-notification-trigger]:focus-visible {
+    outline-offset: -2px;
+  }
+  .shell-main-body {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+  }
+  .shell-success-text {
+    color: var(--success-text);
+  }
+  .shell-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 16px 18px;
+  }
+  .shell-card-head h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--fs-heading);
+    font-weight: 600;
+  }
+  .shell-card-head h2 > svg {
+    color: var(--muted);
+  }
+  .shell-card-head .row {
+    gap: 5px;
+  }
+  .hu-field-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+}

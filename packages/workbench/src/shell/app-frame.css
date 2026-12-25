@@ -1,0 +1,96 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  /* The native title bar and the workspace must use the same offset throughout expansion. */
+  @property --shell-rail-offset {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 0px;
+  }
+  .hu-v9-core-note .shell-status-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .shell-tw-empty-group {
+    font-size: var(--fs-label);
+    color: var(--muted);
+    padding: 15px 8px 20px;
+    margin: 0;
+  }
+  .hu-app {
+    --shell-rail-offset: 0px;
+    display: grid;
+    grid-template-columns: var(--shell-rail-offset) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    container: app-shell / inline-size;
+    min-inline-size: 0;
+    padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+  .hu-app[data-rail] {
+    --shell-rail-offset: var(--rail-w);
+  }
+  .hu-app[data-rail="expanded"] {
+    --shell-rail-offset: 192px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-motion="reduced"]) .hu-app[data-rail] {
+      transition: --shell-rail-offset var(--motion-move) var(--ease-out);
+    }
+    html:not([data-motion="reduced"]) .rail .shell-nav-label {
+      transition:
+        opacity var(--motion-enter) var(--ease-out),
+        translate var(--motion-enter) var(--ease-out);
+    }
+    html:not([data-motion="reduced"]) .rail:not([data-expanded]) [data-module-id] {
+      transition: grid-template-rows var(--motion-enter) var(--ease-out);
+    }
+  }
+  .hu-app > .shell-window-titlebar {
+    grid-area: 1 / 2;
+    min-inline-size: 0;
+  }
+  .hu-app > .workbench {
+    --page-gutter: var(--space-6);
+    grid-area: 2 / 2;
+    min-inline-size: 0;
+  }
+  .shell-visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .shell-workbench-loading {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    min-block-size: 60dvh;
+    gap: var(--space-3);
+    color: var(--muted);
+  }
+  .shell-workbench-loading .hu-skeleton {
+    inline-size: 72px;
+    block-size: 12px;
+  }
+  @container app-shell (inline-size <= 820px) {
+    .hu-app > .workbench {
+      --page-gutter: var(--space-5);
+    }
+  }
+  @container app-shell (inline-size < 530px) {
+    .hu-app > .workbench {
+      --page-gutter: var(--space-3);
+    }
+    .hu-app .shell-window-titlebar {
+      --shell-title-inset: 6px;
+    }
+  }
+  .workbench :is(.hu-page-head, .hu-module-local-tabs) {
+    padding-inline: var(--page-gutter);
+  }
+}

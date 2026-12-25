@@ -1,0 +1,40 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .shell-metric-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+  .shell-metric-grid > div {
+    padding: 15px;
+    background: var(--muted-bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .shell-metric-grid strong {
+    display: block;
+    font-family: var(--font-ui);
+    font-weight: 500;
+    font-size: var(--fs-display);
+  }
+  .shell-metric-grid span {
+    font-size: var(--fs-label);
+    color: var(--muted);
+  }
+  @media (max-width: 520px) {
+    .shell-metric-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (max-width: 520px) {
+    .shell-metric-grid > div {
+      padding: 12px;
+    }
+  }
+  @media (max-width: 520px) {
+    .shell-metric-grid strong {
+      font-size: var(--fs-page);
+    }
+  }
+}

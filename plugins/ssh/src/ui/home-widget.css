@@ -1,0 +1,11 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .shell-inbox-bullet {
+    height: 5px;
+    width: 5px;
+    border-radius: 50%;
+    background: var(--warning);
+    margin-top: 5px;
+  }
+}

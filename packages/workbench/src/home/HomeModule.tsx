@@ -1,3 +1,4 @@
+import "./home-page.css";
 import {
   hasPluginContributions,
   homeWidgetType,

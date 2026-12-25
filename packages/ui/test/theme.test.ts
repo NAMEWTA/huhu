@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import postcss from "postcss";
 import { describe, expect, test } from "vitest";
 import { converter, wcagLuminance } from "culori";
 import { themesCss } from "../scripts/gen-themes.js";
@@ -27,16 +28,40 @@ import {
 const styles = path.resolve(import.meta.dirname, "../src/styles");
 const MODES: ModeName[] = ["light", "dark"];
 
+function shellStyles(
+  file = path.resolve(styles, "../../../workbench/src/shell/shell.css"),
+  seen = new Set<string>(),
+): string {
+  if (seen.has(file)) return "";
+  seen.add(file);
+  const source = readFileSync(file, "utf8");
+  const chunks = [source];
+  postcss.parse(source, { from: file }).walkAtRules("import", (rule) => {
+    const target = /^["\x27](\.[^"\x27]+)["\x27]/.exec(rule.params)?.[1];
+    if (target) chunks.push(shellStyles(path.resolve(path.dirname(file), target), seen));
+  });
+  return chunks.join("\n");
+}
+
 test("A15 确认版七级字阶按 14px 基准缩放，保留低字号下限和独立编辑器", () => {
   const css = readFileSync(path.join(styles, "tokens.css"), "utf8");
   expect(css).toContain("--font-size: 14px;");
-  const roles = { display: [20, 24], page: [16, 20], heading: [14, 16], body: [12.5, 14], list: [12, 13], label: [12, 12], meta: [11, 11], mono: [12, 12.5] };
+  const roles = {
+    display: [20, 24],
+    page: [16, 20],
+    heading: [14, 16],
+    body: [12.5, 14],
+    list: [12, 13],
+    label: [12, 12],
+    meta: [11, 11],
+    mono: [12, 12.5],
+  };
   for (const [role, [floor, size]] of Object.entries(roles)) {
     expect(css).toContain(`--fs-${role}: max(${floor}px, ${floor! / 16}rem, calc(var(--font-size) * ${size} / 14));`);
   }
   expect(css).toContain("--fs-editor: calc(var(--font-size) * 16 / 14);");
   expect(css).not.toMatch(/--fs-(?:page-title|section):/);
-  const shell = readFileSync(path.resolve(styles, "../../../workbench/src/shell/shell.css"), "utf8");
+  const shell = shellStyles();
   expect(shell).not.toMatch(/font-size:\s*\d+(?:\.\d+)?px/);
 });
 
@@ -104,7 +129,8 @@ describe.each(THEME_IDS.flatMap((id) => MODES.map((mode) => [id, mode] as const)
       const a = rgb!.alpha!;
       for (const behind of [0, 1]) {
         const composite = `rgb(${[rgb!.r, rgb!.g, rgb!.b].map((channel) => Math.round((a * channel + (1 - a) * behind) * 255)).join(" ")})`;
-        for (const fg of ["text", "muted", "accent-text"]) expect(contrast(v[fg]!, composite), fg).toBeGreaterThanOrEqual(4.5);
+        for (const fg of ["text", "muted", "accent-text"])
+          expect(contrast(v[fg]!, composite), fg).toBeGreaterThanOrEqual(4.5);
         expect(contrast(v["focus"]!, composite)).toBeGreaterThanOrEqual(3);
       }
     });
@@ -212,7 +238,7 @@ describe("生成与漂移（DS-04）", () => {
     }
     const css = themesCss();
     expect(css).not.toMatch(/--(?:press-transform|focus-ring|label-transform):/);
-    const shell = readFileSync(path.resolve(styles, "../../../workbench/src/shell/shell.css"), "utf8");
+    const shell = shellStyles();
     const launch = readFileSync(path.resolve(styles, "../../../workbench/src/launch/launch.css"), "utf8");
     expect(shell).toContain("background: var(--chrome);");
     expect(shell).toContain("@supports (backdrop-filter: blur(1px))");
@@ -221,7 +247,9 @@ describe("生成与漂移（DS-04）", () => {
     expect(shell).toContain("background: var(--chrome-glass);");
     expect(shell).toContain("@media (forced-colors: none)");
     const buttons = readFileSync(path.join(styles, "components/btn.css"), "utf8");
-    expect(buttons).toMatch(/:is\(:disabled, \[aria-disabled="true"\]\) \{\s*background: var\(--muted-bg\);\s*color: var\(--faint\);/);
+    expect(buttons).toMatch(
+      /:is\(:disabled, \[aria-disabled="true"\]\) \{\s*background: var\(--muted-bg\);\s*color: var\(--faint\);/,
+    );
     expect(buttons).toMatch(/:is\(:disabled, \[aria-disabled="true"\]\) \{\s*color: GrayText;/);
     expect(launch).toContain("background: var(--launch-backdrop);");
     expect(shell).toMatch(/@media \(forced-colors: active\)[\s\S]*?backdrop-filter: none;/);

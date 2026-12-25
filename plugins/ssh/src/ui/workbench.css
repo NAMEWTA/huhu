@@ -1,3 +1,5 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
 @layer modules {
   .ssh-workbench {
     flex: 1;

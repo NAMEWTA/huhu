@@ -1,0 +1,46 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  .hu-combobox-list {
+    z-index: 200;
+    max-height: min(260px, var(--hu-popup-max-height, 260px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 5px;
+    background: var(--elevated);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-popover);
+    box-shadow: var(--shadow-popover);
+  }
+  .hu-combobox-list ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .hu-combobox-list li[role="option"] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: max(32px, var(--row-h));
+    padding: 5px 9px;
+    border-radius: 8px;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    font-size: var(--fs-list);
+  }
+  .hu-combobox-list li[data-active] {
+    background: var(--sidebar);
+  }
+  .hu-combobox-list li[aria-selected="true"] {
+    background: var(--accent-soft);
+  }
+  .hu-combobox-list li small,
+  .hu-combobox-empty {
+    color: var(--faint);
+    font-size: var(--fs-meta);
+  }
+  .hu-combobox-empty {
+    padding: 8px 9px;
+  }
+}

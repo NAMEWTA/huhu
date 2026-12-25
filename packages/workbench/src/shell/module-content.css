@@ -1,0 +1,85 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .shell-command-results .shell-command-group {
+    padding: 4px 10px 2px;
+    font-size: var(--fs-meta);
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .hu-module-error {
+    margin: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    align-items: center;
+  }
+  .hu-module-sidebar {
+    background: var(--sidebar);
+    border-right: 1px solid var(--line);
+    padding: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .hu-module-sidebar h2 {
+    margin: 0;
+    font-size: var(--font-size);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .hu-nav-item {
+    display: flex;
+    justify-content: space-between;
+    height: var(--row-h);
+    align-items: center;
+    padding: 0 var(--space-3);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    font: inherit;
+  }
+  .hu-nav-item[aria-current="true"] {
+    background: var(--accent-soft);
+    font-weight: 500;
+  }
+  .hu-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    height: 44px;
+    border-bottom: 1px solid var(--line);
+  }
+  .hu-overdue {
+    color: var(--danger-text);
+  }
+  .hu-form {
+    display: flex;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+  }
+  .hu-preview {
+    max-width: 760px;
+    line-height: 1.8;
+  }
+  .hu-wikilink {
+    color: var(--info-text);
+  }
+  .hu-wikilink-missing {
+    color: var(--warning-text);
+    text-decoration: underline dotted;
+  }
+  /* 设置导航的分组标题（系统 / 插件） */
+  .shell-section-nav-group {
+    padding: 10px 9px 4px;
+    font-size: var(--fs-meta);
+    letter-spacing: 0.5px;
+    color: var(--faint);
+  }
+  .shell-section-nav-group:first-child {
+    padding-top: 2px;
+  }
+}
