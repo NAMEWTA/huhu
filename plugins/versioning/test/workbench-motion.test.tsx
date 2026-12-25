@@ -43,6 +43,7 @@ const CapabilityError = vi.hoisted(
 );
 vi.mock("@huhu/workbench", () => ({
   CapabilityError,
+  createPlanIntentId: () => "11111111-1111-4111-8111-111111111111",
   host: () => ({}),
   queryKey: (_vault: string, name: string) => [name],
   requestOpenPath,
@@ -441,7 +442,9 @@ test("只读资料库仍能浏览 Git 和同步图谱，不开放快照、索引
 });
 
 test("Git 全部暂存作用于搜索前的工作区，取消暂存覆盖重命名两侧", async () => {
-  const status = (files: unknown[]) => data.set("git.status", { isRepo: true, branch: "main", files });
+  const approved = { id: "a".repeat(64), head: "1".repeat(40), symbolicRef: "refs/heads/main", index: "2".repeat(64) };
+  const status = (files: unknown[]) =>
+    data.set("git.status", { isRepo: true, branch: "main", files, workbenchRepository: approved });
   status([
     { path: "alpha.md", index: " ", worktree: "M" },
     { path: "beta.md", index: "?", worktree: "?" },
@@ -476,7 +479,11 @@ test("Git 全部暂存作用于搜索前的工作区，取消暂存覆盖重命�
   expect(container.querySelectorAll('[data-testid="git-change"]')).toHaveLength(0);
   await clickButton(button("暂存区"));
   await clickButton(button("全部取消暂存"));
-  expect(call).toHaveBeenLastCalledWith("git.unstage", { paths: ["alpha.md", "old.md", "beta.md"] }, { write: true });
+  expect(call).toHaveBeenLastCalledWith(
+    "git.unstage.approved",
+    { paths: ["alpha.md", "beta.md", "old.md"], expected: approved },
+    { write: true, intentKey: expect.any(String) },
+  );
 });
 
 test("一次保存远端及认证，认证失败后只重试原远端的认证", async () => {

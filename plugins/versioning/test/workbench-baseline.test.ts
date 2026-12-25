@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { VaultGit } from "../src/engine/repo.js";
+import { errors } from "@huhu/contracts";
 
 const directories: string[] = [];
 afterEach(() => {
@@ -214,3 +215,98 @@ test("同一个工作区暂存状态绑定所见完整 index，普通重新暂�
   expect(f.index()).toEqual(afterStage);
   expect(readFileSync(f.file, "utf8")).toBe("base\nworking B\n");
 }, 30_000);
+
+test("原生批准取消暂存保留另一项部分暂存与工作区，实际index/HEAD锁阻断正常并行Git修改", async () => {
+  const f = fixture();
+  const other = path.join(f.root, "保留.md");
+  f.write("base one\n");
+  writeFileSync(other, "base other\n");
+  f.git("add", "--", "笔记.md", "保留.md");
+  f.git("commit", "-qm", "base");
+  f.git("branch", "other");
+  f.write("staged one\n");
+  writeFileSync(other, "staged other\n");
+  f.git("add", "--", "笔记.md", "保留.md");
+  f.write("working one\n");
+  writeFileSync(other, "working other\n");
+  const before = f.index();
+  const repo = new VaultGit(f.root);
+  const expected = await repo.workbenchBaseline();
+  const config = f.git("config", "--local", "--list");
+  const check = vi.fn(() => {
+    expect(existsSync(path.join(f.root, ".git", "index.lock"))).toBe(true);
+    expect(existsSync(path.join(f.root, ".git", "HEAD.lock"))).toBe(true);
+    // Both are ordinary commands from the same user's other Git client. They may not
+    // change the approved snapshot while the transaction holds Git's own locks.
+    expect(() => f.git("add", "--", "保留.md")).toThrow();
+    expect(() => f.git("symbolic-ref", "HEAD", "refs/heads/other")).toThrow();
+    expect(f.index()).toEqual(before);
+  });
+  const receipt = await repo.unstageApproved(["笔记.md"], expected, check);
+  expect(receipt).toMatchObject({ ok: true, index: f.digest() });
+  expect(check).toHaveBeenCalledTimes(1);
+  expect(f.index()).not.toEqual(before);
+  expect(f.git("show", ":笔记.md")).toBe("base one");
+  expect(f.git("show", ":保留.md")).toBe("staged other");
+  expect(readFileSync(f.file, "utf8")).toBe("working one\n");
+  expect(readFileSync(other, "utf8")).toBe("working other\n");
+  expect(f.git("rev-parse", "HEAD")).toBe(expected.head);
+  expect(f.git("symbolic-ref", "HEAD")).toBe(expected.symbolicRef);
+  expect(f.git("config", "--local", "--list")).toBe(config);
+  expect(existsSync(path.join(f.root, ".git", "index.lock"))).toBe(false);
+  expect(existsSync(path.join(f.root, ".git", "HEAD.lock"))).toBe(false);
+}, 60_000);
+
+test("取消暂存批准拒绝普通再暂存及同HEAD切换分支，撤权前后留原index和工作文件", async () => {
+  const f = fixture();
+  f.write("base\n");
+  f.git("add", "--", "笔记.md");
+  f.git("commit", "-qm", "base");
+  f.git("branch", "other");
+  const repo = new VaultGit(f.root);
+  f.write("first stage\n");
+  f.git("add", "--", "笔记.md");
+  const first = await repo.workbenchBaseline();
+  f.write("second stage\n");
+  f.git("add", "--", "笔记.md");
+  f.write("working\n");
+  const second = await repo.workbenchBaseline();
+  const bytes = f.index();
+  const allowed = vi.fn();
+  await expect(repo.unstageApproved(["笔记.md"], first, allowed)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  expect(allowed).not.toHaveBeenCalled();
+  expect(f.index()).toEqual(bytes);
+
+  f.git("switch", "other");
+  const afterSwitch = f.index();
+  await expect(repo.unstageApproved(["笔记.md"], second, allowed)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  expect(allowed).not.toHaveBeenCalled();
+  expect(f.index()).toEqual(afterSwitch);
+  const current = await repo.workbenchBaseline();
+  const denied = () => {
+    throw errors.readOnlyVault();
+  };
+  await expect(repo.unstageApproved(["笔记.md"], current, denied)).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+  expect(f.index()).toEqual(afterSwitch);
+  expect(readFileSync(f.file, "utf8")).toBe("working\n");
+  expect(existsSync(path.join(f.root, ".git", "index.lock"))).toBe(false);
+  expect(existsSync(path.join(f.root, ".git", "HEAD.lock"))).toBe(false);
+}, 60_000);
+
+test("未出生分支只取消批准的新文件暂存，不删工作副本或其余新文件", async () => {
+  const f = fixture();
+  const other = path.join(f.root, "保留.md");
+  f.write("initial staging\n");
+  writeFileSync(other, "other stage\n");
+  f.git("add", "--", "笔记.md", "保留.md");
+  f.write("uncommitted working\n");
+  const repo = new VaultGit(f.root);
+  const expected = await repo.workbenchBaseline();
+  expect(expected.head).toBeNull();
+  expect(await repo.unstageApproved(["笔记.md"], expected, () => {})).toMatchObject({ ok: true });
+  expect(f.git("ls-files", "--", "笔记.md")).toBe("");
+  expect(f.git("show", ":保留.md")).toBe("other stage");
+  expect(readFileSync(f.file, "utf8")).toBe("uncommitted working\n");
+  expect(readFileSync(other, "utf8")).toBe("other stage\n");
+  expect(await repo.workbenchBaseline()).toMatchObject({ head: null, symbolicRef: expected.symbolicRef });
+}, 60_000);
