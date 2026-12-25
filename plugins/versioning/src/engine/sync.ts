@@ -34,6 +34,7 @@ import { buildScopePreview, readScopeDestination, type SyncScopeSources } from "
 import type { SyncScopeSelection, SyncScopePreview } from "../shared/sync-scope.js";
 import { ScopeSendConfirmation, SCOPE_MANIFEST_PATH } from "../shared/sync-scope-confirmation.js";
 import type { ScopeSendJournal } from "./sync-scope-journal.js";
+import type { ScopeRestorePointerJournal } from "./sync-scope-restore-journal.js";
 import { captureScopeMaterial, readScopeTip, requireScopeDraftReady, scopeSnapshotRef, sendScopeSnapshot, withPrivateScopeRepository } from "./sync-scope-snapshot.js";
 import { ScopeReceiveSession, type ScopeReceiveContext } from "./sync-scope-receive-session.js";
 import type { WorkbenchRepositoryBaseline } from "./workbench-baseline.js";
@@ -282,6 +283,7 @@ export class VaultSync {
     private readonly candidateValidation?: SyncTreeValidation,
     private readonly scopeSources?: SyncScopeSources,
     private readonly scopeJournal?: ScopeSendJournal,
+    private readonly scopeRestoreJournal?: ScopeRestorePointerJournal,
   ) {
     // 文件名里的 * ? [ 不是通配符：否则排除的 xsecret.md 会被纳入文件 `x*` 的 pathspec 一并加入
     this.git = new GitRunner({ workTree: root, env: { GIT_LITERAL_PATHSPECS: "1", GIT_NO_REPLACE_OBJECTS: "1" } });
@@ -1308,6 +1310,7 @@ export class VaultSync {
   prepareScopeReceiveBook(id: string, bookId: string, signal: AbortSignal | undefined, check: () => void, owner: string) {
     return this.exclusive(async () => {
       const active = this.signal(signal);
+      this.scopeRestoreJournal?.assertCanPrepare();
       const context = await this.scopeReceiveContext(active, check);
       return this.scopeReceiveSession.book(context, owner, id, bookId, this.scopeSources, active);
     });
@@ -1315,6 +1318,46 @@ export class VaultSync {
 
   cancelScopeReceive(id: string, owner: string) {
     return this.exclusive(async () => this.scopeReceiveSession.cancel(owner, id));
+  }
+
+  trackScopeRestore(
+    id: string, bookId: string, previewId: string, signal: AbortSignal | undefined, check: () => void, owner: string,
+  ) {
+    return this.exclusive(async () => {
+      this.requireWritable();
+      const tracker = this.scopeRestoreJournal;
+      if (!tracker) throw errors.invalidInput("本机恢复回执不可用");
+      tracker.assertCanPrepare();
+      const active = this.signal(signal);
+      const pointer = this.scopeReceiveSession.restorePointer(owner, id, bookId, previewId);
+      const context = await this.scopeReceiveContext(active, check);
+      if (context.remote !== pointer.remote || context.ref !== pointer.ref)
+        throw errors.versionConflict("显式资料恢复来源已变化");
+      const tip = await withPrivateScopeRepository(active, (git) =>
+        readScopeTip(git, context.invoke, context.remote, context.ref, active));
+      if (tip !== pointer.commit) throw errors.versionConflict("显式资料已变化，请重新读取并核对恢复");
+      await context.checkCurrent();
+      check();
+      active.throwIfAborted();
+      const tracked = tracker.track(owner, pointer);
+      this.scopeReceiveSession.consumePreparedBook(owner, id, bookId);
+      return tracked;
+    });
+  }
+
+  readScopeRestorePointer(owner: string, check: () => void) {
+    return this.exclusive(async () => {
+      check();
+      return this.scopeRestoreJournal?.current(owner) ?? null;
+    });
+  }
+
+  clearScopeRestorePointer(owner: string, previewId: string, check: () => void) {
+    return this.exclusive(async () => {
+      check();
+      if (!this.scopeRestoreJournal) throw errors.invalidInput("本机恢复回执不可用");
+      return this.scopeRestoreJournal.clear(owner, previewId);
+    });
   }
 
   preview(signal?: AbortSignal, expected?: SyncTarget, check?: () => void): Promise<SyncPreview> {

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { errors } from "@huhu/contracts";
 import { ScopeReceivePreview, ScopeReceivedLedgerArchive } from "../shared/sync-scope-receive.js";
+import { ScopeRestorePointer } from "../shared/sync-scope-restore-pointer.js";
 import { bookMember, receiveScopeSnapshot, receiveSummary } from "./sync-scope-receive.js";
 import type { SyncScopeSources } from "./sync-scope-preview.js";
 import type { ScopeInvocation, ScopeSnapshotManifest } from "./sync-scope-snapshot.js";
@@ -20,6 +21,7 @@ export class ScopeReceiveSession {
     expires: number;
     summary: ScopeReceivePreview;
     manifest: ScopeSnapshotManifest;
+    preparedBookId: string | undefined;
   } | undefined;
 
   dispose() {
@@ -39,8 +41,24 @@ export class ScopeReceiveSession {
     const summary = receiveSummary(snapshot, randomUUID(), remote, ref);
     await checkCurrent();
     signal.throwIfAborted();
-    this.active = { owner, expires: Date.now() + 15 * 60_000, summary, manifest: snapshot.manifest };
+    this.active = { owner, expires: Date.now() + 15 * 60_000, summary, manifest: snapshot.manifest, preparedBookId: undefined };
     return summary;
+  }
+
+  restorePointer(owner: string, id: string, bookId: string, previewId: string) {
+    const current = this.active;
+    if (!current || current.owner !== owner || current.summary.id !== id ||
+      current.expires <= Date.now() || current.preparedBookId !== bookId)
+      throw errors.invalidInput("找不到此书的已核验原生恢复包");
+    return ScopeRestorePointer.parse({
+      previewId, remote: current.summary.remote, ref: current.summary.ref,
+      commit: current.summary.commit, sourceBookId: bookId,
+    });
+  }
+
+  consumePreparedBook(owner: string, id: string, bookId: string) {
+    if (this.active?.owner === owner && this.active.summary.id === id && this.active.preparedBookId === bookId)
+      this.active.preparedBookId = undefined;
   }
 
   async book(
@@ -68,6 +86,8 @@ export class ScopeReceiveSession {
     if (!archive || this.active !== active) throw errors.invalidInput("当前账本无法生成原生恢复包");
     // This is only an archive preparation. Existing Ledger preview/confirm
     // and its own permissions/recovery own the actual new-book write.
-    return ScopeReceivedLedgerArchive.parse(archive);
+    const validated = ScopeReceivedLedgerArchive.parse(archive);
+    active.preparedBookId = bookId;
+    return validated;
   }
 }
