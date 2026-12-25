@@ -1,18 +1,18 @@
 # 2026-12-25 跨电脑接续包（仅接续，不是验收）
 
-生成时刻：2026-12-25 09:14 UTC+8。用户要求将当前可恢复成果持久化到本 Change / GitHub，便于另一电脑接手。此目录不包含真实用户资料、凭据、完整工作机快照、依赖缓存、原始调试日志或构建制品。保留至原整批验收、复盘、清理阶段；现在不得删除其他 reproduction。
+生成时刻：2026-12-25 09:14 UTC+8，09:18 更新实证与远端ref。用户要求将当前可恢复成果持久化到本 Change / GitHub，便于另一电脑接手。此目录不包含真实用户资料、凭据、完整工作机快照、依赖缓存、原始调试日志或构建制品。保留至原整批验收、复盘、清理阶段；现在不得删除其他 reproduction。
 
 ## 文件和校验
 
 - `a14-feature-widget-css.bundle`：原本地 A14 3 个提交的增量 Git 对象，原始末端 `d7889f244c45f0e81d02344efd393dc1488a7103`、tree `2d068a7ecef69b83dd80f2058f68cc956992ca6b`，唯一 prerequisite `57dd8ef3ffd29563630a21188aab2163c24ac8d6`（现有远端 A14 父线）。SHA-256 `46ba14f1e980c34f3093dba6f52e8afb1d7db50d1f2686662ba577d36bf23479`。独立 bare 仓只 fetch prerequisite，确认 d788 不存在后从 bundle 真 fetch，原 SHA/tree、有序三提交完全相同，临时验证仓已回收。原码可以精确恢复，不需要重写历史。
 - `candidate-patches.zip`：100 份选择性审计、去重、保留原字节的必要未验候选 patch / 设计 / 指纹。SHA-256 `e6299a071132246c327a361aea7c560deb4dfb47e631b3e9fcd34ad285dbcc9b`。Zip 每项 SHA-256 已实际逐项核对，含内置 `candidate-index.json`，单独索引 SHA-256 `fc0ad0ee3769450c038ea5fb1b77ce1007ed733659a64117169ceb732787ca46`。选定100项全部存在，无遗漏；旧已应用/已被替代/重复/调试原件没有复制。同一文件内容之旧仓库来源不等于授权新场景。
-- `branch-map.tsv`：本地实际29个开发分支及完整 SHA、有序 parents、实际远端 witness；原核验28个已经由12个远端ref的精确对象或祖先保全，A14叶单独由上述已实证 bundle 完整保全。SHA-256 `9f3aca3d1c560ffccf59250d102f9aa980fa4bedf3d6ad7f8c1aa9ca425518d5`；表为生成时快照，如后来 A14 原ref 已推送，优先核远端直接使用，仍保留 bundle。
+- `branch-map.tsv`：本地实际29个开发分支及完整 SHA、有序 parents、实际远端 witness；29/29 个已由实际 13 个远端 ref 精确对象或祖先保全，有序父核验通过。SHA-256 `ff84036b06d9ca6a5d8f62f08d02b3a71bc6455bda814eec8df9912d1bd77218`；A14 原ref已实际推送并回读原SHA/tree，仍保留 bundle。
 
 ## 在另一电脑恢复原SHA
 
 1. 已有 clone 先 `git status --short --branch` 和 `git worktree list --porcelain`，保护用户已有更改，不 reset/force。全新 clone 使用 `git clone https://github.com/NAMEWTA/huhu.git`。
 2. `git fetch origin`；建议空的独立目录 `git worktree add --detach <handoff-path> origin/handoff/workbench-delivery-2026-12-25`，其中能读到此目录的原字节。已存在远端/本地分支时先核对，勿覆盖。`main` 的默认检出不含未合入交付。
-3. 若 `origin/fix/a14-feature-widget-css` 已存在，`git rev-parse origin/fix/a14-feature-widget-css` 核必须为原 d788（若已由接手人推进，比较 ancestry，而不是退回）。如果此 remote 尚未创建，使用 handoff worktree 中实际 bundle：
+3. 已知 `origin/fix/a14-feature-widget-css` 已实际正常推送并回读。`git rev-parse origin/fix/a14-feature-widget-css` 核必须为原 d788（若已由接手人推进，比较 ancestry，而不是退回）。如果此 remote 尚未创建，使用 handoff worktree 中实际 bundle：
 
 ```sh
 # 在同一仓库任一干净检出执行。BUNDLE_PATH替换为上述handoff目录的真实文件路径。
@@ -29,6 +29,8 @@ git rev-parse fix/a14-feature-widget-css^{tree}
 
 4. 其余原本地叶在 `branch-map.tsv` 中有具体远端见证。先 `git cat-file -e <sha>^{commit}`、用 `git merge-base --is-ancestor <sha> origin/<recover_from>`；需要时 `git branch <local_ref> <sha>`（仅当不存在）。原双亲证明不可改写。取得新的远端进展后按原票语义合并。
 5. 核验 zip（`sha256sum` 或 macOS `shasum -a 256`），在新的独立临时工作目录解压。索引记录每个候选的基准提示、原字节、分组和当前不验收。**不允许批量 apply ZIP、覆盖整个文件、替换新主线文档、在旧票基础从main重做**。每票先读原 spec/task/证据，核目标hunk和实际前置，通过 `git apply --check` 仅检查拟应用的一个patch；tests-only真实红，再产品绿，依原门禁做实际宿主/组合。没有标明确切基准的早期候选必须先用旧上下文真实核对，不猜 SHA。
+
+- 官方 #446 脱敏结构化验收产物 [artifact17762591325](windows-native-v2-51570193849-artifact17762591325.zip)：65,178 bytes，SHA-256 `2238fbd56622f47b875785d4324ccbd8f13ae51da39245b548fe1fddb243cf16`。完整21个 JSON/JSONL 成员原字节保存，CRC/结构/敏感模式检查通过，无原始日志、用户资料或构建产物。详情见 [官方运行](https://github.com/NAMEWTA/huhu/actions/runs/51570193849) 与下方接续说明。两旧见证2/2、Mail Vitest24文件181/181；原native Mail23/24，原session-flush33/35，均0跳过。三个实际失败：mail.spec.ts:1805 流式上传9 MiB附件；session-flush.spec.ts:224、293 组合输入恢复/磁盘新版保护。先用确切产品523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c、CI4826027886bee204ea8be8c355621aee7024f9a0读原case文件、复现定位再修，不重跑旧被取消run；不可据此签整票。
 
 ## 重点候选的接续顺序
 

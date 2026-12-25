@@ -66,3 +66,7 @@ A04 全部交付与三轮独立审查闭环（终审 `APPROVE`），已双亲合
 ## 2026-12-25 09:14 UTC+8 · Windows原native v2 实测（未签收）
 
 原产品 `523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c`，新exact候选 `4826027886bee204ea8be8c355621aee7024f9a0` 唯一父为该产品、只变3授权CI/guard路径。[CI 51570193849](https://github.com/NAMEWTA/huhu/actions/runs/51570193849) (Windows [job159386735957](https://github.com/NAMEWTA/huhu/actions/runs/51570193849/job/159386735957)) 实际失败；资源准入、install/build/Chromium、两个原A04定向 Windows 首败见证2/2、完整Mail项目24文件均通过，完整原生Mail旅程和完整session-flush均实际exit1；其余4job skipped。官方原脱敏[artifact17762591325](https://github.com/NAMEWTA/huhu/actions/runs/51570193849/artifacts/17762591325)，65,178B，SHA256 `2238fbd56622f47b875785d4324ccbd8f13ae51da39245b548fe1fddb243cf16`，2027-01-07 11:08:41 UTC期满。阶段结果真实核，逐case数/失败名称仍待原artifact内容验证，不按推测写数。旧v1 [51569180500](https://github.com/NAMEWTA/huhu/actions/runs/51569180500)因额外vendor超scope取消且Win旧PS context guard拒新ref，未跑任何原生真实见证。恢复先取并核官方summary/cases，不重触旧run。当前 scoped 本地组合237/237与build不等于native整体/A24通过。
+
+## 2026-12-25 09:18 UTC+8 · #446 原case真实回读补证
+
+原产品 `523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c`；CI `4826027886bee204ea8be8c355621aee7024f9a0`（[run51570193849/job159386735957](https://github.com/NAMEWTA/huhu/actions/runs/51570193849/job/159386735957)）。原两定向见证2/2；Mail Vitest精确24文件181/181，0skip/todo。完整native Mail23/24，唯一失败 `tests/e2e/workflows/mail.spec.ts:1805`「窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证哈希并可取消」，13,571ms；session-flush33/35，原224、293两条组合输入恢复用例失败；均0skip/todo。实际 [官方artifact原字节与SHA、结构化case及接续说明](../../2026-12-22-workbench-delivery-program/handoff.md)。不能将局部通过作整票通过；三个原失败均需真实复现、修复、全量同候选复验。

@@ -12,3 +12,5 @@
 原 A14 父 `57dd8ef3ffd29563630a21188aab2163c24ac8d6`。tests-only `505a66b105359571b732d6393ed6c0663eb85713` 真2/2失败，私有六种控件CSS和所有业务真实子入口、共享controls不删除的候选后ownership5/5。第一次完整UI249/348；98旧测试仍从已移除根entry导入，1旧同源tokens格式换行。fixture `a14878971a8c81d9dfd2d6ffc8f23842160e6a40` 改真实子entry/同原PostCSS语义token值，没改曲线数值或放宽行为；复验原UI34文件348/348及Notes image-view21/21，0未捕获异常。生产build实际暂停exit130、standalone、feature-widget实际manifest静态图、严格类型、全质量、新CSS bytes及原四路浏览器性能均未验。
 
 2026-12-25 实际恢复原全66文件并原样提交 `d7889f244c45f0e81d02344efd393dc1488a7103`，tree `2d068a7ecef69b83dd80f2058f68cc956992ca6b`。此为独立叶保全而非A14通过。原完整三提交、父和tree经独立bare Git恢复实证，跨电脑通过[接续包](../../2026-12-22-workbench-delivery-program/reproduction/cross-computer-2026-12-25/README.md)恢复原SHA，不用旧分支覆盖。原57dd artifact raw CSS227553/228998 >120KB，JS gzip约497/496KB，勿误报新测量。恢复后按原节点真实build、Web standalone、实际graph、type/quality及E1四真实首用。后续date-controls仅在目前切片真实过后叠，A15/A16需逐hunk适配，原型/字体/其他门禁保持。
+
+09:18 官方已实际正常推送并回读 [fix/a14-feature-widget-css](https://github.com/NAMEWTA/huhu/tree/d7889f244c45f0e81d02344efd393dc1488a7103)，原d788/tree/父均未重写；保全提交无CI运行，仍非签收。
