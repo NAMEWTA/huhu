@@ -1,6 +1,6 @@
 import { chromium, expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { formatWebLocation } from "../../../packages/contracts/src/public-host.js";
 import { seedCommitGraph } from "../../../packages/ui/test/commit-graph-fixture.js";
@@ -45,6 +45,10 @@ test("桌面版本历史打开原名笔记，Git 全部暂存、取消与提交�
 
     const versioning = page.getByRole("button", { name: "版本历史", exact: true }).first();
     await versioning.click();
+    // Initialized repositories now open the real Git graph on first entry.
+    // File history remains an explicit ordinary navigation target.
+    await expect(page.getByTestId("commit-graph")).toBeVisible();
+    await page.getByTestId("versioning-nav-history").click();
     await page.getByTestId("history-file").fill("议程");
     await page.getByRole("option", { name: note, exact: true }).click();
     await page.getByTestId("history-entry").filter({ hasText: "验收修订" }).click();
@@ -58,6 +62,7 @@ test("桌面版本历史打开原名笔记，Git 全部暂存、取消与提交�
     writeFileSync(path.join(vault, "二号待提交.md"), "二号内容\n");
     await versioning.click();
     await page.getByTestId("versioning-nav-git").click();
+    await page.getByRole("button", { name: "返回 Git 变更", exact: true }).click();
     const files = page.getByTestId("git-change").locator("button[aria-pressed]");
     await expect(files).toHaveCount(2);
     const second = files.nth(1);
@@ -128,6 +133,105 @@ test("桌面版本历史打开原名笔记，Git 全部暂存、取消与提交�
     expect(readFileSync(path.join(vault, note), "utf8")).toBe(editedText);
   } finally {
     await close();
+  }
+});
+
+test("B03 部分暂存与普通重新暂存后刷新同一路径的已核对差异", async () => {
+  test.setTimeout(90_000);
+  const { page, vault, close } = await openApp({}, withPluginChoices({ versioning: true }, prepare));
+  const source = path.join(vault, note);
+  try {
+    await engineReady(page);
+    await page.setViewportSize({ width: 1360, height: 900 });
+    writeFileSync(source, "# 议程\n\n待暂存的第一份正文\n");
+    git(vault, "add", "--", note);
+    writeFileSync(source, "# 议程\n\n仍未暂存的第一份正文\n");
+    const baseline = git(vault, "rev-parse", "HEAD");
+    const firstIndex = readFileSync(path.join(vault, ".git", "index"));
+    await page.getByRole("button", { name: "版本历史", exact: true }).first().click();
+    await expect(page.getByTestId("commit-graph")).toBeVisible();
+    await page.getByRole("button", { name: "返回 Git 变更", exact: true }).click();
+    await page.getByRole("button", { name: "暂存区", exact: true }).click();
+    await page.getByTestId("git-staged").filter({ hasText: note }).locator("button[aria-pressed]").click();
+    const diff = page.getByTestId("git-page").locator(".version-diff");
+    await expect(diff).toContainText("待暂存的第一份正文");
+    await expect(diff).not.toContainText("仍未暂存的第一份正文");
+    expect(readFileSync(path.join(vault, ".git", "index"))).toEqual(firstIndex);
+
+    await page.getByLabel("提交说明").fill("保留草稿");
+    await page.getByRole("button", { name: "提交", exact: true }).click();
+    await page.getByRole("dialog", { name: "确认提交" }).getByRole("button", { name: "取消" }).click();
+    expect(git(vault, "rev-parse", "HEAD")).toBe(baseline);
+
+    writeFileSync(source, "# 议程\n\n待暂存的第二份正文\n");
+    git(vault, "add", "--", note);
+    writeFileSync(source, "# 议程\n\n仍未暂存的第二份正文\n");
+    const nextIndex = readFileSync(path.join(vault, ".git", "index"));
+    expect(nextIndex).not.toEqual(firstIndex);
+    await page.getByRole("button", { name: "刷新变更" }).click();
+    await expect(diff).toContainText("待暂存的第二份正文");
+    await expect(diff).not.toContainText("待暂存的第一份正文");
+    await expect(diff).not.toContainText("仍未暂存的第二份正文");
+    await expect(page.getByLabel("提交说明")).toHaveValue("保留草稿");
+    expect(git(vault, "rev-parse", "HEAD")).toBe(baseline);
+    expect(readFileSync(path.join(vault, ".git", "index"))).toEqual(nextIndex);
+    expect(readFileSync(source, "utf8")).toBe("# 议程\n\n仍未暂存的第二份正文\n");
+  } finally {
+    await close();
+  }
+});
+
+test("B04 只推送已提交内容与原按范围同步入口区分", async () => {
+  test.setTimeout(120_000);
+  const { page, vault, close } = await openApp({}, withPluginChoices({ versioning: true }, prepare));
+  const remote = mkdtempSync(path.join(path.dirname(vault), "huhu-push-only-"));
+  try {
+    git(remote, "init", "--bare", "-q", "--initial-branch=main", "--template=");
+    await engineReady(page);
+    await page.setViewportSize({ width: 1360, height: 900 });
+    await call(page, "sync.update", { remote, branch: "main" });
+    const source = path.join(vault, note);
+    const stagedText = "# 议程\n\n只暂存的正文\n";
+    const workingText = "# 议程\n\n只存工作区的正文\n";
+    writeFileSync(source, stagedText);
+    git(vault, "add", "--", note);
+    writeFileSync(source, workingText);
+    const localOnly = "从未提交的笔记.md";
+    writeFileSync(path.join(vault, localOnly), "不在任何提交\n");
+    const head = git(vault, "rev-parse", "HEAD");
+    const index = readFileSync(path.join(vault, ".git", "index"));
+    const config = readFileSync(path.join(vault, ".git", "config"));
+    await page.getByRole("button", { name: "版本历史", exact: true }).first().click();
+    await page.getByTestId("versioning-nav-sync").click();
+    await page.getByTestId("sync-push-head").click();
+    const preview = page.getByTestId("push-head-preview");
+    await expect(preview).toContainText(head.slice(0, 12));
+    await expect(preview).toContainText(note);
+    await expect(preview).toContainText("未提交");
+    await expect(preview).not.toContainText(localOnly);
+    await page.getByTestId("push-head-cancel").click();
+    await expect(preview).toHaveCount(0);
+    expect(git(remote, "for-each-ref", "--format=%(refname)")).toBe("");
+    expect(readFileSync(path.join(vault, ".git", "index"))).toEqual(index);
+    await page.getByTestId("sync-push-head").click();
+    await expect(preview).toBeVisible();
+    await page.getByTestId("push-head-confirm").click();
+    await expect(page.getByTestId("sync-message")).toContainText("远端已回读");
+    expect(git(remote, "rev-parse", "main")).toBe(head);
+    expect(git(remote, "show", "main:" + note)).toBe(editedText.trim());
+    expect(git(remote, "-c", "core.quotepath=false", "ls-tree", "-r", "--name-only", "main").split("\n")).not.toContain(
+      localOnly,
+    );
+    expect(git(vault, "rev-parse", "HEAD")).toBe(head);
+    expect(git(vault, "show", ":" + note)).toBe(stagedText.trim());
+    expect(readFileSync(path.join(vault, ".git", "index"))).toEqual(index);
+    expect(readFileSync(path.join(vault, ".git", "config"))).toEqual(config);
+    expect(readFileSync(source, "utf8")).toBe(workingText);
+    expect(readFileSync(path.join(vault, localOnly), "utf8")).toBe("不在任何提交\n");
+    await expect(page.getByTestId("sync-push")).toHaveText("按范围提交并推送");
+  } finally {
+    await close();
+    rmSync(remote, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
 
