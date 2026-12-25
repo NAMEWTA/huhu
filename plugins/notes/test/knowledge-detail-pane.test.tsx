@@ -841,3 +841,79 @@ test("离开未停顿的记忆输入不会后台搜索，审核与普通列表�
     vi.useRealTimers();
   }
 });
+
+test("Wiki 旧页先说明已过时，只在明确要求后读取该修订和引用，不进入编辑或写入", async () => {
+  const date = "2026-12-16T16:09:00Z";
+  const page = {
+    id: "wiki-aaaa1",
+    ref: wikiRef,
+    title: "合成修订页",
+    path: "notes/synthetic-wiki.md",
+    category: "topic",
+    freshness: { state: "stale", checkedAt: date },
+    revision: "rev-bbbb1",
+    sourceRefs: [sourceRef],
+    generatedAt: date,
+    conflictCount: 0,
+    gapCount: 0,
+  };
+  const open = vi.fn();
+  handlers["wiki.pages"] = () => ok({ pages: [page] });
+  handlers["knowledge.read"] = (input) => {
+    if (input.ref === wikiRef) {
+      return ok({
+        ...wikiHit,
+        title: page.title,
+        content: "## 历史记录\n只读快照",
+        coverage: { state: "complete" },
+        freshness: page.freshness,
+        historical: true,
+      });
+    }
+    if (input.ref === sourceRef) {
+      return ok({
+        ref: sourceRef,
+        title: "合成引用",
+        content: "合成来源修订正文",
+        contentKind: "source",
+        sourceRefs: [],
+        freshness: page.freshness,
+        historical: true,
+      });
+    }
+    throw new Error("unexpected synthetic Wiki read");
+  };
+  await act(async () =>
+    root.render(
+      wrap(
+        <KnowledgeWiki
+          writable={false}
+          selectedFile={null}
+          pageId={page.id}
+          select={vi.fn()}
+          project=""
+          setProject={vi.fn()}
+          open={open}
+        />,
+      ),
+    ),
+  );
+  await waitFor(() => expect(named("查看历史修订")).toBeDefined());
+  expect(reads()).toEqual([]);
+  expect(named("打开笔记编辑")).toBeUndefined();
+  await click(named("查看历史修订")!);
+  await waitFor(() => expect(named("打开来源 1")).toBeDefined());
+  expect(container.textContent).toContain("历史修订 · 只读");
+  expect(reads()).toEqual([{ ref: wikiRef, freshness: "allow_stale" }]);
+  await click(named("打开来源 1")!);
+  await waitFor(() => expect(document.querySelector("dialog[open]")?.textContent).toContain("合成来源修订正文"));
+  expect(reads()).toEqual([
+    { ref: wikiRef, freshness: "allow_stale" },
+    { ref: sourceRef, freshness: "allow_stale" },
+  ]);
+  expect(named("在来源笔记中定位")).toBeUndefined();
+  await click(named("关闭来源")!);
+  await waitFor(() => expect(document.querySelector("dialog[open]")).toBeNull());
+  expect(open).not.toHaveBeenCalled();
+  expect(calls.some(({ capability }) => capability === "wiki.restore" || capability === "knowledge.jobs.queue")).toBe(false);
+});
