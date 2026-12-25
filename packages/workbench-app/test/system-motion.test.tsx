@@ -627,6 +627,33 @@ test("网关主分类与 MCP 标签分别切换，策略筛选 Esc 丢弃选择�
   expect(fixtures.call).not.toHaveBeenCalled();
 });
 
+test("MCP原策略仍ready而库读取未返回时，观察到加载并保持禁止写；明确只读不是加载", async () => {
+  const gateway = {
+    canManageToolPolicy: true,
+    toolAccess: { state: "ready", revision: 1, choices: {} },
+    mcp: { enabled: false },
+  };
+  const observer = vi.fn((_props: { writable: boolean; authorizationPending?: boolean }) => null);
+  const registry = new ContributionRegistry();
+  registry.register({ grantPanels: [{ id: "pending-observation", plugin: "kernel", component: observer }] });
+  registry.setEnabledPlugins([]);
+  fixtures.data.set("gateway.get", gateway);
+  const render = () => mount(<McpSection registry={registry} onNavigate={noop} />);
+  await render();
+  expect(observer.mock.lastCall?.[0]).toMatchObject({ writable: false, authorizationPending: true });
+  fixtures.data.set("vault.info", { readOnly: false });
+  await render();
+  expect(observer.mock.lastCall?.[0]).toMatchObject({ writable: true, authorizationPending: false });
+  fixtures.data.set("vault.info", { readOnly: true });
+  await render();
+  expect(observer.mock.lastCall?.[0]).toMatchObject({ writable: false, authorizationPending: false });
+  fixtures.data.delete("vault.info");
+  fixtures.data.set("gateway.get", { ...gateway, canManageToolPolicy: false });
+  await render();
+  expect(observer.mock.lastCall?.[0]).toMatchObject({ writable: false, authorizationPending: false });
+  expect(fixtures.call).not.toHaveBeenCalled();
+});
+
 test("网关授权行通过行尾入口确认撤销，失败和取消保留授权，成功才隐藏", async () => {
   const policy = {
     state: "ready" as const,
