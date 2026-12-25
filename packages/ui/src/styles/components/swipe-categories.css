@@ -87,6 +87,12 @@
   background: var(--muted-bg);
   color: var(--faint);
 }
+/* Disabled colors and their count are semantic; switch immediately even when
+   enabled categories retain their normal color transition. */
+.hu-swipe-tab:is(:disabled, [aria-disabled="true"]),
+.hu-swipe-tab:is(:disabled, [aria-disabled="true"]) .hu-swipe-count {
+  transition: none;
+}
 @media (forced-colors: active) {
   .hu-swipe-tab:is(:disabled, [aria-disabled="true"]),
   .hu-swipe-tab:is(:disabled, [aria-disabled="true"]) .hu-swipe-count {

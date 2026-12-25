@@ -368,6 +368,9 @@
   border-color: var(--line);
   box-shadow: none;
   opacity: 1;
+  /* The generic control rule still transitions disabled buttons. Do not interpolate
+     a disabled semantic palette through an unreadable color on theme/forced-color changes. */
+  transition: none;
   cursor: not-allowed;
 }
 @media (forced-colors: active) {
