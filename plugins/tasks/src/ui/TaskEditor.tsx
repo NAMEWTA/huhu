@@ -1,11 +1,13 @@
 import { futureReminderTime, TaskDtoSchema, TaskPatchSchema, type TaskFolderTree } from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { TaskExecutionTargetField } from "./TaskExecutionTargetField.js";
+import { TaskEditorTagField } from "./TaskEditorTagField.js";
 import { FolderOptions } from "./TaskFolderEditor.js";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { agentById, dispatchTargetReason } from "@huhu/plugin-homecli/shared";
-import { normalizeTag, type TaskDto, type TaskHistorySelection } from "@huhu/contracts";
+import { normalizeTag, type TaskDto } from "@huhu/contracts";
 import { Button } from "@huhu/ui/controls";
-import { useExecutionTargets, waitingTarget } from "./execution-targets.js";
+import { useExecutionTargets } from "./execution-targets.js";
 import {
   Banner,
   ConfirmDialog,
@@ -17,7 +19,6 @@ import {
   Combobox,
   Field,
   FormDialog,
-  IconButton,
   Select,
 } from "@huhu/ui";
 import { CalendarDateField, DateTimeField } from "@huhu/ui/date-controls";
@@ -35,7 +36,7 @@ import {
   useWorkbenchTimeZone,
   WorkbenchTimeZoneStatus,
 } from "@huhu/workbench";
-import { Bot, User, FolderOpen, X } from "lucide-react";
+import { Bot, User, FolderOpen } from "lucide-react";
 import { type ReactNode, useCallback, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { draftFromTask, draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
 import {
@@ -70,141 +71,6 @@ interface Space {
   machineId: string;
   binding?: { status: string };
 }
-function historyOption(nativeId: string, selection: TaskHistorySelection | undefined): string {
-  return JSON.stringify([
-    "resume",
-    nativeId,
-    selection?.historyId,
-    selection?.historyRevision,
-    selection?.machineId,
-    selection?.spaceId,
-    selection?.spaceRevision,
-  ]);
-}
-
-function DispatchTargetSelect({
-  field,
-  query,
-  target,
-  error,
-  onChange,
-}: {
-  field: string;
-  query: ReturnType<typeof useExecutionTargets>;
-  target: TaskDraft["target"];
-  error: string | null;
-  onChange(target: TaskDraft["target"], provider?: string): void;
-}) {
-  const entries = (query.data ?? []).flatMap((entry) => {
-    if (entry.mode === "existing" && entry.sessionId)
-      return [{ ...entry, value: `session:${entry.sessionId}`, label: entry.sessionId }];
-    if (entry.mode === "resume" && entry.nativeSessionId && entry.history)
-      return [
-        {
-          ...entry,
-          value: historyOption(entry.nativeSessionId, entry.history),
-          label: `${entry.historyTitle ?? "原生历史"} · ${entry.nativeSessionId.slice(0, 8)}`,
-        },
-      ];
-    return [];
-  });
-  const picked = target?.mode === "existing" ? target.sessionId : null;
-  const savedHistory = target?.mode === "resume";
-  const value = picked
-    ? `session:${picked}`
-    : savedHistory
-      ? historyOption(target.nativeSessionId, target.history)
-      : "new";
-  const missing = value !== "new" && !entries.some((entry) => entry.value === value);
-  const message = error ?? query.issue;
-  const renderOption = ({ value, label, provider, available, reason }: (typeof entries)[number]) => {
-    const waiting = waitingTarget(reason);
-    return (
-      <option key={value} value={value} disabled={!available && !waiting}>
-        {agentById(provider)?.displayName ?? provider} · {label} · {available ? "可用" : dispatchTargetReason(reason)}
-      </option>
-    );
-  };
-  const live = entries.filter((entry) => entry.mode === "existing");
-  const history = entries.filter((entry) => entry.mode === "resume");
-  const unsupported = (query.data ?? []).filter((entry) => entry.mode === "resume" && !entry.history);
-  return (
-    <div className="hu-field">
-      <label className="hu-field-label" htmlFor={field}>
-        会话目标
-      </label>
-      <Select
-        id={field}
-        name="executionTarget"
-        value={value}
-        aria-invalid={message ? true : undefined}
-        aria-describedby={
-          [query.error && `${field}-hint`, message && `${field}-error`].filter(Boolean).join(" ") || undefined
-        }
-        onChange={(e) => {
-          const next = e.target.value;
-          if (next === "new") return onChange({ mode: "new" });
-          const selected = entries.find((entry) => entry.value === next);
-          if (selected?.mode === "existing" && selected.sessionId)
-            onChange({ mode: "existing", sessionId: selected.sessionId }, selected.provider);
-          if (selected?.mode === "resume" && selected.nativeSessionId && selected.history)
-            onChange(
-              { mode: "resume", nativeSessionId: selected.nativeSessionId, history: selected.history },
-              selected.provider,
-            );
-        }}
-      >
-        <option value="new" disabled={!query.newTargets.some((row) => row.available)}>
-          新建会话
-          {query.selected?.mode === "new"
-            ? query.selected.available
-              ? " · 可用"
-              : " · " + dispatchTargetReason(query.selected.reason)
-            : ""}
-        </option>
-        {missing ? (
-          <option value={value} disabled>
-            {savedHistory ? `原生历史 · ${target.nativeSessionId.slice(0, 8)}` : "原会话"} · 当前不可用
-          </option>
-        ) : null}
-        <optgroup label="现有会话">
-          {live.length ? (
-            live.map(renderOption)
-          ) : (
-            <option value="no-session" disabled>
-              没有可用的现有会话
-            </option>
-          )}
-        </optgroup>
-        {history.length > 0 || unsupported.length > 0 ? (
-          <optgroup label="原生历史">
-            {history.map(renderOption)}
-            {unsupported.map(({ provider, reason }) => (
-              <option key={provider} value={`history-unavailable:${provider}`} disabled>
-                {agentById(provider)?.displayName ?? provider} · {dispatchTargetReason(reason)}
-              </option>
-            ))}
-          </optgroup>
-        ) : (
-          <option value="no-history" disabled>
-            暂无可恢复的原生历史
-          </option>
-        )}
-      </Select>
-      {message ? (
-        <p id={`${field}-error`} className="hu-field-error">
-          {message}
-        </p>
-      ) : null}
-      {query.error ? (
-        <p id={`${field}-hint`} role="status" className="tasks-hint">
-          暂时无法读取工作区会话，重连后可再选择。
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
 export type EditorDraft = TaskDraft & { prerequisiteId?: string | undefined; reminderAt?: string | null | undefined };
 
 /** 新建与编辑共用表单，Agent 执行配置排在通用字段之后。 */
@@ -1233,57 +1099,19 @@ export function TaskEditor({
     </Field>
   );
   const tagsField = (
-    <Field label={t.editor.tags} htmlFor={tagId} layout={start ? "inline" : undefined}>
-      <div className="tasks-tag-field" data-testid="task-tags">
-        {draft.tags.map((tag) => (
-          <span key={tag} className="tasks-tag">
-            {tag}
-            <IconButton
-              icon={X}
-              controlSize="micro"
-              label={t.editor.removeTag(tag)}
-              onClick={() =>
-                set(
-                  "tags",
-                  draft.tags.filter((x) => x !== tag),
-                )
-              }
-            />
-          </span>
-        ))}
-        <input
-          id={tagId}
-          data-control-size="compact"
-          value={tagInput}
-          placeholder={t.editor.tagPlaceholder}
-          onCompositionStart={() => {
-            composingTag.current = true;
-          }}
-          onCompositionEnd={() => {
-            composingTag.current = false;
-          }}
-          onChange={(e) => {
-            const next = e.target.value;
-            if (!composingTag.current && /[,，]$/.test(next)) addTag(next.slice(0, -1));
-            else {
-              setTagInput(next);
-              setDirty(true);
-            }
-          }}
-          onKeyDown={(e) => {
-            if (composingTag.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
-            if (e.key === "Enter" && (!start || tagInput.trim())) {
-              e.preventDefault();
-              if (tagInput.trim()) addTag(tagInput);
-            } else if (e.key === "Backspace" && tagInput === "" && draft.tags.length > 0)
-              set("tags", draft.tags.slice(0, -1));
-          }}
-          onBlur={() => {
-            if (!composingTag.current && tagInput.trim()) addTag(tagInput);
-          }}
-        />
-      </div>
-    </Field>
+    <TaskEditorTagField
+      id={tagId}
+      editing={!!start}
+      tags={draft.tags}
+      input={tagInput}
+      composing={composingTag}
+      onTags={(tags) => set("tags", tags)}
+      onInput={(value) => {
+        setTagInput(value);
+        setDirty(true);
+      }}
+      onAdd={addTag}
+    />
   );
   const dates = (
     <>
@@ -1535,7 +1363,7 @@ export function TaskEditor({
           </div>
           <div className="tasks-execution-pair">
             {draft.spaceId && !directoryIssue ? (
-              <DispatchTargetSelect
+              <TaskExecutionTargetField
                 field={targetId}
                 query={targets}
                 target={draft.target}
