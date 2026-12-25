@@ -23,7 +23,7 @@ import {
   type Settings,
   type VaultIndexSnapshot,
 } from "@huhu/contracts";
-import type { EditorAssetOpenOrigin, RichEditorPort } from "@huhu/editor/rich";
+import type { RichEditorPort } from "@huhu/editor/rich";
 import {
   host,
   onOpenRequest,
@@ -90,16 +90,9 @@ import { KnowledgeRestoreNotice } from "./KnowledgeRestoreNotice.js";
 import type { WikiPages } from "../shared/wiki.js";
 import { VaultTextIndex } from "./VaultTextIndex.js";
 import { KnowledgeJobs } from "./KnowledgeJobs.js";
-import {
-  DocumentImageIntents,
-  type DocumentImageIntent,
-  type DocumentImageSource,
-} from "./viewers/document-image-intents.js";
+import { useNotesAssetPresentation } from "./useNotesAssetPresentation.js";
 
 const FileViewer = lazy(() => import("./viewers/FileViewer.js").then(({ FileViewer }) => ({ default: FileViewer })));
-const DocumentImageViewer = lazy(() =>
-  import("./viewers/ImageAndUnknown.js").then(({ ImageView }) => ({ default: ImageView })),
-);
 const AgentsTextViewer = lazy(() =>
   import("./viewers/AgentsTextViewer.js").then((m) => ({ default: m.AgentsTextViewer })),
 );
@@ -148,27 +141,6 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const [shell, dispatch] = useReducer(shellReducer, vaultId, (v) => restoreShellState(v, loadTabs(v)));
   const vaultRef = useRef(vaultId);
   vaultRef.current = vaultId;
-  const viewerSequence = useRef(0);
-  const [viewerOpenIntent, setViewerOpenIntent] = useState<{
-    vaultId: string;
-    path: string;
-    serial: number;
-    origin: HTMLElement | null;
-    presentation?: "detail" | "catalog";
-    consume(): boolean;
-  } | null>(null);
-  const [documentImage, setDocumentImage] = useState<{
-    intent: DocumentImageIntent;
-    path: string;
-    size: number;
-    mtimeMs: number;
-    ext: string;
-    origin: HTMLElement | null;
-    restoreFocus?: (() => boolean) | undefined;
-    isCurrent(): boolean;
-    canRead(): boolean;
-  } | null>(null);
-  const [documentImageIntents] = useState(() => new DocumentImageIntents());
   const tab = activeTab(shell.tabs);
   /** 当前标签对应的真实文件：文件标签 = 其路径；档案记录标签 = 该档案的 index.md（同一文件同一会话，E04）。 */
   const selected = tab ? tabFilePath(tab) : null;
@@ -568,52 +540,32 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   );
   const selectedFile =
     tab?.kind === "file" && !restrictedFile ? (fileRefs.find((f) => f.path === tab.path) ?? null) : null;
-  useLayoutEffect(() => {
-    if (
-      viewerOpenIntent &&
-      (viewerOpenIntent.vaultId !== vaultId || viewerOpenIntent.path !== selected || restrictedFile)
-    ) {
-      ++viewerSequence.current;
-      setViewerOpenIntent(null);
-    }
-  }, [viewerOpenIntent, vaultId, selected, restrictedFile]);
   const documentCanRead =
     !permissions.error &&
     !permissions.isPending &&
     !!permissions.data?.some((entry) => entry.name === "vault.readBinary") &&
     !indexEntries.error;
   const documentSourceKey = tab ? tabKey(tab) : null;
-  const documentImageSource = useMemo<DocumentImageSource>(
-    () => ({
-      vaultId,
-      generation: engine.connectionGeneration,
-      key: documentSourceKey,
-      path: selected,
-      active: active && paneActive && knowledgeView === "files" && !restrictedFile,
-      canRead: documentCanRead,
-    }),
-    [
-      vaultId,
-      engine.connectionGeneration,
-      documentSourceKey,
-      selected,
-      active,
-      paneActive,
-      knowledgeView,
-      restrictedFile,
-      documentCanRead,
-    ],
-  );
-  const documentImageContext = useRef({ source: documentImageSource, fileRefs });
-  documentImageContext.current = { source: documentImageSource, fileRefs };
-  const liveDocumentImage = documentImage && documentImage.isCurrent() ? documentImage : null;
-  useLayoutEffect(() => {
-    // Cleanup of the superseded state must never consume a newer, still-pending intent.
-    if (documentImage && !documentImage.isCurrent()) {
-      documentImageIntents.retire(documentImage.intent);
-      setDocumentImage((current) => (current?.intent === documentImage.intent ? null : current));
-    }
-  }, [documentImage, documentImageIntents, documentImageSource, fileRefs]);
+  const {
+    viewerOpenIntent,
+    documentImageSource,
+    prepareViewerOpen,
+    openDocumentResource,
+    renderDocumentImageOverlay,
+  } = useNotesAssetPresentation({
+    vaultId,
+    generation: engine.connectionGeneration,
+    documentSourceKey,
+    selected,
+    active,
+    paneActive,
+    knowledgeView,
+    restrictedFile,
+    documentCanRead,
+    vaultRef,
+    notesRoot,
+    fileRefs,
+  });
   const folderOptions = useMemo(() => {
     const dirs = [
       ...(folders.data ?? []),
@@ -841,25 +793,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     setFolderSelection(null);
     showDocuments();
     pendingArchive.current = null;
-    const serial = ++viewerSequence.current;
-    if (!restricted && !/\.md$/i.test(path) && (!hasProtectedSegment(path) || isKnowledgeWikiPath(path))) {
-      const currentVault = vaultRef.current;
-      let source = document.activeElement;
-      while (source?.shadowRoot?.activeElement) source = source.shadowRoot.activeElement;
-      let used = false;
-      setViewerOpenIntent({
-        vaultId: currentVault,
-        path,
-        serial,
-        presentation,
-        origin: source instanceof HTMLElement ? source : null,
-        consume: () => {
-          if (used || viewerSequence.current !== serial || vaultRef.current !== currentVault) return false;
-          used = true;
-          return true;
-        },
-      });
-    } else setViewerOpenIntent(null);
+    prepareViewerOpen(path, restricted, presentation);
     dispatch({
       type: "open",
       tab: fileTab(vaultRef.current, path, agentsTree ? "agents" : restricted ? "viewer" : "rich"),
@@ -927,72 +861,6 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   /** 链接 / 请求 / 命令面板的打开：档案的 index.md 就是档案记录标签，其余是文件标签。 */
   const openLinked = (path: string): void => (archiveNoteRoute(path) ? openArchive(path) : openNote(path));
 
-  /** Use the existing document asset open action, without remounting its editor or moving its cursor. */
-  const openDocumentResource = (source: DocumentImageSource, target: string, captured?: EditorAssetOpenOrigin) => {
-    const initial = documentImageContext.current;
-    // The source token is captured at the real editor callback. Validate before allocating any new serial.
-    if (!documentImageIntents.matches(source, initial.source)) return;
-    if (
-      captured &&
-      (!captured.isCurrent() ||
-        !notesRoot.current?.contains(captured.target) ||
-        !captured.target.closest('[data-testid="note-document"]'))
-    )
-      return;
-    const record = initial.fileRefs.find((item) => item.path === target)?.file;
-    if (!record || !initial.source.canRead || hasProtectedSegment(target)) return openLinked(target);
-    const intent = documentImageIntents.begin(source, initial.source);
-    if (!intent) return;
-    const origin = captured
-      ? captured.target
-      : (() => {
-          const original = document.activeElement;
-          const editor = notesRoot.current?.querySelector<HTMLElement>(
-            '[data-testid="note-document"] [data-testid="markdown-editor"] :is(.ProseMirror,.cm-content)',
-          );
-          return original instanceof HTMLElement && editor?.contains(original) ? original : (editor ?? null);
-        })();
-    const current = () => {
-      const now = documentImageContext.current,
-        metadata = now.fileRefs.find((item) => item.path === target)?.file;
-      return (
-        documentImageIntents.isCurrent(intent, now.source) &&
-        (!captured || captured.isCurrent()) &&
-        metadata?.size === record.size &&
-        metadata?.mtimeMs === record.mtimeMs
-      );
-    };
-    const canRead = () => current() && documentImageIntents.canRead(intent, documentImageContext.current.source);
-    void import("./viewers/dispatch.js")
-      .then(({ chooseViewer }) => {
-        if (!canRead()) return;
-        const choice = chooseViewer(target, record.size);
-        if (choice.kind !== "image") {
-          if (documentImageIntents.retire(intent)) openLinked(target);
-          return;
-        }
-        setDocumentImage({
-          intent,
-          path: target,
-          size: record.size,
-          mtimeMs: record.mtimeMs,
-          ext: choice.ext,
-          origin,
-          ...(captured ? { restoreFocus: () => captured.restoreFocus() } : {}),
-          isCurrent: current,
-          canRead,
-        });
-      })
-      .catch(() => {
-        if (canRead() && documentImageIntents.retire(intent)) openLinked(target);
-      });
-  };
-  const finishDocumentImage = (image: NonNullable<typeof documentImage>) => {
-    if (!image.isCurrent() || !documentImageIntents.finish(image.intent, documentImageContext.current.source))
-      return false;
-    setDocumentImage((current) => (current?.intent === image.intent ? null : current));
-    return true;
-  };
   useWebSelection(
     "notes",
     browse ? null : selected,
@@ -1538,7 +1406,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                         onToggleFavorite={() =>
                           void run("notes.setFavorite", { path: tab.path, favorite: !(current?.favorite === true) })
                         }
-                        onOpen={(target, origin) => openDocumentResource(documentImageSource, target, origin)}
+                        onOpen={(target, origin) => openDocumentResource(documentImageSource, target, origin, openLinked)}
                         onRevealPath={revealFile}
                         onClose={() => closeTab(tabKey(tab))}
                         onMenu={(el, actions) => {
@@ -1619,35 +1487,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           ]}
         />
       </div>
-      {liveDocumentImage ? (
-        <Suspense fallback={null}>
-          <DocumentImageViewer
-            key={liveDocumentImage.intent.serial}
-            path={liveDocumentImage.path}
-            ext={liveDocumentImage.ext}
-            size={liveDocumentImage.size}
-            mtimeMs={liveDocumentImage.mtimeMs}
-            overlay={{
-              origin: liveDocumentImage.origin,
-              restoreFocus: liveDocumentImage.restoreFocus,
-              isCurrent: liveDocumentImage.isCurrent,
-              canRead: liveDocumentImage.canRead,
-              onBeginClose: () =>
-                liveDocumentImage.isCurrent() &&
-                documentImageIntents.beginClose(liveDocumentImage.intent, documentImageContext.current.source),
-              onDismiss: () => {
-                finishDocumentImage(liveDocumentImage);
-              },
-              onCatalog: () => {
-                if (finishDocumentImage(liveDocumentImage)) openNote(liveDocumentImage.path, false, "catalog");
-              },
-            }}
-            onOpenFile={(path) => {
-              if (finishDocumentImage(liveDocumentImage)) openLinked(path);
-            }}
-          />
-        </Suspense>
-      ) : null}
+      {renderDocumentImageOverlay(openNote, openLinked)}
       {RememberMemory && rememberDraft && (
         <RememberMemory
           draft={rememberDraft}
