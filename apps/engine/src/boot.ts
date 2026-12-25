@@ -233,7 +233,7 @@ async function startEngine(
   defer(() => plugins.disposeAll());
   // Already-admitted asynchronous watcher publication settles while the
   // existing plugin event consumers (including opt-in history) are still live.
-  defer(() => watcher.drainPrepared());
+  defer(() => watcher.waitForPrepared());
   plugins.onRegister = (m, pendingInstall) => {
     if (m.origin === "external") external.declare(m, pendingInstall);
     else registry.declare(m.id, m.contributes.capabilities, pendingInstall);
