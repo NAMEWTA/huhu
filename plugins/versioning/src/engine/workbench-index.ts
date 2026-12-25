@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
-import { constants, existsSync, lstatSync, renameSync, unlinkSync, type BigIntStats } from "node:fs";
-import { copyFile, lstat, mkdir, mkdtemp, open, rm, type FileHandle } from "node:fs/promises";
+import { constants, existsSync, lstatSync, renameSync, rmdirSync, unlinkSync, type BigIntStats } from "node:fs";
+import { copyFile, lstat, mkdir, mkdtemp, open, type FileHandle } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { HuhuError, errors } from "@huhu/contracts";
@@ -21,6 +21,11 @@ const MAX_INDEX_BYTES = 64n * 1024n * 1024n;
 function nativeLockIdentity(file: string): string | null {
   const stat = lstatSync(file, { bigint: true, throwIfNoEntry: false });
   return stat?.isFile() && stat.nlink === 1n ? filesystemIdentity(stat) : null;
+}
+
+function directoryIdentity(file: string): string | null {
+  const stat = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+  return stat?.isDirectory() ? filesystemIdentity(stat) : null;
 }
 
 function ordinaryGitEnvironment(): NodeJS.ProcessEnv {
@@ -250,15 +255,22 @@ export async function unstageWorkbenchIndex(
   let closed = false;
   let published = false;
   let directory: string | undefined;
+  let directoryId: string | null = null;
+  let hooksId: string | null = null;
+  let candidateId: string | null = null;
   let lockIdentity: string | null = null;
   try {
     const opened = await lock.stat({ bigint: true });
     lockIdentity = filesystemIdentity(opened);
     if (!lockIdentity || nativeLockIdentity(lockPath) !== lockIdentity) throw changed();
     directory = await mkdtemp(path.join(path.dirname(indexPath), "huhu-unstage-"));
+    directoryId = directoryIdentity(directory);
+    if (!directoryId) throw changed();
     const candidate = path.join(directory, "index");
     const emptyHooks = path.join(directory, "empty-hooks");
     await mkdir(emptyHooks, { mode: 0o700 });
+    hooksId = directoryIdentity(emptyHooks);
+    if (!hooksId) throw changed();
     const format = (await git.run(["rev-parse", "--show-object-format"], { signal })).stdout.trim();
     if (format !== "sha1" && format !== "sha256") throw changed();
     const oid = expected.head ?? "0".repeat(format === "sha1" ? 40 : 64);
@@ -275,12 +287,23 @@ export async function unstageWorkbenchIndex(
         throw errors.invalidInput("当前 Git 引用存储无法核验完整原生事务锁。");
       const original: BigIntStats = await lstat(indexPath, { bigint: true });
       if (!original.isFile() || original.nlink !== 1n || original.size > MAX_INDEX_BYTES) throw changed();
+      if (directoryIdentity(directory!) !== directoryId || directoryIdentity(emptyHooks) !== hooksId) throw changed();
       await copyFile(indexPath, candidate, constants.COPYFILE_EXCL);
-      if ((await workbenchIndexDigest(candidate, signal)) !== expected.index) throw changed();
+      candidateId = nativeLockIdentity(candidate);
+      if (!candidateId || (await workbenchIndexDigest(candidate, signal)) !== expected.index) throw changed();
 
       const env = { GIT_INDEX_FILE: candidate, GIT_LITERAL_PATHSPECS: "1", GIT_NO_REPLACE_OBJECTS: "1" };
-      const run = (args: string[], payload?: Buffer) =>
-        git.run(args, { env, signal, ...(payload && { input: payload }) });
+      // The private candidate is not the user's real index; it must not run
+      // the user's index-change hooks. Like verification, this is a command-only
+      // setting and never edits repository configuration.
+      const run = (args: string[], payload?: Buffer) => {
+        if (directoryIdentity(directory!) !== directoryId || directoryIdentity(emptyHooks) !== hooksId) throw changed();
+        return git.run(["-c", "core.hooksPath=" + emptyHooks, ...args], {
+          env,
+          signal,
+          ...(payload && { input: payload }),
+        });
+      };
       const entries = async () => indexEntries((await run(["ls-files", "-v", "--stage", "-z"])).stdout);
       const changedPaths = async () =>
         new Set(
@@ -312,6 +335,9 @@ export async function unstageWorkbenchIndex(
           payload,
         );
       else await run(["update-index", "--force-remove", "-z", "--stdin"], payload);
+      // Native Git may replace its candidate index with a new inode.
+      candidateId = nativeLockIdentity(candidate);
+      if (!candidateId) throw changed();
       const afterEntries = await entries();
       const afterStaged = await changedPaths();
       if ([...selected].some((name) => afterStaged.has(name))) throw changed();
@@ -367,7 +393,31 @@ export async function unstageWorkbenchIndex(
       cleanupFailed = true;
     }
     try {
-      if (directory) await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      // Only resources created/observed by this transaction are ours to
+      // remove. Leave unexpected material for inspection instead of using a
+      // recursive deletion of the directory.
+      if (directory) {
+        if (!directoryId || directoryIdentity(directory) !== directoryId) throw changed();
+        const candidate = path.join(directory, "index");
+        const emptyHooks = path.join(directory, "empty-hooks");
+        const candidateInfo = lstatSync(candidate, { bigint: true, throwIfNoEntry: false });
+        if (candidateInfo) {
+          if (
+            !candidateId ||
+            !candidateInfo.isFile() ||
+            candidateInfo.nlink !== 1n ||
+            filesystemIdentity(candidateInfo) !== candidateId
+          )
+            throw changed();
+          unlinkSync(candidate);
+        }
+        const hooksInfo = lstatSync(emptyHooks, { bigint: true, throwIfNoEntry: false });
+        if (hooksInfo) {
+          if (!hooksId || !hooksInfo.isDirectory() || filesystemIdentity(hooksInfo) !== hooksId) throw changed();
+          rmdirSync(emptyHooks);
+        }
+        rmdirSync(directory);
+      }
     } catch {
       cleanupFailed = true;
     }
