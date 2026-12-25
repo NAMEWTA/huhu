@@ -1076,8 +1076,22 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
       await expect(save).toBeDisabled();
     });
     await test.step("B13-native-35-overlap-resolve", async () => {
-      await overlap.calendar.getByRole("radio", { name: "较晚（第二次）" }).click();
+      const choices = overlap.calendar.getByRole("radiogroup", { name: "该时刻出现两次" });
+      const later = choices.getByRole("radio", { name: "较晚（第二次）", exact: true });
+      const laterLabel = choices.locator("label").filter({
+        has: page.getByRole("radio", { name: "较晚（第二次）", exact: true }),
+      });
+      // React Aria's actual native radio is visually hidden inside this visible, styled label.
+      // Use the real pointer target instead of forcing a click on its clipped input.
+      await expect(later).toHaveCount(1);
+      await expect(later).toBeEnabled();
+      await expect(later).not.toBeChecked();
+      await expect(laterLabel).toHaveCount(1);
+      await expect(laterLabel).toBeVisible();
+      await laterLabel.click();
+      await expect(later).toBeChecked();
       await overlap.calendar.getByRole("button", { name: "完成" }).click();
+      await expect(save).toBeEnabled();
     });
     await test.step("B13-native-36-save-reminder", () => save.click());
     const plans = async () =>

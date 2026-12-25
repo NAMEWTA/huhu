@@ -685,7 +685,13 @@ test("重复时刻在弹层选择较早或较晚，写回消歧选项且不暴�
   expect(popup.textContent).toContain("较早（第一次）");
   expect(popup.textContent).toContain("较晚（第二次）");
   expect(container.textContent).not.toMatch(/UTC|GMT|America/);
-  await act(() => options[1]!.click());
+  const laterLabel = options[1]!.closest("label")!;
+  expect(laterLabel).not.toBeNull();
+  expect(laterLabel.querySelector('input[type="radio"]')).toBe(options[1]);
+  expect(laterLabel.textContent).toContain("较晚（第二次）");
+  expect(options[1]!.checked).toBe(false);
+  await act(() => laterLabel.click());
+  expect(options[1]!.checked).toBe(true);
   expect(changed).toHaveBeenLastCalledWith({
     kind: "local-date-time",
     zone: newYork,
