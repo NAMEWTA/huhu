@@ -119,14 +119,25 @@ const EVENT = "huhu:ssh-device-preferences";
 let raw: string | null | undefined;
 let snapshot = deviceDefaults;
 
+// These validators are pure schemas, not cached device values. Construct them only when
+// there is an actual stored record to validate, not on a fresh/default installation.
+const createStoredSchema = () => schema.partial();
+const createLegacyHighlightSchema = () => z.string().trim().min(1).max(80);
+let storedSchema: ReturnType<typeof createStoredSchema> | undefined;
+let legacyHighlightSchema: ReturnType<typeof createLegacyHighlightSchema> | undefined;
+
 function read(): DevicePreferences {
   try {
     const next = window.localStorage.getItem(KEY);
     if (next !== raw) {
       raw = next;
-      const stored = next === null ? {} : JSON.parse(next);
-      const preferences = schema.partial().parse(stored);
-      const legacy = z.string().trim().min(1).max(80).safeParse(stored.terminalHighlight);
+      if (next === null) {
+        snapshot = deviceDefaults;
+        return snapshot;
+      }
+      const stored = JSON.parse(next);
+      const preferences = (storedSchema ??= createStoredSchema()).parse(stored);
+      const legacy = (legacyHighlightSchema ??= createLegacyHighlightSchema()).safeParse(stored.terminalHighlight);
       const migrated =
         legacy.success && preferences.terminalHighlightRules === undefined
           ? {
@@ -140,7 +151,7 @@ function read(): DevicePreferences {
               ],
             }
           : {};
-      snapshot = next === null ? deviceDefaults : schema.parse({ ...deviceDefaults, ...preferences, ...migrated });
+      snapshot = schema.parse({ ...deviceDefaults, ...preferences, ...migrated });
     }
   } catch {
     snapshot = deviceDefaults;
