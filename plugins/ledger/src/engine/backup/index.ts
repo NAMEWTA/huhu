@@ -216,6 +216,32 @@ export class LedgerBackups {
     return { cancelled: true as const };
   }
 
+  /** Resolve the exact original native preview under the existing Ledger
+   * queue. Never infer a missing receipt from UI state or a stale read. */
+  settleScopeRestore(
+    context: CapabilityContext, previewId: string, decision: "confirmed" | "abandon", ownerCurrent: () => void,
+  ): Promise<"confirmed" | "cancelled" | null> {
+    if (context.caller !== "desktop" || context.delegatedBy) throw errors.permissionDenied("账本恢复回查");
+    const owner = caller(context);
+    return withLedgerSnapshot(this.store.files, () => {
+      context.signal.throwIfAborted();
+      context.assertCapabilityCurrent?.();
+      ownerCurrent();
+      if (this.store.scopeRestoreRecorded(previewId, owner)) return "confirmed";
+      if (decision !== "abandon") return null;
+      const prior = this.previews.get(previewId);
+      if (prior && prior.owner !== owner) throw errors.notFound("找不到原账本恢复预览");
+      // Restore uses the same queue. Any previously enqueued commit has
+      // settled before this; any later original confirm has no preview to
+      // consume. The live book store and its durable receipts are unchanged.
+      this.previews.delete(previewId);
+      context.signal.throwIfAborted();
+      context.assertCapabilityCurrent?.();
+      ownerCurrent();
+      return "cancelled";
+    });
+  }
+
   async status(context: CapabilityContext, previewId: string) {
     const owner = caller(context);
     await this.store.idle();
