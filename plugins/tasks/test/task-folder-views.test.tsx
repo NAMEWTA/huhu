@@ -271,7 +271,9 @@ function measureRailRows(defaultHeight = 64) {
     measured,
     observations,
     resize(element: Element, height: number) {
-      liveObservers.forEach((observer) => observer.deliver(element, height));
+      // A resize frame is delivered only to observers registered when it started.
+      const frame = Array.from(liveObservers);
+      for (const observer of frame) observer.deliver(element, height);
     },
   };
 }
