@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { VaultSync } from "../src/engine/sync.js";
 import { ScopeSendJournal } from "../src/engine/sync-scope-journal.js";
+import { ScopeRestorePointerJournal } from "../src/engine/sync-scope-restore-journal.js";
 import { DEFAULT_SYNC_SCOPE, MCP_PORTABLE_SYNC_PATH } from "../src/shared/sync-scope.js";
 import { SCOPE_MANIFEST_PATH } from "../src/shared/sync-scope-confirmation.js";
 
@@ -63,7 +64,7 @@ function fixture() {
     })),
   };
   const journalPath = path.join(outer, "runtime", "scope-receipts.ndjson");
-  const open = () => new VaultSync(root, undefined, {}, undefined, false, undefined, undefined, undefined, undefined, sources, new ScopeSendJournal(journalPath));
+  const open = () => new VaultSync(root, undefined, {}, undefined, false, undefined, undefined, undefined, undefined, sources, new ScopeSendJournal(journalPath), new ScopeRestorePointerJournal(path.join(outer, "runtime", "restore-pointer.ndjson")));
   const sync = open(); sync.update({ remote: peer, branch: "main", mode: "off" });
   const fingerprint = () => [git(root, "rev-parse", "HEAD"), ...[".git/index", ".git/config", ".huhu/sync/config.json", "ordinary.md", index, body, ".huhu/mcp/sources.json"]
     .map((file) => readFileSync(path.join(root, file)).toString("base64"))];
@@ -178,4 +179,30 @@ test("实际VaultSync显式接收入口复用当前绑定目标，只抽选中�
   expect(f.sources.ledgerBackup).toHaveBeenCalledTimes(1);
   expect(f.fingerprint()).toEqual(before);
   f.sync.dispose();
+});
+
+test("确认Ledger新账本恢复前持久于本机同一源tip指针，重开未核对原owner回执时不能准备另一次恢复", async () => {
+  const f = fixture(), before = f.fingerprint();
+  const send = await f.sync.prepareScopeSend(await f.sync.previewScope(selection), undefined, permit, owner);
+  const receipt = await f.sync.sendApprovedScope(send.id, undefined, permit, owner);
+  const received = await f.sync.previewScopeReceive(undefined, permit, owner);
+  const previewId = "33333333-3333-4333-8333-333333333333";
+  await expect(f.sync.trackScopeRestore(received.id, book, previewId, undefined, permit, owner)).rejects.toThrow();
+  await f.sync.prepareScopeReceiveBook(received.id, book, undefined, permit, owner);
+  const pointer = await f.sync.trackScopeRestore(received.id, book, previewId, undefined, permit, owner);
+  expect(pointer).toEqual({ previewId, remote: f.peer, ref: send.ref, commit: receipt.candidate, sourceBookId: book });
+  f.sync.dispose();
+  const reopened = f.open();
+  expect(await reopened.readScopeRestorePointer(owner, permit)).toEqual(pointer);
+  expect(await reopened.readScopeRestorePointer("other-device", permit)).toBeNull();
+  const next = await reopened.previewScopeReceive(undefined, permit, owner);
+  await expect(reopened.prepareScopeReceiveBook(next.id, book, undefined, permit, owner)).rejects.toThrow();
+  await expect(reopened.clearScopeRestorePointer("other-device", previewId, permit)).rejects.toThrow();
+  // The existing Ledger capability is responsible for status/cancel; this
+  // fixture exercises only the separately verified local pointer lifecycle.
+  expect(await reopened.clearScopeRestorePointer(owner, previewId, permit)).toEqual({ cleared: true });
+  expect(await reopened.readScopeRestorePointer(owner, permit)).toBeNull();
+  expect(f.fingerprint()).toEqual(before);
+  expect(f.git(f.peer, "rev-parse", send.ref)).toBe(receipt.candidate);
+  reopened.dispose();
 });
