@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -164,4 +164,56 @@ test("Mail and Tasks retain separate synchronous duplicate budgets when both are
   assert.ok(duplicate.diagnostic.includes("plugins/mail/src/ui/mail.css：选择器 .shared-row 重复 2 次"));
   assert.ok(duplicate.diagnostic.includes("plugins/tasks/src/ui/tasks.css：选择器 .shared-row 重复 2 次"));
   assert.ok(duplicate.diagnostic.includes("2 处新增重复"));
+});
+
+test("Notes keeps one duplicate budget across ordered base sheets, without charging optional live features", () => {
+  const target = fileURLToPath(new URL("./check-css-duplicates.mjs", import.meta.url));
+  const prefix = "plugins/notes/src/ui/";
+  const first = order + "@layer modules { .notes-reading-pane { display: block; } }\n";
+  const second = order + "@layer modules { .notes-reading-pane { color: inherit; } }\n";
+  const base = {
+    [uiEntry]: order,
+    "packages/workbench/src/shell/shell.css": order,
+    [prefix + "notes.css"]: order + '@import "./document.css";\n@import "./density.css";\n',
+    [prefix + "document.css"]: first,
+    [prefix + "density.css"]: second,
+    [prefix + "optional.css"]: second,
+    "scripts/css-duplicates-baseline.json": JSON.stringify({
+      duplicates: { "plugins/notes/src/ui/notes.css|@layer modules|.notes-reading-pane": 2 },
+    }),
+  };
+  const registered = check(base, target);
+  assert.equal(registered.code, 0, registered.diagnostic);
+  const added = check({ ...base, [prefix + "density.css"]: second + second.replace(order, "") }, target);
+  assert.equal(added.code, 1, added.diagnostic);
+  assert.ok(added.diagnostic.includes("plugins/notes/src/ui/notes.css：选择器 .notes-reading-pane 重复 3 次（登记 2 次）"));
+  assert.ok(added.diagnostic.includes("1 处新增重复"));
+});
+
+test("ordinary Notes stylesheet is a bounded ordered modules entry with the original rich-editor layer precedence", () => {
+  const entry = new URL("../plugins/notes/src/ui/notes.css", import.meta.url);
+  const css = readFileSync(entry, "utf8");
+  assert.ok(css.split("\n").length - 1 <= 400);
+  const imports = [...css.matchAll(/^@import "\.\/(notes-[a-z-]+\.css)";$/gm)].map((match) => match[1]);
+  assert.equal(imports.length, new Set(imports).size);
+  assert.deepEqual(imports, [
+    "notes-create-and-selection.css",
+    "notes-document-reading.css",
+    "notes-inspector-and-comments.css",
+    "notes-workspace-responsive.css",
+    "notes-explorer-and-lists.css",
+    "notes-document-density.css",
+    "notes-archive-records.css",
+    "notes-toolbar-and-tree.css",
+  ]);
+  for (const name of imports) {
+    const sheet = readFileSync(new URL(name, entry), "utf8");
+    assert.ok(sheet.startsWith(order + "\n@layer modules {"));
+    assert.ok(sheet.split("\n").length - 1 <= 400);
+    assert.doesNotMatch(sheet, /@(?:layer vendor\b|import\b)/);
+  }
+  const sublayers = "@layer ok-theme, ok-base, ok-components, ok-utilities, ok-rules, ok-host;";
+  assert.ok(css.indexOf(sublayers) >= 0);
+  assert.ok(css.indexOf(sublayers) < css.indexOf("@layer vendor.ok-host {"));
+  assert.ok(css.indexOf("@layer vendor.ok-host {") < css.lastIndexOf("@layer modules {"));
 });
