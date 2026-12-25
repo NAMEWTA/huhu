@@ -76,6 +76,21 @@ function assertManifest(manifest: ScopeSnapshotManifest, ref: string) {
   if (approved.includeMcpPortable && !manifest.entries.some((p) => p.category === "mcp-portable")) throw invalid();
 }
 
+/** The same gate is checked during confirmation and again before owner bytes
+ * are captured. Do not silently omit an attachment while sending its linked
+ * state or persist a selection that has not admitted a complete portable file. */
+export function requireScopeDraftReady(proposed: SyncScopePreview, ref: string) {
+  const draft = SyncScopePreviewSchema.parse(proposed);
+  if (draft.destination.status !== "matched" || scopeSnapshotRef(draft.destination.branch) !== ref) throw invalid();
+  if (draft.selection.includeLedgerRecords && draft.selection.includeLedgerAttachments &&
+      draft.skipped.some(({ path, reason }) => ledgerKind(path) === "ledger-attachments" && reason.startsWith("命中现有排除规则")))
+    throw errors.invalidInput("现有排除规则影响所选账本凭证，请改选脱附正文或仅附件，再重新确认");
+  if (draft.selection.includeMcpPortable && !draft.planned.some(({ path }) => path === MCP_PORTABLE_SYNC_PATH))
+    throw errors.invalidInput("MCP 便携声明未纳入本次范围，请核对排除规则或重新选择");
+  if (!draft.planned.some(({ category }) => category !== "default")) throw invalid();
+  return draft;
+}
+
 /** Only used after an explicit approval. Re-read the approved projections from
  * their owners, not raw working-tree paths. The draft itself never has bytes. */
 export async function captureScopeMaterial(
@@ -85,9 +100,8 @@ export async function captureScopeMaterial(
   signal: AbortSignal,
 ): Promise<ScopeSnapshotMaterial> {
   signal.throwIfAborted();
-  const draft = SyncScopePreviewSchema.parse(proposed);
+  const draft = requireScopeDraftReady(proposed, ref);
   const { selection, sourceRevisions } = draft;
-  if (draft.destination.status !== "matched" || scopeSnapshotRef(draft.destination.branch) !== ref) throw invalid();
   const rows = draft.planned.filter((row) => row.category !== "default");
   const wanted = new Set(rows.map(({ path }) => path));
   if (!rows.length || rows.length > maxFiles || wanted.size !== rows.length) throw invalid();
@@ -156,7 +170,10 @@ async function readBoundedBlob(git: GitRunner, object: string, maximum: number, 
 
 /** Read only the explicitly fetched snapshot tree. No import, writes to the
  * Vault, ordinary Git ref, or model credentials are authorized here. */
-export async function validateScopeSnapshot(git: GitRunner, commit: string, ref: string, signal: AbortSignal) {
+export async function validateScopeSnapshot(
+  git: GitRunner, commit: string, ref: string, signal: AbortSignal,
+  consume?: (entry: ScopeEntry, bytes: Uint8Array) => void,
+) {
   const entries = await gitTree(git, oid.parse(commit));
   const meta = entries.get(SCOPE_MANIFEST_PATH);
   if (!meta || meta.mode !== "100644" || entries.size > maxFiles + 1) throw invalid();
@@ -180,6 +197,7 @@ export async function validateScopeSnapshot(git: GitRunner, commit: string, ref:
       )
         throw invalid();
     }
+    consume?.(row, bytes);
   }
   return manifest;
 }
@@ -271,7 +289,7 @@ async function buildScopeSnapshotCommit(
   return commit;
 }
 
-type ScopeInvocation = (git: GitRunner, args: readonly string[], signal: AbortSignal) => Promise<{ stdout: string }>;
+export type ScopeInvocation = (git: GitRunner, args: readonly string[], signal: AbortSignal) => Promise<{ stdout: string }>;
 
 export function scopeReadArgs(remote: string, ref: string) {
   return ["ls-remote", "--refs", remote, ref];
