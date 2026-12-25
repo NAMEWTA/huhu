@@ -394,6 +394,7 @@ export function FileTable({
                 key={menuScope + "\0" + entry.name}
                 entry={entry}
                 rowIndex={virtual.enabled ? visible.start + index + 2 : undefined}
+                measureRef={virtual.enabled && index === 0 ? virtual.firstRowRef : undefined}
                 selected={selected.has(entry.name)}
                 current={current === entry.name}
                 disabled={disabled}
@@ -414,12 +415,12 @@ export function FileTable({
           </tbody>
         </table>
       </div>
-      {menuActions ? (
+      {menuActions && menu ? (
         <ActionMenu
           id={menuId}
-          label={menu ? "操作 " + menu.entry.name : "文件操作"}
+          label={"操作 " + menu.entry.name}
           items={guarded}
-          anchor={menu?.anchor ?? null}
+          anchor={menu.anchor}
           align="end"
           open={activeMenu}
           onOpenChange={(open) => setMenu((previous) => (previous ? { ...previous, open } : previous))}
