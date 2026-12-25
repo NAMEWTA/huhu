@@ -1109,8 +1109,7 @@
     overflow-wrap: anywhere;
     white-space: normal;
   }
-  .tasks-reference-target,
-  .tasks-detail-links button[data-content-variant="link"] {
+  .tasks-reference-target {
     display: flex;
     align-items: start;
     inline-size: 100%;
@@ -1121,8 +1120,7 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .tasks-reference-target > svg,
-  .tasks-detail-links button[data-content-variant="link"] > svg {
+  .tasks-reference-target > svg {
     flex: none;
   }
   [data-slot="host-wiki-reference-state"] {

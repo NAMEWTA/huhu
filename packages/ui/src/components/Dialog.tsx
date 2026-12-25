@@ -46,7 +46,7 @@ export interface DialogProps {
       }
     | undefined;
   testId?: string;
-  layout?: "small-form" | "form" | "large-form" | "steps" | "confirmation" | "detail-drawer";
+  layout?: "small-form" | "form" | "large-form" | "steps" | "confirmation" | "detail-drawer" | "media-viewer";
   /** Preferred width only. Keep the layout's height, scrolling and viewport limits. */
   formWidth?: "narrow" | "standard" | "wide";
   wide?: boolean;

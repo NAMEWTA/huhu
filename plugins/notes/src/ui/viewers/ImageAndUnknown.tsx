@@ -1,5 +1,5 @@
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { Button, Dialog, FileIcon, useMotionPolicy } from "@huhu/ui";
+import { Button, Dialog, FileIcon, NativeDisclosureSummary, useMotionPolicy } from "@huhu/ui";
 import {
   announceImageArrival,
   awaitImageArrival,
@@ -448,12 +448,13 @@ export function ImageView({
             {v.backToCatalog}
           </Button>
         }
-        wide
+        layout="media-viewer"
       >
         <div className="notes-image-viewer-grid">
           <div
             ref={surface}
             className="notes-image-viewer-surface"
+            data-focus-ring="inset"
             data-testid="notes-image-surface"
             data-original={original ? "true" : undefined}
             role="region"
@@ -522,7 +523,7 @@ export function ImageView({
                 if (compact) setInfoExpanded(event.currentTarget.open);
               }}
             >
-              <summary>{v.fileInfo}</summary>
+              <NativeDisclosureSummary>{v.fileInfo}</NativeDisclosureSummary>
               <ImageDetails
                 path={path}
                 name={name}

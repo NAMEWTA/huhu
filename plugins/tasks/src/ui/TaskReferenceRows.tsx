@@ -62,7 +62,7 @@ export function TaskReferenceRows({
             <li key={r.from + ":" + r.path} title={r.path} tabIndex={-1}>
               {"path" in found ? (
                 <>
-                  <ContentButton variant="link" onClick={() => open(r.path, found.path)}>
+                  <ContentButton variant="link" linkLayout="full-row" onClick={() => open(r.path, found.path)}>
                     <Paperclip size={14} aria-hidden />
                     <span className="tasks-reference-label">{r.path}</span>
                   </ContentButton>
@@ -80,7 +80,7 @@ export function TaskReferenceRows({
                       <ul>
                         {found.candidates.map((path) => (
                           <li key={path}>
-                            <ContentButton variant="link" onClick={() => open(r.path, path)}>
+                            <ContentButton variant="link" linkLayout="full-row" onClick={() => open(r.path, path)}>
                               <span className="tasks-reference-label">{path}</span>
                             </ContentButton>
                           </li>

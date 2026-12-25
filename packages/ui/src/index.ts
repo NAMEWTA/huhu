@@ -12,7 +12,15 @@ export {
   type BadgeTone,
   type IconButtonProps,
 } from "./components/ui.js";
-export { Button, type ButtonProps, Disclosure, type DisclosureProps, EntryForm, EntryInput } from "./controls.js";
+export {
+  Button,
+  type ButtonProps,
+  Disclosure,
+  type DisclosureProps,
+  NativeDisclosureSummary,
+  EntryForm,
+  EntryInput,
+} from "./controls.js";
 export * from "./theme.js";
 export { identityColor } from "./themes/identity-palette.js";
 export { validTerminalPattern, type TerminalHighlightPattern } from "./components/terminal-highlight-patterns.js";
