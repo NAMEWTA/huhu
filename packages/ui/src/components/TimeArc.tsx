@@ -329,7 +329,9 @@ export function TimeArc({ label, value, interactionSource, onChange, disabled = 
                     {({ isFocused, isPlaceholder, text }) =>
                       isFocused || isPlaceholder
                         ? text
-                        : [...text].map((digit, i) => <Digit key={i} digit={digit} backward={last.backward} />)
+                        : [...(part.type === "hour" ? text.padStart(2, "0") : text)].map((digit, i) => (
+                            <Digit key={i} digit={digit} backward={last.backward} />
+                          ))
                     }
                   </DateSegment>
                 )
