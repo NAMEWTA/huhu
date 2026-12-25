@@ -108,7 +108,10 @@ type DocumentScrollOrigin = {
 
 /** The document's existing real editor scroll container, not the viewer or a global matching selector. */
 function documentScrollOrigin(origin: HTMLElement | null): DocumentScrollOrigin | null {
-  if (!availableOrigin(origin)) return null;
+  // Capture identity, never a scroll position or permission to focus. The
+  // resource menu can still own the top layer and temporarily hide the source
+  // while this viewer mounts. Its interactive eligibility is checked at close.
+  if (!origin?.isConnected) return null;
   let editor: Element | undefined;
   let owner: HTMLElement | undefined;
   let note: Element | undefined;
@@ -124,6 +127,7 @@ function documentScrollOrigin(origin: HTMLElement | null): DocumentScrollOrigin 
 }
 
 function sameDocumentScrollOrigin(previous: DocumentScrollOrigin): boolean {
+  if (!availableOrigin(previous.origin)) return false;
   const now = documentScrollOrigin(previous.origin);
   return (
     now?.editor === previous.editor &&

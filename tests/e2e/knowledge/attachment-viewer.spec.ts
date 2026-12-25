@@ -308,7 +308,9 @@ async function documentViewer(page: Page, host: AttachmentHost) {
                             ? "markdown"
                             : node.matches('[data-testid="note-document"]')
                               ? "document-area"
-                              : "other";
+                              : node.matches('[data-testid="editor-scroll-container"]')
+                                ? "declared-editor-scroll"
+                                : "other";
                 scrollOwners.push({
                   depth,
                   owner,
@@ -327,6 +329,16 @@ async function documentViewer(page: Page, host: AttachmentHost) {
               imageWidth: bounded(rect.width),
               imageHeight: bounded(rect.height),
               focus,
+              ownerHandoff: {
+                matchesDocument: Boolean(
+                  editor?.closest('[data-testid="note-document"]')?.closest('[data-testid="notes-module"]'),
+                ),
+                declaredOwnerTop:
+                  editor?.closest<HTMLElement>('[data-testid="editor-scroll-container"]')?.scrollTop ?? null,
+                originExplicitlyCovered: Boolean(editor?.closest('[hidden], [inert], [aria-hidden="true"]')),
+                viewerOpen: Boolean(doc.querySelector('dialog[data-testid="notes-image-viewer"][open]')),
+                viewerClosing: Boolean(doc.querySelector('dialog[data-testid="notes-image-viewer"][data-closing]')),
+              },
               scrollOwners,
             };
           })

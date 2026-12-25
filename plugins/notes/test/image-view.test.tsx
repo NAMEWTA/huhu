@@ -906,3 +906,44 @@ it.each(["catalog", "owner-replaced", "intent-retired"] as const)(
     }
   },
 );
+
+it.each([true, false])(
+  "B10 document origin initially covered by the resource menu keeps only its live reader on close (menu released: %s)",
+  async (released) => {
+    const { module, scroll, editor } = inlineDocumentOwner();
+    const dismiss = vi.fn();
+    const originalClose = HTMLDialogElement.prototype.close;
+    const close = vi.spyOn(HTMLDialogElement.prototype, "close").mockImplementation(function (this: HTMLDialogElement) {
+      originalClose.call(this);
+      editor.focus();
+      scroll.scrollTop = 62;
+    });
+    // The real modal resource menu may still mark the origin aria-hidden at the
+    // moment its async Open handoff mounts the viewer. This is temporary
+    // accessibility state, not replacement of the editor, scroll owner or note.
+    module.setAttribute("aria-hidden", "true");
+    handlers["vault.readBinary"] = () => ok({ base64: "IMAGE" });
+    const overlay = {
+      origin: editor,
+      isCurrent: () => true,
+      canRead: () => true,
+      onBeginClose: () => true,
+      onDismiss: dismiss,
+      onCatalog: vi.fn(),
+    };
+    try {
+      await show(view("shots/a.png", vaultName, 100, undefined, overlay));
+      await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("IMAGE")));
+      if (released) module.removeAttribute("aria-hidden");
+      // Use the latest real scroll, not the opening snapshot, and do not
+      // ever restore a still-inaccessible or retired source.
+      scroll.scrollTop = 1211;
+      await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
+      await waitFor(() => expect(dismiss).toHaveBeenCalledTimes(1));
+      expect(scroll.scrollTop).toBe(released ? 1211 : 62);
+    } finally {
+      close.mockRestore();
+      module.remove();
+    }
+  },
+);
