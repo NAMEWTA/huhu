@@ -159,3 +159,74 @@ test("all tracked workspace test JS and fixture sources enter root, including de
     assert.equal(result.passed, true);
     assert(extra.every((name) => expectedTypeProjects(files)[0].sources.includes(name)));
   }));
+
+test("workspace configuration and editor browser and probe entrypoints have direct root ownership", () =>
+  fixture(({ root, files, rootConfig, write }) => {
+    const owned = [
+      "vitest.workspace.ts",
+      "packages/editor/test/e2e/browser.spec.ts",
+      "packages/editor/test/probes/probe.ts",
+    ];
+    for (const source of owned) {
+      files.push(source);
+      write(source, "export {};\n");
+    }
+    const missing = verifyTypeCoverage(root, files).projects[0].missing;
+    assert(owned.every((source) => missing.includes(source)));
+    write("tsconfig.json", {
+      ...rootConfig,
+      include: [...rootConfig.include, "vitest.workspace.ts", "packages/editor/test/e2e/**/*", "packages/editor/test/probes/**/*"],
+    });
+    assert.equal(verifyTypeCoverage(root, files).passed, true);
+  }));
+
+test("a real workspace source cannot pass through transitive imports or an unexecuted compiler project", () =>
+  fixture(({ root, files, strict, write }) => {
+    const manifests = [
+      ["package.json", {
+        typecheck: 'pnpm --workspace-concurrency=1 --filter "./vendor/*" run build:types && pnpm run typecheck:source',
+        "typecheck:source": "node scripts/typecheck-supplemental.mjs && pnpm -r --workspace-concurrency=1 run typecheck",
+      }],
+      ["apps/desktop/package.json", { typecheck: "tsc --noEmit -p tsconfig.json" }],
+      ["apps/server/package.json", { typecheck: "tsc -p tsconfig.json" }],
+      ["plugins/example/package.json", { typecheck: "tsc --noEmit -p tsconfig.json" }],
+      ["packages/example/package.json", { typecheck: "tsc --noEmit -p tsconfig.json" }],
+    ];
+    for (const [name, scripts] of manifests) {
+      files.push(name);
+      write(name, { scripts });
+    }
+    files.push(
+      "tsconfig.json",
+      "apps/desktop/tsconfig.json",
+      "apps/server/tsconfig.json",
+      "plugins/example/tsconfig.json",
+      "plugins/example/tsconfig.engine.json",
+      "plugins/example/tsconfig.ui.json",
+      "packages/example/tsconfig.json",
+      "packages/example/tsconfig.unused.json",
+    );
+    write("apps/desktop/tsconfig.json", { compilerOptions: strict, include: ["src"] });
+    const app = "packages/example/src/main.ts";
+    const orphan = "packages/example/scripts/prepare.ts";
+    files.push(app, orphan);
+    write(app, 'import "../scripts/prepare.js";\nexport {};\n');
+    write(orphan, "export const value = 1;\n");
+    write("packages/example/tsconfig.json", { compilerOptions: strict, include: ["src"] });
+    // An unexecuted config cannot qualify the file, even if it would list it.
+    write("packages/example/tsconfig.unused.json", { compilerOptions: strict, include: ["scripts"] });
+    const excluded = verifyTypeCoverage(root, files, { requireWorkspaceInventory: true });
+    assert.equal(excluded.passed, false);
+    assert(excluded.workspaceMembership.missing.includes(orphan));
+    write("packages/example/tsconfig.json", { compilerOptions: strict, include: ["src", "scripts"] });
+    assert.equal(verifyTypeCoverage(root, files, { requireWorkspaceInventory: true }).passed, true);
+    write("packages/example/package.json", { scripts: { typecheck: "echo passed" } });
+    const bypass = verifyTypeCoverage(root, files, { requireWorkspaceInventory: true });
+    assert.equal(bypass.passed, false);
+    assert(bypass.workspaceMembership.invalid.includes("packages/example:unverified-typecheck-caller"));
+    write("packages/example/package.json", { scripts: { typecheck: "tsc --noEmit -p tsconfig.json" } });
+    files.splice(files.indexOf("packages/example/package.json"), 1);
+    assert(verifyTypeCoverage(root, files, { requireWorkspaceInventory: true }).workspaceMembership.invalid.includes(
+      "packages/example:missing-package-manifest",
+    ));
+  }));
