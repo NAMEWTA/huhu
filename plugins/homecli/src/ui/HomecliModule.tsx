@@ -19,7 +19,6 @@ import {
   useNarrowNavigation,
   type StripTab,
 } from "@huhu/ui";
-import { type CommitGraphSelection } from "@huhu/ui/git-history";
 import { type TerminalControl } from "@huhu/ui/terminal";
 import {
   Activity,
@@ -52,7 +51,6 @@ import {
   requestOpenTask,
   useCapability,
   useEngine,
-  useEngineEvents,
   useModuleIcons,
   useQueryClient,
   type ExitRequest,
@@ -80,7 +78,7 @@ import {
 } from "./history/HistoryPanel.js";
 import { ReviewPanel } from "./ReviewPanel.js";
 import { HcRuntimeStatus } from "./HcRuntimeStatus.js";
-import { HcMachinesDialog, machineStateLabel } from "./HcMachinesDialog.js";
+import { HcMachinesDialog } from "./HcMachinesDialog.js";
 import { SpaceDirectoryNotice } from "./SpaceDirectoryNotice.js";
 import { WorkspaceFilesPanel, type WorkspaceFileBrowsing } from "./WorkspaceFilesPanel.js";
 import {
@@ -102,7 +100,8 @@ import {
   storePreset,
   type WorkbenchCommand,
 } from "./WorkbenchPalette.js";
-import { WorkbenchChanges, WorkspaceChangeGraph, type WorkspaceChangeBrowsing } from "./WorkbenchChanges.js";
+import { WorkbenchChanges, type WorkspaceChangeBrowsing } from "./WorkbenchChanges.js";
+import { useWorkspaceGraphInspection, WorkspaceGraphInspection } from "./WorkspaceGraphInspection.js";
 import { useWorkspaceTabs } from "./WorkspaceTabs.js";
 import {
   detachPane,
@@ -366,11 +365,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const [presetStatus, setPresetStatus] = useState<string>();
   const workspaceFileBrowsing = useRef(new Map<string, WorkspaceFileBrowsing>());
   const [workspaceChangeBrowsing, setWorkspaceChangeBrowsing] = useState<Record<string, WorkspaceChangeBrowsing>>({});
-  // Graph browsing is disposable read state, not a workspace change draft.
-  const [graphBrowsing, setGraphBrowsing] = useState<{
-    revision: number;
-    selections: Record<string, CommitGraphSelection>;
-  }>({ revision: 0, selections: {} });
   const auxiliaryScroll = useRef(new Map<string, number>());
   const [fileLink, setFileLink] = useState<{ path: string; line?: number; request: string; scope: string }>();
   useEffect(() => {
@@ -801,81 +795,27 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const directoryKey = JSON.stringify([...directoryScope, graphCoreId]);
   // 本机记录来自目录。Core 信息晚到时重新核对来源，仍从同一目录恢复浏览位置。
   const localHistoryKey = JSON.stringify(directoryScope);
-  // Distinguish the user's open intent from a read's fully identified source.
-  // Only an unknown local Core becoming known can preserve that intent.
-  const graphIntentKey = JSON.stringify([localHistoryKey, toolSpace?.root, toolKey]);
-  const [graphScope, setGraphScope] = useState<{
-    intentKey: string;
-    coreId: string | undefined;
-    review: boolean;
-    trigger: HTMLButtonElement;
-  }>();
-  const graphReturn = useRef<typeof graphScope>(undefined);
-  const graphKey = JSON.stringify([graphIntentKey, graphCoreId]);
-  const adoptingLocalCore =
-    !remote && !!graphScope && graphScope.coreId === undefined && graphCoreId !== undefined && hosts.isSuccess;
-  const graphShown =
-    !!graphScope &&
-    graphScope.intentKey === graphIntentKey &&
-    (graphScope.coreId === graphCoreId || adoptingLocalCore) &&
-    !(remote ? remoteSpaces.isError : spaces.isError) &&
-    !sessionPage &&
-    (graphScope.review ? showReview : aux === "changes") &&
-    !checkoutUnavailable &&
-    spaceCanLaunch(toolSpace);
-  // A newly known source gets its own graph and selection; no unknown-source
-  // result is transferred. The keyed graph aborts its old reads on unmount.
-  const graphMemoryKey = JSON.stringify([
+  const graph = useWorkspaceGraphInspection({
+    vaultId: engine.vaultId,
+    toolSpace,
     directoryKey,
-    toolSpace?.root,
-    checkoutListing.data?.repository,
-    graphScope?.review,
-  ]);
-  const graphSelection = graphBrowsing.selections[graphMemoryKey];
+    localHistoryKey,
+    toolKey,
+    graphCoreId,
+    repository: checkoutListing.data?.repository,
+    remote: !!remote,
+    hostsKnown: hosts.isSuccess,
+    scopeError: remote ? remoteSpaces.isError : spaces.isError,
+    sessionPageOpen: !!sessionPage,
+    reviewOpen: showReview,
+    changesOpen: aux === "changes",
+    checkoutUnavailable,
+    workspaceActive,
+  });
+  const graphShown = graph.shown;
   const overlay = bodyWidth > 0 && bodyWidth < 600;
   const maxInspector = Math.min(560, Math.max(220, bodyWidth - inspectorGutter - 320));
   const inspector = overlay ? Math.min(bodyWidth, inspectorWidth) : Math.min(maxInspector, inspectorWidth);
-  function openGraph(trigger: HTMLButtonElement, review: boolean) {
-    setGraphScope({ intentKey: graphIntentKey, coreId: graphCoreId, review, trigger });
-  }
-  const graphConnected = remote ? remoteOnline : !core.isError && core.data?.state === "connected";
-  const graphMachineState = graphConnected
-    ? "connected"
-    : machine && machine.state !== "connected"
-      ? machine.state
-      : "disconnected";
-  useLayoutEffect(() => {
-    if (graphScope && !graphShown) setGraphScope(undefined);
-    else if (graphScope && adoptingLocalCore)
-      // Latch the first identified Core; subsequent replacement/loss is not
-      // an unknown-to-known transition and cannot carry this intent forward.
-      setGraphScope((current) => (current === graphScope ? { ...current, coreId: graphCoreId } : current));
-    // Return focus as soon as the inspector is unhidden. A later frame could dismiss a newly opened pane menu.
-    const pending = graphReturn.current;
-    graphReturn.current = undefined;
-    if (
-      !graphScope &&
-      workspaceActive &&
-      pending?.intentKey === graphIntentKey &&
-      pending.coreId === graphCoreId &&
-      pending.trigger.isConnected
-    ) {
-      pending.trigger.focus({ preventScroll: true });
-    }
-  }, [graphScope, graphShown, graphIntentKey, graphCoreId, adoptingLocalCore, workspaceActive]);
-  function closeGraph() {
-    graphReturn.current = graphScope;
-    setGraphScope(undefined);
-  }
-  useEngineEvents((event) => {
-    if (event.vaultId !== engine.vaultId) return;
-    // EngineProvider emits this same event for a real stream epoch change,
-    // history gap or policy change. Ordinary reconnect alone emits none.
-    if (event.type !== "knowledge.policyChanged" && event.type !== "engine.closing") return;
-    graphReturn.current = undefined;
-    setGraphScope(undefined);
-    setGraphBrowsing((previous) => ({ revision: previous.revision + 1, selections: {} }));
-  });
   const currentToolKey = useRef(toolKey);
   const [toolCounts, setToolCounts] = useState<
     Partial<Record<CountedTool, { scope: string; count: number | undefined }>>
@@ -3081,7 +3021,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           checkoutRoot={checkoutRoot}
           browsing={workspaceChangeBrowsing[toolKey]}
           onChangeCount={countChanges}
-          onOpenGraph={(trigger) => openGraph(trigger, false)}
+          onOpenGraph={(trigger) => graph.open(trigger, false)}
           remember={(patch) =>
             setWorkspaceChangeBrowsing((previous) => ({ ...previous, [toolKey]: { ...previous[toolKey], ...patch } }))
           }
@@ -3929,7 +3869,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                         onToggle={canReviewPane ? () => setShowReview(!showReview) : undefined}
                       >
                         {reviewOpen && !checkoutUnavailable && (
-                          <Button icon={GitBranch} onClick={(event) => openGraph(event.currentTarget, true)}>
+                          <Button icon={GitBranch} onClick={(event) => graph.open(event.currentTarget, true)}>
                             提交图谱
                           </Button>
                         )}
@@ -3956,40 +3896,15 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                     {aux === "history" && toolContent}
                   </WorkbenchAuxiliary>
                   {graphShown && (
-                    <div className="homecli-graph-main homecli-machine-connection" data-state={graphMachineState}>
-                      {remote && !remoteOnline ? (
-                        <div role="status">
-                          目标机离线，无法读取提交图谱。<Button onClick={closeGraph}>返回工作区变更</Button>
-                        </div>
-                      ) : (
-                        <WorkspaceChangeGraph
-                          key={graphKey}
-                          scopeKey={graphMemoryKey}
-                          review={graphScope?.review === true}
-                          space={toolSpace}
-                          remote={!!remote}
-                          device={{
-                            name: machine?.name ?? (remote ? "机器待绑定" : "本机"),
-                            icon: remote ? Server : Monitor,
-                            connected: graphConnected,
-                            status: machineStateLabel[graphMachineState] ?? "需要更新",
-                          }}
-                          checkoutRoot={checkoutRoot}
-                          selection={graphSelection}
-                          onSelectionChange={(graph) =>
-                            setGraphBrowsing((previous) =>
-                              previous.revision === graphBrowsing.revision
-                                ? {
-                                    revision: previous.revision,
-                                    selections: { ...previous.selections, [graphMemoryKey]: graph },
-                                  }
-                                : previous,
-                            )
-                          }
-                          onClose={closeGraph}
-                        />
-                      )}
-                    </div>
+                    <WorkspaceGraphInspection
+                      inspection={graph}
+                      space={toolSpace}
+                      remote={!!remote}
+                      remoteOnline={remoteOnline}
+                      localConnected={!core.isError && core.data?.state === "connected"}
+                      machine={machine}
+                      checkoutRoot={checkoutRoot}
+                    />
                   )}
                 </div>
               ) : null}
