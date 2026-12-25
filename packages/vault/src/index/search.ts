@@ -1,4 +1,4 @@
-import { DatabaseSync, type StatementSync } from "node:sqlite";
+import { DatabaseSync, type SQLInputValue, type StatementSync } from "node:sqlite";
 import type { SearchCorpus } from "./search-corpus.js";
 import { normalizeRelPath } from "../paths.js";
 
@@ -96,6 +96,14 @@ function searchParent(relative: string): string | undefined {
 
 const insertDoc =
   "INSERT INTO docs(rowid, path, kind, title, entity_id, ftitle, fbody, ftags, fpath) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+const FRESH_INSERT_ROWS = 64;
+const nextDocValues = ", (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+type FreshInsertBatch = {
+  expected: readonly { path: string }[];
+  next: number;
+  rows: { path: string; id: number; source: SearchSource }[];
+  values: SQLInputValue[];
+};
 
 /**
  * 全文索引：Node 内置的 SQLite（`node:sqlite`）+ FTS5，内存库。倒排表由 SQLite 紧凑存放，不占 Engine 的 JS 堆
@@ -131,6 +139,10 @@ export class SearchIndex {
   private readonly ranking = new WeakMap<DatabaseSync, [all?: StatementSync, kind?: StatementSync]>();
   private insert = this.db.prepare(insertDoc);
   private remove = this.db.prepare("DELETE FROM docs WHERE rowid = ?");
+  // At most one full and one tail SQL shape, only bound to this FTS connection.
+  private freshFullInsert?: StatementSync;
+  private freshTailInsert?: { rows: number; statement: StatementSync };
+  private freshInsertBatch: FreshInsertBatch | undefined;
 
   constructor(
     private readonly tokenizer = { index: tokenize, query: tokenize },
@@ -197,8 +209,51 @@ export class SearchIndex {
     if (parent) this.parentCounts.set(parent, (this.parentCounts.get(parent) ?? 0) + 1);
   }
 
+  private flushFreshInsert(batch: FreshInsertBatch) {
+    const rows = batch.rows.length;
+    if (!rows) return;
+    let stmt: StatementSync;
+    if (rows === 1) stmt = this.insert;
+    else if (rows === FRESH_INSERT_ROWS)
+      stmt = this.freshFullInsert ??= this.db.prepare(insertDoc + nextDocValues.repeat(rows - 1));
+    else {
+      if (this.freshTailInsert?.rows !== rows) {
+        this.freshTailInsert = { rows, statement: this.db.prepare(insertDoc + nextDocValues.repeat(rows - 1)) };
+      }
+      stmt = this.freshTailInsert.statement;
+    }
+    // Each explicit original rowid is inserted in order in the actual FTS5
+    // statement. Bookkeeping follows successful SQL; the outer commit and
+    // quarantine still own publication.
+    stmt.run(...batch.values);
+    for (const row of batch.rows) this.addPath(row.path, row.id, row.source);
+    batch.rows = [];
+    batch.values = [];
+  }
+
   upsert(doc: SearchDoc, source?: SearchSource): void {
     if (this.uncertain) return;
+    const batch = this.freshInsertBatch;
+    if (batch) {
+      if (
+        batch.expected[batch.next]?.path !== doc.path ||
+        this.ids.has(doc.path) ||
+        this.reserved.has(doc.path) ||
+        !this.preparedTerms.has(doc) ||
+        source?.kind !== "text"
+      )
+        throw new Error("新建索引批次不再符合原有顺序");
+      const id = ++this.sequence;
+      this.drop(doc.path);
+      // Every actual current corpus read, digest validation and save remains
+      // in documentTerms. Only the FTS5 INSERT shape is grouped.
+      const terms = this.documentTerms(doc, source);
+      batch.values.push(id, doc.path, doc.kind, doc.title, doc.id ?? null, ...terms);
+      batch.rows.push({ path: doc.path, id, source });
+      batch.next++;
+      if (batch.rows.length === FRESH_INSERT_ROWS) this.flushFreshInsert(batch);
+      return;
+    }
     const id = this.ids.get(doc.path)?.id ?? this.reserved.get(doc.path) ?? ++this.sequence;
     this.drop(doc.path);
     const terms = this.documentTerms(doc, source);
@@ -213,12 +268,26 @@ export class SearchIndex {
    * memory batch before its FTS commit returns; an uncertain row/map outcome
    * forces the existing rebuild path instead of exposing a partial generation.
    */
-  commitCreationBatch(mutate: () => undefined): void {
+  commitCreationBatch(mutate: () => undefined, fresh?: readonly { path: string }[]): void {
     if (this.uncertain || this.db.isTransaction) throw new Error("检索索引事务未就绪");
+    // The already-admitted pure fresh rows can use an ordered statement group.
+    // Reserved, existing, mixed or small work retains the original row path.
+    const batch: FreshInsertBatch | undefined =
+      fresh &&
+      fresh.length >= FRESH_INSERT_ROWS &&
+      new Set(fresh.map(({ path }) => path)).size === fresh.length &&
+      fresh.every(({ path }) => !this.ids.has(path) && !this.reserved.has(path))
+        ? { expected: fresh, next: 0, rows: [], values: [] }
+        : undefined;
     try {
       this.db.exec("BEGIN");
       if (!this.db.isTransaction) throw new Error("检索索引事务尚未开始");
+      this.freshInsertBatch = batch;
       mutate();
+      if (batch) {
+        if (batch.next !== batch.expected.length) throw new Error("新建索引批次未完整登记");
+        this.flushFreshInsert(batch);
+      }
       this.db.exec("COMMIT");
       if (this.db.isTransaction) throw new Error("检索索引事务尚未结束");
     } catch (error) {
@@ -230,6 +299,8 @@ export class SearchIndex {
         // Even a failed rollback must leave this generation unavailable.
       }
       throw error;
+    } finally {
+      this.freshInsertBatch = undefined;
     }
   }
 
