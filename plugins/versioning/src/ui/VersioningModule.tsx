@@ -20,7 +20,7 @@ import {
 import { MasterDetailPane } from "@huhu/ui/master-detail";
 import { FileTree } from "@huhu/ui/file-tree";
 import { ReviewDiff, ReviewPatch } from "@huhu/ui/review";
-import { buildDiffRows } from "@huhu/ui/diff-model";
+import { prepareTextReview } from "@huhu/ui/diff-model";
 import { type CommitGraphSelection } from "@huhu/ui/git-history";
 import { Cloud, FileText, GitBranch, History, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import {
@@ -114,7 +114,7 @@ function VersioningView({ onNavigate }: ModuleProps) {
   });
   const syncStatus = useCapability<{ name: string; detail: string }>("sync.status", {});
   const state = syncStatus.data?.name ?? "idle";
-  const writable = vault.data?.readOnly === false && !vault.isError && state !== "read-only";
+  const writable = vault.isSuccess && vault.data?.readOnly === false && !vault.isError && state !== "read-only";
   return (
     <div className="hu-module-layout version-v9" data-testid="versioning-module">
       <header className="version-top">
@@ -282,20 +282,40 @@ function FileHistory({
     { enabled: !!previous && active },
   );
   const comparison = base === "current" ? current : previousContent;
-  const failedRead = content.isError ? content : comparison.isError ? comparison : null;
+  const failedRead = notes.isError
+    ? notes
+    : timeline.isError
+      ? timeline
+      : content.isError
+        ? content
+        : comparison.isError
+          ? comparison
+          : null;
   const baseText = comparison.data?.text ?? null;
   // 与当前比：历史版本 → 当前内容；与前一版比：前一版 → 所选版本（这一版改了什么）。头部的 +n −m 与下面的差异视图同一份数据
   const diffBefore = base === "current" ? (content.data?.text ?? null) : baseText;
   const diffAfter = base === "current" ? baseText : (content.data?.text ?? null);
-  const stats = useMemo(() => {
-    if (diffBefore === null || diffAfter === null || diffBefore.length + diffAfter.length > 800000) return null;
-    try {
-      return buildDiffRows(diffBefore, diffAfter);
-    } catch {
-      // ReviewDiff 显示超出预览范围的具体原因。
-      return null;
-    }
-  }, [diffBefore, diffAfter]);
+  const [ignoreWhitespace, setIgnoreWhitespace] = useState(false);
+  const readyForReview =
+    !!chosen && notes.isSuccess && timeline.isSuccess && content.isSuccess && comparison.isSuccess && !failedRead;
+  const exactReview = useMemo(
+    () =>
+      readyForReview && diffBefore !== null && diffAfter !== null
+        ? prepareTextReview(diffBefore, diffAfter)
+        : null,
+    [readyForReview, diffBefore, diffAfter],
+  );
+  const prepared = useMemo(
+    () =>
+      exactReview && ignoreWhitespace
+        ? prepareTextReview(exactReview.before, exactReview.after, true)
+        : exactReview,
+    [exactReview, ignoreWhitespace],
+  );
+  const stats = prepared && !("error" in prepared.result) ? prepared.result : null;
+  // A whitespace view is presentation only. It cannot make a real comparison
+  // that failed the exact review budget eligible for a restoration.
+  const exactStats = exactReview && !("error" in exactReview.result) ? exactReview.result : null;
   const diffPanel = useRef<HTMLDivElement>(null);
   const scroll = useRef<{ top: number; left: number; entry: string } | null>(null);
   function changeBase(id: string) {
@@ -348,8 +368,9 @@ function FileHistory({
     !!chosen &&
     !notes.isError &&
     !timeline.isError &&
-    !!stats &&
+    !!exactStats &&
     current.isSuccess &&
+    !current.isError &&
     !!current.data.version &&
     content.data?.text !== current.data.text;
   const changed =
@@ -585,11 +606,11 @@ function FileHistory({
                       }
                     />
                   </div>
-                ) : diffBefore !== null && diffAfter !== null ? (
+                ) : prepared ? (
                   <div className="version-panel-fill">
                     <ReviewDiff
-                      before={diffBefore}
-                      after={diffAfter}
+                      prepared={prepared}
+                      onIgnoreWhitespaceChange={setIgnoreWhitespace}
                       path={file ?? "document.md"}
                       writeClipboard={host()?.copyText}
                     />

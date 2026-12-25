@@ -74,6 +74,30 @@ export function buildDiffRows(before: string, after: string, ignoreWhitespace = 
   return rows.result;
 }
 
+/** One immutable comparison input/result, owned by the actual caller. Never a write authorization. */
+declare const reviewTextBrand: unique symbol;
+export type PreparedTextReview = Readonly<{
+  readonly [reviewTextBrand]: true;
+  before: string;
+  after: string;
+  ignoreWhitespace: boolean;
+  result: DiffResult | { error: string };
+}>;
+
+/** Shared existing exact compute and resource bounds, for body and summary alike. */
+export function prepareTextReview(before: string, after: string, ignoreWhitespace = false): PreparedTextReview {
+  let result: PreparedTextReview["result"];
+  try {
+    result =
+      before.length + after.length > 800000
+        ? { error: "文档较大，双版本合计超过 800,000 字符；请下载原文，使用本地差异工具审阅。" }
+        : buildDiffRows(before, after, ignoreWhitespace);
+  } catch (e) {
+    result = { error: e instanceof Error ? e.message : String(e) };
+  }
+  return Object.freeze({ before, after, ignoreWhitespace, result }) as PreparedTextReview;
+}
+
 /** 只渲染 Git 提供的 hunk，保留原文件行号和 hunk 之间的空档。 */
 export function buildPatchRows(patch: string): DiffResult {
   const rows = diffRowBuilder();
