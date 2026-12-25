@@ -96,3 +96,22 @@ test("错误记录已失败时，关闭期间的取消不覆盖原错误，真�
   await expect(pending).rejects.toThrow("SSH 审计日志记录无效");
   expect(closes).toBe(1);
 });
+
+test("内容和关闭同时失败时，保留两项错误及其顺序，不能用清理错误遮盖首因", async () => {
+  const { file, manager } = await fixture();
+  await writeFile(file, "{INVALID_SYNTHETIC_AUDIT}\n");
+  const cleanup = new Error("synthetic close failure");
+  let closes = 0;
+  observed.set(file, (handle) => {
+    const close = handle.close.bind(handle);
+    handle.close = async () => { await close(); closes++; throw cleanup; };
+  });
+  let observedError: unknown;
+  try { await manager.auditList(undefined, 1); } catch (error) { observedError = error; }
+  expect(observedError).toBeInstanceOf(AggregateError);
+  const errors = (observedError as AggregateError).errors;
+  expect(errors).toHaveLength(2);
+  expect(errors[0]).toMatchObject({ message: "SSH 审计日志记录无效" });
+  expect(errors[1]).toBe(cleanup);
+  expect(closes).toBe(1);
+});
