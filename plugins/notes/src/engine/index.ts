@@ -10,6 +10,8 @@ import {
   errors,
   isKnowledgeWikiPath,
   isWorkbenchCaller,
+  NoteReferenceCreateInput,
+  NoteReferenceCreateResult,
   PermanentDeletionConfirmation,
   SystemDeletionResult,
 } from "@huhu/contracts";
@@ -40,6 +42,7 @@ import { archiveCapabilityDescriptors, registerArchiveCapabilities } from "./arc
 import { MAX_ATTACH_BYTES } from "../shared/attachments.js";
 import { assertUnlinkedPath, ordinaryNotePath } from "./vault-path.js";
 import { NotesService } from "./service.js";
+import { NoteReferenceCreation } from "./reference-create.js";
 import { authorizedDisplayEntry, visibleDisplayEntries } from "./display-external.js";
 import { KnowledgeForget, type HistoryCleanup } from "./knowledge/forget.js";
 import { KnowledgeCatalog } from "./knowledge/catalog.js";
@@ -174,6 +177,17 @@ const noteTools = {
       body: z.string().optional(),
     }),
     output: z.object({ path: z.string(), id: z.string() }),
+  }),
+  referenceCreate: descriptor({
+    name: "notes.referenceCreate",
+    title: "确认任务引用目标的新建",
+    description: "工作台本人核对普通明确 Markdown 路径，只有明确确认、当前已有可写父目录且真实缺失时创建。",
+    ...publicTool,
+    scope: "write",
+    exposable: false,
+    defaultExposed: false,
+    input: NoteReferenceCreateInput,
+    output: NoteReferenceCreateResult,
   }),
   templatesList: descriptor({
     name: "notes.templates.list",
@@ -778,6 +792,8 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
       return r;
     }),
   );
+  const referenceCreation = new NoteReferenceCreation(svc);
+  api.defineCapability(bind(noteTools.referenceCreate, (c, i) => referenceCreation.run(c, i, (id) => changed(id, "created"))));
   api.defineCapability(
     bind(noteTools.templatesList, (c) =>
       svc.templatePaths().filter((rel) => {
