@@ -926,5 +926,11 @@
     "finalCombinedSummaryStageNotRun": true,
     "individualOwnerAttributionFileInArchive": false
   },
-  "readyForA24": false
+  "readyForA24": false,
+  "durableArchive": {
+    "commit": "d7a9453ebf4bffb211b6a377306008b70683d6b2",
+    "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-546/546.zip",
+    "url": "https://github.com/NAMEWTA/huhu/blob/d7a9453ebf4bffb211b6a377306008b70683d6b2/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-546/546.zip",
+    "beforeRefPruning": "check reachability from real final main and original bytes in a fresh clone"
+  }
 }
