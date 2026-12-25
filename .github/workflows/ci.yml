@@ -10,7 +10,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  b13-native:
+    name: Scoped B13 R11 owned fixture source quality + failure diagnostics (no native or final acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-b13-r11-owned-native-source-assertion-inventory-r2-20261226'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the exact six disposable QA inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c <<'B13_HASHES'
+          c5502326e824b14973d3cac502e6e4e50ace5f628c87543b1573c72fc4c7c726  .github/scripts/b13-native-metadata-qualification-input.zip
+          2ead5d36ffdeb6a4b571360792c27f6538d66ed2b8f2f2c0e359131f98d5026f  .github/scripts/run-native-metadata-qualification.py
+          e7f5aa760e5e089fd79883a411a27e630146e9facc7b6e8e73c2d824785d4592  .github/scripts/workbench-admission.mjs
+          26da92e673b21f7371a55da874ecff67fb25bccb57c46cde90d1375347602041  .github/scripts/workbench-b13-report.mjs
+          b39d77ac9bc44076effd927dc446aa42d99d823b5fee160b6b9affea69144e4d  .github/scripts/workbench-owned-command.py
+          a32043a33ed29ad27b948d9ab8491c7cbbc8c66d3e1afe87c29941dbe743594c  .github/scripts/workbench-platform-probes.mjs
+          B13_HASHES
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Actual synthetic full-chain low-resource decision controls
+        run: node .github/scripts/workbench-platform-probes.mjs --quality-resource-controls
+      - name: Serial exact R11 format, syntax AST, lint, six metadata and eight cleanup parser cases
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: b13-r11-owned-native-source-quality-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-b13-native-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-b13-r11-owned-native-source-assertion-inventory-r2-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +207,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-b13-r11-owned-native-source-assertion-inventory-r2-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
