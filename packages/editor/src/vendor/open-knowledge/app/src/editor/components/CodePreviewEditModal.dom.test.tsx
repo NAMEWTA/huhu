@@ -285,3 +285,37 @@ describe('CodePreviewEditModal', () => {
     });
   });
 });
+
+test('real deferred owner leaves the initial preview intact, opens the original CodeMirror, cancels and saves on reopen', async () => {
+  const { DeferredCodePreviewEditModal } = await import('./DeferredCodePreviewEditModal');
+  const identity = {};
+  let saved = '';
+  function Surface() {
+    const [opened, change] = useState(false);
+    return <><button onClick={() => change(true)}>open source</button>
+      <DeferredCodePreviewEditModal owner={identity} identity="html" ownerDocument={() => document}
+        labels={{ error: 'Error', retry: 'Retry', cancel: 'Cancel' }} open={opened} onOpenChange={change}
+        initialValue="<p>kept</p>" language="html" title="Edit real source"
+        onSave={(v) => { saved = v; }} /></>;
+  }
+  render(<Surface />);
+  const trigger = screen.getByRole('button', { name: 'open source' });
+  expect(screen.queryByTestId('ok-code-preview-edit-modal-source')).toBeNull();
+  trigger.focus(); fireEvent.click(trigger);
+  const editor = await screen.findByTestId('ok-code-preview-edit-modal-source');
+  expect(editor.getAttribute('data-language')).toBe('html');
+  const content = editor.querySelector('[contenteditable=true]')!;
+  const view = EditorView.findFromDOM(content as HTMLElement)!;
+  act(() => { view.dispatch({changes: { from: 0, to: view.state.doc.length, insert: '<p>discard this</p>' }}); });
+  fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
+  await waitFor(() => { expect(screen.queryByTestId('ok-code-preview-edit-modal-source')).toBeNull(); });
+  expect(saved).toBe('');
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+  fireEvent.click(trigger);
+  const again = await screen.findByTestId('ok-code-preview-edit-modal-source');
+  const reopened = EditorView.findFromDOM(again.querySelector('[contenteditable=true]') as HTMLElement)!;
+  expect(reopened.state.doc.toString()).toBe('<p>kept</p>');
+  act(() => { reopened.dispatch({changes: { from: 0, to: reopened.state.doc.length, insert: '<p>saved</p>' }}); });
+  fireEvent.click(screen.getByRole('button', { name: /save/i }));
+  await waitFor(() => expect(saved).toBe('<p>saved</p>'));
+});
