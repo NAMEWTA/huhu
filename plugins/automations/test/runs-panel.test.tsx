@@ -12,30 +12,48 @@ const mocks = vi.hoisted(() => ({
   terminalError: null as Error | null,
   tasksError: null as Error | null,
   pending: false,
+  listReads: 0,
+  renamed: false,
   retry: vi.fn(),
 }));
 
 vi.mock("@huhu/workbench", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@huhu/workbench")>()),
-  useCapability: (name: string) =>
-    name === "automations.plans.list"
-      ? { data: { plans: mocks.terminalRows.map(({ id, title }) => ({ planId: id, title })) } }
-      : name === "automations.plans.history"
-        ? {
-            data: {
-              occurrences: mocks.terminalRows.map(({ id, state, startedAt }) => ({
-                occurrenceId: id,
-                plan: { planId: id },
-                state,
-                actualAt: startedAt,
-                timing: { trigger: "manual" },
-              })),
-            },
-            error: mocks.terminalError,
-            isPending: mocks.pending,
-            refetch: mocks.retry,
-          }
-        : { data: [], error: mocks.tasksError, isPending: false, refetch: mocks.retry },
+  useCapability: (name: string) => {
+    if (name === "automations.plans.list") {
+      mocks.listReads++;
+      return {
+        data: {
+          plans: mocks.terminalRows.map(({ id, title }) => ({
+            planId: id,
+            title: mocks.renamed ? "当前运行计划" : title,
+          })),
+        },
+      };
+    }
+    return name === "automations.plans.history"
+      ? {
+          data: {
+            planTitles: mocks.terminalRows.map(({ id, title }) => ({
+              planId: id,
+              title: mocks.renamed ? "当前运行计划" : title,
+              knowledgeConsolidation: false,
+            })),
+            occurrences: mocks.terminalRows.map(({ id, state, startedAt, title }) => ({
+              occurrenceId: id,
+              planTitle: title,
+              plan: { planId: id },
+              state,
+              actualAt: startedAt,
+              timing: { trigger: "manual" },
+            })),
+          },
+          error: mocks.terminalError,
+          isPending: mocks.pending,
+          refetch: mocks.retry,
+        }
+      : { data: [], error: mocks.tasksError, isPending: false, refetch: mocks.retry };
+  },
   useEngine: () => ({}),
   useTaskAutomationViews: () => undefined,
   useWorkbenchTimeZone: () => ({ zone: mocks.zone, lastKnownZone: mocks.zone, error: null, retry: vi.fn() }),
@@ -60,6 +78,8 @@ beforeEach(() => {
   mocks.terminalError = null;
   mocks.tasksError = null;
   mocks.pending = false;
+  mocks.listReads = 0;
+  mocks.renamed = false;
   mocks.retry.mockClear();
   container = document.createElement("div");
   document.body.append(container);
@@ -133,4 +153,21 @@ test("任务来源单独失败或停用时仍可查看终端运行", () => {
   expect(container.querySelector('[role="alert"]')).toBeNull();
   expect(container.querySelector('[role="status"]')?.textContent).toContain("任务插件已停用");
   expect(container.querySelectorAll('[data-testid="run-row"]')).toHaveLength(1);
+});
+
+test("终端运行表直接使用授权历史页，历史和当前名称分开且均可筛选", async () => {
+  mocks.renamed = true;
+  act(() => root.render(<RunsPanel />));
+  const row = () => container.querySelector('[data-testid="run-row"]');
+  expect(row()?.textContent).toContain("终端自动化");
+  expect(row()?.textContent).toContain("当前：当前运行计划");
+  expect(mocks.listReads).toBe(0);
+  const input = container.querySelector<HTMLInputElement>('input[aria-label="筛选运行记录"]')!;
+  for (const value of ["当前运行计划", "终端自动化"]) {
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(row()).not.toBeNull();
+  }
 });

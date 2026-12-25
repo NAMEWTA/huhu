@@ -8,6 +8,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 const harness = vi.hoisted(() => ({
   calls: [] as { capability: string; input: unknown }[],
   readOnly: false,
+  planReads: [] as string[],
+  historyFixture: false,
   hasHistory: false,
   historical: null as "completed" | "failed" | "skipped" | null,
   revision: "r1",
@@ -120,7 +122,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     useHasCapability: () => true,
     useDiscoveredCapabilities: () => result([]),
     useTaskAutomationViews: () => undefined,
-    useCapability: (name: string, input?: { planId?: string | null }) => {
+    useCapability: (name: string, input?: { planId?: string | null }, options?: { enabled?: boolean }) => {
       switch (name) {
         case "automations.plans.readOccurrence":
           if (harness.historical) {
@@ -142,10 +144,28 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
           }
           return result(occurrence);
         case "automations.plans.history":
-          return result({ occurrences: [occurrence.occurrence], nextCursor: null });
+          return result({
+            occurrences: harness.historyFixture
+              ? [
+                  { ...occurrence.occurrence, planTitle: "历史晨间提醒" },
+                  { ...occurrence.occurrence, occurrenceId: "old-unknown" },
+                ]
+              : [occurrence.occurrence],
+            nextCursor: null,
+            planTitles: [{ planId: "plan-1", title: "晨间提醒", knowledgeConsolidation: false }],
+          });
         case "automations.plans.list":
-          return result({ plans, nextCursor: null });
+          return result({
+            plans,
+            nextCursor: null,
+            permissions: plans.map((row) => ({
+              planId: row.planId,
+              revision: row.revision,
+              allowedOperations: row.planId === "plan-1" ? row.policy.allowedOperations : [],
+            })),
+          });
         case "automations.plans.read": {
+          if (input?.planId && options?.enabled !== false) harness.planReads.push(input.planId);
           const selected = plans.find(({ planId }) => planId === input?.planId);
           return result(
             selected
@@ -271,6 +291,8 @@ beforeEach(() => {
     return { width: w, height: 600, top: 0, left: 0, right: w, bottom: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
   });
   harness.calls = [];
+  harness.planReads = [];
+  harness.historyFixture = false;
   harness.readOnly = false;
   harness.hasHistory = false;
   harness.historical = null;
@@ -1047,4 +1069,59 @@ test("整理回执分开表示等待、空材料、失败和提交，只报告�
     counts: "合并 2、跳过 1",
     work: { calls: 3, total: 3 },
   });
+});
+
+test("菜单使用本页同修订权限，立即展示且打开菜单不逐行读取详情", async () => {
+  await mountDirectory();
+  harness.planReads = [];
+  const anchor = host.querySelector<HTMLButtonElement>('button[aria-label="更多操作 晨间提醒"]')!;
+  await click(anchor);
+  const menu = document.querySelector('[role="menu"][aria-label="更多操作 晨间提醒"]')!;
+  expect([...menu.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).toEqual([
+    "打开计划",
+    "查看触发记录",
+    "暂停",
+    "删除计划",
+  ]);
+  expect(harness.planReads).toEqual([]);
+  await click(anchor);
+  const other = host.querySelector<HTMLButtonElement>('button[aria-label="更多操作 周报整理"]')!;
+  await click(other);
+  const otherMenu = document.querySelector('[role="menu"][aria-label="更多操作 周报整理"]')!;
+  expect([...otherMenu.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).toEqual([
+    "打开计划",
+    "查看触发记录",
+  ]);
+  expect(harness.planReads).toEqual([]);
+});
+
+test("历史页原生下拉仅同步文本，按历史或当前计划名筛选而不读每条详情", async () => {
+  harness.historyFixture = true;
+  const { OccurrenceHistory } = await import("../src/ui/OccurrenceHistory.js");
+  await act(async () =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <OccurrenceHistory active planId={null} openPlan={() => {}} back={() => {}} onNavigate={() => {}} />
+      </MotionProvider>,
+    ),
+  );
+  const choices = host.querySelector<HTMLSelectElement>('select[aria-label="筛选本页来源计划"]')!;
+  expect(Array.from(choices.options).map((option) => [option.value, option.text])).toEqual([
+    ["", "本页全部计划"],
+    ["plan-1", "晨间提醒"],
+  ]);
+  expect(Array.from(choices.options).every((option) => option.childElementCount === 0)).toBe(true);
+  expect(host.querySelector('[data-occurrence-id="original-occurrence"]')?.textContent).toContain("历史晨间提醒");
+  expect(host.querySelector('[data-occurrence-id="old-unknown"]')?.textContent).toContain("未记录历史计划名");
+  const input = host.querySelector<HTMLInputElement>('input[aria-label="筛选本页触发记录"]')!;
+  const search = async (value: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  await search("历史晨间提醒");
+  expect(host.querySelectorAll("tr[data-occurrence-id]")).toHaveLength(1);
+  await search("晨间提醒");
+  expect(host.querySelectorAll("tr[data-occurrence-id]")).toHaveLength(2);
+  expect(harness.planReads).toEqual([]);
 });

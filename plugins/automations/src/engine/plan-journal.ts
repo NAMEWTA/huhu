@@ -17,6 +17,7 @@ import {
 import { canonicalJson } from "@huhu/kernel";
 import { z } from "zod";
 import { slotDueAt } from "./clock.js";
+import { planDisplayTitle } from "./plan-title.js";
 import type { CurrentPlanSources } from "./plan-records.js";
 
 const frozenSchema = z.strictObject({
@@ -71,6 +72,7 @@ export function insertOccurrence(
   const occurrence: Occurrence = {
     occurrenceId,
     plan: { planId: plan.planId, revision: plan.revision },
+    planTitle: planDisplayTitle(plan),
     actionVersion: plan.actionSnapshot.version,
     definitionVersion: plan.managementKind === "builtin" ? plan.definitionVersion : null,
     createdBy: principal,

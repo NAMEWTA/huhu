@@ -1,0 +1,24 @@
+import type { PlanOperation } from "@huhu/contracts";
+export type Operation = Exclude<PlanOperation, "update">;
+export type OperationRequest = { id: string; revision: string; operation: Operation };
+export const stateLabel = {
+  scheduled: "已安排",
+  paused: "已暂停",
+  blocked: "受阻",
+  finished: "已结束",
+  retired: "已移除",
+};
+export const operationSuccess = {
+  pause: "计划已暂停",
+  resume: "计划已启用",
+  delete: "计划已删除",
+  restoreDefaults: "已恢复计划默认值",
+  runNow: "已受理运行请求",
+};
+export const operationLabel = {
+  pause: "暂停",
+  resume: "恢复",
+  delete: "删除计划",
+  restoreDefaults: "还原默认值",
+  runNow: "立即运行",
+};
