@@ -1477,7 +1477,7 @@ function TasksWorkbench({
                     const source = captureOpenRequestSource(engine, "notes");
                     depart(() => {
                       if (!source()) return;
-                      requestOpenPath(path);
+                      requestOpenPath(path, true);
                       onNavigate?.("notes");
                     });
                   }}
