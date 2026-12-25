@@ -575,6 +575,23 @@ test.each(["date", "instant"] as const)("%s 日历从属性按钮打开并在 Es
   expect(document.activeElement).toBe(internal);
 });
 
+test("B2 实时时刻的空闲大读数保留两位小时，但仍使用原可编辑的无障碍段", async () => {
+  const changed = vi.fn();
+  await act(() => root.render(<ClockField label="执行时间" value="07:15" onChange={changed} />));
+  const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="选择执行时间"]')!;
+  await act(() => trigger.click());
+  const readout = document.querySelector<HTMLElement>(".hu-arc-readout")!;
+  const hour = readout.querySelector<HTMLElement>('[data-segment="hour"]')!;
+  const minute = readout.querySelector<HTMLElement>('[data-segment="minute"]')!;
+  expect(hour.textContent).toBe("07");
+  expect(minute.textContent).toBe("15");
+  expect(hour.getAttribute("aria-valuenow")).toBe("7");
+  await act(() => hour.focus());
+  expect(document.activeElement).toBe(hour);
+  await press(hour, "ArrowUp");
+  expect(changed).toHaveBeenLastCalledWith("08:15");
+});
+
 test("时刻滑尺支持吸附、逐分钟编辑和整天的边界，关闭后焦点返回", async () => {
   function Clock() {
     const [value, setValue] = useState<string | null>("07:15");
