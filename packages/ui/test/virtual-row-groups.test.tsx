@@ -18,6 +18,12 @@ test("非窗口列表无滚动宿主也以同一真实批次测量绘制轨道�
   ) {
     return this.dataset["batch"] === "first" ? 108 : this.dataset["batch"] === "second" ? 64 : 0;
   });
+  // Supply the same physical dimensions whether the installed native
+  // measurement uses an offset box or a client rectangle.
+  const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const h = (this as HTMLElement).offsetHeight;
+    return { width: 320, height: h, top: 0, left: 0, right: 320, bottom: h, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+  });
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   try {
@@ -57,6 +63,7 @@ test("非窗口列表无滚动宿主也以同一真实批次测量绘制轨道�
   } finally {
     act(() => root.unmount());
     host.remove();
+    rect.mockRestore();
     height.mockRestore();
     vi.unstubAllGlobals();
   }
