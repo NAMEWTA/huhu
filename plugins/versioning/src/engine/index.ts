@@ -32,6 +32,7 @@ import { VaultSync, type KnowledgeSyncPolicy, type PushHeadResult, type SyncTree
 import { GitSyncPlans } from "./sync-plans.js";
 import type { SyncScopeSources } from "./sync-scope-preview.js";
 import { ScopeSendJournal } from "./sync-scope-journal.js";
+import { ScopeRestorePointerJournal } from "./sync-scope-restore-journal.js";
 
 export { versioningCapabilityDescriptors } from "./descriptors.js";
 export { FileHistory } from "./history.js";
@@ -375,6 +376,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     opts.candidateValidation,
     opts.scopeSources,
     new ScopeSendJournal(path.join(api.vault.stateDir, "runtime", machineId(), "versioning-explicit-scope-receipts.ndjson")),
+    new ScopeRestorePointerJournal(path.join(api.vault.stateDir, "runtime", machineId(), "versioning-explicit-restore-pointer.ndjson")),
   );
   let publishStatus = () => {};
   const auto = new AutoSync({
@@ -561,6 +563,46 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       const assertCurrent = () => checkScope(c, caps.syncScopeReadback.name);
       assertCurrent();
       return sync.readBackScopeSend(c.signal, assertCurrent, scopeOwner(c));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeReceivePreview, (c) => {
+      const assertCurrent = () => checkScope(c, caps.syncScopeReceivePreview.name);
+      assertCurrent();
+      return sync.previewScopeReceive(c.signal, assertCurrent, scopeOwner(c));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeReceiveBook, (c, { id, bookId }) => {
+      const assertCurrent = () => checkScope(c, caps.syncScopeReceiveBook.name);
+      assertCurrent();
+      return sync.prepareScopeReceiveBook(id, bookId, c.signal, assertCurrent, scopeOwner(c));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeReceiveCancel, (c, { id }) => {
+      checkScope(c, caps.syncScopeReceiveCancel.name);
+      return sync.cancelScopeReceive(id, scopeOwner(c));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeRestoreTrack, (c, { id, bookId, previewId }) => {
+      const assertCurrent = () => { files.assertWritable(); checkScope(c, caps.syncScopeRestoreTrack.name); };
+      assertCurrent();
+      return sync.trackScopeRestore(id, bookId, previewId, c.signal, assertCurrent, scopeOwner(c));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeRestorePointer, (c) => {
+      checkScope(c, caps.syncScopeRestorePointer.name);
+      return sync.readScopeRestorePointer(scopeOwner(c), () => checkScope(c, caps.syncScopeRestorePointer.name));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeRestoreClear, (c, { previewId }) => {
+      const assertCurrent = () => checkScope(c, caps.syncScopeRestoreClear.name);
+      assertCurrent();
+      return sync.clearScopeRestorePointer(scopeOwner(c), previewId, assertCurrent);
     }),
   );
   api.defineCapability(

@@ -46,6 +46,12 @@
       "sync.scope.preview",
       "sync.scope.readback",
       "sync.scope.receipt",
+      "sync.scope.receive.book",
+      "sync.scope.receive.cancel",
+      "sync.scope.receive.preview",
+      "sync.scope.restore.clear",
+      "sync.scope.restore.pointer",
+      "sync.scope.restore.track",
       "sync.scope.send",
       "sync.status",
       "sync.update"
