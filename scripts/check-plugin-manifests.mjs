@@ -5,6 +5,8 @@ import ts from "typescript";
 import { builtinDependencyOrder, builtinPluginMeta } from "../packages/contracts/src/builtin-plugin-meta.ts";
 import { hasCssClassPrefix } from "./check-css-classes.mjs";
 
+import { manifestNativeDictionary } from "./manifest-native-dictionary.mjs";
+
 const root = resolve(import.meta.dirname, "..");
 const readJson = (file) => JSON.parse(readFileSync(resolve(root, file), "utf8"));
 const uiFields = ["commands", "modules", "settingsPages", "homeWidgets"];
@@ -314,6 +316,7 @@ export async function readDeclarations() {
       logLevel: "error",
       // Styles are checked by check-css-classes. No CSS output is emitted here.
       plugins: [
+        manifestNativeDictionary(root),
         {
           name: "manifest-styles",
           enforce: "pre",
