@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "053a6cd209fc3e03d5fcb2a87cf1cc7f25dc6e40fb8ddfd5f592dce90b492a51",
+      "sha256": "8d0b14eb3ec74618284ad97f96ddf0944c6f4d079b94fe7e0c00a890c3ac8bb1",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -2986,7 +2986,7 @@
       "target": "app/src/editor/components/DeferredCodePreviewEditModal.dom.test.tsx",
       "upstream": null,
       "blob": null,
-      "sha256": "89d1308ead32e219c4fb86292d9cec071fc1a6a689628db8f7e38a1f2b040b68",
+      "sha256": "37f198f7a0dbdb79ead946582f42bba7d062e01e20ce31a94b232ec014570764",
       "method": "local",
       "description": "PATCHES.md:722 - `app/src/editor/components/CodePreviewEditModal.dom.test.tsx`、`app/src/editor/components/DeferredCodePreviewEditModal.dom.test.tsx`：现有编辑器测试保留，并增加实际编辑、取消、重开、保存和焦点回返，以及延迟解析、替代、卸载与重试的回归。"
     },
@@ -2994,7 +2994,7 @@
       "target": "app/src/editor/components/DeferredCodePreviewEditModal.tsx",
       "upstream": null,
       "blob": null,
-      "sha256": "c33a775024b82bd6dd12838cb2721392157845bd34d013c30c4bc346877297a8",
+      "sha256": "7314bcf7dec3db86c3ba4eea979dada07339fb70316f5804dea9d3c7e794fc05",
       "method": "local",
       "description": "PATCHES.md:720 - `app/src/editor/components/DeferredCodePreviewEditModal.tsx`：保留每个文档的单一对话框，等待时支持退出与切换；已关闭、被替代或节点已更换的请求不再显示。加载失败可取消或重试。"
     },

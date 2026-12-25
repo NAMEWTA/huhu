@@ -737,3 +737,8 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 - `app/src/editor/components/NodePropertyPanel.tsx` 是属性面板按需入口；块 JSX、行内 JSX 和行内数学在原触发器或节点选中后才启用原 `PropPanel` 与语言控件。加载期间不抢正文焦点，离开、切换、取消、失败重试及已缓存的同手势均受原节点和原编辑视图约束。
 - 接入：`app/src/editor/extensions/JsxComponentView.tsx`、`app/src/editor/extensions/JsxInlineView.tsx`、`app/src/editor/extensions/MathInlineView.tsx`。保留原字段、Radix 退出与选择、原 LaTeX CodeMirror 和其他语言能力；不改变默认渲染、用户笔记或桌面/Web 的正式初用验收口径。
+
+## A14：预览加载失败的恢复操作归属
+
+- `app/src/editor/components/DeferredCodePreviewEditModal.tsx` 的重试与取消使用共享 `@huhu/ui/controls` Button，保留行内错误的可访问名称、原触发器焦点、非提交语义及原生模态首次打开时的加载边界。
+- `app/src/editor/components/DeferredCodePreviewEditModal.dom.test.tsx` 独立遍历两个真实失败动作，核验不提交表单、原打开焦点，以及重试和取消各自的请求与保存次数。
