@@ -663,6 +663,40 @@ test("完成回执与读取先到时，原任务行保留至收行动画结束",
   expect(row(neighbor.id)).toBeTruthy();
 });
 
+test.each(["search", "completed"] as const)("A19 %s 长列表有界装配，保留集合位置与离屏原焦点", async (page) => {
+  fixture.tasks = Array.from({ length: 600 }, (_, order) =>
+    makeTask(`result-${String(order).padStart(3, "0")}`, {
+      order,
+      title: `归档标本 ${String(order).padStart(3, "0")}`,
+      ...(page === "completed" ? { status: "completed", completedAt: "2026-12-01T02:00:00Z" } : {}),
+    }),
+  );
+  render();
+  if (page === "search") typeInput(get<HTMLInputElement>("task-search"), "归档标本");
+  else act(() => get("task-nav-completed").click());
+  await settle();
+  const list = host.querySelector<HTMLElement>('.tasks-views > [data-layer="active"] [data-testid="task-list"]')!;
+  expect(list).toBeTruthy();
+  const item = (position: number) => list.querySelector<HTMLElement>(`[role="listitem"][aria-posinset="${position}"]`);
+  expect(list.querySelectorAll('[data-testid="task-row"]').length).toBeLessThan(36);
+  expect(item(1)?.getAttribute("aria-setsize")).toBe("600");
+  expect(item(600)?.textContent).toContain("归档标本");
+  expect(item(301)).toBeNull();
+  act(() => {
+    list.scrollTop = 300 * 58;
+    list.dispatchEvent(new Event("scroll"));
+  });
+  const control = item(301)?.querySelector<HTMLButtonElement>('[data-testid="task-open"]');
+  expect(control).toBeTruthy();
+  act(() => control!.focus());
+  act(() => {
+    list.scrollTop = 0;
+    list.dispatchEvent(new Event("scroll"));
+  });
+  expect(document.activeElement).toBe(control);
+  expect(item(301)?.getAttribute("aria-setsize")).toBe("600");
+});
+
 test("已完成页按完成日分组，新到旧", () => {
   fixture.tasks = [
     makeTask("old", { status: "completed", completedAt: "2026-11-30T03:00:00Z" }),
