@@ -98,6 +98,41 @@ const composedParent = (node: Element): Element | null => {
   return node.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
 };
 
+type DocumentScrollOrigin = {
+  origin: HTMLElement;
+  editor: Element;
+  owner: HTMLElement;
+  note: Element;
+  module: Element;
+};
+
+/** The document's existing real editor scroll container, not the viewer or a global matching selector. */
+function documentScrollOrigin(origin: HTMLElement | null): DocumentScrollOrigin | null {
+  if (!availableOrigin(origin)) return null;
+  let editor: Element | undefined;
+  let owner: HTMLElement | undefined;
+  let note: Element | undefined;
+  for (let node: Element | null = origin; node; node = composedParent(node)) {
+    if (!editor && node.matches(".ProseMirror, .cm-content")) editor = node;
+    else if (editor && !owner && node instanceof HTMLElement && node.matches('[data-testid="editor-scroll-container"]'))
+      owner = node;
+    else if (owner && !note && node.matches('[data-testid="note-document"]')) note = node;
+    else if (editor && owner && note && node.matches('[data-testid="notes-module"]'))
+      return { origin, editor, owner, note, module: node };
+  }
+  return null;
+}
+
+function sameDocumentScrollOrigin(previous: DocumentScrollOrigin): boolean {
+  const now = documentScrollOrigin(previous.origin);
+  return (
+    now?.editor === previous.editor &&
+    now.owner === previous.owner &&
+    now.note === previous.note &&
+    now.module === previous.module
+  );
+}
+
 /** Capture only a genuine current file tree row, not a generic invoker or document overlay. */
 function captureTreeImageOrigin(origin: HTMLElement | null, path: string): TreeImageOrigin | null {
   let row = false;
@@ -198,6 +233,7 @@ export function ImageView({
   const surface = useRef<HTMLDivElement>(null);
   const catalog = useRef<HTMLDivElement>(null);
   const origin = useRef<HTMLElement | null>(overlay?.origin ?? null);
+  const [documentScroll] = useState(() => (overlay ? documentScrollOrigin(overlay.origin) : null));
   const treeOrigin = useRef<TreeImageOrigin | null>(null);
   const overlayAction = useRef<{ kind: "dismiss" | "catalog" } | { kind: "related"; path: string }>({
     kind: "dismiss",
@@ -297,6 +333,7 @@ export function ImageView({
     return findTreeImageOrigin(logical);
   };
   const resolveViewerFocus = () => {
+    if (overlay && !overlay.isCurrent()) return null;
     if (!preferCatalog.current) {
       const original = resolveOriginalFocus();
       if (original) return original;
@@ -386,6 +423,18 @@ export function ImageView({
         testId="notes-image-viewer"
         initialFocusRef={surface}
         resolveReturnFocus={resolveViewerFocus}
+        returnFocusScroll={
+          overlay && documentScroll
+            ? {
+                owner: documentScroll.owner,
+                target: documentScroll.origin,
+                isCurrent: () =>
+                  overlayAction.current.kind === "dismiss" &&
+                  overlay.isCurrent() &&
+                  sameDocumentScrollOrigin(documentScroll),
+              }
+            : undefined
+        }
         onClose={() => showCatalog(false)}
         onClosed={afterClose}
         titleActions={

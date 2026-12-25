@@ -33,6 +33,9 @@ export interface DialogProps {
   returnFocusRef?: RefObject<HTMLElement | null>;
   /** 触发控件移除或布局变化时，调用方可根据当前页面返回可聚焦目标。 */
   resolveReturnFocus?: (() => HTMLElement | null) | undefined;
+  /** Preserve a caller-owned, still-current local viewport only across normal
+   * native close and its synchronous focus handoff. No deferred scroll writes. */
+  returnFocusScroll?: { owner: HTMLElement; target: HTMLElement; isCurrent(): boolean } | undefined;
   testId?: string;
   layout?: "small-form" | "form" | "large-form" | "steps" | "confirmation";
   /** Preferred width only. Keep the layout's height, scrolling and viewport limits. */
@@ -99,6 +102,7 @@ export function Dialog({
   initialFocusRef,
   returnFocusRef,
   resolveReturnFocus,
+  returnFocusScroll,
   testId,
   layout,
   formWidth,
@@ -118,9 +122,9 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [present, setPresent] = useState(false);
-  const latest = useRef({ onClosed, busy, reduced, returnFocusRef, resolveReturnFocus });
+  const latest = useRef({ onClosed, busy, reduced, returnFocusRef, resolveReturnFocus, returnFocusScroll });
   useLayoutEffect(() => {
-    latest.current = { onClosed, busy, reduced, returnFocusRef, resolveReturnFocus };
+    latest.current = { onClosed, busy, reduced, returnFocusRef, resolveReturnFocus, returnFocusScroll };
   });
   const run = useRef(0);
   const animations = useRef<Animation[]>([]);
@@ -214,12 +218,34 @@ export function Dialog({
     const finish = () => {
       if (token !== run.current) return;
       animations.current = [];
+      const lease = active && !open ? latest.current.returnFocusScroll : undefined;
+      const currentScroll = () =>
+        lease &&
+        lease.owner.isConnected &&
+        lease.owner.ownerDocument === d.ownerDocument &&
+        lease.owner.contains(lease.target) &&
+        canRestoreOverlayFocus(lease.target) &&
+        lease.isCurrent();
+      // Capture the user's latest position immediately before native close:
+      // an earlier opening/exit-animation snapshot would overwrite later scrolling.
+      const position = lease && currentScroll() ? { top: lease.owner.scrollTop, left: lease.owner.scrollLeft } : null;
       d.close();
       d.removeAttribute("data-closing");
       d.removeAttribute("inert");
       setPresent(false);
       if (active)
         restoreFocus(d, latest.current.returnFocusRef?.current, invoker.current, latest.current.resolveReturnFocus);
+      if (lease && position && currentScroll()) {
+        // Native close can scroll its restored invoker or editor selection even
+        // before the explicit preventScroll focus. Only correct this close's
+        // same, still-current target; never a later input or another pane.
+        let focused = d.ownerDocument.activeElement;
+        while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+        if (focused === lease.target) {
+          if (lease.owner.scrollTop !== position.top) lease.owner.scrollTop = position.top;
+          if (lease.owner.scrollLeft !== position.left) lease.owner.scrollLeft = position.left;
+        }
+      }
       if (!open) {
         invoker.current = null;
         latest.current.onClosed?.();
