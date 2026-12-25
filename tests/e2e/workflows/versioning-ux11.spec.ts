@@ -1,5 +1,6 @@
 import { chromium, expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { formatWebLocation } from "../../../packages/contracts/src/public-host.js";
@@ -359,6 +360,152 @@ test("U14 无历史文件保存两版，切换比较、取消恢复后打开当�
     expect(readFileSync(path.join(vault, file), "utf8")).toBe(editedText);
     await page.getByTestId("history-edit-current").click();
     await expect(page.getByTestId("markdown-editor").locator(".ProseMirror")).toContainText("第二版正文");
+  } finally {
+    await close();
+  }
+});
+
+test("B03 部分暂存和提交基线漂移：保留说明、拒绝旧集合并仅提交重新确认的内容", async () => {
+  test.setTimeout(90_000);
+  const partial = "部分暂存.md";
+  const second = "完整暂存.md";
+  const base = "原提交正文";
+  const staged = "首次暂存正文";
+  const working = "后续工作区正文";
+  const changed = "其他客户端重新暂存";
+  const message = "两项普通批准提交\n\n保留第二段提交说明";
+  const { page, vault, close } = await openApp(
+    {},
+    withPluginChoices({ versioning: true }, (root) => {
+      writeFileSync(path.join(root, ".gitignore"), ".huhu/\n");
+      writeFileSync(path.join(root, partial), base + "\n");
+      writeFileSync(path.join(root, second), "原二号正文\n");
+      git(root, "init", "-q", "--initial-branch=main", "--template=");
+      git(root, "config", "user.name", "Versioning fixture");
+      git(root, "config", "user.email", "versioning-fixture@example.invalid");
+      git(root, "config", "commit.gpgSign", "false");
+      git(root, "add", "-A");
+      git(root, "commit", "-qm", "原始基线");
+      writeFileSync(path.join(root, partial), staged + "\n");
+      writeFileSync(path.join(root, second), "二号暂存正文\n");
+      git(root, "add", "--", partial, second);
+      writeFileSync(path.join(root, partial), working + "\n");
+    }),
+  );
+  try {
+    await engineReady(page);
+    await page.setViewportSize({ width: 1360, height: 900 });
+    await page.getByRole("button", { name: "版本历史", exact: true }).first().click();
+    await expect(page.getByTestId("commit-graph")).toBeVisible();
+    await page.getByRole("button", { name: "返回 Git 变更", exact: true }).click();
+    const gitPage = page.getByTestId("git-page");
+    const workRow = gitPage.getByTestId("git-change").filter({ hasText: partial });
+    const stageRow = gitPage.getByTestId("git-staged").filter({ hasText: partial });
+    const diff = gitPage.getByRole("region", { name: "文件差异 " + partial, exact: true });
+    await workRow.locator("button[aria-pressed]").click();
+    await expect(diff).toContainText(staged);
+    await expect(diff).toContainText(working);
+    await expect(diff).not.toContainText(base);
+    await gitPage.getByRole("button", { name: "暂存区", exact: true }).click();
+    await stageRow.locator("button[aria-pressed]").click();
+    await expect(diff).toContainText(base);
+    await expect(diff).toContainText(staged);
+    await expect(diff).not.toContainText(working);
+    // A single unstage acts on the index only, not the later saved bytes or
+    // the independent staged row.
+    await stageRow.getByRole("button", { name: "取消暂存", exact: true }).click();
+    await expect.poll(() => git(vault, "show", ":" + partial)).toBe(base);
+    expect(git(vault, "show", ":" + second)).toBe("二号暂存正文");
+    expect(readFileSync(path.join(vault, partial), "utf8")).toBe(working + "\n");
+    // Ordinary other Git client restages the first chosen version and leaves
+    // the same later worktree edit. No direct index-file writes.
+    writeFileSync(path.join(vault, partial), staged + "\n");
+    git(vault, "add", "--", partial);
+    writeFileSync(path.join(vault, partial), working + "\n");
+    await gitPage.getByRole("button", { name: "刷新变更", exact: true }).click();
+    await expect(stageRow).toBeVisible();
+    await expect(gitPage.getByTestId("git-staged")).toHaveCount(2);
+    await stageRow.locator("button[aria-pressed]").click();
+    await expect(diff).toContainText(staged);
+    await gitPage.getByRole("searchbox", { name: "搜索变更文件" }).fill("部分");
+    await expect(gitPage.getByTestId("git-staged")).toHaveCount(1);
+    const input = gitPage.getByLabel("提交说明");
+    await expect(input).toHaveJSProperty("tagName", "TEXTAREA");
+    await input.fill("两项普通批准提交");
+    await input.focus();
+    await expect(input).toBeFocused();
+    await input.press("End");
+    await input.press("Enter");
+    await input.press("Enter");
+    await page.keyboard.insertText("保留第二段提交说明");
+    await expect(input).toHaveValue(message);
+    const approval = page.getByRole("dialog", { name: "确认提交" });
+    await expect(approval).toHaveCount(0); // Enter in textarea inserts a real line, not a write.
+    const commitButton = gitPage.getByRole("button", { name: "提交", exact: true });
+    await input.press("Tab");
+    await expect(commitButton).toBeFocused();
+    await commitButton.press("Enter");
+    await expect.poll(() => approval.getByTestId("git-commit-message-review").textContent()).toBe(message);
+    const cancel = approval.getByRole("button", { name: "取消", exact: true });
+    await expect(cancel).toBeFocused();
+    await cancel.click();
+    await expect(commitButton).toBeFocused();
+    await expect(input).toHaveValue(message);
+    await commitButton.press("Enter");
+    const indexDigest = () =>
+      createHash("sha256")
+        .update(readFileSync(path.join(vault, ".git", "index")))
+        .digest("hex");
+    const old = git(vault, "rev-parse", "HEAD");
+    const approvedIndex = indexDigest();
+    const pin = approval.getByTestId("git-commit-pin");
+    await expect(pin).toContainText(old);
+    await expect(pin).toContainText(approvedIndex);
+    await expect(approval.getByTestId("git-commit-paths").getByRole("listitem")).toHaveCount(2);
+    await expect(approval.getByTestId("git-commit-paths")).toContainText(second);
+
+    // Normal user action in a second Git client, after the first approval.
+    writeFileSync(path.join(vault, partial), changed + "\n");
+    git(vault, "add", "--", partial);
+    writeFileSync(path.join(vault, partial), working + "\n");
+    const changedIndex = indexDigest();
+    expect(changedIndex).not.toBe(approvedIndex);
+    const confirm = approval.getByRole("button", { name: "确认提交", exact: true });
+    if (await confirm.isEnabled()) {
+      try {
+        await confirm.click();
+      } catch (error) {
+        if (!(await confirm.isDisabled())) throw error;
+      }
+    }
+    // The visible UI may reject before dispatch, or Engine native CAS rejects
+    // the exact stale PIN; both must leave the original user data unchanged.
+    await expect(
+      approval
+        .getByText("分支、HEAD 或暂存内容已变化，请取消并重新核对。")
+        .or(gitPage.getByTestId("git-commit-receipt").getByText(/分支、HEAD 或暂存内容已变化/))
+        .first(),
+    ).toBeVisible();
+    expect(git(vault, "rev-parse", "HEAD")).toBe(old);
+    expect(indexDigest()).toBe(changedIndex);
+    expect(git(vault, "show", ":" + partial)).toBe(changed);
+    expect(readFileSync(path.join(vault, partial), "utf8")).toBe(working + "\n");
+    await expect(gitPage.getByLabel("提交说明")).toHaveValue(message);
+    if (await approval.isVisible()) await approval.getByRole("button", { name: "取消" }).click();
+
+    await gitPage.getByRole("button", { name: "刷新变更", exact: true }).click();
+    await stageRow.locator("button[aria-pressed]").click();
+    await expect(diff).toContainText(changed);
+    await gitPage.getByRole("button", { name: "提交", exact: true }).click();
+    await expect(approval.getByTestId("git-commit-pin")).toContainText(changedIndex);
+    await approval.getByRole("button", { name: "确认提交", exact: true }).click();
+    await expect(gitPage.getByTestId("git-commit-receipt")).toContainText("已创建提交");
+    await expect.poll(() => git(vault, "log", "-1", "--format=%B")).toBe(message);
+    expect(git(vault, "show", "HEAD:" + partial)).toBe(changed);
+    expect(git(vault, "show", "HEAD:" + second)).toBe("二号暂存正文");
+    expect(git(vault, "diff", "--cached", "--name-only")).toBe("");
+    expect(readFileSync(path.join(vault, partial), "utf8")).toBe(working + "\n");
+    await expect(gitPage.getByLabel("提交说明")).toHaveValue("");
   } finally {
     await close();
   }
