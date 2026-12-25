@@ -1,16 +1,16 @@
 // The synthetic plan is created by the real runtime in the parent. Exit from
 // its ordinary PlanDatabase transaction only at a verified physical boundary.
-import { writeSync } from "node:fs";
+import { assertSyntheticCrashRoot, holdCrashBoundary } from "../../../../tests/fixtures/owned-crash.ts";
 import { Vault } from "@huhu/vault";
 import { PlanDatabase } from "../../src/engine/plan-database.ts";
 
 const [root, planId, phase] = process.argv.slice(2);
 if (!root || !planId || !["before", "after"].includes(phase)) throw new Error("invalid synthetic plan crash arguments");
+assertSyntheticCrashRoot(root);
 const vault = await Vault.open(root);
 const database = new PlanDatabase(vault.files, () => false);
 const mark = () => {
-  writeSync(1, `plan-${phase}-actual-suspension\n`);
-  process.exit(7);
+  holdCrashBoundary(root, `plan-${phase}-actual-suspension`);
 };
 database.write((db) => {
   if (!db.isTransaction || db.prepare("SELECT COUNT(*) AS n FROM occurrences WHERE plan_id=?").get(planId)?.n !== 1)

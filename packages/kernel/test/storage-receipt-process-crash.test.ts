@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { forceOwnedCrash } from "../../../tests/fixtures/owned-crash.js";
 import { existsSync, mkdtempDisposableSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -25,13 +25,10 @@ test.each(["accepted", "completed"] as const)(
     const pid = path.join(root, ".huhu/writer.pid");
     await seed.close();
     expect(existsSync(effectPath)).toBe(false);
-    const child = spawnSync(process.execPath, ["--import", loader, script, root, phase], {
-      encoding: "utf8",
-      timeout: 15_000,
+    const child = await forceOwnedCrash(loader, script, root, [phase], (line) => {
+      const actual = JSON.parse(line) as { state: string; operationId: string };
+      expect(actual).toEqual({ state: phase, operationId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     });
-    expect(child.error).toBeUndefined();
-    expect(child.signal).toBeNull();
-    expect(child.status, child.stderr).toBe(7);
     const marker = JSON.parse(child.stdout) as { state: string; operationId: string };
     expect(marker).toEqual({ state: phase, operationId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     expect(existsSync(pid)).toBe(true);

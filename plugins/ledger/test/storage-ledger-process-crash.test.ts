@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { forceOwnedCrash } from "../../../tests/fixtures/owned-crash.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempDisposableSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -85,13 +85,13 @@ test.each(["before", "after"] as const)(
     expect(existsSync(cache)).toBe(true);
     const oldSource = readFileSync(source);
     const pid = path.join(root, ".huhu/writer.pid");
-    const child = spawnSync(process.execPath, ["--import", loader, script, root, bookId, phase], {
-      encoding: "utf8",
-      timeout: 15_000,
-    });
-    expect(child.error).toBeUndefined();
-    expect(child.signal).toBeNull();
-    expect(child.status, child.stderr).toBe(7);
+    const child = await forceOwnedCrash(
+      loader,
+      script,
+      root,
+      [bookId, phase],
+      `ledger-${phase}-actual-source-and-projection`,
+    );
     expect(child.stdout.trim()).toBe(`ledger-${phase}-actual-source-and-projection`);
     expect(existsSync(pid)).toBe(true);
     const confirmedSource = readFileSync(source);

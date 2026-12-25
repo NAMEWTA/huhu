@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { forceOwnedCrash } from "../../../tests/fixtures/owned-crash.js";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -27,13 +27,7 @@ test.each(["before", "after"] as const)(
     expect(initial.callbacks.execute).toHaveBeenCalledTimes(1);
     await initial.close();
     expect(existsSync(pid)).toBe(false);
-    const child = spawnSync(process.execPath, ["--import", loader, script, root, planId, phase], {
-      encoding: "utf8",
-      timeout: 15_000,
-    });
-    expect(child.error).toBeUndefined();
-    expect(child.signal).toBeNull();
-    expect(child.status, child.stderr).toBe(7);
+    const child = await forceOwnedCrash(loader, script, root, [planId, phase], `plan-${phase}-actual-suspension`);
     expect(child.stdout.trim()).toBe(`plan-${phase}-actual-suspension`);
     expect(existsSync(pid)).toBe(true);
     expect(existsSync(file + "-journal")).toBe(phase === "before");

@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { forceOwnedCrash } from "../../../tests/fixtures/owned-crash.js";
 import { existsSync, mkdtempDisposableSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -29,13 +29,13 @@ test.each(["marks", "cleared"] as const)(
     expect(await mail(initial.files)("mail.cache.usage")).toMatchObject({ files: 1 });
     await initial.close();
     const pid = path.join(root, ".huhu/writer.pid");
-    const child = spawnSync(process.execPath, ["--import", loader, script, root, data.accountId, data.draftId, phase], {
-      encoding: "utf8",
-      timeout: 15_000,
-    });
-    expect(child.error).toBeUndefined();
-    expect(child.signal).toBeNull();
-    expect(child.status, child.stderr).toBe(7);
+    const child = await forceOwnedCrash(
+      loader,
+      script,
+      root,
+      [data.accountId, data.draftId, phase],
+      `mail-${phase}-actual-cache-boundary`,
+    );
     expect(child.stdout.trim()).toBe(`mail-${phase}-actual-cache-boundary`);
     expect(existsSync(pid)).toBe(true);
     expect(existsSync(path.join(root, data.cache))).toBe(phase === "marks");
