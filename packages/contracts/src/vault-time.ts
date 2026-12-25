@@ -42,11 +42,14 @@ export interface VaultInstantOptions {
   now?: number;
 }
 
-/** 只接收绝对时刻，避免把纯日期或无时区的壁钟时间当成设备本地时间。 */
-export function formatVaultInstant(
-  value: string | number | Date | null | undefined,
+type VaultInstantValue = string | number | Date | null | undefined;
+
+function formatVaultInstantWithReferenceYear(
+  value: VaultInstantValue,
   zone: string | null | undefined,
-  { includeYear, seconds, now = Date.now() }: VaultInstantOptions = {},
+  includeYear: boolean | undefined,
+  seconds: boolean | undefined,
+  referenceYear: (formatter: Intl.DateTimeFormat) => string | undefined,
 ): string {
   if (value == null || value === "") return "未设置";
   const formatter = vaultFormatter(zone);
@@ -56,8 +59,36 @@ export function formatVaultInstant(
   const parts = formatter.formatToParts(instant);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)!.value;
   const year = part("year");
-  const showYear = includeYear || year !== formatter.formatToParts(now).find((item) => item.type === "year")?.value;
+  const showYear = includeYear || year !== referenceYear(formatter);
   return `${showYear ? year + "年" : ""}${part("month")}月${part("day")}日 ${part("hour")}:${part("minute")}${seconds ? ":" + part("second") : ""}`;
+}
+
+/** 只接收绝对时刻，避免把纯日期或无时区的壁钟时间当成设备本地时间。 */
+export function formatVaultInstant(
+  value: VaultInstantValue,
+  zone: string | null | undefined,
+  { includeYear, seconds, now = Date.now() }: VaultInstantOptions = {},
+): string {
+  return formatVaultInstantWithReferenceYear(
+    value,
+    zone,
+    includeYear,
+    seconds,
+    (formatter) => formatter.formatToParts(now).find((item) => item.type === "year")?.value,
+  );
+}
+
+/** 列表的一次渲染共享参考时刻；每行仍独立校验和格式化，下一次渲染应创建新实例。 */
+export function createVaultInstantFormatter(
+  zone: string | null | undefined,
+  { includeYear, seconds, now = Date.now() }: VaultInstantOptions = {},
+): (value: VaultInstantValue) => string {
+  let reference: { year: string | undefined } | undefined;
+  return (value) =>
+    formatVaultInstantWithReferenceYear(value, zone, includeYear, seconds, (formatter) => {
+      reference ??= { year: formatter.formatToParts(now).find((item) => item.type === "year")?.value };
+      return reference.year;
+    });
 }
 
 /** 检测给定绝对时刻是否落入资料库时区夏令时回拨重叠时段的「较晚一次」。 */

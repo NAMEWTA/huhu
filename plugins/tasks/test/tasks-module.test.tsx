@@ -2631,6 +2631,36 @@ test("切换任务先处理原正文，失败保留草稿，重试保存后才�
   expect(fixture.engine.call.mock.calls[1]?.[1].patch).toEqual({ body: "未保存正文" });
 });
 
+test("A19 同一任务仅有一个已提交详情会话，旧会话卸载后不能再冻结或保存", async () => {
+  const detail = await import("../src/ui/detail-draft.js");
+  const registration = vi.spyOn(detail, "registerTaskDetailSession");
+  try {
+    const task = makeTask("session-owner", { type: "human", version: "initial", editHash: "initial-hash" });
+    fixture.tasks = [task];
+    render();
+    act(() => requestOpenTask(task.id));
+    await settle();
+    expect(registration).toHaveBeenCalledTimes(1);
+    const original = registration.mock.calls[0]![1];
+    const input = get<HTMLInputElement>("detail-title");
+    typeInput(input, "只在原会话保存的标题");
+    render();
+    expect(registration).toHaveBeenCalledTimes(1);
+    expect(original.freeze()).toMatchObject({
+      taskId: task.id,
+      expectedVersion: task.version,
+      patch: { title: "只在原会话保存的标题" },
+    });
+    await act(async () => root.render(null));
+    expect(original.freeze()).toBeNull();
+    expect(await original.flush()).toBe(false);
+    expect(await original.leave(exitRequest("navigation"))).toBe(false);
+    expect(fixture.engine.call.mock.calls.filter(([capability]) => capability === "tasks.update")).toHaveLength(0);
+  } finally {
+    registration.mockRestore();
+  }
+});
+
 test("失效同步冻结 Agent 正文差量及在途操作，不触发额外写入", async () => {
   const task = makeTask("T2", { type: "agent", version: "before", editHash: "before-hash" });
   fixture.tasks = [task];
@@ -3572,6 +3602,47 @@ test.each(["desktop", "browser"])("%s 从存储独立恢复的详情 A 不消费
   expect(fixture.engine.call.mock.calls.filter(([cap]) => cap === "tasks.create")).toEqual([
     ["tasks.create", expect.objectContaining({ title: "详情 A" }), { write: true, intentKey: "intent-1" }],
   ]);
+});
+
+test("标签输入法确认和停留的标点不提前建标签或提交，结束后仅确认按钮创建", async () => {
+  fixture.engine.call.mockResolvedValue(makeTask("created"));
+  render();
+  await click(get("task-new"));
+  typeInput(editorTitle(), "组合输入标签");
+  const group = get("task-tags");
+  const input = group.querySelector<HTMLInputElement>("input")!;
+  await act(async () => input.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })));
+  typeInput(input, "候选，");
+  await act(async () =>
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        isComposing: true,
+        keyCode: 229,
+        bubbles: true,
+        cancelable: true,
+      }),
+    ),
+  );
+  expect(group.querySelector(".tasks-tag")).toBeNull();
+  expect(input.value).toBe("候选，");
+  typeInput(input, "选定标签");
+  await act(async () => input.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true })));
+  const imeConfirm = new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true, cancelable: true });
+  await act(async () => input.dispatchEvent(imeConfirm));
+  expect(group.querySelector(".tasks-tag")).toBeNull();
+  const confirmTag = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+  await act(async () => input.dispatchEvent(confirmTag));
+  expect(confirmTag.defaultPrevented).toBe(true);
+  expect(group.querySelector(".tasks-tag")?.textContent).toBe("选定标签");
+  expect(input.value).toBe("");
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  await click(get("task-save"));
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith(
+    "tasks.create",
+    expect.objectContaining({ title: "组合输入标签", tags: ["选定标签"] }),
+    expect.objectContaining({ write: true }),
+  );
 });
 
 test("新建详情空标签、加标签后再回车及原生隐式提交都不建单，确认按钮才创建", async () => {
