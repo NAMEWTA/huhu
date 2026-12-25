@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { errors } from "@huhu/contracts";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { taskSyncValidation } from "../../tasks/src/engine/task-sync-validation.js";
 import { VaultGit } from "../src/engine/repo.js";
@@ -159,6 +160,95 @@ test("只推送需要配置目标，且取消后改换同步配置要求重新�
   await expect(a.sync.previewPushHead()).rejects.toMatchObject({ code: "INVALID_INPUT" });
   await expect(a.sync.pushHead(preview.approval)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
   expect(git(remote, "rev-parse", "main").trim()).toBe(upstream);
+});
+
+test("实际同一固定 HEAD 的批准属于当前选择者，只消费一次且原意图回查不二写", async () => {
+  const { a, remote } = await twoVaults();
+  put(a.root, "Notes/base.md", "base\n");
+  await a.sync.run("sync");
+  const upstream = git(remote, "rev-parse", "main").trim();
+  const count = Number(git(remote, "rev-list", "--count", "main").trim());
+  put(a.root, "Notes/local.md", "待选择的已提交内容\n");
+  git(a.root, "add", "--", "Notes/local.md");
+  git(a.root, "commit", "-qm", "ordinary approval fixture");
+  const head = git(a.root, "rev-parse", "HEAD").trim();
+  put(a.root, "Notes/staged.md", "用户独立暂存\n");
+  git(a.root, "add", "--", "Notes/staged.md");
+  const index = readFileSync(path.join(a.root, ".git", "index"));
+
+  const preview = await a.sync.previewPushHead(undefined, undefined, "owner-a");
+  await expect(a.sync.inspectPushHead(preview.approval)).rejects.toMatchObject({
+    code: "INTERNAL",
+    details: { outcome: "unknown", previewId: preview.approval.id },
+  });
+  await expect(a.sync.pushHead(preview.approval, undefined, undefined, "owner-b")).rejects.toMatchObject({
+    code: "VERSION_CONFLICT",
+  });
+  expect(git(remote, "rev-parse", "main").trim()).toBe(upstream);
+  const outcome = await Promise.allSettled([
+    a.sync.pushHead(preview.approval, undefined, undefined, "owner-a"),
+    a.sync.pushHead(preview.approval, undefined, undefined, "owner-a"),
+  ]);
+  const receipt = { head, remoteHead: head, pushed: true, pulled: false, committed: false };
+  expect(outcome[0]).toEqual({ status: "fulfilled", value: receipt });
+  expect(outcome[1]).toMatchObject({ status: "rejected", reason: { code: "VERSION_CONFLICT" } });
+  expect(Number(git(remote, "rev-list", "--count", "main").trim())).toBe(count + 1);
+  const refs = git(remote, "show-ref");
+  await expect(a.sync.inspectPushHead(preview.approval)).resolves.toEqual(receipt);
+  expect(git(remote, "show-ref")).toBe(refs);
+  expect(Number(git(remote, "rev-list", "--count", "main").trim())).toBe(count + 1);
+  expect(readFileSync(path.join(a.root, ".git", "index"))).toEqual(index);
+  expect(git(a.root, "rev-parse", "HEAD").trim()).toBe(head);
+});
+
+test("实际取消或普通授权回查拒绝的固定 HEAD 不发送，已经消费的批准不可再发", async () => {
+  const { a, remote } = await twoVaults();
+  put(a.root, "Notes/base.md", "base\n");
+  await a.sync.run("sync");
+  const upstream = git(remote, "rev-parse", "main").trim();
+  put(a.root, "Notes/local.md", "已提交的普通内容\n");
+  git(a.root, "add", "--", "Notes/local.md");
+  git(a.root, "commit", "-qm", "ordinary cancellation fixture");
+  const head = git(a.root, "rev-parse", "HEAD").trim();
+  const index = readFileSync(path.join(a.root, ".git", "index"));
+  const cancelled = await a.sync.previewPushHead(undefined, undefined, "owner-a");
+  const abort = new AbortController();
+  abort.abort();
+  await expect(a.sync.pushHead(cancelled.approval, abort.signal, undefined, "owner-a")).rejects.toBeDefined();
+  await expect(a.sync.pushHead(cancelled.approval, undefined, undefined, "owner-a")).rejects.toMatchObject({
+    code: "VERSION_CONFLICT",
+  });
+  expect(git(remote, "rev-parse", "main").trim()).toBe(upstream);
+
+  const denied = await a.sync.previewPushHead(undefined, undefined, "owner-a");
+  const revoked = errors.permissionDenied("普通测试已撤回授权");
+  await expect(
+    a.sync.pushHead(
+      denied.approval,
+      undefined,
+      () => {
+        throw revoked;
+      },
+      "owner-a",
+    ),
+  ).rejects.toBe(revoked);
+  await expect(a.sync.pushHead(denied.approval, undefined, undefined, "owner-a")).rejects.toMatchObject({
+    code: "VERSION_CONFLICT",
+  });
+  expect(git(remote, "rev-parse", "main").trim()).toBe(upstream);
+  expect(readFileSync(path.join(a.root, ".git", "index"))).toEqual(index);
+  expect(git(a.root, "rev-parse", "HEAD").trim()).toBe(head);
+
+  const fresh = await a.sync.previewPushHead(undefined, undefined, "owner-a");
+  await expect(a.sync.pushHead(fresh.approval, undefined, undefined, "owner-a")).resolves.toMatchObject({
+    head,
+    remoteHead: head,
+    pushed: true,
+    pulled: false,
+    committed: false,
+  });
+  expect(git(remote, "rev-parse", "main").trim()).toBe(head);
+  expect(readFileSync(path.join(a.root, ".git", "index"))).toEqual(index);
 });
 
 const taskMarkdown = (id: string, prerequisites: string[] = []) => `---
