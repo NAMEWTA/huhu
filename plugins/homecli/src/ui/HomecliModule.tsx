@@ -1,4 +1,3 @@
-import { ContentButton } from "@huhu/ui/controls";
 import { LaunchMenu, type Detected, type LaunchOptions } from "./LaunchMenu.js";
 import type { PlanListPageSchema } from "@huhu/contracts";
 import { BrowserNavigation, useWebSelection } from "@huhu/workbench/web-location";
@@ -21,9 +20,7 @@ import {
 } from "@huhu/ui";
 import { type TerminalControl } from "@huhu/ui/terminal";
 import {
-  Activity,
   ArrowLeft,
-  Bell,
   FileText,
   FolderOpen,
   FolderTree,
@@ -32,10 +29,8 @@ import {
   Monitor,
   PanelLeft,
   PanelLeftClose,
-  PanelsTopLeft,
   Plus,
   Search,
-  Server,
   SquareTerminal,
   PanelRight,
   GitCompare,
@@ -89,7 +84,7 @@ import {
   worktreeLabel,
 } from "./WorkspaceWorktrees.js";
 import type { RegisteredSpace, WorktreeLocation } from "../engine/project-worktrees.js";
-import { AgentNavigation, useAgentTree, useLiveAgents, usePolling, type AgentSelection } from "./WorkbenchAgentTree.js";
+import { useAgentTree, useLiveAgents, usePolling, type AgentSelection } from "./WorkbenchAgentTree.js";
 import { ActiveResult, useAgentResults } from "./AgentResults.js";
 import { onWorkbenchCommand } from "./workbench-command.js";
 import {
@@ -149,7 +144,8 @@ import {
   type WorkspaceView,
 } from "../shared/workspace-layout.js";
 import { AgentPreviewTerminal, LiveWorkspaceTerminal, type LiveTerminalSelection } from "./LiveWorkspaceTerminal.js";
-import { WorkbenchSpaces } from "./WorkbenchSpaces.js";
+import { HomecliNavigationContent } from "./HomecliNavigationContent.js";
+import { useWorkspaceHistoryAccess } from "./workspace-history-access.js";
 import { SpaceActionsMenu, SpaceMark, type SpaceActions } from "./SpaceActionsMenu.js";
 import {
   parseWorkspaceLocation,
@@ -2748,207 +2744,90 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   );
 
   const sessionsKnown = desktop ? liveAgents.isSuccess : !!scopedSpaceId;
-  const listed = narrow ? visibleAgents.filter((agent) => agent.address && agent.activity !== "ended") : [];
-  const pendingCount = listed.filter(needsAction).length;
-  const historyDisabled = !currentSavedSpace || currentSavedSpace.id !== toolSpace?.id || toolsDisabled;
-  const historyUnavailable =
-    !spaceCanLaunch(toolSpace) ||
-    (remote ? remoteSpaces.isError || targetView.isError : spaces.isError || workspace.isError) ||
-    branches.isError ||
-    (canCheckWorktrees && checkoutListing.isError);
-  const historyPending =
-    desktop && (!remote || remoteOnline) && (branches.isLoading || (canCheckWorktrees && !projectTrees));
-  const countHistory =
-    workspaceActive &&
-    navigationDrawer === "open" &&
-    !historyDisabled &&
-    !remote &&
-    !checkoutUnavailable &&
-    !historyUnavailable &&
-    !historyPending;
-  const historyTotal = useCapability<{ total: number }>(
-    "homecli.history.local.list",
-    { spaceId: toolSpace?.id, checkoutRoot, allSpaces: false, offset: 0, limit: 1 },
-    { enabled: countHistory },
-  );
-  const historyCount =
-    countHistory && historyTotal.isSuccess && !historyTotal.isFetching ? historyTotal.data.total : undefined;
+  const { historyDisabled, historyUnavailable, historyPending, historyCount } = useWorkspaceHistoryAccess({
+    space: toolSpace,
+    selectedSpaceId: currentSavedSpace?.id,
+    toolsDisabled,
+    desktop,
+    remote: !!remote,
+    remoteOnline,
+    scopeError: remote ? remoteSpaces.isError || targetView.isError : spaces.isError || workspace.isError,
+    branchesError: branches.isError,
+    branchesLoading: branches.isLoading,
+    canCheckWorktrees,
+    worktreesError: checkoutListing.isError,
+    worktreesReady: !!projectTrees,
+    workspaceActive,
+    drawerOpen: navigationDrawer === "open",
+    checkoutUnavailable,
+    checkoutRoot,
+  });
   function manageMachines(trigger: HTMLButtonElement) {
     fromNavigation(() => {
       spaceActionInvoker.current = spaceActionReturnTarget(trigger);
       setMachinePicker({ request: createRequestId() });
     });
   }
-  const sessionLinks = (
-    <nav className="homecli-side-intro" aria-label="会话导航">
-      {narrow && (
-        <header className="homecli-brand">
-          <strong>HomeCLI</strong>
-          <IconButton icon={Server} label="机器管理" onClick={(event) => manageMachines(event.currentTarget)} />
-          <IconButton
-            icon={Plus}
-            label="新建会话"
-            disabled={launchDisabled}
-            onClick={() =>
-              fromNavigation(() => {
-                setSessionPage(undefined);
-                if (navigationButton.current) openHeadingLaunch(navigationButton.current);
-              })
-            }
-          />
-        </header>
-      )}
-      <Button
-        variant="ghost"
-        icon={narrow ? PanelsTopLeft : Activity}
-        layout="item"
-        controlSize={narrow ? "standard" : "compact"}
-        aria-label="全部会话"
-        aria-description={narrow && sessionsKnown ? `${listed.length} 个会话` : undefined}
-        aria-current={sessionPage?.kind === "all" ? "page" : undefined}
-        data-autofocus={sessionPage?.kind === "all" || undefined}
-        onClick={() => fromNavigation(() => setSessionPage({ kind: "all" }))}
-      >
-        <span className="homecli-sidebar-label">全部会话</span>
-        {narrow && sessionsKnown && <small className="homecli-space-count">{listed.length}</small>}
-      </Button>
-      {narrow && (
-        <>
-          <Button
-            variant="ghost"
-            icon={History}
-            layout="item"
-            aria-label="会话历史"
-            disabled={historyDisabled}
-            aria-description={historyCount === undefined ? undefined : `当前目录共 ${historyCount} 条历史`}
-            aria-current={!sessionPage && aux === "history" ? "page" : undefined}
-            onClick={() =>
-              fromNavigation(() => {
-                setSessionPage(undefined);
-                selectTool("history");
-              })
-            }
-          >
-            会话历史
-            {historyCount !== undefined && <small className="homecli-space-count">{historyCount}</small>}
-            {remote && !remoteOnline && <small className="homecli-space-count">离线</small>}
-          </Button>
-          {(pendingCount > 0 || sessionPage?.kind === "pending") && (
-            <Button
-              variant="ghost"
-              icon={Bell}
-              layout="item"
-              aria-label="需要处理"
-              data-attention=""
-              aria-description={`${pendingCount} 个会话`}
-              aria-current={sessionPage?.kind === "pending" ? "page" : undefined}
-              onClick={() => fromNavigation(() => setSessionPage({ kind: "pending" }))}
-            >
-              需要处理 <small className="homecli-space-count">{pendingCount}</small>
-            </Button>
-          )}
-        </>
-      )}
-    </nav>
-  );
-  const agentNavigation = (narrow || !sidebarHidden) && (
-    <AgentNavigation
-      agents={visibleAgents}
-      spaces={[...allSpaces, ...derivedSpaces]}
-      selected={
-        sessionPage
-          ? null
-          : (peek?.id ?? liveTerminal?.agent.id ?? (remote ? focusedTargetSession : currentSession) ?? null)
-      }
-      onOpen={(agent, trigger) => visitAgent(agent, trigger, true)}
-      touch={narrow}
-      unavailable={
-        desktop || sessionsKnown
-          ? undefined
-          : !scopedSpace
-            ? "请选择已绑定的工作区"
-            : scopedAgents.isError
-              ? "无法核对会话"
-              : "正在核对会话…"
-      }
-    />
-  );
   const sidebarContent = (
-    <>
-      {!narrow && sessionLinks}
-      <div className="homecli-tools-sidebar-scroll">
-        {narrow ? sessionLinks : agentNavigation}
-        {temporary.size > 0 && (
-          <section aria-label="任务临时目录">
-            <h3>任务临时目录</h3>
-            {[...temporary.values()].map((item) => (
-              <ContentButton
-                key={item.id}
-                variant="navigation"
-                title={item.root}
-                aria-current={toolSpace?.id === item.id ? "page" : undefined}
-                onClick={() => selectSpace(item.id)}
-              >
-                <FolderTree size={15} aria-hidden />
-                {item.name}
-              </ContentButton>
-            ))}
-          </section>
-        )}
-        <WorkbenchSpaces
-          local={availableSpaces}
-          target={remoteSpaces.data ?? []}
-          looseCounts={looseCounts}
-          hosts={hosts.data?.machines ?? []}
-          selected={sessionPage ? undefined : (liveTerminal?.owner.id ?? toolSpace?.id)}
-          selectedSession={
-            sessionPage ? null : (liveTerminal?.agent.id ?? (remote ? focusedTargetSession : currentSession) ?? null)
-          }
-          selectedRoot={currentCheckout?.root}
-          active={workspaceActive}
-          agents={visibleAgents}
-          scopedSpaceId={scopedSpaceId}
-          sessionStarts={
-            new Map(
-              allSessions.flatMap(({ id, spaceId, createdAt }) =>
-                createdAt ? [[JSON.stringify([spaceId, id]), createdAt] as const] : [],
-              ),
-            )
-          }
-          localConnected={core.data?.state === "connected"}
-          localHcVersion={hosts.data?.core?.version ?? core.data?.version}
-          localKeep={hosts.data?.local?.keepsRunningAfterLogout}
-          desktop={desktop}
-          writable={localWritable}
-          collapsed={!narrow && sidebarHidden}
-          navigation={narrow}
-          readOnly={vault.data?.readOnly === true}
-          onNew={(machine) => fromNavigation(() => openNewSpace(machine))}
-          onInbox={(machine) => fromNavigation(() => setSessionPage({ kind: "inbox", machine }))}
-          actions={spaceActions}
-        />
-        {narrow && agentNavigation}
-        {liveAgents.isError || scopedAgents.isError ? (
-          <p role="status" className="homecli-tools-muted">
-            无法核对会话 · {liveAgents.error?.message ?? scopedAgents.error?.message}
-          </p>
-        ) : null}
-      </div>
-      {!narrow && (
-        <footer className="homecli-sidebar-footer">
-          <Button
-            icon={Server}
-            variant="ghost"
-            layout="item"
-            controlSize="compact"
-            aria-label="机器管理"
-            onClick={(event) => manageMachines(event.currentTarget)}
-          >
-            <span className="homecli-sidebar-label">机器管理</span>
-          </Button>
-        </footer>
-      )}
-    </>
+    <HomecliNavigationContent
+      narrow={narrow}
+      sidebarHidden={sidebarHidden}
+      page={sessionPage}
+      sessionsKnown={sessionsKnown}
+      historySelected={!sessionPage && aux === "history"}
+      history={{ disabled: historyDisabled, count: historyCount, offline: !!remote && !remoteOnline }}
+      launchDisabled={launchDisabled}
+      temporary={temporary}
+      selectedSpaceId={toolSpace?.id}
+      agentTree={{
+        agents: visibleAgents,
+        spaces: [...allSpaces, ...derivedSpaces],
+        selected: sessionPage ? null : (peek?.id ?? liveTerminal?.agent.id ?? (remote ? focusedTargetSession : currentSession) ?? null),
+        onOpen: (agent, trigger) => visitAgent(agent, trigger, true),
+        touch: narrow,
+        unavailable: desktop || sessionsKnown ? undefined : !scopedSpace ? "请选择已绑定的工作区"
+          : scopedAgents.isError ? "无法核对会话" : "正在核对会话…",
+      }}
+      spaceList={{
+        local: availableSpaces,
+        target: remoteSpaces.data ?? [],
+        looseCounts,
+        hosts: hosts.data?.machines ?? [],
+        selected: sessionPage ? undefined : (liveTerminal?.owner.id ?? toolSpace?.id),
+        selectedSession: sessionPage ? null : (liveTerminal?.agent.id ?? (remote ? focusedTargetSession : currentSession) ?? null),
+        selectedRoot: currentCheckout?.root,
+        active: workspaceActive,
+        agents: visibleAgents,
+        scopedSpaceId,
+        sessionStarts: new Map(allSessions.flatMap(({ id, spaceId, createdAt }) =>
+          createdAt ? [[JSON.stringify([spaceId, id]), createdAt] as const] : [],
+        )),
+        localConnected: core.data?.state === "connected",
+        localHcVersion: hosts.data?.core?.version ?? core.data?.version,
+        localKeep: hosts.data?.local?.keepsRunningAfterLogout,
+        desktop,
+        writable: localWritable,
+        collapsed: !narrow && sidebarHidden,
+        navigation: narrow,
+        readOnly: vault.data?.readOnly === true,
+        onNew: (machine) => fromNavigation(() => openNewSpace(machine)),
+        onInbox: (machine) => fromNavigation(() => setSessionPage({ kind: "inbox", machine })),
+        actions: spaceActions,
+      }}
+      failed={liveAgents.isError || scopedAgents.isError}
+      failureMessage={liveAgents.error?.message ?? scopedAgents.error?.message}
+      onManage={manageMachines}
+      onLaunch={() => fromNavigation(() => {
+        setSessionPage(undefined);
+        if (navigationButton.current) openHeadingLaunch(navigationButton.current);
+      })}
+      onPage={(kind) => fromNavigation(() => setSessionPage({ kind }))}
+      onHistory={() => fromNavigation(() => {
+        setSessionPage(undefined);
+        selectTool("history");
+      })}
+      onSelectTaskSpace={(id) => selectSpace(id)}
+    />
   );
   const paneAgent =
     paneContext?.sessionId &&
