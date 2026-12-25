@@ -164,7 +164,7 @@ const dashboardPluginStyles = [
   {
     plugin: "tasks",
     widgetMarker: ".tasks-home-widget-row",
-    pageMarker: ".hu-tw-detail-section",
+    pageMarker: ".tasks-detail-subsection",
     pageSource: "TasksModule",
   },
 ] as const;

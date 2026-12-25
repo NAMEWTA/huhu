@@ -240,8 +240,12 @@ export function TaskOrganizationDialog({
   const [deletePreview, setDeletePreview] = useState<Preview | null>(() =>
     operation.kind === "folder-delete" ? (operation.preview ?? preview.data ?? null) : null,
   );
-  // Capture the first snapshot that can actually render, even when opening with an empty cache.
-  if (open && operation.kind === "folder-delete" && !deletePreview && preview.data) setDeletePreview(preview.data);
+  // Only committed input may become the reviewed deletion plan. A later query
+  // refresh must never silently replace the snapshot already shown to the user.
+  const incomingPreview = open && operation.kind === "folder-delete" && !deletePreview ? preview.data : undefined;
+  useLayoutEffect(() => {
+    if (incomingPreview) setDeletePreview((reviewed) => reviewed ?? incomingPreview);
+  }, [incomingPreview]);
   const [destination, setDestination] = useState<string | null>(
     operation.kind === "copy"
       ? operation.folder.parentId

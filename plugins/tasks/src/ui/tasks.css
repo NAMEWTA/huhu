@@ -1,11 +1,11 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 @layer modules {
-  .hu-tw-detail-section {
+  .tasks-detail-subsection {
     border-top: 1px solid var(--line);
     margin-top: 23px;
     padding-top: 15px;
   }
-  .hu-tw-detail-section h3 {
+  .tasks-detail-subsection h3 {
     display: flex;
     align-items: center;
     gap: 7px;
