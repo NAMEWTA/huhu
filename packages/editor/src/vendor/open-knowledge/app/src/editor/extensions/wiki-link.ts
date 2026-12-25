@@ -32,7 +32,7 @@ import {
   resolveWikiLinkAssetTarget,
   resolveWikiLinkTargetDocName,
 } from './wiki-link-helpers';
-import { configureWikiLinkSuggestion, wikiLinkSuggestionKey } from './wiki-link-suggestion';
+import { configureWikiLinkSuggestion, wikiLinkSuggestionKey } from './wiki-link-suggestion-plugin';
 
 let __wikiLinkNodeIdCounter = 0;
 

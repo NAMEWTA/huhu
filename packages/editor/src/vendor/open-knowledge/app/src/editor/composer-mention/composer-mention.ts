@@ -25,7 +25,9 @@ import {
   SUGGESTION_TRIGGER_PREFIXES,
   SuggestionCompositionEnd,
 } from '../extensions/suggestion-ime';
-import { fetchPages, filterPages, type PageItem } from '../extensions/wiki-link-suggestion';
+import { fetchPages } from '../extensions/wiki-link-data';
+import { defaultWikiLinkPages, type PageItem } from '../extensions/wiki-link-defaults';
+import { requestWikiLinkRank, type WikiLinkRankDemand } from '../extensions/wiki-link-rank-demand';
 import { lucideIconToSvgString } from '../registry/lucide-svg';
 import { ComposerMentionMenu } from './ComposerMentionMenu';
 import {
@@ -88,10 +90,7 @@ function rankByRecency(pages: PageItem[], recency: MentionRecency): PageItem[] {
   const keptSet = new Set(kept);
   return [
     ...kept,
-    ...filterPages(
-      pages.filter((page) => !keptSet.has(page)),
-      '',
-    ),
+    ...defaultWikiLinkPages(pages.filter((page) => !keptSet.has(page))),
   ];
 }
 
@@ -270,53 +269,56 @@ export interface MentionCorpusSnapshot {
 
 export function createMentionCorpus(
   fetch: () => Promise<PageItem[]> = () => fetchPages({ includeFolders: true }),
+  demand: WikiLinkRankDemand = requestWikiLinkRank,
 ) {
-  let cachedPages: PageItem[] = [];
-  let pagesLoaded = false;
-  let pagesPromise: Promise<PageItem[]> | null = null;
-  let fetchError = false;
+  const newCache = () => ({ pages: [] as PageItem[], loaded: false, error: false, pending: null as Promise<void> | null });
+  let cache = newCache();
+  let current = 0;
+  let rankError = false;
+  let published: MentionItem[] | null = null;
+
+  function loadPages(owner: typeof cache) {
+    if (!owner.loaded && !owner.pending) {
+      owner.pending = fetch().then(
+        (pages) => { owner.pages = pages; owner.loaded = true; owner.error = false; },
+        (error: unknown) => {
+          console.error('[composer-mention] failed to fetch pages', error);
+          owner.pages = [];
+          owner.error = true;
+        },
+      ).finally(() => { owner.pending = null; });
+    }
+    return owner.pending;
+  }
 
   return {
     snapshot(): MentionCorpusSnapshot {
-      return { loaded: pagesLoaded, error: fetchError };
+      return { loaded: cache.loaded, error: cache.error || rankError };
     },
 
-    async getItems(
-      query: string,
-      recency: MentionRecency = EMPTY_MENTION_RECENCY,
-    ): Promise<MentionItem[]> {
-      if (!pagesLoaded) {
-        pagesPromise ||= fetch();
-        try {
-          cachedPages = await pagesPromise;
-          pagesLoaded = true;
-          fetchError = false;
-        } catch (err) {
-          console.error('[composer-mention] failed to fetch pages', err);
-          cachedPages = [];
-          fetchError = true;
-        } finally {
-          pagesPromise = null;
-        }
-      }
-      const ordered = (
-        query === '' ? rankByRecency(cachedPages, recency) : filterPages(cachedPages, query)
-      ).slice(0, MAX_MENTION_ITEMS);
-      return ordered
-        .map((page) => ({
-          docName: page.docName,
-          title: page.title,
-          path: pageItemToPath(page),
-          kind: page.kind === 'folder' ? ('folder' as const) : ('file' as const),
-        }))
-        .filter((item) => item.path !== '');
+    async getItems(query: string, recency: MentionRecency = EMPTY_MENTION_RECENCY): Promise<MentionItem[]> {
+      const seq = ++current;
+      const owner = cache;
+      rankError = false;
+      published = null;
+      const [rank] = await Promise.all([demand(query), loadPages(owner)]);
+      const ordered = !rank ? rankByRecency(owner.pages, recency) : rank.ok ? rank.ranker.filterPages(owner.pages, query) : [];
+      const result = ordered.slice(0, MAX_MENTION_ITEMS).map((page) => ({
+        docName: page.docName,
+        title: page.title,
+        path: pageItemToPath(page),
+        kind: page.kind === 'folder' ? ('folder' as const) : ('file' as const),
+      })).filter((item) => item.path !== '');
+      if (seq === current) { published = result; rankError = !!rank && !rank.ok; }
+      return result;
     },
 
+    accepts: (items: MentionItem[]) => published === items,
     reset() {
-      cachedPages = [];
-      pagesLoaded = false;
-      pagesPromise = null;
-      fetchError = false;
+      current++;
+      cache = newCache();
+      rankError = false;
+      published = null;
     },
   };
 }
@@ -362,6 +364,8 @@ function configureComposerMentionSuggestion(editor: Editor) {
       let reveal: (() => void) | null = null;
       let publishedView: object | null = null;
 
+      let lastPublished: MentionItem[] | null = null;
+
       const onSelect = (item: MentionItem) => {
         currentProps?.command(item);
       };
@@ -371,7 +375,7 @@ function configureComposerMentionSuggestion(editor: Editor) {
         setSuggestionSelectableCount(publishedView, (props.items ?? []).length);
       };
 
-      const computeMenuProps = (props: SuggestionProps<MentionItem>) => {
+      const computeMenuProps = (props: SuggestionProps<MentionItem>, waiting = false) => {
         const items = props.items ?? [];
         const { loaded, error } = corpus.snapshot();
         return {
@@ -379,16 +383,27 @@ function configureComposerMentionSuggestion(editor: Editor) {
           query: props.query ?? '',
           selectedIndex,
           onSelect,
-          loading: !loaded && !error,
+          loading: waiting || (!loaded && !error),
           error,
           hasMore: items.length >= MAX_MENTION_ITEMS,
         };
       };
 
-      const rerender = () => {
+      const rerender = (waiting = false) => {
         if (!renderer || !currentProps) return;
-        renderer.updateProps(computeMenuProps(currentProps));
+        renderer.updateProps(computeMenuProps(currentProps, waiting));
       };
+
+      function present(props: SuggestionProps<MentionItem>) {
+        if (!renderer || props !== currentProps || !corpus.accepts(props.items) || props.items === lastPublished) return;
+        const first = lastPublished === null;
+        lastPublished = props.items;
+        selectedIndex = Math.min(selectedIndex, Math.max(0, props.items.length - 1));
+        publishSelectableCount(props);
+        rerender();
+        if (first) reveal?.();
+        else doPosition?.();
+      }
 
       return {
         onBeforeStart(props: SuggestionProps<MentionItem>) {
@@ -407,21 +422,14 @@ function configureComposerMentionSuggestion(editor: Editor) {
           posState.stopAutoUpdate = result.startAutoUpdate();
         },
 
-        onStart(props: SuggestionProps<MentionItem>) {
+        onBeforeUpdate(props: SuggestionProps<MentionItem>) {
           currentProps = props;
-          selectedIndex = 0;
           publishSelectableCount(props);
-          rerender();
-          reveal?.();
+          rerender(true);
         },
 
-        onUpdate(props: SuggestionProps<MentionItem>) {
-          currentProps = props;
-          selectedIndex = Math.min(selectedIndex, Math.max(0, props.items.length - 1));
-          publishSelectableCount(props);
-          rerender();
-          doPosition?.();
-        },
+        onStart: present,
+        onUpdate: present,
 
         onKeyDown({ event }: SuggestionKeyDownProps) {
           if (!currentProps) return false;
@@ -459,6 +467,7 @@ function configureComposerMentionSuggestion(editor: Editor) {
             clearSuggestionSelectableCount(publishedView);
             publishedView = null;
           }
+          lastPublished = null;
           corpus.reset();
         },
       };

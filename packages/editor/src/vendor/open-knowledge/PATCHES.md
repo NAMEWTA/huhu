@@ -779,3 +779,24 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 ## 工作台 A14：编辑器属性面板的失败恢复
 
 - `app/src/editor/components/NodePropertyPanel.tsx` 的错误面板使用宿主共享的紧凑按钮。重试仍由原节点触发当前请求，取消仍走原面板关闭与焦点回还；不改变加载、编辑、缓存或上游文件归属。
+
+## 工作台 A14：编辑器按真实查询装入维基链接与提及排名
+
+编辑器注册、普通文档、空候选及空标题沿用原顺序；出现非空查询才加载原 Open Knowledge 搜索实现，复用同一个页面/标题局部缓存。属性组件的同步 API 不变。过时的异步请求不能替换当前候选或复活关闭的菜单。
+
+- `app/src/editor/components/DocumentAutocomplete.tsx`
+- `app/src/editor/composer-mention/composer-mention.ts`
+- `app/src/editor/composer-mention/mention-rank-slow.dom.test.tsx`
+- `app/src/editor/extensions/use-headings.ts`
+- `app/src/editor/extensions/wiki-link-cold-owner.dom.test.ts`
+- `app/src/editor/extensions/wiki-link-data.ts`
+- `app/src/editor/extensions/wiki-link-defaults.ts`
+- `app/src/editor/extensions/wiki-link-demand-lifecycle.test.ts`
+- `app/src/editor/extensions/wiki-link-items.ts`
+- `app/src/editor/extensions/wiki-link-rank-demand.ts`
+- `app/src/editor/extensions/wiki-link-ranking.ts`
+- `app/src/editor/extensions/wiki-link-suggestion-plugin.ts`
+- `app/src/editor/extensions/wiki-link-suggestion.ts`
+- `app/src/editor/extensions/wiki-link.ts`
+- `app/src/editor/plugins/wiki-link-completion-demand.dom.test.ts`
+- `app/src/editor/plugins/wiki-link-source.ts`
