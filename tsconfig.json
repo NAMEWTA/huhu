@@ -1,0 +1,24 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "ES2024.Promise", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    "allowJs": true,
+    "checkJs": true,
+    "allowImportingTsExtensions": true,
+    "paths": { "@huhu/contracts": ["./packages/contracts/src/index.ts"] }
+  },
+  "files": ["apps/desktop/test/fixtures/notice-presentation-owners.mjs"],
+  "include": [
+    "tests/**/*",
+    "apps/desktop/test/**/*",
+    "scripts/*.ts",
+    "scripts/*.tsx",
+    "scripts/*.mts",
+    "scripts/*.cts",
+    "apps/desktop/src/renderer/env.d.ts",
+    "apps/desktop/src/renderer/vite-url.d.ts",
+    "apps/desktop/src/main/assets.d.ts"
+  ]
+}
