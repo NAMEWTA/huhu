@@ -138,7 +138,7 @@
     }
   ],
   "sshPreviewTypecheck": {
-    "base": "6049 baseline (separate preview source, not the SSH descriptor owner product)",
+    "base": "6049dd53ac08cbc10966457bc18298963bec1f4e",
     "typedPreview": "c55d818449d0dbd55f4a25cd003fb3b7b60e8c02",
     "checkedPrerequisite": "original workspace vendor build:types for cosmokit, cordis and timer before the same 4 GiB SSH TypeScript invocation on each side",
     "qualifiedOldNew": [
@@ -157,7 +157,10 @@
         "vendorDeclarationManifestSha256": "8a20e1f18c468b9c370ec2ea0521f78340b089ffbbca4ae52b217063b0539c23"
       }
     ],
-    "result": "both exited zero with empty stdout/stderr after the actual prerequisites; the previous direct invocation without the vendor-generated declarations produced 105 vendor errors on both sides and was not the proper invocation."
+    "result": "both exited zero with empty stdout/stderr after the actual prerequisites; the previous direct invocation without the vendor-generated declarations produced 105 vendor errors on both sides and was not the proper invocation.",
+    "previewProductBeforeFixtureTyping": "5edbbea20e63c95970a9864fe9efbeffbe87fb20",
+    "typedFixtureBlob": "11e787d2ff39e98fa69a6645ae0d99257f173aa8",
+    "oldFixtureBlob": "d3eb8ade14d7d0a44d9667ac61081e8f2d89a643"
   },
   "all39": false
 }

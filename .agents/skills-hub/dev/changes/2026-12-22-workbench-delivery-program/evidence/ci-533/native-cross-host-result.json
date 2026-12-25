@@ -1,0 +1,195 @@
+{
+  "scope": "Nine original A22 scopes on each native QA host. Failed run; not A22, A24, macOS, installer or all-39 acceptance. Stock verify/vendor were skipped. Failure locations are reporter evidence, not inferred root causes. Windows receive-session sourceLine 83 is the test declaration, not the assertion.",
+  "runUrl": "https://github.com/NAMEWTA/huhu/actions/runs/51768738793",
+  "officialRun": 533,
+  "attempt": 1,
+  "outcome": "failure",
+  "qa": "4616be195144dc021f75838307234a00f39519a6",
+  "product": "2d19b64c7a89a369142579600ca35398922e7835",
+  "productTree": "bc3e98c843dbe92758178e572ef41f9b51fbc8c7",
+  "qaOnlyPaths": [
+    ".github/scripts/workbench-a22-run.mjs",
+    ".github/scripts/workbench-a22-scope.json",
+    ".github/scripts/workbench-admission.mjs",
+    ".github/scripts/workbench-owned-command.ps1",
+    ".github/scripts/workbench-owned-command.py",
+    ".github/scripts/workbench-platform-probes.mjs",
+    ".github/workflows/ci.yml"
+  ],
+  "hosts": {
+    "linux": {
+      "counts": {
+        "registered": 657,
+        "passed": 633,
+        "failed": 3,
+        "skipped": 21,
+        "todo": 0
+      },
+      "sourceArtifact": {
+        "id": 17842466917,
+        "sha256": "f19032810266091c6d10e7bc52f1fbfa408eeba3ff24a5e2477aaca4d44f4beb",
+        "bytes": 169436,
+        "membersWithCRCChecked": 48,
+        "expiresAt": "2027-01-08T10:27:42Z"
+      },
+      "runtime": {
+        "commit": "2d19b64c7a89a369142579600ca35398922e7835",
+        "version": "0.0.23"
+      },
+      "originalFailures": [
+        {
+          "stage": "browser-desktop-ledger",
+          "file": "tests/e2e/workflows/ledger.spec.ts",
+          "titleId": "5ed61af71b7ca6f64513e88354705a7db348dd09433994cc21ed1fb76be30fc4",
+          "status": "failed",
+          "failure": {
+            "file": "tests/e2e/workflows/ledger.spec.ts",
+            "sourceLine": 1779,
+            "declaredTestLine": 1658,
+            "kind": "assertion",
+            "diagnostic": null
+          }
+        },
+        {
+          "stage": "browser-desktop-mcp",
+          "file": "tests/e2e/workflows/mcp-aggregation.spec.ts",
+          "titleId": "46f73a436b55921f8ce83645dd96fa27a12c0e5d764aff95ccd11bbb4b8e3816",
+          "status": "failed",
+          "failure": {
+            "file": "tests/e2e/workflows/mcp-aggregation.spec.ts",
+            "sourceLine": 477,
+            "declaredTestLine": 372,
+            "kind": "assertion",
+            "diagnostic": null
+          }
+        },
+        {
+          "stage": "browser-desktop-scope",
+          "file": "tests/e2e/workflows/versioning-explicit-scope.spec.ts",
+          "titleId": "ee0006eb4a24e83588ad68d58616d9b0a6111c73e2c1b7c056a192f31ce614f6",
+          "status": "failed",
+          "failure": {
+            "file": "tests/e2e/workflows/versioning-explicit-scope.spec.ts",
+            "sourceLine": 267,
+            "declaredTestLine": 135,
+            "kind": "assertion",
+            "diagnostic": null
+          }
+        }
+      ]
+    },
+    "windows": {
+      "counts": {
+        "registered": 483,
+        "passed": 474,
+        "failed": 7,
+        "skipped": 2,
+        "todo": 0
+      },
+      "sourceArtifact": {
+        "id": 17842359982,
+        "sha256": "d9955865c8c4c957d0979e80f292069f9e03f47764ba9c6b88b033e966c7099f",
+        "bytes": 173657,
+        "membersWithCRCChecked": 46,
+        "expiresAt": "2027-01-08T10:52:05Z"
+      },
+      "runtime": {
+        "commit": "2d19b64c7a89a369142579600ca35398922e7835",
+        "version": "0.0.23"
+      },
+      "originalFailures": [
+        {
+          "stage": "browser-desktop-ledger",
+          "file": "tests/e2e/workflows/ledger.spec.ts",
+          "titleId": "5ed61af71b7ca6f64513e88354705a7db348dd09433994cc21ed1fb76be30fc4",
+          "status": "failed",
+          "failure": {
+            "file": "tests/e2e/workflows/ledger.spec.ts",
+            "sourceLine": 1779,
+            "declaredTestLine": 1658,
+            "kind": "assertion",
+            "diagnostic": null
+          }
+        },
+        {
+          "stage": "browser-desktop-mcp",
+          "file": "tests/e2e/workflows/mcp-aggregation.spec.ts",
+          "titleId": "46f73a436b55921f8ce83645dd96fa27a12c0e5d764aff95ccd11bbb4b8e3816",
+          "status": "failed",
+          "failure": {
+            "file": "tests/e2e/workflows/mcp-aggregation.spec.ts",
+            "sourceLine": 477,
+            "declaredTestLine": 372,
+            "kind": "assertion",
+            "diagnostic": null
+          }
+        },
+        {
+          "stage": "browser-desktop-scope",
+          "file": "tests/e2e/workflows/versioning-explicit-scope.spec.ts",
+          "titleId": "ee0006eb4a24e83588ad68d58616d9b0a6111c73e2c1b7c056a192f31ce614f6",
+          "status": "failed",
+          "failure": {
+            "file": "tests/e2e/workflows/versioning-explicit-scope.spec.ts",
+            "sourceLine": 220,
+            "declaredTestLine": 135,
+            "kind": "assertion",
+            "diagnostic": null
+          }
+        },
+        {
+          "stage": "browser-desktop-scope",
+          "file": "tests/e2e/workflows/versioning-explicit-scope.spec.ts",
+          "titleId": "42def84a7cc389c654d2fb7dd9609ed8c532e3ee1eb3116d4d1e5f2016d63b13",
+          "status": "failed",
+          "failure": {
+            "file": "tests/e2e/workflows/versioning-explicit-scope.spec.ts",
+            "sourceLine": 380,
+            "declaredTestLine": 309,
+            "kind": "assertion",
+            "diagnostic": null
+          }
+        },
+        {
+          "stage": "browser-desktop-versioning",
+          "file": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "titleId": "597ab15c9b59fbd2b6658f14f2a06dea51c18a2a7881377c4f39d2a3109cb602",
+          "status": "failed",
+          "failure": {
+            "file": "tests/e2e/workflows/versioning-ux11.spec.ts",
+            "sourceLine": 452,
+            "declaredTestLine": 435,
+            "kind": "timeout",
+            "diagnostic": null
+          }
+        },
+        {
+          "stage": "browser-desktop-versioning",
+          "file": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "titleId": "1c25a75fd2a59e9aeca2b66886cdca5996b4311d51faea59ed17a53f2328372a",
+          "status": "failed",
+          "failure": {
+            "file": "tests/e2e/workflows/versioning-ux11.spec.ts",
+            "sourceLine": 551,
+            "declaredTestLine": 494,
+            "kind": "timeout",
+            "diagnostic": null
+          }
+        },
+        {
+          "stage": "unit-windows-focus",
+          "file": "plugins/versioning/test/sync-scope-receive-session.test.ts",
+          "titleId": "287e289a65faaec1c5ca497dd3088aa706982f2d3faeb84679d3d8bbd017d2a9",
+          "status": "failed",
+          "failure": {
+            "file": "plugins/versioning/test/sync-scope-receive-session.test.ts",
+            "sourceLine": 83,
+            "declaredTestLine": null,
+            "kind": "other",
+            "diagnostic": null
+          }
+        }
+      ]
+    }
+  }
+}
