@@ -2,8 +2,6 @@ import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
 import {
   DialogPresence,
-  IconButton,
-  SlideDrawer,
   Badge,
   Button,
   Dialog,
@@ -12,8 +10,7 @@ import {
   stripTabId,
   useNarrowNavigation,
 } from "@huhu/ui";
-import { MasterDetailPane } from "@huhu/ui/master-detail";
-import { PanelLeft, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import {
   createRequestId,
   host as desktopHost,
@@ -52,7 +49,12 @@ import {
 } from "./ConnectionWorkspace.js";
 import { FileWorkspace } from "./FileWorkspace.js";
 import { ForwardingPanel } from "./ForwardingPanel.js";
-import { HostDirectory, type DirectoryReturnFocus } from "./HostDirectory.js";
+import type { DirectoryReturnFocus } from "./HostDirectory.js";
+import {
+  renderSshDirectoryDetail,
+  renderSshDirectoryDrawer,
+  renderSshDirectoryToggle,
+} from "./SshDirectoryNavigation.js";
 import { UnlockCredentials } from "./UnlockCredentials.js";
 import { routeForHost } from "../shared/route.js";
 import { HostEditorDialog, type HostCreateDraft } from "./HostEditorDialog.js";
@@ -768,68 +770,33 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       </>
     );
   if (settingsPage === "directory")
-    settingsContent = (
-      <MasterDetailPane
-        breakpoint={901}
-        masterWidth="min(55%, 560px)"
-        masterClassName="ssh-directory-master"
-        open={Boolean(directoryHost && hosts.some(({ id }) => id === directoryHost))}
-        onBack={() => setDirectoryHost(undefined)}
-        resolveReturnFocus={() => {
-          const container = directoryRef.current;
-          const origin = directoryReturnFocus.current;
-          if (container && origin) {
-            const sameGroup = new Set(
-              directory.data?.hosts.filter(({ groupId }) => groupId === origin.groupId).map(({ hostId }) => hostId),
-            );
-            const targets = new Map<string, HTMLButtonElement>();
-            for (const button of container.querySelectorAll<HTMLButtonElement>("[data-host-detail]")) {
-              const id = button.dataset.hostDetail;
-              if (id && sameGroup.has(id)) targets.set(id, button);
+    settingsContent = renderSshDirectoryDetail({
+      directory,
+      hosts,
+      statuses: byHost,
+      directoryHost,
+      directoryRef,
+      directoryReturnFocus,
+      onSelectHost: setDirectoryHost,
+      actions: {
+        onConnect: (host) => void connect(host),
+        onFiles: (host) => void openHostFiles(host),
+        onWorkspace: (ids, temporary) => {
+          openSetting("tools");
+          setWorkspaceSeed({ ids, temporary });
+          setTool("workspaces");
+        },
+        onRoute: desktop
+          ? (ids) => {
+              openSetting("routes");
+              setRouteTargets(ids);
             }
-            for (const id of origin.neighbours) {
-              const target = targets.get(id);
-              if (target) return target;
-            }
-            const firstInGroup = targets.values().next().value;
-            if (firstInGroup) return firstInGroup;
-          }
-          return container?.querySelector<HTMLInputElement>('[data-testid="ssh-directory-search"]');
-        }}
-        backLabel="主机目录"
-        testId="ssh-directory-detail"
-        master={
-          <HostDirectory
-            directory={directory.data}
-            hosts={hosts}
-            statuses={byHost}
-            directoryRef={directoryRef}
-            onOpen={(host, returnFocus) => {
-              directoryReturnFocus.current = returnFocus;
-              setDirectoryHost(host.id);
-            }}
-            onConnect={(host) => void connect(host)}
-            onFiles={(host) => void openHostFiles(host)}
-            onWorkspace={(ids, temporary) => {
-              openSetting("tools");
-              setWorkspaceSeed({ ids, temporary });
-              setTool("workspaces");
-            }}
-            onRoute={
-              desktop
-                ? (ids) => {
-                    openSetting("routes");
-                    setRouteTargets(ids);
-                  }
-                : undefined
-            }
-            onHostAction={(kind, host) => setHostAction({ kind, host })}
-            onChanged={refresh}
-          />
-        }
-        detail={hostOverview(hosts.find(({ id }) => id === directoryHost) ?? null)}
-      />
-    );
+          : undefined,
+        onHostAction: (kind, host) => setHostAction({ kind, host }),
+        onChanged: refresh,
+      },
+      renderDetail: () => hostOverview(hosts.find(({ id }) => id === directoryHost) ?? null),
+    });
 
   function connectionState(tab: WorkspaceTab) {
     const host = hosts.find(({ id }) => id === tab.hostId);
@@ -858,16 +825,13 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     currentSession.isReady &&
     !currentSession.mismatched;
   const sidebarHidden = Boolean(sessionVisible && collapsed);
-  const sidebarToggle = (
-    <IconButton
-      ref={drawerButton}
-      icon={PanelLeft}
-      label={narrow ? "主机目录" : sidebarHidden ? "展开主机目录" : "收起主机目录"}
-      aria-expanded={narrow ? drawer === "open" : !sidebarHidden}
-      aria-haspopup={narrow ? "dialog" : undefined}
-      onClick={() => (narrow ? setDrawer("open") : setCollapsed(!collapsed))}
-    />
-  );
+  const sidebarToggle = renderSshDirectoryToggle({
+    drawerButton,
+    narrow,
+    sidebarHidden,
+    drawerOpen: drawer === "open",
+    onToggle: () => (narrow ? setDrawer("open") : setCollapsed(!collapsed)),
+  });
 
   function workspaceTab(tab: WorkspaceTab) {
     const { host, status, busy, mismatched, isReady } = connectionState(tab);
@@ -1240,26 +1204,19 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
           </div>
         </main>
       </div>
-      {narrow && (
-        <SlideDrawer
-          open={active && drawer === "open"}
-          variant="navigation"
-          onClose={closeDirectory}
-          onClosed={() => {
+      {narrow &&
+        renderSshDirectoryDrawer({
+          open: active && drawer === "open",
+          onClose: closeDirectory,
+          onClosed: () => {
             setDrawer(null);
             const action = afterDirectoryClose.current;
             afterDirectoryClose.current = null;
             if (active && narrow) action?.();
-          }}
-          title="主机目录"
-          returnFocusRef={drawerButton}
-          testId="ssh-sidebar-drawer"
-          closeLabel="关闭主机目录"
-          keepMounted
-        >
-          {sidebar}
-        </SlideDrawer>
-      )}
+          },
+          returnFocusRef: drawerButton,
+          content: sidebar,
+        })}
       <DialogPresence>
         {(presentation) =>
           palette && (
