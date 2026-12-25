@@ -10,7 +10,109 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  b13-old-layout:
+    name: Old Native exact expected layout-leading red (not a product pass)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-b13-native-owned-r11-20261226'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the exact thirteen frozen QA scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c <<'B13_HASHES'
+          81ebf80d8e2294268a536ce5430164931717acf07d87157955bec9ea8d20f89d  .github/scripts/cleanup-readback-controls.test.mjs
+          ae89b77ee874fea789b9c3241ef6c433723cbeceb3742bbe928ec9f1f0f25410  .github/scripts/cleanup-readback-fragment.mjs
+          d56b02f4826585f258ca4c108e8d90fda824889acf2a7fb7df54146cf5f0eb72  .github/scripts/native-shortcut-readback-controls.test.mjs
+          930a2461a770750db40dfbf61c5f4f46bc3cc4338132984ecae1474e5fe27b2b  .github/scripts/native-shortcut-readback-fragment.mjs
+          44820c5b7a8266f01345f2c43c7241ef9c41862ba73a2bf4535df0ce006d6a4f  .github/scripts/owned-layout-journey-controls.test.mjs
+          1ae433907c21844481d122f456e02935e3ab9a122e8cb46e6397f4785f8929e9  .github/scripts/owned-layout-journey.mjs
+          e7f5aa760e5e089fd79883a411a27e630146e9facc7b6e8e73c2d824785d4592  .github/scripts/workbench-admission.mjs
+          eb97b88db8878cfd65b4d7ed323c15739bd87220620019cba2796310212551c7  .github/scripts/workbench-b13-old-layout-command.py
+          77d03ecc578e5c5c012493b22f387b5bd6308cacdadeabb6ddff8c4ce5f8575c  .github/scripts/workbench-b13-old-layout-probes.mjs
+          bcda131f21a0f4f92a0da6c34e17d8b0bf744afb12feb37fd2708ca7c8889c3c  .github/scripts/workbench-b13-old-layout-report.mjs
+          a5478cf5f185ea08eac5b3437776c85cef12f1d06a8dee1acadd4a129802f6c3  .github/scripts/workbench-b13-report.mjs
+          8daf416f97ea7cce4a1d6500322388b4277602cee988a0604a8625ab0048e84d  .github/scripts/workbench-owned-command.py
+          596417371795270389231c0479f128ac8557d068755bbd4f8d685bbc8250fd21  .github/scripts/workbench-platform-probes.mjs
+          B13_HASHES
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-b13-old-layout-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Old Native exact physical then leading assertion
+        run: node .github/scripts/workbench-b13-old-layout-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: b13-r11-owned-old-layout-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/b0-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
+  b13-native:
+    needs: b13-old-layout
+    name: New B13 original units/real Web+Native after exact old witness (not final acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-b13-native-owned-r11-20261226'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the exact thirteen frozen QA scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c <<'B13_HASHES'
+          81ebf80d8e2294268a536ce5430164931717acf07d87157955bec9ea8d20f89d  .github/scripts/cleanup-readback-controls.test.mjs
+          ae89b77ee874fea789b9c3241ef6c433723cbeceb3742bbe928ec9f1f0f25410  .github/scripts/cleanup-readback-fragment.mjs
+          d56b02f4826585f258ca4c108e8d90fda824889acf2a7fb7df54146cf5f0eb72  .github/scripts/native-shortcut-readback-controls.test.mjs
+          930a2461a770750db40dfbf61c5f4f46bc3cc4338132984ecae1474e5fe27b2b  .github/scripts/native-shortcut-readback-fragment.mjs
+          44820c5b7a8266f01345f2c43c7241ef9c41862ba73a2bf4535df0ce006d6a4f  .github/scripts/owned-layout-journey-controls.test.mjs
+          1ae433907c21844481d122f456e02935e3ab9a122e8cb46e6397f4785f8929e9  .github/scripts/owned-layout-journey.mjs
+          e7f5aa760e5e089fd79883a411a27e630146e9facc7b6e8e73c2d824785d4592  .github/scripts/workbench-admission.mjs
+          eb97b88db8878cfd65b4d7ed323c15739bd87220620019cba2796310212551c7  .github/scripts/workbench-b13-old-layout-command.py
+          77d03ecc578e5c5c012493b22f387b5bd6308cacdadeabb6ddff8c4ce5f8575c  .github/scripts/workbench-b13-old-layout-probes.mjs
+          bcda131f21a0f4f92a0da6c34e17d8b0bf744afb12feb37fd2708ca7c8889c3c  .github/scripts/workbench-b13-old-layout-report.mjs
+          a5478cf5f185ea08eac5b3437776c85cef12f1d06a8dee1acadd4a129802f6c3  .github/scripts/workbench-b13-report.mjs
+          8daf416f97ea7cce4a1d6500322388b4277602cee988a0604a8625ab0048e84d  .github/scripts/workbench-owned-command.py
+          596417371795270389231c0479f128ac8557d068755bbd4f8d685bbc8250fd21  .github/scripts/workbench-platform-probes.mjs
+          B13_HASHES
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Serial exact B13 unit, real Chromium and Electron witnesses
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: b13-r11-owned-native-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/b1-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-b13-native-owned-r11-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +263,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-b13-native-owned-r11-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
