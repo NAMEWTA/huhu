@@ -1,5 +1,11 @@
 # 工作台云端交接
 
+## 当前验证优先级 · 2026-12-25 接续
+
+- Windows [#449 完整正式回执与四个原生/单元用例表](evidence/windows-native-full-449/README.md)：2/2、23/24、181/182、33/35，0 skip。此前 9 MiB 两种中断和派发前真取消已通过；新首败为合成桌面 OAuth、IMAP 缓存用例、实际 IME 组合阶段两断言。OAuth 修复叶 [90f964658](https://github.com/NAMEWTA/huhu/commit/90f9646580546be46584c86c1213a41994038d20) 仍待同源复验。
+- A12 [#450 回执监督失败正式结果](evidence/linux-a12-witness-450/README.md)：旧反例未认证、A/B 未运行，不能计入性能或功能通过。先修监督回执，按原功能门槛复验。
+- A14 已保全独立产品叶 [fc768a97b](https://github.com/NAMEWTA/huhu/commit/fc768a97b8115a5ec7a77fc828f012cf2797a347)（唯一父 d7889f244，48 个文件、原有六个组件样式 100 条规则静态零遗漏）。[精确同源码非发行 CI](https://github.com/NAMEWTA/huhu/actions/runs/51706635728) 包装 408b5a085；以回执终态签各项，不能把静态审阅当作实际 CSS 预算或真实用户首可用通过。
+
 **当前有效范围（2026-12-25 09:56 UTC+8）**：恢复全部 39 票。完成本文两次开发/收尾主线推送及相应 CI 后，用户要求从正式 `main` 作一次 patch（+0.0.1）正式发行；再安全回收本批 worktree 及已经证明由 `main` 包含的其余分支，最终只留 `main`。未通过之前仍禁止发行，不部署、不预览；三份 Change 保留原目录。旧回执内“不发行”指原阶段或历史授权，不是新终点。以 [program](program.md)、[spec](spec.md) 和 [handoff](handoff.md) 最新条款为准。
 
 **当前接续，不是验收回执。**
