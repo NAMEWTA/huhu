@@ -1,12 +1,10 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
-import { useDiscoveredCapabilities, useHasCapability, SystemDeleteDialog } from "@huhu/workbench";
+import { useDiscoveredCapabilities, useHasCapability } from "@huhu/workbench";
 import {
   useCrossfadePaneActive,
   useTextCopy,
-  ActionMenu,
   Button,
-  Dialog,
   EmptyState,
   IconButton,
   SlideDrawer,
@@ -37,7 +35,7 @@ import {
   useQueryClient,
   type ModuleProps,
 } from "@huhu/workbench";
-import { BookOpen, Brain, FileText, Folder, PanelLeft, PanelRight, Plus, X } from "lucide-react";
+import { BookOpen, Brain, FileText, Folder, PanelRight, Plus } from "lucide-react";
 import {
   lazy,
   Suspense,
@@ -53,7 +51,8 @@ import {
 import { n, t } from "./i18n.js";
 import { a } from "./archives/i18n.js";
 import { NoteContextMenu, type NoteContextMenuProps } from "./NoteContextMenu.js";
-import { MoveDialog, NameDialog, NewNoteDialog } from "./NoteDialogs.js";
+import { NotesModuleDialogs } from "./NotesModuleDialogs.js";
+import { NotesModuleHeader } from "./NotesModuleHeader.js";
 import { activeTab, tabFilePath, tabKey } from "./tabs/docTabs.js";
 import {
   archiveRecordTab,
@@ -66,7 +65,6 @@ import {
   saveTabs,
   shellReducer,
 } from "./tabs/shellState.js";
-import { TabStrip } from "./tabs/TabStrip.js";
 import { documentSessions } from "./documents/useDocumentSession.js";
 import type { DocumentSession } from "./documents/DocumentSession.js";
 import { useKnowledgeLocale } from "./useKnowledgeLocale.js";
@@ -89,7 +87,6 @@ import { noteTemplateInput, todayInZone } from "@huhu/contracts";
 import type { RememberDraft } from "./KnowledgeMemory.js";
 import { usePendingMemories } from "./pending-memories.js";
 import { KnowledgeRestoreNotice } from "./KnowledgeRestoreNotice.js";
-import { KnowledgeTabs } from "./KnowledgeControls.js";
 import type { WikiPages } from "../shared/wiki.js";
 import { VaultTextIndex } from "./VaultTextIndex.js";
 import { KnowledgeJobs } from "./KnowledgeJobs.js";
@@ -227,8 +224,6 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     },
     [inspectorIntent, routeIntent],
   );
-  const [viewsOpen, setViewsOpen] = useState(false);
-  const [viewsAnchor, setViewsAnchor] = useState<HTMLButtonElement | null>(null);
   const [visitedViews, setVisitedViews] = useState<ReadonlySet<typeof knowledgeView>>(() => new Set(["files"]));
   if (!visitedViews.has(knowledgeView)) setVisitedViews(new Set([...visitedViews, knowledgeView]));
   const [wikiPage, setWikiPage] = useState<string | null>(null);
@@ -1336,91 +1331,31 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         explorer
       )}
       <div className="notes-main" ref={notesMain}>
-        <header className="notes-document-bar">
-          {narrow && (
-            <IconButton
-              ref={browseTrigger}
-              label="笔记列表"
-              icon={PanelLeft}
-              aria-haspopup="dialog"
-              aria-expanded={browse}
-              onClick={() => setBrowse(true)}
-            />
-          )}
-          <TabStrip
-            idBase={documentTabId}
-            tabs={shell.tabs.tabs}
-            activeKey={knowledgeView === "files" ? shell.tabs.activeKey : null}
-            onFocus={focusTab}
-            onCloseMany={(keys) => keys.forEach(closeTab)}
-            onCopyPath={(path) => void clipboard.copy(path)}
-            onRevealPath={revealFile}
-            onNew={allowCreate ? () => createNote(currentFolder) : undefined}
-          />
-
-          <div className="notes-kn-views">
-            <KnowledgeTabs<typeof knowledgeView>
-              label="知识库视图"
-              value={knowledgeView}
-              tabs={views}
-              appearance="underline"
-              onChange={chooseView}
-            />
-            <div className="notes-kn-menu">
-              <IconButton
-                ref={setViewsAnchor}
-                label="知识库视图"
-                icon={knowledgeView === "memory" ? Brain : BookOpen}
-                aria-expanded={viewsOpen}
-                aria-haspopup="menu"
-                onClick={() => setViewsOpen(!viewsOpen)}
-              />
-              <ActionMenu
-                anchor={viewsAnchor}
-                label="知识库视图"
-                open={viewsOpen}
-                onOpenChange={setViewsOpen}
-                align="end"
-                items={views.map(({ id, label, icon, count }) => ({
-                  id,
-                  icon,
-                  label: count ? `${label}（${count}）` : label,
-                  run: () => chooseView(id),
-                }))}
-              />
-            </div>
-            {knowledgeView !== "files" ? (
-              <IconButton
-                icon={X}
-                label="返回文档"
-                controlSize="compact"
-                onClick={() => {
-                  showDocuments();
-                  const target = tab && document.getElementById(stripTabId(documentTabId, tabKey(tab)));
-                  (
-                    target ??
-                    notesMain.current?.querySelector<HTMLElement>(
-                      '.notes-kn-views [role="tab"][aria-selected="true"]',
-                    ) ??
-                    viewsAnchor
-                  )?.focus();
-                }}
-              />
-            ) : writable && vault.data?.readOnly === false ? (
-              <Button
-                layout="pill"
-                controlSize="compact"
-                icon={Brain}
-                loading={rememberPending}
-                aria-label={hasSourceSelection ? "记住所选" : "记住…"}
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={() => void rememberFromEditor()}
-              >
-                <span className="notes-remember-label">{hasSourceSelection ? "记住所选" : "记住…"}</span>
-              </Button>
-            ) : null}
-          </div>
-        </header>
+        <NotesModuleHeader
+          narrow={narrow}
+          browse={browse}
+          browseTrigger={browseTrigger}
+          onBrowse={() => setBrowse(true)}
+          documentTabs={{
+            idBase: documentTabId,
+            tabs: shell.tabs.tabs,
+            activeKey: knowledgeView === "files" ? shell.tabs.activeKey : null,
+            onFocus: focusTab,
+            onCloseMany: (keys) => keys.forEach(closeTab),
+            onCopyPath: (path) => void clipboard.copy(path),
+            onRevealPath: revealFile,
+            onNew: allowCreate ? () => createNote(currentFolder) : undefined,
+          }}
+          view={knowledgeView}
+          views={views}
+          onChooseView={chooseView}
+          returnTabId={tab ? stripTabId(documentTabId, tabKey(tab)) : null}
+          onReturnDocuments={showDocuments}
+          canRemember={writable && vault.data?.readOnly === false}
+          rememberPending={rememberPending}
+          hasSourceSelection={hasSourceSelection}
+          onRemember={() => void rememberFromEditor()}
+        />
         {visitedViews.size > 1 && (
           <div className="notes-kn-head" hidden={knowledgeView === "files"}>
             <div className="notes-kn-head-actions">
@@ -1740,157 +1675,80 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         onFavorite={(note) => void run("notes.setFavorite", { path: note.path, favorite: note.favorite !== true })}
       />
 
-      {dialog?.kind === "daily" ? (
-        <Dialog
-          open={requestedDialog?.kind === "daily"}
-          testId="create-daily-note"
-          title={locale === "en" ? "Create daily note" : "创建日记"}
-          error={error}
-          onClose={() => {
-            if (!dailyInFlight.current) setDialog(null);
-          }}
-          actions={
-            <>
-              <Button disabled={creatingDaily} onClick={() => setDialog(null)}>
-                {locale === "en" ? "Cancel" : "取消"}
-              </Button>
-              <Button variant="primary" disabled={creatingDaily} onClick={() => void createDaily(dialog.date)}>
-                {creatingDaily ? (locale === "en" ? "Creating…" : "正在创建…") : locale === "en" ? "Create" : "创建"}
-              </Button>
-            </>
+      <NotesModuleDialogs
+        dialog={dialog}
+        requestedDialog={requestedDialog}
+        dialogVersion={dialogVersion}
+        locale={locale}
+        error={error}
+        allowCreate={allowCreate}
+        folderOptions={folderOptions}
+        creatingDaily={creatingDaily}
+        onClose={() => setDialog(null)}
+        onCloseDaily={() => {
+          if (!dailyInFlight.current) setDialog(null);
+        }}
+        onCreateDaily={createDaily}
+        onCreateNote={async (v) => {
+          if (!allowCreate || creatingNote.current) return;
+          creatingNote.current = true;
+          const r = await run<{ path: string }>("notes.create", {
+            name: v.name,
+            ...(v.folder ? { folder: v.folder } : {}),
+            ...noteTemplateInput(v.template),
+          });
+          creatingNote.current = false;
+          if (r && vaultRef.current === vaultId) {
+            newNote.current = r;
+            setDialog(null);
+            openNote(r.path);
           }
-        >
-          <p>{locale === "en" ? `Create a daily note for ${dialog.date}?` : `创建 ${dialog.date} 的日记？`}</p>
-        </Dialog>
-      ) : null}
-      {dialog?.kind === "new" ? (
-        <NewNoteDialog
-          key={dialogVersion}
-          open={requestedDialog?.kind === "new"}
-          quick={dialog.quick === true}
-          folder={dialog.folder}
-          folders={folderOptions.includes(dialog.folder) ? folderOptions : [...folderOptions, dialog.folder]}
-          error={allowCreate ? error : "当前资料库不可写，无法新建笔记。"}
-          disabled={!allowCreate}
-          onClose={() => setDialog(null)}
-          onCreate={async (v) => {
-            if (!allowCreate || creatingNote.current) return;
-            creatingNote.current = true;
-            const r = await run<{ path: string }>("notes.create", {
-              name: v.name,
-              ...(v.folder ? { folder: v.folder } : {}),
-              ...noteTemplateInput(v.template),
+        }}
+        onCreateFolder={async (parent, name) => {
+          const invalid = validateName(name);
+          if (invalid) return setError(invalid);
+          const path = parent ? `${parent}/${name}` : name;
+          if (await run("folders.create", { path })) {
+            setDialog(null);
+            expandTo(path);
+          }
+        }}
+        onRename={(note, name) =>
+          holdOpenPaths(note.path, async () => {
+            if (!(await beforeMove(note))) return;
+            const r = await run<{ moved: Record<string, string> }>("notes.rename", {
+              path: note.path,
+              newName: name,
             });
-            creatingNote.current = false;
-            if (r && vaultRef.current === vaultId) {
-              newNote.current = r;
+            if (r) {
+              for (const [from, to] of Object.entries(r.moved)) remapSelected(from, to);
               setDialog(null);
-              openNote(r.path);
             }
-          }}
-        />
-      ) : null}
-      {dialog?.kind === "folder" ? (
-        <NameDialog
-          key={dialogVersion}
-          open={requestedDialog?.kind === "folder"}
-          title={n.newFolderTitle}
-          description={`保存到 ${dialog.parent || "资料库根目录"}`}
-          label={n.fileName}
-          submit={n.createFolder}
-          error={error}
-          onClose={() => setDialog(null)}
-          onSubmit={async (name) => {
-            const invalid = validateName(name);
-            if (invalid) return setError(invalid);
-            const path = dialog.parent ? `${dialog.parent}/${name}` : name;
-            if (await run("folders.create", { path })) {
+          })
+        }
+        onVersion={async (note, title) => {
+          if (!(await beforeMove(note))) return; // 先把未保存的修改落盘，版本里才是眼前这份内容
+          if (await run("history.checkpoint", { path: note.path, title })) setDialog(null);
+        }}
+        onMove={(note, dir) =>
+          holdOpenPaths(note.path, async () => {
+            if (!(await beforeMove(note))) return;
+            const r = await run<{ moved: Record<string, string> }>("notes.move", {
+              path: note.path,
+              targetDir: dir,
+            });
+            if (r) {
+              for (const [from, to] of Object.entries(r.moved)) remapSelected(from, to);
               setDialog(null);
-              expandTo(path);
             }
-          }}
-        />
-      ) : null}
-      {dialog?.kind === "rename" ? (
-        <NameDialog
-          key={dialogVersion}
-          open={requestedDialog?.kind === "rename"}
-          title={n.renameTitle}
-          description={n.renameDesc}
-          label={t.rename}
-          initial={dialog.note.path.split("/").at(-1)?.replace(/\.md$/, "") ?? ""}
-          submit={n.renameTitle}
-          error={error}
-          onClose={() => setDialog(null)}
-          onSubmit={(name) =>
-            holdOpenPaths(dialog.note.path, async () => {
-              if (!(await beforeMove(dialog.note))) return;
-              const r = await run<{ moved: Record<string, string> }>("notes.rename", {
-                path: dialog.note.path,
-                newName: name,
-              });
-              if (r) {
-                for (const [from, to] of Object.entries(r.moved)) remapSelected(from, to);
-                setDialog(null);
-              }
-            })
-          }
-        />
-      ) : null}
-      {dialog?.kind === "version" ? (
-        <NameDialog
-          key={dialogVersion}
-          open={requestedDialog?.kind === "version"}
-          title={n.saveVersionTitle}
-          description={n.saveVersionDesc}
-          label={n.versionName}
-          initial=""
-          submit={n.menu.saveVersion}
-          error={error}
-          onClose={() => setDialog(null)}
-          onSubmit={async (title) => {
-            if (!(await beforeMove(dialog.note))) return; // 先把未保存的修改落盘，版本里才是眼前这份内容
-            if (await run("history.checkpoint", { path: dialog.note.path, title })) setDialog(null);
-          }}
-        />
-      ) : null}
-      {dialog?.kind === "move" ? (
-        <MoveDialog
-          key={dialogVersion}
-          open={requestedDialog?.kind === "move"}
-          note={dialog.note}
-          folders={folderOptions}
-          error={error}
-          onClose={() => setDialog(null)}
-          onMove={(dir) =>
-            holdOpenPaths(dialog.note.path, async () => {
-              if (!(await beforeMove(dialog.note))) return;
-              const r = await run<{ moved: Record<string, string> }>("notes.move", {
-                path: dialog.note.path,
-                targetDir: dir,
-              });
-              if (r) {
-                for (const [from, to] of Object.entries(r.moved)) remapSelected(from, to);
-                setDialog(null);
-              }
-            })
-          }
-        />
-      ) : null}
-      {requestedDialog?.kind === "delete" ? (
-        <SystemDeleteDialog
-          capability="notes.delete"
-          entries={requestedDialog.paths.map((path) => ({ path, input: { path } }))}
-          beforeDelete={(paths) => documentSessions.flushPaths(vaultId, paths)}
-          onClose={() => setDialog(null)}
-          onRemoved={(result) => {
-            feedback(result.disposition === "trash" ? `${result.path} 已移到系统回收站` : `${result.path} 已永久删除`);
-            void refresh();
-          }}
-          testId="notes-delete-dialog"
-          confirmTestId="notes-delete-confirm"
-        />
-      ) : null}
+          })
+        }
+        beforeDelete={(paths) => documentSessions.flushPaths(vaultId, paths)}
+        onRemoved={(result) => {
+          feedback(result.disposition === "trash" ? `${result.path} 已移到系统回收站` : `${result.path} 已永久删除`);
+          void refresh();
+        }}
+      />
       {clipboard.dialog}
     </div>
   );
