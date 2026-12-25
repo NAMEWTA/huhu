@@ -80,7 +80,7 @@ import { scopeExtensionsToDocument, sharedExtensions } from './extensions/shared
 import { SkillPathLinks } from './extensions/skill-path-links';
 import { uploadDecorationPlugin } from './image-upload/index.ts';
 import type { LandingHandle } from './landing-controller';
-import { startWysiwygLanding } from './mode-switch-landing';
+import { startWysiwygLanding } from './mode-switch-anchor';
 import { getMountId } from './mount-id-registry';
 import { mountTiptapEditorPromise } from './mount-promise';
 import { markUserTyping } from './observers';
