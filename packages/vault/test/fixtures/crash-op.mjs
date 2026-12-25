@@ -2,6 +2,8 @@
 import { VaultFiles, OperationLog } from "../../src/index.ts";
 
 const [root, opsDir, crashAfter, timing = "afterStep"] = process.argv.slice(2);
+if (root === undefined || opsDir === undefined || crashAfter === undefined || (timing !== "afterStep" && timing !== "afterPublish"))
+  throw new Error("invalid synthetic operation crash arguments");
 const files = new VaultFiles(root);
 const log = new OperationLog(files, opsDir);
 await log.run(
@@ -14,7 +16,7 @@ await log.run(
     { action: "write", path: "e.md", bytes: Buffer.from("E-new") },
   ],
   {
-    [timing]: (i) => {
+    [timing]: (/** @type {number} */ i) => {
       if (i === Number(crashAfter)) process.exit(7);
     },
   },
