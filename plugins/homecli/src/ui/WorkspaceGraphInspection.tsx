@@ -1,4 +1,4 @@
-import type { CommitGraphSelection } from "@huhu/ui/git-history";
+import type { CommitGraphSelection } from "@huhu/ui/commit-graph-view";
 import { Button } from "@huhu/ui";
 import { useEngineEvents } from "@huhu/workbench";
 import { Monitor, Server } from "lucide-react";

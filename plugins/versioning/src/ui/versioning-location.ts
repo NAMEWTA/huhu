@@ -1,4 +1,4 @@
-import { type CommitGraphSelection } from "@huhu/ui/git-history";
+import { type CommitGraphSelection } from "@huhu/ui/commit-graph-view";
 import type { WorkbenchRepositoryBaseline } from "../shared/workbench-baseline.js";
 
 export interface GitStatus {

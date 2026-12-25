@@ -20,7 +20,7 @@
     "./noto-fonts": "./src/fonts/workbench-fonts.ts",
     "./review": "./src/components/ReviewDiff.tsx",
     "./diff-model": "./src/components/review-diff-model.ts",
-    "./git-history": "./src/git-history.ts",
+    "./commit-graph-view": "./src/commit-graph-view.ts",
     "./file-tree": "./src/file-tree.ts",
     "./status-tree": "./src/components/StatusTree.tsx",
     "./deferred": "./src/components/deferred-ui.tsx",

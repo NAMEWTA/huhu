@@ -3,7 +3,7 @@ import {
   type CommitGraphSelection,
   type CommitGraphWorktree,
   type LoadGitHistory,
-} from "@huhu/ui/git-history";
+} from "@huhu/ui/commit-graph-view";
 import { useEngine } from "@huhu/workbench";
 import { useCallback } from "react";
 
