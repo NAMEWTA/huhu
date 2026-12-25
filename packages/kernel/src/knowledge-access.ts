@@ -18,13 +18,36 @@ import { z } from "zod";
 import { describeSearchPath, knowledgePathKey as KEY, type SearchPathSyntaxMemo } from "./search-path-syntax.js";
 
 type ObserveBytes = (relative: string, sha256: string) => void;
+type SearchObservation = {
+  digest?: string;
+  mismatch: boolean;
+  observe: ObserveBytes;
+};
 type SearchCheck = {
   relative: string;
   syntaxMemo?: SearchPathSyntaxMemo | undefined;
-  identity?: (access: SearchAccess) => void;
-  observe: ObserveBytes;
+  access?: SearchAccess;
+  observation?: SearchObservation;
   dynamic: boolean;
 };
+
+// Record the same current document observations only when the existing
+// dynamic callback is supplied this parameter. One callback and its
+// accumulator belong to exactly one searchIdentity invocation.
+function bytesObserver(check: SearchCheck): ObserveBytes {
+  if (check.observation) return check.observation.observe;
+  const { relative } = check;
+  const observation: SearchObservation = {
+    mismatch: false,
+    observe: (path, value) => {
+      if (path !== relative) return;
+      if (observation.digest !== undefined && observation.digest !== value) observation.mismatch = true;
+      observation.digest = value;
+    },
+  };
+  check.observation = observation;
+  return observation.observe;
+}
 type Purpose = (typeof KnowledgePurpose.options)[number];
 export type KnowledgePathRule = {
   path: string;
@@ -309,7 +332,7 @@ export class KnowledgeAccessGate {
         !state.available ||
         rule.state !== "admitted" ||
         (!(owner && rule.ownerEditable && !rule.id?.startsWith("mem-")) &&
-          rule.current?.(check?.relative === rule.path ? check.observe : undefined) === false)
+          rule.current?.(check?.relative === rule.path ? bytesObserver(check) : undefined) === false)
       )
         return false;
       if (
@@ -370,7 +393,15 @@ export class KnowledgeAccessGate {
           })
         )
           return false;
-        const candidates = aliases(relative, normalized, initial, check?.identity);
+        const candidates = aliases(
+          relative,
+          normalized,
+          initial,
+          check &&
+            ((value) => {
+              check.access = value;
+            }),
+        );
         if (!candidates.length) return false;
         const allowed = candidates.every((candidate) => {
           if (
@@ -417,7 +448,11 @@ export class KnowledgeAccessGate {
         checking.add(normalized);
         try {
           if (check) check.dynamic = true;
-          return state.allowUnregistered(normalized, (target) => allowPath(target, purpose), check?.observe);
+          return state.allowUnregistered(
+            normalized,
+            (target) => allowPath(target, purpose),
+            check && bytesObserver(check),
+          );
         } finally {
           checking.delete(normalized);
         }
@@ -460,24 +495,10 @@ export class KnowledgeAccessGate {
       allowPath,
       searchIdentity(relative: string, syntaxMemo?: SearchPathSyntaxMemo): SearchAccess | false {
         // 摘要只在这次授权期间采集。祖先规则和递归链接的读证据不能替目标文件背书。
-        let access: SearchAccess | undefined;
-        let digest: string | undefined;
-        let mismatch = false;
-        const check: SearchCheck = {
-          relative,
-          syntaxMemo,
-          dynamic: false,
-          identity: (value) => {
-            access = value;
-          },
-          observe: (path, value) => {
-            if (path !== relative) return;
-            if (digest !== undefined && digest !== value) mismatch = true;
-            digest = value;
-          },
-        };
+        const check: SearchCheck = { relative, syntaxMemo, dynamic: false };
         if (!allowPath(relative, "recall", false, check)) return false;
-        if (mismatch || !access) throw denied();
+        const access = check.access;
+        if (check.observation?.mismatch || !access) throw denied();
         if (check.dynamic) {
           const before = access;
           let same = false;
@@ -487,6 +508,7 @@ export class KnowledgeAccessGate {
           });
           if (!same) throw denied();
           access.dynamic = true;
+          const digest = check.observation?.digest;
           if (digest !== undefined) access.sha256 = digest;
         }
         return access;
