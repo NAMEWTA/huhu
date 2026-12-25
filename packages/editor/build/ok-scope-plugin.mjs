@@ -53,13 +53,17 @@ export default function okScopePlugin() {
         // Identical to the hosted generator's original font mapping. Only the
         // two exact original declarations are rewritten in these owner sheets.
         root.walkDecls("font-family", (decl) => {
-          if (decl.value === "var(--font-geist-sans, ui-sans-serif, system-ui, sans-serif)") decl.value = "var(--font-ui)";
-          if (decl.value === "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace") decl.value = "var(--font-code)";
+          if (decl.value === "var(--font-geist-sans, ui-sans-serif, system-ui, sans-serif)")
+            decl.value = "var(--font-ui)";
+          if (decl.value === "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace")
+            decl.value = "var(--font-code)";
         });
-        root.prepend(new AtRule({
-          name: "layer",
-          params: "vendor.ok-theme, vendor.ok-base, vendor.ok-components, vendor.ok-utilities, vendor.ok-rules",
-        }));
+        root.prepend(
+          new AtRule({
+            name: "layer",
+            params: "vendor.ok-theme, vendor.ok-base, vendor.ok-components, vendor.ok-utilities, vendor.ok-rules",
+          }),
+        );
       }
       root.walkRules((rule) => {
         if (rule.parent?.type === "atrule" && rule.parent.name.endsWith("keyframes")) return;

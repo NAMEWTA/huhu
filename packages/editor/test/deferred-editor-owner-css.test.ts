@@ -85,19 +85,21 @@ test("actual Vite scoped importer graph leaves both style owners off the eager e
     nodePanel: fromApp("editor/components/NodePropertyPanel.tsx"),
     preview: fromApp("editor/components/DeferredCodePreviewEditModal.tsx"),
   };
-  const selected = new Set([
-    ...Object.values(inputs),
-    globalCss,
-    path.join(editorRoot, "src/editor.css"),
-    blobCss,
-    inputCss,
-    fromApp("components/settings/AgentConnectionDialogs.tsx"),
-    fromApp("components/AgentIconCluster.tsx"),
-    fromApp("components/OkBlob.tsx"),
-    fromApp("editor/components/PropPanel.tsx"),
-    fromApp("editor/components/CodeMirrorPropInput.tsx"),
-    fromApp("editor/components/CodePreviewEditModal.tsx"),
-  ].map(norm));
+  const selected = new Set(
+    [
+      ...Object.values(inputs),
+      globalCss,
+      path.join(editorRoot, "src/editor.css"),
+      blobCss,
+      inputCss,
+      fromApp("components/settings/AgentConnectionDialogs.tsx"),
+      fromApp("components/AgentIconCluster.tsx"),
+      fromApp("components/OkBlob.tsx"),
+      fromApp("editor/components/PropPanel.tsx"),
+      fromApp("editor/components/CodeMirrorPropInput.tsx"),
+      fromApp("editor/components/CodePreviewEditModal.tsx"),
+    ].map(norm),
+  );
   function owner(id: string, importer?: string): string | null {
     if (selected.has(norm(id))) return id;
     const candidate = id.startsWith("@/")
@@ -167,7 +169,9 @@ test("actual Vite scoped importer graph leaves both style owners off the eager e
   function closure(entry: keyof typeof inputs, dynamic: boolean) {
     const root = chunks.find((chunk) => chunk.facadeModuleId && norm(chunk.facadeModuleId) === norm(inputs[entry]));
     if (!root) throw Error("missing actual owner input " + entry);
-    const pending = [root.fileName], seen = new Set<string>(), sheets = new Set<string>();
+    const pending = [root.fileName],
+      seen = new Set<string>(),
+      sheets = new Set<string>();
     while (pending.length) {
       const next = pending.pop();
       if (!next || seen.has(next)) continue;
@@ -189,7 +193,9 @@ test("actual Vite scoped importer graph leaves both style owners off the eager e
     expect(names, family).toHaveLength(1);
     return names[0]!;
   }
-  const mascot = feature("mascot"), property = feature("property"), preview = feature("preview");
+  const mascot = feature("mascot"),
+    property = feature("property"),
+    preview = feature("preview");
   expect(property).toBe(preview);
   expect(mascot).not.toBe(property);
   const expectedRoots = Object.keys(inputs) as (keyof typeof inputs)[];
@@ -202,14 +208,16 @@ test("actual Vite scoped importer graph leaves both style owners off the eager e
   expect(closure("nodePanel", true).has(property)).toBe(true);
   expect(closure("preview", true).has(preview)).toBe(true);
   if (process.env["HUHU_A14_OWNER_BYTES"] === "1") {
-    console.log(JSON.stringify({
-      kind: "actual-scoped-vite-editor-owner-css-not-product-budget",
-      assets: [...css.values()],
-      roots: expectedRoots.map((key) => ({
-        owner: key,
-        cold: [...closure(key, false)].reduce((n, f) => n + css.get(f)!.bytes, 0),
-        allReachable: [...closure(key, true)].reduce((n, f) => n + css.get(f)!.bytes, 0),
-      })),
-    }));
+    console.log(
+      JSON.stringify({
+        kind: "actual-scoped-vite-editor-owner-css-not-product-budget",
+        assets: [...css.values()],
+        roots: expectedRoots.map((key) => ({
+          owner: key,
+          cold: [...closure(key, false)].reduce((n, f) => n + css.get(f)!.bytes, 0),
+          allReachable: [...closure(key, true)].reduce((n, f) => n + css.get(f)!.bytes, 0),
+        })),
+      }),
+    );
   }
 }, 90_000);

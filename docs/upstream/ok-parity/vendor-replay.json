@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "766ba0dfa6492520d5817469539fdb037ef007c32bc06274b1150e554748eecd",
+      "sha256": "26875ed24b2e06aa97d3104d420e12eb797675cd29481235c89d0354aa27cc45",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -732,8 +732,9 @@
       "target": "app/src/components/OkBlob.tsx",
       "upstream": "packages/app/src/components/OkBlob.tsx",
       "blob": "e394bb9c2681d186ebc61616b82b782a9cdc3833",
-      "sha256": "f85394f63d65245ebabb84392da50cb77a3b68e2d6677d7e88559bd47fe44707",
-      "method": "copy"
+      "sha256": "0243af6a4a86b839f049c49e433ab62989913d504f82e444f0cee42ab309f967",
+      "method": "patch",
+      "description": "PATCHES.md:858 - `app/src/components/OkBlob.tsx`：仅在真实品牌组件入口导入原样式；现有连接配置动态入口为其唯一生产上游。"
     },
     {
       "target": "app/src/components/OkFileTree.tsx",
@@ -1684,6 +1685,14 @@
       "blob": "6b04fe4246b372c54c1661a1546d127d9eb057fa",
       "sha256": "782ee732fb452580b92a350a6a9507b27db30115f3329daa59f87bc8d8cbb3d5",
       "method": "copy"
+    },
+    {
+      "target": "app/src/components/ok-blob.css",
+      "upstream": null,
+      "blob": null,
+      "sha256": "71054491f1118a346bc600badbbcaa5d0db6bf9f2adc0c1080db21d9ece03457",
+      "method": "local",
+      "description": "PATCHES.md:857 - `app/src/components/ok-blob.css`：原 mascot 选择器、全部动画和 reduced-motion 回退原序迁移。"
     },
     {
       "target": "app/src/components/page-header-media.test.ts",
@@ -3083,7 +3092,7 @@
       "target": "app/src/editor/components/CodeMirrorPropInput.tsx",
       "upstream": "packages/app/src/editor/components/CodeMirrorPropInput.tsx",
       "blob": "78520079d5a68957ffba9e12db21f1b33e5029c1",
-      "sha256": "725f022c5d07a4ffec44de2fe4ecf9a898774ed47a7b36c7fc2fa0f53e31c9c5",
+      "sha256": "308d2e63d0e9856e2ce35934a341dc102d6fff2edac2d921e6712c7e7e3f4767",
       "method": "patch",
       "description": "PATCHES.md:757 - `app/src/editor/components/CodeMirrorPropInput.tsx`"
     },
@@ -3099,7 +3108,7 @@
       "target": "app/src/editor/components/CodePreviewEditModal.tsx",
       "upstream": "packages/app/src/editor/components/CodePreviewEditModal.tsx",
       "blob": "1f284bd3ad6e12bfb901804ea090dae2b073b202",
-      "sha256": "5abad56e98de5a3001f1e3d6f7f7f84c175d2a5d146fedb875476c79aacd1357",
+      "sha256": "b40ac2c41f1c0d4838f6974202eb9c5d6c252b0d70cdf780c048396d8979a2bb",
       "method": "patch",
       "description": "PATCHES.md:123 - `app/src/editor/components/CodePreviewEditModal.tsx`：保持 CodeMirror 的挂载 ref 稳定，输入触发渲染时不销毁正在编辑的视图。"
     },
@@ -3423,6 +3432,14 @@
       "blob": "e200fb39beef5263c9f2d634a28cc4fd5b80285d",
       "sha256": "74dafe40a9ed3338f5b51587920169d1d884318025cc6a6d5ac600c73905ebaa",
       "method": "copy"
+    },
+    {
+      "target": "app/src/editor/components/code-input-overlays.css",
+      "upstream": null,
+      "blob": null,
+      "sha256": "70e17d54b17e4942536c499c0066de7107e1b42bfb6e5b382cf1f91cbe3ef9cf",
+      "method": "local",
+      "description": "PATCHES.md:859 - `app/src/editor/components/code-input-overlays.css`：保留原 CodeMirror 属性输入/编辑源码对话框完整规则，不迁走通用编辑器、源模式或正文样式。"
     },
     {
       "target": "app/src/editor/components/componentMap.tsx",
@@ -6262,7 +6279,7 @@
       "target": "app/src/globals.css",
       "upstream": "packages/app/src/globals.css",
       "blob": "8324f5ef9b5b1e31de4ae5ac6e654fbd828c5d64",
-      "sha256": "7e8e8e263523ac6f5ce5b242b01f144ba3087723dcc1a257448928726f1fed9b",
+      "sha256": "32c2149fb1c0b071cf46c73033b5409961d08b883cc16c78e18686a3c8876251",
       "method": "patch",
       "description": "PATCHES.md:39 - P-S2a-05 上游资源拷贝：`app/src/globals.css`、app/src/cmd-f.css、app/src/color-themes.generated.css（保留来源文件，Huhu 样式构建不导入）、`app/src/env.d.ts`、app/src/fontsource.d.ts、`app/src/locales/en/messages.po`、`app/src/locales/zh-Hans/messages.po`。"
     },
