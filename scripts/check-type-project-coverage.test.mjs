@@ -3,7 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { expectedTypeProjects, verifyTypeCoverage } from "./check-type-project-coverage.mjs";
+import ts from "typescript";
+import { expectedTypeProjects, verifyTypeCoverage, verifyTypeProject } from "./check-type-project-coverage.mjs";
 
 function fixture(run) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "huhu-type-coverage-"));
@@ -230,3 +231,54 @@ test("a real workspace source cannot pass through transitive imports or an unexe
       "packages/example:missing-package-manifest",
     ));
   }));
+
+test("the editor Find public declaration and its separately resolved implementation are both direct strict roots", () => {
+  const root = path.resolve(import.meta.dirname, "..");
+  const editor = "packages/editor";
+  const exports = JSON.parse(fs.readFileSync(path.join(root, editor, "package.json"), "utf8")).exports;
+  const entry = exports["./editor-find-shortcut"];
+  assert.equal(entry.types, "./src/host/editor-find-shortcut.d.ts");
+  assert.equal(entry.default, "./src/host/editor-find-shortcut.ts");
+  const types = path.join(editor, entry.types).split(path.sep).join("/");
+  const runtime = path.join(editor, entry.default).split(path.sep).join("/");
+  const consumer = path.join(root, "plugins/notes/src/ui/viewers/PdfView.tsx");
+  const notesConfig = path.join(root, "plugins/notes/tsconfig.json");
+  const notes = ts.readConfigFile(notesConfig, ts.sys.readFile);
+  assert.equal(notes.error, undefined);
+  const parsed = ts.parseJsonConfigFileContent(notes.config, ts.sys, path.dirname(notesConfig), {}, notesConfig);
+  assert.deepEqual(parsed.errors, []);
+  const imported = ts.preProcessFile(fs.readFileSync(consumer, "utf8"), true, true).importedFiles;
+  assert(imported.some(({ fileName }) => fileName === "@huhu/editor/editor-find-shortcut"));
+  const resolved = ts.resolveModuleName("@huhu/editor/editor-find-shortcut", consumer, parsed.options, ts.sys).resolvedModule;
+  assert(resolved, "the real Notes public package types must resolve");
+  assert.equal(fs.realpathSync(resolved.resolvedFileName), fs.realpathSync(path.join(root, types)));
+
+  const read = (file) => ts.createSourceFile(file, fs.readFileSync(path.join(root, file), "utf8"), ts.ScriptTarget.Latest, true);
+  const typesSource = read(types);
+  const runtimeSource = read(runtime);
+  const declaration = typesSource.statements.find(ts.isFunctionDeclaration);
+  const statement = runtimeSource.statements.find(ts.isVariableStatement);
+  assert(declaration && declaration.name?.text === "matchesEditorFind");
+  assert(statement);
+  assert(ts.getModifiers(declaration)?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword));
+  assert(ts.getModifiers(statement)?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword));
+  const implementation = statement.declarationList.declarations.find(({ name }) => name.getText() === "matchesEditorFind");
+  assert(implementation?.initializer && ts.isArrowFunction(implementation.initializer));
+  const signature = (node) => ({
+    parameters: node.parameters.map((parameter) => ({ name: parameter.name.getText(), type: parameter.type?.getText() })),
+    returns: node.type?.getText(),
+  });
+  assert.deepEqual(signature(declaration), {
+    parameters: [{ name: "event", type: "KeyboardEvent" }],
+    returns: "boolean",
+  });
+  assert.deepEqual(signature(implementation.initializer), signature(declaration));
+
+  const membership = verifyTypeProject(root, {
+    config: "packages/editor/tsconfig.host.json",
+    sources: [types, runtime],
+  });
+  assert.deepEqual(membership.invalid, []);
+  assert.deepEqual(membership.missing, []);
+  assert.equal(membership.included, 2);
+});
