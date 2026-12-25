@@ -39,10 +39,8 @@ import {
   type CSSProperties,
   type KeyboardEvent,
 } from "react";
-import { indexDependencies } from "../shared/dependency-index.js";
 import { hasPendingQuickDraft, type QuickSource } from "./task-drafts.js";
 import { reminderWrite } from "./TaskReminderPlans.js";
-import { taskFolderScope } from "../shared/folders.js";
 import { useTaskDayRefresh, useTaskToday } from "./useTaskToday.js";
 import {
   COLUMN_WIDTHS,
@@ -56,7 +54,6 @@ import {
 import { ColumnSeparator } from "./ColumnSeparator.js";
 import { useStoredCollapsed, useStoredFilter, useStoredSidebarHidden } from "./device-prefs.js";
 import { EarlyTaskCompletionDialog } from "./EarlyTaskCompletionDialog.js";
-import { longDate } from "./format.js";
 import { t } from "./i18n.js";
 import { folderBadgeLabels } from "./TaskBadges.js";
 import { TaskDetail } from "./TaskDetail.js";
@@ -65,39 +62,17 @@ import { TaskEditor, type EditorDraft } from "./TaskEditor.js";
 import { TaskFilterDialog } from "./TaskFilterDialog.js";
 import { TaskFolderEditor, type FolderEdit } from "./TaskFolderEditor.js";
 import { TaskFolderMenu, type FolderMenuOrigin } from "./TaskFolderMenu.js";
-import { FolderViewSwitch, GraphBody, MAX_LANES, type FolderView } from "./TaskFolderViews.js";
-import {
-  CalendarBody,
-  CompletedBody,
-  FolderBody,
-  FolderMenuButton,
-  GraphPage,
-  NavToggle,
-  NextBody,
-  NextHeaderActions,
-  PageShell,
-  SearchBody,
-  type FoldState,
-  type ListStatus,
-} from "./TaskPages.js";
+import type { FolderView } from "./TaskFolderViews.js";
+import { NavToggle, type FoldState, type ListStatus } from "./TaskPages.js";
+import { renderTaskPage } from "./TaskPageSurface.js";
+import { EMPTY_TASKS, useTaskPageProjection } from "./task-page-projection.js";
 import { TaskQuickAdd, useTaskQuickDraft } from "./TaskQuickAdd.js";
 import { TaskReferenceScope } from "./TaskReferences.js";
 import { isOpenSelect } from "./task-keys.js";
 import { useTaskRowActions, type RowContext, type RowData } from "./TaskRows.js";
 import { AutomationsLink, ROOT_KEY, TasksNav, type PageKey } from "./TasksNav.js";
+import { batchTaskSelection } from "./task-lists.js";
 import {
-  batchTaskSelection,
-  completedDays,
-  folderTasksInScope,
-  isFiltered,
-  NO_FILTER,
-  nextCount,
-  nextSections,
-  searchTasks,
-} from "./task-lists.js";
-import {
-  BatchHeader,
-  BatchToolbar,
   canOrganize,
   TaskDeletionRecovery,
   TaskOrganizationDialog,
@@ -109,8 +84,6 @@ import { TASK_STATUS_FEEDBACK, useTaskStatusChanges } from "./useTaskStatusChang
 
 type Folder = TaskFolderTree["folders"][number];
 const EMPTY_FOLDERS: Folder[] = [];
-const EMPTY_TASKS: TaskDto[] = [];
-const EMPTY_FOLDER_SCOPE: ReadonlySet<string | null> = new Set();
 const FRESH_MS = 1500;
 const SCOPE_ALL = { category: "all" } as const;
 
@@ -123,23 +96,6 @@ type EditorInput = {
 type EditorState = EditorInput & { open: boolean; session: number };
 type RowDeletion = { task: TaskDto; view: string; next: string[]; previous: string[]; sourceIndex: number };
 type RowCompletion = Omit<RowDeletion, "sourceIndex"> & { settled: boolean };
-
-function keepRowPosition(rows: TaskDto[], retained: RowDeletion | null) {
-  if (!retained) return rows;
-  const index = rows.findIndex(({ id }) => id === retained.task.id);
-  if (index < 0) return rows;
-  const others = rows.toSpliced(index, 1);
-  const positions = new Map(others.map(({ id }, position) => [id, position]));
-  for (const id of retained.next) {
-    const next = positions.get(id);
-    if (next !== undefined) return others.toSpliced(next, 0, retained.task);
-  }
-  for (const id of retained.previous) {
-    const previous = positions.get(id);
-    if (previous !== undefined) return others.toSpliced(previous + 1, 0, retained.task);
-  }
-  return others.toSpliced(index, 0, retained.task);
-}
 
 const TASK_TRIGGER = '[data-testid="task-open"], [data-testid="graph-node"]';
 
@@ -395,69 +351,37 @@ function TasksWorkbench({
     error: summaryError,
   } = useTaskSummaryBatch(tasks, requestedId && !requested.error ? requested.data : undefined);
   const folderPage = page === "folder" && !searching;
-  const graphTasks = folderView === "graph" ? tasks : listTasks;
-  const index = useMemo(() => (folderPage ? indexDependencies(graphTasks) : null), [folderPage, graphTasks]);
-  const folderIds = useMemo(
-    () => (folderPage && tree ? taskFolderScope(folders, folderId, graphTasks).folderIds : EMPTY_FOLDER_SCOPE),
-    [folderPage, tree, folders, folderId, graphTasks],
-  );
-  const taskById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
-
-  const sections = useMemo(() => nextSections(tasks, today, filter, folders), [tasks, today, filter, folders]);
-  const visibleSections = useMemo(
-    () =>
-      listTasks === tasks
-        ? sections
-        : nextSections(listTasks, today, filter, folders).map((section) => ({
-            ...section,
-            tasks: keepRowPosition(section.tasks, retained),
-          })),
-    [listTasks, tasks, sections, today, filter, folders, retained],
-  );
-  const visibleNextTasks = useMemo(
-    () => visibleSections.flatMap(({ group, tasks }) => (toggled.has(`next-${group}`) ? [] : tasks)),
-    [visibleSections, toggled],
-  );
-  // 预览只更新数量，保留原分组和虚拟批次的对象身份。
-  const remaining = useMemo(() => {
-    const counts = new Map(sections.map(({ group, tasks }) => [group, tasks.length]));
-    if (!changes.size) return { counts, tree, total: nextCount(sections) };
-    const previews: TaskDto[] = [];
-    const deductions = new Map<string, number>();
-    for (const [id, change] of changes) {
-      const task = taskById.get(id);
-      if (!task || task.status !== "open" || change.failed || !change.preview) continue;
-      previews.push(task);
-      let folder = task.folderId;
-      while (folder) {
-        deductions.set(folder, (deductions.get(folder) ?? 0) + 1);
-        folder = foldersById.get(folder)?.parentId ?? null;
-      }
-    }
-    const hidden = nextSections(previews, today, filter, folders);
-    for (const { group, tasks } of hidden) counts.set(group, (counts.get(group) ?? 0) - tasks.length);
-    const navigation =
-      tree && previews.length
-        ? {
-            ...tree,
-            root: { ...tree.root, openCount: Math.max(0, tree.root.openCount - previews.length) },
-            folders: folders.map((folder) => ({
-              ...folder,
-              openCount: Math.max(0, folder.openCount - (deductions.get(folder.id) ?? 0)),
-            })),
-          }
-        : tree;
-    return { counts, tree: navigation, total: nextCount(sections) - nextCount(hidden) };
-  }, [changes, taskById, sections, today, filter, folders, foldersById, tree]);
-  const completedCount = useMemo(
-    () => tasks.reduce((count, task) => count + Number(task.status === "completed"), 0),
-    [tasks],
-  );
-  const filtered = isFiltered(filter);
-  const allTags = useMemo(
-    () => [...new Set(tasks.flatMap((task) => task.tags))].sort((a, b) => a.localeCompare(b)),
-    [tasks],
-  );
+  const projection = useTaskPageProjection({
+    tasks,
+    listTasks,
+    folderPage,
+    folderView,
+    folderId,
+    tree,
+    folders,
+    foldersById,
+    retained,
+    today,
+    zone,
+    filter,
+    changes,
+    toggled,
+    page,
+    searching,
+    query,
+  });
+  const {
+    folderIds,
+    taskById,
+    visibleNextTasks,
+    remaining,
+    completedCount,
+    allTags,
+    dayGroups,
+    folderOpen,
+    folderDone,
+    searchRows,
+  } = projection;
 
   const key = useMemo(() => queryKey(engine.vaultId, "tasks.list", SCOPE_ALL), [engine.vaultId]);
   const refresh = useCallback(() => qc.invalidateQueries({ queryKey: key }), [qc, key]);
@@ -682,20 +606,6 @@ function TasksWorkbench({
     feedback(t.quick.added(task.title, targetName(task.folderId)), "info", { duration: 2400 });
   }
 
-  const dayGroups = useMemo(
-    () =>
-      page === "completed"
-        ? completedDays(listTasks, zone).map((day) => ({ ...day, tasks: keepRowPosition(day.tasks, retained) }))
-        : [],
-    [page, listTasks, zone, retained],
-  );
-  const folderRows = useMemo(
-    () => (index ? folderTasksInScope(index, folderIds) : { open: EMPTY_TASKS, done: EMPTY_TASKS }),
-    [index, folderIds],
-  );
-  const folderOpen = keepRowPosition(folderRows.open, retained);
-  const folderDone = keepRowPosition(folderRows.done, retained);
-  const searchRows = searching ? keepRowPosition(searchTasks(listTasks, query), retained) : EMPTY_TASKS;
   const visibleDone = () =>
     dayGroups.flatMap(({ day: completed, tasks: rows }) => (folds.isCollapsed(`done-${completed}`) ? [] : rows));
   const visibleFolderRows = (open: boolean, done: boolean) => [
@@ -963,27 +873,6 @@ function TasksWorkbench({
       onDetailed={openDetailed}
     />
   );
-  const activeFilters = [
-    ...filter.folders.map((id) => ({
-      id: `folder:${id}`,
-      label: foldersById.get(id)?.path.join(" / ") ?? t.folderMissing,
-      remove: () => setFilter({ ...filter, folders: filter.folders.filter((value) => value !== id) }),
-    })),
-    ...(filter.type
-      ? [
-          {
-            id: "type",
-            label: filter.type === "agent" ? t.agent : t.manual,
-            remove: () => setFilter({ ...filter, type: "" }),
-          },
-        ]
-      : []),
-    ...filter.tags.map((tag) => ({
-      id: `tag:${tag}`,
-      label: `#${tag}`,
-      remove: () => setFilter({ ...filter, tags: filter.tags.filter((value) => value !== tag) }),
-    })),
-  ];
   const navButton = (
     <NavToggle
       label={narrow ? t.nav.open : sidebarHidden ? t.nav.expand : t.nav.collapse}
@@ -998,7 +887,6 @@ function TasksWorkbench({
       }}
     />
   );
-  const folder = page === "folder" && folderId !== null ? folders.find(({ id }) => id === folderId) : undefined;
   const readOnlyBanner = !writable && vault.data ? <Banner tone="warning">{t.readOnlyVault}</Banner> : null;
 
   function toggleBatch() {
@@ -1014,30 +902,6 @@ function TasksWorkbench({
       focusTitle();
     });
   }
-  const batchHeader = (
-    <div className="tasks-batch-head">
-      <BatchHeader
-        active={Boolean(selection)}
-        disabled={batchDisabled}
-        visible={visible}
-        picked={picked}
-        onToggle={toggleBatch}
-        onSelectAll={() =>
-          setPicks(picked.length === visible.length ? new Set() : new Set(visible.map(({ id }) => id)))
-        }
-      />
-    </div>
-  );
-  const toolbar = selection ? (
-    <BatchToolbar
-      tasks={picked}
-      completed={page === "completed"}
-      disabled={batchDisabled}
-      onAction={openOrganization}
-    />
-  ) : null;
-  const selectionTitle = selection ? `已选 ${picked.length} 项` : pageTitle;
-
   function openOrganization(operation: TaskOperation, origin?: FolderMenuOrigin) {
     setOrganization({ operation, ...(origin && { origin }) });
   }
@@ -1128,157 +992,55 @@ function TasksWorkbench({
     if (next.size !== collapsedFolders.size) setCollapsedFolders(next);
   }
 
-  let pageNode;
-  if (searching) {
-    pageNode = (
-      <PageShell
-        page="search"
-        crumb={t.title}
-        title={pageTitle}
-        navButton={navButton}
-        actions={createAction}
-        busy={isLoading}
-      >
-        <SearchBody
-          results={searchRows}
-          query={query}
-          ctx={ctx}
-          folds={folds}
-          status={status}
-          onClear={() => setQuery("")}
-        />
-      </PageShell>
-    );
-  } else if (page === "next") {
-    pageNode = (
-      <PageShell
-        page="next"
-        crumb={longDate(today)}
-        title={pageTitle}
-        navButton={navButton}
-        actions={<NextHeaderActions filters={activeFilters} onOpen={() => setFiltering("open")} />}
-        entry={entry}
-        busy={isLoading}
-      >
-        <NextBody
-          sections={visibleSections}
-          counts={remaining.counts}
-          data={rowData}
-          selectedId={selectedId}
-          fresh={fresh}
-          folds={folds}
-          filtered={filtered}
-          status={status}
-          onClearFilter={() => setFilter(NO_FILTER)}
-        />
-      </PageShell>
-    );
-  } else if (page === "completed") {
-    pageNode = (
-      <PageShell
-        page="completed"
-        crumb={longDate(today)}
-        title={selectionTitle}
-        navButton={navButton}
-        actions={
-          <>
-            {batchHeader}
-            {!selection && createAction}
-          </>
-        }
-        busy={isLoading}
-      >
-        <CompletedBody days={dayGroups} today={today} ctx={ctx} folds={folds} status={status} toolbar={toolbar} />
-      </PageShell>
-    );
-  } else if (page === "calendar") {
-    pageNode = (
-      <PageShell
-        page="calendar"
-        crumb={longDate(today)}
-        title={pageTitle}
-        navButton={navButton}
-        entry={entry}
-        busy={isLoading}
-      >
-        <CalendarBody tasks={listTasks} day={day} ctx={ctx} status={status} onDay={setCalendarDay} />
-      </PageShell>
-    );
-  } else if (index) {
-    pageNode = (
-      <PageShell
-        page="folder"
-        crumb={folder ? folder.path.slice(0, -1).join(" / ") || t.folderRoot : t.title}
-        title={selectionTitle}
-        navButton={navButton}
-        actions={
-          <>
-            <FolderViewSwitch value={folderView} onChange={setFolderView} />
-            {batchHeader}
-            <FolderMenuButton
-              open={Boolean(folderMenu?.open && folderMenu.origin.anchor.dataset.testid === "task-folder-menu-open")}
-              disabled={!writable || !tree || (folderId !== null && !folder)}
-              onMenu={(anchor) => openFolderMenu({ folder: folder ?? null, anchor })}
-            />
-          </>
-        }
-        entry={selection ? undefined : entry}
-        busy={folderStatus.loading}
-        body={
-          <CrossfadeSwitch
-            className="tasks-folder-views"
-            activeKey={folderView}
-            panes={[
-              {
-                key: folderView,
-                node:
-                  folderView === "graph" ? (
-                    <GraphPage status={folderStatus}>
-                      {toolbar}
-                      <GraphBody
-                        folderIds={folderIds}
-                        index={index}
-                        foldersById={foldersById}
-                        onOpenFolder={locateFolder}
-                        includeCompleted={graphCompleted}
-                        onToggleCompleted={() => setGraphCompleted((shown) => !shown)}
-                        selection={selection}
-                        selectedId={selectedId}
-                        surfaceActive={!(narrow && navOpen) && (tier === "wide" || !selected)}
-                        across={!narrow}
-                        writable={writable}
-                        onOpen={open}
-                        onChanged={refresh}
-                      />
-                    </GraphPage>
-                  ) : (
-                    <div
-                      className="tasks-scroll"
-                      tabIndex={-1}
-                      aria-busy={folderStatus.loading}
-                      data-testid="task-list"
-                    >
-                      <FolderBody
-                        scopeKey={folderKey}
-                        open={folderOpen}
-                        done={folderDone}
-                        toolbar={toolbar}
-                        index={index}
-                        lanes={MAX_LANES[narrow ? "narrow" : "wide"]}
-                        ctx={ctx}
-                        folds={folds}
-                        status={folderStatus}
-                        onGraph={() => setFolderView("graph")}
-                      />
-                    </div>
-                  ),
-              },
-            ]}
-          />
-        }
-      ></PageShell>
-    );
-  }
+  const pageNode = renderTaskPage({
+    projection,
+    page,
+    pageTitle,
+    searching,
+    query,
+    today,
+    day,
+    listTasks,
+    status,
+    folderStatus,
+    navButton,
+    createAction,
+    entry,
+    ctx,
+    rowData,
+    folds,
+    selectedId,
+    fresh,
+    filter,
+    folders,
+    foldersById,
+    folderId,
+    folderKey,
+    folderView,
+    folderMenuOpen: Boolean(folderMenu?.open && folderMenu.origin.anchor.dataset.testid === "task-folder-menu-open"),
+    hasTree: Boolean(tree),
+    graphCompleted,
+    graphSurfaceActive: !(narrow && navOpen) && (tier === "wide" || !selected),
+    narrow,
+    writable,
+    selection,
+    batchDisabled,
+    visible,
+    picked,
+    setFilter,
+    onFilterOpen: () => setFiltering("open"),
+    onClearSearch: () => setQuery(""),
+    onCalendarDay: setCalendarDay,
+    onFolderViewChange: setFolderView,
+    openFolderMenu,
+    onToggleGraphCompleted: () => setGraphCompleted((shown) => !shown),
+    locateFolder,
+    open,
+    refresh,
+    toggleBatch,
+    selectAll: () => setPicks(picked.length === visible.length ? new Set() : new Set(visible.map(({ id }) => id))),
+    openOrganization,
+  });
 
   useEffect(() => {
     const container = workspace.current;
